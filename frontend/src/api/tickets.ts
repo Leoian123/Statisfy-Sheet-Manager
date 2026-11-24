@@ -4,11 +4,14 @@ import type { Draft, ForgeMeta, ForgePreview } from "./forge";
 
 /** Tipi che un giocatore apre; "evoluzione" e "comunicazione" le apre il sistema (skill al Grado X). */
 export type PlayerTicketKind = "funzione" | "contenuto" | "regola";
-export type TicketKind = PlayerTicketKind | "incanto" | "evoluzione" | "comunicazione";
+/** "decisione": richiesta di decisione (passo 2, D13): si chiude solo con l'esito, accettata, modificata o rifiutata. */
+export type TicketKind = PlayerTicketKind | "incanto" | "evoluzione" | "comunicazione" | "decisione";
+export type DecisioneTipo = "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up";
+export type EsitoDecisione = "accettata" | "accettata_modificata" | "rifiutata";
 export type TicketStatus = "aperta" | "in_esame" | "risolta" | "respinta" | "ritirata";
 export const KIND_LABELS: Record<TicketKind, string> = {
   funzione: "Nuova funzione", contenuto: "Nuovo contenuto", regola: "Domanda sul regolamento", incanto: "Incantesimo da approvare",
-  evoluzione: "Evoluzione di una skill", comunicazione: "Dal Master",
+  evoluzione: "Evoluzione di una skill", comunicazione: "Dal Master", decisione: "Decisione da prendere",
 };
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   aperta: "Aperta", in_esame: "In esame", risolta: "Risolta", respinta: "Respinta", ritirata: "Ritirata",
@@ -49,6 +52,15 @@ export interface Ticket {
   /** Quando andrà in archivio (solo per le chiuse non ancora archiviate). */
   archive_at: string | null;
   version: number;
+  /** Richieste di decisione: tipo, chi propone, contenuto (con soli id), esito e chi ha deciso. */
+  decisione_tipo?: DecisioneTipo | null;
+  autore_tipo?: "giocatore" | "master" | "sistema" | "modello" | null;
+  contenuto?: Record<string, unknown> | null;
+  contenuto_versione?: number | null;
+  esito?: { esito: EsitoDecisione; contenuto: Record<string, unknown> | null; risultato: unknown; motivazione: string } | null;
+  deciso_da?: number | null;
+  deciso_da_name?: string | null;
+  deciso_at?: string | null;
 }
 export interface EvolutionMeta { field: "skills" | "active_skills"; skill: string; ciclo: number; role: "master" | "giocatore"; pair?: number }
 /** Richiesta di incantesimo: bozza del wizard della Forgia e riepilogo calcolato dal server all'invio. */

@@ -178,10 +178,10 @@ def test_version_column_added_to_existing_db(tmp_path):
     url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
     eng = create_engine(url)
     prepara(url)
+    pre_alembic(url)
     with eng.begin() as conn:  # com'era un DB di prima del blocco ottimistico, e di prima di Alembic
         conn.execute(text("ALTER TABLE characters DROP COLUMN version"))
         conn.execute(text("ALTER TABLE forge_entries DROP COLUMN version"))
-        pre_alembic(conn)
     assert "version" not in {c["name"] for c in inspect(eng).get_columns("characters")}
     prepara(url)
     assert "version" in {c["name"] for c in inspect(eng).get_columns("characters")}

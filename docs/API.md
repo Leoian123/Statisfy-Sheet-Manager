@@ -444,6 +444,17 @@ Il giocatore vede solo le sue; il Master tutte. Chiusa da più di `STATISFY_TICK
   `promote_issue` su una `regola` risolta crea (una volta) una questione delle regole decisa → `issue_id`.
 - `POST /api/tickets/{id}/archive` (Master, solo chiuse) e `POST /api/tickets/rotate` (Master) → `{archived, archive_days}`.
 
+### Richieste di decisione (`kind: "decisione"`, D13)
+Il canale unico per ciò che attende una decisione (combinazioni di status, specializzazioni, varianti, evoluzioni, miracoli
+proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`; oggi nessun tipo è attivo.
+- Campi in più di `Ticket`: `decisione_tipo`, `autore_tipo` (`giocatore`, `master`, `sistema`, `modello`), `contenuto`
+  (validato per tipo, con soli id), `contenuto_versione`, `esito` `{esito, contenuto, risultato, motivazione}`,
+  `deciso_da`, `deciso_da_name`, `deciso_at`.
+- `POST /api/tickets/{id}/decisione` (Master) `{version?, esito: "accettata" | "accettata_modificata" | "rifiutata",
+  contenuto?, motivazione?}` → `Ticket`. Unica via per applicarne l'effetto. Con `accettata_modificata` serve il
+  contenuto finale (validato); con gli altri esiti non si manda. 409 se già chiusa, 422 se il contenuto non è valido.
+- `PATCH` non la chiude (`risolta`/`respinta` → 422); la ritira solo l'autore e solo se è una proposta di un giocatore.
+
 ### Richieste di incantesimo (`/api/tickets/incanti`)
 
 Il giocatore compone un incantesimo (o un miracolo, se ha un chierico) con il wizard della Forgia e lo manda al Master:

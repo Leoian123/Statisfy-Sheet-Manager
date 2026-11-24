@@ -150,10 +150,9 @@ def test_existing_db_gets_new_tables(client, master):
     from app.models import Roll, RollRequest
     from app.seed import seed_if_empty
     from migrations.runner import prepara
+    pre_alembic(config.DATABASE_URL)  # un DB di prima di Alembic e del tavolo
     RollRequest.__table__.drop(engine)
     Roll.__table__.drop(engine)
-    with engine.begin() as conn:
-        pre_alembic(conn)  # un DB di prima di Alembic e del tavolo
     assert prepara(config.DATABASE_URL)["copia"]  # copia datata prima della migrazione
     with SessionLocal() as db:
         assert seed_if_empty(db) is False
@@ -241,6 +240,7 @@ def test_existing_rolls_table_gets_new_columns(client, master):
     from app.db import SessionLocal, engine
     from app.seed import seed_if_empty
     from migrations.runner import prepara
+    pre_alembic(config.DATABASE_URL)
     with engine.begin() as conn:  # la tabella com'era prima dei critici, in un DB di prima di Alembic
         conn.execute(text("DROP TABLE rolls"))
         conn.execute(text(
@@ -250,7 +250,6 @@ def test_existing_rolls_table_gets_new_columns(client, master):
             " created_at VARCHAR(40) NOT NULL)"))
         conn.execute(text("INSERT INTO rolls (char_id, author_id, reason, tens, units, natural, mods, total, secret, created_at)"
                           " VALUES (NULL, 1, 'vecchio', 4, 2, 42, '[]', 42, 0, '')"))
-        pre_alembic(conn)
     assert "call" not in {c["name"] for c in inspect(engine).get_columns("rolls")}
     prepara(config.DATABASE_URL)
     with SessionLocal() as db:

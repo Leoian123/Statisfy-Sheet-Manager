@@ -10,14 +10,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .. import accounts
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
-from ..models import AdminLog, Character, JournalEntry, Roll, Ticket, User
+from ..models import AdminLog, Character, JournalEntry, Roll, Ticket, User, Voce
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -175,12 +175,15 @@ def delete_user(user_id: int, me: User = Depends(require_master), db: Session = 
         _guard_last_master(db, u, False, False)
         used = [label for label, model, col in (
             ("personaggi", Character, Character.owner_id), ("tiri", Roll, Roll.author_id),
-            ("pagine di diario", JournalEntry, JournalEntry.author_id), ("richieste", Ticket, Ticket.author_id))
+            ("pagine di diario", JournalEntry, JournalEntry.author_id), ("richieste", Ticket, Ticket.author_id),
+            ("decisioni prese", Ticket, Ticket.deciso_da), ("voci del catalogo", Voce, Voce.creata_da))
             if db.scalar(select(func.count()).select_from(model).where(col == u.id))]
         if used:
             raise HTTPException(409, f"L'account ha già {', '.join(used)}: disattivalo invece di eliminarlo "
                                      "(i personaggi si possono prima assegnare a un altro giocatore).")
         accounts.log(db, me, "elimina", u.username, ROLE_LABEL.get(u.role, u.role))
+        # le comunicazioni ricevute restano, senza destinatario (con le foreign key attive non può restare orfano)
+        db.execute(update(Ticket).where(Ticket.recipient_id == u.id).values(recipient_id=None, version=Ticket.version + 1))
         db.delete(u)
         db.commit()
 

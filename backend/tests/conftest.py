@@ -27,15 +27,21 @@ def client():
     engine.dispose()
 
 
-# Tabelle nate con Alembic (dopo la revisione iniziale): un DB «di prima di Alembic» non le ha
-DOPO_ALEMBIC = ("voce_flag", "voce_alias", "voce", "alembic_version")
+def pre_alembic(url: str) -> None:
+    """Riporta un DB di test com'era prima del passo 1: schema della revisione iniziale e niente Alembic.
+    Serve a provare l'adozione dei DB vecchi."""
+    from alembic import command
+    from sqlalchemy import MetaData, Table, create_engine, pool
 
-
-def pre_alembic(conn) -> None:
-    """Riporta un DB di test com'era prima del passo 1 (niente Alembic né catalogo), per provare l'adozione."""
-    from sqlalchemy import text
-    for t in DOPO_ALEMBIC:
-        conn.execute(text(f"DROP TABLE IF EXISTS {t}"))
+    from migrations.runner import _config
+    eng = create_engine(url, poolclass=pool.NullPool)
+    try:
+        with eng.connect() as c:
+            command.downgrade(_config(c), "0001")
+        with eng.begin() as c:
+            Table("alembic_version", MetaData(), autoload_with=c).drop(c)
+    finally:
+        eng.dispose()
 
 
 def login(client, username, password=None):

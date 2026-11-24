@@ -46,10 +46,10 @@ def test_empty_db_gets_full_schema_without_copy(tmp_path):
 def test_pre_alembic_db_is_adopted_with_a_dated_copy(tmp_path):
     url = _url(tmp_path)
     prepara(url)
+    pre_alembic(url)
     eng = create_engine(url)
     with eng.begin() as c:
         c.execute(text("INSERT INTO users (username, password_hash, display_name, role) VALUES ('m', 'h', 'M', 'master')"))
-        pre_alembic(c)
     esito = prepara(url)
     assert esito["da"] is None and esito["a"] == testa()
     copia = Path(esito["copia"])
@@ -64,9 +64,9 @@ def test_pre_alembic_db_is_adopted_with_a_dated_copy(tmp_path):
 def _vecchi_legami(url, segreto="NULL", rivelato="'[]'"):
     """Un DB di prima di Alembic con le colonne dei segreti ancora nei legami (come il DB reale)."""
     prepara(url)
+    pre_alembic(url)
     eng = create_engine(url)
     with eng.begin() as c:
-        pre_alembic(c)
         c.execute(text("ALTER TABLE legami ADD COLUMN segreto JSON"))
         c.execute(text("ALTER TABLE legami ADD COLUMN rivelato_a JSON NOT NULL DEFAULT '[]'"))
         c.execute(text("INSERT INTO users (username, password_hash, display_name, role) VALUES ('m', 'h', 'M', 'master')"))
@@ -101,6 +101,7 @@ def test_old_secret_columns_with_data_stop_the_migration(tmp_path):
 def test_verifier_finds_broken_foreign_keys_and_blocks_migration(tmp_path):
     url = _url(tmp_path)
     prepara(url)
+    pre_alembic(url)
     eng = create_engine(url)
     with eng.begin() as c:  # una riga orfana entrata quando le foreign key erano spente
         c.execute(text("PRAGMA foreign_keys=OFF"))
@@ -109,7 +110,6 @@ def test_verifier_finds_broken_foreign_keys_and_blocks_migration(tmp_path):
                        "talents, inventory, pets, curses, quests, reputation, combat) VALUES (77, 'X', 'x', '', 1, 0, '', "
                        "'Bianco', 0, 0, '{}', '[]', '{}', '{}', '{}', '{}', '[]', '[]', '[]', '[]', '[]', '[]', '[]', "
                        "'[]', '[]', '{}')"))
-        pre_alembic(c)
     assert any("foreign key violata" in p for p in verifica(eng, schema=False))
     with pytest.raises(MigrazioneFallita, match="prima della migrazione"):
         prepara(url)

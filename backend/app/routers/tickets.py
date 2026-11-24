@@ -22,7 +22,7 @@ from ..db import get_db
 from ..models import Character, Issue, Ticket, User
 import threading
 
-from .. import evolution
+from .. import decisioni, evolution
 from .journal import _clean_text, _like
 
 _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo worker, vedi docs/DEPLOY.md)
@@ -30,8 +30,8 @@ _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo work
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
 Kind = Literal["funzione", "contenuto", "regola"]  # quelle che il giocatore può aprire
-AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione"]  # + incanti e quelle di sistema
-FORM_KINDS = ("evoluzione", "comunicazione", "incanto")  # si chiudono con il loro modulo, non con «Risolvi»
+AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione", "decisione"]
+FORM_KINDS = ("evoluzione", "comunicazione", "incanto", "decisione")  # si chiudono con il loro modulo, non con «Risolvi»
 Status = Literal["aperta", "in_esame", "risolta", "respinta", "ritirata"]
 ACTIVE = ("aperta", "in_esame")
 CLOSED = ("risolta", "respinta", "ritirata")
@@ -84,6 +84,15 @@ class EvolveIn(BaseModel):
     risposta: str = Field("", max_length=5000)
 
 
+class DecisioneIn(BaseModel):
+    """Esito di una richiesta di decisione (D13): il contenuto si manda solo per accettarla modificata."""
+    model_config = ConfigDict(extra="forbid")
+    version: int | None = None
+    esito: Literal["accettata", "accettata_modificata", "rifiutata"]
+    contenuto: dict | None = None
+    motivazione: str = Field("", max_length=5000)
+
+
 def rotate(db: Session, now: datetime | None = None) -> int:
     """Archivia le richieste chiuse da almeno TICKET_ARCHIVE_DAYS giorni. Ritorna quante. Idempotente."""
     now = now or _now()
@@ -118,7 +127,10 @@ def _out(t: Ticket, names: dict[int, str], chars: dict[int, str], user: User) ->
             "recipient_name": names.get(t.recipient_id) if t.recipient_id else None,
             "to_me": t.recipient_id == user.id, "meta": t.meta,
             "created_at": t.created_at, "updated_at": t.updated_at, "closed_at": t.closed_at,
-            "archived_at": t.archived_at, "archive_at": archive_at, "version": t.version}
+            "archived_at": t.archived_at, "archive_at": archive_at, "version": t.version,
+            "decisione_tipo": t.decisione_tipo, "autore_tipo": t.autore_tipo, "contenuto": t.contenuto,
+            "contenuto_versione": t.contenuto_versione, "esito": t.esito, "deciso_da": t.deciso_da,
+            "deciso_da_name": names.get(t.deciso_da) if t.deciso_da else None, "deciso_at": t.deciso_at}
 
 
 def _chars(db: Session) -> dict[int, str]:
@@ -285,6 +297,10 @@ def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current
         raise HTTPException(403, "Le comunicazioni del Master si commentano con un messaggio.")
     if t.kind in ("evoluzione", "comunicazione") and data.status == "risolta":
         raise HTTPException(422, "Un'evoluzione si chiude con «Definisci evoluzione».")
+    if t.kind == "decisione" and data.status in ("risolta", "respinta"):
+        raise HTTPException(422, "Una decisione si chiude con «Decidi»: accettata, accettata con modifiche o rifiutata.")
+    if t.kind == "decisione" and data.status == "ritirata" and t.autore_tipo != "giocatore":
+        raise HTTPException(422, "Si ritirano solo le proposte scritte da un giocatore.")
     if t.kind == "incanto" and data.status == "risolta":
         raise HTTPException(422, "Un incantesimo si approva con «Rivedi e approva»: entra nella libreria e nel grimorio del PG.")
     if t.kind == "incanto" and ("title" in f or "body" in f):
@@ -369,6 +385,27 @@ def define_evolution(ticket_id: int, data: EvolveIn, user: User = Depends(curren
         x.updated_at = now
         if x.recipient_id:
             x.seen_by_recipient = False
+    db.commit()
+    db.refresh(t)
+    return _out(t, _names(db), _chars(db), user)
+
+
+@router.post("/{ticket_id}/decisione", dependencies=[Depends(require_master)])
+def decide(ticket_id: int, data: DecisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il decisore chiude una richiesta di decisione: è l'unica via per applicarne l'effetto (D13)."""
+    t = _get(db, user, ticket_id)
+    _editable(t)
+    if t.kind != "decisione":
+        raise HTTPException(422, "Questa richiesta non è una decisione.")
+    if data.version is not None and data.version != t.version:
+        raise HTTPException(409, "La richiesta è cambiata in un'altra sessione: ricarica e riprova.")
+    try:
+        decisioni.risolvi(db, t, data.esito, decisore=user, contenuto=data.contenuto,
+                          motivazione=_clean_text(data.motivazione).strip())
+    except decisioni.DecisioneChiusa as ex:
+        raise HTTPException(409, str(ex)) from None
+    except decisioni.DecisioneNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
     db.commit()
     db.refresh(t)
     return _out(t, _names(db), _chars(db), user)

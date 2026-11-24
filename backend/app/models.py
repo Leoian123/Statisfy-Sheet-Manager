@@ -6,6 +6,19 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .db import Base
 
+# Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
+# è un cambio di schema: nuova revisione. Usati da app/catalogo.py e app/decisioni.py.
+_TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
+              "titolo", "creatura")
+_STATI_VOCE = ("abbozzo", "definita", "archiviata")
+_TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
+                   "class_up")
+_AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
+
+
+def _in(col: str, valori: tuple[str, ...]) -> str:
+    return f"{col} IN ({', '.join(repr(v) for v in valori)})"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -214,21 +227,27 @@ class JournalEntry(Base):
 class Ticket(Base):
     """Richiesta di un giocatore al Master: proposta di funzione, di contenuto o domanda sul regolamento.
     Stati: aperta → in_esame → risolta | respinta (oppure ritirata dall'autore). Chiusa (`closed_at`), dopo
-    `config.TICKET_ARCHIVE_DAYS` giorni va in archivio (`archived_at`) e da lì è solo leggibile."""
+    `config.TICKET_ARCHIVE_DAYS` giorni va in archivio (`archived_at`) e da lì è solo leggibile.
+    Le richieste di decisione (kind «decisione», D13) usano le colonne `decisione_tipo`…`deciso_at`: vedi app/decisioni.py."""
     __tablename__ = "tickets"
+    __table_args__ = (
+        CheckConstraint("decisione_tipo IS NULL OR " + _in("decisione_tipo", _TIPI_DECISIONE), name="decisione_tipo"),
+        CheckConstraint("autore_tipo IS NULL OR " + _in("autore_tipo", _AUTORI_DECISIONE), name="autore_tipo"),
+        CheckConstraint("(decisione_tipo IS NULL) = (kind <> 'decisione')", name="decisione_kind"),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    author_id: Mapped[int] = mapped_column(Integer, index=True)
-    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    char_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id"), nullable=True, default=None)
     kind: Mapped[str] = mapped_column(String(12))
     title: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(12), default="aperta", index=True)
     answer: Mapped[str] = mapped_column(Text, default="")
     messages: Mapped[list] = mapped_column(JSON, default=list)  # [{by, by_name, role, text, at}]
-    issue_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # questione delle regole creata
+    issue_id: Mapped[int | None] = mapped_column(ForeignKey("issues.id"), nullable=True, default=None)  # questione delle regole creata
     # Comunicazioni del Master al giocatore (kind "comunicazione"): destinatario, lettura; `meta` = dati di sistema
     # (evoluzione di una skill: {field, skill, ciclo, role, pair})
-    recipient_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
+    recipient_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None, index=True)
     seen_by_recipient: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     seen_by_author: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -236,6 +255,15 @@ class Ticket(Base):
     updated_at: Mapped[str] = mapped_column(String(40), default="")
     closed_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     archived_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, index=True)
+    # Richieste di decisione (passo 2, D13): tipo, chi propone, contenuto validato per tipo con soli id, esito
+    decisione_tipo: Mapped[str | None] = mapped_column(String(30), nullable=True, default=None, index=True)
+    autore_tipo: Mapped[str | None] = mapped_column(String(12), nullable=True, default=None)
+    contenuto: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    contenuto_versione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    esito: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    deciso_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
+    deciso_da_tipo: Mapped[str | None] = mapped_column(String(12), nullable=True, default=None)
+    deciso_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
@@ -319,15 +347,6 @@ class LegamiImpostazioni(Base):
 
 
 # ---------- Catalogo (passo 1 della migrazione a entità, docs/migrazione/SCHEMA.md §2) ----------
-# Vocabolari chiusi: devono restare uguali a app/catalogo.py (TIPI, STATI) e alla revisione 0003.
-_TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
-              "titolo", "creatura")
-_STATI_VOCE = ("abbozzo", "definita", "archiviata")
-
-
-def _in(col: str, valori: tuple[str, ...]) -> str:
-    return f"{col} IN ({', '.join(repr(v) for v in valori)})"
-
 
 class Voce(Base):
     """Scheda comune di ogni contenuto del mondo: id e nome bastano (D6). Il tipo aggiunge una tabella propria

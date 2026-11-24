@@ -4,6 +4,7 @@ import type { PlayerTicketKind, Ticket, TicketKind, TicketList, TicketStatus } f
 
 export const KIND_SHORT: Record<TicketKind, string> = {
   funzione: "Funzione", contenuto: "Contenuto", regola: "Regola", incanto: "Incantesimo", evoluzione: "Evoluzione", comunicazione: "Dal Master",
+  decisione: "Decisione",
 };
 export const KIND_HINTS: Record<TicketKind, string> = {
   funzione: "Un'idea per l'app: una schermata, un pulsante, un automatismo.",
@@ -12,6 +13,7 @@ export const KIND_HINTS: Record<TicketKind, string> = {
   incanto: "Componi un incantesimo (o un miracolo, se sei un chierico) con il wizard: il Master lo approva o lo respinge.",
   evoluzione: "Una skill ha raggiunto il Grado X: il Master definisce la passiva e il nuovo ciclo.",
   comunicazione: "Messaggio del Master: rispondi con un messaggio.",
+  decisione: "Una proposta che attende una decisione: si accetta, si accetta con modifiche o si rifiuta.",
 };
 export const KIND_ORDER: PlayerTicketKind[] = ["funzione", "contenuto", "regola"];
 /** Filtro del Master: anche le richieste aperte dal sistema. */
@@ -22,7 +24,7 @@ export function isSystemKind(k: TicketKind): boolean {
 }
 /** Si chiudono «risolte» solo con il loro modulo (evoluzione, approvazione dell'incantesimo), non con «Risolvi». */
 export function isFormKind(k: TicketKind): boolean {
-  return isSystemKind(k) || k === "incanto";
+  return isSystemKind(k) || k === "incanto" || k === "decisione";
 }
 /** Colore del chip di stato (classi .chip del tema). */
 export const STATUS_TONE: Record<TicketStatus, string> = {

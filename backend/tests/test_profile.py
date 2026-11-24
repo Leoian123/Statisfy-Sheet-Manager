@@ -35,9 +35,9 @@ def test_old_database_gets_profile_column(tmp_path):
     url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
     eng = create_engine(url)
     prepara(url)
+    pre_alembic(url)
     with eng.begin() as conn:
         conn.execute(text("ALTER TABLE characters DROP COLUMN profile"))
-        pre_alembic(conn)
     prepara(url)
     assert "profile" in {c["name"] for c in inspect(eng).get_columns("characters")}
     eng.dispose()

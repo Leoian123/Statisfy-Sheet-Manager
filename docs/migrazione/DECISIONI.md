@@ -604,6 +604,10 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 25. **Backup, istruzioni PRAGMA e verificatore stanno nella cartella delle migrazioni**, fuori dal codice dell'app; nell'app resta solo l'attivazione delle foreign key.
 26. **Le colonne vecchie `segreto` e `rivelato_a` della tabella dei legami si tolgono** (revisione 0002), ma solo se sono vuote: nel DB reale lo sono. Rimaste dalla versione in cui i segreti stavano nel legame, impedivano di creare legami nuovi.
 27. **Le voci confrontano i nomi senza maiuscole, accenti e spazi doppi** («Dàrdo  Arcano» = «dardo arcano»), sia per il nome sia per gli alias.
+28. **Le richieste di decisione sono un tipo di richiesta («Decisione»)** nella stessa tabella delle altre; si chiudono solo con l'esito, mai con il «Risolvi» generico.
+29. **Ogni tipo di decisione ha uno schema del contenuto e un esecutore registrati insieme** al codice che li usa: oggi nessuno è attivo. L'esecutore lavora nella stessa transazione della decisione: se fallisce, la richiesta resta aperta e non cambia nulla.
+30. **Se lo schema di un tipo cambia mentre una proposta è in attesa**, la proposta non si può accettare così com'è: si accetta con modifiche, mandando il contenuto aggiornato.
+31. **Autore, destinatario, PG, questione e decisore di una richiesta sono collegamenti veri** (foreign key). Eliminare un account toglie il destinatario dalle comunicazioni ricevute; un account che ha preso decisioni o creato voci del catalogo non si elimina, si disattiva (come già per chi ha scritto richieste).
 
 ---
 
