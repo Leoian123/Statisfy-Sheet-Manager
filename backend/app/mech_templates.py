@@ -170,8 +170,8 @@ TEMPLATES: list[dict] = [
     # Meccaniche trovate negli incantesimi esistenti
     T(58, NUOVE, "Effetto agganciato a un'etichetta", "Passiva: ogni incantesimo #Vis lancia anche un dardo.",
       M(tipo="passiva", rider=[{"etichetta": "Vis", "effetto": E("danno", F("fissa", min=80, tipo="Vis"))}])),
-    T(59, NUOVE, "Fusione", "Richiede di conoscere Scudo e Dardo arcano.",
-      M(E("danno", F(tipo="Vis"), forma="area", bers={"n": 4}), fusione=["Scudo", "Dardo arcano"], mp=80)),
+    T(59, NUOVE, "Fusione", "Unisce due incantesimi che il personaggio conosce già: indicali in «Fusione di».",
+      M(E("danno", F(tipo="Vis"), forma="area", bers={"n": 4}), fusione=[], mp=80)),
     T(60, NUOVE, "Immobilizzare", "Non si muove né schiva, ma può agire.",
       M(E("status_applica", status="Immobilizzato", turni=2))),
     T(61, NUOVE, "Rivelare", "Annulla l'invisibilità e mostra le statistiche.", M(E("rivela"), tiro_colpire=False)),

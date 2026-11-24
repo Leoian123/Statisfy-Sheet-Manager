@@ -170,29 +170,31 @@ function Axis({ label, children, tip }: { label: string; children: ReactNode; ti
   );
 }
 
-/** Etichette: Invio o virgola aggiungono, ✕ toglie. */
-function Tags({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+/** Lista di voci brevi (etichette, componenti di una fusione): Invio o virgola aggiungono, ✕ toglie. */
+function Tags({ value, onChange, label = "Etichette", ph = "es. Ignis, Proiettile", max = MAX_TAGS, hash = true, title }: {
+  value: string[]; onChange: (v: string[]) => void; label?: string; ph?: string; max?: number; hash?: boolean; title?: string;
+}) {
   const id = useId();
   const [s, setS] = useState("");
   const add = (raw: string) => {
     const next = [...value];
-    for (const p of raw.split(",").map((x) => x.trim().replace(/^#/, "").slice(0, 80)).filter(Boolean)) {
-      if (!next.includes(p) && next.length < MAX_TAGS) next.push(p);
+    for (const p of raw.split(",").map((x) => (hash ? x.trim().replace(/^#/, "") : x.trim()).slice(0, 80)).filter(Boolean)) {
+      if (!next.some((x) => norm(x) === norm(p)) && next.length < max) next.push(p);
     }
     if (next.length !== value.length) onChange(next);
     setS("");
   };
   return (
     <span className="mc-f mc-wide">
-      <label className="mc-k" htmlFor={id}>Etichette</label>
+      <label className="mc-k" htmlFor={id} title={title}>{label}</label>
       <span className="mc-tags">
         {value.map((t) => (
-          <span key={t} className="chip violet mc-tag">#{t}
-            <button type="button" className="mc-x" aria-label={`Togli l'etichetta ${t}`} onClick={() => onChange(value.filter((x) => x !== t))}>✕</button>
+          <span key={t} className="chip violet mc-tag">{hash ? "#" : ""}{t}
+            <button type="button" className="mc-x" aria-label={`Togli ${t} da ${label}`} onClick={() => onChange(value.filter((x) => x !== t))}>✕</button>
           </span>
         ))}
-        {value.length < MAX_TAGS && (
-          <input id={id} className="input mc-in mc-tagin" value={s} placeholder="es. Ignis, Proiettile" autoComplete="off" maxLength={200}
+        {value.length < max && (
+          <input id={id} className="input mc-in mc-tagin" value={s} placeholder={ph} autoComplete="off" maxLength={200}
             onChange={(e) => { if (e.target.value.includes(",")) add(e.target.value); else setS(e.target.value); }}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(s); } else if (e.key === "Backspace" && !s && value.length) onChange(value.slice(0, -1)); }}
             onBlur={() => s.trim() && add(s)} />
@@ -584,7 +586,15 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
         <EffectList items={m.effetti ?? []} max={vocab.max_effects} depth={1} k={k} noun="Effetto" addLabel="Effetto"
           onChange={(v) => edit((n) => { n.effetti = v; })} />
 
-        {(m.interazioni?.length || m.rider?.length || m.fusione?.length || m.usi || m.rischio) ? (
+        {(m.fusione !== undefined) && (
+          <div className="mc-head">
+            <Tags label="Fusione di" hash={false} max={3} ph="es. due incantesimi che il personaggio conosce già"
+              title="Gli incantesimi (2 o 3) che questa abilità unisce: in combattimento si può usare solo se il personaggio li conosce tutti."
+              value={m.fusione} onChange={(v) => edit((n) => { n.fusione = v; })} />
+          </div>
+        )}
+
+        {(m.interazioni?.length || m.rider?.length || m.usi || m.rischio) ? (
           <p className="xs muted">Il modello ha anche interazioni, rider, usi o rischio: restano invariati (qui non si modificano).</p>
         ) : null}
 

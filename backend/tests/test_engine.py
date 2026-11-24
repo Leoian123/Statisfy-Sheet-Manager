@@ -48,8 +48,7 @@ def test_every_template_runs(t):
     m, errs = MECH.parse(t["mech"])
     assert not errs, errs
     assert MECH.describe(m)
-    extra = [ab("Scudo", TPL[9]), ab("Dardo arcano", TPL[1])] if m.fusione else []
-    s = base_state([ab("Prova", t["mech"])] + extra)
+    s = base_state([ab("Prova", t["mech"])])
     if m.tipo == "passiva" or m.timing == "reazione":
         for _ in range(4):
             E.next_turn(s, random.Random(2))
@@ -329,10 +328,26 @@ def test_rider_on_tag_and_interaction_combo():
     assert s["combattenti"]["n1"]["hp"] == 100000 - 110 - 30 - 150
 
 
-def test_fusion_requires_known_abilities():
-    s = base_state([ab("Esplosione", TPL[59])])
+def test_fusion_template_is_generic():
+    """Il modello non impone incantesimi precisi: i componenti li sceglie chi forgia."""
+    assert TEMPLATES[58]["cat"] == 59 and TPL[59]["fusione"] == []
+
+
+@pytest.mark.parametrize("comp", [["Gelo", "Lampo"], ["Scudo", "Dardo arcano", "Cura"]])
+def test_fusion_requires_known_abilities(comp):
+    fus = {**TPL[59], "fusione": comp}
+    s = base_state([ab("Esplosione", fus)])
     with pytest.raises(E.EngineError, match="fusione"):
         use(s, "Esplosione")
+    known = [ab(n, TPL[1]) for n in comp]
+    s = base_state([ab("Esplosione", fus)] + known)
+    assert use(s, "Esplosione")["esito"] == "ok"
+
+
+@pytest.mark.parametrize("comp", [["Gelo"], ["Gelo", "gelo "]])
+def test_fusion_needs_two_distinct(comp):
+    _, errs = MECH.parse({**TPL[59], "fusione": comp})
+    assert any("fusione" in e for e in errs)
 
 
 def test_upcast_from_passive():

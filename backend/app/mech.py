@@ -273,6 +273,9 @@ def mech_errors(m: Mech) -> list[str]:
     for c in m.costi:
         if c.risorsa == "stack" and not c.status.strip():
             errs.append("Costo in stack: indica lo status che si consuma.")
+    fus = {f.strip().casefold() for f in m.fusione if f.strip()}
+    if m.fusione and len(fus) < 2:
+        errs.append("Una fusione unisce almeno due incantesimi diversi già conosciuti.")
     return errs
 
 
