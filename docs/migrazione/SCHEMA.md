@@ -1,0 +1,567 @@
+# Proposta dello schema delle tabelle
+
+**Stato: proposta da approvare.** Tutte le domande aperte hanno risposta (§6). Non si scrive codice finché l'autore non approva questo documento.
+
+Applica [DECISIONI.md](DECISIONI.md) D1–D35 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
+
+Convenzioni valide per tutte le tabelle:
+- `id INTEGER PK`; ogni riferimento è una FK vera con `PRAGMA foreign_keys=ON`;
+- vincoli con nomi secondo la convenzione della `MetaData` (D5);
+- `created_at` e `updated_at` in testo ISO, come oggi;
+- `version` per il blocco ottimistico sulle tabelle che si modificano dalle API, come oggi su `characters`.
+
+---
+
+## 1. Fatti verificati nel codice e nel DB
+
+Sono i dati da cui parte la proposta. Il DB è quello reale del 24/11/2026.
+
+| Fatto | Conseguenza |
+|---|---|
+| Nessuno scontro è aperto. | La condizione di D4 "scontri chiusi prima della migrazione" oggi è soddisfatta. |
+| Nessun costo in FEDE esiste nei dati: 0 in `characters`, `forge_entries`, `npcs` e `scontri`. | Basta togliere FEDE dal modello dei miracoli (D16). |
+| `active_skills` non ha meccanica salvata: le righe sono `{name, effect, lvl, pct, cost, cd}`. Una sola skill ha `costi`. | Quasi tutte le definizioni nascono con la meccanica vuota, cioè "non ancora definita" (D6). |
+| I bonus dei titoli sono **copiati** nella colonna `titoli` di ogni statistica (`rules.assign_title`). La STR di Eric ha `titoli: 213`. | Contraddice D9, perché i bonus dei titoli sono tratti. Non si riconcilia: la verità sta nelle entità e il contributo dei titoli si calcola dai titoli posseduti (D21). |
+| Statistiche presenti: le 4 di sistema su tutti; FIN e AUT su Kelvin; CHA su Eric, Corax e Connor; WIS su Eric; SHA e KI su Corax; LCK su Dante. | Sono le statistiche emergenti da creare nel catalogo. La Fede oggi non ce l'ha nessuno. |
+| "Re dei Giochi" è un talento di Dante. | Si migra a titolo unico assegnato a Dante (D9). |
+| Gelo ha `soglia: 3` e `diventa: "Congelato"`: al terzo stack Gelo sparisce e diventa Congelato per 1 turno (`engine.add_status`). Non esiste nessuna regola "Bagnato + Gelo". La combinazione fra due status oggi si fa solo con un'abilità che consuma uno status (`status_consuma`). "Bagnato" non è nel catalogo. | La soglia resta automatica; le combinazioni diventano regole di catalogo che generano una richiesta (D12, §3.6). |
+| Le formule attuali dei massimi: HP `100 + VIT×15`, MP `50 + INT×10`, SP `50 + (STR+DEX)×5`, KI `100 + KI×8`. Rigenerazioni: HP `VIT / 10` al minuto (solo mostrata, nessun punto la applica); KI `VIT / 30` a turno, `VIT / 15` al minuto, `VIT / 5` al minuto in meditazione; **MP +15% e SP +25% del proprio massimo a fine turno**, solo per i PG (`rules.REGEN`, ripetuto a mano in `engine.py:1305-1309`). | Sono i valori di seed della §3.2 (INVENTARI §4, punto 4). |
+| `moltMag` dipende da `magia.nucleo` e `magia.talenti`, due numeri liberi sulla scheda. | Restano come sono: non sono riferimenti a entità. |
+
+---
+
+## 2. Infrastruttura comune del catalogo
+
+Ogni contenuto del mondo (statistica, risorsa, sfera, abilità, status, classe, razza, titolo) è una **voce**. La tabella `voce` contiene ciò che hanno tutte; ogni tipo ha la sua tabella con chiave primaria uguale a `voce.id`. Così alias, flag, abbozzi, proposte e ricerca funzionano allo stesso modo per tutti, con FK vere.
+
+### `voce`
+| Colonna | Tipo | Note |
+|---|---|---|
+| id | INTEGER PK | |
+| tipo | TEXT NOT NULL | `statistica`, `risorsa`, `contesto`, `sfera`, `dio`, `abilita`, `status`, `talento`, `classe`, `razza`, `titolo`, `creatura`. È vocabolario del motore, chiuso. |
+| nome | TEXT NOT NULL | Solo per mostrare. |
+| sottotipo | TEXT NOT NULL DEFAULT '' | Per le abilità: `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva` (è il vecchio `abilita.tipo`, spostato qui). Vuoto per gli altri tipi. |
+| nome_norm | TEXT NOT NULL | Minuscolo, senza spazi in eccesso. `UNIQUE(tipo, sottotipo, nome_norm)`: un miracolo "Cura" e un incantesimo "Cura" coesistono; due incantesimi "Cura" no, e nemmeno due miracoli "Cura" di dei diversi (D34). |
+| descrizione | TEXT NULL | NULL = non ancora definita. |
+| stato | TEXT NOT NULL | `abbozzo`, `definita`, `archiviata`. |
+| creata_da | INTEGER FK users NULL | |
+| x_ciclo | INTEGER NULL | Grado X della voce (D8). NULL = 10, il valore predefinito (D11). Ha senso per le abilità. |
+
+**Le voci non si cancellano: si archiviano.** Gli id dentro le `Mech` (D4, "Transizione") non hanno una FK; l'archiviazione garantisce che non restino mai orfani. Una voce archiviata non si propone più nelle ricerche, ma chi la possiede la conserva.
+
+### `voce_alias`
+`(id, voce_id FK, testo, testo_norm)`, con `UNIQUE(testo_norm, voce_id)`. Serve solo alla ricerca (D6). Il seed contiene le varianti di razza del file di mappatura.
+
+### `voce_flag`
+`(voce_id FK, flag TEXT, valore JSON NULL)`, PK `(voce_id, flag)`.
+- I nomi dei flag sono vocabolario chiuso del motore, validato in un solo punto: per esempio `fede`, `fortuna`, `si_rompe_colpito`, `non_bersagliabile`, `incantatore`.
+- Il motore chiede "questa voce ha il flag X?" con una sola funzione, che per gli status risale anche il `parent_id` (D4).
+- I modificatori di `status_catalog.MODIFIERS` diventano questi flag.
+
+### Richieste: la tabella `tickets` esistente, estesa (D13)
+Niente tabella nuova per le proposte: il canale unico è `tickets`. Le richieste di oggi (proposte di funzione, domande sul regolamento, comunicazioni) restano come sono; le richieste **di decisione** usano le colonne nuove.
+
+| Colonna nuova o modificata | Note |
+|---|---|
+| author_id, char_id, recipient_id | Diventano FK vere (users, characters). |
+| decisione_tipo | TEXT NULL, elenco chiuso: `combinazione_status`, `evoluzione`, `variante`, `specializzazione`, `voce_catalogo`, `miracolo` (D16). Previsto nel contratto, non attivo: `class_up` (D18). NULL = richiesta di oggi, non di decisione. |
+| autore_tipo | `giocatore`, `master`, `sistema`, più avanti `modello`. `sistema` è il motore che riconosce una combinazione di status. |
+| contenuto | JSON validato con lo schema di `decisione_tipo`, ogni riferimento per id. Contiene tutto il contesto: chi, cosa, su quale portatore, quali alternative. |
+| contenuto_versione | INTEGER |
+| esito | JSON NULL: la decisione strutturata. Tre forme per ogni tipo: `accettata`, `rifiutata`, `accettata_modificata` con il contenuto finale (D16). |
+| deciso_da | FK users NULL; `deciso_da_tipo`: oggi sempre `master` |
+| deciso_at | |
+
+- `meta` oggi contiene nomi (`meta.skill`): si migra a `contenuto` con gli id e poi si contrae.
+- **Risolvere la richiesta è l'unica via per applicarne l'effetto.** Un solo servizio esegue l'esito per ogni `decisione_tipo` usando le operazioni di base (per gli status: rimuovi, applica).
+- Una richiesta aperta non blocca mai il gioco.
+- Nessuna rotta e nessuna autenticazione per un modello: il contratto è lo schema di `contenuto` ed `esito`.
+- Gli stati: vedi §6, A14.
+
+---
+
+## 3. Tabelle del catalogo
+
+### 3.1 `statistica`  (PK `voce_id`)
+| Colonna | Note |
+|---|---|
+| codice | TEXT, `UNIQUE`. STR, DEX, VIT, INT, FIN, AUT… presi dai dati, senza rinominarli. |
+| di_sistema | BOOL. Vero solo per le quattro chiuse: non si eliminano, il codice non si modifica. |
+
+Fede e Fortuna si riconoscono dal flag `fede` / `fortuna` in `voce_flag`, mai dal codice.
+
+### 3.2 `risorsa`, `formula`, `formula_termine`, `risorsa_rigenerazione`
+**`risorsa`** (PK `voce_id`): `codice UNIQUE`, `di_sistema` (HP, MP, SP), `colore`, `formula_max_id FK formula`.
+
+**`formula`**: `(id, base REAL)`.
+**`formula_termine`**: `(id, formula_id FK, statistica_id FK statistica NULL, risorsa_max_id FK risorsa NULL, moltiplicatore REAL, divisore REAL DEFAULT 1)`, con un CHECK "esattamente uno fra `statistica_id` e `risorsa_max_id`" (D28).
+- La formula del massimo di una risorsa non può riferirsi al proprio massimo né creare un ciclo fra risorse (MP che dipende da SP che dipende da MP). Il servizio che salva le formule lo controlla e rifiuta con un errore chiaro.
+- Il valore è `base + Σ riferimento × moltiplicatore / divisore`. Il riferimento è una statistica oppure il massimo di una risorsa (D28). Una statistica o una risorsa assente vale zero.
+- Il divisore separato evita frazioni inesatte come `1/30`.
+- È un dato validato, mai una stringa da interpretare.
+
+**`contesto`** (PK `voce_id`): nessuna colonna oltre a `voce`. È una voce aperta: il Master ne crea di nuove (D15, D26). Seed: `combattimento`, `fuori`, `meditazione`.
+- Il motore a fine turno passa il contesto che ha il flag `turno_scontro`. Lo cerca per flag, mai per nome, così il Master può rinominarlo.
+- Nessun altro contesto ha un trattamento speciale.
+
+**`risorsa_rigenerazione`**: `(id, risorsa_id FK, contesto_id FK contesto, formula_id FK, ogni_secondi INTEGER)`, `UNIQUE(risorsa_id, contesto_id)`. Senza una riga per il contesto in corso la risorsa non si rigenera; mai oltre il massimo.
+
+Tutti i valori sono **seed provvisori** (D26): il Master li corregge dall'editor.
+
+| Risorsa | Massimo (seed) | Rigenerazione (seed) |
+|---|---|---|
+| HP (sistema) | 100 + VIT×15 | VIT / 10 ogni 60 s in `fuori` |
+| MP (sistema) | 50 + INT×10 | 15% del massimo di MP ogni 6 s in `combattimento` |
+| SP (sistema) | 50 + STR×5 + DEX×5 | 25% del massimo di SP ogni 6 s in `combattimento` |
+| KI (catalogo) | 100 + KI×8 | VIT / 30 ogni 6 s in `combattimento`; VIT / 15 ogni 60 s in `fuori`; VIT / 5 ogni 60 s in `meditazione` |
+
+**Il tempo (D15).** Nessuna tabella: `avanza_tempo(personaggi, durata_secondi, contesto_id)` è l'unica operazione che fa passare il tempo. Ha un registro di reazioni; ora ne ha due, rigenerazione e durata degli status. La durata del turno (6 s) è una costante in un solo punto.
+
+Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione` e `regen` passano a questi dati. Le altre derivate (Evasione, Precisione, Carico…) restano funzioni Python (D6).
+
+### 3.3 `sfera` e `dio`  (PK `voce_id`)
+`tipo_danno TEXT`, `analoga_id FK sfera NULL`, `opposta_id FK sfera NULL`, `note_gradi TEXT NULL`. È l'unica fonte di tipi di danno ed etichette (D3).
+
+**`dio`**: `dominio`, `epiteto`, `tono`, `voti JSON` (testo). Seed: `rules.GODS`. I miracoli e il favore puntano al dio per id (D16).
+
+### 3.4 `abilita`  (PK `voce_id`): le definizioni di base
+| Colonna | Note |
+|---|---|
+| (tipo) | Non è più una colonna di `abilita`: è `voce.sottotipo` (D34). Valori `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva`; le ultime due sono le abilità concesse dai titoli (D9). |
+| dio_id | FK dio NULL. Obbligatorio per i miracoli, vietato per gli altri tipi (CHECK). |
+| potenza_a, potenza_b | REAL NULL. Solo i miracoli: potenza = `a + b × Fede` (D16). Nessun valore predefinito; il Master li modifica dall'editor con effetto immediato. |
+| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno ogni riferimento è un id. |
+| mech_versione | INTEGER |
+| sfera_id | FK sfera NULL. Valorizzato solo sulla skill "conoscenza della sfera" (D3). `UNIQUE` quando non NULL: una sola per sfera. |
+| deriva_da_id | FK abilita NULL. Solo per le skill nate come ramo: "Spada: Iaido" deriva da "Spada". Una sola definizione per ramo (D20). |
+
+### 3.5 `incantesimo_sfera`
+`(abilita_id FK, sfera_id FK, grado_richiesto INTEGER NULL)`, PK `(abilita_id, sfera_id)`. Esattamente come D3: NULL significa "non stimato".
+
+### 3.6 `status`  (PK `voce_id`)
+| Colonna | Note |
+|---|---|
+| parent_id | FK status NULL: derivazione (D4) |
+| categoria | TEXT NULL, per esempio `forma` |
+| polarita | `buono` o `cattivo`, come oggi |
+| durata_suggerita_s | INTEGER NULL, in secondi (D15). NULL = perenne. |
+| stack_max | INTEGER NULL |
+| soglia | INTEGER NULL, con `diventa_id FK status NULL`: la trasformazione a soglia di oggi, che resta automatica (D12) |
+| mech | JSON NULL: gli effetti numerici (D4) |
+| dispellabile | BOOL |
+
+I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`. Il seed è `status_catalog.STATUS`.
+
+**`status_combinazione`** (D12): `(id, status_a_id FK status, status_b_id FK status, risultato_id FK status, creata_da FK users)`.
+- L'ordine non conta: si salva con `status_a_id < status_b_id` e `UNIQUE(status_a_id, status_b_id, risultato_id)`.
+- Una regola vale anche per i derivati: la ricerca risale i `parent_id`.
+- La tabella parte vuota. Quando `applica` trova una o più regole, lo status si applica comunque e si apre **una** richiesta `combinazione_status` con tutte le alternative; il Master ne sceglie al massimo una.
+
+### 3.7 `talento`, `classe`, `razza`, `titolo`  (PK `voce_id`)
+- **`talento`** (D18): `rarita NULL`. Gli effetti restano testo descrittivo (`voce.descrizione`). Nel contratto, non ora: cosa concede a ogni rarità.
+- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`. Albero come skill e status; la specializzazione eredita i tratti della madre.
+- **`razza`**: nessuna colonna oltre a `voce`.
+- **`titolo`**: `rarita`, `unico BOOL`.
+- I tratti di tutte e quattro sono flag, modificatori (§3.8) e concessioni (§3.7b).
+
+**Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
+
+### 3.7b `concessione` (D18)
+Un unico meccanismo per "una fonte concede un'entità": titoli oggi, talenti, classi e razze poi.
+
+| Colonna | Note |
+|---|---|
+| id | |
+| fonte_id | FK voce: chi concede (titolo, talento, classe, razza) |
+| oggetto_id | FK voce: cosa concede (abilità, status, titolo…). Il tipo di entità è `voce.tipo` dell'oggetto. |
+| modo | `tratto` (vale finché si possiede la fonte, calcolato in lettura) o `dotazione` (ricevuta una volta all'acquisizione) |
+| parametri | JSON NULL validato: per esempio il grado di partenza di un'abilità ("Schermidore": Spada al grado 3) |
+| rarita | NULL: nel contratto, per le concessioni di un talento a una certa rarità; non usata ora |
+
+"Re dei Giochi" concede in modo `tratto` la passiva "Re dei Giochi" e l'attiva "All In".
+
+### 3.8 `modificatore`
+Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3).
+
+| Colonna | Note |
+|---|---|
+| id | |
+| voce_id | FK voce NULL: chi lo concede (titolo, razza, classe, talento, abilità passiva, status) |
+| particolarita_id | FK particolarita NULL: la specializzazione personale che lo concede (D33). CHECK: esattamente uno fra `voce_id` e `particolarita_id`. |
+| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27) |
+| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. |
+| statistica_id | FK statistica NULL |
+| risorsa_id | FK risorsa NULL |
+| derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
+| parametro | TEXT NULL: il parametro della formula (`divisore`). NULL = il valore finale. |
+| tipo | `imposta`, `somma` (bonus fisso, D25) o `aumenta` (percentuale, D17) |
+| fonte | `passiva` o `attiva` (D17) |
+| valore | REAL |
+
+**Da dove la funzione unica raccoglie i modificatori di un portatore** (D17, D33):
+- dalle voci che possiede come tratto: titoli, razza, classi, talenti, e le abilità che questi concedono (`concessione` in modo `tratto`). Fonte `passiva`;
+- dalle **specializzazioni delle sue istanze** (`particolarita` → `modificatore.particolarita_id`). Fonte `passiva`;
+- dagli status che ha addosso (`status_istanza` → `status` → `modificatore.voce_id`). Fonte `attiva`.
+
+Una specializzazione ha quindi due parti, entrambe additive: le righe di `modificatore` per ciò che cambia statistiche, derivate, risorse e potenza; la `mech` per ciò che succede in combattimento (trigger, effetti: "il primo attacco su un nuovo bersaglio è doppio").
+
+Il momento di attivazione di un modificatore `attivo` è quello dell'istanza che lo porta (`status_istanza.applicata_at`). Il calcolo sta in un'unica funzione per tutte le derivate:
+1. base dalla formula;
+2. `imposta`: un attivo prevale su un passivo; a parità di fonte vince l'ultimo attivato;
+3. `+` la somma di tutti i bonus fissi `somma` (D25);
+4. `×` (1 + la somma di tutte le percentuali `aumenta`), applicata una volta.
+
+`explain` elenca applicati e scartati con il motivo.
+
+Un vincolo CHECK richiede esattamente un bersaglio coerente con `bersaglio_tipo`.
+
+Le derivate Python dichiarano i propri parametri con il valore predefinito. Per esempio `bonusFortuna(divisore=100)`, e la formula legge il parametro già modificato. Così "Re dei Giochi" è `imposta divisore = 50` e "All In" è `imposta divisore = 1`, senza nessun caso speciale.
+
+I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
+
+---
+
+## 4. Tabelle del personaggio (istanze)
+
+Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sulle creature (D19). Le tabelle di istanza hanno quindi un **portatore**: `pg_id FK characters NULL`, `npc_id FK npcs NULL`, `creatura_id FK creatura_istanza NULL`, con un CHECK "esattamente uno dei tre". Nelle tabelle sotto, "portatore" indica queste tre colonne.
+
+### 4.1 `pg_statistica`
+`(id, pg_id/npc_id, statistica_id FK, iniziale, creazione, investiti, levelup, altro, note)`, `UNIQUE(portatore, statistica_id)`.
+- Sono le colonne di oggi meno `titoli`, che diventa calcolata.
+- Le quattro di sistema esistono sempre (invariante con test).
+
+### 4.2 `pg_risorsa`
+`(id, portatore, risorsa_id FK, attuale REAL)`, `UNIQUE(portatore, risorsa_id)`.
+- Il massimo non si salva: si calcola dalla formula e dai modificatori.
+- HP, MP e SP esistono sempre. Possedere una risorsa del catalogo significa avere la riga.
+
+### 4.3 `pg_abilita`: l'istanza (D1, D2)
+| Colonna | Note |
+|---|---|
+| id | È l'id che usano cooldown, usi, cariche, trigger e diario. |
+| portatore | `pg_id` / `npc_id` |
+| abilita_id | FK abilita, NOT NULL. `UNIQUE(portatore, abilita_id)`. |
+| parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2) |
+| grado | INTEGER |
+| pct | REAL |
+| cicli_chiusi | INTEGER DEFAULT 0 |
+| usi | INTEGER |
+| acquisita_at | |
+
+Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
+
+### 4.4 `particolarita`
+| Colonna | Note |
+|---|---|
+| id | |
+| istanza_id | FK pg_abilita |
+| tipo | `variante` o `specializzazione` (D32). La passiva nata alla chiusura di un ciclo **è** la specializzazione. |
+| mech | JSON validato: **aggiunge** e basta (D1). Il validatore rifiuta ogni campo che riscriverebbe la base. |
+| mech_versione | INTEGER |
+| concessa_da | FK users |
+| grado_nascita, ciclo | INTEGER: il grado e il ciclo in cui è nata |
+| contesto_dio | TEXT NULL: solo per i miracoli, nessuna logica (D2) |
+| ticket_id | FK tickets NULL: la richiesta approvata da cui è nata (D13) |
+
+I tipi di richiesta `passiva` e `specializzazione` diventano uno solo: `specializzazione`.
+
+**Le due particolarità al tavolo (D32):**
+- **Variante**: cambia *come* il personaggio usa la sua versione dell'abilità, aggiungendo qualcosa alla base. Nasce dall'uso prima della chiusura del ciclo. Esempio: il "Dardo Arcano" di Eric che insegue il bersaglio dietro un angolo. Per gli incantesimi la crea il giocatore con l'uso (approvata dal Master con una richiesta); per i miracoli la dona il dio, quindi solo il Master; le skill non ne hanno.
+- **Specializzazione**: il bonus sempre attivo che il Master assegna quando un ciclo si chiude (grado X), in base a come l'abilità è stata usata. È la "passiva" di D2. Se ne accumula una per ciclo.
+- **Il ramo evoluto non è una particolarità**: "Spada: Iaido" è un nodo nuovo dell'albero (`pg_abilita.parent_id`), con grado, cicli e specializzazioni propri.
+
+Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
+- una skill non ha varianti;
+- una specializzazione nasce solo alla chiusura di un ciclo, quindi con grado ≥ X;
+- una variante di miracolo la crea solo un Master.
+
+### 4.5 `pg_titolo`
+`(id, pg_id FK, titolo_id FK, acquisito_at, unico_blocco INTEGER NULL)`, `UNIQUE(pg_id, titolo_id)`, `UNIQUE(unico_blocco)`.
+
+`unico_blocco` vale `titolo_id` quando il titolo è unico e NULL altrimenti. In questo modo il DB stesso rifiuta un secondo possessore. Il servizio lo imposta, e un test verifica il rifiuto.
+
+### 4.5b `pg_talento` e `pg_classe` (D18)
+- **`pg_talento`**: `(id, portatore, talento_id FK talento, rarita, acquisito_at)`, `UNIQUE(portatore, talento_id)`. `rarita` è quella a cui il personaggio lo possiede, già pronta per l'evoluzione futura.
+- **`pg_classe`**: `(id, pg_id FK, classe_id FK classe, livello_ottenuta INTEGER, acquisita_at)`. È l'elenco delle classi acquisite; la classe attuale è l'ultima. Sostituisce la stringa `characters.classe`.
+
+### 4.6 `status_istanza` (D4)
+| Colonna | Note |
+|---|---|
+| id | |
+| status_id | FK status |
+| portatore | `pg_id` / `npc_id` |
+| durata_s | INTEGER NULL, secondi rimanenti (D15). NULL = perenne. In combattimento si mostra in turni (÷ 6). |
+| stack | INTEGER |
+| valore | REAL: l'intensità decisa da chi applica, come oggi |
+| statistica_id | FK statistica NULL: per gli status come "Modifica" |
+| origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). NULL = applicato direttamente dal Master. Non si richiede mai (D4; scelta tecnica 11). |
+| applicata_da | FK users NULL |
+| applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
+
+Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello scontro conserva solo gli id delle istanze. La durata scala solo dentro `avanza_tempo`, in qualsiasi contesto (D15).
+
+### 4.6b Creature: il contratto (D19)
+Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
+- **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`. Statistiche, abilità e status della specie si esprimono con le stesse tabelle di tutti: concessioni (§3.7b) in modo `dotazione` e modificatori.
+- **`creatura_istanza`**: `(id, creatura_id FK creatura, nome TEXT NULL, livello INTEGER, scontro_id FK scontri NULL, viva BOOL, created_at)`. È il singolo esemplare: un portatore come un PG. Statistiche e risorse dell'esemplare stanno in `pg_statistica` e `pg_risorsa` con `creatura_id`.
+- Finché lo scontro non usa queste tabelle, le creature restano nello stato dello scontro come oggi, ma i loro status sono già `status_id` del catalogo.
+
+#### Scontro misto se le creature restano nello stato dello scontro
+Oggi ogni combattente (PG, PNG, creatura, evocazione) vive nello stato dello scontro; gli status scalano di un turno alla fine del turno di chi li porta e spariscono quando lo scontro finisce. Dal passo 6, se le creature non usano `creatura_istanza`:
+- **Durate.** Gli status di PG e PNG stanno in `status_istanza`, in secondi: alla fine del turno di quel combattente il motore chiama `avanza_tempo(lui, 6 s, combattimento)`. Gli status delle creature restano nello stato, in turni, e scalano con il codice di oggi. Al tavolo si vedono uguali (1 turno = 6 s), ma sono **due meccanismi** da tenere allineati. Se il Master fa passare tempo fuori dallo scontro, solo PG e PNG ne risentono.
+- **Richieste di combinazione.** Per una creatura il portatore non ha un id stabile: è "il combattente n3 dello scontro 12". La richiesta punta a qualcosa che sparisce a fine scontro; se il Master risponde dopo, va chiusa d'ufficio. Eseguire l'esito vuol dire togliere e applicare status nello stato dello scontro con un secondo esecutore.
+- **Applica, rimuovi, modifica.** Vanno scritte **due volte**: sulla tabella per PG e PNG, sullo stato per le creature, con gli stessi controlli (status dal catalogo, stack, soglie, combinazioni). Poi la seconda copia va tolta quando le creature diventano entità.
+
+#### Costo di usare `creatura_istanza` già al passo 6 (id, PV, status)
+- Le tabelle `creatura` e `creatura_istanza` esistono già come contratto; i PV stanno in `pg_risorsa` (HP), che arriva al passo 4.
+- `creature_combatants` (`scontri.py:208`) crea una riga `creatura_istanza` per ogni esemplare, invece di un id locale `n3`.
+- La riga di un incontro deve puntare a una voce del bestiario, non a un nome libero: la Forgia degli incontri sceglie o crea la voce con un solo gesto (D6). **Nei dati non c'è nessun incontro salvato**: niente da convertire.
+- Lo scontro continua a lavorare sullo stato per velocità, ma ogni combattente porta l'id della sua istanza; a ogni azione PV e status si salvano sulle tabelle con la stessa sincronizzazione che oggi esiste per i PG (`scontri.py:273`, `286`).
+- **Restano escluse le evocazioni** (`engine.py:690`): il loro nome viene dalla `Mech` come testo libero, e diventa un id di creatura solo al passo 7, quando la `Mech` passa agli id. Fino al passo 7 restano nello stato.
+
+**Stima**: un lavoro della dimensione di metà passo (quattro punti del codice più i test), contro il doppio meccanismo sopra, che andrebbe scritto, testato e poi tolto. **Propongo di usare `creatura_istanza` al passo 6** (scelta tecnica 14): il comportamento al tavolo non cambia.
+
+### 4.7 `uso_abilita`: lo storico d'uso (D2) e il paradigma (D10)
+`(id, istanza_id FK pg_abilita, scontro_id FK scontri NULL, turno, bersagli JSON, insieme_a JSON, esito TEXT, at)`. Si scrive quando il motore registra un uso. Parte vuota dalla migrazione (D22).
+
+Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
+- **`uso_nodo`**: `(uso_id FK uso_abilita, istanza_id FK pg_abilita)`, PK su entrambi;
+- **`roll_nodo`**: `(roll_id FK rolls, istanza_id FK pg_abilita)`, PK su entrambi, per i tiri.
+
+Un servizio verifica che i nodi appartengano allo stesso albero e che, se sono più di uno, ciascuno sia a grado X. Il grado usato è quello del nodo, o la somma dei nodi combinati.
+
+### 4.7b Le tre letture del grado (D10)
+Tre funzioni separate, senza scorciatoie:
+- `grado_complessivo(radice)`: somma della radice e di tutti i rami, a qualsiasi profondità;
+- `grado_nodo(istanza)`: il grado di quel nodo;
+- `padroneggiato(istanza)`: grado del nodo ≥ X della sua definizione.
+
+Nessuna delle tre concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padronanza per combinare nodi e chiudere un ciclo).
+
+### 4.8 Colonne nuove su tabelle esistenti
+- `characters.razza_id FK razza NULL`. Il testo originale resta finché la voce non è decisa (D6), poi si contrae.
+- La classe non diventa una colonna: va in `pg_classe` (D18). Il testo `characters.classe` resta finché la voce non è decisa, poi si contrae.
+- `npcs.razza_id FK razza NULL`, con la stessa regola.
+
+### 4.9 Cosa si contrae alla fine (solo dopo conferma, D5)
+`characters.stats`, `resources`, `titles`, `skills`, `active_skills`, `talents`; le abilità e gli status dentro `npcs.scheda`; il testo di `classe` e `razza`.
+
+---
+
+## 5. Fuori da questa proposta
+
+Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: **oggetti** (`inventory`), **famigli** (`pets`), **maledizioni** (`curses`), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
+
+---
+
+## 6. Domande aperte
+
+### Chiuse
+
+A1–A22 hanno avuto risposta o sono diventate scelte tecniche: D10–D31 e "Scelte tecniche" in [DECISIONI.md](DECISIONI.md). Per D31 qui restano solo regole del gioco. L'ordine di rilascio per dipendenze è nella §8.
+
+Nessuna domanda aperta: A23 (Grado VII per gli incantesimi combinati) è chiusa in D30. Lo schema attende l'approvazione dell'autore.
+
+---
+
+## 7. Punti che leggono il grado di una sfera (D10, deciso in D30)
+
+`sphere_grade` è chiamata in **un solo punto**, `rules.sphere_reqs`. Da lì il risultato arriva in quattro posti. Oggi il grado si trova cercando "knowledge" nel tipo e il nome della sfera, quindi per Eric (tipo "Sfera della magia") vale sempre 0.
+
+Attenzione: `sphere_reqs` applica **due soglie** che contraddicono D3 e D10 ("nessuna soglia decide da sola", `grado_richiesto` NULL):
+- **posseduta** se il grado è ≥ I, oppure ≥ VII (`COMBO_GRADE`) per gli incantesimi combinati;
+- **overcast** se il grado è sotto il livello di lancio.
+
+| # | Dove | Cosa fa oggi con il grado | Lettura proposta | Cosa propongo per la soglia |
+|---|---|---|---|---|
+| 1 | `forge._spell_state` (`forge.py:726`), Forgia → nuovo incantesimo | Calcola "mancante" e "overcast" per ogni sfera; l'overcast automatico aggiunge +2 al backlash. | **Grado di un nodo**: quello del paradigma scelto per la sfera (radice o ramo), o la somma dei nodi combinati se ciascuno è a X. | Il grado e il confronto con il livello di lancio sono solo informazione. **L'overcast resta automatico**, ma si calcola al lancio sul nodo scelto, non qui; il Master può toglierlo o cambiarlo dopo il lancio (D30). |
+| 2 | `forge.spell_check` (`forge.py:765`), passo di assegnazione | Blocca l'assegnazione dell'incantesimo al PG se manca una sfera, salvo "forza". | Nessuna: il blocco va tolto. | Togliere il blocco e l'opzione "forza". Resta un avviso: "non ha ancora studiato Aqua". |
+| 3 | `forge` → assegnazione dalla Forgia a un PG (`forge.py:1072`) | Aggiunge l'avviso "non possiede Vis Grado I". | **Grado complessivo** della radice, solo come informazione: "Vis: complessivo 22, radice X". | Avviso informativo, nessun effetto. |
+| 4 | `routers/incanti.py:114` (scheda dell'incantesimo per la richiesta) e `frontend/src/forge/wizardsMagic.tsx:131` (chip verde/giallo/rosso) | Riportano "mancante" e "overcast" come problemi. | La stessa del punto 1. | "Mancante" sparisce. Il chip mostra il grado e il confronto con il livello di lancio, come informazione (D30). |
+
+La regola "combinazione = Grado VII in ogni sfera" (`COMBO_GRADE`) sparisce come requisito: sotto il livello di lancio un incantesimo combinato conta come overcast, come ogni altro (D30, A23).
+
+---
+
+## 8. Ordine di rilascio per dipendenze (D14)
+
+Ogni passo è un merge, con i suoi tre tempi (espandi, trasforma, contrai) e i suoi test. Nessun passo usa qualcosa che un passo precedente non ha già portato.
+
+| Passo | Contenuto | Ha bisogno di |
+|---|---|---|
+| 0 | Rimozione dell'import Excel (D7), con i test sostitutivi scritti prima | — |
+| 0b | **PATCH completo del Master che conserva gli id** (D35): vedi sotto | — |
+| 0c | **Visibilità delle quest per id** (D35): vedi sotto | — |
+| 1 | Alembic, revisione iniziale + `stamp`, FK attive, verificatore di integrità; `voce`, `voce_alias`, `voce_flag` | — |
+| 2 | Richieste di decisione: colonne nuove di `tickets`, servizio che esegue gli esiti con i tre esiti (ancora senza tipi attivi) | 1 |
+| 3 | `statistica`, `pg_statistica` (la colonna `titoli` resta salvata fino al passo 9) | 1 |
+| 4 | `contesto`, `avanza_tempo` con il registro delle reazioni; `formula`, `risorsa`, `risorsa_rigenerazione`, `pg_risorsa`; HP/MP/SP/KI come dati; reazione "rigenerazione" | 3 |
+| 5 | `sfera`, `dio` | 1 |
+| 6 | `status`, `status_istanza` (durate in secondi), `status_combinazione`; reazione "durata degli status"; richiesta `combinazione_status`; `creatura` e `creatura_istanza` usate dallo scontro per id, PV e status (scelta tecnica 14) | 2, 3, 4 |
+| 7 | `abilita` (con `dio_id` e potenza dei miracoli), `incantesimo_sfera`, `pg_abilita`, `particolarita`, `uso_abilita`, `uso_nodo`, `roll_nodo`; richieste `evoluzione`, `variante`, `specializzazione`, `miracolo`; le tre letture del grado (§7) | 2, 4, 5, 6 |
+| 8 | `modificatore` con la funzione unica di calcolo (D17), comprese le specializzazioni come fonte (D33) | 3, 4, 6, 7 |
+| 9 | `concessione`, `titolo`, `pg_titolo`; colonna `titoli` calcolata; "Re dei Giochi" e "All In" | 7, 8 |
+| 10 | `talento`, `pg_talento` (solo l'esistente, dopo l'elenco deciso dall'autore) | 9 |
+| 11 | `classe` (albero e rarità), `pg_classe`, `razza`, `characters.razza_id`; richiesta `voce_catalogo` | 2, 8, 9 |
+
+### Passo 0b — PATCH completo del Master (D35)
+Oggi `PATCH /api/characters/{id}` (`routers/characters.py:148`) **sostituisce per intero** ogni lista inviata: titoli, skill, skill attive, talenti, inventario, famigli, maledizioni, missioni, reputazione. Solo gli oggetti dell'inventario hanno un id, e un oggetto inviato senza id ne riceve uno nuovo (`rules.ensure_item_ids`): così perde il suo.
+- Un elemento che esisteva **conserva sempre il suo id**: il server non ne assegna uno nuovo a un elemento esistente e rifiuta un PATCH che manda un elemento esistente senza id.
+- Ogni elemento di una lista riceve un id stabile, anche dove oggi manca. Togliere un elemento è un'azione esplicita, non l'effetto collaterale di una lista più corta.
+- Un test verifica che modificare un solo campo di un oggetto lasci invariati gli id di tutti gli altri elementi.
+- Man mano che le entità migrano (passi 3–11), quelle liste escono dal PATCH e si modificano elemento per elemento.
+
+### Passo 0c — Visibilità delle quest (D35)
+Oggi un giocatore vede una quest della campagna se il nome di un suo PG compare nel testo del campo `who` (`routers/journal.py:216`): "Eric, Connor" contiene "Eric". Un PG chiamato "Al" vedrebbe ogni quest con "Al" dentro una parola.
+- `who` diventa un elenco di id di PG. La visibilità si decide per id.
+- Le quest di oggi sono tre ("Il Wyrm che non brucia": Kelvin; "Taglia su Dante": Dante; "Ambasceria a Qadesh": Eric, Connor). Le converto mostrandoti il risultato da approvare, oppure le riassegni tu (§8b).
+
+### 8b. Dati dei personaggi: cosa trasformo e cosa ricrei tu
+
+Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati dei PG che oggi esistono e cosa propongo. **T** = li trasformo io, in modo meccanico e senza scelte; **R** = li ricrei tu dall'interfaccia, quando l'editor di quel passo è pronto. Nei passi R non serve nessun file di mappatura: la decisione la prendi tu ricreando. Finché non hai ricreato, il dato vecchio resta leggibile (non si contrae prima).
+
+| Passo | Dati dei PG oggi | Proposta | Perché |
+|---|---|---|---|
+| 0c | Campo `who` delle 3 quest | **T** con conferma | Tre righe, nomi identici ai PG. |
+| 3 | Statistiche: colonne iniziale, creazione, investiti, level up, altro (8 PG) | **T** | Numeri che passano tali e quali. Le statistiche emergenti (FIN, AUT, CHA, WIS, SHA, KI, LCK) nascono come voci dal loro codice, identico nei dati. La colonna "titoli" non si trasforma (D21). |
+| 4 | Risorse attuali (HP, MP, SP, KI di Corax) | **T** | Numeri; il KI segue la statistica KI che Corax ha già. |
+| 5 | Nessuno (sfere e dei sono catalogo, dal seed) | — | |
+| 6 | Status: nessuno salvato sui PG oggi (vivono solo negli scontri, tutti chiusi) | — | |
+| 7 | Skill, skill attive, incantesimi, gradi, %, `evoluzioni[]`, sfere di Eric | **R** | Ogni voce richiede una scelta: a quale definizione appartiene, accorpamenti ("Dardo Magico" / "Dardo Arcano"), rami ("Acqua: Flusso"), specializzazioni. Le meccaniche salvate sono quasi tutte vuote. |
+| 9 | Titoli (bonus, rarità; titoli condivisi da Eric e Connor) | **R** | Creare il titolo con i suoi bonus è un atto da Master; i doppioni vanno decisi. Il "Re dei Giochi" di Dante lo assegni come titolo. |
+| 10 | Talenti (Corax 8, Kelvin 8, Deniel 1) | **R** | Lo hai già deciso (D18): uno per uno. |
+| 11 | Classe e razza (testo), comprese "Faro della Civiltà", "Domatore", "Monaco" | **R** | Scelta dal catalogo, con creazione al volo. |
+| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). |
+
+Con questa proposta i file di mappatura previsti in D1, D3, D4 e D6 **non servono più**: restano solo il seed del catalogo (dal codice) e i dati T, tutti meccanici.
+
+
+---
+
+## 9. Potenza dei miracoli (D16): uso attuale e proposta
+
+### Come si usa oggi la Fede
+- **`rules.char_fede`** (`rules.py:1376`) cerca la statistica con codice `FED`/`FEDE` o nome "fede". Diventa la lettura per flag `fede`.
+- **Forgia, `forge._miracle_state`** (`forge.py:848`):
+  - confronta la Fede del PG con la "Fede richiesta" del wizard; il problema "Fede 120 su 300 richiesta" **blocca l'assegnazione** salvo "forza";
+  - nello stesso punto `is_cleric(classe)` blocca chi "non è un chierico", riconoscendo la classe per nome;
+  - anche il favore del dio sotto quello richiesto blocca;
+  - `forge.py:893` restituisce questi valori al frontend.
+- **Scontro, `scontri.divine_power`** (`routers/scontri.py:128-145`): calcola un moltiplicatore `(1 + Fede / 100) × moltiplicatore del favore`. Il motore (`engine.py:319-327`) lo applica a **ogni** valore numerico di **ogni** effetto del miracolo (danno, cura, scudo…). Se il favore è troppo basso il moltiplicatore è 0 e il dio "nega il miracolo".
+
+Con D16 cambiano tutti e tre: niente requisito di Fede, niente blocco per classe "non chierico", favore fuori dalla formula (quindi niente "il dio nega il miracolo" automatico), niente moltiplicatore.
+
+### Proposta: la potenza è una base di valore della `Mech`
+Le formule numeriche della `Mech` hanno già una "base" (`fisso`, `pct_vita`, `pct_danno`…). Propongo una base nuova, **`potenza`**:
+- un effetto con base `potenza` vale `pct% × (a + b × Fede)`, con `pct` = 100 se non indicato;
+- `a` e `b` stanno sulla definizione del miracolo (una coppia per miracolo, come in D16);
+- gli effetti con altre basi non dipendono dalla Fede.
+
+**Miracolo con più effetti numerici.** Esempio, "Fiamma purificatrice": danno = 100% potenza, Bruciatura = 20% potenza a turno, cura agli alleati = 50% potenza. Ogni effetto sceglie quanta parte della potenza usa, e la Fede scala tutto in proporzione. Il seed Cura ha un solo effetto: cura = 100% potenza.
+
+### Decisione (D27)
+- Base `potenza` con percentuale per effetto, una coppia `a`, `b` per miracolo, solo nei miracoli.
+- Nessun `moltMag`; valgono i modificatori di D17/D25 sulla potenza e quelli del bersaglio. Il favore esce dalla formula: al massimo è un `aumenta` deciso dal decisore.
+- Conversione: valore principale `V` → `a = V`, `b = V / 100`, 100%; ogni altro valore `Vi` → `Vi / V`.
+
+### Dove oggi la Fede scala qualcosa che non è danno o cura
+Il moltiplicatore della Fede (`engine.amount`) si applica a cinque usi: danno, cura, scudo, risorsa ripristinata e **valore di uno status applicato** (`engine.py:670`). **Nessuna durata è scalata**: i turni sono numeri fissi della `Mech`, non formule.
+
+Il caso che cambia è il valore di uno status, quando quel valore è un **conteggio**:
+- "Azione extra" (+valore azioni principali) e "Reazione extra" (+valore reazioni): oggi, con Fede 200, un miracolo che dà 1 azione extra ne dà 3;
+- con D27 i conteggi restano fissi, quindi ne darà 1.
+
+Le percentuali degli status (Marchio, Potenziato, Resistente…) e i danni a turno (Veleno, Bruciatura) restano valori che possono usare la base `potenza`.
+
+Nei dati non c'è oggi nessun miracolo con meccanica: 0 sui PG, 0 nella Forgia. La conversione vale per il modello della Forgia e per quelli che si creeranno.
+
+---
+
+## 10. Rarità (D18): confronto con `RARITY_SCALE`
+
+| # | Decisa (D18) | `RARITY_SCALE` oggi (`rules.py:36`) | Differenza |
+|---|---|---|---|
+| 1 | Comune | Comune | — |
+| 2 | **Non comune** | **Non Comune** | Maiuscola diversa. Nei dati ci sono 10 voci "Non Comune" fra titoli e oggetti. |
+| 3 | Raro | Raro | — |
+| 4 | Epico | Epico | — |
+| 5 | Unico | Unico | — |
+| 6 | Leggendario | Leggendario | — |
+| 7 | Mitico | Mitico | — |
+| 8 | Divino | Divino | — |
+
+Altre differenze:
+- **Manca una chiave stabile.** Oggi la rarità si riconosce dal nome mostrato; c'è solo `grade` (1–8) come ordine. D18 vuole una chiave distinta dal nome.
+- **`RARITY_SCALE` porta dati di regole**: `weapon_base` (danno base delle armi) e `creature_mult` (1, 8, 27… cioè grado³). Sono regole, non parte del vocabolario.
+
+Proposta:
+- chiave stabile minuscola senza spazi: `comune`, `non_comune`, `raro`, `epico`, `unico`, `leggendario`, `mitico`, `divino`; l'ordine è la posizione;
+- nome mostrato "Non comune" come in D18; la migrazione converte "Non Comune" nella chiave `non_comune`;
+- `weapon_base` e `creature_mult` restano dati di regole indicizzati per chiave, fuori dal vocabolario.
+
+---
+
+## 11. Elenchi chiusi nello schema (D26, scelta tecnica 10)
+
+Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servizio fa qualcosa di diverso per ciascun valore. Tutti i contenuti del mondo restano voci aperte: statistiche emergenti, risorse emergenti, **contesti**, sfere, dei, abilità, status, talenti, classi, razze, titoli, creature.
+
+| Elenco | Valori | Perché è chiuso |
+|---|---|---|
+| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, abilita, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
+| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…) | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
+| `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
+| Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
+| `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
+| `autore_tipo`, forme di `esito`, stati | giocatore/master/sistema/modello; accettata/accettata_modificata/rifiutata; stati di oggi | Contratto delle richieste (D13, D16, D24). |
+| `modificatore.tipo`, `fonte`, `bersaglio_tipo` | imposta/somma/aumenta; passiva/attiva; statistica/derivata/risorsa_max | Ordine di calcolo di D17 e D25. |
+| `concessione.modo` | tratto, dotazione | Retroattività di D6. |
+| `particolarita.tipo` | variante, specializzazione | Invarianti di D1, ridotti in D32. |
+| `status.polarita` | buono, cattivo | Il motore la usa per dissolvi, ruba buff e cure. Resta un campo proprio (scelta tecnica 12). |
+| Durata del turno | 6 secondi | Costante unica di D15. |
+
+Restano nel codice, fuori dallo schema, due elenchi da togliere durante la migrazione:
+- `rules.REGEN` e il suo doppione `engine.py:1305-1309` (15% e 25%): diventano i seed della §3.2;
+- i nomi dei dei in `rules.GODS`: diventano il seed della tabella `dio`.
+
+---
+
+## 12. Cosa cambia al tavolo
+
+Ogni differenza di comportamento rispetto a oggi, con la decisione da cui nasce. Tutto il resto resta com'è.
+
+### Tempo, risorse e status
+1. **Il tempo passa anche fuori dagli scontri.** Il Master sceglie chi, quanto e facendo cosa (riposo, meditazione…). Prima il tempo esisteva solo a turni in combattimento. (D15)
+2. **Gli HP si rigenerano davvero fuori dal combattimento.** Oggi "VIT/10 al minuto" è solo mostrato e nessuno lo applica: quando il Master fa passare un'ora, il PG recupera. Lo stesso vale per il KI fuori combattimento e in meditazione. (D15)
+3. **MP e SP si rigenerano a fine turno anche per PNG e creature**, se hanno quella risorsa. Oggi solo i PG. (D29)
+4. **Gli status restano addosso dopo lo scontro.** Oggi spariscono quando lo scontro si chiude. Uno status di 3 turni che resta a metà continua a scadere quando il Master fa passare il tempo. (D4, D15)
+5. **Uno status può arrivare dal Master in qualsiasi momento**, anche fuori combattimento, scegliendolo dal catalogo. (D4)
+6. **Combinazioni di status come "Bagnato + Gelo → Congelato"**: il sistema le riconosce e propone la trasformazione al Master, che accetta o rifiuta. Oggi non esistono. La soglia (3 Gelo → Congelato) resta automatica. (D12)
+7. **Non esistono più status inventati al volo**: ogni status è scelto dal catalogo. Chi vuole "Bagnato" lo crea prima nel catalogo. (D4)
+
+### Magia e miracoli
+8. **Si può avere un incantesimo senza conoscerne la sfera.** La Forgia non blocca più l'assegnazione, né chiede di "forzarla". (D30)
+9. **Gli incantesimi combinati non richiedono più il Grado VII** in ogni sfera: sotto il livello di lancio contano come overcast. (D30)
+10. **L'overcast si calcola al momento del lancio**, sul grado del nodo che il giocatore sceglie, non quando si assegna l'incantesimo. Il Master può toglierlo dopo. (D30)
+11. **Quando usa un incantesimo o una skill, il giocatore dice con quale nodo lo fa** ("Vis" o "Vis: Fisica quantica"). Due nodi padroneggiati si possono combinare e i gradi si sommano. Vale anche per i bonus allegati ai tiri. (D10)
+12. **Il grado di Eric nelle sue sfere smette di valere 0** (oggi il sistema non lo riconosce): tutto ciò che legge il grado, come l'overcast, cambia per lui. (D3)
+13. **Miracoli: niente più requisito di Fede, niente blocco "non è un chierico", niente blocco per favore insufficiente.** (D16)
+14. **La potenza di un miracolo è `a + b × Fede`**, decisa per ogni miracolo. Oggi la Fede moltiplica tutto per `1 + Fede/100`. Per i miracoli convertiti il risultato non cambia. (D16, D27)
+15. **Il favore del dio non moltiplica più il miracolo e il dio non "nega" più in automatico**: il Master, se vuole, aggiunge un bonus o un malus alla potenza. (D27)
+16. **"Azione extra" e "Reazione extra" date da un miracolo non crescono più con la Fede.** Oggi con Fede 200 un'azione extra ne diventa 3. (D27)
+17. **I miracoli non hanno un costo predefinito in FEDE**: il costo, se c'è, si sceglie alla creazione. (D16)
+18. **Un giocatore che crea un miracolo nella Forgia manda una richiesta**: il miracolo esiste solo quando il Master lo accetta, anche in forma modificata. (D16)
+
+### Abilità, cicli e titoli
+19. **Le passive nascono solo alla chiusura di un ciclo** (grado X, 10 se non indicato), le decide il Master e restano del personaggio. Varianti ed evoluzioni passano tutte da una richiesta. (D2, D11, D32)
+20. **Le skill evolvono ad albero**: per aprire un secondo ramo il personaggio ricomincia il ciclo della skill madre. (D2)
+21. **I bonus dei titoli si calcolano dai titoli posseduti.** Se oggi un valore non torna (la STR di Eric ha 213 nella colonna "titoli"), dopo la rigenerazione vale quello calcolato. (D21)
+22. **Un titolo unico non si può dare a un secondo personaggio.** (D9)
+23. **"Re dei Giochi" diventa un titolo**: il Bonus Fortuna di Dante sui tiri passa da LCK/100 a **LCK/50**, cioè raddoppia. Con "All In" attivo, per 10 turni, diventa LCK/1 su ogni prova; alla scadenza il Master riceve un avviso. (D9)
+24. **I bonus in percentuale si sommano** (+20% e +30% = +50%) e un valore "impostato" da uno status vince su quello di una passiva. (D17, D25)
+25. **I talenti non hanno effetti automatici**: restano descrizioni. Oggi nessun talento ha una meccanica salvata, quindi in pratica non cambia nulla. (D18)
+
+### Personaggi, schede e campagna
+26. **Le schede vengono rigenerate**: skill, titoli, talenti, classe e razza li ricrei tu dal catalogo (§8b).
+27. **Un personaggio ha un elenco di classi acquisite**, ciascuna con il livello in cui l'ha ottenuta; la classe attuale è l'ultima. (D18)
+28. **Le quest si vedono per personaggio assegnato, non per nome contenuto nel testo.** (D35)
+29. **L'import da Excel non esiste più.** (D7)

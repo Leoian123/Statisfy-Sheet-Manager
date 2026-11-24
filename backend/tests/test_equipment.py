@@ -283,3 +283,11 @@ def test_migrate_legacy_inventory(client):
         it = c.inventory[0]
         assert it["id"].startswith("it-") and it["stats"] == {} and it["stats_text"] == "Req 15 STR"
         assert migrate(db) == 0
+
+
+def test_empty_rarity_becomes_comune():
+    """Un oggetto senza rarità è Comune (prima lo verificava solo l'import Excel di Kelvin)."""
+    for raw in ("", None):
+        assert rules.normalize_item({"name": "Corda", "rarity": raw, "type": "Varie", "qty": 1})["rarity"] == "Comune"
+    assert rules.normalize_item({"name": "Corda", "type": "Varie", "qty": 1})["rarity"] == "Comune"
+    assert rules.normalize_inventory([{"name": "Corda", "rarity": "", "qty": 1}])[0]["rarity"] == "Comune"

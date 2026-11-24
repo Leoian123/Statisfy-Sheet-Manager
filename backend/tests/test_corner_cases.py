@@ -1,17 +1,10 @@
 """Validazione e casi limite: NaN/Infinito, interi enormi, testi lunghi, unicode, JSON malformato, risorse, morte,
-equipaggiamento, import Excel ostile, payload enormi."""
-import io
-import time
-import zipfile
+equipaggiamento, payload enormi."""
 
 import pytest
-from openpyxl import Workbook
 
 from app import rules
 from conftest import login
-
-XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
 
 def cid(client, h, name):
     return next(c["id"] for c in client.get("/api/characters", headers=h).json() if c["name"] == name)
@@ -257,96 +250,6 @@ def test_preview_requires_login(client, p1):
     assert client.post("/api/rules/preview", json={"stats": stats}).status_code == 401
     assert client.post("/api/rules/preview", headers=p1, json={"stats": stats}).status_code == 200
     assert client.post("/api/rules/preview", headers=p1, json={"stats": stats * 500}).status_code == 422
-
-
-# ---------------------------------------------------------------- import Excel ostile
-
-def upload(client, h, content, name="x.xlsx", ctype=XLSX, **form):
-    return client.post("/api/import/excel", headers=h, data=form, files={"file": (name, content, ctype)})
-
-
-def tiny_xlsx(**cells):
-    wb = Workbook()
-    ws = wb.active
-    for k, v in cells.items():
-        ws[k] = v
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue()
-
-
-def test_import_not_xlsx(client, master):
-    assert upload(client, master, b"%PDF-1.4", name="x.pdf").status_code == 422
-    assert upload(client, master, b"not a zip", name="x.xlsx").status_code == 422
-    assert upload(client, master, b"", name="x.xlsx").status_code == 422
-    # zip valido ma non xlsx
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("hello.txt", "ciao")
-    assert upload(client, master, buf.getvalue(), name="x.xlsx").status_code == 422
-
-
-def test_import_too_big(client, master):
-    r = upload(client, master, b"0" * (5 * 1024 * 1024 + 10))
-    assert r.status_code == 413
-
-
-def test_import_zip_bomb_rejected_fast(client, master):
-    """Un .xlsx piccolo che si espande in centinaia di MB: rifiutato prima di openpyxl."""
-    base = tiny_xlsx(A1="x")
-    src = zipfile.ZipFile(io.BytesIO(base))
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for item in src.infolist():
-            data = src.read(item.filename)
-            if item.filename == "xl/worksheets/sheet1.xml":
-                pad = b"<!--" + b" " * (120 * 1024 * 1024) + b"-->"
-                data = data.replace(b"<sheetData>", pad + b"<sheetData>", 1) if b"<sheetData>" in data else data + pad
-            z.writestr(item, data)
-    content = out.getvalue()
-    assert len(content) < 5 * 1024 * 1024
-    t = time.monotonic()
-    r = upload(client, master, content)
-    assert r.status_code == 422, r.status_code
-    assert time.monotonic() - t < 5
-
-
-def test_import_huge_dimensions_rejected_fast(client, master):
-    """Scheda valida + foglio accessorio «Skills» con una sola cella lontana: il parser scorreva
-    max_row × max_col celle (con ZZ5000 oltre 3 minuti; con XFD1048576 17 miliardi di celle)."""
-    from test_import import synthetic
-    from openpyxl import load_workbook
-    wb = load_workbook(io.BytesIO(synthetic()))
-    wb.create_sheet("Skills")["XFD1048576"] = "x"
-    buf = io.BytesIO()
-    wb.save(buf)
-    content = buf.getvalue()
-    t = time.monotonic()
-    r = upload(client, master, content, dry_run="true")
-    assert r.status_code == 422, (r.status_code, r.text[:200])
-    assert time.monotonic() - t < 5
-
-
-def test_import_empty_and_formula_sheets(client, master):
-    r = upload(client, master, tiny_xlsx(), dry_run="true")
-    assert r.status_code == 200
-    assert r.json()["characters"] == []
-    r = upload(client, master, tiny_xlsx(A1="=1+1", B2='=HYPERLINK("http://x","y")', C3="=cmd|' /C calc'!A0"),
-               dry_run="true")
-    assert r.status_code == 200
-
-
-def test_import_filename_path_traversal(client, master, tmp_path):
-    before = set(p.name for p in tmp_path.parent.iterdir())
-    for name in ("../../evil.xlsx", "..\\..\\evil.xlsx", "/etc/passwd.xlsx", "C:\\Windows\\x.xlsx", "<img src=x>.xlsx"):
-        r = upload(client, master, tiny_xlsx(), name=name, dry_run="true")
-        assert r.status_code == 200, name
-    assert set(p.name for p in tmp_path.parent.iterdir()) == before
-
-
-def test_import_owners_param(client, master):
-    for owners in ("[1,2]", "not json", '"x"', "1"):
-        assert upload(client, master, tiny_xlsx(), owners=owners).status_code == 422
 
 
 def test_login_endpoint_still_works_for_all_seed_users(client):

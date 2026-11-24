@@ -25,8 +25,8 @@ const DEFS: Def[] = [
   { key: "mp", label: "Mana (MP) max", fmt: "int", src: "Regole", calc: ({ t }) => 50 + t.INT * 10, formula: f("50 + INT×10") },
   { key: "sp", label: "Stamina (SP) max", fmt: "int", src: "Regole (confermata il 19/11/2026)", calc: ({ t }) => 50 + (t.STR + t.DEX) * 5, formula: f("50 + (STR+DEX)×5") },
   { key: "carico", label: "Carico massimo", fmt: "kg", src: "Regole", calc: ({ t }) => 50 + t.STR * 2, formula: f("50 + STR×2 kg") },
-  // Con la Fortuna (LCK) l'Evasione è (DEX + LCK)/20, come nel foglio Excel di Dante
-  { key: "evasione", label: "Evasione", fmt: "pct", src: "Regole + Excel (Fortuna)", calc: ({ t }) => (t.DEX + (t.LCK ?? 0)) / 20,
+  // Con la Fortuna (LCK) l'Evasione è (DEX + LCK)/20
+  { key: "evasione", label: "Evasione", fmt: "pct", src: "Regole", calc: ({ t }) => (t.DEX + (t.LCK ?? 0)) / 20,
     formula: ({ has }) => (has("LCK") ? "(DEX + LCK) / 20 %" : "DEX / 20 %"),
     explain: ({ t, has }) => (has("LCK") ? `(${t.DEX} + ${t.LCK}) / 20` : `${t.DEX} / 20`) },
   { key: "precisione", label: "Precisione", fmt: "pct", src: "Regole", calc: ({ t }) => 70 + t.DEX / 10, formula: f("70 + DEX/10 %") },
@@ -49,18 +49,17 @@ const DEFS: Def[] = [
   { key: "blocco", label: "Prob. blocco", fmt: "pct", src: "Regole (decisa il 19/11/2026)", cap: 75,
     calc: ({ t, eq }) => (eq.blocco > 0 ? eq.blocco + t.STR / 40 : 0), formula: f("Blocco scudo + STR/40 % (solo con scudo, max 75%)"),
     explain: ({ t, eq }) => (eq.blocco > 0 ? `${eq.blocco} + ${t.STR}/40` : "nessuno scudo equipaggiato → 0"), note: f("Un blocco riuscito annulla il colpo.") },
-  { key: "attacchi", label: "Attacchi per turno", fmt: "dec", src: "Excel", calc: ({ t }) => 1 + t.DEX * 0.005, formula: f("1 + DEX×0.005") },
-  { key: "velocita", label: "Velocità movimento", fmt: "pct", src: "Excel", calc: ({ t }) => 100 + t.DEX / 5, formula: f("100 + DEX/5 %") },
-  { key: "resVeleni", label: "Res. veleni", fmt: "pct", src: "Excel", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 %") },
-  { key: "resElementi", label: "Res. elementi", fmt: "pct", src: "Excel", calc: ({ t }) => t.VIT / 10, formula: f("VIT / 10 %") },
-  // Derivate delle statistiche avanzate (formule dei fogli Excel)
-  { key: "bonusFortuna", label: "Bonus Fortuna sui tiri", fmt: "dec", src: "Excel (Dante)", onlyIf: "LCK", calc: ({ t }) => t.LCK / 100, formula: f("LCK / 100"),
-    note: f("Nel foglio di Dante la cella calcola LCK/100, ma la descrizione dice LCK/10: da confermare.") },
-  { key: "ki", label: "KI max", fmt: "int", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => 100 + t.KI * 8, formula: f("100 + KI×8"),
+  { key: "attacchi", label: "Attacchi per turno", fmt: "dec", src: "Regole", calc: ({ t }) => 1 + t.DEX * 0.005, formula: f("1 + DEX×0.005") },
+  { key: "velocita", label: "Velocità movimento", fmt: "pct", src: "Regole", calc: ({ t }) => 100 + t.DEX / 5, formula: f("100 + DEX/5 %") },
+  { key: "resVeleni", label: "Res. veleni", fmt: "pct", src: "Regole", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 %") },
+  { key: "resElementi", label: "Res. elementi", fmt: "pct", src: "Regole", calc: ({ t }) => t.VIT / 10, formula: f("VIT / 10 %") },
+  // Derivate delle statistiche avanzate
+  { key: "bonusFortuna", label: "Bonus Fortuna sui tiri", fmt: "dec", src: "Regole", onlyIf: "LCK", calc: ({ t }) => t.LCK / 100, formula: f("LCK / 100") },
+  { key: "ki", label: "KI max", fmt: "int", src: "Regole", onlyIf: "KI", calc: ({ t }) => 100 + t.KI * 8, formula: f("100 + KI×8"),
     note: f("Risorsa come Vita e Mana: si spende in combattimento e rigenera a fine turno.") },
-  { key: "kiCombat", label: "Regen KI in combattimento", fmt: "dec", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => t.VIT / 30, formula: f("VIT / 30 a turno") },
-  { key: "kiFuori", label: "Regen KI fuori combattimento", fmt: "permin", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => t.VIT / 15, formula: f("VIT / 15 al minuto") },
-  { key: "kiMeditazione", label: "Regen KI in meditazione", fmt: "permin", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 al minuto") },
+  { key: "kiCombat", label: "Regen KI in combattimento", fmt: "dec", src: "Regole", onlyIf: "KI", calc: ({ t }) => t.VIT / 30, formula: f("VIT / 30 a turno") },
+  { key: "kiFuori", label: "Regen KI fuori combattimento", fmt: "permin", src: "Regole", onlyIf: "KI", calc: ({ t }) => t.VIT / 15, formula: f("VIT / 15 al minuto") },
+  { key: "kiMeditazione", label: "Regen KI in meditazione", fmt: "permin", src: "Regole", onlyIf: "KI", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 al minuto") },
 ];
 
 function totalsOf(stats: Partial<StatRow>[]): Record<string, number> {

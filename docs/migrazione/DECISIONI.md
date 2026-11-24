@@ -1,0 +1,602 @@
+# Migrazione a entità: decisioni prese
+
+Le decisioni sono del Master/autore del progetto (24/11/2026) e rispondono alle domande di [ANALISI.md](ANALISI.md) §6. Sono vincolanti per lo schema e per il codice.
+**Regola generale: nessun codice finché lo schema delle tabelle e l'elenco delle domande aperte non sono stati approvati.**
+
+---
+
+## D1 — Incantesimi, miracoli e skill: tre livelli
+
+1. **Definizione base** (catalogo, una sola per tutti).
+   - "Dardo Arcano" esiste una volta sola, con id, nome, sfere e meccanica base.
+   - Funziona come un'interfaccia: tutti i PG che lo conoscono condividono questa definizione.
+   - Se il Master la modifica, la modifica vale per tutti.
+2. **Istanza del PG.**
+   - Dice "questo PG conosce quella definizione" e contiene solo i dati suoi: grado/ciclo, percentuale, usi.
+   - Ha sempre un riferimento obbligatorio per id alla definizione.
+   - Non copia mai né il nome né la meccanica.
+3. **Particolarità** (variante o specializzazione).
+   - Appartiene a un'istanza, non al catalogo.
+   - Aggiunge qualcosa alla base: non la sostituisce e non la modifica.
+   - Registra il tipo, chi l'ha concessa e a quale grado è nata.
+
+L'abilità effettiva di un PG **si calcola in lettura** (base + particolarità dell'istanza) e non viene mai salvata come copia.
+
+| Tipo | Variante | Specializzazione |
+|---|---|---|
+| Incantesimo | Sì, la crea il giocatore con l'uso | Al grado X |
+| Miracolo | Sì, ma la concede solo il Master (è il dio a donarla) | Al grado X |
+| Skill | No: sotto il grado X sono identiche per tutti | Al grado X |
+
+**Invarianti, da far rispettare nel codice e nei test:**
+- Due PG con lo stesso incantesimo hanno lo stesso `definition_id`.
+- Ogni riferimento (evoluzioni, cooldown, fusioni, trigger, ticket, diario) usa un id, mai il nome. Il nome serve solo a mostrare.
+- Una skill sotto il grado X non ha particolarità.
+- Una specializzazione richiede grado ≥ X.
+- Una variante di miracolo può crearla solo un utente Master.
+- Nessuna particolarità può togliere o riscrivere campi della base.
+
+**Migrazione:**
+- Le copie attuali in `active_skills` e `skills` diventano istanze collegate a una definizione.
+- Gli accorpamenti (es. "Dardo Magico" e "Dardo Arcano") vanno proposti in un **file di mappatura approvato dall'autore**. Nessuna fusione automatica per somiglianza di nome.
+- Le differenze fra una copia e la sua base diventano particolarità, da elencare per la revisione.
+- Le passive in `evoluzioni[]` diventano specializzazioni dell'istanza.
+
+## D2 — Cicli, passive ed evoluzioni
+
+**Ciclo**
+- Ogni istanza (incantesimo, miracolo, skill) sale di grado fino a X. Arrivare a X chiude un ciclo.
+- I cicli possono ripetersi: nessun numero massimo.
+
+**Passiva** (vale per tutti e tre i tipi)
+- Nasce alla chiusura di un ciclo. Un'istanza può averne N.
+- È un bonus sempre attivo, legato all'istanza di quel PG. È **personale** e non sta nel catalogo.
+- La definisce il Master in base a come il giocatore ha usato l'abilità durante il ciclo. Non la sceglie il giocatore e non è calcolata.
+- È una feature meccanica strutturata, non testo libero. Riusa il modello `Mech` (trigger, condizione, effetto), con ogni riferimento per id. Esempi:
+  - "Ogni incantesimo della sfera Vis fa partire un Dardo Arcano di livello 1": il trigger punta alla sfera per id, l'effetto all'abilità per id.
+  - "Il primo attacco su un nuovo bersaglio è doppio."
+- Miracoli: identico. Il rapporto con il dio è un contesto facoltativo che il Master può considerare, non una formula. Va previsto il campo, non la logica.
+
+**Evoluzione delle skill** (solo skill)
+- Alla chiusura del ciclo il giocatore propone la skill successiva e il Master approva: Spada → Spada: Iaido → Spada Iaido: Fulmine.
+- È un **albero per PG**. Per aprire un secondo ramo il PG ricomincia il ciclo della skill madre: Spada → Spada: Scherma → …
+- Ogni nodo ha `parent_id`, grado e cicli propri, passive proprie.
+- La skill base è uguale per tutti; i PG si diversificano nei rami.
+
+**Contratto aperto** (per una futura generazione assistita)
+- Passive ed evoluzioni seguono sempre lo stesso percorso: proposta → validazione con lo schema → approvazione del Master → attivazione. Nessuna scrittura diretta.
+- Ogni proposta registra:
+  - l'autore (`giocatore`, `master`, più avanti `modello`);
+  - lo stato (`bozza`, `approvata`, `rifiutata`);
+  - la motivazione.
+- Serve uno **storico d'uso per istanza** (quando, su chi, insieme a cosa, con che esito), ricavato dallo storico degli scontri. È il materiale su cui il Master, o un modello, costruisce la passiva.
+- Lo schema della passiva ha una **versione**, così può cambiare senza rompere quelle già assegnate.
+
+## D3 — Sfere della magia
+
+**Il grado in una sfera resta una skill**, collegata alla sfera per id.
+
+**Modello**
+1. **Sfera** (catalogo): l'aspetto della realtà (Vis, Aqua, Ignis…).
+   - Ha id, nome, tipo di danno, sfera analoga e sfera opposta.
+   - È l'**unica fonte** per tipi di danno ed etichette (`#Vis`).
+   - Può avere un testo libero facoltativo sul significato dei gradi, senza modellarlo oltre.
+2. **Conoscenza della sfera**: una definizione di skill con il campo `sphere_id`.
+   - Ne esiste una per sfera.
+   - Rappresenta la teoria: quanto il personaggio comprende quell'aspetto della realtà.
+
+**Grado di un PG in una sfera**
+- È il grado della sua istanza di quella skill, cercata per `sphere_id`. Mai per nome e mai cercando "knowledge" nel tipo.
+- Come ogni skill, segue le regole di tutte le altre: cicli, passive, evoluzioni.
+- Un ramo evoluto eredita lo `sphere_id` della radice.
+
+**Conoscere non è saper lanciare**
+- La conoscenza di una sfera è indipendente dalla capacità di lanciare. Un fabbro che ha lavorato il fuoco tutta la vita può avere Ignis più alto di un mago alle prime armi: sa riconoscere e distinguere, non manipolare.
+- La capacità di lanciare viene dal possedere incantesimi e dai flag della classe, non dal grado nella sfera.
+- Nessuna regola deve dare per scontato "ha la sfera, quindi è un mago".
+- Le prove di conoscenza, riconoscimento e analisi usano il grado nella sfera, anche per chi non ha incantesimi.
+
+**Incantesimi come applicazione pratica**
+- **Schema:**
+  - Tabella di relazione `(incantesimo_id, sfera_id, grado_richiesto)`.
+  - `grado_richiesto` è nullable e oggi resta sempre NULL. NULL significa "non stimato", non "zero": nessun controllo.
+- **Regole:**
+  - Il motore usa la relazione solo per l'appartenenza: etichette, tipi di danno, ricerche per sfera e per intersezione di sfere.
+  - Le etichette e i tipi di danno di un incantesimo **si derivano dalle sue sfere**, non si scrivono a mano.
+  - Niente stime, formule o valori predefiniti per `grado_richiesto`, e i form della Forgia non lo chiedono.
+  - "Questo PG può comprendere questo incantesimo?" passa da un'unica funzione. Oggi restituisce sempre vero quando il grado è NULL.
+  - Gli incantesimi sono definizioni di catalogo: il motore verifica i requisiti, non compone mai effetti a partire dalle sfere.
+
+**Migrazione**
+- Le skill che rappresentano una sfera si collegano alla definizione giusta tramite il **file di mappatura** ("Acqua" → Aqua).
+- "Acqua: Flusso" e "Mens — Sesto Senso" vanno proposti come **rami evoluti** della skill di sfera, non come sfere nuove.
+- "Gravità" non è nel catalogo: va segnalata, non indovinata.
+- `spheres: ["Vis"]` sugli incantesimi diventa righe della tabella di relazione, con `grado_richiesto` NULL.
+- **Test:** dopo la migrazione Eric non deve più risultare a grado 0 nelle sue sfere.
+
+**Aperto:** se una skill ha rami evoluti, qual è il grado del PG? → vedi domanda aperta A1.
+
+## D4 — Status
+
+**Niente status liberi.** Ogni status è una definizione del catalogo, creata deliberatamente. Ciò che un portatore ha addosso è un'istanza di quella definizione.
+
+Lo status è un'entità del mondo, come una malattia: più veicoli diversi possono trasmetterla. Prende l'idea del componente ECS (dato piccolo e componibile, comportamento nel motore), non l'architettura: niente librerie ECS e nessuna riscrittura di Character o degli oggetti.
+
+**Tre forme**
+1. **Definizione** (catalogo, nel DB): id, nome, descrizione, categoria facoltativa (es. `forma`), flag di comportamento, `parent_id` facoltativo, durata suggerita facoltativa.
+2. **Applicazione** (dentro un veicolo): un unico oggetto valore validato con Pydantic, `{status_id, durata?, stack?, probabilita?}`. Ha la stessa forma in incantesimi, skill, armi, rivestimenti e passive.
+3. **Istanza** (sul portatore):
+   - ha un proprio id ed è collegata alla definizione (`status_id`) e al portatore (PG, PNG o creatura);
+   - i suoi dati sono propri e modificabili: durata, stack, origine;
+   - modificarla non tocca mai la definizione né le altre istanze.
+
+**Creazione**
+- Uno status si crea solo nel suo editor di catalogo, con un atto deliberato del Master.
+- Gli altri editor (incantesimi, oggetti…) possono solo scegliere uno status esistente: niente testo libero e niente creazione al volo.
+- **Test:** non può esistere un "veleno" dentro un incantesimo che non sia lo status Veleno del catalogo.
+
+**Derivazione**
+- "Veleno forte" deriva da "Veleno" (`parent_id`). Eredita i flag del genitore, può aggiungerne o rafforzarne i valori e salva solo le differenze.
+- Per il motore un derivato è anche il suo genitore. Il controllo risale la catena dei `parent_id` in un'unica funzione.
+- Creare un derivato è l'unico modo corretto per avere una variante. Non si altera l'applicazione dentro l'incantesimo.
+
+**Veicolo facoltativo**
+- Uno status può arrivare da un veicolo (incantesimo, skill, arma, rivestimento) oppure dal Master direttamente, in qualunque momento, dentro o fuori da uno scontro.
+- L'origine è un dato facoltativo (`origine_tipo`, `origine_id`). Nell'applicazione diretta vale `origine_tipo = master`. *(Rappresentazione: scelta tecnica 11, la voce che l'ha causato oppure vuota per il Master.)*
+- Nessun controllo deve richiedere che un'istanza abbia un'origine.
+- Anche nell'applicazione diretta lo status si sceglie dal catalogo.
+
+**Durata e persistenza** — *le durate in turni sono superate da D15: le durate si salvano in secondi e scalano in ogni contesto.*
+- La durata è un numero di turni oppure perenne (resta finché qualcuno non la rimuove).
+- La decide chi applica; la definizione può solo suggerire un valore predefinito.
+- Le istanze sono salvate **sul portatore**, non nello stato dello scontro: restano anche fuori dai combattimenti.
+- I turni scorrono solo durante uno scontro.
+
+**Operazioni**
+- Le sole vie di scrittura sono tre: **applica**, **rimuovi**, **modifica** (allunga, accorcia, rendi perenne, cambia gli stack).
+- Il Master può eseguirle tutte, su qualsiasi portatore.
+
+**Tutto il resto è incapsulamento**
+- Scadenze, cure, immunità e trasformazioni sono funzioni scritte sopra le tre operazioni, senza campi nuovi nello schema. Se una regola sembra richiedere una modifica al modello: fermarsi e chiedere.
+- Cure e immunità seguono la derivazione, con un'unica funzione e senza eccezioni modellate.
+- Trasformazioni (Bagnato + Gelo → Congelato): prima va verificato come funziona oggi `diventa` e proposta una soluzione → vedi domanda aperta A3.
+
+**Comportamento dai flag**
+- Ogni controllo per nome del motore ("Invisibile", "Salvavita", "Legame", "Spine", "Rivelato", prefisso "Forma: ") diventa un flag o una categoria.
+- Si parte solo dai flag che sostituiscono questi controlli.
+- Gli effetti numerici stanno in una `Mech`, non in campi ad hoc.
+
+**Transizione**
+- I campi della `Mech` (`status`, `costi.status`, `diventa`) restano dove sono; cambia solo il contenuto, da nome a id.
+- Le API accettano ancora il nome e lo risolvono in id in **un unico punto**. Nel motore circolano solo id.
+
+**Migrazione**
+- `STATUS` di `status_catalog.py` diventa il seed del catalogo.
+- Gli status liberi trovati nei dati vanno **elencati**. Per ciascuno l'autore decide se è uno status esistente, un derivato, uno nuovo oppure va tolto.
+- I nomi che differiscono per maiuscole o grafia vanno nel file di mappatura, non fusi in automatico.
+- **Gli scontri vanno chiusi prima della migrazione**: lo storico resta un'istantanea.
+
+Lo status **non** è l'etichetta `#Vis`: le etichette derivano dalle sfere, gli status sono condizioni su un portatore.
+
+## D5 — Database
+
+**SQLite + Alembic. Postgres è rimandato e fuori da questa migrazione.**
+
+**Impostazione**
+- Alembic con `render_as_batch=True`.
+- Una convenzione di nomi per i vincoli sulla `MetaData`.
+- `PRAGMA foreign_keys=ON` su ogni connessione, tramite un listener sull'engine e con un test.
+- Una revisione iniziale che fotografa lo schema attuale; i database esistenti si marcano con `alembic stamp`.
+- `ensure_columns` e `create_all` all'avvio vengono **rimossi**: lo schema cambia solo tramite revisioni.
+
+**Ogni migrazione**
+- Una revisione per entità, in tre tempi:
+  1. **espandi**: tabelle nuove accanto ai JSON;
+  2. **trasforma**: riempi le tabelle nuove dai dati esistenti;
+  3. **contrai**: togli le colonne vecchie, in una revisione successiva e solo dopo conferma.
+- La trasformazione usa tabelle definite dentro la revisione, mai i modelli dell'app. Deve essere idempotente e partire dalla logica di `seed.migrate()`.
+- Durante la ricostruzione di una tabella le foreign key sono disattivate. Alla fine `PRAGMA foreign_key_check` deve risultare vuoto, altrimenti la migrazione fallisce.
+
+**Sicurezza dei dati**
+- Prima di ogni migrazione si fa una copia datata di `statisfy.db`.
+- Ogni revisione va provata su una copia del DB reale, non solo sul seed.
+- Il verificatore di integrità deve passare prima e dopo.
+
+**Vincoli**
+- `test_security.py` vieta l'SQL grezzo: si usano le operazioni di Alembic e SQLAlchemy Core. Un'eventuale eccezione vale solo per la cartella delle migrazioni e va proposta.
+- Niente funzioni specifiche di SQLite nel codice applicativo.
+
+## D6 — Classi, razze e ogni contenuto del mondo: catalogo aperto
+
+**Il mondo si scopre, non si progetta. Lo decide sempre il Master.**
+
+**Esistenza delle voci**
+- Non esiste un elenco chiuso di classi, razze, skill o titoli. Una voce nasce quando il Master la nomina per la prima volta, e da quel momento vale come se fosse sempre esistita.
+- Il sistema non chiede mai di definire qualcosa in anticipo per poter giocare. Funziona come una wiki: un link a una pagina che non c'è crea un abbozzo.
+
+**Definizione minima**
+- Bastano id e nome. Un campo vuoto significa "non ancora definito", non "nessun effetto".
+- Il motore funziona con definizioni incomplete e ignora ciò che manca senza dare errori.
+- Il Master ha una vista delle voci abbozzate: è un promemoria, non un blocco.
+
+**Creazione nel flusso di gioco**
+- Il Master crea una voce con un solo gesto, nel punto in cui gli serve. Esempio: scrive "Monaco" nella classe di un PG, la voce viene creata e assegnata.
+- Prima di creare, il campo cerca fra le voci esistenti e i loro alias.
+- Solo il Master crea; i giocatori scelgono o propongono.
+- Una proposta di un giocatore resta in attesa finché il Master la approva, la collega a una voce esistente o la rifiuta.
+
+**Retroattività**
+- Tutto punta per id, quindi completare una definizione vale subito per chi la possiede.
+- Distinzione:
+  - **tratti**: derivano dalla definizione e si calcolano in lettura (bonus di razza, flag di classe), quindi sono retroattivi;
+  - **dotazioni**: si ricevono una volta all'acquisizione (abilità ed equipaggiamento iniziali) e non si riassegnano in automatico.
+
+**Alias**
+- Una definizione ha un nome e un elenco di alias ("Umano", "Umana", "Umani"; "Dragonide", "Dragonborn") con un solo id.
+- Gli alias servono alla ricerca, non al motore.
+
+**Niente elenchi nel codice**
+- `rules.CLASSES`, `RACE_TEMPLATES`, `RACES_KNOWN` e i preset YAML diventano dati iniziali, non l'autorità su cosa esiste.
+- Niente Literal o enum per questi contenuti in `schemas.py` e `types.ts`: il frontend li legge dalle API.
+- Il comportamento viene da flag facoltativi sulla definizione, mai da controlli come `"chieric" in classe`.
+- Restano chiusi solo i vocabolari da cui dipende il motore: risorse, slot e le quattro statistiche di sistema.
+
+**Statistiche**
+- **Quattro chiuse**: STR, DEX, VIT, INT.
+  - Sono marcate `di_sistema`: esistono su ogni PG, non si possono eliminare e il codice non è modificabile.
+  - I codici si prendono dai dati attuali, senza rinominarli.
+  - Sono le uniche a cui il motore può riferirsi direttamente.
+- **Tutte le altre sono emergenti**: catalogo aperto, id e nome bastano.
+  - Un PG ha solo quelle che gli sono state assegnate: l'assenza è normale.
+  - Nome e codice sono modificabili.
+- **Formule derivate**
+  - Restano funzioni Python e possono leggere direttamente solo le quattro chiuse.
+  - Una statistica emergente si cerca per id o per flag con un'unica funzione, che restituisce "assente" quando il PG non ce l'ha. La formula gestisce l'assenza senza errori.
+  - `char_fede` usa un flag. La regex con l'elenco dei codici va eliminata.
+- **Riferimenti**: bonus dei titoli, requisiti e bonus degli oggetti, effetti di status e famigli puntano alla statistica per id.
+
+**Migrazione**
+- Le voci fuori catalogo ("Faro della Civiltà", "Domatore", "Monaco") vanno **elencate**; l'autore decide se sono nuove, alias o da correggere.
+- Le varianti di una razza vanno nel file di mappatura come alias.
+- `Character.classe` e `profile.razza` diventano id solo dopo la decisione. Finché una voce è in attesa, il dato originale resta intatto e leggibile.
+
+**Prima di implementare:** elencare tutte le formule derivate e i punti del motore che usano statistiche diverse dalle quattro chiuse (FIN, AUT, FED, KI…). Per ciascuno l'autore decide se diventa un flag, una dipendenza facoltativa o va rimosso → [INVENTARI.md](INVENTARI.md).
+
+## D7 — Import Excel: rimosso
+
+- **Rimosso e non riscritto.** Si eliminano la rotta, il codice di importazione e i componenti frontend che lo usano.
+- I test che dipendono dai `.xlsx` reali vanno **elencati prima di toccarli**, perché alcuni potrebbero verificare anche altro → [INVENTARI.md](INVENTARI.md).
+- Nessuna funzione sostituisce più per intero le liste di un PG. Il PATCH completo del Master è l'unico punto con questo rischio e va corretto perché conservi gli id.
+
+## D8 — Grado X che chiude un ciclo
+
+**Per definizione.** Ogni definizione di catalogo ha il suo X, con un valore predefinito.
+
+## D9 — Statistiche emergenti, risorse, Fede, modificatori e titoli
+
+Le decisioni riga per riga sono in [INVENTARI.md](INVENTARI.md) §0–§3 e valgono come queste. In sintesi:
+
+- **Risorse.** HP, MP e SP sono di sistema: esistono su ogni PG e non si eliminano, ma la formula del massimo è configurabile. KI e ogni risorsa futura sono voci di catalogo che il Master crea e assegna. Nessun elenco fisso di risorse nel codice.
+- **Formule come dato.** Massimi e rigenerazioni hanno la forma "base + termini (statistica per id × moltiplicatore)". Sono validate e mai interpretate come stringhe. Un termine su una statistica assente vale zero.
+- **Correzione a D6.** Restano chiusi solo gli slot, le quattro statistiche di sistema e le tre risorse di sistema.
+- **Fede.** È una statistica emergente con flag `fede`. Si possiede, non si spende. Non è un costo né un requisito: determina la potenza del miracolo (D16).
+- **Fortuna.** È una statistica emergente con flag `fortuna`. Bonus Fortuna `LCK / 100`, Evasione `(DEX + LCK) / 20` con la Fortuna e `DEX / 20` senza.
+- **Modificatori sulle derivate.** Titoli, passive e status possono modificare il valore di una derivata, anche il suo divisore. Non ci sono tetti né normalizzazioni.
+- **Titoli.** Un titolo può concedere passive e attive per id. Sono tratti: chi perde il titolo le perde. Un titolo `unico` ha un solo possessore.
+- **"Re dei Giochi"** è un titolo unico. La passiva porta il Bonus Fortuna a `LCK / 50`. L'attiva "All In" è uno status su se stessi di 10 turni che porta il divisore a 1 e sostituisce quello della passiva. Alla scadenza il Master riceve un avviso.
+- **Statistiche emergenti** (FIN, AUT, CHA, WIS, SHA, LCK, KI, Fede): nessun trattamento speciale nel codice. La Forgia propone le quattro di sistema più tutte quelle del catalogo.
+- **Import Excel.** I test sostitutivi si scrivono prima di eliminare quelli vecchi. I due `.xlsx` reali si cancellano.
+
+---
+
+## D10 — Grado con rami evoluti (risposta ad A1)
+
+**Non esiste "il grado" unico.** Esistono due letture distinte, e chi chiama deve dire quale gli serve. La regola vale per le sfere e per ogni skill (Spada e i suoi rami).
+
+1. **Grado complessivo (ampiezza).**
+   - È la somma del grado della radice e dei gradi di tutti i rami, a qualsiasi profondità. Esempi: Aqua X con due specializzazioni a VI → 22; Spada III con trenta specializzazioni a II → 63.
+   - Può superare X senza limite. Misura quanto si è studiata la disciplina, non quanto la si padroneggia.
+   - Non è mai un criterio automatico di accesso a qualcosa.
+2. **Paradigma scelto all'uso.**
+   - Quando usa un incantesimo o una skill, il giocatore sceglie con quale nodo dell'albero lo esegue: la radice ("Vis") o una specializzazione ("Vis: Fisica quantica"). Il grado usato è quello del nodo scelto.
+   - Più nodi (specializzazione e sotto-specializzazione) si combinano solo se ciascuno è a grado X; in quel caso i gradi si sommano.
+   - La scelta si registra con l'azione (tiro, uso dell'abilità), per id dei nodi.
+
+**Padronanza.** Un nodo è padroneggiato quando è a grado X. È l'unica condizione usata dalle regole (combinare nodi, chiudere un ciclo).
+
+**Nessuna soglia decide da sola.** Il sistema calcola e mostra questi numeri; non concede né vieta nulla in base a essi. Giudica il Master. `grado_richiesto` resta NULL e "può comprendere questo incantesimo?" risponde sempre vero.
+
+**Nel codice.** Tre funzioni separate: grado complessivo di una radice, grado di un nodo, verifica di padronanza. Prima di implementare vanno elencati tutti i punti che chiamano `sphere_grade`, con la lettura proposta per ciascuno: decide l'autore → [SCHEMA.md](SCHEMA.md) §7.
+
+## D11 — X predefinito (risposta ad A2)
+
+X è il numero romano: **10**.
+
+## D12 — Combinazioni fra status (risposta ad A3)
+
+**Le combinazioni sono proposte, gestite dal sistema delle richieste. Il sistema le riconosce e le suggerisce; non le applica mai da solo.**
+
+- **Regole**: dati di catalogo creati dal Master, `(status_a_id, status_b_id, risultato_id)`. L'ordine non conta; il risultato è uno status del catalogo. Una regola vale anche per i derivati (stessa funzione che risale i `parent_id`). L'elenco parte vuoto.
+- **Flusso**:
+  - quando a un portatore si applica uno status che con uno già presente corrisponde a una regola, si crea una richiesta `combinazione_status`, chiunque abbia applicato lo status;
+  - lo status si applica subito: la trasformazione è un passo successivo e non blocca mai lo scontro;
+  - il Master vede la proposta ("Bagnato + Gelo → Congelato"); se le combinazioni possibili sono più di una, le vede tutte e ne sceglie al massimo una;
+  - accettare esegue la trasformazione con le operazioni di base (rimuovi i due, applica il risultato); rifiutare chiude la richiesta e non succede altro.
+- **Cosa non cambia**: il Master può sempre ottenere lo stesso effetto a mano; le abilità che consumano uno status restano costi della `Mech`; la soglia sullo stesso status (3 Gelo → Congelato) resta automatica. Nessun campo nuovo su definizione o istanza dello status, solo la tabella delle regole.
+
+## D13 — Principio: proposta e decisione
+
+**Oggi lo strumento è un assistente da tavolo: propone, e decide il Master. In futuro il decisore potrebbe essere un modello, un programma separato con le sue rotte. Il cambio non deve richiedere di riscrivere nulla.**
+
+- **Il sistema delle richieste (`Ticket`) è il canale unico** per tutto ciò che attende una decisione: combinazioni fra status, passive ed evoluzioni di fine ciclo, voci di catalogo proposte dai giocatori. Niente meccanismi paralleli. È l'interfaccia stabile fra il gioco e chi decide.
+- **Ogni richiesta garantisce**:
+  - un tipo esplicito da un elenco chiuso (`combinazione_status`, `evoluzione`, `passiva`, `voce_catalogo`, `miracolo` (D16), `class_up` (D18)…). Con D32 `passiva` coincide con `specializzazione`;
+  - un contenuto strutturato e validato per tipo, con ogni riferimento per id (oggi `meta.skill` contiene un nome: va corretto);
+  - tutto il contesto per decidere senza guardare lo schermo: chi, cosa, su quale portatore, quali alternative;
+  - uno stato (in attesa, accettata, rifiutata) e un esito strutturato: la decisione e chi l'ha presa. Il decisore può anche **accettare modificata** la proposta (D16);
+  - risolvere la richiesta è l'unica via per applicarne l'effetto.
+- **Vincoli**: una richiesta non blocca mai il gioco; nessuna logica di conferma nei componenti del frontend (la finestra del Master è un client di queste rotte); nessuna autenticazione, rotta o integrazione per un modello ora: basta il contratto.
+
+## D14 — Ordine di rilascio (risposta ad A4)
+
+- **Un'entità alla volta, seguendo le dipendenze.** Non si implementa mai qualcosa che non ha già ciò di cui ha bisogno.
+- Unica eccezione: le integrazioni con un modello linguistico verranno in futuro. Per ora esiste solo il contratto, e il programma non deve averne bisogno per funzionare.
+- Statisfy Sheet Manager deve gestire il gioco con un Master umano, che abbia o no un agente a disposizione.
+
+## D15 — Tempo e rigenerazione (risposta ad A5)
+
+**Il tempo è una grandezza del sistema, misurata in secondi. Esiste una sola operazione che lo fa avanzare, e tutto ciò che dipende dal tempo reagisce a quella.**
+
+- **Operazione unica**: `avanza_tempo(personaggi, durata, contesto)`.
+  - `durata` è in secondi.
+  - `contesto` dice cosa fanno i personaggi in quel tempo (combattimento, riposo, studio, meditazione, caccia…).
+  - Si applica a un insieme di personaggi, non al mondo: due personaggi possono passare lo stesso tempo in contesti diversi.
+  - È l'unico punto del sistema in cui il tempo passa.
+- **Chi la chiama**:
+  - il motore di combattimento, a fine turno: 6 secondi, contesto `combattimento`. La durata del turno è una costante definita in un solo punto;
+  - il Master fuori dal combattimento, scegliendo personaggi, durata e contesto.
+  - Nessun timer, nessun processo in background, nessun uso dell'ora reale.
+- **Contesti**: voci di dati che il Master può creare. Il motore non ne tratta nessuno in modo speciale: `combattimento` è solo il contesto che passa quando chiama l'operazione.
+- **Reazioni al tempo**: ogni reazione è una funzione separata, registrata sull'operazione.
+  - Ora se ne implementano due: rigenerazione delle risorse; durata degli status (scala e, a zero, lo status scade).
+  - Si devono poter aggiungere senza toccare l'operazione, ma non ora: avanzamento delle abilità (farming, studio), scontri ripetuti nei campi di caccia, effetti del riposo.
+- **Rigenerazione**:
+  - sta nella definizione della risorsa, una regola per contesto: `{contesto, formula, ogni: secondi}`;
+  - seed di KI: `VIT / 30` ogni 6 s in `combattimento`; `VIT / 15` ogni 60 s in `fuori`; `VIT / 5` ogni 60 s in `meditazione`;
+  - senza una regola per il contesto in corso la risorsa non si rigenera;
+  - la rigenerazione non supera mai il massimo.
+- **Durate**:
+  - ogni durata si salva in secondi; in combattimento si mostra in turni (secondi / 6);
+  - **sostituisce D4**: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi contesto. "Perenne" resta com'era.
+
+## D16 — Miracoli e Fede (risposta ad A6)
+
+**Un miracolo è strutturalmente un incantesimo, con due differenze: lo concede il dio, e la sua potenza dipende dalla Fede di chi lo invoca. La Fede non è un costo e non è un requisito.**
+
+- **Uguale agli incantesimi**: definizione di catalogo, istanza del personaggio, cicli fino a X, passive definite dal Master, stessa `Mech`. La definizione punta al dio per id.
+- **Differenza 1: chi lo concede.**
+  - Una definizione di miracolo o una sua variante entra nel catalogo solo per decisione del Master.
+  - I giocatori possono proporre un miracolo (preghiera, studio teologico, qualunque via il narrato permetta) con una richiesta di tipo `miracolo`. Il wizard della Forgia resta disponibile ai giocatori, ma produce una richiesta, non una definizione.
+  - La richiesta contiene la bozza, il dio per id e la motivazione narrativa del giocatore.
+  - Il decisore può accettarla, rifiutarla o **accettarla modificata** (è il dio a confezionare il miracolo). Questo terzo esito vale per **tutti** i tipi di richiesta.
+  - Se il sistema non sa valutare se una via narrativa è legittima, non ci prova: giudica il decisore.
+- **Differenza 2: potenza = `a + b × Fede`.**
+  - `a` è ciò che il miracolo fa senza Fede; `b` quanto aggiunge ogni punto di Fede.
+  - Si decidono alla creazione e appartengono alla definizione. Nessun valore predefinito né preset. "Standardizzato" (a alto, b basso) o "speciale" (a basso, b alto) sono conseguenze dei valori, non categorie nel codice.
+  - Senza Fede la potenza è `a`. Nessun tetto. La Fede si legge dalla statistica con flag `fede`.
+  - Gli incantesimi non hanno questa scala.
+  - Seed, un solo miracolo: Cura, `a = 50`, `b = 0,1`.
+- **Valori provvisori, da tarare giocando.**
+  - Il Master li modifica dall'editor del miracolo, con effetto immediato su chi lo possiede, senza migrazioni né rilasci.
+  - L'editor mostra un'anteprima della potenza per alcuni valori di Fede (0, 100, 500, 1000).
+  - I test verificano la formula con valori definiti nel test, non i numeri del seed: Fede assente → `a`; Fede 0 → `a`; Fede 1000 con `a = 50`, `b = 0,1` → 150.
+- **Cosa sparisce**: "FEDE 30" come costo nel modello della Forgia; FEDE da ogni elenco di risorse e costi. Il costo di un miracolo si imposta alla creazione (una risorsa qualsiasi o nessuna); il modello predefinito non ha costo. Si aggiunge `miracolo` ai tipi di richiesta.
+- **Favore del dio**: contesto facoltativo che il decisore considera, **non entra nella formula**. Il dio si raggiunge per id.
+- **Prima di implementare**: mostrare come `char_fede` è usata oggi e proporre a quale valore della `Mech` corrisponde la potenza, anche per un miracolo con più effetti numerici → [SCHEMA.md](SCHEMA.md) §9.
+
+## D17 — Precedenza fra modificatori (risposta ad A7)
+
+**Ogni modificatore ha un tipo (`imposta` o `aumenta`) e una fonte (`passiva` o `attiva`).**
+
+- `imposta` fissa un valore o un parametro della formula (per esempio il divisore del Bonus Fortuna) e sovrascrive la base. `aumenta` aggiunge un bonus percentuale.
+- Fonte `passiva`: effetti sempre attivi (passive di titoli, passive dei cicli). Fonte `attiva`: effetti in corso con una durata (status, abilità attive).
+- **Ordine di calcolo**:
+  1. valore base dalla formula;
+  2. se c'è almeno un `imposta`, il suo valore sostituisce la base. Un attivo prevale su un passivo; fra due della stessa fonte vince l'ultimo attivato;
+  3. tutte le percentuali `aumenta`, passive e attive, si **sommano** e si applicano una sola volta al valore del passo 2 (+20% e +30% danno +50%).
+- Un `imposta` non annulla i bonus percentuali: è il punto di partenza su cui si applicano.
+- Tipo e fonte sono dati del modificatore; nessun caso speciale per nome. Ogni modificatore attivo registra il momento di attivazione.
+- Un'unica funzione per tutte le derivate. `explain` elenca i modificatori applicati e quelli scartati, con il motivo. Nessun tetto.
+- **Test** (LCK 1500, base `LCK / 100`):
+  - nessun modificatore → 15;
+  - passiva "Re dei Giochi" (`imposta` divisore 50) → 30;
+  - più "All In" (`imposta` divisore 1, attivo) → 1500, con la passiva scartata;
+  - "All In" scade → 30;
+  - passiva più due status +20% e +30% → 45;
+  - "All In" più un +50% → 2250;
+  - due status attivi che impostano il divisore a 1 e poi a 10 → vince il secondo: 150.
+
+## D18 — Talenti, classi, concessioni e rarità (risposta ad A8)
+
+**Un talento è un'entità di catalogo a sé (definizione più istanza). Ora si migra solo l'esistente e si prepara lo schema. Punti talento, mercato, evoluzione e class up sono sviluppo futuro: vanno previsti nel contratto, non implementati.**
+
+### Da fare adesso
+- **Talenti**:
+  - definizione nel catalogo aperto: id, nome, descrizione, rarità facoltativa;
+  - istanza sul personaggio: punta alla definizione e registra la rarità a cui il personaggio lo possiede;
+  - i talenti esistenti (Corax, Kelvin, Deniel) non si convertono in automatico: si elencano e decide l'autore. Casi noti: "Ispeziona" è sia skill sia talento; "Underdog" è sia titolo sia talento; "Re dei Giochi" diventa un titolo;
+  - non si deduce nulla dal nome ("Finesse I" non implica un grado);
+  - gli effetti restano testo descrittivo; nessun riconoscimento per nome nel motore.
+- **Classi (solo schema)**:
+  - la definizione ha `parent_id` e rarità facoltativi: stesso schema ad albero di skill e status;
+  - il personaggio non ha una stringa "classe" ma un elenco di classi acquisite, ciascuna per id con il livello a cui l'ha ottenuta; la classe attuale è l'ultima.
+- **Concessioni**: il meccanismo dei titoli che concedono abilità va costruito in modo generico. Una concessione è `{tipo di entità, id, parametri}` e distingue il tratto (vale finché si possiede la fonte) dalla dotazione (ricevuta una volta). I talenti useranno la stessa struttura: niente secondo meccanismo.
+- **Rarità**: scala chiusa e ordinata a otto livelli (Comune, Non comune, Raro, Epico, Unico, Leggendario, Mitico, Divino), con chiave stabile distinta dal nome mostrato. Confronto con `RARITY_SCALE` → [SCHEMA.md](SCHEMA.md) §10.
+- **Da non fare adesso**: punti talento, mercato, assegnazione per livello, class up, libri abilità, effetti meccanici dei talenti.
+
+### Il modello a cui tendere (solo contratto)
+- **Cos'è un talento**: un contenitore finito e raro di concessioni, anche lo strumento con cui il Master prepara e concede oggetti, classi, razze e abilità degne di nota. Esempi:
+  - Comune: "Scudo" sblocca l'incantesimo Scudo; "Wealthy" dà 500 corone;
+  - Non comune: "Berserker Rage" (abilità attiva); bonus all'apprendimento degli incantesimi elementali;
+  - Raro: "Schermidore" sblocca Spada al grado 3;
+  - Epico: "Bevisangue", 1,5% di vita sul danno fisico;
+  - Unico: "Memoria Eidetica";
+  - Leggendario: "Saggio", discendenza da un personaggio noto;
+  - Mitico: accesso alle classi Mitiche, immunità di una stirpe, "Lingua di Verità";
+  - Divino: non dovrebbe esistere; è ciò che il Master concede quando qualcosa è fuori dal mondo.
+- **La rarità è una condizione, non una valuta**:
+  - un punto talento ha una rarità e si spende solo per un talento o un'evoluzione della stessa identica rarità;
+  - nessun cambio, conversione o somma fra rarità; niente saldo numerico unico. Sono punti distinti, ciascuno con rarità e origine (livello, libro abilità, concessione del Master);
+  - un punto si può conservare e spendere più avanti, anche per un cambio di classe.
+- **Evoluzione di un talento**: sale di rarità spendendo un punto della rarità successiva; la definizione elenca cosa concede a ogni rarità. Esempio, "Scudo" sblocca l'incantesimo Scudo al grado: Comune 1, Non comune 3, Raro 6, Epico 9, Unico 15, Leggendario 30, Mitico 60, Divino 100. Per questo l'istanza registra già la rarità posseduta.
+- **Mercato**:
+  - non è uguale per tutti: un talento diventa disponibile a un personaggio quando ne sblocca le condizioni, narrative e valutate dal decisore. Nel modello è un'offerta resa disponibile a quel personaggio, per id;
+  - un punto ha due usi, entrambi alla sua esatta rarità: un talento nuovo fra quelli disponibili, o l'evoluzione di uno posseduto;
+  - se nessuna strada è aperta il punto resta in attesa. Nessun rimborso, conversione o alternativa automatica.
+- **Livelli e punti**: livelli da 1 senza massimo. Punti per livello (scala attuale):
+
+  | Livello | Rarità | Livello | Rarità |
+  |---|---|---|---|
+  | Libro Abilità | Comune | 40 | Non comune |
+  | 5 | Comune | 45 | Comune |
+  | 10 | Comune | 50 | Epico |
+  | 15 | Non comune | 55 | Non comune |
+  | 20 | Comune | 60 | Raro |
+  | 25 | Raro | 65 | Raro |
+  | 30 | Comune | 70 | Comune |
+  | 35 | Non comune | 75 | Non comune |
+
+  - Al livello 100: Unico, che il Master può alzare.
+  - La scala è incompleta di proposito: 80–95 e oltre il 100 non sono definiti, e oltre il 100 non ripete i primi cento. Non si estrapola: un livello senza voce non dà punti.
+  - È una tabella di dati, una riga per livello, senza formula.
+- **Class up**:
+  - ogni 100 livelli (100, 200, 300…): per la classe equivale a portare una skill a X;
+  - il personaggio sceglie una specializzazione della propria classe (un Guerriero al 100: Berserker, Cavaliere, Spadaccino). È una classe figlia di rarità superiore, che eredita i tratti della madre e ne aggiunge;
+  - in quelle soglie il Master concede anche punti talento eccezionali, da Unico in su; alcune classi possono fare eccezione;
+  - non è automatico: alla soglia si crea una richiesta `class_up`, risolta dal decisore;
+  - il cambio verso un altro albero è un'aggiunta all'elenco delle classi acquisite.
+- **Il vantaggio è una conseguenza**: chi cambia classe prima del 100, o conserva il punto giusto, parte da una classe Non comune e sale da lì. Lo scarto di potenza deve emergere dal modello; nessuna regola lo produce o lo limita.
+- **Libri abilità**: oggetti che danno un punto talento. Sono ricompense molto più rare della loro rarità nominale (un libro Comune vale come ricompensa Epica). Leggendari, Mitici e Divini sono eventi di campagna.
+
+## D19 — Creature (risposta ad A9)
+
+Per il momento si crea il **contratto delle creature come entità**: definizione nel catalogo (il bestiario) e istanza, così che anche una creatura sia un portatore di status come PG e PNG. Il contratto è lo schema ([SCHEMA.md](SCHEMA.md) §4.6b); l'uso nello scontro arriva quando lo si implementa.
+
+## D20 — Rami condivisi (risposta ad A10)
+
+Una sola definizione: "Spada: Iaido" è una voce di catalogo che deriva da Spada. Gli alberi restano personali tramite l'istanza, e le passive restano dell'istanza.
+
+## D21 — Colonna `titoli` delle statistiche (risposta ad A11)
+
+**La verità del dato sta nelle entità.** Le schede verranno rigenerate: la colonna `titoli` non si ricostruisce né si riconcilia. Il contributo dei titoli si calcola dai titoli posseduti; se un valore di oggi non torna, vale quello calcolato.
+
+## D22 — Storico d'uso (risposta ad A12)
+
+Parte vuoto dalla migrazione. Gli scontri passati restano consultabili come istantanee ma non alimentano le passive.
+
+## D23 — SQL nelle migrazioni (risposta ad A13)
+
+Eccezione unica a "niente SQL grezzo": istruzioni **PRAGMA** (attivare le FK, `foreign_key_check`), solo nella cartella delle migrazioni e nel listener delle FK. `test_security.py` la verifica; qualunque altro SQL grezzo resta vietato.
+
+## D24 — Stati delle richieste di decisione (risposta ad A14)
+
+Si riusano gli stati esistenti: in attesa = `aperta` o `in_esame`; accettata e accettata modificata = `risolta`, distinte dall'esito strutturato; rifiutata = `respinta`. `ritirata` vale solo per le richieste scritte da un giocatore, non per quelle del sistema.
+
+## D25 — Bonus fissi (risposta ad A15)
+
+Terzo tipo di modificatore, **`somma`**. Ordine di calcolo, che completa D17: base → `imposta` → `+ somma` dei bonus fissi → `× (1 + Σ aumenta)`. Un solo meccanismo per titoli, oggetti, passive e status.
+
+## D26 — Valori di seed (risposta ad A16) e regola per le domande
+
+- La rigenerazione degli HP **non è una decisione di schema, è un dato di seed**: `VIT / 10` ogni 60 s, nel contesto in cui vale oggi. Il Master la corregge dall'editor.
+- "Nessuna rigenerazione in combattimento o in meditazione" non si decide né si scrive: è l'assenza di una regola per quel contesto.
+- I contesti sono voci di dati aperte, non un elenco chiuso. Ogni elenco fisso nello schema (enum, Literal, costanti) va segnalato.
+- **Regola generale**: se la risposta è un valore che il Master può cambiare dopo dall'interfaccia, non si chiede. Si usa il valore attuale, si annota come **seed provvisorio** e si va avanti. Si chiede solo ciò che cambia lo schema o il comportamento del motore.
+
+## D27 — Potenza dei miracoli nella meccanica (risposta ad A17)
+
+- Una coppia `a`, `b` per miracolo. Ogni effetto numerico può usare la base `potenza` con una percentuale; gli effetti che non la usano hanno un valore fisso.
+- Nessun `moltMag` né altri moltiplicatori generici di chi lancia.
+- Restano i modificatori di D17/D25: passive dell'istanza del miracolo, status e titoli possono agire sulla potenza con `imposta`, `somma` e `aumenta`.
+- Il favore del dio esce dalla formula e non si calcola. Può essere espresso solo come modificatore `aumenta` sulla potenza, applicato dal decisore.
+- I modificatori del bersaglio (resistenze, difese) si applicano come per ogni altro effetto.
+- La base `potenza` è ammessa solo nei miracoli.
+- **Conversione dei miracoli esistenti, senza cambiarne l'effetto**:
+  - valore principale `V` → `a = V`, `b = V / 100`, effetto al 100% (riproduce il vecchio `× (1 + Fede / 100)`);
+  - ogni altro valore numerico `Vi` → percentuale `Vi / V`;
+  - durate e conteggi non si convertono: restano fissi. I casi in cui oggi la Fede scala qualcosa che non è danno o cura sono in [SCHEMA.md](SCHEMA.md) §9.
+
+## D28 — Formule con il massimo di una risorsa (risposta ad A19)
+
+Un termine di formula può riferirsi al massimo di una risorsa invece che a una statistica (MP = MP max × 15 / 100). La formula del massimo di una risorsa non può riferirsi al proprio massimo né creare riferimenti circolari fra risorse: questi casi si rifiutano con un errore chiaro.
+
+## D29 — Chi rigenera (risposta ad A20)
+
+Ogni portatore che possiede la risorsa: PG, PNG e creature. Cambia rispetto a oggi, dove MP e SP si rigenerano solo per i PG.
+
+## D30 — Soglie sul grado delle sfere (risposta ad A21)
+
+- Si tolgono il blocco al Grado I e l'opzione "forza": si può possedere un incantesimo senza conoscerne la sfera.
+- La Forgia mostra il grado e il confronto con il livello di lancio, solo come informazione.
+- **L'overcast resta automatico.** Non è un permesso, è una conseguenza: non rientra in "nessuna soglia decide da sola".
+  - Si calcola **al momento del lancio**, sul grado del nodo scelto come paradigma, non all'assegnazione.
+  - Il Master può toglierlo o modificarlo a mano dopo il lancio.
+- **Grado VII per gli incantesimi combinati (A23)**: non è più un requisito. Si può lanciare un incantesimo combinato anche sotto il Grado VII in una sfera: conta come overcast, come per ogni incantesimo.
+
+## D31 — Come si pongono le domande
+
+- Si chiedono solo le **regole del gioco**: ciò che cambia quello che succede al tavolo, o che richiede di sapere come funziona il mondo.
+- Le **scelte di costruzione** le prende chi implementa: quando il gioco fa già una cosa e si tratta solo di rappresentarla, si adotta l'opzione consigliata, purché il comportamento attuale resti identico. Ognuna si annota in una riga in "Scelte tecniche" qui sotto, in linguaggio non tecnico.
+- Nel dubbio si chiede, descrivendo cosa cambierebbe al tavolo, non nello schema.
+- I valori che il Master può cambiare dall'interfaccia non si chiedono: sono seed provvisori (D26).
+
+## D32 — La passiva di fine ciclo è la specializzazione
+
+Le particolarità sono due:
+- **variante**: cambia come il personaggio usa la sua versione dell'abilità, prima della chiusura del ciclo (incantesimi: il giocatore con l'uso; miracoli: solo il Master; skill: nessuna);
+- **specializzazione**: il bonus sempre attivo assegnato dal Master alla chiusura di un ciclo. È la "passiva" di D2.
+
+Il ramo evoluto ("Spada: Iaido") non è una particolarità: è un nodo nuovo dell'albero.
+
+## D33 — Le specializzazioni agiscono con i modificatori
+
+Una specializzazione può agire su statistiche, derivate, risorse e potenza con le regole di D17 e D25, passando dalla stessa funzione unica di tutti gli altri modificatori. Fonte `passiva`.
+
+## D34 — Nomi uguali fra tipi di abilità diversi
+
+Un miracolo e un incantesimo con lo stesso nome devono poter coesistere. L'unicità del nome vale dentro lo stesso tipo di abilità. Il dio non conta: due miracoli di dei diversi non possono avere lo stesso nome.
+
+## D35 — Nei primi passi del rilascio
+
+- Il PATCH completo del Master deve conservare gli id.
+- La visibilità delle quest non deve dipendere dal nome del PG cercato in un testo (`journal.py:216`).
+
+---
+
+## Scelte tecniche
+
+Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. Da rileggere tutte insieme alla fine.
+
+1. **Una scheda comune per ogni voce del mondo.** Statistiche, risorse, sfere, abilità, status, classi, razze, titoli… hanno tutti una "scheda base" comune (nome, descrizione, alias, abbozzo). Così ricerca, alias e voci da completare funzionano allo stesso modo per tutto.
+2. **Le voci non si cancellano, si archiviano.** Una voce archiviata sparisce dalle ricerche ma chi la possiede la conserva: nessun riferimento resta mai rotto.
+3. **Le proposte usano le richieste che esistono già.** Niente sistema nuovo: le richieste di oggi si allargano per contenere anche le decisioni (combinazioni di status, passive, miracoli…).
+4. **Un titolo unico è protetto dal database stesso.** Se si prova ad assegnarlo a un secondo personaggio, il salvataggio fallisce, anche in caso di errore nel programma.
+5. **Le formule sono numeri, non testo.** Ogni formula è "valore base + statistiche × moltiplicatore / divisore". Il divisore è separato per non perdere precisione con frazioni come 1/30.
+6. **Il contesto "combattimento" si riconosce da un'etichetta interna, non dal nome.** Il Master può rinominarlo senza rompere nulla.
+7. **Il paradigma usato in un tiro o in un uso si salva come elenco dei nodi**, collegati davvero all'albero del personaggio.
+8. **Abilità, status, statistiche e risorse hanno lo stesso "portatore"** per PG, PNG e creature: le stesse regole valgono per tutti.
+9. **Rarità con un codice fisso e un nome mostrato** (`non_comune` / "Non comune"). I dati con "Non Comune" si convertono. I numeri delle armi e delle creature legati alla rarità restano regole a parte.
+10. **Elenchi chiusi**: restano chiusi solo gli elenchi a cui corrisponde un comportamento nel programma (tipi di voce, flag, tipi di abilità, tipi di richiesta, tipi di modificatore). L'elenco completo è in [SCHEMA.md](SCHEMA.md) §11.
+11. **L'origine di uno status punta alla voce che l'ha causato** (un'abilità, un oggetto) oppure è vuota se l'ha applicato il Master, invece di un'etichetta "abilità/oggetto/master". Cambia solo il modo di salvarla.
+12. **"Buono" o "cattivo" su uno status resta un campo proprio**, non un'etichetta interna: dissolvi, ruba buff e le cure lo usano già così e funzionano identici.
+13. **La rigenerazione del 15% (MP) e del 25% (SP) diventa un dato della risorsa**, invece di essere scritta due volte nel programma.
+14. **Le creature degli scontri diventano esemplari salvati già al passo 6** (id, PV e status). Così applicare, togliere e combinare status si scrive una volta sola per tutti, invece che due. Le evocazioni seguono al passo 7. Al tavolo non cambia nulla.
+15. **Il tipo di abilità (incantesimo, miracolo, skill…) sta nella scheda comune della voce**, così il controllo "niente due incantesimi con lo stesso nome" può guardare anche il tipo (D34).
+16. **Le specializzazioni usano la stessa tabella dei modificatori di titoli e status**, con un collegamento alla specializzazione invece che a una voce del catalogo (D33).
+17. **Ogni elemento delle liste di una scheda ha un id stabile** anche prima di diventare un'entità, così il PATCH del Master non lo perde (D35).
+
+---
+
+## Domande aperte (da non decidere da soli)
+
+**Nessuna domanda aperta.** A1–A23 sono chiuse (D10–D31 e "Scelte tecniche"). Resta l'approvazione dello schema in [SCHEMA.md](SCHEMA.md).

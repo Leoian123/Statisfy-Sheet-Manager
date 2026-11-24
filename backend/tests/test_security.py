@@ -269,11 +269,6 @@ def test_master_only_endpoints(client, p1, method, url, body):
     assert client.request(method, url, json=body).status_code == 401
 
 
-def test_import_master_only(client, p1):
-    files = {"file": ("a.xlsx", b"x", "application/octet-stream")}
-    assert client.post("/api/import/excel", headers=p1, files=files).status_code == 403
-
-
 def test_player_create_for_other_owner(client, p1):
     body = {"name": "Intruso", "classe_id": "guerriero", "regno_id": "valeria",
             "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}, "owner_id": user_id("giocatore2")}

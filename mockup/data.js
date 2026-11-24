@@ -1,5 +1,5 @@
 /* Dati di esempio per il mockup.
-   Kelvin: valori presi da Scheda_Personaggio_STATISFY_Kelvin.xlsx (alcuni pesi, PNG e stati di combattimento sono inventati).
+   Kelvin: valori di esempio (alcuni pesi, PNG e stati di combattimento sono inventati).
    Gli altri PG: solo nome/classe/livello reali dove noti, statistiche inventate. */
 (function () {
   const S = window.STATISFY;
@@ -172,7 +172,7 @@
     resources: extra.resources || null,
   });
 
-  /* Altri PG della campagna: dati reali da Scheda_Personaggio_STATISFY.xlsx (statistiche avanzate e titoli inclusi) */
+  /* Altri PG della campagna (statistiche avanzate e titoli inclusi) */
   const others = [
     { id: "eric", name: "Eric", owner: "Giocatore 2", classe: "Faro della Civiltà", level: 110, expPct: 0,
       regno: "Valeria", pvp: "Bianco", gilda: {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"}, summary: true,

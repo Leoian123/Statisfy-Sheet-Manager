@@ -89,3 +89,29 @@ def test_end_turn_and_damage_pure():
     assert res["hp"] == 80 and combat["effects"] == []
     rules.end_turn(res, combat, {"hp": 200, "mp": 910, "sp": 3360})
     assert res["mp"] == 137 and res["sp"] == 840 and combat["turn"] == 2
+
+
+# ---- Sostituiscono le verifiche di regole che stavano in test_import.py (import Excel rimosso, D7) ----
+
+def _row(code, kind="base", **v):
+    return {"code": code, "name": code, "kind": kind, **{k: 0 for k in rules.STORED_SOURCE_KEYS}, **v}
+
+
+def test_stat_total_sums_every_source():
+    row = _row("STR", iniziale=10, creazione=5, investiti=200, levelup=180, altro=-7, titoli=135)
+    assert rules.stat_total(row) == 523
+    assert rules.totals([row, _row("KI", "avanzata", iniziale=10, levelup=180, titoli=539)]) == {"STR": 523, "KI": 729}
+
+
+def test_free_points_from_level_and_invested():
+    stats = [_row(c, investiti=v) for c, v in (("STR", 400), ("DEX", 500), ("VIT", 300), ("INT", 480))]
+    assert rules.free_points(181, stats) == {"total": 1800, "used": 1680, "left": 120}
+    # dopo una morte il livello scende ma gli investiti restano: il residuo non va sotto zero
+    assert rules.free_points(100, stats) == {"total": 990, "used": 1680, "left": 0}
+
+
+def test_hp_and_physical_multiplier_from_totals():
+    stats = [_row("STR", iniziale=523), _row("DEX", iniziale=10), _row("VIT", iniziale=505), _row("INT", iniziale=10)]
+    d = by_key({"stats": stats})
+    assert d["hp"]["value"] == 100 + 505 * 15
+    assert d["moltFis"]["value"] == 6.23

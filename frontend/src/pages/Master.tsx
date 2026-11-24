@@ -280,7 +280,7 @@ function IssuesWin({ issues, setIssues }: { issues: Issue[]; setIssues: (x: Issu
   const replace = (it: Issue) => setIssues(issues.map((x) => (x.id === it.id ? it : x)));
   return (
     <Win title="Questioni aperte sulle regole" right={<span className={`chip ${open ? "warn" : "good"}`}>{open} aperte</span>}>
-      <p className="small muted">Discrepanze trovate confrontando il regolamento con le schede Excel.</p>
+      <p className="small muted">Discrepanze fra regolamento e schede, con la decisione presa.</p>
       <ul className="ms-issues">
         {issues.map((it) => <IssueItem key={it.id} it={it} onChange={replace} />)}
       </ul>

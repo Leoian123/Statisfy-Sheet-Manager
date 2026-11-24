@@ -1,6 +1,6 @@
 """Middleware ASGI di protezione dei corpi delle richieste.
 
-- Dimensione massima: JSON 1 MB, multipart (import Excel) 6 MB → 413 senza leggere oltre il limite.
+- Dimensione massima: JSON 1 MB, multipart 6 MB → 413 senza leggere oltre il limite.
 - JSON con NaN, Infinity o numeri fuori scala (1e999 → inf): 422. Il modulo json di Python li accetta,
   ma salvati nella scheda rompono ogni risposta successiva (Starlette serializza con allow_nan=False → 500).
 Il corpo letto viene poi ripassato intatto all'applicazione."""
