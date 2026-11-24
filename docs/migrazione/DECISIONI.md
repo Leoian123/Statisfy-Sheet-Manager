@@ -674,6 +674,24 @@ Quando il Master applica uno status sceglie se il giocatore lo vede. Lo status a
 
 Con i valori esatti (D38) una barra arrotonda verso il basso: 99,6 si mostra 99. Quello che si vede è sempre quello che si può spendere; il costo resta confrontato con il valore esatto.
 
+## D55 — Chi tocca gli status
+
+- `applica`, `rimuovi` e `modifica` usate a mano, senza un veicolo, sono **solo del Master**, per qualsiasi portatore. Il giocatore vede gli status del proprio PG ma dalla plancia non li aggiunge, non li toglie e non li cambia.
+- Un giocatore agisce sugli status **solo attraverso le proprie abilità**: usando una skill o un incantesimo può applicarli al proprio PG o ad altri portatori (PG, PNG, creature), dentro e fuori dagli scontri. Fa solo ciò che la meccanica prevede: status, durata e status rimossi sono quelli scritti nella `Mech`, non scelti al momento.
+- L'istanza registra l'origine: l'abilità usata e chi l'ha usata.
+- Il permesso si verifica nelle rotte del server, non solo nascondendo i pulsanti. Un giocatore usa solo le abilità che il suo PG possiede. Un test verifica che un giocatore che chiama direttamente le operazioni sugli status riceve un rifiuto.
+
+## D56 — Il riposo del gruppo fa passare il tempo
+
+1. Chiama `avanza_tempo` per i personaggi del gruppo, nel contesto `riposo`, per la durata del riposo: ne derivano senza altro codice la rigenerazione (con le regole di quel contesto, come dati) e lo scorrere delle durate degli status, che scadono se arrivano a zero.
+2. Poi rimuove gli status la cui definizione ha il flag `rimosso_dal_riposo` (es. Fatica). Il flag si eredita per derivazione.
+- Non toglie gli altri status: un PG avvelenato resta avvelenato, a meno che il Veleno non scada durante il riposo. Nessun elenco di status «curati dal riposo» nel codice: decide il flag.
+- La durata del riposo la indica il Master; il valore proposto è un seed provvisorio. È una funzione costruita sul tempo e su `rimuovi`, nessun campo nuovo sulle istanze.
+
+## D57 — Morire di nuovo con le penalità di morte addosso
+
+Si sommano: due morti in un'ora danno −20%.
+
 ---
 
 ## Scelte tecniche

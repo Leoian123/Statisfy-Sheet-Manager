@@ -1,7 +1,7 @@
 # Domande in sospeso
 
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
-> Il testo di quelle sezioni resta come storia delle domande. **Aperte: tre, in fondo, «Passo 6c-2».**
+> Il testo di quelle sezioni resta come storia delle domande. **Aperte: nessuna.** Le tre del passo 6c-2 hanno risposta in D55–D57.
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -225,6 +225,8 @@ Nascono da D50 e D52. Per ognuna è scritto cosa fa il programma adesso.
 - **L'alternativa:** permettere al giocatore di applicare e togliere status **sul proprio PG** dalla plancia
   (sempre dal catalogo, mai nascosti). Dimmi se lo vuoi.
 
+- **Risposta: D55.** Le operazioni dirette sono solo del Master; il giocatore agisce sugli status soltanto con le proprie abilità.
+
 ### 2. Il riposo del gruppo toglie gli status?
 
 - **Prima:** «Riposo del gruppo» riportava le risorse al massimo e, con l'opzione attiva, svuotava effetti e
@@ -236,6 +238,8 @@ Nascono da D50 e D52. Per ognuna è scritto cosa fa il programma adesso.
 - **Le alternative:** il riposo toglie gli status dannosi; li toglie tutti tranne quelli che resistono alla morte;
   fa passare del tempo (quanto?); resta com'è.
 
+- **Risposta: D56.** Il riposo fa passare il tempo nel contesto `riposo` e poi toglie gli status con il flag `rimosso_dal_riposo`.
+
 ### 3. Morire di nuovo con la «Debolezza post-mortem» addosso: si rinnova o si somma?
 
 - **Adesso:** si rinnova. Il malus e il bonus della morte restano addosso anche a una seconda morte e tornano alla
@@ -244,3 +248,4 @@ Nascono da D50 e D52. Per ognuna è scritto cosa fa il programma adesso.
 - **Le alternative:** si sommano (due morti in un'ora = −20%); la seconda morte allunga la durata invece di
   rinnovarla; un livello protetto li cancella.
 - Finché i modificatori non ci sono (passo 8) i due status non cambiano i numeri: la scelta conta da allora.
+- **Risposta: D57.** Si sommano: due morti in un'ora danno −20%.
