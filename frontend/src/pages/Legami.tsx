@@ -45,6 +45,36 @@ function useStretto(): boolean {
 /** Ultima disposizione calcolata di ogni vista: tornando da «Guarda come…» le persone sono dove le avevi lasciate. */
 const DISPOSIZIONI = new Map<string, Record<string, Punto>>();
 
+/** Gettoni dei PNG (immagine principale del ritratto), per versione: si chiedono una volta sola per sessione. */
+const GETTONI = new Map<string, string>();
+/** Solo immagini incorporate (come le accetta il server): niente URL esterni né «javascript:» nell'href dei gettoni. */
+const IMMAGINE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const soloImmagine = (src: unknown): string => (typeof src === "string" && src.length <= 400_000 && IMMAGINE.test(src) ? src : "");
+const IN_VOLO = new Set<string>();
+
+function useGettoni(m: Mappa): Record<string, string> {
+  const [, ridisegna] = useState(0);
+  const voluti = m.nodi.filter((n) => n.tipo === "png" && n.gettone);
+  const firma = voluti.map((n) => `${n.key}@${n.gettone}`).join(",");
+  useEffect(() => {
+    const mancano = voluti.filter((n) => !GETTONI.has(`${n.key}@${n.gettone}`) && !IN_VOLO.has(`${n.key}@${n.gettone}`)).slice(0, 60);
+    if (!mancano.length) return;
+    const ids = mancano.map((n) => `${n.key}@${n.gettone}`);
+    ids.forEach((x) => IN_VOLO.add(x));
+    const chi = m.vista === "giocatore" ? (m.anteprima ? { come: m.pg } : { char_id: m.pg }) : {};
+    legamiApi.gettoni(mancano.map((n) => n.key), chi)
+      .then((r) => { mancano.forEach((n, i) => GETTONI.set(ids[i], soloImmagine(r[n.key]))); ridisegna((x) => x + 1); })
+      .catch(() => { /* senza gettoni restano le iniziali */ })
+      .finally(() => ids.forEach((x) => IN_VOLO.delete(x)));
+  }, [firma]); // eslint-disable-line react-hooks/exhaustive-deps
+  const out: Record<string, string> = {};
+  for (const n of voluti) {
+    const src = GETTONI.get(`${n.key}@${n.gettone}`);
+    if (src) out[n.key] = src;
+  }
+  return out;
+}
+
 type Modulo = { legame: Legame | null; da?: string; a?: string } | null;
 
 export function Legami() {
@@ -274,6 +304,7 @@ function MappaViva({ m, legami, sel, onSel, onArco }: {
   const evid = sel ? vicini(legami, sel) : null;
   const etichette = legami.length <= 14 || v.s >= 1.8;   // con tante frecce: etichette sulla persona scelta o da vicino
   const ini = useMemo(() => inizialiUniche(m.nodi), [m.nodi]);
+  const gettoni = useGettoni(m);
   const nomi = useMemo(() => nomiDi(m.nodi), [m.nodi]);
 
   // Esc esce dallo schermo intero; la pagina sotto non scorre
@@ -411,6 +442,7 @@ function MappaViva({ m, legami, sel, onSel, onArco }: {
                   <path d="M0,0 L10,5 L0,10 z" fill={TONO_VAR[t]} />
                 </marker>
               ))}
+              {[20, 24].map((r) => <clipPath key={r} id={`lg-clip-${r}`}><circle r={r} /></clipPath>)}
             </defs>
             <rect x={vb.x - vb.w} y={vb.y - vb.h} width={vb.w * 3} height={vb.h * 3} fill="transparent" />
             {legami.map((l) => {
@@ -447,7 +479,13 @@ function MappaViva({ m, legami, sel, onSel, onArco }: {
                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSel(sel === n.key ? null : n.key); } }}>
                   <title>{`${n.nome}${n.sotto ? `\n${n.sotto}` : ""}`}</title>
                   <circle r={n.mio ? 24 : 20} />
-                  <text className="lg-ini" dy="0.35em">{ini[n.key]}</text>
+                  {gettoni[n.key] ? (
+                    <>
+                      <image href={gettoni[n.key] /* gettone-sicuro: solo data:image, vedi soloImmagine */} x={-(n.mio ? 24 : 20)} y={-(n.mio ? 24 : 20)} width={n.mio ? 48 : 40} height={n.mio ? 48 : 40}
+                             preserveAspectRatio="xMidYMid slice" clipPath={`url(#lg-clip-${n.mio ? 24 : 20})`} className="lg-gettone" />
+                      <circle r={n.mio ? 24 : 20} className="lg-bordo" />
+                    </>
+                  ) : <text className="lg-ini" dy="0.35em">{ini[n.key]}</text>}
                   <text className="lg-nome" y={n.mio ? 38 : 34}>{(n.morto ? "† " : "") + corto(n.nome)}</text>
                 </g>
               );
@@ -555,6 +593,7 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
 }) {
   const toast = useToast();
   const navigate = useNavigate();
+  const gettone = useGettoni(m)[n.key];
   const suoi = m.legami.filter((l) => l.da === n.key || l.a === n.key);
   const miaPersona = n.tipo === "persona" && (isMaster || n.char_id === m.pg);
   const [nome, setNome] = useState(n.nome);
@@ -587,6 +626,7 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
   return (
     <Win title={<span className="lg-nodo-t">{n.nome}</span>} right={<button type="button" className="btn ghost lg-small" onClick={onChiudi} aria-label="Chiudi">✕</button>}>
       <div className="lg-scheda">
+        {gettone && <img className="lg-gettone-big" src={gettone} alt={`Gettone di ${n.nome}`} />}
         <div className="lg-chips">
           <span className={`chip ${n.tipo === "pg" ? "violet" : n.tipo === "png" ? "gold" : "muted"}`}>{n.tipo === "pg" ? "PG" : n.tipo === "png" ? "PNG" : "Persona"}</span>
           {n.mio && <span className="chip good">Il tuo personaggio</span>}
@@ -609,7 +649,7 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
             </div>
           </div>
         ) : n.tipo === "persona" && n.sotto ? <p className="small lg-pre">{n.sotto}</p> : null}
-        {isMaster && n.tipo === "persona" && n.char_id != null && <CollegaPng m={m} n={n} onCambio={onCambio} />}
+        {isMaster && n.tipo === "persona" && <CollegaPng m={m} n={n} onCambio={onCambio} />}
         {isMaster && n.tipo === "png" && !!n.alias?.length && <AliasPng n={n} onCambio={onCambio} />}
         <div className="lg-azioni">
           {puoScrivere && <button type="button" className="btn primary" onClick={() => onNuovo(n.key)}>+ Legame con {corto(n.nome, 18)}</button>}
@@ -659,7 +699,9 @@ function CollegaPng({ m, n, onCambio }: { m: Mappa; n: Nodo; onCambio: () => voi
           Non c'è ancora: crea il PNG «{corto(n.nome, 24)}»
         </button>
       )}
-      <p className="hint">Il giocatore continua a vederla con il nome che le ha dato: il vero nome non trapela.</p>
+      <p className="hint">{n.char_id != null
+        ? "Il giocatore continua a vederla con il nome che le ha dato: il vero nome non trapela."
+        : "Da qui in poi è quel PNG: i suoi legami passano sul PNG dell'archivio."}</p>
     </div>
   );
 }
@@ -839,7 +881,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
           <label className="lg-fr"><span className="label">Che legame ha</span>
             <select className="input lg-tipo-sel" value={tipo} onChange={(e) => setTipo(e.target.value)} style={tipo ? { color: TONO_VAR[t.tono] } : undefined}>
               <option value="">— scegli —</option>
-              {m.tipi.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+              {m.tipi.filter((x) => !x.nascosto || x.key === tipo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
             </select>
           </label>
           <label className="lg-fr"><span className="label">Con chi</span>{sel(a, setA, "Con chi")}</label>
@@ -883,7 +925,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
               <span className="small muted">In realtà è</span>
               <select className="input" value={sTipo} onChange={(e) => setSTipo(e.target.value)} aria-label="Tipo vero del legame">
                 <option value="">lo stesso legame</option>
-                {m.tipi.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                {m.tipi.filter((x) => !x.nascosto || x.key === sTipo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
               </select>
             </div>
             <textarea className="input" rows={2} value={sNota} maxLength={300} onChange={(e) => setSNota(e.target.value)} placeholder="es. «lo vende alla Gilda dei Ladri»" aria-label="Nota segreta" />

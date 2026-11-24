@@ -348,8 +348,19 @@ def test_frontend_has_no_html_sinks():
     pat = re.compile(r"dangerouslySetInnerHTML|\.innerHTML\s*=|outerHTML|insertAdjacentHTML|document\.write|"
                      r"\beval\(|new Function\(|srcDoc=|href=\{")
     hits = [f"{f.relative_to(src)}:{i}" for f in [*src.rglob("*.ts"), *src.rglob("*.tsx")]
-            for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if pat.search(line)]
+            for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+            if pat.search(line) and "gettone-sicuro" not in line]
     assert hits == []
+
+
+def test_gettoni_solo_immagini_incorporate():
+    """L'unico href dinamico ammesso (gettoni della mappa dei legami) passa da un filtro che lascia solo data:image."""
+    src = ROOT / "frontend" / "src" / "pages" / "Legami.tsx"
+    if not src.exists():
+        pytest.skip("frontend assente")
+    t = src.read_text(encoding="utf-8")
+    assert t.count("gettone-sicuro") == 1 and "GETTONI.set(ids[i], soloImmagine(" in t
+    assert r"/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/" in t
 
 
 def test_roll_reason_length_limit(client, p1):

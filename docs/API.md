@@ -401,7 +401,7 @@ Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Sol
 ## Mappa dei legami (`/api/legami`, ogni utente)
 
 Frecce con un tipo e una nota fra PG (`pg:<id>`), PNG (`png:<id>`) e persone scritte a mano (`per:<id>`), alla «relationship
-map» di Vampire. Tipi: famiglia, amore, amicizia, alleanza (positivi) · conoscenza, lavoro (neutri) · debito, rivalita (tesi) ·
+map» di Vampire. Tipi: famiglia, amore, amicizia, alleanza, mentore (positivi; «da» è il mentore di «a») · conoscenza, lavoro (neutri) · debito, rivalita (tesi) ·
 ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Legami (Master).
 - Ogni giocatore compone la mappa del suo PG (`char_id`); il Master scrive legami suoi (`char_id` null) e vede tutto.
 - **Chi vede cosa lo decide il Master**: i legami di un giocatore nascono `nessuno` (lui e il Master); solo il Master imposta
@@ -439,6 +439,25 @@ lo stesso del legame) e una `nota`; lo vedono il Master e i PG in `rivelato_a`. 
   422 se non dice niente di diverso (stesso tipo e nota vuota).
 - `PATCH /{id}` `{tipo?, stesso_tipo?, nota?, rivelato_a?, version?}` (409 se cambiato). `DELETE /{id}` → 204.
 - `POST /{id}/rivela` `{char_ids}` aggiunge chi lo conosce; `POST /{id}/nascondi` `{char_ids}` li toglie.
+
+### Gestione della mappa (`/api/legami/impostazioni`, solo Master)
+
+La finestra «Mappa dei legami» nell'area Master (Sessioni e regole). Ogni rotta risponde con lo stato intero:
+`{tipi: [{key, label, tono, nascosto, base, usati, segreti}], vis_master, vis_giocatori, riepilogo: {legami, legami_giocatori,
+legami_giocatori_privati, persone_da_collegare, segreti, segreti_rivelati}}`.
+
+- `GET /api/legami/impostazioni` → stato.
+- `PUT /api/legami/impostazioni` `{vis_master?, vis_giocatori?}` (`tutti` | `nessuno`): chi vede i legami nuovi del Master e dei
+  giocatori (di norma `tutti` e `nessuno`). Il Master può sempre indicarlo legame per legame.
+- `POST /api/legami/impostazioni/tipi` `{label ≤30, tono}` → 201: tipo nuovo (chiave `x_<nome>`). 409 nome già usato, 422 oltre 40 tipi.
+- `PATCH /api/legami/impostazioni/tipi/{key}` `{label?, tono?, nascosto?, sposta?: -1|1}`: rinomina, colore, nascosto (non si sceglie
+  per i legami nuovi, gli esistenti restano; almeno uno resta disponibile), ordine.
+- `DELETE /api/legami/impostazioni/tipi/{key}[?sposta_in=altro]`: solo i tipi aggiunti dal Master (i tipi di base si nascondono).
+  In uso → 409 senza `sposta_in`; con `sposta_in` legami e segreti passano all'altro tipo, e un legame che diventa doppione si
+  unisce all'altro (nota e segreto compresi).
+
+I tipi in `GET /api/legami` (`tipi`) seguono queste impostazioni e portano `nascosto`; legami e segreti accettano solo tipi esistenti
+e non nascosti (422), salvo quello che hanno già.
 
 ## Richieste al Master (`/api/tickets`)
 

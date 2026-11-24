@@ -309,3 +309,37 @@ def test_nodi_della_mappa_nel_diario(client, master, p1, mondo):
     assert client.post("/api/journal", json=body, headers=p1).status_code == 422
     # il Master allega qualunque PNG
     assert client.post("/api/journal", json={"title": "Note", "attachments": [{"kind": "png", "ref": f"png:{n2}"}]}, headers=master).status_code == 201
+
+
+def test_gettoni_dei_png(client, master, p1, mondo):
+    a, n1, n2 = mondo["a"], mondo["n1"], mondo["n2"]
+    img = "data:image/png;base64,iVBORw0KGgo="
+    from app.db import SessionLocal
+    from app.models import Npc
+    with SessionLocal() as db:
+        for i in (n1, n2):
+            db.get(Npc, i).scheda = {"ritratto": {"descrizione": "", "immagini": [
+                {"id": "x", "src": "data:image/png;base64,AAAA", "principale": False}, {"id": "y", "src": img, "principale": True}]}}
+        db.commit()
+    _post(client, master, da=f"png:{n1}", a=f"pg:{a}", visibilita="tutti")
+    _post(client, master, da=f"png:{n2}", a=f"pg:{a}", tipo="paura", visibilita="nessuno")
+    m = {n["key"]: n for n in client.get("/api/legami", headers=master).json()["nodi"]}
+    assert m[f"png:{n1}"]["gettone"] and m[f"png:{n1}"]["gettone"] == m[f"png:{n2}"]["gettone"]
+    assert client.get(f"/api/legami/gettoni?keys=png:{n1},png:{n2}", headers=master).json() == {f"png:{n1}": img, f"png:{n2}": img}
+    # il giocatore solo i PNG che conosce; niente gettoni senza personaggio o di PG altrui
+    assert client.get(f"/api/legami/gettoni?keys=png:{n1},png:{n2},pg:{a},png:99999&char_id={a}", headers=p1).json() == {f"png:{n1}": img}
+    assert client.get(f"/api/legami/gettoni?keys=png:{n1}", headers=p1).status_code == 422
+    assert client.get(f"/api/legami/gettoni?keys=png:{n1}&char_id={mondo['b']}", headers=p1).status_code == 404
+    # anteprima del Master: come la vede quel PG
+    assert client.get(f"/api/legami/gettoni?keys=png:{n2}&come={a}", headers=master).json() == {}
+    # immagine non valida: nessun gettone
+    with SessionLocal() as db:
+        db.get(Npc, n1).scheda = {"ritratto": {"immagini": [{"src": "javascript:alert(1)", "principale": True}]}}
+        db.commit()
+    assert client.get(f"/api/legami/gettoni?keys=png:{n1}", headers=master).json() == {}
+
+
+def test_mentore(client, master, mondo):
+    r = _post(client, master, da=f"pg:{mondo['a']}", a=f"pg:{mondo['b']}", tipo="mentore")
+    assert r.status_code == 201 and r.json()["tipo"] == "mentore"
+    assert {"key": "mentore", "label": "Mentore di", "tono": "positivo", "nascosto": False} in client.get("/api/legami", headers=master).json()["tipi"]

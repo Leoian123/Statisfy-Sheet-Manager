@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from ..auth import require_master
 from ..db import get_db
 from ..models import Legame, SegretoLegame, User
-from .legami import NOTA_MAX, TIPI, Ctx, Tipo, ids, in_fila, nodo, now, pg_validi, testo
+from .legami import NOTA_MAX, Ctx, Tipo, ids, in_fila, nodo, now, pg_validi, testo, tipo_ok
 
 router = APIRouter(prefix="/api/legami/segreti", tags=["segreti"], dependencies=[Depends(require_master)])
 
@@ -63,7 +63,7 @@ def _out(ctx: Ctx, s: SegretoLegame) -> dict:
                   "a_nome": nome(l.a), "tipo": l.tipo, "nota": l.nota, "autore": ctx.pg[l.char_id].name if l.char_id in ctx.pg else "Master"}
     return {
         "id": s.id, "legame_id": s.legame_id, "legame": legame,
-        "tipo": s.tipo, "tipo_label": TIPI[s.tipo][0] if s.tipo in TIPI else None, "nota": s.nota,
+        "tipo": s.tipo, "tipo_label": ctx.tipi[s.tipo]["label"] if s.tipo in ctx.tipi else None, "nota": s.nota,
         "rivelato_a": [{"id": i, "nome": ctx.pg[i].name} for i in (s.rivelato_a or []) if i in ctx.pg],
         "version": s.version, "created_at": s.created_at, "updated_at": s.updated_at,
     }
@@ -111,6 +111,8 @@ def crea(data: SegretoIn, user: User = Depends(require_master), db: Session = De
     if _vuoto(data.tipo, data.nota, l):
         raise HTTPException(422, "Un segreto dice qualcosa di diverso: scegli un altro tipo o scrivi una nota.")
     ctx = Ctx(db)
+    if data.tipo is not None:
+        tipo_ok(ctx.tipi, data.tipo)
     s = SegretoLegame(legame_id=l.id, tipo=data.tipo, nota=data.nota, rivelato_a=pg_validi(ctx, data.rivelato_a),
                       created_at=now(), updated_at=now())
     db.add(s)
@@ -128,7 +130,7 @@ def modifica(sid: int, data: SegretoPatch, user: User = Depends(require_master),
     if data.stesso_tipo:
         s.tipo = None
     elif data.tipo is not None:
-        s.tipo = data.tipo
+        s.tipo = tipo_ok(Ctx(db).tipi, data.tipo, gia=s.tipo)
     if data.nota is not None:
         s.nota = data.nota
     if l is not None and _vuoto(s.tipo, s.nota, l):

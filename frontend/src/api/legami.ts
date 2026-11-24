@@ -6,7 +6,8 @@ export type Tono = "positivo" | "neutro" | "teso" | "negativo";
 export type Visibilita = "nessuno" | "alcuni" | "tutti";
 export type TipoNodo = "pg" | "png" | "persona";
 
-export interface TipoLegame { key: string; label: string; tono: Tono }
+/** `nascosto`: il Master l'ha tolto dalla scelta per i legami nuovi (quelli esistenti lo tengono). */
+export interface TipoLegame { key: string; label: string; tono: Tono; nascosto?: boolean }
 
 export interface Nodo {
   key: string;            // "pg:3", "png:12", "per:5"
@@ -20,6 +21,8 @@ export interface Nodo {
   char_id?: number | null;
   npc_id?: number | null; // persona, vista del Master: PNG collegato
   alias?: { id: number; nome: string; scritta_da: string }[]; // PNG, vista del Master: persone dei giocatori collegate
+  /** PNG con ritratto: versione del gettone (l'immagine si chiede a parte con legamiApi.gettoni). */
+  gettone?: string | null;
   version?: number;
 }
 
@@ -87,6 +90,9 @@ export const legamiApi = {
   crea: (d: LegameIn) => request<Legame>("POST", "/legami", d),
   modifica: (id: number, d: Partial<LegameIn> & { version?: number }) => request<Legame>("PATCH", `/legami/${id}`, d),
   elimina: (id: number) => request<void>("DELETE", `/legami/${id}`),
+  /** Immagini dei gettoni: {"png:3": data URL}. Giocatore: `char_id` del suo PG; Master in anteprima: `come`. */
+  gettoni: (keys: string[], o: { char_id?: number | null; come?: number | null } = {}) =>
+    request<Record<string, string>>("GET", `/legami/gettoni${q({ ...o })}${o.char_id != null || o.come != null ? "&" : "?"}keys=${encodeURIComponent(keys.join(","))}`),
   disposizione: (vista: string, pos: Posizioni) => request<void>("PUT", "/legami/disposizione", { vista, pos }),
   nuovoPng: (d: { nome: string; ruolo?: string; luogo?: string; nota?: string }) => request<Nodo>("POST", "/legami/png", d),
   nuovaPersona: (d: { char_id?: number | null; nome: string; nota?: string }) => request<Nodo>("POST", "/legami/persone", d),
@@ -101,4 +107,27 @@ export const segretiApi = {
   modifica: (id: number, d: { tipo?: string | null; stesso_tipo?: boolean; nota?: string; rivelato_a?: number[]; version?: number }) =>
     request<Segreto>("PATCH", `/legami/segreti/${id}`, d),
   elimina: (id: number) => request<void>("DELETE", `/legami/segreti/${id}`),
+};
+
+/** Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): tipi di legame e chi vede i legami nuovi. */
+export interface TipoGestito extends TipoLegame { base: boolean; usati: number; segreti: number }
+export interface Impostazioni {
+  tipi: TipoGestito[];
+  vis_master: "tutti" | "nessuno";
+  vis_giocatori: "tutti" | "nessuno";
+  riepilogo: {
+    legami: number; legami_giocatori: number; legami_giocatori_privati: number;
+    persone_da_collegare: number; segreti: number; segreti_rivelati: number;
+  };
+}
+
+const IMP = "/legami/impostazioni";
+export const gestioneApi = {
+  leggi: () => request<Impostazioni>("GET", IMP),
+  regole: (d: { vis_master?: "tutti" | "nessuno"; vis_giocatori?: "tutti" | "nessuno" }) => request<Impostazioni>("PUT", IMP, d),
+  nuovoTipo: (d: { label: string; tono: Tono }) => request<Impostazioni>("POST", `${IMP}/tipi`, d),
+  modificaTipo: (key: string, d: { label?: string; tono?: Tono; nascosto?: boolean; sposta?: -1 | 1 }) =>
+    request<Impostazioni>("PATCH", `${IMP}/tipi/${encodeURIComponent(key)}`, d),
+  eliminaTipo: (key: string, spostaIn?: string) =>
+    request<Impostazioni>("DELETE", `${IMP}/tipi/${encodeURIComponent(key)}${spostaIn ? `?sposta_in=${encodeURIComponent(spostaIn)}` : ""}`),
 };

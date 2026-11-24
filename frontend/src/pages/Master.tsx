@@ -5,6 +5,7 @@ import type { Campaign, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { RarityChip } from "../components/RarityChip";
+import { LegamiWin } from "../components/LegamiGestione";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
@@ -56,6 +57,7 @@ export function Master() {
             ) : <p className="ms-empty">Nessuna quest aperta.</p>}
           </Win>
           <IssuesWin issues={issues} setIssues={setIssues} />
+          <LegamiWin />
         </div>
       </div>
     </div>

@@ -73,6 +73,43 @@
       "env": {
         "STATISFY_API": "http://127.0.0.1:8051"
       }
+    },
+    {
+      "name": "legami-backend",
+      "runtimeExecutable": "backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8071"
+      ],
+      "port": 8071,
+      "env": {
+        "STATISFY_DB_URL": "sqlite:///C:/Users/giuse/AppData/Local/Temp/claude/ee1526614702a0e1/dd334ebf-7ad7-4159-8eb3-063d91f25e1a/scratchpad/legami.db",
+        "STATISFY_SECRET_FILE": "C:/Users/giuse/AppData/Local/Temp/claude/ee1526614702a0e1/dd334ebf-7ad7-4159-8eb3-063d91f25e1a/scratchpad/secret_key"
+      }
+    },
+    {
+      "name": "legami-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5177"
+      ],
+      "port": 5177,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8071"
+      }
     }
   ]
 }

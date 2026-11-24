@@ -13,11 +13,12 @@ PNG e persone scritte a mano.
 
 Un nodo sparito (PG eliminato, persona cancellata) toglie dalla vista i legami che lo toccano."""
 import functools
+import hashlib
 import math
 import re
 import threading
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -26,17 +27,19 @@ from sqlalchemy.orm import Session
 
 from ..auth import current_user
 from ..db import get_db
-from ..models import Character, Legame, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User
+from ..models import Character, Legame, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/legami", tags=["legami"])
 
-# Tipo → (etichetta, tono). Il tono dà il colore della freccia.
-TIPI: dict[str, tuple[str, str]] = {
+# Tipi di base: tipo → (etichetta, tono). Il tono dà il colore della freccia. Il Master li rinomina, li nasconde e ne
+# aggiunge altri dalla finestra «Mappa dei legami» (LegamiImpostazioni, routers/legami_gestione.py).
+TIPI_BASE: dict[str, tuple[str, str]] = {
     "famiglia": ("Famiglia", "positivo"),
     "amore": ("Amore", "positivo"),
     "amicizia": ("Amicizia", "positivo"),
     "alleanza": ("Alleanza", "positivo"),
+    "mentore": ("Mentore di", "positivo"),  # da → a: «da» fa da mentore ad «a» (si legge «Kelvin → Mentore di → Eric»)
     "conoscenza": ("Conoscenza", "neutro"),
     "lavoro": ("Lavoro", "neutro"),
     "debito": ("Debito / favore", "teso"),
@@ -44,7 +47,8 @@ TIPI: dict[str, tuple[str, str]] = {
     "ostilita": ("Ostilità", "negativo"),
     "paura": ("Paura", "negativo"),
 }
-Tipo = Literal["famiglia", "amore", "amicizia", "alleanza", "conoscenza", "lavoro", "debito", "rivalita", "ostilita", "paura"]
+TONI = ("positivo", "neutro", "teso", "negativo")
+Tipo = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,20}$")]   # chiave di un tipo: esistenza e «nascosto» li controlla tipo_ok
 Visibilita = Literal["nessuno", "alcuni", "tutti"]
 
 MAX_LEGAMI_PG = 200      # per mappa di un PG
@@ -87,8 +91,39 @@ def ids(v: list[int]) -> list[int]:
     return sorted({i for i in v if isinstance(i, int) and 0 < i < 2 ** 62})
 
 
-def tipi_out() -> list[dict]:
-    return [{"key": k, "label": v[0], "tono": v[1]} for k, v in TIPI.items()]
+def impostazioni(db: Session) -> LegamiImpostazioni:
+    """La riga delle impostazioni; se non c'è ancora, quella predefinita (non salvata)."""
+    return db.get(LegamiImpostazioni, 1) or LegamiImpostazioni(id=1, tipi=[], vis_master="tutti", vis_giocatori="nessuno")
+
+
+def tipi(db: Session, imp: LegamiImpostazioni | None = None) -> dict[str, dict]:
+    """Tipi di legame in ordine: {key: {label, tono, nascosto, base}}. Le voci salvate dal Master prima, poi i tipi di
+    base che non ha ancora toccato. Voci rovinate si saltano."""
+    imp = imp or impostazioni(db)
+    out: dict[str, dict] = {}
+    for t in imp.tipi or []:
+        if not isinstance(t, dict):
+            continue
+        k, label, tono = t.get("key"), t.get("label"), t.get("tono")
+        if not isinstance(k, str) or not re.fullmatch(r"[a-z0-9_]{1,20}", k, re.ASCII) or k in out:
+            continue
+        if not isinstance(label, str) or not label.strip() or tono not in TONI:
+            continue
+        out[k] = {"label": label[:30], "tono": tono, "nascosto": bool(t.get("nascosto")), "base": k in TIPI_BASE}
+    for k, (label, tono) in TIPI_BASE.items():
+        out.setdefault(k, {"label": label, "tono": tono, "nascosto": False, "base": True})
+    return out
+
+
+def tipi_out(t: dict[str, dict]) -> list[dict]:
+    return [{"key": k, "label": v["label"], "tono": v["tono"], "nascosto": v["nascosto"]} for k, v in t.items()]
+
+
+def tipo_ok(t: dict[str, dict], key: str, gia: str | None = None) -> str:
+    """Un tipo nuovo per un legame o un segreto: deve esistere e non essere nascosto (salvo che fosse già quello)."""
+    if key not in t or (t[key]["nascosto"] and key != gia):
+        raise HTTPException(422, "Tipo di legame sconosciuto o nascosto dal Master.")
+    return key
 
 
 _SOLO_MASTER_VIS = "Chi vede un legame lo decide il Master."
@@ -190,6 +225,8 @@ class Ctx:
         self.per = {p.id: p for p in db.scalars(select(MappaPersona))}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
+        self.imp = impostazioni(db)
+        self.tipi = tipi(db, self.imp)
 
     def esiste(self, key: str) -> bool:
         m = _KEY.match(key or "")
@@ -256,7 +293,9 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
         vivo = ((n.scheda or {}).get("stato") or {}) if isinstance(n.scheda, dict) else {}
         # la morte di un PNG la sa il Master: ai giocatori non la dice la mappa
         morto = viewer is None and isinstance(vivo, dict) and any(isinstance(s, dict) and s.get("vivo") is False for s in vivo.values())
-        out = {"key": key, "tipo": "png", "id": i, "nome": n.name, "sotto": sotto, "mio": False, "morto": morto}
+        g = gettone(n)
+        out = {"key": key, "tipo": "png", "id": i, "nome": n.name, "sotto": sotto, "mio": False, "morto": morto,
+               "gettone": g[0] if g else None}
         if viewer is None:
             out["alias"] = [{"id": p.id, "nome": p.nome, "scritta_da": ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"}
                             for p in ctx.per.values() if p.npc_id == i]
@@ -340,7 +379,7 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
         "vista": "master" if viewer is None else "giocatore",
         "pg": viewer,
         "anteprima": anteprima,
-        "tipi": tipi_out(),
+        "tipi": tipi_out(ctx.tipi),
         "nodi": nodi,
         "legami": out_l,
         "scelte": scelte_out,
@@ -422,6 +461,21 @@ def togli_legami(db: Session, cond) -> None:
 
 
 # ---------------- per il diario ----------------
+_IMG = re.compile(r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+")
+
+
+def gettone(n: Npc) -> tuple[str, str] | None:
+    """Gettone del PNG: l'immagine principale del ritratto (sezione PNG). → (versione, data URL) o None.
+    La versione cambia quando cambia l'immagine: il browser la tiene in memoria finché resta uguale."""
+    r = (n.scheda or {}).get("ritratto") if isinstance(n.scheda, dict) else None
+    imm = [i for i in ((r or {}).get("immagini") or []) if isinstance(i, dict)] if isinstance(r, dict) else []
+    i = next((x for x in imm if x.get("principale")), imm[0] if imm else None)
+    src = str((i or {}).get("src") or "")
+    if not src or len(src) > 400_000 or not _IMG.fullmatch(src):
+        return None
+    return hashlib.sha1(src.encode()).hexdigest()[:12], src
+
+
 def nodi_noti(db: Session, user: User, char_id: int | None) -> list[dict]:
     """Nodi PNG e persone che l'utente può citare nel diario: quelli della mappa del PG (il Master: tutti)."""
     ctx = Ctx(db)
@@ -453,11 +507,34 @@ def mappa(char_id: int | None = Query(None), come: int | None = Query(None),
     if char_id is None:
         mine = [c.id for c in ctx.pg.values() if c.owner_id == user.id]
         if not mine:
-            return {"vista": "giocatore", "pg": None, "anteprima": False, "tipi": tipi_out(), "nodi": [], "legami": [],
+            return {"vista": "giocatore", "pg": None, "anteprima": False, "tipi": tipi_out(ctx.tipi), "nodi": [], "legami": [],
                     "scelte": [], "pg_tutti": [], "png_tutti": [], "da_collegare": [], "chiave_disposizione": "",
                     "disposizione": {}}
         char_id = mine[0]
     return vista(ctx, mio_pg(db, user, char_id), user, db)
+
+
+@router.get("/gettoni")
+def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query(None), come: int | None = Query(None),
+            user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Immagini dei gettoni dei PNG chiesti (`keys` = "png:1,png:4", al più 60) → {key: data URL}.
+    Il giocatore riceve solo quelli dei PNG nella mappa del suo PG; quelli senza ritratto non compaiono."""
+    chieste = [k for k in dict.fromkeys(x.strip() for x in keys.split(",")) if _KEY.match(k) and k.startswith("png:")][:60]
+    ctx = Ctx(db)
+    if user.role == "master" and come is None:
+        visibili_k = set(chieste)
+    else:
+        viewer = come if user.role == "master" else mio_pg(db, user, char_id)
+        if viewer not in ctx.pg:
+            raise HTTPException(404, "Personaggio non trovato.")
+        visibili_k = {n["key"] for n in vista(ctx, viewer, user, db)["nodi"]}
+    out = {}
+    for k in chieste:
+        n = ctx.png.get(int(k[4:]))
+        g = gettone(n) if n is not None and k in visibili_k else None
+        if g:
+            out[k] = g[1]
+    return out
 
 
 @router.post("", status_code=201)
@@ -468,6 +545,7 @@ def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depen
     autore = scrittore(db, user, data.char_id)
     ctx = Ctx(db)
     da, a = controlla_capi(ctx, autore, data.da, data.a)
+    tipo_ok(ctx.tipi, data.tipo)
     quanti = sum(1 for l in ctx.legami if l.char_id == autore)
     if quanti >= (MAX_LEGAMI_MASTER if autore is None else MAX_LEGAMI_PG):
         raise HTTPException(422, "La mappa è piena: togli qualche legame vecchio prima di aggiungerne.")
@@ -475,9 +553,10 @@ def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depen
         raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
     l = Legame(char_id=autore, autore_id=user.id, da=da, a=a, tipo=data.tipo, nota=data.nota, reciproco=data.reciproco,
                visibilita="nessuno", visibile_a=[], created_at=now(), updated_at=now())
-    # i legami del Master nascono visibili a tutti (salvo diversa indicazione), quelli dei giocatori privati
-    _applica_visibilita(ctx, l, data.visibilita or ("tutti" if user.role == "master" and autore is None else "nessuno"),
-                        data.visibile_a)
+    # chi vede i legami nuovi lo decide il Master nella finestra «Mappa dei legami» (di norma: i suoi tutti, quelli dei
+    # giocatori solo l'autore); il Master può sempre indicarlo legame per legame
+    predef = ctx.imp.vis_master if user.role == "master" and autore is None else ctx.imp.vis_giocatori
+    _applica_visibilita(ctx, l, data.visibilita or (predef if predef in ("tutti", "nessuno") else "nessuno"), data.visibile_a)
     db.add(l)
     db.commit()
     ctx.legami.append(l)
@@ -508,7 +587,7 @@ def modifica(legame_id: int, data: LegamePatch, user: User = Depends(current_use
     if data.da is not None or data.a is not None:
         l.da, l.a = controlla_capi(ctx, autore, data.da if data.da is not None else l.da, data.a if data.a is not None else l.a)
     if data.tipo is not None:
-        l.tipo = data.tipo
+        l.tipo = tipo_ok(ctx.tipi, data.tipo, gia=l.tipo)
     if _uguale(ctx, autore, l.da, l.a, l.tipo, escludi=l.id):
         raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
     if data.nota is not None:

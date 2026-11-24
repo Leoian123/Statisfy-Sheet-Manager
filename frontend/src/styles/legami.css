@@ -157,3 +157,11 @@
 .lg-svg.grande { height: 100%; max-height: none; min-height: 0; touch-action: none; }
 .lg-crea-png { align-self: flex-start; }
 .lg-nuovo { padding-left: 8px; border-left: 2px solid var(--gold); }
+
+/* gettone del PNG (immagine principale del ritratto) al posto delle iniziali */
+.lg-nodo circle.lg-bordo { fill: none; }
+.lg-gettone { pointer-events: none; }
+.lg-nodo.morto .lg-gettone { filter: grayscale(1); opacity: 0.6; }
+.lg-gettone-big {
+  width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); align-self: flex-start;
+}

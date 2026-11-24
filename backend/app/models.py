@@ -301,3 +301,16 @@ class MappaPersona(Base):
     created_at: Mapped[str] = mapped_column(String(40), default="")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
+
+
+class LegamiImpostazioni(Base):
+    """Le piccole regole della mappa dei legami decise dal Master (una riga sola, id 1): i tipi di legame
+    ([{key, label, tono, nascosto}], in ordine; i tipi di base mancanti si aggiungono in coda) e chi vede i legami nuovi
+    (`vis_master` per i suoi, `vis_giocatori` per quelli scritti dai giocatori)."""
+    __tablename__ = "legami_impostazioni"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tipi: Mapped[list] = mapped_column(JSON, default=list)
+    vis_master: Mapped[str] = mapped_column(String(10), default="tutti")
+    vis_giocatori: Mapped[str] = mapped_column(String(10), default="nessuno")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": version}
