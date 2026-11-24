@@ -22,12 +22,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import rules
+from .. import risorse, rules
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, ForgeEntry, User
 from .characters import get_char, save, set_json, tidy
-from .scontri import creature_combatants, pg_combatant
+from ..serialize import rules_input
+from .scontri import creature_combatants, pg_combatant, resource_values
 
 router = APIRouter(prefix="/api/characters/{char_id}/abilita", tags=["abilita"])
 
@@ -103,7 +104,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
     if tgt is not None:
         hostile_side = data.bersaglio.tipo != "pg"
         tgt["lato"] = "nemici" if hostile_side else "alleati"
-    st = E.new_state([me] + ([tgt] if tgt else []))
+    st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db))
     st["ordine"] = [SELF] + ([TARGET] if tgt else [])
     ab = next((a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower()), None)
     if ab is None:
@@ -141,7 +142,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
     """Abilità usabili dal pannello: nome, tipo, costi, ricarica, bersaglio tipico, se sono solo testo."""
     c = get_char(char_id, user, db)
     me = pg_combatant(c)
-    pub = E.public(E.new_state([me]))["combattenti"][me["id"]]["abilita"]
+    pub = E.public(E.new_state([me], risorse.codici(db)))["combattenti"][me["id"]]["abilita"]
     cds = {str(x.get("name")): int(rules.num(x.get("turns"))) for x in (c.combat or {}).get("cooldowns") or []}
     # Bersagli possibili: i PG del gruppo e le creature dell'incontro in corso (Forgia, «Avvia»)
     pcs = [{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.id))]
@@ -192,10 +193,6 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
 
     # Chi usa: risorse, ricarica (lista del pannello), effetti su di sé, registro
     combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
-    r = dict(c.resources or {})
-    for k in ("hp", "mp", "sp", "ki"):
-        if k in after_me:
-            r[k] = rules.clean(round(rules.num(after_me[k]), 2))
     m = next(a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower())
     cd = int(rules.num((m["mech"].get("cooldown") or {}).get("valore")))
     if cd and (m["mech"].get("cooldown") or {}).get("unita", "turni") == "turni":
@@ -207,18 +204,16 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
     for line in lines:
         rules.add_log(combat, line[:200])
     set_json(c, "combat", tidy(combat))
-    set_json(c, "resources", tidy(r))
+    risorse.scrivi(c, resource_values(after_me), rules_input(c))
     c.death = None
 
     # Bersaglio: PG (vita ed effetti) o creatura dell'incontro (vita della riga)
     if isinstance(ref, Character) and after_t is not None:
         oc = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **copy.deepcopy(ref.combat or {})}
-        orr = dict(ref.resources or {})
-        orr["hp"] = rules.clean(round(rules.num(after_t["hp"]), 2))
         oc["effects"] = list(oc.get("effects") or []) + _status_effects(after_t.get("status") or [])
         rules.add_log(oc, f"{c.name} usa {m['nome']} su {ref.name}.")
         set_json(ref, "combat", tidy(oc))
-        set_json(ref, "resources", tidy(orr))
+        risorse.scrivi(ref, {"hp": rules.clean(round(rules.num(after_t["hp"]), 2))}, rules_input(ref))
     elif isinstance(ref, tuple) and after_t is not None:
         e, i = ref
         data_ = dict(e.data or {})

@@ -2,7 +2,8 @@
    (del server oppure inseriti dal tavolo). I numeri li calcola solo il backend (POST /scontri/{id}/anteprima). */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
-import { battleApi, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
+import { isResourceCost } from "../../api/mech";
+import { battleApi, resourceValue, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { ni } from "./CombatantCard";
 
 const ROMAN = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
@@ -10,7 +11,6 @@ const KIND_TABS: { key: string; label: string }[] = [
   { key: "incantesimo", label: "Incantesimi" }, { key: "miracolo", label: "Miracoli" },
   { key: "skill", label: "Skill" }, { key: "attacco", label: "Attacco" },
 ];
-const RES_KEY: Record<string, keyof Combatant> = { MP: "mp", SP: "sp", KI: "ki", HP: "hp" };
 
 export function costText(a: CombatAbility): string {
   const parts = a.costi.map((k) => `${ni(k.valore)} ${k.risorsa === "stack" ? k.status : k.risorsa}${k.per === "turno" ? "/t" : ""}`);
@@ -27,8 +27,7 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
   if (cd) return `in ricarica (${cd})`;
   if (c.ricarica_reale?.[a.nome]) return `ricarica fino a ${c.ricarica_reale[a.nome]}`;
   for (const k of a.costi) {
-    const key = RES_KEY[k.risorsa];
-    if (k.per === "lancio" && key && Number(c[key] ?? 0) < k.valore) return `${k.risorsa} insufficienti`;
+    if (k.per === "lancio" && isResourceCost(k.risorsa) && resourceValue(c, k.risorsa) < k.valore) return `${k.risorsa} insufficienti`;
   }
   if (!forza && a.azione !== "libera") {
     const slot = a.azione === "reazione" ? "reazione" : a.azione;

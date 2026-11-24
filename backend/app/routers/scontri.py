@@ -1,8 +1,8 @@
 """Scontri sulla plancia: avvio dall'incontro della Forgia, azioni con anteprima, reazioni, turni, annulla.
 
-Lo stato vive nella tabella `scontri` (motore: `engine.py`); le risorse dei PG sono sincronizzate con
-`Character.resources` in entrambe le direzioni: prima di ogni azione si leggono (il giocatore può averle cambiate
-dalla sua plancia), dopo si scrivono.
+Lo stato vive nella tabella `scontri` (motore: `engine.py`); le risorse dei PG sono sincronizzate con le loro righe
+(`pg_risorsa`, app/risorse.py) in entrambe le direzioni: prima di ogni azione si leggono (il giocatore può averle
+cambiate dalla sua plancia), dopo si scrivono. Vale per ogni risorsa che il PG possiede, non per un elenco fisso.
 """
 from __future__ import annotations
 
@@ -15,17 +15,17 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import rules, statistiche
+from .. import risorse, rules, statistiche
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, ForgeEntry, Scontro, User
 from ..mech_templates import CLASS_MECH
-from ..serialize import maxes_of, rules_input
+from ..serialize import maxes_of, resources_of, rules_input
 from .characters import tidy
 
 router = APIRouter(prefix="/api/scontri", tags=["scontri"])
@@ -106,17 +106,20 @@ def now() -> str:
 
 # ---------- Costruzione dei combattenti ----------
 
-COST_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(MP|SP|KI|HP|PM|PS)\b", re.I)
+COST_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z][A-Za-z0-9]{0,9})\b")
+COST_ALIAS = {"PM": "MP", "PS": "SP"}  # sigle italiane scritte a mano sulle schede
 KIND_OF = {"Incantesimo": "incantesimo", "Miracolo": "miracolo"}
 
 
-def text_mech(x: dict) -> dict:
+def text_mech(x: dict, codici: dict | None = None) -> dict:
     """Abilità attiva senza meccanica: si usa lo stesso (costo e ricarica dalla scheda), l'effetto è il testo
-    e lo applica il Master a mano."""
+    e lo applica il Master a mano. `codici` = codici delle risorse del catalogo (risorse.codici): nel testo del
+    costo («20 MP», «5 KI») conta solo ciò che è una risorsa."""
     costi = []
     for v, k in COST_RE.findall(str(x.get("cost") or "")):
-        k = {"PM": "MP", "PS": "SP"}.get(k.upper(), k.upper())
-        costi.append({"risorsa": k, "valore": float(v.replace(",", ".")), "per": "lancio"})
+        k = COST_ALIAS.get(k.upper(), k.upper())
+        if k in (codici or {}):
+            costi.append({"risorsa": k, "valore": float(v.replace(",", ".")), "per": "lancio"})
     cd = int(rules.num(x.get("cd")) or 0)
     text = str(x.get("effect") or "").strip() or "Effetto descritto nella scheda."
     return {"v": 1, "tipo": KIND_OF.get(str(x.get("kind") or ""), "skill"), "costi": costi[:4],
@@ -146,6 +149,7 @@ def abilities_of(c: Character) -> list[dict]:
     titoli. Senza meccanica: le skill di classe hanno quella di default (es. Dardo Magico), le altre abilità attive
     si usano come «solo testo» (costo e ricarica dalla scheda, effetto applicato dal Master)."""
     out, seen = [], set()
+    codici = risorse.codici(object_session(c))
     for field in ABILITY_SOURCES:
         for x in getattr(c, field) or []:
             if not isinstance(x, dict):
@@ -158,7 +162,7 @@ def abilities_of(c: Character) -> list[dict]:
             if not raw and field == "active_skills":
                 raw = CLASS_MECH.get(name.lower())
                 if raw is None:
-                    raw, testo = text_mech(x), True
+                    raw, testo = text_mech(x, codici), True
             if not raw:
                 continue
             m, errs = MECH.parse(raw)
@@ -178,7 +182,7 @@ def pg_combatant(c: Character) -> dict:
     ri = rules_input(c)
     d = {x["key"]: x["value"] for x in rules.derived(ri)}
     mx = maxes_of(ri)
-    res = rules.clamp_resources(c.resources, mx)
+    res = rules.clamp_resources(resources_of(ri), mx)
     weapon = next((it for it in rules.equipped_items(ri.get("inventory") or []) if rules.num(it.get("weapon_base")) > 0),
                   None)
     base = rules.num(weapon["weapon_base"]) if weapon else rules.weapon_base_mid(rules.rarity_for_level(c.level))
@@ -188,10 +192,10 @@ def pg_combatant(c: Character) -> dict:
     stat_vals["moltMag"] = stat_vals["moltMag"] or 1
     combat = c.combat or {}
     cb = E.combatant(f"p{c.id}", c.name, "alleati", mx["hp"], mp=mx["mp"], sp=mx["sp"],
-                     ki=mx.get("ki"), ki_regen=rules.num(d.get("kiCombat")), stat_vals=stat_vals, arma=[base, base],
+                     risorse=risorse.per_scontro(object_session(c), ri), stat_vals=stat_vals, arma=[base, base],
                      abilita=abilities_of(c), rif=f"pg:{c.id}", tipo="pg",
                      posizione=combat.get("position") or "Mischia",
-                     hp_cur=res.get("hp"), mp_cur=res.get("mp"), sp_cur=res.get("sp"), ki_cur=res.get("ki"))
+                     hp_cur=res.get("hp"), mp_cur=res.get("mp"), sp_cur=res.get("sp"))
     cb["ricarica_reale"] = active_recharges(c)
     return cb
 
@@ -263,16 +267,29 @@ def _pcs(db: Session, state: dict) -> dict[int, Character]:
     return {c.id: c for c in db.scalars(select(Character).where(Character.id.in_(ids)))} if ids else {}
 
 
+def resource_values(cb: dict) -> dict:
+    """Valori attuali delle risorse che un combattente possiede, con la chiave delle API ({"hp": …, "ki": …})."""
+    out = {}
+    for e in (cb.get("risorse") or {}).values():
+        box, att, _ = E.dove(cb, e)
+        out[str(e["codice"]).lower()] = rules.clean(round(rules.num(box.get(att)), 2))
+    return out
+
+
 def pull(db: Session, state: dict):
-    """Risorse attuali dei PG nello stato (il giocatore può averle cambiate dalla sua plancia)."""
+    """Risorse attuali dei PG nello stato (il giocatore può averle cambiate dalla sua plancia). Aggiorna anche la
+    tabella dei codici delle risorse, che il motore usa per trovare quella indicata da una meccanica."""
+    state["codici_risorse"] = risorse.codici(db)
     for cid, ch in _pcs(db, state).items():
         cb = state["combattenti"].get(f"p{cid}")
         if not cb:
             continue
-        r = ch.resources or {}
-        for k in ("hp", "mp", "sp", "ki"):
-            if k in r and f"{k}_max" in cb:
-                cb[k] = min(rules.num(cb[f"{k}_max"]), rules.num(r[k]))
+        r = resources_of(rules_input(ch))
+        for e in (cb.get("risorse") or {}).values():
+            k = str(e["codice"]).lower()
+            box, att, mx = E.dove(cb, e)
+            if k in r:
+                box[att] = min(rules.num(box.get(mx)), rules.num(r[k]))
         if cb["hp"] > 0 and not cb.get("vivo", True) and not ch.death:
             cb["vivo"] = True  # rialzato fuori dallo scontro (cura manuale)
 
@@ -282,12 +299,7 @@ def push(db: Session, state: dict):
         cb = state["combattenti"].get(f"p{cid}")
         if not cb:
             continue
-        r = dict(ch.resources or {})
-        for k in ("hp", "mp", "sp", "ki"):
-            if k in cb:
-                r[k] = rules.clean(round(rules.num(cb[k]), 2))
-        ch.resources = tidy(r)
-        flag_modified(ch, "resources")
+        risorse.scrivi(ch, resource_values(cb), rules_input(ch))
         rr = cb.get("ricarica_reale") or {}
         if rr:
             combat = dict(ch.combat or {})
@@ -380,7 +392,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     combattenti = [pg_combatant(c) for c in chars] + combattenti
     if not any(c["lato"] == "alleati" for c in combattenti):
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
-    state = E.new_state(combattenti)
+    state = E.new_state(combattenti, risorse.codici(db))
     _engine(E.start, state, _rng(), data.tiri)
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
                 created_at=now())

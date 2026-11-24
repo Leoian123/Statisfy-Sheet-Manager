@@ -108,6 +108,8 @@ Fede e Fortuna si riconoscono dal flag `fede` / `fortuna` in `voce_flag`, mai da
 
 Tutti i valori sono **seed provvisori** (D26): il Master li corregge dall'editor.
 
+*Aggiunte fatte implementando il passo 4 (scelte tecniche 48 e 52, da rivedere in [DA_RIVEDERE.md](DA_RIVEDERE.md)): `formula.fonte` (da dove viene la regola, mostrato sulla scheda); `risorsa_rigenerazione.chiave`, `etichetta`, `unita` (come la regola compare fra i valori derivati della scheda; senza chiave non compare); `pg_risorsa.attuale` può essere vuoto, che significa «al massimo». Il flag `segue_statistica` (scelta tecnica 49) si aggiunge ai nomi dei flag della §11.*
+
 | Risorsa | Massimo (seed) | Rigenerazione (seed) |
 |---|---|---|
 | HP (sistema) | 100 + VIT×15 | VIT / 10 ogni 60 s in `fuori` |

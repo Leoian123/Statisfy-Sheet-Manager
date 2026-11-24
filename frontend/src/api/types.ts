@@ -147,9 +147,17 @@ export interface Death {
   protected: boolean;
 }
 
-/** Risorse correnti. `ki` esiste solo per i PG con la statistica avanzata KI (KI max = 100 + KI×8). */
-export interface Resources { hp: number; mp: number; sp: number; ki?: number }
-export type ResourceKey = keyof Resources;
+/** Risorse correnti: {chiave: valore}. La chiave è il codice minuscolo della risorsa ("hp", "mp", "sp", "ki"…).
+ *  HP, MP e SP ci sono sempre; le altre solo se il personaggio le possiede (vedi `Character.risorse`). */
+export interface Resources { hp: number; mp: number; sp: number; [code: string]: number }
+export type ResourceKey = string;
+
+/** Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice e colore vengono dalla
+ *  definizione. `turno` = quanto recupera a fine turno di scontro (null = in combattimento non si rigenera). */
+export interface OwnedResource {
+  id: number; code: string; codice: string; name: string; colore: string; di_sistema: boolean;
+  value: number; max: number; turno: number | null;
+}
 
 /** Profilo descrittivo (solo testo, nessun effetto sulle regole). */
 export interface Profile {
@@ -176,6 +184,7 @@ export interface Character {
   equip: { difesa: number; difesaMagica: number; blocco: number };
   magia: { nucleo: number; talenti: number };
   resources: Resources;
+  risorse: OwnedResource[];
   titles: Title[];
   skills: Skill[];
   active_skills: ActiveSkill[];
@@ -232,7 +241,6 @@ export interface KingdomDef { id: string; name: string; text: string }
 export interface RulesConfig {
   creation: { base: number; bonus_points: number; min: number; name_min: number; name_max: number };
   level: { auto_per_level: number; free_per_level: number; talent_every: number };
-  regen: { mp_pct: number; sp_pct: number };
   sources: { key: SourceKey; label: string; help: string }[];
   grades: string[];
   rarities: RarityDef[];
@@ -268,7 +276,8 @@ export interface CreateCharacterRequest {
   owner_id?: number;
 }
 
-export type CombatActionType = "damage" | "heal" | "spend_mp" | "spend_sp" | "spend_ki" | "restore_mp" | "restore_sp" | "restore_ki";
+/** `spend` e `restore` valgono per una risorsa posseduta, indicata con il suo id (`OwnedResource.id`). */
+export type CombatActionType = "damage" | "heal" | "spend" | "restore";
 
 export interface NewEffect {
   name: string;

@@ -27,6 +27,7 @@ FLAGS = {
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
+    "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
 }
 
 NOME_MAX = 120

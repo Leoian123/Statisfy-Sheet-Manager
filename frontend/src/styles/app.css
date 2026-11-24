@@ -222,6 +222,16 @@ table.t td { overflow-wrap: anywhere; }
 .ms-low .bar-top .num { color: var(--bad); font-weight: 600; }
 .ms-empty { padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--muted); }
 .ms-cols { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+/* «Il tempo passa»: chi (etichette da spuntare), quanto, facendo cosa. L'esito scorre dentro il pannello. */
+.ms-tempo-chi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.ms-tempo-pg { cursor: pointer; user-select: none; }
+.ms-tempo-pg:focus-within { outline: 2px solid var(--violet); outline-offset: 1px; }
+.ms-tempo-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; min-width: 0; }
+.ms-tempo-row .field { flex: 0 1 130px; min-width: 0; }
+.ms-tempo-row .field.ms-tempo-num { flex: 0 1 90px; }
+.ms-tempo-row .field.ms-tempo-ctx { flex: 1 1 200px; }
+.ms-tempo-out.scroll-y { --scroll-max: 220px; }
+.ms-tempo-out li b { min-width: 0; overflow-wrap: anywhere; }
 .ms-npc-wrap { container-type: inline-size; min-width: 0; }
 .ms-npc { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 560px) { .ms-npc { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); } }

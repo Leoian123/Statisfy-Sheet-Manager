@@ -2,11 +2,12 @@ import pytest
 
 from app import rules
 from app.seed import KELVIN
+from conftest import CONTESTI_FINTI, con_risorse
 
 
 def kelvin():
     """Kelvin con l'equipaggiamento applicato (Thanatos a due mani + Spalla del Simbionte)."""
-    return rules.apply_equipment({k: KELVIN[k] for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")})
+    return rules.apply_equipment(con_risorse({k: KELVIN[k] for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")}))
 
 
 def by_key(c):
@@ -87,8 +88,14 @@ def test_end_turn_and_damage_pure():
               "cooldowns": [], "log": []}
     rules.apply_damage(res, combat, 50)
     assert res["hp"] == 80 and combat["effects"] == []
-    rules.end_turn(res, combat, {"hp": 200, "mp": 910, "sp": 3360})
+    # la rigenerazione del turno viene dai dati delle risorse: MP +15% e SP +25% del massimo (Kelvin: 910 e 3360)
+    k = kelvin()
+    mx = rules.resource_maxes(k)
+    assert (mx["mp"], mx["sp"]) == (910, 3360)
+    regen = rules.regenerate(k, rules.TURNO_SECONDI, CONTESTI_FINTI["combattimento"], res)
+    rules.end_turn(res, combat, mx, regen)
     assert res["mp"] == 137 and res["sp"] == 840 and combat["turn"] == 2
+    assert combat["log"][-1].endswith("Fine turno: MP +137, SP +840.") and res["hp"] == 80
 
 
 # ---- Sostituiscono le verifiche di regole che stavano in test_import.py (import Excel rimosso, D7) ----
@@ -112,6 +119,6 @@ def test_free_points_from_level_and_invested():
 
 def test_hp_and_physical_multiplier_from_totals():
     stats = [_row("STR", iniziale=523), _row("DEX", iniziale=10), _row("VIT", iniziale=505), _row("INT", iniziale=10)]
-    d = by_key({"stats": stats})
+    d = by_key(con_risorse({"stats": stats}))
     assert d["hp"]["value"] == 100 + 505 * 15
     assert d["moltFis"]["value"] == 6.23

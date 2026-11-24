@@ -6,6 +6,7 @@ import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { RarityChip } from "../components/RarityChip";
 import { LegamiWin } from "../components/LegamiGestione";
+import { TempoWin } from "../components/TempoWin";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
@@ -41,6 +42,7 @@ export function Master() {
     <div className="ms-root">
       <CampaignWin campaign={campaign} setCampaign={setCampaign} npcCount={npcs.length} />
       <PcsWin />
+      <TempoWin />
       <div className="ms-cols">
         <NpcsWin npcs={npcs} setNpcs={setNpcs} session={campaign.session} />
         <div className="stack" style={{ gap: 20 }}>
@@ -184,7 +186,7 @@ function PcsWin() {
                 <span className="label">Gilda</span>{" "}
                 {hasGuild ? <>{c.gilda.nome}{c.gilda.ruolo && <span className="muted"> · {c.gilda.ruolo}</span>}</> : <span className="muted">Nessuna gilda</span>}
               </div>
-              <Bar kind="hp" label={low ? "HP · critici" : "HP"} cur={c.hp} max={c.hp_max} />
+              <Bar color="var(--hp)" label={low ? "HP · critici" : "HP"} cur={c.hp} max={c.hp_max} />
               <div className="row">
                 <Link className="btn" to={`/personaggi/${c.id}`}>Apri scheda</Link>
                 <Link className="btn ghost" to={`/personaggi/${c.id}/plancia`}>Plancia di gioco</Link>

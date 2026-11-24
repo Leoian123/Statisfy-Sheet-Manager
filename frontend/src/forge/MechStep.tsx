@@ -2,18 +2,16 @@
    fa l'abilità; sfere, livello, costo e ricarica vengono dopo e il server li aggiunge alla meccanica salvata).
    Skill: facoltativo e penultimo, senza `mech` resta descrittiva.
    Il riepilogo leggibile e gli errori arrivano dal server (computed.mech dell'anteprima). */
-import type { Mech, MechCost } from "../api/mech";
+import { isResourceCost, type Mech, type MechCost } from "../api/mech";
 import { MechEditor, type MechKindHint } from "../components/mech/MechEditor";
 import { mechSummary } from "../components/mech/summary";
 import { DASH, PvRow, Ref, useW, type WCtx } from "./engine";
-
-const LAUNCH_RES = new Set(["MP", "SP", "KI", "HP", "FEDE"]);
 
 /** Il server riempie il costo di lancio dal wizard solo se `costi` è vuoto: se il Master ha messo un costo
     per turno o in stack, aggiungiamo qui il costo di lancio calcolato dal wizard. */
 function withLaunch(m: Mech | null, launch: { risorsa: MechCost["risorsa"]; valore: number } | null): Mech | null {
   if (!m || !launch || !(launch.valore > 0) || m.tipo === "passiva" || !m.costi?.length) return m;
-  if (m.costi.some((c) => c.per !== "turno" && LAUNCH_RES.has(c.risorsa))) return m;
+  if (m.costi.some((c) => c.per !== "turno" && isResourceCost(c.risorsa))) return m;
   return { ...m, costi: [{ risorsa: launch.risorsa, valore: launch.valore, per: "lancio" as const }, ...m.costi].slice(0, 4) };
 }
 

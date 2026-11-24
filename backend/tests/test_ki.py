@@ -1,4 +1,5 @@
-"""Risorsa KI (decisa dal Master): KI max = 100 + KI×8, solo per i PG con la statistica avanzata KI."""
+"""Risorsa KI (decisa dal Master): KI max = 100 + KI×8, solo per i PG con la statistica avanzata KI.
+Dal passo 4 il KI è una risorsa del catalogo come le altre: queste prove verificano che al tavolo sia rimasto uguale."""
 from conftest import login
 from test_api import kelvin_id
 
@@ -91,19 +92,31 @@ def test_master_adds_and_removes_ki(client, master):
     assert "ki" not in r["resources"]
 
 
-def test_migration_fills_ki(client, master):
+def test_ki_never_touched_is_at_max(client, master):
+    """Chi ha il KI ma non ne ha mai avuto un valore salvato parte dal massimo (prima lo faceva `seed.migrate`)."""
+    from app import risorse
     from app.db import SessionLocal
-    from app.models import Character
-    from app.seed import migrate
+    from app.models import Character, PgRisorsa
     from sqlalchemy import select
+    cid = char_id(client, master, "Corax")
     with SessionLocal() as db:
-        corax = db.scalars(select(Character).where(Character.name == "Corax")).one()
-        corax.resources = {"hp": 10, "mp": 10, "sp": 10}
+        corax = db.get(Character, cid)
+        ki = risorse.per_codice(db, "ki")["id"]
+        riga = db.scalar(select(PgRisorsa).where(PgRisorsa.pg_id == cid, PgRisorsa.risorsa_id == ki))
+        riga.attuale = None
+        for r in corax.righe_risorsa:
+            if r.risorsa_id != ki:
+                r.attuale = 10
         db.commit()
-        assert migrate(db) == 1
-        db.refresh(corax)
-        assert corax.resources == {"hp": 10, "mp": 10, "sp": 10, "ki": 5932}
-        assert migrate(db) == 0
+    assert get(client, master, cid)["resources"] == {"hp": 10, "mp": 10, "sp": 10, "ki": 5932}
+    # e senza la riga è lo stesso: possiede il KI perché ha la statistica
+    with SessionLocal() as db:
+        db.delete(db.scalar(select(PgRisorsa).where(PgRisorsa.pg_id == cid, PgRisorsa.risorsa_id == ki)))
+        db.commit()
+    assert get(client, master, cid)["resources"]["ki"] == 5932
+    h = login(client, "giocatore3")
+    r = client.post(f"/api/characters/{cid}/combat/action", json={"type": "spend_ki", "amount": 32}, headers=h)
+    assert r.status_code == 200 and r.json()["resources"]["ki"] == 5900
 
 
 def test_preview_counts_starting_equipment(client, p1):
@@ -132,4 +145,4 @@ def test_spend_ki(client):
     kid = char_id(client, login(client, "giocatore1"), "Kelvin")
     r = client.post(f"/api/characters/{kid}/combat/action", json={"type": "spend_ki", "amount": 1},
                     headers=login(client, "giocatore1"))
-    assert r.status_code == 422 and "non ha la statistica KI" in r.json()["detail"]
+    assert r.status_code == 422 and "non possiede la risorsa KI" in r.json()["detail"]

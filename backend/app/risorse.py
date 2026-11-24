@@ -1,0 +1,480 @@
+"""Risorse dei portatori (passo 4 della migrazione a entità, docs/migrazione/SCHEMA.md §3.2 e §4.2; D9, D15, D28, D29).
+
+È il solo modulo che legge e scrive `risorsa`, `formula`, `formula_termine`, `contesto`, `risorsa_rigenerazione` e
+`pg_risorsa`. Al resto del programma dà:
+- le **definizioni** delle risorse come semplici dict (`definizioni`), che le formule di `rules.py` leggono senza
+  database: massimo e rigenerazioni sono formule-dato, valutate da `rules.formula_value`;
+- le risorse che una scheda **possiede** (`possedute`, `per_scheda`), con il valore attuale;
+- la scrittura dei valori attuali (`scrivi`) e il passo di rigenerazione (`rigenera`, la reazione al tempo usata da
+  app/tempo.py).
+
+Regole:
+- nel programma una risorsa si indica con il suo id. Il **codice** (HP, KI…) è solo la chiave con cui le API e le
+  meccaniche salvate la indicano: `per_codice`/`codici` sono l'unico punto in cui un codice diventa un id;
+- HP, MP e SP (`di_sistema`) esistono su ogni PG; una risorsa del catalogo si possiede avendone la riga, oppure, se ha
+  il flag `segue_statistica`, avendo la statistica emergente della sua formula (come oggi il KI);
+- il massimo non si salva mai: è la formula più i bonus degli oggetti;
+- ogni modifica alle righe di un PG fa avanzare la versione del personaggio (409 se due modifiche si accavallano).
+"""
+from __future__ import annotations
+
+import re
+
+from sqlalchemy import event, inspect, select
+from sqlalchemy.orm import Session, object_session
+
+from . import catalogo, rules
+from .models import (Character, Contesto, Formula, FormulaTermine, Npc, PgRisorsa, Risorsa, RisorsaRigenerazione,
+                     Statistica)
+
+CODICE_RE = re.compile(r"[A-Z][A-Z0-9]{0,9}")
+COLORE_RE = re.compile(r"#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,14}\)")
+CHIAVE_RE = re.compile(r"[a-z][A-Za-z0-9]{0,39}")
+# Parole che nelle meccaniche indicano un costo che non è una risorsa: non possono essere codici di risorsa.
+RISERVATI = ("stack", "cariche")
+_CACHE = "risorse_definizioni"
+
+# Valori di partenza del catalogo (seed provvisori, D26), per i DB di sviluppo e di test ricreati da zero: gli stessi
+# che la revisione 0006 scrive nei DB esistenti. I codici qui sono dati di partenza, non riferimenti del programma.
+SEED_CONTESTI = [("Combattimento", "turno_scontro", None), ("Fuori combattimento", None, "fuori"), ("Meditazione", None, None)]
+SEED_RISORSE = [
+    {"codice": "HP", "nome": "Vita", "di_sistema": True, "colore": "var(--hp)", "max": (100, [("VIT", 15, 1)]),
+     "regen": [(1, 60, (0, [("VIT", 1, 10)]), "regen", "Regen HP", "HP/min")]},
+    {"codice": "MP", "nome": "Mana", "di_sistema": True, "colore": "var(--mp)", "max": (50, [("INT", 10, 1)]),
+     "regen": [(0, None, (0, [("MP max", 15, 100)]), None, None, "")]},
+    {"codice": "SP", "nome": "Stamina", "di_sistema": True, "colore": "var(--sp)",
+     "max": (50, [("STR", 5, 1), ("DEX", 5, 1)]), "fonte": "Regole (confermata il 19/11/2026)",
+     "regen": [(0, None, (0, [("SP max", 25, 100)]), None, None, "")]},
+    {"codice": "KI", "nome": "KI", "di_sistema": False, "colore": "var(--ki)", "max": (100, [("KI", 8, 1)]),
+     "descrizione": "Risorsa come Vita e Mana: si spende in combattimento e rigenera a fine turno.",
+     "segue_statistica": True,
+     "regen": [(0, None, (0, [("VIT", 1, 30)]), "kiCombat", "Regen KI in combattimento", "a turno"),
+               (1, 60, (0, [("VIT", 1, 15)]), "kiFuori", "Regen KI fuori combattimento", "al minuto"),
+               (2, 60, (0, [("VIT", 1, 5)]), "kiMeditazione", "Regen KI in meditazione", "al minuto")]},
+]
+
+
+class RisorsaNonValida(ValueError):
+    pass
+
+
+@event.listens_for(Session, "after_rollback")
+def _dimentica(session: Session) -> None:
+    session.info.pop(_CACHE, None)
+
+
+# ---------------------------------------------------------------- definizioni
+
+def _formula(f: Formula, stat: dict[int, str], ris: dict[int, str]) -> dict:
+    return {"id": f.id, "base": f.base, "fonte": f.fonte,
+            "termini": [{"stat_id": t.statistica_id, "risorsa_id": t.risorsa_max_id,
+                         "ref": ris.get(t.risorsa_max_id, "?") if t.risorsa_max_id is not None else stat.get(t.statistica_id, "?"),
+                         "molt": t.moltiplicatore, "div": t.divisore} for t in f.termini]}
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Tutte le risorse del catalogo come dict, nell'ordine del catalogo (prima HP, MP, SP). La forma è descritta in
+    rules.py («Risorse: formule come dato»). Lette una volta per sessione del database."""
+    fatte = db.info.get(_CACHE)
+    if fatte is not None:
+        return fatte
+    tutte = list(db.scalars(select(Risorsa).order_by(Risorsa.voce_id)))
+    stat = dict(db.execute(select(Statistica.voce_id, Statistica.codice)).all())
+    emergenti = set(db.scalars(select(Statistica.voce_id).where(Statistica.di_sistema.is_(False))))
+    ris = {r.voce_id: r.codice for r in tutte}
+    flags = catalogo.flag_di(db, [r.voce_id for r in tutte])
+    out = []
+    for r in tutte:
+        segue = [t.statistica_id for t in r.formula_max.termini if t.statistica_id in emergenti] \
+            if "segue_statistica" in flags.get(r.voce_id, ()) else []
+        out.append({
+            "id": r.voce_id, "code": r.codice.lower(), "codice": r.codice, "name": r.voce.nome, "colore": r.colore,
+            "di_sistema": bool(r.di_sistema), "note": r.voce.descrizione, "segue": segue,
+            "max": _formula(r.formula_max, stat, ris),
+            "regen": [{"id": g.id, "contesto_id": g.contesto_id, "ogni": g.ogni_secondi, "chiave": g.chiave,
+                       "etichetta": g.etichetta, "unita": g.unita, "formula": _formula(g.formula, stat, ris)}
+                      for g in r.rigenerazioni]})
+    db.info[_CACHE] = out
+    return out
+
+
+def codici(db: Session) -> dict[str, int]:
+    """{CODICE: id} di tutte le risorse: la tabella con cui un codice scritto in una meccanica o arrivato dalle API
+    diventa un id. È l'unico punto in cui succede (D4 «Transizione»)."""
+    return {d["codice"]: d["id"] for d in definizioni(db)}
+
+
+def per_codice(db: Session, codice: str) -> dict | None:
+    """La definizione della risorsa con quel codice (maiuscole e minuscole non contano), o None."""
+    codice = str(codice or "").strip().upper()
+    return next((d for d in definizioni(db) if d["codice"] == codice), None)
+
+
+def chiavi_derivate(db: Session) -> dict[str, str]:
+    """{chiave: etichetta} dei valori derivati che vengono dalle risorse (massimi e rigenerazioni mostrate)."""
+    return rules.resource_derived_labels(definizioni(db))
+
+
+# ---------------------------------------------------------------- contesti
+
+def contesti(db: Session) -> list[dict]:
+    """I contesti non archiviati: [{id, nome, turno_scontro}]."""
+    tutti = [c for c in db.scalars(select(Contesto).order_by(Contesto.voce_id)) if c.voce.stato != "archiviata"]
+    flags = catalogo.flag_di(db, [c.voce_id for c in tutti])
+    return [{"id": c.voce_id, "nome": c.voce.nome, "turno_scontro": "turno_scontro" in flags.get(c.voce_id, ())}
+            for c in tutti]
+
+
+def contesto_turno(db: Session) -> int | None:
+    """Id del contesto che il motore passa a fine turno: quello con il flag `turno_scontro` (mai per nome, D15).
+    None se nessun contesto ha il flag: allora a fine turno nulla si rigenera."""
+    return next((c["id"] for c in contesti(db) if c["turno_scontro"]), None)
+
+
+def crea_contesto(db: Session, nome: str, *, turno_scontro: bool = False, creata_da: int | None = None) -> Contesto:
+    try:
+        voce = catalogo.crea(db, "contesto", nome, creata_da=creata_da, stato="definita")
+    except catalogo.VoceNonValida as e:
+        raise RisorsaNonValida(str(e)) from None
+    c = Contesto(voce_id=voce.id, voce=voce)
+    db.add(c)
+    db.flush()
+    if turno_scontro:
+        for altro in contesti(db):  # uno solo è il contesto del turno
+            if altro["turno_scontro"]:
+                catalogo.togli_flag(db, db.get(Contesto, altro["id"]).voce, "turno_scontro")
+        catalogo.imposta_flag(db, voce, "turno_scontro")
+    return c
+
+
+# ---------------------------------------------------------------- formule
+
+def _termini(db: Session, termini: list[dict]) -> list[FormulaTermine]:
+    out = []
+    for t in termini or []:
+        sid, rid = t.get("statistica_id"), t.get("risorsa_max_id")
+        if (sid is None) == (rid is None):
+            raise RisorsaNonValida("Ogni termine di una formula indica una statistica oppure il massimo di una risorsa, "
+                                   "non entrambi né nessuno.")
+        if sid is not None and db.get(Statistica, sid) is None:
+            raise RisorsaNonValida(f"Statistica sconosciuta (id {sid}).")
+        if rid is not None and db.get(Risorsa, rid) is None:
+            raise RisorsaNonValida(f"Risorsa sconosciuta (id {rid}).")
+        molt, div = rules.num(t.get("moltiplicatore", 1)), rules.num(t.get("divisore", 1))
+        if div == 0:
+            raise RisorsaNonValida("Il divisore di un termine non può essere zero.")
+        out.append(FormulaTermine(statistica_id=sid, risorsa_max_id=rid, moltiplicatore=molt, divisore=div))
+    return out
+
+
+def _controlla_cicli(db: Session, risorsa_id: int | None, termini: list[FormulaTermine]) -> None:
+    """La formula del massimo di una risorsa non può riferirsi al proprio massimo né chiudere un giro fra risorse
+    (MP che dipende da SP che dipende da MP): D28."""
+    nomi = {r.voce_id: r.codice for r in db.scalars(select(Risorsa))}
+    grafo = {r.voce_id: [t.risorsa_max_id for t in r.formula_max.termini if t.risorsa_max_id is not None]
+             for r in db.scalars(select(Risorsa))}
+    nuovi = [t.risorsa_max_id for t in termini if t.risorsa_max_id is not None]
+    if risorsa_id is None:
+        return  # risorsa nuova: nessuno può già dipendere da lei
+    if risorsa_id in nuovi:
+        raise RisorsaNonValida(f"Il massimo di {nomi[risorsa_id]} non può dipendere da se stesso.")
+    grafo[risorsa_id] = nuovi
+
+    def giro(da: int, strada: list[int]) -> list[int] | None:
+        for verso in grafo.get(da, ()):
+            if verso == risorsa_id:
+                return [*strada, verso]
+            if verso not in strada:
+                trovato = giro(verso, [*strada, verso])
+                if trovato:
+                    return trovato
+        return None
+    trovato = giro(risorsa_id, [risorsa_id])
+    if trovato:
+        raise RisorsaNonValida("Riferimento circolare fra i massimi delle risorse: "
+                               + " → ".join(nomi[i] for i in trovato) + ".")
+
+
+def _nuova_formula(db: Session, base: float, termini: list[FormulaTermine], fonte: str | None = None) -> Formula:
+    f = Formula(base=rules.num(base), fonte=(str(fonte).strip()[:80] if fonte else "Regole"), termini=termini)
+    db.add(f)
+    db.flush()
+    return f
+
+
+def imposta_formula_max(db: Session, risorsa: Risorsa, base: float, termini: list[dict], fonte: str | None = None) -> None:
+    """Cambia la formula del massimo. `termini` = [{statistica_id | risorsa_max_id, moltiplicatore, divisore}].
+    Rifiuta, con un errore chiaro, un riferimento a se stessa o un giro fra risorse (D28)."""
+    nuovi = _termini(db, termini)
+    _controlla_cicli(db, risorsa.voce_id, nuovi)
+    f = risorsa.formula_max
+    f.base = rules.num(base)
+    if fonte:
+        f.fonte = str(fonte).strip()[:80]
+    f.termini = nuovi
+    db.flush()
+    db.info.pop(_CACHE, None)
+
+
+def _chiave_libera(db: Session, chiave: str, *, tranne_regola: int | None = None) -> None:
+    usate = {*rules.DERIVED_KEYS, *rules.EQUIP_FORMULA_KEYS, *(d["code"] for d in definizioni(db))}
+    usate |= {g["chiave"] for d in definizioni(db) for g in d["regen"] if g["chiave"] and g["id"] != tranne_regola}
+    if chiave in usate:
+        raise RisorsaNonValida(f"La chiave «{chiave}» è già di un altro valore della scheda.")
+
+
+def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[dict] | None = None,
+         di_sistema: bool = False, colore: str = "", descrizione: str | None = None, fonte: str | None = None,
+         segue_statistica: bool = False, creata_da: int | None = None) -> Risorsa:
+    """Nuova risorsa del catalogo: voce, formula del massimo e risorsa con un solo gesto (D9)."""
+    codice = str(codice or "").strip().upper()
+    if not CODICE_RE.fullmatch(codice) or codice.lower() in RISERVATI:
+        raise RisorsaNonValida("Il codice di una risorsa ha da 1 a 10 lettere maiuscole o cifre (es. KI) "
+                               "e non può essere «stack» o «cariche».")
+    if per_codice(db, codice) is not None:
+        raise RisorsaNonValida(f"Esiste già una risorsa con il codice {codice}.")
+    _chiave_libera(db, codice.lower())
+    if colore and not COLORE_RE.fullmatch(colore):
+        raise RisorsaNonValida("Il colore è un valore esadecimale (#rrggbb) o una variabile del tema (var(--nome)).")
+    nuovi = _termini(db, termini or [])
+    try:
+        voce = catalogo.crea(db, "risorsa", nome, descrizione=descrizione, creata_da=creata_da, stato="definita")
+    except catalogo.VoceNonValida as e:
+        raise RisorsaNonValida(f"{codice}: {e}") from None
+    f = _nuova_formula(db, base, nuovi, fonte)
+    r = Risorsa(voce_id=voce.id, codice=codice, di_sistema=di_sistema, colore=colore, formula_max_id=f.id,
+                voce=voce, formula_max=f)
+    db.add(r)
+    db.flush()
+    if segue_statistica:
+        catalogo.imposta_flag(db, voce, "segue_statistica")
+    db.info.pop(_CACHE, None)
+    return r
+
+
+def imposta_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int, *, base: float = 0,
+                          termini: list[dict] | None = None, ogni_secondi: int = rules.TURNO_SECONDI,
+                          chiave: str | None = None, etichetta: str | None = None, unita: str = "",
+                          fonte: str | None = None) -> RisorsaRigenerazione:
+    """Regola di rigenerazione della risorsa in un contesto (una sola per contesto): la crea o la sostituisce.
+    La formula può riferirsi al massimo della risorsa stessa («15% del massimo di MP»)."""
+    if db.get(Contesto, contesto_id) is None:
+        raise RisorsaNonValida(f"Contesto sconosciuto (id {contesto_id}).")
+    if not isinstance(ogni_secondi, int) or isinstance(ogni_secondi, bool) or ogni_secondi <= 0:
+        raise RisorsaNonValida("«Ogni quanti secondi» è un intero maggiore di zero.")
+    g = next((x for x in risorsa.rigenerazioni if x.contesto_id == contesto_id), None)
+    if chiave is not None:
+        if not CHIAVE_RE.fullmatch(chiave):
+            raise RisorsaNonValida("La chiave di una rigenerazione è fatta di lettere e cifre e comincia con una minuscola.")
+        _chiave_libera(db, chiave, tranne_regola=g.id if g else None)
+    nuovi = _termini(db, termini or [])
+    if g is None:
+        g = RisorsaRigenerazione(contesto_id=contesto_id, formula=_nuova_formula(db, base, nuovi, fonte))
+        risorsa.rigenerazioni.append(g)
+    else:
+        g.formula.base, g.formula.termini = rules.num(base), nuovi
+        if fonte:
+            g.formula.fonte = str(fonte).strip()[:80]
+    g.ogni_secondi, g.chiave, g.etichetta, g.unita = ogni_secondi, chiave, (etichetta or None), str(unita or "")[:40]
+    db.flush()
+    db.info.pop(_CACHE, None)
+    return g
+
+
+def togli_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int) -> None:
+    """Senza una regola per un contesto, in quel contesto la risorsa non si rigenera (D26)."""
+    for g in list(risorsa.rigenerazioni):
+        if g.contesto_id == contesto_id:
+            risorsa.rigenerazioni.remove(g)
+            db.delete(g.formula)
+    db.flush()
+    db.info.pop(_CACHE, None)
+
+
+def assicura_seed(db: Session) -> None:
+    """Contesti e risorse di partenza, creati se mancano (DB di sviluppo o di test appena svuotato). Le statistiche
+    che le formule usano si trovano o nascono per codice, come ogni statistica (app/statistiche.py)."""
+    from . import statistiche  # import locale: statistiche non dipende da questo modulo
+    if not contesti(db):
+        for nome, flag, alias in SEED_CONTESTI:
+            c = crea_contesto(db, nome, turno_scontro=flag == "turno_scontro")
+            if alias:
+                catalogo.aggiungi_alias(db, c.voce, alias)
+    ctx = [c["id"] for c in contesti(db)]
+
+    def termini(lista, proprio_id=None):
+        out = []
+        for ref, molt, div in lista:
+            if ref.endswith(" max"):
+                altra = per_codice(db, ref[:-4])
+                out.append({"risorsa_max_id": altra["id"] if altra else proprio_id, "moltiplicatore": molt, "divisore": div})
+            else:
+                out.append({"statistica_id": statistiche.trova_o_crea(db, ref).voce_id, "moltiplicatore": molt, "divisore": div})
+        return out
+    for s in SEED_RISORSE:
+        if per_codice(db, s["codice"]) is not None:
+            continue
+        base, lista = s["max"]
+        r = crea(db, s["codice"], s["nome"], base=base, termini=termini(lista), di_sistema=s["di_sistema"],
+                 colore=s["colore"], descrizione=s.get("descrizione"), fonte=s.get("fonte"),
+                 segue_statistica=bool(s.get("segue_statistica")))
+        for i, ogni, (b, lista_r), chiave, etichetta, unita in s["regen"]:
+            if i < len(ctx):
+                imposta_rigenerazione(db, r, ctx[i], base=b, termini=termini(lista_r, r.voce_id),
+                                      ogni_secondi=ogni or rules.TURNO_SECONDI, chiave=chiave, etichetta=etichetta,
+                                      unita=unita)
+
+
+# ---------------------------------------------------------------- portatori
+
+def _sessione(p) -> Session:
+    db = object_session(p)
+    if db is None:
+        raise RuntimeError("Il portatore non è in una sessione del database: le risorse non si possono leggere.")
+    return db
+
+
+def _righe(db: Session, p) -> list[PgRisorsa]:
+    if isinstance(p, Character):
+        return list(p.righe_risorsa)
+    return list(db.scalars(select(PgRisorsa).where(PgRisorsa.npc_id == p.id).order_by(PgRisorsa.risorsa_id)))
+
+
+def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
+    """Le risorse che il portatore possiede (definizione più valore `attuale`), date le sue righe di statistica.
+    Un PG ha sempre quelle di sistema; un PNG solo quelle di cui ha la riga."""
+    db = _sessione(p)
+    return rules.owned_resources(definizioni(db), stats, {r.risorsa_id: r.attuale for r in _righe(db, p)},
+                                 sistema=isinstance(p, Character))
+
+
+def per_scheda(db: Session, stats: list[dict]) -> list[dict]:
+    """Le risorse di una scheda che non è (ancora) salvata: anteprime, creazione, modifiche da validare.
+    Quelle di sistema più quelle che seguono una statistica presente; tutte al massimo."""
+    return rules.owned_resources(definizioni(db), stats)
+
+
+def _tocca(p) -> None:
+    """Blocco ottimistico: le righe stanno in un'altra tabella, quindi la versione del personaggio avanza qui
+    (una volta sola per salvataggio). L'UPDATE controlla la versione letta: chi arriva secondo riceve 409."""
+    if isinstance(p, (Character, Npc)) and inspect(p).persistent and not inspect(p).attrs.version.history.has_changes():
+        p.version = (p.version or 0) + 1
+
+
+def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
+    """Porta i valori attuali del portatore a `valori` ({chiave API: valore}); le risorse non indicate restano come
+    sono. `ri` = dati della scheda per le regole (serialize.rules_input): dice quali risorse possiede ora.
+    Crea le righe che mancano e toglie quelle delle risorse che non possiede più (statistica rimossa).
+    Ritorna True se qualcosa è cambiato."""
+    db = _sessione(p)
+    attuali = {r.risorsa_id: r for r in _righe(db, p)}
+    sue = {d["id"]: d for d in ri.get("risorse") or []}
+    cambiato = False
+    for rid, d in sue.items():
+        riga = attuali.get(rid)
+        if riga is None:
+            riga = PgRisorsa(risorsa_id=rid, attuale=None)
+            if isinstance(p, Character):
+                p.righe_risorsa.append(riga)
+            else:
+                riga.npc_id = p.id
+                db.add(riga)
+            cambiato = True
+        if valori.get(d["code"]) is not None:
+            v = float(rules.clean(max(0.0, rules.num(valori[d["code"]]))))
+            if riga.attuale != v:
+                riga.attuale = v
+                cambiato = True
+    for rid, riga in attuali.items():
+        if rid not in sue:
+            if isinstance(p, Character):
+                p.righe_risorsa.remove(riga)
+            else:
+                db.delete(riga)
+            cambiato = True
+    if cambiato:
+        _tocca(p)
+    return cambiato
+
+
+def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | None = None) -> PgRisorsa:
+    """Dà al portatore una risorsa del catalogo (D9: «la possiede solo se gli è stata assegnata»). Senza `attuale`
+    parte dal massimo."""
+    if db.get(Risorsa, risorsa_id) is None:
+        raise RisorsaNonValida(f"Risorsa sconosciuta (id {risorsa_id}).")
+    riga = next((r for r in _righe(db, p) if r.risorsa_id == risorsa_id), None)
+    if riga is None:
+        riga = PgRisorsa(risorsa_id=risorsa_id)
+        if isinstance(p, Character):
+            p.righe_risorsa.append(riga)
+        else:
+            riga.npc_id = p.id
+            db.add(riga)
+    riga.attuale = None if attuale is None else float(rules.clean(max(0.0, rules.num(attuale))))
+    _tocca(p)
+    db.flush()
+    return riga
+
+
+def togli(db: Session, p: Character | Npc, risorsa_id: int) -> None:
+    """Toglie al portatore una risorsa del catalogo. Quelle di sistema non si tolgono a un PG."""
+    r = db.get(Risorsa, risorsa_id)
+    if r is not None and r.di_sistema and isinstance(p, Character):
+        raise RisorsaNonValida(f"{r.codice} è una risorsa di sistema: non si può togliere.")
+    for riga in _righe(db, p):
+        if riga.risorsa_id == risorsa_id:
+            if isinstance(p, Character):
+                p.righe_risorsa.remove(riga)
+            else:
+                db.delete(riga)
+            _tocca(p)
+    db.flush()
+
+
+# ---------------------------------------------------------------- uscite e tempo
+
+def pubbliche(db: Session, ri: dict) -> list[dict]:
+    """Le risorse possedute come le mostra la scheda: [{id, code, codice, name, colore, di_sistema, value, max,
+    turno}]. `turno` = quanto si rigenera a fine turno di scontro (None se in quel contesto non ha una regola)."""
+    mx = rules.resource_max_fn(ri)
+    val = rules.resource_values(ri)
+    ctx = contesto_turno(db)
+    out = []
+    for r in ri.get("risorse") or []:
+        g = next((x for x in r["regen"] if x["contesto_id"] == ctx), None) if ctx is not None else None
+        out.append({"id": r["id"], "code": r["code"], "codice": r["codice"], "name": r["name"], "colore": r["colore"],
+                    "di_sistema": r["di_sistema"], "value": val[r["code"]], "max": mx(r["id"]),
+                    "turno": rules.regen_gain(rules.regen_per_tick(ri, g, mx), g["ogni"], rules.TURNO_SECONDI) if g else None})
+    return out
+
+
+def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
+    """Le risorse possedute come le porta un combattente nello stato di uno scontro, indicizzate per id:
+    {"<id>": {id, codice, nome, colore, campo, att, max, regen}}.
+    - `campo`: per le tre risorse di sistema il valore sta nei campi `hp`/`mp`/`sp` del combattente (il motore vi si
+      riferisce direttamente); per le altre sta qui, in `att` e `max`.
+    - `regen`: la regola del contesto del turno di scontro, già calcolata: {ogni, quanto}. None = non si rigenera."""
+    mx = rules.resource_max_fn(ri)
+    val = rules.resource_values(ri)
+    ctx = contesto_turno(db)
+    out = {}
+    for r in ri.get("risorse") or []:
+        g = next((x for x in r["regen"] if x["contesto_id"] == ctx), None) if ctx is not None else None
+        top = mx(r["id"])
+        e = {"id": r["id"], "codice": r["codice"], "nome": r["name"], "colore": r["colore"],
+             "campo": r["code"] if r["di_sistema"] else None,
+             "regen": {"ogni": g["ogni"], "quanto": rules.clean(rules.regen_per_tick(ri, g, mx))} if g else None}
+        if not r["di_sistema"]:
+            e.update({"att": min(top, rules.num(val[r["code"]])), "max": top})
+        out[str(r["id"])] = e
+    return out
+
+
+def rigenera(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
+    """Reazione al tempo «rigenerazione» (D15, D29): ogni risorsa che il portatore possiede e che ha una regola nel
+    contesto recupera quanto dice la regola, mai oltre il massimo. Vale per ogni portatore, non solo per i PG.
+    Ritorna {chiave API: {gain, value, label}}."""
+    esito = rules.regenerate(ri, secondi, contesto_id)
+    if any(g["gain"] for g in esito.values()):
+        scrivi(p, {k: g["value"] for k, g in esito.items() if g["gain"]}, ri)
+    return esito

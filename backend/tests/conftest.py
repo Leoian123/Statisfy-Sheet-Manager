@@ -44,6 +44,49 @@ def pre_alembic(url: str) -> None:
         eng.dispose()
 
 
+# Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.
+_ID_STAT = {"STR": 1, "DEX": 2, "VIT": 3, "INT": 4}
+CONTESTI_FINTI = {"combattimento": 201, "fuori": 202, "meditazione": 203}
+
+
+def definizioni_seed() -> list[dict]:
+    """Le risorse di partenza del catalogo (app.risorse.SEED_RISORSE) nella forma che `rules` legge, senza database."""
+    from app.risorse import SEED_RISORSE
+    ris = {s["codice"]: 101 + i for i, s in enumerate(SEED_RISORSE)}
+    ctx = list(CONTESTI_FINTI.values())
+
+    def formula(base, termini, fonte="Regole"):
+        return {"base": base, "fonte": fonte, "termini": [
+            {"stat_id": None if ref.endswith(" max") else _ID_STAT.setdefault(ref, 50 + len(_ID_STAT)),
+             "risorsa_id": ris[ref[:-4]] if ref.endswith(" max") else None, "ref": ref.removesuffix(" max"),
+             "molt": molt, "div": div} for ref, molt, div in termini]}
+    out = []
+    for s in SEED_RISORSE:
+        mx = formula(*s["max"], s.get("fonte") or "Regole")
+        out.append({"id": ris[s["codice"]], "code": s["codice"].lower(), "codice": s["codice"], "name": s["nome"],
+                    "colore": s["colore"], "di_sistema": s["di_sistema"], "note": s.get("descrizione"),
+                    "segue": [t["stat_id"] for t in mx["termini"]] if s.get("segue_statistica") else [], "max": mx,
+                    "regen": [{"id": 1000 + ris[s["codice"]] * 10 + i, "contesto_id": ctx[i], "ogni": ogni or 6,
+                               "chiave": chiave, "etichetta": etichetta, "unita": unita, "formula": formula(*f)}
+                              for i, ogni, f, chiave, etichetta, unita in s["regen"]]})
+    return out
+
+
+def con_risorse(c: dict) -> dict:
+    """Una scheda scritta a mano in un test (solo `stats` con i codici) come la preparano le API: ogni riga di
+    statistica con il suo id e la scheda con le risorse che possiede (quelle di partenza del catalogo)."""
+    from app import rules
+    defs = definizioni_seed()
+    stats = [{**r, "stat_id": r.get("stat_id", _ID_STAT.setdefault(r["code"], 50 + len(_ID_STAT)))} for r in c.get("stats") or []]
+    return {**c, "stats": stats, "risorse": rules.owned_resources(defs, stats)}
+
+
+def senza_id_risorse(scheda: dict) -> dict:
+    """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
+    ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico."""
+    return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []]}
+
+
 def login(client, username, password=None):
     r = client.post("/api/auth/login", json={"username": username, "password": password or username})
     assert r.status_code == 200, r.text

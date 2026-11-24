@@ -1,26 +1,41 @@
-import type { Derived, ResourceKey } from "../api/types";
+import type { Character, OwnedResource } from "../api/types";
 
-/** Risorse in ordine di visualizzazione. Il KI vale solo per chi ha la statistica avanzata KI. */
-export const RESOURCE_DEFS: { key: ResourceKey; label: string; short: string }[] = [
-  { key: "hp", label: "Vita (HP)", short: "HP" },
-  { key: "mp", label: "Mana (MP)", short: "MP" },
-  { key: "sp", label: "Stamina (SP)", short: "SP" },
-  { key: "ki", label: "KI", short: "KI" },
-];
-
-/** Massimi delle risorse del PG, dalle derivate: `ki` c'è solo se il server calcola la derivata "ki". */
-export function resourceMaxes(derived: Derived[] | Record<string, Derived>): Partial<Record<ResourceKey, number>> {
-  const d = Array.isArray(derived) ? Object.fromEntries(derived.map((x) => [x.key, x])) : derived;
-  const out: Partial<Record<ResourceKey, number>> = {};
-  for (const r of RESOURCE_DEFS) {
-    if (d[r.key]) out[r.key] = d[r.key].value;
-    else if (r.key !== "ki") out[r.key] = 0;
-  }
-  return out;
+/** Una risorsa posseduta, pronta da mostrare. Nome, sigla e colore vengono dalla definizione del catalogo. */
+export interface ResourceView {
+  /** chiave in `Character.resources` (codice minuscolo) */
+  key: string;
+  /** id della risorsa nel catalogo: serve per «spendi» e «ripristina» */
+  id: number;
+  label: string;
+  short: string;
+  /** colore della barra: un valore CSS (es. `var(--hp)` o `#aa3322`) */
+  color: string;
+  max: number;
+  /** quanto recupera a fine turno di scontro; null = in combattimento non si rigenera */
+  turno: number | null;
+  /** HP: è la sola risorsa che si perde con il danno e si recupera con la cura */
+  isHp: boolean;
 }
 
-/** Risorse che valgono per il PG (HP, MP, SP e KI se c'è), con massimo. */
-export function resourcesFor(derived: Derived[] | Record<string, Derived>) {
-  const max = resourceMaxes(derived);
-  return RESOURCE_DEFS.filter((r) => max[r.key] != null).map((r) => ({ ...r, max: max[r.key]! }));
+/** «Vita (HP)», oppure solo la sigla quando il nome è la sigla stessa («KI»). */
+export function resourceLabel(r: Pick<OwnedResource, "name" | "codice">): string {
+  return r.name === r.codice ? r.codice : `${r.name} (${r.codice})`;
+}
+
+/** Le risorse che il PG possiede, nell'ordine del catalogo (HP, MP, SP, poi le altre): nessun elenco fisso. */
+export function resourcesFor(c: Pick<Character, "risorse">): ResourceView[] {
+  return (c.risorse ?? []).map((r) => ({
+    key: r.code, id: r.id, label: resourceLabel(r), short: r.codice, color: r.colore, max: r.max, turno: r.turno,
+    isHp: r.di_sistema && r.code === "hp",
+  }));
+}
+
+/** Massimi delle risorse possedute: {chiave: massimo}. */
+export function resourceMaxes(c: Pick<Character, "risorse">): Record<string, number> {
+  return Object.fromEntries((c.risorse ?? []).map((r) => [r.code, r.max]));
+}
+
+/** Stile di una barra con il colore della risorsa (`--c` è la variabile che `.bar` usa per il riempimento). */
+export function barColor(color: string | undefined): React.CSSProperties | undefined {
+  return color ? ({ "--c": color } as React.CSSProperties) : undefined;
 }

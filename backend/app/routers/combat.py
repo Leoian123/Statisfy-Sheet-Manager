@@ -3,12 +3,12 @@ import copy
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from .. import rules
+from .. import risorse, rules, tempo
 from ..auth import current_user
 from ..db import get_db
 from ..models import User
 from ..schemas import CombatActionIn, DeathIn, EffectIn
-from ..serialize import maxes, maxes_of, rules_input
+from ..serialize import maxes_of, resources_of, rules_input
 from .characters import get_char, save, set_json, tidy
 
 router = APIRouter(prefix="/api/characters/{char_id}", tags=["combat"])
@@ -19,15 +19,32 @@ n = rules.fmt_n
 def _state(c):
     combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [],
               **copy.deepcopy(c.combat or {})}
-    resources = copy.deepcopy(c.resources or {"hp": 0, "mp": 0, "sp": 0})
-    return combat, resources
+    return combat, resources_of(rules_input(c))
 
 
 def _store(c, combat, resources, clear_death=True):
     set_json(c, "combat", tidy(combat))
-    set_json(c, "resources", tidy(resources))
+    risorse.scrivi(c, resources, rules_input(c))
     if clear_death:
         c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
+
+
+def _risorsa(db: Session, c, data: CombatActionIn, ri: dict) -> tuple[str, dict]:
+    """La risorsa di «spendi» o «ripristina»: per id, oppure dal codice scritto nel tipo (forma di prima).
+    Ritorna (verbo, risorsa posseduta)."""
+    verbo, _, codice = data.type.partition("_")
+    if codice:
+        d = risorse.per_codice(db, codice)
+        if d is None:
+            raise HTTPException(422, f"Risorsa sconosciuta: {codice.upper()}.")
+    else:
+        d = next((x for x in risorse.definizioni(db) if x["id"] == data.risorsa_id), None)
+        if d is None:
+            raise HTTPException(422, "Indica la risorsa (risorsa_id).")
+    sua = next((x for x in ri["risorse"] if x["id"] == d["id"]), None)
+    if sua is None:
+        raise HTTPException(422, f"{c.name} non possiede la risorsa {d['codice']}.")
+    return verbo, sua
 
 
 @router.post("/combat/action")
@@ -35,7 +52,8 @@ def combat_action(char_id: int, data: CombatActionIn, user: User = Depends(curre
                   db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
     combat, r = _state(c)
-    mx = maxes(c)
+    ri = rules_input(c)
+    mx = maxes_of(ri)
     amt = data.amount
     if data.type == "damage":
         rules.apply_damage(r, combat, amt)
@@ -44,20 +62,14 @@ def combat_action(char_id: int, data: CombatActionIn, user: User = Depends(curre
         gain = max(0, min(amt, mx["hp"] - cur))
         r["hp"] = min(mx["hp"], cur + amt) if cur < mx["hp"] else cur
         rules.add_log(combat, f"Cura: +{n(gain)} HP. HP {n(r['hp'])}.")
-    elif data.type.startswith("restore_"):
-        k = data.type.removeprefix("restore_")
-        if k not in mx:
-            raise HTTPException(422, f"{c.name} non ha la statistica {k.upper()}.")
-        cur = rules.num(r.get(k, mx[k]))
-        r[k] = max(cur, min(mx[k], cur + amt))
-        _store(c, combat, r)
-        return save(db, c)
     else:
-        k = data.type.removeprefix("spend_")
-        L = k.upper()
-        if k not in mx:
-            raise HTTPException(422, f"{c.name} non ha la statistica {L}.")
+        verbo, sua = _risorsa(db, c, data, ri)
+        k, L = sua["code"], sua["codice"]
         cur = rules.num(r.get(k, mx[k]))
+        if verbo == "restore":
+            r[k] = max(cur, min(mx[k], cur + amt))
+            _store(c, combat, r)
+            return save(db, c)
         if cur < amt:
             raise HTTPException(422, f"{L} insufficienti: servono {n(amt)}, disponibili {n(cur)}.")
         r[k] = cur - amt
@@ -69,10 +81,13 @@ def combat_action(char_id: int, data: CombatActionIn, user: User = Depends(curre
 @router.post("/combat/end-turn")
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    combat, r = _state(c)
+    combat, _ = _state(c)
+    # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro
+    ctx = risorse.contesto_turno(db)
+    regen = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0]["rigenerazione"] if ctx is not None else {}
     ri = rules_input(c)
-    ki_regen = next((d["value"] for d in rules.derived(ri) if d["key"] == "kiCombat"), 0)
-    rules.end_turn(r, combat, maxes_of(ri), ki_regen)
+    r = resources_of(ri)
+    rules.end_turn(r, combat, maxes_of(ri), regen)
     _store(c, combat, r)
     return save(db, c)
 
@@ -133,13 +148,13 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
     if not p["protected"]:
         c.level = p["level"]
         c.exp_pct = p["exp_pct"]
-    mx = maxes(c)  # le statistiche non cambiano con la morte: i massimi restano quelli delle stat
+    mx = maxes_of(rules_input(c))  # le statistiche non cambiano con la morte: i massimi restano quelli delle stat
     if data.respawn == "checkpoint":
-        r = {k: rules.js_round(mx[k] / 2) for k in rules.resource_keys(mx)}
-        parts = " · ".join(f"{rules.RESOURCE_LABELS[k]} {n(r[k])}" for k in r)
+        r = {k: rules.js_round(mx[k] / 2) for k in mx}
+        parts = " · ".join(f"{rules.resource_label(k)} {n(r[k])}" for k in r)
         res_line = f"Rinascita al checkpoint: {parts} (50%)."
     else:
-        r = {**rules.clamp_resources(r, mx), "hp": 1}  # MP, SP e KI restano come sono (entro il massimo)
+        r = {**rules.clamp_resources(r, mx), "hp": 1}  # le altre risorse restano come sono (entro il massimo)
         res_line = "Rinascita sul posto: 1 HP."
     combat.update({"turn": 1, "effects": [], "cooldowns": [], "log": []})
     if p["protected"]:

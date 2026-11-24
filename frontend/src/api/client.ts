@@ -119,8 +119,9 @@ export const api = {
   moveSlot: (id: number, fromSlot: SlotKey, toSlot: SlotKey) =>
     request<Character>("POST", `/characters/${enc(id)}/equipment/move`, { from_slot: fromSlot, to_slot: toSlot }),
 
-  combatAction: (id: number, type: CombatActionType, amount: number) =>
-    request<Character>("POST", `/characters/${enc(id)}/combat/action`, { type, amount }),
+  combatAction: (id: number, type: CombatActionType, amount: number, risorsaId?: number) =>
+    request<Character>("POST", `/characters/${enc(id)}/combat/action`,
+      { type, amount, ...(risorsaId != null ? { risorsa_id: risorsaId } : {}) }),
   endTurn: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/end-turn`),
   addEffect: (id: number, eff: NewEffect) => request<Character>("POST", `/characters/${enc(id)}/combat/effects`, eff),
   removeEffect: (id: number, index: number, name?: string) =>

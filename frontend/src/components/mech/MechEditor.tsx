@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   Mech, MechAction, MechCondition, MechCost, MechEffect, MechFormula, MechKind, MechOp, MechScaling, MechTemplate, MechVocabulary,
 } from "../../api/mech";
+import { isResourceCost } from "../../api/mech";
 import { effectLine } from "./summary";
 
 /** Che abilità si sta descrivendo: decide il `tipo` dei modelli e la formula di partenza. */
@@ -29,7 +30,6 @@ export interface MechEditorProps {
 }
 
 const FORMULA_OPS: MechOp[] = ["danno", "cura", "danno_e_cura", "scudo", "risorsa"];
-const LAUNCH_RES = new Set(["MP", "SP", "KI", "HP", "FEDE"]);
 const MAX_DEPTH = 3;
 const MAX_KIDS = 6;
 const MAX_COND = 6;
@@ -67,7 +67,7 @@ export function fromTemplate(t: MechTemplate, hint: MechKindHint, stripCosts?: b
   const m = clone(t.mech);
   m.tipo = mechKind(hint, t.mech.tipo);
   if (stripCosts) {
-    const keep = (m.costi ?? []).filter((c) => !(c.per !== "turno" && LAUNCH_RES.has(c.risorsa)));
+    const keep = (m.costi ?? []).filter((c) => !(c.per !== "turno" && isResourceCost(c.risorsa)));
     if (keep.length) m.costi = keep; else delete m.costi;
     delete m.cooldown;
   }
@@ -352,7 +352,8 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "sposta" && <Chips label="Modo" value={a.modo ?? ""} opts={[["spingi", "Spingi"], ["attira", "Attira"], ["scambia", "Scambia"]]} onPick={(v) => setA("modo", v)} />}
           {op === "dispel" && <Chips label="Dissolve" value={a.modo === "cattivi" ? "cattivi" : "buoni"} opts={[["buoni", "Effetti positivi"], ["cattivi", "Effetti negativi"]]} onPick={(v) => setA("modo", v)} />}
           {op === "risorsa" && <>
-            <Chips label="Risorsa" value={a.risorsa ?? ""} opts={[["hp", "HP"], ["mp", "MP"], ["sp", "SP"], ["ki", "KI"]]} onPick={(v) => setA("risorsa", v)} />
+            <Chips label="Risorsa" value={a.risorsa ?? ""} onPick={(v) => setA("risorsa", v)}
+              opts={entries(vocab.resources).filter(([r]) => isResourceCost(r)).map(([r, l]) => [r.toLowerCase(), l] as Opt)} />
             <Chips label="Modo" value={a.modo ?? ""} opts={[["dai", "Dai"], ["togli", "Togli"], ["ruba", "Ruba"]]} onPick={(v) => setA("modo", v)} />
           </>}
           {op === "cd_mod" && <Num label="Turni di cooldown" value={a.valore} ph="−1" title="Negativo riduce, positivo allunga" onChange={(v) => setA("valore", v)} />}

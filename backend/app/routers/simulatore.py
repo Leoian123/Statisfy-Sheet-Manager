@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import engine as E
-from .. import rules
+from .. import risorse, rules
 from ..auth import require_master
 from ..db import get_db
 from ..models import Character
@@ -57,9 +57,9 @@ def _side(db: Session, s: Side, cid: str, lato: str) -> dict:
             raise HTTPException(404, "Personaggio non trovato.")
         c = pg_combatant(ch)
         c["hp"] = c["hp_max"]  # simulazione a piena vita, risorse piene
-        c["mp"], c["sp"] = c["mp_max"], c["sp_max"]
-        if "ki" in c:
-            c["ki"] = c["ki_max"]
+        for e in (c.get("risorse") or {}).values():
+            box, att, mx = E.dove(c, e)
+            box[att] = box[mx]
     elif s.tipo == "creatura":
         c = creature_combatants([{"name": s.nome or "Creatura", "count": 1, "level": s.level, "rarity": s.rarity,
                                   "size": s.size}])[0]
@@ -93,6 +93,7 @@ def options(db: Session = Depends(get_db)):
 
 @router.post("")
 def simulate(data: SimIn, db: Session = Depends(get_db)):
+    codici = risorse.codici(db)
     att = _side(db, data.attaccante, A, "alleati")
     ber = _side(db, data.bersaglio, B, "nemici")
     if data.bonus_danni:
@@ -118,7 +119,7 @@ def simulate(data: SimIn, db: Session = Depends(get_db)):
         me = dict(att, abilita=list(att["abilita"]))
         if target == A:
             me["hp"] = 1  # cure e scudi su di sé: si parte quasi a zero, così si vede la cura intera
-        st = E.new_state([me, dict(ber)])
+        st = E.new_state([me, dict(ber)], codici)
         st["ordine"] = [A, B]
         try:
             p = E.preview(st, {"attore": A, "abilita": ab["nome"], "bersagli": [target], "forza": True})

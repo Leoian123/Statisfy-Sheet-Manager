@@ -30,12 +30,20 @@ KINDS = list(KIND_LABEL)
 
 
 # ---------- Meccanica strutturata (passo «Meccanica» di incantesimi, miracoli e skill) ----------
-def mech_msg(d: dict, required: bool = False) -> str:
-    """Passo Meccanica: facoltativo per le skill (senza `mech` resta descrittiva), obbligatorio per incantesimi e miracoli."""
+def resource_codes(ctx: dict | None) -> list[str]:
+    """Codici delle risorse del catalogo (ctx["risorse"] = definizioni di app/risorse.py)."""
+    return [r["codice"] for r in (ctx or {}).get("risorse") or []]
+
+
+def mech_msg(d: dict, required: bool = False, ctx: dict | None = None) -> str:
+    """Passo Meccanica: facoltativo per le skill (senza `mech` resta descrittiva), obbligatorio per incantesimi e miracoli.
+    Il costo e l'azione «risorsa» devono indicare una risorsa che esiste nel catalogo."""
     raw = d.get("mech")
     if not raw:
         return "Definisci la meccanica: parti da un modello o da zero." if required else ""
     m, errs = MECH.parse(raw)
+    if m and not errs and ctx is not None and "risorse" in ctx:
+        errs = MECH.resource_errors(m, resource_codes(ctx))
     if errs:
         return errs[0]
     return "Aggiungi almeno un effetto alla meccanica." if required and m and not m.effetti else ""
@@ -49,10 +57,11 @@ def mech_final(d: dict, tipo: str, cost: Any = None, res: str = "MP", cd: Any = 
     m = dict(raw)
     m["tipo"] = "passiva" if m.get("tipo") == "passiva" else tipo
     costi = list(m.get("costi") or [])
-    has_launch = any(k.get("per", "lancio") == "lancio" and k.get("risorsa") in ("MP", "SP", "KI", "HP", "FEDE")
-                     for k in costi if isinstance(k, dict))
+    has_launch = any(k.get("per", "lancio") == "lancio" and k.get("risorsa") not in MECH.COSTI_SPECIALI
+                     for k in costi if isinstance(k, dict))  # un costo al lancio in una risorsa qualsiasi
     if not has_launch and cost and m["tipo"] != "passiva":  # il costo calcolato dal wizard, se il Master non ne ha messo uno
-        m["costi"] = [{"risorsa": res if res in MECH.RESOURCES else "MP", "valore": cost, "per": "lancio"}, *costi][:4]
+        res = res if isinstance(res, str) and re.fullmatch(r"[A-Z][A-Z0-9]{0,9}", res) else "MP"
+        m["costi"] = [{"risorsa": res, "valore": cost, "per": "lancio"}, *costi][:4]
     if not (m.get("cooldown") or {}).get("valore") and cd:
         m["cooldown"] = {"valore": int(cd), "unita": "turni"}
     et = [str(x) for x in (m.get("etichette") or [])]
@@ -81,13 +90,15 @@ def with_mech(check: Callable, compute: Callable, at: int = -1, required: bool =
     def c(d: dict, ctx: dict) -> list[str]:
         msgs = check(d, ctx)
         i = at if at >= 0 else len(msgs) - 1
-        return msgs[:i] + [mech_msg(d, required)] + msgs[i:]
+        return msgs[:i] + [mech_msg(d, required, ctx)] + msgs[i:]
 
     def k(d: dict, ctx: dict) -> dict:
         out = compute(d, ctx)
         raw = d.get("mech")
         if raw:
             m, errs = MECH.parse(raw)
+            if m and not errs and "risorse" in ctx:
+                errs = MECH.resource_errors(m, resource_codes(ctx))
             if m and not errs and final:
                 done = final(d, ctx)
                 m = MECH.parse(done)[0] if done else m
@@ -410,6 +421,8 @@ def race_compute(d: dict, ctx: dict) -> dict:
     mods = _race_mods(d)
     race = {"stats": R.race_level1_stats(mods, ctx.get("stat_catalog"))}
     human = {"stats": R.race_level1_stats({}, ctx.get("stat_catalog"))}
+    for sheet in (race, human):  # massimi di HP, MP, SP dalle risorse del catalogo
+        sheet["risorse"] = R.owned_resources(ctx.get("risorse") or [], sheet["stats"])
     rv = {x["key"]: x for x in R.derived(race)}
     hv = {x["key"]: x for x in R.derived(human)}
     return {"mods": mods, "level1": [{"key": k, "label": rv[k]["label"], "fmt": rv[k]["fmt"], "value": rv[k]["value"],
@@ -932,13 +945,13 @@ def miracle_apply(e: dict, pg: dict) -> list[str]:
 # ======================================================================
 # 9. OGGETTO (inventario MMORPG: tipo → slot, bonus alle statistiche e alle derivate, requisiti)
 # ======================================================================
-ITEM_BONUS_KEYS = list(dict.fromkeys([*R.EQUIP_FORMULA_KEYS, *R.DERIVED_KEYS]))
-
-
-def item_bonus_options() -> list[dict]:
-    labels = {d["key"]: d["label"] for d in R.DERIVED}
+def item_bonus_options(ctx: dict | None = None) -> list[dict]:
+    """Valori a cui un oggetto può dare un bonus: quelli dell'equipaggiamento e tutte le derivate, comprese quelle che
+    vengono dalle risorse del catalogo (massimi e rigenerazioni: ctx["risorse"])."""
+    labels = {d["key"]: d["label"] for d in R.derived_catalog((ctx or {}).get("risorse") or [])}
+    keys = list(dict.fromkeys([*R.EQUIP_FORMULA_KEYS, *labels]))
     labels.update({"difesa": "Difesa (equip)", "difesaMagica": "Difesa magica (equip)", "blocco": "Blocco scudo (equip)"})
-    return [{"v": k, "l": labels.get(k, k)} for k in ITEM_BONUS_KEYS]
+    return [{"v": k, "l": labels.get(k, k)} for k in keys]
 
 
 def _rows_map(rows: Any, key: str = "code") -> dict:
@@ -952,7 +965,7 @@ def _rows_map(rows: Any, key: str = "code") -> dict:
     return out
 
 
-def _item(d: dict) -> dict:
+def _item(d: dict, ctx: dict | None = None) -> dict:
     req = _rows_map(d.get("req"))
     lv = as_int(d.get("reqLevel"), 1, 999)
     if lv:
@@ -968,7 +981,7 @@ def _item(d: dict) -> dict:
         if it["weapon_base"]:
             parts.append(f"Base {R.fmt_n(it['weapon_base'])}")
         parts += [f"{k} {signed(v)}" for k, v in it["stats"].items()]
-        labels = {o["v"]: o["l"] for o in item_bonus_options()}
+        labels = {o["v"]: o["l"] for o in item_bonus_options(ctx)}
         parts += [f"{labels.get(k, k)} {signed(v)}" for k, v in it["bonus"].items()]
         it["stats_text"] = " · ".join(parts)
     return it
@@ -990,11 +1003,12 @@ def item_check(d: dict, ctx: dict) -> list[str]:
             s1 = f"statistica {i + 1}: scegli il codice."
         elif as_int(r.get("val"), -99999, 99999) in (None, 0):
             s1 = f"{txt(r.get('code'))}: un intero diverso da 0, o togli la riga."
+    bonus_keys = {o["v"] for o in item_bonus_options(ctx)}
     for i, r in enumerate(lst(d.get("bonus"))):
         r = dct(r)
         if s1:
             break
-        if r.get("key") not in ITEM_BONUS_KEYS:
+        if r.get("key") not in bonus_keys:
             s1 = f"bonus {i + 1}: scegli il valore derivato."
         elif as_num(r.get("val")) in (None, 0):
             s1 = f"bonus {i + 1}: un numero diverso da 0, o togli la riga."
@@ -1017,7 +1031,7 @@ def item_check(d: dict, ctx: dict) -> list[str]:
 
 
 def item_compute(d: dict, ctx: dict) -> dict:
-    it = _item(d)
+    it = _item(d, ctx)
     c = char_by_id(ctx, d.get("charId"))
     et = R.EQUIP_TYPES.get(it["equip_type"] or "")
     return {"item": it, "slots": [R.SLOT_LABELS[s] for s in et["slots"]] if et else [],
@@ -1027,7 +1041,7 @@ def item_compute(d: dict, ctx: dict) -> dict:
 
 
 def item_build(d: dict, ctx: dict) -> dict:
-    it = _item(d)
+    it = _item(d, ctx)
     c = char_by_id(ctx, d.get("charId"))
     return {"name": it["name"], "rarity": it["rarity"], "item": it, "assignedTo": c["id"] if c else None,
             "summary": f"{it['rarity']} · {it['type']}{' · ' + it['stats_text'] if it['stats_text'] else ''}"

@@ -42,7 +42,6 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
 {
   "creation": {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15},
   "level": {"auto_per_level": 1, "free_per_level": 10, "talent_every": 5},
-  "regen": {"mp_pct": 15, "sp_pct": 25},
   "sources": [{"key": "iniziale", "label": "Iniziale", "help": "..."}, "... creazione, investiti, levelup, altro, titoli, oggetti"],
   "grades": ["Assoluto Novizio", "...", "Maestro"],
   "rarities": [{"name": "Comune", "key": "comune", "grade": 1, "weapon_base": [15, 30], "creature_mult": 1}, "..."],
@@ -85,7 +84,10 @@ StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: numbe
             note?: string|null; total: number }  // total calcolato dal server (somma di tutte le colonne)
 
 // Le derivate delle statistiche avanzate compaiono solo se il PG ha quella statistica:
-// la Fortuna (statistica con il flag `fortuna` nel catalogo, oggi LCK) → bonusFortuna; KI → ki ("KI max" = 100 + KI×8, massimo della risorsa resources.ki), kiCombat, kiFuori, kiMeditazione.
+// la Fortuna (statistica con il flag `fortuna` nel catalogo, oggi LCK) → bonusFortuna.
+// Massimi e rigenerazioni delle risorse vengono dai dati delle risorse che il PG possiede (passo 4), con le chiavi di
+// sempre: hp, mp, sp (i massimi), regen (Regen HP) e, per chi possiede il KI, ki ("KI max" = 100 + KI×8), kiCombat,
+// kiFuori, kiMeditazione. Una risorsa nuova del catalogo aggiunge la sua derivata (chiave = codice minuscolo).
 Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"mult"|"dec";
             base: number;        // valore formula (già limitato da cap)
             bonus: number;       // bonus oggetti sommato DOPO la formula (item_bonus manuale + oggetti equipaggiati).
@@ -104,7 +106,13 @@ Character = {
   corone: int; scellini: int;
   stats: StatRow[]; item_bonus: {[key: string]: number};
   equip: {difesa: number; difesaMagica: number; blocco: number}; magia: {nucleo: int; talenti: int};
-  resources: {hp: number; mp: number; sp: number; ki?: number};  // ki solo per chi ha la statistica avanzata KI
+  resources: {hp: number; mp: number; sp: number; [codice: string]: number};  // valore attuale di ogni risorsa posseduta;
+                                 // la chiave è il codice minuscolo ("ki" solo per chi possiede il KI)
+  risorse: {id: int; code: string; codice: string; name: string; colore: string; di_sistema: bool;
+            value: number; max: number; turno: number|null}[];
+                                 // le stesse risorse come le descrive il catalogo, nell'ordine in cui si mostrano: `id` serve
+                                 // per «spendi» e «ripristina», `name` e `colore` (valore CSS) per la barra, `turno` = quanto
+                                 // recupera a fine turno di scontro (null = in combattimento non si rigenera)
   titles:   {name; rarity; bonus: {[code]: number}}[];
   skills:   {name; lvl: int; pct: number|"MAX"; type: string; passive?: string}[];
   active_skills: {name; effect; lvl; pct; cost; cd: int}[];
@@ -169,10 +177,11 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
     `total` inviato viene ignorato (ricalcolato). La colonna **`oggetti`** è calcolata dagli oggetti equipaggiati:
     il valore salvato si conserva e inviarne uno diverso → 422. Cambiare il livello non tocca la colonna `levelup`.
-  - `resources`: 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
-    `ki` è facoltativo: se manca resta quello salvato; inviarlo per un PG senza la statistica KI → 422.
+  - `resources`: `{codice minuscolo: valore}`; 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
+    Ogni chiave è facoltativa: una risorsa non inviata resta quella salvata. Una chiave che non è una risorsa posseduta
+    dal PG (es. `ki` per chi non ha il KI) → 422 «il personaggio non possiede questa risorsa».
     Se `stats`, `equip` o `magia` abbassano un massimo, le risorse correnti scendono al nuovo massimo.
-    Se il Master aggiunge la statistica KI il KI parte dal massimo; se la toglie, `resources.ki` sparisce.
+    Il KI segue la statistica KI: se il Master la aggiunge il KI parte dal massimo; se la toglie, `resources.ki` sparisce.
   - Regole sulle liste (`rules.sheet_errors`):
     rarità nella scala a 8 gradi per titoli, talenti, oggetti e quest (per le quest può essere vuota);
     `lvl` (Grado) 1–10 e `pct` 0–100 o `"MAX"` per skill, skill attive e skill dei pet; `cd` ≥ 0; `lvl` dei pet ≥ 1;
@@ -206,14 +215,33 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 - Dopo ogni modifica HP/MP/SP correnti vengono limitati ai nuovi massimi.
 
 ### Combattimento (ogni rotta → `Character`, con riga aggiunta a `combat.log`)
-- `POST /api/characters/{id}/combat/action` `{type: "damage"|"heal"|"spend_mp"|"spend_sp"|"spend_ki", amount: int>0}`
+- `POST /api/characters/{id}/combat/action` `{type: "damage"|"heal"|"spend"|"restore", amount: int>0, risorsa_id?: int}`
   damage: prima consuma gli effetti con `absorb` (rimossi a 0), poi HP (min 0). heal: HP fino al max.
-  spend_*: 422 se insufficienti; spend_ki → 422 se il PG non ha la statistica KI.
-- `POST /api/characters/{id}/combat/end-turn` — MP +mp_pct% e SP +sp_pct% del massimo (clamp), KI + derivata `kiCombat` (VIT/30, arrotondata; solo con la statistica KI, entro il massimo), applica `hpPerTurn`, decrementa turni di effetti e cooldown e rimuove quelli a 0, `turn`+1. HP non si rigenerano.
+  spend / restore: spendi o ripristina una risorsa posseduta, indicata con `risorsa_id` (`Character.risorse[].id`).
+  spend: 422 se insufficienti. restore: recupero fino al massimo, non registrato. 422 se il PG non possiede la risorsa.
+  Le forme di prima con il codice nel tipo (`spend_mp`, `restore_ki`…) restano accettate.
+- `POST /api/characters/{id}/combat/end-turn` — passano i secondi di un turno (6) nel contesto del turno di scontro: ogni
+  risorsa posseduta che ha una regola di rigenerazione in quel contesto recupera, mai oltre il massimo (oggi MP +15% e
+  SP +25% del massimo, KI +VIT/30 arrotondato; gli HP non hanno una regola). Poi applica `hpPerTurn`, decrementa turni di
+  effetti e cooldown e rimuove quelli a 0, `turn`+1. Riga nel registro: «Fine turno: MP +137, SP +840.».
 - `POST /api/characters/{id}/combat/effects` `{name, kind, turns, text?, hpPerTurn?, absorb?}`
 - `DELETE /api/characters/{id}/combat/effects/{index}?name=` — `name` facoltativo: il nome dell'effetto che il client vede in quella posizione; se non corrisponde (lista cambiata in un'altra sessione) → 409 e nessuna rimozione
 - `POST /api/characters/{id}/combat/reset` — turno 1, effetti/cooldown/log svuotati.
 - `POST /api/characters/{id}/death` `{hubris: bool, respawn: "checkpoint"|"here"}` — regola morte (−1,5 livelli, −3 per Hubris, lv 1–2 protetti); respawn checkpoint → risorse al 50% (KI incluso), here → 1 HP e MP/SP/KI invariati; effetti e cooldown azzerati; valorizza `death`.
+
+## Il tempo fuori dagli scontri (`/api/tempo`, solo master)
+Il tempo si misura in secondi e passa in un solo modo (D15): a fine turno negli scontri e sulla scheda, oppure quando il
+Master lo fa passare da qui, scegliendo chi, per quanto e facendo cosa. Le regole di rigenerazione stanno nei dati di ogni
+risorsa, una per contesto: senza una regola per il contesto scelto la risorsa non si rigenera.
+- `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
+  turno_secondi: 6}`. I contesti sono voci aperte del catalogo (oggi Combattimento, Fuori combattimento, Meditazione);
+  `turno_scontro` segna quello usato a fine turno.
+- `POST /api/tempo/avanza` `{char_ids: int[] (1–200), secondi: int (1–31.622.400), contesto_id: int}` →
+  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes}]}`.
+  Ogni regola scatta una volta ogni `ogni_secondi` interi trascorsi (59 s con una regola al minuto = niente; 150 s = 2 volte);
+  ogni scatto è arrotondato all'intero, il resto dei secondi non si accumula. Mai oltre il massimo. Chi recupera qualcosa
+  riceve una riga nel registro del combattimento («Passano 1 h (Fuori combattimento): HP +1.140.»).
+  404 se un PG o il contesto non esiste (o è archiviato), 422 per durata o corpo non validi, 403 per i giocatori.
 
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name, open_quests: {id, name, rarity, due, pg_ids: int[], pg: {id, name}[]}[]}`.
@@ -276,7 +304,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   Profilo di drop generato al momento: tabella d100 (soglie del tipo di profilo, rarità a partire dalla creatura più rara), un tiro per creatura (max 6),
   monete (Corone = numero × grado² / 4 ±50%, più 0–19 Scellini) e materiali. Senza `seed` è casuale.
 - `POST /api/forge/drop-roll` `{profile: DropProfile, seed?: int}` → `{rolls: [{d100, what, rarity}], text}` («Tira il bottino»: `text` va nel bottino deciso dal Master).
-- `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), clear_effects?: bool = true}` → `{rested: [{id, name}]}`: **riposo**. HP, MP, SP (e KI)
+- `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), clear_effects?: bool = true}` → `{rested: [{id, name}]}`: **riposo**. Ogni risorsa posseduta
   al massimo per i PG scelti (tutti se `char_ids` manca); con `clear_effects` toglie effetti e ricariche e riporta il turno a 1. L'esito della morte
   sparisce e ogni PG ha una riga «Riposo: …» nel registro del combattimento. 404 se un id non esiste.
 - `GET /api/forge/encounters/{id}/exp?mode=intera|divisa` → `{mode, party: int, rows: ExpRow[]}`: anteprima della chiusura.
@@ -501,6 +529,9 @@ Solo Master (`/api/admin`, 403 altrimenti):
   (schema in `backend/app/mech.py`, versione `v: 1`). Ogni effetto ha Trigger, Bersaglio, Azione, Formula,
   Condizioni/Scaling; l'abilità ha costi, cooldown, timing, durata, etichette, interazioni, rider, fusione.
   Il PATCH la valida (422 con messaggio leggibile) e la salva normalizzata. Il testo `effect` resta la descrizione.
+  Il costo (`costi[].risorsa`) è il codice di una risorsa del catalogo (`MP`, `KI`…) oppure `stack` o `cariche`; l'azione
+  `risorsa` indica la sua con il codice minuscolo. Una risorsa che non esiste nel catalogo → 422. La Fede non è un costo.
+  `GET /forge/meta` → `mech.resources` elenca i codici ammessi (quelli del catalogo più stack e cariche).
 - **Forgia:** passo «Meccanica» per `spells` (2° passo, obbligatorio), `miracles` (3°, obbligatorio) e `skills`
   (penultimo, facoltativo); `computed.mech = {text, errors}`, con costo e ricarica del wizard già inclusi. Gli incantesimi
   non hanno più `category` né la stima `computed.effect`: che cosa fanno lo dice la meccanica; `GET /forge/meta` → `mech` (vocabolario, catalogo status, 74 modelli).
@@ -517,6 +548,11 @@ Solo Master (`/api/admin`, 403 altrimenti):
     remove_status, vivo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
   - Il giocatore agisce solo con i propri PG (e le loro evocazioni), nel proprio turno o in una finestra di
     reazione; `forza` solo il Master. `version` diversa → 409. Le risorse dei PG si sincronizzano con la scheda.
+  - Combattente: `hp/hp_max`, `mp/mp_max`, `sp/sp_max` e `risorse: {"<id>": {id, codice, nome, colore, campo, att?, max?, regen}}`,
+    le risorse che possiede per id del catalogo. Per HP, MP e SP (`campo` = "hp"/"mp"/"sp") il valore sta nei campi del
+    combattente; per le altre (es. KI) in `att` e `max`. `regen` = `{ogni, quanto}` a fine turno, o `null`. Creature ed
+    evocazioni non hanno `risorse`. A fine turno ogni combattente che possiede una risorsa con `regen` la recupera (D29).
+    `state.codici_risorse` = `{CODICE: id}`, con cui il motore trova la risorsa indicata da un costo.
 
 ## Servizio e produzione
 

@@ -11,12 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import forge, mech, mech_templates, rules, statistiche, status_catalog
+from .. import forge, mech, mech_templates, risorse, rules, statistiche, status_catalog
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
 from ..png import archivio
-from ..serialize import maxes_of, npc_out, quests_out, rules_input
+from ..serialize import maxes_of, npc_out, quests_out, resources_of, rules_input
 from .combat import _state, _store
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
@@ -100,7 +100,7 @@ def _ctx(db: Session) -> dict:
     for e in _entries(db):
         lib.setdefault(e.kind, []).append(e.data or {})
     return {"chars": [_char_ctx(c) for c in _chars(db)], "library": lib, "npc_names": sorted(archivio.nomi_usati(db)),
-            "stat_catalog": statistiche.mappa(db)}
+            "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db)}
 
 
 def entry_out(e: ForgeEntry, names: dict[int, str] | None = None) -> dict:
@@ -147,11 +147,12 @@ def meta(db: Session = Depends(get_db)):
         "races": [e.name for e in lib if e.kind == "races"],
         "kingdoms": [k["name"] for k in rules.KINGDOMS],
         "session": _session(db),
-        "item_bonus": forge.item_bonus_options(),
+        "item_bonus": forge.item_bonus_options({"risorse": risorse.definizioni(db)}),
         "equip_types": [{"key": k, "label": v["label"], "slots": [rules.SLOT_LABELS[x] for x in v["slots"]],
                          "two_handed": bool(v.get("two_handed"))} for k, v in rules.EQUIP_TYPES.items()],
         "assignable": list(forge.ASSIGNABLE),
-        "mech": {**mech.vocabulary(), "status": status_catalog.catalog(), "templates": mech_templates.templates()},
+        "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db)}),
+                 "status": status_catalog.catalog(), "templates": mech_templates.templates()},
     }
 
 
@@ -397,10 +398,11 @@ def board(db: Session = Depends(get_db)):
     session = camp.session if camp else 1
     party = []
     for c in _chars(db):
-        mx = maxes_of(rules_input(c))
+        ri = rules_input(c)
+        mx = maxes_of(ri)
         party.append({"id": c.id, "name": c.name, "classe": c.classe, "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
-                      "resources": rules.clamp_resources(c.resources, mx), "maxes": mx, "dead": bool(c.death),
+                      "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
                       "effects": [{"name": x.get("name"), "kind": x.get("kind"), "turns": x.get("turns")}
                                   for x in (c.combat or {}).get("effects") or []]})
     entries = _entries(db)

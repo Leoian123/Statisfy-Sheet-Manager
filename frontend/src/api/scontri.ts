@@ -15,9 +15,41 @@ export interface CombatAbility {
   /** Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master */
   testo?: boolean;
 }
+/** Una risorsa posseduta da un combattente. Per le tre di sistema il valore sta nei campi `hp`/`mp`/`sp` del
+ *  combattente (`campo`); per le altre qui, in `att` e `max`. `regen` = quanto recupera a fine turno. */
+export interface CombatantResource {
+  id: number; codice: string; nome: string; colore: string; campo: "hp" | "mp" | "sp" | null;
+  att?: number; max?: number; regen: { ogni: number; quanto: number } | null;
+}
+export interface ResourceGauge { codice: string; nome: string; colore: string; cur: number; max: number }
+
+/** Le risorse di un combattente con valore e massimo, nell'ordine del catalogo. Chi non ha l'elenco (creature ed
+ *  evocazioni) ha solo i tre campi di sistema. */
+export function combatantResources(c: Combatant): ResourceGauge[] {
+  const own = Object.values(c.risorse ?? {});
+  if (!own.length) {
+    return [
+      { codice: "HP", nome: "Vita", colore: "var(--hp)", cur: c.hp, max: c.hp_max },
+      { codice: "MP", nome: "Mana", colore: "var(--mp)", cur: c.mp, max: c.mp_max },
+      { codice: "SP", nome: "Stamina", colore: "var(--sp)", cur: c.sp, max: c.sp_max },
+    ];
+  }
+  return own.sort((a, b) => a.id - b.id).map((r) => ({
+    codice: r.codice, nome: r.nome, colore: r.colore,
+    cur: Number(r.campo ? c[r.campo] : r.att ?? 0), max: Number(r.campo ? c[`${r.campo}_max`] : r.max ?? 0),
+  }));
+}
+
+/** Valore attuale della risorsa con quel codice (quello scritto nel costo di un'abilità); 0 se non la possiede. */
+export function resourceValue(c: Combatant, codice: string): number {
+  return combatantResources(c).find((r) => r.codice === codice)?.cur ?? 0;
+}
+
 export interface Combatant {
   id: string; nome: string; rif: string; lato: Side; vivo: boolean; tipo: string; taglia: string;
-  hp: number; hp_max: number; mp: number; mp_max: number; sp: number; sp_max: number; ki?: number; ki_max?: number;
+  hp: number; hp_max: number; mp: number; mp_max: number; sp: number; sp_max: number;
+  /** Le risorse che possiede, per id del catalogo (i PG; creature ed evocazioni di oggi non ne hanno). */
+  risorse?: Record<string, CombatantResource>;
   stat: Record<string, number>; posizione: string; iniziativa?: number;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
   ricarica_reale?: Record<string, string>;

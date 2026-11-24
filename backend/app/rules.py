@@ -27,7 +27,8 @@ SOURCE_KEYS = [s["key"] for s in SOURCES]
 
 CREATION = {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15}
 LEVEL = {"auto_per_level": 1, "free_per_level": 10, "talent_every": 5}
-REGEN = {"mp_pct": 15, "sp_pct": 25}
+# Durata di un turno di scontro, in secondi (D15): l'unico punto in cui è scritta.
+TURNO_SECONDI = 6
 
 GRADES = ["Assoluto Novizio", "Novizio", "Praticante", "Amatore", "Dilettante", "Specializzando",
           "Abile", "Esperto", "Professionista", "Maestro"]
@@ -149,13 +150,11 @@ class T(dict):
         return 0
 
 
+# Massimi e rigenerazioni delle risorse (HP, MP, SP, KI…) non sono più formule Python: vengono dai dati delle risorse
+# che la scheda possiede (`c["risorse"]`, preparato da app/risorse.py; passo 4, D9). I tre «posti» qui sotto dicono solo
+# dove compaiono nell'elenco, che resta nell'ordine di sempre.
 DERIVED: list[dict] = [
-    {"key": "hp", "label": "Vita (HP) max", "fmt": "int", "src": "Regole",
-     "calc": lambda t, c: 100 + t["VIT"] * 15, "formula": "100 + VIT×15"},
-    {"key": "mp", "label": "Mana (MP) max", "fmt": "int", "src": "Regole",
-     "calc": lambda t, c: 50 + t["INT"] * 10, "formula": "50 + INT×10"},
-    {"key": "sp", "label": "Stamina (SP) max", "fmt": "int", "src": "Regole (confermata il 19/11/2026)",
-     "calc": lambda t, c: 50 + (t["STR"] + t["DEX"]) * 5, "formula": "50 + (STR+DEX)×5"},
+    {"slot": "risorse_sistema"},   # massimo delle risorse di sistema
     {"key": "carico", "label": "Carico massimo", "fmt": "kg", "src": "Regole",
      "calc": lambda t, c: 50 + t["STR"] * 2, "formula": "50 + STR×2 kg"},
     # Con la Fortuna (statistica emergente con il flag `fortuna`, D9) l'Evasione è (DEX + Fortuna)/20
@@ -166,8 +165,7 @@ DERIVED: list[dict] = [
                               else f"{_f(t['DEX'])} / 20")},
     {"key": "precisione", "label": "Precisione", "fmt": "pct", "src": "Regole",
      "calc": lambda t, c: 70 + t["DEX"] / 10, "formula": "70 + DEX/10 %"},
-    {"key": "regen", "label": "Regen HP", "fmt": "permin", "src": "Regole",
-     "calc": lambda t, c: t["VIT"] / 10, "formula": "VIT / 10 HP/min"},
+    {"slot": "regen_sistema"},     # rigenerazioni delle risorse di sistema mostrate sulla scheda
     {"key": "bonusExp", "label": "Bonus EXP", "fmt": "pct", "src": "Regole",
      "calc": lambda t, c: t["INT"] / 20, "formula": "INT / 20 %"},
     {"key": "moltFis", "label": "Molt. danno fisico", "fmt": "mult", "src": "Regole",
@@ -214,23 +212,9 @@ DERIVED: list[dict] = [
      "calc": lambda t, c: emergent_total(c, flag="fortuna") / 100, "formula": "Fortuna / 100",
      "formula_for": lambda c: f"{_code(c, 'fortuna')} / 100",
      "explain": lambda t, c: f"{_f(emergent_total(c, flag='fortuna'))} / 100"},
-    # Le derivate del KI restano legate al codice fino al passo 4, quando il KI diventa una risorsa del catalogo
-    {"key": "ki", "label": "KI max", "fmt": "int", "src": "Regole", "only_if": "KI",
-     "calc": lambda t, c: 100 + t["KI"] * 8, "formula": "100 + KI×8",
-     "explain": lambda t, c: f"100 + {_f(t['KI'])}×8",
-     "note": lambda c: "Risorsa come Vita e Mana: si spende in combattimento e rigenera a fine turno."},
-    {"key": "kiCombat", "label": "Regen KI in combattimento", "fmt": "dec", "src": "Regole", "only_if": "KI",
-     "calc": lambda t, c: t["VIT"] / 30, "formula": "VIT / 30 a turno"},
-    {"key": "kiFuori", "label": "Regen KI fuori combattimento", "fmt": "permin", "src": "Regole", "only_if": "KI",
-     "calc": lambda t, c: t["VIT"] / 15, "formula": "VIT / 15 al minuto"},
-    {"key": "kiMeditazione", "label": "Regen KI in meditazione", "fmt": "permin", "src": "Regole", "only_if": "KI",
-     "calc": lambda t, c: t["VIT"] / 5, "formula": "VIT / 5 al minuto"},
+    {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
 ]
-DERIVED_KEYS = [d["key"] for d in DERIVED]
-
-
-def _has(c: dict, code: str) -> bool:
-    return any(r.get("code") == code for r in (c.get("stats") or []))
+DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati
 
 
 def emergent(stats: list[dict] | None, *, flag: str | None = None, stat_id: int | None = None) -> dict | None:
@@ -261,11 +245,195 @@ def _code(c: dict, flag: str) -> str:
     return str(row.get("code") or "") if row else ""
 
 
+# ---------- Risorse: formule come dato (passo 4, D9, D28) ----------
+# Una risorsa posseduta è un dict preparato da app/risorse.py:
+#   {id, code (chiave nelle API, minuscola), codice, name, colore, di_sistema, note, segue[stat_id], attuale,
+#    max: FORMULA, regen: [{id, contesto_id, ogni, chiave, etichetta, unita, formula: FORMULA}]}
+#   FORMULA = {base, fonte, termini: [{stat_id | risorsa_id, ref (codice mostrato), molt, div}]}
+# Qui le si legge soltanto, per id: nessun accesso al database.
+
+def formula_value(f: dict, c: dict, res_max: Callable[[int], float] | None = None) -> float:
+    """L'unica valutazione di una formula-dato: base + Σ riferimento × moltiplicatore / divisore. Il riferimento è una
+    statistica (per id) oppure il massimo di una risorsa (`res_max`, D28). Statistica o risorsa assente = 0."""
+    v = num(f.get("base"))
+    for t in f.get("termini") or []:
+        if t.get("risorsa_id") is not None:
+            ref = res_max(t["risorsa_id"]) if res_max else 0
+        else:
+            ref = emergent_total(c, stat_id=t["stat_id"]) if t.get("stat_id") is not None else 0
+        v += num(ref) * num(t.get("molt")) / (num(t.get("div")) or 1)
+    return v
+
+
+def formula_text_of(f: dict, val: Callable[[dict], str] | None = None) -> str:
+    """Testo di una formula-dato: «100 + VIT×15», «50 + (STR+DEX)×5», «VIT / 30». I termini vicini con lo stesso
+    moltiplicatore e divisore si raggruppano. Con `val` ogni riferimento è sostituito dal suo valore (spiegazione)."""
+    groups: list[tuple[tuple[float, float], list[str]]] = []
+    for t in f.get("termini") or []:
+        ref = val(t) if val else (f"{t.get('ref')} max" if t.get("risorsa_id") is not None else str(t.get("ref")))
+        key = (num(t.get("molt")), num(t.get("div")) or 1)
+        if groups and groups[-1][0] == key:
+            groups[-1][1].append(ref)
+        else:
+            groups.append((key, [ref]))
+    parts = [_f(num(f.get("base")))] if num(f.get("base")) or not groups else []
+    for (m, d), refs in groups:
+        s = refs[0] if len(refs) == 1 else f"({'+'.join(refs)})"
+        if m != 1:
+            s += f"×{_f(m)}"
+        if d != 1:
+            s += f" / {_f(d)}"
+        parts.append(s)
+    return " + ".join(parts)
+
+
+def owned_resources(defs: list[dict], stats: list[dict] | None, righe: dict[int, Any] | None = None, *,
+                    sistema: bool = True) -> list[dict]:
+    """Le risorse che una scheda possiede, fra le definizioni del catalogo `defs`, ciascuna con il suo valore
+    `attuale` (None = mai toccata: vale il massimo).
+    - Le risorse di sistema ci sono sempre (`sistema=False` per un portatore che non è un PG: conta solo ciò che ha).
+    - Una risorsa che segue una statistica (flag `segue_statistica`) c'è per chi ha quella statistica, come oggi il KI.
+    - Ogni altra risorsa del catalogo c'è per chi ne ha la riga (`righe` = {id della risorsa: valore attuale})."""
+    righe = righe or {}
+    ha = {r.get("stat_id") for r in stats or []}
+    out = []
+    for d in defs:
+        if d.get("segue"):
+            sua = any(s in ha for s in d["segue"])
+        else:
+            sua = bool(sistema and d.get("di_sistema")) or d["id"] in righe
+        if sua:
+            out.append({**d, "attuale": righe.get(d["id"])})
+    return out
+
+
+def resource_max_fn(c: dict) -> Callable[[int], float]:
+    """Funzione «massimo finale della risorsa con questo id» per la scheda `c`: formula più bonus degli oggetti.
+    Una risorsa che la scheda non possiede vale 0; lo stesso un riferimento circolare (rifiutato già al salvataggio)."""
+    owned = {r["id"]: r for r in c.get("risorse") or []}
+    ib = c.get("item_bonus") or {}
+    fatte: dict[int, float] = {}
+    in_corso: set[int] = set()
+
+    def mx(rid: int) -> float:
+        if rid in fatte:
+            return fatte[rid]
+        r = owned.get(rid)
+        if r is None or rid in in_corso:
+            return 0
+        in_corso.add(rid)
+        fatte[rid] = clean(formula_value(r["max"], c, mx) + num(ib.get(r["code"])))
+        in_corso.discard(rid)
+        return fatte[rid]
+    return mx
+
+
+def resource_maxes(c: dict) -> dict[str, float | int]:
+    """Massimi delle risorse possedute, con la chiave delle API: {"hp": …, "mp": …, "sp": …, "ki"?: …}."""
+    mx = resource_max_fn(c)
+    return {r["code"]: mx(r["id"]) for r in c.get("risorse") or []}
+
+
+def resource_values(c: dict) -> dict[str, float | int]:
+    """Valori attuali delle risorse possedute, con la chiave delle API. Una risorsa mai toccata vale il massimo."""
+    mx = resource_max_fn(c)
+    return {r["code"]: clean(num(r["attuale"])) if r.get("attuale") is not None else mx(r["id"])
+            for r in c.get("risorse") or []}
+
+
+def regen_per_tick(c: dict, g: dict, res_max: Callable[[int], float] | None = None) -> float:
+    """Quanto rende una regola di rigenerazione a ogni scatto: la sua formula più l'eventuale bonus degli oggetti
+    sulla sua chiave (come oggi il bonus «Regen KI in combattimento»)."""
+    v = formula_value(g["formula"], c, res_max or resource_max_fn(c))
+    return v + (num((c.get("item_bonus") or {}).get(g["chiave"])) if g.get("chiave") else 0)
+
+
+def regen_gain(per_tick: float, ogni: float, secondi: float) -> int:
+    """Rigenerazione in `secondi`: uno scatto per ogni `ogni` secondi interi trascorsi, ognuno arrotondato come oggi a
+    fine turno (js_round). I secondi che non completano uno scatto non contano e non si accumulano."""
+    ogni = int(num(ogni))
+    if ogni <= 0:
+        return 0
+    return max(0, int(num(secondi) // ogni) * js_round(num(per_tick)))
+
+
+def regenerate(c: dict, secondi: float, contesto_id: int | None, values: dict[str, float] | None = None) -> dict:
+    """Passo di rigenerazione di una scheda (D15): per ogni risorsa posseduta con una regola nel contesto dato, quanto
+    recupera in `secondi`, mai oltre il massimo. Ritorna {chiave API: {gain, value, label}} nell'ordine delle risorse;
+    senza una regola per il contesto la risorsa non compare. `values` = valori attuali da cui partire."""
+    mx = resource_max_fn(c)
+    values = values if values is not None else resource_values(c)
+    out: dict[str, dict] = {}
+    if contesto_id is None:
+        return out
+    for r in c.get("risorse") or []:
+        g = next((x for x in r.get("regen") or [] if x["contesto_id"] == contesto_id), None)
+        if g is None:
+            continue
+        top = num(mx(r["id"]))
+        cur = num(values.get(r["code"], top))
+        gain = max(0, min(top - cur, regen_gain(regen_per_tick(c, g, mx), g["ogni"], secondi)))
+        out[r["code"]] = {"gain": clean(gain), "value": clean(min(top, cur + gain)), "label": r["codice"]}
+    return out
+
+
+def _resource_derived(c: dict) -> dict[str, list[dict]]:
+    """Le derivate che vengono dalle risorse possedute, nella stessa forma delle voci di DERIVED, divise per posto."""
+    mx = resource_max_fn(c)
+
+    def val(t: dict) -> str:
+        return _f(mx(t["risorsa_id"]) if t.get("risorsa_id") is not None else emergent_total(c, stat_id=t.get("stat_id")))
+
+    def voce(key: str, label: str, fmt: str, f: dict, coda: str = "", note: str | None = None) -> dict:
+        d = {"key": key, "label": label, "fmt": fmt, "src": f.get("fonte") or "Regole",
+             "calc": lambda t, c2, f=f: formula_value(f, c2, mx),
+             "formula": formula_text_of(f) + coda, "explain": lambda t, c2, f=f: formula_text_of(f, val) + coda}
+        if note:
+            d["note"] = lambda c2, note=note: note
+        return d
+    out: dict[str, list[dict]] = {"risorse_sistema": [], "regen_sistema": [], "risorse_catalogo": []}
+    for r in c.get("risorse") or []:
+        label = f"{r['codice']} max" if r["name"] == r["codice"] else f"{r['name']} ({r['codice']}) max"
+        massimo = voce(r["code"], label, "int", r["max"], note=r.get("note"))
+        regen = [voce(g["chiave"], g.get("etichetta") or f"Regen {r['codice']}", "permin" if g["ogni"] == 60 else "dec",
+                      g["formula"], f" {g['unita']}" if g.get("unita") else "")
+                 for g in r.get("regen") or [] if g.get("chiave")]
+        if r.get("di_sistema"):
+            out["risorse_sistema"].append(massimo)
+            out["regen_sistema"] += regen
+        else:
+            out["risorse_catalogo"] += [massimo, *regen]
+    return out
+
+
+def derived_catalog(defs: list[dict]) -> list[dict]:
+    """Tutte le derivate che una scheda può avere, nell'ordine della scheda: [{key, label}]. `defs` = definizioni
+    delle risorse del catalogo, da cui vengono massimi e rigenerazioni."""
+    ris = _resource_derived({"risorse": defs})
+    out: list[dict] = []
+    for d in DERIVED:
+        out += [{"key": x["key"], "label": x["label"]} for x in (ris[d["slot"]] if "slot" in d else [d])]
+    return out
+
+
+def resource_derived_labels(defs: list[dict]) -> dict[str, str]:
+    """{chiave: etichetta} delle derivate che vengono dalle risorse `defs`: massimi e rigenerazioni mostrate.
+    Sono le chiavi su cui possono agire i bonus degli oggetti."""
+    return {d["key"]: d["label"] for gruppo in _resource_derived({"risorse": defs}).values() for d in gruppo}
+
+
 def derived_for(c: dict) -> list[dict]:
-    """Derivate che valgono per questo PG: quelle legate a una statistica emergente solo se ce l'ha
-    (`only_flag` = riconosciuta dal flag; `only_if` = per codice, solo le derivate del KI fino al passo 4)."""
-    return [d for d in DERIVED if (not d.get("only_if") or _has(c, d["only_if"]))
-            and (not d.get("only_flag") or _has_flag(c, d["only_flag"]))]
+    """Derivate che valgono per questa scheda: quelle legate a una statistica emergente solo se ce l'ha (`only_flag`),
+    quelle delle risorse (massimi e rigenerazioni) dai dati delle risorse possedute."""
+    out: list[dict] = []
+    ris: dict[str, list[dict]] | None = None
+    for d in DERIVED:
+        if "slot" in d:
+            ris = _resource_derived(c) if ris is None else ris
+            out += ris[d["slot"]]
+        elif not d.get("only_flag") or _has_flag(c, d["only_flag"]):
+            out.append(d)
+    return out
 
 
 def _cap(d: dict, v: float) -> float:
@@ -778,7 +946,6 @@ def rules_config() -> dict:
     return {
         "creation": dict(CREATION),
         "level": dict(LEVEL),
-        "regen": dict(REGEN),
         "sources": [dict(s) for s in SOURCES],
         "grades": list(GRADES),
         "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "grade": r["grade"],
@@ -1557,27 +1724,26 @@ def sheet_errors(sheet: dict) -> list[str]:
     return errs
 
 
-RESOURCE_KEYS = ("hp", "mp", "sp", "ki")  # "ki" solo per i PG con la statistica avanzata KI
-RESOURCE_LABELS = {"hp": "HP", "mp": "MP", "sp": "SP", "ki": "KI"}
+# Risorse di una scheda nelle API: dict {chiave: valore}, dove la chiave è il codice minuscolo della risorsa ("hp",
+# "ki"…). Quali chiavi ci sono lo dicono i massimi (`resource_maxes`), cioè le risorse che la scheda possiede: nessun
+# elenco fisso (D9). Di una risorsa si mostra il codice (`resource_label`).
 
-
-def resource_keys(maxes: dict) -> list[str]:
-    """Risorse che valgono per un PG, dati i suoi massimi (KI incluso solo se c'è)."""
-    return [k for k in RESOURCE_KEYS if k in maxes]
+def resource_label(key: str) -> str:
+    return str(key).upper()
 
 
 def clamp_resources(resources: dict | None, maxes: dict) -> dict:
-    """Risorse correnti entro i massimi: una risorsa mancante (es. KI appena sbloccato) parte dal massimo,
-    una che il PG non ha più (es. statistica KI rimossa) sparisce."""
+    """Risorse correnti entro i massimi: una risorsa mancante (es. KI appena ottenuto) parte dal massimo,
+    una che la scheda non possiede più sparisce."""
     r = resources or {}
-    return {k: clean(min(num(r.get(k, maxes[k])), num(maxes[k]))) for k in resource_keys(maxes)}
+    return {k: clean(min(num(r.get(k, maxes[k])), num(maxes[k]))) for k in maxes}
 
 
 def resource_errors(resources: dict, maxes: dict) -> list[str]:
-    errs = [f"{RESOURCE_LABELS[k]}: il personaggio non ha la statistica KI." for k in ("ki",)
-            if resources.get(k) is not None and k not in maxes]
-    return errs + [f"{RESOURCE_LABELS[k]} oltre il massimo ({fmt_n(resources[k])} su {fmt_n(maxes[k])})."
-                   for k in resource_keys(maxes) if num(resources.get(k)) > num(maxes.get(k))]
+    errs = [f"{resource_label(k)}: il personaggio non possiede questa risorsa." for k, v in resources.items()
+            if v is not None and k not in maxes]
+    return errs + [f"{resource_label(k)} oltre il massimo ({fmt_n(resources[k])} su {fmt_n(maxes[k])})."
+                   for k in maxes if num(resources.get(k)) > num(maxes.get(k))]
 
 
 # ---------- Combattimento (funzioni pure su dict) ----------
@@ -1622,18 +1788,14 @@ def apply_damage(resources: dict, combat: dict, amount: int) -> None:
             add_log(combat, "HP a zero: il personaggio è a terra.")
 
 
-def end_turn(resources: dict, combat: dict, maxes: dict, ki_regen: float = 0) -> None:
-    """Fine turno. `ki_regen` = derivata kiCombat finale (VIT/30, bonus oggetti inclusi), usata solo se c'è il KI."""
-    mp_gain = max(0, min(maxes["mp"] - num(resources["mp"]), js_round(maxes["mp"] * REGEN["mp_pct"] / 100)))
-    sp_gain = max(0, min(maxes["sp"] - num(resources["sp"]), js_round(maxes["sp"] * REGEN["sp_pct"] / 100)))
-    resources["mp"] = clean(min(maxes["mp"], num(resources["mp"]) + mp_gain))
-    resources["sp"] = clean(min(maxes["sp"], num(resources["sp"]) + sp_gain))
-    line = f"Fine turno: MP +{fmt_n(mp_gain)}, SP +{fmt_n(sp_gain)}"
-    if "ki" in maxes:  # KI: VIT/30 a turno (derivata kiCombat, bonus oggetti inclusi), entro il massimo
-        ki_gain = max(0, min(maxes["ki"] - num(resources.get("ki", maxes["ki"])), js_round(num(ki_regen))))
-        resources["ki"] = clean(min(maxes["ki"], num(resources.get("ki", maxes["ki"])) + ki_gain))
-        line += f", KI +{fmt_n(ki_gain)}"
-    add_log(combat, line + ".")
+def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None) -> None:
+    """Fine turno sulla scheda. `regen` = rigenerazione del turno, cioè l'esito di `regenerate` per i secondi di un
+    turno nel contesto del turno di scontro: {chiave: {gain, value, label}} per ogni risorsa che ha una regola."""
+    parts = []
+    for k, g in (regen or {}).items():
+        resources[k] = g["value"]
+        parts.append(f"{g['label']} +{fmt_n(g['gain'])}")
+    add_log(combat, "Fine turno" + (": " + ", ".join(parts) if parts else "") + ".")
     effects = combat.get("effects") or []
     for e in effects:
         h = num(e.get("hpPerTurn"))

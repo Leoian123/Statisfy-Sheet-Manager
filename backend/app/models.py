@@ -87,7 +87,11 @@ class Character(Base):
     item_bonus: Mapped[dict] = mapped_column(JSON, default=dict)
     equip: Mapped[dict] = mapped_column(JSON, default=dict)
     magia: Mapped[dict] = mapped_column(JSON, default=dict)
-    resources: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Passo 4: le risorse attuali stanno in `pg_risorsa` (solo app/risorse.py le legge e le scrive). La vecchia
+    # colonna JSON `resources` resta nel DB finché non si contrae (D5): l'app non la legge e non la aggiorna più.
+    resources_vecchie: Mapped[dict] = mapped_column("resources", JSON, default=dict)
+    righe_risorsa: Mapped[list["PgRisorsa"]] = relationship(
+        order_by="PgRisorsa.risorsa_id", cascade="all, delete-orphan", lazy="selectin")
     titles: Mapped[list] = mapped_column(JSON, default=list)
     skills: Mapped[list] = mapped_column(JSON, default=list)
     active_skills: Mapped[list] = mapped_column(JSON, default=list)
@@ -159,7 +163,7 @@ class ForgeEntry(Base):
 class Scontro(Base):
     """Scontro in corso sulla plancia: stato completo del motore (`engine.py`) — ordine dei turni, combattenti,
     status, effetti in attesa, registro. Uno solo attivo alla volta. `history` = ultimi stati per «Annulla»
-    (non inviati al client). Le risorse dei PG restano sincronizzate con `Character.resources`."""
+    (non inviati al client). Le risorse dei PG restano sincronizzate con le loro righe (`pg_risorsa`)."""
     __tablename__ = "scontri"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(120), default="")
@@ -428,6 +432,96 @@ class PgStatistica(Base):
     titoli: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     note: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     statistica: Mapped[Statistica] = relationship(lazy="joined")
+
+
+# ---------- Risorse, formule, contesti (passo 4, SCHEMA.md §3.2 e §4.2) ----------
+
+class Contesto(Base):
+    """Ciò che un portatore fa mentre il tempo passa (combattimento, fuori, meditazione…): voce aperta, il Master ne
+    crea di nuove (D15, D26). Il motore riconosce quello del turno di scontro dal flag `turno_scontro`, mai dal nome."""
+    __tablename__ = "contesto"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Formula(Base):
+    """Formula come dato (D9, D28): `base + Σ riferimento × moltiplicatore / divisore`. Mai una stringa da interpretare.
+    `fonte` = da dove viene la regola, mostrato sulla scheda accanto al valore."""
+    __tablename__ = "formula"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    base: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    fonte: Mapped[str] = mapped_column(String(80), nullable=False, default="Regole", server_default="Regole")
+    termini: Mapped[list["FormulaTermine"]] = relationship(
+        order_by="FormulaTermine.id", cascade="all, delete-orphan", lazy="selectin")
+
+
+class FormulaTermine(Base):
+    """Un termine di una formula: una statistica oppure il massimo di una risorsa (D28), mai entrambi.
+    Una statistica o una risorsa che il portatore non ha vale zero."""
+    __tablename__ = "formula_termine"
+    __table_args__ = (
+        CheckConstraint("(statistica_id IS NULL) <> (risorsa_max_id IS NULL)", name="riferimento"),
+        CheckConstraint("divisore <> 0", name="divisore"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    formula_id: Mapped[int] = mapped_column(ForeignKey("formula.id", ondelete="CASCADE"), index=True)
+    statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
+    risorsa_max_id: Mapped[int | None] = mapped_column(ForeignKey("risorsa.voce_id"), nullable=True, default=None)
+    moltiplicatore: Mapped[float] = mapped_column(Float, nullable=False, default=1, server_default="1")
+    divisore: Mapped[float] = mapped_column(Float, nullable=False, default=1, server_default="1")
+
+
+class Risorsa(Base):
+    """Risorsa del catalogo. Le tre `di_sistema` (HP, MP, SP) esistono su ogni PG; le altre (KI e le future) le crea il
+    Master. Il massimo non si salva: è `formula_max` più i bonus degli oggetti. Il codice è solo la chiave con cui le
+    API e le meccaniche salvate indicano la risorsa; nel programma vale l'id."""
+    __tablename__ = "risorsa"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    codice: Mapped[str] = mapped_column(String(10), unique=True)
+    di_sistema: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    colore: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    formula_max_id: Mapped[int] = mapped_column(ForeignKey("formula.id"))
+    voce: Mapped[Voce] = relationship(lazy="joined")
+    formula_max: Mapped[Formula] = relationship(lazy="joined", foreign_keys=[formula_max_id])
+    rigenerazioni: Mapped[list["RisorsaRigenerazione"]] = relationship(
+        order_by="RisorsaRigenerazione.id", cascade="all, delete-orphan", lazy="selectin")
+
+
+class RisorsaRigenerazione(Base):
+    """Regola di rigenerazione di una risorsa in un contesto: `formula` ogni `ogni_secondi` (D15). Senza una riga per
+    il contesto in corso la risorsa non si rigenera. `chiave`, `etichetta` e `unita` dicono come la regola compare fra
+    i valori derivati della scheda (chiave anche dei bonus degli oggetti); senza chiave non compare."""
+    __tablename__ = "risorsa_rigenerazione"
+    __table_args__ = (
+        UniqueConstraint("risorsa_id", "contesto_id"),
+        CheckConstraint("ogni_secondi > 0", name="ogni_secondi"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), index=True)
+    contesto_id: Mapped[int] = mapped_column(ForeignKey("contesto.voce_id"), index=True)
+    formula_id: Mapped[int] = mapped_column(ForeignKey("formula.id"))
+    ogni_secondi: Mapped[int] = mapped_column(Integer)
+    chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, unique=True)
+    etichetta: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
+    unita: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    formula: Mapped[Formula] = relationship(lazy="joined")
+
+
+class PgRisorsa(Base):
+    """Valore attuale di una risorsa su un portatore (PG o PNG; le creature arrivano al passo 6). Avere la riga di una
+    risorsa del catalogo significa possederla. `attuale` vuoto = mai toccata: vale il massimo.
+    Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
+    __tablename__ = "pg_risorsa"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "risorsa_id"),
+        UniqueConstraint("npc_id", "risorsa_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), index=True)
+    attuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 @event.listens_for(Session, "before_flush")

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
-from .. import rules, statistiche
+from .. import risorse, rules, statistiche
 from ..auth import current_user
 from ..db import get_db
 from ..schemas import PreviewIn
@@ -21,6 +21,7 @@ def preview(data: PreviewIn, db: Session = Depends(get_db)):
     # Le righe arrivano dal client con il solo codice: id e flag (Fortuna, Fede) si prendono dal catalogo
     c = {"stats": statistiche.annota(db, [r.model_dump() for r in data.stats]), "item_bonus": data.item_bonus or {},
          "equip": data.equip or {}, "magia": data.magia or {}}
+    c["risorse"] = risorse.per_scheda(db, c["stats"])  # le risorse che una scheda così possiede (massimi dai dati)
     inventory = data.inventory
     if data.classe_id is not None:
         classe = next((x for x in rules.CLASSES if x["id"] == data.classe_id), None)

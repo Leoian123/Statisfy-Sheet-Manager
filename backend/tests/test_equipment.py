@@ -5,6 +5,7 @@ import pytest
 
 from app import rules
 from app.seed import KELVIN
+from conftest import con_risorse
 
 from test_api import kelvin_id
 
@@ -12,7 +13,7 @@ from test_api import kelvin_id
 def kelvin(**over):
     c = {k: copy.deepcopy(KELVIN[k]) for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")}
     c.update(over)
-    return c
+    return con_risorse(c)
 
 
 def item(c, item_id):

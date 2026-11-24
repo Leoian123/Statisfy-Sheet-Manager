@@ -1,10 +1,13 @@
 """Motore di combattimento: risolve abilità con meccanica strutturata (`mech.py`) su uno stato di scontro.
 
 Funzioni pure su dict, nessun accesso al DB. Lo stato (`state`) è quello salvato nella tabella `scontri`:
-  round, ordine[ids], turno (indice in ordine), combattenti{id: combattente}, campo[], in_attesa[], registro[], seq
+  round, ordine[ids], turno (indice in ordine), combattenti{id: combattente}, campo[], in_attesa[], registro[], seq,
+  codici_risorse{CODICE: id} (la tabella con cui il codice scritto in una meccanica diventa l'id di una risorsa)
 
 Combattente: id, nome, rif ("pg:3", "creatura:0:1", "evocazione:e7"), lato ("alleati"|"nemici"), hp/hp_max,
-mp/mp_max, sp/sp_max, (ki/ki_max), stat{precisione, evasione, critico, blocco, difesa, difesaMag, moltFis, moltMag,
+mp/mp_max, sp/sp_max, risorse{"<id>": {id, codice, nome, colore, campo, att, max, regen}} (le risorse che possiede,
+per id: quelle di sistema hanno il valore nei campi hp/mp/sp, le altre in att/max; `regen` = {ogni, quanto} a fine
+turno), stat{precisione, evasione, critico, blocco, difesa, difesaMag, moltFis, moltMag,
 iniziativa}, arma[min,max], tipo, taglia, posizione, vivo, status[], cooldown{}, usi{}, contatori{}, storico[],
 azioni{principale, bonus, reazione}, mantenuti[], abilita[{nome, grado, efficacia, mech}], evocazione?{fonte, turni}.
 
@@ -21,6 +24,7 @@ from typing import Any
 
 from . import status_catalog as SC
 from .mech import Mech
+from .rules import TURNO_SECONDI, regen_gain
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -28,6 +32,11 @@ HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", 
 MAX_CHAIN = 5
 LOG_MAX = 300
 STORICO_MAX = 60
+
+
+# Le tre risorse di sistema (elenco chiuso, D9): il motore le tiene nei campi del combattente e vi si riferisce
+# direttamente. Ogni altra risorsa sta in `risorse`, per id.
+CAMPI_SISTEMA = {"HP": "hp", "MP": "mp", "SP": "sp"}
 
 
 class EngineError(Exception):
@@ -167,6 +176,51 @@ def stat(c: dict, key: str) -> float:
 def hp_pct(c: dict) -> float:
     mx = num(c.get("hp_max")) or 1
     return num(c.get("hp")) / mx * 100
+
+
+def risorsa_di(s: dict, c: dict, codice: str) -> tuple[dict, str, str] | None:
+    """L'unico punto in cui il motore trova la risorsa di un combattente indicata dal codice di una meccanica
+    (costo o azione «risorsa»). Ritorna (dove sta, chiave del valore attuale, chiave del massimo); None se il
+    combattente non la possiede. Il codice diventa un id con la tabella `codici_risorse` dello stato."""
+    codice = str(codice or "").upper()
+    campo = CAMPI_SISTEMA.get(codice)
+    if campo:
+        return c, campo, f"{campo}_max"
+    rid = (s.get("codici_risorse") or {}).get(codice)
+    e = (c.get("risorse") or {}).get(str(rid)) if rid is not None else None
+    return (e, "att", "max") if e is not None else None
+
+
+def dove(c: dict, e: dict) -> tuple[dict, str, str]:
+    """Dove sta il valore di una risorsa posseduta (voce di `c["risorse"]`)."""
+    return (c, e["campo"], f"{e['campo']}_max") if e.get("campo") else (e, "att", "max")
+
+
+def risorsa_att(s: dict, c: dict, codice: str) -> float:
+    r = risorsa_di(s, c, codice)
+    return num(r[0].get(r[1])) if r else 0.0
+
+
+def risorsa_togli(s: dict, c: dict, codice: str, quanto: float) -> None:
+    r = risorsa_di(s, c, codice)
+    if r:
+        r[0][r[1]] = max(0.0, num(r[0].get(r[1])) - quanto)
+
+
+def rigenera(c: dict, secondi: int) -> None:
+    """Reazione al tempo «rigenerazione» (D15, D29): ogni risorsa che il combattente possiede e che ha una regola per
+    il turno di scontro recupera quanto dice la regola, mai oltre il massimo. Vale per PG, PNG e creature. Le regole
+    sono quelle dei dati (calcolate da app/risorse.per_scontro), con lo stesso calcolo usato fuori dagli scontri."""
+    for e in (c.get("risorse") or {}).values():
+        g = e.get("regen")
+        if not g:
+            continue
+        box, att, mx = dove(c, e)
+        box[att] = min(num(box.get(mx)), num(box.get(att)) + regen_gain(g.get("quanto"), g.get("ogni"), secondi))
+
+
+# Reazioni al tempo che passa a fine turno (TURNO_SECONDI). La durata degli status arriva al passo 6.
+REAZIONI_TURNO = [rigenera]
 
 
 def ability(c: dict, nome: str) -> dict | None:
@@ -745,19 +799,22 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         k = a.risorsa or "mp"
         v = amount(ctx, f"ris:{key}", eff, src, tgt, ab, label) * calo
         m = a.modo or "dai"
+        # Chi non possiede la risorsa non ne riceve e non ne perde (vale 0 su 0)
+        tb, ta, tm = risorsa_di(ctx.s, tgt, k) or ({}, "att", "max")
         if m == "dai":
-            got = min(v, num(tgt.get(f"{k}_max")) - num(tgt.get(k)))
-            tgt[k] = num(tgt.get(k)) + max(0.0, got)
+            got = min(v, num(tb.get(tm)) - num(tb.get(ta)))
+            tb[ta] = num(tb.get(ta)) + max(0.0, got)
             ctx.log(f"{tgt['nome']} recupera {fmt(got)} {k.upper()}.", "cura")
         else:
-            got = min(v, num(tgt.get(k)))
-            tgt[k] = num(tgt.get(k)) - got
+            got = min(v, num(tb.get(ta)))
+            tb[ta] = num(tb.get(ta)) - got
             ctx.log(f"{tgt['nome']} perde {fmt(got)} {k.upper()}.", "danno")
             if m == "ruba":
-                g2 = min(got, num(src.get(f"{k}_max")) - num(src.get(k)))
-                src[k] = num(src.get(k)) + max(0.0, g2)
+                sb, sa, sm = risorsa_di(ctx.s, src, k) or ({}, "att", "max")
+                g2 = min(got, num(sb.get(sm)) - num(sb.get(sa)))
+                sb[sa] = num(sb.get(sa)) + max(0.0, g2)
                 ctx.log(f"{src['nome']} ruba {fmt(g2)} {k.upper()}.", "cura")
-            if k == "hp":
+            if tb is tgt and ta == "hp":
                 check_death(ctx, src, tgt, got)
     elif op == "ruba_buff":
         buff = next((x for x in tgt.get("status") or [] if x.get("polarita") == "buono" and x.get("dispellabile", True)),
@@ -957,7 +1014,7 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
     for k in m.costi:
         if k.per != "lancio":
             continue
-        if k.risorsa in ("MP", "SP", "KI", "HP") and num(c.get(k.risorsa.lower())) < k.valore:
+        if k.risorsa not in ("stack", "cariche") and risorsa_att(s, c, k.risorsa) < k.valore:
             return f"{k.risorsa} insufficienti per {ab['nome']}: servono {fmt(k.valore)}."
         if k.risorsa == "stack" and sum(x["stack"] for x in statuses(c, nome=k.status)) < k.valore:
             return f"Servono {fmt(k.valore)} stack di {k.status}."
@@ -976,9 +1033,8 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
     for k in m.costi:
         if k.per != "lancio":
             continue
-        if k.risorsa in ("MP", "SP", "KI", "HP"):
-            key = k.risorsa.lower()
-            c[key] = max(0.0, num(c.get(key)) - k.valore)
+        if k.risorsa not in ("stack", "cariche"):
+            risorsa_togli(ctx.s, c, k.risorsa, k.valore)
         elif k.risorsa == "stack":
             left = k.valore
             for x in statuses(c, nome=k.status):
@@ -1242,12 +1298,11 @@ def start_turn(ctx: Ctx, c: dict):
         m = mech_of(ab)
         ok = True
         for k in m.costi:
-            if k.per == "turno" and k.risorsa in ("MP", "SP", "KI", "HP"):
-                key = k.risorsa.lower()
-                if num(c.get(key)) < k.valore:
+            if k.per == "turno" and k.risorsa not in ("stack", "cariche"):
+                if risorsa_att(s, c, k.risorsa) < k.valore:
                     ok = False
                 else:
-                    c[key] = num(c.get(key)) - k.valore
+                    risorsa_togli(s, c, k.risorsa, k.valore)
         if not ok:
             c["mantenuti"].remove(mt)
             ctx.log(f"{c['nome']} non ha risorse per mantenere {ab['nome']}.", "avviso")
@@ -1302,13 +1357,8 @@ def end_turn_of(ctx: Ctx, c: dict):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
         if effs:
             run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{ab['nome']}", False, only_event=None)
-    if c.get("rif", "").startswith("pg:"):  # rigenerazione di fine turno del regolamento
-        mg = rnd(num(c.get("mp_max")) * 0.15)
-        sg = rnd(num(c.get("sp_max")) * 0.25)
-        c["mp"] = min(num(c.get("mp_max")), num(c.get("mp")) + mg)
-        c["sp"] = min(num(c.get("sp_max")), num(c.get("sp")) + sg)
-        if "ki" in c:
-            c["ki"] = min(num(c.get("ki_max")), num(c.get("ki")) + num(c.get("ki_regen")))
+    for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
+        reazione(c, TURNO_SECONDI)
     gone, keep = [], []
     for st in c.get("status") or []:  # turni 0 = finché non viene rimosso
         if int(st.get("turni") or 0) > 0:
@@ -1425,12 +1475,14 @@ DEFAULT_STATS = {"precisione": 75, "evasione": 10, "critico": 5, "blocco": 0, "d
                  "moltFis": 1, "moltMag": 1, "iniziativa": 10}
 
 
-def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: float = 0, ki: float | None = None,
-              ki_regen: float = 0, stat_vals: dict | None = None, arma: list | None = None,
+def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: float = 0,
+              risorse: dict | None = None, stat_vals: dict | None = None, arma: list | None = None,
               abilita: list[dict] | None = None, rif: str = "", tipo: str = "", taglia: str = "Normale",
               posizione: str = "Mischia", resistenze: dict | None = None, hp_cur: float | None = None,
-              mp_cur: float | None = None, sp_cur: float | None = None, ki_cur: float | None = None) -> dict:
-    """Nuovo combattente. Le abilità sono [{nome, grado, efficacia, mech}] già validate; l'Attacco base è aggiunto."""
+              mp_cur: float | None = None, sp_cur: float | None = None) -> dict:
+    """Nuovo combattente. Le abilità sono [{nome, grado, efficacia, mech}] già validate; l'Attacco base è aggiunto.
+    `risorse` = le risorse che possiede, per id (app/risorse.per_scontro); senza, non ne ha oltre ai campi hp/mp/sp
+    e a fine turno non rigenera nulla (creature ed evocazioni di oggi)."""
     a = list(abilita or [])
     if not any(x.get("nome", "").lower() == "attacco" for x in a):
         a.insert(0, basic_attack(list(arma or [10, 10])))
@@ -1441,16 +1493,16 @@ def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: f
          "stat": {**DEFAULT_STATS, **(stat_vals or {})}, "arma": list(arma or [10, 10]), "posizione": posizione,
          "resistenze": dict(resistenze or {}), "status": [], "cooldown": {}, "usi": {}, "contatori": {},
          "storico": [], "mantenuti": [], "azioni": {"principale": 1, "bonus": 1, "reazione": 1}, "abilita": a}
-    if ki is not None:
-        c.update({"ki": ki if ki_cur is None else min(ki, ki_cur), "ki_max": ki, "ki_regen": ki_regen})
+    if risorse:
+        c["risorse"] = copy.deepcopy(risorse)
     if c["hp"] <= 0:
         c["vivo"] = False
     return c
 
 
-def new_state(combattenti: list[dict]) -> dict:
+def new_state(combattenti: list[dict], codici_risorse: dict | None = None) -> dict:
     return {"round": 1, "turno": 0, "ordine": [], "combattenti": {c["id"]: c for c in combattenti}, "campo": [],
-            "in_attesa": [], "registro": [], "seq": 0}
+            "in_attesa": [], "registro": [], "seq": 0, "codici_risorse": dict(codici_risorse or {})}
 
 
 def public(state: dict) -> dict:

@@ -7,7 +7,7 @@ import { useAppData } from "../../auth/AppData";
 import { n, ROMAN } from "../../lib/format";
 import { ticketsApi } from "../../api/tickets";
 import { errorText } from "../../api/client";
-import { RESOURCE_DEFS } from "../../lib/resources";
+import { resourcesFor } from "../../lib/resources";
 import { useBusy } from "../../lib/useCharacter";
 import { MechField } from "../mech/MechField";
 import type { MechKindHint } from "../mech/MechEditor";
@@ -104,11 +104,11 @@ export function ProfileEditor(p: Props) {
 }
 
 /* ---------- Risorse ---------- */
-export function ResourcesEditor(p: Props & { max: Partial<Record<ResourceKey, number>> }) {
-  // KI solo se il PG ha la statistica (il server calcola la derivata "ki"); se manca parte dal massimo
-  const defs = RESOURCE_DEFS.filter((r) => p.max[r.key] != null);
+export function ResourcesEditor(p: Props & { max: Record<ResourceKey, number> }) {
+  // Una riga per ogni risorsa che il PG possiede (dal catalogo); una risorsa senza valore parte dal massimo
+  const defs = resourcesFor(p.c);
   const init = (c: Character): Resources =>
-    ({ ...c.resources, ...(p.max.ki != null ? { ki: c.resources.ki ?? p.max.ki } : {}) });
+    ({ ...c.resources, ...Object.fromEntries(defs.map((r) => [r.key, c.resources[r.key] ?? p.max[r.key]])) });
   return (
     <SectionForm<Resources> {...p} what="Risorse" init={init} toPatch={(d) => ({ resources: d })}>
       {(d, set) => (

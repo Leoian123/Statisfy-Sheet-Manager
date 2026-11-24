@@ -99,6 +99,13 @@ def righe(c: Character) -> list[dict]:
     return [_riga(r, flags) for r in attuali]
 
 
+def righe_png(db: Session, npc_id: int) -> list[dict]:
+    """Le righe di statistica di un PNG (portatore come un PG: scelta tecnica 8). Oggi nessun PNG ne ha."""
+    attuali = list(db.scalars(select(PgStatistica).where(PgStatistica.npc_id == npc_id).order_by(PgStatistica.ordine)))
+    flags = catalogo.flag_di(db, [r.statistica.voce_id for r in attuali]) if attuali else {}
+    return [_riga(r, flags) for r in attuali]
+
+
 def pubblica(row: dict) -> dict:
     """La riga come esce dalle API: senza i campi interni."""
     return {k: v for k, v in row.items() if k not in INTERNI}

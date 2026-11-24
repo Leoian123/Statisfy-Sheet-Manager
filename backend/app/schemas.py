@@ -81,12 +81,11 @@ class Profile(BaseModel):
     statura: ProfileText = ""
 
 
-class Resources(BaseModel):
-    # Una risorsa assente resta quella salvata: chi cambia solo l'MP non riscrive HP magari vecchi di un'altra sessione
-    hp: float | None = Field(default=None, ge=0)
-    mp: float | None = Field(default=None, ge=0)
-    sp: float | None = Field(default=None, ge=0)
-    ki: float | None = Field(default=None, ge=0)  # solo per i PG con la statistica avanzata KI
+# Risorse attuali: {chiave: valore}, dove la chiave è il codice minuscolo di una risorsa che il personaggio possiede
+# ("hp", "mp", "sp", "ki"…). Nessun elenco fisso: quali chiavi valgono lo dice il catalogo (app/risorse.py).
+# Una risorsa assente resta quella salvata: chi cambia solo l'MP non riscrive HP magari vecchi di un'altra sessione
+ResourceKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,9}$")]
+Resources = Annotated[dict[ResourceKey, Annotated[float, Field(ge=0)] | None], Field(max_length=50)]
 
 
 class Equip(BaseModel):
@@ -279,8 +278,12 @@ class DistributeIn(BaseModel):
 
 
 class CombatActionIn(BaseModel):
-    # restore_*: recupero relativo fino al massimo, non registrato (i +/- della plancia), calcolato sul valore salvato
-    type: Literal["damage", "heal", "spend_mp", "spend_sp", "spend_ki", "restore_mp", "restore_sp", "restore_ki"]
+    # spend / restore: spendi o ripristina una risorsa posseduta, indicata con `risorsa_id` (id del catalogo).
+    # restore: recupero relativo fino al massimo, non registrato (i +/- della plancia), calcolato sul valore salvato.
+    # Le forme «spend_mp», «restore_ki» (codice della risorsa nel tipo) restano accettate: routers/combat.py le
+    # risolve nell'id.
+    type: Annotated[str, Field(pattern=r"^(damage|heal|spend|restore|(spend|restore)_[a-z][a-z0-9]{0,9})$")]
+    risorsa_id: int | None = None
     amount: int = Field(gt=0, le=MAX_AMOUNT)
 
 

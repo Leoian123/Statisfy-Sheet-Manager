@@ -622,9 +622,32 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 43. **Nel testo delle formule della Fortuna compare il codice che la statistica ha in quel momento** (oggi LCK): se il Master lo cambia, cambia anche lì.
 44. **Una statistica creata dal Master nasce «definita», non «abbozzo»**: di una statistica non c'è altro da completare oltre a nome e codice.
 45. **Se la migrazione trova due volte lo stesso codice sulla stessa scheda, o una riga senza codice, si ferma senza cambiare nulla** invece di scegliere quale tenere. Nei dati reali non succede.
+46. **Le risorse attuali di ogni scheda stanno in righe proprie**, una per risorsa posseduta, e un solo punto del programma le legge e le scrive. Le schede mostrate e le risposte delle API restano identiche.
+47. **Le schede indicano ancora una risorsa con il suo codice** (hp, mp, sp, ki) quando parlano con il programma, come oggi; dietro c'è l'id. Il codice è una sigla di lettere maiuscole e cifre, unica nel catalogo. Le azioni nuove «spendi» e «ripristina» usano già l'id; le forme di prima («spendi KI») valgono ancora.
+48. **Una risorsa mai toccata vale il suo massimo.** Chi ottiene il KI parte dal KI pieno, come oggi; se nei dati vecchi un valore mancava o non era un numero, dopo la migrazione vale il massimo.
+49. **Il KI segue ancora la statistica KI**: chi ha la statistica ha la barra, chi la perde la perde, come oggi. È un'etichetta interna sulla risorsa («segue la statistica»), non un controllo sul nome: togliendola, il KI diventerà una risorsa che il Master assegna a mano (vedi DOMANDE_IN_SOSPESO).
+50. **Sulla scheda massimi e rigenerazioni compaiono dove sono sempre stati**: Vita, Mana e Stamina in cima, «Regen HP» al suo posto, il KI in fondo. Una risorsa nuova del catalogo compare in fondo, come il KI.
+51. **Il testo delle formule («50 + (STR+DEX)×5») è scritto dal programma a partire dai numeri**, non salvato: se il Master cambia la formula cambia anche il testo. I testi di oggi escono identici.
+52. **Ogni rigenerazione ricorda come compare sulla scheda** (chiave, etichetta, «al minuto» / «a turno») e ogni formula ricorda la sua fonte («Regole»). Sono quattro campi in più rispetto allo schema, serviti a lasciare la scheda identica; le rigenerazioni di MP e SP non hanno un'etichetta e quindi, come oggi, non compaiono fra i valori derivati.
+53. **Il tempo scatta a passi interi.** Una regola «ogni 60 secondi» vale una volta per ogni minuto intero trascorso: 59 secondi non danno nulla, 150 secondi danno due scatti. Ogni scatto è arrotondato all'intero come oggi a fine turno, e i secondi avanzati non si accumulano. Così dieci fine turno e un minuto fatto passare tutto insieme danno lo stesso risultato.
+54. **A fine turno il KI recupera un numero intero anche negli scontri** (VIT/30 arrotondato, es. +17), come già faceva sulla scheda. Prima lo scontro aggiungeva il valore con i decimali (+16,83): le due strade ora sono una sola.
+55. **Nello scontro ogni combattente porta con sé l'elenco delle risorse che possiede.** Vita, Mana e Stamina restano dove sono; le altre (KI e future) stanno nell'elenco. La rigenerazione di fine turno è calcolata all'inizio dello scontro, come già i massimi, e vale per chiunque abbia la risorsa (D29). Le creature di oggi non ne hanno e non cambiano.
+56. **Il costo di un'abilità indica una risorsa del catalogo.** Le meccaniche salvate non si riscrivono: tengono la sigla («MP», «KI») e il programma la traduce in un punto solo. Una sigla che non è nel catalogo viene rifiutata al salvataggio. La Fede non è più fra i costi e il modello predefinito dei miracoli non ha costo (D16).
+57. **Anche il costo scritto a mano su una scheda («5 KI») vale per qualunque risorsa del catalogo**, non per un elenco fisso.
+58. **I contesti di partenza si chiamano «Combattimento», «Fuori combattimento» e «Meditazione»** (il secondo si trova anche cercando «fuori»). Sono nomi: il Master li può cambiare. Quello del turno di scontro si riconosce dalla sua etichetta interna, e uno solo può averla.
+59. **Il colore di una risorsa sta nella sua definizione** e per le quattro di oggi è il colore del tema («il rosso della Vita»), così tema chiaro e tema scuro restano com'erano. Una risorsa nuova può avere un colore suo.
+60. **La vecchia colonna delle risorse resta nel database com'era al momento della migrazione**, non più letta né aggiornata, finché non confermi di toglierla. Se si torna indietro di una revisione viene riscritta dalle righe nuove.
+61. **La migrazione crea la statistica KI nel catalogo anche se nessuno ce l'ha**, perché la formula del KI massimo la usa. Non la mette su nessuna scheda.
+62. **Un PNG ha solo le risorse che gli sono state date**; un PG ha sempre Vita, Mana e Stamina. Oggi nessun PNG ne ha: le regole sono già pronte e uguali per tutti (D29).
+63. **Quando il Master fa passare il tempo, ogni personaggio che recupera qualcosa riceve una riga nel registro** («Passano 1 h (Fuori combattimento): HP +1.140.»). Si può far passare al massimo un anno di gioco per volta.
+64. **Il promemoria «A fine turno…» della plancia mostra i numeri del personaggio** («MP +137, SP +840») invece delle percentuali fisse: viene dalle regole della risorsa, quali che siano.
+65. **Nello scontro la scheda di un combattente mostra una barra per ogni risorsa che possiede**: per chi ha il KI compare anche quella, che prima non c'era.
+66. **Codici e chiavi non si sovrappongono**: una risorsa non può chiamarsi come un altro valore della scheda («carico») né «stack» o «cariche», che nelle meccaniche indicano altri tipi di costo.
 
 ---
 
 ## Domande aperte (da non decidere da soli)
 
-**Nessuna domanda aperta.** A1–A23 sono chiuse (D10–D31 e "Scelte tecniche"). Resta l'approvazione dello schema in [SCHEMA.md](SCHEMA.md).
+**Nessuna domanda aperta sullo schema.** A1–A23 sono chiuse (D10–D31 e "Scelte tecniche"). Resta l'approvazione dello schema in [SCHEMA.md](SCHEMA.md).
+
+Le domande sulle regole del gioco emerse mentre la migrazione procedeva sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md): finché non rispondi vale il comportamento di oggi.

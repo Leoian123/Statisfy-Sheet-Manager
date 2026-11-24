@@ -32,9 +32,10 @@ def E(op: str, formula: dict | None = None, lato: str = "nemico", forma: str = "
 
 def M(*effetti: dict, tipo: str = "incantesimo", mp: float = 30, **kw) -> dict:
     m: dict[str, Any] = {"v": 1, "tipo": tipo, "effetti": list(effetti)}
-    if mp and tipo != "passiva":
-        m["costi"] = [{"risorsa": "MP" if tipo == "incantesimo" else "SP" if tipo in ("skill", "attacco") else "FEDE",
-                       "valore": mp, "per": "lancio"}]
+    # Costo predefinito del modello: MP per gli incantesimi, SP per skill e attacchi. I miracoli non ne hanno: la
+    # Fede non è un costo, e quello di un miracolo si sceglie alla creazione (D16).
+    if mp and tipo in ("incantesimo", "skill", "attacco"):
+        m["costi"] = [{"risorsa": "MP" if tipo == "incantesimo" else "SP", "valore": mp, "per": "lancio"}]
     m.update(kw)
     return m
 

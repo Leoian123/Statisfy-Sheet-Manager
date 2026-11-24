@@ -9,14 +9,15 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import evolution, rules, statistiche
+from .. import evolution, risorse, rules, statistiche
+from .. import mech as MECH
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
 from ..models import Character, ForgeEntry, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
 from ..schemas import (LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
-from ..serialize import character_out, maxes, maxes_of, summary_out
+from ..serialize import character_out, maxes_of, rules_input, summary_out
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
@@ -123,7 +124,8 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     )
     db.add(c)
     statistiche.salva(db, c, stats)
-    c.resources = maxes(c)
+    ri = rules_input(c)
+    risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
     return save(db, c)
 
 
@@ -223,14 +225,27 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
 
     # Regole: controlla lo stato risultante prima di toccare il personaggio
     errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
+    # Il costo di una meccanica indica una risorsa che esiste nel catalogo (il codice si controlla qui, dove c'è il DB)
+    codici = risorse.codici(db)
+    for f in ("active_skills", "skills", "talents", "titles"):
+        for x in fields.get(f) or []:
+            m = MECH.parse(x["mech"])[0] if isinstance(x, dict) and x.get("mech") else None
+            if m is not None:
+                errs += [f"Meccanica di «{x.get('name')}»: {e}" for e in MECH.resource_errors(m, codici)]
     after = {"stats": fields.get("stats", stats_now), "equip": fields.get("equip", c.equip or {}),
              "magia": fields.get("magia", c.magia or {}), "item_bonus": fields.get("item_bonus", c.item_bonus or {}),
              "inventory": fields.get("inventory", c.inventory or [])}
-    new_max = maxes_of(rules.apply_equipment(after))  # massimi con gli oggetti indossati
+    # Le risorse che la scheda possiederà dopo la modifica (una statistica nuova può portarne una, es. il KI)
+    after["risorse"] = risorse.possedute(c, after["stats"])
+    after = rules.apply_equipment(after)
+    new_max = maxes_of(after)  # massimi con gli oggetti indossati
+    res_now = rules.resource_values(after)
+    new_res = None
     if "resources" in fields:
         errs += rules.resource_errors(fields["resources"], new_max)
-        if not errs:  # il KI non inviato resta quello salvato
-            fields["resources"] = rules.clamp_resources({**(c.resources or {}), **{k: v for k, v in fields["resources"].items() if v is not None}}, new_max)
+        if not errs:  # una risorsa non inviata resta quella salvata
+            new_res = rules.clamp_resources({**res_now, **{k: v for k, v in fields["resources"].items() if v is not None}}, new_max)
+        del fields["resources"]
     if errs:
         raise HTTPException(422, " ".join(errs[:3]) + (f" (e altri {len(errs) - 3})" if len(errs) > 3 else ""))
 
@@ -245,11 +260,11 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         setattr(c, k, v)
         if isinstance(v, (dict, list)):
             flag_modified(c, k)
-    if "resources" not in fields and {"stats", "equip", "magia", "item_bonus", "inventory"} & set(fields):
+    if new_res is None and {"stats", "equip", "magia", "item_bonus", "inventory"} & set(fields):
         # Se i massimi scendono, le risorse correnti non li superano
-        res = rules.clamp_resources(c.resources, new_max)
-        if res != (c.resources or {}):
-            set_json(c, "resources", res)
+        new_res = rules.clamp_resources(res_now, new_max)
+    if new_res is not None:  # le risorse stanno nelle loro righe (passo 4)
+        risorse.scrivi(c, new_res, rules_input(c))
     if user.role == "master" and {"skills", "active_skills"} & set(fields):
         evolution.open_requests(db, c, user, before)  # Grado X raggiunto ora: richieste al Master e al giocatore
     if combat_patch is not None:

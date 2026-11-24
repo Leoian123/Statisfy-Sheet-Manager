@@ -20,7 +20,7 @@ def test_login_ok_ko(client):
 def test_rules_endpoint(client):
     r = client.get("/api/rules").json()
     assert r["creation"] == {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15}
-    assert r["regen"] == {"mp_pct": 15, "sp_pct": 25}
+    assert "regen" not in r  # le rigenerazioni sono dati delle risorse (passo 4), non costanti del regolamento
     assert len(r["rarities"]) == 8 and r["rarities"][1]["key"] == "noncomune"
     assert r["classes"][0]["equip"][0]["type"] == "Arma"
     assert len(r["grades"]) == 10

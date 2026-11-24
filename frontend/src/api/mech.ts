@@ -31,7 +31,8 @@ export interface MechCondition {
 export interface MechScaling { da: string; status?: string; evento?: string; passo: number; max?: number }
 export interface MechAction {
   op: MechOp; status?: string; stack?: number; turni?: number; stat?: string; valore?: number; pct?: number;
-  risorsa?: "" | "hp" | "mp" | "sp" | "ki"; modo?: string; nome?: string; hp?: number; eccesso_scudo?: boolean;
+  /** op «risorsa»: codice minuscolo di una risorsa del catalogo ("mp", "ki"…) */
+  risorsa?: string; modo?: string; nome?: string; hp?: number; eccesso_scudo?: boolean;
   polarita?: "" | "buono" | "cattivo"; testo?: string;
 }
 export interface MechEffect {
@@ -39,7 +40,14 @@ export interface MechEffect {
   condizioni?: MechCondition[]; scaling?: MechScaling[]; probabilita?: number; critico?: number; ritardo?: number;
   figli?: MechEffect[];
 }
-export interface MechCost { risorsa: "MP" | "SP" | "KI" | "HP" | "FEDE" | "stack" | "cariche"; valore: number; per: "lancio" | "turno"; status?: string }
+/** `risorsa`: codice di una risorsa del catalogo (MP, KI…: l'elenco arriva dal server in `MechVocabulary.resources`),
+ *  oppure "stack" (stack di uno status) o "cariche". */
+export interface MechCost { risorsa: string; valore: number; per: "lancio" | "turno"; status?: string }
+
+/** Costi che non sono una risorsa. */
+export const SPECIAL_COSTS = new Set(["stack", "cariche"]);
+/** Vero se il costo è in una risorsa del catalogo (qualunque: nessun elenco fisso). */
+export const isResourceCost = (risorsa: string) => !SPECIAL_COSTS.has(risorsa);
 export interface Mech {
   v: 1; tipo: MechKind; costi?: MechCost[]; cooldown?: { valore: number; unita: "turni" | "ore" | "giorni" | "settimana" };
   usi?: { n: number; per: "scontro" | "giorno" } | null; timing?: MechTiming; azione?: MechActionSlot;

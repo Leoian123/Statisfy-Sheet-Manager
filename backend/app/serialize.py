@@ -1,5 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
-from . import rules, statistiche
+from sqlalchemy.orm import object_session
+
+from . import risorse, rules, statistiche
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -8,8 +10,20 @@ LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pet
 
 def raw_input(c: Character) -> dict:
     """Dati salvati del PG per le regole (equip e item_bonus = soli valori manuali del Master)."""
-    return {"stats": statistiche.righe(c), "equip": c.equip or {}, "magia": c.magia or {},
-            "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level}
+    stats = statistiche.righe(c)
+    return {"stats": stats, "equip": c.equip or {}, "magia": c.magia or {},
+            "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level,
+            "risorse": risorse.possedute(c, stats)}
+
+
+def npc_input(n: Npc) -> dict:
+    """Dati per le regole di un PNG portatore di risorse (D29): le sue righe di statistica e le risorse che ha."""
+    stats = statistiche.righe_png(object_session(n), n.id)
+    return {"stats": stats, "risorse": risorse.possedute(n, stats)}
+
+
+def bearer_input(p: Character | Npc) -> dict:
+    return rules_input(p) if isinstance(p, Character) else npc_input(p)
 
 
 def rules_input(c: Character) -> dict:
@@ -18,13 +32,21 @@ def rules_input(c: Character) -> dict:
 
 
 def maxes_of(ri: dict) -> dict:
-    """Massimi delle risorse: hp, mp, sp e ki (solo per chi ha la statistica KI)."""
-    d = {x["key"]: x["value"] for x in rules.derived(ri)}
-    return {k: d[k] for k in rules.RESOURCE_KEYS if k in d}
+    """Massimi delle risorse che la scheda possiede, con la chiave delle API: hp, mp, sp e le altre (es. ki)."""
+    return rules.resource_maxes(ri)
 
 
 def maxes(c: Character) -> dict:
     return maxes_of(rules_input(c))
+
+
+def resources_of(ri: dict) -> dict:
+    """Valori attuali delle risorse possedute, con la chiave delle API (una risorsa mai toccata vale il massimo)."""
+    return rules.resource_values(ri)
+
+
+def resources(c: Character) -> dict:
+    return resources_of(rules_input(c))
 
 
 def inventory_out(ri: dict) -> list[dict]:
@@ -56,7 +78,7 @@ def character_out(c: Character) -> dict:
         "profile": profile_out(c.profile), "corone": c.corone, "scellini": c.scellini,
         "stats": stats_out(ri["stats"]), "item_bonus": c.item_bonus or {},
         "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
-        "resources": c.resources or {"hp": 0, "mp": 0, "sp": 0},
+        "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),
@@ -70,12 +92,13 @@ def character_out(c: Character) -> dict:
 
 
 def summary_out(c: Character) -> dict:
+    ri = rules_input(c)
     return {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
         "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "power_rank": rules.power_rank(c.level),
-        "hp": (c.resources or {}).get("hp", 0), "hp_max": maxes(c)["hp"],
+        "hp": resources_of(ri).get("hp", 0), "hp_max": maxes_of(ri)["hp"],
     }
 
 

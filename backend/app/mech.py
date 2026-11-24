@@ -78,8 +78,11 @@ SCALES = {
 TIMINGS = {"mio_turno": "Mio turno", "reazione": "Reazione", "entrambi": "Entrambi"}
 ACTIONS = {"principale": "Principale", "bonus": "Bonus", "libera": "Libera", "reazione": "Reazione"}
 DURATIONS = {"istantaneo": "Istantaneo", "turni": "Per N turni", "mantenuto": "Mantenuto", "canalizzato": "Canalizzato"}
-RESOURCES = {"MP": "MP", "SP": "SP", "KI": "KI", "HP": "HP", "FEDE": "Fede", "stack": "Stack di status",
-             "cariche": "Cariche"}
+# Costi che non sono una risorsa. Ogni altro costo indica una risorsa del catalogo con il suo codice (MP, KI…):
+# quali esistono lo dice il catalogo, non un elenco qui (D9). La Fede non è un costo (D16).
+COSTI_SPECIALI = {"stack": "Stack di status", "cariche": "Cariche"}
+CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9})$")]
+CodiceRisorsa = Annotated[str, Field(pattern=r"^([a-z][a-z0-9]{0,9})?$")]
 CD_UNITS = {"turni": "turni", "ore": "ore", "giorni": "giorni", "settimana": "settimana"}
 KINDS = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "attacco": "Attacco",
          "passiva": "Passiva"}
@@ -143,7 +146,7 @@ class Azione(_M):
     stat: Annotated[str, Field(max_length=20)] = ""  # stat_mod: chiave derivata o codice statistica
     valore: Num = 0  # % (stat_mod, marchio…), turni (cd_mod), quantità generica
     pct: Pct = 0  # danno_e_cura: % del danno che diventa cura; esegui_sotto: soglia; resuscita: % vita; riflesso
-    risorsa: Literal["", "hp", "mp", "sp", "ki"] = ""
+    risorsa: CodiceRisorsa = ""  # op «risorsa»: codice minuscolo di una risorsa del catalogo ("" = mp)
     modo: Annotated[str, Field(max_length=20)] = ""  # risorsa: dai|togli|ruba · sposta: spingi|attira|scambia · turno_mod: extra|anticipa|ritarda · dispel: buoni|cattivi
     nome: Short = ""  # evoca / trasforma / campo
     hp: Pos = 0  # evoca: vita della creatura
@@ -166,7 +169,7 @@ class Effetto(_M):
 
 
 class Costo(_M):
-    risorsa: Literal[tuple(RESOURCES)] = "MP"  # type: ignore[valid-type]
+    risorsa: CodiceCosto = "MP"  # codice di una risorsa del catalogo, oppure «stack» o «cariche»
     valore: Pos = 0
     per: Literal["lancio", "turno"] = "lancio"
     status: Short = ""  # risorsa "stack": quale status si consuma
@@ -450,12 +453,33 @@ def describe(m: Mech) -> str:
     return " ".join(parts)
 
 
-def vocabulary() -> dict:
-    """Vocabolario per il client (Forgia, passo Meccanica)."""
+def resource_errors(m: Mech, codici) -> list[str]:
+    """Errori sulle risorse indicate da una meccanica: il costo e l'azione «risorsa» devono indicare una risorsa che
+    esiste nel catalogo. `codici` = codici delle risorse del catalogo (app/risorse.codici)."""
+    noti = {str(c).upper() for c in codici}
+    errs = []
+    for c in m.costi:
+        if c.risorsa not in COSTI_SPECIALI and c.risorsa not in noti:
+            errs.append(f"Costo: la risorsa «{c.risorsa}» non esiste nel catalogo.")
+
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    for e in effetti():
+        if e.azione.op == "risorsa" and e.azione.risorsa and e.azione.risorsa.upper() not in noti:
+            errs.append(f"Risorse: la risorsa «{e.azione.risorsa.upper()}» non esiste nel catalogo.")
+    return list(dict.fromkeys(errs))
+
+
+def vocabulary(risorse: dict[str, str] | None = None) -> dict:
+    """Vocabolario per il client (Forgia, passo Meccanica). `risorse` = {CODICE: nome mostrato} delle risorse del
+    catalogo: diventano le scelte del costo, insieme a stack e cariche."""
     return {"events": EVENTS, "reactive": sorted(REACTIVE_EVENTS), "sides": SIDES, "shapes": SHAPES, "reach": REACH,
             "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": DAMAGE_TYPES, "tests": TESTS,
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
-            "resources": RESOURCES, "cd_units": CD_UNITS, "kinds": KINDS, "max_effects": MAX_EFFECTS}
+            "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "kinds": KINDS,
+            "max_effects": MAX_EFFECTS}
 
 
 def finite(x: Any) -> bool:

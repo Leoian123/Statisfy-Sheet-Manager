@@ -4,12 +4,12 @@ import copy
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import rules
+from .. import risorse, rules
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, User
 from ..schemas import EquipIn, MoveSlotIn, UnequipIn
-from ..serialize import maxes, raw_input
+from ..serialize import maxes_of, raw_input, resources_of, rules_input
 from .characters import get_char, save, set_json, tidy
 
 router = APIRouter(prefix="/api/characters/{char_id}/equipment", tags=["equipment"])
@@ -22,11 +22,11 @@ def _apply(db: Session, c: Character, fn) -> dict:
         raise HTTPException(422, str(e))
     set_json(c, "inventory", tidy(res["inventory"]))
     # Le risorse correnti non possono superare i nuovi massimi (es. togliendo un oggetto con VIT)
-    mx = maxes(c)
-    r = copy.deepcopy(c.resources or {"hp": 0, "mp": 0, "sp": 0})
-    res = rules.clamp_resources(r, mx)
+    ri = rules_input(c)
+    r = resources_of(ri)
+    res = rules.clamp_resources(r, maxes_of(ri))
     if res != r:
-        set_json(c, "resources", tidy(res))
+        risorse.scrivi(c, res, ri)
     return save(db, c)
 
 

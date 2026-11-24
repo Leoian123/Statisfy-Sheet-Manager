@@ -1,0 +1,145 @@
+/* Area Master · «Il tempo passa»: fuori dagli scontri il Master sceglie chi, per quanto e facendo cosa (D15).
+   Il server applica le rigenerazioni del contesto scelto (i numeri sono suoi); qui si scelgono solo i tre dati.
+   Il dettaglio delle regole di ogni contesto sta nel tooltip, per tenere il pannello su poche righe. */
+import { useEffect, useMemo, useState } from "react";
+import { errorText } from "../api/client";
+import { tempoApi, type Contesto, type TempoEsito } from "../api/tempo";
+import { useAppData } from "../auth/AppData";
+import { n } from "../lib/format";
+import { InlineError } from "./Status";
+import { useToast } from "./Toast";
+import { Win } from "./Win";
+
+const UNITA: { key: string; label: string; secondi: number }[] = [
+  { key: "min", label: "minuti", secondi: 60 },
+  { key: "h", label: "ore", secondi: 3600 },
+  { key: "g", label: "giorni", secondi: 86400 },
+  { key: "s", label: "secondi", secondi: 1 },
+];
+
+/** «ogni 60 s» → «al minuto»: come lo dice la scheda. */
+function ogni(secondi: number, turno: number): string {
+  if (secondi === turno) return "a turno";
+  if (secondi === 60) return "al minuto";
+  if (secondi === 3600) return "all'ora";
+  return `ogni ${n(secondi)} s`;
+}
+
+function regole(c: Contesto, turno: number): string {
+  if (!c.rigenerazioni.length) return "In questo contesto nessuna risorsa si rigenera.";
+  return c.rigenerazioni.map((r) => `${r.risorsa}: ${r.formula} ${ogni(r.ogni_secondi, turno)}`).join("\n");
+}
+
+export function TempoWin() {
+  const { chars, refreshChars } = useAppData();
+  const toast = useToast();
+  const [contesti, setContesti] = useState<Contesto[] | null>(null);
+  const [turno, setTurno] = useState(6);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [ctx, setCtx] = useState<number | null>(null);
+  const [chi, setChi] = useState<Set<number>>(new Set());
+  const [quanto, setQuanto] = useState("1");
+  const [unita, setUnita] = useState("h");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [esito, setEsito] = useState<TempoEsito | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    tempoApi.contesti()
+      .then((r) => {
+        if (!alive) return;
+        setContesti(r.contesti); setTurno(r.turno_secondi);
+        // di partenza il primo contesto che non è quello del turno di scontro: qui il tempo passa fuori dagli scontri
+        setCtx((r.contesti.find((c) => !c.turno_scontro) ?? r.contesti[0])?.id ?? null);
+      })
+      .catch((e) => { if (alive) setLoadErr(errorText(e)); });
+    return () => { alive = false; };
+  }, []);
+
+  const list = useMemo(() => (chars ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "it")), [chars]);
+  const scelto = contesti?.find((c) => c.id === ctx) ?? null;
+  const secondi = Math.round(Number(quanto) * (UNITA.find((u) => u.key === unita)?.secondi ?? 1));
+  const valido = Number.isFinite(secondi) && secondi > 0 && chi.size > 0 && ctx != null;
+  const tutti = list.length > 0 && chi.size === list.length;
+
+  function toggle(id: number) {
+    setChi((prev) => { const s = new Set(prev); if (s.has(id)) s.delete(id); else s.add(id); return s; });
+  }
+
+  async function avanza() {
+    if (!valido || ctx == null) return;
+    setBusy(true); setError(null);
+    try {
+      const out = await tempoApi.avanza([...chi], secondi, ctx);
+      setEsito(out);
+      const mossi = out.personaggi.filter((p) => Object.keys(p.recuperato).length).length;
+      toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} PG (${out.contesto.nome}).`,
+        mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare."], { gold: true });
+      refreshChars();
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+
+  return (
+    <Win title="Il tempo passa" right={<span className="chip muted" title="Negli scontri il tempo passa da solo, a ogni fine turno">fuori dagli scontri</span>}>
+      {loadErr ? <InlineError message={loadErr} /> : !contesti ? <p className="small muted">Caricamento…</p> : (
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="ms-tempo-chi" role="group" aria-label="Per chi passa il tempo">
+            <button type="button" className="btn ghost tv-mini" onClick={() => setChi(tutti ? new Set() : new Set(list.map((c) => c.id)))}>
+              {tutti ? "Nessuno" : "Tutti"}
+            </button>
+            {list.map((c) => (
+              <label key={c.id} className={`chip ${chi.has(c.id) ? "violet" : "muted"} ms-tempo-pg`} title={`${c.name} · Lv ${n(c.level)} · HP ${n(c.hp)} / ${n(c.hp_max)}`}>
+                <input type="checkbox" className="sr-only" aria-label={c.name} checked={chi.has(c.id)} onChange={() => toggle(c.id)} />{c.name}
+              </label>
+            ))}
+            {!list.length && <span className="small muted">Nessun personaggio nella campagna.</span>}
+          </div>
+          <div className="ms-tempo-row">
+            <div className="field ms-tempo-num">
+              <label className="label" htmlFor="ms-tempo-q">Quanto</label>
+              <input className="input num" id="ms-tempo-q" type="number" min={1} inputMode="numeric" value={quanto} onChange={(e) => setQuanto(e.target.value)} />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="ms-tempo-u">Unità</label>
+              <select className="input" id="ms-tempo-u" value={unita} onChange={(e) => setUnita(e.target.value)}>
+                {UNITA.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+              </select>
+            </div>
+            <div className="field ms-tempo-ctx">
+              <label className="label" htmlFor="ms-tempo-c">Facendo cosa</label>
+              <select className="input" id="ms-tempo-c" value={ctx ?? ""} title={scelto ? regole(scelto, turno) : undefined}
+                onChange={(e) => setCtx(Number(e.target.value))}>
+                {contesti.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </div>
+            <button type="button" className="btn primary" disabled={busy || !valido} onClick={avanza}
+              title={chi.size ? undefined : "Scegli almeno un personaggio"}>{busy ? "Passa…" : "Fai passare il tempo"}</button>
+          </div>
+          {scelto && (
+            <p className="footnote" title={regole(scelto, turno)}>
+              {scelto.rigenerazioni.length
+                ? <>Si rigenerano: {Array.from(new Set(scelto.rigenerazioni.map((r) => r.risorsa))).join(", ")} (passa sopra per le regole). Mai oltre il massimo.</>
+                : "In questo contesto nessuna risorsa si rigenera."}
+            </p>
+          )}
+          {error && <InlineError message={error} />}
+          {esito && (
+            <ul className="lu-list ms-tempo-out scroll-y" aria-label="Cosa è stato recuperato">
+              {/* prima chi ha recuperato qualcosa */}
+              {esito.personaggi.slice().sort((a, b) => Object.keys(b.recuperato).length - Object.keys(a.recuperato).length).map((p) => {
+                const voci = Object.entries(p.recuperato);
+                return (
+                  <li key={p.id} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${n(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
+                    <b>{p.name}</b>
+                    <span className="small">{voci.length ? voci.map(([k, v]) => `${k.toUpperCase()} +${n(v)}`).join(", ") : <span className="muted">nulla da recuperare</span>}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </Win>
+  );
+}

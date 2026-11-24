@@ -184,7 +184,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
       <div className="win-b">
         <div className="row pl-rest">
           {confirmRest ? <>
-            <span className="small">Tutto il gruppo al massimo di HP, MP, SP e KI, senza effetti né ricariche?</span>
+            <span className="small">Tutto il gruppo con ogni risorsa al massimo, senza effetti né ricariche?</span>
             <button type="button" className="btn primary" disabled={resting} onClick={rest}>{resting ? "Riposo…" : "Sì, riposo"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>
           </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={() => setConfirmRest(true)}
@@ -192,7 +192,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
         </div>
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>
-        <span className="xs muted">Bordo rosso sotto il 30% di HP. Passa sopra a un PG (o toccalo) per MP, SP, KI e stati attivi.</span>
+        <span className="xs muted">Bordo rosso sotto il 30% di HP. Passa sopra a un PG (o toccalo) per le altre risorse e gli stati attivi.</span>
       </div>
     </section>
   );
@@ -225,7 +225,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
   const tip = <>
-    {(["mp", "sp", "ki"] as const).filter((k) => p.maxes[k] != null).map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{ni(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
+    {Object.keys(p.maxes).filter((k) => k !== "hp").map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{ni(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
     <span className="tline"><span>Rango</span><span>{p.power_rank}</span></span>
     {p.effects.length ? p.effects.map((e, i) => <span key={i} className="tline"><span>{e.name}</span><span>{e.turns} turni</span></span>) : <span className="muted">Nessuno stato attivo.</span>}
     {p.dead && <span className="pl-bad">Morto: in attesa di rinascita.</span>}
@@ -254,7 +254,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
             title="Invio = Danno · Maiusc+Invio = Cura · Esc chiude" autoFocus />
           <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("damage")}>Danno</button>
           <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("heal")}>Cura</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`HP, MP, SP (e KI) di ${p.name} al massimo; effetti e ricariche restano`}>Al massimo</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Tutte le risorse di ${p.name} al massimo; effetti e ricariche restano`}>Al massimo</button>
           <button type="button" className="btn ghost icon" aria-label="Chiudi" onClick={() => setOpen(false)}>✕</button>
         </div>
       ) : (

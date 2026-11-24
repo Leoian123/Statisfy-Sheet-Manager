@@ -331,7 +331,7 @@ def profilo_numerico(s: dict, cat: D.Catalogo | None = None) -> dict:
             for k in D.STATISTICHE} | {"_base": base}
 
 
-def combattimento(s: dict, cat: D.Catalogo | None = None) -> dict:
+def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
     cat = cat or D.catalogo()
     reg = cat.regole.dati
     if s.get("dettaglio") == "comparsa" and "addestramento" not in s:
@@ -354,7 +354,10 @@ def combattimento(s: dict, cat: D.Catalogo | None = None) -> dict:
         p = profilo_numerico(s, cat)
         stats = [{"code": k, "iniziale": R.CREATION["base"], "levelup": p["_base"] - R.CREATION["base"],
                   "altro": p[k] - p["_base"]} for k in D.STATISTICHE]
-        d = R.derived_values({"stats": stats})
+        # Modello «personaggio»: vita, mana e stamina sono i massimi delle risorse di sistema di una scheda con
+        # quelle statistiche. Le formule sono dati del catalogo (passo 4): le calcola `massimi(righe)`, che chi ha
+        # il database passa qui (routers/png.py). Senza, i tre valori restano vuoti.
+        d = massimi(stats) if massimi else {}
         arma = R.rarity_info(reg.get("arma_modello_personaggio") or "Comune")["weapon_base"]
         base_arma = (arma[0] + (arma[1] or arma[0])) / 2
         danno = base_arma * (1 + p["STR"] / 100) * fattore

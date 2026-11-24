@@ -6,11 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import config, rules, statistiche
+from . import config, risorse, rules, statistiche
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
-from .serialize import maxes
+from .serialize import rules_input
 
 USERS = [("master", "Il Narratore", "master")] + [(f"giocatore{i}", f"Giocatore {i}", "player") for i in range(1, 7)]
 
@@ -320,14 +320,12 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     inv = rules.normalize_inventory(c.inventory)
     rules.ensure_item_ids(inv)
     c.inventory = inv
-    if data.get("resources"):
-        c.resources = data["resources"]
-    else:
-        d = rules.derived_values({"stats": data["stats"], "equip": c.equip, "magia": c.magia})
-        c.resources = {k: d[k] for k in rules.RESOURCE_KEYS if k in d}
     db.add(c)
     # Statistiche: voci del catalogo (trovate o create per codice) e righe della scheda (passo 3)
     statistiche.salva(db, c, copy.deepcopy(data["stats"]))
+    # Risorse (passo 4): quelle che la scheda possiede, ai valori del seed oppure al massimo
+    ri = rules_input(c)
+    risorse.scrivi(c, data.get("resources") or rules.resource_maxes(ri), ri)
     return c
 
 
@@ -340,6 +338,7 @@ def seed(db: Session) -> None:
     db.flush()
     master = users["master"]
     statistiche.assicura_sistema(db)
+    risorse.assicura_seed(db)  # contesti, HP/MP/SP e KI con le loro formule (passo 4)
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
@@ -359,7 +358,6 @@ def migrate(db: Session) -> int:
     """Compatibilità con i DB creati prima dell'inventario MMORPG: dà un id a ogni oggetto e porta il vecchio
     campo testuale `stats` in `stats_text` (gli oggetti restano nella borsa, i valori manuali di equip e
     item_bonus restano invariati). Ogni elemento delle liste della scheda riceve un id stabile.
-    I PG con la statistica KI senza `resources.ki` partono dal KI massimo.
     Ritorna il numero di personaggi aggiornati."""
     changed = 0
     for c in db.scalars(select(Character)).unique():
@@ -376,10 +374,6 @@ def migrate(db: Session) -> int:
             if f != "inventory" and rules.ensure_list_ids(f, getattr(c, f) or []):
                 flag_modified(c, f)
                 touched = True
-        if "ki" not in (c.resources or {}) and "ki" in (mx := maxes(c)):  # ha il KI massimo ma non quello attuale
-            c.resources = {**(c.resources or {}), "ki": mx["ki"]}
-            flag_modified(c, "resources")
-            touched = True
         changed += touched
     for camp in db.scalars(select(Campaign)):
         # Passo 0c: la quest ha un id e punta ai PG per id. Il vecchio testo «who» si toglie senza convertirlo:

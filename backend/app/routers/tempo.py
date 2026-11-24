@@ -1,0 +1,82 @@
+"""Il tempo fuori dagli scontri (D15): il Master sceglie chi, per quanto e facendo cosa.
+
+Passa da `tempo.avanza_tempo`, l'unica operazione che fa passare il tempo: le risorse si rigenerano secondo le regole
+del contesto scelto (e, dal passo 6, le durate degli status scalano). Negli scontri il tempo passa a fine turno.
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import risorse, rules, tempo
+from ..auth import require_master
+from ..db import get_db
+from ..models import Character
+from ..serialize import maxes_of, resources_of, rules_input
+
+router = APIRouter(prefix="/api/tempo", tags=["tempo"], dependencies=[Depends(require_master)])
+
+MAX_SECONDI = 366 * 24 * 3600  # un anno di gioco in una volta sola è già molto
+
+
+class AvanzaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    char_ids: list[int] = Field(min_length=1, max_length=200)
+    secondi: int = Field(gt=0, le=MAX_SECONDI)
+    contesto_id: int
+
+
+def durata(secondi: int) -> str:
+    """«90 secondi» → «1 min 30 s»: solo per il registro."""
+    g, r = divmod(secondi, 86400)
+    h, r = divmod(r, 3600)
+    m, s = divmod(r, 60)
+    parti = [f"{g} g" if g else "", f"{h} h" if h else "", f"{m} min" if m else "", f"{s} s" if s else ""]
+    return " ".join(p for p in parti if p)
+
+
+@router.get("/contesti")
+def contesti(db: Session = Depends(get_db)):
+    """I contesti fra cui scegliere e la durata di un turno di scontro. Per ogni contesto, le regole di rigenerazione
+    che vi valgono: [{risorsa, formula, ogni_secondi}] (solo da leggere)."""
+    out = []
+    for c in risorse.contesti(db):
+        regole = [{"risorsa": d["codice"], "ogni_secondi": g["ogni"],
+                   "formula": rules.formula_text_of(g["formula"]) or "0"}
+                  for d in risorse.definizioni(db) for g in d["regen"] if g["contesto_id"] == c["id"]]
+        out.append({**c, "rigenerazioni": regole})
+    return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI}
+
+
+@router.post("/avanza")
+def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
+    """Fa passare `secondi` per i PG scelti, nel contesto scelto. Ogni PG riceve una riga nel registro del
+    combattimento se ha recuperato qualcosa. Ritorna, per ogni PG, quanto ha recuperato e le risorse di adesso."""
+    if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):
+        raise HTTPException(404, "Contesto non trovato.")
+    ids = list(dict.fromkeys(data.char_ids))
+    chars = {c.id: c for c in db.scalars(select(Character).where(Character.id.in_(ids))).unique()}
+    mancanti = [i for i in ids if i not in chars]
+    if mancanti:
+        raise HTTPException(404, f"Personaggio {mancanti[0]} non trovato.")
+    nome = next(c["nome"] for c in risorse.contesti(db) if c["id"] == data.contesto_id)
+    try:
+        esiti = tempo.avanza_tempo(db, [chars[i] for i in ids], data.secondi, data.contesto_id)
+    except tempo.TempoNonValido as e:
+        raise HTTPException(422, str(e)) from None
+    out = []
+    for e in esiti:
+        c = e["portatore"]
+        regen = {k: g for k, g in e["rigenerazione"].items() if g["gain"]}
+        if regen:
+            combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **(c.combat or {})}
+            rules.add_log(combat, f"Passano {durata(data.secondi)} ({nome}): "
+                          + ", ".join(f"{g['label']} +{rules.fmt_n(g['gain'])}" for g in regen.values()) + ".")
+            c.combat = combat
+        ri = rules_input(c)
+        out.append({"id": c.id, "name": c.name, "recuperato": {k: g["gain"] for k, g in regen.items()},
+                    "resources": resources_of(ri), "maxes": maxes_of(ri)})
+    db.commit()
+    return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out}

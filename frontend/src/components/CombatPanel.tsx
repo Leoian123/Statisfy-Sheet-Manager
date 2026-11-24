@@ -4,7 +4,7 @@
    e valori di combattimento. Barre, turno e posizione stanno nell'HUD; il registro è quello unico della plancia. */
 import { useState } from "react";
 import { api } from "../api/client";
-import type { Character, CombatActionType, Death, RulesConfig } from "../api/types";
+import type { Character, CombatActionType, Death } from "../api/types";
 import { n, plural } from "../lib/format";
 import { resourcesFor } from "../lib/resources";
 import { DerivedRow } from "./DerivedRow";
@@ -14,7 +14,6 @@ const COMBAT_KEYS = ["iniziativa", "attacchi", "precisione", "evasione", "critic
 
 interface Props {
   c: Character;
-  rules: RulesConfig | null;
   busy: boolean;
   amt: string;
   setAmt: (v: string) => void;
@@ -27,7 +26,7 @@ interface Props {
 
 type DeathMsg = { death: Death; from: { level: number; exp: number }; to: { level: number; exp: number }; respawn: string };
 
-export function CombatPanel({ c, rules, busy, amt, setAmt, apply, onDied, open, onToggle }: Props) {
+export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggle }: Props) {
   const [addOpen, setAddOpen] = useState(false);
   const [eff, setEff] = useState({ name: "", kind: "bad" as "good" | "bad", turns: "3", hpPerTurn: "", absorb: "" });
   const [deathOpen, setDeathOpen] = useState(false);
@@ -36,14 +35,16 @@ export function CombatPanel({ c, rules, busy, amt, setAmt, apply, onDied, open, 
   const [deathMsg, setDeathMsg] = useState<DeathMsg | null>(null);
 
   const r = c.resources;
-  const res = resourcesFor(c.derived);
-  const hasKi = res.some((x) => x.key === "ki");
-  const kiRegen = c.derived.find((d) => d.key === "kiCombat")?.value ?? 0;
+  const res = resourcesFor(c);
+  const spendable = res.filter((x) => !x.isHp);            // ogni risorsa posseduta tranne gli HP (che hanno Danno e Cura)
+  const perTurn = res.filter((x) => x.turno != null);      // quelle che a fine turno si rigenerano
   const amount = Math.floor(Number(amt));
   const amountOk = Number.isFinite(amount) && amount > 0;
   const effects = c.combat.effects;
   const cds = c.combat.cooldowns;
-  const action = (type: CombatActionType) => { if (amountOk) apply(() => api.combatAction(c.id, type, amount)); };
+  const action = (type: CombatActionType, risorsaId?: number) => {
+    if (amountOk) apply(() => api.combatAction(c.id, type, amount, risorsaId));
+  };
 
   async function addEffect() {
     const name = eff.name.trim();
@@ -100,15 +101,14 @@ export function CombatPanel({ c, rules, busy, amt, setAmt, apply, onDied, open, 
             <div className="lu-actions pg-actions">
               <button type="button" className="btn danger" disabled={busy || !amountOk} onClick={() => action("damage")}>Danno</button>
               <button type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("heal")}>Cura</button>
-              <button type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("spend_mp")}>Spendi MP</button>
-              <button type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("spend_sp")}>Spendi SP</button>
-              {hasKi && <button type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("spend_ki")}>Spendi KI</button>}
+              {spendable.map((x) => (
+                <button key={x.key} type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("spend", x.id)}>Spendi {x.short}</button>
+              ))}
             </div>
           </div>
           <p className="footnote">
-            Il danno consuma prima gli scudi. HP non si rigenerano in combattimento.
-            {rules && <> A fine turno: MP +{rules.regen.mp_pct}% e SP +{rules.regen.sp_pct}% del massimo{hasKi
-              ? <>, KI +{n(Math.round(kiRegen))} (VIT/30)</> : null}.</>}
+            Il danno consuma prima gli scudi.{res.some((x) => x.isHp && x.turno == null) && " HP non si rigenerano in combattimento."}
+            {perTurn.length > 0 && <> A fine turno: {perTurn.map((x) => `${x.short} +${n(x.turno ?? 0)}`).join(", ")}.</>}
           </p>
         </div>
 

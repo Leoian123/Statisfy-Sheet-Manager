@@ -2,7 +2,7 @@
 // Simula il server: qui (e solo qui) le regole sono replicate dal mockup per poter sviluppare senza backend.
 import type {
   Campaign, Character, CharacterSummary, Derived, DerivedFmt, Effect, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
-  Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, SlotKey, StatRow, User,
+  OwnedResource, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, SlotKey, StatRow, User,
 } from "./types";
 
 type Res = { status: number; data: unknown };
@@ -247,7 +247,6 @@ const powerRank = (lvl: number) => [...POWER_RANKS].reverse().find((r) => lvl >=
 const RULES: RulesConfig = {
   creation: { base: 10, bonus_points: 20, min: 1, name_min: 3, name_max: 15 },
   level: { auto_per_level: 1, free_per_level: 10, talent_every: 5 },
-  regen: { mp_pct: 15, sp_pct: 25 },
   sources: [
     { key: "iniziale", label: "Iniziale", help: "Valore di partenza della statistica" },
     { key: "creazione", label: "Creazione", help: "Punti bonus assegnati in creazione (20 da distribuire)" },
@@ -310,7 +309,7 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
-type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews">;
+type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse">;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
@@ -430,14 +429,34 @@ const kelvin: Stored = {
 };
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
-const RES_KEYS = ["hp", "mp", "sp", "ki"] as const;
-type ResKey = (typeof RES_KEYS)[number];
-/** Massimi delle risorse: hp, mp, sp e ki solo per chi ha la statistica KI (come serialize.maxes_of). */
-function maxesOf(c: RulesIn): Resources {
-  const d = Object.fromEntries(derivedFor(c).map((x) => [x.key, x.value]));
-  return asRes(Object.fromEntries(RES_KEYS.filter((k) => k in d).map((k) => [k, d[k]])));
+/* Catalogo delle risorse della modalità dimostrativa. Nel programma vero sta nel database (backend/app/risorse.py) e
+   il Master può aggiungerne: qui è un elenco di dati di prova, letto come lo leggerebbe il server. Una risorsa è
+   posseduta se la scheda ne ha il massimo fra le derivate; `turno` = quanto recupera a fine turno di scontro. */
+interface MockRisorsa {
+  id: number; code: string; codice: string; name: string; colore: string; di_sistema: boolean;
+  turno?: (max: number, d: Record<string, number>) => number;
 }
-/** Applica `fn` a ogni risorsa presente (hp, mp, sp e l'eventuale ki). */
+const MOCK_RISORSE: MockRisorsa[] = [
+  { id: 1, code: "hp", codice: "HP", name: "Vita", colore: "var(--hp)", di_sistema: true },
+  { id: 2, code: "mp", codice: "MP", name: "Mana", colore: "var(--mp)", di_sistema: true, turno: (max) => (max * 15) / 100 },
+  { id: 3, code: "sp", codice: "SP", name: "Stamina", colore: "var(--sp)", di_sistema: true, turno: (max) => (max * 25) / 100 },
+  { id: 4, code: "ki", codice: "KI", name: "KI", colore: "var(--ki)", di_sistema: false, turno: (_max, d) => d.kiCombat ?? 0 },
+];
+type ResKey = string;
+const derivedMap = (c: RulesIn) => Object.fromEntries(derivedFor(c).map((x) => [x.key, x.value]));
+/** Le risorse che la scheda possiede, dal catalogo (come risorse.pubbliche del server). */
+function risorseOf(c: RulesIn & { resources?: Resources }): OwnedResource[] {
+  const d = derivedMap(c);
+  return MOCK_RISORSE.filter((r) => r.code in d).map((r) => ({
+    id: r.id, code: r.code, codice: r.codice, name: r.name, colore: r.colore, di_sistema: r.di_sistema,
+    value: c.resources?.[r.code] ?? d[r.code], max: d[r.code], turno: r.turno ? Math.round(r.turno(d[r.code], d)) : null,
+  }));
+}
+/** Massimi delle risorse possedute: {chiave: massimo} (come serialize.maxes_of). */
+function maxesOf(c: RulesIn): Resources {
+  return asRes(Object.fromEntries(risorseOf(c).map((r) => [r.code, r.max])));
+}
+/** Applica `fn` a ogni risorsa presente. */
 const asRes = (o: Record<string, number>) => o as unknown as Resources;
 const mapRes = (r: Resources, fn: (v: number, k: ResKey) => number) =>
   asRes(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, fn(v, k as ResKey)])));
@@ -573,6 +592,7 @@ function full(c: Stored): Character {
   return {
     ...clone(c), stats,
     inventory: c.inventory.map((it) => ({ ...clone(it), unmet: unmetOf(c, it, t) })),
+    risorse: risorseOf(c),
     equipped: eqMap(c.inventory), item_previews: previews(c),
     derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),
@@ -747,9 +767,10 @@ export async function handle(method: string, path: string, body: unknown, token:
       const mx = maxesOf(c);
       if (b.resources) {
         const r = b.resources as Partial<Character["resources"]>;
-        if (r.ki != null && mx.ki == null) return err(422, "KI: il personaggio non ha la statistica KI.");
-        for (const k of RES_KEYS) {
-          if (r[k] != null && mx[k] != null) c.resources[k] = Math.max(0, Math.min(mx[k]!, Math.round(Number(r[k]))));
+        const estranea = Object.keys(r).find((k) => r[k] != null && mx[k] == null);
+        if (estranea) return err(422, `${estranea.toUpperCase()}: il personaggio non possiede questa risorsa.`);
+        for (const k of Object.keys(mx)) {
+          if (r[k] != null) c.resources[k] = Math.max(0, Math.min(mx[k]!, Math.round(Number(r[k]))));
         }
       }
       clampRes(c);
@@ -813,37 +834,34 @@ export async function handle(method: string, path: string, body: unknown, token:
       } else if (b.type === "heal") {
         const max = dmax(c, "hp"); const g = Math.max(0, Math.min(amt, max - r.hp));
         r.hp = Math.min(max, r.hp + amt); log(c, `Cura: +${nf(g)} HP. HP ${nf(r.hp)}.`);
-      } else if (b.type === "spend_mp" || b.type === "spend_sp" || b.type === "spend_ki") {
-        const k = String(b.type).slice(6) as "mp" | "sp" | "ki"; const L = k.toUpperCase();
-        const max = maxesOf(c)[k];
-        if (max == null) return err(422, `${c.name} non ha la statistica ${L}.`);
+      } else if (b.type === "spend" || b.type === "restore") {
+        // spendi / ripristina una risorsa posseduta, indicata con il suo id del catalogo
+        const def = MOCK_RISORSE.find((x) => x.id === Number(b.risorsa_id));
+        if (!def) return err(422, "Indica la risorsa (risorsa_id).");
+        const sua = risorseOf(c).find((x) => x.id === def.id);
+        if (!sua) return err(422, `${c.name} non possiede la risorsa ${def.codice}.`);
+        const k = sua.code, L = sua.codice, max = sua.max;
         const cur = r[k] ?? max;
-        if (cur < amt) return err(422, `${L} insufficienti: servono ${nf(amt)}, disponibili ${nf(cur)}.`);
-        r[k] = cur - amt; log(c, `Spesi ${nf(amt)} ${L}. ${L} ${nf(cur - amt)}.`);
-      } else if (b.type === "restore_mp" || b.type === "restore_sp" || b.type === "restore_ki") {
-        const k = String(b.type).slice(8) as "mp" | "sp" | "ki";
-        const max = maxesOf(c)[k];
-        if (max == null) return err(422, `${c.name} non ha la statistica ${k.toUpperCase()}.`);
-        const cur = r[k] ?? max;
-        r[k] = Math.max(cur, Math.min(max, cur + amt));
+        if (b.type === "restore") r[k] = Math.max(cur, Math.min(max, cur + amt));
+        else {
+          if (cur < amt) return err(422, `${L} insufficienti: servono ${nf(amt)}, disponibili ${nf(cur)}.`);
+          r[k] = cur - amt; log(c, `Spesi ${nf(amt)} ${L}. ${L} ${nf(cur - amt)}.`);
+        }
       } else return err(422, "Azione sconosciuta.");
       return ok(full(c));
     }
     if (sub === "/combat/end-turn" && method === "POST") {
       const r = c.resources;
-      const mpMax = dmax(c, "mp"), spMax = dmax(c, "sp"), hpMax = dmax(c, "hp");
-      const mpG = Math.max(0, Math.min(mpMax - r.mp, Math.round((mpMax * RULES.regen.mp_pct) / 100)));
-      const spG = Math.max(0, Math.min(spMax - r.sp, Math.round((spMax * RULES.regen.sp_pct) / 100)));
-      r.mp += mpG; r.sp += spG;
-      let line = `Fine turno: MP +${nf(mpG)}, SP +${nf(spG)}`;
-      const kiMax = maxesOf(c).ki;
-      if (kiMax != null) {  // KI: VIT/30 a turno (derivata kiCombat), entro il massimo
-        const regen = derivedFor(c).find((x) => x.key === "kiCombat")?.value ?? 0;
-        const cur = r.ki ?? kiMax;
-        const kiG = Math.max(0, Math.min(kiMax - cur, Math.round(regen)));
-        r.ki = cur + kiG; line += `, KI +${nf(kiG)}`;
+      const hpMax = dmax(c, "hp");
+      // Ogni risorsa posseduta che a fine turno si rigenera recupera la sua quota, entro il massimo
+      const parts: string[] = [];
+      for (const x of risorseOf(c)) {
+        if (x.turno == null) continue;
+        const cur = r[x.code] ?? x.max;
+        const g = Math.max(0, Math.min(x.max - cur, x.turno));
+        r[x.code] = cur + g; parts.push(`${x.codice} +${nf(g)}`);
       }
-      log(c, `${line}.`);
+      log(c, `Fine turno${parts.length ? `: ${parts.join(", ")}` : ""}.`);
       for (const e of c.combat.effects) {
         const h = Number(e.hpPerTurn) || 0;
         if (h) { r.hp = Math.max(0, Math.min(hpMax, r.hp + h)); log(c, `${e.name}: ${h > 0 ? "+" : "−"}${nf(Math.abs(h))} HP.`); }
@@ -964,6 +982,9 @@ export async function handle(method: string, path: string, body: unknown, token:
     return err(403, "Area riservata al Master.");
   }
   // La sezione PNG compone i preset YAML con il motore del server (app/png): qui non c'è una copia del motore.
+  if (path.startsWith("/tempo")) return err(isMaster ? 503 : 403, isMaster
+    ? "Il tempo fuori dagli scontri usa le regole di rigenerazione salvate sul server: in modalità finta non è disponibile. Avvia il backend."
+    : "Solo il Master.");
   if (path.startsWith("/legami")) return err(503, "La mappa dei legami vive sul server (chi vede cosa lo decide lui): in modalità finta non è disponibile. Avvia il backend.");
   if (path.startsWith("/png")) return err(503, "La sezione PNG usa i preset e il motore del server: in modalità finta non è disponibile. Avvia il backend.");
   if (path === "/campaign" && method === "GET") return ok(db.campaign);

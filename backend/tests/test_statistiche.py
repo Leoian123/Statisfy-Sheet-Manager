@@ -10,7 +10,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app import catalogo, config, rules, statistiche
 from app.db import SessionLocal, engine
 from app.models import Character, PgStatistica, Statistica, Voce, VoceAlias, VoceFlag
-from conftest import pre_alembic
+from conftest import con_risorse, pre_alembic, senza_id_risorse
 from migrations.runner import _config, prepara, verifica
 
 FORMA = {"code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "note", "oggetti", "total"}
@@ -64,12 +64,14 @@ def test_revision_moves_json_stats_of_a_pre_alembic_db(client, master):
         assert all(s.voce.tipo == "statistica" and s.voce.stato == "definita" for s in cat.values())
         assert cat["LCK"].voce.nome == "Fortuna" and cat["VIT"].voce.nome_norm == catalogo.norm("Vitalità") == "vitalita"
         # flag: Fortuna su LCK; la Fede non ce l'ha nessuno
-        assert db.execute(select(VoceFlag.voce_id, VoceFlag.flag)).all() == [(cat["LCK"].voce_id, "fortuna")]
+        assert db.execute(select(VoceFlag.voce_id, VoceFlag.flag).where(VoceFlag.flag.in_(("fortuna", "fede")))).all() \
+            == [(cat["LCK"].voce_id, "fortuna")]
         assert db.scalar(select(func.count()).select_from(PgStatistica)) == sum(len(v) for v in vecchie.values())
-        assert db.scalar(select(func.count()).select_from(VoceAlias)) == 0
+        assert db.scalar(select(func.count()).select_from(VoceAlias).join(Voce, Voce.id == VoceAlias.voce_id)
+                         .where(Voce.tipo == "statistica")) == 0
     # per ogni PG l'uscita delle API è quella di prima, e il JSON vecchio è rimasto dov'era
     for i, c in prima.items():
-        assert get(client, master, i) == c
+        assert senza_id_risorse(get(client, master, i)) == senza_id_risorse(c)
     with engine.connect() as c:
         assert dict(c.execute(select(chars.c.name, chars.c.stats)).all()) == vecchie
 
@@ -118,7 +120,8 @@ def test_revision_on_an_empty_db_creates_the_four_system_stats(tmp_path):
     eng = create_engine(url)
     with eng.connect() as c:
         st = Table("statistica", MetaData(), autoload_with=c)
-        assert sorted(c.execute(select(st.c.codice, st.c.di_sistema)).all()) == sorted((k, True) for k in rules.BASE_STATS)
+        assert sorted(c.execute(select(st.c.codice, st.c.di_sistema).where(st.c.di_sistema)).all()) \
+            == sorted((k, True) for k in rules.BASE_STATS)
     eng.dispose()
 
 
@@ -335,7 +338,7 @@ def test_explain_output_is_unchanged(client, master):
     assert (c["hp"]["explain"], c["evasione"]["explain"]) == ("100 + 505×15", "740 / 20")
     # una statistica emergente con il codice di una parola della formula non la tocca
     rows = [{"code": "VIT", "iniziale": 20}, {"code": "HP", "iniziale": 999}, {"code": "KI", "iniziale": 5}]
-    by = {d["key"]: d for d in rules.derived({"stats": rows})}
+    by = {d["key"]: d for d in rules.derived(con_risorse({"stats": rows}))}
     assert by["regen"]["explain"] == "20 / 10 HP/min" and by["ki"]["explain"] == "100 + 5×8"
 
 

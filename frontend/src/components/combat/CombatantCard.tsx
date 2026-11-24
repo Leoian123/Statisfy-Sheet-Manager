@@ -1,7 +1,7 @@
 /* Scheda compatta di un combattente: vita (con scudo), risorse, status (dettagli al passaggio del mouse),
    ciò che mantiene, posizione. Selezionabile come bersaglio; il Master può correggerne i valori. */
 import { useState } from "react";
-import type { ActiveStatus, Combatant } from "../../api/scontri";
+import { combatantResources, type ActiveStatus, type Combatant } from "../../api/scontri";
 
 export const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
@@ -62,20 +62,14 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
         <div className="bar-track"><div className="cb-fill hp" style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></div>
         <span className="mono xs">{ni(c.hp)}{sh ? <span className="cb-sh"> +{ni(sh)}</span> : null}</span>
       </div>
-      {showRes && c.mp_max > 0 && (
-        <div className="cb-res" title={`Mana ${ni(c.mp)} / ${ni(c.mp_max)}`}>
-          <span className="cb-res-l">MP</span>
-          <div className="bar-track"><div className="cb-fill mp" style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></div>
-          <span className="mono xs">{ni(c.mp)}</span>
+      {/* Una barra per ogni altra risorsa che possiede (MP, SP, KI…): nome e colore dalla definizione */}
+      {showRes && combatantResources(c).filter((r) => r.codice !== "HP" && r.max > 0).map((r) => (
+        <div className="cb-res" key={r.codice} title={`${r.nome} ${ni(r.cur)} / ${ni(r.max)}`}>
+          <span className="cb-res-l">{r.codice}</span>
+          <div className="bar-track"><div className="cb-fill" style={{ width: `${pct(r.cur, r.max)}%`, background: r.colore }} /></div>
+          <span className="mono xs">{ni(r.cur)}</span>
         </div>
-      )}
-      {showRes && c.sp_max > 0 && (
-        <div className="cb-res" title={`Stamina ${ni(c.sp)} / ${ni(c.sp_max)}`}>
-          <span className="cb-res-l">SP</span>
-          <div className="bar-track"><div className="cb-fill sp" style={{ width: `${pct(c.sp, c.sp_max)}%` }} /></div>
-          <span className="mono xs">{ni(c.sp)}</span>
-        </div>
-      )}
+      ))}
       {(c.status.length > 0 || c.mantenuti.length > 0) && (
         <div className="cb-sts">
           {c.status.filter((s) => !s.mod?.scudo).map((s, i) => <StatusChip key={`${s.nome}-${i}`} s={s} />)}
