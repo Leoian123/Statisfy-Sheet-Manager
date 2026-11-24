@@ -86,14 +86,21 @@ def test_master_edits_lists(client, master):
         "quests": [{"name": "Wyrm", "progress": "3/3", "reward": "Uovo", "rarity": ""}],
         "reputation": [{"scope": "PNG", "target": "Marta", "value": -4, "range": 10, "label": "Sospetto"}],
     }
+    before = get(client, master, kid)
+    kept = {k: {it.get("id") for it in v} for k, v in body.items()}
+    body["rimossi"] = {k: [x["id"] for x in before[k] if x["id"] not in kept[k]] for k in kept
+                       if any(x["id"] not in kept[k] for x in before[k])}
     r = patch(client, master, kid, body)
     assert r.status_code == 200, r.text
     c = r.json()
     for k, v in body.items():
+        if k == "rimossi":
+            continue
+        assert all(it.get("id") for it in c[k]), k  # ogni elemento ha un id (D35)
         if k == "inventory":  # l'inventario torna normalizzato (campi di default aggiunti): confronto sui campi inviati
             assert [{f: it[f] for f in sent} for it, sent in zip(c[k], v)] == v, k
         else:
-            assert c[k] == v, k
+            assert [{f: x for f, x in it.items() if f != "id"} for it in c[k]] == v, k
     # campi dell'oggetto (slot, id) conservati
     assert get(client, master, kid)["inventory"][0]["slot"] == "testa"
 
@@ -131,3 +138,99 @@ def test_player_read_only_on_master_fields(client, p1):
         assert r.status_code == 403, body
     assert patch(client, p1, kid, {"classe": "Mago"}).status_code == 422
     assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 422
+
+
+# ---- Passo 0b (D35): ogni elemento delle liste ha un id stabile e il PATCH lo conserva ----
+
+from app import rules  # noqa: E402
+from app.db import SessionLocal  # noqa: E402
+from app.models import Character  # noqa: E402
+from app.seed import migrate  # noqa: E402
+
+
+def test_every_list_element_has_an_id(client, master):
+    for ch in client.get("/api/characters", headers=master).json():
+        c = get(client, master, ch["id"])
+        for f in rules.LIST_FIELDS:
+            assert all(it.get("id") for it in c[f]), (c["name"], f)
+            assert len({it["id"] for it in c[f]}) == len(c[f]), (c["name"], f)
+
+
+def test_editing_one_element_keeps_every_id(client, master):
+    kid = kelvin_id(client, master)
+    c = get(client, master, kid)
+    before = {f: [it["id"] for it in c[f]] for f in ("titles", "inventory")}
+    titles = c["titles"]
+    titles[0] = {**titles[0], "rarity": "Epico"}
+    inv = c["inventory"]
+    inv[1] = {**inv[1], "weight": 9}
+    r = patch(client, master, kid, {"titles": titles, "inventory": inv})
+    assert r.status_code == 200, r.text
+    after = r.json()
+    assert {f: [it["id"] for it in after[f]] for f in before} == before
+    assert after["equipped"] == c["equipped"]  # gli oggetti indossati restano indossati
+
+
+def test_new_element_gets_an_id_and_others_stay(client, master):
+    kid = kelvin_id(client, master)
+    c = get(client, master, kid)
+    old = [t["id"] for t in c["titles"]]
+    r = patch(client, master, kid, {"titles": c["titles"] + [{"name": "Nuovo", "rarity": "Raro", "bonus": {}}]})
+    assert r.status_code == 200, r.text
+    ids = [t["id"] for t in r.json()["titles"]]
+    assert ids[:-1] == old and ids[-1] and ids[-1] not in old
+    # lo stesso elemento rimandato con il suo id resta quello
+    again = patch(client, master, kid, {"titles": r.json()["titles"]}).json()
+    assert [t["id"] for t in again["titles"]] == ids
+
+
+def test_removal_is_explicit(client, master):
+    kid = kelvin_id(client, master)
+    c = get(client, master, kid)
+    first, rest = c["titles"][0], c["titles"][1:]
+    r = patch(client, master, kid, {"titles": rest})
+    assert r.status_code == 422 and first["name"] in r.json()["detail"] and "rimossi" in r.json()["detail"]
+    r = patch(client, master, kid, {"titles": rest, "rimossi": {"titles": [first["id"]]}})
+    assert r.status_code == 200, r.text
+    assert [t["id"] for t in r.json()["titles"]] == [t["id"] for t in rest]
+
+
+def test_list_ids_are_checked(client, master):
+    kid = kelvin_id(client, master)
+    c = get(client, master, kid)
+    t = c["titles"]
+    cases = [
+        {"titles": t + [{"id": "el-inventato", "name": "X", "rarity": "Raro"}]},  # id sconosciuto
+        {"titles": t + [dict(t[0])]},                                              # stesso id due volte
+        {"titles": t, "rimossi": {"titles": ["el-nessuno"]}},                     # rimosso che non c'è
+        {"titles": t, "rimossi": {"titles": [t[0]["id"]]}},                       # inviato e rimosso
+        {"rimossi": {"titles": [t[0]["id"]]}},                                    # lista non inviata
+        {"titles": t, "rimossi": {"stats": ["x"]}},                               # campo non lista
+    ]
+    for body in cases:
+        assert patch(client, master, kid, body).status_code == 422, body
+    assert [x["id"] for x in get(client, master, kid)["titles"]] == [x["id"] for x in t]
+
+
+def test_player_cannot_remove(client, p1):
+    kid = kelvin_id(client, p1)
+    c = get(client, p1, kid)
+    assert patch(client, p1, kid, {"rimossi": {"titles": [c["titles"][0]["id"]]}}).status_code == 403
+
+
+def test_ids_assigned_on_every_save_and_by_migration(client):
+    with SessionLocal() as db:
+        c = db.query(Character).filter_by(name="Kelvin").one()
+        c.titles = [*c.titles, {"name": "Scritto da un altro percorso", "rarity": "Raro", "bonus": {}}]
+        db.commit()
+        db.refresh(c)
+        assert c.titles[-1]["id"].startswith("el-")
+        # un DB vecchio, senza id: la migrazione li assegna e la seconda volta non cambia nulla
+        from sqlalchemy import update
+        db.execute(update(Character).where(Character.id == c.id).values(skills=[{"name": "Vecchia", "lvl": 1}]))
+        db.commit()
+        db.expire_all()
+        assert "id" not in db.get(Character, c.id).skills[0]
+        assert migrate(db) >= 1
+        assert db.get(Character, c.id).skills[0]["id"].startswith("el-")
+        assert migrate(db) == 0

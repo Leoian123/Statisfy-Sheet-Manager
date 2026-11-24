@@ -109,7 +109,7 @@ class CombatPatch(BaseModel):
 PLAYER_FIELDS = {"resources", "combat"}
 MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip",
                  "magia", "titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests",
-                 "reputation"}
+                 "reputation", "rimossi"}
 LOCKED_FIELDS = {"name", "classe", "id", "owner_id"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
@@ -117,6 +117,7 @@ LOCKED_FIELDS = {"name", "classe", "id", "owner_id"}
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
+ListField = Literal["titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -248,6 +249,8 @@ class CharacterPatch(BaseModel):
     curses: list[CurseIn] | None = None
     quests: list[QuestIn] | None = None
     reputation: list[ReputationIn] | None = None
+    # Id degli elementi da togliere da una lista inviata (D35): una lista più corta senza «rimossi» è rifiutata
+    rimossi: dict[ListField, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
 
 
 SlotKey = Literal["testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cintura", "gambe", "piedi",

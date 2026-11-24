@@ -1,7 +1,8 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, event
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+from sqlalchemy.orm.attributes import flag_modified
 
 from .db import Base
 
@@ -314,3 +315,15 @@ class LegamiImpostazioni(Base):
     vis_giocatori: Mapped[str] = mapped_column(String(10), default="nessuno")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
+
+
+@event.listens_for(Session, "before_flush")
+def _list_ids(session: Session, _ctx, _instances) -> None:
+    """Punto unico: prima di ogni salvataggio, ogni elemento delle liste di una scheda ha un id stabile
+    (chiunque le abbia scritte: Master, Forgia, level up, evoluzioni). Vedi rules.LIST_FIELDS."""
+    from . import rules  # import locale: rules non dipende dai modelli
+    for obj in list(session.new) + list(session.dirty):
+        if isinstance(obj, Character):
+            for f in rules.LIST_FIELDS:
+                if rules.ensure_list_ids(f, getattr(obj, f) or []):
+                    flag_modified(obj, f)

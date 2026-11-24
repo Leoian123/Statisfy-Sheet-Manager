@@ -594,6 +594,8 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 15. **Il tipo di abilità (incantesimo, miracolo, skill…) sta nella scheda comune della voce**, così il controllo "niente due incantesimi con lo stesso nome" può guardare anche il tipo (D34).
 16. **Le specializzazioni usano la stessa tabella dei modificatori di titoli e status**, con un collegamento alla specializzazione invece che a una voce del catalogo (D33).
 17. **Ogni elemento delle liste di una scheda ha un id stabile** anche prima di diventare un'entità, così il PATCH del Master non lo perde (D35).
+18. **Gli id li assegna sempre il server, in un punto unico prima di ogni salvataggio**, chiunque abbia scritto la lista (Master, Forgia, level up, evoluzioni). Un elemento nuovo si manda senza id; un id inventato da chi chiama viene rifiutato, così non si confonde mai un elemento nuovo con uno esistente.
+19. **I DB esistenti ricevono gli id all'avvio**, con la stessa migrazione dei dati che già dava gli id all'inventario. Si aggiunge solo il campo id: nessun altro dato cambia.
 
 ---
 

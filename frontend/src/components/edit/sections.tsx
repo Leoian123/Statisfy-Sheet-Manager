@@ -350,6 +350,14 @@ function mergeSubset(all: Item[], edited: Item[], match: (it: Item) => boolean):
   return [...out, ...queue];
 }
 
+/** Corpo del PATCH di una lista: gli elementi conservano il loro id; quelli tolti vanno in `rimossi` (il server
+    rifiuta una lista più corta senza di loro). */
+function listPatch(field: ListKey, before: Item[], after: Item[]): Record<string, unknown> {
+  const kept = new Set(after.map((it) => it.id).filter(Boolean));
+  const gone = before.map((it) => it.id).filter((id) => id && !kept.has(id));
+  return { [field]: after, ...(gone.length ? { rimossi: { [field]: gone } } : {}) };
+}
+
 export function ListSectionEditor({ field, what, subset, ...p }: Props & { field: ListKey; what: string; subset?: ListSubset }) {
   const base = listDefs(p.c)[field];
   const def: ListDef = subset
@@ -359,7 +367,7 @@ export function ListSectionEditor({ field, what, subset, ...p }: Props & { field
   return (
     <SectionForm<Item[]> {...p} what={what}
       init={(c) => clone((c[field] as Item[]).filter((it) => !subset || subset.match(it)))}
-      toPatch={(d) => ({ [field]: subset ? mergeSubset(all, d, subset.match) : d })}>
+      toPatch={(d) => listPatch(field, all, subset ? mergeSubset(all, d, subset.match) : d)}>
       {(d, set) => <ListEditor items={d} onChange={set} def={withMech(def, field, d, set)} />}
     </SectionForm>
   );

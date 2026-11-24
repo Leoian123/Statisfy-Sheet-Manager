@@ -225,13 +225,13 @@ def test_api_requirements_and_permissions(client, master, p1, p2):
     kid = kelvin_id(client, master)
     url = f"/api/characters/{kid}/equipment"
     c = client.get(f"/api/characters/{kid}", headers=master).json()
-    inv = c["inventory"] + [{"id": "it-ascia", "name": "Ascia del Titano", "rarity": "Leggendario", "type": "Arma",
+    inv = c["inventory"] + [{"name": "Ascia del Titano", "rarity": "Leggendario", "type": "Arma",
                              "equip_type": "dueMani", "req": {"level": 120, "STR": 400}, "weight": 12, "qty": 1}]
     r = client.patch(f"/api/characters/{kid}", json={"inventory": inv}, headers=master)
     assert r.status_code == 200, r.text
-    ascia = next(i for i in r.json()["inventory"] if i["id"] == "it-ascia")
+    ascia = next(i for i in r.json()["inventory"] if i["name"] == "Ascia del Titano")  # id assegnato dal server
     assert ascia["unmet"] == ["Livello 120", "STR 400"]
-    r = client.post(f"{url}/equip", json={"item_id": "it-ascia"}, headers=p1)
+    r = client.post(f"{url}/equip", json={"item_id": ascia["id"]}, headers=p1)
     assert r.status_code == 422
     assert r.json()["detail"] == ("Impossibile equipaggiare Ascia del Titano: requisiti non soddisfatti "
                                   "(Livello 120, STR 400).")

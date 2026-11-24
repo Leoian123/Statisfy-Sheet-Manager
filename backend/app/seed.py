@@ -350,7 +350,8 @@ def seed(db: Session) -> None:
 def migrate(db: Session) -> int:
     """Compatibilità con i DB creati prima dell'inventario MMORPG: dà un id a ogni oggetto e porta il vecchio
     campo testuale `stats` in `stats_text` (gli oggetti restano nella borsa, i valori manuali di equip e
-    item_bonus restano invariati). I PG con la statistica KI senza `resources.ki` partono dal KI massimo.
+    item_bonus restano invariati). Ogni elemento delle liste della scheda riceve un id stabile.
+    I PG con la statistica KI senza `resources.ki` partono dal KI massimo.
     Ritorna il numero di personaggi aggiornati."""
     changed = 0
     for c in db.scalars(select(Character)).unique():
@@ -363,6 +364,10 @@ def migrate(db: Session) -> int:
             c.inventory = inv
             flag_modified(c, "inventory")
             touched = True
+        for f in rules.LIST_FIELDS:  # id stabile per ogni elemento delle liste (passo 0b)
+            if f != "inventory" and rules.ensure_list_ids(f, getattr(c, f) or []):
+                flag_modified(c, f)
+                touched = True
         if any(r.get("code") == "KI" for r in (c.stats or [])) and "ki" not in (c.resources or {}):
             c.resources = {**(c.resources or {}), "ki": maxes(c)["ki"]}
             flag_modified(c, "resources")

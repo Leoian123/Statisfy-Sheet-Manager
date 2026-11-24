@@ -8,9 +8,12 @@ TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 
 def set_grade(client, master, char_id, name, lvl, field="active_skills", **extra):
     c = client.get(f"/api/characters/{char_id}", headers=master).json()
+    old = next((x for x in c[field] if x["name"] == name), None)
     items = [x for x in c[field] if x["name"] != name]
     items.append({"name": name, "effect": "", "lvl": lvl, "pct": 0, "cost": "", "cd": 0, **extra} if field == "active_skills"
                  else {"name": name, "lvl": lvl, "pct": 0, "type": "Arcana", **extra})
+    if old:  # stesso elemento: conserva il suo id (D35)
+        items[-1]["id"] = old["id"]
     r = client.patch(f"/api/characters/{char_id}", json={field: items}, headers=master)
     assert r.status_code == 200, r.text
     return r.json()

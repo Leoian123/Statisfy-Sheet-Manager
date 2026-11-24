@@ -153,8 +153,14 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   risorse al massimo, active_skills = abilità di classe, inventory = equipaggiamento di classe (Comune) + "Corone d'Oro" ×20
   (gli oggetti di classe con requisiti soddisfatti vengono indossati subito),
   posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
-- `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare; le liste
-  si sostituiscono per intero. Tutto viene validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
+- `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
+  validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
+  - **Id degli elementi delle liste** (`titles, skills, active_skills, talents, inventory, pets, curses, quests, reputation`):
+    ogni elemento ha un `id` stabile (`it-…` nell'inventario, `el-…` altrove), assegnato dal server al primo salvataggio.
+    Una lista inviata contiene gli elementi esistenti **con il loro id** (lo conservano) e quelli nuovi **senza id**.
+    Togliere un elemento è esplicito: `rimossi: {"titles": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
+    dalla lista senza essere in `rimossi`, se un id è sconosciuto o ripetuto, se un id è sia inviato sia rimosso, o se
+    `rimossi` indica una lista non inviata.
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `corone`, `scellini`, `stats`,
     `item_bonus`, `equip`, `magia` e le liste `titles, skills, active_skills, talents, inventory, pets, curses, quests, reputation`.

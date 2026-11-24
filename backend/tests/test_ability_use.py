@@ -107,7 +107,8 @@ def test_miracle_scales_with_faith_and_favor(client, master):
     assert r.status_code == 200, r.text
     p = prev()
     assert any("= 225" in s and "Solaria" in s for s in p["passi"]), p["passi"]  # 100 × 1,5 Fede × 1,5 favore (+2 gradi)
+    rep = r.json()["reputation"]  # con gli id assegnati dal server (D35)
     rep[-1] = {**rep[-1], "label": "Rinnegato", "value": -2}
-    client.patch("/api/characters/1", json={"reputation": rep}, headers=master)
+    assert client.patch("/api/characters/1", json={"reputation": rep}, headers=master).status_code == 200
     p = prev()
     assert any("= 0" in s for s in p["passi"]), p["passi"]  # due o più gradi sotto: il miracolo non avviene

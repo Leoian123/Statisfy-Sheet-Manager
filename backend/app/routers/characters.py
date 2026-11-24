@@ -145,6 +145,39 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
+LIST_LABELS = {"titles": "Titoli", "skills": "Skill", "active_skills": "Skill attive", "talents": "Talenti",
+               "inventory": "Inventario", "pets": "Famigli", "curses": "Maledizioni", "quests": "Missioni",
+               "reputation": "Reputazione"}
+
+
+def merge_list(field: str, old: list, new: list[dict], removed: list[str]) -> list[dict]:
+    """Lista inviata dal Master (D35): gli elementi esistenti si riconoscono dall'id e lo conservano, quelli senza id
+    sono nuovi (l'id lo assegna il salvataggio). Togliere un elemento è esplicito: il suo id va in «rimossi»."""
+    label = LIST_LABELS[field]
+    old_ids = {x["id"]: x for x in old or [] if isinstance(x, dict) and x.get("id")}
+    seen: set[str] = set()
+    for it in new:
+        i = it.get("id")
+        if not i:
+            continue
+        if i not in old_ids:
+            raise HTTPException(422, f"{label}: elemento sconosciuto ({i}). Gli elementi nuovi si inviano senza id.")
+        if i in seen:
+            raise HTTPException(422, f"{label}: l'elemento {i} compare due volte.")
+        seen.add(i)
+    rem = set(removed or [])
+    if rem - set(old_ids):
+        raise HTTPException(422, f"{label}: «rimossi» contiene id che non ci sono: {', '.join(sorted(rem - set(old_ids)))}.")
+    if rem & seen:
+        raise HTTPException(422, f"{label}: un elemento non può essere sia inviato sia rimosso.")
+    missing = [i for i in old_ids if i not in seen and i not in rem]
+    if missing:
+        names = ", ".join(str(old_ids[i].get("name") or old_ids[i].get("target") or i) for i in missing[:5])
+        raise HTTPException(422, f"{label}: mancano {len(missing)} elementi ({names}). "
+                                 "Per toglierli indicali in «rimossi».")
+    return new
+
+
 @router.patch("/{char_id}")
 def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
@@ -158,6 +191,13 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
             raise HTTPException(403, f"Solo il Master può modificare: {', '.join(denied)}.")
     data = validate(CharacterPatch, body)
     fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
+    removed = fields.pop("rimossi", None) or {}
+    for f in removed:
+        if f not in fields:
+            raise HTTPException(422, f"«rimossi» indica {LIST_LABELS[f]}, ma la lista non è stata inviata.")
+    for f in rules.LIST_FIELDS:
+        if f in fields:
+            fields[f] = merge_list(f, getattr(c, f) or [], fields[f], removed.get(f, []))
     combat_patch = fields.pop("combat", None)
     if combat_patch is not None and combat_patch["position"] not in rules.POSITIONS:
         raise HTTPException(422, f"Posizione non valida: {combat_patch['position']}.")

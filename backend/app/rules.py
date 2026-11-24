@@ -461,6 +461,25 @@ def new_item_id() -> str:
     return f"it-{uuid.uuid4().hex[:10]}"
 
 
+# Liste della scheda i cui elementi hanno un id stabile (D35, passo 0b): il PATCH del Master li conserva.
+LIST_FIELDS = ("titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation")
+
+
+def ensure_list_ids(field: str, items: list) -> bool:
+    """Dà un id agli elementi che non ce l'hanno (o con id duplicato). True se ha cambiato qualcosa.
+    L'inventario usa gli id «it-…» di sempre, le altre liste «el-…»."""
+    seen: set[str] = set()
+    changed = False
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        if not it.get("id") or it["id"] in seen:
+            it["id"] = new_item_id() if field == "inventory" else f"el-{uuid.uuid4().hex[:10]}"
+            changed = True
+        seen.add(it["id"])
+    return changed
+
+
 def ensure_item_ids(inv: list[dict]) -> bool:
     """Assegna un id agli oggetti che non ce l'hanno (o con id duplicato). True se ha cambiato qualcosa."""
     seen: set[str] = set()

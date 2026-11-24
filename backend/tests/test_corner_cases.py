@@ -158,8 +158,11 @@ def test_master_patch_lists_edge_cases(client, master):
     assert client.patch(url, headers=master, json={"stats": neg}).status_code == 422          # totale negativo
     assert client.patch(url, headers=master, json={"titles": [{"name": "", "rarity": "Raro"}]}).status_code == 422
     assert client.patch(url, headers=master, json={"titles": [{"name": "T", "rarity": "Inventata"}]}).status_code == 422
-    # liste vuote ammesse
-    r = client.patch(url, headers=master, json={"titles": [], "pets": [], "curses": []})
+    # liste vuote ammesse, togliendo esplicitamente gli elementi (D35)
+    ids = lambda f: [x["id"] for x in c[f]]  # noqa: E731
+    assert client.patch(url, headers=master, json={"titles": []}).status_code == 422
+    r = client.patch(url, headers=master, json={"titles": [], "pets": [], "curses": [],
+                                                 "rimossi": {f: ids(f) for f in ("titles", "pets", "curses") if c[f]}})
     assert r.status_code == 200 and r.json()["titles"] == []
 
 
