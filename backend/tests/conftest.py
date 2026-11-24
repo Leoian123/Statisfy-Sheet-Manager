@@ -64,7 +64,7 @@ def definizioni_seed() -> list[dict]:
     for s in SEED_RISORSE:
         mx = formula(*s["max"], s.get("fonte") or "Regole")
         out.append({"id": ris[s["codice"]], "code": s["codice"].lower(), "codice": s["codice"], "name": s["nome"],
-                    "colore": s["colore"], "di_sistema": s["di_sistema"], "note": s.get("descrizione"),
+                    "colore": s["colore"], "di_sistema": s["di_sistema"], "note": s.get("descrizione"), "aspetto": "barra",
                     "segue": [t["stat_id"] for t in mx["termini"]] if s.get("segue_statistica") else [], "max": mx,
                     "regen": [{"id": 1000 + ris[s["codice"]] * 10 + i, "contesto_id": ctx[i], "ogni": ogni or 6,
                                "chiave": chiave, "etichetta": etichetta, "unita": unita, "formula": formula(*f)}
@@ -90,27 +90,41 @@ def sfere_seed() -> list[dict]:
              "flags": ["sfera_pura"] if r["pura"] else [], "compat": r["compat_predefinita"],
              "giudizi": {ids[k]: g for k, g in r["giudizi"].items()}, "nota": r["nota_compat"],
              "meta": {"name": r["metamagia"][0], "text": r["metamagia"][1]} if r["metamagia"] else None,
-             "tipo_danno": r["tipo_danno"], "analoga_id": None, "opposta_id": None, "note_gradi": None,
-             "archiviata": False} for r in righe]
+             "note_gradi": None, "archiviata": False} for r in righe]
 
 
 def dei_seed() -> list[dict]:
     """Gli dei di partenza del catalogo (app.dei.SEED_DEI) nella forma che `rules` legge, senza database."""
     from app.dei import SEED_DEI
-    return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "archiviata": False} for i, g in enumerate(SEED_DEI)]
+    domini = {d["nome"]: d["id"] for d in domini_seed()}
+    return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "domain_id": domini[g["domain"]], "archiviata": False}
+            for i, g in enumerate(SEED_DEI)]
+
+
+def domini_seed() -> list[dict]:
+    """I domini divini di partenza (quelli nominati dagli dei di app.dei.SEED_DEI), senza database."""
+    from app.dei import SEED_DEI
+    nomi = list(dict.fromkeys(g["domain"] for g in SEED_DEI))
+    return [{"id": 451 + i, "nome": n, "archiviata": False} for i, n in enumerate(nomi)]
 
 
 def status_seed() -> dict:
-    """Gli status di partenza del catalogo (app.status.seed_righe) nella forma che il motore legge, senza database."""
-    from app import status
+    """Gli status di partenza del catalogo (app.status.seed_righe) nella forma che il motore legge, senza database,
+    con i tipi di danno del catalogo di partenza (sfere, domini e status: app/tipi_danno.py)."""
+    from app import status, tipi_danno as TD
     righe = status.seed_righe()
     ids = {r["nome"]: 501 + i for i, r in enumerate(righe)}
-    return status.tabella([{
+    base = TD.tabella(sfere_seed(), domini_seed())
+
+    def tipo(r):  # il riferimento del tipo di danno predefinito, come lo scrive `status.crea`
+        return TD.rif_voce(ids[r["nome"]]) if r["danno_proprio"] else TD.risolvi(base, r["tipo_danno"])
+    defs = [{
         "id": ids[r["nome"]], "nome": r["nome"], "descrizione": r["descrizione"], "parent_id": None,
         "catena": [ids[r["nome"]]], "categoria": r["categoria"], "polarita": r["polarita"], "durata_suggerita_s": None,
         "stack_max": r["stack_max"], "soglia": r["soglia"], "diventa_id": ids.get(r["diventa"]), "mech": None,
-        "dispellabile": r["dispellabile"], "tipo_danno": r["tipo_danno"], "flags": sorted(r["flags"]),
-        "flags_propri": sorted(r["flags"]), "alias": [], "archiviata": False} for r in righe])
+        "dispellabile": r["dispellabile"], "tipo_danno": tipo(r), "flags": sorted(r["flags"]),
+        "flags_propri": sorted(r["flags"]), "alias": [], "archiviata": False} for r in righe]
+    return status.tabella(defs, tipi_danno=TD.tabella(sfere_seed(), domini_seed(), defs))
 
 
 def senza_id_risorse(scheda: dict) -> dict:

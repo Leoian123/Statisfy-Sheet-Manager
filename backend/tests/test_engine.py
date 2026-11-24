@@ -60,9 +60,7 @@ def test_every_template_runs(t):
             E.next_turn(s, random.Random(2))
         return
     target = "p2" if m.effetti and m.effetti[0].bersaglio.lato == "alleato" else "n1"
-    if m.costi and m.costi[0].risorsa == "stack":
-        p1 = s["combattenti"]["p1"]
-        E.add_status(ctx(s), p1, p1, "Carica", stack=3)
+    assert all(k.risorsa not in ("stack",) for k in m.costi)  # D43: le cariche sono risorse, nessun modello paga in stack
     if m.effetti and m.effetti[0].azione.op == "resuscita":
         s["combattenti"]["p2"].update(vivo=False, hp=0)
     E.preview(s, {"attore": "p1", "abilita": "Prova", "bersagli": [target]})

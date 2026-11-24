@@ -13,8 +13,9 @@ export interface Contesto {
 }
 export interface TempoEsito {
   secondi: number; contesto: { id: number; nome: string };
-  /** `scaduti` = i nomi degli status terminati mentre il tempo passava */
-  personaggi: { id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>; scaduti: string[] }[];
+  /** `recuperato` = quanto è cambiata ogni risorsa (valore esatto, anche negativo); `scaduti` = i nomi degli status
+   *  terminati mentre il tempo passava; `pronte` = le abilità la cui ricarica è finita */
+  personaggi: { id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>; scaduti: string[]; pronte?: string[] }[];
 }
 
 export const tempoApi = {

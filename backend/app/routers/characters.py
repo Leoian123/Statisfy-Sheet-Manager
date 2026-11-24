@@ -225,14 +225,16 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
 
     # Regole: controlla lo stato risultante prima di toccare il personaggio
     errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
-    # Il costo di una meccanica indica una risorsa che esiste nel catalogo (il codice si controlla qui, dove c'è il DB)
-    codici = risorse.codici(db)
+    # Il costo di una meccanica indica una risorsa che esiste nel catalogo, e ogni formula un tipo di danno che esiste
+    # (codici e nomi si controllano qui, dove c'è il DB)
+    codici, tipi = risorse.codici(db), None
     nomi_status: list[str] = []
     for f in ("active_skills", "skills", "talents", "titles"):
         for x in fields.get(f) or []:
             m = MECH.parse(x["mech"])[0] if isinstance(x, dict) and x.get("mech") else None
             if m is not None:
-                errs += [f"Meccanica di «{x.get('name')}»: {e}" for e in MECH.resource_errors(m, codici)]
+                tipi = tipi if tipi is not None else status.tipi_danno(db)
+                errs += [f"Meccanica di «{x.get('name')}»: {e}" for e in MECH.catalog_errors(m, codici, tipi)]
                 nomi_status += MECH.status_names(m)
     if nomi_status:  # uno status non nel catalogo resta un'etichetta senza meccanica: si annota, non si crea (D4)
         status.nomi_liberi(db, nomi_status)

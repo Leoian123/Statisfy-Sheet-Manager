@@ -94,7 +94,7 @@ def test_end_turn_and_damage_pure():
     assert (mx["mp"], mx["sp"]) == (910, 3360)
     regen = rules.regenerate(k, rules.TURNO_SECONDI, CONTESTI_FINTI["combattimento"], res)
     rules.end_turn(res, combat, mx, regen)
-    assert res["mp"] == 137 and res["sp"] == 840 and combat["turn"] == 2
+    assert res["mp"] == 136.5 and res["sp"] == 840 and combat["turn"] == 2  # esatto (D38); nel registro, intero
     assert combat["log"][-1].endswith("Fine turno: MP +137, SP +840.") and res["hp"] == 80
 
 

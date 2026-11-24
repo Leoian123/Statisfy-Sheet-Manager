@@ -5,9 +5,10 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
 - Il contesto dice cosa fanno i portatori in quel tempo: è una voce aperta del catalogo. Nessun contesto ha un
   trattamento speciale; quello del turno di scontro si trova dal flag `turno_scontro` (`risorse.contesto_turno`).
 - Le reazioni sono funzioni registrate in `REAZIONI`: `fn(portatore, dati_regole, secondi, contesto_id) -> esito`.
-  Sono due: la rigenerazione delle risorse e la durata degli status (passo 6b: uno status a tempo scala ogni volta
-  che per il suo portatore passa del tempo, in qualsiasi contesto, e a zero scade). Altre si aggiungono con
-  `registra`, senza toccare l'operazione.
+  Sono tre: la rigenerazione delle risorse (calcolata sul tempo trascorso, con i decimali: D38), la durata degli
+  status (passo 6b: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi
+  contesto, e a zero scade) e le ricariche a turni della plancia di un PG (D39: scalano del tempo trascorso e
+  l'abilità torna pronta). Altre si aggiungono con `registra`, senza toccare l'operazione.
 
 Chi la chiama: il Master fuori dagli scontri (routers/tempo.py) e la fine turno sulla scheda (routers/combat.py).
 Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica le stesse due reazioni con le
@@ -16,11 +17,12 @@ stesse regole (`engine.REAZIONI_TURNO`: la rigenerazione calcolata da `risorse.p
 """
 from __future__ import annotations
 
+import copy
 from typing import Callable
 
 from sqlalchemy.orm import Session, object_session
 
-from . import risorse, serialize, status_istanze
+from . import risorse, rules, serialize, status_istanze
 from .models import Character, Contesto, Npc
 
 
@@ -37,9 +39,21 @@ def _durata_status(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: in
     return status_istanze.passa_tempo(object_session(p), p, secondi)
 
 
+def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
+    """Le ricariche a turni della plancia di un PG (D39): il tempo passa in qualsiasi contesto. Solo i PG hanno una
+    plancia. Ritorna {pronte: i nomi delle abilità tornate pronte}."""
+    if not isinstance(p, Character) or not (p.combat or {}).get("cooldowns"):
+        return {"pronte": []}
+    combat = copy.deepcopy(p.combat)
+    pronte = rules.passa_ricariche(combat, secondi)
+    p.combat = combat
+    return {"pronte": pronte}
+
+
 # Registro delle reazioni al tempo: (nome, funzione). L'ordine è quello in cui si applicano, lo stesso della fine
-# turno di uno scontro: prima la rigenerazione, poi le durate.
-REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione), ("durata_status", _durata_status)]
+# turno di uno scontro: prima la rigenerazione, poi le durate, poi le ricariche.
+REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione), ("durata_status", _durata_status),
+                                        ("ricariche", _ricariche)]
 
 
 def registra(nome: str, fn: Callable) -> None:

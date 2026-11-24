@@ -1,7 +1,7 @@
 # Domande in sospeso
 
-> **Tutte risolte il 24/11/2026**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D53. Il testo qui sotto resta
-> come storia delle domande.
+> **Risolte il 24/11/2026 tutte quelle dei passi 4–6b**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D53. Il
+> testo di quelle sezioni resta come storia delle domande. **Aperta: una, in fondo, «Passo 6c-1».**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -189,3 +189,22 @@ ancora mai successo, perché prima gli status sparivano alla chiusura dello scon
   scontro ognuno vede gli status di tutti.
 - **Cosa cambierebbe:** il Master potrebbe voler dare uno status nascosto (una maledizione non ancora scoperta). Oggi
   non c'è modo: servirebbe dire, per ogni status dato, se il giocatore lo vede.
+
+## Passo 6c-1 — Rigenerazione esatta
+
+### 1. La barra mostra 100 ma ci sono 99,6 punti: si può pagare un costo di 100?
+
+Nasce da D38: il valore di una risorsa si conserva con i decimali e si arrotonda solo quando si mostra.
+
+- **Adesso:** no. Il programma confronta il valore esatto, come ha sempre fatto: 99,6 è meno di 100 e il costo viene
+  rifiutato. A schermo però il valore è arrotondato all'intero più vicino, come prima, e il messaggio dice «servono
+  100, disponibili 100».
+- **Quando succede:** dopo una rigenerazione con i decimali. Corax recupera 16,83 KI a turno: partendo da 0, dopo sei
+  turni ha 101 a schermo (100,99… esatto) e paga; dopo cinque ha 84 (84,17). Capita di rado, ma capita.
+- **Le alternative:**
+  - *mostrare per difetto* (99,6 si legge 99): la barra non promette mai più di quello che c'è. Cambia l'aspetto di
+    ogni numero con i decimali: un MP a 136,5 si leggerebbe 136, non 137;
+  - *pagare se l'arrotondato basta* (99,6 paga 100 e la risorsa va a zero): il giocatore non vede mai un rifiuto
+    inspiegabile, ma ogni tanto si spende mezzo punto che non c'era;
+  - *lasciare com'è* e correggere solo il messaggio («disponibili 99,6»).
+- Finché non rispondi resta com'è.

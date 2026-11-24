@@ -1,7 +1,8 @@
 """Il tempo fuori dagli scontri (D15): il Master sceglie chi, per quanto e facendo cosa.
 
 Passa da `tempo.avanza_tempo`, l'unica operazione che fa passare il tempo: le risorse si rigenerano secondo le regole
-del contesto scelto e le durate degli status scalano, in qualsiasi contesto. Negli scontri il tempo passa a fine turno.
+del contesto scelto (sul tempo trascorso, con i decimali: D38), le durate degli status e le ricariche della plancia
+scalano in qualsiasi contesto (D39). Negli scontri il tempo passa a fine turno.
 """
 from __future__ import annotations
 
@@ -53,8 +54,9 @@ def contesti(db: Session = Depends(get_db)):
 @router.post("/avanza")
 def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     """Fa passare `secondi` per i PG scelti, nel contesto scelto. Ogni PG riceve una riga nel registro del
-    combattimento se ha recuperato qualcosa o se uno status è terminato. Ritorna, per ogni PG, quanto ha recuperato,
-    le risorse di adesso e i nomi degli status scaduti (`scaduti`)."""
+    combattimento se una risorsa è cambiata, se uno status è terminato o se un'abilità è tornata pronta. Ritorna, per
+    ogni PG, quanto ha recuperato (valori esatti, D38), le risorse di adesso, i nomi degli status scaduti (`scaduti`)
+    e delle abilità tornate pronte (`pronte`, D39)."""
     if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):
         raise HTTPException(404, "Contesto non trovato.")
     ids = list(dict.fromkeys(data.char_ids))
@@ -72,15 +74,18 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
         c = e["portatore"]
         regen = {k: g for k, g in e["rigenerazione"].items() if g["gain"]}
         scaduti = [x["nome"] for x in e["durata_status"]["scaduti"]]
-        if regen or scaduti:
+        pronte = list(e["ricariche"]["pronte"])
+        if regen or scaduti or pronte:
             combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **(c.combat or {})}
-            parti = [f"{g['label']} +{rules.fmt_n(g['gain'])}" for g in regen.values()]
+            parti = [f"{g['label']} {rules.fmt_delta(g['gain'])}" for g in regen.values()]
             if scaduti:
                 parti.append("status terminati: " + ", ".join(scaduti))
+            if pronte:
+                parti.append("di nuovo pronte: " + ", ".join(pronte))
             rules.add_log(combat, f"Passano {durata(data.secondi)} ({nome}): " + ", ".join(parti) + ".")
             c.combat = combat
         ri = rules_input(c)
         out.append({"id": c.id, "name": c.name, "recuperato": {k: g["gain"] for k, g in regen.items()},
-                    "resources": resources_of(ri), "maxes": maxes_of(ri), "scaduti": scaduti})
+                    "resources": resources_of(ri), "maxes": maxes_of(ri), "scaduti": scaduti, "pronte": pronte})
     db.commit()
     return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out}

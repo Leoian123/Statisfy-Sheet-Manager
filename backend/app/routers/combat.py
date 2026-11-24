@@ -81,14 +81,22 @@ def combat_action(char_id: int, data: CombatActionIn, user: User = Depends(curre
 @router.post("/combat/end-turn")
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    combat, _ = _state(c)
-    # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro
+    # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro.
+    # Risorse, status e ricariche reagiscono lì (app/tempo.py); qui restano gli effetti scritti sulla plancia.
     ctx = risorse.contesto_turno(db)
-    esito = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0] if ctx is not None else {}
+    if ctx is not None:
+        esito = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0]
+        pronte = (esito.get("ricariche") or {}).get("pronte") or []
+    else:  # nessun contesto del turno: nulla si rigenera, ma il turno passa lo stesso per le ricariche
+        esito = {}
+        cd = copy.deepcopy(c.combat or {})
+        pronte = rules.passa_ricariche(cd, rules.TURNO_SECONDI)
+        set_json(c, "combat", cd)
+    combat, _ = _state(c)
     regen = esito.get("rigenerazione") or {}
     ri = rules_input(c)
     r = resources_of(ri)
-    rules.end_turn(r, combat, maxes_of(ri), regen)
+    rules.end_turn(r, combat, maxes_of(ri), regen, pronte)
     scaduti = [x["nome"] for x in (esito.get("durata_status") or {}).get("scaduti") or []]
     if scaduti:  # gli status addosso al PG (non gli effetti scritti a mano sulla plancia) scalano con il tempo (D15)
         rules.add_log(combat, f"Status terminati: {', '.join(scaduti)}.")

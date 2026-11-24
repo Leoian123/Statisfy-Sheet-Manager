@@ -106,11 +106,15 @@ export function ProfileEditor(p: Props) {
 /* ---------- Risorse ---------- */
 export function ResourcesEditor(p: Props & { max: Record<ResourceKey, number> }) {
   // Una riga per ogni risorsa che il PG possiede (dal catalogo); una risorsa senza valore parte dal massimo
+  // I valori salvati sono esatti, con i decimali (la rigenerazione si calcola sul tempo trascorso): qui si mostrano
+  // arrotondati, come ovunque, e si manda solo ciò che il Master ha cambiato, così il resto resta esatto.
   const defs = resourcesFor(p.c);
   const init = (c: Character): Resources =>
-    ({ ...c.resources, ...Object.fromEntries(defs.map((r) => [r.key, c.resources[r.key] ?? p.max[r.key]])) });
+    ({ ...Object.fromEntries(defs.map((r) => [r.key, Math.round(Math.min(c.resources[r.key] ?? p.max[r.key]!, p.max[r.key]!))])) }) as Resources;
+  const [shown] = useState(() => init(p.c));
+  const changed = (d: Resources) => Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== shown[k]));
   return (
-    <SectionForm<Resources> {...p} what="Risorse" init={init} toPatch={(d) => ({ resources: d })}>
+    <SectionForm<Resources> {...p} what="Risorse" init={() => shown} toPatch={(d) => ({ resources: changed(d) })}>
       {(d, set) => (
         <>
           <div className="ed-grid">

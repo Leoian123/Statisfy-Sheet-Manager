@@ -35,15 +35,24 @@ def resource_codes(ctx: dict | None) -> list[str]:
     return [r["codice"] for r in (ctx or {}).get("risorse") or []]
 
 
+def mech_catalog_errors(m, ctx: dict | None) -> list[str]:
+    """Ciò che di una meccanica si controlla sul catalogo, se il contesto lo porta: le risorse (ctx["risorse"]) e i
+    tipi di danno (ctx["tipi_danno"], la tabella di app/status.tipi_danno; D41)."""
+    ctx = ctx or {}
+    errs = MECH.resource_errors(m, resource_codes(ctx)) if "risorse" in ctx else []
+    return errs + (MECH.damage_type_errors(m, ctx["tipi_danno"]) if "tipi_danno" in ctx else [])
+
+
 def mech_msg(d: dict, required: bool = False, ctx: dict | None = None) -> str:
     """Passo Meccanica: facoltativo per le skill (senza `mech` resta descrittiva), obbligatorio per incantesimi e miracoli.
-    Il costo e l'azione «risorsa» devono indicare una risorsa che esiste nel catalogo."""
+    Il costo e l'azione «risorsa» devono indicare una risorsa che esiste nel catalogo, e ogni formula un tipo di danno
+    che esiste."""
     raw = d.get("mech")
     if not raw:
         return "Definisci la meccanica: parti da un modello o da zero." if required else ""
     m, errs = MECH.parse(raw)
-    if m and not errs and ctx is not None and "risorse" in ctx:
-        errs = MECH.resource_errors(m, resource_codes(ctx))
+    if m and not errs:
+        errs = mech_catalog_errors(m, ctx)
     if errs:
         return errs[0]
     return "Aggiungi almeno un effetto alla meccanica." if required and m and not m.effetti else ""
@@ -97,8 +106,8 @@ def with_mech(check: Callable, compute: Callable, at: int = -1, required: bool =
         raw = d.get("mech")
         if raw:
             m, errs = MECH.parse(raw)
-            if m and not errs and "risorse" in ctx:
-                errs = MECH.resource_errors(m, resource_codes(ctx))
+            if m and not errs:
+                errs = mech_catalog_errors(m, ctx)
             if m and not errs and final:
                 done = final(d, ctx)
                 m = MECH.parse(done)[0] if done else m

@@ -1,4 +1,4 @@
-import type { Character, OwnedResource } from "../api/types";
+import type { Character, OwnedResource, ResourceLook } from "../api/types";
 
 /** Una risorsa posseduta, pronta da mostrare. Nome, sigla e colore vengono dalla definizione del catalogo. */
 export interface ResourceView {
@@ -11,7 +11,9 @@ export interface ResourceView {
   /** colore della barra: un valore CSS (es. `var(--hp)` o `#aa3322`) */
   color: string;
   max: number;
-  /** quanto recupera a fine turno di scontro; null = in combattimento non si rigenera */
+  /** come si mostra: barra o contatore a tacche */
+  look: ResourceLook;
+  /** quanto cambia a fine turno di scontro; null = in combattimento non si rigenera */
   turno: number | null;
   /** HP: è la sola risorsa che si perde con il danno e si recupera con la cura */
   isHp: boolean;
@@ -25,7 +27,8 @@ export function resourceLabel(r: Pick<OwnedResource, "name" | "codice">): string
 /** Le risorse che il PG possiede, nell'ordine del catalogo (HP, MP, SP, poi le altre): nessun elenco fisso. */
 export function resourcesFor(c: Pick<Character, "risorse">): ResourceView[] {
   return (c.risorse ?? []).map((r) => ({
-    key: r.code, id: r.id, label: resourceLabel(r), short: r.codice, color: r.colore, max: r.max, turno: r.turno,
+    key: r.code, id: r.id, label: resourceLabel(r), short: r.codice, color: r.colore, max: r.max,
+    look: r.aspetto ?? "barra", turno: r.turno,
     isHp: r.di_sistema && r.code === "hp",
   }));
 }

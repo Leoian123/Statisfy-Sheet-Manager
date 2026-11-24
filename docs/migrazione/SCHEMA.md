@@ -38,7 +38,7 @@ Ogni contenuto del mondo (statistica, risorsa, sfera, abilità, status, classe, 
 | Colonna | Tipo | Note |
 |---|---|---|
 | id | INTEGER PK | |
-| tipo | TEXT NOT NULL | `statistica`, `risorsa`, `contesto`, `sfera`, `dio`, `abilita`, `status`, `talento`, `classe`, `razza`, `titolo`, `creatura`. È vocabolario del motore, chiuso. |
+| tipo | TEXT NOT NULL | `statistica`, `risorsa`, `contesto`, `sfera`, `dio`, `dominio` (D41), `abilita`, `status`, `talento`, `classe`, `razza`, `titolo`, `creatura`. È vocabolario del motore, chiuso. |
 | nome | TEXT NOT NULL | Solo per mostrare. |
 | sottotipo | TEXT NOT NULL DEFAULT '' | Per le abilità: `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva` (è il vecchio `abilita.tipo`, spostato qui). Vuoto per gli altri tipi. |
 | nome_norm | TEXT NOT NULL | Minuscolo, senza spazi in eccesso. `UNIQUE(tipo, sottotipo, nome_norm)`: un miracolo "Cura" e un incantesimo "Cura" coesistono; due incantesimi "Cura" no, e nemmeno due miracoli "Cura" di dei diversi (D34). |
@@ -91,7 +91,9 @@ Niente tabella nuova per le proposte: il canale unico è `tickets`. Le richieste
 Fede e Fortuna si riconoscono dal flag `fede` / `fortuna` in `voce_flag`, mai dal codice.
 
 ### 3.2 `risorsa`, `formula`, `formula_termine`, `risorsa_rigenerazione`
-**`risorsa`** (PK `voce_id`): `codice UNIQUE`, `di_sistema` (HP, MP, SP), `colore`, `formula_max_id FK formula`.
+**`risorsa`** (PK `voce_id`): `codice UNIQUE`, `di_sistema` (HP, MP, SP), `colore`, `formula_max_id FK formula`, `aspetto` (`barra` o `tacche`, CHECK; predefinito `barra`).
+- `aspetto` è sola presentazione (D43): una risorsa che si accumula e si spende (una «carica») è una risorsa del catalogo con il suo nome, mostrata a tacche.
+- Il massimo può essere un numero fisso: una formula con la sola `base`.
 
 **`formula`**: `(id, base REAL)`.
 **`formula_termine`**: `(id, formula_id FK, statistica_id FK statistica NULL, risorsa_max_id FK risorsa NULL, moltiplicatore REAL, divisore REAL DEFAULT 1)`, con un CHECK "esattamente uno fra `statistica_id` e `risorsa_max_id`" (D28).
@@ -105,6 +107,8 @@ Fede e Fortuna si riconoscono dal flag `fede` / `fortuna` in `voce_flag`, mai da
 - Nessun altro contesto ha un trattamento speciale.
 
 **`risorsa_rigenerazione`**: `(id, risorsa_id FK, contesto_id FK contesto, formula_id FK, ogni_secondi INTEGER)`, `UNIQUE(risorsa_id, contesto_id)`. Senza una riga per il contesto in corso la risorsa non si rigenera; mai oltre il massimo.
+- **La regola è un ritmo (D38)**: «formula ogni `ogni_secondi`» si applica al tempo trascorso, `formula × secondi / ogni_secondi`, con i decimali. Il risultato non dipende da come il tempo viene diviso.
+- **Può essere negativa (D43)**: la risorsa si disperde. Non scende mai sotto zero.
 
 Tutti i valori sono **seed provvisori** (D26): il Master li corregge dall'editor.
 
@@ -117,14 +121,23 @@ Tutti i valori sono **seed provvisori** (D26): il Master li corregge dall'editor
 | SP (sistema) | 50 + STR×5 + DEX×5 | 25% del massimo di SP ogni 6 s in `combattimento` |
 | KI (catalogo) | 100 + KI×8 | VIT / 30 ogni 6 s in `combattimento`; VIT / 15 ogni 60 s in `fuori`; VIT / 5 ogni 60 s in `meditazione` |
 
-**Il tempo (D15).** Nessuna tabella: `avanza_tempo(personaggi, durata_secondi, contesto_id)` è l'unica operazione che fa passare il tempo. Ha un registro di reazioni; ora ne ha due, rigenerazione e durata degli status. La durata del turno (6 s) è una costante in un solo punto.
+**Il tempo (D15).** Nessuna tabella: `avanza_tempo(personaggi, durata_secondi, contesto_id)` è l'unica operazione che fa passare il tempo. Ha un registro di reazioni; ora ne ha tre: rigenerazione, durata degli status e ricariche della plancia (D39). La durata del turno (6 s) è una costante in un solo punto.
 
 Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione` e `regen` passano a questi dati. Le altre derivate (Evasione, Precisione, Carico…) restano funzioni Python (D6).
 
-### 3.3 `sfera` e `dio`  (PK `voce_id`)
-`tipo_danno TEXT`, `analoga_id FK sfera NULL`, `opposta_id FK sfera NULL`, `note_gradi TEXT NULL`. È l'unica fonte di tipi di danno ed etichette (D3).
+### 3.3 `sfera`, `dominio` e `dio`  (PK `voce_id`)
+**`sfera`**: `note_gradi TEXT NULL`. È una fonte di tipi di danno ed etichette (D3, corretto da D41).
+- **Tolte con la revisione 0010**: `analoga_id` e `opposta_id` (D40) e `tipo_danno` (D41: il tipo di danno di una sfera è la sfera stessa).
 
-**`dio`**: `dominio`, `epiteto`, `tono`, `voti JSON` (testo). Seed: `rules.GODS`. I miracoli e il favore puntano al dio per id (D16).
+**`dominio`** (D41): nessuna colonna oltre a `voce`. È il dominio divino, il contraltare divino della sfera. Seed: Luce e Ombra.
+
+**`dio`**: `dominio_id FK dominio NULL`, `epiteto`, `tono`, `voti JSON` (testo). Seed: `rules.GODS`. I miracoli e il favore puntano al dio per id (D16). La vecchia colonna di testo `dominio` resta nel database com'era, non più letta, finché non confermi di toglierla.
+
+**Tipi di danno (D41).** Nessuna tabella: un tipo di danno è sempre un riferimento.
+- È uno dei tre tipi di sistema (`fisico`, `magico`, `puro`: vocabolario chiuso) oppure l'id della voce da cui nasce: una sfera, un dominio divino, uno status.
+- Dove si salva sono due colonne: il codice di sistema oppure una FK verso `voce` (§3.6 e §4.6). Nello stato di uno scontro è `fisico` oppure `voce:<id>`.
+- L'elenco lo compone un solo punto del programma, dal catalogo. Le `Mech` salvate indicano ancora il tipo con il nome, tradotto in un punto solo (D4, «Transizione»): passano agli id al passo 7.
+- Il tipo di danno di un miracolo deriverà dal dominio del suo dio (passo 7).
 
 ### 3.4 `abilita`  (PK `voce_id`): le definizioni di base
 | Colonna | Note |
@@ -151,6 +164,8 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 | soglia | INTEGER NULL, con `diventa_id FK status NULL`: la trasformazione a soglia di oggi, che resta automatica (D12) |
 | mech | JSON NULL: gli effetti numerici (D4) |
 | dispellabile | BOOL |
+| tipo_danno_sistema | TEXT NULL, `fisico`, `magico` o `puro` (CHECK). Il tipo di danno predefinito del danno a turno o della resistenza (D41; era `tipo_danno`, testo, aggiunto al passo 6a). |
+| tipo_danno_voce_id | FK voce NULL: lo stesso, quando il tipo nasce da una voce (sfera, dominio, status). Al massimo uno dei due (CHECK). Uno status che punta a se stesso è un tipo di danno: Veleno. |
 
 I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`. Il seed è `status_catalog.STATUS`.
 
@@ -236,6 +251,8 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 `(id, portatore, risorsa_id FK, attuale REAL)`, `UNIQUE(portatore, risorsa_id)`.
 - Il massimo non si salva: si calcola dalla formula e dai modificatori.
 - HP, MP e SP esistono sempre. Possedere una risorsa del catalogo significa avere la riga.
+- `attuale` è il valore esatto, con i decimali (D38): si arrotonda solo quando si mostra. Non scende mai sotto zero.
+- Una risorsa che segue una statistica (flag `segue_statistica`) c'è per chi ha quella statistica, e viceversa (D37): assegnare o togliere l'una assegna o toglie l'altra.
 
 ### 4.3 `pg_abilita`: l'istanza (D1, D2)
 | Colonna | Note |
@@ -296,6 +313,7 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 | stack | INTEGER |
 | valore | REAL: l'intensità decisa da chi applica, come oggi |
 | statistica_id | FK statistica NULL: per gli status come "Modifica" |
+| tipo_danno_voce_id | FK voce NULL (D41): il tipo di danno di un danno a turno, di una resistenza o di una vulnerabilità, quando nasce da una voce. Lo stesso riferimento usato dal danno. |
 | origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). NULL = applicato direttamente dal Master. Non si richiede mai (D4; scelta tecnica 11). |
 | applicata_da | FK users NULL |
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
@@ -509,7 +527,9 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 
 | Elenco | Valori | Perché è chiuso |
 |---|---|---|
-| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, abilita, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
+| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
+| Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
+| `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
 | Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…) | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
 | `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
@@ -567,3 +587,31 @@ Ogni differenza di comportamento rispetto a oggi, con la decisione da cui nasce.
 27. **Un personaggio ha un elenco di classi acquisite**, ciascuna con il livello in cui l'ha ottenuta; la classe attuale è l'ultima. (D18)
 28. **Le quest si vedono per personaggio assegnato, non per nome contenuto nel testo.** (D35)
 29. **L'import da Excel non esiste più.** (D7)
+
+### Rigenerazione esatta, ricariche e cariche (D36–D53, passo 6c-1)
+I numeri sono quelli dei personaggi reali, misurati il 24/11/2026 su una copia del database. A schermo ogni valore resta un numero intero, come prima: cambia ciò che è salvato.
+
+30. **La rigenerazione non si arrotonda più a ogni scatto.** (D38) Si calcola sul tempo trascorso e si salva con i decimali.
+    - **HP fuori combattimento, in un'ora** (VIT/10 al minuto; prima ogni minuto era arrotondato):
+
+      | PG | VIT | Prima | Adesso |
+      |---|---|---|---|
+      | Kelvin | 186 | 1.140 | 1.116 |
+      | Eric | 534 | 3.180 | 3.204 |
+      | Corax | 505 | 3.060 | 3.030 |
+      | Deniel | 510 | 3.060 | 3.060 |
+      | Connor | 896 | 5.400 | 5.376 |
+      | Dante | 129 | 780 | 774 |
+      | Kyle | 20 | 120 | 120 |
+      | Lock | 12 | 60 | 72 |
+
+    - **KI di Corax**: a fine turno 16,83 invece di 17 (in dieci turni 168,33 invece di 170); fuori combattimento in un'ora 2.020 invece di 2.040; in meditazione 101 al minuto, come prima.
+    - **MP a fine turno** (15% del massimo): Kelvin 136,5 invece di 137; Eric 2.170,5 invece di 2.171; Corax 1.174,5 invece di 1.175; Deniel 187,5 invece di 188; Lock 85,5 invece di 86. Connor (309), Dante (216) e Kyle (30) non cambiano.
+    - **SP a fine turno** (25% del massimo): Eric 857,5 invece di 858; Corax 1.591,25 invece di 1.591; Deniel 1.212,5 invece di 1.213; Connor 738,75 invece di 739; Dante 347,5 invece di 348; Kyle 43,75 invece di 44; Lock 42,5 invece di 43. Kelvin (840) non cambia.
+    - **Chi ha poca VIT recupera davvero**: con VIT 4 un'ora dà 24 HP; prima 0, perché 0,4 al minuto si arrotondava a zero.
+31. **Anche una frazione di minuto conta.** (D38) Prima 59 secondi fuori combattimento non davano nulla; adesso Kelvin recupera 18,29 HP. Sessanta minuti fatti passare uno per volta danno lo stesso risultato di un'ora tutta insieme.
+32. **Una barra può mostrare un numero che non basta.** (D38) Con 99,6 KI la barra mostra 100, ma un costo di 100 non si può pagare: il confronto è sul valore esatto. Vedi DOMANDE_IN_SOSPESO, passo 6c-1.
+33. **Statistica e risorsa KI vanno insieme.** (D37) Dare la risorsa KI a un personaggio gli dà anche la statistica KI (a zero), e viceversa; togliendone una si toglie l'altra. Vale per ogni risorsa che segue una statistica.
+34. **Il tempo consuma le ricariche della plancia.** (D39) Quando il Master fa passare il tempo, in qualsiasi contesto, le ricariche a turni scalano e le abilità tornano pronte: «Dardo Magico» di Lock (1 turno) torna pronto dopo 6 secondi. Il risultato e il registro lo dicono.
+35. **Chi resiste a un tipo di danno resiste anche ai suoi derivati.** (D41) Una resistenza al Veleno vale per il danno di un futuro «Veleno forte». Oggi non esiste nessuno status derivato: al tavolo non cambia nulla.
+36. **Le cariche sono risorse.** (D43) Il modello 47 della Forgia, «Costo alternativo», non paga più con 3 stack di «Carica»: paga 30 MP, e chi lo usa sceglie la risorsa. Una risorsa può avere un massimo fisso, disperdersi nel tempo e mostrarsi a tacche.

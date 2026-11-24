@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from .. import engine as E
 from .. import risorse, rules, status
+from .. import tipi_danno as TD
 from ..auth import require_master
 from ..db import get_db
 from ..models import Character
@@ -23,8 +24,6 @@ from .scontri import creature_combatants, pg_combatant
 router = APIRouter(prefix="/api/simulatore", tags=["simulatore"], dependencies=[Depends(require_master)])
 
 A, B = "att", "ber"
-DAMAGE_TYPES = ["fisico", "magico", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita", "Spatium",
-                "Tempus", "Luce", "Ombra", "Veleno"]
 
 
 class Side(BaseModel):
@@ -66,7 +65,9 @@ def _side(db: Session, s: Side, cid: str, lato: str) -> dict:
     else:
         c = E.combatant(cid, s.nome.strip() or "Bersaglio", lato, s.hp,
                         stat_vals={"evasione": s.evasione, "difesa": s.difesa, "difesaMag": 0},
-                        resistenze={k: s.resistenza for k in DAMAGE_TYPES} if s.resistenza else None)
+                        # resistenza a ogni tipo di danno del catalogo tranne il puro, per riferimento (D41)
+                        resistenze={k: s.resistenza for k in TD.tutti(status.tipi_danno(db), senza_puro=True)}
+                        if s.resistenza else None)
     c.update({"id": cid, "lato": lato, "vivo": True, "status": [], "cooldown": {}, "ricarica_reale": {}})
     return c
 

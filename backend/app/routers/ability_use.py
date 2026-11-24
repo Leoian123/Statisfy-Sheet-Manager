@@ -23,6 +23,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import risorse, rules, status
+from .. import tipi_danno as TD
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, ForgeEntry, User
@@ -88,11 +89,10 @@ def _target(db: Session, user: User, c: Character, t: TargetIn) -> tuple[dict | 
     # a voce: bersaglio immaginario con vita alta (non muore), difesa e resistenza indicate
     cb = E.combatant(TARGET, t.nome.strip() or "Bersaglio", "nemici", 1e9,
                      stat_vals={"evasione": 0, "difesa": t.difesa, "difesaMag": 0},
-                     resistenze={k: t.resistenza for k in ("fisico", "magico", *E_TYPES)} if t.resistenza else None)
+                     # resistenza a ogni tipo di danno del catalogo tranne il puro, per riferimento (D41)
+                     resistenze={k: t.resistenza for k in TD.tutti(status.tipi_danno(db), senza_puro=True)}
+                     if t.resistenza else None)
     return cb, None
-
-
-E_TYPES = ["Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita", "Spatium", "Tempus", "Luce", "Ombra", "Veleno"]
 
 
 def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, dict, object, dict | None]:
@@ -116,8 +116,9 @@ def _chosen(st: dict) -> list[str]:
     return [TARGET] if TARGET in st["combattenti"] else [SELF]
 
 
-def _status_effects(sts: list[dict]) -> list[dict]:
-    """Status del motore → effetti del pannello combattimento (nome, tipo, testo, turni, HP a turno, assorbimento)."""
+def _status_effects(sts: list[dict], tipi: dict | None = None) -> list[dict]:
+    """Status del motore → effetti del pannello combattimento (nome, tipo, testo, turni, HP a turno, assorbimento).
+    `tipi` = i tipi di danno del catalogo: un tipo di danno si mostra con il suo nome."""
     out = []
     for s in sts:
         mod = s.get("mod") or {}
@@ -132,7 +133,7 @@ def _status_effects(sts: list[dict]) -> list[dict]:
             eff.update(hpPerTurn=rules.clean(round(v)), text=f"+{rules.fmt_n(v)} HP a turno")
         else:
             extra = f" {rules.fmt_n(s.get('valore'))}%" if s.get("valore") else ""
-            eff["text"] = (s["nome"] + extra + (f" ({s['stat']})" if s.get("stat") else ""))[:300]
+            eff["text"] = (s["nome"] + extra + (f" ({TD.nome(tipi, s['stat'])})" if s.get("stat") else ""))[:300]
         out.append(eff)
     return out
 
@@ -197,7 +198,8 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
     cd = int(rules.num((m["mech"].get("cooldown") or {}).get("valore")))
     if cd and (m["mech"].get("cooldown") or {}).get("unita", "turni") == "turni":
         combat["cooldowns"] = [x for x in combat["cooldowns"] if x.get("name") != m["nome"]] + [{"name": m["nome"], "turns": cd}]
-    combat["effects"] = list(combat.get("effects") or []) + _status_effects(after_me.get("status") or [])
+    tipi = E.tipi_danno(st)
+    combat["effects"] = list(combat.get("effects") or []) + _status_effects(after_me.get("status") or [], tipi)
     lines = [str(ev.get("t")) for ev in res.get("eventi") or []]
     if data.bersaglio.tipo == "voce":  # la vita del bersaglio a voce è fittizia: non va nel registro
         lines = [re.sub(r"\. HP [\d.]+\.$", ".", x) for x in lines]
@@ -210,10 +212,10 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
     # Bersaglio: PG (vita ed effetti) o creatura dell'incontro (vita della riga)
     if isinstance(ref, Character) and after_t is not None:
         oc = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **copy.deepcopy(ref.combat or {})}
-        oc["effects"] = list(oc.get("effects") or []) + _status_effects(after_t.get("status") or [])
+        oc["effects"] = list(oc.get("effects") or []) + _status_effects(after_t.get("status") or [], tipi)
         rules.add_log(oc, f"{c.name} usa {m['nome']} su {ref.name}.")
         set_json(ref, "combat", tidy(oc))
-        risorse.scrivi(ref, {"hp": rules.clean(round(rules.num(after_t["hp"]), 2))}, rules_input(ref))
+        risorse.scrivi(ref, {"hp": rules.clean(rules.num(after_t["hp"]))}, rules_input(ref))
     elif isinstance(ref, tuple) and after_t is not None:
         e, i = ref
         data_ = dict(e.data or {})

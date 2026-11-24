@@ -13,7 +13,16 @@ Regole:
   meccaniche salvate la indicano: `per_codice`/`codici` sono l'unico punto in cui un codice diventa un id;
 - HP, MP e SP (`di_sistema`) esistono su ogni PG; una risorsa del catalogo si possiede avendone la riga, oppure, se ha
   il flag `segue_statistica`, avendo la statistica emergente della sua formula (come oggi il KI);
-- il massimo non si salva mai: è la formula più i bonus degli oggetti;
+- **statistica e risorsa vanno insieme (D37)**: per una risorsa che segue una statistica, avere l'una è avere l'altra.
+  La regola sta in un punto solo: chi ha la statistica possiede la risorsa (`rules.owned_resources`), e `allinea`
+  porta le righe a quello stato ogni volta che le statistiche cambiano (lo chiama app/statistiche.py). `assegna` e
+  `togli` di una risorsa così danno e tolgono la statistica, e il resto segue;
+- il massimo non si salva mai: è la formula più i bonus degli oggetti, e può essere un numero fisso (formula senza
+  termini);
+- il valore attuale si salva **esatto**, con i decimali (D38): lo arrotonda solo chi lo mostra. Non scende mai sotto
+  zero. Una rigenerazione può essere negativa: la risorsa si disperde (D43);
+- `aspetto` (barra o tacche) dice solo come la risorsa si mostra (D43): una «carica» è una risorsa del catalogo con
+  il suo nome, mai uno status;
 - ogni modifica alle righe di un PG fa avanzare la versione del personaggio (409 se due modifiche si accavallano);
 - anche l'esemplare di una creatura è un portatore (passo 6b, D19): i suoi PV in uno scontro stanno qui, con
   `creatura_id` (`leggi_esemplare`, `scrivi_esemplare`). Il suo massimo non viene da una formula: lo dà lo scontro.
@@ -26,14 +35,15 @@ from sqlalchemy import event, inspect, select
 from sqlalchemy.orm import Session, object_session
 
 from . import catalogo, rules
-from .models import (Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa, Risorsa,
-                     RisorsaRigenerazione, Statistica)
+from .models import (_ASPETTI_RISORSA, Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa,
+                     Risorsa, RisorsaRigenerazione, Statistica)
 
 CODICE_RE = re.compile(r"[A-Z][A-Z0-9]{0,9}")
 COLORE_RE = re.compile(r"#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,14}\)")
 CHIAVE_RE = re.compile(r"[a-z][A-Za-z0-9]{0,39}")
 # Parole che nelle meccaniche indicano un costo che non è una risorsa: non possono essere codici di risorsa.
 RISERVATI = ("stack", "cariche")
+ASPETTI = _ASPETTI_RISORSA  # come si mostra: barra, oppure contatore a tacche (D43)
 _CACHE = "risorse_definizioni"
 
 # Valori di partenza del catalogo (seed provvisori, D26), per i DB di sviluppo e di test ricreati da zero: gli stessi
@@ -91,7 +101,7 @@ def definizioni(db: Session) -> list[dict]:
             if "segue_statistica" in flags.get(r.voce_id, ()) else []
         out.append({
             "id": r.voce_id, "code": r.codice.lower(), "codice": r.codice, "name": r.voce.nome, "colore": r.colore,
-            "di_sistema": bool(r.di_sistema), "note": r.voce.descrizione, "segue": segue,
+            "di_sistema": bool(r.di_sistema), "note": r.voce.descrizione, "segue": segue, "aspetto": r.aspetto,
             "max": _formula(r.formula_max, stat, ris),
             "regen": [{"id": g.id, "contesto_id": g.contesto_id, "ogni": g.ogni_secondi, "chiave": g.chiave,
                        "etichetta": g.etichetta, "unita": g.unita, "formula": _formula(g.formula, stat, ris)}
@@ -227,8 +237,9 @@ def _chiave_libera(db: Session, chiave: str, *, tranne_regola: int | None = None
 
 def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[dict] | None = None,
          di_sistema: bool = False, colore: str = "", descrizione: str | None = None, fonte: str | None = None,
-         segue_statistica: bool = False, creata_da: int | None = None) -> Risorsa:
-    """Nuova risorsa del catalogo: voce, formula del massimo e risorsa con un solo gesto (D9)."""
+         segue_statistica: bool = False, aspetto: str = "barra", creata_da: int | None = None) -> Risorsa:
+    """Nuova risorsa del catalogo: voce, formula del massimo e risorsa con un solo gesto (D9). Il massimo può essere
+    un numero fisso: `base` senza `termini` (le cariche di D43). `aspetto` = come si mostra: «barra» o «tacche»."""
     codice = str(codice or "").strip().upper()
     if not CODICE_RE.fullmatch(codice) or codice.lower() in RISERVATI:
         raise RisorsaNonValida("Il codice di una risorsa ha da 1 a 10 lettere maiuscole o cifre (es. KI) "
@@ -238,6 +249,7 @@ def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[
     _chiave_libera(db, codice.lower())
     if colore and not COLORE_RE.fullmatch(colore):
         raise RisorsaNonValida("Il colore è un valore esadecimale (#rrggbb) o una variabile del tema (var(--nome)).")
+    _aspetto(aspetto)
     nuovi = _termini(db, termini or [])
     try:
         voce = catalogo.crea(db, "risorsa", nome, descrizione=descrizione, creata_da=creata_da, stato="definita")
@@ -245,7 +257,7 @@ def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[
         raise RisorsaNonValida(f"{codice}: {e}") from None
     f = _nuova_formula(db, base, nuovi, fonte)
     r = Risorsa(voce_id=voce.id, codice=codice, di_sistema=di_sistema, colore=colore, formula_max_id=f.id,
-                voce=voce, formula_max=f)
+                aspetto=aspetto, voce=voce, formula_max=f)
     db.add(r)
     db.flush()
     if segue_statistica:
@@ -254,12 +266,26 @@ def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[
     return r
 
 
+def _aspetto(aspetto: str) -> str:
+    if aspetto not in ASPETTI:
+        raise RisorsaNonValida(f"L'aspetto di una risorsa è uno fra: {', '.join(ASPETTI)}.")
+    return aspetto
+
+
+def imposta_aspetto(db: Session, risorsa: Risorsa, aspetto: str) -> None:
+    """Come la risorsa si mostra: una barra, o un contatore a tacche (D43). Solo presentazione."""
+    risorsa.aspetto = _aspetto(aspetto)
+    db.flush()
+    db.info.pop(_CACHE, None)
+
+
 def imposta_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int, *, base: float = 0,
                           termini: list[dict] | None = None, ogni_secondi: int = rules.TURNO_SECONDI,
                           chiave: str | None = None, etichetta: str | None = None, unita: str = "",
                           fonte: str | None = None) -> RisorsaRigenerazione:
     """Regola di rigenerazione della risorsa in un contesto (una sola per contesto): la crea o la sostituisce.
-    La formula può riferirsi al massimo della risorsa stessa («15% del massimo di MP»)."""
+    La formula può riferirsi al massimo della risorsa stessa («15% del massimo di MP»). È un ritmo: «formula ogni
+    `ogni_secondi`», applicato al tempo trascorso (D38). Può essere negativa: la risorsa si disperde (D43)."""
     if db.get(Contesto, contesto_id) is None:
         raise RisorsaNonValida(f"Contesto sconosciuto (id {contesto_id}).")
     if not isinstance(ogni_secondi, int) or isinstance(ogni_secondi, bool) or ogni_secondi <= 0:
@@ -424,11 +450,55 @@ def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
     return cambiato
 
 
+def _segue(db: Session, risorsa_id: int) -> list[int]:
+    """Gli id delle statistiche che la risorsa segue (flag `segue_statistica`); vuoto se non ne segue."""
+    return next((list(d["segue"]) for d in definizioni(db) if d["id"] == risorsa_id), [])
+
+
+def allinea(p: Character | Npc) -> bool:
+    """Porta le righe di risorsa del portatore a ciò che le sue statistiche dicono (D37): una risorsa che segue una
+    statistica c'è per chi ha quella statistica e non c'è per chi non la ha. Le altre righe non si toccano.
+    È il punto unico della regola «statistica e risorsa vanno insieme»: app/statistiche.py lo chiama ogni volta che
+    le righe di statistica cambiano. Una riga nuova parte dal massimo. Ritorna True se qualcosa è cambiato."""
+    from . import statistiche  # import locale: statistiche chiama questo modulo allo stesso modo
+    db = _sessione(p)
+    ha = {r["stat_id"] for r in statistiche.del_portatore(db, p)}
+    attuali = {r.risorsa_id: r for r in _righe(db, p)}
+    cambiato = False
+    for d in definizioni(db):
+        if not d["segue"]:
+            continue
+        sua, riga = any(s in ha for s in d["segue"]), attuali.get(d["id"])
+        if sua and riga is None:
+            riga = PgRisorsa(risorsa_id=d["id"], attuale=None)
+            if isinstance(p, Character):
+                p.righe_risorsa.append(riga)
+            else:
+                riga.npc_id = p.id
+                db.add(riga)
+            cambiato = True
+        elif not sua and riga is not None:
+            if isinstance(p, Character):
+                p.righe_risorsa.remove(riga)
+            else:
+                db.delete(riga)
+            cambiato = True
+    if cambiato:
+        _tocca(p)
+        if not isinstance(p, Character):
+            db.flush()  # le righe di un PNG non stanno in una relazione: chi le rilegge subito deve trovarle
+    return cambiato
+
+
 def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | None = None) -> PgRisorsa:
     """Dà al portatore una risorsa del catalogo (D9: «la possiede solo se gli è stata assegnata»). Senza `attuale`
-    parte dal massimo."""
+    parte dal massimo. Se la risorsa segue una statistica, il portatore riceve anche quella (D37), con valori a zero:
+    l'una senza l'altra non ha senso."""
     if db.get(Risorsa, risorsa_id) is None:
         raise RisorsaNonValida(f"Risorsa sconosciuta (id {risorsa_id}).")
+    from . import statistiche  # import locale, come in `allinea`
+    for stat_id in _segue(db, risorsa_id):
+        statistiche.assegna(db, p, stat_id)  # dà la statistica e, con `allinea`, la riga della risorsa
     riga = next((r for r in _righe(db, p) if r.risorsa_id == risorsa_id), None)
     if riga is None:
         riga = PgRisorsa(risorsa_id=risorsa_id)
@@ -444,10 +514,14 @@ def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | N
 
 
 def togli(db: Session, p: Character | Npc, risorsa_id: int) -> None:
-    """Toglie al portatore una risorsa del catalogo. Quelle di sistema non si tolgono a un PG."""
+    """Toglie al portatore una risorsa del catalogo. Quelle di sistema non si tolgono a un PG. Se la risorsa segue
+    una statistica, si toglie anche quella (D37)."""
     r = db.get(Risorsa, risorsa_id)
     if r is not None and r.di_sistema and isinstance(p, Character):
         raise RisorsaNonValida(f"{r.codice} è una risorsa di sistema: non si può togliere.")
+    from . import statistiche  # import locale, come in `allinea`
+    for stat_id in _segue(db, risorsa_id):
+        statistiche.togli(db, p, stat_id)  # toglie la statistica e, con `allinea`, la riga della risorsa
     for riga in _righe(db, p):
         if riga.risorsa_id == risorsa_id:
             if isinstance(p, Character):
@@ -462,7 +536,8 @@ def togli(db: Session, p: Character | Npc, risorsa_id: int) -> None:
 
 def pubbliche(db: Session, ri: dict) -> list[dict]:
     """Le risorse possedute come le mostra la scheda: [{id, code, codice, name, colore, di_sistema, value, max,
-    turno}]. `turno` = quanto si rigenera a fine turno di scontro (None se in quel contesto non ha una regola)."""
+    aspetto, turno}]. `turno` = quanto cambia a fine turno di scontro (None se in quel contesto non ha una regola).
+    Valori esatti, con i decimali (D38): li arrotonda chi li mostra."""
     mx = rules.resource_max_fn(ri)
     val = rules.resource_values(ri)
     ctx = contesto_turno(db)
@@ -471,13 +546,14 @@ def pubbliche(db: Session, ri: dict) -> list[dict]:
         g = next((x for x in r["regen"] if x["contesto_id"] == ctx), None) if ctx is not None else None
         out.append({"id": r["id"], "code": r["code"], "codice": r["codice"], "name": r["name"], "colore": r["colore"],
                     "di_sistema": r["di_sistema"], "value": val[r["code"]], "max": mx(r["id"]),
-                    "turno": rules.regen_gain(rules.regen_per_tick(ri, g, mx), g["ogni"], rules.TURNO_SECONDI) if g else None})
+                    "aspetto": r["aspetto"],
+                    "turno": rules.clean(rules.regen_gain(rules.regen_per_tick(ri, g, mx), g["ogni"], rules.TURNO_SECONDI)) if g else None})
     return out
 
 
 def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
     """Le risorse possedute come le porta un combattente nello stato di uno scontro, indicizzate per id:
-    {"<id>": {id, codice, nome, colore, campo, att, max, regen}}.
+    {"<id>": {id, codice, nome, colore, aspetto, campo, att, max, regen}}.
     - `campo`: per le tre risorse di sistema il valore sta nei campi `hp`/`mp`/`sp` del combattente (il motore vi si
       riferisce direttamente); per le altre sta qui, in `att` e `max`.
     - `regen`: la regola del contesto del turno di scontro, già calcolata: {ogni, quanto}. None = non si rigenera."""
@@ -488,7 +564,7 @@ def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
     for r in ri.get("risorse") or []:
         g = next((x for x in r["regen"] if x["contesto_id"] == ctx), None) if ctx is not None else None
         top = mx(r["id"])
-        e = {"id": r["id"], "codice": r["codice"], "nome": r["name"], "colore": r["colore"],
+        e = {"id": r["id"], "codice": r["codice"], "nome": r["name"], "colore": r["colore"], "aspetto": r["aspetto"],
              "campo": r["code"] if r["di_sistema"] else None,
              "regen": {"ogni": g["ogni"], "quanto": rules.clean(rules.regen_per_tick(ri, g, mx))} if g else None}
         if not r["di_sistema"]:
@@ -498,9 +574,9 @@ def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
 
 
 def rigenera(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
-    """Reazione al tempo «rigenerazione» (D15, D29): ogni risorsa che il portatore possiede e che ha una regola nel
-    contesto recupera quanto dice la regola, mai oltre il massimo. Vale per ogni portatore, non solo per i PG.
-    Ritorna {chiave API: {gain, value, label}}."""
+    """Reazione al tempo «rigenerazione» (D15, D29, D38): ogni risorsa che il portatore possiede e che ha una regola
+    nel contesto cambia di quanto dice la regola per il tempo trascorso, mai oltre il massimo né sotto zero. Il valore
+    si salva esatto. Vale per ogni portatore, non solo per i PG. Ritorna {chiave API: {gain, value, label}}."""
     esito = rules.regenerate(ri, secondi, contesto_id)
     if any(g["gain"] for g in esito.values()):
         scrivi(p, {k: g["value"] for k, g in esito.items() if g["gain"]}, ri)

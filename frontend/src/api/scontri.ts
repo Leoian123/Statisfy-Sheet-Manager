@@ -1,6 +1,7 @@
 // Scontri sulla plancia (/api/scontri): stato del motore di combattimento del backend (app/engine.py).
 import { request } from "./client";
 import type { MechActionSlot, MechCost, MechDuration, MechKind, MechTarget, MechTiming } from "./mech";
+import type { ResourceLook } from "./types";
 
 export type Side = "alleati" | "nemici";
 
@@ -28,9 +29,10 @@ export interface CombatAbility {
  *  combattente (`campo`); per le altre qui, in `att` e `max`. `regen` = quanto recupera a fine turno. */
 export interface CombatantResource {
   id: number; codice: string; nome: string; colore: string; campo: "hp" | "mp" | "sp" | null;
+  aspetto?: ResourceLook;
   att?: number; max?: number; regen: { ogni: number; quanto: number } | null;
 }
-export interface ResourceGauge { codice: string; nome: string; colore: string; cur: number; max: number }
+export interface ResourceGauge { codice: string; nome: string; colore: string; cur: number; max: number; aspetto?: ResourceLook }
 
 /** Le risorse di un combattente con valore e massimo, nell'ordine del catalogo. Chi non ha l'elenco (creature ed
  *  evocazioni) ha solo i tre campi di sistema. */
@@ -44,7 +46,7 @@ export function combatantResources(c: Combatant): ResourceGauge[] {
     ];
   }
   return own.sort((a, b) => a.id - b.id).map((r) => ({
-    codice: r.codice, nome: r.nome, colore: r.colore,
+    codice: r.codice, nome: r.nome, colore: r.colore, aspetto: r.aspetto,
     cur: Number(r.campo ? c[r.campo] : r.att ?? 0), max: Number(r.campo ? c[`${r.campo}_max`] : r.max ?? 0),
   }));
 }

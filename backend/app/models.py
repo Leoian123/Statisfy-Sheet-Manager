@@ -9,7 +9,7 @@ from .db import Base
 # Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
 # è un cambio di schema: nuova revisione. Usati da app/catalogo.py e app/decisioni.py.
 _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
-              "titolo", "creatura")
+              "titolo", "creatura", "dominio")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
                    "class_up")
@@ -18,6 +18,11 @@ _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
 # Polarità di uno status: il motore la legge per dissolvi, ruba buff, doma e per decidere se un effetto è ostile.
 _POLARITA_STATUS = ("buono", "cattivo")
+# I tre tipi di danno di sistema (D41): ogni altro tipo di danno è l'id della voce da cui nasce (sfera, dominio
+# divino, status). Il motore li tratta in modo diverso: «puro» ignora resistenze, difese e scudi, «fisico» si blocca.
+_TIPI_DANNO_SISTEMA = ("fisico", "magico", "puro")
+# Come si mostra una risorsa (D43): una barra oppure un contatore a tacche. Solo presentazione.
+_ASPETTI_RISORSA = ("barra", "tacche")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -482,13 +487,16 @@ class FormulaTermine(Base):
 class Risorsa(Base):
     """Risorsa del catalogo. Le tre `di_sistema` (HP, MP, SP) esistono su ogni PG; le altre (KI e le future) le crea il
     Master. Il massimo non si salva: è `formula_max` più i bonus degli oggetti. Il codice è solo la chiave con cui le
-    API e le meccaniche salvate indicano la risorsa; nel programma vale l'id."""
+    API e le meccaniche salvate indicano la risorsa; nel programma vale l'id. `aspetto` dice solo come si mostra: una
+    barra, oppure un contatore a tacche per le risorse che si accumulano e si spendono (le «cariche» di D43)."""
     __tablename__ = "risorsa"
+    __table_args__ = (CheckConstraint(_in("aspetto", _ASPETTI_RISORSA), name="aspetto"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     codice: Mapped[str] = mapped_column(String(10), unique=True)
     di_sistema: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     colore: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     formula_max_id: Mapped[int] = mapped_column(ForeignKey("formula.id"))
+    aspetto: Mapped[str] = mapped_column(String(8), nullable=False, default="barra", server_default="barra")
     voce: Mapped[Voce] = relationship(lazy="joined")
     formula_max: Mapped[Formula] = relationship(lazy="joined", foreign_keys=[formula_max_id])
     rigenerazioni: Mapped[list["RisorsaRigenerazione"]] = relationship(
@@ -537,24 +545,19 @@ class PgRisorsa(Base):
 # ---------- Sfere e dei (passo 5, SCHEMA.md §3.3) ----------
 
 class Sfera(Base):
-    """Sfera della magia: voce del catalogo, unica fonte di tipi di danno ed etichette (D3). Il grado di un PG in una
-    sfera resta una skill (passo 7). `codice` è solo la chiave con cui le bozze della Forgia e le abilità salvate
-    indicano la sfera («Vis»); nel programma vale l'id. `tipo_danno`, `analoga_id`, `opposta_id` e `note_gradi` sono
-    facoltativi: vuoto = non ancora definito. Il resto è ciò che la Forgia mostra oggi: l'elemento («Fuoco»), il
+    """Sfera della magia: voce del catalogo. È anche un tipo di danno: il danno di una sfera è la sfera stessa, per
+    id (D41; app/tipi_danno.py). Il grado di un PG in una sfera resta una skill (passo 7). `codice` è solo la chiave
+    con cui le bozze della Forgia e le abilità salvate indicano la sfera («Vis»); nel programma vale l'id.
+    `note_gradi` è facoltativo: vuoto = non ancora definito. Il resto è ciò che la Forgia mostra oggi: l'elemento («Fuoco»), il
     giudizio di compatibilità con le sfere per cui non c'è una riga in `sfera_compatibilita`, la nota sulle
     combinazioni e la metamagia propria della sfera."""
     __tablename__ = "sfera"
     __table_args__ = (
         CheckConstraint(_in("compat_predefinita", _GIUDIZI_SFERA), name="compat_predefinita"),
-        CheckConstraint("analoga_id IS NULL OR analoga_id <> voce_id", name="analoga"),
-        CheckConstraint("opposta_id IS NULL OR opposta_id <> voce_id", name="opposta"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     codice: Mapped[str] = mapped_column(String(40), unique=True)
     elemento: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    tipo_danno: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
-    analoga_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
-    opposta_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
     note_gradi: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     compat_predefinita: Mapped[str] = mapped_column(String(1), nullable=False, default="N", server_default="N")
     nota_compat: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
@@ -580,20 +583,33 @@ class SferaCompatibilita(Base):
     giudizio: Mapped[str] = mapped_column(String(1))
 
 
+class Dominio(Base):
+    """Dominio divino (D41): l'aspetto della realtà che appartiene a una divinità invece che alla magia, il
+    contraltare divino della sfera (Luce, Ombra). È una voce del catalogo ed è un tipo di danno, per id: quello dei
+    miracoli concessi dagli dei del dominio (app/tipi_danno.py). Solo app/dei.py lo legge e lo scrive."""
+    __tablename__ = "dominio"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
 class Dio(Base):
     """Divinità: voce del catalogo (nome, e come descrizione ciò su cui regna). I miracoli e il favore la raggiungono
     per id (D16). `chiave` è solo ciò che le bozze della Forgia salvano per indicarla («luxor»). `affini` = le nature
-    di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi."""
+    di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi.
+    `dominio_id` è il suo dominio divino (D41); vuoto = non ne ha. La vecchia colonna di testo `dominio` resta com'era
+    al momento della revisione 0010, non più letta né aggiornata: il nome del dominio è quello della sua voce."""
     __tablename__ = "dio"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     chiave: Mapped[str] = mapped_column(String(40), unique=True)
     dominio: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    dominio_id: Mapped[int | None] = mapped_column(ForeignKey("dominio.voce_id"), nullable=True, default=None, index=True)
     epiteto: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     tono: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     voti: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     originario: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     affini: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     voce: Mapped[Voce] = relationship(lazy="joined")
+    dominio_rif: Mapped["Dominio | None"] = relationship(lazy="joined")
 
 
 class Status(Base):
@@ -603,7 +619,10 @@ class Status(Base):
     anche un Veleno (app/status.py, `catena_di`). `categoria` raggruppa status che si escludono a vicenda: oggi solo
     `forma` (una trasformazione toglie la precedente). `soglia` + `diventa_id`: raggiunti quegli stack lo status
     sparisce e diventa l'altro, da solo (D12). `durata_suggerita_s` è solo un suggerimento per chi lo applica, in
-    secondi (D15); vuoto = perenne. `tipo_danno` è il tipo predefinito del danno a turno o della resistenza.
+    secondi (D15); vuoto = perenne. Il tipo di danno predefinito del danno a turno o della resistenza è un riferimento
+    (D41): uno dei tre tipi di sistema (`tipo_danno_sistema`) oppure la voce da cui nasce (`tipo_danno_voce_id`: una
+    sfera, un dominio divino, uno status). Uno status che punta a se stesso è un tipo di danno: «Veleno» infligge
+    danno da Veleno.
     `mech` (effetti numerici, D4) è previsto dallo schema e oggi vuoto per tutti."""
     __tablename__ = "status"
     __table_args__ = (
@@ -614,6 +633,9 @@ class Status(Base):
         CheckConstraint("soglia IS NULL OR soglia >= 1", name="soglia"),
         CheckConstraint("stack_max IS NULL OR stack_max >= 1", name="stack_max"),
         CheckConstraint("durata_suggerita_s IS NULL OR durata_suggerita_s >= 1", name="durata"),
+        CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
+                        name="tipo_danno_sistema"),
+        CheckConstraint("tipo_danno_sistema IS NULL OR tipo_danno_voce_id IS NULL", name="tipo_danno"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
@@ -625,8 +647,9 @@ class Status(Base):
     diventa_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
     mech: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     dispellabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
-    tipo_danno: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
-    voce: Mapped[Voce] = relationship(lazy="joined")
+    tipo_danno_sistema: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
+    tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
 
 
 class StatusCombinazione(Base):
@@ -680,10 +703,12 @@ class StatusIstanza(Base):
     `durata_s` = secondi rimanenti (D15), vuoto = perenne. `valore` = intensità decisa da chi applica.
     `origine_voce_id` = la voce che l'ha causato, vuoto = applicato dal Master (scelta tecnica 11).
     Tre campi in più rispetto allo schema, serviti a non perdere ciò che lo scontro sa di un'istanza: `etichetta`
-    (testo mostrato quando non è il nome della definizione: «Forma: Lupo»), `chiave` (a cosa si riferisce: la
-    statistica di combattimento di «Modifica», il tipo di danno di un danno a turno o di una resistenza) e `polarita`
-    (solo quando la decide chi applica; vuoto = quella della definizione). `statistica_id` resta vuoto finché le
-    modifiche non puntano a statistiche del catalogo (passo 8)."""
+    (testo mostrato quando non è il nome della definizione: «Forma: Lupo»), `chiave` (a cosa si riferisce, quando è
+    un vocabolario del motore: la statistica di combattimento di «Modifica», oppure uno dei tre tipi di danno di
+    sistema) e `polarita` (solo quando la decide chi applica; vuoto = quella della definizione).
+    `tipo_danno_voce_id` (D41) è il tipo di danno di un danno a turno, di una resistenza o di una vulnerabilità quando
+    nasce da una voce del catalogo (sfera, dominio divino, status): lo stesso riferimento usato dal danno.
+    `statistica_id` resta vuoto finché le modifiche non puntano a statistiche del catalogo (passo 8)."""
     __tablename__ = "status_istanza"
     __table_args__ = (
         CheckConstraint(_UN_PORTATORE, name="portatore"),
@@ -707,6 +732,7 @@ class StatusIstanza(Base):
     etichetta: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
     chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     polarita: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
+    tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
 
 
 @event.listens_for(Session, "before_flush")

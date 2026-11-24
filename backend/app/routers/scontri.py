@@ -304,11 +304,12 @@ def _pcs(db: Session, state: dict) -> dict[int, Character]:
 
 
 def resource_values(cb: dict) -> dict:
-    """Valori attuali delle risorse che un combattente possiede, con la chiave delle API ({"hp": …, "ki": …})."""
+    """Valori attuali delle risorse che un combattente possiede, con la chiave delle API ({"hp": …, "ki": …}).
+    Esatti (D38): quello che lo scontro lascia è ciò che la scheda salva, senza arrotondare ai centesimi."""
     out = {}
     for e in (cb.get("risorse") or {}).values():
         box, att, _ = E.dove(cb, e)
-        out[str(e["codice"]).lower()] = rules.clean(round(rules.num(box.get(att)), 2))
+        out[str(e["codice"]).lower()] = rules.clean(rules.num(box.get(att)))
     return out
 
 

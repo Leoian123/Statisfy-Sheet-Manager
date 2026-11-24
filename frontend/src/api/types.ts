@@ -152,11 +152,15 @@ export interface Death {
 export interface Resources { hp: number; mp: number; sp: number; [code: string]: number }
 export type ResourceKey = string;
 
-/** Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice e colore vengono dalla
- *  definizione. `turno` = quanto recupera a fine turno di scontro (null = in combattimento non si rigenera). */
+/** Come si mostra una risorsa: una barra, oppure un contatore a tacche (le risorse che si accumulano e si spendono). */
+export type ResourceLook = "barra" | "tacche";
+
+/** Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice, colore e aspetto vengono
+ *  dalla definizione. `turno` = quanto cambia a fine turno di scontro (null = in combattimento non si rigenera;
+ *  negativo = si disperde). I valori arrivano esatti, con i decimali: si arrotondano solo qui, quando si mostrano. */
 export interface OwnedResource {
   id: number; code: string; codice: string; name: string; colore: string; di_sistema: boolean;
-  value: number; max: number; turno: number | null;
+  value: number; max: number; aspetto?: ResourceLook; turno: number | null;
 }
 
 /** Profilo descrittivo (solo testo, nessun effetto sulle regole). */
@@ -379,6 +383,10 @@ export interface CharRollRequest { call: RollCall; reason?: string; mods?: RollM
  *  scontro (0 = perenne). */
 export interface StatusAddosso {
   id: number; status_id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo";
-  durata_s: number | null; turni: number; stack: number; valore: number; chiave: string;
+  durata_s: number | null; turni: number; stack: number; valore: number;
+  /** a cosa si riferisce, come si mostra: la statistica modificata o il nome del tipo di danno */
+  chiave: string;
+  /** il tipo di danno a cui si riferisce, come riferimento del catalogo (un tipo di sistema o `voce:<id>`) */
+  tipo_danno?: string | null;
   origine_voce_id: number | null; applicata_at: string;
 }

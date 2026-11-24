@@ -247,7 +247,7 @@ def _code(c: dict, flag: str) -> str:
 
 # ---------- Risorse: formule come dato (passo 4, D9, D28) ----------
 # Una risorsa posseduta è un dict preparato da app/risorse.py:
-#   {id, code (chiave nelle API, minuscola), codice, name, colore, di_sistema, note, segue[stat_id], attuale,
+#   {id, code (chiave nelle API, minuscola), codice, name, colore, aspetto, di_sistema, note, segue[stat_id], attuale,
 #    max: FORMULA, regen: [{id, contesto_id, ogni, chiave, etichetta, unita, formula: FORMULA}]}
 #   FORMULA = {base, fonte, termini: [{stat_id | risorsa_id, ref (codice mostrato), molt, div}]}
 # Qui le si legge soltanto, per id: nessun accesso al database.
@@ -348,19 +348,34 @@ def regen_per_tick(c: dict, g: dict, res_max: Callable[[int], float] | None = No
     return v + (num((c.get("item_bonus") or {}).get(g["chiave"])) if g.get("chiave") else 0)
 
 
-def regen_gain(per_tick: float, ogni: float, secondi: float) -> int:
-    """Rigenerazione in `secondi`: uno scatto per ogni `ogni` secondi interi trascorsi, ognuno arrotondato come oggi a
-    fine turno (js_round). I secondi che non completano uno scatto non contano e non si accumulano."""
-    ogni = int(num(ogni))
+def regen_gain(per_tick: float, ogni: float, secondi: float) -> float:
+    """Rigenerazione in `secondi` (D38): calcolata sul tempo trascorso, non a scatti. Una regola «`per_tick` ogni
+    `ogni` secondi» è un ritmo: rende `per_tick × secondi / ogni`, con i decimali, anche per una frazione di scatto.
+    Così il risultato non dipende da come il tempo viene diviso (60 minuti in una volta = un minuto per 60 volte).
+    Può essere negativa: una risorsa che si disperde (D43)."""
+    ogni = num(ogni)
     if ogni <= 0:
-        return 0
-    return max(0, int(num(secondi) // ogni) * js_round(num(per_tick)))
+        return 0.0
+    return num(per_tick) * num(secondi) / ogni
+
+
+def regen_step(cur: float, top: float, delta: float) -> tuple[float, float]:
+    """Applica una rigenerazione `delta` a una risorsa che vale `cur` su un massimo `top`: mai oltre il massimo, mai
+    sotto zero (D43). Chi è già oltre il massimo non recupera (ma una rigenerazione negativa lo fa scendere). Ritorna (quanto è cambiata, nuovo
+    valore), esatti: si arrotonda solo quando si mostra (D38). È l'unico calcolo, per la scheda e per lo scontro."""
+    cur, top, delta = num(cur), num(top), num(delta)
+    if delta >= 0:
+        gain = max(0.0, min(top - cur, delta))
+    else:
+        gain = -min(max(cur, 0.0), -delta)
+    return gain, cur + gain
 
 
 def regenerate(c: dict, secondi: float, contesto_id: int | None, values: dict[str, float] | None = None) -> dict:
-    """Passo di rigenerazione di una scheda (D15): per ogni risorsa posseduta con una regola nel contesto dato, quanto
-    recupera in `secondi`, mai oltre il massimo. Ritorna {chiave API: {gain, value, label}} nell'ordine delle risorse;
-    senza una regola per il contesto la risorsa non compare. `values` = valori attuali da cui partire."""
+    """Passo di rigenerazione di una scheda (D15, D38): per ogni risorsa posseduta con una regola nel contesto dato,
+    quanto cambia in `secondi`, mai oltre il massimo né sotto zero. Ritorna {chiave API: {gain, value, label}}
+    nell'ordine delle risorse, con i valori esatti; senza una regola per il contesto la risorsa non compare.
+    `values` = valori attuali da cui partire."""
     mx = resource_max_fn(c)
     values = values if values is not None else resource_values(c)
     out: dict[str, dict] = {}
@@ -371,9 +386,8 @@ def regenerate(c: dict, secondi: float, contesto_id: int | None, values: dict[st
         if g is None:
             continue
         top = num(mx(r["id"]))
-        cur = num(values.get(r["code"], top))
-        gain = max(0, min(top - cur, regen_gain(regen_per_tick(c, g, mx), g["ogni"], secondi)))
-        out[r["code"]] = {"gain": clean(gain), "value": clean(min(top, cur + gain)), "label": r["codice"]}
+        gain, value = regen_step(values.get(r["code"], top), top, regen_gain(regen_per_tick(c, g, mx), g["ogni"], secondi))
+        out[r["code"]] = {"gain": clean(gain), "value": clean(value), "label": r["codice"]}
     return out
 
 
@@ -1293,7 +1307,7 @@ def roll_drop(profile: dict, rng) -> dict:
 # Sfere (passo 5 della migrazione a entità): sono voci del catalogo, non un elenco del programma. Le funzioni qui
 # sotto non toccano il database: ricevono `sfere`, le definizioni preparate da app/sfere.py (`sfere.definizioni`):
 #   {id, key, name, it, field, flags[], compat, giudizi{id dell'altra sfera: giudizio}, nota, meta{name, text}|None,
-#    tipo_danno, analoga_id, opposta_id, note_gradi, archiviata}
+#    note_gradi, archiviata}
 # - `key` è il codice con cui le bozze della Forgia e le abilità salvate indicano la sfera («Vis»): `sphere_of` è il
 #   solo punto in cui diventa una definizione (e quindi un id). Transizione fino al passo 7, come le sigle delle
 #   risorse nelle meccaniche (D4).
@@ -1715,8 +1729,40 @@ def resource_errors(resources: dict, maxes: dict) -> list[str]:
 # ---------- Combattimento (funzioni pure su dict) ----------
 
 def fmt_n(x: float) -> str:
-    """Intero con separatore delle migliaia all'italiana."""
+    """Intero con separatore delle migliaia all'italiana. È l'arrotondamento «a schermo» dei testi scritti dal
+    server (registri): i valori delle risorse si conservano esatti (D38)."""
     return f"{js_round(num(x)):,}".replace(",", ".")
+
+
+def fmt_delta(x: float) -> str:
+    """Una variazione con il segno, arrotondata all'intero come ogni numero mostrato: «+17», «−3». Una variazione
+    che c'è ma non arriva a 1 si scrive «+<1» (o «−<1»), per non mostrare «+0» a chi ha recuperato qualcosa."""
+    x = num(x)
+    segno = "−" if x < 0 else "+"
+    return segno + ("<1" if 0 < abs(x) < 0.5 else fmt_n(abs(x)))
+
+
+def passa_ricariche(combat: dict, secondi: float) -> list[str]:
+    """Fa passare `secondi` per le ricariche a turni della plancia (D39): ognuna perde il tempo trascorso e a zero
+    l'abilità è di nuovo pronta. È l'unica funzione che le fa scalare: la usa `avanza_tempo`, quindi sia la fine turno
+    (6 secondi: un turno in meno, come sempre) sia il tempo che il Master fa passare fuori dagli scontri.
+    Il tempo rimasto si conta in secondi (`secondi`, accanto a `turns` che è ciò che si mostra, per eccesso), così il
+    risultato non dipende da come il tempo viene diviso. Ritorna i nomi delle abilità tornate pronte."""
+    restano, pronte = [], []
+    for cd in combat.get("cooldowns") or []:
+        resta = num(cd.get("secondi")) if cd.get("secondi") is not None else num(cd.get("turns")) * TURNO_SECONDI
+        resta -= num(secondi)
+        if resta <= 0:
+            pronte.append(cd.get("name", ""))
+            continue
+        nuovo = {**cd, "turns": int(math.ceil(resta / TURNO_SECONDI))}
+        if resta == nuovo["turns"] * TURNO_SECONDI:
+            nuovo.pop("secondi", None)  # turni interi: resta la forma di sempre
+        else:
+            nuovo["secondi"] = clean(resta)
+        restano.append(nuovo)
+    combat["cooldowns"] = restano
+    return pronte
 
 
 def add_log(combat: dict, text: str, limit: int = 20) -> None:
@@ -1754,13 +1800,16 @@ def apply_damage(resources: dict, combat: dict, amount: int) -> None:
             add_log(combat, "HP a zero: il personaggio è a terra.")
 
 
-def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None) -> None:
+def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None,
+             ready: list[str] | None = None) -> None:
     """Fine turno sulla scheda. `regen` = rigenerazione del turno, cioè l'esito di `regenerate` per i secondi di un
-    turno nel contesto del turno di scontro: {chiave: {gain, value, label}} per ogni risorsa che ha una regola."""
+    turno nel contesto del turno di scontro: {chiave: {gain, value, label}} per ogni risorsa che ha una regola.
+    `ready` = le abilità tornate pronte in questo turno: le ricariche le ha già fatte scalare il tempo
+    (`passa_ricariche`, reazione di `avanza_tempo`), qui si scrive solo la riga del registro."""
     parts = []
     for k, g in (regen or {}).items():
         resources[k] = g["value"]
-        parts.append(f"{g['label']} +{fmt_n(g['gain'])}")
+        parts.append(f"{g['label']} {fmt_delta(g['gain'])}")
     add_log(combat, "Fine turno" + (": " + ", ".join(parts) if parts else "") + ".")
     effects = combat.get("effects") or []
     for e in effects:
@@ -1773,11 +1822,6 @@ def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = No
     combat["effects"] = [e for e in effects if e["turns"] > 0]
     if expired:
         add_log(combat, f"Effetti terminati: {', '.join(expired)}.")
-    cds = combat.get("cooldowns") or []
-    for cd in cds:
-        cd["turns"] = int(num(cd.get("turns"))) - 1
-    ready = [cd["name"] for cd in cds if cd["turns"] <= 0]
-    combat["cooldowns"] = [cd for cd in cds if cd["turns"] > 0]
     if ready:
         add_log(combat, f"Di nuovo pronte: {', '.join(ready)}.")
     combat["turn"] = int(combat.get("turn", 1)) + 1

@@ -194,6 +194,10 @@ main#view { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .bar-fill { height: 100%; border-radius: 999px; background: var(--c, var(--violet)); transition: width .3s ease; }
 /* Il colore di una barra di risorsa (--c) viene dalla definizione della risorsa, messo sulla barra dal componente:
    --hp, --mp, --sp e --ki qui sopra sono solo la tavolozza del tema a cui quelle definizioni si riferiscono. */
+/* Contatore a tacche: una tacca per punto, piena se il punto c'è. Stessa altezza e stesso colore della barra. */
+.bar-pips { display: flex; gap: 3px; height: 8px; }
+.bar-pip { flex: 1 1 0; min-width: 2px; max-width: 18px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); }
+.bar-pip.on { background: var(--c, var(--violet)); border-color: transparent; }
 .bar.exp { --c: var(--gold); } .bar.exp .bar-track { height: 5px; }
 
 /* ---------- Tabelle ---------- */

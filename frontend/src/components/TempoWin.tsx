@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { tempoApi, type Contesto, type TempoEsito } from "../api/tempo";
 import { useAppData } from "../auth/AppData";
-import { n } from "../lib/format";
+import { n, nDelta } from "../lib/format";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -122,7 +122,7 @@ export function TempoWin() {
               {scelto.rigenerazioni.length
                 ? <>Si rigenerano: {Array.from(new Set(scelto.rigenerazioni.map((r) => r.risorsa))).join(", ")} (passa sopra per le regole). Mai oltre il massimo.</>
                 : "In questo contesto nessuna risorsa si rigenera."}
-              {" "}Gli status a tempo scalano comunque.
+              {" "}Status a tempo e ricariche scalano comunque.
             </p>
           )}
           {error && <InlineError message={error} />}
@@ -132,11 +132,13 @@ export function TempoWin() {
               {esito.personaggi.slice().sort((a, b) => Object.keys(b.recuperato).length - Object.keys(a.recuperato).length).map((p) => {
                 const voci = Object.entries(p.recuperato);
                 const scaduti = p.scaduti ?? [];
+                const pronte = p.pronte ?? [];
                 return (
                   <li key={p.id} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${n(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
                     <b>{p.name}</b>
-                    <span className="small">{voci.length ? voci.map(([k, v]) => `${k.toUpperCase()} +${n(v)}`).join(", ") : <span className="muted">nulla da recuperare</span>}</span>
+                    <span className="small">{voci.length ? voci.map(([k, v]) => `${k.toUpperCase()} ${nDelta(v)}`).join(", ") : <span className="muted">nulla da recuperare</span>}</span>
                     {scaduti.length > 0 && <span className="small" title="Status terminati mentre il tempo passava">terminati: {scaduti.join(", ")}</span>}
+                    {pronte.length > 0 && <span className="small" title="Abilità la cui ricarica è finita mentre il tempo passava">di nuovo pronte: {pronte.join(", ")}</span>}
                   </li>
                 );
               })}

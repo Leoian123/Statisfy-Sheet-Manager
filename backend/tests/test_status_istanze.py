@@ -17,7 +17,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Creatura, CreaturaIstanza, Npc, PgRisorsa, Scontro, StatusIstanza, Ticket, User, Voce
 from conftest import pre_alembic
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import applica, regola, sid
 
@@ -94,7 +94,7 @@ def test_revision_on_a_pre_alembic_db_adds_empty_tables(client, master):
     pre_alembic(config.DATABASE_URL)
     assert not set(TABELLE + ("pg_risorsa",)) & set(inspect(engine).get_table_names())
     esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == "0009" and verifica(engine) == []
+    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
     with engine.connect() as c:
         for t in TABELLE:  # nessun dato da trasformare: nascono vuote
             assert c.scalar(select(func.count()).select_from(Table(t, MetaData(), autoload_with=c))) == 0
@@ -351,7 +351,7 @@ def test_duration_drops_six_seconds_at_each_turn_end_in_a_fight(client, master):
     assert any(r["t"] == "Terminati su Kelvin: Veleno." for r in sc["state"]["registro"])
     # stessa strada dentro e fuori: le due reazioni al tempo, nello stesso ordine
     assert [r.__name__ for r in E.REAZIONI_TURNO] == ["rigenera", "scadenze"]
-    assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status"]
+    assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status", "ricariche"]  # la terza è di D39
 
 
 def test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones(client, master):

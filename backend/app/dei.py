@@ -1,8 +1,13 @@
 """Gli dei (passo 5 della migrazione a entità, docs/migrazione/SCHEMA.md §3.3; D6, D16).
 
-È il solo modulo che legge e scrive `dio`. Al resto del programma dà le **definizioni** degli dei come semplici dict
-(`definizioni`), con le chiavi di sempre (`key`, `name`, `domain`, `epithet`, `sphere`, `tone`, `affine`, `vows`) più
-l'id, e l'elenco nella forma che la Forgia mostra da sempre (`pubblici`).
+È il solo modulo che legge e scrive `dio` e `dominio`. Al resto del programma dà le **definizioni** degli dei come
+semplici dict (`definizioni`), con le chiavi di sempre (`key`, `name`, `domain`, `epithet`, `sphere`, `tone`, `affine`,
+`vows`) più l'id, e l'elenco nella forma che la Forgia mostra da sempre (`pubblici`).
+
+Il **dominio divino** (D41) è una voce del catalogo: il contraltare divino della sfera (Luce, Ombra). Un dio vi è
+collegato per id (`dominio_id`); `domain` nelle definizioni è il nome della voce, solo per mostrarlo. Un dominio è
+anche un tipo di danno, quello dei miracoli concessi dai suoi dei: l'elenco dei tipi lo compone app/tipi_danno.py da
+`domini`. Un dominio nasce quando serve: indicandone il nome alla creazione di un dio, o con `trova_o_crea_dominio`.
 
 Regole:
 - nel programma un dio si indica con il suo id. La **chiave** («luxor») è ciò che le bozze della Forgia salvano, il
@@ -17,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo
-from .models import Dio
+from .models import Dio, Dominio
 
 CHIAVE_MAX = 40
 
@@ -62,10 +67,36 @@ def _tutti(db: Session) -> list[Dio]:
     return list(db.scalars(select(Dio).order_by(Dio.voce_id)))
 
 
+def domini(db: Session) -> list[dict]:
+    """I domini divini del catalogo, nell'ordine del catalogo, archiviati compresi: [{id, nome, archiviata}]."""
+    return [{"id": d.voce_id, "nome": d.voce.nome, "archiviata": d.voce.stato == "archiviata"}
+            for d in db.scalars(select(Dominio).order_by(Dominio.voce_id))]
+
+
+def trova_o_crea_dominio(db: Session, nome: str, *, creata_da: int | None = None) -> Dominio:
+    """Il dominio divino con quel nome (o alias); se non c'è nasce nel catalogo, voce e dominio con un solo gesto."""
+    nome = str(nome or "").strip()
+    voce = catalogo.trova(db, "dominio", nome) if nome else None
+    if voce is None:
+        try:
+            voce = catalogo.crea(db, "dominio", nome, creata_da=creata_da, stato="definita")
+        except catalogo.VoceNonValida as e:
+            raise DioNonValido(f"Dominio: {e}") from None
+    d = db.get(Dominio, voce.id)
+    if d is None:
+        d = Dominio(voce_id=voce.id, voce=voce)
+        db.add(d)
+        db.flush()
+    return d
+
+
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli dei del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ha un miracolo di un
-    dio archiviato lo conserva). La forma è descritta in rules.py («Gli dei»)."""
-    return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome, "domain": g.dominio, "origin": bool(g.originario),
+    dio archiviato lo conserva). La forma è descritta in rules.py («Gli dei»). `domain` è il nome del dominio divino
+    (vuoto se non ne ha), `domain_id` il suo id."""
+    return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome,
+             "domain": g.dominio_rif.voce.nome if g.dominio_rif else "", "domain_id": g.dominio_id,
+             "origin": bool(g.originario),
              "epithet": g.epiteto, "sphere": g.voce.descrizione or "", "tone": g.tono, "affine": list(g.affini or []),
              "vows": list(g.voti or []), "archiviata": g.voce.stato == "archiviata"} for g in _tutti(db)]
 
@@ -87,26 +118,33 @@ def _testi(valori, cosa: str) -> list[str]:
     return [v.strip() for v in valori]
 
 
-def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", epiteto: str = "", tono: str = "",
-         ambito: str | None = None, voti: list[str] | None = None, affini: list[str] | None = None,
+def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_id: int | None = None, epiteto: str = "",
+         tono: str = "", ambito: str | None = None, voti: list[str] | None = None, affini: list[str] | None = None,
          originario: bool = False, creata_da: int | None = None) -> Dio:
     """Nuovo dio del catalogo (voce + dio). `ambito` è ciò su cui regna (la descrizione della voce); `affini` = le
-    nature di miracolo del suo dominio."""
+    nature di miracolo del suo dominio. Il dominio divino si indica con il suo id (`dominio_id`) oppure con il nome
+    (`dominio`): un nome nuovo fa nascere il dominio nel catalogo. Senza nessuno dei due il dio non ha un dominio."""
     chiave = str(chiave or "").strip()
     if not chiave or len(chiave) > CHIAVE_MAX:
         raise DioNonValido(f"La chiave di un dio ha da 1 a {CHIAVE_MAX} caratteri.")
     if per_chiave(db, chiave) is not None:
         raise DioNonValido(f"Esiste già un dio con la chiave {chiave}.")
     voti, affini = _testi(voti or [], "Voti"), _testi(affini or [], "Nature affini")
+    if dominio_id is not None:
+        if db.get(Dominio, dominio_id) is None:
+            raise DioNonValido(f"Dominio sconosciuto (id {dominio_id}).")
+    elif str(dominio or "").strip():
+        dominio_id = trova_o_crea_dominio(db, dominio, creata_da=creata_da).voce_id
     try:
         voce = catalogo.crea(db, "dio", nome, descrizione=ambito, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise DioNonValido(f"{chiave}: {e}") from None
-    g = Dio(voce_id=voce.id, chiave=chiave, dominio=str(dominio or "").strip(), epiteto=str(epiteto or "").strip(),
+    g = Dio(voce_id=voce.id, chiave=chiave, dominio_id=dominio_id, epiteto=str(epiteto or "").strip(),
             tono=str(tono or "").strip(), voti=voti, affini=affini,
             originario=bool(originario), voce=voce)
     db.add(g)
     db.flush()
+    db.refresh(g)
     return g
 
 

@@ -62,8 +62,9 @@ FORMULA_BASES = {
     "pct_hp": "% della vita", "pct_danno": "% del danno inflitto", "pct_eccesso": "% del danno in eccesso",
 }
 MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia"}
-DAMAGE_TYPES = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
-                "Spatium", "Tempus", "Luce", "Ombra", "Veleno"]
+# I tipi di danno non sono un elenco qui (D41): sono i tre di sistema più le sfere, i domini divini e gli status che
+# infliggono danno, letti dal catalogo (app/tipi_danno.py). Una meccanica indica il tipo con il nome di sempre; che
+# il nome esista lo controlla `damage_type_errors`, dove c'è il catalogo.
 TESTS = {
     "ha_status": "Ha lo status", "non_ha_status": "Non ha lo status", "hp_sotto": "Vita sotto %",
     "hp_sopra": "Vita sopra %", "tipo": "È del tipo", "taglia": "È della taglia", "stack_min": "Stack almeno",
@@ -267,8 +268,6 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: indica la percentuale.")
             if f.base == "dadi" and not f.dadi.strip():
                 errs.append(f"{where}: scrivi i dadi (es. 2d6+3).")
-            if f.tipo not in DAMAGE_TYPES:
-                errs.append(f"{where}: tipo di danno sconosciuto «{f.tipo}».")
         if e.bersaglio.forma == "catena" and e.bersaglio.n < 2:
             errs.append(f"{where}: una catena salta su almeno 2 bersagli.")
     if m.durata.tipo in ("turni", "canalizzato") and m.durata.turni < 1:
@@ -472,6 +471,28 @@ def resource_errors(m: Mech, codici) -> list[str]:
     return list(dict.fromkeys(errs))
 
 
+def damage_type_errors(m: Mech, tipi: dict | None) -> list[str]:
+    """Errori sui tipi di danno indicati da una meccanica: ogni formula deve indicare un tipo che esiste (D41).
+    `tipi` = la tabella dei tipi di danno del catalogo (app/status.tipi_danno). Come per le risorse, si controlla
+    dove c'è il catalogo: `parse` da solo non lo conosce."""
+    from . import tipi_danno as TD  # import locale: questo modulo resta senza dipendenze dal catalogo
+    errs = []
+
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    for e in effetti():
+        if e.formula is not None and TD.risolvi(tipi, e.formula.tipo) is None:
+            errs.append(f"Tipo di danno sconosciuto «{e.formula.tipo}».")
+    return list(dict.fromkeys(errs))
+
+
+def catalog_errors(m: Mech, codici, tipi: dict | None) -> list[str]:
+    """Tutto ciò che di una meccanica si controlla sul catalogo: le risorse e i tipi di danno che indica."""
+    return resource_errors(m, codici) + damage_type_errors(m, tipi)
+
+
 def status_names(m: Mech) -> list[str]:
     """Ogni status indicato da una meccanica (azioni, condizioni, scaling, costi in stack, combo), senza ripetizioni.
     Sono nomi: diventano id in un punto solo, `status.risolvi`."""
@@ -488,11 +509,13 @@ def status_names(m: Mech) -> list[str]:
     return list(dict.fromkeys(x for x in out if x.strip()))
 
 
-def vocabulary(risorse: dict[str, str] | None = None) -> dict:
+def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | None = None) -> dict:
     """Vocabolario per il client (Forgia, passo Meccanica). `risorse` = {CODICE: nome mostrato} delle risorse del
-    catalogo: diventano le scelte del costo, insieme a stack e cariche."""
+    catalogo: diventano le scelte del costo, insieme a stack e cariche. `tipi_danno` = i nomi dei tipi di danno del
+    catalogo fra cui scegliere (app/tipi_danno.scelte); senza catalogo, i soli tre di sistema."""
+    from . import tipi_danno as TD
     return {"events": EVENTS, "reactive": sorted(REACTIVE_EVENTS), "sides": SIDES, "shapes": SHAPES, "reach": REACH,
-            "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": DAMAGE_TYPES, "tests": TESTS,
+            "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": list(tipi_danno) if tipi_danno is not None else TD.scelte(None), "tests": TESTS,
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
             "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "kinds": KINDS,
             "max_effects": MAX_EFFECTS}

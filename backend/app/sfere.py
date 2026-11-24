@@ -3,8 +3,10 @@
 È il solo modulo che legge e scrive `sfera` e `sfera_compatibilita`. Al resto del programma dà:
 - le **definizioni** delle sfere come semplici dict (`definizioni`), che le regole di `rules.py` leggono senza
   database (compatibilità delle coppie, backlash, metamagie di sfera);
-- le sfere nella forma che la Forgia mostra da sempre (`per_forgia`): `spheres`, `compat_notes`, `sphere_meta`;
-- i tipi di danno delle sfere (`tipi_danno`).
+- le sfere nella forma che la Forgia mostra da sempre (`per_forgia`): `spheres`, `compat_notes`, `sphere_meta`.
+
+Una sfera è anche un tipo di danno (D41): il danno «Ignis» è la sfera Ignis, per id. L'elenco di tutti i tipi di
+danno (sistema, sfere, domini divini, status) lo compone app/tipi_danno.py a partire da `definizioni`.
 
 Regole:
 - nel programma una sfera si indica con il suo id. Il **codice** («Vis») è solo la chiave con cui le bozze della
@@ -86,7 +88,7 @@ def definizioni(db: Session) -> list[dict]:
         "flags": list(flags.get(s.voce_id, ())), "compat": s.compat_predefinita,
         "giudizi": {g.altra_id: g.giudizio for g in s.giudizi}, "nota": s.nota_compat,
         "meta": {"name": s.metamagia_nome, "text": s.metamagia_testo or ""} if s.metamagia_nome else None,
-        "tipo_danno": s.tipo_danno, "analoga_id": s.analoga_id, "opposta_id": s.opposta_id, "note_gradi": s.note_gradi,
+        "note_gradi": s.note_gradi,
         "archiviata": s.voce.stato == "archiviata"} for s in tutte]
 
 
@@ -104,12 +106,6 @@ def per_forgia(db: Session) -> dict:
             "sphere_meta": {d["key"]: dict(d["meta"]) for d in defs if d["meta"]}}
 
 
-def tipi_danno(db: Session) -> list[str]:
-    """I tipi di danno delle sfere non archiviate, nell'ordine del catalogo, senza ripetizioni (D3: la sfera ne è
-    l'unica fonte). Le meccaniche li useranno al posto del loro elenco quando le abilità diventano entità (passo 7)."""
-    return list(dict.fromkeys(d["tipo_danno"] for d in definizioni(db) if d["tipo_danno"] and not d["archiviata"]))
-
-
 # ---------------------------------------------------------------- scrittura
 
 def _giudizio(g: str) -> str:
@@ -123,7 +119,7 @@ def per_codice(db: Session, codice: str) -> Sfera | None:
 
 
 def crea(db: Session, codice: str, *, nome: str | None = None, elemento: str = "", campo: str | None = None,
-         tipo_danno: str | None = None, compat_predefinita: str = "N", nota_compat: str | None = None,
+         compat_predefinita: str = "N", nota_compat: str | None = None,
          metamagia: tuple[str, str] | None = None, pura: bool = False, creata_da: int | None = None) -> Sfera:
     """Nuova sfera del catalogo (voce + sfera). `campo` è ciò che la sfera governa (la descrizione della voce);
     `metamagia` = (nome, testo) della metamagia propria della sfera; `pura` mette il flag `sfera_pura`."""
@@ -137,7 +133,7 @@ def crea(db: Session, codice: str, *, nome: str | None = None, elemento: str = "
         voce = catalogo.crea(db, "sfera", nome or codice, descrizione=campo, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise SferaNonValida(f"{codice}: {e}") from None
-    s = Sfera(voce_id=voce.id, codice=codice, elemento=str(elemento or "").strip(), tipo_danno=tipo_danno or None,
+    s = Sfera(voce_id=voce.id, codice=codice, elemento=str(elemento or "").strip(),
               compat_predefinita=compat_predefinita, nota_compat=nota_compat or None,
               metamagia_nome=metamagia[0] if metamagia else None, metamagia_testo=metamagia[1] if metamagia else None,
               voce=voce)
@@ -164,19 +160,10 @@ def imposta_giudizio(db: Session, sfera: Sfera, altra_id: int, giudizio: str | N
     db.flush()
 
 
-def imposta_relazioni(db: Session, sfera: Sfera, *, analoga_id: int | None = None, opposta_id: int | None = None) -> None:
-    """Sfera analoga e sfera opposta (D3). None = non definita."""
-    for altra in (analoga_id, opposta_id):
-        if altra is not None and (altra == sfera.voce_id or db.get(Sfera, altra) is None):
-            raise SferaNonValida("Analoga e opposta sono altre sfere del catalogo.")
-    sfera.analoga_id, sfera.opposta_id = analoga_id, opposta_id
-    db.flush()
-
-
 def seed_righe() -> list[dict]:
     """I valori di partenza, sfera per sfera, nella forma che `crea` e `imposta_giudizio` ricevono: «forte con tutte»
     e «pericolosa con tutte le altre» diventano il giudizio predefinito, il resto un giudizio per coppia (a pari
-    sfera vale il più severo). Il tipo di danno di partenza è il codice: sono i tipi che le meccaniche accettano oggi."""
+    sfera vale il più severo)."""
     out = []
     for s in SEED_SFERE:
         k = s["key"]
@@ -185,7 +172,7 @@ def seed_righe() -> list[dict]:
         for campo, g in (("strong", "S"), ("weak", "W"), ("dangerous", "D")):
             for altra in c.get(campo, ()):
                 giudizi[altra] = g
-        out.append({"codice": k, "elemento": s["it"], "campo": s["field"], "tipo_danno": k,
+        out.append({"codice": k, "elemento": s["it"], "campo": s["field"],
                     "compat_predefinita": "D" if c.get("dangerous_all") else "S" if c.get("strong_all") else "N",
                     "nota_compat": c.get("note"), "metamagia": (m["name"], m["text"]) if m else None,
                     "pura": bool(s.get("pure")), "giudizi": giudizi})

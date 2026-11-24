@@ -449,7 +449,8 @@ function risorseOf(c: RulesIn & { resources?: Resources }): OwnedResource[] {
   const d = derivedMap(c);
   return MOCK_RISORSE.filter((r) => r.code in d).map((r) => ({
     id: r.id, code: r.code, codice: r.codice, name: r.name, colore: r.colore, di_sistema: r.di_sistema,
-    value: c.resources?.[r.code] ?? d[r.code], max: d[r.code], turno: r.turno ? Math.round(r.turno(d[r.code], d)) : null,
+    value: c.resources?.[r.code] ?? d[r.code], max: d[r.code], aspetto: "barra",
+    turno: r.turno ? r.turno(d[r.code], d) : null,  // esatto, come il server: si arrotonda solo quando si mostra
   }));
 }
 /** Massimi delle risorse possedute: {chiave: massimo} (come serialize.maxes_of). */

@@ -6,6 +6,7 @@
 import type { Character } from "../api/types";
 import { n } from "../lib/format";
 import { barColor, resourcesFor } from "../lib/resources";
+import { BarTrack } from "./Bar";
 import { InlineError } from "./Status";
 
 interface Props {
@@ -55,7 +56,6 @@ export function PlayerHud({ c, amt, setAmt, busy, error, positions, onAction, on
       <div className={`pg-hud-bars${res.length > 3 ? " has-4" : ""}`}>
         {res.map((x) => {
           const cur = r[x.key] ?? x.max;
-          const pct = x.max > 0 ? Math.max(0, Math.min(100, (cur / x.max) * 100)) : 0;
           const minus = x.isHp ? `Danno ${q} (prima gli scudi)` : `Spendi ${q} ${x.short}`;
           const plus = x.isHp ? `Cura ${q} HP` : `Recupera ${q} ${x.short} (fino al massimo, non registrato)`;
           return (
@@ -64,9 +64,7 @@ export function PlayerHud({ c, amt, setAmt, busy, error, positions, onAction, on
                 onClick={() => (x.isHp ? onAction("damage") : onSpend(x.id))}>−</button>
               <div className="pg-res-mid" title={`${x.label}: ${n(cur)} / ${n(x.max)}`}>
                 <div className="pg-res-t"><span className="label">{x.short}</span><span className="num">{n(cur)}<span className="muted">/{n(x.max)}</span></span></div>
-                <div className="bar-track" role="progressbar" aria-label={x.label} aria-valuemin={0} aria-valuemax={Math.round(x.max)} aria-valuenow={Math.round(cur)}>
-                  <div className="bar-fill" style={{ width: `${pct}%` }} />
-                </div>
+                <BarTrack label={x.label} cur={cur} max={x.max} look={x.look} />
               </div>
               <button type="button" className="pg-res-btn" disabled={busy || !ok || cur >= x.max} aria-label={plus} title={plus}
                 onClick={() => (x.isHp ? onAction("heal") : onRestore(x.id))}>+</button>

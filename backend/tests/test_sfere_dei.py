@@ -10,7 +10,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, create_engine, func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, config, dei, forge, mech as MECH, rules, sfere
+from app import catalogo, config, dei, forge, mech as MECH, rules, sfere, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import Dio, Sfera, SferaCompatibilita, Voce, VoceAlias, VoceFlag
 from conftest import dei_seed, pre_alembic, senza_id_risorse, sfere_seed
@@ -90,8 +90,9 @@ def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
         assert all(s.voce.tipo == "sfera" and s.voce.stato == "definita" and s.voce.nome == s.codice for s in sf)
         assert [s.elemento for s in sf[:4]] == ["Fuoco", "Acqua", "Terra", "Aria"]
         assert sf[0].voce.descrizione == "Combustione, calore, passione, trasformazione rapida"
-        # il tipo di danno di partenza è il codice; analoga, opposta e note sui gradi oggi non esistono
-        assert all(s.tipo_danno == s.codice and s.analoga_id is None and s.opposta_id is None and s.note_gradi is None for s in sf)
+        # le note sui gradi oggi non esistono; analoga, opposta e tipo di danno non sono più colonne (D40, D41)
+        assert all(s.note_gradi is None for s in sf)
+        assert not {"analoga_id", "opposta_id", "tipo_danno"} & {c["name"] for c in inspect(engine).get_columns("sfera")}
         # sfera pura: un flag sulla voce, solo Spatium e Tempus
         pure = db.scalars(select(VoceFlag.voce_id).where(VoceFlag.flag == "sfera_pura").order_by(VoceFlag.voce_id)).all()
         assert pure == [s.voce_id for s in sf if s.codice in ("Spatium", "Tempus")]
@@ -109,6 +110,10 @@ def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
         assert [g.chiave for g in dd] == ["luxor", "solaria", "verdania", "ferrum", "umbranis", "morteus", "tempestus", "venenum"]
         assert all(g.voce.tipo == "dio" and g.voce.stato == "definita" for g in dd)
         assert (dd[0].voce.nome, dd[0].dominio, dd[0].epiteto, dd[0].originario) == ("Luxor", "Luce", "Il Padre Luminoso", True)
+        # D41: il dominio è una voce del catalogo e ogni dio vi è collegato per id
+        domini = {d["id"]: d["nome"] for d in dei.domini(db)}
+        assert list(domini.values()) == ["Luce", "Ombra"] and all(db.get(Voce, i).tipo == "dominio" for i in domini)
+        assert [domini[g.dominio_id] for g in dd] == ["Luce"] * 4 + ["Ombra"] * 4
         assert dd[0].voce.descrizione == "Ordine e giustizia; i suoi templi sono di cristallo puro"
         assert dd[1].originario is False and dd[1].affini == ["protezione", "guarigione", "benedizione"]
         assert dd[7].voti == ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]
@@ -166,7 +171,7 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
 def test_seed_of_dev_db_equals_the_revision(client, master):
     """Il DB dei test è ricreato da `sfere.assicura_seed` e `dei.assicura_seed`: devono dare le stesse definizioni
     della revisione."""
-    senza = lambda defs: [{k: v for k, v in d.items() if k != "id"} for d in defs]
+    senza = lambda defs: [{k: v for k, v in d.items() if k not in ("id", "domain_id")} for d in defs]
     with SessionLocal() as db:
         app_sfere, app_dei = sfere.definizioni(db), dei.definizioni(db)
     engine.dispose()
@@ -240,8 +245,8 @@ def test_service_shapes(client):
     with SessionLocal() as db:
         sf, dd = sfere.definizioni(db), dei.definizioni(db)
         ids = {d["key"]: d["id"] for d in sf}
-        assert set(sf[0]) == {"id", "key", "name", "it", "field", "flags", "compat", "giudizi", "nota", "meta", "tipo_danno",
-                              "analoga_id", "opposta_id", "note_gradi", "archiviata"}
+        assert set(sf[0]) == {"id", "key", "name", "it", "field", "flags", "compat", "giudizi", "nota", "meta",
+                              "note_gradi", "archiviata"}
         assert sf[0]["giudizi"] == {ids["Terra"]: "S", ids["Ventus"]: "S", ids["Aqua"]: "W"} and sf[0]["compat"] == "N"
         assert [d["key"] for d in sf if "sfera_pura" in d["flags"]] == ["Spatium", "Tempus"]
         assert sfere.pubbliche(sf) == sfere.SEED_SFERE and sfere.per_forgia(db)["spheres"] == sfere.SEED_SFERE
@@ -249,11 +254,14 @@ def test_service_shapes(client):
         # il codice di una bozza diventa una definizione (e un id) in un punto solo
         assert rules.sphere_of(sf, "Vis")["id"] == ids["Vis"] and rules.sphere_of(sf, "Gravità") is None
         assert rules.sphere_of(sf, None) is None and rules.sphere_keys(sf) == [s["key"] for s in sfere.SEED_SFERE]
-        # i tipi di danno delle sfere: oggi sono tutti fra quelli che le meccaniche accettano
-        assert sfere.tipi_danno(db) == [s["key"] for s in sfere.SEED_SFERE]
-        assert set(sfere.tipi_danno(db)) <= set(MECH.DAMAGE_TYPES)
+        # ogni sfera è un tipo di danno, per id (D41): l'elenco dei tipi è quello che le meccaniche accettavano
+        tipi = status.tipi_danno(db)
+        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], "Luce", "Ombra", "Veleno"]
+        assert [TD.risolvi(tipi, s["key"]) for s in sfere.SEED_SFERE] == [TD.rif_voce(d["id"]) for d in sf]
 
-        assert set(dd[0]) == {"id", "key", "name", "domain", "origin", "epithet", "sphere", "tone", "affine", "vows", "archiviata"}
+        assert set(dd[0]) == {"id", "key", "name", "domain", "domain_id", "origin", "epithet", "sphere", "tone", "affine",
+                              "vows", "archiviata"}
+        assert db.get(Voce, dd[0]["domain_id"]).nome == dd[0]["domain"] == "Luce"
         assert dei.pubblici(dd) == dei.SEED_DEI and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
         # la chiave di una bozza e il nome di una voce salvata diventano una definizione in un punto solo
         luxor = rules.god_of(dd, key="luxor")
@@ -270,32 +278,23 @@ def test_service_validates_and_database_enforces_the_shape(client):
                           lambda: sfere.crea(db, "Forza", nome="vis"), lambda: sfere.crea(db, "Nuova", compat_predefinita="X"),
                           lambda: sfere.imposta_giudizio(db, vis, vis.voce_id, "S"),
                           lambda: sfere.imposta_giudizio(db, vis, 10 ** 6, "S"),
-                          lambda: sfere.imposta_giudizio(db, vis, anima.voce_id, "forte"),
-                          lambda: sfere.imposta_relazioni(db, vis, analoga_id=vis.voce_id),
-                          lambda: sfere.imposta_relazioni(db, vis, opposta_id=10 ** 6)):
+                          lambda: sfere.imposta_giudizio(db, vis, anima.voce_id, "forte")):
             with pytest.raises(sfere.SferaNonValida):
                 sbagliata()
             db.rollback()
         for sbagliato in (lambda: dei.crea(db, "", "Nessuno"), lambda: dei.crea(db, "luxor", "Altro"),
                           lambda: dei.crea(db, "altro", "Luxor"), lambda: dei.crea(db, "altro", "Altro", voti=["", "x"]),
-                          lambda: dei.crea(db, "altro", "Altro", affini="castigo")):
+                          lambda: dei.crea(db, "altro", "Altro", affini="castigo"),
+                          lambda: dei.crea(db, "altro", "Altro", dominio_id=10 ** 6)):
             with pytest.raises(dei.DioNonValido):
                 sbagliato()
             db.rollback()
-        # analoga e opposta (D3): oggi vuote, si impostano per id
-        sfere.imposta_relazioni(db, sfere.per_codice(db, "Vis"), analoga_id=anima_id, opposta_id=vita_id)
-        db.commit()
-        d = rules.sphere_of(sfere.definizioni(db), "Vis")
-        assert (d["analoga_id"], d["opposta_id"]) == (anima_id, vita_id)
     for riga in (SferaCompatibilita(sfera_id=vis_id, altra_id=vis_id, giudizio="S"),
                  SferaCompatibilita(sfera_id=vis_id, altra_id=anima_id, giudizio="X"),
                  SferaCompatibilita(sfera_id=vis_id, altra_id=10 ** 6, giudizio="S")):
         with SessionLocal() as db, pytest.raises(IntegrityError):
             db.add(riga)
             db.commit()
-    with SessionLocal() as db, pytest.raises(IntegrityError):
-        db.get(Sfera, vis_id).opposta_id = vis_id
-        db.commit()
     with SessionLocal() as db, pytest.raises(IntegrityError):
         db.get(Sfera, vis_id).compat_predefinita = "X"
         db.commit()
@@ -306,7 +305,7 @@ def test_service_validates_and_database_enforces_the_shape(client):
 def test_a_new_sphere_works_in_the_wizard_without_touching_the_code(client, master):
     assert preview(client, master, "spells", sfere_di("Gravitas"))["steps"][2] == "Sfera sconosciuta."
     with SessionLocal() as db:
-        g = sfere.crea(db, "Gravitas", elemento="Gravità", campo="Peso, attrazione, orbite", tipo_danno="Gravitas",
+        g = sfere.crea(db, "Gravitas", elemento="Gravità", campo="Peso, attrazione, orbite",
                        metamagia=("Schiacciante", "Il bersaglio resta a terra"), nota_compat="pesante da combinare")
         sfere.imposta_giudizio(db, g, sfere.per_codice(db, "Ventus").voce_id, "W")
         db.commit()
@@ -350,7 +349,8 @@ def test_archived_sphere_and_god_are_no_longer_offered(client, master):
         catalogo.archivia(db, sfere.per_codice(db, "Terra").voce)
         catalogo.archivia(db, dei.per_chiave(db, "ferrum").voce)
         db.commit()
-        assert "Terra" not in sfere.tipi_danno(db)
+        tipi = status.tipi_danno(db)  # non si propone più come tipo di danno, ma chi lo usa lo trova ancora
+        assert "Terra" not in TD.scelte(tipi) and TD.risolvi(tipi, "Terra") is not None
         # chi ha già un incantesimo di quella sfera lo conserva: la definizione resta raggiungibile
         assert rules.sphere_of(sfere.definizioni(db), "Terra")["archiviata"] is True
     m = meta(client, master)

@@ -18,7 +18,10 @@ Regole:
   scrivono: diventa un id in un punto solo, `risolvi`. Un nome che non è nel catalogo resta un'etichetta senza
   meccanica, come prima del passo 6, e non diventa mai una voce;
 - un derivato è anche il suo genitore: la catena dei `parent_id` si risale con una sola funzione, `catena_di`;
-- i comportamenti sono flag della voce (app/catalogo.py); il motore non guarda mai il nome.
+- i comportamenti sono flag della voce (app/catalogo.py); il motore non guarda mai il nome;
+- il tipo di danno predefinito di uno status è un riferimento (D41, app/tipi_danno.py): un tipo di sistema oppure la
+  voce da cui nasce. Uno status che indica se stesso è un tipo di danno (Veleno). Qui si compone anche la tabella di
+  tutti i tipi di danno del catalogo (`tipi_danno`), che il motore riceve insieme agli status.
 """
 from __future__ import annotations
 
@@ -29,7 +32,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, decisioni
+from . import catalogo, decisioni, dei, sfere
+from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
 from .models import _POLARITA_STATUS, Status, StatusCombinazione, Ticket, User, Voce, VoceAlias
 
@@ -56,7 +60,8 @@ FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mo
 
 # Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0008
 # scrive nei DB esistenti. È l'elenco che fino al passo 5 stava in status_catalog.py (STATUS), copiato com'era: qui è
-# un dato di partenza, non un riferimento del programma. `mod` = i flag; `tipo` = il tipo di danno predefinito;
+# un dato di partenza, non un riferimento del programma. `mod` = i flag; `tipo` = il tipo di danno predefinito,
+# scritto con il nome di sempre: diventa un riferimento alla nascita (D41: lo status stesso, una sfera, un tipo di sistema);
 # `negativo` = il flag `valore_negativo`; `diventa` = il nome dello status in cui si trasforma alla soglia.
 SEED_STATUS = {
     # Danno nel tempo e cure nel tempo
@@ -214,12 +219,15 @@ def portatore_di(cb: Mapping) -> dict:
     return {}
 
 
-def tabella(defs: Iterable[dict], regole: Iterable[dict] = ()) -> dict:
+def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict | None = None) -> dict:
     """Ciò che il motore sa degli status, in una forma che si salva nello stato dello scontro (solo JSON):
     def{"<id>": definizione con flag ereditati e catena}, nomi{nome o alias in forma di confronto: id},
-    base{flag: id dello status di base}, forma (id dello status di base della categoria `forma`), regole[]."""
+    base{flag: id dello status di base}, forma (id dello status di base della categoria `forma`), regole[],
+    tipi_danno (la tabella dei tipi di danno di app/tipi_danno.py, D41: viaggia insieme agli status perché il motore
+    la riceve negli stessi punti). In ogni definizione `tipo` è il riferimento del tipo di danno predefinito."""
     defs = list(defs)
-    tab: dict = {"def": {}, "nomi": {}, "base": {}, "forma": None, "regole": [dict(r) for r in regole]}
+    tab: dict = {"def": {}, "nomi": {}, "base": {}, "forma": None, "regole": [dict(r) for r in regole],
+                 "tipi_danno": tipi_danno if tipi_danno is not None else TD.tabella(status=defs)}
     for d in defs:
         tab["def"][str(d["id"])] = {
             "id": d["id"], "nome": d["nome"], "polarita": d["polarita"], "stack_max": d["stack_max"],
@@ -251,7 +259,8 @@ def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
     lo conserva). Un derivato eredita dal genitore i flag e i campi che lascia vuoti (categoria, durata suggerita,
     stack massimi, soglia, tipo di danno, effetti); polarità e «dissolvibile» sono sempre i suoi.
-    `flags` = propri ed ereditati; `flags_propri` = solo i suoi; `catena` = lui e i suoi antenati."""
+    `flags` = propri ed ereditati; `flags_propri` = solo i suoi; `catena` = lui e i suoi antenati.
+    `tipo_danno` è un riferimento (app/tipi_danno.py): un tipo di sistema oppure `voce:<id>`."""
     tutti = _tutti(db)
     per_id = {s.voce_id: s for s in tutti}
     genitori = {s.voce_id: s.parent_id for s in tutti}
@@ -269,13 +278,15 @@ def definizioni(db: Session) -> list[dict]:
         def ereditato(campo: str):
             return next((getattr(a, campo) for a in antenati if getattr(a, campo) is not None), None)
         con_soglia = next((a for a in antenati if a.soglia is not None), None)
+        con_tipo = next((a for a in antenati if a.tipo_danno_sistema is not None or a.tipo_danno_voce_id is not None), None)
         out.append({
             "id": s.voce_id, "nome": s.voce.nome, "descrizione": s.voce.descrizione, "parent_id": s.parent_id,
             "catena": catena, "categoria": ereditato("categoria"), "polarita": s.polarita,
             "durata_suggerita_s": ereditato("durata_suggerita_s"), "stack_max": ereditato("stack_max"),
             "soglia": con_soglia.soglia if con_soglia else None,
             "diventa_id": con_soglia.diventa_id if con_soglia else None, "mech": ereditato("mech"),
-            "dispellabile": bool(s.dispellabile), "tipo_danno": ereditato("tipo_danno"),
+            "dispellabile": bool(s.dispellabile),
+            "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
             "flags": sorted({f for i in catena for f in propri.get(i, ())}),
             "flags_propri": list(propri.get(s.voce_id, ())), "alias": alias.get(s.voce_id, []),
             "archiviata": s.voce.stato == "archiviata"})
@@ -304,9 +315,17 @@ def regole(db: Session) -> list[dict]:
             for r in db.scalars(select(StatusCombinazione).order_by(StatusCombinazione.id))]
 
 
+def tipi_danno(db: Session) -> dict:
+    """La tabella di tutti i tipi di danno del catalogo (D41): i tre di sistema, le sfere, i domini divini e gli
+    status che infliggono un danno proprio. È l'unica fonte: la usano il motore, l'editor delle meccaniche, il
+    simulatore e l'uso di un'abilità dalla scheda."""
+    return TD.tabella(sfere.definizioni(db), dei.domini(db), definizioni(db))
+
+
 def per_scontro(db: Session) -> dict:
-    """La tabella degli status per il motore, letta una volta e messa nello stato dello scontro."""
-    return tabella(definizioni(db), regole(db))
+    """La tabella degli status per il motore, letta una volta e messa nello stato dello scontro, con i tipi di danno."""
+    defs = definizioni(db)
+    return tabella(defs, regole(db), TD.tabella(sfere.definizioni(db), dei.domini(db), defs))
 
 
 def id_di(db: Session, nome) -> int | None:
@@ -320,6 +339,7 @@ def per_forgia(db: Session) -> dict:
     testo."""
     defs = definizioni(db)
     nome = {d["id"]: d["nome"] for d in defs}
+    tipi = tipi_danno(db)
     out = {}
     for d in defs:
         if d["archiviata"]:
@@ -333,7 +353,7 @@ def per_forgia(db: Session) -> dict:
                 e["diventa"] = nome[d["diventa_id"]]
         e["mod"] = {f: True for f in d["flags"] if f in MODIFICATORI}
         if d["tipo_danno"]:
-            e["tipo"] = d["tipo_danno"]
+            e["tipo"] = TD.nome(tipi, d["tipo_danno"])  # il nome di sempre: l'editor lo scrive nella meccanica
         if "valore_negativo" in d["flags"]:
             e["negativo"] = True
         e["desc"] = d["descrizione"] or ""
@@ -364,10 +384,13 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          parent_id: int | None = None, categoria: str | None = None, flags: Iterable[str] = (),
          stack_max: int | None = None, soglia: int | None = None, diventa_id: int | None = None,
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
-         creata_da: int | None = None) -> Status:
+         danno_proprio: bool = False, creata_da: int | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
     Con `parent_id` è un derivato: eredita i flag e i campi lasciati vuoti; `flags` sono quelli in più. Polarità e
-    «dissolvibile» non indicati sono quelli del genitore (senza genitore: la polarità va indicata)."""
+    «dissolvibile» non indicati sono quelli del genitore (senza genitore: la polarità va indicata).
+    Il tipo di danno predefinito (D41) è un riferimento: `tipo_danno` = un tipo che esiste già (il suo riferimento o
+    il suo nome: un tipo di sistema, una sfera, un dominio divino, un altro status); `danno_proprio` = lo status
+    infligge un danno suo e diventa lui stesso un tipo di danno, come Veleno."""
     genitore = _esiste(db, parent_id, "Genitore") if parent_id is not None else None
     polarita = polarita or (genitore.polarita if genitore else None)
     if polarita not in POLARITA:
@@ -384,6 +407,15 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
         if soglia is None:
             raise StatusNonValido("Per trasformarsi in un altro status serve la soglia di stack.")
     categoria = str(categoria or "").strip().lower() or None
+    sistema, tipo_voce = None, None
+    if str(tipo_danno or "").strip():
+        if danno_proprio:
+            raise StatusNonValido("Il tipo di danno è lo status stesso oppure un tipo che esiste già, non entrambi.")
+        rif = TD.risolvi(tipi_danno(db), tipo_danno)
+        if rif is None:
+            raise StatusNonValido(f"«{tipo_danno}» non è un tipo di danno: scegli un tipo di sistema, una sfera, "
+                                  "un dominio divino o uno status che infligge danno.")
+        sistema, tipo_voce = TD.a_colonne(rif)
     try:
         voce = catalogo.crea(db, "status", nome, descrizione=descrizione, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
@@ -391,7 +423,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     s = Status(voce_id=voce.id, parent_id=parent_id, categoria=categoria, polarita=polarita,
                durata_suggerita_s=durata_suggerita_s, stack_max=stack_max, soglia=soglia, diventa_id=diventa_id,
                dispellabile=(genitore.dispellabile if genitore else True) if dispellabile is None else bool(dispellabile),
-               tipo_danno=str(tipo_danno or "").strip() or None, voce=voce)
+               tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce)
     db.add(s)
     db.flush()
     for f in flags:
@@ -430,14 +462,16 @@ def elimina_regola(db: Session, regola_id: int) -> bool:
 
 def seed_righe() -> list[dict]:
     """I valori di partenza, status per status, nella forma che `crea` riceve (più `diventa`, il nome dello status in
-    cui si trasforma). Nessuno ha una durata suggerita: l'elenco di oggi non ne ha."""
+    cui si trasforma). Nessuno ha una durata suggerita: l'elenco di oggi non ne ha. Il tipo di danno che porta il
+    nome dello status stesso (Veleno) diventa `danno_proprio`."""
     out = []
     for nome, d in SEED_STATUS.items():
         extra = SEED_AGGIUNTE.get(nome, {})
         flags = list(d.get("mod") or {}) + (["valore_negativo"] if d.get("negativo") else []) + list(extra.get("flags", ()))
         out.append({"nome": nome, "descrizione": d["desc"], "polarita": d["polarita"], "stack_max": d.get("stack_max"),
                     "soglia": d.get("soglia"), "diventa": d.get("diventa"), "flags": flags,
-                    "tipo_danno": d.get("tipo"), "categoria": extra.get("categoria"),
+                    "tipo_danno": d.get("tipo") if d.get("tipo") != nome else None,
+                    "danno_proprio": d.get("tipo") == nome, "categoria": extra.get("categoria"),
                     "dispellabile": d.get("dispellabile", True)})
     return out
 

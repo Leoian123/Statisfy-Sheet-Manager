@@ -221,7 +221,8 @@ def test_resource_max_can_depend_on_another_resource_max(client, master):
     assert c["resources"]["rab"] == d["rab"]["value"] and list(c["resources"]) == ["hp", "mp", "sp", "rab"]
     assert [x["key"] for x in c["derived"]][-1] == "rab"  # le risorse del catalogo in fondo, come il KI
     assert c["risorse"][-1] == {"id": rid, "code": "rab", "codice": "RAB", "name": "Rabbia", "colore": "#aa3322",
-                                "di_sistema": False, "value": d["rab"]["value"], "max": d["rab"]["value"], "turno": None}
+                                "di_sistema": False, "value": d["rab"]["value"], "max": d["rab"]["value"],
+                                "aspetto": "barra", "turno": None}
     # il bonus di un oggetto al massimo degli HP entra anche in ciò che ne dipende
     r = client.patch(f"/api/characters/{kid}", json={"item_bonus": {"hp": 1000}}, headers=master).json()
     assert der(r)["rab"]["value"] == rules.clean(10 + 3890 / 100 + 340)
@@ -316,7 +317,8 @@ def test_owned_resources_come_from_the_catalog_not_from_a_list(client, master):
     assert {r["code"]: r["value"] for r in c["risorse"]} == c["resources"]
     assert {r["code"]: r["max"] for r in c["risorse"]} == {k: der(c)[k]["value"] for k in c["resources"]}
     assert der(c)["mp"]["value"] == 7330 and der(c)["sp"]["value"] == 6365
-    assert [r["turno"] for r in c["risorse"]] == [None, rules.js_round(7330 * 15 / 100), rules.js_round(6365 * 25 / 100), 17]
+    # quanto si recupera a fine turno, esatto (D38): si arrotonda solo quando si mostra
+    assert [r["turno"] for r in c["risorse"]] == [None, 7330 * 15 / 100, 6365 * 25 / 100, rules.clean(505 / 30)]
     k = get(client, master, cid(client, master, "Kelvin"))
     assert [r["code"] for r in k["risorse"]] == ["hp", "mp", "sp"] and list(k["resources"]) == ["hp", "mp", "sp"]
 
@@ -368,24 +370,29 @@ def test_generic_spend_and_restore(client, master):
 
 # ---------------------------------------------------------------- tempo e rigenerazione
 
-def test_regen_step_ticks_rounding_and_cap():
+def test_regen_is_computed_on_elapsed_time_exact_and_capped():
     assert rules.TURNO_SECONDI == 6
-    # uno scatto ogni «ogni» secondi interi; ogni scatto arrotondato come a fine turno; il resto non conta
-    assert [rules.regen_gain(16.83, 6, s) for s in (5, 6, 11, 12, 60)] == [0, 17, 17, 34, 170]
-    assert rules.regen_gain(18.6, 60, 59) == 0 and rules.regen_gain(18.6, 60, 3600) == 60 * 19
-    assert rules.regen_gain(0.4, 60, 6000) == 0 and rules.regen_gain(-5, 6, 60) == 0 and rules.regen_gain(5, 0, 60) == 0
+    # D38: una regola «tanto ogni N secondi» è un ritmo, applicato al tempo trascorso, con i decimali
+    assert [rules.clean(rules.regen_gain(16.83, 6, s)) for s in (5, 6, 11, 12, 60)] == [14.025, 16.83, 30.855, 33.66, 168.3]
+    assert rules.clean(rules.regen_gain(18.6, 60, 59)) == 18.29 and rules.clean(rules.regen_gain(18.6, 60, 3600)) == 1116
+    assert rules.clean(rules.regen_gain(0.4, 60, 6000)) == 40 and rules.regen_gain(5, 0, 60) == 0
+    assert rules.regen_gain(-5, 6, 60) == -50  # una rigenerazione negativa disperde la risorsa (D43)
+    # mai oltre il massimo, mai sotto zero; chi è già oltre il massimo non cambia
+    assert rules.regen_step(90, 100, 25) == (10, 100) and rules.regen_step(5, 100, -25) == (-5, 0)
+    assert rules.regen_step(120, 100, 25) == (0, 120) and rules.regen_step(120, 100, -30) == (-30, 90)
     righe = [{"code": k, "iniziale": n} for k, n in dict(STR=10, DEX=10, VIT=505, INT=10, KI=729).items()]
     c = con_risorse({"stats": righe})
     for r in c["risorse"]:
         r["attuale"] = {"hp": 100, "mp": 0, "sp": 100, "ki": 5925}[r["code"]]
     comb, fuori, med = CONTESTI_FINTI.values()
     turno = rules.regenerate(c, 6, comb)
-    # MP +15% e SP +25% del massimo, KI VIT/30 → 17 ma mai oltre il massimo; gli HP in combattimento non hanno regola
-    assert {k: (g["gain"], g["value"]) for k, g in turno.items()} == {"mp": (23, 23), "sp": (38, 138), "ki": (7, 5932)}
+    # MP +15% e SP +25% del massimo, senza arrotondare; KI VIT/30 = 16,83 ma mai oltre il massimo; gli HP in
+    # combattimento non hanno regola
+    assert {k: (g["gain"], g["value"]) for k, g in turno.items()} == {"mp": (22.5, 22.5), "sp": (37.5, 137.5), "ki": (7, 5932)}
     assert [g["label"] for g in turno.values()] == ["MP", "SP", "KI"]
-    assert {k: g["gain"] for k, g in rules.regenerate(c, 60, fuori).items()} == {"hp": 51, "ki": 7}
-    assert {k: g["gain"] for k, g in rules.regenerate(c, 125, fuori).items()} == {"hp": 102, "ki": 7}
-    assert {k: g["gain"] for k, g in rules.regenerate(c, 59, fuori).items()} == {"hp": 0, "ki": 0}
+    assert {k: g["gain"] for k, g in rules.regenerate(c, 60, fuori).items()} == {"hp": 50.5, "ki": 7}
+    assert {k: g["gain"] for k, g in rules.regenerate(c, 125, fuori).items()} == {"hp": rules.clean(50.5 * 125 / 60), "ki": 7}
+    assert {k: g["gain"] for k, g in rules.regenerate(c, 59, fuori).items()} == {"hp": rules.clean(50.5 * 59 / 60), "ki": 7}
     assert {k: g["gain"] for k, g in rules.regenerate(c, 60, med, {"ki": 0, "hp": 1}).items()} == {"ki": 101}
     assert rules.regenerate(c, 60, 999) == {} and rules.regenerate(c, 60, None) == {}  # nessuna regola = niente
 
@@ -402,26 +409,30 @@ def test_master_advances_time_out_of_combat(client, master):
     client.patch(f"/api/characters/{corax}", json={"resources": {"ki": 0}}, headers=master)
     go = lambda secondi, nome, ids=(kelvin, corax): client.post("/api/tempo/avanza", headers=master, json={
         "char_ids": list(ids), "secondi": secondi, "contesto_id": ctx[nome]["id"]})
-    # un'ora fuori combattimento: HP +VIT/10 al minuto (Kelvin 186 → 19, Corax 505 → 51), KI +VIT/15 al minuto (34)
+    # un'ora fuori combattimento: HP +VIT/10 al minuto (Kelvin 186 → 18,6; Corax 505 → 50,5), KI +VIT/15 al minuto
+    # (33,67). Esatto, sul tempo trascorso (D38): prima ogni minuto era arrotondato (19, 51 e 34)
     r = go(3600, "Fuori combattimento")
     assert r.status_code == 200, r.text
     out = {p["name"]: p for p in r.json()["personaggi"]}
-    assert out["Kelvin"]["recuperato"] == {"hp": 60 * 19} and out["Kelvin"]["resources"] == {"hp": 1240, "mp": 0, "sp": 0}
-    assert out["Corax"]["recuperato"] == {"hp": 60 * 51, "ki": 60 * 34} and out["Corax"]["resources"]["ki"] == 2040
+    assert out["Kelvin"]["recuperato"] == {"hp": 1116} and out["Kelvin"]["resources"] == {"hp": 1216, "mp": 0, "sp": 0}
+    assert out["Corax"]["recuperato"] == {"hp": 3030, "ki": 2020} and out["Corax"]["resources"]["ki"] == 2020
     assert out["Corax"]["maxes"]["ki"] == 5932 and r.json()["contesto"]["nome"] == "Fuori combattimento"
+    # in un'ora le due ricariche di Kelvin (2 e 4 turni) sono finite (D39); nessuno status addosso
+    assert out["Kelvin"]["pronte"] == ["Comando: Battaglia", "Comando: Sottomissione"] and out["Kelvin"]["scaduti"] == []
     k = get(client, master, kelvin)
-    assert k["resources"]["hp"] == 1240 and k["combat"]["log"][-1].endswith("Passano 1 h (Fuori combattimento): HP +1.140.")
+    assert k["resources"]["hp"] == 1216 and k["combat"]["cooldowns"] == [] and k["combat"]["log"][-1].endswith(
+        "Passano 1 h (Fuori combattimento): HP +1.116, di nuovo pronte: Comando: Battaglia, Comando: Sottomissione.")
     # meditare: solo il KI ha una regola; chi non ha il KI non recupera nulla e non riceve righe nel registro
     r = go(90, "Meditazione").json()
     out = {p["name"]: p for p in r["personaggi"]}
-    assert out["Kelvin"]["recuperato"] == {} and out["Corax"]["recuperato"] == {"ki": 101}
+    assert out["Kelvin"]["recuperato"] == {} and out["Corax"]["recuperato"] == {"ki": 151.5}  # 101 al minuto × 1,5
     assert get(client, master, kelvin)["combat"]["log"] == k["combat"]["log"]
     # mai oltre il massimo: un giorno intero riempie e si ferma
     r = go(86400, "Fuori combattimento", [kelvin]).json()["personaggi"][0]
-    assert r["resources"]["hp"] == r["maxes"]["hp"] == 2890 and r["recuperato"] == {"hp": 1650}
+    assert r["resources"]["hp"] == r["maxes"]["hp"] == 2890 and r["recuperato"] == {"hp": 1674}
     # i secondi di un turno nel contesto del turno: MP +15%, SP +25% (è lo stesso passo della fine turno)
     r = go(6, "Combattimento", [kelvin]).json()["personaggi"][0]
-    assert r["recuperato"] == {"mp": 137, "sp": 840}
+    assert r["recuperato"] == {"mp": 136.5, "sp": 840}
 
 
 def test_time_endpoint_permissions_and_validation(client, master, p1):
@@ -459,7 +470,7 @@ def test_context_is_found_by_flag_never_by_name(client, master, p1):
         catalogo.rinomina(db, comb.voce, "Mischia furiosa")  # il Master lo rinomina: nulla si rompe
         db.commit()
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
-    assert r["resources"]["mp"] == 137 and fine_turno(r["combat"]["log"]) == "Fine turno: MP +137, SP +840."
+    assert r["resources"]["mp"] == 136.5 and fine_turno(r["combat"]["log"]) == "Fine turno: MP +137, SP +840."
     # un contesto nuovo che si chiama «Combattimento» non ha nessun trattamento speciale
     with SessionLocal() as db:
         nuovo = risorse.crea_contesto(db, "Combattimento")
@@ -505,21 +516,21 @@ def test_every_bearer_with_the_resource_regenerates(client, master):
         mp = risorse.per_codice(db, "MP")["id"]
         risorse.assegna(db, png, mp, attuale=0)
         assert [r["code"] for r in npc_input(png)["risorse"]] == ["mp"]  # solo ciò che ha: niente HP e SP d'ufficio
-        # senza statistiche il massimo di MP è la base della formula (50): 15% → 7,5 → 8
+        # senza statistiche il massimo di MP è la base della formula (50): 15% → 7,5, esatto (D38)
         esito = tempo.avanza_tempo(db, [png], 6, turno)[0]
-        assert esito["portatore"] is png and esito["rigenerazione"] == {"mp": {"gain": 8, "value": 8, "label": "MP"}}
-        # con una riga di statistica (INT 100) il massimo sale a 1050 e il 15% a 158
+        assert esito["portatore"] is png and esito["rigenerazione"] == {"mp": {"gain": 7.5, "value": 7.5, "label": "MP"}}
+        # con una riga di statistica (INT 100) il massimo sale a 1050 e il 15% a 157,5
         db.add(PgStatistica(npc_id=png.id, statistica_id=statistiche.per_codice(db, "INT").voce_id, iniziale=100))
         db.flush()
         assert rules.resource_maxes(npc_input(png)) == {"mp": 1050}
-        assert tempo.avanza_tempo(db, [png], 12, turno)[0]["rigenerazione"]["mp"] == {"gain": 316, "value": 324, "label": "MP"}
+        assert tempo.avanza_tempo(db, [png], 12, turno)[0]["rigenerazione"]["mp"] == {"gain": 315, "value": 322.5, "label": "MP"}
         db.commit()
-        assert db.scalar(select(PgRisorsa.attuale).where(PgRisorsa.npc_id == png.id)) == 324
+        assert db.scalar(select(PgRisorsa.attuale).where(PgRisorsa.npc_id == png.id)) == 322.5
         # PG e PNG insieme, nello stesso tempo
         k = db.get(Character, cid(client, master, "Kelvin"))
         risorse.scrivi(k, {"mp": 0}, rules_input(k))
         esiti = tempo.avanza_tempo(db, [k, png], 6, turno)
-        assert [e["rigenerazione"]["mp"]["gain"] for e in esiti] == [137, 158]
+        assert [e["rigenerazione"]["mp"]["gain"] for e in esiti] == [136.5, 157.5]
 
 
 def test_reaction_registry_accepts_new_reactions(client, master):
@@ -531,11 +542,11 @@ def test_reaction_registry_accepts_new_reactions(client, master):
         with SessionLocal() as db:
             fuori = ctx_id(db, "fuori")
             esito = tempo.avanza_tempo(db, [db.get(Character, 1)], 120, fuori)[0]
-        assert list(esito) == ["portatore", "rigenerazione", "durata_status", "prova"] and esito["prova"] == "ok"
+        assert list(esito) == ["portatore", "rigenerazione", "durata_status", "ricariche", "prova"] and esito["prova"] == "ok"
         assert visti == [("Kelvin", 120, fuori)]
     finally:
         tempo.REAZIONI[:] = [r for r in tempo.REAZIONI if r[0] != "prova"]
-    assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status"]  # la seconda è del passo 6b
+    assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status", "ricariche"]  # 6b la seconda, D39 la terza
 
 
 # ---------------------------------------------------------------- motore degli scontri
@@ -557,10 +568,10 @@ def test_engine_regenerates_every_combatant_that_owns_the_resource():
     E.next_turn(s)
     p = s["combattenti"]["p1"]
     assert p["mp"] == 75 and p["sp"] == 0  # la stamina non ha una regola in queste risorse
-    assert p["risorse"]["9"]["att"] == 27  # 10 + 17: arrotondato come sulla scheda
+    assert p["risorse"]["9"]["att"] == pytest.approx(26.83)  # 10 + 16,83: esatto, come sulla scheda (D38)
     E.next_turn(s)
     n = s["combattenti"]["n1"]
-    assert n["mp"] == 500 and n["risorse"]["9"]["att"] == 27  # mai oltre il massimo
+    assert n["mp"] == 500 and n["risorse"]["9"]["att"] == pytest.approx(26.83)  # mai oltre il massimo
     E.next_turn(s)
     assert s["combattenti"]["n2"]["mp"] == 0 and "risorse" not in s["combattenti"]["n2"]
     E.next_turn(s)
@@ -616,16 +627,18 @@ def test_scontro_end_of_turn_is_todays_for_a_pg_and_syncs_every_owned_resource(c
     for _ in range(3):  # un giro completo: ognuno chiude il suo turno
         sc = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master).json()
     k, c = get(client, master, kelvin), get(client, master, corax)
-    assert (k["resources"]["mp"], k["resources"]["sp"]) == (137, 840)  # +15% di 910, +25% di 3360
+    assert (k["resources"]["mp"], k["resources"]["sp"]) == (136.5, 840)  # +15% di 910, +25% di 3360: esatti (D38)
+    ki_turno = rules.clean(505 / 30)  # KI: VIT 505 / 30 = 16,83 a turno, come sulla scheda
     assert (c["resources"]["mp"], c["resources"]["sp"], c["resources"]["ki"]) == (
-        rules.js_round(7330 * 15 / 100), rules.js_round(6365 * 25 / 100), 5017)  # KI: VIT 505 / 30 → +17
+        7330 * 15 / 100, 6365 * 25 / 100, rules.clean(5000 + ki_turno))
     # il giocatore spende KI dalla sua plancia durante lo scontro: lo stato lo rilegge
     h = login(client, "giocatore3")
     assert st["ordine"][0] == f"p{corax}"  # è di nuovo il turno di Corax
     client.post(f"/api/characters/{corax}/combat/action", json={"type": "spend_ki", "amount": 100}, headers=h)
     sc = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master).json()
     ki = next(e for e in sc["state"]["combattenti"][f"p{corax}"]["risorse"].values() if e["codice"] == "KI")
-    assert ki["att"] == 5017 - 100 + 17 and get(client, master, corax)["resources"]["ki"] == 4934
+    assert ki["att"] == pytest.approx(5000 - 100 + 2 * 505 / 30)
+    assert get(client, master, corax)["resources"]["ki"] == pytest.approx(5000 - 100 + 2 * 505 / 30)
 
 
 # ---------------------------------------------------------------- meccaniche: il costo è una risorsa del catalogo
@@ -643,7 +656,7 @@ def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, ma
     m, errs = MECH.parse(costo("FEDE"))
     assert errs == [] and MECH.resource_errors(m, ["HP", "MP", "SP", "KI"]) == ["Costo: la risorsa «FEDE» non esiste nel catalogo."]
     assert MECH.resource_errors(MECH.parse(costo("KI"))[0], ["KI"]) == [] and MECH.resource_errors(MECH.parse(costo("stack") | {
-        "costi": [{"risorsa": "stack", "status": "Carica", "valore": 1}]})[0], []) == []
+        "costi": [{"risorsa": "stack", "status": "Veleno", "valore": 1}]})[0], []) == []
     assert MECH.parse(costo("ki"))[1] and MECH.parse(costo("Mana!"))[1]  # il codice è maiuscolo
     c = get(client, master, 1)
     skill = lambda ris: {"name": "Prova", "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, "mech": costo(ris)}

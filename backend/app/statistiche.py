@@ -10,7 +10,10 @@ campi interni che le risposte delle API non mostrano (`serialize.stats_out` li t
 Regole:
 - `kind` viene da `di_sistema`: «base» solo per STR, DEX, VIT, INT, che ogni scheda ha sempre;
 - una statistica con un codice nuovo nasce nel catalogo con il gesto stesso che la mette su una scheda (D6);
-- ogni modifica alle righe fa avanzare la versione del personaggio: due modifiche contemporanee danno ancora 409.
+- ogni modifica alle righe fa avanzare la versione del personaggio: due modifiche contemporanee danno ancora 409;
+- **statistica e risorsa vanno insieme (D37)**: quando le righe di statistica di un portatore cambiano (`salva`,
+  `assegna`, `togli`) le sue righe di risorsa si allineano con `risorse.allinea`, il punto unico della regola. Chi
+  riceve la statistica KI riceve la risorsa KI, chi la perde la perde.
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session, object_session
 
 from . import catalogo, rules
-from .models import Character, PgStatistica, Statistica
+from .models import Character, Npc, PgStatistica, Statistica
 
 COLONNE = tuple(rules.STORED_SOURCE_KEYS)  # iniziale, creazione, investiti, levelup, altro, titoli
 INTERNI = ("stat_id", "flags")             # campi delle righe che non escono dalle API
@@ -106,6 +109,61 @@ def righe_png(db: Session, npc_id: int) -> list[dict]:
     return [_riga(r, flags) for r in attuali]
 
 
+def del_portatore(db: Session, p: Character | Npc) -> list[dict]:
+    """Le righe di statistica di un portatore, PG o PNG."""
+    return righe(p) if isinstance(p, Character) else righe_png(db, p.id)
+
+
+def _allinea_risorse(p: Character | Npc) -> None:
+    from . import risorse  # import locale: risorse chiama questo modulo allo stesso modo
+    risorse.allinea(p)
+
+
+def assegna(db: Session, p: Character | Npc, stat_id: int) -> bool:
+    """Dà al portatore una statistica del catalogo, in fondo alla scheda e con tutti i valori a zero (per un PG è una
+    statistica «avanzata»: `kind` viene da `di_sistema`). Se una risorsa la segue, il portatore riceve anche quella
+    (D37). Non fa nulla se la ha già. Ritorna True se l'ha aggiunta."""
+    st = db.get(Statistica, stat_id)
+    if st is None:
+        raise StatisticaNonValida(f"Statistica sconosciuta (id {stat_id}).")
+    attuali = del_portatore(db, p)
+    if any(r["stat_id"] == stat_id for r in attuali):
+        return False
+    riga = PgStatistica(statistica=st, ordine=len(attuali), note=None, **{k: 0 for k in COLONNE})
+    if isinstance(p, Character):
+        p.righe_stat.append(riga)
+        if inspect(p).persistent and not inspect(p).attrs.version.history.has_changes():
+            p.version = (p.version or 0) + 1
+    else:
+        riga.npc_id = p.id
+        db.add(riga)
+    db.flush()
+    _allinea_risorse(p)
+    return True
+
+
+def togli(db: Session, p: Character | Npc, stat_id: int) -> bool:
+    """Toglie al portatore una statistica emergente (la voce del catalogo resta). Se una risorsa la segue, il
+    portatore perde anche quella (D37). Le quattro di sistema non si tolgono. Ritorna True se l'aveva."""
+    st = db.get(Statistica, stat_id)
+    if st is not None and st.di_sistema:
+        raise StatisticaNonValida(f"La statistica base {st.codice} non si può rimuovere.")
+    if isinstance(p, Character):
+        sue = [r for r in p.righe_stat if r.statistica.voce_id == stat_id]
+        for r in sue:
+            p.righe_stat.remove(r)
+        if sue and inspect(p).persistent and not inspect(p).attrs.version.history.has_changes():
+            p.version = (p.version or 0) + 1
+    else:
+        sue = list(db.scalars(select(PgStatistica).where(PgStatistica.npc_id == p.id, PgStatistica.statistica_id == stat_id)))
+        for r in sue:
+            db.delete(r)
+    if sue:
+        db.flush()
+        _allinea_risorse(p)
+    return bool(sue)
+
+
 def pubblica(row: dict) -> dict:
     """La riga come esce dalle API: senza i campi interni."""
     return {k: v for k, v in row.items() if k not in INTERNI}
@@ -151,6 +209,7 @@ def salva(db: Session, c: Character, rows: list[dict], *, creata_da: int | None 
     """Porta le statistiche della scheda a `rows`, nell'ordine dato. Una riga con `stat_id` è quella statistica;
     una senza è cercata per codice e, se il codice è nuovo, nasce nel catalogo. Le righe non inviate si tolgono
     dalla scheda (la voce del catalogo resta). Un nome diverso rinomina la voce: il nome è del catalogo, vale per tutti.
+    Le righe di risorsa seguono (D37): una statistica nuova porta la risorsa che la segue, una tolta la toglie.
     Ritorna True se qualcosa è cambiato; in quel caso la versione del personaggio avanza."""
     attuali = {r.statistica.voce_id: r for r in c.righe_stat}
     nuove: list[PgStatistica] = []
@@ -197,4 +256,6 @@ def salva(db: Session, c: Character, rows: list[dict], *, creata_da: int | None 
             # Blocco ottimistico: le righe stanno in un'altra tabella, quindi la versione del personaggio si fa
             # avanzare qui. L'UPDATE controlla comunque la versione letta: chi arriva secondo riceve 409.
             c.version = (c.version or 0) + 1
+        if object_session(c) is not None:
+            _allinea_risorse(c)
     return cambiato

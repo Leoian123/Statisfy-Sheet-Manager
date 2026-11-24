@@ -2,6 +2,8 @@
    ciò che mantiene, posizione. Selezionabile come bersaglio; il Master può correggerne i valori. */
 import { useState } from "react";
 import { combatantResources, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
+import { barColor } from "../../lib/resources";
+import { BarTrack } from "../Bar";
 
 export const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
@@ -66,7 +68,9 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       {showRes && combatantResources(c).filter((r) => r.codice !== "HP" && r.max > 0).map((r) => (
         <div className="cb-res" key={r.codice} title={`${r.nome} ${ni(r.cur)} / ${ni(r.max)}`}>
           <span className="cb-res-l">{r.codice}</span>
-          <div className="bar-track"><div className="cb-fill" style={{ width: `${pct(r.cur, r.max)}%`, background: r.colore }} /></div>
+          {r.aspetto === "tacche"
+            ? <span style={barColor(r.colore)}><BarTrack label={r.nome} cur={r.cur} max={r.max} look="tacche" /></span>
+            : <div className="bar-track"><div className="cb-fill" style={{ width: `${pct(r.cur, r.max)}%`, background: r.colore }} /></div>}
           <span className="mono xs">{ni(r.cur)}</span>
         </div>
       ))}

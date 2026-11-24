@@ -29,7 +29,7 @@
 .pg-res-t { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: var(--fs-xs); line-height: 1.2; }
 .pg-res-t .label { font-size: 0.6875rem; color: var(--c); }
 .pg-res-t .num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.pg-res .bar-track { height: 6px; }
+.pg-res .bar-track, .pg-res .bar-pips { height: 6px; }
 .pg-res.is-low .pg-res-t .num { color: var(--bad); font-weight: 600; }
 .pg-res-btn {
   width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center;

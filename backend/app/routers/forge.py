@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status
+from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, tipi_danno
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
@@ -96,8 +96,9 @@ def _entries(db: Session, kind: str | None = None) -> list[ForgeEntry]:
 
 
 def magia_ctx(db: Session) -> dict:
-    """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py)."""
-    return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db)}
+    """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py), e i tipi di danno
+    del catalogo per il passo Meccanica (D41)."""
+    return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": status.tipi_danno(db)}
 
 
 def _ctx(db: Session) -> dict:
@@ -156,7 +157,8 @@ def meta(db: Session = Depends(get_db)):
         "equip_types": [{"key": k, "label": v["label"], "slots": [rules.SLOT_LABELS[x] for x in v["slots"]],
                          "two_handed": bool(v.get("two_handed"))} for k, v in rules.EQUIP_TYPES.items()],
         "assignable": list(forge.ASSIGNABLE),
-        "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db)}),
+        "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db)},
+                                   tipi_danno.scelte(status.tipi_danno(db))),
                  "status": status.per_forgia(db), "templates": mech_templates.templates()},
     }
 

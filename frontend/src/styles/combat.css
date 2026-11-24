@@ -41,7 +41,7 @@
 .cb-pick { padding: 2px 8px; font-size: var(--fs-xs); }
 .cb-res { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .cb-res-l { font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-mono); }
-.cb-res .bar-track { height: 6px; }
+.cb-res .bar-track, .cb-res .bar-pips { height: 6px; }
 .cb-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
 .cb-fill.hp { background: var(--hp); } .cb-fill.mp { background: var(--mp); } .cb-fill.sp { background: var(--sp); }
 .cb-sh { color: var(--mp); }

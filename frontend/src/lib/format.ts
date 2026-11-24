@@ -5,6 +5,14 @@ export function n(v: number | null | undefined): string {
   return Math.round(Number(v) || 0).toLocaleString("it-IT");
 }
 
+/** Una variazione con il segno, arrotondata come ogni numero mostrato: «+17», «−3». Una variazione che c'è ma non
+ *  arriva a 1 si scrive «+<1»: i valori delle risorse sono esatti, l'arrotondamento è solo a schermo. */
+export function nDelta(v: number | null | undefined): string {
+  const x = Number(v) || 0;
+  const a = Math.abs(x);
+  return `${x < 0 ? "−" : "+"}${a > 0 && a < 0.5 ? "<1" : n(a)}`;
+}
+
 function round1(x: number): string {
   return (Math.round(x * 10) / 10).toLocaleString("it-IT");
 }

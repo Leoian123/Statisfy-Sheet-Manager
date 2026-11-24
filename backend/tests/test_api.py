@@ -162,8 +162,8 @@ def test_combat_damage_with_shield(client, p1):
 def test_end_turn(client, p1):
     kid = kelvin_id(client, p1)
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
-    # MP 640 + 15% di 910 (137) = 777; SP 2900 + min(460, 840) = 3360; Emorragia −3 HP
-    assert r["resources"] == {"hp": 2407, "mp": 777, "sp": 3360}
+    # MP 640 + 15% di 910 (136,5: esatto, D38; a schermo 777) = 776,5; SP 2900 + min(460, 840) = 3360; Emorragia −3 HP
+    assert r["resources"] == {"hp": 2407, "mp": 776.5, "sp": 3360}
     assert r["combat"]["turn"] == 2
     effects = {e["name"]: e["turns"] for e in r["combat"]["effects"]}
     assert effects == {"Emorragia": 1, "Scudo Magico": 2}  # Concentrazione scaduta

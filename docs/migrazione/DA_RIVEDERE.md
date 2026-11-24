@@ -187,3 +187,59 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
     l'unica che non lo faceva.
 15. **Il DB reale non è ancora stato migrato da nessun passo**: al primo avvio applica le revisioni dalla 0001 alla 0009
     in una sola transazione, con la copia datata. Provato su una copia: «Tutto a posto».
+
+## Passo 6c-1 — D37, D38, D39 (ricariche), D40, D41, D43
+
+1. **Il passo 6c è diviso in due.** 6c-1 (questo): rigenerazione esatta, coppia statistica-risorsa, ricariche che
+   scalano con il tempo, sfere senza analoga e opposta, tipi di danno per riferimento, cariche come risorse. 6c-2 (da
+   fare): le decisioni sugli status (D42, D47–D53) e la parte di D39 sugli effetti della plancia, che con D52
+   diventano status. **Gli «effetti» della plancia non sono stati toccati**: scalano ancora solo con «Fine turno».
+2. **Lo schema approvato è cambiato in quattro punti**, tutti decisi (SCHEMA.md è aggiornato: §2, §3.2, §3.3, §3.6,
+   §4.2, §4.6, §11):
+   - `sfera` ha perso `analoga_id`, `opposta_id` (D40) e `tipo_danno` (D41: scelta tecnica 134);
+   - tabella nuova `dominio` e colonna `dio.dominio_id`; `voce.tipo` accetta `dominio`;
+   - `status.tipo_danno` (testo) è diventato `tipo_danno_sistema` + `tipo_danno_voce_id`; `status_istanza` ha in più
+     `tipo_danno_voce_id` (scelta tecnica 139);
+   - `risorsa.aspetto`.
+3. **`dio.dominio` (testo) è rimasto nel database**, non più letto né aggiornato (scelta tecnica 135). Si toglie quando
+   lo confermi, come le vecchie colonne di statistiche e risorse. Un dio creato da ora in poi lo lascia vuoto.
+4. **Cambi nelle risposte del programma**:
+   - i valori delle risorse (`resources`, `risorse[].value`, `risorse[].turno`, `recuperato` di «Il tempo passa»)
+     possono avere decimali. Il frontend li arrotonda quando li mostra; chi usa le API direttamente li vede esatti;
+   - ogni risorsa ha in più `aspetto`; «Il tempo passa» ha in più `pronte`;
+   - `GET /api/status`: `tipo_danno` di uno status è un riferimento (`fisico`, oppure `voce:<id>`), non più un nome;
+   - ogni status addosso ha in più `tipo_danno` (il riferimento); `chiave` resta ciò che si mostra (il nome);
+   - nello stato salvato di uno scontro, `stat` di una resistenza o di un danno a turno è il riferimento. Ciò che le
+     schermate ricevono resta il nome.
+5. **Una barra può mostrare un numero che non basta a pagare** (99,6 si legge 100): è l'unica domanda aperta
+   (DOMANDE_IN_SOSPESO, passo 6c-1). Il comportamento è quello di sempre; prima il caso non poteva capitare perché i
+   valori erano interi.
+6. **Gli errori di arrotondamento sono trascurabili ma esistono.** I valori si salvano con dieci decimali: un'ora
+   fatta passare un secondo per volta può differire da un'ora tutta insieme di meno di un milionesimo di punto. Il
+   test di proprietà lo controlla con quella tolleranza.
+7. **Ricariche: quelle «in tempo reale» degli scontri non scalano.** Una ricarica scritta in ore o giorni («1 giorni»)
+   resta un testo, dentro lo scontro, come prima. D39 riguarda le ricariche a turni della plancia.
+8. **Ricariche: la «Fine turno» della plancia a scontro aperto** le fa scalare come già fa con risorse e status
+   (punto 9 del passo 6b). Le ricariche dello scontro sono un elenco separato, dentro lo scontro.
+9. **«Chi è immune allo status Veleno è immune al suo danno» (D41) non è stato scritto**: oggi non esiste nessuna
+   immunità a uno status, quindi non c'è nulla da collegare. La struttura lo permette (il danno porta l'id dello
+   status): si fa quando esistono le immunità, con i modificatori (passo 8).
+10. **Il tipo di danno di un miracolo non deriva ancora dal dominio del suo dio** (D41): i miracoli diventano entità
+    al passo 7. Il dominio è pronto: ogni dio ha il suo, per id, ed è già un tipo di danno. Fino ad allora la
+    meccanica di un miracolo indica il tipo a mano, scegliendolo dall'elenco.
+11. **Le meccaniche salvate tengono il nome del tipo di danno** (scelta tecnica 137), come già per status, sfere e
+    risorse. Rinominare una sfera o un dominio scollegherebbe le abilità che li nominano con il vecchio nome; oggi
+    non c'è modo di rinominarli dalle schermate.
+12. **Un tipo di danno sconosciuto non viene più rifiutato dove non c'è il catalogo.** Prima `Mech` lo controllava da
+    sola, contro un elenco fisso. Ora lo controllano i punti che salvano (modifica della scheda, Forgia, evoluzioni,
+    wizard del giocatore). Il motore, se incontra un nome che non conosce, lo tratta come un tipo senza resistenze.
+13. **Non esiste ancora una schermata per le risorse del catalogo.** Creare una risorsa a tacche, darle una
+    rigenerazione negativa, assegnarla a un personaggio: tutto pronto nel programma e provato dai test, ma senza
+    rotte né schermate. Arrivano con gli editor del catalogo. Il contatore a tacche è già disegnato dove oggi ci
+    sono le barre (scheda, plancia di gioco, scontro).
+14. **Modello 47 della Forgia** (scelta tecnica 142): parte da «30 MP» per una skill. È un esempio da ritoccare, come
+    tutti i modelli; il testo dice di scegliere la risorsa.
+15. **I test che usavano «Carica» come etichetta** ora usano una risorsa di prova («Furia», creata dentro il test) per
+    le cariche, e un nome qualsiasi («Fradicio») dove serviva solo un'etichetta senza meccanica.
+16. **Il DB reale non è ancora stato migrato da nessun passo**: al primo avvio applica le revisioni dalla 0001 alla
+    0010 in una sola transazione, con la copia datata. Provato su una copia: «Tutto a posto».

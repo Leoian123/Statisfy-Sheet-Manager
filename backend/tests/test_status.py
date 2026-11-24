@@ -14,10 +14,10 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, create_engine, delete, func, inspect, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, config, decisioni, engine as E, mech as MECH, status
+from app import catalogo, config, decisioni, engine as E, mech as MECH, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Status, StatusCombinazione, Ticket, Voce, VoceFlag
+from app.models import Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
 from conftest import pre_alembic, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, start
@@ -84,10 +84,13 @@ def senza_id(tab: dict) -> dict:
     """La tabella del motore confrontabile fra due cataloghi: gli id diventano nomi."""
     nome = {d["id"]: d["nome"] for d in tab["def"].values()}
     n = lambda i: nome.get(i)  # noqa: E731
+    tipi = tab["tipi_danno"]  # i tipi di danno sono riferimenti per id (D41): qui diventano i loro nomi
     return {"def": {d["nome"]: {**{k: v for k, v in d.items() if k != "id"}, "diventa_id": n(d["diventa_id"]),
-                                "catena": [n(i) for i in d["catena"]]} for d in tab["def"].values()},
+                                "catena": [n(i) for i in d["catena"]], "tipo": TD.nome(tipi, d["tipo"])}
+                    for d in tab["def"].values()},
             "nomi": {k: n(v) for k, v in tab["nomi"].items()}, "base": {k: n(v) for k, v in tab["base"].items()},
-            "forma": n(tab["forma"]), "regole": tab["regole"]}
+            "forma": n(tab["forma"]), "regole": tab["regole"],
+            "tipi_danno": [(t["nome"], t["origine"], [TD.nome(tipi, r) for r in t["catena"]]) for t in tipi["tipi"].values()]}
 
 
 def come_prima(elenco: dict) -> dict:
@@ -134,7 +137,12 @@ def controlla_catalogo(db):
     assert all(s.voce.tipo == "status" and s.voce.stato == "definita" and s.parent_id is None and s.mech is None
                and s.durata_suggerita_s is None and s.dispellabile for s in tutti)
     per = {s.voce.nome: s for s in tutti}
-    assert (per["Veleno"].polarita, per["Veleno"].stack_max, per["Veleno"].tipo_danno) == ("cattivo", 10, "Veleno")
+    # il tipo di danno è un riferimento (D41): Veleno a se stesso, Bruciatura alla sfera Ignis, Sanguinamento è fisico
+    assert (per["Veleno"].polarita, per["Veleno"].stack_max) == ("cattivo", 10)
+    ignis = db.scalar(select(Sfera.voce_id).where(Sfera.codice == "Ignis"))
+    assert [(s.voce.nome, s.tipo_danno_sistema, s.tipo_danno_voce_id) for s in tutti
+            if s.tipo_danno_sistema is not None or s.tipo_danno_voce_id is not None] == [
+        ("Veleno", None, per["Veleno"].voce_id), ("Bruciatura", None, ignis), ("Sanguinamento", "fisico", None)]
     assert per["Veleno"].voce.descrizione == "Danno a inizio turno per ogni stack."
     assert (per["Gelo"].soglia, per["Gelo"].diventa_id) == (3, per["Congelato"].voce_id)
     assert [s.voce.nome for s in tutti if s.soglia is not None] == ["Gelo"]
@@ -247,8 +255,8 @@ def test_derived_status_inherits_through_the_whole_chain(client):
         assert l["flags"] == ["anti_cura", "marchio", "tick_danno"] and l["flags_propri"] == ["marchio"]
         assert l["catena"] == [letale.voce_id, forte.voce_id, veleno]
         # i campi lasciati vuoti sono quelli del genitore; polarità e «dissolvibile» nascono uguali
-        assert (f["stack_max"], f["tipo_danno"], f["polarita"], f["dispellabile"]) == (10, "Veleno", "cattivo", True)
-        assert (l["stack_max"], l["tipo_danno"]) == (20, "Veleno")
+        assert (f["stack_max"], f["tipo_danno"], f["polarita"], f["dispellabile"]) == (10, TD.rif_voce(veleno), "cattivo", True)
+        assert (l["stack_max"], l["tipo_danno"]) == (20, TD.rif_voce(veleno))  # il danno di un derivato è quello del genitore
         # una sola domanda per i flag, che risale la catena (anche da app/catalogo.py)
         assert status.ha_flag(db, letale.voce_id, "tick_danno") and catalogo.ha_flag(db, letale.voce_id, "tick_danno")
         assert catalogo.ha_flag(db, letale.voce_id, "anti_cura") and not catalogo.ha_flag(db, forte.voce_id, "marchio")
@@ -265,7 +273,7 @@ def test_derived_status_inherits_through_the_whole_chain(client):
         lupo = s["combattenti"]["n1"]
         st = E.add_status(ctx(s), s["combattenti"]["p1"], lupo, "Veleno letale", valore=10)
         assert st["status_id"] == letale.voce_id and st["mod"] == {"anti_cura": True, "marchio": True, "tick_danno": True}
-        assert st["stat"] == "Veleno"
+        assert st["stat"] == TD.rif_voce(veleno)  # il danno di «Veleno letale» è danno da Veleno, per riferimento (D41)
         assert E.portati(s, lupo, "Veleno") == [st] and E.portati(s, lupo, veleno) == [st]
         assert E.portati(s, lupo, "Veleno forte") == [st] and not E.portati(s, lupo, "Bruciatura")
         cond = MECH.Condizione(soggetto="bersaglio", test="ha_status", status="Veleno")
@@ -457,17 +465,19 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
 
 
 def test_unknown_names_still_work_as_plain_labels(client):
-    """I due modelli della Forgia che nominano uno status non nel catalogo («Carica», «Bagnato») funzionano come
-    prima: l'etichetta si applica, si conta, si consuma e si controlla."""
+    """Un nome di status che non è nel catalogo (il modello della Forgia con «Bagnato», o un nome qualsiasi) funziona
+    come prima: l'etichetta si applica, si conta, si consuma e si controlla. Le «cariche» non sono più un esempio di
+    etichetta: sono risorse del catalogo (D43, tests/test_passo6c1.py); pagare consumando gli stack di uno status
+    resta (`costi.status`)."""
     with SessionLocal() as db:
         s = stato(db, ("Scarica", M(EFF("danno", F("fissa", min=10, tipo="puro")), mp=0, tiro_colpire=False,
-                                    costi=[{"risorsa": "stack", "status": "Carica", "valore": 2}])))
+                                    costi=[{"risorsa": "stack", "status": "Fradicio", "valore": 2}])))
     eric, lupo = s["combattenti"]["p1"], s["combattenti"]["n1"]
-    with pytest.raises(E.EngineError, match="stack di Carica"):
+    with pytest.raises(E.EngineError, match="stack di Fradicio"):
         E.act(s, {"attore": "p1", "abilita": "Scarica", "bersagli": ["n1"]}, random.Random(3))
-    c = E.add_status(ctx(s), eric, eric, "Carica", stack=3, polarita="buono")
+    c = E.add_status(ctx(s), eric, eric, "Fradicio", stack=3, polarita="buono")
     assert (c["status_id"], c["mod"], c["polarita"], c["stack"]) == (None, {}, "buono", 3)
-    E.add_status(ctx(s), eric, eric, "Carica")
+    E.add_status(ctx(s), eric, eric, "Fradicio")
     assert [x["stack"] for x in eric["status"]] == [4]  # stessa etichetta: si accumula
     E.act(s, {"attore": "p1", "abilita": "Scarica", "bersagli": ["n1"]}, random.Random(3))
     assert eric["status"][0]["stack"] == 2 and lupo["hp"] == 990

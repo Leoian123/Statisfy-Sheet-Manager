@@ -43,12 +43,12 @@ def test_ki_end_turn_regen(client):
     h = login(client, "giocatore3")
     cid = char_id(client, h, "Corax")
     c = get(client, h, cid)
-    regen = der(c, "kiCombat")["value"]  # VIT 505 / 30 = 16,83 → 17
+    regen = der(c, "kiCombat")["value"]  # VIT 505 / 30 = 16,83: si salva esatto (D38), a schermo 17
     assert c["totals"]["VIT"] == 505 and rules.js_round(regen) == 17
     res = {**c["resources"], "ki": 5000}
     assert client.patch(f"/api/characters/{cid}", json={"resources": res}, headers=h).status_code == 200
     r = client.post(f"/api/characters/{cid}/combat/end-turn", headers=h).json()
-    assert r["resources"]["ki"] == 5017 and "KI +17" in r["combat"]["log"][-1]
+    assert r["resources"]["ki"] == rules.clean(5000 + 505 / 30) and "KI +17" in r["combat"]["log"][-1]
     # Senza superare il massimo
     client.patch(f"/api/characters/{cid}", json={"resources": {**res, "ki": 5925}}, headers=h)
     r = client.post(f"/api/characters/{cid}/combat/end-turn", headers=h).json()

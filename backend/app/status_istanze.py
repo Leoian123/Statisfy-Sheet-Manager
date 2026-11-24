@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from . import creature, rules
 from . import engine as E
 from . import status as ST
+from . import tipi_danno as TD
 from .models import Character, CreaturaIstanza, Npc, Status, StatusIstanza
 
 log = logging.getLogger("statisfy.status")
@@ -101,7 +102,8 @@ def _valore(valore) -> float:
 
 def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None = None, stack: int = 1,
             valore: float = 0, etichetta: str | None = None, chiave: str | None = None, polarita: str | None = None,
-            origine_voce_id: int | None = None, applicata_da: int | None = None) -> StatusIstanza:
+            tipo_danno_voce_id: int | None = None, origine_voce_id: int | None = None,
+            applicata_da: int | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
     L'origine è facoltativa (D4): vuota = l'ha applicato il Master. Non controlla le regole del gioco (stack che si
     sommano, soglia, combinazioni): quelle stanno in `applica_con_regole` e nel motore, che finiscono qui."""
@@ -112,6 +114,7 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
+                      tipo_danno_voce_id=tipo_danno_voce_id,
                       origine_voce_id=origine_voce_id, applicata_da=applicata_da, applicata_at=_ora())
     db.add(r)
     db.flush()
@@ -150,14 +153,21 @@ def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
 def di(db: Session, p: Portatore) -> list[dict]:
     """Gli status che il portatore ha addosso, come li mostra la scheda: [{id, status_id, nome, descrizione, polarita,
     durata_s (None = perenne), turni (la durata in turni di scontro, 0 = perenne), stack, valore, chiave,
-    origine_voce_id, applicata_at}], nell'ordine in cui sono arrivati."""
+    tipo_danno, origine_voce_id, applicata_at}], nell'ordine in cui sono arrivati. `chiave` è ciò che si mostra (la
+    statistica di combattimento modificata, o il nome del tipo di danno); `tipo_danno` è il riferimento del tipo di
+    danno (D41), vuoto se lo status non ne riguarda uno."""
     out = []
-    for r in _righe(db, p):
+    righe = _righe(db, p)
+    tipi = ST.tipi_danno(db) if any(r.tipo_danno_voce_id is not None for r in righe) else None
+    for r in righe:
         d = db.get(Status, r.status_id)
         out.append({"id": r.id, "status_id": r.status_id, "nome": r.etichetta or d.voce.nome,
                     "descrizione": d.voce.descrizione or "", "polarita": r.polarita or d.polarita,
                     "durata_s": r.durata_s, "turni": ST.turni_di(r.durata_s), "stack": r.stack,
-                    "valore": rules.clean(r.valore), "chiave": r.chiave or "", "origine_voce_id": r.origine_voce_id,
+                    "valore": rules.clean(r.valore),
+                    "chiave": TD.nome(tipi, TD.rif_voce(r.tipo_danno_voce_id)) if r.tipo_danno_voce_id is not None else r.chiave or "",
+                    "tipo_danno": TD.da_colonne(r.chiave if r.chiave in TD.SISTEMA else None, r.tipo_danno_voce_id),
+                    "origine_voce_id": r.origine_voce_id,
                     "applicata_at": r.applicata_at})
     return out
 
@@ -171,7 +181,7 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
     flags = d.get("flags") or ()
     st = {"nome": r.etichetta or d.get("nome") or f"status {r.status_id}",
           "polarita": r.polarita or d.get("polarita") or "cattivo", "stack": r.stack, "turni": 0,
-          "valore": rules.clean(r.valore), "stat": r.chiave or "", "fonte": "",
+          "valore": rules.clean(r.valore), "stat": TD.da_colonne(r.chiave, r.tipo_danno_voce_id) or "", "fonte": "",
           "mod": {f: True for f in flags if f in ST.MODIFICATORI}, "dispellabile": d.get("dispellabile", True),
           "negativo": "valore_negativo" in flags, "status_id": r.status_id, "durata_s": None, "istanza": r.id}
     ST.imposta_durata(st, r.durata_s)
@@ -185,11 +195,16 @@ def _campi(tab: dict, st: dict) -> dict:
     d = ST.definizione(tab, st.get("status_id"))
     pol = st.get("polarita")
     durata = ST.durata_di(st)
+    # A cosa si riferisce: un tipo di danno nato da una voce è una foreign key (D41), il resto è vocabolario del motore
+    stat = str(st.get("stat") or "")
+    if stat and set(d.get("flags") or ()) & set(TD.FLAG_CON_TIPO):
+        stat = TD.risolvi(tab.get("tipi_danno"), stat) or stat
+    tipo_voce = TD.voce_di(stat)
     return {"durata_s": min(MAX_SECONDI, durata) if durata else None,
             "stack": max(1, min(STACK_MAX, int(rules.num(st.get("stack")) or 1))),
             "valore": max(-1e9, min(1e9, float(rules.num(st.get("valore"))))),
             "etichetta": st.get("nome") if st.get("nome") and st.get("nome") != d.get("nome") else None,
-            "chiave": str(st.get("stat") or "") or None,
+            "chiave": (stat[:40] or None) if tipo_voce is None else None, "tipo_danno_voce_id": tipo_voce,
             "polarita": pol if pol in ST.POLARITA and pol != d.get("polarita") else None}
 
 

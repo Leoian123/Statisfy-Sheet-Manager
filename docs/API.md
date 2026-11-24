@@ -109,10 +109,13 @@ Character = {
   resources: {hp: number; mp: number; sp: number; [codice: string]: number};  // valore attuale di ogni risorsa posseduta;
                                  // la chiave è il codice minuscolo ("ki" solo per chi possiede il KI)
   risorse: {id: int; code: string; codice: string; name: string; colore: string; di_sistema: bool;
-            value: number; max: number; turno: number|null}[];
+            value: number; max: number; aspetto: "barra"|"tacche"; turno: number|null}[];
                                  // le stesse risorse come le descrive il catalogo, nell'ordine in cui si mostrano: `id` serve
-                                 // per «spendi» e «ripristina», `name` e `colore` (valore CSS) per la barra, `turno` = quanto
-                                 // recupera a fine turno di scontro (null = in combattimento non si rigenera)
+                                 // per «spendi» e «ripristina», `name` e `colore` (valore CSS) per la barra, `aspetto` = come
+                                 // si mostra (barra o contatore a tacche), `turno` = quanto cambia a fine turno di scontro
+                                 // (null = in combattimento non si rigenera; negativo = si disperde).
+                                 // I valori delle risorse sono ESATTI, con i decimali (D38): la rigenerazione si calcola sul
+                                 // tempo trascorso. Si arrotondano all'intero solo quando si mostrano.
   titles:   {name; rarity; bonus: {[code]: number}}[];
   skills:   {name; lvl: int; pct: number|"MAX"; type: string; passive?: string}[];
   active_skills: {name; effect; lvl; pct; cost; cd: int}[];
@@ -154,9 +157,11 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 ## Personaggi
 - `GET /api/characters` → `CharacterSummary[]` (player: solo i propri)
 - `GET /api/characters/{id}` → `Character`. Passo 6b: `status` = gli status che il PG ha addosso, dentro e fuori dagli
-  scontri: `[{id, status_id, nome, descrizione, polarita, durata_s, turni, stack, valore, chiave, origine_voce_id,
-  applicata_at}]`. `durata_s` = secondi rimanenti (`null` = perenne); `turni` = la stessa durata in turni di scontro
-  (secondi / 6 per eccesso, 0 = perenne). Solo il Master li cambia (vedi «Status addosso ai portatori»).
+  scontri: `[{id, status_id, nome, descrizione, polarita, durata_s, turni, stack, valore, chiave, tipo_danno,
+  origine_voce_id, applicata_at}]`. `durata_s` = secondi rimanenti (`null` = perenne); `turni` = la stessa durata in turni
+  di scontro (secondi / 6 per eccesso, 0 = perenne). `chiave` = a cosa si riferisce, come si mostra (la statistica
+  modificata, o il nome del tipo di danno: «Ignis»); `tipo_danno` = lo stesso tipo di danno come riferimento del
+  catalogo (D41: `fisico`, `magico`, `puro` oppure `voce:<id>`), `null` se lo status non riguarda un tipo di danno. Solo il Master li cambia (vedi «Status addosso ai portatori»).
 - `POST /api/characters` — creazione guidata → `Character` (201)
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
@@ -225,8 +230,10 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   Le forme di prima con il codice nel tipo (`spend_mp`, `restore_ki`…) restano accettate.
 - `POST /api/characters/{id}/combat/end-turn` — passano i secondi di un turno (6) nel contesto del turno di scontro: ogni
   risorsa posseduta che ha una regola di rigenerazione in quel contesto recupera, mai oltre il massimo (oggi MP +15% e
-  SP +25% del massimo, KI +VIT/30 arrotondato; gli HP non hanno una regola). Poi applica `hpPerTurn`, decrementa turni di
-  effetti e cooldown e rimuove quelli a 0, `turn`+1. Riga nel registro: «Fine turno: MP +137, SP +840.».
+  SP +25% del massimo, KI +VIT/30; gli HP non hanno una regola). Il valore salvato è esatto (136,5); nel registro è
+  intero. Poi applica `hpPerTurn`, decrementa i turni degli effetti e rimuove quelli a 0, `turn`+1. Le ricariche
+  (`combat.cooldowns`) scalano di un turno perché è passato il tempo di un turno (D39). Riga nel registro: «Fine turno:
+  MP +137, SP +840.».
   È tempo che passa (D15): anche gli status addosso al PG (`Character.status`) perdono 6 secondi e a zero scadono
   («Status terminati: Veleno.»). Gli effetti scritti a mano (`combat.effects`) restano quelli di prima, in turni.
 - `POST /api/characters/{id}/combat/effects` `{name, kind, turns, text?, hpPerTurn?, absorb?}`
@@ -238,16 +245,19 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 Il tempo si misura in secondi e passa in un solo modo (D15): a fine turno negli scontri e sulla scheda, oppure quando il
 Master lo fa passare da qui, scegliendo chi, per quanto e facendo cosa. Le regole di rigenerazione stanno nei dati di ogni
 risorsa, una per contesto: senza una regola per il contesto scelto la risorsa non si rigenera. Le durate degli status
-addosso ai PG scalano comunque, in qualsiasi contesto, e a zero lo status scade; i perenni restano.
+addosso ai PG scalano comunque, in qualsiasi contesto, e a zero lo status scade; i perenni restano. Anche le ricariche a
+turni della plancia (`combat.cooldowns`) scalano in qualsiasi contesto (D39): una ricarica può avere `secondi` (il tempo
+rimasto) accanto a `turns` (ciò che si mostra, per eccesso).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
   turno_secondi: 6}`. I contesti sono voci aperte del catalogo (oggi Combattimento, Fuori combattimento, Meditazione);
   `turno_scontro` segna quello usato a fine turno.
 - `POST /api/tempo/avanza` `{char_ids: int[] (1–200), secondi: int (1–31.622.400), contesto_id: int}` →
-  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti}]}`.
-  `scaduti` = i nomi degli status terminati.
-  Ogni regola scatta una volta ogni `ogni_secondi` interi trascorsi (59 s con una regola al minuto = niente; 150 s = 2 volte);
-  ogni scatto è arrotondato all'intero, il resto dei secondi non si accumula. Mai oltre il massimo. Chi recupera qualcosa
-  o perde uno status riceve una riga nel registro del combattimento («Passano 1 h (Fuori combattimento): HP +1.140,
+  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti, pronte}]}`.
+  `scaduti` = i nomi degli status terminati; `pronte` = le abilità la cui ricarica è finita.
+  Ogni regola è un ritmo, applicato al tempo trascorso (D38): `formula × secondi / ogni_secondi`, con i decimali (59 s con
+  una regola al minuto = 59/60 della regola). Il risultato non dipende da come il tempo viene diviso. `recuperato` è
+  esatto e può essere negativo (una risorsa che si disperde). Mai oltre il massimo, mai sotto zero. Chi recupera qualcosa,
+  perde uno status o ritrova pronta un'abilità riceve una riga nel registro del combattimento («Passano 1 h (Fuori combattimento): HP +1.140,
   status terminati: Veleno.»).
   404 se un PG o il contesto non esiste (o è archiviato), 422 per durata o corpo non validi, 403 per i giocatori.
 
@@ -545,7 +555,7 @@ Solo Master (`/api/admin`, 403 altrimenti):
   `GET /forge/meta` → `mech.resources` elenca i codici ammessi (quelli del catalogo più stack e cariche).
 - **Forgia:** passo «Meccanica» per `spells` (2° passo, obbligatorio), `miracles` (3°, obbligatorio) e `skills`
   (penultimo, facoltativo); `computed.mech = {text, errors}`, con costo e ricarica del wizard già inclusi. Gli incantesimi
-  non hanno più `category` né la stima `computed.effect`: che cosa fanno lo dice la meccanica; `GET /forge/meta` → `mech` (vocabolario, catalogo status, 74 modelli).
+  non hanno più `category` né la stima `computed.effect`: che cosa fanno lo dice la meccanica; `GET /forge/meta` → `mech` (vocabolario, catalogo status, 74 modelli). `mech.damage_types` = i nomi dei tipi di danno fra cui scegliere, composti dal catalogo (D41): i tre di sistema, le sfere, i domini divini, gli status che infliggono un danno proprio. Una meccanica indica il tipo con il nome; un nome che non è nell'elenco viene rifiutato al salvataggio («Tipo di danno sconosciuto»).
   `mech.status` = `{status: {nome: {polarita, stack_max?, soglia?, diventa?, mod, tipo?, negativo?, desc}}, modifiers: {chiave: testo}}`
   viene dal catalogo degli status (non archiviati, nell'ordine del catalogo): la forma è quella di sempre, con `mod` sempre presente.
 - **Status nelle meccaniche:** `azione.status`, `condizioni[].status`, `scaling[].status`, `costi[].status` e
@@ -568,8 +578,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
     (il testo mostrato) resta per ciò che non è salvato: etichette senza meccanica e status delle evocazioni.
   - Il giocatore agisce solo con i propri PG (e le loro evocazioni), nel proprio turno o in una finestra di
     reazione; `forza` solo il Master. `version` diversa → 409. Le risorse dei PG si sincronizzano con la scheda.
-  - Combattente: `hp/hp_max`, `mp/mp_max`, `sp/sp_max` e `risorse: {"<id>": {id, codice, nome, colore, campo, att?, max?, regen}}`,
-    le risorse che possiede per id del catalogo. Per HP, MP e SP (`campo` = "hp"/"mp"/"sp") il valore sta nei campi del
+  - Combattente: `hp/hp_max`, `mp/mp_max`, `sp/sp_max` e `risorse: {"<id>": {id, codice, nome, colore, aspetto, campo, att?, max?, regen}}`,
+    le risorse che possiede per id del catalogo (`aspetto` = barra o tacche; i valori sono esatti, con i decimali). Per HP, MP e SP (`campo` = "hp"/"mp"/"sp") il valore sta nei campi del
     combattente; per le altre (es. KI) in `att` e `max`. `regen` = `{ogni, quanto}` a fine turno, o `null`. Creature ed
     evocazioni non hanno `risorse`. A fine turno ogni combattente che possiede una risorsa con `regen` la recupera (D29).
     `state.codici_risorse` = `{CODICE: id}`, con cui il motore trova la risorsa indicata da un costo.
@@ -597,6 +607,8 @@ creare o modificare uno status: arrivano con gli editor del catalogo.
 - `GET /api/status` → `{status: [{id, nome, descrizione, parent_id, categoria, polarita, durata_suggerita_s, stack_max,
   soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, archiviata}], combinazioni: [{id, a, b,
   risultato, a_nome, b_nome, risultato_nome}]}`. `flags` = propri ed ereditati; `flags_propri` = solo i suoi.
+  `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio divino,
+  uno status; Veleno indica se stesso).
 - `POST /api/status/combinazioni` `{status_a, status_b, risultato}` → 201, stessa risposta di `GET`. Ogni campo è l'id di uno
   status oppure il suo nome. L'ordine dei primi due non conta (si salva con `a < b`); vale anche per i derivati dei due.
   422 se uno non è nel catalogo, se i due sono lo stesso status, se la regola esiste già.
@@ -629,7 +641,9 @@ operazioni che scrivono gli status (applica, rimuovi, modifica). Se il portatore
 vede il cambiamento alla sua prossima azione.
 - `GET /api/status/portatori/{tipo}/{id}` → `{portatore: {pg_id | npc_id | creatura_id, nome}, status: [...],
   turno_secondi: 6}`, con gli status nella forma di `Character.status`. 404 se il portatore non esiste.
-- `POST /api/status/portatori/{tipo}/{id}` `{status, durata_s?, perenne?, stack?, valore?, chiave?}` → 201, la risposta di
+- `POST /api/status/portatori/{tipo}/{id}` `{status, durata_s?, perenne?, stack?, valore?, chiave?}` (`chiave` = per una
+  resistenza, una vulnerabilità o un danno a turno il tipo di danno, per nome o per riferimento: si salva come collegamento
+  alla sua voce; per «Modifica» la statistica di combattimento) → 201, la risposta di
   `GET` più `registro` (cosa è successo, riga per riga) e `richieste` (id delle richieste di combinazione aperte).
   `status` = id o nome di uno status del catalogo (un nome che non c'è → 422: niente status liberi). Durata: `durata_s`
   in secondi (1–31.622.400) oppure `perenne: true`; senza nessuno dei due vale la durata suggerita dello status e, se

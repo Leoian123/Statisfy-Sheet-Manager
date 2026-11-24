@@ -8,7 +8,9 @@ Funzioni pure su dict, nessun accesso al DB. Lo stato (`state`) è quello salvat
   durante l'ultima azione, che chi salva lo scontro trasforma in richieste di decisione, D12)
 
 Status: un'istanza su un combattente è {nome, polarita, stack, turni, durata_s, valore, stat, fonte, mod,
-dispellabile, negativo, status_id, istanza?, origine?}. `status_id` è la definizione del catalogo (None = etichetta
+dispellabile, negativo, status_id, istanza?, origine?}. `stat` = a cosa si riferisce: la statistica di combattimento
+modificata oppure, per danni a turno, resistenze e vulnerabilità, il riferimento del tipo di danno (D41:
+app/tipi_danno.py; un tipo di sistema o `voce:<id>`). Anche `resistenze` di un combattente è per riferimento. `status_id` è la definizione del catalogo (None = etichetta
 senza meccanica, non nel catalogo); `nome` è solo ciò che si mostra; `mod` sono i modificatori della definizione,
 ereditati compresi. Il motore non guarda mai il nome: il nome scritto in una meccanica diventa un id in
 `status.risolvi`, e i comportamenti sono flag. `valore` = intensità decisa da chi lo applica.
@@ -37,8 +39,9 @@ import random
 from typing import Any
 
 from . import status as ST
+from . import tipi_danno as TD
 from .mech import Mech
-from .rules import TURNO_SECONDI, regen_gain
+from .rules import TURNO_SECONDI, regen_gain, regen_step
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -250,15 +253,16 @@ def risorsa_togli(s: dict, c: dict, codice: str, quanto: float) -> None:
 
 
 def rigenera(c: dict, secondi: int) -> list[str]:
-    """Reazione al tempo «rigenerazione» (D15, D29): ogni risorsa che il combattente possiede e che ha una regola per
-    il turno di scontro recupera quanto dice la regola, mai oltre il massimo. Vale per PG, PNG e creature. Le regole
-    sono quelle dei dati (calcolate da app/risorse.per_scontro), con lo stesso calcolo usato fuori dagli scontri."""
+    """Reazione al tempo «rigenerazione» (D15, D29, D38): ogni risorsa che il combattente possiede e che ha una regola
+    per il turno di scontro cambia di quanto dice la regola, mai oltre il massimo né sotto zero, con i decimali. Vale
+    per PG, PNG e creature. Le regole sono quelle dei dati (calcolate da app/risorse.per_scontro) e il calcolo è lo
+    stesso usato fuori dagli scontri (`rules.regen_gain` e `rules.regen_step`)."""
     for e in (c.get("risorse") or {}).values():
         g = e.get("regen")
         if not g:
             continue
         box, att, mx = dove(c, e)
-        box[att] = min(num(box.get(mx)), num(box.get(att)) + regen_gain(g.get("quanto"), g.get("ogni"), secondi))
+        box[att] = regen_step(box.get(att), box.get(mx), regen_gain(g.get("quanto"), g.get("ogni"), secondi))[1]
     return []
 
 
@@ -436,8 +440,25 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
 
 # ---------- Danno, cura, morte ----------
 
-def type_mod(c: dict, mod: str, tipo: str) -> float:
-    return sum(num(x.get("valore")) for x in statuses(c, mod) if not x.get("stat") or x.get("stat") == tipo)
+def tipi_danno(s: dict) -> dict:
+    """I tipi di danno del catalogo così come lo scontro li conosce (app/tipi_danno.py): viaggiano con gli status.
+    Senza catalogo (prove del solo motore) esistono solo i tre tipi di sistema."""
+    return catalogo(s).get("tipi_danno") or TD.VUOTA
+
+
+def tipo_danno(s: dict, testo) -> str:
+    """Il riferimento del tipo di danno indicato da ciò che una meccanica scrive (il nome di sempre) o da un
+    riferimento già pronto. Passa da `tipi_danno.risolvi`, l'unico punto in cui un nome diventa un riferimento (D41).
+    Un testo che non è un tipo di danno resta com'è: non corrisponde a nessuna resistenza se non a una scritta uguale."""
+    return TD.risolvi(tipi_danno(s), testo) or str(testo or "")
+
+
+def type_mod(s: dict, c: dict, mod: str, tipo: str) -> float:
+    """Somma delle resistenze (o vulnerabilità) di `c` che valgono per un danno di tipo `tipo` (un riferimento):
+    quelle senza tipo, quelle di quel tipo e quelle di un tipo di cui `tipo` è un caso («Veleno forte» è Veleno)."""
+    tab = tipi_danno(s)
+    return sum(num(x.get("valore")) for x in statuses(c, mod)
+               if not x.get("stat") or TD.copre(tab, tipo_danno(s, x.get("stat")), tipo))
 
 
 def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, crit_bonus: float = 0,
@@ -446,6 +467,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     `dot` = danno nel tempo: niente bonus di chi lo ha applicato, critico, blocco né difesa."""
     if not tgt.get("vivo", True):
         return 0.0
+    tipo = tipo_danno(ctx.s, tipo)
     dmg = raw
     bonus = 0 if dot else sum(num(x.get("valore")) * (-1 if x.get("negativo") else 1)
                               for x in statuses(src, "danno_bonus"))
@@ -457,19 +479,22 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
         ctx.step("Critico ×2")
         ctx.log(f"Critico di {src['nome']}!", "colpo")
     mark = sum(num(x.get("valore")) for x in statuses(tgt, "marchio"))
-    vuln = type_mod(tgt, "vulnerabilita", tipo)
+    vuln = type_mod(ctx.s, tgt, "vulnerabilita", tipo)
     if mark or vuln:
         dmg *= 1 + (mark + vuln) / 100
         ctx.step(f"Marchio/vulnerabilità +{fmt(mark + vuln)}%")
-    if tipo != "puro":
-        res = type_mod(tgt, "resistenza", tipo) + num((tgt.get("resistenze") or {}).get(tipo))
+    if tipo != TD.PURO:
+        # resistenze proprie del combattente, per tipo di danno: uno stato salvato prima di D41 le ha ancora per nome
+        fisse = {tipo_danno(ctx.s, k): v for k, v in (tgt.get("resistenze") or {}).items()}
+        res = type_mod(ctx.s, tgt, "resistenza", tipo) \
+            + num(next((fisse[t] for t in TD.catena(tipi_danno(ctx.s), tipo) if t in fisse), 0))
         if res:
             eff_res = res * (1 - pen / 100)
             dmg *= max(0.0, 1 - eff_res / 100)
             ctx.step(f"Resistenza {fmt(res)}%" + (f" − penetrazione {fmt(pen)}%" if pen else ""))
         if dot:
             d = 0.0
-        elif tipo == "fisico":
+        elif tipo == TD.FISICO:
             if ctx.check(f"blocco:{key}", f"Blocco di {tgt['nome']}", stat(tgt, "blocco"), want=False):
                 ctx.step(f"{tgt['nome']} blocca il colpo")
                 ctx.log(f"{tgt['nome']} blocca il colpo.", "colpo")
@@ -486,7 +511,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
         return 0.0
     dmg = max(0.0, dmg)
     rest = dmg
-    if tipo != "puro":
+    if tipo != TD.PURO:
         for sh in statuses(tgt, "scudo"):
             if rest <= 0:
                 break
@@ -513,7 +538,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     ctx.last_damage = taken
     ctx.tot(tgt["id"], "danno", taken)
     if rest > 0:
-        ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {tipo}. HP {fmt(tgt['hp'])}.", "danno")
+        ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}. HP {fmt(tgt['hp'])}.", "danno")
     if taken > 0:
         tgt["status"] = [x for x in tgt.get("status") or [] if not (x.get("mod") or {}).get("si_rompe_colpito")]
         remember(ctx.s, tgt, "colpito", da=src["id"], n=rnd(taken))
@@ -611,8 +636,14 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         ctx.log(f"{tgt['nome']} è rivelato: niente invisibilità.", "status")
         return None
     stat_key = stat_key or d.get("tipo") or ""
+    con_tipo = bool(set(flags) & set(TD.FLAG_CON_TIPO))  # «a cosa si riferisce» è un tipo di danno: per riferimento
+    if stat_key and con_tipo:
+        stat_key = tipo_danno(ctx.s, stat_key)
+
+    def riferito(x: dict) -> str:  # uno stato salvato prima di D41 ha ancora il nome del tipo di danno
+        return tipo_danno(ctx.s, x["stat"]) if con_tipo and x.get("stat") else (x.get("stat") or "")
     cur = next((x for x in tgt.setdefault("status", []) if x.get("status_id") == sid and x["nome"] == nome
-                and (x.get("stat") or "") == stat_key), None)
+                and riferito(x) == stat_key), None)
     smax = int(d.get("stack_max") or 99)
     if cur:
         cur["stack"] = min(smax, cur["stack"] + stack)
@@ -1624,9 +1655,13 @@ def new_state(combattenti: list[dict], codici_risorse: dict | None = None, statu
 def public(state: dict) -> dict:
     """Stato per il client: delle abilità solo ciò che serve alla plancia (niente mech completo)."""
     s = copy.deepcopy(state)
+    tipi = tipi_danno(s)
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)
     for c in s["combattenti"].values():
+        for st in c.get("status") or []:  # un tipo di danno si mostra con il suo nome, non con il riferimento
+            if TD.voce_di(st.get("stat")) is not None:
+                st["stat"] = TD.nome(tipi, st["stat"])
         out = []
         for ab in c.get("abilita") or []:
             m = mech_of(ab)

@@ -139,9 +139,13 @@ TEMPLATES: list[dict] = [
     T(46, RIS, "Canalizzato", "Due turni di preparazione, effetto potente; interrompibile.",
       M(E("danno", F("incantesimo", molt="efficacia"), forma="area", bers={"n": 6}),
         durata={"tipo": "canalizzato", "turni": 2})),
-    T(47, RIS, "Costo alternativo", "Si paga con stack di uno status invece che con il mana.",
+    # D43: le «cariche» sono risorse del catalogo, non status. Il modello paga in una risorsa diversa da quella
+    # solita della skill; quale, lo sceglie chi lo usa fra le risorse del catalogo (qui parte da una delle tre di
+    # sistema, che esistono sempre: nessuna risorsa del mondo è nominata nel codice).
+    T(47, RIS, "Costo alternativo", "Si paga con un'altra risorsa del catalogo (scegli quale: anche una a tacche, "
+                                    "come una «Furia» che si accumula) invece che con la stamina.",
       M(E("danno", F("arma", tipo="fisico"), critico=25), tipo="skill", mp=0,
-        costi=[{"risorsa": "stack", "status": "Carica", "valore": 3}])),
+        costi=[{"risorsa": "MP", "valore": 30, "per": "lancio"}])),
     T(48, RIS, "Prosciuga mana", "Ruba mana al bersaglio.",
       M(E("risorsa", F("fissa", min=100), risorsa="mp", modo="ruba"))),
     T(49, RIS, "Manipola cooldown", "Azzera i tuoi cooldown e allunga quelli nemici.",

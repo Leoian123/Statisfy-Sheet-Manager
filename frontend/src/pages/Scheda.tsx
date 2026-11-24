@@ -135,11 +135,11 @@ function ResourcesWin({ c, d, onChange }: { c: Character; d: Record<string, Deri
   return (
     <Win title="Risorse" right={master ? <EditToggle on={false} onClick={() => setEdit(true)} label="risorse" /> : undefined}>
       <div className="sc-res">
-        {res.map(({ key: k, label, max, color }) => {
+        {res.map(({ key: k, label, max, color, look }) => {
           const cur = curOf(k, max);
           return (
             <div className="sc-res-row" key={k}>
-              <Bar color={color} label={label} cur={Math.min(cur, max)} max={max} />
+              <Bar color={color} label={label} cur={Math.min(cur, max)} max={max} look={look} />
               <div className="sc-res-btns">
                 <button type="button" className="btn icon" disabled={busy || cur <= 0} onClick={() => move(k, -1)}
                   aria-label={`${label}: −10%`} title="−10% del massimo">−</button>
