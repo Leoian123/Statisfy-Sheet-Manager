@@ -151,6 +151,29 @@ def ha_flag(db: Session, voce_id: int, flag: str) -> bool:
     return db.get(VoceFlag, (voce_id, flag)) is not None
 
 
+def flag_di(db: Session, voce_ids) -> dict[int, list[str]]:
+    """I flag di più voci in una sola lettura: {id della voce: [flag, …]}. Chi non ne ha non compare."""
+    ids = sorted({i for i in voce_ids if i is not None})
+    out: dict[int, list[str]] = {}
+    if ids:
+        for vid, flag in db.execute(select(VoceFlag.voce_id, VoceFlag.flag).where(VoceFlag.voce_id.in_(ids))
+                                    .order_by(VoceFlag.voce_id, VoceFlag.flag)):
+            out.setdefault(vid, []).append(flag)
+    return out
+
+
+def rinomina(db: Session, voce: Voce, nome: str) -> Voce:
+    """Cambia il nome mostrato di una voce (l'id resta: nessun riferimento cambia). Rifiutato se il nome è già di
+    un'altra voce dello stesso tipo."""
+    nome = _nome(nome)
+    altra = trova(db, voce.tipo, nome, voce.sottotipo)
+    if altra is not None and altra.id != voce.id:
+        raise VoceNonValida(f"Esiste già: «{altra.nome}» (id {altra.id}).")
+    voce.nome, voce.nome_norm, voce.updated_at = nome, norm(nome), _ora()
+    db.flush()
+    return voce
+
+
 def archivia(db: Session, voce: Voce) -> Voce:
     """Le voci non si cancellano: archiviata, sparisce dalle ricerche ma chi la possiede la conserva."""
     voce.stato = "archiviata"

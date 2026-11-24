@@ -5,8 +5,9 @@ import {
   RuleChip, SelF, TextF, charOpts, nf, ni, signed, type WCtx, type WizardDef, GroupF } from "./engine";
 import { MechStep } from "./MechStep";
 
-const STAT_NAME: Record<string, string> = { STR: "Forza", DEX: "Destrezza", VIT: "Vitalità", INT: "Intelligenza", FIN: "Finesse", AUT: "Autorità" };
-const statOpts = (meta: ForgeMeta) => meta.stat_codes.map((k) => ({ v: k, l: STAT_NAME[k] ? `${k} · ${STAT_NAME[k]}` : k }));
+// Le statistiche proposte vengono dalle API (meta.stats): le quattro di sistema più tutte le emergenti del catalogo
+const statName = (meta: ForgeMeta, k: string) => meta.stats.find((s) => s.code === k)?.name;
+const statOpts = (meta: ForgeMeta) => meta.stats.map((s) => ({ v: s.code, l: s.name && s.name !== s.code ? `${s.code} · ${s.name}` : s.code }));
 const charName = (meta: ForgeMeta, id: unknown) => meta.characters.find((c) => String(c.id) === String(id))?.name;
 
 /* =====================================================================
@@ -143,7 +144,7 @@ const classe: WizardDef = {
             hint="Non c'è uno schema unico: un Paladino finisce un addestramento, un domatore di draghi o una maid hanno strade diverse." />
           <div className="wz-grid2"><TextF path="teacher" label="Chi la insegna o dove" ph="es. Fra' Teodoro, Tempio di Luxor" /><NumF path="minLevel" label="Livello minimo (facoltativo)" min={1} max={999} /></div>
         </>}
-      <Picks path="keyStats" label="Statistiche chiave" multi req opts={Object.keys(STAT_NAME).map((k) => ({ v: k, l: k, sub: STAT_NAME[k] }))} />
+      <Picks path="keyStats" label="Statistiche chiave" multi req opts={x.meta.stats.map((s) => ({ v: s.code, l: s.code, sub: s.name }))} />
     </> },
     { render: (x) => {
       const skills = x.meta.library_skills;
@@ -188,7 +189,7 @@ const classe: WizardDef = {
         {d.ctype !== "base" && <PvRow label="Da">{d.from || "Qualsiasi classe"}</PvRow>}
         {d.ctype !== "base" && filled(d.teacher) && <PvText label="Chi insegna" text={d.teacher} />}
         {d.minLevel !== "" && <PvRow label="Livello minimo"><span className="num">{d.minLevel}</span></PvRow>}
-        <PvRow label="Stat chiave">{d.keyStats.length ? <span className="pv-chips">{(d.keyStats as string[]).map((k) => <span key={k} className="chip violet" title={STAT_NAME[k]}>{k}</span>)}</span> : DASH}</PvRow>
+        <PvRow label="Stat chiave">{d.keyStats.length ? <span className="pv-chips">{(d.keyStats as string[]).map((k) => <span key={k} className="chip violet" title={statName(meta, k)}>{k}</span>)}</span> : DASH}</PvRow>
         <PvText label="Focus" text={d.focus} />
         <PvSec label="Abilità iniziale" />
         {sk && filled(sk.name)
@@ -247,7 +248,7 @@ const razza: WizardDef = {
       </>} />
       <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => {
         const used = new Set((d.mods as Draft[]).map((m) => m.code));
-        d.mods.push({ code: x.meta.stat_codes.find((k) => !used.has(k)) ?? "STR", val: 0 });
+        d.mods.push({ code: x.meta.stats.find((s) => !used.has(s.code))?.code ?? "STR", val: 0 });
       })}>＋ Aggiungi statistica</button></div>
       <span className="hint">Qualsiasi statistica, anche avanzata e anche negativa, senza limiti. Finiscono nella colonna «Altro» del PG. L'anteprima mostra un PG di livello 1 della razza rispetto a un umano.</span>
     </GroupF> },

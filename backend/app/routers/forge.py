@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import forge, mech, mech_templates, rules, status_catalog
+from .. import forge, mech, mech_templates, rules, statistiche, status_catalog
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
@@ -99,7 +99,8 @@ def _ctx(db: Session) -> dict:
     lib: dict[str, list] = {k: [] for k in forge.KINDS}
     for e in _entries(db):
         lib.setdefault(e.kind, []).append(e.data or {})
-    return {"chars": [_char_ctx(c) for c in _chars(db)], "library": lib, "npc_names": sorted(archivio.nomi_usati(db))}
+    return {"chars": [_char_ctx(c) for c in _chars(db)], "library": lib, "npc_names": sorted(archivio.nomi_usati(db)),
+            "stat_catalog": statistiche.mappa(db)}
 
 
 def entry_out(e: ForgeEntry, names: dict[int, str] | None = None) -> dict:
@@ -128,9 +129,10 @@ def meta(db: Session = Depends(get_db)):
     lib = _entries(db)
     ctx_like = {"chars": [{"titles": c.titles or []} for c in chars],
                 "library": {"titles": [e.data for e in lib if e.kind == "titles"]}}
-    codes = list(dict.fromkeys([*rules.FORGE_STATS, *(r.get("code") for c in chars for r in (c.stats or []) if r.get("code"))]))
+    stats = statistiche.elenco(db)  # le quattro di sistema più tutte le emergenti del catalogo (D9)
+    codes = [s["code"] for s in stats]
     return {
-        **rules.forge_config(),
+        **rules.forge_config(stats),
         "kinds": [{"key": k, "label": v} for k, v in forge.KIND_LABEL.items()],
         "steps": {k: list(w["steps"]) for k, w in forge.WIZARDS.items()},
         "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "grade": r["grade"],
@@ -181,7 +183,7 @@ def create_entry(data: DraftIn, db: Session = Depends(get_db)):
         c = db.get(Character, target)
         if c is None:
             raise HTTPException(404, "Personaggio non trovato.")
-        messages += _apply_to(c, entry, apply)
+        messages += _apply_to(db, c, entry, apply)
         e.assigned_to = c.id
         entry["assignments"] = [{"char_id": c.id, "name": c.name, "at": _now(), "session": session}]
     if data.kind == "npcs":
@@ -236,13 +238,15 @@ def drop_roll(data: DropRollIn):
 PG_FIELDS = ("stats", "skills", "active_skills", "titles", "inventory")
 
 
-def _apply_to(c: Character, entry: dict, apply) -> list[str]:
-    """Applica una voce al PG su copie dei campi, poi salva i JSON modificati."""
-    pg = {"name": c.name, **{f: copy.deepcopy(getattr(c, f) or []) for f in PG_FIELDS}}
+def _apply_to(db: Session, c: Character, entry: dict, apply) -> list[str]:
+    """Applica una voce al PG su copie dei campi, poi salva ciò che è cambiato (le statistiche nelle loro tabelle)."""
+    pg = {"name": c.name, "stats": statistiche.righe(c),
+          **{f: copy.deepcopy(getattr(c, f) or []) for f in PG_FIELDS if f != "stats"}}
     msgs = apply(entry, pg)
     rules.ensure_item_ids(pg["inventory"])
+    statistiche.salva(db, c, pg["stats"])
     for f in PG_FIELDS:
-        if pg[f] != (getattr(c, f) or []):
+        if f != "stats" and pg[f] != (getattr(c, f) or []):
             _set_json(c, f, pg[f])
     return msgs
 
@@ -292,7 +296,7 @@ def assign_entry(entry_id: int, data: AssignIn, db: Session = Depends(get_db)):
     if pv["issues"] and not data.force:
         raise HTTPException(422, f"{pv['issues'][0]}: conferma per forzare l'assegnazione.")
     entry = copy.deepcopy(e.data or {})
-    messages = _apply_to(c, entry, forge.apply_fn(e.kind))
+    messages = _apply_to(db, c, entry, forge.apply_fn(e.kind))
     entry["assignments"] = [*(entry.get("assignments") or []),
                             {"char_id": c.id, "name": c.name, "at": _now(), "session": _session(db), "forced": bool(pv["issues"])}]
     if e.assigned_to is None:
@@ -471,10 +475,10 @@ def close_encounter(entry_id: int, data: CloseIn, db: Session = Depends(get_db))
         rules.add_log(combat, f"Incontro «{e.name}» chiuso: +{rules.fmt_it(r['pct'])}% EXP.")
         if r["ups"]:
             c.level = r["after_level"]
-            stats = copy.deepcopy(c.stats or [])
+            stats = statistiche.righe(c)
             for s in stats:
                 s["levelup"] = rules.clean(rules.num(s.get("levelup")) + rules.LEVEL["auto_per_level"] * r["ups"])
-            _set_json(c, "stats", stats)
+            statistiche.salva(db, c, stats)
             rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.LEVEL['auto_per_level'] * r['ups']} a ogni "
                                   f"statistica, +{rules.LEVEL['free_per_level'] * r['ups']} punti liberi.")
             talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.LEVEL["talent_every"] == 0]

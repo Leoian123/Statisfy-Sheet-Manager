@@ -408,8 +408,8 @@ def race_check(d: dict, ctx: dict) -> list[str]:
 
 def race_compute(d: dict, ctx: dict) -> dict:
     mods = _race_mods(d)
-    race = {"stats": R.race_level1_stats(mods)}
-    human = {"stats": R.race_level1_stats({})}
+    race = {"stats": R.race_level1_stats(mods, ctx.get("stat_catalog"))}
+    human = {"stats": R.race_level1_stats({}, ctx.get("stat_catalog"))}
     rv = {x["key"]: x for x in R.derived(race)}
     hv = {x["key"]: x for x in R.derived(human)}
     return {"mods": mods, "level1": [{"key": k, "label": rv[k]["label"], "fmt": rv[k]["fmt"], "value": rv[k]["value"],

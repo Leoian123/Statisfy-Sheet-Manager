@@ -85,7 +85,7 @@ StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: numbe
             note?: string|null; total: number }  // total calcolato dal server (somma di tutte le colonne)
 
 // Le derivate delle statistiche avanzate compaiono solo se il PG ha quella statistica:
-// LCK → bonusFortuna; KI → ki ("KI max" = 100 + KI×8, massimo della risorsa resources.ki), kiCombat, kiFuori, kiMeditazione.
+// la Fortuna (statistica con il flag `fortuna` nel catalogo, oggi LCK) → bonusFortuna; KI → ki ("KI max" = 100 + KI×8, massimo della risorsa resources.ki), kiCombat, kiFuori, kiMeditazione.
 Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"mult"|"dec";
             base: number;        // valore formula (già limitato da cap)
             bonus: number;       // bonus oggetti sommato DOPO la formula (item_bonus manuale + oggetti equipaggiati).
@@ -254,7 +254,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 - `GET /api/forge/meta` → opzioni dei wizard: costanti (`skill_types`, `weapon_grade_rows`, `class_types`, `race_templates`, `relations`,
   `sizes`, `environments`, `difficulty`, `drop_kinds`, `spheres`, `metamagic`, `sphere_meta`, `zones`, `ley_lines`, `backlash_bands`,
   `gods`, `natures`, `favor`, `against`, …), `steps: {ForgeKind: [etichette dei passi]}`, `rarities`, `roman`, `grades`,
-  `stat_codes` (codici delle statistiche dei PG), `item_bonus` (valori derivati che un oggetto può aumentare), `equip_types`, `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
+  `stats: [{code, name}]` e `stat_codes` (le quattro statistiche di sistema più tutte le emergenti del catalogo), `item_bonus` (valori derivati che un oggetto può aumentare), `equip_types`, `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
   `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` (base + libreria), `races`, `kingdoms`, `session`.
 - `GET /api/forge/library[?kind=ForgeKind]` → `ForgeEntry[]` (ordine di creazione).
 - `POST /api/forge/preview` `{kind, draft}` → `{kind, steps: [str], first_bad: int, computed: {...}}`.

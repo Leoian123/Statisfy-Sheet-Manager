@@ -1,5 +1,5 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
-from . import rules
+from . import rules, statistiche
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -8,7 +8,7 @@ LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pet
 
 def raw_input(c: Character) -> dict:
     """Dati salvati del PG per le regole (equip e item_bonus = soli valori manuali del Master)."""
-    return {"stats": c.stats or [], "equip": c.equip or {}, "magia": c.magia or {},
+    return {"stats": statistiche.righe(c), "equip": c.equip or {}, "magia": c.magia or {},
             "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level}
 
 
@@ -33,7 +33,8 @@ def inventory_out(ri: dict) -> list[dict]:
 
 
 def stats_out(stats: list[dict]) -> list[dict]:
-    return [{**r, "note": r.get("note"), "total": rules.stat_total(r)} for r in stats]
+    """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`), con il totale."""
+    return [{**statistiche.pubblica(r), "note": r.get("note"), "total": rules.stat_total(r)} for r in stats]
 
 
 def num_out(v):
@@ -62,7 +63,7 @@ def character_out(c: Character) -> dict:
         "item_previews": rules.item_previews(raw_input(c)),
         "combat": combat, "death": c.death,
         "derived": rules.derived(ri), "totals": rules.totals(ri["stats"]),
-        "free_points": rules.free_points(c.level, c.stats or []),
+        "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
     }
     return out

@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import config, forge, rules
+from .. import config, forge, rules, statistiche
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Ticket, User
@@ -75,7 +75,7 @@ def _ctx(db: Session, chars: list[Character]) -> dict:
     for e in forge_router._entries(db):
         if e.kind in ("spells", "miracles"):
             lib[e.kind].append(e.data or {})
-    return {"chars": [forge_router._char_ctx(c) for c in chars], "library": lib}
+    return {"chars": [forge_router._char_ctx(c) for c in chars], "library": lib, "stat_catalog": statistiche.mappa(db)}
 
 
 def _player_draft(draft: dict, char_id: Any) -> dict:

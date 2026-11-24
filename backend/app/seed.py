@@ -1,11 +1,12 @@
 """Dati iniziali (da mockup/data.js). Uso: python -m app.seed [--reset]"""
+import copy
 import sys
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import config, rules
+from . import config, rules, statistiche
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -306,11 +307,11 @@ ISSUES = [
 LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"]
 
 
-def _character(data: dict, owner: User) -> Character:
+def _character(db: Session, data: dict, owner: User) -> Character:
     c = Character(
         owner_id=owner.id, name=data["name"], name_key=data["name"].lower(), classe=data["classe"],
         level=data["level"], exp_pct=data["exp_pct"], regno=data["regno"], pvp=data["pvp"], gilda=data["gilda"],
-        corone=data.get("corone", 0), scellini=data.get("scellini", 0), stats=data["stats"],
+        corone=data.get("corone", 0), scellini=data.get("scellini", 0),
         item_bonus=data.get("item_bonus", {}), equip=data.get("equip", {"difesa": 0, "difesaMagica": 0, "blocco": 0}),
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
         combat=data.get("combat", {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": []}),
@@ -322,8 +323,11 @@ def _character(data: dict, owner: User) -> Character:
     if data.get("resources"):
         c.resources = data["resources"]
     else:
-        d = rules.derived_values({"stats": c.stats, "equip": c.equip, "magia": c.magia})
+        d = rules.derived_values({"stats": data["stats"], "equip": c.equip, "magia": c.magia})
         c.resources = {k: d[k] for k in rules.RESOURCE_KEYS if k in d}
+    db.add(c)
+    # Statistiche: voci del catalogo (trovate o create per codice) e righe della scheda (passo 3)
+    statistiche.salva(db, c, copy.deepcopy(data["stats"]))
     return c
 
 
@@ -335,10 +339,10 @@ def seed(db: Session) -> None:
         users[username] = u
     db.flush()
     master = users["master"]
-    pcs = {id(KELVIN): _character(KELVIN, users["giocatore1"])}
+    statistiche.assicura_sistema(db)
+    pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
-        pcs[id(o)] = _character(o, users[o["owner"]])
-    db.add_all(pcs.values())
+        pcs[id(o)] = _character(db, o, users[o["owner"]])
     db.flush()
     quests = [{**{k: v for k, v in q.items() if k != "pg"}, "pg_ids": [pcs[id(p)].id for p in q["pg"]]}
               for q in OPEN_QUESTS]
@@ -372,8 +376,8 @@ def migrate(db: Session) -> int:
             if f != "inventory" and rules.ensure_list_ids(f, getattr(c, f) or []):
                 flag_modified(c, f)
                 touched = True
-        if any(r.get("code") == "KI" for r in (c.stats or [])) and "ki" not in (c.resources or {}):
-            c.resources = {**(c.resources or {}), "ki": maxes(c)["ki"]}
+        if "ki" not in (c.resources or {}) and "ki" in (mx := maxes(c)):  # ha il KI massimo ma non quello attuale
+            c.resources = {**(c.resources or {}), "ki": mx["ki"]}
             flag_modified(c, "resources")
             touched = True
         changed += touched

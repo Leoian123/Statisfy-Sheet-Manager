@@ -158,11 +158,12 @@ DERIVED: list[dict] = [
      "calc": lambda t, c: 50 + (t["STR"] + t["DEX"]) * 5, "formula": "50 + (STR+DEX)×5"},
     {"key": "carico", "label": "Carico massimo", "fmt": "kg", "src": "Regole",
      "calc": lambda t, c: 50 + t["STR"] * 2, "formula": "50 + STR×2 kg"},
-    # Con la Fortuna (LCK) l'Evasione è (DEX + LCK)/20
+    # Con la Fortuna (statistica emergente con il flag `fortuna`, D9) l'Evasione è (DEX + Fortuna)/20
     {"key": "evasione", "label": "Evasione", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: (t["DEX"] + t["LCK"]) / 20, "formula": "DEX / 20 %",
-     "formula_for": lambda c: "(DEX + LCK) / 20 %" if _has(c, "LCK") else "DEX / 20 %",
-     "explain": lambda t, c: (f"({_f(t['DEX'])} + {_f(t['LCK'])}) / 20" if _has(c, "LCK") else f"{_f(t['DEX'])} / 20")},
+     "calc": lambda t, c: (t["DEX"] + emergent_total(c, flag="fortuna")) / 20, "formula": "DEX / 20 %",
+     "formula_for": lambda c: f"(DEX + {_code(c, 'fortuna')}) / 20 %" if _has_flag(c, "fortuna") else "DEX / 20 %",
+     "explain": lambda t, c: (f"({_f(t['DEX'])} + {_f(emergent_total(c, flag='fortuna'))}) / 20" if _has_flag(c, "fortuna")
+                              else f"{_f(t['DEX'])} / 20")},
     {"key": "precisione", "label": "Precisione", "fmt": "pct", "src": "Regole",
      "calc": lambda t, c: 70 + t["DEX"] / 10, "formula": "70 + DEX/10 %"},
     {"key": "regen", "label": "Regen HP", "fmt": "permin", "src": "Regole",
@@ -209,11 +210,14 @@ DERIVED: list[dict] = [
     {"key": "resElementi", "label": "Res. elementi", "fmt": "pct", "src": "Regole",
      "calc": lambda t, c: t["VIT"] / 10, "formula": "VIT / 10 %"},
     # Derivate delle statistiche avanzate: compaiono solo se il PG ha quella statistica
-    {"key": "bonusFortuna", "label": "Bonus Fortuna sui tiri", "fmt": "dec", "src": "Regole", "only_if": "LCK",
-     "calc": lambda t, c: t["LCK"] / 100, "formula": "LCK / 100",
-     "explain": lambda t, c: f"{_f(t['LCK'])} / 100"},
+    {"key": "bonusFortuna", "label": "Bonus Fortuna sui tiri", "fmt": "dec", "src": "Regole", "only_flag": "fortuna",
+     "calc": lambda t, c: emergent_total(c, flag="fortuna") / 100, "formula": "Fortuna / 100",
+     "formula_for": lambda c: f"{_code(c, 'fortuna')} / 100",
+     "explain": lambda t, c: f"{_f(emergent_total(c, flag='fortuna'))} / 100"},
+    # Le derivate del KI restano legate al codice fino al passo 4, quando il KI diventa una risorsa del catalogo
     {"key": "ki", "label": "KI max", "fmt": "int", "src": "Regole", "only_if": "KI",
      "calc": lambda t, c: 100 + t["KI"] * 8, "formula": "100 + KI×8",
+     "explain": lambda t, c: f"100 + {_f(t['KI'])}×8",
      "note": lambda c: "Risorsa come Vita e Mana: si spende in combattimento e rigenera a fine turno."},
     {"key": "kiCombat", "label": "Regen KI in combattimento", "fmt": "dec", "src": "Regole", "only_if": "KI",
      "calc": lambda t, c: t["VIT"] / 30, "formula": "VIT / 30 a turno"},
@@ -229,9 +233,39 @@ def _has(c: dict, code: str) -> bool:
     return any(r.get("code") == code for r in (c.get("stats") or []))
 
 
+def emergent(stats: list[dict] | None, *, flag: str | None = None, stat_id: int | None = None) -> dict | None:
+    """L'unico modo in cui una formula cerca una statistica emergente (D6): per flag del catalogo («fortuna», «fede»)
+    o per id, mai per codice o per nome. Ritorna la riga della scheda, oppure None se il personaggio non ce l'ha:
+    l'assenza è normale e chi chiama la gestisce. Le righe portano `stat_id` e `flags` (app/statistiche.py)."""
+    for r in stats or []:
+        if flag is not None and flag in (r.get("flags") or ()):
+            return r
+        if stat_id is not None and r.get("stat_id") == stat_id:
+            return r
+    return None
+
+
+def emergent_total(c: dict, *, flag: str | None = None, stat_id: int | None = None) -> float | int:
+    """Totale della statistica emergente cercata; 0 se il personaggio non ce l'ha."""
+    row = emergent(c.get("stats"), flag=flag, stat_id=stat_id)
+    return stat_total(row) if row else 0
+
+
+def _has_flag(c: dict, flag: str) -> bool:
+    return emergent(c.get("stats"), flag=flag) is not None
+
+
+def _code(c: dict, flag: str) -> str:
+    """Codice mostrato nelle formule per la statistica con quel flag (solo testo: il codice è modificabile)."""
+    row = emergent(c.get("stats"), flag=flag)
+    return str(row.get("code") or "") if row else ""
+
+
 def derived_for(c: dict) -> list[dict]:
-    """Derivate che valgono per questo PG: quelle con only_if solo se ha la statistica avanzata."""
-    return [d for d in DERIVED if not d.get("only_if") or _has(c, d["only_if"])]
+    """Derivate che valgono per questo PG: quelle legate a una statistica emergente solo se ce l'ha
+    (`only_flag` = riconosciuta dal flag; `only_if` = per codice, solo le derivate del KI fino al passo 4)."""
+    return [d for d in DERIVED if (not d.get("only_if") or _has(c, d["only_if"]))
+            and (not d.get("only_flag") or _has_flag(c, d["only_flag"]))]
 
 
 def _cap(d: dict, v: float) -> float:
@@ -254,7 +288,9 @@ def explain(d: dict, c: dict) -> str:
         return d["explain"](t, c)
     s = re.sub(r" \(.*\)$", "", d["formula"])
     s = re.sub(r" %$", "", s)
-    return re.sub(r"\b(STR|DEX|VIT|INT|LCK|KI)\b", lambda m: _f(t[m.group(1)]) if m.group(1) in t else m.group(1), s)
+    # Le formule scritte come testo leggono solo le quattro statistiche di sistema (D6): ogni parola che è uno di
+    # quei codici diventa il suo valore. Chi usa una statistica emergente ha la sua `explain`.
+    return re.sub(r"\w+", lambda m: _f(t[m.group(0)]) if m.group(0) in BASE_STATS and m.group(0) in t else m.group(0), s)
 
 
 def derived(c: dict) -> list[dict]:
@@ -763,8 +799,6 @@ def rules_config() -> dict:
 # Regole e numeri dei wizard di creazione: skill, classi, razze, titoli, PNG, incontri, incantesimi, miracoli.
 # Funzioni pure su dict; la logica dei wizard (validazione per passo, anteprima, salvataggio) è in forge.py.
 
-FORGE_STATS = {"STR": "Forza", "DEX": "Destrezza", "VIT": "Vitalità", "INT": "Intelligenza",
-               "FIN": "Finesse", "AUT": "Autorità"}
 
 # Skill (Progressione, Sezioni 3–4). Deciso: ogni skill ha i suoi valori per Grado, scelti nel wizard (uno per Grado).
 SKILL_TYPES = ["Combat", "Craft", "Utility", "Gathering", "Defense", "Knowledge", "Language", "Social", "Classe"]
@@ -829,12 +863,17 @@ RELATIONS = ["Alleati", "Cordiali", "Neutrali", "Diffidenti", "Ostili"]
 RACE_PREVIEW_KEYS = ["hp", "mp", "sp", "evasione", "precisione", "carico"]
 
 
-def race_level1_stats(mods: dict) -> list[dict]:
-    """PG di livello 1 della razza: statistiche base 10 e modificatori razziali nella colonna «Altro»."""
+def race_level1_stats(mods: dict, catalog: dict | None = None) -> list[dict]:
+    """PG di livello 1 della razza: statistiche base 10 e modificatori razziali nella colonna «Altro».
+    `catalog` = {codice: {stat_id, name, flags}} delle statistiche del catalogo (statistiche.mappa): così l'anteprima
+    riconosce Fortuna e Fede dal flag come una scheda vera."""
     codes = list(dict.fromkeys([*BASE_STATS, *mods.keys()]))
-    return [{"code": k, "name": STAT_NAMES.get(k, k), "kind": "base" if k in BASE_STATS else "avanzata",
+    cat = catalog or {}
+    return [{"code": k, "name": cat.get(k, {}).get("name") or STAT_NAMES.get(k, k),
+             "kind": "base" if k in BASE_STATS else "avanzata",
              "iniziale": CREATION["base"] if k in BASE_STATS else 0, "creazione": 0, "investiti": 0, "levelup": 0,
-             "altro": num(mods.get(k)), "titoli": 0} for k in codes]
+             "altro": num(mods.get(k)), "titoli": 0,
+             "stat_id": cat.get(k, {}).get("stat_id"), "flags": list(cat.get(k, {}).get("flags") or [])} for k in codes]
 
 
 # Titoli (Sistema Status Sociale, Sezione 1). Deciso: l'evoluzione sostituisce il titolo precedente e ne toglie i bonus.
@@ -1392,9 +1431,8 @@ def favor_mult(have: int, need: int) -> dict:
 
 
 def char_fede(stats: list[dict]) -> float:
-    """Fede del PG: statistica avanzata FED/FEDE (si sblocca quando il PG crede in un dio); 0 se non c'è."""
-    row = next((r for r in stats or [] if str(r.get("code") or "").upper() in ("FED", "FEDE")
-                or str(r.get("name") or "").lower() == "fede"), None)
+    """Fede del PG: la statistica emergente con il flag `fede` (si sblocca quando il PG crede in un dio); 0 se non c'è."""
+    row = emergent(stats, flag="fede")
     return stat_total(row) if row else 0
 
 
@@ -1413,10 +1451,11 @@ def is_cleric(classe: str | None) -> bool:
     return "chieric" in str(classe or "").lower()
 
 
-def forge_config() -> dict:
-    """Costanti della Forgia per il frontend (opzioni dei wizard)."""
+def forge_config(stats: list[dict]) -> dict:
+    """Costanti della Forgia per il frontend (opzioni dei wizard). `stats` = [{code, name}]: le quattro statistiche
+    di sistema più tutte le emergenti del catalogo (statistiche.elenco)."""
     return {
-        "stats": [{"code": k, "name": v} for k, v in FORGE_STATS.items()],
+        "stats": [{"code": s["code"], "name": s["name"]} for s in stats],
         "skill_types": list(SKILL_TYPES), "acquire": copy.deepcopy(ACQUIRE), "grade1_rule": dict(GRADE1_RULE),
         "weapon_grade_rows": copy.deepcopy(WEAPON_GRADE_ROWS),
         "class_types": copy.deepcopy(CLASS_TYPES), "talent_levels": list(TALENT_LEVELS),

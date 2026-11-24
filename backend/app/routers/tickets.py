@@ -22,7 +22,7 @@ from ..db import get_db
 from ..models import Character, Issue, Ticket, User
 import threading
 
-from .. import decisioni, evolution
+from .. import decisioni, evolution, statistiche
 from .journal import _clean_text, _like
 
 _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo worker, vedi docs/DEPLOY.md)
@@ -371,7 +371,7 @@ def define_evolution(ticket_id: int, data: EvolveIn, user: User = Depends(curren
     except ValueError as ex:
         raise HTTPException(422, str(ex)) from None
     from .. import rules as R
-    errs = R.sheet_errors({"skills": c.skills, "active_skills": c.active_skills, "stats": c.stats or [],
+    errs = R.sheet_errors({"skills": c.skills, "active_skills": c.active_skills, "stats": statistiche.righe(c),
                            "_changed": {"skills", "active_skills"}})
     if errs:
         raise HTTPException(422, " ".join(errs[:3]))

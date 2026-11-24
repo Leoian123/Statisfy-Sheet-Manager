@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import rules
+from sqlalchemy.orm import Session
+
+from .. import rules, statistiche
 from ..auth import current_user
+from ..db import get_db
 from ..schemas import PreviewIn
 from .characters import starting_inventory  # stessa logica della creazione del PG
 
@@ -14,8 +17,9 @@ def get_rules():
 
 
 @router.post("/preview", dependencies=[Depends(current_user)])  # calcolo non banale: solo utenti autenticati
-def preview(data: PreviewIn):
-    c = {"stats": [r.model_dump() for r in data.stats], "item_bonus": data.item_bonus or {},
+def preview(data: PreviewIn, db: Session = Depends(get_db)):
+    # Le righe arrivano dal client con il solo codice: id e flag (Fortuna, Fede) si prendono dal catalogo
+    c = {"stats": statistiche.annota(db, [r.model_dump() for r in data.stats]), "item_bonus": data.item_bonus or {},
          "equip": data.equip or {}, "magia": data.magia or {}}
     inventory = data.inventory
     if data.classe_id is not None:

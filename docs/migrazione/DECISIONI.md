@@ -608,6 +608,20 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 29. **Ogni tipo di decisione ha uno schema del contenuto e un esecutore registrati insieme** al codice che li usa: oggi nessuno è attivo. L'esecutore lavora nella stessa transazione della decisione: se fallisce, la richiesta resta aperta e non cambia nulla.
 30. **Se lo schema di un tipo cambia mentre una proposta è in attesa**, la proposta non si può accettare così com'è: si accetta con modifiche, mandando il contenuto aggiornato.
 31. **Autore, destinatario, PG, questione e decisore di una richiesta sono collegamenti veri** (foreign key). Eliminare un account toglie il destinatario dalle comunicazioni ricevute; un account che ha preso decisioni o creato voci del catalogo non si elimina, si disattiva (come già per chi ha scritto richieste).
+32. **Ogni riga di statistica di una scheda porta con sé l'id della statistica e le sue etichette interne** («fortuna», «fede»). Le formule non interrogano il database: leggono l'etichetta dalla riga, con un'unica funzione che cerca per etichetta o per id e risponde «assente» se il personaggio non ha quella statistica. Questi due campi sono interni: le schede mostrate restano identiche.
+33. **Una statistica nuova nasce già con la sua etichetta se ha il codice di sempre**: LCK nasce Fortuna, FED/FEDE (o il nome «Fede») nasce Fede. È un valore di partenza: come oggi, aggiungere LCK a una scheda dà Evasione e Bonus Fortuna. Dopo la nascita conta solo l'etichetta, e codice e nome si possono cambiare senza perdere nulla.
+34. **Il nome di una statistica è quello del catalogo**: se il Master lo cambia su una scheda cambia su tutte. Nei dati di oggi ogni codice ha già lo stesso nome ovunque; se la migrazione ne trovasse due diversi terrebbe il primo e conserverebbe l'altro come alias per la ricerca.
+35. **Le schede indicano ancora una statistica con il suo codice** (STR, CHA…) quando parlano con il programma, come oggi; il codice è unico nel catalogo e dietro ogni riga c'è l'id. Passerà agli id con l'editor delle statistiche.
+36. **Le righe ricordano la loro posizione sulla scheda**, così l'ordine delle statistiche resta quello di oggi.
+37. **Eliminato un personaggio, le sue righe di statistica spariscono con lui**: lo garantisce il database stesso. Le voci del catalogo restano.
+38. **Modificare solo le statistiche fa avanzare la versione della scheda**, anche se ora stanno in una tabella a parte: due modifiche contemporanee danno ancora «la scheda è cambiata, ricarica».
+39. **La vecchia colonna delle statistiche resta nel database com'era al momento della migrazione**, non più letta né aggiornata, finché non confermi di toglierla. I personaggi nuovi vi lasciano un elenco vuoto. Se si torna indietro di una revisione, viene riscritta dalle tabelle nuove.
+40. **Le quattro statistiche di sistema nascono con la migrazione anche su un database vuoto**, così esistono sempre.
+41. **I numeri delle statistiche escono come interi quando sono interi** (10, non 10.0). Le 42 celle di Corax salvate come «10.0» ora escono «10»: il valore è lo stesso.
+42. **Le spiegazioni delle formule («100 + 186×15») sostituiscono solo i codici delle quattro statistiche di sistema**; le formule che usano una statistica emergente hanno la loro spiegazione. L'elenco fisso dei codici è stato tolto e i testi mostrati sono identici. Le formule del KI restano legate al codice KI fino al passo 4, quando il KI diventa una risorsa.
+43. **Nel testo delle formule della Fortuna compare il codice che la statistica ha in quel momento** (oggi LCK): se il Master lo cambia, cambia anche lì.
+44. **Una statistica creata dal Master nasce «definita», non «abbozzo»**: di una statistica non c'è altro da completare oltre a nome e codice.
+45. **Se la migrazione trova due volte lo stesso codice sulla stessa scheda, o una riga senza codice, si ferma senza cambiare nulla** invece di scegliere quale tenere. Nei dati reali non succede.
 
 ---
 

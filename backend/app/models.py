@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Integer, String, Text, UniqueConstraint, event
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Integer, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -79,7 +79,11 @@ class Character(Base):
     scellini: Mapped[int] = mapped_column(Integer, default=0)
     gilda: Mapped[dict] = mapped_column(JSON, default=dict)
     profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # razza, età, aspetto, alleanze…
-    stats: Mapped[list] = mapped_column(JSON, default=list)
+    # Passo 3: le statistiche stanno in `pg_statistica` (solo app/statistiche.py le legge e le scrive). La vecchia
+    # colonna JSON `stats` resta nel DB finché non si contrae (D5): l'app non la legge e non la aggiorna più.
+    stats_vecchie: Mapped[list] = mapped_column("stats", JSON, default=list)
+    righe_stat: Mapped[list["PgStatistica"]] = relationship(
+        order_by="PgStatistica.ordine", cascade="all, delete-orphan", lazy="selectin")
     item_bonus: Mapped[dict] = mapped_column(JSON, default=dict)
     equip: Mapped[dict] = mapped_column(JSON, default=dict)
     magia: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -388,6 +392,43 @@ class VoceFlag(Base):
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     flag: Mapped[str] = mapped_column(String(40), primary_key=True)
     valore: Mapped[Any] = mapped_column(JSON, nullable=True, default=None)
+
+# ---------- Statistiche (passo 3, SCHEMA.md §3.1 e §4.1) ----------
+
+class Statistica(Base):
+    """Statistica del catalogo. Le quattro `di_sistema` (STR, DEX, VIT, INT) esistono su ogni PG e il loro codice
+    non cambia; tutte le altre sono emergenti. Fede e Fortuna si riconoscono dal flag della voce, mai dal codice."""
+    __tablename__ = "statistica"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    codice: Mapped[str] = mapped_column(String(10), unique=True)
+    di_sistema: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class PgStatistica(Base):
+    """Riga di statistica sulla scheda di un portatore (PG o PNG; le creature arrivano al passo 6). Le colonne sono
+    quelle della scheda di oggi; `titoli` resta salvata fino al passo 9 (D21). `ordine` = posizione sulla scheda.
+    Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
+    __tablename__ = "pg_statistica"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "statistica_id"),
+        UniqueConstraint("npc_id", "statistica_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    iniziale: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    creazione: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    investiti: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    levelup: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    altro: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    titoli: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    statistica: Mapped[Statistica] = relationship(lazy="joined")
+
 
 @event.listens_for(Session, "before_flush")
 def _list_ids(session: Session, _ctx, _instances) -> None:

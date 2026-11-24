@@ -20,7 +20,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import rules
+from .. import rules, statistiche
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, ForgeEntry, Scontro, User
@@ -132,7 +132,7 @@ def divine_power(c: Character, x: dict, level: int) -> dict | None:
     if str(x.get("kind") or "") != "Miracolo":
         return None
     god = str(x.get("god") or "").strip()
-    fede = rules.char_fede(c.stats or [])
+    fede = rules.char_fede(statistiche.righe(c))
     need = x.get("favor")
     need = int(rules.num(need)) if need is not None else rules.favor_required(level, True)
     fav = rules.char_favor(c.reputation or [], god) if god else {"v": 0, "recorded": False}

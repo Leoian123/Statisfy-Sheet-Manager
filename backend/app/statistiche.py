@@ -1,0 +1,193 @@
+"""Statistiche dei personaggi (passo 3 della migrazione a entità, docs/migrazione/SCHEMA.md §3.1 e §4.1).
+
+È il solo modulo che legge e scrive `statistica` e `pg_statistica`. Al resto del programma dà le righe della scheda
+nella forma di sempre, `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`, più due
+campi interni che le risposte delle API non mostrano (`serialize.stats_out` li toglie):
+- `stat_id`: l'id della statistica nel catalogo;
+- `flags`: i flag della sua voce («fortuna», «fede»). Le formule di `rules.py` lavorano su semplici dict, senza
+  database: riconoscono Fortuna e Fede da qui, con `rules.emergent`.
+
+Regole:
+- `kind` viene da `di_sistema`: «base» solo per STR, DEX, VIT, INT, che ogni scheda ha sempre;
+- una statistica con un codice nuovo nasce nel catalogo con il gesto stesso che la mette su una scheda (D6);
+- ogni modifica alle righe fa avanzare la versione del personaggio: due modifiche contemporanee danno ancora 409.
+"""
+from __future__ import annotations
+
+from sqlalchemy import inspect, select
+from sqlalchemy.orm import Session, object_session
+
+from . import catalogo, rules
+from .models import Character, PgStatistica, Statistica
+
+COLONNE = tuple(rules.STORED_SOURCE_KEYS)  # iniziale, creazione, investiti, levelup, altro, titoli
+INTERNI = ("stat_id", "flags")             # campi delle righe che non escono dalle API
+CODICE_MAX = 10
+
+
+class StatisticaNonValida(ValueError):
+    pass
+
+
+def _flag_di_nascita(codice: str, nome: str) -> list[str]:
+    """Flag che una statistica riceve quando nasce nel catalogo. È un valore di partenza (D26), non un riconoscimento:
+    riproduce ciò che il programma faceva finora con questi codici, così aggiungere «LCK» o «FED» a una scheda
+    continua a dare Fortuna e Fede. Dopo la nascita conta solo il flag: codice e nome si possono cambiare."""
+    out = []
+    if codice.upper() == "LCK":
+        out.append("fortuna")
+    if codice.upper() in ("FED", "FEDE") or nome.strip().lower() == "fede":
+        out.append("fede")
+    return out
+
+
+def per_codice(db: Session, codice: str) -> Statistica | None:
+    return db.scalar(select(Statistica).where(Statistica.codice == codice))
+
+
+def trova_o_crea(db: Session, codice: str, nome: str | None = None, *, creata_da: int | None = None) -> Statistica:
+    """La statistica con quel codice; se non c'è la crea nel catalogo (voce + statistica) con un solo gesto (D6).
+    Il codice arriva dalle schede: è la chiave con cui le API di oggi indicano una riga."""
+    codice = str(codice or "").strip()
+    if not codice or len(codice) > CODICE_MAX:
+        raise StatisticaNonValida("Il codice di una statistica ha da 1 a 10 caratteri.")
+    st = per_codice(db, codice)
+    if st is not None:
+        return st
+    nome = str(nome or "").strip() or rules.STAT_NAMES.get(codice) or codice
+    voce = catalogo.trova(db, "statistica", nome)
+    if voce is not None and db.get(Statistica, voce.id) is not None:
+        altra = db.get(Statistica, voce.id)
+        raise StatisticaNonValida(f"{codice}: il nome «{nome}» è già della statistica {altra.codice}.")
+    if voce is None:
+        try:
+            voce = catalogo.crea(db, "statistica", nome, creata_da=creata_da, stato="definita")
+        except catalogo.VoceNonValida as e:
+            raise StatisticaNonValida(f"{codice}: {e}") from None
+    st = Statistica(voce_id=voce.id, codice=codice, di_sistema=codice in rules.BASE_STATS, voce=voce)
+    db.add(st)
+    db.flush()
+    for flag in _flag_di_nascita(codice, nome):
+        catalogo.imposta_flag(db, voce, flag)
+    return st
+
+
+def assicura_sistema(db: Session) -> list[Statistica]:
+    """Le quattro statistiche di sistema, create se mancano (DB appena svuotato)."""
+    return [trova_o_crea(db, codice) for codice in rules.BASE_STATS]
+
+
+def _sessione(c: Character) -> Session:
+    db = object_session(c)
+    if db is None:
+        raise RuntimeError("Il personaggio non è in una sessione del database: le statistiche non si possono leggere.")
+    return db
+
+
+def _riga(r: PgStatistica, flags: dict[int, list[str]]) -> dict:
+    s = r.statistica
+    return {"code": s.codice, "name": s.voce.nome, "kind": "base" if s.di_sistema else "avanzata",
+            **{k: rules.clean(rules.num(getattr(r, k))) for k in COLONNE}, "note": r.note,
+            "stat_id": s.voce_id, "flags": list(flags.get(s.voce_id, ()))}
+
+
+def righe(c: Character) -> list[dict]:
+    """Le righe di statistica della scheda, nell'ordine della scheda. Sono copie: modificarle non cambia nulla
+    finché non si passano a `salva`."""
+    attuali = list(c.righe_stat)
+    flags = catalogo.flag_di(_sessione(c), [r.statistica.voce_id for r in attuali]) if attuali else {}
+    return [_riga(r, flags) for r in attuali]
+
+
+def pubblica(row: dict) -> dict:
+    """La riga come esce dalle API: senza i campi interni."""
+    return {k: v for k, v in row.items() if k not in INTERNI}
+
+
+def annota(db: Session, rows: list[dict]) -> list[dict]:
+    """Righe arrivate da fuori (anteprime, modifica del Master): aggiunge `stat_id` e `flags` a quelle il cui codice
+    è già nel catalogo, senza creare nulla. Le altre restano senza: sono statistiche che ancora non esistono."""
+    mancanti = [r for r in rows if r.get("stat_id") is None and r.get("code")]
+    if mancanti:
+        cat = {s.codice: s for s in db.scalars(select(Statistica).where(Statistica.codice.in_([r["code"] for r in mancanti])))}
+        for r in mancanti:
+            if r["code"] in cat:
+                r["stat_id"] = cat[r["code"]].voce_id
+    flags = catalogo.flag_di(db, [r.get("stat_id") for r in rows])
+    for r in rows:
+        r["flags"] = list(flags.get(r.get("stat_id"), ()))
+        r.setdefault("stat_id", None)
+    return rows
+
+
+def _attive(db: Session) -> list[Statistica]:
+    return [s for s in db.scalars(select(Statistica).order_by(Statistica.voce_id)) if s.voce.stato != "archiviata"]
+
+
+def elenco(db: Session) -> list[dict]:
+    """Le statistiche che la Forgia propone (D9): le quattro di sistema, sempre, poi tutte le emergenti del catalogo
+    non archiviate. [{code, name}]"""
+    cat = {s.codice: s for s in _attive(db)}
+    out = [{"code": k, "name": cat[k].voce.nome if k in cat else rules.STAT_NAMES[k]} for k in rules.BASE_STATS]
+    return out + [{"code": s.codice, "name": s.voce.nome} for s in cat.values() if not s.di_sistema and s.codice not in rules.BASE_STATS]
+
+
+def mappa(db: Session) -> dict[str, dict]:
+    """{codice: {stat_id, name, flags}} di tutte le statistiche del catalogo: serve a chi costruisce righe di prova
+    (anteprima di una razza) per dare loro id e flag."""
+    tutte = _attive(db)
+    flags = catalogo.flag_di(db, [s.voce_id for s in tutte])
+    return {s.codice: {"stat_id": s.voce_id, "name": s.voce.nome, "flags": list(flags.get(s.voce_id, ()))} for s in tutte}
+
+
+def salva(db: Session, c: Character, rows: list[dict], *, creata_da: int | None = None) -> bool:
+    """Porta le statistiche della scheda a `rows`, nell'ordine dato. Una riga con `stat_id` è quella statistica;
+    una senza è cercata per codice e, se il codice è nuovo, nasce nel catalogo. Le righe non inviate si tolgono
+    dalla scheda (la voce del catalogo resta). Un nome diverso rinomina la voce: il nome è del catalogo, vale per tutti.
+    Ritorna True se qualcosa è cambiato; in quel caso la versione del personaggio avanza."""
+    attuali = {r.statistica.voce_id: r for r in c.righe_stat}
+    nuove: list[PgStatistica] = []
+    visti: set[int] = set()
+    cambiato = False
+    senza_id = [str(r.get("code") or "") for r in rows if r.get("stat_id") is None]
+    note = {s.codice: s for s in db.scalars(select(Statistica).where(Statistica.codice.in_(senza_id)))} if senza_id else {}
+    for ordine, row in enumerate(rows):
+        if row.get("stat_id") is not None:
+            st = db.get(Statistica, row["stat_id"])
+            if st is None:
+                raise StatisticaNonValida(f"Statistica sconosciuta (id {row['stat_id']}).")
+        else:
+            st = note.get(row.get("code")) or trova_o_crea(db, row.get("code"), row.get("name"), creata_da=creata_da)
+        if st.voce_id in visti:
+            raise StatisticaNonValida(f"Statistiche duplicate: {st.codice}.")
+        visti.add(st.voce_id)
+        nome = str(row.get("name") or "").strip()
+        if nome and nome != st.voce.nome:
+            try:
+                catalogo.rinomina(db, st.voce, nome)
+            except catalogo.VoceNonValida as e:
+                raise StatisticaNonValida(f"{st.codice}: {e}") from None
+            cambiato = True
+        r = attuali.get(st.voce_id)
+        if r is None:
+            r = PgStatistica(statistica=st, ordine=ordine, note=None, **{k: 0 for k in COLONNE})
+            cambiato = True
+        valori = {**{k: float(rules.num(row.get(k))) for k in COLONNE}, "ordine": ordine,
+                  "note": row.get("note") if isinstance(row.get("note"), str) else None}
+        for k, v in valori.items():
+            if getattr(r, k) != v:
+                setattr(r, k, v)
+                cambiato = True
+        nuove.append(r)
+    mancano = [k for k in rules.BASE_STATS if k not in {r.statistica.codice for r in nuove}]
+    if mancano:
+        raise StatisticaNonValida(f"La statistica base {mancano[0]} non si può rimuovere.")
+    if len(nuove) != len(attuali):
+        cambiato = True
+    if cambiato:
+        c.righe_stat = nuove  # le righe tolte dalla scheda si cancellano (delete-orphan)
+        if inspect(c).persistent:
+            # Blocco ottimistico: le righe stanno in un'altra tabella, quindi la versione del personaggio si fa
+            # avanzare qui. L'UPDATE controlla comunque la versione letta: chi arriva secondo riceve 409.
+            c.version = (c.version or 0) + 1
+    return cambiato

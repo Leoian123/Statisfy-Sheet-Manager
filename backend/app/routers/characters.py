@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import evolution, rules
+from .. import evolution, rules, statistiche
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
@@ -112,7 +112,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), classe=classe["name"], level=1, exp_pct=0,
         regno=regno["name"], pvp="Bianco", corone=20, scellini=0, gilda={"nome": "—", "ruolo": "Nessuna gilda"},
-        stats=stats, item_bonus={}, equip={"difesa": 0, "difesaMagica": 0, "blocco": 0},
+        item_bonus={}, equip={"difesa": 0, "difesaMagica": 0, "blocco": 0},
         magia={"nucleo": 0, "talenti": 0},
         titles=[], skills=[], talents=[], pets=[], curses=[], quests=[], reputation=[],
         active_skills=[{"name": classe["skill"], "effect": classe["skill_text"], "lvl": 1, "pct": 0,
@@ -121,13 +121,15 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
         combat={"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": []},
         death=None,
     )
-    c.resources = maxes(c)
     db.add(c)
+    statistiche.salva(db, c, stats)
+    c.resources = maxes(c)
     return save(db, c)
 
 
 def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
-    """Righe di statistica dal Master: tiene le colonne calcolate (oggetti) già salvate, scarta `total`."""
+    """Righe di statistica dal Master: tiene le colonne calcolate (oggetti) già salvate, scarta `total`.
+    Una riga che c'era già conserva l'id della sua statistica e i flag (campi interni di app/statistiche.py)."""
     prev = {r.get("code"): r for r in old}
     out = []
     for r in rows:
@@ -137,6 +139,9 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
             stored = rules.num(before.get(k))
             if sent is not None and rules.num(sent) != stored:
                 raise HTTPException(422, f"{r['code']}: la colonna «{k.capitalize()}» è calcolata e non si modifica.")
+            if k in before:
+                r[k] = before[k]
+        for k in statistiche.INTERNI:
             if k in before:
                 r[k] = before[k]
         r.pop("total", None)
@@ -201,8 +206,9 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     combat_patch = fields.pop("combat", None)
     if combat_patch is not None and combat_patch["position"] not in rules.POSITIONS:
         raise HTTPException(422, f"Posizione non valida: {combat_patch['position']}.")
+    stats_now = statistiche.righe(c)
     if "stats" in fields:
-        fields["stats"] = merge_stats(c.stats or [], fields["stats"])
+        fields["stats"] = statistiche.annota(db, merge_stats(stats_now, fields["stats"]))
     fields = {k: tidy(v) for k, v in fields.items() if k in PLAYER_FIELDS or k in MASTER_FIELDS}
     if "profile" in fields:
         fields["profile"] = {k: v.strip() for k, v in fields["profile"].items()}
@@ -216,8 +222,8 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         fields["inventory"] = inv
 
     # Regole: controlla lo stato risultante prima di toccare il personaggio
-    errs = rules.sheet_errors({**fields, "stats": fields.get("stats", c.stats or []), "_changed": set(fields)})
-    after = {"stats": fields.get("stats", c.stats or []), "equip": fields.get("equip", c.equip or {}),
+    errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
+    after = {"stats": fields.get("stats", stats_now), "equip": fields.get("equip", c.equip or {}),
              "magia": fields.get("magia", c.magia or {}), "item_bonus": fields.get("item_bonus", c.item_bonus or {}),
              "inventory": fields.get("inventory", c.inventory or [])}
     new_max = maxes_of(rules.apply_equipment(after))  # massimi con gli oggetti indossati
@@ -230,6 +236,12 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
 
     before = {f: copy.deepcopy(getattr(c, f) or []) for f in ("skills", "active_skills")}
     for k, v in fields.items():
+        if k == "stats":  # le statistiche stanno nelle loro tabelle: un codice nuovo crea la voce del catalogo (D6)
+            try:
+                statistiche.salva(db, c, v, creata_da=user.id)
+            except statistiche.StatisticaNonValida as e:
+                raise HTTPException(422, str(e)) from None
+            continue
         setattr(c, k, v)
         if isinstance(v, (dict, list)):
             flag_modified(c, k)
@@ -290,10 +302,10 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
         raise HTTPException(422, f"Livello massimo raggiunto ({rules.fmt_n(MAX_LEVEL)}).")
     c.level = old + 1
     c.exp_pct = 0
-    stats = copy.deepcopy(c.stats or [])
+    stats = statistiche.righe(c)
     for r in stats:
         r["levelup"] = rules.clean(rules.num(r.get("levelup")) + rules.LEVEL["auto_per_level"])
-    set_json(c, "stats", stats)
+    statistiche.salva(db, c, stats)
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"Level up: livello {rules.fmt_n(old)} → {rules.fmt_n(c.level)}. "
                           f"+{rules.LEVEL['auto_per_level']} a ogni statistica, "
@@ -308,7 +320,7 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
 @router.post("/{char_id}/distribute")
 def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    stats = copy.deepcopy(c.stats or [])
+    stats = statistiche.righe(c)
     codes = {r["code"] for r in stats}
     unknown = sorted(k for k in data.alloc if k not in codes)
     if unknown:
@@ -328,7 +340,7 @@ def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_us
         if p > 0:
             r["investiti"] = rules.clean(rules.num(r.get("investiti")) + p)
             parts.append(f"{r['code']} +{p}")
-    set_json(c, "stats", stats)
+    statistiche.salva(db, c, stats)
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"Distribuzione confermata: {' · '.join(parts)}.")
     set_json(c, "combat", combat)
