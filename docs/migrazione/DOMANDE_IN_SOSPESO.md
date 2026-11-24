@@ -38,3 +38,35 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
   tornerebbero pronte.
 - D15 lo ha già deciso per gli **status** (passo 6: le durate in secondi scalano in ogni contesto). La domanda
   riguarda ciò che resta fuori dagli status: gli effetti scritti a mano sulla plancia e le ricariche in turni.
+
+## Passo 5 — Sfere e dei
+
+### 1. Qual è la sfera analoga e la sfera opposta di ciascuna sfera?
+
+- **Oggi (e adesso):** non esistono. Il programma conosce solo la compatibilità delle combinazioni (Ignis e Aqua
+  «deboli» fra loro, Terra e Ventus «deboli» fra loro, Anima «pericolosa» con Vis…). Le due colonne del catalogo sono
+  vuote per tutte e dieci le sfere.
+- **Cosa cambia al tavolo:** nulla finché nessuna regola le usa. Servono a dire a cosa servono: per esempio resistenze
+  e debolezze fra sfere opposte.
+- Non le ho dedotte dalla compatibilità: «debole in combinazione» non significa per forza «opposta».
+
+### 2. Luce, Ombra e Veleno sono tipi di danno senza sfera: cosa diventano?
+
+- **Oggi (e adesso):** una meccanica può fare danno di tipo fisico, magico, puro, di una delle dieci sfere, oppure
+  Luce, Ombra o Veleno. Resta così.
+- **Cosa dice D3:** la sfera è l'unica fonte dei tipi di danno.
+- **Le alternative:**
+  - *restano tipi a sé*, come fisico, magico e puro: nulla cambia;
+  - *diventano sfere* (o tipi di danno di sfere esistenti: per esempio Veleno di Vita): un incantesimo di quel tipo
+    apparterrebbe a quella sfera;
+  - *spariscono*: le abilità che li usano andrebbero corrette. Nei dati di oggi nessuna abilità salvata li usa.
+- Collegata: ogni sfera ha come tipo di danno se stessa (Ignis fa danno «Ignis»), o qualcuna ne ha un altro?
+
+### 3. «Gravità», la skill di sfera di Eric, a quale sfera appartiene?
+
+- **Oggi (e adesso):** Eric ha una skill «Gravità» (Grado III, tipo «Sfera della magia»). Nel catalogo non c'è una
+  sfera con quel nome; il campo di Vis nomina la gravità («Energia pura, scudi, proiettili, gravità…»). Il programma
+  non la collega a nulla, come già le altre sue skill di sfera (D3).
+- **Le alternative** (serve prima del passo 7): una sfera nuova; un ramo evoluto della skill di Vis, come «Acqua:
+  Flusso» per Aqua; una skill qualsiasi, senza sfera.
+- Come chiesto in D3, non l'ho indovinata.

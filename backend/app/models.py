@@ -14,6 +14,8 @@ _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
                    "class_up")
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
+# Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
+_GIUDIZI_SFERA = ("S", "N", "W", "D")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -522,6 +524,68 @@ class PgRisorsa(Base):
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), index=True)
     attuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+# ---------- Sfere e dei (passo 5, SCHEMA.md §3.3) ----------
+
+class Sfera(Base):
+    """Sfera della magia: voce del catalogo, unica fonte di tipi di danno ed etichette (D3). Il grado di un PG in una
+    sfera resta una skill (passo 7). `codice` è solo la chiave con cui le bozze della Forgia e le abilità salvate
+    indicano la sfera («Vis»); nel programma vale l'id. `tipo_danno`, `analoga_id`, `opposta_id` e `note_gradi` sono
+    facoltativi: vuoto = non ancora definito. Il resto è ciò che la Forgia mostra oggi: l'elemento («Fuoco»), il
+    giudizio di compatibilità con le sfere per cui non c'è una riga in `sfera_compatibilita`, la nota sulle
+    combinazioni e la metamagia propria della sfera."""
+    __tablename__ = "sfera"
+    __table_args__ = (
+        CheckConstraint(_in("compat_predefinita", _GIUDIZI_SFERA), name="compat_predefinita"),
+        CheckConstraint("analoga_id IS NULL OR analoga_id <> voce_id", name="analoga"),
+        CheckConstraint("opposta_id IS NULL OR opposta_id <> voce_id", name="opposta"),
+    )
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    codice: Mapped[str] = mapped_column(String(40), unique=True)
+    elemento: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    tipo_danno: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    analoga_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
+    opposta_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
+    note_gradi: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    compat_predefinita: Mapped[str] = mapped_column(String(1), nullable=False, default="N", server_default="N")
+    nota_compat: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    metamagia_nome: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
+    metamagia_testo: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+    giudizi: Mapped[list["SferaCompatibilita"]] = relationship(
+        foreign_keys="SferaCompatibilita.sfera_id", order_by="SferaCompatibilita.altra_id",
+        cascade="all, delete-orphan", lazy="selectin")
+
+
+class SferaCompatibilita(Base):
+    """Come la sfera `sfera_id` giudica la combinazione con `altra_id`. È il punto di vista di una sola delle due:
+    se i due punti di vista differiscono vale il più severo (rules.pair_compat). Senza riga vale
+    `sfera.compat_predefinita`."""
+    __tablename__ = "sfera_compatibilita"
+    __table_args__ = (
+        CheckConstraint(_in("giudizio", _GIUDIZI_SFERA), name="giudizio"),
+        CheckConstraint("sfera_id <> altra_id", name="due_sfere"),
+    )
+    sfera_id: Mapped[int] = mapped_column(ForeignKey("sfera.voce_id"), primary_key=True)
+    altra_id: Mapped[int] = mapped_column(ForeignKey("sfera.voce_id"), primary_key=True, index=True)
+    giudizio: Mapped[str] = mapped_column(String(1))
+
+
+class Dio(Base):
+    """Divinità: voce del catalogo (nome, e come descrizione ciò su cui regna). I miracoli e il favore la raggiungono
+    per id (D16). `chiave` è solo ciò che le bozze della Forgia salvano per indicarla («luxor»). `affini` = le nature
+    di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi."""
+    __tablename__ = "dio"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    chiave: Mapped[str] = mapped_column(String(40), unique=True)
+    dominio: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    epiteto: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    tono: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    voti: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    originario: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    affini: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    voce: Mapped[Voce] = relationship(lazy="joined")
 
 
 @event.listens_for(Session, "before_flush")

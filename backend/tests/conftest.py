@@ -81,6 +81,25 @@ def con_risorse(c: dict) -> dict:
     return {**c, "stats": stats, "risorse": rules.owned_resources(defs, stats)}
 
 
+def sfere_seed() -> list[dict]:
+    """Le sfere di partenza del catalogo (app.sfere.seed_righe) nella forma che `rules` legge, senza database."""
+    from app.sfere import seed_righe
+    righe = seed_righe()
+    ids = {r["codice"]: 301 + i for i, r in enumerate(righe)}
+    return [{"id": ids[r["codice"]], "key": r["codice"], "name": r["codice"], "it": r["elemento"], "field": r["campo"],
+             "flags": ["sfera_pura"] if r["pura"] else [], "compat": r["compat_predefinita"],
+             "giudizi": {ids[k]: g for k, g in r["giudizi"].items()}, "nota": r["nota_compat"],
+             "meta": {"name": r["metamagia"][0], "text": r["metamagia"][1]} if r["metamagia"] else None,
+             "tipo_danno": r["tipo_danno"], "analoga_id": None, "opposta_id": None, "note_gradi": None,
+             "archiviata": False} for r in righe]
+
+
+def dei_seed() -> list[dict]:
+    """Gli dei di partenza del catalogo (app.dei.SEED_DEI) nella forma che `rules` legge, senza database."""
+    from app.dei import SEED_DEI
+    return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "archiviata": False} for i, g in enumerate(SEED_DEI)]
+
+
 def senza_id_risorse(scheda: dict) -> dict:
     """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
     ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico."""

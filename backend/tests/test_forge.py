@@ -4,6 +4,7 @@ import random
 import pytest
 
 from app import forge, rules
+from conftest import sfere_seed
 from test_api import kelvin_id
 
 
@@ -49,11 +50,11 @@ def test_spell_rules():
     assert [rules.cast_turns(l) for l in (1, 3, 4, 10)] == [1, 1, 2, 4]
     assert [rules.spell_cd(l) for l in (1, 2, 3, 10)] == [1, 1, 2, 5]
     # Anima → Vis pericolosa, Vis → Anima neutra: vale la più severa
-    p = rules.pair_compat("Vis", "Anima")
+    p = rules.pair_compat("Vis", "Anima", sfere_seed())
     assert p["level"] == "D" and p["disagree"]
     L = rules.spell_levels([{"s": "Ignis", "trav": True}, {"s": "Ventus"}], 3, ["empower", "sph:Ignis"], "vulcano", 2)
     assert (L["cast"], L["eff"], L["zone"]) == (3 + 2 + 2 + 1, 3 + 2 + 2, 2)
-    b = rules.backlash([{"s": "Tempus"}, {"s": "Ignis"}], 4, {"fatigue": True, "protections": 1}, False, True)
+    b = rules.backlash([{"s": "Tempus"}, {"s": "Ignis"}], 4, {"fatigue": True, "protections": 1}, False, True, sfere_seed())
     # 8 + fatica 1 + overcast 2 − protezioni 1 + sfera pura 2 + coppia pericolosa 2 = 14
     assert b["score"] == 14 and b["band"] == "Moderato"
 

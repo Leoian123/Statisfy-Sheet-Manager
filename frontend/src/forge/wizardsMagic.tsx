@@ -7,11 +7,19 @@ import type { Draft } from "../api/forge";
 import { MechStep, PvMech } from "./MechStep";
 import { CheckF, DASH, Decided, NameOr, Picks, PvRow, PvWin, Ref, SelF, TextF, ni, nf, readNum, useW, type WCtx, type WizardDef } from "./engine";
 
+// Come si presentano i due domini di oggi; gli dei e i loro domini vengono dal catalogo (meta.gods): un dominio
+// nuovo compare comunque, con un titolo generico.
+const DOMINI: Record<string, { signori: string; opposto: string }> = {
+  Luce: { signori: "Signori della Luce", opposto: "Ombra" },
+  Ombra: { signori: "Signori dell'Ombra", opposto: "Luce" },
+};
+
 const D = {
   costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo Magico; livello 10 = 1.100).",
   tempo: "Tempo di lancio ⌈L/3⌉ turni; combinazione +50%.",
   ricarica: "Ricarica ⌈L/2⌉ turni (minimo 1).",
-  gravita: "Gravità del backlash = L × 2 + fattori, al posto del d20; +2 con Spatium o Tempus; +2 con una coppia Pericolosa, +1 se la peggiore è Debole.",
+  // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui
+  gravita: (pure: string[]) => `Gravità del backlash = L × 2 + fattori, al posto del d20;${pure.length ? ` +2 con ${pure.join(" o ")};` : ""} +2 con una coppia Pericolosa, +1 se la peggiore è Debole.`,
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
   traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
   metaSfera: "Metamagie di sfera: +2 livelli ciascuna.",
@@ -206,7 +214,7 @@ const incantesimo: WizardDef = {
           </div>
         </fieldset>
         {B && <div className="wz-box">
-          <div className="row wz-between"><span className="label">Fascia di backlash <Decided why={D.gravita} /></span><span className={`chip ${B.tone}`}>{B.band} · {B.score}</span></div>
+          <div className="row wz-between"><span className="label">Fascia di backlash <Decided why={D.gravita(x.meta.spheres.filter((s) => s.pure).map((s) => s.key))} /></span><span className={`chip ${B.tone}`}>{B.band} · {B.score}</span></div>
           <ul className="wz-list">{(B.factors as Draft[]).map((f, i) => <li key={i}><span className="num">{f.v >= 0 ? "+" : "−"}{Math.abs(f.v)}</span> {f.label}</li>)}</ul>
           <span className="small">{B.text}</span>
           <span className="xs muted">Fasce: Minore ≤8 · Moderato 9–15 · Maggiore 16–20 · Grave 21–25 · Catastrofico 26+ (Magic.txt, Backlash table)</span>
@@ -307,8 +315,8 @@ const miracolo: WizardDef = {
   playerIntro: "Il chierico chiede al suo dio: scegli la divinità, descrivi il miracolo e la sua meccanica, Fede, favore, voti e tabù. Il Master lo rivede e lo approva o lo respinge.",
   steps: [
     { render: (x) => <>
-      {(["Luce", "Ombra"] as const).map((dom) => (
-        <Picks key={dom} path="god" label={`Signori ${dom === "Luce" ? "della Luce" : "dell'Ombra"}`} cls="wz-cards"
+      {Array.from(new Set(x.meta.gods.map((g) => g.domain))).map((dom) => (
+        <Picks key={dom} path="god" label={DOMINI[dom]?.signori ?? `Signori: ${dom || "senza dominio"}`} cls="wz-cards"
           opts={x.meta.gods.filter((g) => g.domain === dom).map((g) => ({ v: g.key, l: <span className="row" style={{ gap: 6 }}><b>{g.name}</b>{g.origin && <span className="chip gold">originario</span>}</span>,
             sub: <>{g.epithet} · {g.sphere}<br /><span className="muted">Tono:</span> {g.tone}</> }))} />
       ))}
@@ -410,7 +418,7 @@ const miracolo: WizardDef = {
       <PvWin tag="MIRACOLO" head={<NameOr s={d.name} ph="Miracolo senza nome" />}>
         <PvMech />
         <PvRow label="Divinità" tip={god ? [god.epithet, god.sphere, `Tono: ${god.tone}`] : undefined}>{god?.name ?? DASH}</PvRow>
-        <PvRow label="Dominio" tip={god ? `Opposto: ${god.domain === "Luce" ? "Ombra" : "Luce"}` : undefined}>{god?.domain ?? DASH}</PvRow>
+        <PvRow label="Dominio" tip={god && DOMINI[god.domain] ? `Opposto: ${DOMINI[god.domain].opposto}` : undefined}>{god?.domain ?? DASH}</PvRow>
         <PvRow label="Natura" tip={nat?.text}><span className={god && !c.affine ? "wz-warn" : ""}>{nat ? `${nat.name}${god && !c.affine ? " · fuori dominio" : ""}` : "—"}</span></PvRow>
         <PvRow label="Livello" tip={D.miracoli}>{c.level || "—"}</PvRow>
         <PvRow label="Fede richiesta" tip={c.sugg ? [`Suggerito: 5 × ${c.level} × ${c.level + 1} = ${ni(c.sugg.fede)}`, d.fede != null ? "Valore modificato a mano" : ""] : undefined}>{c.fede != null ? ni(c.fede) : "—"}</PvRow>

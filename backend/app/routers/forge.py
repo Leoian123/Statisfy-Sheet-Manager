@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import forge, mech, mech_templates, risorse, rules, statistiche, status_catalog
+from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status_catalog
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
@@ -95,12 +95,17 @@ def _entries(db: Session, kind: str | None = None) -> list[ForgeEntry]:
     return list(db.scalars(q))
 
 
+def magia_ctx(db: Session) -> dict:
+    """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py)."""
+    return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db)}
+
+
 def _ctx(db: Session) -> dict:
     lib: dict[str, list] = {k: [] for k in forge.KINDS}
     for e in _entries(db):
         lib.setdefault(e.kind, []).append(e.data or {})
     return {"chars": [_char_ctx(c) for c in _chars(db)], "library": lib, "npc_names": sorted(archivio.nomi_usati(db)),
-            "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db)}
+            "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db), **magia_ctx(db)}
 
 
 def entry_out(e: ForgeEntry, names: dict[int, str] | None = None) -> dict:
@@ -132,7 +137,7 @@ def meta(db: Session = Depends(get_db)):
     stats = statistiche.elenco(db)  # le quattro di sistema più tutte le emergenti del catalogo (D9)
     codes = [s["code"] for s in stats]
     return {
-        **rules.forge_config(stats),
+        **rules.forge_config(stats, sfere.per_forgia(db), dei.pubblici(dei.definizioni(db))),
         "kinds": [{"key": k, "label": v} for k, v in forge.KIND_LABEL.items()],
         "steps": {k: list(w["steps"]) for k, w in forge.WIZARDS.items()},
         "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "grade": r["grade"],
@@ -280,7 +285,7 @@ def assign_preview(entry_id: int, char_id: int, db: Session = Depends(get_db)):
     e = _entry(db, entry_id)
     if e.kind not in forge.ASSIGNABLE:
         raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
-    return forge.assign_preview(e.kind, e.data or {}, _char_ctx(_char(db, char_id)))
+    return forge.assign_preview(e.kind, e.data or {}, _char_ctx(_char(db, char_id)), dei.definizioni(db))
 
 
 @router.post("/entries/{entry_id}/assign")
@@ -291,7 +296,7 @@ def assign_entry(entry_id: int, data: AssignIn, db: Session = Depends(get_db)):
     if e.kind not in forge.ASSIGNABLE:
         raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
     c = _char(db, data.char_id)
-    pv = forge.assign_preview(e.kind, e.data or {}, _char_ctx(c))
+    pv = forge.assign_preview(e.kind, e.data or {}, _char_ctx(c), dei.definizioni(db))
     if pv["error"]:
         raise HTTPException(422, pv["error"])
     if pv["issues"] and not data.force:

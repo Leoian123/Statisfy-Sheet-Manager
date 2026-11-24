@@ -1,0 +1,121 @@
+"""Gli dei (passo 5 della migrazione a entità, docs/migrazione/SCHEMA.md §3.3; D6, D16).
+
+È il solo modulo che legge e scrive `dio`. Al resto del programma dà le **definizioni** degli dei come semplici dict
+(`definizioni`), con le chiavi di sempre (`key`, `name`, `domain`, `epithet`, `sphere`, `tone`, `affine`, `vows`) più
+l'id, e l'elenco nella forma che la Forgia mostra da sempre (`pubblici`).
+
+Regole:
+- nel programma un dio si indica con il suo id. La **chiave** («luxor») è ciò che le bozze della Forgia salvano, il
+  **nome** è ciò che tengono le voci della libreria e le abilità salvate: diventano una definizione in un punto
+  solo, `rules.god_of`;
+- il favore di un personaggio verso un dio resta nella reputazione della scheda (fuori da questa migrazione) e non
+  entra in nessuna formula nuova (D16); la potenza dei miracoli si rifà al passo 7.
+"""
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import catalogo
+from .models import Dio
+
+CHIAVE_MAX = 40
+
+# Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0007
+# scrive nei DB esistenti. È l'elenco che fino al passo 4 stava in rules.py (GODS), copiato com'era.
+SEED_DEI = [
+    {"key": "luxor", "name": "Luxor", "domain": "Luce", "origin": True, "epithet": "Il Padre Luminoso", "sphere": "Ordine e giustizia; i suoi templi sono di cristallo puro",
+     "tone": "Solenne, inflessibile, giudica secondo la legge", "affine": ["protezione", "castigo", "rivelazione", "benedizione"],
+     "vows": ["Non mentire sotto giuramento", "Non negare giustizia a chi la chiede", "Rispettare l'ordine legittimo"]},
+    {"key": "solaria", "name": "Solaria", "domain": "Luce", "epithet": "La Madre Solare", "sphere": "Protezione dei giusti e dei valorosi; a Qadesh è figlia di Luxor, meno pura del padre",
+     "tone": "Calda e marziale, premia il coraggio", "affine": ["protezione", "guarigione", "benedizione"],
+     "vows": ["Non abbandonare un compagno in battaglia", "Proteggere chi non può difendersi", "Non colpire chi si arrende"]},
+    {"key": "verdania", "name": "Verdania", "domain": "Luce", "epithet": "La Nutrice Verde", "sphere": "Tutte le cose che crescono e fioriscono",
+     "tone": "Materna e paziente", "affine": ["guarigione", "benedizione", "purificazione"],
+     "vows": ["Non distruggere ciò che cresce senza necessità", "Restituire alla terra ciò che si prende"]},
+    {"key": "ferrum", "name": "Ferrum", "domain": "Luce", "epithet": "Il Fabbro Divino", "sphere": "Forgiò le prime armi e insegnò l'arte agli umani",
+     "tone": "Pratico e burbero, rispetta il lavoro ben fatto", "affine": ["benedizione", "protezione"],
+     "vows": ["Non rompere l'opera di un altro per invidia", "Onorare ogni dono con il lavoro"]},
+    {"key": "umbranis", "name": "Umbranis", "domain": "Ombra", "origin": True, "epithet": "L'Imperatrice del Vuoto (detta anche Umbris)", "sphere": "Tessitrice del destino e del caos",
+     "tone": "Enigmatica e capricciosa", "affine": ["rivelazione", "castigo", "intercessione"],
+     "vows": ["Non opporsi al destino rivelato", "Lasciare sempre una scelta al caso"]},
+    {"key": "morteus", "name": "Morteus", "domain": "Ombra", "epithet": "Il Giudice Finale", "sphere": "Pesa le anime e decide il loro destino ultraterreno",
+     "tone": "Impassibile e giudicante", "affine": ["castigo", "rivelazione", "intercessione"],
+     "vows": ["Non profanare i morti", "Non sfuggire alla propria morte con l'inganno", "Rispettare il giudizio pronunciato"]},
+    {"key": "tempestus", "name": "Tempestus", "domain": "Ombra", "epithet": "Il Distruttore", "sphere": "Signore delle tempeste e della furia della natura",
+     "tone": "Furioso e impulsivo", "affine": ["castigo", "benedizione"],
+     "vows": ["Non cercare riparo dalla tempesta", "Non trattenere la furia davanti a un affronto"]},
+    {"key": "venenum", "name": "Venenum", "domain": "Ombra", "epithet": "Il Sussurratore", "sphere": "Maestro dell'inganno e dei veleni sottili",
+     "tone": "Sussurrato e ambiguo", "affine": ["castigo", "rivelazione", "purificazione"],
+     "vows": ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]},
+]
+
+# Altri nomi con cui un dio si trova nella ricerca (D6): oggi solo quello che l'epiteto di Umbranis già dichiara.
+SEED_ALIAS = {"umbranis": ["Umbris"]}
+
+
+class DioNonValido(ValueError):
+    pass
+
+
+def _tutti(db: Session) -> list[Dio]:
+    return list(db.scalars(select(Dio).order_by(Dio.voce_id)))
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Tutti gli dei del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ha un miracolo di un
+    dio archiviato lo conserva). La forma è descritta in rules.py («Gli dei»)."""
+    return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome, "domain": g.dominio, "origin": bool(g.originario),
+             "epithet": g.epiteto, "sphere": g.voce.descrizione or "", "tone": g.tono, "affine": list(g.affini or []),
+             "vows": list(g.voti or []), "archiviata": g.voce.stato == "archiviata"} for g in _tutti(db)]
+
+
+def pubblici(defs: list[dict]) -> list[dict]:
+    """Gli dei che si possono scegliere, come la Forgia li riceve da sempre: senza id, e `origin` solo se lo è."""
+    return [{"key": d["key"], "name": d["name"], "domain": d["domain"], **({"origin": True} if d["origin"] else {}),
+             "epithet": d["epithet"], "sphere": d["sphere"], "tone": d["tone"], "affine": list(d["affine"]),
+             "vows": list(d["vows"])} for d in defs if not d["archiviata"]]
+
+
+def per_chiave(db: Session, chiave: str) -> Dio | None:
+    return db.scalar(select(Dio).where(Dio.chiave == chiave))
+
+
+def _testi(valori, cosa: str) -> list[str]:
+    if not isinstance(valori, (list, tuple)) or not all(isinstance(v, str) and v.strip() for v in valori):
+        raise DioNonValido(f"{cosa}: un elenco di testi.")
+    return [v.strip() for v in valori]
+
+
+def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", epiteto: str = "", tono: str = "",
+         ambito: str | None = None, voti: list[str] | None = None, affini: list[str] | None = None,
+         originario: bool = False, creata_da: int | None = None) -> Dio:
+    """Nuovo dio del catalogo (voce + dio). `ambito` è ciò su cui regna (la descrizione della voce); `affini` = le
+    nature di miracolo del suo dominio."""
+    chiave = str(chiave or "").strip()
+    if not chiave or len(chiave) > CHIAVE_MAX:
+        raise DioNonValido(f"La chiave di un dio ha da 1 a {CHIAVE_MAX} caratteri.")
+    if per_chiave(db, chiave) is not None:
+        raise DioNonValido(f"Esiste già un dio con la chiave {chiave}.")
+    voti, affini = _testi(voti or [], "Voti"), _testi(affini or [], "Nature affini")
+    try:
+        voce = catalogo.crea(db, "dio", nome, descrizione=ambito, creata_da=creata_da, stato="definita")
+    except catalogo.VoceNonValida as e:
+        raise DioNonValido(f"{chiave}: {e}") from None
+    g = Dio(voce_id=voce.id, chiave=chiave, dominio=str(dominio or "").strip(), epiteto=str(epiteto or "").strip(),
+            tono=str(tono or "").strip(), voti=voti, affini=affini,
+            originario=bool(originario), voce=voce)
+    db.add(g)
+    db.flush()
+    return g
+
+
+def assicura_seed(db: Session) -> None:
+    """Gli dei di partenza, creati se il catalogo non ne ha (DB di sviluppo o di test appena svuotato)."""
+    if _tutti(db):
+        return
+    for g in SEED_DEI:
+        d = crea(db, g["key"], g["name"], dominio=g["domain"], epiteto=g["epithet"], tono=g["tone"], ambito=g["sphere"],
+                 voti=g["vows"], affini=g["affine"], originario=bool(g.get("origin")))
+        for alias in SEED_ALIAS.get(g["key"], ()):
+            catalogo.aggiungi_alias(db, d.voce, alias)

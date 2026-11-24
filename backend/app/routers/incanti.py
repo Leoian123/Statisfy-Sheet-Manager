@@ -75,7 +75,8 @@ def _ctx(db: Session, chars: list[Character]) -> dict:
     for e in forge_router._entries(db):
         if e.kind in ("spells", "miracles"):
             lib[e.kind].append(e.data or {})
-    return {"chars": [forge_router._char_ctx(c) for c in chars], "library": lib, "stat_catalog": statistiche.mappa(db)}
+    return {"chars": [forge_router._char_ctx(c) for c in chars], "library": lib, "stat_catalog": statistiche.mappa(db),
+            **forge_router.magia_ctx(db)}
 
 
 def _player_draft(draft: dict, char_id: Any) -> dict:

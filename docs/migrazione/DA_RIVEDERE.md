@@ -51,3 +51,38 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
     mostrato lì è ancora scritto a mano.
 12. **Nello scontro il Master corregge a mano solo Vita, Mana e Stamina** di un combattente, come oggi; per il KI
     passa dalla plancia del personaggio.
+
+## Passo 5 — Sfere e dei
+
+1. **Campi in più rispetto allo schema approvato (scelta tecnica 69)** e una tabella in più, `sfera_compatibilita`
+   (scelta tecnica 70). SCHEMA.md §3.3 elenca solo tipo di danno, analoga, opposta e note sui gradi per la sfera, e
+   dominio, epiteto, tono e voti per il dio.
+   - Perché: compatibilità, metamagie di sfera, «sfera pura», «originario» e nature affini stavano negli elenchi del
+     programma e la Forgia li mostra. Senza un posto nel catalogo sarebbero rimasti nel codice.
+   - Attenzione: SCHEMA.md non è stato modificato. Se approvi, va aggiornato lì.
+2. **Analoga, opposta e note sui gradi sono vuote (scelta tecnica 72).** Nessuna regola le legge ancora. Domanda n. 1.
+3. **I tipi di danno delle meccaniche non vengono ancora dalle sfere (scelta tecnica 73).** D3 dice che la sfera è
+   l'unica fonte. Oggi la sfera ha il suo tipo di danno, ma tre elenchi restano nel programma: quello delle meccaniche
+   (`mech.py`) e quelli delle resistenze nell'uso di un'abilità e nel simulatore.
+   - Perché: la meccanica si controlla in molti punti senza database; cambiarla è lavoro del passo 7, con le abilità.
+   - Conseguenza: una sfera nuova non ha ancora un tipo di danno utilizzabile nelle meccaniche.
+   - In quegli elenchi ci sono anche Luce, Ombra e Veleno, che non sono sfere. Domanda n. 2.
+4. **Riferimenti per nome che restano fino al passo 7**, tutti dentro dati non ancora migrati:
+   - il grado in una sfera si cerca ancora come skill di tipo «Knowledge» con il nome della sfera (D3: Eric resta a
+     grado 0 fino al passo 7);
+   - `spheres: ["Vis"]` sulle abilità e le sfere delle bozze: codice della sfera, tradotto in un punto solo;
+   - `god` sui miracoli salvati e il favore nella reputazione: nome del dio. La potenza del miracolo nello scontro
+     confronta ancora i due nomi fra loro, senza passare dal catalogo;
+   - le zone magiche («Vulcano: Ignis +2, Aqua −2») sono un elenco del programma che indica le sfere per codice;
+   - i modelli di meccanica e gli status di partenza («Bruciatura» di tipo Ignis) nominano le sfere.
+5. **Rinominare una sfera non cambia il suo codice.** Il nome è della voce; il codice è ciò che i dati salvati
+   scrivono e ciò che la Forgia mostra oggi sui pulsanti. Finché non c'è un editor non si può cambiare nessuno dei due.
+6. **Mancano gli editor**: creare o modificare una sfera, i giudizi di compatibilità, un dio. Il programma sa già
+   farlo (i test creano una sfera «Gravitas» e un dio «Aurora» e i wizard li usano), ma non c'è né una rotta né una
+   schermata.
+7. **Il testo «sfera pura» dentro il campo di Spatium e Tempus** («… · sfera pura») è parte della descrizione, come
+   prima: se togli l'etichetta a una sfera, quel testo va corretto a mano.
+8. **«Umbris» è un alias di Umbranis (scelta tecnica 75)**: vale per la ricerca. Una reputazione scritta verso
+   «Umbris» non è ancora riconosciuta come favore di Umbranis: lo sarà quando il favore punterà al dio per id.
+9. **La modalità dimostrativa del frontend** (senza server) non ha la Forgia: non c'è nessun elenco di sfere o dei da
+   tenere allineato.

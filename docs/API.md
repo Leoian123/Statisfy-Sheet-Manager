@@ -284,6 +284,8 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   `gods`, `natures`, `favor`, `against`, …), `steps: {ForgeKind: [etichette dei passi]}`, `rarities`, `roman`, `grades`,
   `stats: [{code, name}]` e `stat_codes` (le quattro statistiche di sistema più tutte le emergenti del catalogo), `item_bonus` (valori derivati che un oggetto può aumentare), `equip_types`, `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
   `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` (base + libreria), `races`, `kingdoms`, `session`.
+  `spheres`, `compat_notes`, `sphere_meta` e `gods` non sono più costanti: vengono dal catalogo (sfere e dei non archiviati,
+  nell'ordine del catalogo), con la stessa forma di prima.
 - `GET /api/forge/library[?kind=ForgeKind]` → `ForgeEntry[]` (ordine di creazione).
 - `POST /api/forge/preview` `{kind, draft}` → `{kind, steps: [str], first_bad: int, computed: {...}}`.
   `draft` è la bozza libera del wizard (campi del modulo, vedi `frontend/src/forge/*.tsx`); `steps` ha un messaggio per passo

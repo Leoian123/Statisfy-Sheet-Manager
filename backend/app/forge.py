@@ -741,7 +741,7 @@ def _spell_state(d: dict, ctx: dict) -> dict:
     ov = risk.get("overcast") or "auto"
     over_auto = bool(c) and any(r["status"] != "ok" for r in reqs)
     over = over_auto if ov == "auto" else ov == "si"
-    B = R.backlash(_spheres(d), V["L"]["cast"], risk, bool(dct(d.get("env")).get("anti")), over)
+    B = R.backlash(_spheres(d), V["L"]["cast"], risk, bool(dct(d.get("env")).get("anti")), over, ctx.get("sfere"))
     return {"V": V, "char": c, "origin": origin, "reqs": reqs, "missing": [r for r in reqs if r["status"] == "missing"],
             "can_skill": bool(origin and origin["skill"]), "overcast_auto": over_auto, "backlash": B}
 
@@ -756,7 +756,7 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
     keys = [x["s"] for x in sph]
     s1 = ("Scegli almeno una sfera." if not sph
           else "Al massimo tre sfere." if len(sph) > 3
-          else "Sfera sconosciuta." if any(k not in R.SPHERE_KEYS for k in keys)
+          else "Sfera sconosciuta." if any(k not in R.sphere_keys(ctx.get("sfere")) for k in keys)
           else "Ogni sfera una sola volta." if len(set(keys)) != len(keys) else "")
     if not s1:
         empty = next((x for x in sph if not x["role"]), None)
@@ -784,12 +784,13 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
 def spell_compute(d: dict, ctx: dict) -> dict:
     A = _spell_state(d, ctx)
     c = A["char"]
-    pairs = R.compat_pairs([x["s"] for x in _spheres(d) if x["s"] in R.SPHERE_KEYS])
+    note = R.sphere_keys(ctx.get("sfere"))  # le sfere del catalogo (ctx["sfere"] = definizioni di app/sfere.py)
+    pairs = R.compat_pairs([x["s"] for x in _spheres(d) if x["s"] in note], ctx.get("sfere"))
     return {
         "levels": A["V"]["L"], "sugg": A["V"]["sugg"], "cost": A["V"]["cost"], "cd": A["V"]["cd"], "turns": A["V"]["turns"],
         "backlash": A["backlash"], "reqs": A["reqs"], "missing": len(A["missing"]),
         "overcast_auto": A["overcast_auto"], "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
-        "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))]),
+        "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")),
         "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "molt_mag": c["derived"].get("moltMag", 1),
                  "mage": "mago" in txt(c["classe"]).lower()} if c else None,
         "name_taken": name_taken(ctx, "spells", d.get("name")),
@@ -811,7 +812,7 @@ def spell_build(d: dict, ctx: dict) -> dict:
         "type": "Incantesimo", "effect": txt(d.get("effect")), "origin": d.get("origin"),
         "spheres": [{"sphere": x["s"], "role": x["role"], "traverso": x["trav"]} for x in sph], "combo": bool(d.get("combo")),
         "level": V["L"]["base"], "castLevel": V["L"]["cast"], "efficacy": V["L"]["eff"],
-        "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))]), "env": dct(d.get("env")),
+        "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")), "env": dct(d.get("env")),
         "cost": int(V["cost"]), "castTurns": V["turns"], "cd": int(V["cd"]),
         "backlash": {"score": B["score"], "band": B["band"]}, "assignedTo": A["char"]["id"] if assign else None,
         "forced": bool(assign and A["missing"]),
@@ -836,27 +837,29 @@ def spell_apply(e: dict, pg: dict) -> list[str]:
 # ======================================================================
 # 8. MIRACOLO
 # ======================================================================
-def _god(d: dict) -> dict | None:
-    return next((g for g in R.GODS if g["key"] == d.get("god")), None)
+def _god(d: dict, ctx: dict) -> dict | None:
+    """Il dio della bozza (ctx["dei"] = definizioni di app/dei.py); un dio archiviato non si sceglie più."""
+    g = R.god_of(ctx.get("dei"), key=d.get("god") or "")
+    return g if g and not g.get("archiviata") else None
 
 
-def _miracle_vals(d: dict) -> dict:
+def _miracle_vals(d: dict, ctx: dict) -> dict:
     L = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL) or 0
-    god = _god(d)
+    god = _god(d, ctx)
     affine = bool(god and d.get("nature") in god["affine"])
     sugg = {"fede": R.miracle_fede(L), "favor": R.favor_required(L, affine), "cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
     return {"L": L, "god": god, "affine": affine, "sugg": sugg, "fede": _pick(d.get("fede"), sugg["fede"]),
             "favor": _pick(d.get("favor"), sugg["favor"]), "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
 
 
-def _vows(d: dict) -> list[str]:
-    god = _god(d)
+def _vows(d: dict, ctx: dict) -> list[str]:
+    god = _god(d, ctx)
     own = [str(v) for v in lst(d.get("vows")) if god and v in god["vows"]]
     return own + [s.strip() for s in txt(d.get("customVows")).split("\n") if s.strip()]
 
 
 def _miracle_state(d: dict, ctx: dict) -> dict:
-    V = _miracle_vals(d)
+    V = _miracle_vals(d, ctx)
     c = char_by_id(ctx, d.get("charId"))
     fede = R.char_fede(c["stats"]) if c else 0
     fav = R.char_favor(c["reputation"], V["god"]["name"]) if c and V["god"] else {"v": 0, "recorded": False}
@@ -873,19 +876,19 @@ def _miracle_state(d: dict, ctx: dict) -> dict:
 
 
 def miracle_check(d: dict, ctx: dict) -> list[str]:
-    s0 = "" if _god(d) else "Scegli la divinità che concede il miracolo."
+    s0 = "" if _god(d, ctx) else "Scegli la divinità che concede il miracolo."
     name = txt(d.get("name"))
     s1 = ("Dai un nome al miracolo (almeno 2 caratteri)." if len(name) < 2
           else "Nome troppo lungo: massimo 40 caratteri." if len(name) > 40
           else "Scegli la natura del miracolo." if d.get("nature") not in [n["key"] for n in R.MIRACLE_NATURES]
           else "" if filled(d.get("effect"), 5) else "Descrivi l'effetto del miracolo.")
-    V = _miracle_vals(d)
+    V = _miracle_vals(d, ctx)
     s2 = ("Il livello va da 1 a 10." if not V["L"]
           else "La Fede richiesta deve essere un intero ≥ 0." if as_int(V["fede"], 0, 10 ** 7) is None
           else "Il favore richiesto va da −3 a +4." if as_int(V["favor"], -3, 4) is None
           else "Il costo Mana deve essere un intero ≥ 1." if as_int(V["cost"], 1, 10 ** 7) is None
           else "La ricarica deve essere un intero ≥ 0." if as_int(V["cd"], 0, 999) is None else "")
-    s3 = ("Indica almeno una condizione, un voto o un tabù del dio." if not _vows(d)
+    s3 = ("Indica almeno una condizione, un voto o un tabù del dio." if not _vows(d, ctx)
           else "" if d.get("against") in [a["key"] for a in R.MIRACLE_AGAINST] else "Scegli cosa succede se usato contro la volontà del dio.")
     s4 = ""
     if d.get("assign"):
@@ -904,7 +907,7 @@ def miracle_compute(d: dict, ctx: dict) -> dict:
         "level": V["L"], "affine": V["affine"], "sugg": V["sugg"], "fede": V["fede"], "favor": V["favor"], "cost": V["cost"], "cd": V["cd"],
         "favor_name": R.favor_name(V["favor"]), "sugg_favor_name": R.favor_name(V["sugg"]["favor"]),
         "power": A["power"], "char_fede": A["fede"], "char_favor": A["fav"], "char_favor_name": R.favor_name(A["fav"]["v"]),
-        "issues": A["issues"], "vows": _vows(d), "name_taken": name_taken(ctx, "miracles", d.get("name")),
+        "issues": A["issues"], "vows": _vows(d, ctx), "name_taken": name_taken(ctx, "miracles", d.get("name")),
         "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "cleric": R.is_cleric(c["classe"])} if c else None,
     }
 
@@ -922,7 +925,7 @@ def miracle_build(d: dict, ctx: dict) -> dict:
                    + f" · Fede {R.fmt_n(V['fede'])} · {R.favor_name(V['favor'])}",
         "type": "Miracolo", "god": V["god"]["name"], "domain": V["god"]["domain"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
         "level": V["L"], "fede": int(V["fede"]), "favor": int(V["favor"]), "favorName": R.favor_name(V["favor"]),
-        "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
+        "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
         "assignedTo": A["char"]["id"] if assign else None, "forced": bool(assign and A["issues"]),
         "mech": mech,
     }
@@ -930,7 +933,7 @@ def miracle_build(d: dict, ctx: dict) -> dict:
 
 def _miracle_mech(d: dict, ctx: dict) -> dict | None:
     """Meccanica del miracolo con il costo Mana e la ricarica del wizard, il dio come etichetta."""
-    V = _miracle_vals(d)
+    V = _miracle_vals(d, ctx)
     return mech_final(d, "miracolo", as_int(V["cost"], 1, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [V["god"]["name"]] if V["god"] else [])
 
 
@@ -1060,9 +1063,10 @@ def item_apply(e: dict, pg: dict) -> list[str]:
 ASSIGNABLE = ["titles", "items", "skills", "spells", "miracles"]
 
 
-def assign_preview(kind: str, e: dict, c: dict) -> dict:
+def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None) -> dict:
     """Esito dell'assegnazione di una voce della libreria al PG `c` (dict di contesto):
-    {error, issues (servono force), lines/replaces (titoli), unmet (oggetti), text}."""
+    {error, issues (servono force), lines/replaces (titoli), unmet (oggetti), text}. `dei` = gli dei del catalogo
+    (definizioni di app/dei.py): la voce di un miracolo tiene il nome del suo dio."""
     out: dict = {"error": "", "issues": [], "lines": [], "replaces": None, "unmet": []}
     name = txt(e.get("name"))
     if kind == "titles":
@@ -1089,10 +1093,10 @@ def assign_preview(kind: str, e: dict, c: dict) -> dict:
         if any(txt(x.get("name")).lower() == name.lower() for x in c["active_skills"]):
             out["error"] = f"{c['name']} ha già «{name}» tra le skill attive."
         else:
-            god = next((g for g in R.GODS if g["name"] == e.get("god")), None)
+            god = R.god_of(dei, name=e.get("god"))
             d = {"god": god["key"] if god else "", "level": e.get("level"), "fede": e.get("fede"), "favor": e.get("favor"),
                  "cost": e.get("cost"), "cd": e.get("cd"), "nature": e.get("nature"), "charId": c["id"]}
-            out["issues"] = _miracle_state(d, {"chars": [c]})["issues"]
+            out["issues"] = _miracle_state(d, {"chars": [c], "dei": dei})["issues"]
     elif kind == "items":
         out["unmet"] = R.unmet_requirements(c["ri"], dct(e.get("item")))
     else:

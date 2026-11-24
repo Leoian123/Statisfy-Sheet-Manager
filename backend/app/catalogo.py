@@ -28,6 +28,7 @@ FLAGS = {
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
+    "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
 }
 
 NOME_MAX = 120

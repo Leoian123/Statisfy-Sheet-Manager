@@ -643,6 +643,19 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 64. **Il promemoria «A fine turno…» della plancia mostra i numeri del personaggio** («MP +137, SP +840») invece delle percentuali fisse: viene dalle regole della risorsa, quali che siano.
 65. **Nello scontro la scheda di un combattente mostra una barra per ogni risorsa che possiede**: per chi ha il KI compare anche quella, che prima non c'era.
 66. **Codici e chiavi non si sovrappongono**: una risorsa non può chiamarsi come un altro valore della scheda («carico») né «stack» o «cariche», che nelle meccaniche indicano altri tipi di costo.
+67. **Sfere e dei sono voci del catalogo**, con una tabella propria ciascuno. Un solo punto del programma legge e scrive le sfere, un altro gli dei. La Forgia riceve gli stessi elenchi di prima, nello stesso ordine.
+68. **Le bozze e le abilità salvate indicano ancora una sfera con il suo codice («Vis») e un dio con la sua chiave («luxor») o il suo nome**, come oggi; dietro c'è l'id e la traduzione avviene in un punto solo per le sfere e in uno per gli dei. Quei dati non si riscrivono adesso: diventano collegamenti veri al passo 7.
+69. **Otto campi in più rispetto allo schema**, serviti a lasciare la Forgia identica. Sulla sfera: il codice, l'elemento («Fuoco»), il giudizio che dà a tutte le altre sfere, la nota sulle combinazioni, nome e testo della sua metamagia. Sul dio: la chiave, «originario», le nature di miracolo del suo dominio. Il campo di una sfera e ciò su cui regna un dio sono la descrizione della voce.
+70. **La compatibilità fra sfere è una tabella a parte**: come una sfera giudica un'altra (Forte, Neutra, Debole, Pericolosa), più un giudizio valido per tutte le sfere senza una riga propria («Mens è forte con tutte», «Tempus è pericolosa con tutte tranne Spatium»). Una sfera nuova è così giudicata subito da tutte. I quattro giudizi sono un elenco chiuso perché il backlash li legge. Ogni coppia dà lo stesso risultato di prima.
+71. **«Sfera pura» è un'etichetta interna sulla sfera**, non un controllo sul nome: oggi l'hanno Spatium e Tempus. Il testo «Sfera pura (Spatium/Tempus)» elenca le sfere che la hanno in quel momento.
+72. **Sfera analoga, sfera opposta e note sui gradi nascono vuote**: nei dati di oggi non esistono e non le ho dedotte dalla compatibilità. Vuoto significa «non ancora definito» (vedi DOMANDE_IN_SOSPESO).
+73. **Il tipo di danno di partenza di una sfera è il suo codice** (Ignis, Aqua…): sono i tipi che le meccaniche accettano già. Le meccaniche tengono ancora il loro elenco dei tipi di danno: passa alle sfere al passo 7, insieme alle abilità.
+74. **La metamagia di sfera è un dato della sfera** (una per sfera, nome e testo). Che valga +2 livelli resta una regola unica per tutte.
+75. **L'elemento di una sfera è anche un suo alias** («Fuoco» trova Ignis) e «Umbris» è un alias di Umbranis, come dice già il suo epiteto. Gli alias servono solo alla ricerca.
+76. **Una sfera o un dio archiviati non si propongono più** nei wizard; chi ha già un incantesimo o un miracolo che li usa lo conserva.
+77. **La migrazione non riscrive ciò che c'è già**: una sfera o un dio presenti (per codice o chiave) restano com'erano. Tornando indietro di una revisione le tabelle si tolgono ma le voci restano, e vengono riusate.
+78. **Nel frontend il testo della regola del backlash nomina le sfere pure del catalogo** e i gruppi di dei si ricavano dai domini degli dei presenti. I titoli «Signori della Luce» e «Signori dell'Ombra» restano per i due domini di oggi; un dominio nuovo compare con un titolo generico.
+79. **Nessun elenco di riserva nel programma**: senza le sfere e gli dei del catalogo i wizard non ne conoscono nessuno. Su un database vuoto li crea la migrazione.
 
 ---
 

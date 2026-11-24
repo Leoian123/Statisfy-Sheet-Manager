@@ -1290,37 +1290,31 @@ def roll_drop(profile: dict, rng) -> dict:
 
 
 # ---- Incantesimi (Magia_Creazione_Incantesimi.txt, Magic.txt; decisioni 6–12 di docs/PROPOSTE.md) ----
-SPHERES = [
-    {"key": "Ignis", "it": "Fuoco", "field": "Combustione, calore, passione, trasformazione rapida"},
-    {"key": "Aqua", "it": "Acqua", "field": "Liquidi, guarigione, ghiaccio e vapore, sogni"},
-    {"key": "Terra", "it": "Terra", "field": "Roccia, metallo, cristalli, crescita, stabilità"},
-    {"key": "Ventus", "it": "Aria", "field": "Venti, volo, suoni, comunicazione a distanza"},
-    {"key": "Mens", "it": "Mente", "field": "Pensiero, memoria, telepatia, illusioni"},
-    {"key": "Anima", "it": "Spirito", "field": "Spiriti, energia vitale, morte, protezione dalle influenze"},
-    {"key": "Vis", "it": "Forza", "field": "Energia pura, scudi, proiettili, gravità, dissolvere magie"},
-    {"key": "Vita", "it": "Vita", "field": "Guarigione, crescita, mutazione, cicli vitali"},
-    {"key": "Spatium", "it": "Spazio", "field": "Distanza, portali, teletrasporto · sfera pura", "pure": True},
-    {"key": "Tempus", "it": "Tempo", "field": "Accelerare, rallentare, visioni · sfera pura", "pure": True},
-]
-SPHERE_KEYS = [s["key"] for s in SPHERES]
+# Sfere (passo 5 della migrazione a entità): sono voci del catalogo, non un elenco del programma. Le funzioni qui
+# sotto non toccano il database: ricevono `sfere`, le definizioni preparate da app/sfere.py (`sfere.definizioni`):
+#   {id, key, name, it, field, flags[], compat, giudizi{id dell'altra sfera: giudizio}, nota, meta{name, text}|None,
+#    tipo_danno, analoga_id, opposta_id, note_gradi, archiviata}
+# - `key` è il codice con cui le bozze della Forgia e le abilità salvate indicano la sfera («Vis»): `sphere_of` è il
+#   solo punto in cui diventa una definizione (e quindi un id). Transizione fino al passo 7, come le sigle delle
+#   risorse nelle meccaniche (D4).
+# - `compat` è il giudizio che la sfera dà a ogni altra sfera per cui non ha una riga in `giudizi`.
+# - una sfera pura si riconosce dal flag `sfera_pura`, mai dal nome.
+def sphere_of(sfere: list[dict] | None, key: Any) -> dict | None:
+    """La sfera indicata da un codice scritto in una bozza o in un'abilità salvata; None se non è nel catalogo."""
+    return next((x for x in sfere or [] if x["key"] == key), None)
+
+
+def sphere_keys(sfere: list[dict] | None) -> list[str]:
+    """I codici delle sfere che si possono scegliere (non archiviate), nell'ordine del catalogo."""
+    return [x["key"] for x in sfere or [] if not x.get("archiviata")]
+
+
 SPELL_ROLES = ["forma", "innesco", "sostanza", "direzione", "potenza", "durata", "bersaglio", "protezione"]
 SPELL_ORIGINS = [
     {"key": "grimorio", "name": "Grimorio", "text": "Scritto in uno slot del Grimorio Basilare: si consolida subito, senza pratica.", "skill": True},
     {"key": "pratica", "name": "Pratica", "text": "Usato con continuità: entra «in pratica» come incantesimo di Grado I all'1%.", "skill": True},
     {"key": "improvvisato", "name": "Improvvisato", "text": "Composto sul momento: non diventa una skill finché non si consolida.", "skill": False},
 ]
-COMPAT_RAW = {
-    "Ignis": {"strong": ["Terra", "Ventus"], "weak": ["Aqua"]},
-    "Aqua": {"strong": ["Terra", "Vita"], "weak": ["Ignis"]},
-    "Terra": {"strong": ["Vita", "Ignis"], "weak": ["Ventus"]},
-    "Ventus": {"strong": ["Ignis", "Spatium"], "weak": ["Terra"]},
-    "Mens": {"strong_all": True, "note": "forte con tutte (compatibilità universale)"},
-    "Anima": {"strong": ["Vita", "Tempus"], "dangerous": ["Vis"]},
-    "Vis": {"note": "neutra con tutte, ma richiede un controllo preciso"},
-    "Vita": {"strong": ["Aqua", "Terra"], "weak": ["Anima"], "note": "debole con Anima se manca un'etica"},
-    "Spatium": {"strong": ["Tempus", "Ventus"], "note": "pericolosa se usata di fretta"},
-    "Tempus": {"strong": ["Spatium"], "dangerous_all": True, "note": "forte solo con Spatium, pericolosa con tutte le altre"},
-}
 COMPAT_LEVELS = {"S": {"name": "Forte", "tone": "good", "rank": 0}, "N": {"name": "Neutra", "tone": "muted", "rank": 1},
                  "W": {"name": "Debole", "tone": "warn", "rank": 2}, "D": {"name": "Pericolosa", "tone": "bad", "rank": 3}}
 METAMAGIC = [
@@ -1333,18 +1327,6 @@ METAMAGIC = [
     {"key": "penetrating", "name": "Penetrante", "en": "Penetrating", "lv": 2, "text": "Ignora le resistenze"},
     {"key": "persistent", "name": "Persistente", "en": "Persistent", "lv": 4, "text": "Continua senza concentrazione"},
 ]
-SPHERE_META = {
-    "Ignis": {"name": "Ustionante", "text": "Le bruciature continuano a fare danno"},
-    "Aqua": {"name": "Fluente", "text": "L'incantesimo può muoversi e cambiare forma"},
-    "Terra": {"name": "Duratura", "text": "Durata lunghissima"},
-    "Ventus": {"name": "Rapida", "text": "Tempo di lancio ridotto"},
-    "Mens": {"name": "In rete", "text": "Colpisce più bersagli"},
-    "Anima": {"name": "Vincolante", "text": "Crea un legame spirituale duraturo"},
-    "Vis": {"name": "Sovraccarica", "text": "Potenza molto aumentata"},
-    "Vita": {"name": "Adattiva", "text": "Si evolve secondo le circostanze"},
-    "Spatium": {"name": "Ancorata", "text": "Non può essere spostata o dissolta"},
-    "Tempus": {"name": "Sincronizzata", "text": "Si attiva in un momento preciso"},
-}
 SPHERE_META_LV = 2  # deciso: metamagie di sfera +2 livelli
 MAGIC_ZONES = [
     {"key": "", "name": "Nessuna zona particolare"},
@@ -1372,28 +1354,25 @@ SPELL_MAX_LEVEL = 10
 COMBO_GRADE = 7  # combinazioni: Grado VII in ogni sfera (Magic.txt, 70%)
 
 
-def _judge(a: str, b: str) -> str:
-    r = COMPAT_RAW.get(a, {})
-    strong = b in r.get("strong", [])
-    if b in r.get("dangerous", []) or (r.get("dangerous_all") and not strong):
-        return "D"
-    if b in r.get("weak", []):
-        return "W"
-    if strong or r.get("strong_all"):
-        return "S"
-    return "N"
+_SFERA_IGNOTA = {"id": None, "compat": "N", "giudizi": {}}  # un codice che non è nel catalogo: neutra, senza giudizi
 
 
-def pair_compat(a: str, b: str) -> dict:
+def _judge(a: dict, b: dict) -> str:
+    """Come la sfera `a` giudica la combinazione con `b`: la sua riga per `b`, altrimenti il suo giudizio predefinito."""
+    return a["giudizi"].get(b["id"], a["compat"])
+
+
+def pair_compat(a: str, b: str, sfere: list[dict] | None) -> dict:
     """Giudizio di una coppia di sfere: se i due punti di vista differiscono vale il più severo (deciso)."""
-    x, y = _judge(a, b), _judge(b, a)
+    da, db_ = sphere_of(sfere, a) or _SFERA_IGNOTA, sphere_of(sfere, b) or _SFERA_IGNOTA
+    x, y = _judge(da, db_), _judge(db_, da)
     level = x if COMPAT_LEVELS[x]["rank"] >= COMPAT_LEVELS[y]["rank"] else y
     return {"a": a, "b": b, "level": level, "name": COMPAT_LEVELS[level]["name"], "tone": COMPAT_LEVELS[level]["tone"],
             "views": [f"{a} → {b}: {COMPAT_LEVELS[x]['name']}", f"{b} → {a}: {COMPAT_LEVELS[y]['name']}"], "disagree": x != y}
 
 
-def compat_pairs(keys: list[str]) -> list[dict]:
-    return [pair_compat(keys[i], keys[j]) for i in range(len(keys)) for j in range(i + 1, len(keys))]
+def compat_pairs(keys: list[str], sfere: list[dict] | None) -> list[dict]:
+    return [pair_compat(keys[i], keys[j], sfere) for i in range(len(keys)) for j in range(i + 1, len(keys))]
 
 
 def worst_pair(pairs: list[dict]) -> dict | None:
@@ -1476,8 +1455,8 @@ def backlash_band(score: float) -> dict:
     return next(b for b in BACKLASH_BANDS if score <= b["max"])
 
 
-def backlash(spheres: list[dict], cast: int, risk: dict, anti: bool, overcast: bool) -> dict:
-    """Gravità = livello di lancio × 2 + fattori (al posto del d20, deciso)."""
+def backlash(spheres: list[dict], cast: int, risk: dict, anti: bool, overcast: bool, sfere: list[dict] | None) -> dict:
+    """Gravità = livello di lancio × 2 + fattori (al posto del d20, deciso). `sfere` = definizioni del catalogo."""
     f = [{"label": f"Livello di lancio {cast} × 2", "v": cast * 2}]
     if risk.get("fatigue"):
         f.append({"label": "Fatica (molti incantesimi oggi)", "v": 1})
@@ -1492,10 +1471,10 @@ def backlash(spheres: list[dict], cast: int, risk: dict, anti: bool, overcast: b
     prot = max(0, min(5, int(num(risk.get("protections")))))
     if prot:
         f.append({"label": f"Protezioni prese ({prot})", "v": -prot})
-    pure = {s["key"] for s in SPHERES if s.get("pure")}
+    pure = [s["key"] for s in sfere or [] if "sfera_pura" in s["flags"]]  # dal flag, mai dal nome
     if any(x.get("s") in pure for x in spheres):
-        f.append({"label": "Sfera pura (Spatium/Tempus)", "v": 2})
-    wp = worst_pair(compat_pairs([x.get("s") for x in spheres]))
+        f.append({"label": f"Sfera pura ({'/'.join(pure)})", "v": 2})
+    wp = worst_pair(compat_pairs([x.get("s") for x in spheres], sfere))
     if wp and wp["level"] == "D":
         f.append({"label": f"Coppia pericolosa {wp['a']} + {wp['b']}", "v": 2})
     elif wp and wp["level"] == "W":
@@ -1505,13 +1484,14 @@ def backlash(spheres: list[dict], cast: int, risk: dict, anti: bool, overcast: b
     return {"score": score, "band": b["name"], "tone": b["tone"], "text": b["text"], "factors": f, "overcast": overcast}
 
 
-def spell_meta_names(meta: list[str]) -> list[str]:
+def spell_meta_names(meta: list[str], sfere: list[dict] | None) -> list[str]:
     out = []
     for k in meta:
         if k.startswith("sph:"):
             s = k[4:]
-            if s in SPHERE_META:
-                out.append(f"{SPHERE_META[s]['name']} ({s})")
+            m = (sphere_of(sfere, s) or {}).get("meta")
+            if m:
+                out.append(f"{m['name']} ({s})")
         else:
             m = next((x for x in METAMAGIC if x["key"] == k), None)
             if m:
@@ -1520,32 +1500,17 @@ def spell_meta_names(meta: list[str]) -> list[str]:
 
 
 # ---- Miracoli (decisioni 13–22 di docs/PROPOSTE.md): i miracoli sono skill, livelli 1–10 ----
-GODS = [
-    {"key": "luxor", "name": "Luxor", "domain": "Luce", "origin": True, "epithet": "Il Padre Luminoso", "sphere": "Ordine e giustizia; i suoi templi sono di cristallo puro",
-     "tone": "Solenne, inflessibile, giudica secondo la legge", "affine": ["protezione", "castigo", "rivelazione", "benedizione"],
-     "vows": ["Non mentire sotto giuramento", "Non negare giustizia a chi la chiede", "Rispettare l'ordine legittimo"]},
-    {"key": "solaria", "name": "Solaria", "domain": "Luce", "epithet": "La Madre Solare", "sphere": "Protezione dei giusti e dei valorosi; a Qadesh è figlia di Luxor, meno pura del padre",
-     "tone": "Calda e marziale, premia il coraggio", "affine": ["protezione", "guarigione", "benedizione"],
-     "vows": ["Non abbandonare un compagno in battaglia", "Proteggere chi non può difendersi", "Non colpire chi si arrende"]},
-    {"key": "verdania", "name": "Verdania", "domain": "Luce", "epithet": "La Nutrice Verde", "sphere": "Tutte le cose che crescono e fioriscono",
-     "tone": "Materna e paziente", "affine": ["guarigione", "benedizione", "purificazione"],
-     "vows": ["Non distruggere ciò che cresce senza necessità", "Restituire alla terra ciò che si prende"]},
-    {"key": "ferrum", "name": "Ferrum", "domain": "Luce", "epithet": "Il Fabbro Divino", "sphere": "Forgiò le prime armi e insegnò l'arte agli umani",
-     "tone": "Pratico e burbero, rispetta il lavoro ben fatto", "affine": ["benedizione", "protezione"],
-     "vows": ["Non rompere l'opera di un altro per invidia", "Onorare ogni dono con il lavoro"]},
-    {"key": "umbranis", "name": "Umbranis", "domain": "Ombra", "origin": True, "epithet": "L'Imperatrice del Vuoto (detta anche Umbris)", "sphere": "Tessitrice del destino e del caos",
-     "tone": "Enigmatica e capricciosa", "affine": ["rivelazione", "castigo", "intercessione"],
-     "vows": ["Non opporsi al destino rivelato", "Lasciare sempre una scelta al caso"]},
-    {"key": "morteus", "name": "Morteus", "domain": "Ombra", "epithet": "Il Giudice Finale", "sphere": "Pesa le anime e decide il loro destino ultraterreno",
-     "tone": "Impassibile e giudicante", "affine": ["castigo", "rivelazione", "intercessione"],
-     "vows": ["Non profanare i morti", "Non sfuggire alla propria morte con l'inganno", "Rispettare il giudizio pronunciato"]},
-    {"key": "tempestus", "name": "Tempestus", "domain": "Ombra", "epithet": "Il Distruttore", "sphere": "Signore delle tempeste e della furia della natura",
-     "tone": "Furioso e impulsivo", "affine": ["castigo", "benedizione"],
-     "vows": ["Non cercare riparo dalla tempesta", "Non trattenere la furia davanti a un affronto"]},
-    {"key": "venenum", "name": "Venenum", "domain": "Ombra", "epithet": "Il Sussurratore", "sphere": "Maestro dell'inganno e dei veleni sottili",
-     "tone": "Sussurrato e ambiguo", "affine": ["castigo", "rivelazione", "purificazione"],
-     "vows": ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]},
-]
+# Gli dei (passo 5) sono voci del catalogo: le funzioni ricevono `dei`, le definizioni preparate da app/dei.py
+# (`dei.definizioni`): {id, key, name, domain, origin, epithet, sphere, tone, affine[], vows[], archiviata}.
+# `key` è ciò che le bozze della Forgia salvano («luxor»); le voci della libreria e le abilità salvate tengono il nome.
+def god_of(dei: list[dict] | None, *, key: Any = None, name: Any = None) -> dict | None:
+    """Il dio indicato dalla chiave di una bozza o dal nome scritto in una voce salvata: è il solo punto in cui una
+    chiave o un nome diventano una definizione (e quindi un id). Transizione fino al passo 7 (D16)."""
+    if key is not None:
+        return next((g for g in dei or [] if g["key"] == key), None)
+    return next((g for g in dei or [] if g["name"] == name), None)
+
+
 MIRACLE_NATURES = [
     {"key": "benedizione", "name": "Benedizione", "text": "Potenzia un alleato, un oggetto o un luogo"},
     {"key": "guarigione", "name": "Guarigione", "text": "Ripristina Vita, chiude ferite, cura malattie"},
@@ -1618,9 +1583,10 @@ def is_cleric(classe: str | None) -> bool:
     return "chieric" in str(classe or "").lower()
 
 
-def forge_config(stats: list[dict]) -> dict:
+def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
     """Costanti della Forgia per il frontend (opzioni dei wizard). `stats` = [{code, name}]: le quattro statistiche
-    di sistema più tutte le emergenti del catalogo (statistiche.elenco)."""
+    di sistema più tutte le emergenti del catalogo (statistiche.elenco). `magia` = sfere, note di compatibilità e
+    metamagie di sfera del catalogo (sfere.per_forgia); `gods` = gli dei del catalogo (dei.pubblici)."""
     return {
         "stats": [{"code": s["code"], "name": s["name"]} for s in stats],
         "skill_types": list(SKILL_TYPES), "acquire": copy.deepcopy(ACQUIRE), "grade1_rule": dict(GRADE1_RULE),
@@ -1632,12 +1598,12 @@ def forge_config(stats: list[dict]) -> dict:
         "trust": list(TRUST_LEVELS), "sizes": copy.deepcopy(SIZES), "environments": list(ENVIRONMENTS),
         "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in DIFFICULTY_BANDS],
         "drop_kinds": copy.deepcopy(DROP_KINDS), "exp_modes": list(EXP_MODES),
-        "spheres": copy.deepcopy(SPHERES), "spell_roles": list(SPELL_ROLES),
-        "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": {k: v.get("note") for k, v in COMPAT_RAW.items() if v.get("note")},
-        "metamagic": copy.deepcopy(METAMAGIC), "sphere_meta": copy.deepcopy(SPHERE_META), "sphere_meta_lv": SPHERE_META_LV,
+        "spheres": copy.deepcopy(magia["spheres"]), "spell_roles": list(SPELL_ROLES),
+        "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": dict(magia["compat_notes"]),
+        "metamagic": copy.deepcopy(METAMAGIC), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": SPHERE_META_LV,
         "zones": copy.deepcopy(MAGIC_ZONES), "ley_lines": copy.deepcopy(LEY_LINES),
         "backlash_bands": [{**b, "max": None if b["max"] == math.inf else b["max"]} for b in BACKLASH_BANDS],
-        "gods": copy.deepcopy(GODS), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": copy.deepcopy(FAVOR_SCALE),
+        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": copy.deepcopy(FAVOR_SCALE),
         "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": SPELL_MAX_LEVEL, "combo_grade": COMBO_GRADE,
     }
 
