@@ -14,7 +14,9 @@ Regole:
 - HP, MP e SP (`di_sistema`) esistono su ogni PG; una risorsa del catalogo si possiede avendone la riga, oppure, se ha
   il flag `segue_statistica`, avendo la statistica emergente della sua formula (come oggi il KI);
 - il massimo non si salva mai: è la formula più i bonus degli oggetti;
-- ogni modifica alle righe di un PG fa avanzare la versione del personaggio (409 se due modifiche si accavallano).
+- ogni modifica alle righe di un PG fa avanzare la versione del personaggio (409 se due modifiche si accavallano);
+- anche l'esemplare di una creatura è un portatore (passo 6b, D19): i suoi PV in uno scontro stanno qui, con
+  `creatura_id` (`leggi_esemplare`, `scrivi_esemplare`). Il suo massimo non viene da una formula: lo dà lo scontro.
 """
 from __future__ import annotations
 
@@ -24,8 +26,8 @@ from sqlalchemy import event, inspect, select
 from sqlalchemy.orm import Session, object_session
 
 from . import catalogo, rules
-from .models import (Character, Contesto, Formula, FormulaTermine, Npc, PgRisorsa, Risorsa, RisorsaRigenerazione,
-                     Statistica)
+from .models import (Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa, Risorsa,
+                     RisorsaRigenerazione, Statistica)
 
 CODICE_RE = re.compile(r"[A-Z][A-Z0-9]{0,9}")
 COLORE_RE = re.compile(r"#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,14}\)")
@@ -337,7 +339,32 @@ def _sessione(p) -> Session:
 def _righe(db: Session, p) -> list[PgRisorsa]:
     if isinstance(p, Character):
         return list(p.righe_risorsa)
-    return list(db.scalars(select(PgRisorsa).where(PgRisorsa.npc_id == p.id).order_by(PgRisorsa.risorsa_id)))
+    col = PgRisorsa.creatura_id if isinstance(p, CreaturaIstanza) else PgRisorsa.npc_id
+    return list(db.scalars(select(PgRisorsa).where(col == p.id).order_by(PgRisorsa.risorsa_id)))
+
+
+def leggi_esemplare(db: Session, e: CreaturaIstanza) -> dict[int, float | None]:
+    """I valori attuali delle risorse di un esemplare di creatura: {id della risorsa: valore}."""
+    return {r.risorsa_id: r.attuale for r in _righe(db, e)}
+
+
+def scrivi_esemplare(db: Session, e: CreaturaIstanza, valori: dict[int, float]) -> bool:
+    """Porta i valori attuali di un esemplare di creatura a `valori` ({id della risorsa: valore}), creando le righe
+    che mancano. Ritorna True se qualcosa è cambiato."""
+    attuali = {r.risorsa_id: r for r in _righe(db, e)}
+    cambiato = False
+    for rid, v in valori.items():
+        v = float(rules.clean(max(0.0, rules.num(v))))
+        riga = attuali.get(rid)
+        if riga is None:
+            db.add(PgRisorsa(creatura_id=e.id, risorsa_id=rid, attuale=v))
+            cambiato = True
+        elif riga.attuale != v:
+            riga.attuale = v
+            cambiato = True
+    if cambiato:
+        db.flush()
+    return cambiato
 
 
 def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:

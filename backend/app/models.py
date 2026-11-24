@@ -24,6 +24,10 @@ def _in(col: str, valori: tuple[str, ...]) -> str:
     return f"{col} IN ({', '.join(repr(v) for v in valori)})"
 
 
+# Il portatore di un'istanza (SCHEMA.md §4): esattamente uno fra PG, PNG ed esemplare di creatura.
+_UN_PORTATORE = "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1"
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -414,7 +418,7 @@ class Statistica(Base):
 
 
 class PgStatistica(Base):
-    """Riga di statistica sulla scheda di un portatore (PG o PNG; le creature arrivano al passo 6). Le colonne sono
+    """Riga di statistica sulla scheda di un portatore (PG o PNG; le creature di oggi non hanno statistiche). Le colonne sono
     quelle della scheda di oggi; `titoli` resta salvata fino al passo 9 (D21). `ordine` = posizione sulla scheda.
     Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
     __tablename__ = "pg_statistica"
@@ -512,18 +516,20 @@ class RisorsaRigenerazione(Base):
 
 
 class PgRisorsa(Base):
-    """Valore attuale di una risorsa su un portatore (PG o PNG; le creature arrivano al passo 6). Avere la riga di una
-    risorsa del catalogo significa possederla. `attuale` vuoto = mai toccata: vale il massimo.
-    Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
+    """Valore attuale di una risorsa su un portatore: PG, PNG o esemplare di creatura (passo 6b: i PV di una creatura
+    in uno scontro). Avere la riga di una risorsa del catalogo significa possederla. `attuale` vuoto = mai toccata:
+    vale il massimo. Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
     __tablename__ = "pg_risorsa"
     __table_args__ = (
         UniqueConstraint("pg_id", "risorsa_id"),
         UniqueConstraint("npc_id", "risorsa_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("creatura_id", "risorsa_id"),
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), index=True)
     attuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
@@ -637,6 +643,70 @@ class StatusCombinazione(Base):
     status_b_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
     risultato_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"))
     creata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
+
+
+# ---------- Creature e istanze di status (passo 6b, SCHEMA.md §4.6 e §4.6b) ----------
+
+class Creatura(Base):
+    """Voce del bestiario (D19): la specie. Bastano id e nome (D6): livello di base e rarità vuoti = non ancora
+    definiti. Solo app/creature.py la legge e la scrive."""
+    __tablename__ = "creatura"
+    __table_args__ = (CheckConstraint("livello_base IS NULL OR livello_base >= 0", name="livello_base"),)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class CreaturaIstanza(Base):
+    """Il singolo esemplare di una creatura: un portatore come un PG (D19). Nasce quando entra in uno scontro
+    (`scontro_id`); i suoi PV stanno in `pg_risorsa` e i suoi status in `status_istanza`, con `creatura_id`.
+    `nome` = come si mostra («Lupo A»); vuoto = il nome della specie."""
+    __tablename__ = "creatura_istanza"
+    __table_args__ = (CheckConstraint("livello >= 0", name="livello"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id"), index=True)
+    nome: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
+    livello: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id"), nullable=True, default=None, index=True)
+    viva: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creatura: Mapped[Creatura] = relationship(lazy="joined")
+
+
+class StatusIstanza(Base):
+    """Uno status addosso a un portatore (D4): collegato alla definizione (`status_id`) e a chi lo porta, con dati
+    propri. Solo app/status_istanze.py la scrive, con tre operazioni: applica, rimuovi, modifica.
+    `durata_s` = secondi rimanenti (D15), vuoto = perenne. `valore` = intensità decisa da chi applica.
+    `origine_voce_id` = la voce che l'ha causato, vuoto = applicato dal Master (scelta tecnica 11).
+    Tre campi in più rispetto allo schema, serviti a non perdere ciò che lo scontro sa di un'istanza: `etichetta`
+    (testo mostrato quando non è il nome della definizione: «Forma: Lupo»), `chiave` (a cosa si riferisce: la
+    statistica di combattimento di «Modifica», il tipo di danno di un danno a turno o di una resistenza) e `polarita`
+    (solo quando la decide chi applica; vuoto = quella della definizione). `statistica_id` resta vuoto finché le
+    modifiche non puntano a statistiche del catalogo (passo 8)."""
+    __tablename__ = "status_istanza"
+    __table_args__ = (
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata"),
+        CheckConstraint("stack >= 1", name="stack"),
+        CheckConstraint("polarita IS NULL OR " + _in("polarita", _POLARITA_STATUS), name="polarita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = perenne
+    stack: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
+    origine_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    applicata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+    applicata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    etichetta: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
+    chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    polarita: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
 
 
 @event.listens_for(Session, "before_flush")

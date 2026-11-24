@@ -413,9 +413,12 @@ def test_public_state_hides_the_catalog_and_instances_carry_the_id(client, maste
     assert r.status_code == 200, r.text
     st = r.json()["state"]
     assert "catalogo_status" not in st and "combinazioni" not in st
+    istanza = st["combattenti"]["n1"]["status"][0].pop("istanza")  # passo 6b: l'id della riga salvata sul portatore
+    assert isinstance(istanza, int)
     assert st["combattenti"]["n1"]["status"] == [{
         "nome": "Veleno", "polarita": "cattivo", "stack": 1, "turni": 3, "valore": 5, "stat": "Veleno", "fonte": "p1",
-        "mod": {"tick_danno": True}, "dispellabile": True, "negativo": False, "status_id": sid("Veleno")}]
+        "mod": {"tick_danno": True}, "dispellabile": True, "negativo": False, "status_id": sid("Veleno"),
+        "durata_s": 18}]
 
 
 # ---------------------------------------------------------------- D4: niente status liberi
@@ -540,10 +543,11 @@ def test_matching_rule_opens_a_request_without_blocking_the_fight(client, master
     assert "Lupo A" in t["title"] and "Bruciatura + Gelo → Stordito" in t["title"]
     with SessionLocal() as db:
         regola_id = status.regole(db)[0]["id"]
-    assert t["contenuto"] == {  # soli id: scontro, combattente, status, alternative
+    assert t["contenuto"] == {  # soli id: il portatore (l'esemplare della creatura), scontro, status, alternative
+        "pg_id": None, "npc_id": None, "creatura_id": lupo["creatura_id"],
         "scontro_id": sc["id"], "combattente_id": "n1", "in_arrivo_id": gelo,
         "alternative": [{"regola_id": regola_id, "presente_id": bruciatura, "risultato_id": stordito}],
-        "presente_id": bruciatura, "risultato_id": stordito, "turni": None, "valore": 0.0}
+        "presente_id": bruciatura, "risultato_id": stordito, "durata_s": None, "valore": 0.0}
     # la stessa combinazione ancora in attesa non apre una seconda richiesta
     sc = azione(client, master, sc, "Gelata")
     assert len(decisioni_aperte(client, master)) == 1
@@ -561,8 +565,9 @@ def test_accepting_removes_the_two_and_applies_the_result(client, master):
     r = client.post(f"{T}/{t['id']}/decisione", json={"esito": "accettata"}, headers=master)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "risolta"
-    assert r.json()["esito"]["risultato"] == {"scontro_id": sc["id"], "combattente_id": "n1",
-                                              "applicato_id": sid("Stordito"), "turni": 1}
+    assert r.json()["esito"]["risultato"] == {
+        "creatura_id": sc["state"]["combattenti"]["n1"]["creatura_id"], "scontro_id": sc["id"], "combattente_id": "n1",
+        "applicato_id": sid("Stordito"), "durata_s": 6}  # un turno, come la trasformazione a soglia
     dopo = client.get("/api/scontri/attivo", headers=master).json()["scontro"]
     lupo = dopo["state"]["combattenti"]["n1"]
     assert [(x["nome"], x["turni"], x["status_id"]) for x in lupo["status"]] == [("Stordito", 1, sid("Stordito"))]
@@ -587,7 +592,7 @@ def test_accepting_modified_applies_the_chosen_result(client, master):
     scontro_con_combinazione(client, master)
     t = decisioni_aperte(client, master)[0]
     url = f"{T}/{t['id']}/decisione"
-    finale = {**t["contenuto"], "risultato_id": sid("Sonno"), "turni": 3}
+    finale = {**t["contenuto"], "risultato_id": sid("Sonno"), "durata_s": 18}
     r = client.post(url, json={"esito": "accettata_modificata", "contenuto": {**finale, "risultato_id": 999999}}, headers=master)
     assert r.status_code == 422 and "non è uno status del catalogo" in r.json()["detail"]
     r = client.post(url, json={"esito": "accettata_modificata", "contenuto": finale}, headers=master)
@@ -648,7 +653,7 @@ def test_rules_hold_for_derived_statuses(client, master):
 def test_decision_type_is_registered_with_its_schema(client):
     assert decisioni.attivi() == ["combinazione_status"]
     with SessionLocal() as db, pytest.raises(decisioni.DecisioneNonValida, match="Contenuto non valido"):
-        decisioni.proponi(db, "combinazione_status", {"scontro_id": 1, "combattente_id": "n1", "in_arrivo_id": 2,
+        decisioni.proponi(db, "combinazione_status", {"pg_id": 1, "in_arrivo_id": 2,
                                                       "alternative": []}, autore_tipo="sistema", autore_id=1, titolo="x")
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Ticket).where(Ticket.decisione_tipo == "combinazione_status")) == 0

@@ -531,11 +531,11 @@ def test_reaction_registry_accepts_new_reactions(client, master):
         with SessionLocal() as db:
             fuori = ctx_id(db, "fuori")
             esito = tempo.avanza_tempo(db, [db.get(Character, 1)], 120, fuori)[0]
-        assert list(esito) == ["portatore", "rigenerazione", "prova"] and esito["prova"] == "ok"
+        assert list(esito) == ["portatore", "rigenerazione", "durata_status", "prova"] and esito["prova"] == "ok"
         assert visti == [("Kelvin", 120, fuori)]
     finally:
         tempo.REAZIONI[:] = [r for r in tempo.REAZIONI if r[0] != "prova"]
-    assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione"]
+    assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status"]  # la seconda è del passo 6b
 
 
 # ---------------------------------------------------------------- motore degli scontri
@@ -565,7 +565,7 @@ def test_engine_regenerates_every_combatant_that_owns_the_resource():
     assert s["combattenti"]["n2"]["mp"] == 0 and "risorse" not in s["combattenti"]["n2"]
     E.next_turn(s)
     assert s["combattenti"]["p1"]["risorse"]["9"]["att"] == 40
-    assert [r.__name__ for r in E.REAZIONI_TURNO] == ["rigenera"]
+    assert [r.__name__ for r in E.REAZIONI_TURNO] == ["rigenera", "scadenze"]  # la seconda è del passo 6b
 
 
 def test_engine_pays_costs_in_any_catalog_resource():

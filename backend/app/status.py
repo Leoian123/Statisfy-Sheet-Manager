@@ -1,5 +1,5 @@
-"""Status: tabelle `status` e `status_combinazione` (passo 6a della migrazione a entità, docs/migrazione/SCHEMA.md
-§3.6; D4, D12).
+"""Status: tabelle `status` e `status_combinazione` (passo 6 della migrazione a entità, docs/migrazione/SCHEMA.md
+§3.6; D4, D12). Le istanze addosso ai portatori (`status_istanza`) le legge e le scrive app/status_istanze.py.
 
 È il solo modulo che legge e scrive le due tabelle. Al resto del programma dà:
 - le **definizioni** degli status come semplici dict (`definizioni`), con i flag e i campi ereditati da quello da cui
@@ -7,7 +7,9 @@
 - la **tabella per il motore** (`per_scontro`): il motore di combattimento non tocca il database, lavora su questa
   copia che sta nello stato dello scontro (come `codici_risorse` per le risorse);
 - gli status nella forma che l'editor delle meccaniche riceve da sempre (`per_forgia`);
-- le regole di combinazione e la richiesta di decisione `combinazione_status` (D12, D13).
+- le regole di combinazione e la richiesta di decisione `combinazione_status` (D12, D13);
+- le **durate** (D15): si contano in secondi, in combattimento si mostrano in turni; `passa` è l'unica funzione che le
+  fa scalare, usata sia dal motore a fine turno sia da `avanza_tempo` fuori dagli scontri.
 
 Regole:
 - **niente status liberi** (D4): uno status nasce solo con `crea`, un atto deliberato del Master. Nessun'altra via
@@ -23,11 +25,12 @@ from __future__ import annotations
 import logging
 from typing import Iterable, Mapping
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo, decisioni
+from .rules import TURNO_SECONDI
 from .models import _POLARITA_STATUS, Status, StatusCombinazione, Ticket, User, Voce, VoceAlias
 
 log = logging.getLogger("statisfy.status")
@@ -157,6 +160,58 @@ def alternative(tab: Mapping, presente_id, arrivo_id) -> list[dict]:
     cb = definizione(tab, arrivo_id).get("catena") or ()
     return [r for r in tab.get("regole") or []
             if (r["a"] in ca and r["b"] in cb) or (r["a"] in cb and r["b"] in ca)]
+
+
+# ---------------------------------------------------------------- durate (D15) e portatori
+
+def turni_di(durata_s) -> int:
+    """Come si mostra una durata in combattimento: turni = secondi / 6, per eccesso (8 secondi sono ancora due fine
+    turno). 0 = perenne, finché non viene rimosso."""
+    return 0 if not durata_s else max(1, -(-int(durata_s) // TURNO_SECONDI))
+
+
+def durata_di(st: Mapping) -> int | None:
+    """I secondi che restano a un'istanza nello stato di uno scontro; None = perenne. Un'istanza scritta prima del
+    passo 6b ha solo i turni."""
+    if "durata_s" in st:
+        return int(st["durata_s"]) if st["durata_s"] else None
+    return int(st.get("turni") or 0) * TURNO_SECONDI or None
+
+
+def imposta_durata(st: dict, durata_s) -> None:
+    """Scrive la durata di un'istanza: i secondi sono il dato, i turni ciò che si mostra."""
+    st["durata_s"] = int(durata_s) if durata_s else None
+    st["turni"] = turni_di(st["durata_s"])
+
+
+def passa(istanze: Iterable[dict], secondi: int) -> tuple[list[dict], list[dict]]:
+    """**L'unico punto in cui la durata di uno status scala** (D15): passano `secondi` per chi porta queste istanze.
+    Quelle a tempo perdono i secondi e a zero scadono; le perenni restano. Ritorna (rimaste, scadute).
+    La usano il motore a fine turno (6 secondi) e `avanza_tempo` in ogni altro contesto."""
+    rimaste, scadute = [], []
+    for st in istanze:
+        d = durata_di(st)
+        if d is not None:
+            d -= secondi
+            if d <= 0:
+                scadute.append(st)
+                continue
+            imposta_durata(st, d)
+        rimaste.append(st)
+    return rimaste, scadute
+
+
+def portatore_di(cb: Mapping) -> dict:
+    """Chi porta gli status di un combattente, come colonna e id: {"pg_id": 3}, {"npc_id": 2}, {"creatura_id": 7}.
+    Vuoto = nessun portatore salvato (un'evocazione: i suoi status restano nello stato dello scontro)."""
+    if cb.get("portatore"):
+        return dict(cb["portatore"])
+    rif = str(cb.get("rif") or "")
+    if rif.startswith("pg:") and rif[3:].isdigit():
+        return {"pg_id": int(rif[3:])}
+    if cb.get("creatura_id") is not None:
+        return {"creatura_id": int(cb["creatura_id"])}
+    return {}
 
 
 def tabella(defs: Iterable[dict], regole: Iterable[dict] = ()) -> dict:
@@ -410,26 +465,45 @@ class Alternativa(BaseModel):
 
 
 class ContenutoCombinazione(BaseModel):
-    """Contenuto di una richiesta `combinazione_status`, con soli id. Fino al passo 6b il portatore è un combattente
-    di uno scontro: `scontro_id` + l'id che il combattente ha nello stato di quello scontro.
+    """Contenuto di una richiesta `combinazione_status`, con soli id.
+    Il portatore è uno fra `pg_id`, `npc_id` e `creatura_id` (l'esemplare). `scontro_id` + `combattente_id` dicono in
+    quale scontro è stata riconosciuta, e sono l'unico riferimento per un'evocazione, che vive solo nello scontro.
     `presente_id` e `risultato_id` sono la combinazione scelta: già compilati se l'alternativa è una sola, vuoti se
-    sono più di una (il decisore accetta «con modifiche» indicando quale). `turni` = durata del risultato (vuoto: la
-    durata suggerita dello status, altrimenti un turno; 0 = finché non viene rimosso); `valore` = la sua intensità."""
+    sono più di una (il decisore accetta «con modifiche» indicando quale). `durata_s` = durata del risultato in
+    secondi (vuoto: la durata suggerita dello status, altrimenti un turno; 0 = finché non viene rimosso);
+    `valore` = la sua intensità."""
     model_config = ConfigDict(extra="forbid")
-    scontro_id: int
-    combattente_id: str = Field(min_length=1, max_length=40)
+    pg_id: int | None = None
+    npc_id: int | None = None
+    creatura_id: int | None = None
+    scontro_id: int | None = None
+    combattente_id: str | None = Field(None, min_length=1, max_length=40)
     in_arrivo_id: int
     alternative: list[Alternativa] = Field(min_length=1, max_length=20)
     presente_id: int | None = None
     risultato_id: int | None = None
-    turni: int | None = Field(None, ge=0, le=99)
+    durata_s: int | None = Field(None, ge=0, le=366 * 24 * 3600)
     valore: float = Field(0, ge=-1e9, le=1e9, allow_inf_nan=False)
 
+    @model_validator(mode="after")
+    def _un_portatore(self):
+        quanti = sum(x is not None for x in (self.pg_id, self.npc_id, self.creatura_id))
+        if quanti > 1:
+            raise ValueError("Il portatore è uno solo fra pg_id, npc_id e creatura_id.")
+        if quanti == 0 and (self.scontro_id is None or self.combattente_id is None):
+            raise ValueError("Serve un portatore (pg_id, npc_id o creatura_id) oppure il combattente di uno scontro.")
+        return self
 
-def proponi_combinazioni(db: Session, scontro_id: int, stato: dict) -> list[Ticket]:
-    """Trasforma in richieste di decisione le combinazioni che il motore ha riconosciuto durante l'ultima azione
-    (`stato["combinazioni"]`, che viene svuotato). Una richiesta per applicazione, con tutte le alternative; non
-    blocca nulla: lo status è già stato applicato. Una richiesta identica ancora aperta non si ripete."""
+    def portatore(self) -> dict:
+        return {k: v for k, v in (("pg_id", self.pg_id), ("npc_id", self.npc_id), ("creatura_id", self.creatura_id))
+                if v is not None}
+
+
+def proponi_combinazioni(db: Session, scontro_id: int | None, stato: dict) -> list[Ticket]:
+    """Trasforma in richieste di decisione le combinazioni che il motore ha riconosciuto durante l'ultima applicazione
+    (`stato["combinazioni"]`, che viene svuotato): in uno scontro, oppure fuori (`scontro_id` None) quando uno status
+    arriva dal Master. Una richiesta per applicazione, con tutte le alternative; non blocca nulla: lo status è già
+    stato applicato. Una richiesta identica ancora aperta non si ripete."""
     pendenti = stato.pop("combinazioni", None) or []
     if not pendenti:
         return []
@@ -440,23 +514,30 @@ def proponi_combinazioni(db: Session, scontro_id: int, stato: dict) -> list[Tick
     aperte = [t.contenuto or {} for t in db.scalars(select(Ticket).where(
         Ticket.decisione_tipo == TIPO_DECISIONE, Ticket.status.in_(decisioni.APERTE)))]
     nome = lambda sid: definizione(tab, sid).get("nome") or f"status {sid}"  # noqa: E731
+
+    def chiave(c: dict):
+        chi = tuple(c.get(k) for k in ("pg_id", "npc_id", "creatura_id"))
+        return (chi if any(x is not None for x in chi) else (c.get("scontro_id"), c.get("combattente_id")),
+                c.get("in_arrivo_id"), c.get("alternative"))
     fatte = []
     for p in pendenti:
         alt = [{"regola_id": a["regola_id"], "presente_id": a["presente_id"], "risultato_id": a["risultato_id"]}
                for a in p["alternative"]]
-        contenuto = {"scontro_id": scontro_id, "combattente_id": p["combattente"], "in_arrivo_id": p["in_arrivo"],
+        cb = (stato.get("combattenti") or {}).get(p["combattente"]) or {}
+        dove = {"scontro_id": scontro_id, "combattente_id": p["combattente"]} if scontro_id is not None else {}
+        contenuto = {**portatore_di(cb), **dove, "in_arrivo_id": p["in_arrivo"],
                      "alternative": alt, "presente_id": alt[0]["presente_id"] if len(alt) == 1 else None,
                      "risultato_id": alt[0]["risultato_id"] if len(alt) == 1 else None}
-        chiave = lambda c: (c.get("scontro_id"), c.get("combattente_id"), c.get("in_arrivo_id"), c.get("alternative"))  # noqa: E731
         if any(chiave(c) == chiave(contenuto) for c in aperte):
             continue
-        chi = ((stato.get("combattenti") or {}).get(p["combattente"]) or {}).get("nome") or p["combattente"]
+        chi = cb.get("nome") or p["combattente"]
         righe = [f"{nome(a['presente_id'])} + {nome(p['in_arrivo'])} → {nome(a['risultato_id'])}" for a in alt]
         tk = decisioni.proponi(
             db, TIPO_DECISIONE, contenuto, autore_tipo="sistema", autore_id=master.id,
             titolo=f"Combinazione di status su {chi}: {righe[0]}" + (f" (+{len(righe) - 1})" if len(righe) > 1 else ""),
             testo=f"{chi} ha addosso status che si possono combinare:\n" + "\n".join(f"- {r}" for r in righe)
-                  + "\nAccettando, i due status si tolgono e si applica il risultato. Lo scontro intanto prosegue.")
+                  + "\nAccettando, i due status si tolgono e si applica il risultato."
+                  + (" Lo scontro intanto prosegue." if scontro_id is not None else ""))
         aperte.append(contenuto)
         fatte.append(tk)
     return fatte

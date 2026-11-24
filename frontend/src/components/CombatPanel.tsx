@@ -5,9 +5,11 @@
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Character, CombatActionType, Death } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { n, plural } from "../lib/format";
 import { resourcesFor } from "../lib/resources";
 import { DerivedRow } from "./DerivedRow";
+import { StatusAddosso } from "./StatusAddosso";
 import { UseAbility } from "./combat/UseAbility";
 
 const COMBAT_KEYS = ["iniziativa", "attacchi", "precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag"];
@@ -27,6 +29,7 @@ interface Props {
 type DeathMsg = { death: Death; from: { level: number; exp: number }; to: { level: number; exp: number }; respawn: string };
 
 export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggle }: Props) {
+  const { user } = useAuth();
   const [addOpen, setAddOpen] = useState(false);
   const [eff, setEff] = useState({ name: "", kind: "bad" as "good" | "bad", turns: "3", hpPerTurn: "", absorb: "" });
   const [deathOpen, setDeathOpen] = useState(false);
@@ -72,6 +75,7 @@ export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggl
 
   const summary = [
     `Turno ${n(c.combat.turn)}`,
+    c.status?.length ? `${n(c.status.length)} status` : "",
     effects.length ? `${n(effects.length)} ${plural(effects.length, "effetto", "effetti")}` : "",
     cds.length ? `${n(cds.length)} in ricarica` : "",
   ].filter(Boolean).join(" · ");
@@ -111,6 +115,8 @@ export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggl
             {perTurn.length > 0 && <> A fine turno: {perTurn.map((x) => `${x.short} +${n(x.turno ?? 0)}`).join(", ")}.</>}
           </p>
         </div>
+
+        <StatusAddosso c={c} busy={busy} master={user?.role === "master"} apply={apply} />
 
         <div className="stack" style={{ gap: 6 }} role="group" aria-labelledby="pg-eff-h">
           <div className="row">

@@ -3,6 +3,15 @@
 Lo stato vive nella tabella `scontri` (motore: `engine.py`); le risorse dei PG sono sincronizzate con le loro righe
 (`pg_risorsa`, app/risorse.py) in entrambe le direzioni: prima di ogni azione si leggono (il giocatore può averle
 cambiate dalla sua plancia), dopo si scrivono. Vale per ogni risorsa che il PG possiede, non per un elenco fisso.
+
+Dal passo 6b lo stesso vale per gli **status** e per le **creature** (SCHEMA.md §4.6 e §4.6b; scelta tecnica 14):
+- gli status di PG e creature stanno sul portatore (`status_istanza`, app/status_istanze.py) e restano addosso quando
+  lo scontro si chiude. Lo stato dello scontro ne tiene una copia di lavoro, perché il motore non tocca il database:
+  `pull` la rilegge dalle tabelle prima di ogni azione, `push` riporta le differenze dopo, nella stessa transazione che
+  salva lo scontro (se il blocco ottimistico dello scontro fallisce non resta scritto nulla);
+- ogni creatura che entra in uno scontro è un esemplare salvato (`creatura_istanza`, app/creature.py) di una voce del
+  bestiario, con i PV in `pg_risorsa`. Sulla plancia resta `n1`, `n2`…; il combattente porta `creatura_id`.
+Le evocazioni restano nello stato fino al passo 7.
 """
 from __future__ import annotations
 
@@ -10,7 +19,7 @@ import copy
 import random
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,10 +29,12 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import decisioni, risorse, rules, statistiche, status
+from .. import creature, decisioni, risorse, rules, statistiche, status
+from .. import status_istanze as SI
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Character, ForgeEntry, Scontro, User
+from ..catalogo import norm as catalogo_norm
+from ..models import Character, CreaturaIstanza, ForgeEntry, Scontro, User
 from ..mech_templates import CLASS_MECH
 from ..serialize import maxes_of, resources_of, rules_input
 from .characters import tidy
@@ -92,11 +103,14 @@ class StopIn(VersionIn):
 
 
 class AdjustIn(VersionIn):
-    """Correzione del Master su un combattente (vita, risorse, status rimossi, a terra/in piedi)."""
+    """Correzione del Master su un combattente (vita, risorse, status rimossi, a terra/in piedi).
+    Uno status si toglie con l'id della sua istanza (`rimuovi_istanza`); `remove_status`, con il testo mostrato, resta
+    per ciò che non è un'istanza salvata: le etichette senza meccanica e gli status delle evocazioni."""
     hp: float | None = Field(None, ge=0, le=1e9, allow_inf_nan=False)
     mp: float | None = Field(None, ge=0, le=1e9, allow_inf_nan=False)
     sp: float | None = Field(None, ge=0, le=1e9, allow_inf_nan=False)
     remove_status: str | None = Field(None, max_length=80)
+    rimuovi_istanza: int | None = None
     vivo: bool | None = None
 
 
@@ -209,8 +223,12 @@ def active_recharges(c: Character) -> dict:
     return out
 
 
-def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set | None = None) -> list[dict]:
-    """Combattenti dalle righe di creature. `taken` = id già usati (scontro in corso): si salta oltre."""
+def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set | None = None,
+                        esemplare: Callable[[str, str, int], int] | None = None) -> list[dict]:
+    """Combattenti dalle righe di creature. `taken` = id già usati (scontro in corso): si salta oltre.
+    `esemplare(specie, nome, livello)` = chi salva l'esemplare e ne ritorna l'id (`esemplari`): in uno scontro ogni
+    creatura è un esemplare salvato e il combattente ne porta l'id in `creatura_id`. Senza (simulatore, «usa
+    abilità» dalla scheda) le creature sono solo numeri e non si salva nulla."""
     out = []
     taken = set(taken or ())
     for row in rows:
@@ -222,15 +240,33 @@ def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set
             k += 1
             while f"n{k}" in taken:
                 k += 1
-            name = str(row.get("name") or "Creatura").strip()[:60]
+            specie = name = str(row.get("name") or "Creatura").strip()[:60]
             if n > 1:
                 name += f" {chr(65 + i) if i < 26 else i + 1}"
-            out.append(E.combatant(f"n{k}", name, "nemici", hp, arma=[rules.js_round(dmg * 0.8), rules.js_round(dmg * 1.2)],
-                                   stat_vals={"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5,
-                                              "iniziativa": 10 + lv / 10},
-                                   rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
-                                   taglia=str(row.get("size") or "Normale")))
+            cb = E.combatant(f"n{k}", name, "nemici", hp, arma=[rules.js_round(dmg * 0.8), rules.js_round(dmg * 1.2)],
+                             stat_vals={"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5,
+                                        "iniziativa": 10 + lv / 10},
+                             rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
+                             taglia=str(row.get("size") or "Normale"))
+            if esemplare is not None:
+                cb["creatura_id"] = esemplare(specie, name, int(lv))
+            out.append(cb)
     return out
+
+
+def esemplari(db: Session, user: User, scontro_id: int | None = None) -> tuple[Callable[[str, str, int], int], list[int]]:
+    """Per `creature_combatants`: salva un esemplare per ogni creatura che entra in uno scontro. La riga di un incontro
+    porta un nome libero: diventa una voce del bestiario in un punto solo (`creature.trova_o_crea`), che la trova per
+    nome o alias oppure la crea come abbozzo (D6). Ritorna la funzione e l'elenco degli id nati."""
+    nati: list[int] = []
+
+    def nasce(specie: str, nome: str, livello: int) -> int:
+        c = creature.trova_o_crea(db, specie, creata_da=user.id)
+        e = creature.nuovo_esemplare(db, c, nome=nome if catalogo_norm(nome) != c.voce.nome_norm else None,
+                                     livello=livello, scontro_id=scontro_id)
+        nati.append(e.id)
+        return e.id
+    return nasce, nati
 
 
 # ---------- Accesso ----------
@@ -279,7 +315,9 @@ def resource_values(cb: dict) -> dict:
 def pull(db: Session, state: dict):
     """Risorse attuali dei PG nello stato (il giocatore può averle cambiate dalla sua plancia). Aggiorna anche la
     tabella dei codici delle risorse, che il motore usa per trovare quella indicata da una meccanica, e gli status
-    del catalogo (definizioni, flag, regole di combinazione): il motore non tocca il database."""
+    del catalogo (definizioni, flag, regole di combinazione): il motore non tocca il database.
+    Passo 6b: rilegge dalle tabelle anche gli status che PG e creature hanno addosso (il Master può averne applicati
+    o tolti fuori dallo scontro, e il tempo può essere passato) e i PV degli esemplari di creatura."""
     state["codici_risorse"] = risorse.codici(db)
     state["catalogo_status"] = status.per_scontro(db)
     for cid, ch in _pcs(db, state).items():
@@ -294,9 +332,31 @@ def pull(db: Session, state: dict):
                 box[att] = min(rules.num(box.get(mx)), rules.num(r[k]))
         if cb["hp"] > 0 and not cb.get("vivo", True) and not ch.death:
             cb["vivo"] = True  # rialzato fuori dallo scontro (cura manuale)
+    for cb in state["combattenti"].values():
+        e = creature.esemplare(db, cb.get("creatura_id"))
+        if e is None:
+            continue
+        salvati = risorse.leggi_esemplare(db, e)
+        for codice, campo in E.CAMPI_SISTEMA.items():
+            v = salvati.get(state["codici_risorse"].get(codice))
+            if v is not None and min(rules.num(cb.get(f"{campo}_max")), v) != rules.num(cb.get(campo)):
+                cb[campo] = min(rules.num(cb.get(f"{campo}_max")), v)
+    SI.carica(db, state)
 
 
-def push(db: Session, state: dict):
+def push(db: Session, state: dict, utente: int | None = None):
+    """Riporta sulle tabelle ciò che l'azione ha cambiato: risorse dei PG, status di PG e creature (con le tre
+    operazioni di app/status_istanze.py; `utente` = chi ha agito), PV e «a terra» degli esemplari di creatura.
+    Scrive nello stato l'id delle istanze nuove: va chiamata prima di salvare lo stato."""
+    SI.salva(db, state, utente)
+    codici = state.get("codici_risorse") or {}
+    for cb in state["combattenti"].values():
+        e = creature.esemplare(db, cb.get("creatura_id"))
+        if e is None:
+            continue
+        risorse.scrivi_esemplare(db, e, {codici[codice]: cb.get(campo) for codice, campo in E.CAMPI_SISTEMA.items()
+                                         if codice in codici and rules.num(cb.get(f"{campo}_max")) > 0})
+        creature.segna(e, cb.get("vivo", True))
     for cid, ch in _pcs(db, state).items():
         cb = state["combattenti"].get(f"p{cid}")
         if not cb:
@@ -330,56 +390,76 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict
             **({"result": result} if result is not None else {})}
 
 
-def _commit(db: Session, s: Scontro, state: dict, before: dict | None):
+def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None):
+    """Scrive lo scontro e, nella stessa transazione, ciò che sta sui portatori. Prima i portatori (`push` scrive
+    nello stato gli id delle istanze nuove), poi lo scontro, con una sola scrittura: la sua versione avanza di uno e,
+    se nel frattempo è cambiata (blocco ottimistico), non resta scritto nulla, nemmeno sulle tabelle degli status."""
+    push(db, state, utente)
+    # Le combinazioni di status riconosciute dal motore diventano richieste di decisione (D12): non bloccano nulla
+    status.proponi_combinazioni(db, s.id, state)
     if before is not None:
         hist = list(s.history or [])
         hist.append(before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
-    # Le combinazioni di status riconosciute dal motore diventano richieste di decisione (D12): non bloccano nulla
-    status.proponi_combinazioni(db, s.id, state)
     s.state = tidy(state)
     flag_modified(s, "state")
-    push(db, state)
+
+
+def _commit(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None):
+    _salva(db, s, state, before, utente)
     db.commit()
     db.refresh(s)
 
 
 def _esegui_combinazione(db: Session, tk, c: status.ContenutoCombinazione) -> dict:
     """Esecutore della decisione `combinazione_status` (D12, D13): toglie i due status e applica il risultato sul
-    combattente, con le stesse operazioni del motore. Lavora nella transazione della decisione: se qualcosa non va
-    (scontro chiuso, status non più presenti, nessuna alternativa scelta) la richiesta resta aperta e nulla cambia."""
+    portatore, con le operazioni di base. Se il portatore è in uno scontro in corso lo fa il motore sullo stato dello
+    scontro (così compare nel registro e si annulla con «Annulla»); altrimenti si fa direttamente sul portatore, dentro
+    o fuori da qualsiasi scontro. Lavora nella transazione della decisione: se qualcosa non va (status non più
+    presenti, nessuna alternativa scelta, evocazione di uno scontro chiuso) la richiesta resta aperta e nulla cambia."""
     if c.presente_id is None or c.risultato_id is None:
         raise decisioni.DecisioneNonValida("Le combinazioni possibili sono più di una: accettala «con modifiche» "
                                            "indicando quale (presente_id e risultato_id).")
-    s = db.get(Scontro, c.scontro_id)
-    if s is None or not s.active:
+    definizione = next((d for d in status.definizioni(db) if d["id"] == c.risultato_id), None)
+    if definizione is None:
+        raise decisioni.DecisioneNonValida("Il risultato non è uno status del catalogo.")
+    durata = c.durata_s
+    if durata is None:  # la durata suggerita dello status, altrimenti un turno come la trasformazione a soglia
+        durata = definizione["durata_suggerita_s"] or rules.TURNO_SECONDI
+    chi = c.portatore()
+    s = _active(db)
+    cid = None
+    if s is not None and chi:
+        cid = next((k for k, cb in s.state["combattenti"].items() if status.portatore_di(cb) == chi), None)
+    elif s is not None and s.id == c.scontro_id and c.combattente_id in s.state["combattenti"]:
+        cid = c.combattente_id
+    if cid is None and not chi:
         raise decisioni.DecisioneNonValida("Lo scontro è chiuso: la combinazione non si può più fare, rifiuta la richiesta.")
+    if cid is None:  # fuori dagli scontri: direttamente sul portatore
+        p = SI.portatore(db, chi)
+        if p is None:
+            raise decisioni.DecisioneNonValida("Il portatore non esiste più: rifiuta la richiesta.")
+        if isinstance(p, CreaturaIstanza) and p.scontro_id is not None:  # l'esemplare di uno scontro finito
+            raise decisioni.DecisioneNonValida("Lo scontro è chiuso: la combinazione non si può più fare, rifiuta la richiesta.")
+        try:
+            SI.combina(db, p, c.presente_id, c.in_arrivo_id, c.risultato_id, durata_s=durata, valore=c.valore)
+        except SI.IstanzaNonValida as ex:
+            raise decisioni.DecisioneNonValida(str(ex)) from None
+        return {**chi, "applicato_id": c.risultato_id, "durata_s": durata}
     before = copy.deepcopy(s.state)
     state = copy.deepcopy(s.state)
     pull(db, state)
-    definizione = status.definizione(state["catalogo_status"], c.risultato_id)
-    if not definizione:
-        raise decisioni.DecisioneNonValida("Il risultato non è uno status del catalogo.")
-    turni = c.turni
-    if turni is None:  # la durata suggerita dello status, altrimenti un turno come la trasformazione a soglia
-        suggerita = next((d["durata_suggerita_s"] for d in status.definizioni(db) if d["id"] == c.risultato_id), None)
-        turni = max(1, suggerita // rules.TURNO_SECONDI) if suggerita else 1
     try:
-        E.combina(state, c.combattente_id, c.presente_id, c.in_arrivo_id, c.risultato_id, turni=turni, valore=c.valore)
+        E.combina(state, cid, c.presente_id, c.in_arrivo_id, c.risultato_id, durata_s=durata, valore=c.valore)
     except E.EngineError as ex:
         raise decisioni.DecisioneNonValida(str(ex)) from None
-    hist = list(s.history or [])
-    hist.append(before)
-    s.history = hist[-HISTORY_MAX:]
-    flag_modified(s, "history")
-    status.proponi_combinazioni(db, s.id, state)  # il risultato può a sua volta combinarsi con altro
-    s.state = tidy(state)
-    flag_modified(s, "state")
-    return {"scontro_id": s.id, "combattente_id": c.combattente_id, "applicato_id": c.risultato_id, "turni": turni}
+    _salva(db, s, state, before)  # il risultato può a sua volta combinarsi con altro: nasce un'altra richiesta
+    return {**chi, "scontro_id": s.id, "combattente_id": cid, "applicato_id": c.risultato_id, "durata_s": durata}
 
 
-decisioni.registra(status.TIPO_DECISIONE, status.ContenutoCombinazione, _esegui_combinazione)
+# versione 2 del contenuto (passo 6b): il portatore per id e la durata in secondi
+decisioni.registra(status.TIPO_DECISIONE, status.ContenutoCombinazione, _esegui_combinazione, versione=2)
 
 
 def _rng() -> random.Random:
@@ -411,6 +491,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if _active(db):
         raise HTTPException(409, "C'è già uno scontro in corso: chiudilo prima di iniziarne un altro.")
     combattenti: list[dict] = []
+    nasce, nati = esemplari(db, user)
     name = data.name.strip()
     pg_ids = list(dict.fromkeys(data.pg_ids))
     if data.tutti:
@@ -421,12 +502,13 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
             raise HTTPException(404, "Incontro non trovato.")
         if e.closed:
             raise HTTPException(409, "Incontro già chiuso.")
-        combattenti += creature_combatants((e.data or {}).get("creatures") or [], e.id)
+        combattenti += creature_combatants((e.data or {}).get("creatures") or [], e.id, esemplare=nasce)
         name = name or e.name
         if not pg_ids:
             pg_ids = [int(x) for x in (e.data or {}).get("party") or [] if str(x).isdigit()]
     if data.creature:
-        combattenti += creature_combatants([c.model_dump() for c in data.creature], "manuale", len(combattenti))
+        combattenti += creature_combatants([c.model_dump() for c in data.creature], "manuale", len(combattenti),
+                                           esemplare=nasce)
     chars = list(db.scalars(select(Character).where(Character.id.in_(pg_ids)))) if pg_ids else []
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
@@ -434,15 +516,17 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if not any(c["lato"] == "alleati" for c in combattenti):
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
     state = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
+    SI.carica(db, state)  # gli status che i PG hanno già addosso entrano nello scontro con loro (D4)
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
+    push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
                 created_at=now())
     db.add(s)
+    db.flush()  # serve l'id dello scontro
+    creature.entra_in_scontro(db, nati, s.id)
     if pendenti:
-        db.flush()  # serve l'id dello scontro
         status.proponi_combinazioni(db, s.id, {**state, "combinazioni": pendenti})
-    push(db, state)
     db.commit()
     db.refresh(s)
     return out(s, user, db)
@@ -473,7 +557,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     pull(db, state)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
                                  "forza": data.forza}, _rng(), data.tiri)
-    _commit(db, s, state, before)
+    _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 
 
@@ -499,7 +583,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     pull(db, state)
     react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli} if data.attore else None
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
-    _commit(db, s, state, before)
+    _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 
 
@@ -510,8 +594,9 @@ def stop_maintained(sid: int, data: StopIn, user: User = Depends(current_user), 
     state = copy.deepcopy(s.state)
     _owns(state, user, db, data.attore)
     before = copy.deepcopy(s.state)
+    pull(db, state)
     _engine(E.toggle_off, state, data.attore, data.abilita)
-    _commit(db, s, state, before)
+    _commit(db, s, state, before, user.id)
     return out(s, user, db)
 
 
@@ -530,7 +615,7 @@ def end_turn(sid: int, data: VersionIn, user: User = Depends(current_user), db: 
     before = copy.deepcopy(s.state)
     pull(db, state)
     res = _engine(E.next_turn, state, _rng())
-    _commit(db, s, state, before)
+    _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 
 
@@ -550,6 +635,12 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
         if v is not None:
             c[k] = min(rules.num(c.get(f"{k}_max")), v)
             parts.append(f"{k.upper()} {rules.fmt_n(c[k])}")
+    if data.rimuovi_istanza is not None:
+        via = [x for x in c.get("status") or [] if x.get("istanza") == data.rimuovi_istanza]
+        if not via:
+            raise HTTPException(404, "Status non trovato su questo combattente.")
+        c["status"] = [x for x in c["status"] if x.get("istanza") != data.rimuovi_istanza]
+        parts.append(f"rimosso {via[0]['nome']}")
     if data.remove_status:
         before_n = len(c.get("status") or [])
         c["status"] = [x for x in c.get("status") or [] if x.get("nome") != data.remove_status]
@@ -563,7 +654,7 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     if parts:
         state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master",
                                                  "t": f"Master: {c['nome']} — {', '.join(parts)}."})
-    _commit(db, s, state, before)
+    _commit(db, s, state, before, user.id)
     return out(s, user, db)
 
 
@@ -590,7 +681,7 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
             raise HTTPException(404, "Incontro non trovato.")
         rows += (e.data or {}).get("creatures") or []
     if rows:
-        new += creature_combatants(rows, data.encounter_id or "manuale", 0, taken)
+        new += creature_combatants(rows, data.encounter_id or "manuale", 0, taken, esemplare=esemplari(db, user, s.id)[0])
     for cid in dict.fromkeys(data.pg_ids):
         if f"p{cid}" in taken:
             continue
@@ -602,8 +693,10 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         raise HTTPException(422, "Niente da aggiungere.")
     before = copy.deepcopy(s.state)
     pull(db, state)
+    # chi entra porta con sé gli status che ha già addosso
+    SI.carica(db, {"combattenti": {c["id"]: c for c in new}, "catalogo_status": state["catalogo_status"]})
     _engine(E.add_combatants, state, new, _rng())
-    _commit(db, s, state, before)
+    _commit(db, s, state, before, user.id)
     return out(s, user, db)
 
 
@@ -614,13 +707,16 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     hist = list(s.history or [])
     if not hist:
         raise HTTPException(409, "Niente da annullare.")
-    state = hist.pop()
+    state = copy.deepcopy(hist.pop())
+    state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master", "t": "Master: ultima azione annullata."})
+    # Lo stato di prima torna anche sui portatori: status e PV come erano, e via gli esemplari aggiunti dopo
+    push(db, state, user.id)
+    creature.togli_estranei(db, s.id, {c["creatura_id"] for c in state["combattenti"].values()
+                                       if c.get("creatura_id") is not None})
     s.history = hist
     flag_modified(s, "history")
-    state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master", "t": "Master: ultima azione annullata."})
-    s.state = state
+    s.state = tidy(state)
     flag_modified(s, "state")
-    push(db, state)
     db.commit()
     db.refresh(s)
     return out(s, user, db)
@@ -635,11 +731,13 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     state = copy.deepcopy(s.state)
     pull(db, state)
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "round", "t": "Scontro chiuso."})
+    _salva(db, s, state, None, user.id)  # gli status restano addosso a PG e creature (D4): qui non si toglie nulla
     s.active = False
     s.closed_at = now()
     s.history = []
     flag_modified(s, "history")
-    _commit(db, s, state, None)
+    db.commit()
+    db.refresh(s)
     return out(s, user, db)
 
 

@@ -127,3 +127,62 @@ uno status esistente, un derivato, uno nuovo, oppure si toglie. **Non ne ho crea
   rimosso».
 - **Cosa cambierebbe:** l'editor potrebbe proporre «Stordito: 1 turno», «Veleno: 3 turni». È solo un suggerimento
   (D4), ma con il passo 6b sarà anche la durata di uno status applicato dal Master senza indicarla.
+
+## Passo 6b — Status fuori dagli scontri
+
+D4 e D15 hanno deciso che gli status restano addosso e scadono con il tempo. Le domande riguardano ciò che non era
+ancora mai successo, perché prima gli status sparivano alla chiusura dello scontro.
+
+### 1. Uno status che fa danno o cura a turno agisce anche fuori dagli scontri?
+
+- **Adesso:** no. Veleno, Bruciatura, Sanguinamento e Rigenerazione agiscono solo all'inizio del turno di chi li porta,
+  in uno scontro. Fuori, la durata scala e lo status scade senza fare nulla.
+- **Al tavolo così:** Kelvin esce dallo scontro con «Veleno 25, 3 turni». Il Master fa passare un minuto: il Veleno
+  sparisce e Kelvin non perde HP.
+- **Le alternative:**
+  - *agisce per il tempo trascorso*: 3 turni rimasti = 3 × 25 danni quando il tempo passa. Un veleno di un'ora
+    sarebbe 600 scatti;
+  - *agisce solo negli scontri* (com'è ora), e fuori è solo un'etichetta con una scadenza.
+
+### 2. Gli status di controllo restano dopo lo scontro?
+
+- **Adesso:** sì, come ogni altro status (D4). Chi chiude lo scontro «Stordito, 2 turni» lo è ancora; se un altro scontro
+  comincia prima che passino 12 secondi, salta il primo turno. Lo stesso per Sonno, Congelato, Silenzio, Provocato.
+- **Le alternative:**
+  - *restano* (com'è ora): il Master fa passare il tempo, o li toglie a mano, prima dello scontro successivo;
+  - *chiudere lo scontro fa passare del tempo* (quanto?) per tutti i combattenti;
+  - *alcuni status finiscono con lo scontro*: servirebbe dire quali (un'etichetta sullo status).
+
+### 3. Morte, rinascita e «Nuovo scontro» tolgono gli status addosso?
+
+- **Adesso:** no. La morte e «Nuovo scontro» svuotano gli effetti scritti a mano e le ricariche della plancia, come
+  prima; gli status addosso al PG restano.
+- **Al tavolo così:** un PG muore avvelenato, rinasce al checkpoint ed è ancora avvelenato (e ha ancora il suo Scudo).
+- **Le alternative:** la morte toglie tutti gli status; toglie solo i negativi; non toglie nulla (com'è ora).
+
+### 4. Legame e Provocato senza chi li ha creati: cosa fanno?
+
+- **Adesso:** dentro lo scontro in cui nascono funzionano come sempre. Se restano addosso e il PG entra in un altro
+  scontro, non c'è più «chi li ha creati»: il Legame non passa danno a nessuno e il Provocato non obbliga a colpire
+  nessuno. Restano visibili fino alla scadenza. Un danno a turno rimasto addosso continua a fare danno.
+- **Le alternative:**
+  - *finiscono con lo scontro* (hanno senso solo fra quei due combattenti);
+  - *ricordano chi li ha creati* quando è un PG, così valgono anche nello scontro successivo se quel PG c'è.
+
+### 5. Gli status nati da «Usa abilità» sulla scheda diventano status addosso?
+
+- **Adesso:** no. Usare un'abilità dalla plancia, fuori da uno scontro, crea «effetti» scritti sulla plancia: durano in
+  turni, scalano solo con «Fine turno», e alcuni tolgono o danno HP a ogni turno o assorbono danni. Gli status addosso
+  al PG sono un elenco separato.
+- **Al tavolo così:** sulla plancia ci sono due elenchi, «Status addosso» ed «Effetti attivi». Uno Scudo lanciato dalla
+  plancia è un effetto; uno Scudo rimasto dallo scontro è uno status.
+- **Cosa cambierebbe unendoli:** un solo elenco, e lo Scudo lanciato dalla plancia varrebbe nello scontro successivo.
+  Ma gli effetti che tolgono HP a turno o assorbono danni smetterebbero di farlo fuori dagli scontri, finché la
+  domanda 1 non dice come. È legata alla domanda 3 del passo 4.
+
+### 6. Il giocatore vede tutti gli status che ha addosso?
+
+- **Adesso:** sì, tutti, con la descrizione del catalogo e la durata rimasta. Negli scontri è già così: sulla plancia di
+  scontro ognuno vede gli status di tutti.
+- **Cosa cambierebbe:** il Master potrebbe voler dare uno status nascosto (una maledizione non ancora scoperta). Oggi
+  non c'è modo: servirebbe dire, per ogni status dato, se il giocatore lo vede.

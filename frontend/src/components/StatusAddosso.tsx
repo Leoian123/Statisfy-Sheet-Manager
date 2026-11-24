@@ -1,0 +1,168 @@
+/* Plancia di gioco · «Status addosso»: gli status che il personaggio porta, dentro e fuori dagli scontri (D4).
+   Tutti li leggono (il dettaglio sta nel tooltip); solo il Master ne dà uno scegliendolo dal catalogo, lo toglie o ne
+   cambia durata e stack. Le regole (stack che si sommano, soglie, combinazioni) le applica il server. */
+import { useState } from "react";
+import { api, errorText } from "../api/client";
+import { durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
+import type { Character } from "../api/types";
+import { n } from "../lib/format";
+import { InlineError } from "./Status";
+import { useToast } from "./Toast";
+
+const UNITA: { key: string; label: string; secondi: number }[] = [
+  { key: "t", label: "turni", secondi: 6 },
+  { key: "min", label: "minuti", secondi: 60 },
+  { key: "h", label: "ore", secondi: 3600 },
+  { key: "g", label: "giorni", secondi: 86400 },
+];
+type Durata = { quanto: string; unita: string };
+
+/** Secondi scelti nel modulo; null = perenne; undefined = non valido. */
+function secondi(d: Durata): number | null | undefined {
+  if (d.unita === "perenne") return null;
+  const s = Math.round(Number(d.quanto) * (UNITA.find((u) => u.key === d.unita)?.secondi ?? 0));
+  return Number.isFinite(s) && s > 0 ? s : undefined;
+}
+
+function tip(s: Riga): string {
+  return [
+    `${s.nome}${s.stack > 1 ? ` ×${n(s.stack)}` : ""}${s.descrizione ? ` — ${s.descrizione}` : ""}`,
+    s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
+    s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
+  ].filter(Boolean).join("\n");
+}
+
+function DurataFields({ id, d, set }: { id: string; d: Durata; set: (d: Durata) => void }) {
+  return (
+    <>
+      <div className="field pg-st-num"><label className="label" htmlFor={`${id}-q`}>Durata</label>
+        <input className="input num" id={`${id}-q`} type="number" min={1} inputMode="numeric" value={d.unita === "perenne" ? "" : d.quanto}
+          disabled={d.unita === "perenne"} onChange={(e) => set({ ...d, quanto: e.target.value })} /></div>
+      <div className="field pg-st-num"><label className="label" htmlFor={`${id}-u`}>Unità</label>
+        <select className="input" id={`${id}-u`} value={d.unita} onChange={(e) => set({ ...d, unita: e.target.value })}>
+          {UNITA.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+          <option value="perenne">perenne</option>
+        </select></div>
+    </>
+  );
+}
+
+interface Props {
+  c: Character;
+  busy: boolean;
+  master: boolean;
+  apply: (fn: () => Promise<Character>) => Promise<Character | undefined>;
+}
+
+export function StatusAddosso({ c, busy, master, apply }: Props) {
+  const toast = useToast();
+  const list = c.status ?? [];
+  const [catalogo, setCatalogo] = useState<StatusDef[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [scelto, setScelto] = useState<number | null>(null);
+  const [durata, setDurata] = useState<Durata>({ quanto: "3", unita: "t" });
+  const [valore, setValore] = useState("");
+  const [edit, setEdit] = useState<number | null>(null);
+  const [nuova, setNuova] = useState<Durata>({ quanto: "3", unita: "t" });
+  const [stack, setStack] = useState("1");
+
+  async function apri() {
+    setAddOpen(true); setError(null);
+    if (catalogo) return;
+    try {
+      const r = await statusApi.catalogo();
+      const scelte = r.status.filter((s) => !s.archiviata).sort((a, b) => a.nome.localeCompare(b.nome, "it"));
+      setCatalogo(scelte); setScelto(scelte[0]?.id ?? null);
+    } catch (e) { setError(errorText(e)); }
+  }
+
+  // ogni modifica passa dal server e poi rilegge la scheda: gli status mostrati sono sempre quelli salvati
+  const fai = (op: () => Promise<unknown>) => apply(async () => { await op(); return api.character(c.id); });
+
+  async function applica() {
+    const s = secondi(durata);
+    if (scelto == null || s === undefined) return;
+    const v = Number(valore);
+    let esito: Awaited<ReturnType<typeof statusApi.applica>> | undefined;
+    const out = await fai(async () => {
+      esito = await statusApi.applica("pg", c.id, { status: scelto, ...(s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}) });
+    });
+    if (!out) return;
+    setAddOpen(false); setValore("");
+    if (esito?.richieste?.length) toast("SISTEMA", ["Combinazione di status possibile: trovi la richiesta fra le Decisioni."], { gold: true });
+  }
+
+  function modifica(s: Riga) {
+    setEdit(edit === s.id ? null : s.id);
+    setStack(String(s.stack));
+    setNuova(s.durata_s == null ? { quanto: "3", unita: "perenne" } : { quanto: String(s.turni), unita: "t" });
+  }
+
+  async function salva(s: Riga) {
+    const sec = secondi(nuova);
+    const st = Math.floor(Number(stack));
+    if (sec === undefined || !(st >= 1)) return;
+    const out = await fai(() => statusApi.modifica(s.id, { ...(sec == null ? { perenne: true } : { durata_s: sec }), stack: st }));
+    if (out) setEdit(null);
+  }
+
+  const def = catalogo?.find((s) => s.id === scelto) ?? null;
+
+  return (
+    <div className="stack" style={{ gap: 6 }} role="group" aria-labelledby="pg-st-h">
+      <div className="row">
+        <span className="label" id="pg-st-h" title="Gli status restano addosso anche fuori dagli scontri e scalano quando passa il tempo">Status addosso</span>
+        <span className="spacer" />
+        {master && !addOpen && <button type="button" className="btn ghost tv-mini" onClick={apri}>+ Applica status</button>}
+      </div>
+      {list.length ? (
+        <ul className="lu-list pg-list pg-st-list scroll-y">{list.map((s) => (
+          <li key={s.id} title={tip(s)}>
+            <span className={`chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.nome}{s.stack > 1 ? ` ×${n(s.stack)}` : ""}</span>
+            <span className="small pg-list-txt">{s.descrizione}</span>
+            <span className="lu-turns">{s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}</span>
+            {master && (
+              <>
+                <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica ${s.nome}`} aria-expanded={edit === s.id}
+                  title="Cambia durata e stack" onClick={() => modifica(s)}>✎</button>
+                <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${s.nome}`}
+                  onClick={() => fai(() => statusApi.rimuovi(s.id))}>✕</button>
+              </>
+            )}
+            {master && edit === s.id && (
+              <div className="lu-form pg-st-form anim-in">
+                <DurataFields id={`pg-st-e${s.id}`} d={nuova} set={setNuova} />
+                <div className="field pg-st-num"><label className="label" htmlFor={`pg-st-e${s.id}-s`}>Stack</label>
+                  <input className="input num" id={`pg-st-e${s.id}-s`} type="number" min={1} max={99} inputMode="numeric" value={stack} onChange={(e) => setStack(e.target.value)} /></div>
+                <div className="row">
+                  <button type="button" className="btn primary" disabled={busy || secondi(nuova) === undefined} onClick={() => salva(s)}>Salva</button>
+                  <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Annulla</button>
+                </div>
+              </div>
+            )}
+          </li>
+        ))}</ul>
+      ) : <p className="small muted">Nessuno status addosso.</p>}
+      {error && <InlineError message={error} />}
+      {master && addOpen && !error && (
+        !catalogo ? <p className="small muted">Caricamento del catalogo…</p> : (
+          <div className="lu-form pg-st-form anim-in">
+            <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-def">Status del catalogo</label>
+              <select className="input" id="pg-st-def" value={scelto ?? ""} title={def?.descrizione ?? undefined}
+                onChange={(e) => setScelto(Number(e.target.value))}>
+                {catalogo.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.polarita === "buono" ? " (+)" : " (−)"}</option>)}
+              </select></div>
+            <DurataFields id="pg-st-a" d={durata} set={setDurata} />
+            <div className="field pg-st-num"><label className="label" htmlFor="pg-st-v" title="Quanto è forte: danni a turno, percentuale, danni assorbiti… secondo lo status">Intensità</label>
+              <input className="input num" id="pg-st-v" type="number" inputMode="decimal" placeholder="0" value={valore} onChange={(e) => setValore(e.target.value)} /></div>
+            <div className="row">
+              <button type="button" className="btn primary" disabled={busy || scelto == null || secondi(durata) === undefined} onClick={applica}>Applica</button>
+              <button type="button" className="btn ghost" onClick={() => setAddOpen(false)}>Annulla</button>
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}

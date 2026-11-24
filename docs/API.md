@@ -153,7 +153,10 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 
 ## Personaggi
 - `GET /api/characters` → `CharacterSummary[]` (player: solo i propri)
-- `GET /api/characters/{id}` → `Character`
+- `GET /api/characters/{id}` → `Character`. Passo 6b: `status` = gli status che il PG ha addosso, dentro e fuori dagli
+  scontri: `[{id, status_id, nome, descrizione, polarita, durata_s, turni, stack, valore, chiave, origine_voce_id,
+  applicata_at}]`. `durata_s` = secondi rimanenti (`null` = perenne); `turni` = la stessa durata in turni di scontro
+  (secondi / 6 per eccesso, 0 = perenne). Solo il Master li cambia (vedi «Status addosso ai portatori»).
 - `POST /api/characters` — creazione guidata → `Character` (201)
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
@@ -224,6 +227,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   risorsa posseduta che ha una regola di rigenerazione in quel contesto recupera, mai oltre il massimo (oggi MP +15% e
   SP +25% del massimo, KI +VIT/30 arrotondato; gli HP non hanno una regola). Poi applica `hpPerTurn`, decrementa turni di
   effetti e cooldown e rimuove quelli a 0, `turn`+1. Riga nel registro: «Fine turno: MP +137, SP +840.».
+  È tempo che passa (D15): anche gli status addosso al PG (`Character.status`) perdono 6 secondi e a zero scadono
+  («Status terminati: Veleno.»). Gli effetti scritti a mano (`combat.effects`) restano quelli di prima, in turni.
 - `POST /api/characters/{id}/combat/effects` `{name, kind, turns, text?, hpPerTurn?, absorb?}`
 - `DELETE /api/characters/{id}/combat/effects/{index}?name=` — `name` facoltativo: il nome dell'effetto che il client vede in quella posizione; se non corrisponde (lista cambiata in un'altra sessione) → 409 e nessuna rimozione
 - `POST /api/characters/{id}/combat/reset` — turno 1, effetti/cooldown/log svuotati.
@@ -232,15 +237,18 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 ## Il tempo fuori dagli scontri (`/api/tempo`, solo master)
 Il tempo si misura in secondi e passa in un solo modo (D15): a fine turno negli scontri e sulla scheda, oppure quando il
 Master lo fa passare da qui, scegliendo chi, per quanto e facendo cosa. Le regole di rigenerazione stanno nei dati di ogni
-risorsa, una per contesto: senza una regola per il contesto scelto la risorsa non si rigenera.
+risorsa, una per contesto: senza una regola per il contesto scelto la risorsa non si rigenera. Le durate degli status
+addosso ai PG scalano comunque, in qualsiasi contesto, e a zero lo status scade; i perenni restano.
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
   turno_secondi: 6}`. I contesti sono voci aperte del catalogo (oggi Combattimento, Fuori combattimento, Meditazione);
   `turno_scontro` segna quello usato a fine turno.
 - `POST /api/tempo/avanza` `{char_ids: int[] (1–200), secondi: int (1–31.622.400), contesto_id: int}` →
-  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes}]}`.
+  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti}]}`.
+  `scaduti` = i nomi degli status terminati.
   Ogni regola scatta una volta ogni `ogni_secondi` interi trascorsi (59 s con una regola al minuto = niente; 150 s = 2 volte);
   ogni scatto è arrotondato all'intero, il resto dei secondi non si accumula. Mai oltre il massimo. Chi recupera qualcosa
-  riceve una riga nel registro del combattimento («Passano 1 h (Fuori combattimento): HP +1.140.»).
+  o perde uno status riceve una riga nel registro del combattimento («Passano 1 h (Fuori combattimento): HP +1.140,
+  status terminati: Veleno.»).
   404 se un PG o il contesto non esiste (o è archiviato), 422 per durata o corpo non validi, 403 per i giocatori.
 
 ## Master
@@ -555,7 +563,9 @@ Solo Master (`/api/admin`, 403 altrimenti):
     se un nemico può reagire la risposta ha `result.esito = "reazione"` e una finestra in `state.in_attesa`.
   - `POST /{id}/reazione` `{version, finestra, attore?, abilita?, bersagli?}` (senza attore = nessuna reazione).
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
-    remove_status, vivo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
+    rimuovi_istanza, remove_status, vivo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
+    `rimuovi_istanza` = l'id (`istanza`) dello status da togliere, 404 se quel combattente non lo ha; `remove_status`
+    (il testo mostrato) resta per ciò che non è salvato: etichette senza meccanica e status delle evocazioni.
   - Il giocatore agisce solo con i propri PG (e le loro evocazioni), nel proprio turno o in una finestra di
     reazione; `forza` solo il Master. `version` diversa → 409. Le risorse dei PG si sincronizzano con la scheda.
   - Combattente: `hp/hp_max`, `mp/mp_max`, `sp/sp_max` e `risorse: {"<id>": {id, codice, nome, colore, campo, att?, max?, regen}}`,
@@ -563,10 +573,22 @@ Solo Master (`/api/admin`, 403 altrimenti):
     combattente; per le altre (es. KI) in `att` e `max`. `regen` = `{ogni, quanto}` a fine turno, o `null`. Creature ed
     evocazioni non hanno `risorse`. A fine turno ogni combattente che possiede una risorsa con `regen` la recupera (D29).
     `state.codici_risorse` = `{CODICE: id}`, con cui il motore trova la risorsa indicata da un costo.
-  - Status addosso a un combattente: `{nome, polarita, stack, turni, valore, stat, fonte, mod, dispellabile, negativo, status_id}`.
+  - Status addosso a un combattente: `{nome, polarita, stack, turni, durata_s, valore, stat, fonte, mod, dispellabile,
+    negativo, status_id, istanza?, origine?}`.
     `status_id` = id della definizione nel catalogo (`null` = etichetta senza meccanica); `nome` è solo ciò che si mostra
     («Veleno», «Forma: Lupo»); `mod` = i modificatori della definizione, ereditati compresi. Il catalogo usato dal motore
-    non è nella risposta.
+    non è nella risposta. `durata_s` = secondi rimanenti (`null` = finché non viene rimosso); `turni` = la stessa durata
+    in turni (÷ 6). A fine turno di chi lo porta lo status perde 6 secondi.
+  - **Passo 6b — status e creature salvati.** Gli status di PG e creature stanno sul portatore e restano addosso alla
+    chiusura dello scontro: `istanza` = id della riga salvata (assente per etichette ed evocazioni); `origine` = la voce
+    del catalogo che l'ha causato, se c'è (oggi: il Gelo per il Congelato nato dalla soglia). Lo stato dello scontro ne
+    tiene una copia: prima di ogni azione la rilegge (uno status dato o tolto dal Master fuori dallo scontro, o scaduto
+    per il tempo passato, compare alla prossima azione), dopo riporta le differenze. Chi entra in uno scontro porta con
+    sé gli status che ha addosso; uno status arrivato da fuori ha `fonte: ""`.
+    Ogni creatura è un esemplare salvato di una voce del bestiario: il combattente resta `n1`, `n2`… e porta
+    `creatura_id` (l'id dell'esemplare). Il nome della riga (`name`) diventa la voce: trovata per nome o alias, oppure
+    creata come abbozzo. I PV dell'esemplare si salvano a ogni azione. «Annulla» riporta anche le righe salvate a
+    com'erano. Le evocazioni non hanno `creatura_id`: restano nello stato.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
@@ -579,20 +601,48 @@ creare o modificare uno status: arrivano con gli editor del catalogo.
   status oppure il suo nome. L'ordine dei primi due non conta (si salva con `a < b`); vale anche per i derivati dei due.
   422 se uno non è nel catalogo, se i due sono lo stesso status, se la regola esiste già.
 - `DELETE /api/status/combinazioni/{id}` → stessa risposta di `GET`; 404 se non esiste. Le richieste già aperte restano.
-- **Richiesta `combinazione_status`** (D12): quando in uno scontro si applica uno status che, con uno già addosso allo stesso
-  combattente, corrisponde a una o più regole, lo status si applica comunque, nel registro compare «combinazione possibile…
-  (richiesta al Master)» e si apre **una** richiesta di decisione (`autore_tipo: "sistema"`) con
-  `contenuto = {scontro_id, combattente_id, in_arrivo_id, alternative: [{regola_id, presente_id, risultato_id}],
-  presente_id, risultato_id, turni, valore}`. `presente_id` e `risultato_id` sono la combinazione scelta: già compilati se
-  l'alternativa è una sola, `null` se sono più di una. Una richiesta identica ancora aperta non si ripete. Non nasce in
-  anteprima né fuori dagli scontri.
-  - `POST /api/tickets/{id}/decisione` `{esito: "accettata"}` toglie i due status e applica il risultato per `turni` (se
-    `null`: la durata suggerita del risultato, altrimenti 1; 0 = finché non viene rimosso) con intensità `valore`. Lo stato
-    di prima va nella cronologia dello scontro («Annulla»). `esito.risultato = {scontro_id, combattente_id, applicato_id, turni}`.
+- **Richiesta `combinazione_status`** (D12): quando a qualcuno si applica uno status che, con uno che ha già addosso,
+  corrisponde a una o più regole, lo status si applica comunque, nel registro compare «combinazione possibile…
+  (richiesta al Master)» e si apre **una** richiesta di decisione (`autore_tipo: "sistema"`). Succede in uno scontro e,
+  dal passo 6b, anche fuori, quando il Master dà uno status (vedi sotto). Contenuto (versione 2):
+  `contenuto = {pg_id, npc_id, creatura_id, scontro_id, combattente_id, in_arrivo_id, alternative: [{regola_id,
+  presente_id, risultato_id}], presente_id, risultato_id, durata_s, valore}`. Il portatore è uno solo fra `pg_id`,
+  `npc_id` e `creatura_id` (l'esemplare); `scontro_id` e `combattente_id` dicono in quale scontro è nata (`null` fuori
+  dagli scontri) e sono l'unico riferimento per un'evocazione. `presente_id` e `risultato_id` sono la combinazione
+  scelta: già compilati se l'alternativa è una sola, `null` se sono più di una. Una richiesta identica ancora aperta non
+  si ripete. Non nasce in anteprima.
+  - `POST /api/tickets/{id}/decisione` `{esito: "accettata"}` toglie i due status e applica il risultato per `durata_s`
+    secondi (se `null`: la durata suggerita del risultato, altrimenti un turno = 6; 0 = finché non viene rimosso) con
+    intensità `valore`. Se il portatore è in uno scontro in corso lo fa lo scontro (lo stato di prima va nella cronologia,
+    «Annulla») ed `esito.risultato = {pg_id | creatura_id, scontro_id, combattente_id, applicato_id, durata_s}`; altrimenti
+    si fa direttamente sul portatore ed `esito.risultato = {pg_id | npc_id | creatura_id, applicato_id, durata_s}`.
   - Con più alternative serve `accettata_modificata` con `presente_id` e `risultato_id` indicati; allo stesso modo il
-    Master può cambiare risultato, `turni` e `valore`.
-  - 422, e la richiesta resta aperta, se lo scontro è chiuso, il combattente è a terra o non ha più addosso i due status,
-    o il risultato non è nel catalogo. `rifiutata` non cambia nulla.
+    Master può cambiare risultato, `durata_s` e `valore`.
+  - 422, e la richiesta resta aperta, se il portatore non ha più addosso i due status, se è a terra in uno scontro, se
+    non esiste più, se è un'evocazione o la creatura di uno scontro chiuso, o se il risultato non è nel catalogo. Per un
+    PG la richiesta si può accettare anche dopo la chiusura dello scontro. `rifiutata` non cambia nulla.
+
+### Status addosso ai portatori (passo 6b; D4, D15)
+Il Master dà, toglie e modifica uno status su qualsiasi portatore, in qualunque momento, dentro o fuori da uno scontro.
+`tipo` = `pg` | `npc` | `creatura` (l'id è quello del PG, del PNG o dell'esemplare di creatura). Sono le sole tre
+operazioni che scrivono gli status (applica, rimuovi, modifica). Se il portatore è in uno scontro in corso, lo scontro
+vede il cambiamento alla sua prossima azione.
+- `GET /api/status/portatori/{tipo}/{id}` → `{portatore: {pg_id | npc_id | creatura_id, nome}, status: [...],
+  turno_secondi: 6}`, con gli status nella forma di `Character.status`. 404 se il portatore non esiste.
+- `POST /api/status/portatori/{tipo}/{id}` `{status, durata_s?, perenne?, stack?, valore?, chiave?}` → 201, la risposta di
+  `GET` più `registro` (cosa è successo, riga per riga) e `richieste` (id delle richieste di combinazione aperte).
+  `status` = id o nome di uno status del catalogo (un nome che non c'è → 422: niente status liberi). Durata: `durata_s`
+  in secondi (1–31.622.400) oppure `perenne: true`; senza nessuno dei due vale la durata suggerita dello status e, se
+  non ne ha, resta finché non viene rimosso. `stack` 1–99, `valore` = intensità, `chiave` = a cosa si riferisce (il tipo
+  di danno di una resistenza, la statistica di una modifica).
+  Valgono le regole di uno scontro: se lo ha già, gli stack si sommano (fino al massimo dello status) e resta la durata
+  più lunga; gli scudi si sommano; alla soglia lo status diventa quello successivo (3 Gelo → Congelato per 6 secondi);
+  chi è rivelato non diventa invisibile (lo dice `registro`, e non si applica nulla). Su un PG ogni riga di `registro`
+  va anche nel registro del combattimento.
+- `PATCH /api/status/istanze/{id}` `{durata_s?, perenne?, stack?, valore?}` → la risposta di `GET`. Cambia solo i campi
+  indicati: `durata_s` allunga o accorcia, `perenne: true` toglie la scadenza. 422 senza nessun campo o con valori fuori
+  intervallo, 404 se l'istanza non esiste.
+- `DELETE /api/status/istanze/{id}` → la risposta di `GET`; 404 se non esiste.
 
 ## Servizio e produzione
 

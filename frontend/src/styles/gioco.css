@@ -79,6 +79,12 @@ button.pg-disclose:hover .pg-caret { color: var(--fg); }
 .pg-list li { flex-wrap: nowrap; }
 .pg-list-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-list .chip { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+/* Status addosso: righe compatte (dettaglio nel tooltip); il modulo di modifica va a capo sotto la riga */
+.pg-st-list.scroll-y { --scroll-max: 200px; }
+.pg-st-list li { flex-wrap: wrap; }
+.pg-st-list .pg-list-txt { flex: 1 1 0; }
+.pg-st-form { flex: 1 1 100%; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.pg-st-form .pg-st-chi { grid-column: 1 / -1; }
 .pg-cs summary { cursor: pointer; padding: 2px 0; }
 .pg-cs[open] summary { margin-bottom: 6px; }
 

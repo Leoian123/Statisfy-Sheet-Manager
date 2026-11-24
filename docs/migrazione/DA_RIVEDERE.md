@@ -130,3 +130,60 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
 13. **Il DB reale non è ancora stato migrato da nessun passo** (è senza revisione): la prima volta che il server
     parte applica le revisioni dalla 0001 alla 0008 in una sola transazione, con la copia datata. L'ho provato su
     una copia: «Tutto a posto».
+
+## Passo 6b — Status addosso, durate, creature
+
+1. **Differenze visibili, tutte decise** (SCHEMA §12, punti 4–6). L'elenco completo è in [PASSO6B.md](PASSO6B.md),
+   «Cosa cambia al tavolo»:
+   - gli status restano addosso a PG e creature dopo la chiusura dello scontro, ed entrano nello scontro successivo;
+   - il tempo fatto passare dal Master e la «Fine turno» della plancia fanno scalare gli status addosso a un PG;
+   - il Master dà, toglie e modifica uno status in qualunque momento (sezione «Status addosso» della plancia);
+   - le combinazioni nascono anche fuori dagli scontri, e per un PG si accettano anche a scontro chiuso;
+   - uno status dato o tolto dal Master a scontro aperto compare nello scontro alla prossima azione.
+   Dentro un singolo scontro numeri e registro sono identici (verificato sui dati reali: 0 differenze).
+2. **Differenze nelle risposte del programma**, tutte in aggiunta:
+   - scheda del PG: elenco nuovo `status`;
+   - stato dello scontro: su ogni status `durata_s`, `istanza` (l'id della riga salvata) e, se c'è, `origine`; sui
+     combattenti-creatura `creatura_id`;
+   - «Il tempo passa»: per ogni PG l'elenco `scaduti`, e la riga del registro nomina gli status terminati;
+   - correzione del Master nello scontro: campo nuovo `rimuovi_istanza` (quello vecchio resta);
+   - **richiesta di combinazione: il contenuto è cambiato** (scelta tecnica 115). Al posto di `turni` c'è `durata_s`, e
+     compaiono `pg_id`, `npc_id`, `creatura_id`. Nei dati reali non c'è nessuna richiesta di questo tipo.
+3. **Lo scontro tiene una copia degli status, non solo gli id (scelta tecnica 101).** SCHEMA §4.6 dice «lo stato dello
+   scontro conserva solo gli id delle istanze»; §4.6b dice «lo scontro continua a lavorare sullo stato… con la stessa
+   sincronizzazione che oggi esiste per i PG». Ho seguito la seconda.
+   - Perché: il motore non tocca il database, anteprima e «Annulla» lavorano su copie dello stato, e lo scontro chiuso
+     deve restare un'istantanea leggibile.
+   - Conseguenza: fra un'azione e l'altra la plancia mostra la copia. Uno status cambiato fuori dallo scontro si vede
+     alla prossima azione, non subito.
+4. **Tre campi in più rispetto allo schema approvato (scelta tecnica 103)** su `status_istanza`: `etichetta`, `chiave`,
+   `polarita`. SCHEMA.md non è stato modificato: se approvi, va aggiornato lì.
+   - `statistica_id`, previsto dallo schema per «Modifica», resta vuoto: le modifiche di oggi riguardano precisione,
+     evasione e simili, che non sono statistiche del catalogo. Si decide al passo 8, con i modificatori.
+5. **Chi ha causato uno status non si salva (scelta tecnica 104).** Dentro lo scontro in cui nasce tutto funziona come
+   prima. In uno scontro successivo lo status non ha più un autore: domanda n. 4.
+6. **Gli esemplari delle creature restano salvati dopo lo scontro**, con PV e status, e nessuno li toglie.
+   - Non danno fastidio, ma si accumulano: 2 per ogni scontro con due lupi.
+   - Da decidere con il bestiario: tenerli come storico, o toglierli alla chiusura dello scontro.
+7. **La voce del bestiario nasce dal nome, all'avvio dello scontro (scelta tecnica 110).** SCHEMA §4.6b prevede che la
+   Forgia degli incontri scelga o crei la voce.
+   - Oggi la riga dell'incontro tiene ancora il nome: «Lupo» e «lupo» trovano la stessa voce, «Lupi» ne crea un'altra.
+   - Si rimedia con un alias, ma non c'è ancora una schermata per il bestiario.
+   - Livello e rarità della riga vanno all'esemplare; quelli della voce restano vuoti.
+8. **«Usa abilità» dalla scheda non è cambiato**: gli status diventano ancora «effetti» della plancia, e gli status
+   addosso al PG non entrano nel calcolo. Il passo 6a lo annunciava per il 6b (scelta tecnica 97).
+   - Perché: gli effetti della plancia hanno regole loro (HP a turno, assorbimento) che gli status fuori dagli scontri
+     non hanno. Sostituirli cambierebbe ciò che succede al tavolo: domanda n. 5.
+9. **La «Fine turno» della plancia a scontro aperto** fa scalare gli status del PG di 6 secondi in più, oltre alla fine
+   turno dello scontro. Succedeva già per la rigenerazione: sono due strumenti da non usare insieme.
+10. **Solo i PG nella schermata.** Le rotte valgono anche per PNG ed esemplari di creature; la sezione «Status addosso»
+    c'è solo sulla plancia dei PG. In uno scontro il Master toglie uno status a chiunque, come prima.
+11. **«Il tempo passa» vale solo per i PG**, come al passo 4. Per le creature il tempo passa solo nello scontro.
+12. **Durata predefinita (scelta tecnica 108).** Senza una durata vale quella suggerita dallo status e, se manca, lo
+    status è perenne. Oggi nessuno status ne ha una (domanda n. 4 del passo 6a).
+13. **Gli scontri vanno chiusi prima di applicare la revisione** (D4). Uno scontro lasciato aperto funziona ancora, ma i
+    suoi status diventano righe salvate solo alla prima azione. Nel DB reale non ci sono scontri aperti.
+14. **«Mantenuto: stop» ora rilegge risorse e status** prima di agire, come ogni altra azione dello scontro. Prima era
+    l'unica che non lo faceva.
+15. **Il DB reale non è ancora stato migrato da nessun passo**: al primo avvio applica le revisioni dalla 0001 alla 0009
+    in una sola transazione, con la copia datata. Provato su una copia: «Tutto a posto».

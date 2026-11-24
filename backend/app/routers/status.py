@@ -1,21 +1,30 @@
-"""Catalogo degli status e regole di combinazione (passo 6a; D4, D12). Solo Master.
+"""Catalogo degli status, regole di combinazione (passo 6a; D4, D12) e status addosso ai portatori (passo 6b; D4,
+D15). Solo Master.
 
 Gli status si leggono; le regole di combinazione si creano e si tolgono. Una regola non applica nulla: quando in uno
 scontro un combattente si trova addosso i due status, il sistema apre una richiesta di decisione
 (`combinazione_status`) che il Master chiude da `POST /api/tickets/{id}/decisione`.
 L'editor per creare e modificare gli status arriva con gli editor del catalogo: fino ad allora valgono quelli di
 partenza.
+
+Il Master può dare, togliere e modificare uno status su qualsiasi portatore (PG, PNG, esemplare di creatura), in
+qualunque momento, dentro o fuori da uno scontro: `/portatori/{tipo}/{id}` e `/istanze/{id}`. Lo status si sceglie dal
+catalogo. Sono le tre operazioni di app/status_istanze.py; se il portatore è in uno scontro in corso, lo scontro le
+vede alla sua prossima azione.
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import status
+from .. import rules, status
+from .. import status_istanze as SI
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import User
+from ..models import Character, User
 
 router = APIRouter(prefix="/api/status", tags=["status"], dependencies=[Depends(require_master)])
 
@@ -70,3 +79,124 @@ def elimina_combinazione(regola_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Regola di combinazione non trovata.")
     db.commit()
     return _catalogo(db)
+
+
+# ---------------------------------------------------------------- status addosso ai portatori (passo 6b)
+
+Tipo = Literal["pg", "npc", "creatura"]
+
+
+class ApplicaIn(BaseModel):
+    """`status` = id oppure nome dello status del catalogo. Durata: `durata_s` in secondi, oppure `perenne`; senza
+    nessuno dei due vale la durata suggerita dello status e, se non ne ha, resta finché non viene rimosso."""
+    model_config = ConfigDict(extra="forbid")
+    status: int | str
+    durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
+    perenne: bool = False
+    stack: int = Field(1, ge=1, le=SI.STACK_MAX)
+    valore: float = Field(0, ge=-1e9, le=1e9, allow_inf_nan=False)
+    chiave: str = Field("", max_length=40)
+
+
+class ModificaIn(BaseModel):
+    """Solo i campi indicati cambiano. `perenne` toglie la scadenza; `durata_s` la imposta (allunga o accorcia)."""
+    model_config = ConfigDict(extra="forbid")
+    durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
+    perenne: bool = False
+    stack: int | None = Field(None, ge=1, le=SI.STACK_MAX)
+    valore: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+
+
+def _portatore(db: Session, tipo: str, pid: int):
+    p = db.get(SI.TIPI[tipo], pid)
+    if p is None:
+        raise HTTPException(404, "Portatore non trovato.")
+    return p
+
+
+def _addosso(db: Session, p) -> dict:
+    return {"portatore": {**SI.chiave_di(p), "nome": SI.nome_di(p)}, "status": SI.di(db, p),
+            "turno_secondi": rules.TURNO_SECONDI}
+
+
+def _annota(p, righe: list[str]) -> None:
+    """Su un PG ciò che il Master fa agli status va nel registro del combattimento, come ogni altra cosa che gli
+    succede."""
+    if isinstance(p, Character) and righe:
+        combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **(p.combat or {})}
+        for r in righe:
+            rules.add_log(combat, r[:200])
+        p.combat = combat
+
+
+@router.get("/portatori/{tipo}/{pid}")
+def addosso(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
+    """Gli status che il portatore ha addosso adesso."""
+    return _addosso(db, _portatore(db, tipo, pid))
+
+
+@router.post("/portatori/{tipo}/{pid}", status_code=201)
+def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Dà uno status del catalogo al portatore (D4). Se una regola di combinazione corrisponde, lo status si applica
+    comunque e nasce una richiesta `combinazione_status` (D12): `richieste` ne elenca gli id."""
+    p = _portatore(db, tipo, pid)
+    if data.perenne and data.durata_s is not None:
+        raise HTTPException(422, "Indica la durata oppure «perenne», non entrambi.")
+    durata = data.durata_s
+    if durata is None and not data.perenne:
+        sid = status.id_di(db, data.status)
+        durata = next((d["durata_suggerita_s"] for d in status.definizioni(db) if d["id"] == sid), None)
+    try:
+        esito = SI.applica_con_regole(db, p, data.status, durata_s=durata, stack=data.stack, valore=data.valore,
+                                      chiave=data.chiave, applicata_da=user.id)
+    except SI.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    _annota(p, [f"Master: {r}" for r in esito["registro"]])
+    db.commit()
+    return {**_addosso(db, p), "registro": esito["registro"], "richieste": esito["richieste"]}
+
+
+def _istanza(db: Session, iid: int):
+    r = SI.istanza(db, iid)
+    p = SI.portatore_di(db, r) if r is not None else None
+    if r is None or p is None:
+        raise HTTPException(404, "Status non trovato.")
+    return r, p
+
+
+@router.patch("/istanze/{iid}")
+def modifica(iid: int, data: ModificaIn, db: Session = Depends(get_db)):
+    """Allunga, accorcia o rende perenne uno status addosso a qualcuno, o ne cambia stack e intensità (D4)."""
+    r, p = _istanza(db, iid)
+    if data.perenne and data.durata_s is not None:
+        raise HTTPException(422, "Indica la durata oppure «perenne», non entrambi.")
+    campi: dict = {}
+    if data.perenne:
+        campi["durata_s"] = None
+    elif data.durata_s is not None:
+        campi["durata_s"] = data.durata_s
+    if data.stack is not None:
+        campi["stack"] = data.stack
+    if data.valore is not None:
+        campi["valore"] = data.valore
+    if not campi:
+        raise HTTPException(422, "Niente da modificare.")
+    nome = next(x["nome"] for x in SI.di(db, p) if x["id"] == r.id)
+    try:
+        SI.modifica(db, r, **campi)
+    except SI.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    _annota(p, [f"Master: {nome} modificato."])
+    db.commit()
+    return _addosso(db, p)
+
+
+@router.delete("/istanze/{iid}")
+def rimuovi(iid: int, db: Session = Depends(get_db)):
+    """Toglie uno status da chi lo porta (D4)."""
+    r, p = _istanza(db, iid)
+    nome = next(x["nome"] for x in SI.di(db, p) if x["id"] == r.id)
+    SI.rimuovi(db, r)
+    _annota(p, [f"Master: {nome} rimosso."])
+    db.commit()
+    return _addosso(db, p)

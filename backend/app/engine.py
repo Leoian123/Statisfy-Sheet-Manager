@@ -7,11 +7,16 @@ Funzioni pure su dict, nessun accesso al DB. Lo stato (`state`) è quello salvat
   di derivazione, nomi → id, status di base, regole di combinazione), combinazioni[] (le combinazioni riconosciute
   durante l'ultima azione, che chi salva lo scontro trasforma in richieste di decisione, D12)
 
-Status: un'istanza su un combattente è {nome, polarita, stack, turni, valore, stat, fonte, mod, dispellabile,
-negativo, status_id}. `status_id` è la definizione del catalogo (None = etichetta senza meccanica, non nel catalogo);
-`nome` è solo ciò che si mostra; `mod` sono i modificatori della definizione, ereditati compresi. Il motore non guarda
-mai il nome: il nome scritto in una meccanica diventa un id in `status.risolvi`, e i comportamenti sono flag.
-`turni` 0 = finché non viene rimosso; `valore` = intensità decisa da chi lo applica.
+Status: un'istanza su un combattente è {nome, polarita, stack, turni, durata_s, valore, stat, fonte, mod,
+dispellabile, negativo, status_id, istanza?, origine?}. `status_id` è la definizione del catalogo (None = etichetta
+senza meccanica, non nel catalogo); `nome` è solo ciò che si mostra; `mod` sono i modificatori della definizione,
+ereditati compresi. Il motore non guarda mai il nome: il nome scritto in una meccanica diventa un id in
+`status.risolvi`, e i comportamenti sono flag. `valore` = intensità decisa da chi lo applica.
+La durata è `durata_s`, in secondi (D15; None = finché non viene rimosso); `turni` è ciò che si mostra (secondi / 6) e
+scala solo in `status.passa`, la stessa funzione che `avanza_tempo` usa fuori dagli scontri.
+Le istanze di PG e creature sono salvate sul portatore (`status_istanza`, app/status_istanze.py): qui c'è la copia di
+lavoro, riletta dalle tabelle prima di ogni azione e riscritta dopo; `istanza` è l'id della riga. Le etichette senza
+meccanica e gli status delle evocazioni vivono solo nello stato.
 
 Combattente: id, nome, rif ("pg:3", "creatura:0:1", "evocazione:e7"), lato ("alleati"|"nemici"), hp/hp_max,
 mp/mp_max, sp/sp_max, risorse{"<id>": {id, codice, nome, colore, campo, att, max, regen}} (le risorse che possiede,
@@ -244,7 +249,7 @@ def risorsa_togli(s: dict, c: dict, codice: str, quanto: float) -> None:
         r[0][r[1]] = max(0.0, num(r[0].get(r[1])) - quanto)
 
 
-def rigenera(c: dict, secondi: int) -> None:
+def rigenera(c: dict, secondi: int) -> list[str]:
     """Reazione al tempo «rigenerazione» (D15, D29): ogni risorsa che il combattente possiede e che ha una regola per
     il turno di scontro recupera quanto dice la regola, mai oltre il massimo. Vale per PG, PNG e creature. Le regole
     sono quelle dei dati (calcolate da app/risorse.per_scontro), con lo stesso calcolo usato fuori dagli scontri."""
@@ -254,10 +259,20 @@ def rigenera(c: dict, secondi: int) -> None:
             continue
         box, att, mx = dove(c, e)
         box[att] = min(num(box.get(mx)), num(box.get(att)) + regen_gain(g.get("quanto"), g.get("ogni"), secondi))
+    return []
 
 
-# Reazioni al tempo che passa a fine turno (TURNO_SECONDI). La durata degli status arriva al passo 6.
-REAZIONI_TURNO = [rigenera]
+def scadenze(c: dict, secondi: int) -> list[str]:
+    """Reazione al tempo «durata degli status» (D15): gli status a tempo del combattente perdono i secondi e a zero
+    scadono; i perenni restano. È `status.passa`, la stessa funzione usata fuori dagli scontri. Ritorna i nomi di
+    quelli scaduti."""
+    c["status"], scaduti = ST.passa(c.get("status") or [], secondi)
+    return [x["nome"] for x in scaduti]
+
+
+# Reazioni al tempo che passa a fine turno (TURNO_SECONDI), nell'ordine in cui si applicano: ognuna riceve il
+# combattente e i secondi, e ritorna i nomi degli status che ha fatto terminare.
+REAZIONI_TURNO = [rigenera, scadenze]
 
 
 def ability(c: dict, nome: str) -> dict | None:
@@ -574,13 +589,19 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
 # ---------- Status ----------
 
 def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int = 0, valore: float = 0,
-               stat_key: str = "", polarita: str = "", etichetta: str = "") -> dict | None:
+               stat_key: str = "", polarita: str = "", etichetta: str = "", durata_s: int | None = None,
+               origine: int | None = None) -> dict | None:
     """Applica uno status. `rif` è l'id della definizione oppure ciò che una meccanica scrive (il nome): diventa un id
     in un punto solo (`status.risolvi`). Se non è nel catalogo resta un'etichetta senza meccanica (`status_id` None).
     `etichetta` = testo mostrato al posto del nome della definizione («Forma: Lupo», «Modifica: precisione»): in quel
-    caso la polarità la decide chi applica."""
+    caso la polarità la decide chi applica.
+    La durata si dà in turni (le meccaniche) oppure in secondi con `durata_s` (fuori dagli scontri); 0 = finché non
+    viene rimosso. `origine` = la voce del catalogo che l'ha causato, se c'è."""
     if not tgt.get("vivo", True):
         return None
+    secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
+    if durata_s is not None:
+        turni = ST.turni_di(secondi)
     tab = catalogo(ctx.s)
     sid = ST.risolvi(tab, rif)
     d = ST.definizione(tab, sid)
@@ -595,7 +616,8 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     smax = int(d.get("stack_max") or 99)
     if cur:
         cur["stack"] = min(smax, cur["stack"] + stack)
-        cur["turni"] = max(cur["turni"], turni) if cur["turni"] and turni else (turni or cur["turni"])
+        resta = ST.durata_di(cur) or 0  # la più lunga fra le due; una durata non allunga né accorcia un perenne
+        ST.imposta_durata(cur, max(resta, secondi) if resta and secondi else (secondi or resta))
         if (cur.get("mod") or {}).get("scudo"):
             cur["valore"] = num(cur["valore"]) + valore
         else:
@@ -603,9 +625,12 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         st = cur
     else:
         st = {"nome": nome, "polarita": (polarita if etichetta else "") or d.get("polarita") or polarita or "cattivo",
-              "stack": max(1, min(smax, stack)), "turni": max(0, turni), "valore": valore, "stat": stat_key,
+              "stack": max(1, min(smax, stack)), "turni": ST.turni_di(secondi), "valore": valore, "stat": stat_key,
               "fonte": src["id"], "mod": {f: True for f in flags if f in ST.MODIFICATORI},
-              "dispellabile": d.get("dispellabile", True), "negativo": "valore_negativo" in flags, "status_id": sid}
+              "dispellabile": d.get("dispellabile", True), "negativo": "valore_negativo" in flags, "status_id": sid,
+              "durata_s": secondi or None}
+        if origine is not None:
+            st["origine"] = origine
         tgt["status"].append(st)
     ctx.log(f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
             + (f" ({turni} turni)" if turni else "") + ".", "status")
@@ -616,7 +641,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         nxt = d.get("diventa_id")
         if nxt is not None:
             ctx.log(f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", "status")
-            add_status(ctx, src, tgt, nxt, turni=1)
+            add_status(ctx, src, tgt, nxt, turni=1, origine=sid)
     elif sid is not None:
         proponi_combinazione(ctx, tgt, st)
     if has(tgt, "salta_turno"):
@@ -647,10 +672,11 @@ def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
         + " (richiesta al Master).", "status")
 
 
-def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int, turni: int = 1,
-            valore: float = 0) -> dict:
-    """Esegue una combinazione accettata (D12) con le operazioni di base: toglie i due status e applica il risultato.
-    Se il combattente non li ha più entrambi non cambia nulla e lo dice."""
+def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int,
+            durata_s: int = TURNO_SECONDI, valore: float = 0) -> dict:
+    """Esegue una combinazione accettata (D12) con le operazioni di base: toglie i due status e applica il risultato
+    per `durata_s` secondi (0 = finché non viene rimosso). Se il combattente non li ha più entrambi non cambia nulla
+    e lo dice."""
     ctx = Ctx(state, None, None)
     c = C(state, cid)
     tab = catalogo(state)
@@ -664,7 +690,7 @@ def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultat
     via = due[0] + due[1]
     remove_status(c, lambda x: any(x is v for v in via))
     ctx.log(f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", "status")
-    add_status(ctx, c, c, risultato_id, turni=turni, valore=valore)
+    add_status(ctx, c, c, risultato_id, durata_s=durata_s, valore=valore)
     return {"esito": "ok"}
 
 
@@ -1453,17 +1479,9 @@ def end_turn_of(ctx: Ctx, c: dict):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
         if effs:
             run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{ab['nome']}", False, only_event=None)
+    gone: list[str] = []
     for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
-        reazione(c, TURNO_SECONDI)
-    gone, keep = [], []
-    for st in c.get("status") or []:  # turni 0 = finché non viene rimosso
-        if int(st.get("turni") or 0) > 0:
-            st["turni"] = int(st["turni"]) - 1
-            if st["turni"] <= 0:
-                gone.append(st["nome"])
-                continue
-        keep.append(st)
-    c["status"] = keep
+        gone += reazione(c, TURNO_SECONDI)
     if gone:
         ctx.log(f"Terminati su {c['nome']}: {', '.join(gone)}.", "status")
     for k in list((c.get("cooldown") or {}).keys()):

@@ -13,7 +13,8 @@ export interface Contesto {
 }
 export interface TempoEsito {
   secondi: number; contesto: { id: number; nome: string };
-  personaggi: { id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number> }[];
+  /** `scaduti` = i nomi degli status terminati mentre il tempo passava */
+  personaggi: { id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>; scaduti: string[] }[];
 }
 
 export const tempoApi = {

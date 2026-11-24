@@ -185,6 +185,8 @@ export interface Character {
   magia: { nucleo: number; talenti: number };
   resources: Resources;
   risorse: OwnedResource[];
+  /** Gli status che il personaggio ha addosso, dentro e fuori dagli scontri (li cambia solo il Master). */
+  status: StatusAddosso[];
   titles: Title[];
   skills: Skill[];
   active_skills: ActiveSkill[];
@@ -372,3 +374,11 @@ export interface RollRequest {
   created_at: string;
 }
 export interface CharRollRequest { call: RollCall; reason?: string; mods?: RollMod[]; request_id?: number | null }
+
+/** Uno status addosso a un portatore: la durata è in secondi (`null` = perenne), `turni` la stessa in turni di
+ *  scontro (0 = perenne). */
+export interface StatusAddosso {
+  id: number; status_id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo";
+  durata_s: number | null; turni: number; stack: number; valore: number; chiave: string;
+  origine_voce_id: number | null; applicata_at: string;
+}

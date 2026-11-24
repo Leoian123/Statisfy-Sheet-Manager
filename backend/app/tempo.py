@@ -5,20 +5,22 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
 - Il contesto dice cosa fanno i portatori in quel tempo: è una voce aperta del catalogo. Nessun contesto ha un
   trattamento speciale; quello del turno di scontro si trova dal flag `turno_scontro` (`risorse.contesto_turno`).
 - Le reazioni sono funzioni registrate in `REAZIONI`: `fn(portatore, dati_regole, secondi, contesto_id) -> esito`.
-  Oggi c'è la rigenerazione delle risorse; la durata degli status arriva al passo 6 e si aggiunge qui, senza toccare
-  l'operazione.
+  Sono due: la rigenerazione delle risorse e la durata degli status (passo 6b: uno status a tempo scala ogni volta
+  che per il suo portatore passa del tempo, in qualsiasi contesto, e a zero scade). Altre si aggiungono con
+  `registra`, senza toccare l'operazione.
 
 Chi la chiama: il Master fuori dagli scontri (routers/tempo.py) e la fine turno sulla scheda (routers/combat.py).
-Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica la stessa rigenerazione con le
-stesse regole (`engine.REAZIONI_TURNO`, calcolate da `risorse.per_scontro`).
+Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica le stesse due reazioni con le
+stesse regole (`engine.REAZIONI_TURNO`: la rigenerazione calcolata da `risorse.per_scontro`, le durate con
+`status.passa`, la stessa funzione usata qui).
 """
 from __future__ import annotations
 
 from typing import Callable
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
-from . import risorse, serialize
+from . import risorse, serialize, status_istanze
 from .models import Character, Contesto, Npc
 
 
@@ -30,8 +32,14 @@ def _rigenerazione(p: Character | Npc, ri: dict, secondi: int, contesto_id: int)
     return risorse.rigenera(p, ri, secondi, contesto_id)
 
 
-# Registro delle reazioni al tempo: (nome, funzione). L'ordine è quello in cui si applicano.
-REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione)]
+def _durata_status(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
+    """Le durate degli status non dipendono dal contesto: il tempo passa comunque (D15)."""
+    return status_istanze.passa_tempo(object_session(p), p, secondi)
+
+
+# Registro delle reazioni al tempo: (nome, funzione). L'ordine è quello in cui si applicano, lo stesso della fine
+# turno di uno scontro: prima la rigenerazione, poi le durate.
+REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione), ("durata_status", _durata_status)]
 
 
 def registra(nome: str, fn: Callable) -> None:

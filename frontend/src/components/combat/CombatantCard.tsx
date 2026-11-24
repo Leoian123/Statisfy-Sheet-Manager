@@ -1,7 +1,7 @@
 /* Scheda compatta di un combattente: vita (con scudo), risorse, status (dettagli al passaggio del mouse),
    ciò che mantiene, posizione. Selezionabile come bersaglio; il Master può correggerne i valori. */
 import { useState } from "react";
-import { combatantResources, type ActiveStatus, type Combatant } from "../../api/scontri";
+import { combatantResources, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
 
 export const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
@@ -36,7 +36,7 @@ interface Props {
   onToggle?: () => void;
   showRes: boolean;
   master: boolean;
-  onAdjust?: (patch: { hp?: number; mp?: number; sp?: number; remove_status?: string; vivo?: boolean }) => void;
+  onAdjust?: (patch: AdjustPatch) => void;
 }
 
 export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust }: Props) {
@@ -92,7 +92,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           <button type="button" className="btn" disabled={hp === ""} onClick={() => { onAdjust({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
           <button type="button" className="btn" onClick={() => onAdjust({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
           {c.status.map((s, i) => (
-            <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust({ remove_status: s.nome })}>Togli {s.nome}</button>
+            <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>
           ))}
         </div>
       )}

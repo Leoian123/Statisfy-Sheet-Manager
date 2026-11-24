@@ -1,7 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
-from . import risorse, rules, statistiche
+from . import risorse, rules, statistiche, status_istanze
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -79,6 +79,7 @@ def character_out(c: Character) -> dict:
         "stats": stats_out(ri["stats"]), "item_bonus": c.item_bonus or {},
         "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
+        "status": status_istanze.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),

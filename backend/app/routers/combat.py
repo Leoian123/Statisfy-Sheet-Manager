@@ -84,10 +84,14 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
     combat, _ = _state(c)
     # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro
     ctx = risorse.contesto_turno(db)
-    regen = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0]["rigenerazione"] if ctx is not None else {}
+    esito = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0] if ctx is not None else {}
+    regen = esito.get("rigenerazione") or {}
     ri = rules_input(c)
     r = resources_of(ri)
     rules.end_turn(r, combat, maxes_of(ri), regen)
+    scaduti = [x["nome"] for x in (esito.get("durata_status") or {}).get("scaduti") or []]
+    if scaduti:  # gli status addosso al PG (non gli effetti scritti a mano sulla plancia) scalano con il tempo (D15)
+        rules.add_log(combat, f"Status terminati: {', '.join(scaduti)}.")
     _store(c, combat, r)
     return save(db, c)
 

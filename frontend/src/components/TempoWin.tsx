@@ -1,5 +1,6 @@
 /* Area Master · «Il tempo passa»: fuori dagli scontri il Master sceglie chi, per quanto e facendo cosa (D15).
-   Il server applica le rigenerazioni del contesto scelto (i numeri sono suoi); qui si scelgono solo i tre dati.
+   Il server applica le rigenerazioni del contesto scelto e fa scalare le durate degli status, in qualsiasi contesto
+   (i numeri sono suoi); qui si scelgono solo i tre dati.
    Il dettaglio delle regole di ogni contesto sta nel tooltip, per tenere il pannello su poche righe. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
@@ -121,6 +122,7 @@ export function TempoWin() {
               {scelto.rigenerazioni.length
                 ? <>Si rigenerano: {Array.from(new Set(scelto.rigenerazioni.map((r) => r.risorsa))).join(", ")} (passa sopra per le regole). Mai oltre il massimo.</>
                 : "In questo contesto nessuna risorsa si rigenera."}
+              {" "}Gli status a tempo scalano comunque.
             </p>
           )}
           {error && <InlineError message={error} />}
@@ -129,10 +131,12 @@ export function TempoWin() {
               {/* prima chi ha recuperato qualcosa */}
               {esito.personaggi.slice().sort((a, b) => Object.keys(b.recuperato).length - Object.keys(a.recuperato).length).map((p) => {
                 const voci = Object.entries(p.recuperato);
+                const scaduti = p.scaduti ?? [];
                 return (
                   <li key={p.id} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${n(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
                     <b>{p.name}</b>
                     <span className="small">{voci.length ? voci.map(([k, v]) => `${k.toUpperCase()} +${n(v)}`).join(", ") : <span className="muted">nulla da recuperare</span>}</span>
+                    {scaduti.length > 0 && <span className="small" title="Status terminati mentre il tempo passava">terminati: {scaduti.join(", ")}</span>}
                   </li>
                 );
               })}

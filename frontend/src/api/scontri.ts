@@ -9,7 +9,14 @@ export interface ActiveStatus {
   mod: Record<string, boolean>;
   /** Definizione del catalogo degli status; null = etichetta senza meccanica, non nel catalogo. */
   status_id?: number | null;
+  /** Secondi rimanenti (`turni` è la stessa durata in turni); null = finché non viene rimosso. */
+  durata_s?: number | null;
+  /** Id dell'istanza salvata sul portatore (PG e creature); assente per etichette ed evocazioni. */
+  istanza?: number;
 }
+/** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
+ *  serve solo per etichette ed evocazioni. */
+export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean }
 export interface CombatAbility {
   nome: string; grado: number | null; tipo: MechKind; timing: MechTiming; azione: MechActionSlot; durata: MechDuration;
   etichette: string[]; costi: MechCost[]; cd: { valore: number; unita: string }; bersaglio: MechTarget | null;
@@ -104,7 +111,7 @@ export const battleApi = {
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>
     request<Battle>("POST", `/scontri/${enc(id)}/mantenuto/stop`, { version, attore, abilita }),
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
-  adjust: (id: number, version: number, cid: string, patch: { hp?: number; mp?: number; sp?: number; remove_status?: string; vivo?: boolean }) =>
+  adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),
   /** Il Master aggiunge creature (a mano o da un incontro) o PG a uno scontro in corso. */
   add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[] }) =>
