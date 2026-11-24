@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from . import mech as MECH
-from . import risorse
+from . import risorse, status
 from .models import Character, Ticket, User
 
 FIELDS = ("skills", "active_skills")
@@ -146,12 +146,14 @@ def complete(db: Session, t: Ticket, data: Any) -> tuple[Character, str]:
         errs = errs or MECH.resource_errors(m, risorse.codici(db))
         if errs:
             raise ValueError("Meccanica della passiva: " + "; ".join(errs[:3]))
+        status.nomi_liberi(db, MECH.status_names(m))
         pmech = MECH.dump(m)
     if data.skill_mech:
         m, errs = MECH.parse(data.skill_mech)
         errs = errs or MECH.resource_errors(m, risorse.codici(db))
         if errs:
             raise ValueError(f"Meccanica di «{name}»: " + "; ".join(errs[:3]))
+        status.nomi_liberi(db, MECH.status_names(m))
         sk["mech"] = MECH.dump(m)
     elif data.togli_meccanica:
         sk.pop("mech", None)

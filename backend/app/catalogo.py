@@ -21,14 +21,46 @@ TIPI = _TIPI_VOCE
 SOTTOTIPI = {"abilita": ("incantesimo", "miracolo", "skill", "passiva", "attiva")}
 STATI = _STATI_VOCE
 
-# Flag: ognuno corrisponde a un comportamento scritto nel motore. I modificatori degli status di oggi
-# (status_catalog.MODIFIERS) diventeranno flag al passo 6; si aggiungono qui insieme al codice che li usa.
+# Flag: ognuno corrisponde a un comportamento scritto nel motore; si aggiungono qui insieme al codice che li usa.
 FLAGS = {
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
     "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
+    # Status (passo 6): i modificatori che il motore di combattimento legge su chi li ha addosso. Il testo è quello
+    # mostrato nell'editor delle meccaniche. Quali di questi sono «modificatori» lo dice app/status.py (MODIFICATORI).
+    "salta_turno": "Salta il turno",
+    "si_rompe_colpito": "Finisce quando subisce danno",
+    "si_rompe_agisce": "Finisce quando agisce",
+    "immobilizzato": "Non può muoversi né schivare",
+    "silenzio": "Non può lanciare incantesimi o miracoli",
+    "disarmo": "Non può attaccare con le armi",
+    "provocazione": "Deve bersagliare chi lo ha provocato",
+    "charme": "Attacca i propri alleati",
+    "confuso": "Sceglie bersagli a caso",
+    "non_bersagliabile": "Non può essere scelto come bersaglio",
+    "invulnerabile": "Non subisce danni",
+    "marchio": "Subisce +valore% danni",
+    "vulnerabilita": "Subisce +valore% danni del tipo indicato",
+    "resistenza": "Subisce −valore% danni del tipo indicato",
+    "anti_cura": "Cure ricevute −valore%",
+    "danno_bonus": "Infligge +valore% danni",
+    "furto_vita": "Si cura del valore% del danno inflitto",
+    "riflesso": "Restituisce il valore% del danno subito",
+    "scudo": "Assorbe danni fino a valore",
+    "salvavita": "Resta a 1 HP invece di morire (una volta)",
+    "legame": "Il valore% del danno subito passa a chi ha creato il legame",
+    "azioni_extra": "+valore azioni principali per turno",
+    "reazioni_extra": "+valore reazioni per turno",
+    "lanci_doppi": "Può lanciare due incantesimi con una sola azione",
+    "stat_mod": "Statistica modificata di valore%",
+    "non_ostile": "Non attacca per primo",
+    "rivelato": "Non può diventare invisibile",
+    "tick_danno": "Subisce valore danni (× stack) a inizio turno",
+    "tick_cura": "Recupera valore HP (× stack) a inizio turno",
+    "invisibilita": "È un'invisibilità: non si applica a chi è rivelato",
+    "valore_negativo": "Il valore conta con il segno meno (−valore% danni inflitti)",
 }
 
 NOME_MAX = 120
@@ -147,10 +179,17 @@ def togli_flag(db: Session, voce: Voce, flag: str) -> None:
 
 
 def ha_flag(db: Session, voce_id: int, flag: str) -> bool:
-    """La sola domanda che il motore fa su un flag. Per gli status risalirà la catena dei parent_id (passo 6)."""
+    """La sola domanda che il motore fa su un flag. Uno status eredita i flag di quello da cui deriva: per gli status
+    la risposta risale la catena dei `parent_id` (app/status.py, D4)."""
     if flag not in FLAGS:
         raise VoceNonValida(f"Flag sconosciuto: {flag}.")
-    return db.get(VoceFlag, (voce_id, flag)) is not None
+    if db.get(VoceFlag, (voce_id, flag)) is not None:
+        return True
+    voce = db.get(Voce, voce_id)
+    if voce is not None and voce.tipo == "status":
+        from . import status  # import locale: status.py usa questo modulo
+        return flag in status.flag_di(db, voce_id)
+    return False
 
 
 def flag_di(db: Session, voce_ids) -> dict[int, list[str]]:

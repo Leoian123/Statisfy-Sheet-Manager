@@ -476,7 +476,8 @@ Il giocatore vede solo le sue; il Master tutte. Chiusa da più di `STATISFY_TICK
 
 ### Richieste di decisione (`kind: "decisione"`, D13)
 Il canale unico per ciò che attende una decisione (combinazioni di status, specializzazioni, varianti, evoluzioni, miracoli
-proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`; oggi nessun tipo è attivo.
+proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`; oggi è attivo un solo tipo,
+`combinazione_status` (vedi «Status e combinazioni»).
 - Campi in più di `Ticket`: `decisione_tipo`, `autore_tipo` (`giocatore`, `master`, `sistema`, `modello`), `contenuto`
   (validato per tipo, con soli id), `contenuto_versione`, `esito` `{esito, contenuto, risultato, motivazione}`,
   `deciso_da`, `deciso_da_name`, `deciso_at`.
@@ -537,6 +538,13 @@ Solo Master (`/api/admin`, 403 altrimenti):
 - **Forgia:** passo «Meccanica» per `spells` (2° passo, obbligatorio), `miracles` (3°, obbligatorio) e `skills`
   (penultimo, facoltativo); `computed.mech = {text, errors}`, con costo e ricarica del wizard già inclusi. Gli incantesimi
   non hanno più `category` né la stima `computed.effect`: che cosa fanno lo dice la meccanica; `GET /forge/meta` → `mech` (vocabolario, catalogo status, 74 modelli).
+  `mech.status` = `{status: {nome: {polarita, stack_max?, soglia?, diventa?, mod, tipo?, negativo?, desc}}, modifiers: {chiave: testo}}`
+  viene dal catalogo degli status (non archiviati, nell'ordine del catalogo): la forma è quella di sempre, con `mod` sempre presente.
+- **Status nelle meccaniche:** `azione.status`, `condizioni[].status`, `scaling[].status`, `costi[].status` e
+  `interazioni[].consuma_status` indicano uno status con il suo nome. Il nome diventa un id in un punto solo
+  (`app/status.py`, `risolvi`), confrontato come ogni voce del catalogo (senza maiuscole, accenti, spazi doppi) o per alias:
+  «veleno» è il Veleno del catalogo. Un nome che non è nel catalogo non è un errore: resta un'etichetta senza meccanica
+  (`status_id: null`) e non crea mai una voce (D4).
 - **Scontro** (uno attivo alla volta; stato del motore `backend/app/engine.py`):
   - `GET /api/scontri/attivo` → `{scontro: {id, name, version, state, mine, master, can_undo} | null}` (abilità dei
     nemici nascoste ai giocatori).
@@ -555,6 +563,36 @@ Solo Master (`/api/admin`, 403 altrimenti):
     combattente; per le altre (es. KI) in `att` e `max`. `regen` = `{ogni, quanto}` a fine turno, o `null`. Creature ed
     evocazioni non hanno `risorse`. A fine turno ogni combattente che possiede una risorsa con `regen` la recupera (D29).
     `state.codici_risorse` = `{CODICE: id}`, con cui il motore trova la risorsa indicata da un costo.
+  - Status addosso a un combattente: `{nome, polarita, stack, turni, valore, stat, fonte, mod, dispellabile, negativo, status_id}`.
+    `status_id` = id della definizione nel catalogo (`null` = etichetta senza meccanica); `nome` è solo ciò che si mostra
+    («Veleno», «Forma: Lupo»); `mod` = i modificatori della definizione, ereditati compresi. Il catalogo usato dal motore
+    non è nella risposta.
+
+## Status e combinazioni (`/api/status`, solo master)
+Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
+(`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Non esistono rotte per
+creare o modificare uno status: arrivano con gli editor del catalogo.
+- `GET /api/status` → `{status: [{id, nome, descrizione, parent_id, categoria, polarita, durata_suggerita_s, stack_max,
+  soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, archiviata}], combinazioni: [{id, a, b,
+  risultato, a_nome, b_nome, risultato_nome}]}`. `flags` = propri ed ereditati; `flags_propri` = solo i suoi.
+- `POST /api/status/combinazioni` `{status_a, status_b, risultato}` → 201, stessa risposta di `GET`. Ogni campo è l'id di uno
+  status oppure il suo nome. L'ordine dei primi due non conta (si salva con `a < b`); vale anche per i derivati dei due.
+  422 se uno non è nel catalogo, se i due sono lo stesso status, se la regola esiste già.
+- `DELETE /api/status/combinazioni/{id}` → stessa risposta di `GET`; 404 se non esiste. Le richieste già aperte restano.
+- **Richiesta `combinazione_status`** (D12): quando in uno scontro si applica uno status che, con uno già addosso allo stesso
+  combattente, corrisponde a una o più regole, lo status si applica comunque, nel registro compare «combinazione possibile…
+  (richiesta al Master)» e si apre **una** richiesta di decisione (`autore_tipo: "sistema"`) con
+  `contenuto = {scontro_id, combattente_id, in_arrivo_id, alternative: [{regola_id, presente_id, risultato_id}],
+  presente_id, risultato_id, turni, valore}`. `presente_id` e `risultato_id` sono la combinazione scelta: già compilati se
+  l'alternativa è una sola, `null` se sono più di una. Una richiesta identica ancora aperta non si ripete. Non nasce in
+  anteprima né fuori dagli scontri.
+  - `POST /api/tickets/{id}/decisione` `{esito: "accettata"}` toglie i due status e applica il risultato per `turni` (se
+    `null`: la durata suggerita del risultato, altrimenti 1; 0 = finché non viene rimosso) con intensità `valore`. Lo stato
+    di prima va nella cronologia dello scontro («Annulla»). `esito.risultato = {scontro_id, combattente_id, applicato_id, turni}`.
+  - Con più alternative serve `accettata_modificata` con `presente_id` e `risultato_id` indicati; allo stesso modo il
+    Master può cambiare risultato, `turni` e `valore`.
+  - 422, e la richiesta resta aperta, se lo scontro è chiuso, il combattente è a terra o non ha più addosso i due status,
+    o il risultato non è nel catalogo. `rifiutata` non cambia nulla.
 
 ## Servizio e produzione
 

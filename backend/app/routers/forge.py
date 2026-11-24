@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status_catalog
+from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
@@ -157,7 +157,7 @@ def meta(db: Session = Depends(get_db)):
                          "two_handed": bool(v.get("two_handed"))} for k, v in rules.EQUIP_TYPES.items()],
         "assignable": list(forge.ASSIGNABLE),
         "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db)}),
-                 "status": status_catalog.catalog(), "templates": mech_templates.templates()},
+                 "status": status.per_forgia(db), "templates": mech_templates.templates()},
     }
 
 

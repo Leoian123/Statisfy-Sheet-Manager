@@ -70,3 +70,60 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 - **Le alternative** (serve prima del passo 7): una sfera nuova; un ramo evoluto della skill di Vis, come «Acqua:
   Flusso» per Aqua; una skill qualsiasi, senza sfera.
 - Come chiesto in D3, non l'ho indovinata.
+
+## Passo 6 — status liberi
+
+D4: «niente status liberi». Ho cercato ogni nome di status che non è fra i 35 del catalogo. Per ognuno decidi tu:
+uno status esistente, un derivato, uno nuovo, oppure si toglie. **Non ne ho creato nessuno.**
+
+**Nei dati reali (copia del 24/11/2026) non ce n'è nessuno.**
+- Personaggi: una sola abilità ha una meccanica, e non nomina status.
+- Forgia, PNG e richieste: nessuna meccanica con status.
+- Scontri: sono due, tutti e due chiusi. Sono istantanee e non si toccano; non contengono status.
+
+**Nel programma (modelli della Forgia e test):**
+
+| Nome | Dove compare | Cosa fa adesso | Proposta |
+|---|---|---|---|
+| Bagnato | Modello 54 «Condizionale» («danno extra se il bersaglio è Bagnato»); test | Etichetta senza meccanica: si applica, si controlla, si toglie | **Nuovo** status (negativo, senza meccanica). È l'esempio di D12: servirà alla regola «Bagnato + Gelo → Congelato» |
+| Carica | Modello 47 «Costo alternativo» (si paga con 3 stack); test | Etichetta senza meccanica: si accumula e si spende come costo | **Nuovo** status (positivo, accumulabile, senza meccanica) |
+| Fradicio | Solo in un test nuovo (prova che un nome qualsiasi non diventa una voce) | Etichetta senza meccanica | Nessuna: resta un nome di prova |
+| Forma: Forma dell'acqua | Modello 52 «Trasformazione» | **Già risolto**: è lo status Forma del catalogo con un testo proprio (scelta tecnica 85) | Nessuna |
+| Modifica: precisione, Modifica: evasione… | Li crea il programma per «modifica statistica» | **Già risolto**: è lo status Modifica del catalogo con la statistica nel testo (scelta tecnica 85) | Nessuna |
+
+- Nessuna differenza di maiuscole o grafia trovata nei dati: niente da mappare.
+- Finché non decidi, «Bagnato» e «Carica» funzionano esattamente come prima.
+- Una regola di combinazione non può usare un'etichetta: per «Bagnato + Gelo» serve prima lo status Bagnato.
+
+### 1. «veleno» scritto minuscolo in un'abilità è il Veleno del catalogo?
+
+- **Prima:** «veleno» e «Veleno» erano due cose. Il primo era un'etichetta senza meccanica: nessun danno a turno.
+- **Adesso:** sono la stessa cosa, come chiede D4 («non può esistere un veleno dentro un incantesimo che non sia lo
+  status Veleno del catalogo»). Il confronto ignora maiuscole, accenti e spazi doppi, come per ogni voce.
+- **Al tavolo:** nei dati di oggi non c'è nessun caso. Se un'abilità futura scrive «veleno», fa danno a turno.
+- D4 dice anche di non fondere in automatico i nomi che differiscono per maiuscole o grafia. L'ho applicato ai
+  dati da migrare (non ce n'erano); per i nomi scritti da ora in poi vale il catalogo. Confermi?
+
+### 2. Quanto dura lo status che nasce da una combinazione accettata?
+
+- **Adesso:** la durata suggerita dello status risultante; se non ne ha (oggi nessuno ne ha), **un turno**, come la
+  trasformazione a soglia «3 Gelo → Congelato». L'intensità del risultato è 0. Il Master può cambiare durata e
+  intensità accettando «con modifiche».
+- **Le alternative:** la durata più lunga fra i due status consumati; perenne finché non viene rimosso; una durata
+  scritta nella regola di combinazione (sarebbe un campo in più: D12 dice «nessun campo nuovo»).
+- **Al tavolo:** «Bagnato + Gelo → Congelato» accettata fa saltare un turno, non tre.
+
+### 3. Una trasformazione toglie anche uno status «Forma» applicato direttamente?
+
+- **Prima:** una trasformazione toglieva solo le forme nate da un'altra trasformazione («Forma: Lupo»). Uno status
+  «Forma» applicato da un'abilità con «applica status» restava addosso insieme alla nuova forma.
+- **Adesso:** le forme si riconoscono dalla categoria, quindi la trasformazione toglie anche quello.
+- **Al tavolo:** si può avere una sola forma per volta, comunque sia arrivata. Nei dati di oggi nessuna abilità
+  applica «Forma» direttamente.
+
+### 4. Gli status di partenza devono avere una durata suggerita?
+
+- **Adesso:** nessuno la ha. Chi crea un'abilità sceglie i turni, come prima; 0 turni vuol dire «finché non viene
+  rimosso».
+- **Cosa cambierebbe:** l'editor potrebbe proporre «Stordito: 1 turno», «Veleno: 3 turni». È solo un suggerimento
+  (D4), ma con il passo 6b sarà anche la durata di uno status applicato dal Master senza indicarla.

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import engine as E
-from .. import risorse, rules
+from .. import risorse, rules, status
 from ..auth import require_master
 from ..db import get_db
 from ..models import Character
@@ -93,12 +93,14 @@ def options(db: Session = Depends(get_db)):
 
 @router.post("")
 def simulate(data: SimIn, db: Session = Depends(get_db)):
-    codici = risorse.codici(db)
+    codici, catalogo = risorse.codici(db), status.per_scontro(db)
     att = _side(db, data.attaccante, A, "alleati")
     ber = _side(db, data.bersaglio, B, "nemici")
     if data.bonus_danni:
-        att["status"].append({"nome": "Potenziato", "polarita": "buono", "stack": 1, "turni": 0, "valore": data.bonus_danni,
-                              "stat": "", "fonte": A, "mod": {"danno_bonus": True}, "dispellabile": True, "negativo": False})
+        # un bonus ai danni di prova: non è uno status del catalogo, porta solo il modificatore che il motore legge
+        att["status"].append({"nome": "Bonus ai danni", "polarita": "buono", "stack": 1, "turni": 0,
+                              "valore": data.bonus_danni, "stat": "", "fonte": A, "mod": {"danno_bonus": True},
+                              "dispellabile": True, "negativo": False, "status_id": None})
     if data.grado:
         for ab in att["abilita"]:
             ab["grado"] = ab["efficacia"] = data.grado
@@ -119,7 +121,7 @@ def simulate(data: SimIn, db: Session = Depends(get_db)):
         me = dict(att, abilita=list(att["abilita"]))
         if target == A:
             me["hp"] = 1  # cure e scudi su di sé: si parte quasi a zero, così si vede la cura intera
-        st = E.new_state([me, dict(ber)], codici)
+        st = E.new_state([me, dict(ber)], codici, catalogo)
         st["ordine"] = [A, B]
         try:
             p = E.preview(st, {"attore": A, "abilita": ab["nome"], "bersagli": [target], "forza": True})

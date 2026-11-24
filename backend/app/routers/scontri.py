@@ -20,7 +20,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import risorse, rules, statistiche
+from .. import decisioni, risorse, rules, statistiche, status
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, ForgeEntry, Scontro, User
@@ -278,8 +278,10 @@ def resource_values(cb: dict) -> dict:
 
 def pull(db: Session, state: dict):
     """Risorse attuali dei PG nello stato (il giocatore può averle cambiate dalla sua plancia). Aggiorna anche la
-    tabella dei codici delle risorse, che il motore usa per trovare quella indicata da una meccanica."""
+    tabella dei codici delle risorse, che il motore usa per trovare quella indicata da una meccanica, e gli status
+    del catalogo (definizioni, flag, regole di combinazione): il motore non tocca il database."""
     state["codici_risorse"] = risorse.codici(db)
+    state["catalogo_status"] = status.per_scontro(db)
     for cid, ch in _pcs(db, state).items():
         cb = state["combattenti"].get(f"p{cid}")
         if not cb:
@@ -334,11 +336,50 @@ def _commit(db: Session, s: Scontro, state: dict, before: dict | None):
         hist.append(before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
+    # Le combinazioni di status riconosciute dal motore diventano richieste di decisione (D12): non bloccano nulla
+    status.proponi_combinazioni(db, s.id, state)
     s.state = tidy(state)
     flag_modified(s, "state")
     push(db, state)
     db.commit()
     db.refresh(s)
+
+
+def _esegui_combinazione(db: Session, tk, c: status.ContenutoCombinazione) -> dict:
+    """Esecutore della decisione `combinazione_status` (D12, D13): toglie i due status e applica il risultato sul
+    combattente, con le stesse operazioni del motore. Lavora nella transazione della decisione: se qualcosa non va
+    (scontro chiuso, status non più presenti, nessuna alternativa scelta) la richiesta resta aperta e nulla cambia."""
+    if c.presente_id is None or c.risultato_id is None:
+        raise decisioni.DecisioneNonValida("Le combinazioni possibili sono più di una: accettala «con modifiche» "
+                                           "indicando quale (presente_id e risultato_id).")
+    s = db.get(Scontro, c.scontro_id)
+    if s is None or not s.active:
+        raise decisioni.DecisioneNonValida("Lo scontro è chiuso: la combinazione non si può più fare, rifiuta la richiesta.")
+    before = copy.deepcopy(s.state)
+    state = copy.deepcopy(s.state)
+    pull(db, state)
+    definizione = status.definizione(state["catalogo_status"], c.risultato_id)
+    if not definizione:
+        raise decisioni.DecisioneNonValida("Il risultato non è uno status del catalogo.")
+    turni = c.turni
+    if turni is None:  # la durata suggerita dello status, altrimenti un turno come la trasformazione a soglia
+        suggerita = next((d["durata_suggerita_s"] for d in status.definizioni(db) if d["id"] == c.risultato_id), None)
+        turni = max(1, suggerita // rules.TURNO_SECONDI) if suggerita else 1
+    try:
+        E.combina(state, c.combattente_id, c.presente_id, c.in_arrivo_id, c.risultato_id, turni=turni, valore=c.valore)
+    except E.EngineError as ex:
+        raise decisioni.DecisioneNonValida(str(ex)) from None
+    hist = list(s.history or [])
+    hist.append(before)
+    s.history = hist[-HISTORY_MAX:]
+    flag_modified(s, "history")
+    status.proponi_combinazioni(db, s.id, state)  # il risultato può a sua volta combinarsi con altro
+    s.state = tidy(state)
+    flag_modified(s, "state")
+    return {"scontro_id": s.id, "combattente_id": c.combattente_id, "applicato_id": c.risultato_id, "turni": turni}
+
+
+decisioni.registra(status.TIPO_DECISIONE, status.ContenutoCombinazione, _esegui_combinazione)
 
 
 def _rng() -> random.Random:
@@ -392,11 +433,15 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     combattenti = [pg_combatant(c) for c in chars] + combattenti
     if not any(c["lato"] == "alleati" for c in combattenti):
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
-    state = E.new_state(combattenti, risorse.codici(db))
+    state = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
     _engine(E.start, state, _rng(), data.tiri)
+    pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
                 created_at=now())
     db.add(s)
+    if pendenti:
+        db.flush()  # serve l'id dello scontro
+        status.proponi_combinazioni(db, s.id, {**state, "combinazioni": pendenti})
     push(db, state)
     db.commit()
     db.refresh(s)

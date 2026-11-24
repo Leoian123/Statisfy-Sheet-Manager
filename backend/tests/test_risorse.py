@@ -17,7 +17,7 @@ from app.mech_templates import TEMPLATES
 from app.models import (Character, Contesto, Formula, FormulaTermine, Npc, PgRisorsa, PgStatistica, Risorsa,
                         RisorsaRigenerazione, VoceFlag)
 from app.serialize import npc_input, rules_input
-from conftest import CONTESTI_FINTI, con_risorse, definizioni_seed, login, pre_alembic, senza_id_risorse
+from conftest import CONTESTI_FINTI, con_risorse, definizioni_seed, login, pre_alembic, senza_id_risorse, status_seed
 from migrations.runner import _config, prepara, verifica
 
 TABELLE = ("contesto", "formula", "formula_termine", "risorsa", "risorsa_rigenerazione", "pg_risorsa")
@@ -541,7 +541,7 @@ def test_reaction_registry_accepts_new_reactions(client, master):
 # ---------------------------------------------------------------- motore degli scontri
 
 def _stato(*combattenti, codici=None):
-    s = E.new_state(list(combattenti), codici)
+    s = E.new_state(list(combattenti), codici, status_seed())
     s["ordine"] = [c["id"] for c in combattenti]
     return s
 

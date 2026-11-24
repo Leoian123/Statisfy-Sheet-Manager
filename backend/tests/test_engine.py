@@ -8,6 +8,7 @@ import pytest
 from app import engine as E
 from app import mech as MECH
 from app.mech_templates import TEMPLATES
+from conftest import status_seed
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 
@@ -28,7 +29,7 @@ def base_state(extra_abilities=(), enemy_abilities=(), hp=1000):
                          stat_vals={"precisione": 100, "evasione": 0, "critico": 0, "iniziativa": 30})
     lupo_b = E.combatant("n2", "Lupo B", "nemici", hp, arma=[30, 30],
                          stat_vals={"precisione": 100, "evasione": 0, "critico": 0, "iniziativa": 20})
-    s = E.new_state([eric, corax, lupo_a, lupo_b])
+    s = E.new_state([eric, corax, lupo_a, lupo_b], status=status_seed())
     E.start(s, random.Random(1), tiri={f"ini:{k}": 10 for k in s["combattenti"]})
     assert E.current(s)["id"] == "p1"
     return s
@@ -40,6 +41,11 @@ def use(s, nome, bersagli=("n1",), attore="p1", seed=3, **kw):
 
 def ctx(s):
     return E.Ctx(s, None, random.Random(1))
+
+
+def con_nome(c, nome):
+    """Gli status che il combattente ha addosso e che si mostrano con quel nome."""
+    return [x for x in c.get("status") or [] if x["nome"] == nome]
 
 
 @pytest.mark.parametrize("t", TEMPLATES, ids=lambda t: f"{t['cat']:02d}")
@@ -123,7 +129,7 @@ def test_frost_stacks_freeze_and_skip_turn():
     E.next_turn(s)  # Lupo A congelato salta: tocca a Lupo B
     assert E.current(s)["id"] == "n2"
     assert any("salta il turno" in r["t"] for r in s["registro"])
-    assert not E.statuses(n1, nome="Congelato")
+    assert not con_nome(n1, "Congelato")
 
 
 def test_detonation_consumes_stacks():
@@ -132,7 +138,7 @@ def test_detonation_consumes_stacks():
     s["combattenti"]["p1"]["azioni"]["principale"] = 1
     use(s, "Detona", tiri={"danno:a.0.f.0:n1": 15})
     n1 = s["combattenti"]["n1"]
-    assert not E.statuses(n1, nome="Gelo")
+    assert not con_nome(n1, "Gelo")
     assert n1["hp"] == 100000 - 30 - 45  # 15 × 2 × (1 + 50%)
 
 
@@ -144,7 +150,7 @@ def test_shield_absorbs_then_hp():
     E.act(s, {"attore": "n1", "abilita": "Attacco", "bersagli": ["p2"]}, random.Random(1))
     p2 = s["combattenti"]["p2"]
     assert p2["hp"] == 1500
-    assert E.statuses(p2, nome="Scudo")[0]["valore"] == 150 - 30
+    assert con_nome(p2, "Scudo")[0]["valore"] == 150 - 30
 
 
 def test_pure_ignores_shield_and_resistance():
@@ -285,7 +291,7 @@ def test_overheal_becomes_shield():
     p2["hp"] = 1490
     use(s, "Cura", ["p2"], tiri={"cura:a.0:p2": 20})
     assert p2["hp"] == 1500
-    assert E.statuses(p2, nome="Scudo")[0]["valore"] == 30
+    assert con_nome(p2, "Scudo")[0]["valore"] == 30
 
 
 def test_anti_heal_halves_heals():
@@ -421,7 +427,7 @@ def test_trap_fires_on_enemy_action():
     E.next_turn(s)
     E.next_turn(s)
     E.act(s, {"attore": "n1", "abilita": "Attacco", "bersagli": ["p1"]}, random.Random(1))
-    assert E.statuses(s["combattenti"]["n1"], nome="Immobilizzato")
+    assert con_nome(s["combattenti"]["n1"], "Immobilizzato")
 
 
 def test_charm_turns_attacks_on_allies():
@@ -438,7 +444,7 @@ def test_field_applies_each_round():
     use(s, "Nebbia", [])
     for _ in range(4):
         E.next_turn(s, random.Random(1))
-    assert E.statuses(s["combattenti"]["n1"], nome="Modifica: precisione")
+    assert con_nome(s["combattenti"]["n1"], "Modifica: precisione")
     assert E.stat(s["combattenti"]["n1"], "precisione") == 80
 
 
@@ -495,4 +501,4 @@ def test_stealth_attack_crits_while_invisible_then_reveals():
     E.add_status(ctx(s), p1, p1, "Invisibile", turni=3)
     use(s, "Colpo Furtivo", tiri={"danno:a.1:n1": 50})
     assert s["combattenti"]["n1"]["hp"] == 1000 - 100  # critico ×2 mentre invisibile
-    assert not E.statuses(p1, nome="Invisibile")
+    assert not con_nome(p1, "Invisibile")

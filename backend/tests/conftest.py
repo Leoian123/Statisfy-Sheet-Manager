@@ -100,6 +100,19 @@ def dei_seed() -> list[dict]:
     return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "archiviata": False} for i, g in enumerate(SEED_DEI)]
 
 
+def status_seed() -> dict:
+    """Gli status di partenza del catalogo (app.status.seed_righe) nella forma che il motore legge, senza database."""
+    from app import status
+    righe = status.seed_righe()
+    ids = {r["nome"]: 501 + i for i, r in enumerate(righe)}
+    return status.tabella([{
+        "id": ids[r["nome"]], "nome": r["nome"], "descrizione": r["descrizione"], "parent_id": None,
+        "catena": [ids[r["nome"]]], "categoria": r["categoria"], "polarita": r["polarita"], "durata_suggerita_s": None,
+        "stack_max": r["stack_max"], "soglia": r["soglia"], "diventa_id": ids.get(r["diventa"]), "mech": None,
+        "dispellabile": r["dispellabile"], "tipo_danno": r["tipo_danno"], "flags": sorted(r["flags"]),
+        "flags_propri": sorted(r["flags"]), "alias": [], "archiviata": False} for r in righe])
+
+
 def senza_id_risorse(scheda: dict) -> dict:
     """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
     ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico."""

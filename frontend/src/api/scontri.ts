@@ -7,6 +7,8 @@ export type Side = "alleati" | "nemici";
 export interface ActiveStatus {
   nome: string; polarita: "buono" | "cattivo"; stack: number; turni: number; valore: number; stat: string; fonte: string;
   mod: Record<string, boolean>;
+  /** Definizione del catalogo degli status; null = etichetta senza meccanica, non nel catalogo. */
+  status_id?: number | null;
 }
 export interface CombatAbility {
   nome: string; grado: number | null; tipo: MechKind; timing: MechTiming; azione: MechActionSlot; durata: MechDuration;

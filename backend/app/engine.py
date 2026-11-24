@@ -2,7 +2,16 @@
 
 Funzioni pure su dict, nessun accesso al DB. Lo stato (`state`) è quello salvato nella tabella `scontri`:
   round, ordine[ids], turno (indice in ordine), combattenti{id: combattente}, campo[], in_attesa[], registro[], seq,
-  codici_risorse{CODICE: id} (la tabella con cui il codice scritto in una meccanica diventa l'id di una risorsa)
+  codici_risorse{CODICE: id} (la tabella con cui il codice scritto in una meccanica diventa l'id di una risorsa),
+  catalogo_status (gli status del catalogo come li prepara app/status.py `per_scontro`: definizioni con flag e catena
+  di derivazione, nomi → id, status di base, regole di combinazione), combinazioni[] (le combinazioni riconosciute
+  durante l'ultima azione, che chi salva lo scontro trasforma in richieste di decisione, D12)
+
+Status: un'istanza su un combattente è {nome, polarita, stack, turni, valore, stat, fonte, mod, dispellabile,
+negativo, status_id}. `status_id` è la definizione del catalogo (None = etichetta senza meccanica, non nel catalogo);
+`nome` è solo ciò che si mostra; `mod` sono i modificatori della definizione, ereditati compresi. Il motore non guarda
+mai il nome: il nome scritto in una meccanica diventa un id in `status.risolvi`, e i comportamenti sono flag.
+`turni` 0 = finché non viene rimosso; `valore` = intensità decisa da chi lo applica.
 
 Combattente: id, nome, rif ("pg:3", "creatura:0:1", "evocazione:e7"), lato ("alleati"|"nemici"), hp/hp_max,
 mp/mp_max, sp/sp_max, risorse{"<id>": {id, codice, nome, colore, campo, att, max, regen}} (le risorse che possiede,
@@ -22,7 +31,7 @@ import math
 import random
 from typing import Any
 
-from . import status_catalog as SC
+from . import status as ST
 from .mech import Mech
 from .rules import TURNO_SECONDI, regen_gain
 
@@ -151,13 +160,41 @@ def allies_of(s: dict, c: dict) -> list[dict]:
     return [x for x in alive(s) if x["lato"] == c["lato"]]
 
 
-def statuses(c: dict, mod: str | None = None, nome: str | None = None) -> list[dict]:
+def statuses(c: dict, mod: str | None = None) -> list[dict]:
     out = c.get("status") or []
     if mod:
         out = [x for x in out if (x.get("mod") or {}).get(mod)]
-    if nome:
-        out = [x for x in out if x.get("nome") == nome]
     return out
+
+
+def catalogo(s: dict) -> dict:
+    """Gli status del catalogo così come lo scontro li conosce (app/status.py, `per_scontro`)."""
+    return s.get("catalogo_status") or {}
+
+
+def portati(s: dict, c: dict, rif) -> list[dict]:
+    """Gli status che il combattente ha addosso e che sono lo status indicato da `rif` (ciò che una meccanica scrive:
+    un nome, o un id) oppure ne derivano. Un riferimento che non è nel catalogo indica un'etichetta: vale per le
+    istanze che si mostrano con quel testo."""
+    tab = catalogo(s)
+    sid = ST.risolvi(tab, rif)
+    if sid is None:
+        return [x for x in c.get("status") or [] if x.get("nome") == rif]
+    return [x for x in c.get("status") or [] if ST.e_un(tab, x.get("status_id"), sid)]
+
+
+def togli(s: dict, c: dict, rif) -> list[dict]:
+    """Toglie dal combattente gli status indicati da `rif` (vedi `portati`) e li restituisce."""
+    via = portati(s, c, rif)
+    return remove_status(c, lambda x: any(x is v for v in via))
+
+
+def di_base(s: dict, flag: str) -> int:
+    """Lo status che il motore applica da solo per un suo effetto (scudo, salvavita, legame…): quello di base del flag."""
+    sid = (catalogo(s).get("base") or {}).get(flag)
+    if sid is None:
+        raise EngineError(f"Nel catalogo manca lo status di base per «{flag}».")
+    return sid
 
 
 def has(c: dict, mod: str) -> bool:
@@ -266,9 +303,9 @@ def cond_ok(ctx: Ctx, cond, src: dict, tgt: dict, ab: dict | None) -> bool:
     who = src if cond.soggetto == "se" else tgt
     t = cond.test
     if t == "ha_status":
-        return bool(statuses(who, nome=cond.status))
+        return bool(portati(ctx.s, who, cond.status))
     if t == "non_ha_status":
-        return not statuses(who, nome=cond.status)
+        return not portati(ctx.s, who, cond.status)
     if t == "hp_sotto":
         return hp_pct(who) < cond.valore
     if t == "hp_sopra":
@@ -278,7 +315,7 @@ def cond_ok(ctx: Ctx, cond, src: dict, tgt: dict, ab: dict | None) -> bool:
     if t == "taglia":
         return str(who.get("taglia", "")).lower() == cond.testo.lower()
     if t == "stack_min":
-        return sum(x["stack"] for x in statuses(who, nome=cond.status)) >= cond.valore
+        return sum(x["stack"] for x in portati(ctx.s, who, cond.status)) >= cond.valore
     if t == "lanci_min":
         return num((src.get("contatori") or {}).get(ab["nome"] if ab else "")) >= cond.valore
     if t == "storico":
@@ -293,8 +330,8 @@ def scale_pct(ctx: Ctx, scs, src: dict, tgt: dict, ab: dict | None) -> float:
     for sc in scs:
         u = 0.0
         if sc.da == "stack":
-            u = sum(x["stack"] for x in statuses(tgt, nome=sc.status)) or \
-                sum(x["stack"] for x in statuses(src, nome=sc.status))
+            u = sum(x["stack"] for x in portati(ctx.s, tgt, sc.status)) or \
+                sum(x["stack"] for x in portati(ctx.s, src, sc.status))
         elif sc.da == "consumati":
             u = ctx.consumati
         elif sc.da == "lanci":
@@ -503,7 +540,7 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
         ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP. HP {fmt(tgt['hp'])}.", "cura")
     extra = val - gain
     if overshield and extra > 0:
-        add_status(ctx, src, tgt, "Scudo", valore=extra, turni=3)
+        add_status(ctx, src, tgt, di_base(ctx.s, "scudo"), valore=extra, turni=3)
         ctx.log(f"La cura in eccesso diventa uno scudo di {fmt(extra)}.", "cura")
     return gain
 
@@ -536,16 +573,25 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
 
 # ---------- Status ----------
 
-def add_status(ctx: Ctx, src: dict, tgt: dict, nome: str, stack: int = 1, turni: int = 0, valore: float = 0,
-               stat_key: str = "", polarita: str = "") -> dict | None:
+def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int = 0, valore: float = 0,
+               stat_key: str = "", polarita: str = "", etichetta: str = "") -> dict | None:
+    """Applica uno status. `rif` è l'id della definizione oppure ciò che una meccanica scrive (il nome): diventa un id
+    in un punto solo (`status.risolvi`). Se non è nel catalogo resta un'etichetta senza meccanica (`status_id` None).
+    `etichetta` = testo mostrato al posto del nome della definizione («Forma: Lupo», «Modifica: precisione»): in quel
+    caso la polarità la decide chi applica."""
     if not tgt.get("vivo", True):
         return None
-    if nome == "Invisibile" and has(tgt, "rivelato"):
+    tab = catalogo(ctx.s)
+    sid = ST.risolvi(tab, rif)
+    d = ST.definizione(tab, sid)
+    flags = d.get("flags") or ()
+    nome = etichetta or d.get("nome") or str(rif)
+    if "invisibilita" in flags and has(tgt, "rivelato"):
         ctx.log(f"{tgt['nome']} è rivelato: niente invisibilità.", "status")
         return None
-    d = SC.STATUS.get(nome, {})
-    cur = next((x for x in tgt.setdefault("status", []) if x["nome"] == nome
-                and (x.get("stat") or "") == (stat_key or d.get("tipo", ""))), None)
+    stat_key = stat_key or d.get("tipo") or ""
+    cur = next((x for x in tgt.setdefault("status", []) if x.get("status_id") == sid and x["nome"] == nome
+                and (x.get("stat") or "") == stat_key), None)
     smax = int(d.get("stack_max") or 99)
     if cur:
         cur["stack"] = min(smax, cur["stack"] + stack)
@@ -556,8 +602,10 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, nome: str, stack: int = 1, turni:
             cur["valore"] = max(num(cur["valore"]), valore)
         st = cur
     else:
-        st = SC.make(nome, stack=min(smax, stack), turni=turni, valore=valore, stat=stat_key, fonte=src["id"],
-                     polarita=polarita)
+        st = {"nome": nome, "polarita": (polarita if etichetta else "") or d.get("polarita") or polarita or "cattivo",
+              "stack": max(1, min(smax, stack)), "turni": max(0, turni), "valore": valore, "stat": stat_key,
+              "fonte": src["id"], "mod": {f: True for f in flags if f in ST.MODIFICATORI},
+              "dispellabile": d.get("dispellabile", True), "negativo": "valore_negativo" in flags, "status_id": sid}
         tgt["status"].append(st)
     ctx.log(f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
             + (f" ({turni} turni)" if turni else "") + ".", "status")
@@ -565,16 +613,59 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, nome: str, stack: int = 1, turni:
     soglia = d.get("soglia")
     if soglia and st["stack"] >= soglia:
         tgt["status"].remove(st)
-        nxt = d.get("diventa")
-        if nxt:
-            ctx.log(f"{tgt['nome']}: {soglia} stack di {nome} → {nxt}.", "status")
+        nxt = d.get("diventa_id")
+        if nxt is not None:
+            ctx.log(f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", "status")
             add_status(ctx, src, tgt, nxt, turni=1)
+    elif sid is not None:
+        proponi_combinazione(ctx, tgt, st)
     if has(tgt, "salta_turno"):
         tgt["mantenuti"] = []  # chi perde il turno interrompe ciò che mantiene
         for w in ctx.s.get("in_attesa") or []:
             if w.get("tipo") == "canalizzazione" and w.get("fonte") == tgt["id"]:
                 w["annullata"] = True
     return st
+
+
+def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
+    """Se lo status appena applicato corrisponde, con uno già addosso, a una regola di combinazione, lo annota nello
+    stato (D12). Lo status resta applicato e lo scontro prosegue: chi salva lo scontro apre la richiesta di decisione
+    e la trasformazione avviene solo se il decisore l'accetta (`combina`). In anteprima non si annota nulla."""
+    if ctx.mode != "real":
+        return
+    tab = catalogo(ctx.s)
+    alt = [{"regola_id": r["id"], "presente_id": x["status_id"], "risultato_id": r["risultato"]}
+           for x in tgt.get("status") or [] if x is not st and x.get("status_id") is not None
+           for r in ST.alternative(tab, x["status_id"], st["status_id"])]
+    if not alt:
+        return
+    nome = lambda i: ST.definizione(tab, i).get("nome") or str(i)  # noqa: E731
+    ctx.s.setdefault("combinazioni", []).append({"combattente": tgt["id"], "in_arrivo": st["status_id"],
+                                                 "alternative": alt})
+    ctx.log(f"{tgt['nome']}: combinazione possibile, " + " oppure ".join(
+        f"{nome(a['presente_id'])} + {st['nome']} → {nome(a['risultato_id'])}" for a in alt)
+        + " (richiesta al Master).", "status")
+
+
+def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int, turni: int = 1,
+            valore: float = 0) -> dict:
+    """Esegue una combinazione accettata (D12) con le operazioni di base: toglie i due status e applica il risultato.
+    Se il combattente non li ha più entrambi non cambia nulla e lo dice."""
+    ctx = Ctx(state, None, None)
+    c = C(state, cid)
+    tab = catalogo(state)
+    if not c.get("vivo", True):
+        raise EngineError(f"{c['nome']} è a terra: la combinazione non si può più fare.")
+    if not ST.definizione(tab, risultato_id):
+        raise EngineError("Il risultato non è uno status del catalogo.")
+    due = [[x for x in c.get("status") or [] if x.get("status_id") == i] for i in (presente_id, in_arrivo_id)]
+    if presente_id == in_arrivo_id or not all(due):
+        raise EngineError(f"{c['nome']} non ha più addosso i due status: la combinazione non si può più fare.")
+    via = due[0] + due[1]
+    remove_status(c, lambda x: any(x is v for v in via))
+    ctx.log(f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", "status")
+    add_status(ctx, c, c, risultato_id, turni=turni, valore=valore)
+    return {"esito": "ok"}
 
 
 def remove_status(tgt: dict, pred) -> list[dict]:
@@ -648,12 +739,12 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
 
 # ---------- Effetti ----------
 
-def is_hostile(eff, src: dict, tgt: dict) -> bool:
+def is_hostile(s: dict, eff, src: dict, tgt: dict) -> bool:
     if tgt["lato"] == src["lato"]:
         return False
     op = eff.azione.op
     if op == "status_applica":
-        d = SC.STATUS.get(eff.azione.status, {})
+        d = ST.definizione(catalogo(s), ST.risolvi(catalogo(s), eff.azione.status))
         return (d.get("polarita") or eff.azione.polarita or "cattivo") == "cattivo"
     if op == "stat_mod":
         return eff.azione.valore < 0
@@ -685,7 +776,7 @@ def run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, p
                                                        eff.probabilita):
                 ctx.step(f"{tgt['nome']}: l'effetto non scatta")
                 continue
-            if roll_hit and is_hostile(eff, src, tgt):
+            if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
                     soglia = max(5.0, min(95.0, stat(src, "precisione") - stat(tgt, "evasione")))
                     ok = ctx.check(f"colpo:{tgt['id']}", f"Colpire {tgt['nome']} (≤ {fmt(soglia)})", soglia)
@@ -718,25 +809,25 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         heal(ctx, src, tgt, v, a.eccesso_scudo)
     elif op == "scudo":
         v = amount(ctx, f"scudo:{key}", eff, src, tgt, ab, label) * calo
-        add_status(ctx, src, tgt, "Scudo", valore=v, turni=a.turni)
+        add_status(ctx, src, tgt, di_base(s, "scudo"), valore=v, turni=a.turni)
         ctx.tot(tgt["id"], "scudo", v)
     elif op == "status_applica":
         v = amount(ctx, f"val:{key}", eff, src, tgt, ab, label) if f else num(a.valore)
         add_status(ctx, src, tgt, a.status, a.stack, a.turni, v, a.stat, a.polarita)
     elif op == "status_rimuovi":
-        gone = remove_status(tgt, lambda x: x["nome"] == a.status)
+        gone = togli(s, tgt, a.status)
         if gone:
             ctx.log(f"{tgt['nome']}: {a.status} rimosso.", "status")
     elif op == "status_consuma":
-        gone = remove_status(tgt, lambda x: x["nome"] == a.status)
+        gone = togli(s, tgt, a.status)
         ctx.consumati = sum(x["stack"] for x in gone)
         if gone:
             ctx.log(f"{abn} consuma {ctx.consumati} stack di {a.status} su {tgt['nome']}.", "status")
     elif op == "stat_mod":
         pol = "buono" if a.valore >= 0 else "cattivo"
-        st = add_status(ctx, src, tgt, f"Modifica: {a.stat}", 1, a.turni, a.valore, a.stat, pol)
-        if st:
-            st["mod"] = {"stat_mod": True}
+        base = di_base(s, "stat_mod")
+        add_status(ctx, src, tgt, base, 1, a.turni, a.valore, a.stat, pol,
+                   etichetta=f"{ST.definizione(catalogo(s), base)['nome']}: {a.stat}")
     elif op == "evoca":
         cid = new_id(s, "e")
         dmg = (f.min, f.max if f.base == "intervallo" else f.min) if f else (0, 0)
@@ -855,8 +946,13 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         ctx.log(f"{src['nome']} copia {cab['nome']}.", "azione")
         run_effects(ctx, src, mech_of(cab).effetti, [tgt["id"]], {**cab, "_m": mech_of(cab)}, key + ".copia", True)
     elif op == "trasforma":
-        remove_status(tgt, lambda x: str(x["nome"]).startswith("Forma: "))
-        add_status(ctx, src, tgt, f"Forma: {a.nome}", turni=a.turni, polarita="buono")
+        tab = catalogo(s)  # una forma toglie quella di prima: si riconoscono dalla categoria, non dal nome
+        forma = tab.get("forma")
+        if forma is None:
+            raise EngineError("Nel catalogo manca lo status di base per le trasformazioni.")
+        remove_status(tgt, lambda x: ST.definizione(tab, x.get("status_id")).get("categoria") == ST.CATEGORIA_FORMA)
+        add_status(ctx, src, tgt, forma, turni=a.turni, polarita="buono",
+                   etichetta=f"{ST.definizione(tab, forma)['nome']}: {a.nome}")
     elif op == "campo":
         s.setdefault("campo", []).append({"nome": a.nome or abn, "turni": a.turni, "fonte": src["id"],
                                           "lato": src["lato"], "effetti": [e.model_dump(mode="json") for e in eff.figli]})
@@ -873,11 +969,11 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             tgt["hp"] = max(1.0, num(tgt["hp_max"]) * (a.pct or 10) / 100)
             ctx.log(f"{tgt['nome']} torna in vita con {fmt(tgt['hp'])} HP.", "cura")
     elif op == "salvavita":
-        add_status(ctx, src, tgt, "Salvavita", turni=a.turni)
+        add_status(ctx, src, tgt, di_base(s, "salvavita"), turni=a.turni)
     elif op == "legame":
-        add_status(ctx, src, tgt, "Legame", turni=a.turni, valore=a.pct or 50)
+        add_status(ctx, src, tgt, di_base(s, "legame"), turni=a.turni, valore=a.pct or 50)
     elif op == "riflesso":
-        add_status(ctx, src, tgt, "Spine", turni=a.turni, valore=a.pct)
+        add_status(ctx, src, tgt, di_base(s, "riflesso"), turni=a.turni, valore=a.pct)
     elif op == "doma":
         soglia = a.pct or 25
         if hp_pct(tgt) > soglia:
@@ -890,7 +986,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             ctx.log(f"{tgt['nome']} resiste.", "azione")
     elif op == "rivela":
         remove_status(tgt, lambda x: (x.get("mod") or {}).get("non_bersagliabile"))
-        add_status(ctx, src, tgt, "Rivelato", turni=a.turni or 1)
+        add_status(ctx, src, tgt, di_base(s, "rivelato"), turni=a.turni or 1)
         st = tgt.get("stat") or {}
         ctx.log(f"{tgt['nome']}: HP {fmt(tgt['hp'])}/{fmt(tgt['hp_max'])}, precisione {fmt(st.get('precisione', 0))}, "
                 f"evasione {fmt(st.get('evasione', 0))}.", "azione")
@@ -1016,7 +1112,7 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
             continue
         if k.risorsa not in ("stack", "cariche") and risorsa_att(s, c, k.risorsa) < k.valore:
             return f"{k.risorsa} insufficienti per {ab['nome']}: servono {fmt(k.valore)}."
-        if k.risorsa == "stack" and sum(x["stack"] for x in statuses(c, nome=k.status)) < k.valore:
+        if k.risorsa == "stack" and sum(x["stack"] for x in portati(s, c, k.status)) < k.valore:
             return f"Servono {fmt(k.valore)} stack di {k.status}."
         if k.risorsa == "cariche" and num((c.get("cariche") or {}).get(ab["nome"], k.valore)) <= 0:
             return f"{ab['nome']}: cariche esaurite."
@@ -1037,7 +1133,7 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
             risorsa_togli(ctx.s, c, k.risorsa, k.valore)
         elif k.risorsa == "stack":
             left = k.valore
-            for x in statuses(c, nome=k.status):
+            for x in portati(ctx.s, c, k.status):
                 take = min(left, x["stack"])
                 x["stack"] -= take
                 left -= take
@@ -1123,10 +1219,10 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
             continue
         if it.consuma_status:
             targets = [s["combattenti"][x] for x in chosen if x in s["combattenti"]]
-            if not any(statuses(t, nome=it.consuma_status) for t in targets):
+            if not any(portati(s, t, it.consuma_status) for t in targets):
                 continue
             for t in targets:
-                gone = remove_status(t, lambda x: x["nome"] == it.consuma_status)
+                gone = togli(s, t, it.consuma_status)
                 ctx.consumati = sum(x["stack"] for x in gone)
         ctx.log(f"Combo: {ab['nome']} dopo {it.dopo}.", "trigger")
         run_effects(ctx, actor, [it.effetto], chosen, ab, "combo", False, only_event=None)
@@ -1500,14 +1596,18 @@ def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: f
     return c
 
 
-def new_state(combattenti: list[dict], codici_risorse: dict | None = None) -> dict:
+def new_state(combattenti: list[dict], codici_risorse: dict | None = None, status: dict | None = None) -> dict:
+    """`status` = gli status del catalogo (app/status.py `per_scontro`): senza, nessuno status ha una meccanica."""
     return {"round": 1, "turno": 0, "ordine": [], "combattenti": {c["id"]: c for c in combattenti}, "campo": [],
-            "in_attesa": [], "registro": [], "seq": 0, "codici_risorse": dict(codici_risorse or {})}
+            "in_attesa": [], "registro": [], "seq": 0, "codici_risorse": dict(codici_risorse or {}),
+            "catalogo_status": dict(status or {})}
 
 
 def public(state: dict) -> dict:
     """Stato per il client: delle abilità solo ciò che serve alla plancia (niente mech completo)."""
     s = copy.deepcopy(state)
+    s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
+    s.pop("combinazioni", None)
     for c in s["combattenti"].values():
         out = []
         for ab in c.get("abilita") or []:

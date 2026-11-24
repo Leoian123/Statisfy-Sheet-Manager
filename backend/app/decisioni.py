@@ -5,8 +5,8 @@ Oggi decide il Master; domani potrebbe essere un modello, con le sue rotte. Il c
 - `proponi` crea la richiesta (kind «decisione») con il contenuto validato: non blocca mai il gioco;
 - `risolvi` è l'unica via per applicarne l'effetto: accettata, accettata modificata (con il contenuto finale) o
   rifiutata. L'esecutore lavora nella stessa transazione: se fallisce non cambia nulla.
-I tipi si registrano quando nasce il codice che li esegue (status al passo 6, abilità al passo 7…): oggi nessuno è
-attivo, e proporre un tipo non registrato è un errore.
+I tipi si registrano quando nasce il codice che li esegue: `combinazione_status` dal passo 6a (schema in
+app/status.py, esecutore in app/routers/scontri.py), le abilità al passo 7. Proporre un tipo non registrato è un errore.
 """
 from __future__ import annotations
 

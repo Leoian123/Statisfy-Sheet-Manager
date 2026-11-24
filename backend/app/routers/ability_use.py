@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import risorse, rules
+from .. import risorse, rules, status
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, ForgeEntry, User
@@ -104,7 +104,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
     if tgt is not None:
         hostile_side = data.bersaglio.tipo != "pg"
         tgt["lato"] = "nemici" if hostile_side else "alleati"
-    st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db))
+    st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db), status.per_scontro(db))
     st["ordine"] = [SELF] + ([TARGET] if tgt else [])
     ab = next((a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower()), None)
     if ab is None:

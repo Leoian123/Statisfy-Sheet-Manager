@@ -16,6 +16,8 @@ _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializza
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
+# Polarità di uno status: il motore la legge per dissolvi, ruba buff, doma e per decidere se un effetto è ostile.
+_POLARITA_STATUS = ("buono", "cattivo")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -586,6 +588,55 @@ class Dio(Base):
     originario: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     affini: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Status(Base):
+    """Definizione di uno status: voce del catalogo (nome, descrizione) più ciò che il motore ne legge (passo 6, D4).
+    I comportamenti («salta il turno», «assorbe danni»…) sono flag della voce (`voce_flag`). `parent_id` è la
+    derivazione: «Veleno forte» deriva da «Veleno», ne eredita i flag e i campi lasciati vuoti, e per il motore è
+    anche un Veleno (app/status.py, `catena_di`). `categoria` raggruppa status che si escludono a vicenda: oggi solo
+    `forma` (una trasformazione toglie la precedente). `soglia` + `diventa_id`: raggiunti quegli stack lo status
+    sparisce e diventa l'altro, da solo (D12). `durata_suggerita_s` è solo un suggerimento per chi lo applica, in
+    secondi (D15); vuoto = perenne. `tipo_danno` è il tipo predefinito del danno a turno o della resistenza.
+    `mech` (effetti numerici, D4) è previsto dallo schema e oggi vuoto per tutti."""
+    __tablename__ = "status"
+    __table_args__ = (
+        CheckConstraint(_in("polarita", _POLARITA_STATUS), name="polarita"),
+        CheckConstraint("parent_id IS NULL OR parent_id <> voce_id", name="genitore"),
+        CheckConstraint("diventa_id IS NULL OR diventa_id <> voce_id", name="diventa"),
+        CheckConstraint("diventa_id IS NULL OR soglia IS NOT NULL", name="diventa_soglia"),
+        CheckConstraint("soglia IS NULL OR soglia >= 1", name="soglia"),
+        CheckConstraint("stack_max IS NULL OR stack_max >= 1", name="stack_max"),
+        CheckConstraint("durata_suggerita_s IS NULL OR durata_suggerita_s >= 1", name="durata"),
+    )
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
+    categoria: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    polarita: Mapped[str] = mapped_column(String(8), nullable=False, default="cattivo", server_default="cattivo")
+    durata_suggerita_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = perenne
+    stack_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    diventa_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
+    mech: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    dispellabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    tipo_danno: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class StatusCombinazione(Base):
+    """Regola di combinazione fra due status (D12), creata dal Master: chi ha addosso `status_a_id` e `status_b_id`
+    può vederli diventare `risultato_id`. Il sistema la riconosce e la propone (richiesta `combinazione_status`), non la
+    applica mai da solo. L'ordine non conta: si salva con `status_a_id < status_b_id`. Vale anche per i derivati."""
+    __tablename__ = "status_combinazione"
+    __table_args__ = (
+        UniqueConstraint("status_a_id", "status_b_id", "risultato_id"),
+        CheckConstraint("status_a_id < status_b_id", name="ordine"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    status_a_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
+    status_b_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
+    risultato_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"))
+    creata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
 
 
 @event.listens_for(Session, "before_flush")

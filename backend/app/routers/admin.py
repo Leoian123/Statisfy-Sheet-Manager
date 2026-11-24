@@ -17,7 +17,7 @@ from .. import accounts
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
-from ..models import AdminLog, Character, JournalEntry, Roll, Ticket, User, Voce
+from ..models import AdminLog, Character, JournalEntry, Roll, StatusCombinazione, Ticket, User, Voce
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -176,7 +176,8 @@ def delete_user(user_id: int, me: User = Depends(require_master), db: Session = 
         used = [label for label, model, col in (
             ("personaggi", Character, Character.owner_id), ("tiri", Roll, Roll.author_id),
             ("pagine di diario", JournalEntry, JournalEntry.author_id), ("richieste", Ticket, Ticket.author_id),
-            ("decisioni prese", Ticket, Ticket.deciso_da), ("voci del catalogo", Voce, Voce.creata_da))
+            ("decisioni prese", Ticket, Ticket.deciso_da), ("voci del catalogo", Voce, Voce.creata_da),
+            ("regole di combinazione fra status", StatusCombinazione, StatusCombinazione.creata_da))
             if db.scalar(select(func.count()).select_from(model).where(col == u.id))]
         if used:
             raise HTTPException(409, f"L'account ha già {', '.join(used)}: disattivalo invece di eliminarlo "

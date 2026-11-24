@@ -140,7 +140,7 @@ class Scaling(_M):
 
 class Azione(_M):
     op: Literal[tuple(OPS)]  # type: ignore[valid-type]
-    status: Short = ""  # status_*: nome dello status (catalogo o personalizzato)
+    status: Short = ""  # status_*: nome di uno status del catalogo (app/status.py lo traduce in id, in un punto solo)
     stack: int = Field(1, ge=1, le=99)
     turni: int = Field(0, ge=0, le=99)
     stat: Annotated[str, Field(max_length=20)] = ""  # stat_mod: chiave derivata o codice statistica
@@ -470,6 +470,22 @@ def resource_errors(m: Mech, codici) -> list[str]:
         if e.azione.op == "risorsa" and e.azione.risorsa and e.azione.risorsa.upper() not in noti:
             errs.append(f"Risorse: la risorsa «{e.azione.risorsa.upper()}» non esiste nel catalogo.")
     return list(dict.fromkeys(errs))
+
+
+def status_names(m: Mech) -> list[str]:
+    """Ogni status indicato da una meccanica (azioni, condizioni, scaling, costi in stack, combo), senza ripetizioni.
+    Sono nomi: diventano id in un punto solo, `status.risolvi`."""
+    out: list[str] = []
+
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    for e in effetti():
+        out.append(e.azione.status)
+        out += [c.status for c in e.condizioni] + [sc.status for sc in e.scaling]
+    out += [c.status for c in m.costi] + [i.consuma_status for i in m.interazioni]
+    return list(dict.fromkeys(x for x in out if x.strip()))
 
 
 def vocabulary(risorse: dict[str, str] | None = None) -> dict:

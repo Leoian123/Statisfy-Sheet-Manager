@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import evolution, risorse, rules, statistiche
+from .. import evolution, risorse, rules, statistiche, status
 from .. import mech as MECH
 from ..auth import current_user
 from ..db import get_db
@@ -227,11 +227,15 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
     # Il costo di una meccanica indica una risorsa che esiste nel catalogo (il codice si controlla qui, dove c'è il DB)
     codici = risorse.codici(db)
+    nomi_status: list[str] = []
     for f in ("active_skills", "skills", "talents", "titles"):
         for x in fields.get(f) or []:
             m = MECH.parse(x["mech"])[0] if isinstance(x, dict) and x.get("mech") else None
             if m is not None:
                 errs += [f"Meccanica di «{x.get('name')}»: {e}" for e in MECH.resource_errors(m, codici)]
+                nomi_status += MECH.status_names(m)
+    if nomi_status:  # uno status non nel catalogo resta un'etichetta senza meccanica: si annota, non si crea (D4)
+        status.nomi_liberi(db, nomi_status)
     after = {"stats": fields.get("stats", stats_now), "equip": fields.get("equip", c.equip or {}),
              "magia": fields.get("magia", c.magia or {}), "item_bonus": fields.get("item_bonus", c.item_bonus or {}),
              "inventory": fields.get("inventory", c.inventory or [])}

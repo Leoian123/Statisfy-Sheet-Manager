@@ -1,6 +1,7 @@
 """Passo 2 (D13, D16, D24): richieste di decisione sul canale unico delle richieste.
 
-Nessun tipo è ancora attivo: i test ne registrano uno di prova («voce_catalogo») e lo tolgono alla fine."""
+L'unico tipo attivo è `combinazione_status` (passo 6a, provato in test_status.py): qui i test ne registrano uno di
+prova («voce_catalogo») e lo tolgono alla fine."""
 import pytest
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
@@ -48,8 +49,8 @@ def _proponi(contenuto=None, autore_tipo="sistema", autore="master", char_id=Non
         return tk.id
 
 
-def test_no_type_is_active_yet(client):
-    assert decisioni.attivi() == []
+def test_only_registered_types_are_active(client):
+    assert decisioni.attivi() == ["combinazione_status"]  # registrato con il suo esecutore al passo 6a
     with SessionLocal() as db, pytest.raises(decisioni.DecisioneNonValida, match="non sono ancora attive"):
         decisioni.proponi(db, "miracolo", {}, autore_tipo="giocatore", autore_id=_uid("giocatore1"), titolo="x")
     with pytest.raises(decisioni.DecisioneNonValida, match="sconosciuto"):

@@ -86,3 +86,47 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
    «Umbris» non è ancora riconosciuta come favore di Umbranis: lo sarà quando il favore punterà al dio per id.
 9. **La modalità dimostrativa del frontend** (senza server) non ha la Forgia: non c'è nessun elenco di sfere o dei da
    tenere allineato.
+
+## Passo 6a — Catalogo degli status
+
+1. **Il passo 6 è diviso in due.** 6a (questo): catalogo degli status, etichette interne, regole di combinazione e la
+   loro richiesta. 6b (da fare): gli status salvati sul personaggio (`status_istanza`), le durate in secondi con
+   `avanza_tempo`, le creature come esemplari. Fino al 6b gli status vivono solo nello stato dello scontro, in
+   turni, e spariscono quando lo scontro si chiude: come prima.
+2. **Un campo in più rispetto allo schema approvato (scelta tecnica 89)**: `status.tipo_danno`. SCHEMA.md §3.6 non
+   è stato modificato: se approvi, va aggiornato lì. Due etichette interne nuove oltre ai modificatori di prima
+   (scelta tecnica 82): `invisibilita` e `valore_negativo`, da aggiungere all'elenco della §11.
+3. **Due differenze di comportamento, tutte e due volute da D4** (domande 1 e 3 del passo 6):
+   - «veleno» minuscolo in un'abilità è il Veleno del catalogo; prima era un'etichetta senza effetto;
+   - una trasformazione toglie anche uno status «Forma» applicato direttamente.
+   Nei dati reali non c'è nessuno dei due casi.
+4. **Una differenza nelle risposte (scelta tecnica 92)**: nell'elenco degli status di `GET /api/forge/meta`, Gelo ha
+   ora `"mod": {}`. Il frontend lo tratta già come facoltativo.
+5. **L'editor delle meccaniche lascia ancora scrivere un nome di status nuovo** («Status nuovo: positivo/negativo»).
+   - Perché: non esiste ancora l'editor del catalogo dove crearlo, e due modelli della Forgia usano un nome libero.
+   - Cosa succede: il nome resta un'etichetta senza meccanica e non diventa mai una voce (lo prova un test).
+   - Da fare con l'editor del catalogo: togliere il testo libero dall'editor delle meccaniche (D4) e decidere
+     «Bagnato» e «Carica» (DOMANDE_IN_SOSPESO).
+6. **Le meccaniche salvate tengono il nome dello status, non l'id (scelta tecnica 86).** D4 dice che il contenuto
+   passa da nome a id: avviene al passo 7, quando le abilità diventano entità. Fino ad allora rinominare uno status
+   nel catalogo scollega le abilità che lo nominano con il vecchio nome; si rimedia lasciando il vecchio nome come
+   alias. Oggi non c'è modo di rinominare uno status dalle schermate.
+7. **Status di base di un'etichetta (scelta tecnica 84).** Se un giorno il Master crea un secondo status senza
+   genitore con l'etichetta «scudo», l'effetto «scudo» continua a usare il più vecchio. Per cambiarlo servirà una
+   scelta esplicita nell'editor del catalogo.
+8. **Il portatore di una richiesta di combinazione è «il combattente n1 dello scontro 3»** fino al 6b (SCHEMA §4.6b
+   lo prevede). Una richiesta rimasta aperta dopo la chiusura dello scontro non si può più accettare: va rifiutata a
+   mano. Non le chiudo d'ufficio: D24 non prevede uno stato per questo.
+9. **Nessuna richiesta di combinazione fuori dagli scontri** (scelta tecnica 97): uso di un'abilità dalla scheda e
+   simulatore non ne aprono.
+10. **Il Master toglie ancora uno status da un combattente indicandolo con il testo mostrato** (`remove_status`),
+    come prima: serve a distinguere «Forma: Lupo» da «Forma: Orso». Passa all'id dell'istanza al 6b.
+11. **Mancano editor e schermate**: creare o modificare uno status, crearne un derivato, vedere e scrivere le regole
+    di combinazione. Le regole hanno già le rotte (docs/API.md); creare uno status è pronto nel programma, senza
+    rotta. La richiesta di combinazione compare fra le richieste del Master come «Decisione», con il contenuto per id:
+    una finestra che mostri i nomi e i pulsanti accetta/modifica/rifiuta è lavoro di interfaccia.
+12. **Annullare un'azione dello scontro non ritira le richieste di combinazione già aperte.** Se dopo l'annullamento
+    i due status non ci sono più, accettarla dà l'errore del punto 8 e si rifiuta.
+13. **Il DB reale non è ancora stato migrato da nessun passo** (è senza revisione): la prima volta che il server
+    parte applica le revisioni dalla 0001 alla 0008 in una sola transazione, con la copia datata. L'ho provato su
+    una copia: «Tutto a posto».
