@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type Waiting } from "../../api/scontri";
+import { durataStatus } from "../../api/status";
 import { Loading } from "../Status";
 import { ni } from "./CombatantCard";
 
@@ -112,8 +113,22 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
     try { onStarted(await battleApi.start(body)); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
   const quickOk = pcs.length > 0 && cr.some((c) => c.name.trim());
+  const conStatus = cand.characters.filter((c) => (c.status ?? []).length > 0);
+  const elenco = (c: BattleCandidates["characters"][number]) => (c.status ?? []).map((s) =>
+    `${s.nome}${s.stack > 1 ? ` ×${s.stack}` : ""} (${s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}${s.visibile ? "" : ", nascosto"})`).join(", ");
   return (
     <div className="cb-start">
+      {conStatus.length > 0 && (
+        <section className="win cb-start-st" aria-label="Status già addosso ai personaggi">
+          <header className="win-h">Status già addosso</header>
+          <div className="win-b">
+            <ul className="lu-list scroll-y">
+              {conStatus.map((c) => <li key={c.id}><b>{c.name}</b> <span className="small">{elenco(c)}</span></li>)}
+            </ul>
+            <p className="footnote">Chi entra nello scontro li porta con sé, con la durata che resta. Nulla si toglie da solo: se uno non deve valere, toglilo dalla plancia del personaggio o fai passare il tempo prima di cominciare.</p>
+          </div>
+        </section>
+      )}
       <section className="win">
         <header className="win-h">Da un incontro della Forgia</header>
         <div className="win-b">
@@ -135,10 +150,10 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
             <legend className="label">Personaggi</legend>
             <div className="cb-pcs">
               {cand.characters.map((c) => (
-                <label key={c.id} className="cb-pc" title={`${c.abilities} abilità con meccanica`}>
+                <label key={c.id} className="cb-pc" title={`${c.abilities} abilità con meccanica${(c.status ?? []).length ? `\nStatus addosso: ${elenco(c)}` : ""}`}>
                   <input type="checkbox" checked={pcs.includes(c.id)}
                     onChange={(e) => setPcs((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
-                  <span>{c.name} <span className="xs muted">Lv {c.level}{c.abilities ? ` · ${c.abilities} abilità` : ""}</span></span>
+                  <span>{c.name} <span className="xs muted">Lv {c.level}{c.abilities ? ` · ${c.abilities} abilità` : ""}{(c.status ?? []).length ? ` · ${c.status!.length} status` : ""}</span></span>
                 </label>
               ))}
             </div>

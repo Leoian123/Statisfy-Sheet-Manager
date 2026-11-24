@@ -243,3 +243,69 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
     le cariche, e un nome qualsiasi («Fradicio») dove serviva solo un'etichetta senza meccanica.
 16. **Il DB reale non è ancora stato migrato da nessun passo**: al primo avvio applica le revisioni dalla 0001 alla
     0010 in una sola transazione, con la copia datata. Provato su una copia: «Tutto a posto».
+
+## Passo 6c-2 — D42, D47–D54: un solo elenco di status
+
+Riassunto in [PASSO6C2.md](PASSO6C2.md); scelte di costruzione 146–173 in DECISIONI; ciò che cambia al tavolo in
+SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 6c-2».
+
+1. **Revisione `0011`.** Aggiunge due colonne a `status_istanza` e scrive nel catalogo tre status, quattro etichette
+   interne e le durate suggerite. Nessun valore dei personaggi cambia. Tornando indietro: le due colonne, le
+   etichette e le durate si tolgono, i tre status restano nel catalogo, ogni status addosso torna visibile.
+2. **Due campi in più rispetto allo schema su ogni status addosso**: `visibile_al_giocatore` (D53) e `scatto_s`
+   (scelta tecnica 152). Il secondo non l'hai chiesto: serve perché un veleno perenne scatti allo stesso modo
+   comunque si divida il tempo. Sono già in SCHEMA §4.6: dimmi se li approvi.
+3. **Le durate suggerite sono una proposta** (D47): la tabella è in PASSO6C2. La migrazione le scrive solo dove la
+   durata era vuota. Da allora «senza durata» vuol dire «quella suggerita», non più «perenne»: per un perenne il
+   Master sceglie «perenne» nel modulo.
+4. **I due status della morte non cambiano i numeri** (scelta 159): −10% e +50% EXP si applicano ancora a mano,
+   finché non arrivano i modificatori (passo 8). Nomi, testi e durate sono valori di partenza. Che restino addosso a
+   una seconda morte e si rinnovino è una scelta mia: vedi DOMANDE_IN_SOSPESO.
+5. **Fuori dagli scontri uno status a turno non ha un autore** (scelta 155). Conseguenza curiosa, uguale a quella di
+   uno status rimasto addosso che entra nello scontro successivo: chi ha addosso sia un veleno sia «Furto di vita» si
+   cura di una parte del danno del proprio veleno. In uno scontro la cura va a chi ha applicato il veleno.
+6. **Il limite di 20.000 scatti per volta** (scelta 154) si incontra solo con uno status perenne a turno e mesi di
+   tempo in una chiamata, quando gli HP continuano a cambiare. Il messaggio dice di far passare il tempo in più
+   volte. È un numero scritto in `backend/app/tempo.py`.
+7. **Ciò che uno status nascosto non può nascondere** (scelta 170):
+   - gli effetti sui numeri (gli HP scendono, un colpo fa meno danno);
+   - i passi di calcolo di un'azione e della sua anteprima, che dicono «Resistenza 40%», «Marchio +10%» o «Lupo A è
+     invulnerabile» senza il nome dello status (nel registro, invece, il giocatore legge «Lupo A non subisce danni»);
+   - «Kelvin è silenziato» o «è disarmato», quando prova a fare ciò che lo status gli impedisce.
+   Se serve nascondere anche questo, dimmelo: i passi si possono togliere a chi non è il Master.
+8. **Il registro della plancia di un PG è uno solo**, letto dal Master e dal giocatore. Per uno status nascosto ci va
+   solo la forma senza nome («−5 HP», «altro −15 HP», «Uno scudo assorbe 4 danni»): anche il Master, lì, non legge il
+   nome. Lo trova nell'elenco degli status (con l'etichetta «nascosto») e nella risposta di «Il tempo passa».
+9. **Non c'è una schermata per dare uno status nascosto a una creatura o a un PNG.** La rotta c'è
+   (`POST /api/status/portatori/creatura/{id}`); la schermata è solo sulla plancia dei PG, come dal passo 6b. Nello
+   scontro il Master vede gli status nascosti con il bordo tratteggiato e il simbolo ◌.
+10. **«Usa abilità» dalla scheda ora tiene conto degli status** (scelta 161). È ciò che D52 chiede, ma cambia più di
+    quanto sembra: chi è stordito non usa abilità dalla scheda, lo Scudo del bersaglio assorbe, gli stack si sommano.
+    Un bersaglio «a voce» o la creatura di un incontro della Forgia non sono portatori salvati: gli status che
+    ricevono si perdono, come prima.
+11. **Gli effetti scritti a mano rimasti nei dati** (scelta 164): nei dati reali non ce ne sono (verificato sulla
+    copia: l'elenco della migrazione è vuoto). Se in un altro database ce ne fossero, la plancia li mostra sotto
+    «Effetti di prima (non agiscono più)» e la migrazione li elenca nel suo registro. La rotta per toglierli resta.
+12. **Il database di sviluppo non ha più i tre effetti d'esempio di Kelvin** (Emorragia, Scudo Magico,
+    Concentrazione). I test che li usavano ora danno a Kelvin gli status corrispondenti.
+13. **Cambi nelle risposte del programma**:
+    - `POST /api/characters/{id}/combat/effects` non esiste più (405);
+    - `combat.effects` c'è solo se nei dati sono rimasti effetti di prima;
+    - ogni status addosso ha in più `visibile` e `flags`; la scheda letta da un giocatore non contiene gli status
+      nascosti;
+    - `death` ha in più `status` e `persi`; `malus` e `bonus` sono ricavati dai due status (vuoti se non applicati);
+    - «Il tempo passa» ha in più `scatti` e `a_terra`;
+    - `GET /api/status` ha in più `turno_secondi`; ogni definizione ha la sua `durata_suggerita_s`;
+    - la plancia di comando del Master ha `status` al posto di `effects`; i candidati di uno scontro hanno `status`;
+    - nello stato di uno scontro uno status nascosto porta `nascosto`, e una riga di registro può portare `per`
+      («master» o «giocatori»): chi legge riceve solo le sue.
+14. **Il valore di una risorsa per difetto vale anche nei registri degli scontri** (D54): a parità di valore, una riga
+    «HP 17.129» di prima ora dice «HP 17.128». Nel confronto sui dati reali sono 152 righe su 3.547.
+15. **La finta API del frontend** (`npm run dev:mock`) non ha status addosso: lì il danno non passa da nessuno scudo.
+16. **D39 per gli status** («il tempo consuma gli effetti, e gli effetti agiscono») è coperto così: le durate scalano
+    dal passo 6b, gli effetti per turno agiscono da questo (D48), le ricariche dal 6c-1.
+17. **La «Fine turno» della plancia senza un contesto del turno di scontro** (se il Master lo archiviasse) fa scalare
+    solo le ricariche, come prima: status e risorse non reagiscono. Oggi il contesto c'è sempre.
+18. **Il database reale è alla revisione 0010** (dal 24/11/2026, con la copia datata accanto). Al prossimo avvio del
+    programma passa alla 0011, con un'altra copia. Provato su una copia: «Tutto a posto», sia dalla 0010 sia dal
+    database com'era prima di ogni revisione.

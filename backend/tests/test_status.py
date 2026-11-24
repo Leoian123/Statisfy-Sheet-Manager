@@ -59,8 +59,8 @@ MODIFICATORI_DI_PRIMA = {
 }
 
 
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0008").module
+def revisione(quale="0008"):
+    return ScriptDirectory.from_config(_config()).get_revision(quale).module
 
 
 def meta_status(client, master):
@@ -133,9 +133,13 @@ def nomi(c):
 def controlla_catalogo(db):
     tutti = list(db.scalars(select(Status).order_by(Status.voce_id)))
     rev = revisione()
-    assert [s.voce.nome for s in tutti] == list(rev.STATUS) and len(tutti) == 35
+    r11 = revisione("0011")  # passo 6c-2: tre status in più, durate suggerite, quattro flag
+    assert [s.voce.nome for s in tutti] == list(rev.STATUS) + list(r11.NUOVI) and len(tutti) == 38
     assert all(s.voce.tipo == "status" and s.voce.stato == "definita" and s.parent_id is None and s.mech is None
-               and s.durata_suggerita_s is None and s.dispellabile for s in tutti)
+               for s in tutti)
+    assert [s.voce.nome for s in tutti if not s.dispellabile] == ["Debolezza post-mortem", "Slancio di rinascita"]
+    assert {s.voce.nome: s.durata_suggerita_s for s in tutti if s.durata_suggerita_s is not None} == r11.DURATE
+    assert [s.voce.nome for s in tutti if s.durata_suggerita_s is None] == ["Neutrale", "Salvavita", "Forma"]
     per = {s.voce.nome: s for s in tutti}
     # il tipo di danno è un riferimento (D41): Veleno a se stesso, Bruciatura alla sfera Ignis, Sanguinamento è fisico
     assert (per["Veleno"].polarita, per["Veleno"].stack_max) == ("cattivo", 10)
@@ -151,7 +155,12 @@ def controlla_catalogo(db):
     assert flags[per["Invisibile"].voce_id] == ["invisibilita", "non_bersagliabile", "si_rompe_agisce"]
     assert flags[per["Indebolito"].voce_id] == ["danno_bonus", "valore_negativo"]
     assert flags[per["Sonno"].voce_id] == ["salta_turno", "si_rompe_colpito"]
-    assert per["Gelo"].voce_id not in flags and per["Forma"].voce_id not in flags
+    assert per["Gelo"].voce_id not in flags and per["Forma"].voce_id not in flags and per["Bagnato"].voce_id not in flags
+    assert flags[per["Legame"].voce_id] == ["legame", "termina_con_scontro"]
+    assert flags[per["Provocato"].voce_id] == ["provocazione", "termina_con_scontro"]
+    assert flags[per["Debolezza post-mortem"].voce_id] == ["malus_morte", "persiste_alla_morte"]
+    assert flags[per["Slancio di rinascita"].voce_id] == ["bonus_morte", "persiste_alla_morte"]
+    assert (per["Bagnato"].polarita, per["Bagnato"].voce.descrizione[:8]) == ("cattivo", "Fradicio")
     # ogni modificatore di prima è un flag del catalogo chiuso, con lo stesso testo
     assert {f: catalogo.FLAGS[f] for f in status.MODIFICATORI} == MODIFICATORI_DI_PRIMA
     assert db.scalar(select(func.count()).select_from(StatusCombinazione)) == 0  # le regole le crea il Master (D12)
@@ -178,7 +187,7 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
     voce = Table("voce", MetaData(), autoload_with=engine)
     with engine.connect() as c:  # tornando indietro le voci restano: non si cancellano mai
         voci = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all()
-    assert len(voci) == 35
+    assert len(voci) == 38
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0007" and verifica(engine) == []
     with engine.connect() as c:  # le stesse voci, riusate
@@ -205,7 +214,7 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
     prepara(url)
     eng = create_engine(url)
     with eng.connect() as c:
-        assert conta(c, TABELLE) == [35, 0]
+        assert conta(c, TABELLE) == [38, 0]
         st, v = Table("status", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         assert c.execute(select(v.c.nome, st.c.polarita).join(st, st.c.voce_id == v.c.id).order_by(v.c.id)).first() \
             == ("Veleno", "cattivo")
@@ -215,9 +224,17 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
 
 def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master):
     """Il seed dell'app (DB di sviluppo e di test) e la revisione scrivono lo stesso catalogo, ed è l'elenco di prima."""
-    rev = revisione()
-    assert rev.STATUS == status.SEED_STATUS and rev.AGGIUNTE == status.SEED_AGGIUNTE
-    assert list(rev.STATUS) == list(status.SEED_STATUS)  # anche l'ordine
+    rev, r11 = revisione(), revisione("0011")
+    # i 35 di sempre, nello stesso ordine, poi i tre del passo 6c-2 (0011)
+    assert list(status.SEED_STATUS) == list(rev.STATUS) + list(r11.NUOVI)
+    assert {k: status.SEED_STATUS[k] for k in rev.STATUS} == rev.STATUS
+    assert {k: status.SEED_AGGIUNTE[k] for k in rev.AGGIUNTE} == rev.AGGIUNTE
+    assert status.SEED_DURATE == r11.DURATE
+    for nome, (polarita, descrizione, stack_max, dispellabile, flags) in r11.NUOVI.items():
+        d = status.SEED_STATUS[nome]
+        assert (d["polarita"], d["desc"], d.get("stack_max"), d.get("dispellabile", True)) == (polarita, descrizione, stack_max, dispellabile)
+        assert tuple(status.SEED_AGGIUNTE.get(nome, {}).get("flags", ())) == flags
+    assert {k: tuple(status.SEED_AGGIUNTE[k]["flags"]) for k in r11.FLAG} == r11.FLAG
     with SessionLocal() as db:
         dalla_revisione = status.per_scontro(db)
         assert senza_id(dalla_revisione) == senza_id(status_seed())  # ciò che i test del motore usano senza database
@@ -233,6 +250,10 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
         db.rollback()
     # l'editor delle meccaniche riceve ciò che riceveva: stessi status, stessi campi, stesso ordine
     m = meta_status(client, master)
+    nuovi = {k: m["status"].pop(k) for k in r11.NUOVI}  # i tre del passo 6c-2, in coda: senza modificatori
+    assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
+                     "Debolezza post-mortem": {"polarita": "cattivo", "stack_max": 1, "mod": {}, "desc": "−10% a tutte le statistiche."},
+                     "Slancio di rinascita": {"polarita": "buono", "stack_max": 1, "mod": {}, "desc": "+50% EXP."}}
     assert m == {"status": come_prima(rev.STATUS), "modifiers": MODIFICATORI_DI_PRIMA}
     assert list(m["status"]) == list(rev.STATUS) and list(m["modifiers"]) == list(MODIFICATORI_DI_PRIMA)
     assert list(m["status"]["Veleno"]) == ["polarita", "stack_max", "mod", "tipo", "desc"]
@@ -293,7 +314,7 @@ def test_names_become_ids_in_one_place(client):
         assert status.risolvi(tab, "veleno") == status.risolvi(tab, "  VELENO ") == veleno
         assert status.risolvi(tab, "ferita  grave") == status.risolvi(tab, "Ferita grave") is not None
         assert status.risolvi(tab, veleno) == veleno  # un id resta se stesso
-        for no in ("Bagnato", "", None, True, 999999, "Forma: Lupo"):
+        for no in ("Unto", "", None, True, 999999, "Forma: Lupo"):
             assert status.risolvi(tab, no) is None
         # un alias trova lo status, ma non copre mai il nome di un altro
         catalogo.aggiungi_alias(db, db.get(Status, veleno).voce, "Tossina")
@@ -308,18 +329,18 @@ def test_service_validates_and_database_enforces_the_shape(client):
     with SessionLocal() as db:
         a, b, c = (status.id_di(db, n) for n in ("Gelo", "Bruciatura", "Stordito"))
         with pytest.raises(status.StatusNonValido, match="polarità"):
-            status.crea(db, "Bagnato")
+            status.crea(db, "Unto")
         with pytest.raises(status.StatusNonValido, match="Esiste già"):
             status.crea(db, "veleno", polarita="cattivo")
         with pytest.raises(status.StatusNonValido, match="non è un flag degli status"):
-            status.crea(db, "Bagnato", polarita="cattivo", flags=["sfera_pura"])
+            status.crea(db, "Unto", polarita="cattivo", flags=["sfera_pura"])
         with pytest.raises(status.StatusNonValido, match="Genitore"):
-            status.crea(db, "Bagnato", parent_id=999999)
+            status.crea(db, "Unto", parent_id=999999)
         with pytest.raises(status.StatusNonValido, match="soglia"):
-            status.crea(db, "Bagnato", polarita="cattivo", diventa_id=a)
+            status.crea(db, "Unto", polarita="cattivo", diventa_id=a)
         with pytest.raises(status.StatusNonValido, match="intero"):
-            status.crea(db, "Bagnato", polarita="cattivo", stack_max=0)
-        bagnato = status.crea(db, "Bagnato", polarita="cattivo", descrizione="Fradicio.", durata_suggerita_s=18)
+            status.crea(db, "Unto", polarita="cattivo", stack_max=0)
+        bagnato = status.crea(db, "Unto", polarita="cattivo", descrizione="Fradicio.", durata_suggerita_s=18)
         assert bagnato.voce.stato == "definita" and bagnato.dispellabile is True
         # regole: l'ordine non conta, niente doppioni, due status diversi, tutti del catalogo
         r = status.crea_regola(db, max(a, bagnato.voce_id), min(a, bagnato.voce_id), c)
@@ -438,9 +459,9 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
         prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status"))
     with caplog.at_level(logging.WARNING, logger="statisfy.status"):
         give(client, master, 1, "Morso", applica("veleno", valore=7, turni=2))
-        give(client, master, 1, "Secchiata", M(EFF("status_applica", status="Bagnato", turni=2, polarita="cattivo"),
+        give(client, master, 1, "Secchiata", M(EFF("status_applica", status="Unto", turni=2, polarita="cattivo"),
                                                mp=0, tiro_colpire=False))
-    assert "Bagnato" in caplog.text and "veleno" not in caplog.text  # annotato solo ciò che non è nel catalogo
+    assert "Unto" in caplog.text and "veleno" not in caplog.text  # annotato solo ciò che non è nel catalogo
     spell = {"name": "Pioggia", "effect": "Bagna tutti.", "origin": "grimorio",
              "spheres": [{"s": "Aqua", "role": "forma", "trav": False}], "combo": False, "level": 1, "meta": [],
              "env": {"zone": "", "ley": 0, "anti": False}, "risk": {}, "cost": None, "cd": None, "charId": 1,
@@ -456,16 +477,16 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
     # «veleno» è il Veleno del catalogo: stesso id, stesso nome, stessa meccanica
     assert (veleno["nome"], veleno["status_id"], veleno["mod"], veleno["stat"]) \
         == ("Veleno", sid("Veleno"), {"tick_danno": True}, "Veleno")
-    # «Bagnato» non è nel catalogo: un'etichetta senza meccanica e senza id, come prima
-    assert (bagnato["nome"], bagnato["status_id"], bagnato["mod"], bagnato["polarita"]) == ("Bagnato", None, {}, "cattivo")
+    # «Unto» non è nel catalogo: un'etichetta senza meccanica e senza id, come prima
+    assert (bagnato["nome"], bagnato["status_id"], bagnato["mod"], bagnato["polarita"]) == ("Unto", None, {}, "cattivo")
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
-        assert status.id_di(db, "Bagnato") is None and status.id_di(db, "Fradicio") is None
+        assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
     assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS)
 
 
 def test_unknown_names_still_work_as_plain_labels(client):
-    """Un nome di status che non è nel catalogo (il modello della Forgia con «Bagnato», o un nome qualsiasi) funziona
+    """Un nome di status che non è nel catalogo (il modello della Forgia con «Unto», o un nome qualsiasi) funziona
     come prima: l'etichetta si applica, si conta, si consuma e si controlla. Le «cariche» non sono più un esempio di
     etichetta: sono risorse del catalogo (D43, tests/test_passo6c1.py); pagare consumando gli stack di uno status
     resta (`costi.status`)."""
@@ -481,8 +502,8 @@ def test_unknown_names_still_work_as_plain_labels(client):
     assert [x["stack"] for x in eric["status"]] == [4]  # stessa etichetta: si accumula
     E.act(s, {"attore": "p1", "abilita": "Scarica", "bersagli": ["n1"]}, random.Random(3))
     assert eric["status"][0]["stack"] == 2 and lupo["hp"] == 990
-    E.add_status(ctx(s), eric, lupo, "Bagnato")
-    cond = MECH.Condizione(soggetto="bersaglio", test="ha_status", status="Bagnato")
+    E.add_status(ctx(s), eric, lupo, "Unto")
+    cond = MECH.Condizione(soggetto="bersaglio", test="ha_status", status="Unto")
     assert E.cond_ok(ctx(s), cond, eric, lupo, None) and not E.cond_ok(ctx(s), cond, eric, eric, None)
     assert "combinazioni" not in s  # un'etichetta non entra nelle regole di combinazione
 
@@ -525,14 +546,14 @@ def test_combination_rule_routes(client, master, p1):
     assert client.post("/api/status/combinazioni", json={"status_a": 1, "status_b": 2, "risultato": 3},
                        headers=p1).status_code == 403
     cat = client.get("/api/status", headers=master).json()
-    assert len(cat["status"]) == 35 and cat["combinazioni"] == []
+    assert len(cat["status"]) == 38 and cat["combinazioni"] == []
     gelo = next(d for d in cat["status"] if d["nome"] == "Gelo")
     assert gelo["soglia"] == 3 and gelo["flags"] == [] and gelo["parent_id"] is None
     out = regola(client, master, "bruciatura", gelo["id"], "Stordito")  # per nome (come nelle meccaniche) o per id
     r = out["combinazioni"][0]
     assert {r["a_nome"], r["b_nome"]} == {"Bruciatura", "Gelo"} and r["risultato_nome"] == "Stordito" and r["a"] < r["b"]
     assert "esiste già" in regola(client, master, "Gelo", "Bruciatura", "Stordito", 422)["detail"]
-    assert "non è uno status del catalogo" in regola(client, master, "Gelo", "Bagnato", "Stordito", 422)["detail"]
+    assert "non è uno status del catalogo" in regola(client, master, "Gelo", "Unto", "Stordito", 422)["detail"]
     assert "due status diversi" in regola(client, master, "Gelo", "gelo", "Stordito", 422)["detail"]
     assert client.delete(f"/api/status/combinazioni/{r['id']}", headers=master).json()["combinazioni"] == []
     assert client.delete(f"/api/status/combinazioni/{r['id']}", headers=master).status_code == 404

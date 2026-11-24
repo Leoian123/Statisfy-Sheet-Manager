@@ -12,8 +12,8 @@ Riferimento funzionale: il mockup in `mockup/` (`rules.js`, `data.js`, `screens/
 - Limiti e conflitti (tutti con `detail` in italiano):
   - **413** corpo oltre 1 MB (JSON) o 6 MB (multipart).
   - **422** numeri non finiti nel JSON (`NaN`, `Infinity`, `1e999`) e interi oltre i 64 bit (anche negli id del percorso).
-    Tetti: `amount` delle azioni di combattimento ≤ 10⁹, `hpPerTurn` e `absorb` degli effetti entro ±10⁹, `text` ≤ 300
-    caratteri, `level` ≤ 9999, `corone`/`scellini` ≤ 10¹².
+    Tetti: `amount` delle azioni di combattimento ≤ 10⁹, `valore` di uno status entro ±10⁹, `level` ≤ 9999,
+    `corone`/`scellini` ≤ 10¹².
   - **409** blocco ottimistico: se due sessioni salvano lo stesso PG (o la stessa voce della Forgia) nello stesso istante,
     la seconda riceve 409 «modificato da un'altra sessione» e deve ricaricare. Vale anche per vincoli violati in
     contemporanea (es. due PG con lo stesso nome).
@@ -223,37 +223,71 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 - Dopo ogni modifica HP/MP/SP correnti vengono limitati ai nuovi massimi.
 
 ### Combattimento (ogni rotta → `Character`, con riga aggiunta a `combat.log`)
+Dal passo 6c-2 la plancia non ha più un elenco di «effetti» (D52): ciò che un PG ha addosso sono gli status
+(`Character.status`), gli stessi di uno scontro. Nelle righe del registro il valore attuale di una risorsa è scritto per
+difetto (99,6 → «99», D54); le risposte portano sempre il valore esatto.
 - `POST /api/characters/{id}/combat/action` `{type: "damage"|"heal"|"spend"|"restore", amount: int>0, risorsa_id?: int}`
-  damage: prima consuma gli effetti con `absorb` (rimossi a 0), poi HP (min 0). heal: HP fino al max.
+  damage: prima consuma gli scudi, cioè gli status addosso con il flag `scudo`, nell'ordine in cui sono arrivati (quello
+  esaurito si toglie; «Scudo assorbe 30 danni e si dissolve.»), poi HP (min 0). heal: HP fino al max.
   spend / restore: spendi o ripristina una risorsa posseduta, indicata con `risorsa_id` (`Character.risorse[].id`).
   spend: 422 se insufficienti. restore: recupero fino al massimo, non registrato. 422 se il PG non possiede la risorsa.
   Le forme di prima con il codice nel tipo (`spend_mp`, `restore_ki`…) restano accettate.
 - `POST /api/characters/{id}/combat/end-turn` — passano i secondi di un turno (6) nel contesto del turno di scontro: ogni
   risorsa posseduta che ha una regola di rigenerazione in quel contesto recupera, mai oltre il massimo (oggi MP +15% e
   SP +25% del massimo, KI +VIT/30; gli HP non hanno una regola). Il valore salvato è esatto (136,5); nel registro è
-  intero. Poi applica `hpPerTurn`, decrementa i turni degli effetti e rimuove quelli a 0, `turn`+1. Le ricariche
-  (`combat.cooldowns`) scalano di un turno perché è passato il tempo di un turno (D39). Riga nel registro: «Fine turno:
-  MP +137, SP +840.».
-  È tempo che passa (D15): anche gli status addosso al PG (`Character.status`) perdono 6 secondi e a zero scadono
-  («Status terminati: Veleno.»). Gli effetti scritti a mano (`combat.effects`) restano quelli di prima, in turni.
-- `POST /api/characters/{id}/combat/effects` `{name, kind, turns, text?, hpPerTurn?, absorb?}`
-- `DELETE /api/characters/{id}/combat/effects/{index}?name=` — `name` facoltativo: il nome dell'effetto che il client vede in quella posizione; se non corrisponde (lista cambiata in un'altra sessione) → 409 e nessuna rimozione
-- `POST /api/characters/{id}/combat/reset` — turno 1, effetti/cooldown/log svuotati.
-- `POST /api/characters/{id}/death` `{hubris: bool, respawn: "checkpoint"|"here"}` — regola morte (−1,5 livelli, −3 per Hubris, lv 1–2 protetti); respawn checkpoint → risorse al 50% (KI incluso), here → 1 HP e MP/SP/KI invariati; effetti e cooldown azzerati; valorizza `death`.
+  intero. Poi `turn`+1. Le ricariche (`combat.cooldowns`) scalano di un turno perché è passato il tempo di un turno
+  (D39). Riga nel registro: «Fine turno: MP +137, SP +840.».
+  È tempo che passa (D15): gli status addosso al PG (`Character.status`) perdono 6 secondi e a zero scadono («Status
+  terminati: Veleno.»), e un danno o una cura a turno scatta (D48: «Sanguinamento: −3 HP.»). Uno status nascosto al
+  giocatore non viene nominato: i suoi HP compaiono senza nome («−5 HP.») e la sua fine non si scrive (D53).
+- ~~`POST /api/characters/{id}/combat/effects`~~ — **tolta** (D52): risponde 405. Uno status si applica dal catalogo,
+  `POST /api/status/portatori/pg/{id}` (solo Master).
+- `DELETE /api/characters/{id}/combat/effects/{index}?name=` — resta solo per togliere gli «effetti» scritti a mano prima del
+  passo 6c-2 e rimasti nei dati (`combat.effects`, presente solo se ce ne sono; non agiscono più). `name` facoltativo: il
+  nome dell'effetto che il client vede in quella posizione; se non corrisponde → 409 e nessuna rimozione.
+- `POST /api/characters/{id}/combat/reset` — «Nuovo scontro»: turno 1, cooldown e log svuotati. Gli status non si toccano (D50).
+- `POST /api/characters/{id}/death` `{hubris: bool, respawn: "checkpoint"|"here"}` — regola morte (−1,5 livelli, −3 per Hubris,
+  lv 1–2 protetti); respawn checkpoint → risorse al 50% (KI incluso), here → 1 HP e MP/SP/KI invariati; cooldown azzerati.
+  **Status (D50):** il PG perde gli status che ha addosso, tranne quelli con il flag `persiste_alla_morte` (proprio o
+  ereditato); poi, se il livello non è protetto, riceve i due status della morte, trovati dai flag `malus_morte` e
+  `bonus_morte` (seed: «Debolezza post-mortem» 1 ora, «Slancio di rinascita» 30 minuti), per la durata suggerita dalla
+  loro definizione. Valorizza `death`: `{lost, protected, malus, bonus, status: [{id, nome, descrizione, polarita,
+  durata_s}], persi: [nome]}`. `malus` e `bonus` sono il testo di sempre («−10% a tutte le statistiche per 1 ora»),
+  ricavato dai due status; `status` li elenca; `persi` sono i nomi degli status persi (non quelli nascosti al giocatore).
+  I due status non cambiano ancora i numeri: arrivano con i modificatori (passo 8).
+- **«Usa abilità» dalla scheda**, senza aprire uno scontro: `GET /api/characters/{id}/abilita` (abilità usabili e bersagli
+  possibili), `POST …/abilita/anteprima` e `POST …/abilita` `{abilita, bersaglio?: {tipo: "nessuno"|"pg"|"creatura"|"voce", …},
+  tiri?}` → `{character, eventi, passi, tiri}`. Il calcolo è quello del motore degli scontri, su uno stato temporaneo.
+  **Un solo elenco di status (D52):** prima del calcolo lo stato riceve gli status che chi usa e il PG bersaglio hanno
+  addosso, dopo le differenze tornano sulle loro righe con le tre operazioni (applica, rimuovi, modifica). Quindi gli
+  stack si sommano, lo Scudo addosso al bersaglio assorbe, chi è stordito o silenziato riceve 422 («Kelvin non può agire
+  (Stordito).»), e una combinazione riconosciuta apre la richiesta `combinazione_status`. `eventi` e il registro del PG
+  non nominano gli status nascosti a chi non è il Master.
 
 ## Il tempo fuori dagli scontri (`/api/tempo`, solo master)
 Il tempo si misura in secondi e passa in un solo modo (D15): a fine turno negli scontri e sulla scheda, oppure quando il
 Master lo fa passare da qui, scegliendo chi, per quanto e facendo cosa. Le regole di rigenerazione stanno nei dati di ogni
 risorsa, una per contesto: senza una regola per il contesto scelto la risorsa non si rigenera. Le durate degli status
-addosso ai PG scalano comunque, in qualsiasi contesto, e a zero lo status scade; i perenni restano. Anche le ricariche a
+addosso ai PG scalano comunque, in qualsiasi contesto, e a zero lo status scade; i perenni restano. **Un danno o una cura
+a turno agisce anche qui (D48)**: una volta per ogni turno di 6 secondi trascorso e fino alla scadenza (3 turni rimasti =
+3 scatti, l'ultimo insieme alla scadenza; uno status perenne scatta ogni 6 secondi), con lo stesso calcolo dell'inizio
+turno in uno scontro (intensità × stack, resistenze, scudi, anti-cura), sugli HP del PG, mai sotto zero né oltre il
+massimo. Rigenerazione e scatti si intrecciano nel tempo, quindi il risultato non dipende da come il tempo viene diviso.
+A zero HP uno status non agisce. Anche le ricariche a
 turni della plancia (`combat.cooldowns`) scalano in qualsiasi contesto (D39): una ricarica può avere `secondi` (il tempo
 rimasto) accanto a `turns` (ciò che si mostra, per eccesso).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
   turno_secondi: 6}`. I contesti sono voci aperte del catalogo (oggi Combattimento, Fuori combattimento, Meditazione);
   `turno_scontro` segna quello usato a fine turno.
 - `POST /api/tempo/avanza` `{char_ids: int[] (1–200), secondi: int (1–31.622.400), contesto_id: int}` →
-  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti, pronte}]}`.
-  `scaduti` = i nomi degli status terminati; `pronte` = le abilità la cui ricarica è finita.
+  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti, pronte,
+  scatti, a_terra}]}`.
+  `scaduti` = i nomi degli status terminati; `pronte` = le abilità la cui ricarica è finita; `scatti` = `[{nome, scatti,
+  hp, nascosto}]`, per ogni danno o cura a turno che ha cambiato gli HP: quante volte è scattato e di quanto in tutto;
+  `a_terra` = gli HP sono arrivati a zero. La risposta è per il Master e nomina anche gli status nascosti; la riga nel
+  registro del PG no («…, Veleno −30 HP, status terminati: Veleno»; per uno nascosto «altro −15 HP»).
+  422 «fai passare il tempo in più volte» se per un PG servirebbero più di 20.000 scatti calcolati uno per uno (una
+  situazione che non cambia più, a zero HP o al massimo, si salta in un passo e non conta): non cambia nulla.
   Ogni regola è un ritmo, applicato al tempo trascorso (D38): `formula × secondi / ogni_secondi`, con i decimali (59 s con
   una regola al minuto = 59/60 della regola). Il risultato non dipende da come il tempo viene diviso. `recuperato` è
   esatto e può essere negativo (una risorsa che si disperde). Mai oltre il massimo, mai sotto zero. Chi recupera qualcosa,
@@ -325,7 +359,8 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   monete (Corone = numero × grado² / 4 ±50%, più 0–19 Scellini) e materiali. Senza `seed` è casuale.
 - `POST /api/forge/drop-roll` `{profile: DropProfile, seed?: int}` → `{rolls: [{d100, what, rarity}], text}` («Tira il bottino»: `text` va nel bottino deciso dal Master).
 - `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), clear_effects?: bool = true}` → `{rested: [{id, name}]}`: **riposo**. Ogni risorsa posseduta
-  al massimo per i PG scelti (tutti se `char_ids` manca); con `clear_effects` toglie effetti e ricariche e riporta il turno a 1. L'esito della morte
+  al massimo per i PG scelti (tutti se `char_ids` manca); con `clear_effects` azzera le ricariche e riporta il turno a 1 (gli
+  status addosso non si toccano). L'esito della morte
   sparisce e ogni PG ha una riga «Riposo: …» nel registro del combattimento. 404 se un id non esiste.
 - `GET /api/forge/encounters/{id}/exp?mode=intera|divisa` → `{mode, party: int, rows: ExpRow[]}`: anteprima della chiusura.
 - `POST /api/forge/encounters/{id}/close` `{mode: "intera"|"divisa"}` → `{entry, results: ExpRow[], messages}`; 409 se già chiuso.
@@ -344,7 +379,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   (`index` della creatura, Vita = numero × Vita di una, tra 0 e il massimo). Stato in `entry.data.live = {active, turn, hp: [...]}`;
   409 se l'incontro è chiuso o non è in corso. La chiusura lo ferma.
 - `GET /api/forge/board` → dati della **Plancia di comando** del Master in una chiamata: `{campaign, party: [{id, name, classe, owner_name,
-  level, exp_pct, power_rank, resources, maxes, dead, effects}], npcs, encounters: [ForgeEntry + {live, creatures: [{name, count, rarity,
+  level, exp_pct, power_rank, resources, maxes, dead, status: [{id, nome, polarita, durata_s, turni, stack, visibile}]}], npcs, encounters: [ForgeEntry + {live, creatures: [{name, count, rarity,
   level, max, hp}]}] (non chiusi), active_encounter_id, library (voci assegnabili), counts: {ForgeKind: n}, log: [{at, text, entry_id, kind}]}`.
   `log` = registro della sessione corrente (creazioni, assegnazioni, turni, chiusure: `entry.data.events`), dal più recente.
 
@@ -566,7 +601,14 @@ Solo Master (`/api/admin`, 403 altrimenti):
 - **Scontro** (uno attivo alla volta; stato del motore `backend/app/engine.py`):
   - `GET /api/scontri/attivo` → `{scontro: {id, name, version, state, mine, master, can_undo} | null}` (abilità dei
     nemici nascoste ai giocatori).
-  - `GET /api/scontri/candidati` (Master): incontri aperti e PG con il numero di abilità con meccanica.
+    **Status nascosti (D53):** solo il Master riceve gli status con `nascosto: true` e le righe di `state.registro` (e di
+    `result.eventi`) che li nominano. Chi non è il Master non riceve né gli uni né le altre; dove serve legge la stessa
+    notizia senza il nome («Kelvin subisce 5 danni. HP 2.405.», «Eric salta il turno.»).
+  - `GET /api/scontri/candidati` (Master): incontri aperti e PG con il numero di abilità con meccanica e, per ogni PG,
+    `status: [{id, nome, polarita, durata_s, turni, stack, visibile}]`: ciò che ha già addosso e porterà nello scontro
+    (D52; solo un'informazione).
+  - `POST /{id}/chiudi` (Master): gli status restano addosso (D4, D49), tranne quelli con il flag `termina_con_scontro`
+    (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
   - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, creature?: [{name, count, level, rarity, size}], tiri?}`.
   - `POST /{id}/anteprima` `{attore, abilita, bersagli}` → `{passi, richieste, stima, reazioni}` (nessuna modifica).
   - `POST /{id}/azione` `{version, attore, abilita, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
@@ -635,13 +677,23 @@ creare o modificare uno status: arrivano con gli editor del catalogo.
     PG la richiesta si può accettare anche dopo la chiusura dello scontro. `rifiutata` non cambia nulla.
 
 ### Status addosso ai portatori (passo 6b; D4, D15)
+`GET /api/status` (Master) → `{status: [definizioni], combinazioni: [...], turno_secondi: 6}`; ogni definizione ha
+`durata_suggerita_s` (D47) e `flags` (propri ed ereditati).
+
+**`Character.status`** (e `status` nelle risposte qui sotto): `[{id, status_id, nome, descrizione, polarita, durata_s,
+turni, stack, valore, chiave, tipo_danno, origine_voce_id, applicata_at, visibile, flags}]`. `visibile: false` = il
+giocatore non lo vede (D53): **una scheda letta da chi non è il Master non contiene gli status nascosti**, in nessuna
+rotta; il Master li riceve tutti. `flags` = i comportamenti dello status (uno scudo si riconosce da `scudo`).
+
 Il Master dà, toglie e modifica uno status su qualsiasi portatore, in qualunque momento, dentro o fuori da uno scontro.
 `tipo` = `pg` | `npc` | `creatura` (l'id è quello del PG, del PNG o dell'esemplare di creatura). Sono le sole tre
 operazioni che scrivono gli status (applica, rimuovi, modifica). Se il portatore è in uno scontro in corso, lo scontro
 vede il cambiamento alla sua prossima azione.
 - `GET /api/status/portatori/{tipo}/{id}` → `{portatore: {pg_id | npc_id | creatura_id, nome}, status: [...],
   turno_secondi: 6}`, con gli status nella forma di `Character.status`. 404 se il portatore non esiste.
-- `POST /api/status/portatori/{tipo}/{id}` `{status, durata_s?, perenne?, stack?, valore?, chiave?}` (`chiave` = per una
+- `POST /api/status/portatori/{tipo}/{id}` `{status, durata_s?, perenne?, stack?, valore?, chiave?, visibile?}`
+  (`visibile: false` = il giocatore non lo vede; lo status agisce comunque. Se si somma a uno che il portatore ha già,
+  resta com'era quello; uno status nascosto che arriva alla soglia o si combina dà un risultato nascosto. `chiave` = per una
   resistenza, una vulnerabilità o un danno a turno il tipo di danno, per nome o per riferimento: si salva come collegamento
   alla sua voce; per «Modifica» la statistica di combattimento) → 201, la risposta di
   `GET` più `registro` (cosa è successo, riga per riga) e `richieste` (id delle richieste di combinazione aperte).
@@ -652,10 +704,11 @@ vede il cambiamento alla sua prossima azione.
   Valgono le regole di uno scontro: se lo ha già, gli stack si sommano (fino al massimo dello status) e resta la durata
   più lunga; gli scudi si sommano; alla soglia lo status diventa quello successivo (3 Gelo → Congelato per 6 secondi);
   chi è rivelato non diventa invisibile (lo dice `registro`, e non si applica nulla). Su un PG ogni riga di `registro`
-  va anche nel registro del combattimento.
-- `PATCH /api/status/istanze/{id}` `{durata_s?, perenne?, stack?, valore?}` → la risposta di `GET`. Cambia solo i campi
-  indicati: `durata_s` allunga o accorcia, `perenne: true` toglie la scadenza. 422 senza nessun campo o con valori fuori
-  intervallo, 404 se l'istanza non esiste.
+  va anche nel registro del combattimento, tranne quelle che nominano uno status nascosto (il registro lo legge anche il
+  giocatore).
+- `PATCH /api/status/istanze/{id}` `{durata_s?, perenne?, stack?, valore?, visibile?}` → la risposta di `GET`. Cambia solo i
+  campi indicati: `durata_s` allunga o accorcia, `perenne: true` toglie la scadenza, `visibile` mostra o nasconde lo status
+  al giocatore. 422 senza nessun campo o con valori fuori intervallo, 404 se l'istanza non esiste.
 - `DELETE /api/status/istanze/{id}` → la risposta di `GET`; 404 se non esiste.
 
 ## Servizio e produzione

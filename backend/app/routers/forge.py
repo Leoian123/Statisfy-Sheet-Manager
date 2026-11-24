@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, tipi_danno
+from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, status_istanze, tipi_danno
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
@@ -320,8 +320,9 @@ def assign_entry(entry_id: int, data: AssignIn, db: Session = Depends(get_db)):
 @router.post("/party/rest")
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
     """Riposo del gruppo: HP, MP, SP (e KI) al massimo per i PG scelti (tutti se `char_ids` manca).
-    Con `clear_effects` toglie anche effetti e cooldown e riporta il turno a 1; l'esito della morte sparisce.
-    Una riga nel registro del combattimento di ognuno."""
+    Con `clear_effects` azzera anche le ricariche e riporta il turno a 1; l'esito della morte sparisce.
+    Gli status addosso non si toccano (D52: non c'è più un elenco di «effetti» della plancia; uno status scade quando
+    il Master fa passare il tempo, o lo toglie lui). Una riga nel registro del combattimento di ognuno."""
     chars = _chars(db)
     if data.char_ids is not None:
         want = set(data.char_ids)
@@ -336,8 +337,8 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
         for k, v in mx.items():
             r[k] = v
         if data.clear_effects:
-            combat.update({"turn": 1, "effects": [], "cooldowns": []})
-        rules.add_log(combat, "Riposo: risorse al massimo" + (", effetti e ricariche azzerati." if data.clear_effects else "."))
+            combat.update({"turn": 1, "cooldowns": []})
+        rules.add_log(combat, "Riposo: risorse al massimo" + (", ricariche azzerate." if data.clear_effects else "."))
         _store(c, combat, r)
         rested.append({"id": c.id, "name": c.name})
     db.commit()
@@ -410,8 +411,9 @@ def board(db: Session = Depends(get_db)):
         party.append({"id": c.id, "name": c.name, "classe": c.classe, "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
                       "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
-                      "effects": [{"name": x.get("name"), "kind": x.get("kind"), "turns": x.get("turns")}
-                                  for x in (c.combat or {}).get("effects") or []]})
+                      # gli status addosso (D52), anche quelli nascosti al giocatore: la plancia è del Master
+                      "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
+                                 for x in status_istanze.di(db, c, nascosti=True)]})
     entries = _entries(db)
     names = _names(db)
     encounters = []

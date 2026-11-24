@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { tempoApi, type Contesto, type TempoEsito } from "../api/tempo";
 import { useAppData } from "../auth/AppData";
-import { n, nDelta } from "../lib/format";
+import { n, nDelta, nRes } from "../lib/format";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -75,8 +75,10 @@ export function TempoWin() {
       const out = await tempoApi.avanza([...chi], secondi, ctx);
       setEsito(out);
       const mossi = out.personaggi.filter((p) => Object.keys(p.recuperato).length).length;
+      const a_terra = out.personaggi.filter((p) => p.a_terra).map((p) => p.name);
       toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} PG (${out.contesto.nome}).`,
-        mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare."], { gold: true });
+        mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare.",
+        ...(a_terra.length ? [`HP a zero: ${a_terra.join(", ")}.`] : [])], { gold: true });
       refreshChars();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   }
@@ -90,7 +92,7 @@ export function TempoWin() {
               {tutti ? "Nessuno" : "Tutti"}
             </button>
             {list.map((c) => (
-              <label key={c.id} className={`chip ${chi.has(c.id) ? "violet" : "muted"} ms-tempo-pg`} title={`${c.name} · Lv ${n(c.level)} · HP ${n(c.hp)} / ${n(c.hp_max)}`}>
+              <label key={c.id} className={`chip ${chi.has(c.id) ? "violet" : "muted"} ms-tempo-pg`} title={`${c.name} · Lv ${n(c.level)} · HP ${nRes(c.hp)} / ${n(c.hp_max)}`}>
                 <input type="checkbox" className="sr-only" aria-label={c.name} checked={chi.has(c.id)} onChange={() => toggle(c.id)} />{c.name}
               </label>
             ))}
@@ -122,7 +124,7 @@ export function TempoWin() {
               {scelto.rigenerazioni.length
                 ? <>Si rigenerano: {Array.from(new Set(scelto.rigenerazioni.map((r) => r.risorsa))).join(", ")} (passa sopra per le regole). Mai oltre il massimo.</>
                 : "In questo contesto nessuna risorsa si rigenera."}
-              {" "}Status a tempo e ricariche scalano comunque.
+              {" "}Status a tempo e ricariche scalano comunque; veleni, emorragie e rigenerazioni agiscono a ogni turno che passa.
             </p>
           )}
           {error && <InlineError message={error} />}
@@ -133,10 +135,18 @@ export function TempoWin() {
                 const voci = Object.entries(p.recuperato);
                 const scaduti = p.scaduti ?? [];
                 const pronte = p.pronte ?? [];
+                const scatti = (p.scatti ?? []).filter((x) => x.hp);
                 return (
-                  <li key={p.id} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${n(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
+                  <li key={p.id} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${nRes(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
                     <b>{p.name}</b>
                     <span className="small">{voci.length ? voci.map(([k, v]) => `${k.toUpperCase()} ${nDelta(v)}`).join(", ") : <span className="muted">nulla da recuperare</span>}</span>
+                    {scatti.length > 0 && (
+                      <span className="small" title={"Danni e cure a turno: agiscono una volta per ogni turno trascorso, fino alla scadenza\n"
+                        + scatti.map((x) => `${x.nome}: ${n(x.scatti)} ${x.scatti === 1 ? "scatto" : "scatti"}${x.nascosto ? " (nascosto al giocatore)" : ""}`).join("\n")}>
+                        {scatti.map((x) => `${x.nome} ${nDelta(x.hp)} HP`).join(", ")}
+                      </span>
+                    )}
+                    {p.a_terra && <span className="chip bad" title="Gli HP sono arrivati a zero mentre il tempo passava">HP a zero</span>}
                     {scaduti.length > 0 && <span className="small" title="Status terminati mentre il tempo passava">terminati: {scaduti.join(", ")}</span>}
                     {pronte.length > 0 && <span className="small" title="Abilità la cui ricarica è finita mentre il tempo passava">di nuovo pronte: {pronte.join(", ")}</span>}
                   </li>

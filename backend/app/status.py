@@ -51,18 +51,23 @@ MODIFICATORI = (
     "danno_bonus", "furto_vita", "riflesso", "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra",
     "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura")
 # Flag di uno status che non sono modificatori: il motore li legge sulla definizione.
-FLAG_INTERNI = ("invisibilita", "valore_negativo")
+FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
+                "bonus_morte")
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # Gli status che il motore applica da solo (scudo, salvavita, legame, danno riflesso, rivela, modifica di una
 # statistica) si trovano dal flag: è lo «status di base» di quel flag, cioè la prima definizione senza genitore che
 # lo ha fra i suoi.
-FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod")
+# `malus_morte` e `bonus_morte` (D50): i due status che la morte di un PG applica dopo la pulizia.
+FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod", "malus_morte", "bonus_morte")
 
 # Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0008
 # scrive nei DB esistenti. È l'elenco che fino al passo 5 stava in status_catalog.py (STATUS), copiato com'era: qui è
 # un dato di partenza, non un riferimento del programma. `mod` = i flag; `tipo` = il tipo di danno predefinito,
 # scritto con il nome di sempre: diventa un riferimento alla nascita (D41: lo status stesso, una sfera, un tipo di sistema);
 # `negativo` = il flag `valore_negativo`; `diventa` = il nome dello status in cui si trasforma alla soglia.
+# Passo 6c-2: «Bagnato» (D42), i due status della morte (D50) e, in `SEED_DURATE` e `SEED_AGGIUNTE`, le durate
+# suggerite (D47, valori provvisori che il Master corregge dall'editor) e i flag `termina_con_scontro` (D51) e
+# `persiste_alla_morte` (D50): gli stessi che la revisione 0011 scrive nei DB esistenti.
 SEED_STATUS = {
     # Danno nel tempo e cure nel tempo
     "Veleno": {"polarita": "cattivo", "stack_max": 10, "mod": {"tick_danno": True}, "tipo": "Veleno",
@@ -113,10 +118,36 @@ SEED_STATUS = {
     # Generici
     "Modifica": {"polarita": "buono", "mod": {"stat_mod": True}, "desc": "Statistica modificata."},
     "Forma": {"polarita": "buono", "mod": {}, "desc": "Trasformazione o postura."},
+    # Passo 6c-2
+    "Bagnato": {"polarita": "cattivo", "mod": {}, "desc": "Fradicio. Nessun effetto proprio: conta per le combinazioni."},
+    "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "stack_max": 1, "dispellabile": False,
+                              "desc": "−10% a tutte le statistiche."},
+    "Slancio di rinascita": {"polarita": "buono", "mod": {}, "stack_max": 1, "dispellabile": False,
+                             "desc": "+50% EXP."},
 }
 # Ciò che il motore riconosceva dal nome e che ora è un dato della definizione (D4): l'Invisibile che non si applica
 # a chi è rivelato, e «Forma: …» come categoria.
-SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"categoria": CATEGORIA_FORMA}}
+SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"categoria": CATEGORIA_FORMA},
+                 # D51: hanno senso solo fra i due combattenti che li hanno creati
+                 "Legame": {"flags": ["termina_con_scontro"]}, "Provocato": {"flags": ["termina_con_scontro"]},
+                 # D50: la penalità e il bonus della morte; una seconda morte non li cancella
+                 "Debolezza post-mortem": {"flags": ["malus_morte", "persiste_alla_morte"]},
+                 "Slancio di rinascita": {"flags": ["bonus_morte", "persiste_alla_morte"]}}
+# D47: durate suggerite di partenza, in secondi (un turno di scontro = 6 s). Chi non compare non ne ha: resta finché
+# non viene rimosso (Forma, Salvavita, Neutrale). Valori provvisori (D26).
+_T = TURNO_SECONDI
+SEED_DURATE = {
+    "Veleno": 3 * _T, "Bruciatura": 3 * _T, "Sanguinamento": 3 * _T, "Rigenerazione": 3 * _T,
+    "Gelo": 3 * _T, "Congelato": 1 * _T,
+    "Stordito": 1 * _T, "Sonno": 3 * _T, "Immobilizzato": 2 * _T, "Silenzio": 2 * _T, "Disarmato": 2 * _T,
+    "Provocato": 2 * _T, "Charme": 2 * _T, "Confuso": 2 * _T,
+    "Invisibile": 3 * _T, "Inafferrabile": 1 * _T, "Rivelato": 3 * _T, "Invulnerabile": 1 * _T,
+    "Marchio": 3 * _T, "Vulnerabile": 3 * _T, "Resistente": 3 * _T, "Ferita grave": 3 * _T, "Potenziato": 3 * _T,
+    "Indebolito": 3 * _T, "Furto di vita": 3 * _T, "Spine": 3 * _T, "Scudo": 3 * _T, "Legame": 3 * _T,
+    "Azione extra": 1 * _T, "Reazione extra": 1 * _T, "Lancio doppio": 1 * _T,
+    "Modifica": 3 * _T, "Bagnato": 5 * _T,
+    "Debolezza post-mortem": 3600, "Slancio di rinascita": 1800,
+}
 
 
 class StatusNonValido(ValueError):
@@ -232,6 +263,7 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
         tab["def"][str(d["id"])] = {
             "id": d["id"], "nome": d["nome"], "polarita": d["polarita"], "stack_max": d["stack_max"],
             "soglia": d["soglia"], "diventa_id": d["diventa_id"], "dispellabile": d["dispellabile"],
+            "durata_suggerita_s": d.get("durata_suggerita_s"),
             "tipo": d["tipo_danno"] or "", "categoria": d["categoria"], "flags": list(d["flags"]),
             "catena": list(d["catena"])}
     for d in defs:  # prima i nomi, poi gli alias: un alias non copre mai il nome di un altro status
@@ -462,8 +494,8 @@ def elimina_regola(db: Session, regola_id: int) -> bool:
 
 def seed_righe() -> list[dict]:
     """I valori di partenza, status per status, nella forma che `crea` riceve (più `diventa`, il nome dello status in
-    cui si trasforma). Nessuno ha una durata suggerita: l'elenco di oggi non ne ha. Il tipo di danno che porta il
-    nome dello status stesso (Veleno) diventa `danno_proprio`."""
+    cui si trasforma), con le durate suggerite di `SEED_DURATE` (D47). Il tipo di danno che porta il nome dello status
+    stesso (Veleno) diventa `danno_proprio`."""
     out = []
     for nome, d in SEED_STATUS.items():
         extra = SEED_AGGIUNTE.get(nome, {})
@@ -472,7 +504,7 @@ def seed_righe() -> list[dict]:
                     "soglia": d.get("soglia"), "diventa": d.get("diventa"), "flags": flags,
                     "tipo_danno": d.get("tipo") if d.get("tipo") != nome else None,
                     "danno_proprio": d.get("tipo") == nome, "categoria": extra.get("categoria"),
-                    "dispellabile": d.get("dispellabile", True)})
+                    "dispellabile": d.get("dispellabile", True), "durata_suggerita_s": SEED_DURATE.get(nome)})
     return out
 
 

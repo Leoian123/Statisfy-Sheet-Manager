@@ -159,7 +159,7 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 | parent_id | FK status NULL: derivazione (D4) |
 | categoria | TEXT NULL, per esempio `forma` |
 | polarita | `buono` o `cattivo`, come oggi |
-| durata_suggerita_s | INTEGER NULL, in secondi (D15). NULL = perenne. |
+| durata_suggerita_s | INTEGER NULL, in secondi (D15). NULL = perenne. Gli status di partenza ne hanno una (D47, valori provvisori). |
 | stack_max | INTEGER NULL |
 | soglia | INTEGER NULL, con `diventa_id FK status NULL`: la trasformazione a soglia di oggi, che resta automatica (D12) |
 | mech | JSON NULL: gli effetti numerici (D4) |
@@ -167,7 +167,12 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 | tipo_danno_sistema | TEXT NULL, `fisico`, `magico` o `puro` (CHECK). Il tipo di danno predefinito del danno a turno o della resistenza (D41; era `tipo_danno`, testo, aggiunto al passo 6a). |
 | tipo_danno_voce_id | FK voce NULL: lo stesso, quando il tipo nasce da una voce (sfera, dominio, status). Al massimo uno dei due (CHECK). Uno status che punta a se stesso è un tipo di danno: Veleno. |
 
-I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`. Il seed è `status_catalog.STATUS`.
+I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`. Il seed è `status_catalog.STATUS`, più «Bagnato» (D42) e i due status della morte (D50).
+
+Flag aggiunti al passo 6c-2, ereditati dai derivati come tutti gli altri:
+- `termina_con_scontro` (D51): lo status finisce quando lo scontro si chiude. Seed: Legame, Provocato.
+- `persiste_alla_morte` (D50): lo status resta addosso quando il portatore muore. Seed: i due status della morte.
+- `malus_morte`, `bonus_morte` (D50): lo status che la morte applica come penalità e come bonus. Il programma li trova da qui, non dal nome. Seed: «Debolezza post-mortem» e «Slancio di rinascita».
 
 **`status_combinazione`** (D12): `(id, status_a_id FK status, status_b_id FK status, risultato_id FK status, creata_da FK users)`.
 - L'ordine non conta: si salva con `status_a_id < status_b_id` e `UNIQUE(status_a_id, status_b_id, risultato_id)`.
@@ -317,8 +322,12 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 | origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). NULL = applicato direttamente dal Master. Non si richiede mai (D4; scelta tecnica 11). |
 | applicata_da | FK users NULL |
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
+| visibile_al_giocatore | BOOL, parte da vero (D53). Lo decide il Master quando applica. Uno status nascosto agisce, ma nessuna risposta lo dà a chi non è il Master. |
+| scatto_s | INTEGER, parte da 0 (D48): i secondi passati dall'ultimo scatto di un danno o di una cura a turno **perenne**. Uno status a tempo conta gli scatti dalla durata che gli resta e non lo usa. |
 
 Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello scontro conserva solo gli id delle istanze. La durata scala solo dentro `avanza_tempo`, in qualsiasi contesto (D15).
+
+È **l'unico elenco** di ciò che un portatore ha addosso (D52): la plancia di un PG non ha più «effetti» suoi. Uno scudo è un'istanza di uno status con il flag `scudo`; un danno o una cura a turno è un'istanza con `tick_danno` o `tick_cura`, e agisce quando passa il tempo, dentro e fuori dagli scontri (D48).
 
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
@@ -530,7 +539,7 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
 | Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
 | `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
-| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…) | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
+| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte` | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
 | `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
 | `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
@@ -588,7 +597,7 @@ Ogni differenza di comportamento rispetto a oggi, con la decisione da cui nasce.
 28. **Le quest si vedono per personaggio assegnato, non per nome contenuto nel testo.** (D35)
 29. **L'import da Excel non esiste più.** (D7)
 
-### Rigenerazione esatta, ricariche e cariche (D36–D53, passo 6c-1)
+### Rigenerazione esatta, ricariche e cariche (D36–D43, passo 6c-1)
 I numeri sono quelli dei personaggi reali, misurati il 24/11/2026 su una copia del database. A schermo ogni valore resta un numero intero, come prima: cambia ciò che è salvato.
 
 30. **La rigenerazione non si arrotonda più a ogni scatto.** (D38) Si calcola sul tempo trascorso e si salva con i decimali.
@@ -610,8 +619,35 @@ I numeri sono quelli dei personaggi reali, misurati il 24/11/2026 su una copia d
     - **SP a fine turno** (25% del massimo): Eric 857,5 invece di 858; Corax 1.591,25 invece di 1.591; Deniel 1.212,5 invece di 1.213; Connor 738,75 invece di 739; Dante 347,5 invece di 348; Kyle 43,75 invece di 44; Lock 42,5 invece di 43. Kelvin (840) non cambia.
     - **Chi ha poca VIT recupera davvero**: con VIT 4 un'ora dà 24 HP; prima 0, perché 0,4 al minuto si arrotondava a zero.
 31. **Anche una frazione di minuto conta.** (D38) Prima 59 secondi fuori combattimento non davano nulla; adesso Kelvin recupera 18,29 HP. Sessanta minuti fatti passare uno per volta danno lo stesso risultato di un'ora tutta insieme.
-32. **Una barra può mostrare un numero che non basta.** (D38) Con 99,6 KI la barra mostra 100, ma un costo di 100 non si può pagare: il confronto è sul valore esatto. Vedi DOMANDE_IN_SOSPESO, passo 6c-1.
+32. **Una barra può mostrare un numero che non basta.** (D38) Con 99,6 KI la barra mostra 100, ma un costo di 100 non si può pagare: il confronto è sul valore esatto. *Risolto da D54 (punto 48): ora si legge 99.*
 33. **Statistica e risorsa KI vanno insieme.** (D37) Dare la risorsa KI a un personaggio gli dà anche la statistica KI (a zero), e viceversa; togliendone una si toglie l'altra. Vale per ogni risorsa che segue una statistica.
 34. **Il tempo consuma le ricariche della plancia.** (D39) Quando il Master fa passare il tempo, in qualsiasi contesto, le ricariche a turni scalano e le abilità tornano pronte: «Dardo Magico» di Lock (1 turno) torna pronto dopo 6 secondi. Il risultato e il registro lo dicono.
 35. **Chi resiste a un tipo di danno resiste anche ai suoi derivati.** (D41) Una resistenza al Veleno vale per il danno di un futuro «Veleno forte». Oggi non esiste nessuno status derivato: al tavolo non cambia nulla.
 36. **Le cariche sono risorse.** (D43) Il modello 47 della Forgia, «Costo alternativo», non paga più con 3 stack di «Carica»: paga 30 MP, e chi lo usa sceglie la risorsa. Una risorsa può avere un massimo fisso, disperdersi nel tempo e mostrarsi a tacche.
+
+### Un solo elenco di status (D42, D47–D54, passo 6c-2)
+I numeri sono di Kelvin (HP massimi 2.890, VIT 186), misurati il 24/11/2026 su una copia del database.
+
+37. **Veleni, emorragie, bruciature e rigenerazioni agiscono anche fuori dagli scontri.** (D48) Una volta per ogni turno di 6 secondi che passa, fino alla scadenza: 3 turni rimasti = 3 scatti. Prima lo status scadeva senza fare nulla.
+    - Kelvin con «Veleno 25, 3 turni» e un'ora fuori combattimento: +1.116 HP di rigenerazione, −75 dal Veleno. Il registro dice «Passano 1 h (Fuori combattimento): HP +1.116, Veleno −75 HP, status terminati: Veleno».
+    - Vale anche per la «Fine turno» della plancia: «Sanguinamento: −3 HP».
+    - Il calcolo è quello di uno scontro: gli stack moltiplicano, resistenze e «Ferita grave» contano, **lo Scudo assorbe anche il danno a turno** (Sanguinamento 30 per due turni su uno Scudo da 40: lo scudo sparisce e Kelvin perde 20 HP).
+    - A zero HP uno status non agisce più. Se gli HP arrivano a zero il registro scrive «HP a zero»: cosa succede lo decide il Master.
+38. **Dividere il tempo non cambia il risultato, nemmeno con gli status.** (D38, D48) Kelvin a 1.445 HP con quel Veleno, dopo 18 secondi fuori combattimento, ha 1.375,58 HP: in una volta, in tre turni da 6, in pezzi da 5, 5 e 8 secondi, o un secondo per volta. Uguale partendo da 2.885 (vicino al massimo) e da 20 (arriva a zero).
+39. **La plancia non ha più «Effetti attivi».** (D52) C'è un elenco solo, «Status addosso». Uno scudo è lo status Scudo con la sua intensità, un'emorragia è Sanguinamento. Il danno dato a mano consuma prima gli scudi, come prima.
+40. **«Aggiungi effetto» è diventato «Applica status», e lo fa il Master.** (D52) Si sceglie dal catalogo, con durata e intensità. Un giocatore non può più scriversi un effetto a mano sulla plancia (DOMANDE_IN_SOSPESO, passo 6c-2).
+41. **Un'abilità usata dalla scheda lascia status veri.** (D52) Prima creava «effetti» che lo scontro non vedeva. Adesso:
+    - valgono nello scontro successivo, se non sono scaduti. Nel copione di prova Kelvin entra nello scontro con lo Scudo, la forma di lupo e il Salvavita lanciati prima dalla scheda, ed Eric con il Legame: lo scontro va diversamente (Kelvin lo chiude a 2.890 HP invece che a terra);
+    - gli stack si sommano come in uno scontro: uno Scudo da 200 più una cura in eccesso di 5.000 sono un solo «Scudo ×2» da 5.200, non due righe;
+    - lo Scudo addosso al bersaglio assorbe il colpo;
+    - chi è stordito o silenziato non può usare l'abilità, nemmeno fuori dallo scontro: «Kelvin non può agire (Stordito)». Il Master fa passare il tempo o toglie lo status;
+    - una combinazione riconosciuta apre la richiesta al Master.
+42. **Uno status dato dal Master senza durata dura quanto suggerisce la sua definizione.** (D47) Stordito 1 turno, Veleno 3 turni, Scudo 3 turni… Prima restava finché non veniva tolto. Nella schermata la durata parte già da quel valore; «perenne» resta una scelta. L'elenco delle durate è in [PASSO6C2.md](PASSO6C2.md).
+43. **Legame e Provocato finiscono quando lo scontro si chiude.** (D51) Gli altri status restano addosso, compresi quelli di controllo (D49). Il registro dello scontro lo dice: «Finiscono con lo scontro su Kelvin: Provocato».
+44. **Chi muore perde gli status che ha addosso**, benefici compresi, tranne quelli segnati come «restano dopo la morte». (D50) Prima un PG rinasceva ancora avvelenato e con il suo Scudo.
+45. **Il malus e il bonus della morte sono due status addosso al personaggio**: «Debolezza post-mortem» (1 ora) e «Slancio di rinascita» (30 minuti). (D50) Si vedono nell'elenco, scadono quando il Master fa passare il tempo, e una seconda morte li riporta alla durata piena. Non cambiano ancora i numeri: fino ai modificatori si applicano a mano, come prima. Chi muore a un livello protetto non li riceve.
+46. **«Nuovo scontro» e «Riposo del gruppo» non toccano gli status.** (D50) Azzerano turno e ricariche; il riposo riporta le risorse al massimo. Per togliere gli status dopo uno scontro si fa passare il tempo.
+47. **Il Master può dare uno status che il giocatore non vede.** (D53) Agisce comunque: il giocatore vede gli HP scendere e legge «−25 HP» nel registro, senza il nome. In uno scontro legge «Kelvin subisce 25 danni», non «Veleno su Kelvin». Il Master lo mostra o lo nasconde quando vuole.
+48. **Il valore di una risorsa si legge per difetto.** (D54) Dopo una fine turno Kelvin ha 776,5 MP: prima si leggeva 777, adesso 776. Con 99,6 HP si legge 99, e un danno di 10 lascia scritto «HP 89». Chiude il punto 32: la barra non promette più di quello che c'è. Nei registri degli scontri molte righe «HP …» hanno un punto in meno di prima, a parità di valore.
+49. **«Bagnato» è uno status del catalogo.** (D42) La regola «Bagnato + Gelo → Congelato» ora si può scrivere, e il Congelato che ne nasce dura un turno (D45).
+50. **Prima di avviare uno scontro il Master vede gli status che i personaggi hanno già addosso**, con la durata che resta. (D52) Nulla si toglie da solo.

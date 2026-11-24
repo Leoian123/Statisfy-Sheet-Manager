@@ -14,7 +14,16 @@ PG, un PNG o l'esemplare di una creatura. Resta addosso anche fuori dagli scontr
   riportano sulle tabelle con le tre operazioni, nella stessa transazione che salva lo scontro;
 - `passa_tempo`: la reazione al tempo «durata degli status» (D15), registrata in app/tempo.py. Usa `status.passa`,
   la stessa funzione del motore a fine turno;
-- `combina`: l'esito accettato di una richiesta `combinazione_status` fuori da uno scontro.
+- `Scorrere`: il tempo che passa per chi ha addosso un danno o una cura a turno (D48). Gli scatti avvengono uno per
+  ogni turno trascorso, con lo stesso calcolo dello scontro (`engine.scatto_status`), nei momenti giusti rispetto
+  alla rigenerazione: lo guida app/tempo.py;
+- `combina`: l'esito accettato di una richiesta `combinazione_status` fuori da uno scontro;
+- `assorbi` (il danno dato a mano dalla plancia consuma prima gli scudi, D52), `alla_morte` (D50) e la chiusura di
+  uno scontro (D51, `engine.fine_scontro` sulla copia dello scontro, poi `salva`).
+
+**Status nascosti (D53)**: `visibile_al_giocatore` lo decide il Master quando applica. Lo status agisce comunque;
+`di` non lo dà a chi non è il Master, e nello stato di uno scontro l'istanza porta `nascosto`, così il motore sa
+quali righe di registro sono solo per il Master.
 
 Le etichette senza meccanica (un nome che non è nel catalogo, D4) non sono istanze: restano nello stato dello scontro.
 """
@@ -103,10 +112,11 @@ def _valore(valore) -> float:
 def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None = None, stack: int = 1,
             valore: float = 0, etichetta: str | None = None, chiave: str | None = None, polarita: str | None = None,
             tipo_danno_voce_id: int | None = None, origine_voce_id: int | None = None,
-            applicata_da: int | None = None) -> StatusIstanza:
+            applicata_da: int | None = None, visibile: bool = True) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
-    L'origine è facoltativa (D4): vuota = l'ha applicato il Master. Non controlla le regole del gioco (stack che si
-    sommano, soglia, combinazioni): quelle stanno in `applica_con_regole` e nel motore, che finiscono qui."""
+    L'origine è facoltativa (D4): vuota = l'ha applicato il Master. `visibile` falso = il giocatore non lo vede (D53).
+    Non controlla le regole del gioco (stack che si sommano, soglia, combinazioni): quelle stanno in
+    `applica_con_regole` e nel motore, che finiscono qui."""
     if not isinstance(status_id, int) or isinstance(status_id, bool) or db.get(Status, status_id) is None:
         raise IstanzaNonValida("Non è uno status del catalogo.")
     if polarita is not None and polarita not in ST.POLARITA:
@@ -114,7 +124,7 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
-                      tipo_danno_voce_id=tipo_danno_voce_id,
+                      tipo_danno_voce_id=tipo_danno_voce_id, visibile_al_giocatore=bool(visibile),
                       origine_voce_id=origine_voce_id, applicata_da=applicata_da, applicata_at=_ora())
     db.add(r)
     db.flush()
@@ -127,9 +137,15 @@ def rimuovi(db: Session, r: StatusIstanza) -> None:
     db.flush()
 
 
-def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, valore=_STESSO) -> StatusIstanza:
+def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, valore=_STESSO, visibile=_STESSO,
+             scatto_s=_STESSO) -> StatusIstanza:
     """**Modifica**: allunga, accorcia o rende perenne (`durata_s` vuoto) un'istanza, ne cambia gli stack o
-    l'intensità. Non tocca la definizione né le altre istanze (D4)."""
+    l'intensità, la mostra o la nasconde al giocatore (D53). Non tocca la definizione né le altre istanze (D4).
+    `scatto_s` è il conto dei secondi dall'ultimo scatto di un danno a turno perenne (D48): lo scrive solo il tempo."""
+    if visibile is not _STESSO:
+        r.visibile_al_giocatore = bool(visibile)
+    if scatto_s is not _STESSO:
+        r.scatto_s = max(0, int(scatto_s)) % rules.TURNO_SECONDI
     if durata_s is not _STESSO:
         r.durata_s = _durata(durata_s)
     if stack is not _STESSO:
@@ -150,15 +166,19 @@ def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
 
 # ---------------------------------------------------------------- lettura
 
-def di(db: Session, p: Portatore) -> list[dict]:
+def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     """Gli status che il portatore ha addosso, come li mostra la scheda: [{id, status_id, nome, descrizione, polarita,
     durata_s (None = perenne), turni (la durata in turni di scontro, 0 = perenne), stack, valore, chiave,
-    tipo_danno, origine_voce_id, applicata_at}], nell'ordine in cui sono arrivati. `chiave` è ciò che si mostra (la
-    statistica di combattimento modificata, o il nome del tipo di danno); `tipo_danno` è il riferimento del tipo di
-    danno (D41), vuoto se lo status non ne riguarda uno."""
+    tipo_danno, origine_voce_id, applicata_at, visibile, flags}], nell'ordine in cui sono arrivati. `chiave` è ciò
+    che si mostra (la statistica di combattimento modificata, o il nome del tipo di danno); `tipo_danno` è il
+    riferimento del tipo di danno (D41), vuoto se lo status non ne riguarda uno; `flags` sono i comportamenti dello
+    status, propri ed ereditati (uno scudo si riconosce da lì, mai dal nome).
+    **Senza `nascosti` gli status che il giocatore non deve vedere non ci sono (D53)**: li chiede solo chi risponde
+    al Master."""
     out = []
-    righe = _righe(db, p)
+    righe = [r for r in _righe(db, p) if nascosti or r.visibile_al_giocatore]
     tipi = ST.tipi_danno(db) if any(r.tipo_danno_voce_id is not None for r in righe) else None
+    flags = {d["id"]: d["flags"] for d in ST.definizioni(db)} if righe else {}
     for r in righe:
         d = db.get(Status, r.status_id)
         out.append({"id": r.id, "status_id": r.status_id, "nome": r.etichetta or d.voce.nome,
@@ -168,7 +188,8 @@ def di(db: Session, p: Portatore) -> list[dict]:
                     "chiave": TD.nome(tipi, TD.rif_voce(r.tipo_danno_voce_id)) if r.tipo_danno_voce_id is not None else r.chiave or "",
                     "tipo_danno": TD.da_colonne(r.chiave if r.chiave in TD.SISTEMA else None, r.tipo_danno_voce_id),
                     "origine_voce_id": r.origine_voce_id,
-                    "applicata_at": r.applicata_at})
+                    "applicata_at": r.applicata_at, "visibile": bool(r.visibile_al_giocatore),
+                    "flags": list(flags.get(r.status_id, ()))})
     return out
 
 
@@ -187,6 +208,10 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
     ST.imposta_durata(st, r.durata_s)
     if r.origine_voce_id is not None:
         st["origine"] = r.origine_voce_id
+    if not r.visibile_al_giocatore:
+        st["nascosto"] = True
+    if r.scatto_s:
+        st["scatto_s"] = r.scatto_s
     return st
 
 
@@ -231,6 +256,8 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
             st["valore"] = rules.clean(r.valore)
         if ST.durata_di(st) != r.durata_s:
             ST.imposta_durata(st, r.durata_s)
+        if bool(st.get("nascosto")) == bool(r.visibile_al_giocatore):  # il Master lo ha mostrato o nascosto da fuori
+            st.pop("nascosto", None) if r.visibile_al_giocatore else st.update(nascosto=True)
         nuovo.append(st)
     nuovo += [_per_motore(tab, r) for i, r in righe.items() if i not in visti]
     cb["status"] = nuovo
@@ -249,7 +276,8 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
         campi = _campi(tab, st)
         r = righe.get(st.get("istanza"))
         if r is None or r.id in visti or r.status_id != st["status_id"]:
-            r = applica(db, p, st["status_id"], **campi, origine_voce_id=st.get("origine"), applicata_da=applicata_da)
+            r = applica(db, p, st["status_id"], **campi, origine_voce_id=st.get("origine"), applicata_da=applicata_da,
+                        visibile=not st.get("nascosto"))
             st["istanza"] = r.id
         elif (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
             modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])
@@ -292,19 +320,26 @@ def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict]:
 
 
 def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int | None) -> dict:
+    """`registro` = cosa è successo, per il Master; `registro_pubblico` = ciò che può leggere anche il giocatore
+    (senza le righe che nominano uno status nascosto, D53)."""
     sincronizza(db, p, state["combattenti"][_SOLO]["status"], tab, applicata_da)
     richieste = ST.proponi_combinazioni(db, None, state)
-    return {"registro": [r["t"] for r in state.get("registro") or []], "richieste": [t.id for t in richieste],
-            "status": di(db, p)}
+    righe = state.get("registro") or []
+    return {"registro": [r["t"] for r in E.per_chi(righe, True)],
+            "registro_pubblico": [r["t"] for r in E.per_chi(righe, False)],
+            "richieste": [t.id for t in richieste], "status": di(db, p, nascosti=True)}
 
 
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
-                       valore: float = 0, chiave: str = "", applicata_da: int | None = None) -> dict:
+                       valore: float = 0, chiave: str = "", applicata_da: int | None = None,
+                       visibile: bool = True) -> dict:
     """Il Master dà uno status a un portatore, in qualunque momento (D4). `rif` = id o nome dello status: va scelto dal
     catalogo, un nome che non c'è viene rifiutato. `durata_s` vuoto = perenne.
     Valgono le regole di uno scontro: se lo ha già gli stack si sommano e resta la durata più lunga, alla soglia si
     trasforma, chi è rivelato non diventa invisibile, e una combinazione riconosciuta apre una richiesta al Master
-    (D12) senza bloccare nulla. Ritorna {registro: cosa è successo, richieste: id delle richieste aperte, status}."""
+    (D12) senza bloccare nulla. `visibile` falso = il giocatore non lo vede (D53); se si somma a uno che ha già, resta
+    com'era quello. Ritorna {registro: cosa è successo, registro_pubblico, richieste: id delle richieste aperte,
+    status}."""
     tab = ST.per_scontro(db)
     sid = ST.risolvi(tab, rif)
     if sid is None:
@@ -314,7 +349,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     _durata(durata_s), _stack(stack), _valore(valore)
     state, cb = _stato_di(db, p, tab)
     E.add_status(E.Ctx(state, None, None), cb, cb, sid, stack, valore=rules.clean(_valore(valore)),
-                 stat_key=str(chiave or "")[:40], durata_s=durata_s or 0)
+                 stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile)
     return _esito(db, p, state, tab, applicata_da)
 
 
@@ -334,7 +369,8 @@ def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risu
 def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
     """Reazione al tempo «durata degli status» (D15): passano `secondi` per il portatore, in qualsiasi contesto. Gli
     status a tempo perdono i secondi e a zero scadono (si rimuovono); i perenni restano.
-    Ritorna {scaduti: [{id, status_id, nome}], rimasti: quanti ne restano}. Ogni scadenza va nel registro del server:
+    Ritorna {scaduti: [{id, status_id, nome, nascosto}], rimasti: quanti ne restano, scatti: []} (chi ha un danno o
+    una cura a turno passa da `Scorrere`, che dà la stessa forma). Ogni scadenza va nel registro del server:
     è il punto da cui, più avanti, uno status potrà avvisare il Master quando finisce."""
     righe = _righe(db, p)
     lista = [{"durata_s": r.durata_s, "riga": r} for r in righe]
@@ -345,9 +381,210 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
     out = []
     for st in scadute:
         r = st["riga"]
-        out.append({"id": r.id, "status_id": r.status_id, "nome": r.etichetta or db.get(Status, r.status_id).voce.nome})
+        out.append({"id": r.id, "status_id": r.status_id, "nome": r.etichetta or db.get(Status, r.status_id).voce.nome,
+                    "nascosto": not r.visibile_al_giocatore})
         rimuovi(db, r)
     if out:
         log.info("Status scaduti su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
                  ", ".join(f"{x['nome']} (status {x['status_id']})" for x in out))
-    return {"scaduti": out, "rimasti": len(rimaste)}
+    return {"scaduti": out, "rimasti": len(rimaste), "scatti": [], "a_terra": False}
+
+
+# ---------------------------------------------------------------- danni e cure a turno fuori dagli scontri (D48)
+
+def _a_scatti(st: dict) -> bool:
+    mod = st.get("mod") or {}
+    return bool(mod.get("tick_danno") or mod.get("tick_cura")) \
+        and rules.num(st.get("valore")) * max(1, int(st.get("stack") or 1)) > 0
+
+
+def _prossimo_scatto(st: dict) -> int | None:
+    """Fra quanti secondi scatta il danno o la cura a turno di un'istanza; None se non è uno status a scatti.
+    Uno status a tempo scatta una volta per ogni turno che gli resta (3 turni rimasti = 3 scatti, l'ultimo quando
+    scade): i momenti si contano dalla durata rimasta, quindi non dipendono da come il tempo viene diviso. Uno
+    perenne scatta ogni turno, contando i secondi dall'ultimo scatto (`scatto_s`)."""
+    if not _a_scatti(st):
+        return None
+    d = ST.durata_di(st)
+    if d is None:
+        return rules.TURNO_SECONDI - int(st.get("scatto_s") or 0) % rules.TURNO_SECONDI
+    return d - rules.TURNO_SECONDI * (ST.turni_di(d) - 1)
+
+
+class Scorrere:
+    """Il tempo che passa per un portatore che ha addosso un danno o una cura a turno (D48, D39).
+    Lavora su una copia degli status, nella forma del motore, e fa scattare ogni status con `engine.scatto_status`:
+    lo stesso calcolo dell'inizio turno in uno scontro (valore × stack, resistenze, scudi, anti-cura). Chi guida
+    (`tempo.avanza_tempo`) fa passare il tempo un pezzo alla volta, fino al prossimo scatto, e fra un pezzo e l'altro
+    applica la rigenerazione: così 18 secondi in una volta danno lo stesso risultato di 6 secondi per tre volte.
+    Alla fine `salva` riporta tutto sulle righe con le tre operazioni."""
+
+    def __init__(self, db: Session, p: Portatore):
+        self.db, self.p = db, p
+        self.tab = ST.per_scontro(db)
+        self.state, self.cb = _stato_di(db, p, self.tab)
+        self.scaduti: list[dict] = []
+        self.totali: dict[int, dict] = {}  # id dell'istanza → {nome, nascosto, status_id, scatti, hp}
+        self.a_terra = False
+
+    def a_scatti(self) -> bool:
+        return any(_a_scatti(st) for st in self.cb["status"])
+
+    def prossimo(self) -> int | None:
+        """Fra quanti secondi c'è il prossimo scatto; None se non ne restano."""
+        tempi = [t for t in (_prossimo_scatto(st) for st in self.cb["status"]) if t is not None]
+        return min(tempi) if tempi else None
+
+    def durata_minima(self) -> int | None:
+        """La durata più corta fra gli status a tempo: finché non passa, l'elenco degli status non cambia da solo."""
+        durate = [d for d in (ST.durata_di(st) for st in self.cb["status"]) if d is not None]
+        return min(durate) if durate else None
+
+    def impronta(self) -> tuple:
+        """Ciò che degli status può cambiare con uno scatto (non la durata): serve a riconoscere una situazione ferma."""
+        return tuple((st.get("istanza"), st.get("stack"), st.get("valore")) for st in self.cb["status"])
+
+    def passa(self, secondi: int, hp: float | None, hp_max: float | None) -> float | None:
+        """Passano `secondi`, non oltre il prossimo scatto. Nell'ordine: scade ciò che finisce prima, scattano gli
+        status il cui momento è arrivato (uno status che scade proprio ora vale ancora per questo scatto, come in uno
+        scontro dove le durate scalano a fine turno), poi le durate scalano. `hp` = i punti vita del portatore adesso
+        (None = non ne ha: gli scatti non hanno su cosa agire). Ritorna gli HP dopo."""
+        cb = self.cb
+        scattano = [st for st in cb["status"] if _prossimo_scatto(st) == secondi]
+        if scattano:
+            prima = [st for st in cb["status"] if (ST.durata_di(st) or secondi) < secondi]
+            if prima:
+                self.scaduti += prima
+                E.remove_status(cb, lambda x: any(x is v for v in prima))
+            if hp is not None:
+                ctx = E.Ctx(self.state, None, None)
+                cb["hp"], cb["hp_max"] = float(hp), float(hp_max or 0)
+                for st in scattano:
+                    cb["vivo"] = cb["hp"] > 0
+                    if not cb["vivo"] or not any(st is x for x in cb["status"]):
+                        continue
+                    era = cb["hp"]
+                    E.scatto_status(ctx, cb, st)
+                    t = self.totali.setdefault(id(st), {"id": st.get("istanza"), "status_id": st.get("status_id"),
+                                                        "nome": st["nome"], "nascosto": bool(st.get("nascosto")),
+                                                        "scatti": 0, "hp": 0.0})
+                    t["scatti"] += 1
+                    t["hp"] += cb["hp"] - era
+                    if era > 0 and cb["hp"] <= 0:
+                        self.a_terra = True
+                hp = cb["hp"]
+                cb["vivo"] = True  # fuori da uno scontro «a terra» è solo avere 0 HP: lo stato di lavoro non lo ricorda
+        self.salta(secondi)
+        return hp
+
+    def salta(self, secondi: int) -> None:
+        """Le durate scalano di `secondi` senza scatti (chi guida sa che in questo tempo non cambia nulla)."""
+        cb = self.cb
+        for st in cb["status"]:
+            if _a_scatti(st) and ST.durata_di(st) is None:
+                st["scatto_s"] = (int(st.get("scatto_s") or 0) + secondi) % rules.TURNO_SECONDI
+        cb["status"], scaduti = ST.passa(cb["status"], secondi)
+        self.scaduti += scaduti
+
+    def salva(self) -> dict:
+        """Riporta sulle righe ciò che il tempo ha cambiato. Ritorna {scaduti: [{id, status_id, nome, nascosto}],
+        rimasti, scatti: [{id, status_id, nome, nascosto, scatti, hp}] (quante volte è scattato ogni status e di
+        quanto ha cambiato gli HP in tutto), a_terra: gli HP sono arrivati a zero}."""
+        db, p = self.db, self.p
+        sincronizza(db, p, self.cb["status"], self.tab)
+        righe = {r.id: r for r in _righe(db, p)}
+        for st in self.cb["status"]:
+            r = righe.get(st.get("istanza"))
+            if r is not None and r.scatto_s != int(st.get("scatto_s") or 0):
+                modifica(db, r, scatto_s=int(st.get("scatto_s") or 0))
+        scaduti = [{"id": st.get("istanza"), "status_id": st.get("status_id"), "nome": st["nome"],
+                    "nascosto": bool(st.get("nascosto"))} for st in self.scaduti]
+        if scaduti:
+            log.info("Status scaduti su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
+                     ", ".join(f"{x['nome']} (status {x['status_id']})" for x in scaduti))
+        return {"scaduti": scaduti, "rimasti": len(self.cb["status"]),
+                "scatti": [{**t, "hp": rules.clean(t["hp"])} for t in self.totali.values()], "a_terra": self.a_terra}
+
+
+def scorrere(db: Session, p: Portatore) -> Scorrere | None:
+    """Lo stato di lavoro per far passare il tempo a chi ha addosso un danno o una cura a turno; None se non ne ha
+    (allora le durate scalano e basta: `passa_tempo`)."""
+    if not _righe(db, p):
+        return None
+    sc = Scorrere(db, p)
+    return sc if sc.a_scatti() else None
+
+
+def racconto(esito: dict, tutti: bool = False) -> list[str]:
+    """Ciò che il tempo ha fatto agli status di un portatore, in parti di frase per il registro: gli HP tolti o dati
+    da ogni status a scatti, «a terra», gli status terminati. Senza `tutti` è la forma per il giocatore (D53): uno
+    status nascosto non viene nominato, i suoi HP si sommano sotto «altro» e la sua fine non si scrive."""
+    parti = []
+    altro = 0.0
+    for t in esito.get("scatti") or []:
+        if not t["hp"]:
+            continue
+        if t["nascosto"] and not tutti:
+            altro += t["hp"]
+        else:
+            parti.append(f"{t['nome']} {rules.fmt_delta(t['hp'])} HP")
+    if altro:
+        parti.append(f"altro {rules.fmt_delta(altro)} HP")
+    if esito.get("a_terra"):
+        parti.append("HP a zero")
+    finiti = [x["nome"] for x in esito.get("scaduti") or [] if tutti or not x.get("nascosto")]
+    if finiti:
+        parti.append("status terminati: " + ", ".join(finiti))
+    return parti
+
+
+# ---------------------------------------------------------------- plancia: danno dato a mano, morte
+
+def assorbi(db: Session, p: Portatore, danno: float) -> tuple[float, list[dict]]:
+    """Il danno dato a mano dalla plancia consuma prima gli scudi che il portatore ha addosso (D52): gli status con il
+    flag `scudo`, nell'ordine in cui sono arrivati; uno scudo esaurito si toglie. Con le operazioni di base.
+    Ritorna (danno rimasto, [{nome, assorbito, finito, nascosto}])."""
+    resto = rules.num(danno)
+    righe = _righe(db, p)
+    if resto <= 0 or not righe:
+        return resto, []
+    scudi = {d["id"] for d in ST.definizioni(db) if "scudo" in d["flags"]}
+    out = []
+    for r in righe:
+        if resto <= 0:
+            break
+        if r.status_id not in scudi or r.valore <= 0:
+            continue
+        a = min(r.valore, resto)
+        resto -= a
+        finito = r.valore - a <= 0
+        out.append({"nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "assorbito": a, "finito": finito,
+                    "nascosto": not r.visibile_al_giocatore})
+        if finito:
+            rimuovi(db, r)
+        else:
+            modifica(db, r, valore=r.valore - a)
+    return resto, out
+
+
+def alla_morte(db: Session, p: Portatore) -> list[dict]:
+    """D50: alla morte il portatore perde gli status che ha addosso, tranne quelli con il flag `persiste_alla_morte`
+    (proprio o ereditato). Vale per benefici e dannosi. Con `rimuovi`. Ritorna [{nome, nascosto}] di quelli persi."""
+    righe = _righe(db, p)
+    if not righe:
+        return []
+    restano = {d["id"] for d in ST.definizioni(db) if "persiste_alla_morte" in d["flags"]}
+    persi = []
+    for r in righe:
+        if r.status_id in restano:
+            continue
+        persi.append({"nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "nascosto": not r.visibile_al_giocatore})
+        rimuovi(db, r)
+    return persi
+
+
+def di_base(db: Session, flag: str) -> dict | None:
+    """La definizione dello status che il programma applica da solo per un suo compito, trovata dal flag (lo status
+    di base di quel flag: app/status.py, `FLAG_DI_BASE`). None se il catalogo non ne ha."""
+    sid = (ST.per_scontro(db).get("base") or {}).get(flag)
+    return next((d for d in ST.definizioni(db) if d["id"] == sid), None) if sid is not None else None

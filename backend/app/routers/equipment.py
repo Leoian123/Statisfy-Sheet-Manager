@@ -15,7 +15,7 @@ from .characters import get_char, save, set_json, tidy
 router = APIRouter(prefix="/api/characters/{char_id}/equipment", tags=["equipment"])
 
 
-def _apply(db: Session, c: Character, fn) -> dict:
+def _apply(db: Session, c: Character, fn, user: User) -> dict:
     try:
         res = fn(raw_input(c))
     except rules.EquipError as e:
@@ -27,22 +27,22 @@ def _apply(db: Session, c: Character, fn) -> dict:
     res = rules.clamp_resources(r, maxes_of(ri))
     if res != r:
         risorse.scrivi(c, res, ri)
-    return save(db, c)
+    return save(db, c, user)
 
 
 @router.post("/equip")
 def equip(char_id: int, data: EquipIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    return _apply(db, c, lambda ri: rules.equip_item(ri, data.item_id, data.slot))
+    return _apply(db, c, lambda ri: rules.equip_item(ri, data.item_id, data.slot), user)
 
 
 @router.post("/unequip")
 def unequip(char_id: int, data: UnequipIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    return _apply(db, c, lambda ri: rules.unequip_slot(ri, data.slot))
+    return _apply(db, c, lambda ri: rules.unequip_slot(ri, data.slot), user)
 
 
 @router.post("/move")
 def move(char_id: int, data: MoveSlotIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    return _apply(db, c, lambda ri: rules.move_item(ri, data.from_slot, data.to_slot))
+    return _apply(db, c, lambda ri: rules.move_item(ri, data.from_slot, data.to_slot), user)

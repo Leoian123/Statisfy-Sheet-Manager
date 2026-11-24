@@ -1,6 +1,9 @@
 /* Plancia di gioco · «Status addosso»: gli status che il personaggio porta, dentro e fuori dagli scontri (D4).
-   Tutti li leggono (il dettaglio sta nel tooltip); solo il Master ne dà uno scegliendolo dal catalogo, lo toglie o ne
-   cambia durata e stack. Le regole (stack che si sommano, soglie, combinazioni) le applica il server. */
+   È l'unico elenco: la plancia non ha più «effetti» scritti a mano (uno scudo è lo status Scudo con la sua intensità,
+   un'emorragia è Sanguinamento). Tutti li leggono (il dettaglio sta nel tooltip); solo il Master ne dà uno
+   scegliendolo dal catalogo, lo toglie o ne cambia durata e stack, e decide se il giocatore lo vede: uno status
+   nascosto agisce comunque, ma il server non lo manda al giocatore. Le regole (stack che si sommano, soglie,
+   combinazioni) le applica il server. */
 import { useState } from "react";
 import { api, errorText } from "../api/client";
 import { durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
@@ -24,9 +27,17 @@ function secondi(d: Durata): number | null | undefined {
   return Number.isFinite(s) && s > 0 ? s : undefined;
 }
 
+/** La durata suggerita di uno status come valori del modulo: in turni finché sono turni interi e pochi. */
+function suggerita(s: number | null | undefined): Durata {
+  if (s == null) return { quanto: "3", unita: "perenne" };
+  for (const u of [UNITA[3], UNITA[2], UNITA[1]]) if (s >= u.secondi && s % u.secondi === 0) return { quanto: String(s / u.secondi), unita: u.key };
+  return { quanto: String(Math.ceil(s / 6)), unita: "t" };
+}
+
 function tip(s: Riga): string {
   return [
     `${s.nome}${s.stack > 1 ? ` ×${n(s.stack)}` : ""}${s.descrizione ? ` — ${s.descrizione}` : ""}`,
+    s.visibile === false ? "Nascosto al giocatore: agisce, ma lui non lo vede" : "",
     s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
     s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
   ].filter(Boolean).join("\n");
@@ -63,6 +74,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   const [scelto, setScelto] = useState<number | null>(null);
   const [durata, setDurata] = useState<Durata>({ quanto: "3", unita: "t" });
   const [valore, setValore] = useState("");
+  const [visibile, setVisibile] = useState(true);
   const [edit, setEdit] = useState<number | null>(null);
   const [nuova, setNuova] = useState<Durata>({ quanto: "3", unita: "t" });
   const [stack, setStack] = useState("1");
@@ -73,8 +85,15 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     try {
       const r = await statusApi.catalogo();
       const scelte = r.status.filter((s) => !s.archiviata).sort((a, b) => a.nome.localeCompare(b.nome, "it"));
-      setCatalogo(scelte); setScelto(scelte[0]?.id ?? null);
+      setCatalogo(scelte); scegli(scelte[0]?.id ?? null, scelte);
     } catch (e) { setError(errorText(e)); }
+  }
+
+  /** Sceglie uno status e propone la durata che la sua definizione suggerisce (il Master la cambia come vuole). */
+  function scegli(id: number | null, elenco: StatusDef[] | null = catalogo) {
+    setScelto(id);
+    const d = elenco?.find((s) => s.id === id);
+    if (d) setDurata(suggerita(d.durata_suggerita_s));
   }
 
   // ogni modifica passa dal server e poi rilegge la scheda: gli status mostrati sono sempre quelli salvati
@@ -86,10 +105,13 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     const v = Number(valore);
     let esito: Awaited<ReturnType<typeof statusApi.applica>> | undefined;
     const out = await fai(async () => {
-      esito = await statusApi.applica("pg", c.id, { status: scelto, ...(s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}) });
+      esito = await statusApi.applica("pg", c.id, {
+        status: scelto, ...(s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}),
+        ...(visibile ? {} : { visibile: false }),
+      });
     });
     if (!out) return;
-    setAddOpen(false); setValore("");
+    setAddOpen(false); setValore(""); setVisibile(true);
     if (esito?.richieste?.length) toast("SISTEMA", ["Combinazione di status possibile: trovi la richiesta fra le Decisioni."], { gold: true });
   }
 
@@ -120,12 +142,17 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
         <ul className="lu-list pg-list pg-st-list scroll-y">{list.map((s) => (
           <li key={s.id} title={tip(s)}>
             <span className={`chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.nome}{s.stack > 1 ? ` ×${n(s.stack)}` : ""}</span>
-            <span className="small pg-list-txt">{s.descrizione}</span>
+            {s.visibile === false && <span className="chip muted" title="Il giocatore non lo vede. Lo status agisce comunque.">nascosto</span>}
+            <span className="small pg-list-txt">{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
             <span className="lu-turns">{s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}</span>
             {master && (
               <>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica ${s.nome}`} aria-expanded={edit === s.id}
                   title="Cambia durata e stack" onClick={() => modifica(s)}>✎</button>
+                <button type="button" className="btn icon ghost" disabled={busy} aria-pressed={s.visibile === false}
+                  aria-label={s.visibile === false ? `Mostra ${s.nome} al giocatore` : `Nascondi ${s.nome} al giocatore`}
+                  title={s.visibile === false ? "Nascosto al giocatore: clic per mostrarlo" : "Visibile al giocatore: clic per nasconderlo"}
+                  onClick={() => fai(() => statusApi.modifica(s.id, { visibile: s.visibile === false }))}>{s.visibile === false ? "◌" : "◉"}</button>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${s.nome}`}
                   onClick={() => fai(() => statusApi.rimuovi(s.id))}>✕</button>
               </>
@@ -150,12 +177,15 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
           <div className="lu-form pg-st-form anim-in">
             <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-def">Status del catalogo</label>
               <select className="input" id="pg-st-def" value={scelto ?? ""} title={def?.descrizione ?? undefined}
-                onChange={(e) => setScelto(Number(e.target.value))}>
+                onChange={(e) => scegli(Number(e.target.value))}>
                 {catalogo.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.polarita === "buono" ? " (+)" : " (−)"}</option>)}
               </select></div>
             <DurataFields id="pg-st-a" d={durata} set={setDurata} />
             <div className="field pg-st-num"><label className="label" htmlFor="pg-st-v" title="Quanto è forte: danni a turno, percentuale, danni assorbiti… secondo lo status">Intensità</label>
               <input className="input num" id="pg-st-v" type="number" inputMode="decimal" placeholder="0" value={valore} onChange={(e) => setValore(e.target.value)} /></div>
+            <label className="lu-check small pg-st-vis" htmlFor="pg-st-vis" title="Se lo togli, il giocatore non vede lo status: agisce comunque, e nei registri che lui legge non viene nominato">
+              <input type="checkbox" id="pg-st-vis" checked={visibile} onChange={(e) => setVisibile(e.target.checked)} /> Visibile al giocatore
+            </label>
             <div className="row">
               <button type="button" className="btn primary" disabled={busy || scelto == null || secondi(durata) === undefined} onClick={applica}>Applica</button>
               <button type="button" className="btn ghost" onClick={() => setAddOpen(false)}>Annulla</button>

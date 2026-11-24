@@ -9,6 +9,11 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
   status (passo 6b: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi
   contesto, e a zero scade) e le ricariche a turni della plancia di un PG (D39: scalano del tempo trascorso e
   l'abilità torna pronta). Altre si aggiungono con `registra`, senza toccare l'operazione.
+- **Danni e cure a turno (D48)**: chi ha addosso uno status che agisce a ogni turno (Veleno, Rigenerazione…) lo
+  subisce anche fuori dagli scontri, una volta per ogni turno trascorso e fino alla scadenza. Per queste persone le
+  prime due reazioni si intrecciano (`_con_scatti`): il tempo passa un pezzo alla volta fino al prossimo scatto, e in
+  ogni pezzo prima si rigenera e poi lo status scatta. Così il risultato non dipende da come il tempo viene diviso
+  (18 secondi in una volta = 6 secondi per tre volte), nemmeno quando una risorsa arriva al massimo o a zero.
 
 Chi la chiama: il Master fuori dagli scontri (routers/tempo.py) e la fine turno sulla scheda (routers/combat.py).
 Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica le stesse due reazioni con le
@@ -22,12 +27,21 @@ from typing import Callable
 
 from sqlalchemy.orm import Session, object_session
 
+from . import engine as E
 from . import risorse, rules, serialize, status_istanze
 from .models import Character, Contesto, Npc
 
 
 class TempoNonValido(ValueError):
     pass
+
+
+# Quanti scatti di status si calcolano uno per uno in una sola chiamata, per portatore. Una situazione ferma (HP a
+# zero o al massimo, dove ogni turno finisce com'era cominciato) si salta in un passo e non conta. Oltre, il tempo va
+# fatto passare in più volte: il risultato è lo stesso.
+MAX_SCATTI = 20000
+# La risorsa su cui agiscono danni e cure: i punti vita, nel campo in cui li tiene il motore (`engine.CAMPI_SISTEMA`).
+VITA = E.CAMPI_SISTEMA["HP"]
 
 
 def _rigenerazione(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
@@ -56,6 +70,66 @@ REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione), ("dur
                                         ("ricariche", _ricariche)]
 
 
+def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int) -> dict | None:
+    """Rigenerazione e status di chi ha addosso un danno o una cura a turno (D48), intrecciati nel tempo. None se il
+    portatore non ne ha: allora le due reazioni si applicano una dopo l'altra, come sempre.
+    Ritorna {"rigenerazione": …, "durata_status": …}, nella stessa forma delle due reazioni."""
+    sc = status_istanze.scorrere(db, p)
+    if sc is None:
+        return None
+    ri = serialize.bearer_input(p)
+    valori = dict(rules.resource_values(ri))
+    partenza = dict(valori)
+    massimi = rules.resource_maxes(ri)
+    regen: dict[str, dict] = {}
+    turno = rules.TURNO_SECONDI
+    visto: tuple | None = None  # (momento, situazione, rigenerato fin lì, scatti fin lì) all'ultimo scatto
+    t = giri = 0
+    while t < secondi:
+        prossimo = sc.prossimo()
+        pezzo = min(secondi - t, prossimo) if prossimo is not None else secondi - t
+        for k, g in rules.regenerate(ri, pezzo, contesto_id, valori).items():
+            valori[k] = g["value"]
+            regen[k] = {"gain": regen.get(k, {}).get("gain", 0) + g["gain"], "value": g["value"], "label": g["label"]}
+        hp = sc.passa(pezzo, valori.get(VITA), massimi.get(VITA))
+        if hp is not None:
+            valori[VITA] = rules.clean(hp)
+            if VITA in regen:
+                regen[VITA]["value"] = valori[VITA]
+        t += pezzo
+        if prossimo is None or pezzo < prossimo:
+            continue  # nessuno scatto in questo pezzo (era l'ultimo)
+        giri += 1
+        if giri > MAX_SCATTI:
+            raise TempoNonValido(f"Troppo tempo in una volta per {status_istanze.nome_di(p)}, che ha addosso un danno "
+                                 f"o una cura a turno: fai passare il tempo in più volte (il risultato è lo stesso).")
+        # Situazione ferma: se dopo un turno intero risorse e status sono identici, lo saranno anche nei turni
+        # seguenti finché uno status non scade. Quei turni si saltano in un passo, sommando ciò che ognuno fa.
+        ora = (tuple(sorted(valori.items())), sc.impronta())
+        guadagni = {k: g["gain"] for k, g in regen.items()}
+        scatti = {k: (x["scatti"], x["hp"]) for k, x in sc.totali.items()}
+        if visto is not None and visto[0] == t - turno and visto[1] == ora:
+            durata = sc.durata_minima()
+            n = min((secondi - t) // turno, (durata - 1) // turno if durata is not None else secondi)
+            if n > 0:
+                for k, g in regen.items():
+                    g["gain"] += n * (g["gain"] - visto[2].get(k, 0))
+                for k, x in sc.totali.items():
+                    x["scatti"] += n * (x["scatti"] - visto[3].get(k, (0, 0))[0])
+                    x["hp"] += n * (x["hp"] - visto[3].get(k, (0, 0))[1])
+                sc.salta(n * turno)
+                t += n * turno
+                visto = None
+                continue
+        if visto is None or visto[0] <= t - turno:
+            visto = (t, ora, guadagni, scatti)
+    cambiati = {k: v for k, v in valori.items() if v != partenza.get(k)}
+    if cambiati:
+        risorse.scrivi(p, cambiati, ri)
+    return {"rigenerazione": {k: {**g, "gain": rules.clean(g["gain"])} for k, g in regen.items()},
+            "durata_status": sc.salva()}
+
+
 def registra(nome: str, fn: Callable) -> None:
     """Aggiunge una reazione al tempo (es. la durata degli status, passo 6)."""
     if any(n == nome for n, _ in REAZIONI):
@@ -66,7 +140,9 @@ def registra(nome: str, fn: Callable) -> None:
 def avanza_tempo(db: Session, portatori: list[Character | Npc], secondi: int, contesto_id: int) -> list[dict]:
     """Fa passare `secondi` per i portatori dati, che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
     cui il tempo passa. Non salva: chi chiama conferma la transazione.
-    Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}."""
+    Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}. L'esito di `durata_status` è
+    {scaduti, rimasti, scatti, a_terra}: `scatti` dice quali status hanno agito e di quanto hanno cambiato gli HP
+    (D48)."""
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
         raise TempoNonValido("La durata è un numero intero di secondi maggiore di zero.")
     ctx = db.get(Contesto, contesto_id) if contesto_id is not None else None
@@ -75,7 +151,8 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc], secondi: int, co
     out = []
     for p in portatori:
         esito: dict = {"portatore": p}
+        intreccio = _con_scatti(db, p, secondi, contesto_id) or {}
         for nome, fn in REAZIONI:
-            esito[nome] = fn(p, serialize.bearer_input(p), secondi, contesto_id)
+            esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), secondi, contesto_id)
         out.append(esito)
     return out

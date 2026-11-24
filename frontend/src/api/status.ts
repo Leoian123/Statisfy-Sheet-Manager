@@ -21,8 +21,9 @@ export interface Addosso {
   /** richieste di combinazione aperte da questa applicazione */
   richieste?: number[];
 }
-export interface ApplicaStatus { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number }
-export interface ModificaStatus { durata_s?: number; perenne?: boolean; stack?: number; valore?: number }
+/** `visibile: false` = il giocatore non lo vede; lo status agisce comunque. */
+export interface ApplicaStatus { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
+export interface ModificaStatus { durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
 
 export const statusApi = {
   catalogo: () => request<{ status: StatusDef[] }>("GET", "/status"),

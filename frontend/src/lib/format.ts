@@ -5,6 +5,13 @@ export function n(v: number | null | undefined): string {
   return Math.round(Number(v) || 0).toLocaleString("it-IT");
 }
 
+/** Il valore attuale di una risorsa (HP, MP, KI…): per difetto, 99,6 → «99». I valori sono esatti, con i decimali;
+ *  ciò che si legge deve essere sempre ciò che si può spendere (un costo di 100 con 99,6 non si paga). I massimi e
+ *  le variazioni restano arrotondati con `n` e `nDelta`. */
+export function nRes(v: number | null | undefined): string {
+  return Math.floor((Number(v) || 0) + 1e-9).toLocaleString("it-IT");
+}
+
 /** Una variazione con il segno, arrotondata come ogni numero mostrato: «+17», «−3». Una variazione che c'è ma non
  *  arriva a 1 si scrive «+<1»: i valori delle risorse sono esatti, l'arrotondamento è solo a schermo. */
 export function nDelta(v: number | null | undefined): string {

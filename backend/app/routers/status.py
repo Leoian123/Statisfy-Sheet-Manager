@@ -45,6 +45,7 @@ def _catalogo(db: Session) -> dict:
         "status": [{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
                                       "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
                                       "tipo_danno", "flags", "flags_propri", "alias", "archiviata")} for d in defs],
+        "turno_secondi": rules.TURNO_SECONDI,
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],
     }
@@ -88,7 +89,8 @@ Tipo = Literal["pg", "npc", "creatura"]
 
 class ApplicaIn(BaseModel):
     """`status` = id oppure nome dello status del catalogo. Durata: `durata_s` in secondi, oppure `perenne`; senza
-    nessuno dei due vale la durata suggerita dello status e, se non ne ha, resta finché non viene rimosso."""
+    nessuno dei due vale la durata suggerita dello status e, se non ne ha, resta finché non viene rimosso.
+    `visibile` falso = il giocatore non lo vede (D53): lo status agisce comunque."""
     model_config = ConfigDict(extra="forbid")
     status: int | str
     durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
@@ -96,15 +98,18 @@ class ApplicaIn(BaseModel):
     stack: int = Field(1, ge=1, le=SI.STACK_MAX)
     valore: float = Field(0, ge=-1e9, le=1e9, allow_inf_nan=False)
     chiave: str = Field("", max_length=40)
+    visibile: bool = True
 
 
 class ModificaIn(BaseModel):
-    """Solo i campi indicati cambiano. `perenne` toglie la scadenza; `durata_s` la imposta (allunga o accorcia)."""
+    """Solo i campi indicati cambiano. `perenne` toglie la scadenza; `durata_s` la imposta (allunga o accorcia);
+    `visibile` mostra o nasconde lo status al giocatore (D53)."""
     model_config = ConfigDict(extra="forbid")
     durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
     perenne: bool = False
     stack: int | None = Field(None, ge=1, le=SI.STACK_MAX)
     valore: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    visibile: bool | None = None
 
 
 def _portatore(db: Session, tipo: str, pid: int):
@@ -115,15 +120,16 @@ def _portatore(db: Session, tipo: str, pid: int):
 
 
 def _addosso(db: Session, p) -> dict:
-    return {"portatore": {**SI.chiave_di(p), "nome": SI.nome_di(p)}, "status": SI.di(db, p),
+    # queste rotte sono solo del Master: riceve anche gli status nascosti al giocatore (D53)
+    return {"portatore": {**SI.chiave_di(p), "nome": SI.nome_di(p)}, "status": SI.di(db, p, nascosti=True),
             "turno_secondi": rules.TURNO_SECONDI}
 
 
 def _annota(p, righe: list[str]) -> None:
     """Su un PG ciò che il Master fa agli status va nel registro del combattimento, come ogni altra cosa che gli
-    succede."""
+    succede. Il registro lo legge anche il giocatore: ciò che riguarda uno status nascosto non ci va (D53)."""
     if isinstance(p, Character) and righe:
-        combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **(p.combat or {})}
+        combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(p.combat or {})}
         for r in righe:
             rules.add_log(combat, r[:200])
         p.combat = combat
@@ -148,10 +154,10 @@ def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_
         durata = next((d["durata_suggerita_s"] for d in status.definizioni(db) if d["id"] == sid), None)
     try:
         esito = SI.applica_con_regole(db, p, data.status, durata_s=durata, stack=data.stack, valore=data.valore,
-                                      chiave=data.chiave, applicata_da=user.id)
+                                      chiave=data.chiave, applicata_da=user.id, visibile=data.visibile)
     except SI.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
-    _annota(p, [f"Master: {r}" for r in esito["registro"]])
+    _annota(p, [f"Master: {r}" for r in esito["registro_pubblico"]])
     db.commit()
     return {**_addosso(db, p), "registro": esito["registro"], "richieste": esito["richieste"]}
 
@@ -179,14 +185,17 @@ def modifica(iid: int, data: ModificaIn, db: Session = Depends(get_db)):
         campi["stack"] = data.stack
     if data.valore is not None:
         campi["valore"] = data.valore
+    if data.visibile is not None:
+        campi["visibile"] = data.visibile
     if not campi:
         raise HTTPException(422, "Niente da modificare.")
-    nome = next(x["nome"] for x in SI.di(db, p) if x["id"] == r.id)
+    nome = next(x["nome"] for x in SI.di(db, p, nascosti=True) if x["id"] == r.id)
     try:
         SI.modifica(db, r, **campi)
     except SI.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
-    _annota(p, [f"Master: {nome} modificato."])
+    if r.visibile_al_giocatore:
+        _annota(p, [f"Master: {nome} modificato."])
     db.commit()
     return _addosso(db, p)
 
@@ -195,8 +204,10 @@ def modifica(iid: int, data: ModificaIn, db: Session = Depends(get_db)):
 def rimuovi(iid: int, db: Session = Depends(get_db)):
     """Toglie uno status da chi lo porta (D4)."""
     r, p = _istanza(db, iid)
-    nome = next(x["nome"] for x in SI.di(db, p) if x["id"] == r.id)
+    nome = next(x["nome"] for x in SI.di(db, p, nascosti=True) if x["id"] == r.id)
+    visibile = r.visibile_al_giocatore
     SI.rimuovi(db, r)
-    _annota(p, [f"Master: {nome} rimosso."])
+    if visibile:
+        _annota(p, [f"Master: {nome} rimosso."])
     db.commit()
     return _addosso(db, p)

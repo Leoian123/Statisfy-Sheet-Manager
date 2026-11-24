@@ -20,6 +20,8 @@ import { usePolling } from "../lib/usePolling";
 import { quickAsks } from "../lib/asks";
 import { CloseEncounter } from "./Forgia";
 import { battleApi } from "../api/scontri";
+import { durataStatus } from "../api/status";
+import { nRes } from "../lib/format";
 import { BattleBanner } from "../components/combat/BattleBanner";
 import "../styles/forge.css";
 import "../styles/plancia.css";
@@ -150,7 +152,7 @@ const ICONS = {
 function Bar({ label, cur, max, cls }: { label: string; cur: number; max: number; cls: string }) {
   return (
     <div className="pl-bar">
-      <div className="pl-bar-t"><span className={`label pl-${cls}`}>{label}</span><span className="mono xs">{ni(cur)} / {ni(max)}</span></div>
+      <div className="pl-bar-t"><span className={`label pl-${cls}`}>{label}</span><span className="mono xs">{nRes(cur)} / {ni(max)}</span></div>
       <div className="bar-track"><div className={`pl-fill pl-${cls}-bg`} style={{ width: `${pct(cur, max)}%` }} /></div>
     </div>
   );
@@ -166,7 +168,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
     setResting(true);
     try {
       const out = await forgeApi.partyRest();
-      toast("SISTEMA", [`Riposo: ${out.rested.map((x) => x.name).join(", ") || "nessuno"}.`, "Risorse al massimo, effetti e ricariche azzerati."], { gold: true });
+      toast("SISTEMA", [`Riposo: ${out.rested.map((x) => x.name).join(", ") || "nessuno"}.`, "Risorse al massimo, ricariche azzerate. Gli status addosso restano."], { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }
   }
@@ -184,11 +186,11 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
       <div className="win-b">
         <div className="row pl-rest">
           {confirmRest ? <>
-            <span className="small">Tutto il gruppo con ogni risorsa al massimo, senza effetti né ricariche?</span>
+            <span className="small">Tutto il gruppo con ogni risorsa al massimo e senza ricariche? Gli status addosso restano.</span>
             <button type="button" className="btn primary" disabled={resting} onClick={rest}>{resting ? "Riposo…" : "Sì, riposo"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>
           </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={() => setConfirmRest(true)}
-            title="Fine scontro o riposo lungo: risorse al massimo, effetti, ricariche e turno azzerati per tutti i PG">☾ Riposo del gruppo</button>}
+            title="Fine scontro o riposo lungo: risorse al massimo, ricariche e turno azzerati per tutti i PG. Gli status addosso non si toccano: scadono quando fai passare il tempo">☾ Riposo del gruppo</button>}
         </div>
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>
@@ -210,7 +212,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
     setBusy(true);
     try {
       await forgeApi.partyRest([p.id], false);
-      toast("SISTEMA", [`${p.name}: risorse al massimo (effetti lasciati).`]);
+      toast("SISTEMA", [`${p.name}: risorse al massimo.`]);
       setOpen(false); onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
@@ -225,16 +227,16 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
   const tip = <>
-    {Object.keys(p.maxes).filter((k) => k !== "hp").map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{ni(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
+    {Object.keys(p.maxes).filter((k) => k !== "hp").map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{nRes(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
     <span className="tline"><span>Rango</span><span>{p.power_rank}</span></span>
-    {p.effects.length ? p.effects.map((e, i) => <span key={i} className="tline"><span>{e.name}</span><span>{e.turns} turni</span></span>) : <span className="muted">Nessuno stato attivo.</span>}
+    {p.status.length ? p.status.map((e) => <span key={e.id} className="tline"><span>{e.nome}{e.stack > 1 ? ` ×${e.stack}` : ""}{e.visibile ? "" : " (nascosto)"}</span><span>{e.durata_s == null ? "perenne" : durataStatus(e.durata_s)}</span></span>) : <span className="muted">Nessuno status addosso.</span>}
     {p.dead && <span className="pl-bad">Morto: in attesa di rinascita.</span>}
   </>;
   return (
     <article className={`pl-pc${low ? " is-low" : ""}`}>
       <TipRow className="pl-pc-top" tip={tip}>
         <div className="pl-pc-h"><h3>{p.name}</h3><span className="mono xs muted">Lv <b className="pl-fg">{p.level}</b></span></div>
-        <span className="xs muted">{p.classe} · {p.owner_name}{p.effects.length ? ` · ${p.effects.length} stati` : ""}</span>
+        <span className="xs muted">{p.classe} · {p.owner_name}{p.status.length ? ` · ${p.status.length} status` : ""}</span>
         <Bar label="HP" cur={hp} max={p.maxes.hp} cls="hp" />
         <div className="pl-bar">
           <div className="pl-bar-t"><span className="label pl-gold">EXP</span><span className="mono xs">{nf(p.exp_pct)}%</span></div>
@@ -254,7 +256,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
             title="Invio = Danno · Maiusc+Invio = Cura · Esc chiude" autoFocus />
           <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("damage")}>Danno</button>
           <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("heal")}>Cura</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Tutte le risorse di ${p.name} al massimo; effetti e ricariche restano`}>Al massimo</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Tutte le risorse di ${p.name} al massimo; status e ricariche restano`}>Al massimo</button>
           <button type="button" className="btn ghost icon" aria-label="Chiudi" onClick={() => setOpen(false)}>✕</button>
         </div>
       ) : (

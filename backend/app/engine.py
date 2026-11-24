@@ -76,6 +76,17 @@ def fmt(x: float) -> str:
     return f"{rnd(x):,}".replace(",", ".")
 
 
+def fmt_res(x: float) -> str:
+    """Il valore attuale di una risorsa come si mostra (D54): per difetto, 99,6 → 99. Ciò che si legge è sempre ciò
+    che si può spendere; il valore resta esatto (D38)."""
+    return f"{math.floor(num(x) + 1e-9):,}".replace(",", ".")
+
+
+def nascosti(*sts) -> bool:
+    """Fra questi status ce n'è uno che il giocatore non deve vedere (D53)?"""
+    return any(x.get("nascosto") for x in sts if x)
+
+
 # ---------- Contesto di risoluzione ----------
 
 class Ctx:
@@ -97,6 +108,7 @@ class Ctx:
         self.turni_mantenuto = 0
         self.totals: dict[str, dict] = {}  # per anteprima: {bers: {danno, cura, scudo}}
         self.window: dict | None = None  # finestra di reazione in corso (reagisci)
+        self.nascosto = False  # D53: ciò che si scrive ora nel registro riguarda uno status nascosto (solo Master)
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
@@ -134,10 +146,29 @@ class Ctx:
         self.used[key] = v
         return v
 
-    def log(self, text: str, kind: str = "azione"):
+    def log(self, text: str, kind: str = "azione", per: str | None = None):
+        """Una riga del registro. `per` = chi la legge quando nomina uno status nascosto (D53): "master" oppure
+        "giocatori" (la stessa notizia senza il nome); vuoto = tutti. `public` toglie a ognuno le righe dell'altro."""
         reg = self.s.setdefault("registro", [])
-        reg.append({"r": self.s.get("round", 1), "t": text, "k": kind})
+        per = per or ("master" if self.nascosto else None)
+        reg.append({"r": self.s.get("round", 1), "t": text, "k": kind, **({"per": per} if per else {})})
         del reg[:-LOG_MAX]
+
+    def log_status(self, sts, pieno: str, pubblico: str | None, kind: str = "status"):
+        """Una riga che nomina degli status: se fra questi ce n'è uno nascosto (D53) la riga piena è solo per il
+        Master e i giocatori leggono `pubblico` (niente, se è vuoto)."""
+        if not nascosti(*sts):
+            return self.log(pieno, kind)
+        self.log(pieno, kind, "master")
+        if pubblico:
+            self.log(pubblico, kind, "giocatori")
+
+    def log_nomi(self, sts, prima: str, dopo: str, kind: str = "status", senza: str | None = None):
+        """Una riga che elenca dei nomi di status (`prima` + nomi + `dopo`): i giocatori leggono solo i nomi di quelli
+        che vedono (D53); se non ne vedono nessuno leggono `senza`, oppure niente."""
+        tutti = ", ".join(x["nome"] for x in sts)
+        visibili = [x["nome"] for x in sts if not x.get("nascosto")]
+        self.log_status(sts, prima + tutti + dopo, prima + ", ".join(visibili) + dopo if visibili else senza, kind)
 
     def step(self, text: str):
         self.steps.append(text)
@@ -266,16 +297,16 @@ def rigenera(c: dict, secondi: int) -> list[str]:
     return []
 
 
-def scadenze(c: dict, secondi: int) -> list[str]:
+def scadenze(c: dict, secondi: int) -> list[dict]:
     """Reazione al tempo «durata degli status» (D15): gli status a tempo del combattente perdono i secondi e a zero
-    scadono; i perenni restano. È `status.passa`, la stessa funzione usata fuori dagli scontri. Ritorna i nomi di
-    quelli scaduti."""
+    scadono; i perenni restano. È `status.passa`, la stessa funzione usata fuori dagli scontri. Ritorna quelli
+    scaduti."""
     c["status"], scaduti = ST.passa(c.get("status") or [], secondi)
-    return [x["nome"] for x in scaduti]
+    return scaduti
 
 
 # Reazioni al tempo che passa a fine turno (TURNO_SECONDI), nell'ordine in cui si applicano: ognuna riceve il
-# combattente e i secondi, e ritorna i nomi degli status che ha fatto terminare.
+# combattente e i secondi, e ritorna gli status che ha fatto terminare.
 REAZIONI_TURNO = [rigenera, scadenze]
 
 
@@ -507,7 +538,9 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
             ctx.step(f"Difesa −{fmt(d)}")
     if has(tgt, "invulnerabile"):
         ctx.step(f"{tgt['nome']} è invulnerabile")
-        ctx.log(f"{tgt['nome']} è invulnerabile.", "colpo")
+        inv = statuses(tgt, "invulnerabile")
+        ctx.log_status(inv if all(x.get("nascosto") for x in inv) else [], f"{tgt['nome']} è invulnerabile.",
+                       f"{tgt['nome']} non subisce danni.", "colpo")
         return 0.0
     dmg = max(0.0, dmg)
     rest = dmg
@@ -519,7 +552,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
             sh["valore"] = num(sh.get("valore")) - a
             rest -= a
             if a:
-                ctx.log(f"{sh['nome']} di {tgt['nome']} assorbe {fmt(a)}.", "colpo")
+                ctx.log(f"{sh['nome']} di {tgt['nome']} assorbe {fmt(a)}.", "colpo", "master" if nascosti(sh) else None)
         tgt["status"] = [x for x in tgt.get("status") or [] if not ((x.get("mod") or {}).get("scudo")
                                                                      and num(x.get("valore")) <= 0)]
     # Legame: parte del danno va a chi l'ha creato
@@ -529,7 +562,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
             share = rest * num(lk.get("valore") or 50) / 100
             rest -= share
             f["hp"] = max(0.0, num(f["hp"]) - share)
-            ctx.log(f"Legame: {f['nome']} subisce {fmt(share)} al posto di {tgt['nome']}.", "colpo")
+            ctx.log_status([lk], f"Legame: {f['nome']} subisce {fmt(share)} al posto di {tgt['nome']}.", None, "colpo")
             check_death(ctx, src, f, share)
     before = num(tgt["hp"])
     tgt["hp"] = max(0.0, before - rest)
@@ -538,7 +571,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     ctx.last_damage = taken
     ctx.tot(tgt["id"], "danno", taken)
     if rest > 0:
-        ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}. HP {fmt(tgt['hp'])}.", "danno")
+        ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}. HP {fmt_res(tgt['hp'])}.", "danno")
     if taken > 0:
         tgt["status"] = [x for x in tgt.get("status") or [] if not (x.get("mod") or {}).get("si_rompe_colpito")]
         remember(ctx.s, tgt, "colpito", da=src["id"], n=rnd(taken))
@@ -551,7 +584,8 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                 back = taken * num(sp.get("valore")) / 100
                 if back > 0 and src.get("vivo", True):
                     src["hp"] = max(0.0, num(src["hp"]) - back)
-                    ctx.log(f"{sp['nome']}: {src['nome']} subisce {fmt(back)} danni riflessi.", "danno")
+                    ctx.log_status([sp], f"{sp['nome']}: {src['nome']} subisce {fmt(back)} danni riflessi.",
+                                   f"{src['nome']} subisce {fmt(back)} danni riflessi.", "danno")
                     check_death(ctx, tgt, src, back)
         ctx.queue.append(("quando_colpito", tgt["id"], src["id"]))
         ctx.queue.append(("quando_colpisce", src["id"], tgt["id"]))
@@ -577,7 +611,7 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
     tgt["hp"] = num(tgt["hp"]) + gain
     ctx.tot(tgt["id"], "cura", gain)
     if not quiet:
-        ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP. HP {fmt(tgt['hp'])}.", "cura")
+        ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP. HP {fmt_res(tgt['hp'])}.", "cura")
     extra = val - gain
     if overshield and extra > 0:
         add_status(ctx, src, tgt, di_base(ctx.s, "scudo"), valore=extra, turni=3)
@@ -592,7 +626,7 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
     if sv:
         tgt["hp"] = 1.0
         tgt["status"] = [x for x in tgt["status"] if x is not sv[0]]
-        ctx.log(f"{sv[0]['nome']}: {tgt['nome']} resta a 1 HP.", "colpo")
+        ctx.log_status(sv[:1], f"{sv[0]['nome']}: {tgt['nome']} resta a 1 HP.", f"{tgt['nome']} resta a 1 HP.", "colpo")
         return
     tgt["vivo"] = False
     ctx.log(f"{tgt['nome']} è a terra.", "morte")
@@ -615,13 +649,14 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
 
 def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int = 0, valore: float = 0,
                stat_key: str = "", polarita: str = "", etichetta: str = "", durata_s: int | None = None,
-               origine: int | None = None) -> dict | None:
+               origine: int | None = None, nascosto: bool = False) -> dict | None:
     """Applica uno status. `rif` è l'id della definizione oppure ciò che una meccanica scrive (il nome): diventa un id
     in un punto solo (`status.risolvi`). Se non è nel catalogo resta un'etichetta senza meccanica (`status_id` None).
     `etichetta` = testo mostrato al posto del nome della definizione («Forma: Lupo», «Modifica: precisione»): in quel
     caso la polarità la decide chi applica.
     La durata si dà in turni (le meccaniche) oppure in secondi con `durata_s` (fuori dagli scontri); 0 = finché non
-    viene rimosso. `origine` = la voce del catalogo che l'ha causato, se c'è."""
+    viene rimosso. `origine` = la voce del catalogo che l'ha causato, se c'è. `nascosto` = il giocatore non lo vede
+    (D53): lo decide il Master quando lo applica; uno status che si somma a uno già addosso resta com'era quello."""
     if not tgt.get("vivo", True):
         return None
     secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
@@ -633,7 +668,8 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     flags = d.get("flags") or ()
     nome = etichetta or d.get("nome") or str(rif)
     if "invisibilita" in flags and has(tgt, "rivelato"):
-        ctx.log(f"{tgt['nome']} è rivelato: niente invisibilità.", "status")
+        ctx.log_status(statuses(tgt, "rivelato") if all(x.get("nascosto") for x in statuses(tgt, "rivelato")) else [],
+                       f"{tgt['nome']} è rivelato: niente invisibilità.", None)
         return None
     stat_key = stat_key or d.get("tipo") or ""
     con_tipo = bool(set(flags) & set(TD.FLAG_CON_TIPO))  # «a cosa si riferisce» è un tipo di danno: per riferimento
@@ -662,17 +698,19 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
               "durata_s": secondi or None}
         if origine is not None:
             st["origine"] = origine
+        if nascosto:
+            st["nascosto"] = True
         tgt["status"].append(st)
-    ctx.log(f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
-            + (f" ({turni} turni)" if turni else "") + ".", "status")
+    ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
+                   + (f" ({turni} turni)" if turni else "") + ".", None)
     remember(ctx.s, tgt, "status", nome=nome)
     soglia = d.get("soglia")
     if soglia and st["stack"] >= soglia:
         tgt["status"].remove(st)
         nxt = d.get("diventa_id")
         if nxt is not None:
-            ctx.log(f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", "status")
-            add_status(ctx, src, tgt, nxt, turni=1, origine=sid)
+            ctx.log_status([st], f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", None)
+            add_status(ctx, src, tgt, nxt, turni=1, origine=sid, nascosto=bool(st.get("nascosto")))
     elif sid is not None:
         proponi_combinazione(ctx, tgt, st)
     if has(tgt, "salta_turno"):
@@ -690,17 +728,18 @@ def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
     if ctx.mode != "real":
         return
     tab = catalogo(ctx.s)
+    coinvolti = [x for x in tgt.get("status") or [] if x is not st and x.get("status_id") is not None
+                 and ST.alternative(tab, x["status_id"], st["status_id"])]
     alt = [{"regola_id": r["id"], "presente_id": x["status_id"], "risultato_id": r["risultato"]}
-           for x in tgt.get("status") or [] if x is not st and x.get("status_id") is not None
-           for r in ST.alternative(tab, x["status_id"], st["status_id"])]
+           for x in coinvolti for r in ST.alternative(tab, x["status_id"], st["status_id"])]
     if not alt:
         return
     nome = lambda i: ST.definizione(tab, i).get("nome") or str(i)  # noqa: E731
     ctx.s.setdefault("combinazioni", []).append({"combattente": tgt["id"], "in_arrivo": st["status_id"],
                                                  "alternative": alt})
-    ctx.log(f"{tgt['nome']}: combinazione possibile, " + " oppure ".join(
+    ctx.log_status([st, *coinvolti], f"{tgt['nome']}: combinazione possibile, " + " oppure ".join(
         f"{nome(a['presente_id'])} + {st['nome']} → {nome(a['risultato_id'])}" for a in alt)
-        + " (richiesta al Master).", "status")
+        + " (richiesta al Master).", None)
 
 
 def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int,
@@ -720,8 +759,9 @@ def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultat
         raise EngineError(f"{c['nome']} non ha più addosso i due status: la combinazione non si può più fare.")
     via = due[0] + due[1]
     remove_status(c, lambda x: any(x is v for v in via))
-    ctx.log(f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", "status")
-    add_status(ctx, c, c, risultato_id, durata_s=durata_s, valore=valore)
+    # se uno dei due era nascosto al giocatore lo è anche il risultato (D53): il Master lo può sempre mostrare
+    ctx.log_status(via, f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", None)
+    add_status(ctx, c, c, risultato_id, durata_s=durata_s, valore=valore, nascosto=nascosti(*via))
     return {"esito": "ok"}
 
 
@@ -759,7 +799,7 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
             forced = s["combattenti"][taunt["fonte"]]
             if forced in pool:
                 if picked and picked[0] is not forced:
-                    ctx.log(f"{src['nome']} è provocato: colpisce {forced['nome']}.", "status")
+                    ctx.log_status([taunt], f"{src['nome']} è provocato: colpisce {forced['nome']}.", None)
                 picked = [forced]
     if has(src, "confuso") and pool and b.forma == "singolo":
         i = int(ctx.value(f"confuso:{path}", f"Bersaglio casuale di {src['nome']} (confuso)", 1, len(pool))) - 1
@@ -874,12 +914,13 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
     elif op == "status_rimuovi":
         gone = togli(s, tgt, a.status)
         if gone:
-            ctx.log(f"{tgt['nome']}: {a.status} rimosso.", "status")
+            ctx.log_status(gone if all(x.get("nascosto") for x in gone) else [], f"{tgt['nome']}: {a.status} rimosso.", None)
     elif op == "status_consuma":
         gone = togli(s, tgt, a.status)
         ctx.consumati = sum(x["stack"] for x in gone)
         if gone:
-            ctx.log(f"{abn} consuma {ctx.consumati} stack di {a.status} su {tgt['nome']}.", "status")
+            ctx.log_status(gone if all(x.get("nascosto") for x in gone) else [],
+                           f"{abn} consuma {ctx.consumati} stack di {a.status} su {tgt['nome']}.", None)
     elif op == "stat_mod":
         pol = "buono" if a.valore >= 0 else "cattivo"
         base = di_base(s, "stat_mod")
@@ -907,7 +948,9 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
                 "azione")
     elif op == "sposta":
         if has(tgt, "immobilizzato"):
-            ctx.log(f"{tgt['nome']} è immobilizzato e non si sposta.", "status")
+            fermi = statuses(tgt, "immobilizzato")
+            ctx.log_status(fermi if all(x.get("nascosto") for x in fermi) else [],
+                           f"{tgt['nome']} è immobilizzato e non si sposta.", f"{tgt['nome']} non si sposta.")
             return
         m = a.modo or "spingi"
         if m == "scambia":
@@ -941,8 +984,10 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         n = max(1, a.stack)
         cand = [x for x in tgt.get("status") or [] if x.get("polarita") == want and x.get("dispellabile", True)][:n]
         tgt["status"] = [x for x in tgt.get("status") or [] if x not in cand]
-        ctx.log(f"{abn}: {tgt['nome']} perde " + (", ".join(x["nome"] for x in cand) if cand else "nulla") + ".",
-                "status")
+        if cand:
+            ctx.log_nomi(cand, f"{abn}: {tgt['nome']} perde ", ".", senza=f"{abn}: {tgt['nome']} perde nulla.")
+        else:
+            ctx.log(f"{abn}: {tgt['nome']} perde nulla.", "status")
     elif op == "risorsa":
         k = a.risorsa or "mp"
         v = amount(ctx, f"ris:{key}", eff, src, tgt, ab, label) * calo
@@ -971,7 +1016,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             tgt["status"].remove(buff)
             buff["fonte"] = src["id"]
             src.setdefault("status", []).append(buff)
-            ctx.log(f"{src['nome']} ruba {buff['nome']} a {tgt['nome']}.", "status")
+            ctx.log_status([buff], f"{src['nome']} ruba {buff['nome']} a {tgt['nome']}.", None)
     elif op == "cd_mod":
         d = int(a.valore)
         for k in list((tgt.get("cooldown") or {}).keys()):
@@ -1024,7 +1069,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         if not tgt.get("vivo", True):
             tgt["vivo"] = True
             tgt["hp"] = max(1.0, num(tgt["hp_max"]) * (a.pct or 10) / 100)
-            ctx.log(f"{tgt['nome']} torna in vita con {fmt(tgt['hp'])} HP.", "cura")
+            ctx.log(f"{tgt['nome']} torna in vita con {fmt_res(tgt['hp'])} HP.", "cura")
     elif op == "salvavita":
         add_status(ctx, src, tgt, di_base(s, "salvavita"), turni=a.turni)
     elif op == "legame":
@@ -1045,7 +1090,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         remove_status(tgt, lambda x: (x.get("mod") or {}).get("non_bersagliabile"))
         add_status(ctx, src, tgt, di_base(s, "rivelato"), turni=a.turni or 1)
         st = tgt.get("stat") or {}
-        ctx.log(f"{tgt['nome']}: HP {fmt(tgt['hp'])}/{fmt(tgt['hp_max'])}, precisione {fmt(st.get('precisione', 0))}, "
+        ctx.log(f"{tgt['nome']}: HP {fmt_res(tgt['hp'])}/{fmt(tgt['hp_max'])}, precisione {fmt(st.get('precisione', 0))}, "
                 f"evasione {fmt(st.get('evasione', 0))}.", "azione")
     elif op == "narrativo":
         ctx.log(f"{abn}: {a.testo or 'effetto descrittivo'}", "azione")
@@ -1138,7 +1183,8 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
     if m.tipo == "passiva":
         return f"{ab['nome']} è una passiva: non si lancia."
     if has(c, "salta_turno"):
-        return f"{c['nome']} non può agire ({', '.join(x['nome'] for x in statuses(c, 'salta_turno'))})."
+        nomi = ", ".join(x["nome"] for x in statuses(c, "salta_turno") if not x.get("nascosto"))  # D53
+        return f"{c['nome']} non può agire" + (f" ({nomi})." if nomi else ".")
     if has(c, "silenzio") and m.tipo in ("incantesimo", "miracolo"):
         return f"{c['nome']} è silenziato."
     if has(c, "disarmo") and m.tipo == "attacco":
@@ -1223,7 +1269,7 @@ def reveal(ctx: Ctx, c: dict, before: list[dict]):
     (l'invisibilità vale ancora per il colpo; quella appena lanciata resta)."""
     gone = [x for x in statuses(c, "si_rompe_agisce") if any(x is b for b in before)]
     for x in gone:
-        ctx.log(f"{c['nome']} non è più {x['nome'].lower()}.", "status")
+        ctx.log_status([x], f"{c['nome']} non è più {x['nome'].lower()}.", None)
     remove_status(c, lambda x: any(x is g for g in gone))
 
 
@@ -1425,6 +1471,38 @@ def toggle_off(state: dict, attore: str, abilita: str) -> dict:
 
 # ---------- Turni ----------
 
+def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
+    """Lo scatto di un danno o di una cura a turno (flag `tick_danno`, `tick_cura`): `valore` × stack, con le regole
+    di ogni danno nel tempo (resistenze, scudi, anti-cura; niente critico, blocco né difesa). È l'unico calcolo: lo
+    usano l'inizio del turno in uno scontro e il tempo che passa fuori dagli scontri (D48, app/status_istanze.py).
+    Se lo status è nascosto al giocatore (D53) le righe che lo nominano sono solo per il Master: i giocatori leggono
+    quanti HP cambiano, senza il perché."""
+    mod = st.get("mod") or {}
+    v = num(st.get("valore")) * max(1, int(st.get("stack", 1)))
+    if v <= 0 or not (mod.get("tick_danno") or mod.get("tick_cura")):
+        return
+    fonte = ctx.s["combattenti"].get(st.get("fonte") or "") or c
+    hp, vivo = num(c.get("hp")), c.get("vivo", True)
+    era, ctx.nascosto = ctx.nascosto, ctx.nascosto or bool(st.get("nascosto"))
+    try:
+        if mod.get("tick_danno"):
+            ctx.log(f"{st['nome']} su {c['nome']}.", "status")
+            deal(ctx, fonte, c, v, st.get("stat") or "puro", key=f"tick.{st['nome']}.{c['id']}", label=st["nome"],
+                 dot=True)
+        if mod.get("tick_cura"):
+            heal(ctx, fonte, c, v)
+    finally:
+        ctx.nascosto = era
+    if st.get("nascosto") and not era:
+        d = num(c.get("hp")) - hp
+        if d < 0:
+            ctx.log(f"{c['nome']} subisce {fmt(-d)} danni. HP {fmt_res(c['hp'])}.", "danno", "giocatori")
+        elif d > 0:
+            ctx.log(f"{c['nome']} recupera {fmt(d)} HP. HP {fmt_res(c['hp'])}.", "cura", "giocatori")
+        if vivo and not c.get("vivo", True):
+            ctx.log(f"{c['nome']} è a terra.", "morte", "giocatori")
+
+
 def start_turn(ctx: Ctx, c: dict):
     s = ctx.s
     extra = sum(int(num(x.get("valore") or 1)) for x in statuses(c, "azioni_extra"))
@@ -1432,15 +1510,7 @@ def start_turn(ctx: Ctx, c: dict):
     c["azioni"] = {"principale": 1 + extra, "bonus": 1, "reazione": 1 + rex}
     c["lancio_doppio"] = False
     for st in list(c.get("status") or []):
-        mod = st.get("mod") or {}
-        v = num(st.get("valore")) * max(1, int(st.get("stack", 1)))
-        fonte = s["combattenti"].get(st.get("fonte") or "") or c
-        if mod.get("tick_danno") and v > 0:
-            ctx.log(f"{st['nome']} su {c['nome']}.", "status")
-            deal(ctx, fonte, c, v, st.get("stat") or "puro", key=f"tick.{st['nome']}.{c['id']}", label=st["nome"],
-                 dot=True)
-        if mod.get("tick_cura") and v > 0:
-            heal(ctx, fonte, c, v)
+        scatto_status(ctx, c, st)
     if not c.get("vivo", True):
         return
     # Mantenuti: costo a turno ed effetti a inizio turno
@@ -1510,11 +1580,11 @@ def end_turn_of(ctx: Ctx, c: dict):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
         if effs:
             run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{ab['nome']}", False, only_event=None)
-    gone: list[str] = []
+    gone: list[dict] = []
     for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
         gone += reazione(c, TURNO_SECONDI)
     if gone:
-        ctx.log(f"Terminati su {c['nome']}: {', '.join(gone)}.", "status")
+        ctx.log_nomi(gone, f"Terminati su {c['nome']}: ", ".")
     for k in list((c.get("cooldown") or {}).keys()):
         c["cooldown"][k] = int(c["cooldown"][k]) - 1
         if c["cooldown"][k] <= 0:
@@ -1560,8 +1630,8 @@ def next_turn(state: dict, rng: random.Random | None = None) -> dict:
         if not nxt.get("vivo", True):
             continue
         if has(nxt, "salta_turno"):
-            ctx.log(f"{nxt['nome']} salta il turno ({', '.join(x['nome'] for x in statuses(nxt, 'salta_turno'))}).",
-                    "status")
+            ctx.log_nomi(statuses(nxt, "salta_turno"), f"{nxt['nome']} salta il turno (", ").",
+                         senza=f"{nxt['nome']} salta il turno.")
             continue
         break
     if not any(c["lato"] == "nemici" for c in alive(state)) or not any(c["lato"] == "alleati" for c in alive(state)):
@@ -1652,13 +1722,36 @@ def new_state(combattenti: list[dict], codici_risorse: dict | None = None, statu
             "catalogo_status": dict(status or {})}
 
 
-def public(state: dict) -> dict:
-    """Stato per il client: delle abilità solo ciò che serve alla plancia (niente mech completo)."""
+def per_chi(righe: list[dict], master: bool) -> list[dict]:
+    """Le righe di registro che un lettore riceve (D53): il Master non legge le righe scritte per i giocatori al
+    posto di quelle che nominano uno status nascosto, i giocatori non leggono quelle solo per il Master."""
+    via = "giocatori" if master else "master"
+    return [r for r in righe if r.get("per") != via]
+
+
+def fine_scontro(state: dict) -> None:
+    """D51: alla chiusura dello scontro finiscono gli status che hanno senso solo fra i suoi combattenti (flag
+    `termina_con_scontro`, proprio o ereditato: oggi Legame e Provocato). Tutti gli altri restano addosso (D4, D49)."""
+    ctx = Ctx(state, None, None)
+    tab = catalogo(state)
+    for c in state["combattenti"].values():
+        via = remove_status(c, lambda x: "termina_con_scontro" in (ST.definizione(tab, x.get("status_id")).get("flags") or ()))
+        if via:
+            ctx.log_nomi(via, f"Finiscono con lo scontro su {c['nome']}: ", ".")
+
+
+def public(state: dict, master: bool = False) -> dict:
+    """Stato per il client: delle abilità solo ciò che serve alla plancia (niente mech completo).
+    `master` = chi legge è il Master. Chi non lo è non riceve gli status nascosti (D53) né le righe di registro che
+    li nominano: senza indicarlo vale la forma per i giocatori."""
     s = copy.deepcopy(state)
     tipi = tipi_danno(s)
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)
+    s["registro"] = per_chi(s.get("registro") or [], master)
     for c in s["combattenti"].values():
+        if not master:
+            c["status"] = [st for st in c.get("status") or [] if not st.get("nascosto")]
         for st in c.get("status") or []:  # un tipo di danno si mostra con il suo nome, non con il riferimento
             if TD.voce_di(st.get("stat")) is not None:
                 st["stat"] = TD.nome(tipi, st["stat"])

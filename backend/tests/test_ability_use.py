@@ -50,12 +50,14 @@ def test_heal_another_pg_and_damage_forbidden_to_player(client, master):
     assert client.post("/api/characters/2/abilita", json={"abilita": "Cura"}, headers=p1).status_code == 404
 
 
-def test_shield_on_self_becomes_panel_effect(client, master):
+def test_shield_on_self_becomes_a_status_on_the_bearer(client, master):
+    """D52: l'abilità usata dalla scheda applica lo status sul personaggio, non un «effetto» della plancia."""
     give(client, master, 1, "Scudo", TPL[9])
     r = client.post("/api/characters/1/abilita", json={"abilita": "Scudo", "bersaglio": {"tipo": "pg", "id": 1}}, headers=master)
     assert r.status_code == 200, r.text
-    eff = r.json()["character"]["combat"]["effects"]
-    assert any(e["name"] == "Scudo" and e.get("absorb") for e in eff)
+    c = r.json()["character"]
+    assert "effects" not in c["combat"]
+    assert [(s["nome"], "scudo" in s["flags"], s["valore"] > 0, s["durata_s"] is not None) for s in c["status"]] == [("Scudo", True, True, True)]
 
 
 def test_damage_creature_of_live_encounter(client, master):

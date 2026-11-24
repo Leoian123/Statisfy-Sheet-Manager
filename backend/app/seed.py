@@ -161,11 +161,6 @@ KELVIN = {
     ],
     "combat": {
         "position": "Media distanza", "turn": 1, "log": [],
-        "effects": [
-            {"name": "Emorragia", "kind": "bad", "text": "−3 HP/turno", "turns": 2, "hpPerTurn": -3},
-            {"name": "Scudo Magico", "kind": "good", "text": "Assorbe 50 danni", "turns": 3, "absorb": 50},
-            {"name": "Concentrazione", "kind": "good", "text": "+50% al prossimo attacco", "turns": 1},
-        ],
         "cooldowns": [{"name": "Comando: Battaglia", "turns": 2}, {"name": "Comando: Sottomissione", "turns": 4}],
     },
 }
@@ -314,7 +309,7 @@ def _character(db: Session, data: dict, owner: User) -> Character:
         corone=data.get("corone", 0), scellini=data.get("scellini", 0),
         item_bonus=data.get("item_bonus", {}), equip=data.get("equip", {"difesa": 0, "difesaMagica": 0, "blocco": 0}),
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
-        combat=data.get("combat", {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": []}),
+        combat=data.get("combat", {"position": "Mischia", "turn": 1, "cooldowns": [], "log": []}),
         death=None, **{f: data.get(f, []) for f in LIST_FIELDS},
     )
     inv = rules.normalize_inventory(c.inventory)

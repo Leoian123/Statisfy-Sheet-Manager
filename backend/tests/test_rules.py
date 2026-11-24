@@ -84,10 +84,9 @@ def test_penalty_band():
 
 def test_end_turn_and_damage_pure():
     res = {"hp": 100, "mp": 0, "sp": 0}
-    combat = {"turn": 1, "effects": [{"name": "Scudo", "kind": "good", "turns": 1, "absorb": 30}],
-              "cooldowns": [], "log": []}
-    rules.apply_damage(res, combat, 50)
-    assert res["hp"] == 80 and combat["effects"] == []
+    combat = {"turn": 1, "cooldowns": [], "log": []}
+    rules.apply_damage(res, combat, 20)  # gli scudi sono status addosso (D52): li consuma chi chiama, prima
+    assert res["hp"] == 80 and combat["log"][-1].endswith("Subiti 20 danni. HP 80.")
     # la rigenerazione del turno viene dai dati delle risorse: MP +15% e SP +25% del massimo (Kelvin: 910 e 3360)
     k = kelvin()
     mx = rules.resource_maxes(k)
@@ -96,6 +95,17 @@ def test_end_turn_and_damage_pure():
     rules.end_turn(res, combat, mx, regen)
     assert res["mp"] == 136.5 and res["sp"] == 840 and combat["turn"] == 2  # esatto (D38); nel registro, intero
     assert combat["log"][-1].endswith("Fine turno: MP +137, SP +840.") and res["hp"] == 80
+    # ciò che gli status hanno fatto nel turno arriva già calcolato: qui si scrive soltanto
+    rules.end_turn(res, combat, mx, {}, ["Ricarica"], ["Veleno: −5 HP.", "Status terminati: Veleno."])
+    assert [x.split(" · ", 1)[1] for x in combat["log"][-4:]] == ["Fine turno.", "Veleno: −5 HP.", "Status terminati: Veleno.",
+                                                                  "Di nuovo pronte: Ricarica."]
+    # il valore di una risorsa si scrive per difetto (D54), una quantità arrotondata
+    assert (rules.fmt_res(99.6), rules.fmt_n(99.6), rules.fmt_res(100), rules.fmt_res(0.1 + 0.2 + 99.7)) == ("99", "100", "100", "100")
+    res["hp"] = 100
+    rules.apply_damage(res, combat, 0.4)
+    assert res["hp"] == 99.6 and combat["log"][-1].endswith("Subiti 0 danni. HP 99.")
+    assert rules.durata_testo(3600) == "1 ora" and rules.durata_testo(1800) == "30 minuti" and rules.durata_testo(18) == "18 secondi"
+    assert rules.durata_testo(7200) == "2 ore" and rules.durata_testo(86400) == "1 giorno" and rules.durata_testo(90) == "90 secondi"
 
 
 # ---- Sostituiscono le verifiche di regole che stavano in test_import.py (import Excel rimosso, D7) ----

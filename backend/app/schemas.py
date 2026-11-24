@@ -287,15 +287,6 @@ class CombatActionIn(BaseModel):
     amount: int = Field(gt=0, le=MAX_AMOUNT)
 
 
-class EffectIn(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    kind: Literal["good", "bad"]
-    turns: int = Field(ge=1, le=99)
-    text: str | None = Field(None, max_length=300)
-    hpPerTurn: float | None = Field(None, ge=-MAX_AMOUNT, le=MAX_AMOUNT, allow_inf_nan=False)
-    absorb: float | None = Field(None, ge=0, le=MAX_AMOUNT, allow_inf_nan=False)
-
-
 class DeathIn(BaseModel):
     hubris: bool = False
     respawn: Literal["checkpoint", "here"] = "checkpoint"

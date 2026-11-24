@@ -61,6 +61,11 @@ FLAGS = {
     "tick_cura": "Recupera valore HP (× stack) a inizio turno",
     "invisibilita": "È un'invisibilità: non si applica a chi è rivelato",
     "valore_negativo": "Il valore conta con il segno meno (−valore% danni inflitti)",
+    # Passo 6c-2: letti da app/status_istanze.py (`fine_scontro`, `alla_morte`) e da routers/combat.py (morte)
+    "termina_con_scontro": "Finisce quando lo scontro si chiude (D51)",
+    "persiste_alla_morte": "Resta addosso anche dopo la morte (D50)",
+    "malus_morte": "È la penalità che la morte applica (D50)",
+    "bonus_morte": "È il bonus che la morte applica (D50)",
 }
 
 NOME_MAX = 120

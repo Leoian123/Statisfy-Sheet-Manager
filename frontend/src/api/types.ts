@@ -121,6 +121,8 @@ export interface Curse { name: string; desc: string; bonus: string; malus: strin
 export interface Quest { name: string; progress: string; reward: string; rarity: string }
 export interface Reputation { scope: string; target: string; value: number; range: number; label: string }
 
+/** Un «effetto» scritto a mano sulla plancia prima che esistessero gli status addosso. Non se ne creano più e non
+ *  agiscono più: quelli rimasti nei dati si vedono finché qualcuno non li toglie. */
 export interface Effect {
   name: string;
   kind: "good" | "bad";
@@ -133,7 +135,8 @@ export interface Effect {
 export interface Combat {
   position: string;
   turn: number;
-  effects: Effect[];
+  /** solo se nei dati ne sono rimasti (vedi `Effect`) */
+  effects?: Effect[];
   cooldowns: { name: string; turns: number }[];
   log: string[];
   /** Ora ISO di ogni riga di `log` (parallelo dalla fine; "" = riga senza ora). */
@@ -142,9 +145,14 @@ export interface Combat {
 
 export interface Death {
   lost: number;
+  /** il testo del malus e del bonus, ricavato dai due status che la morte applica (vuoto se non applicati) */
   malus: string;
   bonus: string;
   protected: boolean;
+  /** i due status ricevuti morendo (nessuno se il livello è protetto) */
+  status?: { id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo"; durata_s: number | null }[];
+  /** i nomi degli status persi con la morte */
+  persi?: string[];
 }
 
 /** Risorse correnti: {chiave: valore}. La chiave è il codice minuscolo della risorsa ("hp", "mp", "sp", "ki"…).
@@ -285,15 +293,6 @@ export interface CreateCharacterRequest {
 /** `spend` e `restore` valgono per una risorsa posseduta, indicata con il suo id (`OwnedResource.id`). */
 export type CombatActionType = "damage" | "heal" | "spend" | "restore";
 
-export interface NewEffect {
-  name: string;
-  kind: "good" | "bad";
-  turns: number;
-  text?: string;
-  hpPerTurn?: number;
-  absorb?: number;
-}
-
 /** Quest della campagna: i PG assegnati sono id (`pg_ids`); `pg` porta i nomi solo per mostrarli. */
 export interface CampaignQuest { id: string; name: string; rarity: string; due: string; pg_ids: number[]; pg: { id: number; name: string }[] }
 
@@ -389,4 +388,8 @@ export interface StatusAddosso {
   /** il tipo di danno a cui si riferisce, come riferimento del catalogo (un tipo di sistema o `voce:<id>`) */
   tipo_danno?: string | null;
   origine_voce_id: number | null; applicata_at: string;
+  /** falso = il giocatore non lo vede (lo riceve solo il Master) */
+  visibile?: boolean;
+  /** i comportamenti dello status (es. `scudo`): uno scudo si riconosce da qui, mai dal nome */
+  flags?: string[];
 }

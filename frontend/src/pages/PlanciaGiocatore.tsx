@@ -97,7 +97,7 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
   const mutations = useRef(0);
 
   /* Combattimento: aperto se in corso (effetti, cooldown o turno > 1), altrimenti come l'ultima scelta */
-  const active = c.combat.effects.length > 0 || c.combat.cooldowns.length > 0 || c.combat.turn > 1;
+  const active = (c.status?.length ?? 0) > 0 || c.combat.cooldowns.length > 0 || c.combat.turn > 1;
   const [open, setOpen] = useState(() => active || load(COMBAT_OPEN_KEY) === "open");
   const wasActive = useRef(active);
   useEffect(() => {

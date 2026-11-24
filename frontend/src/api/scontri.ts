@@ -14,6 +14,8 @@ export interface ActiveStatus {
   durata_s?: number | null;
   /** Id dell'istanza salvata sul portatore (PG e creature); assente per etichette ed evocazioni. */
   istanza?: number;
+  /** Il giocatore non lo vede: arriva solo al Master (ai giocatori il server non lo manda). */
+  nascosto?: boolean;
 }
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
@@ -92,7 +94,11 @@ export interface BattlePreview {
 }
 export interface BattleCandidates {
   encounters: { id: number; name: string; summary: string; party: number[]; creatures: number }[];
-  characters: { id: number; name: string; level: number; classe: string; abilities: number }[];
+  /** `status` = ciò che il PG ha già addosso, con la durata che resta: entra nello scontro con lui */
+  characters: {
+    id: number; name: string; level: number; classe: string; abilities: number;
+    status?: { id: number; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
+  }[];
 }
 export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string }
 

@@ -526,8 +526,8 @@ def death_penalty(level: int, exp_pct: float, hubris: bool) -> dict:
     pos = max(1, level + exp_pct / 100 - lost)
     new_level = math.floor(pos)
     new_exp = js_round((pos - new_level) * 100)
-    return {"level": new_level, "exp_pct": new_exp, "lost": lost, "protected": False,
-            "malus": "−10% a tutte le statistiche per 1 ora", "bonus": "+50% EXP per 30 minuti"}
+    # il malus e il bonus della morte sono due status del catalogo (D50): li applica routers/combat.py
+    return {"level": new_level, "exp_pct": new_exp, "lost": lost, "protected": False}
 
 
 def power_rank(level: int) -> str:
@@ -1722,7 +1722,7 @@ def clamp_resources(resources: dict | None, maxes: dict) -> dict:
 def resource_errors(resources: dict, maxes: dict) -> list[str]:
     errs = [f"{resource_label(k)}: il personaggio non possiede questa risorsa." for k, v in resources.items()
             if v is not None and k not in maxes]
-    return errs + [f"{resource_label(k)} oltre il massimo ({fmt_n(resources[k])} su {fmt_n(maxes[k])})."
+    return errs + [f"{resource_label(k)} oltre il massimo ({fmt_res(resources[k])} su {fmt_n(maxes[k])})."
                    for k in maxes if num(resources.get(k)) > num(maxes.get(k))]
 
 
@@ -1732,6 +1732,21 @@ def fmt_n(x: float) -> str:
     """Intero con separatore delle migliaia all'italiana. È l'arrotondamento «a schermo» dei testi scritti dal
     server (registri): i valori delle risorse si conservano esatti (D38)."""
     return f"{js_round(num(x)):,}".replace(",", ".")
+
+
+def fmt_res(x: float) -> str:
+    """Il valore attuale di una risorsa come si mostra (D54): per difetto, 99,6 → 99. Ciò che si legge è sempre ciò
+    che si può spendere; il confronto con un costo resta sul valore esatto (D38)."""
+    return f"{math.floor(num(x) + 1e-9):,}".replace(",", ".")
+
+
+def durata_testo(secondi: float) -> str:
+    """Una durata come la dice il tavolo: «1 ora», «30 minuti», «18 secondi», «2 giorni». Solo per i testi."""
+    s = int(num(secondi))
+    for quanto, uno, tanti in ((86400, "giorno", "giorni"), (3600, "ora", "ore"), (60, "minuto", "minuti")):
+        if s >= quanto and s % quanto == 0:
+            return f"{fmt_n(s // quanto)} {uno if s == quanto else tanti}"
+    return f"{fmt_n(s)} {'secondo' if s == 1 else 'secondi'}"
 
 
 def fmt_delta(x: float) -> str:
@@ -1779,49 +1794,32 @@ def add_log(combat: dict, text: str, limit: int = 20) -> None:
     combat["log_at"] = at[-limit:]
 
 
-def apply_damage(resources: dict, combat: dict, amount: int) -> None:
+def apply_damage(resources: dict, combat: dict, amount: float) -> None:
+    """Danno dato a mano dalla plancia, già tolto ciò che gli scudi hanno assorbito: gli scudi sono status addosso al
+    personaggio (D52) e li consuma chi chiama (`status_istanze.assorbi`)."""
     rest = amount
-    effects = combat.get("effects") or []
-    shield = next((e for e in effects if num(e.get("absorb")) > 0), None)
-    if shield is not None:
-        absorbed = min(num(shield["absorb"]), rest)
-        shield["absorb"] = clean(num(shield["absorb"]) - absorbed)
-        rest -= absorbed
-        if shield["absorb"] <= 0:
-            combat["effects"] = [e for e in effects if e is not shield]
-            add_log(combat, f"{shield['name']} assorbe {fmt_n(absorbed)} danni e si dissolve.")
-        else:
-            shield["text"] = f"Assorbe {fmt_n(shield['absorb'])} danni"
-            add_log(combat, f"{shield['name']} assorbe {fmt_n(absorbed)} danni.")
     if rest > 0:
         resources["hp"] = clean(max(0, num(resources["hp"]) - rest))
-        add_log(combat, f"Subiti {fmt_n(rest)} danni. HP {fmt_n(resources['hp'])}.")
+        add_log(combat, f"Subiti {fmt_n(rest)} danni. HP {fmt_res(resources['hp'])}.")
         if resources["hp"] == 0:
             add_log(combat, "HP a zero: il personaggio è a terra.")
 
 
 def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None,
-             ready: list[str] | None = None) -> None:
+             ready: list[str] | None = None, status: list[str] | None = None) -> None:
     """Fine turno sulla scheda. `regen` = rigenerazione del turno, cioè l'esito di `regenerate` per i secondi di un
     turno nel contesto del turno di scontro: {chiave: {gain, value, label}} per ogni risorsa che ha una regola.
     `ready` = le abilità tornate pronte in questo turno: le ricariche le ha già fatte scalare il tempo
-    (`passa_ricariche`, reazione di `avanza_tempo`), qui si scrive solo la riga del registro."""
+    (`passa_ricariche`, reazione di `avanza_tempo`), qui si scrive solo la riga del registro.
+    `status` = le righe su ciò che gli status addosso hanno fatto in questo turno (danni e cure a turno, D48; status
+    terminati): anche quello lo ha già fatto il tempo. Sulla plancia non c'è più un elenco di «effetti» (D52)."""
     parts = []
     for k, g in (regen or {}).items():
         resources[k] = g["value"]
         parts.append(f"{g['label']} {fmt_delta(g['gain'])}")
     add_log(combat, "Fine turno" + (": " + ", ".join(parts) if parts else "") + ".")
-    effects = combat.get("effects") or []
-    for e in effects:
-        h = num(e.get("hpPerTurn"))
-        if h:
-            resources["hp"] = clean(max(0, min(maxes["hp"], num(resources["hp"]) + h)))
-            add_log(combat, f"{e['name']}: {'+' if h > 0 else '−'}{fmt_n(abs(h))} HP.")
-        e["turns"] = int(num(e.get("turns"))) - 1
-    expired = [e["name"] for e in effects if e["turns"] <= 0]
-    combat["effects"] = [e for e in effects if e["turns"] > 0]
-    if expired:
-        add_log(combat, f"Effetti terminati: {', '.join(expired)}.")
+    for riga in status or []:
+        add_log(combat, riga)
     if ready:
         add_log(combat, f"Di nuovo pronte: {', '.join(ready)}.")
     combat["turn"] = int(combat.get("turn", 1)) + 1

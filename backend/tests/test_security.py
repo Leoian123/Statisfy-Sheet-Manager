@@ -192,7 +192,6 @@ def _player_calls(eric):
         ("POST", f"{base}/distribute", {"alloc": {"STR": 1}}),
         ("POST", f"{base}/combat/action", {"type": "damage", "amount": 5}),
         ("POST", f"{base}/combat/end-turn", None),
-        ("POST", f"{base}/combat/effects", {"name": "X", "kind": "bad", "turns": 2}),
         ("DELETE", f"{base}/combat/effects/0", None),
         ("POST", f"{base}/combat/reset", None),
         ("POST", f"{base}/death", {"hubris": True}),
@@ -308,9 +307,9 @@ def test_stored_xss_payloads_are_returned_as_inert_json(client, master, p1):
         r = client.post(f"/api/table/characters/{kid}/rolls", headers=p1, json={"call": "sopra", "reason": payload[:120]})
         assert r.status_code == 201 and r.json()["reason"] == payload[:120]
         assert r.headers["content-type"].startswith("application/json")
-        r = client.post(f"/api/characters/{kid}/combat/effects", headers=p1,
-                        json={"name": payload[:60], "kind": "bad", "turns": 1, "text": payload})
-        assert r.status_code == 200 and r.json()["combat"]["effects"][-1]["text"] == payload
+        # uno status non si scrive a mano: si sceglie dal catalogo (D4, D52), un testo qualsiasi viene rifiutato
+        r = client.post(f"/api/status/portatori/pg/{kid}", headers=master, json={"status": payload[:60]})
+        assert r.status_code == 422 and client.get(f"/api/characters/{kid}", headers=p1).json()["status"] == []
         n = client.post("/api/npcs", headers=master, json={"name": payload, "secret": payload}).json()
         assert n["name"] == payload
 

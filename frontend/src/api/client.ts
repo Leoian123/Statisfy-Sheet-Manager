@@ -1,7 +1,7 @@
 // Client HTTP: token da localStorage, 401 -> logout, errori `detail` leggibili.
 import type {
   Campaign, Character, CharacterSummary, CombatActionType, CreateCharacterRequest, Issue, LoginResponse,
-  CharRollRequest, NewEffect, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, SlotKey, User,
+  CharRollRequest, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, SlotKey, User,
 } from "./types";
 
 export const TOKEN_KEY = "statisfy-token";
@@ -123,7 +123,7 @@ export const api = {
     request<Character>("POST", `/characters/${enc(id)}/combat/action`,
       { type, amount, ...(risorsaId != null ? { risorsa_id: risorsaId } : {}) }),
   endTurn: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/end-turn`),
-  addEffect: (id: number, eff: NewEffect) => request<Character>("POST", `/characters/${enc(id)}/combat/effects`, eff),
+  /** toglie uno degli «effetti» scritti a mano rimasti nei dati (non se ne creano più: si applica uno status) */
   removeEffect: (id: number, index: number, name?: string) =>
     request<Character>("DELETE", `/characters/${enc(id)}/combat/effects/${enc(index)}${name != null ? `?name=${encodeURIComponent(name)}` : ""}`),
   resetCombat: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/reset`),

@@ -1,5 +1,5 @@
 import type { ResourceLook } from "../api/types";
-import { n } from "../lib/format";
+import { n, nRes } from "../lib/format";
 import { barColor } from "../lib/resources";
 
 interface Props {
@@ -23,7 +23,7 @@ export const MAX_PIPS = 20;
  *  piccolo, una tacca per ogni punto (piena se il punto c'è per intero). Stesso ruolo e stessi valori per i lettori
  *  di schermo. Il colore è quello di `--c`, come per `.bar-fill`. */
 export function BarTrack({ label, cur, max, look }: { label: string; cur: number; max: number; look?: ResourceLook }) {
-  const aria = { role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": Math.round(max), "aria-valuenow": Math.round(cur) } as const;
+  const aria = { role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": Math.round(max), "aria-valuenow": Math.floor(cur + 1e-9) } as const;
   if (look === "tacche" && Number.isInteger(max) && max >= 1 && max <= MAX_PIPS) {
     const pieni = Math.max(0, Math.min(max, Math.floor(cur + 1e-9)));
     return (
@@ -45,7 +45,7 @@ export function Bar({ kind, color, label, cur, max, valueText, look }: Props) {
     <div className={`bar${kind ? ` ${kind}` : ""}`} style={barColor(color)}>
       <div className="bar-top">
         <span className="label">{label}</span>
-        <span className="num">{valueText ?? `${n(cur)} / ${n(max)}`}</span>
+        <span className="num">{valueText ?? `${nRes(cur)} / ${n(max)}`}</span>
       </div>
       <BarTrack label={label} cur={cur} max={max} look={look} />
     </div>

@@ -1,4 +1,5 @@
-"""Riposo del gruppo (POST /api/forge/party/rest): risorse al massimo, effetti e ricariche azzerati, solo Master."""
+"""Riposo del gruppo (POST /api/forge/party/rest): risorse al massimo, ricariche azzerate, solo Master.
+Gli status addosso non si toccano (D52): scadono con il tempo, o li toglie il Master."""
 from test_ki import char_id, der, get
 
 
@@ -9,9 +10,8 @@ def hurt(client, h, cid, amount=500):
 
 
 def add_effect(client, h, cid):
-    r = client.post(f"/api/characters/{cid}/combat/effects", json={"name": "Veleno", "kind": "bad", "turns": 3, "hpPerTurn": -10},
-                    headers=h)
-    assert r.status_code == 200, r.text
+    r = client.post(f"/api/status/portatori/pg/{cid}", json={"status": "Veleno", "durata_s": 18, "valore": 10}, headers=h)
+    assert r.status_code == 201, r.text
 
 
 def test_rest_whole_party(client, master):
@@ -27,8 +27,9 @@ def test_rest_whole_party(client, master):
 
     k = get(client, master, kid)
     assert k["resources"]["hp"] == der(k, "hp")["value"]
-    assert k["combat"]["effects"] == [] and k["combat"]["cooldowns"] == [] and k["combat"]["turn"] == 1
-    assert k["combat"]["log"][-1].endswith("Riposo: risorse al massimo, effetti e ricariche azzerati.")
+    assert k["combat"]["cooldowns"] == [] and k["combat"]["turn"] == 1 and "effects" not in k["combat"]
+    assert k["combat"]["log"][-1].endswith("Riposo: risorse al massimo, ricariche azzerate.")
+    assert [(s["nome"], s["turni"]) for s in k["status"]] == [("Veleno", 2)]  # il riposo non toglie gli status
     c = get(client, master, cid)
     assert c["resources"]["ki"] == der(c, "ki")["value"]
     # chi non ha la statistica KI non riceve una risorsa KI
@@ -47,7 +48,7 @@ def test_rest_selected_keeps_effects(client, master):
     assert [x["id"] for x in r.json()["rested"]] == [kid]
     k = get(client, master, kid)
     assert k["resources"]["hp"] == der(k, "hp")["value"]
-    assert "Veleno" in [e["name"] for e in k["combat"]["effects"]]
+    assert "Veleno" in [s["nome"] for s in k["status"]]
     assert k["combat"]["log"][-1].endswith("Riposo: risorse al massimo.")
     # Eric non era tra i scelti: resta ferito
     assert get(client, master, eid)["resources"]["hp"] < before_eric

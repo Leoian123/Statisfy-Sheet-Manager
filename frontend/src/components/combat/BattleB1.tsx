@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
+import { nRes } from "../../lib/format";
 import { ni, shieldOf, statusText } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
@@ -112,7 +113,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
       targeting && !can ? "dim" : "", can && !on ? "can" : "", c.vivo ? "" : "down", focus === c.id ? "focus" : ""].filter(Boolean).join(" ");
     return (
       <button key={c.id} type="button" className={cls} onClick={() => clickToken(c)} aria-pressed={on || focus === c.id}
-        title={`${c.nome} · HP ${ni(c.hp)}/${ni(c.hp_max)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
+        title={`${c.nome} · HP ${nRes(c.hp)}/${ni(c.hp_max)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
         {c.id === curId && <span className="b1-arrow" aria-hidden="true">▶</span>}
         <span className="b1-sp">{initials(c.nome)}</span>
         <span className="b1-tn">{c.nome}</span>
@@ -147,11 +148,11 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           {party.map((c) => (
             <div key={c.id} className={`b1-srow${c.id === actor?.id ? " me" : ""}${c.vivo ? "" : " down"}`}>
               <b>{c.nome}</b>
-              <span className="b1-sb" title={`HP ${ni(c.hp)}/${ni(c.hp_max)}${shieldOf(c) ? ` + scudo ${ni(shieldOf(c))}` : ""}`}>
-                <small>HP {ni(c.hp)}</small><i className="hp"><em style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></i>
+              <span className="b1-sb" title={`HP ${nRes(c.hp)}/${ni(c.hp_max)}${shieldOf(c) ? ` + scudo ${nRes(shieldOf(c))}` : ""}`}>
+                <small>HP {nRes(c.hp)}</small><i className="hp"><em style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></i>
               </span>
-              <span className="b1-sb" title={`MP ${ni(c.mp)}/${ni(c.mp_max)} · SP ${ni(c.sp)}/${ni(c.sp_max)}`}>
-                <small>MP {ni(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
+              <span className="b1-sb" title={`MP ${nRes(c.mp)}/${ni(c.mp_max)} · SP ${nRes(c.sp)}/${ni(c.sp_max)}`}>
+                <small>MP {nRes(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
               </span>
             </div>
           ))}

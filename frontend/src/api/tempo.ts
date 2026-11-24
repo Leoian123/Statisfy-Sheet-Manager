@@ -13,9 +13,15 @@ export interface Contesto {
 }
 export interface TempoEsito {
   secondi: number; contesto: { id: number; nome: string };
-  /** `recuperato` = quanto è cambiata ogni risorsa (valore esatto, anche negativo); `scaduti` = i nomi degli status
-   *  terminati mentre il tempo passava; `pronte` = le abilità la cui ricarica è finita */
-  personaggi: { id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>; scaduti: string[]; pronte?: string[] }[];
+  /** `recuperato` = quanto ha rigenerato ogni risorsa (valore esatto, anche negativo); `scaduti` = i nomi degli
+   *  status terminati mentre il tempo passava; `pronte` = le abilità la cui ricarica è finita; `scatti` = i danni e
+   *  le cure a turno che hanno agito in quel tempo (quante volte, e di quanto hanno cambiato gli HP in tutto);
+   *  `a_terra` = gli HP sono arrivati a zero */
+  personaggi: {
+    id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>;
+    scaduti: string[]; pronte?: string[];
+    scatti?: { nome: string; scatti: number; hp: number; nascosto: boolean }[]; a_terra?: boolean;
+  }[];
 }
 
 export const tempoApi = {

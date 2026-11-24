@@ -110,7 +110,7 @@ export function ResourcesEditor(p: Props & { max: Record<ResourceKey, number> })
   // arrotondati, come ovunque, e si manda solo ciò che il Master ha cambiato, così il resto resta esatto.
   const defs = resourcesFor(p.c);
   const init = (c: Character): Resources =>
-    ({ ...Object.fromEntries(defs.map((r) => [r.key, Math.round(Math.min(c.resources[r.key] ?? p.max[r.key]!, p.max[r.key]!))])) }) as Resources;
+    ({ ...Object.fromEntries(defs.map((r) => [r.key, Math.floor(Math.min(c.resources[r.key] ?? p.max[r.key]!, p.max[r.key]!) + 1e-9)])) }) as Resources;
   const [shown] = useState(() => init(p.c));
   const changed = (d: Resources) => Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== shown[k]));
   return (

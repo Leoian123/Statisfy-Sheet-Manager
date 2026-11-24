@@ -1,7 +1,7 @@
 // Mock in memoria del backend, attivo solo con VITE_MOCK=1 (npm run dev:mock).
 // Simula il server: qui (e solo qui) le regole sono replicate dal mockup per poter sviluppare senza backend.
 import type {
-  Campaign, Character, CharacterSummary, Derived, DerivedFmt, Effect, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
+  Campaign, Character, CharacterSummary, Derived, DerivedFmt, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
   OwnedResource, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, SlotKey, StatRow, User,
 } from "./types";
 
@@ -417,11 +417,6 @@ const kelvin: Stored = {
   ],
   combat: {
     position: "Media distanza", turn: 1,
-    effects: [
-      { name: "Emorragia", kind: "bad", text: "−3 HP/turno", turns: 2, hpPerTurn: -3 },
-      { name: "Scudo Magico", kind: "good", text: "Assorbe 50 danni", turns: 3, absorb: 50 },
-      { name: "Concentrazione", kind: "good", text: "+50% al prossimo attacco", turns: 1 },
-    ],
     cooldowns: [{ name: "Comando: Battaglia", turns: 2 }, { name: "Comando: Sottomissione", turns: 4 }],
     log: [],
   },
@@ -473,7 +468,7 @@ function real(id: number, owner: number, data: RealIn): Stored {
   const c: Stored = {
     id, owner_id: owner + 1, owner_name: `Giocatore ${owner}`, item_bonus: {}, equip: { difesa: 0, difesaMagica: 0, blocco: 0 },
     magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 }, ...clone(emptyLists),
-    combat: { position: "Mischia", turn: 1, effects: [], cooldowns: [], log: [] }, death: null, profile: { ...emptyProfile }, ...data,
+    combat: { position: "Mischia", turn: 1, cooldowns: [], log: [] }, death: null, profile: { ...emptyProfile }, ...data,
   };
   if (!data.resources) c.resources = maxesOf(c);
   return c;
@@ -736,7 +731,7 @@ export async function handle(method: string, path: string, body: unknown, token:
         ...cls.equip.map((e) => mkItem({ ...(e as ClassItem), equip_type: (e as ClassItem).equip_type ?? null })),
         mkItem({ name: "Corone d'Oro", stats_text: "Moneta di Valeria", type: "Monete", qty: 20, weight: 0 }),
       ],
-      combat: { position: "Mischia", turn: 1, effects: [], cooldowns: [], log: [] }, death: null,
+      combat: { position: "Mischia", turn: 1, cooldowns: [], log: [] }, death: null,
     };
     c.inventory = startingEquipment(c);
     c.resources = maxesOf(c);
@@ -820,14 +815,8 @@ export async function handle(method: string, path: string, body: unknown, token:
       if (!(amt > 0)) return err(422, "La quantità deve essere maggiore di zero.");
       const r = c.resources;
       if (b.type === "damage") {
-        let rest = amt;
-        const sh = c.combat.effects.find((e) => Number(e.absorb) > 0);
-        if (sh) {
-          const abs = Math.min(Number(sh.absorb), rest);
-          sh.absorb = Number(sh.absorb) - abs; rest -= abs;
-          if (sh.absorb <= 0) { c.combat.effects = c.combat.effects.filter((e) => e !== sh); log(c, `${sh.name} assorbe ${nf(abs)} danni e si dissolve.`); }
-          else { sh.text = `Assorbe ${nf(sh.absorb)} danni`; log(c, `${sh.name} assorbe ${nf(abs)} danni.`); }
-        }
+        // nel server il danno consuma prima gli scudi (lo status Scudo): la finta API non ha status addosso
+        const rest = amt;
         if (rest > 0) {
           r.hp = Math.max(0, r.hp - rest);
           log(c, `Subiti ${nf(rest)} danni. HP ${nf(r.hp)}.`);
@@ -854,7 +843,6 @@ export async function handle(method: string, path: string, body: unknown, token:
     }
     if (sub === "/combat/end-turn" && method === "POST") {
       const r = c.resources;
-      const hpMax = dmax(c, "hp");
       // Ogni risorsa posseduta che a fine turno si rigenera recupera la sua quota, entro il massimo
       const parts: string[] = [];
       for (const x of risorseOf(c)) {
@@ -864,14 +852,6 @@ export async function handle(method: string, path: string, body: unknown, token:
         r[x.code] = cur + g; parts.push(`${x.codice} +${nf(g)}`);
       }
       log(c, `Fine turno${parts.length ? `: ${parts.join(", ")}` : ""}.`);
-      for (const e of c.combat.effects) {
-        const h = Number(e.hpPerTurn) || 0;
-        if (h) { r.hp = Math.max(0, Math.min(hpMax, r.hp + h)); log(c, `${e.name}: ${h > 0 ? "+" : "−"}${nf(Math.abs(h))} HP.`); }
-        e.turns -= 1;
-      }
-      const exp = c.combat.effects.filter((e) => e.turns <= 0).map((e) => e.name);
-      c.combat.effects = c.combat.effects.filter((e) => e.turns > 0);
-      if (exp.length) log(c, `Effetti terminati: ${exp.join(", ")}.`);
       for (const cd of c.combat.cooldowns) cd.turns -= 1;
       const ready = c.combat.cooldowns.filter((x) => x.turns <= 0).map((x) => x.name);
       c.combat.cooldowns = c.combat.cooldowns.filter((x) => x.turns > 0);
@@ -879,26 +859,15 @@ export async function handle(method: string, path: string, body: unknown, token:
       c.combat.turn += 1;
       return ok(full(c));
     }
-    if (sub === "/combat/effects" && method === "POST") {
-      const name = String(b.name || "").trim();
-      if (!name) return err(422, "Il nome dell'effetto è obbligatorio.");
-      const turns = Math.max(1, Math.floor(Number(b.turns)) || 1);
-      const e: Effect = { name, kind: b.kind === "good" ? "good" : "bad", text: String(b.text || (b.kind === "good" ? "Effetto positivo" : "Malus")), turns };
-      if (b.hpPerTurn) e.hpPerTurn = Number(b.hpPerTurn);
-      if (b.absorb) e.absorb = Number(b.absorb);
-      c.combat.effects.push(e);
-      log(c, `Nuovo effetto: ${name} (${turns} ${turns === 1 ? "turno" : "turni"}).`);
-      return ok(full(c));
-    }
     m = /^\/combat\/effects\/(\d+)$/.exec(sub);
-    if (m && method === "DELETE") {
-      const i = Number(m[1]); const e = c.combat.effects[i];
+    if (m && method === "DELETE") {  // gli «effetti» di prima rimasti nei dati: si possono solo togliere
+      const i = Number(m[1]); const list = c.combat.effects ?? []; const e = list[i];
       if (!e) return err(404, "Effetto non trovato.");
-      c.combat.effects.splice(i, 1); log(c, `Effetto rimosso: ${e.name}.`);
+      list.splice(i, 1); log(c, `Effetto rimosso: ${e.name}.`);
       return ok(full(c));
     }
     if (sub === "/combat/reset" && method === "POST") {
-      c.combat = { ...c.combat, turn: 1, effects: [], cooldowns: [], log: [] };
+      c.combat = { ...c.combat, turn: 1, cooldowns: [], log: [] };
       return ok(full(c));
     }
     if (sub === "/death" && method === "POST") {
@@ -915,7 +884,7 @@ export async function handle(method: string, path: string, body: unknown, token:
       const r = c.resources;
       if (b.respawn === "here") r.hp = 1;
       else c.resources = mapRes(maxesOf(c), (m) => Math.round(m / 2));
-      c.combat = { ...c.combat, turn: 1, effects: [], cooldowns: [], log: [] };
+      c.combat = { ...c.combat, turn: 1, cooldowns: [], log: [] };
       c.death = death;
       log(c, death.protected ? "Morte (livello protetto)." : `Morte: livello ${from} → ${c.level}.`);
       const res = full(c);

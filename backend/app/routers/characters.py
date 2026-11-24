@@ -57,10 +57,12 @@ def starting_inventory(classe: dict, stats: list[dict], level: int) -> list[dict
     return rules.starting_equipment({"stats": stats, "level": level, "inventory": inv})
 
 
-def save(db: Session, c: Character) -> dict:
+def save(db: Session, c: Character, user: User | None = None) -> dict:
+    """Conferma e ritorna la scheda. `user` = chi la riceve: senza, o se non è il Master, la scheda non contiene gli
+    status nascosti al giocatore (D53)."""
     db.commit()
     db.refresh(c)
-    return character_out(c)
+    return character_out(c, master=user is not None and user.role == "master")
 
 
 @router.get("")
@@ -73,7 +75,7 @@ def list_characters(user: User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/{char_id}")
 def get_character(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return character_out(get_char(char_id, user, db))
+    return character_out(get_char(char_id, user, db), master=user.role == "master")
 
 
 @router.post("", status_code=201)
@@ -119,14 +121,14 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
         active_skills=[{"name": classe["skill"], "effect": classe["skill_text"], "lvl": 1, "pct": 0,
                         "cost": classe["cost"], "cd": classe["cooldown"]}],
         inventory=starting_inventory(classe, stats, 1),
-        combat={"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": []},
+        combat={"position": "Mischia", "turn": 1, "cooldowns": [], "log": []},
         death=None,
     )
     db.add(c)
     statistiche.salva(db, c, stats)
     ri = rules_input(c)
     risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
-    return save(db, c)
+    return save(db, c, user)
 
 
 def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
@@ -280,7 +282,7 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
             combat["position"] = pos
             rules.add_log(combat, f"Posizione: {pos}.")
         set_json(c, "combat", combat)
-    return save(db, c)
+    return save(db, c, user)
 
 
 @router.delete("/{char_id}", status_code=204)
@@ -335,7 +337,7 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
         rules.add_log(combat, f"Nuovo talento disponibile (livello {rules.fmt_n(c.level)}) — "
                               "scelto dal Master in base allo stile di gioco.")
     set_json(c, "combat", combat)
-    return save(db, c)
+    return save(db, c, user)
 
 
 @router.post("/{char_id}/distribute")
@@ -365,7 +367,7 @@ def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_us
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"Distribuzione confermata: {' · '.join(parts)}.")
     set_json(c, "combat", combat)
-    return save(db, c)
+    return save(db, c, user)
 
 
 class EvolutionOpenIn(BaseModel):

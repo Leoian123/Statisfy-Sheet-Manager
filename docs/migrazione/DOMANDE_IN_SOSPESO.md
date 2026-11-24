@@ -1,7 +1,7 @@
 # Domande in sospeso
 
-> **Risolte il 24/11/2026 tutte quelle dei passi 4–6b**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D53. Il
-> testo di quelle sezioni resta come storia delle domande. **Aperta: una, in fondo, «Passo 6c-1».**
+> **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
+> Il testo di quelle sezioni resta come storia delle domande. **Aperte: tre, in fondo, «Passo 6c-2».**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -208,3 +208,39 @@ Nasce da D38: il valore di una risorsa si conserva con i decimali e si arrotonda
     inspiegabile, ma ogni tanto si spende mezzo punto che non c'era;
   - *lasciare com'è* e correggere solo il messaggio («disponibili 99,6»).
 - Finché non rispondi resta com'è.
+- **Risposta: D54.** Si mostra per difetto, ovunque: 99,6 si legge 99. Fatto al passo 6c-2.
+
+## Passo 6c-2 — Un solo elenco di status
+
+Nascono da D50 e D52. Per ognuna è scritto cosa fa il programma adesso.
+
+### 1. Un giocatore può darsi uno status dalla plancia?
+
+- **Prima:** chiunque usasse la plancia di un PG, anche il suo giocatore, poteva scrivere un effetto a mano («Veleno,
+  3 turni, −10 HP a turno») e toglierlo.
+- **Adesso:** gli effetti a mano non esistono più (D52). Uno status si sceglie dal catalogo e lo applica, lo toglie
+  e lo modifica **solo il Master**, come dal passo 6b. Il giocatore vede i suoi status e non li tocca.
+- **Al tavolo così:** se un giocatore si accorge di avere addosso un'emorragia che il Master ha dimenticato, deve
+  dirlo al Master. Il danno, la cura e le spese continua a segnarli da solo.
+- **L'alternativa:** permettere al giocatore di applicare e togliere status **sul proprio PG** dalla plancia
+  (sempre dal catalogo, mai nascosti). Dimmi se lo vuoi.
+
+### 2. Il riposo del gruppo toglie gli status?
+
+- **Prima:** «Riposo del gruppo» riportava le risorse al massimo e, con l'opzione attiva, svuotava effetti e
+  ricariche della plancia. Gli status addosso (dal passo 6b) non li toccava.
+- **Adesso:** riporta le risorse al massimo e azzera turno e ricariche. Gli status restano, tutti: un PG avvelenato
+  o stordito lo è ancora dopo il riposo, finché non fai passare il tempo o non glielo togli.
+- **Al tavolo così:** dopo uno scontro il gesto giusto è «Il tempo passa» (un'ora di riposo fa scadere quasi tutto
+  e fa agire veleni e rigenerazioni), non il riposo.
+- **Le alternative:** il riposo toglie gli status dannosi; li toglie tutti tranne quelli che resistono alla morte;
+  fa passare del tempo (quanto?); resta com'è.
+
+### 3. Morire di nuovo con la «Debolezza post-mortem» addosso: si rinnova o si somma?
+
+- **Adesso:** si rinnova. Il malus e il bonus della morte restano addosso anche a una seconda morte e tornano alla
+  durata piena (1 ora e 30 minuti); non raddoppiano. Chi muore a un livello protetto (1–2) non li riceve, ma se li
+  aveva già li tiene fino alla scadenza.
+- **Le alternative:** si sommano (due morti in un'ora = −20%); la seconda morte allunga la durata invece di
+  rinnovarla; un livello protetto li cancella.
+- Finché i modificatori non ci sono (passo 8) i due status non cambiano i numeri: la scelta conta da allora.

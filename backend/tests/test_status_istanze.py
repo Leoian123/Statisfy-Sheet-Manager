@@ -209,7 +209,7 @@ def test_three_operations_on_every_kind_of_bearer(client):
         db.commit()
         # modificare un'istanza non tocca la definizione né le altre istanze (D4)
         assert db.scalar(select(func.count()).select_from(StatusIstanza)) == 3
-        assert next(d for d in status.definizioni(db) if d["id"] == veleno)["durata_suggerita_s"] is None
+        assert next(d for d in status.definizioni(db) if d["id"] == veleno)["durata_suggerita_s"] == 18  # D47
 
 
 def test_deleting_the_bearer_removes_its_instances_and_users_are_forgotten(client, master):
@@ -240,8 +240,8 @@ def test_master_applies_from_the_catalog_outside_a_fight(client, master, p1):
     assert (s["status_id"], s["descrizione"], s["polarita"], s["origine_voce_id"]) \
         == (sid("Veleno"), "Danno a inizio turno per ogni stack.", "cattivo", None)
     assert scheda(client, master)["combat"]["log"][-1].endswith("Master: Kelvin: Veleno (3 turni).")
-    # con l'id dello status, senza durata: nessuno status ha una durata suggerita, quindi resta finché non si toglie
-    dai(client, master, sid("Scudo"), valore=100)
+    # con l'id dello status, perenne: resta finché non si toglie (senza indicare nulla varrebbe la durata suggerita)
+    dai(client, master, sid("Scudo"), valore=100, perenne=True)
     assert addosso(client, master) == [("Veleno", 1, 18, 3, 5), ("Scudo", 1, None, 0, 100)]
     # solo dal catalogo (D4): un nome libero viene rifiutato e non nasce nessuna voce
     assert "non è uno status del catalogo" in dai(client, master, "Fradicio", atteso=422)["detail"]
@@ -263,8 +263,8 @@ def test_same_rules_as_in_a_fight_when_the_master_applies(client, master):
     assert addosso(client, master) == [("Veleno", 3, 18, 3, 5)]
     dai(client, master, "Veleno", durata_s=600, stack=20)  # mai oltre gli stack massimi dello status
     assert addosso(client, master) == [("Veleno", 10, 600, 100, 5)]
-    dai(client, master, "Scudo", valore=100)
-    dai(client, master, "Scudo", valore=50)  # gli scudi si sommano
+    dai(client, master, "Scudo", valore=100, perenne=True)
+    dai(client, master, "Scudo", valore=50, perenne=True)  # gli scudi si sommano
     assert addosso(client, master)[1] == ("Scudo", 2, None, 0, 150)
     # la soglia resta automatica (D12): al terzo Gelo diventa Congelato per un turno, che nasce dal Gelo
     for _ in range(2):
@@ -305,14 +305,14 @@ def test_statuses_stay_on_the_bearer_after_the_fight_closes(client, master):
     give(client, master, 1, "Autoveleno", M(EFF("status_applica", F("fissa", min=5), lato="se", status="Veleno", turni=5), mp=0))
     give(client, master, 1, "Lupo", M(EFF("trasforma", lato="se", nome="Lupo", turni=0), mp=0))
     give(client, master, 1, "Fiacca", M(EFF("stat_mod", lato="se", stat="precisione", valore=-20, turni=4), mp=0))
-    give(client, master, 1, "Zuppo", M(EFF("status_applica", lato="se", status="Bagnato", turni=3, polarita="cattivo"), mp=0))
+    give(client, master, 1, "Zuppo", M(EFF("status_applica", lato="se", status="Unto", turni=3, polarita="cattivo"), mp=0))
     sc = start(client, master)
     for ab in ("Autoveleno", "Lupo", "Fiacca", "Zuppo"):
         sc = azione(client, master, sc, ab, "p1")
     kelvin = sc["state"]["combattenti"]["p1"]
-    assert nomi(kelvin) == [("Veleno", 5), ("Forma: Lupo", 0), ("Modifica: precisione", 4), ("Bagnato", 3)]
+    assert nomi(kelvin) == [("Veleno", 5), ("Forma: Lupo", 0), ("Modifica: precisione", 4), ("Unto", 3)]
     assert [(x["durata_s"], "istanza" in x) for x in kelvin["status"]] == [(30, True), (None, True), (24, True), (18, False)]
-    # durante lo scontro sono già sulla scheda; l'etichetta senza meccanica («Bagnato») non è un'istanza
+    # durante lo scontro sono già sulla scheda; l'etichetta senza meccanica («Unto») non è un'istanza
     assert addosso(client, master) == [("Veleno", 1, 30, 5, 5), ("Forma: Lupo", 1, None, 0, 0), ("Modifica: precisione", 1, 24, 4, -20)]
     assert [x["polarita"] for x in scheda(client, master)["status"]] == ["cattivo", "buono", "cattivo"]
     chiuso = chiudi(client, master, sc)
@@ -356,7 +356,7 @@ def test_duration_drops_six_seconds_at_each_turn_end_in_a_fight(client, master):
 
 def test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones(client, master):
     dai(client, master, "Veleno", durata_s=18)
-    dai(client, master, "Scudo", valore=100)                 # perenne
+    dai(client, master, "Scudo", valore=100, perenne=True)
     dai(client, master, "Potenziato", durata_s=3600, valore=10)
     dai(client, master, "Veleno", i=2, durata_s=6)
     out = passa(client, master, 6, ids=(1, 2))                # sei secondi sono un turno, in qualsiasi contesto
@@ -369,20 +369,18 @@ def test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones(client, 
     assert passa(client, master, 6, contesto="turno")[0]["scaduti"] == ["Veleno"]  # anche nel contesto del turno
     out = passa(client, master, 366 * 24 * 3600)[0]           # un anno: il perenne resta
     assert out["scaduti"] == ["Potenziato"] and addosso(client, master) == [("Scudo", 1, None, 0, 100)]
-    # anche la «Fine turno» della plancia è tempo che passa (D15); gli effetti scritti a mano restano com'erano
+    # anche la «Fine turno» della plancia è tempo che passa (D15); la plancia non ha più «effetti» suoi (D52)
     dai(client, master, "Sonno", durata_s=6)
-    client.post("/api/characters/1/combat/effects", json={"name": "Crampo", "kind": "bad", "turns": 2}, headers=master)
     r = client.post("/api/characters/1/combat/end-turn", headers=master)
     assert r.status_code == 200, r.text
-    assert [x["nome"] for x in r.json()["status"]] == ["Scudo"]
-    assert [e["turns"] for e in r.json()["combat"]["effects"] if e["name"] == "Crampo"] == [1]
+    assert [x["nome"] for x in r.json()["status"]] == ["Scudo"] and "effects" not in r.json()["combat"]
     assert r.json()["combat"]["log"][-1].endswith("Status terminati: Sonno.")
     with SessionLocal() as db:  # la funzione è una sola, per il motore e per `avanza_tempo`
         veleno = [{"nome": "Veleno", "turni": 3, "durata_s": 18}, {"nome": "Scudo", "turni": 0, "durata_s": None}]
         rimaste, scadute = status.passa(veleno, 10)
         assert [(x["durata_s"], x["turni"]) for x in rimaste] == [(8, 2), (None, 0)] and scadute == []
         assert [x["nome"] for x in status.passa(rimaste, 8)[1]] == ["Veleno"]
-        assert SI.passa_tempo(db, db.get(Character, 1), 10 ** 9) == {"scaduti": [], "rimasti": 1}
+        assert SI.passa_tempo(db, db.get(Character, 1), 10 ** 9) == {"scaduti": [], "rimasti": 1, "scatti": [], "a_terra": False}
 
 
 def test_fight_sees_what_the_master_does_outside_and_removes_by_instance(client, master):

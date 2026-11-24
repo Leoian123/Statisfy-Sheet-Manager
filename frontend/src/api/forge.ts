@@ -101,7 +101,8 @@ export interface AssignPreview {
 export interface BoardPc {
   id: number; name: string; classe: string; owner_name: string; level: number; exp_pct: number; power_rank: string;
   resources: Record<string, number>; maxes: Record<string, number>; dead: boolean;
-  effects: { name: string; kind: "good" | "bad"; turns: number }[];
+  /** gli status che ha addosso, anche quelli nascosti al giocatore (`visibile: false`) */
+  status: { id: number; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
 }
 export interface LiveCreature { name: string; count: number; rarity: string; level: number; max: number; hp: number }
 export interface BoardEncounter extends ForgeEntry { live: { active?: boolean; turn?: number; hp?: number[] }; creatures: LiveCreature[] }
@@ -134,7 +135,8 @@ export const forgeApi = {
     request<{ entry: ForgeEntry; messages: string[] }>("POST", `/forge/entries/${enc(id)}/assign`, { char_id: charId, force }),
   live: (id: number, action: LiveAction, index?: number, amount?: number) =>
     request<{ entry: ForgeEntry; message: string }>("POST", `/forge/encounters/${enc(id)}/live`, { action, index, amount }),
-  /** Riposo: risorse al massimo (e con clearEffects effetti, ricariche e turno azzerati); senza charIds tutto il gruppo. */
+  /** Riposo: risorse al massimo (e con clearEffects ricariche e turno azzerati); senza charIds tutto il gruppo.
+   *  Gli status addosso non si toccano. */
   partyRest: (charIds?: number[], clearEffects = true) =>
     request<{ rested: { id: number; name: string }[] }>("POST", "/forge/party/rest", { ...(charIds ? { char_ids: charIds } : {}), clear_effects: clearEffects }),
   closeEncounter: (id: number, mode: ExpMode) =>

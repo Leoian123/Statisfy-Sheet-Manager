@@ -17,12 +17,13 @@ def raw_post(client, url, h, body: str, method="POST"):
 # ---------------------------------------------------------------- NaN, Infinito, numeri enormi
 
 @pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity", "1e999", "-1e999"])
-def test_non_finite_numbers_rejected_on_effects(client, p1, literal):
-    """Un giocatore non deve poter salvare un valore non finito: ogni lettura della scheda finirebbe in 500."""
+def test_non_finite_numbers_rejected_on_statuses(client, master, p1, literal):
+    """Nessuno deve poter salvare un valore non finito: ogni lettura della scheda finirebbe in 500. Gli «effetti»
+    scritti a mano non esistono più (D52): ciò che si applica è uno status del catalogo, con intensità e durata."""
     kid = cid(client, p1, "Kelvin")
-    url = f"/api/characters/{kid}/combat/effects"
-    for field in ("hpPerTurn", "absorb"):
-        r = raw_post(client, url, p1, f'{{"name":"X","kind":"bad","turns":2,"text":"t","{field}":{literal}}}')
+    url = f"/api/status/portatori/pg/{kid}"
+    for field in ("valore", "durata_s", "stack"):
+        r = raw_post(client, url, master, f'{{"status":"Veleno","{field}":{literal}}}')
         assert r.status_code == 422, (field, r.status_code, r.text)
     assert client.get(f"/api/characters/{kid}", headers=p1).status_code == 200
     assert client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).status_code == 200
@@ -77,11 +78,11 @@ def test_huge_alloc_in_distribute(client, p1):
 
 # ---------------------------------------------------------------- testi lunghi, unicode, JSON malformato
 
-def test_long_strings(client, p1):
+def test_long_strings(client, master, p1):
     kid = cid(client, p1, "Kelvin")
-    url = f"/api/characters/{kid}/combat/effects"
-    assert client.post(url, headers=p1, json={"name": "x" * 61, "kind": "bad", "turns": 1}).status_code == 422
-    r = client.post(url, headers=p1, json={"name": "X", "kind": "bad", "turns": 1, "text": "y" * 100_000})
+    url = f"/api/status/portatori/pg/{kid}"
+    assert client.post(url, headers=master, json={"status": "x" * 61}).status_code == 422  # non è nel catalogo
+    r = client.post(url, headers=master, json={"status": "Veleno", "chiave": "y" * 100_000})
     assert r.status_code == 422
     r = client.post(f"/api/table/characters/{kid}/rolls", headers=p1, json={"call": "sopra", "reason": "z" * 10_000})
     assert r.status_code == 422
@@ -207,15 +208,20 @@ def test_death_at_low_level_and_repeated(client, p1):
     assert r.json()["free_points"]["left"] >= 0
 
 
-def test_effect_turn_bounds(client, p1):
+def test_status_bounds(client, master, p1):
     kid = cid(client, p1, "Kelvin")
-    url = f"/api/characters/{kid}/combat/effects"
-    for turns in (0, 100, -1, 1.5):
-        assert client.post(url, headers=p1, json={"name": "X", "kind": "good", "turns": turns}).status_code == 422
-    assert client.post(url, headers=p1, json={"name": "   ", "kind": "good", "turns": 1}).status_code == 422
-    assert client.post(url, headers=p1, json={"name": "X", "kind": "neutro", "turns": 1}).status_code == 422
-    for hp in (10 ** 10, -10 ** 10):
-        assert client.post(url, headers=p1, json={"name": "X", "kind": "good", "turns": 1, "hpPerTurn": hp}).status_code == 422
+    url = f"/api/status/portatori/pg/{kid}"
+    for durata in (0, -1, 1.5, 366 * 24 * 3600 + 1):
+        assert client.post(url, headers=master, json={"status": "Veleno", "durata_s": durata}).status_code == 422
+    for stack in (0, 100, 1.5):
+        assert client.post(url, headers=master, json={"status": "Veleno", "stack": stack}).status_code == 422
+    assert client.post(url, headers=master, json={"status": "   "}).status_code == 422
+    assert client.post(url, headers=master, json={"status": "Veleno", "visibile": "forse"}).status_code == 422
+    for valore in (10 ** 10, -10 ** 10):
+        assert client.post(url, headers=master, json={"status": "Veleno", "valore": valore}).status_code == 422
+    # la vecchia rotta degli effetti scritti a mano non c'è più
+    assert client.post(f"/api/characters/{kid}/combat/effects", headers=p1,
+                       json={"name": "X", "kind": "good", "turns": 1}).status_code == 405
 
 
 # ---------------------------------------------------------------- equipaggiamento

@@ -120,7 +120,8 @@ def status_seed() -> dict:
         return TD.rif_voce(ids[r["nome"]]) if r["danno_proprio"] else TD.risolvi(base, r["tipo_danno"])
     defs = [{
         "id": ids[r["nome"]], "nome": r["nome"], "descrizione": r["descrizione"], "parent_id": None,
-        "catena": [ids[r["nome"]]], "categoria": r["categoria"], "polarita": r["polarita"], "durata_suggerita_s": None,
+        "catena": [ids[r["nome"]]], "categoria": r["categoria"], "polarita": r["polarita"],
+        "durata_suggerita_s": r["durata_suggerita_s"],
         "stack_max": r["stack_max"], "soglia": r["soglia"], "diventa_id": ids.get(r["diventa"]), "mech": None,
         "dispellabile": r["dispellabile"], "tipo_danno": tipo(r), "flags": sorted(r["flags"]),
         "flags_propri": sorted(r["flags"]), "alias": [], "archiviata": False} for r in righe]

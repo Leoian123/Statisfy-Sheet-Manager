@@ -68,9 +68,11 @@ def profile_out(p: dict | None) -> dict:
     return {k: str(p.get(k) or "").strip() for k in PROFILE_KEYS}
 
 
-def character_out(c: Character) -> dict:
+def character_out(c: Character, master: bool = False) -> dict:
+    """La scheda di un PG. `master` = chi la riceve è il Master: solo lui riceve gli status nascosti al giocatore
+    (D53). Senza indicarlo vale la forma per i giocatori."""
     ri = rules_input(c)
-    combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **(c.combat or {})}
+    combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
     out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
         "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
@@ -79,7 +81,7 @@ def character_out(c: Character) -> dict:
         "stats": stats_out(ri["stats"]), "item_bonus": c.item_bonus or {},
         "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
-        "status": status_istanze.di(object_session(c), c),
+        "status": status_istanze.di(object_session(c), c, nascosti=master),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),

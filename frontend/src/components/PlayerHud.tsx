@@ -4,7 +4,7 @@
    HP: − = Danno (consuma prima gli scudi), + = Cura. Le altre: − = Spendi, + = Recupera (riporta la risorsa verso il
    massimo: non è un'azione di combattimento e non va nel registro). */
 import type { Character } from "../api/types";
-import { n } from "../lib/format";
+import { n, nRes } from "../lib/format";
 import { barColor, resourcesFor } from "../lib/resources";
 import { BarTrack } from "./Bar";
 import { InlineError } from "./Status";
@@ -28,7 +28,9 @@ export function PlayerHud({ c, amt, setAmt, busy, error, positions, onAction, on
   const r = c.resources;
   const amount = Math.floor(Number(amt));
   const ok = Number.isFinite(amount) && amount > 0;
-  const shield = c.combat.effects.find((e) => Number(e.absorb) > 0);
+  // lo scudo è uno status addosso (flag `scudo`): si sommano quelli che il personaggio ha
+  const shields = (c.status ?? []).filter((s) => s.flags?.includes("scudo") && Number(s.valore) > 0);
+  const shield = shields.reduce((t, s) => t + Number(s.valore), 0);
   const q = ok ? n(amount) : "…";
 
   return (
@@ -39,7 +41,7 @@ export function PlayerHud({ c, amt, setAmt, busy, error, positions, onAction, on
           <span className="xs muted pg-hud-sub">Lv {n(c.level)} · {c.classe}</span>
         </span>
         <span className="chip violet num" title="Turno di combattimento">T{n(c.combat.turn)}</span>
-        {shield && <span className="chip good pg-hud-shield" title={`${shield.name}: assorbe ancora ${n(Number(shield.absorb))} danni`}>⛨ {n(Number(shield.absorb))}</span>}
+        {shield > 0 && <span className="chip good pg-hud-shield" title={`${shields.map((s) => s.nome).join(", ")}: assorbe ancora ${nRes(shield)} danni`}>⛨ {nRes(shield)}</span>}
         <label className="pg-hud-pos">
           <span className="sr-only">Posizione</span>
           <select className="input" value={c.combat.position} disabled={busy} title="Posizione" onChange={(e) => onPosition(e.target.value)}>
@@ -62,8 +64,8 @@ export function PlayerHud({ c, amt, setAmt, busy, error, positions, onAction, on
             <div key={x.key} className={`pg-res bar${x.max > 0 && cur / x.max <= 0.25 ? " is-low" : ""}`} style={barColor(x.color)}>
               <button type="button" className="pg-res-btn" disabled={busy || !ok} aria-label={minus} title={minus}
                 onClick={() => (x.isHp ? onAction("damage") : onSpend(x.id))}>−</button>
-              <div className="pg-res-mid" title={`${x.label}: ${n(cur)} / ${n(x.max)}`}>
-                <div className="pg-res-t"><span className="label">{x.short}</span><span className="num">{n(cur)}<span className="muted">/{n(x.max)}</span></span></div>
+              <div className="pg-res-mid" title={`${x.label}: ${nRes(cur)} / ${n(x.max)}`}>
+                <div className="pg-res-t"><span className="label">{x.short}</span><span className="num">{nRes(cur)}<span className="muted">/{n(x.max)}</span></span></div>
                 <BarTrack label={x.label} cur={cur} max={x.max} look={x.look} />
               </div>
               <button type="button" className="pg-res-btn" disabled={busy || !ok || cur >= x.max} aria-label={plus} title={plus}

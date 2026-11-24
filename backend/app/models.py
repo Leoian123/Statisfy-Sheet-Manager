@@ -708,7 +708,8 @@ class StatusIstanza(Base):
     sistema) e `polarita` (solo quando la decide chi applica; vuoto = quella della definizione).
     `tipo_danno_voce_id` (D41) è il tipo di danno di un danno a turno, di una resistenza o di una vulnerabilità quando
     nasce da una voce del catalogo (sfera, dominio divino, status): lo stesso riferimento usato dal danno.
-    `statistica_id` resta vuoto finché le modifiche non puntano a statistiche del catalogo (passo 8)."""
+    `statistica_id` resta vuoto finché le modifiche non puntano a statistiche del catalogo (passo 8).
+    Passo 6c-2: `visibile_al_giocatore` (D53) e `scatto_s` (D48)."""
     __tablename__ = "status_istanza"
     __table_args__ = (
         CheckConstraint(_UN_PORTATORE, name="portatore"),
@@ -733,6 +734,11 @@ class StatusIstanza(Base):
     chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     polarita: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    # D53: lo decide il Master quando applica; uno status nascosto agisce ma il giocatore non lo riceve da nessuna API
+    visibile_al_giocatore: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    # D48: secondi passati dall'ultimo scatto di un danno o di una cura a turno **perenne** (uno a tempo li conta
+    # dalla durata che gli resta). Serve perché il risultato non dipenda da come il tempo viene diviso
+    scatto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 @event.listens_for(Session, "before_flush")

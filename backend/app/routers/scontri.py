@@ -379,13 +379,16 @@ def push(db: Session, state: dict, utente: int | None = None):
 
 
 def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict:
-    st = E.public(s.state or {})
+    # solo il Master riceve gli status nascosti e le righe di registro che li nominano (D53)
+    st = E.public(s.state or {}, master=user.role == "master")
     st.pop("seq", None)
     mine = _mine(s.state or {}, user, db)
     if user.role != "master":  # i giocatori non vedono i tiri e le abilità dei nemici
         for k, c in st["combattenti"].items():
             if k not in mine and c["lato"] != "alleati":
                 c["abilita"] = []
+    if result is not None:
+        result = {**result, "eventi": E.per_chi(result.get("eventi") or [], user.role == "master")}
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
             "state": st, "mine": mine, "master": user.role == "master", "can_undo": bool(s.history),
             **({"result": result} if result is not None else {})}
@@ -541,7 +544,8 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     pull(db, state)
     p = _engine(E.preview, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
                                    "forza": user.role == "master"})
-    return p
+    # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima
+    return {**p, "eventi": E.per_chi(p.get("eventi") or [], user.role == "master")}
 
 
 @router.post("/{sid}/azione")
@@ -631,30 +635,41 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     before = copy.deepcopy(s.state)
     pull(db, state)
     parts = []
+    riservate = []  # le parti che nominano uno status nascosto: il registro le mostra solo al Master (D53)
     for k in ("hp", "mp", "sp"):
         v = getattr(data, k)
         if v is not None:
             c[k] = min(rules.num(c.get(f"{k}_max")), v)
-            parts.append(f"{k.upper()} {rules.fmt_n(c[k])}")
+            parts.append(f"{k.upper()} {rules.fmt_res(c[k])}")
     if data.rimuovi_istanza is not None:
         via = [x for x in c.get("status") or [] if x.get("istanza") == data.rimuovi_istanza]
         if not via:
             raise HTTPException(404, "Status non trovato su questo combattente.")
         c["status"] = [x for x in c["status"] if x.get("istanza") != data.rimuovi_istanza]
         parts.append(f"rimosso {via[0]['nome']}")
+        if via[0].get("nascosto"):
+            riservate.append(parts[-1])
     if data.remove_status:
-        before_n = len(c.get("status") or [])
+        via = [x for x in c.get("status") or [] if x.get("nome") == data.remove_status]
         c["status"] = [x for x in c.get("status") or [] if x.get("nome") != data.remove_status]
-        if len(c["status"]) < before_n:
+        if via:
             parts.append(f"rimosso {data.remove_status}")
+            if all(x.get("nascosto") for x in via):
+                riservate.append(parts[-1])
     if data.vivo is not None:
         c["vivo"] = data.vivo
         if data.vivo and rules.num(c.get("hp")) <= 0:
             c["hp"] = 1
         parts.append("in piedi" if data.vivo else "a terra")
     if parts:
-        state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master",
-                                                 "t": f"Master: {c['nome']} — {', '.join(parts)}."})
+        riga = {"r": state.get("round", 1), "k": "master", "t": f"Master: {c['nome']} — {', '.join(parts)}."}
+        pubbliche = [x for x in parts if x not in riservate]
+        if riservate:
+            state.setdefault("registro", []).append({**riga, "per": "master"})
+            if pubbliche:
+                state["registro"].append({**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"})
+        else:
+            state.setdefault("registro", []).append(riga)
     _commit(db, s, state, before, user.id)
     return out(s, user, db)
 
@@ -731,8 +746,11 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
         raise HTTPException(409, "Lo scontro è già chiuso.")
     state = copy.deepcopy(s.state)
     pull(db, state)
+    # Gli status restano addosso a PG e creature (D4, D49), tranne quelli che hanno senso solo fra i combattenti di
+    # questo scontro (flag `termina_con_scontro`, D51): il motore li toglie dalla copia e `_salva` dalle righe.
+    E.fine_scontro(state)
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "round", "t": "Scontro chiuso."})
-    _salva(db, s, state, None, user.id)  # gli status restano addosso a PG e creature (D4): qui non si toglie nulla
+    _salva(db, s, state, None, user.id)
     s.active = False
     s.closed_at = now()
     s.history = []
@@ -744,7 +762,9 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
 
 @router.get("/candidati")
 def candidates(user: User = Depends(require_master), db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Per avviare uno scontro: incontri aperti della Forgia e PG (con quante abilità meccaniche hanno)."""
+    """Per avviare uno scontro: incontri aperti della Forgia e PG (con quante abilità meccaniche hanno).
+    Di ogni PG anche gli status che ha già addosso, con la durata che resta (D52): è solo un'informazione per il
+    Master, che decide se toglierli o far passare il tempo prima di cominciare. Nulla si toglie da solo."""
     encs = db.scalars(select(ForgeEntry).where(ForgeEntry.kind == "encounters").order_by(ForgeEntry.id.desc()))
     chars = db.scalars(select(Character).order_by(Character.id))
     return {
@@ -752,6 +772,8 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
                         "creatures": sum(int(rules.num(c.get("count")) or 1) for c in (e.data or {}).get("creatures") or [])}
                        for e in encs if not e.closed],
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe,
-                        "abilities": len([a for a in abilities_of(c) if not a.get("testo")])} for c in chars],
+                        "abilities": len([a for a in abilities_of(c) if not a.get("testo")]),
+                        "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
+                                   for x in SI.di(db, c, nascosti=True)]} for c in chars],
     }
 

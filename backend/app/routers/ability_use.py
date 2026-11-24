@@ -2,11 +2,18 @@
 
 Il motore (`engine.py`) calcola su uno stato temporaneo con due combattenti (chi usa l'abilità e il bersaglio);
 poi il risultato si applica alle schede:
-  - chi usa: risorse spese, ricarica nella lista `combat.cooldowns` (quella del pannello), effetti su di sé;
-  - bersaglio PG: vita e effetti (scudo → assorbimento, danno o cura nel tempo → HP a turno);
+  - chi usa: risorse spese, ricarica nella lista `combat.cooldowns` (quella del pannello), status su di sé;
+  - bersaglio PG: vita e status;
   - bersaglio creatura dell'incontro in corso (Forgia): vita della riga dell'incontro;
   - bersaglio «a voce»: niente da applicare, il risultato va nel registro.
 Un giocatore usa solo le abilità dei suoi PG e non può danneggiare un altro PG.
+
+**Un solo elenco di status (D52).** Gli status che l'abilità applica finiscono addosso ai PG con la stessa operazione
+degli scontri: prima del calcolo lo stato temporaneo riceve gli status che chi usa e il bersaglio PG hanno già
+(`status_istanze.carica`), dopo le differenze tornano sulle righe con applica, rimuovi e modifica
+(`status_istanze.salva`). Quindi anche qui valgono le regole di uno scontro: gli stack si sommano, uno Scudo addosso
+al bersaglio assorbe, chi è stordito non agisce, una combinazione riconosciuta apre la richiesta al Master. La
+plancia non ha più un suo elenco di «effetti».
 """
 from __future__ import annotations
 
@@ -23,6 +30,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import risorse, rules, status
+from .. import status_istanze as SI
 from .. import tipi_danno as TD
 from ..auth import current_user
 from ..db import get_db
@@ -106,6 +114,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
         tgt["lato"] = "nemici" if hostile_side else "alleati"
     st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db), status.per_scontro(db))
     st["ordine"] = [SELF] + ([TARGET] if tgt else [])
+    SI.carica(db, st)  # gli status che i PG hanno addosso adesso valgono anche qui (D52)
     ab = next((a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower()), None)
     if ab is None:
         raise HTTPException(404, f"{c.name} non ha «{data.abilita}».")
@@ -114,28 +123,6 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
 
 def _chosen(st: dict) -> list[str]:
     return [TARGET] if TARGET in st["combattenti"] else [SELF]
-
-
-def _status_effects(sts: list[dict], tipi: dict | None = None) -> list[dict]:
-    """Status del motore → effetti del pannello combattimento (nome, tipo, testo, turni, HP a turno, assorbimento).
-    `tipi` = i tipi di danno del catalogo: un tipo di danno si mostra con il suo nome."""
-    out = []
-    for s in sts:
-        mod = s.get("mod") or {}
-        v = rules.num(s.get("valore")) * max(1, int(s.get("stack") or 1))
-        eff = {"name": s["nome"][:60], "kind": "good" if s.get("polarita") == "buono" else "bad",
-               "turns": max(1, int(s.get("turni") or 0) or 99)}
-        if mod.get("scudo"):
-            eff.update(absorb=rules.clean(round(rules.num(s.get("valore")))), text=f"Assorbe {rules.fmt_n(s.get('valore'))} danni")
-        elif mod.get("tick_danno"):
-            eff.update(hpPerTurn=-rules.clean(round(v)), text=f"{rules.fmt_n(v)} danni a turno")
-        elif mod.get("tick_cura"):
-            eff.update(hpPerTurn=rules.clean(round(v)), text=f"+{rules.fmt_n(v)} HP a turno")
-        else:
-            extra = f" {rules.fmt_n(s.get('valore'))}%" if s.get("valore") else ""
-            eff["text"] = (s["nome"] + extra + (f" ({TD.nome(tipi, s['stat'])})" if s.get("stat") else ""))[:300]
-        out.append(eff)
-    return out
 
 
 @router.get("")
@@ -192,27 +179,33 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
             and rules.num(after_t["hp"]) < rules.num(tgt["hp"]):
         raise HTTPException(403, "Non puoi ferire il personaggio di un altro giocatore.")
 
-    # Chi usa: risorse, ricarica (lista del pannello), effetti su di sé, registro
-    combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
+    # Status di chi usa e del bersaglio PG: sulle loro righe, con le tre operazioni (D52). Una combinazione
+    # riconosciuta diventa una richiesta al Master, come quando uno status arriva in uno scontro (D12).
+    SI.salva(db, st, user.id)
+    status.proponi_combinazioni(db, None, st)
+
+    # Chi usa: risorse, ricarica (lista del pannello), registro
+    combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
     m = next(a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower())
     cd = int(rules.num((m["mech"].get("cooldown") or {}).get("valore")))
     if cd and (m["mech"].get("cooldown") or {}).get("unita", "turni") == "turni":
         combat["cooldowns"] = [x for x in combat["cooldowns"] if x.get("name") != m["nome"]] + [{"name": m["nome"], "turns": cd}]
-    tipi = E.tipi_danno(st)
-    combat["effects"] = list(combat.get("effects") or []) + _status_effects(after_me.get("status") or [], tipi)
-    lines = [str(ev.get("t")) for ev in res.get("eventi") or []]
-    if data.bersaglio.tipo == "voce":  # la vita del bersaglio a voce è fittizia: non va nel registro
-        lines = [re.sub(r"\. HP [\d.]+\.$", ".", x) for x in lines]
-    for line in lines:
+
+    def righe(master: bool) -> list[str]:
+        out = [str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], master)]
+        if data.bersaglio.tipo == "voce":  # la vita del bersaglio a voce è fittizia: non va nel registro
+            out = [re.sub(r"\. HP [\d.]+\.$", ".", x) for x in out]
+        return out
+    lines = righe(user.role == "master")  # ciò che legge chi ha usato l'abilità
+    for line in righe(False):  # il registro del PG lo legge il giocatore: niente che nomini uno status nascosto (D53)
         rules.add_log(combat, line[:200])
     set_json(c, "combat", tidy(combat))
     risorse.scrivi(c, resource_values(after_me), rules_input(c))
     c.death = None
 
-    # Bersaglio: PG (vita ed effetti) o creatura dell'incontro (vita della riga)
+    # Bersaglio: PG (vita; gli status sono già sulle sue righe) o creatura dell'incontro (vita della riga)
     if isinstance(ref, Character) and after_t is not None:
-        oc = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **copy.deepcopy(ref.combat or {})}
-        oc["effects"] = list(oc.get("effects") or []) + _status_effects(after_t.get("status") or [], tipi)
+        oc = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(ref.combat or {})}
         rules.add_log(oc, f"{c.name} usa {m['nome']} su {ref.name}.")
         set_json(ref, "combat", tidy(oc))
         risorse.scrivi(ref, {"hp": rules.clean(rules.num(after_t["hp"]))}, rules_input(ref))
@@ -229,6 +222,6 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
         data_["live"] = live
         e.data = data_
         flag_modified(e, "data")
-    out = save(db, c)
+    out = save(db, c, user)
     return {"character": out, "eventi": lines, "passi": res.get("passi") or [],
             "tiri": res.get("tiri_usati") or {}}

@@ -85,6 +85,9 @@ button.pg-disclose:hover .pg-caret { color: var(--fg); }
 .pg-st-list .pg-list-txt { flex: 1 1 0; }
 .pg-st-form { flex: 1 1 100%; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .pg-st-form .pg-st-chi { grid-column: 1 / -1; }
+/* «Visibile al giocatore»: su tutta la riga, con il colore dell'accento (non è un'azione distruttiva) */
+.pg-st-form .pg-st-vis { grid-column: 1 / -1; }
+.pg-st-form .pg-st-vis input { accent-color: var(--violet, var(--accent)); }
 .pg-cs summary { cursor: pointer; padding: 2px 0; }
 .pg-cs[open] summary { margin-bottom: 6px; }
 
