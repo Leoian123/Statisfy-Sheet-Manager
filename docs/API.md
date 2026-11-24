@@ -517,8 +517,4 @@ All'avvio, se il DB è vuoto: utenti sopra, campagna "Campagna di Alba Chiara" (
 Se il DB esiste già, all'avvio una migrazione leggera dà un `id` agli oggetti che non ce l'hanno e sposta il vecchio campo
 testuale `stats` in `stats_text` (gli oggetti restano nella borsa; nessuna colonna nuova nel DB: l'inventario è JSON).
 Per avere gli oggetti di esempio di Kelvin: `python -m app.seed --reset`.
-La tabella della libreria della Forgia (`forge_entries`) viene creata all'avvio anche sui DB esistenti; parte vuota.
-Lo stesso vale per le tabelle del tavolo (`rolls`, `roll_requests`): create all'avvio (`create_all`), vuote, senza toccare i dati esistenti.
-`create_all` però non aggiunge colonne a tabelle già esistenti: per quelle c'è `seed.migrate_schema` (lista `ADDED_COLUMNS`), che all'avvio
-fa `ALTER TABLE … ADD COLUMN` per le colonne mancanti. Così `rolls.call` e `rolls.crit` compaiono nei DB creati prima dei critici; i tiri
-vecchi restano con `call`/`crit` null.
+Lo schema (tabelle e colonne) lo crea e lo aggiorna Alembic all'avvio, con una copia datata del DB prima di ogni migrazione: vedi `backend/README.md`, «Schema del database».

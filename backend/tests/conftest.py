@@ -27,6 +27,17 @@ def client():
     engine.dispose()
 
 
+# Tabelle nate con Alembic (dopo la revisione iniziale): un DB «di prima di Alembic» non le ha
+DOPO_ALEMBIC = ("voce_flag", "voce_alias", "voce", "alembic_version")
+
+
+def pre_alembic(conn) -> None:
+    """Riporta un DB di test com'era prima del passo 1 (niente Alembic né catalogo), per provare l'adozione."""
+    from sqlalchemy import text
+    for t in DOPO_ALEMBIC:
+        conn.execute(text(f"DROP TABLE IF EXISTS {t}"))
+
+
 def login(client, username, password=None):
     r = client.post("/api/auth/login", json={"username": username, "password": password or username})
     assert r.status_code == 200, r.text

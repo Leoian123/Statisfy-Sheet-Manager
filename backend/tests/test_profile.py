@@ -1,4 +1,5 @@
 """Profilo descrittivo del PG (razza, età, aspetto, alleanze): solo testo, modificabile dal Master."""
+from conftest import pre_alembic
 from test_api import kelvin_id
 
 KEYS = {"razza", "eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura"}
@@ -30,11 +31,13 @@ def test_master_edits_profile(client, master, p1):
 def test_old_database_gets_profile_column(tmp_path):
     from sqlalchemy import create_engine, inspect, text
 
-    from app.db import Base, ensure_columns
-    eng = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
-    Base.metadata.create_all(eng)
+    from migrations.runner import prepara
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    eng = create_engine(url)
+    prepara(url)
     with eng.begin() as conn:
         conn.execute(text("ALTER TABLE characters DROP COLUMN profile"))
-    assert "characters.profile" in ensure_columns(eng)
+        pre_alembic(conn)
+    prepara(url)
     assert "profile" in {c["name"] for c in inspect(eng).get_columns("characters")}
     eng.dispose()

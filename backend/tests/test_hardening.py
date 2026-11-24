@@ -22,8 +22,11 @@ def test_production_never_seeds_dev_users(tmp_path, monkeypatch):
 
     from app import config, seed
     from app.models import User
+    from migrations.runner import prepara
     monkeypatch.setattr(config, "PRODUCTION", True)
-    eng = create_engine(f"sqlite:///{(tmp_path / 'prod.db').as_posix()}")
+    url = f"sqlite:///{(tmp_path / 'prod.db').as_posix()}"
+    prepara(url)
+    eng = create_engine(url)
     with Session(eng) as db:
         assert seed.seed_if_empty(db) is False
         assert db.scalar(select(User).limit(1)) is None

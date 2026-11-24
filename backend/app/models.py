@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, event
+from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Integer, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -83,7 +83,7 @@ class Character(Base):
     combat: Mapped[dict] = mapped_column(JSON, default=dict)
     death: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     # Blocco ottimistico: ogni UPDATE richiede la versione letta, così due sessioni contemporanee non si
-    # sovrascrivono in silenzio (la seconda riceve 409 e ricarica). Vedi main.py e db.ensure_columns.
+    # sovrascrivono in silenzio (la seconda riceve 409 e ricarica). Vedi main.py.
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
@@ -316,6 +316,59 @@ class LegamiImpostazioni(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
+
+
+# ---------- Catalogo (passo 1 della migrazione a entità, docs/migrazione/SCHEMA.md §2) ----------
+# Vocabolari chiusi: devono restare uguali a app/catalogo.py (TIPI, STATI) e alla revisione 0003.
+_TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
+              "titolo", "creatura")
+_STATI_VOCE = ("abbozzo", "definita", "archiviata")
+
+
+def _in(col: str, valori: tuple[str, ...]) -> str:
+    return f"{col} IN ({', '.join(repr(v) for v in valori)})"
+
+
+class Voce(Base):
+    """Scheda comune di ogni contenuto del mondo: id e nome bastano (D6). Il tipo aggiunge una tabella propria
+    nei passi successivi, con chiave primaria uguale a `voce.id`. Non si cancella: si archivia."""
+    __tablename__ = "voce"
+    __table_args__ = (
+        UniqueConstraint("tipo", "sottotipo", "nome_norm"),
+        CheckConstraint(_in("tipo", _TIPI_VOCE), name="tipo"),
+        CheckConstraint(_in("stato", _STATI_VOCE), name="stato"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(20))
+    sottotipo: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    nome: Mapped[str] = mapped_column(String(120))
+    nome_norm: Mapped[str] = mapped_column(String(120))
+    descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)  # NULL = non ancora definita
+    stato: Mapped[str] = mapped_column(String(12), default="abbozzo", server_default="abbozzo")
+    creata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
+    x_ciclo: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = 10 (D8, D11)
+    created_at: Mapped[str] = mapped_column(String(40), default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": version}
+
+
+class VoceAlias(Base):
+    """Altri nomi di una voce («Umana», «Umani» per Umano): servono solo alla ricerca, mai al motore (D6)."""
+    __tablename__ = "voce_alias"
+    __table_args__ = (UniqueConstraint("testo_norm", "voce_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    testo: Mapped[str] = mapped_column(String(120))
+    testo_norm: Mapped[str] = mapped_column(String(120), index=True)
+
+
+class VoceFlag(Base):
+    """Comportamento di una voce letto dal motore (es. `fede` su una statistica). Nomi chiusi: app/catalogo.FLAGS."""
+    __tablename__ = "voce_flag"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    flag: Mapped[str] = mapped_column(String(40), primary_key=True)
+    valore: Mapped[Any] = mapped_column(JSON, nullable=True, default=None)
 
 @event.listens_for(Session, "before_flush")
 def _list_ids(session: Session, _ctx, _instances) -> None:

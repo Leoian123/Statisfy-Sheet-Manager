@@ -1,6 +1,6 @@
 """Tavolo: tiri d100 generati dal server e richieste di tiro del Master (/api/table)."""
 from app.routers import table
-from conftest import login
+from conftest import login, pre_alembic
 from test_api import kelvin_id
 
 
@@ -143,11 +143,18 @@ def test_secret_rolls_hidden_from_players(client, master, p1, monkeypatch):
 
 def test_existing_db_gets_new_tables(client, master):
     """Un DB creato prima del tavolo (senza le tabelle dei tiri) le riceve all'avvio senza perdere i dati."""
+    from sqlalchemy import text
+
+    from app import config
     from app.db import SessionLocal, engine
     from app.models import Roll, RollRequest
     from app.seed import seed_if_empty
+    from migrations.runner import prepara
     RollRequest.__table__.drop(engine)
     Roll.__table__.drop(engine)
+    with engine.begin() as conn:
+        pre_alembic(conn)  # un DB di prima di Alembic e del tavolo
+    assert prepara(config.DATABASE_URL)["copia"]  # copia datata prima della migrazione
     with SessionLocal() as db:
         assert seed_if_empty(db) is False
     assert len(client.get("/api/characters", headers=master).json()) == 6
@@ -230,21 +237,26 @@ def test_existing_rolls_table_gets_new_columns(client, master):
     """Un DB con la tabella `rolls` di prima dei critici (senza call/crit) riceve le colonne all'avvio: i tiri vecchi
     restano con call/crit null e i nuovi le salvano."""
     from sqlalchemy import inspect, text
+    from app import config
     from app.db import SessionLocal, engine
-    from app.seed import migrate_schema, seed_if_empty
-    with engine.begin() as conn:
+    from app.seed import seed_if_empty
+    from migrations.runner import prepara
+    with engine.begin() as conn:  # la tabella com'era prima dei critici, in un DB di prima di Alembic
         conn.execute(text("DROP TABLE rolls"))
         conn.execute(text(
-            "CREATE TABLE rolls (id INTEGER PRIMARY KEY, char_id INTEGER, author_id INTEGER NOT NULL, reason VARCHAR(120),"
-            " tens INTEGER NOT NULL, units INTEGER NOT NULL, natural INTEGER NOT NULL, mods JSON, total INTEGER NOT NULL,"
-            " secret BOOLEAN, request_id INTEGER, created_at VARCHAR(40))"))
-        conn.execute(text("INSERT INTO rolls (char_id, author_id, reason, tens, units, natural, mods, total, secret)"
-                          " VALUES (NULL, 1, 'vecchio', 4, 2, 42, '[]', 42, 0)"))
+            "CREATE TABLE rolls (id INTEGER NOT NULL PRIMARY KEY, char_id INTEGER, author_id INTEGER NOT NULL,"
+            " reason VARCHAR(120) NOT NULL, tens INTEGER NOT NULL, units INTEGER NOT NULL, natural INTEGER NOT NULL,"
+            " mods JSON NOT NULL, total INTEGER NOT NULL, secret BOOLEAN NOT NULL, request_id INTEGER,"
+            " created_at VARCHAR(40) NOT NULL)"))
+        conn.execute(text("INSERT INTO rolls (char_id, author_id, reason, tens, units, natural, mods, total, secret, created_at)"
+                          " VALUES (NULL, 1, 'vecchio', 4, 2, 42, '[]', 42, 0, '')"))
+        pre_alembic(conn)
     assert "call" not in {c["name"] for c in inspect(engine).get_columns("rolls")}
+    prepara(config.DATABASE_URL)
     with SessionLocal() as db:
         assert seed_if_empty(db) is False
     assert {"call", "crit"} <= {c["name"] for c in inspect(engine).get_columns("rolls")}
-    assert migrate_schema(engine) == []  # idempotente
+    assert prepara(config.DATABASE_URL)["copia"] is None  # idempotente
     old = client.get("/api/table/rolls", headers=master).json()
     assert len(old) == 1 and old[0]["reason"] == "vecchio" and old[0]["call"] is None and old[0]["crit"] is None
     assert client.post("/api/table/rolls", headers=master, json={"call": "sopra"}).status_code == 201

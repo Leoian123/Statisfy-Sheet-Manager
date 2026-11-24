@@ -15,7 +15,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.models import Roll
 from app.routers import table
-from conftest import login
+from conftest import login, pre_alembic
 
 
 def cid(client, h, name):
@@ -174,14 +174,17 @@ def test_version_column_added_to_existing_db(tmp_path):
     """I DB creati prima del blocco ottimistico ricevono la colonna `version` all'avvio, senza perdere dati."""
     from sqlalchemy import create_engine, inspect, text
 
-    from app.db import Base, ensure_columns
-    eng = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
-    Base.metadata.create_all(eng)
-    with eng.begin() as conn:
+    from migrations.runner import prepara
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    eng = create_engine(url)
+    prepara(url)
+    with eng.begin() as conn:  # com'era un DB di prima del blocco ottimistico, e di prima di Alembic
         conn.execute(text("ALTER TABLE characters DROP COLUMN version"))
         conn.execute(text("ALTER TABLE forge_entries DROP COLUMN version"))
+        pre_alembic(conn)
     assert "version" not in {c["name"] for c in inspect(eng).get_columns("characters")}
-    assert sorted(ensure_columns(eng)) == ["characters.version", "forge_entries.version"]
+    prepara(url)
     assert "version" in {c["name"] for c in inspect(eng).get_columns("characters")}
-    assert ensure_columns(eng) == []  # idempotente
+    assert "version" in {c["name"] for c in inspect(eng).get_columns("forge_entries")}
+    assert prepara(url)["copia"] is None  # idempotente: già all'ultima revisione
     eng.dispose()

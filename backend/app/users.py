@@ -15,7 +15,7 @@ import sys
 from sqlalchemy import select
 
 from . import accounts
-from .db import Base, SessionLocal, engine, ensure_columns
+from .db import SessionLocal
 from .models import User
 
 MIN_PASSWORD = accounts.PASSWORD_MIN
@@ -89,8 +89,8 @@ def cmd_list(_args) -> int:
 
 
 def main(argv=None) -> int:
-    ensure_columns(engine)  # DB creato da una versione precedente
-    Base.metadata.create_all(engine)
+    from migrations.runner import prepara
+    prepara()  # DB vuoto o di una versione precedente: lo schema arriva all'ultima revisione
     p = argparse.ArgumentParser(prog="python -m app.users", description="Gestione utenti STATISFY")
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create", help="crea un utente")

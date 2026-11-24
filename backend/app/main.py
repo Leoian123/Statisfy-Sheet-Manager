@@ -19,6 +19,8 @@ from .seed import seed_if_empty
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from migrations.runner import prepara
+    prepara()  # schema all'ultima revisione, con copia datata del DB prima di ogni migrazione (D5)
     with SessionLocal() as db:
         seed_if_empty(db)
         tickets.rotate(db)  # archivia le richieste chiuse da più dei giorni di conservazione

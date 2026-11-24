@@ -598,6 +598,12 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 19. **I DB esistenti ricevono gli id all'avvio**, con la stessa migrazione dei dati che già dava gli id all'inventario. Si aggiunge solo il campo id: nessun altro dato cambia.
 20. **Ogni quest della campagna ha un id e un elenco di PG assegnati, per id.** Il nome del PG nella tabella è solo mostrato.
 21. **Le quest esistenti perdono il vecchio testo «a chi è assegnata» all'avvio**, come deciso: le riassegni dalla tabella "Quest aperte" dell'Area Master, spuntando i PG.
+22. **La revisione iniziale adotta i DB già esistenti invece di marcarli soltanto**: su un DB completo non fa nulla (come `stamp`), su uno vecchio aggiunge solo le tabelle e le colonne che mancano, come faceva l'avvio finora. Così anche un DB di qualche versione fa si apre.
+23. **Le migrazioni partono da sole all'avvio del server**, con la copia datata e i controlli prima e dopo; si possono lanciare anche a mano (`python -m migrations`). Se un controllo fallisce il server non parte.
+24. **Tutte le revisioni di un avvio stanno in una sola transazione**: se una fallisce il DB resta com'era, senza revisioni a metà.
+25. **Backup, istruzioni PRAGMA e verificatore stanno nella cartella delle migrazioni**, fuori dal codice dell'app; nell'app resta solo l'attivazione delle foreign key.
+26. **Le colonne vecchie `segreto` e `rivelato_a` della tabella dei legami si tolgono** (revisione 0002), ma solo se sono vuote: nel DB reale lo sono. Rimaste dalla versione in cui i segreti stavano nel legame, impedivano di creare legami nuovi.
+27. **Le voci confrontano i nomi senza maiuscole, accenti e spazi doppi** («Dàrdo  Arcano» = «dardo arcano»), sia per il nome sia per gli alias.
 
 ---
 

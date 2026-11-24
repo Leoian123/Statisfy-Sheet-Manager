@@ -263,14 +263,19 @@ def test_cli_activate_recovers_master(client, master, monkeypatch):
 def test_old_database_gets_admin_columns(tmp_path):
     from sqlalchemy import create_engine, inspect, text
 
-    from app.db import ensure_columns
-    eng = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    from migrations.runner import prepara
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    eng = create_engine(url)
     with eng.begin() as c:
-        c.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(50), password_hash VARCHAR(100), "
-                       "display_name VARCHAR(100), role VARCHAR(10))"))
+        c.execute(text("CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY, username VARCHAR(50) NOT NULL, "
+                       "password_hash VARCHAR(100) NOT NULL, display_name VARCHAR(100) NOT NULL, role VARCHAR(10) NOT NULL)"))
+        c.execute(text("CREATE UNIQUE INDEX ix_users_username ON users (username)"))
         c.execute(text("INSERT INTO users VALUES (1, 'm', 'h', 'M', 'master')"))
-    added = ensure_columns(eng)
-    assert {"users.active", "users.must_change_password", "users.created_at", "users.last_login_at"} <= set(added)
+    # un DB di prima di Alembic: la revisione iniziale lo adotta aggiungendo solo ciò che manca (passo 1)
+    esito = prepara(url)
+    assert esito["da"] is None and esito["copia"]
+    assert {"active", "must_change_password", "created_at", "last_login_at"} <= {
+        x["name"] for x in inspect(eng).get_columns("users")}
     with eng.connect() as c:
         row = c.execute(text("SELECT active, must_change_password, created_at FROM users")).one()
     assert tuple(row) == (1, 0, "")

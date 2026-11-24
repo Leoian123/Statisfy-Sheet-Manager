@@ -1,0 +1,159 @@
+"""Catalogo aperto delle voci del mondo (passo 1, docs/migrazione/SCHEMA.md §2).
+
+Ogni contenuto (statistica, risorsa, sfera, abilità, status, classe…) è una `Voce` con id; il suo tipo aggiunge una
+tabella propria nei passi successivi. Qui stanno i vocabolari chiusi del motore e le sole vie per creare, cercare,
+etichettare e archiviare una voce. Le voci non si cancellano mai: si archiviano (scelta tecnica 2).
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from datetime import datetime, timezone
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from .models import _STATI_VOCE, _TIPI_VOCE, Voce, VoceAlias, VoceFlag
+
+# Vocabolari chiusi del motore (SCHEMA.md §11): definiti accanto ai vincoli del DB, in models.py.
+# Aggiungerne un valore è un cambio di schema (nuova revisione).
+TIPI = _TIPI_VOCE
+SOTTOTIPI = {"abilita": ("incantesimo", "miracolo", "skill", "passiva", "attiva")}
+STATI = _STATI_VOCE
+
+# Flag: ognuno corrisponde a un comportamento scritto nel motore. I modificatori degli status di oggi
+# (status_catalog.MODIFIERS) diventeranno flag al passo 6; si aggiungono qui insieme al codice che li usa.
+FLAGS = {
+    "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
+    "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
+    "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
+}
+
+NOME_MAX = 120
+
+
+class VoceNonValida(ValueError):
+    pass
+
+
+def norm(testo: str) -> str:
+    """Forma di confronto: minuscola, senza accenti né spazi in eccesso. «  Dàrdo   Arcano » → «dardo arcano»."""
+    t = unicodedata.normalize("NFKD", str(testo or ""))
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", t).strip().casefold()
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _nome(testo: str) -> str:
+    nome = re.sub(r"\s+", " ", str(testo or "")).strip()
+    if not nome:
+        raise VoceNonValida("Il nome non può essere vuoto.")
+    if len(nome) > NOME_MAX:
+        raise VoceNonValida(f"Nome troppo lungo: massimo {NOME_MAX} caratteri.")
+    return nome
+
+
+def _tipo(tipo: str, sottotipo: str) -> None:
+    if tipo not in TIPI:
+        raise VoceNonValida(f"Tipo di voce sconosciuto: {tipo}.")
+    ammessi = SOTTOTIPI.get(tipo, ())
+    if (sottotipo or ammessi) and sottotipo not in ammessi:
+        raise VoceNonValida(f"Sottotipo «{sottotipo}» non valido per {tipo}" + (f": {', '.join(ammessi)}." if ammessi else "."))
+
+
+def trova(db: Session, tipo: str, nome: str, sottotipo: str = "") -> Voce | None:
+    """Voce con quel nome esatto (forma di confronto), o con quell'alias."""
+    n = norm(nome)
+    v = db.scalar(select(Voce).where(Voce.tipo == tipo, Voce.sottotipo == sottotipo, Voce.nome_norm == n))
+    if v is not None:
+        return v
+    return db.scalar(select(Voce).join(VoceAlias, VoceAlias.voce_id == Voce.id)
+                     .where(Voce.tipo == tipo, Voce.sottotipo == sottotipo, VoceAlias.testo_norm == n))
+
+
+def crea(db: Session, tipo: str, nome: str, *, sottotipo: str = "", descrizione: str | None = None,
+         creata_da: int | None = None, stato: str = "abbozzo") -> Voce:
+    """Nuova voce. Rifiuta un nome già usato, anche come alias, dallo stesso tipo (D6: prima si cerca)."""
+    _tipo(tipo, sottotipo)
+    nome = _nome(nome)
+    if stato not in STATI:
+        raise VoceNonValida(f"Stato sconosciuto: {stato}.")
+    esistente = trova(db, tipo, nome, sottotipo)
+    if esistente is not None:
+        raise VoceNonValida(f"Esiste già: «{esistente.nome}» (id {esistente.id}).")
+    ora = _ora()
+    v = Voce(tipo=tipo, sottotipo=sottotipo, nome=nome, nome_norm=norm(nome), descrizione=descrizione,
+             stato=stato, creata_da=creata_da, created_at=ora, updated_at=ora)
+    db.add(v)
+    db.flush()
+    return v
+
+
+def aggiungi_alias(db: Session, voce: Voce, testo: str) -> VoceAlias:
+    """Alias per la ricerca (D6). Rifiutato se è già il nome o l'alias di un'altra voce dello stesso tipo."""
+    testo = _nome(testo)
+    altra = trova(db, voce.tipo, testo, voce.sottotipo)
+    if altra is not None and altra.id != voce.id:
+        raise VoceNonValida(f"«{testo}» indica già «{altra.nome}» (id {altra.id}).")
+    gia = db.scalar(select(VoceAlias).where(VoceAlias.voce_id == voce.id, VoceAlias.testo_norm == norm(testo)))
+    if gia is not None or norm(testo) == voce.nome_norm:
+        return gia or VoceAlias(voce_id=voce.id, testo=testo, testo_norm=norm(testo))
+    a = VoceAlias(voce_id=voce.id, testo=testo, testo_norm=norm(testo))
+    db.add(a)
+    db.flush()
+    return a
+
+
+def cerca(db: Session, testo: str, tipo: str | None = None, *, archiviate: bool = False, limite: int = 20) -> list[Voce]:
+    """Voci il cui nome o un alias contiene il testo (forma di confronto). Prima le corrispondenze esatte."""
+    n = norm(testo)
+    if not n:
+        return []
+    like = f"%{n.replace(chr(92), chr(92) * 2).replace('%', chr(92) + '%').replace('_', chr(92) + '_')}%"
+    alias = select(VoceAlias.voce_id).where(VoceAlias.testo_norm.like(like, escape="\\"))
+    q = select(Voce).where(or_(Voce.nome_norm.like(like, escape="\\"), Voce.id.in_(alias)))
+    if tipo:
+        q = q.where(Voce.tipo == tipo)
+    if not archiviate:
+        q = q.where(Voce.stato != "archiviata")
+    voci = list(db.scalars(q.order_by(Voce.nome_norm).limit(limite * 2)))
+    voci.sort(key=lambda v: (v.nome_norm != n, v.nome_norm))
+    return voci[:limite]
+
+
+def imposta_flag(db: Session, voce: Voce, flag: str, valore=None) -> VoceFlag:
+    if flag not in FLAGS:
+        raise VoceNonValida(f"Flag sconosciuto: {flag}.")
+    f = db.get(VoceFlag, (voce.id, flag))
+    if f is None:
+        f = VoceFlag(voce_id=voce.id, flag=flag, valore=valore)
+        db.add(f)
+    else:
+        f.valore = valore
+    db.flush()
+    return f
+
+
+def togli_flag(db: Session, voce: Voce, flag: str) -> None:
+    f = db.get(VoceFlag, (voce.id, flag))
+    if f is not None:
+        db.delete(f)
+        db.flush()
+
+
+def ha_flag(db: Session, voce_id: int, flag: str) -> bool:
+    """La sola domanda che il motore fa su un flag. Per gli status risalirà la catena dei parent_id (passo 6)."""
+    if flag not in FLAGS:
+        raise VoceNonValida(f"Flag sconosciuto: {flag}.")
+    return db.get(VoceFlag, (voce_id, flag)) is not None
+
+
+def archivia(db: Session, voce: Voce) -> Voce:
+    """Le voci non si cancellano: archiviata, sparisce dalle ricerche ma chi la possiede la conserva."""
+    voce.stato = "archiviata"
+    voce.updated_at = _ora()
+    db.flush()
+    return voce

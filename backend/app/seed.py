@@ -2,13 +2,12 @@
 import sys
 
 from sqlalchemy import select
-from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from . import config, rules
 from .auth import hash_password
-from .db import Base, SessionLocal, engine, ensure_columns
+from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
 from .serialize import maxes
 
@@ -397,15 +396,9 @@ def migrate(db: Session) -> int:
     return changed
 
 
-def migrate_schema(bind: Engine) -> list[str]:
-    """Colonne aggiunte dopo la creazione delle tabelle: un solo elenco, in `db._ADDED_COLUMNS` (DDL costante)."""
-    return ensure_columns(bind)
-
-
 def seed_if_empty(db: Session) -> bool:
-    ensure_columns(db.get_bind())  # aggiorna le tabelle già esistenti (es. colonna version)
-    Base.metadata.create_all(bind=db.get_bind())
-    migrate_schema(db.get_bind())
+    """Dati iniziali su un DB vuoto, migrazione dei dati JSON su uno esistente. Lo schema lo prepara prima
+    `migrations.runner.prepara` (passo 1: niente più create_all all'avvio)."""
     if db.scalar(select(User).limit(1)) is not None:
         migrate(db)
         return False
@@ -419,7 +412,10 @@ def seed_if_empty(db: Session) -> bool:
 
 
 def reset() -> None:
-    Base.metadata.drop_all(bind=engine)
+    """DB ricreato da zero con i dati di seed (sviluppo e test)."""
+    from migrations.runner import prepara, svuota
+    svuota(config.DATABASE_URL)
+    prepara(config.DATABASE_URL, copia=False)
     with SessionLocal() as db:
         seed_if_empty(db)
 
