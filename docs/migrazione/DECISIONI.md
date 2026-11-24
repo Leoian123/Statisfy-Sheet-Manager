@@ -670,6 +670,10 @@ Hanno senso solo fra i due combattenti che li hanno creati: alla chiusura dello 
 
 Quando il Master applica uno status sceglie se il giocatore lo vede. Lo status agisce comunque.
 
+## D54 — Le risorse si mostrano per difetto
+
+Con i valori esatti (D38) una barra arrotonda verso il basso: 99,6 si mostra 99. Quello che si vede è sempre quello che si può spendere; il costo resta confrontato con il valore esatto.
+
 ---
 
 ## Scelte tecniche
