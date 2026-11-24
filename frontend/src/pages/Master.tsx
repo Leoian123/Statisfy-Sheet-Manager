@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText } from "../api/client";
-import type { Campaign, Issue, Npc, Trust } from "../api/types";
+import type { Campaign, CampaignQuest, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { RarityChip } from "../components/RarityChip";
@@ -44,23 +44,58 @@ export function Master() {
       <div className="ms-cols">
         <NpcsWin npcs={npcs} setNpcs={setNpcs} session={campaign.session} />
         <div className="stack" style={{ gap: 20 }}>
-          <Win title="Quest aperte" right={<span className="chip muted">{campaign.open_quests.length}</span>}>
-            {campaign.open_quests.length ? (
-              <div className="table-wrap">
-                <table className="t">
-                  <thead><tr><th>Quest</th><th>Assegnata a</th><th>Rarità</th><th>Scadenza</th></tr></thead>
-                  <tbody>{campaign.open_quests.map((q, i) => (
-                    <tr key={i}><td>{q.name}</td><td>{q.who}</td><td><RarityChip rarity={q.rarity} /></td><td>{q.due}</td></tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            ) : <p className="ms-empty">Nessuna quest aperta.</p>}
-          </Win>
+          <QuestsWin campaign={campaign} setCampaign={setCampaign} />
           <IssuesWin issues={issues} setIssues={setIssues} />
           <LegamiWin />
         </div>
       </div>
     </div>
+  );
+}
+
+/** Quest aperte: il Master sceglie a quali PG è assegnata ogni quest (per id): solo i loro giocatori la vedono. */
+function QuestsWin({ campaign, setCampaign }: { campaign: Campaign; setCampaign: (c: Campaign) => void }) {
+  const { chars } = useAppData();
+  const [open, setOpen] = useState<string | null>(null);
+  const { busy, error, run } = useBusy();
+  const toggle = async (q: CampaignQuest, id: number, on: boolean) => {
+    const res = await run(() => api.assignQuest(q.id, on ? [...q.pg_ids, id] : q.pg_ids.filter((x) => x !== id)));
+    if (res) setCampaign(res);
+  };
+  return (
+    <Win title="Quest aperte" right={<span className="chip muted">{campaign.open_quests.length}</span>}>
+      <InlineError message={error} />
+      {campaign.open_quests.length ? (
+        <div className="table-wrap">
+          <table className="t">
+            <thead><tr><th>Quest</th><th>Assegnata a</th><th>Rarità</th><th>Scadenza</th></tr></thead>
+            <tbody>{campaign.open_quests.map((q) => (
+              <tr key={q.id}>
+                <td>{q.name}</td>
+                <td>
+                  <button type="button" className="cr-linkbtn small" aria-expanded={open === q.id}
+                    title="Scegli i PG: solo i loro giocatori vedono la quest" onClick={() => setOpen(open === q.id ? null : q.id)}>
+                    {q.pg.map((p) => p.name).join(", ") || "Assegna"}
+                  </button>
+                  {open === q.id && (
+                    <div className="cb-pcs">
+                      {(chars ?? []).map((c) => (
+                        <label key={c.id} className="cb-pc">
+                          <input type="checkbox" disabled={busy} checked={q.pg_ids.includes(c.id)}
+                            onChange={(e) => toggle(q, c.id, e.target.checked)} />
+                          <span>{c.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </td>
+                <td><RarityChip rarity={q.rarity} /></td><td>{q.due}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : <p className="ms-empty">Nessuna quest aperta.</p>}
+    </Win>
   );
 }
 

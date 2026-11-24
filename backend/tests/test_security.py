@@ -246,6 +246,7 @@ def test_player_rolls_and_requests_isolation(client, master, p1, p2):
 
 MASTER_ONLY = [
     ("GET", "/api/campaign", None), ("POST", "/api/campaign/session", None),
+    ("PATCH", "/api/campaign/quests/x", {"pg_ids": []}),
     ("GET", "/api/npcs", None), ("POST", "/api/npcs", {"name": "X"}), ("PATCH", "/api/npcs/1", {"name": "X"}),
     ("POST", "/api/npcs/1/interactions", {"text": "x"}),
     ("GET", "/api/issues", None), ("PATCH", "/api/issues/1", {"resolved": True}),

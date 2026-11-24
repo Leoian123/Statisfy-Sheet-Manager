@@ -216,7 +216,10 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 - `POST /api/characters/{id}/death` `{hubris: bool, respawn: "checkpoint"|"here"}` — regola morte (−1,5 livelli, −3 per Hubris, lv 1–2 protetti); respawn checkpoint → risorse al 50% (KI incluso), here → 1 HP e MP/SP/KI invariati; effetti e cooldown azzerati; valorizza `death`.
 
 ## Master
-- `GET /api/campaign` → `{id, name, session: int, master_name, open_quests: {name, who, rarity, due}[]}`
+- `GET /api/campaign` → `{id, name, session: int, master_name, open_quests: {id, name, rarity, due, pg_ids: int[], pg: {id, name}[]}[]}`.
+  `pg_ids` = PG a cui è assegnata la quest: solo i loro giocatori la vedono (diario, allegati). `pg` porta i nomi solo per mostrarli.
+- `PATCH /api/campaign/quests/{id}` `{pg_ids: int[]}` → `Campaign`. Assegna la quest ai PG indicati (per id). 422 per un PG
+  inesistente o ripetuto, 404 se la quest non esiste.
 - `POST /api/campaign/session` → campagna con `session`+1
 - `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
 - `POST /api/npcs/{id}/interactions` `{text}` → `Npc` (aggiunge a `history` `{session, text, at}` e aggiorna `last` = "Sessione N — text")

@@ -16,7 +16,7 @@ from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
 from ..png import archivio
-from ..serialize import maxes_of, npc_out, rules_input
+from ..serialize import maxes_of, npc_out, quests_out, rules_input
 from .combat import _state, _store
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
@@ -414,7 +414,7 @@ def board(db: Session = Depends(get_db)):
                  key=lambda x: x[0].get("at") or "", reverse=True)[:20]
     return {
         "campaign": {"name": camp.name, "session": session, "master_name": camp.master_name,
-                     "open_quests": camp.open_quests or []} if camp else None,
+                     "open_quests": quests_out(camp.open_quests, {c.id: c.name for c in _chars(db)})} if camp else None,
         "party": party,
         "npcs": [npc_out(n) for n in db.scalars(select(Npc).order_by(Npc.id))],
         "encounters": encounters,

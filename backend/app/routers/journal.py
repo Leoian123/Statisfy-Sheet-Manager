@@ -18,6 +18,7 @@ from .. import config
 from ..auth import current_user
 from ..db import get_db
 from ..models import Campaign, Character, JournalEntry, Roll, User
+from ..serialize import quests_out
 
 router = APIRouter(prefix="/api/journal", tags=["journal"])
 
@@ -163,7 +164,7 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
             found = _find(_campaign_quests(db, user), a.ref)
         if found is None:
             raise HTTPException(422, f"Quest «{_short(a.ref, 60)}» non trovata.")
-        detail = " · ".join(str(found[k]) for k in ("progress", "reward", "who", "due") if found.get(k))
+        detail = " · ".join(str(v) for v in (found.get("progress"), found.get("reward"), _pg_names(found), found.get("due")) if v)
         return {"kind": "quest", "ref": found["name"], "label": _short(found["name"], 120), "detail": _short(detail),
                 "rarity": found.get("rarity")}
     if char is None:
@@ -208,13 +209,19 @@ def _like(q: str) -> str:
 
 
 def _campaign_quests(db: Session, user: User) -> list[dict]:
-    """Quest della campagna visibili: il Master le vede tutte, il giocatore solo quelle dei suoi PG (campo `who`)."""
+    """Quest della campagna visibili: il Master le vede tutte, il giocatore solo quelle assegnate a un suo PG
+    (per id, `pg_ids`: passo 0c)."""
     camp = db.scalar(select(Campaign).order_by(Campaign.id))
-    quests = [x for x in (camp.open_quests if camp else []) or [] if isinstance(x, dict) and x.get("name")]
+    names = {i: n for i, n in db.execute(select(Character.id, Character.name))}
+    quests = quests_out(camp.open_quests if camp else [], names)
     if user.role == "master":
         return quests
-    mine = [n.lower() for n in db.scalars(select(Character.name).where(Character.owner_id == user.id))]
-    return [x for x in quests if any(n in str(x.get("who", "")).lower() for n in mine)]
+    mine = set(db.scalars(select(Character.id).where(Character.owner_id == user.id)))
+    return [x for x in quests if mine.intersection(x["pg_ids"])]
+
+
+def _pg_names(q: dict) -> str:
+    return ", ".join(p["name"] for p in q.get("pg") or [])
 
 
 def _visible(user: User):
@@ -302,7 +309,7 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
         out["quest"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": x.get("progress") or ""}
                         for x in char.quests or [] if isinstance(x, dict) and x.get("name")]
     known = {x["ref"].lower() for x in out["quest"]}
-    out["quest"] += [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": f"Campagna · {x.get('who', '')}"}
+    out["quest"] += [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": f"Campagna · {_pg_names(x)}"}
                      for x in _campaign_quests(db, user) if x["name"].lower() not in known]
     return out
 

@@ -116,8 +116,8 @@ export function Plancia() {
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-q">
             <header className="win-h" id="pl-q">Quest aperte<span className="spacer" /><span className="chip muted">{camp?.open_quests.length ?? 0}</span></header>
             <div className="win-b pl-list">
-              {camp?.open_quests.length ? camp.open_quests.map((q, i) => (
-                <div key={i} className="pl-li"><div className="pl-li-t"><b>{q.name}</b><span className="xs muted">{q.who} · scadenza {q.due}</span></div><RarityChip rarity={q.rarity} /></div>
+              {camp?.open_quests.length ? camp.open_quests.map((q) => (
+                <div key={q.id} className="pl-li"><div className="pl-li-t"><b>{q.name}</b><span className="xs muted">{q.pg.map((p) => p.name).join(", ") || "non assegnata"} · scadenza {q.due}</span></div><RarityChip rarity={q.rarity} /></div>
               )) : <p className="small muted">Nessuna quest aperta.</p>}
             </div>
           </section>

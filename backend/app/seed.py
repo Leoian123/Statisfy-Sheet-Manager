@@ -279,10 +279,11 @@ NPCS = [
      "secret": "Sospetta che lo spirito nel braccio sia un antico re."},
 ]
 
+# Quest della campagna: `pg` = schede del seed (diventano `pg_ids` quando i PG hanno un id, passo 0c)
 OPEN_QUESTS = [
-    {"name": "Il Wyrm che non brucia", "who": "Kelvin", "rarity": "Raro", "due": "—"},
-    {"name": "Taglia su Dante", "who": "Dante", "rarity": "Epico", "due": "24h di gioco"},
-    {"name": "Ambasceria a Qadesh", "who": "Eric, Connor", "rarity": "Raro", "due": "Sessione 18"},
+    {"name": "Il Wyrm che non brucia", "pg": [KELVIN], "rarity": "Raro", "due": "—"},
+    {"name": "Taglia su Dante", "pg": [OTHERS[4]], "rarity": "Epico", "due": "24h di gioco"},
+    {"name": "Ambasceria a Qadesh", "pg": [OTHERS[0], OTHERS[3]], "rarity": "Raro", "due": "Sessione 18"},
 ]
 
 ISSUES = [
@@ -335,11 +336,15 @@ def seed(db: Session) -> None:
         users[username] = u
     db.flush()
     master = users["master"]
-    db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name,
-                    open_quests=OPEN_QUESTS))
-    db.add(_character(KELVIN, users["giocatore1"]))
+    pcs = {id(KELVIN): _character(KELVIN, users["giocatore1"])}
     for o in OTHERS:
-        db.add(_character(o, users[o["owner"]]))
+        pcs[id(o)] = _character(o, users[o["owner"]])
+    db.add_all(pcs.values())
+    db.flush()
+    quests = [{**{k: v for k, v in q.items() if k != "pg"}, "pg_ids": [pcs[id(p)].id for p in q["pg"]]}
+              for q in OPEN_QUESTS]
+    rules.ensure_list_ids("quests", quests)
+    db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name, open_quests=quests))
     for n in NPCS:
         db.add(Npc(**n, history=[]))
     for i in ISSUES:
@@ -373,6 +378,20 @@ def migrate(db: Session) -> int:
             flag_modified(c, "resources")
             touched = True
         changed += touched
+    for camp in db.scalars(select(Campaign)):
+        # Passo 0c: la quest ha un id e punta ai PG per id. Il vecchio testo «who» si toglie senza convertirlo:
+        # gli assegnatari li sceglie di nuovo il Master (deciso il 24/11/2026).
+        qs = [dict(q) for q in camp.open_quests or [] if isinstance(q, dict)]
+        touched = rules.ensure_list_ids("quests", qs)
+        for q in qs:
+            if "pg_ids" not in q or "who" in q:
+                q.pop("who", None)
+                q.setdefault("pg_ids", [])
+                touched = True
+        if touched:
+            camp.open_quests = qs
+            flag_modified(camp, "open_quests")
+            changed += 1
     if changed:
         db.commit()
     return changed

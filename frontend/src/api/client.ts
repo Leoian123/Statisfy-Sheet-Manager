@@ -131,6 +131,7 @@ export const api = {
 
   campaign: () => request<Campaign>("GET", "/campaign"),
   newSession: () => request<Campaign>("POST", "/campaign/session"),
+  assignQuest: (id: string, pgIds: number[]) => request<Campaign>("PATCH", `/campaign/quests/${enc(id)}`, { pg_ids: pgIds }),
   npcs: () => request<Npc[]>("GET", "/npcs"),
   patchNpc: (id: number, patch: Partial<Npc>) => request<Npc>("PATCH", `/npcs/${enc(id)}`, patch),
   addInteraction: (id: number, text: string) => request<Npc>("POST", `/npcs/${enc(id)}/interactions`, { text }),

@@ -279,12 +279,15 @@ export interface NewEffect {
   absorb?: number;
 }
 
+/** Quest della campagna: i PG assegnati sono id (`pg_ids`); `pg` porta i nomi solo per mostrarli. */
+export interface CampaignQuest { id: string; name: string; rarity: string; due: string; pg_ids: number[]; pg: { id: number; name: string }[] }
+
 export interface Campaign {
   id: number;
   name: string;
   session: number;
   master_name: string;
-  open_quests: { name: string; who: string; rarity: string; due: string }[];
+  open_quests: CampaignQuest[];
 }
 
 export type Trust = "Scarso" | "Neutrale" | "Buono" | "Eccellente";

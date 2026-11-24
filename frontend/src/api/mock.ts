@@ -529,9 +529,9 @@ const db = {
   campaign: {
     id: 1, name: "Campagna di Alba Chiara", session: 15, master_name: "Il Narratore",
     open_quests: [
-      { name: "Il Wyrm che non brucia", who: "Kelvin", rarity: "Raro", due: "—" },
-      { name: "Taglia su Dante", who: "Dante", rarity: "Epico", due: "24h di gioco" },
-      { name: "Ambasceria a Qadesh", who: "Eric, Connor", rarity: "Raro", due: "Sessione 18" },
+      { id: "q-wyrm", name: "Il Wyrm che non brucia", rarity: "Raro", due: "—", pg_ids: [1], pg: [{ id: 1, name: "Kelvin" }] },
+      { id: "q-taglia", name: "Taglia su Dante", rarity: "Epico", due: "24h di gioco", pg_ids: [6], pg: [{ id: 6, name: "Dante" }] },
+      { id: "q-qadesh", name: "Ambasceria a Qadesh", rarity: "Raro", due: "Sessione 18", pg_ids: [2, 5], pg: [{ id: 2, name: "Eric" }, { id: 5, name: "Connor" }] },
     ],
   } as Campaign,
   npcs: [

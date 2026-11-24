@@ -596,6 +596,8 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 17. **Ogni elemento delle liste di una scheda ha un id stabile** anche prima di diventare un'entità, così il PATCH del Master non lo perde (D35).
 18. **Gli id li assegna sempre il server, in un punto unico prima di ogni salvataggio**, chiunque abbia scritto la lista (Master, Forgia, level up, evoluzioni). Un elemento nuovo si manda senza id; un id inventato da chi chiama viene rifiutato, così non si confonde mai un elemento nuovo con uno esistente.
 19. **I DB esistenti ricevono gli id all'avvio**, con la stessa migrazione dei dati che già dava gli id all'inventario. Si aggiunge solo il campo id: nessun altro dato cambia.
+20. **Ogni quest della campagna ha un id e un elenco di PG assegnati, per id.** Il nome del PG nella tabella è solo mostrato.
+21. **Le quest esistenti perdono il vecchio testo «a chi è assegnata» all'avvio**, come deciso: le riassegni dalla tabella "Quest aperte" dell'Area Master, spuntando i PG.
 
 ---
 

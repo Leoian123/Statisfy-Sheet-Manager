@@ -2,6 +2,7 @@
 // il frontend tiene la bozza del wizard e chiede al server validazione per passo e valori dell'anteprima.
 import { request } from "./client";
 import type { MechVocabulary } from "./mech";
+import type { CampaignQuest } from "./types";
 
 export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles" | "items";
 export type ExpMode = "intera" | "divisa";
@@ -105,7 +106,7 @@ export interface BoardPc {
 export interface LiveCreature { name: string; count: number; rarity: string; level: number; max: number; hp: number }
 export interface BoardEncounter extends ForgeEntry { live: { active?: boolean; turn?: number; hp?: number[] }; creatures: LiveCreature[] }
 export interface Board {
-  campaign: { name: string; session: number; master_name: string; open_quests: { name: string; who: string; rarity: string; due: string }[] } | null;
+  campaign: { name: string; session: number; master_name: string; open_quests: CampaignQuest[] } | null;
   party: BoardPc[];
   npcs: { id: number; name: string; level: number; role: string; place: string; trust: string; last: string }[];
   encounters: BoardEncounter[];

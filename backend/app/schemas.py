@@ -347,3 +347,9 @@ class InteractionIn(BaseModel):
 class IssuePatch(BaseModel):
     resolved: bool | None = None
     decision: str | None = None
+
+
+class QuestAssign(BaseModel):
+    """PG a cui è assegnata una quest della campagna (passo 0c): id, mai nomi."""
+    model_config = ConfigDict(extra="forbid")
+    pg_ids: list[int] = Field(default_factory=list, max_length=50)
