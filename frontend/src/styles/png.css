@@ -57,20 +57,38 @@
 /* ritratto */
 .png-ritratto { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .png-rit-main, .png-rit-desc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.png-rit-desc textarea { resize: vertical; font-size: var(--fs-sm); }
+.png-rit-desc textarea { resize: vertical; font-size: var(--fs-sm); min-height: 7.5em; }
 .png-drop {
-  width: 100%; aspect-ratio: 1 / 1; max-height: 280px; border: 1px dashed var(--line-strong); border-radius: var(--radius);
-  background: var(--panel-2); color: var(--fg); cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0;
+  /* ritratto in verticale e di misura fissa: un volto non viene più tagliato a striscia in un riquadro largo */
+  width: min(100%, 240px); aspect-ratio: 3 / 4; align-self: flex-start; border: 1px dashed var(--line-strong);
+  border-radius: var(--radius); background: var(--panel-2); color: var(--fg); cursor: pointer; display: flex;
+  align-items: center; justify-content: center; overflow: hidden; padding: 0;
 }
 .png-drop.over, .png-drop:hover { border-color: var(--gold); }
-.png-drop img { width: 100%; height: 100%; object-fit: cover; }
+.png-drop img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .png-drop-t { display: flex; flex-direction: column; gap: 4px; padding: 12px; text-align: center; }
-.png-gal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
-.png-gal li { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px; min-width: 0; }
-.png-gal li.on { border-color: var(--gold); }
-.png-gal img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 3px; }
-.png-gal-a { display: flex; gap: 3px; }
-.png-gal-a .btn:first-child { flex: 1; }
+.png-gal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 92px); gap: 8px; align-items: start; }
+.png-gal li {
+  position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 3px; min-width: 0;
+}
+.png-gal li.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.png-gal img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 25%; border-radius: 3px; display: block; }
+.png-gal-img { position: relative; display: block; }
+.png-gal-badge {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 20px; display: flex;
+  align-items: center; justify-content: center; font-size: 10px; font-weight: 600; letter-spacing: .04em;
+  background: color-mix(in srgb, var(--gold) 85%, transparent); color: var(--on-accent); border-radius: 0 0 3px 3px;
+  pointer-events: none;
+}
+.png-gal-x {
+  position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--bad);
+  background: var(--panel); color: var(--bad); font-size: 14px; line-height: 1; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; padding: 0;
+}
+.png-gal-x:hover { background: var(--bad); color: var(--panel); }
+.png-gal-x:disabled { opacity: .45; cursor: not-allowed; }
+.png-gal-usa { white-space: normal; line-height: 1.2; }
 .btn.xs { padding: 2px 6px; font-size: var(--fs-xs); }
 .png-gettoni { display: flex; align-items: center; gap: 10px; }
 .png-tok, .png-avatar {
@@ -79,7 +97,7 @@
 }
 .png-tok { width: 32px; height: 32px; font-size: 12px; }
 .png-tok.big { width: 64px; height: 64px; font-size: 22px; }
-.png-tok img, .png-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.png-tok img, .png-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .png-avatar { border-width: 1px; }
 
 /* comparse e liste */

@@ -1,0 +1,656 @@
+"""Mappa dei legami (alla «relationship map» di Vampire: the Masquerade): frecce con un tipo e una nota fra PG,
+PNG e persone scritte a mano.
+
+- Ogni giocatore compone la mappa del proprio PG: i legami che scrive stanno nella sua mappa (`char_id`).
+  Può collegare qualsiasi PG, i PNG che già conosce (compaiono in un legame che vede) e le persone che scrive lui.
+- Chi vede cosa lo decide il Master: i legami nascono visibili solo all'autore (e al Master); il Master li condivide
+  con "alcuni" (`visibile_a`) o "tutti", anche quelli scritti dai giocatori.
+- I segreti (verità dietro un legame) stanno a parte: tabella SegretoLegame e rotte /api/legami/segreti
+  (routers/segreti.py), solo Master. Qui la mappa li mostra a chi li conosce.
+- Il Master collega una persona scritta da un giocatore a un PNG dell'archivio (o ne crea uno al volo): per il Master
+  diventa quel PNG, il giocatore continua a vederla come nodo a sé con il nome che le ha dato (nulla trapela).
+- Ogni utente può ridisporre i nodi: la disposizione è salvata per lui e per quella vista (MappaDisposizione).
+
+Un nodo sparito (PG eliminato, persona cancellata) toglie dalla vista i legami che lo toccano."""
+import functools
+import math
+import re
+import threading
+from datetime import datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from ..auth import current_user
+from ..db import get_db
+from ..models import Character, Legame, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User
+from .journal import _clean_text
+
+router = APIRouter(prefix="/api/legami", tags=["legami"])
+
+# Tipo → (etichetta, tono). Il tono dà il colore della freccia.
+TIPI: dict[str, tuple[str, str]] = {
+    "famiglia": ("Famiglia", "positivo"),
+    "amore": ("Amore", "positivo"),
+    "amicizia": ("Amicizia", "positivo"),
+    "alleanza": ("Alleanza", "positivo"),
+    "conoscenza": ("Conoscenza", "neutro"),
+    "lavoro": ("Lavoro", "neutro"),
+    "debito": ("Debito / favore", "teso"),
+    "rivalita": ("Rivalità", "teso"),
+    "ostilita": ("Ostilità", "negativo"),
+    "paura": ("Paura", "negativo"),
+}
+Tipo = Literal["famiglia", "amore", "amicizia", "alleanza", "conoscenza", "lavoro", "debito", "rivalita", "ostilita", "paura"]
+Visibilita = Literal["nessuno", "alcuni", "tutti"]
+
+MAX_LEGAMI_PG = 200      # per mappa di un PG
+MAX_LEGAMI_MASTER = 2000
+MAX_PERSONE_PG = 60
+MAX_PERSONE_MASTER = 300
+MAX_POSIZIONI = 600
+NOTA_MAX = 300
+NOME_MAX = 60
+# Controllo e inserimento sotto lo stesso lucchetto: due richieste in parallelo non scavalcano tetti e doppioni
+# (un solo processo uvicorn, come per il resto dell'app)
+_SCRIVI = threading.Lock()
+
+
+def in_fila(f):
+    @functools.wraps(f)
+    def g(*a, **k):
+        with _SCRIVI:
+            return f(*a, **k)
+    return g
+
+
+_KEY = re.compile(r"^(pg|png|per):([1-9][0-9]{0,9})$", re.ASCII)   # solo cifre ASCII: «per:1٠» non è «per:10»
+_VISTA = re.compile(r"^(master|come:[1-9][0-9]{0,9}|pg:[1-9][0-9]{0,9})$", re.ASCII)
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def riga(v: str) -> str:
+    return " ".join(_clean_text(v).split())
+
+
+def testo(v: str) -> str:
+    return "\n".join(" ".join(r.split()) for r in _clean_text(v).split("\n")).strip()
+
+
+def ids(v: list[int]) -> list[int]:
+    return sorted({i for i in v if isinstance(i, int) and 0 < i < 2 ** 62})
+
+
+def tipi_out() -> list[dict]:
+    return [{"key": k, "label": v[0], "tono": v[1]} for k, v in TIPI.items()]
+
+
+_SOLO_MASTER_VIS = "Chi vede un legame lo decide il Master."
+
+
+# ---------------- schemi ----------------
+class LegameIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    char_id: int | None = None      # giocatore: il PG nella cui mappa scrive (obbligatorio); Master: facoltativo
+    da: str = Field(max_length=30)
+    a: str = Field(max_length=30)
+    tipo: Tipo
+    nota: str = Field("", max_length=NOTA_MAX)
+    reciproco: bool = False
+    visibilita: Visibilita | None = None          # solo Master (default "tutti" per i suoi, "nessuno" per i giocatori)
+    visibile_a: list[int] | None = Field(None, max_length=50)
+    _n = field_validator("nota")(testo)
+
+    @field_validator("visibile_a")
+    @classmethod
+    def _v(cls, v: list[int] | None) -> list[int] | None:
+        return None if v is None else ids(v)
+
+
+class LegamePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int | None = None
+    da: str | None = Field(None, max_length=30)
+    a: str | None = Field(None, max_length=30)
+    tipo: Tipo | None = None
+    nota: str | None = Field(None, max_length=NOTA_MAX)
+    reciproco: bool | None = None
+    visibilita: Visibilita | None = None          # solo Master
+    visibile_a: list[int] | None = Field(None, max_length=50)
+
+    @field_validator("nota")
+    @classmethod
+    def _n(cls, v: str | None) -> str | None:
+        return None if v is None else testo(v)
+
+    @field_validator("visibile_a")
+    @classmethod
+    def _v(cls, v: list[int] | None) -> list[int] | None:
+        return None if v is None else ids(v)
+
+
+class PersonaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    char_id: int | None = None
+    nome: str = Field(min_length=1, max_length=NOME_MAX)
+    nota: str = Field("", max_length=NOTA_MAX)
+    _r = field_validator("nome")(riga)
+    _n = field_validator("nota")(testo)
+
+
+class PersonaPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int | None = None
+    nome: str | None = Field(None, min_length=1, max_length=NOME_MAX)
+    nota: str | None = Field(None, max_length=NOTA_MAX)
+    npc_id: int | None = None       # solo Master: collega a un PNG
+    scollega: bool = False          # solo Master: toglie il collegamento al PNG
+
+    @field_validator("nome")
+    @classmethod
+    def _r(cls, v: str | None) -> str | None:
+        return None if v is None else riga(v)
+
+    @field_validator("nota")
+    @classmethod
+    def _n(cls, v: str | None) -> str | None:
+        return None if v is None else testo(v)
+
+
+class PngIn(BaseModel):
+    """PNG creato al volo dalla mappa (solo Master): finisce nell'archivio come PNG scritto a mano."""
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=100)
+    ruolo: str = Field("", max_length=200)
+    luogo: str = Field("", max_length=200)
+    nota: str = Field("", max_length=NOTA_MAX)
+    _r = field_validator("nome", "ruolo", "luogo")(riga)
+    _n = field_validator("nota")(testo)
+
+
+class DisposizioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    vista: str = Field(max_length=40)
+    pos: dict[str, dict[str, float]] = Field(default_factory=dict)
+
+
+# ---------------- contesto ----------------
+class Ctx:
+    """Tutto quello che serve per una vista: PG, PNG, persone, legami e segreti della campagna."""
+
+    def __init__(self, db: Session):
+        self.pg = {c.id: c for c in db.scalars(select(Character)).unique()}
+        self.png = {n.id: n for n in db.scalars(select(Npc))}
+        self.per = {p.id: p for p in db.scalars(select(MappaPersona))}
+        self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
+        self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
+
+    def esiste(self, key: str) -> bool:
+        m = _KEY.match(key or "")
+        if not m:
+            return False
+        t, i = m.group(1), int(m.group(2))
+        return i in {"pg": self.pg, "png": self.png, "per": self.per}[t]
+
+    def canon(self, key: str, viewer: int | None) -> str:
+        """Persona collegata a un PNG → quel PNG, ma solo per il Master. Il giocatore continua a vedere la sua
+        persona come nodo a sé: se diventasse il PNG, da chiave, nome e legami capirebbe chi è."""
+        if key.startswith("per:") and viewer is None:
+            p = self.per.get(int(key[4:]))
+            if p and p.npc_id in self.png:
+                return f"png:{p.npc_id}"
+        return key
+
+
+def _vede(l: Legame, viewer: int) -> bool:
+    if l.char_id == viewer:
+        return True
+    if l.visibilita == "tutti":
+        return True
+    return l.visibilita == "alcuni" and viewer in (l.visibile_a or [])
+
+
+def sa_segreto(s: SegretoLegame, viewer: int | None) -> bool:
+    return viewer is None or viewer in (s.rivelato_a or [])
+
+
+def attivi(ctx: Ctx) -> list[Legame]:
+    return [l for l in ctx.legami if ctx.esiste(l.da) and ctx.esiste(l.a)
+            and (l.char_id is None or l.char_id in ctx.pg)]
+
+
+def visibili(ctx: Ctx, viewer: int | None) -> list[Legame]:
+    tutti = attivi(ctx)
+    return tutti if viewer is None else [l for l in tutti if _vede(l, viewer)]
+
+
+def png_noti(ctx: Ctx, viewer: int) -> set[int]:
+    """PNG che il PG conosce: compaiono in un legame che vede."""
+    out = set()
+    for l in visibili(ctx, viewer):
+        for k in (l.da, l.a):
+            if k.startswith("png:"):
+                out.add(int(k[4:]))
+    return out
+
+
+def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
+    t, i = key.split(":")
+    i = int(i)
+    if t == "pg":
+        c = ctx.pg[i]
+        # ai giocatori niente classe e livello degli altri PG (non vedono le loro schede): solo chi lo gioca
+        info = (c.classe, f"Liv. {c.level}") if viewer is None or viewer == i else ()
+        sotto = " · ".join(x for x in (*info, c.owner.display_name if c.owner else "") if x)
+        return {"key": key, "tipo": "pg", "id": i, "nome": c.name, "sotto": sotto, "mio": viewer == i,
+                "morto": bool(c.death)}
+    if t == "png":
+        n = ctx.png[i]
+        sotto = " · ".join(x for x in (n.role, n.place) if x) if viewer is None else ""
+        vivo = ((n.scheda or {}).get("stato") or {}) if isinstance(n.scheda, dict) else {}
+        # la morte di un PNG la sa il Master: ai giocatori non la dice la mappa
+        morto = viewer is None and isinstance(vivo, dict) and any(isinstance(s, dict) and s.get("vivo") is False for s in vivo.values())
+        out = {"key": key, "tipo": "png", "id": i, "nome": n.name, "sotto": sotto, "mio": False, "morto": morto}
+        if viewer is None:
+            out["alias"] = [{"id": p.id, "nome": p.nome, "scritta_da": ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"}
+                            for p in ctx.per.values() if p.npc_id == i]
+        return out
+    p = ctx.per[i]
+    chi = ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"
+    out = {"key": key, "tipo": "persona", "id": i, "nome": p.nome, "sotto": p.nota[:120], "mio": False, "morto": False,
+           "scritta_da": chi, "char_id": p.char_id, "version": p.version}
+    if viewer is None:
+        out["npc_id"] = p.npc_id if p.npc_id in ctx.png else None
+    return out
+
+
+def segreto_out(s: SegretoLegame, master: bool) -> dict:
+    out = {"id": s.id, "legame_id": s.legame_id, "tipo": s.tipo, "nota": s.nota, "version": s.version}
+    if master:
+        out["rivelato_a"] = list(s.rivelato_a or [])
+    return out
+
+
+def legame_out(ctx: Ctx, l: Legame, viewer: int | None, user: User) -> dict:
+    autore = ctx.pg[l.char_id].name if l.char_id in ctx.pg else "Master"
+    master = user.role == "master" and viewer is None
+    out = {
+        "id": l.id, "da": ctx.canon(l.da, viewer), "a": ctx.canon(l.a, viewer), "tipo": l.tipo, "nota": l.nota,
+        "reciproco": l.reciproco, "char_id": l.char_id, "autore": autore,
+        "mio": master or (l.char_id is not None and l.char_id == viewer),
+        "visibilita": l.visibilita, "visibile_a": list(l.visibile_a or []) if master else [],
+        "segreto": None, "scoperto": False, "version": l.version, "updated_at": l.updated_at,
+    }
+    s = ctx.segreti.get(l.id)
+    if s and sa_segreto(s, viewer):
+        out["segreto"] = segreto_out(s, master)
+        out["scoperto"] = viewer is not None
+    return out
+
+
+def chiave_vista(viewer: int | None, anteprima: bool) -> str:
+    return "master" if viewer is None else (f"come:{viewer}" if anteprima else f"pg:{viewer}")
+
+
+def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool = False) -> dict:
+    legami = visibili(ctx, viewer)
+    keys: list[str] = []
+
+    def add(k: str):
+        if k not in keys:
+            keys.append(k)
+
+    if viewer is not None:
+        add(f"pg:{viewer}")
+    out_l = []
+    for l in legami:
+        o = legame_out(ctx, l, viewer, user)
+        if o["da"] == o["a"]:
+            continue   # persona collegata al PNG con cui era già legata: la freccia diventerebbe un cappio
+        add(o["da"])
+        add(o["a"])
+        out_l.append(o)
+    # Le persone scritte dal PG compaiono nella sua mappa anche senza legami (appena create). Il Master le trova nel
+    # riquadro «Persone scritte dai giocatori» (e nelle scelte): nella sua mappa solo chi ha legami.
+    if viewer is not None:
+        for p in ctx.per.values():
+            if p.char_id == viewer:
+                add(f"per:{p.id}")
+    nodi = [nodo(ctx, k, viewer) for k in keys]
+    if viewer is None:
+        scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in ctx.png] + \
+                 [f"per:{p.id}" for p in ctx.per.values() if p.npc_id not in ctx.png]
+    else:
+        noti = png_noti(ctx, viewer)
+        scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in sorted(noti)] + \
+                 [f"per:{p.id}" for p in ctx.per.values() if p.char_id == viewer]
+    scelte_out = []
+    for k in scelte:
+        n = nodo(ctx, k, viewer)
+        scelte_out.append({"key": n["key"], "tipo": n["tipo"], "nome": n["nome"], "sotto": n["sotto"] if n["tipo"] != "persona" else ""})
+    chiave = chiave_vista(viewer, anteprima)
+    disp = db.scalar(select(MappaDisposizione).where(MappaDisposizione.user_id == user.id, MappaDisposizione.chiave == chiave))
+    return {
+        "vista": "master" if viewer is None else "giocatore",
+        "pg": viewer,
+        "anteprima": anteprima,
+        "tipi": tipi_out(),
+        "nodi": nodi,
+        "legami": out_l,
+        "scelte": scelte_out,
+        "pg_tutti": [{"id": c.id, "nome": c.name} for c in ctx.pg.values()],
+        "png_tutti": [{"id": n.id, "nome": n.name} for n in ctx.png.values()] if viewer is None else [],
+        "da_collegare": [nodo(ctx, f"per:{p.id}", None) for p in ctx.per.values()
+                         if p.char_id is not None and p.npc_id not in ctx.png] if viewer is None else [],
+        "chiave_disposizione": chiave,
+        "disposizione": (disp.pos if disp else {}) or {},
+    }
+
+
+def mio_pg(db: Session, user: User, char_id: int | None) -> int:
+    if char_id is None:
+        raise HTTPException(422, "Scegli il personaggio di cui stai scrivendo la mappa.")
+    c = db.get(Character, char_id) if 0 < char_id < 2 ** 62 else None
+    if c is None or c.owner_id != user.id:
+        raise HTTPException(404, "Personaggio non trovato.")
+    return c.id
+
+
+def scrittore(db: Session, user: User, char_id: int | None) -> int | None:
+    """Chi scrive: il PG del giocatore. Il Master scrive legami suoi (None), oppure nella mappa di un PG se lo indica
+    (serve ad «Annulla» dopo aver tolto per errore il legame di un giocatore)."""
+    if user.role == "master":
+        if char_id is None:
+            return None
+        if not (0 < char_id < 2 ** 62) or db.get(Character, char_id) is None:
+            raise HTTPException(404, "Personaggio non trovato.")
+        return char_id
+    return mio_pg(db, user, char_id)
+
+
+def controlla_capi(ctx: Ctx, autore: int | None, da: str, a: str) -> tuple[str, str]:
+    da, a = (da or "").strip(), (a or "").strip()
+    noti = png_noti(ctx, autore) if autore is not None else set()
+    for k in (da, a):
+        ok = ctx.esiste(k)
+        if ok and autore is not None:
+            # al giocatore lo stesso messaggio per «non c'è» e «non lo conosci»: niente indovinelli sugli id
+            t, i = k.split(":")
+            ok = t == "pg" or (t == "png" and int(i) in noti) or (t == "per" and ctx.per[int(i)].char_id == autore)
+        if not ok:
+            raise HTTPException(422, "Non trovo una delle due persone nella tua mappa: ricarica la pagina. "
+                                     "Chi non conosci ancora lo aggiungi come «persona nuova».")
+    if ctx.canon(da, autore) == ctx.canon(a, autore):
+        raise HTTPException(422, "Un legame unisce due persone diverse.")
+    return da, a
+
+
+def pg_validi(ctx: Ctx, lista: list[int]) -> list[int]:
+    return [i for i in lista if i in ctx.pg]
+
+
+def _uguale(ctx: Ctx, autore: int | None, da: str, a: str, tipo: str, escludi: int | None = None) -> bool:
+    for l in ctx.legami:
+        if l.id != escludi and l.char_id == autore and l.tipo == tipo and {l.da, l.a} == {da, a}:
+            return True
+    return False
+
+
+def _applica_visibilita(ctx: Ctx, l: Legame, vis: str | None, quali: list[int] | None) -> None:
+    if vis is not None:
+        l.visibilita = vis
+    if quali is not None:
+        l.visibile_a = pg_validi(ctx, quali)
+    if l.visibilita != "alcuni":
+        l.visibile_a = []
+    elif not l.visibile_a:
+        raise HTTPException(422, "Con «Alcuni» spunta almeno un personaggio che lo vede.")
+
+
+def togli_legami(db: Session, cond) -> None:
+    """Toglie legami e i loro segreti."""
+    lid = list(db.scalars(select(Legame.id).where(cond)))
+    if lid:
+        db.execute(delete(SegretoLegame).where(SegretoLegame.legame_id.in_(lid)))
+        db.execute(delete(Legame).where(Legame.id.in_(lid)))
+
+
+# ---------------- per il diario ----------------
+def nodi_noti(db: Session, user: User, char_id: int | None) -> list[dict]:
+    """Nodi PNG e persone che l'utente può citare nel diario: quelli della mappa del PG (il Master: tutti)."""
+    ctx = Ctx(db)
+    if user.role == "master" and char_id is None:
+        keys = [f"png:{i}" for i in ctx.png] + [f"per:{i}" for i in ctx.per]
+        return [nodo(ctx, k, None) for k in keys]
+    if char_id is None:
+        return []
+    if user.role == "master":
+        return [n for n in vista(ctx, char_id, user, db)["nodi"] if n["tipo"] != "pg"]
+    return [n for n in vista(ctx, mio_pg(db, user, char_id), user, db)["nodi"] if n["tipo"] != "pg"]
+
+
+# ---------------- rotte ----------------
+@router.get("")
+def mappa(char_id: int | None = Query(None), come: int | None = Query(None),
+          user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Giocatore: la mappa del suo PG `char_id`. Master: tutto, oppure `come` = come la vede quel PG."""
+    ctx = Ctx(db)
+    if user.role == "master":
+        if come is not None:
+            if come not in ctx.pg:
+                raise HTTPException(404, "Personaggio non trovato.")
+            out = vista(ctx, come, user, db, anteprima=True)
+            for l in out["legami"]:
+                l["mio"] = False   # anteprima: si guarda, non si tocca
+            return out
+        return vista(ctx, None, user, db)
+    if char_id is None:
+        mine = [c.id for c in ctx.pg.values() if c.owner_id == user.id]
+        if not mine:
+            return {"vista": "giocatore", "pg": None, "anteprima": False, "tipi": tipi_out(), "nodi": [], "legami": [],
+                    "scelte": [], "pg_tutti": [], "png_tutti": [], "da_collegare": [], "chiave_disposizione": "",
+                    "disposizione": {}}
+        char_id = mine[0]
+    return vista(ctx, mio_pg(db, user, char_id), user, db)
+
+
+@router.post("", status_code=201)
+@in_fila
+def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.role != "master" and (data.visibilita is not None or data.visibile_a is not None):
+        raise HTTPException(403, _SOLO_MASTER_VIS)
+    autore = scrittore(db, user, data.char_id)
+    ctx = Ctx(db)
+    da, a = controlla_capi(ctx, autore, data.da, data.a)
+    quanti = sum(1 for l in ctx.legami if l.char_id == autore)
+    if quanti >= (MAX_LEGAMI_MASTER if autore is None else MAX_LEGAMI_PG):
+        raise HTTPException(422, "La mappa è piena: togli qualche legame vecchio prima di aggiungerne.")
+    if _uguale(ctx, autore, da, a, data.tipo):
+        raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
+    l = Legame(char_id=autore, autore_id=user.id, da=da, a=a, tipo=data.tipo, nota=data.nota, reciproco=data.reciproco,
+               visibilita="nessuno", visibile_a=[], created_at=now(), updated_at=now())
+    # i legami del Master nascono visibili a tutti (salvo diversa indicazione), quelli dei giocatori privati
+    _applica_visibilita(ctx, l, data.visibilita or ("tutti" if user.role == "master" and autore is None else "nessuno"),
+                        data.visibile_a)
+    db.add(l)
+    db.commit()
+    ctx.legami.append(l)
+    return legame_out(ctx, l, None if user.role == "master" else autore, user)
+
+
+def legame_mio(db: Session, user: User, legame_id: int) -> Legame:
+    l = db.get(Legame, legame_id) if 0 < legame_id < 2 ** 62 else None
+    if l is None:
+        raise HTTPException(404, "Legame non trovato.")
+    if user.role != "master":
+        c = db.get(Character, l.char_id) if l.char_id is not None else None
+        if c is None or c.owner_id != user.id:
+            raise HTTPException(404, "Legame non trovato.")
+    return l
+
+
+@router.patch("/{legame_id}")
+@in_fila
+def modifica(legame_id: int, data: LegamePatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    l = legame_mio(db, user, legame_id)
+    if user.role != "master" and (data.visibilita is not None or data.visibile_a is not None):
+        raise HTTPException(403, _SOLO_MASTER_VIS)
+    if data.version is not None and data.version != l.version:
+        raise HTTPException(409, "Questo legame è stato cambiato altrove: ricarica la mappa.")
+    ctx = Ctx(db)
+    autore = l.char_id
+    if data.da is not None or data.a is not None:
+        l.da, l.a = controlla_capi(ctx, autore, data.da if data.da is not None else l.da, data.a if data.a is not None else l.a)
+    if data.tipo is not None:
+        l.tipo = data.tipo
+    if _uguale(ctx, autore, l.da, l.a, l.tipo, escludi=l.id):
+        raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
+    if data.nota is not None:
+        l.nota = data.nota
+    if data.reciproco is not None:
+        l.reciproco = data.reciproco
+    _applica_visibilita(ctx, l, data.visibilita, data.visibile_a)
+    l.updated_at = now()
+    db.commit()
+    return legame_out(Ctx(db), l, None if user.role == "master" else autore, user)
+
+
+@router.delete("/{legame_id}", status_code=204)
+@in_fila
+def elimina(legame_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    l = legame_mio(db, user, legame_id)
+    togli_legami(db, Legame.id == l.id)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.put("/disposizione", status_code=204)
+def salva_disposizione(data: DisposizioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Posizioni dei nodi trascinati a mano, per chi guarda e per quella vista. `pos` vuoto = rimetti in ordine."""
+    if not _VISTA.match(data.vista):
+        raise HTTPException(422, "Vista non valida.")
+    if user.role != "master" and not data.vista.startswith("pg:"):
+        raise HTTPException(403, "Vista non valida.")
+    if data.vista.startswith("pg:") and user.role != "master":
+        mio_pg(db, user, int(data.vista[3:]))
+    if len(data.pos) > MAX_POSIZIONI:
+        raise HTTPException(422, "Troppi nodi.")
+    pos = {}
+    for k, p in data.pos.items():
+        x, y = p.get("x"), p.get("y")
+        if not _KEY.match(k) or x is None or y is None or not all(math.isfinite(v) and abs(v) < 1e6 for v in (x, y)):
+            raise HTTPException(422, "Posizione non valida.")
+        pos[k] = {"x": round(x, 1), "y": round(y, 1)}
+    d = db.scalar(select(MappaDisposizione).where(MappaDisposizione.user_id == user.id, MappaDisposizione.chiave == data.vista))
+    if d is None:
+        d = MappaDisposizione(user_id=user.id, chiave=data.vista)
+        db.add(d)
+    d.pos, d.updated_at = pos, now()
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/png", status_code=201)
+def nuovo_png(data: PngIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """PNG nuovo creato sul momento dalla mappa (solo Master). Va nell'archivio come PNG scritto a mano."""
+    if user.role != "master":
+        raise HTTPException(403, "Solo il Master crea PNG.")
+    if not data.nome:
+        raise HTTPException(422, "Dai un nome al PNG.")
+    n = Npc(name=data.nome, role=data.ruolo, place=data.luogo, knows=data.nota, history=[])
+    db.add(n)
+    db.commit()
+    return nodo(Ctx(db), f"png:{n.id}", None)
+
+
+@router.post("/persone", status_code=201)
+@in_fila
+def nuova_persona(data: PersonaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    autore = scrittore(db, user, data.char_id)
+    if not data.nome:
+        raise HTTPException(422, "Dai un nome alla persona.")
+    gia = list(db.scalars(select(MappaPersona).where(
+        MappaPersona.char_id == autore if autore is not None else MappaPersona.char_id.is_(None))))
+    if len(gia) >= (MAX_PERSONE_MASTER if autore is None else MAX_PERSONE_PG):
+        raise HTTPException(422, "Hai già scritto troppe persone: unisci o togli quelle che non servono.")
+    if any(p.nome.lower() == data.nome.lower() for p in gia):
+        raise HTTPException(409, f"«{data.nome}» c'è già nella mappa.")
+    p = MappaPersona(char_id=autore, nome=data.nome, nota=data.nota, created_at=now())
+    db.add(p)
+    db.commit()
+    return nodo(Ctx(db), f"per:{p.id}", autore)
+
+
+def persona_mia(db: Session, user: User, pid: int) -> MappaPersona:
+    p = db.get(MappaPersona, pid) if 0 < pid < 2 ** 62 else None
+    if p is None:
+        raise HTTPException(404, "Persona non trovata.")
+    if user.role != "master":
+        c = db.get(Character, p.char_id) if p.char_id is not None else None
+        if c is None or c.owner_id != user.id:
+            raise HTTPException(404, "Persona non trovata.")
+    return p
+
+
+@router.patch("/persone/{pid}")
+@in_fila
+def modifica_persona(pid: int, data: PersonaPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = persona_mia(db, user, pid)
+    if data.version is not None and data.version != p.version:
+        raise HTTPException(409, "Questa persona è stata cambiata altrove: ricarica la mappa.")
+    if data.nome is not None:
+        if not data.nome:
+            raise HTTPException(422, "Dai un nome alla persona.")
+        gia = db.scalars(select(MappaPersona).where(MappaPersona.id != p.id, MappaPersona.char_id == p.char_id
+                         if p.char_id is not None else MappaPersona.char_id.is_(None)))
+        if any(x.nome.lower() == data.nome.lower() for x in gia):
+            raise HTTPException(409, f"«{data.nome}» c'è già nella mappa.")
+        p.nome = data.nome
+    if data.nota is not None:
+        p.nota = data.nota
+    if data.npc_id is not None or data.scollega:
+        if user.role != "master":
+            raise HTTPException(403, "Solo il Master collega una persona a un PNG.")
+        if data.scollega:
+            p.npc_id = None
+        else:
+            if not (0 < data.npc_id < 2 ** 62) or db.get(Npc, data.npc_id) is None:
+                raise HTTPException(404, "PNG non trovato.")
+            p.npc_id = data.npc_id
+    db.commit()
+    return nodo(Ctx(db), f"per:{p.id}", None if user.role == "master" else p.char_id)
+
+
+@router.post("/persone/{pid}/png", status_code=201)
+@in_fila
+def persona_in_png(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il Master trasforma la persona scritta da un giocatore in un PNG dell'archivio (stesso nome e nota) e ce la
+    collega. Il giocatore non vede differenze."""
+    if user.role != "master":
+        raise HTTPException(403, "Solo il Master crea PNG.")
+    p = persona_mia(db, user, pid)
+    if p.npc_id is not None and db.get(Npc, p.npc_id) is not None:
+        raise HTTPException(409, "Questa persona è già collegata a un PNG.")
+    n = Npc(name=p.nome[:100], knows=p.nota, history=[])
+    db.add(n)
+    db.flush()
+    p.npc_id = n.id
+    db.commit()
+    return nodo(Ctx(db), f"png:{n.id}", None)
+
+
+@router.delete("/persone/{pid}", status_code=204)
+@in_fila
+def elimina_persona(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = persona_mia(db, user, pid)
+    key = f"per:{p.id}"
+    togli_legami(db, or_(Legame.da == key, Legame.a == key))
+    db.delete(p)
+    db.commit()
+    return Response(status_code=204)

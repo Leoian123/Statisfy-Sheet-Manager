@@ -229,6 +229,12 @@ table.t tfoot td { font-weight: 600; border-top: 1px solid var(--line-strong); }
   padding: 8px 10px; width: 100%;
 }
 .input:focus { border-color: var(--violet); outline: none; box-shadow: 0 0 0 3px var(--violet-soft); }
+/* barre di scorrimento dei campi di testo come quelle dei pannelli: sottili, del tema, senza frecce */
+textarea.input { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+textarea.input::-webkit-scrollbar { width: 8px; }
+textarea.input::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+textarea.input::-webkit-scrollbar-track { background: transparent; }
+textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
 .hint { font-size: var(--fs-xs); color: var(--muted); }
 .hint.bad { color: var(--bad); } .hint.good { color: var(--good); }
 

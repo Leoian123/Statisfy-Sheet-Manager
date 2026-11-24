@@ -237,3 +237,67 @@ class Ticket(Base):
     archived_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
+
+
+class Legame(Base):
+    """Freccia della mappa dei legami (alla «relationship map» di Vampire): da un nodo a un altro, con un tipo e una
+    nota. Nodi: "pg:<id>", "png:<id>", "per:<id>" (persona scritta a mano, vedi MappaPersona).
+    `char_id` = PG nella cui mappa sta il legame (scritto dal giocatore); NULL = legame del Master.
+    Chi lo vede lo decide il Master: "nessuno" (solo l'autore e il Master), "alcuni" (`visibile_a`), "tutti".
+    I segreti stanno a parte (SegretoLegame, rotte /api/legami/segreti)."""
+    __tablename__ = "legami"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, default=None)  # id del PG, senza FK
+    autore_id: Mapped[int] = mapped_column(Integer)
+    da: Mapped[str] = mapped_column(String(30))
+    a: Mapped[str] = mapped_column(String(30))
+    tipo: Mapped[str] = mapped_column(String(20))
+    nota: Mapped[str] = mapped_column(Text, default="")
+    reciproco: Mapped[bool] = mapped_column(Boolean, default=False)
+    visibilita: Mapped[str] = mapped_column(String(10), default="nessuno")
+    visibile_a: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[str] = mapped_column(String(40), default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": version}
+
+
+class SegretoLegame(Base):
+    """Verità nascosta dietro un legame (uno per legame): il tipo vero e una nota. La vedono solo il Master e i PG in
+    `rivelato_a`. Ha rotte sue (/api/legami/segreti), pensate anche per strumenti e agenti del Master."""
+    __tablename__ = "segreti_legami"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    legame_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)   # Legame.id, senza FK
+    tipo: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # None = stesso tipo del legame
+    nota: Mapped[str] = mapped_column(Text, default="")
+    rivelato_a: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[str] = mapped_column(String(40), default="")
+    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": version}
+
+
+class MappaDisposizione(Base):
+    """Dove ogni utente ha messo i nodi di una mappa trascinandoli: {chiave nodo: {x, y}} per vista
+    ("master", "come:3", "pg:3"). Solo per chi guarda: non cambia la mappa degli altri."""
+    __tablename__ = "mappa_disposizioni"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    chiave: Mapped[str] = mapped_column(String(40))
+    pos: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[str] = mapped_column(String(40), default="")
+
+
+class MappaPersona(Base):
+    """Persona (o gruppo) scritta a mano su una mappa dei legami: il giocatore annota chi ha incontrato anche se il
+    Master non gliel'ha presentato. `char_id` = PG che l'ha scritta (NULL = del Master). Il Master può collegarla a
+    un PNG dell'archivio (`npc_id`): per lui diventa quel PNG, il giocatore continua a vederla con il suo nome."""
+    __tablename__ = "mappa_persone"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, default=None)
+    nome: Mapped[str] = mapped_column(String(80))
+    nota: Mapped[str] = mapped_column(Text, default="")
+    npc_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    created_at: Mapped[str] = mapped_column(String(40), default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": version}

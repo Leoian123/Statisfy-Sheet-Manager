@@ -398,6 +398,48 @@ Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Sol
   un tiro segreto solo su pagina privata. Max `JOURNAL_MAX_ENTRIES` (1000) pagine per utente.
 - `PATCH /api/journal/{id}` (autore) stessi campi + `version`: 409 se cambiata nel frattempo. `DELETE /api/journal/{id}` → 204.
 
+## Mappa dei legami (`/api/legami`, ogni utente)
+
+Frecce con un tipo e una nota fra PG (`pg:<id>`), PNG (`png:<id>`) e persone scritte a mano (`per:<id>`), alla «relationship
+map» di Vampire. Tipi: famiglia, amore, amicizia, alleanza (positivi) · conoscenza, lavoro (neutri) · debito, rivalita (tesi) ·
+ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Legami (Master).
+- Ogni giocatore compone la mappa del suo PG (`char_id`); il Master scrive legami suoi (`char_id` null) e vede tutto.
+- **Chi vede cosa lo decide il Master**: i legami di un giocatore nascono `nessuno` (lui e il Master); solo il Master imposta
+  `visibilita` `nessuno` | `alcuni` (`visibile_a`: id dei PG) | `tutti`, anche sui legami dei giocatori (dal giocatore → 403).
+  I legami del Master nascono `tutti` se non indicato.
+- Un giocatore collega PG qualsiasi, i PNG che già conosce (compaiono in un legame che vede) e le persone che ha scritto lui.
+  Una persona collegata dal Master a un PNG resta, per il giocatore, un nodo a sé col nome che le ha dato lui: chiave, nome e
+  legami del PNG non trapelano (il PNG non diventa «conosciuto»). Il Master la vede fusa nel PNG (`alias` sul nodo).
+- `GET /api/legami?char_id` (giocatore) · `GET /api/legami[?come=<pg>]` (Master; `come` = anteprima di sola lettura di quel PG)
+  → `{vista, pg, anteprima, tipi, nodi, legami, scelte, pg_tutti, png_tutti, da_collegare, chiave_disposizione, disposizione}`.
+  Ogni legame porta `segreto` solo se chi guarda lo conosce (Master, o PG in `rivelato_a`, con `scoperto: true`).
+- `POST /api/legami` `{char_id (giocatore; Master: facoltativo, scrive nella mappa di quel PG — serve ad «Annulla»), da, a, tipo,
+  nota ≤300, reciproco, visibilita? e visibile_a? (solo Master)}` → 201. 409 se lo stesso legame c'è già nella stessa mappa;
+  422 per capi inesistenti/uguali, PNG non conosciuto (stesso messaggio: niente indovinelli sugli id) o «alcuni» senza nessun
+  PG. Al più 200 legami per PG e 2000 del Master.
+- `PATCH /api/legami/{id}` (autore o Master) stessi campi + `version` (409 se cambiato). `DELETE` → 204 (toglie anche il segreto).
+- `PUT /api/legami/disposizione` `{vista, pos: {"png:3": {x, y}, …}}` → 204: dove l'utente ha trascinato i nodi, per sé e per
+  quella vista (`master`, `come:<pg>`, `pg:<pg>`, la `chiave_disposizione` della mappa). `pos` vuoto = rimetti in ordine.
+- `POST /api/legami/png` (Master) `{nome, ruolo?, luogo?, nota?}` → 201 nodo: PNG creato sul momento, finisce nell'archivio.
+- `POST /api/legami/persone` `{char_id, nome ≤60, nota ≤300}` → 201 nodo (60 per PG, nomi unici per mappa).
+  `PATCH /api/legami/persone/{id}` `{nome, nota, version}`; solo Master `{npc_id}` o `{scollega: true}`.
+  `POST /api/legami/persone/{id}/png` (Master) → 201: crea un PNG con nome e nota della persona e ce la collega (409 se già collegata).
+  `DELETE /api/legami/persone/{id}` toglie anche i suoi legami. Eliminare un PG toglie la sua mappa, le frecce che lo toccano
+  e il suo id da `visibile_a` e `rivelato_a`.
+- Diario: allegato `{kind: "png", ref: "png:3" | "per:5"}`: una persona della mappa del PG della pagina (il Master: tutte).
+  `GET /api/journal/attachables` ha la lista `png`. «Annota nel diario» apre `/diario?char=&png=&nome=`.
+
+### Segreti dei legami (`/api/legami/segreti`, solo Master)
+
+Rotte a parte e piccole, pensate anche per strumenti o agenti del Master. Un segreto per legame: il tipo vero (`tipo`, null =
+lo stesso del legame) e una `nota`; lo vedono il Master e i PG in `rivelato_a`. Ogni risposta riporta il legame
+(`legame: {id, da, a, da_nome, a_nome, tipo, nota, autore}`) e `rivelato_a: [{id, nome}]`.
+- `GET /api/legami/segreti[?legame_id][&char_id]` → elenco (`char_id` = quelli che quel PG ha scoperto). `GET /{id}` → uno.
+- `POST /api/legami/segreti` `{legame_id, tipo?, nota ≤300, rivelato_a?}` → 201. 404 legame inesistente, 409 se ne ha già uno,
+  422 se non dice niente di diverso (stesso tipo e nota vuota).
+- `PATCH /{id}` `{tipo?, stesso_tipo?, nota?, rivelato_a?, version?}` (409 se cambiato). `DELETE /{id}` → 204.
+- `POST /{id}/rivela` `{char_ids}` aggiunge chi lo conosce; `POST /{id}/nascondi` `{char_ids}` li toglie.
+
 ## Richieste al Master (`/api/tickets`)
 
 Tipi `funzione` | `contenuto` | `regola`; stati `aperta` → `in_esame` → `risolta` | `respinta` (o `ritirata` dall'autore).

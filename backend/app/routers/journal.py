@@ -22,7 +22,7 @@ from ..models import Campaign, Character, JournalEntry, Roll, User
 router = APIRouter(prefix="/api/journal", tags=["journal"])
 
 Visibility = Literal["privato", "gruppo"]
-AttachKind = Literal["roll", "item", "title", "skill", "talent", "quest"]
+AttachKind = Literal["roll", "item", "title", "skill", "talent", "quest", "png"]
 MAX_ATTACH = 12
 MAX_TAGS = 8
 TAG_MAX = 24
@@ -146,6 +146,17 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
             detail += f" · {r.crit}"
         return {"kind": "roll", "ref": str(r.id), "label": _short(r.reason or "Tiro libero", 120), "detail": _short(detail),
                 "rarity": None, "at": r.created_at}
+    if a.kind == "png":
+        # PNG o persona della mappa dei legami, come la conosce il PG della pagina (il Master: tutti)
+        from .legami import nodi_noti
+        n = next((x for x in nodi_noti(db, user, char.id if char else None) if x["key"] == a.ref.strip()), None)
+        if n is None:
+            raise HTTPException(422, "Questa persona non è nella mappa dei legami del personaggio." if char or user.role == "master"
+                                else "Per allegare una persona della mappa scegli il personaggio della pagina.")
+        detail = "PNG" if n["tipo"] == "png" else "Persona scritta a mano"
+        if n.get("sotto"):
+            detail += f" · {n['sotto']}"
+        return {"kind": "png", "ref": n["key"], "label": _short(n["nome"], 120), "detail": _short(detail), "rarity": None}
     if a.kind == "quest":
         found = _find(char.quests if char else None, a.ref)
         if found is None:
@@ -270,7 +281,11 @@ def list_entries(scope: Literal["tutto", "miei", "gruppo"] = "tutto", char_id: i
 def attachables(char_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Cosa si può allegare: tiri recenti del PG, oggetti, titoli, skill, talenti, quest del PG e della campagna."""
     char = _char_for(db, user, char_id)
-    out: dict[str, list[dict]] = {k: [] for k in ("roll", "item", "title", "skill", "talent", "quest")}
+    out: dict[str, list[dict]] = {k: [] for k in ("roll", "item", "title", "skill", "talent", "quest", "png")}
+    from .legami import nodi_noti
+    out["png"] = [{"ref": n["key"], "label": n["nome"], "rarity": None,
+                   "detail": "PNG" if n["tipo"] == "png" else "Persona scritta a mano"}
+                  for n in nodi_noti(db, user, char.id if char else None)][:300]
     if char is not None:
         for r in db.scalars(select(Roll).where(Roll.char_id == char.id, Roll.secret.is_(False))
                             .order_by(Roll.id.desc()).limit(30)):

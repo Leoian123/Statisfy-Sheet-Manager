@@ -54,9 +54,13 @@ test("toggle degli allegati con il limite di 12 (stesso nome senza distinzione d
 });
 
 test("prefill da URL: solo interi positivi", () => {
-  assert.deepEqual(prefillFromQuery(new URLSearchParams("char=4&roll=99")), { charId: 4, rollId: "99" });
-  assert.deepEqual(prefillFromQuery(new URLSearchParams("char=-1&roll=1e3")), { charId: null, rollId: null });
-  assert.deepEqual(prefillFromQuery(new URLSearchParams("roll=0")), { charId: null, rollId: null });
+  assert.deepEqual(prefillFromQuery(new URLSearchParams("char=4&roll=99")), { charId: 4, rollId: "99", nodo: null });
+  assert.deepEqual(prefillFromQuery(new URLSearchParams("char=-1&roll=1e3")), { charId: null, rollId: null, nodo: null });
+  assert.deepEqual(prefillFromQuery(new URLSearchParams("char=1&png=per:5&nome=%20il%20%20fabbro")).nodo, { ref: "per:5", nome: "il fabbro" });
+  assert.deepEqual(prefillFromQuery(new URLSearchParams("png=png:3")).nodo, { ref: "png:3", nome: "Persona" });
+  assert.equal(prefillFromQuery(new URLSearchParams("png=pg:1")).nodo, null);
+  assert.equal(prefillFromQuery(new URLSearchParams("png=png:1%20OR%201")).nodo, null);
+  assert.deepEqual(prefillFromQuery(new URLSearchParams("roll=0")), { charId: null, rollId: null, nodo: null });
 });
 
 test("samePicks confronta tipo e riferimento nell'ordine", () => {

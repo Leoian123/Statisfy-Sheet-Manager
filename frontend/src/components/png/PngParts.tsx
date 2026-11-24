@@ -421,12 +421,16 @@ export function RitrattoPanel({ r, nome, onChange, busy, nota }: RitrattoProps) 
           <ul className="png-gal" aria-label="Galleria">
             {r.immagini.map((i) => (
               <li key={i.id} className={i.principale ? "on" : ""}>
-                <img src={i.src} alt="" />
-                <div className="png-gal-a">
-                  <button type="button" className="btn xs" disabled={busy || i.principale} onClick={() => onChange({ ...r, immagini: principale(r.immagini, i.id) })}>
-                    {i.principale ? "Principale" : "Usa"}</button>
-                  <button type="button" className="btn xs danger" disabled={busy} aria-label="Togli l'immagine" onClick={() => onChange({ ...r, immagini: togliImmagine(r.immagini, i.id) })}>×</button>
-                </div>
+                <span className="png-gal-img">
+                  <img src={i.src} alt="" />
+                  {i.principale && <span className="png-gal-badge">Principale</span>}
+                </span>
+                <button type="button" className="png-gal-x" disabled={busy} aria-label="Togli l'immagine" title="Togli l'immagine"
+                  onClick={() => onChange({ ...r, immagini: togliImmagine(r.immagini, i.id) })}>×</button>
+                {!i.principale && (
+                  <button type="button" className="btn xs png-gal-usa" disabled={busy} onClick={() => onChange({ ...r, immagini: principale(r.immagini, i.id) })}>
+                    Usa come principale</button>
+                )}
               </li>
             ))}
           </ul>
@@ -440,7 +444,7 @@ export function RitrattoPanel({ r, nome, onChange, busy, nota }: RitrattoProps) 
       <div className="png-rit-desc">
         <div className="row"><span className="label">Descrizione per il ritratto</span><span className="spacer" />
           <button type="button" className="btn xs" onClick={copia} disabled={!r.descrizione}>{copiato ? "Copiata" : "Copia"}</button></div>
-        <textarea className="input" rows={4} maxLength={2000} value={r.descrizione} disabled={busy}
+        <textarea className="input" rows={6} maxLength={2000} value={r.descrizione} disabled={busy}
           onChange={(e) => onChange({ ...r, descrizione: e.target.value })} aria-label="Descrizione per il ritratto" />
         <span className="hint">Composta dagli strati (razza e segni, età, corporatura, mestiere, tratti): incollala in un generatore di immagini, o ritoccala.</span>
         {nota}

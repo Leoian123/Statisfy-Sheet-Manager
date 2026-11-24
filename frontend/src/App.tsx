@@ -18,6 +18,7 @@ import { Scontro } from "./pages/Scontro";
 import { Simulatore } from "./pages/Simulatore";
 import { Png } from "./pages/Png";
 import { Diario } from "./pages/Diario";
+import { Legami } from "./pages/Legami";
 import { Richieste } from "./pages/Richieste";
 import { Incanto } from "./pages/Incanto";
 import { Account, ForcedPassword } from "./pages/Account";
@@ -58,6 +59,7 @@ function Gate() {
           <Route path="/scontro" element={<Scontro />} />
           <Route path="/crea" element={<Crea />} />
           <Route path="/diario" element={<Diario />} />
+          <Route path="/legami" element={<Legami />} />
           <Route path="/richieste" element={<Richieste />} />
           <Route path="/richieste/incanto" element={<Incanto />} />
           <Route path="/account" element={<Account />} />

@@ -283,9 +283,11 @@ def componi(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi: list | dict
     lu = risolvi_luogo(cat, luogo)
     regni = cat.regni.dati or {}
     if lu["regno"] not in regni:
-        raise ErroreStrato(f"regno «{lu['regno']}» sconosciuto (ci sono: {', '.join(regni)})")
+        raise ErroreStrato(f"regno «{lu['regno']}» sconosciuto (ci sono: {', '.join(regni)})" if lu["regno"]
+                           else f"scegli il regno (ci sono: {', '.join(regni)})")
     if lu["insediamento"] not in D.INSEDIAMENTI:
-        raise ErroreStrato(f"insediamento «{lu['insediamento']}» sconosciuto (villaggio, citta, metropoli)")
+        raise ErroreStrato(f"insediamento «{lu['insediamento']}» sconosciuto (villaggio, citta, metropoli)" if lu["insediamento"]
+                           else "scegli l'insediamento (villaggio, citta, metropoli)")
     rit = leggi_ritocchi(ritocchi)
     strati = {"ruolo": ruolo, "eta": eta, "razza": razza, **lu, "ritocchi": rit["righe"]}
     c = Composizione(cat, strati, rit)

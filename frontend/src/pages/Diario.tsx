@@ -5,7 +5,8 @@
    - "Nuova pagina": compositore chiuso finché non serve (la bozza resta se lo richiudi); Ctrl+Invio salva.
    - Allegati come chip compatti: il dettaglio è nel tooltip (passaggio, focus o tocco).
    - Modifica in linea con la versione letta: 409 = cambiata altrove, si ricarica e la propria bozza resta copiabile.
-   - "Annota nel diario" dal risultato di un tiro apre il compositore con ?char=&roll=.
+   - "Annota nel diario" dal risultato di un tiro apre il compositore con ?char=&roll=; dalla mappa dei legami con
+     ?char=&png=&nome= (la persona allegata).
    Titolo e testo sono testo dell'utente: si mostrano solo come testo (white-space: pre-wrap), mai come HTML. */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -113,11 +114,12 @@ export function Diario() {
   // "Annota nel diario": ?char=&roll= apre il compositore con il tiro allegato, poi l'URL si ripulisce.
   useEffect(() => {
     if (!chars || !user) return;
-    const { charId, rollId } = prefillFromQuery(params);
-    if (charId == null && rollId == null) return;
+    const { charId, rollId, nodo } = prefillFromQuery(params);
+    if (charId == null && rollId == null && nodo == null) return;
     const ch = charId != null && ownChars.some((c) => c.id === charId) ? charId : null;
     const s = emptySeed(ch ?? defaultChar);
     if (rollId) s.picked = [{ kind: "roll", ref: rollId, label: `Tiro #${rollId}`, detail: "", rarity: null }];
+    if (nodo) s.picked = [...s.picked, { kind: "png", ref: nodo.ref, label: nodo.nome, detail: "", rarity: null }];
     setSeed(s);
     setSeedKey((k) => k + 1);
     setOpen(true);
@@ -139,7 +141,7 @@ export function Diario() {
     <div className="dj-root">
       <Win og title="Diario dell'avventuriero">
         <div className="dj-intro">
-          <p className="small muted">Appunti della campagna: scrivi cosa è successo e allega tiri, oggetti, titoli, skill, talenti e quest.</p>
+          <p className="small muted">Appunti della campagna: scrivi cosa è successo e allega tiri, oggetti, titoli, skill, talenti, quest e le persone della tua mappa dei legami.</p>
           {!open && (
             <button type="button" className="btn primary dj-new" onClick={() => setOpen(true)} aria-expanded={false} aria-controls="dj-composer">
               ＋ Nuova pagina
@@ -567,7 +569,8 @@ function AttachPicker({ id, charId, picked, setPicked }: {
   const keys = useMemo(() => new Set(picked.map(pickKey)), [picked]);
   const list = data ? filterCandidates(data[kind] ?? [], q) : [];
   const shown = all ? list : list.slice(0, CAND_SHOWN);
-  const needChar = charId == null && kind !== "quest";
+  // le persone della mappa: il Master le vede tutte anche senza personaggio, il giocatore sceglie il PG
+  const needChar = charId == null && kind !== "quest" && !(kind === "png" && (data?.png?.length ?? 0) > 0);
 
   return (
     <div className="dj-picker" id={id}>

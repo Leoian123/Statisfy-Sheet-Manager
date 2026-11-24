@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi import APIRouter, Body, Depends, HTTPException, Response
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -13,7 +13,7 @@ from .. import evolution, rules
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
-from ..models import Character, ForgeEntry, JournalEntry, Roll, RollRequest, Ticket, User
+from ..models import Character, ForgeEntry, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
 from ..schemas import (LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
 from ..serialize import character_out, maxes, maxes_of, summary_out
@@ -222,6 +222,21 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
     db.execute(update(JournalEntry).where(JournalEntry.char_id == c.id).values(char_id=None, version=JournalEntry.version + 1))
     db.execute(update(Ticket).where(Ticket.char_id == c.id).values(char_id=None, version=Ticket.version + 1))
     db.execute(update(ForgeEntry).where(ForgeEntry.assigned_to == c.id).values(assigned_to=None, version=ForgeEntry.version + 1))
+    # Mappa dei legami: via la mappa del PG, le sue persone e le frecce che lo toccano (l'id potrebbe tornare)…
+    from .legami import togli_legami
+    keys = [f"pg:{c.id}"] + [f"per:{i}" for i in db.scalars(select(MappaPersona.id).where(MappaPersona.char_id == c.id))]
+    togli_legami(db, or_(Legame.char_id == c.id, Legame.da.in_(keys), Legame.a.in_(keys)))
+    db.execute(delete(MappaPersona).where(MappaPersona.char_id == c.id))
+    db.execute(delete(MappaDisposizione).where(MappaDisposizione.chiave.in_([f"pg:{c.id}", f"come:{c.id}"])))
+    # …e da chi poteva vedere un legame o conosceva un segreto: un PG nuovo con lo stesso id non eredita nulla
+    for l in db.scalars(select(Legame)):
+        if c.id in (l.visibile_a or []):
+            l.visibile_a = [i for i in l.visibile_a if i != c.id]
+            if l.visibilita == "alcuni" and not l.visibile_a:
+                l.visibilita = "nessuno"
+    for s in db.scalars(select(SegretoLegame)):
+        if c.id in (s.rivelato_a or []):
+            s.rivelato_a = [i for i in s.rivelato_a if i != c.id]
     db.delete(c)
     db.commit()
     return Response(status_code=204)

@@ -4,11 +4,11 @@ import type { AttachableItem, AttachKind, JournalAttachment, JournalEntry } from
 
 /** Limiti del server (stessi di JOURNAL_LIMITS in api/journal.ts, ripetuti per non importare il client HTTP nei test). */
 export const LIMITS = { title: 120, body: 20000, tags: 8, tag: 24, attachments: 12 };
-export const KINDS: AttachKind[] = ["roll", "item", "title", "skill", "talent", "quest"];
+export const KINDS: AttachKind[] = ["roll", "item", "title", "skill", "talent", "quest", "png"];
 /** Tipi che richiedono il personaggio della pagina (sul server si cercano nella sua scheda). */
-export const NEEDS_CHAR: ReadonlySet<AttachKind> = new Set<AttachKind>(["item", "title", "skill", "talent"]);
-export const KIND_ICON: Record<AttachKind, string> = { roll: "d%", item: "◈", title: "✦", skill: "⚔", talent: "❖", quest: "!" };
-export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Skill", talent: "Talento", quest: "Quest" };
+export const NEEDS_CHAR: ReadonlySet<AttachKind> = new Set<AttachKind>(["item", "title", "skill", "talent", "png"]);   // png: le persone della mappa di quel PG
+export const KIND_ICON: Record<AttachKind, string> = { roll: "d%", item: "◈", title: "✦", skill: "⚔", talent: "❖", quest: "!", png: "☍" };
+export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Skill", talent: "Talento", quest: "Quest", png: "Persona" };
 
 /** Allegato scelto nel compositore: {kind, ref} per il server più etichetta e dettagli solo per mostrarlo. */
 export interface Picked { kind: AttachKind; ref: string; label: string; detail: string; rarity: string | null }
@@ -97,11 +97,15 @@ export function togglePick(p: Picked[], c: Picked): Picked[] | null {
   return [...p, c];
 }
 
-/** Parametri ?char=&roll= di "Annota nel diario": solo interi positivi, altrimenti ignorati. */
-export function prefillFromQuery(params: URLSearchParams): { charId: number | null; rollId: string | null } {
+/** Parametri di "Annota nel diario": ?char=&roll= (tiro) o ?char=&png=png:3|per:5&nome= (persona della mappa dei legami).
+ *  Solo valori ben formati, altrimenti ignorati. */
+export function prefillFromQuery(params: URLSearchParams): { charId: number | null; rollId: string | null; nodo: { ref: string; nome: string } | null } {
   const int = (v: string | null) => (v && /^\d{1,15}$/.test(v) && Number(v) > 0 ? v : null);
   const c = int(params.get("char"));
-  return { charId: c ? Number(c) : null, rollId: int(params.get("roll")) };
+  const ref = params.get("png");
+  const nodo = ref && /^(png|per):[1-9][0-9]{0,9}$/.test(ref)
+    ? { ref, nome: (params.get("nome") ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "Persona" } : null;
+  return { charId: c ? Number(c) : null, rollId: int(params.get("roll")), nodo };
 }
 
 /** Data breve in italiano (es. "21/11/26, 18:40"); stringa vuota se non valida. */

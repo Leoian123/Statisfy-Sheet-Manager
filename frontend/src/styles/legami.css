@@ -1,0 +1,159 @@
+/* Mappa dei legami (pages/Legami.tsx). */
+.lg-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.lg-top { display: flex; flex-wrap: wrap; gap: 10px; }
+.lg-top:empty { display: none; }
+.lg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lg-bar .seg { height: auto; }
+.lg-come { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 0 1 240px; }
+.lg-spacer { flex: 1 1 auto; }
+.lg-small { padding: 3px 9px; font-size: var(--fs-xs); }
+.lg-anteprima {
+  margin: 0; padding: 8px 12px; border: 1px dashed var(--violet); border-radius: var(--radius);
+  background: var(--violet-soft); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+
+.lg-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.lg-col-mappa, .lg-col-lato { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lg-mobile-only { display: none; }
+@media (max-width: 900px) {
+  .lg-cols { grid-template-columns: minmax(0, 1fr); }
+  .lg-mobile-only { display: inline-flex; }
+  .lg-hide-mobile { display: none; }
+  /* nella vista Mappa su telefono l'elenco resta sotto, ma la scheda o il modulo aperti vengono prima */
+}
+
+/* SVG */
+.lg-svg {
+  width: 100%; height: auto; max-height: 68vh; min-height: 240px; display: block; user-select: none;
+  background: radial-gradient(closest-side, var(--panel-2), transparent); border-radius: var(--radius);
+}
+.lg-aiuto { margin: 6px 0 0; }
+.lg-arco { cursor: pointer; }
+.lg-hit { stroke: transparent; stroke-width: 16; fill: none; }
+.lg-linea { fill: none; stroke-width: 2.2; }
+.lg-linea.nascosto { stroke-dasharray: 6 5; }
+.lg-linea.del-pg { stroke-width: 1.6; opacity: 0.85; }
+.lg-arco:hover .lg-linea { stroke-width: 3.4; }
+.lg-etichetta {
+  font-size: 11px; text-anchor: middle; dominant-baseline: middle; font-family: var(--font-display); font-weight: 600;
+  paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none;
+}
+.spento { opacity: 0.18; }
+.lg-nodo { cursor: grab; touch-action: none; }
+.lg-nodo:active { cursor: grabbing; }
+.lg-nodo circle { fill: var(--panel-2); stroke-width: 2.5; }
+.lg-nodo.lg-pg circle { stroke: var(--violet); }
+.lg-nodo.lg-png circle { stroke: var(--gold); }
+.lg-nodo.lg-persona circle { stroke: var(--muted); stroke-dasharray: 4 3; }
+.lg-nodo.mio circle { stroke-width: 4; fill: var(--violet-soft); }
+.lg-nodo.sel circle { stroke: var(--fg); stroke-width: 4; }
+.lg-nodo:focus, .lg-arco:focus { outline: none; }
+.lg-nodo:focus-visible circle { stroke: var(--gold); stroke-width: 4; }
+.lg-nodo.morto circle { opacity: 0.55; }
+.lg-ini { text-anchor: middle; font-family: var(--font-display); font-weight: 700; font-size: 13px; fill: var(--fg); pointer-events: none; }
+.lg-nome {
+  text-anchor: middle; font-size: 12px; fill: var(--fg); pointer-events: none;
+  paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round;
+}
+
+/* legenda */
+.lg-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-xs); color: var(--muted); }
+.lg-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-legenda i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+.lg-legenda i.lg-l-pg, .lg-legenda i.lg-l-png, .lg-legenda i.lg-l-per { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--violet); }
+.lg-legenda i.lg-l-png { border-color: var(--gold); }
+.lg-legenda i.lg-l-per { border: 2px dashed var(--muted); }
+.lg-legenda i.lg-l-nasc { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 9px); }
+
+/* elenco */
+.lg-filtri { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.lg-filtri .input { flex: 1 1 160px; min-width: 0; }
+.lg-filtri select.input { flex: 0 1 190px; }
+.lg-elenco { display: flex; flex-direction: column; --scroll-max: min(48vh, 440px); }
+.lg-riga { position: relative; }
+.lg-riga-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 6px; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: var(--fs-sm);
+}
+.lg-riga-b:hover { background: var(--panel-2); }
+.lg-tono { flex: none; width: 4px; align-self: stretch; border-radius: 2px; }
+.lg-chi { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-tipo { flex: none; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-xs); }
+.lg-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.lg-segreto { color: var(--warn); }
+
+/* scheda di un nodo e moduli */
+.lg-scheda, .lg-modulo, .lg-form-mini { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lg-nodo-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-azioni { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lg-frase { margin: 0; font-size: var(--fs-md); }
+.lg-frase-f { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lg-fr { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; }
+.lg-frase-2 { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.lg-tipo-sel { font-weight: 600; }
+.lg-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); cursor: pointer; }
+.lg-seg { flex-wrap: wrap; align-self: flex-start; max-width: 100%; }
+.lg-chips-sel { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-chip-sel {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line-strong);
+  border-radius: 999px; font-size: var(--fs-sm); cursor: pointer;
+}
+.lg-chip-sel:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); }
+.lg-det { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.lg-det[open] { display: flex; }
+.lg-det summary { cursor: pointer; font-size: var(--fs-sm); color: var(--warn); font-weight: 600; }
+.lg-det > * + * { margin-top: 8px; }
+.lg-vuota { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 4px; }
+.lg-vuota p { margin: 0; }
+
+.lg-collega { display: flex; flex-direction: column; gap: 6px; }
+.lg-collega-r { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-collega-r select { flex: 1 1 160px; min-width: 0; }
+.lg-dacoll { display: flex; flex-direction: column; gap: 12px; --scroll-max: min(40vh, 360px); }
+.lg-dacoll-r { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+.lg-tolto {
+  margin: 0; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel);
+  font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+/* tooltip dell'elenco: compare dopo un attimo e uno solo alla volta (non copre la riga che stai puntando) */
+.lg-riga > .tip { transition-delay: 0s; }
+.lg-riga:hover > .tip { transition-delay: .45s; }
+.lg-elenco:hover .lg-riga:not(:hover) > .tip { opacity: 0; visibility: hidden; }
+.lg-legenda .chip { font-size: 10px; padding: 0 6px; }
+@media (max-width: 900px) {
+  /* sul telefono la barra con «+ Nuovo legame» resta a portata di dito */
+  .lg-bar { position: sticky; top: var(--topbar-h, 0px); z-index: 6; background: var(--bg); padding: 6px 0; }
+  .lg-col-lato { scroll-margin-top: calc(var(--topbar-h, 0px) + 60px); }
+}
+
+/* ---------- zoom, spostamento, schermo intero, trova ---------- */
+.lg-strumenti { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.lg-tela { position: relative; min-width: 0; padding-top: 42px; }   /* fascia per Trova e zoom: non coprono i nodi */
+.lg-zoom { position: absolute; top: 4px; right: 0; z-index: 2; display: flex; gap: 4px; }
+.lg-zoom .btn { min-width: 32px; background: var(--panel); }
+.lg-trova { position: absolute; top: 4px; left: 0; z-index: 3; width: min(240px, calc(100% - 150px)); }
+.lg-trova .input { padding: 5px 8px; font-size: var(--fs-sm); background: var(--panel); }
+.lg-trova-ris {
+  list-style: none; margin: 4px 0 0; padding: 4px; background: var(--panel); border: 1px solid var(--violet);
+  border-radius: var(--radius); box-shadow: 0 8px 24px var(--violet-soft); max-height: 260px; overflow-y: auto;
+}
+.lg-trova-ris button {
+  width: 100%; text-align: left; background: none; border: 0; padding: 5px 6px; border-radius: 4px; cursor: pointer;
+  display: flex; gap: 6px; align-items: baseline; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.lg-trova-ris li[aria-selected="true"] button, .lg-trova-ris button:hover { background: var(--violet-soft); }
+.lg-trova-vuoto { padding: 5px 6px; }
+.lg-svg { cursor: grab; }
+.lg-svg:active { cursor: grabbing; }
+.lg-mappa-wrap.grande {
+  position: fixed; inset: 0; z-index: 60; background: var(--bg); padding: max(8px, env(safe-area-inset-top)) 8px 8px;
+  display: flex; flex-direction: column;
+}
+.lg-mappa-wrap.grande > .win { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.lg-mappa-wrap.grande > .win > .win-b { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.lg-mappa-wrap.grande .lg-tela { flex: 1 1 auto; min-height: 0; }
+.lg-svg.grande { height: 100%; max-height: none; min-height: 0; touch-action: none; }
+.lg-crea-png { align-self: flex-start; }
+.lg-nuovo { padding-left: 8px; border-left: 2px solid var(--gold); }

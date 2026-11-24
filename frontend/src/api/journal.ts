@@ -2,9 +2,9 @@
 import { request } from "./client";
 
 export type JournalVisibility = "privato" | "gruppo";
-export type AttachKind = "roll" | "item" | "title" | "skill" | "talent" | "quest";
+export type AttachKind = "roll" | "item" | "title" | "skill" | "talent" | "quest" | "png";
 export const ATTACH_LABELS: Record<AttachKind, string> = {
-  roll: "Tiri", item: "Oggetti", title: "Titoli", skill: "Skill", talent: "Talenti", quest: "Quest",
+  roll: "Tiri", item: "Oggetti", title: "Titoli", skill: "Skill", talent: "Talenti", quest: "Quest", png: "Persone",
 };
 
 /** Allegato salvato: istantanea al momento dell'allegato (resta leggibile anche se l'elemento cambia). */

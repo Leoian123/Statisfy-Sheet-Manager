@@ -1,7 +1,7 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
-   Giocatore: Personaggio · Gioca · Richieste · Diario
-   Master:    Tavolo · Richieste · Personaggi · Mondo · Campagna */
+   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami)
+   Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, PNG, Legami, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
 export type Icon = "pg" | "dice" | "inbox" | "book" | "table" | "users" | "world" | "flag";
@@ -64,8 +64,11 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       },
       {
         key: "mondo", label: "Mondo", icon: "world", to: "/master/forgia",
-        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png"),
-        tabs: [{ label: "Forgia", to: "/master/forgia" }, { label: "PNG", to: "/master/png" }, { label: "Simulatore", to: "/master/simulatore" }],
+        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/legami"),
+        tabs: [
+          { label: "Forgia", to: "/master/forgia" }, { label: "PNG", to: "/master/png" },
+          { label: "Legami", to: "/legami" }, { label: "Simulatore", to: "/master/simulatore" },
+        ],
       },
       {
         key: "campagna", label: "Campagna", icon: "flag", to: "/master",
@@ -90,7 +93,10 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       tabs: battle ? [{ label: "Tavolo", to: pg("/plancia") }, { label: "Scontro", to: "/scontro", dot: true }] : [],
     },
     richieste,
-    { key: "diario", label: "Diario", icon: "book", to: "/diario", match: (p) => p.startsWith("/diario"), tabs: [] },
+    {
+      key: "diario", label: "Diario", icon: "book", to: "/diario", match: (p) => p.startsWith("/diario") || p.startsWith("/legami"),
+      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Legami", to: "/legami" }],
+    },
   ];
 }
 
