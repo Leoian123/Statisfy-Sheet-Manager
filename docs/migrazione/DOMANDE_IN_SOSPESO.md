@@ -1,5 +1,8 @@
 # Domande in sospeso
 
+> **Tutte risolte il 24/11/2026**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D53. Il testo qui sotto resta
+> come storia delle domande.
+
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
 [DECISIONI.md](DECISIONI.md) («Scelte tecniche») e in [DA_RIVEDERE.md](DA_RIVEDERE.md).

@@ -571,6 +571,105 @@ Un miracolo e un incantesimo con lo stesso nome devono poter coesistere. L'unici
 - Il PATCH completo del Master deve conservare gli id.
 - La visibilità delle quest non deve dipendere dal nome del PG cercato in un testo (`journal.py:216`).
 
+## D36 — «Gravità» è Spatium
+
+La skill di sfera «Gravità» di Eric è Spatium, scritta male. Al passo 7 si collega alla conoscenza della sfera Spatium.
+
+## D37 — Statistica e risorsa KI vanno insieme
+
+L'una senza l'altra non ha senso. Quando il Master assegna la statistica KI assegna anche la risorsa KI, e viceversa; togliendone una si toglie anche l'altra. Vale per ogni risorsa che segue una statistica.
+
+## D38 — Rigenerazione esatta, arrotondata solo a schermo
+
+- Si calcola sul tempo trascorso, non a scatti: il risultato non dipende da come il tempo viene diviso (60 minuti in una volta = un minuto per 60 volte).
+- Il valore della risorsa si conserva esatto, con i decimali; si arrotonda solo nella visualizzazione.
+- La stessa regola vale a fine turno negli scontri: un solo modo di calcolare.
+- Test con VIT 4. Ogni numero che cambia rispetto a oggi va elencato in «Cosa cambia al tavolo».
+
+## D39 — Il tempo consuma effetti e ricariche, e gli effetti agiscono
+
+Quando il Master fa passare il tempo, ricariche e durate scalano e gli effetti per turno agiscono per il tempo trascorso (danni o cure a ogni turno), fino alla scadenza. Con D52 gli effetti della plancia diventano status.
+
+## D40 — Sfere: niente analoga e opposta
+
+Le colonne `analoga_id` e `opposta_id` di `sfera` si tolgono.
+
+## D41 — Tipi di danno (corregge D3)
+
+**La sfera non è l'unica fonte dei tipi di danno.** Un tipo di danno è sempre un riferimento per id all'entità da cui nasce, oppure uno dei tre tipi di sistema. Non esiste un elenco libero di nomi.
+
+| Origine | Esempi | Da dove viene |
+|---|---|---|
+| Sistema | fisico, magico, puro | vocabolario chiuso del motore |
+| Sfera | le dieci sfere | la sfera (D3) |
+| Dominio divino | Luce, Ombra | il dominio del dio che concede il miracolo |
+| Status | Veleno | lo status che infligge il danno |
+
+- **Dominio divino**: è il contraltare divino della sfera, l'aspetto della realtà che appartiene a una divinità invece che alla magia. Luce e Ombra sono domini, non sfere. Il tipo di danno di un miracolo deriva dal dominio, non si scrive a mano.
+- **Danno di status**: Veleno non è un tipo di danno a sé, è il danno inflitto dallo status Veleno e ne porta l'identità. Vale la derivazione: il danno di «Veleno forte» è anche danno da Veleno. Chi è immune allo status Veleno è immune al suo danno.
+- **Resistenze e debolezze** puntano al tipo di danno con lo stesso riferimento: sfera, dominio, status o tipo di sistema.
+- Verificato il 24/11/2026: nessuna meccanica fa oggi danno Luce o Ombra diretto; l'unico Veleno è il modello della Forgia che applica lo status Veleno; nessuna abilità salvata li usa.
+
+## D42 — «Bagnato» è uno status nuovo
+
+Status negativo del catalogo, senza meccanica propria. È quello della regola d'esempio «Bagnato + Gelo → Congelato».
+
+## D43 — Le cariche sono risorse emergenti, non status
+
+- Un contatore che si accumula e si spende è una risorsa del catalogo, creata dal Master con il suo significato (es. «Furia»). Non esiste una risorsa generica «Carica».
+- Il massimo è la formula della risorsa, anche un numero fisso. Si accumula con gli effetti che ripristinano una risorsa e si spende come costo, sempre per id.
+- Può non avere rigenerazione; una rigenerazione può essere negativa (cariche che si disperdono). Una risorsa non scende mai sotto zero.
+- Campo facoltativo di sola presentazione: barra oppure contatore a tacche.
+- «Carica» non entra nel catalogo degli status. Il modello 47 della Forgia («costo alternativo») diventa un costo in una risorsa scelta dal catalogo; i test che usano «Carica» si riscrivono su una risorsa di prova. `costi.status` resta per pagare consumando gli stack di uno status addosso.
+- Azzerare le cariche a fine scontro o farle decadere sono regole costruite sulle operazioni di base, senza campi nuovi.
+
+## D44 — Grafie diverse dello stesso status
+
+«veleno» scritto minuscolo è il Veleno del catalogo: i nomi scritti da ora in poi si confrontano ignorando maiuscole, accenti e spazi doppi.
+
+## D45 — Durata del risultato di una combinazione
+
+La durata suggerita dello status risultante, altrimenti un turno; il Master la cambia accettando con modifiche.
+
+## D46 — Una sola forma per volta
+
+Una trasformazione toglie ogni status di categoria `forma`, comunque sia arrivato.
+
+## D47 — Durate suggerite proposte
+
+Gli status di partenza ricevono durate suggerite proposte da chi implementa (seed provvisorio, D26), modificabili dall'editor.
+
+## D48 — Danno e cura a turno anche fuori dagli scontri
+
+Veleno, Bruciatura, Sanguinamento e Rigenerazione agiscono per il tempo trascorso, fino alla scadenza (3 turni rimasti = 3 scatti).
+
+## D49 — Gli status di controllo restano dopo lo scontro
+
+Stordito, Sonno, Congelato, Silenzio, Provocato… restano addosso; il Master fa passare il tempo o li toglie a mano.
+
+## D50 — Morte e rinascita
+
+- Alla morte il portatore perde gli status che ha addosso, tranne quelli con il flag `persiste_alla_morte` (maledizioni e simili), che lo decide chi definisce lo status. Il flag si eredita per derivazione. Vale per benefici e dannosi: lo Scudo sparisce come il Veleno.
+- È una funzione costruita sulle operazioni di base (`rimuovi` per ogni status senza il flag). Il Master può sempre correggere a mano.
+- «Nuovo scontro» non tocca gli status: vivono sul portatore e scadono con il tempo.
+- **Penalità**: il malus «−10% a tutte le statistiche per 1 ora» e il bonus «+50% EXP per 30 minuti», oggi solo testo, diventano due status del catalogo applicati dopo la pulizia (non ai livelli protetti). Agiscono sui numeri quando arrivano i modificatori (passo 8).
+
+## D51 — Legame e Provocato finiscono con lo scontro
+
+Hanno senso solo fra i due combattenti che li hanno creati: alla chiusura dello scontro si tolgono.
+
+## D52 — Un solo elenco di status
+
+- Le abilità usate fuori dallo scontro applicano status sul portatore con la stessa operazione `applica` degli scontri. L'elenco separato degli «effetti» della plancia sparisce.
+- Uno status applicato dalla plancia vale anche nello scontro successivo, se non è scaduto. Le durate sono in secondi; fuori dallo scontro scalano solo quando il Master fa avanzare il tempo.
+- All'avvio di uno scontro il Master vede gli status già presenti sui partecipanti, con la durata residua. Solo informazione: nessuna rimozione automatica.
+- «Aggiungi effetto» a mano diventa «Applica status»: si sceglie dal catalogo, con intensità e durata (un'emorragia diventa Sanguinamento con valore 3, un assorbimento diventa Scudo). Se manca, il Master lo crea nel catalogo.
+- Verificato il 24/11/2026: nei dati reali nessuna plancia ha effetti, quindi non c'è niente da convertire.
+
+## D53 — Status nascosti
+
+Quando il Master applica uno status sceglie se il giocatore lo vede. Lo status agisce comunque.
+
 ---
 
 ## Scelte tecniche
