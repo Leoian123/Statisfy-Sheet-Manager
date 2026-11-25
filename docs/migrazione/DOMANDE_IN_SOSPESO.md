@@ -303,7 +303,8 @@ Riassunto del passo in [PASSO7B.md](PASSO7B.md).
   3. non riparte: resta al grado X e i cicli successivi si contano in un altro modo.
 - **Cosa cambia al tavolo:** con la 1 un personaggio combina due nodi solo nel momento in cui sono entrambi a X, prima
   di assegnare la specializzazione. Con la 2 e la 3 chi ha finito un ciclo può sempre combinarli.
-- Finché non rispondi resta la 1. La padronanza non è ancora usata da nessuna parte: la leggerà il passo 7c.
+- Finché non rispondi resta la 1. Dal passo 7c la padronanza decide se due nodi si combinano, quando usi un'abilità
+  e quando alleghi abilità a un tiro. La risposta si applica in un punto solo del programma.
 
 ### 2. Aprire un ramo richiede che la skill madre abbia chiuso un ciclo? — **Risposta: D2**
 
@@ -328,6 +329,47 @@ Il testo di prima resta qui sotto per memoria.
 - **Cosa cambia al tavolo:** con la 2 e la 3 il programma rifiuterebbe un ramo dato in anticipo. Con la 3 una skill
   che evolve non riceve la passiva di quel ciclo.
 - Finché non rispondi resta la 1. Serve prima del passo 7d, dove l'evoluzione passa da una richiesta.
+
+## Passo 7c — L'uso delle abilità
+
+Riassunto del passo in [PASSO7C.md](PASSO7C.md).
+
+### 1. Per un incantesimo, il grado del nodo scelto nella sfera conta anche per la potenza?
+
+- **Adesso:** no. L'incantesimo agisce con il grado della sua istanza (e con l'efficacia della definizione, se c'è).
+  Il nodo scelto nella sfera serve solo a calcolare l'overcast.
+- **Perché lo chiedo:** D10 dice «il grado usato è quello del nodo scelto», e fa l'esempio di un incantesimo eseguito
+  con «Vis» o con «Vis: Fisica quantica». D30 e SCHEMA §7 usano quel grado per il confronto con il livello di lancio.
+  Nessuno dei due dice se entra anche nei numeri del lancio.
+- **Le alternative:**
+  1. solo per l'overcast (come adesso);
+  2. il grado del nodo scelto sostituisce quello dell'incantesimo nelle formule che usano il grado.
+- **Cosa cambia al tavolo:** con la 2 un mago con «Vis» X lancia più forte anche un incantesimo appena imparato.
+- Per una skill è già così: usando «Spada» con «Spada: Iaido» il grado è quello del nodo scelto.
+
+### 2. Usando un ramo, il nodo predefinito è il ramo o la radice?
+
+- **Adesso:** il ramo. Chi usa «Spada: Iaido» parte con «Spada: Iaido»; chi usa «Spada» parte con «Spada». Per un
+  incantesimo parte dalla radice della sfera.
+- **Perché lo chiedo:** D10 dice che il giocatore sceglie «la radice o una specializzazione», senza dire da quale si
+  parte quando l'abilità usata è già una specializzazione.
+- **Le alternative:** il ramo usato (come adesso); sempre la radice dell'albero.
+- **Cosa cambia al tavolo:** solo il chip già acceso quando si apre la scelta.
+
+### 3. A un tiro si possono allegare abilità di alberi diversi?
+
+- **Adesso:** sì, com'è sempre stato: «Atletica» e «Spada» sullo stesso tiro. Due nodi dello stesso albero solo se
+  ciascuno è padroneggiato.
+- **Perché lo chiedo:** lo schema dice che i nodi di un tiro appartengono allo stesso albero. Alla lettera vieterebbe
+  di allegare due abilità diverse.
+- **Le alternative:** come adesso; oppure un tiro ha un solo paradigma, quindi abilità di un solo albero.
+
+### 4. Usare un'abilità la fa crescere?
+
+- **Adesso:** no. L'uso conta le volte e basta: percentuale e grado li cambia il Master.
+- **Perché lo chiedo:** il passo 7d apre da solo la richiesta di specializzazione quando un'abilità arriva al grado X,
+  «anche crescendo con l'uso». Nessuna regola scritta dice di quanto cresce.
+- Finché non rispondi resta così. Il punto in cui succederebbe è già pronto.
 
 ## Passo 7d — Richieste sulle abilità e potenza dei miracoli
 

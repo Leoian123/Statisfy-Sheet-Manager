@@ -53,7 +53,6 @@ export interface ForgeMeta {
   favor: { v: number; name: string }[];
   against: { key: string; name: string; text: string; from_text?: boolean }[];
   spell_max_level: number;
-  combo_grade: number;
   kinds: { key: ForgeKind; label: string }[];
   steps: Record<ForgeKind, string[]>;
   rarities: ForgeRarity[];
@@ -99,6 +98,8 @@ export interface ExpRow {
 
 export interface AssignPreview {
   error: string; issues: string[]; replaces: string | null; unmet: string[];
+  /** Solo da leggere: il grado del PG nelle sfere dell'incantesimo. Non blocca nulla e non chiede di forzare. */
+  info?: string[];
   lines: { code: string; missing: boolean; delta: number; before?: number; after?: number; total_before?: number; total_after?: number }[];
 }
 export interface BoardPc {

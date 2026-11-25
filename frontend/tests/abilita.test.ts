@@ -63,8 +63,12 @@ test("la potenza di un miracolo è a + b × Fede: senza Fede vale a, nessun tett
 test("il modulo manda al server solo i campi che hanno senso per il tipo", () => {
   const m = moduloDi(CURA);
   assert.equal(m.potenza_b, "0,1");
-  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], dio_id: 7, potenza_a: 50, potenza_b: 0.1 });
+  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], efficacia: null, dio_id: 7, potenza_a: 50, potenza_b: 0.1 });
+  assert.equal("livello_lancio" in corpo(m), false);  // il livello di lancio è solo degli incantesimi
   assert.deepEqual(corpo(moduloDi(DARDO)).sfere, [31]);
+  assert.equal(corpo({ ...moduloDi(DARDO), livello_lancio: "5", efficacia: "3" }).livello_lancio, 5);
+  assert.equal(corpo({ ...moduloDi(DARDO), livello_lancio: "5", efficacia: "3" }).efficacia, 3);
+  assert.match(problema({ ...moduloDi(DARDO), livello_lancio: "11" }), /livello di lancio/);
   assert.equal("dio_id" in corpo(moduloDi(DARDO)), false);
   const ramo = corpo(moduloDi(IAIDO));
   assert.equal(ramo.deriva_da_id, 1);

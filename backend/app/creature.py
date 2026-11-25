@@ -27,6 +27,11 @@ def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def specie(db: Session, voce_id) -> Creatura | None:
+    """La specie con quell'id; None se l'id manca o non è di una creatura."""
+    return db.get(Creatura, voce_id) if isinstance(voce_id, int) and not isinstance(voce_id, bool) else None
+
+
 def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> Creatura:
     """La specie con quel nome (o alias); se non c'è nasce come abbozzo, con un solo gesto (D6). Livello di base e
     rarità restano vuoti, cioè «non ancora definiti»: quelli scritti nella riga dell'incontro sono dell'esemplare."""

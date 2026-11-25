@@ -339,9 +339,12 @@ export interface Issue {
 }
 
 /* ---------- Tavolo: tiri d100 e richieste del Master (/api/table) ---------- */
-export type RollModKind = "Skill" | "Skill attiva" | "Titolo" | "Talento" | "Fortuna";
-/** Allegato a un tiro: modificatore intero tra −999 e 999, `name` presente nella scheda del PG. */
-export interface RollMod { kind: RollModKind; name: string; mod: number; text: string }
+/** «Abilità» = un'abilità del catalogo che il PG conosce, allegata con l'id della sua istanza (un nodo, D10).
+ *  «Skill» e «Skill attiva» restano solo nei tiri fatti prima del catalogo: non si allegano più. */
+export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Skill" | "Skill attiva";
+/** Allegato a un tiro: modificatore intero tra −999 e 999. Un'abilità si indica con `istanza_id` (il nome lo mette
+ *  il server quando mostra il tiro, con il grado del nodo); titoli, talenti e Fortuna con `name`, com'è sulla scheda. */
+export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number }
 /** Dichiarazione prima del tiro: "sopra" (critico 91–99, supercritico 100) o "sotto" (critico 2–9, supercritico 1). */
 export type RollCall = "sopra" | "sotto";
 /** Critico calcolato dal server sul naturale e sulla dichiarazione; null = nessun critico. */
@@ -396,6 +399,11 @@ export interface StatusAddosso {
   /** l'origine (D55): come è arrivato (`mano` = dato dal Master, `abilita` = da un'abilità usata, `sistema` = dal
    *  programma: morte, combinazione, soglia; vuoto = non registrato) e, per un'abilità, il suo nome e il PG che l'ha usata */
   veicolo?: "mano" | "abilita" | "sistema" | null;
+  /** `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome della sua definizione, letto
+   *  adesso dal catalogo (non è salvato). Vuoti per ciò che non è un'abilità del catalogo (l'attacco di una creatura). */
+  origine_pg_abilita_id?: number | null;
+  /** La statistica del catalogo a cui lo status si riferisce (una «Modifica» di STR), per id; `chiave` ne è il nome. */
+  statistica_id?: number | null;
   origine_abilita?: string | null; usata_da_pg_id?: number | null; usata_da?: string | null;
   /** falso = il giocatore non lo vede (lo riceve solo il Master) */
   visibile?: boolean;

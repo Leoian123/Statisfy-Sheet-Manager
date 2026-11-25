@@ -684,10 +684,14 @@ def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, ma
     assert r.status_code == 200, r.text
 
 
-def test_text_cost_of_an_ability_counts_only_catalog_resources():
-    from app.routers.scontri import text_mech
-    codici = {"HP": 1, "MP": 2, "SP": 3, "KI": 4}
-    costi = lambda testo: [(k["risorsa"], k["valore"]) for k in text_mech({"cost": testo}, codici)["costi"]]
-    assert costi("20 MP") == [("MP", 20)] and costi("5 ki + 10,5 PS") == [("KI", 5), ("SP", 10.5)]
-    assert costi("3 turni, 30 FEDE, 2 pm") == [("MP", 2)] and costi("") == []  # la Fede non è una risorsa
-    assert [k["risorsa"] for k in text_mech({"cost": "4 RAB"}, {**codici, "RAB": 9})["costi"]] == ["RAB"]
+def test_engine_finds_a_resource_by_reference_or_by_code():
+    """Passo 7c: una meccanica del catalogo indica la risorsa di un costo per riferimento (`voce:<id>`); i modelli e
+    le passive di talenti e titoli la scrivono ancora con il codice. Il motore la trova nello stesso punto in tutti e
+    due i modi, e nel registro scrive il codice."""
+    from app import engine as E
+    a = E.combatant("a", "Aldo", "alleati", 100, mp=50, risorse={"4": {"id": 4, "codice": "KI", "nome": "Ki", "colore": "", "campo": None, "att": 7, "max": 9, "regen": None}})
+    s = E.new_state([a], {"HP": 1, "MP": 2, "SP": 3, "KI": 4})
+    assert E.risorsa_att(s, a, "voce:2") == E.risorsa_att(s, a, "MP") == 50
+    assert E.risorsa_att(s, a, "voce:4") == E.risorsa_att(s, a, "ki") == 7
+    assert E.risorsa_att(s, a, "voce:99") == 0 and E.risorsa_di(s, a, "voce:99") is None
+    assert (E.nome_risorsa(s, a, "voce:4"), E.nome_risorsa(s, a, "voce:2"), E.nome_risorsa(s, a, "mp")) == ("KI", "MP", "MP")

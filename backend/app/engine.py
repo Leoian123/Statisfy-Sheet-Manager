@@ -27,6 +27,15 @@ turno), stat{precisione, evasione, critico, blocco, difesa, difesaMag, moltFis, 
 iniziativa}, arma[min,max], tipo, taglia, posizione, vivo, status[], cooldown{}, usi{}, contatori{}, storico[],
 azioni{principale, bonus, reazione}, mantenuti[], abilita[{nome, grado, efficacia, mech}], evocazione?{fonte, turni}.
 
+Abilità (passo 7c): un'abilità che viene dal catalogo porta `id` ("ist:<id dell'istanza>"), `istanza_id` e
+`abilita_id` (la definizione). **`id` è la chiave con cui il motore la indica ovunque**: ricariche, usi, contatori,
+storico, mantenuti, finestre in attesa, l'azione che la usa. Il nome serve solo al registro. Ciò che non è un'istanza
+(l'attacco base, l'attacco di un'evocazione, le passive di talenti e titoli finché non sono voci) non ha `id` e ha per
+chiave il suo nome dentro lo scontro: `kid`. Dentro una meccanica del catalogo ogni entità è un riferimento
+(`voce:<id>`): il motore non confronta mai nomi di abilità del catalogo, e nel registro scrive i nomi (`nome_status`,
+`nome_risorsa`, `nome_citata`). Il grado con cui un'abilità viene usata (paradigma, D10) arriva con l'azione, in
+`uso`: {grado, efficacia, note[]}, e resta con ciò che dura (finestra di reazione, canalizzazione, mantenuto).
+
 Tiri: ogni passo aleatorio ha una chiave ("colpo:<bers>", "danno:<percorso>:<bers>", …). Il valore arriva da
 `tiri` (dado fisico del tavolo), altrimenti da `rng` (tiro del server). In anteprima si risolve due volte su copie
 (tutti i tiri al minimo e al massimo, colpi sempre a segno, niente critici) per mostrare l'intervallo.
@@ -109,7 +118,9 @@ class Ctx:
         self.totals: dict[str, dict] = {}  # per anteprima: {bers: {danno, cura, scudo}}
         self.window: dict | None = None  # finestra di reazione in corso (reagisci)
         self.nascosto = False  # D53: ciò che si scrive ora nel registro riguarda uno status nascosto (solo Master)
-        self.abilita: str | None = None  # D55: l'abilità i cui effetti si stanno applicando (l'origine di uno status)
+        # D55: l'abilità i cui effetti si stanno applicando, cioè l'origine di uno status: {istanza, voce} per id
+        # (vuoti per ciò che non è un'istanza del catalogo). None = nessuna abilità
+        self.abilita: dict | None = None
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
@@ -259,6 +270,9 @@ def risorsa_di(s: dict, c: dict, codice: str) -> tuple[dict, str, str] | None:
     """L'unico punto in cui il motore trova la risorsa di un combattente indicata dal codice di una meccanica
     (costo o azione «risorsa»). Ritorna (dove sta, chiave del valore attuale, chiave del massimo); None se il
     combattente non la possiede. Il codice diventa un id con la tabella `codici_risorse` dello stato."""
+    vid = TD.voce_di(codice)
+    if vid is not None:  # un riferimento (meccaniche del catalogo): la tabella dello stato dice di quale codice è
+        codice = next((k for k, v in (s.get("codici_risorse") or {}).items() if v == vid), "")
     codice = str(codice or "").upper()
     campo = CAMPI_SISTEMA.get(codice)
     if campo:
@@ -311,9 +325,103 @@ def scadenze(c: dict, secondi: int) -> list[dict]:
 REAZIONI_TURNO = [rigenera, scadenze]
 
 
-def ability(c: dict, nome: str) -> dict | None:
-    key = nome.strip().lower()
-    return next((a for a in c.get("abilita") or [] if a.get("nome", "").strip().lower() == key), None)
+def kid(ab: dict) -> str:
+    """La chiave di un'abilità dentro lo scontro: il suo `id` se viene dal catalogo, altrimenti il nome (attacco base,
+    evocazioni, passive di talenti e titoli)."""
+    return str(ab["id"]) if ab.get("id") is not None else str(ab.get("nome") or "")
+
+
+def ability(c: dict, rif) -> dict | None:
+    """L'abilità del combattente con quella chiave (`kid`). Un'abilità del catalogo si trova solo con il suo id, mai
+    con il nome; ciò che non ha id si trova con il nome, senza badare alle maiuscole."""
+    rif = str(rif or "")
+    for a in c.get("abilita") or []:
+        if a.get("id") is not None and str(a["id"]) == rif:
+            return a
+    key = rif.strip().lower()
+    return next((a for a in c.get("abilita") or [] if a.get("id") is None and a.get("nome", "").strip().lower() == key),
+                None) if key else None
+
+
+def con_uso(ab: dict | None, uso: dict | None) -> dict | None:
+    """L'abilità con il grado scelto all'uso (paradigma, D10): `uso` = {grado, efficacia, note[]}. Senza, resta com'è."""
+    if ab is None or not uso:
+        return ab
+    return {**ab, **{k: uso[k] for k in ("grado", "efficacia") if uso.get(k) is not None}, "_uso": dict(uso)}
+
+
+def uso_di(ab: dict) -> dict | None:
+    """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro)."""
+    u = ab.get("_uso")
+    return {k: u[k] for k in ("grado", "efficacia") if u.get(k) is not None} if u else None
+
+
+ORIGINE_IGNOTA = {"istanza": None, "voce": None}
+
+
+def origine_di(ab: dict | None) -> dict:
+    """L'origine che uno status ricorda quando nasce dagli effetti di un'abilità (D55): l'istanza e la definizione,
+    per id. Vuote per ciò che non è un'istanza del catalogo."""
+    return {"istanza": (ab or {}).get("istanza_id"), "voce": (ab or {}).get("abilita_id")}
+
+
+def _tag(t) -> str:
+    return str(t or "").lstrip("#").strip().lower()
+
+
+def cita(rif, chiave: str, voce, etichette) -> bool:
+    """Ciò che una meccanica cita (`rif`: «dopo quale abilità», combo, fusione) è l'abilità con quella chiave e
+    quella definizione, o una delle sue etichette? Nel catalogo `rif` è `voce:<id>` (un'abilità, oppure una sfera
+    usata come etichetta) o `#etichetta`; fuori dal catalogo è il nome di sempre."""
+    r = str(rif or "").strip()
+    if not r:
+        return False
+    if r.startswith("#"):
+        return _tag(r) in etichette
+    vid = TD.voce_di(r)
+    if vid is not None:
+        return (voce is not None and vid == voce) or r.lower() in etichette
+    return r.lower() == str(chiave or "").lower() or _tag(r) in etichette
+
+
+def nome_status(s: dict, rif) -> str:
+    """Come si scrive nel registro lo status indicato da una meccanica (un riferimento o un nome)."""
+    tab = catalogo(s)
+    return ST.definizione(tab, ST.risolvi(tab, rif)).get("nome") or str(rif or "")
+
+
+def nome_risorsa(s: dict, c: dict, rif) -> str:
+    """Come si scrive nel registro la risorsa indicata da una meccanica (un riferimento o un codice): il suo codice."""
+    vid = TD.voce_di(rif)
+    if vid is None:
+        return str(rif or "").upper()
+    e = (c.get("risorse") or {}).get(str(vid))
+    if e:
+        return str(e.get("codice") or e.get("nome") or "risorsa")
+    return next((k for k, v in (s.get("codici_risorse") or {}).items() if v == vid), "risorsa")
+
+
+def nome_voce(ab: dict | None, rif) -> str:
+    """Come si scrive nel registro ciò che una meccanica indica per riferimento (la statistica modificata, la specie
+    evocata): il nome che chi ha preparato l'abilità ha letto dal catalogo (`citate`). Ciò che non è un riferimento
+    (una statistica di combattimento, il nome scritto in una meccanica fuori dal catalogo) si scrive com'è."""
+    r = str(rif or "")
+    return str(((ab or {}).get("citate") or {}).get(r) or r)
+
+
+def nome_citata(ab: dict | None, rif, c: dict | None = None) -> str:
+    """Come si scrive nel registro un'abilità citata da una meccanica: il nome che chi ha preparato l'abilità ha letto
+    dal catalogo (`citate`), o quello dell'abilità del combattente con quella definizione."""
+    r = str(rif or "")
+    nome = ((ab or {}).get("citate") or {}).get(r)
+    if nome:
+        return str(nome)
+    vid = TD.voce_di(r.lstrip("#"))
+    if vid is not None and c is not None:
+        a = next((x for x in c.get("abilita") or [] if x.get("abilita_id") == vid), None)
+        if a:
+            return str(a["nome"])
+    return r if vid is None else "un'abilità"
 
 
 def mech_of(a: dict) -> Mech:
@@ -324,9 +432,7 @@ def mech_of(a: dict) -> Mech:
 
 
 def tags(a: dict) -> set[str]:
-    m = mech_of(a)
-    out = {t.lstrip("#").lower() for t in m.etichette}
-    return out
+    return {_tag(t) for t in mech_of(a).etichette}
 
 
 def history(c: dict, ev: str, entro: int, rnow: int, ab: str = "") -> list[dict]:
@@ -336,7 +442,7 @@ def history(c: dict, ev: str, entro: int, rnow: int, ab: str = "") -> list[dict]
             continue
         if entro and rnow - num(h.get("r")) > entro:
             continue
-        if ab and h.get("ab", "").lower() != ab.lower() and ab.lstrip("#").lower() not in (h.get("tags") or []):
+        if ab and not cita(ab, h.get("ab", ""), h.get("voce"), h.get("tags") or []):
             continue
         out.append(h)
     return out
@@ -368,7 +474,7 @@ def cond_ok(ctx: Ctx, cond, src: dict, tgt: dict, ab: dict | None) -> bool:
     if t == "stack_min":
         return sum(x["stack"] for x in portati(ctx.s, who, cond.status)) >= cond.valore
     if t == "lanci_min":
-        return num((src.get("contatori") or {}).get(ab["nome"] if ab else "")) >= cond.valore
+        return num((src.get("contatori") or {}).get(kid(ab) if ab else "")) >= cond.valore
     if t == "storico":
         return len(history(who, cond.testo, cond.entro, ctx.s.get("round", 1))) >= max(1, cond.valore)
     if t == "invisibile":
@@ -386,7 +492,7 @@ def scale_pct(ctx: Ctx, scs, src: dict, tgt: dict, ab: dict | None) -> float:
         elif sc.da == "consumati":
             u = ctx.consumati
         elif sc.da == "lanci":
-            u = max(0.0, num((src.get("contatori") or {}).get(ab["nome"] if ab else "")) - 1)
+            u = max(0.0, num((src.get("contatori") or {}).get(kid(ab) if ab else "")) - 1)
         elif sc.da == "turni_mantenuto":
             u = ctx.turni_mantenuto
         elif sc.da == "hp_mancante_se":
@@ -678,7 +784,8 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     viene rimosso. `origine` = la voce del catalogo che l'ha causato, se c'è. `nascosto` = il giocatore non lo vede
     (D53): lo decide il Master quando lo applica; uno status che si somma a uno già addosso resta com'era quello.
     Uno status nuovo ricorda da dove viene (D55): `fonte` = chi l'ha causato e, se nasce dagli effetti di un'abilità,
-    `abilita` = il suo nome. Chi salva le istanze (app/status_istanze.py) ne ricava l'origine."""
+    `abilita` = {istanza, voce}, gli id dell'istanza e della definizione (vuoti se l'abilità non è del catalogo). Chi
+    salva le istanze (app/status_istanze.py) ne ricava l'origine."""
     if not tgt.get("vivo", True):
         return None
     secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
@@ -723,7 +830,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         if nascosto:
             st["nascosto"] = True
         if ctx.abilita:
-            st["abilita"] = ctx.abilita
+            st["abilita"] = dict(ctx.abilita)
         tgt["status"].append(st)
     ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
                    + (f" ({turni} turni)" if turni else "") + ".", None)
@@ -879,7 +986,7 @@ def run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, p
     abilità sono (D55), così uno status che nasce qui ricorda la sua origine."""
     prima = ctx.abilita
     if ab is not None and ab.get("nome"):
-        ctx.abilita = str(ab["nome"])
+        ctx.abilita = origine_di(ab)
     try:
         _run_effects(ctx, src, effs, chosen, ab, path, roll_hit, only_event, ev_target)
     finally:
@@ -895,7 +1002,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
         if eff.ritardo:
             ctx.s.setdefault("in_attesa", []).append({
                 "id": new_id(ctx.s, "b"), "tipo": "bomba", "fonte": src["id"], "turni": eff.ritardo,
-                "abilita": ab["nome"] if ab else "", "effetto": eff.model_dump(mode="json"),
+                "abilita": kid(ab) if ab else "", "nome": ab["nome"] if ab else "",
+                "origine": origine_di(ab) if ab else None, "effetto": eff.model_dump(mode="json"),
                 "bersagli": [t["id"] for t in pick_targets(ctx, src, eff, chosen, p)]})
             ctx.log(f"{ab['nome'] if ab else 'Effetto'}: scatterà tra {eff.ritardo} turni.", "azione")
             continue
@@ -952,23 +1060,29 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
     elif op == "status_rimuovi":
         gone = togli(s, tgt, a.status)
         if gone:
-            ctx.log_status(gone if all(x.get("nascosto") for x in gone) else [], f"{tgt['nome']}: {a.status} rimosso.", None)
+            ctx.log_status(gone if all(x.get("nascosto") for x in gone) else [],
+                           f"{tgt['nome']}: {nome_status(s, a.status)} rimosso.", None)
     elif op == "status_consuma":
         gone = togli(s, tgt, a.status)
         ctx.consumati = sum(x["stack"] for x in gone)
         if gone:
             ctx.log_status(gone if all(x.get("nascosto") for x in gone) else [],
-                           f"{abn} consuma {ctx.consumati} stack di {a.status} su {tgt['nome']}.", None)
+                           f"{abn} consuma {ctx.consumati} stack di {nome_status(s, a.status)} su {tgt['nome']}.", None)
     elif op == "stat_mod":
         pol = "buono" if a.valore >= 0 else "cattivo"
         base = di_base(s, "stat_mod")
+        # `a.stat` è una statistica di combattimento (vocabolario del motore) oppure il riferimento a una statistica
+        # del catalogo: il motore confronta quel riferimento, mai un nome. Il nome serve solo all'etichetta mostrata
         add_status(ctx, src, tgt, base, 1, a.turni, a.valore, a.stat, pol,
-                   etichetta=f"{ST.definizione(catalogo(s), base)['nome']}: {a.stat}")
+                   etichetta=f"{ST.definizione(catalogo(s), base)['nome']}: {nome_voce(ab, a.stat)}")
     elif op == "evoca":
         cid = new_id(s, "e")
+        evocato = nome_voce(ab, a.nome)
         dmg = (f.min, f.max if f.base == "intervallo" else f.min) if f else (0, 0)
         s["combattenti"][cid] = {
-            "id": cid, "nome": a.nome, "rif": f"evocazione:{cid}", "lato": src["lato"], "hp": a.hp, "hp_max": a.hp,
+            # la specie evocata è una voce del bestiario, per id (`specie_id`); il nome è ciò che si mostra
+            "id": cid, "nome": evocato, "specie_id": TD.voce_di(a.nome), "rif": f"evocazione:{cid}",
+            "lato": src["lato"], "hp": a.hp, "hp_max": a.hp,
             "mp": 0, "mp_max": 0, "sp": 0, "sp_max": 0, "vivo": True, "tipo": "evocazione", "taglia": "Normale",
             "stat": {"precisione": stat(src, "precisione"), "evasione": 10, "critico": 5, "blocco": 0, "difesa": 0,
                      "difesaMag": 0, "moltFis": 1, "moltMag": 1, "iniziativa": stat(src, "iniziativa")},
@@ -982,7 +1096,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         order.insert(at, cid)
         if at <= s.get("turno", 0):
             s["turno"] = s.get("turno", 0) + 1
-        ctx.log(f"{src['nome']} evoca {a.nome} ({fmt(a.hp)} HP" + (f", {a.turni} turni" if a.turni else "") + ").",
+        ctx.log(f"{src['nome']} evoca {evocato} ({fmt(a.hp)} HP" + (f", {a.turni} turni" if a.turni else "") + ").",
                 "azione")
     elif op == "sposta":
         if has(tgt, "immobilizzato"):
@@ -1035,16 +1149,16 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         if m == "dai":
             got = min(v, num(tb.get(tm)) - num(tb.get(ta)))
             tb[ta] = num(tb.get(ta)) + max(0.0, got)
-            ctx.log(f"{tgt['nome']} recupera {fmt(got)} {k.upper()}.", "cura")
+            ctx.log(f"{tgt['nome']} recupera {fmt(got)} {nome_risorsa(s, tgt, k)}.", "cura")
         else:
             got = min(v, num(tb.get(ta)))
             tb[ta] = num(tb.get(ta)) - got
-            ctx.log(f"{tgt['nome']} perde {fmt(got)} {k.upper()}.", "danno")
+            ctx.log(f"{tgt['nome']} perde {fmt(got)} {nome_risorsa(s, tgt, k)}.", "danno")
             if m == "ruba":
                 sb, sa, sm = risorsa_di(ctx.s, src, k) or ({}, "att", "max")
                 g2 = min(got, num(sb.get(sm)) - num(sb.get(sa)))
                 sb[sa] = num(sb.get(sa)) + max(0.0, g2)
-                ctx.log(f"{src['nome']} ruba {fmt(g2)} {k.upper()}.", "cura")
+                ctx.log(f"{src['nome']} ruba {fmt(g2)} {nome_risorsa(s, tgt, k)}.", "cura")
             if tb is tgt and ta == "hp":
                 check_death(ctx, src, tgt, got)
     elif op == "ruba_buff":
@@ -1055,7 +1169,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             buff["fonte"] = src["id"]
             buff.pop("abilita", None)  # per chi lo ruba l'origine è l'abilità con cui lo ha rubato (D55)
             if ctx.abilita:
-                buff["abilita"] = ctx.abilita
+                buff["abilita"] = dict(ctx.abilita)
             src.setdefault("status", []).append(buff)
             ctx.log_status([buff], f"{src['nome']} ruba {buff['nome']} a {tgt['nome']}.", None)
     elif op == "cd_mod":
@@ -1147,7 +1261,7 @@ def listeners(c: dict) -> list[tuple[dict, Any]]:
     out = []
     for ab in c.get("abilita") or []:
         m = mech_of(ab)
-        if m.tipo == "passiva" or ab["nome"] in active:
+        if m.tipo == "passiva" or kid(ab) in active:
             out.append((ab, m))
     return out
 
@@ -1167,7 +1281,7 @@ def drain(ctx: Ctx):
             effs = [e for e in m.effetti if e.trigger.evento == ev]
             if not effs:
                 continue
-            fk = (owner_id, ab["nome"], ev)
+            fk = (owner_id, kid(ab), ev)
             if fk in ctx.fired:
                 continue
             ctx.fired.add(fk)
@@ -1191,9 +1305,14 @@ def enemy_acted(ctx: Ctx, actor: dict, kind: str):
         if not owner:
             continue
         ctx.s["in_attesa"].remove(w)
-        ctx.log(f"Trappola {w.get('abilita', '')} di {owner['nome']} scatta su {actor['nome']}!", "trigger")
+        ctx.log(f"Trappola {w.get('nome') or w.get('abilita', '')} di {owner['nome']} scatta su {actor['nome']}!", "trigger")
         e = Mech.model_validate({"effetti": [w["effetto"]]}).effetti[0]
-        run_effects(ctx, owner, [e], [actor["id"]], None, f"trap.{w['id']}", False, only_event=None, ev_target=actor)
+        prima = ctx.abilita
+        ctx.abilita = w.get("origine") or (dict(ORIGINE_IGNOTA) if w.get("abilita") else None)  # D55
+        try:
+            run_effects(ctx, owner, [e], [actor["id"]], None, f"trap.{w['id']}", False, only_event=None, ev_target=actor)
+        finally:
+            ctx.abilita = prima
 
 
 # ---------- Azioni ----------
@@ -1241,24 +1360,24 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
             return f"Non è il turno di {c['nome']}."
         elif m.timing == "reazione":
             return f"{ab['nome']} si usa solo come reazione."
-    cd = int((c.get("cooldown") or {}).get(ab["nome"], 0))
+    cd = int((c.get("cooldown") or {}).get(kid(ab), 0))
     if cd > 0:
         return f"{ab['nome']} è in ricarica ({cd} turni)."
-    if (c.get("ricarica_reale") or {}).get(ab["nome"]):
-        return f"{ab['nome']} è in ricarica fino a {c['ricarica_reale'][ab['nome']]}."
-    if m.usi and int((c.get("usi") or {}).get(ab["nome"], 0)) >= m.usi.n:
+    if (c.get("ricarica_reale") or {}).get(kid(ab)):
+        return f"{ab['nome']} è in ricarica fino a {c['ricarica_reale'][kid(ab)]}."
+    if m.usi and int((c.get("usi") or {}).get(kid(ab), 0)) >= m.usi.n:
         return f"{ab['nome']}: usi esauriti ({m.usi.n} per {m.usi.per})."
     for need in m.fusione:
-        if not ability(c, need):
-            return f"{ab['nome']} è una fusione: serve conoscere {need}."
+        if not any(cita(need, kid(x), x.get("abilita_id"), ()) for x in c.get("abilita") or []):
+            return f"{ab['nome']} è una fusione: serve conoscere {nome_citata(ab, need, c)}."
     for k in m.costi:
         if k.per != "lancio":
             continue
         if k.risorsa not in ("stack", "cariche") and risorsa_att(s, c, k.risorsa) < k.valore:
-            return f"{k.risorsa} insufficienti per {ab['nome']}: servono {fmt(k.valore)}."
+            return f"{nome_risorsa(s, c, k.risorsa)} insufficienti per {ab['nome']}: servono {fmt(k.valore)}."
         if k.risorsa == "stack" and sum(x["stack"] for x in portati(s, c, k.status)) < k.valore:
-            return f"Servono {fmt(k.valore)} stack di {k.status}."
-        if k.risorsa == "cariche" and num((c.get("cariche") or {}).get(ab["nome"], k.valore)) <= 0:
+            return f"Servono {fmt(k.valore)} stack di {nome_status(s, k.status)}."
+        if k.risorsa == "cariche" and num((c.get("cariche") or {}).get(kid(ab), k.valore)) <= 0:
             return f"{ab['nome']}: cariche esaurite."
     if not force:
         slot = "reazione" if reaction else m.azione
@@ -1284,15 +1403,15 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
             c["status"] = [x for x in c.get("status") or [] if x["stack"] > 0]
         elif k.risorsa == "cariche":
             ch = c.setdefault("cariche", {})
-            ch[ab["nome"]] = num(ch.get(ab["nome"], k.valore)) - 1
+            ch[kid(ab)] = num(ch.get(kid(ab), k.valore)) - 1
     if m.cooldown.valore:
         if m.cooldown.unita == "turni":
-            c.setdefault("cooldown", {})[ab["nome"]] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
+            c.setdefault("cooldown", {})[kid(ab)] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
         else:
-            c.setdefault("ricarica_reale", {})[ab["nome"]] = f"{m.cooldown.valore} {m.cooldown.unita}"
+            c.setdefault("ricarica_reale", {})[kid(ab)] = f"{m.cooldown.valore} {m.cooldown.unita}"
     if m.usi:
-        c.setdefault("usi", {})[ab["nome"]] = int(c["usi"].get(ab["nome"], 0)) + 1
-    c.setdefault("contatori", {})[ab["nome"]] = int(c["contatori"].get(ab["nome"], 0)) + 1
+        c.setdefault("usi", {})[kid(ab)] = int(c["usi"].get(kid(ab), 0)) + 1
+    c.setdefault("contatori", {})[kid(ab)] = int(c["contatori"].get(kid(ab), 0)) + 1
     if not force:
         slot = "reazione" if reaction else m.azione
         if slot != "libera":
@@ -1321,10 +1440,10 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     ab = {**ab, "_m": m}
     hidden = list(statuses(actor, "si_rompe_agisce"))
     bonus_lv = 0
-    my_tags = {t.lstrip("#").lower() for t in m.etichette}
+    my_tags = {_tag(t) for t in m.etichette}
     for other in actor.get("abilita") or []:
         for r in mech_of(other).rider:
-            if r.etichetta.lstrip("#").lower() in my_tags and r.grado:
+            if _tag(r.etichetta) in my_tags and r.grado:
                 bonus_lv += r.grado
     if bonus_lv:
         ab["efficacia"] = num(ab.get("efficacia") or ab.get("grado") or 1) + bonus_lv
@@ -1332,12 +1451,15 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     ctx.log(f"{actor['nome']} usa {ab['nome']}" + (
         " su " + ", ".join(s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]) if chosen else "") + ".",
         "azione")
-    remember(s, actor, "lancio", ab=ab["nome"], bersagli=list(chosen), tags=sorted(my_tags))
-    if m.rischio and ctx.check(f"rischio:{ab['nome']}", f"Contraccolpo ({fmt(m.rischio)}%)", m.rischio, want=False):
+    for nota in (ab.get("_uso") or {}).get("note") or []:  # il paradigma scelto e l'overcast (D10, D30)
+        ctx.log(str(nota), "avviso")
+    remember(s, actor, "lancio", ab=kid(ab), voce=ab.get("abilita_id"), bersagli=list(chosen), tags=sorted(my_tags))
+    if m.rischio and ctx.check(f"rischio:{kid(ab)}", f"Contraccolpo ({fmt(m.rischio)}%)", m.rischio, want=False):
         ctx.log(f"Contraccolpo! {ab['nome']} sfugge al controllo di {actor['nome']}: decide il Master.", "avviso")
     if m.durata.tipo == "canalizzato":
         s.setdefault("in_attesa", []).append({
-            "id": new_id(s, "c"), "tipo": "canalizzazione", "fonte": actor["id"], "abilita": ab["nome"],
+            "id": new_id(s, "c"), "tipo": "canalizzazione", "fonte": actor["id"], "abilita": kid(ab), "nome": ab["nome"],
+            "uso": uso_di(ab),
             "turni": m.durata.turni, "bersagli": list(chosen), "interrompibile": m.durata.interrompibile})
         ctx.log(f"{actor['nome']} canalizza {ab['nome']} ({m.durata.turni} turni).", "azione")
         reveal(ctx, actor, hidden)
@@ -1347,18 +1469,20 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     for e in trap_effs:
         s.setdefault("in_attesa", []).append({
             "id": new_id(s, "t"), "tipo": "trappola", "fonte": actor["id"], "lato": actor["lato"],
-            "abilita": ab["nome"], "su": e.trigger.abilita, "effetto": e.model_dump(mode="json")})
+            "abilita": kid(ab), "nome": ab["nome"], "origine": origine_di(ab), "su": e.trigger.abilita,
+            "effetto": e.model_dump(mode="json")})
         ctx.log(f"{actor['nome']} piazza {ab['nome']}.", "azione")
     if m.durata.tipo in ("mantenuto", "turni"):
         actor.setdefault("mantenuti", [])
-        actor["mantenuti"] = [x for x in actor["mantenuti"] if x["abilita"] != ab["nome"]]
-        actor["mantenuti"].append({"abilita": ab["nome"], "turni": 0, "bersagli": list(chosen),
+        actor["mantenuti"] = [x for x in actor["mantenuti"] if x["abilita"] != kid(ab)]
+        actor["mantenuti"].append({"abilita": kid(ab), "nome": ab["nome"], "uso": uso_di(ab), "turni": 0,
+                                   "bersagli": list(chosen),
                                    "resta": m.durata.turni if m.durata.tipo == "turni" else 0})
     run_effects(ctx, actor, effs, chosen, ab, "a", m.tiro_colpire and not reaction)
     # Interazioni: combo con un'abilità usata poco prima
     for it in m.interazioni:
         prev = [h for h in history(actor, "lancio", it.entro_turni, s.get("round", 1), it.dopo)
-                if h.get("ab") != ab["nome"]]
+                if h.get("ab") != kid(ab)]
         if not prev:
             continue
         if it.consuma_status:
@@ -1368,23 +1492,22 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
             for t in targets:
                 gone = togli(s, t, it.consuma_status)
                 ctx.consumati = sum(x["stack"] for x in gone)
-        ctx.log(f"Combo: {ab['nome']} dopo {it.dopo}.", "trigger")
+        ctx.log(f"Combo: {ab['nome']} dopo {nome_citata(ab, it.dopo, actor)}.", "trigger")
         run_effects(ctx, actor, [it.effetto], chosen, ab, "combo", False, only_event=None)
     # Rider: effetti agganciati alle etichette
     for other in actor.get("abilita") or []:
-        if other["nome"] == ab["nome"]:
+        if kid(other) == kid(ab):
             continue
         for r in mech_of(other).rider:
-            if r.effetto and r.etichetta.lstrip("#").lower() in my_tags:
+            if r.effetto and _tag(r.etichetta) in my_tags:
                 ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
-                run_effects(ctx, actor, [r.effetto], chosen, {**other, "_m": mech_of(other)}, "rider." + other["nome"],
+                run_effects(ctx, actor, [r.effetto], chosen, {**other, "_m": mech_of(other)}, "rider." + kid(other),
                             False, only_event=None)
     # Abilità che ascoltano un lancio specifico
     for o_ab, om in listeners(actor):
         for e in om.effetti:
-            if e.trigger.evento == "dopo_abilita" and o_ab["nome"] != ab["nome"] and (
-                    e.trigger.abilita.lower() == ab["nome"].lower()
-                    or e.trigger.abilita.lstrip("#").lower() in my_tags):
+            if e.trigger.evento == "dopo_abilita" and kid(o_ab) != kid(ab) \
+                    and cita(e.trigger.abilita, kid(ab), ab.get("abilita_id"), my_tags):
                 ctx.log(f"{o_ab['nome']} si attiva dopo {ab['nome']}.", "trigger")
                 run_effects(ctx, actor, [e], chosen, {**o_ab, "_m": om}, "dopo", False, only_event=None)
     kind = "lancio" if m.tipo in ("incantesimo", "miracolo") else "attacco"
@@ -1406,19 +1529,22 @@ def reaction_candidates(s: dict, actor: dict, targets: list[str], kind: str = ""
                 continue
             if m.timing in ("reazione", "entrambi") and m.tipo != "passiva" \
                     and can_use(s, c, ab, m, True, False) is None:
-                out.append({"id": c["id"], "nome": c["nome"], "abilita": ab["nome"], "bersaglio": c["id"] in targets})
+                out.append({"id": c["id"], "nome": c["nome"], "abilita": kid(ab), "nome_abilita": ab["nome"],
+                            "bersaglio": c["id"] in targets})
     return out
 
 
 def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict | None = None,
         mode: str = "real", reactions: bool = True) -> dict:
-    """Usa un'abilità. azione = {attore, abilita, bersagli[], forza?}. Modifica `state` e restituisce
-    {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
+    """Usa un'abilità. azione = {attore, abilita (la chiave: `kid`), bersagli[], forza?, uso?}. `uso` = il grado
+    scelto all'uso, già verificato da chi chiama (app/uso.py): {grado, efficacia, note[]}. Modifica `state` e
+    restituisce {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
     ctx = Ctx(state, tiri, rng, mode)
     actor = C(state, str(azione.get("attore") or ""))
     ab = ability(actor, str(azione.get("abilita") or ""))
     if not ab:
-        raise EngineError(f"{actor['nome']} non conosce «{azione.get('abilita')}».")
+        raise EngineError(f"{actor['nome']} non ha questa abilità: si usano solo le abilità del catalogo che conosce.")
+    ab = con_uso(ab, azione.get("uso"))
     m = mech_of(ab)
     force = bool(azione.get("forza"))
     chosen = [str(x) for x in azione.get("bersagli") or []][:20]
@@ -1430,7 +1556,8 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
     if reactions and mode == "real":
         cands = reaction_candidates(state, actor, chosen, m.tipo)
         if cands:
-            w = {"id": new_id(state, "r"), "tipo": "reazione", "attore": actor["id"], "abilita": ab["nome"],
+            w = {"id": new_id(state, "r"), "tipo": "reazione", "attore": actor["id"], "abilita": kid(ab),
+                 "nome": ab["nome"], "uso": ab.get("_uso"),
                  "bersagli": chosen, "candidati": cands, "tiri": dict(tiri or {})}
             state.setdefault("in_attesa", []).append(w)
             ctx.log(f"{actor['nome']} sta per usare {ab['nome']}: finestra di reazione.", "avviso")
@@ -1454,7 +1581,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
     ctx.window = w
     if reazione:
         r = C(state, str(reazione.get("attore") or ""))
-        rab = ability(r, str(reazione.get("abilita") or ""))
+        rab = con_uso(ability(r, str(reazione.get("abilita") or "")), reazione.get("uso"))
         if not rab:
             raise EngineError("Abilità di reazione sconosciuta.")
         rm = mech_of(rab)
@@ -1465,15 +1592,15 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         pay(ctx, r, rab, rm, True, False)
         targets = [str(x) for x in reazione.get("bersagli") or []] or [w["attore"]]
         ctx.log(f"{r['nome']} reagisce con {rab['nome']}.", "azione")
-        remember(state, r, "lancio", ab=rab["nome"], bersagli=targets)
+        remember(state, r, "lancio", ab=kid(rab), voce=rab.get("abilita_id"), bersagli=targets)
         run_effects(ctx, r, rm.effetti, targets, {**rab, "_m": rm}, "rea", False, only_event=None)
         drain(ctx)
         reveal(ctx, r, hidden_r)
     actor = state["combattenti"].get(w["attore"])
-    if w.get("interrotta") or not actor or not actor.get("vivo", True):
-        ctx.log(f"{w['abilita']} viene annullato.", "azione")
+    ab = con_uso(ability(actor, w["abilita"]), w.get("uso")) if actor else None
+    if w.get("interrotta") or not actor or not actor.get("vivo", True) or ab is None:
+        ctx.log(f"{w.get('nome') or w['abilita']} viene annullato.", "azione")
     else:
-        ab = ability(actor, w["abilita"])
         chosen = list(w["bersagli"])
         if w.get("reindirizza"):
             chosen = [w["reindirizza"]]
@@ -1502,11 +1629,12 @@ def preview(state: dict, azione: dict) -> dict:
 def toggle_off(state: dict, attore: str, abilita: str) -> dict:
     c = C(state, attore)
     before = len(c.get("mantenuti") or [])
-    c["mantenuti"] = [x for x in c.get("mantenuti") or [] if x["abilita"].lower() != abilita.lower()]
+    via = [x for x in c.get("mantenuti") or [] if str(x["abilita"]).lower() == str(abilita).lower()]
+    c["mantenuti"] = [x for x in c.get("mantenuti") or [] if str(x["abilita"]).lower() != str(abilita).lower()]
     if len(c["mantenuti"]) == before:
-        raise EngineError(f"{c['nome']} non sta mantenendo {abilita}.")
+        raise EngineError(f"{c['nome']} non sta mantenendo questa abilità.")
     ctx = Ctx(state, None, None)
-    ctx.log(f"{c['nome']} smette di mantenere {abilita}.", "azione")
+    ctx.log(f"{c['nome']} smette di mantenere {via[0].get('nome') or via[0]['abilita']}.", "azione")
     return {"esito": "ok"}
 
 
@@ -1556,7 +1684,7 @@ def start_turn(ctx: Ctx, c: dict):
         return
     # Mantenuti: costo a turno ed effetti a inizio turno
     for mt in list(c.get("mantenuti") or []):
-        ab = ability(c, mt["abilita"])
+        ab = con_uso(ability(c, mt["abilita"]), mt.get("uso"))
         if not ab:
             continue
         m = mech_of(ab)
@@ -1575,16 +1703,16 @@ def start_turn(ctx: Ctx, c: dict):
         ctx.turni_mantenuto = mt["turni"]
         effs = [e for e in m.effetti if e.trigger.evento == "inizio_turno" and e.trigger.chi == "se"]
         if effs:
-            run_effects(ctx, c, effs, mt.get("bersagli") or [], {**ab, "_m": m}, f"mt.{ab['nome']}", False,
+            run_effects(ctx, c, effs, mt.get("bersagli") or [], {**ab, "_m": m}, f"mt.{kid(ab)}", False,
                         only_event=None)
         ctx.turni_mantenuto = 0
     for x in list(enemies_of(s, c)):  # effetti mantenuti dai nemici con «inizio turno del bersaglio»
         for mt in x.get("mantenuti") or []:
-            ab = ability(x, mt["abilita"])
+            ab = con_uso(ability(x, mt["abilita"]), mt.get("uso"))
             if ab and c["id"] in (mt.get("bersagli") or []):
                 effs = [e for e in mech_of(ab).effetti if e.trigger.evento == "inizio_turno" and e.trigger.chi == "bersaglio"]
                 if effs:
-                    run_effects(ctx, x, effs, [c["id"]], {**ab, "_m": mech_of(ab)}, f"mtb.{ab['nome']}", False,
+                    run_effects(ctx, x, effs, [c["id"]], {**ab, "_m": mech_of(ab)}, f"mtb.{kid(ab)}", False,
                                 only_event=None, ev_target=c)
     # Canalizzazioni e bombe di questo combattente
     for w in list(s.get("in_attesa") or []):
@@ -1592,28 +1720,29 @@ def start_turn(ctx: Ctx, c: dict):
             continue
         if w.get("annullata"):
             s["in_attesa"].remove(w)
-            ctx.log(f"{w.get('abilita')} di {c['nome']} è stato interrotto.", "azione")
+            ctx.log(f"{w.get('nome') or w.get('abilita')} di {c['nome']} è stato interrotto.", "azione")
             continue
         w["turni"] = int(w["turni"]) - 1
         if w["turni"] > 0:
             continue
         s["in_attesa"].remove(w)
         if w["tipo"] == "canalizzazione":
-            ab = ability(c, w["abilita"])
+            ab = con_uso(ability(c, w["abilita"]), w.get("uso"))
             if ab:
                 ctx.log(f"{c['nome']} completa {ab['nome']}.", "azione")
                 run_effects(ctx, c, mech_of(ab).effetti, w.get("bersagli") or [], {**ab, "_m": mech_of(ab)}, "can",
                             True)
         else:
             e = Mech.model_validate({"effetti": [w["effetto"]]}).effetti[0].model_copy(update={"ritardo": 0})
-            ctx.log(f"{w.get('abilita') or 'Bomba'} esplode!", "trigger")
-            ctx.abilita = w.get("abilita") or None  # l'effetto ritardato è ancora di quell'abilità (D55)
+            ctx.log(f"{w.get('nome') or w.get('abilita') or 'Bomba'} esplode!", "trigger")
+            # l'effetto ritardato è ancora di quell'abilità (D55)
+            ctx.abilita = w.get("origine") or (dict(ORIGINE_IGNOTA) if w.get("abilita") else None)
             run_effects(ctx, c, [e], w.get("bersagli") or [], None, f"bomba.{w['id']}", False, only_event=None)
             ctx.abilita = None
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "inizio_turno" and m.tipo == "passiva"]
         if effs:
-            run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"pas.{ab['nome']}", False, only_event=None)
+            run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"pas.{kid(ab)}", False, only_event=None)
     drain(ctx)
 
 
@@ -1622,7 +1751,7 @@ def end_turn_of(ctx: Ctx, c: dict):
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
         if effs:
-            run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{ab['nome']}", False, only_event=None)
+            run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{kid(ab)}", False, only_event=None)
     gone: list[dict] = []
     for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
         gone += reazione(c, TURNO_SECONDI)
@@ -1637,7 +1766,7 @@ def end_turn_of(ctx: Ctx, c: dict):
             mt["resta"] = int(mt["resta"]) - 1
             if mt["resta"] <= 0:
                 c["mantenuti"].remove(mt)
-                ctx.log(f"{mt['abilita']} di {c['nome']} termina.", "azione")
+                ctx.log(f"{mt.get('nome') or mt['abilita']} di {c['nome']} termina.", "azione")
     ev = c.get("evocazione")
     if ev and ev.get("turni"):
         ev["turni"] = int(ev["turni"]) - 1
@@ -1714,7 +1843,7 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
             m = mech_of(ab)
             if m.tipo == "passiva":
                 run_effects(ctx, c, [e for e in m.effetti if e.trigger.evento == "passivo"], [], {**ab, "_m": m},
-                            f"pas0.{ab['nome']}", False, only_event=None)
+                            f"pas0.{kid(ab)}", False, only_event=None)
     state["ordine"] = [c["id"] for c in sorted(state["combattenti"].values(),
                                                key=lambda x: (-x["iniziativa"], x["lato"] != "alleati", x["nome"]))]
     state["turno"] = 0
@@ -1802,11 +1931,17 @@ def public(state: dict, master: bool = False) -> dict:
         for ab in c.get("abilita") or []:
             m = mech_of(ab)
             first = m.effetti[0].bersaglio.model_dump() if m.effetti else None
-            out.append({"nome": ab["nome"], "grado": ab.get("grado"), "tipo": m.tipo, "timing": m.timing,
-                        "azione": m.azione, "durata": m.durata.tipo, "etichette": m.etichette,
-                        "costi": [k.model_dump() for k in m.costi], "cd": m.cooldown.model_dump(),
+            # `id` è la chiave con cui il client indica l'abilità; etichette e costi si mostrano con i nomi che
+            # chi ha preparato l'abilità ha letto dal catalogo (`mostra`), mai con i riferimenti
+            mostra = ab.get("mostra") or {}
+            out.append({"id": kid(ab), "istanza_id": ab.get("istanza_id"), "abilita_id": ab.get("abilita_id"),
+                        "nome": ab["nome"], "grado": ab.get("grado"), "tipo": m.tipo, "timing": m.timing,
+                        "azione": m.azione, "durata": m.durata.tipo, "etichette": mostra.get("etichette", m.etichette),
+                        "costi": mostra.get("costi", [k.model_dump() for k in m.costi]), "cd": m.cooldown.model_dump(),
                         "bersaglio": first, "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
-                        "testo": bool(ab.get("testo"))})
+                        "testo": bool(ab.get("testo")),
+                        **({"paradigma": ab["paradigma"], "livello_lancio": ab.get("livello_lancio")}
+                           if ab.get("paradigma") else {})})
         c["abilita"] = out
     return s
 
@@ -1826,7 +1961,7 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
             m = mech_of(ab)
             if m.tipo == "passiva":
                 run_effects(ctx, c, [e for e in m.effetti if e.trigger.evento == "passivo"], [], {**ab, "_m": m},
-                            f"pas0.{ab['nome']}", False, only_event=None)
+                            f"pas0.{kid(ab)}", False, only_event=None)
     order = [x for x in state.get("ordine") or [] if x in state["combattenti"]] + [c["id"] for c in new]
     order.sort(key=lambda i: (-state["combattenti"][i].get("iniziativa", 0), state["combattenti"][i]["lato"] != "alleati",
                               state["combattenti"][i]["nome"]))

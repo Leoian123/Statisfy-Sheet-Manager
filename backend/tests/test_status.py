@@ -18,9 +18,9 @@ from app import catalogo, config, decisioni, engine as E, mech as MECH, status, 
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import pre_alembic, status_seed
+from conftest import chiave, pre_alembic, status_seed
 from migrations.runner import _config, prepara, verifica
-from test_scontri import give, start
+from test_scontri import give, old, start
 
 TABELLE = ("status", "status_combinazione")
 T = "/api/tickets"
@@ -441,19 +441,21 @@ def test_engine_reads_flags_and_category_never_names(client):
 
 
 def test_public_state_hides_the_catalog_and_instances_carry_the_id(client, master):
-    give(client, master, 1, "Tossina", applica("Veleno", valore=5, turni=3))
+    tossina = give(client, master, 1, "Tossina", applica("Veleno", valore=5, turni=3))
     sc = start(client, master)
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={
-        "version": sc["version"], "attore": "p1", "abilita": "Tossina", "bersagli": ["n1"], "forza": True}, headers=master)
+        "version": sc["version"], "attore": "p1", "abilita": tossina, "bersagli": ["n1"], "forza": True}, headers=master)
     assert r.status_code == 200, r.text
     st = r.json()["state"]
+    usata = next(a for a in st["combattenti"]["p1"]["abilita"] if a["id"] == tossina)
     assert "catalogo_status" not in st and "combinazioni" not in st
     istanza = st["combattenti"]["n1"]["status"][0].pop("istanza")  # passo 6b: l'id della riga salvata sul portatore
     assert isinstance(istanza, int)
     assert st["combattenti"]["n1"]["status"] == [{
         "nome": "Veleno", "polarita": "cattivo", "stack": 1, "turni": 3, "valore": 5, "stat": "Veleno", "fonte": "p1",
         "mod": {"tick_danno": True}, "dispellabile": True, "negativo": False, "status_id": sid("Veleno"),
-        "durata_s": 18, "abilita": "Tossina"}]  # D55: lo status ricorda l'abilità da cui nasce
+        # D55: lo status ricorda l'abilità da cui nasce, per id (l'istanza e la sua definizione), mai per nome
+        "durata_s": 18, "abilita": {"istanza": usata["istanza_id"], "voce": usata["abilita_id"]}}]
 
 
 # ---------------------------------------------------------------- D4: niente status liberi
@@ -464,11 +466,15 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
     la Forgia, che è un editor, lo rifiuta: lì uno status si sceglie dal catalogo (scelta tecnica 300)."""
     with SessionLocal() as db:
         prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status"))
+    unto = M(EFF("status_applica", status="Unto", turni=2, polarita="cattivo"), mp=0, tiro_colpire=False)
     with caplog.at_level(logging.WARNING, logger="statisfy.status"):
-        give(client, master, 1, "Morso", applica("veleno", valore=7, turni=2))
-        give(client, master, 1, "Secchiata", M(EFF("status_applica", status="Unto", turni=2, polarita="cattivo"),
-                                               mp=0, tiro_colpire=False))
+        old(client, master, 1, "Morso", applica("veleno", valore=7, turni=2))
+        old(client, master, 1, "Secchiata", unto)
     assert "Unto" in caplog.text and "veleno" not in caplog.text  # annotato solo ciò che non è nel catalogo
+    # le abilità che si usano sono del catalogo (passo 7c): lì «veleno» è il Veleno, e «Unto» è rifiutato
+    give(client, master, 1, "Morso", applica("veleno", valore=7, turni=2))
+    r = client.post("/api/abilita", json={"tipo": "incantesimo", "nome": "Secchiata", "mech": unto}, headers=master)
+    assert r.status_code == 422 and "«Unto» non è uno status del catalogo" in r.json()["detail"]
     spell = {"name": "Pioggia", "effect": "Bagna tutti.", "origin": "grimorio",
              "spheres": [{"s": "Aqua", "role": "forma", "trav": False}], "combo": False, "level": 1, "meta": [],
              "env": {"zone": "", "ley": 0, "anti": False}, "risk": {}, "cost": None, "cd": None, "charId": 1,
@@ -480,17 +486,18 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
     spell["mech"] = M(EFF("status_applica", status="bagnato", turni=2), mp=0)  # scelto dal catalogo: passa
     assert client.post("/api/forge/entries", json={"kind": "spells", "draft": spell}, headers=master).status_code == 201
     sc = start(client, master)
-    for ab in ("Morso", "Secchiata"):
-        r = client.post(f"/api/scontri/{sc['id']}/azione", json={
-            "version": sc["version"], "attore": "p1", "abilita": ab, "bersagli": ["n1"], "forza": True}, headers=master)
-        assert r.status_code == 200, r.text
-        sc = r.json()
-    veleno, bagnato = sc["state"]["combattenti"]["n1"]["status"]
+    # la «Secchiata» scritta sulla scheda non si usa (D59): l'etichetta «Unto» non arriva più addosso a nessuno
+    r = client.post(f"/api/scontri/{sc['id']}/azione", json={
+        "version": sc["version"], "attore": "p1", "abilita": "Secchiata", "bersagli": ["n1"], "forza": True}, headers=master)
+    assert r.status_code == 422
+    r = client.post(f"/api/scontri/{sc['id']}/azione", json={
+        "version": sc["version"], "attore": "p1", "abilita": chiave(client, "p1", "Morso"), "bersagli": ["n1"], "forza": True}, headers=master)
+    assert r.status_code == 200, r.text
+    sc = r.json()
+    [veleno] = sc["state"]["combattenti"]["n1"]["status"]
     # «veleno» è il Veleno del catalogo: stesso id, stesso nome, stessa meccanica
     assert (veleno["nome"], veleno["status_id"], veleno["mod"], veleno["stat"]) \
         == ("Veleno", sid("Veleno"), {"tick_danno": True}, "Veleno")
-    # «Unto» non è nel catalogo: un'etichetta senza meccanica e senza id, come prima
-    assert (bagnato["nome"], bagnato["status_id"], bagnato["mod"], bagnato["polarita"]) == ("Unto", None, {}, "cattivo")
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
         assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
@@ -530,7 +537,7 @@ def regola(client, master, a, b, risultato, atteso=201):
 
 def azione(client, master, sc, abilita, bersaglio="n1"):
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={
-        "version": sc["version"], "attore": "p1", "abilita": abilita, "bersagli": [bersaglio], "forza": True}, headers=master)
+        "version": sc["version"], "attore": "p1", "abilita": chiave(client, "p1", abilita), "bersagli": [bersaglio], "forza": True}, headers=master)
     assert r.status_code == 200, r.text
     return r.json()
 

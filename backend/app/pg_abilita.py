@@ -23,10 +23,16 @@ Invarianti verificati qui, ciascuno con un test (tests/test_passo7b.py):
   (D2, D11). Nascendo chiude il ciclo: i cicli chiusi crescono di uno e l'abilità riparte dal grado I, come oggi;
 - la variante di un miracolo la concede solo un Master (D1: è il dio a donarla).
 
+**Le tre letture del grado (D10, SCHEMA §4.7b; passo 7c)** sono tre funzioni separate, senza scorciatoie:
+`grado_complessivo(radice)`, `grado_nodo(istanza)`, `padroneggiato(istanza)`. Nessuna concede o vieta qualcosa da
+sola: le usano le regole solo dove D10 lo dice (la padronanza per combinare nodi e per chiudere un ciclo).
+
+Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e dal passo 7d gli
+esecutori delle richieste `evoluzione`, `variante`, `specializzazione` e `miracolo` (stesse funzioni, con `ticket_id`).
 Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e gli esecutori delle
 richieste `evoluzione`, `variante`, `specializzazione` e `miracolo` (app/richieste_abilita.py: stesse funzioni, con
 `ticket_id`). Qui si calcola anche la potenza di un miracolo per chi lo conosce (`potenza_di`, D16 e D27).
-L'uso delle abilità (paradigma, storico, le tre letture del grado) arriva con il passo 7c.
+L'uso delle abilità (paradigma, storico, overcast) è in app/uso.py.
 """
 from __future__ import annotations
 
@@ -231,6 +237,9 @@ def di(db: Session, p: Portatore) -> list[dict]:
       nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
       una sfera), deriva_da_id — tutti letti dalla definizione, mai salvati sull'istanza;
       x (il grado che chiude il ciclo), grado, pct, cicli_chiusi, usi, acquisita_at;
+      padroneggiata (D10: il nodo è al grado X), radice_id (la radice del suo albero), complessivo (solo sulle radici:
+      il grado complessivo dell'albero, D10), sfere_ids e dio_id (le sfere e il dio della definizione, per id),
+      livello_lancio, efficacia (dalla definizione);
       potenza (solo i miracoli con i due numeri definiti: {a, b, fede, valore} — la potenza `a + b × Fede` con la Fede
       **di questo portatore**, letta dal flag `fede`; è ciò che il motore usa per gli effetti con base `potenza`);
       puo_evolvere (solo le skill: ha un ciclo chiuso, o lo sta chiudendo, senza ancora il suo ramo; D2);
@@ -242,7 +251,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     righe = _righe(db, p)
     if not righe:
         return []
-    tab = status.per_scontro(db)
+    tab = AB.tabella(db)
     defs = {d["id"]: d for d in AB.definizioni(db, tab=tab, solo={r.abilita_id for r in righe})}
     parts: dict[int, list[Particolarita]] = {}
     for part in _particolarita_di(db, [r.id for r in righe]):
@@ -257,6 +266,12 @@ def di(db: Session, p: Portatore) -> list[dict]:
     for lista in figli.values():
         lista.sort(key=lambda r: (catalogo.norm(defs[r.abilita_id]["nome"]), r.id))
     out: list[dict] = []
+    per_id = {r.id: r for r in righe}
+
+    def radice(r: PgAbilita) -> PgAbilita:
+        while r.parent_id in per_id:
+            r = per_id[r.parent_id]
+        return r
 
     def scendi(padre: int | None, profondita: int) -> None:
         for r in figli.get(padre, []):
@@ -275,6 +290,10 @@ def di(db: Session, p: Portatore) -> list[dict]:
                 "deriva_da_id": d["deriva_da_id"],
                 "x": d["x_ciclo"] or AB.X_PREDEFINITO, "grado": r.grado, "pct": _pulito(r.pct),
                 "cicli_chiusi": r.cicli_chiusi, "usi": r.usi, "acquisita_at": r.acquisita_at,
+                "padroneggiata": padroneggiato(db, r), "radice_id": radice(r).id,
+                "complessivo": grado_complessivo(db, r) if profondita == 0 else None,
+                "sfere_ids": [s["id"] for s in d["sfere"]], "dio_id": d["dio_id"], "livello_lancio": d["livello_lancio"],
+                "efficacia": d["efficacia"],
                 **({"potenza": pot} if pot else {}),
                 **({"puo_evolvere": rami_liberi(r, d["x_ciclo"] or AB.X_PREDEFINITO, len(figli.get(r.id, []))) > 0}
                    if d["tipo"] == "skill" else {}),
@@ -311,6 +330,67 @@ def rami_liberi(r: PgAbilita, x: int, rami: int) -> int:
 
 def _pulito(v: float) -> float | int:
     return int(v) if float(v).is_integer() else round(float(v), 2)
+
+
+def come_passiva(aggiunta: Mapping) -> dict:
+    """La specializzazione come meccanica a sé (una passiva): è così che il motore di combattimento la riceve."""
+    return _passiva(aggiunta)
+
+
+# ---------------------------------------------------------------- le tre letture del grado (D10, SCHEMA §4.7b)
+
+def grado_nodo(r: PgAbilita) -> int:
+    """**Il grado di un nodo**: quello dell'istanza, e basta. È il grado usato quando il giocatore sceglie quel nodo
+    come paradigma (D10)."""
+    return int(r.grado)
+
+
+def padroneggiato(db: Session, r: PgAbilita) -> bool:
+    """**La padronanza** (D10): il nodo è al grado X della sua definizione (X = 10 se la definizione non ne indica
+    uno, D11). È l'unica condizione usata dalle regole: combinare nodi, chiudere un ciclo.
+    Letterale: conta il grado di adesso. Poiché la specializzazione chiude il ciclo e riporta il nodo al grado I
+    (scelta tecnica 218), un nodo smette di essere padroneggiato nel momento in cui il ciclo si chiude. Se questo sia
+    voluto è una domanda aperta (DOMANDE_IN_SOSPESO, «Passo 7b» n. 1): **la risposta si applica qui e solo qui**
+    (per esempio «oppure ha chiuso almeno un ciclo»: `or r.cicli_chiusi > 0`). Nessun altro punto del programma
+    decide la padronanza. «Arrivare a X chiude un ciclo» (D2) resta un confronto a parte, in `specializza`: è il
+    grado raggiunto adesso, e non deve cambiare se cambia che cosa vuol dire padroneggiare."""
+    return grado_nodo(r) >= x_di(AB.per_id(db, r.abilita_id))
+
+
+def albero_di(db: Session, radice: PgAbilita) -> list[PgAbilita]:
+    """Il nodo e tutti i suoi rami, a qualsiasi profondità, il nodo per primo."""
+    tutti, coda = [radice], [radice]
+    while coda:
+        for f in _figli(db, coda.pop(0)):
+            tutti.append(f)
+            coda.append(f)
+    return tutti
+
+
+def radice_di(db: Session, r: PgAbilita) -> PgAbilita:
+    """La radice dell'albero a cui il nodo appartiene (lui stesso, se non è un ramo)."""
+    visti = {r.id}
+    while r.parent_id is not None:
+        madre = db.get(PgAbilita, r.parent_id)
+        if madre is None or madre.id in visti:
+            break
+        visti.add(madre.id)
+        r = madre
+    return r
+
+
+def grado_complessivo(db: Session, radice: PgAbilita) -> int:
+    """**Il grado complessivo** (ampiezza, D10): la somma del grado della radice e dei gradi di tutti i suoi rami, a
+    qualsiasi profondità. Può superare X senza limite; misura quanto si è studiata la disciplina. Non è mai un
+    criterio di accesso a qualcosa: si mostra e basta."""
+    return sum(grado_nodo(n) for n in albero_di(db, radice))
+
+
+def segna_uso(db: Session, r: PgAbilita, quante: int = 1) -> None:
+    """Un uso in più (o in meno, se un'azione viene annullata) dell'istanza: lo chiama solo app/uso.py, che scrive
+    lo storico."""
+    r.usi = max(0, int(r.usi) + quante)
+    db.flush()
 
 
 # ---------------------------------------------------------------- scrittura: l'istanza

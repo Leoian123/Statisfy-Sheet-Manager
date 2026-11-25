@@ -650,6 +650,11 @@ function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
         <span className="small rq-pre"><span className="muted">Effetto</span> {c.effect}</span>
         {m.note && <span className="small rq-pre"><span className="muted">Note per il Master</span> {m.note}</span>}
       </div>
+      {(c.info ?? []).length > 0 && (
+        <p className="xs muted" title="Solo informazione: l'overcast si calcola al lancio, sul nodo che il giocatore sceglie, e non blocca nulla.">
+          <span className="label">Sfere{t.char_name ? ` · ${t.char_name}` : ""}</span> {(c.info ?? []).join(" · ")}
+        </p>
+      )}
       {c.issues.length > 0 && (
         <div className="sysmsg bad" role="status">
           <span className="tag">[DA VALUTARE{t.char_name ? ` · ${t.char_name}` : ""}]</span>

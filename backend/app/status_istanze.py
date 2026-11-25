@@ -24,8 +24,9 @@ PG, un PNG o l'esemplare di una creatura. Resta addosso anche fuori dagli scontr
 **Chi tocca gli status (D55)**: le tre operazioni usate a mano sono solo del Master, e lo verificano le rotte
 (routers/status.py). Un giocatore cambia gli status solo usando le abilità del suo PG: ciò che applica o toglie lo
 decide la meccanica dell'abilità, nel motore. Ogni istanza ricorda la sua **origine**: `veicolo` (`mano` = il Master,
-a mano; `abilita` = un'abilità usata; `sistema` = il programma, per una sua regola), per un'abilità il suo nome e il
-PG che l'ha usata, e sempre l'utente che ha fatto la richiesta (`applicata_da`).
+a mano; `abilita` = un'abilità usata; `sistema` = il programma, per una sua regola), per un'abilità del catalogo
+l'istanza che l'ha causato e la sua definizione, per id (passo 7c: `origine_pg_abilita_id`, `origine_voce_id`; nessun
+nome salvato), il PG che l'ha usata, e sempre l'utente che ha fatto la richiesta (`applicata_da`).
 
 **Status nascosti (D53)**: `visibile_al_giocatore` lo decide il Master quando applica. Lo status agisce comunque;
 `di` non lo dà a chi non è il Master, e nello stato di uno scontro l'istanza porta `nascosto`, così il motore sa
@@ -43,9 +44,10 @@ from sqlalchemy.orm import Session
 
 from . import creature, rules
 from . import engine as E
+from . import pg_abilita as PA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import _VEICOLI_STATUS, Character, CreaturaIstanza, Npc, Status, StatusIstanza
+from .models import _VEICOLI_STATUS, Character, CreaturaIstanza, Npc, Status, StatusIstanza, Voce
 
 log = logging.getLogger("statisfy.status")
 
@@ -118,14 +120,15 @@ def _valore(valore) -> float:
 
 def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None = None, stack: int = 1,
             valore: float = 0, etichetta: str | None = None, chiave: str | None = None, polarita: str | None = None,
-            tipo_danno_voce_id: int | None = None, origine_voce_id: int | None = None,
+            tipo_danno_voce_id: int | None = None, statistica_id: int | None = None, origine_voce_id: int | None = None,
             applicata_da: int | None = None, visibile: bool = True, veicolo: str | None = None,
-            origine_abilita: str | None = None, usata_da_pg_id: int | None = None) -> StatusIstanza:
+            origine_pg_abilita_id: int | None = None, usata_da_pg_id: int | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
     `visibile` falso = il giocatore non lo vede (D53).
     L'origine (D55): `veicolo` dice come è arrivato (`mano`, `abilita`, `sistema`; vuoto = non registrato);
-    `origine_abilita` e `usata_da_pg_id` sono il nome dell'abilità usata e il PG che l'ha usata; `applicata_da` è
-    l'utente che ha fatto la richiesta; `origine_voce_id` la voce del catalogo che l'ha causato, se ce n'è una.
+    `origine_pg_abilita_id` e `usata_da_pg_id` sono l'istanza dell'abilità usata e il PG che l'ha usata;
+    `applicata_da` è l'utente che ha fatto la richiesta; `origine_voce_id` la voce del catalogo che l'ha causato, se
+    ce n'è una (per un'abilità: la sua definizione).
     Non controlla le regole del gioco (stack che si sommano, soglia, combinazioni): quelle stanno in
     `applica_con_regole` e nel motore, che finiscono qui. Non controlla nemmeno chi chiama: lo fanno le rotte."""
     if not isinstance(status_id, int) or isinstance(status_id, bool) or db.get(Status, status_id) is None:
@@ -137,10 +140,10 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
-                      tipo_danno_voce_id=tipo_danno_voce_id, visibile_al_giocatore=bool(visibile),
+                      tipo_danno_voce_id=tipo_danno_voce_id, statistica_id=statistica_id,
+                      visibile_al_giocatore=bool(visibile),
                       origine_voce_id=origine_voce_id, applicata_da=applicata_da, applicata_at=_ora(),
-                      veicolo=veicolo, origine_abilita=(str(origine_abilita)[:120] or None) if origine_abilita else None,
-                      usata_da_pg_id=usata_da_pg_id)
+                      veicolo=veicolo, origine_pg_abilita_id=origine_pg_abilita_id, usata_da_pg_id=usata_da_pg_id)
     db.add(r)
     db.flush()
     return r
@@ -184,10 +187,13 @@ def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
 def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     """Gli status che il portatore ha addosso, come li mostra la scheda: [{id, status_id, nome, descrizione, polarita,
     durata_s (None = perenne), turni (la durata in turni di scontro, 0 = perenne), stack, valore, chiave,
-    tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_abilita, usata_da_pg_id, usata_da}],
-    nell'ordine in cui sono arrivati. Gli ultimi quattro sono l'origine (D55): come è arrivato (`mano`, `abilita`,
-    `sistema`; vuoto = non registrato) e, per un'abilità, il suo nome e il PG che l'ha usata (id e nome). `chiave` è ciò
-    che si mostra (la statistica di combattimento modificata, o il nome del tipo di danno); `tipo_danno` è il
+    tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_pg_abilita_id, origine_abilita,
+    usata_da_pg_id, usata_da}],
+    nell'ordine in cui sono arrivati. Gli ultimi cinque sono l'origine (D55): come è arrivato (`mano`, `abilita`,
+    `sistema`; vuoto = non registrato) e, per un'abilità, l'istanza che l'ha causato, il nome della sua definizione
+    (letto adesso dal catalogo, mai salvato) e il PG che l'ha usata (id e nome). `chiave` è ciò
+    che si mostra (la statistica di combattimento modificata, il nome della statistica del catalogo indicata da
+    `statistica_id`, o il nome del tipo di danno); `tipo_danno` è il
     riferimento del tipo di danno (D41), vuoto se lo status non ne riguarda uno; `flags` sono i comportamenti dello
     status, propri ed ereditati (uno scudo si riconosce da lì, mai dal nome).
     **Senza `nascosti` gli status che il giocatore non deve vedere non ci sono (D53)**: li chiede solo chi risponde
@@ -202,14 +208,38 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "descrizione": d.voce.descrizione or "", "polarita": r.polarita or d.polarita,
                     "durata_s": r.durata_s, "turni": ST.turni_di(r.durata_s), "stack": r.stack,
                     "valore": rules.clean(r.valore),
-                    "chiave": TD.nome(tipi, TD.rif_voce(r.tipo_danno_voce_id)) if r.tipo_danno_voce_id is not None else r.chiave or "",
+                    "chiave": TD.nome(tipi, TD.rif_voce(r.tipo_danno_voce_id)) if r.tipo_danno_voce_id is not None
+                    else _nome_di_voce(db, r.statistica_id) if r.statistica_id is not None else r.chiave or "",
+                    "statistica_id": r.statistica_id,
                     "tipo_danno": TD.da_colonne(r.chiave if r.chiave in TD.SISTEMA else None, r.tipo_danno_voce_id),
                     "origine_voce_id": r.origine_voce_id,
                     "applicata_at": r.applicata_at, "visibile": bool(r.visibile_al_giocatore),
                     "flags": list(flags.get(r.status_id, ())),
-                    "veicolo": r.veicolo, "origine_abilita": r.origine_abilita, "usata_da_pg_id": r.usata_da_pg_id,
+                    "veicolo": r.veicolo, "origine_pg_abilita_id": r.origine_pg_abilita_id,
+                    "origine_abilita": _nome_abilita(db, r),
+                    "usata_da_pg_id": r.usata_da_pg_id,
                     "usata_da": _nome_pg(db, r.usata_da_pg_id)})
     return out
+
+
+def _nome_di_voce(db: Session, voce_id: int) -> str:
+    """Il nome di una voce del catalogo indicata per id (la statistica a cui uno status si riferisce)."""
+    voce = db.get(Voce, voce_id)
+    return voce.nome if voce is not None else ""
+
+
+def _nome_voce(db: Session, voce_id: int | None) -> str | None:
+    voce = db.get(Voce, voce_id) if voce_id is not None else None
+    return voce.nome if voce is not None and voce.tipo == "abilita" else None
+
+
+def _nome_abilita(db: Session, r: StatusIstanza) -> str | None:
+    """Il nome dell'abilità da cui lo status è nato, letto adesso dal catalogo: quello della definizione dell'istanza
+    che l'ha causato; se l'istanza non c'è più, quello della voce rimasta come origine (se è un'abilità)."""
+    if r.veicolo != "abilita":
+        return None
+    ist = PA.istanza(db, r.origine_pg_abilita_id) if r.origine_pg_abilita_id is not None else None
+    return _nome_voce(db, ist.abilita_id if ist is not None else r.origine_voce_id)
 
 
 def _nome_pg(db: Session, pg_id: int | None) -> str | None:
@@ -226,7 +256,8 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
     flags = d.get("flags") or ()
     st = {"nome": r.etichetta or d.get("nome") or f"status {r.status_id}",
           "polarita": r.polarita or d.get("polarita") or "cattivo", "stack": r.stack, "turni": 0,
-          "valore": rules.clean(r.valore), "stat": TD.da_colonne(r.chiave, r.tipo_danno_voce_id) or "", "fonte": "",
+          "valore": rules.clean(r.valore), "fonte": "",
+          "stat": TD.rif_voce(r.statistica_id) if r.statistica_id is not None else TD.da_colonne(r.chiave, r.tipo_danno_voce_id) or "",
           "mod": {f: True for f in flags if f in ST.MODIFICATORI}, "dispellabile": d.get("dispellabile", True),
           "negativo": "valore_negativo" in flags, "status_id": r.status_id, "durata_s": None, "istanza": r.id}
     ST.imposta_durata(st, r.durata_s)
@@ -234,8 +265,8 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
         st["origine"] = r.origine_voce_id
     if r.veicolo:  # l'origine viaggia con l'istanza: se un «Annulla» la ricrea, resta quella (D55)
         st["veicolo"] = r.veicolo
-    if r.origine_abilita:
-        st["abilita"] = r.origine_abilita
+    if r.veicolo == "abilita":  # da quale abilità: l'istanza, per id (la definizione è la sua)
+        st["abilita"] = {"istanza": r.origine_pg_abilita_id, "voce": None}
     if r.usata_da_pg_id is not None:
         st["usata_da_pg"] = r.usata_da_pg_id
     if not r.visibile_al_giocatore:
@@ -250,16 +281,22 @@ def _campi(tab: dict, st: dict) -> dict:
     d = ST.definizione(tab, st.get("status_id"))
     pol = st.get("polarita")
     durata = ST.durata_di(st)
-    # A cosa si riferisce: un tipo di danno nato da una voce è una foreign key (D41), il resto è vocabolario del motore
+    # A cosa si riferisce: un tipo di danno nato da una voce è una foreign key (D41), una statistica del catalogo
+    # anche (`statistica_id`, passo 7c); il resto è vocabolario del motore (una statistica di combattimento)
     stat = str(st.get("stat") or "")
-    if stat and set(d.get("flags") or ()) & set(TD.FLAG_CON_TIPO):
+    con_tipo = bool(set(d.get("flags") or ()) & set(TD.FLAG_CON_TIPO))
+    if stat and con_tipo:
         stat = TD.risolvi(tab.get("tipi_danno"), stat) or stat
-    tipo_voce = TD.voce_di(stat)
+    voce = TD.voce_di(stat)
+    di_danno = voce is not None and (con_tipo or stat in ((tab.get("tipi_danno") or {}).get("tipi") or {}))
+    tipo_voce = voce if di_danno else None
+    statistica = voce if voce is not None and not di_danno else None
     return {"durata_s": min(MAX_SECONDI, durata) if durata else None,
             "stack": max(1, min(STACK_MAX, int(rules.num(st.get("stack")) or 1))),
             "valore": max(-1e9, min(1e9, float(rules.num(st.get("valore"))))),
             "etichetta": st.get("nome") if st.get("nome") and st.get("nome") != d.get("nome") else None,
-            "chiave": (stat[:40] or None) if tipo_voce is None else None, "tipo_danno_voce_id": tipo_voce,
+            "chiave": (stat[:40] or None) if voce is None else None, "tipo_danno_voce_id": tipo_voce,
+            "statistica_id": statistica,
             "polarita": pol if pol in ST.POLARITA and pol != d.get("polarita") else None}
 
 
@@ -293,16 +330,27 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
     cb["status"] = nuovo
 
 
-def _origine(st: dict, veicolo: str, fonti: dict | None) -> dict:
+def _origine(db: Session, st: dict, veicolo: str, fonti: dict | None) -> dict:
     """L'origine di un'istanza nuova, da ciò che il motore ha scritto sullo status (D55). Se nasce dagli effetti di
-    un'abilità (`abilita`) il veicolo è l'abilità, con il suo nome e il PG che l'ha usata: `fonte` è il combattente
-    che l'ha causato, e `fonti` dice quali combattenti sono PG. Altrimenti vale il veicolo di chi salva: `mano` per
-    ciò che il Master applica a mano, `sistema` per ciò che il programma fa da solo. Un'istanza che il motore aveva
-    letto dalle tabelle porta già la sua origine e la conserva."""
-    if st.get("abilita"):
+    un'abilità (`abilita` = {istanza, voce}) il veicolo è l'abilità, con l'istanza che l'ha causato, la sua
+    definizione (`origine_voce_id`; se lo status nasce per soglia da un altro status, la voce è quello status e
+    l'abilità resta nell'istanza) e il PG che l'ha usata: `fonte` è il combattente che l'ha causato, e `fonti` dice
+    quali combattenti sono PG. Un'abilità che non è un'istanza del catalogo (l'attacco base, quella di una creatura) non ha id: resta
+    solo il veicolo. Altrimenti vale il veicolo di chi salva: `mano` per ciò che il Master applica a mano, `sistema`
+    per ciò che il programma fa da solo. Un'istanza che il motore aveva letto dalle tabelle porta già la sua origine
+    e la conserva. Lo stato di uno scontro aperto prima del passo 7c può avere ancora un nome al posto degli id: non
+    indica nessuna istanza."""
+    ab = st.get("abilita")
+    if ab:
         pg = st["usata_da_pg"] if "usata_da_pg" in st else (fonti or {}).get(st.get("fonte"))
-        return {"veicolo": "abilita", "origine_abilita": str(st["abilita"]), "usata_da_pg_id": pg}
-    return {"veicolo": st.get("veicolo") if st.get("veicolo") in VEICOLI else veicolo}
+        ist = PA.istanza(db, ab.get("istanza")) if isinstance(ab, dict) and ab.get("istanza") is not None else None
+        # la voce che l'ha causato: lo status da cui nasce per soglia, se c'è (tre Gelo → Congelato: è il Gelo, e
+        # l'abilità resta nell'istanza); altrimenti la definizione dell'abilità
+        voce = st.get("origine") if st.get("origine") is not None else (ist.abilita_id if ist is not None else None)
+        return {"veicolo": "abilita", "origine_pg_abilita_id": ist.id if ist is not None else None,
+                "origine_voce_id": voce, "usata_da_pg_id": pg}
+    return {"veicolo": st.get("veicolo") if st.get("veicolo") in VEICOLI else veicolo,
+            "origine_voce_id": st.get("origine")}
 
 
 def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applicata_da: int | None = None,
@@ -320,8 +368,8 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
         campi = _campi(tab, st)
         r = righe.get(st.get("istanza"))
         if r is None or r.id in visti or r.status_id != st["status_id"]:
-            r = applica(db, p, st["status_id"], **campi, origine_voce_id=st.get("origine"), applicata_da=applicata_da,
-                        visibile=not st.get("nascosto"), **_origine(st, veicolo, fonti))
+            r = applica(db, p, st["status_id"], **campi, applicata_da=applicata_da,
+                        visibile=not st.get("nascosto"), **_origine(db, st, veicolo, fonti))
             st["istanza"] = r.id
         elif (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
             modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])

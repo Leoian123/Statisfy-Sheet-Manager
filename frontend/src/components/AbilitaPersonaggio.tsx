@@ -10,10 +10,10 @@ import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
-import { pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Particolarita, type TipoPortatore } from "../api/pgAbilita";
+import { pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Particolarita, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, progresso,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, lettureGrado, progresso,
   proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoPotenza,
 } from "../lib/pgAbilita";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
@@ -119,7 +119,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                 {on && (
                   <div className="pa-dett anim-in">
                     {a.descrizione && <p className="small">{a.descrizione}</p>}
-                    <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.</p>
+                    <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.{lettureGrado(a) ? ` ${lettureGrado(a)}.` : ""}</p>
                     <p className="small"><span className="label">Meccanica</span> {a.mech ? a.mech_testo || "definita" : <span className="muted">non ancora definita</span>}</p>
                     {a.tipo === "miracolo" && (
                       <p className="small" title="Potenza = a + b × Fede. La Fede è quella di questo personaggio; senza Fede vale a. Nessun requisito.">
@@ -140,6 +140,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                         ))}
                       </ul>
                     )}
+                    {master && <UsiIstanza a={a} />}
                     {master && (
                       <div className="row pa-azioni">
                         <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={edit === a.id} onClick={() => modifica(a)}>Grado e %</button>
@@ -219,6 +220,48 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
 }
 
 /* ---------- Un PNG: le sue abilità non arrivano con la scheda, si leggono quando si apre ---------- */
+/** Lo storico d'uso di un'istanza (solo Master): gli ultimi usi, con il paradigma scelto. Un uso overcast si può
+    correggere: l'overcast si calcola al lancio e il Master lo toglie o lo rimette dopo (D30). Si carica a richiesta. */
+function UsiIstanza({ a }: { a: AbilitaConosciuta }) {
+  const [usi, setUsi] = useState<UsoAbilita[] | null>(null);
+  const [aperto, setAperto] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!a.usi) return null;
+  const carica = () => pgAbilitaApi.usi(a.id).then((r) => { setUsi(r.usi); setErrore(null); }).catch((e) => setErrore(errorText(e)));
+  async function correggi(u: UsoAbilita) {
+    setBusy(true);
+    try {
+      const r = await pgAbilitaApi.overcast(u.id, !u.overcast);
+      setUsi((xs) => (xs ?? []).map((x) => (x.id === u.id ? r.uso : x)));
+      setErrore(null);
+    } catch (e) { setErrore(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="pa-usi">
+      <button type="button" className="btn ghost tv-mini" aria-expanded={aperto}
+        onClick={() => { setAperto(!aperto); if (!aperto && !usi) carica(); }}>Usata {a.usi} {a.usi === 1 ? "volta" : "volte"}</button>
+      {aperto && usi && (
+        <ul className="pa-usi-l scroll-y">
+          {usi.map((u) => (
+            <li key={u.id} title={[u.esito, `Grado usato ${u.grado}${u.livello_lancio != null ? ` · livello di lancio ${u.livello_lancio}` : ""}`,
+              u.overcast_calcolato !== u.overcast ? `Il programma aveva calcolato: ${u.overcast_calcolato ? "overcast" : "nessun overcast"}` : ""].filter(Boolean).join("\n")}>
+              <span className="xs muted">{u.at.slice(0, 16).replace("T", " ")}{u.scontro_id != null ? ` · round ${u.turno ?? "?"}` : ""}</span>
+              <span className="small pa-usi-n"><span className="muted">con</span> {u.nodi.map((n) => n.nome).join(" + ") || "nessun nodo"} <span className="muted">· usata al grado {u.grado}</span></span>
+              {(u.overcast || u.overcast_calcolato) && (
+                <button type="button" className={`chip ${u.overcast ? "warn" : "muted"} pa-chip`} disabled={busy} onClick={() => correggi(u)}
+                  title={u.overcast ? "Overcast calcolato al lancio. Tocca per toglierlo." : "Overcast tolto dal Master. Tocca per rimetterlo."}>
+                  {u.overcast ? "overcast" : "overcast tolto"}</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <InlineError message={errore} />
+    </div>
+  );
+}
+
 export function AbilitaPng({ id, nome }: { id: number; nome: string }) {
   const [lista, setLista] = useState<AbilitaConosciuta[] | null>(null);
   const [errore, setErrore] = useState<string | null>(null);

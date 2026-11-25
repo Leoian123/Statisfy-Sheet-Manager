@@ -96,18 +96,18 @@ def test_master_edits_and_forces(client, p1, master):
     two = spell(kid, name="Fiamma di Forza",
                 spheres=[{"s": "Vis", "role": "forma", "trav": False}, {"s": "Ignis", "role": "sostanza", "trav": False}])
     t = send(client, p1, "spells", two).json()
-    assert any("Ignis" in i for i in t["meta"]["card"]["issues"])
-    # senza forzare l'assegnazione non passa
-    r = client.post(f"{I}/{t['id']}/approva", json={}, headers=master)
-    assert r.status_code == 422 and "forza" in r.json()["detail"]
-    # il Master ritocca la bozza (costo contrattato) e forza
+    # SCHEMA §7, punto 4: nessuna sfera «mancante». Il grado in ogni sfera è un'informazione, non un problema
+    assert t["meta"]["card"]["issues"] == []
+    assert t["meta"]["card"]["info"] == ["Vis: non ancora studiata, livello di lancio 1", "Ignis: non ancora studiata, livello di lancio 1"]
+    # il Master ritocca la bozza (costo contrattato) e approva: non c'è nulla da forzare (D30)
     d = {**t["meta"]["draft"], "cost": 35, "charId": "999"}
-    r = client.post(f"{I}/{t['id']}/approva", json={"draft": d, "force": True, "risposta": "Va bene, ma costa di più."}, headers=master)
+    r = client.post(f"{I}/{t['id']}/approva", json={"draft": d, "risposta": "Va bene, ma costa di più."}, headers=master)
     assert r.status_code == 200, r.text
     assert r.json()["ticket"]["answer"] == "Va bene, ma costa di più."
     assert "35 MP" in r.json()["ticket"]["meta"]["card"]["summary"]
     sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["abilita"] if s["nome"] == "Fiamma di Forza")
     assert sk["mech"]["costi"][0]["valore"] == 35  # il PG resta quello della richiesta, non quello della bozza
+    assert sk["mech_nomi"]["costi"][0]["risorsa"] == "MP"
     assert (sk["tipo"], sk["sfere"], sk["grado"], sk["pct"]) == ("incantesimo", ["Ignis", "Vis"], 1, 1)
 
 

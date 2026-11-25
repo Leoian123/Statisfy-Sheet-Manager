@@ -12,12 +12,19 @@ Dal passo 6b lo stesso vale per gli **status** e per le **creature** (SCHEMA.md 
 - ogni creatura che entra in uno scontro è un esemplare salvato (`creatura_istanza`, app/creature.py) di una voce del
   bestiario, con i PV in `pg_risorsa`. Sulla plancia resta `n1`, `n2`…; il combattente porta `creatura_id`.
 Le evocazioni restano nello stato fino al passo 7.
+
+Dal passo 7c **un personaggio usa solo le abilità del catalogo che conosce** (`pg_abilita`, D59): le prepara
+app/uso.py (`per_motore`), con la meccanica effettiva e le specializzazioni come passive. Le abilità scritte sulle
+schede (`skills`, `active_skills`) non entrano più in uno scontro: non vengono offerte e, se una richiesta le
+indica, il motore non le trova. Talenti e titoli portano ancora le loro passive dalla scheda, finché non diventano
+voci del catalogo. L'azione indica l'abilità con la sua chiave (`abilita`, quella che lo stato dà in
+`combattenti[..].abilita[..].id`) e il paradigma con gli id dei nodi (`nodi`, D10); ogni uso si registra in
+`uso_abilita` nella stessa transazione che salva lo scontro, e «Annulla» lo toglie.
 """
 from __future__ import annotations
 
 import copy
 import random
-import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -29,20 +36,24 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import creature, decisioni, risorse, rules, statistiche, status
+from .. import creature, decisioni, risorse, rules, status
+from .. import pg_abilita as PA
 from .. import status_istanze as SI
+from .. import uso as USO
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..catalogo import norm as catalogo_norm
 from ..models import Character, CreaturaIstanza, ForgeEntry, Scontro, User
-from ..mech_templates import CLASS_MECH
 from ..serialize import maxes_of, resources_of, rules_input
 from .characters import tidy
 
 router = APIRouter(prefix="/api/scontri", tags=["scontri"])
 
 HISTORY_MAX = 10
-ABILITY_SOURCES = ("active_skills", "skills", "talents", "titles")
+# Ciò che della scheda porta ancora una meccanica in uno scontro: talenti e titoli, finché non sono voci del
+# catalogo (passi 9–11). Le abilità (`skills`, `active_skills`) no: valgono solo quelle del catalogo (D59).
+PASSIVE_SOURCES = ("talents", "titles")
+Nodi = Field(default_factory=list, max_length=USO.MAX_NODI)
 Id = Field(min_length=1, max_length=40)
 
 
@@ -69,7 +80,8 @@ class ActionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
     attore: str = Id
-    abilita: str = Field(min_length=1, max_length=120)
+    abilita: str = Field(min_length=1, max_length=120)  # la chiave dell'abilità nello stato (`abilita[..].id`)
+    nodi: list[int] = Nodi  # il paradigma (D10): i nodi con cui la esegue; vuoto = quelli predefiniti
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     forza: bool = False
@@ -79,6 +91,7 @@ class PreviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     attore: str = Id
     abilita: str = Field(min_length=1, max_length=120)
+    nodi: list[int] = Nodi
     bersagli: list[str] = Field(default_factory=list, max_length=20)
 
 
@@ -88,6 +101,7 @@ class ReactIn(BaseModel):
     finestra: str = Id
     attore: str | None = Field(None, max_length=40)
     abilita: str | None = Field(None, max_length=120)
+    nodi: list[int] = Nodi
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
 
@@ -120,58 +134,31 @@ def now() -> str:
 
 # ---------- Costruzione dei combattenti ----------
 
-COST_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z][A-Za-z0-9]{0,9})\b")
-COST_ALIAS = {"PM": "MP", "PS": "SP"}  # sigle italiane scritte a mano sulle schede
-KIND_OF = {"Incantesimo": "incantesimo", "Miracolo": "miracolo"}
-
-
-def text_mech(x: dict, codici: dict | None = None) -> dict:
-    """Abilità attiva senza meccanica: si usa lo stesso (costo e ricarica dalla scheda), l'effetto è il testo
-    e lo applica il Master a mano. `codici` = codici delle risorse del catalogo (risorse.codici): nel testo del
-    costo («20 MP», «5 KI») conta solo ciò che è una risorsa."""
-    costi = []
-    for v, k in COST_RE.findall(str(x.get("cost") or "")):
-        k = COST_ALIAS.get(k.upper(), k.upper())
-        if k in (codici or {}):
-            costi.append({"risorsa": k, "valore": float(v.replace(",", ".")), "per": "lancio"})
-    cd = int(rules.num(x.get("cd")) or 0)
-    text = str(x.get("effect") or "").strip() or "Effetto descritto nella scheda."
-    return {"v": 1, "tipo": KIND_OF.get(str(x.get("kind") or ""), "skill"), "costi": costi[:4],
-            "cooldown": {"valore": min(999, max(0, cd)), "unita": "turni"}, "tiro_colpire": False,
-            "etichette": [str(s) for s in x.get("spheres") or []][:12],
-            "effetti": [{"bersaglio": {"lato": "se"}, "azione": {"op": "narrativo", "testo": text[:600]}}]}
 
 
 def abilities_of(c: Character) -> list[dict]:
-    """Abilità di un PG per lo scontro. Con meccanica: skill attive, incantesimi, miracoli, skill passive, talenti,
-    titoli. Senza meccanica: le skill di classe hanno quella di default (es. Dardo Magico), le altre abilità attive
-    si usano come «solo testo» (costo e ricarica dalla scheda, effetto applicato dal Master)."""
-    out, seen = [], set()
-    codici = risorse.codici(object_session(c))
-    for field in ABILITY_SOURCES:
+    """Abilità di un PG per lo scontro (passo 7c, D59): **quelle del catalogo che conosce** (`uso.per_motore`: la
+    meccanica effettiva, le specializzazioni come passive), più le **passive** di talenti e titoli che hanno una
+    meccanica sulla scheda. Le abilità scritte sulla scheda (`skills`, `active_skills`) non ci sono: non si usano. E
+    un talento o un titolo con una meccanica che si lancia non la porta nello scontro: un'abilità che si usa è
+    un'istanza del catalogo (per i titoli: il tipo «attiva»)."""
+    out = USO.per_motore(object_session(c), c)
+    seen: set[str] = set()
+    for field in PASSIVE_SOURCES:
         for x in getattr(c, field) or []:
             if not isinstance(x, dict):
                 continue
             raw = x.get("mech")
             name = str(x.get("name") or "").strip()
-            if not name or name.lower() in seen:
-                continue
-            testo = False
-            if not raw and field == "active_skills":
-                raw = CLASS_MECH.get(name.lower())
-                if raw is None:
-                    raw, testo = text_mech(x, codici), True
-            if not raw:
+            if not raw or not name or name.lower() in seen:
                 continue
             m, errs = MECH.parse(raw)
-            if errs:
+            if errs or m.tipo != "passiva":  # solo le passive: ciò che si usa viene dal catalogo, sempre
                 continue
             seen.add(name.lower())
             lvl = int(rules.num(x.get("lvl")) or 1)
-            eff = int(rules.num(x.get("efficacia")) or lvl)
-            out.append({"nome": name, "grado": lvl, "efficacia": eff,
-                        "mech": MECH.dump(m), "descrizione": str(x.get("effect") or "")[:300], "fonte": field,
-                        **({"testo": True} if testo else {})})
+            out.append({"nome": name, "grado": lvl, "efficacia": int(rules.num(x.get("efficacia")) or lvl),
+                        "mech": MECH.dump(m), "descrizione": str(x.get("effect") or "")[:300], "fonte": field})
     return out
 
 
@@ -308,6 +295,9 @@ def pull(db: Session, state: dict):
         cb = state["combattenti"].get(f"p{cid}")
         if not cb:
             continue
+        # Le abilità si rileggono dal catalogo (D1: se la definizione cambia, cambia subito per chi la conosce; il
+        # Master può averne data o tolta una a scontro aperto). Resta l'attacco base, costruito sull'arma all'ingresso.
+        cb["abilita"] = [a for a in cb.get("abilita") or [] if a.get("base")] + abilities_of(ch)
         r = resources_of(rules_input(ch))
         for e in (cb.get("risorse") or {}).values():
             k = str(e["codice"]).lower()
@@ -365,6 +355,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict
     # solo il Master riceve gli status nascosti e le righe di registro che li nominano (D53)
     st = E.public(s.state or {}, master=user.role == "master")
     st.pop("seq", None)
+    st.pop("usi_abilita", None)
     mine = _mine(s.state or {}, user, db)
     if user.role != "master":  # i giocatori non vedono i tiri e le abilità dei nemici
         for k, c in st["combattenti"].items():
@@ -465,6 +456,50 @@ def _owns(state: dict, user: User, db: Session, cid: str):
         raise HTTPException(403, "Puoi agire solo con i tuoi personaggi.")
 
 
+def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, nodi: list[int]):
+    """L'istanza del catalogo che il combattente sta per usare e il paradigma verificato (D10): (istanza, paradigma).
+    (None, None) se l'abilità non è un'istanza del catalogo (l'attacco base, la passiva di un titolo): lì non c'è un
+    albero, e indicare dei nodi è un errore. L'istanza deve essere del personaggio che agisce."""
+    iid = USO.istanza_di_chiave(abilita)
+    cb = (state.get("combattenti") or {}).get(str(cid or ""))
+    if iid is None or cb is None:
+        if nodi:
+            raise HTTPException(422, "Il paradigma si sceglie solo per le abilità del catalogo.")
+        return None, None
+    r = PA.istanza(db, iid)
+    p = PA.portatore_di(db, r) if r is not None else None
+    if r is None or p is None or PA.chiave_di(p) != status.portatore_di(cb):
+        raise HTTPException(422, f"{cb['nome']} non conosce questa abilità.")
+    try:
+        return r, USO.paradigma(db, p, r, nodi)
+    except USO.UsoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+
+
+def _bersagli(state: dict, ids: list[str]) -> list[dict]:
+    """Su chi: il portatore di ogni bersaglio per id, oppure il nome per chi non è un portatore salvato."""
+    out = []
+    for cid in ids:
+        cb = (state.get("combattenti") or {}).get(cid)
+        if cb is not None:
+            out.append(status.portatore_di(cb) or {"nome": cb.get("nome")})
+    return out
+
+
+def _esito(res: dict) -> str:
+    """L'esito di un uso come si salva nello storico: le righe del registro che i giocatori leggono."""
+    return " ".join(str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], False))
+
+
+def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str], res: dict, utente: int):
+    """Scrive l'uso nello storico (D2) e ne tiene l'id nello stato dello scontro: «Annulla» toglie gli usi che lo
+    stato tornato indietro non conosce."""
+    u = USO.registra(db, r, par, scontro_id=s.id, turno=int(rules.num(state.get("round")) or 1),
+                     bersagli=_bersagli(state, bersagli), esito=_esito(res), usata_da=utente)
+    state.setdefault("usi_abilita", []).append(u.id)
+    return u
+
+
 # ---------- Endpoint ----------
 
 @router.get("/attivo")
@@ -525,10 +560,12 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     state = copy.deepcopy(s.state)
     _owns(state, user, db, data.attore)
     pull(db, state)
+    _, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     p = _engine(E.preview, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
-                                   "forza": user.role == "master"})
+                                   "forza": user.role == "master", **({"uso": USO.per_azione(par)} if par else {})})
     # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima
-    return {**p, "eventi": E.per_chi(p.get("eventi") or [], user.role == "master")}
+    return {**p, "eventi": E.per_chi(p.get("eventi") or [], user.role == "master"),
+            "paradigma": USO.per_anteprima(par) if par else None}
 
 
 @router.post("/{sid}/azione")
@@ -543,8 +580,13 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
         raise HTTPException(403, "Solo il Master può forzare un'azione.")
     before = copy.deepcopy(s.state)
     pull(db, state)
+    r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
-                                 "forza": data.forza}, _rng(), data.tiri)
+                                 "forza": data.forza, **({"uso": USO.per_azione(par)} if par else {})}, _rng(), data.tiri)
+    if par is not None:
+        u = _registra(db, s, state, r, par, data.bersagli, res, user.id)
+        if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
+            res["finestra"]["uso_id"] = u.id
     _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 
@@ -569,8 +611,15 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
         raise HTTPException(403, "Non puoi chiudere questa finestra.")
     before = copy.deepcopy(s.state)
     pull(db, state)
-    react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli} if data.attore else None
+    r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi) if data.attore else (None, None)
+    react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
+             **({"uso": USO.per_azione(par)} if par else {})} if data.attore else None
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
+    if par is not None:
+        _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id)
+    in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
+    if in_sospeso is not None:
+        USO.aggiungi_esito(db, in_sospeso, _esito(res))
     _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 
@@ -712,6 +761,7 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     push(db, state, user.id)
     creature.togli_estranei(db, s.id, {c["creatura_id"] for c in state["combattenti"].values()
                                        if c.get("creatura_id") is not None})
+    USO.annulla(db, s.id, state.get("usi_abilita") or [])  # gli usi registrati dopo non sono mai avvenuti
     s.history = hist
     flag_modified(s, "history")
     s.state = tidy(state)
@@ -755,7 +805,7 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
                         "creatures": sum(int(rules.num(c.get("count")) or 1) for c in (e.data or {}).get("creatures") or [])}
                        for e in encs if not e.closed],
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe,
-                        "abilities": len([a for a in abilities_of(c) if not a.get("testo")]),
+                        "abilities": len(abilities_of(c)),
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],
     }

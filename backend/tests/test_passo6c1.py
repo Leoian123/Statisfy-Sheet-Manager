@@ -625,6 +625,7 @@ def test_charges_are_a_catalog_resource_with_fixed_max_pips_and_decay(client, ma
     assert az("restore", 9).json()["resources"]["fur"] == 5  # mai oltre il massimo
     assert az("spend", 2).json()["resources"]["fur"] == 3 and az("spend", 4).status_code == 422
     # in uno scontro: un'abilità che costa Furia e una che la dà; senza regola per il turno non si rigenera
+    from conftest import chiave
     from test_scontri import give
     give(client, master, kid, "Sfogo", M(EFF("danno", F("fissa", min=10, tipo="fisico")), tipo="skill", mp=0, tiro_colpire=False,
                                          costi=[{"risorsa": "FUR", "valore": 2, "per": "lancio"}]))
@@ -634,7 +635,7 @@ def test_charges_are_a_catalog_resource_with_fixed_max_pips_and_decay(client, ma
     e = sc["state"]["combattenti"][f"p{kid}"]["risorse"][str(fid)]
     assert (e["att"], e["max"], e["aspetto"], e["regen"]) == (3, 5, "tacche", None)
     usa = lambda nome, bers: client.post(f"/api/scontri/{sc['id']}/azione", headers=master, json={
-        "version": sc["version"], "attore": f"p{kid}", "abilita": nome, "bersagli": [bers], "forza": True})
+        "version": sc["version"], "attore": f"p{kid}", "abilita": chiave(client, f"p{kid}", nome), "bersagli": [bers], "forza": True})
     r = usa("Sfogo", "n1")
     assert r.status_code == 200, r.text
     sc = r.json()

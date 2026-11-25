@@ -150,7 +150,9 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 | sottotipo | Il tipo è `voce.sottotipo` (D34). Valori `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva`; le ultime due sono le abilità concesse dai titoli (D9). Qui ne sta una copia che il database tiene uguale: FK `(voce_id, sottotipo)` → `voce(id, sottotipo)`. Serve ai CHECK di questa tabella (scelta tecnica 195). |
 | dio_id | FK dio NULL. Obbligatorio per i miracoli, vietato per gli altri tipi (CHECK). |
 | potenza_a, potenza_b | REAL NULL. Solo i miracoli: potenza = `a + b × Fede` (D16). Nessun valore predefinito; il Master li modifica dall'editor con effetto immediato. |
-| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno tipi di danno e status sono riferimenti (`fisico`, `voce:<id>`); codice della risorsa del costo, etichette e abilità citate restano come sono fino al passo 7c (scelte tecniche 199–201). |
+| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno ogni entità è un riferimento (`fisico`, `voce:<id>`): tipi di danno, status e, dal passo 7c, la risorsa di un costo, le etichette che sono una sfera, le abilità citate (scelte tecniche 199, 239–241). |
+| livello_lancio | INTEGER NULL, da 1 a 10. Solo gli incantesimi (CHECK). Serve all'overcast, calcolato al lancio. NULL = non stimato: nessun overcast (scelta tecnica 251). |
+| efficacia | INTEGER NULL, ≥ 1. Il moltiplicatore delle formule «× efficacia». NULL = vale il grado con cui l'abilità viene usata (scelta tecnica 250). |
 | mech_versione | INTEGER |
 | sfera_id | FK sfera NULL. Valorizzato solo sulla skill "conoscenza della sfera" (D3). `UNIQUE` quando non NULL: una sola per sfera. |
 | deriva_da_id | FK abilita NULL. Solo per le skill nate come ramo: "Spada: Iaido" deriva da "Spada". Una sola definizione per ramo (D20). |
@@ -338,7 +340,7 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 | tipo_danno_voce_id | FK voce NULL (D41): il tipo di danno di un danno a turno, di una resistenza o di una vulnerabilità, quando nasce da una voce. Lo stesso riferimento usato dal danno. |
 | origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). Non si richiede mai (D4). Oggi lo riempie solo lo status che nasce da una soglia. **Vuoto non vuol dire più «applicato dal Master»** (scelta tecnica 175): lo dice `veicolo`. |
 | veicolo | TEXT NULL, CHECK (D55): come è arrivato. `mano` = dato dal Master a mano; `abilita` = da un'abilità usata; `sistema` = dal programma per una sua regola (morte, combinazione accettata, soglia). NULL = non registrato (righe nate prima del passo 6c-3). |
-| origine_abilita | TEXT NULL (D55): il nome dell'abilità usata. Provvisorio: quando le abilità saranno voci (passo 7) diventa `origine_voce_id` e questa colonna sparisce. Solo da mostrare, mai usato per cercare. |
+| origine_pg_abilita_id | FK pg_abilita NULL, ON DELETE SET NULL (D55, passo 7c): l'istanza dell'abilità che l'ha causato. Ha preso il posto del nome (`origine_abilita`, tolta). La definizione dell'abilità va in `origine_voce_id`; se lo status nasce per soglia da un altro status, lì resta quello status (scelta tecnica 262). |
 | usata_da_pg_id | FK characters NULL, ON DELETE SET NULL (D55): il PG che ha usato l'abilità. Vuoto per un PNG o una creatura. |
 | applicata_da | FK users NULL: l'utente che ha fatto la richiesta (il Master, o il giocatore che ha usato l'abilità). |
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
@@ -375,11 +377,15 @@ Oggi ogni combattente (PG, PNG, creatura, evocazione) vive nello stato dello sco
 ### 4.7 `uso_abilita`: lo storico d'uso (D2) e il paradigma (D10)
 `(id, istanza_id FK pg_abilita, scontro_id FK scontri NULL, turno, bersagli JSON, insieme_a JSON, esito TEXT, at)`. Si scrive quando il motore registra un uso. Parte vuota dalla migrazione (D22).
 
+Passo 7c, cinque colonne in più (scelta tecnica 254): `grado` (quello usato), `livello_lancio`, `overcast` (ciò che vale, dopo l'eventuale correzione del Master), `overcast_calcolato` (ciò che il programma ha calcolato al lancio), `usata_da` FK users NULL. `turno` è il round dello scontro. Togliendo l'istanza le sue righe spariscono (CASCADE); chiudendo o cancellando lo scontro restano (SET NULL).
+
 Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
 - **`uso_nodo`**: `(uso_id FK uso_abilita, istanza_id FK pg_abilita)`, PK su entrambi;
-- **`roll_nodo`**: `(roll_id FK rolls, istanza_id FK pg_abilita)`, PK su entrambi, per i tiri.
+- **`roll_nodo`**: `(roll_id FK rolls, istanza_id FK pg_abilita, mod INTEGER, testo)`, PK su `(roll_id, istanza_id)`, per i tiri. `mod` e `testo` sono il bonus e la nota di quel nodo (scelta tecnica 260).
 
 Un servizio verifica che i nodi appartengano allo stesso albero e che, se sono più di uno, ciascuno sia a grado X. Il grado usato è quello del nodo, o la somma dei nodi combinati.
+
+Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Quale albero vale per ogni tipo di abilità, il nodo predefinito e con quale grado agisce l'abilità: scelte tecniche 245–249.
 
 ### 4.7b Le tre letture del grado (D10)
 Tre funzioni separate, senza scorciatoie:
@@ -431,6 +437,8 @@ Attenzione: `sphere_reqs` applica **due soglie** che contraddicono D3 e D10 ("ne
 | 4 | `routers/incanti.py:114` (scheda dell'incantesimo per la richiesta) e `frontend/src/forge/wizardsMagic.tsx:131` (chip verde/giallo/rosso) | Riportano "mancante" e "overcast" come problemi. | La stessa del punto 1. | "Mancante" sparisce. Il chip mostra il grado e il confronto con il livello di lancio, come informazione (D30). |
 
 La regola "combinazione = Grado VII in ogni sfera" (`COMBO_GRADE`) sparisce come requisito: sotto il livello di lancio un incantesimo combinato conta come overcast, come ogni altro (D30, A23).
+
+**Fatto al passo 7c**, con la colonna «Cosa propongo per la soglia» applicata com'è. `sphere_grade` e `COMBO_GRADE` non esistono più. Il grado in una sfera si legge dall'istanza della skill che ne è la conoscenza (`uso.gradi_sfere`), e l'overcast si calcola al lancio in `uso.paradigma`.
 
 ---
 
@@ -721,6 +729,26 @@ Misurato il 25/11/2026 su una copia del database.
 71. **Un'abilità vecchia con lo stesso nome non blocca più.** Prima la Forgia rifiutava di assegnare una skill se sulla scheda ce n'era una con quel nome, e una richiesta di incantesimo veniva respinta per lo stesso motivo. Ora conta solo se il personaggio conosce già quella abilità del catalogo.
 72. **Un account che ha concesso varianti o specializzazioni non si può eliminare**: si disattiva.
 73. **Nient'altro cambia.** Schede, Forgia, simulatore, uso delle abilità e scontri danno le stesse risposte di prima: 835.337 valori confrontati; la sola differenza è l'elenco nuovo, vuoto, sulle 22 schede lette.
+
+### L'uso delle abilità (D2, D10, D30, D59, passo 7c)
+Misurato il 25/11/2026 su una copia del database.
+
+74. **Le abilità scritte sulle schede non si usano più.** (D59) In scontro e da «Usa abilità» compaiono solo quelle della sezione «Abilità». Le quattro sezioni «vecchie» restano leggibili. Kelvin, Eric, Corax, Kyle e Lock oggi non hanno abilità del catalogo: finché non gliele dai, in scontro hanno solo l'attacco base.
+75. **Le abilità «solo testo» non esistono più.** Un'abilità senza meccanica si vede sulla scheda e non si usa. Prima pagava il costo e scriveva l'effetto nel registro.
+76. **«Usa abilità» non offre più l'attacco base.**
+77. **Quando usi un'abilità scegli con quale nodo la esegui.** (D10) Sotto l'abilità compare una riga per albero, con un chip per nodo. Per una skill parte da lei stessa; per un incantesimo dalla radice di ogni sua sfera.
+78. **Due nodi padroneggiati si combinano e i gradi si sommano.** Toccando un nodo non padroneggiato prende il posto di quello scelto. Per una skill il grado scelto è quello con cui agisce: «Spada» X con «Spada: Iaido» X colpisce con grado 20.
+79. **L'overcast compare al lancio.** (D30) Se il grado nella sfera del nodo scelto è sotto il livello di lancio, lo vedi prima di confermare e nel registro. Si lancia lo stesso.
+80. **Il Master toglie l'overcast dopo il lancio**, dalla scheda: «Abilità» → l'incantesimo → «Usata N volte».
+81. **Un incantesimo ha il suo livello di lancio nel catalogo.** Quelli creati dalla Forgia lo hanno già; per gli altri lo scrivi in Mondo → Abilità. Senza, non c'è overcast.
+82. **La Forgia non blocca più un incantesimo per le sfere e non chiede di forzare.** (D30) Mostra il grado e il livello di lancio, e avvisa: «non ha ancora studiato Aqua».
+83. **Il grado nelle sfere viene dalla sezione «Abilità».** (D3) Conta la conoscenza della sfera che il personaggio ha lì. Le skill con il nome della sfera scritte sulle schede non contano più.
+84. **Gli incantesimi combinati non richiedono più il Grado VII.** (D30)
+85. **A un tiro alleghi le abilità della sezione «Abilità».** Le skill delle schede non compaiono più fra gli allegati. Titoli, talenti e Fortuna restano com'erano.
+86. **Ogni uso resta scritto.** Il Master lo legge dalla scheda: quando, con quale nodo, con che grado, con che esito.
+87. **Uno status dice da quale abilità viene anche se la rinomini.** Se togli l'abilità al personaggio resta «da un'abilità».
+88. **Un'abilità citata dentro un'altra deve esistere nel catalogo.** L'editor rifiuta «dopo Palla di Fuoco» se «Palla di Fuoco» non c'è.
+89. **I numeri non cambiano.** Stesse meccaniche, stessi risultati: 115.058 valori confrontati fra il programma di prima e quello nuovo. Le 162 differenze sono tutte nella forma (l'id al posto del nome, i campi nuovi).
 
 ### Gli editor del catalogo
 Misurato il 25/11/2026 su una copia del database. Dettagli in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md). I numeri da 300 sono provvisori.

@@ -79,7 +79,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       {(c.status.length > 0 || c.mantenuti.length > 0) && (
         <div className="cb-sts">
           {c.status.filter((s) => !s.mod?.scudo).map((s, i) => <StatusChip key={`${s.nome}-${i}`} s={s} />)}
-          {c.mantenuti.map((m) => <span key={m.abilita} className="chip violet cb-st" title={`Mantiene ${m.abilita} da ${m.turni} turni`}>↻ {m.abilita}</span>)}
+          {c.mantenuti.map((m) => <span key={m.abilita} className="chip violet cb-st" title={`Mantiene ${m.nome ?? m.abilita} da ${m.turni} turni`}>↻ {m.nome ?? m.abilita}</span>)}
         </div>
       )}
       <div className="cb-meta xs muted">

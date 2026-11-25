@@ -57,7 +57,11 @@ export function anteprimaPotenza(a: number | null, b: number | null): string {
 export function dettaglio(a: AbilitaDef, xPredefinito = 10): string {
   const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
-  if (a.tipo === "incantesimo") righe.push(`Sfere: ${a.sfere.map((s) => s.codice).join(", ") || "nessuna"}`);
+  if (a.tipo === "incantesimo") {
+    righe.push(`Sfere: ${a.sfere.map((s) => s.codice).join(", ") || "nessuna"}`);
+    righe.push(a.livello_lancio != null ? `Livello di lancio: ${a.livello_lancio}` : "Livello di lancio non stimato: nessun overcast");
+  }
+  if (a.efficacia != null) righe.push(`Efficacia: ${a.efficacia}`);
   if (a.tipo === "miracolo") {
     righe.push(`Dio: ${a.dio ?? "—"}`);
     const p = anteprimaPotenza(a.potenza_a, a.potenza_b);
@@ -78,12 +82,12 @@ export function dettaglio(a: AbilitaDef, xPredefinito = 10): string {
 export interface Modulo {
   tipo: TipoAbilita; nome: string; descrizione: string; mech: Mech | null; dio_id: number | null;
   potenza_a: string; potenza_b: string; sfere: number[]; sfera_id: number | null; deriva_da_id: number | null;
-  categoria_id: number | null; x_ciclo: string; alias: string;
+  categoria_id: number | null; x_ciclo: string; alias: string; livello_lancio: string; efficacia: string;
 }
 
 export function moduloVuoto(tipo: TipoAbilita = "skill"): Modulo {
   return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", sfere: [], sfera_id: null,
-           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "" };
+           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "" };
 }
 
 const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
@@ -91,7 +95,8 @@ const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","
 export function moduloDi(a: AbilitaDef): Modulo {
   return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech_nomi, dio_id: a.dio_id,
            potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
-           deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", ") };
+           deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
+           livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia) };
 }
 
 /** Numero digitato («0,1»); null se vuoto, NaN se non è un numero. */
@@ -110,15 +115,19 @@ export function problema(m: Modulo): string {
   }
   const x = numero(m.x_ciclo);
   if (x != null && (!Number.isInteger(x) || x < 1 || x > 99)) return "Il grado X va da 1 a 99, oppure vuoto.";
+  const l = numero(m.livello_lancio);
+  if (m.tipo === "incantesimo" && l != null && (!Number.isInteger(l) || l < 1 || l > 10)) return "Il livello di lancio va da 1 a 10, oppure vuoto.";
+  const e = numero(m.efficacia);
+  if (e != null && (!Number.isInteger(e) || e < 1 || e > 999)) return "L'efficacia è un numero intero da 1 in su, oppure vuota.";
   return "";
 }
 
 /** La richiesta al server: solo i campi che hanno senso per quel tipo di abilità. */
 export function corpo(m: Modulo): AbilitaCorpo {
   const c: AbilitaCorpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, mech: m.mech,
-                            x_ciclo: numero(m.x_ciclo), alias: elencoAlias(m.alias) };
+                            x_ciclo: numero(m.x_ciclo), alias: elencoAlias(m.alias), efficacia: numero(m.efficacia) };
   if (m.tipo === "miracolo") Object.assign(c, { dio_id: m.dio_id, potenza_a: numero(m.potenza_a), potenza_b: numero(m.potenza_b) });
-  if (m.tipo === "incantesimo") c.sfere = m.sfere;
+  if (m.tipo === "incantesimo") Object.assign(c, { sfere: m.sfere, livello_lancio: numero(m.livello_lancio) });
   if (m.tipo === "skill") Object.assign(c, { sfera_id: m.sfera_id, deriva_da_id: m.sfera_id != null ? null : m.deriva_da_id, categoria_id: m.categoria_id });
   return c;
 }

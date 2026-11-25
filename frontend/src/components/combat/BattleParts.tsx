@@ -41,18 +41,18 @@ export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
   return (
     <div className="sysmsg gold cb-react" role="alert">
       <span className="tag">[REAZIONE]</span>
-      <span><b>{actor?.nome ?? "?"}</b> sta per usare <b>{w.abilita}</b>{targets ? <> su {targets}</> : null}.</span>
+      <span><b>{actor?.nome ?? "?"}</b> sta per usare <b>{w.nome ?? w.abilita}</b>{targets ? <> su {targets}</> : null}.</span>
       {mineCand.length > 0 ? (
         <div className="row">
           {mineCand.map((c) => (
             <button key={`${c.id}-${c.abilita}`} type="button" className="btn primary" disabled={busy}
-              onClick={() => onReact(w.id, c.id, c.abilita)}>{c.nome}: {c.abilita}</button>
+              onClick={() => onReact(w.id, c.id, c.abilita)}>{c.nome}: {c.nome_abilita ?? c.abilita}</button>
           ))}
           {canSkip && <button type="button" className="btn" disabled={busy} onClick={() => onReact(w.id, null, null)}>Nessuna reazione</button>}
         </div>
       ) : canSkip ? (
         <div className="row">
-          <span className="xs muted">Può reagire: {(w.candidati ?? []).map((c) => `${c.nome} (${c.abilita})`).join(", ")}</span>
+          <span className="xs muted">Può reagire: {(w.candidati ?? []).map((c) => `${c.nome} (${c.nome_abilita ?? c.abilita})`).join(", ")}</span>
           <button type="button" className="btn" disabled={busy} onClick={() => onReact(w.id, null, null)}>Prosegui senza reazione</button>
         </div>
       ) : <span className="xs muted">In attesa della risposta degli avversari…</span>}
@@ -71,7 +71,7 @@ export function Pending({ battle }: { battle: Battle }) {
       {items.map((w) => (
         <span key={w.id} className={`chip ${w.tipo === "trappola" ? "warn" : "gold"}`}
           title={w.tipo === "canalizzazione" ? "Canalizzazione: si può interrompere" : w.tipo === "bomba" ? "Esplode quando scade" : "Scatta quando un nemico agisce"}>
-          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
+          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.nome || w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
         </span>
       ))}
     </div>

@@ -72,7 +72,8 @@ export interface Ticket {
 }
 /** Richiesta di incantesimo: bozza del wizard della Forgia e riepilogo calcolato dal server all'invio. */
 export type MagicKind = "spells" | "miracles";
-export interface IncantoCard { name: string; type: string; summary: string; effect: string; mech_text: string; issues: string[] }
+/** `info` = il grado del PG nelle sfere a confronto con il livello di lancio: solo informazione (D30). */
+export interface IncantoCard { name: string; type: string; summary: string; effect: string; mech_text: string; issues: string[]; info?: string[] }
 export interface IncantoMeta { forge_kind: MagicKind; draft: Draft; card: IncantoCard; note?: string; entry_id: number | null; learned?: boolean }
 export function incantoMeta(t: Ticket): IncantoMeta | null {
   const m = t.meta as unknown as IncantoMeta | null | undefined;

@@ -713,9 +713,10 @@ class StatusIstanza(Base):
     soglia). Vuoto non vuol dire più «applicato dal Master»: come è arrivato lo dice `veicolo` (D55).
     **Origine (D55, passo 6c-3)**: `veicolo` = `mano` (il Master, a mano), `abilita` (un'abilità usata) o `sistema`
     (il programma: morte, combinazione, soglia, tempo); vuoto = non registrato, per le righe nate prima. Per
-    un'abilità: `origine_abilita` = il suo nome (un testo solo finché le abilità non sono voci del catalogo: al passo 7
-    diventa `origine_voce_id`) e `usata_da_pg_id` = il PG che l'ha usata. `applicata_da` = l'utente che ha fatto la
-    richiesta, sempre.
+    un'abilità del catalogo (passo 7c): `origine_pg_abilita_id` = l'istanza che l'ha causato (vuota se l'istanza è
+    stata tolta, o se l'abilità non è un'istanza: l'attacco base, l'abilità di una creatura) e `origine_voce_id` = la
+    sua definizione; `usata_da_pg_id` = il PG che l'ha usata. Nessun nome salvato. `applicata_da` = l'utente che ha
+    fatto la richiesta, sempre.
     Tre campi in più rispetto allo schema, serviti a non perdere ciò che lo scontro sa di un'istanza: `etichetta`
     (testo mostrato quando non è il nome della definizione: «Forma: Lupo»), `chiave` (a cosa si riferisce, quando è
     un vocabolario del motore: la statistica di combattimento di «Modifica», oppure uno dei tre tipi di danno di
@@ -756,8 +757,8 @@ class StatusIstanza(Base):
     scatto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # D55: l'origine (vedi sopra)
     veicolo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
-    origine_abilita: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
     usata_da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True, default=None)
+    origine_pg_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
 
 
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
@@ -790,6 +791,10 @@ class Abilita(Base):
                         name="solo_skill"),
         CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"),
         CheckConstraint("mech_versione >= 1", name="mech_versione"),
+        # passo 7c: il livello di lancio è solo degli incantesimi (serve all'overcast, calcolato al lancio: D30)
+        CheckConstraint("livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1 AND livello_lancio <= 10)",
+                        name="livello_lancio"),
+        CheckConstraint("efficacia IS NULL OR efficacia >= 1", name="efficacia"),
     )
     voce_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sottotipo: Mapped[str] = mapped_column(String(20))
@@ -801,6 +806,9 @@ class Abilita(Base):
     sfera_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
     deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categoria_skill.voce_id"), nullable=True, default=None, index=True)
+    livello_lancio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = non stimato
+    # l'efficacia della definizione (formule «× efficacia»); NULL = vale il grado con cui l'abilità viene usata
+    efficacia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id], primaryjoin="Abilita.voce_id == Voce.id")
     sfere: Mapped[list["IncantesimoSfera"]] = relationship(
         order_by="IncantesimoSfera.sfera_id", cascade="all, delete-orphan", lazy="selectin")
@@ -888,6 +896,54 @@ class Particolarita(Base):
     ciclo: Mapped[int] = mapped_column(Integer, nullable=False)
     contesto_dio: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
+
+
+# ---------- Abilità: l'uso (passo 7c, SCHEMA.md §4.7; D2, D10, D30) ----------
+
+class UsoAbilita(Base):
+    """Lo storico d'uso di un'istanza (D2): quando, in quale scontro e round (`turno`), su chi (`bersagli`), insieme a
+    cosa (`insieme_a`), con che esito. `grado` è il grado usato: quello del nodo scelto come paradigma, o la somma dei
+    nodi combinati (D10); i nodi stanno in `uso_nodo`. `livello_lancio` e `overcast` (D30): l'overcast si calcola al
+    lancio sul grado del paradigma; `overcast_calcolato` è ciò che il programma ha calcolato, `overcast` ciò che vale
+    dopo l'eventuale correzione del Master. `usata_da` = l'utente che ha fatto la richiesta.
+    Solo app/uso.py la scrive."""
+    __tablename__ = "uso_abilita"
+    __table_args__ = (
+        CheckConstraint("grado >= 0", name="grado"),
+        CheckConstraint("turno IS NULL OR turno >= 0", name="turno"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
+    turno: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    bersagli: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    insieme_a: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    esito: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    grado: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    livello_lancio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    overcast: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+
+
+class UsoNodo(Base):
+    """Un nodo del paradigma scelto per un uso (D10): l'istanza con cui l'abilità è stata eseguita. Più righe = nodi
+    combinati. Solo app/uso.py la scrive."""
+    __tablename__ = "uso_nodo"
+    uso_id: Mapped[int] = mapped_column(ForeignKey("uso_abilita.id", ondelete="CASCADE"), primary_key=True)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class RollNodo(Base):
+    """Un nodo allegato a un tiro (D10): l'istanza da cui viene il bonus, con il bonus (`mod`) e la nota. Il nome non
+    si salva: si legge dal catalogo. Solo app/uso.py la scrive."""
+    __tablename__ = "roll_nodo"
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), primary_key=True)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), primary_key=True, index=True)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
 @event.listens_for(Session, "before_flush")

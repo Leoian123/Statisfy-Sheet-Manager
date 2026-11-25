@@ -44,7 +44,8 @@ class SimIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     attaccante: Side
     bersaglio: Side
-    abilita: list[str] = Field(default_factory=list, max_length=60)  # vuoto = tutte quelle con numeri
+    # le chiavi delle abilità da provare (quelle che la risposta dà in `id`); vuoto = tutte quelle con numeri
+    abilita: list[str] = Field(default_factory=list, max_length=60)
     grado: int | None = Field(None, ge=1, le=100)  # efficacia al posto di quella in scheda
     bonus_danni: float = Field(0, ge=-100, le=1000, allow_inf_nan=False)  # % in più (come «Potenziato»)
 
@@ -72,9 +73,10 @@ def _side(db: Session, s: Side, cid: str, lato: str) -> dict:
     return c
 
 
-def _cost(m: dict) -> tuple[str, float]:
+def _cost(ab: dict) -> tuple[str, float]:
+    """Il costo come si mostra: per un'abilità del catalogo con i codici delle risorse letti dal catalogo (`mostra`)."""
     parts, tot = [], 0.0
-    for k in m.get("costi") or []:
+    for k in (ab.get("mostra") or {}).get("costi") or ab["mech"].get("costi") or []:
         if k.get("per", "lancio") != "lancio":
             continue
         v = rules.num(k.get("valore"))
@@ -109,10 +111,10 @@ def simulate(data: SimIn, db: Session = Depends(get_db)):
     out = []
     for ab in att["abilita"]:
         m = ab["mech"]
-        if m.get("tipo") == "passiva" or (wanted and ab["nome"].lower() not in wanted):
+        if m.get("tipo") == "passiva" or (wanted and E.kid(ab).lower() not in wanted):
             continue
-        cost_txt, cost = _cost(m)
-        row = {"abilita": ab["nome"], "tipo": "attacco" if ab.get("base") else m.get("tipo"), "testo": bool(ab.get("testo")),
+        cost_txt, cost = _cost(ab)
+        row = {"id": E.kid(ab), "abilita": ab["nome"], "tipo": "attacco" if ab.get("base") else m.get("tipo"), "testo": bool(ab.get("testo")),
                "costo": cost_txt, "costo_valore": rules.clean(cost)}
         if ab.get("testo"):
             out.append({**row, "nota": "Solo testo: nessun numero da calcolare."})
@@ -125,7 +127,7 @@ def simulate(data: SimIn, db: Session = Depends(get_db)):
         st = E.new_state([me, dict(ber)], codici, catalogo)
         st["ordine"] = [A, B]
         try:
-            p = E.preview(st, {"attore": A, "abilita": ab["nome"], "bersagli": [target], "forza": True})
+            p = E.preview(st, {"attore": A, "abilita": E.kid(ab), "bersagli": [target], "forza": True})
         except E.EngineError as ex:
             out.append({**row, "nota": str(ex)})
             continue

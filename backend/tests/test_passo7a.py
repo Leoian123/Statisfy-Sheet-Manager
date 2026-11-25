@@ -388,7 +388,8 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     assert (spell["tipo"], [s["codice"] for s in spell["sfere"]], spell["tipi_danno"]) == ("incantesimo", ["Vis"], ["Vis"])
     assert spell["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(spell["sfere"][0]["id"])   # riferimento
     assert r.json()["entry"]["data"]["mech"]["effetti"][0]["formula"]["tipo"] == "Vis"              # la libreria resta com'era
-    assert spell["mech"]["costi"][0]["risorsa"] == "MP" and spell["mech"]["etichette"] == ["Vis"]
+    assert spell["mech_nomi"]["costi"][0]["risorsa"] == "MP" and spell["mech_nomi"]["etichette"] == ["Vis"]
+    assert spell["mech"]["etichette"] == [TD.rif_voce(spell["sfere"][0]["id"])]  # passo 7c: anche l'etichetta-sfera
 
     r = save(client, master, "miracles", MIRACLE)
     assert r.status_code == 201, r.text

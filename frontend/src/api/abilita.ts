@@ -23,6 +23,10 @@ export interface AbilitaDef {
   sfera_id: number | null; sfera: string | null; sfera_radice_id: number | null;
   deriva_da_id: number | null; deriva_da: string | null; rami: number;
   categoria_id: number | null; categoria: string | null;
+  /** Solo incantesimi: sotto questo grado nella sfera il lancio conta come overcast. null = non stimato. */
+  livello_lancio: number | null;
+  /** Il moltiplicatore delle formule «× efficacia»; null = vale il grado con cui l'abilità viene usata. */
+  efficacia: number | null;
 }
 export interface CategoriaSkill { id: number; nome: string; descrizione: string; alias: string[]; archiviata: boolean; skill: number }
 export interface Catalogo {
@@ -41,6 +45,7 @@ export interface AbilitaCorpo {
   nome?: string; descrizione?: string | null; mech?: Mech | null; dio_id?: number | null;
   potenza_a?: number | null; potenza_b?: number | null; sfere?: number[]; sfera_id?: number | null;
   deriva_da_id?: number | null; categoria_id?: number | null; x_ciclo?: number | null; alias?: string[];
+  livello_lancio?: number | null; efficacia?: number | null;
 }
 export interface CategoriaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
 

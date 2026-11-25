@@ -27,7 +27,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
 from app.serialize import rules_input
-from conftest import login, pre_alembic, status_seed
+from conftest import chiave, istanza, login, pre_alembic, status_seed
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import regola, sid
@@ -63,8 +63,9 @@ def togli_tutto(client, master, i=1):
 
 
 def usa(client, h, i, abilita, bersaglio=None, atteso=200):
+    # passo 7c: si usa l'istanza del catalogo, per id; il nome lo traduce qui il test
     r = client.post(f"/api/characters/{i}/abilita", headers=h,
-                    json={"abilita": abilita, **({"bersaglio": bersaglio} if bersaglio else {})})
+                    json={"istanza_id": istanza(client, i, abilita) or 0, **({"bersaglio": bersaglio} if bersaglio else {})})
     assert r.status_code == atteso, r.text
     return r.json()
 

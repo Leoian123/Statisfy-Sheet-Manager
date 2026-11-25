@@ -20,7 +20,26 @@ export interface ActiveStatus {
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
 export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean }
+/** Un nodo dell'albero fra cui si sceglie il paradigma (D10): un'istanza del catalogo che il personaggio conosce. */
+export interface ParadigmNode {
+  id: number; abilita_id: number; nome: string; parent_id: number | null; profondita: number;
+  grado: number; x: number; padroneggiato: boolean;
+}
+/** Un albero del paradigma: quello della skill, oppure quello della conoscenza di una sfera dell'incantesimo.
+ *  `radice_id` null = il personaggio non ha studiato quella sfera (lancia lo stesso, con grado 0). */
+export interface ParadigmTree {
+  sfera_id: number | null; sfera: string | null; radice_id: number | null; nodi: ParadigmNode[];
+  predefinito: number[]; complessivo: number;
+}
 export interface CombatAbility {
+  /** La chiave con cui l'abilità si indica al server: `ist:<id>` per quelle del catalogo, il nome per l'attacco base. */
+  id: string;
+  /** L'istanza del catalogo (`pg_abilita`); null per l'attacco base e le passive di talenti e titoli. */
+  istanza_id?: number | null; abilita_id?: number | null;
+  /** Gli alberi fra cui scegliere il nodo con cui eseguirla (solo le abilità del catalogo). */
+  paradigma?: ParadigmTree[];
+  /** Il livello di lancio dell'incantesimo, se il catalogo lo indica: sotto quel grado il lancio è overcast. */
+  livello_lancio?: number | null;
   nome: string; grado: number | null; tipo: MechKind; timing: MechTiming; azione: MechActionSlot; durata: MechDuration;
   etichette: string[]; costi: MechCost[]; cd: { valore: number; unita: string }; bersaglio: MechTarget | null;
   descrizione: string; base: boolean;
@@ -66,14 +85,16 @@ export interface Combatant {
   stat: Record<string, number>; posizione: string; iniziativa?: number;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
   ricarica_reale?: Record<string, string>;
-  mantenuti: { abilita: string; turni: number; bersagli: string[]; resta: number }[];
+  /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
+  mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];
   azioni: { principale: number; bonus: number; reazione: number };
   abilita: CombatAbility[]; evocazione?: { fonte: string; turni: number };
 }
 export interface Waiting {
   id: string; tipo: "reazione" | "canalizzazione" | "bomba" | "trappola"; fonte?: string; attore?: string;
-  abilita: string; turni?: number; bersagli?: string[];
-  candidati?: { id: string; nome: string; abilita: string; bersaglio: boolean }[];
+  /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
+  abilita: string; nome?: string; turni?: number; bersagli?: string[];
+  candidati?: { id: string; nome: string; abilita: string; nome_abilita?: string; bersaglio: boolean }[];
 }
 export interface LogLine { r: number; t: string; k: string }
 export interface BattleState {
@@ -88,9 +109,15 @@ export interface Battle {
   mine: string[]; master: boolean; can_undo: boolean; result?: BattleResult;
 }
 export interface RollRequestSpec { key: string; tipo: "d100" | "valore"; label: string; min: number; max: number; soglia: number | null }
+/** Il paradigma verificato dal server per l'anteprima: i gradi per albero e l'overcast (D10, D30). */
+export interface ParadigmCheck {
+  alberi: { sfera_id: number | null; sfera: string | null; nodi: number[]; nomi: string[]; grado: number }[];
+  grado: number; efficacia: number; livello_lancio: number | null; overcast: boolean; note: string[];
+}
 export interface BattlePreview {
+  paradigma?: ParadigmCheck | null;
   passi: string[]; richieste: RollRequestSpec[]; stima: Record<string, Record<string, [number, number]>>;
-  eventi: LogLine[]; reazioni: { id: string; nome: string; abilita: string; bersaglio: boolean }[];
+  eventi: LogLine[]; reazioni: { id: string; nome: string; abilita: string; nome_abilita?: string; bersaglio: boolean }[];
 }
 export interface BattleCandidates {
   encounters: { id: number; name: string; summary: string; party: number[]; creatures: number }[];
@@ -109,11 +136,12 @@ export const battleApi = {
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
   start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),
-  preview: (id: number, attore: string, abilita: string, bersagli: string[]) =>
-    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli }),
+  /** `abilita` = la chiave (`CombatAbility.id`); `nodi` = il paradigma scelto (vuoto = predefinito). */
+  preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = []) =>
+    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli, nodi }),
   act: (id: number, version: number, attore: string, abilita: string, bersagli: string[],
-        tiri: Record<string, number> = {}, forza = false) =>
-    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza }),
+        tiri: Record<string, number> = {}, forza = false, nodi: number[] = []) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza, nodi }),
   react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = []) =>
     request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>

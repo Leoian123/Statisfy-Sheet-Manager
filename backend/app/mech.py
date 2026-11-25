@@ -87,8 +87,13 @@ DURATIONS = {"istantaneo": "Istantaneo", "turni": "Per N turni", "mantenuto": "M
 # Costi che non sono una risorsa. Ogni altro costo indica una risorsa del catalogo con il suo codice (MP, KI…):
 # quali esistono lo dice il catalogo, non un elenco qui (D9). La Fede non è un costo (D16).
 COSTI_SPECIALI = {"stack": "Stack di status", "cariche": "Cariche"}
-CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9})$")]
-CodiceRisorsa = Annotated[str, Field(pattern=r"^([a-z][a-z0-9]{0,9})?$")]
+# Le statistiche di combattimento che il motore tiene su ogni combattente (engine.DEFAULT_STATS): vocabolario chiuso.
+# Ogni altra statistica indicata da una meccanica è una voce del catalogo, per id.
+STAT_COMBATTIMENTO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
+# Nelle meccaniche salvate nel catalogo (passo 7c) la risorsa è un riferimento, `voce:<id>`; il codice («MP») è ciò
+# che scrivono l'editor e i modelli della Forgia, e diventa un riferimento in `abilita.mech_da_nomi`.
+CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9}|voce:[0-9]{1,12})$")]
+CodiceRisorsa = Annotated[str, Field(pattern=r"^([a-z][a-z0-9]{0,9}|voce:[0-9]{1,12})?$")]
 CD_UNITS = {"turni": "turni", "ore": "ore", "giorni": "giorni", "settimana": "settimana"}
 KINDS = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "attacco": "Attacco",
          "passiva": "Passiva"}
@@ -101,7 +106,9 @@ class _M(BaseModel):
 class Trigger(_M):
     evento: Literal[tuple(EVENTS)] = "al_lancio"  # type: ignore[valid-type]
     chi: Literal["se", "bersaglio"] = "se"  # inizio/fine turno di chi
-    abilita: Short = ""  # dopo_abilita: nome o #etichetta; azione_nemica: lancio|attacco|movimento|"" (qualsiasi)
+    # dopo_abilita: un'abilità o una #etichetta (nel catalogo: `voce:<id>`, `#voce:<id>` di una sfera, `attacco`; il
+    # nome solo dove la meccanica entra nel programma); azione_nemica: lancio|attacco|movimento|"" (qualsiasi)
+    abilita: Short = ""
     soglia: Pct = 0  # soglia_hp: percentuale
 
 
@@ -154,12 +161,17 @@ class Azione(_M):
     status: Short = ""  # status_*: nome di uno status del catalogo (app/status.py lo traduce in id, in un punto solo)
     stack: int = Field(1, ge=1, le=99)
     turni: int = Field(0, ge=0, le=99)
-    stat: Annotated[str, Field(max_length=20)] = ""  # stat_mod: chiave derivata o codice statistica
+    # stat_mod, status_applica: a cosa si riferisce. Una statistica di combattimento (`STAT_COMBATTIMENTO`, vocabolario
+    # chiuso del motore), oppure una statistica del catalogo o un tipo di danno: nel catalogo per riferimento
+    # (`voce:<id>`), in ingresso anche con il codice («STR») o il nome («Ignis»)
+    stat: Annotated[str, Field(max_length=20)] = ""
     valore: Num = 0  # % (stat_mod, marchio…), turni (cd_mod), quantità generica
     pct: Pct = 0  # danno_e_cura: % del danno che diventa cura; esegui_sotto: soglia; resuscita: % vita; riflesso
     risorsa: CodiceRisorsa = ""  # op «risorsa»: codice minuscolo di una risorsa del catalogo ("" = mp)
     modo: Annotated[str, Field(max_length=20)] = ""  # risorsa: dai|togli|ruba · sposta: spingi|attira|scambia · turno_mod: extra|anticipa|ritarda · dispel: buoni|cattivi
-    nome: Short = ""  # evoca / trasforma / campo
+    # trasforma / campo: il nome della forma o del campo (un testo: non indica una voce). evoca: la specie evocata,
+    # nel catalogo per riferimento alla voce del bestiario (`voce:<id>`), in ingresso con il nome
+    nome: Short = ""
     hp: Pos = 0  # evoca: vita della creatura
     eccesso_scudo: bool = False  # cura: la cura oltre il massimo diventa scudo
     # solo nelle abilità scritte prima degli editor del catalogo: la polarità di un'etichetta che non è uno status
@@ -205,7 +217,7 @@ class Durata(_M):
 
 
 class Interazione(_M):
-    dopo: Short  # nome di un'abilità o #etichetta
+    dopo: Short  # un'abilità o una #etichetta: come `Trigger.abilita` per «dopo_abilita»
     entro_turni: int = Field(1, ge=1, le=10)
     consuma_status: Short = ""
     effetto: Effetto
@@ -477,11 +489,14 @@ def describe(m: Mech) -> str:
 
 def resource_errors(m: Mech, codici) -> list[str]:
     """Errori sulle risorse indicate da una meccanica: il costo e l'azione «risorsa» devono indicare una risorsa che
-    esiste nel catalogo. `codici` = codici delle risorse del catalogo (app/risorse.codici)."""
+    esiste nel catalogo. `codici` = codici delle risorse del catalogo (app/risorse.codici: {CODICE: id}). La risorsa
+    può essere indicata con il codice oppure, come nel catalogo, con il riferimento `voce:<id>`."""
     noti = {str(c).upper() for c in codici}
+    if isinstance(codici, dict):
+        noti |= {f"VOCE:{v}" for v in codici.values()}
     errs = []
     for c in m.costi:
-        if c.risorsa not in COSTI_SPECIALI and c.risorsa not in noti:
+        if c.risorsa not in COSTI_SPECIALI and c.risorsa.upper() not in noti:
             errs.append(f"Costo: la risorsa «{c.risorsa}» non esiste nel catalogo.")
 
     def effetti():

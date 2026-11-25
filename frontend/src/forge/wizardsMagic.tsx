@@ -23,7 +23,7 @@ const D = {
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
   traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
   metaSfera: "Metamagie di sfera: +2 livelli ciascuna.",
-  gradoConsigliato: "Grado consigliato in ogni sfera ≥ livello di lancio, altrimenti il lancio conta come overcast (+2 al backlash).",
+  gradoConsigliato: "Sotto il livello di lancio il lancio conta come overcast (+2 al backlash). Si calcola al momento del lancio, sul grado del nodo che il giocatore sceglie, e il Master può toglierlo dopo: qui lo conti solo se scegli «Sì».",
   sintonia: "Con più sfere la sintonia della zona si somma sfera per sfera, limite ±2.",
   efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
   miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
@@ -134,9 +134,9 @@ const incantesimo: WizardDef = {
           const r = reqs[i];
           return <li key={y.s} className="wz-selrow">
             <div className="wz-selh"><b>{i + 1}. {y.s}</b>{i === 0 && <span className="chip gold">principale</span>}
-              {r && <span className={`chip ${r.status === "ok" ? "good" : r.status === "overcast" ? "warn" : "bad"}`}
-                title={`Richiede Grado ${roman(x, r.need)}${x.d.combo ? " (combinazione)" : ""}; consigliato Grado ${roman(x, r.rec)}. Il PG ha ${r.has ? "Grado " + roman(x, r.has) : "nessun grado"}.`}>
-                Grado {roman(x, r.need)}+ · PG {roman(x, r.has)}</span>}
+              {r && <span className="chip muted"
+                title={`Solo informazione. ${x.c.char?.name ?? "Il PG"} ${r.studiata ? `ha Grado ${roman(x, r.has)} in ${r.s} (complessivo ${r.complessivo})` : `non ha ancora studiato ${r.s}`}; il livello di lancio è ${r.rec}. L'incantesimo si può avere e lanciare comunque: sotto il livello di lancio conta come overcast, calcolato al lancio sul nodo scelto.`}>
+                PG {r.studiata ? roman(x, r.has) : "—"} · lancio {r.rec}</span>}
               <span className="wz-tools">
                 <button type="button" className="btn icon" aria-label={`Sposta ${y.s} in su`} disabled={i === 0}
                   onClick={() => x.upd((d) => { [d.spheres[i - 1], d.spheres[i]] = [d.spheres[i], d.spheres[i - 1]]; })}>↑</button>
@@ -160,8 +160,8 @@ const incantesimo: WizardDef = {
             </>}
         </div>
         <CheckF path="combo" label="Combinazione di incantesimi già consolidati (fusione, layering…)"
-          hint={`Richiede Grado ${roman(x, x.meta.combo_grade)} in ogni sfera, Mana ×1,5, tempo di lancio +50% (Magic.txt).`} />
-        <p className="xs muted">Requisiti verificati su {x.c.char?.name ?? "—"} (si cambia all'ultimo passo). Ogni sfera va posseduta: almeno Grado I.</p>
+          hint="Mana ×1,5, tempo di lancio +50% (Magic.txt). Nessun grado minimo: sotto il livello di lancio conta come overcast, come ogni incantesimo." />
+        <p className="xs muted">I gradi mostrati sono di {x.c.char?.name ?? "—"} (si cambia all'ultimo passo) e sono solo un'informazione: un incantesimo si può avere anche senza conoscerne la sfera.</p>
       </>;
     } },
     { render: (x) => {
@@ -207,7 +207,7 @@ const incantesimo: WizardDef = {
           <CheckF path="risk.interrupt" label="Valuta con lancio interrotto (+3)" />
           <div className="wz-grid2">
             <SelF path="risk.overcast" label="Overcast (+2)" after={<Decided why={D.gradoConsigliato} />} opts={[
-              { v: "auto", l: `Automatico da ${x.c.char?.name ?? "PG"} (${x.c.overcast_auto ? "sì" : "no"})` }, { v: "si", l: "Sì" }, { v: "no", l: "No" }]} />
+              { v: "auto", l: "Si calcola al lancio" }, { v: "si", l: "Sì: contalo nella stima" }, { v: "no", l: "No" }]} />
             <SelF path="risk.protections" label="Protezioni prese (−1 ciascuna)" num opts={[0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: String(n) }))} />
           </div>
         </fieldset>
@@ -226,20 +226,20 @@ const incantesimo: WizardDef = {
       return <>
         <SpellCard />
         {charSel(x)}
-        <div className="wz-box"><span className="label">Requisiti su {ch?.name ?? "—"}</span>
+        <div className="wz-box"><span className="label">Le sfere di {ch?.name ?? "—"}</span>
           {ch ? <ul className="wz-reqs">
-            {reqs.map((r) => <li key={r.s}><span>{r.s} <span className="xs muted">{r.has ? `Grado ${roman(x, r.has)}${r.pct != null ? ` · ${r.pct}${r.pct === "MAX" ? "" : "%"}` : ""}` : "non posseduta"}</span></span>
-              <span className={r.status === "ok" ? "wz-ok" : r.status === "overcast" ? "wz-warn" : "wz-bad"}>{r.status === "ok" ? "✓" : r.status === "overcast" ? `overcast (consigliato ${roman(x, r.rec)})` : `serve Grado ${roman(x, r.need)}`}</span></li>)}
+            {reqs.map((r) => <li key={r.s}><span>{r.s} <span className="xs muted">{r.studiata ? `Grado ${roman(x, r.has)}${r.pct != null ? ` · ${r.pct}%` : ""} · complessivo ${r.complessivo}` : "non ancora studiata"}</span></span>
+              <span className="muted" title="Solo informazione: non blocca l'assegnazione. L'overcast si calcola al lancio, sul nodo scelto.">{r.status === "ok" ? `livello di lancio ${r.rec}` : `sotto il livello di lancio ${r.rec}`}</span></li>)}
             <li><span>Mana massimo <span className="xs muted">{ni(ch.mp)} MP</span></span><span className={cost <= ch.mp ? "wz-ok" : "wz-warn"}>{cost <= ch.mp ? "✓" : "costo oltre il massimo"}</span></li>
-            <li><span>Classe <span className="xs muted">{ch.classe || "—"}</span></span><span className={ch.mage ? "wz-ok" : "muted"}>{ch.mage ? "✓ Mago" : "basta possedere le sfere"}</span></li>
+            <li><span>Classe <span className="xs muted">{ch.classe || "—"}</span></span><span className={ch.mage ? "wz-ok" : "muted"}>{ch.mage ? "✓ Mago" : "—"}</span></li>
           </ul> : <span className="small muted">Nessun PG.</span>}
-          <span className="xs muted">Grado della sfera = skill di tipo Knowledge con lo stesso nome.</span>
+          {((x.c.avvisi ?? []) as string[]).length > 0 && <div className="sysmsg" role="status"><span className="tag">[AVVISO]</span>{((x.c.avvisi ?? []) as string[]).map((t) => <span key={t}>{t}.</span>)}<span className="xs muted">Si assegna lo stesso.</span></div>}
+          <span className="xs muted">Grado nella sfera = quello della sua conoscenza fra le abilità del catalogo che il PG conosce (sezione «Abilità» della scheda).</span>
         </div>
         {x.mode === "player" ? (x.c.can_skill ? <PlayerNote what="l'incantesimo" ch={ch?.name ?? "il tuo PG"} /> : <Ref>Un incantesimo improvvisato non diventa una skill: se il Master lo approva resta nella libreria della campagna.</Ref>) : <>
           {x.mode === "forge" && <CheckF path="assign" disabled={!x.c.can_skill} label={`Aggiungi al grimorio di ${ch?.name ?? "—"}`}
             hint={x.c.can_skill ? "Diventa una skill attiva di Grado I all'1%." : "Un incantesimo improvvisato non diventa una skill."} />}
           {x.mode === "approve" && <Ref>{x.c.can_skill ? `Approvando entra nella libreria e nel grimorio di ${ch?.name ?? "—"} (Grado I · 1%).` : "Improvvisato: approvando entra solo nella libreria."}</Ref>}
-          {x.d.assign && x.c.can_skill && x.c.missing > 0 && <CheckF path="force" label="Forza l'assegnazione (decisione del Master)" hint="Le sfere mancanti restano da imparare: il PG non può ancora lanciarlo." />}
         </>}
       </>;
     } },
@@ -251,7 +251,6 @@ const incantesimo: WizardDef = {
     const pairs = (c.pairs ?? []) as Draft[];
     const w = c.worst as Draft | null | undefined;
     const reqs = (c.reqs ?? []) as Draft[];
-    const miss = reqs.filter((r) => r.status === "missing").length;
     const over = reqs.filter((r) => r.status === "overcast").length;
     const ori = x.meta.spell_origins.find((o) => o.key === d.origin);
     return (
@@ -271,8 +270,8 @@ const incantesimo: WizardDef = {
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>
         <PvRow label="Backlash" tip={B ? [...(B.factors as Draft[]).map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`), B.text] : undefined}>
           {B ? <span className={toneCls(B.tone)}>{B.band} · {B.score}</span> : "—"}</PvRow>
-        <PvRow label="Requisiti PG" tip={reqs.map((r) => `${r.s}: PG ${roman(x, r.has)} · richiesto ${roman(x, r.need)} · consigliato ${roman(x, r.rec)}`)}>
-          <span className={miss ? "wz-bad" : over ? "wz-warn" : "wz-ok"}>{!c.char ? "—" : miss ? `${miss} sfer${miss === 1 ? "a" : "e"} mancant${miss === 1 ? "e" : "i"}` : over ? "overcast" : "ok"}</span></PvRow>
+        <PvRow label="Sfere del PG" tip={["Solo informazione: l'overcast si calcola al lancio, sul nodo scelto.", ...reqs.map((r) => `${r.s}: ${r.studiata ? `Grado ${roman(x, r.has)}, complessivo ${r.complessivo}` : "non studiata"} · livello di lancio ${r.rec}`)]}>
+          <span className="muted">{!c.char ? "—" : over ? `${over} sotto il livello di lancio` : "al livello di lancio"}</span></PvRow>
       </PvWin>
     );
   },

@@ -18,10 +18,12 @@ Regole:
 - la skill «conoscenza della sfera» ha `sfera_id`: una per sfera (D3). «Gravità» è Spatium (D36): è un alias;
 - un ramo («Spada: Iaido») è una skill con `deriva_da_id`: una sola definizione per ramo (D20);
 - la categoria di una skill è una voce del catalogo, in un elenco curato dal Master (D60): solo per raggruppare;
-- **dentro la meccanica salvata i tipi di danno e gli status sono riferimenti** (`fisico`, `voce:<id>`), mai nomi
-  (D41). I nomi si accettano solo dove una richiesta entra nel programma e diventano riferimenti in `mech_da_nomi`,
-  che per tradurli usa i due soli punti che lo fanno (`tipi_danno.risolvi`, `status.risolvi`). `mech_con_nomi` fa
-  il percorso inverso, per mostrare;
+- **dentro la meccanica salvata ogni entità è un riferimento** (`fisico`, `voce:<id>`), mai un nome (D41; passo 7c):
+  i tipi di danno, gli status, la risorsa di un costo e dell'azione «risorsa», le etichette che sono una sfera, le
+  abilità citate («dopo quale abilità», le combo, le fusioni), la statistica del catalogo modificata da un effetto,
+  la specie di un'evocazione (una voce del bestiario). I nomi si accettano solo dove una richiesta entra nel
+  programma e diventano riferimenti in `mech_da_nomi`. `mech_con_nomi` fa il percorso inverso, per mostrare. Un'abilità
+  citata che non è nel catalogo viene rifiutata; l'attacco base è `attacco`, vocabolario del motore;
 - le voci non si cancellano: si archiviano (scelta tecnica 2).
 """
 from __future__ import annotations
@@ -33,7 +35,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, dei, mech as MECH, risorse, rules, sfere, status
+from . import catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
 from . import tipi_danno as TD
 from .models import _TIPI_ABILITA, Abilita, CategoriaSkill, Dio, IncantesimoSfera, Sfera, Voce
 
@@ -89,24 +91,65 @@ def _effetti(m: dict):
     yield from giu([r.get("effetto") for r in m.get("rider") or [] if r.get("effetto")])
 
 
-def _traduci(m: dict, tipo, st) -> dict:
-    """Copia della meccanica con ogni tipo di danno passato da `tipo` e ogni status da `st`."""
+RIF_ATTACCO = "attacco"  # l'attacco base: non è un'abilità del catalogo, è vocabolario del motore (come `fisico`)
+
+
+def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata) -> dict:
+    """Copia della meccanica con ogni riferimento passato dalla sua funzione: `tipo` i tipi di danno, `st` gli status,
+    `risorsa(testo, azione)` la risorsa di un costo o dell'azione «risorsa», `etichetta` le etichette (anche quella di
+    un rider), `citata` le abilità citate (dopo quale abilità, combo, fusione), `stat` ciò a cui si riferisce una
+    modifica o uno status (una statistica, un tipo di danno), `evocata` la specie di un'evocazione. È l'elenco
+    completo di ciò che in una meccanica indica un'entità del catalogo."""
     out = copy.deepcopy(m)
     for e in _effetti(out):
         if e.get("formula"):
             e["formula"]["tipo"] = tipo(e["formula"].get("tipo"))
-        if (e.get("azione") or {}).get("status"):
-            e["azione"]["status"] = st(e["azione"]["status"])
+        az = e.get("azione") or {}
+        if az.get("status"):
+            az["status"] = st(az["status"])
+        if az.get("op") == "risorsa":
+            az["risorsa"] = risorsa(az.get("risorsa") or "", True)
+        if az.get("stat"):
+            az["stat"] = stat(az["stat"])
+        if az.get("op") == "evoca" and az.get("nome"):
+            az["nome"] = evocata(az["nome"])
+        tr = e.get("trigger") or {}
+        if tr.get("evento") == "dopo_abilita" and tr.get("abilita"):
+            tr["abilita"] = citata(tr["abilita"])
         for c in (e.get("condizioni") or []) + (e.get("scaling") or []):
             if c.get("status"):
                 c["status"] = st(c["status"])
     for c in out.get("costi") or []:
         if c.get("status"):
             c["status"] = st(c["status"])
+        c["risorsa"] = risorsa(c.get("risorsa") or "MP", False)
     for i in out.get("interazioni") or []:
         if i.get("consuma_status"):
             i["consuma_status"] = st(i["consuma_status"])
+        if i.get("dopo"):
+            i["dopo"] = citata(i["dopo"])
+    if out.get("etichette"):
+        out["etichette"] = list(dict.fromkeys(e for e in (etichetta(x) for x in out["etichette"]) if e))
+    for r in out.get("rider") or []:
+        if r.get("etichetta"):
+            r["etichetta"] = etichetta(r["etichetta"])
+    if out.get("fusione"):
+        out["fusione"] = [citata(x) for x in out["fusione"]]
     return out
+
+
+def _trova_citata(db: Session, nome: str) -> int:
+    """L'abilità del catalogo citata per nome in una meccanica. Il nome è unico solo dentro un tipo (D34): se più
+    tipi hanno un'abilità con quel nome non si indovina."""
+    trovate = [v for v in (catalogo.trova(db, "abilita", nome, t) for t in TIPI) if v is not None]
+    if not trovate:
+        raise AbilitaNonValida(f"Meccanica: «{nome}» non è un'abilità del catalogo. Un'abilità citata (dopo quale "
+                               "abilità, combo, fusione) deve esistere nel catalogo; per un'etichetta scrivi #etichetta.")
+    if len(trovate) > 1:
+        tipi = ", ".join(NOMI_TIPI[v.sottotipo].lower() for v in trovate)
+        raise AbilitaNonValida(f"Meccanica: «{nome}» è il nome di più abilità ({tipi}): rinominane una, oppure usa "
+                               "un'etichetta.")
+    return trovate[0].id
 
 
 def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
@@ -114,7 +157,11 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     **l'unico punto in cui i nomi scritti in una meccanica diventano riferimenti**. Valida con `Mech`, controlla sul
     catalogo risorse e tipi di danno, poi scrive ogni tipo di danno come riferimento (`fisico`, `voce:<id>`) e ogni
     status come `voce:<id>`. Un nome di status che non è nel catalogo è rifiutato (D4: niente status liberi; gli
-    editor lo scelgono dall'elenco). Chi manda già riferimenti li ritrova uguali. None = meccanica non definita."""
+    editor lo scelgono dall'elenco). **Dal passo 7c diventano riferimenti anche**: la risorsa di un costo e
+    dell'azione «risorsa» (`voce:<id>`; «stack» e «cariche» restano, sono vocabolario del motore), le etichette che
+    sono una sfera (`voce:<id>`; le altre sono testo libero, senza `#`), le abilità citate (`voce:<id>`, oppure
+    `attacco` per l'attacco base, oppure `#etichetta`). Un'abilità citata che non è nel catalogo è un errore.
+    Chi manda già riferimenti li ritrova uguali. None = meccanica non definita."""
     if grezza is None or grezza == {}:
         return None
     if not isinstance(grezza, Mapping):
@@ -134,7 +181,120 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     def st(testo: str) -> str:
         sid = status.risolvi(tab, testo)
         return TD.rif_voce(sid) if sid is not None else testo
-    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t), st)
+    codici = risorse.codici(db)
+    sf: dict[str, int] = {}
+    for d in sfere.definizioni(db):
+        sf.setdefault(catalogo.norm(d["key"]), d["id"])
+        sf.setdefault(catalogo.norm(d["name"]), d["id"])
+
+    def risorsa(testo: str, azione: bool) -> str:
+        if not azione and testo in MECH.COSTI_SPECIALI:
+            return testo
+        vid = TD.voce_di(testo)
+        if vid is None:
+            vid = codici.get((testo or "MP").upper())
+        if vid is None or vid not in codici.values():
+            raise AbilitaNonValida(f"Meccanica: la risorsa «{testo}» non esiste nel catalogo.")
+        return TD.rif_voce(vid)
+
+    def etichetta(testo: str) -> str:
+        t = str(testo or "").strip().lstrip("#").strip()
+        vid = TD.voce_di(t)
+        if vid is not None:
+            if vid not in sf.values():
+                raise AbilitaNonValida("Meccanica: un'etichetta indicata per id deve essere una sfera del catalogo.")
+            return t
+        vid = sf.get(catalogo.norm(t))
+        return TD.rif_voce(vid) if vid is not None else t
+
+    def citata(testo: str) -> str:
+        t = str(testo or "").strip()
+        if t.startswith("#"):
+            return "#" + etichetta(t)
+        if catalogo.norm(t) == RIF_ATTACCO:
+            return RIF_ATTACCO
+        vid = TD.voce_di(t)
+        if vid is not None:
+            if per_id(db, vid) is None:
+                raise AbilitaNonValida("Meccanica: l'abilità citata non è nel catalogo.")
+            return t
+        return TD.rif_voce(_trova_citata(db, t))
+    stats = statistiche.mappa(db)
+    ids_stat = {v["stat_id"] for v in stats.values()}
+
+    def stat(testo: str) -> str:
+        t = str(testo or "").strip()
+        if t in MECH.STAT_COMBATTIMENTO:
+            return t
+        vid = TD.voce_di(t)
+        if vid is not None:
+            if vid not in ids_stat and t not in tab["tipi_danno"]["tipi"]:
+                raise AbilitaNonValida("Meccanica: la statistica indicata per id non è nel catalogo.")
+            return t
+        s = next((v for k, v in stats.items() if k.upper() == t.upper()), None)
+        if s is not None:
+            return TD.rif_voce(s["stat_id"])
+        rif = TD.risolvi(tab["tipi_danno"], t)
+        if rif is None:
+            raise AbilitaNonValida(f"Meccanica: «{t}» non è una statistica di combattimento ({', '.join(MECH.STAT_COMBATTIMENTO)}), "
+                                   "né una statistica del catalogo, né un tipo di danno.")
+        return rif
+
+    def evocata(testo: str) -> str:
+        t = str(testo or "").strip()
+        vid = TD.voce_di(t)
+        if vid is not None:
+            if creature.specie(db, vid) is None:
+                raise AbilitaNonValida("Meccanica: la creatura evocata non è nel bestiario.")
+            return t
+        # il nome di una specie diventa una voce del bestiario nel punto che lo fa per tutti: la trova, o nasce abbozzo
+        return TD.rif_voce(creature.trova_o_crea(db, t).voce_id)
+    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t), st, risorsa, etichetta, citata, stat, evocata)
+
+
+def tabella(db: Session, tab: Mapping | None = None) -> dict:
+    """Ciò che serve a mostrare una meccanica del catalogo con i nomi (`mech_con_nomi`, `descrivi`): gli status e i
+    tipi di danno di `status.per_scontro`, più i codici delle risorse e i nomi delle abilità, per id. Si legge una
+    volta e si passa a chi mostra più meccaniche."""
+    if tab is not None and "risorse_codici" in tab:
+        return dict(tab)
+    out = dict(tab or status.per_scontro(db))
+    out["risorse_codici"] = {vid: codice for codice, vid in risorse.codici(db).items()}
+    out["abilita_nomi"] = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.tipo == "abilita")).all())
+    out["creature_nomi"] = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.tipo == "creatura")).all())
+    out["statistiche_codici"] = {v["stat_id"]: codice for codice, v in statistiche.mappa(db).items()}
+    return out
+
+
+def solo_riferimenti(m: Mapping | None) -> list[str]:
+    """Ciò che in una meccanica salvata **non** è un riferimento e dovrebbe esserlo: risorse, abilità citate. Lista
+    vuota = a posto. Serve ai test e alla verifica dei dati: nel catalogo non resta nessun nome usato come
+    riferimento. Le etichette libere e gli status che non sono nel catalogo (scelta tecnica 200) sono testo."""
+    if not m:
+        return []
+    resti: list[str] = []
+
+    def risorsa(testo: str, azione: bool) -> str:
+        if not (TD.voce_di(testo) is not None or (not azione and testo in MECH.COSTI_SPECIALI)):
+            resti.append(f"risorsa «{testo}»")
+        return testo
+
+    def citata(testo: str) -> str:
+        t = str(testo or "")
+        if not (t.startswith("#") or t == RIF_ATTACCO or TD.voce_di(t) is not None):
+            resti.append(f"abilità «{t}»")
+        return testo
+    def stat(testo: str) -> str:
+        if not (testo in MECH.STAT_COMBATTIMENTO or testo in TD.SISTEMA or TD.voce_di(testo) is not None):
+            resti.append(f"statistica o tipo di danno «{testo}»")
+        return testo
+
+    def evocata(testo: str) -> str:
+        if TD.voce_di(testo) is None:
+            resti.append(f"creatura «{testo}»")
+        return testo
+    _traduci(dict(m), lambda t: t, lambda t: t, risorsa, lambda t: t, citata, stat, evocata)
+    return resti
 
 
 def tipo_mech(tipo_abilita: str) -> str:
@@ -144,14 +304,39 @@ def tipo_mech(tipo_abilita: str) -> str:
 
 def mech_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
     """La meccanica del catalogo con i nomi al posto dei riferimenti, per mostrarla e per l'editor delle meccaniche
-    (che lavora con i nomi). `tab` = `status.per_scontro`. Un riferimento che non si trova resta com'è."""
+    (che lavora con i nomi). `tab` = `tabella(db)` (con il solo `status.per_scontro` risorse e abilità citate restano
+    riferimenti). Un riferimento che non si trova resta com'è."""
     if m is None:
         return None
 
     def st(testo: str) -> str:
         sid = TD.voce_di(testo)
         return status.definizione(tab, sid).get("nome") or testo if sid is not None else testo
-    return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st)
+    codici = tab.get("risorse_codici") or {}
+    nomi = tab.get("abilita_nomi") or {}
+
+    def risorsa(testo: str, azione: bool) -> str:
+        codice = codici.get(TD.voce_di(testo))
+        return (codice.lower() if azione else codice) if codice else testo
+
+    def etichetta(testo: str) -> str:
+        return TD.nome(tab.get("tipi_danno"), testo) if TD.voce_di(testo) is not None else testo
+
+    def citata(testo: str) -> str:
+        t = str(testo or "")
+        if t.startswith("#"):
+            return "#" + etichetta(t[1:])
+        if t == RIF_ATTACCO:
+            return "Attacco"
+        return nomi.get(TD.voce_di(t)) or t
+
+    def stat(testo: str) -> str:
+        codice = (tab.get("statistiche_codici") or {}).get(TD.voce_di(testo))
+        return codice or TD.nome(tab.get("tipi_danno"), testo)
+
+    def evocata(testo: str) -> str:
+        return (tab.get("creature_nomi") or {}).get(TD.voce_di(testo)) or testo
+    return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata)
 
 
 def descrivi(tab: Mapping, m: dict | None) -> str:
@@ -293,8 +478,9 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
      sfere [{id, codice, grado_richiesto}] (incantesimi), tipi_danno [nomi derivati: dalle sfere di un incantesimo,
      dal dominio del dio di un miracolo; D3, D41],
      sfera_id, sfera (codice) per la conoscenza di una sfera; sfera_radice_id = la sfera ereditata dalla radice (D3),
-     deriva_da_id, deriva_da (nome), rami (quante skill ne derivano), categoria_id, categoria (nome)}."""
-    tab = tab or status.per_scontro(db)
+     deriva_da_id, deriva_da (nome), rami (quante skill ne derivano), categoria_id, categoria (nome),
+     livello_lancio (incantesimi; None = non stimato), efficacia (None = vale il grado usato)}."""
+    tab = tabella(db, tab)
     tutte = _tutte(db)
     per_id = {a.voce_id: a for a in tutte}
     alias = catalogo.alias_di(db, per_id)
@@ -332,7 +518,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "deriva_da_id": a.deriva_da_id,
             "deriva_da": per_id[a.deriva_da_id].voce.nome if a.deriva_da_id in per_id else None,
             "rami": rami.get(a.voce_id, 0),
-            "categoria_id": a.categoria_id, "categoria": nomi_cat.get(a.categoria_id) if a.categoria_id else None})
+            "categoria_id": a.categoria_id, "categoria": nomi_cat.get(a.categoria_id) if a.categoria_id else None,
+            "livello_lancio": a.livello_lancio, "efficacia": a.efficacia})
     return out
 
 
@@ -403,6 +590,25 @@ def _id(v, cosa: str) -> int | None:
     return v
 
 
+LIVELLO_LANCIO_MAX = 10
+
+
+def _livello(v) -> int | None:
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= LIVELLO_LANCIO_MAX:
+        raise AbilitaNonValida(f"Il livello di lancio va da 1 a {LIVELLO_LANCIO_MAX}, oppure vuoto (non stimato).")
+    return v
+
+
+def _efficacia(v) -> int | None:
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 999:
+        raise AbilitaNonValida("L'efficacia è un numero intero da 1 in su, oppure vuota (vale il grado usato).")
+    return v
+
+
 def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
     """Le regole di un'abilità, verificate sul suo stato finale (le stesse che il database impone, con un messaggio
     leggibile, più quelle che il database non può esprimere)."""
@@ -420,6 +626,8 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
             raise AbilitaNonValida("Solo un miracolo ha un dio.")
         if a.potenza_a is not None or a.potenza_b is not None:
             raise AbilitaNonValida("Solo un miracolo ha la potenza che dipende dalla Fede.")
+    if tipo != "incantesimo" and a.livello_lancio is not None:
+        raise AbilitaNonValida("Solo un incantesimo ha un livello di lancio.")
     if tipo != "skill" and (a.sfera_id is not None or a.categoria_id is not None or a.deriva_da_id is not None):
         raise AbilitaNonValida("Categoria, conoscenza di una sfera e derivazione sono solo delle skill.")
     if tipo != "incantesimo" and sfere_ids:
@@ -474,6 +682,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
          dio_id: int | None = None, potenza_a: float | None = None, potenza_b: float | None = None,
          sfere: list[int] | None = None, sfera_id: int | None = None, deriva_da_id: int | None = None,
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
+         livello_lancio: int | None = None, efficacia: int | None = None,
          creata_da: int | None = None) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
@@ -492,7 +701,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
                 potenza_a=_numero(potenza_a, "Potenza senza Fede"), potenza_b=_numero(potenza_b, "Potenza per punto di Fede"),
                 mech=salvata, mech_versione=MECH_VERSIONE, sfera_id=_id(sfera_id, "Sfera"),
                 deriva_da_id=_id(deriva_da_id, "Skill da cui deriva"), categoria_id=_id(categoria_id, "Categoria"),
-                voce=voce)
+                livello_lancio=_livello(livello_lancio), efficacia=_efficacia(efficacia), voce=voce)
     _controlla(db, a, sfere_ids)
     if tipo == "miracolo":
         a.mech = mech_di_miracolo(a.mech, _dominio_di(db, a.dio_id))
@@ -506,7 +715,8 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
 
 def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, mech=_MANCA, dio_id=_MANCA,
              potenza_a=_MANCA, potenza_b=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
-             categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA) -> Abilita:
+             categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA, livello_lancio=_MANCA,
+             efficacia=_MANCA) -> Abilita:
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1). Cambiano solo i campi indicati; il
     tipo non cambia mai. L'id resta: nessun riferimento si rompe."""
     a = _esiste(db, abilita_id)
@@ -528,6 +738,10 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         a.potenza_a = _numero(potenza_a, "Potenza senza Fede")
     if potenza_b is not _MANCA:
         a.potenza_b = _numero(potenza_b, "Potenza per punto di Fede")
+    if livello_lancio is not _MANCA:
+        a.livello_lancio = _livello(livello_lancio)
+    if efficacia is not _MANCA:
+        a.efficacia = _efficacia(efficacia)
     if sfera_id is not _MANCA:
         a.sfera_id = _id(sfera_id, "Sfera")
     if deriva_da_id is not _MANCA and _id(deriva_da_id, "Skill da cui deriva") != a.deriva_da_id:
@@ -575,7 +789,15 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
     tipo della skill): diventano id qui, passando dai punti che lo fanno per ciascuno."""
     tipo = TIPO_FORGIA[kind]
     extra: dict = {}
+
+    def intero(v, massimo: int) -> int | None:  # un numero della voce della Forgia, se è un intero sensato
+        return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and float(v).is_integer() \
+            and 1 <= v <= massimo else None
     if tipo == "incantesimo":
+        # il livello di lancio e l'efficacia calcolati dal wizard: l'overcast si calcola al lancio (D30) e le formule
+        # «× efficacia» leggono l'efficacia della definizione
+        extra["livello_lancio"] = intero(entry.get("castLevel"), LIVELLO_LANCIO_MAX)
+        extra["efficacia"] = intero(entry.get("efficacy"), 999)
         defs = sfere.definizioni(db)
         ids = []
         for x in entry.get("spheres") or []:
@@ -590,6 +812,7 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
         if g is None:
             raise AbilitaNonValida(f"Il dio «{entry.get('god')}» non è nel catalogo.")
         extra["dio_id"] = g["id"]
+        extra["efficacia"] = intero(entry.get("level"), 999)
         extra["potenza_a"], extra["potenza_b"] = entry.get("potenza_a"), entry.get("potenza_b")
     else:
         c = categoria_per_nome(db, entry.get("type"))

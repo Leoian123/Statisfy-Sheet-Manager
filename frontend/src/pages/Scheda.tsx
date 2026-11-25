@@ -256,8 +256,8 @@ function Details({ c, onChange }: { c: Character; onChange: (c: Character) => vo
         {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master}
           onChange={(abilita) => onChange({ ...c, abilita })} />}
         {VECCHIE[tab] && <p className="small pa-vecchie" role="note">
-          <b>Abilità vecchie.</b> Queste {VECCHIE[tab]} sono scritte sulla scheda da prima del catalogo: si leggono soltanto e non
-          verranno convertite. Le abilità del personaggio sono nella tab «Abilità»{master ? ": dagliele dal catalogo." : "."}</p>}
+          <b>Abilità vecchie.</b> Queste {VECCHIE[tab]} sono scritte sulla scheda da prima del catalogo: si leggono soltanto, non
+          si usano più (né in scontro né da «Usa abilità») e non verranno convertite. Le abilità del personaggio sono nella tab «Abilità»{master ? ": dagliele dal catalogo." : "."}</p>}
         {tab === "profilo" && <TabProfilo c={c} />}
         {tab === "titoli" && <TitlesTab c={c} />}
         {tab === "skill" && <SkillsTab c={c} />}

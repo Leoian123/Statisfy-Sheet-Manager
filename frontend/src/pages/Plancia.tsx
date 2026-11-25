@@ -378,6 +378,9 @@ const AssignPanel = forwardRef<HTMLElement, AssignProps>(function AssignPanel({ 
                 ))}
                 {kind === "items" && <span className="small">{pv.unmet.length ? <span className="pl-warn">Nella borsa, ma per equipaggiarlo servono: {pv.unmet.join(", ")}.</span> : "Va nella borsa; i requisiti sono soddisfatti."}</span>}
                 {(kind === "skills" || kind === "spells" || kind === "miracles") && !pv.error && <span className="small">Nuova skill al Grado I.</span>}
+                {(pv.info ?? []).length > 0 && (
+                  <span className="xs muted" title="Solo informazione: l'incantesimo si può assegnare comunque. L'overcast si calcola al lancio, sul nodo scelto.">{(pv.info ?? []).join(" · ")}</span>
+                )}
                 {pv.issues.length > 0 && <>
                   <div className="sysmsg bad"><span className="tag">[AVVISO]</span>{pv.issues.map((t) => <span key={t}>{t}.</span>)}</div>
                   <label className="wz-check"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /><span>Forza l'assegnazione (decisione del Master)</span></label>

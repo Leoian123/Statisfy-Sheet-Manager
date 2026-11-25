@@ -1,0 +1,9 @@
+/* Scelta del paradigma (D10): una riga compatta per albero, i nodi come chip. Niente scroll orizzontale: i chip vanno a capo. */
+.pdg { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pdg-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.pdg-row > .label { flex: none; min-width: 64px; }
+.pdg-nodi { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; flex: 1 1 0; }
+.pdg-n { cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdg-n small { opacity: .75; margin-left: 2px; }
+.pdg-n.on { border-color: var(--gold, currentColor); color: var(--gold, inherit); }
+.pdg-over { color: var(--warn, #c98a1b); font-weight: 600; }

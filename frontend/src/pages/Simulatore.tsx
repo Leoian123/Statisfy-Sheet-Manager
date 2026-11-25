@@ -11,7 +11,8 @@ type Kind = "pg" | "creatura" | "voce";
 interface Side { tipo: Kind; id?: number; nome?: string; level?: number; rarity?: string; size?: string; hp?: number; difesa?: number; evasione?: number; resistenza?: number }
 interface Opts { pg: { id: number; nome: string; level: number; classe: string }[]; rarita: string[]; taglie: string[] }
 interface Row {
-  abilita: string; tipo: string; testo: boolean; costo: string; costo_valore: number; nota?: string;
+  /** `id` = la chiave dell'abilità (due abilità di tipo diverso possono avere lo stesso nome). */
+  id: string; abilita: string; tipo: string; testo: boolean; costo: string; costo_valore: number; nota?: string;
   tipo_valore?: "danno" | "cura" | "scudo"; min?: number; max?: number; medio?: number; colpire?: number | null; critico?: number | null;
   lanci?: number | null; per_costo?: number | null; passi?: string[];
 }
@@ -93,7 +94,7 @@ export function Simulatore() {
 
   const rows = res?.risultati ?? [];
   const num = rows.filter((r) => r.medio != null);
-  const top = rows.find((r) => r.abilita === focus) ?? num[0] ?? null;
+  const top = rows.find((r) => r.id === focus) ?? num[0] ?? null;
   const maxAvg = Math.max(1, ...num.map((r) => r.medio ?? 0));
   const maxEff = Math.max(0.0001, ...num.map((r) => r.per_costo ?? 0));
 
@@ -145,7 +146,7 @@ export function Simulatore() {
               <span role="columnheader" className="sim-hide">Resa per costo</span>
             </div>
             {rows.map((r) => (
-              <button key={r.abilita} type="button" role="row" className={`sim-tr${top?.abilita === r.abilita ? " on" : ""}`} onClick={() => setFocus(r.abilita)}
+              <button key={r.id} type="button" role="row" className={`sim-tr${top?.id === r.id ? " on" : ""}`} onClick={() => setFocus(r.id)}
                 title={r.nota ?? `${range(r)} ${r.tipo_valore ?? ""}`}>
                 <span role="cell" className="sim-name">{r.abilita}{r.testo && <small className="muted"> · testo</small>}</span>
                 <span role="cell" className="sim-avg">

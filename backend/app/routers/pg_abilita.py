@@ -12,7 +12,10 @@ meccaniche: diventano riferimenti in un punto solo (`abilita.mech_da_nomi`).
 sotto quella della skill madre. Non c'è una rotta a parte.
 
 Il giocatore non ha rotte qui: le abilità del suo PG gli arrivano con la scheda (`GET /api/characters/{id}`, campo
-`abilita`). Usarle è il passo 7c.
+`abilita`). Le usa in scontro e da «Usa abilità» (routers/scontri.py, routers/ability_use.py).
+
+Passo 7c: lo **storico d'uso** di un'istanza (D2), l'uso registrato a mano dal Master (per un PNG, o per ciò che si
+gioca a voce) e la correzione dell'overcast dopo il lancio (D30). Scrive tutto app/uso.py.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import pg_abilita as PA
+from .. import uso as USO
 from .. import richieste_abilita as RA
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -61,6 +65,18 @@ class ParticolaritaModifica(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mech: dict[str, Any] | None = None
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+
+
+class UsoIn(BaseModel):
+    """Un uso registrato a mano: `nodi` = il paradigma (D10), vuoto = predefinito; `esito` = ciò che è successo."""
+    model_config = ConfigDict(extra="forbid")
+    nodi: list[int] = Field(default_factory=list, max_length=USO.MAX_NODI)
+    esito: str = Field("", max_length=USO.MAX_ESITO)
+
+
+class OvercastIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    overcast: bool
 
 
 def _portatore(db: Session, tipo: str, pid: int):
@@ -138,6 +154,40 @@ def rimuovi(iid: int, rami: bool = False, db: Session = Depends(get_db)):
         raise HTTPException(409, str(ex)) from None
     db.commit()
     return _conosciute(db, p, tolte=tolte)
+
+
+@router.get("/istanze/{iid}/usi")
+def usi(iid: int, limite: int = 50, db: Session = Depends(get_db)):
+    """Lo storico d'uso dell'istanza (D2), dal più recente, e gli alberi fra cui si sceglie il paradigma: è il
+    materiale su cui il Master costruisce la specializzazione."""
+    r, p = _istanza(db, iid)
+    return {"istanza_id": r.id, "usi": USO.storico(db, r, limite), "paradigma": USO.alberi(db, p, r),
+            "complessivo": PA.grado_complessivo(db, PA.radice_di(db, r)), "padroneggiata": PA.padroneggiato(db, r)}
+
+
+@router.post("/istanze/{iid}/usi", status_code=201)
+def registra_uso(iid: int, data: UsoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il Master registra a mano un uso dell'istanza (un PNG, o un'abilità giocata a voce): vale il paradigma scelto,
+    l'overcast si calcola come a ogni lancio, l'istanza conta un uso in più. Non passa dal motore di combattimento."""
+    r, p = _istanza(db, iid)
+    try:
+        par = USO.paradigma(db, p, r, data.nodi)
+    except USO.UsoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    u = USO.registra(db, r, par, esito=data.esito.strip() or None, usata_da=user.id)
+    db.commit()
+    return {"uso": USO.uso_out(db, u), "note": par["note"]}
+
+
+@router.patch("/usi/{uid}")
+def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db)):
+    """Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30)."""
+    u = USO.uso(db, uid)
+    if u is None:
+        raise HTTPException(404, "Uso non trovato.")
+    USO.correggi_overcast(db, u, data.overcast)
+    db.commit()
+    return {"uso": USO.uso_out(db, u)}
 
 
 @router.post("/istanze/{iid}/varianti", status_code=201)

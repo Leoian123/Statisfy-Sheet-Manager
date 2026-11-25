@@ -8,10 +8,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, dei, forge, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno
+from .. import abilita, dei, forge, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, uso
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc, User
@@ -83,8 +83,11 @@ def _chars(db: Session) -> list[Character]:
 
 
 def _char_ctx(c: Character) -> dict:
+    """`sfere_gradi` = il grado del PG in ogni sfera di cui conosce la conoscenza nel catalogo (D3, SCHEMA §7): la
+    Forgia lo mostra accanto al livello di lancio, solo come informazione."""
     ri = rules_input(c)
     return {"id": c.id, "name": c.name, "level": c.level, "classe": c.classe, "exp_pct": c.exp_pct,
+            "sfere_gradi": uso.gradi_sfere(object_session(c), c),
             "stats": ri["stats"], "skills": c.skills or [], "active_skills": c.active_skills or [],
             "titles": c.titles or [], "reputation": c.reputation or [], "ri": ri,
             "derived": {d["key"]: d["value"] for d in rules.derived(ri)}}

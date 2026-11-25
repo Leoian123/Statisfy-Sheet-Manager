@@ -122,16 +122,17 @@ def _card(kind: str, draft: dict, ctx: dict) -> tuple[dict, list[str]]:
         return {}, [err or "Bozza non valida."]
     comp = forge.WIZARDS[kind]["compute"](draft, ctx)
     if kind == "spells":
-        issues = [f"Non possiede {r['s']} Grado {rules.ROMAN[r['need']]}" for r in comp.get("reqs") or [] if r.get("status") == "missing"]
-        if comp.get("reqs") and any(r.get("status") == "overcast" for r in comp["reqs"]):
-            issues.append("Sotto il Grado consigliato: il lancio conta come overcast")
-        if not comp.get("can_skill"):
-            issues.append("Improvvisato: non diventa una skill")
+        # SCHEMA §7, punto 4: «mancante» non esiste più. Il grado in ogni sfera e il confronto con il livello di
+        # lancio sono informazioni (`info`); l'overcast si calcola al lancio, sul nodo scelto (D30).
+        info = [f"{r['s']}: grado {r['has']}, livello di lancio {r['rec']}" if r.get("studiata")
+                else f"{r['s']}: non ancora studiata, livello di lancio {r['rec']}" for r in comp.get("reqs") or []]
+        issues = [] if comp.get("can_skill") else ["Improvvisato: non diventa una skill"]
     else:
+        info = []
         issues = [forge.cap(i) for i in comp.get("issues") or []]
     mech = comp.get("mech") or {}
     return {"name": entry["name"], "type": KIND_NAME[kind], "summary": entry.get("summary", ""), "effect": entry.get("effect", ""),
-            "mech_text": mech.get("text", ""), "issues": issues}, []
+            "mech_text": mech.get("text", ""), "issues": issues, "info": info}, []
 
 
 def _body(card: dict, note: str) -> str:

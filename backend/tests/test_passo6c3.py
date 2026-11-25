@@ -17,8 +17,8 @@ from app import catalogo, config, models, risorse, status
 from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, Contesto, Npc, Status, StatusIstanza, User, VoceFlag
-from conftest import pre_alembic
+from app.models import Character, Contesto, Npc, PgAbilita, Status, StatusIstanza, User, Voce, VoceFlag
+from conftest import chiave, istanza, pre_alembic
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import current, give, start
 from test_status import applica, regola, sid
@@ -43,20 +43,25 @@ def righe(pg_id: int | None = None) -> list[tuple]:
         q = select(StatusIstanza).order_by(StatusIstanza.id)
         if pg_id is not None:
             q = q.where(StatusIstanza.pg_id == pg_id)
-        return [(db.get(Status, r.status_id).voce.nome, r.veicolo, r.origine_abilita, r.usata_da_pg_id, r.applicata_da)
+        # passo 7c: l'origine è l'istanza dell'abilità (una foreign key); il nome si legge dal catalogo
+        def abilita(r):
+            ist = db.get(PgAbilita, r.origine_pg_abilita_id) if r.origine_pg_abilita_id is not None else None
+            return db.get(Voce, ist.abilita_id).nome if ist is not None else None
+        return [(db.get(Status, r.status_id).voce.nome, r.veicolo, abilita(r), r.usata_da_pg_id, r.applicata_da)
                 for r in db.scalars(q)]
 
 
 def usa(client, h, i, abilita, bersaglio=None, atteso=200, **extra):
+    # passo 7c: si usa l'istanza del catalogo, per id; il nome lo traduce qui il test
     r = client.post(f"/api/characters/{i}/abilita", headers=h,
-                    json={"abilita": abilita, **({"bersaglio": bersaglio} if bersaglio else {}), **extra})
+                    json={"istanza_id": istanza(client, i, abilita) or 0, **({"bersaglio": bersaglio} if bersaglio else {}), **extra})
     assert r.status_code == atteso, r.text
     return r.json()
 
 
 def azione(client, h, sc, abilita, bersaglio="n1", attore="p1", atteso=200, **extra):
     r = client.post(f"/api/scontri/{sc['id']}/azione", headers=h, json={
-        "version": sc["version"], "attore": attore, "abilita": abilita, "bersagli": [bersaglio], **extra})
+        "version": sc["version"], "attore": attore, "abilita": chiave(client, attore, abilita), "bersagli": [bersaglio], **extra})
     assert r.status_code == atteso, r.text
     return r.json()
 
@@ -133,12 +138,12 @@ def test_an_ability_changes_statuses_only_as_its_mechanics_say(client, master, p
                   {"rimuovi": "Scudo"}, {"mech": {"effetti": []}}, {"forza": True}):
         usa(client, p1, 1, "Tossina", eric, atteso=422, **extra)
         usa(client, p1, 1, "Tossina", {**eric, **extra}, atteso=422)
-        r = client.post("/api/characters/1/abilita/anteprima", headers=p1, json={"abilita": "Tossina", "bersaglio": eric, **extra})
+        r = client.post("/api/characters/1/abilita/anteprima", headers=p1, json={"istanza_id": istanza(client, 1, "Tossina"), "bersaglio": eric, **extra})
         assert r.status_code == 422, extra
     assert addosso(client, master, 2) == []
     # il tiro lo può dire il giocatore (i dadi sono sul tavolo), ma resta dentro l'intervallo della meccanica
     chiavi = [x["key"] for x in client.post("/api/characters/1/abilita/anteprima", headers=p1,
-                                           json={"abilita": "Tossina", "bersaglio": eric}).json()["richieste"]]
+                                           json={"istanza_id": istanza(client, 1, "Tossina"), "bersaglio": eric}).json()["richieste"]]
     assert chiavi
     usa(client, p1, 1, "Tossina", eric, tiri={k: 999 for k in chiavi})
     assert addosso(client, master, 2) == [("Veleno", 1, 18, 3, 8)]   # status, durata e intensità massima della meccanica
@@ -164,9 +169,12 @@ def test_a_player_uses_only_the_abilities_of_his_own_pg(client, master, p1, p2):
     give(client, master, 2, "Colpo di Eric", applica("Stordito", turni=2))
     # dalla scheda: non il PG di un altro, e non un'abilità che il proprio PG non ha
     assert usa(client, p1, 2, "Colpo di Eric", atteso=404)["detail"] == "Personaggio non trovato."
-    assert usa(client, p1, 1, "Colpo di Eric", atteso=404)["detail"] == "Kelvin non ha «Colpo di Eric»."
+    assert usa(client, p1, 1, "Colpo di Eric", atteso=404)["detail"] == "Kelvin non conosce questa abilità."
+    di_eric = istanza(client, 2, "Colpo di Eric")  # l'istanza di Eric indicata passando dal proprio PG: rifiutata
+    r = client.post("/api/characters/1/abilita", json={"istanza_id": di_eric}, headers=p1)
+    assert r.status_code == 404 and r.json()["detail"] == "Kelvin non conosce questa abilità."
     assert usa(client, p2, 1, "Tossina", atteso=404)["detail"] == "Personaggio non trovato."
-    assert client.post("/api/characters/2/abilita/anteprima", json={"abilita": "Colpo di Eric"}, headers=p1).status_code == 404
+    assert client.post("/api/characters/2/abilita/anteprima", json={"istanza_id": di_eric}, headers=p1).status_code == 404
     assert client.get("/api/characters/2/abilita", headers=p1).status_code == 404
     assert "Colpo di Eric" not in [a["nome"] for a in client.get("/api/characters/1/abilita", headers=p1).json()["abilita"]]
     # nello scontro: non con il combattente di un altro, non con un nemico, non con un'abilità altrui
@@ -176,7 +184,10 @@ def test_a_player_uses_only_the_abilities_of_his_own_pg(client, master, p1, p2):
         assert azione(client, p1, sc, "Colpo di Eric", attore=attore, atteso=403)["detail"] == "Puoi agire solo con i tuoi personaggi."
         r = client.post(f"/api/scontri/{sc['id']}/anteprima", json={"attore": attore, "abilita": "Colpo di Eric", "bersagli": ["n1"]}, headers=p1)
         assert r.status_code == 403
-    assert azione(client, p1, sc, "Colpo di Eric", atteso=422)["detail"] == "Kelvin non conosce «Colpo di Eric»."
+    assert "solo le abilità del catalogo che conosce" in azione(client, p1, sc, "Colpo di Eric", atteso=422)["detail"]
+    r = client.post(f"/api/scontri/{sc['id']}/azione", headers=p1, json={
+        "version": sc["version"], "attore": "p1", "abilita": chiave(client, "p2", "Colpo di Eric"), "bersagli": ["n1"]})
+    assert r.status_code == 422 and r.json()["detail"] == "Kelvin non conosce questa abilità."
     assert righe() == prima
     # con le proprie sì, anche su un altro PG (D55): Eric riceve il Veleno di Kelvin
     usa(client, p1, 1, "Tossina", {"tipo": "pg", "id": 2})
@@ -218,8 +229,10 @@ def test_every_instance_records_where_it_comes_from(client, master, p1):
     lupo = sc["state"]["combattenti"]["n1"]["creatura_id"]
     with SessionLocal() as db:
         r = db.scalars(select(StatusIstanza).where(StatusIstanza.creatura_id == lupo)).one()
-        assert (r.veicolo, r.origine_abilita, r.usata_da_pg_id, r.applicata_da) == ("abilita", "Morso", 2, m)
-    assert sc["state"]["combattenti"]["n1"]["status"][0]["abilita"] == "Morso"
+        morso = istanza(client, 2, "Morso")
+        assert (r.veicolo, r.origine_pg_abilita_id, r.usata_da_pg_id, r.applicata_da) == ("abilita", morso, 2, m)
+        assert r.origine_voce_id == db.get(PgAbilita, morso).abilita_id
+    assert sc["state"]["combattenti"]["n1"]["status"][0]["abilita"]["istanza"] == morso
     chiudi(client, master, sc)
     # dal programma: i due status della morte, chiunque segni la morte
     muori(client, p1)
@@ -388,7 +401,7 @@ def colonne(tabella):
     return {c["name"] for c in inspect(engine).get_columns(tabella)}
 
 
-ORIGINE = {"veicolo", "origine_abilita", "usata_da_pg_id"}
+ORIGINE = {"veicolo", "origine_pg_abilita_id", "usata_da_pg_id"}  # passo 7c: l'abilità è una foreign key, non un nome
 
 
 def controlla_0012(db):
@@ -493,7 +506,7 @@ def test_revision_on_a_0011_db_and_back(client, master, p1):
         assert regole == {"HP": 1800, "MP": 3600, "SP": 3600, "KI": 3600}
         assert db.get(Status, sid("Debolezza post-mortem")).stack_max is None
         # le righe di prima non hanno un'origine registrata: vuoto, non «il Master»
-        assert [(r.veicolo, r.origine_abilita, r.usata_da_pg_id) for r in db.scalars(select(StatusIstanza).order_by(StatusIstanza.id))] \
+        assert [(r.veicolo, r.origine_pg_abilita_id, r.usata_da_pg_id) for r in db.scalars(select(StatusIstanza).order_by(StatusIstanza.id))] \
             == [(None, None, None)] * 4
         nuovo = SI.applica(db, db.get(Character, 3), sid("Veleno"), veicolo="mano")
         assert nuovo.id > ultimo_id

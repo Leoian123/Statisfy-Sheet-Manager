@@ -761,14 +761,17 @@ def _spell_state(d: dict, ctx: dict) -> dict:
     V = _spell_vals(d)
     c = _spell_char(d, ctx)
     origin = next((o for o in R.SPELL_ORIGINS if o["key"] == d.get("origin")), None)
-    reqs = R.sphere_reqs(_spheres(d), V["L"]["cast"], bool(d.get("combo")), c["skills"] if c else None)
+    # SCHEMA §7, punto 1: il grado nelle sfere e il confronto con il livello di lancio sono solo informazione. Vengono
+    # dalla conoscenza delle sfere che il PG ha nel catalogo (`sfere_gradi`, per id), non dalle skill della scheda.
+    reqs = R.sphere_reqs(_spheres(d), V["L"]["cast"], c.get("sfere_gradi") if c else None)
     risk = dct(d.get("risk"))
-    ov = risk.get("overcast") or "auto"
-    over_auto = bool(c) and any(r["status"] != "ok" for r in reqs)
-    over = over_auto if ov == "auto" else ov == "si"
+    # L'overcast vero si calcola al lancio, sul nodo scelto (D30): la stima del backlash qui lo conta solo se il
+    # Master lo indica («sì»). «auto» = al lancio.
+    over = risk.get("overcast") == "si"
     B = R.backlash(_spheres(d), V["L"]["cast"], risk, bool(dct(d.get("env")).get("anti")), over, ctx.get("sfere"))
-    return {"V": V, "char": c, "origin": origin, "reqs": reqs, "missing": [r for r in reqs if r["status"] == "missing"],
-            "can_skill": bool(origin and origin["skill"]), "overcast_auto": over_auto, "backlash": B}
+    avvisi = [f"{c['name']} non ha ancora studiato {r['s']}" for r in reqs if not r["studiata"]] if c else []
+    return {"V": V, "char": c, "origin": origin, "reqs": reqs, "avvisi": avvisi,
+            "can_skill": bool(origin and origin["skill"]), "backlash": B}
 
 
 def spell_check(d: dict, ctx: dict) -> list[str]:
@@ -801,9 +804,8 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
         A = _spell_state(d, ctx)
         if not A["char"]:
             s4 = "Nessun PG da assegnare."
-        elif A["can_skill"] and A["missing"] and not d.get("force"):
-            miss = ", ".join(f"{r['s']} Grado {R.ROMAN[r['need']]}" for r in A["missing"])
-            s4 = f"{A['char']['name']} non possiede {miss}: forza o togli l'assegnazione."
+        # SCHEMA §7, punto 2: nessun blocco se manca una sfera e nessuna opzione «forza» (D30). Resta l'avviso
+        # «non ha ancora studiato…», che arriva con i valori calcolati (`avvisi`).
     return [s0, s1, s2, s3, s4]
 
 
@@ -814,8 +816,8 @@ def spell_compute(d: dict, ctx: dict) -> dict:
     pairs = R.compat_pairs([x["s"] for x in _spheres(d) if x["s"] in note], ctx.get("sfere"))
     return {
         "levels": A["V"]["L"], "sugg": A["V"]["sugg"], "cost": A["V"]["cost"], "cd": A["V"]["cd"], "turns": A["V"]["turns"],
-        "backlash": A["backlash"], "reqs": A["reqs"], "missing": len(A["missing"]),
-        "overcast_auto": A["overcast_auto"], "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
+        "backlash": A["backlash"], "reqs": A["reqs"], "avvisi": A["avvisi"],
+        "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
         "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")),
         "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "molt_mag": c["derived"].get("moltMag", 1),
                  "mage": "mago" in txt(c["classe"]).lower()} if c else None,
@@ -841,7 +843,6 @@ def spell_build(d: dict, ctx: dict) -> dict:
         "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")), "env": dct(d.get("env")),
         "cost": int(V["cost"]), "castTurns": V["turns"], "cd": int(V["cd"]),
         "backlash": {"score": B["score"], "band": B["band"]}, "assignedTo": A["char"]["id"] if assign else None,
-        "forced": bool(assign and A["missing"]),
         "mech": mech,
     }
 
@@ -1088,10 +1089,11 @@ ASSIGNABLE = ["titles", "items", "skills", "spells", "miracles"]
 
 def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None, conosce: bool = False) -> dict:
     """Esito dell'assegnazione di una voce della libreria al PG `c` (dict di contesto):
-    {error, issues (servono force), lines/replaces (titoli), unmet (oggetti), text}. `dei` = gli dei del catalogo
+    {error, issues (servono force), info (solo da leggere), lines/replaces (titoli), unmet (oggetti), text}.
+    `dei` = gli dei del catalogo
     (definizioni di app/dei.py): la voce di un miracolo tiene il nome del suo dio. `conosce` = il PG conosce già la
     definizione del catalogo di questa skill, incantesimo o miracolo (lo dice chi chiama, per id: passo 7b)."""
-    out: dict = {"error": "", "issues": [], "lines": [], "replaces": None, "unmet": []}
+    out: dict = {"error": "", "issues": [], "info": [], "lines": [], "replaces": None, "unmet": []}
     name = txt(e.get("name"))
     if conosce and kind in CATALOGO_TIPO:
         out["error"] = f"{c['name']} conosce già «{name}»."
@@ -1109,9 +1111,11 @@ def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None, c
         if e.get("origin") == "improvvisato":
             out["error"] = "Un incantesimo improvvisato non diventa una skill."
         else:
+            # SCHEMA §7, punto 3: il grado complessivo e quello della radice, solo come informazione. Nessun effetto.
             sph = [{"s": x.get("sphere")} for x in lst(e.get("spheres"))]
-            reqs = R.sphere_reqs(sph, int(R.num(e.get("castLevel"))), bool(e.get("combo")), c["skills"])
-            out["issues"] = [f"{c['name']} non possiede {r['s']} Grado {R.ROMAN[r['need']]}" for r in reqs if r["status"] == "missing"]
+            reqs = R.sphere_reqs(sph, int(R.num(e.get("castLevel"))), c.get("sfere_gradi"))
+            out["info"] = [f"{r['s']}: complessivo {r['complessivo']}, radice {r['has']} (livello di lancio {r['rec']})"
+                           if r["studiata"] else f"{c['name']} non ha ancora studiato {r['s']}" for r in reqs]
     elif kind == "miracles":
         pass  # nessun requisito (D16): né Fede, né classe, né favore del dio. Conta solo se lo conosce già
     elif kind == "items":

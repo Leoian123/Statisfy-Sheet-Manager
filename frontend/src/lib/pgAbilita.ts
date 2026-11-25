@@ -29,6 +29,15 @@ export function sottoRiga(a: AbilitaConosciuta): string {
   return "concessa da un titolo";
 }
 
+/** Le letture del grado che non sono «il grado del nodo» (D10), in una riga: la padronanza e, sulle radici con rami,
+ *  il grado complessivo dell'albero. Sono informazioni: non concedono e non vietano nulla. */
+export function lettureGrado(a: AbilitaConosciuta): string {
+  const parti: string[] = [];
+  if (a.padroneggiata) parti.push("padroneggiata: si può combinare con altri nodi padroneggiati del suo albero");
+  if (a.complessivo != null && a.complessivo !== a.grado) parti.push(`grado complessivo dell'albero ${a.complessivo}`);
+  return parti.join(" · ");
+}
+
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false });
 /** «50 + 0,1 × Fede 120 = 62»: la potenza di un miracolo per chi lo conosce; "" se non è definita. */
 export function testoPotenza(a: AbilitaConosciuta): string {
@@ -54,6 +63,8 @@ export function dettaglioConosciuta(a: AbilitaConosciuta): string {
   const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   righe.push(`${progresso(a)} · il ciclo si chiude al grado ${romano(a.x)}`);
+  const letture = lettureGrado(a);
+  if (letture) righe.push(letture);
   const sotto = sottoRiga(a);
   if (sotto) righe.push(a.tipo === "incantesimo" ? `Sfere: ${sotto}` : a.tipo === "miracolo" ? `Dio: ${sotto}` : sotto);
   righe.push(a.mech ? `Meccanica: ${a.mech_testo || "definita"}` : "Meccanica non ancora definita");

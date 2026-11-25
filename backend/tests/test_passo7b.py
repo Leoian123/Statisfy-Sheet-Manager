@@ -386,7 +386,8 @@ def test_a_particolarita_only_adds_to_the_base(client, master):
         assert db.get(Abilita, dardo).mech == base                       # la base non è stata toccata
     # effettiva = la base, intatta e all'inizio, più l'aggiunta in coda
     assert a["mech"]["effetti"] == [*base["effetti"], *v["mech"]["effetti"]]
-    assert a["mech"]["etichette"] == ["Vis", "Insegue"]
+    assert a["mech_nomi"]["etichette"] == ["Vis", "Insegue"]  # una sfera usata come etichetta è un riferimento (7c)
+    assert a["mech"]["etichette"][0].startswith("voce:") and a["mech"]["etichette"][1] == "Insegue"
     assert {k: a["mech"][k] for k in base if k not in ("effetti", "etichette")} == {k: base[k] for k in base if k not in ("effetti", "etichette")}
     assert "2d6 Vis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"]
     # un altro PG con la stessa definizione non ha la variante: è dell'istanza

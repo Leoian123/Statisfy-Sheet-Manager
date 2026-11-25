@@ -3,7 +3,11 @@
 import type { Character, Roll, RollCall, RollModKind } from "../api/types";
 import { ROMAN } from "./format.ts";
 
-export interface AttachItem { key: string; kind: RollModKind; name: string; sub: string; rarity?: string; mod: number; text: string; raw?: string }
+export interface AttachItem {
+  key: string; kind: RollModKind; name: string; sub: string; rarity?: string; mod: number; text: string; raw?: string;
+  /** Solo per un'abilità: l'istanza del catalogo che il PG conosce. È questo che va al server, non il nome. */
+  istanza_id?: number;
+}
 export interface AttachGroup { label: string; items: AttachItem[] }
 export type Attached = Record<string, AttachItem>;
 
@@ -14,18 +18,19 @@ const statText = (b: Record<string, number> | undefined) => Object.entries(b || 
 /** Modificatore valido per il server: intero tra −999 e 999 (testo o NaN → 0). */
 export const clampMod = (v: number) => Math.max(-999, Math.min(999, Math.trunc(Number(v) || 0)));
 
-/** Cosa si può allegare, con i valori suggeriti: skill e skill attive +2 per Grado; titoli e talenti 0;
- *  Re dei Giochi = bonus Fortuna arrotondato; senza quel talento, una voce "Bonus Fortuna sui tiri". */
-export function attachables(c: Pick<Character, "derived" | "skills" | "active_skills" | "titles" | "talents" | "totals">): AttachGroup[] {
+const TIPO: Record<string, string> = { incantesimo: "Incantesimo", miracolo: "Miracolo", skill: "Skill", passiva: "Passiva", attiva: "Attiva" };
+
+/** Cosa si può allegare, con i valori suggeriti: le abilità del catalogo che il PG conosce +2 per Grado (ognuna è
+ *  un nodo: un ramo sta sotto la sua skill); titoli e talenti 0; Re dei Giochi = bonus Fortuna arrotondato; senza
+ *  quel talento, una voce "Bonus Fortuna sui tiri". Le skill scritte sulla scheda prima del catalogo non si allegano. */
+export function attachables(c: Pick<Character, "derived" | "abilita" | "titles" | "talents" | "totals">): AttachGroup[] {
   const luckD = c.derived.find((d) => d.key === "bonusFortuna");
   const luck = luckD ? Number(luckD.value) : null;
   const groups: AttachGroup[] = [];
-  const sk: AttachItem[] = (c.skills || []).map((s) => ({ key: "sk:" + s.name, kind: "Skill", name: s.name, sub: `Grado ${roman(s.lvl)} · ${s.type || "—"}`,
-    mod: 2 * (Number(s.lvl) || 0), text: s.passive || `Skill ${s.type || ""} di Grado ${roman(s.lvl)}` }));
-  if (sk.length) groups.push({ label: "Skill", items: sk });
-  const ak: AttachItem[] = (c.active_skills || []).map((s) => ({ key: "as:" + s.name, kind: "Skill attiva", name: s.name, sub: `Grado ${roman(s.lvl)} · ${s.cost || ""}`,
-    mod: 2 * (Number(s.lvl) || 0), text: s.effect || "" }));
-  if (ak.length) groups.push({ label: "Skill attive", items: ak });
+  const ab: AttachItem[] = (c.abilita || []).map((a) => ({ key: "ab:" + a.id, kind: "Abilità", istanza_id: a.id,
+    name: a.nome, sub: `${a.profondita ? "↳ " : ""}Grado ${roman(a.grado)} · ${a.categoria || TIPO[a.tipo] || a.tipo}`,
+    mod: 2 * (Number(a.grado) || 0), text: a.mech_testo || a.descrizione || `${TIPO[a.tipo] || "Abilità"} di Grado ${roman(a.grado)}` }));
+  if (ab.length) groups.push({ label: "Abilità", items: ab });
   const ti: AttachItem[] = (c.titles || []).map((t) => ({ key: "ti:" + t.name, kind: "Titolo", name: t.name, sub: t.rarity, rarity: t.rarity,
     mod: 0, text: statText(t.bonus) || "Effetto narrativo" }));
   if (ti.length) groups.push({ label: "Titoli", items: ti });
@@ -52,13 +57,15 @@ export function filterGroups(groups: AttachGroup[], q: string): AttachGroup[] {
 }
 
 /** Rifà la preparazione di un tiro già fatto: stessi allegati con lo stesso valore, stesso motivo e dichiarazione.
- *  Un allegato che non c'è più nella scheda (skill tolta, titolo evoluto) viene saltato e contato in `missing`. */
+ *  Un'abilità si ritrova con l'id dell'istanza, il resto con il nome. Un allegato che non c'è più nella scheda
+ *  (abilità tolta, titolo evoluto, skill di prima del catalogo) viene saltato e contato in `missing`. */
 export function fromRoll(r: Pick<Roll, "mods" | "reason" | "call">, groups: AttachGroup[]): { attached: Attached; reason: string; call: RollCall | null; missing: string[] } {
   const all = groups.flatMap((g) => g.items);
   const attached: Attached = {};
   const missing: string[] = [];
   for (const m of r.mods || []) {
-    const it = all.find((x) => x.kind === m.kind && x.name === m.name);
+    const it = m.kind === "Abilità" ? all.find((x) => x.kind === m.kind && x.istanza_id === m.istanza_id)
+      : all.find((x) => x.kind === m.kind && x.name === m.name);
     if (it) attached[it.key] = { ...it, mod: clampMod(m.mod) };
     else missing.push(m.name);
   }

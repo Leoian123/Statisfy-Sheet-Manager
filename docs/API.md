@@ -450,6 +450,7 @@ Un 100 dichiarato «sotto» o un 1 dichiarato «sopra» non è critico. Il serve
 col tiro; il client non lo invia.
 
 - `POST /api/table/characters/{id}/rolls` `{call: "sopra"|"sotto", reason?: str ≤120, mods?: Mod[] (max 30), request_id?: int}` → 201 `Roll`.
+  Passo 7c: `Mod.kind` = `"Abilità"` | `"Titolo"` | `"Talento"` | `"Fortuna"`. Un'abilità si allega con `istanza_id` (un nodo, salvato in `roll_nodo`); nella risposta porta `name` e `grado` letti dal catalogo. `"Skill"` e `"Skill attiva"` → 422.
   `call` è **obbligatorio** (422 se manca o non è uno dei due valori), anche quando tira il Master per conto del PG.
   Player solo sui propri PG (404 altrimenti), master su tutti. Ogni `Mod` è validato (422 con messaggio): `kind` tra
   `"Skill"|"Skill attiva"|"Titolo"|"Talento"|"Fortuna"`, `name` presente nella scheda del PG per quel tipo (`skills`, `active_skills`, `titles`,
@@ -682,8 +683,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
   - `POST /{id}/chiudi` (Master): gli status restano addosso (D4, D49), tranne quelli con il flag `termina_con_scontro`
     (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
   - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, creature?: [{name, count, level, rarity, size}], tiri?}`.
-  - `POST /{id}/anteprima` `{attore, abilita, bersagli}` → `{passi, richieste, stima, reazioni}` (nessuna modifica).
-  - `POST /{id}/azione` `{version, attore, abilita, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
+  - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma}` (nessuna modifica).
+  - `POST /{id}/azione` `{version, attore, abilita, nodi?, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
     se un nemico può reagire la risposta ha `result.esito = "reazione"` e una finestra in `state.in_attesa`.
   - `POST /{id}/reazione` `{version, finestra, attore?, abilita?, bersagli?}` (senza attore = nessuna reazione).
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
@@ -713,6 +714,49 @@ Solo Master (`/api/admin`, 403 altrimenti):
     `creatura_id` (l'id dell'esemplare). Il nome della riga (`name`) diventa la voce: trovata per nome o alias, oppure
     creata come abbozzo. I PV dell'esemplare si salvano a ogni azione. «Annulla» riporta anche le righe salvate a
     com'erano. Le evocazioni non hanno `creatura_id`: restano nello stato.
+
+### Usare le abilità (passo 7c; D2, D10, D30, D59)
+Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), indicata per id. Le abilità scritte
+sulle schede (`skills`, `active_skills`) non sono offerte e sono rifiutate.
+- **Paradigma** (`nodi: [id di istanze]`, facoltativo in ogni rotta d'uso): i nodi con cui l'abilità viene eseguita.
+  Vuoto = i predefiniti. 422 se un nodo non appartiene agli alberi dell'abilità, o se più nodi dello stesso albero non
+  sono tutti padroneggiati. `paradigma` su un'abilità = gli alberi fra cui scegliere:
+  `[{sfera_id, sfera, radice_id, nodi: [{id, abilita_id, nome, parent_id, profondita, grado, x, padroneggiato}], predefinito: [id], complessivo}]`.
+  Skill: il suo albero. Incantesimo: un albero per sfera (quello della conoscenza della sfera; `radice_id: null` e
+  nessun nodo se non l'ha studiata). Miracolo: l'istanza sola.
+- **Anteprima** (`paradigma` nella risposta di `anteprima`): `{alberi: [{sfera_id, sfera, nodi, nomi, grado}], grado, efficacia, livello_lancio, overcast, note}`.
+- **Scontro**: `abilita` è la chiave data dallo stato, `combattenti[..].abilita[..].id` (`ist:<id>` per le abilità del
+  catalogo, `Attacco` per l'attacco base). Ogni voce porta anche `istanza_id`, `abilita_id`, `paradigma`,
+  `livello_lancio`; `etichette` e `costi` hanno i nomi (codice della risorsa), non i riferimenti.
+  `POST /{id}/anteprima`, `/azione`, `/reazione` accettano `nodi`. `cooldown`, `usi`, `mantenuti[].abilita`,
+  `in_attesa[].abilita` usano la stessa chiave; `mantenuti[].nome` e `in_attesa[].nome` sono ciò che si mostra.
+  Lo stato si rilegge dal catalogo a ogni azione.
+- **`GET /api/characters/{id}/abilita`** → `{abilita: [...], bersagli}`: solo le istanze con una meccanica, con
+  `istanza_id`, `paradigma`, `ricarica`.
+- **`POST /api/characters/{id}/abilita`** e **`/anteprima`** `{istanza_id, nodi?, bersaglio?, tiri?}`. 404 se il PG non
+  conosce quell'istanza; 422 se non ha una meccanica. La risposta dell'uso ha `uso` (la riga dello storico).
+  `combat.cooldowns[]` = `{name, turns, istanza_id}`: la ricarica è dell'istanza.
+- **Storico (solo Master)**: `GET /api/abilita/istanze/{id}/usi` → `{istanza_id, usi: [Uso], paradigma, complessivo, padroneggiata}`;
+  `Uso` = `{id, istanza_id, scontro_id, turno, bersagli, insieme_a, esito, at, grado, livello_lancio, overcast, overcast_calcolato, usata_da, nodi: [{istanza_id, nome}]}`.
+  `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
+  `PATCH /api/abilita/usi/{id}` `{overcast: bool}`: il Master toglie o rimette l'overcast dopo il lancio.
+- **Scheda** (`Character.abilita[]`), campi nuovi: `padroneggiata`, `radice_id`, `complessivo` (solo sulle radici),
+  `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi.
+- **Status** (`Character.status[]`): `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome
+  della sua definizione, letto dal catalogo.
+- **Catalogo** (`/api/abilita`): `livello_lancio` (1–10, solo incantesimi) ed `efficacia` (≥ 1) in creazione, modifica
+  e lettura. Dentro `mech` salvata: `costi[].risorsa` e `azione.risorsa` = `voce:<id>` (o `stack`, `cariche`);
+  `etichette[]` e `rider[].etichetta` = `voce:<id>` se sono una sfera, altrimenti testo; `trigger.abilita`
+  (dopo_abilita), `interazioni[].dopo`, `fusione[]` = `voce:<id>` di un'abilità, `attacco`, oppure `#etichetta`;
+  `azione.stat` = una statistica di combattimento (`precisione`, `evasione`, `critico`, `blocco`, `difesa`,
+  `difesaMag`, `moltFis`, `moltMag`, `iniziativa`) oppure `voce:<id>` di una statistica del catalogo o di un tipo di
+  danno; `azione.nome` di `evoca` = `voce:<id>` della specie nel bestiario (un nome nuovo la crea come abbozzo).
+  In ingresso si accettano i nomi; un'abilità citata o una statistica che non è nel catalogo → 422.
+  Un combattente evocato porta `specie_id`. Uno status addosso porta `statistica_id` quando si riferisce a una
+  statistica del catalogo (`chiave` ne è il nome).
+- **Forgia**, incantesimi: `computed.reqs[]` = `{s, rec, has, complessivo, pct, studiata, status: "ok"|"overcast"}`,
+  solo informazione; `computed.avvisi[]`; niente `missing`, `overcast_auto`, `meta.combo_grade`. `assign-preview` →
+  `info[]` (solo da leggere). Le richieste di incantesimo: `card.info[]`.
 
 ## Catalogo delle abilità (`/api/abilita`, solo master)
 Le definizioni di base delle abilità (passo 7a; D1, D3, D16, D20, D34, D60): una sola per tutti, con id. Nulla si

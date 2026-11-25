@@ -26,6 +26,11 @@ export interface AbilitaConosciuta {
   deriva_da_id: number | null;
   /** il grado che chiude il ciclo di questa abilità */
   x: number; grado: number; pct: number; cicli_chiusi: number; usi: number; acquisita_at: string;
+  /** Le letture del grado (D10), solo da mostrare: il nodo è al grado X; la radice del suo albero; sulle radici il
+   *  grado complessivo dell'albero (la somma di radice e rami). */
+  padroneggiata: boolean; radice_id: number; complessivo: number | null;
+  /** Le sfere e il dio della definizione, per id. */
+  sfere_ids: number[]; dio_id: number | null; livello_lancio: number | null; efficacia: number | null;
   /** Solo i miracoli con i due numeri definiti: la potenza `a + b × Fede` con la Fede di questo personaggio (D16). */
   potenza?: { a: number; b: number; fede: number; valore: number };
   /** Solo le skill: ha un ciclo chiuso (o lo sta chiudendo) senza ancora il suo ramo: si può proporre l'evoluzione (D2). */
@@ -47,7 +52,19 @@ export interface Conosciute {
   richiesta_id?: number;
 }
 
+/** Un uso registrato dell'istanza (lo storico, D2): con quali nodi, con che grado, se era overcast. */
+export interface UsoAbilita {
+  id: number; istanza_id: number; scontro_id: number | null; turno: number | null; esito: string; at: string;
+  grado: number; livello_lancio: number | null; overcast: boolean; overcast_calcolato: boolean;
+  nodi: { istanza_id: number; nome: string }[];
+}
+export interface StoricoUsi { istanza_id: number; usi: UsoAbilita[]; complessivo: number; padroneggiata: boolean }
+
 export const pgAbilitaApi = {
+  /** Lo storico d'uso di un'istanza, dal più recente (solo Master). */
+  usi: (istanza: number) => request<StoricoUsi>("GET", `/abilita/istanze/${istanza}/usi`),
+  /** Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30). */
+  overcast: (uso: number, overcast: boolean) => request<{ uso: UsoAbilita }>("PATCH", `/abilita/usi/${uso}`, { overcast }),
   di: (tipo: TipoPortatore, id: number) => request<Conosciute>("GET", `/abilita/portatori/${tipo}/${id}`),
   /** Dà un'abilità del catalogo. Se nel catalogo deriva da una skill che il personaggio conosce, apre il ramo. */
   dai: (tipo: TipoPortatore, id: number, body: { abilita_id: number; grado?: number; pct?: number }) =>

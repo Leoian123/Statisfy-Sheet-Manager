@@ -1,5 +1,5 @@
 """Simulatore di danno: confronto abilità, bersagli diversi, modificatori; le schede non cambiano."""
-from conftest import login
+from conftest import dai_abilita, login
 
 from app.mech_templates import TEMPLATES
 
@@ -7,11 +7,8 @@ TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 
 
 def give(client, master, char_id, name, mech=None, **extra):
-    c = client.get(f"/api/characters/{char_id}", headers=master).json()
-    item = {"name": name, "effect": "", "lvl": 3, "pct": 0, "cost": extra.pop("cost", ""), "cd": 0, **extra}
-    if mech:
-        item["mech"] = mech
-    assert client.patch(f"/api/characters/{char_id}", json={"active_skills": c["active_skills"] + [item]}, headers=master).status_code == 200
+    """Un'abilità del catalogo al grado 3 (passo 7c: il simulatore prova quelle): ritorna la sua chiave."""
+    return dai_abilita(client, master, char_id, name, mech, grado=3, **extra)["chiave"]
 
 
 def sim(client, master, **body):
@@ -23,7 +20,7 @@ def sim(client, master, **body):
 def test_compare_abilities_against_spoken_target(client, master):
     give(client, master, 2, "Dardo", TPL[1])
     give(client, master, 2, "Cura", TPL[5])
-    give(client, master, 2, "Richiamo", cost="20 MP")
+    give(client, master, 2, "Richiamo")  # senza meccanica: non c'è nulla da simulare
     before = client.get("/api/characters/2", headers=master).json()["resources"]
     out = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce", "nome": "Wyrm", "hp": 40000})
     rows = {r["abilita"]: r for r in out["risultati"]}
@@ -31,17 +28,17 @@ def test_compare_abilities_against_spoken_target(client, master):
     assert d["tipo_valore"] == "danno" and 0 < d["min"] <= d["medio"] <= d["max"] * 2 and d["lanci"] >= 1
     assert d["costo_valore"] == 30 and d["per_costo"] > 0
     assert rows["Cura"]["tipo_valore"] == "cura" and rows["Cura"]["medio"] > 0
-    assert rows["Richiamo"]["testo"] and "nota" in rows["Richiamo"]
+    assert "Richiamo" not in rows and d["id"].startswith("ist:")
     assert out["bersaglio"]["hp"] == 40000
     assert client.get("/api/characters/2", headers=master).json()["resources"] == before  # niente cambia
 
 
 def test_resistance_grade_and_bonus_change_numbers(client, master):
-    give(client, master, 2, "Dardo", TPL[1])
-    base = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce"}, abilita=["Dardo"])["risultati"][0]
+    dardo = give(client, master, 2, "Dardo", TPL[1])
+    base = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce"}, abilita=[dardo])["risultati"][0]
     res = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce", "resistenza": 50},
-              abilita=["Dardo"])["risultati"][0]
-    up = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce"}, abilita=["Dardo"],
+              abilita=[dardo])["risultati"][0]
+    up = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce"}, abilita=[dardo],
              grado=6, bonus_danni=50)["risultati"][0]
     assert res["max"] < base["max"] < up["max"]
     assert up["max"] == base["max"] * 2 * 1.5 or abs(up["max"] - base["max"] * 3) <= 2  # grado 3 → 6, +50%

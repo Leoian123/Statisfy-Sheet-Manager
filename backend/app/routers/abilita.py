@@ -46,6 +46,8 @@ class AbilitaIn(BaseModel):
     categoria_id: int | None = None
     x_ciclo: int | None = Field(None, ge=1, le=99)
     alias: list[str] | None = Field(None, max_length=20)
+    livello_lancio: int | None = Field(None, ge=1, le=10)  # solo incantesimi; vuoto = non stimato (nessun overcast)
+    efficacia: int | None = Field(None, ge=1, le=999)  # vuota = vale il grado con cui l'abilità viene usata
 
 
 class AbilitaModifica(BaseModel):
@@ -64,6 +66,8 @@ class AbilitaModifica(BaseModel):
     categoria_id: int | None = None
     x_ciclo: int | None = Field(None, ge=1, le=99)
     alias: list[str] | None = Field(None, max_length=20)
+    livello_lancio: int | None = Field(None, ge=1, le=10)
+    efficacia: int | None = Field(None, ge=1, le=999)
 
 
 class CategoriaIn(BaseModel):

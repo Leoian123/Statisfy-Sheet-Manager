@@ -235,17 +235,24 @@ def test_spell_and_miracle_assignment(client, master):
              "cost": None, "cd": None, "charId": kid, "assign": True, "force": False}
     pv = preview(client, master, "spells", spell)
     c = pv["computed"]
-    assert pv["first_bad"] == -1 and c["cost"] == 20 and c["turns"] == 1 and c["reqs"][0]["status"] == "ok"
+    assert pv["first_bad"] == -1 and c["cost"] == 20 and c["turns"] == 1
+    # SCHEMA §7: il grado nella sfera viene dalle abilità del catalogo che il PG conosce (Kelvin non ne ha: la skill
+    # «Vis» scritta sulla sua scheda non conta più), ed è solo un'informazione. Nulla è «mancante»
+    assert c["reqs"] == [{"s": "Vis", "rec": 1, "has": 0, "complessivo": 0, "pct": None, "studiata": False, "status": "overcast"}]
+    assert c["avvisi"] == ["Kelvin non ha ancora studiato Vis"] and "missing" not in c and "overcast_auto" not in c
+    # l'overcast si calcola al lancio (D30): con «auto» la stima del backlash qui non lo conta
     assert c["backlash"]["score"] == 2 and "effect" not in c
+    assert preview(client, master, "spells", {**spell, "risk": {"overcast": "si", "protections": 0}})["computed"]["backlash"]["score"] == 4
     # la meccanica è obbligatoria (passo 2) e l'anteprima la mostra con il costo e la ricarica del wizard
     assert "20 MP" in c["mech"]["text"] and "15–30" in c["mech"]["text"]
     nomech = preview(client, master, "spells", {**spell, "mech": None})
     assert nomech["first_bad"] == 1 and "meccanica" in nomech["steps"][1]
     empty = preview(client, master, "spells", {**spell, "mech": {"v": 1, "effetti": []}})
     assert empty["first_bad"] == 1
-    # Ignis non è posseduta da Kelvin: serve forzare
+    # Ignis non è studiata da Kelvin: nessun blocco e niente da forzare (D30), solo un avviso
     two = {**spell, "name": "Fiamma di Forza", "spheres": [*spell["spheres"], {"s": "Ignis", "role": "sostanza", "trav": False}]}
-    assert "non possiede Ignis" in preview(client, master, "spells", two)["steps"][-1]
+    pv2 = preview(client, master, "spells", two)
+    assert pv2["steps"][-1] == "" and "Kelvin non ha ancora studiato Ignis" in pv2["computed"]["avvisi"]
     prima = [x["name"] for x in char(client, master, kid)["active_skills"]]
     r = save(client, master, "spells", spell)
     assert r.status_code == 201 and r.json()["messages"][-1] == "Aggiunto al grimorio di Kelvin: Grado I · 1%."
@@ -253,7 +260,9 @@ def test_spell_and_miracle_assignment(client, master):
     scheda = char(client, master, kid)
     sk = next(a for a in scheda["abilita"] if a["nome"] == "Dardo di Forza")
     assert (sk["tipo"], sk["grado"], sk["pct"], sk["sfere"]) == ("incantesimo", 1, 1, ["Vis"])
-    assert {k: sk["mech"]["costi"][0][k] for k in ("risorsa", "valore", "per")} == {"risorsa": "MP", "valore": 20, "per": "lancio"}
+    assert {k: sk["mech_nomi"]["costi"][0][k] for k in ("risorsa", "valore", "per")} == {"risorsa": "MP", "valore": 20, "per": "lancio"}
+    assert sk["mech"]["costi"][0]["risorsa"].startswith("voce:")  # salvata per riferimento (passo 7c)
+    assert (sk["livello_lancio"], sk["efficacia"]) == (1, 1)  # dal wizard: servono al lancio
     assert [x["name"] for x in scheda["active_skills"]] == prima
     lib = next(e for e in client.get("/api/forge/library", headers=master).json() if e["name"] == "Dardo di Forza")
     assert "Danno" in lib["summary"] and "category" not in lib["data"]
@@ -333,13 +342,15 @@ def test_assign_from_library_later(client, master):
     assert after["totals"]["DEX"] == dex + 15 and "Artigiano Talentuoso" not in [t["name"] for t in after["titles"]]
     again = client.post(f"/api/forge/entries/{eid}/assign", json={"char_id": kid}, headers=master)
     assert again.status_code == 422 and "ha già il titolo" in again.json()["detail"]
-    # incantesimo con sfere che il PG non ha: serve force
+    # incantesimo con sfere che il PG non ha: si assegna lo stesso, senza «force» (D30). Il grado è un'informazione
     spell = {"name": "Fiamma", "effect": "Una fiammata improvvisa", "origin": "grimorio", "mech": {"v": 1, "effetti": [{"azione": {"op": "danno"}, "formula": {"base": "incantesimo", "tipo": "Vis"}}]},
              "spheres": [{"s": "Ignis", "role": "forma"}], "level": 1, "meta": [], "env": {}, "risk": {}, "assign": False}
     sid = save(client, master, "spells", spell).json()["entry"]["id"]
+    pv = client.get(f"/api/forge/entries/{sid}/assign-preview?char_id={kid}", headers=master).json()
+    assert pv["issues"] == [] and pv["info"] == ["Kelvin non ha ancora studiato Ignis"]
     r = client.post(f"/api/forge/entries/{sid}/assign", json={"char_id": kid}, headers=master)
-    assert r.status_code == 422 and "Ignis" in r.json()["detail"]
-    assert client.post(f"/api/forge/entries/{sid}/assign", json={"char_id": kid, "force": True}, headers=master).status_code == 200
+    assert r.status_code == 200, r.text
+    assert r.json()["entry"]["data"]["assignments"][0]["forced"] is False
     assert "Fiamma" in [a["nome"] for a in char(client, master, kid)["abilita"]]
     # la conosce già: l'anteprima lo dice e una seconda assegnazione è rifiutata (conta la definizione, per id)
     pv = client.get(f"/api/forge/entries/{sid}/assign-preview?char_id={kid}", headers=master).json()

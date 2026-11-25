@@ -1,9 +1,12 @@
 /* «Usa abilità» nel pannello combattimento: niente scontro da aprire.
    Scegli l'abilità → su chi (te stesso, un PG, una creatura dell'incontro in corso, oppure «a voce») → vedi il calcolo
-   del server → tira (o inserisci i tuoi dadi) e applica. Costo, ricarica ed effetti finiscono sulla scheda. */
+   del server → tira (o inserisci i tuoi dadi) e applica. Costo, ricarica ed effetti finiscono sulla scheda.
+   Si usano solo le abilità del catalogo che il personaggio conosce, indicate con l'id dell'istanza; prima di
+   confermare si sceglie il paradigma (con quale nodo dell'albero la esegui) e si vede se il lancio è overcast. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorText, request } from "../../api/client";
-import type { CombatAbility } from "../../api/scontri";
+import type { CombatAbility, ParadigmCheck } from "../../api/scontri";
+import { ParadigmPicker } from "./ParadigmPicker";
 import type { Character } from "../../api/types";
 import "../../styles/use-ability.css";
 
@@ -15,13 +18,14 @@ interface Options {
   bersagli: { pg: { id: number; nome: string }[]; creature: { encounter_id: number; index: number; nome: string; count: number; hp: number; max: number }[] };
 }
 interface Preview { stima: Record<string, Record<string, [number, number]>>; passi: string[]; colpire: number | null;
+  paradigma?: ParadigmCheck | null;
   richieste: { key: string; tipo: "d100" | "valore"; label: string; min: number; max: number; soglia: number | null }[] }
-interface UseResult { character: Character; eventi: string[] }
+interface UseResult { character: Character; eventi: string[]; uso?: { id: number; overcast: boolean } }
 
 const enc = encodeURIComponent;
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const KIND_LABEL: Record<string, string> = { incantesimo: "Incantesimi", miracolo: "Miracoli", skill: "Skill", attacco: "Attacchi" };
-const ORDER = ["attacco", "incantesimo", "miracolo", "skill"];
+const ORDER = ["incantesimo", "miracolo", "skill", "attacco"];
 
 function costText(a: CombatAbility): string {
   const parts = a.costi.map((k) => `${ni(k.valore)} ${k.risorsa === "stack" ? k.status : k.risorsa}${k.per === "turno" ? "/t" : ""}`);
@@ -34,7 +38,8 @@ export function UseAbility({ c, busy, apply }: {
   const [open, setOpen] = useState(false);
   const [opts, setOpts] = useState<Options | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [name, setName] = useState<string | null>(null);
+  const [name, setName] = useState<number | null>(null);  // l'istanza scelta (pg_abilita)
+  const [nodi, setNodi] = useState<number[]>([]);          // il paradigma: vuoto = predefinito
   const [target, setTarget] = useState<Target>({ tipo: "nessuno" });
   const [pv, setPv] = useState<Preview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
@@ -49,10 +54,10 @@ export function UseAbility({ c, busy, apply }: {
   }, [c.id]);
   useEffect(() => { if (open) load(); }, [open, load, ver]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ab = opts?.abilita.find((a) => a.nome === name) ?? null;
+  const ab = opts?.abilita.find((a) => a.istanza_id === name) ?? null;
   const side = ab?.bersaglio?.lato ?? "se";
   const needsTarget = side !== "se";
-  const body = useMemo(() => ({ abilita: name ?? "", bersaglio: target }), [name, target]);
+  const body = useMemo(() => ({ istanza_id: name ?? 0, nodi, bersaglio: target }), [name, nodi, target]);
   const ready = !!ab && (!needsTarget || target.tipo !== "nessuno" || side === "alleato");
 
   // Anteprima dal server
@@ -68,7 +73,8 @@ export function UseAbility({ c, busy, apply }: {
   }, [JSON.stringify(body), ready, ver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(a: Ability) {
-    setName(a.nome);
+    setName(a.istanza_id ?? null);
+    setNodi([]);
     setVals({});
     const s = a.bersaglio?.lato ?? "se";
     setTarget((t) => (s === "se" ? { tipo: "nessuno" } : s === "alleato" ? (t.tipo === "pg" ? t : { tipo: "nessuno" })
@@ -118,15 +124,15 @@ export function UseAbility({ c, busy, apply }: {
             <div key={g.k} className="ua-g">
               <span className="label">{KIND_LABEL[g.k]}</span>
               {g.list.map((a) => (
-                <button key={a.nome} type="button" className={`ua-it${a.ricarica ? " off" : ""}`} onClick={() => pick(a)}
-                  title={[a.descrizione, a.testo ? "Senza meccanica: paga il costo e scrive l'effetto nel registro" : "", a.ricarica ? `In ricarica: ${a.ricarica} turni` : ""].filter(Boolean).join("\n")}>
-                  <span>{a.nome}{a.testo && <small className="muted"> · testo</small>}</span>
+                <button key={a.id} type="button" className={`ua-it${a.ricarica ? " off" : ""}`} onClick={() => pick(a)}
+                  title={[a.descrizione, a.ricarica ? `In ricarica: ${a.ricarica} turni` : ""].filter(Boolean).join("\n")}>
+                  <span>{a.nome}</span>
                   <small className="muted">{a.ricarica ? `⏳ ${a.ricarica}` : costText(a)}</small>
                 </button>
               ))}
             </div>
           ))}
-          {!groups.length && <p className="small muted">Nessuna abilità.</p>}
+          {!groups.length && <p className="small muted">Nessuna abilità da usare: si usano quelle del catalogo che il personaggio conosce (sezione «Abilità» della scheda). Le dà il Master.</p>}
         </div>
       )}
 
@@ -175,9 +181,13 @@ export function UseAbility({ c, busy, apply }: {
             </div>
           )}
 
+          <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
+          {pv?.paradigma?.overcast && (
+            <p className="hint warn" role="status">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>
+          )}
+
           <div className="ua-res">
-            {ab.testo ? <span className="small">Senza meccanica: paga il costo e scrive nel registro «{ab.descrizione || ab.nome}». Gli effetti li applichi a mano.</span>
-              : pv ? <span><b>{est.join(" · ") || "Effetto senza numeri (status o controllo)"}</b>{pv.colpire != null && <> · {pv.colpire}% di colpire</>}</span>
+            {pv ? <span><b>{est.join(" · ") || "Effetto senza numeri (status o controllo)"}</b>{pv.colpire != null && <> · {pv.colpire}% di colpire</>}</span>
                 : pvErr ? <span className="hint bad">{pvErr}</span> : <span className="small muted">Calcolo…</span>}
           </div>
           {mine && pv && (
@@ -195,7 +205,7 @@ export function UseAbility({ c, busy, apply }: {
           )}
           <div className="ua-act">
             <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setMine((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
-            <button type="button" className="btn primary" disabled={busy || !ready || ab.ricarica > 0 || (!!pvErr && !ab.testo)} onClick={go}>
+            <button type="button" className="btn primary" disabled={busy || !ready || ab.ricarica > 0 || !!pvErr} onClick={go}>
               {ab.ricarica > 0 ? `In ricarica (${ab.ricarica})` : mine ? "Applica" : "Tira e applica"}
             </button>
           </div>

@@ -501,6 +501,59 @@ SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezi
     vecchie, lo schermo stretto. **Non provato nel browser**, coperto dai test del server: varianti, correggere grado
     e percentuale, togliere, il riquadro dei PNG, l'assegnazione dalla Forgia.
 
+## Passo 7c — L'uso delle abilità
+
+Riassunto in [PASSO7C.md](PASSO7C.md); scelte di costruzione 234–272 in DECISIONI; ciò che cambia al tavolo in
+SCHEMA §12, punti 74–89. Quattro domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7c».
+
+1. **Questo passo è stato scritto in una copia di lavoro separata**: la revisione `0015` non è sul disco del programma
+   che usi e il database reale non è stato toccato (è alla 0011). Quando il ramo viene unito, al primo avvio il
+   server porta il database alla `0015`, con la solita copia datata.
+2. **Dopo questo passo i cinque PG in scontro hanno solo l'attacco base**, finché non dai loro abilità dal catalogo.
+   È D59, ma è la cosa che si nota di più: le 139 abilità delle schede non si usano più.
+3. **Revisione `0015`.** Crea `uso_abilita`, `uso_nodo`, `roll_nodo`. Su `status_istanza` toglie `origine_abilita` e
+   aggiunge `origine_pg_abilita_id`. Su `abilita` aggiunge `livello_lancio` ed `efficacia`. Riscrive con i riferimenti
+   le meccaniche già nel catalogo. Nei dati reali non c'è nulla da riscrivere e nessuno status aveva un'origine.
+4. **Campi in più rispetto allo schema**, già riportati in SCHEMA §3.4, §4.6 e §4.7: dimmi se li approvi.
+   - `abilita.livello_lancio` e `abilita.efficacia` (scelte 250 e 251). Senza il primo non c'è nulla con cui
+     confrontare il grado al lancio; senza il secondo un incantesimo della Forgia cambierebbe potenza.
+   - Cinque colonne su `uso_abilita` (scelta 254) e due su `roll_nodo` (scelta 260).
+5. **Con quale grado agisce un incantesimo** (scelta 249) e **da quale nodo si parte** (scelta 246): sono nelle domande.
+6. **L'overcast non cambia nessun numero** (scelta 252). Oggi è un'informazione: registro, storico, «+2 al backlash»
+   scritto. Se vuoi che alzi davvero il rischio di contraccolpo, va deciso quanto.
+7. **Il contraccolpo resta com'era**: la percentuale è nella meccanica, e quando scatta decide il Master.
+8. **I miracoli sulle schede non si usano più**, come ogni abilità vecchia. Quelli del catalogo usano la potenza
+   `a + b × Fede` del passo 7d.
+9. **Un talento o un titolo con una meccanica che si lancia non entra più nello scontro** (scelta 235). Nei dati reali
+   nessuno ne ha.
+10. **L'abilità di classe di un PG appena creato** è ancora scritta sulla scheda alla vecchia maniera: non si usa.
+    Resta il punto 7 di «Passo 7b».
+11. **Uno scontro aperto prima dell'aggiornamento** prosegue: alla prima azione le abilità si rileggono dal catalogo.
+    Ricariche e mantenuti delle abilità vecchie restano nello stato senza effetto. Nel database reale non ci sono
+    scontri aperti.
+12. **I tiri fatti prima** con una skill allegata si leggono com'erano: il nome era scritto nel tiro.
+13. **«Ripeti ultimo» sui tiri** salta le skill di prima e lo dice.
+14. **L'opzione «forza»** resta nelle rotte della Forgia e delle richieste di incantesimo (scelta 270). Per gli
+    incantesimi non fa più nulla.
+15. **Un'evocazione con un nome nuovo crea una voce nel bestiario**, come abbozzo, quando salvi l'abilità (scelta 243).
+    Scrivendo «Spirito» e poi «Spirito del Fuoco» nascono due specie: si accorpano da Mondo → Catalogo → Bestiario.
+16. **Uno status che modifica una statistica del catalogo** si salva con il riferimento (`statistica_id`), ma non
+    cambia ancora nessun numero: lo faranno i modificatori del passo 8. Era già così con il codice scritto a mano.
+17. **I PNG non entrano negli scontri** (scelta 271). Le loro abilità si preparano per il motore come quelle di un PG,
+    ma un PNG combattente non esiste ancora. Il Master ne registra l'uso a mano; la schermata non c'è, c'è la rotta.
+18. **Il giocatore non vede lo storico d'uso** delle sue abilità: lo vede il Master.
+19. **Il simulatore indica le abilità con la loro chiave.** Le sezioni «Abilità» vuote danno un simulatore con il solo
+    attacco base.
+20. **La modalità di prova del frontend** (senza server) non ha abilità del catalogo: «Usa abilità» è vuoto.
+21. **Il confronto prima/dopo** ha usato 30 abilità di prova date dal catalogo a Kelvin ed Eric su una copia. Due delle
+    32 di prima non si possono più scrivere: usano «Carica», che non è uno status del catalogo (D43).
+22. **Durante le prove** il controllo dei tipi del frontend ha scritto il suo file di lavoro in
+    `frontend/node_modules/.tmp` della cartella del programma (la copia di lavoro usa quei moduli). Il server di
+    sviluppo no: la sua cache è andata in una cartella temporanea.
+23. **Provato nel browser**: dare un'abilità, la scelta del nodo e l'overcast in «Usa abilità», due nodi combinati in
+    uno scontro, lo storico e l'overcast tolto dal Master, lo schermo stretto. **Non provato nel browser**, coperto
+    dai test: gli allegati ai tiri, la Forgia senza blocchi, i campi nuovi dell'editor, la finestra di reazione.
+
 ## Editor del catalogo
 
 Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md); scelte di costruzione 300–320 in DECISIONI; ciò che cambia al tavolo in SCHEMA §12, punti

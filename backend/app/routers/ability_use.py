@@ -14,6 +14,11 @@ degli scontri: prima del calcolo lo stato temporaneo riceve gli status che chi u
 (`status_istanze.salva`). Quindi anche qui valgono le regole di uno scontro: gli stack si sommano, uno Scudo addosso
 al bersaglio assorbe, chi è stordito non agisce, una combinazione riconosciuta apre la richiesta al Master. La
 plancia non ha più un suo elenco di «effetti».
+
+**Solo le abilità del catalogo (D59, passo 7c).** Si usa un'istanza (`pg_abilita`) del PG, indicata con il suo id;
+le abilità scritte sulla scheda non sono offerte e non c'è modo di indicarle. Il giocatore sceglie il paradigma
+(`nodi`, D10); l'overcast si calcola qui, al lancio (D30); ogni uso si registra in `uso_abilita`. La ricarica nella
+lista del pannello porta l'id dell'istanza: il nome accanto serve solo a mostrarla.
 """
 from __future__ import annotations
 
@@ -29,8 +34,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
+from .. import pg_abilita as PA
 from .. import risorse, rules, status
 from .. import status_istanze as SI
+from .. import uso as USO
 from .. import tipi_danno as TD
 from ..auth import current_user
 from ..db import get_db
@@ -57,7 +64,8 @@ class TargetIn(BaseModel):
 
 class UseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    abilita: str = Field(min_length=1, max_length=120)
+    istanza_id: int  # l'abilità del catalogo che il PG conosce (`pg_abilita.id`)
+    nodi: list[int] = Field(default_factory=list, max_length=USO.MAX_NODI)  # il paradigma (D10); vuoto = predefinito
     bersaglio: TargetIn = Field(default_factory=TargetIn)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
 
@@ -103,11 +111,24 @@ def _target(db: Session, user: User, c: Character, t: TargetIn) -> tuple[dict | 
     return cb, None
 
 
-def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, dict, object, dict | None]:
+def _ricariche(c: Character) -> dict[str, int]:
+    """Le ricariche a turni della plancia che sono di un'abilità del catalogo, per chiave del motore. Una riga senza
+    `istanza_id` è un promemoria scritto a mano o un'abilità di prima: non blocca nulla."""
+    return {USO.chiave(x["istanza_id"]): int(rules.num(x.get("turns"))) for x in (c.combat or {}).get("cooldowns") or []
+            if isinstance(x.get("istanza_id"), int) and rules.num(x.get("turns")) > 0}
+
+
+def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, dict, object, dict | None, object, dict]:
+    r = PA.istanza(db, data.istanza_id)
+    if r is None or r.pg_id != c.id:
+        raise HTTPException(404, f"{c.name} non conosce questa abilità.")
+    try:
+        par = USO.paradigma(db, c, r, data.nodi)
+    except USO.UsoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
     me = pg_combatant(c)
     me["id"] = SELF
-    me["cooldown"] = {str(x.get("name")): int(rules.num(x.get("turns"))) for x in (c.combat or {}).get("cooldowns") or []
-                      if rules.num(x.get("turns")) > 0}
+    me["cooldown"] = _ricariche(c)
     tgt, ref = _target(db, user, c, data.bersaglio)
     if tgt is not None:
         hostile_side = data.bersaglio.tipo != "pg"
@@ -115,10 +136,14 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
     st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db), status.per_scontro(db))
     st["ordine"] = [SELF] + ([TARGET] if tgt else [])
     SI.carica(db, st)  # gli status che i PG hanno addosso adesso valgono anche qui (D52)
-    ab = next((a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower()), None)
-    if ab is None:
-        raise HTTPException(404, f"{c.name} non ha «{data.abilita}».")
-    return st, me, ref, tgt
+    if E.ability(me, USO.chiave(r.id)) is None:
+        raise HTTPException(422, "Questa abilità non ha una meccanica: non c'è nulla da calcolare.")
+    return st, me, ref, tgt, r, par
+
+
+def _azione(st: dict, r, par: dict) -> dict:
+    return {"attore": SELF, "abilita": USO.chiave(r.id), "bersagli": _chosen(st), "forza": True,
+            "uso": USO.per_azione(par)}
 
 
 def _chosen(st: dict) -> list[str]:
@@ -127,11 +152,13 @@ def _chosen(st: dict) -> list[str]:
 
 @router.get("")
 def list_abilities(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Abilità usabili dal pannello: nome, tipo, costi, ricarica, bersaglio tipico, se sono solo testo."""
+    """Abilità usabili dal pannello: solo quelle del catalogo che il PG conosce e che hanno una meccanica (D59).
+    Di ognuna: `istanza_id` (con cui la si usa), nome, tipo, costi, ricarica, bersaglio tipico e `paradigma`, gli
+    alberi fra cui scegliere il nodo (D10)."""
     c = get_char(char_id, user, db)
     me = pg_combatant(c)
     pub = E.public(E.new_state([me], risorse.codici(db)))["combattenti"][me["id"]]["abilita"]
-    cds = {str(x.get("name")): int(rules.num(x.get("turns"))) for x in (c.combat or {}).get("cooldowns") or []}
+    cds = _ricariche(c)
     # Bersagli possibili: i PG del gruppo e le creature dell'incontro in corso (Forgia, «Avvia»)
     pcs = [{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.id))]
     creature = []
@@ -146,31 +173,32 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
             cur = rules.num(hp[i]) if i < len(hp) else mx
             creature.append({"encounter_id": e.id, "index": i, "nome": str(row.get("name") or "Creatura"),
                              "count": int(rules.num(row.get("count")) or 1), "hp": rules.clean(cur), "max": rules.clean(mx)})
-    return {"abilita": [{**a, "ricarica": cds.get(a["nome"], 0)} for a in pub if a["tipo"] != "passiva"],
+    return {"abilita": [{**a, "ricarica": cds.get(a["id"], 0)} for a in pub
+                        if a["tipo"] != "passiva" and a.get("istanza_id") is not None],
             "bersagli": {"pg": pcs, "creature": creature}}
 
 
 @router.post("/anteprima")
 def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    st, _, _, _ = _state(db, user, c, data)
+    st, _, _, _, r, par = _state(db, user, c, data)
     try:
-        p = E.preview(st, {"attore": SELF, "abilita": data.abilita, "bersagli": _chosen(st), "forza": True})
+        p = E.preview(st, _azione(st, r, par))
     except E.EngineError as ex:
         raise HTTPException(422, str(ex)) from None
     hit = next((r["soglia"] for r in p["richieste"] if r["key"].startswith("colpo:")), None)
     names = {SELF: c.name, TARGET: st["combattenti"].get(TARGET, {}).get("nome", "")}
     return {"stima": {names.get(k, k): v for k, v in p["stima"].items()}, "passi": p["passi"],
-            "richieste": [r for r in p["richieste"] if not r["key"].startswith("ini:")], "colpire": hit}
+            "richieste": [x for x in p["richieste"] if not x["key"].startswith("ini:")], "colpire": hit,
+            "paradigma": USO.per_anteprima(par)}
 
 
 @router.post("")
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
-    st, me, ref, tgt = _state(db, user, c, data)
+    st, me, ref, tgt, r, par = _state(db, user, c, data)
     try:
-        res = E.act(st, {"attore": SELF, "abilita": data.abilita, "bersagli": _chosen(st), "forza": True},
-                    random.SystemRandom(), data.tiri, reactions=False)
+        res = E.act(st, _azione(st, r, par), random.SystemRandom(), data.tiri, reactions=False)
     except E.EngineError as ex:
         raise HTTPException(422, str(ex)) from None
     after_me = st["combattenti"][SELF]
@@ -186,16 +214,22 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
 
     # Chi usa: risorse, ricarica (lista del pannello), registro
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
-    m = next(a for a in me["abilita"] if a["nome"].lower() == data.abilita.strip().lower())
+    m = E.ability(me, USO.chiave(r.id))
     cd = int(rules.num((m["mech"].get("cooldown") or {}).get("valore")))
     if cd and (m["mech"].get("cooldown") or {}).get("unita", "turni") == "turni":
-        combat["cooldowns"] = [x for x in combat["cooldowns"] if x.get("name") != m["nome"]] + [{"name": m["nome"], "turns": cd}]
+        # la ricarica è dell'istanza, per id: il nome accanto è solo ciò che il pannello mostra
+        combat["cooldowns"] = [x for x in combat["cooldowns"] if x.get("istanza_id") != r.id] \
+            + [{"name": m["nome"], "turns": cd, "istanza_id": r.id}]
 
     def righe(master: bool) -> list[str]:
         out = [str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], master)]
         if data.bersaglio.tipo == "voce":  # la vita del bersaglio a voce è fittizia: non va nel registro
             out = [re.sub(r"\. HP [\d.]+\.$", ".", x) for x in out]
         return out
+    # Lo storico d'uso (D2): su chi, con quale paradigma, con che esito; l'istanza conta un uso in più
+    su = [{"pg_id": ref.id}] if isinstance(ref, Character) else \
+        [{"nome": tgt["nome"]}] if tgt is not None else [{"pg_id": c.id}]
+    registrato = USO.registra(db, r, par, bersagli=su, esito=" ".join(righe(False)), usata_da=user.id)
     lines = righe(user.role == "master")  # ciò che legge chi ha usato l'abilità
     for line in righe(False):  # il registro del PG lo legge il giocatore: niente che nomini uno status nascosto (D53)
         rules.add_log(combat, line[:200])
@@ -224,4 +258,4 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
         flag_modified(e, "data")
     out = save(db, c, user)
     return {"character": out, "eventi": lines, "passi": res.get("passi") or [],
-            "tiri": res.get("tiri_usati") or {}}
+            "tiri": res.get("tiri_usati") or {}, "uso": USO.uso_out(db, registrato)}

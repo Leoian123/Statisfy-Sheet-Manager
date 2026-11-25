@@ -292,7 +292,7 @@ def proponi_variante(db: Session, user: User, contenuto: dict, motivazione: str 
     r, p, a = _istanza(db, c.istanza_id)
     autore = autore_di(user, p)
     _controlla_variante(db, c, autore)
-    aggiunge = PA.testo_aggiunta(status.per_scontro(db), c.mech)
+    aggiunge = PA.testo_aggiunta(AB.tabella(db), c.mech)
     testo = (f"{_chi(p)} propone una variante di «{a.voce.nome}» (grado {r.grado}): {aggiunge or 'vedi il contenuto'}"
              + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
              + "\n\nAccettando, la variante si aggiunge a come questo personaggio usa l'abilità: la base non cambia.")
@@ -438,7 +438,7 @@ def proponi_miracolo(db: Session, user: User, contenuto: dict, motivazione: str 
     autore = "master" if user.role == "master" else "giocatore"
     pot = (f"Potenza {rules.fmt_dec(c.potenza_a)} + {rules.fmt_dec(c.potenza_b)} × Fede. "
            if c.potenza_a is not None and c.potenza_b is not None else "")
-    mech_testo = AB.descrivi(status.per_scontro(db), c.mech)
+    mech_testo = AB.descrivi(AB.tabella(db), c.mech)
     testo = (f"{(pg.name + ' chiede a ') if pg else 'Miracolo di '}{g.voce.nome}: «{c.nome.strip()}».\n"
              + (c.descrizione.strip() + "\n" if c.descrizione.strip() else "")
              + pot + (f"Meccanica: {mech_testo}" if mech_testo else "")
@@ -559,7 +559,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
     tipo = tk.decisione_tipo
     if tipo not in TIPI:
         raise RichiestaNonValida("Non è una richiesta sulle abilità.")
-    tab = status.per_scontro(db)
+    tab = AB.tabella(db)  # con i nomi di risorse, abilità citate, statistiche e creature (passo 7c)
     try:  # di una richiesta accettata con modifiche si spiega il contenuto finale, quello eseguito
         c = SCHEMI[tipo].model_validate((tk.esito or {}).get("contenuto") or tk.contenuto or {})
     except ValueError:

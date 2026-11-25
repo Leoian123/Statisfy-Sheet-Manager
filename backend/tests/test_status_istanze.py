@@ -16,7 +16,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Creatura, CreaturaIstanza, Npc, PgRisorsa, Scontro, StatusIstanza, Ticket, User, Voce
-from conftest import pre_alembic
+from conftest import chiave, pre_alembic
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import applica, regola, sid
@@ -47,7 +47,7 @@ def dai(client, master, nome, i=1, atteso=201, **kw):
 
 def azione(client, master, sc, abilita, bersaglio="n1", attore="p1"):
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={
-        "version": sc["version"], "attore": attore, "abilita": abilita, "bersagli": [bersaglio], "forza": True}, headers=master)
+        "version": sc["version"], "attore": attore, "abilita": chiave(client, attore, abilita), "bersagli": [bersaglio], "forza": True}, headers=master)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -305,14 +305,14 @@ def test_statuses_stay_on_the_bearer_after_the_fight_closes(client, master):
     give(client, master, 1, "Autoveleno", M(EFF("status_applica", F("fissa", min=5), lato="se", status="Veleno", turni=5), mp=0))
     give(client, master, 1, "Lupo", M(EFF("trasforma", lato="se", nome="Lupo", turni=0), mp=0))
     give(client, master, 1, "Fiacca", M(EFF("stat_mod", lato="se", stat="precisione", valore=-20, turni=4), mp=0))
-    give(client, master, 1, "Zuppo", M(EFF("status_applica", lato="se", status="Unto", turni=3, polarita="cattivo"), mp=0))
     sc = start(client, master)
-    for ab in ("Autoveleno", "Lupo", "Fiacca", "Zuppo"):
+    for ab in ("Autoveleno", "Lupo", "Fiacca"):
         sc = azione(client, master, sc, ab, "p1")
     kelvin = sc["state"]["combattenti"]["p1"]
-    assert nomi(kelvin) == [("Veleno", 5), ("Forma: Lupo", 0), ("Modifica: precisione", 4), ("Unto", 3)]
-    assert [(x["durata_s"], "istanza" in x) for x in kelvin["status"]] == [(30, True), (None, True), (24, True), (18, False)]
-    # durante lo scontro sono già sulla scheda; l'etichetta senza meccanica («Unto») non è un'istanza
+    assert nomi(kelvin) == [("Veleno", 5), ("Forma: Lupo", 0), ("Modifica: precisione", 4)]
+    assert [(x["durata_s"], "istanza" in x) for x in kelvin["status"]] == [(30, True), (None, True), (24, True)]
+    # durante lo scontro sono già sulla scheda (un'abilità del catalogo non può più applicare un'etichetta libera:
+    # uno status si sceglie dal catalogo, D4)
     assert addosso(client, master) == [("Veleno", 1, 30, 5, 5), ("Forma: Lupo", 1, None, 0, 0), ("Modifica: precisione", 1, 24, 4, -20)]
     assert [x["polarita"] for x in scheda(client, master)["status"]] == ["cattivo", "buono", "cattivo"]
     chiuso = chiudi(client, master, sc)

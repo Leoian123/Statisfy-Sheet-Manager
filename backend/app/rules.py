@@ -1365,7 +1365,6 @@ BACKLASH_BANDS = [
     {"max": math.inf, "name": "Catastrofico", "tone": "bad", "text": "Morte, pietrificazione o follia; squarcio nella realtà, zona di pericolo magico."},
 ]
 SPELL_MAX_LEVEL = 10
-COMBO_GRADE = 7  # combinazioni: Grado VII in ogni sfera (Magic.txt, 70%)
 
 
 _SFERA_IGNOTA = {"id": None, "compat": "N", "giudizi": {}}  # un codice che non è nel catalogo: neutra, senza giudizi
@@ -1444,24 +1443,22 @@ def spell_cd(cast: int) -> int:
     return max(1, math.ceil(cast / 2))
 
 
-def sphere_grade(skills: list[dict], key: str) -> dict:
-    """Grado del PG in una sfera = skill di tipo Knowledge con il nome della sfera."""
-    s = next((x for x in skills or [] if "knowledge" in str(x.get("type") or "").lower()
-              and str(x.get("name") or "").lower() == key.lower()), None)
-    return {"grade": int(num(s.get("lvl"))) if s else 0, "pct": s.get("pct") if s else None}
-
-
-def sphere_reqs(spheres: list[dict], cast: int, combo: bool, skills: list[dict] | None) -> list[dict]:
-    """Ogni sfera va posseduta (Grado I; Grado VII per le combinazioni); consigliato Grado ≥ livello di lancio,
-    altrimenti il lancio conta come overcast (deciso)."""
-    need = COMBO_GRADE if combo else 1
+def sphere_reqs(spheres: list[dict], cast: int, gradi: dict | None) -> list[dict]:
+    """Il grado del personaggio in ogni sfera dell'incantesimo, a confronto con il livello di lancio. **È solo
+    un'informazione** (D10, D30, SCHEMA §7): non esiste più «sfera mancante», né per un incantesimo semplice né per
+    uno combinato, e nulla viene bloccato. L'overcast vero si calcola al lancio, sul nodo che il giocatore sceglie
+    (app/uso.py); qui `status` dice come andrebbe oggi lanciando con la radice: `ok` oppure `overcast`.
+    `gradi` = {codice della sfera: {grado, complessivo, pct}}: il grado della conoscenza della sfera che il
+    personaggio ha nel catalogo (`uso.gradi_sfere`, cercata per id della sfera, mai per nome); una sfera che non c'è
+    non è stata studiata (`studiata` falso, grado 0)."""
     rec = max(1, min(SPELL_MAX_LEVEL, cast))
     out = []
     for x in spheres:
-        g = sphere_grade(skills or [], x.get("s", ""))
-        has = g["grade"]
-        out.append({"s": x.get("s"), "need": need, "rec": rec, "has": has, "pct": g["pct"],
-                    "status": "missing" if has < need else "overcast" if has < rec else "ok"})
+        g = (gradi or {}).get(x.get("s"))
+        has = int(num(g.get("grado"))) if g else 0
+        out.append({"s": x.get("s"), "rec": rec, "has": has, "complessivo": int(num(g.get("complessivo"))) if g else 0,
+                    "pct": g.get("pct") if g else None, "studiata": g is not None,
+                    "status": "overcast" if has < rec else "ok"})
     return out
 
 
@@ -1589,7 +1586,7 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "zones": copy.deepcopy(MAGIC_ZONES), "ley_lines": copy.deepcopy(LEY_LINES),
         "backlash_bands": [{**b, "max": None if b["max"] == math.inf else b["max"]} for b in BACKLASH_BANDS],
         "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": copy.deepcopy(FAVOR_SCALE),
-        "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": SPELL_MAX_LEVEL, "combo_grade": COMBO_GRADE,
+        "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": SPELL_MAX_LEVEL,
     }
 
 

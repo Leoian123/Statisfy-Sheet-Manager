@@ -160,3 +160,49 @@ def p1(client):
 @pytest.fixture
 def p2(client):
     return login(client, "giocatore2")
+
+
+# ---------- Abilità del catalogo per i test (passo 7c: si usano solo quelle, D59) ----------
+
+def dai_abilita(client, master, pg_id, nome, mech=None, *, tipo=None, grado=1, portatore="pg", **campi) -> dict:
+    """Mette nel catalogo l'abilità `nome` (se non c'è già) e la dà al personaggio: è il modo in cui un test prepara
+    un'abilità che si può usare. `tipo` = quello dell'abilità; senza, si ricava dalla meccanica (un attacco o una
+    passiva diventano una skill). Ritorna {istanza_id, abilita_id, chiave (quella con cui il motore la indica)}."""
+    if tipo is None:
+        tipo = (mech or {}).get("tipo") if (mech or {}).get("tipo") in ("incantesimo", "miracolo") else "skill"
+    cat = client.get("/api/abilita", headers=master).json()
+    a = next((x for x in cat["abilita"] if x["nome"].lower() == nome.lower() and x["tipo"] == tipo), None)
+    if a is None:
+        corpo = {"tipo": tipo, "nome": nome, **({"mech": mech} if mech else {}), **campi}
+        if tipo == "miracolo" and "dio_id" not in corpo:
+            corpo["dio_id"] = cat["dei"][0]["id"]
+        r = client.post("/api/abilita", json=corpo, headers=master)
+        assert r.status_code == 201, r.text
+        aid = r.json()["id"]
+    else:
+        aid = a["id"]
+    r = client.post(f"/api/abilita/portatori/{portatore}/{pg_id}", json={"abilita_id": aid, "grado": grado}, headers=master)
+    assert r.status_code == 201, r.text
+    return {"istanza_id": r.json()["id"], "abilita_id": aid, "chiave": f"ist:{r.json()['id']}"}
+
+
+def istanza(client, pg_id, nome: str) -> int | None:
+    """L'id dell'istanza con cui il PG conosce l'abilità del catalogo che si chiama così; None se non la conosce.
+    È una comodità dei test, che scrivono i nomi: il server accetta solo id, e il nome lo cerca qui il test."""
+    if getattr(client, "_master_test", None) is None:
+        client._master_test = login(client, "master")
+    r = client.get(f"/api/characters/{pg_id}", headers=client._master_test)
+    if r.status_code == 401:  # il test ha cambiato la password o disattivato il Master: niente comodità
+        return None
+    x = next((a for a in r.json().get("abilita") or [] if a["nome"] == nome), None)
+    return x["id"] if x else None
+
+
+def chiave(client, attore, nome: str) -> str:
+    """La chiave con cui un'azione di scontro indica l'abilità `nome` del combattente `attore` ("p1"): quella
+    dell'istanza del catalogo se il PG la conosce, altrimenti il nome com'è (l'attacco base, le creature)."""
+    testo = str(attore)
+    if not (testo.startswith("p") and testo[1:].isdigit()):
+        return nome
+    iid = istanza(client, int(testo[1:]), nome)
+    return f"ist:{iid}" if iid is not None else nome

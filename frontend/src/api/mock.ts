@@ -611,7 +611,7 @@ function log(c: Stored, text: string) {
 
 /* ---------- Tavolo: tiri d100 (come backend/app/routers/table.py) ---------- */
 const table = { rolls: [] as (Roll & { secret: boolean })[], requests: [] as Omit<RollRequest, "char_name" | "roll_total" | "roll_natural" | "roll_crit">[], seq: 1 };
-const MOD_KINDS = ["Skill", "Skill attiva", "Titolo", "Talento", "Fortuna"] as const;
+const MOD_KINDS = ["Abilità", "Titolo", "Talento", "Fortuna"] as const;
 /* Dadi forzati per le prove (solo mock): da console `__mockDice(9, 9)` → il prossimo tiro dà 99 (decine 9, unità 9). */
 const forcedDice: number[] = [];
 (globalThis as unknown as { __mockDice: (...v: number[]) => void }).__mockDice = (...v: number[]) => { forcedDice.push(...v.map((x) => Math.abs(Math.trunc(x)) % 10)); };
@@ -637,12 +637,13 @@ function checkMods(c: Stored, raw: unknown): RollMod[] | string {
   if (!Array.isArray(raw) || raw.length > 30) return "Dati non validi — mods: deve essere una lista (max 30).";
   const hasLuck = derivedFor(c).some((d) => d.key === "bonusFortuna");
   const names: Record<string, string[]> = {
-    Skill: c.skills.map((x) => x.name), "Skill attiva": c.active_skills.map((x) => x.name), Titolo: c.titles.map((x) => x.name),
+    // nella modalità di prova non c'è il catalogo delle abilità: nessuna abilità si può allegare
+    "Abilità": [], Titolo: c.titles.map((x) => x.name),
     Talento: c.talents.map((x) => x.name), Fortuna: hasLuck ? ["Bonus Fortuna sui tiri"] : [],
   };
   const out: RollMod[] = [];
   for (const m of raw as Record<string, unknown>[]) {
-    const kind = m?.kind as RollMod["kind"];
+    const kind = m?.kind as (typeof MOD_KINDS)[number];
     if (!MOD_KINDS.includes(kind)) return "Dati non validi — mods.kind: valore non ammesso.";
     if (!Number.isInteger(m.mod) || Math.abs(m.mod as number) > 999) return "Dati non validi — mods.mod: deve essere un intero tra −999 e 999.";
     const name = String(m.name ?? "");

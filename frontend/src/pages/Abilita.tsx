@@ -145,6 +145,20 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
           <input className="input num" inputMode="numeric" value={m.x_ciclo} placeholder={String(cat.x_predefinito)}
                  onChange={(e) => set({ x_ciclo: e.target.value })} />
         </label>
+        {m.tipo === "incantesimo" && (
+          <label className="field" title="Il livello di lancio dell'incantesimo. Al lancio, se il grado nella sfera del nodo scelto è più basso, conta come overcast: non blocca nulla e il Master può toglierlo dopo. Vuoto = non stimato, nessun overcast.">
+            <span className="label">Livello di lancio</span>
+            <input className="input num" inputMode="numeric" value={m.livello_lancio} placeholder="non stimato"
+                   onChange={(e) => set({ livello_lancio: e.target.value })} />
+          </label>
+        )}
+        {m.tipo !== "passiva" && (
+          <label className="field" title="Il moltiplicatore delle formule «× efficacia» (per esempio 15–30 × efficacia). Vuoto = vale il grado con cui l'abilità viene usata.">
+            <span className="label">Efficacia</span>
+            <input className="input num" inputMode="numeric" value={m.efficacia} placeholder="il grado"
+                   onChange={(e) => set({ efficacia: e.target.value })} />
+          </label>
+        )}
         <label className="field ab-largo">
           <span className="label">Descrizione</span>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
