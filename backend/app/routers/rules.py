@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
-from .. import risorse, rules, statistiche
+from .. import classi, risorse, rules, statistiche
 from ..auth import current_user
 from ..db import get_db
 from ..schemas import PreviewIn
@@ -25,10 +25,10 @@ def preview(data: PreviewIn, db: Session = Depends(get_db)):
     c = rules.con_titoli_scritti(c)  # la colonna «Titoli» letta dalla scheda (passo 9, D21): un bonus fisso
     inventory = data.inventory
     if data.classe_id is not None:
-        classe = next((x for x in rules.CLASSES if x["id"] == data.classe_id), None)
+        classe = classi.di_creazione(db, data.classe_id)  # per id, fra quelle che si scelgono alla creazione
         if classe is None:
             raise HTTPException(422, "Classe inesistente.")
-        inventory = [*(inventory or []), *starting_inventory(classe, c["stats"], 1)]
+        inventory = [*(inventory or []), *starting_inventory(classe.equip_iniziale, c["stats"], 1)]
     if inventory is not None:
         c = rules.apply_equipment({**c, "inventory": inventory})
     return {"totals": rules.totals(c["stats"]), "derived": rules.derived(c)}

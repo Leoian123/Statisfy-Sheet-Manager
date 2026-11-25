@@ -1,6 +1,6 @@
 # Passo 9 — Titoli e concessioni
 
-Applica [DECISIONI.md](DECISIONI.md) D6, D9, D17, D18, D21, D25, D59 e [SCHEMA.md](SCHEMA.md) §3.7, §3.7b, §3.8, §4.5, §10. Le scelte di costruzione sono le righe 700–723 di «Scelte tecniche» (numeri provvisori). È costruito sopra il passo 8 (revisione `0017`).
+Applica [DECISIONI.md](DECISIONI.md) D6, D9, D17, D18, D21, D25, D59 e [SCHEMA.md](SCHEMA.md) §3.7, §3.7b, §3.8, §4.5, §10. Le scelte di costruzione sono le righe 700–723 di «Scelte tecniche». È costruito sopra il passo 8 (revisione `0017`).
 
 ## Cosa è stato migrato
 

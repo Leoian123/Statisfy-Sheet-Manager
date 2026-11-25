@@ -38,8 +38,9 @@ class PreviewIn(BaseModel):
     equip: dict[str, float] | None = None
     magia: dict[str, int] | None = None
     inventory: list[dict[str, Any]] | None = Field(None, max_length=2000)  # se presente, l'equipaggiato ricalcola Oggetti/equip/bonus
-    # Creazione guidata: aggiunge l'equipaggiamento iniziale della classe, indossato come alla creazione del PG
-    classe_id: str | None = None
+    # Creazione guidata: aggiunge l'equipaggiamento iniziale della classe (l'id di una classe del catalogo che si
+    # può scegliere alla creazione), indossato come alla creazione del PG
+    classe_id: int | None = None
 
 
 class CreationStats(BaseModel):
@@ -50,8 +51,9 @@ class CreationStats(BaseModel):
 
 
 class CharacterCreate(BaseModel):
+    """`classe_id` = l'id di una classe del catalogo che si può scegliere alla creazione (`GET /api/classi/creazione`)."""
     name: str
-    classe_id: str
+    classe_id: int
     stats: CreationStats
     regno_id: str
     owner_id: int | None = None
@@ -67,7 +69,8 @@ PROFILE_KEYS = ("razza", "eta", "sesso", "patria", "alleanze", "capelli", "occhi
 
 
 class Profile(BaseModel):
-    """Profilo descrittivo del PG: solo testo, nessun effetto sulle regole."""
+    """Profilo descrittivo del PG: solo testo, nessun effetto sulle regole. `razza` è il testo scritto prima del
+    catalogo delle razze (passo 11): dato di prima, non si modifica più; la razza è `characters.razza_id`."""
     model_config = ConfigDict(extra="forbid")
     razza: ProfileText = ""
     eta: ProfileText = ""
@@ -108,8 +111,10 @@ class CombatPatch(BaseModel):
 PLAYER_FIELDS = {"resources", "combat"}
 MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip",
                  "magia", "titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests",
-                 "reputation", "rimossi"}
-LOCKED_FIELDS = {"name", "classe", "id", "owner_id"}
+                 "reputation", "rimossi", "classe"}
+LOCKED_FIELDS = {"name", "id", "owner_id"}
+# Passo 11 (D59): `classe` è il testo scritto prima del catalogo delle classi. Sta fra i campi del Master solo perché
+# il giocatore riceva il 403 di ogni campo non suo; al Master la modifica è rifiutata (422) da routers/characters.py.
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
@@ -310,10 +315,14 @@ def _nome_pieno(v: str | None) -> str | None:
 
 
 class NpcCreate(BaseModel):
+    """`razza_id` = una razza del catalogo; oppure `razza_nome` = creazione al volo (D6): la razza con quel nome, e
+    se non c'è nasce come abbozzo. Il testo `race` di prima non si scrive più (passo 11)."""
+    model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     _nome = field_validator("name")(_nome_pieno)
     level: int = Field(1, ge=1)
-    race: str = ""
+    razza_id: int | None = None
+    razza_nome: str | None = Field(None, min_length=1, max_length=120)
     place: str = ""
     role: str = ""
     trust: Trust = "Neutrale"
@@ -328,7 +337,6 @@ class NpcPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     _nome = field_validator("name")(_nome_pieno)
     level: int | None = Field(None, ge=1)
-    race: str | None = None
     place: str | None = None
     role: str | None = None
     trust: Trust | None = None

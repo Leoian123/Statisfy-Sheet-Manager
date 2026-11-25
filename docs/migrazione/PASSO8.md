@@ -1,6 +1,6 @@
 # Passo 8 — I modificatori
 
-Applica [DECISIONI.md](DECISIONI.md) D9, D17, D25, D27, D33, D50, D53, D57, D58 e [SCHEMA.md](SCHEMA.md) §3.8. Le scelte di costruzione sono le righe 600–628 di «Scelte tecniche» (numeri provvisori). È unito sopra le correzioni dell'audit (revisione `0016`).
+Applica [DECISIONI.md](DECISIONI.md) D9, D17, D25, D27, D33, D50, D53, D57, D58 e [SCHEMA.md](SCHEMA.md) §3.8. Le scelte di costruzione sono le righe 600–628 di «Scelte tecniche». È unito sopra le correzioni dell'audit (revisione `0016`).
 
 ## Cosa è stato migrato
 

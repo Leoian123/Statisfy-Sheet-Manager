@@ -14,18 +14,18 @@ def test_profile_empty_by_default(client, p1):
 def test_master_edits_profile(client, master, p1):
     kid = kelvin_id(client, master)
     r = client.patch(f"/api/characters/{kid}", headers=master,
-                     json={"profile": {"razza": " Umana ", "eta": "23 anni", "alleanze": "Eclipse [Gilda]\nDante [Alleato]"}})
+                     json={"profile": {"sesso": " F ", "eta": "23 anni", "alleanze": "Eclipse [Gilda]\nDante [Alleato]"}})
     assert r.status_code == 200, r.text
     p = r.json()["profile"]
-    assert (p["razza"], p["eta"], p["capelli"]) == ("Umana", "23 anni", "")
+    assert (p["sesso"], p["eta"], p["capelli"]) == ("F", "23 anni", "")
     assert p["alleanze"] == "Eclipse [Gilda]\nDante [Alleato]"
     # il giocatore lo vede ma non lo modifica
-    assert client.get(f"/api/characters/{kid}", headers=p1).json()["profile"]["razza"] == "Umana"
+    assert client.get(f"/api/characters/{kid}", headers=p1).json()["profile"]["sesso"] == "F"
     assert client.patch(f"/api/characters/{kid}", headers=p1, json={"profile": {"razza": "Elfo"}}).status_code == 403
     # campi sconosciuti e testi troppo lunghi rifiutati; il profilo resta com'era
     assert client.patch(f"/api/characters/{kid}", headers=master, json={"profile": {"colore": "blu"}}).status_code == 422
     assert client.patch(f"/api/characters/{kid}", headers=master, json={"profile": {"segni": "x" * 2001}}).status_code == 422
-    assert client.get(f"/api/characters/{kid}", headers=master).json()["profile"]["razza"] == "Umana"
+    assert client.get(f"/api/characters/{kid}", headers=master).json()["profile"]["sesso"] == "F"
 
 
 def test_old_database_gets_profile_column(tmp_path):

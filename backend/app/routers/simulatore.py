@@ -90,7 +90,9 @@ def options(db: Session = Depends(get_db)):
     """PG per i menu e i valori ammessi."""
     from sqlalchemy import select
     chars = db.scalars(select(Character).order_by(Character.id))
-    return {"pg": [{"id": c.id, "nome": c.name, "level": c.level, "classe": c.classe} for c in chars],
+    from .. import classi
+    nomi = classi.nomi_attuali(db)  # la classe attuale di ogni PG, letta dal catalogo (passo 11)
+    return {"pg": [{"id": c.id, "nome": c.name, "level": c.level, "classe": nomi.get(c.id, "")} for c in chars],
             "rarita": list(rules.RARITIES), "taglie": [s["v"] for s in rules.SIZES]}
 
 

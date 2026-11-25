@@ -1,5 +1,6 @@
 """Risorsa KI (decisa dal Master): KI max = 100 + KI×8, solo per i PG con la statistica avanzata KI.
 Dal passo 4 il KI è una risorsa del catalogo come le altre: queste prove verificano che al tavolo sia rimasto uguale."""
+from conftest import id_classe
 from conftest import login
 from test_api import kelvin_id
 
@@ -124,17 +125,17 @@ def test_ki_never_touched_is_at_max(client, master):
 def test_preview_counts_starting_equipment(client, p1):
     stats = [{"code": c, "iniziale": 10, "creazione": v} for c, v in (("STR", 10), ("DEX", 5), ("VIT", 5), ("INT", 0))]
     base = {d["key"]: d["value"] for d in client.post("/api/rules/preview", headers=p1, json={"stats": stats}).json()["derived"]}
-    r = client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": "guerriero"})
+    r = client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": id_classe("Guerriero")})
     d = {x["key"]: x["value"] for x in r.json()["derived"]}
     assert base["blocco"] == 0 and d["blocco"] == 20.5  # Scudo di Legno 20 + STR 20/40
     assert d["difesa"] == rules.clean(15 / 10 + 5 * (1 + 15 / 100))  # Armatura di Cuoio Rinforzato: Difesa 5
     # Stesse derivate del PG creato davvero
     h = login(client, "giocatore2")
-    body = {"name": "Prova", "classe_id": "guerriero", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
+    body = {"name": "Prova", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
             "regno_id": "valeria"}
     c = client.post("/api/characters", json=body, headers=h).json()
     assert {x["key"]: x["value"] for x in c["derived"]} == d
-    assert client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": "boh"}).status_code == 422
+    assert client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": 999999}).status_code == 422
 
 
 def test_spend_ki(client):

@@ -213,7 +213,7 @@ def test_an_npc_holds_talents_too_and_rows_go_with_the_holder(client, master):
         # è una fonte di tratti anche per lui: i suoi modificatori entrano nella raccolta della funzione unica
         [m] = [x for x in MOD.del_portatore(db, png) if x["origine"].get("voce_tipo") == "talento"]
         assert (m["fonte"], m["tipo"], m["valore"], m["origine"]["id"], m["origine"]["nome"]) == ("passiva", "somma", 3, tid, "Pelle dura")
-        assert [f["voce_id"] for f in concessioni.possedute(db, png)] == [tid]
+        assert [f["voce_id"] for f in concessioni.possedute(db, png) if f["tipo"] == "talento"] == [tid]  # il PNG di esempio ha anche una razza (passo 11)
         nome = png.name
     assert definizione(cat(client, master), tid)["possessori"] == \
         [{"tipo": "png", "id": png.id, "nome": nome, "rarita": "raro", "rarita_nome": "Raro"}]

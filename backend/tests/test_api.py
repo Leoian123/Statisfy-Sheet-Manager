@@ -1,3 +1,4 @@
+from conftest import id_classe
 from conftest import login
 
 
@@ -22,7 +23,7 @@ def test_rules_endpoint(client):
     assert r["creation"] == {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15}
     assert "regen" not in r  # le rigenerazioni sono dati delle risorse (passo 4), non costanti del regolamento
     assert len(r["rarities"]) == 8 and r["rarities"][1]["key"] == "noncomune"
-    assert r["classes"][0]["equip"][0]["type"] == "Arma"
+    assert "classes" not in r  # le classi sono voci del catalogo (passo 11): GET /api/classi/creazione
     assert len(r["grades"]) == 10
 
 
@@ -57,15 +58,18 @@ def test_player_isolation(client, master, p1, p2):
 
 
 def test_create_character(client, p2):
-    body = {"name": "Aria", "classe_id": "guerriero", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
+    body = {"name": "Aria", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
             "regno_id": "valeria"}
     r = client.post("/api/characters", json=body, headers=p2)
     assert r.status_code == 201, r.text
     c = r.json()
     assert c["level"] == 1 and c["exp_pct"] == 0 and c["pvp"] == "Bianco" and c["corone"] == 20
     assert c["classe"] == "Guerriero" and c["regno"] == "Valeria"
+    # passo 11: la classe è la prima del suo elenco, per id, ottenuta al livello 1; nessun testo scritto
+    assert [(k["classe_id"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [(id_classe("Guerriero"), 1, True)]
+    assert c["classe_vecchia"] == "" and c["razza"] is None
     assert c["resources"] == {"hp": 325, "mp": 150, "sp": 225}
-    assert c["active_skills"][0]["name"] == "Attacco Possente" and c["active_skills"][0]["cd"] == 3
+    assert c["active_skills"] == []  # l'abilità iniziale non si scrive più sulla scheda: la dà la classe, se la concede
     coins = c["inventory"][-1]
     assert (coins["name"], coins["stats_text"], coins["type"], coins["qty"], coins["weight"]) ==         ("Corone d'Oro", "Moneta di Valeria", "Monete", 20, 0)
     assert coins["category"] == "altro" and coins["slot"] is None and coins["id"]
@@ -82,7 +86,7 @@ def test_create_character(client, p2):
 
 
 def test_create_character_invalid(client, p2):
-    ok = {"name": "Aria", "classe_id": "guerriero", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
+    ok = {"name": "Aria", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
           "regno_id": "valeria"}
     cases = [
         {**ok, "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 11}},  # 21 punti
@@ -91,7 +95,7 @@ def test_create_character_invalid(client, p2):
         {**ok, "name": "Ari a"},  # spazio
         {**ok, "name": "Ab"},  # troppo corto
         {**ok, "stats": {"STR": 0, "DEX": 25, "VIT": 15, "INT": 20}},  # stat < 1
-        {**ok, "classe_id": "bardo"},
+        {**ok, "classe_id": 999999},
         {**ok, "regno_id": "atlantide"},
         {k: v for k, v in ok.items() if k != "name"},  # campo mancante
     ]
@@ -258,7 +262,7 @@ def test_death(client, p1):
     assert r["level"] == 72 and r["exp_pct"] == 50 and r["death"]["lost"] == 3
     assert r["resources"] == {"hp": 1, "mp": 412, "sp": 1515}
     # livello protetto
-    body = {"name": "Nuovo1", "classe_id": "mago", "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30},
+    body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30},
             "regno_id": "qadesh"}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
     r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=p1).json()
@@ -294,7 +298,7 @@ def test_master_routes(client, master):
 
 
 def test_master_creates_for_player(client, master):
-    body = {"name": "Ombra", "classe_id": "ladro", "stats": {"STR": 10, "DEX": 30, "VIT": 10, "INT": 10},
+    body = {"name": "Ombra", "classe_id": id_classe("Ladro"), "stats": {"STR": 10, "DEX": 30, "VIT": 10, "INT": 10},
             "regno_id": "frostland", "owner_id": 4}
     r = client.post("/api/characters", json=body, headers=master)
     assert r.status_code == 201 and r.json()["owner_name"] == "Giocatore 3"

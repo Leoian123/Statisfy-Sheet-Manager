@@ -311,7 +311,8 @@ def test_revision_0016_on_an_empty_db(tmp_path):
     eng = create_engine(url)
     with eng.connect() as conn:
         assert "abilita_id" in {x["name"] for x in inspect(conn).get_columns("forge_entries")}
-        assert len(inspect(conn).get_foreign_keys("forge_entries")) == 4  # più `titolo_id` (passo 9, revisione 0018)
+        # più `titolo_id` (passo 9, revisione 0018), `classe_id` e `razza_id` (passo 11, revisione 0020)
+        assert len(inspect(conn).get_foreign_keys("forge_entries")) == 6
     assert verifica(eng) == []
     eng.dispose()
 

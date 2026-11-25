@@ -452,7 +452,7 @@ def registra_tratti(fn: Callable[[Session, Any], list[dict]]) -> None:
 
 
 def _da_tratti(db: Session, p: Portatore) -> list[dict]:
-    from . import talenti, titoli  # noqa: F401  import locale: caricandosi registrano titoli e talenti fra le fonti di tratti
+    from . import classi, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano fra le fonti di tratti
     voci = [v for fn in _TRATTI for v in fn(db, p)]
     if not voci:
         return []

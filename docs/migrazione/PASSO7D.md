@@ -1,6 +1,6 @@
 # Passo 7d — Le richieste sulle abilità e la potenza dei miracoli
 
-Quarta parte del [piano del passo 7](PASSO7_PIANO.md). Applica [DECISIONI.md](DECISIONI.md) D2, D13, D16, D27, D32, D41 e D59. Le scelte di costruzione sono le righe 400–426 di «Scelte tecniche» (numeri provvisori).
+Quarta parte del [piano del passo 7](PASSO7_PIANO.md). Applica [DECISIONI.md](DECISIONI.md) D2, D13, D16, D27, D32, D41 e D59. Le scelte di costruzione sono le righe 400–426 di «Scelte tecniche».
 
 ## Cosa è stato migrato
 

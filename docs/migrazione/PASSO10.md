@@ -1,6 +1,6 @@
 # Passo 10 — Talenti
 
-Applica [DECISIONI.md](DECISIONI.md) D6, D18, D59 e [SCHEMA.md](SCHEMA.md) §3.7, §3.7b, §3.8, §4.5b. Le scelte di costruzione sono le righe 800–815 di «Scelte tecniche» (numeri provvisori). È costruito sopra il passo 9 (revisione `0018`).
+Applica [DECISIONI.md](DECISIONI.md) D6, D18, D59 e [SCHEMA.md](SCHEMA.md) §3.7, §3.7b, §3.8, §4.5b. Le scelte di costruzione sono le righe 800–815 di «Scelte tecniche». È costruito sopra il passo 9 (revisione `0018`).
 
 ## Cosa è stato migrato
 

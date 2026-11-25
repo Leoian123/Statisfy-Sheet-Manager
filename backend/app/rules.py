@@ -110,6 +110,9 @@ POWER_RANKS = [
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"]
 
+# Le quattro classi di partenza. Dal passo 11 sono i **dati iniziali** del catalogo delle classi (D6), non più
+# l'autorità su cosa esiste: da qui li prende il seed (app/classi.py `SEED`: nome, equipaggiamento iniziale e, nella
+# descrizione, l'abilità iniziale); creazione, Forgia e ogni altra parte del programma leggono il catalogo.
 CLASSES = [
     {"id": "guerriero", "name": "Guerriero", "skill": "Attacco Possente", "skill_text": "+50% danno fisico",
      "cost": "15 SP", "cooldown": 3,
@@ -1169,7 +1172,6 @@ def rules_config() -> dict:
         "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
                       "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in RARITY_SCALE],
         "rarita": rarita_vocabolario(),
-        "classes": [{k: v for k, v in c.items()} for c in CLASSES],
         "kingdoms": [dict(k) for k in KINGDOMS],
         "positions": list(POSITIONS),
         "power_ranks": [dict(p) for p in POWER_RANKS],

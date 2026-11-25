@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, config, dei, modificatori, risorse, rules, sfere, statistiche, status, titoli
+from . import abilita, classi, config, dei, modificatori, razze, risorse, rules, sfere, statistiche, status, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -304,7 +304,7 @@ LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pet
 
 def _character(db: Session, data: dict, owner: User) -> Character:
     c = Character(
-        owner_id=owner.id, name=data["name"], name_key=data["name"].lower(), classe=data["classe"],
+        owner_id=owner.id, name=data["name"], name_key=data["name"].lower(), classe="",
         level=data["level"], exp_pct=data["exp_pct"], regno=data["regno"], pvp=data["pvp"], gilda=data["gilda"],
         corone=data.get("corone", 0), scellini=data.get("scellini", 0),
         item_bonus=data.get("item_bonus", {}), equip=data.get("equip", {"difesa": 0, "difesaMagica": 0, "blocco": 0}),
@@ -320,6 +320,9 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     statistiche.salva(db, c, copy.deepcopy(data["stats"]))
     db.flush()
     _titoli_di_esempio(db, c, data.get("titles") or [])  # prima delle risorse: i loro massimi ne tengono conto
+    # Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): la classe scritta nell'esempio è una
+    # classe del catalogo (nasce se non c'è) e il PG la possiede. Il testo `characters.classe` resta vuoto.
+    classi.dai(db, c, classi.trova_o_crea(db, data["classe"])[0].voce_id, livello=1)
     # Risorse (passo 4): quelle che la scheda possiede, ai valori del seed oppure al massimo
     ri = rules_input(c)
     risorse.scrivi(c, data.get("resources") or rules.resource_maxes(ri), ri)
@@ -343,6 +346,17 @@ def _titoli_di_esempio(db: Session, c: Character, scritti: list[dict]) -> None:
         titoli.dai(db, c, tit.voce_id)
 
 
+def _png_di_esempio(db: Session, n: dict) -> Npc:
+    """Solo per i dati di esempio: la razza scritta nell'esempio («Umana») è una razza del catalogo, per id."""
+    png = Npc(**{k: v for k, v in n.items() if k != "race"}, history=[])
+    db.add(png)
+    db.flush()
+    razza = razze.per_nome(db, n.get("race"))
+    if razza is not None:
+        razze.assegna(db, png, razza.voce_id)
+    return png
+
+
 def seed(db: Session) -> None:
     users = {}
     for username, display, role in USERS:
@@ -360,6 +374,8 @@ def seed(db: Session) -> None:
     risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
     titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno
+    classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
+    razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
@@ -369,7 +385,7 @@ def seed(db: Session) -> None:
     rules.ensure_list_ids("quests", quests)
     db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name, open_quests=quests))
     for n in NPCS:
-        db.add(Npc(**n, history=[]))
+        _png_di_esempio(db, n)
     for i in ISSUES:
         db.add(Issue(**i))
     db.commit()

@@ -11,6 +11,7 @@
 - D53: gli status nascosti non arrivano mai al giocatore, da nessuna rotta e in nessun registro;
 - D54: il valore di una risorsa si scrive per difetto;
 - la revisione 0011 su un DB di prima di Alembic, su uno alla 0010 e su uno vuoto."""
+from conftest import id_classe
 import json
 import logging
 import random
@@ -366,7 +367,7 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
         ("Maledizione", 1, None), ("Maledizione antica", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
     assert r["death"]["persi"] == []
     # un livello protetto: gli status si perdono lo stesso, ma malus e bonus non arrivano
-    body = {"name": "Nuovo1", "classe_id": "mago", "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": "qadesh"}
+    body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": "qadesh"}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
     dai(client, master, "Veleno", i=nid, valore=1, durata_s=60)
     r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=p1).json()

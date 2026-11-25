@@ -134,7 +134,7 @@ def test_player_read_only_on_master_fields(client, p1):
     for body in ({"level": 99}, {"stats": []}, {"skills": []}, {"inventory": []}, {"reputation": []}):
         r = patch(client, p1, kid, body)
         assert r.status_code == 403, body
-    assert patch(client, p1, kid, {"classe": "Mago"}).status_code == 422
+    assert patch(client, p1, kid, {"classe": "Mago"}).status_code == 403  # dato di prima (passo 11): al Master 422
     assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 422
 
 

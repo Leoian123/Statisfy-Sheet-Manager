@@ -71,6 +71,9 @@ FLAGS = {
     "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
     "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
+    # Passo 11: letti da app/classi.py (la creazione di un personaggio, la Forgia degli incantesimi)
+    "scelta_creazione": "Si può scegliere creando un personaggio",
+    "incantatore": "Classe di incantatori",
 }
 
 NOME_MAX = 120
@@ -295,6 +298,7 @@ FLAG_PER_TIPO = {
     "contesto": ("turno_scontro", "riposo"),
     "risorsa": ("segue_statistica",),
     "sfera": ("sfera_pura",),
+    "classe": ("scelta_creazione", "incantatore"),
 }
 
 

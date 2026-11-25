@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, dei, forge, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, classi, dei, forge, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -83,7 +83,10 @@ def _char_ctx(c: Character) -> dict:
     """`sfere_gradi` = il grado del PG in ogni sfera di cui conosce la conoscenza nel catalogo (D3, SCHEMA §7): la
     Forgia lo mostra accanto al livello di lancio, solo come informazione."""
     ri = rules_input(c)
-    return {"id": c.id, "name": c.name, "level": c.level, "classe": c.classe, "exp_pct": c.exp_pct,
+    db = object_session(c)
+    return {"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
+            # il flag della classe (o di una sua madre), mai il nome (D6): lo mostra il wizard dell'incantesimo
+            "incantatore": classi.pg_ha_flag(db, c, classi.FLAG_INCANTATORE), "exp_pct": c.exp_pct,
             "sfere_gradi": uso.gradi_sfere(object_session(c), c),
             "stats": ri["stats"], "skills": c.skills or [], "active_skills": c.active_skills or [],
             "titles": _titoli_ctx(object_session(c), c), "reputation": c.reputation or [], "ri": ri,
@@ -121,6 +124,9 @@ def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
             "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
             "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
             "titoli_catalogo": _titoli_catalogo(db),
+            # passo 11: le classi fra cui il wizard sceglie la classe di provenienza, e i nomi già presi nei due
+            # cataloghi (due classi, o due razze, non hanno lo stesso nome)
+            "classi_catalogo": classi.nomi(db), "classi_presi": classi.nomi_presi(db), "razze_presi": razze.nomi_presi(db),
             "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, **magia_ctx(db)}
 
 
@@ -159,12 +165,12 @@ def meta(db: Session = Depends(get_db)):
                       "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.RARITY_SCALE],
         "roman": list(rules.ROMAN), "grades": list(rules.GRADES),
         "stat_codes": codes,
-        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe, "exp_pct": rules.clean(rules.num(c.exp_pct))}
-                       for c in chars],
+        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
+                        "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
         "library_skills": [{"name": x.get("name"), "type": x.get("type"), "mode": x.get("mode")} for x in lib["skills"]],
         "known_titles": forge.known_titles(ctx_like),
-        "classes": [c["name"] for c in rules.CLASSES] + [x.get("name") for x in lib["classes"]],
-        "races": [x.get("name") for x in lib["races"]],
+        "classes": classi.nomi(db),  # dal catalogo (passo 11): non più l'elenco del programma
+        "races": razze.nomi(db),
         "kingdoms": [k["name"] for k in rules.KINGDOMS],
         "session": LF.sessione(db),
         "item_bonus": forge.item_bonus_options({"risorse": risorse.definizioni(db)}),
@@ -228,6 +234,21 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
         except titoli.TitoloNonValido as ex:
             raise HTTPException(422, f"Catalogo dei titoli: {ex}") from None
         messages += [f"«{titolo.voce.nome}» è nel catalogo dei titoli (Mondo → Catalogo → Titoli).", *note]
+    classe = razza = None
+    if data.kind == LF.CLASSI:
+        # passo 11: la classe nasce nel catalogo delle classi; la classe di provenienza diventa la madre, per id
+        try:
+            classe, note = classi.da_forgia(db, entry, creata_da=user.id)
+        except classi.ClasseNonValida as ex:
+            raise HTTPException(422, f"Catalogo delle classi: {ex}") from None
+        messages += [f"«{classe.voce.nome}» è nel catalogo delle classi (Mondo → Catalogo → Classi).", *note]
+    if data.kind == LF.RAZZE:
+        # passo 11: la razza nasce nel catalogo delle razze, con i modificatori come righe `somma` (D25)
+        try:
+            razza, note = razze.da_forgia(db, entry, creata_da=user.id)
+        except razze.RazzaNonValida as ex:
+            raise HTTPException(422, f"Catalogo delle razze: {ex}") from None
+        messages += [f"«{razza.voce.nome}» è nel catalogo delle razze (Mondo → Catalogo → Razze).", *note]
     target = entry.get("assignedTo")
     c = None
     if target and (definizione is not None or titolo is not None or forge.apply_fn(data.kind)):
@@ -249,7 +270,9 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
         messages.append(f"«{n['nome']}» aggiunto all'archivio PNG (Mondo → PNG).")
     try:
         e = LF.crea(db, data.kind, entry, abilita_id=definizione.voce_id if definizione is not None else None,
-                    titolo_id=titolo.voce_id if titolo is not None else None, assegnata_a=c, npc_id=npc_id, messaggi=messages)
+                    titolo_id=titolo.voce_id if titolo is not None else None,
+                    classe_id=classe.voce_id if classe is not None else None,
+                    razza_id=razza.voce_id if razza is not None else None, assegnata_a=c, npc_id=npc_id, messaggi=messages)
     except LF.VoceNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
@@ -517,7 +540,7 @@ def board(db: Session = Depends(get_db)):
     for c in _chars(db):
         ri = rules_input(c)
         mx = maxes_of(ri)
-        party.append({"id": c.id, "name": c.name, "classe": c.classe, "owner_name": c.owner.display_name if c.owner else "",
+        party.append({"id": c.id, "name": c.name, "classe": classi.nome_attuale(db, c), "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
                       "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
                       # gli status addosso (D52), anche quelli nascosti al giocatore: la plancia è del Master

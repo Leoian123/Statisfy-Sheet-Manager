@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, config, decisioni, forge, libreria_forgia, pg_abilita, rules, statistiche
+from .. import abilita, classi, config, decisioni, forge, libreria_forgia, pg_abilita, rules, statistiche
 from .. import richieste_abilita as RA
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -152,7 +152,7 @@ def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return {**m,
             "kinds": [k for k in m["kinds"] if k["key"] in ("spells", "miracles")],
             "steps": {k: v for k, v in m["steps"].items() if k in ("spells", "miracles")},
-            "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe,
+            "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
                             "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
             "library_skills": [], "known_titles": [], "races": [], "classes": [], "assignable": []}
 

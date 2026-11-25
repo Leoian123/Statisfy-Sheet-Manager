@@ -1,4 +1,5 @@
 """Audit di sicurezza: autenticazione, autorizzazione (IDOR), iniezioni, CORS, rate limit del login."""
+from conftest import id_classe
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -270,13 +271,13 @@ def test_master_only_endpoints(client, p1, method, url, body):
 
 
 def test_player_create_for_other_owner(client, p1):
-    body = {"name": "Intruso", "classe_id": "guerriero", "regno_id": "valeria",
+    body = {"name": "Intruso", "classe_id": id_classe("Guerriero"), "regno_id": "valeria",
             "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}, "owner_id": user_id("giocatore2")}
     assert client.post("/api/characters", headers=p1, json=body).status_code == 403
 
 
 @pytest.mark.parametrize("field,value,code", [
-    ("owner_id", 2, 422), ("id", 1, 422), ("name", "Nuovo", 422), ("classe", "Dio", 422),
+    ("owner_id", 2, 422), ("id", 1, 422), ("name", "Nuovo", 422), ("classe", "Dio", 403),
     ("level", 999, 403), ("exp_pct", 99, 403), ("stats", [], 403), ("corone", 10 ** 6, 403),
     ("inventory", [], 403), ("titles", [], 403), ("item_bonus", {"hp": 10 ** 6}, 403), ("equip", {}, 403),
     ("magia", {"nucleo": 9}, 403), ("pvp", "Rosso", 403), ("gilda", {"nome": "X"}, 403),
