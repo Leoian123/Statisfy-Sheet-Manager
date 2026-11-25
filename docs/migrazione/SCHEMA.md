@@ -468,7 +468,7 @@ Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati 
 | 4 | Risorse attuali (HP, MP, SP, KI di Corax) | **T** | Numeri; il KI segue la statistica KI che Corax ha già. |
 | 5 | Nessuno (sfere e dei sono catalogo, dal seed) | — | |
 | 6 | Status: nessuno salvato sui PG oggi (vivono solo negli scontri, tutti chiusi) | — | |
-| 7 | Skill, skill attive, incantesimi, gradi, %, `evoluzioni[]`, sfere di Eric | **R** | Ogni voce richiede una scelta: a quale definizione appartiene, accorpamenti ("Dardo Magico" / "Dardo Arcano"), rami ("Acqua: Flusso"), specializzazioni. Le meccaniche salvate sono quasi tutte vuote. |
+| 7 | Skill, skill attive, incantesimi, gradi, %, `evoluzioni[]`, sfere di Eric | **Nessuna** (D59: i dati verranno azzerati; un'abilità fuori dal catalogo non si usa). Prima era **R** | Ogni voce richiede una scelta: a quale definizione appartiene, accorpamenti ("Dardo Magico" / "Dardo Arcano"), rami ("Acqua: Flusso"), specializzazioni. Le meccaniche salvate sono quasi tutte vuote. |
 | 9 | Titoli (bonus, rarità; titoli condivisi da Eric e Connor) | **R** | Creare il titolo con i suoi bonus è un atto da Master; i doppioni vanno decisi. Il "Re dei Giochi" di Dante lo assegni come titolo. |
 | 10 | Talenti (Corax 8, Kelvin 8, Deniel 1) | **R** | Lo hai già deciso (D18): uno per uno. |
 | 11 | Classe e razza (testo), comprese "Faro della Civiltà", "Domatore", "Monaco" | **R** | Scelta dal catalogo, con creazione al volo. |

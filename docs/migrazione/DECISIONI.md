@@ -696,6 +696,17 @@ Si sommano: due morti in un'ora danno −20%.
 
 Lo «Slancio di rinascita» non si somma: chi muore di nuovo mentre ce l'ha addosso lo tiene una volta sola (+50%) e torna alla durata piena. Si sommano solo il malus (D57).
 
+## D59 — Le abilità di oggi non si convertono
+
+I dati dei personaggi verranno azzerati quando il programma sarà ospitato su un server. Quindi:
+- le 139 abilità scritte oggi sulle schede (93 skill e 46 attive o incantesimi, su Kelvin, Eric, Corax, Kyle e Lock) **non si convertono** e non si ricreano: nessuna proposta di conversione, nessun file di mappatura;
+- un'abilità che non è nel catalogo nuovo **non si usa**: né in scontro né da «Usa abilità». Quelle vecchie restano al più leggibili sulla scheda finché le colonne non si contraggono;
+- vale lo stesso principio per i passi successivi (titoli, talenti, classi, razze): si costruisce il catalogo e l'editor, i dati di oggi non si trasformano.
+
+## D60 — Le categorie delle skill sono un elenco del catalogo
+
+La categoria di una skill («Generale», «Lingua», «Craft»…) diventa un'entità del catalogo, con un elenco curato dal Master (i doppioni come «Combat» e «Marziale» si accorpano). Serve a raggruppare e filtrare; non ha effetti sulle regole.
+
 ---
 
 ## Scelte tecniche
