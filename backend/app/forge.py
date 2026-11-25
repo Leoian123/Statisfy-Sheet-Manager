@@ -640,18 +640,26 @@ def npc_build(d: dict, ctx: dict) -> dict:
 # ======================================================================
 # 6. INCONTRO
 # ======================================================================
-def _creatures(d: dict) -> list[dict]:
-    return [dct(c) for c in lst(d.get("creatures"))]
+def _creatures(d: dict, ctx: dict | None = None) -> list[dict]:
+    """Le righe di creature della bozza. Con il contesto dei wizard ogni riga è completata dal Bestiario (D68,
+    `ctx["riga_creatura"]` = `creature.riga_incontro`): `creatura_id` è la specie, e livello e rarità lasciati vuoti
+    sono quelli che la specie propone. Ciò che la riga porta vince."""
+    completa = (ctx or {}).get("riga_creatura")
+    righe = [dct(c) for c in lst(d.get("creatures"))]
+    return [completa(c) for c in righe] if completa else righe
 
 
-def valid_creatures(d: dict) -> list[dict]:
+def valid_creatures(d: dict, ctx: dict | None = None) -> list[dict]:
+    """Le righe valide, come si salvano: la rarità è la chiave della scala e, con il contesto, `creatura_id` è la
+    specie del Bestiario (assente se il nome non è ancora di nessuna specie)."""
     out = []
-    for c in _creatures(d):
+    for c in _creatures(d, ctx):
         lv, n = as_int(c.get("level"), 1, 999), as_int(c.get("count"), 1, 99)
         if filled(c.get("name")) and lv and n:
             out.append({"name": txt(c.get("name")), "level": lv, "count": n,
-                        "rarity": c.get("rarity") if c.get("rarity") in R.RARITIES else "Comune",
-                        "size": c.get("size") if c.get("size") in [s["v"] for s in R.SIZES] else "Normale"})
+                        "rarity": R.rarita_chiave(c.get("rarity")) or R.RARITA_CHIAVI[0],
+                        "size": c.get("size") if c.get("size") in [s["v"] for s in R.SIZES] else "Normale",
+                        **({"creatura_id": c["creatura_id"]} if ctx and c.get("creatura_id") is not None else {})})
     return out
 
 
@@ -670,7 +678,7 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
     s1 = ("scegli almeno un PG che partecipa." if not _party(d, ctx)
           else "" if as_int(d.get("level"), 1, 999) else "il livello del gruppo va da 1 a 999.")
     s2 = ""
-    cs = _creatures(d)
+    cs = _creatures(d, ctx)
     if not cs:
         s2 = "aggiungi almeno una creatura."
     for i, c in enumerate(cs):
@@ -680,7 +688,7 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
             s2 = f"livello della creatura {i + 1}: da 1 a 999."
         elif as_int(c.get("count"), 1, 99) is None:
             s2 = f"numero della creatura {i + 1}: da 1 a 99."
-        elif c.get("rarity") not in R.RARITIES:
+        elif R.rarita_chiave(c.get("rarity")) is None:
             s2 = f"rarità della creatura {i + 1} non valida."
         if s2:
             break
@@ -689,11 +697,11 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
 
 
 def encounter_compute(d: dict, ctx: dict) -> dict:
-    cs = valid_creatures(d)
+    cs = valid_creatures(d, ctx)
     pcs = _party(d, ctx)
     lv = as_int(d.get("level"), 1, 999) or 1
-    rows = [{**R.creature(c.get("level"), c.get("rarity") if c.get("rarity") in R.RARITIES else "Comune", c.get("size")), "i": i}
-            for i, c in enumerate(_creatures(d))]
+    rows = [{**R.creature(c.get("level"), c.get("rarity"), c.get("size")), "i": i}
+            for i, c in enumerate(_creatures(d, ctx))]
     powers = [{"id": p["id"], "name": p["name"], "level": p["level"], **R.pg_power(p["ri"], p["level"])} for p in pcs]
     diff = R.difficulty(cs, powers) if cs and pcs else None
     top = R.top_rarity(cs)
@@ -708,7 +716,7 @@ def encounter_compute(d: dict, ctx: dict) -> dict:
 
 def encounter_build(d: dict, ctx: dict) -> dict:
     cs = [{**c, "hp": R.creature(c["level"], c["rarity"], c["size"])["hp"], "dmg": R.creature(c["level"], c["rarity"], c["size"])["dmg"]}
-          for c in valid_creatures(d)]
+          for c in valid_creatures(d, ctx)]
     pcs = _party(d, ctx)
     powers = [R.pg_power(p["ri"], p["level"]) for p in pcs]
     diff = R.difficulty(cs, powers)

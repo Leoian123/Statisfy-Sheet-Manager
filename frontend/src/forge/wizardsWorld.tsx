@@ -4,6 +4,7 @@ import { errorText } from "../api/client";
 import { forgeApi, type DropProfile, type Draft } from "../api/forge";
 import type { Combattimento, Composizione, Scheda, Strati } from "../api/png";
 import { Avvisi, ComposizioneView, StratiForm, useCatalogo } from "../components/png/PngParts";
+import { chiaveRarita, conNome, propostaTesto, type RigaCreatura } from "../lib/bestiario";
 import { SETTE, SETTE_HELP, SETTE_LABEL, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import {
   DASH, Decided, filled, Lines, NameOr, NumF, Picks, Proposal, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
@@ -157,6 +158,25 @@ function DropBox() {
   );
 }
 
+/** Il nome di una creatura dell'incontro (D68): si scrive o si sceglie fra le specie del Bestiario. Scelta una specie,
+    il suo livello di base e la sua rarità arrivano già scritti nella riga; il Master li cambia e valgono per
+    quell'esemplare. Un nome che non è nel Bestiario resta un nome: la specie nasce quando la creatura entra in uno scontro. */
+function CreaturaF({ i }: { i: number }) {
+  const x = useW();
+  const riga = x.d.creatures[i] as RigaCreatura;
+  const specie = x.meta.bestiario.find((s) => s.id === riga.creatura_id);
+  const id = `wz-${x.id}-creatures-${i}-name`;
+  return (
+    <div className="field wz-grow">
+      <label className="label" htmlFor={id}>Creatura</label>
+      <input className="input" id={id} type="text" autoComplete="off" placeholder="es. Lupo grigio" list={`wz-${x.id}-specie`} value={String(riga.name ?? "")}
+        onChange={(e) => x.upd((d) => { d.creatures[i] = conNome(d.creatures[i] as RigaCreatura, e.target.value, x.meta.bestiario); })} />
+      {specie && <span className="hint" title="Livello e rarità che cambi qui valgono per queste creature: la specie nel Bestiario resta com'è.">
+        Dal Bestiario{propostaTesto(specie) ? `: ${propostaTesto(specie)}` : " (senza livello né rarità)"}</span>}
+    </div>
+  );
+}
+
 const incontro: WizardDef = {
   id: "incontro", kind: "encounters", group: "Mondo", title: "Incontro",
   desc: "Scontro con creature dalle formule del Combat: difficoltà stimata, EXP × grado³ della rarità, profilo di drop.",
@@ -166,7 +186,7 @@ const incontro: WizardDef = {
     const party = meta.characters.map((c) => c.id);
     const level = meta.characters.length ? Math.round(meta.characters.reduce((s, c) => s + c.level, 0) / meta.characters.length) : 1;
     return { name: "", place: "", env: "Foresta", conditions: "", party, level,
-      creatures: [{ name: "", level, rarity: "Comune", size: "Normale", count: 1 }], hooks: "", lootNote: "", masterDiff: "", drop: null };
+      creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], hooks: "", lootNote: "", masterDiff: "", drop: null };
   },
   steps: [
     { render: (x) => <>
@@ -189,13 +209,16 @@ const incontro: WizardDef = {
       <Ref>Il livello del gruppo serve per l'EXP indicativa e come livello iniziale delle creature; difficoltà ed EXP alla chiusura usano i PG scelti, uno per uno.</Ref>
     </> },
     { render: (x) => <>
+      <datalist id={`wz-${x.id}-specie`}>{x.meta.bestiario.map((s) => <option key={s.id} value={s.nome}>{propostaTesto(s)}</option>)}</datalist>
       <Lines what="la creatura" items={x.d.creatures as Draft[]} minItems={1} onRemove={(i) => x.upd((d) => { d.creatures.splice(i, 1); d.drop = null; })} render={(_, i) => {
         const k = (x.c.creatures ?? [])[i];
         return <>
-          <TextF path={`creatures.${i}.name`} label="Creatura" cls="wz-grow" ph="es. Lupo grigio" />
+          <CreaturaF i={i} />
           <NumF path={`creatures.${i}.level`} label="Livello" cls="wz-narrow" min={1} max={999} />
           <NumF path={`creatures.${i}.count`} label="Numero" cls="wz-narrow" min={1} max={99} />
-          <SelF path={`creatures.${i}.rarity`} label="Rarità" opts={x.meta.rarities.map((r) => r.name)} />
+          <SelF path={`creatures.${i}.rarity`} label="Rarità" opts={[
+            ...(x.meta.rarities.some((r) => r.chiave === x.d.creatures[i].rarity) ? [] : [{ v: String(x.d.creatures[i].rarity ?? ""), l: String(x.d.creatures[i].rarity ?? "") }]),
+            ...x.meta.rarities.map((r) => ({ v: r.chiave, l: r.name }))]} />
           <SelF path={`creatures.${i}.size`} label="Taglia" opts={x.meta.sizes.map((s) => ({ v: s.v, l: `${s.v} ×${nf(s.m)}` }))} />
           {k && <div className="wz-calc">
             <span className="chip muted" title={`(40 + livello×20) × rarità × taglia = ${k.hp_formula}`}>Vita {ni(k.hp)}</span>
@@ -204,7 +227,8 @@ const incontro: WizardDef = {
         </>;
       }} />
       <div className="row"><button type="button" className="btn" disabled={x.d.creatures.length >= 12}
-        onClick={() => x.upd((d) => { d.creatures.push({ name: "", level: Number(d.level) || 1, rarity: "Comune", size: "Normale", count: 1 }); })}>＋ Aggiungi creatura</button></div>
+        onClick={() => x.upd((d) => { d.creatures.push({ name: "", level: Number(d.level) || 1, rarity: "comune", size: "Normale", count: 1 }); })}>＋ Aggiungi creatura</button></div>
+      {x.meta.bestiario.length > 0 && <Ref>Scrivendo il nome puoi scegliere una specie del Bestiario: livello di base e rarità arrivano già scritti, li puoi cambiare e valgono per queste creature.</Ref>}
       <Ref>Goblin, lupi e bestie ordinarie sono Comuni; i draghi Leggendari. La taglia cambia solo la Vita: Fragile ×0,5, Normale ×1, Robusta ×1,5.</Ref>
     </> },
     { render: (x) => <>
@@ -216,20 +240,21 @@ const incontro: WizardDef = {
       <Ref>Bersagli inermi o inattivi danno metà EXP (Progressione, Sezione 2).</Ref>
     </> },
   ],
-  preview: ({ d, c }) => {
+  preview: ({ d, c, meta }) => {
     const cs = ((d.creatures ?? []) as Draft[]).map((cr, i) => ({ cr, k: (c.creatures ?? [])[i] })).filter(({ cr, k }) => k && filled(cr.name));
     const diff = c.difficulty as Draft | null;
     const exp = c.exp as { pct: number; parts: string[] } | undefined;
     const byPc = (c.exp_by_pc ?? []) as Draft[];
     const powers = (c.powers ?? []) as Draft[];
     const pf = d.drop as DropProfile | null;
+    const rarNome = (v: string) => meta.rarities.find((r) => r.chiave === chiaveRarita(v, meta.rarities.map((r2) => ({ chiave: r2.chiave, nome: r2.name }))))?.name ?? v;
     return (
       <PvWin tag="INCONTRO" head={<NameOr s={d.name} ph="Incontro senza nome" />}>
         <PvRow label="Luogo">{filled(d.place) ? <>{d.place.trim()} <span className="muted">· {d.env}</span></> : DASH}</PvRow>
         <PvRow label="Gruppo" tip={((c.party ?? []) as Draft[]).map((p) => `${p.name} · Lv ${p.level}`)}>{(c.party ?? []).length} PG · lv <span className="num">{d.level}</span></PvRow>
         <PvSec label="Creature" />
         {cs.length ? cs.map(({ cr, k }, i) => (
-          <PvRow key={i} label={`${cr.count}× ${String(cr.name).trim()}`} tip={[`Lv ${cr.level} · ${cr.rarity} · ${cr.size}`, `Vita = ${k.hp_formula} = ${ni(k.hp)}`, `Danno base = ${k.dmg_formula} = ${ni(k.dmg)}`]}>
+          <PvRow key={i} label={`${cr.count}× ${String(cr.name).trim()}`} tip={[`Lv ${cr.level} · ${rarNome(String(cr.rarity ?? ""))} · ${cr.size}`, `Vita = ${k.hp_formula} = ${ni(k.hp)}`, `Danno base = ${k.dmg_formula} = ${ni(k.dmg)}`]}>
             <span className="num">{ni(k.hp)}</span> <span className="xs muted">Vita</span> · <span className="num">{ni(k.dmg)}</span> <span className="xs muted">danno</span>
           </PvRow>)) : <PvRow label="Creature">{DASH}</PvRow>}
         <PvSec label="Valutazione" extra={<Decided why={DEC_DIFF} />} />

@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
@@ -54,12 +54,22 @@ Id = Field(min_length=1, max_length=40)
 
 
 class CreatureIn(BaseModel):
+    """Una riga di creature. `creatura_id` = la specie del Bestiario; senza, la specie è quella che ha quel nome (un
+    nome nuovo la crea come abbozzo, D6). `level` e `rarity` (chiave della scala, o il nome) omessi = quelli che
+    propone la specie (D68), altrimenti livello 1 e Comune come prima; indicati, valgono per questi esemplari."""
     model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=60)
+    creatura_id: int | None = Field(None, ge=1)
+    name: str = Field("", max_length=60)
     count: int = Field(1, ge=1, le=20)
-    level: int = Field(1, ge=0, le=9999)
-    rarity: str = Field("Comune", max_length=20)
+    level: int | None = Field(None, ge=0, le=9999)
+    rarity: str | None = Field(None, max_length=20)
     size: str = Field("Normale", max_length=20)
+
+    @model_validator(mode="after")
+    def _nome_o_specie(self):
+        if self.creatura_id is None and not self.name.strip():
+            raise ValueError("Indica il nome della creatura o la specie del Bestiario.")
+        return self
 
 
 class StartIn(BaseModel):
@@ -212,9 +222,9 @@ def active_recharges(c: Character) -> dict:
 
 
 def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set | None = None,
-                        esemplare: Callable[[str, str, int], int] | None = None) -> list[dict]:
+                        esemplare: Callable[[str, str, int, int | None], int] | None = None) -> list[dict]:
     """Combattenti dalle righe di creature. `taken` = id già usati (scontro in corso): si salta oltre.
-    `esemplare(specie, nome, livello)` = chi salva l'esemplare e ne ritorna l'id (`esemplari`): in uno scontro ogni
+    `esemplare(specie, nome, livello, specie_id)` = chi salva l'esemplare e ne ritorna l'id (`esemplari`): in uno scontro ogni
     creatura è un esemplare salvato e il combattente ne porta l'id in `creatura_id`. Senza (simulatore, «usa
     abilità» dalla scheda) le creature sono solo numeri e non si salva nulla."""
     out = []
@@ -237,24 +247,43 @@ def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set
                              rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
                              taglia=str(row.get("size") or "Normale"))
             if esemplare is not None:
-                cb["creatura_id"] = esemplare(specie, name, int(lv))
+                cb["creatura_id"] = esemplare(specie, name, int(lv), row.get("creatura_id"))
             out.append(cb)
     return out
 
 
-def esemplari(db: Session, user: User, scontro_id: int | None = None) -> tuple[Callable[[str, str, int], int], list[int]]:
-    """Per `creature_combatants`: salva un esemplare per ogni creatura che entra in uno scontro. La riga di un incontro
-    porta un nome libero: diventa una voce del bestiario in un punto solo (`creature.trova_o_crea`), che la trova per
-    nome o alias oppure la crea come abbozzo (D6). Ritorna la funzione e l'elenco degli id nati."""
+def esemplari(db: Session, user: User,
+              scontro_id: int | None = None) -> tuple[Callable[[str, str, int, int | None], int], list[int]]:
+    """Per `creature_combatants`: salva un esemplare per ogni creatura che entra in uno scontro. La riga indica la
+    specie per id (`creatura_id`, D68); se porta solo un nome libero, quello diventa una voce del bestiario in un punto
+    solo (`creature.trova_o_crea`), che la trova per nome o alias oppure la crea come abbozzo (D6). Ritorna la
+    funzione e l'elenco degli id nati."""
     nati: list[int] = []
 
-    def nasce(specie: str, nome: str, livello: int) -> int:
-        c = creature.trova_o_crea(db, specie, creata_da=user.id)
+    def nasce(specie: str, nome: str, livello: int, specie_id: int | None = None) -> int:
+        c = creature.specie(db, specie_id) or creature.trova_o_crea(db, specie, creata_da=user.id)
         e = creature.nuovo_esemplare(db, c, nome=nome if catalogo_norm(nome) != c.voce.nome_norm else None,
                                      livello=livello, scontro_id=scontro_id)
         nati.append(e.id)
         return e.id
     return nasce, nati
+
+
+def righe_creature(db: Session, righe: list[CreatureIn]) -> list[dict]:
+    """Le righe scritte dal Master, completate dal Bestiario (D68, `creature.riga_incontro`): livello e rarità omessi
+    sono quelli della specie; se nemmeno la specie li ha, livello 1 e Comune come prima."""
+    out = []
+    for c in righe:
+        try:
+            r = creature.riga_incontro(db, c.model_dump())
+        except creature.CreaturaNonValida as e:
+            raise HTTPException(404, str(e)) from None
+        if r.get("level") is None:
+            r["level"] = 1
+        if r.get("rarity") is None:
+            r["rarity"] = rules.RARITA_CHIAVI[0]
+        out.append(r)
+    return out
 
 
 # ---------- Accesso ----------
@@ -550,7 +579,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         if not pg_ids:
             pg_ids = [int(x) for x in (e.data or {}).get("party") or [] if str(x).isdigit()]
     if data.creature:
-        combattenti += creature_combatants([c.model_dump() for c in data.creature], "manuale", len(combattenti),
+        combattenti += creature_combatants(righe_creature(db, data.creature), "manuale", len(combattenti),
                                            esemplare=nasce)
     chars = list(db.scalars(select(Character).where(Character.id.in_(pg_ids)))) if pg_ids else []
     if len(chars) != len(pg_ids):
@@ -743,7 +772,7 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
     state = copy.deepcopy(s.state)
     taken = set(state["combattenti"])
     new: list[dict] = []
-    rows = [c.model_dump() for c in data.creature]
+    rows = righe_creature(db, data.creature)
     if data.encounter_id is not None:
         e = libreria_forgia.voce(db, data.encounter_id, "encounters")
         if e is None:
@@ -829,5 +858,7 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
                         "abilities": len(abilities_of(c)),
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],
+        # D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità
+        "bestiario": creature.per_incontro(db), "rarita": rules.rarita_vocabolario(),
     }
 

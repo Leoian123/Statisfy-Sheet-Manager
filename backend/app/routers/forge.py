@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, classi, dei, forge, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, classi, creature, dei, forge, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -124,6 +124,9 @@ def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
             "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
             "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
             "titoli_catalogo": _titoli_catalogo(db),
+            # D68: una riga di creature di un incontro è completata dal Bestiario (specie per id, livello e rarità
+            # proposti); un id che non è di una specie si ignora e conta il nome
+            "riga_creatura": lambda riga: creature.riga_incontro(db, riga, rigida=False),
             # passo 11: le classi fra cui il wizard sceglie la classe di provenienza, e i nomi già presi nei due
             # cataloghi (due classi, o due razze, non hanno lo stesso nome)
             "classi_catalogo": classi.nomi(db), "classi_presi": classi.nomi_presi(db), "razze_presi": razze.nomi_presi(db),
@@ -161,7 +164,9 @@ def meta(db: Session = Depends(get_db)):
         **rules.forge_config(stats, sfere.per_forgia(db), dei.pubblici(dei.definizioni(db))),
         "kinds": [{"key": k, "label": v} for k, v in forge.KIND_LABEL.items()],
         "steps": {k: list(w["steps"]) for k, w in forge.WIZARDS.items()},
-        "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "grade": r["grade"],
+        # D68: ciò che ogni specie del Bestiario propone a una riga di creature di un incontro
+        "bestiario": creature.per_incontro(db),
+        "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
                       "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.RARITY_SCALE],
         "roman": list(rules.ROMAN), "grades": list(rules.GRADES),
         "stat_codes": codes,
@@ -484,7 +489,8 @@ def _live(e: ForgeEntry) -> dict:
 
 
 def _creature_rows(e: ForgeEntry) -> list[dict]:
-    return [{"name": c.get("name"), "count": c.get("count", 1), "rarity": c.get("rarity"), "level": c.get("level"),
+    return [{"name": c.get("name"), "count": c.get("count", 1), "rarity": rules.rarity_info(c.get("rarity"))["name"],
+             "level": c.get("level"),
              "max": rules.clean(rules.num(c.get("hp")) * (int(rules.num(c.get("count"))) or 1))}
             for c in (e.data or {}).get("creatures") or []]
 

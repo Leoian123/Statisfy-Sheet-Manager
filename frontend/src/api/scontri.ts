@@ -2,6 +2,7 @@
 import { request } from "./client";
 import type { MechActionSlot, MechCost, MechDuration, MechKind, MechTarget, MechTiming } from "./mech";
 import type { ResourceLook } from "./types";
+import type { SpecieProposta } from "../lib/bestiario";
 
 export type Side = "alleati" | "nemici";
 
@@ -126,8 +127,12 @@ export interface BattleCandidates {
     id: number; name: string; level: number; classe: string; abilities: number;
     status?: { id: number; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
   }[];
+  /** D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità */
+  bestiario: SpecieProposta[];
+  rarita: { chiave: string; nome: string; grado: number }[];
 }
-export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string }
+/** `creatura_id` = la specie del Bestiario; `rarity` = la chiave della rarità. Livello e rarità valgono per questi esemplari. */
+export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string; creatura_id?: number | null }
 
 const enc = encodeURIComponent;
 

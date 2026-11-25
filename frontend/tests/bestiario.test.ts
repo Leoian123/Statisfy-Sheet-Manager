@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chiaveRarita, conNome, propostaTesto, specieDiNome, type SpecieProposta } from "../src/lib/bestiario.ts";
+
+const LUPO: SpecieProposta = { id: 7, nome: "Lupo delle nevi", alias: ["Lupo bianco"], livello_base: 3, rarita: "raro", rarita_nome: "Raro" };
+const OMBRA: SpecieProposta = { id: 8, nome: "Ombra", alias: [], livello_base: null, rarita: null, rarita_nome: "" };
+const ORSO: SpecieProposta = { id: 9, nome: "Orso", alias: [], livello_base: 12, rarita: null, rarita_nome: "" };
+const B = [LUPO, OMBRA, ORSO];
+const RIGA = { name: "", count: 2, level: 1, rarity: "comune" };
+
+test("la specie si riconosce dal nome o da un altro nome, senza badare a maiuscole e spazi", () => {
+  assert.equal(specieDiNome("  lupo  DELLE nevi ", B)?.id, 7);
+  assert.equal(specieDiNome("Lupo bianco", B)?.id, 7);
+  assert.equal(specieDiNome("Lupo", B), undefined);
+  assert.equal(specieDiNome("", B), undefined);
+});
+
+test("D68: scelta la specie, livello di base e rarità arrivano già scritti nella riga", () => {
+  assert.deepEqual(conNome(RIGA, "Lupo delle nevi", B), { name: "Lupo delle nevi", count: 2, level: 3, rarity: "raro", creatura_id: 7 });
+});
+
+test("D68: una specie senza livello o rarità lascia il campo com'era", () => {
+  assert.deepEqual(conNome(RIGA, "Ombra", B), { ...RIGA, name: "Ombra", creatura_id: 8 });
+  assert.deepEqual(conNome({ ...RIGA, rarity: "epico" }, "Orso", B), { ...RIGA, name: "Orso", level: 12, rarity: "epico", creatura_id: 9 });
+});
+
+test("D68: ciò che il Master cambia dopo resta, finché la specie è la stessa", () => {
+  const scelta = conNome(RIGA, "Lupo delle nevi", B);
+  const sua = { ...scelta, level: 10, rarity: "epico" };
+  assert.deepEqual(conNome(sua, "lupo delle nevi", B), { ...sua, name: "lupo delle nevi" });
+  assert.deepEqual(conNome(sua, "Lupo bianco", B), { ...sua, name: "Lupo bianco" });
+  // un'altra specie propone di nuovo
+  assert.deepEqual(conNome(sua, "Orso", B), { ...sua, name: "Orso", level: 12, creatura_id: 9 });
+});
+
+test("un nome che non è di nessuna specie non indica una specie e non tocca livello e rarità", () => {
+  const sua = { ...conNome(RIGA, "Lupo delle nevi", B), level: 10 };
+  assert.deepEqual(conNome(sua, "Lupo delle nev", B), { ...sua, name: "Lupo delle nev", creatura_id: null });
+  assert.deepEqual(conNome(RIGA, "Bandito", B), { ...RIGA, name: "Bandito", creatura_id: null });
+});
+
+test("che cosa propone una specie, in breve", () => {
+  assert.equal(propostaTesto(LUPO), "Lv 3 · Raro");
+  assert.equal(propostaTesto(ORSO), "Lv 12");
+  assert.equal(propostaTesto(OMBRA), "");
+});
+
+test("la rarità di una bozza di prima diventa la chiave", () => {
+  const scala = [{ chiave: "comune", nome: "Comune" }, { chiave: "non_comune", nome: "Non comune" }];
+  assert.equal(chiaveRarita("Non Comune", scala), "non_comune");
+  assert.equal(chiaveRarita("non_comune", scala), "non_comune");
+  assert.equal(chiaveRarita("Boh", scala), "Boh");
+});

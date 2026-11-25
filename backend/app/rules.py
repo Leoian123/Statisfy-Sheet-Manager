@@ -94,8 +94,8 @@ def rarita_vocabolario() -> list[dict]:
 
 
 # I dati che non sono ancora entità (oggetti, missioni, talenti e titoli scritti sulle schede, creature degli
-# incontri) hanno la rarità scritta con il nome di prima, «Non Comune» compreso: questo elenco serve a loro, e nasce
-# dal vocabolario. Si toglie quando anche quelli avranno la chiave. Chi deve *riconoscere* una rarità usa
+# incontri salvati prima di D68) hanno la rarità scritta con il nome di prima, «Non Comune» compreso: questo elenco
+# serve a loro, e nasce dal vocabolario. Si toglie quando anche quelli avranno la chiave. Chi deve *riconoscere* una rarità usa
 # `rarita_chiave`, mai il confronto con questi nomi.
 _NOMI_DI_PRIMA = {"non_comune": "Non Comune"}
 RARITY_SCALE = [{"key": r["chiave"], "name": _NOMI_DI_PRIMA.get(r["chiave"], r["nome"]), "grade": i + 1,
@@ -1343,7 +1343,7 @@ def exp_for(pg_level: Any, creatures: list[dict]) -> dict:
         tot += g["pct"] * rm * n
         parts.append(f"{n}× {str(c.get('name') or 'creatura').strip()}: {fmt_it(g['base'])}%"
                      + (f" × {fmt_it(g['factor'])}" if g["factor"] < 1 else "")
-                     + (f" × {rm} ({c.get('rarity')})" if rm > 1 else ""))
+                     + (f" × {rm} ({rarity_info(c.get('rarity'))['name']})" if rm > 1 else ""))
     return {"pct": clean(round(tot, 6)), "parts": parts}
 
 
@@ -1463,7 +1463,7 @@ def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> di
     coins = sum(int(num(x.get("count"))) * rarity_info(x.get("rarity"))["grade"] ** 2 / 4 * rng.uniform(0.5, 1.5)
                 for x in creatures)
     mats = [{"name": f"Materiali di {str(x.get('name') or 'creatura').strip().lower()}",
-             "qty": max(1, js_round(int(num(x.get("count"))) * rng.uniform(0.5, 2))), "rarity": x.get("rarity") or "Comune"}
+             "qty": max(1, js_round(int(num(x.get("count"))) * rng.uniform(0.5, 2))), "rarity": rarity_info(x.get("rarity"))["name"]}
             for x in creatures]
     rolls = min(DROP_MAX_ROLLS, sum(int(num(x.get("count"))) for x in creatures))
     return {"kind": k["name"], "text": k["text"], "top": top, "rows": rows, "rolls": rolls,

@@ -725,7 +725,14 @@ Solo Master (`/api/admin`, 403 altrimenti):
     (D52; solo un'informazione).
   - `POST /{id}/chiudi` (Master): gli status restano addosso (D4, D49), tranne quelli con il flag `termina_con_scontro`
     (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
-  - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, creature?: [{name, count, level, rarity, size}], tiri?}`.
+  - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, creature?: [{creatura_id?, name?, count, level?, rarity?, size}], tiri?}`.
+    **D68**: `creatura_id` = la specie del Bestiario (non trovata → 404); senza, la specie è quella che ha quel `name`
+    (o alias), e un nome nuovo la crea come abbozzo. Serve almeno uno fra `creatura_id` e `name` (422); con la specie,
+    `name` è il nome dell'esemplare. `level` e `rarity` omessi = livello di base e rarità della specie; se la specie
+    non li ha, livello 1 e Comune come prima. Indicati, valgono per quegli esemplari e la specie non cambia.
+    `rarity` = la chiave della scala (`raro`); il nome («Raro») si riconosce ancora. Lo stesso vale per `creature` di
+    `POST /api/scontri/{id}/aggiungi`. `GET /api/scontri/candidati` ha in più `bestiario: [{id, nome, alias,
+    livello_base, rarita, rarita_nome}]` (le specie non archiviate) e `rarita: [{chiave, nome, grado}]`.
   - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma}` (nessuna modifica).
   - `POST /{id}/azione` `{version, attore, abilita, nodi?, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
     se un nemico può reagire la risposta ha `result.esito = "reazione"` e una finestra in `state.in_attesa`.
@@ -968,6 +975,8 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   originario?, alias?}` → 201; `PATCH /api/catalogo/dei/{id}`. La `chiave` la sceglie il programma e non cambia.
 - Una sfera, un dominio e uno status che infligge un danno suo sono tipi di danno: uno nuovo non può prendere il nome
   di un altro (422). Rinominando un dio o un dominio, il nome di prima resta fra gli altri nomi.
+
+**Incontri della Forgia (D68).** Ogni riga di `draft.creatures` può portare `creatura_id` (la specie del Bestiario); senza, vale il nome se è già di una specie. `level` e `rarity` vuoti prendono livello di base e rarità della specie, in anteprima e al salvataggio; scritti, vincono. Nella voce salvata `data.creatures[]` ha `creatura_id` (quando c'è una specie) e `rarity` come chiave della scala; le voci salvate prima, con il nome, si leggono ancora. `GET /api/forge/meta` ha `bestiario` (come in `/api/scontri/candidati`) e `rarities[].chiave`. L'incontro in corso sulla plancia (`live.creatures[].rarity`) e i testi dell'EXP mostrano il nome.
 
 **Bestiario.** `SezBestiario = {id?, creature: [{id, nome, descrizione, livello_base, rarita, alias, stato, abbozzo,
 archiviata, esemplari}], rarita: [str]}`. `abbozzo` = nata da un nome scritto in un incontro (D6).

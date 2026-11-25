@@ -800,7 +800,7 @@ Misurato il 25/11/2026 su una copia del database. Dettagli in [EDITOR_CATALOGO.m
 304. **Quale contesto vale a fine turno e quale per il riposo lo decidi tu.** (D15, D56) Anche la durata proposta del riposo. Se archivi il contesto del riposo, «Riposa» risponde che non c'è finché non ne scegli un altro.
 305. **Una sfera nuova è subito usabile.** (D3, D41) Compare nella Forgia, è un tipo di danno e ha la sua skill di conoscenza. I giudizi di compatibilità si cambiano sfera per sfera.
 306. **Uno status nuovo, o un derivato, agisce da subito.** (D4) I flag che gli dai sono ciò che il motore fa: uno status con «il riposo del gruppo lo toglie» sparisce al prossimo riposo. Un derivato («Veleno forte») eredita tutto dal genitore e chi resiste a Veleno resiste anche a lui.
-307. **Le creature degli incontri compaiono nel Bestiario.** (D19) Come abbozzi, finché non le curi. Livello e rarità della specie per ora non cambiano nulla negli incontri.
+307. **Le creature degli incontri compaiono nel Bestiario.** (D19) Come abbozzi, finché non le curi. Livello e rarità della specie per ora non cambiano nulla negli incontri. *(Da D68 si propongono nella riga dell'incontro: scelte 1200–1207.)*
 308. **Archiviare non toglie nulla a nessuno.** Uno status archiviato resta addosso a chi lo ha, una risorsa archiviata resta sulla scheda, un dio archiviato resta il dio dei suoi miracoli. Semplicemente non si propongono più.
 
 ### Richieste sulle abilità e potenza dei miracoli (D2, D13, D16, D27, D32, passo 7d)

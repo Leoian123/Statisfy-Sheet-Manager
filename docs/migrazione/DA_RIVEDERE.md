@@ -752,3 +752,17 @@ Riassunto in [PASSO11.md](PASSO11.md).
 13. **La richiesta `voce_catalogo` copre solo classi e razze** (scelta 919). D13 la nomina per «voci di catalogo proposte dai giocatori» in generale.
 14. **Tornando alla revisione di prima le voci restano nel catalogo** senza la loro tabella (scelta 925), come «Re dei Giochi» per la 0018.
 15. **Unione con il passo 10**: vedi PASSO11.md, «Rimane da fare».
+
+## D68 — Il Bestiario propone livello e rarità all'incontro
+
+Scelte 1200–1207 in [DECISIONI.md](DECISIONI.md).
+
+1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test; il campo del nome con l'elenco delle specie va guardato (avvio dello scontro, «Aggiungi nemici», passo «Creature» dell'incontro).
+2. **Un nome già nel Bestiario propone anche senza scegliere la specie** (scelta 1202). Chi chiama l'API con il solo nome «Lupo» e senza livello riceve il livello della specie «Lupo», non più 1. Le schermate mandano sempre livello e rarità, quindi lì conta ciò che vedi scritto.
+3. **Dare un nome proprio scioglie il legame, nelle schermate** (scelta 1206): se scegli «Lupo delle nevi» e poi scrivi «Capobranco», la riga non indica più la specie e «Capobranco» nascerà come specie nuova. L'API accetta specie e nome proprio insieme; nelle schermate manca un campo separato.
+4. **Il livello di base di una specie va da 0 a 9.999, quello di una riga della Forgia da 1 a 999.** Una specie di livello 0 o oltre 999 arriva scritta nella riga e il passo chiede di correggerla. Nello scontro al volo non c'è limite.
+5. **L'esemplare non salva la rarità** (scelta 1205): dopo la nascita si legge solo da Vita e Danno.
+6. **Le righe degli incontri salvati prima** hanno la rarità con il nome e nessuna specie: funzionano come prima, e la specie si trova per nome all'avvio dello scontro. Non le ho convertite.
+7. **Una bozza di incontro lasciata aperta prima di D68** ha la rarità con il nome: il campo la mostra com'è e il server la accetta.
+8. **Il Bestiario della Forgia si legge quando apri la pagina**: una specie creata in un'altra scheda compare dopo aver ricaricato. Il server completa comunque la riga se il nome è il suo.
+9. **Ho toccato due righe di `rules.py`** (testo dell'EXP e materiali del bottino) perché mostrino il nome della rarità anche quando la riga porta la chiave.

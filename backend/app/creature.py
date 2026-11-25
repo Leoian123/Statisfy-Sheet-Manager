@@ -47,6 +47,55 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> Cre
     return c
 
 
+# ---------------------------------------------------------------- la riga di un incontro (D68)
+
+def _vuoto(v) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def per_incontro(db: Session) -> list[dict]:
+    """Le specie che si propongono quando il Master aggiunge una creatura a un incontro (D68), archiviate escluse:
+    [{id, nome, alias, livello_base, rarita (chiave), rarita_nome}]. Livello e rarità vuoti = la specie non propone
+    nulla per quel campo."""
+    return [{k: d[k] for k in ("id", "nome", "alias", "livello_base", "rarita", "rarita_nome")}
+            for d in definizioni(db) if not d["archiviata"]]
+
+
+def riga_incontro(db: Session, riga: dict, *, rigida: bool = True) -> dict:
+    """La riga di un incontro (`creatura_id`, `name`, `level`, `rarity`, più ciò che porta) completata con ciò che
+    propone il Bestiario (D68). **L'unico punto** in cui livello di base e rarità di una specie entrano in una riga.
+    - La specie è quella di `creatura_id`; senza id, quella che ha già quel nome (o alias). Qui non nasce nessuna
+      specie: un nome nuovo resta un nome, e diventa una voce quando la creatura entra in uno scontro (D6).
+    - `level` e `rarity` **vuoti** prendono livello di base e rarità della specie; se la riga li porta, vince la riga:
+      valgono per quell'esemplare e la specie non cambia. Se la specie non li ha restano vuoti, e chi chiama fa ciò
+      che faceva prima.
+    - `rarity` esce come chiave della scala (`rules.rarita_chiave`); un testo che non è una rarità resta com'è.
+    - `name` vuoto con una specie = il nome della specie.
+    `rigida`: un `creatura_id` che non è di una specie è un errore; altrimenti si ignora e si guarda il nome."""
+    from . import rules  # import locale, come sotto
+    r = dict(riga)
+    sid = r.pop("creatura_id", None)
+    c = None
+    if sid is not None:
+        c = specie(db, sid)
+        if c is None and rigida:
+            raise CreaturaNonValida("Creatura non trovata nel Bestiario.")
+    if c is None and isinstance(r.get("name"), str) and r["name"].strip():
+        voce = catalogo.trova(db, "creatura", r["name"])
+        c = db.get(Creatura, voce.id) if voce is not None else None
+    if c is not None:
+        r["creatura_id"] = c.voce_id
+        if _vuoto(r.get("name")):
+            r["name"] = c.voce.nome
+        if _vuoto(r.get("level")) and c.livello_base is not None:
+            r["level"] = c.livello_base
+        if _vuoto(r.get("rarity")) and c.rarita:
+            r["rarity"] = c.rarita
+    if not _vuoto(r.get("rarity")):
+        r["rarity"] = rules.rarita_chiave(r["rarity"]) or r["rarity"]
+    return r
+
+
 # ---------------------------------------------------------------- editor del catalogo (Mondo → Bestiario)
 
 LIVELLO_MAX = 9999

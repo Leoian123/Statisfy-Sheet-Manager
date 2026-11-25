@@ -52,6 +52,7 @@ Valgono per tutte:
 - Le specie delle creature (D19): nome, livello di base, rarità, descrizione, altri nomi.
 - Una creatura scritta in un incontro e mai vista prima compare qui come **abbozzo**; modificandola diventa una voce definita.
 - Archiviare una specie non tocca i suoi esemplari.
+- **Il Bestiario propone all'incontro (D68).** Quando aggiungi una creatura a un incontro (scontro al volo, scontro in corso, incontro della Forgia) scrivi il nome o scegli la specie dall'elenco: il livello di base e la rarità della specie arrivano già scritti nella riga. Li puoi cambiare: valgono per quegli esemplari, la specie resta com'è. Una specie senza livello o senza rarità non propone nulla per quel campo. Una specie archiviata non si propone.
 
 ### Niente status liberi negli editor (D4)
 - Nell'editor delle meccaniche lo status **si sceglie da un elenco**: il campo di testo e la riga «Status nuovo: positivo/negativo» non ci sono più.

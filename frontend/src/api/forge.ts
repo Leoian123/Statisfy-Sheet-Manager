@@ -4,6 +4,7 @@ import { request } from "./client";
 import type { MechVocabulary } from "./mech";
 import type { CampaignQuest } from "./types";
 import type { TempoEsito } from "./tempo";
+import type { SpecieProposta } from "../lib/bestiario";
 
 export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles" | "items";
 export type ExpMode = "intera" | "divisa";
@@ -12,7 +13,8 @@ export type Draft = Record<string, any>;
 export type Computed = Record<string, any>;
 
 export interface Opt { v: string; l: string; sub?: string }
-export interface ForgeRarity { name: string; key: string; grade: number; creature_mult: number; weapon_base: [number, number | null] }
+/** `key` = la forma per i colori; `chiave` = la chiave della scala, quella che si salva (D68: le creature di un incontro). */
+export interface ForgeRarity { name: string; key: string; chiave: string; grade: number; creature_mult: number; weapon_base: [number, number | null] }
 export interface ForgeChar { id: number; name: string; level: number; classe: string; exp_pct: number }
 export interface Sphere { key: string; it: string; field: string; pure?: boolean }
 export interface God { key: string; name: string; domain: string; origin?: boolean; epithet: string; sphere: string; tone: string; affine: string[]; vows: string[] }
@@ -56,6 +58,8 @@ export interface ForgeMeta {
   kinds: { key: ForgeKind; label: string }[];
   steps: Record<ForgeKind, string[]>;
   rarities: ForgeRarity[];
+  /** D68: ciò che ogni specie del Bestiario propone a una riga di creature di un incontro */
+  bestiario: SpecieProposta[];
   roman: string[];
   grades: string[];
   stat_codes: string[];
