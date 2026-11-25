@@ -152,9 +152,11 @@ def abilities_of(c: Character) -> list[dict]:
 STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
 
 
-def valori_scheda(ri: dict) -> tuple[dict, dict]:
+def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
     """Le statistiche di combattimento di un PG **dalla funzione unica** (passo 8), come lo scontro le riceve:
-    (`stat` = il valore di ognuna, `calcolo` = {chiave: {base, mods}} per quelle che hanno già dei modificatori).
+    (`stat` = il valore di ognuna, `calcolo` = {chiave: {base, mods}} per quelle che hanno già dei modificatori,
+    `tetti` = {chiave: tetto} per critico e blocco: il tetto che vale per questo personaggio, D69, che il motore
+    applica per ultimo anche a ciò che gli status aggiungono dal vivo).
     Si calcolano senza ciò che gli status fanno al valore finale di una derivata: quello lo aggiunge il motore dal
     vivo, leggendo gli status nello stato (engine.stat), così non conta due volte e cambia appena uno status arriva
     o scade. Ciò che gli status fanno alle statistiche (STR, VIT…), ai parametri e ai massimi è già qui dentro."""
@@ -163,7 +165,8 @@ def valori_scheda(ri: dict) -> tuple[dict, dict]:
     stat_vals = {k: rules.num((d.get(k) or {}).get("valore")) for k in STAT_SCONTRO}
     stat_vals["moltFis"] = stat_vals["moltFis"] or 1
     stat_vals["moltMag"] = stat_vals["moltMag"] or 1
-    return stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items() if v["mods"]}
+    return (stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items() if v["mods"]},
+            {k: v["tetto"] for k, v in d.items() if v.get("tetto") is not None})
 
 
 def pg_combatant(c: Character) -> dict:
@@ -173,7 +176,7 @@ def pg_combatant(c: Character) -> dict:
     weapon = next((it for it in rules.equipped_items(ri.get("inventory") or []) if rules.num(it.get("weapon_base")) > 0),
                   None)
     base = rules.num(weapon["weapon_base"]) if weapon else rules.weapon_base_mid(rules.rarity_for_level(c.level))
-    stat_vals, calc = valori_scheda(ri)
+    stat_vals, calc, tetti = valori_scheda(ri)
     combat = c.combat or {}
     cb = E.combatant(f"p{c.id}", c.name, "alleati", mx["hp"], mp=mx["mp"], sp=mx["sp"],
                      risorse=risorse.per_scontro(object_session(c), ri), stat_vals=stat_vals, arma=[base, base],
@@ -182,6 +185,7 @@ def pg_combatant(c: Character) -> dict:
                      hp_cur=res.get("hp"), mp_cur=res.get("mp"), sp_cur=res.get("sp"))
     if calc:
         cb["calcolo"] = calc
+    cb["tetti"] = tetti
     cb["ricarica_reale"] = active_recharges(c)
     return cb
 
@@ -191,11 +195,12 @@ def _aggiorna_valori(db: Session, cb: dict, ri: dict) -> None:
     combattimento, massimi delle risorse e rigenerazione a turno. Così uno status che cambia una statistica o un
     massimo («−10% a tutte le statistiche») vale dall'azione successiva, come già le abilità rilette dal catalogo.
     I valori attuali non si alzano mai: restano entro i nuovi massimi."""
-    stat_vals, calc = valori_scheda(ri)
+    stat_vals, calc, tetti = valori_scheda(ri)
     cb["stat"] = {**(cb.get("stat") or {}), **stat_vals}
     cb.pop("calcolo", None)
     if calc:
         cb["calcolo"] = calc
+    cb["tetti"] = tetti
     nuove = risorse.per_scontro(db, ri)
     mx = maxes_of(ri)
     for rid, e in (cb.get("risorse") or {}).items():

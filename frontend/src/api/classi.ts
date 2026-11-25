@@ -1,13 +1,12 @@
 // Classi e razze (passo 11; D6, D18, D59). Due cataloghi (Mondo → Catalogo → Classi, Razze), le classi e la razza
 // dei personaggi, la razza dei PNG e la richiesta `voce_catalogo`. Una classe ha la classe madre (albero), la rarità,
-// i flag, le righe di modificatore e le concessioni; una specializzazione eredita i tratti della madre. Una razza ha
-// modificatori e concessioni. Tutto si indica per id; un nome scritto (creazione al volo, proposta) diventa una voce
+// i flag e le concessioni; una specializzazione eredita i flag e le concessioni **vincolate** della madre (D80). Una
+// razza ha le concessioni. Nessuna delle due ha modificatori suoi: un bonus è una passiva concessa (D82). Tutto si indica per id; un nome scritto (creazione al volo, proposta) diventa una voce
 // sul server, in un punto solo. I numeri li calcola solo il server.
 import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
-import type { Modificatore, RigaMod } from "./modificatori";
 import type { Ticket } from "./tickets";
-import type { Concedibili, Concessione, RigaConcessione } from "./titoli";
+import type { BonusCorpo, Concedibili, Concessione, RigaConcessione } from "./titoli";
 import type { Character, InventoryItem, Npc } from "./types";
 
 export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
@@ -17,9 +16,9 @@ export interface ClasseDef {
   id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
   rarita: string | null; rarita_nome: string; flags: string[]; alias: string[];
   stato: string; abbozzo: boolean; archiviata: boolean; equip_iniziale: OggettoIniziale[];
-  modificatori: Modificatore[]; concessioni: Concessione[];
-  /** ciò che la classe ha perché lo hanno le sue madri */
-  ereditati: { flags: string[]; modificatori: Modificatore[]; concessioni: Concessione[] };
+  concessioni: Concessione[];
+  /** ciò che la classe ha perché lo hanno le sue madri: i flag e le sole concessioni vincolate */
+  ereditati: { flags: string[]; concessioni: Concessione[] };
   possessori: Possessore[];
 }
 export interface SezClassi {
@@ -28,7 +27,7 @@ export interface SezClassi {
 }
 export interface ClasseCorpo {
   nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; flags?: string[];
-  alias?: string[]; modificatori?: RigaMod[]; concessioni?: RigaConcessione[];
+  alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
 }
 /** Una classe che si può scegliere creando un personaggio. */
 export interface ClasseCreazione { id: number; nome: string; descrizione: string; equip: OggettoIniziale[]; concede: string[] }
@@ -37,18 +36,18 @@ export interface ClasseScelta { id: number; nome: string; madre: string | null; 
 export interface ClassePosseduta {
   id: number; classe_id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
   rarita: string | null; rarita_nome: string; archiviata: boolean; livello_ottenuta: number; acquisita_at: string;
-  attuale: boolean; flags: string[]; modificatori: Modificatore[]; concessioni: Concessione[];
+  attuale: boolean; flags: string[]; concessioni: Concessione[];
 }
 
 export interface RazzaDef {
   id: number; nome: string; descrizione: string; alias: string[]; stato: string; abbozzo: boolean; archiviata: boolean;
-  modificatori: Modificatore[]; concessioni: Concessione[]; possessori: Possessore[];
+  concessioni: Concessione[]; possessori: Possessore[];
 }
 export interface SezRazze { id?: number; note?: string[]; razze: RazzaDef[]; concedibili: Concedibili }
-export interface RazzaCorpo { nome?: string; descrizione?: string | null; alias?: string[]; modificatori?: RigaMod[]; concessioni?: RigaConcessione[] }
+export interface RazzaCorpo { nome?: string; descrizione?: string | null; alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[] }
 export interface RazzaScelta { id: number; nome: string; alias: string[] }
 /** La razza del catalogo di un personaggio (`Character.razza`). */
-export interface RazzaPosseduta { id: number; nome: string; descrizione: string; archiviata: boolean; modificatori: Modificatore[]; concessioni: Concessione[] }
+export interface RazzaPosseduta { id: number; nome: string; descrizione: string; archiviata: boolean; concessioni: Concessione[] }
 
 /** `creata` = la voce è nata adesso, come abbozzo, dal nome scritto (creazione al volo). */
 export interface EsitoScheda { character: Character; note: string[]; creata?: boolean }

@@ -3,7 +3,7 @@
 **Il catalogo** (Mondo → Catalogo → Talenti): il Master elenca, crea, modifica, archivia e riporta nel catalogo i
 talenti. Un talento ha nome, descrizione (i suoi effetti, D18), altri nomi e rarità (una chiave della scala chiusa, o
 vuota); se il Master le compila, le sue righe di modificatore (fonte `passiva`) e le sue concessioni (un'abilità o
-uno status del catalogo, per id, in modo `tratto` o `dotazione`), le stesse dei titoli. Il catalogo nasce vuoto.
+uno status del catalogo, per id, `vincolata` oppure no (D80)), le stesse dei titoli. Il catalogo nasce vuoto.
 
 **I talenti di un personaggio**: il Master gli dà un talento del catalogo, cambia la rarità a cui lo possiede e glielo
 toglie. Le risposte sono la scheda del personaggio, con le note di ciò che è successo.
@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
-from .. import modificatori as MOD
 from .. import talenti
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -29,18 +28,19 @@ router = APIRouter(prefix="/api/talenti", tags=["talenti"], dependencies=[Depend
 
 class TalentoIn(BaseModel):
     """Un talento nuovo. `rarita` = la chiave di una rarità (`rarita[].chiave` nella risposta); vuota = non ancora
-    definita. `modificatori` come per gli status; `concessioni` = [{oggetto_id, modo, parametri}]."""
+    definita. `concessioni` = [{oggetto_id, vincolata, parametri}]; `bonus` = [{nome?, vincolata, modificatori}]: ogni bonus diventa una passiva concessa (D82)."""
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
     rarita: str | None = Field(None, max_length=20)
     alias: list[str] | None = Field(None, max_length=20)
-    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class TalentoModifica(TalentoIn):
-    """Cambiano solo i campi presenti nella richiesta. Le righe (modificatori, concessioni) si mandano tutte: quelle
+    """Cambiano solo i campi presenti nella richiesta. Le concessioni si mandano tutte; i `bonus` si aggiungono: quelle
     indicate con il loro id restano le stesse righe, quelle non indicate spariscono."""
     nome: str | None = Field(None, min_length=1, max_length=120)
 
@@ -65,8 +65,10 @@ def _campi(data: BaseModel) -> dict:
     campi = {k: getattr(data, k) for k in data.model_fields_set}
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "«nome» non può essere vuoto.")
-    if "modificatori" in campi:
-        campi["modificatori"] = MOD.righe_di(campi["modificatori"]) or []
+    if campi.pop("modificatori", None):
+        raise HTTPException(422, CONC.SENZA_MODIFICATORI)
+    if "bonus" in campi:
+        campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
     return campi
@@ -95,10 +97,11 @@ def crea(data: TalentoIn, user: User = Depends(current_user), db: Session = Depe
 
 
 @router.patch("/{talento_id}")
-def modifica(talento_id: int, data: TalentoModifica, db: Session = Depends(get_db)):
-    """Vale subito per chi lo possiede: i bonus nei suoi numeri, le abilità di tratto date o tolte (D6)."""
+def modifica(talento_id: int, data: TalentoModifica, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    """Vale subito per chi lo possiede: i bonus nei suoi numeri, le abilità vincolate date o tolte, le non vincolate nuove consegnate (D6, D80)."""
     try:
-        _, note = talenti.modifica(db, talento_id, **_campi(data))
+        _, note = talenti.modifica(db, talento_id, creata_da=user.id, **_campi(data))
     except talenti.TalentoNonValido as ex:
         raise _errore(ex) from None
     db.commit()
@@ -142,8 +145,8 @@ def _scheda(db: Session, c: Character, note: list[str]) -> dict:
 
 @router.post("/pg/{char_id}", status_code=201)
 def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master dà un talento del catalogo al personaggio: da adesso i suoi bonus valgono e i suoi tratti ci sono;
-    le dotazioni arrivano una volta."""
+    """Il Master dà un talento del catalogo al personaggio: le concessioni non vincolate gli vengono consegnate, e restano;
+    le vincolate valgono finché lo possiede (D80)."""
     c = _pg(db, char_id)
     extra = {"rarita": data.rarita} if "rarita" in data.model_fields_set else {}
     try:
@@ -166,7 +169,7 @@ def cambia_rarita(char_id: int, talento_id: int, data: RaritaIn, db: Session = D
 
 @router.delete("/pg/{char_id}/{talento_id}")
 def togli(char_id: int, talento_id: int, db: Session = Depends(get_db)):
-    """Toglie il talento: spariscono i suoi bonus e ciò che concedeva come tratto. Le dotazioni restano."""
+    """Toglie il talento: smette di valere ciò che concedeva in modo vincolato. Ciò che aveva consegnato resta (D80)."""
     c = _pg(db, char_id)
     try:
         note = talenti.togli(db, c, talento_id)

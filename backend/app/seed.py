@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, classi, config, dei, modificatori, razze, risorse, rules, sfere, statistiche, status, titoli
+from . import abilita, classi, concessioni, config, dei, modificatori, razze, risorse, rules, sfere, statistiche, status, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -331,18 +331,22 @@ def _character(db: Session, data: dict, owner: User) -> Character:
 
 def _titoli_di_esempio(db: Session, c: Character, scritti: list[dict]) -> None:
     """Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): i titoli scritti sulla scheda di
-    esempio esistono anche nel catalogo, con gli stessi bonus come modificatori `somma`, e il PG li possiede. Così la
-    colonna «Titoli» calcolata (D21) dà gli stessi numeri di prima. La lista scritta resta, dato di prima."""
+    esempio esistono anche nel catalogo, e il PG li possiede. I loro bonus sono una **passiva concessa** dal titolo
+    (D82), con il nome del titolo, che porta gli stessi numeri come modificatori `somma`: la colonna «Titoli»
+    calcolata (D21) dà gli stessi numeri di prima. La concessione è vincolata: il bonus vale finché il PG ha il titolo
+    (D21), come per i titoli della Forgia. La lista scritta resta, dato di prima."""
     for t in scritti:
         righe = [{"bersaglio_tipo": "statistica", "statistica_id": statistiche.per_codice(db, k).voce_id,
                   "tipo": "somma", "valore": float(v)} for k, v in (t.get("bonus") or {}).items()]
         voluti = {(r["statistica_id"], r["valore"]) for r in righe}
         nome = t["name"]
         tit = titoli.per_nome(db, nome)
-        if tit is not None and {(m.statistica_id, m.valore) for m in modificatori.righe_della_voce(db, tit.voce_id)} != voluti:
+        if tit is not None and {(m["statistica_id"], m["valore"]) for x in concessioni.di_fonti(db, [tit.voce_id]).get(tit.voce_id, [])
+                                for m in x["modificatori"]} != voluti:
             nome, tit = f"{nome} ({c.name})", None  # stesso nome, bonus diversi su due schede di esempio
         if tit is None:
-            tit = titoli.crea(db, nome, rarita=rules.rarita_chiave(t.get("rarity")), modificatori=righe)
+            tit = titoli.crea(db, nome, rarita=rules.rarita_chiave(t.get("rarity")),
+                              bonus=[{"vincolata": True, "modificatori": righe}] if righe else None)
         titoli.dai(db, c, tit.voce_id)
 
 

@@ -3,7 +3,7 @@
 **Il catalogo** (Mondo → Catalogo → Classi, solo Master): il Master elenca, crea, modifica, archivia e riporta nel
 catalogo le classi. Una classe ha nome, descrizione, altri nomi, la classe madre (albero), la rarità (una chiave della
 scala chiusa, o vuota), i flag («si sceglie alla creazione», «incantatori»), le righe di modificatore e le
-concessioni. Una specializzazione eredita i tratti della madre. Una modifica vale subito per chi la possiede (D6).
+concessioni. Una specializzazione eredita le concessioni vincolate della madre (D80). Una modifica vale subito per chi la possiede (D6).
 
 **Le classi di un personaggio** (solo Master): dà una classe del catalogo (in fondo all'elenco: diventa la classe
 attuale), corregge il livello a cui è stata ottenuta, la toglie. Per darla si indica l'id oppure, **creandola al
@@ -22,7 +22,6 @@ from sqlalchemy.orm import Session
 
 from .. import classi
 from .. import concessioni as CONC
-from .. import modificatori as MOD
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
@@ -34,7 +33,7 @@ pubblico = APIRouter(prefix="/api/classi", tags=["classi"], dependencies=[Depend
 
 class ClasseIn(BaseModel):
     """Una classe nuova. `parent_id` = la classe di cui è la specializzazione; `rarita` = la chiave di una rarità,
-    vuota = non ancora definita; `flags` fra quelli delle classi; `modificatori` come per gli status; `concessioni` =
+    vuota = non ancora definita; `flags` fra quelli delle classi; `bonus` = [{nome?, vincolata, modificatori}] (D82); `concessioni` =
     [{oggetto_id, modo, parametri}]."""
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
@@ -43,12 +42,13 @@ class ClasseIn(BaseModel):
     rarita: str | None = Field(None, max_length=20)
     flags: list[str] | None = Field(None, max_length=10)
     alias: list[str] | None = Field(None, max_length=20)
-    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class ClasseModifica(ClasseIn):
-    """Cambiano solo i campi presenti nella richiesta. Le righe (modificatori, concessioni) si mandano tutte."""
+    """Cambiano solo i campi presenti nella richiesta. Le concessioni si mandano tutte; i `bonus` si aggiungono."""
     nome: str | None = Field(None, min_length=1, max_length=120)
 
 
@@ -80,8 +80,10 @@ def _campi(data: BaseModel) -> dict:
     campi = {k: getattr(data, k) for k in data.model_fields_set}
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "«nome» non può essere vuoto.")
-    if "modificatori" in campi:
-        campi["modificatori"] = MOD.righe_di(campi["modificatori"]) or []
+    if campi.pop("modificatori", None):
+        raise HTTPException(422, CONC.SENZA_MODIFICATORI)
+    if "bonus" in campi:
+        campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
     return campi
@@ -123,11 +125,12 @@ def crea(data: ClasseIn, user: User = Depends(current_user), db: Session = Depen
 
 
 @router.patch("/{classe_id}")
-def modifica(classe_id: int, data: ClasseModifica, db: Session = Depends(get_db)):
+def modifica(classe_id: int, data: ClasseModifica, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
     """Vale subito per chi la possiede (e per chi possiede una sua specializzazione): i bonus nei numeri, le abilità
     di tratto date o tolte (D6)."""
     try:
-        _, note = classi.modifica(db, classe_id, **_campi(data))
+        _, note = classi.modifica(db, classe_id, creata_da=user.id, **_campi(data))
     except classi.ClasseNonValida as ex:
         raise _errore(ex) from None
     db.commit()
@@ -172,7 +175,7 @@ def _scheda(db: Session, c: Character, note: list[str], **extra) -> dict:
 @router.post("/pg/{char_id}", status_code=201)
 def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà una classe al personaggio: diventa la sua classe attuale. Con `nome` la classe si crea al volo se
-    non c'è (`creata` lo dice). I tratti valgono da subito; le dotazioni arrivano una volta."""
+    non c'è (`creata` lo dice). Le concessioni non vincolate arrivano adesso; le vincolate valgono finché è la classe attuale (D80)."""
     c = _pg(db, char_id)
     try:
         creata = False
@@ -201,7 +204,7 @@ def correggi(char_id: int, classe_id: int, data: LivelloIn, db: Session = Depend
 
 @router.delete("/pg/{char_id}/{classe_id}")
 def togli(char_id: int, classe_id: int, db: Session = Depends(get_db)):
-    """Toglie la classe dall'elenco: spariscono i suoi tratti. Le dotazioni restano."""
+    """Toglie la classe dall'elenco: le concessioni vincolate si ricalcolano. Ciò che aveva consegnato resta (D80)."""
     c = _pg(db, char_id)
     try:
         note = classi.togli(db, c, classe_id)

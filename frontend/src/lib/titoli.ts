@@ -1,22 +1,23 @@
 // Titoli (passo 9): funzioni pure dell'editor delle concessioni (usato anche dai talenti, passo 10) e dei testi da leggere. Nessuna regola di gioco:
 // che cosa un titolo fa ai numeri lo calcola il server. Testate in tests/titoli.test.ts.
-import type { Concedibili, Concessione, ModoConcessione, RigaConcessione, TitoloDef, TitoloPosseduto } from "../api/titoli.ts";
+import type { Modificatore, RigaMod } from "../api/modificatori.ts";
+import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, TitoloPosseduto } from "../api/titoli.ts";
 
 /** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità) o "s:<id>" (uno status); i numeri sono testo. */
 export interface BozzaConc {
-  id: number | null; oggetto: string; modo: ModoConcessione; grado: string; stack: string; valore: string; durata: string;
+  id: number | null; oggetto: string; vincolata: boolean; grado: string; stack: string; valore: string; durata: string;
 }
 
 const testoNum = (n: number | undefined | null) => (n == null ? "" : String(n).replace(".", ","));
 
 export function bozzaConcDa(c: Concessione): BozzaConc {
   const p = c.parametri ?? {};
-  return { id: c.id, oggetto: `${c.oggetto_tipo === "status" ? "s" : "a"}:${c.oggetto_id}`, modo: c.modo,
+  return { id: c.id, oggetto: `${c.oggetto_tipo === "status" ? "s" : "a"}:${c.oggetto_id}`, vincolata: c.vincolata,
            grado: testoNum(p.grado), stack: testoNum(p.stack), valore: testoNum(p.valore), durata: testoNum(p.durata_s) };
 }
 
 export function bozzaConcVuota(): BozzaConc {
-  return { id: null, oggetto: "", modo: "tratto", grado: "", stack: "", valore: "", durata: "" };
+  return { id: null, oggetto: "", vincolata: false, grado: "", stack: "", valore: "", durata: "" };  // predefinito: non vincolata (D80)
 }
 
 /** Il tipo e l'id dell'oggetto scelto; null se non è stato scelto. */
@@ -48,7 +49,7 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
       const s = num(b.stack), v = num(b.valore), d = num(b.durata);
       if (s != null && (!Number.isInteger(s) || s < 1 || s > 99)) return `${n}: gli stack sono un intero da 1 a 99, oppure vuoti (1).`;
       if (v != null && Number.isNaN(v)) return `${n}: l'intensità è un numero.`;
-      if (d != null && b.modo === "tratto") return `${n}: uno status posseduto come tratto non ha durata: resta finché si possiede ciò che lo concede.`;
+      if (d != null && b.vincolata) return `${n}: uno status vincolato non ha durata: resta finché si ha ciò che lo concede.`;
       if (d != null && (!Number.isInteger(d) || d < 1)) return `${n}: la durata è un numero intero di secondi, oppure vuota.`;
     }
   }
@@ -63,9 +64,26 @@ export function righeConcDa(righe: BozzaConc[]): RigaConcessione[] {
     const p: Record<string, number> = {};
     const put = (k: string, s: string) => { const v = num(s); if (v != null && !Number.isNaN(v)) p[k] = v; };
     if (o.tipo === "abilita") put("grado", b.grado);
-    else { put("stack", b.stack); put("valore", b.valore); if (b.modo === "dotazione") put("durata_s", b.durata); }
-    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, modo: b.modo, parametri: Object.keys(p).length ? p : null }];
+    else { put("stack", b.stack); put("valore", b.valore); if (!b.vincolata) put("durata_s", b.durata); }
+    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: b.vincolata, parametri: Object.keys(p).length ? p : null }];
   });
+}
+
+/** I bonus che una fonte dà ai numeri: le righe delle passive che concede (D82). */
+export function bonusDi(concessioni: Concessione[]): Modificatore[] {
+  return concessioni.flatMap((c) => c.modificatori ?? []);
+}
+
+/** Lo stesso, da leggere: «Amici dei Draghi: STR +5 · DEX +3». Dice il nome della passiva, com'è nella spiegazione dei numeri. */
+export function bonusTesti(concessioni: Concessione[]): string[] {
+  return concessioni.filter((c) => (c.modificatori ?? []).length > 0)
+    .map((c) => `${c.oggetto ?? "passiva"}: ${c.modificatori.map((m) => m.testo).join(" · ")}${c.vincolata ? "" : " (resta)"}`);
+}
+
+/** Il bonus scritto nell'editor di una fonte, come si manda: nessuna riga = nessun bonus. */
+export function bonusDa(righe: RigaMod[], nome: string, vincolata: boolean): BonusCorpo[] {
+  if (!righe.length) return [];
+  return [{ ...(nome.trim() ? { nome: nome.trim() } : {}), vincolata, modificatori: righe }];
 }
 
 /** Il dettaglio di un titolo, da leggere passandoci sopra. */
@@ -74,7 +92,7 @@ export function dettaglioTitolo(t: TitoloDef | TitoloPosseduto): string {
     `${t.nome}${"archiviata" in t ? (t.archiviata ? " (archiviato)" : "") : t.archiviato ? " (archiviato)" : ""}`,
     t.descrizione,
     `Rarità: ${t.rarita_nome || "non definita"}${t.unico ? " · unico: un solo possessore" : ""}`,
-    t.modificatori.length ? `Ai numeri: ${t.modificatori.map((m) => m.testo).join(" · ")}` : "",
+    bonusDi(t.concessioni).length ? `Ai numeri: ${bonusTesti(t.concessioni).join(" · ")}` : "",
     t.concessioni.length ? `Concede: ${t.concessioni.map((c) => c.testo).join(" · ")}` : "",
     "possessori" in t && t.possessori.length ? `Lo possiede: ${t.possessori.map((p) => p.nome).join(", ")}` : "",
   ];

@@ -6,8 +6,8 @@ import { contenutoVoceFinale, dettaglioClasse, ereditatiTesto, erroreModuloVoce,
 
 const k = (id: number, nome: string, parent_id: number | null = null, extra: Partial<ClasseDef> = {}): ClasseDef => ({
   id, nome, descrizione: "", parent_id, madre: null, rarita: null, rarita_nome: "", flags: [], alias: [], stato: "definita",
-  abbozzo: false, archiviata: false, equip_iniziale: [], modificatori: [], concessioni: [],
-  ereditati: { flags: [], modificatori: [], concessioni: [] }, possessori: [], ...extra,
+  abbozzo: false, archiviata: false, equip_iniziale: [], concessioni: [],
+  ereditati: { flags: [], concessioni: [] }, possessori: [], ...extra,
 });
 const LISTA = [k(1, "Guerriero"), k(2, "Berserker", 1), k(3, "Furioso", 2), k(4, "Mago"), k(5, "Vecchia", null, { archiviata: true })];
 
@@ -28,7 +28,7 @@ test("un testo scritto è una voce che c'è già (anche con un altro nome) oppur
 
 test("il dettaglio di una classe dice la madre, i flag e ciò che eredita", () => {
   const c = k(2, "Berserker", 1, { madre: "Guerriero", flags: ["scelta_creazione"], abbozzo: true,
-    ereditati: { flags: ["incantatore"], modificatori: [], concessioni: [] } });
+    ereditati: { flags: ["incantatore"], concessioni: [] } });
   const nomi = { scelta_creazione: "Si può scegliere creando un personaggio", incantatore: "Classe di incantatori" };
   const t = dettaglioClasse(c, nomi);
   assert.match(t, /abbozzo/);

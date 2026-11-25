@@ -1,5 +1,7 @@
 # Passo 11 — Classi e razze
 
+> **Cambiato dopo D61–D82.** «Tratto» e «dotazione» sono ora un solo campo, «vincolata»; titoli, talenti, classi e razze non hanno più modificatori diretti (un bonus è una passiva concessa); per le classi le concessioni vincolate valgono solo per la classe attuale; un talento non si possiede sotto la rarità della sua definizione. Vedi [D80_D82.md](D80_D82.md).
+
 Applica [DECISIONI.md](DECISIONI.md) D6, D13, D18, D59 e [SCHEMA.md](SCHEMA.md) §3.7, §3.7b, §3.8, §4.5b, §4.8, §8b. Le scelte di costruzione sono le righe 900–926 di «Scelte tecniche». È costruito sopra il passo 9 (revisione `0018`), in parallelo al passo 10.
 
 ## Cosa è stato migrato

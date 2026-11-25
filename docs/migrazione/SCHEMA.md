@@ -198,40 +198,42 @@ Passo 6c-3:
 
 ### 3.7 `talento`, `classe`, `razza`, `titolo`  (PK `voce_id`)
 - **`talento`** (D18): `rarita NULL`. Gli effetti restano testo descrittivo (`voce.descrizione`). Nel contratto, non ora: cosa concede a ogni rarità.
-- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`. Albero come skill e status; la specializzazione eredita i tratti della madre.
+- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`. Albero come skill e status; la specializzazione eredita i flag e le concessioni **vincolate** della madre (D80).
 - **`razza`**: nessuna colonna oltre a `voce`.
 - **`titolo`**: `rarita`, `unico BOOL`.
-- I tratti di tutte e quattro sono flag, modificatori (§3.8) e concessioni (§3.7b).
+- Ciò che danno tutte e quattro sono flag e concessioni (§3.7b). **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte.
 
 **Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
 
 **Com'è stato fatto (passo 10).**
 - `talento` (`rarita` chiave o NULL), `pg_talento` e `roll_talento` (il talento allegato a un tiro, per id), revisione `0019`. Una sola funzione per tabella: `app/talenti.py`.
 - Il catalogo nasce **vuoto**; i talenti scritti sulle schede non si convertono (D18, D59).
-- Un talento possiede gli stessi due meccanismi di un titolo, facoltativi: righe di `modificatore` e di `concessione` (scelta tecnica 802). Senza righe è una descrizione.
+- Un talento ha lo stesso meccanismo di un titolo, facoltativo: le righe di `concessione` (scelta tecnica 802; dopo D82 i suoi bonus sono passive concesse). Senza righe è una descrizione.
 - Dettagli in [PASSO10.md](PASSO10.md).
 
 **Com'è stato fatto (passo 11).**
 - `classe` (`parent_id`, `rarita` chiave o NULL, e in più `equip_iniziale` JSON: scelta 907), `razza`, `pg_classe` con `UNIQUE(pg_id, classe_id)`, revisione `0020`.
 - Una sola funzione per tabella: `app/classi.py` (classe, pg_classe), `app/razze.py` (razza, `characters.razza_id`, `npcs.razza_id`).
 - Flag delle classi: `scelta_creazione`, `incantatore` (si aggiungono ai nomi dei flag della §11).
-- Una specializzazione eredita flag, modificatori e concessioni di tratto della madre; contano tutte le classi acquisite.
+- Una specializzazione eredita i flag e le concessioni vincolate della madre. Le concessioni vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita restano (D79, D80).
 - Richiesta `voce_catalogo`: `app/richieste_catalogo.py`.
 - Dettagli in [PASSO11.md](PASSO11.md).
 
-### 3.7b `concessione` (D18)
-Un unico meccanismo per "una fonte concede un'entità": titoli oggi, talenti, classi e razze poi.
+**Dopo D76, D80, D82** (revisione `0021`): dettagli in [D80_D82.md](D80_D82.md).
+
+### 3.7b `concessione` (D18, D80, D82)
+Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi e razze. È **tutto** ciò che una fonte dà.
 
 | Colonna | Note |
 |---|---|
 | id | |
 | fonte_id | FK voce: chi concede (titolo, talento, classe, razza) |
 | oggetto_id | FK voce: cosa concede (abilità, status, titolo…). Il tipo di entità è `voce.tipo` dell'oggetto. |
-| modo | `tratto` (vale finché si possiede la fonte, calcolato in lettura) o `dotazione` (ricevuta una volta all'acquisizione) |
+| vincolata | BOOL, predefinito falso (D80, scelta 1000). Vero: vale solo finché il personaggio ha la fonte, calcolato in lettura. Falso: consegnata quando riceve la fonte, e da lì è sua. Sostituisce `modo` (`tratto` / `dotazione`). |
 | parametri | JSON NULL validato: per esempio il grado di partenza di un'abilità ("Schermidore": Spada al grado 3) |
 | rarita | NULL: nel contratto, per le concessioni di un talento a una certa rarità; non usata ora |
 
-"Re dei Giochi" concede in modo `tratto` la passiva "Re dei Giochi" e l'attiva "All In".
+"Re dei Giochi" concede, vincolate, la passiva "Re dei Giochi" e l'attiva "All In".
 
 **Com'è stato fatto (passo 9).**
 - `titolo` (`rarita` chiave o NULL, `unico`), `concessione`, `pg_titolo` (con `unico_blocco`) e `roll_titolo` (il titolo allegato a un tiro, per id), revisione `0018`.
@@ -240,26 +242,35 @@ Un unico meccanismo per "una fonte concede un'entità": titoli oggi, talenti, cl
 - `parametri`: grado di partenza per un'abilità; stack, intensità e (solo in dotazione) durata per uno status. `rarita` resta sempre NULL.
 - Dettagli in [PASSO9.md](PASSO9.md).
 
+**Com'è adesso (D80, D82; revisione `0021`).**
+- `vincolata` al posto di `modo`. Le concessioni che esistevano sono diventate non vincolate, tranne le abilità di «Re dei Giochi».
+- Uno **status** vincolato si calcola in lettura, senza righe e senza durata; non vincolato si applica una volta, con la durata scritta (vuota = perenne).
+- Un'**abilità** vincolata ha un'istanza `pg_abilita` con `concessione_id`, creata e tolta solo da `concessioni.allinea`; una consegnata è un'istanza del personaggio, senza `concessione_id`.
+- **Classi**: le vincolate valgono per chi ha come classe attuale quella classe o una sua specializzazione. Lasciato l'albero smettono di valere, senza cancellarsi.
+- Una concessione non vincolata aggiunta dopo viene consegnata a chi detiene la fonte; tolta, ciò che è stato consegnato resta.
+- Da dove viene un'abilità si calcola in lettura (`concessioni.provenienza`): nessun'altra colonna.
+- Dettagli in [D80_D82.md](D80_D82.md).
+
 ### 3.8 `modificatore`
 Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3).
 
 | Colonna | Note |
 |---|---|
 | id | |
-| voce_id | FK voce NULL: chi lo concede (titolo, razza, classe, talento, abilità passiva, status) |
+| voce_id | FK voce NULL: chi lo porta. Solo ciò che agisce: un'abilità passiva o uno status (D82). Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio. |
 | particolarita_id | FK particolarita NULL: la specializzazione personale che lo concede (D33). CHECK: esattamente uno fra `voce_id` e `particolarita_id`. |
 | bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27) |
 | abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. |
 | statistica_id | FK statistica NULL |
 | risorsa_id | FK risorsa NULL |
 | derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
-| parametro | TEXT NULL: il parametro della formula (`divisore`). NULL = il valore finale. |
+| parametro | TEXT NULL: il parametro della formula (`divisore`, e per critico e blocco `tetto`: D69). NULL = il valore finale. |
 | tipo | `imposta`, `somma` (bonus fisso, D25) o `aumenta` (percentuale, D17) |
 | fonte | `passiva` o `attiva` (D17) |
 | valore | REAL |
 
 **Da dove la funzione unica raccoglie i modificatori di un portatore** (D17, D33):
-- dalle voci che possiede come tratto: titoli, razza, classi, talenti, e le abilità che questi concedono (`concessione` in modo `tratto`). Fonte `passiva`;
+- dalle **abilità passive che conosce**, fra cui quelle che titoli, razza, classi e talenti gli concedono (è il solo modo in cui una fonte cambia i numeri: D82). Fonte `passiva`;
 - dalle **specializzazioni delle sue istanze** (`particolarita` → `modificatore.particolarita_id`). Fonte `passiva`;
 - dagli status che ha addosso (`status_istanza` → `status` → `modificatore.voce_id`). Fonte `attiva`.
 
@@ -271,7 +282,9 @@ Il momento di attivazione di un modificatore `attivo` è quello dell'istanza che
 3. `+` la somma di tutti i bonus fissi `somma` (D25);
 4. `×` (1 + la somma di tutte le percentuali `aumenta`), applicata una volta.
 
-`explain` elenca applicati e scartati con il motivo.
+`explain` elenca applicati e scartati con il motivo. Di una passiva concessa dice anche la fonte che la concede.
+
+**Il tetto (D69).** Critico e blocco hanno un quinto passo: il valore non supera il parametro `tetto` (75). Il tetto si calcola con la stessa funzione, e lo cambia solo un modificatore che viene da un talento, cioè da una passiva concessa da un talento posseduto. Le altre derivate non hanno un tetto.
 
 Un vincolo CHECK richiede esattamente un bersaglio coerente con `bersaglio_tipo`.
 
@@ -285,10 +298,10 @@ Le derivate Python dichiarano i propri parametri con il valore predefinito. Per 
 - `particolarita_id` ha `ON DELETE CASCADE`: tolta la specializzazione, le sue righe spariscono.
 - Le derivate e i loro parametri sono `rules.DERIVATE`. Oggi hanno un parametro (`divisore`) Bonus Fortuna, Evasione, Bonus EXP, Res. veleni e Res. elementi.
 - Lo status «Modifica» (flag `stat_mod`) porta bersaglio e valore sull'istanza (`status_istanza.statistica_id` o `chiave`, e `valore`): entra nel calcolo come `aumenta` attivo senza una riga propria (scelta 614).
-- Le voci possedute come tratto si agganciano con `modificatori.registra_tratti` (passi 9–11): i titoli dal passo 9, i talenti dal passo 10.
+- ~~Le voci possedute come tratto si agganciano con `modificatori.registra_tratti`~~: tolto con D82. I bonus di una fonte entrano dalle passive che concede.
 - Dettagli in [PASSO8.md](PASSO8.md).
 
-I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9: i titoli posseduti si agganciano con `registra_tratti`, e anche una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709). I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
+I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9, e cambiato con D82: una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709), e i bonus di un titolo sono passive che il titolo concede; la colonna «Titoli» somma i bonus fissi delle passive concesse dai titoli posseduti. I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
 
 ---
 
@@ -361,7 +374,7 @@ Fatto al passo 9, con in più un vincolo CHECK (`unico_blocco` è NULL oppure ug
 - **`pg_talento`**: `(id, portatore, talento_id FK talento, rarita, acquisito_at)`, `UNIQUE(portatore, talento_id)`. `rarita` è quella a cui il personaggio lo possiede, già pronta per l'evoluzione futura.
 - **`pg_classe`**: `(id, pg_id FK, classe_id FK classe, livello_ottenuta INTEGER, acquisita_at)`. È l'elenco delle classi acquisite; la classe attuale è l'ultima. Sostituisce la stringa `characters.classe`.
 
-Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHECK «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, talento_id)` e `UNIQUE(npc_id, talento_id)`, `rarita` chiave o NULL (CHECK). La rarità parte da quella della definizione (scelta tecnica 804).
+Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHECK «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, talento_id)` e `UNIQUE(npc_id, talento_id)`, `rarita` chiave o NULL (CHECK). La rarità parte da quella della definizione (scelta tecnica 804). **D76**: quella della definizione è la minima; la rarità posseduta non è mai vuota né sotto (scelta 1013).
 
 ### 4.6 `status_istanza` (D4)
 | Colonna | Note |
@@ -622,7 +635,7 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | `autore_tipo`, forme di `esito`, stati | giocatore/master/sistema/modello; accettata/accettata_modificata/rifiutata; stati di oggi | Contratto delle richieste (D13, D16, D24). |
 | `modificatore.tipo`, `fonte`, `bersaglio_tipo` | imposta/somma/aumenta; passiva/attiva; statistica/derivata/risorsa_max/potenza | Ordine di calcolo di D17 e D25. |
 | Derivate e parametri dei modificatori | le derivate Python (`carico`, `evasione`, `bonusFortuna`…) e i parametri che la loro formula dichiara (`divisore`) | Sono formule scritte nel programma (D6): un modificatore le indica per chiave. L'elenco è `rules.DERIVATE`. |
-| `concessione.modo` | tratto, dotazione | Retroattività di D6. |
+| ~~`concessione.modo`~~ | ~~tratto, dotazione~~ | Tolto con D80: c'è `concessione.vincolata`, vero o falso. |
 | `particolarita.tipo` | variante, specializzazione | Invarianti di D1, ridotti in D32. |
 | `status.polarita` | buono, cattivo | Il motore la usa per dissolvi, ruba buff e cure. Resta un campo proprio (scelta tecnica 12). |
 | Durata del turno | 6 secondi | Costante unica di D15. |
@@ -880,3 +893,21 @@ Dettagli in [PASSO11.md](PASSO11.md).
 910. **I giocatori propongono classe e razza dalla scheda.** La proposta arriva fra le Richieste: accetti, accetti collegandola a una voce che c'è già, o rifiuti. (D6, D13)
 911. **La razza di un PNG si sceglie dal catalogo**, dall'archivio dei PNG. Quella scritta prima resta in grigio.
 912. **Una classe o una razza create con la Forgia finiscono nel loro catalogo.** Due classi, o due razze, non possono avere lo stesso nome.
+
+
+### Concessioni vincolate, bonus come passive, tetto, rarità dei talenti (D69, D76, D80, D82)
+Dettagli in [D80_D82.md](D80_D82.md).
+
+1000. **«Tratto» e «dotazione» non ci sono più.** Ogni cosa che un titolo, un talento, una classe o una razza concede ha una casella sola: **vincolata**. Se non la segni, il personaggio la riceve e resta sua. (D80)
+1001. **Una classe, una razza, un titolo, un talento non hanno più «Cosa cambia ai numeri».** Al suo posto c'è «Aggiungi un bonus ai numeri»: scrivi «+5 Forza», salvi, e nasce un'abilità passiva che il titolo concede. La trovi fra le concessioni e in Mondo → Abilità, dove ne cambi i numeri. (D82)
+1002. **Ogni bonus ha un nome.** Nella spiegazione di un numero leggi la passiva e chi la concede: «Tempra (classe Combattente) +10». Le passive compaiono fra le abilità del personaggio. (D82)
+1003. **Un bonus non vincolato resta anche se togli la fonte.** Togli un titolo: i suoi bonus vincolati spariscono, quelli non vincolati restano nel totale (non più nella colonna «Titoli»). (D80)
+1004. **I titoli e le razze che salvi dalla Forgia hanno i bonus vincolati**: se togli il titolo, o lo fai evolvere, i bonus di prima vanno via. (scelta 1009)
+1005. **Chi cambia classe perde ciò che la classe di prima concedeva in modo vincolato**, e lo ritrova se ci torna. Ciò che aveva ricevuto resta. Una specializzazione tiene il vincolato della madre. (D79, D80)
+1006. **Chi riceve una specializzazione senza la classe madre non riceve ciò che la madre consegna.** (D80)
+1007. **Aggiungere a una fonte una concessione non vincolata la consegna subito a chi la fonte la ha già.** Prima una dotazione aggiunta dopo non arrivava. (scelta 1000)
+1008. **Uno status concesso in modo non vincolato dura quanto scrivi; vuoto = perenne.** Prima, vuoto voleva dire la durata suggerita dello status. (scelta 1006)
+1009. **Critico e blocco mostrano il loro tetto**: quanto vale, se ha tagliato il valore, e quale talento lo ha cambiato. Solo un talento lo cambia. (D69)
+1010. **In uno scontro uno status non porta più critico o blocco oltre il tetto.** Prima, se arrivava durante lo scontro, lo superava. (D69)
+1011. **Un talento si dà alla sua rarità, o più in alto.** Più in basso è rifiutato; se il talento non ha ancora una rarità, la scegli quando lo dai. (D76)
+1012. **Se alzi la rarità di un talento, chi lo aveva più in basso sale con lui.** (scelta 1013)

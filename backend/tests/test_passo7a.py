@@ -537,3 +537,7 @@ def test_revision_on_an_empty_db(tmp_path):
     assert verifica(eng) == []
     eng.dispose()
     assert CategoriaSkill.__tablename__ == "categoria_skill"
+
+
+# I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
+pytestmark = pytest.mark.usefixtures("senza_esempi")

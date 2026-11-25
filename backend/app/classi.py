@@ -5,14 +5,18 @@
 - **La classe del catalogo** (`classe`): voce (nome, descrizione, altri nomi), `parent_id` (la classe di cui è la
   specializzazione: un albero, come skill e status), `rarita` (chiave del vocabolario chiuso; vuota = non ancora
   definita) ed `equip_iniziale` (gli oggetti con cui parte chi la sceglie alla creazione: JSON finché gli oggetti
-  non sono entità). Ciò che fa sono i suoi **tratti**:
+  non sono entità). Ciò che fa:
   - i flag (`voce_flag`): `scelta_creazione` (si può scegliere creando un personaggio) e `incantatore`;
-  - le righe di `modificatore` (app/modificatori.py), fonte `passiva`;
-  - le righe di `concessione` (app/concessioni.py): abilità e status, come tratto o come dotazione.
-  **Una specializzazione eredita i tratti della madre** (D18): chi ha «Berserker» ha anche flag, modificatori e
-  tratti di «Guerriero», una volta sola.
+  - le righe di `concessione` (app/concessioni.py): abilità e status, **vincolate** o no (D80). Un bonus è una
+    passiva concessa: una classe non ha modificatori suoi (D82).
 - **Le classi di un personaggio** (`pg_classe`): l'elenco di quelle che ha acquisito, ognuna con il livello a cui
   l'ha ottenuta; **la classe attuale è l'ultima**. `dai` e `togli` sono le due sole scritture.
+- **Che cosa dà una classe (D79, D80).** Acquisendola si riceve solo ciò che **quella** classe concede:
+  - le sue concessioni **non vincolate** vengono consegnate, e restano per sempre (anche cambiando classe);
+  - le sue concessioni **vincolate**, e quelle vincolate delle sue madri (una specializzazione le eredita: «un
+    Berserker è ancora un Guerriero»), valgono finché la classe **attuale** è lei o una sua specializzazione.
+    Passando a un altro albero smettono di valere, senza cancellarsi: tornano se il personaggio torna.
+  - le concessioni non vincolate della madre **non** si ereditano: chi salta la madre non le riceve.
 - **Il testo scritto prima** (`characters.classe`) non si converte (D59): resta leggibile, non si modifica più e
   nessuna regola lo legge.
 
@@ -32,7 +36,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni, rules
-from . import modificatori as MOD
 from .models import Character, Classe, PgClasse, Voce, VoceFlag
 
 _MANCA = object()  # in `modifica`: campo non indicato
@@ -152,14 +155,15 @@ def _possessori(db: Session) -> dict[int, list[dict]]:
 
 def definizioni(db: Session) -> list[dict]:
     """Le classi del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, parent_id, madre
-    (nome), rarita (chiave), rarita_nome, flags, alias, stato, abbozzo, archiviata, equip_iniziale, modificatori,
-    concessioni, ereditati {flags, modificatori, concessioni} (ciò che viene dalle madri), possessori [{id, nome}]}]."""
+    (nome), rarita (chiave), rarita_nome, flags, alias, stato, abbozzo, archiviata, equip_iniziale, concessioni,
+    ereditati {flags, concessioni} (ciò che viene dalle madri: i flag e le sole concessioni **vincolate**, D80),
+    possessori [{id, nome}]}]."""
     tutte = sorted(db.scalars(select(Classe)), key=lambda k: k.voce.nome_norm)
     per_id_ = {k.voce_id: k for k in tutte}
     ids = list(per_id_)
     g = {k.voce_id: k.parent_id for k in tutte}
     alias, flags = catalogo.alias_di(db, ids), catalogo.flag_di(db, ids)
-    mods, conc, chi = MOD.di_voci(db, ids), concessioni.di_fonti(db, ids), _possessori(db)
+    conc, chi = concessioni.di_fonti(db, ids), _possessori(db)
     out = []
     for k in tutte:
         madri = antenate(db, k.voce_id, g)[1:]
@@ -170,34 +174,32 @@ def definizioni(db: Session) -> list[dict]:
             "flags": [f for f in flags.get(k.voce_id, []) if f in FLAG], "alias": alias.get(k.voce_id, []),
             "stato": k.voce.stato, "abbozzo": k.voce.stato == "abbozzo", "archiviata": k.voce.stato == "archiviata",
             "equip_iniziale": k.equip_iniziale or [],
-            "modificatori": mods.get(k.voce_id, []), "concessioni": conc.get(k.voce_id, []),
+            "concessioni": conc.get(k.voce_id, []),
             "ereditati": {"flags": sorted({f for m in madri for f in flags.get(m, []) if f in FLAG}),
-                          "modificatori": [r for m in madri for r in mods.get(m, [])],
-                          "concessioni": [r for m in madri for r in conc.get(m, [])]},
+                          "concessioni": [r for m in madri for r in conc.get(m, []) if r["vincolata"]]},
             "possessori": chi.get(k.voce_id, [])})
     return out
 
 
-def _tratti(db: Session, k: Classe, flags, modificatori, concessioni_) -> list[str]:
+def _tratti(db: Session, k: Classe, flags, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
+    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
+    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
     if flags is not _MANCA:
         _voce(catalogo.imposta_flags, db, k.voce, flags or [], FLAG)
-    if modificatori is not _MANCA:
-        try:
-            MOD.imposta_di_voce(db, k.voce, modificatori or [])
-        except MOD.ModificatoreNonValido as e:
-            raise ClasseNonValida(str(e)) from None
-    if concessioni_ is not _MANCA:
-        try:
-            note = concessioni.imposta(db, k.voce, concessioni_ or [])
-        except concessioni.ConcessioneNonValida as e:
-            raise ClasseNonValida(str(e)) from None
+    try:
+        if concessioni_ is not _MANCA:
+            note += concessioni.imposta(db, k.voce, concessioni_ or [], applicata_da=creata_da)
+        if bonus is not _MANCA and bonus:
+            note += concessioni.aggiungi_bonus(db, k.voce, bonus, creata_da=creata_da)
+    except concessioni.ConcessioneNonValida as e:
+        raise ClasseNonValida(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: int | None = None,
          rarita: str | None = None, flags: Any = _MANCA, alias: Iterable[str] = (), equip_iniziale: Any = None,
-         modificatori: Any = _MANCA, concessioni: Any = _MANCA, creata_da: int | None = None,
+         concessioni: Any = _MANCA, bonus: Any = _MANCA, creata_da: int | None = None,
          stato: str = "definita") -> Classe:
     """Nuova classe del catalogo (voce + classe). Bastano id e nome (D6): il resto può arrivare dopo."""
     rarita, madre, equip = _rarita(rarita), _madre(db, None, parent_id), _equip(equip_iniziale)
@@ -207,7 +209,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: i
     db.add(k)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, k, flags, modificatori, concessioni)
+    _tratti(db, k, flags, concessioni, bonus, creata_da)
     return k
 
 
@@ -221,7 +223,8 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tup
 
 
 def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, parent_id=_MANCA, rarita=_MANCA,
-             flags: Any = _MANCA, alias=_MANCA, modificatori: Any = _MANCA, concessioni: Any = _MANCA) -> tuple[Classe, list[str]]:
+             flags: Any = _MANCA, alias=_MANCA, concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             creata_da: int | None = None) -> tuple[Classe, list[str]]:
     """Cambia una classe: chi la possiede la indica per id e la segue subito (D6). Cambiano solo i campi indicati.
     Cambiare la madre sposta la classe (e le sue specializzazioni) sotto un'altra: i tratti ereditati cambiano per
     chi la possiede. Ritorna la classe e le note per il Master."""
@@ -240,9 +243,9 @@ def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, pa
         db.flush()
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, k.voce, alias or ())
-    note = _tratti(db, k, flags, modificatori, concessioni)
-    if spostata:  # i tratti ereditati sono cambiati per chi ha la classe o una sua specializzazione
-        for c in _chi_possiede(db, k.voce_id):
+    note = _tratti(db, k, flags, concessioni, bonus, creata_da)
+    if spostata:  # le concessioni vincolate ereditate cambiano per chi ha come attuale la classe o una sua specializzazione
+        for c in _vincolati(db, k.voce_id):
             note += _allinea(db, c)
     catalogo.definisci(db, k.voce)
     db.flush()
@@ -254,7 +257,7 @@ def _allinea(db: Session, c: Character) -> list[str]:
 
 
 def archivia(db: Session, classe_id: int, archiviata: bool = True) -> Classe:
-    """Una classe archiviata non si propone più; chi la possiede la conserva, con i suoi tratti."""
+    """Una classe archiviata non si propone più; chi la possiede la conserva, con ciò che concede."""
     k = _esiste(db, classe_id)
     catalogo.imposta_stato(db, k.voce, archiviata)
     return k
@@ -354,14 +357,17 @@ def nomi_attuali(db: Session) -> dict[int, str]:
 def di(db: Session, c: Character) -> list[dict]:
     """Le classi che il personaggio ha acquisito, dalla prima, come le mostra la scheda: [{id (dell'acquisizione),
     classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at,
-    attuale, flags (con quelli ereditati), modificatori, concessioni (con quelli ereditati)}]."""
+    attuale, flags (con quelli ereditati), concessioni}]. Le concessioni sono le sue e le **vincolate** delle sue
+    madri (`ereditata`); ognuna dice se **vale adesso** (`vale`): una non vincolata sempre, perché è stata
+    consegnata; una vincolata solo se la classe attuale è quella che la concede o una sua specializzazione (D80)."""
     righe = _righe(db, c.id) if c.id is not None else []
     if not righe:
         return []
     g = _genitori(db)
     catene = {r.classe_id: antenate(db, r.classe_id, g) for r in righe}
     ids = {a for cat in catene.values() for a in cat}
-    flags, mods, conc = catalogo.flag_di(db, ids), MOD.di_voci(db, ids), concessioni.di_fonti(db, ids)
+    flags, conc = catalogo.flag_di(db, ids), concessioni.di_fonti(db, ids)
+    attuali = set(catene[righe[-1].classe_id])  # la classe attuale e le sue madri: le sole che vincolano
     out = []
     for r in righe:
         k = db.get(Classe, r.classe_id)
@@ -373,8 +379,8 @@ def di(db: Session, c: Character) -> list[dict]:
                     "archiviata": k.voce.stato == "archiviata", "livello_ottenuta": r.livello_ottenuta,
                     "acquisita_at": r.acquisita_at, "attuale": r is righe[-1],
                     "flags": sorted({f for a in cat for f in flags.get(a, []) if f in FLAG}),
-                    "modificatori": [x for a in cat for x in mods.get(a, [])],
-                    "concessioni": [x for a in cat for x in conc.get(a, [])]})
+                    "concessioni": [{**x, "ereditata": a != k.voce_id, "vale": not x["vincolata"] or a in attuali}
+                                    for a in cat for x in conc.get(a, []) if a == k.voce_id or x["vincolata"]]})
     return out
 
 
@@ -387,9 +393,9 @@ def pg_ha_flag(db: Session, c: Character, flag: str) -> bool:
 def dai(db: Session, c: Character, classe_id: int, *, livello: int | None = None,
         applicata_da: int | None = None) -> tuple[PgClasse, list[str]]:
     """**Dà** al personaggio una classe del catalogo: si aggiunge in fondo all'elenco e diventa la sua classe attuale.
-    `livello` = il livello a cui l'ha ottenuta (senza: quello che ha adesso). Da questo momento i suoi tratti (e
-    quelli delle sue madri) valgono; le dotazioni della classe arrivano adesso, una volta (D6).
-    Ritorna l'acquisizione e le note."""
+    `livello` = il livello a cui l'ha ottenuta (senza: quello che ha adesso). Le concessioni non vincolate **di
+    questa classe** gli vengono consegnate adesso; da questo momento valgono le vincolate sue e delle sue madri, e
+    smettono di valere quelle vincolate dell'albero che ha lasciato (D80). Ritorna l'acquisizione e le note."""
     k = _esiste(db, classe_id)
     if k.voce.stato == "archiviata":
         raise ClasseNonValida(f"«{k.voce.nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
@@ -422,8 +428,8 @@ def imposta_livello(db: Session, c: Character, classe_id: int, livello: int) -> 
 
 
 def togli(db: Session, c: Character, classe_id: int) -> list[str]:
-    """**Toglie** la classe dall'elenco del personaggio (una correzione del Master): spariscono i tratti che aveva
-    solo grazie a lei. Ciò che aveva ricevuto come dotazione resta."""
+    """**Toglie** la classe dall'elenco del personaggio (una correzione del Master): l'attuale torna la precedente, e
+    le concessioni vincolate si ricalcolano. Ciò che gli era stato consegnato resta."""
     r = possiede(db, c, classe_id)
     if r is None:
         raise ClasseNonValida(f"{c.name} non ha questa classe.")
@@ -432,37 +438,51 @@ def togli(db: Session, c: Character, classe_id: int) -> list[str]:
     return concessioni.persa(db, c)
 
 
-def _possedute(db: Session, p: Any) -> list[dict]:
-    """Le classi che un portatore possiede **e le loro madri**, come fonti di tratti (una specializzazione eredita i
-    tratti della madre): [{voce_id, tipo, nome, acquisito_at}], ognuna una volta sola. Solo un PG ha classi."""
-    if not isinstance(p, Character) or p.id is None:
-        return []
-    righe = db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at).where(PgClasse.pg_id == p.id)
-                       .order_by(PgClasse.id)).all()
-    if not righe:
-        return []
-    g = _genitori(db)
-    quando: dict[int, str] = {}
-    for kid, at in righe:
-        for a in antenate(db, kid, g):
-            quando.setdefault(a, at)
-    nomi_ = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(quando))).all())
+def _fonti(db: Session, quando: dict[int, str]) -> list[dict]:
+    nomi_ = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(quando))).all()) if quando else {}
     return [{"voce_id": vid, "tipo": "classe", "nome": nomi_.get(vid, ""), "acquisito_at": at} for vid, at in quando.items()]
 
 
-def _chi_possiede(db: Session, classe_id: int) -> list[Character]:
-    """Chi ha quella classe o una sua specializzazione: i suoi tratti valgono per tutti loro."""
-    ids = discendenti(db, classe_id)
+def _detenute(db: Session, p: Any) -> list[dict]:
+    """Le classi che un portatore ha **acquisito** (D79), come fonti: [{voce_id, tipo, nome, acquisito_at}]. Senza
+    le madri: una classe consegna solo ciò che lei concede (D80). Solo un PG ha classi."""
+    if not isinstance(p, Character) or p.id is None:
+        return []
+    return _fonti(db, dict(db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at).where(PgClasse.pg_id == p.id)
+                                      .order_by(PgClasse.id)).all()))
+
+
+def _vincolanti(db: Session, p: Any) -> list[dict]:
+    """Le classi le cui concessioni **vincolate** valgono adesso (D80): la classe attuale e le sue madri. Una classe
+    acquisita di un altro albero non vincola più; se il personaggio ci torna, vincola di nuovo."""
+    if not isinstance(p, Character) or p.id is None:
+        return []
+    ultima = db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at).where(PgClasse.pg_id == p.id)
+                        .order_by(PgClasse.id.desc()).limit(1)).first()
+    if ultima is None:
+        return []
+    return _fonti(db, {a: ultima[1] for a in antenate(db, ultima[0])})
+
+
+def _detentori(db: Session, classe_id: int) -> list[Character]:
+    """Chi ha acquisito proprio quella classe: a loro si consegnano le sue concessioni non vincolate."""
+    return list(db.scalars(select(Character).join(PgClasse, PgClasse.pg_id == Character.id)
+                           .where(PgClasse.classe_id == classe_id).order_by(Character.id)).unique())
+
+
+def _vincolati(db: Session, classe_id: int) -> list[Character]:
+    """Chi ha come classe **attuale** quella classe o una sua specializzazione: per loro valgono le sue vincolate."""
+    ids = set(discendenti(db, classe_id))
     if not ids:
         return []
-    return list(db.scalars(select(Character).join(PgClasse, PgClasse.pg_id == Character.id)
-                           .where(PgClasse.classe_id.in_(ids)).order_by(Character.id)).unique())
+    ultime = dict(db.execute(select(PgClasse.pg_id, PgClasse.classe_id).order_by(PgClasse.id)).all())  # l'ultima vince
+    chi = sorted(pid for pid, kid in ultime.items() if kid in ids)
+    return [c for c in (db.get(Character, pid) for pid in chi) if c is not None]
 
 
-# Le classi acquisite sono fonti di tratti: i loro modificatori entrano nella funzione unica (app/modificatori.py) e
-# le loro concessioni valgono (app/concessioni.py), come per i titoli.
-MOD.registra_tratti(_possedute)
-concessioni.registra_fonte("classe", _possedute, _chi_possiede)
+# Le classi sono fonti di concessioni, come i titoli (app/concessioni.py). Il solo caso in cui «detenere» e
+# «essere vincolati» sono due cose diverse: si detengono tutte le classi acquisite, vincola solo l'attuale (D80).
+concessioni.registra_fonte("classe", _detenute, _detentori, vincolanti=_vincolanti, vincolati=_vincolati)
 
 
 # ---------------------------------------------------------------- valori di partenza

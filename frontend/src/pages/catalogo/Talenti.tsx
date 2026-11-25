@@ -6,17 +6,15 @@ import { useState } from "react";
 import { talentiApi, type SezTalenti, type TalentoDef } from "../../api/talenti";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
-import { ModificatoriEditor } from "../../components/ModificatoriEditor";
+import { BonusEditor, LIMITI_BONUS } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
-import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
+import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { dettaglioTalento, possessoriTesto } from "../../lib/talenti";
-import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Talenti";
-/* Un talento è sempre attivo: un valore fisso per riga; sulla potenza può scegliere un miracolo o tutti */
-const LIMITI_TALENTO: Limiti = { valoreIstanza: false, potenza: "tutti" };
 
 export function Talenti() {
   const { dati, errore, busy, error, setError, fai } = useSezione(talentiApi.catalogo);
@@ -32,8 +30,8 @@ export function Talenti() {
               riga={(t) => ({
                 sotto: [t.rarita_nome || "rarità da definire", t.possessori.length ? possessoriTesto(t) : "nessuno lo ha"].join(" · "),
                 chips: <>
-                  {t.modificatori.length > 0 && (
-                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo possiede: ${testoModificatori(t.modificatori)}`}>±{t.modificatori.length}</span>
+                  {bonusDi(t.concessioni).length > 0 && (
+                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo possiede: ${bonusTesti(t.concessioni).join(" · ")}`}>±{bonusDi(t.concessioni).length}</span>
                   )}
                   {t.concessioni.length > 0 && (
                     <span className="chip muted ab-chip" title={`Concede: ${t.concessioni.map((c) => c.testo).join(" · ")}`}>+{t.concessioni.length}</span>
@@ -63,22 +61,24 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
   const toast = useToast();
   const [m, setM] = useState(() => ({
     nome: talento?.nome ?? "", descrizione: talento?.descrizione ?? "", rarita: talento?.rarita ?? "",
-    alias: (talento?.alias ?? []).join(", "), mods: (talento?.modificatori ?? []).map(bozzaDa),
+    alias: (talento?.alias ?? []).join(", "), mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
     conc: (talento?.concessioni ?? []).map(bozzaConcDa),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const guasto = !m.nome.trim() ? "Dai un nome al talento."
-    : erroreBozze(m.mods, LIMITI_TALENTO) || erroreConcessioni(m.conc, dati.concedibili);
+    : erroreBozze(m.mods, LIMITI_BONUS) || erroreConcessioni(m.conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null,
-      alias: elencoAlias(m.alias), modificatori: righeDa(m.mods, LIMITI_TALENTO), concessioni: righeConcDa(m.conc),
+      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods, LIMITI_BONUS), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
     };
     const r = await fai(() => (talento ? talentiApi.modifica(talento.id, corpo) : talentiApi.crea(corpo)));
     if (!r) return;
+    const salvato = r.talenti.find((x) => x.id === (talento?.id ?? r.id));
+    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [talento ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !talento });
     if (!talento && r.id != null) creato(r.id);
@@ -99,9 +99,11 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
         <Campo label="Effetto (descrizione)" largo title="Che cosa fa il talento, a parole: è ciò che si legge sulla scheda">
           <textarea className="input" rows={4} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <fieldset className="ab-largo ab-gruppo" title="Facoltativo. Ciò che il talento cambia ai numeri di chi lo possiede: statistiche, valori derivati, massimi, potenza dei miracoli. Sempre attivo (fonte passiva): uno status che imposta lo stesso valore prevale">
-          <legend className="label">Cosa cambia ai numeri</legend>
-          <ModificatoriEditor id="tl-mod" righe={m.mods} onChange={(mods) => set({ mods })} limiti={LIMITI_TALENTO} disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi lo possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e il talento la concede: è il solo modo in cui il talento cambia i numeri">
+          <legend className="label">Aggiungi un bonus ai numeri</legend>
+          <BonusEditor id="tl-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
+                       vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={talento?.concessioni ?? []}
+                       fonte="il talento" disabled={busy} />
         </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Facoltativo. Abilità e status del catalogo che il talento dà a chi lo possiede">
           <legend className="label">Che cosa concede</legend>

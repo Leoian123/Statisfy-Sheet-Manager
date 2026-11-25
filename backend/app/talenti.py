@@ -5,14 +5,15 @@
 - **Il talento del catalogo** (`talento`): voce (nome, descrizione, altri nomi) e `rarita` (chiave del vocabolario
   chiuso di app/rules.py; vuota = non ancora definita). **Gli effetti sono la descrizione** (D18): nessun punto del
   programma riconosce un talento dal nome o ne deduce qualcosa («Finesse I» non implica un grado). Ciò che un talento
-  fa in automatico passa dagli stessi due meccanismi di un titolo, e solo se il Master li compila:
-  - le righe di `modificatore` (app/modificatori.py), fonte `passiva`: valgono per chi lo possiede, calcolate in
-    lettura dalla funzione unica;
-  - le righe di `concessione` (app/concessioni.py): le abilità e gli status che concede, come tratto o in dotazione.
+  fa in automatico passa dallo stesso meccanismo di un titolo, e solo se il Master lo compila: le righe di
+  `concessione` (app/concessioni.py), cioè le abilità e gli status che concede, vincolati oppure no (D80). **Un
+  talento non ha modificatori suoi** (D82): un bonus è una passiva concessa (`bonus` in `crea` e `modifica`). È
+  l'unica fonte la cui passiva può cambiare il tetto di critico e blocco (D69).
   Un talento senza righe è una descrizione, com'era prima.
 - **Il talento posseduto** (`pg_talento`): `dai`, `cambia_rarita` e `togli`, le sole scritture. Il portatore è un PG
-  o un PNG. `rarita` è quella a cui il personaggio lo possiede (D18): parte da quella della definizione e il Master
-  la può cambiare; oggi non decide nulla (l'evoluzione dei talenti è nel contratto, non fatta).
+  o un PNG. `rarita` è quella a cui il personaggio lo possiede (D18). **Quella della definizione è la minima
+  (D76)**: si riceve lì, il Master può darlo più in alto e cambiarla dopo, mai sotto e mai vuota; se la definizione
+  non ne ha una va indicata. Oggi non decide nulla (l'evoluzione dei talenti è nel contratto, non fatta).
 - **I talenti scritti sulle schede prima del catalogo** (`characters.talents`) non si convertono (D18, D59): restano
   leggibili, non si modificano più, non si allegano ai tiri e non portano nulla in uno scontro.
 - **I talenti allegati a un tiro** (`roll_talento`): il talento posseduto da cui viene un bonus, per id.
@@ -29,7 +30,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni, rules
-from . import modificatori as MOD
 from .models import Character, Npc, PgTalento, Roll, RollTalento, Talento, Voce
 
 Portatore = Character | Npc
@@ -68,6 +68,21 @@ def _rarita(v) -> str | None:
     return v
 
 
+def _rarita_posseduta(t: Talento, rarita: Any) -> str:
+    """**La rarità a cui un portatore possiede il talento (D76).** Quella della definizione è la **minima**: si riceve
+    lì, il Master può darlo più in alto e cambiarla dopo, mai sotto. Non indicata (o vuota) = quella della
+    definizione; se la definizione non ne ha una (una voce abbozzata) va indicata."""
+    r = None if rarita is _MANCA else _rarita(rarita)
+    if r is None:
+        if t.rarita is None:
+            raise TalentoNonValido(f"«{t.voce.nome}» non ha ancora una rarità: indica a quale rarità lo possiede.")
+        return t.rarita
+    if t.rarita is not None and rules.rarita_grado(r) < rules.rarita_grado(t.rarita):
+        raise TalentoNonValido(f"«{t.voce.nome}» esiste dalla rarità {rules.rarita_nome(t.rarita)} in su: non si "
+                               f"possiede a {rules.rarita_nome(r)}.")
+    return r
+
+
 def _colonna(p: Any):
     col = COLONNA.get(type(p))
     if col is None or p.id is None:
@@ -95,18 +110,17 @@ def _possessori(db: Session, ids: Iterable[int] | None = None) -> dict[int, list
 
 def definizioni(db: Session) -> list[dict]:
     """I talenti del catalogo in ordine alfabetico, archiviati compresi: [{id, nome, descrizione, rarita (chiave),
-    rarita_nome, alias, stato, archiviata, modificatori [righe con i nomi], concessioni [righe con i nomi],
+    rarita_nome, alias, stato, archiviata, concessioni [righe con i nomi, e i modificatori della passiva concessa],
     possessori [{tipo, id, nome, rarita, rarita_nome}]}]."""
     tutti = sorted(db.scalars(select(Talento)), key=lambda t: t.voce.nome_norm)
     ids = [t.voce_id for t in tutti]
     alias = catalogo.alias_di(db, ids)
-    mods = MOD.di_voci(db, ids)
     conc = concessioni.di_fonti(db, ids)
     chi = _possessori(db)
     return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita,
              "rarita_nome": rules.rarita_nome(t.rarita), "alias": alias.get(t.voce_id, []),
              "stato": t.voce.stato, "archiviata": t.voce.stato == "archiviata",
-             "modificatori": mods.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, []),
+             "concessioni": conc.get(t.voce_id, []),
              "possessori": chi.get(t.voce_id, [])} for t in tutti]
 
 
@@ -116,23 +130,22 @@ def per_nome(db: Session, nome) -> Talento | None:
     return db.get(Talento, v.id) if v is not None else None
 
 
-def _tratti(db: Session, t: Talento, modificatori, concessioni_) -> list[str]:
+def _tratti(db: Session, t: Talento, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
+    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
+    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
-    if modificatori is not _MANCA:
-        try:
-            MOD.imposta_di_voce(db, t.voce, modificatori or [])
-        except MOD.ModificatoreNonValido as e:
-            raise TalentoNonValido(str(e)) from None
-    if concessioni_ is not _MANCA:
-        try:
-            note = concessioni.imposta(db, t.voce, concessioni_ or [])
-        except concessioni.ConcessioneNonValida as e:
-            raise TalentoNonValido(str(e)) from None
+    try:
+        if concessioni_ is not _MANCA:
+            note += concessioni.imposta(db, t.voce, concessioni_ or [], applicata_da=creata_da)
+        if bonus is not _MANCA and bonus:
+            note += concessioni.aggiungi_bonus(db, t.voce, bonus, creata_da=creata_da)
+    except concessioni.ConcessioneNonValida as e:
+        raise TalentoNonValido(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str | None = None,
-         alias: Iterable[str] = (), modificatori: Any = _MANCA, concessioni: Any = _MANCA,
+         alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA,
          creata_da: int | None = None) -> Talento:
     """Nuovo talento del catalogo (voce + talento): nasce definito. Bastano id e nome (D6): descrizione, rarità,
     bonus e concessioni possono arrivare dopo."""
@@ -143,28 +156,48 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str 
     db.add(t)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, t, modificatori, concessioni)
+    _tratti(db, t, concessioni, bonus, creata_da)
     return t
 
 
 def modifica(db: Session, talento_id: int, *, nome=_MANCA, descrizione=_MANCA, rarita=_MANCA, alias=_MANCA,
-             modificatori: Any = _MANCA, concessioni: Any = _MANCA) -> tuple[Talento, list[str]]:
+             concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             creata_da: int | None = None) -> tuple[Talento, list[str]]:
     """Cambia un talento: chi lo possiede lo indica per id e lo segue subito (D6). Cambiano solo i campi indicati.
     La rarità della definizione non tocca quella a cui ciascuno lo possiede. Ritorna il talento e le note per il
-    Master (un'abilità di tratto che a qualcuno non si è potuta dare)."""
+    Master (ciò che è stato consegnato, un'abilità che a qualcuno non si è potuta dare, chi è salito di rarità)."""
     t = _esiste(db, talento_id)
     if nome is not _MANCA:
         _voce(catalogo.rinomina, db, t.voce, nome)
     if descrizione is not _MANCA:
         catalogo.descrivi(db, t.voce, descrizione)
+    note: list[str] = []
     if rarita is not _MANCA:
         t.rarita = _rarita(rarita)
+        note += _alza_possessori(db, t)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, t.voce, alias or ())
-    note = _tratti(db, t, modificatori, concessioni)
+    note += _tratti(db, t, concessioni, bonus, creata_da)
     catalogo.definisci(db, t.voce)
     db.flush()
     return t, note
+
+
+def _alza_possessori(db: Session, t: Talento) -> list[str]:
+    """La rarità della definizione è la minima a cui il talento esiste (D76): se sale, chi lo possedeva più in basso
+    (o senza rarità) sale con lei. Chi lo ha più in alto resta dov'è. Se scende non cambia nulla a nessuno."""
+    if t.rarita is None:
+        return []
+    alzati = 0
+    for r in db.scalars(select(PgTalento).where(PgTalento.talento_id == t.voce_id)):
+        if r.rarita is None or rules.rarita_grado(r.rarita) < rules.rarita_grado(t.rarita):
+            r.rarita = t.rarita
+            alzati += 1
+    db.flush()
+    if not alzati:
+        return []
+    return [f"«{t.voce.nome}» ora esiste dalla rarità {rules.rarita_nome(t.rarita)}: "
+            f"{alzati} possessor{'e sale' if alzati == 1 else 'i salgono'} a quella rarità."]
 
 
 def archivia(db: Session, talento_id: int, archiviata: bool = True) -> Talento:
@@ -192,13 +225,12 @@ def possiede(db: Session, p: Portatore, talento_id: int) -> PgTalento | None:
 def di(db: Session, p: Portatore) -> list[dict]:
     """I talenti che il portatore possiede, dal più vecchio, come li mostra la scheda: [{id (del possesso),
     talento_id, nome, descrizione, rarita (quella a cui lo possiede), rarita_nome, archiviato, acquisito_at,
-    modificatori [righe con i nomi], concessioni [righe con i nomi]}]. Nome, descrizione, bonus e concessioni si
+    concessioni [righe con i nomi, e i modificatori della passiva concessa]}]. Nome, descrizione, bonus e concessioni si
     leggono adesso dal catalogo."""
     righe = _righe(db, p)
     if not righe:
         return []
     ids = [r.talento_id for r in righe]
-    mods = MOD.di_voci(db, ids)
     conc = concessioni.di_fonti(db, ids)
     out = []
     for r in righe:
@@ -206,23 +238,23 @@ def di(db: Session, p: Portatore) -> list[dict]:
         out.append({"id": r.id, "talento_id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "",
                     "rarita": r.rarita, "rarita_nome": rules.rarita_nome(r.rarita),
                     "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
-                    "modificatori": mods.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, [])})
+                    "concessioni": conc.get(t.voce_id, [])})
     return out
 
 
 def dai(db: Session, p: Portatore, talento_id: int, *, rarita: Any = _MANCA,
         applicata_da: int | None = None) -> tuple[PgTalento, list[str]]:
-    """**Dà** al portatore un talento del catalogo. `rarita` = quella a cui lo possiede; non indicata, è quella della
-    definizione. Da questo momento i suoi modificatori entrano nel calcolo e i suoi tratti valgono; le dotazioni
-    arrivano adesso, una volta (D6). Ritorna il possesso e le note."""
+    """**Dà** al portatore un talento del catalogo. `rarita` = quella a cui lo possiede: non indicata è quella della
+    definizione, che è la minima (D76); più alta la sceglie il Master; più bassa è rifiutata; se la definizione non ne
+    ha una va indicata. Le concessioni non vincolate del talento gli vengono consegnate adesso, le vincolate valgono
+    finché lo possiede (D80). Ritorna il possesso e le note."""
     t = _esiste(db, talento_id)
     col = _colonna(p)
     if t.voce.stato == "archiviata":
         raise TalentoNonValido(f"«{t.voce.nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.")
     if possiede(db, p, t.voce_id) is not None:
         raise TalentoNonValido(f"{p.name} ha già il talento «{t.voce.nome}».")
-    r = PgTalento(talento_id=t.voce_id, rarita=t.rarita if rarita is _MANCA else _rarita(rarita), acquisito_at=_ora(),
-                  **{col.key: p.id})
+    r = PgTalento(talento_id=t.voce_id, rarita=_rarita_posseduta(t, rarita), acquisito_at=_ora(), **{col.key: p.id})
     nome = t.voce.nome
     try:
         with db.begin_nested():  # due richieste insieme: la seconda la ferma il vincolo UNIQUE
@@ -234,18 +266,21 @@ def dai(db: Session, p: Portatore, talento_id: int, *, rarita: Any = _MANCA,
 
 
 def cambia_rarita(db: Session, p: Portatore, talento_id: int, rarita) -> PgTalento:
-    """Cambia la rarità a cui il portatore possiede il talento (D18). Non tocca la definizione."""
+    """Cambia la rarità a cui il portatore possiede il talento (D18), mai sotto quella della definizione (D76) e mai
+    vuota. Non tocca la definizione."""
     r = possiede(db, p, talento_id)
     if r is None:
         raise TalentoNonValido(f"{p.name} non ha questo talento.")
-    r.rarita = _rarita(rarita)
+    if _rarita(rarita) is None:
+        raise TalentoNonValido("Indica la rarità a cui possiede il talento.")
+    r.rarita = _rarita_posseduta(_esiste(db, talento_id), rarita)
     db.flush()
     return r
 
 
 def togli(db: Session, p: Portatore, talento_id: int) -> list[str]:
-    """**Toglie** il talento al portatore: spariscono i suoi modificatori e i suoi tratti (le abilità e gli status
-    che aveva solo grazie a lui). Ciò che aveva ricevuto come dotazione resta."""
+    """**Toglie** il talento al portatore: smettono di valere le sue concessioni vincolate (le abilità e gli status
+    che aveva solo finché lo possedeva). Ciò che gli era stato consegnato resta (D80)."""
     r = possiede(db, p, talento_id)
     if r is None:
         raise TalentoNonValido(f"{p.name} non ha questo talento.")
@@ -273,9 +308,7 @@ def _chi_possiede(db: Session, talento_id: int) -> list[Portatore]:
     return pg + png
 
 
-# I talenti posseduti sono fonti di tratti, come i titoli: i loro modificatori entrano nella funzione unica
-# (app/modificatori.py) e le loro concessioni valgono (app/concessioni.py). Nessuno dei due moduli sa che cos'è un talento.
-MOD.registra_tratti(_posseduti)
+# I talenti posseduti sono fonti di concessioni, come i titoli (app/concessioni.py): è tutto ciò che un talento dà (D82).
 concessioni.registra_fonte("talento", _posseduti, _chi_possiede)
 
 

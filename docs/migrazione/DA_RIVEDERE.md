@@ -766,3 +766,76 @@ Scelte 1200–1207 in [DECISIONI.md](DECISIONI.md).
 7. **Una bozza di incontro lasciata aperta prima di D68** ha la rarità con il nome: il campo la mostra com'è e il server la accetta.
 8. **Il Bestiario della Forgia si legge quando apri la pagina**: una specie creata in un'altra scheda compare dopo aver ricaricato. Il server completa comunque la riga se il nome è il suo.
 9. **Ho toccato due righe di `rules.py`** (testo dell'EXP e materiali del bottino) perché mostrino il nome della rarità anche quando la riga porta la chiave.
+
+
+## Dopo D61–D82 — parte A: concessioni vincolate e bonus come passive (D69, D76, D80, D82)
+
+Dettagli in [D80_D82.md](D80_D82.md).
+
+### Passive generate da D82
+
+**Nei due database reali la revisione 0021 non genera nessuna passiva**: nessun titolo, talento, classe o razza ha modificatori. Cambia solo le due concessioni di «Re dei Giochi», che diventano vincolate.
+
+**Come nasce un nome** (li puoi cambiare tutti da Mondo → Abilità):
+
+| Chi lo genera | Nome proposto |
+|---|---|
+| Revisione 0021, per una fonte che aveva modificatori | il nome della fonte; se è già di un'altra passiva, «Nome (bonus)», poi «Nome (bonus 2)» |
+| «Aggiungi un bonus» nell'editor, titoli e razze della Forgia, dati di esempio | il nome della fonte; se è già di un'altra passiva, «Nome: STR +5»; poi «Nome: STR +5 (2)» |
+
+**Dati di esempio (sviluppo e test)**: una passiva per ogni titolo di esempio, con lo stesso nome del titolo. Non esistono in un database reale.
+
+| Titolo (fonte) | Passiva generata | Che cosa porta | Chi ha il titolo |
+|---|---|---|---|
+| Amici dei Draghi | Amici dei Draghi | STR +50, DEX +50, VIT +50, INT +50, CHA +50, WIS +50 | Eric |
+| Amici dei Draghi (Corax) | Amici dei Draghi (Corax) | STR +50, DEX +50, VIT +50, INT +50, SHA +50, KI +50, CHA +50 | Corax |
+| Amico delle scaglie Blu | Amico delle scaglie Blu | VIT +5, INT +10 | Eric |
+| Artigiano Talentuoso | Artigiano Talentuoso | DEX +5, VIT +5, FIN +10 | Kelvin |
+| Cacciatore di Maghi | Cacciatore di Maghi | DEX +5, VIT +10, INT +5 | Eric, Corax |
+| Cacciatori degli Abissi | Cacciatori degli Abissi | STR +20, DEX +25, VIT +50 | Eric |
+| Come Russel | Come Russel | STR +30, DEX +30, VIT +30, INT +30, SHA +30, KI +30, CHA +30 | Corax |
+| Confessore della Madre | Confessore della Madre | SHA +50 | Corax |
+| Domatore delle Epoche | Domatore delle Epoche | AUT +50 | Kelvin |
+| EROE DELL'ECLISSI | EROE DELL'ECLISSI | VIT +20, INT +25, CHA +30 | Eric, Connor |
+| Fratello d'Armi del Passo dell'Aquila | Fratello d'Armi del Passo dell'Aquila | STR +8, VIT +10 | Eric, Connor |
+| Il Primo Agente dei Nocturn | Il Primo Agente dei Nocturn | VIT −20, INT +15, SHA +30, CHA +20 | Corax |
+| Il Primo Passo verso l'Artigiano | Il Primo Passo verso l'Artigiano | FIN +50 | Kelvin |
+| La Santa del Mattatoio | La Santa del Mattatoio | DEX +10, VIT +8, INT +6, SHA +10 | Corax |
+| Maestro dell'accademia Magica di Valeria | Maestro dell'accademia Magica di Valeria | INT +30 | Eric |
+| Mano destra e Mano sinistra del dottore | Mano destra e Mano sinistra del dottore | VIT +15 | Eric |
+| Mano DX e Mano Sx del Doc | Mano DX e Mano Sx del Doc | VIT +15 | Corax |
+| Pioniere di Karak'Ktur | Pioniere di Karak'Ktur | VIT +30 | Eric |
+| Pionoere di Abyssos | Pionoere di Abyssos | VIT +10, INT +10, CHA +15 | Eric |
+| Portatore di Calamità | Portatore di Calamità | STR +50, DEX +50, VIT +50, INT +50, CHA +50, WIS +50 | Eric |
+| Portatore di Eclissi | Portatore di Eclissi | VIT +12, INT +8, CHA +10 | Eric |
+| Portatori di Calamità | Portatori di Calamità | STR +50, DEX +50, VIT +50, INT +50, SHA +50, KI +50, CHA +50 | Corax |
+| Prima Maestra | Prima Maestra | DEX +25 | Corax |
+| Primo Erudito | Primo Erudito | STR +50, DEX +50, VIT +50, INT +50, CHA +50, WIS +50 | Eric |
+| Primo Maestro della Sfera del Flusso | Primo Maestro della Sfera del Flusso | DEX +10, VIT +8, INT +15 | Eric |
+| Primo Monaco | Primo Monaco | DEX +15, VIT +15, KI +10 | Corax |
+| Questo Matrimonio non s'ha da fare | Questo Matrimonio non s'ha da fare | STR +5, VIT +10 | Eric, Connor |
+| Re dei Giochi | Re dei Giochi | Bonus Fortuna sui tiri: divisore = 50 |  |
+| Sangue di Oni | Sangue di Oni | STR +50, VIT +35 | Corax |
+| Signore dei Nani | Signore dei Nani | VIT +50, CHA +30 | Eric |
+| Uccisore del Corvo | Uccisore del Corvo | STR +30, DEX +30, VIT +30, INT +30, CHA +30, WIS +30 | Eric |
+| Underdog | Underdog | DEX +50 | Corax |
+
+Se «Re dei Giochi» avesse avuto un modificatore diretto, la passiva si sarebbe chiamata «Re dei Giochi (bonus)», perché «Re dei Giochi» è già la passiva del divisore (lo prova un test).
+
+### Scelte da rivedere
+
+1. **Un bonus non vincolato resta quando togli la fonte** (D80 alla lettera). Togli un titolo: il +5 resta nel totale ed esce dalla colonna «Titoli». Per questo i bonus dei **titoli e delle razze della Forgia** e dei titoli di esempio nascono **vincolati** (scelta 1009): se preferisci il predefinito anche lì, l'evoluzione di un titolo sommerebbe i bonus del vecchio e del nuovo.
+2. **La revisione, invece, converte non vincolato** (scelta 1008), come dice D80 per ciò che esiste. Nei dati reali non converte nulla.
+3. **Nell'editor il bonus nuovo nasce non vincolato** (il predefinito). Per un titolo va spuntato «vincolato» se deve sparire con il titolo.
+4. **Le passive dei bonus compaiono fra le abilità del personaggio**, una per bonus. Con molti titoli l'elenco si allunga.
+5. **Finché D81 non è fatto**, un'abilità vincolata che smette di valere perde le sue specializzazioni e il suo storico d'uso, com'era per i titoli dal passo 9 (scelta 1002).
+6. **I flag di classe non seguono la classe attuale** (scelta 1004): vedi DOMANDE_IN_SOSPESO.
+7. **Un talento non vincolato che cambia il tetto**: perso il talento, la passiva resta ma il tetto no (scelta 1011). È l'unico caso in cui una passiva consegnata smette di fare qualcosa.
+8. **Sul tetto vale anche `somma`** (scelta 1012); D69 nomina `imposta` e `aumenta`.
+9. **«Togliere» il tetto non ha un valore speciale**: lo porti a 100 o più (scelta 1012).
+10. **In scontro il tetto ora taglia anche ciò che uno status aggiunge dal vivo** (scelta 1010): cambia un comportamento di prima. Un PNG o una creatura non porta un tetto, com'era.
+11. **Se alzi la rarità di una definizione, i possessori sotto salgono** (scelta 1013). L'alternativa era rifiutare la modifica.
+12. **Uno status che era concesso «finché si possiede la fonte» e diventa non vincolato con la revisione** non viene applicato a chi ha già la fonte: la revisione lo scrive nel registro. Nei dati reali non ce ne sono.
+13. **Lo status vincolato si chiama ancora `tratto`** nelle risposte e nello stato dello scontro (scelta 1014).
+14. **La modalità dimostrativa del frontend** calcola ancora il tetto come un numero fisso.
+15. **Tornando alla revisione 0020** si perde quali concessioni erano `tratto`, e i modificatori non tornano sulle fonti.

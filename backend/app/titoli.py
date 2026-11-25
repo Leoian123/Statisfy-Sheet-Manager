@@ -3,15 +3,15 @@
 È **il solo modulo che legge e scrive `titolo`, `pg_titolo` e `roll_titolo`**.
 
 - **Il titolo del catalogo** (`titolo`): voce (nome, descrizione, altri nomi), `rarita` (chiave del vocabolario chiuso
-  di app/rules.py; vuota = non ancora definita) e `unico`. Ciò che fa sono i suoi **tratti**:
-  - le righe di `modificatore` (app/modificatori.py): i bonus alle statistiche, alle derivate, ai massimi, alla
-    potenza. Fonte `passiva`. Valgono per chi lo possiede, calcolate in lettura dalla funzione unica;
-  - le righe di `concessione` (app/concessioni.py): le abilità e gli status che concede, come tratto (finché lo si
-    possiede) o come dotazione (una volta).
+  di app/rules.py; vuota = non ancora definita) e `unico`. Ciò che fa sono le sue righe di `concessione`
+  (app/concessioni.py): le abilità e gli status che concede, **vincolati** (finché lo si possiede) oppure no
+  (consegnati una volta, e restano: D80). **Un titolo non ha modificatori suoi** (D82): un bonus è un'abilità
+  passiva che porta il modificatore, concessa dal titolo; `bonus` in `crea` e `modifica` la fa nascere e la concede
+  in un solo gesto.
 - **Il titolo posseduto** (`pg_titolo`): `dai` e `togli`, le due sole scritture. Un titolo `unico` ha un solo
   possessore: lo rifiuta il servizio con un messaggio leggibile, e comunque **il database** (`unico_blocco`).
-- **La colonna «Titoli» delle statistiche (D21)** non si salva più: `modificatori.del_portatore` riceve da qui i titoli
-  posseduti, e `rules.titoli_di` somma i loro bonus fissi su ogni statistica.
+- **La colonna «Titoli» delle statistiche (D21)** non si salva più: `rules.titoli_di` somma i bonus fissi delle passive
+  che i titoli posseduti concedono (ogni modificatore dice da quale fonte viene la sua passiva).
 - **I titoli scritti sulle schede prima del catalogo** (`characters.titles`) non si convertono (D59): restano
   leggibili, non si modificano più e non contano in nessun calcolo.
 - **I titoli allegati a un tiro** (`roll_titolo`): il titolo posseduto da cui viene un bonus, per id.
@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from . import abilita as AB
 from . import catalogo, concessioni, rules
-from . import modificatori as MOD
+from . import modificatori as MOD  # solo per il seed: la passiva di «Re dei Giochi»
 from . import status as ST
 from .models import Character, PgTitolo, Roll, RollTitolo, Titolo, Voce
 
@@ -87,18 +87,17 @@ def possessori(db: Session, titolo_id: int) -> list[dict]:
 
 def definizioni(db: Session) -> list[dict]:
     """I titoli del catalogo in ordine alfabetico, archiviati compresi: [{id, nome, descrizione, rarita (chiave),
-    rarita_nome, unico, alias, stato, archiviata, modificatori [righe con i nomi], concessioni [righe con i nomi],
+    rarita_nome, unico, alias, stato, archiviata, concessioni [righe con i nomi, e i modificatori della passiva concessa],
     possessori [{id, nome}]}]."""
     tutti = sorted(db.scalars(select(Titolo)), key=lambda t: t.voce.nome_norm)
     ids = [t.voce_id for t in tutti]
     alias = catalogo.alias_di(db, ids)
-    mods = MOD.di_voci(db, ids)
     conc = concessioni.di_fonti(db, ids)
     chi = _possessori(db)
     return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita,
              "rarita_nome": rules.rarita_nome(t.rarita), "unico": bool(t.unico), "alias": alias.get(t.voce_id, []),
              "stato": t.voce.stato, "archiviata": t.voce.stato == "archiviata",
-             "modificatori": mods.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, []),
+             "concessioni": conc.get(t.voce_id, []),
              "possessori": chi.get(t.voce_id, [])} for t in tutti]
 
 
@@ -108,26 +107,26 @@ def per_nome(db: Session, nome) -> Titolo | None:
     return db.get(Titolo, v.id) if v is not None else None
 
 
-def _tratti(db: Session, t: Titolo, modificatori, concessioni_) -> list[str]:
+def _tratti(db: Session, t: Titolo, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
+    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
+    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
-    if modificatori is not _MANCA:
-        try:
-            MOD.imposta_di_voce(db, t.voce, modificatori or [])
-        except MOD.ModificatoreNonValido as e:
-            raise TitoloNonValido(str(e)) from None
-    if concessioni_ is not _MANCA:
-        try:
-            note = concessioni.imposta(db, t.voce, concessioni_ or [])
-        except concessioni.ConcessioneNonValida as e:
-            raise TitoloNonValido(str(e)) from None
+    try:
+        if concessioni_ is not _MANCA:
+            note += concessioni.imposta(db, t.voce, concessioni_ or [], applicata_da=creata_da)
+        if bonus is not _MANCA and bonus:
+            note += concessioni.aggiungi_bonus(db, t.voce, bonus, creata_da=creata_da)
+    except concessioni.ConcessioneNonValida as e:
+        raise TitoloNonValido(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str | None = None, unico: bool = False,
-         alias: Iterable[str] = (), modificatori: Any = _MANCA, concessioni: Any = _MANCA,
+         alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA,
          creata_da: int | None = None) -> Titolo:
-    """Nuovo titolo del catalogo (voce + titolo): nasce definito. Bastano id e nome (D6): rarità, bonus e concessioni
-    possono arrivare dopo. `modificatori` e `concessioni` = le righe come le mandano i loro editor."""
+    """Nuovo titolo del catalogo (voce + titolo): nasce definito. Bastano id e nome (D6): rarità e concessioni
+    possono arrivare dopo. `concessioni` = le righe come le manda il loro editor; `bonus` = [{nome?, vincolata,
+    modificatori}]: ognuno diventa una passiva concessa (D82). Un titolo non ha modificatori suoi."""
     rarita = _rarita(rarita)
     voce = _voce(catalogo.crea, db, "titolo", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="definita")
@@ -135,15 +134,17 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str 
     db.add(t)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, t, modificatori, concessioni)
+    _tratti(db, t, concessioni, bonus, creata_da)
     return t
 
 
 def modifica(db: Session, titolo_id: int, *, nome=_MANCA, descrizione=_MANCA, rarita=_MANCA, unico=_MANCA,
-             alias=_MANCA, modificatori: Any = _MANCA, concessioni: Any = _MANCA) -> tuple[Titolo, list[str]]:
+             alias=_MANCA, concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             creata_da: int | None = None) -> tuple[Titolo, list[str]]:
     """Cambia un titolo: chi lo possiede lo indica per id e lo segue subito (D6). Cambiano solo i campi indicati.
     Renderlo `unico` quando lo possiedono in più di uno è rifiutato: prima va tolto a chi non deve averlo.
-    Ritorna il titolo e le note per il Master (un'abilità di tratto che a qualcuno non si è potuta dare)."""
+    `bonus` si **aggiunge** a ciò che il titolo concede (D82). Ritorna il titolo e le note per il Master (ciò che è
+    stato consegnato, un'abilità che a qualcuno non si è potuta dare)."""
     t = _esiste(db, titolo_id)
     if nome is not _MANCA:
         _voce(catalogo.rinomina, db, t.voce, nome)
@@ -162,7 +163,7 @@ def modifica(db: Session, titolo_id: int, *, nome=_MANCA, descrizione=_MANCA, ra
             r.unico_blocco = t.voce_id if t.unico else None
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, t.voce, alias or ())
-    note = _tratti(db, t, modificatori, concessioni)
+    note = _tratti(db, t, concessioni, bonus, creata_da)
     catalogo.definisci(db, t.voce)
     db.flush()
     return t, note
@@ -184,7 +185,9 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
     """Il titolo del catalogo che nasce da un titolo della Forgia (D18: il titolo è un'entità del catalogo). Dalla
     bozza vengono il nome, la rarità (riconosciuta con `rules.rarita_chiave`, l'unico punto che legge un nome di
     rarità), la descrizione (come si ottiene, l'effetto, ciò che sblocca) e i bonus `{codice: valore}`, che
-    diventano righe `somma` sulla statistica, per id (D25). Il codice di una statistica diventa un id qui, con
+    diventano una **passiva concessa dal titolo** (D82) che porta righe `somma` sulla statistica, per id (D25). La
+    concessione è **vincolata**: l'evoluzione di un titolo della Forgia toglie il precedente, e con lui i suoi bonus
+    (scelta 718; D21: il contributo dei titoli si calcola dai titoli posseduti). Il codice di una statistica diventa un id qui, con
     `statistiche.per_codice`: uno che non è nel catalogo non diventa nulla, e lo dice la nota.
     Ritorna il titolo e le note."""
     from . import statistiche
@@ -204,7 +207,8 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
         righe.append({"bersaglio_tipo": "statistica", "statistica_id": st.voce_id, "tipo": "somma",
                       "valore": float(valore)})
     t = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
-             rarita=rules.rarita_chiave(d.get("rarity")), modificatori=righe, creata_da=creata_da)
+             rarita=rules.rarita_chiave(d.get("rarity")), bonus=[{"vincolata": True, "modificatori": righe}] if righe else _MANCA,
+             creata_da=creata_da)
     return t, note
 
 
@@ -220,13 +224,12 @@ def possiede(db: Session, c: Character, titolo_id: int) -> PgTitolo | None:
 
 def di(db: Session, c: Character) -> list[dict]:
     """I titoli che il personaggio possiede, dal più vecchio, come li mostra la scheda: [{id (del possesso),
-    titolo_id, nome, descrizione, rarita, rarita_nome, unico, archiviato, acquisito_at, modificatori [righe con i
-    nomi], concessioni [righe con i nomi]}]. Nome, bonus e concessioni si leggono adesso dal catalogo."""
+    titolo_id, nome, descrizione, rarita, rarita_nome, unico, archiviato, acquisito_at, concessioni [righe con i
+    nomi, e i modificatori della passiva concessa]}]. Nome, bonus e concessioni si leggono adesso dal catalogo."""
     righe = _righe(db, c.id)
     if not righe:
         return []
     ids = [r.titolo_id for r in righe]
-    mods = MOD.di_voci(db, ids)
     conc = concessioni.di_fonti(db, ids)
     out = []
     for r in righe:
@@ -234,13 +237,13 @@ def di(db: Session, c: Character) -> list[dict]:
         out.append({"id": r.id, "titolo_id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "",
                     "rarita": t.rarita, "rarita_nome": rules.rarita_nome(t.rarita), "unico": bool(t.unico),
                     "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
-                    "modificatori": mods.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, [])})
+                    "concessioni": conc.get(t.voce_id, [])})
     return out
 
 
 def dai(db: Session, c: Character, titolo_id: int, *, applicata_da: int | None = None) -> tuple[PgTitolo, list[str]]:
-    """**Dà** al personaggio un titolo del catalogo. Da questo momento i suoi modificatori entrano nel calcolo e i suoi
-    tratti valgono; le dotazioni arrivano adesso, una volta (D6). Un titolo `unico` che ha già un possessore è
+    """**Dà** al personaggio un titolo del catalogo. Le sue concessioni non vincolate gli vengono consegnate adesso,
+    e restano; le vincolate valgono finché lo possiede (D80). Un titolo `unico` che ha già un possessore è
     rifiutato; se due richieste arrivano insieme, la seconda la ferma il database. Ritorna il possesso e le note."""
     t = _esiste(db, titolo_id)
     if t.voce.stato == "archiviata":
@@ -263,8 +266,8 @@ def dai(db: Session, c: Character, titolo_id: int, *, applicata_da: int | None =
 
 
 def togli(db: Session, c: Character, titolo_id: int) -> list[str]:
-    """**Toglie** il titolo al personaggio: spariscono i suoi modificatori e i suoi tratti (le abilità e gli status
-    che aveva solo grazie a lui). Ciò che aveva ricevuto come dotazione resta."""
+    """**Toglie** il titolo al personaggio: smettono di valere le sue concessioni vincolate (le abilità e gli status
+    che aveva solo finché lo possedeva). Ciò che gli era stato consegnato resta, bonus compresi (D80, D82)."""
     r = possiede(db, c, titolo_id)
     if r is None:
         raise TitoloNonValido(f"{c.name} non ha questo titolo.")
@@ -289,9 +292,7 @@ def _chi_possiede(db: Session, titolo_id: int) -> list[Character]:
                            .where(PgTitolo.titolo_id == titolo_id).order_by(Character.id)).unique())
 
 
-# I titoli posseduti sono fonti di tratti: i loro modificatori entrano nella funzione unica (app/modificatori.py) e
-# le loro concessioni valgono (app/concessioni.py). Talenti, classi e razza si registreranno allo stesso modo.
-MOD.registra_tratti(_posseduti)
+# I titoli posseduti sono fonti di concessioni (app/concessioni.py): è tutto ciò che un titolo dà (D82).
 concessioni.registra_fonte("titolo", _posseduti, _chi_possiede)
 
 
@@ -331,7 +332,7 @@ def allegati(db: Session, roll_ids: Iterable[int]) -> dict[int, list[dict]]:
 
 # ---------------------------------------------------------------- valori di partenza
 
-# «Re dei Giochi» (D9, INVENTARI §3.4): un titolo unico che concede, come tratti, una passiva e un'attiva. È fatto
+# «Re dei Giochi» (D9, INVENTARI §3.4): un titolo unico che concede, vincolate (D80), una passiva e un'attiva. È fatto
 # solo con ciò che esiste per tutti: uno status del catalogo, due abilità del catalogo, righe di `modificatore`, righe
 # di `concessione`. Nessun punto del programma conosce questi nomi. Gli stessi valori li scrive la revisione 0018 nei
 # DB esistenti (contratto provato da un test). Il titolo non viene dato a nessuno (D59): lo assegna il Master.
@@ -379,5 +380,5 @@ def assicura_seed(db: Session) -> Titolo | None:
                          mech=seed_mech_attiva(s["status"]["nome"]))
     return crea(db, s["titolo"]["nome"], descrizione=s["titolo"]["descrizione"], rarita=s["titolo"]["rarita"],
                 unico=s["titolo"]["unico"],
-                concessioni=[{"oggetto_id": passiva.voce_id, "modo": "tratto", "parametri": None},
-                             {"oggetto_id": attiva.voce_id, "modo": "tratto", "parametri": None}])
+                concessioni=[{"oggetto_id": passiva.voce_id, "vincolata": True, "parametri": None},
+                             {"oggetto_id": attiva.voce_id, "vincolata": True, "parametri": None}])

@@ -114,9 +114,20 @@ export function testoBozza(b: Bozza, voc: VocabolarioMod | null): string {
 /** Le righe salvate da leggere in una frase: «STR −10% · VIT −10%». */
 export const testoModificatori = (righe: Modificatore[] | undefined | null) => (righe ?? []).map((r) => r.testo).join(" · ");
 
-/** Una voce della spiegazione: «Debolezza post-mortem ×2 −20%», «All In: divisore = 1». */
+/** Una voce della spiegazione: «Debolezza post-mortem ×2 −20%», «All In: divisore = 1». Una passiva concessa da una
+ *  fonte si legge con il suo nome, sotto la fonte che la dà (D82): «Amici dei Draghi (titolo Amici dei Draghi) +5». */
 export function rigaSpiegazione(v: VoceSpiegazione): string {
-  return `${v.nome}${v.parametro ? `: ${v.parametro}` : ""} ${v.effetto}`;
+  const da = v.concessa_da ? ` (${v.concessa_da_tipo ? `${v.concessa_da_tipo} ` : ""}${v.concessa_da})` : "";
+  return `${v.nome}${da}${v.parametro ? `: ${v.parametro}` : ""} ${v.effetto}`;
+}
+
+/** Il tetto di una derivata (D69), da leggere: quanto vale, se ha tagliato il valore, e quale talento lo ha cambiato. */
+export function rigaTetto(t: { predefinito: number; valore: number; tagliato: boolean; prima: number; cambiato_da: { nome: string | null; passiva: string | null }[] },
+                          f: (n: number) => string): string {
+  const chi = t.cambiato_da.map((x) => `${x.nome ?? "un talento"}${x.passiva ? ` («${x.passiva}»)` : ""}`).join(", ");
+  return `Tetto: ${f(t.valore)}`
+    + (t.cambiato_da.length ? ` (di norma ${f(t.predefinito)}; lo cambia il talento ${chi})` : "")
+    + (t.tagliato ? ` · il valore sarebbe ${f(t.prima)}: ciò che eccede si perde` : "");
 }
 
 /** La spiegazione di un calcolo come elenco di righe da leggere (tooltip, registro): prima ciò che ha agito, poi ciò

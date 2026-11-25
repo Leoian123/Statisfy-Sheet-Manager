@@ -555,3 +555,7 @@ def test_cura_seed_is_created_the_moment_its_god_is_chosen(client, master):
         db.commit()
     d = next(a for a in cat(client, master)["abilita"] if a["nome"] == "Cura")
     assert d["dio"] == "Solaria" and d["usa_potenza"] and AB.potenza(d, 1000)["valore"] == 150
+
+
+# I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
+pytestmark = pytest.mark.usefixtures("senza_esempi")

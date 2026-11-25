@@ -18,12 +18,14 @@ const dante = {
   // i titoli scritti sulla scheda prima del catalogo non si allegano più (passo 9): solo quelli del catalogo, per id
   titles: [{ name: "Titolo di prima", rarity: "Raro", bonus: { DEX: 10 } }],
   titoli: [{ id: 1, titolo_id: 40, nome: "Baro", descrizione: "", rarita: "raro", rarita_nome: "Raro", unico: false, archiviato: false,
-             acquisito_at: "", concessioni: [], modificatori: [{ testo: "DEX +10" }, { testo: "LCK −5" }] }],
+             acquisito_at: "",
+             // il bonus di un titolo è la passiva che concede (D82): si legge dalle sue righe
+             concessioni: [{ id: 1, oggetto: "Baro", vincolata: false, modificatori: [{ testo: "DEX +10" }, { testo: "LCK −5" }] }] }],
   // i talenti scritti sulla scheda prima del catalogo non si allegano più (passo 10): solo quelli del catalogo, per id.
   // Questo si chiama come il titolo «Re dei Giochi»: il nome non deve contare nulla
   talents: [{ name: "Re dei Giochi", rarity: "Epico", origin: "Evolutivo", effect: "Fortuna +25" }],
   talenti: [{ id: 3, talento_id: 71, nome: "Re dei Giochi", descrizione: "Vince spesso.", rarita: "epico", rarita_nome: "Epico",
-              archiviato: false, acquisito_at: "", modificatori: [], concessioni: [] }],
+              archiviato: false, acquisito_at: "", concessioni: [] }],
 } as unknown as Char;
 
 test("valori suggeriti: +2 per Grado, titoli e talenti 0, il Bonus Fortuna è una voce a parte", () => {

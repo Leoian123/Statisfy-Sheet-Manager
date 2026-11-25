@@ -1,7 +1,8 @@
-/* L'editor di ciò che una fonte concede (passo 9, usato da titoli e talenti): abilità e status del catalogo, per id,
-   come tratto (finché si possiede la fonte) o come dotazione (una volta, quando la si riceve). Le righe sono bozze di
-   testo (lib/titoli.ts); che cosa una concessione fa lo decide solo il server. */
-import type { Concedibili, ModoConcessione } from "../api/titoli";
+/* L'editor di ciò che una fonte concede (titoli, talenti, classi, razze): abilità e status del catalogo, per id.
+   Ogni concessione è **vincolata** (vale solo finché il personaggio ha la fonte) oppure no (gli viene consegnata una
+   volta, e resta sua): un solo campo, predefinito «non vincolata» (D80). Le righe sono bozze di testo
+   (lib/titoli.ts); che cosa una concessione fa lo decide solo il server. */
+import type { Concedibili } from "../api/titoli";
 import { norm } from "../lib/catalogo";
 import { bozzaConcVuota, oggettoDi, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
@@ -10,10 +11,7 @@ import { altezza } from "./catalogo/Comuni";
 export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled }: {
   righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean;
 }) {
-  const aiuto: Record<ModoConcessione, string> = {
-    tratto: `Vale finché il personaggio possiede ${fonte}: perdendolo, lo perde`,
-    dotazione: `La riceve una volta, quando riceve ${fonte}, e resta sua anche se lo perde`,
-  };
+  const aiuto = `Vincolata: vale solo finché il personaggio ha ${fonte}, e segue ciò che scrivi qui. Non vincolata: la riceve una volta, quando riceve ${fonte}, e resta sua anche se lo perde`;
   const cambia = (i: number, p: Partial<BozzaConc>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const ord = <T extends { nome: string }>(xs: T[]) => [...xs].sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
   return (
@@ -37,10 +35,10 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled }: {
                       .map((s) => <option key={`s${s.id}`} value={`s:${s.id}`}>{s.nome}</option>)}
                   </optgroup>
                 </select>
-                <select className="input md-tipo" value={b.modo} aria-label={`Concessione ${i + 1}: come`} title={aiuto[b.modo]} disabled={disabled}
-                        onChange={(e) => cambia(i, { modo: e.target.value as ModoConcessione, ...(e.target.value === "tratto" ? { durata: "" } : {}) })}>
-                  {cat.modi.map((mo) => <option key={mo.v} value={mo.v} title={aiuto[mo.v]}>{mo.nome}</option>)}
-                </select>
+                <label className="ab-check small" title={aiuto}>
+                  <input type="checkbox" checked={b.vincolata} disabled={disabled} aria-label={`Concessione ${i + 1}: vincolata`}
+                         onChange={(e) => cambia(i, { vincolata: e.target.checked, ...(e.target.checked ? { durata: "" } : {}) })} /> vincolata
+                </label>
                 {o?.tipo === "abilita" && (
                   <input className="input num md-val" inputMode="numeric" value={b.grado} disabled={disabled} placeholder="grado I"
                          aria-label={`Concessione ${i + 1}: grado di partenza`} title={`Grado di partenza, da 1 a ${x}. Vuoto = I`}
@@ -52,9 +50,9 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled }: {
                   <input className="input num md-val" inputMode="decimal" value={b.valore} disabled={disabled} placeholder="intensità"
                          aria-label={`Concessione ${i + 1}: intensità`} title="L'intensità con cui lo status agisce (se le sue righe la usano)"
                          onChange={(e) => cambia(i, { valore: e.target.value })} />
-                  {b.modo === "dotazione" && (
+                  {!b.vincolata && (
                     <input className="input num md-val" inputMode="numeric" value={b.durata} disabled={disabled} placeholder="durata s"
-                           aria-label={`Concessione ${i + 1}: durata in secondi`} title="Durata in secondi. Vuota = la durata suggerita dello status"
+                           aria-label={`Concessione ${i + 1}: durata in secondi`} title="Durata in secondi. Vuota = perenne"
                            onChange={(e) => cambia(i, { durata: e.target.value })} />
                   )}
                 </>}
@@ -67,7 +65,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled }: {
       )}
       <div className="row">
         <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => onChange([...righe, bozzaConcVuota()])}>+ Concessione</button>
-        <span className="xs muted">Tratto = finché lo possiede · dotazione = una volta, quando lo riceve.</span>
+        <span className="xs muted" title={aiuto}>Vincolata = solo finché ha {fonte} · non vincolata = la riceve una volta, e resta.</span>
       </div>
     </div>
   );

@@ -515,3 +515,14 @@ Dettagli in [PASSO11.md](PASSO11.md).
 - **Adesso:** no, come per ogni dotazione: resta.
 - **Le alternative:** resta (come adesso); si toglie.
 - Finché non rispondi resta.
+
+
+## Dopo D61–D82
+
+### 1. I flag di una classe valgono solo per la classe attuale?
+
+Un flag di classe oggi è «incantatore» (cambia una riga del wizard dell'incantesimo).
+
+- **Adesso:** vale se **una qualsiasi** delle classi acquisite, o una loro madre, ha il flag. Chi è stato Mago e ora è Guerriero resta «incantatore».
+- **Le alternative:** come adesso; oppure solo la classe attuale e le sue madri, come le concessioni vincolate (D80).
+- Finché non rispondi resta com'è.

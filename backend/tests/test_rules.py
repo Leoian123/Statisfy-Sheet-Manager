@@ -124,7 +124,7 @@ def test_stat_total_sums_every_source():
     row = _row("STR", iniziale=10, creazione=5, investiti=200, levelup=180, altro=-7, titoli=135)
     assert rules.stat_total(row) == 388
     titolo = {"bersaglio_tipo": "statistica", "statistica_id": 1, "tipo": "somma", "fonte": "passiva", "valore": 135.0,
-              "ordine": ["", 1], "origine": {"tipo": "voce", "id": 9, "nome": "T", "voce_tipo": "titolo"}}
+              "ordine": ["", 1], "origine": {"tipo": "abilita", "id": 9, "nome": "T", "fonte_tipo": "titolo"}}  # una passiva concessa da un titolo (D82)
     c = rules.con_modificatori({"stats": [{**row, "stat_id": 1}, _row("KI", "avanzata", iniziale=10, levelup=180)]}, [titolo])
     assert rules.totals(c["stats"]) == {"STR": 523, "KI": 190} and c["stats"][0]["titoli"] == 135
 

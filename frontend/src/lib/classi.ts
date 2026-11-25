@@ -1,6 +1,7 @@
 // Classi e razze (passo 11): funzioni pure degli editor, della scheda e della richiesta `voce_catalogo`. Nessuna
 // regola di gioco: che cosa una classe o una razza fa ai numeri lo calcola il server. Testate in tests/classi.test.ts.
 import type { ClasseDef, ClassePosseduta, ContenutoVoce, ContestoVoce, RazzaDef, TipoVoce } from "../api/classi.ts";
+import { bonusDi, bonusTesti } from "./titoli.ts";
 
 const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -25,11 +26,11 @@ export function dettaglioClasse(k: ClasseDef, nomiFlag: Record<string, string> =
   return [
     `${k.nome}${k.archiviata ? " (archiviata)" : k.abbozzo ? " (abbozzo: da completare)" : ""}`,
     k.descrizione,
-    k.madre ? `Specializzazione di ${k.madre}: ne eredita i tratti` : "",
+    k.madre ? `Specializzazione di ${k.madre}: ne eredita le concessioni vincolate` : "",
     `Rarità: ${k.rarita_nome || "non definita"}`,
     k.flags.length ? flag(k.flags) : "",
     k.equip_iniziale.length ? `Equipaggiamento iniziale: ${k.equip_iniziale.map((e) => e.name).join(", ")}` : "",
-    k.modificatori.length ? `Ai numeri: ${k.modificatori.map((m) => m.testo).join(" · ")}` : "",
+    bonusDi(k.concessioni).length ? `Ai numeri: ${bonusTesti(k.concessioni).join(" · ")}` : "",
     k.concessioni.length ? `Concede: ${k.concessioni.map((c) => c.testo).join(" · ")}` : "",
     ereditatiTesto(k, nomiFlag),
     k.possessori.length ? `La hanno: ${k.possessori.map((p) => p.nome).join(", ")}` : "",
@@ -41,7 +42,6 @@ export function ereditatiTesto(k: ClasseDef, nomiFlag: Record<string, string> = 
   const e = k.ereditati;
   const pezzi = [
     ...e.flags.map((f) => nomiFlag[f] ?? f),
-    ...e.modificatori.map((m) => m.testo),
     ...e.concessioni.map((c) => c.testo),
   ];
   return pezzi.length ? `Dalle classi madri: ${pezzi.join(" · ")}` : "";
@@ -52,7 +52,7 @@ export function dettaglioRazza(r: RazzaDef): string {
     `${r.nome}${r.archiviata ? " (archiviata)" : r.abbozzo ? " (abbozzo: da completare)" : ""}`,
     r.descrizione,
     r.alias.length ? `Altri nomi: ${r.alias.join(", ")}` : "",
-    r.modificatori.length ? `Ai numeri: ${r.modificatori.map((m) => m.testo).join(" · ")}` : "",
+    bonusDi(r.concessioni).length ? `Ai numeri: ${bonusTesti(r.concessioni).join(" · ")}` : "",
     r.concessioni.length ? `Concede: ${r.concessioni.map((c) => c.testo).join(" · ")}` : "",
     r.possessori.length ? `Sono di questa razza: ${r.possessori.map((p) => p.nome).join(", ")}` : "",
   ].filter(Boolean).join("\n");

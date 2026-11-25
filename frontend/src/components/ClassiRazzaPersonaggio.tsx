@@ -8,6 +8,7 @@ import { classiApi, razzeApi, richiesteCatalogoApi, type ClassePosseduta, type Q
 import type { Character } from "../api/types";
 import { NOME_TIPO, motivoNonDareClasse, riconosci, rigaClasse, type Scelta } from "../lib/classi";
 import { rarityKey } from "../lib/format";
+import { bonusDi, bonusTesti } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
 import { InlineError } from "./Status";
@@ -61,7 +62,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
            ...(r.creata ? [`«${nome}» è nata adesso nel catalogo, come abbozzo: completala in Mondo → Catalogo.`] : []), ...r.note], { gold: true });
   }
   async function togliClasse(k: ClassePosseduta) {
-    if (!window.confirm(`Togliere la classe «${k.nome}» a ${c.name}? Spariscono i suoi bonus e ciò che concede come tratto; le dotazioni restano.`)) return;
+    if (!window.confirm(`Togliere la classe «${k.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => classiApi.togli(c.id, k.classe_id));
     if (!r) return;
     onChange(r.character);
@@ -76,7 +77,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
     if (r) onChange(r.character);
   }
   async function togliRazza() {
-    if (!c.razza || !window.confirm(`Togliere a ${c.name} la razza «${c.razza.nome}»? Spariscono i suoi bonus e ciò che concede come tratto.`)) return;
+    if (!c.razza || !window.confirm(`Togliere a ${c.name} la razza «${c.razza.nome}»? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => razzeApi.delPg(c.id, null));
     if (!r) return;
     onChange(r.character);
@@ -96,8 +97,8 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
             <OgRow key={k.id} rarity={rarityKey(k.rarita_nome) || undefined} icon={initials(k.nome)} name={k.nome} dim={!k.attuale}
               label={`Classe ${k.nome}, ottenuta al livello ${k.livello_ottenuta}${k.attuale ? ", classe attuale" : ""}`}
               meta={<>{rigaClasse(k)}
-                {k.modificatori.length > 0 && <> · <span className="og-good">{k.modificatori.map((m) => m.testo).join(" · ")}</span></>}
-                {k.concessioni.length > 0 && <> · concede {k.concessioni.map((x) => x.oggetto).join(", ")}</>}</>}
+                {bonusDi(k.concessioni).length > 0 && <> · <span className="og-good">{bonusDi(k.concessioni).map((m) => m.testo).join(" · ")}</span></>}
+                {k.concessioni.length > 0 && <> · concede {k.concessioni.map((x) => `${x.oggetto}${x.vale === false ? " (non vale ora)" : ""}`).join(", ")}</>}</>}
               tipProps={bind(k.id)} />
           )) : <div className="og-empty">Nessuna classe del catalogo.</div>}
         </div>
@@ -109,13 +110,13 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Correggi il livello a cui ha ottenuto ${k.nome}`}
                   title="Corregge il livello a cui l'ha ottenuta" onClick={() => correggi(k)}>Livello</button>
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Togli la classe ${k.nome}`}
-                  title="Toglie la classe dall'elenco: spariscono i bonus e ciò che concede come tratto" onClick={() => togliClasse(k)}>Togli</button>
+                  title="Toglie la classe dall'elenco: le concessioni vincolate si ricalcolano; ciò che ha consegnato resta" onClick={() => togliClasse(k)}>Togli</button>
               </li>
             ))}
           </ul>
         )}
         <div className="og-info">
-          <Kv k="Razza"><span title={c.razza ? [c.razza.descrizione, ...c.razza.modificatori.map((m) => m.testo), ...c.razza.concessioni.map((x) => x.testo)].filter(Boolean).join("\n") : undefined}>
+          <Kv k="Razza"><span title={c.razza ? [c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)].filter(Boolean).join("\n") : undefined}>
             {c.razza ? `${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}` : "nessuna"}</span></Kv>
         </div>
         {!aperto && (
@@ -162,7 +163,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
           </div>
         )}
         <InlineError message={error} />
-        <p className="footnote">L'ultima classe acquisita è la classe attuale; una specializzazione porta con sé i tratti della classe madre. Bonus e concessioni sono già nel calcolo.{master ? " I cataloghi sono in Mondo → Catalogo → Classi e Razze." : " Classe e razza le assegna il Master: puoi proporle."}</p>
+        <p className="footnote">L'ultima classe acquisita è la classe attuale; una specializzazione porta con sé ciò che la classe madre concede in modo vincolato. Ciò che una classe concede in modo vincolato vale solo finché è l'attuale (o la madre dell'attuale); il resto è stato consegnato e resta. I bonus sono già nel calcolo.{master ? " I cataloghi sono in Mondo → Catalogo → Classi e Razze." : " Classe e razza le assegna il Master: puoi proporle."}</p>
       </Win>
       {tip && tipK && (
         <TipLayer id={tipId} anchor={tip.el} border={tipK.rarita_nome ? `var(--r-${rarityKey(tipK.rarita_nome)})` : undefined}>
@@ -170,8 +171,9 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
           <Kv k="Classe">{rigaClasse(tipK)}{tipK.archiviata ? " (archiviata)" : ""}</Kv>
           {tipK.descrizione && <OgOpts lines={[tipK.descrizione]} />}
           <div className="og-sep">Ai numeri</div>
-          {tipK.modificatori.length ? <OgOpts lines={tipK.modificatori.map((m) => m.testo)} /> : <span className="muted">Niente.</span>}
-          {tipK.concessioni.length > 0 && <><div className="og-sep">Concede</div><OgOpts lines={tipK.concessioni.map((x) => x.testo)} /></>}
+          {bonusDi(tipK.concessioni).length ? <OgOpts lines={bonusTesti(tipK.concessioni)} /> : <span className="muted">Niente.</span>}
+          {tipK.concessioni.length > 0 && <><div className="og-sep">Concede</div>
+            <OgOpts lines={tipK.concessioni.map((x) => `${x.testo}${x.ereditata ? " · dalla classe madre" : ""}${x.vale === false ? " · non vale ora: non è la classe attuale" : ""}`)} /></>}
         </TipLayer>
       )}
       {(c.classe_vecchia || razzaVecchia) && (

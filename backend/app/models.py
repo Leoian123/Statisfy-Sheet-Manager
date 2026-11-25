@@ -31,9 +31,6 @@ _VEICOLI_STATUS = ("mano", "abilita", "sistema")
 # La rarità (D18, SCHEMA.md §10): scala chiusa e ordinata di otto livelli, con chiave stabile. Il nome mostrato e i
 # dati di regole stanno in app/rules.py (`RARITA`, `RARITA_REGOLE`); un test verifica che le chiavi coincidano.
 _RARITA = ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
-# Come una fonte concede un'entità (D6, D18): `tratto` = vale finché si possiede la fonte; `dotazione` = ricevuta una
-# volta all'acquisizione.
-_MODI_CONCESSIONE = ("tratto", "dotazione")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -865,8 +862,9 @@ class PgAbilita(Base):
     `(parent_id, npc_id)` fanno garantire al database che il ramo e la madre siano dello stesso portatore; che la
     definizione del ramo derivi da quella della madre lo garantisce il servizio (con un test).
     `id` è ciò che useranno cooldown, usi, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive.
-    `concessione_id` (passo 9): l'istanza esiste **perché una fonte la concede come tratto** (un titolo, D9) e vive
-    finché il personaggio possiede quella fonte. Non è una copia dell'abilità (l'istanza non ha né nome né meccanica):
+    `concessione_id` (passo 9; D80): l'istanza esiste **perché una fonte la concede in modo vincolato** e vive finché
+    quella concessione vale per il personaggio. Un'abilità consegnata da una concessione non vincolata è del
+    personaggio: non ha `concessione_id`. Non è una copia dell'abilità (l'istanza non ha né nome né meccanica):
     è la riga che serve a usarla, con il suo id per ricariche, storico e diario. La crea e la toglie solo
     app/concessioni.py (`allinea`); se la concessione sparisce, il database la toglie con lei (ON DELETE CASCADE)."""
     __tablename__ = "pg_abilita"
@@ -1050,15 +1048,16 @@ class Titolo(Base):
 
 
 class Concessione(Base):
-    """«Una fonte concede un'entità» (D18): un solo meccanismo per titoli oggi, talenti, classi e razze poi.
+    """«Una fonte concede un'entità» (D18, D80, D82): un solo meccanismo per titoli, talenti, classi e razze, ed è
+    **tutto** ciò che una fonte dà (un bonus è una passiva concessa: una fonte non ha righe di `modificatore`).
     `fonte_id` = chi concede, `oggetto_id` = che cosa (il tipo di entità è `voce.tipo` dell'oggetto: un'abilità, uno
-    status). `modo`: `tratto` = vale finché si possiede la fonte, e chi la perde lo perde; `dotazione` = ricevuta una
-    volta all'acquisizione e mai riassegnata da sola (D6). `parametri` = dati validati per tipo di oggetto (il grado
-    di partenza di un'abilità; stack, intensità e durata di uno status). `rarita`: nel contratto, per ciò che un
-    talento concede a una certa rarità; oggi sempre vuota. Solo app/concessioni.py la legge e la scrive."""
+    status). `vincolata` (D80, scelta 1000): vera = vale solo finché il personaggio ha la fonte, e si calcola in
+    lettura; falsa (predefinito) = consegnata al personaggio quando riceve la fonte, e da lì è sua. `parametri` =
+    dati validati per tipo di oggetto (il grado di partenza di un'abilità; stack, intensità e durata di uno status).
+    `rarita`: nel contratto, per ciò che un talento concede a una certa rarità; oggi sempre vuota.
+    Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
-        CheckConstraint(_in("modo", _MODI_CONCESSIONE), name="modo"),
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         {"sqlite_autoincrement": True},
@@ -1066,7 +1065,7 @@ class Concessione(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
-    modo: Mapped[str] = mapped_column(String(10))
+    vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
 

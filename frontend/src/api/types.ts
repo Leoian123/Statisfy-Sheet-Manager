@@ -62,7 +62,9 @@ export interface Derived {
   modificatori?: Spiegazione;
   src: string;
   note?: string | null;
+  /** il tetto che vale adesso per questo personaggio (D69); `tetto` dice se ha tagliato e quale talento lo ha cambiato */
   cap?: number | null;
+  tetto?: TettoDerivata;
   disputed: boolean;
 }
 
@@ -453,5 +455,10 @@ export interface StatusAddosso {
   /** passo 9: lo ha perché una fonte che possiede (un titolo) glielo concede come tratto; lo perde con la fonte */
   tratto?: FonteTratto | null;
 }
-/** Da dove viene un'abilità o uno status posseduto come tratto (passo 9). */
-export interface FonteTratto { concessione_id: number; fonte_id: number; fonte: string; fonte_tipo: string }
+/** Da dove viene un'abilità o uno status concesso da una fonte. `vincolata` (D80): lo ha solo finché ha la fonte. */
+export interface FonteTratto { concessione_id: number; fonte_id: number; fonte: string; fonte_tipo: string; vincolata?: boolean }
+/** Il tetto di una derivata (D69: critico e blocco): quello che vale adesso, se ha tagliato il valore, chi lo ha cambiato. */
+export interface TettoDerivata {
+  predefinito: number; valore: number; tagliato: boolean; prima: number;
+  cambiato_da: { id: number | null; nome: string | null; passiva: string | null }[];
+}

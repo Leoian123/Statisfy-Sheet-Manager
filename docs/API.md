@@ -97,7 +97,10 @@ Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"m
             value: number;       // base + bonus, limitato da cap
             formula: string;     // es. "1 + INT/60" (già risolta per il PG)
             explain: string;     // es. "1 + 86/60"
-            src: string; note?: string|null; cap?: number|null; disputed: boolean }
+            src: string; note?: string|null; cap?: number|null; disputed: boolean;
+            // D69, solo critico e blocco: `cap` è il tetto che vale adesso per il PG; `tetto` dice se ha tagliato e chi lo ha cambiato
+            tetto?: { predefinito: number; valore: number; tagliato: boolean; prima: number;
+                      cambiato_da: { id: number|null; nome: string|null; passiva: string|null }[] } }
 
 Character = {
   id: int; owner_id: int; owner_name: string;
@@ -1032,10 +1035,10 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 - `GET /api/titoli` → `{titoli: Titolo[], rarita: [{chiave, nome, grado}], concedibili: {modi: [{v, nome}], abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}}`.
   - `Titolo = {id, nome, descrizione, rarita (chiave|null), rarita_nome, unico, alias[], stato, archiviata, modificatori: Riga[], concessioni: Concessione[], possessori: [{id, nome}]}`.
-  - `Concessione = {id, fonte_id, oggetto_id, oggetto (nome), oggetto_tipo ("abilita"|"status"), oggetto_sottotipo, archiviato, modo ("tratto"|"dotazione"), parametri, testo}`.
-- `POST /api/titoli` `{nome, descrizione?, rarita?, unico?, alias?, modificatori?: Riga[], concessioni?: [{id?, oggetto_id, modo, parametri?}]}` → 201, il catalogo con `id`.
+  - `Concessione = {id, fonte_id, oggetto_id, oggetto (nome), oggetto_tipo ("abilita"|"status"), oggetto_sottotipo, archiviato, vincolata (bool), parametri, modificatori (le righe della passiva concessa: è lì che si legge un bonus), testo}`. **Un titolo non ha più `modificatori`** (D82).
+- `POST /api/titoli` `{nome, descrizione?, rarita?, unico?, alias?, concessioni?: [{id?, oggetto_id, vincolata?, parametri?}], bonus?: [{nome?, vincolata?, modificatori: Riga[]}]}` → 201, il catalogo con `id`. `modificatori` non vuoto → 422 (D82).
   - `rarita`: una chiave di `rarita`, o vuota (= non ancora definita). Le righe dei modificatori come per gli status (fonte `passiva`).
-  - `parametri`: per un'abilità `{grado}` (1 … il grado che chiude il ciclo); per uno status `{stack, valore, durata_s}` (`durata_s` solo in `dotazione`). Altre chiavi → 422.
+  - `parametri`: per un'abilità `{grado}` (1 … il grado che chiude il ciclo); per uno status `{stack, valore, durata_s}` (`durata_s` solo se non è vincolata; vuota = perenne). Altre chiavi → 422.
 - `PATCH /api/titoli/{id}` → il catalogo con `id` e `note` (ciò che il Master è bene sappia, per esempio un'abilità di tratto che a qualcuno non si è potuta dare). Le righe si mandano tutte. Cambiare le concessioni riallinea subito chi possiede il titolo. `unico: true` con più di un possessore → 422.
 - `POST /api/titoli/{id}/archivia` · `POST /api/titoli/{id}/ripristina`. Un titolo archiviato non si dà; chi lo ha lo tiene.
 
@@ -1058,7 +1061,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 - `GET /api/talenti` → `{talenti: Talento[], rarita: [{chiave, nome, grado}], concedibili}` (`concedibili` come per i titoli).
   - `Talento = {id, nome, descrizione, rarita (chiave|null), rarita_nome, alias[], stato, archiviata, modificatori: Riga[], concessioni: Concessione[], possessori: [{tipo: "pg"|"png", id, nome, rarita, rarita_nome}]}`.
   - `descrizione` è l'effetto del talento (D18). `modificatori` e `concessioni` sono facoltativi e sono gli stessi dei titoli: senza, il talento non fa nulla in automatico.
-- `POST /api/talenti` `{nome, descrizione?, rarita?, alias?, modificatori?: Riga[], concessioni?: [{id?, oggetto_id, modo, parametri?}]}` → 201, il catalogo con `id`. 422: nome già usato da un talento (anche come altro nome), `rarita` che non è una chiave, righe non valide.
+- `POST /api/talenti` `{nome, descrizione?, rarita?, alias?, concessioni?: [{id?, oggetto_id, vincolata?, parametri?}], bonus?: [{nome?, vincolata?, modificatori: Riga[]}]}` → 201, il catalogo con `id`. 422: nome già usato da un talento (anche come altro nome), `rarita` che non è una chiave, righe non valide.
 - `PATCH /api/talenti/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi presenti; le righe si mandano tutte. Vale subito per chi lo possiede (D6). La rarità della definizione non tocca quella a cui ciascuno lo possiede. 404 se non esiste.
 - `POST /api/talenti/{id}/archivia` · `POST /api/talenti/{id}/ripristina`. Un talento archiviato non si dà; chi lo ha lo tiene.
 
@@ -1068,7 +1071,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 - `PATCH /api/talenti/pg/{char_id}/{talento_id}` `{rarita}` → `{character, note}`: cambia la rarità a cui lo possiede.
 - `DELETE /api/talenti/pg/{char_id}/{talento_id}` → `{character, note}`.
 - Con il talento: i suoi modificatori entrano nella funzione unica come `origine: "voce"` (fonte passiva). Non entrano nella colonna `titoli`: si leggono nella spiegazione del totale.
-- Tratti e dotazioni come per i titoli; `concessa_da.fonte_tipo` e `tratto.fonte_tipo` valgono `"talento"`.
+- Concessioni come per i titoli; `concessa_da.fonte_tipo` e `tratto.fonte_tipo` valgono `"talento"`. **D76**: `POST /api/talenti/pg/{id}` senza `rarita` (o `null`) = quella della definizione; sotto quella → 422; definizione senza rarità e `rarita` mancante → 422. `PATCH /api/talenti/pg/{id}/{talento_id}` `{rarita}`: mai sotto, mai vuota (422).
 - Un PNG può possedere talenti nello schema (`pg_talento.npc_id`) e nel servizio; non c'è ancora una rotta.
 
 ## Classi e razze (`/api/classi`, `/api/razze`, `/api/richieste-catalogo`; passo 11; D6, D13, D18, D59)
@@ -1087,7 +1090,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 - `POST /api/classi/pg/{char_id}` `{classe_id | nome, livello?}` → 201 `{character, note, classe_id, creata}`. Con `nome` (creazione al volo, D6) vale la classe con quel nome o altro nome; se non c'è nasce come abbozzo (`creata: true`). Senza `livello` vale quello di adesso. 422: tutti e due o nessuno fra `classe_id` e `nome`, classe archiviata, già acquisita.
 - `PATCH /api/classi/pg/{char_id}/{classe_id}` `{livello}` · `DELETE /api/classi/pg/{char_id}/{classe_id}` → `{character, note}`.
-- Tratti e dotazioni come per i titoli (`concessa_da.fonte_tipo` = `classe` o `razza`). Contano tutte le classi acquisite e le loro madri, ognuna una volta.
+- Concessioni come per i titoli (`concessa_da.fonte_tipo` = `classe` o `razza`). **D80**: le vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita sono state consegnate e restano. `Character.classi[].concessioni` porta di ognuna `ereditata` (viene da una madre) e `vale` (vale adesso). `ereditati` di una classe: `{flags, concessioni}` con le sole vincolate.
 
 **Le razze** (Mondo → Catalogo → Razze; solo master).
 
@@ -1106,6 +1109,20 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 - L'esito passa da `POST /api/tickets/{id}/decisione`. Accettata: la voce nasce (se è nuova) e il PG la riceve; `esito.risultato = {tipo, voce_id, nome, creata, pg_id, pg, note}`. Per collegarla a una voce che c'è già: `accettata_modificata` con `contenuto: {tipo, voce_id, pg_id}`.
 
 **Forgia**: salvando una voce `classes` o `races` nasce la classe o la razza del catalogo; la voce ne porta l'id in `classe_id` / `razza_id`. `GET /api/forge/meta`: `classes` e `races` sono i nomi dei due cataloghi.
+
+## Concessioni vincolate e bonus come passive (D69, D76, D80, D82)
+
+Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/D80_D82.md`.
+
+- **Una concessione** è `{id?, oggetto_id, vincolata?: bool (predefinito false), parametri?}`. `modo` non c'è più: mandarlo → 422.
+  - `vincolata: true` = vale solo finché il personaggio ha la fonte (per una classe: finché è la classe attuale, lei o una sua specializzazione). Si calcola in lettura.
+  - `vincolata: false` = consegnata quando riceve la fonte, e resta sua. Aggiunta dopo, viene consegnata anche a chi la fonte la ha già; tolta, ciò che è stato consegnato resta.
+- **Una fonte non ha `modificatori`**: né nel corpo (non vuoto → 422) né nella risposta. Un bonus è un'abilità passiva concessa.
+- **`bonus`** nei corpi di `POST` e `PATCH` di `/api/titoli`, `/api/talenti`, `/api/classi`, `/api/razze`: `[{nome?, vincolata?, modificatori: Riga[]}]` (al più 20). In una chiamata e una transazione nasce l'abilità passiva (`nome`, o un nome proposto) con quelle righe, e la concessione che la dà. Si **aggiunge** alle concessioni. Le righe sono quelle dell'editor di una passiva (§ Modificatori).
+- **`concessa_da`** su `Character.abilita[]`: `{concessione_id, fonte_id, fonte, fonte_tipo, vincolata}` oppure `null`. C'è anche per un'abilità del personaggio che una fonte che detiene gli ha consegnato (`vincolata: false`, `concessione_id` dell'istanza `null`). Solo un'istanza con `concessione_id` non si toglie a mano.
+- **Spiegazione di un numero** (`modificatori.applicati[]`, `scartati[]`): una passiva concessa porta `concessa_da` (nome della fonte), `concessa_da_id`, `concessa_da_tipo`, `vincolata`. `origine` è `"abilita"`: `"voce"` non c'è più.
+- **Tetto (D69)**: `GET /api/catalogo/modificatori` elenca il parametro `tetto` per `critico` e `blocco`. Una riga `{bersaglio_tipo: "derivata", derivata: "critico"|"blocco", parametro: "tetto", tipo, valore}` è accettata solo nel `bonus` di un **talento**, o su una passiva che nessuna fonte diversa da un talento concede. Altrove → 422 («lo cambia solo un talento»). `imposta` a 0 o meno → 422.
+- **Scontro**: un combattente PG porta `tetti: {critico, blocco}`; il motore non li supera.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

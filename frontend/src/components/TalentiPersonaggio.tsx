@@ -8,7 +8,8 @@ import { talentiApi, type TalentoDef, type TalentoPosseduto } from "../api/talen
 import type { Character } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { rarityKey } from "../lib/format";
-import { motivoNonDare } from "../lib/talenti";
+import { motivoNonDare, raritaAmmesse } from "../lib/talenti";
+import { bonusDi, bonusTesti } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
 import { TalentsTab } from "./SheetLists";
@@ -30,6 +31,7 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
   const [scelto, setScelto] = useState<number | null>(null);
   const [rarita, setRarita] = useState(DELLA_DEFINIZIONE);
   const tipT = tip ? c.talenti.find((t) => t.id === tip.key) : undefined;
+  const sceltoDef = catalogo?.talenti.find((t) => t.id === scelto);
 
   async function carica() {
     const r = await run(() => talentiApi.catalogo());
@@ -44,7 +46,7 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
   }
   async function dai() {
     if (scelto == null) return;
-    const r = await run(() => talentiApi.dai(c.id, scelto, rarita === DELLA_DEFINIZIONE ? undefined : rarita || null));
+    const r = await run(() => talentiApi.dai(c.id, scelto, rarita === DELLA_DEFINIZIONE ? undefined : rarita));
     if (!r) return;
     onChange(r.character);
     setAperto(false);
@@ -52,11 +54,12 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
     toast("TALENTO", [`${c.name} riceve il talento «${t?.nome ?? ""}».`, ...r.note], { gold: true });
   }
   async function cambiaRarita(t: TalentoPosseduto, chiave: string) {
-    const r = await run(() => talentiApi.rarita(c.id, t.talento_id, chiave || null));
+    if (!chiave) return;
+    const r = await run(() => talentiApi.rarita(c.id, t.talento_id, chiave));
     if (r) onChange(r.character);
   }
   async function togli(t: TalentoPosseduto) {
-    if (!window.confirm(`Togliere «${t.nome}» a ${c.name}? Spariscono ciò che cambia ai numeri e ciò che concede come tratto; le dotazioni restano.`)) return;
+    if (!window.confirm(`Togliere «${t.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta, bonus compresi.`)) return;
     const r = await run(() => talentiApi.togli(c.id, t.talento_id));
     if (!r) return;
     onChange(r.character);
@@ -75,7 +78,7 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
             <OgRow key={t.id} rarity={rarityKey(t.rarita_nome) || undefined} icon={initials(t.nome)} name={t.nome}
               label={`Talento ${t.nome}${t.rarita_nome ? `, ${t.rarita_nome}` : ""}`}
               meta={<>{t.rarita_nome || "rarità da definire"}{t.descrizione ? ` · ${t.descrizione}` : ""}
-                {t.modificatori.length > 0 && <> · <span className="og-good">{t.modificatori.map((m) => m.testo).join(" · ")}</span></>}
+                {bonusDi(t.concessioni).length > 0 && <> · <span className="og-good">{bonusDi(t.concessioni).map((m) => m.testo).join(" · ")}</span></>}
                 {t.concessioni.length > 0 && <> · concede {t.concessioni.map((x) => x.oggetto).join(", ")}</>}</>}
               tipProps={bind(t.id)} />
           )) : <div className="og-empty">Nessun talento del catalogo.</div>}
@@ -87,16 +90,17 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
                 <span className="spacer">{t.nome}</span>
                 {catalogo ? (
                   <select className="input tl-rarita" value={t.rarita ?? ""} disabled={busy} aria-label={`Rarità a cui ${c.name} possiede ${t.nome}`}
-                    title="La rarità a cui lo possiede. Non cambia la definizione" onChange={(e) => cambiaRarita(t, e.target.value)}>
-                    <option value="">— non definita —</option>
-                    {catalogo.rarita.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
+                    title="La rarità a cui lo possiede: mai sotto quella della definizione. Non cambia la definizione" onChange={(e) => cambiaRarita(t, e.target.value)}>
+                    {!t.rarita && <option value="">— non definita —</option>}
+                    {raritaAmmesse(catalogo.rarita, catalogo.talenti.find((x) => x.id === t.talento_id)?.rarita ?? null)
+                      .map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
                   </select>
                 ) : (
                   <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Cambia la rarità a cui possiede ${t.nome}`}
                     title="Cambia la rarità a cui lo possiede" onClick={carica}>{t.rarita_nome || "rarità"}</button>
                 )}
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Togli il talento ${t.nome}`}
-                  title="Toglie il talento: spariscono ciò che cambia ai numeri e ciò che concede come tratto" onClick={() => togli(t)}>Togli</button>
+                  title="Toglie il talento: smette di valere ciò che concede in modo vincolato; ciò che ha consegnato resta" onClick={() => togli(t)}>Togli</button>
               </li>
             ))}
           </ul>
@@ -111,20 +115,24 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
             </div>
           ) : (
             <div className="row tl-dai">
-              <select className="input" value={scelto ?? ""} aria-label="Talento del catalogo" onChange={(e) => setScelto(e.target.value ? Number(e.target.value) : null)}>
+              <select className="input" value={scelto ?? ""} aria-label="Talento del catalogo"
+                      onChange={(e) => { setScelto(e.target.value ? Number(e.target.value) : null); setRarita(DELLA_DEFINIZIONE); }}>
                 {catalogo.talenti.filter((t) => !t.archiviata).map((t) => {
                   const motivo = motivoNonDare(t, c.id);
                   return <option key={t.id} value={t.id} disabled={!!motivo} title={motivo || t.descrizione}>
                     {t.nome}{t.rarita_nome ? ` (${t.rarita_nome})` : ""}{motivo ? ` — ${motivo}` : ""}</option>;
                 })}
               </select>
-              <select className="input tl-rarita" value={rarita} aria-label="Rarità a cui lo possiede" title="La rarità a cui il personaggio lo possiede"
+              {/* D76: si riceve alla rarità della definizione, che è la minima; più in alto lo decide il Master. Se la
+                  definizione non ne ha una, va scelta qui */}
+              <select className="input tl-rarita" value={rarita} aria-label="Rarità a cui lo possiede"
+                title={sceltoDef?.rarita ? "La rarità a cui il personaggio lo possiede: quella del talento, o più alta" : "Questo talento non ha ancora una rarità: scegli a quale lo possiede"}
                 onChange={(e) => setRarita(e.target.value)}>
-                <option value={DELLA_DEFINIZIONE}>rarità del talento</option>
-                <option value="">— non definita —</option>
-                {catalogo.rarita.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
+                {sceltoDef?.rarita ? <option value={DELLA_DEFINIZIONE}>rarità del talento</option> : <option value={DELLA_DEFINIZIONE}>— scegli la rarità —</option>}
+                {raritaAmmesse(catalogo.rarita, sceltoDef?.rarita ?? null)
+                  .filter((r) => r.chiave !== sceltoDef?.rarita).map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
               </select>
-              <button type="button" className="btn primary" disabled={busy || scelto == null} onClick={dai}>Dai</button>
+              <button type="button" className="btn primary" disabled={busy || scelto == null || (!sceltoDef?.rarita && rarita === DELLA_DEFINIZIONE)} onClick={dai}>Dai</button>
               <button type="button" className="btn ghost" onClick={() => setAperto(false)}>Annulla</button>
             </div>
           )
@@ -156,7 +164,7 @@ function TalentoTip({ t }: { t: TalentoPosseduto }) {
       <Kv k="Tipo">Talento{t.archiviato ? " (archiviato)" : ""}</Kv>
       <div className="og-sep">Effetto</div>
       {t.descrizione ? <OgOpts lines={t.descrizione.split(/(?<=\.)\s+/).filter(Boolean)} /> : <span className="muted">Nessun effetto descritto.</span>}
-      {t.modificatori.length > 0 && <><div className="og-sep">Ai numeri</div><OgOpts lines={t.modificatori.map((m) => m.testo)} /></>}
+      {bonusDi(t.concessioni).length > 0 && <><div className="og-sep">Ai numeri</div><OgOpts lines={bonusTesti(t.concessioni)} /></>}
       {t.concessioni.length > 0 && <><div className="og-sep">Concede</div><OgOpts lines={t.concessioni.map((x) => x.testo)} /></>}
     </>
   );
