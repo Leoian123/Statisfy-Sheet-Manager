@@ -940,6 +940,167 @@ Precisa D80 (dubbio sulla risposta alla domanda 3 del passo 11).
 
 **Tratto e dotazione.** L'autore chiede di tenere un solo campo se «tratto/dotazione» coincide con «vincolata/non vincolata». La risposta è nella scelta tecnica 1000.
 
+## D83 — Le fonti non hanno flag: «Incantatore» è una passiva concessa
+
+Risponde alla domanda 1 di «Dopo D61–D82». La domanda cade: le classi non hanno flag.
+- «Incantatore» non è un flag della classe: è un'abilità passiva del catalogo, che la classe concede come ogni altra cosa.
+- Il flag che serve al motore sta sulla passiva. Il motore chiede «il personaggio possiede un'abilità con il flag `incantatore`?», non «la sua classe ha il flag?».
+- Se resta dopo un cambio di classe lo decide la concessione, vincolata o no, come per tutto il resto.
+- **Regola generale**: classi, razze, titoli e talenti non portano né flag né modificatori propri. Concedono entità. Flag e modificatori stanno solo su ciò che agisce: abilità e status.
+- Migrazione: il flag `incantatore` che oggi sta sulle classi diventa la concessione della passiva «Incantatore» da parte di quelle classi.
+- **Chiarimento: `scelta_creazione` resta sulla classe.** È un'impostazione del catalogo, non un effetto sul personaggio: non sta fra i flag di comportamento ma è una proprietà della definizione, come la rarità. Criterio generale: se un dato descrive come la voce si mostra o si propone nel catalogo, resta sulla voce; se descrive che cosa succede a chi la possiede, è una concessione.
+
+## D84 — Usando un nodo valgono anche le passive dei suoi antenati
+
+Risponde alla domanda 2 (parte B) di «Dopo D61–D82». Precisa D64.
+- Usando un nodo si applicano le sue passive e quelle di tutti i suoi antenati, lungo l'intera catena.
+- Non si applicano le passive dei rami fratelli né dei discendenti.
+- Se il personaggio ha più istanze padroneggiate di una disciplina antenata, valgono le passive di tutte.
+- L'uso si registra solo sul nodo scelto: gli antenati non ricevono storico.
+- Combinare due nodi a X resta una cosa distinta: aggiunge la somma dei gradi.
+- Conflitti fra passive: regole di D17.
+- Test: «Vis» a X con una passiva, «Vis: Fisica quantica» al grado II senza passive. Lanciando con la specializzazione vale la passiva di Vis e il grado usato è II.
+
+## D85 — Un mese di gioco ha 30 giorni, un anno 365
+
+Risponde alla domanda 3 (parte B) di «Dopo D61–D82». Resta com'è: servono a contare le ricariche scritte in mesi o anni (D73).
+
+## D86 — La ricarica è dell'abilità, non dell'istanza
+
+Risponde alla domanda 4 (parte B) di «Dopo D61–D82».
+
+**Regola.**
+- Tutte le istanze della stessa abilità che un personaggio possiede condividono una sola ricarica. Usarne una mette in ricarica l'abilità, qualunque istanza si scelga dopo.
+- Vale per ogni contatore legato all'uso: ricarica, usi, cariche.
+- Riapprendere un'abilità non aumenta mai quante volte si può usare.
+
+**Eccezione.**
+- Il numero di usi disponibili per ricarica è un parametro dell'abilità, predefinito 1.
+- Lo cambia solo qualcosa che lo dichiara: una passiva (anche concessa da un talento, D82) o uno status. Si applica con le regole dei modificatori (D17).
+- Nessun caso speciale nel codice: senza un modificatore il valore è 1.
+
+**Test.** Due istanze di Dardo Arcano: dopo un lancio nessuna delle due si usa fino alla fine della ricarica. Con una passiva che porta gli usi a 2: due lanci, poi ricarica.
+
+## D87 — Attive e passive concesse non lasciano progresso
+
+Risponde alla domanda 1 (parte D81) di «Dopo D61–D82». Resta com'è.
+- Il progresso maturato (D81) riguarda solo le abilità che crescono: incantesimi, miracoli e skill.
+- Attive e passive concesse non hanno grado né percentuale: non c'è un'istanza personale da tenere.
+- Se restano dipende solo dalla concessione: vincolata → persa la fonte, l'abilità sparisce con i suoi usi e le sue ricariche; non vincolata → resta.
+- «All In» è vincolata al titolo «Re dei Giochi»: chi perde il titolo la perde, senza residui.
+
+## D88 — Nessuna ricompensa va sprecata: una concessione più bassa diventa insight
+
+Risponde alla domanda 2 (parte D81) di «Dopo D61–D82». Precisa D81 e fa un'eccezione a D66.
+
+**Principio.**
+- Un giocatore non dev'essere mai penalizzato, né perdere qualcosa, perché il programma non sa come applicare ciò che ha ricevuto.
+- Quando una concessione non può valere alla lettera (un'abilità già posseduta più in alto, un doppione) se ne converte il valore in qualcosa di utile.
+- Se emerge un altro caso in cui una ricompensa andrebbe persa o peggiorerebbe il personaggio: non scartarla e non applicarla comunque, **va segnalato all'autore**.
+
+**Quale grado si usa.**
+- Una concessione non abbassa mai un'abilità. Se il personaggio l'ha già più alta per conto suo, usa il proprio grado.
+- Se la concessione è più alta, usa il livello concesso finché vale (D81).
+
+**Insight.**
+- Ricevere un'abilità che si ha già a un grado superiore è un *insight*: non aggiunge un grado, ma fa avanzare l'istanza personale di una percentuale, ridotta secondo il rapporto fra i gradi.
+- L'insight è avanzamento del personaggio: resta anche se la fonte della concessione si perde.
+
+**Scala di conversione.**
+- Ogni grado ha un peso: `peso(g) = 1,6 ^ (g − 1)`.
+- Avanzamento = valore del grado concesso ÷ peso del grado attuale del personaggio, in percentuale.
+- Verifica: grado I ricevuto al grado V → 15%; al grado IX → 2%.
+- Il rapporto 1,6 è un seed provvisorio (D26): un dato modificabile, non una costante nel codice. Il calcolo sta in un'unica funzione.
+
+**Chi lo applica.**
+- L'insight si applica da solo quando la concessione viene ricevuta. È l'unica eccezione alla regola per cui la percentuale la alza solo il Master (D66).
+- Il Master ne riceve notizia e può modificarlo o annullarlo.
+
+**Valore dell'insight** (chiarimento dell'autore, al posto dell'ipotesi della somma dei pesi).
+- `avanzamento = peso(G) / peso(grado personale)`, con G il grado concesso. Stesso grado → +100% (un grado); grado più basso → sempre meno di un grado; IV su VI → +39%.
+- È lo stesso rapporto di prestito e blocco (D89): una sola funzione, senza casi distinti. Restano i valori di riferimento: I ricevuto al V → 15%; al IX → 2%.
+
+**Ipotesi adottata** (isolata, si corregge in un punto solo).
+- Il giocatore può scegliere di usare ciò che riceve per riapprendere l'abilità da zero come nuova istanza (D62). In quel caso non c'è insight.
+
+## D89 — Prestito e blocco: il progresso si matura al grado a cui si agisce
+
+Risponde alla domanda 3 (parte D81) di «Dopo D61–D82». Sostituisce in D81 il progresso che partiva da zero sull'istanza personale e la regola «resta solo se ha almeno l'1%».
+
+**Principio.** Il progresso si matura sempre al grado a cui il personaggio agisce, e si scrive sul suo grado reale con un cambio fra i due. Chi agisce da maestro apprende da maestro; chi è costretto ad agire da novizio apprende da novizio. Prestito e blocco sono lo stesso meccanismo nei due versi.
+
+**Un solo dato reale.**
+- L'istanza personale è l'unico dato di progresso. Non c'è un progresso separato «al grado concesso» o «al grado bloccato» da convertire dopo.
+- Finché vale un prestito o un blocco, la scheda mostra il grado a cui il personaggio agisce. La barra personale esiste e avanza, ma non si vede.
+- Finito il prestito o il blocco, la barra personale torna visibile com'è. Nessuna conversione finale.
+
+**Regola unica del cambio.**
+- Ogni avanzamento dato dal Master si applica all'istanza personale moltiplicato per `peso(grado agito) / peso(grado personale attuale)`, con `peso(g) = 1,6 ^ (g − 1)`.
+- Il cambio si ricalcola a ogni grado raggiunto: superato un grado, la parte che resta vale secondo il peso del grado dopo.
+- Sopra il proprio grado il progresso è amplificato, sotto è ridotto.
+- È la stessa funzione dell'insight (D88): una sola funzione per tutti e tre i casi. Il rapporto 1,6 è un seed provvisorio, un dato modificabile.
+
+Valore di 1% maturato, secondo il grado personale:
+
+| Grado personale | Agendo al grado X | Agendo al grado III |
+|---|---|---|
+| I | 69% | — |
+| II | 43% | — |
+| III | 27% | 1% |
+| IV | 17% | 0,63% |
+| V | 10% | 0,39% |
+| VI | 7% | 0,24% |
+| VII | 4% | 0,15% |
+| VIII | 3% | 0,10% |
+| IX | 2% | 0,06% |
+| X | 1% | 0,04% |
+
+**Prestito (grado concesso sopra il proprio).**
+- Il personaggio usa l'abilità al grado concesso finché la concessione vale (D81).
+- Se durante il prestito l'istanza personale arriva a X, niente di speciale: resta a X, e finita la concessione il personaggio ha la maestria per conto suo. Da lì chiude il ciclo come chiunque.
+
+**Blocco (grado limitato sotto il proprio).**
+- Il Master può limitare un'abilità di un personaggio a un grado più basso del suo; finché il limite vale, la usa a quel grado.
+- Il limite è uno **status** applicato dal Master, con la sua durata, che imposta il grado usabile. Non è una concessione: «una concessione non abbassa mai un'abilità» (D88) resta valida.
+- L'istanza personale non si tocca: tiene grado, percentuale e cicli. Le passive dell'abilità restano attive durante il blocco.
+
+**Blocco di un'abilità già a X.**
+- Sull'abilità stessa non c'è progresso da ridurre; l'effetto può estendersi ai rami che ne discendono, a qualsiasi profondità.
+- Lo decide il Master quando applica il malus: nessun effetto, una riduzione a sua scelta, o blocco totale. È un moltiplicatore del progresso dei rami salvato sull'istanza dello status: 1 = nessun effetto, 0 = bloccato. Nessuna formula automatica.
+- Se il Master dà progresso a un ramo bloccato, l'avanzamento non produce nulla e il Master viene avvisato.
+
+**Specializzazioni e varianti.**
+- Nascono solo sull'istanza personale; sono vietate sulla riga del livello concesso.
+- Un livello concesso non chiude cicli: il ciclo si chiude quando l'istanza personale arriva a X.
+- Migrazione: se oggi ci sono specializzazioni o varianti agganciate a un livello concesso, vanno elencate all'autore, non spostate in automatico.
+
+**L'istanza nata dal prestito** (chiarimento dell'autore; corregge sopra «la regola dell'1% non serve più»).
+- L'istanza personale aperta durante un prestito è un contenitore: se alla fine della concessione è ancora al grado I, 0%, si toglie con il suo storico d'uso. Resta se contiene un qualsiasi progresso dato dal Master.
+- Vale solo per le istanze nate dal prestito. Un'abilità che il personaggio aveva già prima non si toglie mai, a qualunque percentuale.
+
+**Test.**
+- Prestito: Spada reale II 0%, concessa a X. Dato 5% → III, 72%. Poi dato 1% → III, 99%.
+- Blocco: Spada reale VIII 0%, bloccata a III. Dato 10% → VIII, 0,95%. Spada reale V 20%, bloccata a III, dato 50% → V, 39,5%. Per 1% reale al grado VIII agendo al III servono 10,5 punti.
+- Rami di un'abilità a X bloccata: Spada reale X bloccata a III, rami rallentati a 0,5. Su «Spada: Iaido» al grado IV, dato 10% → vale 5%. Con rami bloccati (0): nessun avanzamento, avviso al Master.
+
+## D90 — Uno status riapplicato consegna di nuovo, salvo un limite dichiarato
+
+Risponde alla domanda 4 (parte D81) di «Dopo D61–D82».
+
+**Regola.** Ogni volta che uno status arriva su un portatore che non lo aveva, consegna ciò che concede «una volta» (non vincolato): una nuova applicazione è un evento nuovo. Predefinito: nessun limite.
+
+**Limite esplicito.**
+- Chi crea lo status può dichiarare un numero massimo di consegne per personaggio; raggiunto il limite, le applicazioni dopo non consegnano più nulla.
+- Il limite si dichiara sulla singola concessione: uno status può consegnare una cosa ogni volta e un'altra una volta sola.
+- Vuoto vuol dire «senza limite», non zero.
+- Il programma conta le consegne ricevute da ciascun personaggio per ciascuna concessione.
+
+**Cosa non cambia.** Un'abilità già posseduta resta com'è; se viene consegnata di nuovo a un grado più basso vale l'insight (D88). Nessun limite automatico sull'insight: lo governa il limite di consegne.
+
+**Avviso nell'editor.** Uno status che consegna un'abilità senza limite di consegne viene segnalato: ogni riapplicazione potrà dare un insight. Solo un avviso, non un blocco.
+
+**Test.** «Morso del serpente» consegna «Veleno», senza limite: applicato, curato il Veleno, riapplicato → il Veleno torna. «Trance» consegna un'abilità con limite 1: alla seconda applicazione nessuna consegna e nessun insight.
+
 ---
 
 ## Scelte tecniche

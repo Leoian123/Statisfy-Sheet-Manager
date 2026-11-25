@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). **Aperte:** quelle della sezione «Dopo D61–D82», in fondo.
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. **Aperte: nessuna.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -519,7 +519,7 @@ Dettagli in [PASSO11.md](PASSO11.md).
 
 ## Dopo D61–D82
 
-### 1. I flag di una classe valgono solo per la classe attuale?
+### 1. I flag di una classe valgono solo per la classe attuale? — **Risposta: D83**
 
 Un flag di classe oggi è «incantatore» (cambia una riga del wizard dell'incantesimo).
 
@@ -531,7 +531,7 @@ Un flag di classe oggi è «incantatore» (cambia una riga del wizard dell'incan
 
 Dettagli in [D61_D73.md](D61_D73.md).
 
-#### 1. Lanciando con una specializzazione, valgono anche le passive della disciplina madre?
+#### 1. Lanciando con una specializzazione, valgono anche le passive della disciplina madre? — **Risposta: D84**
 
 - **Adesso:** no. Con «Vis: Fisica quantica» valgono le sue passive; quelle di «Vis» tacciono. Con «Vis» valgono solo quelle di «Vis». Combinando i due nodi valgono entrambe.
 - **Perché lo chiedo:** D64 dice «con una specializzazione si applicano le sue passive, se ne ha; con la radice solo quelle della radice». Dice anche che una specializzazione *è* la disciplina da cui deriva: si può leggere che chi lancia con la specializzazione ha anche le passive della madre.
@@ -541,14 +541,14 @@ Dettagli in [D61_D73.md](D61_D73.md).
 - **Cosa cambia al tavolo:** chi si specializza perde, lanciando con il ramo, la passiva guadagnata sulla disciplina madre. Oppure la tiene sempre.
 - Finché non rispondi valgono solo quelle del nodo scelto.
 
-#### 2. Quanti giorni hanno un mese e un anno del mondo di gioco?
+#### 2. Quanti giorni hanno un mese e un anno del mondo di gioco? — **Risposta: D85**
 
 - **Adesso:** un mese vale 30 giorni, un anno 365. Servono a contare una ricarica scritta in mesi o in anni (D73).
 - **Perché lo chiedo:** il mondo non ha un calendario nei documenti.
 - **Cosa cambia al tavolo:** una ricarica di «1 anno» torna pronta dopo 365 giorni di gioco, o dopo quanti ne ha il tuo anno.
 - Finché non rispondi valgono 30 e 365. Il valore è scritto in un punto solo.
 
-#### 3. La ricarica è dell'istanza o dell'abilità?
+#### 3. La ricarica è dell'istanza o dell'abilità? — **Risposta: D86**
 
 - **Adesso:** dell'istanza. Chi ha due «Dardo Arcano» (D62) ha due ricariche: può lanciare il secondo mentre il primo è in ricarica.
 - **Perché lo chiedo:** D62 dice che più istanze contano come una sola abilità per il grado. Non dice se anche per la ricarica.
@@ -562,7 +562,7 @@ Dettagli in [D61_D73.md](D61_D73.md).
 
 Dettagli in [D81.md](D81.md).
 
-#### 1. Un'attiva o una passiva concessa lascia qualcosa a chi perde la fonte?
+#### 1. Un'attiva o una passiva concessa lascia qualcosa a chi perde la fonte? — **Risposta: D87**
 
 - **Adesso:** no. Solo incantesimi, miracoli e skill hanno un'istanza personale. Un'attiva come «All In» non ha percentuale né cicli: persa la fonte se ne va, con i suoi usi, com'era prima.
 - **Perché lo chiedo:** D81 parla di «progresso maturato», e su un'attiva o una passiva non c'è nulla che il Master alzi.
@@ -572,14 +572,14 @@ Dettagli in [D81.md](D81.md).
 - **Cosa cambia al tavolo:** chi ha usato a lungo l'attiva di un titolo e lo perde, la perde sempre; oppure la tiene se gli hai segnato un progresso.
 - Finché non rispondi resta com'è.
 
-#### 2. Se il personaggio è arrivato da sé più in alto del livello concesso, quale grado vale?
+#### 2. Se il personaggio è arrivato da sé più in alto del livello concesso, quale grado vale? — **Risposta: D88**
 
 - **Adesso:** il più alto. «Spada» concessa al grado IV e sua al grado VI si usa al VI.
 - **Perché lo chiedo:** D81 dice «finché la concessione vale, l'abilità si usa al livello concesso». Alla lettera sarebbe il IV.
 - **Cosa cambia al tavolo:** ricevere un titolo può abbassare un'abilità che il personaggio aveva già più alta, oppure no.
 - Finché non rispondi vale il più alto.
 
-#### 3. Una specializzazione o una variante data sul livello concesso di chi è?
+#### 3. Una specializzazione o una variante data sul livello concesso di chi è? — **Risposta: D89**
 
 - **Adesso:** si può dare, e se ne va con il livello concesso quando la fonte è persa. Com'era prima.
 - **Le alternative:**
@@ -588,7 +588,7 @@ Dettagli in [D81.md](D81.md).
 - **Cosa cambia al tavolo:** la passiva di fine ciclo guadagnata su un'abilità concessa a X si perde con la fonte, oppure nasce sull'istanza personale e resta.
 - Finché non rispondi resta com'è.
 
-#### 4. Uno status riapplicato consegna di nuovo ciò che concede «una volta»?
+#### 4. Uno status riapplicato consegna di nuovo ciò che concede «una volta»? — **Risposta: D90**
 
 - **Adesso:** sì, ogni volta che lo status arriva su chi non lo ha. Un'abilità già sua resta com'è; uno status concesso viene applicato di nuovo.
 - **Le alternative:** come adesso; oppure una volta sola per personaggio, per sempre.
