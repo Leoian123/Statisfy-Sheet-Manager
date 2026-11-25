@@ -1,6 +1,8 @@
 // Talenti (passo 10): funzioni pure dei testi da leggere. Nessuna regola di gioco: che cosa un talento fa ai numeri lo
 // calcola il server, e nessun talento si riconosce dal nome. Testate in tests/talenti.test.ts.
+import type { RaritaDef } from "../api/catalogo.ts";
 import type { TalentoDef, TalentoPosseduto } from "../api/talenti.ts";
+import { bonusDi, bonusTesti } from "./titoli.ts";
 
 /** Il dettaglio di un talento, da leggere passandoci sopra. */
 export function dettaglioTalento(t: TalentoDef | TalentoPosseduto): string {
@@ -9,7 +11,7 @@ export function dettaglioTalento(t: TalentoDef | TalentoPosseduto): string {
     `${t.nome}${archiviato ? " (archiviato)" : ""}`,
     `Rarità: ${t.rarita_nome || "non definita"}`,
     t.descrizione,
-    t.modificatori.length ? `Ai numeri: ${t.modificatori.map((m) => m.testo).join(" · ")}` : "",
+    bonusDi(t.concessioni).length ? `Ai numeri: ${bonusTesti(t.concessioni).join(" · ")}` : "",
     t.concessioni.length ? `Concede: ${t.concessioni.map((c) => c.testo).join(" · ")}` : "",
     "possessori" in t && t.possessori.length ? `Lo possiede: ${possessoriTesto(t)}` : "",
   ];
@@ -26,4 +28,10 @@ export function motivoNonDare(t: TalentoDef, charId: number): string {
   if (t.archiviata) return "Archiviato: riportalo nel catalogo prima di darlo.";
   if (t.possessori.some((p) => p.tipo === "pg" && p.id === charId)) return "Lo possiede già.";
   return "";
+}
+
+/** Le rarità a cui un talento si può possedere (D76): da quella della definizione in su; tutte se non ne ha una. */
+export function raritaAmmesse(scala: RaritaDef[], minima: string | null): RaritaDef[] {
+  const i = minima ? scala.findIndex((r) => r.chiave === minima) : 0;
+  return i < 0 ? scala : scala.slice(i);
 }

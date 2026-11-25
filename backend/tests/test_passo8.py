@@ -179,7 +179,7 @@ def test_stat_total_keeps_item_and_title_bonuses_under_an_imposta():
     row = {"code": "STR", "stat_id": 1, "iniziale": 100, "levelup": 20, "titoli": 13, "oggetti": 7}
     assert rules.stat_total(row) == 127 and rules.stat_spiegazione(row) is None
     titolo = {**m("somma", 13, "passiva", nome="Ammazzadraghi"), "bersaglio_tipo": "statistica", "statistica_id": 1,
-              "origine": {"tipo": "voce", "nome": "Ammazzadraghi", "voce_tipo": "titolo"}}
+              "origine": {"tipo": "abilita", "nome": "Ammazzadraghi", "fonte_tipo": "titolo"}}
     mods = [titolo, {**m("imposta", 50), "bersaglio_tipo": "statistica", "statistica_id": 1},
             {**m("aumenta", 10), "bersaglio_tipo": "statistica", "statistica_id": 1}]
     [r] = rules.con_modificatori({"stats": [row]}, mods)["stats"]
@@ -685,35 +685,35 @@ def test_specialization_request_carries_modifiers(client, master, p1):
 
 # ---------------------------------------------------------------- l'aggancio per i passi 9–11
 
-def test_owned_traits_plug_in_without_touching_the_function(client, master):
-    """SCHEMA §3.8: le voci possedute come tratto (titoli, razza, classi, talenti) portano i loro modificatori con
-    `voce_id`, fonte passiva. Il passo 9 registra da dove leggerle; qui lo fa il test, con un titolo creato a mano."""
+def test_a_known_passive_carries_modifiers_and_a_source_never_does(client, master):
+    """SCHEMA §3.8, D82: i modificatori stanno solo su ciò che agisce. Una passiva che il personaggio conosce porta le
+    sue righe, fonte passiva; un titolo, un talento, una classe, una razza no: il loro bonus è una passiva concessa."""
     kid = pg_id(client, master, "Kelvin")
     prima = scheda(client, master, kid)
     with SessionLocal() as db:
-        titolo = catalogo.crea(db, "titolo", "Ammazzadraghi", stato="definita")
         s_str = db.scalar(select(Statistica.voce_id).where(Statistica.codice == "STR"))
-        [riga_] = MOD.imposta_di_voce(db, titolo, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 10},])
-        assert riga_.fonte == "passiva"                                    # lo decide il tipo della voce, non chi scrive
-        with pytest.raises(MOD.ModificatoreNonValido):                      # solo uno status ha un'istanza con un'intensità
-            MOD.imposta_di_voce(db, titolo, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": None}])
+        for tipo in ("titolo", "talento", "classe", "razza"):
+            fonte = catalogo.crea(db, tipo, "Ammazzadraghi", stato="definita")
+            with pytest.raises(MOD.ModificatoreNonValido, match="non porta modificatori diretti"):
+                MOD.imposta_di_voce(db, fonte, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 10}])
         with pytest.raises(MOD.ModificatoreNonValido):
             MOD.imposta_di_voce(db, db.get(Voce, s_str), [])                # una statistica non concede modificatori
-        db.commit()
-        tid = titolo.id
-
-    def titoli(db, p):
-        return [{"voce_id": tid, "nome": "Ammazzadraghi", "acquisito_at": "2026-11-25T00:00:00"}] if isinstance(p, Character) and p.id == kid else []
-    MOD.registra_tratti(titoli)
-    try:
-        c = scheda(client, master, kid)
-        assert c["totals"]["STR"] == prima["totals"]["STR"] + 10
-        [x] = [v for v in riga(c, "STR")["modificatori"]["applicati"] if v["origine"] == "voce"]
-        assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Ammazzadraghi", "passiva", "+10", tid)
-    finally:
-        MOD._TRATTI.remove(titoli)
-    assert scheda(client, master, kid)["totals"] == prima["totals"]
-
+        db.rollback()
+    r = client.post("/api/abilita", json={"tipo": "passiva", "nome": "Braccio forte", "modificatori": [
+        {"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 10}]}, headers=master)
+    assert r.status_code == 201, r.text
+    aid = r.json()["id"]
+    with SessionLocal() as db:
+        [riga_] = MOD.righe_della_voce(db, aid)
+        assert riga_.fonte == "passiva"                                    # lo decide il tipo della voce, non chi scrive
+        with pytest.raises(MOD.ModificatoreNonValido):                      # solo uno status ha un'istanza con un'intensità
+            MOD.imposta_di_voce(db, aid, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": None}])
+    assert client.post(f"/api/abilita/portatori/pg/{kid}", json={"abilita_id": aid}, headers=master).status_code == 201
+    c = scheda(client, master, kid)
+    assert c["totals"]["STR"] == prima["totals"]["STR"] + 10
+    [x] = [v for v in riga(c, "STR")["modificatori"]["applicati"] if v["nome"] == "Braccio forte"]
+    assert (x["fonte"], x["effetto"], x["origine"], x["origine_id"]) == ("passiva", "+10", "abilita", aid)
+    assert "concessa_da" not in x  # la conosce per conto suo: nessuna fonte gliela concede
 
 # ---------------------------------------------------------------- la revisione 0017
 

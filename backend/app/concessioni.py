@@ -1,96 +1,146 @@
-"""Le concessioni (passo 9 della migrazione a entità, docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18).
+"""Le concessioni (docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18, **D80, D82**, scelta tecnica 1000).
 
-È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità». Le
-fonti sono i titoli (passo 9), i talenti (passo 10, app/talenti.py), le classi e le razze (passo 11), ognuna
+È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità», ed è
+**tutto** ciò che una fonte dà (D82: una fonte non porta modificatori diretti; un bonus è un'abilità passiva che
+porta il modificatore, concessa da qui). Le fonti sono i titoli, i talenti, le classi e le razze, ognuna
 registrandosi con `registra_fonte`.
 
-Una concessione è `{fonte_id, oggetto_id, modo, parametri}`, tutti id del catalogo:
-- **`tratto`**: vale finché il personaggio possiede la fonte. Chi perde la fonte lo perde; ciò che cambi nella
-  definizione vale subito per chi la possiede (D6: retroattivo).
-- **`dotazione`**: ricevuta una volta, quando la fonte viene acquisita. Non si toglie perdendo la fonte e non si
-  riassegna da sola: una dotazione aggiunta dopo non arriva a chi la fonte la ha già.
+Una concessione è `{fonte_id, oggetto_id, vincolata, parametri}`, tutti id del catalogo. **Un solo campo** dice
+come arriva (D80, scelta 1000):
+- **vincolata**: vale solo finché il personaggio ha la fonte. Si **calcola in lettura** e segue la definizione della
+  fonte: una concessione aggiunta arriva a chi la fonte la ha, una tolta sparisce. Per una classe «avere la fonte»
+  vuol dire che la classe **attuale** è quella o una sua specializzazione: lasciato l'albero la concessione smette di
+  valere (non si cancella), e torna se il personaggio torna a quella classe.
+- **non vincolata** (predefinito): si **consegna** al personaggio quando riceve la fonte, e da lì è sua. Una
+  concessione non vincolata aggiunta dopo viene consegnata anche a chi la fonte la ha già; tolta dalla fonte, ciò che
+  è stato consegnato resta. Persa la fonte, resta.
 
 Che cosa si può concedere, e come si realizza:
 
-| Oggetto | `tratto` | `dotazione` | `parametri` |
+| Oggetto | vincolata | non vincolata | `parametri` |
 |---|---|---|---|
-| un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché possiede la fonte: `allinea` la crea e la toglie | `pg_abilita.dai`, una volta, se non la conosce già | `grado`: il grado di partenza |
-| uno **status** | lo ha addosso finché possiede la fonte, **senza una riga**: si legge da qui (`status_di_tratto`) | `status_istanze.applica`, una volta, origine `sistema` | `stack`, `valore`; `durata_s` solo per la dotazione |
+| un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché la concessione vale: `allinea` la crea e la toglie | `pg_abilita.dai`, una volta, se non la conosce già: un'istanza sua, senza `concessione_id` | `grado`: il grado di partenza |
+| uno **status** | lo ha addosso finché la concessione vale, **senza una riga** e senza durata: si legge da qui (`status_vincolati`) | `status_istanze.applica`, una volta, origine `sistema`, con la durata scritta (vuota = perenne) | `stack`, `valore`; `durata_s` solo se non vincolata |
 
-**Perché il tratto di un'abilità ha un'istanza.** Un'abilità si usa con la sua istanza: l'id serve alle ricariche,
-allo storico d'uso, al paradigma, al diario (passo 7c). L'istanza non è una copia (non ha né nome né meccanica: tutto
-si legge dal catalogo), ma è una riga, e quindi va tenuta allineata al possesso della fonte. Lo fa `allinea`, in un
-punto solo, chiamato ogni volta che il possesso o le concessioni cambiano; se la concessione viene cancellata il
-database toglie le sue istanze (ON DELETE CASCADE). Uno status di tratto, che non ha bisogno di un id, non ha righe.
+**Perché un'abilità vincolata ha un'istanza.** Un'abilità si usa con la sua istanza: l'id serve alle ricariche, allo
+storico d'uso, al paradigma, al diario (passo 7c). La verità resta il calcolo (`_concesse`): l'istanza è la riga che
+serve a usarla, tenuta allineata in un punto solo (`allinea`), chiamato ogni volta che il possesso o le concessioni
+cambiano. Non ha né nome né meccanica. D81 (non ancora fatto) separerà il livello concesso dal progresso personale
+con un'istanza propria al primo uso: il punto in cui agganciarla è `allinea`, che è l'unico a sapere quando una
+concessione vincolata comincia e smette di valere.
 
-Chi sa **chi possiede che cosa** si registra con `registra_fonte(tipo, possedute, possessori)`: questo modulo non
-conosce le tabelle di possesso (`pg_titolo`, `pg_classe`, `razza_id`).
+**Da dove viene un'abilità (`provenienza`).** Si calcola in lettura, senza altre colonne (D80: «nessun'altra
+modifica allo schema»): un'istanza vincolata viene dalla sua concessione; un'istanza del personaggio viene dalla
+fonte **che detiene adesso** e che la concede in modo non vincolato. Persa la fonte, l'abilità resta ed è solo sua.
+È ciò che la spiegazione di un numero mostra sotto il nome della passiva (D82), che decide la colonna «Titoli»
+(D21) e che dice se un tetto viene da un talento (D69).
+
+Chi sa **chi possiede che cosa** si registra con `registra_fonte`: questo modulo non conosce le tabelle di possesso
+(`pg_titolo`, `pg_talento`, `pg_classe`, `razza_id`).
 
 Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
 import math
-from typing import Any, Callable, Iterable, Literal, Mapping
+from typing import Any, Callable, Iterable, Mapping, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import modificatori as MOD
 from . import pg_abilita as PA
+from . import rules
 from . import status_istanze as SI
-from .models import _MODI_CONCESSIONE, Abilita, Character, Concessione, Npc, Status, Voce
+from .models import Abilita, Character, Concessione, Npc, Status, Voce
 
 Portatore = Character | Npc
-MODI = _MODI_CONCESSIONE  # tratto, dotazione
-NOMI_MODI = {"tratto": "finché lo possiede", "dotazione": "una volta, quando lo riceve"}
 # I tipi di voce che si possono concedere oggi: ognuno ha la sua realizzazione qui sotto. Aggiungerne uno è scrivere
 # quella realizzazione (un titolo che concede un altro titolo, un oggetto…).
 OGGETTI = ("abilita", "status")
 MAX_RIGHE = 50
+MAX_BONUS = 20
 GRADO_MAX = 99
+NOME_MAX = 120
 _PARAMETRI = {"abilita": ("grado",), "status": ("stack", "valore", "durata_s")}
+NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
+SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza) non porta modificatori diretti: un bonus è un'abilità "
+                      "passiva concessa. Scrivilo in «bonus»: nasce la passiva e la concessione che la dà.")
 
 
 class ConcessioneNonValida(ValueError):
-    """Concessione rifiutata: fonte, oggetto, modo o parametri non ammessi."""
+    """Concessione rifiutata: fonte, oggetto o parametri non ammessi."""
 
 
 class RigaIn(BaseModel):
-    """Una concessione come la manda un editor. `id` = la riga che si sta correggendo; senza, è nuova."""
+    """Una concessione come la manda un editor. `id` = la riga che si sta correggendo; senza, è nuova.
+    `vincolata`: vera = vale solo finché il personaggio ha la fonte; falsa (predefinito) = consegnata, e resta."""
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     oggetto_id: int
-    modo: Literal["tratto", "dotazione"]
+    vincolata: bool = False
     parametri: dict[str, Any] | None = None
+
+
+class BonusIn(BaseModel):
+    """**Un bonus scritto nell'editor di una fonte** (D82, «+5 Forza»): con un solo gesto nasce l'abilità passiva che
+    porta quei modificatori e la concessione che la dà. `nome` = il nome della passiva (senza, lo propone il
+    programma dal nome della fonte e dal bonus); `modificatori` come nell'editor di una passiva."""
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=NOME_MAX)
+    vincolata: bool = False
+    modificatori: list[MOD.RigaIn] = Field(min_length=1, max_length=20)
 
 
 def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
     return None if dati is None else [r.model_dump() for r in dati]
 
 
+def bonus_di(dati: Iterable[BonusIn] | None) -> list[dict] | None:
+    return None if dati is None else [b.model_dump() for b in dati]
+
+
 # ---------------------------------------------------------------- chi possiede le fonti
 
-# {tipo di voce della fonte: (possedute, possessori)}:
-#   possedute(db, portatore) -> [{voce_id, tipo, nome, acquisito_at}]  le fonti di quel tipo che il portatore possiede
-#   possessori(db, voce_id)  -> [portatori]                            chi possiede quella fonte
-_FONTI: dict[str, tuple[Callable[[Session, Any], list[dict]], Callable[[Session, int], list]]] = {}
+class _Fonte(NamedTuple):
+    detenute: Callable[[Session, Any], list[dict]]    # (db, portatore) -> le fonti di quel tipo che **detiene**
+    detentori: Callable[[Session, int], list]         # (db, voce_id)   -> chi detiene quella fonte
+    vincolanti: Callable[[Session, Any], list[dict]]  # (db, portatore) -> le fonti le cui concessioni vincolate valgono adesso
+    vincolati: Callable[[Session, int], list]         # (db, voce_id)   -> per chi valgono le sue concessioni vincolate
 
 
-def registra_fonte(tipo: str, possedute: Callable[[Session, Any], list[dict]],
-                   possessori: Callable[[Session, int], list]) -> None:
-    _FONTI[tipo] = (possedute, possessori)
+# {tipo di voce della fonte: _Fonte}. Ogni fonte è {voce_id, tipo, nome, acquisito_at}.
+_FONTI: dict[str, _Fonte] = {}
 
 
-def _fonti_registrate() -> dict:
+def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], detentori: Callable[[Session, int], list],
+                   *, vincolanti: Callable[[Session, Any], list[dict]] | None = None,
+                   vincolati: Callable[[Session, int], list] | None = None) -> None:
+    """`detenute` / `detentori`: chi **ha ricevuto** la fonte (a loro si consegnano le concessioni non vincolate).
+    `vincolanti` / `vincolati`: per chi le concessioni **vincolate** valgono adesso. Sono la stessa cosa per titoli,
+    talenti e razza; per le classi no (D80): si detengono tutte le classi acquisite, ma vincolano solo l'attuale e
+    le sue madri."""
+    _FONTI[tipo] = _Fonte(detenute, detentori, vincolanti or detenute, vincolati or detentori)
+
+
+def _fonti_registrate() -> dict[str, _Fonte]:
     from . import classi, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
     return _FONTI
 
 
-def possedute(db: Session, p: Portatore) -> list[dict]:
-    """Tutte le fonti che il portatore possiede, di ogni tipo registrato, dalla più vecchia."""
-    out = [v for fn, _ in _fonti_registrate().values() for v in fn(db, p)]
-    return sorted(out, key=lambda v: (str(v.get("acquisito_at") or ""), v["voce_id"]))
+def _ordinate(fonti: Iterable[dict]) -> list[dict]:
+    return sorted(fonti, key=lambda v: (str(v.get("acquisito_at") or ""), v["voce_id"]))
+
+
+def detenute(db: Session, p: Portatore) -> list[dict]:
+    """Tutte le fonti che il portatore detiene, di ogni tipo registrato, dalla più vecchia."""
+    return _ordinate(v for f in _fonti_registrate().values() for v in f.detenute(db, p))
+
+
+def vincolanti(db: Session, p: Portatore) -> list[dict]:
+    """Le fonti le cui concessioni vincolate valgono adesso per il portatore, dalla più vecchia."""
+    return _ordinate(v for f in _fonti_registrate().values() for v in f.vincolanti(db, p))
 
 
 # ---------------------------------------------------------------- validazione
@@ -101,7 +151,7 @@ def _intero(v, cosa: str, minimo: int, massimo: int) -> int:
     return v
 
 
-def _parametri(tipo: str, modo: str, grezzi: Any, a: Abilita | None) -> dict | None:
+def _parametri(tipo: str, vincolata: bool, grezzi: Any, a: Abilita | None) -> dict | None:
     """I parametri validati per quel tipo di oggetto: solo le chiavi previste, con valori sensati. Vuoti = None."""
     if grezzi is None or grezzi == {}:
         return None
@@ -128,9 +178,9 @@ def _parametri(tipo: str, modo: str, grezzi: Any, a: Abilita | None) -> dict | N
                 raise ConcessioneNonValida("Concessione: l'intensità dello status è un numero.")
             out["valore"] = float(v)
         if grezzi.get("durata_s") is not None:
-            if modo == "tratto":
-                raise ConcessioneNonValida("Concessione: uno status posseduto come tratto non ha una durata: resta "
-                                           "finché si possiede la fonte.")
+            if vincolata:
+                raise ConcessioneNonValida("Concessione: uno status vincolato non ha una durata: resta finché il "
+                                           "personaggio ha la fonte.")
             out["durata_s"] = _intero(grezzi["durata_s"], "la durata in secondi", 1, SI.MAX_SECONDI)
     return out or None
 
@@ -142,6 +192,12 @@ def _fonte(db: Session, fonte: Voce | int) -> Voce:
     if v.tipo not in _fonti_registrate():
         raise ConcessioneNonValida(f"Una voce di tipo «{v.tipo}» non concede nulla (oggi: {', '.join(_FONTI)}).")
     return v
+
+
+def _tetto_ammesso(db: Session, fonte: Voce, ogg: Voce) -> None:
+    """D69: una passiva che cambia il tetto di critico o blocco la concede solo un talento."""
+    if ogg.tipo == "abilita" and fonte.tipo != rules.FONTE_DEL_TETTO and MOD.tocca_tetto(db, ogg.id):
+        raise ConcessioneNonValida(f"«{ogg.nome}» cambia il tetto di critico o blocco: lo può concedere solo un talento.")
 
 
 def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
@@ -156,11 +212,14 @@ def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
     for g in righe:
         if not isinstance(g, Mapping):
             raise ConcessioneNonValida("Concessione: un oggetto con ciò che si concede e come.")
-        oid, modo = g.get("oggetto_id"), g.get("modo")
+        oid, vincolata = g.get("oggetto_id"), g.get("vincolata", False)
         if isinstance(oid, bool) or not isinstance(oid, int):
             raise ConcessioneNonValida("Concessione: ciò che si concede si indica con il suo id.")
-        if modo not in MODI:
-            raise ConcessioneNonValida(f"Concessione: il modo è uno fra {', '.join(MODI)}.")
+        if "modo" in g:
+            raise ConcessioneNonValida("Concessione: «tratto» e «dotazione» non ci sono più. Indica «vincolata»: "
+                                       "vera o falsa.")
+        if not isinstance(vincolata, bool):
+            raise ConcessioneNonValida("Concessione: «vincolata» è vero o falso.")
         ogg = db.get(Voce, oid)
         if ogg is None or ogg.tipo not in OGGETTI:
             raise ConcessioneNonValida("Concessione: si concede un'abilità o uno status del catalogo.")
@@ -171,10 +230,11 @@ def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
         visti.add(oid)
         if ogg.tipo == "abilita" and db.get(Abilita, oid) is None or ogg.tipo == "status" and db.get(Status, oid) is None:
             raise ConcessioneNonValida("Concessione: la voce indicata non è completa nel catalogo.")
+        _tetto_ammesso(db, fonte, ogg)
         a = db.get(Abilita, oid) if ogg.tipo == "abilita" else None
         rid = g.get("id")
         out.append({"id": rid if isinstance(rid, int) and not isinstance(rid, bool) else None, "oggetto_id": oid,
-                    "modo": modo, "parametri": _parametri(ogg.tipo, modo, g.get("parametri"), a)})
+                    "vincolata": vincolata, "parametri": _parametri(ogg.tipo, vincolata, g.get("parametri"), a)})
     return out
 
 
@@ -186,7 +246,8 @@ def _nomi(db: Session, ids: Iterable[int]) -> dict[int, Voce]:
 
 
 def testo(r: Mapping) -> str:
-    """Una concessione da leggere: «All In (attiva) finché lo possiede», «Spada (skill) al grado 3, una volta»."""
+    """Una concessione da leggere: «All In (attiva) · finché ha la fonte», «Spada (skill) al grado 3 · una volta, e
+    resta»."""
     tipo = r.get("oggetto_sottotipo") or r.get("oggetto_tipo") or ""
     par = r.get("parametri") or {}
     extra = []
@@ -199,24 +260,28 @@ def testo(r: Mapping) -> str:
     if par.get("durata_s"):
         extra.append(f"per {par['durata_s']} s")
     return f"{r.get('oggetto') or 'voce'} ({tipo})" + (" " + ", ".join(extra) if extra else "") \
-        + (" · finché lo possiede" if r.get("modo") == "tratto" else " · una volta")
+        + f" · {NOMI_VINCOLO[bool(r.get('vincolata'))]}"
 
 
 def _n(x: float) -> str:
     return str(int(x)) if float(x).is_integer() else str(x).replace(".", ",")
 
 
-def _out(c: Concessione, voci: Mapping[int, Voce]) -> dict:
+def _out(c: Concessione, voci: Mapping[int, Voce], mods: Mapping[int, list[dict]]) -> dict:
     o = voci.get(c.oggetto_id)
     r = {"id": c.id, "fonte_id": c.fonte_id, "oggetto_id": c.oggetto_id, "oggetto": o.nome if o else None,
          "oggetto_tipo": o.tipo if o else None, "oggetto_sottotipo": (o.sottotipo or None) if o else None,
-         "archiviato": bool(o and o.stato == "archiviata"), "modo": c.modo, "parametri": c.parametri or None}
+         "archiviato": bool(o and o.stato == "archiviata"), "vincolata": bool(c.vincolata),
+         "parametri": c.parametri or None,
+         # ciò che la passiva concessa cambia ai numeri (D82): il bonus si legge qui, sotto la fonte che lo dà
+         "modificatori": mods.get(c.oggetto_id, [])}
     return {**r, "testo": testo(r)}
 
 
 def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
     """{id della fonte: [concessioni con i nomi]}: {id, fonte_id, oggetto_id, oggetto (nome), oggetto_tipo,
-    oggetto_sottotipo, archiviato, modo, parametri, testo}. Senza indicare le fonti: tutte."""
+    oggetto_sottotipo, archiviato, vincolata, parametri, modificatori (le righe che la passiva concessa porta, con i
+    nomi: vuote per tutto il resto), testo}. Senza indicare le fonti: tutte."""
     q = select(Concessione).order_by(Concessione.id)
     if fonte_ids is not None:
         ids = list(fonte_ids)
@@ -225,57 +290,82 @@ def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, l
         q = q.where(Concessione.fonte_id.in_(ids))
     righe = list(db.scalars(q))
     voci = _nomi(db, {c.oggetto_id for c in righe})
+    passive = [i for i, v in voci.items() if v.tipo == "abilita" and v.sottotipo == MOD.ABILITA_CON_MODIFICATORI]
+    mods = MOD.di_voci(db, passive)
     out: dict[int, list[dict]] = {}
     for c in righe:
-        out.setdefault(c.fonte_id, []).append(_out(c, voci))
+        out.setdefault(c.fonte_id, []).append(_out(c, voci, mods))
+    return out
+
+
+def bonus_fissi(righe: Iterable[Mapping] | None) -> dict[str, float]:
+    """{codice della statistica: bonus fisso} che le passive concesse da quelle righe (come le dà `di_fonti`) danno
+    in tutto: i soli `somma` sulle statistiche. Serve a chi mostra «il bonus di un titolo» in una riga (la Forgia)."""
+    out: dict[str, float] = {}
+    for r in righe or []:
+        for m in r.get("modificatori") or []:
+            if m.get("bersaglio_tipo") == "statistica" and m.get("tipo") == "somma" and m.get("statistica"):
+                out[m["statistica"]] = rules.clean(out.get(m["statistica"], 0) + (m.get("valore") or 0))
     return out
 
 
 def fonti_di(db: Session, concessione_ids: Iterable[int]) -> dict[int, dict]:
-    """{id della concessione: {concessione_id, fonte_id, fonte (nome), fonte_tipo}}: da dove viene un tratto."""
+    """{id della concessione: {concessione_id, fonte_id, fonte (nome), fonte_tipo, vincolata}}: da dove viene."""
     ids = [i for i in concessione_ids if i is not None]
     if not ids:
         return {}
     righe = list(db.scalars(select(Concessione).where(Concessione.id.in_(ids))))
     voci = _nomi(db, {c.fonte_id for c in righe})
     return {c.id: {"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": voci[c.fonte_id].nome,
-                   "fonte_tipo": voci[c.fonte_id].tipo} for c in righe if c.fonte_id in voci}
+                   "fonte_tipo": voci[c.fonte_id].tipo, "vincolata": bool(c.vincolata)}
+            for c in righe if c.fonte_id in voci}
+
+
+def fonti_non_talento(db: Session, oggetto_id: int) -> list[str]:
+    """I nomi delle fonti che concedono quella voce e **non** sono talenti (D69: lo chiede chi scrive un modificatore
+    sul tetto di critico o blocco)."""
+    return [nome for nome, in db.execute(
+        select(Voce.nome).join(Concessione, Concessione.fonte_id == Voce.id)
+        .where(Concessione.oggetto_id == oggetto_id, Voce.tipo != rules.FONTE_DEL_TETTO).order_by(Voce.nome_norm))]
 
 
 def per_editor(db: Session) -> dict:
-    """Da dove un editor sceglie che cosa concedere: i modi e, dal catalogo, le abilità e gli status, per id.
-    {modi: [{v, nome}], abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}"""
+    """Da dove un editor sceglie che cosa concedere: dal catalogo, le abilità e gli status, per id.
+    {abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}"""
     ab = [{"id": v.id, "nome": v.nome, "tipo": v.sottotipo, "x": v.x_ciclo or 10, "archiviata": v.stato == "archiviata"}
           for v in db.scalars(select(Voce).join(Abilita, Abilita.voce_id == Voce.id).order_by(Voce.nome_norm))]
     st = [{"id": v.id, "nome": v.nome, "archiviata": v.stato == "archiviata"}
           for v in db.scalars(select(Voce).join(Status, Status.voce_id == Voce.id).order_by(Voce.nome_norm))]
-    return {"modi": [{"v": m, "nome": NOMI_MODI[m]} for m in MODI], "abilita": ab, "status": st}
+    return {"abilita": ab, "status": st}
 
 
-def _tratti(db: Session, p: Portatore, tipo: str) -> list[dict]:
-    """Le concessioni in modo `tratto` delle fonti che il portatore possiede, il cui oggetto è di quel tipo:
-    [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, oggetto_id, parametri}], dalla fonte più vecchia."""
-    fonti = possedute(db, p)
+def _concesse(db: Session, p: Portatore, tipo: str, *, vincolata: bool, fonti: list[dict] | None = None) -> list[dict]:
+    """Le concessioni (vincolate, oppure non vincolate) il cui oggetto è di quel tipo, dalle fonti che per il
+    portatore contano: per le vincolate quelle che **vincolano adesso**, per le altre quelle che **detiene**.
+    [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, oggetto_id, parametri, vincolata}], dalla fonte più
+    vecchia. È il calcolo in lettura di D80: nessuna riga dice che una concessione vincolata vale."""
+    if fonti is None:
+        fonti = vincolanti(db, p) if vincolata else detenute(db, p)
     if not fonti:
         return []
     per_id = {f["voce_id"]: f for f in fonti}
     ordine = {f["voce_id"]: i for i, f in enumerate(fonti)}
     q = (select(Concessione).join(Voce, Voce.id == Concessione.oggetto_id)
-         .where(Concessione.fonte_id.in_(per_id), Concessione.modo == "tratto", Voce.tipo == tipo))
+         .where(Concessione.fonte_id.in_(per_id), Concessione.vincolata.is_(vincolata), Voce.tipo == tipo))
     righe = sorted(db.scalars(q), key=lambda c: (ordine[c.fonte_id], c.id))
     return [{"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": per_id[c.fonte_id]["nome"],
              "fonte_tipo": per_id[c.fonte_id]["tipo"], "acquisito_at": per_id[c.fonte_id].get("acquisito_at") or "",
-             "oggetto_id": c.oggetto_id, "parametri": c.parametri or {}} for c in righe]
+             "oggetto_id": c.oggetto_id, "parametri": c.parametri or {}, "vincolata": vincolata} for c in righe]
 
 
-def status_di_tratto(db: Session, p: Any) -> list[dict]:
-    """**Gli status che il portatore ha come tratto**, calcolati adesso: nessuna riga li rappresenta. Uno stesso
-    status concesso da due fonti compare una volta, dalla più vecchia.
+def status_vincolati(db: Session, p: Any) -> list[dict]:
+    """**Gli status che il portatore ha per una concessione vincolata**, calcolati adesso: nessuna riga li
+    rappresenta e non hanno durata. Uno stesso status concesso da due fonti compare una volta, dalla più vecchia.
     [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, status_id, stack, valore}]"""
     if not isinstance(p, (Character, Npc)):
         return []
     out, visti = [], set()
-    for t in _tratti(db, p, "status"):
+    for t in _concesse(db, p, "status", vincolata=True):
         if t["oggetto_id"] in visti:
             continue
         visti.add(t["oggetto_id"])
@@ -286,52 +376,156 @@ def status_di_tratto(db: Session, p: Any) -> list[dict]:
     return out
 
 
+def provenienza(db: Session, p: Any, istanze: Iterable[Any]) -> dict[int, dict]:
+    """**Da quale fonte viene ogni istanza di abilità del portatore**, calcolato adesso:
+    {id dell'istanza: {concessione_id, fonte_id, fonte, fonte_tipo, vincolata}}. `istanze` = righe di `pg_abilita`
+    (servono `id`, `abilita_id`, `concessione_id`).
+    - Un'istanza vincolata (`concessione_id`) viene dalla sua concessione.
+    - Un'istanza del personaggio viene dalla fonte che **detiene adesso** e che concede quell'abilità in modo non
+      vincolato (la più vecchia, se sono più d'una). Se non c'è, l'abilità è solo sua e qui non compare: chi ha perso
+      il titolo tiene la passiva che il titolo gli aveva consegnato, ma non è più «del titolo»."""
+    istanze = list(istanze)
+    if not istanze or not isinstance(p, (Character, Npc)):
+        return {}
+    out: dict[int, dict] = {}
+    vinc = fonti_di(db, {r.concessione_id for r in istanze if r.concessione_id is not None})
+    libere: dict[int, dict] = {}
+    if any(r.concessione_id is None for r in istanze):
+        for t in _concesse(db, p, "abilita", vincolata=False):
+            libere.setdefault(t["oggetto_id"], {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo",
+                                                                  "vincolata")})
+    for r in istanze:
+        da = vinc.get(r.concessione_id) if r.concessione_id is not None else libere.get(r.abilita_id)
+        if da is not None:
+            out[r.id] = da
+    return out
+
+
 # ---------------------------------------------------------------- scrittura
 
-def imposta(db: Session, fonte: Voce | int, righe: Any) -> list[str]:
-    """Le concessioni di una fonte diventano esattamente `righe`: [{id?, oggetto_id, modo, parametri}]. Una riga
+def imposta(db: Session, fonte: Voce | int, righe: Any, *, applicata_da: int | None = None) -> list[str]:
+    """Le concessioni di una fonte diventano esattamente `righe`: [{id?, oggetto_id, vincolata, parametri}]. Una riga
     indicata con il suo `id` resta quella e cambia; una senza nasce; quelle non più indicate spariscono.
-    Poi i tratti si riallineano **per tutti quelli che possiedono la fonte** (D6: retroattivo): chi la possiede
-    riceve le abilità di tratto nuove e perde quelle tolte. Le dotazioni no: non si riassegnano da sole.
-    Ritorna ciò che il Master è bene sappia (un'abilità di tratto che a qualcuno non si è potuta dare)."""
+    Poi (scelta 1000):
+    - le **vincolate** si riallineano per tutti quelli per cui valgono: ricevono le abilità nuove e perdono quelle
+      tolte;
+    - una **non vincolata nuova** (o che prima era vincolata) viene consegnata a chi detiene la fonte; una tolta
+      lascia ciò che è già stato consegnato.
+    Ritorna ciò che il Master è bene sappia."""
     v = _fonte(db, fonte)
     volute = _valide(db, v, righe)
     attuali = {c.id: c for c in db.scalars(select(Concessione).where(Concessione.fonte_id == v.id).order_by(Concessione.id))}
     tenute: set[int] = set()
+    da_consegnare: list[Concessione] = []
     for r in volute:
         c = attuali.get(r["id"]) if r["id"] is not None and r["id"] not in tenute else None
         if c is None:
             c = Concessione(fonte_id=v.id)
             db.add(c)
+            nuova = True
         else:
             tenute.add(c.id)
-        c.oggetto_id, c.modo, c.parametri = r["oggetto_id"], r["modo"], r["parametri"]
+            # la stessa riga che cambia oggetto o smette di essere vincolata è, per chi detiene la fonte, una consegna nuova
+            nuova = c.oggetto_id != r["oggetto_id"] or bool(c.vincolata)
+        c.oggetto_id, c.vincolata, c.parametri = r["oggetto_id"], r["vincolata"], r["parametri"]
+        if nuova and not c.vincolata:
+            da_consegnare.append(c)
     db.flush()
-    portatori = _fonti_registrate()[v.tipo][1](db, v.id)
     via = [c for i, c in attuali.items() if i not in tenute]
-    # prima le istanze di tratto delle righe che spariscono passano a un'altra concessione posseduta, o si tolgono:
-    # la riga non si cancella finché un'istanza la indica (il CASCADE del database resta la rete di sicurezza)
+    return _propaga(db, v, da_consegnare, via, applicata_da=applicata_da)
+
+
+def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[Concessione], *,
+             applicata_da: int | None = None) -> list[str]:
+    """Dopo che le concessioni di una fonte sono cambiate: riallinea le vincolate per chi ne è vincolato, consegna le
+    non vincolate nuove a chi detiene la fonte, poi cancella le righe tolte."""
+    f = _fonti_registrate()[v.tipo]
     note: list[str] = []
-    for p in portatori:
-        note += allinea(db, p, senza={c.id for c in via})
+    senza = {c.id for c in via}
+    visti: set[tuple] = set()
+    detentori = f.detentori(db, v.id)
+    # prima le istanze vincolate alle righe che spariscono passano a un'altra concessione che vale, o si tolgono: la
+    # riga non si cancella finché un'istanza la indica (il CASCADE del database resta la rete di sicurezza)
+    for p in [*f.vincolati(db, v.id), *detentori]:
+        chiave = (type(p).__name__, p.id)
+        if chiave not in visti:
+            visti.add(chiave)
+            note += allinea(db, p, senza=senza)
+    for c in da_consegnare:
+        for p in detentori:
+            note += _consegna(db, p, c, v.nome, applicata_da=applicata_da, zitta=True)
     for c in via:
         db.delete(c)
     db.flush()
     return note
 
 
+def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int | None = None) -> list[str]:
+    """**Il bonus scritto nell'editor di una fonte** (D82): per ogni voce di `bonus` = [{nome?, vincolata,
+    modificatori}] nasce un'abilità passiva che porta quei modificatori (app/abilita.py, app/modificatori.py) e la
+    concessione che la dà, nella stessa transazione. È una comodità: nel modello esiste solo la passiva, che dopo si
+    modifica da Mondo → Abilità come ogni altra. Ritorna le note."""
+    from . import abilita as AB  # import locale: le abilità non conoscono le concessioni
+    v = _fonte(db, fonte)
+    if bonus is None:
+        return []
+    if isinstance(bonus, (str, bytes, Mapping)) or not isinstance(bonus, Iterable):
+        raise ConcessioneNonValida("Bonus: un elenco.")
+    bonus = list(bonus)
+    if len(bonus) > MAX_BONUS:
+        raise ConcessioneNonValida(f"Bonus: al massimo {MAX_BONUS} per volta.")
+    nuove: list[Concessione] = []
+    for b in bonus:
+        if not isinstance(b, Mapping) or not b.get("modificatori"):
+            raise ConcessioneNonValida("Bonus: indica almeno un modificatore.")
+        vincolata = b.get("vincolata", False)
+        if not isinstance(vincolata, bool):
+            raise ConcessioneNonValida("Bonus: «vincolata» è vero o falso.")
+        if db.scalar(select(Concessione.id).where(Concessione.fonte_id == v.id).limit(1).offset(MAX_RIGHE - 1)) is not None:
+            raise ConcessioneNonValida(f"Concessioni: al massimo {MAX_RIGHE} per fonte.")
+        try:
+            nome = str(b.get("nome") or "").strip() or _nome_bonus(db, v, MOD.testi(db, b["modificatori"]))
+            a = AB.crea(db, MOD.ABILITA_CON_MODIFICATORI, nome, descrizione=f"Bonus di «{v.nome}».", creata_da=creata_da)
+            MOD.imposta_di_voce(db, a.voce, b["modificatori"], fonte_tetto=v.tipo)
+        except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
+            raise ConcessioneNonValida(str(e)) from None
+        c = Concessione(fonte_id=v.id, oggetto_id=a.voce_id, vincolata=vincolata, parametri=None)
+        db.add(c)
+        nuove.append(c)
+    db.flush()
+    return _propaga(db, v, [c for c in nuove if not c.vincolata], [], applicata_da=creata_da)
+
+
+def _nome_bonus(db: Session, fonte: Voce, testi: list[str]) -> str:
+    """Il nome proposto per la passiva di un bonus: quello della fonte («Amici dei Draghi», come la passiva «Re dei
+    Giochi» del titolo omonimo); se è già di un'altra passiva, con il bonus («Amici dei Draghi: STR +5»), e poi con
+    un numero in coda. Il Master lo cambia quando vuole da Mondo → Abilità. La revisione 0021 propone gli stessi."""
+    from . import abilita as AB
+    lungo = (f"{fonte.nome}: {', '.join(testi)}" if testi else fonte.nome)[:NOME_MAX - 6].rstrip()
+    candidati = [fonte.nome[:NOME_MAX], lungo]
+    n = 1
+    while True:
+        for nome in candidati:
+            if AB.per_nome(db, MOD.ABILITA_CON_MODIFICATORI, nome) is None:
+                return nome
+        n += 1
+        candidati = [f"{lungo} ({n})"]
+
+
 def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str]:
-    """**Il solo punto che crea e toglie le istanze di tratto** (`pg_abilita.concessione_id`). Porta le abilità che il
-    portatore ha come tratto a ciò che le fonti che possiede concedono adesso:
+    """**Il solo punto che crea e toglie le istanze vincolate** (`pg_abilita.concessione_id`). Porta le abilità che il
+    portatore ha per una concessione vincolata a ciò che vale adesso (`_concesse`, il calcolo di D80):
     - un'abilità concessa che non conosce nasce, al grado indicato dai parametri (I se non c'è);
-    - una che conosce già per conto suo resta sua, e non diventa un tratto: perdendo la fonte la tiene;
-    - un'istanza di tratto la cui concessione non è più posseduta passa a un'altra concessione posseduta della stessa
-      abilità, se c'è; altrimenti si toglie, con le sue particolarità e i suoi rami (chi perde il titolo la perde).
+    - una che conosce già per conto suo resta sua, e non diventa vincolata: persa la fonte la tiene;
+    - un'istanza la cui concessione **non è più vincolata** diventa del personaggio (gli è stata consegnata);
+    - un'istanza la cui concessione non vale più passa a un'altra concessione vincolata che vale per la stessa
+      abilità, se c'è; altrimenti si toglie, con le sue particolarità e i suoi rami. La concessione resta: se torna
+      a valere (il personaggio riprende il titolo, o torna a quella classe) l'istanza rinasce.
     `senza` = concessioni che stanno per sparire: non contano più. Si chiama quando una fonte viene acquisita o
-    persa e quando le concessioni di una fonte cambiano. Ritorna le note per il Master."""
+    persa, quando la classe attuale cambia e quando le concessioni di una fonte cambiano. Ritorna le note."""
     senza = set(senza)
     volute: dict[int, dict] = {}
-    for t in _tratti(db, p, "abilita"):
+    for t in _concesse(db, p, "abilita", vincolata=True):
         if t["concessione_id"] not in senza:
             volute.setdefault(t["oggetto_id"], t)  # due fonti, stessa abilità: vale la più vecchia
     note: list[str] = []
@@ -339,10 +533,15 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
         if PA.istanza(db, r.id) is None:  # già tolta insieme alla skill da cui deriva
             continue
         t = volute.get(r.abilita_id)
-        if t is None:
+        if t is not None:
+            if r.concessione_id != t["concessione_id"]:
+                PA.lega_concessione(db, r, t["concessione_id"])
+            continue
+        c = db.get(Concessione, r.concessione_id)
+        if c is not None and not c.vincolata and c.id not in senza:
+            PA.lega_concessione(db, r, None)  # la concessione non è più vincolata: ciò che aveva gli resta
+        else:
             PA.rimuovi(db, r, con_rami=True, di_tratto=True)
-        elif r.concessione_id != t["concessione_id"]:
-            PA.lega_concessione(db, r, t["concessione_id"])
     restano = dict(volute)
     while restano:  # una skill prima dei suoi rami: si ripete finché qualcosa nasce
         nate = 0
@@ -366,39 +565,43 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
     return note
 
 
+def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicata_da: int | None = None,
+              zitta: bool = False) -> list[str]:
+    """**Consegna** al portatore ciò che una concessione non vincolata dà: da qui è suo (scelta 1000). Un'abilità che
+    conosce già resta com'è. `zitta` = non dire ciò che è andato come previsto (una consegna a molti)."""
+    o = db.get(Voce, c.oggetto_id)
+    par = c.parametri or {}
+    if o.tipo == "abilita":
+        if PA.conosce(db, p, o.id) is not None:
+            return [] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la conosce già, resta com'è."]
+        try:
+            r = PA.dai(db, p, o.id, grado=int(par.get("grado") or 1))
+            return [f"{p.name} riceve «{o.nome}» al grado {r.grado} ({fonte})."]
+        except PA.IstanzaNonValida as e:
+            return [f"«{o.nome}» ({fonte}) non è stata data a {p.name}: {e}"]
+    try:  # uno status: applicato una volta, con la durata scritta nella concessione (vuota = perenne)
+        SI.applica(db, p, o.id, durata_s=par.get("durata_s"), stack=int(par.get("stack") or 1),
+                   valore=float(par.get("valore") or 0), origine_voce_id=c.fonte_id, applicata_da=applicata_da,
+                   veicolo="sistema")
+        return [f"{p.name} riceve lo status «{o.nome}» ({fonte})."]
+    except SI.IstanzaNonValida as e:
+        return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: {e}"]
+
+
 def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | None = None) -> list[str]:
-    """Il portatore ha appena acquisito la fonte: riceve **una volta** le sue dotazioni (D6) e i suoi tratti.
+    """Il portatore ha appena ricevuto la fonte: gli si **consegnano** le sue concessioni non vincolate (solo le sue:
+    una specializzazione non consegna quelle della madre, D80) e le vincolate che adesso valgono si allineano.
     Ritorna ciò che è successo, da leggere."""
     note: list[str] = []
     voci = _nomi(db, {fonte_id})
     fonte = voci[fonte_id].nome if fonte_id in voci else "la fonte"
-    righe = list(db.scalars(select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.modo == "dotazione")
-                            .order_by(Concessione.id)))
-    oggetti = _nomi(db, {c.oggetto_id for c in righe})
-    for c in righe:
-        o = oggetti[c.oggetto_id]
-        par = c.parametri or {}
-        if o.tipo == "abilita":
-            if PA.conosce(db, p, o.id) is not None:
-                note.append(f"«{o.nome}» ({fonte}): {p.name} la conosce già, resta com'è.")
-                continue
-            try:
-                r = PA.dai(db, p, o.id, grado=int(par.get("grado") or 1))
-                note.append(f"{p.name} riceve «{o.nome}» al grado {r.grado} ({fonte}).")
-            except PA.IstanzaNonValida as e:
-                note.append(f"«{o.nome}» ({fonte}) non è stata data: {e}")
-        else:
-            st = db.get(Status, o.id)
-            try:
-                SI.applica(db, p, o.id, durata_s=par.get("durata_s") or st.durata_suggerita_s,
-                           stack=int(par.get("stack") or 1), valore=float(par.get("valore") or 0),
-                           origine_voce_id=fonte_id, applicata_da=applicata_da, veicolo="sistema")
-                note.append(f"{p.name} riceve lo status «{o.nome}» ({fonte}).")
-            except SI.IstanzaNonValida as e:
-                note.append(f"Lo status «{o.nome}» ({fonte}) non è stato applicato: {e}")
+    for c in db.scalars(select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.vincolata.is_(False))
+                        .order_by(Concessione.id)):
+        note += _consegna(db, p, c, fonte, applicata_da=applicata_da)
     return note + allinea(db, p)
 
 
 def persa(db: Session, p: Portatore) -> list[str]:
-    """Il portatore ha appena perso una fonte: i tratti che venivano solo da lei spariscono. Le dotazioni restano."""
+    """Il portatore ha appena perso una fonte: le concessioni vincolate che venivano solo da lei smettono di valere.
+    Ciò che gli era stato consegnato resta."""
     return allinea(db, p)

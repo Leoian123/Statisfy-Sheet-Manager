@@ -2,6 +2,7 @@
    gli allegati di un tiro già fatto ("Ripeti ultimo"). Solo funzioni pure: testate in tests/attach.test.ts. */
 import type { Character, Roll, RollCall, RollModKind } from "../api/types";
 import { ROMAN } from "./format.ts";
+import { bonusDi } from "./titoli.ts";
 
 export interface AttachItem {
   key: string; kind: RollModKind; name: string; sub: string; rarity?: string; mod: number; text: string; raw?: string;
@@ -37,11 +38,11 @@ export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" 
   if (ab.length) groups.push({ label: "Abilità", items: ab });
   const ti: AttachItem[] = (c.titoli || []).map((t) => ({ key: "ti:" + t.titolo_id, kind: "Titolo", titolo_id: t.titolo_id, name: t.nome,
     sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),
-    mod: 0, text: t.modificatori.map((m) => m.testo).join(", ") || t.descrizione || "Effetto narrativo" }));
+    mod: 0, text: bonusDi(t.concessioni).map((m) => m.testo).join(", ") || t.descrizione || "Effetto narrativo" }));
   if (ti.length) groups.push({ label: "Titoli", items: ti });
   const ta: AttachItem[] = (c.talenti || []).map((t) => ({ key: "ta:" + t.talento_id, kind: "Talento", talento_id: t.talento_id, name: t.nome,
     sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),
-    mod: 0, text: t.descrizione || t.modificatori.map((m) => m.testo).join(", ") || "Nessun effetto descritto" }));
+    mod: 0, text: t.descrizione || bonusDi(t.concessioni).map((m) => m.testo).join(", ") || "Nessun effetto descritto" }));
   if (ta.length) groups.push({ label: "Talenti", items: ta });
   if (luck != null) {
     // il valore è quello che la scheda calcola adesso (con ciò che lo modifica: un titolo, uno status)

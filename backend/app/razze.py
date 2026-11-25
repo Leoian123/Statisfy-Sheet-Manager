@@ -3,8 +3,9 @@
 È **il solo modulo che legge e scrive `razza`, `characters.razza_id` e `npcs.razza_id`**.
 
 - **La razza del catalogo** (`razza`): nessuna colonna oltre alla voce (nome, descrizione, altri nomi: «Umano»,
-  «Umana», «Umani» sono una razza sola, con un solo id). Ciò che fa sono i suoi **tratti**: righe di `modificatore`
-  (fonte `passiva`) e di `concessione` (abilità e status, come tratto o come dotazione).
+  «Umana», «Umani» sono una razza sola, con un solo id). Ciò che fa sono le sue righe di `concessione`: abilità e
+  status, **vincolati** (natura del corpo: cambiando razza si perdono) oppure no (bagaglio: restano; D80, D81). Una
+  razza non ha modificatori suoi (D82): un bonus è una passiva concessa.
 - **La razza di un personaggio o di un PNG**: una sola, indicata per id (`razza_id`). `assegna` è la sola scrittura:
   con un id nuovo cambia razza, con `None` la toglie.
 - **Il testo scritto prima** (`characters.profile.razza`, `npcs.race`) non si converte (D59): resta leggibile, non si
@@ -23,7 +24,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni
-from . import modificatori as MOD
 from .models import Character, Npc, Razza, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
@@ -73,13 +73,13 @@ def _possessori(db: Session) -> dict[int, list[dict]]:
 
 def definizioni(db: Session) -> list[dict]:
     """Le razze del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, alias, stato,
-    abbozzo, archiviata, modificatori, concessioni, possessori [{id, nome, tipo: pg|png}]}]."""
+    abbozzo, archiviata, concessioni, possessori [{id, nome, tipo: pg|png}]}]."""
     tutte = sorted(db.scalars(select(Razza)), key=lambda r: r.voce.nome_norm)
     ids = [r.voce_id for r in tutte]
-    alias, mods, conc, chi = catalogo.alias_di(db, ids), MOD.di_voci(db, ids), concessioni.di_fonti(db, ids), _possessori(db)
+    alias, conc, chi = catalogo.alias_di(db, ids), concessioni.di_fonti(db, ids), _possessori(db)
     return [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
              "alias": alias.get(r.voce_id, []), "stato": r.voce.stato, "abbozzo": r.voce.stato == "abbozzo",
-             "archiviata": r.voce.stato == "archiviata", "modificatori": mods.get(r.voce_id, []),
+             "archiviata": r.voce.stato == "archiviata",
              "concessioni": conc.get(r.voce_id, []), "possessori": chi.get(r.voce_id, [])} for r in tutte]
 
 
@@ -98,23 +98,22 @@ def nomi_presi(db: Session) -> list[str]:
     return [n for d in definizioni(db) for n in (d["nome"], *d["alias"])]
 
 
-def _tratti(db: Session, r: Razza, modificatori, concessioni_) -> list[str]:
+def _tratti(db: Session, r: Razza, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
+    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
+    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
-    if modificatori is not _MANCA:
-        try:
-            MOD.imposta_di_voce(db, r.voce, modificatori or [])
-        except MOD.ModificatoreNonValido as e:
-            raise RazzaNonValida(str(e)) from None
-    if concessioni_ is not _MANCA:
-        try:
-            note = concessioni.imposta(db, r.voce, concessioni_ or [])
-        except concessioni.ConcessioneNonValida as e:
-            raise RazzaNonValida(str(e)) from None
+    try:
+        if concessioni_ is not _MANCA:
+            note += concessioni.imposta(db, r.voce, concessioni_ or [], applicata_da=creata_da)
+        if bonus is not _MANCA and bonus:
+            note += concessioni.aggiungi_bonus(db, r.voce, bonus, creata_da=creata_da)
+    except concessioni.ConcessioneNonValida as e:
+        raise RazzaNonValida(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Iterable[str] = (),
-         modificatori: Any = _MANCA, concessioni: Any = _MANCA, creata_da: int | None = None,
+         concessioni: Any = _MANCA, bonus: Any = _MANCA, creata_da: int | None = None,
          stato: str = "definita") -> Razza:
     """Nuova razza del catalogo (voce + razza). Bastano id e nome (D6)."""
     voce = _voce(catalogo.crea, db, "razza", nome, descrizione=str(descrizione or "").strip() or None,
@@ -123,7 +122,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Itera
     db.add(r)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, r, modificatori, concessioni)
+    _tratti(db, r, concessioni, bonus, creata_da)
     return r
 
 
@@ -137,7 +136,8 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tup
 
 
 def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,
-             modificatori: Any = _MANCA, concessioni: Any = _MANCA) -> tuple[Razza, list[str]]:
+             concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             creata_da: int | None = None) -> tuple[Razza, list[str]]:
     """Cambia una razza: chi la ha la indica per id e la segue subito (D6). Cambiano solo i campi indicati."""
     r = _esiste(db, razza_id)
     if nome is not _MANCA:
@@ -146,7 +146,7 @@ def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, ali
         catalogo.descrivi(db, r.voce, descrizione)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, r.voce, alias or ())
-    note = _tratti(db, r, modificatori, concessioni)
+    note = _tratti(db, r, concessioni, bonus, creata_da)
     catalogo.definisci(db, r.voce)
     db.flush()
     return r, note
@@ -166,7 +166,8 @@ def per_editor(db: Session) -> dict:
 def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = None) -> tuple[Razza, list[str]]:
     """La razza del catalogo che nasce da una razza della Forgia (D6). Dalla bozza vengono il nome, la descrizione
     (con origine, talenti razziali, lingue e durata della vita, che restano testo) e i modificatori `{codice:
-    valore}`, che diventano righe `somma` sulla statistica, per id (D25). Il codice di una statistica diventa un id
+    valore}`, che diventano una **passiva concessa dalla razza** (D82) con righe `somma` sulla statistica, per id
+    (D25). La concessione è **vincolata**: i modificatori di una razza sono natura del corpo (D81). Il codice di una statistica diventa un id
     qui, con `statistiche.per_codice`: uno che non è nel catalogo non diventa nulla, e lo dice la nota."""
     from . import statistiche
     d = voce_libreria
@@ -187,8 +188,8 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
             note.append(f"Modificatore a {codice} ignorato: la statistica non è nel catalogo.")
             continue
         righe.append({"bersaglio_tipo": "statistica", "statistica_id": st.voce_id, "tipo": "somma", "valore": float(valore)})
-    r = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None, modificatori=righe,
-             creata_da=creata_da)
+    r = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
+             bonus=[{"vincolata": True, "modificatori": righe}] if righe else _MANCA, creata_da=creata_da)
     return r, note
 
 
@@ -205,13 +206,13 @@ def per_preset(db: Session, chiave) -> Razza | None:
 # ---------------------------------------------------------------- la razza di un portatore
 
 def di(db: Session, p: Portatore) -> dict | None:
-    """La razza del portatore come la mostra la scheda: {id, nome, descrizione, archiviata, modificatori,
+    """La razza del portatore come la mostra la scheda: {id, nome, descrizione, archiviata,
     concessioni}; None se non ne ha una del catalogo."""
     r = per_id(db, p.razza_id)
     if r is None:
         return None
     return {"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
-            "archiviata": r.voce.stato == "archiviata", "modificatori": MOD.di_voci(db, [r.voce_id]).get(r.voce_id, []),
+            "archiviata": r.voce.stato == "archiviata",
             "concessioni": concessioni.di_fonti(db, [r.voce_id]).get(r.voce_id, [])}
 
 
@@ -222,8 +223,8 @@ def nome_di(db: Session, p: Portatore) -> str:
 
 def assegna(db: Session, p: Portatore, razza_id: int | None, *, applicata_da: int | None = None) -> list[str]:
     """**Dà** al portatore una razza del catalogo (una sola: prende il posto di quella che aveva) o, con `None`, la
-    toglie. I tratti della razza di prima spariscono, quelli della nuova valgono; le dotazioni della nuova arrivano
-    adesso, una volta (D6). Ritorna le note."""
+    toglie. Le concessioni vincolate della razza di prima smettono di valere, quelle della nuova valgono; le non
+    vincolate della nuova gli vengono consegnate adesso, e ciò che aveva ricevuto dalla vecchia resta (D80, D81). Ritorna le note."""
     if razza_id is None:
         if p.razza_id is None:
             return []
@@ -254,9 +255,7 @@ def _chi_possiede(db: Session, razza_id: int) -> list:
             *db.scalars(select(Npc).where(Npc.razza_id == razza_id).order_by(Npc.id))]
 
 
-# La razza è una fonte di tratti: i suoi modificatori entrano nella funzione unica (app/modificatori.py) e le sue
-# concessioni valgono (app/concessioni.py), come per i titoli e le classi.
-MOD.registra_tratti(_possedute)
+# La razza è una fonte di concessioni, come i titoli e le classi (app/concessioni.py): è tutto ciò che dà (D82).
 concessioni.registra_fonte("razza", _possedute, _chi_possiede)
 
 

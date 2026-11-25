@@ -108,9 +108,10 @@ def di_tratto(db: Session, p: Portatore) -> list[PgAbilita]:
     return [r for r in _righe(db, p) if r.concessione_id is not None]
 
 
-def lega_concessione(db: Session, r: PgAbilita, concessione_id: int) -> None:
-    """Un'istanza di tratto passa a un'altra concessione che il portatore possiede (due titoli concedono la stessa
-    abilità e ne perde uno). Solo app/concessioni.py."""
+def lega_concessione(db: Session, r: PgAbilita, concessione_id: int | None) -> None:
+    """Un'istanza vincolata passa a un'altra concessione che vale per il portatore (due titoli concedono la stessa
+    abilità e ne perde uno); con `None` diventa del personaggio (la concessione non è più vincolata: D80).
+    Solo app/concessioni.py."""
     r.concessione_id = concessione_id
     db.flush()
 
@@ -255,8 +256,9 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     definizione del catalogo e dalle particolarità dell'istanza. Un elenco già ordinato come un albero: ogni radice
     (in ordine alfabetico) seguita dai suoi rami; `profondita` dice quanto è annidata (0 = radice).
     [{id (dell'istanza), abilita_id, parent_id, profondita,
-      concessione_id e concessa_da ({concessione_id, fonte_id, fonte, fonte_tipo}: solo se l'istanza è un tratto, cioè
-      il personaggio la ha perché un titolo gliela concede; la perde con il titolo, passo 9),
+      concessione_id (solo se l'istanza è **vincolata**: il personaggio la ha finché vale la concessione di una fonte,
+      e la perde con lei; D80) e concessa_da ({concessione_id, fonte_id, fonte, fonte_tipo, vincolata}: la fonte da
+      cui viene, calcolata adesso; c'è anche per un'abilità sua che una fonte che detiene gli ha consegnato),
       nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
       una sfera), deriva_da_id — tutti letti dalla definizione, mai salvati sull'istanza;
       x (il grado che chiude il ciclo), grado, pct, cicli_chiusi, usi, acquisita_at;
@@ -289,10 +291,8 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     miracoli = any(d["tipo"] == "miracolo" for d in defs.values())
     mods = MOD.del_portatore(db, p) if miracoli else []
     fede = fede_di(db, p, mods) if miracoli else 0.0
-    fonti: dict[int, dict] = {}
-    if any(r.concessione_id is not None for r in righe):
-        from . import concessioni  # import locale: concessioni usa questo modulo
-        fonti = concessioni.fonti_di(db, {r.concessione_id for r in righe if r.concessione_id is not None})
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    fonti = concessioni.provenienza(db, p, righe)  # da quale fonte viene ogni istanza, calcolato adesso (D80, D82)
     for r in righe:
         figli.setdefault(r.parent_id if r.parent_id in ids else None, []).append(r)
     for lista in figli.values():
@@ -316,7 +316,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 pot = AB.potenza(d, fede, calcolo.per_potenza(mods, r.abilita_id, r.id), master=nascosti)
             out.append({
                 "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
-                "concessione_id": r.concessione_id, "concessa_da": fonti.get(r.concessione_id),
+                "concessione_id": r.concessione_id, "concessa_da": fonti.get(r.id),
                 "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
                 "categoria_id": d["categoria_id"], "categoria": d["categoria"],
                 "sfere": [s["codice"] for s in d["sfere"]], "dio": d["dio"], "sfera": d["sfera"],

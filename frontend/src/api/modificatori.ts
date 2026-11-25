@@ -42,6 +42,8 @@ export interface VocabolarioMod {
 export interface VoceSpiegazione {
   nome: string; tipo: TipoMod; fonte: "passiva" | "attiva"; valore: number; effetto: string;
   origine: string | null; origine_id: number | null; parametro?: string; motivo?: string;
+  /** la fonte che concede la passiva (D82): il bonus si legge con il nome della passiva, sotto chi lo dà */
+  concessa_da?: string; concessa_da_id?: number | null; concessa_da_tipo?: string; vincolata?: boolean;
 }
 /** `explain` (D17): da dove parte il valore, dove arriva, che cosa lo ha cambiato e che cosa no. */
 export interface Spiegazione { base: number; valore: number; applicati: VoceSpiegazione[]; scartati: VoceSpiegazione[] }

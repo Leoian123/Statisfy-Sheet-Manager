@@ -3,7 +3,7 @@
 **Il catalogo** (Mondo → Catalogo → Titoli): il Master elenca, crea, modifica, archivia e riporta nel catalogo i
 titoli. Un titolo ha nome, descrizione, altri nomi, rarità (una chiave della scala chiusa, o vuota) e `unico`; ciò
 che fa sono le sue righe di modificatore (gli stessi bersagli degli status, fonte `passiva`) e le sue concessioni
-(un'abilità o uno status del catalogo, per id, in modo `tratto` o `dotazione`). Una modifica vale subito per chi lo
+(un'abilità o uno status del catalogo, per id, `vincolata` oppure no (D80)). Una modifica vale subito per chi lo
 possiede (D6).
 
 **I titoli di un personaggio**: il Master gli dà un titolo del catalogo e glielo toglie. Le risposte sono la scheda
@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
 from .. import titoli
-from .. import modificatori as MOD
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
@@ -30,19 +29,20 @@ router = APIRouter(prefix="/api/titoli", tags=["titoli"], dependencies=[Depends(
 
 class TitoloIn(BaseModel):
     """Un titolo nuovo. `rarita` = la chiave di una rarità (`rarita` nella risposta); vuota = non ancora definita.
-    `modificatori` come per gli status; `concessioni` = [{oggetto_id, modo, parametri}]."""
+    `concessioni` = [{oggetto_id, vincolata, parametri}]; `bonus` = [{nome?, vincolata, modificatori}]: ogni bonus diventa una passiva concessa (D82)."""
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
     rarita: str | None = Field(None, max_length=20)
     unico: bool = False
     alias: list[str] | None = Field(None, max_length=20)
-    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class TitoloModifica(TitoloIn):
-    """Cambiano solo i campi presenti nella richiesta. Le righe (modificatori, concessioni) si mandano tutte: quelle
+    """Cambiano solo i campi presenti nella richiesta. Le concessioni si mandano tutte; i `bonus` si aggiungono: quelle
     indicate con il loro id restano le stesse righe, quelle non indicate spariscono."""
     nome: str | None = Field(None, min_length=1, max_length=120)
     unico: bool | None = None
@@ -62,8 +62,10 @@ def _campi(data: BaseModel) -> dict:
     for k in ("nome", "unico"):
         if k in campi and campi[k] is None:
             raise HTTPException(422, f"«{k}» non può essere vuoto.")
-    if "modificatori" in campi:
-        campi["modificatori"] = MOD.righe_di(campi["modificatori"]) or []
+    if campi.pop("modificatori", None):
+        raise HTTPException(422, CONC.SENZA_MODIFICATORI)
+    if "bonus" in campi:
+        campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
     return campi
@@ -93,10 +95,11 @@ def crea(data: TitoloIn, user: User = Depends(current_user), db: Session = Depen
 
 
 @router.patch("/{titolo_id}")
-def modifica(titolo_id: int, data: TitoloModifica, db: Session = Depends(get_db)):
-    """Vale subito per chi lo possiede: i bonus nei suoi numeri, le abilità di tratto date o tolte (D6)."""
+def modifica(titolo_id: int, data: TitoloModifica, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    """Vale subito per chi lo possiede: i bonus nei suoi numeri, le abilità vincolate date o tolte, le non vincolate nuove consegnate (D6, D80)."""
     try:
-        _, note = titoli.modifica(db, titolo_id, **_campi(data))
+        _, note = titoli.modifica(db, titolo_id, creata_da=user.id, **_campi(data))
     except titoli.TitoloNonValido as ex:
         raise _errore(ex) from None
     db.commit()
@@ -134,8 +137,8 @@ def _pg(db: Session, char_id: int) -> Character:
 
 @router.post("/pg/{char_id}", status_code=201)
 def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master dà un titolo del catalogo al personaggio: da adesso i suoi bonus valgono e i suoi tratti ci sono;
-    le dotazioni arrivano una volta. Un titolo unico che ha già un possessore è rifiutato."""
+    """Il Master dà un titolo del catalogo al personaggio: le concessioni non vincolate gli vengono consegnate, e restano;
+    le vincolate valgono finché lo possiede (D80). Un titolo unico che ha già un possessore è rifiutato."""
     c = _pg(db, char_id)
     try:
         _, note = titoli.dai(db, c, data.titolo_id, applicata_da=user.id)
@@ -148,7 +151,7 @@ def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Sessi
 
 @router.delete("/pg/{char_id}/{titolo_id}")
 def togli(char_id: int, titolo_id: int, db: Session = Depends(get_db)):
-    """Toglie il titolo: spariscono i suoi bonus e ciò che concedeva come tratto. Le dotazioni restano."""
+    """Toglie il titolo: smette di valere ciò che concedeva in modo vincolato. Ciò che aveva consegnato resta (D80)."""
     c = _pg(db, char_id)
     try:
         note = titoli.togli(db, c, titolo_id)

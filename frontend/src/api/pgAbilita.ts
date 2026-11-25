@@ -39,7 +39,7 @@ export interface AbilitaConosciuta {
   potenza?: { a: number; b: number; fede: number; valore: number; /** se un modificatore la tocca: il calcolo */ modificatori?: Spiegazione };
   /** Solo le skill: ha un ciclo chiuso (o lo sta chiudendo) senza ancora il suo ramo: si può proporre l'evoluzione (D2). */
   puo_evolvere?: boolean;
-  /** passo 9: l'istanza c'è perché una fonte che possiede (un titolo) gliela concede come tratto; non si toglie a mano,
+  /** passo 9: l'istanza c'è perché una fonte che possiede (un titolo) gliela concede in modo vincolato (D80); non si toglie a mano,
    *  si perde con la fonte */
   concessione_id?: number | null; concessa_da?: FonteTratto | null;
   /** base più varianti */

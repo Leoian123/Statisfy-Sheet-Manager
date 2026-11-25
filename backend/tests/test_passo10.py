@@ -4,7 +4,8 @@
 - il catalogo dei talenti (`/api/talenti`) nasce vuoto: una voce con descrizione e rarità, per id;
 - `pg_talento`: il talento posseduto, con la rarità a cui lo si possiede; il portatore è un PG o un PNG, e lo dice
   anche il database;
-- un talento di suo è una descrizione; i suoi modificatori e le sue concessioni passano dai meccanismi dei titoli;
+- un talento di suo è una descrizione; ciò che fa sono le sue concessioni, le stesse dei titoli (un bonus è una
+  passiva concessa: D82); si riceve alla rarità della definizione, mai sotto (D76);
 - nessun talento si riconosce dal nome: tiri, scontri e diario indicano un talento con il suo id;
 - i talenti scritti sulle schede (D18, D59) restano da leggere e non si convertono;
 - la revisione 0019 avanti e indietro, su un database vuoto, rieseguita."""
@@ -26,7 +27,7 @@ from migrations.runner import testa as ultima_revisione
 from test_journal import new as pagina
 from test_passo7b import nuova, scheda
 from test_passo8 import derivata, div, pg_id, riga, stat_id
-from test_passo9 import nuovo_status, somma_stat
+from test_passo9 import bonus_di, nuovo_status, somma_stat
 from test_scontri import TPL
 
 T = "/api/talenti"
@@ -85,13 +86,13 @@ def test_talent_catalog_crud_by_id(client, master, p1):
     assert client.get(T, headers=p1).status_code == 403
     assert client.post(T, json={"nome": "X"}, headers=p1).status_code == 403
     c = cat(client, master)
-    assert c["rarita"] == rules.rarita_vocabolario() and {m["v"] for m in c["concedibili"]["modi"]} == {"tratto", "dotazione"}
+    assert c["rarita"] == rules.rarita_vocabolario() and set(c["concedibili"]) == {"abilita", "status"}
     r = talento(client, master, "Segugio", rarita="non_comune", descrizione="Segue le tracce di creature fino a 24 ore.",
                 alias=["Fiuto"])
     t = definizione(r)
     assert (t["nome"], t["rarita"], t["rarita_nome"], t["alias"], t["stato"]) == ("Segugio", "non_comune", "Non comune", ["Fiuto"], "definita")
-    assert (t["descrizione"], t["modificatori"], t["concessioni"], t["possessori"]) == \
-        ("Segue le tracce di creature fino a 24 ore.", [], [], [])
+    assert (t["descrizione"], t["concessioni"], t["possessori"]) == ("Segue le tracce di creature fino a 24 ore.", [], [])
+    assert "modificatori" not in t  # D82: un talento non ha modificatori suoi
     # bastano id e nome (D6): rarità e descrizione possono arrivare dopo
     vuoto = definizione(talento(client, master, "Da decidere"))
     assert (vuoto["rarita"], vuoto["rarita_nome"], vuoto["descrizione"]) == (None, "", "")
@@ -148,30 +149,49 @@ def test_give_change_rarity_and_remove(client, master, p1):
     assert dai(client, master, 999999, tid, 404)["detail"] and dai(client, master, kid, 999999, 404)["detail"]
     # il giocatore lo vede sulla sua scheda
     assert [t["nome"] for t in scheda(client, p1, kid)["talenti"]] == ["Scudo"]
-    # la rarità posseduta è del personaggio: cambiarla non tocca la definizione, e viceversa
-    r = client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "raro"}, headers=master)
-    assert r.status_code == 200 and r.json()["character"]["talenti"][0]["rarita"] == "raro"
+    # la rarità posseduta è del personaggio: alzarla non tocca la definizione
+    r = client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "epico"}, headers=master)
+    assert r.status_code == 200 and r.json()["character"]["talenti"][0]["rarita"] == "epico"
     assert definizione(cat(client, master), tid)["rarita"] == "comune"
     assert definizione(cat(client, master), tid)["possessori"] == \
-        [{"tipo": "pg", "id": kid, "nome": "Kelvin", "rarita": "raro", "rarita_nome": "Raro"}]
-    client.patch(f"{T}/{tid}", json={"rarita": "epico"}, headers=master)
-    assert scheda(client, master, kid)["talenti"][0]["rarita"] == "raro"
+        [{"tipo": "pg", "id": kid, "nome": "Kelvin", "rarita": "epico", "rarita_nome": "Epico"}]
     assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "Raro"}, headers=master).status_code == 422
     assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "raro"}, headers=p1).status_code == 403
-    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": None}, headers=master).json()["character"]["talenti"][0]["rarita"] is None
-    # chi lo riceve a una rarità indicata lo possiede a quella; vuota = non definita
+    # D76: la rarità della definizione è la minima. Il Master la cambia dopo, mai sotto e mai vuota
+    client.patch(f"{T}/{tid}", json={"rarita": "raro"}, headers=master)
+    assert scheda(client, master, kid)["talenti"][0]["rarita"] == "epico"  # chi è più in alto resta dov'è
+    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "raro"}, headers=master).status_code == 200
+    r = client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "comune"}, headers=master)
+    assert r.status_code == 422 and "Raro" in r.json()["detail"]
+    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": None}, headers=master).status_code == 422
+    assert scheda(client, master, kid)["talenti"][0]["rarita"] == "raro"
+    # chi lo riceve lo riceve alla rarità della definizione; più in alto se il Master lo indica; sotto è rifiutato
     eid = pg_id(client, master, "Eric")
     assert dai(client, master, eid, tid, rarita="mitico")["character"]["talenti"][0]["rarita_nome"] == "Mitico"
     did = pg_id(client, master, "Dante")
-    assert dai(client, master, did, tid, rarita=None)["character"]["talenti"][0]["rarita"] is None
-    assert "rarità" in dai(client, master, pg_id(client, master, "Corax"), tid, 422, rarita="Mitica")["detail"]
+    assert dai(client, master, did, tid, rarita=None)["character"]["talenti"][0]["rarita"] == "raro"
+    cid = pg_id(client, master, "Corax")
+    assert "rarità" in dai(client, master, cid, tid, 422, rarita="Mitica")["detail"]
+    assert "Raro" in dai(client, master, cid, tid, 422, rarita="non_comune")["detail"]
+    # se la definizione sale, chi era sotto sale con lei: nessuno possiede un talento sotto la sua rarità minima
+    r = client.patch(f"{T}/{tid}", json={"rarita": "leggendario"}, headers=master)
+    assert any("2 possessori salgono" in n for n in r.json()["note"])
+    assert {p["nome"]: p["rarita"] for p in definizione(r.json(), tid)["possessori"]} == \
+        {"Kelvin": "leggendario", "Eric": "mitico", "Dante": "leggendario"}
+    # una definizione senza rarità (abbozzo): il Master la indica quando lo assegna
+    senza = talento(client, master, "Ancora da definire")["id"]
+    assert "indica a quale rarità" in dai(client, master, cid, senza, 422)["detail"]
+    assert "indica a quale rarità" in dai(client, master, cid, senza, 422, rarita=None)["detail"]
+    assert dai(client, master, cid, senza, rarita="comune")["character"]["talenti"][0]["rarita"] == "comune"
+    assert client.patch(f"{T}/pg/{cid}/{senza}", json={"rarita": "raro"}, headers=master).status_code == 200
+    assert client.patch(f"{T}/pg/{cid}/{senza}", json={"rarita": None}, headers=master).status_code == 422
     # rinominato nel catalogo, chi lo possiede lo segue: è indicato per id
     client.patch(f"{T}/{tid}", json={"nome": "Scudo arcano"}, headers=master)
     assert scheda(client, master, kid)["talenti"][0]["nome"] == "Scudo arcano"
     # tolto
     assert togli(client, master, kid, tid)["character"]["talenti"] == []
     assert "non ha questo talento" in togli(client, master, kid, tid, 422)["detail"]
-    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "raro"}, headers=master).status_code == 422
+    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "mitico"}, headers=master).status_code == 422
     assert client.delete(f"{T}/pg/{eid}/{tid}", headers=p1).status_code == 403
 
 
@@ -203,17 +223,18 @@ def test_the_database_guards_the_holder_and_the_pair(client, master):
 def test_an_npc_holds_talents_too_and_rows_go_with_the_holder(client, master):
     """SCHEMA §4.5b: il portatore è un PG o un PNG. Per i PNG c'è il servizio, non ancora una schermata."""
     s_str = stat_id(client, master, "STR")
-    tid = talento(client, master, "Pelle dura", modificatori=[somma_stat(s_str, 3)])["id"]
+    tid = talento(client, master, "Pelle dura", rarita="comune", bonus=[{"vincolata": True, "modificatori": [somma_stat(s_str, 3)]}])["id"]
     with SessionLocal() as db:
         png = db.scalars(select(Npc).order_by(Npc.id)).first()
         r, note = talenti.dai(db, png, tid, rarita="raro")
         db.commit()
         assert (r.npc_id, r.pg_id, r.rarita, note) == (png.id, None, "raro", [])
         assert [t["nome"] for t in talenti.di(db, png)] == ["Pelle dura"]
-        # è una fonte di tratti anche per lui: i suoi modificatori entrano nella raccolta della funzione unica
-        [m] = [x for x in MOD.del_portatore(db, png) if x["origine"].get("voce_tipo") == "talento"]
-        assert (m["fonte"], m["tipo"], m["valore"], m["origine"]["id"], m["origine"]["nome"]) == ("passiva", "somma", 3, tid, "Pelle dura")
-        assert [f["voce_id"] for f in concessioni.possedute(db, png) if f["tipo"] == "talento"] == [tid]  # il PNG di esempio ha anche una razza (passo 11)
+        # è una fonte anche per lui: la passiva che il talento concede entra nella raccolta della funzione unica
+        [m] = [x for x in MOD.del_portatore(db, png) if x["origine"].get("fonte_tipo") == "talento"]
+        assert (m["fonte"], m["tipo"], m["valore"], m["origine"]["fonte_id"], m["origine"]["nome"], m["origine"]["vincolata"]) == \
+            ("passiva", "somma", 3, tid, "Pelle dura", True)
+        assert [f["voce_id"] for f in concessioni.detenute(db, png) if f["tipo"] == "talento"] == [tid]  # il PNG di esempio ha anche una razza (passo 11)
         nome = png.name
     assert definizione(cat(client, master), tid)["possessori"] == \
         [{"tipo": "png", "id": png.id, "nome": nome, "rarita": "raro", "rarita_nome": "Raro"}]
@@ -233,31 +254,36 @@ def test_talent_modifiers_enter_the_single_calculation_as_passive(client, master
     did = pg_id(client, master, "Dante")
     s_str = stat_id(client, master, "STR")
     prima = scheda(client, master, did)
-    tid = talento(client, master, "Forza bruta", modificatori=[somma_stat(s_str, 10)])["id"]
-    [m] = definizione(cat(client, master), tid)["modificatori"]
+    tid = talento(client, master, "Forza bruta", rarita="comune", bonus=[{"vincolata": True, "modificatori": [somma_stat(s_str, 10)]}])["id"]
+    [conc] = definizione(cat(client, master), tid)["concessioni"]
+    [m] = conc["modificatori"]
     assert (m["statistica_id"], m["tipo"], m["fonte"], m["valore"]) == (s_str, "somma", "passiva", 10)
     c = dai(client, master, did, tid)["character"]
     r = riga(c, "STR")
     assert c["totals"]["STR"] == prima["totals"]["STR"] + 10
     # la colonna «Titoli» resta dei titoli (D21): il bonus di un talento si legge nella spiegazione del totale
     assert r["titoli"] == riga(prima, "STR")["titoli"]
-    [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "voce"]
-    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Forza bruta", "passiva", "+10", tid)
-    assert c["talenti"][0]["modificatori"][0]["valore"] == 10
-    # cambiare la definizione vale subito per chi lo possiede (D6); toglierlo lo toglie
-    client.patch(f"{T}/{tid}", json={"modificatori": [somma_stat(s_str, 4)]}, headers=master)
+    [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "abilita"]
+    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Forza bruta", "passiva", "+10", conc["oggetto_id"])
+    assert (x["concessa_da"], x["concessa_da_id"], x["concessa_da_tipo"]) == ("Forza bruta", tid, "talento")
+    assert bonus_di(c["talenti"][0])[0]["valore"] == 10
+    # cambiare i numeri della passiva vale subito per chi la ha; il bonus è vincolato: toglierlo lo toglie
+    assert client.patch(f"/api/abilita/{conc['oggetto_id']}", json={"modificatori": [somma_stat(s_str, 4)]}, headers=master).status_code == 200
     assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 4
     assert togli(client, master, did, tid)["character"]["totals"] == prima["totals"]
-    # una riga non valida è rifiutata come per i titoli
-    assert client.patch(f"{T}/{tid}", json={"modificatori": [{"bersaglio_tipo": "statistica", "statistica_id": 999999,
-                                                             "tipo": "somma", "valore": 1}]}, headers=master).status_code == 422
+    # una riga non valida è rifiutata come per i titoli, e i modificatori diretti non ci sono più (D82)
+    assert client.patch(f"{T}/{tid}", json={"bonus": [{"modificatori": [{"bersaglio_tipo": "statistica", "statistica_id": 999999,
+                                                                        "tipo": "somma", "valore": 1}]}]}, headers=master).status_code == 422
+    assert client.patch(f"{T}/{tid}", json={"modificatori": [somma_stat(s_str, 1)]}, headers=master).status_code == 422
+    with SessionLocal() as db:  # il bonus rifiutato non ha lasciato una passiva a metà
+        assert db.scalar(select(func.count()).select_from(Concessione).where(Concessione.fonte_id == tid)) == 1
 
 
 def test_a_status_beats_a_talent_that_sets_the_same_value(client, master):
     """D17 senza casi speciali: un talento è una fonte passiva come un titolo; uno status attivo prevale."""
     did = pg_id(client, master, "Dante")
     base = derivata(scheda(client, master, did), "bonusFortuna")["value"]
-    tid = talento(client, master, "Baro nato", modificatori=[div(50)])["id"]
+    tid = talento(client, master, "Baro nato", rarita="comune", bonus=[{"modificatori": [div(50)]}])["id"]
     c = dai(client, master, did, tid)["character"]
     assert derivata(c, "bonusFortuna")["value"] == pytest.approx(base * 2)
     sid = nuovo_status(client, master, "Mano calda", [div(10)])
@@ -276,18 +302,19 @@ def test_trait_grants_follow_the_talent_and_an_endowment_stays(client, master):
     agile = nuovo_status(client, master, "Agilità innata", [somma_stat(s_dex, 7)])
     prima = scheda(client, master, did)
     r = talento(client, master, "Schermidore", rarita="raro", concessioni=[
-        {"oggetto_id": spada, "modo": "dotazione", "parametri": {"grado": 3}},
-        {"oggetto_id": rabbia, "modo": "tratto"}, {"oggetto_id": agile, "modo": "tratto"}])
+        {"oggetto_id": spada, "parametri": {"grado": 3}},
+        {"oggetto_id": rabbia, "vincolata": True}, {"oggetto_id": agile, "vincolata": True}])
     tid = r["id"]
-    assert [(c["oggetto"], c["modo"]) for c in definizione(r)["concessioni"]] == \
-        [("Spada", "dotazione"), ("Berserker Rage", "tratto"), ("Agilità innata", "tratto")]
+    assert [(c["oggetto"], c["vincolata"]) for c in definizione(r)["concessioni"]] == \
+        [("Spada", False), ("Berserker Rage", True), ("Agilità innata", True)]
     out = dai(client, master, did, tid)
     c = out["character"]
     assert any("Spada" in n and "grado 3" in n for n in out["note"])
     [dot] = [a for a in c["abilita"] if a["abilita_id"] == spada]
     [tr] = [a for a in c["abilita"] if a["abilita_id"] == rabbia]
     assert (dot["grado"], dot["concessione_id"]) == (3, None)
-    assert tr["concessa_da"] == {"concessione_id": tr["concessione_id"], "fonte_id": tid, "fonte": "Schermidore", "fonte_tipo": "talento"}
+    assert tr["concessa_da"] == {"concessione_id": tr["concessione_id"], "fonte_id": tid, "fonte": "Schermidore", "fonte_tipo": "talento",
+                                 "vincolata": True}
     [st] = [s for s in c["status"] if s["status_id"] == agile]
     assert st["id"] is None and st["tratto"]["fonte"] == "Schermidore" and c["totals"]["DEX"] == prima["totals"]["DEX"] + 7
     # l'abilità di tratto non si toglie a mano: si perde con il talento
@@ -296,8 +323,8 @@ def test_trait_grants_follow_the_talent_and_an_endowment_stays(client, master):
     # cambiare ciò che concede riallinea chi lo possiede (D6)
     lancia = nuova(client, master, "skill", "Lancia")
     conc = definizione(cat(client, master), tid)["concessioni"]
-    r = client.patch(f"{T}/{tid}", json={"concessioni": [{"id": conc[0]["id"], "oggetto_id": spada, "modo": "dotazione", "parametri": {"grado": 3}},
-                                                         {"oggetto_id": lancia, "modo": "tratto"}]}, headers=master)
+    r = client.patch(f"{T}/{tid}", json={"concessioni": [{"id": conc[0]["id"], "oggetto_id": spada, "parametri": {"grado": 3}},
+                                                         {"oggetto_id": lancia, "vincolata": True}]}, headers=master)
     assert r.status_code == 200, r.text
     c = scheda(client, master, did)
     assert {a["abilita_id"] for a in c["abilita"]} >= {spada, lancia} and rabbia not in {a["abilita_id"] for a in c["abilita"]}
@@ -307,8 +334,8 @@ def test_trait_grants_follow_the_talent_and_an_endowment_stays(client, master):
     assert [a["grado"] for a in c["abilita"] if a["abilita_id"] == spada] == [3]
     assert lancia not in {a["abilita_id"] for a in c["abilita"]}
     # un talento non concede una statistica, né se stesso: le regole sono quelle delle concessioni
-    assert client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": s_dex, "modo": "tratto"}]}, headers=master).status_code == 422
-    assert client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": tid, "modo": "tratto"}]}, headers=master).status_code == 422
+    assert client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": s_dex, "vincolata": True}]}, headers=master).status_code == 422
+    assert client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": tid, "vincolata": True}]}, headers=master).status_code == 422
     with SessionLocal() as db:  # la rarità di una concessione resta nel contratto: sempre vuota
         assert db.scalars(select(Concessione.rarita).where(Concessione.fonte_id == tid)).all() == [None, None]
 
@@ -316,8 +343,8 @@ def test_trait_grants_follow_the_talent_and_an_endowment_stays(client, master):
 def test_a_title_and_a_talent_granting_the_same_ability_hand_it_over(client, master):
     did = pg_id(client, master, "Dante")
     occhio = nuova(client, master, "passiva", "Occhio di falco")
-    tal = talento(client, master, "Vista acuta", concessioni=[{"oggetto_id": occhio, "modo": "tratto"}])["id"]
-    r = client.post("/api/titoli", json={"nome": "Sentinella", "concessioni": [{"oggetto_id": occhio, "modo": "tratto"}]}, headers=master)
+    tal = talento(client, master, "Vista acuta", rarita="comune", concessioni=[{"oggetto_id": occhio, "vincolata": True}])["id"]
+    r = client.post("/api/titoli", json={"nome": "Sentinella", "concessioni": [{"oggetto_id": occhio, "vincolata": True}]}, headers=master)
     assert r.status_code == 201, r.text
     tit = r.json()["id"]
     dai(client, master, did, tal)
@@ -348,7 +375,7 @@ def test_no_talent_is_recognised_by_name(client, master):
 
 def test_a_roll_attaches_a_held_talent_by_id(client, master, p1):
     kid = pg_id(client, master, "Kelvin")
-    tid = talento(client, master, "Fiuto", descrizione="Sente gli odori.")["id"]
+    tid = talento(client, master, "Fiuto", rarita="comune", descrizione="Sente gli odori.")["id"]
     altro = talento(client, master, "Non suo")["id"]
     dai(client, master, kid, tid)
     b = tira(client, p1, kid, [{"kind": "Talento", "talento_id": tid, "mod": 4, "text": " naso "}])
@@ -392,7 +419,7 @@ def test_sheet_talents_bring_nothing_into_a_fight(client, master):
         assert "Talento con meccanica" not in {a.get("nome") for a in scontri.abilities_of(c)}
     # un talento del catalogo che concede un'abilità la porta: è un'istanza, come ogni altra
     colpo = nuova(client, master, "attiva", "Colpo basso", mech=TPL[14])
-    tid = talento(client, master, "Scorretto", concessioni=[{"oggetto_id": colpo, "modo": "tratto"}])["id"]
+    tid = talento(client, master, "Scorretto", rarita="comune", concessioni=[{"oggetto_id": colpo, "vincolata": True}])["id"]
     dai(client, master, kid, tid)
     with SessionLocal() as db:
         assert "Colpo basso" in {a.get("nome") for a in scontri.abilities_of(db.get(Character, kid))}
@@ -457,7 +484,7 @@ def _fotografia(db, tid: int) -> dict:
             "alias": catalogo.alias_di(db, [tid]).get(tid, []),
             "mods": [(m.bersaglio_tipo, m.statistica_id, m.tipo, m.fonte, m.valore)
                      for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == tid).order_by(Modificatore.id))],
-            "conc": [(c.id, c.oggetto_id, c.modo, c.parametri)
+            "conc": [(c.id, c.oggetto_id, c.parametri)
                      for c in db.scalars(select(Concessione).where(Concessione.fonte_id == tid).order_by(Concessione.id))]}
 
 
@@ -466,7 +493,8 @@ def test_revision_0019_back_and_forth(client, master, p1):
     s_str = stat_id(client, master, "STR")
     colpo = nuova(client, master, "attiva", "Colpo basso")
     tid = talento(client, master, "Scorretto", rarita="raro", descrizione="Colpisce sotto la cintura.", alias=["Sleale"],
-                  modificatori=[somma_stat(s_str, 2)], concessioni=[{"oggetto_id": colpo, "modo": "tratto"}])["id"]
+                  bonus=[{"vincolata": True, "modificatori": [somma_stat(s_str, 2)]}],
+                  concessioni=[{"oggetto_id": colpo, "vincolata": True}])["id"]
     prima_di_averlo = scheda(client, master, kid)["totals"]
     dai(client, master, kid, tid)
     b = tira(client, p1, kid, [{"kind": "Talento", "talento_id": tid, "mod": 1}])
@@ -489,8 +517,10 @@ def test_revision_0019_back_and_forth(client, master, p1):
     esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == ("0018", ultima_revisione()) and verifica(engine) == []
     with SessionLocal() as db:
-        # la definizione ritrova la sua riga, senza la rarità; bonus, altri nomi e concessioni sono quelli di prima
+        # la definizione ritrova la sua riga, senza la rarità; altri nomi e concessioni sono quelli di prima. Risalendo
+        # dalla 0018 la revisione 0021 le rende tutte non vincolate (D80: vincolate nascono solo quelle di «Re dei Giochi»)
         assert db.get(Talento, tid).rarita is None and _fotografia(db, tid) == foto
+        assert db.scalars(select(Concessione.vincolata).where(Concessione.fonte_id == tid)).all() == [False, False]
         # i talenti dati e quelli allegati ai tiri si perdono (D59: nessuna conversione)
         assert db.scalar(select(func.count()).select_from(PgTalento)) == 0
         assert db.scalar(select(func.count()).select_from(RollTalento)) == 0
@@ -503,10 +533,12 @@ def test_revision_0019_back_and_forth(client, master, p1):
         assert [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Talento, Concessione, Modificatore)] == prima
     # i talenti scritti sulla scheda non sono stati toccati, né all'andata né al ritorno
     c = scheda(client, master, kid)
-    assert c["talents"] == scritti and c["talenti"] == [] and c["totals"] == prima_di_averlo
+    # ciò che il talento concedeva (l'attiva e la passiva del bonus) è rimasto al personaggio come suo
+    assert c["talents"] == scritti and c["talenti"] == [] and c["totals"]["STR"] == prima_di_averlo["STR"] + 2
     assert [a["concessa_da"] for a in c["abilita"] if a["abilita_id"] == colpo] == [None]
-    # il programma funziona: il talento ritrovato si dà di nuovo, e la sua abilità resta quella che il PG ha già
-    c = dai(client, master, kid, tid)["character"]
+    # il programma funziona: il talento ritrovato si dà di nuovo (la definizione ha perso la rarità: va indicata, D76),
+    # e le sue abilità restano quelle che il PG ha già
+    c = dai(client, master, kid, tid, rarita="raro")["character"]
     assert c["talenti"][0]["nome"] == "Scorretto" and c["totals"]["STR"] == prima_di_averlo["STR"] + 2
     assert [a["id"] for a in c["abilita"] if a["abilita_id"] == colpo] == [istanza]
 

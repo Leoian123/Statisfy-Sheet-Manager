@@ -1,6 +1,6 @@
 import type { Derived } from "../api/types";
 import { fmt } from "../lib/format";
-import { eModificato, righeSpiegazione } from "../lib/modificatori";
+import { eModificato, righeSpiegazione, rigaTetto } from "../lib/modificatori";
 import { TipRow } from "./TipRow";
 
 /** Derivata compatta: etichetta e valore; formula, calcolo, bonus, nota e fonte nel tooltip. */
@@ -25,7 +25,9 @@ export function DerivedRow({ d }: { d: Derived }) {
             {righeSpiegazione(d.modificatori).map((r) => <span className={`tmod${r.scartato ? " scartato" : ""}`} key={r.testo}>{r.testo}</span>)}
             <span>→ <b className="num mod-t">{fmt(d.value, d.fmt)}</b></span>
           </>}
-          {d.cap != null && <span className="muted">Massimo: {fmt(d.cap, d.fmt)}</span>}
+          {d.tetto
+            ? <span className={d.tetto.tagliato ? "warn-t" : "muted"}>{rigaTetto(d.tetto, (n) => fmt(n, d.fmt))}</span>
+            : d.cap != null && <span className="muted">Massimo: {fmt(d.cap, d.fmt)}</span>}
           {d.note && <span>{d.note}</span>}
           <span className="muted">Fonte: {d.src}</span>
           {d.disputed && <span className="warn-t">Formula non concordata fra le schede: da decidere.</span>}

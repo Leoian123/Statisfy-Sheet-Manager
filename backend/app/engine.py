@@ -281,7 +281,10 @@ def stat(c: dict, key: str, s: dict | None = None) -> float:
     fanno a quel valore; qui si aggiungono i modificatori vivi (`modificatori_vivi`). Se la scheda aveva già dei
     modificatori su quel valore (`c["calcolo"][key]` = {base, mods}), il calcolo riparte dalla base con tutti insieme:
     le percentuali si sommano una volta sola e un `imposta` attivo scarta quello passivo.
-    `s` = lo stato dello scontro (porta il catalogo degli status); senza, valgono solo gli status «Modifica»."""
+    `s` = lo stato dello scontro (porta il catalogo degli status); senza, valgono solo gli status «Modifica».
+    **Il tetto** (D69: critico e blocco) è l'ultimo passo anche qui: `c["tetti"][key]` è quello che vale per il
+    combattente, calcolato dalla scheda; ciò che uno status aggiunge dal vivo non lo supera. Un combattente senza
+    scheda (un PNG, una creatura) non ne porta: per lui nulla cambia."""
     if key == "evasione" and has(c, "immobilizzato"):
         return 0.0
     vivi = calcolo.per_derivata(modificatori_vivi(s, c), key)
@@ -290,8 +293,11 @@ def stat(c: dict, key: str, s: dict | None = None) -> float:
         return fermo
     fissi = (c.get("calcolo") or {}).get(key)
     if fissi:
-        return calcolo.calcola(fissi.get("base"), [*(fissi.get("mods") or []), *vivi])["valore"]
-    return calcolo.calcola(fermo, vivi)["valore"]
+        v = calcolo.calcola(fissi.get("base"), [*(fissi.get("mods") or []), *vivi])["valore"]
+    else:
+        v = calcolo.calcola(fermo, vivi)["valore"]
+    tetto = (c.get("tetti") or {}).get(key)
+    return min(v, num(tetto)) if tetto is not None else v
 
 
 def hp_pct(c: dict) -> float:

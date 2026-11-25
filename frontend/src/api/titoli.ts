@@ -1,47 +1,51 @@
 // Titoli (passo 9; D6, D9, D18, D21, D59), solo Master. Il catalogo dei titoli (Mondo → Catalogo → Titoli) e i
-// titoli dei personaggi. Un titolo ha rarità (chiave della scala chiusa), `unico`, le righe di modificatore (i bonus,
-// fonte passiva) e le concessioni: un'abilità o uno status del catalogo, per id, come tratto (finché lo si possiede) o
-// come dotazione (una volta, quando lo si riceve). I numeri li calcola solo il server.
+// titoli dei personaggi. Un titolo ha rarità (chiave della scala chiusa), `unico` e le concessioni: un'abilità o uno
+// status del catalogo, per id, **vincolata** (vale finché si ha il titolo) oppure no (consegnata una volta, e resta:
+// D80). Un titolo non ha modificatori suoi: un bonus è un'abilità passiva che lo porta, concessa dal titolo (D82);
+// `bonus` nel corpo la crea e la concede in un solo gesto. I numeri li calcola solo il server.
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
 import type { Character } from "./types";
 import type { RaritaDef } from "./catalogo";
 
-export type ModoConcessione = "tratto" | "dotazione";
-/** `grado` per un'abilità; `stack`, `valore` e (solo dotazione) `durata_s` per uno status. */
+/** `grado` per un'abilità; `stack`, `valore` e (solo se non è vincolata) `durata_s` per uno status. */
 export interface ParametriConcessione { grado?: number; stack?: number; valore?: number; durata_s?: number }
-/** Una concessione con i nomi letti dal catalogo. `testo` = la riga da leggere. */
+/** Una concessione con i nomi letti dal catalogo. `testo` = la riga da leggere. `modificatori` = ciò che la passiva
+ *  concessa cambia ai numeri (vuoto per tutto il resto): è lì che si legge un bonus della fonte. Sulla scheda di un
+ *  personaggio una classe dice anche se la concessione viene da una classe madre (`ereditata`) e se vale adesso (`vale`). */
 export interface Concessione {
   id: number; fonte_id: number; oggetto_id: number; oggetto: string | null;
   oggetto_tipo: "abilita" | "status" | null; oggetto_sottotipo: string | null; archiviato: boolean;
-  modo: ModoConcessione; parametri: ParametriConcessione | null; testo: string;
+  vincolata: boolean; parametri: ParametriConcessione | null; modificatori: Modificatore[]; testo: string;
+  ereditata?: boolean; vale?: boolean;
 }
-export interface RigaConcessione { id?: number | null; oggetto_id: number; modo: ModoConcessione; parametri?: ParametriConcessione | null }
+export interface RigaConcessione { id?: number | null; oggetto_id: number; vincolata: boolean; parametri?: ParametriConcessione | null }
+/** Un bonus scritto nell'editor di una fonte: nasce la passiva (con quel nome, o uno proposto) e la concessione. */
+export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[] }
 
 export interface TitoloDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string; unico: boolean;
   alias: string[]; stato: string; archiviata: boolean;
-  modificatori: Modificatore[]; concessioni: Concessione[]; possessori: { id: number; nome: string }[];
+  concessioni: Concessione[]; possessori: { id: number; nome: string }[];
 }
 export interface Concedibili {
-  modi: { v: ModoConcessione; nome: string }[];
   abilita: { id: number; nome: string; tipo: string; x: number; archiviata: boolean }[];
   status: { id: number; nome: string; archiviata: boolean }[];
 }
 export interface SezTitoli {
   id?: number;
-  /** ciò che una modifica ha fatto a chi possiede il titolo (un'abilità di tratto che non si è potuta dare) */
+  /** ciò che una modifica ha fatto a chi possiede il titolo (ciò che è stato consegnato, ciò che non si è potuto dare) */
   note?: string[];
   titoli: TitoloDef[]; rarita: RaritaDef[]; concedibili: Concedibili;
 }
 export interface TitoloCorpo {
   nome?: string; descrizione?: string | null; rarita?: string | null; unico?: boolean; alias?: string[];
-  modificatori?: RigaMod[]; concessioni?: RigaConcessione[];
+  concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
 }
 /** Un titolo che il personaggio possiede, come lo mostra la scheda (`Character.titoli`). */
 export interface TitoloPosseduto {
   id: number; titolo_id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
-  unico: boolean; archiviato: boolean; acquisito_at: string; modificatori: Modificatore[]; concessioni: Concessione[];
+  unico: boolean; archiviato: boolean; acquisito_at: string; concessioni: Concessione[];
 }
 export interface EsitoTitolo { character: Character; note: string[] }
 

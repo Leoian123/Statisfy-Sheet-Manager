@@ -38,7 +38,7 @@ def titolo_id(client, h, kid, nome: str) -> int:
 def talento(client, kid, nome: str, **campi) -> int:
     """Un talento nuovo del catalogo, dato al PG (passo 10: un talento si allega con il suo id). Ritorna l'id."""
     m = login(client, "master")
-    r = client.post("/api/talenti", headers=m, json={"nome": nome, **campi})
+    r = client.post("/api/talenti", headers=m, json={"nome": nome, "rarita": "comune", **campi})
     assert r.status_code == 201, r.text
     tid = r.json()["id"]
     assert client.post(f"/api/talenti/pg/{kid}", headers=m, json={"talento_id": tid}).status_code == 201

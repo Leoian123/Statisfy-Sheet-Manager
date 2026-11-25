@@ -7,7 +7,7 @@ import { titoliApi, type TitoloDef, type TitoloPosseduto } from "../api/titoli";
 import type { Character } from "../api/types";
 import { rarityKey } from "../lib/format";
 import { useBusy } from "../lib/useCharacter";
-import { motivoNonDare } from "../lib/titoli";
+import { bonusDi, bonusTesti, motivoNonDare } from "../lib/titoli";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
 import { TitlesTab } from "./SheetLists";
 import { InlineError } from "./Status";
@@ -42,7 +42,7 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
     toast("TITOLO", [`${c.name} riceve il titolo «${t?.nome ?? ""}».`, ...r.note], { gold: true });
   }
   async function togli(t: TitoloPosseduto) {
-    if (!window.confirm(`Togliere «${t.nome}» a ${c.name}? Spariscono i suoi bonus e ciò che concede come tratto; le dotazioni restano.`)) return;
+    if (!window.confirm(`Togliere «${t.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta, bonus compresi.`)) return;
     const r = await run(() => titoliApi.togli(c.id, t.titolo_id));
     if (!r) return;
     onChange(r.character);
@@ -60,7 +60,7 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
             <OgRow key={t.id} rarity={rarityKey(t.rarita_nome) || undefined} icon={initials(t.nome)} name={t.nome}
               label={`Titolo ${t.nome}${t.rarita_nome ? `, ${t.rarita_nome}` : ""}`}
               meta={<>{t.rarita_nome || "rarità da definire"}{t.unico ? " · unico" : ""}
-                {t.modificatori.length > 0 && <> · <span className="og-good">{t.modificatori.map((m) => m.testo).join(" · ")}</span></>}
+                {bonusDi(t.concessioni).length > 0 && <> · <span className="og-good">{bonusDi(t.concessioni).map((m) => m.testo).join(" · ")}</span></>}
                 {t.concessioni.length > 0 && <> · concede {t.concessioni.map((x) => x.oggetto).join(", ")}</>}</>}
               tipProps={bind(t.id)} />
           )) : <div className="og-empty">Nessun titolo del catalogo.</div>}
@@ -71,7 +71,7 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
               <li key={t.id} className="row small">
                 <span className="spacer">{t.nome}</span>
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Togli il titolo ${t.nome}`}
-                  title="Toglie il titolo: spariscono i bonus e ciò che concede come tratto" onClick={() => togli(t)}>Togli</button>
+                  title="Toglie il titolo: smette di valere ciò che concede in modo vincolato; ciò che ha consegnato resta" onClick={() => togli(t)}>Togli</button>
               </li>
             ))}
           </ul>
@@ -119,7 +119,7 @@ function TitoloTip({ t }: { t: TitoloPosseduto }) {
       <Kv k="Tipo">Titolo{t.unico ? " unico" : ""}{t.archiviato ? " (archiviato)" : ""}</Kv>
       {t.descrizione && <OgOpts lines={[t.descrizione]} />}
       <div className="og-sep">Ai numeri</div>
-      {t.modificatori.length ? <OgOpts lines={t.modificatori.map((m) => m.testo)} /> : <span className="muted">Niente.</span>}
+      {bonusDi(t.concessioni).length ? <OgOpts lines={bonusTesti(t.concessioni)} /> : <span className="muted">Niente.</span>}
       {t.concessioni.length > 0 && <><div className="og-sep">Concede</div><OgOpts lines={t.concessioni.map((x) => x.testo)} /></>}
     </>
   );

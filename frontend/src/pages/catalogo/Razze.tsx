@@ -6,16 +6,15 @@ import { useState } from "react";
 import { razzeApi, type RazzaDef, type SezRazze } from "../../api/classi";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
-import { ModificatoriEditor } from "../../components/ModificatoriEditor";
+import { BonusEditor, LIMITI_BONUS } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { dettaglioRazza } from "../../lib/classi";
-import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
-import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Razze";
-const LIMITI: Limiti = { valoreIstanza: false, potenza: "tutti" };
 
 export function Razze() {
   const { dati, errore, busy, error, setError, fai } = useSezione(razzeApi.catalogo);
@@ -32,8 +31,8 @@ export function Razze() {
                 sotto: [r.alias.length ? `anche ${r.alias.join(", ")}` : "", r.possessori.length ? `${r.possessori.length} fra PG e PNG` : "nessuno"].filter(Boolean).join(" · "),
                 chips: <>
                   {r.abbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare">abbozzo</span>}
-                  {r.modificatori.length > 0 && (
-                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi è di questa razza: ${testoModificatori(r.modificatori)}`}>±{r.modificatori.length}</span>
+                  {bonusDi(r.concessioni).length > 0 && (
+                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi è di questa razza: ${bonusTesti(r.concessioni).join(" · ")}`}>±{bonusDi(r.concessioni).length}</span>
                   )}
                   {r.concessioni.length > 0 && (
                     <span className="chip muted ab-chip" title={`Concede: ${r.concessioni.map((c) => c.testo).join(" · ")}`}>+{r.concessioni.length}</span>
@@ -63,20 +62,22 @@ function Modulo({ dati, razza, busy, errore, fai, chiudi, creata }: {
   const toast = useToast();
   const [m, setM] = useState(() => ({
     nome: razza?.nome ?? "", descrizione: razza?.descrizione ?? "", alias: (razza?.alias ?? []).join(", "),
-    mods: (razza?.modificatori ?? []).map(bozzaDa), conc: (razza?.concessioni ?? []).map(bozzaConcDa),
+    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, conc: (razza?.concessioni ?? []).map(bozzaConcDa),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
-  const guasto = !m.nome.trim() ? "Dai un nome alla razza." : erroreBozze(m.mods, LIMITI) || erroreConcessioni(m.conc, dati.concedibili);
+  const guasto = !m.nome.trim() ? "Dai un nome alla razza." : erroreBozze(m.mods, LIMITI_BONUS) || erroreConcessioni(m.conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, alias: elencoAlias(m.alias),
-      modificatori: righeDa(m.mods, LIMITI), concessioni: righeConcDa(m.conc),
+      bonus: bonusDa(righeDa(m.mods, LIMITI_BONUS), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
     };
     const r = await fai(() => (razza ? razzeApi.modifica(razza.id, corpo) : razzeApi.crea(corpo)));
     if (!r) return;
+    const salvato = r.razze.find((x) => x.id === (razza?.id ?? r.id));
+    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [razza ? `«${corpo.nome}» aggiornata: vale subito per chi è di questa razza.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !razza });
     if (!razza && r.id != null) creata(r.id);
@@ -91,9 +92,11 @@ function Modulo({ dati, razza, busy, errore, fai, chiudi, creata }: {
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <fieldset className="ab-largo ab-gruppo" title="Ciò che la razza cambia ai numeri di chi ne fa parte: statistiche, valori derivati, massimi, potenza dei miracoli. Sempre attivo (fonte passiva)">
-          <legend className="label">Cosa cambia ai numeri</legend>
-          <ModificatoriEditor id="rz-mod" righe={m.mods} onChange={(mods) => set({ mods })} limiti={LIMITI} disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi è di questa razza (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e la razza la concede: è il solo modo in cui la razza cambia i numeri">
+          <legend className="label">Aggiungi un bonus ai numeri</legend>
+          <BonusEditor id="rz-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
+                       vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={razza?.concessioni ?? []}
+                       fonte="la razza" disabled={busy} />
         </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che la razza dà a chi ne fa parte">
           <legend className="label">Che cosa concede</legend>

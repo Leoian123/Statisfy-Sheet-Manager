@@ -10,6 +10,8 @@
 - dentro una meccanica del catalogo non resta nessun nome usato come riferimento, e il registro scrive i nomi;
 - i quattro punti di SCHEMA §7: nessun blocco, nessun «forza», niente grado VII per le combinazioni;
 - la revisione 0015, avanti e indietro."""
+import pytest
+
 from alembic import command
 from sqlalchemy import func, inspect, select
 
@@ -723,3 +725,7 @@ def test_engine_keys_abilities_by_id_not_by_name():
         raise AssertionError("doveva rifiutare")
     except E.EngineError as ex:
         assert "solo le abilità del catalogo" in str(ex)
+
+
+# I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
+pytestmark = pytest.mark.usefixtures("senza_esempi")

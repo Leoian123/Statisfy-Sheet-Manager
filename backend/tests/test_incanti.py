@@ -1,6 +1,8 @@
 """Richieste di incantesimo: il giocatore compone con il wizard della Forgia, il Master approva o respinge."""
 import copy
 
+import pytest
+
 from test_ki import char_id
 
 T = "/api/tickets"
@@ -157,3 +159,7 @@ def test_request_limits_shared_with_tickets(client, p1, monkeypatch):
     kid = char_id(client, p1, "Kelvin")
     assert send(client, p1, "spells", spell(kid)).status_code == 201
     assert send(client, p1, "spells", spell(kid, name="Altro Dardo")).status_code == 429
+
+
+# I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
+pytestmark = pytest.mark.usefixtures("senza_esempi")

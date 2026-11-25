@@ -5,7 +5,8 @@
 - il catalogo dei titoli (`/api/titoli`): bonus come righe di `modificatore`, concessioni per id;
 - `pg_titolo`: un titolo unico ha un solo possessore, e lo rifiuta anche il database (`unico_blocco`);
 - la colonna «Titoli» calcolata dai titoli posseduti (D21); il valore scritto prima non conta;
-- le concessioni: un tratto c'è finché c'è il titolo, una dotazione arriva una volta e resta (D6, D18);
+- le concessioni: una vincolata c'è finché c'è il titolo, una non vincolata viene consegnata e resta (D80);
+- un titolo non ha modificatori suoi: un bonus è una passiva concessa (D82);
 - «Re dei Giochi» e «All In» (D9) con i numeri di D17, attraverso il titolo vero; l'avviso al Master alla scadenza;
 - la Forgia dei titoli, i titoli scritti sulle schede (D59), la revisione 0018 avanti e indietro."""
 import pytest
@@ -15,6 +16,7 @@ from sqlalchemy import MetaData, Table, func, inspect, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app import catalogo, config, models, rules, titoli
+from app import modificatori as MOD
 from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.models import (Abilita, Character, Concessione, Creatura, Modificatore, PgAbilita, PgStatistica, PgTitolo,
@@ -59,6 +61,11 @@ def togli_titolo(client, h, pid, tid, atteso=200) -> dict:
     r = client.delete(f"{T}/pg/{pid}/{tid}", headers=h)
     assert r.status_code == atteso, r.text
     return r.json()
+
+
+def bonus_di(t: dict) -> list[dict]:
+    """I bonus di un titolo: le righe delle passive che concede (D82)."""
+    return [m for c in t["concessioni"] for m in c["modificatori"]]
 
 
 def somma_stat(sid, valore) -> dict:
@@ -116,32 +123,60 @@ def test_the_database_keeps_only_keys_as_creature_and_title_rarity(client):
 def test_title_catalog_crud_by_id(client, master, p1):
     assert client.get(T, headers=p1).status_code == 403
     c = cat(client, master)
-    assert c["rarita"] == rules.rarita_vocabolario() and {m["v"] for m in c["concedibili"]["modi"]} == {"tratto", "dotazione"}
+    assert c["rarita"] == rules.rarita_vocabolario() and set(c["concedibili"]) == {"abilita", "status"}
     s_str = stat_id(client, master, "STR")
     spada = nuova(client, master, "skill", "Spada")
     r = titolo(client, master, "Ammazzadraghi", rarita="epico", descrizione="Ha ucciso un drago.", alias=["Draghicida"],
-               modificatori=[somma_stat(s_str, 10)],
-               concessioni=[{"oggetto_id": spada, "modo": "dotazione", "parametri": {"grado": 3}}])
+               bonus=[{"modificatori": [somma_stat(s_str, 10)]}],
+               concessioni=[{"oggetto_id": spada, "parametri": {"grado": 3}}])
     t = def_titolo(r)
     assert (t["rarita"], t["rarita_nome"], t["unico"], t["alias"], t["possessori"]) == ("epico", "Epico", False, ["Draghicida"], [])
-    [m] = t["modificatori"]
+    # D82: il titolo non ha modificatori suoi. Il bonus è una passiva con il nome del titolo, che il titolo concede
+    assert "modificatori" not in t
+    [cc, bb] = t["concessioni"]
+    assert (cc["oggetto_id"], cc["oggetto"], cc["vincolata"], cc["parametri"]) == (spada, "Spada", False, {"grado": 3})  # D80: predefinito
+    assert (bb["oggetto"], bb["oggetto_tipo"], bb["oggetto_sottotipo"], bb["vincolata"]) == ("Ammazzadraghi", "abilita", "passiva", False)
+    [m] = bb["modificatori"]
     assert (m["statistica_id"], m["tipo"], m["fonte"], m["valore"]) == (s_str, "somma", "passiva", 10)
-    [cc] = t["concessioni"]
-    assert (cc["oggetto_id"], cc["oggetto"], cc["modo"], cc["parametri"]) == (spada, "Spada", "dotazione", {"grado": 3})
+    passiva = next(a for a in client.get(A, headers=master).json()["abilita"] if a["id"] == bb["oggetto_id"])
+    assert (passiva["nome"], passiva["tipo"]) == ("Ammazzadraghi", "passiva")
+    # l'API rifiuta i modificatori diretti su una fonte, e il servizio pure
+    rr = client.patch(f"{T}/{t['id']}", json={"modificatori": [somma_stat(s_str, 1)]}, headers=master)
+    assert rr.status_code == 422 and "bonus" in rr.json()["detail"]
+    with SessionLocal() as db:
+        with pytest.raises(MOD.ModificatoreNonValido, match="non porta modificatori diretti"):
+            MOD.imposta_di_voce(db, t["id"], [somma_stat(s_str, 1)])
+    # «tratto» e «dotazione» non ci sono più
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "modo": "tratto"}]},
+                        headers=master).status_code == 422
     # rarità e concessioni si validano
     assert "rarità" in titolo(client, master, "Altro", 422, rarita="Epico")["detail"]
-    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": s_str, "modo": "tratto"}]},
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": s_str, "vincolata": True}]},
                         headers=master).status_code == 422  # una statistica non si concede
-    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "modo": "tratto", "parametri": {"durata_s": 5}}]},
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "vincolata": True, "parametri": {"durata_s": 5}}]},
                         headers=master).status_code == 422
-    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "modo": "tratto", "parametri": {"grado": 99}}]},
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "vincolata": True, "parametri": {"grado": 99}}]},
                         headers=master).status_code == 422  # oltre il grado che chiude il ciclo
-    # la modifica tiene la riga indicata con il suo id
-    r = client.patch(f"{T}/{t['id']}", json={"rarita": None, "nome": "Uccisore di draghi",
-                                              "modificatori": [{**somma_stat(s_str, 15), "id": m["id"]}]}, headers=master)
+    # cambiano solo i campi indicati: le concessioni non mandate restano. I numeri del bonus si cambiano sulla passiva
+    r = client.patch(f"{T}/{t['id']}", json={"rarita": None, "nome": "Uccisore di draghi"}, headers=master)
     assert r.status_code == 200, r.text
-    t2 = def_titolo(r.json(), t["id"])
-    assert (t2["nome"], t2["rarita"], t2["modificatori"][0]["id"], t2["modificatori"][0]["valore"]) == ("Uccisore di draghi", None, m["id"], 15)
+    assert client.patch(f"{A}/{bb['oggetto_id']}", json={"modificatori": [{**somma_stat(s_str, 15), "id": m["id"]}]},
+                        headers=master).status_code == 200
+    t2 = def_titolo(cat(client, master), t["id"])
+    assert (t2["nome"], t2["rarita"], [c["id"] for c in t2["concessioni"]]) == ("Uccisore di draghi", None, [cc["id"], bb["id"]])
+    assert [(x["id"], x["valore"]) for x in bonus_di(t2)] == [(m["id"], 15)]
+    # un secondo bonus: la passiva prende il nome che il titolo ha adesso
+    r = client.patch(f"{T}/{t['id']}", json={"bonus": [{"vincolata": True, "modificatori": [somma_stat(s_str, 2)]}]}, headers=master)
+    assert r.status_code == 200, r.text
+    terzo = def_titolo(r.json(), t["id"])["concessioni"][-1]
+    assert (terzo["oggetto"], terzo["vincolata"]) == ("Uccisore di draghi", True)
+    # un altro ancora: il nome del titolo è preso, la passiva prende anche il bonus nel nome
+    r = client.patch(f"{T}/{t['id']}", json={"bonus": [{"modificatori": [somma_stat(s_str, 9)]}]}, headers=master)
+    assert def_titolo(r.json(), t["id"])["concessioni"][-1]["oggetto"] == "Uccisore di draghi: STR +9"
+    # e con un nome scelto
+    r = client.patch(f"{T}/{t['id']}", json={"bonus": [{"nome": "Sangue di drago", "modificatori": [somma_stat(s_str, 1)]}]}, headers=master)
+    assert def_titolo(r.json(), t["id"])["concessioni"][-1]["oggetto"] == "Sangue di drago"
+    assert client.patch(f"{T}/{t['id']}", json={"bonus": [{"modificatori": []}]}, headers=master).status_code == 422
     # archiviato: non si dà più, e si riporta nel catalogo
     assert def_titolo(client.post(f"{T}/{t['id']}/archivia", headers=master).json(), t["id"])["archiviata"]
     assert "archiviato" in dai(client, master, 1, t["id"], 422)["detail"]
@@ -187,23 +222,40 @@ def test_the_titles_column_is_computed_from_held_titles(client, master, p1):
         db.commit()
     c = scheda(client, master, did)
     assert riga(c, "STR")["titoli_vecchi"] == 500 and c["totals"]["STR"] == prima["totals"]["STR"]
-    tid = titolo(client, master, "Forzuto", modificatori=[somma_stat(s_str, 10)])["id"]
+    creato = titolo(client, master, "Forzuto", bonus=[{"nome": "Braccia forti", "vincolata": True, "modificatori": [somma_stat(s_str, 10)]}])
+    tid = creato["id"]
+    passiva = def_titolo(creato)["concessioni"][0]["oggetto_id"]
     out = dai(client, master, did, tid)["character"]
     r = riga(out, "STR")
     assert out["totals"]["STR"] == prima["totals"]["STR"] + 10 and r["titoli"] == 10 and r["titoli_vecchi"] == 500
-    [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "voce"]
-    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Forzuto", "passiva", "+10", tid)
+    # D82: la spiegazione mostra la passiva con il suo nome, sotto il titolo che la concede
+    [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "abilita"]
+    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Braccia forti", "passiva", "+10", passiva)
+    assert (x["concessa_da"], x["concessa_da_id"], x["concessa_da_tipo"], x["vincolata"]) == ("Forzuto", tid, "titolo", True)
     [mio] = out["titoli"]
-    assert (mio["titolo_id"], mio["nome"], mio["modificatori"][0]["valore"]) == (tid, "Forzuto", 10)
+    assert (mio["titolo_id"], mio["nome"], bonus_di(mio)[0]["valore"]) == (tid, "Forzuto", 10)
     # mandare la colonna dalla scheda non la scrive: si calcola
     stats = [{**s, "titoli": 999} for s in out["stats"]]
     assert client.patch(f"/api/characters/{did}", json={"stats": stats}, headers=master).status_code == 200
     assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 10
     # cambiare il titolo vale subito (D6); toglierlo lo toglie
-    client.patch(f"{T}/{tid}", json={"modificatori": [somma_stat(s_str, 4)]}, headers=master)
+    # cambiare i numeri della passiva vale subito per chi la ha (il contenuto segue il catalogo); il bonus è
+    # vincolato: togliendo il titolo sparisce
+    assert client.patch(f"{A}/{passiva}", json={"modificatori": [somma_stat(s_str, 4)]}, headers=master).status_code == 200
     assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 4
     togli_titolo(client, master, did, tid)
     assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"]
+    # un bonus NON vincolato (il predefinito, D80) viene consegnato: tolto il titolo resta al personaggio. Non è più
+    # «del titolo»: sta nel totale, non nella colonna «Titoli»
+    libero = titolo(client, master, "Veterano", bonus=[{"modificatori": [somma_stat(s_str, 3)]}])["id"]
+    out = dai(client, master, did, libero)["character"]
+    assert out["totals"]["STR"] == prima["totals"]["STR"] + 3 and riga(out, "STR")["titoli"] == 3
+    [x] = [v for v in riga(out, "STR")["modificatori"]["applicati"] if v["origine"] == "abilita"]
+    assert (x["nome"], x["concessa_da"], x["vincolata"]) == ("Veterano", "Veterano", False)
+    out = togli_titolo(client, master, did, libero)["character"]
+    assert out["totals"]["STR"] == prima["totals"]["STR"] + 3 and riga(out, "STR")["titoli"] == 0
+    [x] = [v for v in riga(out, "STR")["modificatori"]["applicati"] if v["origine"] == "abilita"]
+    assert x["nome"] == "Veterano" and "concessa_da" not in x
     assert "non ha questo titolo" in togli_titolo(client, master, did, tid, 422)["detail"]
 
 
@@ -224,10 +276,11 @@ def test_trait_grants_exist_while_the_title_is_held(client, master):
     benedizione = nuovo_status(client, master, "Benedizione del cacciatore", [somma_stat(s_dex, 7)])
     prima = scheda(client, master, did)
     tid = titolo(client, master, "Cacciatore", concessioni=[
-        {"oggetto_id": occhio, "modo": "tratto"}, {"oggetto_id": benedizione, "modo": "tratto", "parametri": {"stack": 2}}])["id"]
+        {"oggetto_id": occhio, "vincolata": True}, {"oggetto_id": benedizione, "vincolata": True, "parametri": {"stack": 2}}])["id"]
     c = dai(client, master, did, tid)["character"]
     [ab] = [a for a in c["abilita"] if a["abilita_id"] == occhio]
-    assert ab["concessa_da"] == {"concessione_id": ab["concessione_id"], "fonte_id": tid, "fonte": "Cacciatore", "fonte_tipo": "titolo"}
+    assert ab["concessa_da"] == {"concessione_id": ab["concessione_id"], "fonte_id": tid, "fonte": "Cacciatore", "fonte_tipo": "titolo",
+                                 "vincolata": True}
     [st] = [s for s in c["status"] if s["status_id"] == benedizione]
     assert st["id"] is None and st["tratto"]["fonte"] == "Cacciatore" and st["stack"] == 2 and st["durata_s"] is None
     assert c["totals"]["DEX"] == prima["totals"]["DEX"] + 14                                   # 7 × 2 stack
@@ -246,17 +299,62 @@ def test_trait_grants_exist_while_the_title_is_held(client, master):
 def test_an_endowment_comes_once_and_stays(client, master):
     did = pg_id(client, master, "Dante")
     spada = nuova(client, master, "skill", "Spada")
-    tid = titolo(client, master, "Schermidore", concessioni=[{"oggetto_id": spada, "modo": "dotazione", "parametri": {"grado": 3}}])["id"]
+    tid = titolo(client, master, "Schermidore", concessioni=[{"oggetto_id": spada, "parametri": {"grado": 3}}])["id"]
     out = dai(client, master, did, tid)
     [ab] = [a for a in out["character"]["abilita"] if a["abilita_id"] == spada]
     assert (ab["grado"], ab["concessione_id"]) == (3, None) and any("Spada" in n for n in out["note"])
+    assert (ab["concessa_da"]["fonte"], ab["concessa_da"]["vincolata"]) == ("Schermidore", False)  # da dove viene, finché ha il titolo
     c = togli_titolo(client, master, did, tid)["character"]
-    assert [a["grado"] for a in c["abilita"] if a["abilita_id"] == spada] == [3]  # la dotazione resta
-    # una dotazione aggiunta dopo non arriva a chi il titolo lo ha già (D6: non si riassegna da sola)
+    [ab] = [a for a in c["abilita"] if a["abilita_id"] == spada]
+    assert ab["grado"] == 3 and ab["concessa_da"] is None  # consegnata: resta, ed è solo sua
+    # scelta 1000: una concessione non vincolata aggiunta dopo viene consegnata anche a chi il titolo lo ha già
     dai(client, master, 1, tid)
     lancia = nuova(client, master, "skill", "Lancia")
-    client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": lancia, "modo": "dotazione"}]}, headers=master)
-    assert not [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == lancia]
+    conc = def_titolo(cat(client, master), tid)["concessioni"]
+    r = client.patch(f"{T}/{tid}", json={"concessioni": [{"id": conc[0]["id"], "oggetto_id": spada, "parametri": {"grado": 3}},
+                                                          {"oggetto_id": lancia}]}, headers=master)
+    assert r.status_code == 200 and any("Lancia" in n for n in r.json()["note"])
+    assert [a["concessione_id"] for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == lancia] == [None]
+    # tolta dalla fonte, ciò che è stato consegnato resta
+    client.patch(f"{T}/{tid}", json={"concessioni": []}, headers=master)
+    assert {a["abilita_id"] for a in scheda(client, master, 1)["abilita"]} >= {spada, lancia}
+    # uno status non vincolato: applicato una volta, con la durata scritta (vuota = perenne), e resta
+    veleno = nuovo_status(client, master, "Sigillo del veterano", [])
+    client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": veleno, "parametri": {"durata_s": 60}}]}, headers=master)
+    [st] = [s for s in scheda(client, master, 1)["status"] if s["status_id"] == veleno]
+    assert st["id"] is not None and st["durata_s"] == 60 and not st.get("tratto")
+    togli_titolo(client, master, 1, tid)
+    assert [s["durata_s"] for s in scheda(client, master, 1)["status"] if s["status_id"] == veleno] == [60]
+    perenne = titolo(client, master, "Marchiato", concessioni=[{"oggetto_id": veleno}])["id"]
+    c2 = dai(client, master, 2, perenne)["character"]
+    assert [s["durata_s"] for s in c2["status"] if s["status_id"] == veleno] == [None]
+
+
+def test_a_grant_changes_between_bound_and_unbound(client, master):
+    """D80: «vincolata» si decide per ogni concessione, e si può cambiare."""
+    bussola = nuova(client, master, "skill", "Bussola")
+    tid = titolo(client, master, "Navigatore", concessioni=[{"oggetto_id": bussola, "vincolata": True}])["id"]
+    dai(client, master, 1, tid)
+    [ab] = [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola]
+    assert ab["concessione_id"] is not None
+    riga_c = def_titolo(cat(client, master), tid)["concessioni"][0]
+    # da vincolata a non vincolata: ciò che aveva gli viene consegnato (la stessa istanza diventa sua)
+    client.patch(f"{T}/{tid}", json={"concessioni": [{"id": riga_c["id"], "oggetto_id": bussola, "vincolata": False}]}, headers=master)
+    [ab2] = [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola]
+    assert (ab2["id"], ab2["concessione_id"]) == (ab["id"], None)
+    # da non vincolata a vincolata: ciò che è già suo resta suo, anche perdendo il titolo
+    client.patch(f"{T}/{tid}", json={"concessioni": [{"id": riga_c["id"], "oggetto_id": bussola, "vincolata": True}]}, headers=master)
+    togli_titolo(client, master, 1, tid)
+    assert [a["id"] for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola] == [ab["id"]]
+    # chi riceve il titolo adesso la ha vincolata: la perde con il titolo, e la ritrova riprendendolo
+    dai(client, master, 2, tid)
+    assert [a["concessione_id"] for a in scheda(client, master, 2)["abilita"] if a["abilita_id"] == bussola] == [riga_c["id"]]
+    togli_titolo(client, master, 2, tid)
+    assert not [a for a in scheda(client, master, 2)["abilita"] if a["abilita_id"] == bussola]
+    with SessionLocal() as db:  # la concessione non si cancella: si calcola in lettura
+        assert db.get(Concessione, riga_c["id"]).vincolata is True
+    dai(client, master, 2, tid)
+    assert len([a for a in scheda(client, master, 2)["abilita"] if a["abilita_id"] == bussola]) == 1
 
 
 def test_changing_trait_grants_realigns_every_holder(client, master):
@@ -264,7 +362,7 @@ def test_changing_trait_grants_realigns_every_holder(client, master):
     dai(client, master, 1, tid)
     dai(client, master, 2, tid)
     bussola = nuova(client, master, "skill", "Orientamento")
-    r = client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "modo": "tratto", "parametri": {"grado": 2}}]}, headers=master)
+    r = client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "vincolata": True, "parametri": {"grado": 2}}]}, headers=master)
     assert r.status_code == 200, r.text
     for pid in (1, 2):
         [ab] = [a for a in scheda(client, master, pid)["abilita"] if a["abilita_id"] == bussola]
@@ -274,7 +372,7 @@ def test_changing_trait_grants_realigns_every_holder(client, master):
         assert not [a for a in scheda(client, master, pid)["abilita"] if a["abilita_id"] == bussola]
     # chi conosce già l'abilità per conto suo la tiene come sua, anche perdendo il titolo
     dai_abilita(client, master, bussola, pid=1, grado=5)
-    client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "modo": "tratto"}]}, headers=master)
+    client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "vincolata": True}]}, headers=master)
     [ab] = [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola]
     assert ab["concessione_id"] is None and ab["grado"] == 5
     togli_titolo(client, master, 1, tid)
@@ -290,8 +388,9 @@ def test_d17_numbers_through_the_real_title(client, master):
     bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
     rdg = re_dei_giochi(client, master)
     assert rdg["unico"] and rdg["possessori"] == [] and rdg["rarita"] is None
-    assert {(c["oggetto"], c["oggetto_sottotipo"], c["modo"]) for c in rdg["concessioni"]} == {
-        ("Re dei Giochi", "passiva", "tratto"), ("All In", "attiva", "tratto")}
+    # D80: le abilità di «Re dei Giochi» sono vincolate al titolo
+    assert {(c["oggetto"], c["oggetto_sottotipo"], c["vincolata"]) for c in rdg["concessioni"]} == {
+        ("Re dei Giochi", "passiva", True), ("All In", "attiva", True)}
     # nessun modificatore → 15
     assert bf()["value"] == 15
     # il titolo → la passiva «Re dei Giochi» (imposta divisore 50) → 30
@@ -359,7 +458,8 @@ def test_the_forge_title_wizard_creates_a_catalog_title(client, master):
     r = client.post("/api/forge/entries", json={"kind": "titles", "draft": draft}, headers=master)
     assert r.status_code == 201, r.text
     t = next(x for x in cat(client, master)["titoli"] if x["nome"] == "Ammazzalupi")
-    assert (t["rarita"], [(m["statistica"], m["tipo"], m["valore"]) for m in t["modificatori"]]) == ("non_comune", [("STR", "somma", 6)])
+    assert (t["rarita"], [(m["statistica"], m["tipo"], m["valore"]) for m in bonus_di(t)]) == ("non_comune", [("STR", "somma", 6)])
+    assert [(c["oggetto"], c["vincolata"]) for c in t["concessioni"]] == [("Ammazzalupi", True)]  # va via con il titolo (scelta 718)
     assert r.json()["entry"]["titolo_id"] == t["id"] and t["possessori"] == [{"id": did, "nome": "Dante"}]
     assert scheda(client, master, did)["totals"]["STR"] == prima + 6
     # lo stesso nome di un titolo del catalogo ferma il wizard
@@ -437,7 +537,7 @@ def _seme(db) -> dict:
                              [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == sid))],
                              [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.fonte, m.valore)
                               for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == sid))])
-        out["concessioni"].append((c.modo, c.parametri or None, a.voce.nome, a.sottotipo, a.voce.descrizione, a.voce.stato,
+        out["concessioni"].append((c.vincolata, c.parametri or None, a.voce.nome, a.sottotipo, a.voce.descrizione, a.voce.stato,
                                    a.mech_versione, mech, mods))
     return out
 

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, classi, dei, forge, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, classi, concessioni, dei, forge, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -98,8 +98,7 @@ def _titoli_ctx(db: Session, c: Character) -> list[dict]:
     del catalogo non contano (D59)."""
     return [{"name": t["nome"], "titolo_id": t["titolo_id"], "rarity": t["rarita_nome"],
              # i bonus fissi sulle statistiche (per l'anteprima di un'evoluzione, che toglie quelli del precedente)
-             "bonus": {m["statistica"]: m["valore"] for m in t["modificatori"]
-                       if m["bersaglio_tipo"] == "statistica" and m["tipo"] == "somma" and m.get("statistica")}}
+             "bonus": concessioni.bonus_fissi(t["concessioni"])}
             for t in titoli.di(db, c)]
 
 

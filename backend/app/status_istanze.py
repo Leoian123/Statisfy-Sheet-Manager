@@ -247,9 +247,10 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
 
 
 def _tratti(db: Session, p: Portatore) -> list[dict]:
-    """Gli status che il portatore ha come tratto di una fonte che possiede (app/concessioni.py): nessuna riga."""
+    """Gli status che il portatore ha per una concessione **vincolata** che vale adesso (app/concessioni.py, D80):
+    nessuna riga. Nelle risposte e nello stato di uno scontro restano sotto la chiave `tratto`."""
     from . import concessioni  # import locale: concessioni usa questo modulo
-    return concessioni.status_di_tratto(db, p)
+    return concessioni.status_vincolati(db, p)
 
 
 def _tratto_per_motore(tab: dict, t: dict) -> dict:

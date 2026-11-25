@@ -19,7 +19,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
-from .. import modificatori as MOD
 from .. import razze
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -35,12 +34,13 @@ class RazzaIn(BaseModel):
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
     alias: list[str] | None = Field(None, max_length=20)
-    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class RazzaModifica(RazzaIn):
-    """Cambiano solo i campi presenti nella richiesta. Le righe (modificatori, concessioni) si mandano tutte."""
+    """Cambiano solo i campi presenti nella richiesta. Le concessioni si mandano tutte; i `bonus` si aggiungono."""
     nome: str | None = Field(None, min_length=1, max_length=120)
 
 
@@ -66,8 +66,10 @@ def _campi(data: BaseModel) -> dict:
     campi = {k: getattr(data, k) for k in data.model_fields_set}
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "«nome» non può essere vuoto.")
-    if "modificatori" in campi:
-        campi["modificatori"] = MOD.righe_di(campi["modificatori"]) or []
+    if campi.pop("modificatori", None):
+        raise HTTPException(422, CONC.SENZA_MODIFICATORI)
+    if "bonus" in campi:
+        campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
     return campi
@@ -101,10 +103,11 @@ def crea(data: RazzaIn, user: User = Depends(current_user), db: Session = Depend
 
 
 @router.patch("/{razza_id}")
-def modifica(razza_id: int, data: RazzaModifica, db: Session = Depends(get_db)):
-    """Vale subito per chi è di quella razza: i bonus nei numeri, le abilità di tratto date o tolte (D6)."""
+def modifica(razza_id: int, data: RazzaModifica, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    """Vale subito per chi è di quella razza: i bonus nei numeri, le abilità vincolate date o tolte, le non vincolate nuove consegnate (D6, D80)."""
     try:
-        _, note = razze.modifica(db, razza_id, **_campi(data))
+        _, note = razze.modifica(db, razza_id, creata_da=user.id, **_campi(data))
     except razze.RazzaNonValida as ex:
         raise _errore(ex) from None
     db.commit()

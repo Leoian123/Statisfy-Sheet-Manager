@@ -182,15 +182,16 @@ def clean(n: float) -> float | int:
 # loro e non si somma una seconda volta. Gli oggetti diventeranno modificatori quando saranno entità.
 COLONNE_BONUS = {"oggetti": "Oggetti"}
 COLONNE_BASE = [k for k in SOURCE_KEYS if k not in COMPUTED_SOURCES]
-ORIGINE_TITOLO = "titolo"  # `origine.voce_tipo` dei modificatori che vengono da un titolo posseduto
+ORIGINE_TITOLO = "titolo"  # `origine.fonte_tipo` dei modificatori di una passiva che viene da un titolo posseduto
 
 
 def titoli_di(mods: list[dict] | None) -> float | int:
-    """La colonna «Titoli» di una statistica (D21): la somma dei bonus fissi (`somma`) che i titoli posseduti danno a
-    quella statistica. Si calcola in lettura dai modificatori del portatore e non si salva. Un titolo che imposta un
-    valore o dà una percentuale non sta in una colonna: si legge nella spiegazione del totale."""
+    """La colonna «Titoli» di una statistica (D21): la somma dei bonus fissi (`somma`) che le passive concesse dai
+    titoli posseduti danno a quella statistica (D82: un bonus è una passiva concessa). Si calcola in lettura dai
+    modificatori del portatore e non si salva. Un titolo che imposta un valore o dà una percentuale non sta in una
+    colonna: si legge nella spiegazione del totale."""
     return clean(sum(num(m.get("valore")) for m in mods or []
-                     if m.get("tipo") == "somma" and (m.get("origine") or {}).get("voce_tipo") == ORIGINE_TITOLO))
+                     if m.get("tipo") == "somma" and (m.get("origine") or {}).get("fonte_tipo") == ORIGINE_TITOLO))
 
 
 def con_titoli_scritti(c: dict) -> dict:
@@ -200,7 +201,7 @@ def con_titoli_scritti(c: dict) -> dict:
     scheda. Sulla scheda vera la colonna non si legge mai da ciò che arriva: si calcola."""
     mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "fonte": "passiva",
              "valore": float(num(r.get("titoli"))), "istanza_id": None, "ordine": ["", i],
-             "origine": {"tipo": "voce", "id": None, "nome": "Titoli", "voce_tipo": ORIGINE_TITOLO}}
+             "origine": {"tipo": "voce", "id": None, "nome": "Titoli", "fonte_tipo": ORIGINE_TITOLO}}
             for i, r in enumerate(c.get("stats") or []) if num(r.get("titoli")) and r.get("stat_id") is not None]
     return con_modificatori(c, mods)
 
@@ -309,10 +310,10 @@ DERIVED: list[dict] = [
     {"key": "iniziativa", "label": "Iniziativa", "fmt": "dec", "src": "Regole (decisa il 19/11/2026)",
      "calc": lambda t, c: 10 + t["DEX"] / 10, "formula": "10 + DEX/10",
      "note": lambda c: "Ordine di turno decrescente; a parità agisce chi ha più DEX."},
-    {"key": "critico", "label": "Prob. critico", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "cap": 75,
+    {"key": "critico", "label": "Prob. critico", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
      "calc": lambda t, c: 5 + t["DEX"] / 40, "formula": "5 + DEX/40 % (max 75%)",
      "note": lambda c: "Il critico raddoppia il danno. I bonus degli oggetti si sommano, sempre entro il 75%."},
-    {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "cap": 75,
+    {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
      "calc": lambda t, c: (num(equip(c)["blocco"]) + t["STR"] / 40) if num(equip(c)["blocco"]) > 0 else 0,
      "formula": "Blocco scudo + STR/40 % (solo con scudo, max 75%)",
      "explain": lambda t, c: (f"{_f(num(equip(c)['blocco']))} + {_f(t['STR'])}/40" if num(equip(c)["blocco"]) > 0
@@ -344,7 +345,19 @@ DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scr
 # i parametri che la sua formula dichiara e il loro valore predefinito. Un modificatore indica la chiave e, se vuole
 # cambiare un parametro invece del valore finale, il nome del parametro. Aggiungere una derivata o un parametro è una
 # modifica di questo elenco, cioè del codice.
-DERIVATE = {d["key"]: {"label": d["label"], "parametri": dict(d.get("params") or {})} for d in DERIVED if "key" in d}
+#
+# **Il tetto (D69).** Critico e blocco hanno un tetto, applicato come **ultimo passo** del calcolo: è il parametro
+# `tetto` di quelle due derivate (predefinito 75), dichiarato qui sopra con la chiave `tetto`. Solo un modificatore
+# che punta a quel parametro lo cambia (`imposta`, `somma`, `aumenta`, con le precedenze di D17), ed è ammesso solo
+# se viene da un **talento**: cioè da una passiva che un talento posseduto concede (D82). Le altre derivate non ne
+# hanno (D9, D17).
+PARAMETRO_TETTO = "tetto"
+FONTE_DEL_TETTO = "talento"  # `voce.tipo` della sola fonte che può cambiare un tetto
+MOTIVO_TETTO = "il tetto lo cambia solo un talento"
+DERIVATE = {d["key"]: {"label": d["label"],
+                       "parametri": {**(d.get("params") or {}),
+                                     **({PARAMETRO_TETTO: d["tetto"]} if d.get("tetto") is not None else {})}}
+            for d in DERIVED if "key" in d}
 
 
 def _div(a: float, b: float) -> float:
@@ -378,17 +391,52 @@ def _calc(d: dict, t: dict, c: dict, p: dict) -> float:
 
 def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
     """Il valore di una derivata, dalla **funzione unica**: la formula (che legge i parametri già modificati) dà la
-    base; il bonus degli oggetti è un `somma` (D25); poi i modificatori sul valore finale. Il tetto delle derivate che
-    ne hanno uno (critico, blocco) resta l'ultima cosa, com'era.
-    Ritorna {base, bonus, valore, parametri, esito (del valore finale), esiti_parametri}."""
+    base; il bonus degli oggetti è un `somma` (D25); poi i modificatori sul valore finale. **Il tetto** delle derivate
+    che ne hanno uno (critico, blocco) è l'ultimo passo (D69): ciò che eccede si perde.
+    Ritorna {base (la formula, entro il tetto: ciò che si mostra), grezza (la formula non tagliata: da lì parte il
+    calcolo), bonus, valore, parametri, esito (del valore finale), esiti_parametri, tetto (None per le derivate
+    senza tetto; altrimenti `tetto_esito`, con `tagliato` e `prima` = il valore prima del taglio)}."""
     t = T(totals(c.get("stats") or [])) if t is None else t
     p, esiti_p = parametri(d, c)
-    base = _cap(d, _calc(d, t, c, p))
+    tetto = tetto_esito(d, c)
+    limite = tetto["valore"] if tetto is not None else None
+    grezza = _calc(d, t, c, p)
+    base = _cap(limite, grezza)  # la base che si mostra: la formula, entro il tetto
     bonus = num((c.get("item_bonus") or {}).get(d["key"]))
     mods = d["mods"](c) if "mods" in d else calcolo.per_derivata(_mods(c), d["key"])
-    esito = calcolo.calcola(base, calcolo.implicito("Oggetti", bonus) + mods)
-    return {"base": base, "bonus": bonus, "valore": _cap(d, esito["valore"]), "parametri": p, "esito": esito,
-            "esiti_parametri": esiti_p}
+    # il calcolo parte dalla formula non tagliata: il tetto è un passo solo, l'ultimo (D69)
+    esito = calcolo.calcola(grezza, calcolo.implicito("Oggetti", bonus) + mods)
+    if tetto is not None:
+        tetto = {**tetto, "prima": esito["valore"], "tagliato": esito["valore"] > limite}
+        if tetto["esito"] is not None:
+            esiti_p = [*esiti_p, tetto["esito"]]
+    return {"base": base, "grezza": grezza, "bonus": bonus, "valore": _cap(limite, esito["valore"]), "parametri": p,
+            "esito": esito, "esiti_parametri": esiti_p, "tetto": tetto}
+
+
+def tetto_esito(d: dict, c: dict) -> dict | None:
+    """**Il tetto di una derivata** (D69), dalla funzione unica: parte dal valore dichiarato (75) e lo cambiano solo i
+    modificatori sul parametro `tetto` che vengono da un **talento**, cioè da una passiva concessa da un talento che
+    il portatore possiede (`origine.fonte_tipo`). Quelli di ogni altra origine (uno status, una passiva che non viene
+    da un talento, un titolo, una classe, una razza) sono scartati, con il motivo.
+    None se la derivata non ha un tetto. Altrimenti {predefinito, valore, cambiato_da [{id, nome, passiva}: i talenti
+    che lo hanno cambiato], esito (del calcolo, None se nessun modificatore lo riguarda)}."""
+    if d.get("tetto") is None:
+        return None
+    predefinito = d["tetto"]
+    mods = calcolo.per_derivata(_mods(c), d["key"], PARAMETRO_TETTO)
+    if not mods:
+        return {"predefinito": predefinito, "valore": predefinito, "cambiato_da": [], "esito": None}
+    ammessi = [m for m in mods if (m.get("origine") or {}).get("fonte_tipo") == FONTE_DEL_TETTO]
+    esito = calcolo.calcola(predefinito, ammessi)
+    esito["scartati"] = [*esito["scartati"], *({**m, "motivo": MOTIVO_TETTO} for m in mods if m not in ammessi)]
+    da, visti = [], set()
+    for m in esito["applicati"]:
+        o = m.get("origine") or {}
+        if o.get("fonte_id") not in visti:
+            visti.add(o.get("fonte_id"))
+            da.append({"id": o.get("fonte_id"), "nome": o.get("fonte_nome"), "passiva": o.get("nome")})
+    return {"predefinito": predefinito, "valore": esito["valore"], "cambiato_da": da, "esito": esito}
 
 
 def emergent(stats: list[dict] | None, *, flag: str | None = None, stat_id: int | None = None) -> dict | None:
@@ -633,8 +681,17 @@ def derived_for(c: dict) -> list[dict]:
     return out
 
 
-def _cap(d: dict, v: float) -> float:
-    return min(d["cap"], v) if d.get("cap") is not None else v
+def _cap(limite: float | None, v: float) -> float:
+    return min(limite, v) if limite is not None else v
+
+
+def _tetto_out(t: dict | None) -> dict | None:
+    """Il tetto nella forma delle risposte: {predefinito, valore, tagliato, prima (il valore prima del taglio),
+    cambiato_da [{id, nome, passiva}]}."""
+    if t is None:
+        return None
+    return {"predefinito": clean(t["predefinito"]), "valore": clean(t["valore"]), "tagliato": bool(t.get("tagliato")),
+            "prima": clean(t.get("prima") or 0), "cambiato_da": list(t["cambiato_da"])}
 
 
 def derived_values(c: dict) -> dict[str, float]:
@@ -675,8 +732,11 @@ def derived(c: dict) -> list[dict]:
             "base": clean(e["base"]), "bonus": clean(e["bonus"]), "value": clean(e["valore"]),
             "formula": formula_text(d, c, e["parametri"]), "explain": explain(d, c, e["parametri"]),
             "src": d["src"], "note": d["note"](c) if "note" in d else None,
-            "cap": d.get("cap"), "disputed": False,
+            # `cap` = il tetto che vale adesso per questo personaggio (D69); `tetto` dice se ha tagliato e chi lo ha cambiato
+            "cap": clean(e["tetto"]["valore"]) if e["tetto"] is not None else None, "disputed": False,
         }
+        if e["tetto"] is not None:
+            riga["tetto"] = _tetto_out(e["tetto"])
         # `explain` dei modificatori (D17): applicati e scartati, sui parametri della formula e sul valore finale.
         # C'è solo quando un modificatore tocca la derivata: senza, la riga è quella di sempre
         sp = calcolo.spiega(*e["esiti_parametri"], e["esito"], valore=e["valore"])
@@ -695,8 +755,10 @@ def derived_combat(c: dict, chiavi: tuple[str, ...]) -> dict[str, dict]:
     for d in derived_for(c):
         if d["key"] in chiavi:
             e = derivata_esito(d, c, t)
-            out[d["key"]] = {"valore": clean(e["valore"]), "base": clean(e["base"]),
-                             "mods": [*e["esito"]["applicati"], *e["esito"]["scartati"]]}
+            # la base è la formula non tagliata: il motore ricalcola da lì e applica il tetto per ultimo (D69)
+            out[d["key"]] = {"valore": clean(e["valore"]), "base": clean(e["grezza"]),
+                             "mods": [*e["esito"]["applicati"], *e["esito"]["scartati"]],
+                             "tetto": clean(e["tetto"]["valore"]) if e["tetto"] is not None else None}
     return out
 
 

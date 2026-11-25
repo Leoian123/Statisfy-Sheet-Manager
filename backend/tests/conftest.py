@@ -228,27 +228,58 @@ def senza_titoli_di_esempio() -> None:
     porta i bonus nella colonna «Altro», così i numeri restano quelli di prima. Serve ai test che tornano a una
     revisione di prima del passo 9 e poi risalgono: `pg_titolo` lì non esiste e i titoli dati si perderebbero (D59:
     nessuna conversione), quindi la fotografia «prima» si prende già senza di loro."""
-    from sqlalchemy import select
-    from app import modificatori, statistiche, titoli
+    from sqlalchemy import delete, select
+    from app import concessioni, modificatori, pg_abilita, statistiche, titoli
     from app.db import SessionLocal
-    from app.models import Character, PgTitolo
+    from app.models import Abilita, Character, Concessione, Modificatore, PgAbilita, PgTitolo, Voce
     with SessionLocal() as db:
+        passive: set[int] = set()
         for c in db.scalars(select(Character).order_by(Character.id)).unique():
             tid = list(db.scalars(select(PgTitolo.titolo_id).where(PgTitolo.pg_id == c.id)))
             if not tid:
                 continue
             bonus: dict[int, float] = {}
             for t in tid:
-                for m in modificatori.righe_della_voce(db, t):
-                    if m.bersaglio_tipo == "statistica" and m.tipo == "somma":
-                        bonus[m.statistica_id] = bonus.get(m.statistica_id, 0) + m.valore
+                # D82: il bonus di un titolo è la passiva che concede (per quelli di esempio vincolata: va via con il titolo)
+                for x in concessioni.di_fonti(db, [t]).get(t, []):
+                    for m in modificatori.righe_della_voce(db, x["oggetto_id"]):
+                        passive.add(x["oggetto_id"])
+                        if m.bersaglio_tipo == "statistica" and m.tipo == "somma":
+                            bonus[m.statistica_id] = bonus.get(m.statistica_id, 0) + m.valore
                 titoli.togli(db, c, t)
+            for r in list(db.scalars(select(PgAbilita).where(PgAbilita.pg_id == c.id, PgAbilita.abilita_id.in_(passive)))):
+                pg_abilita.rimuovi(db, r)
             righe = statistiche.righe(c)
             for r in righe:
                 r["altro"] = rules_num(r.get("altro")) + bonus.get(r["stat_id"], 0)
             statistiche.salva(db, c, righe)
+        # le passive di esempio escono anche dal catalogo: prima del passo 9 non esistevano. Solo qui, in un aiuto dei
+        # test, si cancella una voce: il programma non lo fa mai.
+        if passive:
+            db.execute(delete(Concessione).where(Concessione.oggetto_id.in_(passive)))
+            db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(passive)))
+            db.execute(delete(Abilita).where(Abilita.voce_id.in_(passive)))
+            db.execute(delete(Voce).where(Voce.id.in_(passive)))
         db.commit()
     senza_classi_e_razze_di_esempio()
+
+
+def passive_di_esempio() -> set[int]:
+    """Gli id delle abilità passive che i titoli di esempio concedono (D82: sono i loro bonus). I test che contano «le
+    abilità del catalogo» o «le abilità di un PG» le lasciano fuori: sono dati di esempio, non il catalogo di partenza."""
+    from sqlalchemy import select
+    from app.db import SessionLocal
+    from app.models import Concessione, PgTitolo, Voce
+    with SessionLocal() as db:
+        return set(db.scalars(select(Concessione.oggetto_id).join(Voce, Voce.id == Concessione.oggetto_id)
+                              .where(Concessione.fonte_id.in_(select(PgTitolo.titolo_id)),
+                                     Voce.tipo == "abilita", Voce.sottotipo == "passiva")))
+
+
+def senza_esempio(righe: list[dict], chiave: str = "abilita_id") -> list[dict]:
+    """Un elenco di abilità (del catalogo con `chiave="id"`, di un PG con `abilita_id`) senza le passive di esempio."""
+    via = passive_di_esempio()
+    return [r for r in righe if r.get(chiave) not in via]
 
 
 def senza_classi_e_razze_di_esempio() -> None:
@@ -299,3 +330,11 @@ def titoli_come_modificatori(c: dict) -> dict:
              "origine": {"tipo": "voce", "id": 900, "nome": "Titoli di esempio", "voce_tipo": "titolo"}}
             for i, r in enumerate(c.get("stats") or []) if r.get("titoli")]
     return rules.con_modificatori(c, mods)
+
+
+@pytest.fixture
+def senza_esempi(client):
+    """Per i test che guardano le abilità del catalogo e dei personaggi: i PG di esempio senza i titoli (e quindi senza
+    le passive dei loro bonus, D82), le classi e le razze che il seed dà loro. Un modulo la rende automatica con
+    `pytestmark = pytest.mark.usefixtures("senza_esempi")`."""
+    senza_titoli_di_esempio()

@@ -10,7 +10,9 @@ statistica, una derivata o un suo parametro, il massimo di una risorsa, la poten
 3. **`+`** la somma di tutti i bonus fissi `somma` (D25);
 4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola.
 
-Nessun tetto. L'esito elenca i modificatori applicati e quelli scartati, con il motivo (`explain`).
+Nessun tetto qui: quello di critico e blocco è un parametro di quelle due derivate, che app/rules.py calcola con
+questa stessa funzione e applica per ultimo (D69). L'esito elenca i modificatori applicati e quelli scartati, con il
+motivo (`explain`).
 
 Un **modificatore raccolto** è un dict (lo preparano app/modificatori.py dalle tabelle e il motore dallo stato di uno
 scontro, con le stesse funzioni di questo modulo):
@@ -213,7 +215,8 @@ def testo_effetto(m: Mapping) -> str:
 
 def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict | None:
     """`explain` (D17) nella forma delle risposte: {base, valore, applicati [{nome, tipo, fonte, valore, effetto,
-    origine, parametro?}], scartati [{…, motivo}]}. Più esiti si uniscono: prima quelli dei parametri di una formula,
+    origine, parametro?, concessa_da?, concessa_da_id?, concessa_da_tipo?, vincolata? (la fonte che concede la
+    passiva, D82: nome, id, tipo di voce)}], scartati [{…, motivo}]}. Più esiti si uniscono: prima quelli dei parametri di una formula,
     per ultimo quello del valore finale, che dà `base` e `valore` (`valore` indicato = dopo l'eventuale tetto).
     None se nessun modificatore vero ha toccato il valore: i bonus che la scheda porta di suo (oggetti, titoli) da
     soli non fanno una spiegazione, salvo `impliciti`."""
@@ -221,6 +224,10 @@ def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict
         o = m.get("origine") or {}
         return {"nome": nome_di(m), "tipo": m.get("tipo"), "fonte": m.get("fonte"), "valore": _pulito(m.get("valore")),
                 "effetto": testo_effetto(m), "origine": o.get("tipo"), "origine_id": o.get("id"),
+                # la fonte che dà la passiva (D82): il bonus si legge con il suo nome, sotto chi lo concede
+                **({"concessa_da": o["fonte_nome"], "concessa_da_id": o.get("fonte_id"),
+                    "concessa_da_tipo": o.get("fonte_tipo"), "vincolata": bool(o.get("vincolata"))}
+                   if o.get("fonte_nome") else {}),
                 **({"parametro": m["parametro"]} if m.get("parametro") else {}),
                 **({"nascosto": True} if o.get("nascosto") else {}),
                 **({"motivo": m["motivo"]} if m.get("motivo") else {})}

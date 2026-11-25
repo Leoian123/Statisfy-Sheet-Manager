@@ -6,17 +6,15 @@ import { useMemo, useState } from "react";
 import { classiApi, type ClasseDef, type SezClassi } from "../../api/classi";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
-import { ModificatoriEditor } from "../../components/ModificatoriEditor";
+import { BonusEditor, LIMITI_BONUS } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { dettaglioClasse, ereditatiTesto, possibiliMadri } from "../../lib/classi";
-import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
-import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Classi";
-/* Una classe è sempre attiva: un valore fisso per riga; sulla potenza può scegliere un miracolo o tutti */
-const LIMITI: Limiti = { valoreIstanza: false, potenza: "tutti" };
 
 export function Classi() {
   const { dati, errore, busy, error, setError, fai } = useSezione(classiApi.catalogo);
@@ -36,8 +34,8 @@ export function Classi() {
                 chips: <>
                   {k.abbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare">abbozzo</span>}
                   {k.flags.includes("scelta_creazione") && <span className="chip muted ab-chip" title={nomiFlag.scelta_creazione}>creazione</span>}
-                  {k.modificatori.length > 0 && (
-                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi la possiede: ${testoModificatori(k.modificatori)}`}>±{k.modificatori.length}</span>
+                  {bonusDi(k.concessioni).length > 0 && (
+                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi la possiede: ${bonusTesti(k.concessioni).join(" · ")}`}>±{bonusDi(k.concessioni).length}</span>
                   )}
                   {k.concessioni.length > 0 && (
                     <span className="chip muted ab-chip" title={`Concede: ${k.concessioni.map((c) => c.testo).join(" · ")}`}>+{k.concessioni.length}</span>
@@ -68,11 +66,11 @@ function Modulo({ dati, classe, nomiFlag, busy, errore, fai, chiudi, creata }: {
   const [m, setM] = useState(() => ({
     nome: classe?.nome ?? "", descrizione: classe?.descrizione ?? "", madre: classe?.parent_id != null ? String(classe.parent_id) : "",
     rarita: classe?.rarita ?? "", flags: classe?.flags ?? [], alias: (classe?.alias ?? []).join(", "),
-    mods: (classe?.modificatori ?? []).map(bozzaDa), conc: (classe?.concessioni ?? []).map(bozzaConcDa),
+    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, conc: (classe?.concessioni ?? []).map(bozzaConcDa),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const madri = possibiliMadri(dati.classi, classe?.id ?? null, classe?.parent_id ?? null);
-  const guasto = !m.nome.trim() ? "Dai un nome alla classe." : erroreBozze(m.mods, LIMITI) || erroreConcessioni(m.conc, dati.concedibili);
+  const guasto = !m.nome.trim() ? "Dai un nome alla classe." : erroreBozze(m.mods, LIMITI_BONUS) || erroreConcessioni(m.conc, dati.concedibili);
   const ereditati = classe ? ereditatiTesto(classe, nomiFlag) : "";
 
   async function salva(e: React.FormEvent) {
@@ -80,10 +78,12 @@ function Modulo({ dati, classe, nomiFlag, busy, errore, fai, chiudi, creata }: {
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, parent_id: m.madre ? Number(m.madre) : null, rarita: m.rarita || null,
-      flags: m.flags, alias: elencoAlias(m.alias), modificatori: righeDa(m.mods, LIMITI), concessioni: righeConcDa(m.conc),
+      flags: m.flags, alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods, LIMITI_BONUS), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
     };
     const r = await fai(() => (classe ? classiApi.modifica(classe.id, corpo) : classiApi.crea(corpo)));
     if (!r) return;
+    const salvato = r.classi.find((x) => x.id === (classe?.id ?? r.id));
+    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [classe ? `«${corpo.nome}» aggiornata: vale subito per chi la possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !classe });
     if (!classe && r.id != null) creata(r.id);
@@ -113,9 +113,11 @@ function Modulo({ dati, classe, nomiFlag, busy, errore, fai, chiudi, creata }: {
         <Scelte legenda="Che cosa fa il programma" title="Ogni voce è un comportamento del programma. Quelle ereditate dalla classe madre non si tolgono qui"
                 opzioni={dati.flag.map((f) => ({ key: f.v, label: f.nome }))} scelte={m.flags} onChange={(flags) => set({ flags })}
                 fisse={classe?.ereditati.flags ?? []} disabled={busy} />
-        <fieldset className="ab-largo ab-gruppo" title="Ciò che la classe cambia ai numeri di chi la possiede: statistiche, valori derivati, massimi, potenza dei miracoli. Sempre attivo (fonte passiva)">
-          <legend className="label">Cosa cambia ai numeri</legend>
-          <ModificatoriEditor id="cl-mod" righe={m.mods} onChange={(mods) => set({ mods })} limiti={LIMITI} disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi la possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e la classe la concede: è il solo modo in cui la classe cambia i numeri">
+          <legend className="label">Aggiungi un bonus ai numeri</legend>
+          <BonusEditor id="cl-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
+                       vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={classe?.concessioni ?? []}
+                       fonte="la classe" disabled={busy} />
         </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che la classe dà a chi la possiede">
           <legend className="label">Che cosa concede</legend>

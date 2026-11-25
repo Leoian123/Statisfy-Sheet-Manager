@@ -1,7 +1,7 @@
 """Passo 11 (D6, D18, D59; SCHEMA §3.7, §4.5b, §4.8): classi (albero e rarità), `pg_classe`, razze, `razza_id` di
 personaggi e PNG, la richiesta `voce_catalogo`.
 
-- una classe e una razza sono voci del catalogo, indicate per id; i loro tratti (modificatori, concessioni, flag)
+- una classe e una razza sono voci del catalogo, indicate per id; ciò che danno (concessioni vincolate o no, flag; D80, D82)
   valgono per chi le possiede, e una specializzazione eredita quelli della madre;
 - il personaggio ha un elenco di classi acquisite: l'attuale è l'ultima; la razza è una sola;
 - il Master sceglie dal catalogo o crea al volo scrivendo un nome; il giocatore propone, e solo l'esito applica;
@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import classi, config, razze, rules
 from app.db import SessionLocal, engine
-from app.models import Character, Classe, Npc, PgClasse, Razza, Voce, VoceAlias, VoceFlag
+from app.models import Character, Classe, Concessione, Npc, PgClasse, Razza, Voce, VoceAlias, VoceFlag
 from conftest import id_classe, id_razza, login
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
@@ -86,7 +86,7 @@ def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
     # le razze: quelle che il programma già nominava, con gli altri nomi di D6
     rz = {r["nome"]: r for r in client.get(R, headers=master).json()["razze"]}
     assert set(rz) == {s["nome"] for s in razze.SEED} and rz["Umano"]["alias"] == ["Umana", "Umani"]
-    assert rz["Dragonide"]["alias"] == ["Dragonborn"] and all(not r["modificatori"] and not r["concessioni"] for r in rz.values())
+    assert rz["Dragonide"]["alias"] == ["Dragonborn"] and all("modificatori" not in r and not r["concessioni"] for r in rz.values())
     assert client.get(R, headers=p1).status_code == 403
     assert {r["nome"] for r in client.get(f"{R}/scelte", headers=p1).json()} == set(rz)
 
@@ -189,52 +189,94 @@ def test_creating_on_the_fly_searches_first_then_makes_a_draft(client, master):
     assert out["creata"] is True and out["character"]["razza"]["nome"] == "Mezzodrago"
 
 
-def test_class_traits_count_and_a_specialization_inherits_its_mother(client, master):
+def test_what_a_class_gives_bound_and_unbound(client, master):
+    """D79, D80, D82. Una classe dà solo ciò che concede. Le concessioni non vincolate si consegnano e restano; le
+    vincolate valgono finché la classe attuale è quella o una sua specializzazione. Una specializzazione eredita le
+    vincolate della madre, non le altre. Un bonus è una passiva concessa."""
     did = pg_id(client, master, "Dante")
     s_str, s_dex = stat_id(client, master, "STR"), stat_id(client, master, "DEX")
-    spada = nuova(client, master, "skill", "Spada")
-    passo = nuova(client, master, "skill", "Passo felpato")
+    spada, scudo, passo = (nuova(client, master, "skill", n) for n in ("Spada", "Scudo", "Passo felpato"))
     furia = nuovo_status(client, master, "Furia", [somma_stat(s_str, 4)])
-    madre = classe(client, master, "Combattente", flags=["incantatore"], modificatori=[somma_stat(s_str, 10)],
-                   concessioni=[{"oggetto_id": spada, "modo": "tratto", "parametri": {"grado": 2}}])["id"]
-    r = classe(client, master, "Furioso", parent_id=madre, modificatori=[somma_stat(s_dex, 3)],
-               concessioni=[{"oggetto_id": furia, "modo": "tratto"}, {"oggetto_id": passo, "modo": "dotazione", "parametri": {"grado": 3}}])
+    madre = classe(client, master, "Combattente", flags=["incantatore"],
+                   bonus=[{"nome": "Tempra", "vincolata": True, "modificatori": [somma_stat(s_str, 10)]}],
+                   concessioni=[{"oggetto_id": spada, "vincolata": True, "parametri": {"grado": 2}},
+                                {"oggetto_id": scudo, "parametri": {"grado": 2}}])["id"]
+    r = classe(client, master, "Furioso", parent_id=madre, bonus=[{"nome": "Slancio", "modificatori": [somma_stat(s_dex, 3)]}],
+               concessioni=[{"oggetto_id": furia, "vincolata": True}, {"oggetto_id": passo, "parametri": {"grado": 3}}])
     figlia = r["id"]
     e = voce(r, "classi")["ereditati"]
-    assert e["flags"] == ["incantatore"] and [m["valore"] for m in e["modificatori"]] == [10] and [x["oggetto"] for x in e["concessioni"]] == ["Spada"]
+    # dalla madre: i flag e le sole concessioni vincolate (lo «Scudo», non vincolato, no)
+    assert e["flags"] == ["incantatore"] and [x["oggetto"] for x in e["concessioni"]] == ["Spada", "Tempra"]
+    assert "modificatori" not in e and "modificatori" not in voce(r, "classi")
+    assert client.patch(f"{K}/{madre}", json={"modificatori": [somma_stat(s_str, 1)]}, headers=master).status_code == 422  # D82
     prima = scheda(client, master, did)
-    # data la specializzazione, valgono i suoi tratti **e quelli della madre**, una volta sola
+    ha = lambda c, aid: [a for a in c["abilita"] if a["abilita_id"] == aid]  # noqa: E731
+    # data la specializzazione: ciò che lei concede, più le vincolate della madre. Non lo «Scudo» della madre
     out = dai(client, master, did, classe_id=figlia)
     c = out["character"]
     assert c["totals"]["STR"] == prima["totals"]["STR"] + 10 + 4 and c["totals"]["DEX"] == prima["totals"]["DEX"] + 3
-    [ab] = [a for a in c["abilita"] if a["abilita_id"] == spada]
-    assert ab["grado"] == 2 and ab["concessa_da"]["fonte"] == "Combattente" and ab["concessa_da"]["fonte_tipo"] == "classe"
+    [ab] = ha(c, spada)
+    assert ab["grado"] == 2 and ab["concessione_id"] is not None
+    assert (ab["concessa_da"]["fonte"], ab["concessa_da"]["fonte_tipo"], ab["concessa_da"]["vincolata"]) == ("Combattente", "classe", True)
+    assert not ha(c, scudo)
     [st] = [s for s in c["status"] if s["status_id"] == furia]
     assert st["id"] is None and st["tratto"]["fonte"] == "Furioso"
-    assert [a["grado"] for a in c["abilita"] if a["abilita_id"] == passo] == [3] and any("Passo felpato" in n for n in out["note"])
+    assert [(a["grado"], a["concessione_id"]) for a in ha(c, passo)] == [(3, None)] and any("Passo felpato" in n for n in out["note"])
     attuale = c["classi"][-1]
-    assert attuale["flags"] == ["incantatore"] and len(attuale["modificatori"]) == 2 and len(attuale["concessioni"]) == 3
-    # la spiegazione del numero dice da dove viene
+    assert attuale["flags"] == ["incantatore"] and "modificatori" not in attuale
+    assert {(x["oggetto"], x["ereditata"], x["vale"]) for x in attuale["concessioni"]} == {
+        ("Furia", False, True), ("Passo felpato", False, True), ("Slancio", False, True), ("Spada", True, True), ("Tempra", True, True)}
+    # la spiegazione del numero dice la passiva con il suo nome, e la fonte che la concede (D82)
     riga = next(s for s in c["stats"] if s["code"] == "STR")
-    assert {x["nome"] for x in riga["modificatori"]["applicati"]} == {"Combattente", "Furia (Furioso)"}
-    # avere anche la madre non la conta due volte
+    assert {x["nome"] for x in riga["modificatori"]["applicati"]} == {"Tempra", "Furia (Furioso)"}
+    [x] = [x for x in riga["modificatori"]["applicati"] if x["nome"] == "Tempra"]
+    assert (x["concessa_da"], x["concessa_da_tipo"], x["vincolata"]) == ("Combattente", "classe", True)
+    # acquisita anche la madre, l'attuale è lei: riceve il suo «Scudo»; le sue vincolate non contano due volte; le
+    # vincolate della figlia (la «Furia») smettono di valere, perché l'attuale non è più la figlia
     c = dai(client, master, did, classe_id=madre)["character"]
-    assert c["totals"]["STR"] == prima["totals"]["STR"] + 14 and len([a for a in c["abilita"] if a["abilita_id"] == spada]) == 1
-    # cambiare ciò che la madre concede vale subito per chi ha la figlia (D6)
-    r = client.patch(f"{K}/{madre}", json={"modificatori": [somma_stat(s_str, 20)], "concessioni": []}, headers=master)
+    assert c["totals"]["STR"] == prima["totals"]["STR"] + 10 and len(ha(c, spada)) == 1 and [a["grado"] for a in ha(c, scudo)] == [2]
+    assert not [s for s in c["status"] if s["status_id"] == furia]
+    assert c["totals"]["DEX"] == prima["totals"]["DEX"] + 3  # «Slancio» gli è stato consegnato: resta
+    di = lambda c, nome: next(k for k in c["classi"] if k["nome"] == nome)  # noqa: E731  (Dante ha già la classe dei dati di esempio)
+    assert {(x["oggetto"], x["vale"]) for x in di(c, "Furioso")["concessioni"] if x["oggetto"] == "Furia"} == {("Furia", False)}
+    # passa a un altro albero: le vincolate della classe lasciata smettono di valere. Non si cancellano
+    altra = classe(client, master, "Erudito")["id"]
+    c = dai(client, master, did, classe_id=altra)["character"]
+    assert c["classe"] == "Erudito" and [k["nome"] for k in c["classi"]][-3:] == ["Furioso", "Combattente", "Erudito"]
+    assert c["totals"]["STR"] == prima["totals"]["STR"] and not ha(c, spada)
+    assert ha(c, scudo) and ha(c, passo) and c["totals"]["DEX"] == prima["totals"]["DEX"] + 3  # ciò che è suo resta
+    assert {(x["oggetto"], x["vale"]) for x in di(c, "Combattente")["concessioni"]} == {("Spada", False), ("Scudo", True), ("Tempra", False)}
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(Concessione).where(Concessione.fonte_id == madre)) == 3
+    # ... e tornano se il personaggio torna a quella classe
+    c = client.delete(f"{K}/pg/{did}/{altra}", headers=master).json()["character"]
+    assert c["classe"] == "Combattente" and c["totals"]["STR"] == prima["totals"]["STR"] + 10 and [a["grado"] for a in ha(c, spada)] == [2]
+    # una concessione non vincolata aggiunta dopo viene consegnata a chi ha acquisito la classe (scelta 1000)
+    lancia = nuova(client, master, "skill", "Lancia")
+    conc = voce(client.get(K, headers=master).json(), "classi", madre)["concessioni"]
+    tutte = [{"id": x["id"], "oggetto_id": x["oggetto_id"], "vincolata": x["vincolata"], "parametri": x["parametri"]} for x in conc]
+    r = client.patch(f"{K}/{madre}", json={"concessioni": [*tutte, {"oggetto_id": lancia}]}, headers=master)
+    assert r.status_code == 200 and ha(scheda(client, master, did), lancia)
+    # togliere tutto dalla madre: le vincolate spariscono per chi le aveva, ciò che è stato consegnato resta
+    r = client.patch(f"{K}/{madre}", json={"concessioni": []}, headers=master)
     assert r.status_code == 200, r.text
     c = scheda(client, master, did)
-    assert c["totals"]["STR"] == prima["totals"]["STR"] + 24 and not [a for a in c["abilita"] if a["abilita_id"] == spada]
-    # tolte le classi, tratti e bonus spariscono; la dotazione resta
-    client.delete(f"{K}/pg/{did}/{madre}", headers=master)
+    assert c["totals"]["STR"] == prima["totals"]["STR"] and not ha(c, spada) and ha(c, scudo) and ha(c, lancia)
+    # tolta la madre dall'elenco, l'attuale torna la figlia: la sua «Furia» vale di nuovo
+    c = client.delete(f"{K}/pg/{did}/{madre}", headers=master).json()["character"]
+    assert c["classe"] == "Furioso" and c["totals"]["STR"] == prima["totals"]["STR"] + 4
+    # tolte tutte le classi: le vincolate non valgono più, ciò che è stato consegnato resta
     c = client.delete(f"{K}/pg/{did}/{figlia}", headers=master).json()["character"]
-    assert c["totals"] == prima["totals"] and not [s for s in c["status"] if s["status_id"] == furia]
-    assert [a["grado"] for a in c["abilita"] if a["abilita_id"] == passo] == [3]
-    # staccata dalla madre, la figlia non ne eredita più nulla
+    assert c["totals"]["STR"] == prima["totals"]["STR"] and c["totals"]["DEX"] == prima["totals"]["DEX"] + 3
+    assert not [s for s in c["status"] if s["status_id"] == furia] and [a["grado"] for a in ha(c, passo)] == [3]
+    # spostare una classe sotto un'altra madre cambia ciò che eredita chi la ha come attuale
+    guardia = classe(client, master, "Guardia", concessioni=[{"oggetto_id": spada, "vincolata": True}])["id"]
     dai(client, master, did, classe_id=figlia)
-    assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 20 + 4
+    assert not ha(scheda(client, master, did), spada)
+    assert client.patch(f"{K}/{figlia}", json={"parent_id": guardia}, headers=master).status_code == 200
+    assert ha(scheda(client, master, did), spada)
     assert client.patch(f"{K}/{figlia}", json={"parent_id": None}, headers=master).status_code == 200
-    assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 4
+    assert not ha(scheda(client, master, did), spada)
 
 
 def test_the_caster_flag_comes_from_the_class_not_from_its_name(client, master):
@@ -258,7 +300,7 @@ def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     # il Master la rende sceglibile e le fa concedere un'abilità in dotazione: il personaggio nasce con quella
     pugno = nuova(client, master, "skill", "Pugno")
     monaco = id_classe("Monaco")
-    r = client.patch(f"{K}/{monaco}", json={"flags": ["scelta_creazione"], "concessioni": [{"oggetto_id": pugno, "modo": "dotazione"}]}, headers=master)
+    r = client.patch(f"{K}/{monaco}", json={"flags": ["scelta_creazione"], "concessioni": [{"oggetto_id": pugno}]}, headers=master)
     assert r.status_code == 200, r.text
     assert "Monaco" in [k["nome"] for k in client.get(f"{K}/creazione", headers=p2).json()]
     r = client.post("/api/characters", json={**body, "classe_id": monaco}, headers=p2)
@@ -278,12 +320,17 @@ def test_race_is_one_per_bearer_and_its_traits_count(client, master, p1):
     s_vit = stat_id(client, master, "VIT")
     visione = nuova(client, master, "passiva", "Scurovisione")
     nano = id_razza("Nano")
-    r = client.patch(f"{R}/{nano}", json={"modificatori": [somma_stat(s_vit, 30)], "concessioni": [{"oggetto_id": visione, "modo": "tratto"}]}, headers=master)
+    lingua = nuova(client, master, "skill", "Lingua nanica")
+    # scelta 1000: «Scurovisione» e la tempra sono natura del corpo (vincolate); la lingua è bagaglio (resta)
+    r = client.patch(f"{R}/{nano}", json={"bonus": [{"nome": "Tempra dei nani", "vincolata": True, "modificatori": [somma_stat(s_vit, 30)]}],
+                                           "concessioni": [{"oggetto_id": visione, "vincolata": True}, {"oggetto_id": lingua}]}, headers=master)
     assert r.status_code == 200, r.text
+    assert client.patch(f"{R}/{nano}", json={"modificatori": [somma_stat(s_vit, 1)]}, headers=master).status_code == 422  # D82
     prima = scheda(client, master, did)
     assert prima["razza"] is None
     c = assegna(client, master, did, razza_id=nano)["character"]
     assert c["razza"]["nome"] == "Nano" and c["totals"]["VIT"] == prima["totals"]["VIT"] + 30
+    assert "modificatori" not in c["razza"] and [x["oggetto"] for x in c["razza"]["concessioni"]] == ["Scurovisione", "Lingua nanica", "Tempra dei nani"]
     [ab] = [a for a in c["abilita"] if a["abilita_id"] == visione]
     assert ab["concessa_da"]["fonte_tipo"] == "razza"
     assert voce(client.get(R, headers=master).json(), "razze", nano)["possessori"] == [{"id": did, "nome": "Dante", "tipo": "pg"}]
@@ -291,6 +338,7 @@ def test_race_is_one_per_bearer_and_its_traits_count(client, master, p1):
     # una sola razza: la nuova prende il posto di quella di prima, con i suoi tratti
     c = assegna(client, master, did, razza_id=id_razza("Elfo"))["character"]
     assert c["razza"]["nome"] == "Elfo" and c["totals"] == prima["totals"] and not [a for a in c["abilita"] if a["abilita_id"] == visione]
+    assert [a["concessa_da"] for a in c["abilita"] if a["abilita_id"] == lingua] == [None]  # la lingua resta, ed è sua (D81)
     c = assegna(client, master, did)["character"]  # senza nulla: la toglie
     assert c["razza"] is None
     # il nome è unico fra le razze, contro nomi e altri nomi; archiviata non si dà
@@ -470,7 +518,7 @@ def test_revision_0020_back_and_forth(client, master):
         dal_seed = _seme(db)
     did = pg_id(client, master, "Dante")
     spada = nuova(client, master, "skill", "Spada")
-    kid = classe(client, master, "Spadaccino", concessioni=[{"oggetto_id": spada, "modo": "tratto"}])["id"]
+    kid = classe(client, master, "Spadaccino", concessioni=[{"oggetto_id": spada, "vincolata": True}])["id"]
     dai(client, master, did, classe_id=kid)
     assegna(client, master, did, razza_id=id_razza("Elfo"))
     engine.dispose()
