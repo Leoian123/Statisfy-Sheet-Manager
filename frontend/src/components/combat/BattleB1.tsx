@@ -9,6 +9,7 @@ import { battleApi, type Battle, type BattlePreview, type CombatAbility, type Co
 import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { nRes } from "../../lib/format";
+import { chiaveUso } from "../../lib/paradigma";
 import { ni, shieldOf, statusText } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
@@ -189,7 +190,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           ))}
           {cmd && cmd !== "mantieni" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
-            const cd = actor?.cooldown?.[a.id];
+            const cd = actor?.cooldown?.[chiaveUso(a)];
             return (
               <button key={a.id} type="button" className={`b1-si${abName === a.id ? " on" : ""}${no ? " off" : ""}`}
                 onClick={() => pickAb(a)} title={[a.descrizione, no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>

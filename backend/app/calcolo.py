@@ -1,7 +1,8 @@
 """La funzione unica di calcolo dei modificatori (passo 8, docs/migrazione/SCHEMA.md §3.8; D17, D25, D27, D33).
 
 Qui non c'è il database: solo numeri e dict. Ogni valore che un modificatore può cambiare (il totale di una
-statistica, una derivata o un suo parametro, il massimo di una risorsa, la potenza di un miracolo) passa da
+statistica, una derivata o un suo parametro, il massimo di una risorsa, la potenza di un miracolo, gli usi per
+ricarica di un'abilità) passa da
 `calcola`, e da nessun'altra parte:
 
 1. la **base** viene dalla formula;
@@ -30,10 +31,12 @@ from typing import Any, Iterable, Mapping
 # Vocabolari chiusi (SCHEMA §11): il calcolo fa una cosa diversa per ciascun valore. Gli stessi dei vincoli del DB.
 TIPI = ("imposta", "somma", "aumenta")
 FONTI = ("passiva", "attiva")
-BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza")
+BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica")
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
-                 "potenza": "Potenza dei miracoli"}
+                 "potenza": "Potenza dei miracoli", "usi_ricarica": "Usi per ricarica di un'abilità"}
+USI_RICARICA = "usi_ricarica"
+USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
 
@@ -125,16 +128,42 @@ def per_potenza(mods: Iterable[Mapping] | None, abilita_id: int | None, istanza_
     return out
 
 
+def per_usi_ricarica(mods: Iterable[Mapping] | None, abilita_id: int | None) -> list[dict]:
+    """I modificatori degli usi disponibili per ricarica di quell'abilità (D86). Ognuno indica la sua abilità, per id."""
+    if abilita_id is None:
+        return []
+    return [m for m in mods or [] if m.get("bersaglio_tipo") == USI_RICARICA and m.get("abilita_id") == abilita_id]
+
+
+def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:
+    """**Quante volte un'abilità si usa prima che parta la ricarica** (D86): la base è 1 per ogni abilità, e la cambia
+    solo un modificatore che la dichiara (`mods` = quelli di `per_usi_ricarica`), con il calcolo di sempre (D17).
+    Nessun caso speciale: senza modificatori vale 1. Ritorna l'esito di `calcola` più `usi`: il valore intero, per
+    difetto, mai meno di 1 (un'abilità che esiste si usa almeno una volta per ricarica)."""
+    esito = calcola(USI_PER_RICARICA, mods)
+    return {**esito, "usi": max(USI_PER_RICARICA, int(math.floor(esito["valore"] + 1e-9)))}
+
+
+def conta_uso(fatti: Any, per_ricarica: Any) -> tuple[int, bool]:
+    """Un uso in più di un'abilità che ha una ricarica (D86): `fatti` = gli usi già contati dall'ultima ricarica
+    finita, `per_ricarica` = quanti ne ha a disposizione. Ritorna (usi contati dopo questo, la ricarica parte adesso).
+    Quando la ricarica parte il conto torna a zero: finita la ricarica gli usi sono di nuovo tutti disponibili."""
+    fatti = max(0, int(_num(fatti))) + 1
+    if fatti >= max(1, int(_num(per_ricarica) or 1)):
+        return 0, True
+    return fatti, False
+
+
 def senza_vivi(mods: Iterable[Mapping] | None) -> list[dict]:
     """I modificatori che lo scontro non ricalcola da solo. Il motore applica **dal vivo**, leggendo gli status nello
-    stato, quelli che uno status dà al valore finale di una derivata e alla potenza: qui si tolgono, per non contarli
-    due volte. Tutti gli altri (passivi; status su statistiche, parametri e massimi) arrivano già calcolati."""
+    stato, quelli che uno status dà al valore finale di una derivata, alla potenza e agli usi per ricarica: qui si
+    tolgono, per non contarli due volte. Tutti gli altri (passivi; status su statistiche, parametri e massimi) arrivano già calcolati."""
     return [m for m in mods or [] if not vivo(m)]
 
 
 def vivo(m: Mapping) -> bool:
     return ((m.get("origine") or {}).get("tipo") in ORIGINI_STATUS
-            and (m.get("bersaglio_tipo") == "potenza"
+            and (m.get("bersaglio_tipo") in ("potenza", USI_RICARICA)
                  or (m.get("bersaglio_tipo") == "derivata" and not m.get("parametro"))))
 
 

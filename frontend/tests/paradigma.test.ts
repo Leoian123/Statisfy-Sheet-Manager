@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { combinabile, gradoDi, nodiDi, nodiPredefiniti, nomeNodo, paradigmaDaMostrare, paradigmaTesto, toccaNodo } from "../src/lib/paradigma.ts";
+import { chiaveUso, combinabile, gradoDi, nodiDi, nodiPredefiniti, nomeDiUso, nomeNodo, paradigmaDaMostrare, paradigmaTesto, toccaNodo } from "../src/lib/paradigma.ts";
 
 type Alberi = Parameters<typeof toccaNodo>[0];
 const nodo = (id: number, nome: string, grado: number, parent_id: number | null = null, x = 10) =>
@@ -71,4 +71,21 @@ test("D62: due istanze della stessa abilità non sono una combinazione, e il lor
   assert.deepEqual(due[0].nodi.map(nomeNodo), ["Spada (1ª)", "Spada (2ª)"]);
   assert.deepEqual(paradigmaTesto(due, [1, 2]), ["Spada (grado 10)"]);
   assert.equal(nomeNodo(spada[0].nodi[0]), "Spada");
+});
+
+test("D86: ricarica e usi si leggono con la chiave dell'abilità, la stessa per tutte le sue istanze", () => {
+  const abilita = [
+    { id: "ist:1", uso: "voce:40", nome: "Dardo Arcano (1ª istanza)", tipo: "incantesimo" },
+    { id: "ist:2", uso: "voce:40", nome: "Dardo Arcano (2ª istanza)", tipo: "incantesimo" },
+    { id: "spec:9", uso: "spec:9", nome: "Dardo Arcano (1ª istanza): specializzazione del ciclo 1", tipo: "passiva" },
+    { id: "ist:5", uso: "voce:41", nome: "Spada (personale)", tipo: "skill" },
+    { id: "Attacco", nome: "Attacco", tipo: "attacco" },
+  ];
+  assert.deepEqual(abilita.map(chiaveUso), ["voce:40", "voce:40", "spec:9", "voce:41", "Attacco"]);
+  const cooldown: Record<string, number> = { "voce:40": 2 };
+  assert.deepEqual(abilita.slice(0, 2).map((a) => cooldown[chiaveUso(a)]), [2, 2]);  // in ricarica tutte e due
+  assert.equal(nomeDiUso(abilita, "voce:40"), "Dardo Arcano");
+  assert.equal(nomeDiUso(abilita, "voce:41"), "Spada");
+  assert.equal(nomeDiUso(abilita, "Attacco"), "Attacco");
+  assert.equal(nomeDiUso(abilita, "voce:99"), "voce:99");  // un'abilità che il combattente non ha più
 });

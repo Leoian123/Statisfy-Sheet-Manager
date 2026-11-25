@@ -1,11 +1,12 @@
 // Modificatori (passo 8; D17, D25, D27, D33): ciò che uno status o una specializzazione cambia a una statistica, a
-// un valore derivato (o a un parametro della sua formula), al massimo di una risorsa o alla potenza di un miracolo.
+// un valore derivato (o a un parametro della sua formula), al massimo di una risorsa, alla potenza di un miracolo o
+// agli usi disponibili per ricarica di un'abilità (D86: lo dichiara solo una passiva o uno status).
 // Il bersaglio è sempre un id del catalogo; le derivate e i loro parametri sono un elenco chiuso che arriva dal server.
 // Il calcolo (imposta → somma → aumenta) lo fa solo il server: qui le righe si scrivono e la spiegazione si mostra.
 import { request } from "./client";
 
 export type TipoMod = "imposta" | "somma" | "aumenta";
-export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza";
+export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica";
 
 /** Una riga salvata, con i nomi letti dal catalogo. `valore` vuoto = l'intensità dello status applicato. */
 export interface Modificatore {
@@ -36,6 +37,8 @@ export interface VocabolarioMod {
   statistiche: VoceVocabolario[];
   risorse: VoceVocabolario[];
   miracoli: { id: number; nome: string; archiviata: boolean }[];
+  /** Le abilità che si usano (tutte tranne le passive): fra loro si sceglie di quale cambiano gli usi per ricarica (D86). */
+  abilita?: { id: number; nome: string; tipo: string; archiviata: boolean }[];
 }
 
 /** Una voce della spiegazione di un calcolo: chi, che cosa fa, e perché è stato scartato. */

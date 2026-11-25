@@ -13,12 +13,13 @@ import { contenutoFinale, erroreModulo, limitiSpecializzazione, moduloDa } from 
 const VOC: VocabolarioMod = {
   tipi: [{ v: "imposta", nome: "imposta" }, { v: "somma", nome: "somma" }, { v: "aumenta", nome: "aumenta di una percentuale" }],
   bersagli: [{ v: "statistica", nome: "Statistica" }, { v: "derivata", nome: "Valore derivato" }, { v: "risorsa_max", nome: "Massimo di una risorsa" },
-             { v: "potenza", nome: "Potenza dei miracoli" }],
+             { v: "potenza", nome: "Potenza dei miracoli" }, { v: "usi_ricarica", nome: "Usi per ricarica di un'abilità" }],
   derivate: [{ chiave: "carico", nome: "Carico massimo", parametri: [] },
              { chiave: "bonusFortuna", nome: "Bonus Fortuna sui tiri", parametri: [{ nome: "divisore", predefinito: 100 }] }],
   statistiche: [{ id: 1, codice: "STR", nome: "Forza", archiviata: false }, { id: 9, codice: "LCK", nome: "Fortuna", archiviata: false }],
   risorse: [{ id: 21, codice: "HP", nome: "Punti vita", archiviata: false }],
   miracoli: [{ id: 40, nome: "Cura", archiviata: false }],
+  abilita: [{ id: 40, nome: "Cura", tipo: "miracolo", archiviata: false }, { id: 50, nome: "Dardo Arcano", tipo: "incantesimo", archiviata: false }],
 };
 const STATUS: Limiti = { valoreIstanza: true, potenza: "tutti" };
 const riga = (p: Partial<Modificatore>): Modificatore => ({
@@ -73,7 +74,7 @@ test("che cosa manca a una riga, detto in chiaro", () => {
 
 test("la potenza: uno status sceglie un miracolo o tutti, una specializzazione solo il suo", () => {
   assert.deepEqual(bersagliAmmessi(VOC, limitiSpecializzazione(false)).map((b) => b.v), ["statistica", "derivata", "risorsa_max"]);
-  assert.equal(bersagliAmmessi(VOC, limitiSpecializzazione(true)).length, 4);
+  assert.deepEqual(bersagliAmmessi(VOC, limitiSpecializzazione(true)).map((b) => b.v), ["statistica", "derivata", "risorsa_max", "potenza"]);
   const p = bozza({ bersaglio_tipo: "potenza", statistica_id: null, abilita_id: 40, tipo: "somma", valore: "30" });
   assert.equal(testoBozza(p, VOC), "Potenza di «Cura» +30");
   assert.deepEqual(righeDa([p], STATUS), [{ bersaglio_tipo: "potenza", abilita_id: 40, tipo: "somma", valore: 30 }]);
@@ -81,6 +82,28 @@ test("la potenza: uno status sceglie un miracolo o tutti, una specializzazione s
   assert.deepEqual(righeDa([p], limitiSpecializzazione(true)), [{ bersaglio_tipo: "potenza", tipo: "somma", valore: 30 }]);
   assert.match(erroreBozze([p], limitiSpecializzazione(false)), /solo la specializzazione di un miracolo/);
   assert.equal(testoBozza(bozza({ bersaglio_tipo: "potenza", statistica_id: null, valore: "", istanza: true }), VOC), "Potenza dei miracoli +valore%");
+});
+
+test("D86: gli usi per ricarica li dichiara una passiva o uno status, per un'abilità scelta", () => {
+  const PASSIVA: Limiti = { valoreIstanza: false, potenza: "tutti" };
+  assert.ok(bersagliAmmessi(VOC, STATUS).some((b) => b.v === "usi_ricarica") && bersagliAmmessi(VOC, PASSIVA).some((b) => b.v === "usi_ricarica"));
+  // una specializzazione no: riapprendere non aumenta mai gli usi
+  assert.ok(!bersagliAmmessi(VOC, limitiSpecializzazione(true)).some((b) => b.v === "usi_ricarica"));
+  // scegliendo il bersaglio la riga parte da «somma» e senza abilità: va scelta
+  const nuova = conBersaglio(bozza({ valore: "1" }), "usi_ricarica", VOC);
+  assert.deepEqual([nuova.tipo, nuova.abilita_id, nuova.statistica_id], ["somma", null, null]);
+  assert.match(erroreBozze([nuova], PASSIVA), /scegli l'abilità/);
+  const u = { ...nuova, abilita_id: 50 };
+  assert.equal(erroreBozze([u], PASSIVA), "");
+  assert.equal(testoBozza(u, VOC), "Usi per ricarica di «Dardo Arcano» +1");
+  assert.deepEqual(righeDa([u], PASSIVA), [{ bersaglio_tipo: "usi_ricarica", abilita_id: 50, tipo: "somma", valore: 1 }]);
+  assert.match(erroreBozze([{ ...u, tipo: "imposta", valore: "0" }], PASSIVA), /almeno 1/);
+  assert.match(erroreBozze([u], limitiSpecializzazione(false)), /solo una passiva o uno status/);
+  // il miracolo scelto per la potenza non resta attaccato alla riga quando diventa «usi per ricarica», e viceversa
+  assert.equal(conBersaglio(bozza({ bersaglio_tipo: "potenza", statistica_id: null, abilita_id: 40 }), "usi_ricarica", VOC).abilita_id, null);
+  assert.equal(conBersaglio(u, "potenza", VOC).abilita_id, null);
+  assert.equal(conBersaglio(u, "usi_ricarica", VOC).tipo, "somma");
+  assert.equal(conBersaglio({ ...u, tipo: "imposta" }, "usi_ricarica", VOC).tipo, "imposta");
 });
 
 test("la spiegazione di un calcolo: ciò che ha agito e, a parte, ciò che è stato scartato", () => {

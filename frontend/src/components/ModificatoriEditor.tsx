@@ -88,6 +88,14 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
                     {voc.miracoli.filter((m) => !m.archiviata || m.id === b.abilita_id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
                   </select>
                 ) : <span className="small muted md-quale">di questo miracolo</span>)}
+                {b.bersaglio_tipo === "usi_ricarica" && (
+                  <select className="input md-quale" value={b.abilita_id ?? ""} aria-label={`Modificatore ${i + 1}: abilità`} disabled={disabled}
+                          title="Quante volte l'abilità si usa prima che parta la ricarica: di base 1, per ogni abilità"
+                          onChange={(e) => cambia(i, { abilita_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Scegli…</option>
+                    {(voc.abilita ?? []).filter((a) => !a.archiviata || a.id === b.abilita_id).map((a) => <option key={a.id} value={a.id} title={a.tipo}>{a.nome}</option>)}
+                  </select>
+                )}
                 <select className="input md-tipo" value={b.tipo} aria-label={`Modificatore ${i + 1}: come`} title={TIPO_AIUTO[b.tipo]} disabled={disabled}
                         onChange={(e) => cambia(i, { tipo: e.target.value as TipoMod })}>
                   {voc.tipi.map((t) => <option key={t.v} value={t.v} title={TIPO_AIUTO[t.v]}>{TIPO_BREVE[t.v]}</option>)}

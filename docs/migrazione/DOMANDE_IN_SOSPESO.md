@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. **Aperte: nessuna.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. **Aperte: quelle della sezione «Dopo D83–D90».**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -597,9 +597,11 @@ Dettagli in [D81.md](D81.md).
 
 ## Dopo D83–D90
 
+### Parte D88–D90
+
 Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non li applica e non li scarta.
 
-### 1. Una consegna «una volta» di un'abilità che il personaggio ha già più in basso
+#### 1. Una consegna «una volta» di un'abilità che il personaggio ha già più in basso
 
 - **Adesso:** non succede nulla. Chi ha «Spada» al grado II e riceve un titolo che la consegna al grado V resta al II.
 - **Perché lo chiedo:** D88 dice che cosa fare se la ha più in alto (insight). Non dice che cosa fare se la ha più in basso e la concessione non è vincolata. Così la ricompensa si perde.
@@ -610,7 +612,7 @@ Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompens
 - **Cosa cambia al tavolo:** un titolo che «insegna Spada V» a chi la sa già poco non gli dà nulla, oppure lo porta in alto.
 - Finché non rispondi resta com'è.
 
-### 2. Un insight per chi ha l'abilità solo al grado X
+#### 2. Un insight per chi ha l'abilità solo al grado X
 
 - **Adesso:** l'insight non viene applicato. Nasce un avviso per te: «Insight non applicato».
 - **Perché lo chiedo:** a X non c'è un grado dopo, quindi non c'è una percentuale utile da alzare.
@@ -620,7 +622,7 @@ Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompens
   - niente: a X un insight non serve.
 - Finché non rispondi resta l'avviso.
 
-### 3. Un avanzamento che supera il 100% del grado X
+#### 3. Un avanzamento che supera il 100% del grado X
 
 - **Adesso:** l'istanza si ferma a X, 100%. I punti in più tornano nella risposta con un avviso: non vengono dati.
 - **Le alternative:**
@@ -629,7 +631,7 @@ Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompens
   - si perdono.
 - Finché non rispondi resta l'avviso.
 
-### 4. Chi riapprende un'abilità che ha già a X, a che grado matura?
+#### 4. Chi riapprende un'abilità che ha già a X, a che grado matura?
 
 - **Adesso:** al grado della nuova istanza. Chi ha «Spada» X e la riapprende dal grado I riceve i punti uno a uno.
 - **Perché lo chiedo:** D62 dice che all'uso vale X. D89 dice «il progresso si matura al grado a cui il personaggio agisce». Alla lettera, 1% dato varrebbe 69% sulla nuova istanza al grado I.
@@ -639,8 +641,40 @@ Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompens
 - **Cosa cambia al tavolo:** riapprendere un'abilità padroneggiata è lento come la prima volta, oppure molto più veloce.
 - Finché non rispondi resta uno a uno.
 
-### 5. Un insight quando una concessione vincolata torna a valere
+#### 5. Un insight quando una concessione vincolata torna a valere
 
 - **Adesso:** no. L'insight arriva quando la fonte arriva (titolo dato, classe acquisita, status applicato). Chi lascia una classe e ci torna non lo riceve di nuovo. Non lo riceve nemmeno chi ha già la fonte quando le aggiungi una concessione vincolata.
 - **Le alternative:** come adesso; oppure ogni volta che la concessione ricomincia a valere, con il limite di consegne a fermarlo.
 - Finché non rispondi resta com'è.
+
+### Parte D84–D86
+
+Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma funziona con ciò che è scritto in «Adesso».
+
+#### 1. Con più usi per ricarica, quando parte la ricarica?
+
+- **Adesso:** dopo l'ultimo uso. Con 2 usi e una ricarica di un giorno: lanci oggi, lanci fra una settimana, e da lì parte il giorno di ricarica. L'uso fatto a metà non torna da solo.
+- **Perché lo chiedo:** il test di D86 dice «due lanci, poi ricarica». Non dice se la ricarica conta dal primo lancio.
+- **Le alternative:**
+  - dopo l'ultimo uso (come adesso);
+  - dal primo uso: la ricarica parte subito, gli altri usi restano disponibili, e quando finisce tornano tutti.
+- **Cosa cambia al tavolo:** chi usa un solo lancio su due resta con un lancio finché non lo usa; oppure dopo un giorno li riha tutti e due.
+
+#### 2. Chi perde un'abilità in ricarica e la riprende, la trova ancora in ricarica?
+
+- **Adesso:** sì. La ricarica resta al personaggio e il tempo la consuma anche mentre l'abilità manca.
+- **Perché lo chiedo:** prima la ricarica era dell'istanza e spariva con lei. D86 dice che è dell'abilità, non che cosa succede quando l'abilità se ne va.
+- **Le alternative:** resta (come adesso); oppure sparisce quando il personaggio perde l'ultima istanza.
+- **Cosa cambia al tavolo:** uno status che concede un'abilità, tolto e riapplicato, non azzera la sua ricarica. Oppure sì.
+
+#### 3. Una specializzazione può aumentare gli usi per ricarica?
+
+- **Adesso:** no. Lo fanno solo una passiva del catalogo (anche concessa da un talento) e uno status.
+- **Perché lo chiedo:** D86 nomina passiva e status. La specializzazione è la passiva di fine ciclo (D32), ma nasce riapprendendo, e «riapprendere non aumenta mai quante volte si può usare».
+- **Cosa cambia al tavolo:** chiudere un ciclo di «Dardo Arcano» non può dare un secondo lancio; oppure il Master può deciderlo.
+
+#### 4. Una passiva fatta di un bonus alla scheda tace quando si usa un altro ramo?
+
+- **Adesso:** no. Una specializzazione che dà «+5% critico» vale sempre, qualunque nodo si scelga. Tacciono solo le passive che agiscono dentro un'azione (scelta 1503).
+- **Perché lo chiedo:** D84 dice «non si applicano le passive dei rami fratelli né dei discendenti», senza distinguere.
+- **Cosa cambia al tavolo:** il critico sulla scheda è uno solo, oppure cambia secondo il nodo con cui si lancia.

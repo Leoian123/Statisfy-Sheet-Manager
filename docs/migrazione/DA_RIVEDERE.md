@@ -910,3 +910,24 @@ Riassunto in [D88_D90.md](D88_D90.md).
 18. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
 19. **File condivisi con D83, D84 e D86**: `app/models.py`, `app/main.py`, `app/seed.py`, `app/serialize.py`, `app/concessioni.py`, `app/pg_abilita.py`, `app/status_istanze.py`, `app/richieste_abilita.py`, `app/routers/status.py`, `app/routers/pg_abilita.py`, `frontend/src/api/types.ts`, `frontend/src/api/pgAbilita.ts`, `frontend/src/api/titoli.ts`, `frontend/src/lib/titoli.ts`, `frontend/src/lib/pgAbilita.ts`, `frontend/src/components/AbilitaPersonaggio.tsx`, `StatusAddosso.tsx`, `ConcessioniEditor.tsx`, `frontend/src/pages/Scheda.tsx`, `PlanciaGiocatore.tsx`, `catalogo/StatusCatalogo.tsx`, `frontend/src/api/status.ts`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `tests/test_d81.py`, `tests/test_d80_d82.py`.
 20. **La revisione `0024` segue la `0023`.**
+
+## Dopo D83–D90 — D84, D86: passive degli antenati e ricarica dell'abilità
+
+Riassunto in [D84_D86.md](D84_D86.md).
+
+1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
+2. **Con più usi la ricarica parte dopo l'ultimo uso** (scelta 1513). È «due lanci, poi ricarica» alla lettera. Un uso fatto a metà non torna da solo. Domanda in DOMANDE_IN_SOSPESO.
+3. **La ricarica resta al personaggio che perde l'abilità** (scelta 1518). Prima spariva togliendo l'istanza. Domanda in DOMANDE_IN_SOSPESO.
+4. **Una specializzazione non cambia gli usi per ricarica** (scelta 1510). Domanda in DOMANDE_IN_SOSPESO.
+5. **Gli usi per ricarica sono almeno 1 e indicano sempre un'abilità** (scelte 1511, 1512): non c'è «tutte le abilità» e non si porta un'abilità a zero usi.
+6. **Eseguendo un ramo di una skill ora tace il ramo fratello** (scelta 1502). Prima la sua passiva valeva: è D84, ma cambia ciò che succedeva.
+7. **Le passive fatte di modificatori restano sempre attive** (scelta 1503), anche quelle di un ramo fratello. Domanda in DOMANDE_IN_SOSPESO.
+8. **Anche «usi per scontro», cariche e conto dei lanci sono dell'abilità** (scelta 1508): due istanze non hanno due serie di cariche.
+9. **Chiude i punti 3 e 8 della parte B e il punto 8 di D81**: la passiva della madre vale, e la ricarica è una per abilità.
+10. **A scontro aperto vale ancora lo stato del motore** (scelta 1136): un'abilità usata dalla scheda non risulta in ricarica in quello scontro.
+11. **Gli usi contati di una ricarica a turni non escono dallo scontro** (scelta 1517): come la ricarica a turni.
+12. **La spiegazione del calcolo degli usi non è sulla scheda** (scelta 1520): si leggono i due numeri.
+13. **La revisione `0025` segue la `0023`**, per ora (scelta 1521): va agganciata sopra la `0024`.
+14. **Tornando indietro** si perdono gli usi contati, i modificatori sugli usi e le ricariche di abilità non più possedute (scelta 1523).
+15. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+16. **File condivisi con le altre parti**: `app/models.py`, `app/engine.py`, `app/uso.py`, `app/modificatori.py`, `app/calcolo.py`, `app/serialize.py`, `app/tempo.py`, `app/routers/ability_use.py`, `app/routers/scontri.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`, `tests/test_d61_d73.py`. `app/pg_abilita.py` e `app/concessioni.py` non sono stati toccati.

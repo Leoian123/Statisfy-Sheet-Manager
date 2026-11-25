@@ -1607,7 +1607,7 @@ Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
 1110. **Le istanze della stessa abilità** sono quelle dello stesso portatore con la stessa definizione, qualunque madre abbiano.
 1111. **Padroneggiata = almeno un'istanza a X.** È la condizione per combinare nodi. `grado_nodo` resta il grado di una sola istanza: lo usa `specializza`.
 1112. **Il grado complessivo** è il grado dell'abilità di base più il grado di ogni ramo, ognuno contato come abilità con le sue istanze.
-1113. **Nel motore ogni istanza è una voce distinta**, con il suo id per ricariche e storico. Il nome dice quale: «Dardo Arcano (2ª istanza)». Il grado è quello dell'abilità.
+1113. **Nel motore ogni istanza è una voce distinta**, con il suo id per ricariche e storico. Il nome dice quale: «Dardo Arcano (2ª istanza)». Il grado è quello dell'abilità. *Corretta dalla scelta 1507 (D86): la ricarica è dell'abilità.*
 1114. **Tutte le passive restano attive.** Sulla potenza di un miracolo valgono le specializzazioni di tutte le sue istanze.
 1115. **Nodo predefinito di un incantesimo quando la conoscenza ha più istanze**: la più recente. È quella che raccoglie lo storico per la passiva che deve ancora nascere.
 1116. **Due istanze della stessa abilità scelte insieme non sono una combinazione**: il grado si conta una volta. Lo stesso per i nodi allegati a un tiro.
@@ -1615,7 +1615,7 @@ Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
 **Sostituibilità (D64)**
 
 1117. **I nodi validi di una skill sono lei e i suoi discendenti.** Prima era tutto l'albero. `abilita.catena` risale i genitori con `status.catena_di`, la funzione degli status derivati.
-1118. **Le passive applicate**: l'azione porta l'elenco dei nodi validi non scelti (`esclusi`). Le loro specializzazioni tacciono per quell'azione: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione.
+1118. **Le passive applicate**: l'azione porta l'elenco dei nodi validi non scelti (`esclusi`). Le loro specializzazioni tacciono per quell'azione: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. *Sostituita dalle scelte 1500–1502 (D84): valgono anche le passive degli antenati.*
 1119. **Restano sempre attive**: la specializzazione dell'incantesimo lanciato, e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione.
 1120. **Dove l'uso si registra**: contano un uso i nodi scelti. Un incantesimo o un miracolo conta anche sé stesso. Una skill eseguita con una sua specializzazione conta sulla specializzazione e non su di sé. `uso_abilita.istanza_id` resta l'abilità usata; lo storico di un'istanza elenca gli usi registrati su di lei.
 1121. **Chi cita un'abilità trova i suoi discendenti**: ogni abilità porta nel motore le definizioni da cui deriva (`antenati`). Vale per «dopo un'abilità», combo e fusione.
@@ -1639,7 +1639,7 @@ Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
 
 **Ricariche lunghe (D73)**
 
-1133. **Tabella `ricarica`**: una riga per istanza, i secondi di tempo di gioco che mancano, `lunga`. Sostituisce le voci con `istanza_id` di `combat.cooldowns` e le ricariche «reali» di `combat.ricariche`, che erano per nome e sull'ora del mondo reale. Solo `app/ricariche.py` la scrive.
+1133. *Sostituita dalla scelta 1506 (D86): una riga per portatore e abilità.* **Tabella `ricarica`**: una riga per istanza, i secondi di tempo di gioco che mancano, `lunga`. Sostituisce le voci con `istanza_id` di `combat.cooldowns` e le ricariche «reali» di `combat.ricariche`, che erano per nome e sull'ora del mondo reale. Solo `app/ricariche.py` la scrive.
 1134. **I promemoria scritti a mano** sulla plancia restano nel JSON: non indicano nessuna entità.
 1135. **Unità**: turni, minuti, ore, giorni, settimane, mesi, anni. Un mese vale 30 giorni e un anno 365, scritti in un punto solo (`mech.CD_SECONDI`). Il valore arriva a 9.999.
 1136. **Nello scontro** la ricarica lunga sta nello stato del motore (`ricarica_lunga`, in secondi), perde 6 secondi a ogni fine turno e chi salva lo scontro la riporta sul personaggio. A scontro aperto, per le ricariche che lo scontro conosce vale lo stato; una ricarica partita dalla scheda mentre lo scontro è aperto resta sul personaggio, ma lo scontro non la vede.
@@ -1732,6 +1732,43 @@ Riassunto in [D88_D90.md](D88_D90.md). Revisione `0024`.
 1424. **`concessione.limite_consegne`** (da 1 a 999, vuoto = senza limite) vale per ogni fonte, non solo per gli status. Il conto è nella tabella `consegna`, una riga per concessione e portatore; solo `app/consegne.py`.
 1425. **Si conta ogni ricezione riuscita**: una consegna, un insight, l'arrivo di una fonte con una concessione vincolata. Per una concessione vincolata il limite ferma solo l'insight: l'accesso si calcola in lettura e resta. Cambiare il limite non consegna nulla. Il conto parte da zero con la revisione.
 1426. **L'avviso dell'editor** lo calcola il server (`avviso` sulla concessione) e, prima di salvare, la schermata: solo per uno status che consegna un'abilità non vincolata senza limite.
+
+### D84, D86: passive degli antenati e ricarica dell'abilità (1500–1523)
+
+Riassunto in [D84_D86.md](D84_D86.md). Revisione `0025`.
+
+**Le passive degli antenati (D84)**
+
+1500. **Tacciono i nodi dello stesso albero che non sono né scelti né antenati di uno scelto**: rami fratelli e discendenti. Sostituisce la scelta 1118 («tacciono i nodi validi non scelti»). L'azione porta ancora l'elenco (`esclusi`); lo calcola `uso._esclusi`.
+1501. **Si ragiona per definizione, non per istanza.** Del nodo scelto e di ogni disciplina da cui deriva valgono tutte le istanze che il personaggio ha: più istanze a X, il livello concesso e l'istanza personale (D81). La catena è `abilita.catena`, la stessa di D64.
+1502. **L'albero è quello intero della radice, non solo i nodi validi.** Eseguendo «Spada: Iaido» tace «Spada: Kendo». Prima non taceva: non era fra i nodi validi di Iaido, e la 1118 guardava solo quelli.
+1503. **Che cosa tace non cambia**: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. **Resta la scelta 1119**: sono sempre attive la specializzazione dell'incantesimo lanciato e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. Fra queste ultime i conflitti li risolve la funzione unica (D17). Vedi DOMANDE_IN_SOSPESO.
+1504. **Resta la scelta 1120**: l'uso conta sui nodi scelti e, se non è una skill, sull'abilità usata. Gli antenati non ricevono né il conto né lo storico.
+1505. **Nodi combinati**: valgono le passive di ognuno e dei loro antenati; il grado è la somma, come prima.
+
+**La ricarica dell'abilità (D86)**
+
+1506. **`ricarica`: una riga per portatore e abilità.** `pg_id` oppure `npc_id`, più `abilita_id`, con foreign key vere e unicità su portatore e abilità. Sostituisce la scelta 1133 («una riga per istanza»). Solo `app/ricariche.py` la legge e la scrive.
+1507. **Nel motore la chiave d'uso è il riferimento alla definizione** (`voce:<id>`, `engine.chiave_uso`). Corregge la scelta 1113: ogni istanza resta una voce distinta, con il suo `id` (`ist:<id>`) per indicarla nell'azione, nello storico, in ciò che mantiene; ricarica e contatori non sono più suoi. Una specializzazione e ciò che non viene dal catalogo tengono la chiave di prima.
+1508. **«Ogni contatore legato all'uso»** sono cinque: ricarica a turni, ricarica lunga, usi per scontro o per turno della meccanica, cariche, e il conto dei lanci che leggono «dal N-esimo lancio» e «per ogni lancio».
+1509. **Gli usi per ricarica sono un bersaglio nuovo dei modificatori**, `usi_ricarica`, con l'abilità indicata per id. La base, 1, è scritta in un punto solo (`calcolo.USI_PER_RICARICA`).
+1510. **Lo porta una passiva o uno status. Una specializzazione no.** D86 nomina quei due; una specializzazione nasce chiudendo un ciclo, e «riapprendere non aumenta mai quante volte si può usare». La rifiutano il servizio e un vincolo del database. Vedi DOMANDE_IN_SOSPESO.
+1511. **Il valore è intero, per difetto, e mai meno di 1.** Un `imposta` sotto 1 è rifiutato. Per impedire l'uso di un'abilità ci sono gli status, non gli usi a zero.
+1512. **L'abilità è obbligatoria**: non esiste «tutte le abilità». Non può essere una passiva.
+1513. **La ricarica parte quando gli usi sono finiti**, e lì il conto torna a zero. È il test di D86 alla lettera: «due lanci, poi ricarica». Un uso fatto a metà non scade con il tempo. Vedi DOMANDE_IN_SOSPESO.
+1514. **Se gli usi scendono a conto iniziato** (lo status finisce), il lancio successivo fa partire la ricarica. Nessuno resta bloccato con un conto che non si chiude.
+1515. **Un'abilità senza ricarica non conta usi.**
+1516. **Un calcolo solo** (`calcolo.usi_per_ricarica`). Come per la potenza: i modificatori delle passive arrivano al motore con l'abilità, quelli degli status li legge dallo stato, dal vivo.
+1517. **Nello scontro vale la scelta 1136, per abilità.** In più: gli usi già fatti di una ricarica lunga entrano nello scontro e chi lo salva li riporta sul personaggio. Quelli di una ricarica a turni restano nello scontro. «Nuovo scontro» e la morte svuotano le ricariche a turni con i loro usi contati (scelta 1137).
+1518. **La riga resta al personaggio anche se perde l'abilità.** Prima spariva con l'istanza. Ora togliere un'istanza non può toglierla (ne restano altre), e togliere l'ultima non la toglie: altrimenti perdere e riprendere una fonte azzererebbe la ricarica. Non si mostra finché l'abilità manca; il tempo la consuma. Vedi DOMANDE_IN_SOSPESO.
+1519. **Sulla plancia la ricarica porta `abilita_id`**, non più `istanza_id`. Nel pannello due istanze restano due voci, con la stessa ricarica. Ogni abilità dello scontro porta `uso`, la chiave con cui si leggono ricarica e usi.
+1520. **Il pannello mostra due numeri**: `usi_per_ricarica` e `usi_fatti`. La spiegazione completa del calcolo non c'è ancora.
+
+**La revisione**
+
+1521. **`0025` segue `0023`**, per ora: la `0024` nasce in parallelo. Non tocca nulla di ciò che non le serve.
+1522. **In avanti, fra più ricariche della stessa abilità resta la più lunga.** Negli scontri salvati le chiavi si riscrivono: la ricarica più lunga, la somma di usi e contatori, le cariche più basse.
+1523. **Tornando indietro** la ricarica va sull'istanza più vecchia di quell'abilità; quella di un'abilità che il personaggio non ha più si perde, con gli usi contati e i modificatori sugli usi.
 
 ---
 

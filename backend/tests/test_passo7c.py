@@ -716,7 +716,8 @@ def test_revision_0015_on_an_empty_db(tmp_path):
 
 def test_engine_keys_abilities_by_id_not_by_name():
     """Due abilità del catalogo con lo stesso nome (un miracolo e un incantesimo, D34) non si confondono: ricariche,
-    usi e contatori sono per chiave, e una chiave del catalogo non si trova mai con il nome."""
+    usi e contatori sono per chiave (D86: quella dell'abilità, il riferimento alla definizione), e una chiave del
+    catalogo non si trova mai con il nome."""
     def ab(i, tipo):
         return {"id": f"ist:{i}", "istanza_id": i, "abilita_id": 100 + i, "nome": "Cura", "grado": 1, "efficacia": 1,
                 "mech": {"v": 1, "tipo": tipo, "tiro_colpire": False, "cooldown": {"valore": 2, "unita": "turni"},
@@ -727,9 +728,9 @@ def test_engine_keys_abilities_by_id_not_by_name():
     st["ordine"] = ["a", "b"]
     assert E.ability(a, "Cura") is None and E.ability(a, "ist:2")["mech"]["tipo"] == "miracolo"
     E.act(st, {"attore": "a", "abilita": "ist:1", "bersagli": [], "forza": True})
-    assert st["combattenti"]["a"]["cooldown"] == {"ist:1": 3}
+    assert st["combattenti"]["a"]["cooldown"] == {"voce:101": 3}
     E.act(st, {"attore": "a", "abilita": "ist:2", "bersagli": [], "forza": True})  # l'altra «Cura» non è in ricarica
-    assert set(st["combattenti"]["a"]["cooldown"]) == {"ist:1", "ist:2"}
+    assert set(st["combattenti"]["a"]["cooldown"]) == {"voce:101", "voce:102"}
     try:
         E.act(st, {"attore": "a", "abilita": "Cura", "bersagli": [], "forza": True})
         raise AssertionError("doveva rifiutare")

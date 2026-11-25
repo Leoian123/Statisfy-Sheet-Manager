@@ -28,17 +28,23 @@ iniziativa}, arma[min,max], tipo, taglia, posizione, vivo, status[], cooldown{},
 azioni{principale, bonus, reazione}, mantenuti[], abilita[{nome, grado, efficacia, mech}], evocazione?{fonte, turni}.
 
 Abilità (passo 7c): un'abilità che viene dal catalogo porta `id` ("ist:<id dell'istanza>"), `istanza_id` e
-`abilita_id` (la definizione). **`id` è la chiave con cui il motore la indica ovunque**: ricariche, usi, contatori,
-storico, mantenuti, finestre in attesa, l'azione che la usa. Il nome serve solo al registro. Ciò che non è un'istanza
+`abilita_id` (la definizione). **`id` è la chiave con cui il motore la indica**: storico, mantenuti, finestre in
+attesa, l'azione che la usa. **Ricariche, usi, cariche e contatori sono dell'abilità, non dell'istanza (D86)**: la
+loro chiave è `chiave_uso`, il riferimento alla definizione (`voce:<id>`), la stessa per tutte le istanze che il
+combattente ha di quell'abilità. Il nome serve solo al registro. Ciò che non è un'istanza
 (l'attacco base, l'attacco di un'evocazione, le passive di talenti e titoli finché non sono voci) non ha `id` e ha per
 chiave il suo nome dentro lo scontro: `kid`. Dentro una meccanica del catalogo ogni entità è un riferimento
 (`voce:<id>`): il motore non confronta mai nomi di abilità del catalogo, e nel registro scrive i nomi (`nome_status`,
 `nome_risorsa`, `nome_citata`). Il grado con cui un'abilità viene usata (paradigma, D10) arriva con l'azione, in
-`uso`: {grado, efficacia, note[], sfere{id della sfera: grado} (D63), esclusi[id di istanza] (D64)}, e resta con
+`uso`: {grado, efficacia, note[], sfere{id della sfera: grado} (D63), esclusi[id di istanza] (D64, D84: i nodi
+dell'albero che non sono né quelli scelti né loro antenati)}, e resta con
 ciò che dura (finestra di reazione, canalizzazione, mantenuto). `antenati` = le definizioni da cui l'abilità deriva
 (D64: una specializzazione è anche la disciplina madre, per chi la cita). Le ricariche: `cooldown{chiave: turni}` per
 quelle in turni e `ricarica_lunga{chiave: secondi}` per quelle in tempo di gioco (D73), che a fine turno perdono i
-secondi di un turno e che chi salva lo scontro riporta sul personaggio (app/ricariche.py).
+secondi di un turno e che chi salva lo scontro riporta sul personaggio (app/ricariche.py). `usi_ricarica{chiave: n}`
+= gli usi già fatti di un'abilità che ha una ricarica e più di un uso disponibile per ricarica (D86): la ricarica
+parte quando sono finiti. Quanti sono lo dice la funzione unica dei modificatori (`usi_per_ricarica`): 1 senza un
+modificatore che lo dichiari; `ab["usi_ricarica"]` = {mods} porta quelli che lo scontro non ricalcola da solo.
 
 Tiri: ogni passo aleatorio ha una chiave ("colpo:<bers>", "danno:<percorso>:<bers>", …). Il valore arriva da
 `tiri` (dado fisico del tavolo), altrimenti da `rng` (tiro del server). In anteprima si risolve due volte su copie
@@ -376,6 +382,39 @@ def kid(ab: dict) -> str:
     return str(ab["id"]) if ab.get("id") is not None else str(ab.get("nome") or "")
 
 
+def chiave_uso(ab: dict) -> str:
+    """**La chiave di ciò che si conta sull'uso di un'abilità** (D86): ricarica, usi, cariche, contatori. È
+    dell'abilità, non dell'istanza: tutte le istanze della stessa abilità hanno la stessa chiave, il riferimento alla
+    definizione (`voce:<id>`). Ciò che non è un'istanza del catalogo (l'attacco base, un'evocazione) e una
+    specializzazione, che è una passiva a sé, hanno la loro chiave di sempre (`kid`)."""
+    if ab.get("abilita_id") is not None and ab.get("istanza_id") is not None and ab.get("particolarita_id") is None:
+        return TD.rif_voce(ab["abilita_id"])
+    return kid(ab)
+
+
+def usi_per_ricarica(s: dict | None, c: dict, ab: dict) -> int:
+    """**Quante volte il combattente usa quell'abilità prima che parta la ricarica** (D86), dalla funzione unica dei
+    modificatori (`calcolo.usi_per_ricarica`): 1, finché un modificatore non lo cambia. Quelli che lo scontro non
+    ricalcola (le passive) arrivano con l'abilità (`ab["usi_ricarica"]["mods"]`); quelli degli status addosso si
+    leggono qui dallo stato, dal vivo."""
+    aid = ab.get("abilita_id") if ab.get("particolarita_id") is None else None
+    fissi = (ab.get("usi_ricarica") or {}).get("mods") or []
+    vivi = calcolo.per_usi_ricarica(modificatori_vivi(s, c), aid)
+    return calcolo.usi_per_ricarica([*fissi, *vivi])["usi"]
+
+
+def usi_lunghi(c: dict) -> dict[str, int]:
+    """Gli usi già fatti delle abilità del combattente che hanno una **ricarica lunga** non ancora partita (D86):
+    {chiave: usi}. Chi salva lo scontro li riporta sul personaggio, come le ricariche lunghe (D73)."""
+    fatti = c.get("usi_ricarica") or {}
+    out = {}
+    for ab in c.get("abilita") or []:
+        k = chiave_uso(ab)
+        if num(fatti.get(k)) > 0 and cd_lunga(mech_of(ab).cooldown):
+            out[k] = int(num(fatti[k]))
+    return out
+
+
 def ability(c: dict, rif) -> dict | None:
     """L'abilità del combattente con quella chiave (`kid`). Un'abilità del catalogo si trova solo con il suo id, mai
     con il nome; ciò che non ha id si trova con il nome, senza badare alle maiuscole."""
@@ -422,7 +461,9 @@ def voci_di(ab: dict | None) -> list:
 
 
 def tace(ctx: "Ctx", owner: dict, ab: dict) -> bool:
-    """D64: la specializzazione di un nodo valido ma non scelto come paradigma non si applica a questa azione."""
+    """D64, D84: la specializzazione di un nodo dell'albero che non è né quello scelto come paradigma né un suo
+    antenato (un ramo fratello, un discendente) non si applica a questa azione. Quali sono lo dice chi prepara l'azione
+    (`uso.paradigma`, `esclusi`)."""
     fuori = ctx.esclusi.get(owner.get("id")) if ctx is not None else None
     return bool(fuori) and ab.get("particolarita_id") is not None and ab.get("istanza_id") in fuori
 
@@ -548,7 +589,7 @@ def cond_ok(ctx: Ctx, cond, src: dict, tgt: dict, ab: dict | None) -> bool:
     if t == "stack_min":
         return sum(x["stack"] for x in portati(ctx.s, who, cond.status)) >= cond.valore
     if t == "lanci_min":
-        return num((src.get("contatori") or {}).get(kid(ab) if ab else "")) >= cond.valore
+        return num((src.get("contatori") or {}).get(chiave_uso(ab) if ab else "")) >= cond.valore
     if t == "storico":
         return len(history(who, cond.testo, cond.entro, ctx.s.get("round", 1))) >= max(1, cond.valore)
     if t == "invisibile":
@@ -566,7 +607,7 @@ def scale_pct(ctx: Ctx, scs, src: dict, tgt: dict, ab: dict | None) -> float:
         elif sc.da == "consumati":
             u = ctx.consumati
         elif sc.da == "lanci":
-            u = max(0.0, num((src.get("contatori") or {}).get(kid(ab) if ab else "")) - 1)
+            u = max(0.0, num((src.get("contatori") or {}).get(chiave_uso(ab) if ab else "")) - 1)
         elif sc.da == "turni_mantenuto":
             u = ctx.turni_mantenuto
         elif sc.da == "hp_mancante_se":
@@ -1446,13 +1487,14 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
             return f"Non è il turno di {c['nome']}."
         elif m.timing == "reazione":
             return f"{ab['nome']} si usa solo come reazione."
-    cd = int((c.get("cooldown") or {}).get(kid(ab), 0))
+    ku = chiave_uso(ab)  # D86: ricarica, usi e cariche sono dell'abilità, con qualunque istanza la si usi
+    cd = int((c.get("cooldown") or {}).get(ku, 0))
     if cd > 0:
         return f"{ab['nome']} è in ricarica ({cd} turni)."
-    lunga = num((c.get("ricarica_lunga") or {}).get(kid(ab)))
+    lunga = num((c.get("ricarica_lunga") or {}).get(ku))
     if lunga > 0:  # D73: tempo di gioco, non turni di questo scontro
         return f"{ab['nome']} è in ricarica: manca ancora {durata_circa(lunga)} di tempo di gioco."
-    if m.usi and int((c.get("usi") or {}).get(kid(ab), 0)) >= m.usi.n:
+    if m.usi and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n:
         return f"{ab['nome']}: usi esauriti ({m.usi.n} per {m.usi.per})."
     for need in m.fusione:
         if not any(cita(need, kid(x), voci_di(x), ()) for x in c.get("abilita") or []):
@@ -1464,7 +1506,7 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
             return f"{nome_risorsa(s, c, k.risorsa)} insufficienti per {ab['nome']}: servono {fmt(k.valore)}."
         if k.risorsa == "stack" and sum(x["stack"] for x in portati(s, c, k.status)) < k.valore:
             return f"Servono {fmt(k.valore)} stack di {nome_status(s, k.status)}."
-        if k.risorsa == "cariche" and num((c.get("cariche") or {}).get(kid(ab), k.valore)) <= 0:
+        if k.risorsa == "cariche" and num((c.get("cariche") or {}).get(ku, k.valore)) <= 0:
             return f"{ab['nome']}: cariche esaurite."
     if not force:
         slot = "reazione" if reaction else m.azione
@@ -1476,6 +1518,7 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
 
 
 def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
+    ku = chiave_uso(ab)  # D86: ciò che si conta sull'uso è dell'abilità, non dell'istanza
     for k in m.costi:
         if k.per != "lancio":
             continue
@@ -1490,15 +1533,23 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
             c["status"] = [x for x in c.get("status") or [] if x["stack"] > 0]
         elif k.risorsa == "cariche":
             ch = c.setdefault("cariche", {})
-            ch[kid(ab)] = num(ch.get(kid(ab), k.valore)) - 1
+            ch[ku] = num(ch.get(ku, k.valore)) - 1
     if m.cooldown.valore:
-        if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
-            c.setdefault("ricarica_lunga", {})[kid(ab)] = cd_secondi(m.cooldown)
+        # D86: la ricarica parte quando gli usi disponibili per ricarica sono finiti (1, senza un modificatore)
+        quanti = usi_per_ricarica(ctx.s, c, ab)
+        fatti, parte = calcolo.conta_uso((c.get("usi_ricarica") or {}).get(ku), quanti)
+        if not parte:
+            c.setdefault("usi_ricarica", {})[ku] = fatti
+            ctx.log(f"{ab['nome']}: uso {fatti} di {quanti} prima della ricarica.", "azione")
         else:
-            c.setdefault("cooldown", {})[kid(ab)] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
+            (c.get("usi_ricarica") or {}).pop(ku, None)
+            if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
+                c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)
+            else:
+                c.setdefault("cooldown", {})[ku] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
     if m.usi:
-        c.setdefault("usi", {})[kid(ab)] = int(c["usi"].get(kid(ab), 0)) + 1
-    c.setdefault("contatori", {})[kid(ab)] = int(c["contatori"].get(kid(ab), 0)) + 1
+        c.setdefault("usi", {})[ku] = int(c["usi"].get(ku, 0)) + 1
+    c.setdefault("contatori", {})[ku] = int(c["contatori"].get(ku, 0)) + 1
     if not force:
         slot = "reazione" if reaction else m.azione
         if slot != "libera":
@@ -2029,10 +2080,12 @@ def public(state: dict, master: bool = False) -> dict:
         for ab in c.get("abilita") or []:
             m = mech_of(ab)
             first = m.effetti[0].bersaglio.model_dump() if m.effetti else None
-            # `id` è la chiave con cui il client indica l'abilità; etichette e costi si mostrano con i nomi che
+            # `id` è la chiave con cui il client indica l'abilità; `uso` quella con cui ne legge ricarica e usi
+            # (D86: dell'abilità, la stessa per tutte le sue istanze); etichette e costi si mostrano con i nomi che
             # chi ha preparato l'abilità ha letto dal catalogo (`mostra`), mai con i riferimenti
             mostra = ab.get("mostra") or {}
-            out.append({"id": kid(ab), "istanza_id": ab.get("istanza_id"), "abilita_id": ab.get("abilita_id"),
+            out.append({"id": kid(ab), "uso": chiave_uso(ab), "istanza_id": ab.get("istanza_id"),
+                        "abilita_id": ab.get("abilita_id"),
                         "nome": ab["nome"], "grado": ab.get("grado"), "tipo": m.tipo, "timing": m.timing,
                         "azione": m.azione, "durata": m.durata.tipo, "etichette": mostra.get("etichette", m.etichette),
                         "costi": mostra.get("costi", [k.model_dump() for k in m.costi]), "cd": m.cooldown.model_dump(),

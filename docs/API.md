@@ -781,14 +781,16 @@ sulle schede (`skills`, `active_skills`) non sono offerte e sono rifiutate.
 - **Scontro**: `abilita` è la chiave data dallo stato, `combattenti[..].abilita[..].id` (`ist:<id>` per le abilità del
   catalogo, `Attacco` per l'attacco base). Ogni voce porta anche `istanza_id`, `abilita_id`, `paradigma`,
   `livello_lancio`; `etichette` e `costi` hanno i nomi (codice della risorsa), non i riferimenti.
-  `POST /{id}/anteprima`, `/azione`, `/reazione` accettano `nodi`. `cooldown`, `usi`, `mantenuti[].abilita`,
-  `in_attesa[].abilita` usano la stessa chiave; `mantenuti[].nome` e `in_attesa[].nome` sono ciò che si mostra.
+  `POST /{id}/anteprima`, `/azione`, `/reazione` accettano `nodi`. `mantenuti[].abilita` e `in_attesa[].abilita`
+  usano la stessa chiave; `mantenuti[].nome` e `in_attesa[].nome` sono ciò che si mostra.
+  `cooldown`, `ricarica_lunga`, `usi`, `cariche`, `contatori` e `usi_ricarica` usano invece `abilita[..].uso`, la
+  chiave d'uso: è dell'abilità (`voce:<id>`), la stessa per tutte le sue istanze (D86, più sotto).
   Lo stato si rilegge dal catalogo a ogni azione.
 - **`GET /api/characters/{id}/abilita`** → `{abilita: [...], bersagli}`: solo le istanze con una meccanica, con
-  `istanza_id`, `paradigma`, `ricarica`.
+  `istanza_id`, `paradigma`, `ricarica`, `usi_per_ricarica`, `usi_fatti` (D86).
 - **`POST /api/characters/{id}/abilita`** e **`/anteprima`** `{istanza_id, nodi?, bersaglio?, tiri?}`. 404 se il PG non
   conosce quell'istanza; 422 se non ha una meccanica. La risposta dell'uso ha `uso` (la riga dello storico).
-  `combat.cooldowns[]` = `{name, turns, istanza_id, secondi, lunga}`: la ricarica è dell'istanza (D73, più sotto).
+  `combat.cooldowns[]` = `{name, turns, abilita_id, secondi, lunga}`: la ricarica è dell'abilità (D73, D86, più sotto).
 - **Storico (solo Master)**: `GET /api/abilita/istanze/{id}/usi` → `{istanza_id, usi: [Uso], paradigma, complessivo, padroneggiata}`;
   `Uso` = `{id, istanza_id, scontro_id, turno, bersagli, insieme_a, esito, at, grado, livello_lancio, overcast, overcast_calcolato, usata_da, nodi: [{istanza_id, nome}]}`.
   `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
@@ -941,7 +943,9 @@ Riassunto in `docs/migrazione/D61_D73.md`.
 - L'uso si registra sui nodi scelti: `usi` cresce su quelli (e sull'incantesimo o sul miracolo usato). Una skill
   eseguita con una sua specializzazione conta sulla specializzazione. `GET /api/abilita/istanze/{id}/usi` elenca gli
   usi registrati su quell'istanza, anche di un'altra abilità eseguita con lei come nodo.
-- Le specializzazioni dei nodi validi non scelti non si applicano a quell'azione.
+- **Le passive applicate (D84)**: quelle del nodo scelto e di tutti i suoi antenati, con ogni istanza che il
+  personaggio ha di quelle discipline. Le specializzazioni dei rami fratelli e dei discendenti non si applicano a
+  quell'azione. L'uso si registra solo sul nodo scelto.
 
 **Il grado nella sfera (D63).** Dentro `mech` di un incantesimo:
 - `formula.molt: "grado_sfera"` moltiplica il valore per il grado nella sfera; `scaling[].da: "grado_sfera"` aggiunge
@@ -963,9 +967,9 @@ Riassunto in `docs/migrazione/D61_D73.md`.
 
 **Ricariche (D73).** `mech.cooldown` = `{valore: 0–9999, unita: "turni" | "minuti" | "ore" | "giorni" | "settimana" |
 "mesi" | "anni"}`. Si contano in secondi di tempo di gioco (un mese = 30 giorni, un anno = 365).
-- `Character.combat.cooldowns[]` = `{name, turns, istanza_id?, secondi?, lunga?}`. Con `istanza_id` è la ricarica di
-  un'abilità del catalogo (una riga per istanza, `secondi` = tempo di gioco che manca, `lunga` = non è in turni); senza
-  è un promemoria scritto a mano. Si legge e basta.
+- `Character.combat.cooldowns[]` = `{name, turns, abilita_id?, secondi?, lunga?}`. Con `abilita_id` è la ricarica di
+  un'abilità del catalogo (una riga per abilità, D86; `secondi` = tempo di gioco che manca, `lunga` = non è in turni);
+  senza è un promemoria scritto a mano. Si legge e basta.
 - `GET /api/characters/{id}/abilita`: `ricarica` (turni) e `ricarica_secondi` (una ricarica lunga).
 - Scontro: `combattenti[..].ricarica_lunga` = `{chiave dell'abilità: secondi}`; a ogni fine turno perde 6 secondi; chi
   salva lo scontro la riporta sul personaggio. `ricarica_reale` non c'è più. `cd` di un'abilità porta l'unità.
@@ -973,6 +977,21 @@ Riassunto in `docs/migrazione/D61_D73.md`.
 - `POST /api/characters/{id}/combat/reset` e la morte svuotano le ricariche a turni, non quelle lunghe.
 - `POST /api/tempo/avanza`, la fine turno e il riposo le fanno scalare; `pronte` porta i nomi di quelle tornate pronte.
 - `forge/meta → mech`: `cd_units` (sette unità), `cd_max`.
+
+**La ricarica è dell'abilità (D86).** Tutte le istanze della stessa abilità condividono ricarica, usi e cariche.
+- `GET /api/characters/{id}/abilita`: ogni istanza della stessa abilità porta la stessa `ricarica` e lo stesso
+  `ricarica_secondi`. `usi_per_ricarica` = quante volte si usa prima che la ricarica parta (1, salvo un modificatore);
+  `usi_fatti` = quante ne ha già usate.
+- `POST /api/characters/{id}/abilita` con un'istanza qualsiasi di un'abilità in ricarica → 422 «è in ricarica».
+- Scontro: `combattenti[..].abilita[..].uso` = la chiave d'uso (`voce:<id>` per le abilità del catalogo; uguale a `id`
+  per il resto). `cooldown`, `ricarica_lunga`, `usi`, `cariche`, `contatori` si leggono con quella.
+  `usi_ricarica` = `{chiave d'uso: usi già fatti}` per le abilità con più usi per ricarica.
+- **Usi per ricarica**: una riga di modificatore `{bersaglio_tipo: "usi_ricarica", abilita_id, tipo, valore}`.
+  - Ammessa su una passiva (`POST`/`PATCH /api/abilita`) e su uno status (`POST`/`PATCH /api/status`).
+  - 422: su una specializzazione; senza `abilita_id`; se l'abilità è una passiva o non esiste; `imposta` sotto 1.
+  - Il valore finale è intero, per difetto, mai meno di 1.
+- `GET /api/catalogo/modificatori`: `bersagli` ha `usi_ricarica`; `abilita` = `[{id, nome, tipo, archiviata}]`, le
+  abilità che si usano (tutte tranne le passive).
 
 ## Editor del catalogo (`/api/catalogo`, solo master)
 Gli editor delle voci che il resto del programma indica per id ([EDITOR_CATALOGO.md](migrazione/EDITOR_CATALOGO.md)):
@@ -1076,7 +1095,8 @@ La fonte (`passiva` / `attiva`) non si manda: uno status è attivo, una speciali
 - `GET /api/catalogo/modificatori` (solo master): ciò che serve a un editor.
   - `tipi`, `bersagli`: gli elenchi chiusi, `{v, nome}`.
   - `derivate`: `[{chiave, nome, parametri: [{nome, predefinito}]}]`.
-  - `statistiche`, `risorse`: `[{id, codice, nome, archiviata}]`; `miracoli`: `[{id, nome, archiviata}]`.
+  - `statistiche`, `risorse`: `[{id, codice, nome, archiviata}]`; `miracoli`: `[{id, nome, archiviata}]`;
+    `abilita`: `[{id, nome, tipo, archiviata}]` (per `usi_ricarica`, D86).
 - **Status**: `POST /api/status` e `PATCH /api/status/{id}` accettano `modificatori` (le righe proprie diventano quelle mandate). Ogni status in risposta ha `modificatori` e `modificatori_ereditati` (quelle del genitore, con `da_id`).
 - **Specializzazioni**: `POST /api/abilita/istanze/{id}/specializzazioni` e `PATCH /api/abilita/particolarita/{id}` accettano `modificatori`. `mech` può essere `{}` se c'è almeno un modificatore. Ogni particolarità in risposta ha `modificatori`. Una variante li rifiuta.
 - **Richiesta di specializzazione**: il contenuto ha `modificatori`; il contesto (`GET /api/richieste-abilita/{id}/contesto`) li ripete e aggiunge la riga «Modifica».

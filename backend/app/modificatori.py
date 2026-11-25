@@ -5,8 +5,9 @@
 1. **Scrive le righe di una fonte**: una voce del catalogo (`imposta_di_voce`: uno status, un titolo, un'abilità
    passiva) oppure una
    specializzazione personale (`imposta_di_particolarita`). Ogni riga ha un solo bersaglio, per id: una statistica,
-   il massimo di una risorsa, la potenza di un miracolo; una derivata si indica con la chiave del vocabolario chiuso
-   di app/rules.py (`DERIVATE`), con l'eventuale parametro della sua formula.
+   il massimo di una risorsa, la potenza di un miracolo, gli usi per ricarica di un'abilità (D86); una derivata si
+   indica con la chiave del vocabolario chiuso di app/rules.py (`DERIVATE`), con l'eventuale parametro della sua
+   formula.
 2. **Le legge** con i nomi, per gli editor (`di_voci`, `di_particolarita`, `vocabolario`).
 3. **Raccoglie i modificatori di un portatore** (`del_portatore`): è l'elenco che la funzione unica di calcolo
    (app/calcolo.py, usata da app/rules.py e dal motore) riceve. Le fonti, come in SCHEMA §3.8:
@@ -27,6 +28,10 @@ specializzazioni.
 **Il tetto di critico e blocco (D69)** è un parametro di quelle due derivate (`rules.PARAMETRO_TETTO`). Una riga che
 lo cambia è ammessa solo su una passiva che nessuna fonte diversa da un talento concede; uno status o una
 specializzazione non la portano.
+
+**Gli usi disponibili per ricarica di un'abilità (D86)** li cambia solo ciò che lo dichiara: una riga con bersaglio
+`usi_ricarica` e l'abilità indicata per id, su una passiva (anche concessa da un talento, D82) o su uno status. Una
+specializzazione non la porta: nasce chiudendo un ciclo, e riapprendere non aumenta mai gli usi.
 
 La **fonte** (`passiva` / `attiva`, D17) la decide il tipo di chi porta la riga: uno status è un effetto in corso,
 quindi `attiva`; tutto il resto è sempre attivo, quindi `passiva`.
@@ -62,6 +67,11 @@ COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_
 COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 TETTO_SPECIALIZZAZIONE = "Una specializzazione non lo cambia."
+USI_RICARICA = calcolo.USI_RICARICA
+# D86: perché una specializzazione non porta un modificatore sugli usi per ricarica
+USI_SPECIALIZZAZIONE = ("li cambia solo una passiva o uno status che lo dichiara. Una specializzazione non li porta: "
+                        "riapprendere un'abilità non aumenta mai quante volte si può usare.")
+SENZA_USI = "passiva"  # il tipo di abilità che non si usa: non ha usi per ricarica
 
 
 class ModificatoreNonValido(ValueError):
@@ -71,11 +81,12 @@ class ModificatoreNonValido(ValueError):
 class RigaIn(BaseModel):
     """Una riga come la manda un editor. Il bersaglio è uno solo, coerente con `bersaglio_tipo`: `statistica_id`,
     `risorsa_id`, `derivata` (chiave del vocabolario, con l'eventuale `parametro` della formula), oppure, per la
-    potenza, `abilita_id` (vuoto = tutti i miracoli). `valore` vuoto, solo su uno status = l'intensità dell'istanza.
+    potenza, `abilita_id` (vuoto = tutti i miracoli); per gli usi per ricarica (D86), `abilita_id` dell'abilità,
+    obbligatorio. `valore` vuoto, solo su uno status = l'intensità dell'istanza.
     `id` = la riga che si sta correggendo; senza, è una riga nuova. La fonte non si indica: la decide chi concede."""
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
-    bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza"]
+    bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica"]
     statistica_id: int | None = None
     risorsa_id: int | None = None
     derivata: str | None = Field(None, max_length=40)
@@ -104,7 +115,8 @@ def vocabolario() -> dict:
 
 def per_editor(db: Session) -> dict:
     """Tutto ciò che serve a un editor di modificatori: i vocabolari chiusi e, dal catalogo, le statistiche, le
-    risorse e i miracoli fra cui scegliere il bersaglio, per id (le voci archiviate ci sono, segnate)."""
+    risorse, i miracoli e le abilità che si usano (`abilita`: per gli usi per ricarica, D86) fra cui scegliere il
+    bersaglio, per id (le voci archiviate ci sono, segnate)."""
     def voci(q) -> list[dict]:
         return [{"id": vid, "codice": codice, "nome": nome, "archiviata": stato == "archiviata"}
                 for vid, codice, nome, stato in db.execute(q)]
@@ -117,7 +129,12 @@ def per_editor(db: Session) -> dict:
             "miracoli": [{"id": vid, "nome": nome, "archiviata": stato == "archiviata"}
                          for vid, nome, stato in db.execute(
                              select(Voce.id, Voce.nome, Voce.stato).join(Abilita, Abilita.voce_id == Voce.id)
-                             .where(Abilita.sottotipo == "miracolo").order_by(Voce.nome))]}
+                             .where(Abilita.sottotipo == "miracolo").order_by(Voce.nome))],
+            "abilita": [{"id": vid, "nome": nome, "tipo": tipo, "archiviata": stato == "archiviata"}
+                        for vid, nome, tipo, stato in db.execute(
+                            select(Voce.id, Voce.nome, Abilita.sottotipo, Voce.stato)
+                            .join(Abilita, Abilita.voce_id == Voce.id)
+                            .where(Abilita.sottotipo != SENZA_USI).order_by(Voce.nome, Voce.id))]}
 
 
 # ---------------------------------------------------------------- validazione
@@ -139,10 +156,11 @@ def _valore(v, *, vuoto: bool) -> float | None:
 
 
 def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fisso: int | None,
-          solo_miracolo_fisso: bool, tetto: str | None = None) -> dict:
+          solo_miracolo_fisso: bool, tetto: str | None = None, usi: str | None = None) -> dict:
     """Una riga arrivata da un editor, controllata: ritorna i valori delle colonne. `miracolo_fisso` = il miracolo
     dell'istanza di una specializzazione: la sua potenza è l'unica che può modificare. `tetto` = perché chi porta la
-    riga **non** può cambiare il tetto di critico e blocco (D69); None = può."""
+    riga **non** può cambiare il tetto di critico e blocco (D69); None = può. `usi` = perché chi porta la riga **non**
+    può cambiare gli usi per ricarica di un'abilità (D86); None = può."""
     if not isinstance(g, Mapping):
         raise ModificatoreNonValido("Modificatore: un oggetto con bersaglio, tipo e valore.")
     b, tipo = g.get("bersaglio_tipo"), g.get("tipo")
@@ -181,6 +199,16 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
                     raise ModificatoreNonValido("Modificatore: un tetto è un numero maggiore di 0. Per toglierlo, "
                                                 "portalo a un valore che non taglia (100 o più).")
             out["parametro"] = par
+    elif b == USI_RICARICA:
+        if usi is not None:
+            raise ModificatoreNonValido(f"Modificatore: gli usi per ricarica di un'abilità {usi}")
+        a = db.get(Abilita, _id(g.get("abilita_id"), "l'abilità"))
+        if a is None or a.sottotipo == SENZA_USI:
+            raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono quelli di un'abilità del catalogo che "
+                                        "si usa (non di una passiva).")
+        if tipo == "imposta" and out["valore"] is not None and out["valore"] < calcolo.USI_PER_RICARICA:
+            raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono almeno 1.")
+        out["abilita_id"] = a.voce_id
     else:  # potenza
         if solo_miracolo_fisso:
             if miracolo_fisso is None:
@@ -312,7 +340,7 @@ def imposta_di_particolarita(db: Session, part: Particolarita, righe: Any) -> li
     a = db.get(Abilita, istanza.abilita_id) if istanza is not None else None
     volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
                      miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
-                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE)
+                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE, usi=USI_SPECIALIZZAZIONE)
     attuali = list(db.scalars(select(Modificatore).where(Modificatore.particolarita_id == part.id).order_by(Modificatore.id)))
     return _porta_a(db, attuali, volute, particolarita_id=part.id)
 
@@ -323,7 +351,7 @@ def valide_per_istanza(db: Session, istanza: PgAbilita, righe: Any) -> list[dict
     a = db.get(Abilita, istanza.abilita_id)
     volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
                      miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
-                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE)
+                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE, usi=USI_SPECIALIZZAZIONE)
     return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore") if k != "abilita_id"} for r in volute]
 
 
@@ -363,7 +391,8 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
 
 
 def testo(r: Mapping, nomi: Mapping | None = None) -> str:
-    """Una riga da leggere: «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Potenza dei miracoli +valore%»."""
+    """Una riga da leggere: «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Potenza dei miracoli +valore%»,
+    «Usi per ricarica di «Dardo Arcano» +1»."""
     nomi = nomi or {}
     b = r.get("bersaglio_tipo")
     if b == "statistica":
@@ -374,6 +403,9 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
         cosa = (rules.DERIVATE.get(r.get("derivata")) or {}).get("label") or str(r.get("derivata"))
         if r.get("parametro"):
             cosa += f": {r['parametro']}"
+    elif b == USI_RICARICA:
+        nome = (nomi.get("abilita") or {}).get(r.get("abilita_id")) or r.get("abilita")
+        cosa = f"Usi per ricarica di «{nome}»" if nome else "Usi per ricarica"
     else:
         nome = (nomi.get("abilita") or {}).get(r.get("abilita_id")) or r.get("abilita")
         cosa = f"Potenza di «{nome}»" if nome else "Potenza dei miracoli"

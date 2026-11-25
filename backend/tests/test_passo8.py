@@ -278,7 +278,7 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
     assert client.get("/api/catalogo/modificatori", headers=p1).status_code == 403
     v = voc(client, master)
     assert [t["v"] for t in v["tipi"]] == ["imposta", "somma", "aumenta"]
-    assert [b["v"] for b in v["bersagli"]] == ["statistica", "derivata", "risorsa_max", "potenza"]
+    assert [b["v"] for b in v["bersagli"]] == ["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica"]
     assert {"chiave": "bonusFortuna", "nome": "Bonus Fortuna sui tiri", "parametri": [{"nome": "divisore", "predefinito": 100}]} in v["derivate"]
     assert [s["codice"] for s in v["statistiche"]][:4] == ["STR", "DEX", "VIT", "INT"] and {r["codice"] for r in v["risorse"]} >= {"HP", "MP", "SP"}
     s_str, hp = stat_id(client, master, "STR"), ris_id(client, master, "HP")

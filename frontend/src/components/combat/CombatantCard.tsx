@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { combatantResources, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
 import { nRes } from "../../lib/format";
+import { nomeDiUso } from "../../lib/paradigma";
 import { barColor } from "../../lib/resources";
 import { BarTrack } from "../Bar";
 
@@ -85,7 +86,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       <div className="cb-meta xs muted">
         <span>{c.posizione}</span>
         {c.iniziativa != null && <span title="Iniziativa">ini {c.iniziativa}</span>}
-        {Object.entries(c.cooldown).map(([k, v]) => <span key={k} title={`${k} in ricarica`}>⏳ {k} {v}</span>)}
+        {Object.entries(c.cooldown).map(([k, v]) => <span key={k} title={`${nomeDiUso(c.abilita, k)} in ricarica`}>⏳ {nomeDiUso(c.abilita, k)} {v}</span>)}
         {master && onAdjust && (
           <button type="button" className="btn ghost cb-mini" onClick={() => setEdit((e) => !e)} aria-expanded={edit}>Correggi</button>
         )}
