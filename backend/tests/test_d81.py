@@ -150,13 +150,15 @@ def test_the_granted_level_does_not_enter_the_sum_of_mastered_instances(client, 
     seconda = riapprendi(client, master, sua)["id"]
     imposta(client, master, seconda, grado=10)
     d = di(client, master, spada)
-    assert d["concessa"]["grado_abilita"] == 20 and [(a["istanze"], a["istanza_n"]) for a in d["sue"]] == [(2, 1), (2, 2)]
+    # D100: le sue due istanze a X sono un nodo solo, Spada XX; il livello concesso resta una riga a sé
+    assert d["concessa"]["grado_abilita"] == 20 and [(a["id"], a["istanze"], a["istanza_n"], a["grado_nodo"]) for a in d["sue"]] == [(sua, 1, 1, 20)]
+    assert [p["id"] for p in d["sue"][0]["percorsi"]] == [sua, seconda]
     assert (d["concessa"]["istanze"], d["concessa"]["istanza_n"]) == (1, 1)
     # il livello concesso non si riapprende: non è un ciclo del personaggio
     assert client.post(f"{API}/istanze/{concessa}/riapprendi", headers=master).status_code == 422
     togli_titolo(client, master, 1, tid)
     d = di(client, master, spada)
-    assert d["concessa"] is None and [a["grado_abilita"] for a in d["sue"]] == [20, 20]
+    assert d["concessa"] is None and [a["grado_abilita"] for a in d["sue"]] == [20]
 
 
 # ================================================================ quando la concessione finisce

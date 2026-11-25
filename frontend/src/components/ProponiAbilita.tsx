@@ -10,7 +10,7 @@ import type { Mech, MechVocabulary } from "../api/mech";
 import type { AbilitaConosciuta } from "../api/pgAbilita";
 import { richiesteAbilitaApi, type OpzioniRichieste } from "../api/richiesteAbilita";
 import { ticketsApi } from "../api/tickets";
-import { aggiungeQualcosa, aggiuntaComeMech, soloAggiunta } from "../lib/pgAbilita";
+import { aggiungeQualcosa, aggiuntaComeMech, idPerEvolvere, soloAggiunta } from "../lib/pgAbilita";
 import { MechEditor } from "./mech/MechEditor";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
@@ -49,7 +49,7 @@ export function ProponiAbilita({ a, nome, quale, chiudi }: { a: AbilitaConosciut
     setInvio(true); setErrore(null);
     try {
       const t = quale === "evoluzione"
-        ? await richiesteAbilitaApi.evoluzione({ istanza_id: a.id, motivazione: motivo.trim(),
+        ? await richiesteAbilitaApi.evoluzione({ istanza_id: idPerEvolvere(a), motivazione: motivo.trim(),
             ...(via === "ramo" ? { abilita_id: ramo } : { nuova: { nome: nuovo.nome.trim(), descrizione: nuovo.descrizione.trim() } }) })
         : await richiesteAbilitaApi.variante({ istanza_id: a.id, mech: soloAggiunta(mech), motivazione: motivo.trim() });
       setFatta(t.id);

@@ -1272,6 +1272,52 @@ Dettagli in `docs/migrazione/D88_D90.md`.
 - **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Oggi una sola chiave: `rapporto_gradi` (da 1 a 10, seed 1,6).
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
+## Fusione dei nodi padroneggiati e più genitori (D99, D100)
+Riassunto in `docs/migrazione/D99_D100.md`. Revisione `0027`.
+
+**Un solo nodo padroneggiato (D100).** Per la stessa abilità un personaggio ha al massimo un nodo padroneggiato e le
+istanze in apprendimento. Un'istanza che arriva a X si fonde con il nodo: nell'elenco è una voce sola.
+- `AbilitaConosciuta`, campi nuovi:
+  - `grado_nodo`: la somma dei gradi dei percorsi del nodo (X + X = 20). Per ogni altra voce è `grado`. `grado` resta
+    quello della riga, da 1 a `x`;
+  - `percorsi: [{id, n, grado, pct, cicli_chiusi, usi, acquisita_at, ciclo_chiuso, rami}]`: le righe che compongono
+    la voce, lei per prima. Una sola per chi non è fuso. I percorsi fusi non compaiono come voci;
+  - `chiudi_id`: l'id del percorso a X che deve ancora chiudere il suo ciclo (lì va
+    `POST /api/abilita/istanze/{id}/specializzazioni`); vuoto se nessuno;
+  - `evolve_id`: l'id del percorso che ha un ramo da aprire (è l'`istanza_id` della richiesta di evoluzione); vuoto se
+    nessuno;
+  - `nato_da_id`: su un ramo, il percorso della madre da cui è nato. `parent_id` è il nodo di quel percorso;
+  - `genitori_ids`: i genitori della definizione, il primo per primo (D99).
+- Campi che cambiano significato: `istanze` e `istanza_n` contano il nodo e le istanze in apprendimento; `usi` è la
+  somma dei percorsi; `ciclo_chiuso` è vero quando ogni percorso ha chiuso il suo ciclo; `puo_evolvere` quando almeno
+  un percorso ha un ramo da aprire; `grado_abilita` è il grado del nodo padroneggiato, altrimenti l'istanza più alta;
+  `complessivo` conta ogni abilità che discende dalla radice una volta sola.
+- `Particolarita`, campi nuovi: `percorso_id`, `percorso_n` (da quale percorso del nodo nasce), `ciclo_nodo` (quale
+  ciclo del nodo ha chiuso). Ogni riga di `modificatori` porta `sotto_il_nodo`.
+- Le rotte che ricevono l'id di un'istanza accettano anche l'id di un percorso fuso:
+  - `PATCH /api/abilita/istanze/{id}` corregge quella riga. Portarla a X la fonde; riportarla sotto X la rimette in
+    apprendimento. Il grado resta da 1 a `x` (422 oltre);
+  - `DELETE /api/abilita/istanze/{id}`: sul nodo toglie tutti i suoi percorsi; su un percorso toglie lui e i rami nati
+    da lui. 409 senza `rami=true` se ci sono rami;
+  - `GET /api/abilita/istanze/{id}/usi`: sul nodo lo storico di tutti i percorsi; su un percorso il suo;
+  - usare un percorso (`POST /api/characters/{id}/abilita`, anteprima, uso a mano) usa il nodo.
+- `POST /api/abilita/istanze/{id}/avanza`, `PATCH`, un insight: se l'istanza arriva a X la risposta porta già il nodo
+  fuso.
+
+**Una passiva vale solo sotto il suo nodo (D100).**
+- `Paradigma` (da `USO.paradigma`, nelle azioni): `attivi` = gli id delle definizioni in uso con i loro antenati;
+  `esclusi` = i nodi con una specializzazione che non sono in uso, di qualunque albero.
+- Sulla scheda (`Character.derived[].modificatori`, `stats[].modificatori`): il bonus di una specializzazione a
+  `precisione`, `critico`, `moltFis`, `moltMag` sta fra gli `scartati`, con `motivo` = «vale solo usando «…» o un suo
+  ramo». `value` è il valore di base.
+- Nell'anteprima e nell'azione (`/api/characters/{id}/abilita`, `/api/scontri/{id}/azione`, `anteprima`, `reazione`)
+  quei bonus valgono se il loro nodo è in uso: `richieste[].soglia` e i danni li comprendono.
+
+**Più genitori (D99).** Solo schema.
+- `Abilita`, campi nuovi: `genitori_ids` (il primo è `deriva_da_id`). `deriva_catena` contiene tutti gli antenati,
+  ognuno una volta; `rami` conta i figli per ogni genitore.
+- Nessuna rotta scrive i genitori in più.
+
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
 (`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Uno status nasce solo

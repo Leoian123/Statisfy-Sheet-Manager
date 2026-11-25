@@ -11,6 +11,10 @@ ricarica di un'abilità) passa da
 3. **`+`** la somma di tutti i bonus fissi `somma` (D25);
 4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola.
 
+**Un modificatore che tace (D100)** non entra nel calcolo e finisce fra gli scartati, con il motivo: è il bonus di una
+specializzazione **legato al suo nodo** (`legato_al_nodo`), fuori da un'azione eseguita con quel nodo o con un suo
+discendente. Chi raccoglie i modificatori dice che cosa è in uso (`nel_contesto`); qui si legge solo `tace`.
+
 Nessun tetto qui: quello di critico e blocco è un parametro di quelle due derivate, che app/rules.py calcola con
 questa stessa funzione e applica per ultimo (D69). L'esito elenca i modificatori applicati e quelli scartati, con il
 motivo (`explain`).
@@ -21,7 +25,9 @@ scontro, con le stesse funzioni di questo modulo):
      percentuale per `aumenta`, numero per `somma` e `imposta`), bersaglio_tipo, statistica_id, risorsa_id, derivata,
      parametro, abilita_id, istanza_id (l'istanza dell'abilità, per la potenza data da una specializzazione),
      ordine ([momento di attivazione, progressivo]: decide quale `imposta` vince),
-     origine {tipo: status | istanza_status | specializzazione | voce | scheda, id, nome}}
+     origine {tipo: status | istanza_status | specializzazione | voce | scheda, id, nome},
+     nodo ({abilita_id, nome}: solo per il bonus di una specializzazione legato al suo nodo, D100),
+     tace (il motivo per cui adesso non vale: lo scrive `nel_contesto`)}
 """
 from __future__ import annotations
 
@@ -39,6 +45,13 @@ USI_RICARICA = "usi_ricarica"
 USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
+
+# D100: i valori derivati che un'azione legge **per chi agisce** (colpire, critico, moltiplicatori del danno). Il bonus
+# che una specializzazione dà a uno di questi (al valore o a un parametro della sua formula) appartiene al suo nodo:
+# vale usando quel nodo o un suo discendente, e tace altrimenti. Ogni altro bonus di una specializzazione (statistiche,
+# massimi delle risorse, difese, iniziativa…) non è letto da un'azione di chi lo possiede: resta sempre attivo, in
+# attesa della risposta dell'autore (DOMANDE_IN_SOSPESO, «Dopo D91–D100»). È l'unico punto che lo decide.
+DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag")
 
 MOTIVO_ATTIVO = "un effetto attivo prevale su uno passivo"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
@@ -61,10 +74,14 @@ def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
     """**L'unico calcolo** (D17, D25): base → `imposta` → `+ Σ somma` → `× (1 + Σ aumenta / 100)`.
     Ritorna {base, valore, imposta (il modificatore che ha sostituito la base, o None), somma, aumenta (le due
     somme), applicati [modificatori, nell'ordine in cui agiscono], scartati [modificatori con `motivo`]}.
-    Senza modificatori il valore è la base, intatta."""
+    Senza modificatori il valore è la base, intatta. Un modificatore con `tace` (D100) non agisce: è fra gli
+    scartati, con quel motivo."""
     base = _num(base)
     mods = [m for m in mods or [] if m.get("tipo") in TIPI]
     esito = {"base": base, "valore": base, "imposta": None, "somma": 0.0, "aumenta": 0.0, "applicati": [], "scartati": []}
+    # D100: il bonus di un nodo che non è in uso tace: non entra nel calcolo, e la spiegazione dice perché
+    esito["scartati"] += [{**m, "motivo": str(m["tace"])} for m in mods if m.get("tace")]
+    mods = [m for m in mods if not m.get("tace")]
     if not mods:
         return esito
     imposta = [m for m in mods if m["tipo"] == "imposta"]
@@ -91,6 +108,36 @@ def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
 
 def nome_di(m: Mapping) -> str:
     return str((m.get("origine") or {}).get("nome") or "modificatore")
+
+
+# ---------------------------------------------------------------- i bonus legati a un nodo (D100)
+
+def legato_al_nodo(m: Mapping) -> bool:
+    """Quel modificatore, **se lo porta una specializzazione**, vale solo sotto il suo nodo (D100)? Sì se cambia un
+    valore che un'azione legge per chi agisce (`DERIVATE_DI_AZIONE`), o un parametro della sua formula."""
+    return m.get("bersaglio_tipo") == "derivata" and m.get("derivata") in DERIVATE_DI_AZIONE
+
+
+def motivo_nodo(nome: Any) -> str:
+    return f"vale solo usando «{nome}» o un suo ramo"
+
+
+def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = None) -> list[dict]:
+    """I modificatori di un portatore **per ciò che sta facendo** (D100). `in_uso` = le definizioni delle abilità in
+    uso con tutti i loro antenati (il nodo scelto e la sua catena: `uso.paradigma`, `attivi`); vuoto = nessuna azione
+    (la scheda). Un modificatore legato a un nodo (`nodo`) che non è fra quelli **tace**: resta nell'elenco con il
+    motivo in `tace`, così il calcolo non lo applica e la spiegazione lo mostra. Tutti gli altri restano come sono."""
+    attivi = set(in_uso or ())
+    out = []
+    for m in mods or []:
+        nodo = m.get("nodo")
+        if nodo is None:
+            out.append(dict(m))
+        elif nodo.get("abilita_id") in attivi:
+            out.append({k: v for k, v in m.items() if k != "tace"})
+        else:
+            out.append({**m, "tace": motivo_nodo(nodo.get("nome"))})
+    return out
 
 
 # ---------------------------------------------------------------- quali modificatori toccano un valore

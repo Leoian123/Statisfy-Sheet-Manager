@@ -168,12 +168,21 @@ class StatusNonValido(ValueError):
 def catena_di(genitori: Mapping, sid) -> list:
     """Lo status e i suoi antenati, dal più vicino: [lui, il genitore, il nonno…]. È l'unica funzione che risale i
     `parent_id` (D4): flag ereditati, «un derivato è anche il suo genitore», regole di combinazione passano tutti da
-    qui. `genitori` = {id: id del genitore o None}. Uno status che non c'è non ha catena."""
+    qui. `genitori` = {id: id del genitore o None}. Uno status che non c'è non ha catena.
+    **Più genitori (D99)**: il valore può essere anche un elenco di id (le abilità: una sintesi ha due genitori). Si
+    risale per livelli, dal più vicino, e **un antenato comune a più rami compare una volta sola**. Con un solo
+    genitore l'esito è quello di sempre."""
     out: list = []
-    cur = sid
-    while cur is not None and cur in genitori and cur not in out:
-        out.append(cur)
-        cur = genitori[cur]
+    livello = [sid]
+    while livello:
+        dopo: list = []
+        for cur in livello:
+            if cur is None or cur not in genitori or cur in out:
+                continue
+            out.append(cur)
+            g = genitori[cur]
+            dopo += list(g) if isinstance(g, (list, tuple, set, frozenset)) else [g]
+        livello = dopo
     return out
 
 

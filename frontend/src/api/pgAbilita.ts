@@ -18,8 +18,17 @@ export interface Particolarita {
   mech: Aggiunta; mech_nomi: Aggiunta; mech_testo: string; mech_versione: number;
   grado_nascita: number; ciclo: number; concessa_da: number; concessa_da_nome: string | null;
   contesto_dio: string | null; ticket_id: number | null;
+  /** D100: il percorso del nodo (la riga dell'istanza) da cui è nata, quale percorso è (da 1) e quale ciclo del nodo
+   *  ha chiuso (i cicli dei percorsi in fila). */
+  percorso_id?: number; percorso_n?: number; ciclo_nodo?: number;
   /** Solo le specializzazioni (D33): ciò che cambia a statistiche, derivate, massimi e potenza. */
   modificatori: Modificatore[];
+}
+/** D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha
+ *  più d'una (lui per primo); ogni altra voce ne ha una sola. */
+export interface Percorso {
+  id: number; n: number; grado: number; pct: number; cicli_chiusi: number; usi: number; acquisita_at: string;
+  ciclo_chiuso: boolean; rami: number;
 }
 /** Un nodo dell'albero delle abilità di un personaggio. L'elenco arriva già ordinato: ogni radice seguita dai rami. */
 export interface AbilitaConosciuta {
@@ -30,10 +39,19 @@ export interface AbilitaConosciuta {
   deriva_da_id: number | null;
   /** il grado che chiude il ciclo di questa abilità */
   x: number; grado: number; pct: number; cicli_chiusi: number; usi: number; acquisita_at: string;
-  /** D62: un personaggio può avere più istanze della stessa abilità (chiuso un ciclo l'istanza resta a X e si
-   *  riapprende con un'istanza nuova). `istanze` = quante ne ha, `istanza_n` = quale è questa (da 1, la più vecchia);
-   *  `grado_abilita` = il grado dell'abilità: la somma delle istanze a X, altrimenti la più alta; `a_x` = questa
-   *  istanza è al grado X; `ciclo_chiuso` = questa istanza ha già chiuso il suo ciclo (ha la sua passiva). */
+  /** D100: per la stessa abilità c'è al massimo un nodo padroneggiato, più le istanze in apprendimento. Un'istanza
+   *  che arriva a X si fonde con il nodo: è una voce sola. `grado_nodo` = la somma dei gradi dei suoi `percorsi`
+   *  (X + X = XX; `grado` resta quello della riga, mai sopra X). `chiudi_id` = il percorso a X che deve ancora
+   *  chiudere il suo ciclo (lì nasce la specializzazione), `evolve_id` = il percorso che ha un ramo da aprire.
+   *  Su un ramo: `nato_da_id` = il percorso della madre da cui è nato (`parent_id` è il nodo). `genitori_ids` = i
+   *  genitori della definizione (D99: una sintesi ne ha due). */
+  grado_nodo?: number; percorsi?: Percorso[]; chiudi_id?: number | null; evolve_id?: number | null;
+  nato_da_id?: number | null; genitori_ids?: number[];
+  /** D62, D100: un personaggio può avere più voci della stessa abilità: il nodo padroneggiato e le istanze in
+   *  apprendimento (chiuso un ciclo si riapprende con un'istanza nuova). `istanze` = quante ne ha, `istanza_n` = quale
+   *  è questa (da 1, la più vecchia); `grado_abilita` = il grado dell'abilità: quello del nodo padroneggiato,
+   *  altrimenti l'istanza più alta; `a_x` = questa riga è al grado X; `ciclo_chiuso` = ogni suo percorso ha già
+   *  chiuso il suo ciclo (ha la sua passiva). */
   istanze: number; istanza_n: number; grado_abilita: number; a_x: boolean; ciclo_chiuso: boolean;
   /** Le letture del grado (D10, D62), solo da mostrare: l'abilità ha un'istanza al grado X; la radice del suo
    *  albero; sulle radici il grado complessivo (il grado dell'abilità di base più quello di ogni ramo). */

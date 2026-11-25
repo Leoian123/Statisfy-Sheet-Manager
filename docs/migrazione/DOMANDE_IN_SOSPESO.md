@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. **Aperte: nessuna.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. **Aperte: quelle della sezione «Dopo D91–D100».**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -678,3 +678,33 @@ Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma fun
 - **Adesso:** no. Una specializzazione che dà «+5% critico» vale sempre, qualunque nodo si scelga. Tacciono solo le passive che agiscono dentro un'azione (scelta 1503).
 - **Perché lo chiedo:** D84 dice «non si applicano le passive dei rami fratelli né dei discendenti», senza distinguere.
 - **Cosa cambia al tavolo:** il critico sulla scheda è uno solo, oppure cambia secondo il nodo con cui si lancia.
+
+
+## Dopo D91–D100
+
+### Parte D99–D100
+
+Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso». Le prime due sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non la toglie.
+
+#### 1. Il bonus di una specializzazione a una statistica, a un massimo o a una difesa vale sempre?
+
+- **Adesso:** sì, sempre. Fuori dal loro nodo tacciono solo i bonus a ciò che un'azione legge per chi agisce: precisione, probabilità di critico, moltiplicatori del danno.
+- **Perché lo chiedo:** D100 dice che un bonus alla scheda vale solo usando il suo nodo. Ma ci sono bonus che un'azione di chi li possiede non legge mai:
+  - «+20 PF massimi» da una specializzazione di Spada: il massimo salirebbe e scenderebbe a ogni azione, e i punti persi non tornano (D70);
+  - «+5% blocco» o «+10 difesa»: servono quando si viene colpiti, non mentre si usa la Spada;
+  - «+10 Forza»: nell'azione cambierebbe i numeri, ma anche i massimi che dipendono dalla statistica.
+- **Le alternative:**
+  - restano sempre attivi (adesso);
+  - valgono solo mentre si usa il nodo: le statistiche entrano nei numeri dell'azione, massimi e difese di fatto non valgono mai;
+  - una specializzazione non può portarli: l'editor li rifiuta.
+- **Cosa cambia al tavolo:** una specializzazione che dà vita o difesa continua a valere, oppure smette di servire.
+
+#### 2. Le passive di chi non sta agendo valgono?
+
+- **Adesso:** sì, tutte. Quando un personaggio viene colpito, o a inizio turno, scattano le passive di ogni suo nodo. Lo stesso con l'attacco base, che non usa nessun nodo.
+- **Perché lo chiedo:** D100 dice «vale usando quel nodo o un suo discendente». Chi viene colpito non sta usando nessun nodo: alla lettera, una passiva di Scherma «quando vieni colpito, contrattacca» non scatterebbe mai.
+- **Le alternative:**
+  - valgono tutte (adesso);
+  - non vale nessuna passiva di nodo fuori dalle proprie azioni;
+  - vale l'ultimo nodo usato, finché non se ne usa un altro.
+- **Cosa cambia al tavolo:** le passive difensive delle specializzazioni funzionano, oppure no.

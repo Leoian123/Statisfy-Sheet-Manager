@@ -20,6 +20,8 @@ export interface Modificatore {
   testo: string;
   /** solo fra gli ereditati di uno status: da quale genitore viene */
   da_id?: number;
+  /** solo sulle righe di una specializzazione (D100): vale usando il suo nodo o un suo discendente, e tace altrimenti */
+  sotto_il_nodo?: boolean;
 }
 /** Una riga come si manda al server: con `id` corregge quella riga, senza ne crea una. */
 export interface RigaMod {

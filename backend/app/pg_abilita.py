@@ -9,8 +9,19 @@ D1, D2, D10, D11, D20, D32, D59).
 - **Più istanze della stessa abilità (D62).** Chiuso un ciclo l'istanza resta al grado X, padroneggiata per sempre:
   il grado di un'istanza non scende mai per effetto di un ciclo. Per aprire un ciclo nuovo il personaggio torna ai
   fondamentali (`riapprendi`): nasce un'altra istanza della stessa definizione, al grado I, accanto a quella di prima
-  (stessa madre, se è un ramo). Ogni istanza ha il suo storico, il suo ramo e la sua passiva. **Il grado dell'abilità**
-  (`grado_abilita`) è la somma dei gradi delle istanze a X; se nessuna è a X, il più alto. Vale per ogni tipo.
+  (stessa madre, se è un ramo). Ogni istanza ha il suo storico, il suo ramo e la sua passiva.
+- **Un solo nodo padroneggiato (D100).** Per la stessa abilità il personaggio ha al massimo **un nodo padroneggiato**
+  e le istanze ancora in apprendimento. Quando un'istanza sua arriva a X e il nodo c'è già, **si fonde** con lui
+  (`riallinea`, chiamata da ogni funzione che scrive un grado): la sua riga resta, con `fuso_in_id` che indica il
+  nodo, ed è un **percorso** del nodo. Così lo storico d'uso continua a indicare qualcosa di vero, la passiva resta
+  sulla riga del ciclo da cui è nata, e ogni ramo ricorda il percorso da cui è nato (`parent_id`). **Il grado del
+  nodo è la somma dei gradi dei suoi percorsi** (X + X = XX); le sue passive sono quelle di tutti i percorsi; i
+  suoi rami sono quelli nati da qualunque percorso. La scheda mostra il nodo come una voce sola (`di`): i percorsi
+  fusi non sono voci a sé. **Il grado dell'abilità** (`grado_abilita`) è il grado del nodo padroneggiato; se non
+  c'è, quello dell'istanza più alta (sostituisce «la somma delle istanze a X» di D62: il numero è lo stesso, ora
+  sta su un nodo). Un livello concesso (D81) non si fonde mai: è della fonte.
+  Dove un progresso andrebbe su un nodo padroneggiato (un insight, un avanzamento oltre X: D92, D93) lo riceve
+  l'istanza in apprendimento: la trova, o la fa nascere, `istanza_in_apprendimento`, il solo punto che lo decide.
 - **L'albero** (D2): l'istanza di un ramo («Spada: Iaido») sta sotto quella della skill da cui la sua definizione
   deriva (`abilita.deriva_da_id`, D20). Vale sempre: `parent_id` è vuoto se e solo se la definizione non deriva da
   nulla, e la definizione di un ramo deriva dalla definizione della sua madre. Lo garantisce `dai`, che il padre lo
@@ -55,9 +66,10 @@ Invarianti verificati qui, ciascuno con un test (tests/test_passo7b.py):
   chiude un ciclo solo: la passiva successiva nasce su un'istanza nuova;
 - la variante di un miracolo la concede solo un Master (D1: è il dio a donarla).
 
-**Le letture del grado (D10, D62, SCHEMA §4.7b)** sono funzioni separate, senza scorciatoie:
-`grado_nodo(istanza)` (il grado di quella sola istanza), `grado_abilita(istanza)` (il grado dell'abilità, con tutte
-le sue istanze: D62), `grado_complessivo(radice)` (l'abilità di base più i rami), `padroneggiato(istanza)`. Nessuna
+**Le letture del grado (D10, D62, D100, SCHEMA §4.7b)** sono funzioni separate, senza scorciatoie:
+`grado_nodo(istanza)` (il grado di quella sola riga), `grado_abilita(istanza)` (il grado dell'abilità: quello del
+nodo padroneggiato, cioè la somma dei suoi percorsi, altrimenti l'istanza più alta: D100), `grado_complessivo(radice)`
+(l'abilità di base più ogni abilità che ne discende, ognuna una volta sola: D99), `padroneggiato(istanza)`. Nessuna
 concede o vieta qualcosa da sola: le usano le regole solo dove D10 lo dice (la padronanza per combinare nodi).
 
 Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e dal passo 7d gli
@@ -157,6 +169,115 @@ def ha_flag(db: Session, p: Portatore, flag: str) -> bool:
     return any(flag in f for f in flags.values())
 
 
+# ---------------------------------------------------------------- il nodo padroneggiato e i suoi percorsi (D100)
+
+def nodo_di(db: Session, r: PgAbilita) -> PgAbilita:
+    """**Il nodo a cui la riga appartiene** (D100): lei stessa, oppure il nodo padroneggiato con cui si è fusa. Chi
+    riceve l'id di un'istanza (un'azione, una richiesta, una schermata rimasta indietro) passa di qui per sapere quale
+    voce dell'albero è."""
+    if r.fuso_in_id is None:
+        return r
+    return db.get(PgAbilita, r.fuso_in_id) or r
+
+
+def percorsi(db: Session, r: PgAbilita) -> list[PgAbilita]:
+    """**I percorsi del nodo** di `r` (D100): il nodo per primo, poi le istanze che si sono fuse con lui, dalla più
+    vecchia. Per un'istanza in apprendimento è lei sola. Ogni percorso tiene il suo storico, la sua passiva e i rami
+    nati da lui."""
+    n = nodo_di(db, r)
+    return [n, *db.scalars(select(PgAbilita).where(PgAbilita.fuso_in_id == n.id).order_by(PgAbilita.id))]
+
+
+def voci(db: Session, p: Portatore, abilita_id: int) -> list[PgAbilita]:
+    """Le **voci** con cui il portatore ha quell'abilità, dalla più vecchia: il nodo padroneggiato, le istanze in
+    apprendimento e l'eventuale livello concesso. I percorsi fusi in un nodo non sono voci a sé (D100)."""
+    return [r for r in istanze_di(db, p, abilita_id) if r.fuso_in_id is None]
+
+
+def nodo_padroneggiato(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
+    """**Il nodo padroneggiato** di quell'abilità (D100): l'istanza **del personaggio** al grado X con cui le altre a
+    X si sono fuse. Ce n'è al massimo uno (`riallinea`); None se non ha ancora padroneggiato l'abilità di suo."""
+    a = AB.per_id(db, abilita_id)
+    if a is None:
+        return None
+    x = x_di(a)
+    return next((r for r in personali(db, p, abilita_id) if r.fuso_in_id is None and r.grado >= x), None)
+
+
+def istanza_in_apprendimento(db: Session, p: Portatore, abilita_id: int, crea: bool = True) -> PgAbilita | None:
+    """**L'istanza che riceve il progresso quando l'abilità è già padroneggiata** (D92, D93, D100): un insight o un
+    avanzamento oltre X non vanno sul nodo, che resta a X. È il solo punto che lo decide (lo chiamano app/insight.py
+    e `avanza`):
+    - l'istanza **del personaggio** di quell'abilità sotto X; se ne ha più d'una la più alta (grado, poi
+      percentuale; a parità la più recente);
+    - se non ne ha e c'è `crea`: nasce adesso al grado I e allo 0%, accanto al nodo padroneggiato (`riapprendi`,
+      D62: non ha una destinazione decisa, è il percorso a fare la skill). Se il personaggio non ha nessuna istanza
+      sua (la ha solo per una concessione) nasce la sua istanza personale (D81, provvisoria);
+    - senza `crea` e senza un'istanza sotto X: None.
+    Un'abilità che non matura progresso (attiva, passiva) non ne ha: None."""
+    a = AB.per_id(db, abilita_id)
+    if a is None or not matura_progresso(a):
+        return None
+    x = x_di(a)
+    aperte = [r for r in personali(db, p, a.voce_id) if r.grado < x]
+    if aperte:
+        return max(aperte, key=lambda r: (int(r.grado), float(r.pct), r.id))
+    if not crea:
+        return None
+    nodo = nodo_padroneggiato(db, p, a.voce_id)
+    return riapprendi(db, nodo) if nodo is not None else _nuova_personale(db, p, a.voce_id)
+
+
+def riallinea(db: Session, p: Portatore, abilita_id: int, *, appena: PgAbilita | None = None) -> PgAbilita | None:
+    """**Tiene vero «al massimo un nodo padroneggiato per abilità»** (D100). Va chiamata dopo ogni scrittura del
+    grado di un'istanza del personaggio (lo fanno le funzioni di questo modulo: `dai`, `imposta`, `avanza`,
+    `insight_su`, `riporta`, `lega_concessione`, `rimuovi`); chi un giorno scrivesse un grado da un'altra parte deve
+    chiamarla. È idempotente:
+    - fra le istanze **del personaggio** a X, il nodo è quello che lo è già (le altre lo indicano, oppure era a X
+      prima di `appena`, l'istanza il cui grado è appena stato scritto), altrimenti la più vecchia; ogni altra a X
+      **si fonde** con lui (`fuso_in_id`). Così il nodo non cambia quando un'istanza lo raggiunge;
+    - un'istanza scesa sotto X (una correzione del Master, un insight annullato) torna in apprendimento; se era il
+      nodo, il nodo diventa il più vecchio dei percorsi rimasti a X.
+    Nulla si sposta: storico, particolarità e rami restano sulla riga del loro percorso. Il livello concesso non
+    entra. Ritorna il nodo padroneggiato, o None se nessuna istanza sua è a X."""
+    a = AB.per_id(db, abilita_id)
+    if a is None or p is None or not matura_progresso(a):
+        return None
+    x = x_di(a)
+    mie = personali(db, p, a.voce_id)
+    a_x = [r for r in mie if r.grado >= x]
+    indicati = {r.fuso_in_id for r in mie if r.fuso_in_id is not None}
+    nodo = (next((r for r in a_x if r.id in indicati), None)
+            or next((r for r in a_x if r.fuso_in_id is None and (appena is None or r.id != appena.id)), None)
+            or next(iter(a_x), None))
+    cambiato = False
+    if nodo is not None and nodo.fuso_in_id is not None:
+        nodo.fuso_in_id = None
+        cambiato = True
+        db.flush()
+    for r in mie:
+        voluto = nodo.id if nodo is not None and r is not nodo and r.grado >= x else None
+        if r.fuso_in_id != voluto:
+            r.fuso_in_id = voluto
+            cambiato = True
+    if cambiato:
+        db.flush()
+    return nodo
+
+
+def nodi_con_passive(db: Session, p: Portatore) -> dict[int, int]:
+    """{id del nodo: id della sua abilità} per le voci del portatore che hanno **almeno una specializzazione**, su
+    qualunque loro percorso (D100: il nodo porta le passive di tutti i percorsi che lo compongono). Lo chiede
+    app/uso.py per dire quali passive tacciono in un'azione."""
+    righe = _righe(db, p)
+    con = {x.istanza_id for x in _particolarita_di(db, [r.id for r in righe]) if x.tipo == "specializzazione"}
+    return {(r.fuso_in_id or r.id): r.abilita_id for r in righe if r.id in con}
+
+
+def _riallinea_di(db: Session, r: PgAbilita) -> None:
+    riallinea(db, portatore_di(db, r), r.abilita_id, appena=r)
+
+
 def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
     vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per
@@ -184,12 +305,14 @@ def concessa(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
 
 
 def posto(db: Session, r: PgAbilita) -> tuple[int, int]:
-    """(quante istanze, quale è questa da 1) fra quelle che si contano insieme a `r` (D62): le istanze personali
-    della stessa abilità. Il livello concesso (D81) non è un'istanza del ciclo del personaggio: sta a sé, (1, 1)."""
+    """(quante voci, quale è questa da 1) fra quelle che si contano insieme a `r` (D62, D100): il nodo padroneggiato
+    e le istanze in apprendimento della stessa abilità. Il livello concesso (D81) non è un'istanza del ciclo del
+    personaggio: sta a sé, (1, 1)."""
     if r.concessione_id is not None:
         return 1, 1
-    mie = [g.id for g in gruppo(db, r) if g.concessione_id is None]
-    return len(mie), mie.index(r.id) + 1
+    # D100: i percorsi fusi in un nodo non sono voci a sé; un percorso sta al posto del suo nodo
+    mie = [g.id for g in gruppo(db, r) if g.concessione_id is None and g.fuso_in_id is None]
+    return len(mie), mie.index(nodo_di(db, r).id) + 1
 
 
 def matura_progresso(a: Abilita) -> bool:
@@ -210,6 +333,8 @@ def lega_concessione(db: Session, r: PgAbilita, concessione_id: int | None) -> N
     Solo app/concessioni.py."""
     r.concessione_id = concessione_id
     db.flush()
+    if concessione_id is None:  # ora è del personaggio: se è a X entra nel suo nodo padroneggiato (D100)
+        _riallinea_di(db, r)
 
 
 def quanti_conoscono(db: Session, abilita_id: int) -> int:
@@ -341,15 +466,19 @@ def figli(db: Session, r: PgAbilita) -> list[PgAbilita]:
 
 
 def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[int, str],
-                       mods: Mapping[int, list[dict]] | None = None) -> dict:
+                       mods: Mapping[int, list[dict]] | None = None, *, percorso_n: int = 1,
+                       ciclo_nodo: int | None = None) -> dict:
     testo = testo_aggiunta(tab, part.mech)
     return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech),
+            # D100: il percorso (la riga dell'istanza) da cui la particolarità è nata, e quale ciclo del nodo è
+            "percorso_id": part.istanza_id, "percorso_n": percorso_n,
+            "ciclo_nodo": part.ciclo if ciclo_nodo is None else ciclo_nodo,
             "mech_testo": testo, "mech_versione": part.mech_versione, "grado_nascita": part.grado_nascita,
             "ciclo": part.ciclo, "concessa_da": part.concessa_da, "concessa_da_nome": nomi_utenti.get(part.concessa_da),
             "contesto_dio": part.contesto_dio, "ticket_id": part.ticket_id,
             # i modificatori di una specializzazione (D33, passo 8): ciò che cambia a statistiche, derivate, massimi
             # e potenza. Una variante non ne ha
-            "modificatori": list((mods or {}).get(part.id, []))}
+            "modificatori": [{**m, "sotto_il_nodo": MOD.legato_al_nodo(m)} for m in (mods or {}).get(part.id, [])]}
 
 
 def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
@@ -363,16 +492,26 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
       una sfera), deriva_da_id, deriva_catena (lei e le skill da cui deriva, per id: D64) — tutti letti dalla
       definizione, mai salvati sull'istanza;
-      x (il grado che chiude il ciclo), grado (di questa istanza), pct, cicli_chiusi, usi, acquisita_at;
-      istanze (quante istanze **sue** di questa abilità ha il portatore, D62), istanza_n (quale è questa, da 1: la
-      più vecchia); il livello concesso non si conta fra le sue (per lui 1 e 1);
+      x (il grado che chiude il ciclo), grado (di questa riga: mai sopra X), pct, cicli_chiusi, acquisita_at,
+      usi (di tutti i suoi percorsi);
+      **D100, il nodo e i suoi percorsi**: un nodo padroneggiato con cui altre istanze si sono fuse è **una voce
+      sola** (i percorsi fusi non compaiono nell'elenco): grado_nodo (la somma dei gradi dei suoi percorsi: X + X =
+      XX; per ogni altra voce è `grado`), percorsi ([{id, n, grado, pct, cicli_chiusi, usi, acquisita_at,
+      ciclo_chiuso, rami}]: le righe che lo compongono, il nodo per primo; una sola per chi non è fuso), chiudi_id
+      (l'id del percorso a X che deve ancora chiudere il suo ciclo: è lì che nasce la specializzazione; vuoto se
+      nessuno), evolve_id (l'id del percorso che ha un ramo da aprire: è lui che propone l'evoluzione; vuoto se
+      nessuno), nato_da_id (per un ramo: l'id del percorso della madre da cui è nato; `parent_id` è il nodo di quel
+      percorso);
+      istanze (quante **voci** sue di questa abilità ha il portatore: il nodo e le istanze in apprendimento, D62,
+      D100), istanza_n (quale è questa, da 1: la più vecchia); il livello concesso non si conta fra le sue (per lui
+      1 e 1);
       provvisoria (D81: istanza personale nata al primo uso di un'abilità concessa; finché è senza progresso se ne
       va con la concessione), livello_concesso (il grado a cui una fonte gli concede adesso questa abilità; vuoto se
       nessuna), concessa_id (su un'istanza sua: l'id dell'istanza del livello concesso, se c'è), personale (solo
       sul livello concesso: {id, grado, pct, usi, provvisoria, istanze} del suo progresso, l'istanza personale più
       recente; vuoto finché non l'ha mai usata);
       grado_abilita (il grado con cui l'abilità si usa, **quello a cui il personaggio agisce**: D62 sulle sue
-      istanze — la somma di quelle a X, altrimenti la più alta —, mai sotto il livello concesso (D81, D88) e mai
+      istanze — il grado del nodo padroneggiato, altrimenti la più alta (D100) —, mai sotto il livello concesso (D81, D88) e mai
       sopra il grado usabile di un blocco, D89), grado_proprio (il grado delle sole istanze sue, senza concessioni né
       blocchi; 0 se non ne ha), prestito (D89: il livello concesso è sopra il suo grado), blocco (D89: {grado,
       rami, status_id, status, istanza_id, attivo} dello status che limita questa abilità; `attivo` = il grado
@@ -380,10 +519,11 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       progresso_rami (D89: il moltiplicatore del progresso che un blocco su un'abilità da cui questa discende impone
       a questo ramo, da 0 a meno di 1; vuoto = nessun effetto), barra_nascosta (D89: su un'istanza sua, finché vale
       un prestito o un blocco la scheda mostra il grado a cui si agisce e non la barra personale), a_x (questa
-      istanza è al grado X), ciclo_chiuso (questa istanza ha già chiuso il suo ciclo: ha la sua passiva);
+      istanza è al grado X), ciclo_chiuso (ogni suo percorso ha già chiuso il suo ciclo: ha la sua passiva);
       padroneggiata (D10, D62: l'abilità ha almeno un'istanza al grado X), radice_id (la radice del suo albero),
       complessivo (solo sulle radici: il grado complessivo, D10 e D62: il grado dell'abilità di base più quello di
-      ogni ramo), sfere_ids e dio_id (le sfere e il dio della definizione, per id), livello_lancio, efficacia (dalla
+      ogni abilità che ne discende, contata una volta sola anche se discende per due genitori, D99), sfere_ids e
+      dio_id (le sfere e il dio della definizione, per id), livello_lancio, efficacia (dalla
       definizione);
       potenza (solo i miracoli con i numeri definiti: {a, b, c, fede, grado, valore, modificatori?} — la potenza
       `(1 + c × (grado − 1)) × (a + b × Fede)` (D67) con la Fede **di questo portatore**, letta dal flag `fede`, il
@@ -393,7 +533,10 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       mech (base più varianti, com'è salvata: riferimenti), mech_nomi (con i nomi, da mostrare), mech_testo,
       mech_base (c'è una meccanica nella definizione?),
       varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
-                 concessa_da_nome, contesto_dio, ticket_id, modificatori}], specializzazioni [stessa forma]}].
+                 concessa_da_nome, contesto_dio, ticket_id, modificatori [ogni riga dice `sotto_il_nodo`: vale
+                 solo usando questo nodo o un suo discendente, D100], percorso_id, percorso_n (da quale percorso del
+                 nodo nasce, D100), ciclo_nodo (quale ciclo del nodo ha chiuso: i cicli dei percorsi in fila)}],
+      specializzazioni [stessa forma: quelle di tutti i percorsi del nodo]}].
     Chi non conosce nulla costa una sola lettura."""
     righe = _righe(db, p)
     if not righe:
@@ -413,12 +556,22 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     fede = fede_di(db, p, mods) if miracoli else 0.0
     from . import concessioni  # import locale: concessioni usa questo modulo
     fonti = concessioni.provenienza(db, p, righe)  # da quale fonte viene ogni istanza, calcolato adesso (D80, D82)
+    per_id = {r.id: r for r in righe}
+    # D100: un percorso fuso sta nel suo nodo. `nodo_id` = la voce dell'albero a cui ogni riga appartiene;
+    # `fusi` = i percorsi di ogni voce, lei per prima
+    nodo_id = {r.id: (r.fuso_in_id if r.fuso_in_id in per_id else r.id) for r in righe}
+    fusi: dict[int, list[PgAbilita]] = {}
     for r in righe:
-        figli.setdefault(r.parent_id if r.parent_id in ids else None, []).append(r)
+        if nodo_id[r.id] == r.id:
+            fusi.setdefault(r.id, []).insert(0, r)
+        else:
+            fusi.setdefault(nodo_id[r.id], []).append(r)
+    visibili = [r for r in righe if nodo_id[r.id] == r.id]
+    for r in visibili:  # il genitore nell'albero è il nodo del percorso da cui il ramo è nato
+        figli.setdefault(nodo_id.get(r.parent_id) if r.parent_id in ids else None, []).append(r)
     for lista in figli.values():
         lista.sort(key=lambda r: (catalogo.norm(defs[r.abilita_id]["nome"]), r.id))
     out: list[dict] = []
-    per_id = {r.id: r for r in righe}
     stessa: dict[int, list[PgAbilita]] = {}  # D62: le istanze di ogni abilità, dalla più vecchia
     for r in righe:
         stessa.setdefault(r.abilita_id, []).append(r)
@@ -429,8 +582,9 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     senza_blocco = {i: _grado_gruppo(rs, x_def[i]) for i, rs in stessa.items()}
     blocchi = _blocchi(db, p)
     grado_ab = {i: _agito(g, blocchi.get(i)) for i, g in senza_blocco.items()}
-    # D81: il livello concesso e le istanze del personaggio sono due cose; D62 conta solo le seconde
-    mie = {i: [g for g in rs if g.concessione_id is None] for i, rs in stessa.items()}
+    # D81: il livello concesso e le istanze del personaggio sono due cose; D62 conta solo le seconde. D100: fra le
+    # sue si contano le voci (il nodo e le istanze in apprendimento), non i percorsi fusi
+    mie = {i: [g for g in rs if g.concessione_id is None and nodo_id[g.id] == g.id] for i, rs in stessa.items()}
     data = {i: next((g for g in rs if g.concessione_id is not None), None) for i, rs in stessa.items()}
     # D53: il nome di uno status nascosto lo legge solo il Master, anche come fonte di un'abilità
     if not nascosti and any(f["fonte_tipo"] == "status" for f in fonti.values()):
@@ -439,24 +593,25 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
         fonti = {i: ({"concessione_id": f["concessione_id"], "fonte_id": None, "fonte": FONTE_NASCOSTA,
                       "fonte_tipo": f["fonte_tipo"], "vincolata": f["vincolata"], "nascosta": True}
                      if f["fonte_tipo"] == "status" and f["fonte_id"] in celate else f) for i, f in fonti.items()}
+    # i rami nati da ogni percorso, riga per riga (anche un ramo poi fuso in un altro: il suo percorso lo ha aperto)
+    rami_per_riga: dict[int, int] = {}
+    for r in righe:
+        if r.parent_id in ids:
+            rami_per_riga[r.parent_id] = rami_per_riga.get(r.parent_id, 0) + 1
 
     def personale_out(r: PgAbilita) -> dict | None:
         sue = mie[r.abilita_id]
         if r.concessione_id is None or not sue:
             return None
         g = sue[-1]
-        return {"id": g.id, "grado": g.grado, "pct": _pulito(g.pct), "usi": sum(s.usi for s in sue),
+        return {"id": g.id, "grado": g.grado, "pct": _pulito(g.pct),
+                "usi": sum(s.usi for s in stessa[r.abilita_id] if s.concessione_id is None),
                 "provvisoria": bool(g.provvisoria), "istanze": len(sue)}
 
     def complessivo(r: PgAbilita) -> int:
-        nodi, coda = {}, list(stessa[r.abilita_id])
-        while coda:
-            n = coda.pop()
-            if n.id not in nodi:
-                nodi[n.id] = n
-                coda.extend(figli.get(n.id, []))
-        # quanto si è studiata la disciplina: un blocco non lo cambia (D89: l'istanza personale non si tocca)
-        return sum(senza_blocco[i] for i in {n.abilita_id for n in nodi.values()})
+        # quanto si è studiata la disciplina: lei e ogni abilità che ne discende, ognuna una volta sola anche se
+        # discende per due genitori (D99). Un blocco non lo cambia (D89: l'istanza personale non si tocca)
+        return sum(g for i, g in senza_blocco.items() if r.abilita_id in defs[i]["deriva_catena"])
 
     def blocco_out(abilita_id: int) -> dict | None:
         b = blocchi.get(abilita_id)
@@ -474,28 +629,45 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     def radice(r: PgAbilita) -> PgAbilita:
         while r.parent_id in per_id:
             r = per_id[r.parent_id]
-        return r
+        return per_id[nodo_id[r.id]]
 
     def scendi(padre: int | None, profondita: int) -> None:
         for r in figli.get(padre, []):
             d = defs[r.abilita_id]
-            sue = parts.get(r.id, [])
-            mech = effettiva(d["mech"], [x.mech for x in sue if x.tipo == "variante"], d["tipo"])
-            pot = None
             x = x_def[r.abilita_id]
+            suoi = fusi[r.id]  # i percorsi della voce: lei per prima (D100)
+            # le particolarità di tutti i percorsi, ognuna con il percorso e il ciclo del nodo da cui è nata
+            sue: list[tuple[Particolarita, int, int]] = []
+            prima = 0
+            for n, g in enumerate(suoi, 1):
+                sue += [(part, n, prima + part.ciclo) for part in parts.get(g.id, [])]
+                prima += max(int(g.cicli_chiusi), 1 if g.grado >= x else 0)
+            mech = effettiva(d["mech"], [part.mech for part, _, _ in sue if part.tipo == "variante"], d["tipo"])
+            pot = None
             if d["tipo"] == "miracolo":  # anche ciò che una variante aggiunge fa danno del dominio del dio (D41)
                 mech = AB.mech_di_miracolo(mech, d["dominio_id"])
                 pot = AB.potenza(d, fede, _mods_potenza(mods, r.abilita_id, [g.id for g in stessa[r.abilita_id]]),
                                  grado=grado_ab[r.abilita_id], master=nascosti)
+            mio = r.concessione_id is None
+            aperti = [g for g in suoi if mio and g.grado >= x and not _ciclo_chiuso(g, x)]
+            con_rami = [g for g in suoi if mio and rami_liberi(g, x, rami_per_riga.get(g.id, 0)) > 0]
             out.append({
-                "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
+                "id": r.id, "abilita_id": r.abilita_id, "parent_id": nodo_id.get(r.parent_id) if r.parent_id in ids else r.parent_id,
+                "nato_da_id": r.parent_id, "profondita": profondita,
                 "concessione_id": r.concessione_id, "concessa_da": fonti.get(r.id),
                 "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
                 "categoria_id": d["categoria_id"], "categoria": d["categoria"],
                 "sfere": [s["codice"] for s in d["sfere"]], "dio": d["dio"], "sfera": d["sfera"],
                 "deriva_da_id": d["deriva_da_id"], "deriva_catena": list(d["deriva_catena"]),
+                "genitori_ids": list(d["genitori_ids"]),
                 "x": x, "grado": r.grado, "pct": _pulito(r.pct),
-                "cicli_chiusi": r.cicli_chiusi, "usi": r.usi, "acquisita_at": r.acquisita_at,
+                "grado_nodo": sum(int(g.grado) for g in suoi),
+                "percorsi": [{"id": g.id, "n": n, "grado": g.grado, "pct": _pulito(g.pct),
+                              "cicli_chiusi": g.cicli_chiusi, "usi": g.usi, "acquisita_at": g.acquisita_at,
+                              "ciclo_chiuso": _ciclo_chiuso(g, x), "rami": rami_per_riga.get(g.id, 0)}
+                             for n, g in enumerate(suoi, 1)],
+                "chiudi_id": aperti[0].id if aperti else None, "evolve_id": con_rami[0].id if con_rami else None,
+                "cicli_chiusi": r.cicli_chiusi, "usi": sum(g.usi for g in suoi), "acquisita_at": r.acquisita_at,
                 "istanze": len(mie[r.abilita_id]) if r.concessione_id is None else 1,
                 "istanza_n": mie[r.abilita_id].index(r) + 1 if r.concessione_id is None else 1,
                 # D81: il livello concesso (di una fonte) e il progresso personale (del personaggio), distinti
@@ -509,20 +681,20 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 "barra_nascosta": r.concessione_id is None and (
                     (data[r.abilita_id] is not None and data[r.abilita_id].grado > proprio[r.abilita_id])
                     or (r.abilita_id in blocchi and blocchi[r.abilita_id]["grado"] < senza_blocco[r.abilita_id])),
-                "a_x": r.grado >= x, "ciclo_chiuso": _ciclo_chiuso(r, x),
+                "a_x": r.grado >= x, "ciclo_chiuso": all(_ciclo_chiuso(g, x) for g in suoi),
                 "padroneggiata": any(g.grado >= x for g in stessa[r.abilita_id]), "radice_id": radice(r).id,
                 "complessivo": complessivo(r) if profondita == 0 else None,
                 "sfere_ids": [s["id"] for s in d["sfere"]], "dio_id": d["dio_id"], "livello_lancio": d["livello_lancio"],
                 "efficacia": d["efficacia"],
                 **({"potenza": pot} if pot else {}),
                 # D89: un livello concesso non chiude cicli, quindi non apre rami
-                **({"puo_evolvere": r.concessione_id is None and rami_liberi(r, x, len(figli.get(r.id, []))) > 0}
-                   if d["tipo"] == "skill" else {}),
+                **({"puo_evolvere": bool(con_rami)} if d["tipo"] == "skill" else {}),
                 "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech), "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
-                "varianti": [_particolarita_out(tab, x, nomi_utenti) for x in sue if x.tipo == "variante"],
-                "specializzazioni": [_particolarita_out(tab, x, nomi_utenti, mods_part) for x in sue
-                                     if x.tipo == "specializzazione"]})
+                "varianti": [_particolarita_out(tab, part, nomi_utenti, percorso_n=n, ciclo_nodo=c)
+                             for part, n, c in sue if part.tipo == "variante"],
+                "specializzazioni": [_particolarita_out(tab, part, nomi_utenti, mods_part, percorso_n=n, ciclo_nodo=c)
+                                     for part, n, c in sue if part.tipo == "specializzazione"]})
             scendi(r.id, profondita + 1)
     scendi(None, 0)
     return out
@@ -616,11 +788,14 @@ def grado_nodo(r: PgAbilita) -> int:
 
 
 def _grado_proprio(righe: Iterable[PgAbilita], x: int) -> int:
-    """Il grado di un'abilità dalle **sole istanze del personaggio** (D62): la somma dei gradi di quelle a X; se
-    nessuna è a X, il più alto; 0 se non ne ha. È l'unico punto che lo calcola."""
-    gradi = [int(r.grado) for r in righe if r.concessione_id is None]
-    a_x = [g for g in gradi if g >= x]
-    return sum(a_x) if a_x else max(gradi, default=0)
+    """Il grado di un'abilità dalle **sole istanze del personaggio** (D100, che sostituisce la somma di D62): **il
+    grado del nodo padroneggiato**, cioè la somma dei gradi dei suoi percorsi (X + X = XX); se non c'è un nodo
+    padroneggiato, quello dell'istanza più alta; 0 se non ne ha. È l'unico punto che lo calcola."""
+    mie = [r for r in righe if r.concessione_id is None]
+    nodo = next((r for r in mie if r.fuso_in_id is None and r.grado >= x), None)
+    if nodo is not None:
+        return int(nodo.grado) + sum(int(r.grado) for r in mie if r.fuso_in_id == nodo.id)
+    return max((int(r.grado) for r in mie), default=0)
 
 
 def _grado_gruppo(righe: Iterable[PgAbilita], x: int) -> int:
@@ -663,8 +838,9 @@ def _grado_senza_blocco(db: Session, r: PgAbilita) -> int:
 
 
 def grado_abilita(db: Session, r: PgAbilita) -> int:
-    """**Il grado di un'abilità con più istanze** (D62): si sommano i gradi delle istanze a X; se nessuna è a X vale
-    la più alta. I rami non entrano: sono altre abilità. Vale per ogni tipo (due «Dardo Arcano» a X valgono 20).
+    """**Il grado di un'abilità** (D100, che sostituisce la somma di D62): quello del suo **nodo padroneggiato**, la
+    somma dei percorsi che si sono fusi in lui; se non c'è, quello dell'istanza più alta. I rami non entrano: sono
+    altre abilità. Vale per ogni tipo (due «Dardo Arcano» a X sono un nodo Dardo Arcano 20).
     È il grado con cui l'abilità si usa quando il giocatore sceglie quel nodo come paradigma (D10): mai sotto il
     livello concesso (D81, D88) e mai sopra il grado usabile di un blocco (D89)."""
     return _agito(_grado_senza_blocco(db, r), _blocchi(db, portatore_di(db, r)).get(r.abilita_id))
@@ -680,18 +856,9 @@ def padroneggiato(db: Session, r: PgAbilita) -> bool:
     return any(g.grado >= x for g in gruppo(db, r))
 
 
-def albero_di(db: Session, radice: PgAbilita) -> list[PgAbilita]:
-    """Il nodo e tutti i suoi rami, a qualsiasi profondità, il nodo per primo."""
-    tutti, coda = [radice], [radice]
-    while coda:
-        for f in _figli(db, coda.pop(0)):
-            tutti.append(f)
-            coda.append(f)
-    return tutti
-
-
 def radice_di(db: Session, r: PgAbilita) -> PgAbilita:
-    """La radice dell'albero a cui il nodo appartiene (lui stesso, se non è un ramo)."""
+    """La radice dell'albero a cui il nodo appartiene (lui stesso, se non è un ramo): si risale `parent_id`, il
+    percorso da cui ogni ramo è nato, e della riga a cui si arriva vale il suo nodo (D100)."""
     visti = {r.id}
     while r.parent_id is not None:
         madre = db.get(PgAbilita, r.parent_id)
@@ -699,21 +866,29 @@ def radice_di(db: Session, r: PgAbilita) -> PgAbilita:
             break
         visti.add(madre.id)
         r = madre
-    return r
+    return nodo_di(db, r)
+
+
+def figli_del_nodo(db: Session, r: PgAbilita) -> list[PgAbilita]:
+    """I rami che stanno sotto il nodo di `r` nell'albero: quelli nati da **qualunque suo percorso** (D100), come
+    voci (non i loro percorsi fusi), dal più vecchio."""
+    ids = [g.id for g in percorsi(db, r)]
+    return list(db.scalars(select(PgAbilita).where(PgAbilita.parent_id.in_(ids), PgAbilita.fuso_in_id.is_(None))
+                           .order_by(PgAbilita.id)))
 
 
 def grado_complessivo(db: Session, radice: PgAbilita) -> int:
-    """**Il grado complessivo** (ampiezza, D10 e D62): il grado dell'abilità di base (`grado_abilita`: tutte le sue
-    istanze) più il grado di ogni suo ramo, a qualsiasi profondità, ognuno contato come abilità (con le sue istanze).
-    Può superare X senza limite; misura quanto si è studiata la disciplina. Non è mai un criterio di accesso a
-    qualcosa: si mostra e basta."""
-    nodi: dict[int, PgAbilita] = {}
-    for g in gruppo(db, radice):
-        for n in albero_di(db, g):
-            nodi[n.id] = n
+    """**Il grado complessivo** (ampiezza, D10 e D62): il grado dell'abilità di base (`grado_abilita`: il suo nodo, o
+    l'istanza più alta) più il grado di ogni abilità che ne discende e che il personaggio conosce, a qualsiasi
+    profondità. **Si ragiona per definizione**: un'abilità che discende dalla radice per due genitori (una sintesi,
+    D99) si conta una volta sola. Può superare X senza limite; misura quanto si è studiata la disciplina. Non è mai
+    un criterio di accesso a qualcosa: si mostra e basta."""
+    p = portatore_di(db, radice)
+    madri = AB.genitori(db)
     per_def: dict[int, PgAbilita] = {}
-    for n in nodi.values():
-        per_def.setdefault(n.abilita_id, n)
+    for n in _righe(db, p):
+        if n.abilita_id not in per_def and radice.abilita_id in status.catena_di(madri, n.abilita_id):
+            per_def[n.abilita_id] = n
     # un blocco limita il grado a cui si agisce, non quanto si è studiato (D89): qui non entra
     return sum(_grado_senza_blocco(db, n) for n in per_def.values())
 
@@ -739,11 +914,16 @@ def _pct(pct) -> float:
     return float(pct)
 
 
+def _voci_sue(mie: Iterable[PgAbilita]) -> list[PgAbilita]:
+    """Fra le istanze del personaggio, le voci: il nodo e quelle in apprendimento, senza i percorsi fusi (D100)."""
+    return [r for r in mie if r.fuso_in_id is None]
+
+
 def _nuova_personale(db: Session, p: Portatore, abilita_id: int) -> PgAbilita:
-    """L'istanza personale più recente di quell'abilità; se non c'è nasce adesso, **provvisoria**, al grado I e allo
+    """L'istanza personale più recente di quell'abilità (una voce: mai un percorso fuso, D100); se non c'è nasce adesso, **provvisoria**, al grado I e allo
     0% (D81). Se l'abilità è un ramo sta sotto l'istanza personale della skill madre, che nasce allo stesso modo se
     manca: un'istanza del personaggio non resta appesa a un livello concesso, che può sparire."""
-    mie = personali(db, p, abilita_id)
+    mie = _voci_sue(personali(db, p, abilita_id))
     if mie:
         return mie[-1]
     a = AB.per_id(db, abilita_id)
@@ -764,7 +944,7 @@ def personale_di(db: Session, r: PgAbilita, *, crea: bool = False) -> PgAbilita 
     if r.concessione_id is None or not matura_progresso(AB.per_id(db, r.abilita_id)):
         return r  # un'attiva o una passiva concessa non ha un'istanza personale: l'uso resta su di lei
     p = portatore_di(db, r)
-    mie = personali(db, p, r.abilita_id)
+    mie = _voci_sue(personali(db, p, r.abilita_id))  # D100: l'istanza in apprendimento se c'è, altrimenti il nodo
     if mie:
         return mie[-1]
     return _nuova_personale(db, p, r.abilita_id) if crea else None
@@ -874,6 +1054,7 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
                 r.grado, r.pct = voluto
             r.provvisoria = False
             db.flush()
+            riallinea(db, p, a.voce_id)
             return r
         if sue and not matura_progresso(a):  # la ha solo per una concessione, e di lei si ha una sola istanza
             r = sue[0]
@@ -901,14 +1082,17 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
                   grado=_grado(grado, x_di(a)), pct=_pct(pct), acquisita_at=_ora(), concessione_id=concessione_id)
     db.add(r)
     db.flush()
+    if concessione_id is None:
+        riallinea(db, p, a.voce_id)
     return r
 
 
 def riapprendi(db: Session, r: PgAbilita) -> PgAbilita:
     """**Tornare ai fondamentali** (D62): nasce una **nuova istanza** della stessa abilità, al grado I e allo 0%,
     accanto a `r` (stesso portatore, stessa madre se è un ramo). L'istanza di prima resta com'è, con ciò che ha
-    prodotto. La nuova non ha una destinazione decisa in anticipo: ramo e passiva nasceranno alla sua chiusura, dal
-    suo solo storico d'uso. Nessun limite e nessuna penalità: non serve che `r` sia a X.
+    prodotto. La nuova avanza uno a uno e non dà nulla finché non arriva a X (D94); lì si fonde con il nodo
+    padroneggiato (D100). Non ha una destinazione decisa in anticipo: ramo e passiva nasceranno alla sua chiusura,
+    dal suo solo storico d'uso. Nessun limite e nessuna penalità: non serve che `r` sia a X.
     Solo un'istanza propria si riapprende: una **vincolata** a una fonte (`concessione_id`, D80) non è un ciclo del
     personaggio. Un'abilità ricevuta in modo non vincolato è sua, e si riapprende come ogni altra."""
     a = AB.per_id(db, r.abilita_id)
@@ -950,27 +1134,45 @@ def rimuovi(db: Session, r: PgAbilita, *, con_rami: bool = False, di_tratto: boo
         from . import concessioni  # import locale: concessioni usa questo modulo
         fonte = (concessioni.fonti_di(db, [r.concessione_id]).get(r.concessione_id) or {}).get("fonte") or "una fonte"
         raise IstanzaNonValida(f"Questa abilità è concessa da «{fonte}»: si perde togliendo quello, non da qui.")
-    tutte, coda = [r], [r]
+    # D100: togliere un nodo padroneggiato toglie tutti i suoi percorsi (è una voce sola); togliere un percorso
+    # fuso toglie lui solo. Le istanze in apprendimento della stessa abilità non si toccano
+    base = percorsi(db, r) if r.fuso_in_id is None else [r]
+    tutte, coda = list(base), list(base)
     while coda:
         for f in _figli(db, coda.pop()):
-            tutte.append(f)
-            coda.append(f)
-    if len(tutte) > 1 and not con_rami:
-        n = len(tutte) - 1
+            if all(f.id != x.id for x in tutte):
+                tutte.append(f)
+                coda.append(f)
+    rami_ids = {x.id for x in tutte} - {x.id for x in base}
+    # i rami si contano come voci: un ramo fuso in un altro ramo che se ne va con lui non è «un ramo in più»
+    n = len([x for x in tutte if x.id in rami_ids and x.fuso_in_id not in rami_ids])
+    if n and not con_rami:
         raise IstanzaNonValida(f"Ha 1 ramo che ne deriva: toglilo prima, oppure conferma di togliere anche quello." if n == 1
                                else f"Ha {n} rami che ne derivano: toglili prima, oppure conferma di togliere anche quelli.")
     ids = [x.id for x in tutte]
+    p = portatore_di(db, r)
+    # un percorso che resta mentre il suo nodo se ne va non sparisce con lui: torna libero, e `riallinea` gli dà un nodo
+    orfani = list(db.scalars(select(PgAbilita).where(PgAbilita.fuso_in_id.in_(ids), PgAbilita.id.not_in(ids))))
+    toccate = {x.abilita_id for x in tutte}
+    for o in orfani:
+        o.fuso_in_id = None
+    for x in tutte:  # e chi se ne va non resta agganciato a un nodo che sta per sparire prima di lui
+        x.fuso_in_id = None
+    db.flush()
     for part in _particolarita_di(db, ids):
         db.delete(part)
     db.flush()
     for x in reversed(tutte):  # prima i rami più lontani, poi chi li regge
         db.delete(x)
         db.flush()
+    for aid in toccate:
+        riallinea(db, p, aid)
     return ids
 
 
 def imposta(db: Session, r: PgAbilita, *, grado=_STESSO, pct=_STESSO, cicli_chiusi=_STESSO) -> PgAbilita:
-    """Il Master corregge a mano grado, percentuale e cicli chiusi di un'istanza: cambiano solo i campi indicati.
+    """Il Master corregge a mano grado, percentuale e cicli chiusi di un'istanza (di una riga: per un nodo fuso,
+    del percorso indicato): cambiano solo i campi indicati. Il grado di una riga va da 1 a X.
     I cicli chiusi non scendono sotto quello dell'ultima specializzazione che l'istanza ha.
     **Solo un'istanza del personaggio (D81)**: il livello concesso è della fonte e si cambia nella concessione; il
     progresso si alza sull'istanza personale (`personale_di`)."""
@@ -991,6 +1193,8 @@ def imposta(db: Session, r: PgAbilita, *, grado=_STESSO, pct=_STESSO, cicli_chiu
                                    f"di {ultimo}. Togli prima la specializzazione.")
         r.cicli_chiusi = cicli_chiusi
     db.flush()
+    if grado is not _STESSO:  # D100: arrivata a X si fonde con il nodo padroneggiato; scesa sotto X torna in apprendimento
+        _riallinea_di(db, r)
     return r
 
 
@@ -1075,6 +1279,7 @@ def avanza(db: Session, r: PgAbilita, punti) -> dict:
         es = PR.avanza(r.grado, r.pct, dati, x=st["x"], rapporto=regole.rapporto_gradi(db), agito=st["agito"])
         r.grado, r.pct = es.grado, es.pct
         db.flush()
+        _riallinea_di(db, r)  # D100: arrivata a X si fonde con il nodo padroneggiato della stessa abilità
         if es.avanzo > 0:
             avvisi.append(f"«{nome}» è al grado {st['x']}, 100%: {_n(es.avanzo)} punti non hanno trovato posto. Non "
                           "sono stati dati: decidi tu che cosa farne.")
@@ -1091,7 +1296,8 @@ def avanza(db: Session, r: PgAbilita, punti) -> dict:
 
 def tenute(db: Session, p: Portatore, abilita_id: int) -> list[PgAbilita]:
     """Le istanze con cui il personaggio **ha già** quell'abilità di suo (D88): le sue, tranne il contenitore vuoto
-    nato dal prestito (provvisoria, grado I, 0%), che non è ancora nulla."""
+    nato dal prestito (provvisoria, grado I, 0%), che non è ancora nulla. Sono righe: i percorsi fusi in un nodo
+    ci sono tutti (D100); chi cerca dove mettere un progresso usa `istanza_in_apprendimento`."""
     return [r for r in personali(db, p, abilita_id) if not (r.provvisoria and senza_progresso(r))]
 
 
@@ -1114,6 +1320,7 @@ def insight_su(db: Session, r: PgAbilita, grado_concesso: int, punti: float = PR
     es = PR.avanza(r.grado, r.pct, punti, x=x_di(a), rapporto=regole.rapporto_gradi(db), agito=lambda _g: g)
     r.grado, r.pct = es.grado, es.pct
     db.flush()
+    _riallinea_di(db, r)  # D100
     return es
 
 
@@ -1122,6 +1329,7 @@ def riporta(db: Session, r: PgAbilita, grado: int, pct: float) -> None:
     app/insight.py."""
     r.grado, r.pct = _grado(int(grado), x_di(AB.per_id(db, r.abilita_id))), _pct(float(pct))
     db.flush()
+    _riallinea_di(db, r)  # D100: se l'insight l'aveva portata a X e fusa, torna in apprendimento
 
 
 # ---------------------------------------------------------------- scrittura: le particolarità

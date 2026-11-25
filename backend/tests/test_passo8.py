@@ -835,7 +835,11 @@ def test_public_fight_state_does_not_carry_the_calculation(client, master):
     iid = skill_al_grado_x(client, master, kid, "Occhio di falco")
     specializza(client, master, iid, [{"bersaglio_tipo": "derivata", "derivata": "precisione", "tipo": "aumenta", "valore": 10}])
     prec = derivata(scheda(client, master, kid), "precisione")
-    assert [x["effetto"] for x in prec["modificatori"]["applicati"] if x["origine"] == "specializzazione"] == ["+10%"]
+    # D100: il bonus di una specializzazione a un valore che un'azione legge vale solo usando il suo nodo. Sulla
+    # scheda tace: è elencato con il motivo, e il numero è quello di base
+    assert [(x["effetto"], x["motivo"]) for x in prec["modificatori"]["scartati"] if x["origine"] == "specializzazione"] == \
+        [("+10%", "vale solo usando «Occhio di falco» o un suo ramo")]
+    assert not [x for x in prec["modificatori"]["applicati"] if x["origine"] == "specializzazione"]
     r = client.post("/api/scontri", json={"pg_ids": [kid], "creature": [{"name": "Lupo", "level": 3, "rarity": "Comune"}]}, headers=master)
     cb = r.json()["state"]["combattenti"][f"p{kid}"]
     assert cb["stat"]["precisione"] == pytest.approx(prec["value"]) and "calcolo" not in cb

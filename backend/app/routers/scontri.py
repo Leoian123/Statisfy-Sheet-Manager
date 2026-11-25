@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import calcolo, classi, creature, decisioni, libreria_forgia, ricariche, risorse, rules, status
+from .. import calcolo, classi, creature, decisioni, libreria_forgia, modificatori, ricariche, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -167,6 +167,21 @@ def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
     stat_vals["moltMag"] = stat_vals["moltMag"] or 1
     return (stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items() if v["mods"]},
             {k: v["tetto"] for k, v in d.items() if v.get("tetto") is not None})
+
+
+def uso_azione(db: Session, p, par: dict) -> dict:
+    """Ciò che del paradigma va al motore con l'azione (`uso.per_azione`), più, per un PG, **le sue statistiche di
+    combattimento con i bonus dei nodi in uso** (D100: una passiva vale solo sotto il suo nodo, anche quando è un
+    bonus alla scheda). Sul combattente quei bonus tacciono; qui si ricalcolano gli stessi tre dati di
+    `valori_scheda` con i modificatori nel contesto dell'azione (`par["attivi"]`), e il motore li usa per chi agisce
+    (`uso.valori`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla."""
+    uso = USO.per_azione(par)
+    if isinstance(p, Character):
+        mods = modificatori.del_portatore(db, p, in_uso=par.get("attivi") or [])
+        if any(m.get("nodo") and not m.get("tace") for m in mods):
+            stat_vals, calc, tetti = valori_scheda(rules.con_modificatori(rules_input(p), mods))
+            uso["valori"] = {"stat": stat_vals, "calcolo": calc, "tetti": tetti}
+    return uso
 
 
 def pg_combatant(c: Character) -> dict:
@@ -518,9 +533,11 @@ def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, n
     if r is None or p is None or PA.chiave_di(p) != status.portatore_di(cb):
         raise HTTPException(422, f"{cb['nome']} non conosce questa abilità.")
     try:
-        return r, USO.paradigma(db, p, r, nodi)
+        par = USO.paradigma(db, p, r, nodi)
     except USO.UsoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
+    par["_uso"] = uso_azione(db, p, par)  # ciò che va al motore, con i valori di chi agisce nel contesto (D100)
+    return r, par
 
 
 def _bersagli(state: dict, ids: list[str]) -> list[dict]:
@@ -609,7 +626,7 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     pull(db, state)
     _, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     p = _engine(E.preview, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
-                                   "forza": user.role == "master", **({"uso": USO.per_azione(par)} if par else {})})
+                                   "forza": user.role == "master", **({"uso": par["_uso"]} if par else {})})
     # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima
     return {**p, "eventi": E.per_chi(p.get("eventi") or [], user.role == "master"),
             "paradigma": USO.per_anteprima(par) if par else None}
@@ -629,7 +646,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     pull(db, state)
     r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
-                                 "forza": data.forza, **({"uso": USO.per_azione(par)} if par else {})}, _rng(), data.tiri)
+                                 "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
     if par is not None:
         u = _registra(db, s, state, r, par, data.bersagli, res, user.id)
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
@@ -640,7 +657,9 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
 
 def _result(res: dict) -> dict:
     return {"esito": res.get("esito"), "eventi": res.get("eventi") or [], "passi": res.get("passi") or [],
-            "tiri": res.get("tiri_usati") or {}, "finestra": res.get("finestra")}
+            "tiri": res.get("tiri_usati") or {},
+            # la finestra come la riceve un client: senza i valori di chi agisce calcolati per l'azione (D100)
+            "finestra": E.finestra_pubblica(res["finestra"]) if res.get("finestra") else None}
 
 
 @router.post("/{sid}/reazione")
@@ -660,7 +679,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     pull(db, state)
     r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi) if data.attore else (None, None)
     react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
-             **({"uso": USO.per_azione(par)} if par else {})} if data.attore else None
+             **({"uso": par["_uso"]} if par else {})} if data.attore else None
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
     if par is not None:
         _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id)

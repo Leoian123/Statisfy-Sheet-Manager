@@ -149,7 +149,9 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
     nuova_ist = nodo({"abilita": r.json()["character"]["abilita"]}, iid)
     assert (nuova_ist["grado"], nuova_ist["parent_id"], nuova_ist["istanza_n"], nuova_ist["puo_evolvere"]) == (1, None, 2, False)
     imposta(client, master, iid, grado=10)
-    assert nodo({"abilita": conosciute(client, master, pid=kid)}, iid)["puo_evolvere"] is True
+    # D100: arrivata a X la nuova istanza si fonde con il nodo: è un suo percorso, ed è lei ad avere un ramo da aprire
+    madre = nodo({"abilita": conosciute(client, master, pid=kid)}, madre_di_prima)
+    assert (madre["puo_evolvere"], madre["evolve_id"], madre["grado_nodo"]) == (True, iid, 20)
     t2 = chiedi(client, p1, "evoluzione", istanza_id=iid, nuova={"nome": "Spada: Iaido"})
     # il Master la accetta modificata: cambia il nome e scrive la meccanica (con i nomi: diventano riferimenti)
     mech = M(EFF("danno", F("arma", tipo="fisico")), EFF("status_applica", F("fissa", min=5), status="Veleno", turni=2), tipo="skill", mp=10)
@@ -158,8 +160,9 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
     salvata = fatta["esito"]["contenuto"]["nuova"]["mech"]
     assert salvata["effetti"][1]["azione"]["status"] == TD.rif_voce(sid("Veleno"))  # nel contenuto finale: l'id, non il nome
     # ogni istanza ha il suo ramo: quello nuovo nasce sotto l'istanza che ha chiuso il ciclo
-    rami = {a["nome"]: a["parent_id"] for a in conosciute(client, master, pid=kid) if a["parent_id"] is not None}
-    assert rami == {"Spada: Battojutsu": iid, "Spada: Scherma": madre_di_prima}
+    # i due rami stanno sotto il nodo, e ognuno ricorda il percorso da cui è nato (D100)
+    rami = {a["nome"]: (a["parent_id"], a["nato_da_id"]) for a in conosciute(client, master, pid=kid) if a["parent_id"] is not None}
+    assert rami == {"Spada: Battojutsu": (madre_di_prima, iid), "Spada: Scherma": (madre_di_prima, madre_di_prima)}
 
 
 def test_evolution_is_only_for_skills_and_rejection_changes_nothing(client, master, p1):

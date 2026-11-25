@@ -866,6 +866,18 @@ class IncantesimoSfera(Base):
     grado_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+class AbilitaGenitore(Base):
+    """**Un genitore in più** di una definizione di abilità (D99): una sintesi nasce da due rami e vale come ciascuno
+    dei due. `abilita.deriva_da_id` resta **il primo genitore**, quello sotto cui sta l'istanza nell'albero del
+    personaggio; qui stanno solo gli altri, una riga per genitore. Chi risale gli antenati (`abilita.catena`) li
+    percorre tutti e conta una volta sola un antenato comune. Solo skill, mai sé stessa, mai un ciclo, mai un
+    doppione del primo genitore: lo garantisce app/abilita.py, il solo modulo che legge e scrive questa tabella."""
+    __tablename__ = "abilita_genitore"
+    __table_args__ = (CheckConstraint("abilita_id <> genitore_id", name="distinti"),)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), primary_key=True)
+    genitore_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
 # ---------- Abilità: l'istanza del personaggio e le sue particolarità (passo 7b, SCHEMA.md §4.3 e §4.4; D1, D2, D32) ----------
 
 _TIPI_PARTICOLARITA = ("variante", "specializzazione")
@@ -896,7 +908,15 @@ class PgAbilita(Base):
     **L'istanza personale è l'unico dato di progresso (D89)**: non c'è un progresso «al grado concesso» o «al grado
     bloccato». Un avanzamento dato dal Master si scrive qui, moltiplicato per il cambio fra il grado a cui il
     personaggio agisce e il suo (`pg_abilita.avanza`). Specializzazioni e varianti nascono solo su un'istanza del
-    personaggio, mai sul livello concesso."""
+    personaggio, mai sul livello concesso.
+    **Il nodo padroneggiato e i suoi percorsi (D100).** Per la stessa abilità un personaggio ha al massimo **un nodo
+    padroneggiato** e le istanze ancora in apprendimento. Un'istanza sua che arriva a X mentre il nodo c'è già **si
+    fonde** con lui: resta la sua riga, con `fuso_in_id` che indica il nodo. È un **percorso** del nodo: tiene il suo
+    storico d'uso, la sua passiva (che così ricorda il ciclo da cui è nata) e i rami nati da lei (`parent_id` di un
+    ramo indica il percorso da cui è nato; il nodo di quel percorso è il suo genitore nell'albero). Il grado del nodo
+    è la somma dei gradi dei suoi percorsi. Un percorso non indica mai un altro percorso (nessuna catena), sta sullo
+    stesso portatore (foreign key composte, come `parent_id`) e sulla stessa abilità (lo garantisce il servizio); un
+    livello concesso non si fonde mai (CHECK)."""
     __tablename__ = "pg_abilita"
     __table_args__ = (
         # D62: un personaggio può avere **più istanze della stessa abilità** (chiuso un ciclo l'istanza resta a X e si
@@ -907,8 +927,14 @@ class PgAbilita(Base):
                              name="fk_pg_abilita_parent_id_pg_id_pg_abilita"),
         ForeignKeyConstraint(["parent_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
                              name="fk_pg_abilita_parent_id_npc_id_pg_abilita"),
+        ForeignKeyConstraint(["fuso_in_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
+                             name="fk_pg_abilita_fuso_in_id_pg_id_pg_abilita"),
+        ForeignKeyConstraint(["fuso_in_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
+                             name="fk_pg_abilita_fuso_in_id_npc_id_pg_abilita"),
         CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         CheckConstraint("parent_id IS NULL OR parent_id <> id", name="parent"),
+        # D100: un percorso fuso indica il suo nodo, mai sé stesso; un livello concesso non si fonde
+        CheckConstraint("fuso_in_id IS NULL OR (fuso_in_id <> id AND concessione_id IS NULL)", name="fuso_in"),
         CheckConstraint("grado >= 1", name="grado"),
         CheckConstraint("pct >= 0 AND pct <= 100", name="pct"),
         CheckConstraint("cicli_chiusi >= 0", name="cicli_chiusi"),
@@ -928,6 +954,8 @@ class PgAbilita(Base):
     concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"),
                                                        nullable=True, default=None, index=True)
     provvisoria: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # D100: il nodo padroneggiato con cui questo percorso si è fuso; vuoto = è un nodo o un'istanza in apprendimento
+    fuso_in_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
 
 
 class Particolarita(Base):

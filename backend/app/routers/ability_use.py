@@ -45,7 +45,7 @@ from ..db import get_db
 from ..models import Character, User
 from .characters import get_char, save, set_json, tidy
 from ..serialize import rules_input
-from .scontri import creature_combatants, pg_combatant, resource_values
+from .scontri import creature_combatants, pg_combatant, resource_values, uso_azione
 
 router = APIRouter(prefix="/api/characters/{char_id}/abilita", tags=["abilita"])
 
@@ -129,6 +129,8 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
         par = USO.paradigma(db, c, r, data.nodi)
     except USO.UsoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
+    r = PA.nodo_di(db, r)  # D100: un percorso fuso si usa come il suo nodo
+    par["_uso"] = uso_azione(db, c, par)  # con i bonus alla scheda dei nodi in uso (D100)
     me = pg_combatant(c)
     me["id"] = SELF
     me["cooldown"], me["ricarica_lunga"] = _ricariche(db, c)
@@ -147,7 +149,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
 
 def _azione(st: dict, r, par: dict) -> dict:
     return {"attore": SELF, "abilita": USO.chiave(r.id), "bersagli": _chosen(st), "forza": True,
-            "uso": USO.per_azione(par)}
+            "uso": par.get("_uso") or USO.per_azione(par)}
 
 
 def _chosen(st: dict) -> list[str]:

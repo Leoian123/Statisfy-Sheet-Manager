@@ -165,9 +165,10 @@ def test_d84_holds_for_a_skill_too_and_silences_the_sibling_branch(client, maste
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         assert USO.paradigma(db, pg, db.get(PgAbilita, iaido))["esclusi"] == [kendo]
-        assert sorted(USO.paradigma(db, pg, db.get(PgAbilita, s))["esclusi"]) == sorted([iaido, kendo])
-        # un altro albero non c'entra: le sue passive non sono né applicate né taciute da questa regola
-        assert USO._esclusi(db, pg, []) == []
+        # tace chi ha una passiva e non è né scelto né antenato di uno scelto (Iaido non ne ha: non c'è nulla da tacere)
+        assert USO.paradigma(db, pg, db.get(PgAbilita, s))["esclusi"] == [kendo]
+        # D100: una passiva vale solo sotto il suo nodo, quindi tace anche da un altro albero
+        assert USO._esclusi(db, pg, [spada]) == [kendo] and USO._esclusi(db, pg, []) == []
 
 
 def test_d84_a_modifier_passive_is_a_number_of_the_sheet_and_always_holds(client, master):

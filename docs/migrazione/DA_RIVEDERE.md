@@ -947,3 +947,27 @@ Riassunto in [D83.md](D83.md).
 9. **Tornando alla revisione 0023** chi era incantatore per un titolo, una razza o un'abilità data a mano non lo è più; la passiva resta nel catalogo e sulle schede.
 10. **La revisione 0026 segue per ora la 0023** (scelta 1613): va rimessa in catena dopo le 0024 e 0025.
 11. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+
+
+## Dopo D91–D100 — D99 (schema), D100: fusione dei nodi e più genitori
+
+Riassunto in [D99_D100.md](D99_D100.md).
+
+1. **Le schermate cambiate non sono state aperte in un browser** (abilità del personaggio). Passano il controllo dei tipi e i test.
+2. **Tacciono anche le passive di un altro albero** (scelta 1716). Usando Arco non vale più una passiva di Spada; lanciando «Dardo Arcano» non vale più la passiva di un altro incantesimo. È D100 alla lettera, ma prima valevano. Nei dati reali non c'è nessuna istanza di abilità: nessun personaggio esistente cambia.
+3. **Quali bonus alla scheda sono legati al nodo** (scelta 1718): solo precisione, critico e i due moltiplicatori del danno. Tutti gli altri restano sempre attivi. Domanda in DOMANDE_IN_SOSPESO.
+4. **Chi non agisce ha tutte le sue passive** (scelta 1724). Domanda in DOMANDE_IN_SOSPESO.
+5. **Il critico sulla scheda non comprende più i bonus delle specializzazioni** (scelta 1719). Si leggono nella spiegazione, con il motivo. Nell'anteprima e nello scontro valgono quando si usa il loro nodo.
+6. **Per un PNG un bonus legato al nodo non vale mai**: i PNG non agiscono con il paradigma negli scontri. La scheda del PNG mostra il valore di base.
+7. **Un effetto che dura oltre l'azione** (mantenuto, a turni) nei turni dopo legge i valori di base di chi lo ha lanciato, non quelli dell'azione. Come già `esclusi`.
+8. **`avanza` al grado X non è cambiata** (scelta 1714): i punti in più tornano nella risposta con l'avviso. D93 arriva con D91–D95, che usa `pg_abilita.istanza_in_apprendimento`.
+9. **Le varianti di tutti i percorsi stanno nel nodo** (scelta 1709). Prima ogni istanza a X era una voce con le sue varianti; ora la voce è una e le ha tutte.
+10. **Il nodo e un'istanza in apprendimento sono ancora due voci nel pannello** (scelta 1715), «(1ª)» e «(2ª)». Usare la seconda vale come usare il nodo; cambia solo dove si registra lo storico.
+11. **Il nodo è la prima istanza arrivata a X, non la più vecchia** (scelta 1701). Nei dati migrati è la più vecchia, perché non si sa chi è arrivata prima.
+12. **`PATCH` su un nodo fuso corregge la riga del nodo**, non la somma (scelta 1702). Per correggere un percorso si indica il suo id (`percorsi[].id`). La schermata oggi modifica solo la riga del nodo.
+13. **Togliere un nodo fuso toglie tutti i suoi percorsi** (scelta 1712).
+14. **D99: i genitori in più non si scrivono da nessuna schermata** (scelta 1731). L'istanza di una sintesi sta sotto il primo genitore; dove nasce e con che grado («la somma dei due rami») lo deciderà la richiesta di sintesi.
+15. **`deriva_catena` contiene tutti gli antenati** (scelta 1728). Chi leggeva l'ultimo elemento come radice deve usare `radici`. Nel programma lo faceva solo `uso._esclusi`, riscritta.
+16. **Tornando alla revisione 0026** si perdono i genitori in più; i percorsi fusi tornano istanze a X (scelta 1700).
+17. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+18. **File condivisi con le altre parti**: `app/models.py`, `app/pg_abilita.py`, `app/uso.py`, `app/engine.py`, `app/calcolo.py`, `app/modificatori.py`, `app/abilita.py`, `app/status.py`, `app/routers/scontri.py`, `app/routers/ability_use.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`; test `test_d61_d73.py`, `test_d81.py`, `test_d84_d86.py`, `test_passo7b.py`, `test_passo7d.py`, `test_passo8.py`. Non toccati: `app/insight.py`, `app/progresso.py`, `app/concessioni.py`, `app/ricariche.py`.

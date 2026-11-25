@@ -1,7 +1,7 @@
 """Catalogo delle abilità (passo 7a della migrazione a entità, docs/migrazione/SCHEMA.md §3.4 e §3.5; D1, D3, D16,
 D20, D34, D41, D59, D60).
 
-È il solo modulo che legge e scrive `abilita`, `incantesimo_sfera` e `categoria_skill`: gli altri moduli ricevono
+È il solo modulo che legge e scrive `abilita`, `abilita_genitore`, `incantesimo_sfera` e `categoria_skill`: gli altri moduli ricevono
 le definizioni da qui (`per_id`, `per_nome`, `definizioni`, `rami_di`, `conoscenza_della_sfera`) e non interrogano
 queste tabelle.
 
@@ -14,7 +14,11 @@ Regole:
 - un miracolo ha sempre il suo dio, per id, e solo lui ha la potenza `(1 + c × (grado − 1)) × (a + b × Fede)` (D16,
   D27, D67): qui si salvano i tre numeri; un effetto della meccanica la usa con la base `potenza` (app/mech.py), e
   allora `a` e `b` sono obbligatori (`c` vuoto vale 1). La calcola `rules.potenza_miracolo`, il solo punto che lo fa;
-- una specializzazione è anche la disciplina da cui deriva (D64): `catena` ed `e_un` risalgono `deriva_da_id`;
+- una specializzazione è anche la disciplina da cui deriva (D64): `catena` ed `e_un` risalgono i genitori;
+- **una definizione può avere più di un genitore (D99)**: `deriva_da_id` è il primo, quello sotto cui sta l'istanza
+  nell'albero del personaggio; gli altri sono righe di `abilita_genitore` (`altri_genitori`, `imposta_genitori`).
+  Una sintesi di due rami vale come ciascuno dei due ed eredita da entrambe le linee; `catena` conta una volta sola
+  un antenato comune. Oggi nessuna schermata e nessuna richiesta li scrive: c'è lo schema e ci sono le funzioni;
 - una formula di un incantesimo può leggere il grado nella sfera (D63), indicando la sfera per id: `_controlla`
   verifica che sia una delle sue;
 - **il tipo di danno di un miracolo deriva dal dominio del suo dio** (D41) e non si scrive a mano: `mech_di_miracolo`
@@ -42,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from . import calcolo, catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
 from . import tipi_danno as TD
-from .models import _TIPI_ABILITA, Abilita, CategoriaSkill, IncantesimoSfera, Voce
+from .models import _TIPI_ABILITA, Abilita, AbilitaGenitore, CategoriaSkill, IncantesimoSfera, Voce
 
 TIPI = _TIPI_ABILITA
 NOMI_TIPI = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "passiva": "Passiva (di un titolo)",
@@ -432,11 +436,91 @@ def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | Non
 
 # ---------------------------------------------------------------- i rami: chi deriva da chi (D20, D64)
 
+def genitori(db: Session) -> dict[int, list[int]]:
+    """{id dell'abilità: i suoi genitori} per tutto il catalogo: prima `deriva_da_id` (il primo genitore), poi gli
+    altri (`abilita_genitore`, D99), per id. Chi non deriva da nulla ha un elenco vuoto. È l'unico punto che mette
+    insieme le due fonti: ogni funzione che risale gli antenati parte da qui."""
+    out: dict[int, list[int]] = {vid: ([madre] if madre is not None else [])
+                                 for vid, madre in db.execute(select(Abilita.voce_id, Abilita.deriva_da_id))}
+    for vid, g in db.execute(select(AbilitaGenitore.abilita_id, AbilitaGenitore.genitore_id)
+                             .order_by(AbilitaGenitore.abilita_id, AbilitaGenitore.genitore_id)):
+        if vid in out and g not in out[vid]:
+            out[vid].append(g)
+    return out
+
+
 def catena(db: Session, abilita_id: int) -> list[int]:
     """L'abilità e le skill da cui deriva, dalla più vicina: [lei, la madre, la nonna…]. **Una specializzazione è
     anche la disciplina da cui deriva (D64)**: si risale con la stessa funzione degli status derivati
-    (`status.catena_di`), l'unica che percorre una catena di genitori."""
-    return status.catena_di({a.voce_id: a.deriva_da_id for a in db.scalars(select(Abilita))}, abilita_id)
+    (`status.catena_di`), l'unica che percorre una catena di genitori.
+    **Con più genitori (D99)** l'elenco contiene lei e **tutti** i suoi antenati, di ogni linea, per livelli dal più
+    vicino, e un antenato comune compare una volta sola. L'ultimo elemento non è «la radice»: una sintesi può averne
+    più d'una (`radici`)."""
+    return status.catena_di(genitori(db), abilita_id)
+
+
+def radici(db: Session, abilita_id: int) -> list[int]:
+    """Le discipline da cui l'abilità discende e che non derivano da nulla: lei stessa se non è un ramo, una sola
+    per un ramo, più d'una per una sintesi di rami di alberi diversi (D99)."""
+    tutti = genitori(db)
+    return [a for a in status.catena_di(tutti, abilita_id) if not tutti.get(a)]
+
+
+def discendenti(db: Session, abilita_id: int) -> set[int]:
+    """Le abilità che derivano da quella, a qualsiasi distanza e per qualunque genitore (D99), lei esclusa."""
+    tutti = genitori(db)
+    return {a for a in tutti if a != abilita_id and abilita_id in status.catena_di(tutti, a)}
+
+
+def con_piu_genitori(db: Session) -> bool:
+    """C'è nel catalogo almeno una definizione con più di un genitore (D99)? Chi mostra gli alberi lo chiede prima di
+    cercare i discendenti per le linee che non sono il primo genitore."""
+    return db.scalar(select(AbilitaGenitore.abilita_id).limit(1)) is not None
+
+
+def altri_genitori(db: Session, abilita_id: int) -> list[int]:
+    """I genitori in più di una definizione (D99), per id: quelli oltre `deriva_da_id`."""
+    return list(db.scalars(select(AbilitaGenitore.genitore_id).where(AbilitaGenitore.abilita_id == abilita_id)
+                           .order_by(AbilitaGenitore.genitore_id)))
+
+
+def imposta_genitori(db: Session, abilita_id: int, genitori_ids: Iterable[int]) -> list[int]:
+    """**I genitori in più di una definizione diventano quelli indicati** (D99: la sintesi di due rami ha due
+    genitori). Il primo genitore resta `deriva_da_id` e non si indica qui. Regole, tutte verificate:
+    - solo una skill che ha già il suo primo genitore ne ha altri, e ogni genitore è una skill del catalogo;
+    - mai sé stessa, mai il primo genitore due volte, mai un suo discendente (nessun ciclo, per nessuna linea).
+    Aggiungere un genitore non sposta nessuna istanza: l'albero di chi la conosce resta appeso al primo genitore.
+    Ritorna gli id salvati. Oggi lo chiamano solo i test e chi preparerà la richiesta di sintesi (D99: per ora c'è
+    solo lo schema)."""
+    a = _esiste(db, abilita_id)
+    if isinstance(genitori_ids, (str, bytes)) or not isinstance(genitori_ids, Iterable):
+        raise AbilitaNonValida("Genitori: un elenco di id di skill.")
+    voluti = list(dict.fromkeys(genitori_ids))
+    if any(isinstance(g, bool) or not isinstance(g, int) for g in voluti):
+        raise AbilitaNonValida("Genitori: un elenco di id di skill.")
+    if voluti:
+        if a.sottotipo != "skill":
+            raise AbilitaNonValida("Solo una skill deriva da altre skill.")
+        if a.deriva_da_id is None:
+            raise AbilitaNonValida("Un genitore in più si aggiunge a un ramo: indica prima la skill da cui deriva.")
+        sotto = discendenti(db, a.voce_id)
+        for g in voluti:
+            madre = db.get(Abilita, g)
+            if madre is None or madre.sottotipo != "skill":
+                raise AbilitaNonValida("Un ramo deriva da una skill del catalogo.")
+            if g == a.voce_id or g in sotto:
+                raise AbilitaNonValida("Una skill non può derivare da se stessa, nemmeno passando da altri rami.")
+            if g == a.deriva_da_id:
+                raise AbilitaNonValida(f"«{madre.voce.nome}» è già la skill da cui deriva: non si indica due volte.")
+    attuali = {r.genitore_id: r for r in db.scalars(select(AbilitaGenitore).where(AbilitaGenitore.abilita_id == a.voce_id))}
+    for g, riga in attuali.items():
+        if g not in voluti:
+            db.delete(riga)
+    for g in voluti:
+        if g not in attuali:
+            db.add(AbilitaGenitore(abilita_id=a.voce_id, genitore_id=g))
+    db.flush()
+    return voluti
 
 
 def e_un(db: Session, abilita_id: int, richiesta_id: int) -> bool:
@@ -540,7 +624,9 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
     {id, nome, tipo, descrizione, stato, archiviata, x_ciclo (None = 10), alias[],
      dio_id, dio (nome), dominio_id (il dominio del dio: da lì il tipo di danno del miracolo, D41),
      potenza_a, potenza_b, potenza_c (D67: quanto il grado moltiplica la potenza; None = 1), usa_potenza (la
-     meccanica ha un effetto con base `potenza`), deriva_catena (lei e le skill da cui deriva, per id: D64),
+     meccanica ha un effetto con base `potenza`), deriva_catena (lei e **tutte** le skill da cui deriva, per id,
+     ognuna una volta sola: D64, D99), genitori_ids (i suoi genitori diretti: `deriva_da_id` per primo, poi gli altri,
+     D99),
      mech (riferimenti; per un miracolo con il tipo di danno del dominio), mech_nomi (con i nomi, per mostrarla e modificarla), mech_testo, mech_versione,
      sfere [{id, codice, grado_richiesto}] (incantesimi), tipi_danno [nomi derivati: dalle sfere di un incantesimo,
      dal dominio del dio di un miracolo; D3, D41],
@@ -556,9 +642,10 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
     divinita = {g["id"]: g for g in dei.definizioni(db)}
     nomi_cat = {c.voce_id: c.voce.nome for c in db.scalars(select(CategoriaSkill))}
     rami: dict[int, int] = {}
+    madri = genitori(db)  # D99: il primo genitore e gli altri
     for a in tutte:
-        if a.deriva_da_id is not None:
-            rami[a.deriva_da_id] = rami.get(a.deriva_da_id, 0) + 1
+        for g in madri.get(a.voce_id, ()):
+            rami[g] = rami.get(g, 0) + 1
     out = []
     voluti = None if solo is None else set(solo)
     for a in tutte:
@@ -577,7 +664,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "dominio_id": dio.get("domain_id") if dio else None,
             "potenza_a": a.potenza_a, "potenza_b": a.potenza_b, "potenza_c": a.potenza_c,
             "usa_potenza": MECH.usa_potenza(mech),
-            "deriva_catena": status.catena_di({k: v.deriva_da_id for k, v in per_id.items()}, a.voce_id),
+            "deriva_catena": status.catena_di(madri, a.voce_id),
+            "genitori_ids": list(madri.get(a.voce_id, ())),
             "mech": mech, "mech_nomi": mech_con_nomi(tab, mech), "mech_testo": descrivi(tab, mech),
             "mech_versione": a.mech_versione,
             "sfere": [{"id": r.sfera_id, "codice": codici.get(r.sfera_id), "grado_richiesto": r.grado_richiesto}
@@ -734,15 +822,17 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
     if a.categoria_id is not None and db.get(CategoriaSkill, a.categoria_id) is None:
         raise AbilitaNonValida("La categoria indicata non è nel catalogo.")
     if a.deriva_da_id is not None:
-        visti, cur = {a.voce_id}, a.deriva_da_id
-        while cur is not None:
+        tutti = genitori(db)
+        if a.voce_id is not None:  # i genitori in più che ha già (D99) restano suoi: il primo è quello che si controlla
+            tutti[a.voce_id] = [a.deriva_da_id, *(g for g in tutti.get(a.voce_id, []) if g != a.deriva_da_id)]
+        for cur in status.catena_di({**tutti, None: []}, a.deriva_da_id) or [a.deriva_da_id]:
             madre = db.get(Abilita, cur)
             if madre is None or madre.sottotipo != "skill":
                 raise AbilitaNonValida("Un ramo deriva da una skill del catalogo.")
-            if cur in visti:
+            if cur == a.voce_id:
                 raise AbilitaNonValida("Una skill non può derivare da se stessa, nemmeno passando da altri rami.")
-            visti.add(cur)
-            cur = madre.deriva_da_id
+        if a.voce_id is not None and a.deriva_da_id in altri_genitori(db, a.voce_id):
+            raise AbilitaNonValida("Quella skill è già fra i suoi genitori in più (D99): toglila da lì prima.")
     for sid in sfere_ids or []:
         if sfere.per_id(db, sid) is None:
             raise AbilitaNonValida("Una delle sfere indicate non è nel catalogo.")

@@ -114,9 +114,10 @@ def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1
     # sulla tabella non c'è posto per un nome o una meccanica
     colonne = {c.name for c in PgAbilita.__table__.columns}
     # `concessione_id` (passo 9): l'istanza esiste perché un titolo la concede come tratto; `provvisoria` (D81): è nata
-    # al primo uso di un'abilità concessa. Nessun nome, nessuna meccanica
+    # al primo uso di un'abilità concessa; `fuso_in_id` (D100): il nodo padroneggiato con cui si è fusa. Nessun nome,
+    # nessuna meccanica
     assert colonne == {"id", "pg_id", "npc_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
-                       "concessione_id", "provvisoria"}
+                       "concessione_id", "provvisoria", "fuso_in_id"}
     # la scheda la porta al Master e al proprietario; un altro PG che la riceve indica la stessa definizione
     assert scheda(client, master)["abilita"] == r["abilita"] == scheda(client, p1)["abilita"]
     altro = nodo(dai(client, master, dardo, pid=2, grado=4, pct=37.5))
@@ -268,7 +269,8 @@ def test_a_second_branch_after_a_closed_cycle_has_no_warning(client, master):
     seconda = r.json()["id"]
     imposta(client, master, seconda, grado=10)
     r = dai(client, master, due_mani)
-    assert r["avvisi"] == [] and nodo(r, r["id"])["parent_id"] == seconda
+    # D100: la seconda, a X, è un percorso del nodo: il ramo sta sotto il nodo e ricorda il percorso da cui nasce
+    assert r["avvisi"] == [] and (nodo(r, r["id"])["parent_id"], nodo(r, r["id"])["nato_da_id"]) == (radice, seconda)
 
 
 # ---------------------------------------------------------------- particolarità: invarianti
@@ -314,16 +316,18 @@ def test_a_specialization_is_born_only_when_a_cycle_closes(client, master):
     assert "è al grado 1" in particolare(client, master, seconda, "specializzazioni", BONUS, 422)["detail"]
     imposta(client, master, seconda, grado=5)
     r = particolare(client, master, seconda, "specializzazioni", BONUS)
-    a, b = nodo(r, corta), nodo(r, seconda)
-    assert [(s["ciclo"], s["grado_nascita"]) for s in a["specializzazioni"]] == [(1, 5)] and a["cicli_chiusi"] == 1
-    assert [(s["ciclo"], s["grado_nascita"]) for s in b["specializzazioni"]] == [(1, 5)] and b["cicli_chiusi"] == 1
-    assert (a["grado_abilita"], b["grado_abilita"], a["istanze"], b["istanza_n"]) == (10, 10, 2, 2)  # due istanze a X: 5 + 5
+    # D100: arrivata a X la seconda si è fusa con la prima: un nodo solo, con le due passive, ognuna sul suo percorso
+    a = nodo(r, corta)
+    assert [(s["percorso_id"], s["ciclo"], s["ciclo_nodo"], s["grado_nascita"]) for s in a["specializzazioni"]] == \
+        [(corta, 1, 1, 5), (seconda, 1, 2, 5)]
+    assert [(p["id"], p["cicli_chiusi"]) for p in a["percorsi"]] == [(corta, 1), (seconda, 1)]
+    assert (a["grado_abilita"], a["grado_nodo"], a["istanze"], a["istanza_n"]) == (10, 10, 1, 1)  # due percorsi a X: 5 + 5
     # i cicli chiusi non scendono sotto l'ultima specializzazione; tolta quella, sì
     assert "specializzazione del ciclo 1" in imposta(client, master, seconda, 422, cicli_chiusi=0)["detail"]
-    r = client.delete(f"{API}/particolarita/{b['specializzazioni'][0]['id']}", headers=master)
-    assert r.status_code == 200 and nodo(r.json(), seconda)["specializzazioni"] == []
-    assert nodo(r.json(), seconda)["cicli_chiusi"] == 1  # togliere una particolarità non riapre il ciclo da solo
-    assert nodo(imposta(client, master, seconda, cicli_chiusi=0), seconda)["cicli_chiusi"] == 0
+    r = client.delete(f"{API}/particolarita/{a['specializzazioni'][1]['id']}", headers=master)
+    assert r.status_code == 200 and [s["percorso_id"] for s in nodo(r.json(), corta)["specializzazioni"]] == [corta]
+    assert nodo(r.json(), corta)["percorsi"][1]["cicli_chiusi"] == 1  # togliere una particolarità non riapre il ciclo da solo
+    assert nodo(imposta(client, master, seconda, cicli_chiusi=0), corta)["percorsi"][1]["cicli_chiusi"] == 0
     # la specializzazione non entra nella meccanica dell'incantesimo: è una passiva a parte
     a = nodo(conosciute_r(client, master), lunga)
     assert a["mech"] == una(cat(client, master), a["abilita_id"])["mech"] and a["varianti"] == []

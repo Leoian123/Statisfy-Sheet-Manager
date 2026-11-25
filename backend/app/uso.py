@@ -15,12 +15,18 @@ D30, D59).
     (`abilita.sfera_id`, D3: mai per nome): la radice se il giocatore non sceglie. Chi non conosce la sfera lancia
     lo stesso (D30), con grado 0 in quella sfera.
   - Un **miracolo** e le abilità dei titoli non hanno un albero: il nodo è l'istanza stessa.
-  - **Che cosa decide il nodo scelto (D64, D84)**: il grado usato (quello dell'abilità del nodo, con tutte le sue
-    istanze: D62), le passive applicate e dove l'uso si registra (`registra`: solo sui nodi scelti; gli antenati non
-    ricevono storico).
-  - **Le passive applicate (D84)**: quelle del nodo scelto e di **tutti i suoi antenati**, lungo l'intera catena, con
-    ogni istanza che il personaggio ha di quelle discipline. Tacciono per quell'azione le specializzazioni degli altri
-    nodi dello stesso albero, cioè i rami fratelli e i discendenti (`esclusi`, calcolati da `_esclusi`).
+  - **Che cosa decide il nodo scelto (D64, D84)**: il grado usato (quello dell'abilità del nodo: il suo nodo
+    padroneggiato, D100), le passive applicate e dove l'uso si registra (`registra`: solo sui nodi scelti; gli
+    antenati non ricevono storico).
+  - **Le passive applicate (D84, D100)**: una passiva appartiene al suo nodo e **vale usando quel nodo o un suo
+    discendente**. Quindi valgono quelle del nodo scelto e di **tutti i suoi antenati**, lungo ogni linea (D99: una
+    sintesi eredita da entrambi i genitori, e un antenato comune conta una volta), e per un incantesimo o un miracolo
+    le sue. Un nodo padroneggiato porta le passive di tutti i percorsi fusi in lui. Tacciono per quell'azione le
+    specializzazioni di **ogni altra abilità** di chi agisce: rami fratelli, discendenti, altri alberi (`esclusi`,
+    calcolati da `_esclusi`). Vale anche per i **bonus alla scheda** legati a un nodo: `attivi` dice quali
+    definizioni sono in uso, e da lì chi prepara l'azione calcola i valori di chi agisce (`modificatori.del_portatore`).
+  - **Un percorso fuso si usa come il suo nodo (D100)**: chi indica l'id di un percorso (una schermata rimasta
+    indietro) usa il nodo. Lo storico di un nodo comprende quello dei suoi percorsi.
   - **Il grado nella sfera (D63)**: il grado del paradigma di ogni sfera va al motore (`sfere`), dove lo legge solo
     la formula che lo cita.
 - **L'overcast (D30)** si calcola qui, al lancio: il grado del paradigma di una sfera è sotto il livello di lancio
@@ -105,17 +111,31 @@ def _nodo(db: Session, r: PgAbilita, profondita: int = 0) -> dict:
             "padroneggiato": PA.padroneggiato(db, r)}
 
 
-def _nodi_albero(db: Session, radici: Iterable[PgAbilita]) -> list[dict]:
+def _nodi_albero(db: Session, p: Portatore, radici: Iterable[PgAbilita]) -> list[dict]:
     """I nodi validi come si mostrano: ogni radice e sotto i suoi rami, ognuno con il suo grado e la padronanza.
-    `radici` = le istanze del nodo richiesto (D62: possono essere più d'una); i rami sono i suoi discendenti (D64)."""
+    `radici` = le voci del nodo richiesto (D62, D100: il nodo padroneggiato e le istanze in apprendimento); i rami
+    sono i suoi discendenti (D64), nati da qualunque percorso del nodo.
+    **Più genitori (D99)**: vale anche una voce la cui definizione discende dal nodo richiesto per un genitore che
+    non è quello sotto cui sta nell'albero (una sintesi sta sotto il primo genitore e vale anche dove è richiesto
+    l'altro). Ogni voce compare una volta sola."""
     out: list[dict] = []
+    visti: set[int] = set()
+    radici = list(radici)
 
     def scendi(r: PgAbilita, profondita: int) -> None:
+        if r.id in visti:
+            return
+        visti.add(r.id)
         out.append(_nodo(db, r, profondita))
-        for f in PA._figli(db, r):
+        for f in PA.figli_del_nodo(db, r):
             scendi(f, profondita + 1)
     for radice in radici:
         scendi(radice, 0)
+    if radici and AB.con_piu_genitori(db):
+        sotto = AB.discendenti(db, radici[0].abilita_id)
+        for x in PA._righe(db, p):
+            if x.fuso_in_id is None and x.abilita_id in sotto:
+                scendi(x, 1)
     return out
 
 
@@ -135,41 +155,45 @@ def alberi(db: Session, p: Portatore, r: PgAbilita) -> list[dict]:
         tipi = ST.tipi_danno(db)
         for riga in a.sfere:
             conoscenza = AB.conoscenza_della_sfera(db, riga.sfera_id)
-            radici = PA.istanze_di(db, p, conoscenza.voce_id) if conoscenza is not None else []
+            radici = PA.voci(db, p, conoscenza.voce_id) if conoscenza is not None else []
             radice = radici[-1] if radici else None
             out.append({"sfera_id": riga.sfera_id, "sfera": TD.nome(tipi, TD.rif_voce(riga.sfera_id)),
                         "radice_id": radice.id if radice else None,
-                        "nodi": _nodi_albero(db, radici),
+                        "nodi": _nodi_albero(db, p, radici),
                         "predefinito": [radice.id] if radice else [],
                         "complessivo": PA.grado_complessivo(db, radice) if radice else 0})
         return out
     if a.sottotipo == "skill":
         radice = PA.radice_di(db, r)
-        return [{"sfera_id": None, "sfera": None, "radice_id": radice.id, "nodi": _nodi_albero(db, PA.gruppo(db, r)),
+        r = PA.nodo_di(db, r)
+        return [{"sfera_id": None, "sfera": None, "radice_id": radice.id,
+                 "nodi": _nodi_albero(db, p, [g for g in PA.gruppo(db, r) if g.fuso_in_id is None]),
                  "predefinito": [r.id], "complessivo": PA.grado_complessivo(db, radice)}]
     return [{"sfera_id": None, "sfera": None, "radice_id": r.id, "nodi": [_nodo(db, r)], "predefinito": [r.id],
              "complessivo": PA.grado_abilita(db, r)}]
 
 
-def _esclusi(db: Session, p: Portatore, scelte: Iterable[int]) -> list[int]:
-    """**Le passive che tacciono (D84)**: gli id delle istanze del portatore che stanno nello stesso albero delle
-    abilità `scelte` (id delle definizioni dei nodi scelti in un albero) senza essere né una di loro né un loro
-    antenato: i rami fratelli e i discendenti. Si ragiona sulle definizioni: del nodo scelto e di ogni disciplina da
-    cui deriva valgono **tutte** le istanze che il personaggio ha. La catena dei genitori è quella di `abilita.catena`
-    (D64: la stessa funzione degli status derivati)."""
-    scelte = list(dict.fromkeys(scelte))
-    if not scelte:
-        return []
-    catene: dict[int, list[int]] = {}
+def _attivi(db: Session, scelte: Iterable[int]) -> list[int]:
+    """**Le definizioni in uso** (D84, D100): le abilità `scelte` (id delle definizioni: i nodi del paradigma e, se
+    non è una skill, l'abilità usata) con **tutti i loro antenati**, ognuno una volta sola anche se ci si arriva da
+    due genitori (D99). La catena dei genitori è quella di `abilita.catena` (D64)."""
+    madri = AB.genitori(db)
+    out: list[int] = []
+    for sid in dict.fromkeys(scelte):
+        out += [a for a in ST.catena_di(madri, sid) if a not in out]
+    return out
 
-    def catena(aid: int) -> list[int]:
-        if aid not in catene:
-            catene[aid] = AB.catena(db, aid)
-        return catene[aid]
-    valgono = {a for s in scelte for a in catena(s)}
-    radici = {catena(s)[-1] for s in scelte}
-    return [x.id for x in PA._righe(db, p)
-            if x.abilita_id not in valgono and catena(x.abilita_id)[-1] in radici]
+
+def _esclusi(db: Session, p: Portatore, attivi: Iterable[int]) -> list[int]:
+    """**Le passive che tacciono (D84, D100)**: gli id dei nodi del portatore che hanno delle specializzazioni e la
+    cui abilità non è fra quelle in uso (`attivi`, da `_attivi`). Una passiva vale usando il suo nodo o un suo
+    discendente: tacciono i rami fratelli, i discendenti e ogni altro albero. Si ragiona sulle definizioni: del nodo
+    scelto e di ogni disciplina da cui deriva valgono le passive di tutti i percorsi (`pg_abilita.nodi_con_passive`
+    le riporta al nodo). Senza nulla in uso non tace nulla: non c'è un'azione."""
+    attivi = set(attivi)
+    if not attivi:
+        return []
+    return sorted(nid for nid, aid in PA.nodi_con_passive(db, p).items() if aid not in attivi)
 
 
 def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | None = None) -> dict:
@@ -183,25 +207,30 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     Ritorna {nodi[id…] (tutti, da registrare), alberi[{sfera_id, sfera, nodi[id…], nomi[…], grado}],
     grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio, overcast, note[righe per il registro],
     sfere {id della sfera: grado del suo paradigma} (D63: lo legge solo la formula che lo cita),
-    esclusi[id…] (D84: i nodi dell'albero che non sono né scelti né antenati di uno scelto, cioè rami fratelli e
-    discendenti: le loro passive tacciono per questa azione. Le passive del nodo scelto e di tutti i suoi antenati
-    valgono)}.
+    attivi[id di definizione…] (D100: le abilità in uso con tutti i loro antenati: sotto quei nodi valgono le
+    passive e i bonus alla scheda),
+    esclusi[id…] (D84, D100: i nodi di chi agisce con delle specializzazioni che non sono né scelti né antenati di
+    uno scelto: rami fratelli, discendenti, altri alberi. Le loro passive tacciono per questa azione. Le passive
+    del nodo scelto e di tutti i suoi antenati valgono)}.
+    Un percorso fuso in un nodo (D100) vale come il suo nodo: `r` e i nodi scelti si leggono così.
     **Il grado usato**: per una skill, quello del paradigma del suo albero; per un incantesimo, un miracolo o
     un'abilità di un titolo, quello dell'abilità (`grado_abilita`, D62: due «Dardo Arcano» a X valgono 20): il
     paradigma delle sfere serve all'overcast (SCHEMA §7) e alle formule che lo citano (D63).
     **L'efficacia** è quella della definizione, se la indica; altrimenti il grado usato.
     Non concede e non vieta nulla in base al grado (D10): rifiuta solo un paradigma scritto male."""
+    r = PA.nodo_di(db, r)
     a = AB.per_id(db, r.abilita_id)
     trees = alberi(db, p, r)
     scelti = list(dict.fromkeys(nodi or []))
     if len(scelti) > MAX_NODI or any(isinstance(n, bool) or not isinstance(n, int) for n in scelti):
         raise UsoNonValido("Paradigma: indica i nodi con il loro id.")
+    scelti = list(dict.fromkeys(_nodo_id(db, n) for n in scelti))
     dove = {n["id"]: i for i, t in enumerate(trees) for n in t["nodi"]}
     fuori = [n for n in scelti if n not in dove]
     if fuori:
         raise UsoNonValido(f"Paradigma: il nodo scelto non vale per «{a.voce.nome}». Valgono l'abilità richiesta e le "
                            "sue specializzazioni, non la disciplina da cui deriva (D64).")
-    out_alberi, tutti, note, esclusi = [], [], [], []
+    out_alberi, tutti, note, usate = [], [], [], []
     for i, t in enumerate(trees):
         miei = [n for n in scelti if dove[n] == i] or list(t["predefinito"])
         per_id = {n["id"]: n for n in t["nodi"]}
@@ -218,7 +247,7 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
         out_alberi.append({"sfera_id": t["sfera_id"], "sfera": t["sfera"], "nodi": miei,
                            "nomi": [d["nome"] for d in abilita.values()], "grado": grado})
         tutti += miei
-        esclusi += _esclusi(db, p, abilita)
+        usate += list(abilita)
     if a.sottotipo == "skill":
         grado = out_alberi[0]["grado"]
         if out_alberi[0]["nodi"] != [r.id]:
@@ -226,6 +255,8 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     else:
         grado = PA.grado_abilita(db, r)
     livello = a.livello_lancio if a.sottotipo == "incantesimo" else None
+    # D100: ciò che è in uso. I nodi scelti; un incantesimo, un miracolo o un'attiva sono anche il proprio nodo
+    attivi = _attivi(db, usate if a.sottotipo == "skill" and usate else [*usate, r.abilita_id])
     overcast = False
     for t in out_alberi:
         if t["sfera_id"] is None:
@@ -239,7 +270,13 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
             "efficacia": a.efficacia or grado, "livello_lancio": livello, "overcast": overcast, "note": note,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
-            "esclusi": list(dict.fromkeys(n for n in esclusi if n not in tutti))}
+            "attivi": attivi, "esclusi": [n for n in _esclusi(db, p, attivi) if n not in tutti]}
+
+
+def _nodo_id(db: Session, istanza_id: int) -> int:
+    """L'id della voce dell'albero indicata da quell'id di istanza: un percorso fuso vale come il suo nodo (D100)."""
+    x = PA.istanza(db, istanza_id)
+    return PA.nodo_di(db, x).id if x is not None else istanza_id
 
 
 def per_anteprima(par: Mapping) -> dict:
@@ -266,7 +303,7 @@ def gradi_sfere(db: Session, p: Portatore) -> dict[str, dict]:
     tipi = ST.tipi_danno(db)
     out = {}
     for r in righe:  # in ordine di id: l'istanza più recente di ogni conoscenza è l'ultima che passa
-        if r.parent_id is not None:
+        if r.parent_id is not None or r.fuso_in_id is not None:  # D100: un percorso fuso non è una voce a sé
             continue
         a = AB.per_id(db, r.abilita_id)
         if a.sfera_id is None:
@@ -386,7 +423,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                 continue
             salvata = MECH.dump(m)
             out.append({**base, "id": f"{PREFISSO_SPEC}{s['id']}", "particolarita_id": s["id"],
-                        "nome": f"{nome}: specializzazione del ciclo {s['ciclo']}", "mech": salvata,
+                        "nome": f"{nome}: specializzazione del ciclo {s['ciclo_nodo']}", "mech": salvata,
                         "descrizione": (s["mech_testo"] or "")[:300], "citate": _citate(salvata, tab)})
     return out
 
@@ -417,7 +454,7 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
     **Un'abilità concessa (D81)**: l'uso si registra sull'istanza personale del personaggio, non sul livello concesso.
     Se non c'è ancora nasce adesso, allo 0%: è il primo uso. Vale per l'istanza usata e per ogni nodo del paradigma.
     L'uso conta e basta (D66): percentuale e grado li alza il Master."""
-    r = PA.personale_di(db, r, crea=True)
+    r = PA.personale_di(db, PA.nodo_di(db, r), crea=True)
     nodi = list(dict.fromkeys(_personale(db, n) for n in par["nodi"]))
     u = UsoAbilita(istanza_id=r.id, scontro_id=scontro_id, turno=turno, bersagli=[dict(b) for b in bersagli][:40],
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
@@ -444,7 +481,7 @@ def _personale(db: Session, istanza_id: int) -> int:
     """L'id dell'istanza su cui si registra l'uso di quel nodo: lei stessa, o la sua istanza personale se è un
     livello concesso (D81; nasce se manca)."""
     n = db.get(PgAbilita, istanza_id)
-    return PA.personale_di(db, n, crea=True).id if n is not None else istanza_id
+    return PA.personale_di(db, PA.nodo_di(db, n), crea=True).id if n is not None else istanza_id
 
 
 def _contate(db: Session, r: PgAbilita, nodi: Iterable[int]) -> list[PgAbilita]:
@@ -522,16 +559,20 @@ def storico(db: Session, r: PgAbilita, limite: int = 50) -> list[dict]:
     specializzazione (D2), di quella sola istanza (D62). Sono gli usi eseguiti con lei come nodo del paradigma (anche
     di un'altra abilità: l'incantesimo lanciato con questa conoscenza di sfera, D64) e, se non è una skill, i suoi.
     Di ognuno i nodi del paradigma, con il nome letto adesso dal catalogo.
-    Per un livello concesso (D81) è lo storico della sua istanza personale: vuoto finché non è mai stata usata."""
+    Per un livello concesso (D81) è lo storico della sua istanza personale: vuoto finché non è mai stata usata.
+    **Per un nodo padroneggiato (D100) è lo storico di tutti i suoi percorsi**: quello dei percorsi fusi si
+    conserva, sulle loro righe. Chi indica un percorso fuso legge il suo solo storico (il materiale per la sua
+    passiva)."""
     r = PA.personale_di(db, r)
     if r is None:
         return []
-    come_nodo = select(UsoNodo.uso_id).where(UsoNodo.istanza_id == r.id)
-    candidati = list(db.scalars(select(UsoAbilita).where((UsoAbilita.istanza_id == r.id) | UsoAbilita.id.in_(come_nodo))
+    ids = {g.id for g in PA.percorsi(db, r)} if r.fuso_in_id is None else {r.id}
+    come_nodo = select(UsoNodo.uso_id).where(UsoNodo.istanza_id.in_(ids))
+    candidati = list(db.scalars(select(UsoAbilita).where(UsoAbilita.istanza_id.in_(ids) | UsoAbilita.id.in_(come_nodo))
                                 .order_by(UsoAbilita.id.desc()).limit(1000)))
     righe = []
     for u in candidati:
-        if u.istanza_id == r.id and r.id not in {x.id for x in _contate(db, r, list(db.scalars(
+        if u.istanza_id in ids and not ids & {x.id for x in _contate(db, db.get(PgAbilita, u.istanza_id), list(db.scalars(
                 select(UsoNodo.istanza_id).where(UsoNodo.uso_id == u.id))))}:
             continue  # una skill eseguita con un'altra sua specializzazione: l'uso è di quella
         righe.append(u)

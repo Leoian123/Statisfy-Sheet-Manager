@@ -17,9 +17,22 @@ export function romano(n: number): string {
 
 const pct = (p: number) => p.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
 
-/** «Grado IV · 37,5%», con i cicli chiusi quando ce ne sono. */
+/** D100: il grado di un nodo è la somma dei gradi dei suoi percorsi (X + X = XX); per ogni altra voce è il suo. */
+export const gradoNodo = (a: AbilitaConosciuta): number => a.grado_nodo ?? a.grado;
+/** D100: i cicli chiusi di un nodo sono quelli di tutti i suoi percorsi. */
+export const cicliNodo = (a: AbilitaConosciuta): number =>
+  a.percorsi && a.percorsi.length > 1 ? a.percorsi.reduce((s, p) => s + p.cicli_chiusi, 0) : a.cicli_chiusi;
+/** D100: quanti percorsi si sono fusi nel nodo (1 = nessuna fusione). */
+export const quantiPercorsi = (a: AbilitaConosciuta): number => a.percorsi?.length ?? 1;
+/** D100: l'istanza su cui nasce la specializzazione (il percorso a X che deve ancora chiudere il suo ciclo). */
+export const idPerChiudere = (a: AbilitaConosciuta): number => a.chiudi_id ?? a.id;
+/** D100: l'istanza che propone l'evoluzione (il percorso che ha ancora un ramo da aprire). */
+export const idPerEvolvere = (a: AbilitaConosciuta): number => a.evolve_id ?? a.id;
+
+/** «Grado IV · 37,5%», con i cicli chiusi quando ce ne sono. Un nodo fuso mostra il suo grado: «Grado XX». */
 export function progresso(a: AbilitaConosciuta): string {
-  return `Grado ${romano(a.grado)} · ${pct(a.pct)}%${a.cicli_chiusi ? ` · ${a.cicli_chiusi} ${a.cicli_chiusi === 1 ? "ciclo chiuso" : "cicli chiusi"}` : ""}`;
+  const cicli = cicliNodo(a);
+  return `Grado ${romano(gradoNodo(a))} · ${pct(a.pct)}%${cicli ? ` · ${cicli} ${cicli === 1 ? "ciclo chiuso" : "cicli chiusi"}` : ""}`;
 }
 
 /** Il nome di un'istanza quando il personaggio ne ha più d'una della stessa abilità (D62): «Spada (2ª)». Accanto al
@@ -48,8 +61,9 @@ export function testoConcesso(a: AbilitaConosciuta): string {
   return `Livello concesso ${romano(a.grado)} · ${suo}`;
 }
 
-/** D62: il grado dell'abilità con più istanze: la somma di quelle a X; se nessuna è a X, la più alta. È la stessa
- *  regola del server (app/pg_abilita.py), qui solo per i testi e per i test. */
+/** D100: il grado dell'abilità: quello del nodo padroneggiato, cioè la somma delle istanze a X che si sono fuse in
+ *  lui; se nessuna è a X, la più alta. È la stessa regola del server (app/pg_abilita.py), qui solo per i testi e per
+ *  i test. */
 export function gradoAbilita(istanze: { grado: number; x: number }[]): number {
   const aX = istanze.filter((i) => i.grado >= i.x);
   return aX.length ? aX.reduce((s, i) => s + i.grado, 0) : Math.max(0, ...istanze.map((i) => i.grado));
@@ -67,7 +81,8 @@ export function sottoRiga(a: AbilitaConosciuta): string {
  *  il grado complessivo dell'albero. Sono informazioni: non concedono e non vietano nulla. */
 export function lettureGrado(a: AbilitaConosciuta): string {
   const parti: string[] = [];
-  if (a.istanze > 1) parti.push(`${a.istanze} istanze di questa abilità: all'uso vale grado ${a.grado_abilita} (la somma di quelle al grado ${romano(a.x)}, altrimenti la più alta)`);
+  if (quantiPercorsi(a) > 1) parti.push(`nodo padroneggiato: ${quantiPercorsi(a)} percorsi al grado ${romano(a.x)} fusi in uno, con le passive e i rami di ognuno`);
+  if (a.istanze > 1) parti.push(`${a.istanze} istanze di questa abilità: all'uso vale grado ${a.grado_abilita} (il nodo padroneggiato, altrimenti la più alta)`);
   if (a.livello_concesso != null && !eConcessa(a)) parti.push(`una fonte la concede al grado ${romano(a.livello_concesso)}: finché la concessione vale si usa al grado ${romano(a.grado_abilita)}`);
   if (a.provvisoria) parti.push("nata dal prestito dell'abilità concessa: con un qualsiasi progresso dato dal Master resta al personaggio anche quando la concessione finisce");
   const agito = testoAgito(a);
@@ -82,7 +97,7 @@ export function lettureGrado(a: AbilitaConosciuta): string {
  *  personaggio agisce; la barra personale esiste e avanza, ma non si vede. */
 export function rigaGrado(a: AbilitaConosciuta): string {
   if (a.barra_nascosta) return `agisce al ${romano(a.grado_abilita)}`;
-  return `${romano(a.grado)} · ${Math.round(a.pct)}%${a.cicli_chiusi ? ` · ⟳${a.cicli_chiusi}` : ""}`;
+  return `${romano(gradoNodo(a))} · ${Math.round(a.pct)}%${cicliNodo(a) ? ` · ⟳${cicliNodo(a)}` : ""}`;
 }
 
 /** D89, in una riga: perché il personaggio agisce a un grado che non è il suo, e che cosa succede al progresso.
@@ -132,7 +147,9 @@ export function testoPotenza(a: AbilitaConosciuta): string {
 
 /** Ciò che una particolarità fa, in una riga: la meccanica e, per una specializzazione, i modificatori. */
 export function testoParticolarita(p: Particolarita): string {
-  return [p.mech_testo, testoModificatori(p.modificatori)].filter(Boolean).join(" · ");
+  // D100: un bonus alla scheda legato al nodo vale solo usando quel nodo o un suo ramo
+  const legati = (p.modificatori ?? []).some((m) => m.sotto_il_nodo);
+  return [p.mech_testo, testoModificatori(p.modificatori) + (legati ? " (vale usando questo nodo o un suo ramo)" : "")].filter(Boolean).join(" · ");
 }
 
 /** Il ciclo si può chiudere: l'abilità è al grado X (o oltre). È il momento della specializzazione. */

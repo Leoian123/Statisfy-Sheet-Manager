@@ -36,8 +36,10 @@ combattente ha di quell'abilità. Il nome serve solo al registro. Ciò che non �
 chiave il suo nome dentro lo scontro: `kid`. Dentro una meccanica del catalogo ogni entità è un riferimento
 (`voce:<id>`): il motore non confronta mai nomi di abilità del catalogo, e nel registro scrive i nomi (`nome_status`,
 `nome_risorsa`, `nome_citata`). Il grado con cui un'abilità viene usata (paradigma, D10) arriva con l'azione, in
-`uso`: {grado, efficacia, note[], sfere{id della sfera: grado} (D63), esclusi[id di istanza] (D64, D84: i nodi
-dell'albero che non sono né quelli scelti né loro antenati)}, e resta con
+`uso`: {grado, efficacia, note[], sfere{id della sfera: grado} (D63), esclusi[id di istanza] (D84, D100: i nodi
+di chi agisce che non sono né quelli scelti né loro antenati: le loro passive tacciono), valori {stat, calcolo,
+tetti} (D100: le statistiche di combattimento di chi agisce **con i bonus dei nodi in uso**; manca se nessun bonus
+è legato a quei nodi)}, e resta con
 ciò che dura (finestra di reazione, canalizzazione, mantenuto). `antenati` = le definizioni da cui l'abilità deriva
 (D64: una specializzazione è anche la disciplina madre, per chi la cita). Le ricariche: `cooldown{chiave: turni}` per
 quelle in turni e `ricarica_lunga{chiave: secondi}` per quelle in tempo di gioco (D73), che a fine turno perdono i
@@ -134,6 +136,13 @@ class Ctx:
         self.abilita: dict | None = None
         # D64: {id del combattente: istanze le cui specializzazioni tacciono per l'azione in corso}
         self.esclusi: dict[str, set] = {}
+        # D100: {id del combattente: {stat, calcolo, tetti}} = le sue statistiche di combattimento per l'azione in
+        # corso, con i bonus dei nodi che sta usando (li prepara chi prepara l'azione: `uso.valori`)
+        self.valori: dict[str, dict] = {}
+
+    def valori_di(self, c: dict) -> dict | None:
+        """Le statistiche di combattimento di `c` per l'azione in corso (D100); None = quelle di sempre."""
+        return self.valori.get(c.get("id"))
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
@@ -287,7 +296,7 @@ def modificatori_vivi(s: dict | None, c: dict) -> list[dict]:
     return out
 
 
-def stat(c: dict, key: str, s: dict | None = None) -> float:
+def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None) -> float:
     """Una statistica di combattimento del combattente (precisione, evasione, difesa…), dalla **funzione unica** di
     calcolo (app/calcolo.py; D17, D25). `c["stat"][key]` è il valore com'è sulla scheda, senza ciò che gli status
     fanno a quel valore; qui si aggiungono i modificatori vivi (`modificatori_vivi`). Se la scheda aveva già dei
@@ -296,19 +305,23 @@ def stat(c: dict, key: str, s: dict | None = None) -> float:
     `s` = lo stato dello scontro (porta il catalogo degli status); senza, valgono solo gli status «Modifica».
     **Il tetto** (D69: critico e blocco) è l'ultimo passo anche qui: `c["tetti"][key]` è quello che vale per il
     combattente, calcolato dalla scheda; ciò che uno status aggiunge dal vivo non lo supera. Un combattente senza
-    scheda (un PNG, una creatura) non ne porta: per lui nulla cambia."""
+    scheda (un PNG, una creatura) non ne porta: per lui nulla cambia.
+    `valori` (D100) = {stat, calcolo, tetti} di chi agisce **per l'azione in corso**: gli stessi tre dati, calcolati
+    con i bonus dei nodi che sta usando (`Ctx.valori_di`). Senza, valgono quelli del combattente, dove i bonus legati
+    a un nodo tacciono."""
     if key == "evasione" and has(c, "immobilizzato"):
         return 0.0
+    da = valori if valori and key in (valori.get("stat") or {}) else c
     vivi = calcolo.per_derivata(modificatori_vivi(s, c), key)
-    fermo = num((c.get("stat") or {}).get(key))
+    fermo = num((da.get("stat") or {}).get(key))
     if not vivi:
         return fermo
-    fissi = (c.get("calcolo") or {}).get(key)
+    fissi = (da.get("calcolo") or {}).get(key)
     if fissi:
         v = calcolo.calcola(fissi.get("base"), [*(fissi.get("mods") or []), *vivi])["valore"]
     else:
         v = calcolo.calcola(fermo, vivi)["valore"]
-    tetto = (c.get("tetti") or {}).get(key)
+    tetto = (da.get("tetti") or {}).get(key)
     return min(v, num(tetto)) if tetto is not None else v
 
 
@@ -437,7 +450,9 @@ def con_uso(ab: dict | None, uso: dict | None) -> dict | None:
 
 
 def uso_di(ab: dict) -> dict | None:
-    """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro)."""
+    """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro). I valori di chi
+    agisce calcolati per l'azione (`valori`, D100) non restano: nei turni dopo un effetto mantenuto legge quelli del
+    combattente."""
     u = ab.get("_uso")
     return {k: u[k] for k in ("grado", "efficacia", "sfere", "esclusi") if u.get(k) is not None} if u else None
 
@@ -466,6 +481,16 @@ def tace(ctx: "Ctx", owner: dict, ab: dict) -> bool:
     (`uso.paradigma`, `esclusi`)."""
     fuori = ctx.esclusi.get(owner.get("id")) if ctx is not None else None
     return bool(fuori) and ab.get("particolarita_id") is not None and ab.get("istanza_id") in fuori
+
+
+def finestra_pubblica(w: dict) -> dict:
+    """Una finestra in attesa come la riceve un client: senza i valori di chi agisce calcolati per l'azione (D100,
+    `uso.valori`). Servono solo al motore per riprendere l'azione, e portano i modificatori con i loro nomi, che per
+    uno status nascosto legge solo il Master (D53): come `calcolo` sul combattente, non escono."""
+    uso = w.get("uso")
+    if isinstance(uso, dict) and "valori" in uso:
+        return {**w, "uso": {k: v for k, v in uso.items() if k != "valori"}}
+    return w
 
 
 ORIGINE_IGNOTA = {"istanza": None, "voce": None}
@@ -675,15 +700,15 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     v = ctx.value(key, label, lo, hi)
     mult = 1.0
     if b == "incantesimo":
-        mult = num(stat(src, "moltMag", ctx.s)) or 1
+        mult = num(stat(src, "moltMag", ctx.s, ctx.valori_di(src))) or 1
     elif b == "arma":
-        mult = num(stat(src, "moltFis", ctx.s)) or 1
+        mult = num(stat(src, "moltFis", ctx.s, ctx.valori_di(src))) or 1
     elif f.molt == "efficacia":
         mult = eff_lv
     elif f.molt == GRADO_SFERA:  # D63: il grado del paradigma scelto per quella sfera; chi non l'ha studiata, 0
         mult = grado_sfera(ab, f.sfera)
     elif f.molt != "nessuno":
-        mult = num(stat(src, f.molt, ctx.s)) or 1
+        mult = num(stat(src, f.molt, ctx.s, ctx.valori_di(src))) or 1
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
     out = v * mult * (1 + sc / 100)
     ctx.step(f"{label}: {fmt(v)}" + (f" × {mult:.2f}".replace(".", ",") if mult != 1 else "")
@@ -758,7 +783,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if bonus:
         dmg *= 1 + bonus / 100
         ctx.step(f"Danno {'+' if bonus > 0 else ''}{fmt(bonus)}% (effetti di {src['nome']})")
-    if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})", stat(src, "critico", ctx.s) + crit_bonus, want=False):
+    if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})", stat(src, "critico", ctx.s, ctx.valori_di(src)) + crit_bonus, want=False):
         dmg *= 2
         ctx.step("Critico ×2")
         ctx.log(f"Critico di {src['nome']}!", "colpo")
@@ -1148,7 +1173,7 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                 continue
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
-                    soglia = max(5.0, min(95.0, stat(src, "precisione", ctx.s) - stat(tgt, "evasione", ctx.s)))
+                    soglia = max(5.0, min(95.0, stat(src, "precisione", ctx.s, ctx.valori_di(src)) - stat(tgt, "evasione", ctx.s)))
                     ok = ctx.check(f"colpo:{tgt['id']}", f"Colpire {tgt['nome']} (≤ {fmt(soglia)})", soglia)
                     ctx.hit[tgt["id"]] = ok
                     if not ok:
@@ -1579,6 +1604,11 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     hidden = list(statuses(actor, "si_rompe_agisce"))
     # D64: le passive dei nodi validi non scelti come paradigma tacciono per tutta questa azione
     ctx.esclusi[actor["id"]] = set((ab.get("_uso") or {}).get("esclusi") or [])
+    # D100: i bonus alla scheda dei nodi in uso valgono per questa azione, e solo per chi agisce
+    if (ab.get("_uso") or {}).get("valori"):
+        ctx.valori[actor["id"]] = dict(ab["_uso"]["valori"])
+    else:
+        ctx.valori.pop(actor["id"], None)
     bonus_lv = 0
     my_tags = {_tag(t) for t in m.etichette}
     for other in actor.get("abilita") or []:
@@ -2068,6 +2098,8 @@ def public(state: dict, master: bool = False) -> dict:
     tipi = tipi_danno(s)
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)
+    if s.get("in_attesa"):
+        s["in_attesa"] = [finestra_pubblica(w) for w in s["in_attesa"]]
     s["registro"] = per_chi(s.get("registro") or [], master)
     for c in s["combattenti"].values():
         c.pop("calcolo", None)  # la base e i modificatori che la scheda ha già contato: servono solo a `stat`

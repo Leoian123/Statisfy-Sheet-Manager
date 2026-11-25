@@ -1736,9 +1736,9 @@ Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
 1109. **Il ramo nasce sotto l'istanza che chiude il ciclo.** L'evoluzione la indica (`madre_id`). Quando il Master dà un ramo a mano e la madre ha più istanze: la più vecchia che ha ancora un ramo da aprire, altrimenti l'ultima.
 1110. **Le istanze della stessa abilità** sono quelle dello stesso portatore con la stessa definizione, qualunque madre abbiano.
 1111. **Padroneggiata = almeno un'istanza a X.** È la condizione per combinare nodi. `grado_nodo` resta il grado di una sola istanza: lo usa `specializza`.
-1112. **Il grado complessivo** è il grado dell'abilità di base più il grado di ogni ramo, ognuno contato come abilità con le sue istanze.
-1113. **Nel motore ogni istanza è una voce distinta**, con il suo id per ricariche e storico. Il nome dice quale: «Dardo Arcano (2ª istanza)». Il grado è quello dell'abilità. *Corretta dalla scelta 1507 (D86): la ricarica è dell'abilità.*
-1114. **Tutte le passive restano attive.** Sulla potenza di un miracolo valgono le specializzazioni di tutte le sue istanze.
+1112. **Il grado complessivo** è il grado dell'abilità di base più il grado di ogni ramo, ognuno contato come abilità con le sue istanze. *Precisata dalla scelta 1730 (D99): per definizione, ognuna una volta.*
+1113. **Nel motore ogni istanza è una voce distinta**, con il suo id per ricariche e storico. Il nome dice quale: «Dardo Arcano (2ª istanza)». Il grado è quello dell'abilità. *Corretta dalla scelta 1507 (D86): la ricarica è dell'abilità; e dalla 1705 (D100): le istanze a X sono un nodo solo.*
+1114. **Tutte le passive restano attive.** Sulla potenza di un miracolo valgono le specializzazioni di tutte le sue istanze. *Con D100 sono le passive dei percorsi del nodo.*
 1115. **Nodo predefinito di un incantesimo quando la conoscenza ha più istanze**: la più recente. È quella che raccoglie lo storico per la passiva che deve ancora nascere.
 1116. **Due istanze della stessa abilità scelte insieme non sono una combinazione**: il grado si conta una volta. Lo stesso per i nodi allegati a un tiro.
 
@@ -1746,7 +1746,7 @@ Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
 
 1117. **I nodi validi di una skill sono lei e i suoi discendenti.** Prima era tutto l'albero. `abilita.catena` risale i genitori con `status.catena_di`, la funzione degli status derivati.
 1118. **Le passive applicate**: l'azione porta l'elenco dei nodi validi non scelti (`esclusi`). Le loro specializzazioni tacciono per quell'azione: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. *Sostituita dalle scelte 1500–1502 (D84): valgono anche le passive degli antenati.*
-1119. **Restano sempre attive**: la specializzazione dell'incantesimo lanciato, e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione.
+1119. **Restano sempre attive**: la specializzazione dell'incantesimo lanciato, e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. *Corretta dalle scelte 1718–1722 (D100): un bonus alla scheda vale sotto il suo nodo.*
 1120. **Dove l'uso si registra**: contano un uso i nodi scelti. Un incantesimo o un miracolo conta anche sé stesso. Una skill eseguita con una sua specializzazione conta sulla specializzazione e non su di sé. `uso_abilita.istanza_id` resta l'abilità usata; lo storico di un'istanza elenca gli usi registrati su di lei.
 1121. **Chi cita un'abilità trova i suoi discendenti**: ogni abilità porta nel motore le definizioni da cui deriva (`antenati`). Vale per «dopo un'abilità», combo e fusione.
 
@@ -1869,10 +1869,10 @@ Riassunto in [D84_D86.md](D84_D86.md). Revisione `0025`.
 
 **Le passive degli antenati (D84)**
 
-1500. **Tacciono i nodi dello stesso albero che non sono né scelti né antenati di uno scelto**: rami fratelli e discendenti. Sostituisce la scelta 1118 («tacciono i nodi validi non scelti»). L'azione porta ancora l'elenco (`esclusi`); lo calcola `uso._esclusi`.
-1501. **Si ragiona per definizione, non per istanza.** Del nodo scelto e di ogni disciplina da cui deriva valgono tutte le istanze che il personaggio ha: più istanze a X, il livello concesso e l'istanza personale (D81). La catena è `abilita.catena`, la stessa di D64.
+1500. **Tacciono i nodi dello stesso albero che non sono né scelti né antenati di uno scelto**: rami fratelli e discendenti. Sostituisce la scelta 1118 («tacciono i nodi validi non scelti»). L'azione porta ancora l'elenco (`esclusi`); lo calcola `uso._esclusi`. *Estesa dalla scelta 1716 (D100): tacciono anche gli altri alberi.*
+1501. **Si ragiona per definizione, non per istanza.** Del nodo scelto e di ogni disciplina da cui deriva valgono tutte le istanze che il personaggio ha: più istanze a X, il livello concesso e l'istanza personale (D81). La catena è `abilita.catena`, la stessa di D64. *Con D100 le istanze a X sono un nodo solo, con le passive di tutti i suoi percorsi.*
 1502. **L'albero è quello intero della radice, non solo i nodi validi.** Eseguendo «Spada: Iaido» tace «Spada: Kendo». Prima non taceva: non era fra i nodi validi di Iaido, e la 1118 guardava solo quelli.
-1503. **Che cosa tace non cambia**: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. **Resta la scelta 1119**: sono sempre attive la specializzazione dell'incantesimo lanciato e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. Fra queste ultime i conflitti li risolve la funzione unica (D17). Vedi DOMANDE_IN_SOSPESO.
+1503. **Che cosa tace non cambia**: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. **Resta la scelta 1119**: sono sempre attive la specializzazione dell'incantesimo lanciato e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. Fra queste ultime i conflitti li risolve la funzione unica (D17). Vedi DOMANDE_IN_SOSPESO. *Corretta dalle scelte 1718–1722 (D100).*
 1504. **Resta la scelta 1120**: l'uso conta sui nodi scelti e, se non è una skill, sull'abilità usata. Gli antenati non ricevono né il conto né lo storico.
 1505. **Nodi combinati**: valgono le passive di ognuno e dei loro antenati; il grado è la somma, come prima.
 
@@ -1920,6 +1920,51 @@ Riassunto in [D83.md](D83.md). Revisione `0026_flag_classi.py`.
 1611. **`classi.SEED`** ha `scelta_creazione` e `concede_incantatore` al posto di `flags`. Un test prova che le revisioni 0020 e 0026 insieme scrivono gli stessi valori, e che un database nato dalle revisioni ha lo stesso catalogo di uno nato dal seed.
 1612. **La passiva «Incantatore» compare fra le abilità del catalogo** in ogni database, anche in quelli di test. Nessun PG di esempio è «Mago», quindi nessuno la possiede in partenza.
 1613. **La revisione è la 0026 e per ora segue la 0023.** Le 0024 e 0025 nascono in parallelo: la catena va ricucita. La 0026 inserisce righe in `abilita` e `pg_abilita` indicando solo le colonne che conosce.
+
+### D99 (schema) e D100: più genitori, fusione dei nodi, passive sotto il loro nodo (1700–1731)
+
+Riassunto in [D99_D100.md](D99_D100.md). Revisione `0027_fusione_nodi.py`.
+
+**Il nodo padroneggiato e i suoi percorsi (D100)**
+
+1700. **Una colonna sola: `pg_abilita.fuso_in_id`.** L'istanza che arriva a X resta una riga e indica il nodo con cui si è fusa: è un **percorso** del nodo. Così lo storico d'uso (`uso_abilita`, `uso_nodo`, `roll_nodo`) continua a indicare una riga vera, la passiva resta sulla riga del ciclo da cui è nata, e tornando indietro non si perde nulla. Scartata l'alternativa di unire le righe e ripuntare storico e particolarità: avrebbe chiesto una colonna di provenienza su quattro tabelle e una revisione che non si può disfare.
+1701. **Il nodo è la prima istanza arrivata a X.** Quando un'altra lo raggiunge il nodo resta lo stesso, con il suo id. Nei dati che c'erano già, il nodo è l'istanza più vecchia fra quelle a X. Un percorso indica sempre un nodo, mai un altro percorso.
+1702. **Il grado di una riga resta fra 1 e X.** Il grado del nodo non si scrive: è la somma dei gradi dei suoi percorsi, calcolata in lettura (`pg_abilita._grado_proprio`, il solo punto). `PATCH` corregge la riga indicata; un grado sopra X è rifiutato come prima.
+1703. **Una funzione tiene vera la regola: `pg_abilita.riallinea`.** La chiama ogni funzione che scrive il grado di un'istanza del personaggio: `dai`, `imposta`, `avanza`, `insight_su`, `riporta`, `lega_concessione`, `rimuovi`. È idempotente. Chi un giorno scrivesse un grado da un altro punto deve chiamarla.
+1704. **Un'istanza che scende sotto X torna in apprendimento**, con ciò che ha (passiva, rami, storico). Se era il nodo, il nodo diventa il più vecchio dei percorsi rimasti a X. Succede per una correzione del Master o per un insight annullato.
+1705. **La scheda mostra il nodo come una voce sola.** I percorsi fusi non compaiono nell'elenco: stanno in `percorsi` del nodo. `grado_nodo` è la somma; `grado`, `pct` e `cicli_chiusi` restano quelli della riga del nodo, per le correzioni a mano; `usi` è la somma dei percorsi. `istanze` e `istanza_n` contano il nodo e le istanze in apprendimento. Corregge la scelta 1113 per le istanze a X.
+1706. **Un ramo non si sposta.** `pg_abilita.parent_id` resta il percorso da cui il ramo è nato; il suo genitore nell'albero è il nodo di quel percorso. Nelle risposte `parent_id` è il nodo e `nato_da_id` il percorso. Resta la scelta 1108, riga per riga: un ramo per percorso.
+1707. **Il percorso appena fuso chiude ancora il suo ciclo.** La specializzazione e il ramo nascono sulla sua riga, con le funzioni di sempre. Il nodo dice quale percorso aspetta: `chiudi_id` e `evolve_id`. `ciclo_chiuso` del nodo è vero quando lo è ogni percorso.
+1708. **Ogni passiva ricorda il ciclo da cui è nata** con la riga a cui appartiene (`percorso_id`). `particolarita.ciclo` non cambia. Per mostrarla, `ciclo_nodo` conta i cicli dei percorsi in fila: la passiva del secondo percorso è «del ciclo 2».
+1709. **Le varianti di tutti i percorsi entrano nella meccanica del nodo.** Prima ogni istanza era una voce con le sue. Vedi DA_RIVEDERE.
+1710. **Lo storico del nodo è quello di tutti i suoi percorsi**; quello di un percorso è il suo solo. Gli usi nuovi si registrano sulla riga del nodo.
+1711. **Chi indica un percorso fuso usa il nodo**: nell'azione, nel paradigma, nell'uso registrato a mano. Serve a una schermata rimasta indietro.
+1712. **Togliere il nodo toglie tutti i suoi percorsi**, e chiede conferma per i rami di ognuno. Togliere un percorso toglie lui e i rami nati da lui. Un percorso che resterebbe senza nodo ne trova uno con `riallinea`. Le istanze in apprendimento non si toccano.
+1713. **Il livello concesso non si fonde mai** (D81): lo vieta un vincolo del database. Resta la scelta 1300: vale il più alto fra il livello concesso e il nodo. Un'istanza nata dal prestito che arriva a X è del personaggio: si fonde.
+1714. **`pg_abilita.istanza_in_apprendimento(db, portatore, abilita_id, crea=True)`** è il solo punto che dice dove va un progresso destinato a un nodo padroneggiato (D92, D93): l'istanza sua sotto X più alta (grado, poi percentuale, poi la più recente); se manca e `crea` è vero nasce accanto al nodo, al grado I. Per chi ha l'abilità solo per una concessione nasce l'istanza personale di D81. `avanza` non la usa ancora: al grado X vale la scelta 1405 finché non arriva D93 (costruita in parallelo).
+1715. **Nel motore il nodo e un'istanza in apprendimento restano due voci**, «(1ª istanza)» e «(2ª istanza)». Agiscono tutte e due al grado del nodo, e ognuna raccoglie il suo storico. Il nodo fuso è una voce sola.
+
+**Una passiva vale solo sotto il suo nodo (D100)**
+
+1716. **Tacciono le specializzazioni di ogni abilità che non è in uso**, non solo quelle dello stesso albero. Corregge le scelte 1500 e 1502. In uso sono i nodi scelti con tutti i loro antenati (`uso.paradigma`, `attivi`); un incantesimo, un miracolo o un'attiva sono anche il proprio nodo.
+1717. **`esclusi` elenca solo i nodi che hanno una specializzazione** (`pg_abilita.nodi_con_passive`). Un nodo senza passive non ha nulla da tacere.
+1718. **Quali bonus alla scheda sono legati al nodo**: quelli a un valore che un'azione legge per chi agisce. Sono quattro: precisione, probabilità di critico, moltiplicatore del danno fisico e magico (`calcolo.DERIVATE_DI_AZIONE`, il solo punto), al valore o a un parametro della formula. Corregge le scelte 1119 e 1503.
+1719. **Sulla scheda quei bonus tacciono.** Non c'è un'azione, quindi nessun nodo è in uso: il numero è quello di base. Il modificatore resta nell'elenco con il motivo, e la spiegazione lo mostra fra gli scartati: «vale solo usando «Spada» o un suo ramo». Ogni riga di una specializzazione dice se è legata al nodo (`sotto_il_nodo`).
+1720. **Un solo punto decide chi tace**: `calcolo.nel_contesto`, chiamata da `modificatori.del_portatore(…, in_uso=)`. La funzione unica (`calcolo.calcola`) scarta ciò che porta `tace`.
+1721. **Nell'azione i valori di chi agisce si ricalcolano sul server** con i nodi in uso e arrivano al motore con l'azione (`uso.valori`: gli stessi tre dati di `valori_scheda`). Il motore li usa solo per chi agisce (`engine.stat`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla. Restano con una finestra di reazione, che riprende la stessa azione; non escono mai verso un client (`engine.finestra_pubblica`), come già `calcolo` sul combattente. Non restano con un effetto mantenuto o a turni: nei turni dopo valgono i valori del combattente.
+1722. **Gli altri bonus di una specializzazione restano sempre attivi**: statistiche, massimi delle risorse, difese, iniziativa e ogni altro valore derivato. Un'azione di chi li possiede non li leggerebbe mai, e il bonus andrebbe perso (D88). Vedi DOMANDE_IN_SOSPESO.
+1723. **La potenza di un miracolo non cambia**: indica già il suo miracolo. **Gli usi per ricarica dati da una specializzazione (D98)** valgono se l'abilità indicata è il nodo della specializzazione o un suo discendente; per ogni altra abilità tacciono sempre (`modificatori.fuori_dal_nodo`). Oggi una specializzazione non può ancora portarli: la regola è pronta per quando D98 arriva.
+1724. **Chi non sta agendo ha tutte le sue passive**, come prima: quando viene colpito, a inizio turno, con l'attacco base. Vedi DOMANDE_IN_SOSPESO.
+
+**Più genitori (D99, solo schema)**
+
+1725. **`abilita_genitore` tiene i genitori in più; `abilita.deriva_da_id` resta il primo.** Il primo è quello sotto cui sta l'istanza nell'albero del personaggio (`pg_abilita.parent_id` è uno solo): toglierlo avrebbe riscritto il catalogo, le richieste di evoluzione e le schermate senza nulla in cambio. Il primo genitore non si ripete nella tabella. Solo `app/abilita.py` la legge e la scrive (`genitori`, `altri_genitori`, `imposta_genitori`).
+1726. **Regole verificate dal servizio**: solo una skill che ha già il primo genitore; ogni genitore è una skill del catalogo; mai sé stessa, mai un suo discendente per nessuna linea, mai il primo genitore due volte. Il database garantisce le foreign key e che genitore e figlia siano diversi.
+1727. **Una sola funzione risale gli antenati, anche con più genitori**: `status.catena_di`, la stessa degli status derivati. Sale per livelli dal più vicino e conta una volta l'antenato comune. Con un genitore solo l'esito è quello di prima.
+1728. **L'ultimo elemento di `abilita.catena` non è più «la radice»**: una sintesi può averne due. Chi la cercava usa `abilita.radici`.
+1729. **I nodi validi (D64) comprendono le voci la cui definizione discende per un genitore in più.** Una sintesi sta sotto il primo genitore e compare anche dove è richiesto l'altro, una volta sola. Estende la scelta 1117.
+1730. **Il grado complessivo si calcola per definizione**: la radice e ogni abilità che ne discende, ognuna una volta. Precisa la scelta 1112.
+1731. **Nessuna rotta e nessuna schermata scrivono i genitori in più.** D99 chiede solo lo schema: `imposta_genitori` la usano i test e la userà la richiesta di sintesi. `rami` di una definizione conta i figli per ogni genitore; `genitori_ids` li elenca.
 
 ---
 

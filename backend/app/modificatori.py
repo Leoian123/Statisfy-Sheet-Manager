@@ -13,7 +13,13 @@
    (app/calcolo.py, usata da app/rules.py e dal motore) riceve. Le fonti, come in SCHEMA §3.8:
    - gli **status** che ha addosso (`status_istanza` → `status` → righe per `voce_id`, proprie ed ereditate dal
      genitore): fonte `attiva`, attivati quando l'istanza è stata applicata (`applicata_at`);
-   - le **specializzazioni** delle sue istanze di abilità (`particolarita` → righe per `particolarita_id`): `passiva`;
+   - le **specializzazioni** delle sue istanze di abilità (`particolarita` → righe per `particolarita_id`): `passiva`.
+     **Una passiva vale solo sotto il suo nodo (D100)**: il bonus che una specializzazione dà a un valore che
+     un'azione legge per chi agisce (`calcolo.DERIVATE_DI_AZIONE`: colpire, critico, moltiplicatori del danno) porta
+     `nodo` e **tace** fuori da un'azione eseguita con quel nodo o con un suo discendente (`del_portatore(…, in_uso=)`).
+     Sulla scheda, dove non c'è un'azione, tace sempre: il numero mostrato è quello di base e la spiegazione elenca
+     il bonus con il motivo. La potenza di un miracolo è già legata al suo miracolo. Gli altri bonus di una
+     specializzazione restano sempre attivi (DOMANDE_IN_SOSPESO, «Dopo D91–D100»);
    - le **abilità passive che conosce** (`pg_abilita` → `abilita` di tipo `passiva` → righe per `voce_id`):
      `passiva`. **È il solo modo in cui un titolo, un talento, una classe o una razza cambia i numeri (D82)**: la
      fonte concede la passiva (app/concessioni.py), il personaggio ne ha l'istanza, e le sue righe valgono finché
@@ -562,14 +568,39 @@ def _da_specializzazioni(db: Session, p: Portatore) -> list[dict]:
          .where(getattr(PgAbilita, col) == p.id, Particolarita.tipo == "specializzazione")
          .order_by(Particolarita.id, Modificatore.id))
     out = []
+    madri: dict | None = None
     for m, part, istanza, nome in db.execute(q):
-        out.append({**_riga_calcolo(m), "fonte": "passiva",
+        riga = _riga_calcolo(m)
+        legata = legato_al_nodo(riga)
+        if riga["bersaglio_tipo"] == USI_RICARICA:  # D98, D100: gli usi di un'abilità che non sta sotto il nodo
+            if madri is None:
+                from . import abilita as AB  # import locale: abilita usa questo modulo
+                madri = AB.genitori(db)
+            legata = fuori_dal_nodo(madri, istanza.abilita_id, riga["abilita_id"])
+        out.append({**riga, "fonte": "passiva",
                     # sulla potenza una specializzazione vale solo per il miracolo della sua istanza
                     "istanza_id": istanza.id if m.bersaglio_tipo == "potenza" else None,
                     "ordine": ["", part.id],
+                    # D100: il bonus appartiene al nodo (la definizione dell'istanza): vale usando lui o un discendente
+                    **({"nodo": {"abilita_id": istanza.abilita_id, "nome": nome}} if legata else {}),
                     "origine": {"tipo": "specializzazione", "id": part.id,
                                 "nome": f"{nome}: specializzazione del ciclo {part.ciclo}"}})
     return out
+
+
+def legato_al_nodo(riga: Mapping) -> bool:
+    """La riga di una specializzazione vale solo sotto il suo nodo (D100)? Lo decide `calcolo.legato_al_nodo`."""
+    return calcolo.legato_al_nodo(riga)
+
+
+def fuori_dal_nodo(madri: Mapping, nodo_abilita_id: int, abilita_id: int | None) -> bool:
+    """**Gli usi per ricarica dati da una specializzazione (D98) valgono solo sotto il suo nodo (D100).** Gli usi di
+    un'abilità si contano quando la si usa: il modificatore vale se l'abilità indicata è il nodo della
+    specializzazione o un suo discendente (`madri` = `abilita.genitori`). Per ogni altra abilità tace sempre: il
+    nodo non è mai in uso mentre la si usa. Ritorna vero se la riga è fuori dal suo nodo (e porta `nodo`, quindi
+    tace)."""
+    from . import status  # import locale: la sola funzione che risale i genitori
+    return abilita_id is None or nodo_abilita_id not in status.catena_di(madri, abilita_id)
 
 
 def _da_status(db: Session, p: Portatore) -> list[dict]:
@@ -609,11 +640,14 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
     return out
 
 
-def del_portatore(db: Session, p: Portatore) -> list[dict]:
+def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = None) -> list[dict]:
     """**Tutti i modificatori che valgono per un portatore adesso** (SCHEMA §3.8), nella forma che la funzione unica
     riceve (app/calcolo.py): prima i passivi (abilità passive, fra cui i bonus concessi da titoli, talenti, classi e
-    razza; specializzazioni), poi quelli degli status che ha addosso, nell'ordine in cui sono stati applicati."""
-    return [*_da_abilita(db, p), *_da_specializzazioni(db, p), *_da_status(db, p)]
+    razza; specializzazioni), poi quelli degli status che ha addosso, nell'ordine in cui sono stati applicati.
+    `in_uso` (D100) = le definizioni delle abilità che sta usando, con i loro antenati (`uso.paradigma`, `attivi`):
+    i bonus delle specializzazioni legati a un nodo valgono solo per quelli. Senza (la scheda, fuori da un'azione)
+    **tacciono tutti**: restano nell'elenco con `tace`, e la spiegazione di ogni numero li mostra con il motivo."""
+    return calcolo.nel_contesto([*_da_abilita(db, p), *_da_specializzazioni(db, p), *_da_status(db, p)], in_uso)
 
 
 # ---------------------------------------------------------------- valori di partenza

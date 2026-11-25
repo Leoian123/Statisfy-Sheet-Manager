@@ -96,8 +96,13 @@ def test_the_grade_of_an_ability_with_several_instances_is_the_table_of_d62(clie
         assert PA.padroneggiato(db, db.get(PgAbilita, seconda)) is (10 in gradi)
     # la scheda dice la stessa cosa, e chi usa una qualunque delle due istanze usa quel grado: 10 × grado
     lista = {a["id"]: a for a in conosciute(client, master)}
-    assert [(lista[i]["grado_abilita"], lista[i]["istanze"], lista[i]["istanza_n"], lista[i]["complessivo"]) for i in (prima, seconda)] == \
-        [(atteso, 2, 1, complessivo), (atteso, 2, 2, complessivo)]
+    if gradi == [10, 10]:  # D100: due istanze a X sono un nodo solo, Spada XX; la seconda è un suo percorso
+        assert seconda not in lista and [p["id"] for p in lista[prima]["percorsi"]] == [prima, seconda]
+        assert (lista[prima]["grado_abilita"], lista[prima]["grado_nodo"], lista[prima]["istanze"], lista[prima]["complessivo"]) == \
+            (atteso, 20, 1, complessivo)
+    else:
+        assert [(lista[i]["grado_abilita"], lista[i]["istanze"], lista[i]["istanza_n"], lista[i]["complessivo"]) for i in (prima, seconda)] == \
+            [(atteso, 2, 1, complessivo), (atteso, 2, 2, complessivo)]
     assert stima(client, master, seconda)["danno"] == [10 * atteso] * 2
 
 
@@ -112,16 +117,16 @@ def test_two_instances_of_a_spell_at_x_are_worth_twenty_and_a_miracle_too(client
     imposta(client, master, d2, grado=10)
     p = stima(client, master, d2)
     assert p["paradigma"]["grado"] == 20 and p["danno"] == [200, 200]
-    # nel motore sono due voci distinte (ognuna ha il suo storico e la sua ricarica), con il grado dell'abilità
+    # D100: arrivata a X la seconda si è fusa con la prima: nel motore è una voce sola, il nodo Dardo Arcano XX
     with SessionLocal() as db:
         voci = [(a["nome"], a["grado"], a["efficacia"]) for a in USO.per_motore(db, db.get(Character, 1))]
-    assert voci == [("Dardo Arcano (1ª istanza)", 20, 20), ("Dardo Arcano (2ª istanza)", 20, 20)]
+    assert voci == [("Dardo Arcano", 20, 20)]
     # un miracolo: il grado usato è lo stesso, e la potenza lo moltiplica (D67)
     luce = crea(client, master, tipo="miracolo", nome="Luce", dio_id=dio(c, "Luxor"), potenza_a=10, potenza_b=0, potenza_c=1)["id"]
     m1 = dai(client, master, luce, grado=10)["id"]
     m2 = riapprendi(client, master, m1)["id"]
     imposta(client, master, m2, grado=10)
-    pot = nodo({"abilita": conosciute(client, master)}, m2)["potenza"]
+    pot = nodo({"abilita": conosciute(client, master)}, m1)["potenza"]  # il nodo: m2 è un suo percorso (D100)
     assert (pot["grado"], pot["valore"]) == (20, 200)  # (1 + 1 × 19) × 10
 
 
@@ -148,14 +153,17 @@ def test_closing_a_cycle_keeps_the_instance_at_x_and_each_instance_has_its_own_p
     usa(client, master, s2)
     assert [len(storico(client, master, i)) for i in (s1, s2, s3)] == [1, 2, 0]
     imposta(client, master, s2, grado=10)
-    b = nodo(particolare(client, master, s2, "specializzazioni", BONUS), s2)
-    assert [(s["ciclo"], s["grado_nascita"]) for s in b["specializzazioni"]] == [(1, 10)] and b["cicli_chiusi"] == 1
-    with SessionLocal() as db:  # tre passive? no: due, una per istanza chiusa, entrambe attive nel motore
+    # D100: arrivata a X la seconda si fonde con il nodo; la sua passiva nasce sul suo percorso e ricorda il suo ciclo
+    b = nodo(particolare(client, master, s2, "specializzazioni", BONUS), s1)
+    assert [(s["percorso_id"], s["ciclo"], s["ciclo_nodo"], s["grado_nascita"]) for s in b["specializzazioni"]] == \
+        [(s1, 1, 1, 10), (s2, 1, 2, 10)]
+    assert [(p["id"], p["cicli_chiusi"]) for p in b["percorsi"]] == [(s1, 1), (s2, 1)] and b["grado_nodo"] == 20
+    with SessionLocal() as db:  # tre passive? no: due, una per percorso chiuso, entrambe del nodo
         passive = [x["nome"] for x in USO.per_motore(db, db.get(Character, 1)) if x.get("particolarita_id")]
-    assert passive == ["Spada (1ª istanza): specializzazione del ciclo 1", "Spada (2ª istanza): specializzazione del ciclo 1"]
+    assert passive == ["Spada (1ª istanza): specializzazione del ciclo 1", "Spada (1ª istanza): specializzazione del ciclo 2"]
     # togliere un'istanza non tocca le altre
     assert client.delete(f"{API}/istanze/{s3}", headers=master).status_code == 200
-    assert [x["id"] for x in conosciute(client, master)] == [s1, s2]
+    assert [x["id"] for x in conosciute(client, master)] == [s1]
 
 
 def test_the_player_goes_back_to_the_fundamentals_for_his_own_character_only(client, master, p1, p2):
@@ -205,13 +213,16 @@ def test_a_new_branch_is_born_under_the_instance_that_closes_its_cycle(client, m
     lista = {a["id"]: a for a in conosciute(client, master)}
     assert (lista[s1]["puo_evolvere"], lista[s2]["puo_evolvere"]) == (False, False)  # la prima ha il suo ramo, la seconda è al grado I
     imposta(client, master, s2, grado=10)
-    assert nodo({"abilita": conosciute(client, master)}, s2)["puo_evolvere"] is True
+    # D100: s2 è ora un percorso del nodo s1: è lui ad avere un ramo da aprire, e il nodo lo dice (`evolve_id`)
+    a = nodo({"abilita": conosciute(client, master)}, s1)
+    assert (a["puo_evolvere"], a["evolve_id"]) == (True, s2)
     r = client.post("/api/richieste-abilita/evoluzione", json={"istanza_id": s2, "abilita_id": scherma}, headers=p1)
     assert r.status_code == 201, r.text
     r = client.post(f"/api/tickets/{r.json()['id']}/decisione", json={"esito": "accettata"}, headers=master)
     assert r.status_code == 200 and r.json()["esito"]["risultato"]["parent_id"] == s2
-    rami = {a["nome"]: a["parent_id"] for a in conosciute(client, master) if a["parent_id"] is not None}
-    assert rami == {"Spada: Iaido": s1, "Spada: Scherma": s2}
+    # i due rami stanno sotto il nodo; ognuno ricorda il percorso da cui è nato (D100)
+    rami = {a["nome"]: (a["parent_id"], a["nato_da_id"]) for a in conosciute(client, master) if a["parent_id"] is not None}
+    assert rami == {"Spada: Iaido": (s1, s1), "Spada: Scherma": (s1, s2)}
 
 
 # ================================================================ D64: una specializzazione vale come la disciplina

@@ -6,6 +6,7 @@ import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoAbilita, haSpecializzazioni, haVarianti,
   lettureGrado, maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
   rigaGrado, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza,
+  cicliNodo, gradoNodo, idPerChiudere, idPerEvolvere, quantiPercorsi, testoParticolarita,
 } from "../src/lib/pgAbilita.ts";
 
 function def(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
@@ -194,4 +195,25 @@ test("D88, D89: l'avanzamento dato e l'insight, da leggere", () => {
                        fonte: "Scuola di scherma", fonte_tipo: "titolo", grado_concesso: 1, punti: 100, grado_prima: 5, pct_prima: 0,
                        grado_dopo: 5, pct_dopo: 15.26, stato: "applicato", nuova_istanza_id: null, creato_at: "", modificabile: true };
   assert.equal(testoInsight(i), "Insight su «Spada»: l'ha ricevuta di nuovo al grado I da Scuola di scherma e la aveva già. Dal grado V, 0% al grado V, 15,26%.");
+});
+
+test("D100: un nodo fuso è una voce sola, con il grado dei suoi percorsi e l'istanza giusta per chiudere ed evolvere", () => {
+  const percorso = (id: number, n: number, cicli: number) => ({ id, n, grado: 10, pct: 0, cicli_chiusi: cicli, usi: 0, acquisita_at: "",
+                                                                 ciclo_chiuso: cicli > 0, rami: 1 });
+  const nodo = sua({ id: 10, abilita_id: 1, nome: "Spada", grado: 10, cicli_chiusi: 1, grado_nodo: 20, grado_abilita: 20, a_x: true,
+                     percorsi: [percorso(10, 1, 1), percorso(13, 2, 0)], chiudi_id: 13, evolve_id: null, padroneggiata: true });
+  assert.deepEqual([gradoNodo(nodo), cicliNodo(nodo), quantiPercorsi(nodo)], [20, 1, 2]);
+  assert.equal(progresso(nodo), "Grado XX · 0% · 1 ciclo chiuso");
+  assert.equal(rigaGrado(nodo), "XX · 0% · ⟳1");
+  assert.match(lettureGrado(nodo), /nodo padroneggiato: 2 percorsi al grado X fusi in uno/);
+  assert.deepEqual([idPerChiudere(nodo), idPerEvolvere(nodo)], [13, 10]);  // la specializzazione nasce sul percorso che chiude
+  // una voce che non è fusa resta com'era, anche senza i campi nuovi
+  assert.deepEqual([gradoNodo(IAIDO), cicliNodo(SPADA), quantiPercorsi(IAIDO), idPerChiudere(IAIDO), idPerEvolvere(IAIDO)], [4, 1, 1, 11, 11]);
+  // un bonus alla scheda legato al nodo lo dice
+  const mod = { id: 1, bersaglio_tipo: "derivata" as const, statistica_id: null, statistica: null, risorsa_id: null, risorsa: null,
+                derivata: "critico", parametro: null, abilita_id: null, abilita: null, tipo: "somma" as const, fonte: "passiva" as const,
+                valore: 5, testo: "Prob. critico +5" };
+  assert.equal(testoParticolarita(part({ tipo: "specializzazione", mech_testo: "", modificatori: [{ ...mod, sotto_il_nodo: true }] })),
+               "Prob. critico +5 (vale usando questo nodo o un suo ramo)");
+  assert.equal(testoParticolarita(part({ tipo: "specializzazione", mech_testo: "", modificatori: [{ ...mod, sotto_il_nodo: false }] })), "Prob. critico +5");
 });

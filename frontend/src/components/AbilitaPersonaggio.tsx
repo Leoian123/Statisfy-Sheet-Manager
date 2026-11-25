@@ -25,7 +25,8 @@ import type { RigaMod } from "../api/modificatori";
 import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Insight, type Particolarita, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, haSpecializzazioni, haVarianti, lettureGrado,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoNodo, haSpecializzazioni, haVarianti,
+  idPerChiudere, lettureGrado, quantiPercorsi,
   maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
   testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza,
 } from "../lib/pgAbilita";
@@ -149,7 +150,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
       if (r) { onChange(r.character.abilita); setAperta(r.istanza_id); }
     }
   }
-  const TITOLO_RIAPPRENDI = "Torna ai fondamentali: nasce una nuova istanza di questa abilità, al grado I. Questa resta com'è. All'uso contano insieme: si sommano i gradi delle istanze al grado X.";
+  const TITOLO_RIAPPRENDI = "Torna ai fondamentali: nasce una nuova istanza di questa abilità, al grado I. Questa resta com'è. La nuova non dà nulla finché non arriva al grado X: lì si fonde con il nodo padroneggiato (X + X = XX).";
   async function togliParticolarita(p: Particolarita) {
     if (!window.confirm(`Togliere questa ${p.tipo}? Grado e cicli chiusi restano come sono.`)) return;
     if (await fai(() => pgAbilitaApi.rimuoviParticolarita(p.id)) && p.tipo === "specializzazione") onNumeri?.();
@@ -195,6 +196,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                   {a.specializzazioni.length > 0 && <span className="chip gold pa-chip" title={a.specializzazioni.map(rigaParticolarita).join("\n")}>{a.specializzazioni.length} spec.</span>}
                   {alGradoX(a) && !a.ciclo_chiuso && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere. La specializzazione la definisce il Master, dalla richiesta nata da sola.">X</span>}
                   {a.ciclo_chiuso && <span className="chip good pa-chip" title="Ciclo chiuso: resta al grado X, padroneggiata per sempre. Per un nuovo ciclo: «Torna ai fondamentali».">X ✓</span>}
+                  {quantiPercorsi(a) > 1 && <span className="chip gold pa-chip" title={`Nodo padroneggiato: ${quantiPercorsi(a)} percorsi al grado ${romano(a.x)} fusi in uno. Porta le passive di tutti, e ha come rami quelli nati da ognuno.`}>{quantiPercorsi(a)} percorsi</span>}
                   {a.istanze > 1 && <span className="chip muted pa-chip" title={`${a.istanze} istanze di «${a.nome}»: all'uso vale grado ${a.grado_abilita}`}>= {a.grado_abilita}</span>}
                   {a.provvisoria && <span className="chip muted pa-chip" title="Progresso personale su un'abilità concessa, nato dal prestito. Con un qualsiasi progresso dato dal Master resta al personaggio quando la concessione finisce; al grado I e allo 0% se ne va con lei.">personale</span>}
                   {a.blocco?.attivo && <span className="chip bad pa-chip" title={testoAgito(a)}>limitata a {romano(a.blocco.grado)}</span>}
@@ -224,7 +226,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                       <ul className="pa-part">
                         {[...a.varianti, ...a.specializzazioni].map((p) => (
                           <li key={p.id} title={rigaParticolarita(p)}>
-                            <span className={`chip ${p.tipo === "variante" ? "violet" : "gold"} pa-chip`}>{p.tipo === "variante" ? "variante" : `spec. ciclo ${p.ciclo}`}</span>
+                            <span className={`chip ${p.tipo === "variante" ? "violet" : "gold"} pa-chip`}>{p.tipo === "variante" ? "variante" : `spec. ciclo ${p.ciclo_nodo ?? p.ciclo}`}</span>
                             <span className="small pa-part-t">{testoParticolarita(p) || "—"}</span>
                             {master && <>
                               <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica la ${p.tipo}`} title="Modifica ciò che aggiunge"
@@ -322,11 +324,12 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
             const corpo = { mech: soloAggiunta(mech), ...(scrivi.a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {}),
                             ...(scrivi.quale === "specializzazione" ? { modificatori } : {}) };
             const r = await fai(() => scrivi.part ? pgAbilitaApi.modificaParticolarita(scrivi.part.id, corpo)
-              : scrivi.quale === "variante" ? pgAbilitaApi.variante(scrivi.a.id, corpo) : pgAbilitaApi.specializza(scrivi.a.id, corpo));
+              : scrivi.quale === "variante" ? pgAbilitaApi.variante(scrivi.a.id, corpo)
+              : pgAbilitaApi.specializza(idPerChiudere(scrivi.a), corpo));  // D100: sul percorso che chiude il suo ciclo
             if (!r) return;
             if (scrivi.quale === "specializzazione") onNumeri?.();
             if (!scrivi.part && scrivi.quale === "specializzazione") {
-              toast("CICLO CHIUSO", [`«${scrivi.a.nome}» di ${nome} ha la specializzazione del ciclo e resta al grado ${romano(scrivi.a.grado)}, padroneggiata.`,
+              toast("CICLO CHIUSO", [`«${scrivi.a.nome}» di ${nome} ha la specializzazione del ciclo e resta al grado ${romano(gradoNodo(scrivi.a))}, padroneggiata.`,
                 "Per un nuovo ciclo: «Torna ai fondamentali»."], { gold: true });
             }
             setScrivi(null);

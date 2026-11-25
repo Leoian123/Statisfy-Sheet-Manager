@@ -162,6 +162,14 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 
 CHECK: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`; potenza solo ai miracoli; `sfera_id`, `categoria_id` e `deriva_da_id` solo alle skill; `deriva_da_id <> voce_id`.
 
+### 3.4a `abilita_genitore` (D99)
+`(abilita_id FK abilita, genitore_id FK abilita)`, PK su entrambi, ON DELETE CASCADE, CHECK `abilita_id <> genitore_id`. Revisione `0027`.
+- Tiene i genitori **in più** di una definizione. `abilita.deriva_da_id` resta il primo: è quello sotto cui sta l'istanza nell'albero del personaggio.
+- Una sintesi di due rami ha due genitori: vale dove è richiesto l'uno o l'altro (D64) ed eredita le passive di entrambe le linee (D84).
+- Chi risale gli antenati usa `abilita.catena` (su `status.catena_di`): tutti i genitori, per livelli, l'antenato comune una volta sola.
+- Il servizio verifica: solo skill, mai sé stessa, mai un ciclo, mai il primo genitore due volte. Solo `app/abilita.py`. Scelte 1725–1731.
+- Oggi nasce vuota: D99 chiede solo lo schema.
+
 ### 3.4b `categoria_skill`  (PK `voce_id`, D60)
 Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato dal Master, serve a raggruppare e a filtrare, non ha effetti sulle regole. Seed: dieci categorie (scelta tecnica 197).
 
@@ -363,8 +371,16 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | acquisita_at | |
 | concessione_id | FK concessione NULL, ON DELETE CASCADE (passo 9). Con un valore l'istanza è il **livello concesso** da una fonte in modo vincolato (D80, D81): vive finché la concessione vale, il grado è quello della concessione, non conta usi. |
 | provvisoria | BOOL, predefinito falso (D81, revisione `0023`). Istanza del personaggio nata dal prestito di un'abilità concessa: al grado I e allo 0% se ne va con la concessione; con un qualsiasi progresso dato dal Master resta e torna falso (D89, scelta 1414). |
+| fuso_in_id | FK pg_abilita NULL (D100, revisione `0027`): il nodo padroneggiato con cui questa istanza, arrivata a X, si è fusa. Due FK composte, `(fuso_in_id, pg_id)` e `(fuso_in_id, npc_id)`, ON DELETE CASCADE: stesso portatore del nodo. CHECK: mai sé stessa, mai su un livello concesso. Vuoto = è un nodo o un'istanza in apprendimento. |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
+
+**Un solo nodo padroneggiato (D100).** Per la stessa abilità: al massimo un nodo padroneggiato, più le istanze in apprendimento.
+- Un'istanza del personaggio che arriva a X si fonde con il nodo: la sua riga resta e lo indica (`fuso_in_id`). È un **percorso** del nodo.
+- Nulla si sposta: lo storico d'uso, la passiva e i rami restano sulla riga del percorso. `parent_id` di un ramo è il percorso da cui è nato.
+- Il grado di una riga resta fra 1 e X. Il grado del nodo è la somma dei suoi percorsi (§4.7b).
+- `pg_abilita.riallinea` tiene vera la regola dopo ogni scrittura del grado. `pg_abilita.istanza_in_apprendimento` dice dove va un progresso destinato a un nodo padroneggiato (D92, D93).
+- Scelte 1700–1715.
 
 **Più istanze della stessa abilità (D62).** «Tornare ai fondamentali» fa nascere una nuova istanza della stessa definizione, al grado I, accanto a quella di prima (stessa madre, se è un ramo). Ogni istanza ha il suo storico d'uso, il suo ramo e la sua specializzazione. Il servizio è `pg_abilita.riapprendi`.
 
@@ -511,11 +527,11 @@ Un servizio verifica che i nodi siano validi e che, se sono più di uno, ciascun
 
 Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Quale albero vale per ogni tipo di abilità, il nodo predefinito e con quale grado agisce l'abilità: scelte tecniche 245–249.
 
-### 4.7b Le letture del grado (D10, D62)
+### 4.7b Le letture del grado (D10, D62, D100)
 Funzioni separate, senza scorciatoie:
 - `grado_nodo(istanza)`: il grado di quella sola istanza. Serve a chiudere il suo ciclo;
-- `grado_abilita(istanza)`: **il grado dell'abilità con tutte le sue istanze** (D62). Si sommano i gradi delle istanze a X; se nessuna è a X vale la più alta. I rami non entrano. È il grado con cui l'abilità si usa, per ogni tipo. **Il livello concesso (D81) non entra nella somma**: il risultato è il più alto fra lui e il grado delle istanze del personaggio (scelta 1300);
-- `grado_complessivo(radice)`: il grado dell'abilità di base più quello di ogni ramo, a qualsiasi profondità;
+- `grado_abilita(istanza)`: **il grado dell'abilità** (D100, che sostituisce la somma di D62). È il grado del nodo padroneggiato, cioè la somma dei gradi dei percorsi fusi in lui; se non c'è un nodo vale l'istanza più alta. Il numero è quello di prima. I rami non entrano. È il grado con cui l'abilità si usa, per ogni tipo. **Il livello concesso (D81) non entra nella somma**: il risultato è il più alto fra lui e il grado delle istanze del personaggio (scelta 1300);
+- `grado_complessivo(radice)`: il grado dell'abilità di base più quello di ogni abilità che ne discende, a qualsiasi profondità. Si conta per definizione: una sintesi con due genitori entra una volta sola (D99);
 - `padroneggiato(istanza)`: l'abilità ha almeno un'istanza al grado X della sua definizione.
 
 **Il grado a cui si agisce (D88, D89).** `grado_abilita` è il grado a cui il personaggio agisce: quello qui sopra, **mai sotto il livello concesso** (una concessione non abbassa mai) e **mai sopra il grado usabile di un blocco**. `grado_complessivo` e `padroneggiato` non guardano i blocchi.
@@ -1083,3 +1099,15 @@ Dettagli in [D83.md](D83.md).
 1604. **Una classe non ha più «Che cosa fa il programma».** Ha la casella «Si può scegliere creando un personaggio» e ciò che concede. (D83)
 1605. **Puoi creare altre passive che rendono incantatori**: in Mondo → Abilità, su una passiva, «Che cosa è chi la possiede». (D83)
 1606. **Il wizard dell'incantesimo scrive «✓ Incantatore»** dove scriveva «✓ Mago». Non blocca nulla, come prima.
+
+
+### Fusione dei nodi padroneggiati e più genitori (D99, D100)
+Dettagli in [D99_D100.md](D99_D100.md).
+
+1700. **Due «Spada» a X sono una voce sola, «Spada XX»**, con le passive di tutti e due i percorsi e i rami di entrambi. (D100)
+1701. **La nuova istanza si fonde da sola quando arriva a X.** Prima di allora sta accanto al nodo e non dà nulla. (D94, D100)
+1702. **Lo storico di ogni percorso resta.** Quello del nodo li comprende tutti. (D100)
+1703. **Una passiva vale solo usando il suo nodo o un suo ramo.** Tacciono i rami fratelli e gli altri alberi: con l'Arco non vale una passiva di Spada. (D100)
+1704. **Il critico sulla scheda è quello di base.** I bonus delle specializzazioni a precisione, critico e moltiplicatori del danno si vedono nella spiegazione e valgono quando si usa il loro nodo. (D100)
+1705. **Gli altri bonus delle specializzazioni restano sempre attivi**: statistiche, massimi, difese. Domanda in DOMANDE_IN_SOSPESO.
+1706. **Una definizione può avere due genitori**, ma oggi nessuna schermata li scrive. (D99)
