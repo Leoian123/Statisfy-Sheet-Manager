@@ -1141,7 +1141,7 @@ Risponde alla domanda 2 (parte D88–D90) di «Dopo D83–D90».
 
 Risponde alla domanda 3 (parte D88–D90) di «Dopo D83–D90». Unifica con D92: una sola regola per «progresso destinato a un'istanza che è già a X», qualunque sia l'origine.
 - L'avanzamento oltre il 100% del grado X non si perde: passa all'istanza più alta della stessa abilità sotto X, o a una nuova istanza se non c'è (come D92).
-- Si converte con la funzione di cambio: i punti in eccesso sono punti di grado X, riportati al grado dell'istanza che li riceve.
+- ~~Si converte con la funzione di cambio: i punti in eccesso sono punti di grado X, riportati al grado dell'istanza che li riceve.~~ **Corretto da D101:** il progresso assegnato passa uno a uno; il cambio dei pesi resta solo per l'insight (D92).
 - L'istanza a X resta a X, 100%.
 - Il Master riceve notizia di dove è finito l'eccesso e può correggere.
 
@@ -1230,6 +1230,117 @@ Risponde alla domanda 4 (parte D84–D86) di «Dopo D83–D90» («Sì, tace»).
 - Spada X (passiva A, ramo Iaido) e Spada X (passiva B, ramo Scherma) → un solo nodo Spada XX con passive A e B, e due rami.
 - Usando Iaido valgono A e B, più le passive di Iaido.
 - Spada X e Spada V → restano due: nodo a X e istanza al V.
+
+## D101 — Il progresso assegnato oltre X passa uno a uno; l'insight no
+
+Risponde alla domanda 1 (parte D91–D95) di «Dopo D91–D100» («Eccesso uno a uno»). Corregge D93; D92 resta com'è.
+
+**Progresso assegnato.**
+- Il progresso assegnato dal Master che supera il 100% del grado X passa alla nuova istanza **uno a uno**, come ogni progresso dato a chi riapprende (D94).
+- Vale sia per l'avanzamento che porta l'istanza a X sia per i punti dati a un'istanza già piena. Nessun cambio dei pesi in nessuno dei due casi.
+- Dare punti all'abilità padroneggiata o direttamente alla nuova istanza produce lo stesso risultato.
+
+**Insight (D92, invariato).**
+- L'insight ricevuto da chi ha l'abilità a X continua a convertirsi con il peso del grado concesso, sulla nuova istanza.
+- Non è progresso assegnato: è il valore di una concessione ricevuta.
+
+**Principio.** Il cambio dei pesi si applica solo a ciò che arriva da fuori: un prestito, un blocco, una concessione. Mai al progresso che il personaggio matura sulle proprie istanze.
+
+**Test.**
+- Spada X al 100% e nessun'altra istanza. Assegnato 10% → nuova Spada al grado I, 10%.
+- Portare la nuova istanza da I a X richiede 900 punti, assegnati all'una o all'altra.
+- Spada X, ricevuta al V → nuova istanza al IV, 34% (invariato).
+
+## D102 — L'occasione di una concessione vincolata si consuma la prima volta che vale
+
+Risponde alla domanda 2 (parte D91–D95) di «Dopo D91–D100» («Prima volta che vale»). Conferma e precisa D95.
+
+**Regola.**
+- Una concessione vincolata consuma la sua occasione la prima volta che vale per il personaggio, qualunque forma prenda il beneficio: insight se l'abilità era già più alta, prestito se era più bassa o assente.
+- Lasciare e riprendere la fonte non riapre l'occasione, anche se nel frattempo il personaggio ha superato il grado concesso.
+- Il prestito è già il beneficio della concessione: non c'è nulla di sprecato da recuperare con un insight successivo.
+
+**Test.** Guerriero senza Spada, classe che concede Spada III vincolata. Impara fino al VI, lascia la classe e la riprende → nessun insight.
+
+## D103 — Ricevendo più in alto si può scegliere di tenere separate le istanze
+
+Risponde alla domanda 3 (parte D91–D95) di «Dopo D91–D100» («Nuova istanza», come scelta). Estende D91.
+
+**Regola.**
+- Predefinito invariato (D91): chi riceve un'abilità che ha già a un grado più basso sale al grado consegnato, e il suo percorso diventa insight.
+- In alternativa il giocatore può scegliere di **tenerle separate**: conserva la propria istanza com'era e riceve quella consegnata come istanza distinta, al grado consegnato, 0%.
+- Scegliendo la separazione non c'è insight: nessuna delle due viene convertita.
+- La scelta si fa quando l'abilità viene ricevuta. Se non viene fatta vale il predefinito. Il Master può correggere in seguito.
+- Le due istanze seguono le regole normali: all'uso vale la più alta, avanzano uno a uno, e si fondono quando entrambe sono a X (D100).
+
+**Test.** Spada II 50%, consegnata al V.
+- Predefinito → una Spada al V, 36,6%.
+- Separazione → Spada II 50% e Spada V 0%.
+
+## D104 — Gli usi disponibili si calcolano sul momento
+
+Risponde alla domanda 1 (parte D96–D98) di «Dopo D91–D100» («Subito»). Precisa D96.
+
+**Regola.**
+- Gli usi disponibili si calcolano sempre sul momento: usi per ricarica attuali, meno quelli già spesi in questa ricarica.
+- Se gli usi per ricarica aumentano mentre una ricarica è in corso, l'uso in più è disponibile subito. La ricarica non riparte e non si allunga.
+- Se diminuiscono (lo status finisce), vale lo stesso calcolo: gli usi disponibili non scendono mai sotto zero e non si restituisce nulla.
+- Alla fine della ricarica tornano tutti gli usi che il personaggio ha in quel momento.
+
+**Test.** Dardo Arcano, 1 uso, ricarica di un giorno.
+- Lanciato, poi status che porta gli usi a 2 → 1 uso disponibile subito, ricarica invariata.
+- Lanciato anche quello, poi lo status finisce → 0 usi disponibili fino alla fine della ricarica.
+
+## D105 — Una specializzazione non porta bonus a statistiche, massimi o difese
+
+Risponde alla domanda 1 (parte D99–D100) di «Dopo D91–D100» («Vietati», con una via alternativa). Precisa D100.
+
+**Regola.**
+- Una specializzazione (passiva di un nodo) può modificare solo ciò che un'azione legge per chi agisce con quel nodo: precisione, critico, danno, costi, usi e simili.
+- Non può portare bonus a statistiche, massimi di risorsa o difese. L'editor li rifiuta, spiegando l'alternativa.
+
+**Alternativa: la passiva generale.**
+- Un miglioramento generale del personaggio si esprime con una **passiva generale**: un'abilità passiva del catalogo, posseduta dal personaggio, sempre attiva.
+- Il Master può concederla in qualsiasi momento, anche alla chiusura di un ciclo, insieme alla specializzazione o al suo posto.
+- Segue le regole di ogni concessione (vincolata o no) e dei modificatori (D17).
+
+**Migrazione.** Elencare all'autore le specializzazioni esistenti che portano bonus a statistiche, massimi o difese, proponendo per ciascuna la passiva generale equivalente, con un nome. Decide l'autore: il programma non converte nulla da solo.
+
+**Test.**
+- L'editor rifiuta «+20 PF massimi» su una specializzazione.
+- Una passiva generale «+5% blocco» vale qualunque nodo si usi, e anche quando il personaggio viene attaccato.
+
+## D106 — Fuori dalle proprie azioni valgono solo le passive generali
+
+Risponde alla domanda 2 (parte D99–D100) di «Dopo D91–D100» («Nessuna»). Precisa D100.
+
+**Regola.**
+- Fuori dalle proprie azioni (quando il personaggio viene colpito, a inizio turno, in ogni momento in cui non sta usando un nodo) non vale nessuna passiva di nodo. Valgono solo le passive generali (D105).
+- Anche l'attacco base, che non usa nessun nodo, riceve solo le passive generali.
+- Regola unica, insieme a D105: la specializzazione di un nodo agisce solo sulle azioni compiute con quel nodo o un discendente; tutto il resto è una passiva generale.
+
+**Ciò che un'azione produce.**
+- Una specializzazione agisce sull'azione e su tutto ciò che l'azione crea. Gli status che l'azione applica portano gli effetti della specializzazione e li mantengono per tutta la loro durata, anche quando il personaggio non sta agendo.
+- Esempio: specializzazione di «Scudo» che fa riflettere il 10% del danno fisico. Lanciato lo Scudo, lo status riflette finché dura.
+
+**Reazioni ed effetti permanenti.**
+- Una reazione come «quando vieni colpito, contrattacca», o un riflesso del danno che deve valere sempre senza lanciare nulla, è una passiva generale del personaggio.
+- Il Master la concede quando vuole, per esempio alla chiusura di un ciclo, insieme alla specializzazione o al suo posto.
+
+| Dove sta l'effetto | Vale quando il personaggio è colpito? |
+|---|---|
+| Passiva generale del personaggio | Sì, sempre |
+| Specializzazione che potenzia lo status creato dall'abilità | Sì, finché lo status dura |
+| Passiva di un nodo, senza aver agito con quel nodo | No |
+
+**Migrazione.** Elencare all'autore le specializzazioni esistenti con effetti che scattano fuori dalle azioni del personaggio (quando è colpito, a inizio turno, sull'attacco base), proponendo per ciascuna la forma corretta: passiva generale, oppure effetto dello status creato dall'abilità. Decide l'autore.
+
+**Non ora.** Le posture («vale il nodo usato per ultimo») sono una possibile estensione futura. Non si implementano e non si predispone nulla.
+
+**Test.**
+- Passiva del nodo «Scherma» di tipo «quando vieni colpito»: il personaggio viene colpito senza aver agito con Scherma → non scatta.
+- Passiva generale «riflette 10% del danno fisico» → scatta sempre.
+- Scudo lanciato con la specializzazione «riflette 10%»: il personaggio viene colpito nel turno di un avversario → il danno viene riflesso.
 
 ---
 

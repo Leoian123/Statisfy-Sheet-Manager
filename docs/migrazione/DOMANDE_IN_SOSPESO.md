@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. **Aperte: quelle della sezione «Dopo D91–D100».**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. **Nessuna domanda aperta.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -685,7 +685,7 @@ Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma fun
 
 Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
 
-#### 1. Dare progresso a un'istanza già piena fa crescere il nuovo percorso molto più in fretta
+#### 1. Dare progresso a un'istanza già piena fa crescere il nuovo percorso molto più in fretta — **Risposta: D101**
 
 - **Adesso:** come dice D93. L'eccesso è in punti di grado X: su un'istanza al grado I ogni punto vale 68,7%.
 - **Perché lo chiedo:** D94 dice che il secondo percorso è lungo quanto il primo. Ma chi dà i punti all'istanza a X, 100% invece che alla nuova arriva molto prima.
@@ -698,7 +698,7 @@ Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con 
   - il cambio vale solo per l'eccesso «di passaggio» (l'istanza arriva a X con quell'avanzamento), non per i punti dati a un'istanza già piena.
 - **Cosa cambia al tavolo:** con «come adesso» conviene sempre dare i punti all'abilità padroneggiata.
 
-#### 2. Una concessione vincolata valsa quando il personaggio non aveva l'abilità
+#### 2. Una concessione vincolata valsa quando il personaggio non aveva l'abilità — **Risposta: D102**
 
 - **Adesso:** l'occasione è passata. La concessione è «già valsa» dalla prima volta, anche se non c'era un insight da dare.
 - **Esempio:** un Guerriero senza «Spada» ha la classe che concede «Spada III» vincolata. Poi impara la Spada da sé fino al VI. Lascia la classe e la riprende: nessun insight.
@@ -708,7 +708,7 @@ Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con 
   - conta la prima volta che l'insight viene dato: resta disponibile finché non arriva.
 - **Cosa cambia al tavolo:** con la seconda, lasciare e riprendere una fonte dopo aver imparato l'abilità dà l'insight una volta.
 
-#### 3. «Riapprendi invece» dopo una salita (D91)
+#### 3. «Riapprendi invece» dopo una salita (D91) — **Risposta: D103**
 
 - **Adesso:** rifiutato. Chi aveva «Spada» II e la riceve al V sale al V, 24,4%; non può scegliere di riapprendere al posto.
 - **Perché lo chiedo:** D88 lascia al giocatore la scelta di usare ciò che riceve per riapprendere da zero. Qui non è chiaro che cosa vorrebbe dire: non c'è un insight da togliere, c'è un grado ricevuto.
@@ -721,7 +721,7 @@ Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con 
 
 Dettagli in [D96_D98.md](D96_D98.md). Non blocca: il programma funziona con ciò che è scritto in «Adesso».
 
-#### 1. Se gli usi per ricarica aumentano mentre la ricarica scorre, l'uso in più c'è subito?
+#### 1. Se gli usi per ricarica aumentano mentre la ricarica scorre, l'uso in più c'è subito? — **Risposta: D104**
 
 - **Adesso:** sì. Dardo Arcano, 1 uso, ricarica di un giorno: lo lanci, poi ricevi uno status che porta gli usi a 2. Puoi lanciarlo di nuovo subito, e la ricarica continua da dov'era.
 - **Perché lo chiedo:** D96 parla di usi che ci sono già quando la ricarica parte. Non dice che cosa succede se arrivano dopo.
@@ -734,7 +734,7 @@ Dettagli in [D96_D98.md](D96_D98.md). Non blocca: il programma funziona con ciò
 
 Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso». Le prime due sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non la toglie.
 
-#### 1. Il bonus di una specializzazione a una statistica, a un massimo o a una difesa vale sempre?
+#### 1. Il bonus di una specializzazione a una statistica, a un massimo o a una difesa vale sempre? — **Risposta: D105**
 
 - **Adesso:** sì, sempre. Fuori dal loro nodo tacciono solo i bonus a ciò che un'azione legge per chi agisce: precisione, probabilità di critico, moltiplicatori del danno.
 - **Perché lo chiedo:** D100 dice che un bonus alla scheda vale solo usando il suo nodo. Ma ci sono bonus che un'azione di chi li possiede non legge mai:
@@ -747,7 +747,7 @@ Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona co
   - una specializzazione non può portarli: l'editor li rifiuta.
 - **Cosa cambia al tavolo:** una specializzazione che dà vita o difesa continua a valere, oppure smette di servire.
 
-#### 2. Le passive di chi non sta agendo valgono?
+#### 2. Le passive di chi non sta agendo valgono? — **Risposta: D106**
 
 - **Adesso:** sì, tutte. Quando un personaggio viene colpito, o a inizio turno, scattano le passive di ogni suo nodo. Lo stesso con l'attacco base, che non usa nessun nodo.
 - **Perché lo chiedo:** D100 dice «vale usando quel nodo o un suo discendente». Chi viene colpito non sta usando nessun nodo: alla lettera, una passiva di Scherma «quando vieni colpito, contrattacca» non scatterebbe mai.
