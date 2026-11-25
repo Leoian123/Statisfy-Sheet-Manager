@@ -1308,9 +1308,8 @@ def roll_drop(profile: dict, rng) -> dict:
 # sotto non toccano il database: ricevono `sfere`, le definizioni preparate da app/sfere.py (`sfere.definizioni`):
 #   {id, key, name, it, field, flags[], compat, giudizi{id dell'altra sfera: giudizio}, nota, meta{name, text}|None,
 #    note_gradi, archiviata}
-# - `key` è il codice con cui le bozze della Forgia e le abilità salvate indicano la sfera («Vis»): `sphere_of` è il
-#   solo punto in cui diventa una definizione (e quindi un id). Transizione fino al passo 7, come le sigle delle
-#   risorse nelle meccaniche (D4).
+# - `key` è il codice con cui le bozze della Forgia indicano la sfera («Vis»), e non cambia mai. Ciò che si salva è
+#   l'id: il codice diventa una definizione in `sphere_of` (per i calcoli del wizard) e un id in `forge.build`.
 # - `compat` è il giudizio che la sfera dà a ogni altra sfera per cui non ha una riga in `giudizi`.
 # - una sfera pura si riconosce dal flag `sfera_pura`, mai dal nome.
 def sphere_of(sfere: list[dict] | None, key: Any) -> dict | None:
@@ -1513,15 +1512,12 @@ def spell_meta_names(meta: list[str], sfere: list[dict] | None) -> list[str]:
 # ---- Miracoli (decisioni 13–22 di docs/PROPOSTE.md): i miracoli sono skill, livelli 1–10 ----
 # Gli dei (passo 5) sono voci del catalogo: le funzioni ricevono `dei`, le definizioni preparate da app/dei.py
 # (`dei.definizioni`): {id, key, name, domain, origin, epithet, sphere, tone, affine[], vows[], archiviata}.
-# `key` è ciò che le bozze della Forgia salvano («luxor»); le voci della libreria e le abilità salvate tengono il nome.
-def god_of(dei: list[dict] | None, *, key: Any = None, name: Any = None) -> dict | None:
-    """Il dio indicato dalla chiave di una bozza o dal nome scritto in una voce salvata: è il solo punto in cui una
-    chiave o un nome diventano una definizione (e quindi un id). Transizione fino al passo 7 (D16)."""
-    if key is not None:
-        return next((g for g in dei or [] if g["key"] == key), None)
-    trovato = next((g for g in dei or [] if g["name"] == name), None)
-    # un dio rinominato dall'editor conserva il nome di prima fra gli altri nomi: le voci salvate lo ritrovano
-    return trovato or next((g for g in dei or [] if name and name in (g.get("alias") or ())), None)
+# `key` è la chiave che le bozze della Forgia mandano («luxor»): non cambia mai. Ciò che si salva è l'id.
+def god_of(dei: list[dict] | None, *, key: Any) -> dict | None:
+    """Il dio indicato dalla chiave di una bozza: è il punto in cui la chiave diventa una definizione (e quindi un
+    id). Un dio non si cerca mai per nome: le voci salvate lo indicano per id (il nome scritto nelle voci di prima
+    passa solo da `dei.per_nome`)."""
+    return next((g for g in dei or [] if g["key"] == key), None)
 
 
 MIRACLE_NATURES = [

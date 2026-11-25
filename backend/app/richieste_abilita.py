@@ -1,9 +1,20 @@
 """Le richieste di decisione sulle abilità (passo 7d della migrazione a entità; D2, D13, D16, D32, D59).
 
-Quattro tipi, registrati in app/decisioni.py: ognuno ha lo schema del suo contenuto (**solo id**: l'istanza del
-personaggio, l'abilità del catalogo, il dio, il PG) e l'esecutore che ne applica l'esito **nella transazione della
+Quattro tipi, registrati in app/decisioni.py: ognuno ha lo schema del suo contenuto e l'esecutore che ne applica l'esito **nella transazione della
 decisione**, chiamando le funzioni che già scrivono le tabelle (app/pg_abilita.py, app/abilita.py) con la richiesta
 da cui tutto nasce (`ticket_id`). Nessun'altra via applica l'effetto di una richiesta.
+
+**Che cosa nel contenuto è un id e che cosa no.** Sono id, e solo id: l'istanza del personaggio (`istanza_id`),
+l'abilità del catalogo (`abilita_id`), il dio (`dio_id`), il PG (`pg_id`), la categoria (`categoria_id`). Dentro
+una meccanica (`mech`) ogni entità è un riferimento (`voce:<id>`, o un tipo di danno di sistema). Sono **testo**,
+perché sono ciò che la richiesta propone di creare o racconta e non indicano nessuna entità: il nome e la descrizione
+della skill o del miracolo da creare, il rapporto con il dio (`contesto_dio`), i voti e la nota del wizard. Sono
+**chiavi di elenchi chiusi delle regole**, non entità del catalogo: la natura del miracolo e «contro la volontà del
+dio» (`forgia.natura`, `forgia.contro`).
+
+Questo modulo non legge e non scrive tabelle di altri: le abilità e i rami da app/abilita.py, gli dei da app/dei.py,
+le istanze da app/pg_abilita.py, la libreria della Forgia da app/libreria_forgia.py; la richiesta (`tickets`) la
+scrive app/decisioni.py. Qui si leggono solo le richieste aperte e i personaggi.
 
 - `evoluzione` (solo skill, D2): alla chiusura di un ciclo il giocatore propone la skill successiva — un ramo che il
   catalogo ha già (`abilita_id`) oppure una definizione nuova che deriva dalla sua (`nuova`: nasce nel catalogo solo
@@ -17,9 +28,9 @@ da cui tutto nasce (`ticket_id`). Nessun'altra via applica l'effetto di una rich
 - `miracolo` (D16): chi compone un miracolo manda la bozza, il dio per id e la motivazione; il miracolo esiste solo
   quando il Master accetta, anche modificato. Accettando nasce la definizione nel catalogo e, se chiesto, l'istanza.
 
-Il contenuto si rende **canonico** due volte: quando la richiesta nasce e quando viene eseguita. Dentro una meccanica
-i tipi di danno e gli status diventano riferimenti nei punti che lo fanno (`abilita.mech_da_nomi`,
-`pg_abilita.aggiunta_valida`): il contenuto salvato non porta nomi usati come riferimenti.
+Il contenuto si rende **canonico** due volte: quando la richiesta nasce e quando viene eseguita. Una meccanica può
+arrivare dall'editor con i nomi: diventa riferimenti nei punti che lo fanno (`abilita.mech_da_nomi`,
+`pg_abilita.aggiunta_valida`) prima di essere salvata, così il contenuto salvato non porta nomi usati come riferimenti.
 
 Chi può proporre lo dice `autore_di`: il Master sempre, il giocatore solo per i suoi PG e solo dove il tipo lo
 ammette. Le rotte sono in app/routers/richieste_abilita.py; l'esito passa da `POST /api/tickets/{id}/decisione`.
@@ -33,10 +44,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo, decisioni, dei, rules, status
+from . import decisioni, dei, libreria_forgia, rules
 from . import mech as MECH
 from . import pg_abilita as PA
-from .models import Abilita, Character, Dio, Npc, PgAbilita, Ticket, User
+from .models import Abilita, Character, Dio, Npc, PgAbilita, Ticket, User  # Abilita, Dio, PgAbilita, Npc: solo come tipi
 
 EVOLUZIONE, VARIANTE, SPECIALIZZAZIONE, MIRACOLO = "evoluzione", "variante", "specializzazione", "miracolo"
 TIPI = (EVOLUZIONE, VARIANTE, SPECIALIZZAZIONE, MIRACOLO)
@@ -52,7 +63,7 @@ class NonPermesso(Exception):
     """Chi chiede non può proporre questa richiesta per questo personaggio."""
 
 
-# ---------------------------------------------------------------- schemi del contenuto (solo id)
+# ---------------------------------------------------------------- schemi del contenuto (le entità: solo id)
 
 class _C(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -97,8 +108,9 @@ class ContenutoSpecializzazione(_C):
 
 
 class ForgiaMiracolo(_C):
-    """Ciò che il wizard della Forgia raccoglie oltre alla definizione: testi e scelte da elenchi chiusi delle regole,
-    nessun riferimento a un'entità. Finisce nella voce della libreria della Forgia, com'era."""
+    """Ciò che il wizard della Forgia raccoglie oltre alla definizione: testi e scelte da elenchi chiusi delle regole
+    (`natura`, `contro`: chiavi di rules.MIRACLE_NATURES e MIRACLE_AGAINST), nessun riferimento a un'entità. Finisce
+    nella voce della libreria della Forgia, che indica la definizione per id."""
     natura: str = Field("", max_length=40)
     livello: int = Field(1, ge=1, le=10)
     costo: int = Field(0, ge=0, le=10 ** 7)
@@ -169,13 +181,8 @@ def _char_id(p: PA.Portatore | None) -> int | None:
 
 def _proponi(db: Session, tipo: str, contenuto: BaseModel, *, user: User, autore: str, titolo: str, testo: str,
              p: PA.Portatore | None, destinatario: int | None = None) -> Ticket:
-    tk = decisioni.proponi(db, tipo, contenuto.model_dump(mode="json"), autore_tipo=autore, autore_id=user.id,
-                           titolo=titolo, testo=testo, char_id=_char_id(p))
-    if destinatario is not None and destinatario != user.id:
-        tk.recipient_id = destinatario
-        tk.seen_by_recipient = False
-    db.flush()
-    return tk
+    return decisioni.proponi(db, tipo, contenuto.model_dump(mode="json"), autore_tipo=autore, autore_id=user.id,
+                             titolo=titolo, testo=testo, char_id=_char_id(p), destinatario_id=destinatario)
 
 
 # ---------------------------------------------------------------- evoluzione (solo skill, D2)
@@ -212,7 +219,7 @@ def _controlla_evoluzione(db: Session, c: ContenutoEvoluzione) -> tuple[PgAbilit
             raise RichiestaNonValida(f"{_chi(p)} conosce già «{ramo.voce.nome}».")
     else:
         n = c.nuova
-        if catalogo.trova(db, "abilita", n.nome, "skill") is not None:
+        if AB.per_nome(db, "skill", n.nome) is not None:
             raise RichiestaNonValida(f"Nel catalogo c'è già una skill «{n.nome.strip()}»: se è il ramo giusto sceglila "
                                      "dall'elenco, altrimenti cambia nome.")
         if n.categoria_id is not None and not any(k["id"] == n.categoria_id for k in AB.categorie(db)):
@@ -403,12 +410,12 @@ def _esegui_specializzazione(db: Session, tk: Ticket, c: ContenutoSpecializzazio
 def _controlla_miracolo(db: Session, c: ContenutoMiracolo) -> tuple[Dio, Character | None]:
     """Le regole della bozza sullo stato di adesso; rende canonica la meccanica (riferimenti, e il tipo di danno del
     dominio del dio, D41)."""
-    g = db.get(Dio, c.dio_id)
+    g = dei.per_id(db, c.dio_id)
     if g is None:
         raise RichiestaNonValida("Il dio indicato non è nel catalogo.")
     if g.voce.stato == "archiviata":
         raise RichiestaNonValida(f"{g.voce.nome} è archiviato nel catalogo: non concede miracoli nuovi.")
-    if catalogo.trova(db, "abilita", c.nome, "miracolo") is not None:
+    if AB.per_nome(db, "miracolo", c.nome) is not None:
         raise RichiestaNonValida(f"Nel catalogo c'è già un miracolo «{c.nome.strip()}»: scegli un altro nome.")
     try:
         mech = AB.mech_da_nomi(db, c.mech, "miracolo")
@@ -461,20 +468,18 @@ def _esegui_miracolo(db: Session, tk: Ticket, c: ContenutoMiracolo) -> dict:
         raise _errore(ex) from None
     voce = None
     if c.forgia is not None:
-        from .routers import forge as forgia  # import locale: è il modulo che scrive la libreria della Forgia
+        # la voce della libreria indica la definizione per id: il dio, il dominio, la potenza, l'effetto e la meccanica
+        # sono della definizione e non si copiano (app/libreria_forgia.py li legge dal catalogo quando la mostra)
         f = c.forgia
-        definizione = AB.definizione(db, a.voce_id)
-        voce = forgia.in_libreria(db, "miracles", {
-            "name": a.voce.nome,
-            "summary": f"{g.voce.nome} · Lv {f.livello}" + (f" · {f.costo} MP" if f.costo else "")
-                       + (f" · potenza {rules.fmt_dec(c.potenza_a)} + {rules.fmt_dec(c.potenza_b)} × Fede"
-                          if c.potenza_a is not None and c.potenza_b is not None else ""),
-            "type": "Miracolo", "god": g.voce.nome, "domain": definizione["tipi_danno"][0] if definizione["tipi_danno"] else "",
-            "nature": f.natura, "effect": c.descrizione, "level": f.livello, "potenza_a": c.potenza_a,
-            "potenza_b": c.potenza_b, "cost": f.costo, "cd": f.ricarica, "vows": list(f.voti), "against": f.contro,
-            "againstNote": f.contro_nota, "assignedTo": pg.id if pg is not None else None, "forced": False,
-            "mech": definizione["mech_nomi"], "abilita_id": a.voce_id, "ticket_id": tk.id,
-        }, assegnata_a=pg, messaggio=f"Miracolo: «{a.voce.nome}» accettato dalla richiesta #{tk.id}.").id
+        try:
+            voce = libreria_forgia.crea(db, "miracles", {
+                "name": a.voce.nome, "type": "Miracolo", "nature": f.natura, "level": f.livello, "cost": f.costo,
+                "cd": f.ricarica, "vows": list(f.voti), "against": f.contro, "againstNote": f.contro_nota,
+                "assignedTo": pg.id if pg is not None else None, "forced": False, "ticket_id": tk.id,
+            }, abilita_id=a.voce_id, assegnata_a=pg,
+                messaggi=[f"Miracolo: «{a.voce.nome}» accettato dalla richiesta #{tk.id}."]).id
+        except libreria_forgia.VoceNonValida as ex:
+            raise _errore(ex) from None
     return {"abilita_id": a.voce_id, **({"pg_id": pg.id, "istanza_id": r.id} if r is not None else {}),
             **({"voce_forgia_id": voce} if voce is not None else {})}
 
@@ -495,11 +500,8 @@ decisioni.registra(MIRACOLO, ContenutoMiracolo, _esegui_miracolo)
 
 def _rami(db: Session, p: PA.Portatore, a: Abilita) -> list[dict]:
     """I rami che il catalogo ha già per quella skill e che il portatore non conosce: [{id, nome, descrizione}]."""
-    out = []
-    for d in db.scalars(select(Abilita).where(Abilita.deriva_da_id == a.voce_id)):
-        if d.voce.stato != "archiviata" and PA.conosce(db, p, d.voce_id) is None:
-            out.append({"id": d.voce_id, "nome": d.voce.nome, "descrizione": d.voce.descrizione or ""})
-    return sorted(out, key=lambda x: catalogo.norm(x["nome"]))
+    return [{"id": d.voce_id, "nome": d.voce.nome, "descrizione": d.voce.descrizione or ""}
+            for d in AB.rami_di(db, a.voce_id) if PA.conosce(db, p, d.voce_id) is None]
 
 
 def _prova(fn) -> str:
@@ -553,6 +555,8 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
     """**Tutto ciò che serve per decidere senza guardare lo schermo** (D13), con i nomi accanto agli id:
     {tipo, righe [[etichetta, valore]…] da leggere, avviso ("" oppure perché oggi non si potrebbe eseguire),
      mech_nomi (la meccanica del contenuto con i nomi, per l'editor), mech_testo,
+     mech_nelle_righe (il testo della meccanica è già una delle righe: chi mostra non lo ripete; lo dice il server,
+     non l'etichetta della riga),
      rami / categorie (evoluzione), dei / personaggi (miracolo), miracolo (l'abilità è un miracolo: c'è la nota sul dio),
      base_testo (la meccanica di base dell'abilità)}.
     Il contenuto vero resta `ticket.contenuto`: questo lo spiega."""
@@ -564,12 +568,12 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         c = SCHEMI[tipo].model_validate((tk.esito or {}).get("contenuto") or tk.contenuto or {})
     except ValueError:
         return {"tipo": tipo, "righe": [], "avviso": "Il contenuto non rispetta più lo schema: rifiuta la richiesta."}
-    out: dict = {"tipo": tipo, "righe": [], "avviso": "", "mech_nomi": None, "mech_testo": ""}
+    out: dict = {"tipo": tipo, "righe": [], "avviso": "", "mech_nomi": None, "mech_testo": "", "mech_nelle_righe": False}
     righe: list[list[str]] = out["righe"]
     chiusa = tk.status not in decisioni.APERTE  # a decisione presa non si chiede più se oggi si potrebbe eseguire
     prova = (lambda fn: "") if chiusa else _prova
     if tipo == MIRACOLO:
-        g = db.get(Dio, c.dio_id)
+        g = dei.per_id(db, c.dio_id)
         pg = db.get(Character, c.pg_id) if c.pg_id is not None else None
         righe.append(["Miracolo", c.nome])
         righe.append(["Dio", g.voce.nome if g else "—"])
@@ -622,6 +626,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
     if c.mech is not None:
         out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech), mech_testo=PA.testo_aggiunta(tab, c.mech))
         righe.append(["Aggiunge", out["mech_testo"] or "—"])
+        out["mech_nelle_righe"] = True
     else:
         righe.append(["Aggiunge", "da definire: scrivila tu e accetta «con modifiche»"])
     if c.contesto_dio:

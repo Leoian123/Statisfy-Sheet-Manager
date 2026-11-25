@@ -79,7 +79,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         <span className="small muted">Proposta da {AUTORE[t.autore_tipo ?? ""] ?? "—"}{t.autore_tipo === "giocatore" ? ` (${t.author_name})` : ""}</span>
         {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
-        {ctx?.mech_testo && !ctx.righe.some(([k]) => k === "Aggiunge") && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
+        {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {!abilita && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctxErr && <InlineError message={ctxErr} />}

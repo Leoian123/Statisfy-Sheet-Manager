@@ -9,7 +9,12 @@ Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e qu
                      catalogo (app/pg_abilita.py, passo 7b), non scrivendo una copia sulla scheda
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
   {"chars": [{id, name, level, classe, exp_pct, stats, skills, active_skills, titles, reputation, ri, derived}],
-   "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]}}
+   "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]},
+   "sfere", "dei": le definizioni di app/sfere.py e app/dei.py, "categorie_skill": {tipo della skill: id della categoria}}
+
+**Le voci indicano le entità per id.** La bozza di un wizard arriva con la chiave del dio («luxor») e il codice delle
+sfere («Vis»), che non cambiano mai: qui diventano id (`dio_id`, `sfera_id`, `categoria_id`) e la voce costruita non
+porta né nomi né codici. I nomi servono solo a mostrare, e si leggono dal catalogo in quel momento (`riepilogo`).
 """
 from __future__ import annotations
 
@@ -300,9 +305,10 @@ def skill_build(d: dict, ctx: dict) -> dict:
     att = d.get("mode") == "attiva"
     rows = [{"what": txt(r.get("what")), "unit": r.get("unit") or "%", "vals": [R.clean(as_num(v) or 0) for v in lst(r.get("vals"))[:R.SKILL_GRADES]]}
             for r in _skill_rows(d)]
-    g1 = R.grade_text(rows, 1) or "—"
-    return {
+    e = {
         "name": txt(d.get("name")), "type": d.get("type"), "mode": "attiva" if att else "passiva",
+        # la categoria del catalogo che corrisponde al tipo scelto nel wizard (D60), per id
+        "categoria_id": (ctx.get("categorie_skill") or {}).get(d.get("type")),
         "res": d.get("res") if att else None, "cost": as_int(d.get("cost"), 1, 99999) if att else None,
         "cd": as_int(d.get("cd"), 0, 99) if att else None, "effect": txt(d.get("effect")), "perGrade": rows,
         "costRedPerGrade": R.clean(as_num(d.get("costRed")) or 0) if att else 0, "passiveX": txt(d.get("passiveX")),
@@ -310,9 +316,8 @@ def skill_build(d: dict, ctx: dict) -> dict:
         "method": txt(d.get("method")) or "Level up", "assignedTo": c["id"] if c else None,
         "mech": mech_final(d, "skill" if att else "passiva", as_int(d.get("cost"), 1, 99999) if att else None,
                            str(d.get("res") or "SP"), as_int(d.get("cd"), 0, 99) if att else None, [d.get("type")]),
-        "summary": f"{d.get('type')} · {'attiva, ' + R.fmt_n(as_num(d.get('cost')) or 0) + ' ' + str(d.get('res')) + ', cd ' + R.fmt_n(as_num(d.get('cd')) or 0) if att else 'passiva'}"
-                   f" · Grado I: {g1}" + (f" · assegnata a {c['name']}" if c else ""),
     }
+    return {**e, "summary": riepilogo("skills", e)}
 
 
 # ======================================================================
@@ -735,6 +740,11 @@ def _spheres(d: dict) -> list[dict]:
     return [{"s": dct(x).get("s"), "role": txt(dct(x).get("role")), "trav": bool(dct(x).get("trav"))} for x in lst(d.get("spheres"))]
 
 
+def _sfera_id(ctx: dict, codice: Any) -> int | None:
+    """L'id della sfera che la bozza indica con il codice (ctx["sfere"] = definizioni di app/sfere.py)."""
+    return next((s["id"] for s in ctx.get("sfere") or [] if s["key"] == codice), None)
+
+
 def _levels(d: dict) -> dict:
     env = dct(d.get("env"))
     lvl = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL)
@@ -832,19 +842,18 @@ def spell_build(d: dict, ctx: dict) -> dict:
     assign = bool(d.get("assign") and A["can_skill"] and A["char"])
     sph = _spheres(d)
     mech = _spell_mech(d, ctx)
-    ops = mech_ops(mech)
-    return {
+    e = {
         "name": txt(d.get("name")),
-        "summary": f"Lv {V['L']['cast']} · {'+'.join(x['s'] for x in sph)} · {R.fmt_n(V['cost'])} MP"
-                   + (f" · {ops}" if ops else "") + f" · backlash {B['band']}",
         "type": "Incantesimo", "effect": txt(d.get("effect")), "origin": d.get("origin"),
-        "spheres": [{"sphere": x["s"], "role": x["role"], "traverso": x["trav"]} for x in sph], "combo": bool(d.get("combo")),
+        "spheres": [{"sfera_id": _sfera_id(ctx, x["s"]), "role": x["role"], "traverso": x["trav"]} for x in sph],
+        "combo": bool(d.get("combo")),
         "level": V["L"]["base"], "castLevel": V["L"]["cast"], "efficacy": V["L"]["eff"],
         "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")), "env": dct(d.get("env")),
         "cost": int(V["cost"]), "castTurns": V["turns"], "cd": int(V["cd"]),
         "backlash": {"score": B["score"], "band": B["band"]}, "assignedTo": A["char"]["id"] if assign else None,
         "mech": mech,
     }
+    return {**e, "summary": riepilogo("spells", {**e, "spheres": [{"sphere": x["s"]} for x in sph]})}
 
 
 def _spell_mech(d: dict, ctx: dict) -> dict | None:
@@ -945,28 +954,52 @@ def miracle_compute(d: dict, ctx: dict) -> dict:
 def miracle_build(d: dict, ctx: dict) -> dict:
     A = _miracle_state(d, ctx)
     V = A["V"]
-    nat = next(n for n in R.MIRACLE_NATURES if n["key"] == d.get("nature"))
     assign = bool(d.get("assign") and A["char"])
     mech = _miracle_mech(d, ctx)
-    ops = mech_ops(mech)
-    costo = int(V["cost"])
-    return {
+    e = {
         "name": txt(d.get("name")),
-        "summary": f"{V['god']['name']} · {nat['name']} · Lv {V['L']}" + (f" · {R.fmt_n(costo)} MP" if costo else "")
-                   + (f" · {ops}" if ops else "")
-                   + (f" · potenza {R.fmt_dec(V['a'])} + {R.fmt_dec(V['b'])} × Fede" if A["power"]["definita"] else ""),
-        "type": "Miracolo", "god": V["god"]["name"], "domain": V["god"]["domain"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
+        "type": "Miracolo", "dio_id": V["god"]["id"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
         "level": V["L"], "potenza_a": V["a"], "potenza_b": V["b"],
-        "cost": costo, "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
+        "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
         "assignedTo": A["char"]["id"] if assign else None, "forced": False,
         "mech": mech,
     }
+    return {**e, "summary": riepilogo("miracles", {**e, "god": V["god"]["name"]})}
 
 
 def _miracle_mech(d: dict, ctx: dict) -> dict | None:
-    """Meccanica del miracolo con il costo Mana e la ricarica del wizard, il dio come etichetta."""
+    """Meccanica del miracolo con il costo Mana e la ricarica del wizard. Il dio non si scrive fra le etichette: è
+    della definizione (`dio_id`), e chi usa il miracolo lo riceve come etichetta derivata (app/uso.py)."""
     V = _miracle_vals(d, ctx)
-    return mech_final(d, "miracolo", as_int(V["cost"], 0, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [V["god"]["name"]] if V["god"] else [])
+    return mech_final(d, "miracolo", as_int(V["cost"], 0, 10 ** 7), "MP", as_int(V["cd"], 0, 999))
+
+
+# ======================================================================
+# Il riepilogo di una skill, di un incantesimo o di un miracolo
+# ======================================================================
+def riepilogo(kind: str, e: dict) -> str:
+    """La riga che riassume una voce. Non si salva: si compone quando la voce si mostra, da ciò che il wizard ha
+    raccolto e dai **nomi letti in quel momento dal catalogo**, che chi chiama mette accanto agli id: `god` (il nome
+    del dio), `spheres[].sphere` (il codice di ogni sfera), `mech` (la meccanica della definizione)."""
+    ops = mech_ops(e.get("mech"))
+    if kind == "skills":
+        att = e.get("mode") == "attiva"
+        g1 = R.grade_text(lst(e.get("perGrade")), 1) or "—"
+        uso = (f"attiva, {R.fmt_n(R.num(e.get('cost')))} {e.get('res')}, cd {R.fmt_n(R.num(e.get('cd')))}" if att
+               else "passiva")
+        return f"{e.get('type')} · {uso} · Grado I: {g1}"
+    if kind == "spells":
+        sfere = "+".join(str(x.get("sphere")) for x in lst(e.get("spheres")) if dct(x).get("sphere"))
+        return (f"Lv {e.get('castLevel')} · {sfere} · {R.fmt_n(R.num(e.get('cost')))} MP" + (f" · {ops}" if ops else "")
+                + f" · backlash {dct(e.get('backlash')).get('band')}")
+    if kind == "miracles":
+        nat = next((n["name"] for n in R.MIRACLE_NATURES if n["key"] == e.get("nature")), "")
+        a, b = e.get("potenza_a"), e.get("potenza_b")
+        costo = R.num(e.get("cost"))
+        return (" · ".join(x for x in (txt(e.get("god")), nat, f"Lv {e.get('level')}") if x)
+                + (f" · {R.fmt_n(costo)} MP" if costo else "") + (f" · {ops}" if ops else "")
+                + (f" · potenza {R.fmt_dec(a)} + {R.fmt_dec(b)} × Fede" if a is not None and b is not None else ""))
+    return txt(e.get("summary"))
 
 
 # ======================================================================
@@ -1087,11 +1120,10 @@ def item_apply(e: dict, pg: dict) -> list[str]:
 ASSIGNABLE = ["titles", "items", "skills", "spells", "miracles"]
 
 
-def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None, conosce: bool = False) -> dict:
+def assign_preview(kind: str, e: dict, c: dict, conosce: bool = False) -> dict:
     """Esito dell'assegnazione di una voce della libreria al PG `c` (dict di contesto):
     {error, issues (servono force), info (solo da leggere), lines/replaces (titoli), unmet (oggetti), text}.
-    `dei` = gli dei del catalogo
-    (definizioni di app/dei.py): la voce di un miracolo tiene il nome del suo dio. `conosce` = il PG conosce già la
+    `e` = la voce come si mostra (`libreria_forgia.dati`: con i codici delle sfere letti dal catalogo). `conosce` = il PG conosce già la
     definizione del catalogo di questa skill, incantesimo o miracolo (lo dice chi chiama, per id: passo 7b)."""
     out: dict = {"error": "", "issues": [], "info": [], "lines": [], "replaces": None, "unmet": []}
     name = txt(e.get("name"))

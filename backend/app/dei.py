@@ -10,9 +10,9 @@ anche un tipo di danno, quello dei miracoli concessi dai suoi dei: l'elenco dei 
 `domini`. Un dominio nasce quando serve: indicandone il nome alla creazione di un dio, o con `trova_o_crea_dominio`.
 
 Regole:
-- nel programma un dio si indica con il suo id. La **chiave** («luxor») è ciò che le bozze della Forgia salvano, il
-  **nome** è ciò che tengono le voci della libreria e le abilità salvate: diventano una definizione in un punto
-  solo, `rules.god_of`;
+- nel programma un dio si indica con il suo id, ed è l'id ciò che si salva. La **chiave** («luxor») è ciò che le
+  bozze della Forgia mandano: non cambia mai, e diventa una definizione in `rules.god_of`. Il **nome** non indica
+  mai un dio: le voci scritte prima che la libreria della Forgia salvasse l'id passano da `per_nome`, e solo da lì;
 - il favore di un personaggio verso un dio resta nella reputazione della scheda (fuori da questa migrazione) e non
   entra in nessuna formula nuova (D16); la potenza dei miracoli si rifà al passo 7.
 """
@@ -97,7 +97,7 @@ def definizioni(db: Session) -> list[dict]:
     """Tutti gli dei del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ha un miracolo di un
     dio archiviato lo conserva). La forma è descritta in rules.py («Gli dei»). `domain` è il nome del dominio divino
     (vuoto se non ne ha), `domain_id` il suo id; `alias` = gli altri nomi (anche quelli che aveva prima di essere
-    rinominato: `rules.god_of` lo ritrova anche da quelli)."""
+    rinominato: `per_nome` lo ritrova anche da quelli)."""
     tutti = _tutti(db)
     alias = catalogo.alias_di(db, [g.voce_id for g in tutti])
     return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome, "alias": alias.get(g.voce_id, []),
@@ -116,6 +116,20 @@ def pubblici(defs: list[dict]) -> list[dict]:
 
 def per_chiave(db: Session, chiave: str) -> Dio | None:
     return db.scalar(select(Dio).where(Dio.chiave == chiave))
+
+
+def per_id(db: Session, dio_id) -> Dio | None:
+    """Il dio con quell'id (archiviato compreso); None se l'id manca o non è di un dio."""
+    return db.get(Dio, dio_id) if isinstance(dio_id, int) and not isinstance(dio_id, bool) else None
+
+
+def per_nome(db: Session, nome) -> Dio | None:
+    """Il dio con quel nome o con uno dei suoi altri nomi (anche quello che aveva prima di essere rinominato), nella
+    forma di confronto del catalogo. **È il solo punto in cui il nome di un dio diventa un id**, e serve solo a ciò che
+    è stato scritto prima che la libreria della Forgia indicasse il dio per id (`libreria_forgia.riferimenti`) e alle
+    etichette scritte a mano in una meccanica (`abilita.mech_da_nomi`). Nel programma un dio si indica con il suo id."""
+    voce = catalogo.trova(db, "dio", nome) if str(nome or "").strip() else None
+    return db.get(Dio, voce.id) if voce else None
 
 
 def _testi(valori, cosa: str) -> list[str]:

@@ -162,15 +162,23 @@ class Issue(Base):
 
 class ForgeEntry(Base):
     """Voce della libreria della campagna creata con la Forgia del Master (skill, classe, razza, titolo, PNG,
-    incontro, incantesimo, miracolo). `data` = voce completa del wizard; `closed` = chiusura di un incontro."""
+    incontro, incantesimo, miracolo). `data` = ciò che il wizard ha raccolto e che non è di nessun'altra tabella;
+    `closed` = chiusura di un incontro. La scrive solo app/libreria_forgia.py.
+    `abilita_id` = la definizione del catalogo di una skill, di un incantesimo o di un miracolo: dio, sfere, categoria,
+    potenza e meccanica si leggono da lì e nella voce non se ne tiene copia. Le abilità non si cancellano (si
+    archiviano): la foreign key non ha `ondelete`. `assigned_to` e `npc_id`: se il PG o il PNG viene eliminato la voce
+    resta e perde il collegamento (SET NULL)."""
     __tablename__ = "forge_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), index=True)
     name: Mapped[str] = mapped_column(String(100))
     summary: Mapped[str] = mapped_column(Text, default="")
     data: Mapped[dict] = mapped_column(JSON, default=dict)
-    assigned_to: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # id del PG, senza FK
-    npc_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    assigned_to: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None,
+                                               index=True)
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     closed: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     session: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[str] = mapped_column(String(40), default="")

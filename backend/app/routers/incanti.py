@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, config, decisioni, forge, pg_abilita, rules, statistiche
+from .. import abilita, config, decisioni, forge, libreria_forgia, pg_abilita, rules, statistiche
 from .. import richieste_abilita as RA
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -78,11 +78,8 @@ def _ctx(db: Session, chars: list[Character]) -> dict:
     """Come il contesto della Forgia, ma con i soli PG indicati (il giocatore non vede le schede degli altri) e senza
     i nomi del catalogo delle abilità: chiedere un incantesimo che esiste già non è un errore (D1: la definizione è
     una sola, e l'approvazione usa quella)."""
-    lib: dict[str, list] = {k: [] for k in forge.KINDS}
-    for e in forge_router._entries(db):
-        if e.kind in ("spells", "miracles"):
-            lib[e.kind].append(e.data or {})
-    return {"chars": [forge_router._char_ctx(c) for c in chars], "library": lib, "stat_catalog": statistiche.mappa(db),
+    return {"chars": [forge_router._char_ctx(c) for c in chars],
+            "library": libreria_forgia.per_contesto(db, ("spells", "miracles")), "stat_catalog": statistiche.mappa(db),
             **forge_router.magia_ctx(db)}
 
 
@@ -188,8 +185,7 @@ def contenuto_miracolo(db: Session, c: Character, d: dict) -> dict:
     entry, err = forge.build("miracles", d, ctx)
     if entry is None:
         raise HTTPException(422, err or "Bozza non valida.")
-    god = rules.god_of(ctx["dei"], key=d.get("god") or "")
-    return {"nome": entry["name"], "descrizione": entry.get("effect") or "", "dio_id": god["id"],
+    return {"nome": entry["name"], "descrizione": entry.get("effect") or "", "dio_id": entry["dio_id"],
             "potenza_a": entry.get("potenza_a"), "potenza_b": entry.get("potenza_b"), "mech": entry.get("mech"),
             "pg_id": c.id,
             "forgia": {"natura": str(entry.get("nature") or ""), "livello": entry["level"], "costo": entry["cost"],

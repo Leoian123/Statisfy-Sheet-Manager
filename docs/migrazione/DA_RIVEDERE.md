@@ -644,3 +644,26 @@ Riassunto in [PASSO7D.md](PASSO7D.md). Le scelte sono le righe 400–426 di «Sc
 16. **Nella prova del browser il pannello non dava immagini**: ho letto testi ed elementi. L'elenco di ciò che non ho
     provato è in PASSO7D.md.
 
+## Correzioni dopo l'audit dei passi 7a–7d
+
+Riassunto in [AUDIT_7.md](AUDIT_7.md). Le scelte sono le righe 500–516 di «Scelte tecniche». I numeri sono provvisori: vanno rinumerati quando questo lavoro si unisce al passo 8.
+
+**Revisione `0016`.** È stata scritta in una copia di lavoro separata: non è sul disco del programma finché il ramo non viene unito. Al primo avvio dopo l'unione il server porta il database alla `0016`, con la solita copia datata. Il passo 8 (modificatori) parte da qui: la sua revisione è la `0017`. Sui dati reali la `0016` aggiunge la colonna e i vincoli e non cambia nessun valore.
+
+1. **Non l'ho aperto nel browser.** Le modifiche all'interfaccia sono piccole (campo «Codice» bloccato, il flag della schermata delle decisioni) e passano il controllo dei tipi e i test. Vale la pena guardare: Forgia → libreria, Plancia → libreria, Mondo → Catalogo → Statistiche, una richiesta di variante nelle decisioni.
+2. **La parte facoltativa B non è fatta** (scelta 514): l'editor delle meccaniche manda ancora il nome dello status.
+3. **Il codice di una statistica emergente non si cambia più** (scelta 505). Se ti serviva cambiarlo, dimmelo: l'alternativa è aspettare che oggetti, titoli e razze diventino entità.
+4. **Il riepilogo di un miracolo nato da una richiesta è cambiato**: ora porta anche la natura e le azioni, come quelli della Forgia.
+
+Ciò che scrive ancora un nome o un codice dove esiste un id, e perché l'ho lasciato:
+
+5. **`forge_entries.name` e `data.name` di una voce con definizione**: il nome al momento del salvataggio. La colonna è obbligatoria. Quando la voce si mostra vale il nome del catalogo.
+6. **`data.assignedTo`**: il PG scelto nel wizard, doppione di `assigned_to`. Non letto dal programma dopo il salvataggio.
+7. **Id di PG dentro il JSON, senza foreign key**: `party` ed `expByPc` di un incontro, `assignments[].char_id`. Sono id, non nomi. Per dare loro un vincolo servirebbero tabelle.
+8. **La voce di un PNG** tiene una copia della scheda del PNG com'era alla creazione (`data.npc`, con il suo id). È del passo dei PNG.
+9. **Classi, razze, titoli, oggetti** non sono ancora entità. Nelle loro voci restano per nome: la skill iniziale di una classe scelta dalla libreria (`abLib`) e la classe di provenienza, i titoli precedente, successivo e incompatibili, le razze nelle relazioni. Per codice: le statistiche (`mods`, `bonus`, `req`, `keyStats`) e la risorsa di una skill (`res`). I codici non cambiano più.
+10. **Le richieste di incantesimo** (`tickets.meta`): la bozza del giocatore (con chiavi e codici, stabili) e il riepilogo mostrato sono la fotografia della proposta. Non sono riferimenti letti dal programma, tranne la bozza quando il Master approva.
+11. **Le abilità scritte sulle schede prima del catalogo** (`skills`, `active_skills`) tengono `god` e `spheres` per nome. D59: non si convertono.
+12. **`scontri.encounter_id`** indica una voce della libreria senza foreign key. Non era fra le cose trovate; aggiungerla vuol dire ricostruire `scontri`.
+13. **`status_istanze.py` legge la tabella `status` direttamente**, mentre `status.py` si dice il solo modulo che la legge. È l'area del passo 8 e non l'ho toccata. Lo stesso per `status.crea`, che accetta ancora il nome di un tipo di danno (scelta 510).
+14. **Le rotte della Forgia leggono `campaigns`, `characters` e `npcs` direttamente.** Era così e non era fra le cose trovate.

@@ -36,14 +36,14 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import creature, decisioni, risorse, rules, status
+from .. import creature, decisioni, libreria_forgia, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..catalogo import norm as catalogo_norm
-from ..models import Character, CreaturaIstanza, ForgeEntry, Scontro, User
+from ..models import Character, CreaturaIstanza, Scontro, User
 from ..serialize import maxes_of, resources_of, rules_input
 from .characters import tidy
 
@@ -519,8 +519,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if data.tutti:
         pg_ids = list(db.scalars(select(Character.id).order_by(Character.id)))
     if data.encounter_id is not None:
-        e = db.get(ForgeEntry, data.encounter_id)
-        if e is None or e.kind != "encounters":
+        e = libreria_forgia.voce(db, data.encounter_id, "encounters")
+        if e is None:
             raise HTTPException(404, "Incontro non trovato.")
         if e.closed:
             raise HTTPException(409, "Incontro già chiuso.")
@@ -724,8 +724,8 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
     new: list[dict] = []
     rows = [c.model_dump() for c in data.creature]
     if data.encounter_id is not None:
-        e = db.get(ForgeEntry, data.encounter_id)
-        if e is None or e.kind != "encounters":
+        e = libreria_forgia.voce(db, data.encounter_id, "encounters")
+        if e is None:
             raise HTTPException(404, "Incontro non trovato.")
         rows += (e.data or {}).get("creatures") or []
     if rows:
@@ -798,7 +798,7 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
     """Per avviare uno scontro: incontri aperti della Forgia e PG (con quante abilità meccaniche hanno).
     Di ogni PG anche gli status che ha già addosso, con la durata che resta (D52): è solo un'informazione per il
     Master, che decide se toglierli o far passare il tempo prima di cominciare. Nulla si toglie da solo."""
-    encs = db.scalars(select(ForgeEntry).where(ForgeEntry.kind == "encounters").order_by(ForgeEntry.id.desc()))
+    encs = reversed(libreria_forgia.voci(db, "encounters"))
     chars = db.scalars(select(Character).order_by(Character.id))
     return {
         "encounters": [{"id": e.id, "name": e.name, "summary": e.summary, "party": (e.data or {}).get("party") or [],

@@ -6,7 +6,7 @@ Ogni modello è un `mech` valido: il Master lo sceglie, poi ritocca nomi, numeri
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import Any, Callable, Iterable
 
 
 def F(base: str = "incantesimo", tipo: str = "magico", **kw) -> dict:
@@ -220,7 +220,10 @@ TEMPLATES: list[dict] = [
 # «incantesimo» (15–30 × efficacia × molt. magico) vale 22,5 perché un miracolo non prende moltiplicatori di chi lo
 # invoca. Le basi che non sono un numero proprio (arma, % della vita, % del danno) restano com'erano: non
 # dipendevano dal miracolo e ora non dipendono più dalla Fede.
-_CONTEGGI = ("azione extra", "reazione extra")  # status il cui valore è un conteggio: non si converte (SCHEMA §9)
+# Uno status il cui valore è un conteggio (quante azioni, quante reazioni) non si converte (SCHEMA §9). Lo si
+# riconosce dai **flag della sua definizione nel catalogo**, mai dal nome: uno status rinominato, o un altro che il
+# Master ha creato con lo stesso comportamento, vale allo stesso modo.
+FLAG_CONTEGGIO = ("azioni_extra", "reazioni_extra")
 _PCT_MAX = 1000.0  # il massimo di `Formula.pct`
 
 
@@ -260,10 +263,12 @@ def _effetti(m: dict):
     yield from giu([r.get("effetto") for r in m.get("rider") or [] if r.get("effetto")])
 
 
-def per_miracolo(mech: dict) -> dict | None:
+def per_miracolo(mech: dict, flag_di: Callable[[Any], Iterable[str]] | None = None) -> dict | None:
     """Un modello convertito per un miracolo secondo D27: {"mech", "potenza_a", "potenza_b"}. La meccanica ha tipo
     `miracolo` e i suoi valori usano la base `potenza`; `a` e `b` sono quelli che riproducono il modello.
-    None se il modello non ha nessun valore proprio da convertire (resta com'è: non dipende dalla Fede)."""
+    None se il modello non ha nessun valore proprio da convertire (resta com'è: non dipende dalla Fede).
+    `flag_di(status)` = i flag che il catalogo dà allo status indicato in un effetto (nome o riferimento: lo risolve
+    chi chiama, con `status.risolvi`). Senza, nessuno status è riconosciuto come conteggio."""
     m = copy.deepcopy(mech)
     if m.get("tipo") == "passiva":
         return None
@@ -272,7 +277,8 @@ def per_miracolo(mech: dict) -> dict | None:
         f = e.get("formula")
         if not f:
             continue
-        if str((e.get("azione") or {}).get("status") or "").strip().lower() in _CONTEGGI:
+        st = (e.get("azione") or {}).get("status")
+        if st and flag_di is not None and set(flag_di(st)) & set(FLAG_CONTEGGIO):
             continue  # un conteggio resta fisso
         v = _valore_centrale(f)
         if v is not None and v > 0:
@@ -291,10 +297,11 @@ def per_miracolo(mech: dict) -> dict | None:
     return {"mech": m, "potenza_a": principale, "potenza_b": round(principale / 100, 4)}
 
 
-def templates() -> list[dict]:
+def templates(flag_di: Callable[[Any], Iterable[str]] | None = None) -> list[dict]:
     """I modelli della galleria. Ognuno porta anche `miracolo`: lo stesso modello convertito per un miracolo
-    ({mech, potenza_a, potenza_b}; None se non ha valori da convertire). Lo usa l'editor quando si scrive un miracolo."""
-    return [{**t, "miracolo": per_miracolo(t["mech"])} for t in TEMPLATES]
+    ({mech, potenza_a, potenza_b}; None se non ha valori da convertire). Lo usa l'editor quando si scrive un miracolo.
+    `flag_di`: vedi `per_miracolo`."""
+    return [{**t, "miracolo": per_miracolo(t["mech"], flag_di)} for t in TEMPLATES]
 
 
 # Skill iniziali delle classi (rules.CLASSES): meccanica di default quando la scheda non ne ha una

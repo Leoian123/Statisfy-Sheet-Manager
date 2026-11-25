@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import select
 
 from app import abilita as AB
-from app import decisioni, mech as MECH, mech_templates, rules
+from app import decisioni, mech as MECH, mech_templates, rules, status
 from app import engine as E
 from app import pg_abilita as PA
 from app import richieste_abilita as RA
@@ -320,8 +320,15 @@ def test_player_forge_wizard_sends_a_miracle_request(client, master, p1):
     ris = fatta["esito"]["risultato"]
     with SessionLocal() as db:
         voce = db.get(ForgeEntry, ris["voce_forgia_id"])  # ciò che il wizard ha raccolto resta nella libreria della Forgia
-        assert voce.kind == "miracles" and voce.data["vows"] == ["Solo di giorno"] and voce.data["abilita_id"] == ris["abilita_id"]
+        assert voce.kind == "miracles" and voce.data["vows"] == ["Solo di giorno"] and voce.abilita_id == ris["abilita_id"]
         assert voce.assigned_to == kid
+        # nessuna copia di ciò che è della definizione: né il nome del dio o del dominio, né la meccanica, né la potenza
+        assert not {"god", "domain", "mech", "effect", "potenza_a", "potenza_b", "abilita_id", "dio_id"} & set(voce.data)
+        assert voce.summary == "" and [set(a) for a in voce.data["assignments"]] == [{"char_id", "at", "session"}]
+    mostrata = next(e for e in client.get("/api/forge/library?kind=miracles", headers=master).json() if e["id"] == ris["voce_forgia_id"])
+    assert (mostrata["data"]["god"], mostrata["data"]["domain"], mostrata["data"]["potenza_a"]) == ("Solaria", "Luce", 50.0)
+    assert mostrata["summary"].startswith("Solaria · Guarigione · Lv 1") and mostrata["data"]["assignments"][0]["name"] == "Kelvin"
+    assert mostrata["abilita_id"] == ris["abilita_id"]
     mio = next(a for a in scheda(client, p1, kid)["abilita"] if a["nome"] == "Mano di Solaria")
     assert mio["potenza"] == {"a": 50.0, "b": 0.1, "fede": 0, "valore": 50.0}
 
@@ -490,7 +497,23 @@ def test_template_conversion_keeps_the_effect():
                EFF("cura", F("intervallo", min=80, max=120), lato="alleato"),
                EFF("status_applica", F("fissa", min=1), status="Azione extra", lato="alleato", turni=1),
                EFF("danno", F("pct_hp", pct=10, tipo="puro")))
-    c = mech_templates.per_miracolo(fiamma)
+    with SessionLocal() as db:
+        tab = status.per_scontro(db)
+        extra = status.risolvi(tab, "Azione extra")
+        status.modifica(db, extra, nome="Slancio")  # rinominato: il conteggio si riconosce dal flag, non dal nome
+        db.flush()
+        tab = status.per_scontro(db)
+        db.rollback()
+
+    def flag_di(rif):
+        return status.definizione(tab, status.risolvi(tab, rif)).get("flags") or []
+    assert "azioni_extra" in flag_di("Slancio") and "azioni_extra" in flag_di(f"voce:{extra}")
+    rinominata = M(EFF("status_applica", F("fissa", min=2), status="Slancio", lato="alleato", turni=1),
+                   EFF("danno", F("fissa", min=100)))
+    assert mech_templates.per_miracolo(rinominata, flag_di)["mech"]["effetti"][0]["formula"]["base"] == "fissa"
+    with SessionLocal() as db:
+        tab = status.per_scontro(db)
+    c = mech_templates.per_miracolo(fiamma, flag_di)
     assert (c["potenza_a"], c["potenza_b"]) == (200, 2.0)
     f = [e["formula"] for e in c["mech"]["effetti"]]
     assert [(x["base"], x.get("pct")) for x in f[:3]] == [("potenza", 100.0), ("potenza", 20.0), ("potenza", 50.0)]
@@ -502,7 +525,7 @@ def test_template_conversion_keeps_the_effect():
         for vecchio, nuovo in zip((200, 40, 100), f[:3]):
             assert pot * nuovo["pct"] / 100 == pytest.approx(vecchio * (1 + fede_ / 100))
     # ogni modello della galleria porta la sua versione per un miracolo, valida
-    tutti = mech_templates.templates()
+    tutti = mech_templates.templates(flag_di)
     assert all("miracolo" in t for t in tutti)
     for t in tutti:
         if t["miracolo"]:

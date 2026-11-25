@@ -35,13 +35,13 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import pg_abilita as PA
-from .. import risorse, rules, status
+from .. import libreria_forgia, risorse, rules, status
 from .. import status_istanze as SI
 from .. import uso as USO
 from .. import tipi_danno as TD
 from ..auth import current_user
 from ..db import get_db
-from ..models import Character, ForgeEntry, User
+from ..models import Character, User
 from .characters import get_char, save, set_json, tidy
 from ..serialize import rules_input
 from .scontri import creature_combatants, pg_combatant, resource_values
@@ -86,8 +86,8 @@ def _target(db: Session, user: User, c: Character, t: TargetIn) -> tuple[dict | 
         cb.update({"id": TARGET})
         return cb, other
     if t.tipo == "creatura":
-        e = db.get(ForgeEntry, t.id) if t.id is not None else None
-        if e is None or e.kind != "encounters":
+        e = libreria_forgia.voce(db, t.id, "encounters")
+        if e is None:
             raise HTTPException(404, "Incontro non trovato.")
         rows = (e.data or {}).get("creatures") or []
         if t.index is None or not 0 <= t.index < len(rows):
@@ -162,7 +162,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
     # Bersagli possibili: i PG del gruppo e le creature dell'incontro in corso (Forgia, «Avvia»)
     pcs = [{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.id))]
     creature = []
-    for e in db.scalars(select(ForgeEntry).where(ForgeEntry.kind == "encounters")):
+    for e in libreria_forgia.voci(db, "encounters"):
         live = (e.data or {}).get("live") or {}
         if not live.get("active") or e.closed:
             continue

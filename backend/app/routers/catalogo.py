@@ -101,7 +101,8 @@ def crea_statistica(data: StatisticaIn, user: User = Depends(current_user), db: 
 
 @router.patch("/statistiche/{stat_id}")
 def modifica_statistica(stat_id: int, data: StatisticaModifica, db: Session = Depends(get_db)):
-    """Cambia nome, codice (solo di un'emergente), descrizione, flag e altri nomi: vale subito per tutte le schede."""
+    """Cambia nome, descrizione, flag e altri nomi: vale subito per tutte le schede. **Il codice non cambia** (422 se
+    è diverso da quello che ha): è ciò che oggetti, titoli e razze scrivono ancora per indicare la statistica."""
     campi = _campi(data)
     if "codice" in campi and campi["codice"] is None:
         raise HTTPException(422, "Il codice non può essere vuoto.")

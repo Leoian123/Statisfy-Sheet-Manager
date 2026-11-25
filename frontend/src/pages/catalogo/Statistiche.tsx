@@ -1,5 +1,6 @@
-/* Catalogo → Statistiche (solo Master). Le quattro di sistema hanno il codice fisso; le emergenti si creano, si
-   rinominano, cambiano codice e ricevono i flag Fede e Fortuna, che dicono alle formule quale statistica usare. */
+/* Catalogo → Statistiche (solo Master). Il codice di una statistica si sceglie quando nasce e poi non cambia (è ciò
+   che oggetti, titoli e razze scrivono ancora per indicarla); le emergenti si creano, si rinominano e ricevono i flag
+   Fede e Fortuna, che dicono alle formule quale statistica usare. */
 import { useState } from "react";
 import { catalogoApi, type SezStatistiche, type StatisticaDef } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
@@ -61,7 +62,7 @@ function Modulo({ dati, stat, busy, errore, fai, chiudi, creata }: {
     e.preventDefault();
     if (guasto) return;
     const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, alias: elencoAlias(m.alias),
-                    ...(sistema ? {} : { codice, flags: m.flags }) };
+                    ...(sistema ? {} : { flags: m.flags }) };
     const r = await fai(() => (stat ? catalogoApi.modificaStatistica(stat.id, corpo) : catalogoApi.creaStatistica({ ...corpo, codice, nome: m.nome.trim() })));
     if (!r) return;
     toast("CATALOGO", [stat ? `«${m.nome.trim()}» aggiornata: vale subito per tutte le schede.` : `«${m.nome.trim()}» è nel catalogo.`], { gold: !stat });
@@ -74,9 +75,9 @@ function Modulo({ dati, stat, busy, errore, fai, chiudi, creata }: {
         <Campo label="Nome" title="Il nome è del catalogo: cambia su tutte le schede">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
-        <Campo label="Codice" title={sistema ? "Il codice di una statistica di sistema non cambia"
-          : "La sigla mostrata sulla scheda. Le formule la indicano per id, ma oggetti, titoli e meccaniche già salvati la scrivono con il codice: se lo cambi, quelli vanno corretti"}>
-          <input className="input" value={m.codice} maxLength={10} disabled={sistema} required onChange={(e) => set({ codice: e.target.value })} />
+        <Campo label="Codice" title={stat ? "Il codice non cambia: è ciò che oggetti, titoli e razze scrivono per indicare la statistica. Si può cambiare il nome"
+          : "La sigla mostrata sulla scheda. Si sceglie adesso e poi non cambia"}>
+          <input className="input" value={m.codice} maxLength={10} disabled={!!stat} required onChange={(e) => set({ codice: e.target.value })} />
         </Campo>
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />

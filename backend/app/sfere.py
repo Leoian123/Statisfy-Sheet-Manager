@@ -115,7 +115,15 @@ def _giudizio(g: str) -> str:
 
 
 def per_codice(db: Session, codice: str) -> Sfera | None:
-    return db.scalar(select(Sfera).where(Sfera.codice == codice))
+    """La sfera con quel codice (maiuscole, minuscole e accenti non contano: la forma di confronto del catalogo).
+    Il codice è ciò che le bozze della Forgia mandano e non cambia mai; nel programma una sfera si indica con l'id."""
+    n = catalogo.norm(codice)
+    return next((s for s in _tutte(db) if catalogo.norm(s.codice) == n), None) if n else None
+
+
+def per_id(db: Session, sfera_id) -> Sfera | None:
+    """La sfera con quell'id (archiviata compresa); None se l'id manca o non è di una sfera."""
+    return db.get(Sfera, sfera_id) if isinstance(sfera_id, int) and not isinstance(sfera_id, bool) else None
 
 
 def crea(db: Session, codice: str, *, nome: str | None = None, elemento: str = "", campo: str | None = None,
@@ -126,7 +134,7 @@ def crea(db: Session, codice: str, *, nome: str | None = None, elemento: str = "
     codice = str(codice or "").strip()
     if not codice or len(codice) > CODICE_MAX:
         raise SferaNonValida(f"Il codice di una sfera ha da 1 a {CODICE_MAX} caratteri.")
-    doppia = next((x for x in _tutte(db) if catalogo.norm(x.codice) == catalogo.norm(codice)), None)
+    doppia = per_codice(db, codice)
     if doppia is not None:
         raise SferaNonValida(f"Esiste già una sfera con il codice {doppia.codice}.")
     compat_predefinita = _giudizio(compat_predefinita)

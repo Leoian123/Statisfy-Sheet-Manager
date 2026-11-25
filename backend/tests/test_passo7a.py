@@ -374,7 +374,8 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     assert corpo["messages"][1] == "«Lancia del Gelo» è nel catalogo delle abilità (Mondo → Abilità)."
     c = cat(client, master)
     skill = una(c, corpo["entry"]["abilita_id"])
-    assert corpo["entry"]["data"]["abilita_id"] == skill["id"]
+    # la definizione è una colonna con foreign key, non un campo scritto dentro `data` (revisione 0016)
+    assert "abilita_id" not in corpo["entry"]["data"] and corpo["entry"]["data"]["categoria_id"] == skill["categoria_id"]
     assert (skill["tipo"], skill["nome"], skill["descrizione"], skill["categoria"], skill["mech"]) == \
         ("skill", "Lancia del Gelo", "Affondo che rallenta il bersaglio", "Combattimento", None)
     # dal passo 7b assegnare al PG è dargli questa definizione: nessuna copia scritta sulla scheda
@@ -387,7 +388,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     spell = una(cat(client, master), r.json()["entry"]["abilita_id"])
     assert (spell["tipo"], [s["codice"] for s in spell["sfere"]], spell["tipi_danno"]) == ("incantesimo", ["Vis"], ["Vis"])
     assert spell["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(spell["sfere"][0]["id"])   # riferimento
-    assert r.json()["entry"]["data"]["mech"]["effetti"][0]["formula"]["tipo"] == "Vis"              # la libreria resta com'era
+    assert r.json()["entry"]["data"]["mech"]["effetti"][0]["formula"]["tipo"] == "Vis"              # la libreria la mostra con i nomi, letta dal catalogo
     assert spell["mech_nomi"]["costi"][0]["risorsa"] == "MP" and spell["mech_nomi"]["etichette"] == ["Vis"]
     assert spell["mech"]["etichette"] == [TD.rif_voce(spell["sfere"][0]["id"])]  # passo 7c: anche l'etichetta-sfera
 
@@ -444,10 +445,11 @@ def test_forge_skill_with_unknown_category_stays_uncategorised(client, master):
     with SessionLocal() as db:
         a = abilita.da_forgia(db, "skills", {"name": "Canto", "type": "Musica", "effect": "Intona"})
         assert (a.sottotipo, a.categoria_id, a.voce.descrizione) == ("skill", None, "Intona")
-        with pytest.raises(abilita.AbilitaNonValida, match="«Etere» non è nel catalogo"):
-            abilita.da_forgia(db, "spells", {"name": "X", "spheres": [{"sphere": "Etere"}]})
-        with pytest.raises(abilita.AbilitaNonValida, match="«Nessuno» non è nel catalogo"):
-            abilita.da_forgia(db, "miracles", {"name": "Y", "god": "Nessuno"})
+        # `da_forgia` prende solo id: un codice di sfera o il nome di un dio non li risolve più (audit, A1)
+        with pytest.raises(abilita.AbilitaNonValida, match="le sfere si indicano per id"):
+            abilita.da_forgia(db, "spells", {"name": "X", "spheres": [{"sphere": "Vis"}]})
+        with pytest.raises(abilita.AbilitaNonValida, match="il dio si indica per id"):
+            abilita.da_forgia(db, "miracles", {"name": "Y", "god": "Luxor"})
         db.rollback()
 
 

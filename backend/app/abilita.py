@@ -1,7 +1,9 @@
 """Catalogo delle abilità (passo 7a della migrazione a entità, docs/migrazione/SCHEMA.md §3.4 e §3.5; D1, D3, D16,
 D20, D34, D41, D59, D60).
 
-È il solo modulo che legge e scrive `abilita`, `incantesimo_sfera` e `categoria_skill`.
+È il solo modulo che legge e scrive `abilita`, `incantesimo_sfera` e `categoria_skill`: gli altri moduli ricevono
+le definizioni da qui (`per_id`, `per_nome`, `definizioni`, `rami_di`, `conoscenza_della_sfera`) e non interrogano
+queste tabelle.
 
 Un'abilità del catalogo è la **definizione di base** (D1): una sola per tutti, con id. Chi la conosce (l'istanza del
 personaggio, passo 7b) la indica per id e non ne copia mai né il nome né la meccanica.
@@ -37,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
 from . import tipi_danno as TD
-from .models import _TIPI_ABILITA, Abilita, CategoriaSkill, Dio, IncantesimoSfera, Sfera, Voce
+from .models import _TIPI_ABILITA, Abilita, CategoriaSkill, IncantesimoSfera, Voce
 
 TIPI = _TIPI_ABILITA
 NOMI_TIPI = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "passiva": "Passiva (di un titolo)",
@@ -159,7 +161,7 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     status come `voce:<id>`. Un nome di status che non è nel catalogo è rifiutato (D4: niente status liberi; gli
     editor lo scelgono dall'elenco). **Dal passo 7c diventano riferimenti anche**: la risorsa di un costo e
     dell'azione «risorsa» (`voce:<id>`; «stack» e «cariche» restano, sono vocabolario del motore), le etichette che
-    sono una sfera (`voce:<id>`; le altre sono testo libero, senza `#`), le abilità citate (`voce:<id>`, oppure
+    sono una sfera o un dio (`voce:<id>`; le altre sono testo libero, senza `#`), le abilità citate (`voce:<id>`, oppure
     `attacco` per l'attacco base, oppure `#etichetta`). Un'abilità citata che non è nel catalogo è un errore.
     Chi manda già riferimenti li ritrova uguali. None = meccanica non definita."""
     if grezza is None or grezza == {}:
@@ -201,10 +203,13 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
         t = str(testo or "").strip().lstrip("#").strip()
         vid = TD.voce_di(t)
         if vid is not None:
-            if vid not in sf.values():
-                raise AbilitaNonValida("Meccanica: un'etichetta indicata per id deve essere una sfera del catalogo.")
+            if vid not in sf.values() and dei.per_id(db, vid) is None:
+                raise AbilitaNonValida("Meccanica: un'etichetta indicata per id deve essere una sfera o un dio del catalogo.")
             return t
         vid = sf.get(catalogo.norm(t))
+        if vid is None and t:  # il nome di un dio scritto a mano come etichetta («ogni miracolo di Luxor»)
+            g = dei.per_nome(db, t)
+            vid = g.voce_id if g is not None else None
         return TD.rif_voce(vid) if vid is not None else t
 
     def citata(testo: str) -> str:
@@ -263,6 +268,7 @@ def tabella(db: Session, tab: Mapping | None = None) -> dict:
     out["abilita_nomi"] = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.tipo == "abilita")).all())
     out["creature_nomi"] = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.tipo == "creatura")).all())
     out["statistiche_codici"] = {v["stat_id"]: codice for codice, v in statistiche.mappa(db).items()}
+    out["dei_nomi"] = {g["id"]: g["name"] for g in dei.definizioni(db)}
     return out
 
 
@@ -320,7 +326,10 @@ def mech_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
         return (codice.lower() if azione else codice) if codice else testo
 
     def etichetta(testo: str) -> str:
-        return TD.nome(tab.get("tipi_danno"), testo) if TD.voce_di(testo) is not None else testo
+        vid = TD.voce_di(testo)
+        if vid is None:
+            return testo
+        return (tab.get("dei_nomi") or {}).get(vid) or TD.nome(tab.get("tipi_danno"), testo)
 
     def citata(testo: str) -> str:
         t = str(testo or "")
@@ -366,7 +375,7 @@ def mech_di_miracolo(m: dict | None, dominio_id: int | None) -> dict | None:
 
 
 def _dominio_di(db: Session, dio_id: int | None) -> int | None:
-    g = db.get(Dio, dio_id) if dio_id is not None else None
+    g = dei.per_id(db, dio_id)
     return g.dominio_id if g is not None else None
 
 
@@ -484,7 +493,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
     tutte = _tutte(db)
     per_id = {a.voce_id: a for a in tutte}
     alias = catalogo.alias_di(db, per_id)
-    codici = {s.voce_id: s.codice for s in db.scalars(select(Sfera))}
+    codici = {s["id"]: s["key"] for s in sfere.definizioni(db)}
     divinita = {g["id"]: g for g in dei.definizioni(db)}
     nomi_cat = {c.voce_id: c.voce.nome for c in db.scalars(select(CategoriaSkill))}
     rami: dict[int, int] = {}
@@ -557,6 +566,14 @@ def conoscenza_della_sfera(db: Session, sfera_id: int) -> Abilita | None:
     return db.scalar(select(Abilita).where(Abilita.sfera_id == sfera_id))
 
 
+def rami_di(db: Session, abilita_id: int, *, archiviati: bool = False) -> list[Abilita]:
+    """I rami che il catalogo ha per quella skill (le skill con `deriva_da_id` uguale al suo id, D20), in ordine
+    alfabetico; senza `archiviati`, solo quelli che si possono ancora proporre."""
+    righe = db.scalars(select(Abilita).join(Voce, Voce.id == Abilita.voce_id)
+                       .where(Abilita.deriva_da_id == abilita_id).order_by(Voce.nome_norm, Abilita.voce_id))
+    return [a for a in righe if archiviati or a.voce.stato != "archiviata"]
+
+
 # ---------------------------------------------------------------- scrittura delle abilità
 
 def _esiste(db: Session, abilita_id) -> Abilita:
@@ -616,7 +633,7 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
     if tipo == "miracolo":
         if a.dio_id is None:
             raise AbilitaNonValida("Un miracolo ha sempre il dio che lo concede.")
-        if db.get(Dio, a.dio_id) is None:
+        if dei.per_id(db, a.dio_id) is None:
             raise AbilitaNonValida("Il dio indicato non è nel catalogo.")
         if MECH.usa_potenza(a.mech) and (a.potenza_a is None or a.potenza_b is None):
             raise AbilitaNonValida("La meccanica usa la potenza del miracolo: indica i due numeri, quanto fa senza Fede "
@@ -633,7 +650,7 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
     if tipo != "incantesimo" and sfere_ids:
         raise AbilitaNonValida("Solo un incantesimo ha le sue sfere.")
     if a.sfera_id is not None:
-        if db.get(Sfera, a.sfera_id) is None:
+        if sfere.per_id(db, a.sfera_id) is None:
             raise AbilitaNonValida("La sfera indicata non è nel catalogo.")
         if a.deriva_da_id is not None:
             raise AbilitaNonValida("Un ramo eredita la sfera dalla skill da cui deriva: non ne indica una sua.")
@@ -653,7 +670,7 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
             visti.add(cur)
             cur = madre.deriva_da_id
     for sid in sfere_ids or []:
-        if db.get(Sfera, sid) is None:
+        if sfere.per_id(db, sid) is None:
             raise AbilitaNonValida("Una delle sfere indicate non è nel catalogo.")
 
 
@@ -785,8 +802,9 @@ TIPO_FORGIA = {"skills": "skill", "spells": "incantesimo", "miracles": "miracolo
 
 def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None = None) -> Abilita:
     """La definizione di catalogo di una skill, di un incantesimo o di un miracolo appena creati nella Forgia.
-    La voce della Forgia indica sfere, dio e categoria come li scrive il wizard (codice della sfera, nome del dio,
-    tipo della skill): diventano id qui, passando dai punti che lo fanno per ciascuno."""
+    La voce (`forge.build`) indica **per id** le sfere (`spheres[].sfera_id`), il dio (`dio_id`) e la categoria
+    (`categoria_id`): qui non si risolve nessun nome. Una voce scritta prima che la Forgia salvasse gli id passa
+    prima da `libreria_forgia.riferimenti`."""
     tipo = TIPO_FORGIA[kind]
     extra: dict = {}
 
@@ -798,25 +816,18 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
         # «× efficacia» leggono l'efficacia della definizione
         extra["livello_lancio"] = intero(entry.get("castLevel"), LIVELLO_LANCIO_MAX)
         extra["efficacia"] = intero(entry.get("efficacy"), 999)
-        defs = sfere.definizioni(db)
-        ids = []
-        for x in entry.get("spheres") or []:
-            codice = x.get("sphere") if isinstance(x, Mapping) else x
-            s = next((d for d in defs if d["key"] == codice), None)
-            if s is None:
-                raise AbilitaNonValida(f"La sfera «{codice}» non è nel catalogo.")
-            ids.append(s["id"])
+        ids = [x.get("sfera_id") if isinstance(x, Mapping) else None for x in entry.get("spheres") or []]
+        if any(not isinstance(i, int) or isinstance(i, bool) for i in ids):
+            raise AbilitaNonValida("Una sfera dell'incantesimo non è nel catalogo: le sfere si indicano per id.")
         extra["sfere"] = ids
     elif tipo == "miracolo":
-        g = next((d for d in dei.definizioni(db) if d["name"] == entry.get("god")), None)
-        if g is None:
-            raise AbilitaNonValida(f"Il dio «{entry.get('god')}» non è nel catalogo.")
-        extra["dio_id"] = g["id"]
+        if dei.per_id(db, entry.get("dio_id")) is None:
+            raise AbilitaNonValida("Il dio del miracolo non è nel catalogo: il dio si indica per id.")
+        extra["dio_id"] = entry["dio_id"]
         extra["efficacia"] = intero(entry.get("level"), 999)
         extra["potenza_a"], extra["potenza_b"] = entry.get("potenza_a"), entry.get("potenza_b")
     else:
-        c = categoria_per_nome(db, entry.get("type"))
-        extra["categoria_id"] = c.voce_id if c is not None and c.voce.stato != "archiviata" else None
+        extra["categoria_id"] = entry.get("categoria_id")
     return crea(db, tipo, entry.get("name") or "", descrizione=entry.get("effect"), mech=entry.get("mech"),
                 creata_da=creata_da, **extra)
 

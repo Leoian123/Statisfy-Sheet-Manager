@@ -343,12 +343,15 @@ def crea(db: Session, codice: str, nome: str, *, descrizione: str | None = None,
 def modifica(db: Session, stat_id: int, *, codice=_MANCA, nome=_MANCA, descrizione=_MANCA, flags=_MANCA,
              alias=_MANCA) -> Statistica:
     """Cambia una statistica del catalogo: vale subito per tutte le schede (il nome è del catalogo, l'id non cambia).
-    Il codice delle quattro di sistema non si tocca; quello di un'emergente sì: le formule la indicano per id."""
+    **Il codice non cambia mai**, né per le quattro di sistema né per un'emergente: è ciò che i requisiti e i bonus
+    degli oggetti, i bonus dei titoli e i modificatori delle razze scrivono ancora per indicarla (oggetti, titoli e
+    razze non sono ancora entità del catalogo), e cambiarlo li lascerebbe senza la loro statistica. Come il codice di
+    una risorsa o di una sfera e la chiave di un dio. Mandare il codice che ha già non è un errore."""
     s = _esiste(db, stat_id)
     if codice is not _MANCA and str(codice or "").strip() != s.codice:
-        if s.di_sistema:
-            raise StatisticaNonValida(f"Il codice della statistica di sistema {s.codice} non cambia.")
-        s.codice = _codice(db, codice, tranne=s.voce_id)
+        raise StatisticaNonValida(
+            f"Il codice di una statistica non cambia: {s.codice} è ciò che oggetti, titoli e razze scrivono per "
+            "indicarla. Cambia il nome, oppure archiviala e creane un'altra.")
     if nome is not _MANCA:
         _voce(catalogo.rinomina, db, s.voce, nome)
     if descrizione is not _MANCA:

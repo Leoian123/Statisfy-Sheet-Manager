@@ -8,7 +8,7 @@ Quarta parte del [piano del passo 7](PASSO7_PIANO.md). Applica [DECISIONI.md](DE
 
 ## Cosa fa ora il programma
 
-- **Quattro tipi di richiesta di decisione**, tutti con lo stesso percorso: proposta → controllo con lo schema → decisione del Master → effetto. Il contenuto indica ogni cosa per id.
+- **Quattro tipi di richiesta di decisione**, tutti con lo stesso percorso: proposta → controllo con lo schema → decisione del Master → effetto. Il contenuto indica ogni entità per id: l'istanza, l'abilità, il dio, il PG, la categoria. Sono testo il nome e la descrizione di ciò che la richiesta propone di creare, il rapporto con il dio, i voti; sono chiavi di elenchi chiusi delle regole la natura del miracolo e «contro la volontà del dio» (precisato dopo l'audit: [AUDIT_7.md](AUDIT_7.md), A9).
 
   | Tipo | Chi la apre | Accettandola |
   |---|---|---|

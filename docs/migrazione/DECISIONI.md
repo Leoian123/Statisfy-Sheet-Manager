@@ -990,7 +990,7 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 301. **Gli editor del catalogo sono una sola scheda di «Mondo», «Catalogo», con cinque sezioni**: Statistiche, Risorse, Magia, Status, Bestiario. Ognuna ha il suo indirizzo. Cinque schede in più avrebbero riempito il menu.
 302. **Fede e Fortuna sono di una statistica sola ciascuna.** Le formule cercano «la statistica con quel flag»: con due, sceglierebbero a caso. L'editor rifiuta la seconda finché la prima lo tiene.
 303. **Le quattro statistiche di sistema si rinominano soltanto.** Codice, flag e archivio no: ogni scheda le ha e il programma le chiama per codice.
-304. **Si cambia il codice di una statistica emergente; non quello di una risorsa o di una sfera, né la chiave di un dio.** Questi sono ciò che meccaniche, bozze e abilità salvate scrivono. Il nome si cambia sempre.
+304. **Si cambia il codice di una statistica emergente; non quello di una risorsa o di una sfera, né la chiave di un dio.** Questi sono ciò che meccaniche, bozze e abilità salvate scrivono. Il nome si cambia sempre. *(Corretta dalla scelta 505: neanche il codice di una statistica emergente si cambia più.)*
 305. **I flag di nascita restano** (scelta 33) per una statistica che nasce da una scheda. Una statistica creata dall'editor ha solo i flag che il Master le dà.
 306. **Il contesto del turno e quello del riposo sono uno solo ciascuno.** Darlo a un contesto lo toglie all'altro. Un contesto archiviato non ha ruoli; riportato nel catalogo li riprende solo se nel frattempo non li ha presi un altro.
 307. **La chiave con cui una rigenerazione compare sulla scheda la sceglie il programma**, e resta quella finché la regola è mostrata. Il Master sceglie solo il nome e l'unità.
@@ -1035,6 +1035,28 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 424. **Il seed di «Cura» è scritto ma non nasce**: manca il dio. Basta indicare la chiave del dio nell'elenco dei miracoli di partenza.
 425. **Le vecchie richieste «evoluzione» e «comunicazione»** non nascono più. Quelle rimaste si leggono e si chiudono come una richiesta qualsiasi. Nei dati reali non ce ne sono.
 426. **La schermata delle decisioni è una sola per tutti i tipi.** I quattro tipi sulle abilità hanno il loro modulo per le modifiche; gli altri (oggi la combinazione di status) si ritoccano scrivendo il contenuto.
+
+### Correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d (500–516)
+
+Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](AUDIT_7.md).
+
+500. **Una voce della libreria che ha la sua definizione nel catalogo non ne tiene copia.** Nome, effetto, dio, dominio, sfere, categoria, potenza e meccanica si leggono dal catalogo ogni volta che la voce si mostra (`libreria_forgia.dati`). Anche il riepilogo si compone in quel momento: per queste voci la colonna `summary` resta vuota. Così una modifica dal catalogo si vede subito nella libreria.
+501. **Le tre foreign key di `forge_entries`** (revisione 0016). `abilita_id` → `abilita.voce_id` senza `ondelete`: le abilità non si cancellano, si archiviano. `assigned_to` → `characters.id` e `npc_id` → `npcs.id` con `SET NULL`: la voce è della campagna e sopravvive al PG o al PNG. Un indice su ognuna. Un collegamento orfano viene svuotato e segnalato prima di creare il vincolo. Nei dati reali non ce n'erano: la libreria ha una sola voce, un titolo non assegnato.
+502. **La bozza di un wizard manda ancora la chiave del dio e il codice della sfera.** Non cambiano mai (scelta 304), e diventano id appena la bozza entra nel programma (`forge.build`). Ciò che si salva sono id. Il tipo di una skill scelto nel wizard («Combat») è un elenco chiuso delle regole, perché decide la regola del Grado I: la categoria del catalogo che gli corrisponde si ricava una volta, per id (`categoria_id`).
+503. **Un solo punto in cui il nome di un dio diventa un id**: `dei.per_nome`, con la ricerca del catalogo (forma di confronto e altri nomi). Lo usano solo le voci della libreria scritte prima (`libreria_forgia.riferimenti`) e le etichette scritte a mano in una meccanica. `rules.god_of` cerca solo per chiave.
+504. **Il dio di un miracolo è un'etichetta derivata.** Chi usa un miracolo lo riceve con il riferimento del suo dio fra le etichette (`app/uso.py`), com'è per le sfere di un incantesimo. Il wizard non scrive più il nome del dio nella meccanica. Un'etichetta scritta a mano con il nome di un dio diventa il suo riferimento; la revisione 0016 converte quelle già salvate. Una regola come «ogni miracolo di Luxor» continua a funzionare, e sopravvive se il dio viene rinominato.
+505. **Il codice di una statistica non cambia più, nemmeno per le emergenti.** Corregge la scelta 304. Lo scrivono ancora requisiti e bonus degli oggetti, bonus dei titoli, modificatori delle razze e statistiche chiave delle classi, che non sono ancora entità. Ho scartato «si cambia solo se nessuno la usa»: quei riferimenti stanno in JSON sparsi (borse, schede, libreria) e un controllo completo sarebbe fragile. Si cambia il nome, oppure si archivia la statistica e se ne crea un'altra.
+506. **Il destinatario di una richiesta lo scrive `decisioni.proponi`** (`destinatario_id`). È il solo punto che scrive `tickets` per le decisioni.
+507. **`app/libreria_forgia.py` è il solo modulo che legge e scrive `forge_entries`.** Le rotte decidono che cosa nasce (la definizione, l'istanza del PG, il PNG) e gli passano gli id. Nessun servizio importa una rotta. Quando un PG viene eliminato, il collegamento della voce lo toglie la foreign key e non più il programma.
+508. **Lo storico delle assegnazioni di una voce tiene l'id del PG, senza il nome.** Il nome si legge quando si mostra. Per un PG che non esiste più compare «PG eliminato» (oppure il nome scritto a suo tempo, se la riga è di prima della revisione).
+509. **Uno status «conteggio» si riconosce dai flag del catalogo** (`azioni_extra`, `reazioni_extra`), non dal nome, quando un modello viene convertito per un miracolo (scelta 420).
+510. **Il tipo di danno di uno status si indica solo per riferimento nelle rotte.** Il servizio `status.crea` accetta ancora un nome, perché lo usano i valori di partenza: è la rotta a rifiutarlo.
+511. **`mech_nelle_righe`**: è il server a dire alla schermata delle decisioni se la meccanica è già fra le righe mostrate. La schermata non guarda più il testo di un'etichetta.
+512. **Tornando alla revisione 0015** i nomi si rileggono dal catalogo di adesso. Il riepilogo si ricompone in forma breve e la copia della meccanica nella voce non viene riscritta: il programma di prima la leggeva dal catalogo, per id.
+513. **Le sfere di un incantesimo della libreria sono quelle della definizione.** Nella voce restano, per `sfera_id`, l'ordine, il ruolo e l'uso traverso scelti nel wizard. Una sfera aggiunta dal catalogo compare in fondo, senza ruolo.
+514. **L'editor delle meccaniche manda ancora il nome dello status** (la parte facoltativa dell'audit). Mandando l'id, l'anteprima del wizard scriverebbe «voce:12» al posto del nome. Il nome diventa id in un punto solo (`abilita.mech_da_nomi`), che accetta già tutti e due.
+515. **`sfere.per_codice` confronta nella forma del catalogo** (maiuscole e accenti non contano), e `sfere.crea` la usa per i doppioni.
+516. **`abilita.py` non interroga più `dio` e `sfera`**: passa da `dei.per_id`, `sfere.per_id` e `sfere.definizioni`. `richieste_abilita` non interroga più `abilita` e `dio`: passa da `abilita.rami_di` e `dei.per_id`.
 
 ---
 

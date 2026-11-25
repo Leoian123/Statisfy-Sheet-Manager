@@ -92,9 +92,15 @@ def test_statistics_editor(client, master):
     assert "già della statistica DEV" in r["detail"]
     zelo = chiedi(client, master, "POST", f"{C}/statistiche", 201, codice="ZEL", nome="Zelo")["id"]
     assert "già della statistica DEV" in chiedi(client, master, "PATCH", f"{C}/statistiche/{zelo}", 422, flags=["fede"])["detail"]
-    # modifica: nome, codice e flag di un'emergente; il flag passa da una all'altra togliendolo prima
-    cat = chiedi(client, master, "PATCH", f"{C}/statistiche/{dev['id']}", 200, codice="DVZ", nome="Devozione sacra", flags=[], alias=[])
-    assert (una(cat["statistiche"], id=dev["id"])["codice"], una(cat["statistiche"], id=dev["id"])["flags"]) == ("DVZ", [])
+    # il flag passa da una statistica all'altra togliendolo prima
+    # modifica: nome e flag di un'emergente. Il codice non cambia mai (audit, A5): è ciò che oggetti, titoli e razze
+    # scrivono ancora per indicarla. Rimandare il codice che ha già non è un errore
+    r = chiedi(client, master, "PATCH", f"{C}/statistiche/{dev['id']}", 422, codice="DVZ", nome="Devozione sacra")
+    assert "Il codice di una statistica non cambia" in r["detail"]
+    cat = chiedi(client, master, "GET", f"{C}/statistiche", 200)
+    assert (una(cat["statistiche"], id=dev["id"])["codice"], una(cat["statistiche"], id=dev["id"])["nome"]) == ("DEV", "Devozione")
+    cat = chiedi(client, master, "PATCH", f"{C}/statistiche/{dev['id']}", 200, codice="DEV", nome="Devozione sacra", flags=[], alias=[])
+    assert (una(cat["statistiche"], id=dev["id"])["codice"], una(cat["statistiche"], id=dev["id"])["flags"]) == ("DEV", [])
     cat = chiedi(client, master, "PATCH", f"{C}/statistiche/{zelo}", 200, flags=["fede"])
     assert una(cat["statistiche"], id=zelo)["flags"] == ["fede"]
     # la Fortuna è già di LCK (una scheda di partenza la ha): salvare di nuovo i suoi flag non è un conflitto
@@ -401,8 +407,9 @@ def test_renaming_a_god_or_a_domain_keeps_what_was_saved(client, master):
     assert una(m["dei"], id=luxor)["alias"] == ["Luxor"]
     with SessionLocal() as db:
         defs = dei.definizioni(db)
-        assert rules.god_of(defs, name="Luxor")["id"] == rules.god_of(defs, name="Luxor il Giusto")["id"] == luxor
-        assert rules.god_of(defs, key="luxor")["id"] == luxor and rules.god_of(defs, name="Nessuno") is None
+        # il nome di un dio diventa un id in un punto solo, `dei.per_nome`, che conosce anche il nome di prima
+        assert dei.per_nome(db, "Luxor").voce_id == dei.per_nome(db, "Luxor il Giusto").voce_id == luxor
+        assert rules.god_of(defs, key="luxor")["id"] == luxor and dei.per_nome(db, "Nessuno") is None
     m = chiedi(client, master, "PATCH", f"{C}/domini/{luce}", 200, nome="Splendore")
     assert una(m["dei"], id=luxor)["dominio"] == "Splendore" and una(m["domini"], id=luce)["alias"] == ["Luce"]
     a = una(client.get("/api/abilita", headers=master).json()["abilita"], id=giudizio)

@@ -38,6 +38,8 @@ export interface ContestoRichiesta {
   /** la meccanica del contenuto con i nomi, da mostrare e da rimandare modificata */
   mech_nomi?: Mech | Aggiunta | null;
   mech_testo?: string;
+  /** il testo della meccanica è già fra le righe: non va ripetuto (lo dice il server, non l'etichetta di una riga) */
+  mech_nelle_righe?: boolean;
   base_testo?: string;
   /** l'abilità è un miracolo: c'è la nota sul rapporto con il dio */
   miracolo?: boolean;

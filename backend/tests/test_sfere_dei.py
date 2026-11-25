@@ -264,11 +264,12 @@ def test_service_shapes(client):
                               "affine", "vows", "archiviata"}
         assert db.get(Voce, dd[0]["domain_id"]).nome == dd[0]["domain"] == "Luce"
         assert dei.pubblici(dd) == dei.SEED_DEI and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
-        # la chiave di una bozza e il nome di una voce salvata diventano una definizione in un punto solo
+        # la chiave di una bozza diventa una definizione in `rules.god_of`; il nome scritto in una voce di prima
+        # diventa un id solo in `dei.per_nome` (forma di confronto del catalogo)
         luxor = rules.god_of(dd, key="luxor")
-        assert luxor["id"] == dei.per_chiave(db, "luxor").voce_id and rules.god_of(dd, name="Luxor") is luxor
-        assert rules.god_of(dd, key="Luxor") is None and rules.god_of(dd, name="luxor") is None
-        assert rules.god_of(dd, key="") is None and rules.god_of(dd, name=None) is None and rules.god_of(None, key="luxor") is None
+        assert luxor["id"] == dei.per_chiave(db, "luxor").voce_id == dei.per_nome(db, "Luxor").voce_id == dei.per_nome(db, "luxor").voce_id
+        assert rules.god_of(dd, key="Luxor") is None and dei.per_nome(db, "Lux") is None
+        assert rules.god_of(dd, key="") is None and dei.per_nome(db, None) is None and rules.god_of(None, key="luxor") is None
 
 
 def test_service_validates_and_database_enforces_the_shape(client):

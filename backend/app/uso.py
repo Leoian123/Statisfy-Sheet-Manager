@@ -239,7 +239,8 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     quelle del catalogo che conosce (D59) e che hanno una meccanica. Di ognuna la meccanica effettiva (base più
     varianti); ogni specializzazione è una passiva sempre attiva a sé.
     Le etichette di un incantesimo comprendono sempre le sue sfere, per riferimento (D3: si derivano, non si scrivono
-    a mano). `mostra` e `citate` portano i nomi letti adesso dal catalogo, per la plancia e per il registro: il
+    a mano); quelle di un miracolo il suo dio, allo stesso modo (il dio è della definizione: non si scrive il suo nome
+    fra le etichette). `mostra` e `citate` portano i nomi letti adesso dal catalogo, per la plancia e per il registro: il
     motore ragiona solo con gli id. `paradigma` = gli alberi fra cui scegliere il nodo (`alberi`)."""
     conosciute = PA.di(db, p)
     if not conosciute:
@@ -259,6 +260,9 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
             if x["tipo"] == "incantesimo":
                 grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
                                                           *(TD.rif_voce(s) for s in x["sfere_ids"])]))[:12]
+            elif x["tipo"] == "miracolo" and x.get("dio_id") is not None:
+                grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
+                                                          TD.rif_voce(x["dio_id"])]))[:12]
             m, errori = MECH.parse(grezza)
             if m is not None and not errori:
                 salvata = MECH.dump(m)

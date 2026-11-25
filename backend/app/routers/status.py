@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from .. import catalogo as voci
 from .. import rules, status
+from .. import tipi_danno as TD
 from .. import status_istanze as SI
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -46,7 +47,8 @@ class StatusIn(BaseModel):
     anche il suo genitore. `flags` = i flag propri (chiavi di `flags` nella risposta). `diventa_id` = lo status in cui
     si trasforma raggiunta la `soglia` di stack. `durata_suggerita_s` in secondi; vuota = resta finché non viene
     rimosso. Tipo di danno predefinito: `danno_proprio` (lo status è lui stesso un tipo di danno, come Veleno) oppure
-    `tipo_danno` = il riferimento di un tipo che esiste (`rif` di `tipi_danno` nella risposta)."""
+    `tipo_danno` = il **riferimento** di un tipo che esiste (`rif` di `tipi_danno` nella risposta: un tipo di sistema
+    o `voce:<id>`). Un nome al posto del riferimento è rifiutato: l'editor lo sceglie da un elenco."""
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
@@ -98,7 +100,14 @@ def _catalogo(db: Session, **extra) -> dict:
 
 
 def _campi(data: BaseModel) -> dict:
-    return {k: getattr(data, k) for k in data.model_fields_set}
+    """I campi presenti nella richiesta. Il tipo di danno deve essere un riferimento (un tipo di sistema o
+    `voce:<id>`): il nome di una sfera o di un dominio non si accetta, anche se esiste."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set}
+    tipo = campi.get("tipo_danno")
+    if tipo is not None and tipo not in TD.SISTEMA and TD.voce_di(tipo) is None:
+        raise HTTPException(422, "Il tipo di danno si indica con il suo riferimento (uno dei tipi di danno elencati "
+                                 "nella risposta, campo `rif`), non con il nome.")
+    return campi
 
 
 def _errore(ex: Exception) -> HTTPException:

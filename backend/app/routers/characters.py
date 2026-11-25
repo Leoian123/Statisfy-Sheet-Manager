@@ -14,7 +14,7 @@ from .. import mech as MECH
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
-from ..models import Character, ForgeEntry, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
+from ..models import Character, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
 from ..schemas import (LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
 from ..serialize import character_out, maxes_of, rules_input, summary_out
@@ -289,12 +289,12 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
         raise HTTPException(403, "Solo il Master può eliminare un personaggio.")
     c = get_char(char_id, user, db)
     # Le tabelle collegate usano l'id del PG senza chiave esterna e SQLite può riusare l'id dell'ultimo PG eliminato:
-    # tiri e richieste di tiro spariscono con lui; diario, richieste al Master e Forgia perdono solo il collegamento.
+    # tiri e richieste di tiro spariscono con lui; diario e richieste al Master perdono solo il collegamento. Le
+    # voci della libreria della Forgia lo perdono da sole: `forge_entries.assigned_to` ha la foreign key (SET NULL).
     db.execute(delete(Roll).where(Roll.char_id == c.id))
     db.execute(delete(RollRequest).where(RollRequest.char_id == c.id))
     db.execute(update(JournalEntry).where(JournalEntry.char_id == c.id).values(char_id=None, version=JournalEntry.version + 1))
     db.execute(update(Ticket).where(Ticket.char_id == c.id).values(char_id=None, version=Ticket.version + 1))
-    db.execute(update(ForgeEntry).where(ForgeEntry.assigned_to == c.id).values(assigned_to=None, version=ForgeEntry.version + 1))
     # Mappa dei legami: via la mappa del PG, le sue persone e le frecce che lo toccano (l'id potrebbe tornare)…
     from .legami import togli_legami
     keys = [f"pg:{c.id}"] + [f"per:{i}" for i in db.scalars(select(MappaPersona.id).where(MappaPersona.char_id == c.id))]

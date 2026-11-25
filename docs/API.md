@@ -353,7 +353,8 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` (base + libreria), `races`, `kingdoms`, `session`.
   `spheres`, `compat_notes`, `sphere_meta` e `gods` non sono più costanti: vengono dal catalogo (sfere e dei non archiviati,
   nell'ordine del catalogo), con la stessa forma di prima.
-- `GET /api/forge/library[?kind=ForgeKind]` → `ForgeEntry[]` (ordine di creazione).
+- `GET /api/forge/library[?kind=ForgeKind]` → `ForgeEntry[]` (ordine di creazione). Ogni voce esce **come si mostra**:
+  con i nomi letti in quel momento dal catalogo (vedi `ForgeEntry` più sotto).
 - `POST /api/forge/preview` `{kind, draft}` → `{kind, steps: [str], first_bad: int, computed: {...}}`.
   `draft` è la bozza libera del wizard (campi del modulo, vedi `frontend/src/forge/*.tsx`); `steps` ha un messaggio per passo
   (`""` = passo valido), `first_bad` il primo passo non valido (−1 = tutto valido); `computed` i valori dell'anteprima calcolati dal server
@@ -414,10 +415,24 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 
 ```
 ForgeEntry = {id, kind: ForgeKind, name, summary, data: {...voce del wizard}, assigned_to: int|null, assigned_name: str|null,
-              npc_id: int|null, closed: {mode, at, session, results: ExpRow[], text}|null, session: int, created_at: str}
+              npc_id: int|null, abilita_id: int|null, closed: {mode, at, session, results: ExpRow[], text}|null,
+              session: int, created_at: str}
 DropProfile = {kind, text, top: rarità, rows: [{from, to, what, rarity}], rolls, corone, scellini, mats: [{name, qty, rarity}]}
 ExpRow = {id, name, level, exp_pct, full: num, pct: num, after_level, after_exp, ups}
 ```
+**`ForgeEntry` e il catalogo** (revisione 0016, [AUDIT_7.md](migrazione/AUDIT_7.md)). `abilita_id` = la definizione del
+catalogo di una skill, di un incantesimo o di un miracolo (colonna con foreign key; `null` per gli altri tipi e per una
+voce scritta prima del catalogo). `assigned_to` e `npc_id` hanno la loro foreign key: se il PG o il PNG viene eliminato
+tornano `null`. Una voce con `abilita_id` **non salva** ciò che è della definizione: la risposta lo legge dal catalogo
+ogni volta, quindi una modifica fatta da Mondo → Abilità o Mondo → Catalogo si vede subito. Nella risposta:
+- `name`, `data.name`, `data.effect` = nome e descrizione della definizione; `data.mech` = la sua meccanica, con i nomi;
+- `summary` = il riepilogo composto in quel momento;
+- miracolo: `data.dio_id`, `data.god` e `data.domain` (i nomi di adesso), `data.potenza_a`, `data.potenza_b`;
+- incantesimo: `data.spheres: [{sfera_id, sphere (il codice), role, traverso}]`, le sfere della definizione;
+- skill: `data.categoria_id`, `data.categoria` (il nome);
+- `data.assignments: [{char_id, name, at, session, forced?}]`: `name` è il nome che il PG ha adesso («PG eliminato» se non
+  esiste più). Nel database resta solo `char_id`.
+`data` non contiene più `abilita_id`.
 
 Regole usate (tutte nel backend):
 - **EXP** (Progressione, Sezione 2): pari livello 2%, ±1 punto per livello di differenza (0–10%), dal livello 10 metà, dal 50 un quarto;
@@ -597,7 +612,7 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
   descrizione}]}, variante: {puo, motivo}, specializzazione: {puo, motivo, in_attesa}}`: che cosa chi chiede può
   proporre per quell'abilità.
 - `GET /{ticket_id}/contesto` (chi può leggere la richiesta) → `{tipo, righe: [[etichetta, valore]], avviso, mech_nomi,
-  mech_testo, base_testo?, miracolo?, rami?, categorie?, categoria_madre_id?, dei?, personaggi?}`: ciò che serve per
+  mech_testo, mech_nelle_righe (il testo della meccanica è già una delle `righe`: chi mostra non lo ripete), base_testo?, miracolo?, rami?, categorie?, categoria_madre_id?, dei?, personaggi?}`: ciò che serve per
   decidere, con i nomi accanto agli id. `avviso` = perché oggi non si potrebbe eseguire ("" se si può). Di una
   richiesta accettata con modifiche spiega il contenuto finale.
 - `PATCH /api/abilita/istanze/{iid}` e `POST /api/abilita/portatori/…` rispondono con `richiesta_id` quando l'abilità
@@ -875,8 +890,10 @@ archiviata, portatori}], flags: [{key, testo}]}`; `portatori` = quante schede la
 - `GET /api/catalogo/statistiche` → `SezStatistiche`, prima le quattro di sistema.
 - `POST /api/catalogo/statistiche` `{codice, nome, descrizione?, flags?: ["fede" | "fortuna"], alias?}` → 201.
   Il codice ha da 1 a 10 caratteri senza spazi ed è unico (maiuscole e minuscole non contano).
-- `PATCH /api/catalogo/statistiche/{id}` `{codice?, nome?, descrizione?, flags?, alias?}`. Delle quattro di sistema
-  cambiano solo nome, descrizione e altri nomi: codice, flag e archivio no (422).
+- `PATCH /api/catalogo/statistiche/{id}` `{codice?, nome?, descrizione?, flags?, alias?}`. **Il codice non cambia**, per
+  nessuna statistica: un `codice` diverso da quello che ha è 422 (rimandare lo stesso va bene). È ciò che oggetti,
+  titoli e razze scrivono ancora per indicarla. Delle quattro di sistema cambiano solo nome, descrizione e altri nomi:
+  flag e archivio no (422).
 - Un flag è di una statistica sola (non archiviata): metterlo a una seconda è 422 finché la prima lo tiene.
 
 **Risorse e contesti.** `SezRisorse = {id?, risorse: [RisorsaDef], contesti: [ContestoDef], statistiche: [{id, codice,
@@ -947,7 +964,8 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
 - `POST /api/status` `{nome, descrizione?, polarita?, parent_id?, categoria?, flags?, stack_max?, soglia?, diventa_id?,
   durata_suggerita_s?, dispellabile?, tipo_danno?, danno_proprio?, alias?}` → 201, stessa risposta di `GET` con `id`.
   Con `parent_id` è un derivato: polarità e «dissolvibile» non indicati sono quelli del genitore. `flags` sono i flag
-  propri, fra quelli di `flags` nella risposta. `tipo_danno` = il `rif` di un tipo che esiste; `danno_proprio: true` =
+  propri, fra quelli di `flags` nella risposta. `tipo_danno` = il `rif` di un tipo che esiste (un nome al posto del
+  riferimento è 422, anche se il tipo esiste); `danno_proprio: true` =
   lo status è lui stesso un tipo di danno. `categoria` è una di `categorie`.
 - `PATCH /api/status/{id}` con gli stessi campi: cambiano solo quelli presenti; `null` torna a ereditare. Vale subito
   per chi lo ha addosso e per i derivati. Rinominando, il nome di prima resta fra gli altri nomi.

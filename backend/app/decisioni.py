@@ -77,8 +77,10 @@ def _ora() -> str:
 
 
 def proponi(db: Session, tipo: str, contenuto: dict, *, autore_tipo: str, autore_id: int, titolo: str,
-            testo: str = "", char_id: int | None = None) -> Ticket:
-    """Nuova richiesta di decisione, in attesa. `autore_id` è l'utente che la apre (per `sistema` il Master)."""
+            testo: str = "", char_id: int | None = None, destinatario_id: int | None = None) -> Ticket:
+    """Nuova richiesta di decisione, in attesa. `autore_id` è l'utente che la apre (per `sistema` il Master).
+    `destinatario_id` = l'utente a cui la richiesta è rivolta oltre a chi decide (il giocatore del PG, quando la apre
+    il Master per lui): la trova fra le sue, da leggere. Se è lo stesso che la apre non si scrive."""
     t = _tipo(tipo)
     if autore_tipo not in AUTORI:
         raise DecisioneNonValida(f"Autore sconosciuto: {autore_tipo}.")
@@ -87,6 +89,9 @@ def proponi(db: Session, tipo: str, contenuto: dict, *, autore_tipo: str, autore
     tk = Ticket(kind=KIND, decisione_tipo=tipo, autore_tipo=autore_tipo, author_id=autore_id, char_id=char_id,
                 title=titolo[:120], body=testo, status="aperta", contenuto=c.model_dump(mode="json"),
                 contenuto_versione=t.versione, created_at=ora, updated_at=ora, messages=[], answer="")
+    if destinatario_id is not None and destinatario_id != autore_id:
+        tk.recipient_id = destinatario_id
+        tk.seen_by_recipient = False
     db.add(tk)
     db.flush()
     return tk

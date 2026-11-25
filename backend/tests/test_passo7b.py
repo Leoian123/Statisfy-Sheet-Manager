@@ -425,12 +425,18 @@ def test_effective_mechanics_is_pure_and_tolerant():
 # ---------------------------------------------------------------- la Forgia e le abilità di oggi
 
 def test_forge_assigns_old_library_entries_through_the_catalog(client, master):
-    """Una voce della libreria nata prima del catalogo non ha `abilita_id`: assegnandola ci entra, una volta sola."""
+    """Una voce della libreria nata prima del catalogo non ha `abilita_id`: assegnandola ci entra, una volta sola.
+    Una voce così indica le sfere per codice e tiene la sua meccanica con i nomi: diventano id in un punto solo
+    (`libreria_forgia.riferimenti`), e dopo l'assegnazione la voce non ne tiene più copia."""
     r = save(client, master, "spells", SPELL)
     eid, definizione = r.json()["entry"]["id"], r.json()["entry"]["abilita_id"]
+    mostrata = r.json()["entry"]["data"]
     with SessionLocal() as db:
         e = db.get(ForgeEntry, eid)
-        e.data = {k: v for k, v in e.data.items() if k != "abilita_id"}   # come una voce salvata prima del passo 7a
+        # come una voce salvata prima del passo 7a: nessuna definizione, sfere per codice, effetto e meccanica nella voce
+        e.abilita_id = None
+        e.data = {**e.data, "effect": mostrata["effect"], "mech": mostrata["mech"],
+                  "spheres": [{"sphere": x["sphere"], "role": x["role"], "traverso": x["traverso"]} for x in mostrata["spheres"]]}
         vecchia = ForgeEntry(kind="spells", name="Vecchio Dardo", summary="", session=1, created_at="",
                              data={**e.data, "name": "Vecchio Dardo"})
         db.add(vecchia)
@@ -449,6 +455,10 @@ def test_forge_assigns_old_library_entries_through_the_catalog(client, master):
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Abilita)) == prima + 1
         assert db.get(Abilita, nuova_def).voce.nome == "Vecchio Dardo"
+        for voce_id, aid in ((eid, definizione), (vid, nuova_def)):  # collegate per id, senza più copie né codici
+            voce = db.get(ForgeEntry, voce_id)
+            assert voce.abilita_id == aid and not {"mech", "effect", "abilita_id"} & set(voce.data)
+            assert [set(x) for x in voce.data["spheres"]] == [{"sfera_id", "role", "traverso"}]
     sue = scheda(client, master)["abilita"]
     assert [(a["nome"], a["abilita_id"], a["grado"], a["pct"]) for a in sue] == [
         ("Dardo di Forza", definizione, 1, 1), ("Vecchio Dardo", nuova_def, 1, 1)]
