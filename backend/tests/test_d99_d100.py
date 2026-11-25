@@ -325,22 +325,11 @@ def test_d100_a_sheet_bonus_of_a_sibling_branch_is_silent(client, master):
         assert uso["valori"]["stat"]["critico"] == pytest.approx(prima + 8) and "valori" not in uso_azione(db, pg, USO.paradigma(db, pg, db.get(PgAbilita, arco)))
 
 
-def test_d100_other_bonuses_of_a_specialization_keep_counting_until_the_author_answers(client, master):
-    """Solo i valori che un'azione legge per chi agisce sono legati al nodo. Un bonus a una statistica, a un massimo
-    o a una difesa non sarebbe mai letto da un'azione: resta sempre attivo (DOMANDE_IN_SOSPESO, «Dopo D91–D100»)."""
+def test_d100_only_what_an_action_reads_for_the_actor_is_tied_to_the_node():
+    """Solo i valori che un'azione legge per chi agisce sono legati al nodo. Ogni altro bonus non è di una
+    specializzazione (D105: tests/test_d105_d106.py)."""
     assert calcolo.DERIVATE_DI_AZIONE == ("precisione", "critico", "moltFis", "moltMag")
     assert set(calcolo.DERIVATE_DI_AZIONE) <= set(E_STAT())
-    d = spade(client, master)
-    s = dai(client, master, d["spada"], grado=10)["id"]
-    s_str = stat_id(client, master, "STR")
-    prima = scheda(client, master)["totals"]["STR"]
-    blocco = next(x for x in scheda(client, master)["derived"] if x.get("key") == "blocco")["value"]
-    r = specializza(client, master, s, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 5},
-                                        {"bersaglio_tipo": "derivata", "derivata": "blocco", "tipo": "somma", "valore": 4}])
-    assert [m["sotto_il_nodo"] for m in next(a for a in r["abilita"] if a["id"] == s)["specializzazioni"][0]["modificatori"]] == [False, False]
-    c = scheda(client, master)
-    assert c["totals"]["STR"] == prima + 5
-    assert next(x for x in c["derived"] if x.get("key") == "blocco")["value"] == blocco + 4
 
 
 def E_STAT() -> tuple:
@@ -374,8 +363,9 @@ def test_d100_the_single_calculation_skips_a_silent_modifier_and_says_why():
     valori = {"stat": {"critico": 15}, "calcolo": {}, "tetti": {"critico": 12}}
     assert E.stat(c, "critico") == 10 and E.stat(c, "critico", None, valori) == 15
     assert E.stat(c, "blocco", None, valori) == 3                                # ciò che il contesto non porta resta il suo
-    # ciò che dura oltre l'azione non porta i valori dell'azione, e una finestra in attesa non li mostra a un client
-    assert E.uso_di({"_uso": {"grado": 2, "valori": valori, "note": ["x"]}}) == {"grado": 2}
+    # D106: ciò che dura oltre l'azione porta i valori dell'azione (una specializzazione agisce su tutto ciò che
+    # l'azione crea); una finestra in attesa e un effetto mantenuto non li mostrano a un client
+    assert E.uso_di({"_uso": {"grado": 2, "valori": valori, "note": ["x"]}}) == {"grado": 2, "valori": valori}
     w = {"id": "r1", "tipo": "reazione", "uso": {"grado": 2, "valori": valori}}
     assert E.finestra_pubblica(w) == {"id": "r1", "tipo": "reazione", "uso": {"grado": 2}} and "valori" in w["uso"]
     stato = E.new_state([E.combatant("p1", "A", "alleati", 10)], {}, {})

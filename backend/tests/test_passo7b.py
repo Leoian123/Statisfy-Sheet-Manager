@@ -33,7 +33,10 @@ TABELLE = {"pg_abilita", "particolarita"}
 DARDO = M(EFF("danno", F("dadi", tipo="Vis", dadi="2d6")), etichette=["Vis"])
 # ciò che una particolarità aggiunge: solo effetti, interazioni, rider, etichette
 INSEGUE = {"effetti": [EFF("status_applica", F("fissa", min=5), status="Veleno", turni=2)], "etichette": ["Insegue"]}
-BONUS = {"effetti": [EFF("stat_mod", lato="se", evento="passivo", stat="precisione", valore=5)]}
+# La passiva di un nodo (D105, D106): agisce nelle azioni compiute con quel nodo. Un effetto «sempre» non è di una
+# specializzazione: resta ammesso in una variante, che è l'abilità stessa
+BONUS = {"effetti": [EFF("stat_mod", lato="se", evento="quando_colpisce", stat="precisione", valore=5, turni=2)]}
+SEMPRE = {"effetti": [EFF("stat_mod", lato="se", evento="passivo", stat="precisione", valore=5)]}
 
 
 def scheda(client, h, pg=1) -> dict:
@@ -277,10 +280,10 @@ def test_a_second_branch_after_a_closed_cycle_has_no_warning(client, master):
 
 def test_a_skill_has_no_variants(client, master):
     spada = dai(client, master, nuova(client, master, "skill", "Spada"), grado=10)["id"]
-    r = particolare(client, master, spada, "varianti", BONUS, 422)
+    r = particolare(client, master, spada, "varianti", SEMPRE, 422)
     assert "Una skill non ha varianti" in r["detail"]
     passiva = dai(client, master, nuova(client, master, "passiva", "Occhio del Falco"))["id"]
-    assert "Solo incantesimi e miracoli hanno varianti" in particolare(client, master, passiva, "varianti", BONUS, 422)["detail"]
+    assert "Solo incantesimi e miracoli hanno varianti" in particolare(client, master, passiva, "varianti", SEMPRE, 422)["detail"]
     assert "Solo incantesimi, miracoli e skill" in particolare(client, master, passiva, "specializzazioni", BONUS, 422)["detail"]
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Particolarita)) == 0
@@ -362,9 +365,9 @@ def test_a_miracle_variant_is_granted_only_by_a_master(client, master, p1):
             PA.aggiungi_variante(db, db.get(PgAbilita, dardo), INSEGUE, concessa_da=il_master, ticket_id=999999)
         db.commit()
     # dalla rotta (solo Master) la variante del miracolo nasce; un giocatore non ci arriva nemmeno
-    r = particolare(client, master, cura, "varianti", BONUS, contesto_dio="  Dono per la veglia  ")
+    r = particolare(client, master, cura, "varianti", SEMPRE, contesto_dio="  Dono per la veglia  ")
     assert [v["contesto_dio"] for v in nodo(r, cura)["varianti"]] == ["Luxor è soddisfatto", "Dono per la veglia"]
-    assert client.post(f"{API}/istanze/{cura}/varianti", json={"mech": BONUS}, headers=p1).status_code == 403
+    assert client.post(f"{API}/istanze/{cura}/varianti", json={"mech": SEMPRE}, headers=p1).status_code == 403
     # chi ha concesso una particolarità non si elimina: resta il riferimento
     with SessionLocal() as db:
         gid = db.scalar(select(User.id).where(User.role == "player").order_by(User.id))
@@ -423,10 +426,10 @@ def test_a_particolarita_only_adds_to_the_base(client, master):
     a = nodo(conosciute_r(client, master), iid)
     assert a["mech_base"] is False and a["mech"]["effetti"] == v["mech"]["effetti"] and a["mech"]["tipo"] == "incantesimo"
     # correggere e togliere
-    r = client.patch(f"{API}/particolarita/{v['id']}", json={"mech": {**BONUS, "costi": []}}, headers=master)
+    r = client.patch(f"{API}/particolarita/{v['id']}", json={"mech": {**SEMPRE, "costi": []}}, headers=master)
     assert r.status_code == 422 and "non la riscrive" in r.json()["detail"]
     assert client.patch(f"{API}/particolarita/{v['id']}", json={"mech": None}, headers=master).status_code == 422
-    r = client.patch(f"{API}/particolarita/{v['id']}", json={"mech": BONUS}, headers=master)
+    r = client.patch(f"{API}/particolarita/{v['id']}", json={"mech": SEMPRE}, headers=master)
     assert r.status_code == 200 and nodo(r.json(), iid)["varianti"][0]["mech"]["etichette"] == []
     assert client.delete(f"{API}/particolarita/{v['id']}", headers=master).status_code == 200
     assert nodo(conosciute_r(client, master), iid)["mech"] is None

@@ -1983,7 +1983,7 @@ Riassunto in [D84_D86.md](D84_D86.md). Revisione `0025`.
 1500. **Tacciono i nodi dello stesso albero che non sono né scelti né antenati di uno scelto**: rami fratelli e discendenti. Sostituisce la scelta 1118 («tacciono i nodi validi non scelti»). L'azione porta ancora l'elenco (`esclusi`); lo calcola `uso._esclusi`. *Estesa dalla scelta 1716 (D100): tacciono anche gli altri alberi.*
 1501. **Si ragiona per definizione, non per istanza.** Del nodo scelto e di ogni disciplina da cui deriva valgono tutte le istanze che il personaggio ha: più istanze a X, il livello concesso e l'istanza personale (D81). La catena è `abilita.catena`, la stessa di D64. *Con D100 le istanze a X sono un nodo solo, con le passive di tutti i suoi percorsi.*
 1502. **L'albero è quello intero della radice, non solo i nodi validi.** Eseguendo «Spada: Iaido» tace «Spada: Kendo». Prima non taceva: non era fra i nodi validi di Iaido, e la 1118 guardava solo quelli.
-1503. **Che cosa tace non cambia**: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. **Resta la scelta 1119**: sono sempre attive la specializzazione dell'incantesimo lanciato e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. Fra queste ultime i conflitti li risolve la funzione unica (D17). Vedi DOMANDE_IN_SOSPESO. *Corretta dalle scelte 1718–1722 (D100).*
+1503. **Che cosa tace non cambia**: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. **Resta la scelta 1119**: sono sempre attive la specializzazione dell'incantesimo lanciato e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. Fra queste ultime i conflitti li risolve la funzione unica (D17). Vedi DOMANDE_IN_SOSPESO. *Corretta dalle scelte 1718–1722 (D100) e 2100–2112 (D105, D106).*
 1504. **Resta la scelta 1120**: l'uso conta sui nodi scelti e, se non è una skill, sull'abilità usata. Gli antenati non ricevono né il conto né lo storico.
 1505. **Nodi combinati**: valgono le passive di ognuno e dei loro antenati; il grado è la somma, come prima.
 
@@ -2062,10 +2062,10 @@ Riassunto in [D99_D100.md](D99_D100.md). Revisione `0027_fusione_nodi.py`.
 1718. **Quali bonus alla scheda sono legati al nodo**: quelli a un valore che un'azione legge per chi agisce. Sono quattro: precisione, probabilità di critico, moltiplicatore del danno fisico e magico (`calcolo.DERIVATE_DI_AZIONE`, il solo punto), al valore o a un parametro della formula. Corregge le scelte 1119 e 1503.
 1719. **Sulla scheda quei bonus tacciono.** Non c'è un'azione, quindi nessun nodo è in uso: il numero è quello di base. Il modificatore resta nell'elenco con il motivo, e la spiegazione lo mostra fra gli scartati: «vale solo usando «Spada» o un suo ramo». Ogni riga di una specializzazione dice se è legata al nodo (`sotto_il_nodo`).
 1720. **Un solo punto decide chi tace**: `calcolo.nel_contesto`, chiamata da `modificatori.del_portatore(…, in_uso=)`. La funzione unica (`calcolo.calcola`) scarta ciò che porta `tace`.
-1721. **Nell'azione i valori di chi agisce si ricalcolano sul server** con i nodi in uso e arrivano al motore con l'azione (`uso.valori`: gli stessi tre dati di `valori_scheda`). Il motore li usa solo per chi agisce (`engine.stat`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla. Restano con una finestra di reazione, che riprende la stessa azione; non escono mai verso un client (`engine.finestra_pubblica`), come già `calcolo` sul combattente. Non restano con un effetto mantenuto o a turni: nei turni dopo valgono i valori del combattente.
-1722. **Gli altri bonus di una specializzazione restano sempre attivi**: statistiche, massimi delle risorse, difese, iniziativa e ogni altro valore derivato. Un'azione di chi li possiede non li leggerebbe mai, e il bonus andrebbe perso (D88). Vedi DOMANDE_IN_SOSPESO.
+1721. **Nell'azione i valori di chi agisce si ricalcolano sul server** con i nodi in uso e arrivano al motore con l'azione (`uso.valori`: gli stessi tre dati di `valori_scheda`). Il motore li usa solo per chi agisce (`engine.stat`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla. Restano con una finestra di reazione, che riprende la stessa azione; non escono mai verso un client (`engine.finestra_pubblica`), come già `calcolo` sul combattente. Non restano con un effetto mantenuto o a turni: nei turni dopo valgono i valori del combattente. *Corretta dalla scelta 2123 (D106): restano con tutto ciò che l'azione crea.*
+1722. **Gli altri bonus di una specializzazione restano sempre attivi**: statistiche, massimi delle risorse, difese, iniziativa e ogni altro valore derivato. Un'azione di chi li possiede non li leggerebbe mai, e il bonus andrebbe perso (D88). Vedi DOMANDE_IN_SOSPESO. *Superata da D105: una specializzazione non li porta (scelte 2100–2106).*
 1723. **La potenza di un miracolo non cambia**: indica già il suo miracolo. **Gli usi per ricarica dati da una specializzazione (D98)** valgono se l'abilità indicata è il nodo della specializzazione o un suo discendente; per ogni altra abilità tacciono sempre (`modificatori.fuori_dal_nodo`). Oggi una specializzazione non può ancora portarli: la regola è pronta per quando D98 arriva. *D98 è arrivata: scelta 1957.*
-1724. **Chi non sta agendo ha tutte le sue passive**, come prima: quando viene colpito, a inizio turno, con l'attacco base. Vedi DOMANDE_IN_SOSPESO.
+1724. **Chi non sta agendo ha tutte le sue passive**, come prima: quando viene colpito, a inizio turno, con l'attacco base. Vedi DOMANDE_IN_SOSPESO. *Superata da D106: fuori dalle proprie azioni valgono solo le passive generali (scelte 2113–2125).*
 
 **Più genitori (D99, solo schema)**
 
@@ -2171,13 +2171,72 @@ Unione di D91–D95 e di D96–D98 sopra D99–D100. Riassunti in [D91_D95.md](D
 1956. **Una salita (D91) incontra un nodo padroneggiato solo quando il Master cambia i punti dell'insight** dopo che un altro percorso è arrivato a X. Alla consegna non può succedere: chi ha già il nodo non è «più in basso». Il caso è coperto lo stesso.
 1957. **Gli usi per ricarica dati da una specializzazione (D98) valgono solo sotto il suo nodo (D100).** È la scelta 1723, ora attiva. Precisa la scelta 1915:
   - valgono se l'abilità indicata è il nodo della specializzazione o un suo discendente;
-  - una riga che indica un'altra abilità (la madre, un ramo fratello, un altro albero) è accettata, ma tace sempre;
+  - una riga che indica un'altra abilità (la madre, un ramo fratello, un altro albero) è accettata, ma tace sempre (*corretta dalla scelta 2103: l'editor la rifiuta*);
   - la scheda lo dice: la riga porta `sotto_il_nodo`, come gli altri bonus legati al nodo.
 1958. **Test adattati alla fusione, senza cambiare i numeri di una decisione**:
   - `test_d91_d95.py`: `stato` elenca le righe (i percorsi di un nodo fuso compresi); `voci` elenca le voci della scheda;
   - `test_d96_d98.py`: le due istanze a X di Dardo Arcano sono un nodo XX con due percorsi. Una terza, in apprendimento, prova che gli usi sono «per tutte le istanze»;
   - `test_d96_d98.py`: una specializzazione che indica un'abilità di un altro albero lascia quell'abilità a 1 uso (prima 3: valeva la scelta 1915 senza D100);
   - `test_d99_d100.py`: una concessione vincolata al grado X a chi ha già il nodo apre un nuovo percorso con il suo insight (D92, D95). Il livello concesso resta una riga a sé, e non si fonde.
+
+### D105, D106: specializzazioni e passive generali (2100–2149)
+
+Riassunto in [D105_D106.md](D105_D106.md). Revisione `0032_status_specializzazioni.py`. I numeri 2134–2149 sono liberi.
+
+**Che cosa può modificare una specializzazione (D105)**
+
+2100. **L'insieme ammesso è scritto in un punto solo**: `calcolo.ammesso_su_specializzazione`. Una riga di modificatore su una specializzazione è ammessa se il bersaglio è:
+   - un valore derivato che il motore legge per chi agisce, al valore o a un parametro: `precisione`, `critico`, `moltFis`, `moltMag` (`calcolo.DERIVATE_DI_AZIONE`, invariato dalla scelta 1718);
+   - la potenza del miracolo dell'istanza (`potenza`);
+   - gli usi per ricarica di un'abilità (`usi_ricarica`), se l'abilità è il nodo o un suo ramo.
+2101. **Tutto il resto è della scheda, ed è rifiutato**: ogni statistica, il massimo di ogni risorsa, e ogni altro valore derivato (difesa, difesa magica, blocco, iniziativa, attacchi per turno, velocità, resistenze, Bonus Fortuna, carico, Bonus EXP…). Il criterio è il codice, non un elenco di nomi: è ammesso solo ciò che `engine.stat` legge per `src` con i valori dell'azione. Vedi DOMANDE_IN_SOSPESO per i valori di confine.
+2102. **«Costi» non sono un bersaglio dei modificatori.** D105 li nomina fra ciò che un'azione legge. Oggi il costo di un'abilità sta nella sua meccanica e nessun modificatore lo cambia: non è stato aggiunto un bersaglio nuovo. Vedi DOMANDE_IN_SOSPESO.
+2103. **Gli usi per ricarica di un'abilità fuori dal nodo sono rifiutati** (la madre, un ramo fratello, un altro albero). Corregge la scelta 1957: prima erano accettati e tacevano.
+2104. **Il rifiuto è nel servizio** (`modificatori._riga`, con `nodo` = la definizione dell'istanza): vale per l'editor, per `PATCH` e per le richieste di specializzazione. Risposta 422 con il nome del bersaglio e l'alternativa (la passiva generale). Viene dopo i controlli sul bersaglio: una derivata inventata dà ancora «si sceglie dall'elenco».
+2105. **Nessun vincolo nuovo nel database.** Un CHECK avrebbe fatto fallire la revisione sui database che hanno righe di prima. Lo garantisce il servizio, che è il solo a scrivere `modificatore`.
+2106. **Un effetto «Sempre (passivo)» nella meccanica di una specializzazione è rifiutato** (`pg_abilita.aggiunta_valida`). Un effetto sempre attivo non è di nessuna azione: con D106 non scatterebbe mai. È lo stesso caso degli usi fuori dal nodo. Una variante lo può ancora avere: è l'abilità stessa.
+
+**Le righe di prima (D105)**
+
+2107. **Restano nel database e tacciono sempre.** Una riga non ammessa su una specializzazione esistente non si toglie e non si converte: `modificatori._da_specializzazioni` la raccoglie con `tace` (il motivo) e `non_ammesso`, e la funzione unica la scarta. Nessun errore al caricamento.
+2108. **Si vede dove serve**: nella spiegazione del numero fra gli scartati, con il motivo; sulla specializzazione, riga per riga (`non_ammesso` = il motivo, vuoto se ammessa); nell'elenco di migrazione.
+2109. **Un solo punto dice perché una riga salvata non vale**: `modificatori.non_ammesso`. Due motivi: `calcolo.MOTIVO_NON_AMMESSO` e `calcolo.MOTIVO_FUORI_DAL_NODO`.
+2110. **Chi corregge una specializzazione di prima deve togliere le righe non ammesse**: `PATCH` valida tutte le righe mandate. Senza toccare i modificatori la specializzazione si salva com'è.
+2111. **Gli effetti «sempre» di prima tacciono**: la specializzazione li conserva e dice quanti sono (`fuori_dalle_azioni`).
+2112. **Tolto il ramo «bonus sempre attivi di una specializzazione»** (scelta 1722). Una riga di specializzazione ora è una di tre cose: legata al nodo, della potenza del suo miracolo, degli usi del suo nodo. Oppure tace.
+
+**Fuori dalle proprie azioni (D106)**
+
+2113. **Chi sta agendo lo dice `Ctx.agisce`**, un blocco che si apre e si chiude. Dentro: l'azione di quel combattente (`{esclusi, istanza}`) e i suoi valori per l'azione. Fuori: nulla. Sostituisce `Ctx.esclusi`, che restava scritto fino alla fine della chiamata.
+2114. **`engine.tace` è il solo punto che decide.** Una specializzazione tace se chi la possiede non sta agendo, se agisce senza un nodo, o se il suo nodo è fra gli esclusi del paradigma. Una passiva generale (senza `particolarita_id`) non tace mai.
+2115. **Sono azioni del personaggio**: lanciare un'abilità (`cast`) e reagire con un'abilità (`react`). L'attacco base è un'azione senza nodo: nessuna specializzazione vale.
+2116. **Un'azione senza paradigma** (un'abilità del catalogo usata senza `uso`): vale solo la specializzazione dell'istanza usata. Non si sa quali altri nodi sono in uso, quindi non se ne assume nessuno.
+2117. **Un evento si serve con l'azione che era in corso quando è nato** (`Ctx.accoda`). Chi colpisce sta agendo: le passive dei suoi nodi in uso rispondono a «quando colpisce» e «quando uccide». Chi viene colpito no: rispondono le sue passive generali.
+2118. **Tacciono ora anche**: gli effetti «sempre» all'inizio dello scontro e all'ingresso di un combattente; «inizio turno» e «fine turno»; la soglia di vita. Prima valevano per ogni specializzazione.
+
+**Ciò che un'azione crea (D106)**
+
+2119. **Uno status ricorda le specializzazioni dell'azione che lo ha creato**, per id: tabella `status_istanza_specializzazione` (`status_istanza_id`, `particolarita_id`), due foreign key vere, CASCADE da entrambe. Nello stato di uno scontro è `status.specializzazioni`. Solo `app/status_istanze.py` la legge e la scrive.
+2120. **Porta tutte le specializzazioni in effetto in quell'azione**: quelle del nodo scelto e dei suoi antenati, non quelle escluse. Riapplicato da un'altra azione, lo status porta anche le sue (unione).
+2121. **Finché lo status è addosso a chi possiede la specializzazione, i suoi effetti a evento valgono** (`engine.portata`, `engine.ascolta`): quando è colpito, a inizio e fine turno, sotto una soglia di vita, quando colpisce o uccide, alla morte. Non valgono ciò che modifica un'altra azione: rider, potenziamenti del grado, «dopo un'abilità», bonus alla scheda. Quelli restano legati al nodo in uso.
+2122. **Su un altro portatore il legame si scrive, ma non agisce.** Uno Scudo lanciato su un alleato ricorda la specializzazione; l'alleato colpito non riflette. Che cosa debba succedere è una regola: vedi DOMANDE_IN_SOSPESO.
+2123. **Anche ciò che non è uno status è «ciò che l'azione crea»**: un effetto mantenuto, una canalizzazione, una bomba, una trappola. Tengono l'uso dell'azione (`uso_di`: esclusi e valori) e quando scattano riaprono `Ctx.agisce`. Un effetto mantenuto tiene sveglia la specializzazione finché dura. Corregge la scelta 1721.
+2124. **I valori dell'azione non escono mai verso un client**: `engine.senza_valori` li toglie dalle finestre in attesa e dagli effetti mantenuti.
+2125. **Uno status rubato non porta le specializzazioni** di chi lo aveva lanciato. Uno status che nasce per soglia da un altro (tre Gelo → Congelato) porta quelle dell'azione che ha fatto scattare la soglia.
+
+**La revisione 0032 e gli elenchi**
+
+2126. **`0032` segue `0029`**, per ora: le `0030` e `0031` nascono in parallelo. Crea solo la tabella, vuota. Tornando indietro la tabella sparisce e i legami si perdono; gli status restano.
+2127. **Nulla da trasformare.** Gli status esistenti ricordano l'istanza dell'abilità (`origine_pg_abilita_id`), non le specializzazioni: non si ricostruisce.
+2128. **Gli elenchi di migrazione sono uno script di sola lettura**: `python -m scripts.d105_d106 --db <copia>`. `--db` è obbligatorio e un file SQLite si apre in sola lettura (`mode=ro`). Usa le stesse funzioni dell'app per dire che cosa non è ammesso.
+2129. **Il nome proposto per la passiva generale** è «Maestria di ‹abilità›», con il numero del ciclo dal secondo in poi e il nome del personaggio se il nome c'è già. È un valore di seed (D26): l'autore lo rivede.
+2130. **La forma proposta per un effetto fuori dalle azioni**: «passiva generale» se è «sempre» o sull'attacco base; «effetto dello status creato dall'abilità» se l'abilità del nodo lascia qualcosa che dura (uno status, un effetto mantenuto); altrimenti «passiva generale», perché così com'è non scatterebbe mai.
+
+**L'editor**
+
+2131. **Il server dice all'editor che cosa proporre**: `GET /api/catalogo/modificatori` ha `specializzazione` (`bersagli`, `derivate`) e, per ogni abilità, `antenati`. Il frontend non ripete la regola: filtra.
+2132. **L'editor di una specializzazione non propone** statistiche, massimi, le derivate della scheda, le abilità fuori dal nodo, l'evento «Sempre». Una riga di prima resta visibile con la sua scelta, e l'errore sotto l'editor dice di toglierla.
+2133. **La passiva generale non ha una schermata nuova.** È un'abilità passiva del catalogo: si crea in Mondo → Abilità e si dà al personaggio come ogni altra, o la concede una fonte (D82). Non è stato aggiunto il gesto «crea la passiva e assegnala» dalla chiusura del ciclo.
 
 ## Domande aperte (da non decidere da soli)
 

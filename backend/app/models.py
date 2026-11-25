@@ -988,6 +988,18 @@ class Particolarita(Base):
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
 
 
+class StatusIstanzaSpecializzazione(Base):
+    """**Uno status porta le specializzazioni dell'azione che lo ha creato** (D106): una riga dice che quell'istanza
+    di status è nata da un'azione compiuta con quella specializzazione (una `particolarita` di tipo
+    `specializzazione`), per id, con foreign key vere. Finché lo status dura, gli effetti della specializzazione
+    valgono anche quando chi la possiede non sta agendo. Finito lo status, o tolta la specializzazione, la riga
+    sparisce con loro. Solo app/status_istanze.py la legge e la scrive."""
+    __tablename__ = "status_istanza_specializzazione"
+    status_istanza_id: Mapped[int] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"), primary_key=True)
+    particolarita_id: Mapped[int] = mapped_column(ForeignKey("particolarita.id", ondelete="CASCADE"), primary_key=True,
+                                                  index=True)
+
+
 # ---------- Abilità: l'uso (passo 7c, SCHEMA.md §4.7; D2, D10, D30) ----------
 
 class UsoAbilita(Base):

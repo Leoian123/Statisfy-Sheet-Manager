@@ -190,9 +190,10 @@ def test_stat_total_keeps_item_and_title_bonuses_under_an_imposta():
 
 # ---------------------------------------------------------------- D17: i test alla lettera (LCK 1500, base LCK / 100)
 
-def test_d17_cases_with_statuses_and_a_specialization(client, master):
-    """Passiva = una specializzazione (D33: «Re dei Giochi» come titolo arriva al passo 9, con lo stesso `voce_id`);
-    attivi = status del catalogo. Nessun caso speciale per nome: sono solo righe di `modificatore`."""
+def test_d17_cases_with_statuses_and_a_general_passive(client, master):
+    """Passiva = una passiva generale del catalogo posseduta dal personaggio (D105: il Bonus Fortuna è un numero della
+    scheda, una specializzazione non lo porta); attivi = status del catalogo. Nessun caso speciale per nome: sono
+    solo righe di `modificatore`."""
     did = pg_id(client, master, "Dante")
     imposta_stat(client, master, did, "LCK", 1500)
     bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
@@ -200,7 +201,8 @@ def test_d17_cases_with_statuses_and_a_specialization(client, master):
     assert bf()["value"] == 15 and "modificatori" not in bf()
     # passiva «Re dei Giochi» (imposta divisore 50) → 30
     iid = skill_al_grado_x(client, master, did)
-    specializza(client, master, iid, [div(50)])
+    assert "passiva generale" in specializza(client, master, iid, [div(50)], atteso=422)["detail"]     # D105
+    dai(client, master, nuova(client, master, "passiva", "Gioco d'azzardo vinto", modificatori=[div(50)]), pid=did)
     assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"
     # più «All In» (imposta divisore 1, attivo) → 1500, con la passiva scartata. Dal passo 9 lo status «All In» c'è
     # già nel catalogo (tests/test_passo9.py lo prova con il titolo vero): qui uno status uguale con un altro nome
@@ -209,7 +211,7 @@ def test_d17_cases_with_statuses_and_a_specialization(client, master):
     d = bf()
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["origine"], scartata["fonte"], scartata["valore"]) == ("specializzazione", "passiva", 50)
+    assert (scartata["origine"], scartata["fonte"], scartata["valore"]) == ("abilita", "passiva", 50)
     assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: Tutto o niente"
     assert [(x["nome"], x["fonte"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [("Tutto o niente", "attiva", "= 1")]
     # «All In» scade → 30
@@ -233,7 +235,7 @@ def test_d17_cases_with_statuses_and_a_specialization(client, master):
     assert d["value"] == 150
     assert {(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]} == {
         ("Tutto o niente", "vince l'ultimo attivato: Azzardo prudente"),
-        ("Gioco d'azzardo: specializzazione del ciclo 1", "un effetto attivo prevale su uno passivo: Azzardo prudente")}
+        ("Gioco d'azzardo vinto", "un effetto attivo prevale su uno passivo: Azzardo prudente")}
     # il tiro sulla Fortuna lo vede: il Bonus Fortuna è quello della scheda
     assert scheda(client, master, did)["totals"]["LCK"] == 1500
 
@@ -453,28 +455,35 @@ def test_seed_of_death_modifiers_equals_the_revision_and_covers_new_statistics(c
 # ---------------------------------------------------------------- specializzazioni (D33)
 
 def test_a_specialization_acts_through_modifiers(client, master, p1):
+    """Una specializzazione può essere fatta di soli modificatori (D33), e modifica solo ciò che un'azione legge per
+    chi agisce con il suo nodo (D105): qui il critico. Statistiche e massimi li rifiuta (tests/test_d105_d106.py)."""
     kid = pg_id(client, master, "Kelvin")
     prima = scheda(client, p1, kid)
     iid = skill_al_grado_x(client, master, kid, "Spada")
     s_str, sp = stat_id(client, master, "STR"), ris_id(client, master, "SP")
+    for vietata in ({"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 5},
+                    {"bersaglio_tipo": "risorsa_max", "risorsa_id": sp, "tipo": "aumenta", "valore": 10}):
+        assert "passiva generale" in specializza(client, master, iid, [vietata], atteso=422)["detail"]
     r = specializza(client, master, iid, [
-        {"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 5},
-        {"bersaglio_tipo": "risorsa_max", "risorsa_id": sp, "tipo": "aumenta", "valore": 10}])
+        {"bersaglio_tipo": "derivata", "derivata": "critico", "tipo": "somma", "valore": 5},
+        {"bersaglio_tipo": "derivata", "derivata": "precisione", "tipo": "aumenta", "valore": 10}])
     spec = nodo(r, iid)["specializzazioni"][0]
     assert spec["mech"] == {"v": 1, "effetti": [], "interazioni": [], "rider": [], "etichette": []}   # solo modificatori
-    assert [x["testo"] for x in spec["modificatori"]] == ["STR +5", "SP max +10%"] and {x["fonte"] for x in spec["modificatori"]} == {"passiva"}
+    assert [x["testo"] for x in spec["modificatori"]] == ["Prob. critico +5", "Precisione +10%"]
+    assert {x["fonte"] for x in spec["modificatori"]} == {"passiva"} and {x["non_ammesso"] for x in spec["modificatori"]} == {None}
     assert nodo(r, iid)["grado"] == 10 and nodo(r, iid)["cicli_chiusi"] == 1              # ha chiuso il ciclo e resta a X (D62)
     c = scheda(client, p1, kid)
-    assert c["totals"]["STR"] == prima["totals"]["STR"] + 5
-    [m_] = [x for x in riga(c, "STR")["modificatori"]["applicati"] if x["origine"] == "specializzazione"]
+    assert c["totals"] == prima["totals"]                                                  # la scheda non cambia (D100)
+    [m_] = [x for x in derivata(c, "critico")["modificatori"]["scartati"] if x["origine"] == "specializzazione"]
     assert (m_["nome"], m_["fonte"], m_["effetto"]) == ("Spada: specializzazione del ciclo 1", "passiva", "+5")
-    sp_max = lambda x: next(r for r in x["risorse"] if r["codice"] == "SP")["max"]  # noqa: E731
-    assert sp_max(c) == pytest.approx((sp_max(prima) + 5 * 5) * 1.1)
     # si corregge: le righe diventano quelle indicate
     r = client.patch(f"{A}/particolarita/{spec['id']}", headers=master,
-                     json={"modificatori": [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 8}]})
+                     json={"modificatori": [{"bersaglio_tipo": "derivata", "derivata": "critico", "tipo": "somma", "valore": 8}]})
     assert r.status_code == 200, r.text
-    assert scheda(client, p1, kid)["totals"]["STR"] == prima["totals"]["STR"] + 8
+    assert [x["effetto"] for x in derivata(scheda(client, p1, kid), "critico")["modificatori"]["scartati"]] == ["+8"]
+    r = client.patch(f"{A}/particolarita/{spec['id']}", headers=master,
+                     json={"modificatori": [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 8}]})
+    assert r.status_code == 422 and "passiva generale" in r.json()["detail"]
     # senza più nulla non resta una specializzazione vuota
     r = client.patch(f"{A}/particolarita/{spec['id']}", headers=master, json={"modificatori": []})
     assert r.status_code == 422 and "non aggiungerebbe più nulla" in r.json()["detail"]
@@ -482,7 +491,7 @@ def test_a_specialization_acts_through_modifiers(client, master, p1):
     assert client.delete(f"{A}/particolarita/{spec['id']}", headers=master).status_code == 200
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.particolarita_id == spec["id"])) == 0
-    assert scheda(client, p1, kid)["totals"] == prima["totals"]
+    assert "modificatori" not in derivata(scheda(client, p1, kid), "critico")
 
 
 def test_only_a_specialization_carries_modifiers_and_power_only_on_its_miracle(client, master):
@@ -671,18 +680,20 @@ def test_specialization_request_carries_modifiers(client, master, p1):
     r = decidi(client, master, tid, "accettata_modificata", 422, contenuto={
         "istanza_id": iid, "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "inventata", "tipo": "somma", "valore": 1}]})
     assert "si sceglie dall'elenco" in r["detail"]
-    prima = scheda(client, p1, kid)["totals"]["STR"]
-    t = decidi(client, master, tid, "accettata_modificata", contenuto={
+    # D105: anche da una richiesta, una specializzazione non porta un bonus a una statistica
+    r = decidi(client, master, tid, "accettata_modificata", 422, contenuto={
         "istanza_id": iid, "modificatori": [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "aumenta", "valore": 10}]})
+    assert "passiva generale" in r["detail"]
+    t = decidi(client, master, tid, "accettata_modificata", contenuto={
+        "istanza_id": iid, "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "critico", "tipo": "somma", "valore": 10}]})
     finale = t["esito"]["contenuto"]["modificatori"]
-    assert [(x["bersaglio_tipo"], x["statistica_id"], x["tipo"], x["valore"]) for x in finale] == [("statistica", s_str, "aumenta", 10)]
+    assert [(x["bersaglio_tipo"], x["derivata"], x["tipo"], x["valore"]) for x in finale] == [("derivata", "critico", "somma", 10)]
     ctx = contesto(client, master, tid)
-    assert ["Modifica", "STR +10%"] in ctx["righe"] and ctx["modificatori"][0]["statistica_id"] == s_str
-    assert scheda(client, p1, kid)["totals"]["STR"] == pytest.approx(prima * 1.1)
+    assert ["Modifica", "Prob. critico +10"] in ctx["righe"] and ctx["modificatori"][0]["derivata"] == "critico"
     with SessionLocal() as db:
         [part] = db.scalars(select(Particolarita)).all()
         [mod] = db.scalars(select(Modificatore).where(Modificatore.particolarita_id == part.id)).all()
-        assert (part.ticket_id, mod.statistica_id, mod.fonte) == (tid, s_str, "passiva")
+        assert (part.ticket_id, mod.derivata, mod.fonte) == (tid, "critico", "passiva")
 
 
 # ---------------------------------------------------------------- l'aggancio per i passi 9–11

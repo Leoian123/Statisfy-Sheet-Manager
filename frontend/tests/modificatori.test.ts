@@ -4,10 +4,10 @@ import type { Modificatore, Spiegazione, VocabolarioMod } from "../src/api/modif
 import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
 import type { ContestoRichiesta } from "../src/api/richiesteAbilita.ts";
 import {
-  bersagliAmmessi, bozzaDa, bozzaVuota, conBersaglio, eModificato, erroreBozze, numero, parametriDi, righeDa, righeSpiegazione,
-  testoBozza, testoModificatori, type Bozza, type Limiti,
+  abilitaAmmesse, bersagliAmmessi, bozzaDa, bozzaVuota, conBersaglio, derivateAmmesse, eModificato, erroreBozze, numero, parametriDi,
+  righeDa, righeSpiegazione, sottoIlNodo, testoBozza, testoModificatori, type Bozza, type Limiti,
 } from "../src/lib/modificatori.ts";
-import { rigaParticolarita, testoParticolarita, testoPotenza } from "../src/lib/pgAbilita.ts";
+import { rigaParticolarita, testoParticolarita, testoPotenza, vocabolarioSpecializzazione } from "../src/lib/pgAbilita.ts";
 import { contenutoFinale, erroreModulo, limitiSpecializzazione, moduloDa } from "../src/lib/richiesteAbilita.ts";
 
 const VOC: VocabolarioMod = {
@@ -27,6 +27,8 @@ const riga = (p: Partial<Modificatore>): Modificatore => ({
   abilita_id: null, abilita: null, tipo: "aumenta", fonte: "attiva", valore: -10, testo: "STR −10%", ...p,
 });
 const bozza = (p: Partial<Bozza> = {}): Bozza => ({ ...bozzaVuota(VOC), valore: "5", ...p });
+/** Una riga che una specializzazione può portare (D105): un valore che un'azione legge per chi agisce. */
+const critico = (p: Partial<Bozza> = {}): Bozza => bozza({ bersaglio_tipo: "derivata", statistica_id: null, derivata: "critico", tipo: "somma", ...p });
 
 test("i numeri si scrivono all'italiana, anche con il meno tipografico", () => {
   assert.equal(numero("−10"), -10);
@@ -63,7 +65,7 @@ test("che cosa manca a una riga, detto in chiaro", () => {
   assert.equal(erroreBozze([bozza()], STATUS), "");
   assert.match(erroreBozze([bozza({ valore: "" })], STATUS), /scrivi il valore/);
   assert.equal(erroreBozze([bozza({ valore: "", istanza: true })], STATUS), "");
-  assert.match(erroreBozze([bozza({ valore: "", istanza: true })], limitiSpecializzazione(false)), /scrivi il valore/);
+  assert.match(erroreBozze([critico({ valore: "", istanza: true })], limitiSpecializzazione(false)), /scrivi il valore/);
   assert.match(erroreBozze([bozza({ valore: "tanto" })], STATUS), /è un numero/);
   assert.match(erroreBozze([bozza({ statistica_id: null })], STATUS), /scegli la statistica/);
   assert.match(erroreBozze([bozza(), bozza({ valore: "9" })], STATUS), /uguale a un altro/);
@@ -147,15 +149,69 @@ test("una specializzazione si legge con i suoi modificatori, e la potenza con ci
 
 test("richiesta di specializzazione: basta un modificatore, e senza effetti non si manda una meccanica vuota", () => {
   const ctx: ContestoRichiesta = { tipo: "specializzazione", righe: [], avviso: "", mech_nomi: null,
-                                   modificatori: [{ bersaglio_tipo: "statistica", statistica_id: 1, tipo: "aumenta", valore: 10 }] };
+                                   modificatori: [{ bersaglio_tipo: "derivata", derivata: "critico", tipo: "somma", valore: 10 }] };
   const originale = { istanza_id: 4, mech: null, contesto_dio: null };
   const m = moduloDa("specializzazione", originale, ctx);
   assert.equal(m.modificatori.length, 1);
   assert.equal(erroreModulo("specializzazione", m), "");
   assert.deepEqual(contenutoFinale("specializzazione", originale, m), {
-    istanza_id: 4, mech: null, contesto_dio: null, modificatori: [{ bersaglio_tipo: "statistica", statistica_id: 1, tipo: "aumenta", valore: 10 }] });
+    istanza_id: 4, mech: null, contesto_dio: null, modificatori: [{ bersaglio_tipo: "derivata", derivata: "critico", parametro: null, tipo: "somma", valore: 10 }] });
   assert.match(erroreModulo("specializzazione", { ...m, modificatori: [] }), /almeno un effetto o un modificatore/);
-  assert.match(erroreModulo("specializzazione", { ...m, modificatori: [bozza({ valore: "" })] }), /scrivi il valore/);
+  assert.match(erroreModulo("specializzazione", { ...m, modificatori: [critico({ valore: "" })] }), /scrivi il valore/);
+  // D105: una richiesta di specializzazione non porta un bonus a una statistica
+  assert.match(erroreModulo("specializzazione", { ...m, modificatori: [bozza()] }), /passiva generale/);
   // una variante non ha modificatori
   assert.deepEqual(moduloDa("variante", originale, { ...ctx, tipo: "variante" }).modificatori, []);
+});
+
+test("D105: una specializzazione cambia solo ciò che un'azione legge per chi agisce; il resto è una passiva generale", () => {
+  // il server dice che cosa è ammesso: i tipi di bersaglio e, fra i valori derivati, quelli che un'azione legge
+  const voc: VocabolarioMod = {
+    ...VOC,
+    derivate: [...VOC.derivate, { chiave: "critico", nome: "Prob. critico", parametri: [{ nome: "tetto", predefinito: 75 }] },
+               { chiave: "blocco", nome: "Prob. blocco", parametri: [] }],
+    abilita: [{ id: 60, nome: "Spada", tipo: "skill", archiviata: false, antenati: [] },
+              { id: 61, nome: "Spada: Iaido", tipo: "skill", archiviata: false, antenati: [60] },
+              { id: 62, nome: "Spada: Scherma", tipo: "skill", archiviata: false, antenati: [60] },
+              { id: 50, nome: "Dardo Arcano", tipo: "incantesimo", archiviata: false, antenati: [] }],
+    specializzazione: { bersagli: ["derivata", "potenza", "usi_ricarica"], derivate: ["precisione", "critico", "moltFis", "moltMag"] },
+  };
+  const spec = limitiSpecializzazione(false, 61), miracolo = limitiSpecializzazione(true, 40);
+  assert.deepEqual(spec.specializzazione, { nodo: 61 });
+  assert.deepEqual(bersagliAmmessi(voc, spec).map((b) => b.v), ["derivata", "usi_ricarica"]);
+  assert.deepEqual(bersagliAmmessi(voc, miracolo).map((b) => b.v), ["derivata", "potenza", "usi_ricarica"]);
+  assert.deepEqual(derivateAmmesse(voc, spec).map((d) => d.chiave), ["critico"]);
+  assert.equal(derivateAmmesse(voc, STATUS).length, voc.derivate.length);            // uno status e una passiva generale: tutto
+  assert.deepEqual(bersagliAmmessi(voc, STATUS).map((b) => b.v), voc.bersagli.map((b) => b.v));
+  // una riga nuova parte da un valore ammesso, non da una statistica
+  const nuova = bozzaVuota(voc, spec);
+  assert.deepEqual([nuova.bersaglio_tipo, nuova.derivata, nuova.statistica_id, nuova.tipo], ["derivata", "critico", null, "somma"]);
+  assert.equal(conBersaglio({ ...nuova, bersaglio_tipo: "usi_ricarica", derivata: "" }, "derivata", voc, spec).derivata, "critico");
+  // «+20 PF massimi», una statistica, una difesa: rifiutati, con l'alternativa
+  const pf = bozza({ bersaglio_tipo: "risorsa_max", statistica_id: null, risorsa_id: 21, tipo: "somma", valore: "20" });
+  assert.equal(testoBozza(pf, voc), "HP max +20");
+  for (const vietata of [pf, bozza(), critico({ derivata: "blocco" })]) {
+    assert.match(erroreBozze([vietata], spec, voc), /non porta bonus a statistiche, massimi di risorsa o difese.*passiva generale/);
+    assert.equal(erroreBozze([vietata], STATUS, voc), "");                             // una passiva generale li porta
+  }
+  assert.equal(erroreBozze([critico()], spec, voc), "");
+  // gli usi per ricarica: solo del suo nodo o di un suo ramo
+  assert.deepEqual(abilitaAmmesse(voc, spec).map((a) => a.id), [61]);
+  assert.deepEqual(abilitaAmmesse(voc, limitiSpecializzazione(false, 60)).map((a) => a.id), [60, 61, 62]);
+  assert.equal(abilitaAmmesse(voc, STATUS).length, 4);
+  const usi = (abilita_id: number) => critico({ bersaglio_tipo: "usi_ricarica", derivata: "", abilita_id });
+  assert.equal(erroreBozze([usi(61)], spec, voc), "");
+  for (const fuori of [62, 60, 50]) assert.match(erroreBozze([usi(fuori)], spec, voc), /solo del suo nodo o di un suo ramo/);
+  assert.ok(sottoIlNodo(voc, limitiSpecializzazione(false), 50) && sottoIlNodo(VOC, spec, 50));   // senza nodo o antenati decide il server
+  // la meccanica di una specializzazione non propone l'evento «sempre»
+  const eventi = { al_lancio: "Al lancio", quando_colpito: "Quando viene colpito", passivo: "Sempre (passivo)" };
+  assert.deepEqual(Object.keys(vocabolarioSpecializzazione({ events: eventi, altro: 1 }).events), ["al_lancio", "quando_colpito"]);
+  // una riga di prima che non è più ammessa, e un effetto «sempre», si leggono come tali sulla scheda
+  const p: Particolarita = {
+    id: 1, tipo: "specializzazione", mech: {}, mech_nomi: {}, mech_testo: "Sempre, +5% precisione su di sé.", mech_versione: 1, grado_nascita: 10,
+    ciclo: 1, concessa_da: 1, concessa_da_nome: null, contesto_dio: null, ticket_id: null, fuori_dalle_azioni: 1,
+    modificatori: [riga({ testo: "STR +5", tipo: "somma", valore: 5, fonte: "passiva", non_ammesso: "una specializzazione non porta bonus" })],
+  };
+  assert.equal(testoParticolarita(p), "Sempre, +5% precisione su di sé. (gli effetti «sempre» non valgono: sono di una passiva generale) · "
+    + "STR +5 (non vale: STR +5 va in una passiva generale)");
 });

@@ -11,6 +11,7 @@ import { richiesteAbilitaApi, type ContestoRichiesta } from "../api/richiesteAbi
 import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
 import { NOME_TIPO, contenutoVoceFinale, erroreModuloVoce, moduloVoceDa, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
 import { contenutoFinale, eRichiestaAbilita, erroreModulo, limitiSpecializzazione, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
+import { vocabolarioSpecializzazione } from "../lib/pgAbilita";
 import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
 import { ModificatoriEditor } from "./ModificatoriEditor";
@@ -280,14 +281,14 @@ function ModuloAbilita({ tipo, m, set, ctx }: {
     <div className="stack rq-dec-mod">
       <span className="small muted">{tipo === "variante"
         ? "Che cosa la variante aggiunge a come il personaggio usa l'abilità. La base non cambia."
-        : "Il bonus sempre attivo di questo ciclo. Accettando, il ciclo si chiude e l'abilità resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali."}</span>
+        : "La passiva del nodo per questo ciclo: vale nelle azioni compiute con il nodo o con un suo ramo, e in ciò che quelle azioni creano. Accettando, il ciclo si chiude e l'abilità resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali."}</span>
       {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
         : !voc ? <p className="small muted">Caricamento…</p>
           : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={tipo === "specializzazione" ? vocabolarioSpecializzazione(voc.vocab) : voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
       {tipo === "specializzazione" && (
         <div className="field">
-          <span className="label" title="Ciò che la specializzazione cambia sempre ai numeri del personaggio: statistiche, valori derivati, massimi delle risorse e, per un miracolo, la sua potenza. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
+          <span className="label" title="Ciò che la specializzazione cambia ai numeri di chi agisce con questo nodo: precisione, critico, moltiplicatori del danno, usi per ricarica e, per un miracolo, la sua potenza. Statistiche, massimi e difese sono di una passiva generale. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
           <ModificatoriEditor id="rq-dec-mod" righe={m.modificatori} onChange={(modificatori) => set({ modificatori })} limiti={limitiSpecializzazione(!!ctx.miracolo)} />
         </div>
       )}

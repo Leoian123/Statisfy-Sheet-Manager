@@ -18,7 +18,15 @@ export interface Limiti {
   /** "tutti" = uno status sceglie un miracolo o tutti; "proprio" = la specializzazione di un miracolo agisce solo sul
    *  suo; "no" = la specializzazione di un'abilità che non è un miracolo */
   potenza: "tutti" | "proprio" | "no";
+  /** D105: chi concede è una specializzazione. Modifica solo ciò che un'azione legge per chi agisce con il suo nodo
+   *  (precisione, critico, moltiplicatori del danno, potenza del suo miracolo, usi del suo nodo): niente statistiche,
+   *  massimi di risorsa o difese. `nodo` = la definizione dell'abilità di cui è la passiva (null = non nota qui). */
+  specializzazione?: { nodo: number | null };
 }
+
+/** D105: che cosa dire a chi prova a mettere su una specializzazione un bonus alla scheda. */
+export const AVVISO_PASSIVA_GENERALE =
+  "una specializzazione non porta bonus a statistiche, massimi di risorsa o difese. È un miglioramento generale: crea una passiva generale (un'abilità passiva del catalogo) e concedila al personaggio, anche alla chiusura del ciclo.";
 
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false }).replace("-", "−");
 /** Numero scritto all'italiana, anche con il meno tipografico; null se vuoto, NaN se non è un numero. */
@@ -36,18 +44,25 @@ export function bozzaDa(m: Modificatore | RigaMod): Bozza {
   };
 }
 
-/** Una riga nuova: la prima statistica del catalogo, in percentuale. */
-export function bozzaVuota(voc: VocabolarioMod | null): Bozza {
+/** Una riga nuova: la prima statistica del catalogo, in percentuale. Per una specializzazione (D105) il primo valore
+ *  che un'azione legge per chi agisce, come bonus fisso. */
+export function bozzaVuota(voc: VocabolarioMod | null, limiti?: Limiti): Bozza {
+  if (limiti?.specializzazione) {
+    return { id: null, bersaglio_tipo: "derivata", statistica_id: null, risorsa_id: null,
+             derivata: (voc ? derivateAmmesse(voc, limiti)[0]?.chiave : "") ?? "", parametro: "", abilita_id: null,
+             tipo: "somma", valore: "", istanza: false };
+  }
   return { id: null, bersaglio_tipo: "statistica", statistica_id: voc?.statistiche.find((s) => !s.archiviata)?.id ?? null,
            risorsa_id: null, derivata: "", parametro: "", abilita_id: null, tipo: "aumenta", valore: "", istanza: false };
 }
 
 /** Cambiando il tipo di bersaglio si svuotano i riferimenti degli altri: una riga ha un solo bersaglio. */
-export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod | null): Bozza {
+export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod | null, limiti?: Limiti): Bozza {
+  const prima = (voc && limiti ? derivateAmmesse(voc, limiti)[0]?.chiave : voc?.derivate[0]?.chiave) || "";
   return { ...b, bersaglio_tipo: tipo,
            statistica_id: tipo === "statistica" ? b.statistica_id ?? voc?.statistiche.find((s) => !s.archiviata)?.id ?? null : null,
            risorsa_id: tipo === "risorsa_max" ? b.risorsa_id ?? voc?.risorse.find((r) => !r.archiviata)?.id ?? null : null,
-           derivata: tipo === "derivata" ? b.derivata || voc?.derivate[0]?.chiave || "" : "", parametro: tipo === "derivata" ? b.parametro : "",
+           derivata: tipo === "derivata" ? b.derivata || prima : "", parametro: tipo === "derivata" ? b.parametro : "",
            abilita_id: tipo === "potenza" ? (b.bersaglio_tipo === "potenza" ? b.abilita_id : null)
              : tipo === "usi_ricarica" ? (b.bersaglio_tipo === "usi_ricarica" ? b.abilita_id : null) : null,
            // gli usi per ricarica sono un numero di usi: si parte da «somma», non da una percentuale
@@ -55,9 +70,33 @@ export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod |
 }
 
 /** I tipi di bersaglio che l'editor propone a chi concede. Gli usi per ricarica li può dichiarare chiunque porti
- *  modificatori: una passiva, uno status, una specializzazione (D98). */
+ *  modificatori: una passiva, uno status, una specializzazione (D98). Una specializzazione (D105) non propone
+ *  statistiche né massimi di risorsa: solo ciò che un'azione legge per chi agisce (lo dice il server). */
 export function bersagliAmmessi(voc: VocabolarioMod, limiti: Limiti): VocabolarioMod["bersagli"] {
-  return voc.bersagli.filter((b) => b.v !== "potenza" || limiti.potenza !== "no");
+  const soli = limiti.specializzazione ? voc.specializzazione?.bersagli : undefined;
+  return voc.bersagli.filter((b) => (b.v !== "potenza" || limiti.potenza !== "no") && (!soli || soli.includes(b.v)));
+}
+
+/** I valori derivati fra cui l'editor fa scegliere: tutti, oppure, per una specializzazione (D105), solo quelli che
+ *  un'azione legge per chi agisce (precisione, critico, moltiplicatori del danno). */
+export function derivateAmmesse(voc: VocabolarioMod, limiti: Limiti): VocabolarioMod["derivate"] {
+  const sole = limiti.specializzazione ? voc.specializzazione?.derivate : undefined;
+  return sole ? voc.derivate.filter((d) => sole.includes(d.chiave)) : voc.derivate;
+}
+
+/** Quell'abilità sta sotto il nodo della specializzazione (è il nodo o un suo ramo)? Senza nodo noto, o senza gli
+ *  antenati dal server, non si esclude nulla: decide il server. */
+export function sottoIlNodo(voc: VocabolarioMod | null, limiti: Limiti, abilitaId: number | null): boolean {
+  const nodo = limiti.specializzazione?.nodo;
+  if (nodo == null || abilitaId == null) return true;
+  const a = voc?.abilita?.find((x) => x.id === abilitaId);
+  return !a?.antenati || a.id === nodo || a.antenati.includes(nodo);
+}
+
+/** Le abilità fra cui scegliere di quale cambiano gli usi per ricarica: per una specializzazione (D105) solo il suo
+ *  nodo e i suoi rami. */
+export function abilitaAmmesse(voc: VocabolarioMod, limiti: Limiti): NonNullable<VocabolarioMod["abilita"]> {
+  return (voc.abilita ?? []).filter((a) => sottoIlNodo(voc, limiti, a.id));
 }
 
 /** I parametri che la formula di quella derivata dichiara. */
@@ -65,11 +104,22 @@ export function parametriDi(voc: VocabolarioMod | null, derivata: string): { nom
   return voc?.derivate.find((d) => d.chiave === derivata)?.parametri ?? [];
 }
 
-/** Che cosa manca alle righe per poterle mandare; "" se sono pronte. */
-export function erroreBozze(righe: Bozza[], limiti: Limiti): string {
+/** Che cosa manca alle righe per poterle mandare; "" se sono pronte. Con `voc` controlla anche ciò che una
+ *  specializzazione non può portare fra i valori derivati e gli usi (D105); senza, lo dice il server. */
+export function erroreBozze(righe: Bozza[], limiti: Limiti, voc?: VocabolarioMod | null): string {
   const viste = new Set<string>();
   for (const [i, b] of righe.entries()) {
     const n = `Modificatore ${i + 1}`;
+    if (limiti.specializzazione) {
+      const derivate = voc?.specializzazione?.derivate;
+      if (b.bersaglio_tipo === "statistica" || b.bersaglio_tipo === "risorsa_max"
+          || (b.bersaglio_tipo === "derivata" && !!b.derivata && !!derivate && !derivate.includes(b.derivata))) {
+        return `${n}: ${AVVISO_PASSIVA_GENERALE}`;
+      }
+      if (b.bersaglio_tipo === "usi_ricarica" && !sottoIlNodo(voc ?? null, limiti, b.abilita_id)) {
+        return `${n}: una specializzazione cambia gli usi solo del suo nodo o di un suo ramo. Per un'altra abilità usa una passiva generale o uno status.`;
+      }
+    }
     if (b.bersaglio_tipo === "statistica" && b.statistica_id == null) return `${n}: scegli la statistica.`;
     if (b.bersaglio_tipo === "risorsa_max" && b.risorsa_id == null) return `${n}: scegli la risorsa.`;
     if (b.bersaglio_tipo === "derivata" && !b.derivata) return `${n}: scegli il valore derivato.`;

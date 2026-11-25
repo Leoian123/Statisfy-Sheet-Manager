@@ -36,7 +36,7 @@ DARDO = M(EFF("danno", F("dadi", tipo="Vis", dadi="2d6")), etichette=["Vis", "Pr
 FENDENTE = M(EFF("danno", F("fissa", tipo="fisico", min=10, molt="efficacia")), tipo="skill", mp=5, tiro_colpire=False)
 AVVELENA = M(EFF("status_applica", F("fissa", min=5), status="Veleno", turni=3), tiro_colpire=False)
 AVVELENA_ALLEATO = M(EFF("status_applica", F("fissa", min=5), lato="alleato", status="Veleno", turni=3), tiro_colpire=False)
-BONUS = {"effetti": [EFF("stat_mod", lato="se", evento="passivo", stat="precisione", valore=5)]}
+BONUS = {"effetti": [EFF("stat_mod", lato="se", evento="quando_colpisce", stat="precisione", valore=5, turni=2)]}
 NIENTE_CRITICO = {"crit:a.0:n1": 100, "crit:a.0:n2": 100}  # il tiro del critico deciso dal test: i numeri non ballano
 
 
@@ -484,7 +484,10 @@ def test_combat_statistics_are_the_engine_closed_vocabulary():
     assert set(MECH.STAT_COMBATTIMENTO) == set(E.DEFAULT_STATS)
 
 
-def test_specialization_is_an_always_on_passive_in_battle(client, master):
+def test_specialization_is_a_passive_of_its_node_in_battle(client, master):
+    """Nel motore una specializzazione è una passiva a sé, legata all'istanza del suo nodo. **Non è sempre attiva**
+    (D106): quando lo scontro comincia nessuno sta agendo, e non fa nulla. Agisce nelle azioni compiute con il suo
+    nodo (tests/test_d105_d106.py)."""
     spada = nuova(client, master, "skill", "Spada", mech=FENDENTE)
     iid = dai(client, master, spada, grado=10)["id"]
     particolare(client, master, iid, "specializzazioni", BONUS)
@@ -493,12 +496,9 @@ def test_specialization_is_an_always_on_passive_in_battle(client, master):
         assert [(a["id"], a["mech"]["tipo"]) for a in ab] == [(f"ist:{iid}", "skill"), (ab[1]["id"], "passiva")]
         assert ab[1]["id"].startswith("spec:") and ab[1]["istanza_id"] == iid and ab[1]["nome"].startswith("Spada: specializzazione")
     sc = start(client, master)
-    # la passiva agisce da subito: +5% di precisione addosso a Kelvin, e l'origine è l'istanza
-    st = sc["state"]["combattenti"]["p1"]["status"]
-    assert [(s["stat"], s["valore"]) for s in st] == [("precisione", 5)]
+    assert sc["state"]["combattenti"]["p1"]["status"] == []
     with SessionLocal() as db:
-        [r] = db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1)).all()
-        assert (r.veicolo, r.origine_pg_abilita_id) == ("abilita", iid)
+        assert db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1)).all() == []
 
 
 def test_ability_changes_in_the_catalog_reach_an_open_battle(client, master):

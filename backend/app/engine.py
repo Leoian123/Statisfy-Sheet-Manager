@@ -40,7 +40,13 @@ chiave il suo nome dentro lo scontro: `kid`. Dentro una meccanica del catalogo o
 di chi agisce che non sono né quelli scelti né loro antenati: le loro passive tacciono), valori {stat, calcolo,
 tetti} (D100: le statistiche di combattimento di chi agisce **con i bonus dei nodi in uso**; manca se nessun bonus
 è legato a quei nodi)}, e resta con
-ciò che dura (finestra di reazione, canalizzazione, mantenuto). `antenati` = le definizioni da cui l'abilità deriva
+ciò che dura (finestra di reazione, canalizzazione, mantenuto, bomba, trappola).
+**Passive (D105, D106).** Una **passiva generale** è un'abilità passiva del catalogo che il combattente possiede: vale
+sempre, anche quando viene colpito. Una **specializzazione** (`particolarita_id`) è la passiva di un nodo: vale solo
+nelle azioni compiute con quel nodo o con un suo discendente (`Ctx.agisce`, `tace`) e in ciò che quelle azioni creano.
+Uno status nato da un'azione porta le specializzazioni con cui è stata compiuta (`specializzazioni`: id delle
+particolarità) e, finché è addosso a chi le possiede, i loro effetti a evento restano svegli (`portata`). L'attacco
+base non usa un nodo: riceve solo le passive generali. `antenati` = le definizioni da cui l'abilità deriva
 (D64: una specializzazione è anche la disciplina madre, per chi la cita). Le ricariche: `cooldown{chiave: turni}` per
 quelle in turni e `ricarica_lunga{chiave: secondi}` per quelle in tempo di gioco (D73), che a fine turno perdono i
 secondi di un turno e che chi salva lo scontro riporta sul personaggio (app/ricariche.py). `usi_ricarica{chiave: n}`
@@ -59,6 +65,7 @@ from __future__ import annotations
 import copy
 import math
 import random
+from contextlib import contextmanager
 from typing import Any
 
 from . import calcolo
@@ -136,8 +143,10 @@ class Ctx:
         # D55: l'abilità i cui effetti si stanno applicando, cioè l'origine di uno status: {istanza, voce} per id
         # (vuoti per ciò che non è un'istanza del catalogo). None = nessuna abilità
         self.abilita: dict | None = None
-        # D64: {id del combattente: istanze le cui specializzazioni tacciono per l'azione in corso}
-        self.esclusi: dict[str, set] = {}
+        # D106: {id del combattente: l'azione che sta compiendo} = {esclusi (i nodi le cui specializzazioni tacciono,
+        # da `uso.paradigma`; None = l'azione non porta un paradigma), istanza (l'istanza dell'abilità usata)}.
+        # Chi non è qui **non sta agendo**: nessuna sua passiva di nodo vale, solo le passive generali
+        self.azione: dict[str, dict] = {}
         # D100: {id del combattente: {stat, calcolo, tetti}} = le sue statistiche di combattimento per l'azione in
         # corso, con i bonus dei nodi che sta usando (li prepara chi prepara l'azione: `uso.valori`)
         self.valori: dict[str, dict] = {}
@@ -145,6 +154,36 @@ class Ctx:
     def valori_di(self, c: dict) -> dict | None:
         """Le statistiche di combattimento di `c` per l'azione in corso (D100); None = quelle di sempre."""
         return self.valori.get(c.get("id"))
+
+    @contextmanager
+    def agisce(self, c: dict, ab: dict | None, uso: dict | None = None):
+        """**`c` sta agendo con l'abilità `ab`** (D106): per la durata del blocco valgono le specializzazioni dei nodi
+        in uso (`tace`) e i valori di chi agisce calcolati per l'azione (`valori_di`, D100). `uso` = ciò che il
+        paradigma ha detto all'azione ({esclusi, valori…}); senza, quello dell'abilità (`_uso`). Vale per l'azione e
+        per **tutto ciò che l'azione crea**: chi riprende un effetto mantenuto, una canalizzazione, una bomba o una
+        trappola riapre il blocco con l'uso che l'effetto ha tenuto. All'uscita torna tutto com'era: fuori dalle
+        proprie azioni nessuna passiva di nodo vale."""
+        cid = c.get("id")
+        prima_a, prima_v = self.azione.get(cid), self.valori.get(cid)
+        uso = uso if uso is not None else (ab or {}).get("_uso")
+        self.azione[cid] = contesto_azione(ab, uso)
+        if (uso or {}).get("valori"):
+            self.valori[cid] = dict(uso["valori"])
+        else:
+            self.valori.pop(cid, None)
+        try:
+            yield
+        finally:
+            for tab, prima in ((self.azione, prima_a), (self.valori, prima_v)):
+                if prima is None:
+                    tab.pop(cid, None)
+                else:
+                    tab[cid] = prima
+
+    def accoda(self, evento: str, di: str, altro: str) -> None:
+        """Mette in coda un evento per chi ascolta (`drain`), **con l'azione in corso in quel momento** (D106): quando
+        l'evento verrà servito, chi stava agendo sta ancora agendo, e chi no, no."""
+        self.queue.append((evento, di, altro, dict(self.azione), dict(self.valori)))
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
@@ -466,11 +505,13 @@ def con_uso(ab: dict | None, uso: dict | None) -> dict | None:
 
 
 def uso_di(ab: dict) -> dict | None:
-    """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro). I valori di chi
-    agisce calcolati per l'azione (`valori`, D100) non restano: nei turni dopo un effetto mantenuto legge quelli del
-    combattente."""
+    """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro). **Una
+    specializzazione agisce sull'azione e su tutto ciò che l'azione crea (D106)**: restano quindi anche i nodi le cui
+    passive tacciono (`esclusi`) e i valori di chi agisce calcolati per l'azione (`valori`, D100), così nei turni dopo
+    un effetto mantenuto, una canalizzazione, una bomba o una trappola valgono come al lancio. I valori non escono mai
+    verso un client (`senza_valori`)."""
     u = ab.get("_uso")
-    return {k: u[k] for k in ("grado", "efficacia", "sfere", "esclusi") if u.get(k) is not None} if u else None
+    return {k: u[k] for k in ("grado", "efficacia", "sfere", "esclusi", "valori") if u.get(k) is not None} if u else None
 
 
 def grado_sfera(ab: dict | None, rif) -> float:
@@ -491,22 +532,84 @@ def voci_di(ab: dict | None) -> list:
     return [v for v in [ab.get("abilita_id"), *(ab.get("antenati") or [])] if v is not None]
 
 
+def contesto_azione(ab: dict | None, uso: dict | None) -> dict:
+    """L'azione che un combattente sta compiendo, per dire quali sue specializzazioni valgono (D106):
+    {esclusi, istanza}. `esclusi` = i nodi le cui passive tacciono, detti dal paradigma (`uso.paradigma`); None se
+    l'azione non porta un paradigma (un'abilità usata senza `uso`: vale allora solo la specializzazione dell'istanza
+    usata). `istanza` = l'istanza dell'abilità usata; None per ciò che non usa un nodo (l'attacco base, l'abilità di
+    una creatura): lì nessuna specializzazione vale."""
+    fuori = (uso or {}).get("esclusi") if uso is not None else None
+    return {"esclusi": set(fuori) if fuori is not None else None, "istanza": (ab or {}).get("istanza_id")}
+
+
+def _vale_con(azione: dict | None, spec: dict) -> bool:
+    """La specializzazione `spec` vale per quell'azione? Sì se il suo nodo è in uso: non è fra gli esclusi del
+    paradigma; senza paradigma, è la specializzazione dell'istanza usata."""
+    if azione is None or azione.get("istanza") is None or spec.get("istanza_id") is None:
+        return False
+    fuori = azione.get("esclusi")
+    if fuori is not None:
+        return spec["istanza_id"] not in fuori
+    return spec["istanza_id"] == azione["istanza"]
+
+
 def tace(ctx: "Ctx", owner: dict, ab: dict) -> bool:
-    """D64, D84: la specializzazione di un nodo dell'albero che non è né quello scelto come paradigma né un suo
-    antenato (un ramo fratello, un discendente) non si applica a questa azione. Quali sono lo dice chi prepara l'azione
-    (`uso.paradigma`, `esclusi`)."""
-    fuori = ctx.esclusi.get(owner.get("id")) if ctx is not None else None
-    return bool(fuori) and ab.get("particolarita_id") is not None and ab.get("istanza_id") in fuori
+    """**Una specializzazione vale solo nelle azioni compiute con il suo nodo o con un suo discendente** (D84, D100,
+    D106). Tace quindi:
+    - quando chi la possiede **non sta agendo** (viene colpito, inizia il turno, lo scontro comincia);
+    - quando agisce senza usare un nodo (l'attacco base);
+    - quando agisce con un altro nodo: un ramo fratello, un discendente, un altro albero (`uso.paradigma`, `esclusi`).
+    Una **passiva generale** (un'abilità passiva del catalogo, che non è la specializzazione di nessun nodo) non tace
+    mai. Chi sta agendo lo dice `Ctx.agisce`."""
+    if ab.get("particolarita_id") is None:
+        return False
+    return not _vale_con(ctx.azione.get(owner.get("id")) if ctx is not None else None, ab)
 
 
-def finestra_pubblica(w: dict) -> dict:
-    """Una finestra in attesa come la riceve un client: senza i valori di chi agisce calcolati per l'azione (D100,
-    `uso.valori`). Servono solo al motore per riprendere l'azione, e portano i modificatori con i loro nomi, che per
-    uno status nascosto legge solo il Master (D53): come `calcolo` sul combattente, non escono."""
+def specializzazioni_attive(ctx: "Ctx", c: dict) -> list[int]:
+    """Gli id delle specializzazioni di `c` che valgono per l'azione che sta compiendo (D106); vuoto se non agisce.
+    È ciò che uno status creato da quell'azione porta con sé (`add_status`)."""
+    if ctx is None or c.get("id") not in ctx.azione:
+        return []
+    return sorted({ab["particolarita_id"] for ab in c.get("abilita") or []
+                   if ab.get("particolarita_id") is not None and not tace(ctx, c, ab)})
+
+
+def portata(c: dict, ab: dict) -> bool:
+    """**La specializzazione `ab` di `c` è tenuta sveglia da qualcosa che una sua azione ha creato?** (D106: «una
+    specializzazione agisce sull'azione e su tutto ciò che l'azione crea»). Sì se `c` ha addosso uno status nato da
+    un'azione compiuta con quella specializzazione (`status.specializzazioni`, per id), o se sta mantenendo un'abilità
+    lanciata con il suo nodo. Finché dura, i suoi effetti a evento valgono anche fuori dalle azioni di `c`."""
+    pid = ab.get("particolarita_id")
+    if pid is None:
+        return False
+    if any(pid in (st.get("specializzazioni") or ()) for st in c.get("status") or []):
+        return True
+    for mt in c.get("mantenuti") or []:
+        if _vale_con(contesto_azione(ability(c, mt.get("abilita")), mt.get("uso")), ab):
+            return True
+    return False
+
+
+def ascolta(ctx: "Ctx", c: dict, ab: dict) -> bool:
+    """Quell'abilità di `c` risponde adesso a un evento (colpito, inizio turno, soglia di vita…)? Una passiva generale
+    sempre; una specializzazione solo nell'azione compiuta con il suo nodo, o finché dura ciò che quell'azione ha
+    creato (`portata`)."""
+    return not tace(ctx, c, ab) or portata(c, ab)
+
+
+def senza_valori(w: dict) -> dict:
+    """Ciò che dura (una finestra in attesa, un effetto mantenuto) come lo riceve un client: senza i valori di chi
+    agisce calcolati per l'azione (D100, `uso.valori`). Servono solo al motore per riprendere l'azione, e portano i
+    modificatori con i loro nomi, che per uno status nascosto legge solo il Master (D53): come `calcolo` sul
+    combattente, non escono."""
     uso = w.get("uso")
     if isinstance(uso, dict) and "valori" in uso:
         return {**w, "uso": {k: v for k, v in uso.items() if k != "valori"}}
     return w
+
+
+finestra_pubblica = senza_valori
 
 
 ORIGINE_IGNOTA = {"istanza": None, "voce": None}
@@ -881,13 +984,15 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                     ctx.log_status([sp], f"{sp['nome']}: {src['nome']} subisce {fmt(back)} danni riflessi.",
                                    f"{src['nome']} subisce {fmt(back)} danni riflessi.", "danno")
                     check_death(ctx, tgt, src, back)
-        ctx.queue.append(("quando_colpito", tgt["id"], src["id"]))
-        ctx.queue.append(("quando_colpisce", src["id"], tgt["id"]))
+        ctx.accoda("quando_colpito", tgt["id"], src["id"])
+        ctx.accoda("quando_colpisce", src["id"], tgt["id"])
         for ab in tgt.get("abilita") or []:  # soglia di vita
+            if not ascolta(ctx, tgt, ab):
+                continue
             for e in mech_of(ab).effetti:
                 if e.trigger.evento == "soglia_hp" and before / (num(tgt["hp_max"]) or 1) * 100 >= e.trigger.soglia \
                         > hp_pct(tgt):
-                    ctx.queue.append(("soglia_hp", tgt["id"], src["id"]))
+                    ctx.accoda("soglia_hp", tgt["id"], src["id"])
                     break
     check_death(ctx, src, tgt, taken)
     return taken
@@ -926,10 +1031,10 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
     ctx.log(f"{tgt['nome']} è a terra.", "morte")
     remember(ctx.s, tgt, "muore", da=src["id"])
     remember(ctx.s, src, "uccide", a=tgt["id"])
-    ctx.queue.append(("muore", tgt["id"], src["id"]))
-    ctx.queue.append(("uccide", src["id"], tgt["id"]))
+    ctx.accoda("muore", tgt["id"], src["id"])
+    ctx.accoda("uccide", src["id"], tgt["id"])
     for a in allies_of(ctx.s, tgt):
-        ctx.queue.append(("morte_alleato", a["id"], tgt["id"]))
+        ctx.accoda("morte_alleato", a["id"], tgt["id"])
     # Le evocazioni di chi muore svaniscono; i mantenuti si interrompono
     tgt["mantenuti"] = []
     for c in list(ctx.s["combattenti"].values()):
@@ -1000,6 +1105,11 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         if ctx.abilita:
             st["abilita"] = dict(ctx.abilita)
         tgt["status"].append(st)
+    # D106: uno status creato da un'azione porta le specializzazioni con cui l'azione è stata compiuta, per id, e le
+    # tiene per tutta la sua durata. Riapplicato da un'altra azione, porta anche quelle
+    attive = specializzazioni_attive(ctx, src)
+    if attive:
+        st["specializzazioni"] = sorted({*(st.get("specializzazioni") or ()), *attive})
     ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
                    + (f" ({turni} turni)" if turni else "") + ".", None)
     remember(ctx.s, tgt, "status", nome=nome)
@@ -1171,7 +1281,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
             ctx.s.setdefault("in_attesa", []).append({
                 "id": new_id(ctx.s, "b"), "tipo": "bomba", "fonte": src["id"], "turni": eff.ritardo,
                 "abilita": kid(ab) if ab else "", "nome": ab["nome"] if ab else "",
-                "origine": origine_di(ab) if ab else None, "effetto": eff.model_dump(mode="json"),
+                "origine": origine_di(ab) if ab else None, "uso": uso_di(ab) if ab else None,
+                "effetto": eff.model_dump(mode="json"),
                 "bersagli": [t["id"] for t in pick_targets(ctx, src, eff, chosen, p)]})
             ctx.log(f"{ab['nome'] if ab else 'Effetto'}: scatterà tra {eff.ritardo} turni.", "azione")
             continue
@@ -1336,6 +1447,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             tgt["status"].remove(buff)
             buff["fonte"] = src["id"]
             buff.pop("abilita", None)  # per chi lo ruba l'origine è l'abilità con cui lo ha rubato (D55)
+            buff.pop("specializzazioni", None)  # D106: erano di chi lo aveva lanciato, e restano a lui
             if ctx.abilita:
                 buff["abilita"] = dict(ctx.abilita)
             src.setdefault("status", []).append(buff)
@@ -1437,7 +1549,7 @@ def listeners(c: dict) -> list[tuple[dict, Any]]:
 
 def drain(ctx: Ctx):
     while ctx.queue:
-        ev, owner_id, other_id = ctx.queue.pop(0)
+        ev, owner_id, other_id, azione, valori = ctx.queue.pop(0)
         if ctx.depth >= MAX_CHAIN:
             ctx.queue.clear()
             ctx.log("Catena di effetti interrotta (troppi trigger in fila).", "avviso")
@@ -1446,20 +1558,27 @@ def drain(ctx: Ctx):
         other = ctx.s["combattenti"].get(other_id)
         if not owner or (not owner.get("vivo", True) and ev != "muore"):
             continue
-        for ab, m in listeners(owner):
-            effs = [e for e in m.effetti if e.trigger.evento == ev]
-            if not effs or tace(ctx, owner, ab):
-                continue
-            fk = (owner_id, kid(ab), ev)
-            if fk in ctx.fired:
-                continue
-            ctx.fired.add(fk)
-            ctx.depth += 1
-            ctx.log(f"{ab['nome']} di {owner['nome']} si attiva.", "trigger")
-            for e in effs:
-                run_effects(ctx, owner, [e], [other_id] if other else [], {**ab, "_m": m}, f"ev.{ev}", False,
-                            only_event=None, ev_target=other if other and other is not owner else None)
-            ctx.depth -= 1
+        # D106: l'evento si serve con l'azione che era in corso quando è nato. Chi viene colpito non sta agendo:
+        # rispondono le sue passive generali e ciò che una sua azione ha creato (`ascolta`)
+        qui = (ctx.azione, ctx.valori)
+        ctx.azione, ctx.valori = azione, valori
+        try:
+            for ab, m in listeners(owner):
+                effs = [e for e in m.effetti if e.trigger.evento == ev]
+                if not effs or not ascolta(ctx, owner, ab):
+                    continue
+                fk = (owner_id, kid(ab), ev)
+                if fk in ctx.fired:
+                    continue
+                ctx.fired.add(fk)
+                ctx.depth += 1
+                ctx.log(f"{ab['nome']} di {owner['nome']} si attiva.", "trigger")
+                for e in effs:
+                    run_effects(ctx, owner, [e], [other_id] if other else [], {**ab, "_m": m}, f"ev.{ev}", False,
+                                only_event=None, ev_target=other if other and other is not owner else None)
+                ctx.depth -= 1
+        finally:
+            ctx.azione, ctx.valori = qui
 
 
 def enemy_acted(ctx: Ctx, actor: dict, kind: str):
@@ -1479,7 +1598,9 @@ def enemy_acted(ctx: Ctx, actor: dict, kind: str):
         prima = ctx.abilita
         ctx.abilita = w.get("origine") or (dict(ORIGINE_IGNOTA) if w.get("abilita") else None)  # D55
         try:
-            run_effects(ctx, owner, [e], [actor["id"]], None, f"trap.{w['id']}", False, only_event=None, ev_target=actor)
+            with ctx.agisce(owner, ability(owner, w.get("abilita")), w.get("uso")):  # D106: è ancora quell'azione
+                run_effects(ctx, owner, [e], [actor["id"]], None, f"trap.{w['id']}", False, only_event=None,
+                            ev_target=actor)
         finally:
             ctx.abilita = prima
 
@@ -1617,17 +1738,17 @@ def reveal(ctx: Ctx, c: dict, before: list[dict]):
 
 def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: bool, force: bool,
          window: dict | None = None):
-    """Esegue un'abilità già validata e pagata."""
+    """Esegue un'abilità già validata e pagata. **È un'azione di `actor`** (D106): per tutta la sua durata, compresi
+    gli eventi che fa nascere, valgono le specializzazioni dei nodi in uso e i bonus alla scheda legati a quei nodi
+    (D100); le passive di ogni altro nodo tacciono, e chi viene colpito risponde solo con le sue passive generali."""
+    with ctx.agisce(actor, ab):
+        _cast(ctx, actor, ab, m, chosen, reaction, force)
+
+
+def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: bool, force: bool):
     s = ctx.s
     ab = {**ab, "_m": m}
     hidden = list(statuses(actor, "si_rompe_agisce"))
-    # D64: le passive dei nodi validi non scelti come paradigma tacciono per tutta questa azione
-    ctx.esclusi[actor["id"]] = set((ab.get("_uso") or {}).get("esclusi") or [])
-    # D100: i bonus alla scheda dei nodi in uso valgono per questa azione, e solo per chi agisce
-    if (ab.get("_uso") or {}).get("valori"):
-        ctx.valori[actor["id"]] = dict(ab["_uso"]["valori"])
-    else:
-        ctx.valori.pop(actor["id"], None)
     bonus_lv = 0
     my_tags = {_tag(t) for t in m.etichette}
     for other in actor.get("abilita") or []:
@@ -1660,7 +1781,8 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     for e in trap_effs:
         s.setdefault("in_attesa", []).append({
             "id": new_id(s, "t"), "tipo": "trappola", "fonte": actor["id"], "lato": actor["lato"],
-            "abilita": kid(ab), "nome": ab["nome"], "origine": origine_di(ab), "su": e.trigger.abilita,
+            "abilita": kid(ab), "nome": ab["nome"], "origine": origine_di(ab), "uso": uso_di(ab),
+            "su": e.trigger.abilita,
             "effetto": e.model_dump(mode="json")})
         ctx.log(f"{actor['nome']} piazza {ab['nome']}.", "azione")
     if m.durata.tipo in ("mantenuto", "turni"):
@@ -1784,8 +1906,9 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         targets = [str(x) for x in reazione.get("bersagli") or []] or [w["attore"]]
         ctx.log(f"{r['nome']} reagisce con {rab['nome']}.", "azione")
         remember(state, r, "lancio", ab=kid(rab), voce=rab.get("abilita_id"), bersagli=targets)
-        run_effects(ctx, r, rm.effetti, targets, {**rab, "_m": rm}, "rea", False, only_event=None)
-        drain(ctx)
+        with ctx.agisce(r, rab):  # D106: reagire è un'azione di chi reagisce, compiuta con il suo nodo
+            run_effects(ctx, r, rm.effetti, targets, {**rab, "_m": rm}, "rea", False, only_event=None)
+            drain(ctx)
         reveal(ctx, r, hidden_r)
     actor = state["combattenti"].get(w["attore"])
     ab = con_uso(ability(actor, w["abilita"]), w.get("uso")) if actor else None
@@ -1894,8 +2017,9 @@ def start_turn(ctx: Ctx, c: dict):
         ctx.turni_mantenuto = mt["turni"]
         effs = [e for e in m.effetti if e.trigger.evento == "inizio_turno" and e.trigger.chi == "se"]
         if effs:
-            run_effects(ctx, c, effs, mt.get("bersagli") or [], {**ab, "_m": m}, f"mt.{kid(ab)}", False,
-                        only_event=None)
+            with ctx.agisce(c, ab):  # D106: l'effetto mantenuto è ancora l'azione che lo ha creato
+                run_effects(ctx, c, effs, mt.get("bersagli") or [], {**ab, "_m": m}, f"mt.{kid(ab)}", False,
+                            only_event=None)
         ctx.turni_mantenuto = 0
     for x in list(enemies_of(s, c)):  # effetti mantenuti dai nemici con «inizio turno del bersaglio»
         for mt in x.get("mantenuti") or []:
@@ -1903,8 +2027,9 @@ def start_turn(ctx: Ctx, c: dict):
             if ab and c["id"] in (mt.get("bersagli") or []):
                 effs = [e for e in mech_of(ab).effetti if e.trigger.evento == "inizio_turno" and e.trigger.chi == "bersaglio"]
                 if effs:
-                    run_effects(ctx, x, effs, [c["id"]], {**ab, "_m": mech_of(ab)}, f"mtb.{kid(ab)}", False,
-                                only_event=None, ev_target=c)
+                    with ctx.agisce(x, ab):
+                        run_effects(ctx, x, effs, [c["id"]], {**ab, "_m": mech_of(ab)}, f"mtb.{kid(ab)}", False,
+                                    only_event=None, ev_target=c)
     # Canalizzazioni e bombe di questo combattente
     for w in list(s.get("in_attesa") or []):
         if w.get("fonte") != c["id"] or w.get("tipo") not in ("canalizzazione", "bomba"):
@@ -1921,18 +2046,20 @@ def start_turn(ctx: Ctx, c: dict):
             ab = con_uso(ability(c, w["abilita"]), w.get("uso"))
             if ab:
                 ctx.log(f"{c['nome']} completa {ab['nome']}.", "azione")
-                run_effects(ctx, c, mech_of(ab).effetti, w.get("bersagli") or [], {**ab, "_m": mech_of(ab)}, "can",
-                            True)
+                with ctx.agisce(c, ab):
+                    run_effects(ctx, c, mech_of(ab).effetti, w.get("bersagli") or [], {**ab, "_m": mech_of(ab)}, "can",
+                                True)
         else:
             e = Mech.model_validate({"effetti": [w["effetto"]]}).effetti[0].model_copy(update={"ritardo": 0})
             ctx.log(f"{w.get('nome') or w.get('abilita') or 'Bomba'} esplode!", "trigger")
             # l'effetto ritardato è ancora di quell'abilità (D55)
             ctx.abilita = w.get("origine") or (dict(ORIGINE_IGNOTA) if w.get("abilita") else None)
-            run_effects(ctx, c, [e], w.get("bersagli") or [], None, f"bomba.{w['id']}", False, only_event=None)
+            with ctx.agisce(c, ability(c, w.get("abilita")), w.get("uso")):
+                run_effects(ctx, c, [e], w.get("bersagli") or [], None, f"bomba.{w['id']}", False, only_event=None)
             ctx.abilita = None
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "inizio_turno" and m.tipo == "passiva"]
-        if effs:
+        if effs and ascolta(ctx, c, ab):  # D106: a inizio turno non si sta agendo
             run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"pas.{kid(ab)}", False, only_event=None)
     drain(ctx)
 
@@ -1941,7 +2068,7 @@ def end_turn_of(ctx: Ctx, c: dict):
     s = ctx.s
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
-        if effs:
+        if effs and ascolta(ctx, c, ab):
             run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{kid(ab)}", False, only_event=None)
     gone: list[dict] = []
     for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
@@ -2041,7 +2168,7 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
         c.setdefault("status", [])
         for ab in c.get("abilita") or []:  # passive «sempre»: statistiche e status permanenti
             m = mech_of(ab)
-            if m.tipo == "passiva":
+            if m.tipo == "passiva" and not tace(ctx, c, ab):  # D106: solo le passive generali valgono «sempre»
                 run_effects(ctx, c, [e for e in m.effetti if e.trigger.evento == "passivo"], [], {**ab, "_m": m},
                             f"pas0.{kid(ab)}", False, only_event=None)
     state["ordine"] = [c["id"] for c in sorted(state["combattenti"].values(),
@@ -2130,6 +2257,8 @@ def public(state: dict, master: bool = False) -> dict:
     s["registro"] = per_chi(s.get("registro") or [], master)
     for cid, c in s["combattenti"].items():
         c.pop("calcolo", None)  # la base e i modificatori che la scheda ha già contato: servono solo a `stat`
+        if c.get("mantenuti"):
+            c["mantenuti"] = [senza_valori(mt) for mt in c["mantenuti"]]
         if not master:
             c["status"] = [st for st in c.get("status") or [] if not st.get("nascosto")]
         for st in c.get("status") or []:  # un tipo di danno si mostra con il suo nome, non con il riferimento
@@ -2169,7 +2298,7 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
         state["combattenti"][c["id"]] = c
         for ab in c.get("abilita") or []:
             m = mech_of(ab)
-            if m.tipo == "passiva":
+            if m.tipo == "passiva" and not tace(ctx, c, ab):  # D106: solo le passive generali valgono «sempre»
                 run_effects(ctx, c, [e for e in m.effetti if e.trigger.evento == "passivo"], [], {**ab, "_m": m},
                             f"pas0.{kid(ab)}", False, only_event=None)
     order = [x for x in state.get("ordine") or [] if x in state["combattenti"]] + [c["id"] for c in new]

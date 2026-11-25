@@ -21,8 +21,11 @@ export interface Particolarita {
   /** D100: il percorso del nodo (la riga dell'istanza) da cui è nata, quale percorso è (da 1) e quale ciclo del nodo
    *  ha chiuso (i cicli dei percorsi in fila). */
   percorso_id?: number; percorso_n?: number; ciclo_nodo?: number;
-  /** Solo le specializzazioni (D33): ciò che cambia a statistiche, derivate, massimi e potenza. */
+  /** Solo le specializzazioni (D33, D105): ciò che cambia a chi agisce con il nodo (precisione, critico, danno,
+   *  potenza, usi). Una riga di prima che non è più ammessa porta il motivo in non_ammesso, e tace. */
   modificatori: Modificatore[];
+  /** D105, D106: quanti effetti «sempre» ha una specializzazione di prima. Non valgono: sono di una passiva generale. */
+  fuori_dalle_azioni?: number;
 }
 /** D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha
  *  più d'una (lui per primo); ogni altra voce ne ha una sola. */

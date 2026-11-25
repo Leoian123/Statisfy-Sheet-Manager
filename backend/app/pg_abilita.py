@@ -443,6 +443,13 @@ def aggiunta_valida(db: Session, a: Abilita, grezza: Any, tipo: str, *, anche_vu
             intera = AB.mech_da_nomi(db, _unisci(base, [agg], a.sottotipo), a.sottotipo)
             gia = {c: len((base or {}).get(c) or []) for c in CAMPI_AGGIUNTA}
         else:
+            if effetti_sempre(agg):  # D105, D106
+                raise IstanzaNonValida(
+                    "Una specializzazione agisce solo sulle azioni compiute con il suo nodo e su ciò che quelle azioni "
+                    "creano: un effetto «Sempre (passivo)» non è di nessuna azione, e non varrebbe mai. Un "
+                    "miglioramento sempre attivo è una passiva generale: un'abilità passiva del catalogo, concessa al "
+                    "personaggio in qualsiasi momento, anche alla chiusura di un ciclo, insieme alla specializzazione "
+                    "o al suo posto.")
             intera = AB.mech_da_nomi(db, _passiva(agg), "passiva")
             gia = dict.fromkeys(CAMPI_AGGIUNTA, 0)
     except AB.AbilitaNonValida as e:
@@ -477,10 +484,14 @@ def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[i
             "mech_testo": testo, "mech_versione": part.mech_versione, "grado_nascita": part.grado_nascita,
             "ciclo": part.ciclo, "concessa_da": part.concessa_da, "concessa_da_nome": nomi_utenti.get(part.concessa_da),
             "contesto_dio": part.contesto_dio, "ticket_id": part.ticket_id,
-            # i modificatori di una specializzazione (D33, passo 8): ciò che cambia a statistiche, derivate, massimi
-            # e potenza. Una variante non ne ha
-            "modificatori": [{**m, "sotto_il_nodo": MOD.legato_al_nodo(m) or m.get("bersaglio_tipo") == MOD.USI_RICARICA}
-                             for m in (mods or {}).get(part.id, [])]}
+            # i modificatori di una specializzazione (D33, passo 8; D105: solo ciò che un'azione legge per chi agisce
+            # con il suo nodo). Una variante non ne ha. Ogni riga dice `sotto_il_nodo` (D100) e `non_ammesso` (D105:
+            # il motivo, se è una riga di prima che una specializzazione non può più portare: tace sempre)
+            "modificatori": [{**m, "sotto_il_nodo": not m.get("non_ammesso")
+                              and (MOD.legato_al_nodo(m) or m.get("bersaglio_tipo") == MOD.USI_RICARICA)}
+                             for m in (mods or {}).get(part.id, [])],
+            # D105, D106: gli effetti «sempre» di una specializzazione non valgono mai (sono di una passiva generale)
+            **({"fuori_dalle_azioni": sempre} if (sempre := effetti_sempre(part.mech)) else {})}
 
 
 def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
@@ -774,6 +785,19 @@ def rami_liberi(r: PgAbilita, x: int, rami: int) -> int:
 
 def _pulito(v: float) -> float | int:
     return int(v) if float(v).is_integer() else round(float(v), 2)
+
+
+EVENTO_SEMPRE = "passivo"  # mech.EVENTS: l'effetto che vale «sempre», applicato quando lo scontro comincia
+
+
+def effetti_sempre(aggiunta: Mapping | None) -> int:
+    """Quanti effetti di una particolarità hanno il trigger «Sempre (passivo)». Su una **specializzazione** non
+    valgono mai (D105, D106): un effetto sempre attivo non è di un'azione compiuta con il nodo, è di una passiva
+    generale. L'editor li rifiuta (`aggiunta_valida`); quelli rimasti da prima tacciono."""
+    def conta(effs) -> int:
+        return sum((1 if ((e.get("trigger") or {}).get("evento") == EVENTO_SEMPRE) else 0) + conta(e.get("figli"))
+                   for e in effs or [] if isinstance(e, Mapping))
+    return conta((aggiunta or {}).get("effetti"))
 
 
 def come_passiva(aggiunta: Mapping) -> dict:

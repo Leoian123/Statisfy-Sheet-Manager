@@ -22,6 +22,9 @@ export interface Modificatore {
   da_id?: number;
   /** solo sulle righe di una specializzazione (D100): vale usando il suo nodo o un suo discendente, e tace altrimenti */
   sotto_il_nodo?: boolean;
+  /** solo sulle righe di una specializzazione (D105): il motivo per cui non la può portare (una riga di prima, che
+   *  tace sempre e va tolta); vuoto = ammessa */
+  non_ammesso?: string | null;
 }
 /** Una riga come si manda al server: con `id` corregge quella riga, senza ne crea una. */
 export interface RigaMod {
@@ -39,8 +42,12 @@ export interface VocabolarioMod {
   statistiche: VoceVocabolario[];
   risorse: VoceVocabolario[];
   miracoli: { id: number; nome: string; archiviata: boolean }[];
-  /** Le abilità che si usano (tutte tranne le passive): fra loro si sceglie di quale cambiano gli usi per ricarica (D86). */
-  abilita?: { id: number; nome: string; tipo: string; archiviata: boolean }[];
+  /** Le abilità che si usano (tutte tranne le passive): fra loro si sceglie di quale cambiano gli usi per ricarica (D86).
+   *  `antenati` = le definizioni da cui deriva (D105: una specializzazione cambia gli usi solo del suo nodo o di un ramo). */
+  abilita?: { id: number; nome: string; tipo: string; archiviata: boolean; antenati?: number[] }[];
+  /** D105: ciò che il modificatore di una specializzazione può cambiare, cioè ciò che un'azione legge per chi agisce
+   *  con il suo nodo: i tipi di bersaglio e, fra i valori derivati, le chiavi ammesse. */
+  specializzazione?: { bersagli: BersaglioMod[]; derivate: string[] };
 }
 
 /** Una voce della spiegazione di un calcolo: chi, che cosa fa, e perché è stato scartato. */

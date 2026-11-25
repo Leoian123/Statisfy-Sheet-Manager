@@ -756,3 +756,52 @@ Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona co
   - non vale nessuna passiva di nodo fuori dalle proprie azioni;
   - vale l'ultimo nodo usato, finché non se ne usa un altro.
 - **Cosa cambia al tavolo:** le passive difensive delle specializzazioni funzionano, oppure no.
+
+## Dopo D101–D106
+
+### Parte D105–D106
+
+Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
+
+#### 1. Uno status creato con una specializzazione e messo su un altro: la specializzazione agisce anche lì?
+
+- **Adesso:** no. Lo status ricorda la specializzazione, ma i suoi effetti valgono solo finché è addosso a chi la possiede.
+- **Perché lo chiedo:** D106 dice «lanciato lo Scudo, lo status riflette finché dura». Se lo Scudo è su un alleato, non è scritto chi riflette.
+  - Su un alleato sembra naturale: è l'alleato a riflettere.
+  - Su un nemico no: una specializzazione «quando viene colpito, infligge danno» farebbe agire il nemico contro chi lo colpisce.
+- **Le alternative:**
+  - vale solo addosso a chi possiede la specializzazione (adesso);
+  - vale addosso a chiunque: è lo status ad agire, per chi lo porta;
+  - vale addosso agli alleati, non ai nemici.
+- **Cosa cambia al tavolo:** uno Scudo potenziato lanciato su un compagno lo protegge come proteggerebbe chi lo lancia, oppure no.
+
+#### 2. Bonus Fortuna, iniziativa e attacchi per turno sono «ciò che un'azione legge»?
+
+- **Adesso:** no. Una specializzazione può cambiare solo precisione, critico, moltiplicatori del danno, potenza del suo miracolo e usi del suo nodo. Il resto è una passiva generale.
+- **Perché lo chiedo:** D105 dice «precisione, critico, danno, costi, usi e simili». Tre valori sono di confine:
+  - il Bonus Fortuna sui tiri: un tiro fatto usando un nodo potrebbe leggerlo;
+  - gli attacchi per turno: riguardano quante azioni si fanno, non un'azione;
+  - l'iniziativa: si tira quando lo scontro comincia, senza nessun nodo.
+- **Le alternative:**
+  - nessuno dei tre è di una specializzazione (adesso);
+  - il Bonus Fortuna sì, legato al nodo come il critico;
+  - indicami tu quali.
+- **Cosa cambia al tavolo:** una specializzazione «più fortuna con la Spada» si può scrivere, oppure diventa una passiva generale che vale sempre.
+
+#### 3. Una specializzazione può abbassare il costo della sua abilità?
+
+- **Adesso:** non con un modificatore. Il costo sta nella meccanica dell'abilità, e una specializzazione non lo cambia.
+- **Perché lo chiedo:** D105 nomina i costi fra ciò che una specializzazione modifica. Oggi non esiste un modificatore sul costo, per nessuno.
+- **Le alternative:**
+  - non serve (adesso);
+  - un bersaglio nuovo dei modificatori, «costo di un'abilità», che vale per il nodo e i suoi rami.
+- **Cosa cambia al tavolo:** «Dardo Arcano costa 10 MP in meno» si scrive come specializzazione, oppure no.
+
+#### 4. Colpito durante la propria azione: le passive del nodo in uso rispondono?
+
+- **Adesso:** sì. Un contrattacco che arriva mentre il personaggio sta agendo con un nodo trova sveglie le passive di quel nodo.
+- **Perché lo chiedo:** D106 dice «fuori dalle proprie azioni». Un contrattacco subìto durante la propria azione è dentro l'azione, ma è un «quando vieni colpito».
+- **Le alternative:**
+  - rispondono (adesso);
+  - non rispondono mai a «quando vieni colpito», salvo per uno status creato dall'abilità.
+- **Cosa cambia al tavolo:** poco. Riguarda solo i contrattacchi e i danni riflessi durante il proprio turno.

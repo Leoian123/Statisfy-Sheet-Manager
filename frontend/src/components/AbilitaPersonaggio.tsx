@@ -29,13 +29,14 @@ import {
   idPerChiudere, lettureGrado, quantiPercorsi,
   maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
   testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza,
+  vocabolarioSpecializzazione,
 } from "../lib/pgAbilita";
 import { bozzaDa, erroreBozze, righeDa, type Bozza } from "../lib/modificatori";
 import { limitiSpecializzazione } from "../lib/richiesteAbilita";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
 import { useBusy } from "../lib/useCharacter";
 import { MechEditor } from "./mech/MechEditor";
-import { ModificatoriEditor } from "./ModificatoriEditor";
+import { ModificatoriEditor, useVocabolarioMod } from "./ModificatoriEditor";
 import { loadVocab } from "./mech/MechField";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
@@ -473,7 +474,8 @@ function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
 function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
   s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string, modificatori: RigaMod[]) => void;
 }) {
-  const limiti = limitiSpecializzazione(s.a.tipo === "miracolo");
+  const limiti = limitiSpecializzazione(s.a.tipo === "miracolo", s.a.abilita_id);  // D105: il nodo della passiva
+  const vocMod = useVocabolarioMod().voc;
   const [mods, setMods] = useState<Bozza[]>(() => (s.part?.modificatori ?? []).map(bozzaDa));
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<Mech>(() => aggiuntaComeMech(s.part ? JSON.parse(JSON.stringify(s.part.mech_nomi)) : null));
@@ -498,18 +500,18 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
       <div className="mc-dlgb stack">
         <p className="small muted">{variante
           ? "Una variante aggiunge qualcosa a come questo personaggio usa l'abilità. Non cambia la base: costo, ricarica, durata e gli effetti della definizione restano quelli del catalogo."
-          : s.part ? "Il bonus sempre attivo nato alla chiusura di un ciclo. Resta di questo personaggio."
-            : `Il bonus sempre attivo che nasce ora che «${s.a.nome}» è al grado ${romano(s.a.grado)}. Salvando il ciclo si chiude: l'abilità resta al grado ${romano(s.a.grado)}, padroneggiata per sempre. Per un nuovo ciclo il personaggio torna ai fondamentali.`}</p>
+          : s.part ? "La passiva di questo nodo, nata alla chiusura di un ciclo: vale nelle azioni compiute con «" + s.a.nome + "» o con un suo ramo, e in ciò che quelle azioni creano. Resta di questo personaggio."
+            : `La passiva di questo nodo, che nasce ora che «${s.a.nome}» è al grado ${romano(s.a.grado)}: vale nelle azioni compiute con questo nodo o con un suo ramo, e in ciò che quelle azioni creano (un miglioramento sempre attivo è una passiva generale). Salvando il ciclo si chiude: l'abilità resta al grado ${romano(s.a.grado)}, padroneggiata per sempre. Per un nuovo ciclo il personaggio torna ai fondamentali.`}</p>
         {variante && <p className="small"><span className="label">La base</span> {s.a.mech_base ? s.a.mech_testo || "definita" : <span className="muted">senza meccanica</span>}</p>}
         {err ? <p className="hint bad" role="alert">Vocabolario non disponibile: {err}</p>
           : !voc ? <p className="small muted">Caricamento…</p>
             : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={variante ? voc.vocab : vocabolarioSpecializzazione(voc.vocab)} kindHint="passiva" statKeys={voc.stats} aggiunta />}
         {!variante && (
           <div className="field">
-            <span className="label" title="Ciò che la specializzazione cambia sempre ai numeri del personaggio: statistiche, valori derivati, massimi delle risorse e, per un miracolo, la sua potenza. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
+            <span className="label" title="Ciò che la specializzazione cambia ai numeri di chi agisce con questo nodo: precisione, critico, moltiplicatori del danno, usi per ricarica e, per un miracolo, la sua potenza. Statistiche, massimi e difese sono di una passiva generale. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
             <ModificatoriEditor id="pa-mod" righe={mods} onChange={setMods} limiti={limiti} disabled={busy} />
-            <span className="hint bad" role="alert">{erroreBozze(mods, limiti)}</span>
+            <span className="hint bad" role="alert">{erroreBozze(mods, limiti, vocMod)}</span>
           </div>
         )}
         {s.a.tipo === "miracolo" && (
@@ -522,7 +524,7 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
         <span className="xs muted">Il server verifica che aggiunga e basta.</span>
         <button type="button" className="btn" onClick={chiudi}>Annulla</button>
         <button type="button" className="btn primary"
-          disabled={busy || !voc?.vocab || !!erroreBozze(mods, limiti) || !(aggiungeQualcosa(soloAggiunta(draft)) || (!variante && mods.length > 0))}
+          disabled={busy || !voc?.vocab || !!erroreBozze(mods, limiti, vocMod) || !(aggiungeQualcosa(soloAggiunta(draft)) || (!variante && mods.length > 0))}
           onClick={() => onSalva(draft, dio, righeDa(mods, limiti))}>{s.part ? "Salva" : variante ? "Concedi la variante" : "Assegna e chiudi il ciclo"}</button>
       </div>
     </dialog>,
