@@ -1101,6 +1101,136 @@ Risponde alla domanda 4 (parte D81) di «Dopo D61–D82».
 
 **Test.** «Morso del serpente» consegna «Veleno», senza limite: applicato, curato il Veleno, riapplicato → il Veleno torna. «Trance» consegna un'abilità con limite 1: alla seconda applicazione nessuna consegna e nessun insight.
 
+## D91 — Consegnata più in alto: si sale, e il proprio percorso diventa insight
+
+Risponde alla domanda 1 (parte D88–D90) di «Dopo D83–D90». Estende D88 ai due versi.
+
+**Regola.** Quando un personaggio riceve con una concessione non vincolata un'abilità che ha già:
+- vale il grado più alto fra il proprio e quello consegnato;
+- il più basso dei due si converte in avanzamento su quel grado, con la funzione di cambio dei pesi (D88, D89).
+
+**Casi.**
+- Proprio più alto del consegnato: resta al suo grado e riceve l'insight (D88, invariato).
+- Proprio più basso del consegnato: sale al grado consegnato, e il grado che aveva diventa insight. Conta anche la percentuale già maturata in quel grado.
+- Uguali: +100%, cioè un grado (D88).
+
+**Perché.** Chi aveva già l'abilità non deve mai finire più in basso, né alla pari, di chi non l'aveva. Nessuna ricompensa e nessun percorso vanno sprecati.
+
+**Test** (valori dalla formula, con tolleranza).
+- Spada II 0%, consegnata al V → V, 24,4%.
+- Nessuna Spada, consegnata al V → V, 0%.
+- Spada VI, consegnata al IV → VI, +39% (invariato).
+
+**Ipotesi di chi implementa** (isolata): la percentuale già maturata si somma come frazione del peso del suo grado, cioè valore del proprio percorso = `peso(g) × (1 + pct)`, convertito sul grado consegnato. Spada II 50% consegnata al V → V, 36,6%.
+
+## D92 — Un insight a chi ha l'abilità a X va su un nuovo percorso
+
+Risponde alla domanda 2 (parte D88–D90) di «Dopo D83–D90».
+- Un insight ricevuto da chi ha l'abilità solo a X diventa avanzamento verso un nuovo percorso.
+- Se il personaggio ha già un'istanza della stessa abilità sotto X, l'insight va a quella; se ne ha più di una, alla più alta.
+- Se non ne ha, nasce una nuova istanza (D62) e l'insight va lì.
+- Il valore si calcola con la stessa funzione di cambio, rispetto al grado dell'istanza che lo riceve; per un'istanza appena nata, il grado I.
+- Nessun avviso «insight non applicato»: resta la normale notizia al Master, che può correggere.
+- La nuova istanza non ha una destinazione: è il percorso a fare la skill, come per ogni riapprendimento.
+
+**Test** (dalla formula, con tolleranza).
+- Spada X, insight di grado I → nuova Spada al grado II, 0%.
+- Spada X e Spada IV al 10%, insight di grado I → nessuna nuova istanza; la Spada IV sale di circa 24 punti.
+
+## D93 — Il progresso oltre X passa al percorso successivo
+
+Risponde alla domanda 3 (parte D88–D90) di «Dopo D83–D90». Unifica con D92: una sola regola per «progresso destinato a un'istanza che è già a X», qualunque sia l'origine.
+- L'avanzamento oltre il 100% del grado X non si perde: passa all'istanza più alta della stessa abilità sotto X, o a una nuova istanza se non c'è (come D92).
+- Si converte con la funzione di cambio: i punti in eccesso sono punti di grado X, riportati al grado dell'istanza che li riceve.
+- L'istanza a X resta a X, 100%.
+- Il Master riceve notizia di dove è finito l'eccesso e può correggere.
+
+## D94 — Riapprendere matura uno a uno
+
+Risponde alla domanda 4 (parte D88–D90) di «Dopo D83–D90». Precisa D89.
+- Il progresso dato a un'istanza in riapprendimento vale uno a uno, come la prima volta. Avere già la stessa abilità a X non lo amplifica.
+- Il cambio fra gradi si applica solo quando il personaggio agisce a un grado che non è suo: un prestito (concessione) o un blocco (status del Master). Le altre istanze proprie della stessa abilità non contano come «grado a cui agisce» per il progresso.
+- Resta D62: all'uso la Spada vale X. Riguarda la potenza dell'azione, non la velocità con cui cresce la nuova istanza.
+- Effetto voluto: il secondo percorso è lungo quanto il primo e non dà nulla finché non arriva a X.
+- Test: Spada X e nuova Spada al grado I, 0%. Dato 10% → grado I, 10%.
+
+## D95 — Una concessione vincolata dà l'insight una volta sola, la prima volta che vale
+
+Risponde alla domanda 5 (parte D88–D90) di «Dopo D83–D90».
+- Un personaggio riceve l'insight di una concessione vincolata una sola volta: la prima volta che quella concessione vale per lui. Di norma è l'arrivo della fonte (titolo dato, classe acquisita, status applicato).
+- Se il Master aggiunge una concessione a una fonte che il personaggio ha già, l'insight arriva in quel momento: una voce completata dopo vale come se fosse sempre esistita.
+- Se la concessione smette di valere e poi riprende (classe lasciata e ripresa), non dà un nuovo insight: è la stessa relazione che continua, non un evento nuovo.
+- Il programma ricorda, per personaggio e per concessione, che l'insight è già stato dato.
+- Differenza dagli status (D90): una nuova applicazione di uno status è un evento nuovo e riconsegna, salvo limite. Qui non c'è una nuova consegna.
+- Test: Guerriero con Spada VI; il Master aggiunge alla classe la concessione vincolata «Spada III» → insight una volta. Lascia la classe e la riprende → nessun nuovo insight.
+
+## D96 — Con più usi, la ricarica parte dal primo uso
+
+Risponde alla domanda 1 (parte D84–D86) di «Dopo D83–D90». Precisa D86.
+- La ricarica parte al primo uso fatto quando gli usi sono tutti disponibili. Gli altri restano disponibili mentre scorre; alla fine tornano tutti.
+- Effetto voluto: chi tiene un uso fino a ridosso della fine della ricarica può concatenare più lanci del normale (fino a 2N − 1). È una scelta tattica con un costo, non un errore: non va corretta né limitata.
+- Con un solo uso per ricarica l'effetto non esiste: è il modo per fare abilità che non si concatenano mai.
+- La scheda mostra la ricarica che resta, così la scelta è consapevole.
+- Test: 2 usi, ricarica di un giorno. Lancio alle 0:00 e alle 23:59; alle 0:00 del giorno dopo ci sono 2 usi.
+
+## D97 — La ricarica resta al personaggio anche se perde l'abilità
+
+Risponde alla domanda 2 (parte D84–D86) di «Dopo D83–D90». Resta com'è (scelta 1518).
+- La ricarica di un'abilità è del personaggio: non si azzera se l'abilità si perde e poi si riprende, e continua a scorrere con il tempo anche mentre non la ha. Vale anche per gli usi spesi.
+- Togliere e riapplicare la fonte di un'abilità non deve mai accorciarne la ricarica.
+- Test: abilità concessa da uno status, ricarica di un giorno. Usata, status tolto e riapplicato subito → ancora in ricarica. Riapplicato dopo più di un giorno → pronta.
+
+## D98 — Una specializzazione può alzare gli usi per ricarica, se il Master lo decide
+
+Risponde alla domanda 3 (parte D84–D86) di «Dopo D83–D90». Corregge la scelta 1510.
+- Una specializzazione è una passiva come le altre: può portare qualsiasi modificatore, compreso quello sugli usi per ricarica. Lo decide il Master quando la definisce; mai in automatico.
+- Resta D86: avere una seconda istanza, o chiudere un ciclo, di per sé non aumenta gli usi. Li aumenta solo un modificatore dichiarato.
+- Nessuna differenza di regole fra passive del catalogo, passive di fine ciclo e status.
+- Test: due istanze di Dardo Arcano a X senza modificatori → 1 uso; una specializzazione con «usi per ricarica = 2» → 2 usi.
+
+## D99 — La sintesi di due rami (solo contratto)
+
+Dall'autore, insieme alla domanda 4 (parte D84–D86) di «Dopo D83–D90». **Non si implementa ora**: si prepara solo lo schema.
+
+**Regola.**
+- Un personaggio che ha due rami diversi entrambi a X può proporne la sintesi: una nuova disciplina con un nome proprio.
+- È una richiesta di evoluzione, decisa dal Master. Mai automatica, a differenza della somma delle istanze della stessa abilità (D62).
+- La sintesi è una nuova definizione del catalogo con **due genitori**. Vale come ciascuno dei due: si usa dove è richiesto l'uno o l'altro (D64), ed eredita le passive di entrambi e dei loro antenati (D84).
+- Il grado di partenza è la somma dei due rami.
+- È una voce del catalogo: altri personaggi possono impararla.
+
+**Esempio.** Spada XX, con «Iaido» a X e «Scherma» a X → il giocatore propone una sintesi → Spada XX e la nuova disciplina a XX.
+
+**Da fare adesso.** Solo lo schema: una definizione di abilità deve poter avere più di un genitore. Le funzioni che risalgono gli antenati devono reggere più rami senza contare due volte l'antenato comune.
+
+## D100 — Le istanze padroneggiate si fondono; una passiva vale solo sotto il suo nodo
+
+Risponde alla domanda 4 (parte D84–D86) di «Dopo D83–D90» («Sì, tace»). Rivede D62, D84 e D86.
+
+**Regola.**
+- Per la stessa abilità un personaggio può avere al massimo **un nodo padroneggiato** e le istanze ancora in apprendimento.
+- Quando un'istanza in apprendimento arriva a X, si fonde con il nodo padroneggiato della stessa abilità: X + X = XX. Il grado del nodo è la somma.
+- Il nodo fuso porta le passive di tutti i percorsi che lo compongono e ha come figli tutti i rami nati da quei percorsi.
+- Ogni passiva ricorda il ciclo da cui è nata. Lo storico d'uso dei percorsi fusi si conserva.
+
+**Passive: valgono sotto il loro nodo.**
+- Una passiva appartiene al suo nodo e vale usando quel nodo o un suo discendente. Vale sia per le passive che agiscono in un'azione sia per i **bonus alla scheda**: quelli di un ramo fratello tacciono (risposta alla domanda 4). Corregge la scelta 1503.
+- Le passive di un nodo fuso valgono per tutti i rami sotto di esso, qualunque sia il percorso da cui ciascun ramo è nato.
+
+**Cosa diventa più semplice.**
+- Il «grado della skill di base» è il grado del nodo padroneggiato; se non c'è, quello dell'istanza più alta. Sostituisce la somma delle istanze a X di D62.
+- L'ereditarietà delle passive (D84) non ha più il caso «più istanze dell'antenato».
+- Ricarica e usi sono del nodo (D86).
+
+**Cosa non cambia.**
+- Riapprendere crea una nuova istanza che avanza uno a uno e non dà nulla finché non arriva a X (D94).
+- Un insight o un eccesso di progresso su un nodo padroneggiato va all'istanza in apprendimento, o ne crea una (D92, D93).
+
+**Test.**
+- Spada X (passiva A, ramo Iaido) e Spada X (passiva B, ramo Scherma) → un solo nodo Spada XX con passive A e B, e due rami.
+- Usando Iaido valgono A e B, più le passive di Iaido.
+- Spada X e Spada V → restano due: nodo a X e istanza al V.
+
 ---
 
 ## Scelte tecniche
