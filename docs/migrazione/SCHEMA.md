@@ -299,7 +299,7 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 | voce_id | FK voce NULL: chi lo porta. Solo ciò che agisce: un'abilità passiva o uno status (D82). Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio. |
 | particolarita_id | FK particolarita NULL: la specializzazione personale che lo concede (D33). CHECK: esattamente uno fra `voce_id` e `particolarita_id`. |
 | bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86) |
-| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria (CHECK). La riga può essere di una voce (passiva o status) o di una specializzazione (D98, revisione `0029`). |
+| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria (CHECK). La riga può essere di una voce (passiva o status) o di una specializzazione (D98, revisione `0029`). Quella di una specializzazione vale solo se l'abilità indicata è il suo nodo o un suo discendente (D100, scelta 1957); altrimenti tace. |
 | statistica_id | FK statistica NULL |
 | risorsa_id | FK risorsa NULL |
 | derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
@@ -389,7 +389,7 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 **Livello concesso e progresso personale (D81).** Sono due righe della stessa abilità e dello stesso portatore: una con `concessione_id` e le istanze del personaggio. L'uso di un'abilità concessa si registra sull'istanza personale (`uso_abilita.istanza_id`), che nasce allo 0% al primo uso (`pg_abilita.personale_di`). Solo incantesimi, miracoli e skill: un'attiva o una passiva ha una sola istanza. Il grado all'uso è in §4.7b.
 
-**Il progresso destinato a un'istanza già a X (D92, D93).** Un insight per chi ha l'abilità solo a X e l'avanzamento oltre il 100% del grado X vanno all'istanza in apprendimento: la più alta sotto X, o una nuova al grado I (`pg_abilita.istanza_in_apprendimento`, `pg_abilita.oltre_x`). Nessuna colonna nuova. Riapprendere matura uno a uno (D94).
+**Il progresso destinato a un'istanza già a X (D92, D93).** Un insight per chi ha l'abilità solo a X e l'avanzamento oltre il 100% del grado X vanno all'istanza in apprendimento: la più alta sotto X, o una nuova al grado I (`pg_abilita.istanza_in_apprendimento`, `pg_abilita.oltre_x`). Nessuna colonna nuova. Riapprendere matura uno a uno (D94). Chi lo riceve e arriva a X si fonde con il nodo padroneggiato (D100): «oltre X» è oltre il 100% della riga indicata, non del grado sommato del nodo (scelte 1953, 1954).
 
 **Il progresso (D88, D89).** L'istanza personale è l'unico dato di progresso. Un avanzamento dato dal Master (`pg_abilita.avanza`) si scrive su di lei moltiplicato per il cambio fra il grado a cui il personaggio agisce e il suo, ricalcolato a ogni grado raggiunto. Nessuna colonna nuova: il grado a cui agisce si calcola in lettura dal livello concesso (prestito) e dagli status che bloccano l'abilità (§4.6). Specializzazioni e varianti (§4.4) nascono solo su un'istanza del personaggio: sul livello concesso sono rifiutate.
 

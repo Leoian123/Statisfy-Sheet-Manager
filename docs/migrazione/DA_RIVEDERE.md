@@ -1014,3 +1014,15 @@ Riassunto in [D96_D98.md](D96_D98.md).
 15. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
 16. **L'intestazione di DOMANDE_IN_SOSPESO dice ancora «Aperte: nessuna»**: non è stata toccata per non scontrarsi con le altre parti. Ora c'è una domanda aperta (parte D96–D98).
 17. **File condivisi con le altre parti**: `app/models.py`, `app/engine.py`, `app/calcolo.py`, `app/modificatori.py`, `app/routers/ability_use.py`, `app/routers/scontri.py`, `tests/test_d84_d86.py`, `tests/test_d61_d73.py`, `tests/test_ability_use.py`, `frontend/src/api/scontri.ts`, `frontend/src/api/types.ts`, `frontend/src/lib/modificatori.ts`, `frontend/src/lib/richiesteAbilita.ts`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`. `app/uso.py`, `app/pg_abilita.py`, `app/abilita.py`, `app/insight.py`, `app/progresso.py` e `app/concessioni.py` non sono stati toccati.
+
+## Dopo D91–D100 — integrazione di D91–D98 con la fusione dei nodi
+
+Scelte 1950–1958. Nessuna domanda nuova sulle regole.
+
+1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
+2. **Un avanzamento dato a «Spada XX» già piena apre un nuovo percorso** (scelta 1953). Il percorso fuso che era arrivato a X al 68,75% resta al 68,75%: a X la percentuale non serve a nulla.
+3. **Chi riceve un insight o un eccesso e arriva a X sparisce nel nodo** (scelta 1954). La scheda mostra «Spada XX»; l'avviso al Master dice ancora a quale istanza sono andati i punti.
+4. **Una specializzazione che dà usi a un'abilità fuori dal suo nodo è accettata, ma non vale mai** (scelta 1957). Supera il punto 6 di «D96, D97, D98». L'editor non avvisa: se preferisci che la rifiuti, va detto.
+5. **Una concessione vincolata al grado X a chi ha già il nodo apre un nuovo percorso** (D92 con D95): l'insight di grado X vale molto su un'istanza al grado I. È la domanda 1 della parte D91–D95.
+6. **Chiusi all'unione**: il punto 16 di «D91–D95», i punti 8, 9, 13 e 16 di «D96, D97, D98», e la nota di D99–D100 su `avanza`.
+7. **La modalità dimostrativa del frontend** non conosce i campi nuovi.

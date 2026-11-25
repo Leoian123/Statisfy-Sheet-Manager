@@ -232,8 +232,8 @@ def istanza_in_apprendimento(db: Session, p: Portatore, abilita_id: int, crea: b
 def riallinea(db: Session, p: Portatore, abilita_id: int, *, appena: PgAbilita | None = None) -> PgAbilita | None:
     """**Tiene vero «al massimo un nodo padroneggiato per abilità»** (D100). Va chiamata dopo ogni scrittura del
     grado di un'istanza del personaggio (lo fanno le funzioni di questo modulo: `dai`, `imposta`, `avanza`,
-    `insight_su`, `riporta`, `lega_concessione`, `rimuovi`); chi un giorno scrivesse un grado da un'altra parte deve
-    chiamarla. È idempotente:
+    `insight_su`, `sale_a`, `oltre_x`, `riporta`, `lega_concessione`, `rimuovi`); chi un giorno scrivesse un grado da
+    un'altra parte deve chiamarla. È idempotente:
     - fra le istanze **del personaggio** a X, il nodo è quello che lo è già (le altre lo indicano, oppure era a X
       prima di `appena`, l'istanza il cui grado è appena stato scritto), altrimenti la più vecchia; ogni altra a X
       **si fonde** con lui (`fuso_in_id`). Così il nodo non cambia quando un'istanza lo raggiunge;
@@ -479,7 +479,8 @@ def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[i
             "contesto_dio": part.contesto_dio, "ticket_id": part.ticket_id,
             # i modificatori di una specializzazione (D33, passo 8): ciò che cambia a statistiche, derivate, massimi
             # e potenza. Una variante non ne ha
-            "modificatori": [{**m, "sotto_il_nodo": MOD.legato_al_nodo(m)} for m in (mods or {}).get(part.id, [])]}
+            "modificatori": [{**m, "sotto_il_nodo": MOD.legato_al_nodo(m) or m.get("bersaglio_tipo") == MOD.USI_RICARICA}
+                             for m in (mods or {}).get(part.id, [])]}
 
 
 def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
@@ -535,7 +536,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       mech_base (c'è una meccanica nella definizione?),
       varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
                  concessa_da_nome, contesto_dio, ticket_id, modificatori [ogni riga dice `sotto_il_nodo`: vale
-                 solo usando questo nodo o un suo discendente, D100], percorso_id, percorso_n (da quale percorso del
+                 solo usando questo nodo o un suo discendente, D100; gli usi per ricarica (D98) sempre], percorso_id, percorso_n (da quale percorso del
                  nodo nasce, D100), ciclo_nodo (quale ciclo del nodo ha chiuso: i cicli dei percorsi in fila)}],
       specializzazioni [stessa forma: quelle di tutti i percorsi del nodo]}].
     Chi non conosce nulla costa una sola lettura."""
@@ -1113,8 +1114,9 @@ def oltre_x(db: Session, portatore: Portatore, abilita_id: int, punti: float, *,
     """**Il progresso destinato a un'istanza che è già a X passa al percorso successivo** (D92, D93): `punti` maturati
     al grado `grado` (senza indicarlo: il grado X, cioè i punti in eccesso di un'istanza a X) si scrivono
     sull'istanza in apprendimento (`istanza_in_apprendimento`, che nasce se manca), con la funzione unica del cambio
-    rispetto al grado di chi li riceve, ricalcolato a ogni grado. Se anche quella arriva a X, 100%, ciò che resta
-    prosegue allo stesso modo. Nulla si perde. Ritorna (i passaggi, i punti rimasti senza posto: sempre 0, salvo un
+    rispetto al grado di chi li riceve, ricalcolato a ogni grado. Chi li riceve e arriva a X **si fonde con il nodo
+    padroneggiato** (D100, `riallinea`); se arriva a X, 100%, ciò che resta prosegue allo stesso modo, su un nuovo
+    percorso accanto al nodo. Nulla si perde. Ritorna (i passaggi, i punti rimasti senza posto: sempre 0, salvo un
     numero di passaggi fuori misura): [{istanza_id, nata, punti (al grado indicato), grado_prima, pct_prima, grado,
     pct}]."""
     a = _definizione(db, abilita_id)
@@ -1282,7 +1284,8 @@ def avanza(db: Session, r: PgAbilita, punti) -> dict:
     - altrimenti vale com'è: superato il 100% passa al grado dopo.
     Se l'abilità è un **ramo** di un'abilità bloccata, prima i punti si moltiplicano per `blocco_rami`: con 0
     l'avanzamento non produce nulla e `avvisi` lo dice al Master.
-    **Oltre il 100% del grado X il progresso passa al percorso successivo (D93)**: l'istanza resta a X, 100%, e i
+    **Oltre il 100% del grado X il progresso passa al percorso successivo (D93)**: l'istanza resta a X, 100%
+    («oltre X» è oltre il 100% di questa riga: di un nodo fuso ogni riga va da I a X, D100), e i
     punti in eccesso (punti di grado X) vanno all'istanza in apprendimento della stessa abilità, o a una nuova
     (`oltre_x`), con il cambio rispetto al grado di chi li riceve. `flusso` dice dove sono finiti e `avvisi` lo dice
     al Master, che può correggere. Il livello concesso non avanza: si indica l'istanza personale.
@@ -1378,7 +1381,8 @@ def sale_a(db: Session, r: PgAbilita, grado: int, punti: float | None = None) ->
     """**Consegnata più in alto: si sale, e il proprio percorso diventa insight** (D91). L'istanza personale `r`, che
     è sotto il grado consegnato, va a quel grado allo 0%; poi ciò che aveva vale come avanzamento: `punti` maturati
     al suo grado di prima (senza indicarli: `progresso.punti_del_percorso`, il grado intero più la percentuale già
-    maturata), con la funzione unica del cambio. Spada II 0% consegnata al V → V, 24,4%. Solo app/insight.py."""
+    maturata), con la funzione unica del cambio. Spada II 0% consegnata al V → V, 24,4%. Se così arriva a X e c'è
+    già un nodo padroneggiato si fonde con lui (D100). Solo app/insight.py."""
     a = AB.per_id(db, r.abilita_id)
     if r.concessione_id is not None or not matura_progresso(a):
         raise IstanzaNonValida("Un insight avanza solo l'istanza personale di un incantesimo, un miracolo o una skill.")

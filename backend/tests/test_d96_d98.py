@@ -417,6 +417,8 @@ def test_d98_d100_the_uses_of_a_specialization_count_only_under_its_node(client,
     # la specializzazione di Iaido: il ramo fratello e la madre non stanno sotto il suo nodo → tace
     specializza(client, master, i, [usi_mod(scherma, 2, "imposta"), usi_mod(spada, 2, "imposta")])
     assert usi() == (1, 1, 1)
+    [sp] = istanze_di(client, master, iaido)["sue"][0]["specializzazioni"]
+    assert len(sp["modificatori"]) == 2 and all(m["sotto_il_nodo"] for m in sp["modificatori"])   # la scheda lo dice
     usa(client, master, f)
     assert "è in ricarica" in usa(client, master, f, atteso=422)["detail"]    # usando il ramo fratello: un uso solo
     fine_turno(client, master)

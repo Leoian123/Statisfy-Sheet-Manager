@@ -250,6 +250,85 @@ def test_a_block_on_the_mastered_instance_reduces_what_flows(client, master):
     assert (f["grado"], f["pct"]) == (atteso.grado, round(atteso.pct, 2))
 
 
+# ================================================================ D91–D93 con la fusione dei nodi (D100)
+
+def _fusioni(abilita_id: int) -> dict[int, int | None]:
+    """{id dell'istanza: il nodo con cui si è fusa} per le istanze di quell'abilità."""
+    with SessionLocal() as db:
+        return dict(db.execute(select(PgAbilita.id, PgAbilita.fuso_in_id).where(PgAbilita.abilita_id == abilita_id)).all())
+
+
+def test_a_climb_that_reaches_x_merges_with_the_mastered_node(client, master):
+    """D91 con D100: l'istanza che sale fino a X si fonde con il nodo padroneggiato che c'è già (X + X = XX)."""
+    spada = nuova(client, master, "skill", "Spada")
+    mia = dai_abilita(client, master, spada, grado=8)["id"]
+    consegna(client, master, spada, 9, "Scuola di scherma")            # VIII 0% consegnata al IX → IX, 62,5%
+    assert stato(client, master, spada) == [(9, 62.5)]
+    nodo = riapprendi(client, master, mia)["id"]
+    imposta(client, master, nodo, grado=10)                            # intanto un altro percorso arriva a X: è il nodo
+    assert _fusioni(spada) == {mia: None, nodo: None} and voci(client, master, spada) == [(9, 1), (10, 1)]
+    [ins] = insight_del_master(client, master)
+    # il Master cambia quanto vale il percorso: 208 punti di grado VIII chiudono il IX (160) e ne lasciano 48, 18,75% al X
+    r = client.patch(f"/api/insight/{ins['id']}", json={"punti": 208}, headers=master)
+    assert r.status_code == 200 and (r.json()["insight"]["grado_dopo"], r.json()["insight"]["pct_dopo"]) == (10, 18.75)
+    assert _fusioni(spada) == {mia: nodo, nodo: None}                  # salita a X: fusa con il nodo, che resta lui
+    assert voci(client, master, spada) == [(20, 2)] and stato(client, master, spada) == [(10, 18.75), (10, 0)]
+    # annullato l'insight torna al grado che aveva prima della consegna, in apprendimento
+    assert client.post(f"/api/insight/{ins['id']}/annulla", headers=master).status_code == 200
+    assert _fusioni(spada) == {mia: None, nodo: None} and stato(client, master, spada) == [(8, 0), (10, 0)]
+    # la funzione che scrive la salita riallinea da sé, chiunque la chiami
+    with SessionLocal() as db:
+        a = db.get(PgAbilita, mia)
+        PA.sale_a(db, a, 10)
+        assert (a.grado, a.fuso_in_id) == (10, nodo) and PA.grado_abilita(db, a) == 20
+        assert PA.nodo_padroneggiato(db, db.get(Character, 1), spada).id == nodo
+        db.rollback()
+
+
+def test_overflow_that_brings_the_learning_instance_to_x_merges_it(client, master):
+    """D93 con D100: l'eccesso oltre il 100% della riga a X del nodo porta a X l'istanza in apprendimento, che si
+    fonde (X + X = XX). Ciò che resta oltre apre un nuovo percorso accanto al nodo."""
+    spada = nuova(client, master, "skill", "Spada")
+    prima = dai_abilita(client, master, spada, grado=10, pct=100)["id"]
+    seconda = riapprendi(client, master, prima)["id"]
+    imposta(client, master, seconda, grado=9, pct=50)
+    r = avanza(client, master, prima, 100)
+    [f] = r["avanzamento"]["flusso"]
+    assert (f["istanza_id"], f["grado"], f["pct"]) == (seconda, 10, 68.75)
+    assert _fusioni(spada) == {prima: None, seconda: prima}
+    [v] = di(client, master, spada)["sue"]                             # una voce sola: «Spada XX»
+    assert (v["id"], v["grado"], v["pct"], v["grado_nodo"], v["grado_abilita"]) == (prima, 10, 100, 20, 20)
+    assert [(g["id"], g["grado"], g["pct"]) for g in v["percorsi"]] == [(prima, 10, 100), (seconda, 10, 68.75)]
+    # «oltre X» è oltre il 100% della riga del nodo: un altro avanzamento sul nodo XX non tocca il percorso fuso
+    # (resta a X, 68,75%) e apre un terzo percorso accanto al nodo
+    a = avanza(client, master, prima, 10)["avanzamento"]
+    [f] = a["flusso"]
+    assert (a["grado"], a["pct"], f["nata"], f["punti"]) == (10, 100, True, 10) and f["istanza_id"] not in (prima, seconda)
+    assert stato(client, master, spada)[:2] == [(10, 100), (10, 68.75)]
+    assert _fusioni(spada) == {prima: None, seconda: prima, f["istanza_id"]: None}
+    # un solo avanzamento che riempie il terzo e va oltre: il terzo si fonde (XXX) e ne nasce un quarto
+    a = avanza(client, master, prima, 400)["avanzamento"]
+    assert [x["nata"] for x in a["flusso"]] == [False, True] and a["avanzo"] == 0
+    terzo, quarto = (x["istanza_id"] for x in a["flusso"])
+    assert _fusioni(spada) == {prima: None, seconda: prima, terzo: prima, quarto: None}
+    assert voci(client, master, spada)[0] == (30, 3) and len(voci(client, master, spada)) == 2
+    # dare l'avanzamento indicando un percorso fuso scrive sulla sua riga, e oltre il suo 100% passa allo stesso modo
+    a = avanza(client, master, seconda, 40)["avanzamento"]
+    assert (a["istanza_id"], a["grado"], a["pct"]) == (seconda, 10, 100) and [x["istanza_id"] for x in a["flusso"]] == [quarto]
+    assert vicino(a["flusso"][0]["punti"], 8.75, 1e-3)
+
+
+def test_an_insight_that_overflows_x_merges_and_flows_on(client, master):
+    """D92, D93 con D100: l'insight che porta a X l'istanza in apprendimento la fonde con il nodo."""
+    spada = nuova(client, master, "skill", "Spada")
+    prima = dai_abilita(client, master, spada, grado=10)["id"]
+    seconda = riapprendi(client, master, prima)["id"]
+    imposta(client, master, seconda, grado=9, pct=50)
+    consegna(client, master, spada, 10, "Scuola di scherma")           # 100 punti di grado X: 31,25 chiudono il IX
+    assert _fusioni(spada)[seconda] == prima and voci(client, master, spada) == [(20, 2)]
+    assert stato(client, master, spada) == [(10, 0), (10, 68.75)]
+
+
 # ================================================================ D94: riapprendere matura uno a uno
 
 def test_relearning_matures_one_to_one(client, master):

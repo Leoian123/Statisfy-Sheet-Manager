@@ -991,7 +991,7 @@ Riassunto in `docs/migrazione/D61_D73.md`.
   per il resto). `cooldown`, `ricarica_lunga`, `usi`, `cariche`, `contatori` si leggono con quella.
   `usi_ricarica` = `{chiave d'uso: usi già fatti nella ricarica che sta scorrendo}`.
   Ogni abilità con una ricarica porta `usi_per_ricarica` e `usi_disponibili`.
-- **Usi per ricarica**: una riga di modificatore `{bersaglio_tipo: "usi_ricarica", abilita_id, tipo, valore}`.
+- **Usi per ricarica**: una riga di modificatore `{bersaglio_tipo: "usi_ricarica", abilita_id, tipo, valore}`. Su una specializzazione vale solo se `abilita_id` è il suo nodo o un discendente (D100): la riga porta `sotto_il_nodo: true`, e fuori dal nodo tace.
   - Ammessa su una passiva (`POST`/`PATCH /api/abilita`), su uno status (`POST`/`PATCH /api/status`) e su una
     specializzazione (`POST /api/abilita/istanze/{id}/specializzazioni`, `PATCH /api/abilita/particolarita/{id}`, e
     nel contenuto di una richiesta di specializzazione: D98).
@@ -1265,7 +1265,7 @@ Dettagli in `docs/migrazione/D88_D90.md`.
 - `POST /api/abilita/istanze/{id}/avanza` `{punti}` (Master; `punti` > 0, al massimo 10.000) → `Conosciute` più:
   - `id`: l'istanza personale che è avanzata (indicando il livello concesso vale la sua istanza personale, che nasce se manca);
   - `avanzamento`: `{istanza_id, punti, moltiplicatore, grado_prima, pct_prima, grado, pct, avanzo, flusso: [{istanza_id, nata, punti, grado_prima, pct_prima, grado, pct}], agito, passi: [{grado, agito, cambio, punti, pct}], avvisi}`. `agito` = il grado a cui agiva; `moltiplicatore` = quello dei rami;
-  - **oltre il 100% del grado X (D93)** i punti in più non tornano indietro: passano all'istanza che il personaggio sta riapprendendo (la più alta sotto X), o a una nata adesso. `flusso` dice dove: `punti` sono punti di grado X, `nata` = l'istanza è nata per riceverli. `avanzo` vale sempre 0;
+  - **oltre il 100% del grado X (D93)** i punti in più non tornano indietro: passano all'istanza che il personaggio sta riapprendendo (la più alta sotto X), o a una nata adesso. `flusso` dice dove: `punti` sono punti di grado X, `nata` = l'istanza è nata per riceverli. `avanzo` vale sempre 0; l'istanza che li riceve e arriva a X si fonde con il nodo padroneggiato (D100): resta in `flusso` con il suo id, e sulla scheda è un percorso del nodo;
   - `avvisi`: testi per il Master (ramo rallentato o fermo, dove è finito l'eccesso);
   - `richiesta_id` se l'istanza è arrivata al grado X.
   - 422 su un'attiva o una passiva, o con punti non validi.
