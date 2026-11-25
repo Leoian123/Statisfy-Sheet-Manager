@@ -1,0 +1,334 @@
+/* Le abilità che un personaggio conosce dal catalogo (passo 7b): l'albero con i rami, grado, percentuale, cicli chiusi,
+   varianti e specializzazioni. Ciò che si legge è l'abilità effettiva calcolata dal server (definizione più
+   particolarità): qui non si calcola niente e non si salva nessuna copia.
+   Righe compatte, dettaglio passando sopra; un clic apre la riga con le sue particolarità. L'elenco scorre dentro il suo
+   pannello. Solo il Master dà un'abilità scegliendola dal catalogo, la toglie, corregge grado e percentuale, apre un
+   ramo, aggiunge una variante o una specializzazione: le regole (una skill non ha varianti, la specializzazione nasce al
+   grado X, il ramo sta sotto la sua skill) le applica il server. */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { errorText } from "../api/client";
+import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
+import type { Mech, MechVocabulary } from "../api/mech";
+import { pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Particolarita, type TipoPortatore } from "../api/pgAbilita";
+import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
+import {
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, progresso,
+  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
+} from "../lib/pgAbilita";
+import { useBusy } from "../lib/useCharacter";
+import { MechEditor } from "./mech/MechEditor";
+import { loadVocab } from "./mech/MechField";
+import { InlineError } from "./Status";
+import { useToast } from "./Toast";
+import "../styles/abilita.css";
+import "../styles/pg-abilita.css";
+
+interface Props {
+  tipo: TipoPortatore;
+  id: number;
+  nome: string;
+  lista: AbilitaConosciuta[];
+  master: boolean;
+  onChange: (lista: AbilitaConosciuta[]) => void;
+  /** altezza massima dell'elenco (CSS); l'elenco scorre al suo interno */
+  max?: string;
+}
+type Scrivi = { a: AbilitaConosciuta; quale: "variante" | "specializzazione"; part?: Particolarita };
+
+export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, max }: Props) {
+  const toast = useToast();
+  const { busy, error, setError, run } = useBusy();
+  const [aperta, setAperta] = useState<number | null>(null);
+  const [edit, setEdit] = useState<number | null>(null);
+  const [gr, setGr] = useState({ grado: "1", pct: "0", cicli: "0" });
+  const [cat, setCat] = useState<Catalogo | null>(null);
+  /** il pannello «dai un'abilità»: aperto dal catalogo intero, oppure sui rami di un nodo */
+  const [dai, setDai] = useState<{ ramoDi: AbilitaConosciuta | null } | null>(null);
+  const [scrivi, setScrivi] = useState<Scrivi | null>(null);
+
+  const fai = async (fn: () => Promise<Conosciute>) => {
+    const r = await run(fn);
+    if (r) onChange(r.abilita);
+    return r;
+  };
+  async function catalogo(): Promise<Catalogo | null> {
+    if (cat) return cat;
+    const r = await run(() => abilitaApi.catalogo());
+    if (r) setCat(r);
+    return r ?? null;
+  }
+  async function apriDai(ramoDi: AbilitaConosciuta | null) {
+    setError(null);
+    if (await catalogo()) setDai({ ramoDi });
+  }
+  function modifica(a: AbilitaConosciuta) {
+    setEdit(edit === a.id ? null : a.id);
+    setGr({ grado: String(a.grado), pct: String(a.pct), cicli: String(a.cicli_chiusi) });
+  }
+  async function salva(a: AbilitaConosciuta) {
+    const grado = Math.floor(Number(gr.grado)), pct = Number(gr.pct.replace(",", ".")), cicli = Math.floor(Number(gr.cicli));
+    if (!(grado >= 1) || !(pct >= 0 && pct <= 100) || !(cicli >= 0)) { setError("Grado da 1 in su, percentuale da 0 a 100, cicli da 0 in su."); return; }
+    if (await fai(() => pgAbilitaApi.imposta(a.id, { grado, pct, cicli_chiusi: cicli }))) setEdit(null);
+  }
+  async function togli(a: AbilitaConosciuta) {
+    const rami = discendenti(lista, a.id);
+    const cosa = rami ? `Togliere «${a.nome}» a ${nome}, con ${rami === 1 ? "il suo ramo" : `i suoi ${rami} rami`}?` : `Togliere «${a.nome}» a ${nome}?`;
+    if (!window.confirm(`${cosa}\nSi perdono grado, cicli, varianti e specializzazioni. La definizione resta nel catalogo.`)) return;
+    if (await fai(() => pgAbilitaApi.rimuovi(a.id, rami > 0))) { setAperta(null); setEdit(null); }
+  }
+  async function togliParticolarita(p: Particolarita) {
+    if (!window.confirm(`Togliere questa ${p.tipo}? Grado e cicli chiusi restano come sono.`)) return;
+    await fai(() => pgAbilitaApi.rimuoviParticolarita(p.id));
+  }
+
+  return (
+    <div className="stack pa" role="group" aria-label={`Abilità di ${nome}`}>
+      <div className="row">
+        <span className="small muted">{lista.length
+          ? `${lista.length} dal catalogo · passa sopra a una riga per il dettaglio, clicca per aprirla`
+          : "Non conosce ancora nessuna abilità del catalogo."}</span>
+        <span className="spacer" />
+        {master && !dai && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apriDai(null)}>+ Dai un'abilità</button>}
+      </div>
+      {lista.length > 0 && (
+        <ul className="pa-righe scroll-y" style={max ? { "--scroll-max": max } as React.CSSProperties : undefined}>
+          {lista.map((a) => {
+            const on = aperta === a.id;
+            return (
+              <li key={a.id} className={`pa-nodo${on ? " on" : ""}`} style={{ "--pa-liv": Math.min(a.profondita, 6) } as React.CSSProperties}>
+                <button type="button" className="pa-riga" aria-expanded={on} title={dettaglioConosciuta(a)}
+                  onClick={() => { setAperta(on ? null : a.id); setEdit(null); setError(null); }}>
+                  {a.profondita > 0 && <span className="pa-ramo" aria-label="ramo">└</span>}
+                  <span className={`pa-nome${a.archiviata ? " archiviata" : ""}`}>{a.nome}</span>
+                  <span className="pa-sotto small muted">{sottoRiga(a)}</span>
+                  {a.varianti.length > 0 && <span className="chip violet pa-chip" title={a.varianti.map(rigaParticolarita).join("\n")}>{a.varianti.length} var.</span>}
+                  {a.specializzazioni.length > 0 && <span className="chip gold pa-chip" title={a.specializzazioni.map(rigaParticolarita).join("\n")}>{a.specializzazioni.length} spec.</span>}
+                  {alGradoX(a) && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere con la specializzazione">X</span>}
+                  <span className={`chip ${TIPO_CHIP[a.tipo]} pa-chip pa-tipo`}>{TIPO_BREVE[a.tipo]}</span>
+                  <span className="pa-grado num xs">{romano(a.grado)} · {Math.round(a.pct)}%{a.cicli_chiusi ? ` · ⟳${a.cicli_chiusi}` : ""}</span>
+                </button>
+                {on && (
+                  <div className="pa-dett anim-in">
+                    {a.descrizione && <p className="small">{a.descrizione}</p>}
+                    <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.</p>
+                    <p className="small"><span className="label">Meccanica</span> {a.mech ? a.mech_testo || "definita" : <span className="muted">non ancora definita</span>}</p>
+                    {[...a.varianti, ...a.specializzazioni].length > 0 && (
+                      <ul className="pa-part">
+                        {[...a.varianti, ...a.specializzazioni].map((p) => (
+                          <li key={p.id} title={rigaParticolarita(p)}>
+                            <span className={`chip ${p.tipo === "variante" ? "violet" : "gold"} pa-chip`}>{p.tipo === "variante" ? "variante" : `spec. ciclo ${p.ciclo}`}</span>
+                            <span className="small pa-part-t">{p.mech_testo || "—"}</span>
+                            {master && <>
+                              <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica la ${p.tipo}`} title="Modifica ciò che aggiunge"
+                                onClick={() => setScrivi({ a, quale: p.tipo, part: p })}>✎</button>
+                              <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli la ${p.tipo}`} onClick={() => togliParticolarita(p)}>✕</button>
+                            </>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {master && (
+                      <div className="row pa-azioni">
+                        <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={edit === a.id} onClick={() => modifica(a)}>Grado e %</button>
+                        {a.tipo === "skill" && <button type="button" className="btn ghost tv-mini" disabled={busy}
+                          title="Apre un ramo: una skill del catalogo che deriva da questa" onClick={() => apriDai(a)}>Apri un ramo</button>}
+                        {haVarianti(a) && <button type="button" className="btn ghost tv-mini" disabled={busy}
+                          title="Aggiunge qualcosa a come questo personaggio usa l'abilità" onClick={() => setScrivi({ a, quale: "variante" })}>+ Variante</button>}
+                        {haSpecializzazioni(a) && <button type="button" className="btn ghost tv-mini" disabled={busy || !alGradoX(a)}
+                          title={alGradoX(a) ? "Chiude il ciclo: il bonus sempre attivo di questo ciclo. L'abilità riparte dal grado I."
+                            : `Nasce solo alla chiusura del ciclo: serve il grado ${romano(a.x)}`}
+                          onClick={() => setScrivi({ a, quale: "specializzazione" })}>+ Specializzazione</button>}
+                        <span className="spacer" />
+                        <button type="button" className="btn ghost tv-mini pa-togli" disabled={busy} onClick={() => togli(a)}>Togli</button>
+                      </div>
+                    )}
+                    {master && edit === a.id && (
+                      <div className="pa-form anim-in">
+                        <div className="field"><label className="label" htmlFor={`pa-g${a.id}`}>Grado (1–{a.x})</label>
+                          <input className="input num" id={`pa-g${a.id}`} type="number" min={1} max={a.x} inputMode="numeric" value={gr.grado}
+                            onChange={(e) => setGr({ ...gr, grado: e.target.value })} /></div>
+                        <div className="field"><label className="label" htmlFor={`pa-p${a.id}`}>%</label>
+                          <input className="input num" id={`pa-p${a.id}`} type="number" min={0} max={100} step="any" inputMode="decimal" value={gr.pct}
+                            onChange={(e) => setGr({ ...gr, pct: e.target.value })} /></div>
+                        <div className="field"><label className="label" htmlFor={`pa-c${a.id}`} title="Quanti cicli ha già chiuso. Cresce da solo con ogni specializzazione.">Cicli chiusi</label>
+                          <input className="input num" id={`pa-c${a.id}`} type="number" min={0} inputMode="numeric" value={gr.cicli}
+                            onChange={(e) => setGr({ ...gr, cicli: e.target.value })} /></div>
+                        <div className="row">
+                          <button type="button" className="btn primary" disabled={busy} onClick={() => salva(a)}>Salva</button>
+                          <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Annulla</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!scrivi && <InlineError message={error} />}
+      {master && dai && cat && (
+        <Dai cat={cat} lista={lista} ramoDi={dai.ramoDi} nome={nome} busy={busy} chiudi={() => setDai(null)}
+          onDai={async (def, grado, pct) => {
+            const r = await fai(() => pgAbilitaApi.dai(tipo, id, { abilita_id: def.id, grado, pct }));
+            if (!r) return;
+            setDai(null);
+            if (r.id != null) setAperta(r.id);
+            toast("ABILITÀ", [`${nome} ora conosce «${def.nome}».`, ...(r.avvisi ?? [])], { gold: !!r.avvisi?.length });
+          }} />
+      )}
+      {master && scrivi && (
+        <ScriviParticolarita s={scrivi} nome={nome} busy={busy} errore={error} chiudi={() => { setScrivi(null); setError(null); }}
+          onSalva={async (mech, dio) => {
+            const corpo = { mech: soloAggiunta(mech), ...(scrivi.a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {}) };
+            const r = await fai(() => scrivi.part ? pgAbilitaApi.modificaParticolarita(scrivi.part.id, corpo)
+              : scrivi.quale === "variante" ? pgAbilitaApi.variante(scrivi.a.id, corpo) : pgAbilitaApi.specializza(scrivi.a.id, corpo));
+            if (!r) return;
+            if (!scrivi.part && scrivi.quale === "specializzazione") {
+              toast("CICLO CHIUSO", [`«${scrivi.a.nome}» di ${nome} ha la specializzazione del ciclo e riparte dal grado I.`], { gold: true });
+            }
+            setScrivi(null);
+          }} />
+      )}
+    </div>
+  );
+}
+
+/* ---------- Un PNG: le sue abilità non arrivano con la scheda, si leggono quando si apre ---------- */
+export function AbilitaPng({ id, nome }: { id: number; nome: string }) {
+  const [lista, setLista] = useState<AbilitaConosciuta[] | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setLista(null); setErrore(null);
+    pgAbilitaApi.di("npc", id).then((r) => { if (vivo) setLista(r.abilita); }).catch((e) => { if (vivo) setErrore(errorText(e)); });
+    return () => { vivo = false; };
+  }, [id]);
+  if (errore) return <InlineError message={errore} />;
+  if (!lista) return <p className="small muted">Caricamento…</p>;
+  return <AbilitaPersonaggio tipo="npc" id={id} nome={nome} lista={lista} master onChange={setLista} max="320px" />;
+}
+
+/* ---------- Dare un'abilità del catalogo (o aprire un ramo) ---------- */
+function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
+  cat: Catalogo; lista: AbilitaConosciuta[]; ramoDi: AbilitaConosciuta | null; nome: string; busy: boolean; chiudi: () => void;
+  onDai: (def: AbilitaDef, grado: number, pct: number) => void;
+}) {
+  const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
+  const [scelta, setScelta] = useState<number | null>(null);
+  const [grado, setGrado] = useState("1");
+  const [pct, setPct] = useState("0");
+  const set = (p: Partial<Filtro>) => setFiltro((f) => ({ ...f, ...p }));
+  const righe = useMemo(() => {
+    if (ramoDi) return ramiApribili(cat.abilita, lista, ramoDi).map((def) => ({ def, motivo: "" }));
+    const visibili = new Set(filtra(cat.abilita, filtro).map((a) => a.id));
+    return proposte(cat.abilita, lista).filter((p) => visibili.has(p.def.id));
+  }, [cat, lista, ramoDi, filtro]);
+  const def = righe.find((r) => r.def.id === scelta && !r.motivo)?.def ?? null;
+  const x = def ? def.x_ciclo ?? cat.x_predefinito : cat.x_predefinito;
+  const g = Math.floor(Number(grado)), p = Number(pct.replace(",", "."));
+  const valido = def != null && g >= 1 && g <= x && p >= 0 && p <= 100;
+
+  return (
+    <div className="pa-dai anim-in" role="group" aria-label={ramoDi ? `Apri un ramo di ${ramoDi.nome}` : "Dai un'abilità del catalogo"}>
+      <span className="label">{ramoDi ? `Apri un ramo di «${ramoDi.nome}»` : `Dai a ${nome} un'abilità del catalogo`}</span>
+      {!ramoDi && (
+        <div className="ab-filtri">
+          <input className="input" type="search" value={filtro.testo} placeholder="Cerca per nome, alias o descrizione" aria-label="Cerca nel catalogo"
+            onChange={(e) => set({ testo: e.target.value })} />
+          <select className="input" value={filtro.tipo} aria-label="Tipo di abilità" onChange={(e) => set({ tipo: e.target.value as TipoAbilita | "" })}>
+            <option value="">Tutti i tipi</option>
+            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{TIPO_BREVE[t.key]}</option>)}
+          </select>
+          <select className="input" value={String(filtro.categoria)} aria-label="Categoria delle skill"
+            onChange={(e) => set({ categoria: e.target.value === "" || e.target.value === "senza" ? e.target.value : Number(e.target.value) })}>
+            <option value="">Tutte le categorie</option>
+            {cat.categorie.filter((c) => !c.archiviata).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            <option value="senza">Skill senza categoria</option>
+          </select>
+        </div>
+      )}
+      {righe.length ? (
+        <ul className="ab-righe scroll-y pa-scelte">
+          {righe.map(({ def: d, motivo }) => (
+            <li key={d.id}>
+              <button type="button" className={`ab-riga${d.id === scelta ? " attiva" : ""}`} disabled={!!motivo} aria-pressed={d.id === scelta}
+                title={`${dettaglio(d, cat.x_predefinito)}${motivo ? `\n\nNon si può dare: ${motivo}` : ""}`} onClick={() => setScelta(d.id)}>
+                <span className="ab-nome">{d.nome}</span>
+                <span className="ab-sotto small muted">{motivo || sotto(d)}</span>
+                <span className={`chip ${TIPO_CHIP[d.tipo]} ab-chip`}>{TIPO_BREVE[d.tipo]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="small muted">{ramoDi
+          ? `Nel catalogo non c'è un ramo di «${ramoDi.nome}» che ${nome} non conosca già. Crealo in Mondo → Abilità: una skill che deriva da «${ramoDi.nome}».`
+          : "Nessuna abilità del catalogo corrisponde. Si creano in Mondo → Abilità o nella Forgia."}</p>
+      )}
+      <div className="pa-form">
+        <div className="field"><label className="label" htmlFor="pa-dai-g">Grado (1–{x})</label>
+          <input className="input num" id="pa-dai-g" type="number" min={1} max={x} inputMode="numeric" value={grado} onChange={(e) => setGrado(e.target.value)} /></div>
+        <div className="field"><label className="label" htmlFor="pa-dai-p">%</label>
+          <input className="input num" id="pa-dai-p" type="number" min={0} max={100} step="any" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} /></div>
+        <div className="row">
+          <button type="button" className="btn primary" disabled={busy || !valido} onClick={() => def && onDai(def, g, p)}>
+            {def ? `${ramoDi ? "Apri" : "Dai"} «${def.nome}»` : "Scegli dall'elenco"}</button>
+          <button type="button" className="btn ghost" onClick={chiudi}>Annulla</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Scrivere una variante o una specializzazione: solo ciò che aggiunge ---------- */
+function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
+  s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState<Mech>(() => aggiuntaComeMech(s.part ? JSON.parse(JSON.stringify(s.part.mech_nomi)) : null));
+  const [dio, setDio] = useState(s.part?.contesto_dio ?? "");
+  const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    loadVocab().then(setVoc).catch((e) => setErr(errorText(e)));
+  }, []);
+
+  const variante = s.quale === "variante";
+  const titolo = `${s.part ? "Modifica" : "Nuova"} ${s.quale} · ${s.a.nome} di ${nome}`;
+  return createPortal(
+    <dialog ref={ref} className="mc-dlg" aria-label={titolo} onCancel={(e) => { e.preventDefault(); chiudi(); }}>
+      <div className="mc-dlgh">
+        <h3 className="mc-dlgt">{titolo}</h3>
+        <button type="button" className="btn icon ghost" aria-label="Chiudi senza salvare" onClick={chiudi}>✕</button>
+      </div>
+      <div className="mc-dlgb stack">
+        <p className="small muted">{variante
+          ? "Una variante aggiunge qualcosa a come questo personaggio usa l'abilità. Non cambia la base: costo, ricarica, durata e gli effetti della definizione restano quelli del catalogo."
+          : s.part ? "Il bonus sempre attivo nato alla chiusura di un ciclo. Resta di questo personaggio."
+            : `Il bonus sempre attivo che nasce ora che «${s.a.nome}» è al grado ${romano(s.a.grado)}. Salvando il ciclo si chiude: i cicli chiusi diventano ${s.a.cicli_chiusi + 1} e l'abilità riparte dal grado I.`}</p>
+        {variante && <p className="small"><span className="label">La base</span> {s.a.mech_base ? s.a.mech_testo || "definita" : <span className="muted">senza meccanica</span>}</p>}
+        {err ? <p className="hint bad" role="alert">Vocabolario non disponibile: {err}</p>
+          : !voc ? <p className="small muted">Caricamento…</p>
+            : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
+              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+        {s.a.tipo === "miracolo" && (
+          <div className="field"><label className="label" htmlFor="pa-dio" title="Solo una nota: non ha effetti sulle regole">Il rapporto con {s.a.dio ?? "il dio"} (facoltativo)</label>
+            <textarea className="input" id="pa-dio" rows={2} maxLength={2000} value={dio} onChange={(e) => setDio(e.target.value)} /></div>
+        )}
+        <InlineError message={errore} />
+      </div>
+      <div className="row mc-dlgf">
+        <span className="xs muted">Il server verifica che aggiunga e basta.</span>
+        <button type="button" className="btn" onClick={chiudi}>Annulla</button>
+        <button type="button" className="btn primary" disabled={busy || !voc?.vocab || !aggiungeQualcosa(soloAggiunta(draft))}
+          onClick={() => onSalva(draft, dio)}>{s.part ? "Salva" : variante ? "Concedi la variante" : "Assegna e chiudi il ciclo"}</button>
+      </div>
+    </dialog>,
+    document.body,
+  );
+}

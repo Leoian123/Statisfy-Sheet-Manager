@@ -373,9 +373,10 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     assert corpo["entry"]["data"]["abilita_id"] == skill["id"]
     assert (skill["tipo"], skill["nome"], skill["descrizione"], skill["categoria"], skill["mech"]) == \
         ("skill", "Lancia del Gelo", "Affondo che rallenta il bersaglio", "Combattimento", None)
-    # l'assegnazione al PG è quella di prima: una copia sulla scheda (passa al catalogo con il passo 7b)
-    act = client.get("/api/characters/1", headers=master).json()["active_skills"][-1]
-    assert (act["name"], act["cost"], act["lvl"]) == ("Lancia del Gelo", "15 SP", 1) and "abilita_id" not in act
+    # dal passo 7b assegnare al PG è dargli questa definizione: nessuna copia scritta sulla scheda
+    scheda = client.get("/api/characters/1", headers=master).json()
+    assert [(a["nome"], a["abilita_id"], a["grado"]) for a in scheda["abilita"]] == [("Lancia del Gelo", skill["id"], 1)]
+    assert "Lancia del Gelo" not in [x["name"] for x in scheda["active_skills"]]
 
     r = save(client, master, "spells", SPELL)
     assert r.status_code == 201, r.text
@@ -429,8 +430,9 @@ def test_an_approved_spell_request_enters_the_catalog_once(client, master, p1, p
     assert [a["id"] for a in cat(client, master)["abilita"] if a["nome"] == "Dardo di Forza"] == [definizione["id"]]
     lib = client.get("/api/forge/library?kind=spells", headers=master).json()
     assert [e["abilita_id"] for e in lib] == [definizione["id"]] * 2
-    for pg in (1, 2):
-        assert "Dardo di Forza" in [x["name"] for x in client.get(f"/api/characters/{pg}", headers=master).json()["active_skills"]]
+    for pg in (1, 2):  # i due PG conoscono la stessa definizione (D1), ognuno con la sua istanza
+        sue = client.get(f"/api/characters/{pg}", headers=master).json()["abilita"]
+        assert [a["abilita_id"] for a in sue if a["nome"] == "Dardo di Forza"] == [definizione["id"]]
 
 
 def test_forge_skill_with_unknown_category_stays_uncategorised(client, master):
@@ -457,7 +459,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
     pre_alembic(config.DATABASE_URL)
     assert not {"abilita", "incantesimo_sfera", "categoria_skill"} & tabelle()
     esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() == "0013" and verifica(engine) == []
+    assert esito["da"] is None and esito["a"] == ultima_revisione() and esito["a"] >= "0013" and verifica(engine) == []
     with SessionLocal() as db:
         controlla_seed(db)
     engine.dispose()
@@ -484,7 +486,7 @@ def test_revision_on_a_0012_db_and_back(client, master):
         assert conn.scalar(select(func.count()).select_from(va).where(va.c.testo == "Gravità")) == 0
         assert "uq_voce_id_sottotipo" not in {u["name"] for u in inspect(conn).get_unique_constraints("voce")}
     esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0012", "0013") and verifica(engine) == []
+    assert (esito["da"], esito["a"]) == ("0012", ultima_revisione()) and verifica(engine) == []
     with SessionLocal() as db:
         controlla_seed(db)                                  # le voci di partenza rinascono, l'incantesimo creato no
         assert db.get(Abilita, spell["id"]) is None or db.get(Abilita, spell["id"]).sottotipo == "skill"
@@ -512,7 +514,7 @@ def test_revision_seed_respects_what_the_master_changed(client, master):
 
 def test_revision_on_an_empty_db(tmp_path):
     url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == "0013"
+    assert prepara(url)["a"] == ultima_revisione()
     eng = create_engine(url)
     with eng.connect() as c:
         v, ab, cs = (Table(n, MetaData(), autoload_with=c) for n in ("voce", "abilita", "categoria_skill"))

@@ -164,6 +164,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   catalogo (D41: `fisico`, `magico`, `puro` oppure `voce:<id>`), `null` se lo status non riguarda un tipo di danno. Solo il Master li cambia (vedi «Status addosso ai portatori»).
   Passo 6c-3 (D55): ogni status ha anche la sua origine, `veicolo` (`mano` | `abilita` | `sistema` | `null` = non
   registrato), `origine_abilita`, `usata_da_pg_id` e `usata_da` (il nome di quel PG).
+  Passo 7b: `abilita` = le abilità del catalogo che il PG conosce, `[AbilitaConosciuta]` (vedi «Abilità dei
+  personaggi»). Le abilità scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59).
 - `POST /api/characters` — creazione guidata → `Character` (201)
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
@@ -360,12 +362,13 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 - `POST /api/forge/entries` `{kind, draft}` → 201 `{entry: ForgeEntry, messages: [str]}`; 422 con il primo passo non valido
   Passo 7a: una skill, un incantesimo o un miracolo diventano anche una definizione del catalogo delle abilità
   (`entry.abilita_id`, e una riga in più in `messages`); un nome già nel catalogo per quel tipo ferma il wizard al
-  passo del nome. L'assegnazione al PG resta la copia sulla scheda descritta qui sotto.
+  passo del nome. Passo 7b: assegnare una skill, un incantesimo o un miracolo dà al PG quella definizione
+  (nasce la sua istanza, vedi «Abilità dei personaggi»); sulla scheda non si scrive più nessuna copia.
   (`"Passo 3 (Gradi): riga 1: manca il valore del Grado III."`). Se la bozza assegna un PG (`charId`) il PG viene modificato:
-  - skill: nuova voce in `skills` (passiva, Grado I · 0%) o `active_skills` (attiva, `cost` "15 SP");
+  - skill: il PG riceve la definizione del catalogo (Grado I · 0%), in `Character.abilita`;
   - titolo: aggiunto a `titles` e bonus sommati alla colonna `titoli`; con `prev` = un titolo che il PG ha, l'**evoluzione lo sostituisce**
     e ne toglie i bonus; bonus su statistiche che il PG non ha: ignorati e segnalati;
-  - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): nuova skill attiva Grado I · 1% con `kind` "Incantesimo"/"Miracolo";
+  - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): il PG riceve la definizione del catalogo (Grado I · 1%);
     sfere mancanti (incantesimo) o classe/Fede/favore insufficienti (miracolo) richiedono `force: true`.
   - oggetto: va nella borsa del PG (`inventory`, `slot` null, nuovo `id`); si equipaggia dalla scheda se i requisiti sono soddisfatti;
   - PNG: crea anche il PNG nell'archivio (`/api/npcs`, `entry.npc_id`); i campi in più (personalità, background, combattimento) restano in `entry.data.npc`.
@@ -393,11 +396,13 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 
 - `GET /api/forge/entries/{id}/assign-preview?char_id=` → `AssignPreview`: cosa succede assegnando una voce già salvata
   (`titles`, `items`, `skills`, `spells`, `miracles`) al PG: `{error, issues, replaces, lines: [{code, missing, delta, before, after, total_before, total_after}], unmet}`.
-  `error` blocca (titolo già posseduto o incompatibile, skill omonima, incantesimo improvvisato); `issues` richiedono `force`
+  `error` blocca (titolo già posseduto o incompatibile, abilità del catalogo che il PG conosce già, incantesimo improvvisato); `issues` richiedono `force`
   (sfere mancanti, classe/Fede/favore insufficienti); `lines` = variazioni della colonna «Titoli» (con l'evoluzione che toglie il precedente);
   `unmet` = requisiti dell'oggetto non soddisfatti (l'oggetto va comunque nella borsa).
 - `POST /api/forge/entries/{id}/assign` `{char_id, force?}` → `{entry, messages}`; 422 con `error` o con il primo avviso senza `force`.
   Stesse regole del wizard; l'assegnazione si aggiunge a `entry.data.assignments` `[{char_id, name, at, session, forced}]`.
+  Una skill, un incantesimo o un miracolo salvati prima che esistesse il catalogo ci entrano adesso (`entry.abilita_id`):
+  vale la definizione dello stesso tipo con quel nome, se c'è.
 - `POST /api/forge/encounters/{id}/live` `{action: "start"|"stop"|"next_turn"|"damage"|"heal", index?, amount?}` → `{entry, message}`.
   Incontro in corso sulla plancia: `start` lo avvia (e sospende l'altro in corso), poi turni e Vita delle creature per riga
   (`index` della creatura, Vita = numero × Vita di una, tra 0 e il massimo). Stato in `entry.data.live = {active, turn, hp: [...]}`;
@@ -575,8 +580,8 @@ richiesta `kind: "incanto"` con `meta = {forge_kind: "spells"|"miracles", draft,
 - `PUT /incanti/{id}` `{version?, draft, note?}` (solo l'autore, richiesta attiva): nuova bozza, la richiesta torna `aperta`
   con il messaggio «Ho aggiornato l'incantesimo.».
 - `POST /incanti/{id}/approva` (Master) `{version?, draft?, force?, risposta?}` → `{ticket, messages}`: la bozza (quella del
-  giocatore o ritoccata dal Master) passa dalla Forgia con `assign` sul PG della richiesta: voce nella libreria e skill
-  attiva Grado I · 1%; poi `risolta` con la risposta (o un testo automatico). 422 se mancano requisiti e `force` è falso.
+  giocatore o ritoccata dal Master) passa dalla Forgia con `assign` sul PG della richiesta: voce nella libreria,
+  definizione nel catalogo e il PG che la conosce (Grado I · 1%); poi `risolta` con la risposta (o un testo automatico). 422 se mancano requisiti e `force` è falso.
 - Si respinge con `PATCH /api/tickets/{id}` `{status: "respinta", answer}`; `risolta` via PATCH e la modifica di titolo e testo → 422.
 
 ## Account e amministrazione
@@ -708,7 +713,55 @@ sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria}`.
   sfere su ciò che non è un incantesimo, categoria, sfera o derivazione su ciò che non è una skill, conoscenza di una
   sfera che esiste già, ramo che deriva da se stesso, meccanica non valida, tipo di danno o risorsa che non esistono.
   404 se l'abilità o la categoria non esiste. 403 per i giocatori.
-- Dare un'abilità del catalogo a un personaggio arriva con il passo 7b.
+- Dare un'abilità del catalogo a un personaggio: vedi «Abilità dei personaggi», qui sotto.
+- Passo 7b: `deriva_da_id` non si cambia più se qualche personaggio conosce quella skill (422): sposterebbe un ramo
+  del suo albero.
+
+### Abilità dei personaggi (passo 7b; D1, D2, D20, D32; solo master)
+L'istanza dice «questo personaggio conosce quella definizione»: la indica per id e non ne copia né il nome né la
+meccanica. Ciò che le risposte portano è l'**abilità effettiva**, calcolata a ogni lettura dalla definizione e dalle
+particolarità dell'istanza. Il portatore è un PG o un PNG (`tipo` = `pg` | `npc`). Ogni risposta è
+`Conosciute = {portatore: {pg_id | npc_id, nome}, abilita: [AbilitaConosciuta], id?, avvisi?, tolte?}`.
+
+`AbilitaConosciuta = {id, abilita_id, parent_id, profondita, nome, tipo, descrizione, archiviata, categoria_id,
+categoria, sfere: [codice], dio, sfera, deriva_da_id, x, grado, pct, cicli_chiusi, usi, acquisita_at, mech, mech_nomi,
+mech_testo, mech_base, varianti: [Particolarita], specializzazioni: [Particolarita]}`.
+- `id` è l'istanza; `abilita_id` la definizione. Nome, tipo, descrizione, categoria, sfere e dio si leggono dalla
+  definizione: cambiano per tutti quando cambia lei.
+- L'elenco è già ordinato come un albero: ogni radice (in ordine alfabetico) seguita dai suoi rami. `parent_id` è
+  l'istanza della skill madre, `profondita` quanto è annidata (0 = radice).
+- `x` = il grado che chiude il ciclo (quello della definizione, 10 se non indicato). `grado` da 1 a `x`, `pct` da 0 a
+  100, `cicli_chiusi`, `usi` (li scriverà il passo 7c).
+- `mech` = la meccanica della definizione più ciò che aggiungono le varianti, con i riferimenti; `mech_nomi` la stessa
+  con i nomi; `mech_testo` il riepilogo; `mech_base` dice se la definizione ha una meccanica. Le specializzazioni non
+  entrano in `mech`: sono passive a parte.
+
+`Particolarita = {id, tipo: "variante" | "specializzazione", mech, mech_nomi, mech_testo, mech_versione, grado_nascita,
+ciclo, concessa_da, concessa_da_nome, contesto_dio, ticket_id}`. `mech` contiene solo `{v, effetti, interazioni, rider,
+etichette}`: ciò che aggiunge alla base.
+
+- `GET /api/abilita/portatori/{tipo}/{id}` → `Conosciute`. Le abilità di un PG arrivano anche con la sua scheda
+  (`Character.abilita`), al Master e al proprietario.
+- `POST /api/abilita/portatori/{tipo}/{id}` `{abilita_id, grado?: 1, pct?: 0}` → 201 `Conosciute` con `id` = la nuova
+  istanza. **Apre un ramo** se la definizione deriva da una skill che il personaggio conosce: l'istanza nasce sotto
+  quella della madre. `avvisi` dice se di norma non sarebbe ancora il momento (più rami che cicli chiusi): è
+  un'informazione, il ramo si apre lo stesso. 422: non è nel catalogo, è archiviata, la conosce già, è un ramo di una
+  skill che non conosce, grado oltre `x`.
+- `PATCH /api/abilita/istanze/{id}` `{grado?, pct?, cicli_chiusi?}` → `Conosciute`. 422 se i cicli chiusi scendono
+  sotto quello dell'ultima specializzazione.
+- `DELETE /api/abilita/istanze/{id}?rami=true` → `Conosciute` con `tolte` = gli id tolti. Toglie l'istanza con le sue
+  particolarità; se ha dei rami serve `rami=true`, che toglie anche quelli (409 senza). La definizione resta.
+- `POST /api/abilita/istanze/{id}/varianti` `{mech, contesto_dio?}` → 201. Solo incantesimi e miracoli: una skill non
+  ha varianti (422).
+- `POST /api/abilita/istanze/{id}/specializzazioni` `{mech, contesto_dio?}` → 201. Serve `grado ≥ x` (422 altrimenti).
+  **Chiude il ciclo**: `cicli_chiusi` + 1, `grado` 1, `pct` 0.
+- `PATCH /api/abilita/particolarita/{id}` `{mech?, contesto_dio?}`; `DELETE /api/abilita/particolarita/{id}` →
+  `Conosciute`. Togliere una particolarità non cambia grado né cicli.
+- `mech` di una particolarità: solo `effetti`, `interazioni`, `rider`, `etichette`, almeno uno non vuoto. Ogni altro
+  campo della meccanica è rifiutato con 422 («aggiunge alla base e non la riscrive»). Una variante si valida insieme
+  alla base; una specializzazione come una passiva. I nomi dei tipi di danno e degli status diventano riferimenti.
+  `contesto_dio`: solo per i miracoli, un testo senza effetti.
+- 403 per i giocatori, 404 se il personaggio, l'istanza o la particolarità non esistono.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

@@ -5,7 +5,8 @@ della Forgia e lo manda al Master dentro una richiesta (kind "incanto"); il Mast
 - La bozza sta in `Ticket.meta` = {forge_kind, draft, card, note, entry_id}; `card` è il riepilogo calcolato all'invio.
 - Il giocatore corregge la bozza finché la richiesta è attiva: torna «aperta» e nel filo resta un messaggio.
 - «Approva» (Master): la bozza (eventualmente ritoccata dal Master) passa dalla Forgia come un salvataggio normale:
-  voce nella libreria e skill attiva del PG (Grado I · 1%), poi la richiesta si chiude «risolta».
+  voce nella libreria, definizione nel catalogo delle abilità e il PG che la conosce (Grado I · 1%; passo 7b: non più
+  una copia sulla scheda), poi la richiesta si chiude «risolta».
 - Si respinge con lo stato «respinta» e la risposta (PATCH /api/tickets/{id})."""
 import copy
 from typing import Any, Literal
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import config, forge, rules, statistiche
+from .. import abilita, config, forge, pg_abilita, rules, statistiche
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Ticket, User
@@ -102,9 +103,12 @@ def _char_of(db: Session, user: User, draft: dict) -> Character:
     return c
 
 
-def _has_skill(c: Character, name: str) -> bool:
-    n = name.strip().lower()
-    return any(str(x.get("name") or "").strip().lower() == n for x in (c.active_skills or []) if isinstance(x, dict))
+def _conosce(db: Session, c: Character, kind: str, name: str) -> bool:
+    """Il PG conosce già l'incantesimo o il miracolo del catalogo con quel nome? Il nome arriva dalla bozza: diventa
+    una definizione nel punto che lo fa (`abilita.per_nome`), poi conta solo l'id (passo 7b). Le abilità con lo stesso
+    nome scritte sulla scheda prima del catalogo non contano (D59)."""
+    a = abilita.per_nome(db, abilita.TIPO_FORGIA[kind], name)
+    return a is not None and pg_abilita.conosce(db, c, a.voce_id) is not None
 
 
 def _card(kind: str, draft: dict, ctx: dict) -> tuple[dict, list[str]]:
@@ -167,8 +171,8 @@ def _prepare(db: Session, user: User, kind: str, draft: dict) -> tuple[dict, Cha
     card, errs = _card(kind, d, _ctx(db, [c]))
     if errs:
         raise HTTPException(422, errs[0])
-    if _has_skill(c, card["name"]):
-        raise HTTPException(409, f"{c.name} ha già «{card['name']}» tra le skill attive: scegli un altro nome.")
+    if _conosce(db, c, kind, card["name"]):
+        raise HTTPException(409, f"{c.name} conosce già «{card['name']}»: scegli un altro nome.")
     return d, c, card
 
 
@@ -241,8 +245,8 @@ def approve(ticket_id: int, data: ApproveIn, user: User = Depends(current_user),
     d = copy.deepcopy(data.draft if data.draft is not None else t.meta.get("draft") or {})
     d.update({"charId": str(c.id), "assign": True, "force": bool(data.force)})
     name = forge.txt(d.get("name"))
-    if _has_skill(c, name):
-        raise HTTPException(409, f"{c.name} ha già «{name}» tra le skill attive.")
+    if _conosce(db, c, kind, name):
+        raise HTTPException(409, f"{c.name} conosce già «{name}».")
     # salva e assegna (commit); se nel catalogo delle abilità c'è già una definizione con quel nome, la richiesta usa quella
     res = forge_router.salva_voce(db, forge_router.DraftIn(kind=kind, draft=d), user, riusa=True)
     entry = res["entry"]

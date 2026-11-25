@@ -1,4 +1,5 @@
 // Tipi del contratto API v1 (docs/API.md). Il frontend non calcola regole: mostra ciò che riceve.
+import type { AbilitaConosciuta } from "./pgAbilita";
 import type { Mech } from "./mech";
 
 export type Role = "master" | "player";
@@ -200,6 +201,9 @@ export interface Character {
   risorse: OwnedResource[];
   /** Gli status che il personaggio ha addosso, dentro e fuori dagli scontri (li cambia solo il Master). */
   status: StatusAddosso[];
+  /** Le abilità del catalogo che il personaggio conosce (passo 7b): un albero già ordinato, con l'abilità effettiva
+   *  di ogni nodo. Quelle scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59). */
+  abilita: AbilitaConosciuta[];
   titles: Title[];
   skills: Skill[];
   active_skills: ActiveSkill[];

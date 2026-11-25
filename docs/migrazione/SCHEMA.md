@@ -278,13 +278,13 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | Colonna | Note |
 |---|---|
 | id | È l'id che usano cooldown, usi, cariche, trigger e diario. |
-| portatore | `pg_id` / `npc_id` |
-| abilita_id | FK abilita, NOT NULL. `UNIQUE(portatore, abilita_id)`. |
-| parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2) |
-| grado | INTEGER |
-| pct | REAL |
+| portatore | `pg_id` / `npc_id`: esattamente uno dei due (CHECK). Nessuna creatura: le abilità di una specie arrivano con le concessioni (scelta tecnica 213). |
+| abilita_id | FK abilita, NOT NULL. `UNIQUE(pg_id, abilita_id)` e `UNIQUE(npc_id, abilita_id)`. |
+| parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2). Due FK composte, `(parent_id, pg_id)` e `(parent_id, npc_id)`, con `UNIQUE(id, pg_id)` e `UNIQUE(id, npc_id)`: il database garantisce che ramo e madre siano dello stesso portatore (scelta tecnica 214). Vuoto se e solo se la definizione non deriva da nulla; la definizione di un ramo deriva da quella della madre: lo garantisce il servizio. |
+| grado | INTEGER, da 1 al grado X della definizione |
+| pct | REAL, da 0 a 100 |
 | cicli_chiusi | INTEGER DEFAULT 0 |
-| usi | INTEGER |
+| usi | INTEGER DEFAULT 0. Lo scrive l'uso (passo 7c). |
 | acquisita_at | |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
@@ -295,9 +295,9 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 | id | |
 | istanza_id | FK pg_abilita |
 | tipo | `variante` o `specializzazione` (D32). La passiva nata alla chiusura di un ciclo **è** la specializzazione. |
-| mech | JSON validato: **aggiunge** e basta (D1). Il validatore rifiuta ogni campo che riscriverebbe la base. |
+| mech | JSON NOT NULL, validato: **aggiunge** e basta (D1). Contiene solo `effetti`, `interazioni`, `rider`, `etichette`; il validatore rifiuta ogni altro campo della meccanica, perché riscriverebbe la base (scelte tecniche 219 e 220). Tipi di danno e status sono riferimenti, come nel catalogo. |
 | mech_versione | INTEGER |
-| concessa_da | FK users |
+| concessa_da | FK users, NOT NULL: chi ha concesso una particolarità non si elimina (scelta tecnica 230) |
 | grado_nascita, ciclo | INTEGER: il grado e il ciclo in cui è nata |
 | contesto_dio | TEXT NULL: solo per i miracoli, nessuna logica (D2) |
 | ticket_id | FK tickets NULL: la richiesta approvata da cui è nata (D13) |
@@ -311,7 +311,7 @@ I tipi di richiesta `passiva` e `specializzazione` diventano uno solo: `speciali
 
 Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 - una skill non ha varianti;
-- una specializzazione nasce solo alla chiusura di un ciclo, quindi con grado ≥ X;
+- una specializzazione nasce solo alla chiusura di un ciclo, quindi con grado ≥ X; nascendo chiude il ciclo (scelta tecnica 218);
 - una variante di miracolo la crea solo un Master.
 
 ### 4.5 `pg_titolo`
@@ -696,3 +696,19 @@ Misurato il 25/11/2026 su una copia del database.
 61. **Le abilità sulle schede restano com'erano.** (D59) Le 139 di oggi non sono entrate nel catalogo. Si vedono e si usano come prima, in scontro e da «Usa abilità». «Assegna a un PG» nella Forgia scrive ancora la copia sulla scheda.
     - Cambierà con i passi 7b (si assegna dal catalogo) e 7c (si usa solo ciò che viene dal catalogo).
 62. **Nient'altro cambia.** Schede, Forgia, simulatore, uso delle abilità e scontri danno le stesse risposte di prima: 835.337 valori confrontati, nessuna differenza.
+
+### Le abilità dei personaggi (D1, D2, D32, D59, passo 7b)
+Misurato il 25/11/2026 su una copia del database.
+
+63. **Sulla scheda di un PG c'è una sezione nuova, «Abilità».** Elenca le abilità del catalogo che il personaggio conosce, come un albero: ogni skill con i suoi rami sotto, e di ognuna grado, percentuale, cicli chiusi, varianti e specializzazioni. Passando sopra a una riga si legge il dettaglio; con un clic si apre. La vedono il Master e il proprietario. C'è anche sulla plancia di gioco, e per i PNG in Mondo → PNG.
+64. **Il Master dà un'abilità scegliendola dal catalogo**, cercando per nome, tipo o categoria. La toglie, ne corregge grado, percentuale e cicli chiusi, apre un ramo, aggiunge una variante o una specializzazione. Il giocatore non può farlo.
+65. **Due personaggi con la stessa abilità hanno la stessa definizione.** (D1) Se la cambi in Mondo → Abilità, cambia subito per tutti e due. Ciò che uno ha di suo sono solo grado, cicli, rami, varianti e specializzazioni.
+66. **Un ramo sta sotto la sua skill.** (D2, D20) «Spada: Iaido» si può dare solo a chi conosce «Spada», e compare sotto di lei, con grado e cicli propri. Per togliere «Spada» il programma chiede conferma e toglie anche i rami.
+67. **La specializzazione chiude il ciclo.** (D2, D11) Si può assegnare solo con l'abilità al grado X (10 se non indicato). Assegnandola, i cicli chiusi crescono di uno e l'abilità riparte dal grado I. Prima lo faceva «Definisci evoluzione» sulle abilità vecchie, che resta com'è fino al passo 7d.
+68. **Una skill non ha varianti; la variante di un miracolo la concede solo il Master.** (D1) Una variante o una specializzazione può solo aggiungere effetti: se prova a cambiare costo, ricarica, durata o altro della base, viene rifiutata.
+69. **«Assegna a un PG» nella Forgia dà l'abilità del catalogo.** Il messaggio è lo stesso («…Grado I · 0%»), ma l'abilità compare nella sezione «Abilità» e non più fra le skill della scheda. Vale anche per un incantesimo approvato da una richiesta.
+    - **Fino al passo 7c un'abilità data così si vede ma non si usa**: scontri e «Usa abilità» leggono ancora solo le abilità vecchie. Prima di questo passo un'abilità assegnata dalla Forgia era subito usabile.
+70. **Le abilità vecchie sono segnate «vecchie» e dalla scheda non si modificano più.** (D59) Le quattro sezioni si chiamano «Skill (vecchie)», «Skill attive (vecchie)», «Incantesimi (vecchi)», «Miracoli (vecchi)» e non hanno più il pulsante «Modifica». Si usano ancora come prima in scontro e da «Usa abilità», fino al passo 7c.
+71. **Un'abilità vecchia con lo stesso nome non blocca più.** Prima la Forgia rifiutava di assegnare una skill se sulla scheda ce n'era una con quel nome, e una richiesta di incantesimo veniva respinta per lo stesso motivo. Ora conta solo se il personaggio conosce già quella abilità del catalogo.
+72. **Un account che ha concesso varianti o specializzazioni non si può eliminare**: si disattiva.
+73. **Nient'altro cambia.** Schede, Forgia, simulatore, uso delle abilità e scontri danno le stesse risposte di prima: 835.337 valori confrontati; la sola differenza è l'elenco nuovo, vuoto, sulle 22 schede lette.

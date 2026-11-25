@@ -424,3 +424,56 @@ SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
 14. **I test del server vogliono il frontend compilato.** Un test (`test_api.py`, effetti vecchi) si aspetta 405 e
     riceve 404 se `frontend/dist` non c'è, come nella copia di lavoro: lì i test sono stati fatti girare indicando la
     cartella `dist` del programma con `STATISFY_FRONTEND_DIST`. Non dipende da questo passo.
+
+## Passo 7b — Le abilità dei personaggi
+
+Riassunto in [PASSO7B.md](PASSO7B.md); scelte di costruzione 213–233 in DECISIONI; ciò che cambia al tavolo in
+SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7b».
+
+1. **Questo passo è stato scritto in una copia di lavoro separata**, non nella cartella da cui avvii il programma: la
+   revisione `0014` non è sul disco del programma che usi e il database reale non è stato toccato (è alla 0011,
+   com'era). Quando il ramo viene unito, al primo avvio il server porta il database alla `0014`, con la solita copia
+   datata.
+2. **Revisione `0014`.** Crea `pg_abilita` e `particolarita`, vuote. Nessun dato trasformato, nessun valore dei
+   personaggi cambia. Tornando indietro: vedi la scelta 233.
+3. **Da questo passo ciò che assegni dalla Forgia non si usa in scontro fino al passo 7c.** È la conseguenza più
+   visibile al tavolo (SCHEMA §12, punto 69). L'abilità finisce nel catalogo e il personaggio la conosce, ma scontri e
+   «Usa abilità» leggono ancora le abilità vecchie. Se prima del 7c serve un'abilità usabile, per ora si può solo
+   scriverla fra le vecchie con le API: dalla scheda non si modificano più (punto 6).
+4. **Tre differenze rispetto allo schema**, già riportate in SCHEMA §4.3 e §4.4: dimmi se le approvi.
+   - Due vincoli in più sulle istanze, perché sia il database a garantire che un ramo e la sua skill madre siano
+     dello stesso personaggio (scelta 214).
+   - «Concessa da» è obbligatorio, e chi ha concesso una particolarità non si elimina (scelta 230).
+   - La meccanica di una particolarità è obbligatoria: senza, non aggiunge nulla.
+5. **Che la definizione di un ramo derivi da quella della madre non lo garantisce il database**, ma il programma
+   (scelta 214). Per farlo fare al database bisognerebbe ripetere sull'istanza la skill da cui deriva la definizione,
+   come ho fatto per il tipo al passo 7a (scelta 195). Non l'ho fatto: il catalogo ora rifiuta di cambiare «deriva da»
+   a una skill che qualcuno conosce (scelta 215), e l'istanza nasce in un punto solo. Se preferisci anche il vincolo
+   del database, è una revisione piccola.
+6. **Le abilità vecchie dalla scheda non si modificano più** (scelta 229): le quattro sezioni non hanno il pulsante
+   «Modifica». Il server le accetta ancora. Fino al 7c sono le sole che si usano: se vuoi poterle ritoccare dalla
+   scheda fino ad allora, rimettere il pulsante è una riga.
+7. **Un PG appena creato nasce ancora con l'abilità di classe scritta sulla scheda**, alla vecchia maniera. Le classi
+   diventano voci del catalogo al passo 11: fino ad allora l'abilità di classe non ha una definizione a cui puntare.
+   Con il 7c quella copia non si userà più: va deciso lì (o dare l'abilità dal catalogo alla creazione).
+8. **«Definisci evoluzione» lavora ancora sulle abilità vecchie**: scrive la passiva sulla scheda. Lo sostituiscono le
+   richieste del passo 7d, che useranno le funzioni di questo passo.
+9. **La Forgia controlla ancora le sfere sulle skill vecchie.** «Non possiede Vis Grado I» si calcola sulle skill
+   scritte sulla scheda, non su quelle del catalogo. Sono i quattro punti di SCHEMA §7, previsti per il 7c.
+10. **Aprire un ramo a mano non richiede il grado X** (scelta 217): è nelle domande. Lo stesso per la
+    specializzazione che riporta al grado I (scelta 218).
+11. **Non c'è un limite al numero di varianti** di un incantesimo o di un miracolo, né per ciclo né in tutto. Lo
+    schema non ne indica uno.
+12. **Le specializzazioni non agiscono ancora.** Si salvano e si leggono; sui numeri agiranno con i modificatori
+    (passo 8). Anche le varianti: fanno parte dell'abilità effettiva, che il motore userà dal 7c.
+13. **I PNG scritti a mano non hanno una schermata per le abilità.** Il riquadro è in Mondo → PNG → Archivio, che
+    mostra solo i PNG nati dai preset. Per gli altri esistono le rotte, non la schermata.
+14. **L'editor di una particolarità scrive solo effetti ed etichette** (scelta 231).
+15. **Due Master che modificano insieme la stessa istanza**: vince l'ultimo. Le istanze non hanno il numero di
+    versione che hanno le schede; con un solo Master non serve.
+16. **Durante la prova nel browser** il server di sviluppo del frontend ha riscritto la sua cartella di lavoro dentro
+    `frontend/node_modules/.vite` della cartella del programma (la copia di lavoro usa quei moduli). È una cache che
+    si rigenera da sola; nessun altro file di quella cartella è stato toccato.
+17. **Provato nel browser**: dare un'abilità, aprire un ramo, assegnare una specializzazione, la plancia, le sezioni
+    vecchie, lo schermo stretto. **Non provato nel browser**, coperto dai test del server: varianti, correggere grado
+    e percentuale, togliere, il riquadro dei PNG, l'assegnazione dalla Forgia.

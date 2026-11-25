@@ -10,6 +10,7 @@ import {
   pngApi, type Bozza, type Catalogo, type Combattimento, type Comparsa, type Confronto, type Controllo, type NuovoOut, type Ritratto, type Strati,
 } from "../api/png";
 import type { Npc } from "../api/types";
+import { AbilitaPng } from "../components/AbilitaPersonaggio";
 import { Avatar, AttBar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
@@ -335,6 +336,11 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                   combattimento={comb} onCombattimento={() => fai(() => pngApi.combattimento(n.id), setComb)} />}
             {n.dettaglio !== "comparsa" && <p className="xs muted">I campi si salvano da soli quando esci dal campo.</p>}
           </Win>
+          {n.dettaglio !== "comparsa" && (
+            <Win title="Abilità del catalogo">
+              <AbilitaPng key={n.id} id={n.id} nome={n.name} />
+            </Win>
+          )}
           {n.dettaglio !== "comparsa" && stato && (
             <Win title="Dopo la sessione">
               {morto ? (

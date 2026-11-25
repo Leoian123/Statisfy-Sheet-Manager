@@ -1,0 +1,462 @@
+"""Le abilità che un personaggio conosce (passo 7b della migrazione a entità, docs/migrazione/SCHEMA.md §4.3 e §4.4;
+D1, D2, D10, D11, D20, D32, D59).
+
+È il solo modulo che legge e scrive `pg_abilita` e `particolarita`.
+
+- **L'istanza** (`pg_abilita`) dice «questo personaggio conosce quella definizione del catalogo» e porta solo i dati
+  suoi: grado, percentuale, cicli chiusi, usi. Indica la definizione per id e non ne copia né il nome né la meccanica
+  (D1). Il portatore è un PG o un PNG.
+- **L'albero** (D2): l'istanza di un ramo («Spada: Iaido») sta sotto quella della skill da cui la sua definizione
+  deriva (`abilita.deriva_da_id`, D20). Vale sempre: `parent_id` è vuoto se e solo se la definizione non deriva da
+  nulla, e la definizione di un ramo deriva dalla definizione della sua madre. Lo garantisce `dai`, che il padre lo
+  trova da sé; il catalogo non lascia cambiare la derivazione di una skill che qualcuno conosce.
+- **Le particolarità** (`particolarita`, D32) appartengono all'istanza: la `variante` cambia come il personaggio usa
+  la sua versione dell'abilità, la `specializzazione` è il bonus sempre attivo che nasce alla chiusura di un ciclo.
+  La loro meccanica **aggiunge e basta**: effetti, interazioni, rider ed etichette in più. Ogni altro campo
+  riscriverebbe la base ed è rifiutato (`aggiunta_valida`).
+- **L'abilità effettiva si calcola in lettura** (`di`): la meccanica della definizione più le aggiunte delle varianti,
+  e accanto le specializzazioni, ognuna una passiva. Non si salva mai.
+
+Invarianti verificati qui, ciascuno con un test (tests/test_passo7b.py):
+- una skill non ha varianti (D1);
+- una specializzazione nasce solo alla chiusura di un ciclo: grado ≥ X della definizione, X = 10 se non indicato
+  (D2, D11). Nascendo chiude il ciclo: i cicli chiusi crescono di uno e l'abilità riparte dal grado I, come oggi;
+- la variante di un miracolo la concede solo un Master (D1: è il dio a donarla).
+
+Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e dal passo 7d gli
+esecutori delle richieste `evoluzione`, `variante`, `specializzazione` e `miracolo` (stesse funzioni, con `ticket_id`).
+L'uso delle abilità (paradigma, storico, le tre letture del grado) arriva con il passo 7c.
+"""
+from __future__ import annotations
+
+import copy
+import math
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import abilita as AB
+from . import catalogo
+from . import mech as MECH
+from . import status
+from .models import _TIPI_PARTICOLARITA, Abilita, Character, Npc, Particolarita, PgAbilita, Ticket, User
+
+Portatore = Character | Npc
+COLONNA = {Character: "pg_id", Npc: "npc_id"}
+TIPI = {"pg": Character, "npc": Npc}  # come le rotte indicano il tipo di portatore
+TIPI_PARTICOLARITA = _TIPI_PARTICOLARITA
+# Ciò che una particolarità può aggiungere alla meccanica di base. Tutti gli altri campi di `Mech` (tipo, costi,
+# ricarica, usi, momento, azione, durata, tiro per colpire, rischio, fusione) sono della base e non si toccano.
+CAMPI_AGGIUNTA = ("effetti", "interazioni", "rider", "etichette")
+_CAMPI_BASE = {"tipo": "il tipo", "costi": "i costi", "cooldown": "la ricarica", "usi": "gli usi",
+               "timing": "il momento d'uso", "azione": "il tipo di azione", "durata": "la durata",
+               "tiro_colpire": "il tiro per colpire", "rischio": "il rischio", "fusione": "la fusione"}
+CON_VARIANTI = ("incantesimo", "miracolo")           # D1: una skill non ne ha
+CON_SPECIALIZZAZIONI = ("incantesimo", "miracolo", "skill")  # D2: i tre tipi che salgono di grado a cicli
+CICLI_MAX = 999
+MAX_CONTESTO = 2000
+_STESSO = object()  # «non cambiare questo campo»
+
+
+class IstanzaNonValida(ValueError):
+    pass
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# ---------------------------------------------------------------- portatori e letture di base
+
+def chiave_di(p: Portatore) -> dict:
+    """{"pg_id": 3} oppure {"npc_id": 7}: il portatore come colonna e id."""
+    return {COLONNA[type(p)]: p.id}
+
+
+def _righe(db: Session, p: Portatore) -> list[PgAbilita]:
+    col = getattr(PgAbilita, COLONNA[type(p)])
+    return list(db.scalars(select(PgAbilita).where(col == p.id).order_by(PgAbilita.id)))
+
+
+def istanza(db: Session, istanza_id: int) -> PgAbilita | None:
+    return db.get(PgAbilita, istanza_id)
+
+
+def portatore_di(db: Session, r: PgAbilita) -> Portatore | None:
+    return db.get(Character, r.pg_id) if r.pg_id is not None else db.get(Npc, r.npc_id)
+
+
+def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
+    """L'istanza con cui il portatore conosce quella definizione; None se non la conosce."""
+    col = getattr(PgAbilita, COLONNA[type(p)])
+    return db.scalar(select(PgAbilita).where(col == p.id, PgAbilita.abilita_id == abilita_id))
+
+
+def quanti_conoscono(db: Session, abilita_id: int) -> int:
+    """Quanti personaggi conoscono quella definizione (lo chiede il catalogo prima di spostare un ramo)."""
+    return db.scalar(select(func.count()).select_from(PgAbilita).where(PgAbilita.abilita_id == abilita_id)) or 0
+
+
+def particolarita(db: Session, particolarita_id: int) -> Particolarita | None:
+    return db.get(Particolarita, particolarita_id)
+
+
+def istanza_di(db: Session, part: Particolarita) -> PgAbilita:
+    return db.get(PgAbilita, part.istanza_id)
+
+
+def x_di(a: Abilita) -> int:
+    """Il grado X che chiude un ciclo di quell'abilità: quello della definizione, 10 se non ne indica uno (D11)."""
+    return a.voce.x_ciclo or AB.X_PREDEFINITO
+
+
+def _definizione(db: Session, abilita_id) -> Abilita:
+    a = AB.per_id(db, abilita_id) if isinstance(abilita_id, int) and not isinstance(abilita_id, bool) else None
+    if a is None:
+        raise IstanzaNonValida("Non è un'abilità del catalogo.")
+    return a
+
+
+def _figli(db: Session, r: PgAbilita) -> list[PgAbilita]:
+    return list(db.scalars(select(PgAbilita).where(PgAbilita.parent_id == r.id).order_by(PgAbilita.id)))
+
+
+def _particolarita_di(db: Session, ids: Iterable[int]) -> list[Particolarita]:
+    ids = list(ids)
+    if not ids:
+        return []
+    return list(db.scalars(select(Particolarita).where(Particolarita.istanza_id.in_(ids)).order_by(Particolarita.id)))
+
+
+# ---------------------------------------------------------------- meccanica: base più aggiunte
+
+def _unisci(base: Mapping | None, aggiunte: Iterable[Mapping], tipo_abilita: str) -> dict | None:
+    """La meccanica di base con in coda ciò che le aggiunte portano. La base non cambia: i suoi campi restano i suoi e
+    i suoi elenchi restano all'inizio, nell'ordine in cui sono. None = nessuna meccanica (né base né aggiunte)."""
+    aggiunte = [a for a in aggiunte if a]
+    if base is None and not aggiunte:
+        return None
+    out = copy.deepcopy(dict(base)) if base is not None else {"v": 1, "tipo": AB.tipo_mech(tipo_abilita)}
+    for a in aggiunte:
+        for campo in CAMPI_AGGIUNTA:
+            out[campo] = [*(out.get(campo) or []), *copy.deepcopy(list(a.get(campo) or []))]
+    return out
+
+
+def effettiva(base: Mapping | None, varianti: Iterable[Mapping], tipo_abilita: str) -> dict | None:
+    """**L'abilità effettiva** (D1): la meccanica della definizione più le aggiunte delle varianti dell'istanza, nella
+    forma completa di `Mech`. Si calcola ogni volta, non si salva. Se l'insieme non è più una meccanica valida (la
+    base è cambiata nel catalogo e ora, con le aggiunte, supera un limite) torna l'unione così com'è."""
+    unita = _unisci(base, varianti, tipo_abilita)
+    if unita is None:
+        return None
+    m, _ = MECH.parse(unita)
+    return MECH.dump(m) if m is not None else unita
+
+
+def _passiva(aggiunta: Mapping) -> dict:
+    """La specializzazione come meccanica a sé: una passiva con ciò che la particolarità aggiunge."""
+    return {"v": 1, "tipo": "passiva", **{c: copy.deepcopy(list(aggiunta.get(c) or [])) for c in CAMPI_AGGIUNTA}}
+
+
+def aggiunta_valida(db: Session, a: Abilita, grezza: Any, tipo: str) -> dict:
+    """La meccanica di una particolarità come si salva: {v, effetti, interazioni, rider, etichette}, con tipi di danno
+    e status scritti come riferimenti. **È il validatore che rifiuta ogni campo che riscriverebbe la base** (D1): una
+    particolarità può solo aggiungere. `grezza` è ciò che arriva da una richiesta (nomi o riferimenti); i nomi
+    diventano riferimenti nel punto unico che lo fa (`abilita.mech_da_nomi`).
+    Una variante si valida insieme alla base: è l'abilità intera, con l'aggiunta, a dover essere una meccanica valida.
+    Una specializzazione si valida come una passiva a sé."""
+    if not isinstance(grezza, Mapping):
+        raise IstanzaNonValida("Meccanica della particolarità: un oggetto con ciò che aggiunge alla base.")
+    vietati = [k for k in grezza if k != "v" and k not in CAMPI_AGGIUNTA]
+    if vietati:
+        cosa = ", ".join(_CAMPI_BASE.get(k, f"«{k}»") for k in vietati)
+        raise IstanzaNonValida(f"Una particolarità aggiunge alla base e non la riscrive (D1): non può indicare {cosa}. "
+                               "Può aggiungere effetti, interazioni, rider ed etichette.")
+    if grezza.get("v", 1) != 1:
+        raise IstanzaNonValida("Meccanica della particolarità: versione sconosciuta.")
+    agg: dict[str, list] = {}
+    for campo in CAMPI_AGGIUNTA:
+        v = grezza.get(campo)
+        if v is not None and not isinstance(v, (list, tuple)):
+            raise IstanzaNonValida(f"Meccanica della particolarità: «{campo}» è un elenco.")
+        agg[campo] = list(v or [])
+    if not any(agg.values()):
+        raise IstanzaNonValida("La particolarità non aggiunge nulla: indica almeno un effetto.")
+    try:
+        if tipo == "variante":
+            base = a.mech
+            intera = AB.mech_da_nomi(db, _unisci(base, [agg], a.sottotipo), a.sottotipo)
+            gia = {c: len((base or {}).get(c) or []) for c in CAMPI_AGGIUNTA}
+        else:
+            intera = AB.mech_da_nomi(db, _passiva(agg), "passiva")
+            gia = dict.fromkeys(CAMPI_AGGIUNTA, 0)
+    except AB.AbilitaNonValida as e:
+        raise IstanzaNonValida(str(e)) from None
+    return {"v": 1, **{c: list((intera or {}).get(c) or [])[gia[c]:] for c in CAMPI_AGGIUNTA}}
+
+
+# ---------------------------------------------------------------- lettura: l'abilità effettiva
+
+def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[int, str]) -> dict:
+    testo = AB.descrivi(tab, _passiva(part.mech))
+    etichette = [str(e) for e in part.mech.get("etichette") or []]
+    if etichette:
+        testo = (testo + " " if testo else "") + "Etichette: " + ", ".join("#" + e.lstrip("#") for e in etichette) + "."
+    return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech),
+            "mech_testo": testo, "mech_versione": part.mech_versione, "grado_nascita": part.grado_nascita,
+            "ciclo": part.ciclo, "concessa_da": part.concessa_da, "concessa_da_nome": nomi_utenti.get(part.concessa_da),
+            "contesto_dio": part.contesto_dio, "ticket_id": part.ticket_id}
+
+
+def di(db: Session, p: Portatore) -> list[dict]:
+    """Le abilità che il portatore conosce, come le mostra la scheda: **l'abilità effettiva**, calcolata adesso dalla
+    definizione del catalogo e dalle particolarità dell'istanza. Un elenco già ordinato come un albero: ogni radice
+    (in ordine alfabetico) seguita dai suoi rami; `profondita` dice quanto è annidata (0 = radice).
+    [{id (dell'istanza), abilita_id, parent_id, profondita,
+      nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
+      una sfera), deriva_da_id — tutti letti dalla definizione, mai salvati sull'istanza;
+      x (il grado che chiude il ciclo), grado, pct, cicli_chiusi, usi, acquisita_at;
+      mech (base più varianti, com'è salvata: riferimenti), mech_nomi (con i nomi, da mostrare), mech_testo,
+      mech_base (c'è una meccanica nella definizione?),
+      varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
+                 concessa_da_nome, contesto_dio, ticket_id}], specializzazioni [stessa forma]}].
+    Chi non conosce nulla costa una sola lettura."""
+    righe = _righe(db, p)
+    if not righe:
+        return []
+    tab = status.per_scontro(db)
+    defs = {d["id"]: d for d in AB.definizioni(db, tab=tab, solo={r.abilita_id for r in righe})}
+    parts: dict[int, list[Particolarita]] = {}
+    for part in _particolarita_di(db, [r.id for r in righe]):
+        parts.setdefault(part.istanza_id, []).append(part)
+    utenti = {c for ps in parts.values() for c in (x.concessa_da for x in ps)}
+    nomi_utenti = {u.id: u.display_name for u in db.scalars(select(User).where(User.id.in_(utenti)))} if utenti else {}
+    figli: dict[int | None, list[PgAbilita]] = {}
+    ids = {r.id for r in righe}
+    for r in righe:
+        figli.setdefault(r.parent_id if r.parent_id in ids else None, []).append(r)
+    for lista in figli.values():
+        lista.sort(key=lambda r: (catalogo.norm(defs[r.abilita_id]["nome"]), r.id))
+    out: list[dict] = []
+
+    def scendi(padre: int | None, profondita: int) -> None:
+        for r in figli.get(padre, []):
+            d = defs[r.abilita_id]
+            sue = parts.get(r.id, [])
+            mech = effettiva(d["mech"], [x.mech for x in sue if x.tipo == "variante"], d["tipo"])
+            out.append({
+                "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
+                "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
+                "categoria_id": d["categoria_id"], "categoria": d["categoria"],
+                "sfere": [s["codice"] for s in d["sfere"]], "dio": d["dio"], "sfera": d["sfera"],
+                "deriva_da_id": d["deriva_da_id"],
+                "x": d["x_ciclo"] or AB.X_PREDEFINITO, "grado": r.grado, "pct": _pulito(r.pct),
+                "cicli_chiusi": r.cicli_chiusi, "usi": r.usi, "acquisita_at": r.acquisita_at,
+                "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech), "mech_testo": AB.descrivi(tab, mech),
+                "mech_base": d["mech"] is not None,
+                "varianti": [_particolarita_out(tab, x, nomi_utenti) for x in sue if x.tipo == "variante"],
+                "specializzazioni": [_particolarita_out(tab, x, nomi_utenti) for x in sue if x.tipo == "specializzazione"]})
+            scendi(r.id, profondita + 1)
+    scendi(None, 0)
+    return out
+
+
+def _pulito(v: float) -> float | int:
+    return int(v) if float(v).is_integer() else round(float(v), 2)
+
+
+# ---------------------------------------------------------------- scrittura: l'istanza
+
+def _grado(grado, x: int) -> int:
+    if isinstance(grado, bool) or not isinstance(grado, int) or not 1 <= grado <= x:
+        raise IstanzaNonValida(f"Il grado va da 1 a {x} (il grado X di questa abilità).")
+    return grado
+
+
+def _pct(pct) -> float:
+    if isinstance(pct, bool) or not isinstance(pct, (int, float)) or not math.isfinite(pct) or not 0 <= pct <= 100:
+        raise IstanzaNonValida("La percentuale va da 0 a 100.")
+    return float(pct)
+
+
+def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: float = 0) -> PgAbilita:
+    """**Dà** al portatore un'abilità del catalogo: nasce la sua istanza, al grado I se non indicato.
+    Se la definizione è un ramo (deriva da un'altra skill, D20) l'istanza nasce **sotto quella della skill madre**:
+    è così che si apre un ramo dell'albero del personaggio (D2). Il padre non lo indica chi chiama: lo decide la
+    derivazione del catalogo, e il personaggio deve già conoscere la madre.
+    Non controlla chi chiama (lo fanno le rotte) né il grado della madre: quando aprire un ramo lo decide il Master;
+    `avvisi` dice se di norma non sarebbe ancora il momento."""
+    a = _definizione(db, abilita_id)
+    nome = a.voce.nome
+    if a.voce.stato == "archiviata":
+        raise IstanzaNonValida(f"«{nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
+    if conosce(db, p, a.voce_id) is not None:
+        raise IstanzaNonValida(f"{p.name} conosce già «{nome}».")
+    madre = None
+    if a.deriva_da_id is not None:
+        madre = conosce(db, p, a.deriva_da_id)
+        if madre is None:
+            origine = AB.per_id(db, a.deriva_da_id).voce.nome
+            raise IstanzaNonValida(f"«{nome}» è un ramo di «{origine}»: {p.name} deve prima conoscere «{origine}».")
+    r = PgAbilita(**chiave_di(p), abilita_id=a.voce_id, parent_id=madre.id if madre is not None else None,
+                  grado=_grado(grado, x_di(a)), pct=_pct(pct), acquisita_at=_ora())
+    db.add(r)
+    db.flush()
+    return r
+
+
+def avvisi(db: Session, r: PgAbilita) -> list[str]:
+    """Ciò che il Master è bene sappia dopo aver dato un'abilità. Sono informazioni, non blocchi (D10, D13): un ramo si
+    apre di norma alla chiusura di un ciclo della skill madre, uno per ciclo (D2)."""
+    if r.parent_id is None:
+        return []
+    madre = db.get(PgAbilita, r.parent_id)
+    def_madre = AB.per_id(db, madre.abilita_id)
+    rami = len(_figli(db, madre))
+    cicli = madre.cicli_chiusi + (1 if madre.grado >= x_di(def_madre) else 0)
+    if rami <= cicli:
+        return []
+    nome = def_madre.voce.nome
+    return [f"«{nome}» è al grado {madre.grado} con {madre.cicli_chiusi} cicl{'o chiuso' if madre.cicli_chiusi == 1 else 'i chiusi'} "
+            f"e ora ha {rami} ram{'o' if rami == 1 else 'i'}: di norma un ramo si apre quando la skill madre chiude un "
+            f"ciclo (grado {x_di(def_madre)}). Il ramo è stato aperto lo stesso."]
+
+
+def rimuovi(db: Session, r: PgAbilita, *, con_rami: bool = False) -> list[int]:
+    """**Toglie** l'abilità al portatore, con le sue particolarità. Se l'istanza ha dei rami li toglie solo con
+    `con_rami`: un ramo non resta senza la skill da cui nasce. Ritorna gli id delle istanze tolte.
+    La definizione del catalogo non si tocca."""
+    tutte, coda = [r], [r]
+    while coda:
+        for f in _figli(db, coda.pop()):
+            tutte.append(f)
+            coda.append(f)
+    if len(tutte) > 1 and not con_rami:
+        n = len(tutte) - 1
+        raise IstanzaNonValida(f"Ha 1 ramo che ne deriva: toglilo prima, oppure conferma di togliere anche quello." if n == 1
+                               else f"Ha {n} rami che ne derivano: toglili prima, oppure conferma di togliere anche quelli.")
+    ids = [x.id for x in tutte]
+    for part in _particolarita_di(db, ids):
+        db.delete(part)
+    db.flush()
+    for x in reversed(tutte):  # prima i rami più lontani, poi chi li regge
+        db.delete(x)
+        db.flush()
+    return ids
+
+
+def imposta(db: Session, r: PgAbilita, *, grado=_STESSO, pct=_STESSO, cicli_chiusi=_STESSO) -> PgAbilita:
+    """Il Master corregge a mano grado, percentuale e cicli chiusi di un'istanza: cambiano solo i campi indicati.
+    I cicli chiusi non scendono sotto quello dell'ultima specializzazione che l'istanza ha."""
+    a = AB.per_id(db, r.abilita_id)
+    if grado is not _STESSO:
+        r.grado = _grado(grado, x_di(a))
+    if pct is not _STESSO:
+        r.pct = _pct(pct)
+    if cicli_chiusi is not _STESSO:
+        if isinstance(cicli_chiusi, bool) or not isinstance(cicli_chiusi, int) or not 0 <= cicli_chiusi <= CICLI_MAX:
+            raise IstanzaNonValida(f"I cicli chiusi sono un numero intero da 0 a {CICLI_MAX}.")
+        ultimo = max((x.ciclo for x in _particolarita_di(db, [r.id]) if x.tipo == "specializzazione"), default=0)
+        if cicli_chiusi < ultimo:
+            raise IstanzaNonValida(f"Ha la specializzazione del ciclo {ultimo}: i cicli chiusi non possono essere meno "
+                                   f"di {ultimo}. Togli prima la specializzazione.")
+        r.cicli_chiusi = cicli_chiusi
+    db.flush()
+    return r
+
+
+# ---------------------------------------------------------------- scrittura: le particolarità
+
+def _concedente(concessa_da) -> User:
+    if not isinstance(concessa_da, User) or concessa_da.id is None:
+        raise IstanzaNonValida("Una particolarità registra sempre chi l'ha concessa.")
+    return concessa_da
+
+
+def _contesto(a: Abilita, contesto_dio) -> str | None:
+    testo = str(contesto_dio or "").strip()
+    if not testo:
+        return None
+    if a.sottotipo != "miracolo":
+        raise IstanzaNonValida("Il rapporto con il dio si annota solo sui miracoli.")
+    if len(testo) > MAX_CONTESTO:
+        raise IstanzaNonValida(f"Il rapporto con il dio: al massimo {MAX_CONTESTO} caratteri.")
+    return testo
+
+
+def _ticket(db: Session, ticket_id) -> int | None:
+    if ticket_id is None:
+        return None
+    if isinstance(ticket_id, bool) or not isinstance(ticket_id, int) or db.get(Ticket, ticket_id) is None:
+        raise IstanzaNonValida("La richiesta indicata non esiste.")
+    return ticket_id
+
+
+def aggiungi_variante(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, contesto_dio: str | None = None,
+                      ticket_id: int | None = None) -> Particolarita:
+    """Nuova **variante** dell'istanza: aggiunge qualcosa a come il personaggio usa l'abilità, prima che il ciclo si
+    chiuda (D32). Una skill non ne ha; quella di un miracolo la concede solo un Master (D1). `concessa_da` è l'utente
+    che la concede; `ticket_id` la richiesta approvata da cui nasce (passo 7d). Registra il grado e il ciclo in corso."""
+    a = AB.per_id(db, r.abilita_id)
+    chi = _concedente(concessa_da)
+    if a.sottotipo == "skill":
+        raise IstanzaNonValida("Una skill non ha varianti: sotto il grado X è uguale per tutti (D1). "
+                               "Si distingue con i rami e con le specializzazioni.")
+    if a.sottotipo not in CON_VARIANTI:
+        raise IstanzaNonValida("Solo incantesimi e miracoli hanno varianti.")
+    if a.sottotipo == "miracolo" and chi.role != "master":
+        raise IstanzaNonValida("La variante di un miracolo la dona il dio: può concederla solo il Master.")
+    part = Particolarita(istanza_id=r.id, tipo="variante", mech=aggiunta_valida(db, a, mech, "variante"),
+                         mech_versione=AB.MECH_VERSIONE, concessa_da=chi.id, grado_nascita=r.grado,
+                         ciclo=r.cicli_chiusi + 1, contesto_dio=_contesto(a, contesto_dio), ticket_id=_ticket(db, ticket_id))
+    db.add(part)
+    db.flush()
+    return part
+
+
+def specializza(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, contesto_dio: str | None = None,
+                ticket_id: int | None = None) -> Particolarita:
+    """Nuova **specializzazione**: il bonus sempre attivo che nasce quando un ciclo si chiude (D2, D32). Vale solo con
+    l'istanza al grado X della sua definizione o oltre (X = 10 se non indicato, D11). **Nascendo chiude il ciclo**: i
+    cicli chiusi crescono di uno e l'abilità riparte dal grado I allo 0%, come fa oggi «Definisci evoluzione».
+    Registra il grado a cui è nata e il ciclo che ha chiuso: una per ciclo."""
+    a = AB.per_id(db, r.abilita_id)
+    chi = _concedente(concessa_da)
+    if a.sottotipo not in CON_SPECIALIZZAZIONI:
+        raise IstanzaNonValida("Solo incantesimi, miracoli e skill hanno cicli e specializzazioni.")
+    x = x_di(a)
+    if r.grado < x:
+        raise IstanzaNonValida(f"Una specializzazione nasce solo alla chiusura di un ciclo: «{a.voce.nome}» è al grado "
+                               f"{r.grado}, il ciclo si chiude al grado {x}.")
+    if r.cicli_chiusi >= CICLI_MAX:
+        raise IstanzaNonValida(f"«{a.voce.nome}» ha già chiuso {CICLI_MAX} cicli.")
+    part = Particolarita(istanza_id=r.id, tipo="specializzazione", mech=aggiunta_valida(db, a, mech, "specializzazione"),
+                         mech_versione=AB.MECH_VERSIONE, concessa_da=chi.id, grado_nascita=r.grado,
+                         ciclo=r.cicli_chiusi + 1, contesto_dio=_contesto(a, contesto_dio), ticket_id=_ticket(db, ticket_id))
+    db.add(part)
+    r.cicli_chiusi += 1
+    r.grado, r.pct = 1, 0.0
+    db.flush()
+    return part
+
+
+def modifica_particolarita(db: Session, part: Particolarita, *, mech=_STESSO, contesto_dio=_STESSO) -> Particolarita:
+    """Corregge ciò che una particolarità aggiunge, o la nota sul dio. Tipo, grado e ciclo di nascita e chi l'ha
+    concessa non cambiano: sono la sua storia."""
+    a = AB.per_id(db, istanza_di(db, part).abilita_id)
+    if mech is not _STESSO:
+        part.mech = aggiunta_valida(db, a, mech, part.tipo)
+        part.mech_versione = AB.MECH_VERSIONE
+    if contesto_dio is not _STESSO:
+        part.contesto_dio = _contesto(a, contesto_dio)
+    db.flush()
+    return part
+
+
+def rimuovi_particolarita(db: Session, part: Particolarita) -> None:
+    """Toglie una particolarità. Grado e cicli chiusi dell'istanza restano come sono: li corregge il Master, se serve."""
+    db.delete(part)
+    db.flush()

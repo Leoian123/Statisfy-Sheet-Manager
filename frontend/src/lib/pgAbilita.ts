@@ -1,0 +1,98 @@
+// Le abilità di un personaggio: funzioni pure della scheda (testi delle righe, dettaglio al passaggio, cosa si può
+// dare dal catalogo). Nessuna regola di gioco qui: ciò che è valido lo decide il server.
+import type { AbilitaDef } from "../api/abilita.ts";
+import type { Mech } from "../api/mech.ts";
+import type { AbilitaConosciuta, Aggiunta, Particolarita } from "../api/pgAbilita.ts";
+import { TIPO_BREVE, norm } from "./abilita.ts";
+
+const ROMANI: [number, string][] = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
+                                     [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+/** Numero romano (i gradi vanno da I a X, ma X può valere fino a 99). */
+export function romano(n: number): string {
+  let resto = Math.max(0, Math.floor(n || 0)), out = "";
+  for (const [v, s] of ROMANI) while (resto >= v) { out += s; resto -= v; }
+  return out || "—";
+}
+
+const pct = (p: number) => p.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
+
+/** «Grado IV · 37,5%», con i cicli chiusi quando ce ne sono. */
+export function progresso(a: AbilitaConosciuta): string {
+  return `Grado ${romano(a.grado)} · ${pct(a.pct)}%${a.cicli_chiusi ? ` · ${a.cicli_chiusi} ${a.cicli_chiusi === 1 ? "ciclo chiuso" : "cicli chiusi"}` : ""}`;
+}
+
+/** La seconda riga compatta: ciò che distingue l'abilità dentro il suo tipo. */
+export function sottoRiga(a: AbilitaConosciuta): string {
+  if (a.tipo === "incantesimo") return a.sfere.join(" + ") || "nessuna sfera";
+  if (a.tipo === "miracolo") return a.dio ?? "—";
+  if (a.tipo === "skill") return a.sfera ? `conoscenza di ${a.sfera}` : a.categoria ?? "";
+  return "concessa da un titolo";
+}
+
+/** Il ciclo si può chiudere: l'abilità è al grado X (o oltre). È il momento della specializzazione. */
+export const alGradoX = (a: AbilitaConosciuta) => a.grado >= a.x;
+/** D1: solo incantesimi e miracoli hanno varianti. */
+export const haVarianti = (a: AbilitaConosciuta) => a.tipo === "incantesimo" || a.tipo === "miracolo";
+/** D2: i tre tipi che salgono di grado a cicli. */
+export const haSpecializzazioni = (a: AbilitaConosciuta) => a.tipo === "incantesimo" || a.tipo === "miracolo" || a.tipo === "skill";
+
+export function rigaParticolarita(p: Particolarita): string {
+  const chi = p.concessa_da_nome ? ` · concessa da ${p.concessa_da_nome}` : "";
+  return `${p.tipo === "variante" ? "Variante" : "Specializzazione"} (grado ${romano(p.grado_nascita)}, ciclo ${p.ciclo}${chi}): ${p.mech_testo || "senza effetti leggibili"}`
+    + (p.contesto_dio ? `\n   Il dio: ${p.contesto_dio}` : "");
+}
+
+/** Il dettaglio che compare passando sopra a una riga. */
+export function dettaglioConosciuta(a: AbilitaConosciuta): string {
+  const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
+  if (a.descrizione) righe.push(a.descrizione);
+  righe.push(`${progresso(a)} · il ciclo si chiude al grado ${romano(a.x)}`);
+  const sotto = sottoRiga(a);
+  if (sotto) righe.push(a.tipo === "incantesimo" ? `Sfere: ${sotto}` : a.tipo === "miracolo" ? `Dio: ${sotto}` : sotto);
+  righe.push(a.mech ? `Meccanica: ${a.mech_testo || "definita"}` : "Meccanica non ancora definita");
+  for (const p of [...a.varianti, ...a.specializzazioni]) righe.push(rigaParticolarita(p));
+  if (a.usi) righe.push(`Usata ${a.usi} ${a.usi === 1 ? "volta" : "volte"}`);
+  return righe.join("\n");
+}
+
+/** Le abilità del catalogo che si possono proporre per quel personaggio, con il motivo quando non si possono dare. */
+export interface Proposta { def: AbilitaDef; motivo: string }
+export function proposte(catalogo: AbilitaDef[], conosciute: AbilitaConosciuta[]): Proposta[] {
+  const sue = new Set(conosciute.map((a) => a.abilita_id));
+  const nomi = new Map(catalogo.map((a) => [a.id, a.nome]));
+  return catalogo.filter((d) => !d.archiviata).map((def) => ({
+    def,
+    motivo: sue.has(def.id) ? "la conosce già"
+      : def.deriva_da_id != null && !sue.has(def.deriva_da_id) ? `ramo di ${nomi.get(def.deriva_da_id) ?? "un'altra skill"}: prima serve quella`
+        : "",
+  })).sort((a, b) => norm(a.def.nome).localeCompare(norm(b.def.nome), "it"));
+}
+
+/** I rami che si possono aprire sotto quel nodo: le skill del catalogo che derivano dalla sua e che non conosce ancora. */
+export function ramiApribili(catalogo: AbilitaDef[], conosciute: AbilitaConosciuta[], nodo: AbilitaConosciuta): AbilitaDef[] {
+  const sue = new Set(conosciute.map((a) => a.abilita_id));
+  return catalogo.filter((d) => !d.archiviata && d.deriva_da_id === nodo.abilita_id && !sue.has(d.id));
+}
+
+/** Quanti rami ha sotto di sé, a ogni profondità: per chiedere conferma prima di toglierla. */
+export function discendenti(conosciute: AbilitaConosciuta[], id: number): number {
+  const sotto = new Set<number>([id]);
+  for (let cambiato = true; cambiato;) {
+    cambiato = false;
+    for (const a of conosciute) if (a.parent_id != null && sotto.has(a.parent_id) && !sotto.has(a.id)) { sotto.add(a.id); cambiato = true; }
+  }
+  return sotto.size - 1;
+}
+
+/** Una meccanica vuota per l'editor quando si scrive una particolarità: solo ciò che si può aggiungere conta. */
+export function aggiuntaComeMech(a: Aggiunta | null): Mech {
+  return { v: 1, tipo: "passiva", effetti: a?.effetti ?? [], ...(a?.etichette?.length ? { etichette: a.etichette } : {}),
+           ...(a?.interazioni?.length ? { interazioni: a.interazioni } : {}), ...(a?.rider?.length ? { rider: a.rider } : {}) };
+}
+
+/** Ciò che dell'editor va al server: solo effetti, interazioni, rider ed etichette. Tutto il resto è della base. */
+export function soloAggiunta(m: Mech | null): Aggiunta {
+  return { v: 1, effetti: m?.effetti ?? [], interazioni: m?.interazioni ?? [], rider: m?.rider ?? [], etichette: m?.etichette ?? [] };
+}
+export const aggiungeQualcosa = (a: Aggiunta) =>
+  Boolean(a.effetti?.length || a.interazioni?.length || a.rider?.length || a.etichette?.length);

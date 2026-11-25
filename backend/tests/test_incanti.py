@@ -29,7 +29,8 @@ def send(client, h, kind, draft, note=""):
 
 
 def skills(client, h, cid):
-    return [s["name"] for s in client.get(f"/api/characters/{cid}", headers=h).json()["active_skills"]]
+    """Le abilità del catalogo che il PG conosce (passo 7b): un incantesimo approvato arriva qui, non sulla scheda."""
+    return [s["nome"] for s in client.get(f"/api/characters/{cid}", headers=h).json()["abilita"]]
 
 
 def test_player_meta_and_preview_see_only_own_characters(client, p1, p2):
@@ -105,8 +106,9 @@ def test_master_edits_and_forces(client, p1, master):
     assert r.status_code == 200, r.text
     assert r.json()["ticket"]["answer"] == "Va bene, ma costa di più."
     assert "35 MP" in r.json()["ticket"]["meta"]["card"]["summary"]
-    sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["active_skills"] if s["name"] == "Fiamma di Forza")
-    assert sk["cost"] == "35 MP"  # il PG resta quello della richiesta, non quello della bozza
+    sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["abilita"] if s["nome"] == "Fiamma di Forza")
+    assert sk["mech"]["costi"][0]["valore"] == 35  # il PG resta quello della richiesta, non quello della bozza
+    assert (sk["tipo"], sk["sfere"], sk["grado"], sk["pct"]) == ("incantesimo", ["Ignis", "Vis"], 1, 1)
 
 
 def test_player_revises_then_master_rejects(client, p1, p2, master):
@@ -141,8 +143,8 @@ def test_miracle_request(client, p1, master):
     assert any("chierico" in i for i in t["meta"]["card"]["issues"])
     r = client.post(f"{I}/{t['id']}/approva", json={"force": True}, headers=master)
     assert r.status_code == 200, r.text
-    sk = client.get(f"/api/characters/{kid}", headers=master).json()["active_skills"][-1]
-    assert sk["name"] == "Luce che Risana" and sk["kind"] == "Miracolo"
+    sk = client.get(f"/api/characters/{kid}", headers=master).json()["abilita"][-1]
+    assert sk["nome"] == "Luce che Risana" and sk["tipo"] == "miracolo" and sk["dio"] == "Luxor"
 
 
 def test_request_limits_shared_with_tickets(client, p1, monkeypatch):

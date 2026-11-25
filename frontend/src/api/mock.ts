@@ -590,6 +590,7 @@ function full(c: Stored): Character {
     inventory: c.inventory.map((it) => ({ ...clone(it), unmet: unmetOf(c, it, t) })),
     risorse: risorseOf(c),
     status: [],  // la modalità dimostrativa non ha il catalogo degli status
+    abilita: [],  // né quello delle abilità: restano solo quelle scritte sulla scheda
     equipped: eqMap(c.inventory), item_previews: previews(c),
     derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),

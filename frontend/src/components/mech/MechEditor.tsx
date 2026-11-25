@@ -27,6 +27,9 @@ export interface MechEditorProps {
   statKeys?: string[];
   /** Incantesimi e miracoli: la meccanica è obbligatoria (niente «Togli la meccanica»). */
   required?: boolean;
+  /** Particolarità di un'abilità (variante, specializzazione): si scrive solo ciò che **si aggiunge** alla base,
+   *  cioè effetti ed etichette. Niente modelli e niente campi della base (tipo, momento, azione, durata, tiro). */
+  aggiunta?: boolean;
 }
 
 const FORMULA_OPS: MechOp[] = ["danno", "cura", "danno_e_cura", "scudo", "risorsa"];
@@ -503,7 +506,7 @@ function Gallery({ templates, onPick, onClose }: { templates: MechTemplate[]; on
 }
 
 /* ---------------- Editor ---------------- */
-export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTemplateCosts, text, errors, statKeys, required }: MechEditorProps) {
+export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTemplateCosts, text, errors, statKeys, required, aggiunta }: MechEditorProps) {
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const [gallery, setGallery] = useState(false);
   const m = value;
@@ -542,21 +545,22 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
         {Array.from(new Set(statOpts)).map((s) => <option key={s} value={s}>{vocab.status.modifiers[s] ?? s}</option>)}
       </datalist>
 
-      {!m && required && <p className="small muted mc-intro">Descrive che cosa fa davvero: quando scatta, su chi, cosa fa, quanto e a quali
+      {!aggiunta && !m && required && <p className="small muted mc-intro">Descrive che cosa fa davvero: quando scatta, su chi, cosa fa, quanto e a quali
         condizioni. È ciò che il motore del combattimento applica; costo Mana e ricarica li aggiungono i passi successivi.</p>}
-      {!m && !required && <p className="small muted mc-intro">Facoltativa: descrive l'abilità in effetti che il motore del combattimento sa applicare
+      {!aggiunta && !m && !required && <p className="small muted mc-intro">Facoltativa: descrive l'abilità in effetti che il motore del combattimento sa applicare
         (quando scatta, su chi, cosa fa, quanto, a quali condizioni). Senza meccanica l'abilità resta solo testo.</p>}
-      <div className="mc-bar">
+      {!aggiunta && <div className="mc-bar">
         <button type="button" className="btn" aria-expanded={gallery} onClick={() => setGallery(!gallery)}>Parti da un modello</button>
         <button type="button" className="btn" onClick={scratch}>{m ? "Ricomincia da zero" : "Da zero"}</button>
         {m && !required && <button type="button" className="btn ghost" onClick={() => {
           if (window.confirm("Togliere la meccanica? L'abilità resta solo testo.")) onChange(null);
         }}>Togli la meccanica</button>}
-      </div>
-      {gallery && <Gallery templates={vocab.templates} onPick={pick} onClose={() => setGallery(false)} />}
+      </div>}
+      {!aggiunta && gallery && <Gallery templates={vocab.templates} onPick={pick} onClose={() => setGallery(false)} />}
 
       {m && <>
         <div className="mc-head">
+          {!aggiunta && <>
           {lockKind
             ? (kindHint !== "miracolo" && kindHint !== "passiva") &&
               <Check label="Passiva (sempre attiva, non si lancia)" checked={m.tipo === "passiva"}
@@ -581,6 +585,7 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
           </>}
           <Check label="Tiro per colpire" checked={m.tiro_colpire ?? true} title="Senza tiro l'effetto colpisce sempre (come il Dardo Magico)"
             onChange={(v) => edit((n) => { n.tiro_colpire = v; })} />
+          </>}
           <Tags value={m.etichette ?? []} onChange={(v) => edit((n) => { if (v.length) n.etichette = v; else delete n.etichette; })} />
         </div>
 

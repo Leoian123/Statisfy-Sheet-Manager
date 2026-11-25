@@ -1,0 +1,44 @@
+/* Le abilità di un personaggio (components/AbilitaPersonaggio.tsx): albero a righe compatte, il dettaglio sta nel
+   tooltip e nella riga aperta. Nessuno scroll orizzontale: ogni parte può restringersi, i testi lunghi si troncano con
+   i puntini e l'elenco scorre in verticale dentro il suo pannello. */
+.pa { gap: 8px; min-width: 0; }
+.pa-righe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; --scroll-max: min(56vh, 480px); }
+.pa-nodo { border-bottom: 1px solid var(--line); min-width: 0; }
+.pa-nodo.on { background: var(--panel-2); }
+.pa-riga {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; text-align: left; cursor: pointer;
+  padding: 4px 6px 4px calc(6px + var(--pa-liv, 0) * 14px);
+  background: transparent; border: 0; color: inherit; font: inherit;
+}
+.pa-riga:hover, .pa-riga:focus-visible { background: var(--panel-2); outline: none; }
+.pa-ramo { flex: none; color: var(--muted); font-family: var(--font-mono); }
+.pa-nome { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pa-nome.archiviata { opacity: 0.6; font-style: italic; }
+.pa-sotto { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-chip { flex: none; }
+.pa-grado { flex: none; white-space: nowrap; color: var(--muted); }
+
+.pa-dett { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px 8px 8px calc(8px + var(--pa-liv, 0) * 14px); }
+.pa-dett p { margin: 0; overflow-wrap: anywhere; }
+.pa-dett .label { margin-right: 6px; }
+.pa-part { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pa-part li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pa-part-t { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-part .btn.icon { min-width: 26px; padding: 2px 5px; flex: none; }
+.pa-azioni { gap: 6px; flex-wrap: wrap; }
+.pa-togli { color: var(--bad); }
+
+.pa-form { display: grid; gap: 8px; align-items: end; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); min-width: 0; }
+.pa-form .row { grid-column: 1 / -1; flex-wrap: wrap; }
+
+.pa-dai { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel-2); }
+.pa-scelte { --scroll-max: 240px; }
+.pa-scelte .ab-riga:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Le abilità scritte sulla scheda prima del catalogo: restano leggibili, segnate come vecchie (D59) */
+.pa-vecchie { margin: 0 0 8px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--muted); }
+
+@media (max-width: 560px) {
+  .pa-sotto, .pa-tipo { display: none; }
+  .pa-nome { flex: 1 1 0; }
+}

@@ -133,6 +133,11 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t), st)
 
 
+def tipo_mech(tipo_abilita: str) -> str:
+    """Il tipo scritto dentro la meccanica (app/mech.KINDS) di un'abilità di quel tipo, quando non è indicato."""
+    return _MECH_TIPI[tipo_abilita][0]
+
+
 def mech_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
     """La meccanica del catalogo con i nomi al posto dei riferimenti, per mostrarla e per l'editor delle meccaniche
     (che lavora con i nomi). `tab` = `status.per_scontro`. Un riferimento che non si trova resta com'è."""
@@ -240,8 +245,9 @@ def _radice(per_id: Mapping[int, Abilita], a: Abilita) -> Abilita:
     return a
 
 
-def definizioni(db: Session, *, tab: Mapping | None = None) -> list[dict]:
-    """Tutte le abilità del catalogo come dict, in ordine alfabetico, archiviate comprese:
+def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] | None = None) -> list[dict]:
+    """Tutte le abilità del catalogo come dict (con `solo`: soltanto quelle con quegli id), in ordine alfabetico,
+    archiviate comprese:
     {id, nome, tipo, descrizione, stato, archiviata, x_ciclo (None = 10), alias[],
      dio_id, dio (nome), potenza_a, potenza_b,
      mech (com'è salvata: riferimenti), mech_nomi (con i nomi, per mostrarla e modificarla), mech_testo, mech_versione,
@@ -261,7 +267,10 @@ def definizioni(db: Session, *, tab: Mapping | None = None) -> list[dict]:
         if a.deriva_da_id is not None:
             rami[a.deriva_da_id] = rami.get(a.deriva_da_id, 0) + 1
     out = []
+    voluti = None if solo is None else set(solo)
     for a in tutte:
+        if voluti is not None and a.voce_id not in voluti:
+            continue
         dio = divinita.get(a.dio_id) if a.dio_id is not None else None
         tipi = [TD.rif_voce(r.sfera_id) for r in a.sfere]
         if dio and dio.get("domain_id") is not None:
@@ -301,6 +310,11 @@ def nomi_presi(db: Session) -> dict[str, list[str]]:
                                    .where(Voce.tipo == "abilita")):
         out.setdefault(sottotipo, []).append(n)
     return out
+
+
+def per_id(db: Session, abilita_id) -> Abilita | None:
+    """L'abilità con quell'id (archiviata compresa); None se l'id manca o non è di un'abilità."""
+    return db.get(Abilita, abilita_id) if isinstance(abilita_id, int) and not isinstance(abilita_id, bool) else None
 
 
 def per_nome(db: Session, tipo: str, nome) -> Abilita | None:
@@ -470,8 +484,16 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         a.potenza_b = _numero(potenza_b, "Potenza per punto di Fede")
     if sfera_id is not _MANCA:
         a.sfera_id = _id(sfera_id, "Sfera")
-    if deriva_da_id is not _MANCA:
-        a.deriva_da_id = _id(deriva_da_id, "Skill da cui deriva")
+    if deriva_da_id is not _MANCA and _id(deriva_da_id, "Skill da cui deriva") != a.deriva_da_id:
+        # l'albero di chi la conosce è costruito su questa derivazione (passo 7b): se qualcuno la conosce non si sposta
+        from . import pg_abilita  # import locale: pg_abilita dipende da questo modulo
+        n = pg_abilita.quanti_conoscono(db, a.voce_id)
+        if n:
+            raise AbilitaNonValida(
+                f"«{a.voce.nome}» è già conosciuta da {n} personagg{'io' if n == 1 else 'i'}: la skill da cui deriva non "
+                "si cambia più, perché sposterebbe un ramo del loro albero. Crea un ramo nuovo, oppure toglila prima a "
+                "chi la conosce.")
+        a.deriva_da_id = deriva_da_id
     if categoria_id is not _MANCA:
         a.categoria_id = _id(categoria_id, "Categoria")
     sfere_ids = _lista_sfere(sfere) if sfere is not _MANCA else None

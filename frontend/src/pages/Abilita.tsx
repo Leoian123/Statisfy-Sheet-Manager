@@ -97,7 +97,7 @@ export function Abilita() {
           : (
             <Win title="Scheda dell'abilità">
               <p className="small muted">Scegli un'abilità dall'elenco, oppure creane una nuova. Skill, incantesimi e miracoli creati nella Forgia arrivano qui da soli.</p>
-              <p className="hint">Dare un'abilità del catalogo a un personaggio arriverà con il prossimo passo: per ora si assegna dalla Forgia, come prima.</p>
+              <p className="hint">Per dare un'abilità a un personaggio apri la sua scheda, tab «Abilità» (per un PNG: Mondo → PNG). Un ramo è una skill che «deriva da» un'altra: creala qui, poi aprila sulla scheda di chi conosce la skill madre.</p>
             </Win>
           )}
         <Categorie cat={cat} busy={busy} fai={fai} errore={scelta == null ? error : null} />

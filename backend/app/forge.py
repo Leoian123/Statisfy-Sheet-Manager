@@ -4,7 +4,9 @@ Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e qu
   check(d, ctx)   -> un messaggio per passo ("" = passo valido)
   compute(d, ctx) -> valori calcolati per l'anteprima (numeri, formule, requisiti)
   build(d, ctx)   -> voce della libreria {name, summary, ...}
-  apply(e, pg)    -> modifica il PG assegnato (dict con stats/skills/active_skills/titles) e ritorna i messaggi
+  apply(e, pg)    -> modifica il PG assegnato (dict con stats/titles/inventory) e ritorna i messaggi. Solo titoli e
+                     oggetti: una skill, un incantesimo o un miracolo si assegnano dando al PG la definizione del
+                     catalogo (app/pg_abilita.py, passo 7b), non scrivendo una copia sulla scheda
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
   {"chars": [{id, name, level, classe, exp_pct, stats, skills, active_skills, titles, reputation, ri, derived}],
    "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]}}
@@ -257,10 +259,8 @@ def skill_check(d: dict, ctx: dict) -> list[str]:
     c = char_by_id(ctx, d.get("charId"))
     if d.get("charId") not in (None, "") and c is None:
         s4 = "personaggio non trovato."
-    elif c:
-        lst_ = c["active_skills"] if att else c["skills"]
-        if any(txt(x.get("name")).lower() == name.lower() for x in lst_):
-            s4 = f"{c['name']} ha già una skill chiamata «{name}»."
+    # una skill nuova è una definizione nuova del catalogo: il PG non può conoscerla già. Le skill con lo stesso nome
+    # scritte sulla scheda prima del catalogo non contano più (D59)
     return [s0, s1, s2, s3, s4]
 
 
@@ -301,17 +301,6 @@ def skill_build(d: dict, ctx: dict) -> dict:
         "summary": f"{d.get('type')} · {'attiva, ' + R.fmt_n(as_num(d.get('cost')) or 0) + ' ' + str(d.get('res')) + ', cd ' + R.fmt_n(as_num(d.get('cd')) or 0) if att else 'passiva'}"
                    f" · Grado I: {g1}" + (f" · assegnata a {c['name']}" if c else ""),
     }
-
-
-def skill_apply(e: dict, pg: dict) -> list[str]:
-    if e["mode"] == "attiva":
-        pg["active_skills"].append({"name": e["name"], "effect": e["effect"], "lvl": 1, "pct": 0,
-                                    "cost": f"{e['cost']} {e['res']}", "cd": e["cd"], "kind": "Skill",
-                                    **({"mech": e["mech"]} if e.get("mech") else {})})
-        return [f"{pg['name']}: nuova skill attiva «{e['name']}», Grado I · 0%."]
-    pg["skills"].append({"name": e["name"], "lvl": 1, "pct": 0, "type": e["type"],
-                         **({"mech": e["mech"]} if e.get("mech") else {})})
-    return [f"{pg['name']}: nuova skill «{e['name']}», Grado I · 0%."]
 
 
 # ======================================================================
@@ -851,14 +840,6 @@ def _spell_mech(d: dict, ctx: dict) -> dict | None:
     return mech_final(d, "incantesimo", as_int(V["cost"], 1, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [x["s"] for x in _spheres(d)])
 
 
-def spell_apply(e: dict, pg: dict) -> list[str]:
-    pg["active_skills"].append({"name": e["name"], "effect": e["effect"], "lvl": 1, "pct": 1, "cost": f"{e['cost']} MP",
-                                "cd": e["cd"], "kind": "Incantesimo", "spheres": [x["sphere"] for x in e["spheres"]],
-                                "efficacia": e.get("efficacy"),
-                                **({"mech": e["mech"]} if e.get("mech") else {})})
-    return [f"Aggiunto al grimorio di {pg['name']}: Grado I · 1%."]
-
-
 # ======================================================================
 # 8. MIRACOLO
 # ======================================================================
@@ -961,14 +942,6 @@ def _miracle_mech(d: dict, ctx: dict) -> dict | None:
     """Meccanica del miracolo con il costo Mana e la ricarica del wizard, il dio come etichetta."""
     V = _miracle_vals(d, ctx)
     return mech_final(d, "miracolo", as_int(V["cost"], 1, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [V["god"]["name"]] if V["god"] else [])
-
-
-def miracle_apply(e: dict, pg: dict) -> list[str]:
-    pg["active_skills"].append({"name": e["name"], "effect": e["effect"], "lvl": 1, "pct": 1, "cost": f"{e['cost']} MP",
-                                "cd": e["cd"], "kind": "Miracolo", "god": e["god"], "efficacia": e.get("level"),
-                                "favor": e.get("favor"),
-                                **({"mech": e["mech"]} if e.get("mech") else {})})
-    return [f"Assegnato a {pg['name']}: Grado I · 1%."]
 
 
 # ======================================================================
@@ -1089,12 +1062,16 @@ def item_apply(e: dict, pg: dict) -> list[str]:
 ASSIGNABLE = ["titles", "items", "skills", "spells", "miracles"]
 
 
-def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None) -> dict:
+def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None, conosce: bool = False) -> dict:
     """Esito dell'assegnazione di una voce della libreria al PG `c` (dict di contesto):
     {error, issues (servono force), lines/replaces (titoli), unmet (oggetti), text}. `dei` = gli dei del catalogo
-    (definizioni di app/dei.py): la voce di un miracolo tiene il nome del suo dio."""
+    (definizioni di app/dei.py): la voce di un miracolo tiene il nome del suo dio. `conosce` = il PG conosce già la
+    definizione del catalogo di questa skill, incantesimo o miracolo (lo dice chi chiama, per id: passo 7b)."""
     out: dict = {"error": "", "issues": [], "lines": [], "replaces": None, "unmet": []}
     name = txt(e.get("name"))
+    if conosce and kind in CATALOGO_TIPO:
+        out["error"] = f"{c['name']} conosce già «{name}»."
+        return out
     if kind == "titles":
         if any(txt(t.get("name")).lower() == name.lower() for t in c["titles"]):
             out["error"] = f"{c['name']} ha già il titolo «{name}»."
@@ -1103,26 +1080,19 @@ def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None) -
             out["error"] = f"{c['name']} ha «{'», «'.join(bad)}», incompatibile con questo titolo."
         out.update(title_delta(dct(e.get("bonus")), e.get("prev"), c))
     elif kind == "skills":
-        lst_ = c["active_skills"] if e.get("mode") == "attiva" else c["skills"]
-        if any(txt(x.get("name")).lower() == name.lower() for x in lst_):
-            out["error"] = f"{c['name']} ha già una skill chiamata «{name}»."
+        pass  # nessun altro controllo: conta solo se la conosce già
     elif kind == "spells":
-        if any(txt(x.get("name")).lower() == name.lower() for x in c["active_skills"]):
-            out["error"] = f"{c['name']} ha già «{name}» tra le skill attive."
-        elif e.get("origin") == "improvvisato":
+        if e.get("origin") == "improvvisato":
             out["error"] = "Un incantesimo improvvisato non diventa una skill."
         else:
             sph = [{"s": x.get("sphere")} for x in lst(e.get("spheres"))]
             reqs = R.sphere_reqs(sph, int(R.num(e.get("castLevel"))), bool(e.get("combo")), c["skills"])
             out["issues"] = [f"{c['name']} non possiede {r['s']} Grado {R.ROMAN[r['need']]}" for r in reqs if r["status"] == "missing"]
     elif kind == "miracles":
-        if any(txt(x.get("name")).lower() == name.lower() for x in c["active_skills"]):
-            out["error"] = f"{c['name']} ha già «{name}» tra le skill attive."
-        else:
-            god = R.god_of(dei, name=e.get("god"))
-            d = {"god": god["key"] if god else "", "level": e.get("level"), "fede": e.get("fede"), "favor": e.get("favor"),
-                 "cost": e.get("cost"), "cd": e.get("cd"), "nature": e.get("nature"), "charId": c["id"]}
-            out["issues"] = _miracle_state(d, {"chars": [c], "dei": dei})["issues"]
+        god = R.god_of(dei, name=e.get("god"))
+        d = {"god": god["key"] if god else "", "level": e.get("level"), "fede": e.get("fede"), "favor": e.get("favor"),
+             "cost": e.get("cost"), "cd": e.get("cd"), "nature": e.get("nature"), "charId": c["id"]}
+        out["issues"] = _miracle_state(d, {"chars": [c], "dei": dei})["issues"]
     elif kind == "items":
         out["unmet"] = R.unmet_requirements(c["ri"], dct(e.get("item")))
     else:
@@ -1139,7 +1109,7 @@ _MI = with_mech(miracle_check, miracle_compute, at=2, required=True, final=_mira
 
 WIZARDS: dict[str, dict[str, Any]] = {
     "skills": {"steps": ["Identità", "Effetto", "Gradi", "Ottenimento", "Meccanica", "Assegna"],
-               "check": _SK[0], "compute": _SK[1], "build": skill_build, "apply": skill_apply},
+               "check": _SK[0], "compute": _SK[1], "build": skill_build, "apply": None},
     "classes": {"steps": ["Identità", "Sblocco", "Abilità iniziale", "Equipaggiamento e talenti"], "check": class_check,
                 "compute": class_compute, "build": class_build, "apply": None},
     "races": {"steps": ["Identità", "Talenti razziali", "Statistiche", "Lingue e rapporti"], "check": race_check,
@@ -1151,9 +1121,9 @@ WIZARDS: dict[str, dict[str, Any]] = {
     "encounters": {"steps": ["Scena", "Gruppo", "Creature", "Bottino e ganci"], "check": encounter_check,
                    "compute": encounter_compute, "build": encounter_build, "apply": None},
     "spells": {"steps": ["Concetto", "Meccanica", "Sfere", "Potenza", "Costo e rischi", "Anteprima"],
-               "check": _SP[0], "compute": _SP[1], "build": spell_build, "apply": spell_apply},
+               "check": _SP[0], "compute": _SP[1], "build": spell_build, "apply": None},
     "miracles": {"steps": ["Divinità", "Natura", "Meccanica", "Requisiti e costo", "Voti e tabù", "Anteprima"],
-                 "check": _MI[0], "compute": _MI[1], "build": miracle_build, "apply": miracle_apply},
+                 "check": _MI[0], "compute": _MI[1], "build": miracle_build, "apply": None},
     "items": {"steps": ["Identità", "Effetti", "Requisiti e peso", "Assegna"], "check": item_check,
               "compute": item_compute, "build": item_build, "apply": item_apply},
 }

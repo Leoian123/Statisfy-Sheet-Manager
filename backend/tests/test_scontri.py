@@ -154,8 +154,8 @@ def test_forge_spell_with_mech_reaches_sheet(client, master):
     assert pv["first_bad"] == 1 and "formula" in pv["steps"][1]
     r = client.post("/api/forge/entries", json={"kind": "spells", "draft": spell}, headers=master)
     assert r.status_code == 201, r.text
-    sk = next(x for x in client.get("/api/characters/1", headers=master).json()["active_skills"]
-              if x["name"] == "Dardo di prova")
+    sk = next(x for x in client.get("/api/characters/1", headers=master).json()["abilita"]  # passo 7b: dal catalogo
+              if x["nome"] == "Dardo di prova")
     assert sk["mech"]["costi"][0]["risorsa"] == "MP" and "Vis" in sk["mech"]["etichette"]
     meta = client.get("/api/forge/meta", headers=master).json()
     assert len(meta["mech"]["templates"]) == 74 and "Gelo" in meta["mech"]["status"]["status"]

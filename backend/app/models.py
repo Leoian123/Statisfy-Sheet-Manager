@@ -816,6 +816,80 @@ class IncantesimoSfera(Base):
     grado_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+# ---------- Abilità: l'istanza del personaggio e le sue particolarità (passo 7b, SCHEMA.md §4.3 e §4.4; D1, D2, D32) ----------
+
+_TIPI_PARTICOLARITA = ("variante", "specializzazione")
+
+
+class PgAbilita(Base):
+    """L'istanza: «questo personaggio conosce quella definizione» (D1). Contiene solo i dati suoi: grado, percentuale,
+    cicli chiusi, usi. **Non ha né nome né meccanica**: l'abilità effettiva si calcola in lettura (base più
+    particolarità, app/pg_abilita.py) e non si salva mai come copia. Il portatore è un PG o un PNG: esattamente uno.
+    `parent_id` è l'albero delle evoluzioni del personaggio (D2): l'istanza di un ramo («Spada: Iaido») sta sotto
+    quella della skill da cui la sua definizione deriva. Le due foreign key composte `(parent_id, pg_id)` e
+    `(parent_id, npc_id)` fanno garantire al database che il ramo e la madre siano dello stesso portatore; che la
+    definizione del ramo derivi da quella della madre lo garantisce il servizio (con un test).
+    `id` è ciò che useranno cooldown, usi, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive."""
+    __tablename__ = "pg_abilita"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "abilita_id"),
+        UniqueConstraint("npc_id", "abilita_id"),
+        UniqueConstraint("id", "pg_id"),
+        UniqueConstraint("id", "npc_id"),
+        ForeignKeyConstraint(["parent_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
+                             name="fk_pg_abilita_parent_id_pg_id_pg_abilita"),
+        ForeignKeyConstraint(["parent_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
+                             name="fk_pg_abilita_parent_id_npc_id_pg_abilita"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint("parent_id IS NULL OR parent_id <> id", name="parent"),
+        CheckConstraint("grado >= 1", name="grado"),
+        CheckConstraint("pct >= 0 AND pct <= 100", name="pct"),
+        CheckConstraint("cicli_chiusi >= 0", name="cicli_chiusi"),
+        CheckConstraint("usi >= 0", name="usi"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
+    grado: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    pct: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    cicli_chiusi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    usi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class Particolarita(Base):
+    """Ciò che un personaggio ha di suo su un'abilità che conosce (D1, D32): appartiene all'istanza, non al catalogo.
+    `variante` = cambia come il personaggio usa la sua versione dell'abilità; `specializzazione` = il bonus sempre
+    attivo assegnato alla chiusura di un ciclo (la «passiva» di D2). `mech` **aggiunge** alla base e basta: contiene
+    solo effetti, interazioni, rider ed etichette in più, mai un campo che riscriverebbe la base (lo rifiuta il
+    validatore di app/pg_abilita.py). Al suo interno tipi di danno e status sono riferimenti, come nel catalogo (D41).
+    `grado_nascita` e `ciclo`: il grado e il ciclo in cui è nata. `contesto_dio`: solo per i miracoli, un testo che il
+    Master può considerare, senza logica (D2). `ticket_id`: la richiesta approvata da cui è nata (D13, passo 7d).
+    `concessa_da` è sempre un account: chi ha concesso una particolarità non si elimina, si disattiva.
+    Solo app/pg_abilita.py la scrive."""
+    __tablename__ = "particolarita"
+    __table_args__ = (
+        CheckConstraint(_in("tipo", _TIPI_PARTICOLARITA), name="tipo"),
+        CheckConstraint("mech_versione >= 1", name="mech_versione"),
+        CheckConstraint("grado_nascita >= 1", name="grado_nascita"),
+        CheckConstraint("ciclo >= 1", name="ciclo"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(20))
+    mech: Mapped[dict] = mapped_column(JSON, nullable=False)
+    mech_versione: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    concessa_da: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    grado_nascita: Mapped[int] = mapped_column(Integer, nullable=False)
+    ciclo: Mapped[int] = mapped_column(Integer, nullable=False)
+    contesto_dio: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
+
+
 @event.listens_for(Session, "before_flush")
 def _list_ids(session: Session, _ctx, _instances) -> None:
     """Punto unico: prima di ogni salvataggio, ogni elemento delle liste di una scheda ha un id stabile

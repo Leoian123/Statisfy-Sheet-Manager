@@ -1,0 +1,59 @@
+// Le abilità dei personaggi (/api/abilita/portatori, /istanze, /particolarita; solo Master). L'istanza dice «questo
+// personaggio conosce quella definizione del catalogo»: indica la definizione per id e non ne copia né il nome né la
+// meccanica. Ciò che arriva qui è l'abilità effettiva, calcolata dal server a ogni lettura: la definizione più le
+// particolarità dell'istanza. Le abilità di un PG arrivano anche con la sua scheda (`Character.abilita`).
+import { request } from "./client";
+import type { TipoAbilita } from "./abilita";
+import type { Mech, MechEffect } from "./mech";
+
+/** Ciò che una particolarità aggiunge alla meccanica di base: nient'altro è ammesso (lo rifiuta il server). */
+export interface Aggiunta {
+  v?: 1; effetti?: MechEffect[]; interazioni?: NonNullable<Mech["interazioni"]>; rider?: NonNullable<Mech["rider"]>; etichette?: string[];
+}
+export interface Particolarita {
+  id: number; tipo: "variante" | "specializzazione";
+  /** Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare modificata. */
+  mech: Aggiunta; mech_nomi: Aggiunta; mech_testo: string; mech_versione: number;
+  grado_nascita: number; ciclo: number; concessa_da: number; concessa_da_nome: string | null;
+  contesto_dio: string | null; ticket_id: number | null;
+}
+/** Un nodo dell'albero delle abilità di un personaggio. L'elenco arriva già ordinato: ogni radice seguita dai rami. */
+export interface AbilitaConosciuta {
+  /** id dell'istanza */
+  id: number; abilita_id: number; parent_id: number | null; profondita: number;
+  nome: string; tipo: TipoAbilita; descrizione: string; archiviata: boolean;
+  categoria_id: number | null; categoria: string | null; sfere: string[]; dio: string | null; sfera: string | null;
+  deriva_da_id: number | null;
+  /** il grado che chiude il ciclo di questa abilità */
+  x: number; grado: number; pct: number; cicli_chiusi: number; usi: number; acquisita_at: string;
+  /** base più varianti */
+  mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
+  varianti: Particolarita[]; specializzazioni: Particolarita[];
+}
+export type TipoPortatore = "pg" | "npc";
+export interface Conosciute {
+  portatore: { nome: string; pg_id?: number; npc_id?: number };
+  abilita: AbilitaConosciuta[];
+  /** l'istanza o la particolarità appena creata o modificata */
+  id?: number;
+  /** informazioni per il Master dopo aver dato un'abilità (non blocchi) */
+  avvisi?: string[];
+  tolte?: number[];
+}
+
+export const pgAbilitaApi = {
+  di: (tipo: TipoPortatore, id: number) => request<Conosciute>("GET", `/abilita/portatori/${tipo}/${id}`),
+  /** Dà un'abilità del catalogo. Se nel catalogo deriva da una skill che il personaggio conosce, apre il ramo. */
+  dai: (tipo: TipoPortatore, id: number, body: { abilita_id: number; grado?: number; pct?: number }) =>
+    request<Conosciute>("POST", `/abilita/portatori/${tipo}/${id}`, body),
+  imposta: (istanza: number, body: { grado?: number; pct?: number; cicli_chiusi?: number }) =>
+    request<Conosciute>("PATCH", `/abilita/istanze/${istanza}`, body),
+  rimuovi: (istanza: number, rami = false) => request<Conosciute>("DELETE", `/abilita/istanze/${istanza}${rami ? "?rami=true" : ""}`),
+  variante: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null }) =>
+    request<Conosciute>("POST", `/abilita/istanze/${istanza}/varianti`, body),
+  specializza: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null }) =>
+    request<Conosciute>("POST", `/abilita/istanze/${istanza}/specializzazioni`, body),
+  modificaParticolarita: (id: number, body: { mech?: Aggiunta; contesto_dio?: string | null }) =>
+    request<Conosciute>("PATCH", `/abilita/particolarita/${id}`, body),
+  rimuoviParticolarita: (id: number) => request<Conosciute>("DELETE", `/abilita/particolarita/${id}`),
+};

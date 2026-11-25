@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno
+from .. import abilita, dei, forge, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc, User
@@ -183,8 +183,8 @@ def create_entry(data: DraftIn, user: User = Depends(current_user), db: Session 
     """Salva la bozza nella libreria; se il wizard assegna a un PG (skill, titolo, incantesimo, miracolo) lo modifica.
     Una skill, un incantesimo o un miracolo diventano anche una **definizione del catalogo delle abilità** (passo 7a,
     app/abilita.py): la voce della libreria ne porta l'id in `abilita_id`. Un nome già nel catalogo per quel tipo
-    ferma il wizard al passo del nome (D34). L'assegnazione al PG resta quella di prima (una copia sulla scheda)
-    finché le abilità del personaggio non passano al catalogo (passo 7b)."""
+    ferma il wizard al passo del nome (D34). Assegnarla a un PG vuol dire dargli quella definizione (passo 7b,
+    app/pg_abilita.py): nasce la sua istanza al Grado I, e sulla scheda non si scrive più nessuna copia."""
     return salva_voce(db, data, user)
 
 
@@ -209,13 +209,12 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
             except abilita.AbilitaNonValida as ex:
                 raise HTTPException(422, f"Catalogo delle abilità: {ex}") from None
             messages.append(f"«{entry['name']}» è nel catalogo delle abilità (Mondo → Abilità).")
-    apply = forge.apply_fn(data.kind)
     target = entry.get("assignedTo")
-    if apply and target:
+    if target and (data.kind in abilita.TIPO_FORGIA or forge.apply_fn(data.kind)):
         c = db.get(Character, target)
         if c is None:
             raise HTTPException(404, "Personaggio non trovato.")
-        messages += _apply_to(db, c, entry, apply)
+        messages += _assegna(db, c, data.kind, entry, user)
         e.assigned_to = c.id
         entry["assignments"] = [{"char_id": c.id, "name": c.name, "at": _now(), "session": session}]
     if data.kind == "npcs":
@@ -268,7 +267,43 @@ def drop_roll(data: DropRollIn):
     return rules.roll_drop(data.profile, _rng(data.seed))
 
 
-PG_FIELDS = ("stats", "skills", "active_skills", "titles", "inventory")
+PG_FIELDS = ("stats", "titles", "inventory")
+_PCT_INIZIALE = {"skills": 0, "spells": 1, "miracles": 1}  # come prima: un incantesimo o un miracolo nasce all'1%
+
+
+def _definizione_di(db: Session, kind: str, entry: dict, user: User | None = None):
+    """La definizione del catalogo di una skill, di un incantesimo o di un miracolo della libreria: quella che la voce
+    indica per id (`abilita_id`). Una voce salvata prima che esistesse il catalogo non ne ha una: vale quella dello
+    stesso tipo con lo stesso nome, e se non c'è nasce adesso dalla voce (solo con `user`, cioè quando si assegna;
+    senza, torna None). È il solo punto in cui il nome di una voce della libreria diventa un id."""
+    a = abilita.per_id(db, entry.get("abilita_id"))
+    if a is None:
+        a = abilita.per_nome(db, abilita.TIPO_FORGIA[kind], entry.get("name"))
+    if a is None and user is not None:
+        try:
+            a = abilita.da_forgia(db, kind, entry, creata_da=user.id)
+        except abilita.AbilitaNonValida as ex:
+            raise HTTPException(422, f"Catalogo delle abilità: {ex}") from None
+    return a
+
+
+def _assegna(db: Session, c: Character, kind: str, entry: dict, user: User) -> list[str]:
+    """Assegna una voce al PG. Skill, incantesimi e miracoli: il PG riceve la definizione del catalogo (nasce la sua
+    istanza, passo 7b) e sulla scheda non si scrive nessuna copia. Titoli e oggetti: come prima."""
+    if kind not in abilita.TIPO_FORGIA:
+        return _apply_to(db, c, entry, forge.apply_fn(kind))
+    a = _definizione_di(db, kind, entry, user)
+    entry["abilita_id"] = a.voce_id
+    pct = _PCT_INIZIALE[kind]
+    try:
+        pg_abilita.dai(db, c, a.voce_id, pct=pct)
+    except pg_abilita.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    if kind == "spells":
+        return [f"Aggiunto al grimorio di {c.name}: Grado I · {pct}%."]
+    if kind == "miracles":
+        return [f"Assegnato a {c.name}: Grado I · {pct}%."]
+    return [f"{c.name}: nuova skill{' attiva' if entry.get('mode') == 'attiva' else ''} «{a.voce.nome}», Grado I · {pct}%."]
 
 
 def _apply_to(db: Session, c: Character, entry: dict, apply) -> list[str]:
@@ -312,24 +347,36 @@ def assign_preview(entry_id: int, char_id: int, db: Session = Depends(get_db)):
     e = _entry(db, entry_id)
     if e.kind not in forge.ASSIGNABLE:
         raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
-    return forge.assign_preview(e.kind, e.data or {}, _char_ctx(_char(db, char_id)), dei.definizioni(db))
+    return _anteprima(db, e, _char(db, char_id))
+
+
+def _anteprima(db: Session, e: ForgeEntry, c: Character) -> dict:
+    """L'esito dell'assegnazione. Per skill, incantesimi e miracoli conta se il PG conosce già la definizione del
+    catalogo (per id): le abilità con lo stesso nome scritte sulla scheda prima del catalogo non contano (D59)."""
+    conosce = False
+    if e.kind in abilita.TIPO_FORGIA:
+        a = _definizione_di(db, e.kind, e.data or {})
+        conosce = a is not None and pg_abilita.conosce(db, c, a.voce_id) is not None
+    return forge.assign_preview(e.kind, e.data or {}, _char_ctx(c), dei.definizioni(db), conosce=conosce)
 
 
 @router.post("/entries/{entry_id}/assign")
-def assign_entry(entry_id: int, data: AssignIn, db: Session = Depends(get_db)):
+def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Assegna a un PG una voce già salvata (titolo, oggetto, skill, incantesimo, miracolo) con le regole del wizard:
-    i bonus dei titoli vanno nella colonna «Titoli» e l'evoluzione sostituisce il precedente; l'oggetto va nella borsa."""
+    i bonus dei titoli vanno nella colonna «Titoli» e l'evoluzione sostituisce il precedente; l'oggetto va nella borsa.
+    Una skill, un incantesimo o un miracolo: il PG riceve la definizione del catalogo al Grado I (passo 7b); una voce
+    salvata prima che esistesse il catalogo ci entra adesso."""
     e = _entry(db, entry_id)
     if e.kind not in forge.ASSIGNABLE:
         raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
     c = _char(db, data.char_id)
-    pv = forge.assign_preview(e.kind, e.data or {}, _char_ctx(c), dei.definizioni(db))
+    pv = _anteprima(db, e, c)
     if pv["error"]:
         raise HTTPException(422, pv["error"])
     if pv["issues"] and not data.force:
         raise HTTPException(422, f"{pv['issues'][0]}: conferma per forzare l'assegnazione.")
     entry = copy.deepcopy(e.data or {})
-    messages = _apply_to(db, c, entry, forge.apply_fn(e.kind))
+    messages = _assegna(db, c, e.kind, entry, user)
     entry["assignments"] = [*(entry.get("assignments") or []),
                             {"char_id": c.id, "name": c.name, "at": _now(), "session": _session(db), "forced": bool(pv["issues"])}]
     if e.assigned_to is None:

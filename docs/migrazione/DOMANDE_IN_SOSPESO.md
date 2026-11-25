@@ -281,3 +281,39 @@ Riassunto del passo in [PASSO7A.md](PASSO7A.md).
   Tempestus, Venenum); oppure nessun miracolo di partenza, e li crei tu dall'editor o dalla Forgia.
 - Finché non rispondi resta così: il catalogo parte senza miracoli. Crearlo a mano da Mondo → Abilità richiede il
   nome, il dio e i due numeri.
+
+## Passo 7b — Le abilità dei personaggi
+
+Riassunto del passo in [PASSO7B.md](PASSO7B.md).
+
+### 1. Chiuso un ciclo, l'abilità riparte dal grado I?
+
+- **Adesso:** sì. Quando il Master assegna la specializzazione, i cicli chiusi crescono di uno e l'abilità torna al
+  grado I, 0%. È quello che fa oggi «Definisci evoluzione» sulle abilità vecchie.
+- **Perché lo chiedo:** D10 dice che un nodo è padroneggiato quando è al grado X, e che due nodi si combinano solo se
+  ciascuno è al grado X. Se chiudere il ciclo riporta al grado I, l'abilità smette di essere padroneggiata proprio
+  quando ha finito il ciclo. L'esempio di D10 («Aqua X con due specializzazioni a VI») fa pensare a una radice che
+  resta a X.
+- **Le alternative:**
+  1. riparte dal grado I, ed è padroneggiata solo mentre è di nuovo a X (come adesso);
+  2. riparte dal grado I, ma chi ha chiuso almeno un ciclo resta padroneggiato;
+  3. non riparte: resta al grado X e i cicli successivi si contano in un altro modo.
+- **Cosa cambia al tavolo:** con la 1 un personaggio combina due nodi solo nel momento in cui sono entrambi a X, prima
+  di assegnare la specializzazione. Con la 2 e la 3 chi ha finito un ciclo può sempre combinarli.
+- Finché non rispondi resta la 1. La padronanza non è ancora usata da nessuna parte: la leggerà il passo 7c.
+
+### 2. Aprire un ramo richiede che la skill madre abbia chiuso un ciclo?
+
+- **Adesso:** no. Il Master apre un ramo quando vuole. Se la skill madre ha più rami che cicli chiusi (contando
+  quello in corso, se è al grado X) il programma lo dice, e lo apre lo stesso. Aprire un ramo non cambia il grado
+  della madre: il ciclo lo chiude solo la specializzazione.
+- **Perché lo chiedo:** D2 dice che alla chiusura del ciclo il giocatore propone la skill successiva, e che per un
+  secondo ramo si ricomincia il ciclo della madre. Non dice se alla stessa chiusura nascono sia la specializzazione
+  sia il ramo, né se il Master può aprire un ramo fuori da quel momento.
+- **Le alternative:**
+  1. il Master apre un ramo quando vuole, con un avviso (come adesso);
+  2. un ramo si apre solo con la madre al grado X, e alla stessa chiusura nasce anche la specializzazione;
+  3. alla chiusura di un ciclo si sceglie: o la specializzazione o il ramo.
+- **Cosa cambia al tavolo:** con la 2 e la 3 il programma rifiuterebbe un ramo dato in anticipo. Con la 3 una skill
+  che evolve non riceve la passiva di quel ciclo.
+- Finché non rispondi resta la 1. Serve prima del passo 7d, dove l'evoluzione passa da una richiesta.

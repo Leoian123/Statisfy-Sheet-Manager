@@ -9,7 +9,8 @@ import { MechEditor, type MechKindHint } from "./MechEditor";
 import { mechSummary } from "./summary";
 
 let vocabP: Promise<{ vocab: MechVocabulary | null; stats: string[] }> | null = null;
-function loadVocab() {
+/** Il vocabolario delle meccaniche (da /forge/meta), caricato una volta sola e condiviso da chi apre un editor. */
+export function loadVocab() {
   vocabP ??= forgeApi.meta().then((m) => ({ vocab: m.mech ?? null, stats: m.stat_codes ?? [] }));
   vocabP.catch(() => { vocabP = null; });
   return vocabP;

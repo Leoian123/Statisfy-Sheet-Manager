@@ -13,6 +13,8 @@ import { useParams } from "react-router-dom";
 import { api, errorText } from "../api/client";
 import type { Character, CombatActionType, Roll, RollCall, RollMod, RollRequest } from "../api/types";
 import { useAppData } from "../auth/AppData";
+import { useAuth } from "../auth/AuthContext";
+import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
 import { CallPicker } from "../components/CallPicker";
 import { CombatPanel } from "../components/CombatPanel";
 import { DiceTray, useDiceSound, useFastRoll, type DiceTrayHandle, type ThrowOpts } from "../components/DiceTray";
@@ -69,6 +71,7 @@ export function PlanciaGiocatore() {
 function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }) {
   const toast = useToast();
   const { rules, refreshChars } = useAppData();
+  const { user } = useAuth();
   const phone = usePhone();
   const groups = useMemo(() => attachables(c), [c]);
   const saved = memo.get(c.id);
@@ -309,6 +312,11 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
             <CombatPanel c={c} busy={busy} amt={amt} setAmt={setAmt} apply={apply} onDied={refreshChars}
               open={open || phone} onToggle={phone ? undefined : toggleOpen} />
           </div>
+          <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
+            {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
+            <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} max="300px"
+              onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); }} />
+          </Win>
           <Win title="Allegati al tiro" className="pg-sec sec-allegati" right={list.length ? <span className="chip gold num">{signed(sum)}</span> : undefined}>
             {list.length ? (
               <ul className="tv-att scroll-y">
