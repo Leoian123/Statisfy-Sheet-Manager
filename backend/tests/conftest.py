@@ -66,6 +66,7 @@ def definizioni_seed() -> list[dict]:
         mx = formula(*s["max"], s.get("fonte") or "Regole")
         out.append({"id": ris[s["codice"]], "code": s["codice"].lower(), "codice": s["codice"], "name": s["nome"],
                     "colore": s["colore"], "di_sistema": s["di_sistema"], "note": s.get("descrizione"), "aspetto": "barra",
+                    "archiviata": False,
                     "segue": [t["stat_id"] for t in mx["termini"]] if s.get("segue_statistica") else [], "max": mx,
                     "regen": [{"id": 1000 + ris[s["codice"]] * 10 + i, "contesto_id": ctx[i], "ogni": ogni or 6,
                                "chiave": chiave, "etichetta": etichetta, "unita": unita, "formula": formula(*f)}

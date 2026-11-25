@@ -72,7 +72,7 @@ def sid(nome: str) -> int:
 
 
 FUOCO = M(EFF("danno", F("dadi", tipo="ignis", dadi="2d6")),
-          EFF("status_applica", F("fissa", min=5), status="veleno", turni=3, condizioni=[{"soggetto": "bersaglio", "test": "non_ha_status", "status": "Unto"}]))
+          EFF("status_applica", F("fissa", min=5), status="veleno", turni=3, condizioni=[{"soggetto": "bersaglio", "test": "non_ha_status", "status": "bagnato"}]))
 
 
 # ---------------------------------------------------------------- valori di partenza
@@ -156,7 +156,11 @@ def test_spell_mechanics_are_saved_by_reference(client, master):
     effs = a["mech"]["effetti"]
     assert effs[0]["formula"]["tipo"] == TD.rif_voce(ignis) and effs[1]["formula"]["tipo"] == "magico"
     assert effs[1]["azione"]["status"] == TD.rif_voce(veleno)
-    assert effs[1]["condizioni"][0]["status"] == "Unto"  # non è nel catalogo: resta un'etichetta (scelta tecnica 87)
+    assert effs[1]["condizioni"][0]["status"] == TD.rif_voce(sid("Bagnato"))
+    # uno status che non è nel catalogo è rifiutato: negli editor si sceglie, non si scrive (D4, scelta tecnica 300)
+    r = crea(client, master, 422, tipo="incantesimo", nome="Macchia d'olio",
+             mech=M(EFF("status_applica", status="Unto", turni=2)))
+    assert "«Unto» non è uno status del catalogo" in r["detail"]
     with SessionLocal() as db:
         assert db.get(Abilita, a["id"]).mech == a["mech"]
     # per mostrarla e modificarla tornano i nomi

@@ -68,9 +68,12 @@ def _tutti(db: Session) -> list[Dio]:
 
 
 def domini(db: Session) -> list[dict]:
-    """I domini divini del catalogo, nell'ordine del catalogo, archiviati compresi: [{id, nome, archiviata}]."""
-    return [{"id": d.voce_id, "nome": d.voce.nome, "archiviata": d.voce.stato == "archiviata"}
-            for d in db.scalars(select(Dominio).order_by(Dominio.voce_id))]
+    """I domini divini del catalogo, nell'ordine del catalogo, archiviati compresi: [{id, nome, alias, archiviata}].
+    Gli altri nomi servono a ritrovare il dominio da un nome di prima (un tipo di danno scritto in una meccanica)."""
+    tutti = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
+    alias = catalogo.alias_di(db, [d.voce_id for d in tutti])
+    return [{"id": d.voce_id, "nome": d.voce.nome, "alias": alias.get(d.voce_id, []),
+             "archiviata": d.voce.stato == "archiviata"} for d in tutti]
 
 
 def trova_o_crea_dominio(db: Session, nome: str, *, creata_da: int | None = None) -> Dominio:
@@ -93,12 +96,15 @@ def trova_o_crea_dominio(db: Session, nome: str, *, creata_da: int | None = None
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli dei del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ha un miracolo di un
     dio archiviato lo conserva). La forma è descritta in rules.py («Gli dei»). `domain` è il nome del dominio divino
-    (vuoto se non ne ha), `domain_id` il suo id."""
-    return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome,
+    (vuoto se non ne ha), `domain_id` il suo id; `alias` = gli altri nomi (anche quelli che aveva prima di essere
+    rinominato: `rules.god_of` lo ritrova anche da quelli)."""
+    tutti = _tutti(db)
+    alias = catalogo.alias_di(db, [g.voce_id for g in tutti])
+    return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome, "alias": alias.get(g.voce_id, []),
              "domain": g.dominio_rif.voce.nome if g.dominio_rif else "", "domain_id": g.dominio_id,
              "origin": bool(g.originario),
              "epithet": g.epiteto, "sphere": g.voce.descrizione or "", "tone": g.tono, "affine": list(g.affini or []),
-             "vows": list(g.voti or []), "archiviata": g.voce.stato == "archiviata"} for g in _tutti(db)]
+             "vows": list(g.voti or []), "archiviata": g.voce.stato == "archiviata"} for g in tutti]
 
 
 def pubblici(defs: list[dict]) -> list[dict]:
@@ -146,6 +152,154 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_id: 
     db.flush()
     db.refresh(g)
     return g
+
+
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Magia)
+
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise DioNonValido(str(e)) from None
+
+
+def _esiste(db: Session, dio_id) -> Dio:
+    g = db.get(Dio, dio_id) if isinstance(dio_id, int) and not isinstance(dio_id, bool) else None
+    if g is None:
+        raise DioNonValido("Dio non trovato.")
+    return g
+
+
+def _dominio(db: Session, dominio_id) -> Dominio:
+    d = db.get(Dominio, dominio_id) if isinstance(dominio_id, int) and not isinstance(dominio_id, bool) else None
+    if d is None:
+        raise DioNonValido("Dominio non trovato.")
+    return d
+
+
+def _rinomina(db: Session, voce, nome) -> None:
+    """Rinomina la voce e tiene il nome di prima fra gli altri nomi: ciò che è stato salvato con il vecchio nome (un
+    miracolo sulla scheda, una voce della libreria, un tipo di danno in una meccanica) continua a trovarla."""
+    prima = voce.nome
+    _voce(catalogo.rinomina, db, voce, nome)
+    if catalogo.norm(prima) != voce.nome_norm:
+        _voce(catalogo.aggiungi_alias, db, voce, prima)
+
+
+def nature(affini) -> list[str]:
+    """Le nature di miracolo affini a un dio: chiavi di `rules.MIRACLE_NATURES`, senza doppioni."""
+    from . import rules  # import locale: rules non dipende da questo modulo
+    note = [n["key"] for n in rules.MIRACLE_NATURES]
+    scelte = list(dict.fromkeys(_testi(affini or [], "Nature affini")))
+    for a in scelte:
+        if a not in note:
+            raise DioNonValido(f"«{a}» non è una natura di miracolo. Valgono: {', '.join(note)}.")
+    return scelte
+
+
+def chiave_nuova(db: Session, nome: str) -> str:
+    """La chiave di un dio creato dall'editor: il nome in minuscolo, senza accenti né spazi, resa unica. Il Master non
+    la scrive: serve solo alle bozze della Forgia."""
+    base = "".join(ch for ch in catalogo.norm(nome) if ch.isalnum())[:CHIAVE_MAX - 4] or "dio"
+    chiave, n = base, 1
+    while per_chiave(db, chiave) is not None:
+        n += 1
+        chiave = f"{base}{n}"
+    return chiave
+
+
+def per_editor(db: Session) -> list[dict]:
+    """Gli dei per l'editor, archiviati compresi: [{id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito,
+    voti, affini, originario, alias, archiviata}]."""
+    return [{"id": d["id"], "chiave": d["key"], "nome": d["name"], "dominio_id": d["domain_id"], "dominio": d["domain"],
+             "epiteto": d["epithet"], "tono": d["tone"], "ambito": d["sphere"], "voti": d["vows"], "affini": d["affine"],
+             "originario": d["origin"], "alias": d["alias"], "archiviata": d["archiviata"]} for d in definizioni(db)]
+
+
+def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epiteto=_MANCA, tono=_MANCA, ambito=_MANCA,
+             voti=_MANCA, affini=_MANCA, originario=_MANCA, alias=_MANCA) -> Dio:
+    """Cambia un dio del catalogo. La chiave non cambia mai (è ciò che le bozze della Forgia salvano). Cambiando il
+    nome, quello di prima resta fra gli altri nomi. Il dominio si indica per id; vuoto = non ne ha."""
+    g = _esiste(db, dio_id)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, g.voce, alias or ())
+    if nome is not _MANCA:
+        _rinomina(db, g.voce, nome)
+    if ambito is not _MANCA:
+        catalogo.descrivi(db, g.voce, ambito)
+    if dominio_id is not _MANCA:
+        if dominio_id is not None and (isinstance(dominio_id, bool) or not isinstance(dominio_id, int)
+                                       or db.get(Dominio, dominio_id) is None):
+            raise DioNonValido("Il dominio indicato non è nel catalogo.")
+        g.dominio_id = dominio_id
+    if epiteto is not _MANCA:
+        g.epiteto = _voce(catalogo.testo, epiteto, 120, "Epiteto")
+    if tono is not _MANCA:
+        g.tono = str(tono or "").strip()
+    if voti is not _MANCA:
+        g.voti = _testi(voti or [], "Voti")
+    if affini is not _MANCA:
+        g.affini = nature(affini)
+    if originario is not _MANCA:
+        g.originario = bool(originario)
+    db.flush()
+    db.refresh(g)
+    return g
+
+
+def archivia(db: Session, dio_id: int, archiviata: bool = True) -> Dio:
+    """Un dio archiviato non si propone più (Forgia, miracoli nuovi); i miracoli che concede lo conservano."""
+    g = _esiste(db, dio_id)
+    catalogo.imposta_stato(db, g.voce, archiviata)
+    return g
+
+
+def domini_editor(db: Session) -> list[dict]:
+    """I domini divini per l'editor, archiviati compresi: [{id, nome, descrizione, alias, archiviata, dei: quanti dei
+    vi appartengono}]."""
+    tutti = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
+    alias = catalogo.alias_di(db, [d.voce_id for d in tutti])
+    quanti: dict[int, int] = {}
+    for g in _tutti(db):
+        if g.dominio_id is not None:
+            quanti[g.dominio_id] = quanti.get(g.dominio_id, 0) + 1
+    return [{"id": d.voce_id, "nome": d.voce.nome, "descrizione": d.voce.descrizione or "",
+             "alias": alias.get(d.voce_id, []), "archiviata": d.voce.stato == "archiviata",
+             "dei": quanti.get(d.voce_id, 0)} for d in tutti]
+
+
+def crea_dominio(db: Session, nome: str, *, descrizione: str | None = None, alias=(), creata_da: int | None = None) -> Dominio:
+    """Nuovo dominio divino, creato dall'editor. Diventa anche un tipo di danno (D41)."""
+    voce = _voce(catalogo.crea, db, "dominio", nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato="definita")
+    d = Dominio(voce_id=voce.id, voce=voce)
+    db.add(d)
+    db.flush()
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    return d
+
+
+def modifica_dominio(db: Session, dominio_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA) -> Dominio:
+    d = _dominio(db, dominio_id)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, d.voce, alias or ())
+    if nome is not _MANCA:
+        _rinomina(db, d.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, d.voce, descrizione)
+    db.flush()
+    return d
+
+
+def archivia_dominio(db: Session, dominio_id: int, archiviata: bool = True) -> Dominio:
+    """Un dominio archiviato non si propone più (dei nuovi, tipi di danno fra cui scegliere); gli dei che vi
+    appartengono e le meccaniche che ne infliggono il danno lo conservano."""
+    d = _dominio(db, dominio_id)
+    catalogo.imposta_stato(db, d.voce, archiviata)
+    return d
 
 
 def assicura_seed(db: Session) -> None:

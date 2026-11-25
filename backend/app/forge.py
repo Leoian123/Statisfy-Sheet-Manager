@@ -38,10 +38,12 @@ def resource_codes(ctx: dict | None) -> list[str]:
 
 def mech_catalog_errors(m, ctx: dict | None) -> list[str]:
     """Ciò che di una meccanica si controlla sul catalogo, se il contesto lo porta: le risorse (ctx["risorse"]) e i
-    tipi di danno (ctx["tipi_danno"], la tabella di app/status.tipi_danno; D41)."""
+    tipi di danno (ctx["tipi_danno"], la tabella di app/status.tipi_danno; D41) e gli status (ctx["status_noto"], la
+    funzione che dice se un nome è uno status del catalogo; D4: niente status liberi)."""
     ctx = ctx or {}
     errs = MECH.resource_errors(m, resource_codes(ctx)) if "risorse" in ctx else []
-    return errs + (MECH.damage_type_errors(m, ctx["tipi_danno"]) if "tipi_danno" in ctx else [])
+    errs += MECH.damage_type_errors(m, ctx["tipi_danno"]) if "tipi_danno" in ctx else []
+    return errs + (MECH.status_errors(m, ctx["status_noto"]) if "status_noto" in ctx else [])
 
 
 def mech_msg(d: dict, required: bool = False, ctx: dict | None = None) -> str:

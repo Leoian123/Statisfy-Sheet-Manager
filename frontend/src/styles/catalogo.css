@@ -1,0 +1,53 @@
+/* Editor del catalogo (pages/Catalogo.tsx e pages/catalogo/*): usano la griglia e le righe di abilita.css, qui c'è
+   solo ciò che hanno in più. Nessuno scroll orizzontale: ogni riga va a capo quando non ci sta. */
+.ct-pagina { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ct-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-voce {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); text-decoration: none; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-sm);
+}
+.ct-voce:hover { color: var(--fg); border-color: var(--line-strong); }
+.ct-voce[aria-current="page"] { color: var(--fg); border-color: var(--gold); background: var(--gold-soft); }
+
+.ct-codice { font-family: var(--font-mono); }
+.ct-archiviata { text-decoration: line-through; opacity: 0.55; }
+.ct-fissa { cursor: default; opacity: 0.85; }
+/* le etichette dei flag sono frasi: su uno schermo stretto vanno a capo invece di allargare la pagina */
+.ct-pagina .ab-scelta { white-space: normal; max-width: 100%; border-radius: 12px; text-align: left; }
+.ct-pagina .ab-form .ab-check { align-self: end; min-height: 34px; }
+.ct-pagina .ab-form .ab-check.ab-largo { min-height: 0; }
+
+/* formula: base e termini, una riga ciascuno */
+.ct-formula { gap: 6px; }
+.ct-anteprima { font-family: var(--font-mono); color: var(--fg); text-transform: none; letter-spacing: 0; margin-left: 6px; overflow-wrap: anywhere; }
+.ct-termine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ct-termine > select { flex: 1 1 150px; min-width: 0; }
+.ct-termine > .num { flex: 0 1 76px; min-width: 56px; width: 76px; }
+.ct-termine > .btn.icon { flex: 0 0 auto; }
+
+.ct-colore { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.ct-colore > .input { flex: 1 1 0; min-width: 0; }
+.ct-colore > .num { flex: 0 1 90px; }
+.ct-tinta { flex: 0 0 38px; width: 38px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; }
+
+/* regole di rigenerazione: una riga per contesto, il modulo si apre sotto */
+.ct-regole { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ct-regole > li { border-bottom: 1px solid var(--line); padding: 3px 0; min-width: 0; }
+.ct-regola { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ct-regola .btn { flex: 0 0 auto; padding: 3px 10px; }
+.ct-sotto { margin: 8px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
+
+/* giudizi di compatibilità: una casella per sfera */
+.ct-giudizi { display: grid; gap: 6px 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ct-giudizio { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ct-giudizio > .input { min-width: 0; padding: 4px 6px; }
+
+/* contesti: i ruoli sono pulsanti a etichetta; su uno schermo stretto il nome sta su una riga sua */
+.ct-contesto { flex-wrap: wrap; }
+@media (max-width: 520px) { .ab-cat-r.ct-contesto .ab-cat-nome { flex: 1 1 100%; } }
+.ct-ruolo { flex: 0 0 auto; cursor: pointer; background: transparent; font: inherit; font-size: var(--fs-xs); }
+.ct-ruolo:disabled { cursor: not-allowed; opacity: 0.5; }
+.ab-cat-r .input.ct-ore { flex: 0 0 52px; width: 52px; min-width: 0; text-align: right; }
+
+.ct-combo { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-combo > select { flex: 1 1 130px; min-width: 0; }

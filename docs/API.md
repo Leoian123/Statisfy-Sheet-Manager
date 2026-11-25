@@ -620,8 +620,9 @@ Solo Master (`/api/admin`, 403 altrimenti):
 - **Status nelle meccaniche:** `azione.status`, `condizioni[].status`, `scaling[].status`, `costi[].status` e
   `interazioni[].consuma_status` indicano uno status con il suo nome. Il nome diventa un id in un punto solo
   (`app/status.py`, `risolvi`), confrontato come ogni voce del catalogo (senza maiuscole, accenti, spazi doppi) o per alias:
-  «veleno» è il Veleno del catalogo. Un nome che non è nel catalogo non è un errore: resta un'etichetta senza meccanica
-  (`status_id: null`) e non crea mai una voce (D4).
+  «veleno» è il Veleno del catalogo. Un nome che non è nel catalogo, in un'abilità già scritta su una scheda, non è un
+  errore: resta un'etichetta senza meccanica (`status_id: null`) e non crea mai una voce (D4). Gli editor invece lo
+  rifiutano: catalogo delle abilità, Forgia e richieste di incantesimo accettano solo status del catalogo.
 - **Scontro** (uno attivo alla volta; stato del motore `backend/app/engine.py`):
   - `GET /api/scontri/attivo` → `{scontro: {id, name, version, state, mine, master, can_undo} | null}` (abilità dei
     nemici nascoste ai giocatori).
@@ -702,23 +703,114 @@ sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria}`.
   `POST /api/abilita/categorie/{id}/archivia` e `/ripristina` → `Catalogo`. Una categoria archiviata non si propone
   più; le skill che la usano la conservano.
 - Tutto si indica per id. Solo dentro `mech` si accettano i nomi dei tipi di danno e degli status, come li scrive
-  l'editor delle meccaniche: il server li traduce in riferimenti e così li salva. Uno status che non è nel catalogo
-  resta un'etichetta.
+  l'editor delle meccaniche: il server li traduce in riferimenti e così li salva. Uno status che non è nel catalogo è
+  rifiutato (422): si sceglie dall'elenco, oppure si crea prima in Mondo → Catalogo → Status (D4). Vale anche per i
+  wizard della Forgia e per le richieste di incantesimo.
 - 422 con un messaggio leggibile: nome già usato in quel tipo, miracolo senza dio, dio o potenza su un altro tipo,
   sfere su ciò che non è un incantesimo, categoria, sfera o derivazione su ciò che non è una skill, conoscenza di una
   sfera che esiste già, ramo che deriva da se stesso, meccanica non valida, tipo di danno o risorsa che non esistono.
   404 se l'abilità o la categoria non esiste. 403 per i giocatori.
 - Dare un'abilità del catalogo a un personaggio arriva con il passo 7b.
 
+## Editor del catalogo (`/api/catalogo`, solo master)
+Gli editor delle voci che il resto del programma indica per id ([EDITOR_CATALOGO.md](migrazione/EDITOR_CATALOGO.md)):
+statistiche, risorse con formule e rigenerazioni, contesti, sfere, domini divini, dei, bestiario. Gli status hanno le
+loro rotte sotto `/api/status`, le abilità sotto `/api/abilita`.
+- Tutto si indica per id: la statistica o la risorsa di un termine di formula, il contesto di una regola, il dominio di
+  un dio, l'altra sfera di un giudizio. Un nome dove serve un id è rifiutato (422).
+- Nulla si cancella: `POST …/{id}/archivia` e `POST …/{id}/ripristina`. Una voce archiviata non si propone più; chi la
+  usa la conserva.
+- `PATCH`: cambiano solo i campi presenti; un campo presente con `null` svuota il valore.
+- Ogni risposta, anche dopo una scrittura, è la sezione intera, con `id` = la voce appena creata o modificata.
+- Il nome è unico dentro il tipo, altri nomi compresi (D34). 422 con un messaggio leggibile per ogni dato non valido,
+  404 se la voce non esiste, 403 per i giocatori.
+
+**Statistiche.** `SezStatistiche = {id?, statistiche: [{id, codice, nome, descrizione, di_sistema, flags, alias,
+archiviata, portatori}], flags: [{key, testo}]}`; `portatori` = quante schede la hanno.
+- `GET /api/catalogo/statistiche` → `SezStatistiche`, prima le quattro di sistema.
+- `POST /api/catalogo/statistiche` `{codice, nome, descrizione?, flags?: ["fede" | "fortuna"], alias?}` → 201.
+  Il codice ha da 1 a 10 caratteri senza spazi ed è unico (maiuscole e minuscole non contano).
+- `PATCH /api/catalogo/statistiche/{id}` `{codice?, nome?, descrizione?, flags?, alias?}`. Delle quattro di sistema
+  cambiano solo nome, descrizione e altri nomi: codice, flag e archivio no (422).
+- Un flag è di una statistica sola (non archiviata): metterlo a una seconda è 422 finché la prima lo tiene.
+
+**Risorse e contesti.** `SezRisorse = {id?, risorse: [RisorsaDef], contesti: [ContestoDef], statistiche: [{id, codice,
+nome, di_sistema, archiviata}], personaggi: [{id, nome, risorse: [id]}], aspetti: ["barra", "tacche"],
+turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sistema) che il PG possiede.
+- `RisorsaDef = {id, codice, nome, descrizione, colore, aspetto, di_sistema, archiviata, alias, segue_statistica,
+  max: Formula, rigenerazioni: [{contesto_id, ogni_secondi, mostra, chiave, etichetta, unita, formula: Formula}], righe}`.
+  `Formula = {id, base, fonte, testo, termini: [{stat_id, risorsa_id, ref, molt, div}]}`: `testo` è la formula scritta
+  («100 + VIT×15»), `ref` il codice della statistica o della risorsa (solo per mostrarlo).
+- `ContestoDef = {id, nome, descrizione, alias, turno_scontro, riposo, riposo_secondi, archiviata, regole}`.
+- In una richiesta una formula è `{base, termini: [{statistica_id | risorsa_max_id, moltiplicatore, divisore}], fonte?}`:
+  ogni termine indica una statistica **oppure** il massimo di una risorsa, per id; senza termini è un numero fisso
+  (D43). Il divisore non è zero; i massimi non possono riferirsi l'uno all'altro in giro (D28).
+- `GET /api/catalogo/risorse` → `SezRisorse`.
+- `POST /api/catalogo/risorse` `{codice, nome, descrizione?, colore?, aspetto?, segue_statistica?, alias?, max?: formula}`
+  → 201. Il codice (lettere maiuscole e cifre, da 1 a 10) non cambia più: è ciò che le meccaniche salvate scrivono.
+- `PATCH /api/catalogo/risorse/{id}` `{nome?, descrizione?, colore?, aspetto?, segue_statistica?, alias?, max?}`.
+  Le tre di sistema non si archiviano e non seguono una statistica.
+- `PUT /api/catalogo/risorse/{id}/rigenerazioni/{contesto_id}` `{base, termini, ogni_secondi, mostra?, etichetta?,
+  unita?, fonte?}`: crea o sostituisce la regola della risorsa in quel contesto (una sola per contesto). Può essere
+  negativa: la risorsa si disperde (D43). `mostra`: la regola compare fra i valori derivati della scheda; la sua
+  `chiave` la sceglie il programma e resta quella. `DELETE` sulla stessa rotta la toglie (404 se non c'è).
+- `PUT /api/catalogo/risorse/{id}/personaggi/{pg_id}` dà la risorsa a un PG, dal massimo; `DELETE` gliela toglie. Se la
+  risorsa segue una statistica si dà e si toglie anche quella (D37). 422 per una risorsa di sistema o archiviata.
+- `POST /api/catalogo/contesti` `{nome, descrizione?, alias?, turno_scontro?, riposo_secondi?}` → 201;
+  `PATCH /api/catalogo/contesti/{id}` con gli stessi campi. `turno_scontro: true` ne fa il contesto del turno di scontro
+  e lo toglie a chi lo era; `riposo_secondi` con un numero ne fa il contesto del «Riposo del gruppo» con quella durata
+  proposta, `null` glielo toglie (D56). Ce n'è uno solo per ruolo.
+
+**Magia.** `SezMagia = {id?, sfere: [SferaDef], domini: [{id, nome, descrizione, alias, archiviata, dei}], dei:
+[DioDef], giudizi: [{key, nome, tono}], nature: [{key, nome, testo}]}`.
+- `SferaDef = {id, codice, nome, elemento, campo, pura, compat_predefinita, giudizi: {"<id sfera>": "S"|"N"|"W"|"D"},
+  nota_compat, metamagia_nome, metamagia_testo, note_gradi, alias, archiviata}`. Per le sfere senza un giudizio
+  scritto vale `compat_predefinita`.
+- `DioDef = {id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito, voti, affini, originario, alias, archiviata}`.
+- `GET /api/catalogo/magia` → `SezMagia`.
+- `POST /api/catalogo/sfere` `{codice, nome?, elemento?, campo?, compat_predefinita?, nota_compat?, metamagia_nome?,
+  metamagia_testo?, pura?, note_gradi?, alias?, giudizi?}` → 201. La sfera nuova è subito un tipo di danno (D41) e
+  riceve la sua skill di conoscenza (D3). Il codice non cambia più.
+- `PATCH /api/catalogo/sfere/{id}` con gli stessi campi tranne `codice`. In `giudizi` si toccano solo le sfere
+  indicate; `null` torna al giudizio predefinito.
+- `POST /api/catalogo/domini` `{nome, descrizione?, alias?}` → 201; `PATCH /api/catalogo/domini/{id}`.
+- `POST /api/catalogo/dei` `{nome, dominio_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
+  originario?, alias?}` → 201; `PATCH /api/catalogo/dei/{id}`. La `chiave` la sceglie il programma e non cambia.
+- Una sfera, un dominio e uno status che infligge un danno suo sono tipi di danno: uno nuovo non può prendere il nome
+  di un altro (422). Rinominando un dio o un dominio, il nome di prima resta fra gli altri nomi.
+
+**Bestiario.** `SezBestiario = {id?, creature: [{id, nome, descrizione, livello_base, rarita, alias, stato, abbozzo,
+archiviata, esemplari}], rarita: [str]}`. `abbozzo` = nata da un nome scritto in un incontro (D6).
+- `GET /api/catalogo/creature` → `SezBestiario`.
+- `POST /api/catalogo/creature` `{nome, descrizione?, livello_base?, rarita?, alias?}` → 201;
+  `PATCH /api/catalogo/creature/{id}`. `livello_base` e `rarita` `null` = non ancora definiti; `rarita` è una di
+  quelle dell'elenco. Modificare un abbozzo lo rende una voce definita.
+
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
-(`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Non esistono rotte per
-creare o modificare uno status: arrivano con gli editor del catalogo.
-- `GET /api/status` → `{status: [{id, nome, descrizione, parent_id, categoria, polarita, durata_suggerita_s, stack_max,
-  soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, archiviata}], combinazioni: [{id, a, b,
-  risultato, a_nome, b_nome, risultato_nome}]}`. `flags` = propri ed ereditati; `flags_propri` = solo i suoi.
-  `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio divino,
-  uno status; Veleno indica se stesso).
+(`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Uno status nasce solo
+qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
+- `GET /api/status` → `{id?, status: [{id, nome, descrizione, parent_id, categoria, polarita, durata_suggerita_s,
+  stack_max, soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, propri, archiviata}],
+  combinazioni: [{id, a, b, risultato, a_nome, b_nome, risultato_nome}], turno_secondi, flags: [{key, testo,
+  modificatore}], categorie: [{key, testo}], tipi_danno: [{rif, nome, origine, archiviata}], basi: {flag: id},
+  forma}`. `flags` = propri ed ereditati; `flags_propri` = solo i suoi. `propri = {categoria, durata_suggerita_s,
+  stack_max, soglia, diventa_id, tipo_danno}` = ciò che lo status dice di suo, senza eredità (`null` = ereditato o non
+  definito). `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio
+  divino, uno status; Veleno indica se stesso). `basi` dice quale status il motore applica da solo per un flag (scudo,
+  salvavita…), `forma` quello delle trasformazioni.
+- `POST /api/status` `{nome, descrizione?, polarita?, parent_id?, categoria?, flags?, stack_max?, soglia?, diventa_id?,
+  durata_suggerita_s?, dispellabile?, tipo_danno?, danno_proprio?, alias?}` → 201, stessa risposta di `GET` con `id`.
+  Con `parent_id` è un derivato: polarità e «dissolvibile» non indicati sono quelli del genitore. `flags` sono i flag
+  propri, fra quelli di `flags` nella risposta. `tipo_danno` = il `rif` di un tipo che esiste; `danno_proprio: true` =
+  lo status è lui stesso un tipo di danno. `categoria` è una di `categorie`.
+- `PATCH /api/status/{id}` con gli stessi campi: cambiano solo quelli presenti; `null` torna a ereditare. Vale subito
+  per chi lo ha addosso e per i derivati. Rinominando, il nome di prima resta fra gli altri nomi.
+- `POST /api/status/{id}/archivia`, `POST /api/status/{id}/ripristina`: uno status archiviato non si propone più; chi
+  lo ha addosso lo conserva e le meccaniche che lo indicano continuano a funzionare.
+- 422: nome già usato (altri nomi compresi), polarità mancante su uno status di base, flag o categoria sconosciuti,
+  genitore che chiude un giro, «diventa» senza soglia o verso se stesso, tipo di danno sconosciuto, un tipo di danno
+  con il nome di un altro, togliere «danno proprio» a uno status di cui un altro infligge il danno. 404 se non esiste.
 - `POST /api/status/combinazioni` `{status_a, status_b, risultato}` → 201, stessa risposta di `GET`. Ogni campo è l'id di uno
   status oppure il suo nome. L'ordine dei primi due non conta (si salva con `a < b`); vale anche per i derivati dei due.
   422 se uno non è nel catalogo, se i due sono lo stesso status, se la regola esiste già.

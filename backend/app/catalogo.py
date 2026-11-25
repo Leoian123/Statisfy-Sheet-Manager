@@ -282,3 +282,63 @@ def imposta_x(db: Session, voce: Voce, x_ciclo: int | None) -> Voce:
     voce.updated_at = _ora()
     db.flush()
     return voce
+
+
+# ---------------------------------------------------------------- editor del catalogo
+
+# I flag che l'editor del catalogo lascia mettere e togliere su ogni tipo di voce. Quelli degli status li elenca
+# app/status.py (FLAG_STATUS). Un flag fuori dal suo tipo non farebbe nulla: nessun codice lo leggerebbe.
+FLAG_PER_TIPO = {
+    "statistica": ("fede", "fortuna"),
+    "contesto": ("turno_scontro", "riposo"),
+    "risorsa": ("segue_statistica",),
+    "sfera": ("sfera_pura",),
+}
+
+
+def flag_scelti(flags, ammessi) -> list[str]:
+    """L'elenco di flag arrivato da un editor, controllato: testi, senza doppioni, tutti fra gli `ammessi`."""
+    if isinstance(flags, str) or not all(isinstance(f, str) for f in flags):
+        raise VoceNonValida("Flag: un elenco di nomi.")
+    voluti = list(dict.fromkeys(flags))
+    for f in voluti:
+        if f not in FLAGS or f not in ammessi:
+            raise VoceNonValida(f"«{f}» non è un flag di questo tipo di voce.")
+    return voluti
+
+
+def imposta_flags(db: Session, voce: Voce, flags, ammessi) -> None:
+    """I flag della voce, fra gli `ammessi` per il suo tipo, diventano esattamente quelli indicati. Un flag che c'era
+    già conserva il suo valore; quelli fuori da `ammessi` non si toccano."""
+    voluti = flag_scelti(flags, ammessi)
+    for riga in list(db.scalars(select(VoceFlag).where(VoceFlag.voce_id == voce.id))):
+        if riga.flag in ammessi and riga.flag not in voluti:
+            db.delete(riga)
+    db.flush()
+    for f in voluti:
+        if db.get(VoceFlag, (voce.id, f)) is None:
+            db.add(VoceFlag(voce_id=voce.id, flag=f, valore=None))
+    voce.updated_at = _ora()
+    db.flush()
+
+
+def definisci(db: Session, voce: Voce) -> Voce:
+    """Un abbozzo (nato da un nome scritto di corsa: D6) diventa una voce definita quando il Master la cura."""
+    if voce.stato == "abbozzo":
+        voce.stato = "definita"
+        voce.updated_at = _ora()
+        db.flush()
+    return voce
+
+
+def imposta_stato(db: Session, voce: Voce, archiviata: bool) -> Voce:
+    """Archivia la voce o la riporta nel catalogo. Chi la usa la conserva: nessun riferimento cambia."""
+    return archivia(db, voce) if archiviata else riattiva(db, voce, "definita")
+
+
+def testo(valore, massimo: int, cosa: str) -> str:
+    """Un testo breve arrivato da un editor: senza spazi ai lati, non oltre `massimo` caratteri."""
+    t = str(valore or "").strip()
+    if len(t) > massimo:
+        raise VoceNonValida(f"{cosa}: massimo {massimo} caratteri.")
+    return t

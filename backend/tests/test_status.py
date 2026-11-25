@@ -455,8 +455,9 @@ def test_public_state_hides_the_catalog_and_instances_carry_the_id(client, maste
 # ---------------------------------------------------------------- D4: niente status liberi
 
 def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
-    """D4: non può esistere un «veleno» dentro un'abilità che non sia il Veleno del catalogo; e un nome che non è
-    nel catalogo resta un'etichetta senza meccanica, senza mai diventare una voce."""
+    """D4: non può esistere un «veleno» dentro un'abilità che non sia il Veleno del catalogo. Un nome che non è nel
+    catalogo, in un'abilità già scritta su una scheda, resta un'etichetta senza meccanica e non diventa mai una voce;
+    la Forgia, che è un editor, lo rifiuta: lì uno status si sceglie dal catalogo (scelta tecnica 300)."""
     with SessionLocal() as db:
         prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status"))
     with caplog.at_level(logging.WARNING, logger="statisfy.status"):
@@ -468,6 +469,11 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
              "spheres": [{"s": "Aqua", "role": "forma", "trav": False}], "combo": False, "level": 1, "meta": [],
              "env": {"zone": "", "ley": 0, "anti": False}, "risk": {}, "cost": None, "cd": None, "charId": 1,
              "assign": True, "force": True, "mech": M(EFF("status_applica", status="Fradicio", turni=2), mp=0)}
+    r = client.post("/api/forge/entries", json={"kind": "spells", "draft": spell}, headers=master)
+    assert r.status_code == 422 and "«Fradicio» non è uno status del catalogo" in r.json()["detail"]
+    r = client.post("/api/forge/preview", json={"kind": "spells", "draft": spell}, headers=master)
+    assert any("«Fradicio» non è uno status del catalogo" in m for m in r.json()["steps"])
+    spell["mech"] = M(EFF("status_applica", status="bagnato", turni=2), mp=0)  # scelto dal catalogo: passa
     assert client.post("/api/forge/entries", json={"kind": "spells", "draft": spell}, headers=master).status_code == 201
     sc = start(client, master)
     for ab in ("Morso", "Secchiata"):

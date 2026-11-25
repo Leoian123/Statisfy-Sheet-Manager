@@ -325,6 +325,10 @@ def definizioni(db: Session) -> list[dict]:
             "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
             "flags": sorted({f for i in catena for f in propri.get(i, ())}),
             "flags_propri": list(propri.get(s.voce_id, ())), "alias": alias.get(s.voce_id, []),
+            # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
+            "propri": {"categoria": s.categoria, "durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
+                       "soglia": s.soglia, "diventa_id": s.diventa_id,
+                       "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
             "archiviata": s.voce.stato == "archiviata"})
     return out
 
@@ -420,7 +424,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          parent_id: int | None = None, categoria: str | None = None, flags: Iterable[str] = (),
          stack_max: int | None = None, soglia: int | None = None, diventa_id: int | None = None,
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
-         danno_proprio: bool = False, creata_da: int | None = None) -> Status:
+         danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
     Con `parent_id` è un derivato: eredita i flag e i campi lasciati vuoti; `flags` sono quelli in più. Polarità e
     «dissolvibile» non indicati sono quelli del genitore (senza genitore: la polarità va indicata).
@@ -442,18 +446,17 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
         _esiste(db, diventa_id, "Lo status in cui si trasforma")
         if soglia is None:
             raise StatusNonValido("Per trasformarsi in un altro status serve la soglia di stack.")
-    categoria = str(categoria or "").strip().lower() or None
+    categoria = _categoria(categoria)
     sistema, tipo_voce = None, None
     if str(tipo_danno or "").strip():
         if danno_proprio:
             raise StatusNonValido("Il tipo di danno è lo status stesso oppure un tipo che esiste già, non entrambi.")
-        rif = TD.risolvi(tipi_danno(db), tipo_danno)
-        if rif is None:
-            raise StatusNonValido(f"«{tipo_danno}» non è un tipo di danno: scegli un tipo di sistema, una sfera, "
-                                  "un dominio divino o uno status che infligge danno.")
-        sistema, tipo_voce = TD.a_colonne(rif)
+        sistema, tipo_voce = _tipo_danno(db, tipo_danno)
+    if danno_proprio:
+        nome_tipo_danno_libero(db, [nome, *alias])
     try:
         voce = catalogo.crea(db, "status", nome, descrizione=descrizione, creata_da=creata_da, stato="definita")
+        catalogo.imposta_alias(db, voce, alias or ())
     except catalogo.VoceNonValida as e:
         raise StatusNonValido(str(e)) from None
     s = Status(voce_id=voce.id, parent_id=parent_id, categoria=categoria, polarita=polarita,
@@ -464,6 +467,138 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     db.flush()
     for f in flags:
         catalogo.imposta_flag(db, voce, f)
+    return s
+
+
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Status)
+
+# Le categorie che il motore conosce: status della stessa categoria si escludono a vicenda. Come i flag, una categoria
+# senza codice che la legge non farebbe nulla: l'elenco cresce insieme al motore.
+CATEGORIE = {CATEGORIA_FORMA: "Forma: una trasformazione o postura toglie quella di prima (D46)"}
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+def _categoria(categoria) -> str | None:
+    c = str(categoria or "").strip().lower() or None
+    if c is not None and c not in CATEGORIE:
+        raise StatusNonValido(f"«{c}» non è una categoria di status. Valgono: {', '.join(CATEGORIE)}, oppure nessuna.")
+    return c
+
+
+def _tipo_danno(db: Session, tipo_danno) -> tuple[str | None, int | None]:
+    """Le due colonne del tipo di danno indicato per riferimento o per nome (un tipo che esiste già)."""
+    rif = TD.risolvi(tipi_danno(db), tipo_danno)
+    if rif is None:
+        raise StatusNonValido(f"«{tipo_danno}» non è un tipo di danno: scegli un tipo di sistema, una sfera, "
+                              "un dominio divino o uno status che infligge danno.")
+    return TD.a_colonne(rif)
+
+
+def nome_tipo_danno_libero(db: Session, nomi: Iterable[str], *, tranne: int | None = None) -> None:
+    """Un tipo di danno (una sfera, un dominio divino, uno status che infligge un danno suo) non può chiamarsi come
+    un altro che c'è già: le meccaniche salvate che scrivono quel nome finirebbero per indicare quello sbagliato.
+    `tranne` = la voce che sta prendendo il nome (il suo nome di prima non conta). Lo chiamano anche gli editor delle
+    sfere e dei domini: la tabella di tutti i tipi di danno si compone qui."""
+    tab = tipi_danno(db)
+    for n in nomi:
+        rif = TD.risolvi(tab, n) if catalogo.norm(n) else None
+        if rif is not None and (tranne is None or TD.voce_di(rif) != tranne):
+            tipo = tab["tipi"][rif]
+            raise StatusNonValido(f"«{n}» è già un tipo di danno ({tipo['nome']}, {tipo['origine']}): scegli un altro nome.")
+
+
+def _intero(v, cosa: str) -> int | None:
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
+        raise StatusNonValido(f"{cosa}: un numero intero da 1 in su, oppure vuoto.")
+    return v
+
+
+def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, polarita=_MANCA, parent_id=_MANCA,
+             categoria=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
+             durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
+             alias=_MANCA) -> Status:
+    """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
+    indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
+    genitore. `flags` = i flag propri (quelli ereditati non si tolgono qui: si toglie la derivazione).
+    Cambiando il nome, quello di prima resta fra gli altri nomi: le abilità scritte sulle schede lo ritrovano."""
+    s = _esiste(db, status_id, "Status")
+    try:
+        if alias is not _MANCA:
+            catalogo.imposta_alias(db, s.voce, alias or ())
+        if nome is not _MANCA:
+            prima = s.voce.nome
+            catalogo.rinomina(db, s.voce, nome)
+            if catalogo.norm(prima) != s.voce.nome_norm:
+                catalogo.aggiungi_alias(db, s.voce, prima)
+        if flags is not _MANCA:
+            catalogo.imposta_flags(db, s.voce, flags or (), FLAG_STATUS)
+    except catalogo.VoceNonValida as e:
+        raise StatusNonValido(str(e)) from None
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, s.voce, descrizione)
+    if polarita is not _MANCA:
+        if polarita not in POLARITA:
+            raise StatusNonValido(f"La polarità di uno status è una fra: {', '.join(POLARITA)}.")
+        s.polarita = polarita
+    if parent_id is not _MANCA:
+        if parent_id is not None:
+            _esiste(db, parent_id, "Genitore")
+            genitori = {x.voce_id: x.parent_id for x in _tutti(db)}
+            genitori[s.voce_id] = parent_id
+            if s.voce_id in catena_di(genitori, parent_id):
+                raise StatusNonValido("Uno status non può derivare da se stesso, nemmeno passando da altri status.")
+        s.parent_id = parent_id
+    if categoria is not _MANCA:
+        s.categoria = _categoria(categoria)
+    if stack_max is not _MANCA:
+        s.stack_max = _intero(stack_max, "Gli stack massimi")
+    if soglia is not _MANCA:
+        s.soglia = _intero(soglia, "La soglia")
+    if durata_suggerita_s is not _MANCA:
+        s.durata_suggerita_s = _intero(durata_suggerita_s, "La durata suggerita")
+    if diventa_id is not _MANCA:
+        if diventa_id is not None:
+            _esiste(db, diventa_id, "Lo status in cui si trasforma")
+        s.diventa_id = diventa_id
+    if s.diventa_id is not None:
+        if s.diventa_id == s.voce_id:
+            raise StatusNonValido("Uno status non si trasforma in se stesso.")
+        if s.soglia is None:
+            raise StatusNonValido("Per trasformarsi in un altro status serve la soglia di stack.")
+    if dispellabile is not _MANCA:
+        s.dispellabile = bool(dispellabile)
+    era_proprio = s.tipo_danno_voce_id == s.voce_id
+    if tipo_danno is not _MANCA or danno_proprio is not _MANCA:
+        proprio = bool(danno_proprio) if danno_proprio is not _MANCA else False
+        testo = str(tipo_danno or "").strip() if tipo_danno is not _MANCA else ""
+        colonne = _tipo_danno(db, testo) if testo else (None, None)
+        if colonne[1] == s.voce_id:  # indicato per riferimento: è lo status stesso
+            proprio, testo = True, ""
+        if proprio and testo:
+            raise StatusNonValido("Il tipo di danno è lo status stesso oppure un tipo che esiste già, non entrambi.")
+        if proprio:
+            s.tipo_danno_sistema, s.tipo_danno_voce_id = None, s.voce_id
+        elif tipo_danno is not _MANCA or era_proprio:
+            if era_proprio:
+                altro = next((x for x in _tutti(db) if x.tipo_danno_voce_id == s.voce_id and x.voce_id != s.voce_id), None)
+                if altro is not None:
+                    raise StatusNonValido(f"«{altro.voce.nome}» infligge il danno di questo status: finché è così, "
+                                          "questo status resta un tipo di danno.")
+            s.tipo_danno_sistema, s.tipo_danno_voce_id = colonne
+    if s.tipo_danno_voce_id == s.voce_id:
+        db.flush()
+        if not era_proprio or nome is not _MANCA or alias is not _MANCA:
+            nome_tipo_danno_libero(db, [s.voce.nome, *catalogo.alias_di(db, [s.voce_id]).get(s.voce_id, [])],
+                                   tranne=s.voce_id)
+    db.flush()
+    return s
+
+
+def archivia(db: Session, status_id: int, archiviata: bool = True) -> Status:
+    """Uno status archiviato non si propone più (editor delle meccaniche, «Applica status»); chi lo ha addosso lo
+    conserva, i suoi derivati restano suoi derivati e le meccaniche che lo indicano continuano a funzionare."""
+    s = _esiste(db, status_id, "Status")
+    catalogo.imposta_stato(db, s.voce, archiviata)
     return s
 
 
