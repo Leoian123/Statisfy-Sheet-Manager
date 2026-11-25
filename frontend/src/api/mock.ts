@@ -309,7 +309,7 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
-type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli">;
+type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli" | "talenti">;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
@@ -592,6 +592,7 @@ function full(c: Stored): Character {
     status: [],  // la modalità dimostrativa non ha il catalogo degli status
     abilita: [],  // né quello delle abilità: restano solo quelle scritte sulla scheda
     titoli: [],   // né quello dei titoli (passo 9)
+    talenti: [],  // né quello dei talenti (passo 10)
     equipped: eqMap(c.inventory), item_previews: previews(c),
     derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),
@@ -638,9 +639,8 @@ function checkMods(c: Stored, raw: unknown): RollMod[] | string {
   if (!Array.isArray(raw) || raw.length > 30) return "Dati non validi — mods: deve essere una lista (max 30).";
   const hasLuck = derivedFor(c).some((d) => d.key === "bonusFortuna");
   const names: Record<string, string[]> = {
-    // nella modalità di prova non c'è il catalogo delle abilità: nessuna abilità si può allegare
-    "Abilità": [], Titolo: c.titles.map((x) => x.name),
-    Talento: c.talents.map((x) => x.name), Fortuna: hasLuck ? ["Bonus Fortuna sui tiri"] : [],
+    // nella modalità di prova non c'è il catalogo: abilità, titoli e talenti (che si allegano per id) non ci sono
+    "Abilità": [], Titolo: [], Talento: [], Fortuna: hasLuck ? ["Bonus Fortuna sui tiri"] : [],
   };
   const out: RollMod[] = [];
   for (const m of raw as Record<string, unknown>[]) {
@@ -1005,6 +1005,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (path === "/catalogo/magia") return ok({ sfere: [], domini: [], dei: [], giudizi: [], nature: [] });
     if (path === "/catalogo/creature") return ok({ creature: [], rarita: [] });
     if (path === "/titoli") return ok({ titoli: [], rarita: [], concedibili: { modi: [], abilita: [], status: [] } });
+    if (path === "/talenti") return ok({ talenti: [], rarita: [], concedibili: { modi: [], abilita: [], status: [] } });
     if (path === "/status") return ok({ status: [], combinazioni: [], turno_secondi: 6, flags: [], categorie: [], tipi_danno: [], basi: {}, forma: null });
   }
   return err(404, "Rotta non trovata.");

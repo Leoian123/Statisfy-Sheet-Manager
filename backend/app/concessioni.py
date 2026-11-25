@@ -1,7 +1,8 @@
 """Le concessioni (passo 9 della migrazione a entità, docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18).
 
-È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità». Oggi le
-fonti sono i titoli; talenti, classi e razze useranno lo stesso (passi 10–11), registrandosi con `registra_fonte`.
+È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità». Le
+fonti sono i titoli e, dal passo 10, i talenti (app/talenti.py); classi e razze useranno lo stesso (passo 11),
+registrandosi con `registra_fonte`.
 
 Una concessione è `{fonte_id, oggetto_id, modo, parametri}`, tutti id del catalogo:
 - **`tratto`**: vale finché il personaggio possiede la fonte. Chi perde la fonte lo perde; ciò che cambi nella
@@ -82,7 +83,7 @@ def registra_fonte(tipo: str, possedute: Callable[[Session, Any], list[dict]],
 
 
 def _fonti_registrate() -> dict:
-    from . import titoli  # noqa: F401  import locale: caricandosi registra i titoli come fonte
+    from . import talenti, titoli  # noqa: F401  import locale: caricandosi registrano titoli e talenti come fonti
     return _FONTI
 
 

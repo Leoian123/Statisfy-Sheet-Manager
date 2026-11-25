@@ -37,7 +37,7 @@ export function sotto(a: AbilitaDef): string {
     if (a.sfera) return `conoscenza di ${a.sfera}`;
     return [a.deriva_da ? `ramo di ${a.deriva_da}` : "", a.categoria ?? ""].filter(Boolean).join(" · ") || "senza categoria";
   }
-  return "concessa da un titolo";
+  return "concessa da un titolo o da un talento";
 }
 
 const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });

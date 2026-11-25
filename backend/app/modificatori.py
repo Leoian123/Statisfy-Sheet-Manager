@@ -14,7 +14,8 @@
      genitore): fonte `attiva`, attivati quando l'istanza è stata applicata (`applicata_at`);
    - le **specializzazioni** delle sue istanze di abilità (`particolarita` → righe per `particolarita_id`): `passiva`;
    - le **voci che possiede come tratto**: `passiva`. Dal passo 9 i **titoli** (`pg_titolo`, registrati da
-     app/titoli.py con `registra_tratti`); razza, classi e talenti si registreranno allo stesso modo (passi 10–11);
+     app/titoli.py con `registra_tratti`) e dal passo 10 i **talenti** (`pg_talento`, app/talenti.py); razza e classi
+     si registreranno allo stesso modo (passo 11);
    - le **abilità passive che conosce** (`pg_abilita` → `abilita` di tipo `passiva` → righe per `voce_id`):
      `passiva`. È così che la passiva concessa da un titolo cambia i numeri (D9): il titolo la concede come tratto,
      il personaggio ne ha l'istanza finché ha il titolo (app/concessioni.py), e le sue righe valgono finché c'è;
@@ -451,7 +452,7 @@ def registra_tratti(fn: Callable[[Session, Any], list[dict]]) -> None:
 
 
 def _da_tratti(db: Session, p: Portatore) -> list[dict]:
-    from . import titoli  # noqa: F401  import locale: caricandosi registra i titoli fra le fonti di tratti
+    from . import talenti, titoli  # noqa: F401  import locale: caricandosi registrano titoli e talenti fra le fonti di tratti
     voci = [v for fn in _TRATTI for v in fn(db, p)]
     if not voci:
         return []

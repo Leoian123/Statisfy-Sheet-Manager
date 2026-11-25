@@ -1,0 +1,121 @@
+/* Catalogo → Talenti (solo Master, passo 10). Un talento è una voce del catalogo: descrizione (i suoi effetti, D18) e
+   rarità (scala chiusa). Di suo è un testo. Se il Master lo vuole, cambia anche i numeri (modificatori, fonte passiva)
+   e concede abilità e status del catalogo, per id, con lo stesso meccanismo dei titoli. Una modifica vale subito per
+   chi lo possiede. Dare o togliere un talento a un personaggio si fa dalla sua scheda. Il catalogo nasce vuoto. */
+import { useState } from "react";
+import { talentiApi, type SezTalenti, type TalentoDef } from "../../api/talenti";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ConcessioniEditor } from "../../components/ConcessioniEditor";
+import { ModificatoriEditor } from "../../components/ModificatoriEditor";
+import { useToast } from "../../components/Toast";
+import { Win } from "../../components/Win";
+import { elencoAlias } from "../../lib/catalogo";
+import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
+import { dettaglioTalento, possessoriTesto } from "../../lib/talenti";
+import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+
+const TITOLO = "Talenti";
+/* Un talento è sempre attivo: un valore fisso per riga; sulla potenza può scegliere un miracolo o tutti */
+const LIMITI_TALENTO: Limiti = { valoreIstanza: false, potenza: "tutti" };
+
+export function Talenti() {
+  const { dati, errore, busy, error, setError, fai } = useSezione(talentiApi.catalogo);
+  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
+  const aperto = typeof scelta === "number" ? dati.talenti.find((t) => t.id === scelta) ?? null : null;
+  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  return (
+    <div className="ab-pagina">
+      <Elenco titolo={TITOLO} voci={dati.talenti} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo talento"
+              vuoto="Il catalogo dei talenti è vuoto: creali uno per uno. I talenti scritti sulle schede prima del catalogo non si convertono."
+              altro={(t) => [t.descrizione, t.rarita_nome, ...t.possessori.map((p) => p.nome)]}
+              riga={(t) => ({
+                sotto: [t.rarita_nome || "rarità da definire", t.possessori.length ? possessoriTesto(t) : "nessuno lo ha"].join(" · "),
+                chips: <>
+                  {t.modificatori.length > 0 && (
+                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo possiede: ${testoModificatori(t.modificatori)}`}>±{t.modificatori.length}</span>
+                  )}
+                  {t.concessioni.length > 0 && (
+                    <span className="chip muted ab-chip" title={`Concede: ${t.concessioni.map((c) => c.testo).join(" · ")}`}>+{t.concessioni.length}</span>
+                  )}
+                </>,
+                dettaglio: dettaglioTalento(t),
+              })} />
+      <div className="ab-lato">
+        {scelta === "nuova" || aperto
+          ? <Modulo key={aperto ? `t${aperto.id}-${aperto.archiviata}` : "nuovo"} dati={dati} talento={aperto} busy={busy} errore={error} fai={fai}
+                    chiudi={() => setScelta(null)} creato={apri} />
+          : (
+            <Win title="Scheda del talento">
+              <p className="small muted">Scegli un talento dall'elenco, oppure creane uno nuovo. Lo dai a un personaggio dalla sua scheda, nella sezione «Talenti».</p>
+              <p className="hint">Un talento è la sua descrizione: di suo non fa nulla in automatico. Se compili «Cosa cambia ai numeri» o «Che cosa concede», vale finché il personaggio lo possiede.</p>
+            </Win>
+          )}
+      </div>
+    </div>
+  );
+}
+
+function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
+  dati: SezTalenti; talento: TalentoDef | null; busy: boolean; errore: string | null; fai: Fai<SezTalenti>;
+  chiudi: () => void; creato: (id: number) => void;
+}) {
+  const toast = useToast();
+  const [m, setM] = useState(() => ({
+    nome: talento?.nome ?? "", descrizione: talento?.descrizione ?? "", rarita: talento?.rarita ?? "",
+    alias: (talento?.alias ?? []).join(", "), mods: (talento?.modificatori ?? []).map(bozzaDa),
+    conc: (talento?.concessioni ?? []).map(bozzaConcDa),
+  }));
+  const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const guasto = !m.nome.trim() ? "Dai un nome al talento."
+    : erroreBozze(m.mods, LIMITI_TALENTO) || erroreConcessioni(m.conc, dati.concedibili);
+
+  async function salva(e: React.FormEvent) {
+    e.preventDefault();
+    if (guasto) return;
+    const corpo = {
+      nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null,
+      alias: elencoAlias(m.alias), modificatori: righeDa(m.mods, LIMITI_TALENTO), concessioni: righeConcDa(m.conc),
+    };
+    const r = await fai(() => (talento ? talentiApi.modifica(talento.id, corpo) : talentiApi.crea(corpo)));
+    if (!r) return;
+    toast("CATALOGO", [talento ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
+          { gold: !talento });
+    if (!talento && r.id != null) creato(r.id);
+  }
+
+  return (
+    <Scheda titolo={talento ? `Scheda · ${talento.nome}` : "Nuovo talento"} chiudi={chiudi}>
+      <form className="ab-form" onSubmit={salva}>
+        <Campo label="Nome" largo title="Se lo cambi, chi lo possiede lo segue: il talento è indicato per id">
+          <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
+        </Campo>
+        <Campo label="Rarità" title="La rarità della definizione. Vuota = non ancora definita. Chi lo possiede lo possiede a una rarità sua, che parte da questa">
+          <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
+            <option value="">— non definita —</option>
+            {dati.rarita.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
+          </select>
+        </Campo>
+        <Campo label="Effetto (descrizione)" largo title="Che cosa fa il talento, a parole: è ciò che si legge sulla scheda">
+          <textarea className="input" rows={4} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+        </Campo>
+        <fieldset className="ab-largo ab-gruppo" title="Facoltativo. Ciò che il talento cambia ai numeri di chi lo possiede: statistiche, valori derivati, massimi, potenza dei miracoli. Sempre attivo (fonte passiva): uno status che imposta lo stesso valore prevale">
+          <legend className="label">Cosa cambia ai numeri</legend>
+          <ModificatoriEditor id="tl-mod" righe={m.mods} onChange={(mods) => set({ mods })} limiti={LIMITI_TALENTO} disabled={busy} />
+        </fieldset>
+        <fieldset className="ab-largo ab-gruppo" title="Facoltativo. Abilità e status del catalogo che il talento dà a chi lo possiede">
+          <legend className="label">Che cosa concede</legend>
+          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="il talento" disabled={busy} />
+        </fieldset>
+        <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
+        {talento && (
+          <p className="hint ab-largo" title={possessoriTesto(talento)}>
+            {talento.possessori.length ? `Lo possiede: ${possessoriTesto(talento)}.` : "Non lo possiede nessuno."} Si dà e si toglie dalla scheda del personaggio.
+          </p>
+        )}
+        <Azioni esiste={!!talento} archiviata={!!talento?.archiviata} busy={busy} guasto={guasto} errore={errore}
+                onArchivia={() => talento && fai(() => talentiApi.archivia(talento.id, !talento.archiviata))} />
+      </form>
+    </Scheda>
+  );
+}

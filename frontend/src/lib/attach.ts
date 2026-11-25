@@ -9,6 +9,8 @@ export interface AttachItem {
   istanza_id?: number;
   /** Solo per un titolo: il titolo del catalogo che il PG possiede (passo 9). È questo che va al server. */
   titolo_id?: number;
+  /** Solo per un talento: il talento del catalogo che il PG possiede (passo 10). È questo che va al server. */
+  talento_id?: number;
 }
 export interface AttachGroup { label: string; items: AttachItem[] }
 export type Attached = Record<string, AttachItem>;
@@ -22,10 +24,10 @@ export const clampMod = (v: number) => Math.max(-999, Math.min(999, Math.trunc(N
 const TIPO: Record<string, string> = { incantesimo: "Incantesimo", miracolo: "Miracolo", skill: "Skill", passiva: "Passiva", attiva: "Attiva" };
 
 /** Cosa si può allegare, con i valori suggeriti: le abilità del catalogo che il PG conosce +2 per Grado (ognuna è
- *  un nodo: un ramo sta sotto la sua skill); i titoli del catalogo che possiede (per id) e i talenti 0; Re dei Giochi =
- *  bonus Fortuna arrotondato; senza quel talento, una voce "Bonus Fortuna sui tiri". Le skill e i titoli scritti
- *  sulla scheda prima del catalogo non si allegano (D59). */
-export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" | "talents" | "totals">): AttachGroup[] {
+ *  un nodo: un ramo sta sotto la sua skill); i titoli e i talenti del catalogo che possiede (per id) 0; il Bonus
+ *  Fortuna della scheda, arrotondato, come voce a parte per chi lo ha. Nessuna voce è riconosciuta dal nome. Skill,
+ *  titoli e talenti scritti sulla scheda prima del catalogo non si allegano (D59). */
+export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" | "talenti">): AttachGroup[] {
   const luckD = c.derived.find((d) => d.key === "bonusFortuna");
   const luck = luckD ? Number(luckD.value) : null;
   const groups: AttachGroup[] = [];
@@ -37,16 +39,14 @@ export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" 
     sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),
     mod: 0, text: t.modificatori.map((m) => m.testo).join(", ") || t.descrizione || "Effetto narrativo" }));
   if (ti.length) groups.push({ label: "Titoli", items: ti });
-  const lck = c.totals?.LCK;
-  const ta: AttachItem[] = (c.talents || []).map((t) => {
-    const isLuck = /re dei giochi/i.test(t.name) && luck != null;
-    return { key: "ta:" + t.name, kind: "Talento", name: t.name, sub: t.rarity + (t.origin ? ` · ${t.origin}` : ""), rarity: t.rarity,
-      mod: isLuck ? Math.round(luck!) : 0, text: (t.effect || "") + (isLuck ? ` · ora +${nf(luck!)} (LCK ${lck ?? "?"}/100)` : "") };
-  });
+  const ta: AttachItem[] = (c.talenti || []).map((t) => ({ key: "ta:" + t.talento_id, kind: "Talento", talento_id: t.talento_id, name: t.nome,
+    sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),
+    mod: 0, text: t.descrizione || t.modificatori.map((m) => m.testo).join(", ") || "Nessun effetto descritto" }));
   if (ta.length) groups.push({ label: "Talenti", items: ta });
-  if (luck != null && !ta.some((x) => /re dei giochi/i.test(x.name))) {
-    groups.push({ label: "Statistiche", items: [{ key: "der:fortuna", kind: "Fortuna", name: "Bonus Fortuna sui tiri", sub: "LCK / 100",
-      mod: Math.round(luck), text: "Dalla Fortuna (LCK)" }] });
+  if (luck != null) {
+    // il valore è quello che la scheda calcola adesso (con ciò che lo modifica: un titolo, uno status)
+    groups.push({ label: "Statistiche", items: [{ key: "der:fortuna", kind: "Fortuna", name: "Bonus Fortuna sui tiri", sub: `ora +${nf(luck)}`,
+      mod: Math.round(luck), text: "Il Bonus Fortuna della scheda" }] });
   }
   return groups;
 }
@@ -60,8 +60,8 @@ export function filterGroups(groups: AttachGroup[], q: string): AttachGroup[] {
 }
 
 /** Rifà la preparazione di un tiro già fatto: stessi allegati con lo stesso valore, stesso motivo e dichiarazione.
- *  Un'abilità si ritrova con l'id dell'istanza, un titolo con il suo id, il resto con il nome. Un allegato che non c'è più nella scheda
- *  (abilità tolta, titolo evoluto, skill di prima del catalogo) viene saltato e contato in `missing`. */
+ *  Un'abilità si ritrova con l'id dell'istanza, un titolo e un talento con il loro id; solo il Bonus Fortuna con il nome. Un allegato
+ *  che non c'è più nella scheda (abilità tolta, titolo evoluto, skill o talento di prima del catalogo) viene saltato e contato in `missing`. */
 export function fromRoll(r: Pick<Roll, "mods" | "reason" | "call">, groups: AttachGroup[]): { attached: Attached; reason: string; call: RollCall | null; missing: string[] } {
   const all = groups.flatMap((g) => g.items);
   const attached: Attached = {};
@@ -69,6 +69,7 @@ export function fromRoll(r: Pick<Roll, "mods" | "reason" | "call">, groups: Atta
   for (const m of r.mods || []) {
     const it = m.kind === "Abilità" ? all.find((x) => x.kind === m.kind && x.istanza_id === m.istanza_id)
       : m.kind === "Titolo" ? all.find((x) => x.kind === m.kind && m.titolo_id != null && x.titolo_id === m.titolo_id)
+      : m.kind === "Talento" ? all.find((x) => x.kind === m.kind && m.talento_id != null && x.talento_id === m.talento_id)
       : all.find((x) => x.kind === m.kind && x.name === m.name);
     if (it) attached[it.key] = { ...it, mod: clampMod(m.mod) };
     else missing.push(m.name);

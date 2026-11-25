@@ -709,3 +709,26 @@ Riassunto in [PASSO9.md](PASSO9.md).
 10. **Il suggerimento «Talento» del tiro riconosce ancora per nome il talento «Re dei Giochi»**: è codice di prima sui talenti scritti sulla scheda (passo 10). Il Bonus Fortuna del tiro è già quello calcolato con il titolo.
 11. **La Forgia di uno scontro (`/api/forge/board`) mostra anche gli status di tratto**, con `id` vuoto.
 12. **Tornando alla 0017 le abilità concesse restano ai personaggi** come abilità loro (scelta 721): il programma di prima non sa che venivano da un titolo.
+
+## Passo 10 — Talenti
+
+Riassunto in [PASSO10.md](PASSO10.md).
+
+1. **Un talento può cambiare i numeri e concedere abilità** (scelta 802), con i meccanismi dei titoli. SCHEMA §3.7 e §3.8 e D18 lo prevedono; lo stesso D18 mette «effetti meccanici dei talenti» fra le cose da non fare adesso. Ho tenuto tutte e due: i meccanismi ci sono, vuoti, e un talento di suo resta una descrizione. Se preferisci un talento di solo testo, si tolgono le due sezioni dall'editor.
+2. **Il catalogo è vuoto e nessun talento è stato convertito** (scelta 800). Sulle schede reali ce ne sono 30: Corax 20, Kelvin 8, Deniel 1, Dante 1. SCHEMA §8b ne contava 17 (Corax 8, Kelvin 8, Deniel 1): i dati sono cambiati da allora.
+3. **Il talento «Re dei Giochi» di Dante resta scritto sulla scheda.** Per D18 è un titolo: il titolo c'è nel catalogo dal passo 9 e non lo ha nessuno. Non ho toccato né l'uno né l'altro (D59).
+4. **Il Bonus Fortuna sulla plancia è sempre una voce a parte** (scelta 809). Per Dante prima era attaccato al talento. Il valore proposto è lo stesso.
+5. **I PNG possono possedere talenti nello schema e nel servizio, ma non c'è una schermata** (scelta 803). L'unica via oggi è il programma; l'ho provata con un test.
+6. **Un talento scritto sulla scheda con una meccanica passiva non entra più in uno scontro** (scelta 807). Nei dati reali nessuno ne ha una. Nei test di prima nessuno lo provava.
+7. **Una pagina di diario con un talento allegato prima del passo 10 viene rifiutata se la salvi di nuovo con i suoi allegati**, finché non togli quello: era scelto per nome. Nei dati reali non ce n'è nessuna. Per i titoli il diario legge ancora la scheda (scelta 723).
+8. **I tiri fatti prima con un talento allegato per nome restano com'erano** nel registro. «Ripeti ultimo» non li riaggancia. Nei dati reali non ce n'è nessuno.
+9. **L'anteprima del level up non vede i bonus dei talenti.** `POST /api/rules/preview` lavora sulle righe che il client manda e conosce solo la colonna «Titoli». Vale già per i bonus di uno status e di una specializzazione. L'ho letto nel codice, non l'ho provato.
+10. **Tornando alla 0018 le definizioni dei talenti restano nel database come voci** (scelta 815), invisibili al programma di prima. Risalendo tornano, senza la rarità.
+11. **I dati di esempio non hanno talenti nel catalogo** (scelta 814): in sviluppo l'editor si apre vuoto.
+12. **Restano nel programma, senza più un uso, i pezzi dei talenti scritti a mano**: lo schema `TalentIn`, il controllo della rarità in `rules.sheet_errors`, la voce `talents` dell'editor delle liste nel frontend. Vanno via con la contrazione di `characters.talents`.
+13. **La Forgia di classi e razze scrive ancora testo libero** per il «percorso talenti» e i «talenti razziali». È materia del passo 11.
+14. **`magia.talenti`** è un numero della scheda (i gradi di talento magico), non un riferimento: non l'ho toccato (SCHEMA §1).
+15. **Chiude il punto 10 del passo 9**: il suggerimento «Talento» del tiro non riconosce più nessun nome.
+16. **L'editor delle concessioni è un pezzo solo**, usato da titoli e talenti (`components/ConcessioniEditor.tsx`). I testi che dicevano «si perde con il titolo» sulle abilità e sugli status concessi ora dicono «con ciò che lo concede».
+17. **Nel diario, il dettaglio di un tiro allegato** ora somma tutti i bonus (abilità, titoli, talenti): prima contava solo quelli salvati dentro il tiro.
+18. **Non ho provato le schermate nel browser.** Vedi PASSO10.md.

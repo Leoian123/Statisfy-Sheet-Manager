@@ -8,7 +8,6 @@ import { rarityKey, romanN } from "../lib/format";
 import type { Mech } from "../api/mech";
 import { mechSummary } from "./mech/summary";
 import { gradeRarity, initials, Kv, Mastery, OgOpts, OgRow, OgTipHead, roman, TipLayer, useOgTip } from "./og";
-import { SysMsg } from "./Status";
 import { Win } from "./Win";
 
 /** Oltre questa lunghezza l'elenco ha la ricerca. */
@@ -426,21 +425,19 @@ function ActiveTip({ s, type, gradeName }: { s: ActiveSkill; type: string; grade
 }
 
 /* ====================================================================== */
-/* Talenti: rarità, origine, effetto, evoluzione                           */
+/* Talenti scritti sulla scheda prima del catalogo (D18, D59): solo da     */
+/* leggere. Quelli del catalogo sono in TalentiPersonaggio.tsx.            */
 /* ====================================================================== */
 const isEvolving = (t: Talent) => /evolutiv/i.test(`${t.origin} ${t.effect}`);
 
 export function TalentsTab({ c }: { c: Character }) {
-  const { rules } = useAppData();
-  const every = rules?.level.talent_every;
   const [q, setQ, nq] = useQuery(c.id);
   const { tip, tipId, bind } = useOgTip<number>();
   const shown = c.talents.map((t, i) => ({ t, i })).filter(({ t }) => !nq || norm(t.name).includes(nq) || norm(t.effect || "").includes(nq));
   const tipT = tip ? c.talents[tip.key] : undefined;
   return (
     <div className="og-tab">
-      <SysMsg lines={[`Prossimo talento al Lv ${c.next_talent_level}${every ? ` (ogni ${every} livelli)` : ""}.`]} />
-      <Win og title="Talenti">
+      <Win og title="Talenti (prima del catalogo)">
         <div className="og-info"><Kv k="Talenti">{c.talents.length}</Kv></div>
         {c.talents.length >= SEARCH_FROM && (
           <div className="og-tools"><Search value={q} onChange={setQ} placeholder="Cerca un talento…" label="Cerca tra i talenti" /></div>

@@ -2,6 +2,7 @@
 import type { AbilitaConosciuta } from "./pgAbilita";
 import type { Mech } from "./mech";
 import type { Spiegazione } from "./modificatori";
+import type { TalentoPosseduto } from "./talenti";
 import type { TitoloPosseduto } from "./titoli";
 
 export type Role = "master" | "player";
@@ -220,6 +221,9 @@ export interface Character {
   titles: Title[];
   skills: Skill[];
   active_skills: ActiveSkill[];
+  /** I talenti del catalogo che possiede (passo 10), ognuno con la rarità a cui lo possiede. */
+  talenti: TalentoPosseduto[];
+  /** I talenti scritti sulla scheda prima del catalogo: dato di prima, solo da leggere (D18, D59). */
   talents: Talent[];
   inventory: InventoryItem[];
   pets: Pet[];
@@ -360,8 +364,9 @@ export interface Issue {
 export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Skill" | "Skill attiva";
 /** Allegato a un tiro: modificatore intero tra −999 e 999. Un'abilità si indica con `istanza_id` (il nome lo mette
  *  il server quando mostra il tiro, con il grado del nodo); un titolo con `titolo_id`, un titolo del catalogo che il PG
- *  possiede (passo 9); talenti e Fortuna con `name`, com'è sulla scheda. */
-export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number }
+ *  possiede (passo 9); un talento con `talento_id`, allo stesso modo (passo 10). Solo il Bonus Fortuna, che è un
+ *  valore derivato e non un'entità, si indica con `name`. */
+export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number; talento_id?: number }
 /** Dichiarazione prima del tiro: "sopra" (critico 91–99, supercritico 100) o "sotto" (critico 2–9, supercritico 1). */
 export type RollCall = "sopra" | "sotto";
 /** Critico calcolato dal server sul naturale e sulla dichiarazione; null = nessun critico. */

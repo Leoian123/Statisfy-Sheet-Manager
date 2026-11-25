@@ -170,9 +170,10 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
     }
     setRolling(true);
     setErr(null);
-    // un'abilità va al server con l'id dell'istanza (un nodo, D10), un titolo con il suo id: il nome serve solo a mostrarli qui
+    // un'abilità va al server con l'id dell'istanza (un nodo, D10), un titolo e un talento con il loro id: il nome serve solo a mostrarli qui
     const mods: RollMod[] = list.map((a) => ({ kind: a.kind, name: a.name, mod: clampMod(a.mod), text: a.text.slice(0, 300),
-      ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}), ...(a.titolo_id != null ? { titolo_id: a.titolo_id } : {}) }));
+      ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}), ...(a.titolo_id != null ? { titolo_id: a.titolo_id } : {}),
+      ...(a.talento_id != null ? { talento_id: a.talento_id } : {}) }));
     try {
       const r = await api.rollForChar(c.id, { call, reason: reason.trim().slice(0, 120), mods, request_id: requestId });
       setLast(null);
@@ -356,7 +357,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
                   </div>
                 )) : <p className="small muted">Nessun risultato.</p>}
               </div>
-              <p className="footnote">Valori suggeriti: skill e skill attive +2 per Grado; titoli e talenti 0 (scrivi tu l'effetto sul tiro); Re dei Giochi = bonus Fortuna. Sono una proposta: cambiali sugli allegati.</p>
+              <p className="footnote">Valori suggeriti: abilità +2 per Grado; titoli e talenti 0 (scrivi tu l'effetto sul tiro); Bonus Fortuna = il valore della scheda. Sono una proposta: cambiali sugli allegati.</p>
             </> : <p className="small muted">Nessuna skill, titolo o talento da allegare.</p>}
           </Win>
         </div>

@@ -210,6 +210,10 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         # passo 9 (D59): i titoli scritti sulla scheda prima del catalogo sono un dato di prima, solo da leggere
         raise HTTPException(422, "I titoli scritti sulla scheda prima del catalogo non si modificano più: "
                                  "dai o togli un titolo del catalogo (Titoli, sulla scheda).")
+    if "talents" in body or "talents" in rimossi:
+        # passo 10 (D18, D59): lo stesso per i talenti scritti sulla scheda prima del catalogo
+        raise HTTPException(422, "I talenti scritti sulla scheda prima del catalogo non si modificano più: "
+                                 "dai o togli un talento del catalogo (Talenti, sulla scheda).")
     data = validate(CharacterPatch, body)
     fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
     removed = fields.pop("rimossi", None) or {}

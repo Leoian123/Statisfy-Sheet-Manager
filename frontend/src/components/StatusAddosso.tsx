@@ -39,7 +39,7 @@ function tip(s: Riga): string {
   return [
     `${s.nome}${s.stack > 1 ? ` ×${n(s.stack)}` : ""}${s.descrizione ? ` — ${s.descrizione}` : ""}`,
     s.visibile === false ? "Nascosto al giocatore: agisce, ma lui non lo vede" : "",
-    s.tratto ? `Lo ha finché possiede «${s.tratto.fonte}»: lo perde con il titolo` :
+    s.tratto ? `Lo ha finché possiede «${s.tratto.fonte}»: perdendolo, lo perde` :
     s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
     s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
     origineStatus(s),
@@ -148,7 +148,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
           <li key={s.id ?? `t${s.tratto?.concessione_id ?? s.status_id}`} title={tip(s)}>
             <span className={`chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.nome}{s.stack > 1 ? ` ×${n(s.stack)}` : ""}</span>
             {s.visibile === false && <span className="chip muted" title="Il giocatore non lo vede. Lo status agisce comunque.">nascosto</span>}
-            {s.tratto && <span className="chip gold" title={`Lo ha finché possiede «${s.tratto.fonte}»: non si modifica e non si toglie da qui, si perde con il titolo`}>da {s.tratto.fonte}</span>}
+            {s.tratto && <span className="chip gold" title={`Lo ha finché possiede «${s.tratto.fonte}»: non si modifica e non si toglie da qui, si perde con ciò che lo concede`}>da {s.tratto.fonte}</span>}
             <span className="small pg-list-txt">{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
             <span className="lu-turns">{s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}</span>
             {master && s.id != null && (() => { const id = s.id; return (

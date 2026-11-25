@@ -7,7 +7,11 @@ Passo 7c (D10, D59): il bonus di un'abilità allegato a un tiro indica **un'ista
 si legge dal catalogo quando il tiro si mostra. Le skill scritte sulla scheda non si allegano più.
 Passo 9 (D59): allo stesso modo un **titolo** si allega con l'id di un titolo del catalogo che il PG possiede
 (`kind: "Titolo"`, `titolo_id`), salvato in `roll_titolo` (app/titoli.py). I titoli scritti sulla scheda prima del
-catalogo non si allegano più. Talenti e Fortuna restano com'erano finché non diventano voci del catalogo."""
+catalogo non si allegano più.
+Passo 10 (D18, D59): lo stesso per un **talento** (`kind: "Talento"`, `talento_id`), salvato in `roll_talento`
+(app/talenti.py). I talenti scritti sulla scheda prima del catalogo non si allegano più, e nessun talento è
+riconosciuto dal nome. Il Bonus Fortuna resta una voce a parte (`kind: "Fortuna"`): è un valore derivato della
+scheda, non un'entità."""
 import secrets
 from datetime import datetime, timezone
 from typing import Literal
@@ -18,6 +22,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import rules
+from .. import talenti as TAL
 from .. import titoli as TIT
 from .. import uso as USO
 from ..auth import current_user, require_master
@@ -31,6 +36,8 @@ router = APIRouter(prefix="/api/table", tags=["table"])
 ModKind = Literal["Abilità", "Titolo", "Talento", "Fortuna"]
 ABILITA = "Abilità"
 TITOLO = "Titolo"
+TALENTO = "Talento"
+FORTUNA = "Fortuna"
 Call = Literal["sopra", "sotto"]
 FORTUNA_NAME = "Bonus Fortuna sui tiri"
 MAX_MODS = 30
@@ -39,9 +46,10 @@ MAX_MODS = 30
 class ModIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: ModKind
-    name: str = Field("", max_length=100)  # titolo, talento, Fortuna: il nome sulla scheda. Per un'abilità non serve
+    name: str = Field("", max_length=100)  # solo per «Fortuna»: la voce del Bonus Fortuna. Per il resto non serve
     istanza_id: int | None = None  # «Abilità»: l'istanza del catalogo che il PG conosce (il nodo, D10)
     titolo_id: int | None = None  # «Titolo»: un titolo del catalogo che il PG possiede (passo 9)
+    talento_id: int | None = None  # «Talento»: un talento del catalogo che il PG possiede (passo 10)
     mod: int = Field(ge=-999, le=999)
     text: str = Field("", max_length=300)
 
@@ -98,14 +106,17 @@ def _names(db: Session) -> dict[int, str]:
 
 
 def roll_out(r: Roll, names: dict[int, str], users: dict[int, str], nodi: dict[int, list[dict]] | None = None,
-             tit: dict[int, list[dict]] | None = None) -> dict:
+             tit: dict[int, list[dict]] | None = None, tal: dict[int, list[dict]] | None = None) -> dict:
     """`nodi` = i nodi allegati ai tiri (`uso.allegati`): diventano voci di `mods` di tipo «Abilità», con il nome e
-    il grado letti adesso. `tit` = i titoli allegati (`titoli.allegati`): voci di tipo «Titolo» con il nome letto
-    adesso. Le altre voci di `mods` sono quelle salvate con il tiro."""
+    il grado letti adesso. `tit` = i titoli allegati (`titoli.allegati`) e `tal` = i talenti allegati
+    (`talenti.allegati`): voci di tipo «Titolo» e «Talento» con il nome letto adesso. Le altre voci di `mods` sono
+    quelle salvate con il tiro."""
     allegati = [{"kind": ABILITA, "istanza_id": n["istanza_id"], "abilita_id": n["abilita_id"], "name": n["nome"],
                  "grado": n["grado"], "mod": n["mod"], "text": n["testo"]} for n in (nodi or {}).get(r.id, [])]
     allegati += [{"kind": TITOLO, "titolo_id": t["titolo_id"], "name": t["nome"], "mod": t["mod"], "text": t["testo"]}
                  for t in (tit or {}).get(r.id, [])]
+    allegati += [{"kind": TALENTO, "talento_id": t["talento_id"], "name": t["nome"], "mod": t["mod"], "text": t["testo"]}
+                 for t in (tal or {}).get(r.id, [])]
     return {"id": r.id, "char_id": r.char_id,
             "char_name": "Master" if r.char_id is None else names.get(r.char_id, "PG eliminato"),
             "by": "master" if r.char_id is None else "giocatore", "author_id": r.author_id,
@@ -128,20 +139,16 @@ def _users(db: Session) -> dict[int, str]:
     return {u.id: u.display_name for u in db.scalars(select(User))}
 
 
-def _attachable(c: Character) -> dict[str, set[str]]:
-    """Nomi allegabili per tipo, presi dalla scheda del PG: talenti e Fortuna. Abilità e titoli non sono qui: si
-    allegano per id (l'istanza del catalogo, il titolo del catalogo posseduto)."""
-    names = lambda xs: {str(x.get("name")) for x in (xs or []) if isinstance(x, dict) and x.get("name")}  # noqa: E731
-    ri = rules_input(c)
-    has_luck = any(d["key"] == "bonusFortuna" for d in rules.derived(ri))
-    return {"Talento": names(c.talents), "Fortuna": {FORTUNA_NAME} if has_luck else set()}
+def _ha_fortuna(c: Character) -> bool:
+    """Il Bonus Fortuna si allega solo se la scheda ha quel valore derivato. È la sola voce di un tiro che non è
+    un'entità: abilità, titoli e talenti si allegano per id."""
+    return any(d["key"] == "bonusFortuna" for d in rules.derived(rules_input(c)))
 
 
-def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict], list[dict]]:
-    """(le voci da salvare con il tiro, i nodi da allegare, i titoli da allegare): le abilità sono nodi, verificati
-    da `uso.allega`; i titoli sono titoli posseduti, verificati da `titoli.allega`."""
-    allowed = _attachable(c)
-    out, nodi, tit = [], [], []
+def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """(le voci da salvare con il tiro, i nodi, i titoli e i talenti da allegare): le abilità sono nodi, verificati
+    da `uso.allega`; titoli e talenti sono quelli posseduti, verificati da `titoli.allega` e `talenti.allega`."""
+    out, nodi, tit, tal = [], [], [], []
     for m in mods:
         if m.kind == ABILITA:
             if m.istanza_id is None:
@@ -153,10 +160,15 @@ def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict]
                 raise HTTPException(422, "Un titolo si allega con l'id di un titolo del catalogo che il PG possiede.")
             tit.append({"titolo_id": m.titolo_id, "mod": m.mod, "testo": m.text.strip()})
             continue
-        if m.name not in allowed[m.kind]:
+        if m.kind == TALENTO:
+            if m.talento_id is None:
+                raise HTTPException(422, "Un talento si allega con l'id di un talento del catalogo che il PG possiede.")
+            tal.append({"talento_id": m.talento_id, "mod": m.mod, "testo": m.text.strip()})
+            continue
+        if m.name != FORTUNA_NAME or not _ha_fortuna(c):
             raise HTTPException(422, f"«{m.name}» non è tra le voci di tipo {m.kind} nella scheda di {c.name}.")
-        out.append({"kind": m.kind, "name": m.name, "mod": m.mod, "text": m.text.strip()})
-    return out, nodi, tit
+        out.append({"kind": FORTUNA, "name": FORTUNA_NAME, "mod": m.mod, "text": m.text.strip()})
+    return out, nodi, tit, tal
 
 
 def _my_char_ids(db: Session, user: User) -> list[int]:
@@ -169,14 +181,14 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
     calcola `crit`. Il giocatore tira solo per i propri PG, il Master per tutti.
     Se `request_id` è una richiesta aperta di quel PG, diventa `risolta` (altrimenti viene ignorata)."""
     c = get_char(char_id, user, db)
-    mods, nodi, tit = _check_mods(c, data.mods)
+    mods, nodi, tit, tal = _check_mods(c, data.mods)
     tens, units, natural = d100()
     req = db.get(RollRequest, data.request_id) if data.request_id is not None else None
     if req is not None and (req.char_id != c.id or req.status != "aperta"):
         req = None
     r = Roll(char_id=c.id, author_id=user.id, reason=data.reason.strip(), tens=tens, units=units, natural=natural,
              mods=mods, total=natural + sum(m["mod"] for m in mods) + sum(n["mod"] for n in nodi)
-             + sum(t["mod"] for t in tit), call=data.call,
+             + sum(t["mod"] for t in tit) + sum(t["mod"] for t in tal), call=data.call,
              crit=crit_of(natural, data.call), secret=False,
              request_id=req.id if req else None, created_at=_now())
     db.add(r)
@@ -184,7 +196,8 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
     try:
         USO.allega(db, r, c, nodi)  # i nodi del tiro (D10): stesso albero solo se ciascuno è padroneggiato
         TIT.allega(db, r, c, tit)   # i titoli del tiro: solo titoli che possiede adesso (passo 9)
-    except (USO.UsoNonValido, TIT.TitoloNonValido) as ex:
+        TAL.allega(db, r, c, tal)   # i talenti del tiro: solo talenti che possiede adesso (passo 10)
+    except (USO.UsoNonValido, TIT.TitoloNonValido, TAL.TalentoNonValido) as ex:
         db.rollback()
         raise HTTPException(422, str(ex)) from None
     if req is not None:
@@ -195,7 +208,8 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
             r.request_id = None  # già risolta da un'altra sessione: il tiro resta, non collegato
     db.commit()
     db.refresh(r)
-    return roll_out(r, {c.id: c.name}, {user.id: user.display_name}, USO.allegati(db, [r.id]), TIT.allegati(db, [r.id]))
+    return roll_out(r, {c.id: c.name}, {user.id: user.display_name}, USO.allegati(db, [r.id]), TIT.allegati(db, [r.id]),
+                    TAL.allegati(db, [r.id]))
 
 
 @router.post("/rolls", status_code=201)
@@ -224,7 +238,8 @@ def list_rolls(char_id: int | None = None, limit: int = Query(50, ge=1, le=200),
     tiri = list(db.scalars(q))
     nodi = USO.allegati(db, [r.id for r in tiri])
     tit = TIT.allegati(db, [r.id for r in tiri])
-    return [roll_out(r, names, users, nodi, tit) for r in tiri]
+    tal = TAL.allegati(db, [r.id for r in tiri])
+    return [roll_out(r, names, users, nodi, tit, tal) for r in tiri]
 
 
 @router.post("/requests", status_code=201)

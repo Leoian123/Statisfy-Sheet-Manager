@@ -1,7 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
-from . import calcolo, modificatori, pg_abilita, risorse, rules, statistiche, status_istanze, titoli
+from . import calcolo, modificatori, pg_abilita, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -114,6 +114,9 @@ def character_out(c: Character, master: bool = False) -> dict:
         # i titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo.
         # Quelli scritti sulla scheda prima del catalogo restano in `titles`, dato di prima solo da leggere (D59)
         "titoli": titoli.di(object_session(c), c),
+        # i talenti del catalogo che possiede (passo 10), con la rarità a cui li possiede. Quelli scritti sulla scheda
+        # prima del catalogo restano in `talents`, dato di prima solo da leggere (D18, D59)
+        "talenti": talenti.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),

@@ -205,6 +205,12 @@ Passo 6c-3:
 
 **Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
 
+**Com'è stato fatto (passo 10).**
+- `talento` (`rarita` chiave o NULL), `pg_talento` e `roll_talento` (il talento allegato a un tiro, per id), revisione `0019`. Una sola funzione per tabella: `app/talenti.py`.
+- Il catalogo nasce **vuoto**; i talenti scritti sulle schede non si convertono (D18, D59).
+- Un talento possiede gli stessi due meccanismi di un titolo, facoltativi: righe di `modificatore` e di `concessione` (scelta tecnica 802). Senza righe è una descrizione.
+- Dettagli in [PASSO10.md](PASSO10.md).
+
 ### 3.7b `concessione` (D18)
 Un unico meccanismo per "una fonte concede un'entità": titoli oggi, talenti, classi e razze poi.
 
@@ -271,7 +277,7 @@ Le derivate Python dichiarano i propri parametri con il valore predefinito. Per 
 - `particolarita_id` ha `ON DELETE CASCADE`: tolta la specializzazione, le sue righe spariscono.
 - Le derivate e i loro parametri sono `rules.DERIVATE`. Oggi hanno un parametro (`divisore`) Bonus Fortuna, Evasione, Bonus EXP, Res. veleni e Res. elementi.
 - Lo status «Modifica» (flag `stat_mod`) porta bersaglio e valore sull'istanza (`status_istanza.statistica_id` o `chiave`, e `valore`): entra nel calcolo come `aumenta` attivo senza una riga propria (scelta 614).
-- Le voci possedute come tratto si agganciano con `modificatori.registra_tratti` (passi 9–11).
+- Le voci possedute come tratto si agganciano con `modificatori.registra_tratti` (passi 9–11): i titoli dal passo 9, i talenti dal passo 10.
 - Dettagli in [PASSO8.md](PASSO8.md).
 
 I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9: i titoli posseduti si agganciano con `registra_tratti`, e anche una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709). I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
@@ -346,6 +352,8 @@ Fatto al passo 9, con in più un vincolo CHECK (`unico_blocco` è NULL oppure ug
 ### 4.5b `pg_talento` e `pg_classe` (D18)
 - **`pg_talento`**: `(id, portatore, talento_id FK talento, rarita, acquisito_at)`, `UNIQUE(portatore, talento_id)`. `rarita` è quella a cui il personaggio lo possiede, già pronta per l'evoluzione futura.
 - **`pg_classe`**: `(id, pg_id FK, classe_id FK classe, livello_ottenuta INTEGER, acquisita_at)`. È l'elenco delle classi acquisite; la classe attuale è l'ultima. Sostituisce la stringa `characters.classe`.
+
+Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHECK «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, talento_id)` e `UNIQUE(npc_id, talento_id)`, `rarita` chiave o NULL (CHECK). La rarità parte da quella della definizione (scelta tecnica 804).
 
 ### 4.6 `status_istanza` (D4)
 | Colonna | Note |
@@ -835,3 +843,15 @@ Dettagli in [PASSO9.md](PASSO9.md). I numeri da 700 sono provvisori.
 709. **I tiri allegano i titoli del catalogo**, non più quelli scritti sulla scheda.
 710. **Un titolo creato con la Forgia finisce nel catalogo dei titoli** e assegnarlo è dare quel titolo; l'evoluzione toglie il titolo precedente.
 711. **La rarità ha una chiave stabile**: il nome «Non comune» si scrive con la minuscola. (D18)
+
+### Talenti (D6, D18, D59, passo 10)
+Dettagli in [PASSO10.md](PASSO10.md). I numeri da 800 sono provvisori. Misurato il 25/11/2026 su una copia del database.
+
+800. **I talenti sono un catalogo**: Mondo → Catalogo → Talenti. All'inizio è vuoto: li crei tu, uno per uno. (D18)
+801. **I talenti scritti oggi sulle schede restano leggibili**, in fondo alla sezione Talenti, come dato di prima. Sono 30, su Corax (20), Kelvin (8), Deniel (1) e Dante (1). Non si modificano più. (D18, D59)
+802. **Dai e togli un talento dalla scheda**, sezione Talenti, e scegli a che rarità il personaggio lo possiede. Parte da quella del talento. (D18)
+803. **Un talento non ha effetti automatici**: è la sua descrizione. È il punto 25, ora fatto. Se vuoi che cambi un numero o conceda un'abilità, lo scrivi nel talento, come per un titolo: Mondo → Catalogo → Talenti, «Cosa cambia ai numeri» e «Che cosa concede».
+804. **I tiri allegano i talenti del catalogo**, non più quelli scritti sulla scheda. Valgono 0: l'effetto sul tiro lo scrivi tu.
+805. **«Re dei Giochi» non è più riconosciuto dal nome.** Sulla plancia di Dante il talento scritto sulla scheda non compare più fra gli allegati; il Bonus Fortuna è la voce «Bonus Fortuna sui tiri», con il valore che la scheda calcola in quel momento. Prima era nascosta e il bonus stava sul talento.
+806. **Un talento scritto sulla scheda con una meccanica non entra più in uno scontro.** Oggi nessun talento ne ha una: al tavolo non cambia nulla.
+807. **Il diario allega i talenti del catalogo.** Una pagina già scritta tiene i suoi allegati; oggi nessuna pagina ha un talento allegato.

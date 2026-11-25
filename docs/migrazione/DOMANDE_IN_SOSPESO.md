@@ -455,3 +455,31 @@ Dettagli in [PASSO9.md](PASSO9.md).
 - **Le alternative:** dissolvibile (come adesso); non dissolvibile.
 - **Cosa cambia al tavolo:** si corregge da solo: Mondo → Catalogo → Status, «All In», «Dissolvibile».
 - Finché non rispondi si può dissolvere.
+
+## Passo 10 — Talenti
+
+Dettagli in [PASSO10.md](PASSO10.md).
+
+### 1. Quali talenti entrano nel catalogo?
+
+- **Adesso:** nessuno. Il catalogo dei talenti è vuoto e i 30 talenti scritti sulle schede (Corax 20, Kelvin 8, Deniel 1, Dante 1) restano lì, da leggere.
+- **Perché lo chiedo:** SCHEMA dice «dopo l'elenco deciso dall'autore» e D18 «si elencano e decide l'autore». Quell'elenco non c'è ancora, e non spetta a me scriverlo. I casi che D18 segnala: «Ispeziona» è sia skill sia talento; «Underdog» è sia titolo sia talento; «Re dei Giochi» è un titolo, ma sulla scheda di Dante è ancora scritto come talento; «Finesse I», «II» e «IV» sono tre talenti o uno solo che cresce?
+- **Le alternative:** li crei tu uno per uno dall'editor (come adesso); mi dai l'elenco e li scrivo io nel catalogo, senza darli a nessuno.
+- **Cosa cambia al tavolo:** finché un talento non è nel catalogo non si può dare, allegare a un tiro o al diario.
+- Finché non rispondi il catalogo resta vuoto.
+
+### 2. A che rarità si riceve un talento?
+
+- **Adesso:** alla rarità scritta nella definizione del talento. Quando lo dai puoi sceglierne un'altra, e cambiarla dopo.
+- **Perché lo chiedo:** D18 dice che il personaggio possiede il talento a una rarità sua, per l'evoluzione futura. Non dice da dove parte: dalla rarità del talento, sempre da Comune, o da quella del punto speso.
+- **Le alternative:** dalla rarità del talento (come adesso); sempre dalla più bassa; nessun valore proposto, la scegli ogni volta.
+- **Cosa cambia al tavolo:** oggi nulla nei numeri: la rarità posseduta si legge e basta.
+- Finché non rispondi parte da quella del talento.
+
+### 3. Un talento di rarità Unico può averlo più di un personaggio?
+
+- **Adesso:** sì. Un talento si dà a quanti personaggi vuoi, qualunque sia la sua rarità. Solo i titoli hanno «unico».
+- **Perché lo chiedo:** fra gli esempi di D18 c'è «Unico: Memoria Eidetica». Per i titoli «unico» vuol dire un solo possessore; per i talenti non è scritto.
+- **Le alternative:** nessun limite (come adesso); un talento può essere segnato «unico» come un titolo, e il programma rifiuta il secondo possessore.
+- **Cosa cambia al tavolo:** con la seconda, dare a un altro personaggio un talento segnato unico verrebbe rifiutato.
+- Finché non rispondi non c'è limite.

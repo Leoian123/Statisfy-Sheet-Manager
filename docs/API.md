@@ -123,7 +123,10 @@ Character = {
   titles:   {name; rarity; bonus: {[code]: number}}[];  // titoli scritti prima del catalogo: dato di prima, solo da leggere (D59)
   skills:   {name; lvl: int; pct: number|"MAX"; type: string; passive?: string}[];
   active_skills: {name; effect; lvl; pct; cost; cd: int}[];
-  talents:  {name; rarity; origin; effect}[];
+  talenti:  {id: int; talento_id: int; nome; descrizione; rarita: string|null; rarita_nome; archiviato: bool;
+             acquisito_at; modificatori: Riga[]; concessioni: Concessione[]}[];  // passo 10: i talenti del catalogo posseduti;
+                                                                              // `rarita` è quella a cui il PG lo possiede
+  talents:  {name; rarity; origin; effect}[];  // talenti scritti prima del catalogo: dato di prima, solo da leggere (D18, D59)
   inventory: Item[];      // illimitato: nessun limite di caselle, conta solo il peso (carico)
   pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
   curses:   {name; desc; bonus; malus}[];
@@ -191,6 +194,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   - Non modificabili da nessuno: `name`, `classe`, `id`, `owner_id` → 422.
   - Passo 9: `titles` (anche in `rimossi`) → 422: i titoli scritti prima del catalogo non si modificano più. I titoli si
     danno e si tolgono con `/api/titoli/pg/{id}`.
+  - Passo 10: lo stesso per `talents` (anche in `rimossi`) → 422. I talenti si danno e si tolgono con
+    `/api/talenti/pg/{id}`. Per un player resta 403, come per ogni campo del Master.
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
     `total` inviato viene ignorato (ricalcolato). Anche `titoli`, `titoli_vecchi` e `modificatori` si ignorano (passo 9).
@@ -476,10 +481,11 @@ col tiro; il client non lo invia.
 - `POST /api/table/characters/{id}/rolls` `{call: "sopra"|"sotto", reason?: str ≤120, mods?: Mod[] (max 30), request_id?: int}` → 201 `Roll`.
   Passo 7c: `Mod.kind` = `"Abilità"` | `"Titolo"` | `"Talento"` | `"Fortuna"`. Un'abilità si allega con `istanza_id` (un nodo, salvato in `roll_nodo`); nella risposta porta `name` e `grado` letti dal catalogo. `"Skill"` e `"Skill attiva"` → 422.
   Passo 9: un `"Titolo"` si allega con `titolo_id`, un titolo del catalogo che il PG possiede (salvato in `roll_titolo`); nella risposta porta `name` letto dal catalogo. Un titolo scritto sulla scheda non si allega più.
+  Passo 10: un `"Talento"` si allega con `talento_id`, un talento del catalogo che il PG possiede (salvato in `roll_talento`); nella risposta porta `name` letto dal catalogo. Un talento scritto sulla scheda non si allega più, e nessun talento è riconosciuto dal nome. Solo `"Fortuna"` si indica con `name`: è un valore derivato, non un'entità.
   `call` è **obbligatorio** (422 se manca o non è uno dei due valori), anche quando tira il Master per conto del PG.
   Player solo sui propri PG (404 altrimenti), master su tutti. Ogni `Mod` è validato (422 con messaggio): `kind` tra
-  `"Skill"|"Skill attiva"|"Titolo"|"Talento"|"Fortuna"`, `name` presente nella scheda del PG per quel tipo (`skills`, `active_skills`, `titles`,
-  `talents`; per `Fortuna` solo `"Bonus Fortuna sui tiri"` e solo se il PG ha la derivata `bonusFortuna`), `mod` intero tra −999 e 999,
+  `"Abilità"|"Titolo"|"Talento"|"Fortuna"`, con l'id che quel tipo richiede (`istanza_id`, `titolo_id`, `talento_id`);
+  per `Fortuna` `name` è solo `"Bonus Fortuna sui tiri"` e solo se il PG ha la derivata `bonusFortuna`), `mod` intero tra −999 e 999,
   `text` facoltativo ≤300. Il server calcola `natural` e `total = natural + Σ mod`. Se `request_id` è una richiesta **aperta di quel PG**
   diventa `risolta` con `roll_id`; altrimenti viene ignorata (`Roll.request_id` null).
 - `POST /api/table/rolls` `{reason?: str, call?: "sopra"|"sotto", secret?: bool}` → 201 `Roll` (solo master; `char_id` null, `by` "master",
@@ -505,6 +511,7 @@ Il frontend aggiorna tiri e richieste ogni 5 s solo con la pagina visibile (poll
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.
 - `GET /api/journal?scope=tutto|miei|gruppo&char_id&tag&q&limit≤200&offset` → `{total, tags, items: JournalEntry[]}` (fissate prima, poi dalla più recente).
 - `GET /api/journal/attachables?char_id` → `{roll, item, title, skill, talent, quest}`: candidati da allegare (tiri non segreti del PG, scheda, quest del PG e della campagna).
+  Passo 10: `talent` = i talenti del catalogo che il PG possiede; `ref` è l'id del talento (come testo). Un talento scritto sulla scheda non si propone e un nome come `ref` → 422. L'allegato resta un'istantanea.
 - `POST /api/journal` `{title ≤120, body ≤20000, tags ≤8, char_id?, visibility, pinned, attachments ≤12: [{kind, ref}]}` → 201 `JournalEntry`.
   Gli allegati li risolve il server in istantanee `{kind, ref, label, detail, rarity}`: 422 se l'elemento non c'è o non è dell'utente;
   un tiro segreto solo su pagina privata. Max `JOURNAL_MAX_ENTRIES` (1000) pagine per utente.
@@ -673,6 +680,9 @@ Solo Master (`/api/admin`, 403 altrimenti):
 
 ## Meccanica delle abilità e scontri (`/api/scontri`)
 
+- Passi 9 e 10: `titles` e `talents` non si scrivono più, e ciò che è scritto sulla scheda non entra in uno scontro (prima
+  un talento con una meccanica passiva la portava). Un titolo o un talento del catalogo agisce con i suoi modificatori e
+  con le abilità che concede.
 - **`mech` (facoltativo)** su elementi di `active_skills`, `skills`, `talents`, `titles`: meccanica strutturata
   (schema in `backend/app/mech.py`, versione `v: 1`). Ogni effetto ha Trigger, Bersaglio, Azione, Formula,
   Condizioni/Scaling; l'abilità ha costi, cooldown, timing, durata, etichette, interazioni, rider, fusione.
@@ -1023,6 +1033,26 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 **Avvisi** (D9): quando scade uno status con il flag `avvisa_scadenza` (fuori dagli scontri o a fine turno) nasce una richiesta `kind: "avviso"`, autore il sistema, per il Master. Si chiude come le altre.
 
 **Rarità** (SCHEMA §10): `GET /api/rules` → `rarita: [{chiave, nome, grado}]`; `rarities[]` ha in più `chiave`. Il bestiario (`/api/catalogo/creature`) salva e restituisce la chiave (`rarita`) con `rarita_nome`; la risposta ha `rarita: [{chiave, nome, grado}]`.
+
+## Talenti (`/api/talenti`, passo 10; D6, D18, D59; solo master)
+
+**Il catalogo** (Mondo → Catalogo → Talenti). Nasce vuoto: i talenti scritti sulle schede non si convertono.
+
+- `GET /api/talenti` → `{talenti: Talento[], rarita: [{chiave, nome, grado}], concedibili}` (`concedibili` come per i titoli).
+  - `Talento = {id, nome, descrizione, rarita (chiave|null), rarita_nome, alias[], stato, archiviata, modificatori: Riga[], concessioni: Concessione[], possessori: [{tipo: "pg"|"png", id, nome, rarita, rarita_nome}]}`.
+  - `descrizione` è l'effetto del talento (D18). `modificatori` e `concessioni` sono facoltativi e sono gli stessi dei titoli: senza, il talento non fa nulla in automatico.
+- `POST /api/talenti` `{nome, descrizione?, rarita?, alias?, modificatori?: Riga[], concessioni?: [{id?, oggetto_id, modo, parametri?}]}` → 201, il catalogo con `id`. 422: nome già usato da un talento (anche come altro nome), `rarita` che non è una chiave, righe non valide.
+- `PATCH /api/talenti/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi presenti; le righe si mandano tutte. Vale subito per chi lo possiede (D6). La rarità della definizione non tocca quella a cui ciascuno lo possiede. 404 se non esiste.
+- `POST /api/talenti/{id}/archivia` · `POST /api/talenti/{id}/ripristina`. Un talento archiviato non si dà; chi lo ha lo tiene.
+
+**I talenti di un PG.**
+
+- `POST /api/talenti/pg/{char_id}` `{talento_id, rarita?}` → 201 `{character: Character, note: string[]}`. `rarita` = quella a cui il PG lo possiede: se il campo manca vale quella della definizione, `null` = non definita. 422: talento archiviato, già posseduto, rarità che non è una chiave. 404: PG o talento che non esiste.
+- `PATCH /api/talenti/pg/{char_id}/{talento_id}` `{rarita}` → `{character, note}`: cambia la rarità a cui lo possiede.
+- `DELETE /api/talenti/pg/{char_id}/{talento_id}` → `{character, note}`.
+- Con il talento: i suoi modificatori entrano nella funzione unica come `origine: "voce"` (fonte passiva). Non entrano nella colonna `titoli`: si leggono nella spiegazione del totale.
+- Tratti e dotazioni come per i titoli; `concessa_da.fonte_tipo` e `tratto.fonte_tipo` valgono `"talento"`.
+- Un PNG può possedere talenti nello schema (`pg_talento.npc_id`) e nel servizio; non c'è ancora una rotta.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

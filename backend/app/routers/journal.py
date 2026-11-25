@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from .. import config
 from ..auth import current_user
 from ..db import get_db
+from .. import talenti as TAL
 from ..models import Campaign, Character, JournalEntry, Roll, User
 from ..serialize import quests_out
 
@@ -139,7 +140,7 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
             raise HTTPException(422, "Un tiro segreto si allega solo a una pagina privata.")
         rc = db.get(Character, r.char_id) if r.char_id is not None else None
         who = rc.name if rc else "Master"
-        mods = sum(int(m.get("mod") or 0) for m in r.mods or [] if isinstance(m, dict))
+        mods = r.total - r.natural  # tutti i bonus allegati: abilità, titoli e talenti stanno in tabelle loro
         detail = f"{who}: d100 {r.natural}" + (f" {'+' if mods >= 0 else '−'}{abs(mods)} = {r.total}" if mods else "")
         if r.call:
             detail += f" · {r.call}"
@@ -169,7 +170,16 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
                 "rarity": found.get("rarity")}
     if char is None:
         raise HTTPException(422, "Per allegare oggetti, titoli, skill o talenti scegli il personaggio della pagina.")
-    field = {"item": "inventory", "title": "titles", "talent": "talents"}.get(a.kind)
+    if a.kind == "talent":
+        # passo 10: un talento del catalogo che il PG possiede, indicato con il suo id. L'allegato resta una fotografia
+        # (nome, rarità ed effetto di adesso), ma si sceglie fra entità, non fra i nomi scritti sulla scheda
+        tid = int(a.ref) if a.ref.strip().isascii() and a.ref.strip().isdigit() and len(a.ref.strip()) < 19 else None
+        t = next((x for x in TAL.di(db, char) if x["talento_id"] == tid), None) if tid is not None else None
+        if t is None:
+            raise HTTPException(422, f"{char.name} non ha il talento allegato.")
+        return {"kind": "talent", "ref": str(t["talento_id"]), "label": _short(t["nome"], 120),
+                "detail": _short(t["descrizione"]), "rarity": t["rarita_nome"] or None}
+    field = {"item": "inventory", "title": "titles"}.get(a.kind)
     if a.kind == "skill":
         found = _find(char.skills, a.ref) or _find(char.active_skills, a.ref)
     else:
@@ -181,11 +191,9 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
                            if isinstance(v, (int, float))) or found.get("effect") or "Effetto narrativo"
     elif a.kind == "item":
         detail = " · ".join(str(x) for x in (found.get("type"), found.get("stats_text")) if x)
-    elif a.kind == "skill":
+    else:
         detail = " · ".join(str(x) for x in (f"Grado {found.get('lvl')}" if found.get("lvl") else "", found.get("type"),
                                               found.get("effect") or found.get("passive")) if x)
-    else:
-        detail = " · ".join(str(x) for x in (found.get("origin"), found.get("effect")) if x)
     return {"kind": a.kind, "ref": found["name"], "label": _short(found["name"], 120), "detail": _short(detail),
             "rarity": found.get("rarity")}
 
@@ -304,8 +312,8 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
                         for x in char.titles or [] if isinstance(x, dict) and x.get("name")]
         out["skill"] = [{"ref": x["name"], "label": x["name"], "rarity": None, "detail": f"Grado {x.get('lvl', '—')}"}
                         for x in [*(char.skills or []), *(char.active_skills or [])] if isinstance(x, dict) and x.get("name")]
-        out["talent"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": x.get("origin") or ""}
-                         for x in char.talents or [] if isinstance(x, dict) and x.get("name")]
+        out["talent"] = [{"ref": str(t["talento_id"]), "label": t["nome"], "rarity": t["rarita_nome"] or None,
+                          "detail": _short(t["descrizione"], 80)} for t in TAL.di(db, char)]
         out["quest"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": x.get("progress") or ""}
                         for x in char.quests or [] if isinstance(x, dict) and x.get("name")]
     known = {x["ref"].lower() for x in out["quest"]}

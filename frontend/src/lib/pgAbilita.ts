@@ -27,7 +27,7 @@ export function sottoRiga(a: AbilitaConosciuta): string {
   if (a.tipo === "incantesimo") return a.sfere.join(" + ") || "nessuna sfera";
   if (a.tipo === "miracolo") return a.dio ?? "—";
   if (a.tipo === "skill") return a.sfera ? `conoscenza di ${a.sfera}` : a.categoria ?? "";
-  return "concessa da un titolo";
+  return "concessa da un titolo o da un talento";
 }
 
 /** Le letture del grado che non sono «il grado del nodo» (D10), in una riga: la padronanza e, sulle radici con rami,

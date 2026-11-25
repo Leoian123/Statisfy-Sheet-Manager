@@ -16,8 +16,8 @@ Le evocazioni restano nello stato fino al passo 7.
 Dal passo 7c **un personaggio usa solo le abilità del catalogo che conosce** (`pg_abilita`, D59): le prepara
 app/uso.py (`per_motore`), con la meccanica effettiva e le specializzazioni come passive. Le abilità scritte sulle
 schede (`skills`, `active_skills`) non entrano più in uno scontro: non vengono offerte e, se una richiesta le
-indica, il motore non le trova. Talenti e titoli portano ancora le loro passive dalla scheda, finché non diventano
-voci del catalogo. L'azione indica l'abilità con la sua chiave (`abilita`, quella che lo stato dà in
+indica, il motore non le trova. Nemmeno titoli (passo 9) e talenti (passo 10) scritti sulla scheda portano più
+qualcosa: quelli del catalogo agiscono con i loro modificatori e con le abilità che concedono. L'azione indica l'abilità con la sua chiave (`abilita`, quella che lo stato dà in
 `combattenti[..].abilita[..].id`) e il paradigma con gli id dei nodi (`nodi`, D10); ogni uso si registra in
 `uso_abilita` nella stessa transazione che salva lo scontro, e «Annulla» lo toglie.
 """
@@ -35,7 +35,6 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import mech as MECH
 from .. import calcolo, creature, decisioni, libreria_forgia, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
@@ -50,11 +49,6 @@ from .characters import tidy
 router = APIRouter(prefix="/api/scontri", tags=["scontri"])
 
 HISTORY_MAX = 10
-# Ciò che della scheda porta ancora una meccanica in uno scontro: talenti e titoli, finché non sono voci del
-# catalogo (passi 9–11). Le abilità (`skills`, `active_skills`) no: valgono solo quelle del catalogo (D59).
-# Passo 9 (D59): i titoli scritti sulla scheda non portano più nulla nello scontro; un titolo del catalogo agisce con
-# i suoi modificatori e con le abilità che concede (istanze del catalogo, già in `uso.per_motore`).
-PASSIVE_SOURCES = ("talents",)
 Nodi = Field(default_factory=list, max_length=USO.MAX_NODI)
 Id = Field(min_length=1, max_length=40)
 
@@ -136,32 +130,13 @@ def now() -> str:
 
 # ---------- Costruzione dei combattenti ----------
 
-
-
 def abilities_of(c: Character) -> list[dict]:
-    """Abilità di un PG per lo scontro (passo 7c, D59): **quelle del catalogo che conosce** (`uso.per_motore`: la
-    meccanica effettiva, le specializzazioni come passive; anche quelle concesse da un titolo), più le **passive** dei
-    talenti che hanno una meccanica sulla scheda. Le abilità scritte sulla scheda (`skills`, `active_skills`) non ci sono: non si usano. E
-    un talento o un titolo con una meccanica che si lancia non la porta nello scontro: un'abilità che si usa è
-    un'istanza del catalogo (per i titoli: il tipo «attiva»)."""
-    out = USO.per_motore(object_session(c), c)
-    seen: set[str] = set()
-    for field in PASSIVE_SOURCES:
-        for x in getattr(c, field) or []:
-            if not isinstance(x, dict):
-                continue
-            raw = x.get("mech")
-            name = str(x.get("name") or "").strip()
-            if not raw or not name or name.lower() in seen:
-                continue
-            m, errs = MECH.parse(raw)
-            if errs or m.tipo != "passiva":  # solo le passive: ciò che si usa viene dal catalogo, sempre
-                continue
-            seen.add(name.lower())
-            lvl = int(rules.num(x.get("lvl")) or 1)
-            out.append({"nome": name, "grado": lvl, "efficacia": int(rules.num(x.get("efficacia")) or lvl),
-                        "mech": MECH.dump(m), "descrizione": str(x.get("effect") or "")[:300], "fonte": field})
-    return out
+    """Abilità di un PG per lo scontro (passo 7c, D59): **solo quelle del catalogo che conosce** (`uso.per_motore`: la
+    meccanica effettiva, le specializzazioni come passive; anche quelle concesse da un titolo o da un talento).
+    Nulla di ciò che è scritto sulla scheda entra in uno scontro: né le abilità (`skills`, `active_skills`), né i
+    titoli (passo 9), né i talenti (passo 10: prima un talento con una meccanica passiva la portava da qui). Un
+    titolo o un talento del catalogo agisce con i suoi modificatori e con le abilità che concede."""
+    return USO.per_motore(object_session(c), c)
 
 
 STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")

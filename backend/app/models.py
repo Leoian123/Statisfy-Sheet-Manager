@@ -1093,6 +1093,49 @@ class RollTitolo(Base):
     testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
+class Talento(Base):
+    """Un talento del catalogo (passo 10; D18, SCHEMA.md §3.7): la voce (nome, descrizione, altri nomi) più `rarita`,
+    una chiave del vocabolario chiuso o vuota = non ancora definita. Gli effetti sono la descrizione (D18); ciò che
+    cambia ai numeri e ciò che concede sono righe di `modificatore` (fonte `passiva`) e di `concessione`, lo stesso
+    meccanismo dei titoli. Solo app/talenti.py la legge e la scrive."""
+    __tablename__ = "talento"
+    __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class PgTalento(Base):
+    """Un talento posseduto (SCHEMA.md §4.5b). Il portatore è un PG o un PNG: esattamente uno. `rarita` è quella a cui
+    il personaggio lo possiede (D18: già pronta per l'evoluzione futura); vuota = non definita. Non contiene né il
+    nome né l'effetto: si leggono dal catalogo. Solo app/talenti.py la scrive. Eliminato il portatore, le sue righe
+    spariscono con lui."""
+    __tablename__ = "pg_talento"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "talento_id"),
+        UniqueConstraint("npc_id", "talento_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    talento_id: Mapped[int] = mapped_column(ForeignKey("talento.voce_id"), index=True)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class RollTalento(Base):
+    """Un talento allegato a un tiro: il talento posseduto da cui viene il bonus, con il bonus (`mod`) e la nota. Il
+    nome non si salva: si legge dal catalogo, come per i titoli (`roll_titolo`). Solo app/talenti.py la scrive."""
+    __tablename__ = "roll_talento"
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), primary_key=True)
+    talento_id: Mapped[int] = mapped_column(ForeignKey("talento.voce_id"), primary_key=True, index=True)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+
+
 @event.listens_for(Session, "before_flush")
 def _list_ids(session: Session, _ctx, _instances) -> None:
     """Punto unico: prima di ogni salvataggio, ogni elemento delle liste di una scheda ha un id stabile

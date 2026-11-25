@@ -12,7 +12,8 @@ import { Bar } from "../components/Bar";
 import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
 import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
-import { activeKind, ActiveListTab, SkillsTab, TalentsTab, type ActiveSection } from "../components/SheetLists";
+import { activeKind, ActiveListTab, SkillsTab, type ActiveSection } from "../components/SheetLists";
+import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { RarityChip } from "../components/RarityChip";
 import { SourceLegend, StatRow } from "../components/StatRow";
@@ -199,10 +200,10 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 }
 
 /* ---------- Tab ---------- */
-/* I titoli (passo 9) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli">, ListKey> = {
+/* I titoli (passo 9) e i talenti (passo 10) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "talenti">, ListKey> = {
   skill: "skills", attive: "active_skills", incantesimi: "active_skills", miracoli: "active_skills",
-  talenti: "talents", inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
+  inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
 };
 /* Skill attive, incantesimi e miracoli sono tutti in active_skills (campo `kind`): ogni tab ne modifica solo la sua parte. */
 const ACTIVE_TABS: Partial<Record<TabKey, ActiveSection>> = { attive: "Skill", incantesimi: "Incantesimo", miracoli: "Miracolo" };
@@ -233,7 +234,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "attive", label: "Skill attive (vecchie)", count: c.active_skills.filter((s) => activeKind(s) === "Skill").length },
     { key: "incantesimi", label: "Incantesimi (vecchi)", count: c.active_skills.filter((s) => activeKind(s) === "Incantesimo").length },
     { key: "miracoli", label: "Miracoli (vecchi)", count: c.active_skills.filter((s) => activeKind(s) === "Miracolo").length },
-    { key: "talenti", label: "Talenti", count: c.talents.length },
+    { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.inventory.length },
     { key: "pet", label: "Pet", count: c.pets.length },
     { key: "maledizioni", label: "Maledizioni", count: c.curses.length },
@@ -242,7 +243,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // la tab «Abilità» ha i suoi comandi; le abilità vecchie si leggono soltanto
-  const modificabile = master && tab !== "abilita" && tab !== "titoli" && !VECCHIE[tab];
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "talenti" && !VECCHIE[tab];
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
@@ -264,7 +265,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "skill" && <SkillsTab c={c} />}
         {ACTIVE_TABS[tab] && <ActiveListTab key={tab} c={c} kind={ACTIVE_TABS[tab]!} />}
-        {tab === "talenti" && <TalentsTab c={c} />}
+        {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} />}
         {tab === "pet" && <TabPet c={c} />}
         {tab === "maledizioni" && <TabMaledizioni c={c} />}

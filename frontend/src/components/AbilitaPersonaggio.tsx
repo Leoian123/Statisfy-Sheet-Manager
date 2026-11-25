@@ -119,7 +119,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                   {a.varianti.length > 0 && <span className="chip violet pa-chip" title={a.varianti.map(rigaParticolarita).join("\n")}>{a.varianti.length} var.</span>}
                   {a.specializzazioni.length > 0 && <span className="chip gold pa-chip" title={a.specializzazioni.map(rigaParticolarita).join("\n")}>{a.specializzazioni.length} spec.</span>}
                   {alGradoX(a) && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere. La specializzazione la definisce il Master, dalla richiesta nata da sola.">X</span>}
-                  {a.concessa_da && <span className="chip gold pa-chip" title={`Concessa da «${a.concessa_da.fonte}» finché la possiede: perdendo il titolo la perde`}>da {a.concessa_da.fonte}</span>}
+                  {a.concessa_da && <span className="chip gold pa-chip" title={`Concessa da «${a.concessa_da.fonte}» finché lo possiede: perdendolo, la perde`}>da {a.concessa_da.fonte}</span>}
                   {a.puo_evolvere && <span className="chip good pa-chip" title="Ha chiuso un ciclo senza ancora il suo ramo: si può proporre l'evoluzione">evolve</span>}
                   <span className={`chip ${TIPO_CHIP[a.tipo]} pa-chip pa-tipo`}>{TIPO_BREVE[a.tipo]}</span>
                   <span className="pa-grado num xs">{romano(a.grado)} · {Math.round(a.pct)}%{a.cicli_chiusi ? ` · ⟳${a.cicli_chiusi}` : ""}</span>
@@ -162,7 +162,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                           onClick={() => setScrivi({ a, quale: "specializzazione" })}>+ Specializzazione</button>}
                         <span className="spacer" />
                         {a.concessa_da
-                          ? <span className="xs muted" title="Un'abilità concessa da un titolo si perde togliendo il titolo, dalla sezione Titoli">dal titolo «{a.concessa_da.fonte}»</span>
+                          ? <span className="xs muted" title="Un'abilità concessa da un titolo o da un talento si perde togliendo ciò che la concede, dalla sua sezione della scheda">da «{a.concessa_da.fonte}»</span>
                           : <button type="button" className="btn ghost tv-mini pa-togli" disabled={busy} onClick={() => togli(a)}>Togli</button>}
                       </div>
                     )}

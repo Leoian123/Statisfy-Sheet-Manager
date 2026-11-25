@@ -19,12 +19,16 @@ const dante = {
   titles: [{ name: "Titolo di prima", rarity: "Raro", bonus: { DEX: 10 } }],
   titoli: [{ id: 1, titolo_id: 40, nome: "Baro", descrizione: "", rarita: "raro", rarita_nome: "Raro", unico: false, archiviato: false,
              acquisito_at: "", concessioni: [], modificatori: [{ testo: "DEX +10" }, { testo: "LCK −5" }] }],
+  // i talenti scritti sulla scheda prima del catalogo non si allegano più (passo 10): solo quelli del catalogo, per id.
+  // Questo si chiama come il titolo «Re dei Giochi»: il nome non deve contare nulla
   talents: [{ name: "Re dei Giochi", rarity: "Epico", origin: "Evolutivo", effect: "Fortuna +25" }],
+  talenti: [{ id: 3, talento_id: 71, nome: "Re dei Giochi", descrizione: "Vince spesso.", rarita: "epico", rarita_nome: "Epico",
+              archiviato: false, acquisito_at: "", modificatori: [], concessioni: [] }],
 } as unknown as Char;
 
-test("valori suggeriti: +2 per Grado, titoli 0, Re dei Giochi = bonus Fortuna", () => {
+test("valori suggeriti: +2 per Grado, titoli e talenti 0, il Bonus Fortuna è una voce a parte", () => {
   const g = attachables(dante);
-  assert.deepEqual(g.map((x) => x.label), ["Abilità", "Titoli", "Talenti"]);
+  assert.deepEqual(g.map((x) => x.label), ["Abilità", "Titoli", "Talenti", "Statistiche"]);
   assert.equal(g[0].items[0].mod, 8);
   assert.equal(g[0].items[1].mod, 4);
   // un'abilità è un nodo: porta l'id dell'istanza, ed è quello che va al server
@@ -35,22 +39,24 @@ test("valori suggeriti: +2 per Grado, titoli 0, Re dei Giochi = bonus Fortuna", 
   assert.equal(g[1].items[0].text, "DEX +10, LCK −5");
   assert.deepEqual([g[1].items[0].kind, g[1].items[0].titolo_id, g[1].items[0].key], ["Titolo", 40, "ti:40"]);
   assert.ok(!g.flatMap((x) => x.items).some((i) => i.name === "Titolo di prima"));
+  // un talento si allega con il suo id e vale 0, comunque si chiami: nessun nome è riconosciuto
   const re = g[2].items[0];
-  assert.equal(re.mod, 13);
-  assert.match(re.text, /LCK 1333\/100/);
+  assert.deepEqual([re.kind, re.talento_id, re.key, re.mod, re.text], ["Talento", 71, "ta:71", 0, "Vince spesso."]);
+  assert.equal(g[2].items.length, 1);
+  const f = g[3].items[0];
+  assert.deepEqual([f.kind, f.mod, f.sub], ["Fortuna", 13, "ora +13,33"]);
 });
 
-test("senza Re dei Giochi il bonus Fortuna è una voce a parte; senza bonusFortuna niente voce", () => {
-  const c = { ...dante, talents: [] } as unknown as Char;
-  const g = attachables(c);
-  assert.equal(g.at(-1)!.label, "Statistiche");
+test("il Bonus Fortuna c'è per chi ha quel valore sulla scheda, con o senza talenti", () => {
+  const g = attachables({ ...dante, talenti: [] } as unknown as Char);
+  assert.deepEqual(g.map((x) => x.label), ["Abilità", "Titoli", "Statistiche"]);
   assert.equal(g.at(-1)!.items[0].kind, "Fortuna");
-  const none = attachables({ ...dante, talents: [], derived: [] } as unknown as Char);
+  const none = attachables({ ...dante, derived: [] } as unknown as Char);
   assert.ok(!none.some((x) => x.label === "Statistiche"));
 });
 
 test("PG vuoto: nessun gruppo", () => {
-  assert.deepEqual(attachables({ derived: [], abilita: [], titoli: [], talents: [] } as unknown as Char), []);
+  assert.deepEqual(attachables({ derived: [], abilita: [], titoli: [], talenti: [], talents: [] } as unknown as Char), []);
 });
 
 test("clampMod", () => {
@@ -73,7 +79,10 @@ test("filterGroups cerca in nome, sottotitolo ed effetto e toglie i gruppi vuoti
 test("fromRoll rifà gli allegati con i valori usati e segnala quelli spariti", () => {
   const g = attachables(dante);
   const x = fromRoll({ reason: "Bluff al tavolo", call: "sotto", mods: [
-    { kind: "Talento", name: "Re dei Giochi", mod: 20, text: "" },
+    // un talento si ritrova con il suo id: il nome può essere cambiato nel catalogo
+    { kind: "Talento", talento_id: 71, name: "Un nome di prima", mod: 20, text: "" },
+    // un talento allegato per nome prima del catalogo non aggancia quello del catalogo che si chiama uguale
+    { kind: "Talento", name: "Re dei Giochi", mod: 7, text: "" },
     // un'abilità si ritrova con l'id dell'istanza: il nome può essere cambiato nel catalogo
     { kind: "Abilità", istanza_id: 11, name: "Un nome di prima", mod: 5000, text: "" },
     { kind: "Titolo", name: "Titolo evoluto e sparito", mod: 3, text: "" },
@@ -86,11 +95,11 @@ test("fromRoll rifà gli allegati con i valori usati e segnala quelli spariti", 
   ] }, g);
   assert.equal(x.reason, "Bluff al tavolo");
   assert.equal(x.call, "sotto");
-  assert.deepEqual(Object.keys(x.attached).sort(), ["ab:11", "ta:Re dei Giochi", "ti:40"]);
+  assert.deepEqual(Object.keys(x.attached).sort(), ["ab:11", "ta:71", "ti:40"]);
   assert.equal(x.attached["ti:40"].mod, 4);
-  assert.equal(x.attached["ta:Re dei Giochi"].mod, 20);
+  assert.equal(x.attached["ta:71"].mod, 20);
   assert.equal(x.attached["ab:11"].mod, 999);
-  assert.deepEqual(x.missing, ["Titolo evoluto e sparito", "Lettura delle carte", "Tolta"]);
+  assert.deepEqual(x.missing, ["Re dei Giochi", "Titolo evoluto e sparito", "Lettura delle carte", "Tolta"]);
 });
 
 test("fromRoll di un tiro del Master senza dichiarazione né allegati", () => {

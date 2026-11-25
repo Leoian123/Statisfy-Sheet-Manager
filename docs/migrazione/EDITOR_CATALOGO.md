@@ -105,5 +105,5 @@ Guardate solo attraverso il contenuto della pagina e non in immagine, perché il
 
 - **Una domanda sulle regole** in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), sezione «Editor del catalogo»: livello e rarità della specie negli incontri.
 - **Gli effetti numerici di uno status** (`status.mech`) restano vuoti: arrivano con i modificatori (passo 8).
-- **Talenti, classi, razze, titoli** non hanno ancora le loro tabelle: i loro editor arrivano con quei passi.
+- **Titoli** (passo 9) e **talenti** (passo 10) hanno il loro editor in Mondo → Catalogo. **Classi e razze** non hanno ancora le loro tabelle: i loro editor arrivano con il passo 11.
 - I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE.md), sezione «Editor del catalogo».

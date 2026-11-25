@@ -35,6 +35,16 @@ def titolo_id(client, h, kid, nome: str) -> int:
     return next(t["titolo_id"] for t in client.get(f"/api/characters/{kid}", headers=h).json()["titoli"] if t["nome"] == nome)
 
 
+def talento(client, kid, nome: str, **campi) -> int:
+    """Un talento nuovo del catalogo, dato al PG (passo 10: un talento si allega con il suo id). Ritorna l'id."""
+    m = login(client, "master")
+    r = client.post("/api/talenti", headers=m, json={"nome": nome, **campi})
+    assert r.status_code == 201, r.text
+    tid = r.json()["id"]
+    assert client.post(f"/api/talenti/pg/{kid}", headers=m, json={"talento_id": tid}).status_code == 201
+    return tid
+
+
 def test_roll_with_mods_total(client, p1, monkeypatch):
     fixed_dice(monkeypatch, 0, 1)  # 01 naturale
     kid = kelvin_id(client, p1)
@@ -42,12 +52,12 @@ def test_roll_with_mods_total(client, p1, monkeypatch):
     domare = dai_abilita(client, login(client, "master"), kid, "Domare", grado=6)["istanza_id"]
     mods = [{"kind": "Abilità", "istanza_id": domare, "mod": 12, "text": "Grado VI"},
             {"kind": "Titolo", "titolo_id": titolo_id(client, p1, kid, "Domatore delle Epoche"), "mod": -3},
-            {"kind": "Talento", "name": "Segugio", "mod": 0}]
+            {"kind": "Talento", "talento_id": talento(client, kid, "Fiuto"), "mod": 2}]
     r = client.post(f"/api/table/characters/{kid}/rolls", headers=p1, json={"reason": "Domare il lupo", "call": "sotto", "mods": mods})
     assert r.status_code == 201, r.text
     b = r.json()
-    assert b["natural"] == 1 and b["total"] == 1 + 12 - 3
-    assert [m["name"] for m in b["mods"]] == ["Domare", "Domatore delle Epoche", "Segugio"]
+    assert b["natural"] == 1 and b["total"] == 1 + 12 - 3 + 2
+    assert [m["name"] for m in b["mods"]] == ["Domare", "Domatore delle Epoche", "Fiuto"]
     assert (b["mods"][0]["kind"], b["mods"][0]["istanza_id"], b["mods"][0]["grado"], b["mods"][0]["text"]) == ("Abilità", domare, 6, "Grado VI")
     assert b["mods"][1]["text"] == "" and b["mods"][1]["kind"] == "Titolo" and b["mods"][1]["titolo_id"]
     # passo 9 (D59): un titolo scritto sulla scheda prima del catalogo non si allega più, nemmeno per nome
@@ -84,10 +94,20 @@ def test_fortuna_for_dante(client, master):
     did = char_id(client, master, "Dante")
     p6 = login(client, "giocatore6")
     r = client.post(f"/api/table/characters/{did}/rolls", headers=p6,
-                    json={"call": "sopra", "mods": [{"kind": "Fortuna", "name": "Bonus Fortuna sui tiri", "mod": 13},
-                                   {"kind": "Talento", "name": "Re dei Giochi", "mod": 13}]})
+                    json={"call": "sopra", "mods": [{"kind": "Fortuna", "name": "Bonus Fortuna sui tiri", "mod": 13}]})
     assert r.status_code == 201, r.text
-    assert r.json()["total"] == r.json()["natural"] + 26
+    assert r.json()["total"] == r.json()["natural"] + 13
+    # passo 10: il talento «Re dei Giochi» scritto sulla scheda di Dante non si allega più, né per nome né altrimenti
+    url = f"/api/table/characters/{did}/rolls"
+    r = client.post(url, headers=p6, json={"call": "sopra", "mods": [{"kind": "Talento", "name": "Re dei Giochi", "mod": 13}]})
+    assert r.status_code == 422 and "id di un talento del catalogo" in r.json()["detail"]
+    # Kelvin non ha la Fortuna: la voce «Fortuna» non c'è, qualunque nome porti
+    kid = char_id(client, master, "Kelvin")
+    for nome in ("Bonus Fortuna sui tiri", "Re dei Giochi"):
+        r = client.post(f"/api/table/characters/{kid}/rolls", headers=master,
+                        json={"call": "sopra", "mods": [{"kind": "Fortuna", "name": nome, "mod": 1}]})
+        assert r.status_code == 422, nome
+    assert client.post(url, headers=p6, json={"call": "sopra", "mods": [{"kind": "Fortuna", "name": "Altro", "mod": 1}]}).status_code == 422
 
 
 def test_permissions(client, master, p1, p2):

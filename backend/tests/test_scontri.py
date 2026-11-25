@@ -9,15 +9,10 @@ TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 
 def give(client, master, char_id, name, mech, field="active_skills", **extra):
     """Dà al PG un'abilità che può usare: un'abilità del catalogo con quella meccanica, al grado 5 (`lvl`). Ritorna
-    la chiave con cui un'azione la indica. Con `field` = talents o titles scrive invece la voce sulla scheda, com'è
-    ancora per talenti e titoli (e ritorna la scheda)."""
-    if field in ("active_skills", "skills"):
-        return dai_abilita(client, master, char_id, name, mech, grado=extra.pop("lvl", 5), **extra)["chiave"]
-    c = client.get(f"/api/characters/{char_id}", headers=master).json()
-    items = c[field] + [{"name": name, "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, "mech": mech, **extra}]
-    r = client.patch(f"/api/characters/{char_id}", json={field: items}, headers=master)
-    assert r.status_code == 200, r.text
-    return r.json()
+    la chiave con cui un'azione la indica. `field` dice solo che tipo di abilità era prima del catalogo: titoli e
+    talenti scritti sulla scheda non si scrivono più (passi 9 e 10) e non portano nulla in uno scontro."""
+    assert field in ("active_skills", "skills"), field
+    return dai_abilita(client, master, char_id, name, mech, grado=extra.pop("lvl", 5), **extra)["chiave"]
 
 
 def old(client, master, char_id, name, mech=None, field="active_skills", **extra):
