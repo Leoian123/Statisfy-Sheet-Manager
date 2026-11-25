@@ -692,6 +692,10 @@ Con i valori esatti (D38) una barra arrotonda verso il basso: 99,6 si mostra 99.
 
 Si sommano: due morti in un'ora danno −20%.
 
+## D58 — Il bonus EXP della morte si rinnova
+
+Lo «Slancio di rinascita» non si somma: chi muore di nuovo mentre ce l'ha addosso lo tiene una volta sola (+50%) e torna alla durata piena. Si sommano solo il malus (D57).
+
 ---
 
 ## Scelte tecniche

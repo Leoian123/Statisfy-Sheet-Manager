@@ -2,7 +2,7 @@
 
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
-> **Aperte: una**, in fondo, sezione «Passo 6c-3».
+> **Aperte: nessuna.** L'ultima, del passo 6c-3, ha risposta in D58.
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -265,3 +265,4 @@ Nasce da D57. È scritto cosa fa il programma adesso.
   basta).
 - Finché i modificatori non ci sono (passo 8) il bonus non cambia i numeri: la scelta conta da allora.
 - Finché non rispondi resta com'è.
+- **Risposta: D58.** Si rinnova, non si somma: è già il comportamento del programma.
