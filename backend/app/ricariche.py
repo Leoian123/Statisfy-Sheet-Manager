@@ -1,5 +1,5 @@
-"""Le ricariche delle abilità che un personaggio conosce (D39, D73, D86, D96, D97; docs/migrazione/D61_D73.md,
-D84_D86.md, D96_D98.md).
+"""Le ricariche delle abilità che un personaggio conosce (D39, D73, D86, D96, D97, D104; docs/migrazione/D61_D73.md,
+D84_D86.md, D96_D98.md, D102_D104.md).
 
 È il solo modulo che legge e scrive `ricarica`.
 
@@ -14,6 +14,11 @@ D84_D86.md, D96_D98.md).
   ricarica intera. Gli altri usi restano disponibili mentre scorre: la riga li conta (`usi`) e la ricarica non
   cambia. Quando finisce la riga sparisce, e con lei il conto: gli usi tornano tutti. Una riga esiste solo finché la
   ricarica scorre.
+- **Gli usi disponibili si calcolano sul momento (D104)**: la riga ricorda solo quanti usi sono stati spesi e
+  quanto manca, mai quanti erano gli usi per ricarica quando è partita. Chi legge fa «usi per ricarica di adesso
+  meno quelli spesi», mai sotto zero (`calcolo.usi_disponibili`). Se gli usi per ricarica salgono mentre scorre
+  l'uso in più c'è subito; se scendono non si restituisce nulla e il conto degli spesi non si ritocca. Nessuna
+  funzione qui allunga o fa ripartire una ricarica che scorre.
 - **La ricarica può essere molto lunga** (D73): giorni, mesi, anni. L'unità è della meccanica (`mech.Cooldown`); qui
   tutto è secondi di tempo di gioco, senza un tetto. Nessun uso dell'ora reale.
 - **Scala solo quando il tempo passa** per il portatore: `passa` è chiamata da `tempo.avanza_tempo` (il Master che fa
