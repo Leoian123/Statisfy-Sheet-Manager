@@ -241,7 +241,7 @@ function Details({ c, onChange }: { c: Character; onChange: (c: Character) => vo
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // la tab «Abilità» ha i suoi comandi; le abilità vecchie si leggono soltanto
   const modificabile = master && tab !== "abilita" && !VECCHIE[tab];
-  if (edit && modificabile && tab !== "abilita") {
+  if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
         {tab === "profilo"
