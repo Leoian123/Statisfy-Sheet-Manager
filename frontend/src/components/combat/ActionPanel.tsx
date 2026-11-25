@@ -6,6 +6,7 @@ import { isResourceCost } from "../../api/mech";
 import { battleApi, resourceValue, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { durataCirca } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
+import { fermaPerRicarica } from "../../lib/ricariche";
 import { ni } from "./CombatantCard";
 import { ParadigmPicker } from "./ParadigmPicker";
 
@@ -34,8 +35,10 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
   if (!myTurn && !forza) return "non è il tuo turno";
   const uso = chiaveUso(a);  // D86: la ricarica è dell'abilità, con qualunque istanza la si usi
   const cd = c.cooldown?.[uso];
-  if (cd) return `in ricarica (${cd})`;
-  if (c.ricarica_lunga?.[uso]) return `in ricarica (${durataCirca(c.ricarica_lunga[uso])} di tempo di gioco)`;
+  // D96: la ricarica ferma l'abilità solo quando gli usi sono finiti; finché ne restano si usa mentre scorre
+  if (fermaPerRicarica(a, !!cd || !!c.ricarica_lunga?.[uso])) {
+    return cd ? `in ricarica (${cd})` : `in ricarica (${durataCirca(c.ricarica_lunga?.[uso] ?? 0)} di tempo di gioco)`;
+  }
   for (const k of a.costi) {
     if (k.per === "lancio" && isResourceCost(k.risorsa) && resourceValue(c, k.risorsa) < k.valore) return `${k.risorsa} insufficienti`;
   }

@@ -25,9 +25,10 @@ export interface Modulo {
   modificatori: Bozza[];
 }
 
-/** Una specializzazione non prende il valore da un'istanza; sulla potenza agisce solo quella di un miracolo. */
+/** Una specializzazione non prende il valore da un'istanza; sulla potenza agisce solo quella di un miracolo. Per il
+ *  resto è una passiva come le altre: può dichiarare anche gli usi per ricarica di un'abilità (D98). */
 export const limitiSpecializzazione = (miracolo: boolean): Limiti =>
-  ({ valoreIstanza: false, potenza: miracolo ? "proprio" : "no", usiRicarica: false });  // D86: una specializzazione non cambia gli usi per ricarica
+  ({ valoreIstanza: false, potenza: miracolo ? "proprio" : "no" });
 
 const testo = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? String(n).replace(".", ",") : "");
 /** Numero scritto all'italiana («0,1»); null se vuoto, NaN se non è un numero. */

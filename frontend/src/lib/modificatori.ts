@@ -18,9 +18,6 @@ export interface Limiti {
   /** "tutti" = uno status sceglie un miracolo o tutti; "proprio" = la specializzazione di un miracolo agisce solo sul
    *  suo; "no" = la specializzazione di un'abilità che non è un miracolo */
   potenza: "tutti" | "proprio" | "no";
-  /** false = chi concede non può cambiare gli usi per ricarica di un'abilità (D86: solo una passiva o uno status;
-   *  una specializzazione no). Senza indicarlo: può. */
-  usiRicarica?: boolean;
 }
 
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false }).replace("-", "−");
@@ -57,10 +54,10 @@ export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod |
            tipo: tipo === "usi_ricarica" && b.bersaglio_tipo !== "usi_ricarica" ? "somma" : b.tipo };
 }
 
-/** I tipi di bersaglio che l'editor propone a chi concede. */
+/** I tipi di bersaglio che l'editor propone a chi concede. Gli usi per ricarica li può dichiarare chiunque porti
+ *  modificatori: una passiva, uno status, una specializzazione (D98). */
 export function bersagliAmmessi(voc: VocabolarioMod, limiti: Limiti): VocabolarioMod["bersagli"] {
-  return voc.bersagli.filter((b) => (b.v !== "potenza" || limiti.potenza !== "no")
-                                    && (b.v !== "usi_ricarica" || limiti.usiRicarica !== false));
+  return voc.bersagli.filter((b) => b.v !== "potenza" || limiti.potenza !== "no");
 }
 
 /** I parametri che la formula di quella derivata dichiara. */
@@ -77,7 +74,6 @@ export function erroreBozze(righe: Bozza[], limiti: Limiti): string {
     if (b.bersaglio_tipo === "risorsa_max" && b.risorsa_id == null) return `${n}: scegli la risorsa.`;
     if (b.bersaglio_tipo === "derivata" && !b.derivata) return `${n}: scegli il valore derivato.`;
     if (b.bersaglio_tipo === "potenza" && limiti.potenza === "no") return `${n}: solo la specializzazione di un miracolo agisce sulla potenza.`;
-    if (b.bersaglio_tipo === "usi_ricarica" && limiti.usiRicarica === false) return `${n}: gli usi per ricarica li cambia solo una passiva o uno status.`;
     if (b.bersaglio_tipo === "usi_ricarica" && b.abilita_id == null) return `${n}: scegli l'abilità.`;
     if (!(b.istanza && limiti.valoreIstanza)) {
       const v = numero(b.valore);

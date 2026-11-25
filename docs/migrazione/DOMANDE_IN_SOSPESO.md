@@ -678,3 +678,18 @@ Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma fun
 - **Adesso:** no. Una specializzazione che dà «+5% critico» vale sempre, qualunque nodo si scelga. Tacciono solo le passive che agiscono dentro un'azione (scelta 1503).
 - **Perché lo chiedo:** D84 dice «non si applicano le passive dei rami fratelli né dei discendenti», senza distinguere.
 - **Cosa cambia al tavolo:** il critico sulla scheda è uno solo, oppure cambia secondo il nodo con cui si lancia.
+
+## Dopo D91–D100
+
+### Parte D96–D98
+
+Dettagli in [D96_D98.md](D96_D98.md). Non blocca: il programma funziona con ciò che è scritto in «Adesso».
+
+#### 1. Se gli usi per ricarica aumentano mentre la ricarica scorre, l'uso in più c'è subito?
+
+- **Adesso:** sì. Dardo Arcano, 1 uso, ricarica di un giorno: lo lanci, poi ricevi uno status che porta gli usi a 2. Puoi lanciarlo di nuovo subito, e la ricarica continua da dov'era.
+- **Perché lo chiedo:** D96 parla di usi che ci sono già quando la ricarica parte. Non dice che cosa succede se arrivano dopo.
+- **Le alternative:**
+  - c'è subito (come adesso): contano gli usi di adesso meno quelli già fatti;
+  - vale dalla ricarica successiva: fino alla fine di questa restano gli usi che c'erano quando è partita.
+- **Cosa cambia al tavolo:** uno status o una passiva che dà un uso in più permette un lancio immediato di un'abilità in ricarica; oppure serve aspettare che la ricarica finisca.
