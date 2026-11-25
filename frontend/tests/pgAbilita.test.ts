@@ -187,13 +187,14 @@ test("D89: finché vale un prestito o un blocco la riga mostra il grado a cui si
 
 test("D88, D89: l'avanzamento dato e l'insight, da leggere", () => {
   const e: Avanzamento = { istanza_id: 1, punti: 5, moltiplicatore: 1, grado_prima: 2, pct_prima: 0, grado: 3, pct: 71.72, avanzo: 0,
-                           agito: 10, passi: [], avvisi: [] };
+                           flusso: [], agito: 10, passi: [], avvisi: [] };
   assert.deepEqual(testoAvanzamento("Spada", e), ["«Spada»: +5% dati → dal grado II, 0% al grado III, 71,72% (agiva al grado X)."]);
   const fermo = { ...e, grado: 2, pct: 0, agito: 2, avvisi: ["«Spada: Iaido» discende da «Spada»: nulla è stato scritto."] };
   assert.deepEqual(testoAvanzamento("Spada: Iaido", fermo), ["«Spada: Iaido»: nessun avanzamento.", fermo.avvisi[0]]);
   const i: Insight = { id: 1, pg_id: 1, npc_id: null, portatore: "Kelvin", istanza_id: 1, abilita_id: 1, abilita: "Spada",
                        fonte: "Scuola di scherma", fonte_tipo: "titolo", grado_concesso: 1, punti: 100, grado_prima: 5, pct_prima: 0,
-                       grado_dopo: 5, pct_dopo: 15.26, stato: "applicato", nuova_istanza_id: null, creato_at: "", modificabile: true };
+                       grado_dopo: 5, pct_dopo: 15.26, stato: "applicato", verso: "ricevuto", istanza_nata: false, nuova_istanza_id: null,
+                       creato_at: "", modificabile: true };
   assert.equal(testoInsight(i), "Insight su «Spada»: l'ha ricevuta di nuovo al grado I da Scuola di scherma e la aveva già. Dal grado V, 0% al grado V, 15,26%.");
 });
 
@@ -216,4 +217,20 @@ test("D100: un nodo fuso è una voce sola, con il grado dei suoi percorsi e l'is
   assert.equal(testoParticolarita(part({ tipo: "specializzazione", mech_testo: "", modificatori: [{ ...mod, sotto_il_nodo: true }] })),
                "Prob. critico +5 (vale usando questo nodo o un suo ramo)");
   assert.equal(testoParticolarita(part({ tipo: "specializzazione", mech_testo: "", modificatori: [{ ...mod, sotto_il_nodo: false }] })), "Prob. critico +5");
+});
+
+test("D91, D92, D93: la salita, l'insight su un nuovo percorso e i punti oltre l'ultimo grado, da leggere", () => {
+  const i: Insight = { id: 1, pg_id: 1, npc_id: null, portatore: "Kelvin", istanza_id: 1, abilita_id: 1, abilita: "Spada",
+                       fonte: "Scuola di scherma", fonte_tipo: "titolo", grado_concesso: 5, punti: 100, grado_prima: 2, pct_prima: 0,
+                       grado_dopo: 5, pct_dopo: 24.41, stato: "applicato", verso: "percorso", istanza_nata: false, nuova_istanza_id: null,
+                       creato_at: "", modificabile: true };
+  assert.equal(testoInsight(i), "Insight su «Spada»: l'ha ricevuta al grado V da Scuola di scherma e la aveva più in basso. "
+    + "Sale al grado ricevuto, e il percorso che aveva fatto conta come avanzamento. Dal grado II, 0% al grado V, 24,41%.");
+  const nata: Insight = { ...i, verso: "ricevuto", istanza_nata: true, grado_concesso: 1, grado_prima: 1, grado_dopo: 2, pct_dopo: 0 };
+  assert.equal(testoInsight(nata), "Insight su «Spada»: l'ha ricevuta di nuovo al grado I da Scuola di scherma e la aveva già al grado massimo. "
+    + "L'insight è andato su un nuovo percorso, nato adesso: al grado II, 0%.");
+  const oltre: Avanzamento = { istanza_id: 1, punti: 10, moltiplicatore: 1, grado_prima: 10, pct_prima: 100, grado: 10, pct: 100, avanzo: 0,
+                               flusso: [{ istanza_id: 2, nata: true, punti: 10, grado_prima: 1, pct_prima: 0, grado: 4, pct: 49.2 }],
+                               agito: 10, passi: [], avvisi: ["«Spada» è al grado 10, 100%: 10 punti in eccesso sono passati a una nuova istanza."] };
+  assert.deepEqual(testoAvanzamento("Spada", oltre), ["«Spada»: +10% dati, ma è già al grado X, 100%: i punti passano oltre.", oltre.avvisi[0]]);
 });

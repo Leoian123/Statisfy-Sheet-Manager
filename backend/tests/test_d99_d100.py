@@ -271,7 +271,8 @@ def test_d100_a_granted_level_never_fuses(client, master):
     tid = titolo(client, master, "Maestro d'armi",
                  concessioni=[{"oggetto_id": d["spada"], "vincolata": True, "parametri": {"grado": 10}}])["id"]
     dai_titolo(client, master, 1, tid)
-    lista = [a for a in conosciute(client, master) if a["abilita_id"] == d["spada"]]
+    # (la concessione vincolata dà il suo insight, che per chi ha l'abilità a X apre un nuovo percorso: D92, D95)
+    lista = [a for a in conosciute(client, master) if a["abilita_id"] == d["spada"] and a["grado"] == 10]
     assert len(lista) == 2 and all(len(a["percorsi"]) == 1 for a in lista)
     assert {a["grado_abilita"] for a in lista} == {10}                           # non si sommano (scelta 1300)
     with SessionLocal() as db:

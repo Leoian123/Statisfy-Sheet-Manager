@@ -1172,8 +1172,10 @@ class Concessione(Base):
 class Consegna(Base):
     """Quante volte un personaggio ha **ricevuto** una concessione (D90): una riga per concessione e portatore, con
     il conto. Serve al limite dichiarato sulla concessione (`concessione.limite_consegne`): raggiunto il limite, le
-    ricezioni dopo non consegnano nulla e non danno insight. Conta ogni ricezione: la consegna di una concessione non
-    vincolata e l'arrivo di una fonte che concede un'abilità in modo vincolato (D88). Il portatore è un PG o un PNG.
+    ricezioni dopo non consegnano nulla e non danno insight. Conta ogni consegna di una concessione non vincolata.
+    **Per una concessione vincolata la riga dice che è già valsa per quel personaggio (D95)**: nasce la prima volta
+    che la concessione vale per lui, ed è ciò che il programma ricorda per non dare l'insight una seconda volta.
+    Il portatore è un PG o un PNG.
     Sparita la concessione o il personaggio, il conto sparisce con loro. Solo app/consegne.py la legge e la scrive."""
     __tablename__ = "consegna"
     __table_args__ = (
@@ -1192,6 +1194,7 @@ class Consegna(Base):
 
 
 _STATI_INSIGHT = ("applicato", "annullato", "riappreso")
+_VERSI_INSIGHT = ("ricevuto", "percorso")
 
 
 class Insight(Base):
@@ -1202,12 +1205,18 @@ class Insight(Base):
     `grado_prima`/`pct_prima` e `grado_dopo`/`pct_dopo` = l'istanza prima e dopo, per poterlo annullare.
     `stato`: `applicato`; `annullato` (il Master lo ha tolto); `riappreso` (il giocatore ha preferito riapprendere
     l'abilità da zero come nuova istanza, D62: l'insight è stato tolto ed è nata `nuova_istanza_id`).
-    `ticket_id` = l'avviso con cui il Master ne ha avuto notizia. Solo app/insight.py la legge e la scrive."""
+    `ticket_id` = l'avviso con cui il Master ne ha avuto notizia.
+    `verso` (D91): `ricevuto` = il personaggio la aveva a un grado non inferiore, e il grado ricevuto è diventato
+    avanzamento (D88: `punti` maturati al grado concesso); `percorso` = la aveva più in basso, è salito al grado
+    consegnato (`grado_concesso`) e il suo percorso è diventato avanzamento (`punti` maturati a `grado_prima`).
+    `istanza_nata` (D92): la aveva solo a X, e l'istanza su cui l'insight è scritto è nata per riceverlo.
+    Solo app/insight.py la legge e la scrive."""
     __tablename__ = "insight"
     __table_args__ = (
         CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         CheckConstraint(_in("stato", _STATI_INSIGHT), name="stato"),
         CheckConstraint("grado_concesso >= 1", name="grado_concesso"),
+        CheckConstraint(_in("verso", _VERSI_INSIGHT), name="verso"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1224,6 +1233,8 @@ class Insight(Base):
     pct_dopo: Mapped[float] = mapped_column(Float, nullable=False)
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="applicato", server_default="applicato")
     nuova_istanza_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None)
+    verso: Mapped[str] = mapped_column(String(10), nullable=False, default="ricevuto", server_default="ricevuto")
+    istanza_nata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
     creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 

@@ -171,11 +171,12 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
             <li key={i.id} title={`${testoInsight(i)}\nUn insight è un avanzamento dato dal programma quando si riceve di nuovo un'abilità che si ha già: resta anche se la fonte si perde.`}>
               <span className="chip gold pa-chip">insight</span>
               <span className="small pa-part-t">{testoInsight(i)}</span>
-              {(master || proprietario) && tipo === "pg" && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
+              {(master || proprietario) && tipo === "pg" && i.verso !== "percorso" && !i.istanza_nata && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
                 title={i.modificabile ? "Al posto dell'insight: riapprendi l'abilità da zero, come nuova istanza al grado I" : "L'abilità è cambiata dopo l'insight: non si può più convertire"}
                 onClick={() => riapprendiInvece(i)}>Riapprendi invece</button>}
               {master && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
-                title={i.modificabile ? "Toglie l'insight: l'abilità torna com'era" : "L'abilità è cambiata dopo l'insight: correggi a mano grado e percentuale"}
+                title={i.modificabile ? (i.istanza_nata ? "Toglie l'insight: il nuovo percorso resta aperto, dal grado I" : i.verso === "percorso"
+                  ? "Annulla la salita: l'abilità torna al grado che aveva prima di riceverla" : "Toglie l'insight: l'abilità torna com'era") : "L'abilità è cambiata dopo l'insight: correggi a mano grado e percentuale"}
                 onClick={() => annullaInsight(i)}>Annulla</button>}
             </li>
           ))}

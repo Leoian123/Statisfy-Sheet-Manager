@@ -1250,8 +1250,9 @@ Dettagli in `docs/migrazione/D88_D90.md`.
   - `puo_evolvere` è sempre falso sul livello concesso.
 - `POST /api/abilita/istanze/{id}/avanza` `{punti}` (Master; `punti` > 0, al massimo 10.000) → `Conosciute` più:
   - `id`: l'istanza personale che è avanzata (indicando il livello concesso vale la sua istanza personale, che nasce se manca);
-  - `avanzamento`: `{istanza_id, punti, moltiplicatore, grado_prima, pct_prima, grado, pct, avanzo, agito, passi: [{grado, agito, cambio, punti, pct}], avvisi}`. `agito` = il grado a cui agiva; `moltiplicatore` = quello dei rami; `avanzo` = punti che non hanno trovato posto (grado X, 100%);
-  - `avvisi`: testi per il Master (ramo rallentato o fermo, punti avanzati);
+  - `avanzamento`: `{istanza_id, punti, moltiplicatore, grado_prima, pct_prima, grado, pct, avanzo, flusso: [{istanza_id, nata, punti, grado_prima, pct_prima, grado, pct}], agito, passi: [{grado, agito, cambio, punti, pct}], avvisi}`. `agito` = il grado a cui agiva; `moltiplicatore` = quello dei rami;
+  - **oltre il 100% del grado X (D93)** i punti in più non tornano indietro: passano all'istanza che il personaggio sta riapprendendo (la più alta sotto X), o a una nata adesso. `flusso` dice dove: `punti` sono punti di grado X, `nata` = l'istanza è nata per riceverli. `avanzo` vale sempre 0;
+  - `avvisi`: testi per il Master (ramo rallentato o fermo, dove è finito l'eccesso);
   - `richiesta_id` se l'istanza è arrivata al grado X.
   - 422 su un'attiva o una passiva, o con punti non validi.
 - `PATCH /api/abilita/istanze/{id}` resta la correzione a mano, senza cambio.
@@ -1262,11 +1263,14 @@ Dettagli in `docs/migrazione/D88_D90.md`.
   - Ogni riga di `status` porta `blocco: {abilita_id, abilita, grado, rami}` oppure `null`.
   - Si toglie e scade come ogni status.
 - **Insight**:
-  - `Character.insight`: gli insight applicati del PG, dal più recente: `[{id, pg_id, npc_id, portatore, istanza_id, abilita_id, abilita, fonte, fonte_id, fonte_tipo, grado_concesso, punti, grado_prima, pct_prima, grado_dopo, pct_dopo, stato, nuova_istanza_id, creato_at, modificabile, concessione_id, ticket_id}]`. `concessione_id` e `ticket_id` solo per il Master. `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata.
+  - `Character.insight`: gli insight applicati del PG, dal più recente: `[{id, pg_id, npc_id, portatore, istanza_id, abilita_id, abilita, fonte, fonte_id, fonte_tipo, grado_concesso, punti, grado_prima, pct_prima, grado_dopo, pct_dopo, stato, verso, istanza_nata, nuova_istanza_id, creato_at, modificabile, concessione_id, ticket_id}]`. `concessione_id` e `ticket_id` solo per il Master. `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata.
+  - `verso` (D91): `ricevuto` = la aveva a un grado non inferiore, il grado ricevuto è diventato avanzamento; `percorso` = la aveva più in basso e la concessione non è vincolata: è salito a `grado_concesso`, e il suo percorso (`punti` maturati a `grado_prima`) è diventato avanzamento.
+  - `istanza_nata` (D92): la aveva solo a X, e `istanza_id` è una nuova istanza nata per ricevere l'insight.
+  - Una concessione vincolata dà l'insight una volta sola per personaggio, la prima volta che vale (D95).
   - `GET /api/insight?stato=applicato|annullato|riappreso|tutti` (Master) → `{insight: [...]}`.
-  - `PATCH /api/insight/{id}` `{punti}` (Master; 100 = ciò che il programma dà) → `{insight}`. L'istanza torna com'era e avanza con i punti indicati.
-  - `POST /api/insight/{id}/annulla` (Master) → `{insight}`. L'istanza torna com'era.
-  - `POST /api/characters/{id}/insight/{insight_id}/riapprendi` (il giocatore per il suo PG, o il Master) → 201 `{character, istanza_id}`. L'insight si toglie e nasce una nuova istanza al grado I.
+  - `PATCH /api/insight/{id}` `{punti}` (Master; 100 = ciò che il programma dà) → `{insight}`. L'istanza torna com'era e avanza con i punti indicati. Per `verso: "percorso"` sono punti maturati al grado di prima. 409 se con quei punti l'istanza supererebbe X, 100%.
+  - `POST /api/insight/{id}/annulla` (Master) → `{insight}`. L'istanza torna com'era; per una salita, al grado di prima della consegna. Un'istanza nata per l'insight resta, al grado I e allo 0%.
+  - `POST /api/characters/{id}/insight/{insight_id}/riapprendi` (il giocatore per il suo PG, o il Master) → 201 `{character, istanza_id}`. L'insight si toglie e nasce una nuova istanza al grado I. Con `istanza_nata` l'istanza è quella dell'insight, che resta dal grado I. 409 per `verso: "percorso"`.
   - 409 dalle ultime tre se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
 - **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Oggi una sola chiave: `rapporto_gradi` (da 1 a 10, seed 1,6).

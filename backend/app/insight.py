@@ -1,23 +1,27 @@
-"""Gli insight (tabella `insight`; D88).
+"""Gli insight (tabella `insight`; D88, D91, D92, D95).
 
 È **il solo modulo che legge e scrive `insight`**. Un insight è l'avanzamento che il programma dà da solo
-all'istanza personale di un'abilità quando il personaggio la riceve di nuovo a un grado non superiore al suo: una
-concessione che non può valere alla lettera non va sprecata, e si converte in progresso.
+all'istanza personale di un'abilità quando il personaggio la riceve di nuovo: una concessione che non può valere alla
+lettera non va sprecata, e si converte in progresso. **Vale il grado più alto fra il suo e quello ricevuto, e il più
+basso dei due diventa avanzamento su quel grado** (D91), con la funzione unica del cambio (app/progresso.py).
 
 - **Quando**: lo decide app/concessioni.py, che chiama `ricevuta` ogni volta che una concessione viene ricevuta e
-  l'abilità non nasce (la consegna di una non vincolata a chi la conosce già; l'arrivo di una fonte che la concede
-  in modo vincolato). Qui si guarda solo se il personaggio la ha già, di suo, a un grado **non inferiore** a quello
-  ricevuto.
-- **Quanto**: 100 punti maturati al grado ricevuto, scritti sull'istanza personale con il cambio fra i gradi
-  (`pg_abilita.insight_su`, la funzione unica di app/progresso.py). Stesso grado → un grado intero; grado più basso
-  → sempre meno (I ricevuto al V → 15%).
-- **Su quale istanza** (D62: possono essere più d'una): quella di grado più alto fra le sue che sono almeno al grado
-  ricevuto e non sono già al grado X; a parità la più recente. Se le sole istanze abbastanza alte sono già a X
-  l'insight non ha dove scriversi: **non si applica e non si scarta** (D88), il Master riceve un avviso e decide.
+  l'abilità non nasce: la consegna di una non vincolata a chi la conosce già (ogni volta: D90), e la prima volta
+  che una concessione vincolata vale per il personaggio (una volta sola: D95).
+- **I due versi** (`verso`):
+  - `ricevuto` (D88): la ha già di suo a un grado **non inferiore**. Resta al suo grado e riceve 100 punti maturati
+    al grado ricevuto (`pg_abilita.insight_su`). Stesso grado → un grado intero; I ricevuto al V → 15%.
+  - `percorso` (D91): la ha di suo **più in basso** e la concessione **non è vincolata**. Sale al grado consegnato, e
+    il grado che aveva, con la percentuale già maturata, diventa avanzamento su quel grado (`pg_abilita.sale_a`):
+    Spada II 0% consegnata al V → V, 24,4%. Una concessione vincolata più alta non è un insight: è un prestito (D89).
+- **Su quale istanza** (D62, D92): quella su cui sta ancora imparando l'abilità
+  (`pg_abilita.istanza_in_apprendimento`: la più alta sotto il grado X). **Se la ha solo a X l'insight va su un nuovo
+  percorso**: nasce una nuova istanza (`istanza_nata`), al grado I, e l'insight si calcola rispetto a quel grado
+  (Spada X, insight di grado I → nuova Spada al grado II, 0%). Non c'è più un «insight non applicato».
 - **È del personaggio**: resta anche se la fonte si perde. Nessuna funzione qui lo toglie quando una fonte finisce.
 - **Il Master ne ha notizia** con un avviso (app/avvisi.py) e può cambiarne i punti (`modifica`) o toglierlo
   (`annulla`). **Il giocatore può preferire riapprendere** l'abilità da zero come nuova istanza (D62, `riapprendi`):
-  allora l'insight si toglie e nasce l'istanza nuova.
+  allora l'insight si toglie e nasce l'istanza nuova (o resta, vuota, quella nata per l'insight).
 - Togliere o cambiare un insight vale finché l'istanza è rimasta come l'insight l'ha lasciata: se il Master l'ha
   già toccata non si sa più che cosa togliere, e lo corregge lui a mano.
 
@@ -40,6 +44,7 @@ Portatore = Character | Npc
 COLONNA = {Character: "pg_id", Npc: "npc_id"}
 PUNTI_MAX = 1000.0
 STATI = ("applicato", "annullato", "riappreso")
+VERSI = ("ricevuto", "percorso")  # D88: il grado ricevuto diventa avanzamento; D91: sale, e il suo percorso diventa avanzamento
 _TOLLERANZA = 1e-6
 
 
@@ -67,50 +72,80 @@ def portatore_di(db: Session, ins: Insight) -> Portatore | None:
 # ---------------------------------------------------------------- la ricezione
 
 def ricevuta(db: Session, p: Portatore, *, concessione_id: int | None, abilita_id: int, grado: int,
-             fonte: str) -> list[str]:
+             fonte: str, consegnata: bool = False) -> list[str]:
     """Il portatore ha ricevuto di nuovo `abilita_id` al grado `grado` da una concessione, e l'abilità non è nata
-    perché la ha già. **Se la ha di suo a un grado non inferiore, è un insight** (D88). Ritorna le note; vuote se
-    non c'è nulla da dire (non la ha di suo, la ha più in basso, non è un'abilità che matura progresso)."""
+    perché la ha già di suo. `consegnata` = la concessione non è vincolata: ciò che dà è suo.
+    - **La ha a un grado non inferiore**: insight (D88), sull'istanza in apprendimento; se la ha solo a X, su una
+      nuova istanza (D92).
+    - **La ha più in basso ed è una consegna**: sale al grado consegnato e il suo percorso diventa insight (D91).
+    - La ha più in basso ed è vincolata: nulla, è un prestito (D89).
+    Ritorna le note; vuote se non c'è nulla da dire (non la ha di suo, non è un'abilità che matura progresso)."""
     a = PA.definizione(db, abilita_id)
     if a is None or not PA.matura_progresso(a):
         return []
     x = PA.x_di(a)
     g = max(1, min(int(grado), x))
-    sue = PA.tenute(db, p, abilita_id)
-    if not sue or PA.grado_proprio(db, p, abilita_id) < g:
+    if not PA.tenute(db, p, abilita_id):
+        return []
+    sale = PA.grado_proprio(db, p, abilita_id) < g
+    if sale and not consegnata:
         return []
     nome = a.voce.nome
     char_id = p.id if isinstance(p, Character) else None
-    candidate = [r for r in sue if g <= int(r.grado) < x]
-    if not candidate:
-        # la ha già al grado massimo: l'insight non ha dove scriversi. Non si applica e non si scarta (D88)
-        avvisi.avvisa_master(
-            db, f"Insight non applicato: «{nome}» di {p.name}",
-            f"{p.name} ha ricevuto di nuovo «{nome}» al grado {g} ({fonte}), ma la ha già al grado {x}: l'insight "
-            "non ha un'istanza su cui scriversi. Il programma non lo ha applicato e non lo ha scartato: decidi tu "
-            "che cosa farne (per esempio far riapprendere l'abilità e dare lì l'avanzamento), poi chiudi questo avviso.",
-            char_id=char_id)
-        return [f"«{nome}» ({fonte}): {p.name} la ha già al grado {x}. L'insight non è stato applicato: avviso al Master."]
-    r = max(candidate, key=lambda i: (int(i.grado), i.id))
+    nata = PA.istanza_in_apprendimento(db, p, abilita_id, crea=False) is None  # la ha solo a X: un nuovo percorso (D92)
+    try:
+        r = PA.istanza_in_apprendimento(db, p, abilita_id, crea=True)
+    except PA.IstanzaNonValida as e:  # non deve succedere: l'abilità la ha già. Non si scarta: lo decide il Master
+        avvisi.avvisa_master(db, f"Insight da decidere: «{nome}» di {p.name}",
+                             f"{p.name} ha ricevuto di nuovo «{nome}» al grado {g} ({fonte}), ma il nuovo percorso su "
+                             f"cui scrivere l'insight non è potuto nascere: {e} Decidi tu che cosa farne.", char_id=char_id)
+        return [f"«{nome}» ({fonte}): l'insight di {p.name} non è stato applicato ({e}). Avviso al Master."]
     prima = (int(r.grado), float(r.pct))
-    es = PA.insight_su(db, r, g)
+    if sale:
+        punti = PR.punti_del_percorso(prima[1])
+        es = PA.sale_a(db, r, g, punti)
+        verso, maturati_a = "percorso", prima[0]
+    else:
+        punti = PR.INSIGHT_PUNTI
+        es = PA.insight_su(db, r, g, punti)
+        verso, maturati_a = "ricevuto", g
     ins = Insight(**{COLONNA[type(p)]: p.id}, istanza_id=r.id, abilita_id=abilita_id, concessione_id=concessione_id,
-                  grado_concesso=g, punti=PR.INSIGHT_PUNTI, grado_prima=prima[0], pct_prima=prima[1],
-                  grado_dopo=es.grado, pct_dopo=es.pct, stato="applicato", creato_at=_ora())
+                  grado_concesso=g, punti=punti, grado_prima=prima[0], pct_prima=prima[1],
+                  grado_dopo=es.grado, pct_dopo=es.pct, stato="applicato", verso=verso, istanza_nata=nata,
+                  creato_at=_ora())
     db.add(ins)
     db.flush()
     come = _come(prima, (es.grado, es.pct))
-    extra = (f" {_n(es.avanzo)} punti non hanno trovato posto (grado {x}, 100%): non sono stati dati, decidi tu."
-             if es.avanzo > 0 else "")
+    extra = ""
+    if es.avanzo > 0:  # oltre il 100% del grado X: passa al percorso successivo (D93), non si perde
+        flusso, fuori = PA.oltre_x(db, p, abilita_id, es.avanzo, grado=maturati_a)
+        extra = "".join(f" {_n(f['punti'])} punti oltre il grado {x}, 100% sono passati "
+                        + ("a una nuova istanza" if f["nata"] else "all'istanza che sta riapprendendo")
+                        + f" (ora al grado {f['grado']}, {_n(f['pct'])}%)." for f in flusso)
+        if fuori > 0:
+            extra += f" {_n(fuori)} punti non hanno trovato posto: non sono stati dati, decidi tu."
+    if sale:
+        titolo = f"Insight: «{nome}» di {p.name} sale al grado {g}"
+        corpo = (f"{p.name} ha ricevuto «{nome}» al grado {g} ({fonte}) e la aveva già al grado {prima[0]}, "
+                 f"{_n(prima[1])}%: sale al grado consegnato, e il percorso che aveva fatto è diventato avanzamento "
+                 f"su quel grado. Ora è al grado {es.grado}, {_n(es.pct)}%.{extra} ")
+        nota = (f"«{nome}» ({fonte}): {p.name} la aveva al grado {prima[0]}, {_n(prima[1])}%. Sale al grado {g}, e il "
+                f"suo percorso diventa avanzamento: ora è al grado {es.grado}, {_n(es.pct)}%.")
+    else:
+        dove = (f"la ha già al grado {x}: l'insight è andato su un nuovo percorso, un'istanza nata adesso" if nata
+                else f"la aveva già al grado {prima[0]}" if prima[0] >= g
+                else f"la ha già al grado {x} e la sta riapprendendo al grado {prima[0]}: l'insight è andato lì")
+        titolo = f"Insight: «{nome}» di {p.name}"
+        corpo = (f"{p.name} ha ricevuto di nuovo «{nome}» al grado {g} ({fonte}) e {dove}: "
+                 f"il programma ha applicato un insight, {come}.{extra} ")
+        nota = (f"«{nome}» ({fonte}): {p.name} {dove}. Insight: {come}.")
     tk = avvisi.avvisa_master(
-        db, f"Insight: «{nome}» di {p.name}",
-        f"{p.name} ha ricevuto di nuovo «{nome}» al grado {g} ({fonte}) e la aveva già al grado {prima[0]}: "
-        f"il programma ha applicato un insight, {come}.{extra} L'insight resta anche se la fonte si perde. "
-        "Puoi cambiarlo o annullarlo dalle abilità del personaggio; il giocatore può invece scegliere di "
-        "riapprendere l'abilità da zero. Poi chiudi questo avviso.", char_id=char_id)
+        db, titolo, corpo + "L'insight resta anche se la fonte si perde. Puoi cambiarlo o annullarlo dalle abilità del "
+        "personaggio" + ("" if sale or nata else "; il giocatore può invece scegliere di riapprendere l'abilità da zero")
+        + ". Poi chiudi questo avviso.", char_id=char_id)
     ins.ticket_id = tk.id if tk is not None else None
     db.flush()
-    return [f"«{nome}» ({fonte}): {p.name} la aveva già al grado {prima[0]}. Insight: {come}."]
+    return [nota]
 
 
 def _come(prima: tuple[int, float], dopo: tuple[int, float]) -> str:
@@ -141,7 +176,9 @@ def modificabile(db: Session, ins: Insight) -> bool:
 
 
 def annulla(db: Session, ins: Insight) -> Insight:
-    """Il Master toglie l'insight: l'istanza torna al grado e alla percentuale di prima."""
+    """Il Master toglie l'insight: l'istanza torna al grado e alla percentuale di prima. Per un insight `percorso`
+    (D91) vuol dire tornare al grado che aveva prima della consegna. Un'istanza nata per l'insight (D92) resta, al
+    grado I e allo 0%: è un percorso aperto, e il Master la toglie a mano se non serve."""
     r = _istanza_intatta(db, ins)
     PA.riporta(db, r, ins.grado_prima, ins.pct_prima)
     ins.stato = "annullato"
@@ -157,7 +194,14 @@ def modifica(db: Session, ins: Insight, punti) -> Insight:
                                "toglierlo, annullalo.")
     r = _istanza_intatta(db, ins)
     PA.riporta(db, r, ins.grado_prima, ins.pct_prima)
-    es = PA.insight_su(db, r, ins.grado_concesso, float(punti))
+    if ins.verso == "percorso":  # D91: i punti sono maturati al grado che aveva, e valgono sul grado consegnato
+        es = PA.sale_a(db, r, ins.grado_concesso, float(punti))
+    else:
+        es = PA.insight_su(db, r, ins.grado_concesso, float(punti))
+    if es.avanzo > 0:  # un valore scelto dal Master che supera il grado X, 100%: non si scrive a metà
+        PA.riporta(db, r, ins.grado_dopo, ins.pct_dopo)
+        raise InsightNonValido(f"Con {_n(punti)} punti l'istanza supererebbe l'ultimo grado al 100%: al massimo "
+                               f"{_n(math.floor((float(punti) - es.avanzo) * 100) / 100)}. Il resto dallo come avanzamento.")
     ins.punti, ins.grado_dopo, ins.pct_dopo = float(punti), es.grado, es.pct
     db.flush()
     return ins
@@ -168,7 +212,14 @@ def riapprendi(db: Session, ins: Insight) -> Insight:
     stessa abilità, al grado I e allo 0%, accanto a quella che ha. Nessuna approvazione, come per «torna ai
     fondamentali»."""
     r = _istanza_intatta(db, ins)
+    if ins.verso == "percorso":
+        raise InsightNonValido("Qui il personaggio è salito al grado consegnato (D91): non c'è un insight da scambiare "
+                               "con un nuovo percorso. Per riapprendere, torna ai fondamentali dall'abilità.")
     PA.riporta(db, r, ins.grado_prima, ins.pct_prima)
+    if ins.istanza_nata:  # D92: l'insight era già su un nuovo percorso. Tolto l'insight, quel percorso resta, da zero
+        ins.stato, ins.nuova_istanza_id = "riappreso", r.id
+        db.flush()
+        return ins
     try:
         nuova = PA.riapprendi(db, r)
     except PA.IstanzaNonValida as e:
@@ -206,6 +257,7 @@ def _out(db: Session, righe: list[Insight], *, master: bool) -> list[dict]:
                     "fonte_tipo": f.get("fonte_tipo"), "grado_concesso": i.grado_concesso,
                     "punti": PA._pulito(i.punti), "grado_prima": i.grado_prima, "pct_prima": PA._pulito(i.pct_prima),
                     "grado_dopo": i.grado_dopo, "pct_dopo": PA._pulito(i.pct_dopo), "stato": i.stato,
+                    "verso": i.verso, "istanza_nata": bool(i.istanza_nata),
                     "nuova_istanza_id": i.nuova_istanza_id, "ticket_id": i.ticket_id if master else None,
                     "creato_at": i.creato_at, "modificabile": modificabile(db, i)})
     return out
@@ -214,7 +266,8 @@ def _out(db: Session, righe: list[Insight], *, master: bool) -> list[dict]:
 def di(db: Session, p: Portatore, *, master: bool = False, limite: int = 20) -> list[dict]:
     """Gli insight **applicati** del portatore, dal più recente: ciò che la scheda mostra. [{id, pg_id, npc_id,
     portatore, istanza_id, abilita_id, abilita, concessione_id, fonte, fonte_id, fonte_tipo, grado_concesso, punti,
-    grado_prima, pct_prima, grado_dopo, pct_dopo, stato, nuova_istanza_id, ticket_id, creato_at, modificabile
+    grado_prima, pct_prima, grado_dopo, pct_dopo, stato, verso (`ricevuto` | `percorso`: D88 | D91), istanza_nata
+    (D92: l'istanza è nata per questo insight), nuova_istanza_id, ticket_id, creato_at, modificabile
     (l'istanza è rimasta come l'insight l'ha lasciata: si può ancora cambiare, annullare o convertire)}]."""
     col = getattr(Insight, COLONNA[type(p)])
     righe = list(db.scalars(select(Insight).where(col == p.id, Insight.stato == "applicato")

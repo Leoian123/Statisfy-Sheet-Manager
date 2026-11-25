@@ -679,8 +679,43 @@ Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma fun
 - **Perché lo chiedo:** D84 dice «non si applicano le passive dei rami fratelli né dei discendenti», senza distinguere.
 - **Cosa cambia al tavolo:** il critico sulla scheda è uno solo, oppure cambia secondo il nodo con cui si lancia.
 
-
 ## Dopo D91–D100
+
+### Parte D91–D95
+
+Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
+
+#### 1. Dare progresso a un'istanza già piena fa crescere il nuovo percorso molto più in fretta
+
+- **Adesso:** come dice D93. L'eccesso è in punti di grado X: su un'istanza al grado I ogni punto vale 68,7%.
+- **Perché lo chiedo:** D94 dice che il secondo percorso è lungo quanto il primo. Ma chi dà i punti all'istanza a X, 100% invece che alla nuova arriva molto prima.
+  - Dati alla nuova istanza: da I a X servono 900 punti.
+  - Dati all'istanza piena: ne bastano 164.
+- **Vale anche per l'insight (D92):** chi ha «Spada» X e la riceve al grado V apre un nuovo percorso al grado IV, 34%.
+- **Le alternative:**
+  - come adesso: il cambio di D92 e D93 alla lettera;
+  - l'eccesso passa uno a uno, come ogni progresso dato a chi riapprende;
+  - il cambio vale solo per l'eccesso «di passaggio» (l'istanza arriva a X con quell'avanzamento), non per i punti dati a un'istanza già piena.
+- **Cosa cambia al tavolo:** con «come adesso» conviene sempre dare i punti all'abilità padroneggiata.
+
+#### 2. Una concessione vincolata valsa quando il personaggio non aveva l'abilità
+
+- **Adesso:** l'occasione è passata. La concessione è «già valsa» dalla prima volta, anche se non c'era un insight da dare.
+- **Esempio:** un Guerriero senza «Spada» ha la classe che concede «Spada III» vincolata. Poi impara la Spada da sé fino al VI. Lascia la classe e la riprende: nessun insight.
+- **Perché lo chiedo:** D95 dice «una sola volta: la prima volta che vale». Non dice se conta la prima volta che vale o la prima volta che l'insight viene dato davvero. È un caso in cui una ricompensa potrebbe andare persa (D88).
+- **Le alternative:**
+  - come adesso: conta la prima volta che la concessione vale;
+  - conta la prima volta che l'insight viene dato: resta disponibile finché non arriva.
+- **Cosa cambia al tavolo:** con la seconda, lasciare e riprendere una fonte dopo aver imparato l'abilità dà l'insight una volta.
+
+#### 3. «Riapprendi invece» dopo una salita (D91)
+
+- **Adesso:** rifiutato. Chi aveva «Spada» II e la riceve al V sale al V, 24,4%; non può scegliere di riapprendere al posto.
+- **Perché lo chiedo:** D88 lascia al giocatore la scelta di usare ciò che riceve per riapprendere da zero. Qui non è chiaro che cosa vorrebbe dire: non c'è un insight da togliere, c'è un grado ricevuto.
+- **Le alternative:**
+  - resta rifiutato;
+  - il giocatore tiene il suo grado di prima e riceve il grado consegnato come nuova istanza.
+- Finché non rispondi resta rifiutato.
 
 ### Parte D99–D100
 

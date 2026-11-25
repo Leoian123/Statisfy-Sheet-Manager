@@ -172,7 +172,9 @@ def avanza(iid: int, data: AvanzaIn, user: User = Depends(current_user), db: Ses
     """**Dà un avanzamento** all'abilità (D89): i punti si scrivono sull'istanza personale moltiplicati per il cambio
     fra il grado a cui il personaggio agisce e il suo grado reale, ricalcolato a ogni grado raggiunto. Indicando il
     livello concesso vale la sua istanza personale, che nasce se manca. `avanzamento` dice che cosa è successo,
-    `avvisi` ciò che il Master deve sapere (un ramo fermo per un blocco: nulla è stato scritto)."""
+    `avvisi` ciò che il Master deve sapere (un ramo fermo per un blocco: nulla è stato scritto).
+    **Oltre il 100% del grado X (D93)** nulla si perde: i punti in eccesso passano all'istanza che il personaggio sta
+    riapprendendo, o a una nuova (`avanzamento.flusso`), e `avvisi` dice dove sono finiti."""
     r, p = _istanza(db, iid)
     try:
         sua = PA.personale_di(db, r, crea=True)
@@ -180,6 +182,9 @@ def avanza(iid: int, data: AvanzaIn, user: User = Depends(current_user), db: Ses
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     richiesta = RA.alla_chiusura(db, sua, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
+    for f in esito["flusso"]:  # D93: anche l'istanza che ha ricevuto l'eccesso può essere arrivata a X
+        if f["istanza_id"] != sua.id:
+            RA.alla_chiusura(db, PA.istanza(db, f["istanza_id"]), user)
     db.commit()
     return _conosciute(db, p, id=sua.id, avanzamento=esito, avvisi=esito["avvisi"],
                        **({"richiesta_id": richiesta.id} if richiesta else {}))

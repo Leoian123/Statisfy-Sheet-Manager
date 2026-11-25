@@ -281,7 +281,9 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - Nelle risposte ogni concessione porta `limite_consegne` e `avviso` (uno status che consegna un'abilità senza limite).
 - Dettagli in [D88_D90.md](D88_D90.md).
 
-### 3.7c `consegna` (D90)
+### 3.7c `consegna` (D90, D95)
+**Per una concessione vincolata (D95)** la riga dice che la concessione è già valsa per quel portatore: nasce la prima volta che vale per lui, e da lì l'insight di quella concessione non arriva più, nemmeno se smette di valere e riprende (scelta 1817).
+
 `(id, concessione_id FK concessione ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE NULL, npc_id FK npcs ON DELETE CASCADE NULL, quante INTEGER ≥ 1, ultima_at)`. Una riga per concessione e portatore: quante volte l'ha ricevuta. `UNIQUE(concessione_id, pg_id)`, `UNIQUE(concessione_id, npc_id)`, esattamente un portatore (CHECK). Solo `app/consegne.py` la legge e la scrive (scelte 1424, 1425).
 
 ### 3.7d `regola` (D26, D88, D89)
@@ -386,6 +388,8 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 **Livello concesso e progresso personale (D81).** Sono due righe della stessa abilità e dello stesso portatore: una con `concessione_id` e le istanze del personaggio. L'uso di un'abilità concessa si registra sull'istanza personale (`uso_abilita.istanza_id`), che nasce allo 0% al primo uso (`pg_abilita.personale_di`). Solo incantesimi, miracoli e skill: un'attiva o una passiva ha una sola istanza. Il grado all'uso è in §4.7b.
 
+**Il progresso destinato a un'istanza già a X (D92, D93).** Un insight per chi ha l'abilità solo a X e l'avanzamento oltre il 100% del grado X vanno all'istanza in apprendimento: la più alta sotto X, o una nuova al grado I (`pg_abilita.istanza_in_apprendimento`, `pg_abilita.oltre_x`). Nessuna colonna nuova. Riapprendere matura uno a uno (D94).
+
 **Il progresso (D88, D89).** L'istanza personale è l'unico dato di progresso. Un avanzamento dato dal Master (`pg_abilita.avanza`) si scrive su di lei moltiplicato per il cambio fra il grado a cui il personaggio agisce e il suo, ricalcolato a ogni grado raggiunto. Nessuna colonna nuova: il grado a cui agisce si calcola in lettura dal livello concesso (prestito) e dagli status che bloccano l'abilità (§4.6). Specializzazioni e varianti (§4.4) nascono solo su un'istanza del personaggio: sul livello concesso sono rifiutate.
 
 ### 4.3b `ricarica` (D73, D86)
@@ -400,7 +404,7 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518).
 
-### 4.3c `insight` (D88)
+### 4.3c `insight` (D88, D91, D92)
 | Colonna | Note |
 |---|---|
 | id | |
@@ -409,14 +413,16 @@ Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia pri
 | abilita_id | FK abilita |
 | concessione_id | FK concessione NULL, ON DELETE SET NULL: da dove viene |
 | grado_concesso | il grado ricevuto |
-| punti | REAL, predefinito 100: l'avanzamento, in punti maturati al grado ricevuto |
+| punti | REAL, predefinito 100: l'avanzamento, in punti maturati al grado ricevuto (`verso` = `ricevuto`) o al grado di prima (`verso` = `percorso`) |
+| verso | `ricevuto`, `percorso` (CHECK), predefinito `ricevuto` (revisione `0028`). `ricevuto` = la aveva a un grado non inferiore, e il grado ricevuto è diventato avanzamento (D88). `percorso` = la aveva più in basso: è salito a `grado_concesso` e il suo percorso è diventato avanzamento (D91) |
+| istanza_nata | BOOL, predefinito falso (revisione `0028`). La aveva solo a X: `istanza_id` è nata per ricevere l'insight (D92) |
 | grado_prima, pct_prima, grado_dopo, pct_dopo | l'istanza prima e dopo: servono a cambiarlo e ad annullarlo |
 | stato | `applicato`, `annullato`, `riappreso` (CHECK) |
 | nuova_istanza_id | FK pg_abilita NULL, ON DELETE SET NULL: l'istanza nata se il giocatore ha preferito riapprendere |
 | ticket_id | FK tickets NULL, ON DELETE SET NULL: l'avviso al Master |
 | creato_at | |
 
-Solo `app/insight.py` la legge e la scrive (scelte 1416–1423).
+Solo `app/insight.py` la legge e la scrive (scelte 1416–1423, 1800–1810).
 
 ### 4.4 `particolarita`
 | Colonna | Note |
@@ -1077,6 +1083,16 @@ Dettagli in [D88_D90.md](D88_D90.md).
 1409. **Dell'insight ricevi un avviso**, e lo puoi cambiare o annullare. Il giocatore può preferire riapprendere. (D88)
 1410. **Uno status riapplicato consegna di nuovo**, salvo il limite scritto sulla concessione. (D90)
 1411. **Il rapporto 1,6 fra i gradi è un numero che cambi tu.** (D26, D88)
+
+### Insight in tutti i versi, progresso oltre X, insight una volta (D91–D95)
+Dettagli in [D91_D95.md](D91_D95.md).
+
+1800. **Ricevere più in alto un'abilità che si ha già fa salire**, e ciò che si era imparato conta: Spada II consegnata al V → V, 24,4%. (D91)
+1801. **Chi la aveva già non finisce mai sotto, né alla pari, di chi non la aveva.** (D91)
+1802. **Un insight a chi è già al grado X apre un nuovo percorso**, o va a quello che sta riapprendendo. Non c'è più «Insight non applicato». (D92)
+1803. **I punti dati oltre X, 100% non tornano indietro**: passano al percorso successivo, e ti viene detto dove. (D93)
+1804. **Riapprendere è lungo quanto la prima volta.** (D94)
+1805. **Una concessione vincolata dà l'insight una volta sola**: lasciare e riprendere una classe, un titolo o uno status non lo ridà. Se aggiungi la concessione a una fonte che il personaggio ha già, lo riceve subito. (D95)
 
 ### Passive degli antenati e ricarica dell'abilità (D84, D86)
 Dettagli in [D84_D86.md](D84_D86.md).

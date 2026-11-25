@@ -100,19 +100,24 @@ export interface Conosciute {
   avanzamento?: Avanzamento;
 }
 /** Un avanzamento dato dal Master (D89): i punti si scrivono sull'istanza personale con il cambio fra il grado a cui
- *  il personaggio agisce e il suo grado reale. `avanzo` = punti che non hanno trovato posto (grado X, 100%). */
+ *  il personaggio agisce e il suo grado reale. Oltre il 100% del grado X nulla si perde (D93): `flusso` = dove sono
+ *  passati i punti in eccesso (l'istanza che il personaggio sta riapprendendo, o una nata adesso); `avanzo` resta 0. */
+export interface FlussoOltreX { istanza_id: number; nata: boolean; punti: number; grado_prima: number; pct_prima: number; grado: number; pct: number }
 export interface Avanzamento {
   istanza_id: number; punti: number; moltiplicatore: number; grado_prima: number; pct_prima: number; grado: number; pct: number;
-  avanzo: number; agito: number; passi: { grado: number; agito: number; cambio: number; punti: number; pct: number }[]; avvisi: string[];
+  avanzo: number; flusso: FlussoOltreX[]; agito: number; passi: { grado: number; agito: number; cambio: number; punti: number; pct: number }[]; avvisi: string[];
 }
-/** Un insight (D88): l'avanzamento che il programma ha dato da solo quando il personaggio ha ricevuto di nuovo
- *  un'abilità che aveva già a un grado non inferiore. `modificabile` = l'istanza è rimasta come l'insight l'ha
- *  lasciata: si può ancora cambiare, annullare o convertire in una nuova istanza. */
+/** Un insight (D88, D91, D92): l'avanzamento che il programma ha dato da solo quando il personaggio ha ricevuto di
+ *  nuovo un'abilità che aveva già. `verso`: `ricevuto` = la aveva a un grado non inferiore, e il grado ricevuto è
+ *  diventato avanzamento; `percorso` = la aveva più in basso, è salito al grado consegnato e il suo percorso è
+ *  diventato avanzamento (D91). `istanza_nata` = la aveva solo a X: l'insight è su un nuovo percorso, nato per
+ *  riceverlo (D92). `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata: si può ancora cambiare,
+ *  annullare o convertire in una nuova istanza. */
 export interface Insight {
   id: number; pg_id: number | null; npc_id: number | null; portatore: string; istanza_id: number; abilita_id: number; abilita: string;
   fonte: string | null; fonte_tipo: string | null; grado_concesso: number; punti: number;
   grado_prima: number; pct_prima: number; grado_dopo: number; pct_dopo: number;
-  stato: "applicato" | "annullato" | "riappreso"; nuova_istanza_id: number | null; creato_at: string; modificabile: boolean;
+  stato: "applicato" | "annullato" | "riappreso"; verso: "ricevuto" | "percorso"; istanza_nata: boolean; nuova_istanza_id: number | null; creato_at: string; modificabile: boolean;
 }
 export interface Regola { chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number }
 
