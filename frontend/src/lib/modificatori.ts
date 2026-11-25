@@ -18,6 +18,9 @@ export interface Limiti {
   /** "tutti" = uno status sceglie un miracolo o tutti; "proprio" = la specializzazione di un miracolo agisce solo sul
    *  suo; "no" = la specializzazione di un'abilità che non è un miracolo */
   potenza: "tutti" | "proprio" | "no";
+  /** false = chi concede non può cambiare gli usi per ricarica di un'abilità (D86: solo una passiva o uno status;
+   *  una specializzazione no). Senza indicarlo: può. */
+  usiRicarica?: boolean;
 }
 
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false }).replace("-", "−");
@@ -48,12 +51,16 @@ export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod |
            statistica_id: tipo === "statistica" ? b.statistica_id ?? voc?.statistiche.find((s) => !s.archiviata)?.id ?? null : null,
            risorsa_id: tipo === "risorsa_max" ? b.risorsa_id ?? voc?.risorse.find((r) => !r.archiviata)?.id ?? null : null,
            derivata: tipo === "derivata" ? b.derivata || voc?.derivate[0]?.chiave || "" : "", parametro: tipo === "derivata" ? b.parametro : "",
-           abilita_id: tipo === "potenza" ? b.abilita_id : null };
+           abilita_id: tipo === "potenza" ? (b.bersaglio_tipo === "potenza" ? b.abilita_id : null)
+             : tipo === "usi_ricarica" ? (b.bersaglio_tipo === "usi_ricarica" ? b.abilita_id : null) : null,
+           // gli usi per ricarica sono un numero di usi: si parte da «somma», non da una percentuale
+           tipo: tipo === "usi_ricarica" && b.bersaglio_tipo !== "usi_ricarica" ? "somma" : b.tipo };
 }
 
 /** I tipi di bersaglio che l'editor propone a chi concede. */
 export function bersagliAmmessi(voc: VocabolarioMod, limiti: Limiti): VocabolarioMod["bersagli"] {
-  return voc.bersagli.filter((b) => b.v !== "potenza" || limiti.potenza !== "no");
+  return voc.bersagli.filter((b) => (b.v !== "potenza" || limiti.potenza !== "no")
+                                    && (b.v !== "usi_ricarica" || limiti.usiRicarica !== false));
 }
 
 /** I parametri che la formula di quella derivata dichiara. */
@@ -70,11 +77,14 @@ export function erroreBozze(righe: Bozza[], limiti: Limiti): string {
     if (b.bersaglio_tipo === "risorsa_max" && b.risorsa_id == null) return `${n}: scegli la risorsa.`;
     if (b.bersaglio_tipo === "derivata" && !b.derivata) return `${n}: scegli il valore derivato.`;
     if (b.bersaglio_tipo === "potenza" && limiti.potenza === "no") return `${n}: solo la specializzazione di un miracolo agisce sulla potenza.`;
+    if (b.bersaglio_tipo === "usi_ricarica" && limiti.usiRicarica === false) return `${n}: gli usi per ricarica li cambia solo una passiva o uno status.`;
+    if (b.bersaglio_tipo === "usi_ricarica" && b.abilita_id == null) return `${n}: scegli l'abilità.`;
     if (!(b.istanza && limiti.valoreIstanza)) {
       const v = numero(b.valore);
       if (v == null) return `${n}: scrivi il valore.`;
       if (Number.isNaN(v)) return `${n}: il valore è un numero.`;
       if (b.tipo === "imposta" && b.parametro === "divisore" && v === 0) return `${n}: un divisore non può essere 0.`;
+      if (b.tipo === "imposta" && b.bersaglio_tipo === "usi_ricarica" && v < 1) return `${n}: gli usi per ricarica sono almeno 1.`;
     }
     const chiave = [b.bersaglio_tipo, b.statistica_id, b.risorsa_id, b.derivata, b.parametro, b.abilita_id, b.tipo].join("|");
     if (viste.has(chiave)) return `${n}: è uguale a un altro per bersaglio e tipo. Tienine uno solo.`;
@@ -91,6 +101,7 @@ export function righeDa(righe: Bozza[], limiti: Limiti): RigaMod[] {
     ...(b.bersaglio_tipo === "risorsa_max" ? { risorsa_id: b.risorsa_id } : {}),
     ...(b.bersaglio_tipo === "derivata" ? { derivata: b.derivata, parametro: b.parametro || null } : {}),
     ...(b.bersaglio_tipo === "potenza" && limiti.potenza === "tutti" ? { abilita_id: b.abilita_id } : {}),
+    ...(b.bersaglio_tipo === "usi_ricarica" ? { abilita_id: b.abilita_id } : {}),
     tipo: b.tipo, valore: b.istanza && limiti.valoreIstanza ? null : numero(b.valore),
   }));
 }
@@ -101,7 +112,10 @@ export function testoBozza(b: Bozza, voc: VocabolarioMod | null): string {
   if (b.bersaglio_tipo === "statistica") cosa = voc?.statistiche.find((s) => s.id === b.statistica_id)?.codice ?? "statistica";
   else if (b.bersaglio_tipo === "risorsa_max") cosa = `${voc?.risorse.find((r) => r.id === b.risorsa_id)?.codice ?? "risorsa"} max`;
   else if (b.bersaglio_tipo === "derivata") cosa = (voc?.derivate.find((d) => d.chiave === b.derivata)?.nome ?? (b.derivata || "valore derivato")) + (b.parametro ? `: ${b.parametro}` : "");
-  else {
+  else if (b.bersaglio_tipo === "usi_ricarica") {
+    const nome = voc?.abilita?.find((a) => a.id === b.abilita_id)?.nome;
+    cosa = nome ? `Usi per ricarica di «${nome}»` : "Usi per ricarica";
+  } else {
     const nome = voc?.miracoli.find((m) => m.id === b.abilita_id)?.nome;
     cosa = nome ? `Potenza di «${nome}»` : "Potenza dei miracoli";
   }

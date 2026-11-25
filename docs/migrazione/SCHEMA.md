@@ -266,8 +266,8 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 | id | |
 | voce_id | FK voce NULL: chi lo porta. Solo ciò che agisce: un'abilità passiva o uno status (D82). Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio. |
 | particolarita_id | FK particolarita NULL: la specializzazione personale che lo concede (D33). CHECK: esattamente uno fra `voce_id` e `particolarita_id`. |
-| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27) |
-| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. |
+| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86) |
+| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria; CHECK: la riga è di una voce (passiva o status), mai di una specializzazione. |
 | statistica_id | FK statistica NULL |
 | risorsa_id | FK risorsa NULL |
 | derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
@@ -349,8 +349,17 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 **Livello concesso e progresso personale (D81).** Sono due righe della stessa abilità e dello stesso portatore: una con `concessione_id` e le istanze del personaggio. L'uso di un'abilità concessa si registra sull'istanza personale (`uso_abilita.istanza_id`), che nasce allo 0% al primo uso (`pg_abilita.personale_di`). Solo incantesimi, miracoli e skill: un'attiva o una passiva ha una sola istanza. Il grado all'uso è in §4.7b.
 
-### 4.3b `ricarica` (D73)
-`(istanza_id PK e FK pg_abilita ON DELETE CASCADE, secondi REAL > 0, lunga BOOLEAN)`. La ricarica in corso di un'istanza: i secondi di tempo di gioco che mancano (D15). `lunga` = non è nata in turni di scontro (ore, giorni, mesi, anni): «Nuovo scontro» e la morte non la svuotano. Scala solo quando per il portatore passa il tempo; nessun uso dell'ora reale. Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1133–1137).
+### 4.3b `ricarica` (D73, D86)
+`(id, pg_id FK characters NULL, npc_id FK npcs NULL, abilita_id FK abilita, secondi REAL ≥ 0, lunga BOOLEAN, usi INTEGER ≥ 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `secondi > 0 OR usi > 0`. UNIQUE su `(pg_id, abilita_id)` e su `(npc_id, abilita_id)`.
+
+**La ricarica è dell'abilità, non dell'istanza (D86)**: una riga per portatore e abilità. Tutte le istanze della stessa abilità la condividono.
+- `secondi`: il tempo di gioco che manca (D15); 0 = non è in ricarica.
+- `usi`: gli usi già fatti dall'ultima ricarica finita. La ricarica parte quando arrivano agli usi disponibili per ricarica (1, salvo un modificatore `usi_ricarica`: §3.8), e lì tornano a 0.
+- `lunga` = non è nata in turni di scontro (ore, giorni, mesi, anni): «Nuovo scontro» e la morte non la svuotano.
+- Scala solo quando per il portatore passa il tempo; nessun uso dell'ora reale.
+- Resta al portatore anche se perde l'abilità (scelta 1518).
+
+Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518).
 
 ### 4.4 `particolarita`
 | Colonna | Note |
@@ -450,7 +459,9 @@ Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
 
 Un servizio verifica che i nodi siano validi e che, se sono più di uno, ciascuno sia a grado X. Il grado usato è quello del nodo, o la somma dei nodi combinati.
 
-**Nodi validi (D64).** Dove serve un nodo valgono quel nodo e ogni suo discendente, non il contrario: un incantesimo di Vis si lancia con Vis o con una sua specializzazione; «Spada: Iaido» non si esegue con «Spada». La catena dei genitori si risale con la stessa funzione degli status derivati. **Il nodo scelto decide** il grado usato, le passive applicate (le specializzazioni dei nodi validi non scelti tacciono per quell'azione) e dove l'uso si registra: contano un uso i nodi scelti, e lo storico di un'istanza elenca gli usi registrati su di lei (scelte 1117–1121).
+**Nodi validi (D64).** Dove serve un nodo valgono quel nodo e ogni suo discendente, non il contrario: un incantesimo di Vis si lancia con Vis o con una sua specializzazione; «Spada: Iaido» non si esegue con «Spada». La catena dei genitori si risale con la stessa funzione degli status derivati. **Il nodo scelto decide** il grado usato, le passive applicate e dove l'uso si registra: contano un uso i nodi scelti, e lo storico di un'istanza elenca gli usi registrati su di lei (scelte 1117–1121).
+
+**Le passive applicate (D84).** Valgono le passive del nodo scelto e di tutti i suoi antenati, lungo l'intera catena, con ogni istanza che il personaggio ha di quelle discipline. Tacciono per quell'azione le specializzazioni degli altri nodi dello stesso albero: rami fratelli e discendenti. Gli antenati non ricevono storico. Combinare due nodi a X resta distinto: somma i gradi (scelte 1500–1505).
 
 Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Quale albero vale per ogni tipo di abilità, il nodo predefinito e con quale grado agisce l'abilità: scelte tecniche 245–249.
 
@@ -978,3 +989,14 @@ Dettagli in [D81.md](D81.md).
 1304. **Tornando alla classe il livello concesso torna**, e il progresso personale è rimasto com'era. (D80, D81)
 1305. **Chi è più in alto del livello concesso usa il suo grado**; un livello concesso a X non raddoppia chi è a X di suo. (scelta 1300)
 1306. **Uno status può concedere un'abilità per la sua durata.** Lo scrivi in Mondo → Status, «Che cosa concede». (D81)
+
+### Passive degli antenati e ricarica dell'abilità (D84, D86)
+Dettagli in [D84_D86.md](D84_D86.md).
+
+1500. **Lanciando con una specializzazione vale anche la passiva della disciplina madre**, e di ogni antenato. Corregge il punto 1105. (D84)
+1501. **Non valgono le passive dei rami fratelli né dei discendenti.** Vale anche per le skill: con «Spada: Iaido» tace «Spada: Kendo». (D84)
+1502. **L'uso resta solo sul nodo scelto.** (D84)
+1503. **La ricarica è dell'abilità**: due «Dardo Arcano» hanno una ricarica sola. Riapprendere non dà un lancio in più. (D86)
+1504. **Per più lanci serve qualcosa che lo dica**: una passiva o uno status con «Usi per ricarica di un'abilità». Senza, è 1. (D86)
+1505. **Con più usi la ricarica parte dopo l'ultimo.** (scelta 1513)
+1506. **Chi perde un'abilità in ricarica e la riprende la trova in ricarica.** (scelta 1518)

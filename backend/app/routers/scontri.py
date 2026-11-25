@@ -186,8 +186,12 @@ def pg_combatant(c: Character) -> dict:
     if calc:
         cb["calcolo"] = calc
     cb["tetti"] = tetti
-    # D73: le ricariche lunghe (tempo di gioco) in corso entrano nello scontro, per istanza; `push` le riporta
-    cb["ricarica_lunga"] = {USO.chiave(i): s for i, s in ricariche.per_motore(object_session(c), c)[1].items()}
+    # D73: le ricariche lunghe (tempo di gioco) in corso entrano nello scontro; `push` le riporta. D86: sono
+    # dell'abilità, non dell'istanza, e con loro entrano gli usi già fatti di una ricarica lunga non ancora partita
+    _, lunghe, usi = ricariche.per_motore(object_session(c), c)
+    cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
+    if usi:
+        cb["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
     return cb
 
 
@@ -383,9 +387,12 @@ def push(db: Session, state: dict, utente: int | None = None):
             continue
         risorse.scrivi(ch, resource_values(cb), rules_input(ch))
         # D73: le ricariche lunghe si contano sul tempo di gioco e restano al personaggio dopo lo scontro, per
-        # istanza (app/ricariche.py). Nessun uso dell'ora reale, nessun nome
-        lunghe = {USO.istanza_di_chiave(k): rules.num(v) for k, v in (cb.get("ricarica_lunga") or {}).items()}
-        ricariche.dallo_scontro(db, ch, {i: s for i, s in lunghe.items() if i is not None})
+        # abilità (D86, app/ricariche.py), con gli usi già fatti di quelle non ancora partite. Nessun uso dell'ora
+        # reale, nessun nome
+        lunghe = {USO.abilita_di_chiave(k): rules.num(v) for k, v in (cb.get("ricarica_lunga") or {}).items()}
+        usi = {USO.abilita_di_chiave(k): n for k, n in E.usi_lunghi(cb).items()}
+        ricariche.dallo_scontro(db, ch, {a: s for a, s in lunghe.items() if a is not None},
+                                {a: n for a, n in usi.items() if a is not None})
         # quelle arrivate a zero sono state tolte dal personaggio: escono anche dallo stato
         cb["ricarica_lunga"] = {k: v for k, v in (cb.get("ricarica_lunga") or {}).items() if rules.num(v) > 0}
 

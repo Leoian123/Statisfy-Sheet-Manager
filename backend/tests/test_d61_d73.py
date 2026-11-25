@@ -3,10 +3,10 @@
   un'abilità con più istanze (la tabella di D62), per ogni tipo; ogni istanza ha il suo storico e la sua passiva;
 - D63: il grado nella sfera è una grandezza delle formule, per id della sfera, senza effetti impliciti;
 - D64: una specializzazione vale dove serve la disciplina da cui deriva, non il contrario; il nodo scelto decide
-  grado, passive applicate e dove l'uso si registra;
+  grado, passive applicate (con quelle dei suoi antenati: D84, tests/test_d84_d86.py) e dove l'uso si registra;
 - D67: potenza = (1 + c × (grado − 1)) × (a + b × Fede), con i valori scritti qui;
 - D61: «Cura» è un miracolo di Luxor;
-- D73: ricariche lunghe sul tempo di gioco, per istanza; «All In» si ricarica in un giorno, senza costo;
+- D73: ricariche lunghe sul tempo di gioco, per abilità (D86); «All In» si ricarica in un giorno, senza costo;
 - la revisione 0022 avanti e indietro, su un database vuoto, rieseguita."""
 from pathlib import Path
 
@@ -233,7 +233,7 @@ def test_a_specialization_is_also_the_discipline_it_derives_from_and_not_the_rev
 
 def test_the_chosen_node_decides_grade_passives_and_where_the_use_is_recorded(client, master):
     """Un incantesimo di Vis si lancia con Vis o con una sua specializzazione. Con la specializzazione si applicano
-    le sue passive; con la radice solo quelle della radice."""
+    le sue passive e quelle della disciplina da cui deriva (D84); con la radice solo quelle della radice."""
     c = cat(client, master)
     vis = conoscenza(client, master, "Vis")
     fq = nuova(client, master, "skill", "Vis: Fisica quantica", deriva_da_id=vis)
@@ -251,7 +251,7 @@ def test_the_chosen_node_decides_grade_passives_and_where_the_use_is_recorded(cl
     [albero] = next(a for a in alberi if a["istanza_id"] == dardo)["paradigma"]
     assert ([n["id"] for n in albero["nodi"]], albero["predefinito"]) == ([radice, ramo], [radice])
     assert stima(client, master, dardo)["danno"] == [15, 15]                      # con la radice: 10 + la sua passiva
-    assert stima(client, master, dardo, [ramo])["danno"] == [17, 17]              # con la specializzazione: 10 + la sua
+    assert stima(client, master, dardo, [ramo])["danno"] == [22, 22]              # con la specializzazione: 10 + la sua + quella di Vis (D84)
     p = stima(client, master, dardo, [radice, ramo])                              # combinati: tutte e due, gradi sommati
     assert p["danno"] == [22, 22] and p["paradigma"]["alberi"][0]["grado"] == 20
     # l'uso si registra sul nodo scelto: lo conta lui, ed è nel suo storico (il materiale per la sua passiva)
@@ -488,8 +488,8 @@ def test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing(client, mast
     assert r.status_code == 200, r.text
     c = r.json()["character"]
     assert c["resources"] == prima                                       # senza costo
-    [cd] = [x for x in c["combat"]["cooldowns"] if x.get("istanza_id") == all_in["id"]]
-    assert cd == {"istanza_id": all_in["id"], "name": "All In", "turns": 14400, "secondi": 86400, "lunga": True}
+    [cd] = [x for x in c["combat"]["cooldowns"] if x.get("abilita_id") == all_in["abilita_id"]]
+    assert cd == {"abilita_id": all_in["abilita_id"], "name": "All In", "turns": 14400, "secondi": 86400, "lunga": True}
     assert "ricariche" not in c["combat"]                                # nessuna ricarica «reale» per nome
     lista = client.get("/api/characters/1/abilita", headers=p1).json()["abilita"]
     assert next(a for a in lista if a["istanza_id"] == all_in["id"])["ricarica_secondi"] == 86400
@@ -509,22 +509,26 @@ def test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing(client, mast
     assert [x for x in scheda(client, p1)["combat"]["cooldowns"] if x.get("lunga")] == []
     assert client.post("/api/characters/1/abilita", json={"istanza_id": all_in["id"]}, headers=p1).status_code == 200
     with SessionLocal() as db:
-        riga = db.get(Ricarica, all_in["id"])
-        assert (riga.secondi, riga.lunga) == (86400, True)
+        riga = db.scalar(select(Ricarica).where(Ricarica.pg_id == 1, Ricarica.abilita_id == all_in["abilita_id"]))
+        assert (riga.secondi, riga.lunga, riga.usi) == (86400, True, 0)
 
 
-def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_instance(client, master):
+def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character(client, master):
     lento = M(EFF("danno", F("fissa", tipo="fisico", min=1)), tipo="skill", mp=0, tiro_colpire=False,
               cooldown={"valore": 2, "unita": "mesi"})
-    iid = dai(client, master, nuova(client, master, "skill", "Colpo Raro", mech=lento))["id"]
+    aid = nuova(client, master, "skill", "Colpo Raro", mech=lento)
+    iid = dai(client, master, aid)["id"]
+
+    def riga(db):  # D86: la ricarica è del personaggio e dell'abilità, non dell'istanza
+        return db.scalar(select(Ricarica).where(Ricarica.pg_id == 1, Ricarica.abilita_id == aid))
     sc = start(client, master)
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={"version": sc["version"], "attore": "p1", "abilita": f"ist:{iid}",
                                                               "bersagli": ["n1"], "forza": True}, headers=master)
     assert r.status_code == 200, r.text
     sc = r.json()
-    assert sc["state"]["combattenti"]["p1"]["ricarica_lunga"] == {f"ist:{iid}": 60 * 86400}
+    assert sc["state"]["combattenti"]["p1"]["ricarica_lunga"] == {f"voce:{aid}": 60 * 86400}
     with SessionLocal() as db:                                         # chi salva lo scontro l'ha riportata sul personaggio
-        assert (db.get(Ricarica, iid).secondi, db.get(Ricarica, iid).lunga) == (60 * 86400, True)
+        assert (riga(db).secondi, riga(db).lunga) == (60 * 86400, True)
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={"version": sc["version"], "attore": "p1", "abilita": f"ist:{iid}",
                                                               "bersagli": ["n1"], "forza": True}, headers=master)
     assert r.status_code == 422 and "manca ancora 2 mesi" in r.json()["detail"]
@@ -532,37 +536,39 @@ def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_instance(client, 
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         RIC.dallo_scontro(db, pg, {})
-        assert db.get(Ricarica, iid) is not None
-        RIC.dallo_scontro(db, pg, {iid: 0})
-        assert db.get(Ricarica, iid) is None
+        assert riga(db) is not None
+        RIC.dallo_scontro(db, pg, {aid: 0})
+        assert riga(db) is None
         db.rollback()
-    # fuori dallo scontro la ricarica c'è ancora: per istanza, non per nome
-    [cd] = [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("istanza_id") == iid]
+    # fuori dallo scontro la ricarica c'è ancora: per abilità, non per nome
+    [cd] = [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == aid]
     assert (cd["lunga"], cd["secondi"]) == (True, 60 * 86400)
     assert "manca ancora 2 mesi" in client.post("/api/characters/1/abilita", json={"istanza_id": iid}, headers=master).json()["detail"]
     # un nuovo scontro la trova: entra nello stato del motore dalla riga del personaggio
     assert client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master).status_code == 200
     sc2 = start(client, master, pg_ids=(1,))
-    assert sc2["state"]["combattenti"]["p1"]["ricarica_lunga"] == {f"ist:{iid}": 60 * 86400}
-    # togliere l'abilità toglie la sua ricarica (foreign key vera)
+    assert sc2["state"]["combattenti"]["p1"]["ricarica_lunga"] == {f"voce:{aid}": 60 * 86400}
+    # togliere l'abilità non toglie la ricarica: resta al personaggio (D86, scelta 1518), ma non si mostra più
     assert client.delete(f"{API}/istanze/{iid}", headers=master).status_code == 200
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Ricarica)) == 0
+        assert db.scalar(select(func.count()).select_from(Ricarica)) == 1
+    assert [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == aid] == []
 
 
 def test_the_cooldown_service_is_the_only_writer_and_works_for_npcs(client, master):
     from test_passo7b import npc_id
-    iid = dai(client, master, nuova(client, master, "skill", "Spada"), tipo="npc", pid=npc_id())["id"]
+    aid = nuova(client, master, "skill", "Spada")
+    dai(client, master, aid, tipo="npc", pid=npc_id())
     with SessionLocal() as db:
         from app.models import Npc
-        r, png = db.get(PgAbilita, iid), db.get(Npc, npc_id())
-        assert RIC.avvia(db, r, None) is False and RIC.avvia(db, r, {"valore": 0, "unita": "anni"}) is False
-        assert RIC.avvia(db, r, {"valore": 2, "unita": "anni"}) is True
-        assert RIC.di(db, png) == [{"istanza_id": iid, "name": "Spada", "turns": 2 * 365 * 14400, "secondi": 2 * 365 * 86400, "lunga": True}]
-        assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png) == ({}, {iid: 365 * 86400.0})
+        png = db.get(Npc, npc_id())
+        assert RIC.usa(db, png, aid, None) is False and RIC.usa(db, png, aid, {"valore": 0, "unita": "anni"}) is False
+        assert RIC.usa(db, png, aid, {"valore": 2, "unita": "anni"}) is True
+        assert RIC.di(db, png) == [{"abilita_id": aid, "name": "Spada", "turns": 2 * 365 * 14400, "secondi": 2 * 365 * 86400, "lunga": True}]
+        assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png) == ({}, {aid: 365 * 86400.0}, {})
         RIC.azzera_turni(db, png)                                        # una ricarica lunga non è «a turni»
         assert RIC.passa(db, png, 365 * 86400) == ["Spada"] and RIC.di(db, png) == []
-        RIC.avvia(db, r, {"valore": 3, "unita": "turni"})
+        RIC.usa(db, png, aid, {"valore": 3, "unita": "turni"})
         RIC.azzera_turni(db, png)
         assert RIC.di(db, png) == []
         db.rollback()
@@ -593,9 +599,9 @@ def test_revision_0022_back_and_forth(client, master):
     particolare(client, master, s1, "specializzazioni", BONUS)
     s2 = riapprendi(client, master, s1)["id"]
     imposta(client, master, s2, grado=3, pct=20)
-    usa(client, master, s2)                                              # un uso, e la ricarica a turni dell'istanza
+    usa(client, master, s2)                                              # un uso, e la ricarica a turni dell'abilità
     with SessionLocal() as db:
-        RIC.imposta(db, db.get(PgAbilita, i1), 86400, lunga=True)       # una ricarica lunga
+        RIC.imposta(db, db.get(Character, 1), iaido, 86400, lunga=True)  # una ricarica lunga
         uso_id = db.scalar(select(UsoAbilita.id))
         cura_id = AB.per_nome(db, "miracolo", "Cura").voce_id
         all_in_id = AB.per_nome(db, "attiva", "All In").voce_id
@@ -618,7 +624,7 @@ def test_revision_0022_back_and_forth(client, master):
         assert conn.scalars(select(t["particolarita"].c.istanza_id)).all() == [s1]
         assert conn.scalar(select(t["uso_abilita"].c.istanza_id).where(t["uso_abilita"].c.id == uso_id)) == s1
         assert conn.execute(select(t["uso_nodo"].c.uso_id, t["uso_nodo"].c.istanza_id)).all() == [(uso_id, s1)]
-        # le ricariche tornano sulla plancia, per istanza, in turni
+        # le ricariche tornano sulla plancia, in turni, sull'istanza più vecchia di ogni abilità (revisione 0025)
         cds = [x for x in conn.scalar(select(t["characters"].c.combat).where(t["characters"].c.id == 1))["cooldowns"]
                if "istanza_id" in x]
         assert cds == [{"name": "Spada", "turns": 2, "istanza_id": s1}, {"name": "Spada: Iaido", "turns": 14400, "istanza_id": i1}]
@@ -631,16 +637,16 @@ def test_revision_0022_back_and_forth(client, master):
     with SessionLocal() as db:
         assert (AB.per_id(db, cura_id).potenza_c, AB.per_id(db, cura_id).mech) == (1.0, rev.mech_cura())
         assert AB.per_id(db, all_in_id).mech["cooldown"] == rev.RICARICA_ALL_IN
-        # le ricariche della plancia sono di nuovo righe per istanza; quella lunga è tornata come turni (si è perso «lunga»)
-        assert [(r.istanza_id, r.secondi, r.lunga) for r in db.scalars(select(Ricarica).order_by(Ricarica.istanza_id))] == \
-            [(s1, 12.0, False), (i1, 86400.0, False)]
+        # le ricariche della plancia sono di nuovo righe, per abilità (D86); quella lunga è tornata come turni (si è perso «lunga»)
+        assert [(r.pg_id, r.abilita_id, r.secondi, r.lunga) for r in db.scalars(select(Ricarica).order_by(Ricarica.abilita_id))] == \
+            [(1, spada, 12.0, False), (1, iaido, 86400.0, False)]
         assert not any("istanza_id" in x for x in db.get(Character, 1).combat["cooldowns"])
         quante = [db.scalar(select(func.count()).select_from(x)) for x in (Abilita, PgAbilita, Ricarica)]
     engine.dispose()
     with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge e non cambia nulla
         assert rev.potenza_per_grado(conn) == 0 and rev.cura(conn) is None
         assert rev.all_in(conn, rev.RICARICA_ALL_IN, {"valore": 0, "unita": "turni"}) is False
-        assert rev.ricariche_dalla_plancia(conn) == (0, 0)
+        # (le ricariche dalla plancia non si rieseguono qui: dalla revisione 0025 `ricarica` ha un'altra chiave, D86)
     with SessionLocal() as db:
         assert [db.scalar(select(func.count()).select_from(x)) for x in (Abilita, PgAbilita, Ricarica)] == quante
     # il programma funziona: si torna ai fondamentali di nuovo
@@ -670,7 +676,9 @@ def test_revision_0022_on_an_empty_db(tmp_path):
         assert "ricarica" in set(inspect(c).get_table_names())
         assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id"}
         assert {"ck_abilita_potenza", "ck_abilita_potenza_c"} <= {x["name"] for x in inspect(c).get_check_constraints("abilita")}
-        assert {f["name"] for f in inspect(c).get_foreign_keys("ricarica")} == {"fk_ricarica_istanza_id_pg_abilita"}
+        # la chiave di `ricarica` è quella di D86 (revisione 0025): portatore e abilità
+        assert {f["name"] for f in inspect(c).get_foreign_keys("ricarica")} == \
+            {"fk_ricarica_pg_id_characters", "fk_ricarica_npc_id_npcs", "fk_ricarica_abilita_id_abilita"}
         ab, v, d = (Table(n, MetaData(), autoload_with=c) for n in ("abilita", "voce", "dio"))
         # gli dei nascono con le revisioni: «Cura» c'è già, di Luxor
         assert c.execute(select(v.c.nome, d.c.chiave, ab.c.potenza_c).join(ab, ab.c.voce_id == v.c.id)

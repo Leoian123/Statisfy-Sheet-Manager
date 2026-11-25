@@ -867,7 +867,8 @@ class PgAbilita(Base):
     quella della skill da cui la sua definizione deriva. Le due foreign key composte `(parent_id, pg_id)` e
     `(parent_id, npc_id)` fanno garantire al database che il ramo e la madre siano dello stesso portatore; che la
     definizione del ramo derivi da quella della madre lo garantisce il servizio (con un test).
-    `id` è ciò che useranno cooldown, usi, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive.
+    `id` è ciò che usano storico d'uso, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive.
+    (La ricarica non è dell'istanza ma dell'abilità: D86, tabella `ricarica`.)
     `concessione_id` (passo 9; D80): l'istanza esiste **perché una fonte la concede in modo vincolato** e vive finché
     quella concessione vale per il personaggio. Un'abilità consegnata da una concessione non vincolata è del
     personaggio: non ha `concessione_id`. Non è una copia dell'abilità (l'istanza non ha né nome né meccanica):
@@ -973,16 +974,33 @@ class UsoAbilita(Base):
 
 
 class Ricarica(Base):
-    """La ricarica in corso di un'abilità che un personaggio conosce (D39, D73): **una riga per istanza**, con il tempo
-    di gioco che manca (`secondi`, D15). La fa scalare solo il tempo che passa per il portatore (`avanza_tempo`, e a
-    fine turno il motore di combattimento): nessun uso dell'ora reale. `lunga` = la ricarica non è in turni (ore,
-    giorni, mesi, anni): «Nuovo scontro» non la svuota. L'abilità si indica per id dell'istanza, mai per nome; se
-    l'istanza sparisce la ricarica sparisce con lei. Solo app/ricariche.py la scrive."""
+    """La ricarica di un'abilità per un personaggio (D39, D73, D86): **una riga per portatore e abilità**, mai per
+    istanza. Tutte le istanze della stessa abilità condividono la riga: usarne una mette in ricarica l'abilità,
+    qualunque istanza si scelga dopo (D86). Il portatore è un PG o un PNG: esattamente uno. L'abilità si indica per id
+    della definizione, mai per nome.
+    - `secondi`: il tempo di gioco che manca (D15); 0 = non è in ricarica. Lo fa scalare solo il tempo che passa per
+      il portatore (`avanza_tempo`, e a fine turno il motore di combattimento): nessun uso dell'ora reale.
+    - `usi`: gli usi già fatti dall'ultima ricarica finita. La ricarica parte quando arrivano agli **usi disponibili
+      per ricarica** dell'abilità (predefinito 1; lo cambia solo un modificatore `usi_ricarica`, D86), e lì tornano a 0.
+    - `lunga` = la ricarica non è in turni (ore, giorni, mesi, anni): «Nuovo scontro» non la svuota.
+    Una riga esiste solo finché dice qualcosa: è in ricarica oppure ha usi contati. Solo app/ricariche.py la scrive."""
     __tablename__ = "ricarica"
-    __table_args__ = (CheckConstraint("secondi > 0", name="secondi"),)
-    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), primary_key=True)
-    secondi: Mapped[float] = mapped_column(Float, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("pg_id", "abilita_id"),
+        UniqueConstraint("npc_id", "abilita_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint("secondi >= 0", name="secondi"),
+        CheckConstraint("usi >= 0", name="usi"),
+        CheckConstraint("secondi > 0 OR usi > 0", name="in_corso"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
+    secondi: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     lunga: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    usi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 class UsoNodo(Base):
@@ -1008,9 +1026,11 @@ class RollNodo(Base):
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
 _FONTI_MODIFICATORE = ("passiva", "attiva")
-_BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza")
+_BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
-# `abilita_id` vale per tutti i miracoli del portatore.
+# `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
+# `abilita_id` è obbligatorio, e li porta solo una voce del catalogo (una passiva o uno status), mai una
+# specializzazione.
 _BERSAGLIO_COERENTE = (
     "(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
@@ -1019,12 +1039,15 @@ _BERSAGLIO_COERENTE = (
     "(bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
     "AND abilita_id IS NULL) OR "
     "(bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
-    "AND parametro IS NULL)")
+    "AND parametro IS NULL) OR "
+    "(bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND voce_id IS NOT NULL AND statistica_id IS NULL "
+    "AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL)")
 
 
 class Modificatore(Base):
     """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
-    formula), il massimo di una risorsa o la potenza di un miracolo.
+    formula), il massimo di una risorsa, la potenza di un miracolo o gli usi disponibili per ricarica di un'abilità
+    (D86).
     - **Chi lo concede**: una voce del catalogo (`voce_id`: uno status, un titolo, un'abilità passiva; razza, classe
       e talento dai passi 10–11) oppure una specializzazione personale (`particolarita_id`, D33). Esattamente uno.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`

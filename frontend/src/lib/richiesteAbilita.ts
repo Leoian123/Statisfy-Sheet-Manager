@@ -26,7 +26,8 @@ export interface Modulo {
 }
 
 /** Una specializzazione non prende il valore da un'istanza; sulla potenza agisce solo quella di un miracolo. */
-export const limitiSpecializzazione = (miracolo: boolean): Limiti => ({ valoreIstanza: false, potenza: miracolo ? "proprio" : "no" });
+export const limitiSpecializzazione = (miracolo: boolean): Limiti =>
+  ({ valoreIstanza: false, potenza: miracolo ? "proprio" : "no", usiRicarica: false });  // D86: una specializzazione non cambia gli usi per ricarica
 
 const testo = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? String(n).replace(".", ",") : "");
 /** Numero scritto all'italiana («0,1»); null se vuoto, NaN se non è un numero. */

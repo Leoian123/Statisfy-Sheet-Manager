@@ -3,6 +3,17 @@
 // arrivano già calcolati. Più nodi dello stesso albero si combinano solo se ciascuno è padroneggiato.
 import type { ParadigmNode, ParadigmTree } from "../api/scontri";
 
+/** La chiave con cui il combattente conta ricarica e usi di un'abilità (D86): è dell'abilità, non dell'istanza, e
+ *  arriva dal server (`uso`). Ciò che non viene dal catalogo non la porta: vale la sua chiave di sempre. */
+export const chiaveUso = (a: { id: string; uso?: string }): string => a.uso ?? a.id;
+
+/** Il nome dell'abilità che ha quella chiave d'uso, senza ciò che distingue l'istanza («Dardo Arcano», non «Dardo
+ *  Arcano (2ª istanza)»: la ricarica è di tutte). La chiave stessa se il combattente non ha un'abilità così. */
+export function nomeDiUso(abilita: { id: string; uso?: string; nome: string; tipo?: string }[], chiave: string): string {
+  const a = abilita.find((x) => chiaveUso(x) === chiave && x.tipo !== "passiva");
+  return a ? a.nome.replace(/ \((\d+ª istanza|personale(, \d+ª istanza)?)\)$/, "") : chiave;
+}
+
 /** I nodi che valgono se il giocatore non sceglie: per ogni albero il suo predefinito. */
 export function nodiPredefiniti(alberi: ParadigmTree[] | undefined): number[] {
   return (alberi ?? []).flatMap((t) => t.predefinito);

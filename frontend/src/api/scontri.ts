@@ -40,6 +40,9 @@ export interface ParadigmTree {
 export interface CombatAbility {
   /** La chiave con cui l'abilità si indica al server: `ist:<id>` per quelle del catalogo, il nome per l'attacco base. */
   id: string;
+  /** La chiave con cui si leggono ricarica e usi dell'abilità (D86): è dell'abilità, la stessa per tutte le sue
+   *  istanze (`voce:<id>`). Per ciò che non viene dal catalogo coincide con `id`. */
+  uso?: string;
   /** L'istanza del catalogo (`pg_abilita`); null per l'attacco base e le passive di talenti e titoli. */
   istanza_id?: number | null; abilita_id?: number | null;
   /** Gli alberi fra cui scegliere il nodo con cui eseguirla (solo le abilità del catalogo). */
@@ -90,8 +93,10 @@ export interface Combatant {
   risorse?: Record<string, CombatantResource>;
   stat: Record<string, number>; posizione: string; iniziativa?: number;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
-  /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave dell'abilità: i secondi che mancano. */
+  /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave d'uso dell'abilità: i secondi che mancano. */
   ricarica_lunga?: Record<string, number>;
+  /** D86: gli usi già fatti di un'abilità con più usi per ricarica, per chiave d'uso; la ricarica parte quando finiscono. */
+  usi_ricarica?: Record<string, number>;
   /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
   mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];
   azioni: { principale: number; bonus: number; reazione: number };

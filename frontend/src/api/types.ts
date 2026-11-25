@@ -152,10 +152,11 @@ export interface Combat {
   turn: number;
   /** solo se nei dati ne sono rimasti (vedi `Effect`) */
   effects?: Effect[];
-  /** Le ricariche in corso. Quelle di un'abilità del catalogo portano `istanza_id` e il tempo di gioco che manca
-   *  (`secondi`); `lunga` = non è in turni di scontro (ore, giorni, mesi, anni: D73) e «Nuovo scontro» non la svuota.
-   *  Senza `istanza_id` è un promemoria scritto a mano prima del catalogo. */
-  cooldowns: { name: string; turns: number; istanza_id?: number; secondi?: number; lunga?: boolean }[];
+  /** Le ricariche in corso. Quelle di un'abilità del catalogo portano `abilita_id` (D86: la ricarica è dell'abilità,
+   *  una sola per tutte le sue istanze) e il tempo di gioco che manca (`secondi`); `lunga` = non è in turni di scontro
+   *  (ore, giorni, mesi, anni: D73) e «Nuovo scontro» non la svuota. Senza `abilita_id` è un promemoria scritto a
+   *  mano prima del catalogo. */
+  cooldowns: { name: string; turns: number; abilita_id?: number; secondi?: number; lunga?: boolean }[];
   log: string[];
   /** Ora ISO di ogni riga di `log` (parallelo dalla fine; "" = riga senza ora). */
   log_at?: string[];

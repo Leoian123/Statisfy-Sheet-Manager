@@ -55,7 +55,7 @@ def _durata_status(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: in
 
 def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
     """Le ricariche (D39, D73): il tempo passa in qualsiasi contesto. Quelle delle abilità del catalogo sono righe per
-    istanza, anche lunghe giorni, mesi o anni (app/ricariche.py), di PG e PNG; i promemoria scritti a mano sulla
+    abilità (D86), anche lunghe giorni, mesi o anni (app/ricariche.py), di PG e PNG; i promemoria scritti a mano sulla
     plancia di un PG scalano con `rules.passa_ricariche`. Ritorna {pronte: i nomi delle abilità tornate pronte}."""
     pronte = ricariche.passa(object_session(p), p, secondi)
     if isinstance(p, Character) and (p.combat or {}).get("cooldowns"):

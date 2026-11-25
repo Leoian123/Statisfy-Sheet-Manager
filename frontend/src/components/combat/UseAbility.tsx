@@ -13,8 +13,12 @@ import "../../styles/use-ability.css";
 
 type TargetKind = "nessuno" | "pg" | "creatura" | "voce";
 interface Target { tipo: TargetKind; id?: number; index?: number; nome?: string; difesa?: number; resistenza?: number }
-/** `ricarica` = turni che mancano; `ricarica_secondi` = tempo di gioco che manca a una ricarica lunga (D73). */
-interface Ability extends CombatAbility { ricarica: number; ricarica_secondi?: number }
+/** `ricarica` = turni che mancano; `ricarica_secondi` = tempo di gioco che manca a una ricarica lunga (D73). La
+ *  ricarica è dell'abilità (D86): tutte le sue istanze mostrano la stessa. `usi_per_ricarica` = quante volte si usa
+ *  prima che la ricarica parta (1, salvo un modificatore), `usi_fatti` = quante ne ha già usate. */
+interface Ability extends CombatAbility { ricarica: number; ricarica_secondi?: number; usi_per_ricarica?: number; usi_fatti?: number }
+const usiRimasti = (a: Ability) => ((a.usi_per_ricarica ?? 1) > 1 && a.cd?.valore
+  ? `Usi prima della ricarica: ${Math.max(0, (a.usi_per_ricarica ?? 1) - (a.usi_fatti ?? 0))} di ${a.usi_per_ricarica}` : "");
 const inRicarica = (a: Ability) => (a.ricarica_secondi ? durataCirca(a.ricarica_secondi) : a.ricarica ? `${a.ricarica} ${a.ricarica === 1 ? "turno" : "turni"}` : "");
 interface Options {
   abilita: Ability[];
@@ -128,7 +132,7 @@ export function UseAbility({ c, busy, apply }: {
               <span className="label">{KIND_LABEL[g.k]}</span>
               {g.list.map((a) => (
                 <button key={a.id} type="button" className={`ua-it${inRicarica(a) ? " off" : ""}`} onClick={() => pick(a)}
-                  title={[a.descrizione, inRicarica(a) ? `In ricarica: ${inRicarica(a)}` : ""].filter(Boolean).join("\n")}>
+                  title={[a.descrizione, inRicarica(a) ? `In ricarica: ${inRicarica(a)}` : usiRimasti(a)].filter(Boolean).join("\n")}>
                   <span>{a.nome}</span>
                   <small className="muted">{inRicarica(a) ? `⏳ ${a.ricarica_secondi ? inRicarica(a) : a.ricarica}` : costText(a)}</small>
                 </button>

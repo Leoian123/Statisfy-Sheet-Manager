@@ -99,10 +99,12 @@ def character_out(c: Character, master: bool = False) -> dict:
     (D53). Senza indicarlo vale la forma per i giocatori."""
     ri = rules_input(c)
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
-    # le ricariche delle abilità del catalogo sono righe per istanza (app/ricariche.py; D73: anche lunghe mesi o
-    # anni, in tempo di gioco), con il nome letto adesso dal catalogo; dopo, i promemoria scritti a mano di prima
+    # le ricariche delle abilità del catalogo sono righe per abilità (app/ricariche.py; D86: non per istanza; D73:
+    # anche lunghe mesi o anni, in tempo di gioco), con il nome letto adesso dal catalogo; dopo, i promemoria scritti
+    # a mano di prima
     combat["cooldowns"] = [*ricariche.di(object_session(c), c),
-                           *(x for x in combat.get("cooldowns") or [] if not isinstance(x.get("istanza_id"), int))]
+                           *(x for x in combat.get("cooldowns") or []
+                             if not isinstance(x.get("istanza_id"), int) and not isinstance(x.get("abilita_id"), int))]
     le_classi = classi.di(object_session(c), c)
     out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
