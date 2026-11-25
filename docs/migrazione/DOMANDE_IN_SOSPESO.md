@@ -2,8 +2,8 @@
 
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
-> L'ultima del passo 6c-3 ha risposta in D58. **Aperte: 22**, dal passo 7a in poi: 7a (1), 7b (2), 7c (4), 7d (1),
-> editor del catalogo (1), passo 8 (4), passo 9 (2), passo 10 (3), passo 11 (4).
+> L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). **Aperte: nessuna.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -272,7 +272,7 @@ Nasce da D57. È scritto cosa fa il programma adesso.
 
 Riassunto del passo in [PASSO7A.md](PASSO7A.md).
 
-### 1. Quale dio concede «Cura»?
+### 1. Quale dio concede «Cura»? — **Risposta: D61**
 
 - **Adesso:** il miracolo «Cura» non è nel catalogo. D16 lo indica come unico miracolo di partenza (50 senza Fede, più
   0,1 per punto di Fede), ma un miracolo ha sempre il dio che lo concede, e D16 non dice quale.
@@ -290,7 +290,7 @@ Riassunto del passo in [PASSO7A.md](PASSO7A.md).
 
 Riassunto del passo in [PASSO7B.md](PASSO7B.md).
 
-### 1. Chiuso un ciclo, l'abilità riparte dal grado I?
+### 1. Chiuso un ciclo, l'abilità riparte dal grado I? — **Risposta: D62**
 
 - **Adesso:** sì. Quando il Master assegna la specializzazione, i cicli chiusi crescono di uno e l'abilità torna al
   grado I, 0%. È quello che fa oggi «Definisci evoluzione» sulle abilità vecchie.
@@ -335,7 +335,7 @@ Il testo di prima resta qui sotto per memoria.
 
 Riassunto del passo in [PASSO7C.md](PASSO7C.md).
 
-### 1. Per un incantesimo, il grado del nodo scelto nella sfera conta anche per la potenza?
+### 1. Per un incantesimo, il grado del nodo scelto nella sfera conta anche per la potenza? — **Risposta: D63**
 
 - **Adesso:** no. L'incantesimo agisce con il grado della sua istanza (e con l'efficacia della definizione, se c'è).
   Il nodo scelto nella sfera serve solo a calcolare l'overcast.
@@ -348,7 +348,7 @@ Riassunto del passo in [PASSO7C.md](PASSO7C.md).
 - **Cosa cambia al tavolo:** con la 2 un mago con «Vis» X lancia più forte anche un incantesimo appena imparato.
 - Per una skill è già così: usando «Spada» con «Spada: Iaido» il grado è quello del nodo scelto.
 
-### 2. Usando un ramo, il nodo predefinito è il ramo o la radice?
+### 2. Usando un ramo, il nodo predefinito è il ramo o la radice? — **Risposta: D64**
 
 - **Adesso:** il ramo. Chi usa «Spada: Iaido» parte con «Spada: Iaido»; chi usa «Spada» parte con «Spada». Per un
   incantesimo parte dalla radice della sfera.
@@ -357,7 +357,7 @@ Riassunto del passo in [PASSO7C.md](PASSO7C.md).
 - **Le alternative:** il ramo usato (come adesso); sempre la radice dell'albero.
 - **Cosa cambia al tavolo:** solo il chip già acceso quando si apre la scelta.
 
-### 3. A un tiro si possono allegare abilità di alberi diversi?
+### 3. A un tiro si possono allegare abilità di alberi diversi? — **Risposta: D65**
 
 - **Adesso:** sì, com'è sempre stato: «Atletica» e «Spada» sullo stesso tiro. Due nodi dello stesso albero solo se
   ciascuno è padroneggiato.
@@ -365,7 +365,7 @@ Riassunto del passo in [PASSO7C.md](PASSO7C.md).
   di allegare due abilità diverse.
 - **Le alternative:** come adesso; oppure un tiro ha un solo paradigma, quindi abilità di un solo albero.
 
-### 4. Usare un'abilità la fa crescere?
+### 4. Usare un'abilità la fa crescere? — **Risposta: D66**
 
 - **Adesso:** no. L'uso conta le volte e basta: percentuale e grado li cambia il Master.
 - **Perché lo chiedo:** il passo 7d apre da solo la richiesta di specializzazione quando un'abilità arriva al grado X,
@@ -376,7 +376,7 @@ Riassunto del passo in [PASSO7C.md](PASSO7C.md).
 
 Riassunto del passo in [PASSO7D.md](PASSO7D.md). Resta aperta anche la domanda del passo 7a: quale dio concede «Cura».
 
-### 1. Il grado di un miracolo conta nella sua potenza?
+### 1. Il grado di un miracolo conta nella sua potenza? — **Risposta: D67**
 
 - **Adesso:** no. La potenza è `a + b × Fede` e basta: un miracolo al grado I e lo stesso al grado VIII fanno lo
   stesso. Chi scrive il miracolo può aggiungere a un effetto la scala «per grado» (+N% per grado), a mano.
@@ -394,7 +394,7 @@ Riassunto del passo in [PASSO7D.md](PASSO7D.md). Resta aperta anche la domanda d
 
 Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).
 
-### 1. Livello e rarità della specie devono proporsi quando aggiungi una creatura a un incontro?
+### 1. Livello e rarità della specie devono proporsi quando aggiungi una creatura a un incontro? — **Risposta: D68**
 
 - **Adesso:** no. Nel Bestiario una specie può avere un livello di base e una rarità, ma l'incontro non li guarda:
   livello e rarità li scrivi nella riga dell'incontro, come prima, e valgono per quell'esemplare.
@@ -408,7 +408,7 @@ Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).
 
 Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
 
-### 1. Un modificatore può portare critico e blocco oltre il 75%?
+### 1. Un modificatore può portare critico e blocco oltre il 75%? — **Risposta: D69**
 
 - **Adesso:** no. Il 75% resta l'ultima cosa, anche dopo status e specializzazioni.
 - **Perché lo chiedo:** D9 e D17 dicono «nessun tetto» per i modificatori. La regola del 19/11 dice «massimo 75%» per queste due derivate, e che i bonus degli oggetti restano entro il 75%.
@@ -416,14 +416,14 @@ Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
 - **Cosa cambia al tavolo:** con la seconda uno status «+50% critico» può portare un PG all'80%.
 - Finché non rispondi resta il tetto.
 
-### 2. Se uno status abbassa un massimo sotto il valore di adesso, i punti in più si perdono?
+### 2. Se uno status abbassa un massimo sotto il valore di adesso, i punti in più si perdono? — **Risposta: D70**
 
 - **Adesso:** sì, come togliendo un oggetto. Con 2.000 HP su 2.890 e uno status che porta il massimo a 1.445, gli HP si leggono 1.445. Finito lo status il massimo torna, i punti no.
 - **Perché lo chiedo:** per un oggetto è una regola già scritta. Per una penalità a tempo potresti volere altro.
 - **Le alternative:** si perdono (come adesso); restano da parte e tornano quando lo status finisce; scendono in proporzione (chi era al 70% resta al 70%).
 - Finché non rispondi si perdono.
 
-### 3. Il «+50% EXP» della morte si somma al Bonus EXP o lo moltiplica?
+### 3. Il «+50% EXP» della morte si somma al Bonus EXP o lo moltiplica? — **Risposta: D71**
 
 - **Adesso:** si somma. Con INT 200 il Bonus EXP è 10%; con lo «Slancio di rinascita» diventa 60%.
 - **Perché lo chiedo:** «+50% EXP» si può leggere anche come «la metà in più di ciò che guadagni», cioè un numero a parte.
@@ -431,7 +431,7 @@ Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
 - **Cosa cambia al tavolo:** oggi nulla nei calcoli: il Bonus EXP lo leggi tu quando assegni l'EXP. È ciò che leggi a cambiare.
 - Finché non rispondi si somma.
 
-### 4. Il malus della morte abbassa anche la Fede e la Fortuna?
+### 4. Il malus della morte abbassa anche la Fede e la Fortuna? — **Risposta: D72**
 
 - **Adesso:** sì. «Tutte le statistiche» sono tutte quelle del catalogo: anche Fede, Fortuna, KI, Carisma. Un chierico appena morto cura di meno.
 - **Le alternative:** tutte (come adesso); solo le quattro di sistema; tutte tranne quelle che indichi tu.
@@ -442,7 +442,7 @@ Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
 
 Dettagli in [PASSO9.md](PASSO9.md).
 
-### 1. «All In» ha un costo o una ricarica?
+### 1. «All In» ha un costo o una ricarica? — **Risposta: D73**
 
 - **Adesso:** no. L'attiva applica a sé lo status per 10 turni e si può usare di nuovo subito, anche mentre lo status è ancora addosso (si rinnova).
 - **Perché lo chiedo:** D9 dice durata ed effetto, non quanto spesso si usa. Un Bonus Fortuna pari alla Fortuna intera, sempre disponibile, è molto.
@@ -450,7 +450,7 @@ Dettagli in [PASSO9.md](PASSO9.md).
 - **Cosa cambia al tavolo:** si corregge da solo, senza programma: Mondo → Abilità, «All In», meccanica, campi costo e ricarica.
 - Finché non rispondi non ha limiti.
 
-### 2. «All In» si può dissolvere?
+### 2. «All In» si può dissolvere? — **Risposta: D74**
 
 - **Adesso:** sì, come ogni status buono che non dice il contrario: un «Dissolvi» nemico lo toglie prima dei 10 turni. L'avviso al Master arriva solo quando scade, non quando viene dissolto.
 - **Le alternative:** dissolvibile (come adesso); non dissolvibile.
@@ -461,7 +461,7 @@ Dettagli in [PASSO9.md](PASSO9.md).
 
 Dettagli in [PASSO10.md](PASSO10.md).
 
-### 1. Quali talenti entrano nel catalogo?
+### 1. Quali talenti entrano nel catalogo? — **Risposta: D75**
 
 - **Adesso:** nessuno. Il catalogo dei talenti è vuoto e i 30 talenti scritti sulle schede (Corax 20, Kelvin 8, Deniel 1, Dante 1) restano lì, da leggere.
 - **Perché lo chiedo:** SCHEMA dice «dopo l'elenco deciso dall'autore» e D18 «si elencano e decide l'autore». Quell'elenco non c'è ancora, e non spetta a me scriverlo. I casi che D18 segnala: «Ispeziona» è sia skill sia talento; «Underdog» è sia titolo sia talento; «Re dei Giochi» è un titolo, ma sulla scheda di Dante è ancora scritto come talento; «Finesse I», «II» e «IV» sono tre talenti o uno solo che cresce?
@@ -469,7 +469,7 @@ Dettagli in [PASSO10.md](PASSO10.md).
 - **Cosa cambia al tavolo:** finché un talento non è nel catalogo non si può dare, allegare a un tiro o al diario.
 - Finché non rispondi il catalogo resta vuoto.
 
-### 2. A che rarità si riceve un talento?
+### 2. A che rarità si riceve un talento? — **Risposta: D76**
 
 - **Adesso:** alla rarità scritta nella definizione del talento. Quando lo dai puoi sceglierne un'altra, e cambiarla dopo.
 - **Perché lo chiedo:** D18 dice che il personaggio possiede il talento a una rarità sua, per l'evoluzione futura. Non dice da dove parte: dalla rarità del talento, sempre da Comune, o da quella del punto speso.
@@ -477,7 +477,7 @@ Dettagli in [PASSO10.md](PASSO10.md).
 - **Cosa cambia al tavolo:** oggi nulla nei numeri: la rarità posseduta si legge e basta.
 - Finché non rispondi parte da quella del talento.
 
-### 3. Un talento di rarità Unico può averlo più di un personaggio?
+### 3. Un talento di rarità Unico può averlo più di un personaggio? — **Risposta: D77**
 
 - **Adesso:** sì. Un talento si dà a quanti personaggi vuoi, qualunque sia la sua rarità. Solo i titoli hanno «unico».
 - **Perché lo chiedo:** fra gli esempi di D18 c'è «Unico: Memoria Eidetica». Per i titoli «unico» vuol dire un solo possessore; per i talenti non è scritto.
@@ -489,14 +489,14 @@ Dettagli in [PASSO10.md](PASSO10.md).
 
 Dettagli in [PASSO11.md](PASSO11.md).
 
-### 1. Che cosa sono le abilità iniziali delle quattro classi?
+### 1. Che cosa sono le abilità iniziali delle quattro classi? — **Risposta: D78**
 
 - **Adesso:** «Attacco Possente», «Dardo Magico», «Colpo Furtivo» e «Cura Minore» sono scritte nella descrizione della loro classe. Non sono nel catalogo delle abilità e chi nasce non le riceve. Prima erano scritte sulla scheda, dove dal passo 7c non si usavano più.
 - **Perché lo chiedo:** per metterle nel catalogo servono scelte che i documenti non dicono. «Cura Minore» è un miracolo: di quale dio, e con quale potenza `a + b × Fede`? «Dardo Magico» è un incantesimo di Vis: a che livello di lancio? Le altre due sono skill o attive?
 - **Cosa cambia al tavolo:** si fa da solo, senza programma: crei l'abilità in Mondo → Abilità e la aggiungi alla classe in «Che cosa concede», «una volta». Da quel momento chi nasce con quella classe la riceve.
 - Finché non rispondi le classi non concedono nulla.
 
-### 2. Chi cambia classe tiene i bonus delle classi di prima?
+### 2. Chi cambia classe tiene i bonus delle classi di prima? — **Risposta: D79 (precisata da D80)**
 
 - **Adesso:** sì. Contano i bonus e le abilità di tutte le classi acquisite.
 - **Perché lo chiedo:** D18 dice che l'elenco cresce e che l'attuale è l'ultima, non che cosa resta delle altre.
@@ -504,13 +504,13 @@ Dettagli in [PASSO11.md](PASSO11.md).
 - **Cosa cambia al tavolo:** un Guerriero diventato Mago ha ancora i bonus del Guerriero, oppure no.
 - Finché non rispondi contano tutte.
 
-### 3. Chi riceve una specializzazione senza avere la classe madre riceve anche le dotazioni della madre?
+### 3. Chi riceve una specializzazione senza avere la classe madre riceve anche le dotazioni della madre? — **Risposta: D80, D82**
 
 - **Adesso:** no. Eredita i tratti della madre (ciò che vale «finché la possiede»), non ciò che la madre dà «una volta».
 - **Le alternative:** solo i tratti (come adesso); anche le dotazioni.
 - Finché non rispondi arrivano solo i tratti.
 
-### 4. Cambiare razza toglie ciò che la razza di prima aveva dato «una volta»?
+### 4. Cambiare razza toglie ciò che la razza di prima aveva dato «una volta»? — **Risposta: D81**
 
 - **Adesso:** no, come per ogni dotazione: resta.
 - **Le alternative:** resta (come adesso); si toglie.

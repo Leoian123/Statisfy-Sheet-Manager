@@ -707,6 +707,239 @@ I dati dei personaggi verranno azzerati quando il programma sarà ospitato su un
 
 La categoria di una skill («Generale», «Lingua», «Craft»…) diventa un'entità del catalogo, con un elenco curato dal Master (i doppioni come «Combat» e «Marziale» si accorpano). Serve a raggruppare e filtrare; non ha effetti sulle regole.
 
+## D61 — «Cura» è un miracolo di Luxor
+
+Il miracolo di partenza «Cura» (D16: 50 senza Fede, più 0,1 per punto di Fede) lo concede **Luxor**. Il dominio, e quindi il tipo di danno, viene da lui. Risponde alla domanda 1 del passo 7a.
+
+## D62 — Chiuso un ciclo, l'abilità resta a X; si riapprende con una nuova istanza
+
+Risponde alla domanda 1 del passo 7b. Vale per ogni abilità: skill, conoscenze di sfera, incantesimi e miracoli, senza distinzioni per tipo.
+
+**Il ciclo non riporta indietro.**
+- Alla chiusura del ciclo il nodo resta al grado X, padroneggiato per sempre. Il ritorno al grado I e allo 0% si toglie.
+- Il grado di un'istanza non scende mai per effetto di un ciclo.
+
+**Riapprendere.**
+- Per aprire un nuovo ciclo il giocatore sceglie di tornare ai fondamentali: nasce una **nuova istanza** della stessa abilità, al grado iniziale. L'istanza di prima resta a X con ciò che ha prodotto.
+- Un personaggio può quindi avere più istanze della stessa abilità: il vincolo di unicità su portatore e abilità si toglie.
+- La nuova istanza non ha una destinazione decisa in anticipo: ramo e passiva nascono alla sua chiusura, dallo storico d'uso di quella sola istanza. Ogni istanza ha la sua passiva.
+- È permesso senza limiti né penalità.
+
+**Il grado di un'abilità con più istanze.**
+- Si sommano i gradi delle istanze a X. Se nessuna è a X vale la più alta. I rami non entrano in questo calcolo.
+- Il grado complessivo usa questo valore per l'abilità di base e poi aggiunge i rami.
+
+| Istanze possedute | Grado di Spada all'uso |
+|---|---|
+| Spada IV, Spada III | IV |
+| Spada X, Spada: Iaido II, Spada V | X |
+| Spada X, Spada: Iaido V, Spada X | 20 |
+
+Vale anche per gli incantesimi: due Dardo Arcano a X valgono Dardo Arcano 20.
+
+## D63 — Il grado nella sfera è una base delle formule, non una regola del motore
+
+Risponde alla domanda 1 del passo 7c.
+- Il grado del nodo scelto nella sfera diventa una **base disponibile per le formule numeriche della meccanica**, accanto a quelle che ci sono (valore fisso, grado dell'istanza…).
+- Chi progetta l'incantesimo decide se usarla e quanto: un effetto può avere un danno fisso oppure un danno che cresce con il grado nella sfera.
+- Nessun effetto implicito: se la formula non cita il grado del nodo, il nodo scelto non tocca la potenza. Continua a servire per l'overcast.
+- Il valore letto è quello del paradigma scelto al lancio: il grado del nodo, oppure la somma dei nodi combinati se ciascuno è a X.
+- In un incantesimo con più sfere, la formula indica a quale sfera si riferisce (per id).
+- Gli incantesimi che esistono non cambiano: le loro formule non citano questa base.
+
+## D64 — Una specializzazione vale anche come la disciplina da cui deriva
+
+Risponde alla domanda 2 del passo 7c. La regola che conta è l'ereditarietà fra i nodi; quale nodo è già scelto quando si apre la scelta è un dettaglio d'interfaccia.
+
+**Sostituibilità.**
+- Una specializzazione è anche la disciplina da cui deriva: «Vis: Fisica quantica» è Vis.
+- Dove un incantesimo o un'azione richiede un nodo, valgono quel nodo e ogni suo discendente. Un incantesimo di Vis si lancia con Vis o con una qualsiasi specializzazione di Vis.
+- Non vale il contrario: ciò che richiede una specializzazione non si esegue con la sola disciplina madre.
+- È la stessa funzione che risale i genitori già prevista per gli status derivati.
+
+**Che cosa decide il nodo scelto.**
+- Il grado usato, le passive applicate e il nodo su cui si registra l'uso.
+- Con una specializzazione si applicano le sue passive, se ne ha; con la radice solo quelle della radice.
+
+**Scelta proposta all'apertura.** Resta quella di oggi: il ramo se l'abilità usata è un ramo, la radice della sfera per un incantesimo. Il giocatore la cambia sempre fra i nodi validi.
+
+## D65 — A un tiro si allegano abilità di alberi diversi
+
+Risponde alla domanda 3 del passo 7c. Resta com'è: «Atletica» e «Spada» sullo stesso tiro vanno bene. Due nodi dello **stesso** albero si allegano insieme solo se ciascuno è padroneggiato. Il vincolo «un solo albero» di SCHEMA vale per i nodi di una stessa abilità, non per il tiro intero.
+
+## D66 — L'uso non fa crescere un'abilità
+
+Risponde alla domanda 4 del passo 7c. Usare un'abilità ne conta le volte e basta: percentuale e grado li cambia il Master. La richiesta di specializzazione si apre quando il Master porta l'abilità al grado X.
+
+## D67 — Il grado di un miracolo moltiplica la sua potenza
+
+Risponde alla domanda 1 del passo 7d. Corregge D16 e D27 su questo punto: il grado del miracolo non è uno dei moltiplicatori di chi invoca che vengono tolti.
+- `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`.
+- `c` è un terzo coefficiente di ogni miracolo, accanto ad `a` e `b`. L'editor propone 1 (grado I → ×1, grado X → ×10). Con `c = 0` il grado non conta.
+- Il grado è quello dell'istanza usata, con la somma delle istanze padroneggiate di D62.
+- «Cura» parte da `a = 50`, `b = 0,1`, `c = 1`: valori provvisori (D26).
+- L'anteprima dell'editor mostra la potenza anche per grado, oltre che per Fede.
+- Test con valori scritti nel test: grado I e Fede 0 → `a`; grado X, Fede 1.000, `a = 50`, `b = 0,1`, `c = 1` → 1.500.
+
+## D68 — Il Bestiario propone livello e rarità all'incontro
+
+Risponde alla domanda dell'editor del catalogo. Quando aggiungi una creatura a un incontro, il livello di base e la rarità della specie arrivano già scritti nella riga; li puoi cambiare e valgono per quell'esemplare.
+
+## D69 — Il tetto del 75% su critico e blocco lo cambia solo un talento
+
+Risponde alla domanda 1 del passo 8.
+
+**Regola.**
+- Critico e blocco hanno un tetto del 75%, applicato come ultimo passo del calcolo, dopo status, specializzazioni, oggetti e ogni altro modificatore. Nessun modificatore sul valore lo supera: ciò che eccede si perde.
+
+**Eccezione.**
+- Il tetto è un parametro della derivata (`tetto`, predefinito 75), come il divisore del Bonus Fortuna.
+- Solo un modificatore che punta a quel parametro lo cambia: può alzarlo o toglierlo.
+- Un modificatore sul parametro `tetto` è ammesso solo se la sua fonte è un **talento**. Ogni altra fonte (titolo, status, passiva, oggetto, classe, razza) è rifiutata.
+- Al parametro valgono le regole di D17: `imposta` e `aumenta`, con le stesse precedenze.
+
+**Ambito.**
+- Solo critico e blocco. Le altre derivate restano senza tetto (D9, D17), per esempio il Bonus Fortuna.
+- La spiegazione mostra quando il tetto ha tagliato il valore e, se il tetto è cambiato, quale talento lo ha cambiato.
+
+**Nota.** Per D18 i talenti hanno effetti descrittivi; questo è il primo caso in cui un talento porta un modificatore. Il passo 10 lo permette già (scelta 802); qui si usa solo per il tetto, senza attivare il resto del sistema dei talenti.
+
+**Test.** Critico 90% senza talento → 75%. Critico 90% con un talento che porta il tetto a 100 → 90%. Uno status che prova a cambiare il tetto → rifiutato.
+
+## D70 — Un massimo che scende porta giù il valore; i punti persi non tornano
+
+Risponde alla domanda 2 del passo 8.
+- Quando un massimo scende sotto il valore attuale, il valore scende al nuovo massimo. Vale per ogni causa (status, oggetti, qualsiasi modificatore): una sola regola.
+- Quando il massimo risale, il valore attuale non cambia: i punti persi tornano solo con cure e rigenerazione.
+- Il programma non tiene memoria dei punti persi.
+- Il danno inflitto da uno status è danno vero: togliere lo status non lo restituisce.
+- Se uno status deve restituire qualcosa quando finisce, o una cura deve ridare vita, è un effetto scritto nella meccanica di quello status o di quell'abilità, non una regola generale.
+
+## D71 — Il +50% EXP della morte si somma al Bonus EXP
+
+Risponde alla domanda 3 del passo 8. Lo «Slancio di rinascita» aggiunge 50 punti percentuali al Bonus EXP: con INT 200 il Bonus EXP passa da 10% a 60%. Resta com'è.
+
+## D72 — La debolezza della morte abbassa tutte le statistiche
+
+Risponde alla domanda 4 del passo 8. «Tutte le statistiche» sono tutte quelle del catalogo: anche Fede, Fortuna, KI e Carisma. Resta com'è.
+
+## D73 — «All In» si ricarica in un giorno; le ricariche possono durare mesi o anni
+
+Risponde alla domanda 1 del passo 9.
+- L'attiva «All In» ha una ricarica di **un giorno** di tempo di gioco. Senza costo.
+- In generale la ricarica di un'abilità può essere molto lunga, anche mesi o anni: il programma deve poterla scrivere e contare sul tempo di gioco (D15), non solo in turni di scontro.
+
+## D74 — «All In» si può dissolvere
+
+Risponde alla domanda 2 del passo 9. Resta com'è: un «Dissolvi» lo toglie prima dei 10 turni. L'avviso al Master arriva alla scadenza.
+
+## D75 — I talenti li crea il Master dall'editor
+
+Risponde alla domanda 1 del passo 10. Il catalogo dei talenti parte vuoto e resta senza seed: il Master li crea uno per uno da Mondo → Catalogo → Talenti. I talenti scritti oggi sulle schede non si convertono (D59).
+
+## D76 — Un talento si riceve alla rarità della sua definizione, mai sotto
+
+Risponde alla domanda 2 del passo 10.
+- La rarità della definizione è la rarità **minima** a cui il talento esiste e si acquista: un personaggio lo riceve lì.
+- Da lì può salire con l'evoluzione, mai scendere sotto.
+- Il Master può darlo direttamente a una rarità superiore e cambiarla dopo, sempre non sotto quella della definizione.
+- Se la definizione non ha rarità (voce abbozzata), il Master la indica quando lo assegna.
+
+## D77 — Un talento di rarità Unico non ha limite di possessori
+
+Risponde alla domanda 3 del passo 10. «Unico» per un talento è solo una rarità: lo possono avere quanti personaggi vuoi. Il vincolo di un solo possessore vale solo per i titoli segnati «unico».
+
+## D78 — Le abilità iniziali delle classi le crea il Master
+
+Risponde alla domanda 1 del passo 11. «Attacco Possente», «Dardo Magico», «Colpo Furtivo» e «Cura Minore» non entrano nel seed. Il Master le crea in Mondo → Abilità e le aggiunge alla classe in «Che cosa concede», «una volta». Finché non lo fa le classi non concedono nulla.
+
+## D79 — Contano tutte le classi acquisite
+
+Risponde alla domanda 2 del passo 11. Chi cambia classe tiene bonus e abilità di ogni classe acquisita, con le loro madri, ognuna una volta. Resta com'è. **Precisata da D80**: contano le concessioni non vincolate; quelle vincolate valgono solo per la classe attuale.
+
+## D80 — Una fonte dà solo ciò che concede, e ogni concessione è vincolata o no
+
+Risponde alla domanda 3 del passo 11 («no, solo i tratti») e precisa D79.
+
+**Che cosa dà una classe.**
+- Acquisendo una classe si riceve solo ciò che quella classe concede: i suoi tratti e le sue dotazioni.
+- Non si riceve nulla del percorso che di solito porta a quella classe: né le dotazioni della madre, né abilità, gradi o conoscenze che «un membro tipico» avrebbe. Non si compensa in automatico: l'assenza dei fondamentali per chi salta la madre è voluta.
+- Una specializzazione eredita i **tratti** della madre, perché fanno parte di ciò che è. Le **dotazioni** della madre no.
+
+**Nessuna conoscenza implicita.** Una classe non comporta abilità o conoscenze che non conceda esplicitamente. Chi diventa «Discendente di Brombran, arcimago» non capisce per questo la magia: se la classe non la concede, la impara da zero. Nessuna regola deduce abilità, sfere o gradi dalla classe.
+
+**Che cosa sono i tratti.**
+- Un tratto di classe non è un concetto a sé: è un'abilità passiva o attiva concessa dalla classe. Un bonus di classe è una passiva che porta un modificatore.
+- «Tratto» e «dotazione» dicono solo come arriva la cosa: legata alla definizione della fonte (e quindi aggiornata con essa) oppure consegnata una volta.
+
+**Vincolata o non vincolata.** Ogni concessione è segnata, quando la si crea, come vincolata alla fonte oppure no.
+- **Vincolata**: vale solo finché il personaggio ha quella fonte. Esempio: i doni di un demone al suo vicario.
+- **Non vincolata**: una volta ottenuta resta, anche se la fonte se ne va. Esempio: ciò che un guerriero ha imparato.
+- Lo decide chi crea o modifica la fonte, per ogni concessione: non è una regola del motore.
+- Predefinito: **non vincolata**. Una concessione è vincolata solo se lo si dichiara. Le concessioni che esistono diventano tutte non vincolate, tranne le abilità di «Re dei Giochi», che sono vincolate al titolo.
+
+**Che cosa vuol dire «avere la classe».**
+- Una concessione vincolata di una classe vale finché la classe **attuale** del personaggio è quella classe o una sua specializzazione: un Berserker è ancora un Guerriero e tiene i tratti vincolati del Guerriero.
+- Passando a una classe di un altro albero, le concessioni vincolate della classe lasciata smettono di valere. Non si cancellano: si calcolano in lettura, e tornano se il personaggio torna a quella classe.
+
+**Che cosa resta sempre.**
+- Abilità, gradi, cicli e passive che il personaggio ha sviluppato, e le dotazioni già ricevute. Un cambio di classe non le toglie e non le azzera.
+- Le classi acquisite restano nell'elenco: dicono che cosa il personaggio è stato.
+- Il Master può dare o togliere a mano qualsiasi cosa.
+
+**Ambito.** Lo stesso campo «vincolata» vale per ogni fonte che concede qualcosa: classi, titoli, razze, talenti. È un campo sulla concessione; nessun'altra modifica allo schema.
+
+## D81 — Cambiare razza non toglie le dotazioni; il progresso su un'abilità concessa resta al personaggio
+
+Risponde alla domanda 4 del passo 11.
+
+**Regola.**
+- Come per le classi: una dotazione ricevuta è del personaggio e un cambio di razza non la toglie.
+- Le concessioni vincolate della razza lasciata smettono di valere (D80). Non si cancellano: si calcolano in lettura.
+- Nessuna rimozione automatica. Il Master toglie a mano ciò che non ha più senso.
+
+**Indicazione per chi crea una razza.**
+- Ciò che è natura della razza (caratteristiche fisiche, immunità di stirpe) va dichiarato come concessione **vincolata**.
+- Ciò che è bagaglio di chi è cresciuto in quella razza (una lingua, un'abilità appresa) va come dotazione, e resta.
+- Il predefinito è «non vincolata»: per le razze va segnato esplicitamente ciò che dipende dal corpo.
+
+**Il progresso maturato su un'abilità concessa.** Quando una concessione vincolata finisce, il personaggio perde l'accesso che gli dava, ma tiene il progresso che ha maturato da sé.
+- Una fonte temporanea o vincolata (uno status, una classe, un titolo, una razza) può dare accesso a un'abilità.
+- Usandola, il personaggio matura un progresso proprio, che appartiene a lui e non alla concessione.
+- Quando la fonte cessa: se non ha maturato nulla, l'abilità sparisce; se ha maturato anche solo l'1%, gli resta un'istanza propria a quel progresso, e nient'altro.
+
+**Come si realizza.**
+- Livello concesso e progresso personale sono due dati distinti. Il progresso personale parte da zero e si registra su un'istanza del personaggio, creata al primo avanzamento.
+- Finché la concessione vale, l'abilità si usa al livello concesso. Lo storico d'uso si registra sull'istanza personale.
+- Alla fine della concessione non si cancella nulla: l'istanza personale resta com'è.
+
+**Ambito.** Vale per ogni fonte, compresi gli status: uno status può concedere un'abilità per la sua durata. Lo status entra fra le fonti ammesse delle concessioni.
+
+**Istanza al primo uso** (precisazione dell'autore).
+- Al primo uso di un'abilità concessa nasce l'istanza personale del personaggio, allo 0%. Da lì raccoglie lo storico d'uso.
+- Il progresso maturato è ciò che il Master alza su quell'istanza (percentuale e grado). L'uso da solo non fa crescere nulla (D66).
+- Il confine è netto: il livello concesso è della fonte, l'istanza personale è del personaggio. Finché la concessione vale, l'abilità si usa al livello concesso.
+- Alla fine della concessione: se l'istanza personale ha almeno l'1% resta, con il suo storico; se è ancora allo 0% si toglie insieme al suo storico.
+
+## D82 — Una fonte non porta modificatori diretti: un bonus è una passiva concessa
+
+Precisa D80 (dubbio sulla risposta alla domanda 3 del passo 11).
+
+**Un solo meccanismo.**
+- Una fonte (classe, razza, titolo, talento, status) non porta modificatori diretti. Tutto ciò che dà è una concessione di un'entità del catalogo.
+- Un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. Ha un id e un nome come ogni altra abilità.
+- Ogni concessione, di qualunque tipo, è vincolata oppure no; predefinito non vincolata. Non ci sono categorie di concessioni con regole diverse.
+
+**Perché.** Ogni bonus che un personaggio riceve dev'essere tracciabile: identificabile, elencato sotto la fonte che lo dà, spiegato nella spiegazione del numero con il suo nome. Nessun dato deve richiedere interpretazione per sapere che cosa rappresenta.
+
+**Migrazione.**
+- I modificatori diretti che esistono su classi, razze, titoli e talenti diventano passive concesse. I nomi generati vanno proposti all'autore, che li rivede.
+- I modificatori restano agganciati solo a ciò che agisce: abilità passive e status.
+
+**Comodità.** Nell'editor di una fonte, scrivere un bonus semplice («+5 Forza») può creare la passiva e la concessione in un solo gesto. È un'agevolazione dell'interfaccia: nel modello esiste solo la passiva.
+
+**Tratto e dotazione.** L'autore chiede di tenere un solo campo se «tratto/dotazione» coincide con «vincolata/non vincolata». La risposta è nella scelta tecnica 1000.
+
 ---
 
 ## Scelte tecniche
@@ -1158,6 +1391,15 @@ Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](AUDIT_7.md).
 924. **Una classe o una razza della Forgia nasce nel suo catalogo** (`forge_entries.classe_id`, `razza_id`). La classe di provenienza, scelta per nome nel wizard, diventa la madre in un punto solo (`classi.per_nome`). I modificatori di una razza diventano righe `somma`. Abilità iniziale, equipaggiamento, talenti razziali, lingue e rapporti restano testo della voce di libreria.
 925. **Tornando alla revisione di prima** spariscono le tre tabelle e le quattro colonne. Le voci restano nel catalogo con i loro altri nomi; i loro modificatori e le loro concessioni si tolgono; le abilità che concedevano come tratto restano al personaggio come abilità sue; i due flag si tolgono.
 926. **I dati di esempio (sviluppo e test)** danno ai PG la classe scritta nell'esempio, creata nel catalogo, e ai PNG la razza. Non vale per un database reale.
+
+### Risposte del 25/11 (D61–D82)
+
+1000. **Un solo campo: `vincolata`. «Tratto» e «dotazione» spariscono come modi della concessione** (D80, D82). La differenza che c'era fra i due si ottiene così:
+   - **Vincolata** = si calcola in lettura finché il personaggio ha la fonte; segue la definizione della fonte (aggiungi una concessione → chi ha la fonte la riceve; la togli → sparisce).
+   - **Non vincolata** = si consegna al personaggio quando riceve la fonte, e da lì è sua. Se il Master aggiunge dopo una concessione non vincolata a una fonte, la ricevono anche quelli che la hanno già (come oggi per i titoli, D6). Se la toglie dalla fonte, ciò che è già stato consegnato resta.
+   - Il contenuto segue comunque il catalogo: una passiva concessa è un riferimento per id, quindi cambiare i numeri della passiva vale subito per tutti, vincolata o no.
+   - Lo status concesso: vincolato = addosso finché c'è la fonte, senza durata; non vincolato = applicato una volta, con la durata scritta nella concessione (vuota = perenne).
+   - Esempio: «Nano» concede «Scurovisione» vincolata (natura del corpo: cambiando razza la perde) e «Lingua nanica» non vincolata (bagaglio: resta). Non serve un terzo caso: per questo il secondo campo non si tiene.
 
 ---
 
