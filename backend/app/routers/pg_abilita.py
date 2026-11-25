@@ -1,7 +1,8 @@
 """Le abilità dei personaggi (passo 7b; D1, D2, D20, D32). Solo Master.
 
 Il Master dà a un PG o a un PNG un'abilità del catalogo, la toglie, ne corregge grado, percentuale e cicli chiusi,
-apre un ramo, e aggiunge direttamente una variante o una specializzazione. Tutto passa da app/pg_abilita.py, il solo
+apre un ramo, fa nascere una nuova istanza di un'abilità già conosciuta («torna ai fondamentali», D62) e aggiunge
+direttamente una variante o una specializzazione. Tutto passa da app/pg_abilita.py, il solo
 punto che scrive le istanze e le particolarità: le stesse funzioni che dal passo 7d useranno le richieste di decisione.
 
 Tutto si indica per id: il portatore, l'abilità del catalogo, l'istanza, la particolarità. Solo dentro la meccanica
@@ -12,7 +13,8 @@ meccaniche: diventano riferimenti in un punto solo (`abilita.mech_da_nomi`).
 sotto quella della skill madre. Non c'è una rotta a parte.
 
 Il giocatore non ha rotte qui: le abilità del suo PG gli arrivano con la scheda (`GET /api/characters/{id}`, campo
-`abilita`). Le usa in scontro e da «Usa abilità» (routers/scontri.py, routers/ability_use.py).
+`abilita`). Le usa in scontro e da «Usa abilità» (routers/scontri.py, routers/ability_use.py), e da lì torna ai
+fondamentali per il suo PG (`POST /api/characters/{id}/abilita/{istanza_id}/riapprendi`).
 
 Passo 7c: lo **storico d'uso** di un'istanza (D2), l'uso registrato a mano dal Master (per un PNG, o per ciò che si
 gioca a voce) e la correzione dell'overcast dopo il lancio (D30). Scrive tutto app/uso.py.
@@ -148,6 +150,19 @@ def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: S
     return _conosciute(db, p, id=r.id, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
+@router.post("/istanze/{iid}/riapprendi", status_code=201)
+def riapprendi(iid: int, db: Session = Depends(get_db)):
+    """**Torna ai fondamentali** (D62): nasce una nuova istanza della stessa abilità, al grado I, accanto a quella
+    indicata, che resta com'è. Senza limiti. Per un PG lo fa anche il suo giocatore, dalla scheda."""
+    r, p = _istanza(db, iid)
+    try:
+        nuova = PA.riapprendi(db, r)
+    except PA.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return _conosciute(db, p, id=nuova.id)
+
+
 @router.delete("/istanze/{iid}")
 def rimuovi(iid: int, rami: bool = False, db: Session = Depends(get_db)):
     """Toglie l'abilità al personaggio, con le sue particolarità. Se ha dei rami serve `?rami=true`, che toglie
@@ -213,7 +228,7 @@ def aggiungi_variante(iid: int, data: ParticolaritaIn, user: User = Depends(curr
 @router.post("/istanze/{iid}/specializzazioni", status_code=201)
 def specializza(iid: int, data: ParticolaritaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master assegna la specializzazione di fine ciclo: serve il grado X, e il ciclo si chiude (i cicli chiusi
-    crescono di uno, l'abilità riparte dal grado I)."""
+    crescono di uno; l'istanza resta al grado X, D62). Un'istanza chiude un ciclo solo."""
     r, p = _istanza(db, iid)
     try:
         part = PA.specializza(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio,

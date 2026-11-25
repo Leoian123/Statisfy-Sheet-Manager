@@ -14,17 +14,31 @@ export function nodiDi(albero: ParadigmTree, scelti: number[]): number[] {
   return miei.length ? miei : albero.predefinito;
 }
 
-/** Il grado con cui si usa quell'albero: quello del nodo scelto, o la somma dei nodi combinati. */
-export function gradoDi(albero: ParadigmTree, scelti: number[]): number {
+/** Le abilità distinte fra i nodi scelti: più istanze della stessa abilità (D62) contano una volta sola, perché il
+ *  loro grado è già uno solo. */
+function abilitaScelte(albero: ParadigmTree, scelti: number[]): ParadigmNode[] {
   const miei = nodiDi(albero, scelti);
-  return albero.nodi.filter((n) => miei.includes(n.id)).reduce((s, n) => s + n.grado, 0);
+  const viste = new Map<number, ParadigmNode>();
+  for (const n of albero.nodi) if (miei.includes(n.id) && !viste.has(n.abilita_id)) viste.set(n.abilita_id, n);
+  return [...viste.values()];
 }
 
-/** Quel nodo si può aggiungere a quelli già scelti nel suo albero? Solo se lui e gli altri sono padroneggiati. */
+/** Il grado con cui si usa quell'albero: quello dell'abilità del nodo scelto, o la somma delle abilità combinate. */
+export function gradoDi(albero: ParadigmTree, scelti: number[]): number {
+  return abilitaScelte(albero, scelti).reduce((s, n) => s + n.grado, 0);
+}
+
+/** Quel nodo si può aggiungere a quelli già scelti nel suo albero? Solo se lui e gli altri sono padroneggiati.
+ *  Un'altra istanza di un'abilità già scelta non è una combinazione: si può sempre affiancare (D62). */
 export function combinabile(albero: ParadigmTree, scelti: number[], nodo: ParadigmNode): boolean {
-  const miei = nodiDi(albero, scelti);
-  return nodo.padroneggiato && miei.length > 0
-    && albero.nodi.filter((n) => miei.includes(n.id)).every((n) => n.padroneggiato);
+  const scelte = abilitaScelte(albero, scelti);
+  if (scelte.some((n) => n.abilita_id === nodo.abilita_id)) return scelte.length > 0;
+  return nodo.padroneggiato && scelte.length > 0 && scelte.every((n) => n.padroneggiato);
+}
+
+/** Come si chiama un nodo quando il personaggio ha più istanze della stessa abilità: «Spada (2ª)». */
+export function nomeNodo(n: ParadigmNode): string {
+  return (n.istanze ?? 1) > 1 ? `${n.nome} (${n.istanza_n}ª)` : n.nome;
 }
 
 /** Tocca un nodo: se si può combinare con quelli già scelti si aggiunge, altrimenti li sostituisce. Toccando un nodo
@@ -53,7 +67,7 @@ export function paradigmaDaMostrare(alberi: ParadigmTree[] | undefined): boolean
 export function paradigmaTesto(alberi: ParadigmTree[] | undefined, scelti: number[]): string[] {
   return (alberi ?? []).filter((t) => t.sfera_id != null || t.nodi.length > 1).map((t) => {
     const miei = nodiDi(t, scelti);
-    const nomi = t.nodi.filter((n) => miei.includes(n.id)).map((n) => n.nome);
+    const nomi = [...new Set(t.nodi.filter((n) => miei.includes(n.id)).map((n) => n.nome))];
     const chi = nomi.length ? nomi.join(" + ") : "non studiata";
     return `${t.sfera ? `${t.sfera}: ` : ""}${chi} (grado ${gradoDi(t, scelti)})`;
   });

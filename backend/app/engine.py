@@ -34,7 +34,11 @@ storico, mantenuti, finestre in attesa, l'azione che la usa. Il nome serve solo 
 chiave il suo nome dentro lo scontro: `kid`. Dentro una meccanica del catalogo ogni entità è un riferimento
 (`voce:<id>`): il motore non confronta mai nomi di abilità del catalogo, e nel registro scrive i nomi (`nome_status`,
 `nome_risorsa`, `nome_citata`). Il grado con cui un'abilità viene usata (paradigma, D10) arriva con l'azione, in
-`uso`: {grado, efficacia, note[]}, e resta con ciò che dura (finestra di reazione, canalizzazione, mantenuto).
+`uso`: {grado, efficacia, note[], sfere{id della sfera: grado} (D63), esclusi[id di istanza] (D64)}, e resta con
+ciò che dura (finestra di reazione, canalizzazione, mantenuto). `antenati` = le definizioni da cui l'abilità deriva
+(D64: una specializzazione è anche la disciplina madre, per chi la cita). Le ricariche: `cooldown{chiave: turni}` per
+quelle in turni e `ricarica_lunga{chiave: secondi}` per quelle in tempo di gioco (D73), che a fine turno perdono i
+secondi di un turno e che chi salva lo scontro riporta sul personaggio (app/ricariche.py).
 
 Tiri: ogni passo aleatorio ha una chiave ("colpo:<bers>", "danno:<percorso>:<bers>", …). Il valore arriva da
 `tiri` (dado fisico del tavolo), altrimenti da `rng` (tiro del server). In anteprima si risolve due volte su copie
@@ -50,8 +54,8 @@ from typing import Any
 from . import calcolo
 from . import status as ST
 from . import tipi_danno as TD
-from .mech import BASE_POTENZA, Mech, pct_potenza
-from .rules import TURNO_SECONDI, fmt_dec, potenza_esito, regen_gain, regen_step
+from .mech import BASE_POTENZA, GRADO_SFERA, Mech, cd_lunga, cd_secondi, pct_potenza
+from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -122,6 +126,8 @@ class Ctx:
         # D55: l'abilità i cui effetti si stanno applicando, cioè l'origine di uno status: {istanza, voce} per id
         # (vuoti per ciò che non è un'istanza del catalogo). None = nessuna abilità
         self.abilita: dict | None = None
+        # D64: {id del combattente: istanze le cui specializzazioni tacciono per l'azione in corso}
+        self.esclusi: dict[str, set] = {}
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
@@ -383,16 +389,42 @@ def ability(c: dict, rif) -> dict | None:
 
 
 def con_uso(ab: dict | None, uso: dict | None) -> dict | None:
-    """L'abilità con il grado scelto all'uso (paradigma, D10): `uso` = {grado, efficacia, note[]}. Senza, resta com'è."""
+    """L'abilità con il grado scelto all'uso (paradigma, D10): `uso` = {grado, efficacia, note[], sfere, esclusi}.
+    Senza, resta com'è (con il grado nelle sfere del paradigma predefinito, se chi l'ha preparata lo ha indicato)."""
     if ab is None or not uso:
         return ab
-    return {**ab, **{k: uso[k] for k in ("grado", "efficacia") if uso.get(k) is not None}, "_uso": dict(uso)}
+    return {**ab, **{k: uso[k] for k in ("grado", "efficacia") if uso.get(k) is not None},
+            **({"gradi_sfere": dict(uso["sfere"])} if uso.get("sfere") is not None else {}), "_uso": dict(uso)}
 
 
 def uso_di(ab: dict) -> dict | None:
     """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro)."""
     u = ab.get("_uso")
-    return {k: u[k] for k in ("grado", "efficacia") if u.get(k) is not None} if u else None
+    return {k: u[k] for k in ("grado", "efficacia", "sfere", "esclusi") if u.get(k) is not None} if u else None
+
+
+def grado_sfera(ab: dict | None, rif) -> float:
+    """**Il grado nella sfera** per le formule che lo citano (D63): quello del paradigma scelto al lancio per la sfera
+    indicata (`voce:<id>`); senza indicazione, quello dell'unica sfera dell'incantesimo. 0 se chi lancia non ha
+    studiato la sfera o se l'abilità non ha sfere."""
+    gradi = (ab or {}).get("gradi_sfere") or {}
+    vid = TD.voce_di(rif)
+    if vid is None:
+        return num(next(iter(gradi.values()))) if len(gradi) == 1 else 0.0
+    return num(gradi.get(str(vid)))
+
+
+def voci_di(ab: dict | None) -> list:
+    """La definizione dell'abilità e quelle da cui deriva (D64): per ciò che una meccanica cita vale l'abilità
+    richiesta e ogni sua specializzazione."""
+    ab = ab or {}
+    return [v for v in [ab.get("abilita_id"), *(ab.get("antenati") or [])] if v is not None]
+
+
+def tace(ctx: "Ctx", owner: dict, ab: dict) -> bool:
+    """D64: la specializzazione di un nodo valido ma non scelto come paradigma non si applica a questa azione."""
+    fuori = ctx.esclusi.get(owner.get("id")) if ctx is not None else None
+    return bool(fuori) and ab.get("particolarita_id") is not None and ab.get("istanza_id") in fuori
 
 
 ORIGINE_IGNOTA = {"istanza": None, "voce": None}
@@ -411,7 +443,9 @@ def _tag(t) -> str:
 def cita(rif, chiave: str, voce, etichette) -> bool:
     """Ciò che una meccanica cita (`rif`: «dopo quale abilità», combo, fusione) è l'abilità con quella chiave e
     quella definizione, o una delle sue etichette? Nel catalogo `rif` è `voce:<id>` (un'abilità, oppure una sfera
-    usata come etichetta) o `#etichetta`; fuori dal catalogo è il nome di sempre."""
+    usata come etichetta) o `#etichetta`; fuori dal catalogo è il nome di sempre. `voce` = la definizione
+    dell'abilità, oppure l'elenco con quelle da cui deriva (`voci_di`, D64: chi cita «Spada» trova anche «Spada:
+    Iaido»; chi cita «Spada: Iaido» non trova «Spada»)."""
     r = str(rif or "").strip()
     if not r:
         return False
@@ -419,7 +453,8 @@ def cita(rif, chiave: str, voce, etichette) -> bool:
         return _tag(r) in etichette
     vid = TD.voce_di(r)
     if vid is not None:
-        return (voce is not None and vid == voce) or r.lower() in etichette
+        voci = voce if isinstance(voce, (list, tuple, set)) else [voce]
+        return vid in [v for v in voci if v is not None] or r.lower() in etichette
     return r.lower() == str(chiave or "").lower() or _tag(r) in etichette
 
 
@@ -542,6 +577,8 @@ def scale_pct(ctx: Ctx, scs, src: dict, tgt: dict, ab: dict | None) -> float:
             u = len(history(src, sc.evento, 0, ctx.s.get("round", 1)))
         elif sc.da == "grado":
             u = num(ab.get("grado")) if ab else 0
+        elif sc.da == GRADO_SFERA:
+            u = grado_sfera(ab, sc.sfera)
         v = sc.passo * u
         if sc.max:
             v = min(v, sc.max)
@@ -602,6 +639,8 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         mult = num(stat(src, "moltFis", ctx.s)) or 1
     elif f.molt == "efficacia":
         mult = eff_lv
+    elif f.molt == GRADO_SFERA:  # D63: il grado del paradigma scelto per quella sfera; chi non l'ha studiata, 0
+        mult = grado_sfera(ab, f.sfera)
     elif f.molt != "nessuno":
         mult = num(stat(src, f.molt, ctx.s)) or 1
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
@@ -612,10 +651,11 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
 
 
 def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label: str) -> float:
-    """Un effetto con base `potenza` (D16, D27; SCHEMA §9): `pct% × potenza`, `pct` = 100 se non indicato.
-    La potenza è `a + b × Fede` passata dalla **funzione unica** dei modificatori (rules.potenza_esito): `a`, `b`, la
-    Fede di chi invoca e i modificatori che lo scontro non ricalcola (specializzazioni, tratti) arrivano con
-    l'abilità (`ab["potenza"]` = {a, b, fede, mods}, preparato da app/pg_abilita.potenza_per_motore); quelli degli
+    """Un effetto con base `potenza` (D16, D27, D67; SCHEMA §9): `pct% × potenza`, `pct` = 100 se non indicato.
+    La potenza è `(1 + c × (grado − 1)) × (a + b × Fede)` passata dalla **funzione unica** dei modificatori
+    (rules.potenza_esito): `a`, `b`, `c`, la Fede di chi invoca e i modificatori che lo scontro non ricalcola
+    (specializzazioni, tratti) arrivano con l'abilità (`ab["potenza"]` = {a, b, c, fede, mods}, preparato da
+    app/pg_abilita.potenza_per_motore); il grado è quello con cui il miracolo viene usato (`ab["grado"]`, D62); quelli degli
     status addosso a chi invoca si leggono qui dallo stato, dal vivo (per esempio il favore, o lo sfavore, del dio:
     uno status con un modificatore sulla potenza). Nessun moltiplicatore di chi lancia, nessun requisito, nessun
     blocco: senza Fede e senza modificatori la potenza è `a`.
@@ -625,13 +665,17 @@ def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label:
         ctx.log(f"{(ab or {}).get('nome') or 'Il miracolo'} non ha la potenza definita nel catalogo: l'effetto vale 0.", "avviso")
         return 0.0
     a, b, fede = num(p.get("a")), num(p.get("b")), num(p.get("fede"))
+    c, grado = p.get("c"), max(1.0, num((ab or {}).get("grado") or 1))
     vivi = calcolo.per_potenza(modificatori_vivi(ctx.s, src), (ab or {}).get("abilita_id"), (ab or {}).get("istanza_id"))
-    esito = potenza_esito(a, b, fede, [*(p.get("mods") or []), *vivi])
+    esito = potenza_esito(a, b, fede, [*(p.get("mods") or []), *vivi], c=c, grado=grado)
     pot = esito["valore"]
     pct = pct_potenza(eff.formula)
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
     out = pot * pct / 100 * (1 + sc / 100)
-    ctx.step(f"{label}: potenza {fmt_dec(pot, 2)} ({fmt_dec(a)} + {fmt_dec(b)} × Fede {fmt(fede)}"
+    fattore = fattore_grado(c, grado)
+    ctx.step(f"{label}: potenza {fmt_dec(pot, 2)} ("
+             + (f"grado {fmt(grado)}: × {fmt_dec(fattore, 2)}; " if fattore != 1 else "")
+             + f"{fmt_dec(a)} + {fmt_dec(b)} × Fede {fmt(fede)}"
              + "".join(f"; {calcolo.nome_di(m)} {calcolo.testo_effetto(m)}" for m in esito["applicati"]) + ")"
              + (f" × {fmt(pct)}%" if pct != 100 else "") + (f" × (1 + {fmt(sc)}%)" if sc else "") + f" = {fmt(out)}")
     return out
@@ -1321,7 +1365,7 @@ def drain(ctx: Ctx):
             continue
         for ab, m in listeners(owner):
             effs = [e for e in m.effetti if e.trigger.evento == ev]
-            if not effs:
+            if not effs or tace(ctx, owner, ab):
                 continue
             fk = (owner_id, kid(ab), ev)
             if fk in ctx.fired:
@@ -1405,12 +1449,13 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
     cd = int((c.get("cooldown") or {}).get(kid(ab), 0))
     if cd > 0:
         return f"{ab['nome']} è in ricarica ({cd} turni)."
-    if (c.get("ricarica_reale") or {}).get(kid(ab)):
-        return f"{ab['nome']} è in ricarica fino a {c['ricarica_reale'][kid(ab)]}."
+    lunga = num((c.get("ricarica_lunga") or {}).get(kid(ab)))
+    if lunga > 0:  # D73: tempo di gioco, non turni di questo scontro
+        return f"{ab['nome']} è in ricarica: manca ancora {durata_circa(lunga)} di tempo di gioco."
     if m.usi and int((c.get("usi") or {}).get(kid(ab), 0)) >= m.usi.n:
         return f"{ab['nome']}: usi esauriti ({m.usi.n} per {m.usi.per})."
     for need in m.fusione:
-        if not any(cita(need, kid(x), x.get("abilita_id"), ()) for x in c.get("abilita") or []):
+        if not any(cita(need, kid(x), voci_di(x), ()) for x in c.get("abilita") or []):
             return f"{ab['nome']} è una fusione: serve conoscere {nome_citata(ab, need, c)}."
     for k in m.costi:
         if k.per != "lancio":
@@ -1447,10 +1492,10 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
             ch = c.setdefault("cariche", {})
             ch[kid(ab)] = num(ch.get(kid(ab), k.valore)) - 1
     if m.cooldown.valore:
-        if m.cooldown.unita == "turni":
-            c.setdefault("cooldown", {})[kid(ab)] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
+        if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
+            c.setdefault("ricarica_lunga", {})[kid(ab)] = cd_secondi(m.cooldown)
         else:
-            c.setdefault("ricarica_reale", {})[kid(ab)] = f"{m.cooldown.valore} {m.cooldown.unita}"
+            c.setdefault("cooldown", {})[kid(ab)] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
     if m.usi:
         c.setdefault("usi", {})[kid(ab)] = int(c["usi"].get(kid(ab), 0)) + 1
     c.setdefault("contatori", {})[kid(ab)] = int(c["contatori"].get(kid(ab), 0)) + 1
@@ -1481,9 +1526,13 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     s = ctx.s
     ab = {**ab, "_m": m}
     hidden = list(statuses(actor, "si_rompe_agisce"))
+    # D64: le passive dei nodi validi non scelti come paradigma tacciono per tutta questa azione
+    ctx.esclusi[actor["id"]] = set((ab.get("_uso") or {}).get("esclusi") or [])
     bonus_lv = 0
     my_tags = {_tag(t) for t in m.etichette}
     for other in actor.get("abilita") or []:
+        if tace(ctx, actor, other):
+            continue
         for r in mech_of(other).rider:
             if _tag(r.etichetta) in my_tags and r.grado:
                 bonus_lv += r.grado
@@ -1495,7 +1544,7 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
         "azione")
     for nota in (ab.get("_uso") or {}).get("note") or []:  # il paradigma scelto e l'overcast (D10, D30)
         ctx.log(str(nota), "avviso")
-    remember(s, actor, "lancio", ab=kid(ab), voce=ab.get("abilita_id"), bersagli=list(chosen), tags=sorted(my_tags))
+    remember(s, actor, "lancio", ab=kid(ab), voce=voci_di(ab) or None, bersagli=list(chosen), tags=sorted(my_tags))
     if m.rischio and ctx.check(f"rischio:{kid(ab)}", f"Contraccolpo ({fmt(m.rischio)}%)", m.rischio, want=False):
         ctx.log(f"Contraccolpo! {ab['nome']} sfugge al controllo di {actor['nome']}: decide il Master.", "avviso")
     if m.durata.tipo == "canalizzato":
@@ -1538,7 +1587,7 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
         run_effects(ctx, actor, [it.effetto], chosen, ab, "combo", False, only_event=None)
     # Rider: effetti agganciati alle etichette
     for other in actor.get("abilita") or []:
-        if kid(other) == kid(ab):
+        if kid(other) == kid(ab) or tace(ctx, actor, other):
             continue
         for r in mech_of(other).rider:
             if r.effetto and _tag(r.etichetta) in my_tags:
@@ -1548,8 +1597,8 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
     # Abilità che ascoltano un lancio specifico
     for o_ab, om in listeners(actor):
         for e in om.effetti:
-            if e.trigger.evento == "dopo_abilita" and kid(o_ab) != kid(ab) \
-                    and cita(e.trigger.abilita, kid(ab), ab.get("abilita_id"), my_tags):
+            if e.trigger.evento == "dopo_abilita" and kid(o_ab) != kid(ab) and not tace(ctx, actor, o_ab) \
+                    and cita(e.trigger.abilita, kid(ab), voci_di(ab), my_tags):
                 ctx.log(f"{o_ab['nome']} si attiva dopo {ab['nome']}.", "trigger")
                 run_effects(ctx, actor, [e], chosen, {**o_ab, "_m": om}, "dopo", False, only_event=None)
     kind = "lancio" if m.tipo in ("incantesimo", "miracolo") else "attacco"
@@ -1806,6 +1855,9 @@ def end_turn_of(ctx: Ctx, c: dict):
         c["cooldown"][k] = int(c["cooldown"][k]) - 1
         if c["cooldown"][k] <= 0:
             del c["cooldown"][k]
+    for k in list((c.get("ricarica_lunga") or {}).keys()):  # D73: un turno è tempo di gioco che passa
+        # a zero la chiave resta: chi salva lo scontro toglie la ricarica dal personaggio e poi la chiave
+        c["ricarica_lunga"][k] = max(0.0, num(c["ricarica_lunga"][k]) - TURNO_SECONDI)
     for mt in list(c.get("mantenuti") or []):
         if mt.get("resta"):
             mt["resta"] = int(mt["resta"]) - 1

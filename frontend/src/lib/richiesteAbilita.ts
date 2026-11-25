@@ -20,7 +20,7 @@ export interface Modulo {
   /** la meccanica con i nomi (skill nuova, miracolo) oppure ciò che la particolarità aggiunge */
   mech: Mech | null;
   contesto_dio: string;
-  dio_id: number | null; potenza_a: string; potenza_b: string; pg_id: number | null;
+  dio_id: number | null; potenza_a: string; potenza_b: string; potenza_c: string; pg_id: number | null;
   /** specializzazione: ciò che cambia ai numeri del personaggio (D33) */
   modificatori: Bozza[];
 }
@@ -48,7 +48,7 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
     categoria_id: nuova?.categoria_id ?? null,
     mech: particolarita ? { v: 1, tipo: "passiva", effetti: [], ...(mech ?? {}) } as Mech : mech,
     contesto_dio: c.contesto_dio ?? "", dio_id: c.dio_id ?? null, potenza_a: testo(c.potenza_a), potenza_b: testo(c.potenza_b),
-    pg_id: c.pg_id ?? null,
+    potenza_c: testo(c.potenza_c), pg_id: c.pg_id ?? null,
     modificatori: tipo === "specializzazione"
       ? (ctx?.modificatori ?? (contenuto as Partial<ContenutoSpecializzazione>).modificatori ?? []).map(bozzaDa) : [],
   };
@@ -66,6 +66,8 @@ export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo, miracolo = f
     const a = numero(m.potenza_a), b = numero(m.potenza_b);
     if (Number.isNaN(a) || Number.isNaN(b)) return "La potenza: due numeri, oppure vuoti.";
     if ((a == null) !== (b == null)) return "La potenza ha due numeri: indica sia a sia b, oppure nessuno.";
+    const c = numero(m.potenza_c);
+    if (Number.isNaN(c) || (c ?? 0) < 0) return "Potenza per grado (c): un numero da 0 in su, oppure vuoto (vale 1).";
     return "";
   }
   if (tipo === "specializzazione") {
@@ -87,7 +89,7 @@ export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<st
   }
   if (tipo === "miracolo") {
     return { ...o, nome: m.nome.trim(), descrizione: m.descrizione.trim(), dio_id: m.dio_id, potenza_a: numero(m.potenza_a),
-             potenza_b: numero(m.potenza_b), mech: m.mech ?? null, pg_id: m.pg_id };
+             potenza_b: numero(m.potenza_b), potenza_c: numero(m.potenza_c), mech: m.mech ?? null, pg_id: m.pg_id };
   }
   const aggiunta: Aggiunta = soloAggiunta(m.mech);
   if (tipo === "specializzazione") {
@@ -109,7 +111,7 @@ export function testoRisultato(tipo: string | null | undefined, risultato: unkno
   const r = (risultato ?? {}) as Record<string, unknown>;
   if (tipo === "evoluzione") return r.definizione_creata ? "Il ramo è nato nel catalogo e il personaggio lo conosce dal grado I." : "Il personaggio conosce il ramo dal grado I.";
   if (tipo === "variante") return "La variante è stata aggiunta a come il personaggio usa l'abilità.";
-  if (tipo === "specializzazione") return `La specializzazione del ciclo ${r.ciclo ?? ""} è assegnata: il ciclo è chiuso e l'abilità riparte dal grado I.`.replace("  ", " ");
+  if (tipo === "specializzazione") return `La specializzazione del ciclo ${r.ciclo ?? ""} è assegnata: il ciclo è chiuso e l'abilità resta al grado X, padroneggiata. Per un nuovo ciclo si torna ai fondamentali.`.replace("  ", " ");
   if (tipo === "miracolo") return r.istanza_id != null ? "Il miracolo è nel catalogo e il personaggio lo conosce dal grado I." : "Il miracolo è nel catalogo.";
   return "";
 }

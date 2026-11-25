@@ -839,3 +839,27 @@ Se «Re dei Giochi» avesse avuto un modificatore diretto, la passiva si sarebbe
 13. **Lo status vincolato si chiama ancora `tratto`** nelle risposte e nello stato dello scontro (scelta 1014).
 14. **La modalità dimostrativa del frontend** calcola ancora il tetto come un numero fisso.
 15. **Tornando alla revisione 0020** si perde quali concessioni erano `tratto`, e i modificatori non tornano sulle fonti.
+
+## Dopo D61–D82, parte B — Istanze multiple, grado nella sfera, potenza dei miracoli, ricariche lunghe
+
+Riassunto in [D61_D73.md](D61_D73.md).
+
+1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test; vanno guardate.
+2. **«Torna ai fondamentali» non passa da te** (scelta 1101). D62 dice che lo sceglie il giocatore, senza limiti. Se vuoi approvarlo, diventa una richiesta.
+3. **Con una specializzazione valgono solo le sue passive, non quelle della disciplina madre** (scelta 1118). È D64 alla lettera; la domanda è in DOMANDE_IN_SOSPESO.
+4. **Tacciono solo le passive che agiscono in un'azione** (scelta 1119): un bonus fisso a una statistica dato da una specializzazione resta sempre attivo, qualunque nodo si scelga.
+5. **Una skill eseguita con una sua specializzazione non conta un uso su di sé** (scelta 1120): lo conta la specializzazione.
+6. **Un ramo non si esegue più con la skill madre** (scelta 1117). Prima si poteva; è il «non vale il contrario» di D64.
+7. **Nel pannello d'azione due istanze della stessa abilità sono due voci** (scelta 1113): «Dardo Arcano (1ª istanza)» e «(2ª istanza)». Valgono lo stesso grado; cambia quale delle due registra l'uso e ha la ricarica.
+8. **Ogni istanza ha la sua ricarica** (scelta 1133): con due «Dardo Arcano» si lancia l'uno mentre l'altro è in ricarica. Se la ricarica deve essere dell'abilità e non dell'istanza, va detto.
+9. **Il grado nella sfera ha due forme, non una base a sé** (scelta 1122): moltiplicatore e scala.
+10. **`c` vale 1 anche per i miracoli che esistevano** (scelta 1128): al grado X la loro potenza è dieci volte quella di prima. Sui dati reali non c'era nessun miracolo.
+11. **Un mese vale 30 giorni e un anno 365** (scelta 1135): il mondo non ha un calendario. Domanda in DOMANDE_IN_SOSPESO.
+12. **A scontro aperto vale la ricarica dello stato del motore** (scelta 1136): se fai passare il tempo dalla plancia mentre lo scontro è aperto, alla prossima azione lo scontro riscrive ciò che aveva. Un'abilità usata dalla scheda («Usa abilità») mentre lo scontro è aperto va in ricarica sul personaggio, ma in quello scontro risulta ancora pronta.
+13. **Il tempo passa al più 366 giorni per volta** (scelta 1140): una ricarica di anni si consuma in più volte.
+14. **L'editor della meccanica ora ha la ricarica** (scelta 1139). Nei wizard della Forgia resta il campo «Ricarica» in turni: se la meccanica ne indica una, vince quella.
+15. **Un'abilità vincolata a una fonte non si riapprende** (scelta 1104). Se accanto a lei c'è un'istanza personale (D81, passo successivo), per il grado contano insieme come ogni altra coppia di istanze (scelta 1143): con tutte e due a X il grado è 20. Se il livello concesso non deve sommarsi a quello personale, va detto.
+16. **Le istanze di prima di D62 con più cicli chiusi non sono state toccate** (scelta 1107). Sui dati reali non ce ne sono.
+17. **Tornando alla revisione di prima le istanze in più si uniscono** (scelta 1141) e le ricariche lunghe diventano turni.
+18. **File condivisi con le parti A e C**: `app/titoli.py` (la ricarica di «All In» nel seed), `app/models.py`, `app/engine.py`, `app/routers/scontri.py`, `app/rules.py`, `app/serialize.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `tests/conftest.py`.
+19. **La revisione `0022` segue la `0021`** della parte A.

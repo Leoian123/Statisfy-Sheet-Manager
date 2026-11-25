@@ -20,6 +20,19 @@ export function nDelta(v: number | null | undefined): string {
   return `${x < 0 ? "−" : "+"}${a > 0 && a < 0.5 ? "<1" : n(a)}`;
 }
 
+/** Quanto manca a una ricarica, con l'unità più grande che ci sta e per eccesso: «1 giorno», «3 mesi», «2 turni»
+ *  (D73: un mese = 30 giorni, un anno = 365, come sul server). Sotto il minuto si contano i turni di scontro (6 s). */
+export function durataCirca(secondi: number | null | undefined): string {
+  const s = Math.max(0, Number(secondi) || 0);
+  const unita: [number, string, string][] = [[365 * 86400, "anno", "anni"], [30 * 86400, "mese", "mesi"], [86400, "giorno", "giorni"],
+                                             [3600, "ora", "ore"], [60, "minuto", "minuti"]];
+  for (const [quanto, uno, tanti] of unita) {
+    if (s >= quanto) { const q = Math.ceil(s / quanto); return `${n(q)} ${q === 1 ? uno : tanti}`; }
+  }
+  const t = Math.ceil(s / 6);
+  return `${n(t)} ${t === 1 ? "turno" : "turni"}`;
+}
+
 function round1(x: number): string {
   return (Math.round(x * 10) / 10).toLocaleString("it-IT");
 }

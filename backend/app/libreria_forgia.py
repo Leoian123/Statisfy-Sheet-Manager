@@ -42,7 +42,7 @@ TITOLI = "titles"  # un titolo della Forgia ha il suo titolo nel catalogo (passo
 CLASSI, RAZZE = "classes", "races"  # una classe e una razza della Forgia hanno la loro voce nel catalogo (passo 11)
 CON_DEFINIZIONE = AB.TIPO_FORGIA  # i tipi di voce che hanno una definizione nel catalogo delle abilità
 # ciò che è della definizione del catalogo, o si compone quando si mostra: in una voce che ha la sua definizione non si salva
-COPIE = ("mech", "effect", "potenza_a", "potenza_b", "dio_id", "categoria_id", "god", "domain", "summary")
+COPIE = ("mech", "effect", "potenza_a", "potenza_b", "potenza_c", "dio_id", "categoria_id", "god", "domain", "summary")
 EVENTI_MAX = 50
 PG_ELIMINATO = "PG eliminato"
 
@@ -131,7 +131,7 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     if a is not None:
         d.update(name=a["nome"], effect=a["descrizione"], mech=a["mech_nomi"])
         if e.kind == "miracles":
-            d.update(dio_id=a["dio_id"], potenza_a=a["potenza_a"], potenza_b=a["potenza_b"])
+            d.update(dio_id=a["dio_id"], potenza_a=a["potenza_a"], potenza_b=a["potenza_b"], potenza_c=a["potenza_c"])
         elif e.kind == "skills":
             d.update(categoria_id=a["categoria_id"], categoria=a["categoria"])
         else:  # le sfere sono quelle della definizione; della voce restano l'ordine, il ruolo e l'uso traverso

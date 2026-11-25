@@ -8,12 +8,18 @@ D30, D59).
   come passive sempre attive. Le abilità scritte sulle schede non passano di qui: non si usano più.
 - **Il paradigma (D10)**: quando usa un'abilità il giocatore sceglie con quale nodo dell'albero la esegue. Più nodi
   dello stesso albero si combinano solo se ciascuno è padroneggiato, e i gradi si sommano. Lo verifica `paradigma`,
-  l'unico punto che lo fa, con le tre letture del grado di app/pg_abilita.py.
-  - Una **skill** si esegue con un nodo del suo albero: lei stessa (predefinito) o un altro nodo.
+  l'unico punto che lo fa, con le letture del grado di app/pg_abilita.py.
+  - **Sostituibilità (D64)**: dove serve un nodo valgono quel nodo e ogni suo discendente, non il contrario. Una
+    **skill** si esegue con lei stessa (predefinito) o con una sua specializzazione, non con la disciplina madre.
   - Un **incantesimo** si esegue, per ogni sua sfera, con un nodo dell'albero della conoscenza di quella sfera
     (`abilita.sfera_id`, D3: mai per nome): la radice se il giocatore non sceglie. Chi non conosce la sfera lancia
     lo stesso (D30), con grado 0 in quella sfera.
   - Un **miracolo** e le abilità dei titoli non hanno un albero: il nodo è l'istanza stessa.
+  - **Che cosa decide il nodo scelto (D64)**: il grado usato (quello dell'abilità del nodo, con tutte le sue istanze:
+    D62), le passive applicate (quelle dei nodi scelti; le specializzazioni dei nodi validi non scelti tacciono per
+    quell'azione: `esclusi`) e dove l'uso si registra (`registra`: sui nodi scelti).
+  - **Il grado nella sfera (D63)**: il grado del paradigma di ogni sfera va al motore (`sfere`), dove lo legge solo
+    la formula che lo cita.
 - **L'overcast (D30)** si calcola qui, al lancio: il grado del paradigma di una sfera è sotto il livello di lancio
   dell'incantesimo. È una conseguenza, non un permesso: non blocca nulla. Si registra con l'uso e il Master lo può
   togliere dopo (`correggi_overcast`). Vale allo stesso modo per gli incantesimi combinati: `COMBO_GRADE` non c'è più.
@@ -65,63 +71,77 @@ def istanza_di_chiave(testo) -> int | None:
 # ---------------------------------------------------------------- gli alberi e il paradigma (D10)
 
 def _nodo(db: Session, r: PgAbilita, profondita: int = 0) -> dict:
+    """Un nodo come si mostra: `grado` = quello con cui l'abilità si usa scegliendolo (D62: tutte le istanze di quella
+    abilità), `grado_istanza` = quello di questa sola istanza; `istanze` e `istanza_n` distinguono più istanze."""
     a = AB.per_id(db, r.abilita_id)
+    stesse = PA.gruppo(db, r)
     return {"id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome, "parent_id": r.parent_id,
-            "profondita": profondita, "grado": PA.grado_nodo(r), "x": PA.x_di(a),
+            "profondita": profondita, "grado": PA.grado_abilita(db, r), "grado_istanza": PA.grado_nodo(r),
+            "istanze": len(stesse), "istanza_n": [g.id for g in stesse].index(r.id) + 1, "x": PA.x_di(a),
             "padroneggiato": PA.padroneggiato(db, r)}
 
 
-def _nodi_albero(db: Session, radice: PgAbilita) -> list[dict]:
-    """I nodi di un albero come si mostrano: la radice e sotto i rami, ognuno con il suo grado e la padronanza."""
+def _nodi_albero(db: Session, radici: Iterable[PgAbilita]) -> list[dict]:
+    """I nodi validi come si mostrano: ogni radice e sotto i suoi rami, ognuno con il suo grado e la padronanza.
+    `radici` = le istanze del nodo richiesto (D62: possono essere più d'una); i rami sono i suoi discendenti (D64)."""
     out: list[dict] = []
 
     def scendi(r: PgAbilita, profondita: int) -> None:
         out.append(_nodo(db, r, profondita))
         for f in PA._figli(db, r):
             scendi(f, profondita + 1)
-    scendi(radice, 0)
+    for radice in radici:
+        scendi(radice, 0)
     return out
 
 
 def alberi(db: Session, p: Portatore, r: PgAbilita) -> list[dict]:
-    """Gli alberi fra i cui nodi si sceglie il paradigma per usare l'istanza `r` (D10).
+    """Gli alberi fra i cui nodi si sceglie il paradigma per usare l'istanza `r` (D10), cioè **i nodi validi (D64)**:
+    il nodo richiesto e ogni suo discendente, mai un suo antenato.
     [{sfera_id, sfera (codice, per mostrarla), radice_id (None = il personaggio non conosce quella sfera), nodi[…],
       predefinito[id…] (ciò che vale se il giocatore non sceglie), complessivo (grado complessivo dell'albero: solo
       un'informazione)}].
-    Skill: il suo albero, predefinito lei stessa. Incantesimo: un albero per sfera, quello della conoscenza della
-    sfera, predefinita la radice. Miracolo e abilità dei titoli: l'istanza da sola."""
+    Skill: lei stessa (predefinita, con le altre sue istanze) e i suoi rami; la skill da cui deriva non vale.
+    Incantesimo: per ogni sfera, la conoscenza di quella sfera e le sue specializzazioni; predefinita la radice (se
+    il personaggio la sta riapprendendo, l'istanza più recente: è quella che raccoglie lo storico, D62).
+    Miracolo e abilità dei titoli: l'istanza da sola."""
     a = AB.per_id(db, r.abilita_id)
     if a.sottotipo == "incantesimo" and a.sfere:
         out = []
         tipi = ST.tipi_danno(db)
         for riga in a.sfere:
             conoscenza = AB.conoscenza_della_sfera(db, riga.sfera_id)
-            radice = PA.conosce(db, p, conoscenza.voce_id) if conoscenza is not None else None
+            radici = PA.istanze_di(db, p, conoscenza.voce_id) if conoscenza is not None else []
+            radice = radici[-1] if radici else None
             out.append({"sfera_id": riga.sfera_id, "sfera": TD.nome(tipi, TD.rif_voce(riga.sfera_id)),
                         "radice_id": radice.id if radice else None,
-                        "nodi": _nodi_albero(db, radice) if radice else [],
+                        "nodi": _nodi_albero(db, radici),
                         "predefinito": [radice.id] if radice else [],
                         "complessivo": PA.grado_complessivo(db, radice) if radice else 0})
         return out
     if a.sottotipo == "skill":
         radice = PA.radice_di(db, r)
-        return [{"sfera_id": None, "sfera": None, "radice_id": radice.id, "nodi": _nodi_albero(db, radice),
+        return [{"sfera_id": None, "sfera": None, "radice_id": radice.id, "nodi": _nodi_albero(db, PA.gruppo(db, r)),
                  "predefinito": [r.id], "complessivo": PA.grado_complessivo(db, radice)}]
     return [{"sfera_id": None, "sfera": None, "radice_id": r.id, "nodi": [_nodo(db, r)], "predefinito": [r.id],
-             "complessivo": PA.grado_nodo(r)}]
+             "complessivo": PA.grado_abilita(db, r)}]
 
 
 def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | None = None) -> dict:
     """**Il paradigma con cui l'istanza `r` viene usata** (D10), verificato. `nodi` = gli id dei nodi scelti dal
     giocatore; vuoto = quelli predefiniti. È l'unico punto che applica le regole di D10:
-    - ogni nodo scelto appartiene a uno degli alberi dell'abilità (`alberi`);
-    - più nodi dello stesso albero si combinano solo se ciascuno è padroneggiato (`pg_abilita.padroneggiato`); in quel
-      caso i gradi si sommano;
+    - ogni nodo scelto è uno dei nodi validi dell'abilità (`alberi`: il nodo richiesto e i suoi discendenti, D64);
+    - più abilità dello stesso albero (specializzazione e sotto-specializzazione) si combinano solo se ciascuna è
+      padroneggiata (`pg_abilita.padroneggiato`); in quel caso i gradi si sommano. Due istanze della stessa abilità
+      non sono una combinazione: il loro grado è già uno solo (D62) e si conta una volta;
     - un albero per cui non si è scelto nulla vale con il suo predefinito.
     Ritorna {nodi[id…] (tutti, da registrare), alberi[{sfera_id, sfera, nodi[id…], nomi[…], grado}],
-    grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio, overcast, note[righe per il registro]}.
+    grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio, overcast, note[righe per il registro],
+    sfere {id della sfera: grado del suo paradigma} (D63: lo legge solo la formula che lo cita),
+    esclusi[id…] (D64: i nodi validi non scelti, le cui passive tacciono per questa azione)}.
     **Il grado usato**: per una skill, quello del paradigma del suo albero; per un incantesimo, un miracolo o
-    un'abilità di un titolo, quello della sua istanza: il paradigma delle sfere serve all'overcast (SCHEMA §7).
+    un'abilità di un titolo, quello dell'abilità (`grado_abilita`, D62: due «Dardo Arcano» a X valgono 20): il
+    paradigma delle sfere serve all'overcast (SCHEMA §7) e alle formule che lo citano (D63).
     **L'efficacia** è quella della definizione, se la indica; altrimenti il grado usato.
     Non concede e non vieta nulla in base al grado (D10): rifiuta solo un paradigma scritto male."""
     a = AB.per_id(db, r.abilita_id)
@@ -132,28 +152,32 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     dove = {n["id"]: i for i, t in enumerate(trees) for n in t["nodi"]}
     fuori = [n for n in scelti if n not in dove]
     if fuori:
-        raise UsoNonValido(f"Paradigma: il nodo scelto non appartiene all'albero di «{a.voce.nome}». Si combinano "
-                           "solo nodi dello stesso albero.")
-    out_alberi, tutti, note = [], [], []
+        raise UsoNonValido(f"Paradigma: il nodo scelto non vale per «{a.voce.nome}». Valgono l'abilità richiesta e le "
+                           "sue specializzazioni, non la disciplina da cui deriva (D64).")
+    out_alberi, tutti, note, esclusi = [], [], [], []
     for i, t in enumerate(trees):
         miei = [n for n in scelti if dove[n] == i] or list(t["predefinito"])
         per_id = {n["id"]: n for n in t["nodi"]}
-        if len(miei) > 1:
-            deboli = [per_id[n] for n in miei if not per_id[n]["padroneggiato"]]
+        abilita: dict[int, dict] = {}  # le abilità distinte fra i nodi scelti (D62: più istanze, una sola abilità)
+        for n in miei:
+            abilita.setdefault(per_id[n]["abilita_id"], per_id[n])
+        if len(abilita) > 1:
+            deboli = [d for d in abilita.values() if not d["padroneggiato"]]
             if deboli:
                 d = deboli[0]
                 raise UsoNonValido(f"Paradigma: «{d['nome']}» è al grado {d['grado']} e non è padroneggiato (serve il "
                                    f"grado {d['x']}): più nodi si combinano solo se ciascuno è padroneggiato.")
-        grado = sum(per_id[n]["grado"] for n in miei)
+        grado = sum(d["grado"] for d in abilita.values())
         out_alberi.append({"sfera_id": t["sfera_id"], "sfera": t["sfera"], "nodi": miei,
-                           "nomi": [per_id[n]["nome"] for n in miei], "grado": grado})
+                           "nomi": [d["nome"] for d in abilita.values()], "grado": grado})
         tutti += miei
+        esclusi += [n["id"] for n in t["nodi"] if n["abilita_id"] not in abilita]
     if a.sottotipo == "skill":
         grado = out_alberi[0]["grado"]
         if out_alberi[0]["nodi"] != [r.id]:
             note.append(f"Paradigma: {' + '.join(out_alberi[0]['nomi'])} (grado {grado}).")
     else:
-        grado = PA.grado_nodo(r)
+        grado = PA.grado_abilita(db, r)
     livello = a.livello_lancio if a.sottotipo == "incantesimo" else None
     overcast = False
     for t in out_alberi:
@@ -166,7 +190,9 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
             note.append(f"Overcast: {t['sfera']} grado {t['grado']}, sotto il livello di lancio {livello} "
                         f"(+{BACKLASH_OVERCAST} al backlash). Il Master può toglierlo.")
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
-            "efficacia": a.efficacia or grado, "livello_lancio": livello, "overcast": overcast, "note": note}
+            "efficacia": a.efficacia or grado, "livello_lancio": livello, "overcast": overcast, "note": note,
+            "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
+            "esclusi": list(dict.fromkeys(n for n in esclusi if n not in tutti))}
 
 
 def per_anteprima(par: Mapping) -> dict:
@@ -175,29 +201,34 @@ def per_anteprima(par: Mapping) -> dict:
 
 
 def per_azione(par: Mapping) -> dict:
-    """Ciò che del paradigma serve al motore (`azione["uso"]`): il grado, l'efficacia e le righe per il registro."""
-    return {"grado": par["grado"], "efficacia": par["efficacia"], "note": list(par["note"])}
+    """Ciò che del paradigma serve al motore (`azione["uso"]`): il grado, l'efficacia, le righe per il registro, il
+    grado del paradigma di ogni sfera (D63) e i nodi le cui passive tacciono per questa azione (D64)."""
+    return {"grado": par["grado"], "efficacia": par["efficacia"], "note": list(par["note"]),
+            "sfere": dict(par.get("sfere") or {}), "esclusi": list(par.get("esclusi") or [])}
 
 
 def gradi_sfere(db: Session, p: Portatore) -> dict[str, dict]:
     """Il grado del personaggio nelle sfere che ha studiato: {codice della sfera: {istanza_id, grado, complessivo,
-    pct}}. La sfera si trova per id sulla skill che ne è la conoscenza (`abilita.sfera_id`, D3), mai per nome né
-    cercando «knowledge» nel tipo. `grado` = quello della radice (`grado_nodo`), `complessivo` = l'ampiezza dell'albero
-    (`grado_complessivo`). Solo informazione (D10): lo mostrano la Forgia e le richieste di incantesimo (SCHEMA §7)."""
+    pct, istanze}}. La sfera si trova per id sulla skill che ne è la conoscenza (`abilita.sfera_id`, D3), mai per nome
+    né cercando «knowledge» nel tipo. `grado` = quello della conoscenza (`grado_abilita`: con più istanze, D62),
+    `complessivo` = l'ampiezza dell'albero (`grado_complessivo`); `istanza_id` e `pct` sono dell'istanza più recente.
+    Solo informazione (D10): lo mostrano la Forgia e le richieste di incantesimo (SCHEMA §7)."""
     righe = PA._righe(db, p)
     if not righe:
         return {}
     tipi = ST.tipi_danno(db)
     out = {}
-    for r in righe:
+    for r in righe:  # in ordine di id: l'istanza più recente di ogni conoscenza è l'ultima che passa
         if r.parent_id is not None:
             continue
         a = AB.per_id(db, r.abilita_id)
         if a.sfera_id is None:
             continue
-        out[TD.nome(tipi, TD.rif_voce(a.sfera_id))] = {
-            "istanza_id": r.id, "grado": PA.grado_nodo(r), "complessivo": PA.grado_complessivo(db, r),
-            "pct": int(r.pct) if float(r.pct).is_integer() else round(float(r.pct), 2)}
+        codice = TD.nome(tipi, TD.rif_voce(a.sfera_id))
+        out[codice] = {
+            "istanza_id": r.id, "grado": PA.grado_abilita(db, r), "complessivo": PA.grado_complessivo(db, r),
+            "pct": int(r.pct) if float(r.pct).is_integer() else round(float(r.pct), 2),
+            "istanze": (out.get(codice) or {}).get("istanze", 0) + 1}
     return out
 
 
@@ -251,8 +282,14 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     out: list[dict] = []
     for x in conosciute:
         r = righe[x["id"]]
+        # D62: il grado con cui l'abilità si usa è quello dell'abilità, con tutte le sue istanze. Più istanze della
+        # stessa abilità sono voci distinte (ognuna ha il suo storico): il nome dice quale
+        nome = x["nome"] + (f" ({x['istanza_n']}ª istanza)" if x["istanze"] > 1 else "")
         base = {"istanza_id": x["id"], "abilita_id": x["abilita_id"], "tipo_abilita": x["tipo"], "fonte": "catalogo",
-                "grado": x["grado"], "efficacia": x["efficacia"] or x["grado"], "livello_lancio": x["livello_lancio"],
+                "grado": x["grado_abilita"], "efficacia": x["efficacia"] or x["grado_abilita"],
+                "livello_lancio": x["livello_lancio"],
+                # D64: una specializzazione è anche la disciplina da cui deriva: chi cita la madre trova anche lei
+                "antenati": list(x["deriva_catena"][1:]),
                 # la potenza di un miracolo per chi lo invoca ({a, b, fede, mods}: D16, D27): il motore la legge da
                 # qui per gli effetti con base `potenza`. Senza, un effetto così varrebbe 0. `mods` = i modificatori
                 # che lo scontro non ricalcola da solo (passo 8); quelli degli status li aggiunge il motore, dal vivo
@@ -269,18 +306,22 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
             if m is not None and not errori:
                 salvata = MECH.dump(m)
                 nomi = AB.mech_con_nomi(tab, salvata) or {}
-                out.append({**base, "id": chiave(x["id"]), "nome": x["nome"], "mech": salvata,
+                trees = alberi(db, p, r)
+                # D63: il grado nelle sfere con il paradigma predefinito; l'azione porta quello scelto (`uso.sfere`)
+                sfere = {str(t["sfera_id"]): sum(n["grado"] for n in t["nodi"] if n["id"] in t["predefinito"])
+                         for t in trees if t["sfera_id"] is not None}
+                out.append({**base, "id": chiave(x["id"]), "nome": nome, "mech": salvata,
                             "descrizione": (x["mech_testo"] or x["descrizione"] or "")[:300],
                             "citate": _citate(salvata, tab),
                             "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])},
-                            "paradigma": alberi(db, p, r)})
+                            "paradigma": trees, **({"gradi_sfere": sfere} if sfere else {})})
         for s in x["specializzazioni"]:
             m, errori = MECH.parse(PA.come_passiva(s["mech"]))
             if m is None or errori:
                 continue
             salvata = MECH.dump(m)
             out.append({**base, "id": f"{PREFISSO_SPEC}{s['id']}", "particolarita_id": s["id"],
-                        "nome": f"{x['nome']}: specializzazione del ciclo {s['ciclo']}", "mech": salvata,
+                        "nome": f"{nome}: specializzazione del ciclo {s['ciclo']}", "mech": salvata,
                         "descrizione": (s["mech_testo"] or "")[:300], "citate": _citate(salvata, tab)})
     return out
 
@@ -304,8 +345,10 @@ def insieme_a(db: Session, r: PgAbilita, scontro_id: int | None, turno: int | No
 def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None = None, turno: int | None = None,
              bersagli: Iterable[Mapping] = (), esito: str | None = None, usata_da: int | None = None) -> UsoAbilita:
     """**Registra un uso** dell'istanza con il paradigma `par` (quello ritornato da `paradigma`): la riga dello
-    storico, i suoi nodi, e un uso in più sull'istanza. `bersagli` = su chi ([{pg_id}|{npc_id}|{creatura_id}|{nome}]),
-    `turno` = il round dello scontro."""
+    storico e i suoi nodi. **L'uso si registra sui nodi scelti (D64)**: contano un uso in più i nodi del paradigma e,
+    se non è una skill, l'istanza stessa (un incantesimo si esegue con i nodi delle sue sfere ma resta lui a essere
+    lanciato); una skill eseguita con una sua specializzazione conta sulla specializzazione. `storico` segue la stessa
+    regola. `bersagli` = su chi ([{pg_id}|{npc_id}|{creatura_id}|{nome}]), `turno` = il round dello scontro."""
     u = UsoAbilita(istanza_id=r.id, scontro_id=scontro_id, turno=turno, bersagli=[dict(b) for b in bersagli][:40],
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    at=_ora(), grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
@@ -315,7 +358,9 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
     for n in par["nodi"]:
         db.add(UsoNodo(uso_id=u.id, istanza_id=n))
     grado_prima = r.grado
-    PA.segna_uso(db, r, 1)
+    db.flush()
+    for x in _contate(db, r, par["nodi"]):
+        PA.segna_uso(db, x, 1)
     db.flush()
     if r.grado != grado_prima:
         # Oggi l'uso conta e basta: non fa salire né la percentuale né il grado (nessuna regola lo dice: vedi
@@ -323,6 +368,15 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
         # arriva al grado X nasce la richiesta di specializzazione (D2, passo 7d)
         RA.alla_chiusura(db, r)
     return u
+
+
+def _contate(db: Session, r: PgAbilita, nodi: Iterable[int]) -> list[PgAbilita]:
+    """Le istanze su cui un uso di `r` con quei nodi si registra (D64): i nodi scelti, più `r` se non è una skill
+    (o se il paradigma è vuoto: una riga di prima, un'abilità senza albero)."""
+    nodi = list(dict.fromkeys(nodi))
+    a = AB.per_id(db, r.abilita_id)
+    ids = list(nodi) if a is not None and a.sottotipo == "skill" and nodi else [r.id, *nodi]
+    return [x for x in (db.get(PgAbilita, i) for i in dict.fromkeys(ids)) if x is not None]
 
 
 def uso(db: Session, uso_id) -> UsoAbilita | None:
@@ -350,9 +404,11 @@ def annulla(db: Session, scontro_id: int, restano: Iterable[int]) -> list[int]:
     via = [u for u in db.scalars(select(UsoAbilita).where(UsoAbilita.scontro_id == scontro_id)) if u.id not in tieni]
     for u in via:
         r = db.get(PgAbilita, u.istanza_id)
+        nodi = list(db.scalars(select(UsoNodo).where(UsoNodo.uso_id == u.id)))
         if r is not None:
-            PA.segna_uso(db, r, -1)
-        for n in db.scalars(select(UsoNodo).where(UsoNodo.uso_id == u.id)):
+            for x in _contate(db, r, [n.istanza_id for n in nodi]):
+                PA.segna_uso(db, x, -1)
+        for n in nodi:
             db.delete(n)
         db.flush()
         db.delete(u)
@@ -385,10 +441,21 @@ def uso_out(db: Session, u: UsoAbilita) -> dict:
 
 
 def storico(db: Session, r: PgAbilita, limite: int = 50) -> list[dict]:
-    """Gli ultimi usi dell'istanza, dal più recente: il materiale su cui il Master costruisce la specializzazione
-    (D2). Di ognuno i nodi del paradigma, con il nome letto adesso dal catalogo."""
-    righe = list(db.scalars(select(UsoAbilita).where(UsoAbilita.istanza_id == r.id).order_by(UsoAbilita.id.desc())
-                            .limit(max(1, min(200, limite)))))
+    """Gli ultimi usi **registrati su quell'istanza**, dal più recente: il materiale su cui il Master costruisce la
+    specializzazione (D2), di quella sola istanza (D62). Sono gli usi eseguiti con lei come nodo del paradigma (anche
+    di un'altra abilità: l'incantesimo lanciato con questa conoscenza di sfera, D64) e, se non è una skill, i suoi.
+    Di ognuno i nodi del paradigma, con il nome letto adesso dal catalogo."""
+    come_nodo = select(UsoNodo.uso_id).where(UsoNodo.istanza_id == r.id)
+    candidati = list(db.scalars(select(UsoAbilita).where((UsoAbilita.istanza_id == r.id) | UsoAbilita.id.in_(come_nodo))
+                                .order_by(UsoAbilita.id.desc()).limit(1000)))
+    righe = []
+    for u in candidati:
+        if u.istanza_id == r.id and r.id not in {x.id for x in _contate(db, r, list(db.scalars(
+                select(UsoNodo.istanza_id).where(UsoNodo.uso_id == u.id))))}:
+            continue  # una skill eseguita con un'altra sua specializzazione: l'uso è di quella
+        righe.append(u)
+        if len(righe) >= max(1, min(200, limite)):
+            break
     ids = list(db.scalars(select(UsoNodo.istanza_id).where(UsoNodo.uso_id.in_([u.id for u in righe])))) if righe else []
     nomi = _nomi_istanze(db, ids)
     return [_uso_out(db, u, nomi) for u in righe]
@@ -412,10 +479,11 @@ def allega(db: Session, tiro: Roll, p: Portatore, voci: Iterable[Mapping[str, An
             raise UsoNonValido(f"{p.name} non conosce l'abilità allegata al tiro.")
         if any(r.id == x.id for gruppo in visti.values() for x in gruppo):
             raise UsoNonValido("La stessa abilità è allegata due volte al tiro.")
-        visti.setdefault(PA.radice_di(db, r).id, []).append(r)
+        # lo stesso albero = la stessa abilità di base, con qualunque sua istanza (D62)
+        visti.setdefault(PA.radice_di(db, r).abilita_id, []).append(r)
         righe.append((r, v))
     for gruppo in visti.values():
-        if len(gruppo) > 1:
+        if len({r.abilita_id for r in gruppo}) > 1:
             debole = next((r for r in gruppo if not PA.padroneggiato(db, r)), None)
             if debole is not None:
                 a = AB.per_id(db, debole.abilita_id)
@@ -442,5 +510,5 @@ def allegati(db: Session, roll_ids: Iterable[int]) -> dict[int, list[dict]]:
         r = db.get(PgAbilita, n.istanza_id)
         a = AB.per_id(db, r.abilita_id)
         out.setdefault(n.roll_id, []).append({"istanza_id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome,
-                                              "grado": PA.grado_nodo(r), "mod": n.mod, "testo": n.testo})
+                                              "grado": PA.grado_abilita(db, r), "mod": n.mod, "testo": n.testo})
     return out

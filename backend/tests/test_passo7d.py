@@ -122,7 +122,7 @@ def test_evolution_is_proposed_at_a_cycle_close_and_creates_the_branch(client, m
     # un ramo per ciclo: con il ramo aperto, quel ciclo non ne dà un altro
     assert nodo({"abilita": conosciute(client, master, pid=kid)}, iid)["puo_evolvere"] is False
     r = chiedi(client, p1, "evoluzione", 422, istanza_id=iid, nuova={"nome": "Spada: Scherma"})
-    assert "ricominciare il ciclo" in r["detail"]
+    assert "torna ai fondamentali" in r["detail"]
 
 
 def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
@@ -134,14 +134,20 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
     assert "non è un ramo" in chiedi(client, p1, "evoluzione", 422, istanza_id=iid, abilita_id=altra)["detail"]
     t1 = chiedi(client, p1, "evoluzione", istanza_id=iid, abilita_id=scherma)
     assert decidi(client, master, t1["id"], "accettata")["esito"]["risultato"]["definizione_creata"] is False
-    # il Master chiude il ciclo con la specializzazione: la madre riparte dal grado I con un ciclo chiuso e un ramo
+    # il Master chiude il ciclo con la specializzazione: la madre resta al grado X con un ciclo chiuso e un ramo (D62)
     spec = aperte("specializzazione")
     assert len(spec) == 1
     decidi(client, master, spec[0].id, "accettata_modificata", contenuto={"istanza_id": iid, "mech": BONUS})
     madre = nodo({"abilita": conosciute(client, master, pid=kid)}, iid)
-    assert (madre["grado"], madre["cicli_chiusi"], madre["puo_evolvere"]) == (1, 1, False)
-    assert "ricominciare il ciclo" in chiedi(client, p1, "evoluzione", 422, istanza_id=iid, nuova={"nome": "Spada: Iaido"})["detail"]
-    # ricominciato e richiuso il ciclo, il secondo ramo si può proporre
+    assert (madre["grado"], madre["cicli_chiusi"], madre["puo_evolvere"], madre["ciclo_chiuso"]) == (10, 1, False, True)
+    assert "torna ai fondamentali" in chiedi(client, p1, "evoluzione", 422, istanza_id=iid, nuova={"nome": "Spada: Iaido"})["detail"]
+    assert imposta(client, master, iid, pct=10).get("richiesta_id") is None and aperte("specializzazione") == []  # ciclo già chiuso
+    # D62: per un altro ramo il giocatore torna ai fondamentali, da sé: nasce una nuova istanza, e quella chiude il suo ciclo
+    r = client.post(f"/api/characters/{kid}/abilita/{iid}/riapprendi", headers=p1)
+    assert r.status_code == 201, r.text
+    madre_di_prima, iid = iid, r.json()["istanza_id"]
+    nuova_ist = nodo({"abilita": r.json()["character"]["abilita"]}, iid)
+    assert (nuova_ist["grado"], nuova_ist["parent_id"], nuova_ist["istanza_n"], nuova_ist["puo_evolvere"]) == (1, None, 2, False)
     imposta(client, master, iid, grado=10)
     assert nodo({"abilita": conosciute(client, master, pid=kid)}, iid)["puo_evolvere"] is True
     t2 = chiedi(client, p1, "evoluzione", istanza_id=iid, nuova={"nome": "Spada: Iaido"})
@@ -151,8 +157,9 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
                    contenuto={"istanza_id": iid, "nuova": {"nome": "Spada: Battojutsu", "descrizione": "x", "mech": mech}})
     salvata = fatta["esito"]["contenuto"]["nuova"]["mech"]
     assert salvata["effetti"][1]["azione"]["status"] == TD.rif_voce(sid("Veleno"))  # nel contenuto finale: l'id, non il nome
-    rami = [a["nome"] for a in conosciute(client, master, pid=kid) if a["parent_id"] == iid]
-    assert sorted(rami) == ["Spada: Battojutsu", "Spada: Scherma"]
+    # ogni istanza ha il suo ramo: quello nuovo nasce sotto l'istanza che ha chiuso il ciclo
+    rami = {a["nome"]: a["parent_id"] for a in conosciute(client, master, pid=kid) if a["parent_id"] is not None}
+    assert rami == {"Spada: Battojutsu": iid, "Spada: Scherma": madre_di_prima}
 
 
 def test_evolution_is_only_for_skills_and_rejection_changes_nothing(client, master, p1):
@@ -242,7 +249,7 @@ def test_specialization_opens_itself_at_grade_x_and_the_master_defines_it(client
     fatta = decidi(client, master, tid, "accettata_modificata", contenuto={"istanza_id": iid, "mech": BONUS})
     assert fatta["esito"]["risultato"]["ciclo"] == 1
     a = nodo({"abilita": conosciute(client, master, pid=kid)}, iid)
-    assert (a["grado"], a["pct"], a["cicli_chiusi"]) == (1, 0, 1)
+    assert (a["grado"], a["pct"], a["cicli_chiusi"]) == (10, 50, 1)  # D62: resta al grado X, non torna al grado I
     assert a["specializzazioni"][0]["ticket_id"] == tid and a["specializzazioni"][0]["grado_nascita"] == 10
     # una decisione chiusa non si ripete
     assert decidi(client, master, tid, "accettata_modificata", 409, contenuto={"istanza_id": iid, "mech": BONUS})["detail"]
@@ -281,7 +288,7 @@ def test_miracle_request_exists_only_when_accepted_even_modified(client, master,
         assert AB.per_nome(db, "miracolo", "Luce che Risana") is None
     assert [a for a in conosciute(client, master, pid=kid) if a["tipo"] == "miracolo"] == []
     ctx = contesto(client, master, t["id"])
-    assert ["Potenza", "50 + 0,1 × Fede"] in ctx["righe"] and ["Dio", "Solaria"] in ctx["righe"]
+    assert ["Potenza", "50 + 0,1 × Fede, × (1 + 1 × (grado − 1))"] in ctx["righe"] and ["Dio", "Solaria"] in ctx["righe"]
     # il Master lo accetta modificato: è il dio a confezionarlo. Cambia dio e potenza
     finale = {**t["contenuto"], "dio_id": dio(c, "Luxor"), "potenza_a": 30, "potenza_b": 0.2, "nome": "Luce Severa"}
     fatta = decidi(client, master, t["id"], "accettata_modificata", contenuto=finale, motivazione="Luxor, non Solaria")
@@ -330,7 +337,7 @@ def test_player_forge_wizard_sends_a_miracle_request(client, master, p1):
     assert mostrata["summary"].startswith("Solaria · Guarigione · Lv 1") and mostrata["data"]["assignments"][0]["name"] == "Kelvin"
     assert mostrata["abilita_id"] == ris["abilita_id"]
     mio = next(a for a in scheda(client, p1, kid)["abilita"] if a["nome"] == "Mano di Solaria")
-    assert mio["potenza"] == {"a": 50.0, "b": 0.1, "fede": 0, "valore": 50.0}
+    assert mio["potenza"] == {"a": 50.0, "b": 0.1, "c": 1.0, "fede": 0, "grado": 1, "valore": 50.0}
 
 
 # ---------------------------------------------------------------- potenza dei miracoli (D16, D27; SCHEMA §9)
@@ -419,9 +426,9 @@ def test_power_base_only_in_miracles_and_needs_both_numbers(client, master):
     assert "solo dei miracoli" in r["detail"]
     assert "non prende moltiplicatori" in crea(client, master, 422, tipo="miracolo", nome="X", dio_id=dio(c, "Solaria"), potenza_a=1, potenza_b=1, mech={
         **CURA, "effetti": [{**CURA["effetti"][0], "formula": {"base": "potenza", "molt": "moltMag"}}]})["detail"]
-    r = crea(client, master, 422, tipo="miracolo", nome="Cura", dio_id=dio(c, "Solaria"), mech=CURA)
+    r = crea(client, master, 422, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA)
     assert "indica i due numeri" in r["detail"]
-    ok = crea(client, master, tipo="miracolo", nome="Cura", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)
+    ok = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)
     d = next(a for a in ok["abilita"] if a["id"] == ok["id"])
     assert d["usa_potenza"] is True and "100% della potenza" in d["mech_testo"]
     # una specializzazione è una passiva a sé: non usa la potenza
@@ -460,13 +467,14 @@ def test_miracle_damage_type_comes_from_the_god_domain(client, master):
 def test_sheet_shows_the_power_with_the_bearer_faith(client, master, p1):
     kid = kelvin_id(client, master)
     c = cat(client, master)
-    aid = crea(client, master, tipo="miracolo", nome="Cura", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
+    aid = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
     iid = dai(client, master, aid, pid=kid)["id"]
-    assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {"a": 50.0, "b": 0.1, "fede": 0, "valore": 50.0}
+    base = {"a": 50.0, "b": 0.1, "c": 1.0, "grado": 1}  # al grado I il fattore del grado è 1 (D67)
+    assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {**base, "fede": 0, "valore": 50.0}
     fede(client, master, kid, 120)
-    assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {"a": 50.0, "b": 0.1, "fede": 120, "valore": 62.0}
+    assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {**base, "fede": 120, "valore": 62.0}
     with SessionLocal() as db:
-        assert PA.potenza_di(db, db.get(PgAbilita, iid)) == {"a": 50.0, "b": 0.1, "fede": 120, "valore": 62.0}
+        assert PA.potenza_di(db, db.get(PgAbilita, iid)) == {**base, "fede": 120, "valore": 62.0}
     # il Master cambia i numeri dall'editor: vale subito per chi lo conosce, senza migrazioni (D16)
     client.patch(f"/api/abilita/{aid}", json={"potenza_b": 0.5}, headers=master)
     assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"]["valore"] == 110.0
@@ -539,22 +547,26 @@ def test_template_conversion_keeps_the_effect():
     assert (cura["potenza_a"], cura["potenza_b"]) == (22.5, 0.225)
 
 
-# ---------------------------------------------------------------- il seed di «Cura» (D16) aspetta il suo dio
+# ---------------------------------------------------------------- il seed di «Cura» (D16): il suo dio è Luxor (D61)
 
 def test_cura_seed_is_created_the_moment_its_god_is_chosen(client, master):
     cura = next(s for s in AB.SEED_MIRACOLI if s["nome"] == "Cura")
-    assert cura["dio"] is None and (cura["potenza_a"], cura["potenza_b"]) == (50.0, 0.1)  # il dio non è deciso: non nasce
-    assert not any(a["tipo"] == "miracolo" for a in cat(client, master)["abilita"])
+    assert cura["dio"] == "luxor" and (cura["potenza_a"], cura["potenza_b"], cura["potenza_c"]) == (50.0, 0.1, 1.0)  # D61, D67
+    # il dio è deciso: il miracolo c'è già, uno solo, e rieseguire il seed non aggiunge nulla
+    assert [(a["nome"], a["dio"]) for a in cat(client, master)["abilita"] if a["tipo"] == "miracolo"] == [("Cura", "Luxor")]
     with SessionLocal() as db:
         assert AB.assicura_miracoli(db) == []
+        altro = {**cura, "nome": "Cura dell'Alba"}
         with pytest.raises(AB.AbilitaNonValida):
-            AB.assicura_miracoli(db, [{**cura, "dio": "nessuno"}])
-        nati = AB.assicura_miracoli(db, [{**cura, "dio": "solaria"}])  # il giorno in cui si sceglie: basta la chiave del dio
-        assert [(a.voce.nome, a.potenza_a, a.potenza_b) for a in nati] == [("Cura", 50.0, 0.1)]
-        assert AB.assicura_miracoli(db, [{**cura, "dio": "solaria"}]) == []  # idempotente
+            AB.assicura_miracoli(db, [{**altro, "dio": "nessuno"}])
+        assert AB.assicura_miracoli(db, [{**altro, "dio": None}]) == []  # senza dio non nasce: non si inventa chi lo concede
+        nati = AB.assicura_miracoli(db, [{**altro, "dio": "solaria"}])  # basta la chiave del dio
+        assert [(a.voce.nome, a.potenza_a, a.potenza_b, a.potenza_c) for a in nati] == [("Cura dell'Alba", 50.0, 0.1, 1.0)]
+        assert AB.assicura_miracoli(db, [{**altro, "dio": "solaria"}]) == []  # idempotente
         db.commit()
     d = next(a for a in cat(client, master)["abilita"] if a["nome"] == "Cura")
-    assert d["dio"] == "Solaria" and d["usa_potenza"] and AB.potenza(d, 1000)["valore"] == 150
+    assert d["dio"] == "Luxor" and d["usa_potenza"] and d["tipi_danno"] == ["Luce"]
+    assert AB.potenza(d, 1000)["valore"] == 150 and AB.potenza(d, 1000, grado=10)["valore"] == 1500  # D67
 
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.

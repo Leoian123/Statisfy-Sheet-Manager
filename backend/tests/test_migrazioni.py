@@ -159,8 +159,7 @@ def test_create_and_find_by_name_or_alias(client):
 def test_names_are_unique_within_the_same_kind_of_ability(client):
     """D34: un miracolo e un incantesimo possono avere lo stesso nome; due incantesimi no; il dio non conta."""
     with SessionLocal() as db:
-        catalogo.crea(db, "abilita", "Cura", sottotipo="incantesimo")
-        catalogo.crea(db, "abilita", "Cura", sottotipo="miracolo")
+        catalogo.crea(db, "abilita", "Cura", sottotipo="incantesimo")  # il miracolo «Cura» c'è già: è di partenza (D61)
         with pytest.raises(catalogo.VoceNonValida):
             catalogo.crea(db, "abilita", "Cura", sottotipo="miracolo")
         with pytest.raises(catalogo.VoceNonValida, match="Sottotipo"):

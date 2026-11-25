@@ -1798,20 +1798,31 @@ def char_fede(stats: list[dict]) -> float:
     return stat_total(row) if row else 0
 
 
-def potenza_esito(a: Any, b: Any, fede: Any, mods: list[dict] | None = None) -> dict:
-    """**La potenza di un miracolo** (D16, D27): la base è `a + b × Fede` (`a` = ciò che il miracolo fa senza Fede,
-    `b` = quanto aggiunge ogni punto di Fede; stanno sulla definizione). Poi i modificatori sulla potenza (`mods`,
-    già scelti per quel miracolo con `calcolo.per_potenza`), dalla **funzione unica**: `imposta`, `somma`, `aumenta`
-    da specializzazioni, status e titoli (D27, D33). Nessun tetto, nessun requisito, nessun moltiplicatore di chi
-    invoca; il favore del dio conta solo se qualcuno lo esprime con un modificatore.
+POTENZA_C = 1.0  # D67: quanto il grado moltiplica la potenza quando il miracolo non lo indica (ciò che l'editor propone)
+
+
+def fattore_grado(c: Any, grado: Any) -> float:
+    """Quanto il grado di un miracolo ne moltiplica la potenza (D67): `1 + c × (grado − 1)`. Grado I → 1, qualunque
+    sia `c`; con `c = 0` il grado non conta; `c` vuoto vale `POTENZA_C`."""
+    return 1.0 + (POTENZA_C if c is None else max(0.0, num(c))) * max(0.0, num(grado) - 1)
+
+
+def potenza_esito(a: Any, b: Any, fede: Any, mods: list[dict] | None = None, *, c: Any = None, grado: Any = 1) -> dict:
+    """**La potenza di un miracolo** (D16, D27, D67): la base è `(1 + c × (grado − 1)) × (a + b × Fede)` (`a` = ciò
+    che il miracolo fa senza Fede, `b` = quanto aggiunge ogni punto di Fede, `c` = quanto il grado la moltiplica;
+    stanno sulla definizione. `grado` = quello con cui il miracolo viene usato, D62; chi non lo indica calcola al
+    grado I, dove il fattore è 1). Poi i modificatori sulla potenza (`mods`, già scelti per quel miracolo con
+    `calcolo.per_potenza`), dalla **funzione unica**: `imposta`, `somma`, `aumenta` da specializzazioni, status e
+    titoli (D27, D33). Nessun tetto, nessun requisito, nessun altro moltiplicatore di chi invoca; il favore del dio
+    conta solo se qualcuno lo esprime con un modificatore.
     Ritorna l'esito del calcolo (app/calcolo.calcola). È l'unico punto che la calcola: lo usano il motore (base
     `potenza` della meccanica), la scheda, la Forgia e le richieste."""
-    return calcolo.calcola(num(a) + num(b) * max(0.0, num(fede)), mods)
+    return calcolo.calcola(fattore_grado(c, grado) * (num(a) + num(b) * max(0.0, num(fede))), mods)
 
 
-def potenza_miracolo(a: Any, b: Any, fede: Any, mods: list[dict] | None = None) -> float:
-    """Il valore della potenza di un miracolo (vedi `potenza_esito`). Senza modificatori è `a + b × Fede`."""
-    return potenza_esito(a, b, fede, mods)["valore"]
+def potenza_miracolo(a: Any, b: Any, fede: Any, mods: list[dict] | None = None, *, c: Any = None, grado: Any = 1) -> float:
+    """Il valore della potenza di un miracolo (vedi `potenza_esito`). Senza modificatori e al grado I è `a + b × Fede`."""
+    return potenza_esito(a, b, fede, mods, c=c, grado=grado)["valore"]
 
 
 def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
@@ -1956,6 +1967,19 @@ def fmt_res(x: float) -> str:
     """Il valore attuale di una risorsa come si mostra (D54): per difetto, 99,6 → 99. Ciò che si legge è sempre ciò
     che si può spendere; il confronto con un costo resta sul valore esatto (D38)."""
     return f"{math.floor(num(x) + 1e-9):,}".replace(",", ".")
+
+
+def durata_circa(secondi: float) -> str:
+    """Quanto manca, detto con l'unità più grande che ci sta e arrotondato per eccesso: «1 giorno», «3 mesi»,
+    «2 turni». Per le ricariche (D73): sotto il minuto si contano i turni di scontro."""
+    s = max(0.0, num(secondi))
+    for quanto, uno, tanti in ((365 * 86400, "anno", "anni"), (30 * 86400, "mese", "mesi"), (86400, "giorno", "giorni"),
+                               (3600, "ora", "ore"), (60, "minuto", "minuti")):
+        if s >= quanto:
+            n = int(math.ceil(s / quanto))
+            return f"{fmt_n(n)} {uno if n == 1 else tanti}"
+    n = int(math.ceil(s / TURNO_SECONDI))
+    return f"{fmt_n(n)} {'turno' if n == 1 else 'turni'}"
 
 
 def durata_testo(secondi: float) -> str:

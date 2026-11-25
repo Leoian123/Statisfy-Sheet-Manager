@@ -258,6 +258,10 @@ function ModuloAbilita({ tipo, m, set, ctx }: {
             <input className="input num" id="rq-dec-b" inputMode="decimal" value={m.potenza_b} onChange={(e) => set({ potenza_b: e.target.value })} />
           </div>
           <div className="field">
+            <label className="label" htmlFor="rq-dec-c" title="Quanto il grado moltiplica la potenza: (1 + c × (grado − 1)). 0 = il grado non conta. Vuoto = 1.">Per grado (c)</label>
+            <input className="input num" id="rq-dec-c" inputMode="decimal" placeholder="1" value={m.potenza_c} onChange={(e) => set({ potenza_c: e.target.value })} />
+          </div>
+          <div className="field">
             <label className="label" htmlFor="rq-dec-pg">Lo riceve</label>
             <select className="input" id="rq-dec-pg" value={m.pg_id ?? ""} onChange={(e) => set({ pg_id: e.target.value ? Number(e.target.value) : null })}>
               <option value="">Nessuno: solo il catalogo</option>
@@ -268,7 +272,7 @@ function ModuloAbilita({ tipo, m, set, ctx }: {
         <div className="field"><span className="label">Meccanica</span>
           <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="miracolo"
             onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} /></div>
-        <span className="hint">Potenza = a + b × Fede. Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno è il dominio del dio.</span>
+        <span className="hint">Potenza = (1 + c × (grado − 1)) × (a + b × Fede). Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno è il dominio del dio.</span>
       </div>
     );
   }
@@ -276,7 +280,7 @@ function ModuloAbilita({ tipo, m, set, ctx }: {
     <div className="stack rq-dec-mod">
       <span className="small muted">{tipo === "variante"
         ? "Che cosa la variante aggiunge a come il personaggio usa l'abilità. La base non cambia."
-        : "Il bonus sempre attivo di questo ciclo. Accettando, il ciclo si chiude e l'abilità riparte dal grado I."}</span>
+        : "Il bonus sempre attivo di questo ciclo. Accettando, il ciclo si chiude e l'abilità resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali."}</span>
       {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
         : !voc ? <p className="small muted">Caricamento…</p>
           : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>

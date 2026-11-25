@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { n, nDelta, nRes } from "../src/lib/format.ts";
+import { durataCirca, n, nDelta, nRes } from "../src/lib/format.ts";
 
 test("il valore di una risorsa si mostra per difetto: ciò che si legge è ciò che si può spendere", () => {
   assert.equal(nRes(99.6), "99");
@@ -23,4 +23,9 @@ test("massimi, quantità e variazioni restano arrotondati come prima", () => {
   assert.equal(nDelta(16.83), "+17");
   assert.equal(nDelta(0.4), "+<1");
   assert.equal(nDelta(-3), "−3");
+});
+
+test("D73: quanto manca a una ricarica lunga, con l'unità più grande che ci sta e per eccesso", () => {
+  assert.deepEqual([86400, 86394, 12, 3 * 30 * 86400, 2 * 365 * 86400, 90, 0].map(durataCirca),
+    ["1 giorno", "24 ore", "2 turni", "3 mesi", "2 anni", "2 minuti", "0 turni"]);
 });

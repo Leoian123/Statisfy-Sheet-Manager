@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import type { Character, CombatActionType, Death } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { durataStatus } from "../api/status";
-import { n, nDelta, nRes, plural } from "../lib/format";
+import { durataCirca, n, nDelta, nRes, plural } from "../lib/format";
 import { resourcesFor } from "../lib/resources";
 import { DerivedRow } from "./DerivedRow";
 import { StatusAddosso } from "./StatusAddosso";
@@ -121,7 +121,9 @@ export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggl
           <span className="label">Cooldown</span>
           {cds.length ? (
             <ul className="lu-list pg-list">{cds.map((cd, i) => (
-              <li key={i}><span className="small pg-list-txt">{cd.name}</span><span className="lu-turns">{n(cd.turns)} {plural(cd.turns, "turno", "turni")}</span></li>
+              <li key={cd.istanza_id ?? `m${i}`} title={cd.lunga ? "Ricarica in tempo di gioco: scala quando per il personaggio passa il tempo (riposo, viaggio, turni), non con «Nuovo scontro»" : undefined}>
+                <span className="small pg-list-txt">{cd.name}</span>
+                <span className="lu-turns">{cd.lunga ? durataCirca(cd.secondi ?? cd.turns * 6) : `${n(cd.turns)} ${plural(cd.turns, "turno", "turni")}`}</span></li>
             ))}</ul>
           ) : <p className="small muted">Nessuna abilità in ricarica.</p>}
         </div>

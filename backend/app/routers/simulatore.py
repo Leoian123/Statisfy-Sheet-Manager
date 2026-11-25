@@ -69,7 +69,7 @@ def _side(db: Session, s: Side, cid: str, lato: str) -> dict:
                         # resistenza a ogni tipo di danno del catalogo tranne il puro, per riferimento (D41)
                         resistenze={k: s.resistenza for k in TD.tutti(status.tipi_danno(db), senza_puro=True)}
                         if s.resistenza else None)
-    c.update({"id": cid, "lato": lato, "vivo": True, "status": [], "cooldown": {}, "ricarica_reale": {}})
+    c.update({"id": cid, "lato": lato, "vivo": True, "status": [], "cooldown": {}, "ricarica_lunga": {}})
     return c
 
 

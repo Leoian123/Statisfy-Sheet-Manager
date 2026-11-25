@@ -214,6 +214,8 @@ def chiave(client, attore, nome: str) -> str:
 # I test dei passi precedenti confrontano il loro catalogo senza queste voci.
 STATUS_PASSO9 = ("All In",)
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
+# Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
+MIRACOLI_SEED = ("Cura",)
 
 
 def senza_passo9_status(tab: dict) -> dict:

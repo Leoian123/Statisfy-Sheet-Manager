@@ -27,6 +27,8 @@ export interface ContenutoSpecializzazione { istanza_id: number; mech?: Aggiunta
 export interface ForgiaMiracolo { natura: string; livello: number; costo: number; ricarica: number; voti: string[]; contro: string; contro_nota: string }
 export interface ContenutoMiracolo {
   nome: string; descrizione?: string; dio_id: number; potenza_a?: number | null; potenza_b?: number | null;
+  /** D67: quanto il grado moltiplica la potenza; vuoto = 1 */
+  potenza_c?: number | null;
   mech?: Mech | null; x_ciclo?: number | null; pg_id?: number | null; forgia?: ForgiaMiracolo | null;
 }
 

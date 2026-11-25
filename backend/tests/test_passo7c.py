@@ -100,9 +100,9 @@ def test_the_three_grade_readings_are_three_functions(client, master):
 
 
 def test_mastery_is_literal_current_grade_at_x(client, master):
-    """D10 alla lettera: padroneggiato = grado di adesso ≥ X. La specializzazione chiude il ciclo e riporta al grado I
-    (scelta 218): da quel momento il nodo non è più padroneggiato. È la domanda aperta del passo 7b: la risposta si
-    applica in `pg_abilita.padroneggiato`, e in nessun altro punto."""
+    """D10: padroneggiato = al grado X. **D62** (la risposta alla domanda del passo 7b): la specializzazione chiude il
+    ciclo e l'istanza resta al grado X, quindi resta padroneggiata per sempre. La regola sta in
+    `pg_abilita.padroneggiato`, e in nessun altro punto."""
     spada = nuova(client, master, "skill", "Spada", x_ciclo=5)
     iid = dai(client, master, spada, grado=5)["id"]
     with SessionLocal() as db:
@@ -110,7 +110,7 @@ def test_mastery_is_literal_current_grade_at_x(client, master):
     particolare(client, master, iid, "specializzazioni", BONUS)
     with SessionLocal() as db:
         r = db.get(PgAbilita, iid)
-        assert (r.grado, r.cicli_chiusi) == (1, 1) and PA.padroneggiato(db, r) is False
+        assert (r.grado, r.cicli_chiusi) == (5, 1) and PA.padroneggiato(db, r) is True
 
 
 # ---------------------------------------------------------------- il paradigma (D10)
@@ -145,7 +145,16 @@ def test_paradigm_of_a_skill_default_and_combination(client, master):
             USO.paradigma(db, pg, r, [s, a])
             raise AssertionError("doveva rifiutare")
         except USO.UsoNonValido as ex:
-            assert "stesso albero" in str(ex)
+            assert "non vale per «Spada»" in str(ex)
+        # D64: la specializzazione vale dove serve la disciplina, non il contrario. «Spada: Iaido» non si esegue con
+        # «Spada»: fra i suoi nodi validi c'è solo lei (e i suoi rami)
+        ramo = db.get(PgAbilita, i)
+        assert [n["id"] for n in USO.alberi(db, pg, ramo)[0]["nodi"]] == [i]
+        try:
+            USO.paradigma(db, pg, ramo, [s])
+            raise AssertionError("doveva rifiutare")
+        except USO.UsoNonValido as ex:
+            assert "non la disciplina da cui deriva" in str(ex)
         # la stessa regola, senza eccezioni, per un personaggio che non è un PG: nessuna scorciatoia sul portatore
         assert USO.alberi(db, pg, r)[0]["complessivo"] == 24
 
@@ -197,7 +206,7 @@ def test_sphere_grade_comes_from_the_knowledge_instance_never_from_names(client,
     radice = dai(client, master, conoscenza(client, master, "Vis"), grado=4)["id"]
     with SessionLocal() as db:
         g = USO.gradi_sfere(db, db.get(Character, 1))
-        assert g == {"Vis": {"istanza_id": radice, "grado": 4, "complessivo": 4, "pct": 0}}
+        assert g == {"Vis": {"istanza_id": radice, "grado": 4, "complessivo": 4, "pct": 0, "istanze": 1}}
     assert not hasattr(rules, "sphere_grade") and not hasattr(rules, "COMBO_GRADE")
     # il confronto con il livello di lancio è solo informazione: nessuna sfera «mancante»
     righe = rules.sphere_reqs([{"s": "Vis"}, {"s": "Aqua"}], 6, {"Vis": {"grado": 4, "complessivo": 4, "pct": 0}})
@@ -259,7 +268,8 @@ def test_every_use_is_recorded_with_its_nodes_and_undo_removes_it(client, master
     assert (u["grado"], u["scontro_id"], u["turno"], u["overcast"]) == (20, sc["id"], 1, False)
     assert [n["nome"] for n in u["nodi"]] == ["Spada", "Spada: Iaido"] and "Kelvin usa Spada" in u["esito"]
     with SessionLocal() as db:
-        assert db.get(PgAbilita, s).usi == 1 and db.get(PgAbilita, i).usi == 0  # si conta l'abilità usata, non i nodi
+        # D64: l'uso si registra sui nodi scelti come paradigma, tutti e due
+        assert db.get(PgAbilita, s).usi == 1 and db.get(PgAbilita, i).usi == 1
         riga = db.get(UsoAbilita, u["id"])
         assert riga.bersagli == [{"creatura_id": db.get(UsoAbilita, u["id"]).bersagli[0]["creatura_id"]}]
         assert sorted(db.scalars(select(UsoNodo.istanza_id).where(UsoNodo.uso_id == riga.id))) == [s, i]

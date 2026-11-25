@@ -1,7 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
-from . import calcolo, classi, modificatori, pg_abilita, razze, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, modificatori, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -99,6 +99,10 @@ def character_out(c: Character, master: bool = False) -> dict:
     (D53). Senza indicarlo vale la forma per i giocatori."""
     ri = rules_input(c)
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
+    # le ricariche delle abilità del catalogo sono righe per istanza (app/ricariche.py; D73: anche lunghe mesi o
+    # anni, in tempo di gioco), con il nome letto adesso dal catalogo; dopo, i promemoria scritti a mano di prima
+    combat["cooldowns"] = [*ricariche.di(object_session(c), c),
+                           *(x for x in combat.get("cooldowns") or [] if not isinstance(x.get("istanza_id"), int))]
     le_classi = classi.di(object_session(c), c)
     out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",

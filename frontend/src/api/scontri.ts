@@ -24,7 +24,10 @@ export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_sta
 /** Un nodo dell'albero fra cui si sceglie il paradigma (D10): un'istanza del catalogo che il personaggio conosce. */
 export interface ParadigmNode {
   id: number; abilita_id: number; nome: string; parent_id: number | null; profondita: number;
+  /** `grado` = quello con cui l'abilità si usa scegliendo il nodo: con più istanze della stessa abilità (D62) la
+   *  somma di quelle a X, altrimenti la più alta. `grado_istanza` = quello di questa sola istanza. */
   grado: number; x: number; padroneggiato: boolean;
+  grado_istanza?: number; istanze?: number; istanza_n?: number;
 }
 /** Un albero del paradigma: quello della skill, oppure quello della conoscenza di una sfera dell'incantesimo.
  *  `radice_id` null = il personaggio non ha studiato quella sfera (lancia lo stesso, con grado 0). */
@@ -85,7 +88,8 @@ export interface Combatant {
   risorse?: Record<string, CombatantResource>;
   stat: Record<string, number>; posizione: string; iniziativa?: number;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
-  ricarica_reale?: Record<string, string>;
+  /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave dell'abilità: i secondi che mancano. */
+  ricarica_lunga?: Record<string, number>;
   /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
   mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];
   azioni: { principale: number; bonus: number; reazione: number };

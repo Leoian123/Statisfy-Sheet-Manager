@@ -13,6 +13,8 @@ export interface AbilitaDef {
   /** Grado X; null = il valore predefinito (`Catalogo.x_predefinito`). */
   x_ciclo: number | null; alias: string[];
   dio_id: number | null; dio: string | null; potenza_a: number | null; potenza_b: number | null;
+  /** D67: quanto il grado moltiplica la potenza, `(1 + c × (grado − 1)) × (a + b × Fede)`. null = 1; 0 = il grado non conta. */
+  potenza_c: number | null;
   /** Com'è salvata: tipi di danno e status sono riferimenti (`fisico`, `voce:12`). */
   mech: Mech | null;
   /** La stessa con i nomi: è quella che si mostra e che l'editor delle meccaniche modifica. */
@@ -41,12 +43,14 @@ export interface Catalogo {
   sfere: { id: number; codice: string; nome: string; archiviata: boolean }[];
   dei: { id: number; nome: string; dominio: string; archiviata: boolean }[];
   x_predefinito: number;
+  /** D67: ciò che l'editor propone per `c`, e per quali gradi e Fedi il server mostra l'anteprima della potenza. */
+  potenza_c_predefinita?: number; anteprima_potenza?: { gradi: number[]; fedi: number[] };
 }
 
 /** In una modifica cambiano solo i campi presenti; `null` svuota il valore. */
 export interface AbilitaCorpo {
   nome?: string; descrizione?: string | null; mech?: Mech | null; dio_id?: number | null;
-  potenza_a?: number | null; potenza_b?: number | null; sfere?: number[]; sfera_id?: number | null;
+  potenza_a?: number | null; potenza_b?: number | null; potenza_c?: number | null; sfere?: number[]; sfera_id?: number | null;
   deriva_da_id?: number | null; categoria_id?: number | null; x_ciclo?: number | null; alias?: string[];
   livello_lancio?: number | null; efficacia?: number | null;
   /** solo per una passiva: le righe di modificatore diventano esattamente queste */

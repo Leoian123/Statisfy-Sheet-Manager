@@ -888,14 +888,16 @@ def _potenza_num(v: Any) -> float | None:
 
 
 def _miracle_vals(d: dict, ctx: dict) -> dict:
-    """I numeri del wizard. La potenza `a + b × Fede` (D16) non ha valori suggeriti né predefiniti: `a` e `b` si
-    decidono qui. Costo e ricarica hanno un suggerimento per livello; il costo può essere 0 (nessun costo)."""
+    """I numeri del wizard. La potenza `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D67): `a` e `b` non hanno
+    valori suggeriti né predefiniti e si decidono qui; `c` (quanto il grado la moltiplica) vale 1 se non indicato.
+    Costo e ricarica hanno un suggerimento per livello; il costo può essere 0 (nessun costo)."""
     L = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL) or 0
     god = _god(d, ctx)
     affine = bool(god and d.get("nature") in god["affine"])
     sugg = {"cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
+    c = _potenza_num(d.get("potenzaC"))
     return {"L": L, "god": god, "affine": affine, "sugg": sugg, "a": _potenza_num(d.get("potenzaA")),
-            "b": _potenza_num(d.get("potenzaB")), "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
+            "b": _potenza_num(d.get("potenzaB")), "c": R.POTENZA_C if c is None else c, "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
 
 
 def _vows(d: dict, ctx: dict) -> list[str]:
@@ -905,6 +907,13 @@ def _vows(d: dict, ctx: dict) -> list[str]:
 
 
 FEDE_ANTEPRIMA = (0, 100, 500, 1000)  # D16: l'anteprima della potenza per alcuni valori di Fede
+GRADI_ANTEPRIMA = (1, 5, 10)  # D67: e per alcuni gradi
+
+
+def griglia_potenza(a: Any, b: Any, c: Any) -> list[dict]:
+    """L'anteprima della potenza per grado e per Fede (D67): [{grado, valori: [{fede, valore}]}]."""
+    return [{"grado": g, "valori": [{"fede": f, "valore": R.potenza_miracolo(a, b, f, c=c, grado=g)} for f in FEDE_ANTEPRIMA]}
+            for g in GRADI_ANTEPRIMA]
 
 
 def _miracle_state(d: dict, ctx: dict) -> dict:
@@ -915,9 +924,11 @@ def _miracle_state(d: dict, ctx: dict) -> dict:
     fede = R.char_fede(c["stats"]) if c else 0
     definita = V["a"] is not None and V["b"] is not None
     return {"V": V, "char": c, "fede": fede, "issues": [],
-            "power": {"a": V["a"], "b": V["b"], "definita": definita,
+            "power": {"a": V["a"], "b": V["b"], "c": V["c"], "definita": definita,
                       "anteprima": [{"fede": f, "valore": R.potenza_miracolo(V["a"], V["b"], f)} for f in FEDE_ANTEPRIMA]
                       if definita else [],
+                      # D67: anche per grado (il miracolo nasce al grado I, dove vale `anteprima`)
+                      "per_grado": griglia_potenza(V["a"], V["b"], V["c"]) if definita else [],
                       "valore": R.potenza_miracolo(V["a"], V["b"], fede) if definita and c else None}}
 
 
@@ -937,6 +948,8 @@ def miracle_check(d: dict, ctx: dict) -> list[str]:
           if any(_potenza_num(d.get(k)) is None for k in indicati) or len(indicati) == 1
           else "La meccanica usa la potenza del miracolo: indica a e b. Non hanno un valore predefinito."
           if usa and not indicati
+          else "Quanto il grado moltiplica la potenza (c): un numero da 0 in su (0 = il grado non conta), oppure vuoto (vale 1)."
+          if d.get("potenzaC") not in (None, "") and (_potenza_num(d.get("potenzaC")) is None or _potenza_num(d.get("potenzaC")) < 0)
           else "Il costo Mana deve essere un intero ≥ 0 (0 = nessun costo)." if as_int(V["cost"], 0, 10 ** 7) is None
           else "La ricarica deve essere un intero ≥ 0." if as_int(V["cd"], 0, 999) is None else "")
     s3 = ("Indica almeno una condizione, un voto o un tabù del dio." if not _vows(d, ctx)
@@ -965,6 +978,7 @@ def miracle_build(d: dict, ctx: dict) -> dict:
         "name": txt(d.get("name")),
         "type": "Miracolo", "dio_id": V["god"]["id"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
         "level": V["L"], "potenza_a": V["a"], "potenza_b": V["b"],
+        "potenza_c": V["c"] if V["a"] is not None or V["b"] is not None else None,
         "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
         "assignedTo": A["char"]["id"] if assign else None, "forced": False,
         "mech": mech,

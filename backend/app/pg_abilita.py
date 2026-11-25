@@ -6,6 +6,11 @@ D1, D2, D10, D11, D20, D32, D59).
 - **L'istanza** (`pg_abilita`) dice «questo personaggio conosce quella definizione del catalogo» e porta solo i dati
   suoi: grado, percentuale, cicli chiusi, usi. Indica la definizione per id e non ne copia né il nome né la meccanica
   (D1). Il portatore è un PG o un PNG.
+- **Più istanze della stessa abilità (D62).** Chiuso un ciclo l'istanza resta al grado X, padroneggiata per sempre:
+  il grado di un'istanza non scende mai per effetto di un ciclo. Per aprire un ciclo nuovo il personaggio torna ai
+  fondamentali (`riapprendi`): nasce un'altra istanza della stessa definizione, al grado I, accanto a quella di prima
+  (stessa madre, se è un ramo). Ogni istanza ha il suo storico, il suo ramo e la sua passiva. **Il grado dell'abilità**
+  (`grado_abilita`) è la somma dei gradi delle istanze a X; se nessuna è a X, il più alto. Vale per ogni tipo.
 - **L'albero** (D2): l'istanza di un ramo («Spada: Iaido») sta sotto quella della skill da cui la sua definizione
   deriva (`abilita.deriva_da_id`, D20). Vale sempre: `parent_id` è vuoto se e solo se la definizione non deriva da
   nulla, e la definizione di un ramo deriva dalla definizione della sua madre. Lo garantisce `dai`, che il padre lo
@@ -20,12 +25,14 @@ D1, D2, D10, D11, D20, D32, D59).
 Invarianti verificati qui, ciascuno con un test (tests/test_passo7b.py):
 - una skill non ha varianti (D1);
 - una specializzazione nasce solo alla chiusura di un ciclo: grado ≥ X della definizione, X = 10 se non indicato
-  (D2, D11). Nascendo chiude il ciclo: i cicli chiusi crescono di uno e l'abilità riparte dal grado I, come oggi;
+  (D2, D11). Nascendo chiude il ciclo: i cicli chiusi crescono di uno e **l'istanza resta al grado X** (D62). Un'istanza
+  chiude un ciclo solo: la passiva successiva nasce su un'istanza nuova;
 - la variante di un miracolo la concede solo un Master (D1: è il dio a donarla).
 
-**Le tre letture del grado (D10, SCHEMA §4.7b; passo 7c)** sono tre funzioni separate, senza scorciatoie:
-`grado_complessivo(radice)`, `grado_nodo(istanza)`, `padroneggiato(istanza)`. Nessuna concede o vieta qualcosa da
-sola: le usano le regole solo dove D10 lo dice (la padronanza per combinare nodi e per chiudere un ciclo).
+**Le letture del grado (D10, D62, SCHEMA §4.7b)** sono funzioni separate, senza scorciatoie:
+`grado_nodo(istanza)` (il grado di quella sola istanza), `grado_abilita(istanza)` (il grado dell'abilità, con tutte
+le sue istanze: D62), `grado_complessivo(radice)` (l'abilità di base più i rami), `padroneggiato(istanza)`. Nessuna
+concede o vieta qualcosa da sola: le usano le regole solo dove D10 lo dice (la padronanza per combinare nodi).
 
 Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e dal passo 7d gli
 esecutori delle richieste `evoluzione`, `variante`, `specializzazione` e `miracolo` (stesse funzioni, con `ticket_id`).
@@ -96,10 +103,25 @@ def portatore_di(db: Session, r: PgAbilita) -> Portatore | None:
     return db.get(Character, r.pg_id) if r.pg_id is not None else db.get(Npc, r.npc_id)
 
 
-def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
-    """L'istanza con cui il portatore conosce quella definizione; None se non la conosce."""
+def istanze_di(db: Session, p: Portatore, abilita_id: int) -> list[PgAbilita]:
+    """Tutte le istanze con cui il portatore conosce quella definizione, dalla più vecchia (D62: possono essere più
+    d'una)."""
     col = getattr(PgAbilita, COLONNA[type(p)])
-    return db.scalar(select(PgAbilita).where(col == p.id, PgAbilita.abilita_id == abilita_id))
+    return list(db.scalars(select(PgAbilita).where(col == p.id, PgAbilita.abilita_id == abilita_id).order_by(PgAbilita.id)))
+
+
+def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
+    """Il portatore conosce quella definizione? La sua istanza più vecchia; None se non la conosce. Chi deve agire su
+    un'istanza precisa la indica per id: questa serve a sapere **se** la conosce."""
+    return next(iter(istanze_di(db, p, abilita_id)), None)
+
+
+def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
+    """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
+    vincolata a una fonte (D80) e una del personaggio possono stare insieme: contano allo stesso modo, finché la
+    concessione vale (scelta tecnica 1143)."""
+    col, chi = (PgAbilita.pg_id, r.pg_id) if r.pg_id is not None else (PgAbilita.npc_id, r.npc_id)
+    return list(db.scalars(select(PgAbilita).where(col == chi, PgAbilita.abilita_id == r.abilita_id).order_by(PgAbilita.id)))
 
 
 def di_tratto(db: Session, p: Portatore) -> list[PgAbilita]:
@@ -260,16 +282,21 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       e la perde con lei; D80) e concessa_da ({concessione_id, fonte_id, fonte, fonte_tipo, vincolata}: la fonte da
       cui viene, calcolata adesso; c'è anche per un'abilità sua che una fonte che detiene gli ha consegnato),
       nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
-      una sfera), deriva_da_id — tutti letti dalla definizione, mai salvati sull'istanza;
-      x (il grado che chiude il ciclo), grado, pct, cicli_chiusi, usi, acquisita_at;
-      padroneggiata (D10: il nodo è al grado X), radice_id (la radice del suo albero), complessivo (solo sulle radici:
-      il grado complessivo dell'albero, D10), sfere_ids e dio_id (le sfere e il dio della definizione, per id),
-      livello_lancio, efficacia (dalla definizione);
-      potenza (solo i miracoli con i due numeri definiti: {a, b, fede, valore, modificatori?} — la potenza
-      `a + b × Fede` con la Fede **di questo portatore**, letta dal flag `fede`, e i modificatori che ha sulla potenza
-      di quel miracolo (specializzazioni, status…: la funzione unica, D27); `modificatori` li spiega, e senza
-      `nascosti` non dice il nome di uno status nascosto al giocatore);
-      puo_evolvere (solo le skill: ha un ciclo chiuso, o lo sta chiudendo, senza ancora il suo ramo; D2);
+      una sfera), deriva_da_id, deriva_catena (lei e le skill da cui deriva, per id: D64) — tutti letti dalla
+      definizione, mai salvati sull'istanza;
+      x (il grado che chiude il ciclo), grado (di questa istanza), pct, cicli_chiusi, usi, acquisita_at;
+      istanze (quante istanze di questa abilità ha il portatore, D62), istanza_n (quale è questa, da 1: la più
+      vecchia), grado_abilita (D62: la somma dei gradi delle istanze a X, altrimenti il più alto), a_x (questa
+      istanza è al grado X), ciclo_chiuso (questa istanza ha già chiuso il suo ciclo: ha la sua passiva);
+      padroneggiata (D10, D62: l'abilità ha almeno un'istanza al grado X), radice_id (la radice del suo albero),
+      complessivo (solo sulle radici: il grado complessivo, D10 e D62: il grado dell'abilità di base più quello di
+      ogni ramo), sfere_ids e dio_id (le sfere e il dio della definizione, per id), livello_lancio, efficacia (dalla
+      definizione);
+      potenza (solo i miracoli con i numeri definiti: {a, b, c, fede, grado, valore, modificatori?} — la potenza
+      `(1 + c × (grado − 1)) × (a + b × Fede)` (D67) con la Fede **di questo portatore**, letta dal flag `fede`, il
+      grado dell'abilità (D62) e i modificatori che ha sulla potenza di quel miracolo (specializzazioni, status…: la
+      funzione unica, D27); `modificatori` li spiega, e senza `nascosti` non dice il nome di uno status nascosto);
+      puo_evolvere (solo le skill: questa istanza ha chiuso il ciclo, o lo sta chiudendo, senza ancora il suo ramo);
       mech (base più varianti, com'è salvata: riferimenti), mech_nomi (con i nomi, da mostrare), mech_testo,
       mech_base (c'è una meccanica nella definizione?),
       varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
@@ -299,6 +326,20 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
         lista.sort(key=lambda r: (catalogo.norm(defs[r.abilita_id]["nome"]), r.id))
     out: list[dict] = []
     per_id = {r.id: r for r in righe}
+    stessa: dict[int, list[PgAbilita]] = {}  # D62: le istanze di ogni abilità, dalla più vecchia
+    for r in righe:
+        stessa.setdefault(r.abilita_id, []).append(r)
+    x_def = {i: d["x_ciclo"] or AB.X_PREDEFINITO for i, d in defs.items()}
+    grado_ab = {i: _grado_gruppo(rs, x_def[i]) for i, rs in stessa.items()}
+
+    def complessivo(r: PgAbilita) -> int:
+        nodi, coda = {}, list(stessa[r.abilita_id])
+        while coda:
+            n = coda.pop()
+            if n.id not in nodi:
+                nodi[n.id] = n
+                coda.extend(figli.get(n.id, []))
+        return sum(grado_ab[i] for i in {n.abilita_id for n in nodi.values()})
 
     def radice(r: PgAbilita) -> PgAbilita:
         while r.parent_id in per_id:
@@ -311,24 +352,28 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
             sue = parts.get(r.id, [])
             mech = effettiva(d["mech"], [x.mech for x in sue if x.tipo == "variante"], d["tipo"])
             pot = None
+            x = x_def[r.abilita_id]
             if d["tipo"] == "miracolo":  # anche ciò che una variante aggiunge fa danno del dominio del dio (D41)
                 mech = AB.mech_di_miracolo(mech, d["dominio_id"])
-                pot = AB.potenza(d, fede, calcolo.per_potenza(mods, r.abilita_id, r.id), master=nascosti)
+                pot = AB.potenza(d, fede, _mods_potenza(mods, r.abilita_id, [g.id for g in stessa[r.abilita_id]]),
+                                 grado=grado_ab[r.abilita_id], master=nascosti)
             out.append({
                 "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
                 "concessione_id": r.concessione_id, "concessa_da": fonti.get(r.id),
                 "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
                 "categoria_id": d["categoria_id"], "categoria": d["categoria"],
                 "sfere": [s["codice"] for s in d["sfere"]], "dio": d["dio"], "sfera": d["sfera"],
-                "deriva_da_id": d["deriva_da_id"],
-                "x": d["x_ciclo"] or AB.X_PREDEFINITO, "grado": r.grado, "pct": _pulito(r.pct),
+                "deriva_da_id": d["deriva_da_id"], "deriva_catena": list(d["deriva_catena"]),
+                "x": x, "grado": r.grado, "pct": _pulito(r.pct),
                 "cicli_chiusi": r.cicli_chiusi, "usi": r.usi, "acquisita_at": r.acquisita_at,
-                "padroneggiata": padroneggiato(db, r), "radice_id": radice(r).id,
-                "complessivo": grado_complessivo(db, r) if profondita == 0 else None,
+                "istanze": len(stessa[r.abilita_id]), "istanza_n": stessa[r.abilita_id].index(r) + 1,
+                "grado_abilita": grado_ab[r.abilita_id], "a_x": r.grado >= x, "ciclo_chiuso": _ciclo_chiuso(r, x),
+                "padroneggiata": any(g.grado >= x for g in stessa[r.abilita_id]), "radice_id": radice(r).id,
+                "complessivo": complessivo(r) if profondita == 0 else None,
                 "sfere_ids": [s["id"] for s in d["sfere"]], "dio_id": d["dio_id"], "livello_lancio": d["livello_lancio"],
                 "efficacia": d["efficacia"],
                 **({"potenza": pot} if pot else {}),
-                **({"puo_evolvere": rami_liberi(r, d["x_ciclo"] or AB.X_PREDEFINITO, len(figli.get(r.id, []))) > 0}
+                **({"puo_evolvere": rami_liberi(r, x, len(figli.get(r.id, []))) > 0}
                    if d["tipo"] == "skill" else {}),
                 "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech), "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
@@ -348,35 +393,66 @@ def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:
     return rules.char_fede(rules.con_modificatori({"stats": statistiche.del_portatore(db, p)}, mods)["stats"])
 
 
+def _mods_potenza(mods: Iterable[Mapping] | None, abilita_id: int, istanze: Iterable[int]) -> list[dict]:
+    """I modificatori sulla potenza di un miracolo che il portatore conosce con quelle istanze (D62): quelli generali
+    e quelli delle specializzazioni di **ognuna** delle sue istanze (la passiva di un'istanza chiusa resta a chi
+    riapprende il miracolo)."""
+    out, visti = [], set()
+    for iid in istanze:
+        for m in calcolo.per_potenza(mods, abilita_id, iid):
+            if id(m) not in visti:
+                visti.add(id(m))
+                out.append(m)
+    return out
+
+
 def potenza_di(db: Session, r: PgAbilita) -> dict | None:
-    """La potenza del miracolo di quell'istanza, con la Fede di chi lo conosce e i suoi modificatori sulla potenza:
-    {a, b, fede, valore, modificatori?}. None se non è un miracolo o se la definizione non ha i due numeri."""
+    """La potenza del miracolo di quell'istanza, con la Fede di chi lo conosce, il grado dell'abilità (D62, D67) e i
+    suoi modificatori sulla potenza: {a, b, c, fede, grado, valore, modificatori?}. None se non è un miracolo o se
+    la definizione non ha i numeri."""
     a = AB.per_id(db, r.abilita_id)
     if a is None or a.sottotipo != "miracolo":
         return None
     p = portatore_di(db, r)
     mods = MOD.del_portatore(db, p)
-    return AB.potenza(a, fede_di(db, p, mods), calcolo.per_potenza(mods, r.abilita_id, r.id))
+    return AB.potenza(a, fede_di(db, p, mods), _mods_potenza(mods, r.abilita_id, [g.id for g in gruppo(db, r)]),
+                      grado=grado_abilita(db, r))
 
 
 def potenza_per_motore(db: Session, p: Portatore, conosciute: list[dict]) -> dict[int, dict]:
-    """{id dell'istanza: {a, b, fede, mods}} per i miracoli fra le abilità `conosciute` (l'uscita di `di`): ciò che il
-    motore di combattimento riceve in `ab["potenza"]`. La Fede è già quella modificata; `mods` sono i modificatori
+    """{id dell'istanza: {a, b, c, fede, mods}} per i miracoli fra le abilità `conosciute` (l'uscita di `di`): ciò
+    che il motore di combattimento riceve in `ab["potenza"]`. Il grado non è qui: è quello con cui il miracolo viene
+    usato, e il motore lo legge dall'abilità (D67). La Fede è già quella modificata; `mods` sono i modificatori
     sulla potenza **che lo scontro non ricalcola da solo** (specializzazioni, tratti): quelli degli status li legge il
     motore dallo stato, dal vivo, e li passa insieme a questi alla funzione unica (engine.potenza_effetto)."""
     miracoli = [x for x in conosciute if x.get("potenza")]
     if not miracoli:
         return {}
     fissi = calcolo.senza_vivi(MOD.del_portatore(db, p))
-    return {x["id"]: {"a": x["potenza"]["a"], "b": x["potenza"]["b"], "fede": x["potenza"]["fede"],
-                      "mods": calcolo.per_potenza(fissi, x["abilita_id"], x["id"])} for x in miracoli}
+    stesse: dict[int, list[int]] = {}
+    for x in conosciute:
+        stesse.setdefault(x["abilita_id"], []).append(x["id"])
+    return {x["id"]: {"a": x["potenza"]["a"], "b": x["potenza"]["b"], "c": x["potenza"]["c"], "fede": x["potenza"]["fede"],
+                      "mods": _mods_potenza(fissi, x["abilita_id"], stesse[x["abilita_id"]])} for x in miracoli}
+
+
+def _ciclo_chiuso(r: PgAbilita, x: int) -> bool:
+    """L'istanza ha già chiuso il suo ciclo (D62): è al grado X e ha un ciclo chiuso. Da lì non cambia più: la
+    passiva e il ramo successivi nascono su un'istanza nuova (`riapprendi`)."""
+    return r.grado >= x and r.cicli_chiusi > 0
+
+
+def ciclo_chiuso(db: Session, r: PgAbilita) -> bool:
+    """Quell'istanza ha già chiuso il suo ciclo (D62)?"""
+    return _ciclo_chiuso(r, x_di(AB.per_id(db, r.abilita_id)))
 
 
 def rami_liberi(r: PgAbilita, x: int, rami: int) -> int:
-    """Quanti rami la skill può ancora aprire (D2): **uno per ciclo**, alla chiusura. Conta i cicli chiusi, più quello
-    che si sta chiudendo se è al grado X, meno i rami che ha già. Dopo un ramo, per aprirne un altro la skill madre
-    deve ricominciare il ciclo e chiuderlo di nuovo."""
-    return max(0, r.cicli_chiusi + (1 if r.grado >= x else 0) - rami)
+    """Quanti rami l'istanza può ancora aprire (D2, D62): **uno per ciclo**, alla chiusura, e un'istanza chiude un
+    ciclo solo (poi resta a X). Conta il ciclo chiuso, o quello che si sta chiudendo se è al grado X, meno i rami che
+    ha già. Per un altro ramo si torna ai fondamentali: una nuova istanza, che chiuderà il suo ciclo.
+    (Un'istanza di prima di D62 può avere più cicli chiusi: valgono tutti.)"""
+    return max(0, max(r.cicli_chiusi, 1 if r.grado >= x else 0) - rami)
 
 
 def _pulito(v: float) -> float | int:
@@ -388,24 +464,37 @@ def come_passiva(aggiunta: Mapping) -> dict:
     return _passiva(aggiunta)
 
 
-# ---------------------------------------------------------------- le tre letture del grado (D10, SCHEMA §4.7b)
+# ---------------------------------------------------------------- le letture del grado (D10, D62, SCHEMA §4.7b)
 
 def grado_nodo(r: PgAbilita) -> int:
-    """**Il grado di un nodo**: quello dell'istanza, e basta. È il grado usato quando il giocatore sceglie quel nodo
-    come paradigma (D10)."""
+    """**Il grado di un'istanza**: il suo, e basta. Serve dove conta quella sola istanza (chiudere il suo ciclo);
+    il grado con cui un'abilità si usa è `grado_abilita`."""
     return int(r.grado)
 
 
+def _grado_gruppo(righe: Iterable[PgAbilita], x: int) -> int:
+    """D62 su un elenco di istanze della stessa abilità: la somma dei gradi di quelle a X; se nessuna è a X, il più
+    alto. È l'unico punto che lo calcola."""
+    gradi = [int(r.grado) for r in righe]
+    a_x = [g for g in gradi if g >= x]
+    return sum(a_x) if a_x else max(gradi, default=0)
+
+
+def grado_abilita(db: Session, r: PgAbilita) -> int:
+    """**Il grado di un'abilità con più istanze** (D62): si sommano i gradi delle istanze a X; se nessuna è a X vale
+    la più alta. I rami non entrano: sono altre abilità. Vale per ogni tipo (due «Dardo Arcano» a X valgono 20).
+    È il grado con cui l'abilità si usa quando il giocatore sceglie quel nodo come paradigma (D10)."""
+    return _grado_gruppo(gruppo(db, r), x_di(AB.per_id(db, r.abilita_id)))
+
+
 def padroneggiato(db: Session, r: PgAbilita) -> bool:
-    """**La padronanza** (D10): il nodo è al grado X della sua definizione (X = 10 se la definizione non ne indica
-    uno, D11). È l'unica condizione usata dalle regole: combinare nodi, chiudere un ciclo.
-    Letterale: conta il grado di adesso. Poiché la specializzazione chiude il ciclo e riporta il nodo al grado I
-    (scelta tecnica 218), un nodo smette di essere padroneggiato nel momento in cui il ciclo si chiude. Se questo sia
-    voluto è una domanda aperta (DOMANDE_IN_SOSPESO, «Passo 7b» n. 1): **la risposta si applica qui e solo qui**
-    (per esempio «oppure ha chiuso almeno un ciclo»: `or r.cicli_chiusi > 0`). Nessun altro punto del programma
-    decide la padronanza. «Arrivare a X chiude un ciclo» (D2) resta un confronto a parte, in `specializza`: è il
-    grado raggiunto adesso, e non deve cambiare se cambia che cosa vuol dire padroneggiare."""
-    return grado_nodo(r) >= x_di(AB.per_id(db, r.abilita_id))
+    """**La padronanza** (D10, D62): l'abilità ha almeno un'istanza al grado X della sua definizione (X = 10 se la
+    definizione non ne indica uno, D11). Chiuso un ciclo l'istanza resta a X, quindi chi ha padroneggiato un'abilità
+    la padroneggia per sempre, anche mentre la riapprende con un'istanza nuova. È l'unica condizione usata dalle
+    regole per combinare nodi. Nessun altro punto del programma decide la padronanza. «Arrivare a X chiude un
+    ciclo» (D2) è un confronto a parte, in `specializza`: lì conta il grado di quella sola istanza."""
+    x = x_di(AB.per_id(db, r.abilita_id))
+    return any(g.grado >= x for g in gruppo(db, r))
 
 
 def albero_di(db: Session, radice: PgAbilita) -> list[PgAbilita]:
@@ -431,10 +520,18 @@ def radice_di(db: Session, r: PgAbilita) -> PgAbilita:
 
 
 def grado_complessivo(db: Session, radice: PgAbilita) -> int:
-    """**Il grado complessivo** (ampiezza, D10): la somma del grado della radice e dei gradi di tutti i suoi rami, a
-    qualsiasi profondità. Può superare X senza limite; misura quanto si è studiata la disciplina. Non è mai un
-    criterio di accesso a qualcosa: si mostra e basta."""
-    return sum(grado_nodo(n) for n in albero_di(db, radice))
+    """**Il grado complessivo** (ampiezza, D10 e D62): il grado dell'abilità di base (`grado_abilita`: tutte le sue
+    istanze) più il grado di ogni suo ramo, a qualsiasi profondità, ognuno contato come abilità (con le sue istanze).
+    Può superare X senza limite; misura quanto si è studiata la disciplina. Non è mai un criterio di accesso a
+    qualcosa: si mostra e basta."""
+    nodi: dict[int, PgAbilita] = {}
+    for g in gruppo(db, radice):
+        for n in albero_di(db, g):
+            nodi[n.id] = n
+    per_def: dict[int, PgAbilita] = {}
+    for n in nodi.values():
+        per_def.setdefault(n.abilita_id, n)
+    return sum(grado_abilita(db, n) for n in per_def.values())
 
 
 def segna_uso(db: Session, r: PgAbilita, quante: int = 1) -> None:
@@ -459,11 +556,13 @@ def _pct(pct) -> float:
 
 
 def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: float = 0,
-        concessione_id: int | None = None) -> PgAbilita:
-    """**Dà** al portatore un'abilità del catalogo: nasce la sua istanza, al grado I se non indicato.
+        concessione_id: int | None = None, madre_id: int | None = None) -> PgAbilita:
+    """**Dà** al portatore un'abilità del catalogo che non conosce: nasce la sua istanza, al grado I se non indicato.
+    (Un'altra istanza di un'abilità che conosce già nasce con `riapprendi`, D62.)
     Se la definizione è un ramo (deriva da un'altra skill, D20) l'istanza nasce **sotto quella della skill madre**:
-    è così che si apre un ramo dell'albero del personaggio (D2). Il padre non lo indica chi chiama: lo decide la
-    derivazione del catalogo, e il personaggio deve già conoscere la madre.
+    è così che si apre un ramo dell'albero del personaggio (D2). Il personaggio deve già conoscere la madre; se ne
+    ha più istanze (D62) il ramo nasce sotto quella indicata da `madre_id` (l'istanza che chiude il ciclo: lo sa
+    l'evoluzione), altrimenti sotto la più vecchia che ha ancora un ramo da aprire, o in mancanza sotto l'ultima.
     Non controlla chi chiama (lo fanno le rotte) né il grado della madre: quando aprire un ramo lo decide il Master;
     `avvisi` dice se di norma non sarebbe ancora il momento.
     `concessione_id` (solo app/concessioni.py): l'istanza nasce come **tratto** di una fonte che il portatore possiede
@@ -476,15 +575,44 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
         raise IstanzaNonValida(f"{p.name} conosce già «{nome}».")
     madre = None
     if a.deriva_da_id is not None:
-        madre = conosce(db, p, a.deriva_da_id)
-        if madre is None:
+        madri = istanze_di(db, p, a.deriva_da_id)
+        if not madri:
             origine = AB.per_id(db, a.deriva_da_id).voce.nome
             raise IstanzaNonValida(f"«{nome}» è un ramo di «{origine}»: {p.name} deve prima conoscere «{origine}».")
+        if madre_id is not None:
+            madre = next((m for m in madri if m.id == madre_id), None)
+            if madre is None:
+                raise IstanzaNonValida(f"L'istanza indicata non è la skill da cui «{nome}» deriva.")
+        else:
+            x_madre = x_di(AB.per_id(db, a.deriva_da_id))
+            madre = next((m for m in madri if rami_liberi(m, x_madre, len(_figli(db, m))) > 0), madri[-1])
+    elif madre_id is not None:
+        raise IstanzaNonValida(f"«{nome}» non è un ramo: non nasce sotto un'altra skill.")
     r = PgAbilita(**chiave_di(p), abilita_id=a.voce_id, parent_id=madre.id if madre is not None else None,
                   grado=_grado(grado, x_di(a)), pct=_pct(pct), acquisita_at=_ora(), concessione_id=concessione_id)
     db.add(r)
     db.flush()
     return r
+
+
+def riapprendi(db: Session, r: PgAbilita) -> PgAbilita:
+    """**Tornare ai fondamentali** (D62): nasce una **nuova istanza** della stessa abilità, al grado I e allo 0%,
+    accanto a `r` (stesso portatore, stessa madre se è un ramo). L'istanza di prima resta com'è, con ciò che ha
+    prodotto. La nuova non ha una destinazione decisa in anticipo: ramo e passiva nasceranno alla sua chiusura, dal
+    suo solo storico d'uso. Nessun limite e nessuna penalità: non serve che `r` sia a X.
+    Solo un'istanza propria si riapprende: una **vincolata** a una fonte (`concessione_id`, D80) non è un ciclo del
+    personaggio. Un'abilità ricevuta in modo non vincolato è sua, e si riapprende come ogni altra."""
+    a = AB.per_id(db, r.abilita_id)
+    if r.concessione_id is not None:
+        raise IstanzaNonValida(f"«{a.voce.nome}» è concessa da una fonte, vincolata: non è un ciclo del personaggio, non si "
+                               "riapprende.")
+    if a.sottotipo not in CON_SPECIALIZZAZIONI:
+        raise IstanzaNonValida("Solo incantesimi, miracoli e skill hanno cicli: solo quelli si riapprendono.")
+    nuova = PgAbilita(pg_id=r.pg_id, npc_id=r.npc_id, abilita_id=r.abilita_id, parent_id=r.parent_id, grado=1, pct=0.0,
+                      acquisita_at=_ora())
+    db.add(nuova)
+    db.flush()
+    return nuova
 
 
 def avvisi(db: Session, r: PgAbilita) -> list[str]:
@@ -605,8 +733,9 @@ def specializza(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, cont
                 ticket_id: int | None = None, modificatori: Any = None) -> Particolarita:
     """Nuova **specializzazione**: il bonus sempre attivo che nasce quando un ciclo si chiude (D2, D32). Vale solo con
     l'istanza al grado X della sua definizione o oltre (X = 10 se non indicato, D11). **Nascendo chiude il ciclo**: i
-    cicli chiusi crescono di uno e l'abilità riparte dal grado I allo 0%, come fa oggi «Definisci evoluzione».
-    Registra il grado a cui è nata e il ciclo che ha chiuso: una per ciclo.
+    cicli chiusi crescono di uno e **l'istanza resta al grado X**, padroneggiata per sempre (D62: il grado di
+    un'istanza non scende mai per effetto di un ciclo). Un'istanza chiude un ciclo solo: per la passiva successiva
+    si torna ai fondamentali (`riapprendi`). Registra il grado a cui è nata e il ciclo che ha chiuso.
     Ha due parti, entrambe additive (D33): `mech` per ciò che succede in combattimento e `modificatori` per ciò che
     cambia a statistiche, derivate, massimi delle risorse e potenza (le righe le scrive app/modificatori.py). Ne
     basta una: con i soli modificatori la meccanica resta vuota."""
@@ -620,6 +749,9 @@ def specializza(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, cont
                                f"{r.grado}, il ciclo si chiude al grado {x}.")
     if r.cicli_chiusi >= CICLI_MAX:
         raise IstanzaNonValida(f"«{a.voce.nome}» ha già chiuso {CICLI_MAX} cicli.")
+    if _ciclo_chiuso(r, x):
+        raise IstanzaNonValida(f"Questa istanza di «{a.voce.nome}» ha già chiuso il suo ciclo e ha la sua passiva: resta "
+                               f"al grado {x}. Per un nuovo ciclo il personaggio torna ai fondamentali (una nuova istanza).")
     part = Particolarita(istanza_id=r.id, tipo="specializzazione",
                          mech=aggiunta_valida(db, a, mech if mech is not None else {}, "specializzazione",
                                               anche_vuota=bool(modificatori)),
@@ -628,8 +760,7 @@ def specializza(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, cont
     db.add(part)
     db.flush()
     _modificatori(db, part, modificatori)
-    r.cicli_chiusi += 1
-    r.grado, r.pct = 1, 0.0
+    r.cicli_chiusi += 1  # D62: il grado non torna a I e la percentuale non si azzera
     db.flush()
     return part
 

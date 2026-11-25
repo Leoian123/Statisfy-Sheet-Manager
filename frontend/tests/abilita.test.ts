@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AbilitaDef, Catalogo } from "../src/api/abilita.ts";
 import {
-  FILTRO_VUOTO, anteprimaPotenza, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
+  FILTRO_VUOTO, anteprimaPotenza, anteprimaPotenzaGradi, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
   possibiliMadri, potenza, problema, sotto,
 } from "../src/lib/abilita.ts";
 
@@ -63,7 +63,10 @@ test("la potenza di un miracolo è a + b × Fede: senza Fede vale a, nessun tett
 test("il modulo manda al server solo i campi che hanno senso per il tipo", () => {
   const m = moduloDi(CURA);
   assert.equal(m.potenza_b, "0,1");
-  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], efficacia: null, dio_id: 7, potenza_a: 50, potenza_b: 0.1 });
+  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], efficacia: null, dio_id: 7, potenza_a: 50, potenza_b: 0.1, potenza_c: 1 });  // c vuoto con la potenza definita: ciò che l'editor propone (D67)
+  assert.equal(corpo({ ...m, potenza_c: "0" }).potenza_c, 0);
+  assert.equal(corpo({ ...m, potenza_a: "", potenza_b: "" }).potenza_c, null);
+  assert.match(problema({ ...m, potenza_c: "-1" }), /da 0 in su/);
   assert.equal("livello_lancio" in corpo(m), false);  // il livello di lancio è solo degli incantesimi
   assert.deepEqual(corpo(moduloDi(DARDO)).sfere, [31]);
   assert.equal(corpo({ ...moduloDi(DARDO), livello_lancio: "5", efficacia: "3" }).livello_lancio, 5);
@@ -92,4 +95,18 @@ test("una skill non può derivare da se stessa né da un suo ramo", () => {
   assert.deepEqual(possibiliMadri(CAT, 1).map((a) => a.nome), ["Spatium"]);
   assert.deepEqual(possibiliMadri(CAT, 2).map((a) => a.nome), ["Spada", "Spatium"]);
   assert.deepEqual(possibiliMadri(CAT, null).map((a) => a.nome), ["Spada", "Spada: Iaido", "Spatium"]);
+});
+
+test("D67: il grado moltiplica la potenza, (1 + c × (grado − 1)) × (a + b × Fede)", () => {
+  assert.equal(potenza(50, 0.1, 0, 1, 1), 50);          // grado I e Fede 0 → a
+  assert.equal(potenza(50, 0.1, 1000, 1, 10), 1500);    // grado X, Fede 1.000, a = 50, b = 0,1, c = 1
+  assert.equal(potenza(50, 0.1, 1000, 0, 10), 150);     // c = 0: il grado non conta
+  assert.equal(potenza(50, 0.1, 1000, null, 10), 1500); // c vuoto: 1, ciò che l'editor propone
+  assert.deepEqual(anteprimaPotenzaGradi(null, null, 1), []);
+  assert.deepEqual(anteprimaPotenzaGradi(50, 0.1, 1), [
+    "Grado 1: Fede 0 → 50 · Fede 100 → 60 · Fede 500 → 100 · Fede 1000 → 150",
+    "Grado 5: Fede 0 → 250 · Fede 100 → 300 · Fede 500 → 500 · Fede 1000 → 750",
+    "Grado 10: Fede 0 → 500 · Fede 100 → 600 · Fede 500 → 1000 · Fede 1000 → 1500",
+  ]);
+  assert.match(dettaglio(CURA), /Grado 10: Fede 0 → 500/);
 });

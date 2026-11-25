@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { combinabile, gradoDi, nodiDi, nodiPredefiniti, paradigmaDaMostrare, paradigmaTesto, toccaNodo } from "../src/lib/paradigma.ts";
+import { combinabile, gradoDi, nodiDi, nodiPredefiniti, nomeNodo, paradigmaDaMostrare, paradigmaTesto, toccaNodo } from "../src/lib/paradigma.ts";
 
 type Alberi = Parameters<typeof toccaNodo>[0];
 const nodo = (id: number, nome: string, grado: number, parent_id: number | null = null, x = 10) =>
@@ -57,4 +57,18 @@ test("quando c'è qualcosa da mostrare", () => {
   assert.equal(paradigmaDaMostrare([{ ...spada[0], nodi: [spada[0].nodi[0]] }]), false);
   assert.equal(paradigmaDaMostrare(undefined), false);
   assert.deepEqual(paradigmaTesto(spada, [1, 2]), ["Spada + Spada: Iaido (grado 20)"]);
+});
+
+test("D62: due istanze della stessa abilità non sono una combinazione, e il loro grado si conta una volta", () => {
+  // Spada con due istanze (X e V): all'uso vale X, su qualunque delle due. Il server manda già quel grado su entrambe.
+  const ist = (id: number, n: number, gradoIstanza: number) =>
+    ({ id, abilita_id: 100, nome: "Spada", parent_id: null, profondita: 0, grado: 10, grado_istanza: gradoIstanza, istanze: 2,
+       istanza_n: n, x: 10, padroneggiato: true });
+  const due: Alberi = [{ sfera_id: null, sfera: null, radice_id: 1, predefinito: [2], complessivo: 10, nodi: [ist(1, 1, 10), ist(2, 2, 5)] }];
+  assert.equal(gradoDi(due[0], []), 10);
+  assert.equal(gradoDi(due[0], [1, 2]), 10);
+  assert.equal(combinabile(due[0], [2], due[0].nodi[0]), true);
+  assert.deepEqual(due[0].nodi.map(nomeNodo), ["Spada (1ª)", "Spada (2ª)"]);
+  assert.deepEqual(paradigmaTesto(due, [1, 2]), ["Spada (grado 10)"]);
+  assert.equal(nomeNodo(spada[0].nodi[0]), "Spada");
 });

@@ -8,11 +8,14 @@ import { errorText, request } from "../../api/client";
 import type { CombatAbility, ParadigmCheck } from "../../api/scontri";
 import { ParadigmPicker } from "./ParadigmPicker";
 import type { Character } from "../../api/types";
+import { durataCirca } from "../../lib/format";
 import "../../styles/use-ability.css";
 
 type TargetKind = "nessuno" | "pg" | "creatura" | "voce";
 interface Target { tipo: TargetKind; id?: number; index?: number; nome?: string; difesa?: number; resistenza?: number }
-interface Ability extends CombatAbility { ricarica: number }
+/** `ricarica` = turni che mancano; `ricarica_secondi` = tempo di gioco che manca a una ricarica lunga (D73). */
+interface Ability extends CombatAbility { ricarica: number; ricarica_secondi?: number }
+const inRicarica = (a: Ability) => (a.ricarica_secondi ? durataCirca(a.ricarica_secondi) : a.ricarica ? `${a.ricarica} ${a.ricarica === 1 ? "turno" : "turni"}` : "");
 interface Options {
   abilita: Ability[];
   bersagli: { pg: { id: number; nome: string }[]; creature: { encounter_id: number; index: number; nome: string; count: number; hp: number; max: number }[] };
@@ -124,10 +127,10 @@ export function UseAbility({ c, busy, apply }: {
             <div key={g.k} className="ua-g">
               <span className="label">{KIND_LABEL[g.k]}</span>
               {g.list.map((a) => (
-                <button key={a.id} type="button" className={`ua-it${a.ricarica ? " off" : ""}`} onClick={() => pick(a)}
-                  title={[a.descrizione, a.ricarica ? `In ricarica: ${a.ricarica} turni` : ""].filter(Boolean).join("\n")}>
+                <button key={a.id} type="button" className={`ua-it${inRicarica(a) ? " off" : ""}`} onClick={() => pick(a)}
+                  title={[a.descrizione, inRicarica(a) ? `In ricarica: ${inRicarica(a)}` : ""].filter(Boolean).join("\n")}>
                   <span>{a.nome}</span>
-                  <small className="muted">{a.ricarica ? `⏳ ${a.ricarica}` : costText(a)}</small>
+                  <small className="muted">{inRicarica(a) ? `⏳ ${a.ricarica_secondi ? inRicarica(a) : a.ricarica}` : costText(a)}</small>
                 </button>
               ))}
             </div>
@@ -205,8 +208,8 @@ export function UseAbility({ c, busy, apply }: {
           )}
           <div className="ua-act">
             <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setMine((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
-            <button type="button" className="btn primary" disabled={busy || !ready || ab.ricarica > 0 || !!pvErr} onClick={go}>
-              {ab.ricarica > 0 ? `In ricarica (${ab.ricarica})` : mine ? "Applica" : "Tira e applica"}
+            <button type="button" className="btn primary" disabled={busy || !ready || !!inRicarica(ab) || !!pvErr} onClick={go}>
+              {inRicarica(ab) ? `In ricarica (${inRicarica(ab)})` : mine ? "Applica" : "Tira e applica"}
             </button>
           </div>
         </div>

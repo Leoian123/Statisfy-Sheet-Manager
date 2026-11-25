@@ -138,10 +138,11 @@ def test_one_instance_per_bearer_and_definition(client, master):
     assert "conosce già «Spada»" in dai(client, master, spada, atteso=422)["detail"]
     assert "Non è un'abilità del catalogo" in dai(client, master, 999999, atteso=422)["detail"]
     assert dai(client, master, spada, atteso=422, grado=11)["detail"].startswith("Kelvin conosce già")
-    with SessionLocal() as db:  # lo impone anche il database
+    with SessionLocal() as db:
+        # D62: il database non impone più una sola istanza per portatore e abilità. Una seconda nasce con
+        # «torna ai fondamentali» (`riapprendi`, tests/test_d61_d73.py); `dai` resta per ciò che non si conosce ancora
         db.add(PgAbilita(pg_id=1, abilita_id=spada))
-        with pytest.raises(IntegrityError):
-            db.flush()
+        db.flush()
         db.rollback()
         for campi in ({}, {"pg_id": 2, "npc_id": npc_id()}, {"pg_id": 2, "grado": 0}, {"pg_id": 2, "pct": 101},
                       {"pg_id": 2, "cicli_chiusi": -1}, {"pg_id": 2, "abilita_id": 999999}):
@@ -257,11 +258,16 @@ def test_a_second_branch_after_a_closed_cycle_has_no_warning(client, master):
     scherma = nuova(client, master, "skill", "Spada: Scherma", deriva_da_id=spada)
     radice = dai(client, master, spada, grado=10)["id"]
     assert dai(client, master, iaido)["avvisi"] == []          # al grado X: è il momento
-    particolare(client, master, radice, "specializzazioni", BONUS)   # il ciclo si chiude, Spada riparte
+    particolare(client, master, radice, "specializzazioni", BONUS)   # il ciclo si chiude, Spada resta a X (D62)
     assert len(dai(client, master, scherma)["avvisi"]) == 1    # un ciclo chiuso, due rami
-    imposta(client, master, radice, grado=10)
-    with SessionLocal() as db:
-        assert PA.avvisi(db, db.scalar(select(PgAbilita).where(PgAbilita.abilita_id == scherma))) == []
+    # D62: per un altro ramo il personaggio torna ai fondamentali; il ramo nasce sotto la nuova istanza, a ciclo chiuso
+    due_mani = nuova(client, master, "skill", "Spada: Due Mani", deriva_da_id=spada)
+    r = client.post(f"{API}/istanze/{radice}/riapprendi", headers=master)
+    assert r.status_code == 201, r.text
+    seconda = r.json()["id"]
+    imposta(client, master, seconda, grado=10)
+    r = dai(client, master, due_mani)
+    assert r["avvisi"] == [] and nodo(r, r["id"])["parent_id"] == seconda
 
 
 # ---------------------------------------------------------------- particolarità: invarianti
@@ -295,19 +301,28 @@ def test_a_specialization_is_born_only_when_a_cycle_closes(client, master):
         (s,) = a["specializzazioni"]
         assert (s["id"], s["tipo"], s["grado_nascita"], s["ciclo"], s["concessa_da_nome"], s["ticket_id"]) == \
             (r["id"], "specializzazione", x, 1, "Il Narratore", None)
-        assert (a["cicli_chiusi"], a["grado"], a["pct"]) == (1, 1, 0)   # il ciclo è chiuso: riparte dal grado I
+        # D62: il ciclo è chiuso e l'istanza resta al grado X, con la sua percentuale: non torna al grado I
+        assert (a["cicli_chiusi"], a["grado"], a["pct"], a["ciclo_chiuso"]) == (1, x, 40 if iid == lunga else 99, True)
         assert "Precisione" in s["mech_testo"] or "precisione" in s["mech_testo"]
-    # subito dopo non è di nuovo il momento; al prossimo grado X nasce quella del secondo ciclo
-    assert "è al grado 1" in particolare(client, master, corta, "specializzazioni", BONUS, 422)["detail"]
-    imposta(client, master, corta, grado=5)
-    a = nodo(particolare(client, master, corta, "specializzazioni", BONUS), corta)
-    assert [(s["ciclo"], s["grado_nascita"]) for s in a["specializzazioni"]] == [(1, 5), (2, 5)] and a["cicli_chiusi"] == 2
+    # un'istanza chiude un ciclo solo: la passiva successiva nasce su un'istanza nuova (D62)
+    assert "ha già chiuso il suo ciclo" in particolare(client, master, corta, "specializzazioni", BONUS, 422)["detail"]
+    r = client.post(f"{API}/istanze/{corta}/riapprendi", headers=master)
+    assert r.status_code == 201, r.text
+    seconda = r.json()["id"]
+    assert (nodo(r.json(), seconda)["grado"], nodo(r.json(), seconda)["cicli_chiusi"], nodo(r.json(), corta)["grado"]) == (1, 0, 5)
+    assert "è al grado 1" in particolare(client, master, seconda, "specializzazioni", BONUS, 422)["detail"]
+    imposta(client, master, seconda, grado=5)
+    r = particolare(client, master, seconda, "specializzazioni", BONUS)
+    a, b = nodo(r, corta), nodo(r, seconda)
+    assert [(s["ciclo"], s["grado_nascita"]) for s in a["specializzazioni"]] == [(1, 5)] and a["cicli_chiusi"] == 1
+    assert [(s["ciclo"], s["grado_nascita"]) for s in b["specializzazioni"]] == [(1, 5)] and b["cicli_chiusi"] == 1
+    assert (a["grado_abilita"], b["grado_abilita"], a["istanze"], b["istanza_n"]) == (10, 10, 2, 2)  # due istanze a X: 5 + 5
     # i cicli chiusi non scendono sotto l'ultima specializzazione; tolta quella, sì
-    assert "specializzazione del ciclo 2" in imposta(client, master, corta, 422, cicli_chiusi=1)["detail"]
-    r = client.delete(f"{API}/particolarita/{a['specializzazioni'][1]['id']}", headers=master)
-    assert r.status_code == 200 and len(nodo(r.json(), corta)["specializzazioni"]) == 1
-    assert nodo(r.json(), corta)["cicli_chiusi"] == 2  # togliere una particolarità non riapre il ciclo da solo
-    assert nodo(imposta(client, master, corta, cicli_chiusi=1), corta)["cicli_chiusi"] == 1
+    assert "specializzazione del ciclo 1" in imposta(client, master, seconda, 422, cicli_chiusi=0)["detail"]
+    r = client.delete(f"{API}/particolarita/{b['specializzazioni'][0]['id']}", headers=master)
+    assert r.status_code == 200 and nodo(r.json(), seconda)["specializzazioni"] == []
+    assert nodo(r.json(), seconda)["cicli_chiusi"] == 1  # togliere una particolarità non riapre il ciclo da solo
+    assert nodo(imposta(client, master, seconda, cicli_chiusi=0), seconda)["cicli_chiusi"] == 0
     # la specializzazione non entra nella meccanica dell'incantesimo: è una passiva a parte
     a = nodo(conosciute_r(client, master), lunga)
     assert a["mech"] == una(cat(client, master), a["abilita_id"])["mech"] and a["varianti"] == []
@@ -320,7 +335,7 @@ def conosciute_r(client, h) -> dict:
 def test_a_miracle_variant_is_granted_only_by_a_master(client, master, p1):
     """D1: è il dio a donarla. Lo verifica il servizio, chiunque lo chiami (dal passo 7d: gli esecutori delle richieste)."""
     c = cat(client, master)
-    cura = dai(client, master, nuova(client, master, "miracolo", "Cura", dio_id=dio(c, "Luxor"),
+    cura = dai(client, master, nuova(client, master, "miracolo", "Mano che Risana", dio_id=dio(c, "Luxor"),
                                      mech=M(EFF("cura", F("fissa", min=20), lato="alleato"), tipo="miracolo")))["id"]
     dardo = dai(client, master, nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")], mech=DARDO))["id"]
     with SessionLocal() as db:
@@ -541,8 +556,8 @@ def test_revision_on_an_empty_db(tmp_path):
         nomi = set(inspect(c).get_table_names())
         assert TABELLE <= nomi
         unici = {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")}
-        assert unici == {"uq_pg_abilita_pg_id_abilita_id", "uq_pg_abilita_npc_id_abilita_id", "uq_pg_abilita_id_pg_id",
-                         "uq_pg_abilita_id_npc_id"}
+        # D62 (revisione 0022): non c'è più l'unicità su portatore e abilità
+        assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id"}
     assert verifica(eng) == []
     eng.dispose()
     assert abilita.X_PREDEFINITO == 10

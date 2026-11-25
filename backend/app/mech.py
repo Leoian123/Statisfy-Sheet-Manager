@@ -60,13 +60,21 @@ FORMULA_BASES = {
     "fissa": "Valore fisso", "intervallo": "Intervallo min–max", "dadi": "Dadi (es. 2d6+3)",
     "incantesimo": "Incantesimo (15–30 × efficacia × molt. magico)", "arma": "Arma (base × molt. fisico)",
     "pct_hp": "% della vita", "pct_danno": "% del danno inflitto", "pct_eccesso": "% del danno in eccesso",
-    "potenza": "Potenza del miracolo (a + b × Fede)",
+    "potenza": "Potenza del miracolo ((1 + c × (grado − 1)) × (a + b × Fede))",
 }
-# La base `potenza` (D16, D27; SCHEMA §9): l'effetto vale `pct% × (a + b × Fede)`, con `pct` = 100 se non indicato.
-# `a` e `b` stanno sulla definizione del miracolo (catalogo), la Fede è la statistica con il flag `fede` di chi lo
-# invoca. È ammessa solo nei miracoli e non prende moltiplicatori di chi lancia.
+# La base `potenza` (D16, D27, D67; SCHEMA §9): l'effetto vale `pct% × potenza`, con `pct` = 100 se non indicato, e
+# `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`. `a`, `b` e `c` stanno sulla definizione del miracolo (catalogo),
+# la Fede è la statistica con il flag `fede` di chi lo invoca, il grado è quello con cui il miracolo viene usato
+# (D62). È ammessa solo nei miracoli e non prende altri moltiplicatori di chi lancia.
 BASE_POTENZA = "potenza"
-MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia"}
+# **Il grado nella sfera (D63)** è una grandezza a disposizione delle formule, non una regola del motore: chi scrive
+# l'incantesimo la cita come moltiplicatore (`molt: grado_sfera`: «10 × grado nella sfera») o come scala
+# (`scaling.da: grado_sfera`: «+5% per grado nella sfera»), indicando la sfera per riferimento (`sfera: voce:<id>`;
+# vuota = l'unica sfera dell'incantesimo). Il valore è quello del paradigma scelto al lancio (app/uso.py). Una formula
+# che non la cita non la sente: nessun effetto implicito.
+GRADO_SFERA = "grado_sfera"
+MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia",
+         GRADO_SFERA: "Grado nella sfera"}
 # I tipi di danno non sono un elenco qui (D41): sono i tre di sistema più le sfere, i domini divini e gli status che
 # infliggono danno, letti dal catalogo (app/tipi_danno.py). Una meccanica indica il tipo con il nome di sempre; che
 # il nome esista lo controlla `damage_type_errors`, dove c'è il catalogo.
@@ -79,7 +87,7 @@ SCALES = {
     "stack": "Stack di uno status", "consumati": "Stack consumati", "lanci": "Numero di lanci",
     "turni_mantenuto": "Turni mantenuto", "hp_mancante_se": "Vita mancante di chi lancia",
     "hp_mancante_bersaglio": "Vita mancante del bersaglio", "storico": "Volte che è successo un evento",
-    "grado": "Grado dell'abilità",
+    "grado": "Grado dell'abilità", GRADO_SFERA: "Grado nella sfera",
 }
 TIMINGS = {"mio_turno": "Mio turno", "reazione": "Reazione", "entrambi": "Entrambi"}
 ACTIONS = {"principale": "Principale", "bonus": "Bonus", "libera": "Libera", "reazione": "Reazione"}
@@ -94,7 +102,17 @@ STAT_COMBATTIMENTO = ("precisione", "evasione", "critico", "blocco", "difesa", "
 # che scrivono l'editor e i modelli della Forgia, e diventa un riferimento in `abilita.mech_da_nomi`.
 CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9}|voce:[0-9]{1,12})$")]
 CodiceRisorsa = Annotated[str, Field(pattern=r"^([a-z][a-z0-9]{0,9}|voce:[0-9]{1,12})?$")]
-CD_UNITS = {"turni": "turni", "ore": "ore", "giorni": "giorni", "settimana": "settimana"}
+# Le unità di una ricarica (D73): i turni di scontro oppure tempo di gioco, anche molto lungo. Tutte si contano sul
+# tempo di gioco (D15), in secondi: `CD_SECONDI` è l'unico punto che dice quanto dura ciascuna (un mese = 30 giorni,
+# un anno = 365: il mondo non ha ancora un calendario, vedi DOMANDE_IN_SOSPESO «Dopo D61–D82»).
+CD_UNITS = {"turni": "turni", "minuti": "minuti", "ore": "ore", "giorni": "giorni", "settimana": "settimane",
+            "mesi": "mesi", "anni": "anni"}
+CD_UNO = {"turni": "turno", "minuti": "minuto", "ore": "ora", "giorni": "giorno", "settimana": "settimana",
+          "mesi": "mese", "anni": "anno"}
+TURNO_SECONDI = 6  # la durata di un turno di scontro: la stessa di rules.TURNO_SECONDI (un test le confronta)
+CD_SECONDI = {"turni": TURNO_SECONDI, "minuti": 60, "ore": 3600, "giorni": 86400, "settimana": 7 * 86400,
+              "mesi": 30 * 86400, "anni": 365 * 86400}
+CD_MAX = 9999
 KINDS = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "attacco": "Attacco",
          "passiva": "Passiva"}
 
@@ -132,6 +150,7 @@ class Formula(_M):
     molt: Literal[tuple(MULTS)] = "nessuno"  # type: ignore[valid-type]
     tipo: Annotated[str, Field(max_length=20)] = "magico"
     penetrazione: Pct = 0  # % di resistenza ignorata
+    sfera: Short = ""  # molt «grado_sfera» (D63): quale sfera, per riferimento (`voce:<id>`); vuota = l'unica che ha
 
 
 def pct_potenza(f: Formula) -> float:
@@ -152,6 +171,7 @@ class Scaling(_M):
     da: Literal[tuple(SCALES)]  # type: ignore[valid-type]
     status: Short = ""
     evento: Short = ""
+    sfera: Short = ""  # da «grado_sfera» (D63): quale sfera, per riferimento; vuota = l'unica dell'incantesimo
     passo: Num = 0  # % in più per unità
     max: Pct = 0  # tetto in % (0 = nessuno)
 
@@ -201,7 +221,7 @@ class Costo(_M):
 
 
 class Cooldown(_M):
-    valore: int = Field(0, ge=0, le=999)
+    valore: int = Field(0, ge=0, le=CD_MAX)
     unita: Literal[tuple(CD_UNITS)] = "turni"  # type: ignore[valid-type]
 
 
@@ -296,9 +316,13 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: la potenza che dipende dalla Fede è solo dei miracoli.")
             if f.base == BASE_POTENZA and f.molt != "nessuno":
                 errs.append(f"{where}: la potenza di un miracolo non prende moltiplicatori di chi lo invoca.")
+            if f.molt == GRADO_SFERA and m.tipo != "incantesimo":
+                errs.append(f"{where}: il grado nella sfera è una grandezza degli incantesimi (D63).")
             if m.tipo == "miracolo" and (f.base in ("incantesimo", "arma") or f.molt in ("moltMag", "moltFis")):
                 errs.append(f"{where}: un miracolo non usa il moltiplicatore magico o fisico di chi lo invoca (D27). "
                             "Usa la potenza del miracolo (a + b × Fede) oppure un valore fisso.")
+        if any(sc.da == GRADO_SFERA for sc in e.scaling) and m.tipo != "incantesimo":
+            errs.append(f"{where}: il grado nella sfera è una grandezza degli incantesimi (D63).")
         if e.bersaglio.forma == "catena" and e.bersaglio.n < 2:
             errs.append(f"{where}: una catena salta su almeno 2 bersagli.")
     if m.durata.tipo in ("turni", "canalizzato") and m.durata.turni < 1:
@@ -370,7 +394,7 @@ def describe_formula(f: Formula | None) -> str:
     else:
         s = f"{_n(f.pct)}% del danno in eccesso"
     if f.molt != "nessuno" and b not in ("incantesimo", "arma"):
-        s += f" × {MULTS[f.molt].lower()}"
+        s += f" × {MULTS[f.molt].lower()}" + (f" {f.sfera}" if f.molt == GRADO_SFERA and f.sfera else "")
     elif b == "incantesimo":
         s += " × molt. magico"
     elif b == "arma":
@@ -447,7 +471,8 @@ def describe_effect(e: Effetto) -> str:
         s += f"; se {('chi lancia' if c.soggetto == 'se' else 'il bersaglio')} {TESTS[c.test].lower()}"
         s += f" {c.status or c.testo or ''}".rstrip() + (f" {_n(c.valore)}" if c.valore else "")
     for sc in e.scaling:
-        s += f"; +{_n(sc.passo)}% per {SCALES[sc.da].lower()}" + (f" (max {_n(sc.max)}%)" if sc.max else "")
+        s += f"; +{_n(sc.passo)}% per {SCALES[sc.da].lower()}" + (f" {sc.sfera}" if sc.da == GRADO_SFERA and sc.sfera else "") \
+            + (f" (max {_n(sc.max)}%)" if sc.max else "")
     if e.figli:
         s += "; poi: " + "; ".join(describe_effect(x) for x in e.figli)
     return s[0].upper() + s[1:] if s else s
@@ -460,8 +485,7 @@ def describe(m: Mech) -> str:
         head.append(" + ".join(f"{_n(c.valore)} {c.status if c.risorsa == 'stack' else c.risorsa}"
                                + ("/turno" if c.per == "turno" else "") for c in m.costi))
     if m.cooldown.valore:
-        u = CD_UNITS[m.cooldown.unita]
-        head.append(f"CD {m.cooldown.valore} {'turno' if u == 'turni' and m.cooldown.valore == 1 else u}")
+        head.append(f"CD {cd_testo(m.cooldown)}")
     if m.usi:
         head.append(f"{m.usi.n}/{m.usi.per}")
     if m.timing != "mio_turno":
@@ -485,6 +509,55 @@ def describe(m: Mech) -> str:
     if m.rischio:
         parts.append(f"Contraccolpo {_n(m.rischio)}%.")
     return " ".join(parts)
+
+
+def _cd(cd) -> tuple[int, str]:
+    if cd is None:
+        return 0, "turni"
+    if isinstance(cd, dict):
+        return int(cd.get("valore") or 0), str(cd.get("unita") or "turni")
+    return int(cd.valore), cd.unita
+
+
+def cd_secondi(cd: "Cooldown | dict | None") -> int:
+    """Quanto dura una ricarica in secondi di tempo di gioco (D15, D73); 0 = nessuna ricarica."""
+    valore, unita = _cd(cd)
+    return valore * CD_SECONDI.get(unita, TURNO_SECONDI)
+
+
+def cd_lunga(cd: "Cooldown | dict | None") -> bool:
+    """La ricarica non è in turni di scontro: si conta sul tempo di gioco anche fuori dagli scontri e li attraversa."""
+    valore, unita = _cd(cd)
+    return unita != "turni" and valore > 0
+
+
+def cd_testo(cd: "Cooldown | dict") -> str:
+    """«3 turni», «1 giorno», «2 mesi»."""
+    valore, unita = _cd(cd)
+    return f"{valore} {CD_UNO.get(unita, unita) if valore == 1 else CD_UNITS.get(unita, unita)}"
+
+
+def sfere_citate(m: "Mech | dict | None") -> list[str]:
+    """Le sfere a cui si riferiscono le formule che usano il grado nella sfera (D63): un riferimento per ogni uso,
+    "" dove la formula non ne indica una. Lista vuota = nessuna formula lo usa."""
+    if m is None:
+        return []
+    d = m if isinstance(m, dict) else dump(m)
+    out: list[str] = []
+
+    def giu(effs) -> None:
+        for e in effs or []:
+            if not e:
+                continue
+            f = e.get("formula") or {}
+            if f.get("molt") == GRADO_SFERA:
+                out.append(str(f.get("sfera") or ""))
+            out.extend(str(sc.get("sfera") or "") for sc in e.get("scaling") or [] if sc.get("da") == GRADO_SFERA)
+            giu(e.get("figli"))
+    giu(d.get("effetti"))
+    giu([i.get("effetto") for i in d.get("interazioni") or []])
+    giu([r.get("effetto") for r in d.get("rider") or []])
+    return out
 
 
 def resource_errors(m: Mech, codici) -> list[str]:
@@ -564,7 +637,7 @@ def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | No
     return {"events": EVENTS, "reactive": sorted(REACTIVE_EVENTS), "sides": SIDES, "shapes": SHAPES, "reach": REACH,
             "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": list(tipi_danno) if tipi_danno is not None else TD.scelte(None), "tests": TESTS,
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
-            "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "kinds": KINDS,
+            "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "cd_max": CD_MAX, "kinds": KINDS,
             "max_effects": MAX_EFFECTS}
 
 

@@ -516,7 +516,9 @@ def test_revision_mech_equals_what_the_ability_catalog_saves(client, master):
     with SessionLocal() as db:
         sid = status_id("All In")
         salvata = AB.mech_da_nomi(db, titoli.seed_mech_attiva("All In"), "attiva")
-        assert salvata == revisione().mech_attiva(sid)
+        # la ricarica di un giorno (D73) è della revisione 0022: la 0018 scrive il resto
+        assert salvata["cooldown"] == titoli.SEED_RICARICA_ALL_IN
+        assert {**salvata, "cooldown": {"valore": 0, "unita": "turni"}} == revisione().mech_attiva(sid)
 
 
 def _seme(db) -> dict:

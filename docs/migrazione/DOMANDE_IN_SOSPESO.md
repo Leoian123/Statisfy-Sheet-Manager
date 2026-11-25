@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). **Aperte: nessuna.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). **Aperte:** quelle della sezione «Dopo D61–D82», in fondo.
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -526,3 +526,34 @@ Un flag di classe oggi è «incantatore» (cambia una riga del wizard dell'incan
 - **Adesso:** vale se **una qualsiasi** delle classi acquisite, o una loro madre, ha il flag. Chi è stato Mago e ora è Guerriero resta «incantatore».
 - **Le alternative:** come adesso; oppure solo la classe attuale e le sue madri, come le concessioni vincolate (D80).
 - Finché non rispondi resta com'è.
+
+### Parte B
+
+Dettagli in [D61_D73.md](D61_D73.md).
+
+#### 1. Lanciando con una specializzazione, valgono anche le passive della disciplina madre?
+
+- **Adesso:** no. Con «Vis: Fisica quantica» valgono le sue passive; quelle di «Vis» tacciono. Con «Vis» valgono solo quelle di «Vis». Combinando i due nodi valgono entrambe.
+- **Perché lo chiedo:** D64 dice «con una specializzazione si applicano le sue passive, se ne ha; con la radice solo quelle della radice». Dice anche che una specializzazione *è* la disciplina da cui deriva: si può leggere che chi lancia con la specializzazione ha anche le passive della madre.
+- **Le alternative:**
+  - solo quelle del nodo scelto (come adesso);
+  - quelle del nodo scelto e di tutti i suoi antenati.
+- **Cosa cambia al tavolo:** chi si specializza perde, lanciando con il ramo, la passiva guadagnata sulla disciplina madre. Oppure la tiene sempre.
+- Finché non rispondi valgono solo quelle del nodo scelto.
+
+#### 2. Quanti giorni hanno un mese e un anno del mondo di gioco?
+
+- **Adesso:** un mese vale 30 giorni, un anno 365. Servono a contare una ricarica scritta in mesi o in anni (D73).
+- **Perché lo chiedo:** il mondo non ha un calendario nei documenti.
+- **Cosa cambia al tavolo:** una ricarica di «1 anno» torna pronta dopo 365 giorni di gioco, o dopo quanti ne ha il tuo anno.
+- Finché non rispondi valgono 30 e 365. Il valore è scritto in un punto solo.
+
+#### 3. La ricarica è dell'istanza o dell'abilità?
+
+- **Adesso:** dell'istanza. Chi ha due «Dardo Arcano» (D62) ha due ricariche: può lanciare il secondo mentre il primo è in ricarica.
+- **Perché lo chiedo:** D62 dice che più istanze contano come una sola abilità per il grado. Non dice se anche per la ricarica.
+- **Le alternative:**
+  - una ricarica per istanza (come adesso);
+  - una sola ricarica per l'abilità, qualunque istanza si usi.
+- **Cosa cambia al tavolo:** riapprendere un incantesimo con una ricarica lunga lo rende usabile due volte, oppure no.
+- Finché non rispondi ogni istanza ha la sua.

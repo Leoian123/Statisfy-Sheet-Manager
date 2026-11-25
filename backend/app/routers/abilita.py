@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import abilita, dei, sfere
+from .. import abilita, dei, forge, rules, sfere
 from .. import modificatori as MOD
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -33,7 +33,8 @@ Tipo = Literal["incantesimo", "miracolo", "skill", "passiva", "attiva"]
 
 class AbilitaIn(BaseModel):
     """`mech` = la meccanica come la scrive l'editor (app/mech.py); vuota = non ancora definita. `sfere` = id delle
-    sfere di un incantesimo; `dio_id`, `potenza_a`, `potenza_b` solo per un miracolo; `sfera_id` (la skill è la
+    sfere di un incantesimo; `dio_id`, `potenza_a`, `potenza_b`, `potenza_c` solo per un miracolo (D67: la potenza è
+    `(1 + c × (grado − 1)) × (a + b × Fede)`; `c` vuoto vale 1, 0 = il grado non conta); `sfera_id` (la skill è la
     conoscenza di quella sfera), `deriva_da_id` (è un ramo di quella skill) e `categoria_id` solo per una skill.
     `x_ciclo` vuoto = 10."""
     model_config = ConfigDict(extra="forbid")
@@ -44,6 +45,7 @@ class AbilitaIn(BaseModel):
     dio_id: int | None = None
     potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    potenza_c: float | None = Field(None, ge=0, le=1e6, allow_inf_nan=False)
     sfere: list[int] | None = Field(None, max_length=20)
     sfera_id: int | None = None
     deriva_da_id: int | None = None
@@ -66,6 +68,7 @@ class AbilitaModifica(BaseModel):
     dio_id: int | None = None
     potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    potenza_c: float | None = Field(None, ge=0, le=1e6, allow_inf_nan=False)
     sfere: list[int] | None = Field(None, max_length=20)
     sfera_id: int | None = None
     deriva_da_id: int | None = None
@@ -104,6 +107,9 @@ def _catalogo(db: Session, **extra) -> dict:
         "dei": [{"id": g["id"], "nome": g["name"], "dominio": g["domain"], "archiviata": g["archiviata"]}
                 for g in dei.definizioni(db)],
         "x_predefinito": abilita.X_PREDEFINITO,
+        # D67: ciò che l'editor propone per `c`, e per quali gradi e quali Fedi mostrare l'anteprima della potenza
+        "potenza_c_predefinita": rules.POTENZA_C,
+        "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},
     }
 
 

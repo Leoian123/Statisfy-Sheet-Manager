@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import copy
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import calcolo, classi, creature, decisioni, libreria_forgia, risorse, rules, status
+from .. import calcolo, classi, creature, decisioni, libreria_forgia, ricariche, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -186,7 +186,8 @@ def pg_combatant(c: Character) -> dict:
     if calc:
         cb["calcolo"] = calc
     cb["tetti"] = tetti
-    cb["ricarica_reale"] = active_recharges(c)
+    # D73: le ricariche lunghe (tempo di gioco) in corso entrano nello scontro, per istanza; `push` le riporta
+    cb["ricarica_lunga"] = {USO.chiave(i): s for i, s in ricariche.per_motore(object_session(c), c)[1].items()}
     return cb
 
 
@@ -215,15 +216,6 @@ def _aggiorna_valori(db: Session, cb: dict, ri: dict) -> None:
         else:
             e["max"] = n["max"]
             e["att"] = min(rules.num(e.get("att")), rules.num(e["max"]))
-
-
-def active_recharges(c: Character) -> dict:
-    out = {}
-    t = now()
-    for name, until in ((c.combat or {}).get("ricariche") or {}).items():
-        if str(until) > t:
-            out[name] = str(until)[:16].replace("T", " ")
-    return out
 
 
 def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set | None = None,
@@ -390,19 +382,12 @@ def push(db: Session, state: dict, utente: int | None = None):
         if not cb:
             continue
         risorse.scrivi(ch, resource_values(cb), rules_input(ch))
-        rr = cb.get("ricarica_reale") or {}
-        if rr:
-            combat = dict(ch.combat or {})
-            ric = dict(combat.get("ricariche") or {})
-            for name, txt in rr.items():
-                if name in ric:
-                    continue
-                n, _, unit = str(txt).partition(" ")
-                hours = {"ore": 1, "giorni": 24, "settimana": 24 * 7}.get(unit, 24) * max(1, int(rules.num(n) or 1))
-                ric[name] = (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat(timespec="seconds")
-            combat["ricariche"] = ric
-            ch.combat = combat
-            flag_modified(ch, "combat")
+        # D73: le ricariche lunghe si contano sul tempo di gioco e restano al personaggio dopo lo scontro, per
+        # istanza (app/ricariche.py). Nessun uso dell'ora reale, nessun nome
+        lunghe = {USO.istanza_di_chiave(k): rules.num(v) for k, v in (cb.get("ricarica_lunga") or {}).items()}
+        ricariche.dallo_scontro(db, ch, {i: s for i, s in lunghe.items() if i is not None})
+        # quelle arrivate a zero sono state tolte dal personaggio: escono anche dallo stato
+        cb["ricarica_lunga"] = {k: v for k, v in (cb.get("ricarica_lunga") or {}).items() if rules.num(v) > 0}
 
 
 def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict:

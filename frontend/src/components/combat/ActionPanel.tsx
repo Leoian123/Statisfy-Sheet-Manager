@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { isResourceCost } from "../../api/mech";
 import { battleApi, resourceValue, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
+import { durataCirca } from "../../lib/format";
 import { ni } from "./CombatantCard";
 import { ParadigmPicker } from "./ParadigmPicker";
 
@@ -13,9 +14,15 @@ const KIND_TABS: { key: string; label: string }[] = [
   { key: "skill", label: "Skill" }, { key: "attacco", label: "Attacco" },
 ];
 
+/** Le unità di una ricarica che non è in turni (D73): [singolare, plurale]. */
+const UNITA_CD: Record<string, [string, string]> = {
+  minuti: ["minuto", "minuti"], ore: ["ora", "ore"], giorni: ["giorno", "giorni"], settimana: ["settimana", "settimane"],
+  mesi: ["mese", "mesi"], anni: ["anno", "anni"],
+};
+
 export function costText(a: CombatAbility): string {
   const parts = a.costi.map((k) => `${ni(k.valore)} ${k.risorsa === "stack" ? k.status : k.risorsa}${k.per === "turno" ? "/t" : ""}`);
-  if (a.cd?.valore) parts.push(`CD ${a.cd.valore}${a.cd.unita === "turni" ? "" : ` ${a.cd.unita}`}`);
+  if (a.cd?.valore) parts.push(`CD ${a.cd.valore}${a.cd.unita === "turni" ? "" : ` ${UNITA_CD[a.cd.unita]?.[a.cd.valore === 1 ? 0 : 1] ?? a.cd.unita}`}`);
   return parts.join(" · ") || "gratis";
 }
 
@@ -26,7 +33,7 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
   if (!myTurn && !forza) return "non è il tuo turno";
   const cd = c.cooldown?.[a.id];
   if (cd) return `in ricarica (${cd})`;
-  if (c.ricarica_reale?.[a.id]) return `ricarica fino a ${c.ricarica_reale[a.id]}`;
+  if (c.ricarica_lunga?.[a.id]) return `in ricarica (${durataCirca(c.ricarica_lunga[a.id])} di tempo di gioco)`;
   for (const k of a.costi) {
     if (k.per === "lancio" && isResourceCost(k.risorsa) && resourceValue(c, k.risorsa) < k.valore) return `${k.risorsa} insufficienti`;
   }

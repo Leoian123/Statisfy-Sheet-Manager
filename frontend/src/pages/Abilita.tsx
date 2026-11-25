@@ -12,7 +12,7 @@ import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
-  FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, anteprimaPotenza, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi,
+  FILTRO_VUOTO, POTENZA_C, TIPO_BREVE, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi,
   moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, type Modulo,
 } from "../lib/abilita";
 import { useBusy } from "../lib/useCharacter";
@@ -121,7 +121,7 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   const guasto = problema(m) || (m.tipo === "passiva" ? erroreBozze(mods, LIMITI_PASSIVA) : "");
   const madri = possibiliMadri(cat, abilita?.id ?? null);
   const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
-  const potenza = anteprimaPotenza(numero(m.potenza_a), numero(m.potenza_b));
+  const potenza = anteprimaPotenzaGradi(numero(m.potenza_a), numero(m.potenza_b), numero(m.potenza_c));
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
@@ -207,7 +207,14 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
               <span className="label">Per punto di Fede (b)</span>
               <input className="input num" inputMode="decimal" value={m.potenza_b} onChange={(e) => set({ potenza_b: e.target.value })} />
             </label>
-            <p className="hint ab-largo">{potenza ? `Potenza = a + b × Fede. ${potenza}` : "Potenza = a + b × Fede. Lasciali vuoti finché non li hai decisi."}</p>
+            <label className="field" title="Quanto il grado del miracolo moltiplica la potenza: (1 + c × (grado − 1)). Con 1, il grado I vale ×1 e il grado X ×10. Con 0 il grado non conta. Vuoto = 1.">
+              <span className="label">Per grado (c)</span>
+              <input className="input num" inputMode="decimal" value={m.potenza_c} placeholder={String(POTENZA_C)} onChange={(e) => set({ potenza_c: e.target.value })} />
+            </label>
+            <div className="hint ab-largo" title="Il grado è quello con cui il miracolo viene usato: con più istanze, la somma di quelle padroneggiate.">
+              Potenza = (1 + c × (grado − 1)) × (a + b × Fede).{potenza.length ? "" : " Lascia a e b vuoti finché non li hai decisi."}
+              {potenza.map((r) => <div key={r} className="num xs">{r}</div>)}
+            </div>
           </>
         )}
 

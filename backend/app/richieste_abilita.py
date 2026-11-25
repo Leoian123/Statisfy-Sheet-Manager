@@ -125,13 +125,15 @@ class ForgiaMiracolo(_C):
 
 
 class ContenutoMiracolo(_C):
-    """La bozza di un miracolo: la definizione da creare (`dio_id` = il dio che lo concede; `potenza_a`, `potenza_b`
-    = `a + b × Fede`) e, se indicato, il PG che lo riceve (`pg_id`)."""
+    """La bozza di un miracolo: la definizione da creare (`dio_id` = il dio che lo concede; `potenza_a`, `potenza_b`,
+    `potenza_c` = `(1 + c × (grado − 1)) × (a + b × Fede)`, D67; `c` vuoto vale 1) e, se indicato, il PG che lo
+    riceve (`pg_id`)."""
     nome: str = Field(min_length=2, max_length=120)
     descrizione: str = Field("", max_length=4000)
     dio_id: int
     potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    potenza_c: float | None = Field(None, ge=0, le=1e6, allow_inf_nan=False)
     mech: dict[str, Any] | None = None
     x_ciclo: int | None = Field(None, ge=1, le=99)
     pg_id: int | None = None
@@ -198,10 +200,10 @@ def _ramo_libero(db: Session, r: PgAbilita, a: Abilita) -> None:
     if PA.rami_liberi(r, x, rami) > 0:
         return
     nome = a.voce.nome
-    if rami and r.cicli_chiusi + (1 if r.grado >= x else 0) > 0:
+    if rami and max(r.cicli_chiusi, 1 if r.grado >= x else 0) > 0:
         raise RichiestaNonValida(
-            f"«{nome}» ha già aperto un ramo per ogni ciclo che ha chiuso ({rami}): per aprirne un altro deve "
-            f"ricominciare il ciclo e chiuderlo di nuovo (grado {x}). Ora è al grado {r.grado}.")
+            f"Questa istanza di «{nome}» ha già aperto il suo ramo ({rami}): un ramo per ciclo. Per aprirne un altro "
+            f"il personaggio torna ai fondamentali (una nuova istanza di «{nome}») e ne chiude il ciclo (grado {x}).")
     raise RichiestaNonValida(f"Un'evoluzione si propone alla chiusura di un ciclo: «{nome}» è al grado {r.grado}, "
                              f"il ciclo si chiude al grado {x}.")
 
@@ -269,7 +271,7 @@ def _esegui_evoluzione(db: Session, tk: Ticket, c: ContenutoEvoluzione) -> dict:
                            x_ciclo=n.x_ciclo, creata_da=tk.author_id)
         else:
             ramo = AB.per_id(db, c.abilita_id)
-        figlia = PA.dai(db, p, ramo.voce_id)
+        figlia = PA.dai(db, p, ramo.voce_id, madre_id=r.id)  # D62: sotto l'istanza che ha chiuso il ciclo
     except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
         raise _errore(ex) from None
     return {**PA.chiave_di(p), "istanza_id": figlia.id, "parent_id": r.id, "abilita_id": ramo.voce_id,
@@ -340,6 +342,9 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
     if r.grado < x:
         raise RichiestaNonValida(f"Una specializzazione nasce solo alla chiusura di un ciclo: «{a.voce.nome}» è al grado "
                                  f"{r.grado}, il ciclo si chiude al grado {x}.")
+    if PA.ciclo_chiuso(db, r):
+        raise RichiestaNonValida(f"Questa istanza di «{a.voce.nome}» ha già chiuso il suo ciclo e ha la sua passiva "
+                                 "(D62). Per un nuovo ciclo il personaggio torna ai fondamentali: una nuova istanza.")
     if c.contesto_dio and c.contesto_dio.strip() and a.sottotipo != "miracolo":
         raise RichiestaNonValida("Il rapporto con il dio si annota solo sui miracoli.")
     try:
@@ -360,7 +365,8 @@ def _testo_chiusura(p: PA.Portatore, a: Abilita, r: PgAbilita) -> str:
     return (f"{_chi(p)} ha portato «{a.voce.nome}» al grado {r.grado}: il ciclo {r.cicli_chiusi + 1} si può chiudere.\n"
             "Definisci la specializzazione, il bonus sempre attivo di questo ciclo, in base a come l'abilità è stata "
             "usata: accetta la richiesta «con modifiche» scrivendo che cosa aggiunge. Accettando, il ciclo si chiude e "
-            "l'abilità riparte dal grado I."
+            f"l'abilità resta al grado {r.grado}, padroneggiata per sempre: per un nuovo ciclo il personaggio torna ai "
+            "fondamentali, con una nuova istanza (D62)."
             + ("\nIl giocatore può proporre dalla scheda la skill successiva (l'evoluzione): arriva come richiesta a parte."
                if a.sottotipo == "skill" else "")
             + "\nIl giocatore può scrivere qui, nei messaggi, come vorrebbe la specializzazione.")
@@ -390,6 +396,8 @@ def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket
     fa niente se non è il momento. `user` = chi ha causato il cambio; la richiesta è comunque intestata a un Master."""
     a = AB.per_id(db, r.abilita_id)
     if a is None or a.sottotipo not in PA.CON_SPECIALIZZAZIONI or r.grado < PA.x_di(a) or r.cicli_chiusi >= PA.CICLI_MAX:
+        return None
+    if PA.ciclo_chiuso(db, r):  # D62: resta a X con il ciclo già chiuso: non c'è un'altra specializzazione da definire
         return None
     if _aperta(db, SPECIALIZZAZIONE, r.id) is not None:
         return None
@@ -469,7 +477,8 @@ def _esegui_miracolo(db: Session, tk: Ticket, c: ContenutoMiracolo) -> dict:
     g, pg = _controlla_miracolo(db, c)
     try:
         a = AB.crea(db, "miracolo", c.nome, descrizione=c.descrizione, mech=c.mech, dio_id=g.voce_id,
-                    potenza_a=c.potenza_a, potenza_b=c.potenza_b, x_ciclo=c.x_ciclo, creata_da=tk.author_id)
+                    potenza_a=c.potenza_a, potenza_b=c.potenza_b, potenza_c=c.potenza_c, x_ciclo=c.x_ciclo,
+                    creata_da=tk.author_id)
         r = PA.dai(db, pg, a.voce_id, pct=PCT_MIRACOLO) if pg is not None else None
     except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
         raise _errore(ex) from None
@@ -585,11 +594,15 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         righe.append(["Miracolo", c.nome])
         righe.append(["Dio", g.voce.nome if g else "—"])
         if c.potenza_a is not None and c.potenza_b is not None:
-            righe.append(["Potenza", f"{rules.fmt_dec(c.potenza_a)} + {rules.fmt_dec(c.potenza_b)} × Fede"])
+            pc = rules.POTENZA_C if c.potenza_c is None else c.potenza_c
+            righe.append(["Potenza", f"{rules.fmt_dec(c.potenza_a)} + {rules.fmt_dec(c.potenza_b)} × Fede"
+                          + (f", × (1 + {rules.fmt_dec(pc)} × (grado − 1))" if pc else " (il grado non conta)")])
             fede = PA.fede_di(db, pg) if pg is not None else None
-            if fede is not None:
+            if fede is not None:  # al grado I, dove nasce; e al grado X, per vedere quanto cresce (D67)
                 righe.append([f"Con la Fede di {pg.name}", f"Fede {rules.fmt_dec(fede)} → "
-                              f"{rules.fmt_dec(rules.potenza_miracolo(c.potenza_a, c.potenza_b, fede))}"])
+                              f"{rules.fmt_dec(rules.potenza_miracolo(c.potenza_a, c.potenza_b, fede))} al grado I"
+                              + (f", {rules.fmt_dec(rules.potenza_miracolo(c.potenza_a, c.potenza_b, fede, c=pc, grado=c.x_ciclo or AB.X_PREDEFINITO))}"
+                                 f" al grado {c.x_ciclo or AB.X_PREDEFINITO}" if pc else "")])
         righe.append(["Per", pg.name if pg else "solo il catalogo"])
         if c.forgia is not None:
             if c.forgia.voti:

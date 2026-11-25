@@ -42,15 +42,24 @@ export function sotto(a: AbilitaDef): string {
 
 const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
 
-/** Potenza di un miracolo: `a + b × Fede` (D16). Senza Fede vale `a`; nessun tetto. */
-export function potenza(a: number | null, b: number | null, fede: number): number {
-  return (a ?? 0) + (b ?? 0) * Math.max(0, fede || 0);
+/** Ciò che l'editor propone per `c` (D67): grado I → ×1, grado X → ×10. */
+export const POTENZA_C = 1;
+/** Potenza di un miracolo: `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D67). Senza Fede e al grado I vale `a`;
+ *  con `c = 0` il grado non conta; `c` vuoto vale 1. Nessun tetto. Solo per l'anteprima: i numeri veri li calcola il server. */
+export function potenza(a: number | null, b: number | null, fede: number, c: number | null = null, grado = 1): number {
+  return (1 + Math.max(0, c ?? POTENZA_C) * Math.max(0, (grado || 1) - 1)) * ((a ?? 0) + (b ?? 0) * Math.max(0, fede || 0));
 }
 export const FEDI_ANTEPRIMA = [0, 100, 500, 1000];
-/** «Fede 0 → 50 · Fede 100 → 60 …»; vuoto se la potenza non è ancora definita. */
+export const GRADI_ANTEPRIMA = [1, 5, 10];
+/** «Fede 0 → 50 · Fede 100 → 60 …» al grado I; vuoto se la potenza non è ancora definita. */
 export function anteprimaPotenza(a: number | null, b: number | null): string {
   if (a == null && b == null) return "";
   return FEDI_ANTEPRIMA.map((f) => `Fede ${num(f)} → ${num(potenza(a, b, f))}`).join(" · ");
+}
+/** L'anteprima anche per grado (D67): una riga per grado, «Grado X: Fede 0 → 500 · Fede 100 → 600 …». */
+export function anteprimaPotenzaGradi(a: number | null, b: number | null, c: number | null): string[] {
+  if (a == null && b == null) return [];
+  return GRADI_ANTEPRIMA.map((g) => `Grado ${g}: ${FEDI_ANTEPRIMA.map((f) => `Fede ${num(f)} → ${num(potenza(a, b, f, c, g))}`).join(" · ")}`);
 }
 
 /** Il dettaglio che compare passando sopra a una riga dell'elenco. */
@@ -64,8 +73,8 @@ export function dettaglio(a: AbilitaDef, xPredefinito = 10): string {
   if (a.efficacia != null) righe.push(`Efficacia: ${a.efficacia}`);
   if (a.tipo === "miracolo") {
     righe.push(`Dio: ${a.dio ?? "—"}`);
-    const p = anteprimaPotenza(a.potenza_a, a.potenza_b);
-    righe.push(p ? `Potenza: ${p}` : "Potenza non ancora definita");
+    const p = anteprimaPotenzaGradi(a.potenza_a, a.potenza_b, a.potenza_c);
+    righe.push(p.length ? `Potenza (c = ${num(a.potenza_c ?? POTENZA_C)}):\n  ${p.join("\n  ")}` : "Potenza non ancora definita");
   }
   if (a.sfera) righe.push(`È la conoscenza della sfera ${a.sfera}`);
   if (a.deriva_da) righe.push(`Ramo di ${a.deriva_da}`);
@@ -81,12 +90,12 @@ export function dettaglio(a: AbilitaDef, xPredefinito = 10): string {
 /** Lo stato del modulo dell'editor: testi dove si digita, id dove si sceglie. */
 export interface Modulo {
   tipo: TipoAbilita; nome: string; descrizione: string; mech: Mech | null; dio_id: number | null;
-  potenza_a: string; potenza_b: string; sfere: number[]; sfera_id: number | null; deriva_da_id: number | null;
+  potenza_a: string; potenza_b: string; potenza_c: string; sfere: number[]; sfera_id: number | null; deriva_da_id: number | null;
   categoria_id: number | null; x_ciclo: string; alias: string; livello_lancio: string; efficacia: string;
 }
 
 export function moduloVuoto(tipo: TipoAbilita = "skill"): Modulo {
-  return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", sfere: [], sfera_id: null,
+  return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", potenza_c: "", sfere: [], sfera_id: null,
            deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "" };
 }
 
@@ -94,7 +103,7 @@ const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","
 
 export function moduloDi(a: AbilitaDef): Modulo {
   return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech_nomi, dio_id: a.dio_id,
-           potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
+           potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), potenza_c: testo(a.potenza_c), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
            deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
            livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia) };
 }
@@ -110,9 +119,10 @@ export const elencoAlias = (s: string) => [...new Set(s.split(",").map((x) => x.
 export function problema(m: Modulo): string {
   if (m.nome.trim().length < 1) return "Dai un nome all'abilità.";
   if (m.tipo === "miracolo" && m.dio_id == null) return "Scegli il dio che concede il miracolo.";
-  for (const [campo, v] of [["Potenza senza Fede", m.potenza_a], ["Potenza per punto di Fede", m.potenza_b]] as const) {
+  for (const [campo, v] of [["Potenza senza Fede", m.potenza_a], ["Potenza per punto di Fede", m.potenza_b], ["Potenza per grado", m.potenza_c]] as const) {
     if (Number.isNaN(numero(v))) return `${campo}: scrivi un numero, oppure lascia vuoto.`;
   }
+  if ((numero(m.potenza_c) ?? 0) < 0) return "Potenza per grado (c): da 0 in su. 0 = il grado non conta.";
   const x = numero(m.x_ciclo);
   if (x != null && (!Number.isInteger(x) || x < 1 || x > 99)) return "Il grado X va da 1 a 99, oppure vuoto.";
   const l = numero(m.livello_lancio);
@@ -126,7 +136,11 @@ export function problema(m: Modulo): string {
 export function corpo(m: Modulo): AbilitaCorpo {
   const c: AbilitaCorpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, mech: m.mech,
                             x_ciclo: numero(m.x_ciclo), alias: elencoAlias(m.alias), efficacia: numero(m.efficacia) };
-  if (m.tipo === "miracolo") Object.assign(c, { dio_id: m.dio_id, potenza_a: numero(m.potenza_a), potenza_b: numero(m.potenza_b) });
+  if (m.tipo === "miracolo") {
+    // `c` vuoto con la potenza definita = ciò che l'editor propone (D67); senza potenza resta vuoto
+    const a = numero(m.potenza_a), b = numero(m.potenza_b);
+    Object.assign(c, { dio_id: m.dio_id, potenza_a: a, potenza_b: b, potenza_c: numero(m.potenza_c) ?? (a != null || b != null ? POTENZA_C : null) });
+  }
   if (m.tipo === "incantesimo") Object.assign(c, { sfere: m.sfere, livello_lancio: numero(m.livello_lancio) });
   if (m.tipo === "skill") Object.assign(c, { sfera_id: m.sfera_id, deriva_da_id: m.sfera_id != null ? null : m.deriva_da_id, categoria_id: m.categoria_id });
   return c;

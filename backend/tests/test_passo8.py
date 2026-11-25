@@ -463,7 +463,7 @@ def test_a_specialization_acts_through_modifiers(client, master, p1):
     spec = nodo(r, iid)["specializzazioni"][0]
     assert spec["mech"] == {"v": 1, "effetti": [], "interazioni": [], "rider": [], "etichette": []}   # solo modificatori
     assert [x["testo"] for x in spec["modificatori"]] == ["STR +5", "SP max +10%"] and {x["fonte"] for x in spec["modificatori"]} == {"passiva"}
-    assert nodo(r, iid)["grado"] == 1 and nodo(r, iid)["cicli_chiusi"] == 1                           # ha chiuso il ciclo
+    assert nodo(r, iid)["grado"] == 10 and nodo(r, iid)["cicli_chiusi"] == 1              # ha chiuso il ciclo e resta a X (D62)
     c = scheda(client, p1, kid)
     assert c["totals"]["STR"] == prima["totals"]["STR"] + 5
     [m_] = [x for x in riga(c, "STR")["modificatori"]["applicati"] if x["origine"] == "specializzazione"]
@@ -513,16 +513,18 @@ def test_miracle_power_goes_through_the_single_function(client, master, p1):
     kid = pg_id(client, master, "Kelvin")
     fede(client, master, kid, 1000)
     c = cat(client, master)
-    cura = crea(client, master, tipo="miracolo", nome="Cura", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
+    # c = 0: qui il grado non conta (D67), per provare i soli modificatori; il grado è in tests/test_d61_d73.py
+    cura = crea(client, master, tipo="miracolo", nome="Cura Solare", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1,
+                potenza_c=0)["id"]
     luce = crea(client, master, tipo="miracolo", nome="Luce", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=10, potenza_b=0)["id"]
     i_cura = dai(client, master, cura, pid=kid, grado=10)["id"]
     i_luce = dai(client, master, luce, pid=kid)["id"]
     pot = lambda iid, h=p1: nodo({"abilita": scheda(client, h, kid)["abilita"]}, iid)["potenza"]  # noqa: E731
-    assert pot(i_cura) == {"a": 50, "b": 0.1, "fede": 1000, "valore": 150}
+    assert pot(i_cura) == {"a": 50, "b": 0.1, "c": 0, "fede": 1000, "grado": 10, "valore": 150}
     # la specializzazione di «Cura»: +30 fisso alla sua potenza, e solo alla sua
     r = specializza(client, master, i_cura, [{"bersaglio_tipo": "potenza", "tipo": "somma", "valore": 30}])
     riga_ = nodo(r, i_cura)["specializzazioni"][0]["modificatori"][0]
-    assert (riga_["abilita_id"], riga_["testo"]) == (cura, "Potenza di «Cura» +30")
+    assert (riga_["abilita_id"], riga_["testo"]) == (cura, "Potenza di «Cura Solare» +30")
     assert pot(i_cura)["valore"] == 180 and pot(i_luce)["valore"] == 10
     # il favore del dio: uno status con un modificatore sulla potenza, il valore lo decide chi lo applica
     favore = nuovo_status(client, master, "Favore di Solaria", [{"bersaglio_tipo": "potenza", "tipo": "aumenta", "valore": None}])["id"]

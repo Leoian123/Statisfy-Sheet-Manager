@@ -32,9 +32,14 @@ export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" 
   const luckD = c.derived.find((d) => d.key === "bonusFortuna");
   const luck = luckD ? Number(luckD.value) : null;
   const groups: AttachGroup[] = [];
+  // D62: il grado di un'abilità con più istanze è uno solo (`grado_abilita`, che può superare X); ogni istanza resta
+  // una voce, con il suo numero
+  const grado = (a: Character["abilita"][number]) => Number(a.grado_abilita ?? a.grado) || 0;
+  const scritto = (a: Character["abilita"][number]) => (grado(a) > 10 ? String(grado(a)) : roman(grado(a)));
   const ab: AttachItem[] = (c.abilita || []).map((a) => ({ key: "ab:" + a.id, kind: "Abilità", istanza_id: a.id,
-    name: a.nome, sub: `${a.profondita ? "↳ " : ""}Grado ${roman(a.grado)} · ${a.categoria || TIPO[a.tipo] || a.tipo}`,
-    mod: 2 * (Number(a.grado) || 0), text: a.mech_testo || a.descrizione || `${TIPO[a.tipo] || "Abilità"} di Grado ${roman(a.grado)}` }));
+    name: (a.istanze ?? 1) > 1 ? `${a.nome} (${a.istanza_n}ª)` : a.nome,
+    sub: `${a.profondita ? "↳ " : ""}Grado ${scritto(a)} · ${a.categoria || TIPO[a.tipo] || a.tipo}`,
+    mod: 2 * grado(a), text: a.mech_testo || a.descrizione || `${TIPO[a.tipo] || "Abilità"} di Grado ${scritto(a)}` }));
   if (ab.length) groups.push({ label: "Abilità", items: ab });
   const ti: AttachItem[] = (c.titoli || []).map((t) => ({ key: "ti:" + t.titolo_id, kind: "Titolo", titolo_id: t.titolo_id, name: t.nome,
     sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),

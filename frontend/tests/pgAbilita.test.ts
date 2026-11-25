@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import type { AbilitaDef } from "../src/api/abilita.ts";
 import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, progresso,
-  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, gradoAbilita, haSpecializzazioni, haVarianti,
+  lettureGrado, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoPotenza,
 } from "../src/lib/pgAbilita.ts";
 
 function def(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
@@ -19,6 +19,8 @@ function sua(p: Partial<AbilitaConosciuta> & { id: number; abilita_id: number; n
   return {
     parent_id: null, profondita: 0, tipo: "skill", descrizione: "", archiviata: false, categoria_id: null, categoria: null,
     sfere: [], dio: null, sfera: null, deriva_da_id: null, x: 10, grado: 1, pct: 0, cicli_chiusi: 0, usi: 0, acquisita_at: "",
+    istanze: 1, istanza_n: 1, grado_abilita: p.grado ?? 1, a_x: false, ciclo_chiuso: false, padroneggiata: false, radice_id: p.id,
+    complessivo: null, sfere_ids: [], dio_id: null, livello_lancio: null, efficacia: null,
     mech: null, mech_nomi: null, mech_testo: "", mech_base: false, varianti: [], specializzazioni: [], ...p,
   };
 }
@@ -105,4 +107,32 @@ test("di ciò che l'editor produce al server va solo ciò che si aggiunge", () =
   assert.equal(aggiungeQualcosa(soloAggiunta(scritta)), true);
   assert.equal(aggiungeQualcosa(soloAggiunta(aggiuntaComeMech(null))), false);
   assert.equal(aggiungeQualcosa(soloAggiunta(null)), false);
+});
+
+test("D62: il grado di un'abilità con più istanze è la somma di quelle a X, altrimenti la più alta", () => {
+  const ist = (...gradi: number[]) => gradi.map((grado) => ({ grado, x: 10 }));
+  assert.equal(gradoAbilita(ist(4, 3)), 4);        // Spada IV, Spada III → IV
+  assert.equal(gradoAbilita(ist(10, 5)), 10);      // Spada X, (Iaido II), Spada V → X: i rami non entrano
+  assert.equal(gradoAbilita(ist(10, 10)), 20);     // Spada X, (Iaido V), Spada X → 20
+  assert.equal(gradoAbilita([{ grado: 5, x: 5 }, { grado: 5, x: 5 }, { grado: 2, x: 5 }]), 10);  // X è quello della definizione
+  assert.equal(gradoAbilita([]), 0);
+});
+
+test("D62: più istanze della stessa abilità si distinguono, e la riga dice quanto valgono insieme", () => {
+  const prima = sua({ id: 1, abilita_id: 1, nome: "Spada", grado: 10, cicli_chiusi: 1, istanze: 2, istanza_n: 1, grado_abilita: 10,
+                      a_x: true, ciclo_chiuso: true, padroneggiata: true, complessivo: 10 });
+  const seconda = sua({ id: 2, abilita_id: 1, nome: "Spada", grado: 5, istanze: 2, istanza_n: 2, grado_abilita: 10, padroneggiata: true, complessivo: 10 });
+  assert.deepEqual([prima, seconda, SPADA].map(nomeIstanza), ["Spada (1ª)", "Spada (2ª)", "Spada"]);
+  assert.match(lettureGrado(seconda), /2 istanze di questa abilità: all'uso vale grado 10/);
+  assert.match(lettureGrado(prima), /ciclo chiuso: resta a questo grado/);
+  assert.ok(dettaglioConosciuta(seconda).startsWith("Spada (2ª) — Skill"));
+});
+
+test("D67: la potenza di chi conosce il miracolo dice anche il grado", () => {
+  const cura = (grado: number, c: number, valore: number) =>
+    sua({ id: 1, abilita_id: 8, nome: "Cura", tipo: "miracolo", potenza: { a: 50, b: 0.1, c, fede: 1000, grado, valore } });
+  assert.equal(testoPotenza(cura(1, 1, 150)), "50 + 0,1 × Fede 1000 = 150");
+  assert.equal(testoPotenza(cura(10, 1, 1500)), "(50 + 0,1 × Fede 1000) × 10 (grado X) = 1500");
+  assert.equal(testoPotenza(cura(10, 0, 150)), "50 + 0,1 × Fede 1000 = 150");   // c = 0: il grado non conta
+  assert.equal(testoPotenza(sua({ id: 1, abilita_id: 8, nome: "Cura", tipo: "miracolo" })), "");
 });

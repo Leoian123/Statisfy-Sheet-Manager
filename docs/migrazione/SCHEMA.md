@@ -149,8 +149,9 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 |---|---|
 | sottotipo | Il tipo è `voce.sottotipo` (D34). Valori `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva`; le ultime due sono le abilità concesse dai titoli (D9). Qui ne sta una copia che il database tiene uguale: FK `(voce_id, sottotipo)` → `voce(id, sottotipo)`. Serve ai CHECK di questa tabella (scelta tecnica 195). |
 | dio_id | FK dio NULL. Obbligatorio per i miracoli, vietato per gli altri tipi (CHECK). |
-| potenza_a, potenza_b | REAL NULL. Solo i miracoli: potenza = `a + b × Fede` (D16). Nessun valore predefinito; il Master li modifica dall'editor con effetto immediato. |
-| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno ogni entità è un riferimento (`fisico`, `voce:<id>`): tipi di danno, status e, dal passo 7c, la risorsa di un costo, le etichette che sono una sfera, le abilità citate (scelte tecniche 199, 239–241). |
+| potenza_a, potenza_b | REAL NULL. Solo i miracoli: `a + b × Fede` (D16). Nessun valore predefinito; il Master li modifica dall'editor con effetto immediato. |
+| potenza_c | REAL NULL, ≥ 0 (CHECK). Solo i miracoli (D67): potenza = `(1 + c × (grado − 1)) × (a + b × Fede)`. NULL vale 1, ciò che l'editor propone; 0 = il grado non conta. Revisione `0022`. |
+| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno ogni entità è un riferimento (`fisico`, `voce:<id>`): tipi di danno, status e, dal passo 7c, la risorsa di un costo, le etichette che sono una sfera, le abilità citate (scelte tecniche 199, 239–241). Da D63 anche la sfera di cui una formula legge il grado (`formula.sfera`, `scaling[].sfera`: scelte 1122–1124). La ricarica (`cooldown`) ha un valore e un'unità: turni oppure tempo di gioco, fino agli anni (D73, scelta 1135). |
 | livello_lancio | INTEGER NULL, da 1 a 10. Solo gli incantesimi (CHECK). Serve all'overcast, calcolato al lancio. NULL = non stimato: nessun overcast (scelta tecnica 251). |
 | efficacia | INTEGER NULL, ≥ 1. Il moltiplicatore delle formule «× efficacia». NULL = vale il grado con cui l'abilità viene usata (scelta tecnica 250). |
 | mech_versione | INTEGER |
@@ -326,15 +327,20 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 |---|---|
 | id | È l'id che usano cooldown, usi, cariche, trigger e diario. |
 | portatore | `pg_id` / `npc_id`: esattamente uno dei due (CHECK). Nessuna creatura: le abilità di una specie arrivano con le concessioni (scelta tecnica 213). |
-| abilita_id | FK abilita, NOT NULL. `UNIQUE(pg_id, abilita_id)` e `UNIQUE(npc_id, abilita_id)`. |
+| abilita_id | FK abilita, NOT NULL. **Nessuna unicità su portatore e abilità** (D62, revisione `0022`): chiuso un ciclo l'istanza resta a X e si riapprende con un'istanza nuova, quindi un personaggio può averne più d'una. |
 | parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2). Due FK composte, `(parent_id, pg_id)` e `(parent_id, npc_id)`, con `UNIQUE(id, pg_id)` e `UNIQUE(id, npc_id)`: il database garantisce che ramo e madre siano dello stesso portatore (scelta tecnica 214). Vuoto se e solo se la definizione non deriva da nulla; la definizione di un ramo deriva da quella della madre: lo garantisce il servizio. |
-| grado | INTEGER, da 1 al grado X della definizione |
+| grado | INTEGER, da 1 al grado X della definizione. È il grado di **questa** istanza e non scende mai per effetto di un ciclo (D62). Il grado con cui l'abilità si usa è quello di §4.7b. |
 | pct | REAL, da 0 a 100 |
-| cicli_chiusi | INTEGER DEFAULT 0 |
+| cicli_chiusi | INTEGER DEFAULT 0. Un'istanza chiude un ciclo solo (D62): per le istanze nuove vale 0 o 1 (scelte 1106, 1107). |
 | usi | INTEGER DEFAULT 0. Lo scrive l'uso (passo 7c). |
 | acquisita_at | |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
+
+**Più istanze della stessa abilità (D62).** «Tornare ai fondamentali» fa nascere una nuova istanza della stessa definizione, al grado I, accanto a quella di prima (stessa madre, se è un ramo). Ogni istanza ha il suo storico d'uso, il suo ramo e la sua specializzazione. Il servizio è `pg_abilita.riapprendi`.
+
+### 4.3b `ricarica` (D73)
+`(istanza_id PK e FK pg_abilita ON DELETE CASCADE, secondi REAL > 0, lunga BOOLEAN)`. La ricarica in corso di un'istanza: i secondi di tempo di gioco che mancano (D15). `lunga` = non è nata in turni di scontro (ore, giorni, mesi, anni): «Nuovo scontro» e la morte non la svuotano. Scala solo quando per il portatore passa il tempo; nessun uso dell'ora reale. Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1133–1137).
 
 ### 4.4 `particolarita`
 | Colonna | Note |
@@ -360,7 +366,7 @@ Dal passo 7d una variante o una specializzazione può nascere da una richiesta a
 
 Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 - una skill non ha varianti;
-- una specializzazione nasce solo alla chiusura di un ciclo, quindi con grado ≥ X; nascendo chiude il ciclo (scelta tecnica 218);
+- una specializzazione nasce solo alla chiusura di un ciclo, quindi con grado ≥ X; nascendo chiude il ciclo, e l'istanza resta al grado X (D62: sostituisce la scelta tecnica 218). Un'istanza ne riceve una sola;
 - una variante di miracolo la crea solo un Master.
 
 ### 4.5 `pg_titolo`
@@ -432,17 +438,26 @@ Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
 - **`uso_nodo`**: `(uso_id FK uso_abilita, istanza_id FK pg_abilita)`, PK su entrambi;
 - **`roll_nodo`**: `(roll_id FK rolls, istanza_id FK pg_abilita, mod INTEGER, testo)`, PK su `(roll_id, istanza_id)`, per i tiri. `mod` e `testo` sono il bonus e la nota di quel nodo (scelta tecnica 260).
 
-Un servizio verifica che i nodi appartengano allo stesso albero e che, se sono più di uno, ciascuno sia a grado X. Il grado usato è quello del nodo, o la somma dei nodi combinati.
+Un servizio verifica che i nodi siano validi e che, se sono più di uno, ciascuno sia a grado X. Il grado usato è quello del nodo, o la somma dei nodi combinati.
+
+**Nodi validi (D64).** Dove serve un nodo valgono quel nodo e ogni suo discendente, non il contrario: un incantesimo di Vis si lancia con Vis o con una sua specializzazione; «Spada: Iaido» non si esegue con «Spada». La catena dei genitori si risale con la stessa funzione degli status derivati. **Il nodo scelto decide** il grado usato, le passive applicate (le specializzazioni dei nodi validi non scelti tacciono per quell'azione) e dove l'uso si registra: contano un uso i nodi scelti, e lo storico di un'istanza elenca gli usi registrati su di lei (scelte 1117–1121).
 
 Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Quale albero vale per ogni tipo di abilità, il nodo predefinito e con quale grado agisce l'abilità: scelte tecniche 245–249.
 
-### 4.7b Le tre letture del grado (D10)
-Tre funzioni separate, senza scorciatoie:
-- `grado_complessivo(radice)`: somma della radice e di tutti i rami, a qualsiasi profondità;
-- `grado_nodo(istanza)`: il grado di quel nodo;
-- `padroneggiato(istanza)`: grado del nodo ≥ X della sua definizione.
+### 4.7b Le letture del grado (D10, D62)
+Funzioni separate, senza scorciatoie:
+- `grado_nodo(istanza)`: il grado di quella sola istanza. Serve a chiudere il suo ciclo;
+- `grado_abilita(istanza)`: **il grado dell'abilità con tutte le sue istanze** (D62). Si sommano i gradi delle istanze a X; se nessuna è a X vale la più alta. I rami non entrano. È il grado con cui l'abilità si usa, per ogni tipo;
+- `grado_complessivo(radice)`: il grado dell'abilità di base più quello di ogni ramo, a qualsiasi profondità;
+- `padroneggiato(istanza)`: l'abilità ha almeno un'istanza al grado X della sua definizione.
 
-Nessuna delle tre concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padronanza per combinare nodi e chiudere un ciclo).
+| Istanze possedute | `grado_abilita` di Spada | `grado_complessivo` |
+|---|---|---|
+| Spada IV, Spada III | 4 | 4 |
+| Spada X, Spada: Iaido II, Spada V | 10 | 12 |
+| Spada X, Spada: Iaido V, Spada X | 20 | 25 |
+
+Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padronanza per combinare nodi).
 
 ### 4.8 Colonne nuove su tabelle esistenti
 - `characters.razza_id FK razza NULL`. Il testo originale resta finché la voce non è decisa (D6), poi si contrae.
@@ -488,6 +503,11 @@ Attenzione: `sphere_reqs` applica **due soglie** che contraddicono D3 e D10 ("ne
 La regola "combinazione = Grado VII in ogni sfera" (`COMBO_GRADE`) sparisce come requisito: sotto il livello di lancio un incantesimo combinato conta come overcast, come ogni altro (D30, A23).
 
 **Fatto al passo 7c**, con la colonna «Cosa propongo per la soglia» applicata com'è. `sphere_grade` e `COMBO_GRADE` non esistono più. Il grado in una sfera si legge dall'istanza della skill che ne è la conoscenza (`uso.gradi_sfere`), e l'overcast si calcola al lancio in `uso.paradigma`.
+
+**Dopo D62–D64.** Tre precisazioni, tutte in `uso.paradigma`:
+- **Il grado di un nodo è quello della sua abilità** (`grado_abilita`): con più istanze della conoscenza di una sfera, la somma di quelle a X, altrimenti la più alta. Vale per il punto 1 e per l'overcast.
+- **Il grado nella sfera è anche una grandezza delle formule** (D63). Una formula di un incantesimo può citarlo come moltiplicatore o come scala, indicando la sfera per id. Il valore è quello del paradigma scelto al lancio. Chi non lo cita non lo sente: nessun effetto implicito. L'overcast non cambia.
+- **I nodi fra cui si sceglie** sono la conoscenza della sfera e le sue specializzazioni (D64). Il nodo proposto all'apertura è la radice; se il personaggio la sta riapprendendo, la sua istanza più recente.
 
 ---
 
@@ -589,6 +609,12 @@ Nei dati non c'è oggi nessun miracolo con meccanica: 0 sui PG, 0 nella Forgia. 
 - Un miracolo non accetta le basi «incantesimo» e «arma» né i moltiplicatori magico e fisico.
 - Il favore: uno status con il modificatore `potenza_miracoli` aumenta o diminuisce la potenza in percentuale.
 - La conversione dei modelli è `mech_templates.per_miracolo`, con un esempio in [PASSO7D.md](PASSO7D.md).
+
+### Il grado moltiplica la potenza (D67)
+- `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`. `c` è `abilita.potenza_c`; vuoto vale 1; con 0 il grado non conta.
+- Il grado è quello con cui il miracolo viene usato: `grado_abilita` (D62).
+- La formula resta in un punto solo (`rules.potenza_esito`); i modificatori di D27 si applicano dopo il fattore del grado.
+- «Cura» è di Luxor (D61), con `a = 50`, `b = 0,1`, `c = 1`.
 
 ---
 
@@ -911,3 +937,20 @@ Dettagli in [D80_D82.md](D80_D82.md).
 1010. **In uno scontro uno status non porta più critico o blocco oltre il tetto.** Prima, se arrivava durante lo scontro, lo superava. (D69)
 1011. **Un talento si dà alla sua rarità, o più in alto.** Più in basso è rifiutato; se il talento non ha ancora una rarità, la scegli quando lo dai. (D76)
 1012. **Se alzi la rarità di un talento, chi lo aveva più in basso sale con lui.** (scelta 1013)
+
+### Istanze multiple, grado nella sfera, potenza dei miracoli, ricariche lunghe (D61–D64, D67, D73)
+Dettagli in [D61_D73.md](D61_D73.md).
+
+1100. **Chiuso un ciclo, l'abilità resta al grado X.** Non torna più al grado I. (D62)
+1101. **Per un nuovo ciclo premi «Torna ai fondamentali»**: nasce un'altra «Spada», al grado I, accanto a quella di prima. Lo fa il giocatore per il suo personaggio, senza chiedertelo. (D62)
+1102. **Più istanze della stessa abilità contano insieme**: si sommano quelle a X; se nessuna è a X vale la più alta. Due «Dardo Arcano» a X valgono Dardo Arcano 20. (D62)
+1103. **Ogni istanza ha il suo ramo e la sua passiva**, nati dal suo solo storico d'uso. Le passive restano tutte attive. (D62)
+1104. **Una specializzazione vale dove serve la disciplina madre, non il contrario**: un incantesimo di Vis si lancia con «Vis: Fisica quantica»; «Spada: Iaido» non si esegue con «Spada». (D64)
+1105. **Il nodo con cui lanci decide le passive**: con la specializzazione valgono le sue, con la radice quelle della radice. (D64)
+1106. **L'uso si registra sul nodo scelto**: è lui a contarlo e a trovarlo nel suo storico. (D64)
+1107. **Un incantesimo può dipendere dal grado nella sfera**, se chi lo scrive lo mette nella formula. Quelli che esistono non cambiano. (D63)
+1108. **Il grado di un miracolo ne moltiplica la potenza**: al grado X vale dieci volte il grado I, con `c = 1`. Lo cambi dall'editor; con `c = 0` il grado non conta. (D67)
+1109. **«Cura» è nel catalogo, ed è di Luxor.** (D61)
+1110. **Una ricarica può durare giorni, mesi o anni di gioco.** Scala quando fai passare il tempo, non con l'orologio vero, e resta dopo lo scontro. (D73)
+1111. **«All In» si ricarica in un giorno di gioco**, senza costo. (D73)
+1112. **«Nuovo scontro» svuota solo le ricariche a turni.** (D73)

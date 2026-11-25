@@ -35,7 +35,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import pg_abilita as PA
-from .. import libreria_forgia, risorse, rules, status
+from .. import libreria_forgia, ricariche, risorse, rules, status
 from .. import status_istanze as SI
 from .. import uso as USO
 from .. import tipi_danno as TD
@@ -111,11 +111,12 @@ def _target(db: Session, user: User, c: Character, t: TargetIn) -> tuple[dict | 
     return cb, None
 
 
-def _ricariche(c: Character) -> dict[str, int]:
-    """Le ricariche a turni della plancia che sono di un'abilità del catalogo, per chiave del motore. Una riga senza
-    `istanza_id` è un promemoria scritto a mano o un'abilità di prima: non blocca nulla."""
-    return {USO.chiave(x["istanza_id"]): int(rules.num(x.get("turns"))) for x in (c.combat or {}).get("cooldowns") or []
-            if isinstance(x.get("istanza_id"), int) and rules.num(x.get("turns")) > 0}
+def _ricariche(db: Session, c: Character) -> tuple[dict[str, int], dict[str, float]]:
+    """Le ricariche in corso delle abilità del catalogo, per chiave del motore: quelle a turni ({chiave: turni}) e
+    quelle lunghe, in tempo di gioco ({chiave: secondi}, D73). Sono righe per istanza (app/ricariche.py). Un
+    promemoria scritto a mano sulla plancia non blocca nulla."""
+    a_turni, lunghe = ricariche.per_motore(db, c)
+    return {USO.chiave(i): t for i, t in a_turni.items()}, {USO.chiave(i): s for i, s in lunghe.items()}
 
 
 def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, dict, object, dict | None, object, dict]:
@@ -128,7 +129,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
         raise HTTPException(422, str(ex)) from None
     me = pg_combatant(c)
     me["id"] = SELF
-    me["cooldown"] = _ricariche(c)
+    me["cooldown"], me["ricarica_lunga"] = _ricariche(db, c)
     tgt, ref = _target(db, user, c, data.bersaglio)
     if tgt is not None:
         hostile_side = data.bersaglio.tipo != "pg"
@@ -158,7 +159,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
     c = get_char(char_id, user, db)
     me = pg_combatant(c)
     pub = E.public(E.new_state([me], risorse.codici(db)))["combattenti"][me["id"]]["abilita"]
-    cds = _ricariche(c)
+    cds, lunghe = _ricariche(db, c)
     # Bersagli possibili: i PG del gruppo e le creature dell'incontro in corso (Forgia, «Avvia»)
     pcs = [{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.id))]
     creature = []
@@ -173,9 +174,27 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
             cur = rules.num(hp[i]) if i < len(hp) else mx
             creature.append({"encounter_id": e.id, "index": i, "nome": str(row.get("name") or "Creatura"),
                              "count": int(rules.num(row.get("count")) or 1), "hp": rules.clean(cur), "max": rules.clean(mx)})
-    return {"abilita": [{**a, "ricarica": cds.get(a["id"], 0)} for a in pub
+    # `ricarica` = i turni che mancano; `ricarica_secondi` = il tempo di gioco che manca a una ricarica lunga (D73)
+    return {"abilita": [{**a, "ricarica": cds.get(a["id"], 0), "ricarica_secondi": lunghe.get(a["id"], 0)} for a in pub
                         if a["tipo"] != "passiva" and a.get("istanza_id") is not None],
             "bersagli": {"pg": pcs, "creature": creature}}
+
+
+@router.post("/{istanza_id}/riapprendi", status_code=201)
+def riapprendi(char_id: int, istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Torna ai fondamentali** (D62): il giocatore (per il suo PG) o il Master fa nascere una **nuova istanza**
+    della stessa abilità, al grado I, accanto a quella indicata. Quella di prima resta com'è, con ciò che ha
+    prodotto. Nessun limite, nessuna penalità, nessuna approvazione: ramo e passiva nasceranno alla chiusura della
+    nuova istanza, dal suo storico d'uso. Ritorna la scheda e l'id dell'istanza nata."""
+    c = get_char(char_id, user, db)
+    r = PA.istanza(db, istanza_id)
+    if r is None or r.pg_id != c.id:
+        raise HTTPException(404, f"{c.name} non conosce questa abilità.")
+    try:
+        nuova = PA.riapprendi(db, r)
+    except PA.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    return {"character": save(db, c, user), "istanza_id": nuova.id}
 
 
 @router.post("/anteprima")
@@ -215,11 +234,8 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
     # Chi usa: risorse, ricarica (lista del pannello), registro
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
     m = E.ability(me, USO.chiave(r.id))
-    cd = int(rules.num((m["mech"].get("cooldown") or {}).get("valore")))
-    if cd and (m["mech"].get("cooldown") or {}).get("unita", "turni") == "turni":
-        # la ricarica è dell'istanza, per id: il nome accanto è solo ciò che il pannello mostra
-        combat["cooldowns"] = [x for x in combat["cooldowns"] if x.get("istanza_id") != r.id] \
-            + [{"name": m["nome"], "turns": cd, "istanza_id": r.id}]
+    # la ricarica è dell'istanza, per id (app/ricariche.py): a turni oppure lunga, in tempo di gioco (D73)
+    ricariche.avvia(db, r, m["mech"].get("cooldown"))
 
     def righe(master: bool) -> list[str]:
         out = [str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], master)]

@@ -12,7 +12,8 @@ export type MechOp =
   | "evoca" | "sposta" | "interrompi" | "reindirizza" | "dispel" | "risorsa" | "ruba_buff" | "cd_mod" | "turno_mod"
   | "copia" | "trasforma" | "campo" | "esegui_sotto" | "resuscita" | "salvavita" | "legame" | "riflesso" | "doma"
   | "rivela" | "narrativo";
-/** "potenza": solo nei miracoli, `pct% × (a + b × Fede)` con `pct` = 100 se non indicato (D16, D27). */
+/** "potenza": solo nei miracoli, `pct% × potenza` con `pct` = 100 se non indicato; potenza =
+ *  `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D27, D67). */
 export type MechBase = "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza";
 export type MechKind = "incantesimo" | "miracolo" | "skill" | "attacco" | "passiva";
 export type MechTiming = "mio_turno" | "reazione" | "entrambi";
@@ -23,13 +24,17 @@ export interface MechTrigger { evento: MechEvent; chi?: "se" | "bersaglio"; abil
 export interface MechTarget { lato: MechSide; forma: MechShape; n?: number; raggio?: number; calo?: number; portata?: MechReach }
 export interface MechFormula {
   base: MechBase; min?: number; max?: number; dadi?: string; pct?: number; di?: "se" | "bersaglio";
-  quale?: "max" | "attuale" | "mancante"; molt?: "nessuno" | "moltMag" | "moltFis" | "efficacia"; tipo?: string;
+  quale?: "max" | "attuale" | "mancante"; molt?: "nessuno" | "moltMag" | "moltFis" | "efficacia" | "grado_sfera"; tipo?: string;
   penetrazione?: number;
+  /** molt «grado_sfera» (D63): di quale sfera si legge il grado (il nome o il codice; il server lo salva per id).
+   *  Vuota = l'unica sfera dell'incantesimo. */
+  sfera?: string;
 }
 export interface MechCondition {
   soggetto: "se" | "bersaglio"; test: string; status?: string; valore?: number; testo?: string; entro?: number;
 }
-export interface MechScaling { da: string; status?: string; evento?: string; passo: number; max?: number }
+/** `sfera`: solo con `da: "grado_sfera"` (D63), come in `MechFormula`. */
+export interface MechScaling { da: string; status?: string; evento?: string; sfera?: string; passo: number; max?: number }
 export interface MechAction {
   op: MechOp; status?: string; stack?: number; turni?: number; stat?: string; valore?: number; pct?: number;
   /** op «risorsa»: codice minuscolo di una risorsa del catalogo ("mp", "ki"…) */
@@ -45,12 +50,15 @@ export interface MechEffect {
  *  oppure "stack" (stack di uno status) o "cariche". */
 export interface MechCost { risorsa: string; valore: number; per: "lancio" | "turno"; status?: string }
 
+/** Le unità di una ricarica (D73): i turni di scontro oppure tempo di gioco, anche molto lungo. Tutte si contano sul
+ *  tempo di gioco che passa per il personaggio, mai sull'ora reale. */
+export type MechCdUnit = "turni" | "minuti" | "ore" | "giorni" | "settimana" | "mesi" | "anni";
 /** Costi che non sono una risorsa. */
 export const SPECIAL_COSTS = new Set(["stack", "cariche"]);
 /** Vero se il costo è in una risorsa del catalogo (qualunque: nessun elenco fisso). */
 export const isResourceCost = (risorsa: string) => !SPECIAL_COSTS.has(risorsa);
 export interface Mech {
-  v: 1; tipo: MechKind; costi?: MechCost[]; cooldown?: { valore: number; unita: "turni" | "ore" | "giorni" | "settimana" };
+  v: 1; tipo: MechKind; costi?: MechCost[]; cooldown?: { valore: number; unita: MechCdUnit };
   usi?: { n: number; per: "scontro" | "giorno" } | null; timing?: MechTiming; azione?: MechActionSlot;
   durata?: { tipo: MechDuration; turni?: number; interrompibile?: boolean }; tiro_colpire?: boolean; rischio?: number;
   etichette?: string[]; effetti: MechEffect[];
@@ -74,7 +82,7 @@ export interface MechVocabulary {
   reach: Record<MechReach, string>; ops: Record<MechOp, string>; bases: Record<MechBase, string>; mults: Record<string, string>;
   damage_types: string[]; tests: Record<string, string>; scales: Record<string, string>; timings: Record<MechTiming, string>;
   actions: Record<MechActionSlot, string>; durations: Record<MechDuration, string>; resources: Record<string, string>;
-  cd_units: Record<string, string>; kinds: Record<MechKind, string>; max_effects: number;
+  cd_units: Record<string, string>; cd_max?: number; kinds: Record<MechKind, string>; max_effects: number;
   status: { status: Record<string, StatusDef>; modifiers: Record<string, string> };
   templates: MechTemplate[];
 }

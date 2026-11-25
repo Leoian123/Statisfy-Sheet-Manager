@@ -11,7 +11,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from .. import risorse, rules, tempo
+from .. import ricariche, risorse, rules, tempo
 from .. import status_istanze as SI
 from ..auth import current_user
 from ..db import get_db
@@ -131,7 +131,7 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
     else:  # nessun contesto del turno: nulla si rigenera, ma il turno passa lo stesso per le ricariche
         esito = {}
         cd = copy.deepcopy(c.combat or {})
-        pronte = rules.passa_ricariche(cd, rules.TURNO_SECONDI)
+        pronte = ricariche.passa(db, c, rules.TURNO_SECONDI) + rules.passa_ricariche(cd, rules.TURNO_SECONDI)
         set_json(c, "combat", cd)
     combat, _ = _state(c)
     regen = esito.get("rigenerazione") or {}
@@ -167,11 +167,12 @@ def combat_remove_effect(char_id: int, index: int, name: str | None = Query(None
 
 @router.post("/combat/reset")
 def combat_reset(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """«Nuovo scontro»: turno 1, ricariche e registro svuotati. Gli status non si toccano (D50): vivono sul
-    personaggio e scadono con il tempo."""
+    """«Nuovo scontro»: turno 1, ricariche a turni e registro svuotati. Gli status non si toccano (D50): vivono sul
+    personaggio e scadono con il tempo. Nemmeno le ricariche lunghe (D73): le consuma solo il tempo di gioco."""
     c = get_char(char_id, user, db)
     combat, r = _state(c)
     combat.update({"turn": 1, "cooldowns": [], "log": []})
+    ricariche.azzera_turni(db, c)
     _store(c, combat, r)
     return save(db, c, user)
 
@@ -242,6 +243,7 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
         r = {**rules.clamp_resources(r, mx), "hp": 1}  # le altre risorse restano come sono (entro il massimo)
         res_line = "Rinascita sul posto: 1 HP."
     combat.update({"turn": 1, "cooldowns": [], "log": []})
+    ricariche.azzera_turni(db, c)  # le ricariche lunghe restano (D73)
     visti = [x["nome"] for x in persi if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
     if p["protected"]:
         rules.add_log(combat, f"Morte: livello {n(from_level)} protetto, nessuna perdita di livello.")

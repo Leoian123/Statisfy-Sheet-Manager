@@ -788,7 +788,7 @@ sulle schede (`skills`, `active_skills`) non sono offerte e sono rifiutate.
   `istanza_id`, `paradigma`, `ricarica`.
 - **`POST /api/characters/{id}/abilita`** e **`/anteprima`** `{istanza_id, nodi?, bersaglio?, tiri?}`. 404 se il PG non
   conosce quell'istanza; 422 se non ha una meccanica. La risposta dell'uso ha `uso` (la riga dello storico).
-  `combat.cooldowns[]` = `{name, turns, istanza_id}`: la ricarica è dell'istanza.
+  `combat.cooldowns[]` = `{name, turns, istanza_id, secondi, lunga}`: la ricarica è dell'istanza (D73, più sotto).
 - **Storico (solo Master)**: `GET /api/abilita/istanze/{id}/usi` → `{istanza_id, usi: [Uso], paradigma, complessivo, padroneggiata}`;
   `Uso` = `{id, istanza_id, scontro_id, turno, bersagli, insieme_a, esito, at, grado, livello_lancio, overcast, overcast_calcolato, usata_da, nodi: [{istanza_id, nome}]}`.
   `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
@@ -901,7 +901,7 @@ etichette}`: ciò che aggiunge alla base.
 - `POST /api/abilita/istanze/{id}/varianti` `{mech, contesto_dio?}` → 201. Solo incantesimi e miracoli: una skill non
   ha varianti (422).
 - `POST /api/abilita/istanze/{id}/specializzazioni` `{mech, contesto_dio?}` → 201. Serve `grado ≥ x` (422 altrimenti).
-  **Chiude il ciclo**: `cicli_chiusi` + 1, `grado` 1, `pct` 0.
+  **Chiude il ciclo**: `cicli_chiusi` + 1; l'istanza resta al grado X (D62). 422 se ha già chiuso il suo ciclo.
 - `PATCH /api/abilita/particolarita/{id}` `{mech?, contesto_dio?}`; `DELETE /api/abilita/particolarita/{id}` →
   `Conosciute`. Togliere una particolarità non cambia grado né cicli.
 - `mech` di una particolarità: solo `effetti`, `interazioni`, `rider`, `etichette`, almeno uno non vuoto. Ogni altro
@@ -909,6 +909,70 @@ etichette}`: ciò che aggiunge alla base.
   alla base; una specializzazione come una passiva. I nomi dei tipi di danno e degli status diventano riferimenti.
   `contesto_dio`: solo per i miracoli, un testo senza effetti.
 - 403 per i giocatori, 404 se il personaggio, l'istanza o la particolarità non esistono.
+
+### Istanze multiple, grado nella sfera, potenza per grado, ricariche lunghe (D61–D64, D67, D73)
+Riassunto in `docs/migrazione/D61_D73.md`.
+
+**Più istanze della stessa abilità (D62).** Un personaggio può avere più istanze della stessa definizione.
+- `POST /api/characters/{id}/abilita/{istanza_id}/riapprendi` → 201 `{character: Character, istanza_id}`. «Torna ai
+  fondamentali»: nasce una nuova istanza della stessa abilità, al grado I, accanto a quella indicata (stessa madre se è
+  un ramo). Il giocatore per il suo PG, o il Master. Nessuna approvazione, nessuna condizione sul grado, nessun limite.
+  404 se il PG non conosce quell'istanza. 422 se l'istanza è concessa da una fonte, o se il tipo non ha cicli.
+- `POST /api/abilita/istanze/{id}/riapprendi` → 201 `Conosciute` con `id` = la nuova istanza. Solo Master, PG e PNG.
+- `POST /api/abilita/portatori/{tipo}/{id}` resta per ciò che il personaggio non conosce: 422 «conosce già».
+- `POST /api/abilita/istanze/{id}/specializzazioni`: chiude il ciclo e **l'istanza resta al grado X** (`cicli_chiusi`
+  + 1; `grado` e `pct` non cambiano). 422 se l'istanza ha già chiuso il suo ciclo.
+- `AbilitaConosciuta`, campi nuovi: `istanze` (quante ne ha di quell'abilità), `istanza_n` (quale è, da 1),
+  `grado_abilita` (la somma dei gradi delle istanze a X; se nessuna è a X, il più alto), `a_x`, `ciclo_chiuso`,
+  `deriva_catena` (lei e le skill da cui deriva, per id). `grado` resta quello dell'istanza. `padroneggiata` = l'abilità
+  ha un'istanza a X. `complessivo` = `grado_abilita` dell'abilità di base più quello di ogni ramo. `puo_evolvere` =
+  quell'istanza ha chiuso il ciclo, o lo sta chiudendo, senza ancora il suo ramo.
+- Un'evoluzione accettata apre il ramo sotto l'istanza indicata dalla richiesta (`risultato.parent_id`).
+- Nello scontro e in «Usa abilità» ogni istanza è una voce distinta: `nome` = «Dardo Arcano (2ª istanza)», `grado` =
+  `grado_abilita`.
+
+**Paradigma (D64).** `paradigma[].nodi` = i nodi validi: l'abilità richiesta e ogni suo discendente, mai un antenato.
+- Skill: lei (con le sue altre istanze) e i suoi rami. Incantesimo: per ogni sfera, la conoscenza e le sue
+  specializzazioni. 422 «non la disciplina da cui deriva» se si indica la skill madre per eseguire un ramo.
+- Nodo: `{id, abilita_id, nome, parent_id, profondita, grado, grado_istanza, istanze, istanza_n, x, padroneggiato}`.
+  `grado` = quello con cui l'abilità si usa scegliendolo (`grado_abilita`); `grado_istanza` = quello dell'istanza.
+- Più istanze della stessa abilità scelte insieme contano una volta; abilità diverse si combinano se ciascuna è
+  padroneggiata.
+- L'uso si registra sui nodi scelti: `usi` cresce su quelli (e sull'incantesimo o sul miracolo usato). Una skill
+  eseguita con una sua specializzazione conta sulla specializzazione. `GET /api/abilita/istanze/{id}/usi` elenca gli
+  usi registrati su quell'istanza, anche di un'altra abilità eseguita con lei come nodo.
+- Le specializzazioni dei nodi validi non scelti non si applicano a quell'azione.
+
+**Il grado nella sfera (D63).** Dentro `mech` di un incantesimo:
+- `formula.molt: "grado_sfera"` moltiplica il valore per il grado nella sfera; `scaling[].da: "grado_sfera"` aggiunge
+  `passo`% per grado. `formula.sfera` / `scaling[].sfera` = la sfera: salvata come `voce:<id>`, in ingresso anche il
+  codice o il nome; vuota = l'unica sfera dell'incantesimo.
+- 422: più sfere e nessuna indicata; una sfera che l'incantesimo non ha (anche cambiando `sfere`); una sfera che non è
+  nel catalogo; un tipo che non è un incantesimo.
+- Il valore è il grado del paradigma scelto al lancio per quella sfera; 0 se non è studiata.
+- `forge/meta → mech`: `mults.grado_sfera`, `scales.grado_sfera`.
+
+**Potenza dei miracoli (D67).** `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`.
+- `potenza_c` in `AbilitaDef`, in `POST` e `PATCH /api/abilita` e nel contenuto della richiesta `miracolo`: ≥ 0, solo
+  miracoli; `null` vale 1; 0 = il grado non conta.
+- `AbilitaConosciuta.potenza` = `{a, b, c, fede, grado, valore, modificatori?}`; `grado` = `grado_abilita`.
+- `Catalogo`: `potenza_c_predefinita: 1`, `anteprima_potenza: {gradi: [1, 5, 10], fedi: [0, 100, 500, 1000]}`.
+- Forgia, miracoli: bozza `potenzaC` (vuoto = 1); `computed.power` = `{a, b, c, definita, anteprima: [{fede,
+  valore}] (al grado I), per_grado: [{grado, valori: [{fede, valore}]}], valore}`.
+- «Cura» è nel catalogo di partenza: miracolo di Luxor, `a = 50`, `b = 0,1`, `c = 1` (D61).
+
+**Ricariche (D73).** `mech.cooldown` = `{valore: 0–9999, unita: "turni" | "minuti" | "ore" | "giorni" | "settimana" |
+"mesi" | "anni"}`. Si contano in secondi di tempo di gioco (un mese = 30 giorni, un anno = 365).
+- `Character.combat.cooldowns[]` = `{name, turns, istanza_id?, secondi?, lunga?}`. Con `istanza_id` è la ricarica di
+  un'abilità del catalogo (una riga per istanza, `secondi` = tempo di gioco che manca, `lunga` = non è in turni); senza
+  è un promemoria scritto a mano. Si legge e basta.
+- `GET /api/characters/{id}/abilita`: `ricarica` (turni) e `ricarica_secondi` (una ricarica lunga).
+- Scontro: `combattenti[..].ricarica_lunga` = `{chiave dell'abilità: secondi}`; a ogni fine turno perde 6 secondi; chi
+  salva lo scontro la riporta sul personaggio. `ricarica_reale` non c'è più. `cd` di un'abilità porta l'unità.
+- 422 usando un'abilità in ricarica: «manca ancora 1 giorno di tempo di gioco».
+- `POST /api/characters/{id}/combat/reset` e la morte svuotano le ricariche a turni, non quelle lunghe.
+- `POST /api/tempo/avanza`, la fine turno e il riposo le fanno scalare; `pronte` porta i nomi di quelle tornate pronte.
+- `forge/meta → mech`: `cd_units` (sette unità), `cd_max`.
 
 ## Editor del catalogo (`/api/catalogo`, solo master)
 Gli editor delle voci che il resto del programma indica per id ([EDITOR_CATALOGO.md](migrazione/EDITOR_CATALOGO.md)):

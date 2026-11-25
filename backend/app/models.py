@@ -799,7 +799,7 @@ class Abilita(Base):
     """Definizione di base di un'abilità (D1): una sola per tutti, voce del catalogo (nome, descrizione, grado X).
     Il tipo è `voce.sottotipo`; `sottotipo` qui ne è la copia garantita dal database (foreign key composta verso
     `voce`), e serve ai vincoli: il dio è obbligatorio per i miracoli e vietato agli altri (D16), la potenza
-    `a + b × Fede` è solo dei miracoli, sfera, categoria e derivazione sono solo delle skill.
+    `(1 + c × (grado − 1)) × (a + b × Fede)` (D67) è solo dei miracoli, sfera, categoria e derivazione sono solo delle skill.
     `mech` è la meccanica validata da `app.mech.Mech`; vuota = non ancora definita. Al suo interno tipi di danno e
     status sono riferimenti (`fisico`, `voce:<id>`), mai nomi (D41). `sfera_id` è valorizzato solo sulla skill
     «conoscenza della sfera», una per sfera (D3). `deriva_da_id`: la skill nasce come ramo di un'altra («Spada:
@@ -810,7 +810,9 @@ class Abilita(Base):
         UniqueConstraint("sfera_id"),
         CheckConstraint(_in("sottotipo", _TIPI_ABILITA), name="sottotipo"),
         CheckConstraint("(sottotipo = 'miracolo') = (dio_id IS NOT NULL)", name="dio"),
-        CheckConstraint("sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL)", name="potenza"),
+        CheckConstraint("sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL AND potenza_c IS NULL)",
+                        name="potenza"),
+        CheckConstraint("potenza_c IS NULL OR potenza_c >= 0", name="potenza_c"),
         CheckConstraint("sottotipo = 'skill' OR (sfera_id IS NULL AND categoria_id IS NULL AND deriva_da_id IS NULL)",
                         name="solo_skill"),
         CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"),
@@ -825,6 +827,9 @@ class Abilita(Base):
     dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id"), nullable=True, default=None, index=True)
     potenza_a: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     potenza_b: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D67: quanto il grado moltiplica la potenza, `(1 + c × (grado − 1)) × (a + b × Fede)`. Vuoto = 1 (ciò che
+    # l'editor propone); 0 = il grado non conta
+    potenza_c: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     mech: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     mech_versione: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     sfera_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
@@ -855,7 +860,8 @@ _TIPI_PARTICOLARITA = ("variante", "specializzazione")
 
 class PgAbilita(Base):
     """L'istanza: «questo personaggio conosce quella definizione» (D1). Contiene solo i dati suoi: grado, percentuale,
-    cicli chiusi, usi. **Non ha né nome né meccanica**: l'abilità effettiva si calcola in lettura (base più
+    cicli chiusi, usi. **Un personaggio può averne più d'una della stessa definizione** (D62): chiuso un ciclo l'istanza
+    resta al grado X, e per un nuovo ciclo ne nasce un'altra (`pg_abilita.riapprendi`). **Non ha né nome né meccanica**: l'abilità effettiva si calcola in lettura (base più
     particolarità, app/pg_abilita.py) e non si salva mai come copia. Il portatore è un PG o un PNG: esattamente uno.
     `parent_id` è l'albero delle evoluzioni del personaggio (D2): l'istanza di un ramo («Spada: Iaido») sta sotto
     quella della skill da cui la sua definizione deriva. Le due foreign key composte `(parent_id, pg_id)` e
@@ -869,8 +875,8 @@ class PgAbilita(Base):
     app/concessioni.py (`allinea`); se la concessione sparisce, il database la toglie con lei (ON DELETE CASCADE)."""
     __tablename__ = "pg_abilita"
     __table_args__ = (
-        UniqueConstraint("pg_id", "abilita_id"),
-        UniqueConstraint("npc_id", "abilita_id"),
+        # D62: un personaggio può avere **più istanze della stessa abilità** (chiuso un ciclo l'istanza resta a X e si
+        # riapprende con un'istanza nuova): non c'è più un vincolo di unicità su portatore e abilità
         UniqueConstraint("id", "pg_id"),
         UniqueConstraint("id", "npc_id"),
         ForeignKeyConstraint(["parent_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
@@ -957,6 +963,19 @@ class UsoAbilita(Base):
     overcast: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+
+
+class Ricarica(Base):
+    """La ricarica in corso di un'abilità che un personaggio conosce (D39, D73): **una riga per istanza**, con il tempo
+    di gioco che manca (`secondi`, D15). La fa scalare solo il tempo che passa per il portatore (`avanza_tempo`, e a
+    fine turno il motore di combattimento): nessun uso dell'ora reale. `lunga` = la ricarica non è in turni (ore,
+    giorni, mesi, anni): «Nuovo scontro» non la svuota. L'abilità si indica per id dell'istanza, mai per nome; se
+    l'istanza sparisce la ricarica sparisce con lei. Solo app/ricariche.py la scrive."""
+    __tablename__ = "ricarica"
+    __table_args__ = (CheckConstraint("secondi > 0", name="secondi"),)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), primary_key=True)
+    secondi: Mapped[float] = mapped_column(Float, nullable=False)
+    lunga: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class UsoNodo(Base):

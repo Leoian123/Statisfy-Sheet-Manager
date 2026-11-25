@@ -11,9 +11,12 @@ personaggio, passo 7b) la indica per id e non ne copia mai né il nome né la me
 Regole:
 - il tipo (`incantesimo`, `miracolo`, `skill`, `passiva`, `attiva`) è `voce.sottotipo` e non cambia mai; il nome è
   unico dentro lo stesso tipo (D34);
-- un miracolo ha sempre il suo dio, per id, e solo lui ha la potenza `a + b × Fede` (D16, D27): qui si salvano i
-  due numeri; un effetto della meccanica la usa con la base `potenza` (app/mech.py), e allora i due numeri sono
-  obbligatori. La calcola `rules.potenza_miracolo`, il solo punto che lo fa;
+- un miracolo ha sempre il suo dio, per id, e solo lui ha la potenza `(1 + c × (grado − 1)) × (a + b × Fede)` (D16,
+  D27, D67): qui si salvano i tre numeri; un effetto della meccanica la usa con la base `potenza` (app/mech.py), e
+  allora `a` e `b` sono obbligatori (`c` vuoto vale 1). La calcola `rules.potenza_miracolo`, il solo punto che lo fa;
+- una specializzazione è anche la disciplina da cui deriva (D64): `catena` ed `e_un` risalgono `deriva_da_id`;
+- una formula di un incantesimo può leggere il grado nella sfera (D63), indicando la sfera per id: `_controlla`
+  verifica che sia una delle sue;
 - **il tipo di danno di un miracolo deriva dal dominio del suo dio** (D41) e non si scrive a mano: `mech_di_miracolo`
   lo impone quando la meccanica si salva e di nuovo quando si legge (se il dio cambia dominio, cambia per tutti);
 - le sfere di un incantesimo sono righe di `incantesimo_sfera`, con `grado_richiesto` vuoto = non stimato (D3);
@@ -96,16 +99,22 @@ def _effetti(m: dict):
 RIF_ATTACCO = "attacco"  # l'attacco base: non è un'abilità del catalogo, è vocabolario del motore (come `fisico`)
 
 
-def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata) -> dict:
+def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata, sfera=None) -> dict:
     """Copia della meccanica con ogni riferimento passato dalla sua funzione: `tipo` i tipi di danno, `st` gli status,
     `risorsa(testo, azione)` la risorsa di un costo o dell'azione «risorsa», `etichetta` le etichette (anche quella di
     un rider), `citata` le abilità citate (dopo quale abilità, combo, fusione), `stat` ciò a cui si riferisce una
-    modifica o uno status (una statistica, un tipo di danno), `evocata` la specie di un'evocazione. È l'elenco
-    completo di ciò che in una meccanica indica un'entità del catalogo."""
+    modifica o uno status (una statistica, un tipo di danno), `evocata` la specie di un'evocazione, `sfera` la sfera
+    di cui una formula legge il grado (D63; senza, resta com'è). È l'elenco completo di ciò che in una meccanica
+    indica un'entità del catalogo."""
     out = copy.deepcopy(m)
     for e in _effetti(out):
         if e.get("formula"):
             e["formula"]["tipo"] = tipo(e["formula"].get("tipo"))
+            if sfera is not None and e["formula"].get("sfera"):
+                e["formula"]["sfera"] = sfera(e["formula"]["sfera"])
+        for sc in e.get("scaling") or []:
+            if sfera is not None and sc.get("sfera"):
+                sc["sfera"] = sfera(sc["sfera"])
         az = e.get("azione") or {}
         if az.get("status"):
             az["status"] = st(az["status"])
@@ -254,7 +263,18 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
             return t
         # il nome di una specie diventa una voce del bestiario nel punto che lo fa per tutti: la trova, o nasce abbozzo
         return TD.rif_voce(creature.trova_o_crea(db, t).voce_id)
-    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t), st, risorsa, etichetta, citata, stat, evocata)
+
+    def sfera(testo: str) -> str:
+        """La sfera di cui una formula legge il grado (D63): per id, oppure con il codice o il nome."""
+        t = str(testo or "").strip().lstrip("#").strip()
+        vid = TD.voce_di(t)
+        if vid is None:
+            vid = sf.get(catalogo.norm(t))
+        if vid is None or vid not in sf.values():
+            raise AbilitaNonValida(f"Meccanica: «{t}» non è una sfera del catalogo (la sfera di cui la formula legge il grado).")
+        return TD.rif_voce(vid)
+    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t), st, risorsa, etichetta, citata, stat, evocata,
+                    sfera)
 
 
 def tabella(db: Session, tab: Mapping | None = None) -> dict:
@@ -299,7 +319,12 @@ def solo_riferimenti(m: Mapping | None) -> list[str]:
         if TD.voce_di(testo) is None:
             resti.append(f"creatura «{testo}»")
         return testo
-    _traduci(dict(m), lambda t: t, lambda t: t, risorsa, lambda t: t, citata, stat, evocata)
+
+    def sfera(testo: str) -> str:
+        if TD.voce_di(testo) is None:
+            resti.append(f"sfera «{testo}»")
+        return testo
+    _traduci(dict(m), lambda t: t, lambda t: t, risorsa, lambda t: t, citata, stat, evocata, sfera)
     return resti
 
 
@@ -345,7 +370,8 @@ def mech_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
 
     def evocata(testo: str) -> str:
         return (tab.get("creature_nomi") or {}).get(TD.voce_di(testo)) or testo
-    return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata)
+    return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata,
+                    lambda t: TD.nome(tab.get("tipi_danno"), t))
 
 
 def descrivi(tab: Mapping, m: dict | None) -> str:
@@ -380,18 +406,38 @@ def _dominio_di(db: Session, dio_id: int | None) -> int | None:
 
 
 def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | None = None, *,
-            master: bool = True) -> dict | None:
-    """La potenza di un miracolo per una certa Fede: {a, b, fede, valore, modificatori?}; None se non è un miracolo o
-    se i due numeri non sono definiti. `a` è l'abilità del catalogo, oppure il dict di `definizioni` (`potenza_a`,
-    `potenza_b`). `mods` = i modificatori sulla potenza di questo miracolo (già scelti con `calcolo.per_potenza`):
-    il valore passa dalla funzione unica (`rules.potenza_esito`) e, se qualcuno lo tocca, `modificatori` spiega
-    applicati e scartati (`master` = chi legge può vedere il nome di uno status nascosto, D53)."""
-    pa, pb = (a.get("potenza_a"), a.get("potenza_b")) if isinstance(a, Mapping) else (a.potenza_a, a.potenza_b)
+            grado: int = 1, master: bool = True) -> dict | None:
+    """La potenza di un miracolo per una certa Fede e un certo grado (D16, D67):
+    {a, b, c, fede, grado, valore, modificatori?}; None se non è un miracolo o se i numeri non sono definiti. `a` è
+    l'abilità del catalogo, oppure il dict di `definizioni` (`potenza_a`, `potenza_b`, `potenza_c`). `grado` = quello
+    con cui il miracolo viene usato (la somma delle istanze padroneggiate, D62); `c` vuoto vale 1. `mods` = i
+    modificatori sulla potenza di questo miracolo (già scelti con `calcolo.per_potenza`): il valore passa dalla
+    funzione unica (`rules.potenza_esito`) e, se qualcuno lo tocca, `modificatori` spiega applicati e scartati
+    (`master` = chi legge può vedere il nome di uno status nascosto, D53)."""
+    pa, pb, pc = (a.get("potenza_a"), a.get("potenza_b"), a.get("potenza_c")) if isinstance(a, Mapping) \
+        else (a.potenza_a, a.potenza_b, a.potenza_c)
     if pa is None and pb is None:
         return None
-    esito = rules.potenza_esito(pa, pb, fede, list(mods or []))
+    pc = rules.POTENZA_C if pc is None else pc
+    esito = rules.potenza_esito(pa, pb, fede, list(mods or []), c=pc, grado=grado)
     sp = calcolo.spiegazione_per(calcolo.spiega(esito), master)
-    return {"a": pa or 0.0, "b": pb or 0.0, "fede": fede, "valore": esito["valore"], **({"modificatori": sp} if sp else {})}
+    return {"a": pa or 0.0, "b": pb or 0.0, "c": pc, "fede": fede, "grado": grado, "valore": esito["valore"],
+            **({"modificatori": sp} if sp else {})}
+
+
+# ---------------------------------------------------------------- i rami: chi deriva da chi (D20, D64)
+
+def catena(db: Session, abilita_id: int) -> list[int]:
+    """L'abilità e le skill da cui deriva, dalla più vicina: [lei, la madre, la nonna…]. **Una specializzazione è
+    anche la disciplina da cui deriva (D64)**: si risale con la stessa funzione degli status derivati
+    (`status.catena_di`), l'unica che percorre una catena di genitori."""
+    return status.catena_di({a.voce_id: a.deriva_da_id for a in db.scalars(select(Abilita))}, abilita_id)
+
+
+def e_un(db: Session, abilita_id: int, richiesta_id: int) -> bool:
+    """L'abilità `abilita_id` vale dove è richiesta `richiesta_id`? Sì se è lei o se ne deriva, a qualsiasi distanza
+    (D64). Non vale il contrario: la disciplina madre non vale dove è richiesta una sua specializzazione."""
+    return richiesta_id in catena(db, abilita_id)
 
 
 # ---------------------------------------------------------------- categorie delle skill (D60)
@@ -488,7 +534,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
     archiviate comprese:
     {id, nome, tipo, descrizione, stato, archiviata, x_ciclo (None = 10), alias[],
      dio_id, dio (nome), dominio_id (il dominio del dio: da lì il tipo di danno del miracolo, D41),
-     potenza_a, potenza_b, usa_potenza (la meccanica ha un effetto con base `potenza`),
+     potenza_a, potenza_b, potenza_c (D67: quanto il grado moltiplica la potenza; None = 1), usa_potenza (la
+     meccanica ha un effetto con base `potenza`), deriva_catena (lei e le skill da cui deriva, per id: D64),
      mech (riferimenti; per un miracolo con il tipo di danno del dominio), mech_nomi (con i nomi, per mostrarla e modificarla), mech_testo, mech_versione,
      sfere [{id, codice, grado_richiesto}] (incantesimi), tipi_danno [nomi derivati: dalle sfere di un incantesimo,
      dal dominio del dio di un miracolo; D3, D41],
@@ -522,7 +569,9 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "alias": alias.get(a.voce_id, []),
             "dio_id": a.dio_id, "dio": dio["name"] if dio else None,
             "dominio_id": dio.get("domain_id") if dio else None,
-            "potenza_a": a.potenza_a, "potenza_b": a.potenza_b, "usa_potenza": MECH.usa_potenza(mech),
+            "potenza_a": a.potenza_a, "potenza_b": a.potenza_b, "potenza_c": a.potenza_c,
+            "usa_potenza": MECH.usa_potenza(mech),
+            "deriva_catena": status.catena_di({k: v.deriva_da_id for k, v in per_id.items()}, a.voce_id),
             "mech": mech, "mech_nomi": mech_con_nomi(tab, mech), "mech_testo": descrivi(tab, mech),
             "mech_versione": a.mech_versione,
             "sfere": [{"id": r.sfera_id, "codice": codici.get(r.sfera_id), "grado_richiesto": r.grado_richiesto}
@@ -644,11 +693,24 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
         if MECH.usa_potenza(a.mech) and (a.potenza_a is None or a.potenza_b is None):
             raise AbilitaNonValida("La meccanica usa la potenza del miracolo: indica i due numeri, quanto fa senza Fede "
                                    "(a) e quanto aggiunge ogni punto di Fede (b). Non hanno un valore predefinito (D16).")
+        if a.potenza_c is not None and a.potenza_c < 0:
+            raise AbilitaNonValida("Quanto il grado moltiplica la potenza (c) non può essere negativo: 0 = il grado non conta.")
     else:
         if a.dio_id is not None:
             raise AbilitaNonValida("Solo un miracolo ha un dio.")
-        if a.potenza_a is not None or a.potenza_b is not None:
+        if a.potenza_a is not None or a.potenza_b is not None or a.potenza_c is not None:
             raise AbilitaNonValida("Solo un miracolo ha la potenza che dipende dalla Fede.")
+    citate = MECH.sfere_citate(a.mech)
+    if citate:  # D63: la formula dice di quale sfera legge il grado, per id, e la sfera è una di quelle dell'incantesimo
+        sue = list(sfere_ids) if sfere_ids is not None else [r.sfera_id for r in a.sfere]
+        if tipo != "incantesimo" or not sue:
+            raise AbilitaNonValida("La meccanica usa il grado nella sfera: vale solo per un incantesimo che ha le sue sfere.")
+        for rif in citate:
+            if not rif and len(set(sue)) > 1:
+                raise AbilitaNonValida("La meccanica usa il grado nella sfera, e l'incantesimo ha più sfere: indica in "
+                                       "ogni formula a quale sfera si riferisce.")
+            if rif and TD.voce_di(rif) not in sue:
+                raise AbilitaNonValida("La meccanica legge il grado in una sfera che l'incantesimo non ha.")
     if tipo != "incantesimo" and a.livello_lancio is not None:
         raise AbilitaNonValida("Solo un incantesimo ha un livello di lancio.")
     if tipo != "skill" and (a.sfera_id is not None or a.categoria_id is not None or a.deriva_da_id is not None):
@@ -703,7 +765,7 @@ def _lista_sfere(v) -> list[int]:
 
 def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, mech: Any = None,
          dio_id: int | None = None, potenza_a: float | None = None, potenza_b: float | None = None,
-         sfere: list[int] | None = None, sfera_id: int | None = None, deriva_da_id: int | None = None,
+         potenza_c: float | None = None, sfere: list[int] | None = None, sfera_id: int | None = None, deriva_da_id: int | None = None,
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
          livello_lancio: int | None = None, efficacia: int | None = None,
          creata_da: int | None = None) -> Abilita:
@@ -722,7 +784,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     catalogo.imposta_x(db, voce, _x(x_ciclo))
     a = Abilita(voce_id=voce.id, sottotipo=tipo, dio_id=_id(dio_id, "Dio"),
                 potenza_a=_numero(potenza_a, "Potenza senza Fede"), potenza_b=_numero(potenza_b, "Potenza per punto di Fede"),
-                mech=salvata, mech_versione=MECH_VERSIONE, sfera_id=_id(sfera_id, "Sfera"),
+                potenza_c=_numero(potenza_c, "Potenza per grado"), mech=salvata, mech_versione=MECH_VERSIONE, sfera_id=_id(sfera_id, "Sfera"),
                 deriva_da_id=_id(deriva_da_id, "Skill da cui deriva"), categoria_id=_id(categoria_id, "Categoria"),
                 livello_lancio=_livello(livello_lancio), efficacia=_efficacia(efficacia), voce=voce)
     _controlla(db, a, sfere_ids)
@@ -737,7 +799,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
 
 
 def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, mech=_MANCA, dio_id=_MANCA,
-             potenza_a=_MANCA, potenza_b=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
+             potenza_a=_MANCA, potenza_b=_MANCA, potenza_c=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
              categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA, livello_lancio=_MANCA,
              efficacia=_MANCA) -> Abilita:
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1). Cambiano solo i campi indicati; il
@@ -761,6 +823,8 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         a.potenza_a = _numero(potenza_a, "Potenza senza Fede")
     if potenza_b is not _MANCA:
         a.potenza_b = _numero(potenza_b, "Potenza per punto di Fede")
+    if potenza_c is not _MANCA:
+        a.potenza_c = _numero(potenza_c, "Potenza per grado")
     if livello_lancio is not _MANCA:
         a.livello_lancio = _livello(livello_lancio)
     if efficacia is not _MANCA:
@@ -832,6 +896,7 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
         extra["dio_id"] = entry["dio_id"]
         extra["efficacia"] = intero(entry.get("level"), 999)
         extra["potenza_a"], extra["potenza_b"] = entry.get("potenza_a"), entry.get("potenza_b")
+        extra["potenza_c"] = entry.get("potenza_c")
     else:
         extra["categoria_id"] = entry.get("categoria_id")
     return crea(db, tipo, entry.get("name") or "", descrizione=entry.get("effect"), mech=entry.get("mech"),
@@ -840,13 +905,12 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
 
 # ---------------------------------------------------------------- valori di partenza
 
-# I miracoli di partenza (D16: uno solo, «Cura», a = 50, b = 0,1; un solo effetto: cura = 100% della potenza).
-# `dio` è la chiave del dio che lo concede (app/dei.py, `Dio.chiave`): **quale dio conceda «Cura» è una regola del
-# gioco non ancora decisa** (docs/migrazione/DOMANDE_IN_SOSPESO.md, «Passo 7a»), quindi è vuoto e il miracolo non
-# nasce. Il giorno in cui si decide basta scrivere qui la chiave: `assicura_miracoli` lo crea al primo avvio su un DB
-# nuovo, e una revisione lo scrive nei DB esistenti con gli stessi valori (contratto provato da un test).
+# I miracoli di partenza (D16: uno solo, «Cura», a = 50, b = 0,1, c = 1; un solo effetto: cura = 100% della potenza).
+# `dio` è la chiave del dio che lo concede (app/dei.py, `Dio.chiave`): «Cura» è un miracolo di **Luxor** (D61), e il
+# tipo di danno viene dal suo dominio. `assicura_miracoli` lo crea al primo avvio su un DB nuovo; la revisione 0022 lo
+# scrive nei DB esistenti con gli stessi valori (contratto provato da un test). Valori provvisori (D26).
 SEED_MIRACOLI = [
-    {"nome": "Cura", "dio": None, "potenza_a": 50.0, "potenza_b": 0.1,
+    {"nome": "Cura", "dio": "luxor", "potenza_a": 50.0, "potenza_b": 0.1, "potenza_c": 1.0,
      "descrizione": "Il dio chiude le ferite di un alleato.",
      "mech": {"v": 1, "tipo": "miracolo", "tiro_colpire": False,
               "effetti": [{"bersaglio": {"lato": "alleato"}, "azione": {"op": "cura"},
@@ -865,7 +929,8 @@ def assicura_miracoli(db: Session, seed: Iterable[Mapping] | None = None) -> lis
         if g is None:
             raise AbilitaNonValida(f"Seed dei miracoli: il dio «{s['dio']}» di «{s['nome']}» non è nel catalogo.")
         nati.append(crea(db, "miracolo", s["nome"], descrizione=s.get("descrizione"), mech=s.get("mech"),
-                         dio_id=g.voce_id, potenza_a=s.get("potenza_a"), potenza_b=s.get("potenza_b")))
+                         dio_id=g.voce_id, potenza_a=s.get("potenza_a"), potenza_b=s.get("potenza_b"),
+                         potenza_c=s.get("potenza_c")))
     return nati
 
 

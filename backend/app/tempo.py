@@ -28,7 +28,7 @@ from typing import Callable
 from sqlalchemy.orm import Session, object_session
 
 from . import engine as E
-from . import risorse, rules, serialize, status_istanze
+from . import ricariche, risorse, rules, serialize, status_istanze
 from .models import Character, Contesto, Npc
 
 
@@ -54,13 +54,14 @@ def _durata_status(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: in
 
 
 def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
-    """Le ricariche a turni della plancia di un PG (D39): il tempo passa in qualsiasi contesto. Solo i PG hanno una
-    plancia. Ritorna {pronte: i nomi delle abilità tornate pronte}."""
-    if not isinstance(p, Character) or not (p.combat or {}).get("cooldowns"):
-        return {"pronte": []}
-    combat = copy.deepcopy(p.combat)
-    pronte = rules.passa_ricariche(combat, secondi)
-    p.combat = combat
+    """Le ricariche (D39, D73): il tempo passa in qualsiasi contesto. Quelle delle abilità del catalogo sono righe per
+    istanza, anche lunghe giorni, mesi o anni (app/ricariche.py), di PG e PNG; i promemoria scritti a mano sulla
+    plancia di un PG scalano con `rules.passa_ricariche`. Ritorna {pronte: i nomi delle abilità tornate pronte}."""
+    pronte = ricariche.passa(object_session(p), p, secondi)
+    if isinstance(p, Character) and (p.combat or {}).get("cooldowns"):
+        combat = copy.deepcopy(p.combat)
+        pronte += rules.passa_ricariche(combat, secondi)
+        p.combat = combat
     return {"pronte": pronte}
 
 

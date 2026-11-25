@@ -417,7 +417,15 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
             </>}
             {f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
               <Sel label="Moltiplicatore" value={f.molt ?? "nessuno"} opts={entries(vocab.mults).filter(([x]) => k.kind !== "miracolo" || x === (f.molt ?? "nessuno") || (x !== "moltMag" && x !== "moltFis"))}
-                onChange={(v) => setF("molt", v === "nessuno" ? undefined : v)} />}
+                onChange={(v) => up((e) => {
+                  const nf = { ...(e.formula ?? f) };
+                  if (v === "nessuno") delete nf.molt; else nf.molt = v as MechFormula["molt"];
+                  if (v !== "grado_sfera") delete nf.sfera;
+                  e.formula = nf;
+                })} />}
+            {f.molt === "grado_sfera" && f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
+              <span title="Di quale sfera si legge il grado: il nome o il codice (es. Vis). Vale il grado del nodo scelto al lancio per quella sfera, o la somma dei nodi combinati. Vuota = l'unica sfera dell'incantesimo; con più sfere va indicata.">
+                <Txt label="Sfera" value={f.sfera} ph="l'unica che ha" onChange={(v) => setF("sfera", v)} /></span>}
             {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
               ? <span className="xs muted mc-nota" title="Il tipo di danno di un miracolo deriva dal dominio del suo dio: non si sceglie qui (D41)">Tipo: il dominio del dio</span>
               : <Sel label="Tipo" value={f.tipo ?? "magico"} opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />}
@@ -493,6 +501,7 @@ function ScaleRow({ s, k, onChange, onRemove }: { s: MechScaling; k: K; onChange
       }} />
       {(s.da === "stack" || s.da === "consumati") && <StatusSel value={s.status} k={k} onChange={(v) => set("status", v)} />}
       {s.da === "storico" && <Txt label="Evento" value={s.evento} ph="es. uccide" onChange={(v) => set("evento", v)} />}
+      {s.da === "grado_sfera" && <Txt label="Sfera" value={s.sfera} ph="l'unica che ha" onChange={(v) => set("sfera", v)} />}
       <Num label="Passo" unit="%" value={s.passo} ph="10" onChange={(v) => set("passo", v ?? 0)} />
       <Num label="Tetto" unit="%" min={0} max={1000} value={s.max} ph="nessuno" onChange={(v) => set("max", v)} />
       <button type="button" className="btn icon ghost mc-rm" aria-label="Togli lo scaling" title="Togli" onClick={onRemove}>✕</button>
@@ -610,6 +619,13 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
           </>}
           <Check label="Tiro per colpire" checked={m.tiro_colpire ?? true} title="Senza tiro l'effetto colpisce sempre (come il Dardo Magico)"
             onChange={(v) => edit((n) => { n.tiro_colpire = v; })} />
+          {m.tipo !== "passiva" && <>
+            <Num label="Ricarica" int min={0} max={vocab.cd_max ?? 9999} value={m.cooldown?.valore || undefined} ph="nessuna"
+              title="Dopo l'uso l'abilità non si può riusare per questo tempo. In turni di scontro oppure in tempo di gioco (ore, giorni, mesi, anni): una ricarica lunga scala quando per il personaggio passa il tempo, anche fuori dagli scontri. Vuota = nessuna (nella Forgia: quella del passo successivo)."
+              onChange={(v) => edit((n) => { if (v) n.cooldown = { valore: v, unita: n.cooldown?.unita ?? "turni" }; else delete n.cooldown; })} />
+            {!!m.cooldown?.valore && <Sel label="Unità" value={m.cooldown.unita ?? "turni"} opts={entries(vocab.cd_units)}
+              onChange={(v) => edit((n) => { n.cooldown = { valore: n.cooldown?.valore ?? 1, unita: v as NonNullable<Mech["cooldown"]>["unita"] }; })} />}
+          </>}
           </>}
           <Tags value={m.etichette ?? []} onChange={(v) => edit((n) => { if (v.length) n.etichette = v; else delete n.etichette; })} />
         </div>

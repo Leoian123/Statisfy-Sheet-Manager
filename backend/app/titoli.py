@@ -337,6 +337,8 @@ def allegati(db: Session, roll_ids: Iterable[int]) -> dict[int, list[dict]]:
 # di `concessione`. Nessun punto del programma conosce questi nomi. Gli stessi valori li scrive la revisione 0018 nei
 # DB esistenti (contratto provato da un test). Il titolo non viene dato a nessuno (D59): lo assegna il Master.
 SEED_TURNI_ALL_IN = 10
+# D73: «All In» si ricarica in un giorno di tempo di gioco, senza costo. La revisione 0022 lo scrive nei DB esistenti
+SEED_RICARICA_ALL_IN = {"valore": 1, "unita": "giorni"}
 SEED = {
     "status": {"nome": "All In", "polarita": "buono", "stack_max": 1, "durata_suggerita_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI,
                "flags": ["avvisa_scadenza"],
@@ -354,8 +356,9 @@ SEED = {
 
 
 def seed_mech_attiva(status_nome: str) -> dict:
-    """La meccanica dell'attiva di partenza, come la scrive un editor: applica a se stessi lo status per 10 turni."""
-    return {"v": 1, "tipo": AB.tipo_mech("attiva"), "tiro_colpire": False,
+    """La meccanica dell'attiva di partenza, come la scrive un editor: applica a se stessi lo status per 10 turni;
+    nessun costo, un giorno di ricarica (D73)."""
+    return {"v": 1, "tipo": AB.tipo_mech("attiva"), "tiro_colpire": False, "cooldown": dict(SEED_RICARICA_ALL_IN),
             "effetti": [{"trigger": {"evento": "al_lancio"}, "bersaglio": {"lato": "se", "forma": "singolo"},
                          "azione": {"op": "status_applica", "status": status_nome, "turni": SEED_TURNI_ALL_IN}}]}
 

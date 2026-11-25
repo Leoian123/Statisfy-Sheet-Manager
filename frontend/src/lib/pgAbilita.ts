@@ -22,6 +22,18 @@ export function progresso(a: AbilitaConosciuta): string {
   return `Grado ${romano(a.grado)} · ${pct(a.pct)}%${a.cicli_chiusi ? ` · ${a.cicli_chiusi} ${a.cicli_chiusi === 1 ? "ciclo chiuso" : "cicli chiusi"}` : ""}`;
 }
 
+/** Il nome di un'istanza quando il personaggio ne ha più d'una della stessa abilità (D62): «Spada (2ª)». */
+export function nomeIstanza(a: AbilitaConosciuta): string {
+  return a.istanze > 1 ? `${a.nome} (${a.istanza_n}ª)` : a.nome;
+}
+
+/** D62: il grado dell'abilità con più istanze: la somma di quelle a X; se nessuna è a X, la più alta. È la stessa
+ *  regola del server (app/pg_abilita.py), qui solo per i testi e per i test. */
+export function gradoAbilita(istanze: { grado: number; x: number }[]): number {
+  const aX = istanze.filter((i) => i.grado >= i.x);
+  return aX.length ? aX.reduce((s, i) => s + i.grado, 0) : Math.max(0, ...istanze.map((i) => i.grado));
+}
+
 /** La seconda riga compatta: ciò che distingue l'abilità dentro il suo tipo. */
 export function sottoRiga(a: AbilitaConosciuta): string {
   if (a.tipo === "incantesimo") return a.sfere.join(" + ") || "nessuna sfera";
@@ -34,17 +46,22 @@ export function sottoRiga(a: AbilitaConosciuta): string {
  *  il grado complessivo dell'albero. Sono informazioni: non concedono e non vietano nulla. */
 export function lettureGrado(a: AbilitaConosciuta): string {
   const parti: string[] = [];
+  if (a.istanze > 1) parti.push(`${a.istanze} istanze di questa abilità: all'uso vale grado ${a.grado_abilita} (la somma di quelle al grado ${romano(a.x)}, altrimenti la più alta)`);
+  if (a.ciclo_chiuso) parti.push("ciclo chiuso: resta a questo grado, padroneggiata per sempre");
   if (a.padroneggiata) parti.push("padroneggiata: si può combinare con altri nodi padroneggiati del suo albero");
-  if (a.complessivo != null && a.complessivo !== a.grado) parti.push(`grado complessivo dell'albero ${a.complessivo}`);
+  if (a.complessivo != null && a.complessivo !== a.grado_abilita) parti.push(`grado complessivo dell'albero ${a.complessivo}`);
   return parti.join(" · ");
 }
 
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false });
-/** «50 + 0,1 × Fede 120 = 62»: la potenza di un miracolo per chi lo conosce; "" se non è definita. */
+/** «(50 + 0,1 × Fede 120) × 10 (grado X) = 620»: la potenza di un miracolo per chi lo conosce (D67); "" se non è
+ *  definita. Al grado I, o con `c = 0`, il fattore del grado non si scrive: «50 + 0,1 × Fede 120 = 62». */
 export function testoPotenza(a: AbilitaConosciuta): string {
   const p = a.potenza;
   if (!p) return "";
-  const base = `${dec(p.a)} + ${dec(p.b)} × Fede ${dec(p.fede)}`;
+  const fattore = 1 + (p.c ?? 1) * Math.max(0, (p.grado ?? 1) - 1);
+  const fede = `${dec(p.a)} + ${dec(p.b)} × Fede ${dec(p.fede)}`;
+  const base = fattore === 1 ? fede : `(${fede}) × ${dec(fattore)} (grado ${romano(p.grado)})`;
   // con dei modificatori (specializzazioni, status: D27) si legge anche da dove parte e che cosa l'ha cambiata
   const mod = righeSpiegazione(p.modificatori);
   return mod.length ? `${base} = ${dec(p.modificatori!.base)} → ${dec(p.valore)} (${mod.map((r) => r.testo).join("; ")})` : `${base} = ${dec(p.valore)}`;
@@ -70,7 +87,7 @@ export function rigaParticolarita(p: Particolarita): string {
 
 /** Il dettaglio che compare passando sopra a una riga. */
 export function dettaglioConosciuta(a: AbilitaConosciuta): string {
-  const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
+  const righe = [`${nomeIstanza(a)} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   righe.push(`${progresso(a)} · il ciclo si chiude al grado ${romano(a.x)}`);
   const letture = lettureGrado(a);

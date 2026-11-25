@@ -19,7 +19,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, CategoriaSkill, Character, Dio, IncantesimoSfera, Sfera, Voce
-from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9
+from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import SKILL, save
 from test_passo6c3 import usa
@@ -82,7 +82,8 @@ def controlla_seed(db) -> None:
     assert [c["nome"] for c in cats] == sorted((c["nome"] for c in abilita.SEED_CATEGORIE), key=catalogo.norm)
     assert {c["nome"]: c["alias"] for c in cats} == {c["nome"]: c["alias"] for c in abilita.SEED_CATEGORIE}
     assert not any(c["archiviata"] for c in cats)
-    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9]  # passo 9: tests/test_passo9.py
+    # passo 9: tests/test_passo9.py; il miracolo di partenza (D61): tests/test_d61_d73.py
+    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9 + MIRACOLI_SEED]
     sfere = {s.voce_id: s for s in db.scalars(select(Sfera))}
     assert len(defs) == len(sfere) == 10 and {d["sfera_id"] for d in defs} == set(sfere)
     cat_sfere = next(c for c in cats if c["nome"] == "Sfera della magia")
@@ -122,8 +123,8 @@ def test_today_sheet_abilities_are_not_converted(client, master):
     with SessionLocal() as db:
         scritte = sum(len(c.skills or []) + len(c.active_skills or []) for c in db.scalars(select(Character)).unique())
         assert scritte >= 10
-        # solo le conoscenze delle sfere, più la passiva e l'attiva di «Re dei Giochi» (passo 9)
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9)
+        # solo le conoscenze delle sfere, più la passiva e l'attiva di «Re dei Giochi» (passo 9) e «Cura» (D61)
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED)
         assert db.scalar(select(func.count()).select_from(IncantesimoSfera)) == 0
 
 
@@ -204,9 +205,11 @@ def test_names_are_unique_inside_the_same_kind(client, master):
     crea(client, master, tipo="incantesimo", nome="Cura")
     r = crea(client, master, 422, tipo="incantesimo", nome="  CÙRA ")
     assert "Esiste già" in r["detail"]
-    c = crea(client, master, tipo="miracolo", nome="Cura", dio_id=dio(c, "Luxor"), potenza_a=50, potenza_b=0.1)
-    cura = una(c)
-    assert (cura["dio"], cura["potenza_a"], cura["potenza_b"], cura["tipi_danno"]) == ("Luxor", 50, 0.1, ["Luce"])
+    # il miracolo «Cura» è di partenza ed è di Luxor (D61): convive con l'incantesimo dello stesso nome
+    assert "Esiste già" in crea(client, master, 422, tipo="miracolo", nome="Cura", dio_id=dio(c, "Luxor"), potenza_a=50, potenza_b=0.1)["detail"]
+    c = cat(client, master)
+    cura = next(a for a in c["abilita"] if a["nome"] == "Cura" and a["tipo"] == "miracolo")
+    assert (cura["dio"], cura["potenza_a"], cura["potenza_b"], cura["potenza_c"], cura["tipi_danno"]) == ("Luxor", 50, 0.1, 1, ["Luce"])
     r = crea(client, master, 422, tipo="miracolo", nome="Cura", dio_id=next(g["id"] for g in c["dei"] if g["nome"] != "Luxor"))
     assert "Esiste già" in r["detail"]
     # rinominare su un nome preso è rifiutato; un alias è un nome preso
@@ -416,7 +419,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     r = save(client, master, "skills", SKILL)
     assert r.status_code == 422 and "esiste già nel catalogo delle abilità" in r.json()["detail"]
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + 4
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + 4
 
 
 def test_an_approved_spell_request_enters_the_catalog_once(client, master, p1, p2):

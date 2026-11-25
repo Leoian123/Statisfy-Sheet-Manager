@@ -186,7 +186,8 @@ def contenuto_miracolo(db: Session, c: Character, d: dict) -> dict:
     if entry is None:
         raise HTTPException(422, err or "Bozza non valida.")
     return {"nome": entry["name"], "descrizione": entry.get("effect") or "", "dio_id": entry["dio_id"],
-            "potenza_a": entry.get("potenza_a"), "potenza_b": entry.get("potenza_b"), "mech": entry.get("mech"),
+            "potenza_a": entry.get("potenza_a"), "potenza_b": entry.get("potenza_b"),
+            "potenza_c": entry.get("potenza_c"), "mech": entry.get("mech"),
             "pg_id": c.id,
             "forgia": {"natura": str(entry.get("nature") or ""), "livello": entry["level"], "costo": entry["cost"],
                        "ricarica": entry["cd"], "voti": [str(v)[:200] for v in entry.get("vows") or []][:20],

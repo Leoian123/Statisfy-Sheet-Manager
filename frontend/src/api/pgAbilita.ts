@@ -30,13 +30,19 @@ export interface AbilitaConosciuta {
   deriva_da_id: number | null;
   /** il grado che chiude il ciclo di questa abilità */
   x: number; grado: number; pct: number; cicli_chiusi: number; usi: number; acquisita_at: string;
-  /** Le letture del grado (D10), solo da mostrare: il nodo è al grado X; la radice del suo albero; sulle radici il
-   *  grado complessivo dell'albero (la somma di radice e rami). */
+  /** D62: un personaggio può avere più istanze della stessa abilità (chiuso un ciclo l'istanza resta a X e si
+   *  riapprende con un'istanza nuova). `istanze` = quante ne ha, `istanza_n` = quale è questa (da 1, la più vecchia);
+   *  `grado_abilita` = il grado dell'abilità: la somma delle istanze a X, altrimenti la più alta; `a_x` = questa
+   *  istanza è al grado X; `ciclo_chiuso` = questa istanza ha già chiuso il suo ciclo (ha la sua passiva). */
+  istanze: number; istanza_n: number; grado_abilita: number; a_x: boolean; ciclo_chiuso: boolean;
+  /** Le letture del grado (D10, D62), solo da mostrare: l'abilità ha un'istanza al grado X; la radice del suo
+   *  albero; sulle radici il grado complessivo (il grado dell'abilità di base più quello di ogni ramo). */
   padroneggiata: boolean; radice_id: number; complessivo: number | null;
   /** Le sfere e il dio della definizione, per id. */
   sfere_ids: number[]; dio_id: number | null; livello_lancio: number | null; efficacia: number | null;
-  /** Solo i miracoli con i due numeri definiti: la potenza `a + b × Fede` con la Fede di questo personaggio (D16). */
-  potenza?: { a: number; b: number; fede: number; valore: number; /** se un modificatore la tocca: il calcolo */ modificatori?: Spiegazione };
+  /** Solo i miracoli con i numeri definiti: la potenza `(1 + c × (grado − 1)) × (a + b × Fede)` con la Fede di
+   *  questo personaggio e il grado dell'abilità (D16, D62, D67). */
+  potenza?: { a: number; b: number; c: number; fede: number; grado: number; valore: number; /** se un modificatore la tocca: il calcolo */ modificatori?: Spiegazione };
   /** Solo le skill: ha un ciclo chiuso (o lo sta chiudendo) senza ancora il suo ramo: si può proporre l'evoluzione (D2). */
   puo_evolvere?: boolean;
   /** passo 9: l'istanza c'è perché una fonte che possiede (un titolo) gliela concede in modo vincolato (D80); non si toglie a mano,
@@ -78,6 +84,11 @@ export const pgAbilitaApi = {
     request<Conosciute>("POST", `/abilita/portatori/${tipo}/${id}`, body),
   imposta: (istanza: number, body: { grado?: number; pct?: number; cicli_chiusi?: number }) =>
     request<Conosciute>("PATCH", `/abilita/istanze/${istanza}`, body),
+  /** Torna ai fondamentali (D62): nasce una nuova istanza della stessa abilità, al grado I. Il Master, per PG e PNG. */
+  riapprendi: (istanza: number) => request<Conosciute>("POST", `/abilita/istanze/${istanza}/riapprendi`),
+  /** Lo stesso dalla scheda del PG: il suo giocatore (o il Master). Ritorna la scheda aggiornata. */
+  riapprendiPg: (pg: number, istanza: number) =>
+    request<{ character: { abilita: AbilitaConosciuta[] }; istanza_id: number }>("POST", `/characters/${pg}/abilita/${istanza}/riapprendi`),
   rimuovi: (istanza: number, rami = false) => request<Conosciute>("DELETE", `/abilita/istanze/${istanza}${rami ? "?rami=true" : ""}`),
   variante: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null }) =>
     request<Conosciute>("POST", `/abilita/istanze/${istanza}/varianti`, body),

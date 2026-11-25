@@ -28,7 +28,7 @@ const D = {
   efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
   miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
   costoMiracolo: "Costo suggerito = 12,5 × L × (L+1) Mana (livello 1 = 25). Un miracolo può anche non avere costo: metti 0.",
-  potenza: "Potenza = a + b × Fede (D16). a è ciò che il miracolo fa senza Fede, b quanto aggiunge ogni punto di Fede: si decidono qui, senza valori predefiniti. Ogni effetto della meccanica ne usa una percentuale. Nessun requisito di Fede, di classe o di favore; il favore del dio non entra nel calcolo.",
+  potenza: "Potenza = (1 + c × (grado − 1)) × (a + b × Fede) (D16, D67). c è quanto il grado del miracolo la moltiplica: con 1 il grado X vale ×10, con 0 il grado non conta. a è ciò che il miracolo fa senza Fede, b quanto aggiunge ogni punto di Fede: si decidono qui, senza valori predefiniti. Ogni effetto della meccanica ne usa una percentuale. Nessun requisito di Fede, di classe o di favore; il favore del dio non entra nel calcolo.",
   profilo: "Profilo di ogni dio: nature affini, tono, voti e tabù.",
   abuso: "Conseguenze dell'abuso: −1 o −2 favore, oppure Maledizione divina.",
 };
@@ -304,7 +304,7 @@ const miracolo: WizardDef = {
   desc: "Un personaggio chiede a un dio: natura, meccanica, potenza (a + b × Fede), costo, voti e tabù.",
   heading: "Nuovo miracolo",
   intro: "Un miracolo non usa le sfere arcane: lo concede un dio, e la sua potenza cresce con la Fede di chi lo invoca. Il tipo di danno è il dominio del dio.",
-  fresh: (meta) => ({ god: "", name: "", nature: "guarigione", effect: "", level: 1, potenzaA: "", potenzaB: "", cost: null, cd: null,
+  fresh: (meta) => ({ god: "", name: "", nature: "guarigione", effect: "", level: 1, potenzaA: "", potenzaB: "", potenzaC: "", cost: null, cd: null,
     vows: [], customVows: "", against: "indebolito", againstNote: "", mech: null,
     charId: String(meta.characters[0]?.id ?? ""), assign: true, force: false }),
   saveLabel: (x) => (x.d.assign && x.c.char ? `Salva e assegna a ${x.c.char.name}` : "Salva nella libreria"),
@@ -329,21 +329,25 @@ const miracolo: WizardDef = {
     </> },
     { render: () => <MechStep kind={() => "miracolo"} required /> },
     { render: (x) => {
-      const P = x.c.power as { definita: boolean; anteprima: { fede: number; valore: number }[]; valore: number | null } | undefined;
+      const P = x.c.power as { definita: boolean; anteprima: { fede: number; valore: number }[]; valore: number | null;
+                               per_grado?: { grado: number; valori: { fede: number; valore: number }[] }[] } | undefined;
       return <>
         <LevelStepper label="Livello del miracolo (1–10)" why={D.miracoli} />
         <div className="wz-grid2">
           <NumF path="potenzaA" label="Potenza senza Fede (a)" step={0.01} ph="es. 50" after={<Decided why={D.potenza} />}
             hint="Ciò che il miracolo fa con Fede 0." />
           <NumF path="potenzaB" label="Per ogni punto di Fede (b)" step={0.01} ph="es. 0,1" hint="Quanto aggiunge ogni punto di Fede." />
+          <NumF path="potenzaC" label="Per grado (c)" step={0.01} min={0} ph="1" hint="Quanto il grado moltiplica la potenza: vuoto = 1 (grado X → ×10), 0 = il grado non conta." />
           <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={0} why={D.costoMiracolo} hint={`Suggerito: ${ni(x.c.sugg?.cost)} MP. 0 = nessun costo.`} />
           <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={D.ricarica} />
         </div>
         <div className="wz-box">
-          <span className="label">Potenza = a + b × Fede</span>
+          <span className="label">Potenza = (1 + c × (grado − 1)) × (a + b × Fede)</span>
           {P?.definita ? <>
-            <span className="small">{P.anteprima.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`).join(" · ")}</span>
-            {x.c.char && P.valore != null && <span className="small">Con la Fede di {x.c.char.name} ({ni(x.c.char_fede)}): <b>{nf(P.valore)}</b></span>}
+            {(P.per_grado ?? [{ grado: 1, valori: P.anteprima }]).map((g) => (
+              <span key={g.grado} className="small">Grado {g.grado}: {g.valori.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`).join(" · ")}</span>
+            ))}
+            {x.c.char && P.valore != null && <span className="small">Con la Fede di {x.c.char.name} ({ni(x.c.char_fede)}), al grado I: <b>{nf(P.valore)}</b></span>}
           </> : <span className="small muted">Indica a e b: non hanno un valore predefinito. Scegliendo un modello nel passo Meccanica si riempiono da soli.</span>}
           <span className="xs muted">Ogni effetto della meccanica ne usa una percentuale («Della potenza»). Gli effetti con un'altra base non dipendono dalla Fede.</span>
         </div>
