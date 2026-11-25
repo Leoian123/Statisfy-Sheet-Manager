@@ -3,6 +3,7 @@ import type { AbilitaConosciuta } from "./pgAbilita";
 import type { Mech } from "./mech";
 import type { Spiegazione } from "./modificatori";
 import type { TitoloPosseduto } from "./titoli";
+import type { ClassePosseduta, RazzaPosseduta } from "./classi";
 
 export type Role = "master" | "player";
 
@@ -194,7 +195,14 @@ export interface Character {
   owner_id: number;
   owner_name: string;
   name: string;
+  /** Il nome della classe attuale, letto dal catalogo (passo 11); "" se non ha classi del catalogo. */
   classe: string;
+  /** La classe scritta sulla scheda prima del catalogo: dato di prima, solo da leggere (D59). */
+  classe_vecchia: string;
+  /** Le classi del catalogo che ha acquisito, dalla prima: l'ultima è la classe attuale. */
+  classi: ClassePosseduta[];
+  /** La razza del catalogo; `profile.razza` è il testo scritto prima, solo da leggere. */
+  razza: RazzaPosseduta | null;
   level: number;
   exp_pct: number;
   regno: string;
@@ -243,6 +251,8 @@ export interface CharacterSummary {
   owner_name: string;
   name: string;
   classe: string;
+  /** la classe scritta prima del catalogo: dato di prima (passo 11) */
+  classe_vecchia?: string;
   level: number;
   exp_pct: number;
   regno: string;
@@ -255,8 +265,10 @@ export interface CharacterSummary {
 
 /** `chiave` = la chiave stabile della scala chiusa (passo 9); `name` e `key` sono quelli di prima. */
 export interface RarityDef { name: string; key: string; chiave?: string; grade: number; weapon_base: [number, number | null]; creature_mult: number }
+/** Una classe della modalità dimostrativa (src/api/mock.ts). Il programma vero legge le classi dal catalogo
+ *  (`ClasseCreazione` in src/api/classi.ts): `RulesConfig` non le porta più (passo 11). */
 export interface ClassDef {
-  id: string;
+  id: number;
   name: string;
   skill: string;
   skill_text: string;
@@ -279,7 +291,6 @@ export interface RulesConfig {
   rarities: RarityDef[];
   /** la scala chiusa delle rarità, con chiave stabile e nome mostrato (passo 9, D18) */
   rarita?: { chiave: string; nome: string; grado: number }[];
-  classes: ClassDef[];
   kingdoms: KingdomDef[];
   positions: string[];
   power_ranks: { min: number; name: string }[];
@@ -295,8 +306,9 @@ export interface PreviewRequest {
   equip?: Character["equip"];
   magia?: Character["magia"];
   inventory?: InventoryItem[];
-  /** Creazione guidata: aggiunge l'equipaggiamento iniziale della classe, indossato come alla creazione. */
-  classe_id?: string;
+  /** Creazione guidata: aggiunge l'equipaggiamento iniziale della classe (l'id di una classe del catalogo che si
+   *  sceglie alla creazione), indossato come alla creazione. */
+  classe_id?: number;
 }
 export interface PreviewResponse {
   totals: Record<string, number>;
@@ -305,7 +317,8 @@ export interface PreviewResponse {
 
 export interface CreateCharacterRequest {
   name: string;
-  classe_id: string;
+  /** l'id di una classe del catalogo che si sceglie alla creazione (`classiApi.perCreazione`) */
+  classe_id: number;
   stats: { STR: number; DEX: number; VIT: number; INT: number };
   regno_id: string;
   owner_id?: number;
@@ -331,7 +344,12 @@ export interface Npc {
   id: number;
   name: string;
   level: number;
+  /** Il nome della razza del catalogo, per mostrarlo ("" se non ne ha una). Non si scrive: la razza si sceglie per id. */
   race: string;
+  /** La razza del catalogo (passo 11). */
+  razza?: { id: number; nome: string } | null;
+  /** La razza scritta prima del catalogo: dato di prima, solo da leggere (D59). */
+  race_vecchia?: string;
   place: string;
   role: string;
   trust: Trust;

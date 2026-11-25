@@ -205,6 +205,14 @@ Passo 6c-3:
 
 **Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
 
+**Com'è stato fatto (passo 11).**
+- `classe` (`parent_id`, `rarita` chiave o NULL, e in più `equip_iniziale` JSON: scelta 907), `razza`, `pg_classe` con `UNIQUE(pg_id, classe_id)`, revisione `0020`.
+- Una sola funzione per tabella: `app/classi.py` (classe, pg_classe), `app/razze.py` (razza, `characters.razza_id`, `npcs.razza_id`).
+- Flag delle classi: `scelta_creazione`, `incantatore` (si aggiungono ai nomi dei flag della §11).
+- Una specializzazione eredita flag, modificatori e concessioni di tratto della madre; contano tutte le classi acquisite.
+- Richiesta `voce_catalogo`: `app/richieste_catalogo.py`.
+- Dettagli in [PASSO11.md](PASSO11.md).
+
 ### 3.7b `concessione` (D18)
 Un unico meccanismo per "una fonte concede un'entità": titoli oggi, talenti, classi e razze poi.
 
@@ -835,3 +843,20 @@ Dettagli in [PASSO9.md](PASSO9.md). I numeri da 700 sono provvisori.
 709. **I tiri allegano i titoli del catalogo**, non più quelli scritti sulla scheda.
 710. **Un titolo creato con la Forgia finisce nel catalogo dei titoli** e assegnarlo è dare quel titolo; l'evoluzione toglie il titolo precedente.
 711. **La rarità ha una chiave stabile**: il nome «Non comune» si scrive con la minuscola. (D18)
+
+### Classi e razze (D6, D13, D18, D59, passo 11)
+Dettagli in [PASSO11.md](PASSO11.md). I numeri da 900 sono provvisori.
+
+900. **Classe e razza scritte oggi sulle schede restano, in grigio.** Nessuna regola le legge e non si modificano più. Finché non assegni una classe del catalogo, negli elenchi la classe è vuota. (D59)
+901. **Le classi sono un catalogo**: Mondo → Catalogo → Classi. Una classe ha la classe di cui è la specializzazione, la rarità, i bonus e ciò che concede. All'inizio ci sono Guerriero, Mago, Ladro, Chierico. (D6, D18)
+902. **Le razze sono un catalogo**: Mondo → Catalogo → Razze. All'inizio ce ne sono dieci, senza bonus. «Umana» e «Umani» portano a «Umano», «Dragonborn» a «Dragonide». (D6)
+903. **Un personaggio ha un elenco di classi**, ognuna con il livello a cui l'ha ottenuta. La classe attuale è l'ultima. È il punto 27, ora fatto. (D18)
+904. **Dai classe e razza dalla scheda**, sezione «Classi e razza»: scegli dal catalogo oppure scrivi un nome nuovo, che nasce come abbozzo e viene assegnato subito. (D6)
+905. **Una classe e una razza possono cambiare i numeri e concedere abilità e status**, come un titolo. Valgono subito, con la spiegazione sul numero.
+906. **Una specializzazione porta con sé ciò che dà la classe madre.** (D18)
+907. **Chi ha cambiato classe tiene i bonus di tutte le classi che ha acquisito.** (DOMANDE_IN_SOSPESO)
+908. **Un personaggio appena creato non ha più l'abilità iniziale scritta sulla scheda.** Riceve ciò che la sua classe concede nel catalogo; oggi le quattro classi non concedono nulla. L'equipaggiamento iniziale è quello di prima.
+909. **Quali classi si scelgono alla creazione lo decidi tu**, con una casella nel catalogo.
+910. **I giocatori propongono classe e razza dalla scheda.** La proposta arriva fra le Richieste: accetti, accetti collegandola a una voce che c'è già, o rifiuti. (D6, D13)
+911. **La razza di un PNG si sceglie dal catalogo**, dall'archivio dei PNG. Quella scritta prima resta in grigio.
+912. **Una classe o una razza create con la Forgia finiscono nel loro catalogo.** Due classi, o due razze, non possono avere lo stesso nome.

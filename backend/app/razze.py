@@ -1,0 +1,285 @@
+"""Le razze (passo 11 della migrazione a entità, docs/migrazione/SCHEMA.md §3.7 e §4.8; D6, D59).
+
+È **il solo modulo che legge e scrive `razza`, `characters.razza_id` e `npcs.razza_id`**.
+
+- **La razza del catalogo** (`razza`): nessuna colonna oltre alla voce (nome, descrizione, altri nomi: «Umano»,
+  «Umana», «Umani» sono una razza sola, con un solo id). Ciò che fa sono i suoi **tratti**: righe di `modificatore`
+  (fonte `passiva`) e di `concessione` (abilità e status, come tratto o come dotazione).
+- **La razza di un personaggio o di un PNG**: una sola, indicata per id (`razza_id`). `assegna` è la sola scrittura:
+  con un id nuovo cambia razza, con `None` la toglie.
+- **Il testo scritto prima** (`characters.profile.razza`, `npcs.race`) non si converte (D59): resta leggibile, non si
+  modifica più e nessuna regola lo legge.
+
+Il nome di una razza diventa una razza in un punto solo, `per_nome` (ciò che arriva scritto: la Forgia, una
+richiesta, la chiave di un preset dei PNG con `per_preset`); dentro il programma una razza si indica con il suo id.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+from typing import Any, Iterable, Mapping
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import catalogo, concessioni
+from . import modificatori as MOD
+from .models import Character, Npc, Razza, Voce
+
+_MANCA = object()  # in `modifica`: campo non indicato
+Portatore = Character | Npc
+
+
+class RazzaNonValida(ValueError):
+    pass
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise RazzaNonValida(str(e)) from None
+
+
+def per_id(db: Session, razza_id) -> Razza | None:
+    return db.get(Razza, razza_id) if isinstance(razza_id, int) and not isinstance(razza_id, bool) else None
+
+
+def _esiste(db: Session, razza_id) -> Razza:
+    r = per_id(db, razza_id)
+    if r is None:
+        raise RazzaNonValida("Razza non trovata.")
+    return r
+
+
+def per_nome(db: Session, nome) -> Razza | None:
+    """La razza con quel nome o con quell'altro nome: il punto in cui un nome scritto diventa una razza."""
+    v = catalogo.trova(db, "razza", str(nome or "")) if str(nome or "").strip() else None
+    return db.get(Razza, v.id) if v is not None else None
+
+
+# ---------------------------------------------------------------- il catalogo
+
+def _possessori(db: Session) -> dict[int, list[dict]]:
+    out: dict[int, list[dict]] = {}
+    for rid, pid, nome in db.execute(select(Character.razza_id, Character.id, Character.name)
+                                     .where(Character.razza_id.is_not(None)).order_by(Character.id)):
+        out.setdefault(rid, []).append({"id": pid, "nome": nome, "tipo": "pg"})
+    for rid, nid, nome in db.execute(select(Npc.razza_id, Npc.id, Npc.name).where(Npc.razza_id.is_not(None))
+                                     .order_by(Npc.id)):
+        out.setdefault(rid, []).append({"id": nid, "nome": nome, "tipo": "png"})
+    return out
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Le razze del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, alias, stato,
+    abbozzo, archiviata, modificatori, concessioni, possessori [{id, nome, tipo: pg|png}]}]."""
+    tutte = sorted(db.scalars(select(Razza)), key=lambda r: r.voce.nome_norm)
+    ids = [r.voce_id for r in tutte]
+    alias, mods, conc, chi = catalogo.alias_di(db, ids), MOD.di_voci(db, ids), concessioni.di_fonti(db, ids), _possessori(db)
+    return [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
+             "alias": alias.get(r.voce_id, []), "stato": r.voce.stato, "abbozzo": r.voce.stato == "abbozzo",
+             "archiviata": r.voce.stato == "archiviata", "modificatori": mods.get(r.voce_id, []),
+             "concessioni": conc.get(r.voce_id, []), "possessori": chi.get(r.voce_id, [])} for r in tutte]
+
+
+def scelte(db: Session) -> list[dict]:
+    """Le razze fra cui si sceglie (non archiviate): [{id, nome, alias}]."""
+    return [{"id": d["id"], "nome": d["nome"], "alias": d["alias"]} for d in definizioni(db) if not d["archiviata"]]
+
+
+def nomi(db: Session) -> list[str]:
+    return [d["nome"] for d in scelte(db)]
+
+
+def nomi_presi(db: Session) -> list[str]:
+    """I nomi già usati nel catalogo delle razze (nomi e altri nomi, archiviate comprese): la Forgia li controlla
+    prima di salvare."""
+    return [n for d in definizioni(db) for n in (d["nome"], *d["alias"])]
+
+
+def _tratti(db: Session, r: Razza, modificatori, concessioni_) -> list[str]:
+    note: list[str] = []
+    if modificatori is not _MANCA:
+        try:
+            MOD.imposta_di_voce(db, r.voce, modificatori or [])
+        except MOD.ModificatoreNonValido as e:
+            raise RazzaNonValida(str(e)) from None
+    if concessioni_ is not _MANCA:
+        try:
+            note = concessioni.imposta(db, r.voce, concessioni_ or [])
+        except concessioni.ConcessioneNonValida as e:
+            raise RazzaNonValida(str(e)) from None
+    return note
+
+
+def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Iterable[str] = (),
+         modificatori: Any = _MANCA, concessioni: Any = _MANCA, creata_da: int | None = None,
+         stato: str = "definita") -> Razza:
+    """Nuova razza del catalogo (voce + razza). Bastano id e nome (D6)."""
+    voce = _voce(catalogo.crea, db, "razza", nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato=stato)
+    r = Razza(voce_id=voce.id, voce=voce)
+    db.add(r)
+    db.flush()
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    _tratti(db, r, modificatori, concessioni)
+    return r
+
+
+def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tuple[Razza, bool]:
+    """La razza con quel nome (o altro nome); se non c'è nasce come **abbozzo**, con un solo gesto (D6).
+    Ritorna (razza, nata adesso)."""
+    r = per_nome(db, nome)
+    if r is not None:
+        return r, False
+    return crea(db, nome, creata_da=creata_da, stato="abbozzo"), True
+
+
+def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,
+             modificatori: Any = _MANCA, concessioni: Any = _MANCA) -> tuple[Razza, list[str]]:
+    """Cambia una razza: chi la ha la indica per id e la segue subito (D6). Cambiano solo i campi indicati."""
+    r = _esiste(db, razza_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, r.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, r.voce, descrizione)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, r.voce, alias or ())
+    note = _tratti(db, r, modificatori, concessioni)
+    catalogo.definisci(db, r.voce)
+    db.flush()
+    return r, note
+
+
+def archivia(db: Session, razza_id: int, archiviata: bool = True) -> Razza:
+    """Una razza archiviata non si propone più; chi la ha la conserva, con i suoi tratti."""
+    r = _esiste(db, razza_id)
+    catalogo.imposta_stato(db, r.voce, archiviata)
+    return r
+
+
+def per_editor(db: Session) -> dict:
+    return {"concedibili": concessioni.per_editor(db)}
+
+
+def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = None) -> tuple[Razza, list[str]]:
+    """La razza del catalogo che nasce da una razza della Forgia (D6). Dalla bozza vengono il nome, la descrizione
+    (con origine, talenti razziali, lingue e durata della vita, che restano testo) e i modificatori `{codice:
+    valore}`, che diventano righe `somma` sulla statistica, per id (D25). Il codice di una statistica diventa un id
+    qui, con `statistiche.per_codice`: uno che non è nel catalogo non diventa nulla, e lo dice la nota."""
+    from . import statistiche
+    d = voce_libreria
+    parti = [str(d.get("desc") or "").strip()]
+    if str(d.get("origin") or "").strip():
+        parti.append(f"Origine: {str(d['origin']).strip()}" + (f" ({str(d['originNote']).strip()})" if str(d.get("originNote") or "").strip() else ""))
+    for t in d.get("traits") or []:
+        if isinstance(t, Mapping) and str(t.get("name") or "").strip():
+            parti.append(f"Talento razziale «{str(t['name']).strip()}»: {str(t.get('effect') or '').strip()}")
+    if d.get("langs"):
+        parti.append(f"Lingue: {', '.join(map(str, d['langs']))}")
+    if d.get("lifespan"):
+        parti.append(f"Durata della vita: {d['lifespan']} anni")
+    righe, note = [], []
+    for codice, valore in (d.get("mods") or {}).items():
+        st = statistiche.per_codice(db, str(codice))
+        if st is None:
+            note.append(f"Modificatore a {codice} ignorato: la statistica non è nel catalogo.")
+            continue
+        righe.append({"bersaglio_tipo": "statistica", "statistica_id": st.voce_id, "tipo": "somma", "valore": float(valore)})
+    r = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None, modificatori=righe,
+             creata_da=creata_da)
+    return r, note
+
+
+def per_preset(db: Session, chiave) -> Razza | None:
+    """La razza del catalogo che corrisponde alla chiave di un preset dei PNG (`backend/png/preset/razze/<chiave>.yaml`).
+    I preset sono file che il Master scrive a mano: la chiave è un nome arrivato da fuori, e diventa una razza qui
+    (stessa ricerca di `per_nome`, con «_» letto come spazio). Se non c'è nasce come abbozzo (D6)."""
+    nome = str(chiave or "").replace("_", " ").strip()
+    if not nome:
+        return None
+    return trova_o_crea(db, nome[:1].upper() + nome[1:])[0]
+
+
+# ---------------------------------------------------------------- la razza di un portatore
+
+def di(db: Session, p: Portatore) -> dict | None:
+    """La razza del portatore come la mostra la scheda: {id, nome, descrizione, archiviata, modificatori,
+    concessioni}; None se non ne ha una del catalogo."""
+    r = per_id(db, p.razza_id)
+    if r is None:
+        return None
+    return {"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
+            "archiviata": r.voce.stato == "archiviata", "modificatori": MOD.di_voci(db, [r.voce_id]).get(r.voce_id, []),
+            "concessioni": concessioni.di_fonti(db, [r.voce_id]).get(r.voce_id, [])}
+
+
+def nome_di(db: Session, p: Portatore) -> str:
+    r = per_id(db, p.razza_id)
+    return r.voce.nome if r is not None else ""
+
+
+def assegna(db: Session, p: Portatore, razza_id: int | None, *, applicata_da: int | None = None) -> list[str]:
+    """**Dà** al portatore una razza del catalogo (una sola: prende il posto di quella che aveva) o, con `None`, la
+    toglie. I tratti della razza di prima spariscono, quelli della nuova valgono; le dotazioni della nuova arrivano
+    adesso, una volta (D6). Ritorna le note."""
+    if razza_id is None:
+        if p.razza_id is None:
+            return []
+        p.razza_id = None
+        db.flush()
+        return concessioni.persa(db, p)
+    r = _esiste(db, razza_id)
+    if p.razza_id == r.voce_id:
+        raise RazzaNonValida(f"{p.name} è già di razza «{r.voce.nome}».")
+    if r.voce.stato == "archiviata":
+        raise RazzaNonValida(f"«{r.voce.nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
+    p.razza_id = r.voce_id
+    db.flush()
+    return concessioni.acquisita(db, p, r.voce_id, applicata_da=applicata_da)
+
+
+def _possedute(db: Session, p: Any) -> list[dict]:
+    """La razza di un portatore, come fonte di tratti: [{voce_id, tipo, nome, acquisito_at}]. La razza non ha una
+    data: vale da sempre, quindi viene prima di ogni altra fonte."""
+    if not isinstance(p, (Character, Npc)) or p.razza_id is None:
+        return []
+    nome = db.scalar(select(Voce.nome).where(Voce.id == p.razza_id))
+    return [{"voce_id": p.razza_id, "tipo": "razza", "nome": nome or "", "acquisito_at": ""}]
+
+
+def _chi_possiede(db: Session, razza_id: int) -> list:
+    return [*db.scalars(select(Character).where(Character.razza_id == razza_id).order_by(Character.id)).unique(),
+            *db.scalars(select(Npc).where(Npc.razza_id == razza_id).order_by(Npc.id))]
+
+
+# La razza è una fonte di tratti: i suoi modificatori entrano nella funzione unica (app/modificatori.py) e le sue
+# concessioni valgono (app/concessioni.py), come per i titoli e le classi.
+MOD.registra_tratti(_possedute)
+concessioni.registra_fonte("razza", _possedute, _chi_possiede)
+
+
+# ---------------------------------------------------------------- valori di partenza
+
+# Le razze che il programma già nominava sono i dati iniziali del catalogo (D6): `rules.RACES_KNOWN` e i preset dei
+# PNG (`backend/png/preset/razze`). Gli altri nomi sono quelli che D6 indica come la stessa razza. Nessun tratto:
+# i modificatori e ciò che una razza concede li decide il Master. Gli stessi valori li scrive la revisione 0020 nei
+# DB esistenti (contratto provato da un test).
+SEED = [
+    {"nome": "Umano", "alias": ["Umana", "Umani"]},
+    {"nome": "Elfo", "alias": []},
+    {"nome": "Nano", "alias": []},
+    {"nome": "Dragonide", "alias": ["Dragonborn"]},
+    {"nome": "Drow", "alias": []},
+    {"nome": "Svirfneblin", "alias": []},
+    {"nome": "Duergar", "alias": []},
+    {"nome": "Halfling", "alias": []},
+    {"nome": "Elementale minore", "alias": []},
+    {"nome": "Goblin", "alias": []},
+]
+
+
+def assicura_seed(db: Session) -> list[Razza]:
+    """Per i DB ricreati da zero (sviluppo e test): le razze di partenza. Una che esiste già si lascia com'è."""
+    return [crea(db, s["nome"], alias=s["alias"]) for s in SEED if per_nome(db, s["nome"]) is None]

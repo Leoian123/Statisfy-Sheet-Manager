@@ -15,7 +15,10 @@ from .web import SecurityHeaders, frontend_dist, page_csp, spa_handler
 from .routers import (abilita, ability_use, catalogo, admin, auth, characters, combat, equipment, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
                       simulatore, status, table, tempo, tickets)
 from .routers import pg_abilita as rotte_pg_abilita
+from .routers import classi as rotte_classi
+from .routers import razze as rotte_razze
 from .routers import richieste_abilita as rotte_richieste_abilita
+from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import titoli as rotte_titoli
 from .seed import seed_if_empty
 
@@ -76,6 +79,10 @@ for r in (auth.router, rules.router, characters.router, combat.router, equipment
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
 app.include_router(rotte_richieste_abilita.router)  # passo 7d: evoluzione, variante, specializzazione, miracolo
 app.include_router(rotte_titoli.router)  # passo 9: il catalogo dei titoli e i titoli dei personaggi
+# passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
+# Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
+for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):
+    app.include_router(r)
 
 
 # Frontend compilato (produzione): dopo le API, così /api/... non finisce mai sulla SPA

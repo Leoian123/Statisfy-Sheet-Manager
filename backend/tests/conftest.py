@@ -248,6 +248,40 @@ def senza_titoli_di_esempio() -> None:
                 r["altro"] = rules_num(r.get("altro")) + bonus.get(r["stat_id"], 0)
             statistiche.salva(db, c, righe)
         db.commit()
+    senza_classi_e_razze_di_esempio()
+
+
+def senza_classi_e_razze_di_esempio() -> None:
+    """Toglie ai PG di esempio la classe del catalogo e ai PNG di esempio la razza che il seed dà loro (passo 11).
+    Serve agli stessi test di `senza_titoli_di_esempio`: tornando a una revisione di prima del passo 11 `pg_classe` e
+    `razza_id` non esistono e ciò che è stato dato si perde (D59), quindi la fotografia «prima» si prende senza."""
+    from sqlalchemy import select
+    from app import classi, razze
+    from app.db import SessionLocal
+    from app.models import Character, Npc, PgClasse
+    with SessionLocal() as db:
+        for c in db.scalars(select(Character).order_by(Character.id)).unique():
+            for kid in list(db.scalars(select(PgClasse.classe_id).where(PgClasse.pg_id == c.id))):
+                classi.togli(db, c, kid)
+            razze.assegna(db, c, None)
+        for n in db.scalars(select(Npc)):
+            razze.assegna(db, n, None)
+        db.commit()
+
+
+def id_classe(nome: str) -> int:
+    """L'id della classe del catalogo con quel nome: i test indicano una classe come fa il programma, per id."""
+    from app import classi
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        return classi.per_nome(db, nome).voce_id
+
+
+def id_razza(nome: str) -> int:
+    from app import razze
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        return razze.per_nome(db, nome).voce_id
 
 
 def rules_num(v) -> float:

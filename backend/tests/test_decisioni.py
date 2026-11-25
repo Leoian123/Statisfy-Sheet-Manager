@@ -1,7 +1,7 @@
 """Passo 2 (D13, D16, D24): richieste di decisione sul canale unico delle richieste.
 
-L'unico tipo attivo è `combinazione_status` (passo 6a, provato in test_status.py): qui i test ne registrano uno di
-prova («voce_catalogo») e lo tolgono alla fine."""
+Qui si prova il contratto, non un tipo: i test mettono uno schema di prova al posto di quello vero di
+`voce_catalogo` (passo 11, provato in test_passo11.py) e alla fine rimettono quello vero."""
 import pytest
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
@@ -31,9 +31,12 @@ def _esegui(db, tk, c: Prova):
 @pytest.fixture
 def tipo_prova():
     ESEGUITE.clear()
+    vero = decisioni._REGISTRO.get("voce_catalogo")
     decisioni.registra("voce_catalogo", Prova, _esegui)
     yield
     decisioni._REGISTRO.pop("voce_catalogo", None)
+    if vero is not None:
+        decisioni._REGISTRO["voce_catalogo"] = vero
 
 
 def _uid(username):
@@ -51,7 +54,9 @@ def _proponi(contenuto=None, autore_tipo="sistema", autore="master", char_id=Non
 
 def test_only_registered_types_are_active(client):
     # `combinazione_status` dal passo 6a; i quattro sulle abilità dal passo 7d (app/richieste_abilita.py)
-    assert decisioni.attivi() == ["combinazione_status", "evoluzione", "miracolo", "specializzazione", "variante"]
+    # … e `voce_catalogo` dal passo 11 (app/richieste_catalogo.py)
+    assert decisioni.attivi() == ["combinazione_status", "evoluzione", "miracolo", "specializzazione", "variante",
+                                  "voce_catalogo"]
     with SessionLocal() as db, pytest.raises(decisioni.DecisioneNonValida, match="non sono ancora attive"):
         decisioni.proponi(db, "class_up", {}, autore_tipo="giocatore", autore_id=_uid("giocatore1"), titolo="x")
     with pytest.raises(decisioni.DecisioneNonValida, match="sconosciuto"):

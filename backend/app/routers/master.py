@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..auth import require_master
+from .. import razze
+from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Campaign, Character, Issue, Npc, User
 from ..schemas import InteractionIn, IssuePatch, NpcCreate, NpcPatch, QuestAssign
@@ -72,9 +73,22 @@ def list_npcs(db: Session = Depends(get_db)):
 
 
 @router.post("/npcs", status_code=201)
-def create_npc(data: NpcCreate, db: Session = Depends(get_db)):
-    n = Npc(**data.model_dump(), history=[])
+def create_npc(data: NpcCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """La razza è una voce del catalogo: `razza_id`, oppure `razza_nome` per crearla al volo (passo 11, D6)."""
+    if data.razza_id is not None and data.razza_nome is not None:
+        raise HTTPException(422, "Indica la razza con il suo id oppure con il nome di una razza nuova, non tutti e due.")
+    n = Npc(**data.model_dump(exclude={"razza_id", "razza_nome"}), history=[])
     db.add(n)
+    db.flush()
+    try:
+        razza_id = data.razza_id
+        if data.razza_nome is not None:
+            razza_id = razze.trova_o_crea(db, data.razza_nome, creata_da=user.id)[0].voce_id
+        if razza_id is not None:
+            razze.assegna(db, n, razza_id, applicata_da=user.id)
+    except razze.RazzaNonValida as ex:
+        db.rollback()
+        raise HTTPException(422, str(ex)) from None
     db.commit()
     return npc_out(n)
 

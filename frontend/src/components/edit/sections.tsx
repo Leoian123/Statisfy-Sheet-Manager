@@ -92,7 +92,8 @@ export function ProfileEditor(p: Props) {
     <SectionForm<Profile> {...p} what="Profilo" init={(c) => ({ ...c.profile })} toPatch={(d) => ({ profile: d })}>
       {(d, set) => (
         <div className="ed-grid">
-          {PROFILE_FIELDS.map((f) => (
+          {/* la razza scritta prima del catalogo non si modifica più (passo 11): la razza si sceglie in «Classi e razza» */}
+          {PROFILE_FIELDS.filter((f) => f.key !== "razza").map((f) => (
             <TextField key={f.key} label={f.label} area={f.area} value={d[f.key]} onChange={(v) => set({ ...d, [f.key]: v })} />
           ))}
         </div>

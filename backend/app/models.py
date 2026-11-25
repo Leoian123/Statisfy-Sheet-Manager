@@ -94,7 +94,7 @@ class Character(Base):
     owner: Mapped[User] = relationship(lazy="joined")
     name: Mapped[str] = mapped_column(String(50))
     name_key: Mapped[str] = mapped_column(String(50), unique=True, index=True)  # nome minuscolo, per l'unicità
-    classe: Mapped[str] = mapped_column(String(100))
+    classe: Mapped[str] = mapped_column(String(100), default="")  # dato di prima (passo 11): vedi `pg_classe`
     level: Mapped[int] = mapped_column(Integer, default=1)
     exp_pct: Mapped[float] = mapped_column(default=0)
     regno: Mapped[str] = mapped_column(String(100))
@@ -102,7 +102,10 @@ class Character(Base):
     corone: Mapped[int] = mapped_column(Integer, default=0)
     scellini: Mapped[int] = mapped_column(Integer, default=0)
     gilda: Mapped[dict] = mapped_column(JSON, default=dict)
-    profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # razza, età, aspetto, alleanze…
+    profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # età, aspetto, alleanze…
+    # Passo 11: la razza è una voce del catalogo (solo app/razze.py la scrive). Il testo `profile.razza` e la colonna
+    # `classe` qui sopra sono il dato di prima, solo da leggere (D59): le classi stanno in `pg_classe` (app/classi.py).
+    razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
     # Passo 3: le statistiche stanno in `pg_statistica` (solo app/statistiche.py le legge e le scrive). La vecchia
     # colonna JSON `stats` resta nel DB finché non si contrae (D5): l'app non la legge e non la aggiorna più.
     stats_vecchie: Mapped[list] = mapped_column("stats", JSON, default=list)
@@ -138,7 +141,8 @@ class Npc(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     level: Mapped[int] = mapped_column(Integer, default=1)
-    race: Mapped[str] = mapped_column(String(100), default="")
+    race: Mapped[str] = mapped_column(String(100), default="")  # dato di prima (passo 11): vale `razza_id`
+    razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
     place: Mapped[str] = mapped_column(String(200), default="")
     role: Mapped[str] = mapped_column(String(200), default="")
     trust: Mapped[str] = mapped_column(String(20), default="Neutrale")
@@ -187,6 +191,9 @@ class ForgeEntry(Base):
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     # passo 9: il titolo del catalogo che la voce indica (un titolo della Forgia nasce nel catalogo, D18)
     titolo_id: Mapped[int | None] = mapped_column(ForeignKey("titolo.voce_id"), nullable=True, default=None, index=True)
+    # passo 11: allo stesso modo, la classe o la razza del catalogo che una classe o una razza della Forgia è diventata
+    classe_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
+    razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
     closed: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     session: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[str] = mapped_column(String(40), default="")
@@ -1091,6 +1098,47 @@ class RollTitolo(Base):
     titolo_id: Mapped[int] = mapped_column(ForeignKey("titolo.voce_id"), primary_key=True, index=True)
     mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+
+
+class Classe(Base):
+    """Una classe del catalogo (D6, D18): voce (nome, descrizione, altri nomi) più `parent_id` (la classe di cui è la
+    specializzazione: albero, come skill e status) e `rarita` (chiave del vocabolario chiuso; vuota = non ancora
+    definita). Ciò che fa sono i suoi **tratti**: flag (`voce_flag`), righe di `modificatore` e di `concessione`; una
+    specializzazione eredita quelli della madre. `equip_iniziale` = gli oggetti con cui parte chi la sceglie alla
+    creazione: JSON finché gli oggetti non sono entità (SCHEMA §5). Solo app/classi.py la legge e la scrive."""
+    __tablename__ = "classe"
+    __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+                      CheckConstraint("parent_id IS NULL OR parent_id <> voce_id", name="non_se_stessa"))
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    equip_iniziale: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Razza(Base):
+    """Una razza del catalogo (D6): nessuna colonna oltre alla voce (nome, descrizione, altri nomi). Ciò che fa sono
+    i suoi tratti: righe di `modificatore` e di `concessione`. Solo app/razze.py la legge e la scrive."""
+    __tablename__ = "razza"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class PgClasse(Base):
+    """Una classe acquisita da un personaggio, con il livello a cui l'ha ottenuta (D18). L'elenco è la storia delle
+    sue classi; **la classe attuale è l'ultima**. Ha preso il posto del testo `characters.classe`. La scrive solo
+    app/classi.py. Eliminato il personaggio, le sue righe spariscono con lui."""
+    __tablename__ = "pg_classe"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "classe_id"),
+        CheckConstraint("livello_ottenuta >= 1", name="livello_ottenuta"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    classe_id: Mapped[int] = mapped_column(ForeignKey("classe.voce_id"), index=True)
+    livello_ottenuta: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 @event.listens_for(Session, "before_flush")

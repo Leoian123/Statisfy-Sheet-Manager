@@ -45,7 +45,6 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
   "sources": [{"key": "iniziale", "label": "Iniziale", "help": "..."}, "... creazione, investiti, levelup, altro, titoli, oggetti"],
   "grades": ["Assoluto Novizio", "...", "Maestro"],
   "rarities": [{"name": "Comune", "key": "comune", "grade": 1, "weapon_base": [15, 30], "creature_mult": 1}, "..."],
-  "classes": [{"id": "guerriero", "name": "Guerriero", "skill": "Attacco Possente", "skill_text": "...", "cost": "15 SP", "cooldown": 3, "equip": [{"name": "...", "type": "Arma", "weight": 3}]}],
   "kingdoms": [{"id": "valeria", "name": "Valeria", "text": "..."}],
   "positions": ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"],
   "power_ranks": [{"min": 1, "name": "Soldato Semplice"}, "..."],
@@ -55,7 +54,7 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
   "item_categories": [{"key": "equipaggiamento", "label": "Equipaggiamento"}, "... consumabili, materiali, altro"]
 }
 ```
-`classes[].equip` sono oggetti completi (stesso formato di `Item`, senza `id`/`slot`).
+Le classi non sono più qui (passo 11): quelle che si scelgono alla creazione sono `GET /api/classi/creazione`.
 
 Slot (16): `testa, collo, spalle, mantello, torso, polsi, mani, cintura, gambe, piedi, anello1, anello2, ninnolo1, ninnolo2,
 manoPrincipale, manoSecondaria`. Tipo di equipaggiamento → slot ammessi (modello InventoryType di WoW):
@@ -69,9 +68,9 @@ manoPrincipale, manoSecondaria`. Tipo di equipaggiamento → slot ammessi (model
 | dueMani | manoPrincipale e blocca manoSecondaria |
 | scudo, tenuto | solo manoSecondaria |
 
-- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe, `inventory` ≤ 2000) `{stats: [StatRow...], item_bonus?: {}, equip?: {}, magia?: {}, inventory?: Item[], classe_id?: string}`
+- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe, `inventory` ≤ 2000) `{stats: [StatRow...], item_bonus?: {}, equip?: {}, magia?: {}, inventory?: Item[], classe_id?: int}`
   (con `inventory` la colonna `oggetti`, `equip` e `item_bonus` vengono ricalcolati dall'equipaggiato, come per la scheda;
-  con `classe_id` si aggiunge l'equipaggiamento iniziale della classe, indossato con la stessa logica della creazione
+  con `classe_id` (l'id di una classe del catalogo che si sceglie alla creazione) si aggiunge l'equipaggiamento iniziale della classe, indossato con la stessa logica della creazione
   (`rules.starting_equipment`: solo ciò che ha i requisiti soddisfatti), così l'anteprima della creazione guidata
   coincide con il PG creato. Classe inesistente → 422) → `{totals: {CODE: number}, derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza.
 
@@ -171,7 +170,13 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   Passo 7b: `abilita` = le abilità del catalogo che il PG conosce, `[AbilitaConosciuta]` (vedi «Abilità dei
   personaggi»). Le abilità scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59).
 - `POST /api/characters` — creazione guidata → `Character` (201)
-  `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti).
+  `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `classe_id` = l'id di una
+  classe del catalogo con il flag `scelta_creazione` (passo 11). Il PG nasce con quella classe in `classi` (livello 1),
+  il suo `equip_iniziale` e ciò che la classe concede in dotazione; `active_skills` nasce vuoto.
+  Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha),
+  `classe_vecchia` = il testo scritto prima (solo da leggere); in `Character` anche `classi: ClassePosseduta[]` e
+  `razza: {id, nome, descrizione, archiviata, modificatori, concessioni} | null`. `PATCH` con `classe`, o con
+  `profile.razza` diverso da quello salvato → 403 al giocatore, 422 al Master (D59).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
   somma(valore−10) == 20 esatti; classe e regno esistenti. Il PG nasce lv 1, exp 0, PvP Bianco, 20 Corone,
   risorse al massimo, active_skills = abilità di classe, inventory = equipaggiamento di classe (Comune) + "Corone d'Oro" ×20
@@ -324,6 +329,8 @@ rimasto) accanto a `turns` (ciò che si mostra, per eccesso).
   inesistente o ripetuto, 404 se la quest non esiste.
 - `POST /api/campaign/session` → campagna con `session`+1
 - `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
+  Passo 11: `POST` accetta `razza_id` oppure `razza_nome` (creazione al volo); `race` non si scrive più (422 in `POST` e
+  `PATCH`). In `Npc`: `race` = il nome della razza del catalogo, `razza: {id, nome} | null`, `race_vecchia` = il testo di prima.
 - `POST /api/npcs/{id}/interactions` `{text}` → `Npc` (aggiunge a `history` `{session, text, at}` e aggiorna `last` = "Sessione N — text")
   `Npc = {id, name, level, race, place, role, trust: "Scarso"|"Neutrale"|"Buono"|"Eccellente", knows, debts, last, secret, history: {session, text, at}[], dettaglio: "comparsa"|"scheda"|"completa", scheda: Scheda|null}`
   `scheda` è `null` per i PNG scritti a mano prima della sezione PNG; vedi sotto.
@@ -357,7 +364,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   `sizes`, `environments`, `difficulty`, `drop_kinds`, `spheres`, `metamagic`, `sphere_meta`, `zones`, `ley_lines`, `backlash_bands`,
   `gods`, `natures`, `favor`, `against`, …), `steps: {ForgeKind: [etichette dei passi]}`, `rarities`, `roman`, `grades`,
   `stats: [{code, name}]` e `stat_codes` (le quattro statistiche di sistema più tutte le emergenti del catalogo), `item_bonus` (valori derivati che un oggetto può aumentare), `equip_types`, `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
-  `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` (base + libreria), `races`, `kingdoms`, `session`.
+  `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` e `races` (i nomi dei due cataloghi, passo 11), `kingdoms`, `session`.
   `spheres`, `compat_notes`, `sphere_meta` e `gods` non sono più costanti: vengono dal catalogo (sfere e dei non archiviati,
   nell'ordine del catalogo), con la stessa forma di prima.
 - `GET /api/forge/library[?kind=ForgeKind]` → `ForgeEntry[]` (ordine di creazione). Ogni voce esce **come si mostra**:
@@ -588,7 +595,8 @@ Il giocatore vede solo le sue; il Master tutte. Chiusa da più di `STATISFY_TICK
 ### Richieste di decisione (`kind: "decisione"`, D13)
 Il canale unico per ciò che attende una decisione (combinazioni di status, specializzazioni, varianti, evoluzioni, miracoli
 proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`. Tipi attivi: `combinazione_status`
-(vedi «Status e combinazioni») e, dal passo 7d, `evoluzione`, `variante`, `specializzazione`, `miracolo` (vedi sotto).
+(vedi «Status e combinazioni»), dal passo 7d `evoluzione`, `variante`, `specializzazione`, `miracolo` (vedi sotto) e,
+dal passo 11, `voce_catalogo` (vedi «Classi e razze»).
 - Campi in più di `Ticket`: `decisione_tipo`, `autore_tipo` (`giocatore`, `master`, `sistema`, `modello`), `contenuto`
   (validato per tipo, con soli id), `contenuto_versione`, `esito` `{esito, contenuto, risultato, motivazione}`,
   `deciso_da`, `deciso_da_name`, `deciso_at`.
@@ -1023,6 +1031,42 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 **Avvisi** (D9): quando scade uno status con il flag `avvisa_scadenza` (fuori dagli scontri o a fine turno) nasce una richiesta `kind: "avviso"`, autore il sistema, per il Master. Si chiude come le altre.
 
 **Rarità** (SCHEMA §10): `GET /api/rules` → `rarita: [{chiave, nome, grado}]`; `rarities[]` ha in più `chiave`. Il bestiario (`/api/catalogo/creature`) salva e restituisce la chiave (`rarita`) con `rarita_nome`; la risposta ha `rarita: [{chiave, nome, grado}]`.
+
+## Classi e razze (`/api/classi`, `/api/razze`, `/api/richieste-catalogo`; passo 11; D6, D13, D18, D59)
+
+**Il catalogo delle classi** (Mondo → Catalogo → Classi; solo master).
+
+- `GET /api/classi` → `{classi: Classe[], rarita, flag: [{v, nome}], concedibili}` (`rarita` e `concedibili` come per i titoli).
+  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, flags[], alias[], stato, abbozzo, archiviata, equip_iniziale: Item[], modificatori: Riga[], concessioni: Concessione[], ereditati: {flags, modificatori, concessioni}, possessori: [{id, nome}]}`.
+  - `flags`: `scelta_creazione`, `incantatore`. `ereditati` = ciò che viene dalle classi madri.
+- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, flags?, alias?, modificatori?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, flag non delle classi.
+- `PATCH /api/classi/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi mandati. Una madre che è la classe stessa o una sua specializzazione → 422. Vale subito per chi la possiede, anche attraverso una specializzazione.
+- `POST /api/classi/{id}/archivia` · `POST /api/classi/{id}/ripristina`.
+- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, equip: Item[], concede: string[]}]` (le classi con `scelta_creazione`); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
+
+**Le classi di un PG** (solo master). `ClassePosseduta = {id, classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at, attuale, flags, modificatori, concessioni}` (flag, modificatori e concessioni con quelli ereditati). L'ultima dell'elenco è l'attuale.
+
+- `POST /api/classi/pg/{char_id}` `{classe_id | nome, livello?}` → 201 `{character, note, classe_id, creata}`. Con `nome` (creazione al volo, D6) vale la classe con quel nome o altro nome; se non c'è nasce come abbozzo (`creata: true`). Senza `livello` vale quello di adesso. 422: tutti e due o nessuno fra `classe_id` e `nome`, classe archiviata, già acquisita.
+- `PATCH /api/classi/pg/{char_id}/{classe_id}` `{livello}` · `DELETE /api/classi/pg/{char_id}/{classe_id}` → `{character, note}`.
+- Tratti e dotazioni come per i titoli (`concessa_da.fonte_tipo` = `classe` o `razza`). Contano tutte le classi acquisite e le loro madri, ognuna una volta.
+
+**Le razze** (Mondo → Catalogo → Razze; solo master).
+
+- `GET /api/razze` → `{razze: Razza[], concedibili}`; `Razza = {id, nome, descrizione, alias[], stato, abbozzo, archiviata, modificatori, concessioni, possessori: [{id, nome, tipo: "pg"|"png"}]}`.
+- `POST /api/razze` `{nome, descrizione?, alias?, modificatori?, concessioni?}` · `PATCH /api/razze/{id}` · `POST /api/razze/{id}/archivia` · `/ripristina`.
+- Per ogni account: `GET /api/razze/scelte` → `[{id, nome, alias}]`.
+- `PUT /api/razze/pg/{char_id}` `{razza_id | nome}` oppure `{}` → `{character, note, creata}`. Una sola razza: la nuova prende il posto di quella di prima; `{}` la toglie. Con `nome` come per le classi.
+- `PUT /api/razze/png/{npc_id}` → `{npc, note, creata}`.
+
+**La richiesta `voce_catalogo`** (D6: i giocatori scelgono o propongono; ogni account).
+
+- `POST /api/richieste-catalogo` `{tipo: "classe"|"razza", voce_id? | nome?, descrizione?, parent_id?, pg_id?, livello?, motivazione?}` → 201 `Ticket`.
+  - `voce_id` = una voce che il catalogo ha già (serve `pg_id`); `nome` = una voce da creare. `parent_id` e `livello` solo per una classe.
+  - Il giocatore solo per un suo PG (altrimenti 404). 422: nome già nel catalogo, voce archiviata o di un altro tipo, il PG la ha già.
+- `GET /api/richieste-catalogo/{ticket_id}/contesto` → `{tipo, righe: [[etichetta, valore]], avviso, voci: [{id, nome}], classi: [{id, nome}]}`.
+- L'esito passa da `POST /api/tickets/{id}/decisione`. Accettata: la voce nasce (se è nuova) e il PG la riceve; `esito.risultato = {tipo, voce_id, nome, creata, pg_id, pg, note}`. Per collegarla a una voce che c'è già: `accettata_modificata` con `contenuto: {tipo, voce_id, pg_id}`.
+
+**Forgia**: salvando una voce `classes` o `races` nasce la classe o la razza del catalogo; la voce ne porta l'id in `classe_id` / `razza_id`. `GET /api/forge/meta`: `classes` e `races` sono i nomi dei due cataloghi.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

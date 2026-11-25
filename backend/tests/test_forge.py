@@ -167,7 +167,14 @@ def test_race_npc_class_entries(client, master):
     assert pv["first_bad"] == -1
     hp = next(x for x in pv["computed"]["level1"] if x["key"] == "hp")
     assert hp["value"] == 100 + 40 * 15 and hp["human"] == 100 + 10 * 15
-    assert save(client, master, "races", race).status_code == 201
+    r = save(client, master, "races", race)
+    assert r.status_code == 201, r.text
+    # passo 11: la razza nasce nel catalogo delle razze, con i modificatori come righe `somma` per id (D25)
+    rid = r.json()["entry"]["razza_id"]
+    nana = next(x for x in client.get("/api/razze", headers=master).json()["razze"] if x["id"] == rid)
+    assert nana["nome"] == "Nani delle Montagne" and "Pelle di pietra" in nana["descrizione"]
+    assert sorted((m["statistica"], m["tipo"], m["valore"]) for m in nana["modificatori"]) == [("DEX", "somma", -5), ("LCK", "somma", 3), ("VIT", "somma", 30)]
+    assert save(client, master, "races", {**race, "name": "Umana"}).status_code == 422  # è un altro nome di «Umano»
     npc = {"ruolo": "cittadino", "eta": "anziano", "razza": "umano", "zona": "alba-chiara", "seme": 4,
            "ritocchi": ["livello 45", "ex cortigiana"], "nome": "Elena la Saggia",
            "campi": {"contraddizione": "aiuta i forestieri, ma non si fida di nessuno"},
@@ -179,10 +186,16 @@ def test_race_npc_class_entries(client, master):
     cls = {"name": "Paladino", "ctype": "avanzata", "focus": "Combattente sacro", "unlock": "Addestramento al Tempio di Luxor",
            "keyStats": ["STR", "VIT"], "abMode": "new", "ab": {"name": "Giuramento", "res": "SP", "cost": 20, "cd": 3, "effect": "+30% difesa"},
            "equip": [{"name": "Spada lunga", "note": ""}]}
-    assert save(client, master, "classes", cls).status_code == 201
-    assert save(client, master, "classes", {**cls, "name": "Guerriero"}).status_code == 422  # classe base già esistente
+    r = save(client, master, "classes", {**cls, "from": "Guerriero"})
+    assert r.status_code == 201, r.text
+    # passo 11: la classe nasce nel catalogo delle classi; la classe di provenienza diventa la madre, per id
+    kid = r.json()["entry"]["classe_id"]
+    classi = {k["id"]: k for k in client.get("/api/classi", headers=master).json()["classi"]}
+    assert classi[kid]["nome"] == "Paladino" and classi[classi[kid]["parent_id"]]["nome"] == "Guerriero"
+    assert save(client, master, "classes", {**cls, "name": "Guerriero"}).status_code == 422  # è già nel catalogo
     meta = client.get("/api/forge/meta", headers=master).json()
-    assert "Paladino" in meta["classes"] and meta["races"] == ["Nani delle Montagne"]
+    assert "Paladino" in meta["classes"] and "Guerriero" in meta["classes"]
+    assert "Nani delle Montagne" in meta["races"] and "Umano" in meta["races"]  # dal catalogo, non dalla libreria
 
 
 def encounter_draft(party):
@@ -356,7 +369,7 @@ def test_assign_from_library_later(client, master):
     assert pv["error"] == "Kelvin conosce già «Fiamma»."
     again = client.post(f"/api/forge/entries/{sid}/assign", json={"char_id": kid, "force": True}, headers=master)
     assert again.status_code == 422 and "conosce già" in again.json()["detail"]
-    race = save(client, master, "races", {"name": "Drow", "origin": "Profondità", "desc": "Elfi corrotti dall'oscurità.",
+    race = save(client, master, "races", {"name": "Drow delle Sabbie", "origin": "Profondità", "desc": "Elfi corrotti dall'oscurità.",
                                           "traits": [{"name": "Scurovisione", "effect": "Vede al buio"}], "mods": [],
                                           "langs": "Comune", "life": 300}).json()["entry"]["id"]
     assert client.post(f"/api/forge/entries/{race}/assign", json={"char_id": kid}, headers=master).status_code == 422

@@ -1,0 +1,101 @@
+// Classi e razze (passo 11; D6, D18, D59). Due cataloghi (Mondo → Catalogo → Classi, Razze), le classi e la razza
+// dei personaggi, la razza dei PNG e la richiesta `voce_catalogo`. Una classe ha la classe madre (albero), la rarità,
+// i flag, le righe di modificatore e le concessioni; una specializzazione eredita i tratti della madre. Una razza ha
+// modificatori e concessioni. Tutto si indica per id; un nome scritto (creazione al volo, proposta) diventa una voce
+// sul server, in un punto solo. I numeri li calcola solo il server.
+import { request } from "./client";
+import type { RaritaDef } from "./catalogo";
+import type { Modificatore, RigaMod } from "./modificatori";
+import type { Ticket } from "./tickets";
+import type { Concedibili, Concessione, RigaConcessione } from "./titoli";
+import type { Character, InventoryItem, Npc } from "./types";
+
+export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
+export type OggettoIniziale = Partial<InventoryItem> & { name: string; type?: string; weight?: number };
+
+export interface ClasseDef {
+  id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
+  rarita: string | null; rarita_nome: string; flags: string[]; alias: string[];
+  stato: string; abbozzo: boolean; archiviata: boolean; equip_iniziale: OggettoIniziale[];
+  modificatori: Modificatore[]; concessioni: Concessione[];
+  /** ciò che la classe ha perché lo hanno le sue madri */
+  ereditati: { flags: string[]; modificatori: Modificatore[]; concessioni: Concessione[] };
+  possessori: Possessore[];
+}
+export interface SezClassi {
+  id?: number; note?: string[];
+  classi: ClasseDef[]; rarita: RaritaDef[]; flag: { v: string; nome: string }[]; concedibili: Concedibili;
+}
+export interface ClasseCorpo {
+  nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; flags?: string[];
+  alias?: string[]; modificatori?: RigaMod[]; concessioni?: RigaConcessione[];
+}
+/** Una classe che si può scegliere creando un personaggio. */
+export interface ClasseCreazione { id: number; nome: string; descrizione: string; equip: OggettoIniziale[]; concede: string[] }
+export interface ClasseScelta { id: number; nome: string; madre: string | null; alias: string[] }
+/** Una classe acquisita dal personaggio (`Character.classi`): l'ultima è la classe attuale. */
+export interface ClassePosseduta {
+  id: number; classe_id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
+  rarita: string | null; rarita_nome: string; archiviata: boolean; livello_ottenuta: number; acquisita_at: string;
+  attuale: boolean; flags: string[]; modificatori: Modificatore[]; concessioni: Concessione[];
+}
+
+export interface RazzaDef {
+  id: number; nome: string; descrizione: string; alias: string[]; stato: string; abbozzo: boolean; archiviata: boolean;
+  modificatori: Modificatore[]; concessioni: Concessione[]; possessori: Possessore[];
+}
+export interface SezRazze { id?: number; note?: string[]; razze: RazzaDef[]; concedibili: Concedibili }
+export interface RazzaCorpo { nome?: string; descrizione?: string | null; alias?: string[]; modificatori?: RigaMod[]; concessioni?: RigaConcessione[] }
+export interface RazzaScelta { id: number; nome: string; alias: string[] }
+/** La razza del catalogo di un personaggio (`Character.razza`). */
+export interface RazzaPosseduta { id: number; nome: string; descrizione: string; archiviata: boolean; modificatori: Modificatore[]; concessioni: Concessione[] }
+
+/** `creata` = la voce è nata adesso, come abbozzo, dal nome scritto (creazione al volo). */
+export interface EsitoScheda { character: Character; note: string[]; creata?: boolean }
+export interface EsitoPng { npc: Npc; note: string[]; creata: boolean }
+/** Una voce per id, oppure creata al volo dal nome. */
+export type Quale = { id: number } | { nome: string };
+
+const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
+
+export const classiApi = {
+  catalogo: () => request<SezClassi>("GET", "/classi"),
+  crea: (b: ClasseCorpo & { nome: string }) => request<SezClassi>("POST", "/classi", b),
+  modifica: (id: number, b: ClasseCorpo) => request<SezClassi>("PATCH", `/classi/${id}`, b),
+  archivia: (id: number, a: boolean) => request<SezClassi>("POST", `/classi/${id}/${stato(a)}`),
+  perCreazione: () => request<ClasseCreazione[]>("GET", "/classi/creazione"),
+  scelte: () => request<ClasseScelta[]>("GET", "/classi/scelte"),
+  dai: (charId: number, q: Quale, livello?: number | null) =>
+    request<EsitoScheda & { classe_id: number }>("POST", `/classi/pg/${charId}`,
+      { ...("id" in q ? { classe_id: q.id } : { nome: q.nome }), ...(livello != null ? { livello } : {}) }),
+  correggi: (charId: number, classeId: number, livello: number) => request<EsitoScheda>("PATCH", `/classi/pg/${charId}/${classeId}`, { livello }),
+  togli: (charId: number, classeId: number) => request<EsitoScheda>("DELETE", `/classi/pg/${charId}/${classeId}`),
+};
+
+const corpoRazza = (q: Quale | null) => (q == null ? {} : "id" in q ? { razza_id: q.id } : { nome: q.nome });
+export const razzeApi = {
+  catalogo: () => request<SezRazze>("GET", "/razze"),
+  crea: (b: RazzaCorpo & { nome: string }) => request<SezRazze>("POST", "/razze", b),
+  modifica: (id: number, b: RazzaCorpo) => request<SezRazze>("PATCH", `/razze/${id}`, b),
+  archivia: (id: number, a: boolean) => request<SezRazze>("POST", `/razze/${id}/${stato(a)}`),
+  scelte: () => request<RazzaScelta[]>("GET", "/razze/scelte"),
+  /** `null` toglie la razza. */
+  delPg: (charId: number, q: Quale | null) => request<EsitoScheda>("PUT", `/razze/pg/${charId}`, corpoRazza(q)),
+  delPng: (npcId: number, q: Quale | null) => request<EsitoPng>("PUT", `/razze/png/${npcId}`, corpoRazza(q)),
+};
+
+/* ---------- La richiesta `voce_catalogo` ---------- */
+export type TipoVoce = "classe" | "razza";
+/** `voce_id` = una voce che il catalogo ha già; altrimenti `nome` (e `descrizione`) = la voce da creare. */
+export interface ContenutoVoce {
+  tipo: TipoVoce; voce_id?: number | null; nome?: string | null; descrizione?: string; parent_id?: number | null;
+  pg_id?: number | null; livello?: number | null;
+}
+export interface ContestoVoce {
+  tipo: TipoVoce | null; righe: [string, string][]; avviso: string;
+  voci: { id: number; nome: string }[]; classi: { id: number; nome: string }[];
+}
+export const richiesteCatalogoApi = {
+  proponi: (b: ContenutoVoce & { motivazione?: string }) => request<Ticket>("POST", "/richieste-catalogo", b),
+  contesto: (ticketId: number) => request<ContestoVoce>("GET", `/richieste-catalogo/${ticketId}/contesto`),
+};

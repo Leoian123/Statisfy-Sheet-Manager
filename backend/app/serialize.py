@@ -1,7 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
-from . import calcolo, modificatori, pg_abilita, risorse, rules, statistiche, status_istanze, titoli
+from . import calcolo, classi, modificatori, pg_abilita, razze, risorse, rules, statistiche, status_istanze, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -99,9 +99,15 @@ def character_out(c: Character, master: bool = False) -> dict:
     (D53). Senza indicarlo vale la forma per i giocatori."""
     ri = rules_input(c)
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
+    le_classi = classi.di(object_session(c), c)
     out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
-        "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
+        # passo 11: `classe` = il nome della classe attuale, letto dal catalogo (`classi` = tutte quelle acquisite,
+        # per id); `razza` = la razza del catalogo. `classe_vecchia` e `profile.razza` sono i testi scritti prima
+        # del catalogo: dato di prima, solo da leggere (D59)
+        "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "", "classe_vecchia": c.classe or "",
+        "classi": le_classi, "razza": razze.di(object_session(c), c),
+        "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "profile": profile_out(c.profile), "corone": c.corone, "scellini": c.scellini,
         "stats": stats_out(ri["stats"], master), "item_bonus": c.item_bonus or {},
@@ -130,7 +136,8 @@ def summary_out(c: Character) -> dict:
     ri = rules_input(c)
     return {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
-        "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
+        "name": c.name, "classe": classi.nome_attuale(object_session(c), c), "classe_vecchia": c.classe or "",
+        "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "power_rank": rules.power_rank(c.level),
         "hp": resources_of(ri).get("hp", 0), "hp_max": maxes_of(ri)["hp"],
@@ -138,8 +145,13 @@ def summary_out(c: Character) -> dict:
 
 
 def npc_out(n: Npc) -> dict:
-    return {k: getattr(n, k) for k in ("id", "name", "level", "race", "place", "role", "trust",
+    """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo. `race_vecchia` = il
+    testo scritto prima del catalogo: dato di prima, solo da leggere (passo 11, D59)."""
+    nome = razze.nome_di(object_session(n), n) if n.razza_id is not None else ""
+    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
                                         "knows", "debts", "last", "secret")} | {
+        "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
+        "race_vecchia": n.race or "",
         "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n)}
 
 

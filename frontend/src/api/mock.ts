@@ -1,7 +1,7 @@
 // Mock in memoria del backend, attivo solo con VITE_MOCK=1 (npm run dev:mock).
 // Simula il server: qui (e solo qui) le regole sono replicate dal mockup per poter sviluppare senza backend.
 import type {
-  Campaign, Character, CharacterSummary, Derived, DerivedFmt, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
+  Campaign, Character, CharacterSummary, ClassDef, Derived, DerivedFmt, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
   OwnedResource, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, SlotKey, StatRow, User,
 } from "./types";
 
@@ -263,28 +263,6 @@ const RULES: RulesConfig = {
     name: name as string, key: String(name).toLowerCase().replace(/\s+/g, ""), grade: grade as number,
     weapon_base: [a as number, b as number | null], creature_mult: Math.pow(grade as number, 3),
   })),
-  classes: [
-    { id: "guerriero", name: "Guerriero", skill: "Attacco Possente", skill_text: "+50% danno fisico", cost: "15 SP", cooldown: 3,
-      equip: [
-        { name: "Spada di Ferro", type: "Arma", equip_type: "unaMano", weapon_base: 20, req: { STR: 15 }, weight: 3, stats_text: "Una mano · Base 20" },
-        { name: "Armatura di Cuoio Rinforzato", type: "Armatura", equip_type: "corazza", bonus: { difesa: 5 }, weight: 5, stats_text: "Difesa 5" },
-        { name: "Scudo di Legno", type: "Scudo", equip_type: "scudo", bonus: { blocco: 20 }, weight: 4, stats_text: "Blocco 20%" }] },
-    { id: "mago", name: "Mago", skill: "Dardo Magico", skill_text: "Colpisce sempre", cost: "20 MP", cooldown: 1,
-      equip: [
-        { name: "Bastone di Frassino", type: "Arma", equip_type: "dueMani", weapon_base: 18, req: { INT: 15 }, weight: 3, stats_text: "Due mani · Base 18 · +10% Mana" },
-        { name: "Vesti di Stoffa", type: "Armatura", equip_type: "corazza", bonus: { difesaMagica: 2 }, weight: 2, stats_text: "+3 Regen Mana" },
-        { name: "Grimorio Basilare", type: "Libro", equip_type: null, weight: 1, stats_text: "Dardo Magico + 2 slot liberi" }] },
-    { id: "ladro", name: "Ladro", skill: "Colpo Furtivo", skill_text: "+100% critico se non visto", cost: "10 SP", cooldown: 2,
-      equip: [
-        { name: "Daga Affilata", type: "Arma", equip_type: "unaMano", weapon_base: 15, bonus: { critico: 5 }, req: { DEX: 15 }, weight: 1, stats_text: "Una mano · Base 15 · +5% Critico" },
-        { name: "Armatura di Cuoio Morbido", type: "Armatura", equip_type: "corazza", bonus: { evasione: 10 }, weight: 4, stats_text: "+10% Evasione" },
-        { name: "Kit da Scasso", type: "Strumento", equip_type: null, weight: 1, stats_text: "Grimaldelli e lime" }] },
-    { id: "chierico", name: "Chierico", skill: "Cura Minore", skill_text: "Ripristina 40–60 HP", cost: "25 MP", cooldown: 1,
-      equip: [
-        { name: "Mazza Benedetta", type: "Arma", equip_type: "unaMano", weapon_base: 20, req: { STR: 12 }, weight: 3, stats_text: "Una mano · Base 20 · +10% vs non-morti" },
-        { name: "Vesti Sacre", type: "Armatura", equip_type: "corazza", bonus: { difesaMagica: 5 }, weight: 2, stats_text: "Difesa magica 5" },
-        { name: "Simbolo Sacro", type: "Accessorio", equip_type: "tenuto", weight: 0.5, stats_text: "Tenuto in mano secondaria · Focus divino" }] },
-  ],
   kingdoms: [
     { id: "valeria", name: "Valeria", text: "Regno d'oro e grano. Il più comune per iniziare; moneta: Corone d'Oro." },
     { id: "qadesh", name: "Qadesh", text: "Sole e sabbia, rotte carovaniere." },
@@ -301,7 +279,31 @@ const RULES: RulesConfig = {
     { key: "materiali", label: "Materiali" }, { key: "altro", label: "Altro" },
   ],
 };
-type ClassItem = RulesConfig["classes"][number]["equip"][number] & Partial<InventoryItem>;
+/* Le classi della modalità dimostrativa: qui non c'è il catalogo, quindi restano un elenco (con un id numerico,
+   come le classi del catalogo vere). */
+const CLASSI: ClassDef[] = [
+    { id: 1, name: "Guerriero", skill: "Attacco Possente", skill_text: "+50% danno fisico", cost: "15 SP", cooldown: 3,
+      equip: [
+        { name: "Spada di Ferro", type: "Arma", equip_type: "unaMano", weapon_base: 20, req: { STR: 15 }, weight: 3, stats_text: "Una mano · Base 20" },
+        { name: "Armatura di Cuoio Rinforzato", type: "Armatura", equip_type: "corazza", bonus: { difesa: 5 }, weight: 5, stats_text: "Difesa 5" },
+        { name: "Scudo di Legno", type: "Scudo", equip_type: "scudo", bonus: { blocco: 20 }, weight: 4, stats_text: "Blocco 20%" }] },
+    { id: 2, name: "Mago", skill: "Dardo Magico", skill_text: "Colpisce sempre", cost: "20 MP", cooldown: 1,
+      equip: [
+        { name: "Bastone di Frassino", type: "Arma", equip_type: "dueMani", weapon_base: 18, req: { INT: 15 }, weight: 3, stats_text: "Due mani · Base 18 · +10% Mana" },
+        { name: "Vesti di Stoffa", type: "Armatura", equip_type: "corazza", bonus: { difesaMagica: 2 }, weight: 2, stats_text: "+3 Regen Mana" },
+        { name: "Grimorio Basilare", type: "Libro", equip_type: null, weight: 1, stats_text: "Dardo Magico + 2 slot liberi" }] },
+    { id: 3, name: "Ladro", skill: "Colpo Furtivo", skill_text: "+100% critico se non visto", cost: "10 SP", cooldown: 2,
+      equip: [
+        { name: "Daga Affilata", type: "Arma", equip_type: "unaMano", weapon_base: 15, bonus: { critico: 5 }, req: { DEX: 15 }, weight: 1, stats_text: "Una mano · Base 15 · +5% Critico" },
+        { name: "Armatura di Cuoio Morbido", type: "Armatura", equip_type: "corazza", bonus: { evasione: 10 }, weight: 4, stats_text: "+10% Evasione" },
+        { name: "Kit da Scasso", type: "Strumento", equip_type: null, weight: 1, stats_text: "Grimaldelli e lime" }] },
+    { id: 4, name: "Chierico", skill: "Cura Minore", skill_text: "Ripristina 40–60 HP", cost: "25 MP", cooldown: 1,
+      equip: [
+        { name: "Mazza Benedetta", type: "Arma", equip_type: "unaMano", weapon_base: 20, req: { STR: 12 }, weight: 3, stats_text: "Una mano · Base 20 · +10% vs non-morti" },
+        { name: "Vesti Sacre", type: "Armatura", equip_type: "corazza", bonus: { difesaMagica: 5 }, weight: 2, stats_text: "Difesa magica 5" },
+        { name: "Simbolo Sacro", type: "Accessorio", equip_type: "tenuto", weight: 0.5, stats_text: "Tenuto in mano secondaria · Focus divino" }] },
+];
+type ClassItem = ClassDef["equip"][number] & Partial<InventoryItem>;
 
 /* ---------- Dati ---------- */
 const USERS: (User & { password: string })[] = [
@@ -309,7 +311,7 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
-type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli">;
+type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli" | "classi" | "razza" | "classe_vecchia">;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
@@ -592,6 +594,7 @@ function full(c: Stored): Character {
     status: [],  // la modalità dimostrativa non ha il catalogo degli status
     abilita: [],  // né quello delle abilità: restano solo quelle scritte sulla scheda
     titoli: [],   // né quello dei titoli (passo 9)
+    classi: [], razza: null, classe_vecchia: "",  // né quelli di classi e razze (passo 11): la classe resta un testo
     equipped: eqMap(c.inventory), item_previews: previews(c),
     derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),
@@ -686,6 +689,10 @@ export async function handle(method: string, path: string, body: unknown, token:
 
   if (method === "GET" && path === "/auth/me") return ok(me);
   if (method === "GET" && path === "/rules") return ok(RULES);
+  if (method === "GET" && path === "/classi/creazione") {
+    return ok(CLASSI.map((k) => ({ id: k.id, nome: k.name, equip: k.equip, concede: [],
+      descrizione: `Abilità iniziale: ${k.skill} (${k.cost}, ricarica ${k.cooldown} ${k.cooldown === 1 ? "turno" : "turni"}): ${k.skill_text}.` })));
+  }
   if (method === "POST" && path === "/rules/preview") {
     let stats = (b.stats as StatRow[]) || [];
     let ib = (b.item_bonus as Record<string, number>) || {};
@@ -693,7 +700,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     let inventory = Array.isArray(b.inventory) ? (b.inventory as ItemIn[]).map(mkItem) : null;
     if (b.classe_id != null) {
       // Creazione guidata: equipaggiamento iniziale della classe, indossato come alla creazione
-      const cls = RULES.classes.find((x) => x.id === b.classe_id);
+      const cls = CLASSI.find((x) => x.id === b.classe_id);
       if (!cls) return err(422, "Classe inesistente.");
       const start = cls.equip.map((e) => mkItem({ ...(e as ClassItem), equip_type: (e as ClassItem).equip_type ?? null }));
       inventory = startingEquipment({ stats, item_bonus: ib, equip: eq, magia: { nucleo: 0, talenti: 0 }, inventory: [...(inventory ?? []), ...start], level: 1 });
@@ -713,7 +720,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     const C = RULES.creation;
     if (!/^[A-Za-z0-9]+$/.test(name) || name.length < C.name_min || name.length > C.name_max) return err(422, "Nome non valido: 3–15 caratteri, solo lettere e numeri.");
     if (db.chars.some((c) => c.name.toLowerCase() === name.toLowerCase())) return err(422, `Il nome "${name}" è già in uso su questo server.`);
-    const cls = RULES.classes.find((x) => x.id === b.classe_id);
+    const cls = CLASSI.find((x) => x.id === b.classe_id);
     if (!cls) return err(422, "Classe inesistente.");
     const reg = RULES.kingdoms.find((x) => x.id === b.regno_id);
     if (!reg) return err(422, "Regno inesistente.");

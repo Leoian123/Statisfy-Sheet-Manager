@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import modificatori, risorse, rules, statistiche, status
+from .. import classi, modificatori, risorse, rules, statistiche, status
 from .. import mech as MECH
 from ..auth import current_user
 from ..db import get_db
@@ -47,9 +47,10 @@ def tidy(v):
     return v
 
 
-def starting_inventory(classe: dict, stats: list[dict], level: int) -> list[dict]:
-    """Equipaggiamento di classe (Comune) + 20 Corone; indossa subito ciò che ha i requisiti soddisfatti."""
-    items = [{"rarity": "Comune", "qty": 1, **copy.deepcopy(e)} for e in classe["equip"]]
+def starting_inventory(equip: list[dict], stats: list[dict], level: int) -> list[dict]:
+    """Equipaggiamento iniziale della classe (`classe.equip_iniziale`, Comune) + 20 Corone; indossa subito ciò che ha
+    i requisiti soddisfatti."""
+    items = [{"rarity": "Comune", "qty": 1, **copy.deepcopy(e)} for e in equip or []]
     items.append({"name": "Corone d'Oro", "stats_text": "Moneta di Valeria", "rarity": "Comune", "type": "Monete",
                   "qty": 20, "weight": 0})
     inv = rules.normalize_inventory(items)
@@ -95,7 +96,8 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     spent = sum(v - cr["base"] for v in values.values())
     if spent != cr["bonus_points"]:
         raise HTTPException(422, f"Vanno distribuiti esattamente {cr['bonus_points']} punti bonus (ora {spent}).")
-    classe = next((k for k in rules.CLASSES if k["id"] == data.classe_id), None)
+    # passo 11: la classe è una voce del catalogo, indicata per id, fra quelle che si scelgono alla creazione
+    classe = classi.di_creazione(db, data.classe_id)
     if classe is None:
         raise HTTPException(422, "Classe inesistente.")
     regno = next((k for k in rules.KINGDOMS if k["id"] == data.regno_id), None)
@@ -113,19 +115,21 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "creazione": values[code] - cr["base"], "investiti": 0, "levelup": 0, "altro": 0, "titoli": 0,
               "note": None} for code in rules.BASE_STATS]
     c = Character(
-        owner_id=owner_id, name=name, name_key=name.lower(), classe=classe["name"], level=1, exp_pct=0,
+        owner_id=owner_id, name=name, name_key=name.lower(), classe="", level=1, exp_pct=0,
         regno=regno["name"], pvp="Bianco", corone=20, scellini=0, gilda={"nome": "—", "ruolo": "Nessuna gilda"},
         item_bonus={}, equip={"difesa": 0, "difesaMagica": 0, "blocco": 0},
         magia={"nucleo": 0, "talenti": 0},
-        titles=[], skills=[], talents=[], pets=[], curses=[], quests=[], reputation=[],
-        active_skills=[{"name": classe["skill"], "effect": classe["skill_text"], "lvl": 1, "pct": 0,
-                        "cost": classe["cost"], "cd": classe["cooldown"]}],
-        inventory=starting_inventory(classe, stats, 1),
+        titles=[], skills=[], talents=[], pets=[], curses=[], quests=[], reputation=[], active_skills=[],
+        inventory=starting_inventory(classe.equip_iniziale, stats, 1),
         combat={"position": "Mischia", "turn": 1, "cooldowns": [], "log": []},
         death=None,
     )
     db.add(c)
     statistiche.salva(db, c, stats)
+    db.flush()
+    # la classe scelta è la prima del suo elenco (`pg_classe`), ottenuta al livello 1: le sue dotazioni (le abilità
+    # che la classe concede «una volta») arrivano adesso, i suoi tratti valgono da subito
+    classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
     ri = rules_input(c)
     risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
     return save(db, c, user)
@@ -206,6 +210,14 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         if denied:
             raise HTTPException(403, f"Solo il Master può modificare: {', '.join(denied)}.")
     rimossi = body.get("rimossi") if isinstance(body.get("rimossi"), dict) else {}
+    if "classe" in body:
+        # passo 11 (D59): il testo della classe scritto prima del catalogo è un dato di prima, solo da leggere
+        raise HTTPException(422, "La classe scritta sulla scheda prima del catalogo non si modifica più: "
+                                 "dai o togli una classe del catalogo (Classi, sulla scheda).")
+    prof = body.get("profile")
+    if isinstance(prof, dict) and "razza" in prof and str(prof["razza"] or "").strip() != str((c.profile or {}).get("razza") or "").strip():
+        raise HTTPException(422, "La razza scritta sulla scheda prima del catalogo non si modifica più: "
+                                 "scegli una razza del catalogo (Razza, sulla scheda).")
     if "titles" in body or "titles" in rimossi:
         # passo 9 (D59): i titoli scritti sulla scheda prima del catalogo sono un dato di prima, solo da leggere
         raise HTTPException(422, "I titoli scritti sulla scheda prima del catalogo non si modificano più: "
@@ -226,8 +238,9 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     if "stats" in fields:
         fields["stats"] = statistiche.annota(db, merge_stats(stats_now, fields["stats"]))
     fields = {k: tidy(v) for k, v in fields.items() if k in PLAYER_FIELDS or k in MASTER_FIELDS}
-    if "profile" in fields:
-        fields["profile"] = {k: v.strip() for k, v in fields["profile"].items()}
+    if "profile" in fields:  # la razza scritta prima resta com'è: non si scrive più (passo 11)
+        fields["profile"] = {**{k: v.strip() for k, v in fields["profile"].items()},
+                             "razza": str((c.profile or {}).get("razza") or "").strip()}
     if "inventory" in fields:
         # Inventario MMORPG: id agli oggetti e slot coerenti (i requisiti no: il Master può forzare)
         inv = rules.normalize_inventory(fields["inventory"])

@@ -11,9 +11,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
-from .. import accounts
+from .. import accounts, classi
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
@@ -63,7 +63,8 @@ def _out(u: User, me: User, chars: list[Character]) -> dict:
         "id": u.id, "username": u.username, "display_name": u.display_name, "role": u.role, "active": bool(u.active),
         "must_change_password": bool(u.must_change_password), "created_at": u.created_at or "",
         "last_login_at": u.last_login_at or "", "is_self": u.id == me.id,
-        "characters": [{"id": c.id, "name": c.name, "classe": c.classe, "level": c.level} for c in chars],
+        "characters": [{"id": c.id, "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
+                        "level": c.level} for c in chars],
     }
 
 

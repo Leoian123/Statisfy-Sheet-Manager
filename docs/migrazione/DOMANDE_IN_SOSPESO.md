@@ -455,3 +455,34 @@ Dettagli in [PASSO9.md](PASSO9.md).
 - **Le alternative:** dissolvibile (come adesso); non dissolvibile.
 - **Cosa cambia al tavolo:** si corregge da solo: Mondo → Catalogo → Status, «All In», «Dissolvibile».
 - Finché non rispondi si può dissolvere.
+
+## Passo 11 — Classi e razze
+
+Dettagli in [PASSO11.md](PASSO11.md).
+
+### 1. Che cosa sono le abilità iniziali delle quattro classi?
+
+- **Adesso:** «Attacco Possente», «Dardo Magico», «Colpo Furtivo» e «Cura Minore» sono scritte nella descrizione della loro classe. Non sono nel catalogo delle abilità e chi nasce non le riceve. Prima erano scritte sulla scheda, dove dal passo 7c non si usavano più.
+- **Perché lo chiedo:** per metterle nel catalogo servono scelte che i documenti non dicono. «Cura Minore» è un miracolo: di quale dio, e con quale potenza `a + b × Fede`? «Dardo Magico» è un incantesimo di Vis: a che livello di lancio? Le altre due sono skill o attive?
+- **Cosa cambia al tavolo:** si fa da solo, senza programma: crei l'abilità in Mondo → Abilità e la aggiungi alla classe in «Che cosa concede», «una volta». Da quel momento chi nasce con quella classe la riceve.
+- Finché non rispondi le classi non concedono nulla.
+
+### 2. Chi cambia classe tiene i bonus delle classi di prima?
+
+- **Adesso:** sì. Contano i bonus e le abilità di tutte le classi acquisite.
+- **Perché lo chiedo:** D18 dice che l'elenco cresce e che l'attuale è l'ultima, non che cosa resta delle altre.
+- **Le alternative:** tutte le classi acquisite (come adesso); solo l'attuale e le sue madri.
+- **Cosa cambia al tavolo:** un Guerriero diventato Mago ha ancora i bonus del Guerriero, oppure no.
+- Finché non rispondi contano tutte.
+
+### 3. Chi riceve una specializzazione senza avere la classe madre riceve anche le dotazioni della madre?
+
+- **Adesso:** no. Eredita i tratti della madre (ciò che vale «finché la possiede»), non ciò che la madre dà «una volta».
+- **Le alternative:** solo i tratti (come adesso); anche le dotazioni.
+- Finché non rispondi arrivano solo i tratti.
+
+### 4. Cambiare razza toglie ciò che la razza di prima aveva dato «una volta»?
+
+- **Adesso:** no, come per ogni dotazione: resta.
+- **Le alternative:** resta (come adesso); si toglie.
+- Finché non rispondi resta.

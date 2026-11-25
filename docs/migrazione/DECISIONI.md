@@ -1113,6 +1113,34 @@ Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](AUDIT_7.md).
 722. **Un titolo archiviato non si dà più**; chi lo possiede lo conserva, con i suoi tratti.
 723. **Gli allegati del diario restano fotografie**: un titolo allegato a un appunto è ancora scelto fra quelli scritti sulla scheda. Non è un riferimento letto dal programma.
 
+900. **(Passo 11, numeri provvisori.) Una classe e una razza sono voci del catalogo** con la loro tabella (`classe`, `razza`), scritte ognuna da un solo modulo (`app/classi.py`, `app/razze.py`). I loro tratti sono gli stessi dei titoli: righe di `modificatore` (fonte passiva) e di `concessione`, con lo stesso aggancio (`modificatori.registra_tratti`, `concessioni.registra_fonte`).
+901. **Una specializzazione eredita tutti i tratti della madre** (D18): flag, modificatori, concessioni di tratto, risalendo l'albero. Chi ha madre e figlia li conta una volta sola. Le **dotazioni** no: arrivano solo dalla classe che viene data.
+902. **Contano i tratti di tutte le classi acquisite**, non solo dell'attuale (SCHEMA §3.8 dice «classi»). Vedi DOMANDE_IN_SOSPESO, «Passo 11».
+903. **La classe attuale è l'ultima riga di `pg_classe`**, per ordine di inserimento. Togliendo l'ultima, l'attuale torna la precedente.
+904. **Una classe si acquisisce una volta sola**: `UNIQUE(pg_id, classe_id)`, che SCHEMA §4.5b non diceva.
+905. **`livello_ottenuta` vale il livello di adesso se non lo indichi**, e il Master lo corregge dopo. Le classi sono solo dei PG: i PNG hanno il ruolo, che resta testo.
+906. **L'albero non ha cicli**: lo rifiuta il servizio; il database rifiuta solo la classe madre di se stessa (CHECK).
+907. **`classe.equip_iniziale` è una colonna in più**, non prevista da SCHEMA §3.7: gli oggetti con cui parte chi sceglie la classe alla creazione, in JSON come ogni oggetto finché gli oggetti non sono entità (§5). Per ora si legge e basta.
+908. **Due flag nuovi, solo per le classi**: `scelta_creazione` (si può scegliere creando un personaggio) e `incantatore`. Il secondo sostituisce il controllo `"mago" in classe` della Forgia: oggi cambia solo la riga «✓ Mago» del wizard dell'incantesimo.
+909. **I dati iniziali sono quelli che il programma già aveva** (D6): le quattro classi di `rules.CLASSES`, con il flag `scelta_creazione`, l'equipaggiamento e, per «Mago», `incantatore`; le razze di `rules.RACES_KNOWN` e dei preset dei PNG, con i soli altri nomi che D6 indica (Umana, Umani, Dragonborn). Nessun bonus, nessuna concessione, rarità vuota. In un database nuovo li scrive il seed, in uno esistente la revisione 0020. «Faro della Civiltà», «Domatore», «Monaco» non sono dati iniziali (§8b: li ricrei tu).
+910. **I modelli di razza della Forgia (`RACE_TEMPLATES`) non sono razze del catalogo**: restano punti di partenza del wizard. «Elfi di Eldermoor» non è un altro nome di «Elfo» finché non lo decidi tu.
+911. **`rules_config` non porta più `classes`**: la creazione legge `GET /api/classi/creazione` (D6: niente elenchi nel codice).
+912. **L'abilità iniziale di una classe non si scrive più sulla scheda.** Era una copia per nome in `active_skills`, che dal passo 7c non si usa. Chi nasce riceve ciò che la classe concede come dotazione. Le quattro abilità iniziali restano scritte nella descrizione della classe: la loro definizione nel catalogo è una domanda (DOMANDE_IN_SOSPESO).
+913. **Creazione al volo** (D6, §8b): chi assegna manda l'id oppure il nome. Il nome si cerca fra nomi e altri nomi; se non c'è, la voce nasce come **abbozzo** e viene assegnata nella stessa transazione. Se l'assegnazione fallisce non nasce nulla.
+914. **La razza non ha una data di acquisizione**: i suoi modificatori si considerano attivati prima di ogni altra fonte.
+915. **Cambiare razza** toglie i tratti di quella di prima; le sue dotazioni restano.
+916. **I testi di prima non si scrivono più**: `characters.classe` e `npcs.race` nascono vuoti; `profile.razza` resta quello salvato qualunque profilo arrivi. `classe` è passato dai campi bloccati ai campi del Master, per dare 403 al giocatore e 422 al Master come per i titoli.
+917. **Nelle risposte `classe` è il nome della classe attuale**, letto dal catalogo; `classe_vecchia` è il testo di prima. Per un PNG `race` è il nome della razza del catalogo e `race_vecchia` il testo di prima. Così gli elenchi restano come sono.
+918. **La razza di un PNG nato dai preset** viene dalla chiave del suo preset (`umano`, `elementale_minore`), tradotta in un punto solo (`razze.per_preset`): è un nome arrivato da un file scritto a mano. Nella scheda resta la chiave, che è lo strato del preset. I preset non sono stati toccati.
+919. **La richiesta `voce_catalogo` vale per classi e razze**, i due tipi che un giocatore sceglie per il suo personaggio. Il contenuto ha `voce_id` (una voce che c'è) oppure `nome` e `descrizione` (una voce da creare), `parent_id`, `pg_id`, `livello`.
+920. **«La collega a una voce esistente» (D6) è «accetta con modifiche»** con `voce_id` al posto del nome.
+921. **Un nome proposto che è già nel catalogo è rifiutato** quando si propone e quando si esegue: quella voce si sceglie.
+922. **La voce nata da una richiesta** è definita se ha una descrizione, abbozzo altrimenti; l'ha creata chi l'ha proposta.
+923. **Un giocatore propone solo per un suo personaggio**; il Master può proporre una voce per il solo catalogo.
+924. **Una classe o una razza della Forgia nasce nel suo catalogo** (`forge_entries.classe_id`, `razza_id`). La classe di provenienza, scelta per nome nel wizard, diventa la madre in un punto solo (`classi.per_nome`). I modificatori di una razza diventano righe `somma`. Abilità iniziale, equipaggiamento, talenti razziali, lingue e rapporti restano testo della voce di libreria.
+925. **Tornando alla revisione di prima** spariscono le tre tabelle e le quattro colonne. Le voci restano nel catalogo con i loro altri nomi; i loro modificatori e le loro concessioni si tolgono; le abilità che concedevano come tratto restano al personaggio come abilità sue; i due flag si tolgono.
+926. **I dati di esempio (sviluppo e test)** danno ai PG la classe scritta nell'esempio, creata nel catalogo, e ai PNG la razza. Non vale per un database reale.
+
 ---
 
 ## Domande aperte (da non decidere da soli)

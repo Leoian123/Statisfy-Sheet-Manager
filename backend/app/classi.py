@@ -1,0 +1,491 @@
+"""Le classi (passo 11 della migrazione a entità, docs/migrazione/SCHEMA.md §3.7 e §4.5b; D6, D18, D59).
+
+È **il solo modulo che legge e scrive `classe` e `pg_classe`**.
+
+- **La classe del catalogo** (`classe`): voce (nome, descrizione, altri nomi), `parent_id` (la classe di cui è la
+  specializzazione: un albero, come skill e status), `rarita` (chiave del vocabolario chiuso; vuota = non ancora
+  definita) ed `equip_iniziale` (gli oggetti con cui parte chi la sceglie alla creazione: JSON finché gli oggetti
+  non sono entità). Ciò che fa sono i suoi **tratti**:
+  - i flag (`voce_flag`): `scelta_creazione` (si può scegliere creando un personaggio) e `incantatore`;
+  - le righe di `modificatore` (app/modificatori.py), fonte `passiva`;
+  - le righe di `concessione` (app/concessioni.py): abilità e status, come tratto o come dotazione.
+  **Una specializzazione eredita i tratti della madre** (D18): chi ha «Berserker» ha anche flag, modificatori e
+  tratti di «Guerriero», una volta sola.
+- **Le classi di un personaggio** (`pg_classe`): l'elenco di quelle che ha acquisito, ognuna con il livello a cui
+  l'ha ottenuta; **la classe attuale è l'ultima**. `dai` e `togli` sono le due sole scritture.
+- **Il testo scritto prima** (`characters.classe`) non si converte (D59): resta leggibile, non si modifica più e
+  nessuna regola lo legge.
+
+Il nome di una classe diventa una classe in un punto solo, `per_nome` (ciò che arriva scritto: la Forgia, una
+richiesta); dentro il programma una classe si indica sempre con il suo id.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+import copy
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import catalogo, concessioni, rules
+from . import modificatori as MOD
+from .models import Character, Classe, PgClasse, Voce, VoceFlag
+
+_MANCA = object()  # in `modifica`: campo non indicato
+FLAG_CREAZIONE = "scelta_creazione"
+FLAG_INCANTATORE = "incantatore"
+FLAG = catalogo.FLAG_PER_TIPO["classe"]
+MAX_EQUIP = 30
+
+
+class ClasseNonValida(ValueError):
+    pass
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise ClasseNonValida(str(e)) from None
+
+
+def _id(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def per_id(db: Session, classe_id) -> Classe | None:
+    return db.get(Classe, classe_id) if _id(classe_id) else None
+
+
+def _esiste(db: Session, classe_id) -> Classe:
+    k = per_id(db, classe_id)
+    if k is None:
+        raise ClasseNonValida("Classe non trovata.")
+    return k
+
+
+def per_nome(db: Session, nome) -> Classe | None:
+    """La classe con quel nome o con quell'altro nome: il punto in cui un nome scritto diventa una classe."""
+    v = catalogo.trova(db, "classe", str(nome or "")) if str(nome or "").strip() else None
+    return db.get(Classe, v.id) if v is not None else None
+
+
+def _rarita(v) -> str | None:
+    if v is None or v == "":
+        return None
+    if v not in rules.RARITA_CHIAVI:
+        raise ClasseNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITA_CHIAVI)}.")
+    return v
+
+
+# ---------------------------------------------------------------- l'albero
+
+def _genitori(db: Session) -> dict[int, int | None]:
+    return dict(db.execute(select(Classe.voce_id, Classe.parent_id)).all())
+
+
+def antenate(db: Session, classe_id: int, genitori: Mapping[int, int | None] | None = None) -> list[int]:
+    """La catena dalla classe alla radice: [la classe, sua madre, …]."""
+    g = genitori if genitori is not None else _genitori(db)
+    out: list[int] = []
+    cur: int | None = classe_id
+    while cur is not None and cur in g and cur not in out:
+        out.append(cur)
+        cur = g[cur]
+    return out
+
+
+def discendenti(db: Session, classe_id: int, genitori: Mapping[int, int | None] | None = None) -> list[int]:
+    """La classe e tutte le sue specializzazioni, a qualsiasi profondità."""
+    g = genitori if genitori is not None else _genitori(db)
+    return [k for k in g if classe_id in antenate(db, k, g)]
+
+
+def _madre(db: Session, k: Classe | None, parent_id) -> int | None:
+    """La madre indicata, controllata: esiste, non è la classe stessa né una sua specializzazione (niente cicli)."""
+    if parent_id is None:
+        return None
+    m = per_id(db, parent_id)
+    if m is None:
+        raise ClasseNonValida("La classe madre non è nel catalogo.")
+    if k is not None and k.voce_id in antenate(db, m.voce_id):
+        raise ClasseNonValida(f"«{m.voce.nome}» è «{k.voce.nome}» o una sua specializzazione: una classe non può "
+                              "derivare da se stessa.")
+    return m.voce_id
+
+
+def ha_flag(db: Session, classe_ids: Iterable[int], flag: str) -> bool:
+    """Una di quelle classi, o una delle loro madri, ha il flag? È la sola domanda che il programma fa a una classe
+    (D6: il comportamento viene dai flag, mai dal nome)."""
+    g = _genitori(db)
+    catena = {a for k in classe_ids for a in antenate(db, k, g)}
+    return any(flag in f for f in catalogo.flag_di(db, catena).values())
+
+
+# ---------------------------------------------------------------- il catalogo
+
+def _equip(v) -> list[dict] | None:
+    """L'equipaggiamento iniziale arrivato da un editor o dal seed: un elenco di oggetti (dati dell'inventario, che
+    non sono ancora entità). Vuoto = nessuno."""
+    if v is None or v == []:
+        return None
+    if not isinstance(v, list) or len(v) > MAX_EQUIP or not all(isinstance(x, Mapping) and str(x.get("name") or "").strip() for x in v):
+        raise ClasseNonValida(f"Equipaggiamento iniziale: un elenco di oggetti con il nome (al massimo {MAX_EQUIP}).")
+    return [dict(copy.deepcopy(x)) for x in v]
+
+
+def _possessori(db: Session) -> dict[int, list[dict]]:
+    out: dict[int, list[dict]] = {}
+    for kid, pid, nome in db.execute(select(PgClasse.classe_id, Character.id, Character.name)
+                                     .join(Character, Character.id == PgClasse.pg_id).order_by(PgClasse.id)):
+        out.setdefault(kid, []).append({"id": pid, "nome": nome})
+    return out
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Le classi del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, parent_id, madre
+    (nome), rarita (chiave), rarita_nome, flags, alias, stato, abbozzo, archiviata, equip_iniziale, modificatori,
+    concessioni, ereditati {flags, modificatori, concessioni} (ciò che viene dalle madri), possessori [{id, nome}]}]."""
+    tutte = sorted(db.scalars(select(Classe)), key=lambda k: k.voce.nome_norm)
+    per_id_ = {k.voce_id: k for k in tutte}
+    ids = list(per_id_)
+    g = {k.voce_id: k.parent_id for k in tutte}
+    alias, flags = catalogo.alias_di(db, ids), catalogo.flag_di(db, ids)
+    mods, conc, chi = MOD.di_voci(db, ids), concessioni.di_fonti(db, ids), _possessori(db)
+    out = []
+    for k in tutte:
+        madri = antenate(db, k.voce_id, g)[1:]
+        out.append({
+            "id": k.voce_id, "nome": k.voce.nome, "descrizione": k.voce.descrizione or "", "parent_id": k.parent_id,
+            "madre": per_id_[k.parent_id].voce.nome if k.parent_id in per_id_ else None,
+            "rarita": k.rarita, "rarita_nome": rules.rarita_nome(k.rarita),
+            "flags": [f for f in flags.get(k.voce_id, []) if f in FLAG], "alias": alias.get(k.voce_id, []),
+            "stato": k.voce.stato, "abbozzo": k.voce.stato == "abbozzo", "archiviata": k.voce.stato == "archiviata",
+            "equip_iniziale": k.equip_iniziale or [],
+            "modificatori": mods.get(k.voce_id, []), "concessioni": conc.get(k.voce_id, []),
+            "ereditati": {"flags": sorted({f for m in madri for f in flags.get(m, []) if f in FLAG}),
+                          "modificatori": [r for m in madri for r in mods.get(m, [])],
+                          "concessioni": [r for m in madri for r in conc.get(m, [])]},
+            "possessori": chi.get(k.voce_id, [])})
+    return out
+
+
+def _tratti(db: Session, k: Classe, flags, modificatori, concessioni_) -> list[str]:
+    note: list[str] = []
+    if flags is not _MANCA:
+        _voce(catalogo.imposta_flags, db, k.voce, flags or [], FLAG)
+    if modificatori is not _MANCA:
+        try:
+            MOD.imposta_di_voce(db, k.voce, modificatori or [])
+        except MOD.ModificatoreNonValido as e:
+            raise ClasseNonValida(str(e)) from None
+    if concessioni_ is not _MANCA:
+        try:
+            note = concessioni.imposta(db, k.voce, concessioni_ or [])
+        except concessioni.ConcessioneNonValida as e:
+            raise ClasseNonValida(str(e)) from None
+    return note
+
+
+def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: int | None = None,
+         rarita: str | None = None, flags: Any = _MANCA, alias: Iterable[str] = (), equip_iniziale: Any = None,
+         modificatori: Any = _MANCA, concessioni: Any = _MANCA, creata_da: int | None = None,
+         stato: str = "definita") -> Classe:
+    """Nuova classe del catalogo (voce + classe). Bastano id e nome (D6): il resto può arrivare dopo."""
+    rarita, madre, equip = _rarita(rarita), _madre(db, None, parent_id), _equip(equip_iniziale)
+    voce = _voce(catalogo.crea, db, "classe", nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato=stato)
+    k = Classe(voce_id=voce.id, parent_id=madre, rarita=rarita, equip_iniziale=equip, voce=voce)
+    db.add(k)
+    db.flush()
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    _tratti(db, k, flags, modificatori, concessioni)
+    return k
+
+
+def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tuple[Classe, bool]:
+    """La classe con quel nome (o altro nome); se non c'è nasce come **abbozzo**, con un solo gesto (D6: il Master
+    scrive «Monaco» nella classe di un PG, la voce nasce e viene assegnata). Ritorna (classe, nata adesso)."""
+    k = per_nome(db, nome)
+    if k is not None:
+        return k, False
+    return crea(db, nome, creata_da=creata_da, stato="abbozzo"), True
+
+
+def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, parent_id=_MANCA, rarita=_MANCA,
+             flags: Any = _MANCA, alias=_MANCA, modificatori: Any = _MANCA, concessioni: Any = _MANCA) -> tuple[Classe, list[str]]:
+    """Cambia una classe: chi la possiede la indica per id e la segue subito (D6). Cambiano solo i campi indicati.
+    Cambiare la madre sposta la classe (e le sue specializzazioni) sotto un'altra: i tratti ereditati cambiano per
+    chi la possiede. Ritorna la classe e le note per il Master."""
+    k = _esiste(db, classe_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, k.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, k.voce, descrizione)
+    if rarita is not _MANCA:
+        k.rarita = _rarita(rarita)
+    spostata = False
+    if parent_id is not _MANCA:
+        madre = _madre(db, k, parent_id)
+        spostata = madre != k.parent_id
+        k.parent_id = madre
+        db.flush()
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, k.voce, alias or ())
+    note = _tratti(db, k, flags, modificatori, concessioni)
+    if spostata:  # i tratti ereditati sono cambiati per chi ha la classe o una sua specializzazione
+        for c in _chi_possiede(db, k.voce_id):
+            note += _allinea(db, c)
+    catalogo.definisci(db, k.voce)
+    db.flush()
+    return k, note
+
+
+def _allinea(db: Session, c: Character) -> list[str]:
+    return concessioni.allinea(db, c)  # qui e non in `modifica`, dove `concessioni` è il nome di un parametro
+
+
+def archivia(db: Session, classe_id: int, archiviata: bool = True) -> Classe:
+    """Una classe archiviata non si propone più; chi la possiede la conserva, con i suoi tratti."""
+    k = _esiste(db, classe_id)
+    catalogo.imposta_stato(db, k.voce, archiviata)
+    return k
+
+
+def per_editor(db: Session) -> dict:
+    """Ciò che serve all'editor delle classi oltre all'elenco: la scala delle rarità, i flag e ciò che si concede."""
+    return {"rarita": rules.rarita_vocabolario(), "flag": [{"v": f, "nome": catalogo.FLAGS[f]} for f in FLAG],
+            "concedibili": concessioni.per_editor(db)}
+
+
+def per_creazione(db: Session) -> list[dict]:
+    """Le classi che si possono scegliere creando un personaggio (flag `scelta_creazione`, non archiviate), in ordine
+    alfabetico: [{id, nome, descrizione, equip [oggetti], concede [testi]}]. Le legge chiunque abbia un account."""
+    out = []
+    for d in definizioni(db):
+        if FLAG_CREAZIONE in d["flags"] and not d["archiviata"]:
+            out.append({"id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"], "equip": d["equip_iniziale"],
+                        "concede": [x["testo"] for x in d["concessioni"]]})
+    return out
+
+
+def di_creazione(db: Session, classe_id) -> Classe | None:
+    """La classe con quell'id, se si può scegliere alla creazione."""
+    k = per_id(db, classe_id)
+    if k is None or k.voce.stato == "archiviata" or db.get(VoceFlag, (k.voce_id, FLAG_CREAZIONE)) is None:
+        return None
+    return k
+
+
+def nomi(db: Session, *, archiviate: bool = False) -> list[str]:
+    """I nomi delle classi del catalogo, per gli elenchi da cui si sceglie."""
+    return [k.voce.nome for k in sorted(db.scalars(select(Classe)), key=lambda k: k.voce.nome_norm)
+            if archiviate or k.voce.stato != "archiviata"]
+
+
+def nomi_presi(db: Session) -> list[str]:
+    """I nomi già usati nel catalogo delle classi (nomi e altri nomi, archiviate comprese): la Forgia li controlla
+    prima di salvare, perché due classi non hanno lo stesso nome."""
+    return [n for d in definizioni(db) for n in (d["nome"], *d["alias"])]
+
+
+def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = None) -> tuple[Classe, list[str]]:
+    """La classe del catalogo che nasce da una classe della Forgia (D6). Dalla bozza vengono il nome, la descrizione
+    (focus, come si sblocca, chi la insegna, livello minimo) e la **classe di provenienza**: il wizard la sceglie per
+    nome, e qui (con `per_nome`) diventa la madre, per id. Abilità iniziale, equipaggiamento e talenti della bozza
+    sono testo della voce di libreria: non diventano concessioni da soli. Ritorna (classe, note)."""
+    d = voce_libreria
+    parti = [str(d.get("focus") or "").strip()]
+    if str(d.get("unlock") or "").strip():
+        parti.append(f"Come si sblocca: {str(d['unlock']).strip()}")
+    if str(d.get("teacher") or "").strip():
+        parti.append(f"Chi la insegna: {str(d['teacher']).strip()}")
+    if d.get("minLevel"):
+        parti.append(f"Livello minimo: {d['minLevel']}")
+    note, madre = [], None
+    if d.get("from"):
+        madre = per_nome(db, d["from"])
+        if madre is None:
+            note.append(f"La classe di provenienza «{d['from']}» non è nel catalogo: la classe nasce senza madre.")
+    k = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
+             parent_id=madre.voce_id if madre is not None else None, creata_da=creata_da)
+    return k, note
+
+
+# ---------------------------------------------------------------- le classi di un personaggio
+
+def _righe(db: Session, pg_id: int) -> list[PgClasse]:
+    return list(db.scalars(select(PgClasse).where(PgClasse.pg_id == pg_id).order_by(PgClasse.id)))
+
+
+def possiede(db: Session, c: Character, classe_id: int) -> PgClasse | None:
+    return db.scalar(select(PgClasse).where(PgClasse.pg_id == c.id, PgClasse.classe_id == classe_id))
+
+
+def attuale(db: Session, c: Character) -> Classe | None:
+    """La classe attuale del personaggio: l'ultima acquisita (D18). None se non ne ha."""
+    kid = db.scalar(select(PgClasse.classe_id).where(PgClasse.pg_id == c.id).order_by(PgClasse.id.desc()).limit(1))
+    return db.get(Classe, kid) if kid is not None else None
+
+
+def nome_attuale(db: Session, c: Character) -> str:
+    """Il nome della classe attuale, letto adesso dal catalogo; vuoto se il personaggio non ha classi."""
+    k = attuale(db, c) if c.id is not None else None
+    return k.voce.nome if k is not None else ""
+
+
+def nomi_attuali(db: Session) -> dict[int, str]:
+    """{id del PG: nome della sua classe attuale}, in una sola lettura (per gli elenchi di personaggi)."""
+    out: dict[int, str] = {}
+    for pid, nome in db.execute(select(PgClasse.pg_id, Voce.nome).join(Voce, Voce.id == PgClasse.classe_id)
+                                .order_by(PgClasse.id)):
+        out[pid] = nome  # l'ultima vince
+    return out
+
+
+def di(db: Session, c: Character) -> list[dict]:
+    """Le classi che il personaggio ha acquisito, dalla prima, come le mostra la scheda: [{id (dell'acquisizione),
+    classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at,
+    attuale, flags (con quelli ereditati), modificatori, concessioni (con quelli ereditati)}]."""
+    righe = _righe(db, c.id) if c.id is not None else []
+    if not righe:
+        return []
+    g = _genitori(db)
+    catene = {r.classe_id: antenate(db, r.classe_id, g) for r in righe}
+    ids = {a for cat in catene.values() for a in cat}
+    flags, mods, conc = catalogo.flag_di(db, ids), MOD.di_voci(db, ids), concessioni.di_fonti(db, ids)
+    out = []
+    for r in righe:
+        k = db.get(Classe, r.classe_id)
+        madre = db.get(Classe, k.parent_id) if k.parent_id is not None else None
+        cat = catene[r.classe_id]
+        out.append({"id": r.id, "classe_id": k.voce_id, "nome": k.voce.nome, "descrizione": k.voce.descrizione or "",
+                    "parent_id": k.parent_id, "madre": madre.voce.nome if madre is not None else None,
+                    "rarita": k.rarita, "rarita_nome": rules.rarita_nome(k.rarita),
+                    "archiviata": k.voce.stato == "archiviata", "livello_ottenuta": r.livello_ottenuta,
+                    "acquisita_at": r.acquisita_at, "attuale": r is righe[-1],
+                    "flags": sorted({f for a in cat for f in flags.get(a, []) if f in FLAG}),
+                    "modificatori": [x for a in cat for x in mods.get(a, [])],
+                    "concessioni": [x for a in cat for x in conc.get(a, [])]})
+    return out
+
+
+def pg_ha_flag(db: Session, c: Character, flag: str) -> bool:
+    """Una delle classi acquisite dal personaggio (o una loro madre) ha quel flag?"""
+    ids = list(db.scalars(select(PgClasse.classe_id).where(PgClasse.pg_id == c.id))) if c.id is not None else []
+    return bool(ids) and ha_flag(db, ids, flag)
+
+
+def dai(db: Session, c: Character, classe_id: int, *, livello: int | None = None,
+        applicata_da: int | None = None) -> tuple[PgClasse, list[str]]:
+    """**Dà** al personaggio una classe del catalogo: si aggiunge in fondo all'elenco e diventa la sua classe attuale.
+    `livello` = il livello a cui l'ha ottenuta (senza: quello che ha adesso). Da questo momento i suoi tratti (e
+    quelli delle sue madri) valgono; le dotazioni della classe arrivano adesso, una volta (D6).
+    Ritorna l'acquisizione e le note."""
+    k = _esiste(db, classe_id)
+    if k.voce.stato == "archiviata":
+        raise ClasseNonValida(f"«{k.voce.nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
+    if possiede(db, c, k.voce_id) is not None:
+        raise ClasseNonValida(f"{c.name} ha già la classe «{k.voce.nome}».")
+    liv = c.level if livello is None else livello
+    if not _id(liv) or not 1 <= liv <= 1_000_000:
+        raise ClasseNonValida("Il livello a cui la classe è stata ottenuta è un numero intero, da 1 in su.")
+    r = PgClasse(pg_id=c.id, classe_id=k.voce_id, livello_ottenuta=liv, acquisita_at=_ora())
+    nome = k.voce.nome
+    try:
+        with db.begin_nested():  # due richieste insieme: la seconda la ferma `UNIQUE(pg_id, classe_id)`
+            db.add(r)
+            db.flush()
+    except IntegrityError:
+        raise ClasseNonValida(f"{c.name} ha già la classe «{nome}».") from None
+    return r, concessioni.acquisita(db, c, k.voce_id, applicata_da=applicata_da)
+
+
+def imposta_livello(db: Session, c: Character, classe_id: int, livello: int) -> PgClasse:
+    """Corregge il livello a cui il personaggio ha ottenuto quella classe."""
+    r = possiede(db, c, classe_id)
+    if r is None:
+        raise ClasseNonValida(f"{c.name} non ha questa classe.")
+    if not _id(livello) or not 1 <= livello <= 1_000_000:
+        raise ClasseNonValida("Il livello a cui la classe è stata ottenuta è un numero intero, da 1 in su.")
+    r.livello_ottenuta = livello
+    db.flush()
+    return r
+
+
+def togli(db: Session, c: Character, classe_id: int) -> list[str]:
+    """**Toglie** la classe dall'elenco del personaggio (una correzione del Master): spariscono i tratti che aveva
+    solo grazie a lei. Ciò che aveva ricevuto come dotazione resta."""
+    r = possiede(db, c, classe_id)
+    if r is None:
+        raise ClasseNonValida(f"{c.name} non ha questa classe.")
+    db.delete(r)
+    db.flush()
+    return concessioni.persa(db, c)
+
+
+def _possedute(db: Session, p: Any) -> list[dict]:
+    """Le classi che un portatore possiede **e le loro madri**, come fonti di tratti (una specializzazione eredita i
+    tratti della madre): [{voce_id, tipo, nome, acquisito_at}], ognuna una volta sola. Solo un PG ha classi."""
+    if not isinstance(p, Character) or p.id is None:
+        return []
+    righe = db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at).where(PgClasse.pg_id == p.id)
+                       .order_by(PgClasse.id)).all()
+    if not righe:
+        return []
+    g = _genitori(db)
+    quando: dict[int, str] = {}
+    for kid, at in righe:
+        for a in antenate(db, kid, g):
+            quando.setdefault(a, at)
+    nomi_ = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(quando))).all())
+    return [{"voce_id": vid, "tipo": "classe", "nome": nomi_.get(vid, ""), "acquisito_at": at} for vid, at in quando.items()]
+
+
+def _chi_possiede(db: Session, classe_id: int) -> list[Character]:
+    """Chi ha quella classe o una sua specializzazione: i suoi tratti valgono per tutti loro."""
+    ids = discendenti(db, classe_id)
+    if not ids:
+        return []
+    return list(db.scalars(select(Character).join(PgClasse, PgClasse.pg_id == Character.id)
+                           .where(PgClasse.classe_id.in_(ids)).order_by(Character.id)).unique())
+
+
+# Le classi acquisite sono fonti di tratti: i loro modificatori entrano nella funzione unica (app/modificatori.py) e
+# le loro concessioni valgono (app/concessioni.py), come per i titoli.
+MOD.registra_tratti(_possedute)
+concessioni.registra_fonte("classe", _possedute, _chi_possiede)
+
+
+# ---------------------------------------------------------------- valori di partenza
+
+def _descrizione_seed(k: Mapping) -> str:
+    return (f"Abilità iniziale: {k['skill']} ({k['cost']}, ricarica {k['cooldown']} "
+            f"{'turno' if k['cooldown'] == 1 else 'turni'}): {k['skill_text']}.")
+
+
+# Le quattro classi che il programma offriva alla creazione (`rules.CLASSES`) sono i dati iniziali del catalogo (D6):
+# non sono più l'autorità su cosa esiste. Ognuna si può scegliere alla creazione e porta il suo equipaggiamento
+# iniziale; l'abilità iniziale è scritta nella descrizione (la sua definizione nel catalogo delle abilità non c'è:
+# vedi DOMANDE_IN_SOSPESO, «Passo 11»). «Mago» è la sola che il programma di prima riconosceva come classe di
+# incantatori. Gli stessi valori li scrive la revisione 0020 nei DB esistenti (contratto provato da un test).
+SEED = [{"nome": k["name"], "descrizione": _descrizione_seed(k),
+         "flags": [FLAG_CREAZIONE] + ([FLAG_INCANTATORE] if k["id"] == "mago" else []),
+         "equip_iniziale": copy.deepcopy(k["equip"])} for k in rules.CLASSES]
+
+
+def assicura_seed(db: Session) -> list[Classe]:
+    """Per i DB ricreati da zero (sviluppo e test): le classi di partenza. Una che esiste già si lascia com'è."""
+    out = []
+    for s in SEED:
+        if per_nome(db, s["nome"]) is None:
+            out.append(crea(db, s["nome"], descrizione=s["descrizione"], flags=s["flags"], equip_iniziale=s["equip_iniziale"]))
+    return out

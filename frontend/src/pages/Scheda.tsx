@@ -14,6 +14,7 @@ import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
 import { activeKind, ActiveListTab, SkillsTab, TalentsTab, type ActiveSection } from "../components/SheetLists";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
+import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
 import { RarityChip } from "../components/RarityChip";
 import { SourceLegend, StatRow } from "../components/StatRow";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
@@ -22,7 +23,7 @@ import { Win } from "../components/Win";
 import { n } from "../lib/format";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 
-type TabKey = "profilo" | "titoli" | "abilita" | "skill" | "attive" | "incantesimi" | "miracoli" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
+type TabKey = "profilo" | "classi" | "titoli" | "abilita" | "skill" | "attive" | "incantesimi" | "miracoli" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -85,7 +86,10 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
         <div className="sc-head-main">
           <h1 className="sc-name">{c.name}</h1>
           <div className="row">
-            <span className="sc-sub">{c.classe}</span>
+            {/* la classe attuale e la razza, dal catalogo; il testo di prima si legge in grigio finché non le assegni */}
+            {c.classe ? <span className="sc-sub">{c.classe}</span>
+              : <span className="sc-sub muted" title="Scritta sulla scheda prima del catalogo: dato di prima. La classe si assegna in «Classi e razza»">{c.classe_vecchia || "Senza classe"}</span>}
+            {c.razza && <span className="sc-sub">· {c.razza.nome}</span>}
             <span className="chip gold num">Lv {c.level}</span>
             <span className="chip violet" title="Rango di potere per livello">{c.power_rank}</span>
             <PvpChip flag={c.pvp} />
@@ -200,7 +204,7 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 
 /* ---------- Tab ---------- */
 /* I titoli (passo 9) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli">, ListKey> = {
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "classi">, ListKey> = {
   skill: "skills", attive: "active_skills", incantesimi: "active_skills", miracoli: "active_skills",
   talenti: "talents", inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
 };
@@ -227,6 +231,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   const [edit, setEdit] = useState(false);
   const tabs: TabDef<TabKey>[] = [
     { key: "profilo", label: "Profilo" },
+    { key: "classi", label: "Classi e razza", count: c.classi.length },
     { key: "titoli", label: "Titoli", count: c.titoli.length },
     { key: "abilita", label: "Abilità", count: c.abilita.length },
     { key: "skill", label: "Skill (vecchie)", count: c.skills.length },
@@ -242,7 +247,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // la tab «Abilità» ha i suoi comandi; le abilità vecchie si leggono soltanto
-  const modificabile = master && tab !== "abilita" && tab !== "titoli" && !VECCHIE[tab];
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "classi" && !VECCHIE[tab];
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
@@ -262,6 +267,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
           si usano più (né in scontro né da «Usa abilità») e non verranno convertite. Le abilità del personaggio sono nella tab «Abilità»{master ? ": dagliele dal catalogo." : "."}</p>}
         {tab === "profilo" && <TabProfilo c={c} />}
         {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
+        {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "skill" && <SkillsTab c={c} />}
         {ACTIVE_TABS[tab] && <ActiveListTab key={tab} c={c} kind={ACTIVE_TABS[tab]!} />}
         {tab === "talenti" && <TalentsTab c={c} />}
@@ -276,20 +282,26 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
 }
 
 function hasProfile(c: Character) {
-  return PROFILE_FIELDS.some((f) => c.profile?.[f.key]);
+  return PROFILE_FIELDS.some((f) => c.profile?.[f.key]) || !!c.razza;
 }
 
 function TabProfilo({ c }: { c: Character }) {
   if (!hasProfile(c)) return <Empty text="Profilo non compilato." />;
   const group = (g: "id" | "look", title: string) => {
     const rows = PROFILE_FIELDS.filter((f) => f.group === g && c.profile[f.key]);
-    if (!rows.length) return null;
+    const razza = g === "id" ? c.razza : null;
+    if (!rows.length && !razza) return null;
     return (
       <section className="sc-prof-g" aria-label={title}>
         <h4 className="label">{title}</h4>
         <dl className="sc-prof">
+          {razza && <div><dt className="xs muted">Razza</dt><dd className="small">{razza.nome}</dd></div>}
           {rows.map((f) => (
-            <div key={f.key} className={f.area ? "wide" : undefined}><dt className="xs muted">{f.label}</dt><dd className="small">{c.profile[f.key]}</dd></div>
+            <div key={f.key} className={f.area ? "wide" : undefined}
+                 title={f.key === "razza" ? "Scritta prima del catalogo delle razze: dato di prima, non conta. La razza si sceglie in «Classi e razza»" : undefined}>
+              <dt className="xs muted">{f.key === "razza" ? "Razza (scritta prima)" : f.label}</dt>
+              <dd className={`small${f.key === "razza" ? " muted" : ""}`}>{c.profile[f.key]}</dd>
+            </div>
           ))}
         </dl>
       </section>

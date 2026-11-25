@@ -3,14 +3,15 @@
    per id): come tratto, finché lo si possiede, o come dotazione, una volta quando lo si riceve. Una modifica vale
    subito per chi lo possiede. Dare o togliere un titolo a un personaggio si fa dalla sua scheda. */
 import { useState } from "react";
-import { titoliApi, type Concedibili, type ModoConcessione, type SezTitoli, type TitoloDef } from "../../api/titoli";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { titoliApi, type SezTitoli, type TitoloDef } from "../../api/titoli";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { ModificatoriEditor } from "../../components/ModificatoriEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { elencoAlias, norm } from "../../lib/catalogo";
+import { elencoAlias } from "../../lib/catalogo";
 import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
-import { bozzaConcDa, bozzaConcVuota, dettaglioTitolo, erroreConcessioni, oggettoDi, righeConcDa, type BozzaConc } from "../../lib/titoli";
+import { bozzaConcDa, dettaglioTitolo, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Titoli";
 /* Un titolo è sempre attivo: un valore fisso per riga; sulla potenza può scegliere un miracolo o tutti */
@@ -108,7 +109,7 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
         </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che il titolo dà a chi lo possiede">
           <legend className="label">Che cosa concede</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} disabled={busy} />
+          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="il titolo" disabled={busy} />
         </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {titolo && (
@@ -120,72 +121,5 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
                 onArchivia={() => titolo && fai(() => titoliApi.archivia(titolo.id, !titolo.archiviata))} />
       </form>
     </Scheda>
-  );
-}
-
-const AIUTO_MODO: Record<ModoConcessione, string> = {
-  tratto: "Vale finché il personaggio possiede il titolo: perdendolo, lo perde",
-  dotazione: "La riceve una volta, quando riceve il titolo, e resta sua anche se perde il titolo",
-};
-
-function ConcessioniEditor({ righe, onChange, cat, disabled }: {
-  righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; disabled?: boolean;
-}) {
-  const cambia = (i: number, p: Partial<BozzaConc>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
-  const ord = <T extends { nome: string }>(xs: T[]) => [...xs].sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
-  return (
-    <div className="stack">
-      {righe.length > 0 && (
-        <ul className="md-righe scroll-y" style={altezza("min(34vh, 280px)")}>
-          {righe.map((b, i) => {
-            const o = oggettoDi(b);
-            const x = o?.tipo === "abilita" ? cat.abilita.find((a) => a.id === o.id)?.x ?? 10 : 10;
-            return (
-              <li key={b.id ?? `n${i}`} className="md-riga">
-                <select className="input md-quale" value={b.oggetto} aria-label={`Concessione ${i + 1}: che cosa`} disabled={disabled}
-                        onChange={(e) => cambia(i, { oggetto: e.target.value })}>
-                  <option value="">Scegli…</option>
-                  <optgroup label="Abilità">
-                    {ord(cat.abilita).filter((a) => !a.archiviata || b.oggetto === `a:${a.id}`)
-                      .map((a) => <option key={`a${a.id}`} value={`a:${a.id}`}>{a.nome} ({a.tipo})</option>)}
-                  </optgroup>
-                  <optgroup label="Status">
-                    {ord(cat.status).filter((s) => !s.archiviata || b.oggetto === `s:${s.id}`)
-                      .map((s) => <option key={`s${s.id}`} value={`s:${s.id}`}>{s.nome}</option>)}
-                  </optgroup>
-                </select>
-                <select className="input md-tipo" value={b.modo} aria-label={`Concessione ${i + 1}: come`} title={AIUTO_MODO[b.modo]} disabled={disabled}
-                        onChange={(e) => cambia(i, { modo: e.target.value as ModoConcessione, ...(e.target.value === "tratto" ? { durata: "" } : {}) })}>
-                  {cat.modi.map((mo) => <option key={mo.v} value={mo.v} title={AIUTO_MODO[mo.v]}>{mo.nome}</option>)}
-                </select>
-                {o?.tipo === "abilita" && (
-                  <input className="input num md-val" inputMode="numeric" value={b.grado} disabled={disabled} placeholder="grado I"
-                         aria-label={`Concessione ${i + 1}: grado di partenza`} title={`Grado di partenza, da 1 a ${x}. Vuoto = I`}
-                         onChange={(e) => cambia(i, { grado: e.target.value })} />
-                )}
-                {o?.tipo === "status" && <>
-                  <input className="input num md-val" inputMode="numeric" value={b.stack} disabled={disabled} placeholder="stack 1"
-                         aria-label={`Concessione ${i + 1}: stack`} title="Stack. Vuoto = 1" onChange={(e) => cambia(i, { stack: e.target.value })} />
-                  <input className="input num md-val" inputMode="decimal" value={b.valore} disabled={disabled} placeholder="intensità"
-                         aria-label={`Concessione ${i + 1}: intensità`} title="L'intensità con cui lo status agisce (se le sue righe la usano)"
-                         onChange={(e) => cambia(i, { valore: e.target.value })} />
-                  {b.modo === "dotazione" && (
-                    <input className="input num md-val" inputMode="numeric" value={b.durata} disabled={disabled} placeholder="durata s"
-                           aria-label={`Concessione ${i + 1}: durata in secondi`} title="Durata in secondi. Vuota = la durata suggerita dello status"
-                           onChange={(e) => cambia(i, { durata: e.target.value })} />
-                  )}
-                </>}
-                <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli la concessione ${i + 1}`}
-                        onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className="row">
-        <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => onChange([...righe, bozzaConcVuota()])}>+ Concessione</button>
-        <span className="xs muted">Tratto = finché lo possiede · dotazione = una volta, quando lo riceve.</span>
-      </div>
-    </div>
   );
 }

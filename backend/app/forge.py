@@ -343,9 +343,9 @@ def _skill_line(s: dict | None) -> str:
 
 def class_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
-    base_names = [c["name"] for c in R.CLASSES]
     s0 = ("dai un nome alla classe." if len(name) < 2
-          else f"la classe «{name}» esiste già." if name_taken(ctx, "classes", name, base_names)
+          else f"la classe «{name}» esiste già: è nel catalogo delle classi (Mondo → Catalogo → Classi)."
+          if name_taken(ctx, "classes", name, ctx.get("classi_presi") or [])
           else "" if filled(d.get("focus"), 5) else "descrivi la classe e il suo focus.")
     if not s0 and d.get("ctype") not in R.CLASS_LABEL:
         s0 = "scegli il tipo di classe."
@@ -380,7 +380,7 @@ def class_check(d: dict, ctx: dict) -> list[str]:
 def class_compute(d: dict, ctx: dict) -> dict:
     sk = _class_skill(d, ctx)
     return {"skill": sk, "skill_line": _skill_line(sk), "label": R.CLASS_LABEL.get(d.get("ctype") or "", ""),
-            "from_options": [c["name"] for c in R.CLASSES] + [x["name"] for x in lib(ctx, "classes")]}
+            "from_options": list(ctx.get("classi_catalogo") or [])}  # le classi del catalogo (passo 11)
 
 
 def class_build(d: dict, ctx: dict) -> dict:
@@ -416,7 +416,8 @@ def _race_mods(d: dict) -> dict:
 def race_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     s0 = ("dai un nome alla razza." if len(name) < 2
-          else f"«{name}» esiste già nella libreria." if name_taken(ctx, "races", name)
+          else f"«{name}» esiste già: è nel catalogo delle razze (Mondo → Catalogo → Razze)."
+          if name_taken(ctx, "races", name, ctx.get("razze_presi") or [])
           else "scegli l'origine o il regno." if not filled(d.get("origin"))
           else "" if filled(d.get("desc"), 10) else "scrivi una descrizione (almeno 10 caratteri).")
     tr = [t for t in lst(d.get("traits")) if isinstance(t, dict)]
@@ -826,7 +827,7 @@ def spell_compute(d: dict, ctx: dict) -> dict:
         "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
         "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")),
         "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "molt_mag": c["derived"].get("moltMag", 1),
-                 "mage": "mago" in txt(c["classe"]).lower()} if c else None,
+                 "mage": bool(c.get("incantatore"))} if c else None,
         "name_taken": name_taken(ctx, "spells", d.get("name")),
         "ley_surge": next((x["surge"] for x in R.LEY_LINES if x["v"] == A["V"]["L"]["ley"]), 0),
     }

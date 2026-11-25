@@ -141,18 +141,19 @@ def test_revisions_do_not_import_app_models():
 
 def test_create_and_find_by_name_or_alias(client):
     with SessionLocal() as db:
-        umano = catalogo.crea(db, "razza", "  Umano ")
-        assert (umano.nome, umano.nome_norm, umano.stato, umano.sottotipo) == ("Umano", "umano", "abbozzo", "")
-        catalogo.aggiungi_alias(db, umano, "Umani")
-        catalogo.aggiungi_alias(db, umano, "Umana")
+        # nomi che il catalogo di partenza non ha (dal passo 11 «Umano», «Elfo»… sono razze del seed)
+        umano = catalogo.crea(db, "razza", "  Orco ")
+        assert (umano.nome, umano.nome_norm, umano.stato, umano.sottotipo) == ("Orco", "orco", "abbozzo", "")
+        catalogo.aggiungi_alias(db, umano, "Orchi")
+        catalogo.aggiungi_alias(db, umano, "Orchessa")
         db.commit()
-        assert catalogo.trova(db, "razza", "UMANA").id == umano.id
-        assert [v.id for v in catalogo.cerca(db, "uman")] == [umano.id]
+        assert catalogo.trova(db, "razza", "ORCHESSA").id == umano.id
+        assert [v.id for v in catalogo.cerca(db, "orc")] == [umano.id]
         with pytest.raises(catalogo.VoceNonValida, match="Esiste già"):
-            catalogo.crea(db, "razza", "umani")  # già un alias
-        elfo = catalogo.crea(db, "razza", "Elfo")
+            catalogo.crea(db, "razza", "orchi")  # già un alias
+        elfo = catalogo.crea(db, "razza", "Troll")
         with pytest.raises(catalogo.VoceNonValida, match="indica già"):
-            catalogo.aggiungi_alias(db, elfo, "Umana")
+            catalogo.aggiungi_alias(db, elfo, "Orchessa")
 
 
 def test_names_are_unique_within_the_same_kind_of_ability(client):
@@ -175,8 +176,8 @@ def test_database_enforces_kind_and_uniqueness(client):
         with pytest.raises(IntegrityError):
             db.commit()
         db.rollback()
-        db.add_all([Voce(tipo="classe", nome="Monaco", nome_norm="monaco"),
-                    Voce(tipo="classe", nome="MONACO", nome_norm="monaco")])
+        db.add_all([Voce(tipo="classe", nome="Bardo", nome_norm="bardo"),
+                    Voce(tipo="classe", nome="BARDO", nome_norm="bardo")])
         with pytest.raises(IntegrityError):
             db.commit()
 
@@ -194,9 +195,9 @@ def test_flags_are_a_closed_vocabulary(client):
 
 def test_archived_entries_leave_search_but_stay(client):
     with SessionLocal() as db:
-        v = catalogo.crea(db, "classe", "Faro della Civiltà")
+        v = catalogo.crea(db, "classe", "Custode del Faro")
         catalogo.archivia(db, v)
         db.commit()
-        assert catalogo.cerca(db, "faro") == []
-        assert [x.id for x in catalogo.cerca(db, "faro", archiviate=True)] == [v.id]
+        assert catalogo.cerca(db, "custode") == []
+        assert [x.id for x in catalogo.cerca(db, "custode", archiviate=True)] == [v.id]
         assert db.scalar(select(Voce).where(Voce.id == v.id)).stato == "archiviata"

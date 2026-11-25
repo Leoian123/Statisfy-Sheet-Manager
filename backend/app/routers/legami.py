@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from .. import classi
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, Legame, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User
@@ -221,6 +222,7 @@ class Ctx:
 
     def __init__(self, db: Session):
         self.pg = {c.id: c for c in db.scalars(select(Character)).unique()}
+        self.classi = classi.nomi_attuali(db)  # la classe attuale di ogni PG, letta dal catalogo (passo 11)
         self.png = {n.id: n for n in db.scalars(select(Npc))}
         self.per = {p.id: p for p in db.scalars(select(MappaPersona))}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
@@ -283,7 +285,7 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
     if t == "pg":
         c = ctx.pg[i]
         # ai giocatori niente classe e livello degli altri PG (non vedono le loro schede): solo chi lo gioca
-        info = (c.classe, f"Liv. {c.level}") if viewer is None or viewer == i else ()
+        info = (ctx.classi.get(i, ""), f"Liv. {c.level}") if viewer is None or viewer == i else ()
         sotto = " · ".join(x for x in (*info, c.owner.display_name if c.owner else "") if x)
         return {"key": key, "tipo": "pg", "id": i, "nome": c.name, "sotto": sotto, "mio": viewer == i,
                 "morto": bool(c.death)}

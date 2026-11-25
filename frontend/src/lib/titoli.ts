@@ -1,4 +1,4 @@
-// Titoli (passo 9): funzioni pure dell'editor delle concessioni e dei testi da leggere. Nessuna regola di gioco:
+// Titoli (passo 9): funzioni pure dell'editor delle concessioni (usato anche dai talenti, passo 10) e dei testi da leggere. Nessuna regola di gioco:
 // che cosa un titolo fa ai numeri lo calcola il server. Testate in tests/titoli.test.ts.
 import type { Concedibili, Concessione, ModoConcessione, RigaConcessione, TitoloDef, TitoloPosseduto } from "../api/titoli.ts";
 
@@ -48,7 +48,7 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
       const s = num(b.stack), v = num(b.valore), d = num(b.durata);
       if (s != null && (!Number.isInteger(s) || s < 1 || s > 99)) return `${n}: gli stack sono un intero da 1 a 99, oppure vuoti (1).`;
       if (v != null && Number.isNaN(v)) return `${n}: l'intensità è un numero.`;
-      if (d != null && b.modo === "tratto") return `${n}: uno status posseduto come tratto non ha durata: resta finché si possiede il titolo.`;
+      if (d != null && b.modo === "tratto") return `${n}: uno status posseduto come tratto non ha durata: resta finché si possiede ciò che lo concede.`;
       if (d != null && (!Number.isInteger(d) || d < 1)) return `${n}: la durata è un numero intero di secondi, oppure vuota.`;
     }
   }

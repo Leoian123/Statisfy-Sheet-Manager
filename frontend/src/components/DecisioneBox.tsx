@@ -1,13 +1,15 @@
 /* Una richiesta di decisione (D13) dentro la pagina Richieste: che cosa si decide, il contesto con i nomi accanto agli
    id, e per il Master i tre esiti — accetta, accetta con modifiche, rifiuta. È solo un client di
    POST /tickets/{id}/decisione: nessuna regola qui, l'effetto lo applica il server nella stessa transazione.
-   Le richieste sulle abilità (evoluzione, variante, specializzazione, miracolo) hanno il loro modulo per le modifiche;
-   gli altri tipi si ritoccano scrivendo il contenuto. */
+   Le richieste sulle abilità (evoluzione, variante, specializzazione, miracolo) e quelle di una voce del catalogo
+   (classe, razza: passo 11) hanno il loro modulo per le modifiche; gli altri tipi si ritoccano scrivendo il contenuto. */
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
 import type { Mech, MechVocabulary } from "../api/mech";
+import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
 import { richiesteAbilitaApi, type ContestoRichiesta } from "../api/richiesteAbilita";
 import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
+import { NOME_TIPO, contenutoVoceFinale, erroreModuloVoce, moduloVoceDa, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
 import { contenutoFinale, eRichiestaAbilita, erroreModulo, limitiSpecializzazione, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
 import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
@@ -24,6 +26,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
 }) {
   const tipo = t.decisione_tipo ?? null;
   const abilita = eRichiestaAbilita(tipo);
+  const voce = tipo === "voce_catalogo";
+  const [ctxVoce, setCtxVoce] = useState<ContestoVoce | null>(null);
+  const [moduloVoce, setModuloVoce] = useState<ModuloVoce | null>(null);
   const aperta = (t.status === "aperta" || t.status === "in_esame") && !t.archived_at;
   const [ctx, setCtx] = useState<ContestoRichiesta | null>(null);
   const [ctxErr, setCtxErr] = useState<string | null>(null);
@@ -36,14 +41,16 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
 
   useEffect(() => {
     let vivo = true;
-    setCtx(null); setCtxErr(null); setModifica(false); setModulo(null); setErrore(null);
+    setCtx(null); setCtxVoce(null); setCtxErr(null); setModifica(false); setModulo(null); setModuloVoce(null); setErrore(null);
     if (abilita) richiesteAbilitaApi.contesto(t.id).then((c) => { if (vivo) setCtx(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    if (voce) richiesteCatalogoApi.contesto(t.id).then((c) => { if (vivo) setCtxVoce(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     return () => { vivo = false; };
-  }, [t.id, t.version, abilita]);
+  }, [t.id, t.version, abilita, voce]);
 
   function apriModifica() {
     setErrore(null);
     if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx));
+    else if (voce) setModuloVoce(moduloVoceDa((t.contenuto ?? {}) as unknown as ContenutoVoce));
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -57,6 +64,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const manca = erroreModulo(tipo, modulo, !!ctx?.miracolo);
         if (manca) { setErrore(manca); return; }
         contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo, !!ctx?.miracolo);
+      } else if (voce) {
+        if (!moduloVoce) return;
+        const proposta = (t.contenuto ?? {}) as unknown as ContenutoVoce;
+        const manca = erroreModuloVoce(moduloVoce, proposta, ctxVoce);
+        if (manca) { setErrore(manca); return; }
+        contenuto = contenutoVoceFinale(proposta, moduloVoce) as unknown as Record<string, unknown>;
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -82,22 +95,60 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
-        {!abilita && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {!abilita && !voce && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctxErr && <InlineError message={ctxErr} />}
+      {aperta && ctxVoce?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctxVoce.avviso}</span></div>}
       {aperta && ctx?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctx.avviso}</span></div>}
 
       {t.esito && (
         <div className={`rq-decision rq-dec-${t.esito.esito === "rifiutata" ? "bad" : "good"}`}>
           <b>{testoEsito(t.esito.esito, t.deciso_da_name)}.</b>{" "}
-          {t.esito.esito !== "rifiutata" && <span className="small">{testoRisultato(tipo, t.esito.risultato)}</span>}
+          {t.esito.esito !== "rifiutata" && <span className="small">{voce ? testoRisultatoVoce(t.esito.risultato) : testoRisultato(tipo, t.esito.risultato)}</span>}
         </div>
       )}
 
       {master && aperta && (
         <div className="stack rq-dec-form">
           {modifica && abilita && modulo && ctx && <ModuloAbilita tipo={tipo} m={modulo} set={(p) => setModulo({ ...modulo, ...p })} ctx={ctx} />}
-          {modifica && !abilita && (
+          {modifica && voce && moduloVoce && ctxVoce?.tipo && (
+            <div className="stack rq-dec-mod">
+              <div className="seg" role="group" aria-label="Quale voce">
+                <button type="button" aria-pressed={moduloVoce.via === "nuova"} onClick={() => setModuloVoce({ ...moduloVoce, via: "nuova" })}>Una {NOME_TIPO[ctxVoce.tipo].toLowerCase()} nuova</button>
+                <button type="button" aria-pressed={moduloVoce.via === "esistente"} onClick={() => setModuloVoce({ ...moduloVoce, via: "esistente" })}>Collega a una del catalogo</button>
+              </div>
+              {moduloVoce.via === "esistente" ? (
+                <label className="field">
+                  <span className="label">{NOME_TIPO[ctxVoce.tipo]} del catalogo</span>
+                  <select className="input" value={moduloVoce.voceId ?? ""} onChange={(e) => setModuloVoce({ ...moduloVoce, voceId: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Scegli…</option>
+                    {ctxVoce.voci.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+                  </select>
+                  <span className="hint">La proposta indica una voce che c'è già, magari con un altro nome: il personaggio riceve quella.</span>
+                </label>
+              ) : <>
+                <label className="field">
+                  <span className="label">Nome</span>
+                  <input className="input" maxLength={120} value={moduloVoce.nome} onChange={(e) => setModuloVoce({ ...moduloVoce, nome: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Descrizione</span>
+                  <textarea className="input" rows={2} maxLength={4000} value={moduloVoce.descrizione} onChange={(e) => setModuloVoce({ ...moduloVoce, descrizione: e.target.value })} />
+                </label>
+                {ctxVoce.tipo === "classe" && (
+                  <label className="field">
+                    <span className="label">Specializzazione di</span>
+                    <select className="input" value={moduloVoce.parentId ?? ""} onChange={(e) => setModuloVoce({ ...moduloVoce, parentId: e.target.value ? Number(e.target.value) : null })}>
+                      <option value="">— nessuna —</option>
+                      {ctxVoce.classi.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+                    </select>
+                  </label>
+                )}
+              </>}
+            </div>
+          )}
+          {modifica && !abilita && !voce && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
@@ -115,10 +166,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <button type="button" className="btn primary" disabled={fermo} onClick={() => decidi("accettata_modificata")}>Accetta con queste modifiche</button>
               <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
             </> : <>
-              <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx)}
+              <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
                 title={serveModifica ? "È ancora da definire: scrivila con «Accetta con modifiche»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>
-              <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx)} onClick={apriModifica}>
+              <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>
                 {serveModifica ? "Definisci e accetta" : "Accetta con modifiche"}</button>
             </>}
             <button type="button" className="btn danger" disabled={fermo} onClick={() => decidi("rifiutata")}>Rifiuta</button>

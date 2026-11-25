@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText } from "../api/client";
+import { razzeApi, type Quale, type RazzaScelta } from "../api/classi";
 import type { Campaign, CampaignQuest, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
+import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { RarityChip } from "../components/RarityChip";
 import { LegamiWin } from "../components/LegamiGestione";
 import { TempoWin } from "../components/TempoWin";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
+import { riconosci } from "../lib/classi";
 import { powerRankFor } from "../lib/format";
 import { useBusy } from "../lib/useCharacter";
 import { PvpChip } from "./Scheda";
@@ -144,7 +147,7 @@ function PcsWin() {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (chars ?? [])
-      .filter((c) => !q || [c.name, c.owner_name, c.classe, c.gilda?.nome].some((v) => String(v || "").toLowerCase().includes(q)))
+      .filter((c) => !q || [c.name, c.owner_name, c.classe, c.classe_vecchia, c.gilda?.nome].some((v) => String(v || "").toLowerCase().includes(q)))
       .slice()
       .sort((a, b) => (sortBy === "name" ? a.name.localeCompare(b.name, "it") : b.level - a.level || a.name.localeCompare(b.name, "it")));
   }, [chars, query, sortBy]);
@@ -178,7 +181,8 @@ function PcsWin() {
                 <PvpChip flag={c.pvp} />
               </div>
               <div className="row small">
-                <span>{c.classe}</span>
+                {c.classe ? <span>{c.classe}</span>
+                  : <span className="muted" title="Scritta prima del catalogo: la classe si assegna dalla scheda">{c.classe_vecchia || "senza classe"}</span>}
                 <span className="num">Lv {c.level}</span>
                 <span className="chip violet">{c.power_rank}</span>
               </div>
@@ -197,6 +201,49 @@ function PcsWin() {
       </div>
       <p className="footnote">HP sotto il 30% del massimo evidenziati in rosso.</p>
     </Win>
+  );
+}
+
+/* La razza di un PNG è una voce del catalogo (passo 11): si sceglie, oppure si crea al volo scrivendone il nome. */
+function RazzaPng({ npc, onChange }: { npc: Npc; onChange: (n: Npc) => void }) {
+  const toast = useToast();
+  const { busy, error, run } = useBusy();
+  const [scelte, setScelte] = useState<RazzaScelta[] | null>(null);
+  const [testo, setTesto] = useState("");
+  const trovata = scelte ? riconosci(testo, scelte) : null;
+  const stessa = !!trovata && "id" in trovata && npc.razza?.id === trovata.id;
+  async function apri() {
+    const r = await run(() => razzeApi.scelte());
+    if (r) { setScelte(r); setTesto(""); }
+  }
+  async function assegna(q: Quale | null) {
+    const r = await run(() => razzeApi.delPng(npc.id, q));
+    if (!r) return;
+    onChange(r.npc);
+    setScelte(null);
+    toast("PNG", [r.npc.razza ? `${r.npc.name} è di razza «${r.npc.razza.nome}».` : `${r.npc.name} non ha più una razza del catalogo.`,
+                  ...(r.creata ? ["La razza è nata adesso nel catalogo, come abbozzo: completala in Mondo → Catalogo → Razze."] : []), ...r.note]);
+  }
+  if (!scelte) {
+    return (
+      <div className="row">
+        <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={apri}>{npc.razza ? "Cambia razza" : "Scegli razza"}</button>
+        {npc.razza && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => assegna(null)}>Togli razza</button>}
+        <InlineError message={error} />
+      </div>
+    );
+  }
+  return (
+    <div className="stack">
+      <SceltaVoce tipo="razza" scelte={scelte} testo={testo} onTesto={setTesto} motivo={stessa ? "È già la sua razza." : ""} />
+      <div className="row">
+        <button type="button" className="btn primary" disabled={busy || !trovata || stessa}
+                onClick={() => trovata && assegna("id" in trovata ? { id: trovata.id } : { nome: trovata.nuovo })}>
+          {trovata && "nuovo" in trovata ? "Crea e assegna" : "Assegna"}</button>
+        <button type="button" className="btn ghost" onClick={() => setScelte(null)}>Annulla</button>
+      </div>
+      <InlineError message={error} />
+    </div>
   );
 }
 
@@ -263,10 +310,14 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
                 <Link to={`/master/png?tab=archivio&id=${sel.id}`}>Mondo → PNG → Archivio</Link>.</p>}
               <div className="ms-facts">
                 <div className="kv"><span className="label">Livello</span><span className="v num">{sel.level}</span></div>
-                <div className="kv"><span className="label">Razza</span><span className="v">{sel.race}</span></div>
+                <div className="kv"><span className="label">Razza</span>
+                  {sel.race ? <span className="v">{sel.race}</span>
+                    : <span className="v muted" title="Scritta prima del catalogo delle razze: dato di prima">{sel.race_vecchia || "—"}</span>}
+                </div>
                 <div className="kv"><span className="label">Luogo</span><span className="v">{sel.place}</span></div>
                 <div className="kv"><span className="label">Ruolo</span><span className="v">{sel.role}</span></div>
               </div>
+              <RazzaPng key={sel.id} npc={sel} onChange={replace} />
               {!sel.scheda && <div className="field">
                 <label className="label" htmlFor="ms-npc-trust">Fiducia verso il gruppo</label>
                 <select className="input" id="ms-npc-trust" value={sel.trust} disabled={busy} onChange={(e) => setTrust(e.target.value as Trust)}>

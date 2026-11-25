@@ -1,4 +1,5 @@
 """Regressioni dei problemi trovati dal test d'attacco (insider malevolo) del 21/11/2026."""
+from conftest import id_classe
 import threading
 
 from conftest import login
@@ -69,7 +70,7 @@ def test_deleted_character_leaves_nothing_to_inherit(client, master):
     assert client.delete(f"/api/characters/{did}", headers=master).status_code == 204
 
     p3 = login(client, "giocatore3")
-    body = {"name": "Nuovo", "classe_id": "guerriero", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
+    body = {"name": "Nuovo", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
             "regno_id": "valeria"}
     new = client.post("/api/characters", json=body, headers=p3)
     assert new.status_code == 201, new.text

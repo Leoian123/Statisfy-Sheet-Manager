@@ -23,7 +23,7 @@ from ..png import controlla as K
 from ..png import dati as D
 from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
-from .. import modificatori, risorse, rules, statistiche
+from .. import modificatori, razze, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
 
 router = APIRouter(prefix="/api/png", tags=["png"], dependencies=[Depends(require_master)])
@@ -203,10 +203,14 @@ def comparse(data: ComparseIn, db: Session = Depends(get_db)):
     if data.salva:
         out["npc"] = []
         for r in out["comparse"]:
-            n = Npc(name=r["nome"][:100], level=r["livello"], race=r["razza"], role=r["ruolo"],
+            n = Npc(name=r["nome"][:100], level=r["livello"], role=r["ruolo"],
                     place=r["provenienza"]["luogo"], history=[], dettaglio="comparsa",
                     scheda={k: v for k, v in r.items() if k not in ("nome", "livello", "dettaglio")})
             db.add(n)
+            db.flush()
+            razza = razze.per_preset(db, r["razza"])  # la chiave del preset diventa la razza del catalogo (passo 11)
+            if razza is not None and razza.voce.stato != "archiviata":
+                razze.assegna(db, n, razza.voce_id)
             out["npc"].append(n)
         db.commit()
         out["npc"] = [npc_out(n) for n in out["npc"]]

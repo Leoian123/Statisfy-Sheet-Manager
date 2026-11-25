@@ -36,7 +36,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import calcolo, creature, decisioni, libreria_forgia, risorse, rules, status
+from .. import calcolo, classi, creature, decisioni, libreria_forgia, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -850,7 +850,7 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
         "encounters": [{"id": e.id, "name": e.name, "summary": e.summary, "party": (e.data or {}).get("party") or [],
                         "creatures": sum(int(rules.num(c.get("count")) or 1) for c in (e.data or {}).get("creatures") or [])}
                        for e in encs if not e.closed],
-        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe,
+        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
                         "abilities": len(abilities_of(c)),
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],

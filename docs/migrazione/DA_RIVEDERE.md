@@ -709,3 +709,23 @@ Riassunto in [PASSO9.md](PASSO9.md).
 10. **Il suggerimento «Talento» del tiro riconosce ancora per nome il talento «Re dei Giochi»**: è codice di prima sui talenti scritti sulla scheda (passo 10). Il Bonus Fortuna del tiro è già quello calcolato con il titolo.
 11. **La Forgia di uno scontro (`/api/forge/board`) mostra anche gli status di tratto**, con `id` vuoto.
 12. **Tornando alla 0017 le abilità concesse restano ai personaggi** come abilità loro (scelta 721): il programma di prima non sa che venivano da un titolo.
+
+## Passo 11 — Classi e razze
+
+Riassunto in [PASSO11.md](PASSO11.md).
+
+1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test; vanno guardate.
+2. **Sui dati reali la classe negli elenchi è vuota** finché non la assegni (scelta 917): Master, Plancia, Forgia, simulatore, mappa dei legami mostrano la classe del catalogo. Sulla scheda e nell'elenco dei personaggi il testo di prima si legge in grigio.
+3. **Un personaggio nuovo non ha più l'abilità iniziale** (scelta 912). È la differenza più visibile per chi crea un personaggio.
+4. **`classe.equip_iniziale` non era nello schema** (scelta 907), e l'editor non lo modifica: una classe nuova resa «sceglibile alla creazione» non ha equipaggiamento.
+5. **Contano tutte le classi acquisite** (scelta 902): è una lettura di SCHEMA §3.8, non una tua decisione.
+6. **`classe` non è più un campo bloccato** ma un campo del Master rifiutato (scelta 916): al giocatore la risposta è passata da 422 a 403.
+7. **I preset dei PNG non sono stati toccati** (scelta 918). Compongono ancora per chiave di file (`umano`), e nella scheda del PNG restano `razza` e `provenienza.razza` con quella chiave. La razza del catalogo è `npcs.razza_id`. Una chiave senza razza nel catalogo crea un abbozzo.
+8. **I rapporti fra razze della Forgia restano testo** («Umani: Alleati»): lo schema non ha una tabella per loro.
+9. **Abilità iniziale, equipaggiamento e talenti di una classe della Forgia restano testo** nella voce di libreria (scelta 924). `abLib` sceglie ancora una skill della libreria per nome, dentro il wizard.
+10. **I modelli di razza della Forgia non sono nel catalogo** (scelta 910): salvando «Elfi di Eldermoor» nasce una razza diversa da «Elfo».
+11. **Il diario e gli altri testi liberi** che nominano una classe o una razza restano testo.
+12. **La modalità dimostrativa del frontend** (`npm run dev:mock`) non ha i cataloghi: lì la classe resta un testo e le classi un elenco.
+13. **La richiesta `voce_catalogo` copre solo classi e razze** (scelta 919). D13 la nomina per «voci di catalogo proposte dai giocatori» in generale.
+14. **Tornando alla revisione di prima le voci restano nel catalogo** senza la loro tabella (scelta 925), come «Re dei Giochi» per la 0018.
+15. **Unione con il passo 10**: vedi PASSO11.md, «Rimane da fare».
