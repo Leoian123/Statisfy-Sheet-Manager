@@ -1,0 +1,91 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { AbilitaDef, Catalogo } from "../src/api/abilita.ts";
+import {
+  FILTRO_VUOTO, anteprimaPotenza, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
+  possibiliMadri, potenza, problema, sotto,
+} from "../src/lib/abilita.ts";
+
+function ab(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
+  return {
+    tipo: "skill", descrizione: "", stato: "definita", archiviata: false, x_ciclo: null, alias: [], dio_id: null, dio: null,
+    potenza_a: null, potenza_b: null, mech: null, mech_nomi: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [],
+    sfera_id: null, sfera: null, sfera_radice_id: null, deriva_da_id: null, deriva_da: null, rami: 0, categoria_id: null,
+    categoria: null, ...p,
+  };
+}
+
+const SPADA = ab({ id: 1, nome: "Spada", categoria_id: 10, categoria: "Combattimento", rami: 1 });
+const IAIDO = ab({ id: 2, nome: "Spada: Iaido", deriva_da_id: 1, deriva_da: "Spada", categoria_id: 10, categoria: "Combattimento" });
+const SPATIUM = ab({ id: 3, nome: "Spatium", sfera_id: 30, sfera: "Spatium", sfera_radice_id: 30, alias: ["Gravità"] });
+const DARDO = ab({ id: 4, nome: "Dardo Arcano", tipo: "incantesimo", sfere: [{ id: 31, codice: "Vis", grado_richiesto: null }], tipi_danno: ["Vis"] });
+const CURA = ab({ id: 5, nome: "Cura", tipo: "miracolo", dio_id: 7, dio: "Luxor", potenza_a: 50, potenza_b: 0.1, tipi_danno: ["Luce"] });
+const VECCHIA = ab({ id: 6, nome: "Àbaco", archiviata: true });
+const TUTTE = [SPADA, IAIDO, SPATIUM, DARDO, CURA, VECCHIA];
+const CAT: Catalogo = { abilita: TUTTE, categorie: [], tipi: [], sfere: [], dei: [], x_predefinito: 10 };
+
+test("il filtro cerca nel nome e negli alias, senza badare ad accenti e maiuscole, e nasconde le archiviate", () => {
+  assert.deepEqual(filtra(TUTTE, FILTRO_VUOTO).map((a) => a.nome), ["Cura", "Dardo Arcano", "Spada", "Spada: Iaido", "Spatium"]);
+  assert.deepEqual(filtra(TUTTE, { ...FILTRO_VUOTO, testo: "GRAVITA" }).map((a) => a.nome), ["Spatium"]);
+  assert.deepEqual(filtra(TUTTE, { ...FILTRO_VUOTO, tipo: "incantesimo" }).map((a) => a.nome), ["Dardo Arcano"]);
+  assert.deepEqual(filtra(TUTTE, { ...FILTRO_VUOTO, categoria: 10 }).map((a) => a.nome), ["Spada", "Spada: Iaido"]);
+  assert.deepEqual(filtra(TUTTE, { ...FILTRO_VUOTO, categoria: "senza" }).map((a) => a.nome), ["Spatium"]);
+  assert.deepEqual(filtra(TUTTE, { ...FILTRO_VUOTO, archiviate: true, testo: "abaco" }).map((a) => a.nome), ["Àbaco"]);
+  assert.deepEqual(conteggi(TUTTE), { incantesimo: 1, miracolo: 1, skill: 3, passiva: 0, attiva: 0 });
+});
+
+test("la riga compatta dice ciò che distingue l'abilità, il dettaglio tutto il resto", () => {
+  assert.equal(sotto(DARDO), "Vis");
+  assert.equal(sotto(CURA), "Luxor");
+  assert.equal(sotto(SPATIUM), "conoscenza di Spatium");
+  assert.equal(sotto(IAIDO), "ramo di Spada · Combattimento");
+  assert.equal(sotto(ab({ id: 9, nome: "Cucina" })), "senza categoria");
+  const d = dettaglio(CURA);
+  assert.match(d, /^Cura — Miracolo\n/);
+  assert.match(d, /Dio: Luxor/);
+  assert.match(d, /Fede 1000 → 150/);
+  assert.match(d, /Tipi di danno: Luce/);
+  assert.match(d, /Grado X: 10/);
+  assert.match(d, /Meccanica non ancora definita/);
+  assert.match(dettaglio(SPADA), /1 ramo deriva da questa/);
+  assert.match(dettaglio(SPATIUM), /Altri nomi: Gravità/);
+});
+
+test("la potenza di un miracolo è a + b × Fede: senza Fede vale a, nessun tetto", () => {
+  assert.equal(potenza(50, 0.1, 0), 50);
+  assert.equal(potenza(50, 0.1, 1000), 150);
+  assert.equal(potenza(50, 0.1, 100000), 10050);
+  assert.equal(potenza(null, 2, 10), 20);
+  assert.equal(anteprimaPotenza(null, null), "");
+  assert.equal(anteprimaPotenza(50, 0.1), "Fede 0 → 50 · Fede 100 → 60 · Fede 500 → 100 · Fede 1000 → 150");
+});
+
+test("il modulo manda al server solo i campi che hanno senso per il tipo", () => {
+  const m = moduloDi(CURA);
+  assert.equal(m.potenza_b, "0,1");
+  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], dio_id: 7, potenza_a: 50, potenza_b: 0.1 });
+  assert.deepEqual(corpo(moduloDi(DARDO)).sfere, [31]);
+  assert.equal("dio_id" in corpo(moduloDi(DARDO)), false);
+  const ramo = corpo(moduloDi(IAIDO));
+  assert.equal(ramo.deriva_da_id, 1);
+  assert.equal(ramo.categoria_id, 10);
+  // la conoscenza di una sfera non è un ramo
+  assert.equal(corpo({ ...moduloDi(IAIDO), sfera_id: 30 }).deriva_da_id, null);
+  assert.deepEqual(elencoAlias(" Gravità,  , Peso, Gravità "), ["Gravità", "Peso"]);
+  assert.equal(numero("0,25"), 0.25);
+  assert.equal(numero("  "), null);
+});
+
+test("il modulo segnala ciò che manca prima di chiedere al server", () => {
+  assert.equal(problema(moduloVuoto()), "Dai un nome all'abilità.");
+  assert.equal(problema({ ...moduloVuoto("miracolo"), nome: "Cura" }), "Scegli il dio che concede il miracolo.");
+  assert.match(problema({ ...moduloDi(CURA), potenza_b: "tanto" }), /Potenza per punto di Fede/);
+  assert.match(problema({ ...moduloDi(SPADA), x_ciclo: "0" }), /grado X/);
+  assert.equal(problema(moduloDi(CURA)), "");
+});
+
+test("una skill non può derivare da se stessa né da un suo ramo", () => {
+  assert.deepEqual(possibiliMadri(CAT, 1).map((a) => a.nome), ["Spatium"]);
+  assert.deepEqual(possibiliMadri(CAT, 2).map((a) => a.nome), ["Spada", "Spatium"]);
+  assert.deepEqual(possibiliMadri(CAT, null).map((a) => a.nome), ["Spada", "Spada: Iaido", "Spatium"]);
+});

@@ -358,6 +358,9 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   (gradi della skill, statistiche di un PG di livello 1 della razza, variazioni del titolo sul PG, creature, difficoltà stimata, EXP per PG,
   livelli/costo/backlash/danno dell'incantesimo, Fede/favore/potenza del miracolo, requisiti sul PG…). Non salva niente.
 - `POST /api/forge/entries` `{kind, draft}` → 201 `{entry: ForgeEntry, messages: [str]}`; 422 con il primo passo non valido
+  Passo 7a: una skill, un incantesimo o un miracolo diventano anche una definizione del catalogo delle abilità
+  (`entry.abilita_id`, e una riga in più in `messages`); un nome già nel catalogo per quel tipo ferma il wizard al
+  passo del nome. L'assegnazione al PG resta la copia sulla scheda descritta qui sotto.
   (`"Passo 3 (Gradi): riga 1: manca il valore del Grado III."`). Se la bozza assegna un PG (`charId`) il PG viene modificato:
   - skill: nuova voce in `skills` (passiva, Grado I · 0%) o `active_skills` (attiva, `cost` "15 SP");
   - titolo: aggiunto a `titles` e bonus sommati alla colonna `titoli`; con `prev` = un titolo che il PG ha, l'**evoluzione lo sostituisce**
@@ -366,7 +369,8 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
     sfere mancanti (incantesimo) o classe/Fede/favore insufficienti (miracolo) richiedono `force: true`.
   - oggetto: va nella borsa del PG (`inventory`, `slot` null, nuovo `id`); si equipaggia dalla scheda se i requisiti sono soddisfatti;
   - PNG: crea anche il PNG nell'archivio (`/api/npcs`, `entry.npc_id`); i campi in più (personalità, background, combattimento) restano in `entry.data.npc`.
-- `DELETE /api/forge/entries/{id}` → 204. Toglie la voce dalla libreria; non annulla assegnazioni né cancella il PNG.
+- `DELETE /api/forge/entries/{id}` → 204. Toglie la voce dalla libreria; non annulla assegnazioni né cancella il PNG,
+  e non tocca il catalogo delle abilità.
 - `POST /api/forge/drop-profile` `{creatures: [{name, level, rarity, size, count}], kind?: "Avaro"|"Normale"|"Generoso"|"Tesoro", seed?: int}` → `DropProfile`.
   Profilo di drop generato al momento: tabella d100 (soglie del tipo di profilo, rarità a partire dalla creatura più rara), un tiro per creatura (max 6),
   monete (Corone = numero × grado² / 4 ±50%, più 0–19 Scellini) e materiali. Senza `seed` è casuale.
@@ -661,6 +665,50 @@ Solo Master (`/api/admin`, 403 altrimenti):
     `creatura_id` (l'id dell'esemplare). Il nome della riga (`name`) diventa la voce: trovata per nome o alias, oppure
     creata come abbozzo. I PV dell'esemplare si salvano a ogni azione. «Annulla» riporta anche le righe salvate a
     com'erano. Le evocazioni non hanno `creatura_id`: restano nello stato.
+
+## Catalogo delle abilità (`/api/abilita`, solo master)
+Le definizioni di base delle abilità (passo 7a; D1, D3, D16, D20, D34, D60): una sola per tutti, con id. Nulla si
+cancella: si archivia. Ogni risposta, anche dopo una scrittura, è il catalogo intero:
+`Catalogo = {id?, abilita: [AbilitaDef], categorie: [CategoriaSkill], tipi: [{key, nome}], sfere: [{id, codice, nome,
+archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10}`; `id` = l'abilità o la categoria appena
+creata o modificata.
+
+`AbilitaDef = {id, nome, tipo, descrizione, stato, archiviata, x_ciclo, alias, dio_id, dio, potenza_a, potenza_b, mech,
+mech_nomi, mech_testo, mech_versione, sfere: [{id, codice, grado_richiesto}], tipi_danno, sfera_id, sfera,
+sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria}`.
+- `tipo`: `incantesimo` | `miracolo` | `skill` | `passiva` | `attiva` (le ultime due: abilità concesse dai titoli). Non
+  cambia mai. Il nome è unico dentro lo stesso tipo, alias compresi (D34).
+- `x_ciclo`: il grado X; `null` = `x_predefinito`.
+- `mech`: la meccanica com'è salvata. Tipi di danno e status sono riferimenti: `fisico`, `magico`, `puro` oppure
+  `voce:<id>` (D41). `mech_nomi` è la stessa con i nomi, per mostrarla e per l'editor delle meccaniche; `mech_testo` il
+  riepilogo leggibile. `null` = non ancora definita.
+- `sfere`: solo incantesimi. `grado_richiesto` è sempre `null`: non stimato (D3). `tipi_danno`: i nomi dei tipi di
+  danno derivati, dalle sfere di un incantesimo o dal dominio del dio di un miracolo.
+- `dio_id`, `potenza_a`, `potenza_b`: solo miracoli. Potenza = `a + b × Fede` (D16); oggi si salva e si mostra, non
+  entra ancora nei calcoli.
+- `sfera_id`: la skill è la conoscenza di quella sfera, una per sfera. `deriva_da_id`: la skill è un ramo di
+  quell'altra (D20); `sfera_radice_id` è la sfera che eredita dalla radice. `rami`: quante skill ne derivano.
+- `categoria_id`: solo skill (D60).
+
+`CategoriaSkill = {id, nome, descrizione, alias, archiviata, skill}`; `skill` = quante skill del catalogo la usano.
+
+- `GET /api/abilita` → `Catalogo`, archiviate comprese.
+- `POST /api/abilita` `{tipo, nome, descrizione?, mech?, dio_id?, potenza_a?, potenza_b?, sfere?: [id], sfera_id?,
+  deriva_da_id?, categoria_id?, x_ciclo?, alias?: [str]}` → 201 `Catalogo`.
+- `PATCH /api/abilita/{id}` con gli stessi campi tranne `tipo` → `Catalogo`. Cambiano solo i campi presenti; un campo
+  presente con `null` svuota il valore. Vale subito per chiunque conosca l'abilità.
+- `POST /api/abilita/{id}/archivia`, `POST /api/abilita/{id}/ripristina` → `Catalogo`.
+- `POST /api/abilita/categorie` `{nome, descrizione?, alias?}` → 201; `PATCH /api/abilita/categorie/{id}`;
+  `POST /api/abilita/categorie/{id}/archivia` e `/ripristina` → `Catalogo`. Una categoria archiviata non si propone
+  più; le skill che la usano la conservano.
+- Tutto si indica per id. Solo dentro `mech` si accettano i nomi dei tipi di danno e degli status, come li scrive
+  l'editor delle meccaniche: il server li traduce in riferimenti e così li salva. Uno status che non è nel catalogo
+  resta un'etichetta.
+- 422 con un messaggio leggibile: nome già usato in quel tipo, miracolo senza dio, dio o potenza su un altro tipo,
+  sfere su ciò che non è un incantesimo, categoria, sfera o derivazione su ciò che non è una skill, conoscenza di una
+  sfera che esiste già, ramo che deriva da se stesso, meccanica non valida, tipo di danno o risorsa che non esistono.
+  404 se l'abilità o la categoria non esiste. 403 per i giocatori.
+- Dare un'abilità del catalogo a un personaggio arriva con il passo 7b.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

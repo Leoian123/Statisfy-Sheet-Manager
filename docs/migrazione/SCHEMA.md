@@ -38,7 +38,7 @@ Ogni contenuto del mondo (statistica, risorsa, sfera, abilità, status, classe, 
 | Colonna | Tipo | Note |
 |---|---|---|
 | id | INTEGER PK | |
-| tipo | TEXT NOT NULL | `statistica`, `risorsa`, `contesto`, `sfera`, `dio`, `dominio` (D41), `abilita`, `status`, `talento`, `classe`, `razza`, `titolo`, `creatura`. È vocabolario del motore, chiuso. |
+| tipo | TEXT NOT NULL | `statistica`, `risorsa`, `contesto`, `sfera`, `dio`, `dominio` (D41), `abilita`, `categoria_skill` (D60), `status`, `talento`, `classe`, `razza`, `titolo`, `creatura`. È vocabolario del motore, chiuso. |
 | nome | TEXT NOT NULL | Solo per mostrare. |
 | sottotipo | TEXT NOT NULL DEFAULT '' | Per le abilità: `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva` (è il vecchio `abilita.tipo`, spostato qui). Vuoto per gli altri tipi. |
 | nome_norm | TEXT NOT NULL | Minuscolo, senza spazi in eccesso. `UNIQUE(tipo, sottotipo, nome_norm)`: un miracolo "Cura" e un incantesimo "Cura" coesistono; due incantesimi "Cura" no, e nemmeno due miracoli "Cura" di dei diversi (D34). |
@@ -46,6 +46,8 @@ Ogni contenuto del mondo (statistica, risorsa, sfera, abilità, status, classe, 
 | stato | TEXT NOT NULL | `abbozzo`, `definita`, `archiviata`. |
 | creata_da | INTEGER FK users NULL | |
 | x_ciclo | INTEGER NULL | Grado X della voce (D8). NULL = 10, il valore predefinito (D11). Ha senso per le abilità. |
+
+Dal passo 7a c'è anche `UNIQUE(id, sottotipo)`: serve solo alla foreign key di `abilita` (§3.4).
 
 **Le voci non si cancellano: si archiviano.** Gli id dentro le `Mech` (D4, "Transizione") non hanno una FK; l'archiviazione garantisce che non restino mai orfani. Una voce archiviata non si propone più nelle ricerche, ma chi la possiede la conserva.
 
@@ -139,19 +141,25 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 **Tipi di danno (D41).** Nessuna tabella: un tipo di danno è sempre un riferimento.
 - È uno dei tre tipi di sistema (`fisico`, `magico`, `puro`: vocabolario chiuso) oppure l'id della voce da cui nasce: una sfera, un dominio divino, uno status.
 - Dove si salva sono due colonne: il codice di sistema oppure una FK verso `voce` (§3.6 e §4.6). Nello stato di uno scontro è `fisico` oppure `voce:<id>`.
-- L'elenco lo compone un solo punto del programma, dal catalogo. Le `Mech` salvate indicano ancora il tipo con il nome, tradotto in un punto solo (D4, «Transizione»): passano agli id al passo 7.
+- L'elenco lo compone un solo punto del programma, dal catalogo. Le `Mech` delle abilità del catalogo indicano il tipo con il riferimento (passo 7a); quelle delle abilità scritte sulle schede lo indicano ancora con il nome, tradotto in un punto solo (D4, «Transizione»), e non si convertono (D59).
 - Il tipo di danno di un miracolo deriverà dal dominio del suo dio (passo 7).
 
 ### 3.4 `abilita`  (PK `voce_id`): le definizioni di base
 | Colonna | Note |
 |---|---|
-| (tipo) | Non è più una colonna di `abilita`: è `voce.sottotipo` (D34). Valori `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva`; le ultime due sono le abilità concesse dai titoli (D9). |
+| sottotipo | Il tipo è `voce.sottotipo` (D34). Valori `incantesimo`, `miracolo`, `skill`, `passiva`, `attiva`; le ultime due sono le abilità concesse dai titoli (D9). Qui ne sta una copia che il database tiene uguale: FK `(voce_id, sottotipo)` → `voce(id, sottotipo)`. Serve ai CHECK di questa tabella (scelta tecnica 195). |
 | dio_id | FK dio NULL. Obbligatorio per i miracoli, vietato per gli altri tipi (CHECK). |
 | potenza_a, potenza_b | REAL NULL. Solo i miracoli: potenza = `a + b × Fede` (D16). Nessun valore predefinito; il Master li modifica dall'editor con effetto immediato. |
-| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno ogni riferimento è un id. |
+| mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno tipi di danno e status sono riferimenti (`fisico`, `voce:<id>`); codice della risorsa del costo, etichette e abilità citate restano come sono fino al passo 7c (scelte tecniche 199–201). |
 | mech_versione | INTEGER |
 | sfera_id | FK sfera NULL. Valorizzato solo sulla skill "conoscenza della sfera" (D3). `UNIQUE` quando non NULL: una sola per sfera. |
 | deriva_da_id | FK abilita NULL. Solo per le skill nate come ramo: "Spada: Iaido" deriva da "Spada". Una sola definizione per ramo (D20). |
+| categoria_id | FK categoria_skill NULL. Solo le skill (D60). |
+
+CHECK: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`; potenza solo ai miracoli; `sfera_id`, `categoria_id` e `deriva_da_id` solo alle skill; `deriva_da_id <> voce_id`.
+
+### 3.4b `categoria_skill`  (PK `voce_id`, D60)
+Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato dal Master, serve a raggruppare e a filtrare, non ha effetti sulle regole. Seed: dieci categorie (scelta tecnica 197).
 
 ### 3.5 `incantesimo_sfera`
 `(abilita_id FK, sfera_id FK, grado_richiesto INTEGER NULL)`, PK `(abilita_id, sfera_id)`. Esattamente come D3: NULL significa "non stimato".
@@ -548,7 +556,7 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 
 | Elenco | Valori | Perché è chiuso |
 |---|---|---|
-| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
+| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, categoria_skill, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
 | Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
 | `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
 | `status_istanza.veicolo` | mano, abilita, sistema | Come uno status è arrivato (D55): lo scrive il programma, in tre punti diversi. |
@@ -677,3 +685,14 @@ I numeri sono di Kelvin (massimi: 2.890 HP, 910 MP, 3.360 SP), misurati il 25/11
 55. **Morire due volte nell'ora dà due volte il malus.** (D57) «Debolezza post-mortem ×2», e l'ora riparte dall'ultima morte per tutti e due gli stack. Il messaggio dice «−10% a tutte le statistiche (×2) per 1 ora». Prima la seconda morte lo rinnovava soltanto (punto 45). Il bonus EXP resta uno solo (DOMANDE_IN_SOSPESO). Finché non ci sono i modificatori (passo 8) i numeri non cambiano da soli: il −20% si applica a mano.
 56. **Ogni status dice da dove viene.** (D55) Passando sopra a uno status sulla plancia si legge «Da «Tossina», usata da Kelvin», «Dato dal Master» oppure «Applicato dal programma». Prima non c'era scritto.
 57. **Per i giocatori i permessi non cambiano** (D55): già non potevano dare, togliere o modificare uno status a mano. Possono farlo solo usando le abilità del proprio PG, anche su altri, e solo come dice la meccanica. Ora lo verificano dei test sul server.
+
+### Il catalogo delle abilità (D59, D60, passo 7a)
+Misurato il 25/11/2026 su una copia del database.
+
+58. **In «Mondo» c'è una scheda nuova, «Abilità».** È il catalogo delle definizioni: incantesimi, miracoli, skill, passive e attive dei titoli. Il Master le elenca, le crea, le modifica e le archivia, e cura l'elenco delle categorie delle skill. All'inizio contiene dieci categorie e la conoscenza di ognuna delle dieci sfere. I giocatori non lo vedono.
+59. **Ciò che crei nella Forgia finisce anche nel catalogo.** (D1) Salvando una skill, un incantesimo o un miracolo la Forgia aggiunge una riga: «…è nel catalogo delle abilità (Mondo → Abilità)», e nella libreria la voce ha l'etichetta «catalogo». Vale anche per una richiesta di incantesimo approvata.
+60. **Due abilità dello stesso tipo non possono avere lo stesso nome.** (D34) Il wizard si ferma al passo del nome: «esiste già nel catalogo delle abilità». Per le skill era già così nella libreria; per incantesimi e miracoli prima era solo un avviso. Il nome resta occupato anche se togli la voce dalla libreria o archivi l'abilità. Un miracolo e un incantesimo con lo stesso nome vanno bene.
+    - Fa eccezione la richiesta di incantesimo di un giocatore: se l'incantesimo c'è già, l'approvazione usa la definizione che c'è.
+61. **Le abilità sulle schede restano com'erano.** (D59) Le 139 di oggi non sono entrate nel catalogo. Si vedono e si usano come prima, in scontro e da «Usa abilità». «Assegna a un PG» nella Forgia scrive ancora la copia sulla scheda.
+    - Cambierà con i passi 7b (si assegna dal catalogo) e 7c (si usa solo ciò che viene dal catalogo).
+62. **Nient'altro cambia.** Schede, Forgia, simulatore, uso delle abilità e scontri danno le stesse risposte di prima: 835.337 valori confrontati, nessuna differenza.

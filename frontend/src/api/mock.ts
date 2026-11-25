@@ -983,5 +983,15 @@ export async function handle(method: string, path: string, body: unknown, token:
     if ("decision" in b) it.decision = (b.decision as string | null) || null;
     return ok(it);
   }
+  // Catalogo delle abilità (passo 7a): nella modalità di prova c'è solo l'elenco vuoto, senza salvataggio
+  if (path === "/abilita" && method === "GET") {
+    if (!isMaster) return err(403, "Operazione riservata al Master.");
+    return ok({
+      abilita: [], categorie: [], sfere: [], dei: [], x_predefinito: 10,
+      tipi: [{ key: "incantesimo", nome: "Incantesimo" }, { key: "miracolo", nome: "Miracolo" }, { key: "skill", nome: "Skill" },
+             { key: "passiva", nome: "Passiva (di un titolo)" }, { key: "attiva", nome: "Attiva (di un titolo)" }],
+    });
+  }
+  if (path.startsWith("/abilita")) return err(422, "Nella modalità di prova il catalogo delle abilità non si salva.");
   return err(404, "Rotta non trovata.");
 }

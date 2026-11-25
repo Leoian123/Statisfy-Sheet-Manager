@@ -1,0 +1,198 @@
+"""Catalogo delle abilità e categorie delle skill (passo 7a; D1, D3, D16, D20, D34, D41, D60). Solo Master.
+
+Il Master elenca, crea, modifica, archivia e riporta nel catalogo le definizioni di base (incantesimi, miracoli,
+skill, passive e attive dei titoli) e cura l'elenco delle categorie delle skill. Una modifica vale subito per tutti
+quelli che conoscono l'abilità; nulla si cancella.
+
+Tutto si indica per id: dio, sfere, categoria, skill da cui un ramo deriva. Solo dentro la meccanica (`mech`) si
+accettano ancora i nomi dei tipi di danno e degli status, come li scrive l'editor delle meccaniche: diventano
+riferimenti in un punto solo (`abilita.mech_da_nomi`) e così si salvano.
+Dare un'abilità del catalogo a un personaggio arriva con il passo 7b.
+"""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import abilita, dei, sfere
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..models import User
+
+router = APIRouter(prefix="/api/abilita", tags=["abilita"], dependencies=[Depends(require_master)])
+
+Tipo = Literal["incantesimo", "miracolo", "skill", "passiva", "attiva"]
+
+
+class AbilitaIn(BaseModel):
+    """`mech` = la meccanica come la scrive l'editor (app/mech.py); vuota = non ancora definita. `sfere` = id delle
+    sfere di un incantesimo; `dio_id`, `potenza_a`, `potenza_b` solo per un miracolo; `sfera_id` (la skill è la
+    conoscenza di quella sfera), `deriva_da_id` (è un ramo di quella skill) e `categoria_id` solo per una skill.
+    `x_ciclo` vuoto = 10."""
+    model_config = ConfigDict(extra="forbid")
+    tipo: Tipo
+    nome: str = Field(min_length=1, max_length=120)
+    descrizione: str | None = Field(None, max_length=4000)
+    mech: dict[str, Any] | None = None
+    dio_id: int | None = None
+    potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    sfere: list[int] | None = Field(None, max_length=20)
+    sfera_id: int | None = None
+    deriva_da_id: int | None = None
+    categoria_id: int | None = None
+    x_ciclo: int | None = Field(None, ge=1, le=99)
+    alias: list[str] | None = Field(None, max_length=20)
+
+
+class AbilitaModifica(BaseModel):
+    """Cambiano solo i campi presenti nella richiesta; un campo presente e vuoto (`null`) svuota quel valore.
+    Il tipo non si cambia."""
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=120)
+    descrizione: str | None = Field(None, max_length=4000)
+    mech: dict[str, Any] | None = None
+    dio_id: int | None = None
+    potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
+    sfere: list[int] | None = Field(None, max_length=20)
+    sfera_id: int | None = None
+    deriva_da_id: int | None = None
+    categoria_id: int | None = None
+    x_ciclo: int | None = Field(None, ge=1, le=99)
+    alias: list[str] | None = Field(None, max_length=20)
+
+
+class CategoriaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=120)
+    descrizione: str | None = Field(None, max_length=4000)
+    alias: list[str] | None = Field(None, max_length=20)
+
+
+class CategoriaModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=120)
+    descrizione: str | None = Field(None, max_length=4000)
+    alias: list[str] | None = Field(None, max_length=20)
+
+
+def _catalogo(db: Session, **extra) -> dict:
+    return {
+        **extra,
+        "abilita": abilita.definizioni(db),
+        "categorie": abilita.categorie(db),
+        "tipi": [{"key": t, "nome": abilita.NOMI_TIPI[t]} for t in abilita.TIPI],
+        "sfere": [{"id": s["id"], "codice": s["key"], "nome": s["it"], "archiviata": s["archiviata"]}
+                  for s in sfere.definizioni(db)],
+        "dei": [{"id": g["id"], "nome": g["name"], "dominio": g["domain"], "archiviata": g["archiviata"]}
+                for g in dei.definizioni(db)],
+        "x_predefinito": abilita.X_PREDEFINITO,
+    }
+
+
+def _campi(data: BaseModel) -> dict:
+    """Solo i campi presenti nella richiesta."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set}
+    if "nome" in campi and campi["nome"] is None:
+        raise HTTPException(422, "Il nome non può essere vuoto.")
+    return campi
+
+
+def _errore(ex: Exception) -> HTTPException:
+    testo = str(ex)
+    return HTTPException(404 if testo in ("Abilità non trovata.", "Categoria non trovata.") else 422, testo)
+
+
+@router.get("")
+def catalogo(db: Session = Depends(get_db)):
+    """Tutte le abilità del catalogo (archiviate comprese), le categorie delle skill e ciò che serve all'editor:
+    i tipi di abilità, le sfere e gli dei fra cui scegliere."""
+    return _catalogo(db)
+
+
+@router.post("", status_code=201)
+def crea(data: AbilitaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        a = abilita.crea(db, data.tipo, data.nome, creata_da=user.id,
+                         **{k: v for k, v in _campi(data).items() if k not in ("tipo", "nome") and v is not None})
+    except abilita.AbilitaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return _catalogo(db, id=a.voce_id)
+
+
+# Le categorie stanno prima di `/{abilita_id}`: un percorso fisso non deve essere letto come un id.
+
+@router.post("/categorie", status_code=201)
+def crea_categoria(data: CategoriaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        c = abilita.crea_categoria(db, data.nome, descrizione=data.descrizione, alias=data.alias or (), creata_da=user.id)
+    except abilita.AbilitaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return _catalogo(db, id=c.voce_id)
+
+
+@router.patch("/categorie/{categoria_id}")
+def modifica_categoria(categoria_id: int, data: CategoriaModifica, db: Session = Depends(get_db)):
+    try:
+        abilita.modifica_categoria(db, categoria_id, **_campi(data))
+    except abilita.AbilitaNonValida as ex:
+        raise _errore(ex) from None
+    db.commit()
+    return _catalogo(db, id=categoria_id)
+
+
+@router.post("/categorie/{categoria_id}/archivia")
+def archivia_categoria(categoria_id: int, db: Session = Depends(get_db)):
+    """Una categoria archiviata non si propone più; le skill che la usano la conservano."""
+    return _stato_categoria(db, categoria_id, True)
+
+
+@router.post("/categorie/{categoria_id}/ripristina")
+def ripristina_categoria(categoria_id: int, db: Session = Depends(get_db)):
+    return _stato_categoria(db, categoria_id, False)
+
+
+def _stato_categoria(db: Session, categoria_id: int, archiviata: bool) -> dict:
+    try:
+        abilita.archivia_categoria(db, categoria_id, archiviata)
+    except abilita.AbilitaNonValida as ex:
+        raise _errore(ex) from None
+    db.commit()
+    return _catalogo(db, id=categoria_id)
+
+
+@router.patch("/{abilita_id}")
+def modifica(abilita_id: int, data: AbilitaModifica, db: Session = Depends(get_db)):
+    """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1)."""
+    try:
+        abilita.modifica(db, abilita_id, **_campi(data))
+    except abilita.AbilitaNonValida as ex:
+        raise _errore(ex) from None
+    db.commit()
+    return _catalogo(db, id=abilita_id)
+
+
+@router.post("/{abilita_id}/archivia")
+def archivia(abilita_id: int, db: Session = Depends(get_db)):
+    """Un'abilità archiviata non si propone più; chi la conosce la conserva. Nulla si cancella."""
+    return _stato(db, abilita_id, True)
+
+
+@router.post("/{abilita_id}/ripristina")
+def ripristina(abilita_id: int, db: Session = Depends(get_db)):
+    return _stato(db, abilita_id, False)
+
+
+def _stato(db: Session, abilita_id: int, archiviata: bool) -> dict:
+    try:
+        abilita.archivia(db, abilita_id, archiviata)
+    except abilita.AbilitaNonValida as ex:
+        raise _errore(ex) from None
+    db.commit()
+    return _catalogo(db, id=abilita_id)

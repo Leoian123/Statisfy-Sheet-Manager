@@ -83,6 +83,8 @@ export interface EncounterClosed {
 export interface ForgeEntry {
   id: number; kind: ForgeKind; name: string; summary: string; data: Draft;
   assigned_to: number | null; assigned_name: string | null; npc_id: number | null;
+  /** Skill, incantesimi e miracoli: la definizione nel catalogo delle abilità (Mondo → Abilità). */
+  abilita_id?: number | null;
   closed: EncounterClosed | null; session: number; created_at: string;
 }
 export interface DropRow { from: number; to: number; what: string; rarity: string }

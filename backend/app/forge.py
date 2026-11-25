@@ -7,7 +7,7 @@ Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e qu
   apply(e, pg)    -> modifica il PG assegnato (dict con stats/skills/active_skills/titles) e ritorna i messaggi
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
   {"chars": [{id, name, level, classe, exp_pct, stats, skills, active_skills, titles, reputation, ri, derived}],
-   "library": {kind: [voce, ...]}}
+   "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]}}
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 from . import mech as MECH
 from . import rules as R
+from .catalogo import norm
 from .png import genera as PNG
 
 KIND_LABEL = {"skills": "Skill", "classes": "Classi", "races": "Razze", "titles": "Titoli", "npcs": "PNG",
@@ -184,6 +185,19 @@ def name_taken(ctx: dict, kind: str, name: str, extra: list[str] | None = None) 
     return any(txt(x.get("name")).lower() == n for x in lib(ctx, kind)) or any(txt(x).lower() == n for x in (extra or []))
 
 
+CATALOGO_TIPO = {"skills": "skill", "spells": "incantesimo", "miracles": "miracolo"}  # ciò che la Forgia scrive nel catalogo delle abilità
+
+
+def in_catalogo(ctx: dict, kind: str, name: Any) -> str:
+    """Messaggio se nel catalogo delle abilità c'è già una voce di quel tipo con quel nome o alias (D34: il nome è
+    unico dentro lo stesso tipo); "" se è libero. ctx["nomi_catalogo"] = app/abilita.nomi_presi."""
+    n = norm(name)
+    if n and n in ((ctx.get("nomi_catalogo") or {}).get(CATALOGO_TIPO.get(kind, "")) or ()):
+        return (f"«{txt(name)}» esiste già nel catalogo delle abilità: scegli un altro nome, oppure modifica quella "
+                "che c'è da Mondo → Abilità.")
+    return ""
+
+
 def char_by_id(ctx: dict, cid: Any) -> dict | None:
     i = as_int(cid, 1, 10 ** 9)
     return next((c for c in ctx.get("chars") or [] if c["id"] == i), None) if i else None
@@ -204,7 +218,8 @@ def skill_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     att = d.get("mode") == "attiva"
     s0 = ("dai un nome alla skill (almeno 2 caratteri)." if len(name) < 2
-          else f"«{name}» esiste già nella libreria." if name_taken(ctx, "skills", name) else "")
+          else f"«{name}» esiste già nella libreria." if name_taken(ctx, "skills", name)
+          else in_catalogo(ctx, "skills", name))
     if d.get("type") not in R.SKILL_TYPES:
         s0 = s0 or "scegli il tipo della skill."
     s1 = ""
@@ -759,6 +774,7 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     s0 = ("Dai un nome all'incantesimo (almeno 2 caratteri)." if len(name) < 2
           else "Nome troppo lungo: massimo 40 caratteri." if len(name) > 40
+          else in_catalogo(ctx, "spells", name) if in_catalogo(ctx, "spells", name)
           else "Descrivi l'effetto dichiarato dal giocatore." if not filled(d.get("effect"), 5)
           else "Scegli l'origine." if d.get("origin") not in [o["key"] for o in R.SPELL_ORIGINS] else "")
     sph = _spheres(d)
@@ -889,6 +905,7 @@ def miracle_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     s1 = ("Dai un nome al miracolo (almeno 2 caratteri)." if len(name) < 2
           else "Nome troppo lungo: massimo 40 caratteri." if len(name) > 40
+          else in_catalogo(ctx, "miracles", name) if in_catalogo(ctx, "miracles", name)
           else "Scegli la natura del miracolo." if d.get("nature") not in [n["key"] for n in R.MIRACLE_NATURES]
           else "" if filled(d.get("effect"), 5) else "Descrivi l'effetto del miracolo.")
     V = _miracle_vals(d, ctx)

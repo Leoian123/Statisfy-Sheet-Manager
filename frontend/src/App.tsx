@@ -17,6 +17,7 @@ import { PlanciaGiocatore } from "./pages/PlanciaGiocatore";
 import { Scontro } from "./pages/Scontro";
 import { Simulatore } from "./pages/Simulatore";
 import { Png } from "./pages/Png";
+import { Abilita } from "./pages/Abilita";
 import { Diario } from "./pages/Diario";
 import { Legami } from "./pages/Legami";
 import { Richieste } from "./pages/Richieste";
@@ -67,6 +68,7 @@ function Gate() {
           <Route path="/master/forgia" element={<MasterOnly><Forgia /></MasterOnly>} />
           <Route path="/master/simulatore" element={<MasterOnly><Simulatore /></MasterOnly>} />
           <Route path="/master/png" element={<MasterOnly><Png /></MasterOnly>} />
+          <Route path="/master/abilita" element={<MasterOnly><Abilita /></MasterOnly>} />
           <Route path="/master/plancia" element={<MasterOnly><Plancia /></MasterOnly>} />
           <Route path="/master/amministrazione" element={<MasterOnly><Amministrazione /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />

@@ -13,12 +13,12 @@ from datetime import datetime, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .models import _STATI_VOCE, _TIPI_VOCE, Voce, VoceAlias, VoceFlag
+from .models import _STATI_VOCE, _TIPI_ABILITA, _TIPI_VOCE, Voce, VoceAlias, VoceFlag
 
 # Vocabolari chiusi del motore (SCHEMA.md §11): definiti accanto ai vincoli del DB, in models.py.
 # Aggiungerne un valore è un cambio di schema (nuova revisione).
 TIPI = _TIPI_VOCE
-SOTTOTIPI = {"abilita": ("incantesimo", "miracolo", "skill", "passiva", "attiva")}
+SOTTOTIPI = {"abilita": _TIPI_ABILITA}
 STATI = _STATI_VOCE
 
 # Flag: ognuno corrisponde a un comportamento scritto nel motore; si aggiungono qui insieme al codice che li usa.
@@ -226,6 +226,59 @@ def rinomina(db: Session, voce: Voce, nome: str) -> Voce:
 def archivia(db: Session, voce: Voce) -> Voce:
     """Le voci non si cancellano: archiviata, sparisce dalle ricerche ma chi la possiede la conserva."""
     voce.stato = "archiviata"
+    voce.updated_at = _ora()
+    db.flush()
+    return voce
+
+
+def riattiva(db: Session, voce: Voce, stato: str = "definita") -> Voce:
+    """Riporta nel catalogo una voce archiviata: torna a proporsi nelle ricerche. `stato` = quello che riprende."""
+    if stato not in STATI or stato == "archiviata":
+        raise VoceNonValida(f"Stato sconosciuto: {stato}.")
+    voce.stato = stato
+    voce.updated_at = _ora()
+    db.flush()
+    return voce
+
+
+def descrivi(db: Session, voce: Voce, descrizione: str | None) -> Voce:
+    """Cambia la descrizione di una voce; vuota = non ancora definita."""
+    voce.descrizione = str(descrizione or "").strip() or None
+    voce.updated_at = _ora()
+    db.flush()
+    return voce
+
+
+def alias_di(db: Session, voce_ids) -> dict[int, list[str]]:
+    """Gli alias di più voci in una sola lettura: {id della voce: [testo, …]}. Chi non ne ha non compare."""
+    ids = sorted({i for i in voce_ids if i is not None})
+    out: dict[int, list[str]] = {}
+    if ids:
+        for vid, testo in db.execute(select(VoceAlias.voce_id, VoceAlias.testo).where(VoceAlias.voce_id.in_(ids))
+                                     .order_by(VoceAlias.id)):
+            out.setdefault(vid, []).append(testo)
+    return out
+
+
+def imposta_alias(db: Session, voce: Voce, alias) -> None:
+    """Gli alias di una voce diventano esattamente quelli indicati (maiuscole, accenti e spazi doppi non contano; il
+    nome stesso della voce non è un alias). Rifiutato se uno indica già un'altra voce dello stesso tipo."""
+    if isinstance(alias, str) or not all(isinstance(a, str) for a in alias):
+        raise VoceNonValida("Alias: un elenco di testi.")
+    voluti = {norm(a): a for a in alias if norm(a) and norm(a) != voce.nome_norm}
+    for riga in list(db.scalars(select(VoceAlias).where(VoceAlias.voce_id == voce.id))):
+        if riga.testo_norm in voluti:
+            voluti.pop(riga.testo_norm)
+        else:
+            db.delete(riga)
+    db.flush()
+    for testo in voluti.values():
+        aggiungi_alias(db, voce, testo)
+
+
+def imposta_x(db: Session, voce: Voce, x_ciclo: int | None) -> Voce:
+    """Il grado X della voce (D8); vuoto = il valore predefinito, 10 (D11)."""
+    voce.x_ciclo = x_ciclo
     voce.updated_at = _ora()
     db.flush()
     return voce

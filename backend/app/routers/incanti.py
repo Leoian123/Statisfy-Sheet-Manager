@@ -70,7 +70,9 @@ def _own_chars(db: Session, user: User) -> list[Character]:
 
 
 def _ctx(db: Session, chars: list[Character]) -> dict:
-    """Come il contesto della Forgia, ma con i soli PG indicati (il giocatore non vede le schede degli altri)."""
+    """Come il contesto della Forgia, ma con i soli PG indicati (il giocatore non vede le schede degli altri) e senza
+    i nomi del catalogo delle abilità: chiedere un incantesimo che esiste già non è un errore (D1: la definizione è
+    una sola, e l'approvazione usa quella)."""
     lib: dict[str, list] = {k: [] for k in forge.KINDS}
     for e in forge_router._entries(db):
         if e.kind in ("spells", "miracles"):
@@ -241,7 +243,8 @@ def approve(ticket_id: int, data: ApproveIn, user: User = Depends(current_user),
     name = forge.txt(d.get("name"))
     if _has_skill(c, name):
         raise HTTPException(409, f"{c.name} ha già «{name}» tra le skill attive.")
-    res = forge_router.create_entry(forge_router.DraftIn(kind=kind, draft=d), db)  # salva e assegna (commit)
+    # salva e assegna (commit); se nel catalogo delle abilità c'è già una definizione con quel nome, la richiesta usa quella
+    res = forge_router.salva_voce(db, forge_router.DraftIn(kind=kind, draft=d), user, riusa=True)
     entry = res["entry"]
     db.refresh(t)
     learned = entry.get("assigned_to") == c.id

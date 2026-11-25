@@ -11,10 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno
-from ..auth import require_master
+from .. import abilita, dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno
+from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Campaign, Character, ForgeEntry, Npc
+from ..models import Campaign, Character, ForgeEntry, Npc, User
 from ..png import archivio
 from ..serialize import maxes_of, npc_out, quests_out, resources_of, rules_input
 from . import tempo as rotte_tempo
@@ -103,18 +103,19 @@ def magia_ctx(db: Session) -> dict:
     return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": status.tipi_danno(db)}
 
 
-def _ctx(db: Session) -> dict:
+def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
     lib: dict[str, list] = {k: [] for k in forge.KINDS}
     for e in _entries(db):
         lib.setdefault(e.kind, []).append(e.data or {})
     return {"chars": [_char_ctx(c) for c in _chars(db)], "library": lib, "npc_names": sorted(archivio.nomi_usati(db)),
-            "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db), **magia_ctx(db)}
+            "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
+            "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, **magia_ctx(db)}
 
 
 def entry_out(e: ForgeEntry, names: dict[int, str] | None = None) -> dict:
     return {"id": e.id, "kind": e.kind, "name": e.name, "summary": e.summary, "data": e.data or {},
             "assigned_to": e.assigned_to, "assigned_name": (names or {}).get(e.assigned_to) if e.assigned_to else None,
-            "npc_id": e.npc_id, "closed": e.closed, "session": e.session, "created_at": e.created_at}
+            "npc_id": e.npc_id, "abilita_id": (e.data or {}).get("abilita_id"), "closed": e.closed, "session": e.session, "created_at": e.created_at}
 
 
 def _names(db: Session) -> dict[int, str]:
@@ -178,15 +179,36 @@ def preview(data: DraftIn, db: Session = Depends(get_db)):
 
 
 @router.post("/entries", status_code=201)
-def create_entry(data: DraftIn, db: Session = Depends(get_db)):
-    """Salva la bozza nella libreria; se il wizard assegna a un PG (skill, titolo, incantesimo, miracolo) lo modifica."""
-    ctx = _ctx(db)
+def create_entry(data: DraftIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Salva la bozza nella libreria; se il wizard assegna a un PG (skill, titolo, incantesimo, miracolo) lo modifica.
+    Una skill, un incantesimo o un miracolo diventano anche una **definizione del catalogo delle abilità** (passo 7a,
+    app/abilita.py): la voce della libreria ne porta l'id in `abilita_id`. Un nome già nel catalogo per quel tipo
+    ferma il wizard al passo del nome (D34). L'assegnazione al PG resta quella di prima (una copia sulla scheda)
+    finché le abilità del personaggio non passano al catalogo (passo 7b)."""
+    return salva_voce(db, data, user)
+
+
+def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -> dict:
+    """Il salvataggio di `POST /api/forge/entries`. `riusa` (richieste di incantesimo approvate): se nel catalogo
+    delle abilità c'è già una definizione di quel tipo con quel nome non è un errore, e la voce indica quella."""
+    ctx = _ctx(db, nomi_catalogo=not riusa)
     entry, err = forge.build(data.kind, data.draft, ctx)
     if entry is None:
         raise HTTPException(422, err)
     session = _session(db)
     messages = [f"{forge.KIND_ONE[data.kind]}: «{entry['name']}» {'aggiunta' if data.kind in forge.KIND_FEMININE else 'aggiunto'} alla libreria."]
     e = ForgeEntry(kind=data.kind, name=entry["name"][:100], summary=entry.get("summary", ""), session=session, created_at=_now())
+    if data.kind in abilita.TIPO_FORGIA:
+        gia = abilita.per_nome(db, abilita.TIPO_FORGIA[data.kind], entry["name"]) if riusa else None
+        if gia is not None:
+            entry["abilita_id"] = gia.voce_id
+            messages.append(f"«{gia.voce.nome}» era già nel catalogo delle abilità: la definizione resta quella.")
+        else:
+            try:
+                entry["abilita_id"] = abilita.da_forgia(db, data.kind, entry, creata_da=user.id).voce_id
+            except abilita.AbilitaNonValida as ex:
+                raise HTTPException(422, f"Catalogo delle abilità: {ex}") from None
+            messages.append(f"«{entry['name']}» è nel catalogo delle abilità (Mondo → Abilità).")
     apply = forge.apply_fn(data.kind)
     target = entry.get("assignedTo")
     if apply and target:
@@ -216,7 +238,8 @@ def create_entry(data: DraftIn, db: Session = Depends(get_db)):
 
 @router.delete("/entries/{entry_id}", status_code=204)
 def delete_entry(entry_id: int, db: Session = Depends(get_db)):
-    """Toglie la voce dalla libreria. Non annulla le assegnazioni già fatte ai PG né cancella il PNG creato."""
+    """Toglie la voce dalla libreria. Non annulla le assegnazioni già fatte ai PG né cancella il PNG creato, e non
+    tocca il catalogo delle abilità: la definizione resta (si archivia dal suo editor)."""
     e = db.get(ForgeEntry, entry_id)
     if e is None:
         raise HTTPException(404, "Voce della libreria non trovata.")

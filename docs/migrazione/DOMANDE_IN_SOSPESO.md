@@ -2,7 +2,7 @@
 
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
-> **Aperte: nessuna.** L'ultima, del passo 6c-3, ha risposta in D58.
+> L'ultima del passo 6c-3 ha risposta in D58. **Aperte: una**, del passo 7a (in fondo).
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -266,3 +266,18 @@ Nasce da D57. È scritto cosa fa il programma adesso.
 - Finché i modificatori non ci sono (passo 8) il bonus non cambia i numeri: la scelta conta da allora.
 - Finché non rispondi resta com'è.
 - **Risposta: D58.** Si rinnova, non si somma: è già il comportamento del programma.
+
+## Passo 7a — Il catalogo delle abilità
+
+Riassunto del passo in [PASSO7A.md](PASSO7A.md).
+
+### 1. Quale dio concede «Cura»?
+
+- **Adesso:** il miracolo «Cura» non è nel catalogo. D16 lo indica come unico miracolo di partenza (50 senza Fede, più
+  0,1 per punto di Fede), ma un miracolo ha sempre il dio che lo concede, e D16 non dice quale.
+- **Perché lo chiedo:** dal dio dipendono il dominio del miracolo (Luce o Ombra), e quindi il suo tipo di danno, e
+  il favore che conterà quando lo si invoca.
+- **Le alternative:** uno degli otto dei del catalogo (Luxor, Solaria, Verdania, Ferrum, Umbranis, Morteus,
+  Tempestus, Venenum); oppure nessun miracolo di partenza, e li crei tu dall'editor o dalla Forgia.
+- Finché non rispondi resta così: il catalogo parte senza miracoli. Crearlo a mano da Mondo → Abilità richiede il
+  nome, il dio e i due numeri.

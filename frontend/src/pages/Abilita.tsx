@@ -1,0 +1,304 @@
+/* Catalogo delle abilità (Mondo → Abilità, solo Master). Ogni abilità è la definizione di base, una sola per tutti:
+   incantesimi, miracoli, skill, passive e attive dei titoli. Qui il Master le elenca, le crea, le modifica e le
+   archivia, e cura l'elenco delle categorie delle skill. Una modifica vale subito per chiunque conosca l'abilità.
+   Righe compatte, dettaglio passando sopra; gli elenchi scorrono dentro il loro pannello. */
+import { useEffect, useMemo, useState } from "react";
+import { errorText } from "../api/client";
+import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
+import { MechField } from "../components/mech/MechField";
+import { InlineError, Loading } from "../components/Status";
+import { useToast } from "../components/Toast";
+import { Win } from "../components/Win";
+import {
+  FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, anteprimaPotenza, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi,
+  moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, type Modulo,
+} from "../lib/abilita";
+import { useBusy } from "../lib/useCharacter";
+import "../styles/abilita.css";
+
+type Fai = (fn: () => Promise<Catalogo>) => Promise<Catalogo | undefined>;
+
+export function Abilita() {
+  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
+  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const { busy, error, setError, run } = useBusy();
+
+  useEffect(() => {
+    let vivo = true;
+    abilitaApi.catalogo().then((r) => { if (vivo) setCat(r); }).catch((e) => { if (vivo) setErrore(errorText(e)); });
+    return () => { vivo = false; };
+  }, []);
+
+  const fai: Fai = async (fn) => {
+    const r = await run(fn);
+    if (r) setCat(r);
+    return r;
+  };
+
+  const visibili = useMemo(() => (cat ? filtra(cat.abilita, filtro) : []), [cat, filtro]);
+  if (errore) return <Win title="Catalogo delle abilità"><InlineError message={errore} /></Win>;
+  if (!cat) return <Win title="Catalogo delle abilità"><Loading text="Caricamento…" /></Win>;
+
+  const n = conteggi(cat.abilita);
+  const aperta = typeof scelta === "number" ? cat.abilita.find((a) => a.id === scelta) ?? null : null;
+  const set = (p: Partial<Filtro>) => setFiltro((f) => ({ ...f, ...p }));
+
+  return (
+    <div className="ab-pagina">
+      <Win title="Catalogo delle abilità" className="ab-elenco"
+           right={<button className="btn primary" type="button" onClick={() => { setError(null); setScelta("nuova"); }}>Nuova abilità</button>}>
+        <div className="ab-filtri">
+          <input className="input" type="search" value={filtro.testo} placeholder="Cerca per nome, alias o descrizione"
+                 aria-label="Cerca un'abilità" onChange={(e) => set({ testo: e.target.value })} />
+          <select className="input" value={filtro.tipo} aria-label="Tipo di abilità"
+                  onChange={(e) => set({ tipo: e.target.value as TipoAbilita | "" })}>
+            <option value="">Tutti i tipi</option>
+            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{TIPO_BREVE[t.key]} ({n[t.key]})</option>)}
+          </select>
+          <select className="input" value={String(filtro.categoria)} aria-label="Categoria delle skill"
+                  onChange={(e) => set({ categoria: e.target.value === "" || e.target.value === "senza" ? e.target.value : Number(e.target.value) })}>
+            <option value="">Tutte le categorie</option>
+            {cat.categorie.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.archiviata ? " (archiviata)" : ""}</option>)}
+            <option value="senza">Skill senza categoria</option>
+          </select>
+          <label className="ab-check small" title="Le abilità archiviate non si propongono più; chi le conosce le conserva">
+            <input type="checkbox" checked={filtro.archiviate} onChange={(e) => set({ archiviate: e.target.checked })} /> archiviate
+          </label>
+        </div>
+        {visibili.length === 0
+          ? <p className="small muted">{cat.abilita.length ? "Nessuna abilità corrisponde al filtro." : "Il catalogo è vuoto: crea la prima abilità, qui o dalla Forgia."}</p>
+          : (
+            <ul className="ab-righe scroll-y" style={{ "--scroll-max": "min(64vh, 620px)" } as React.CSSProperties}>
+              {visibili.map((a) => (
+                <li key={a.id}>
+                  <button type="button" className={`ab-riga${a.id === scelta ? " attiva" : ""}${a.archiviata ? " archiviata" : ""}`}
+                          title={dettaglio(a, cat.x_predefinito)} aria-pressed={a.id === scelta}
+                          onClick={() => { setError(null); setScelta(a.id); }}>
+                    <span className="ab-nome">{a.nome}</span>
+                    <span className="ab-sotto small muted">{sotto(a)}</span>
+                    {!a.mech && (a.tipo === "incantesimo" || a.tipo === "miracolo") && (
+                      <span className="chip warn ab-chip" title="La meccanica non è ancora definita">senza meccanica</span>
+                    )}
+                    <span className={`chip ${TIPO_CHIP[a.tipo]} ab-chip`}>{TIPO_BREVE[a.tipo]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        <p className="hint">{visibili.length} su {cat.abilita.filter((a) => filtro.archiviate || !a.archiviata).length} · passa sopra a una riga per il dettaglio, clicca per modificarla.</p>
+      </Win>
+
+      <div className="ab-lato">
+        {scelta === "nuova" || aperta
+          ? <Scheda key={aperta ? `a${aperta.id}-${aperta.archiviata}` : "nuova"} cat={cat} abilita={aperta} busy={busy} errore={error} fai={fai}
+                    chiudi={() => setScelta(null)} creata={(id) => setScelta(id)} />
+          : (
+            <Win title="Scheda dell'abilità">
+              <p className="small muted">Scegli un'abilità dall'elenco, oppure creane una nuova. Skill, incantesimi e miracoli creati nella Forgia arrivano qui da soli.</p>
+              <p className="hint">Dare un'abilità del catalogo a un personaggio arriverà con il prossimo passo: per ora si assegna dalla Forgia, come prima.</p>
+            </Win>
+          )}
+        <Categorie cat={cat} busy={busy} fai={fai} errore={scelta == null ? error : null} />
+      </div>
+    </div>
+  );
+}
+
+function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
+  cat: Catalogo; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
+}) {
+  const toast = useToast();
+  const [m, setM] = useState<Modulo>(() => (abilita ? moduloDi(abilita) : moduloVuoto()));
+  const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
+  const guasto = problema(m);
+  const madri = possibiliMadri(cat, abilita?.id ?? null);
+  const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
+  const potenza = anteprimaPotenza(numero(m.potenza_a), numero(m.potenza_b));
+
+  async function salva(e: React.FormEvent) {
+    e.preventDefault();
+    if (guasto) return;
+    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, corpo(m)) : abilitaApi.crea({ ...corpo(m), tipo: m.tipo, nome: m.nome.trim() })));
+    if (!r) return;
+    toast("ABILITÀ", [abilita ? `«${m.nome.trim()}» aggiornata: vale subito per chi la conosce.` : `«${m.nome.trim()}» è nel catalogo.`], { gold: !abilita });
+    if (!abilita && r.id != null) creata(r.id);
+  }
+
+  return (
+    <Win title={abilita ? `Scheda · ${abilita.nome}` : "Nuova abilità"}
+         right={<button className="btn ghost icon" type="button" aria-label="Chiudi la scheda" title="Chiudi" onClick={chiudi}>✕</button>}>
+      <form className="ab-form" onSubmit={salva}>
+        <label className="field ab-largo">
+          <span className="label">Nome</span>
+          <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
+        </label>
+        <label className="field" title={abilita ? "Il tipo di un'abilità non cambia" : "Passiva e attiva sono le abilità concesse dai titoli"}>
+          <span className="label">Tipo</span>
+          <select className="input" value={m.tipo} disabled={!!abilita} onChange={(e) => set({ tipo: e.target.value as TipoAbilita })}>
+            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{t.nome}</option>)}
+          </select>
+        </label>
+        <label className="field" title={`Il grado che chiude un ciclo. Vuoto = ${cat.x_predefinito}`}>
+          <span className="label">Grado X</span>
+          <input className="input num" inputMode="numeric" value={m.x_ciclo} placeholder={String(cat.x_predefinito)}
+                 onChange={(e) => set({ x_ciclo: e.target.value })} />
+        </label>
+        <label className="field ab-largo">
+          <span className="label">Descrizione</span>
+          <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+        </label>
+
+        {m.tipo === "incantesimo" && (
+          <fieldset className="ab-largo ab-gruppo">
+            <legend className="label" title="Da qui vengono le etichette e i tipi di danno dell'incantesimo">Sfere</legend>
+            <div className="ab-chips">
+              {sfereLibere.map((s) => (
+                <label key={s.id} className={`chip ab-scelta${m.sfere.includes(s.id) ? " violet" : " muted"}`} title={s.nome}>
+                  <input type="checkbox" checked={m.sfere.includes(s.id)}
+                         onChange={(e) => set({ sfere: e.target.checked ? [...m.sfere, s.id] : m.sfere.filter((x) => x !== s.id) })} />
+                  {s.codice}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {m.tipo === "miracolo" && (
+          <>
+            <label className="field ab-largo">
+              <span className="label">Dio che lo concede</span>
+              <select className="input" value={m.dio_id ?? ""} onChange={(e) => set({ dio_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">— scegli —</option>
+                {cat.dei.filter((g) => !g.archiviata || g.id === m.dio_id).map((g) => (
+                  <option key={g.id} value={g.id}>{g.nome}{g.dominio ? ` · ${g.dominio}` : ""}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field" title="Ciò che il miracolo fa senza Fede">
+              <span className="label">Potenza senza Fede (a)</span>
+              <input className="input num" inputMode="decimal" value={m.potenza_a} onChange={(e) => set({ potenza_a: e.target.value })} />
+            </label>
+            <label className="field" title="Quanto aggiunge ogni punto di Fede">
+              <span className="label">Per punto di Fede (b)</span>
+              <input className="input num" inputMode="decimal" value={m.potenza_b} onChange={(e) => set({ potenza_b: e.target.value })} />
+            </label>
+            <p className="hint ab-largo">{potenza ? `Potenza = a + b × Fede. ${potenza}` : "Potenza = a + b × Fede. Lasciali vuoti finché non li hai decisi."}</p>
+          </>
+        )}
+
+        {m.tipo === "skill" && (
+          <>
+            <label className="field">
+              <span className="label">Categoria</span>
+              <select className="input" value={m.categoria_id ?? ""} onChange={(e) => set({ categoria_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">— nessuna —</option>
+                {cat.categorie.filter((c) => !c.archiviata || c.id === m.categoria_id).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </label>
+            <label className="field" title="Solo per la skill che è la conoscenza di una sfera: ce n'è una per sfera">
+              <span className="label">È la conoscenza della sfera</span>
+              <select className="input" value={m.sfera_id ?? ""} onChange={(e) => set({ sfera_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">— no —</option>
+                {sfereLibere.map((s) => <option key={s.id} value={s.id}>{s.codice} · {s.nome}</option>)}
+              </select>
+            </label>
+            <label className="field ab-largo" title="«Spada: Iaido» è un ramo di «Spada». Un ramo eredita la sfera della skill da cui deriva">
+              <span className="label">È un ramo di</span>
+              <select className="input" value={m.deriva_da_id ?? ""} disabled={m.sfera_id != null}
+                      onChange={(e) => set({ deriva_da_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">— nessuna: è una skill di base —</option>
+                {madri.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+
+        <label className="field ab-largo" title="Altri nomi con cui la si trova cercando, separati da una virgola">
+          <span className="label">Altri nomi</span>
+          <input className="input" value={m.alias} placeholder="separati da una virgola" onChange={(e) => set({ alias: e.target.value })} />
+        </label>
+        <div className="field ab-largo">
+          <span className="label">Meccanica</span>
+          <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome}
+                     kindHint={m.tipo === "attiva" ? "skill" : m.tipo} />
+        </div>
+
+        {abilita && abilita.tipi_danno.length > 0 && (
+          <p className="hint ab-largo">Tipi di danno che le vengono {abilita.tipo === "miracolo" ? "dal dominio del dio" : "dalle sfere"}: {abilita.tipi_danno.join(", ")}.</p>
+        )}
+        <div className="row ab-largo ab-azioni">
+          {abilita && (
+            <button className={`btn ${abilita.archiviata ? "" : "danger"}`} type="button" disabled={busy}
+                    title={abilita.archiviata ? "Torna a proporsi nel catalogo" : "Non si propone più; chi la conosce la conserva. Nulla si cancella"}
+                    onClick={() => fai(() => abilitaApi.archivia(abilita.id, !abilita.archiviata))}>
+              {abilita.archiviata ? "Riporta nel catalogo" : "Archivia"}
+            </button>
+          )}
+          <span className="spacer" />
+          <span className="hint bad" role="alert">{guasto}</span>
+          <button className="btn primary" type="submit" disabled={busy || !!guasto}>{abilita ? "Salva" : "Crea"}</button>
+        </div>
+        <InlineError message={errore} />
+      </form>
+    </Win>
+  );
+}
+
+function Categorie({ cat, busy, fai, errore }: { cat: Catalogo; busy: boolean; fai: Fai; errore: string | null }) {
+  const [nome, setNome] = useState("");
+  async function aggiungi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nome.trim()) return;
+    if (await fai(() => abilitaApi.creaCategoria({ nome: nome.trim() }))) setNome("");
+  }
+  return (
+    <Win title="Categorie delle skill" right={<span className="small muted">{cat.categorie.filter((c) => !c.archiviata).length} in uso</span>}>
+      <p className="hint">Servono a raggruppare e a filtrare: non cambiano le regole. Gli altri nomi fanno trovare la categoria anche scritta in un altro modo.</p>
+      <ul className="ab-cat scroll-y" style={{ "--scroll-max": "min(40vh, 320px)" } as React.CSSProperties}>
+        {cat.categorie.map((c) => <CategoriaRiga key={c.id} c={c} busy={busy} fai={fai} />)}
+      </ul>
+      <form className="ab-nuova" onSubmit={aggiungi}>
+        <input className="input" value={nome} maxLength={120} placeholder="Categoria nuova" aria-label="Nome della categoria nuova"
+               onChange={(e) => setNome(e.target.value)} />
+        <button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Aggiungi</button>
+      </form>
+      <InlineError message={errore} />
+    </Win>
+  );
+}
+
+function CategoriaRiga({ c, busy, fai }: { c: CategoriaSkill; busy: boolean; fai: Fai }) {
+  const [nome, setNome] = useState(c.nome);
+  const [alias, setAlias] = useState(c.alias.join(", "));
+  useEffect(() => { setNome(c.nome); setAlias(c.alias.join(", ")); }, [c.nome, c.alias.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function rinomina() {
+    const v = nome.trim();
+    if (!v || v === c.nome) { setNome(c.nome); return; }
+    fai(() => abilitaApi.modificaCategoria(c.id, { nome: v })).then((r) => { if (!r) setNome(c.nome); });
+  }
+  function salvaAlias() {
+    const nuovi = elencoAlias(alias);
+    if (nuovi.join("|") === c.alias.join("|")) { setAlias(c.alias.join(", ")); return; }
+    fai(() => abilitaApi.modificaCategoria(c.id, { alias: nuovi })).then((r) => { if (!r) setAlias(c.alias.join(", ")); });
+  }
+  const invio = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } };
+
+  return (
+    <li className={`ab-cat-r${c.archiviata ? " archiviata" : ""}`} title={c.descrizione || undefined}>
+      <input className="input ab-cat-nome" value={nome} maxLength={120} aria-label={`Nome della categoria ${c.nome}`} disabled={busy}
+             title="Clicca per rinominare: il nome cambia per tutte le skill" onChange={(e) => setNome(e.target.value)} onBlur={rinomina} onKeyDown={invio} />
+      <input className="input ab-cat-alias small" value={alias} placeholder="altri nomi" aria-label={`Altri nomi di ${c.nome}`} disabled={busy}
+             title="Altri nomi, separati da una virgola" onChange={(e) => setAlias(e.target.value)} onBlur={salvaAlias} onKeyDown={invio} />
+      <span className="chip muted ab-chip" title={`${c.skill} skill del catalogo in questa categoria`}>{c.skill}</span>
+      <button className="btn ghost icon" type="button" disabled={busy} aria-pressed={c.archiviata}
+              aria-label={c.archiviata ? `Riporta ${c.nome} fra le categorie` : `Archivia ${c.nome}`}
+              title={c.archiviata ? "Archiviata: clicca per rimetterla fra le scelte" : "Archivia: non si propone più, le skill che la usano la conservano"}
+              onClick={() => fai(() => abilitaApi.archiviaCategoria(c.id, !c.archiviata))}>
+        {c.archiviata ? "◌" : "◉"}
+      </button>
+    </li>
+  );
+}

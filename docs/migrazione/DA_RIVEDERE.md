@@ -375,3 +375,52 @@ SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
     - l'editor delle meccaniche non riceve più `stack_max: 1` per «Debolezza post-mortem».
 15. **La schermata del riposo** è una riga sola sulla plancia del Master: quanto, unità, «Riposa». Le regole del
     riposo si leggono passando sopra al pulsante. Non sceglie i PG: riposa tutto il gruppo, come prima.
+
+## Passo 7a — Il catalogo delle abilità
+
+Riassunto in [PASSO7A.md](PASSO7A.md); scelte di costruzione 194–212 in DECISIONI; ciò che cambia al tavolo in
+SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7a».
+
+1. **Questo passo è stato scritto in una copia di lavoro separata**, non nella cartella da cui avvii il programma: la
+   revisione `0013` non è ancora sul disco del programma che usi e il database reale non è stato toccato (è alla
+   0011, com'era). Quando il ramo viene unito, al primo avvio il server porta il database alla `0013`, con la solita
+   copia datata.
+2. **Revisione `0013`.** Crea `abilita`, `incantesimo_sfera` e `categoria_skill`, aggiunge a `voce` il tipo
+   `categoria_skill` e un vincolo, scrive dieci categorie e dieci conoscenze di sfera. Nessun valore dei personaggi
+   cambia. Tornando indietro: vedi la scelta 212.
+3. **Due campi e una tabella in più rispetto allo schema** (scelte 195 e 196), già riportati in SCHEMA §3.4: dimmi se
+   li approvi.
+   - Il tipo dell'abilità ripetuto accanto all'abilità. Lo schema chiedeva un controllo del database «il dio è
+     obbligatorio per i miracoli e vietato agli altri», ma il tipo sta in un'altra tabella e un controllo non può
+     guardarla. Ripetere il tipo, con il database che garantisce che sia uguale a quello della voce, rende possibile
+     quel controllo e altri tre. L'alternativa era farli verificare solo al programma.
+   - La categoria della skill e la tabella delle categorie (D60).
+4. **L'elenco di partenza delle categorie** (scelta 197) è una proposta: dieci voci da 29 categorie libere. Guardalo
+   in Mondo → Abilità. In particolare «Primaria» (8 skill di Corax, quasi tutte di combattimento) e «Arcana» (3 di
+   Eric) non le ho accorpate a nulla perché non erano doppioni evidenti.
+5. **Le conoscenze delle sfere si chiamano come la sfera** («Vis», «Aqua»), non come le scrivevano le schede
+   («Acqua»). «Gravità» è un altro nome di Spatium (D36). Si rinominano dall'editor; gli altri nomi delle altre sfere
+   («Acqua» per Aqua) non li ho aggiunti: sono dati delle schede di oggi, che non si convertono (D59).
+6. **«Assegna a un PG» scrive ancora la copia sulla scheda** (scelta 207). Le abilità date ai PG fra questo passo e
+   il 7c sono quindi abilità «di oggi»: dal 7c non si useranno più, e andranno assegnate di nuovo dal catalogo. Se
+   preferisci che la Forgia smetta subito di assegnare, è un cambio piccolo.
+7. **Un nome doppio ora ferma il wizard di incantesimi e miracoli** (scelta 205). È la regola di D34, ma prima era
+   un avviso: è l'unica cosa che al tavolo si nota di questo passo, oltre alla scheda nuova.
+8. **Dentro la meccanica non tutto è ancora un riferimento** (scelta 201). Tipi di danno e status sì. Restano scritti
+   come prima il codice della risorsa del costo, le etichette e le abilità citate per nome. Le abilità citate hanno
+   bisogno dell'istanza del personaggio (7b) e dell'uso (7c): le ho lasciate a quel passo.
+9. **Le etichette di un incantesimo non sono ancora derivate dalle sue sfere.** D3 dice che si derivano e non si
+   scrivono a mano. Il catalogo ha già le sfere come righe proprie e ne deriva i tipi di danno; le etichette dentro la
+   meccanica sono ancora quelle scritte dal wizard («Vis»). Si sistemano al 7c, dove vengono lette.
+10. **Il motore con i riferimenti agli status** (scelta 202): funziona, ma tre testi del registro scriverebbero il
+    riferimento al posto del nome (lo status rimosso, quello consumato, «servono N stack di…»). Oggi nessuna abilità
+    usata li contiene, perché quelle delle schede hanno i nomi. Da sistemare al 7c.
+11. **Una richiesta di incantesimo approvata con un nome già nel catalogo** usa la definizione che c'è (scelta 206),
+    anche se la bozza del giocatore ha una meccanica diversa: sulla scheda arriva la copia della bozza, nel catalogo
+    resta la definizione di prima. Fino al 7b le due cose sono indipendenti.
+12. **Una sfera creata in futuro deve ricevere la sua conoscenza.** La funzione c'è (`abilita.assicura_conoscenze`),
+    ma oggi nessuna schermata crea sfere: va richiamata dall'editor delle sfere quando ci sarà.
+13. **La modalità di prova del frontend** (senza server) mostra il catalogo vuoto e non salva.
+14. **I test del server vogliono il frontend compilato.** Un test (`test_api.py`, effetti vecchi) si aspetta 405 e
+    riceve 404 se `frontend/dist` non c'è, come nella copia di lavoro: lì i test sono stati fatti girare indicando la
+    cartella `dist` del programma con `STATISFY_FRONTEND_DIST`. Non dipende da questo passo.

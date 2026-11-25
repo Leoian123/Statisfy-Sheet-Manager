@@ -1,0 +1,56 @@
+// Catalogo delle abilità e categorie delle skill (/api/abilita, solo Master). Ogni abilità è la definizione di base,
+// una sola per tutti: chi la conosce la indica per id. Dio, sfere, categoria e skill d'origine si indicano per id;
+// solo dentro la meccanica si scrivono ancora i nomi dei tipi di danno e degli status, come fa l'editor delle
+// meccaniche: il server li traduce in riferimenti quando salva. Ogni risposta è il catalogo intero.
+import { request } from "./client";
+import type { Mech } from "./mech";
+
+export type TipoAbilita = "incantesimo" | "miracolo" | "skill" | "passiva" | "attiva";
+
+export interface AbilitaDef {
+  id: number; nome: string; tipo: TipoAbilita; descrizione: string; stato: string; archiviata: boolean;
+  /** Grado X; null = il valore predefinito (`Catalogo.x_predefinito`). */
+  x_ciclo: number | null; alias: string[];
+  dio_id: number | null; dio: string | null; potenza_a: number | null; potenza_b: number | null;
+  /** Com'è salvata: tipi di danno e status sono riferimenti (`fisico`, `voce:12`). */
+  mech: Mech | null;
+  /** La stessa con i nomi: è quella che si mostra e che l'editor delle meccaniche modifica. */
+  mech_nomi: Mech | null;
+  mech_testo: string; mech_versione: number;
+  sfere: { id: number; codice: string | null; grado_richiesto: number | null }[];
+  /** Tipi di danno derivati: dalle sfere di un incantesimo, dal dominio del dio di un miracolo. */
+  tipi_danno: string[];
+  sfera_id: number | null; sfera: string | null; sfera_radice_id: number | null;
+  deriva_da_id: number | null; deriva_da: string | null; rami: number;
+  categoria_id: number | null; categoria: string | null;
+}
+export interface CategoriaSkill { id: number; nome: string; descrizione: string; alias: string[]; archiviata: boolean; skill: number }
+export interface Catalogo {
+  /** L'abilità o la categoria appena creata o modificata. */
+  id?: number;
+  abilita: AbilitaDef[];
+  categorie: CategoriaSkill[];
+  tipi: { key: TipoAbilita; nome: string }[];
+  sfere: { id: number; codice: string; nome: string; archiviata: boolean }[];
+  dei: { id: number; nome: string; dominio: string; archiviata: boolean }[];
+  x_predefinito: number;
+}
+
+/** In una modifica cambiano solo i campi presenti; `null` svuota il valore. */
+export interface AbilitaCorpo {
+  nome?: string; descrizione?: string | null; mech?: Mech | null; dio_id?: number | null;
+  potenza_a?: number | null; potenza_b?: number | null; sfere?: number[]; sfera_id?: number | null;
+  deriva_da_id?: number | null; categoria_id?: number | null; x_ciclo?: number | null; alias?: string[];
+}
+export interface CategoriaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
+
+export const abilitaApi = {
+  catalogo: () => request<Catalogo>("GET", "/abilita"),
+  crea: (body: AbilitaCorpo & { tipo: TipoAbilita; nome: string }) => request<Catalogo>("POST", "/abilita", body),
+  modifica: (id: number, body: AbilitaCorpo) => request<Catalogo>("PATCH", `/abilita/${id}`, body),
+  archivia: (id: number, archiviata: boolean) => request<Catalogo>("POST", `/abilita/${id}/${archiviata ? "archivia" : "ripristina"}`),
+  creaCategoria: (body: CategoriaCorpo & { nome: string }) => request<Catalogo>("POST", "/abilita/categorie", body),
+  modificaCategoria: (id: number, body: CategoriaCorpo) => request<Catalogo>("PATCH", `/abilita/categorie/${id}`, body),
+  archiviaCategoria: (id: number, archiviata: boolean) =>
+    request<Catalogo>("POST", `/abilita/categorie/${id}/${archiviata ? "archivia" : "ripristina"}`),
+};

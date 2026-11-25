@@ -166,6 +166,7 @@ function Library({ meta, lib, setLib, kind, setKind, onChars }: {
                   <span className="fg-lib-name">{e.name}</span>
                   <span className="chip violet">{label(e.kind)}</span>
                   {e.assigned_name && <span className="chip gold" title="Assegnato a questo PG al salvataggio">{e.assigned_name}</span>}
+                  {e.abilita_id != null && <span className="chip violet" title="È una definizione del catalogo delle abilità: si modifica da Mondo → Abilità">catalogo</span>}
                 </div>
                 <p className="small muted fg-lib-sum">{e.summary}</p>
                 <div className="fg-lib-act">

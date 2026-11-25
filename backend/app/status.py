@@ -173,11 +173,13 @@ def catena_di(genitori: Mapping, sid) -> list:
 def risolvi(tab: Mapping, rif) -> int | None:
     """**L'unico punto in cui il nome di uno status diventa un id** (D4). `rif` è ciò che una meccanica o una API
     scrive: il nome (confrontato come ogni voce del catalogo: senza maiuscole, accenti e spazi doppi) o un alias,
-    oppure già un id. `tab` è la tabella di `per_scontro`. None = non è uno status del catalogo."""
+    oppure già un id (anche scritto `voce:<id>`). `tab` è la tabella di `per_scontro`. None = non è uno status del catalogo."""
     if rif is None or isinstance(rif, bool):
         return None
     if isinstance(rif, int):
         return rif if str(rif) in (tab.get("def") or {}) else None
+    if TD.voce_di(rif) is not None:  # `voce:<id>`: come lo scrivono le meccaniche del catalogo delle abilità (passo 7a)
+        return TD.voce_di(rif) if str(TD.voce_di(rif)) in (tab.get("def") or {}) else None
     return (tab.get("nomi") or {}).get(catalogo.norm(rif))
 
 

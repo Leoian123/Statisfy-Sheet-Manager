@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Integer, String, Text, UniqueConstraint, event
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -9,7 +9,9 @@ from .db import Base
 # Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
 # è un cambio di schema: nuova revisione. Usati da app/catalogo.py e app/decisioni.py.
 _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
-              "titolo", "creatura", "dominio")
+              "titolo", "creatura", "dominio", "categoria_skill")
+# I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
+_TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
                    "class_up")
@@ -378,6 +380,9 @@ class Voce(Base):
     __tablename__ = "voce"
     __table_args__ = (
         UniqueConstraint("tipo", "sottotipo", "nome_norm"),
+        # Serve solo a `abilita`: la sua foreign key (voce_id, sottotipo) garantisce che il tipo scritto accanto
+        # all'abilità sia quello della voce (passo 7a).
+        UniqueConstraint("id", "sottotipo"),
         CheckConstraint(_in("tipo", _TIPI_VOCE), name="tipo"),
         CheckConstraint(_in("stato", _STATI_VOCE), name="stato"),
     )
@@ -753,6 +758,62 @@ class StatusIstanza(Base):
     veicolo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     origine_abilita: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
     usata_da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True, default=None)
+
+
+# ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
+
+class CategoriaSkill(Base):
+    """Categoria delle skill (D60): voce del catalogo senza altri campi, in un elenco curato dal Master. Serve a
+    raggruppare e a filtrare; non ha effetti sulle regole. Solo app/abilita.py la legge e la scrive."""
+    __tablename__ = "categoria_skill"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Abilita(Base):
+    """Definizione di base di un'abilità (D1): una sola per tutti, voce del catalogo (nome, descrizione, grado X).
+    Il tipo è `voce.sottotipo`; `sottotipo` qui ne è la copia garantita dal database (foreign key composta verso
+    `voce`), e serve ai vincoli: il dio è obbligatorio per i miracoli e vietato agli altri (D16), la potenza
+    `a + b × Fede` è solo dei miracoli, sfera, categoria e derivazione sono solo delle skill.
+    `mech` è la meccanica validata da `app.mech.Mech`; vuota = non ancora definita. Al suo interno tipi di danno e
+    status sono riferimenti (`fisico`, `voce:<id>`), mai nomi (D41). `sfera_id` è valorizzato solo sulla skill
+    «conoscenza della sfera», una per sfera (D3). `deriva_da_id`: la skill nasce come ramo di un'altra («Spada:
+    Iaido» deriva da «Spada»), una sola definizione per ramo (D20). Solo app/abilita.py la legge e la scrive."""
+    __tablename__ = "abilita"
+    __table_args__ = (
+        ForeignKeyConstraint(["voce_id", "sottotipo"], ["voce.id", "voce.sottotipo"]),
+        UniqueConstraint("sfera_id"),
+        CheckConstraint(_in("sottotipo", _TIPI_ABILITA), name="sottotipo"),
+        CheckConstraint("(sottotipo = 'miracolo') = (dio_id IS NOT NULL)", name="dio"),
+        CheckConstraint("sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL)", name="potenza"),
+        CheckConstraint("sottotipo = 'skill' OR (sfera_id IS NULL AND categoria_id IS NULL AND deriva_da_id IS NULL)",
+                        name="solo_skill"),
+        CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"),
+        CheckConstraint("mech_versione >= 1", name="mech_versione"),
+    )
+    voce_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sottotipo: Mapped[str] = mapped_column(String(20))
+    dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id"), nullable=True, default=None, index=True)
+    potenza_a: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    potenza_b: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    mech: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    mech_versione: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    sfera_id: Mapped[int | None] = mapped_column(ForeignKey("sfera.voce_id"), nullable=True, default=None)
+    deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categoria_skill.voce_id"), nullable=True, default=None, index=True)
+    voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id], primaryjoin="Abilita.voce_id == Voce.id")
+    sfere: Mapped[list["IncantesimoSfera"]] = relationship(
+        order_by="IncantesimoSfera.sfera_id", cascade="all, delete-orphan", lazy="selectin")
+
+
+class IncantesimoSfera(Base):
+    """Le sfere di un incantesimo (D3): una riga per sfera. `grado_richiesto` vuoto = non stimato (non «zero»):
+    nessun controllo. Serve solo all'appartenenza: etichette, tipi di danno, ricerche per sfera."""
+    __tablename__ = "incantesimo_sfera"
+    __table_args__ = (CheckConstraint("grado_richiesto IS NULL OR grado_richiesto >= 1", name="grado"),)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True)
+    sfera_id: Mapped[int] = mapped_column(ForeignKey("sfera.voce_id"), primary_key=True, index=True)
+    grado_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 @event.listens_for(Session, "before_flush")

@@ -436,7 +436,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
     esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() == "0012" and verifica(engine) == []
+    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
     with SessionLocal() as db:
         controlla_0012(db)
     engine.dispose()
@@ -508,7 +508,7 @@ def test_revision_on_a_0011_db_and_back(client, master, p1):
 
 def test_revision_on_an_empty_db(tmp_path):
     url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == "0012"
+    assert prepara(url)["a"] == ultima_revisione()
     eng = create_engine(url)
     with eng.connect() as c:
         v, vf, rr, st = (Table(n, MetaData(), autoload_with=c) for n in ("voce", "voce_flag", "risorsa_rigenerazione", "status"))
