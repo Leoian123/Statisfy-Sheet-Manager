@@ -45,8 +45,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo
+from . import calcolo, catalogo
 from . import mech as MECH
+from . import modificatori as MOD
 from . import rules, statistiche, status
 from .models import _TIPI_PARTICOLARITA, Abilita, Character, Npc, Particolarita, PgAbilita, Ticket, User
 
@@ -168,7 +169,7 @@ def _passiva(aggiunta: Mapping) -> dict:
     return {"v": 1, "tipo": "passiva", **{c: copy.deepcopy(list(aggiunta.get(c) or [])) for c in CAMPI_AGGIUNTA}}
 
 
-def aggiunta_valida(db: Session, a: Abilita, grezza: Any, tipo: str) -> dict:
+def aggiunta_valida(db: Session, a: Abilita, grezza: Any, tipo: str, *, anche_vuota: bool = False) -> dict:
     """La meccanica di una particolarità come si salva: {v, effetti, interazioni, rider, etichette}, con tipi di danno
     e status scritti come riferimenti. **È il validatore che rifiuta ogni campo che riscriverebbe la base** (D1): una
     particolarità può solo aggiungere. `grezza` è ciò che arriva da una richiesta (nomi o riferimenti); i nomi
@@ -191,7 +192,10 @@ def aggiunta_valida(db: Session, a: Abilita, grezza: Any, tipo: str) -> dict:
             raise IstanzaNonValida(f"Meccanica della particolarità: «{campo}» è un elenco.")
         agg[campo] = list(v or [])
     if not any(agg.values()):
-        raise IstanzaNonValida("La particolarità non aggiunge nulla: indica almeno un effetto.")
+        if anche_vuota:  # una specializzazione fatta solo di modificatori (D33): nessuna meccanica di combattimento
+            return {"v": 1, **{c: [] for c in CAMPI_AGGIUNTA}}
+        raise IstanzaNonValida("La particolarità non aggiunge nulla: indica almeno un effetto"
+                               + (" o un modificatore." if tipo == "specializzazione" else "."))
     try:
         if tipo == "variante":
             base = a.mech
@@ -221,15 +225,19 @@ def figli(db: Session, r: PgAbilita) -> list[PgAbilita]:
     return _figli(db, r)
 
 
-def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[int, str]) -> dict:
+def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[int, str],
+                       mods: Mapping[int, list[dict]] | None = None) -> dict:
     testo = testo_aggiunta(tab, part.mech)
     return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech),
             "mech_testo": testo, "mech_versione": part.mech_versione, "grado_nascita": part.grado_nascita,
             "ciclo": part.ciclo, "concessa_da": part.concessa_da, "concessa_da_nome": nomi_utenti.get(part.concessa_da),
-            "contesto_dio": part.contesto_dio, "ticket_id": part.ticket_id}
+            "contesto_dio": part.contesto_dio, "ticket_id": part.ticket_id,
+            # i modificatori di una specializzazione (D33, passo 8): ciò che cambia a statistiche, derivate, massimi
+            # e potenza. Una variante non ne ha
+            "modificatori": list((mods or {}).get(part.id, []))}
 
 
-def di(db: Session, p: Portatore) -> list[dict]:
+def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     """Le abilità che il portatore conosce, come le mostra la scheda: **l'abilità effettiva**, calcolata adesso dalla
     definizione del catalogo e dalle particolarità dell'istanza. Un elenco già ordinato come un albero: ogni radice
     (in ordine alfabetico) seguita dai suoi rami; `profondita` dice quanto è annidata (0 = radice).
@@ -240,13 +248,15 @@ def di(db: Session, p: Portatore) -> list[dict]:
       padroneggiata (D10: il nodo è al grado X), radice_id (la radice del suo albero), complessivo (solo sulle radici:
       il grado complessivo dell'albero, D10), sfere_ids e dio_id (le sfere e il dio della definizione, per id),
       livello_lancio, efficacia (dalla definizione);
-      potenza (solo i miracoli con i due numeri definiti: {a, b, fede, valore} — la potenza `a + b × Fede` con la Fede
-      **di questo portatore**, letta dal flag `fede`; è ciò che il motore usa per gli effetti con base `potenza`);
+      potenza (solo i miracoli con i due numeri definiti: {a, b, fede, valore, modificatori?} — la potenza
+      `a + b × Fede` con la Fede **di questo portatore**, letta dal flag `fede`, e i modificatori che ha sulla potenza
+      di quel miracolo (specializzazioni, status…: la funzione unica, D27); `modificatori` li spiega, e senza
+      `nascosti` non dice il nome di uno status nascosto al giocatore);
       puo_evolvere (solo le skill: ha un ciclo chiuso, o lo sta chiudendo, senza ancora il suo ramo; D2);
       mech (base più varianti, com'è salvata: riferimenti), mech_nomi (con i nomi, da mostrare), mech_testo,
       mech_base (c'è una meccanica nella definizione?),
       varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
-                 concessa_da_nome, contesto_dio, ticket_id}], specializzazioni [stessa forma]}].
+                 concessa_da_nome, contesto_dio, ticket_id, modificatori}], specializzazioni [stessa forma]}].
     Chi non conosce nulla costa una sola lettura."""
     righe = _righe(db, p)
     if not righe:
@@ -260,7 +270,10 @@ def di(db: Session, p: Portatore) -> list[dict]:
     nomi_utenti = {u.id: u.display_name for u in db.scalars(select(User).where(User.id.in_(utenti)))} if utenti else {}
     figli: dict[int | None, list[PgAbilita]] = {}
     ids = {r.id for r in righe}
-    fede = fede_di(db, p) if any(d["tipo"] == "miracolo" for d in defs.values()) else 0.0
+    mods_part = MOD.di_particolarita(db, [x.id for ps in parts.values() for x in ps if x.tipo == "specializzazione"])
+    miracoli = any(d["tipo"] == "miracolo" for d in defs.values())
+    mods = MOD.del_portatore(db, p) if miracoli else []
+    fede = fede_di(db, p, mods) if miracoli else 0.0
     for r in righe:
         figli.setdefault(r.parent_id if r.parent_id in ids else None, []).append(r)
     for lista in figli.values():
@@ -281,7 +294,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
             pot = None
             if d["tipo"] == "miracolo":  # anche ciò che una variante aggiunge fa danno del dominio del dio (D41)
                 mech = AB.mech_di_miracolo(mech, d["dominio_id"])
-                pot = AB.potenza(d, fede)
+                pot = AB.potenza(d, fede, calcolo.per_potenza(mods, r.abilita_id, r.id), master=nascosti)
             out.append({
                 "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
                 "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
@@ -300,25 +313,43 @@ def di(db: Session, p: Portatore) -> list[dict]:
                 "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech), "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
                 "varianti": [_particolarita_out(tab, x, nomi_utenti) for x in sue if x.tipo == "variante"],
-                "specializzazioni": [_particolarita_out(tab, x, nomi_utenti) for x in sue if x.tipo == "specializzazione"]})
+                "specializzazioni": [_particolarita_out(tab, x, nomi_utenti, mods_part) for x in sue
+                                     if x.tipo == "specializzazione"]})
             scendi(r.id, profondita + 1)
     scendi(None, 0)
     return out
 
 
-def fede_di(db: Session, p: Portatore) -> float:
-    """La Fede del portatore: la sua statistica con il flag `fede` (D16), 0 se non ce l'ha. Mai per nome."""
-    return rules.char_fede(statistiche.del_portatore(db, p))
+def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:
+    """La Fede del portatore: il totale della sua statistica con il flag `fede` (D16), 0 se non ce l'ha. Mai per
+    nome. È un totale come gli altri: passa dalla funzione unica con i modificatori del portatore (`mods`, letti qui
+    se non sono indicati): chi ha addosso «−10% a tutte le statistiche» ha anche meno Fede."""
+    mods = MOD.del_portatore(db, p) if mods is None else mods
+    return rules.char_fede(rules.con_modificatori({"stats": statistiche.del_portatore(db, p)}, mods)["stats"])
 
 
 def potenza_di(db: Session, r: PgAbilita) -> dict | None:
-    """La potenza del miracolo di quell'istanza, con la Fede di chi lo conosce: {a, b, fede, valore}. None se non è un
-    miracolo o se la definizione non ha i due numeri. È ciò che va messo nell'abilità passata al motore (chiave
-    `potenza`): senza, un effetto con base `potenza` vale 0 e il registro lo dice."""
+    """La potenza del miracolo di quell'istanza, con la Fede di chi lo conosce e i suoi modificatori sulla potenza:
+    {a, b, fede, valore, modificatori?}. None se non è un miracolo o se la definizione non ha i due numeri."""
     a = AB.per_id(db, r.abilita_id)
     if a is None or a.sottotipo != "miracolo":
         return None
-    return AB.potenza(a, fede_di(db, portatore_di(db, r)))
+    p = portatore_di(db, r)
+    mods = MOD.del_portatore(db, p)
+    return AB.potenza(a, fede_di(db, p, mods), calcolo.per_potenza(mods, r.abilita_id, r.id))
+
+
+def potenza_per_motore(db: Session, p: Portatore, conosciute: list[dict]) -> dict[int, dict]:
+    """{id dell'istanza: {a, b, fede, mods}} per i miracoli fra le abilità `conosciute` (l'uscita di `di`): ciò che il
+    motore di combattimento riceve in `ab["potenza"]`. La Fede è già quella modificata; `mods` sono i modificatori
+    sulla potenza **che lo scontro non ricalcola da solo** (specializzazioni, tratti): quelli degli status li legge il
+    motore dallo stato, dal vivo, e li passa insieme a questi alla funzione unica (engine.potenza_effetto)."""
+    miracoli = [x for x in conosciute if x.get("potenza")]
+    if not miracoli:
+        return {}
+    fissi = calcolo.senza_vivi(MOD.del_portatore(db, p))
+    return {x["id"]: {"a": x["potenza"]["a"], "b": x["potenza"]["b"], "fede": x["potenza"]["fede"],
+                      "mods": calcolo.per_potenza(fissi, x["abilita_id"], x["id"])} for x in miracoli}
 
 
 def rami_liberi(r: PgAbilita, x: int, rami: int) -> int:
@@ -542,11 +573,14 @@ def aggiungi_variante(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User
 
 
 def specializza(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, contesto_dio: str | None = None,
-                ticket_id: int | None = None) -> Particolarita:
+                ticket_id: int | None = None, modificatori: Any = None) -> Particolarita:
     """Nuova **specializzazione**: il bonus sempre attivo che nasce quando un ciclo si chiude (D2, D32). Vale solo con
     l'istanza al grado X della sua definizione o oltre (X = 10 se non indicato, D11). **Nascendo chiude il ciclo**: i
     cicli chiusi crescono di uno e l'abilità riparte dal grado I allo 0%, come fa oggi «Definisci evoluzione».
-    Registra il grado a cui è nata e il ciclo che ha chiuso: una per ciclo."""
+    Registra il grado a cui è nata e il ciclo che ha chiuso: una per ciclo.
+    Ha due parti, entrambe additive (D33): `mech` per ciò che succede in combattimento e `modificatori` per ciò che
+    cambia a statistiche, derivate, massimi delle risorse e potenza (le righe le scrive app/modificatori.py). Ne
+    basta una: con i soli modificatori la meccanica resta vuota."""
     a = AB.per_id(db, r.abilita_id)
     chi = _concedente(concessa_da)
     if a.sottotipo not in CON_SPECIALIZZAZIONI:
@@ -557,23 +591,48 @@ def specializza(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, cont
                                f"{r.grado}, il ciclo si chiude al grado {x}.")
     if r.cicli_chiusi >= CICLI_MAX:
         raise IstanzaNonValida(f"«{a.voce.nome}» ha già chiuso {CICLI_MAX} cicli.")
-    part = Particolarita(istanza_id=r.id, tipo="specializzazione", mech=aggiunta_valida(db, a, mech, "specializzazione"),
+    part = Particolarita(istanza_id=r.id, tipo="specializzazione",
+                         mech=aggiunta_valida(db, a, mech if mech is not None else {}, "specializzazione",
+                                              anche_vuota=bool(modificatori)),
                          mech_versione=AB.MECH_VERSIONE, concessa_da=chi.id, grado_nascita=r.grado,
                          ciclo=r.cicli_chiusi + 1, contesto_dio=_contesto(a, contesto_dio), ticket_id=_ticket(db, ticket_id))
     db.add(part)
+    db.flush()
+    _modificatori(db, part, modificatori)
     r.cicli_chiusi += 1
     r.grado, r.pct = 1, 0.0
     db.flush()
     return part
 
 
-def modifica_particolarita(db: Session, part: Particolarita, *, mech=_STESSO, contesto_dio=_STESSO) -> Particolarita:
-    """Corregge ciò che una particolarità aggiunge, o la nota sul dio. Tipo, grado e ciclo di nascita e chi l'ha
-    concessa non cambiano: sono la sua storia."""
+def _modificatori(db: Session, part: Particolarita, righe: Any) -> None:
+    try:
+        MOD.imposta_di_particolarita(db, part, righe or [])
+    except MOD.ModificatoreNonValido as e:
+        raise IstanzaNonValida(str(e)) from None
+
+
+def modificatori_validi(db: Session, r: PgAbilita, righe: Any) -> list[dict]:
+    """Le righe di modificatore che una specializzazione di quell'istanza porterebbe, controllate senza scrivere."""
+    try:
+        return MOD.valide_per_istanza(db, r, righe)
+    except MOD.ModificatoreNonValido as e:
+        raise IstanzaNonValida(str(e)) from None
+
+
+def modifica_particolarita(db: Session, part: Particolarita, *, mech=_STESSO, contesto_dio=_STESSO,
+                           modificatori=_STESSO) -> Particolarita:
+    """Corregge ciò che una particolarità aggiunge (la meccanica; per una specializzazione anche i modificatori), o
+    la nota sul dio. Tipo, grado e ciclo di nascita e chi l'ha concessa non cambiano: sono la sua storia."""
     a = AB.per_id(db, istanza_di(db, part).abilita_id)
+    if modificatori is not _STESSO:
+        _modificatori(db, part, modificatori)
     if mech is not _STESSO:
-        part.mech = aggiunta_valida(db, a, mech, part.tipo)
+        ha_mod = part.tipo == "specializzazione" and bool(MOD.di_particolarita(db, [part.id]))
+        part.mech = aggiunta_valida(db, a, mech, part.tipo, anche_vuota=ha_mod)
         part.mech_versione = AB.MECH_VERSIONE
+    elif modificatori is not _STESSO and not modificatori and not any(part.mech.get(c) for c in CAMPI_AGGIUNTA):
+        raise IstanzaNonValida("La specializzazione non aggiungerebbe più nulla: lascia almeno un effetto o un modificatore.")
     if contesto_dio is not _STESSO:
         part.contesto_dio = _contesto(a, contesto_dio)
     db.flush()

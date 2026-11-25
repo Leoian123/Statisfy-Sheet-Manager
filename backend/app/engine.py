@@ -47,10 +47,11 @@ import math
 import random
 from typing import Any
 
+from . import calcolo
 from . import status as ST
 from . import tipi_danno as TD
 from .mech import BASE_POTENZA, Mech, pct_potenza
-from .rules import TURNO_SECONDI, fmt_dec, potenza_miracolo, regen_gain, regen_step
+from .rules import TURNO_SECONDI, fmt_dec, potenza_esito, regen_gain, regen_step
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -252,13 +253,45 @@ def has(c: dict, mod: str) -> bool:
     return bool(statuses(c, mod))
 
 
-def stat(c: dict, key: str) -> float:
-    base = num((c.get("stat") or {}).get(key))
-    pct = sum(num(x.get("valore")) for x in statuses(c, "stat_mod") if x.get("stat") == key)
-    v = base * (1 + pct / 100)
+def modificatori_vivi(s: dict | None, c: dict) -> list[dict]:
+    """I modificatori che gli status addosso al combattente gli danno **adesso** (passo 8), letti dallo stato: è ciò
+    che cambia durante lo scontro, a ogni status applicato o scaduto. Due origini, con le stesse funzioni che usa la
+    scheda (app/calcolo.py):
+    - le righe di `modificatore` della definizione dello status (proprie ed ereditate: viaggiano con il catalogo
+      nello stato), con gli stack e l'intensità dell'istanza;
+    - lo status «Modifica» (flag `stat_mod`): è l'istanza a dire quale statistica di combattimento cambia e di quanto.
+    L'ordine di attivazione è quello in cui gli status sono arrivati sul combattente."""
+    tab = catalogo(s) if s else {}
+    out: list[dict] = []
+    for i, x in enumerate(c.get("status") or []):
+        righe = ST.definizione(tab, x.get("status_id")).get("modificatori") if tab else None
+        if righe:
+            out += calcolo.da_status(righe, nome=x.get("nome") or "status", status_id=x.get("status_id"),
+                                     stack=x.get("stack"), valore=x.get("valore"), ordine=["", i], istanza=x.get("istanza"))
+        if (x.get("mod") or {}).get("stat_mod") and x.get("stat"):
+            out += calcolo.da_modifica(nome=x.get("nome") or "Modifica", status_id=x.get("status_id"),
+                                       valore=x.get("valore"), derivata=str(x["stat"]), ordine=["", i],
+                                       istanza=x.get("istanza"))
+    return out
+
+
+def stat(c: dict, key: str, s: dict | None = None) -> float:
+    """Una statistica di combattimento del combattente (precisione, evasione, difesa…), dalla **funzione unica** di
+    calcolo (app/calcolo.py; D17, D25). `c["stat"][key]` è il valore com'è sulla scheda, senza ciò che gli status
+    fanno a quel valore; qui si aggiungono i modificatori vivi (`modificatori_vivi`). Se la scheda aveva già dei
+    modificatori su quel valore (`c["calcolo"][key]` = {base, mods}), il calcolo riparte dalla base con tutti insieme:
+    le percentuali si sommano una volta sola e un `imposta` attivo scarta quello passivo.
+    `s` = lo stato dello scontro (porta il catalogo degli status); senza, valgono solo gli status «Modifica»."""
     if key == "evasione" and has(c, "immobilizzato"):
         return 0.0
-    return v
+    vivi = calcolo.per_derivata(modificatori_vivi(s, c), key)
+    fermo = num((c.get("stat") or {}).get(key))
+    if not vivi:
+        return fermo
+    fissi = (c.get("calcolo") or {}).get(key)
+    if fissi:
+        return calcolo.calcola(fissi.get("base"), [*(fissi.get("mods") or []), *vivi])["valore"]
+    return calcolo.calcola(fermo, vivi)["valore"]
 
 
 def hp_pct(c: dict) -> float:
@@ -558,13 +591,13 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     v = ctx.value(key, label, lo, hi)
     mult = 1.0
     if b == "incantesimo":
-        mult = num(stat(src, "moltMag")) or 1
+        mult = num(stat(src, "moltMag", ctx.s)) or 1
     elif b == "arma":
-        mult = num(stat(src, "moltFis")) or 1
+        mult = num(stat(src, "moltFis", ctx.s)) or 1
     elif f.molt == "efficacia":
         mult = eff_lv
     elif f.molt != "nessuno":
-        mult = num(stat(src, f.molt)) or 1
+        mult = num(stat(src, f.molt, ctx.s)) or 1
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
     out = v * mult * (1 + sc / 100)
     ctx.step(f"{label}: {fmt(v)}" + (f" × {mult:.2f}".replace(".", ",") if mult != 1 else "")
@@ -573,24 +606,27 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
 
 
 def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label: str) -> float:
-    """Un effetto con base `potenza` (D16, D27; SCHEMA §9): `pct% × (a + b × Fede)`, `pct` = 100 se non indicato.
-    `a`, `b` e la Fede di chi invoca arrivano con l'abilità (`ab["potenza"]`, preparato da app/pg_abilita.potenza_di:
-    la Fede è letta dal flag `fede`). Nessun moltiplicatore di chi lancia, nessun requisito, nessun blocco: senza
-    Fede la potenza è `a`. Il solo ritocco è l'`aumenta` in percentuale deciso dal Master (D27): gli status addosso a
-    chi invoca con il modificatore `potenza_miracoli` (per esempio il favore, o lo sfavore, del dio).
+    """Un effetto con base `potenza` (D16, D27; SCHEMA §9): `pct% × potenza`, `pct` = 100 se non indicato.
+    La potenza è `a + b × Fede` passata dalla **funzione unica** dei modificatori (rules.potenza_esito): `a`, `b`, la
+    Fede di chi invoca e i modificatori che lo scontro non ricalcola (specializzazioni, tratti) arrivano con
+    l'abilità (`ab["potenza"]` = {a, b, fede, mods}, preparato da app/pg_abilita.potenza_per_motore); quelli degli
+    status addosso a chi invoca si leggono qui dallo stato, dal vivo (per esempio il favore, o lo sfavore, del dio:
+    uno status con un modificatore sulla potenza). Nessun moltiplicatore di chi lancia, nessun requisito, nessun
+    blocco: senza Fede e senza modificatori la potenza è `a`.
     Restano le scale dell'effetto (stack, grado…) e, dopo, i modificatori del bersaglio come per ogni altro effetto."""
     p = (ab or {}).get("potenza")
     if not isinstance(p, dict) or p.get("a") is None and p.get("b") is None:
         ctx.log(f"{(ab or {}).get('nome') or 'Il miracolo'} non ha la potenza definita nel catalogo: l'effetto vale 0.", "avviso")
         return 0.0
     a, b, fede = num(p.get("a")), num(p.get("b")), num(p.get("fede"))
-    pot = potenza_miracolo(a, b, fede)
-    aum = sum(num(x.get("valore")) for x in statuses(src, "potenza_miracoli"))
+    vivi = calcolo.per_potenza(modificatori_vivi(ctx.s, src), (ab or {}).get("abilita_id"), (ab or {}).get("istanza_id"))
+    esito = potenza_esito(a, b, fede, [*(p.get("mods") or []), *vivi])
+    pot = esito["valore"]
     pct = pct_potenza(eff.formula)
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
-    out = pot * (1 + aum / 100) * pct / 100 * (1 + sc / 100)
-    ctx.step(f"{label}: potenza {fmt_dec(pot, 2)} ({fmt_dec(a)} + {fmt_dec(b)} × Fede {fmt(fede)})"
-             + (f" × (1 {'+' if aum >= 0 else '−'} {fmt(abs(aum))}%)" if aum else "")
+    out = pot * pct / 100 * (1 + sc / 100)
+    ctx.step(f"{label}: potenza {fmt_dec(pot, 2)} ({fmt_dec(a)} + {fmt_dec(b)} × Fede {fmt(fede)}"
+             + "".join(f"; {calcolo.nome_di(m)} {calcolo.testo_effetto(m)}" for m in esito["applicati"]) + ")"
              + (f" × {fmt(pct)}%" if pct != 100 else "") + (f" × (1 + {fmt(sc)}%)" if sc else "") + f" = {fmt(out)}")
     return out
 
@@ -631,7 +667,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if bonus:
         dmg *= 1 + bonus / 100
         ctx.step(f"Danno {'+' if bonus > 0 else ''}{fmt(bonus)}% (effetti di {src['nome']})")
-    if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})", stat(src, "critico") + crit_bonus, want=False):
+    if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})", stat(src, "critico", ctx.s) + crit_bonus, want=False):
         dmg *= 2
         ctx.step("Critico ×2")
         ctx.log(f"Critico di {src['nome']}!", "colpo")
@@ -652,13 +688,13 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
         if dot:
             d = 0.0
         elif tipo == TD.FISICO:
-            if ctx.check(f"blocco:{key}", f"Blocco di {tgt['nome']}", stat(tgt, "blocco"), want=False):
+            if ctx.check(f"blocco:{key}", f"Blocco di {tgt['nome']}", stat(tgt, "blocco", ctx.s), want=False):
                 ctx.step(f"{tgt['nome']} blocca il colpo")
                 ctx.log(f"{tgt['nome']} blocca il colpo.", "colpo")
                 return 0.0
-            d = stat(tgt, "difesa")
+            d = stat(tgt, "difesa", ctx.s)
         else:
-            d = stat(tgt, "difesaMag")
+            d = stat(tgt, "difesaMag", ctx.s)
         if d > 0:
             dmg = max(1.0, dmg - d)
             ctx.step(f"Difesa −{fmt(d)}")
@@ -1021,7 +1057,7 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                 continue
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
-                    soglia = max(5.0, min(95.0, stat(src, "precisione") - stat(tgt, "evasione")))
+                    soglia = max(5.0, min(95.0, stat(src, "precisione", ctx.s) - stat(tgt, "evasione", ctx.s)))
                     ok = ctx.check(f"colpo:{tgt['id']}", f"Colpire {tgt['nome']} (≤ {fmt(soglia)})", soglia)
                     ctx.hit[tgt["id"]] = ok
                     if not ok:
@@ -1084,8 +1120,8 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             "id": cid, "nome": evocato, "specie_id": TD.voce_di(a.nome), "rif": f"evocazione:{cid}",
             "lato": src["lato"], "hp": a.hp, "hp_max": a.hp,
             "mp": 0, "mp_max": 0, "sp": 0, "sp_max": 0, "vivo": True, "tipo": "evocazione", "taglia": "Normale",
-            "stat": {"precisione": stat(src, "precisione"), "evasione": 10, "critico": 5, "blocco": 0, "difesa": 0,
-                     "difesaMag": 0, "moltFis": 1, "moltMag": 1, "iniziativa": stat(src, "iniziativa")},
+            "stat": {"precisione": stat(src, "precisione", ctx.s), "evasione": 10, "critico": 5, "blocco": 0, "difesa": 0,
+                     "difesaMag": 0, "moltFis": 1, "moltMag": 1, "iniziativa": stat(src, "iniziativa", ctx.s)},
             "arma": list(dmg), "posizione": src.get("posizione", "Mischia"), "status": [], "cooldown": {},
             "usi": {}, "contatori": {}, "storico": [], "mantenuti": [],
             "azioni": {"principale": 0, "bonus": 0, "reazione": 0},
@@ -1836,7 +1872,7 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
     rolls = {}
     for c in state["combattenti"].values():
         d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
-        c["iniziativa"] = rnd(stat(c, "iniziativa") + d)
+        c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
         rolls[c["id"]] = d
         c.setdefault("status", [])
         for ab in c.get("abilita") or []:  # passive «sempre»: statistiche e status permanenti
@@ -1922,6 +1958,7 @@ def public(state: dict, master: bool = False) -> dict:
     s.pop("combinazioni", None)
     s["registro"] = per_chi(s.get("registro") or [], master)
     for c in s["combattenti"].values():
+        c.pop("calcolo", None)  # la base e i modificatori che la scheda ha già contato: servono solo a `stat`
         if not master:
             c["status"] = [st for st in c.get("status") or [] if not st.get("nascosto")]
         for st in c.get("status") or []:  # un tipo di danno si mostra con il suo nome, non con il riferimento
@@ -1955,7 +1992,7 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
         if c["id"] in state["combattenti"]:
             raise EngineError(f"Combattente già presente: {c['nome']}.")
         d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
-        c["iniziativa"] = rnd(stat(c, "iniziativa") + d)
+        c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
         state["combattenti"][c["id"]] = c
         for ab in c.get("abilita") or []:
             m = mech_of(ab)

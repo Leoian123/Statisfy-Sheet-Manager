@@ -37,7 +37,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
+from . import calcolo, catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
 from . import tipi_danno as TD
 from .models import _TIPI_ABILITA, Abilita, CategoriaSkill, IncantesimoSfera, Voce
 
@@ -379,13 +379,19 @@ def _dominio_di(db: Session, dio_id: int | None) -> int | None:
     return g.dominio_id if g is not None else None
 
 
-def potenza(a: Abilita | Mapping, fede: float = 0) -> dict | None:
-    """La potenza di un miracolo per una certa Fede: {a, b, fede, valore}; None se non è un miracolo o se i due numeri
-    non sono definiti. `a` è l'abilità del catalogo, oppure il dict di `definizioni` (`potenza_a`, `potenza_b`)."""
+def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | None = None, *,
+            master: bool = True) -> dict | None:
+    """La potenza di un miracolo per una certa Fede: {a, b, fede, valore, modificatori?}; None se non è un miracolo o
+    se i due numeri non sono definiti. `a` è l'abilità del catalogo, oppure il dict di `definizioni` (`potenza_a`,
+    `potenza_b`). `mods` = i modificatori sulla potenza di questo miracolo (già scelti con `calcolo.per_potenza`):
+    il valore passa dalla funzione unica (`rules.potenza_esito`) e, se qualcuno lo tocca, `modificatori` spiega
+    applicati e scartati (`master` = chi legge può vedere il nome di uno status nascosto, D53)."""
     pa, pb = (a.get("potenza_a"), a.get("potenza_b")) if isinstance(a, Mapping) else (a.potenza_a, a.potenza_b)
     if pa is None and pb is None:
         return None
-    return {"a": pa or 0.0, "b": pb or 0.0, "fede": fede, "valore": rules.potenza_miracolo(pa, pb, fede)}
+    esito = rules.potenza_esito(pa, pb, fede, list(mods or []))
+    sp = calcolo.spiegazione_per(calcolo.spiega(esito), master)
+    return {"a": pa or 0.0, "b": pb or 0.0, "fede": fede, "valore": esito["valore"], **({"modificatori": sp} if sp else {})}
 
 
 # ---------------------------------------------------------------- categorie delle skill (D60)

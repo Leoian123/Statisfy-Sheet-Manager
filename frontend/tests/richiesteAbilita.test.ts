@@ -42,7 +42,8 @@ test("variante e specializzazione: si manda solo ciò che si aggiunge", () => {
   const m = moduloDa("specializzazione", originale, ctx({ tipo: "specializzazione", mech_nomi: { v: 1, effetti: [effetto], etichette: ["Lama"] } }));
   assert.equal(erroreModulo("specializzazione", m), "");
   const finale = contenutoFinale("specializzazione", originale, { ...m, contesto_dio: "  " });
-  assert.deepEqual(Object.keys(finale).sort(), ["contesto_dio", "istanza_id", "mech"]);
+  assert.deepEqual(Object.keys(finale).sort(), ["contesto_dio", "istanza_id", "mech", "modificatori"]);  // passo 8: anche i modificatori
+  assert.deepEqual(finale.modificatori, []);
   assert.equal(finale.contesto_dio, null);
   assert.deepEqual(Object.keys(finale.mech as object).sort(), ["effetti", "etichette", "interazioni", "rider", "v"]);  // niente tipo, costi, durata
 });

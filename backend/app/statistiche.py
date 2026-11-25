@@ -20,11 +20,11 @@ from __future__ import annotations
 from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session, object_session
 
-from . import catalogo, rules
+from . import catalogo, modificatori, rules
 from .models import Character, Npc, PgStatistica, Statistica
 
 COLONNE = tuple(rules.STORED_SOURCE_KEYS)  # iniziale, creazione, investiti, levelup, altro, titoli
-INTERNI = ("stat_id", "flags")             # campi delle righe che non escono dalle API
+INTERNI = ("stat_id", "flags", "mods")             # campi delle righe che non escono dalle API
 CODICE_MAX = 10
 
 
@@ -70,6 +70,7 @@ def trova_o_crea(db: Session, codice: str, nome: str | None = None, *, creata_da
     st = Statistica(voce_id=voce.id, codice=codice, di_sistema=codice in rules.BASE_STATS, voce=voce)
     db.add(st)
     db.flush()
+    modificatori.copri_statistica(db, st.voce_id)  # chi modifica «tutte le statistiche» ora modifica anche questa
     for flag in _flag_di_nascita(codice, nome):
         catalogo.imposta_flag(db, voce, flag)
     return st
@@ -335,6 +336,7 @@ def crea(db: Session, codice: str, nome: str, *, descrizione: str | None = None,
     s = Statistica(voce_id=voce.id, codice=codice, di_sistema=False, voce=voce)
     db.add(s)
     db.flush()
+    modificatori.copri_statistica(db, s.voce_id)  # chi modifica «tutte le statistiche» ora modifica anche questa
     _voce(catalogo.imposta_flags, db, voce, flags, FLAG)
     _voce(catalogo.imposta_alias, db, voce, alias or ())
     return s

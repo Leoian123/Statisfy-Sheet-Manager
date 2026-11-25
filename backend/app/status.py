@@ -33,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo, decisioni, dei, sfere
+from . import modificatori as MOD
 from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
 from .models import _POLARITA_STATUS, Status, StatusCombinazione, Ticket, User, Voce, VoceAlias
@@ -41,6 +42,8 @@ log = logging.getLogger("statisfy.status")
 
 POLARITA = _POLARITA_STATUS
 TIPO_DECISIONE = "combinazione_status"
+# ciò che di una riga di `modificatore` viaggia con la definizione nello stato di uno scontro
+MOD_CAMPI = ("id", "bersaglio_tipo", "statistica_id", "risorsa_id", "derivata", "parametro", "abilita_id", "tipo", "valore")
 CATEGORIA_FORMA = "forma"  # una trasformazione toglie quella di prima: il motore lo riconosce dalla categoria
 
 # I flag che sono «modificatori» di uno status: quelli che l'editor delle meccaniche elenca e che il combattente
@@ -49,7 +52,10 @@ MODIFICATORI = (
     "salta_turno", "si_rompe_colpito", "si_rompe_agisce", "immobilizzato", "silenzio", "disarmo", "provocazione",
     "charme", "confuso", "non_bersagliabile", "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura",
     "danno_bonus", "furto_vita", "riflesso", "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra",
-    "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura", "potenza_miracoli")
+    "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura")
+# Passo 8: «potenza dei miracoli» non è più un flag. Uno status agisce sulla potenza, su una statistica, su una derivata
+# o sul massimo di una risorsa con le righe di `modificatore` (app/modificatori.py), che il motore riceve con la
+# definizione (`modificatori`) e passa alla funzione unica di calcolo (app/calcolo.py).
 # Flag di uno status che non sono modificatori: il motore li legge sulla definizione.
 # `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status. Nessuno status di partenza lo ha.
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
@@ -269,7 +275,10 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
             "soglia": d["soglia"], "diventa_id": d["diventa_id"], "dispellabile": d["dispellabile"],
             "durata_suggerita_s": d.get("durata_suggerita_s"),
             "tipo": d["tipo_danno"] or "", "categoria": d["categoria"], "flags": list(d["flags"]),
-            "catena": list(d["catena"])}
+            "catena": list(d["catena"]),
+            # le righe di `modificatore`, ereditate e proprie, ridotte a ciò che serve al calcolo (passo 8)
+            "modificatori": [{k: r.get(k) for k in MOD_CAMPI}
+                             for r in [*(d.get("modificatori_ereditati") or []), *(d.get("modificatori") or [])]]}
     for d in defs:  # prima i nomi, poi gli alias: un alias non copre mai il nome di un altro status
         tab["nomi"].setdefault(catalogo.norm(d["nome"]), d["id"])
     for d in defs:
@@ -306,6 +315,7 @@ def definizioni(db: Session) -> list[dict]:
         for vid, testo in db.execute(select(VoceAlias.voce_id, VoceAlias.testo).where(VoceAlias.voce_id.in_(list(per_id)))
                                      .order_by(VoceAlias.id)):
             alias.setdefault(vid, []).append(testo)
+    mods = MOD.di_voci(db, list(per_id))
     out = []
     for s in tutti:
         catena = catena_di(genitori, s.voce_id)
@@ -325,6 +335,10 @@ def definizioni(db: Session) -> list[dict]:
             "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
             "flags": sorted({f for i in catena for f in propri.get(i, ())}),
             "flags_propri": list(propri.get(s.voce_id, ())), "alias": alias.get(s.voce_id, []),
+            # i modificatori (passo 8): i suoi, che l'editor modifica, e quelli che eredita dal genitore più lontano
+            # al più vicino. Un derivato li porta tutti, come porta i flag
+            "modificatori": list(mods.get(s.voce_id, [])),
+            "modificatori_ereditati": [{**r, "da_id": a} for a in reversed(catena[1:]) for r in mods.get(a, [])],
             # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
             "propri": {"categoria": s.categoria, "durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
                        "soglia": s.soglia, "diventa_id": s.diventa_id,
@@ -424,7 +438,8 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          parent_id: int | None = None, categoria: str | None = None, flags: Iterable[str] = (),
          stack_max: int | None = None, soglia: int | None = None, diventa_id: int | None = None,
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
-         danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None) -> Status:
+         danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
+         modificatori: Iterable[Mapping] | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
     Con `parent_id` è un derivato: eredita i flag e i campi lasciati vuoti; `flags` sono quelli in più. Polarità e
     «dissolvibile» non indicati sono quelli del genitore (senza genitore: la polarità va indicata).
@@ -467,7 +482,17 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     db.flush()
     for f in flags:
         catalogo.imposta_flag(db, voce, f)
+    if modificatori:
+        _modificatori(db, voce, modificatori)
     return s
+
+
+def _modificatori(db: Session, voce, righe) -> None:
+    """I modificatori dello status diventano quelli indicati: li scrive il loro servizio (app/modificatori.py)."""
+    try:
+        MOD.imposta_di_voce(db, voce, righe)
+    except MOD.ModificatoreNonValido as e:
+        raise StatusNonValido(str(e)) from None
 
 
 # ---------------------------------------------------------------- editor del catalogo (Mondo → Status)
@@ -516,12 +541,14 @@ def _intero(v, cosa: str) -> int | None:
 def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, polarita=_MANCA, parent_id=_MANCA,
              categoria=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
              durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
-             alias=_MANCA) -> Status:
+             alias=_MANCA, modificatori=_MANCA) -> Status:
     """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
     indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
     genitore. `flags` = i flag propri (quelli ereditati non si tolgono qui: si toglie la derivazione).
     Cambiando il nome, quello di prima resta fra gli altri nomi: le abilità scritte sulle schede lo ritrovano."""
     s = _esiste(db, status_id, "Status")
+    if modificatori is not _MANCA:  # i suoi modificatori (quelli ereditati sono del genitore)
+        _modificatori(db, s.voce, modificatori or [])
     try:
         if alias is not _MANCA:
             catalogo.imposta_alias(db, s.voce, alias or ())

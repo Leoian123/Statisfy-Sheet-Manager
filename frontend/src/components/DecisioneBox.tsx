@@ -8,9 +8,10 @@ import { errorText } from "../api/client";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { richiesteAbilitaApi, type ContestoRichiesta } from "../api/richiesteAbilita";
 import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
-import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
+import { contenutoFinale, eRichiestaAbilita, erroreModulo, limitiSpecializzazione, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
 import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
+import { ModificatoriEditor } from "./ModificatoriEditor";
 import { InlineError } from "./Status";
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
@@ -53,9 +54,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     if (esito === "accettata_modificata") {
       if (abilita) {
         if (!modulo) return;
-        const manca = erroreModulo(tipo, modulo);
+        const manca = erroreModulo(tipo, modulo, !!ctx?.miracolo);
         if (manca) { setErrore(manca); return; }
-        contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo);
+        contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo, !!ctx?.miracolo);
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -71,7 +72,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   }
 
   const fermo = busy || invio;
-  const serveModifica = abilita && tipo === "specializzazione" && (t.contenuto as { mech?: unknown } | null)?.mech == null;
+  const proposta = t.contenuto as { mech?: unknown; modificatori?: unknown[] | null } | null;
+  const serveModifica = abilita && tipo === "specializzazione" && proposta?.mech == null && !(proposta?.modificatori?.length);
   return (
     <div className="stack rq-dec" role="group" aria-label="Decisione">
       <div className="sysmsg gold">
@@ -228,6 +230,12 @@ function ModuloAbilita({ tipo, m, set, ctx }: {
         : !voc ? <p className="small muted">Caricamento…</p>
           : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
             : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+      {tipo === "specializzazione" && (
+        <div className="field">
+          <span className="label" title="Ciò che la specializzazione cambia sempre ai numeri del personaggio: statistiche, valori derivati, massimi delle risorse e, per un miracolo, la sua potenza. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
+          <ModificatoriEditor id="rq-dec-mod" righe={m.modificatori} onChange={(modificatori) => set({ modificatori })} limiti={limitiSpecializzazione(!!ctx.miracolo)} />
+        </div>
+      )}
       {ctx.miracolo && (
         <div className="field">
           <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>

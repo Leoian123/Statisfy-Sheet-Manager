@@ -178,8 +178,9 @@ def combat_reset(char_id: int, user: User = Depends(current_user), db: Session =
 
 def _status_della_morte(db: Session, c, user: User) -> list[dict]:
     """D50: il malus e il bonus della morte sono due status del catalogo, trovati dal flag (`malus_morte`,
-    `bonus_morte`) e applicati per la durata che la loro definizione suggerisce. Agiranno sui numeri quando ci
-    saranno i modificatori (passo 8). Ritorna ciò che è stato applicato: [{flag, id, nome, descrizione, polarita,
+    `bonus_morte`) e applicati per la durata che la loro definizione suggerisce. Sui numeri agiscono con i loro
+    modificatori (passo 8, app/modificatori.py): il malus toglie il 10% a ogni statistica per ogni stack, il bonus
+    aggiunge 50 al Bonus EXP. Ritorna ciò che è stato applicato: [{flag, id, nome, descrizione, polarita,
     durata_s, stack}].
     **Morire di nuovo (D57)**: chi ha già addosso il malus lo riceve un'altra volta e gli stack si sommano (due morti
     in un'ora = due stack, −20%); la durata torna quella piena per tutti gli stack, come per ogni status che si somma.
@@ -225,7 +226,14 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
     if not p["protected"]:
         c.level = p["level"]
         c.exp_pct = p["exp_pct"]
-    mx = maxes_of(rules_input(c))  # le statistiche non cambiano con la morte: i massimi restano quelli delle stat
+    # D50: chi muore perde gli status che ha addosso, tranne quelli che persistono alla morte; poi, se il livello non
+    # è protetto, riceve i due status della morte. «Nuovo scontro» invece non tocca gli status.
+    persi = SI.alla_morte(db, c)
+    applicati = [] if p["protected"] else _status_della_morte(db, c, user)
+    # I massimi si leggono **dopo**: gli status persi e la penalità appena ricevuta cambiano le statistiche (passo 8),
+    # e chi rinasce indebolito rinasce con i massimi di adesso
+    db.flush()
+    mx = maxes_of(rules_input(c))
     if data.respawn == "checkpoint":
         r = {k: rules.js_round(mx[k] / 2) for k in mx}
         parts = " · ".join(f"{rules.resource_label(k)} {n(r[k])}" for k in r)
@@ -233,10 +241,6 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
     else:
         r = {**rules.clamp_resources(r, mx), "hp": 1}  # le altre risorse restano come sono (entro il massimo)
         res_line = "Rinascita sul posto: 1 HP."
-    # D50: chi muore perde gli status che ha addosso, tranne quelli che persistono alla morte; poi, se il livello non
-    # è protetto, riceve i due status della morte. «Nuovo scontro» invece non tocca gli status.
-    persi = SI.alla_morte(db, c)
-    applicati = [] if p["protected"] else _status_della_morte(db, c, user)
     combat.update({"turn": 1, "cooldowns": [], "log": []})
     visti = [x["nome"] for x in persi if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
     if p["protected"]:

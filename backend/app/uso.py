@@ -247,14 +247,16 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
         return []
     tab = AB.tabella(db)
     righe = {r.id: r for r in PA._righe(db, p)}
+    potenze = PA.potenza_per_motore(db, p, conosciute)
     out: list[dict] = []
     for x in conosciute:
         r = righe[x["id"]]
         base = {"istanza_id": x["id"], "abilita_id": x["abilita_id"], "tipo_abilita": x["tipo"], "fonte": "catalogo",
                 "grado": x["grado"], "efficacia": x["efficacia"] or x["grado"], "livello_lancio": x["livello_lancio"],
-                # la potenza di un miracolo per chi lo invoca ({a, b, fede}: D16, D27): il motore la legge da qui per gli
-                # effetti con base `potenza`. Senza, un effetto così varrebbe 0
-                **({"potenza": x["potenza"]} if x.get("potenza") else {})}
+                # la potenza di un miracolo per chi lo invoca ({a, b, fede, mods}: D16, D27): il motore la legge da
+                # qui per gli effetti con base `potenza`. Senza, un effetto così varrebbe 0. `mods` = i modificatori
+                # che lo scontro non ricalcola da solo (passo 8); quelli degli status li aggiunge il motore, dal vivo
+                **({"potenza": potenze[x["id"]]} if x["id"] in potenze else {})}
         if x["mech"]:
             grezza = dict(x["mech"])
             if x["tipo"] == "incantesimo":

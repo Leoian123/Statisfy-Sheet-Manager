@@ -1,6 +1,7 @@
 // Tipi del contratto API v1 (docs/API.md). Il frontend non calcola regole: mostra ciò che riceve.
 import type { AbilitaConosciuta } from "./pgAbilita";
 import type { Mech } from "./mech";
+import type { Spiegazione } from "./modificatori";
 
 export type Role = "master" | "player";
 
@@ -34,6 +35,8 @@ export interface StatRow {
   /** Bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano. */
   oggetti: number;
   note?: string | null;
+  /** C'è solo se un modificatore (status, specializzazione…) tocca il totale: la spiegazione del calcolo (D17). */
+  modificatori?: Spiegazione;
   total: number;
 }
 
@@ -48,6 +51,8 @@ export interface Derived {
   value: number;
   formula: string;
   explain: string;
+  /** C'è solo se un modificatore tocca la derivata (il valore finale o un parametro della formula): il calcolo (D17). */
+  modificatori?: Spiegazione;
   src: string;
   note?: string | null;
   cap?: number | null;

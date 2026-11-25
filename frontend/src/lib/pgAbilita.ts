@@ -4,6 +4,7 @@ import type { AbilitaDef } from "../api/abilita.ts";
 import type { Mech } from "../api/mech.ts";
 import type { AbilitaConosciuta, Aggiunta, Particolarita } from "../api/pgAbilita.ts";
 import { TIPO_BREVE, norm } from "./abilita.ts";
+import { righeSpiegazione, testoModificatori } from "./modificatori.ts";
 
 const ROMANI: [number, string][] = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
                                      [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
@@ -42,7 +43,16 @@ const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4,
 /** «50 + 0,1 × Fede 120 = 62»: la potenza di un miracolo per chi lo conosce; "" se non è definita. */
 export function testoPotenza(a: AbilitaConosciuta): string {
   const p = a.potenza;
-  return p ? `${dec(p.a)} + ${dec(p.b)} × Fede ${dec(p.fede)} = ${dec(p.valore)}` : "";
+  if (!p) return "";
+  const base = `${dec(p.a)} + ${dec(p.b)} × Fede ${dec(p.fede)}`;
+  // con dei modificatori (specializzazioni, status: D27) si legge anche da dove parte e che cosa l'ha cambiata
+  const mod = righeSpiegazione(p.modificatori);
+  return mod.length ? `${base} = ${dec(p.modificatori!.base)} → ${dec(p.valore)} (${mod.map((r) => r.testo).join("; ")})` : `${base} = ${dec(p.valore)}`;
+}
+
+/** Ciò che una particolarità fa, in una riga: la meccanica e, per una specializzazione, i modificatori. */
+export function testoParticolarita(p: Particolarita): string {
+  return [p.mech_testo, testoModificatori(p.modificatori)].filter(Boolean).join(" · ");
 }
 
 /** Il ciclo si può chiudere: l'abilità è al grado X (o oltre). È il momento della specializzazione. */
@@ -54,7 +64,7 @@ export const haSpecializzazioni = (a: AbilitaConosciuta) => a.tipo === "incantes
 
 export function rigaParticolarita(p: Particolarita): string {
   const chi = p.concessa_da_nome ? ` · concessa da ${p.concessa_da_nome}` : "";
-  return `${p.tipo === "variante" ? "Variante" : "Specializzazione"} (grado ${romano(p.grado_nascita)}, ciclo ${p.ciclo}${chi}): ${p.mech_testo || "senza effetti leggibili"}`
+  return `${p.tipo === "variante" ? "Variante" : "Specializzazione"} (grado ${romano(p.grado_nascita)}, ciclo ${p.ciclo}${chi}): ${testoParticolarita(p) || "senza effetti leggibili"}`
     + (p.contesto_dio ? `\n   Il dio: ${p.contesto_dio}` : "");
 }
 

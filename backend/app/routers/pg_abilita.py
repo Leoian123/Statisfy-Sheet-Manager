@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import modificatori as MOD
 from .. import pg_abilita as PA
 from .. import uso as USO
 from .. import richieste_abilita as RA
@@ -59,12 +60,15 @@ class ParticolaritaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mech: dict[str, Any]
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+    # solo per una specializzazione (D33): ciò che cambia a statistiche, derivate, massimi e potenza
+    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class ParticolaritaModifica(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mech: dict[str, Any] | None = None
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class UsoIn(BaseModel):
@@ -103,7 +107,8 @@ def _particolarita(db: Session, pid: int):
 
 
 def _conosciute(db: Session, p, **extra) -> dict:
-    return {**extra, "portatore": {**PA.chiave_di(p), "nome": p.name}, "abilita": PA.di(db, p)}
+    # queste rotte sono del Master: legge anche il nome di uno status nascosto nella spiegazione di una potenza
+    return {**extra, "portatore": {**PA.chiave_di(p), "nome": p.name}, "abilita": PA.di(db, p, nascosti=True)}
 
 
 @router.get("/portatori/{tipo}/{pid}")
@@ -195,6 +200,9 @@ def aggiungi_variante(iid: int, data: ParticolaritaIn, user: User = Depends(curr
     """Il Master concede direttamente una variante (incantesimi e miracoli; una skill non ne ha)."""
     r, p = _istanza(db, iid)
     try:
+        if data.modificatori:
+            raise PA.IstanzaNonValida("Solo una specializzazione porta modificatori: una variante cambia come si usa "
+                                      "l'abilità.")
         part = PA.aggiungi_variante(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio)
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
@@ -208,7 +216,8 @@ def specializza(iid: int, data: ParticolaritaIn, user: User = Depends(current_us
     crescono di uno, l'abilità riparte dal grado I)."""
     r, p = _istanza(db, iid)
     try:
-        part = PA.specializza(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio)
+        part = PA.specializza(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio,
+                              modificatori=MOD.righe_di(data.modificatori))
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
@@ -220,6 +229,8 @@ def modifica_particolarita(pid: int, data: ParticolaritaModifica, db: Session = 
     """Corregge ciò che la particolarità aggiunge o la nota sul dio (`contesto_dio: null` la svuota)."""
     part, _r, p = _particolarita(db, pid)
     campi = {k: getattr(data, k) for k in data.model_fields_set}
+    if "modificatori" in campi:
+        campi["modificatori"] = MOD.righe_di(campi["modificatori"]) or []
     if campi.get("mech", ...) is None:
         raise HTTPException(422, "Una particolarità ha sempre la sua meccanica: per toglierla, elimina la particolarità.")
     if not campi:

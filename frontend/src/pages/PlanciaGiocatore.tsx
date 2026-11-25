@@ -65,10 +65,10 @@ export function PlanciaGiocatore() {
   const { char, setChar, error, reload } = useCharacter(id);
   if (error && !char) return <ErrorBox title="Plancia di gioco" message={error} action={<button className="btn" type="button" onClick={reload}>Riprova</button>} />;
   if (!char || char.id !== id) return <Loading text="Il tavolo si prepara…" />;
-  return <Board key={char.id} c={char} setChar={setChar} />;
+  return <Board key={char.id} c={char} setChar={setChar} reload={reload} />;
 }
 
-function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }) {
+function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) => void; reload: () => void }) {
   const toast = useToast();
   const { rules, refreshChars } = useAppData();
   const { user } = useAuth();
@@ -317,7 +317,7 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
             {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
             <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px"
-              onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); }} />
+              onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); }} onNumeri={reload} />
           </Win>
           <Win title="Allegati al tiro" className="pg-sec sec-allegati" right={list.length ? <span className="chip gold num">{signed(sum)}</span> : undefined}>
             {list.length ? (

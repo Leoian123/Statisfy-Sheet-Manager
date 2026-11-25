@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from app import catalogo, config, decisioni, engine as E, mech as MECH, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
+from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
 from conftest import chiave, pre_alembic, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, old, start
@@ -58,9 +58,9 @@ MODIFICATORI_DI_PRIMA = {
     "tick_cura": "Recupera valore HP (× stack) a inizio turno",
 }
 # Dal passo 7d (D27): il Master può aumentare o diminuire la potenza dei miracoli di chi porta lo status.
-MODIFICATORI_DI_OGGI = {**MODIFICATORI_DI_PRIMA,
-                        "potenza_miracoli": "Potenza dei miracoli che invoca +valore% (negativo = in meno): il favore del dio, "
-                                            "se il Master vuole (D27)"}
+# Il passo 7d aveva aggiunto «potenza_miracoli»; dal passo 8 non è più un flag: è una riga di `modificatore` sulla
+# potenza (tests/test_passo8.py). L'elenco torna quello di prima.
+MODIFICATORI_DI_OGGI = dict(MODIFICATORI_DI_PRIMA)
 
 
 def revisione(quale="0008"):
@@ -89,7 +89,8 @@ def senza_id(tab: dict) -> dict:
     nome = {d["id"]: d["nome"] for d in tab["def"].values()}
     n = lambda i: nome.get(i)  # noqa: E731
     tipi = tab["tipi_danno"]  # i tipi di danno sono riferimenti per id (D41): qui diventano i loro nomi
-    return {"def": {d["nome"]: {**{k: v for k, v in d.items() if k != "id"}, "diventa_id": n(d["diventa_id"]),
+    # le righe di `modificatore` (passo 8) portano id del database: si provano a parte, in tests/test_passo8.py
+    return {"def": {d["nome"]: {**{k: v for k, v in d.items() if k not in ("id", "modificatori")}, "diventa_id": n(d["diventa_id"]),
                                 "catena": [n(i) for i in d["catena"]], "tipo": TD.nome(tipi, d["tipo"])}
                     for d in tab["def"].values()},
             "nomi": {k: n(v) for k, v in tab["nomi"].items()}, "base": {k: n(v) for k, v in tab["base"].items()},
@@ -246,6 +247,7 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
         assert senza_id(dalla_revisione) == senza_id(status_seed())  # ciò che i test del motore usano senza database
         # svuotato il catalogo, il seed dell'app ricrea le stesse definizioni
         ids = list(db.scalars(select(Status.voce_id)))
+        db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(ids)))  # passo 8: le righe dei due status della morte
         db.execute(update(Status).values(diventa_id=None))
         db.execute(delete(Status))
         db.execute(delete(VoceFlag).where(VoceFlag.voce_id.in_(ids)))

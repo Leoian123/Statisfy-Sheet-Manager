@@ -77,7 +77,9 @@ def test_ki_death(client):
     r = client.post(f"/api/characters/{cid}/death", json={"respawn": "here", "hubris": False}, headers=h).json()
     assert r["resources"]["hp"] == 1 and r["resources"]["ki"] == 300
     r = client.post(f"/api/characters/{cid}/death", json={"respawn": "checkpoint", "hubris": False}, headers=h).json()
-    assert r["resources"]["ki"] == 2966 and "KI 2.966" in r["combat"]["log"][-1]
+    # Passo 8 (D50, D57): due morti, −20% a ogni statistica, anche a quella del KI: il massimo scende da 5932 a 4765,6
+    # e al checkpoint se ne riceve la metà (prima: 2966)
+    assert r["resources"]["ki"] == 2383 and "KI 2.383" in r["combat"]["log"][-1]
 
 
 def test_master_adds_and_removes_ki(client, master):

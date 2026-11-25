@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, config, dei, risorse, rules, sfere, statistiche, status
+from . import abilita, config, dei, modificatori, risorse, rules, sfere, statistiche, status
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -337,6 +337,7 @@ def seed(db: Session) -> None:
     sfere.assicura_seed(db)    # le sfere della magia con compatibilità e metamagie (passo 5)
     dei.assicura_seed(db)      # gli dei (passo 5)
     status.assicura_seed(db)   # gli status del motore di combattimento (passo 6a)
+    modificatori.assicura_seed(db)  # ciò che i due status della morte fanno ai numeri (passo 8, D50)
     risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}

@@ -8,6 +8,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from . import calcolo
+
 BASE_STATS = ["STR", "DEX", "VIT", "INT"]
 STAT_NAMES = {"STR": "Forza", "DEX": "Destrezza", "VIT": "Vitalità", "INT": "Intelligenza"}
 
@@ -118,8 +120,38 @@ def clean(n: float) -> float | int:
     return int(n) if float(n).is_integer() else n
 
 
+# Le colonne che sono bonus fissi portati dalla scheda (D25): entrano nel calcolo come `somma`, dopo un eventuale
+# `imposta`. Le altre fanno la base. I titoli diventano modificatori veri al passo 9, gli oggetti quando saranno entità.
+COLONNE_BONUS = {"titoli": "Titoli", "oggetti": "Oggetti"}
+COLONNE_BASE = [k for k in SOURCE_KEYS if k not in COLONNE_BONUS]
+
+
+def stat_esito(row: dict) -> dict:
+    """Il totale di una statistica, dalla **funzione unica** (app/calcolo.py; D17, D25): la base sono le colonne
+    proprie della riga; le colonne «Titoli» e «Oggetti» sono bonus fissi (`somma`); poi i modificatori che il
+    portatore ha su quella statistica (`row["mods"]`, messi da `con_modificatori`: status, specializzazioni…)."""
+    base = sum(num(row.get(k)) for k in COLONNE_BASE)
+    mods = [m for k, nome in COLONNE_BONUS.items() for m in calcolo.implicito(nome, row.get(k))]
+    return calcolo.calcola(base, mods + list(row.get("mods") or []))
+
+
 def stat_total(row: dict) -> float | int:
-    return clean(sum(num(row.get(k)) for k in SOURCE_KEYS))
+    return clean(stat_esito(row)["valore"])
+
+
+def stat_spiegazione(row: dict) -> dict | None:
+    """`explain` del totale di una statistica: None se nessun modificatore la tocca."""
+    return calcolo.spiega(stat_esito(row)) if row.get("mods") else None
+
+
+def con_modificatori(c: dict, mods: list[dict] | None) -> dict:
+    """La scheda `c` con i modificatori del suo portatore (app/modificatori.del_portatore): `c["modificatori"]` è
+    l'elenco intero, e ogni riga di statistica porta in `mods` quelli che la riguardano. Da qui in poi ogni totale,
+    derivata, massimo e potenza calcolati su `c` ne tengono conto. Senza modificatori `c` torna com'è."""
+    if not mods:
+        return c
+    return {**c, "modificatori": list(mods),
+            "stats": [{**r, "mods": calcolo.per_statistica(mods, r.get("stat_id"))} for r in c.get("stats") or []]}
 
 
 def totals(stats: list[dict]) -> dict[str, float | int]:
@@ -158,16 +190,19 @@ DERIVED: list[dict] = [
     {"key": "carico", "label": "Carico massimo", "fmt": "kg", "src": "Regole",
      "calc": lambda t, c: 50 + t["STR"] * 2, "formula": "50 + STR×2 kg"},
     # Con la Fortuna (statistica emergente con il flag `fortuna`, D9) l'Evasione è (DEX + Fortuna)/20
-    {"key": "evasione", "label": "Evasione", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: (t["DEX"] + emergent_total(c, flag="fortuna")) / 20, "formula": "DEX / 20 %",
-     "formula_for": lambda c: f"(DEX + {_code(c, 'fortuna')}) / 20 %" if _has_flag(c, "fortuna") else "DEX / 20 %",
-     "explain": lambda t, c: (f"({_f(t['DEX'])} + {_f(emergent_total(c, flag='fortuna'))}) / 20" if _has_flag(c, "fortuna")
-                              else f"{_f(t['DEX'])} / 20")},
+    {"key": "evasione", "label": "Evasione", "fmt": "pct", "src": "Regole", "params": {"divisore": 20},
+     "calc": lambda t, c, p: _div(t["DEX"] + emergent_total(c, flag="fortuna"), p["divisore"]), "formula": "DEX / 20 %",
+     "formula_for": lambda c, p: (f"(DEX + {_code(c, 'fortuna')}) / {_f(p['divisore'])} %" if _has_flag(c, "fortuna")
+                                  else f"DEX / {_f(p['divisore'])} %"),
+     "explain": lambda t, c, p: (f"({_f(t['DEX'])} + {_f(emergent_total(c, flag='fortuna'))}) / {_f(p['divisore'])}"
+                                 if _has_flag(c, "fortuna") else f"{_f(t['DEX'])} / {_f(p['divisore'])}")},
     {"key": "precisione", "label": "Precisione", "fmt": "pct", "src": "Regole",
      "calc": lambda t, c: 70 + t["DEX"] / 10, "formula": "70 + DEX/10 %"},
     {"slot": "regen_sistema"},     # rigenerazioni delle risorse di sistema mostrate sulla scheda
-    {"key": "bonusExp", "label": "Bonus EXP", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: t["INT"] / 20, "formula": "INT / 20 %"},
+    {"key": "bonusExp", "label": "Bonus EXP", "fmt": "pct", "src": "Regole", "params": {"divisore": 20},
+     "calc": lambda t, c, p: _div(t["INT"], p["divisore"]), "formula": "INT / 20 %",
+     "formula_for": lambda c, p: f"INT / {_f(p['divisore'])} %",
+     "explain": lambda t, c, p: f"{_f(t['INT'])} / {_f(p['divisore'])}"},
     {"key": "moltFis", "label": "Molt. danno fisico", "fmt": "mult", "src": "Regole",
      "calc": lambda t, c: 1 + t["STR"] / 100, "formula": "1 + STR/100"},
     {"key": "moltMag", "label": "Molt. danno magico", "fmt": "mult", "src": "Regole (decisa il 19/11/2026)",
@@ -203,18 +238,73 @@ DERIVED: list[dict] = [
      "calc": lambda t, c: 1 + t["DEX"] * 0.005, "formula": "1 + DEX×0.005"},
     {"key": "velocita", "label": "Velocità movimento", "fmt": "pct", "src": "Regole",
      "calc": lambda t, c: 100 + t["DEX"] / 5, "formula": "100 + DEX/5 %"},
-    {"key": "resVeleni", "label": "Res. veleni", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: t["VIT"] / 5, "formula": "VIT / 5 %"},
-    {"key": "resElementi", "label": "Res. elementi", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: t["VIT"] / 10, "formula": "VIT / 10 %"},
+    {"key": "resVeleni", "label": "Res. veleni", "fmt": "pct", "src": "Regole", "params": {"divisore": 5},
+     "calc": lambda t, c, p: _div(t["VIT"], p["divisore"]), "formula": "VIT / 5 %",
+     "formula_for": lambda c, p: f"VIT / {_f(p['divisore'])} %",
+     "explain": lambda t, c, p: f"{_f(t['VIT'])} / {_f(p['divisore'])}"},
+    {"key": "resElementi", "label": "Res. elementi", "fmt": "pct", "src": "Regole", "params": {"divisore": 10},
+     "calc": lambda t, c, p: _div(t["VIT"], p["divisore"]), "formula": "VIT / 10 %",
+     "formula_for": lambda c, p: f"VIT / {_f(p['divisore'])} %",
+     "explain": lambda t, c, p: f"{_f(t['VIT'])} / {_f(p['divisore'])}"},
     # Derivate delle statistiche avanzate: compaiono solo se il PG ha quella statistica
+    # `bonusFortuna(divisore=100)`: «Re dei Giochi» è `imposta divisore = 50`, «All In» `imposta divisore = 1` (D9, D17)
     {"key": "bonusFortuna", "label": "Bonus Fortuna sui tiri", "fmt": "dec", "src": "Regole", "only_flag": "fortuna",
-     "calc": lambda t, c: emergent_total(c, flag="fortuna") / 100, "formula": "Fortuna / 100",
-     "formula_for": lambda c: f"{_code(c, 'fortuna')} / 100",
-     "explain": lambda t, c: f"{_f(emergent_total(c, flag='fortuna'))} / 100"},
+     "params": {"divisore": 100},
+     "calc": lambda t, c, p: _div(emergent_total(c, flag="fortuna"), p["divisore"]), "formula": "Fortuna / 100",
+     "formula_for": lambda c, p: f"{_code(c, 'fortuna')} / {_f(p['divisore'])}",
+     "explain": lambda t, c, p: f"{_f(emergent_total(c, flag='fortuna'))} / {_f(p['divisore'])}"},
     {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
 ]
 DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati
+# **Il vocabolario chiuso dei bersagli `derivata` di un modificatore** (SCHEMA §3.8): le derivate Python, ciascuna con
+# i parametri che la sua formula dichiara e il loro valore predefinito. Un modificatore indica la chiave e, se vuole
+# cambiare un parametro invece del valore finale, il nome del parametro. Aggiungere una derivata o un parametro è una
+# modifica di questo elenco, cioè del codice.
+DERIVATE = {d["key"]: {"label": d["label"], "parametri": dict(d.get("params") or {})} for d in DERIVED if "key" in d}
+
+
+def _div(a: float, b: float) -> float:
+    """Divisione per un parametro che un modificatore può cambiare: un divisore portato a zero dà 0, non un errore."""
+    b = num(b)
+    return num(a) / b if b else 0.0
+
+
+def _mods(c: dict) -> list[dict]:
+    return c.get("modificatori") or []
+
+
+def parametri(d: dict, c: dict) -> tuple[dict, list[dict]]:
+    """I parametri della formula di una derivata **già modificati** (SCHEMA §3.8): ognuno parte dal valore dichiarato
+    e passa dalla funzione unica con i modificatori che lo riguardano. Ritorna ({nome: valore}, [esiti del calcolo])."""
+    valori, esiti = {}, []
+    for nome, predefinito in (d.get("params") or {}).items():
+        mods = calcolo.per_derivata(_mods(c), d["key"], nome) if "key" in d else []
+        if mods:
+            e = calcolo.calcola(predefinito, mods)
+            valori[nome] = e["valore"]
+            esiti.append(e)
+        else:
+            valori[nome] = predefinito
+    return valori, esiti
+
+
+def _calc(d: dict, t: dict, c: dict, p: dict) -> float:
+    return d["calc"](t, c, p) if "params" in d else d["calc"](t, c)
+
+
+def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
+    """Il valore di una derivata, dalla **funzione unica**: la formula (che legge i parametri già modificati) dà la
+    base; il bonus degli oggetti è un `somma` (D25); poi i modificatori sul valore finale. Il tetto delle derivate che
+    ne hanno uno (critico, blocco) resta l'ultima cosa, com'era.
+    Ritorna {base, bonus, valore, parametri, esito (del valore finale), esiti_parametri}."""
+    t = T(totals(c.get("stats") or [])) if t is None else t
+    p, esiti_p = parametri(d, c)
+    base = _cap(d, _calc(d, t, c, p))
+    bonus = num((c.get("item_bonus") or {}).get(d["key"]))
+    mods = d["mods"](c) if "mods" in d else calcolo.per_derivata(_mods(c), d["key"])
+    esito = calcolo.calcola(base, calcolo.implicito("Oggetti", bonus) + mods)
+    return {"base": base, "bonus": bonus, "valore": _cap(d, esito["valore"]), "parametri": p, "esito": esito,
+            "esiti_parametri": esiti_p}
 
 
 def emergent(stats: list[dict] | None, *, flag: str | None = None, stat_id: int | None = None) -> dict | None:
@@ -322,7 +412,10 @@ def resource_max_fn(c: dict) -> Callable[[int], float]:
         if r is None or rid in in_corso:
             return 0
         in_corso.add(rid)
-        fatte[rid] = clean(formula_value(r["max"], c, mx) + num(ib.get(r["code"])))
+        # la funzione unica: formula → bonus degli oggetti (`somma`) → modificatori sul massimo di questa risorsa
+        fatte[rid] = clean(calcolo.calcola(formula_value(r["max"], c, mx),
+                                           calcolo.implicito("Oggetti", ib.get(r["code"]))
+                                           + calcolo.per_risorsa(_mods(c), rid))["valore"])
         in_corso.discard(rid)
         return fatte[rid]
     return mx
@@ -335,9 +428,12 @@ def resource_maxes(c: dict) -> dict[str, float | int]:
 
 
 def resource_values(c: dict) -> dict[str, float | int]:
-    """Valori attuali delle risorse possedute, con la chiave delle API. Una risorsa mai toccata vale il massimo."""
+    """Valori attuali delle risorse possedute, con la chiave delle API. Una risorsa mai toccata vale il massimo.
+    **Mai oltre il massimo di adesso** (passo 8): un massimo può scendere mentre il valore salvato resta com'era (uno
+    status che toglie Vitalità, una specializzazione tolta), e allora si legge entro il nuovo massimo, com'è sempre
+    stato togliendo un oggetto. Ciò che si legge è ciò che si può spendere, e ciò che la prossima scrittura salva."""
     mx = resource_max_fn(c)
-    return {r["code"]: clean(num(r["attuale"])) if r.get("attuale") is not None else mx(r["id"])
+    return {r["code"]: clean(min(num(r["attuale"]), num(mx(r["id"])))) if r.get("attuale") is not None else mx(r["id"])
             for r in c.get("risorse") or []}
 
 
@@ -398,9 +494,12 @@ def _resource_derived(c: dict) -> dict[str, list[dict]]:
     def val(t: dict) -> str:
         return _f(mx(t["risorsa_id"]) if t.get("risorsa_id") is not None else emergent_total(c, stat_id=t.get("stat_id")))
 
-    def voce(key: str, label: str, fmt: str, f: dict, coda: str = "", note: str | None = None) -> dict:
+    def voce(key: str, label: str, fmt: str, f: dict, coda: str = "", note: str | None = None,
+             risorsa_id: int | None = None) -> dict:
+        # i modificatori di un massimo sono quelli della risorsa (per id); una rigenerazione non ne ha
         d = {"key": key, "label": label, "fmt": fmt, "src": f.get("fonte") or "Regole",
              "calc": lambda t, c2, f=f: formula_value(f, c2, mx),
+             "mods": lambda c2, rid=risorsa_id: calcolo.per_risorsa(_mods(c2), rid),
              "formula": formula_text_of(f) + coda, "explain": lambda t, c2, f=f: formula_text_of(f, val) + coda}
         if note:
             d["note"] = lambda c2, note=note: note
@@ -408,7 +507,7 @@ def _resource_derived(c: dict) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {"risorse_sistema": [], "regen_sistema": [], "risorse_catalogo": []}
     for r in c.get("risorse") or []:
         label = f"{r['codice']} max" if r["name"] == r["codice"] else f"{r['name']} ({r['codice']}) max"
-        massimo = voce(r["code"], label, "int", r["max"], note=r.get("note"))
+        massimo = voce(r["code"], label, "int", r["max"], note=r.get("note"), risorsa_id=r["id"])
         regen = [voce(g["chiave"], g.get("etichetta") or f"Regen {r['codice']}", "permin" if g["ogni"] == 60 else "dec",
                       g["formula"], f" {g['unita']}" if g.get("unita") else "")
                  for g in r.get("regen") or [] if g.get("chiave")]
@@ -457,16 +556,22 @@ def _cap(d: dict, v: float) -> float:
 def derived_values(c: dict) -> dict[str, float]:
     """Valore base di ogni derivata (senza bonus oggetti, con tetto). c = {stats, equip?, magia?}."""
     t = T(totals(c.get("stats") or []))
-    return {d["key"]: clean(_cap(d, d["calc"](t, c))) for d in derived_for(c)}
+    return {d["key"]: clean(derivata_esito(d, c, t)["base"]) for d in derived_for(c)}
 
 
-def formula_text(d: dict, c: dict) -> str:
-    return d["formula_for"](c) if "formula_for" in d else d["formula"]
+def formula_text(d: dict, c: dict, p: dict | None = None) -> str:
+    if "formula_for" not in d:
+        return d["formula"]
+    if "params" in d:
+        return d["formula_for"](c, parametri(d, c)[0] if p is None else p)
+    return d["formula_for"](c)
 
 
-def explain(d: dict, c: dict) -> str:
+def explain(d: dict, c: dict, p: dict | None = None) -> str:
     t = T(totals(c.get("stats") or []))
     if "explain" in d:
+        if "params" in d:
+            return d["explain"](t, c, parametri(d, c)[0] if p is None else p)
         return d["explain"](t, c)
     s = re.sub(r" \(.*\)$", "", d["formula"])
     s = re.sub(r" %$", "", s)
@@ -478,18 +583,36 @@ def explain(d: dict, c: dict) -> str:
 def derived(c: dict) -> list[dict]:
     """Lista Derived completa per la risposta API."""
     t = T(totals(c.get("stats") or []))
-    ib = c.get("item_bonus") or {}
     out = []
     for d in derived_for(c):
-        base = _cap(d, d["calc"](t, c))
-        bonus = num(ib.get(d["key"]))
-        out.append({
+        e = derivata_esito(d, c, t)
+        riga = {
             "key": d["key"], "label": d["label"], "fmt": d["fmt"],
-            "base": clean(base), "bonus": clean(bonus), "value": clean(_cap(d, base + bonus)),
-            "formula": formula_text(d, c), "explain": explain(d, c),
+            "base": clean(e["base"]), "bonus": clean(e["bonus"]), "value": clean(e["valore"]),
+            "formula": formula_text(d, c, e["parametri"]), "explain": explain(d, c, e["parametri"]),
             "src": d["src"], "note": d["note"](c) if "note" in d else None,
             "cap": d.get("cap"), "disputed": False,
-        })
+        }
+        # `explain` dei modificatori (D17): applicati e scartati, sui parametri della formula e sul valore finale.
+        # C'è solo quando un modificatore tocca la derivata: senza, la riga è quella di sempre
+        sp = calcolo.spiega(*e["esiti_parametri"], e["esito"], valore=e["valore"])
+        if sp:
+            riga["modificatori"] = sp
+        out.append(riga)
+    return out
+
+
+def derived_combat(c: dict, chiavi: tuple[str, ...]) -> dict[str, dict]:
+    """Per lo scontro: di ogni derivata richiesta {valore (com'è sulla scheda), base, mods (ciò che il calcolo ha
+    usato oltre la base: bonus degli oggetti e modificatori)}. Il motore ricalcola dal vivo con gli status che cambiano
+    durante lo scontro (engine.stat), con la stessa funzione unica."""
+    t = T(totals(c.get("stats") or []))
+    out = {}
+    for d in derived_for(c):
+        if d["key"] in chiavi:
+            e = derivata_esito(d, c, t)
+            out[d["key"]] = {"valore": clean(e["valore"]), "base": clean(e["base"]),
+                             "mods": [*e["esito"]["applicati"], *e["esito"]["scartati"]]}
     return out
 
 
@@ -1553,12 +1676,20 @@ def char_fede(stats: list[dict]) -> float:
     return stat_total(row) if row else 0
 
 
-def potenza_miracolo(a: Any, b: Any, fede: Any) -> float:
-    """**La potenza di un miracolo** (D16, D27): `a + b × Fede`. `a` è ciò che il miracolo fa senza Fede, `b` quanto
-    aggiunge ogni punto di Fede; stanno sulla definizione del miracolo. Senza Fede (assente o 0) la potenza è `a`.
-    Nessun tetto, nessun requisito, nessun moltiplicatore di chi invoca; il favore del dio non entra nella formula.
-    È l'unico punto che la calcola: lo usano il motore (base `potenza` della meccanica), la scheda e gli editor."""
-    return num(a) + num(b) * max(0.0, num(fede))
+def potenza_esito(a: Any, b: Any, fede: Any, mods: list[dict] | None = None) -> dict:
+    """**La potenza di un miracolo** (D16, D27): la base è `a + b × Fede` (`a` = ciò che il miracolo fa senza Fede,
+    `b` = quanto aggiunge ogni punto di Fede; stanno sulla definizione). Poi i modificatori sulla potenza (`mods`,
+    già scelti per quel miracolo con `calcolo.per_potenza`), dalla **funzione unica**: `imposta`, `somma`, `aumenta`
+    da specializzazioni, status e titoli (D27, D33). Nessun tetto, nessun requisito, nessun moltiplicatore di chi
+    invoca; il favore del dio conta solo se qualcuno lo esprime con un modificatore.
+    Ritorna l'esito del calcolo (app/calcolo.calcola). È l'unico punto che la calcola: lo usano il motore (base
+    `potenza` della meccanica), la scheda, la Forgia e le richieste."""
+    return calcolo.calcola(num(a) + num(b) * max(0.0, num(fede)), mods)
+
+
+def potenza_miracolo(a: Any, b: Any, fede: Any, mods: list[dict] | None = None) -> float:
+    """Il valore della potenza di un miracolo (vedi `potenza_esito`). Senza modificatori è `a + b × Fede`."""
+    return potenza_esito(a, b, fede, mods)["valore"]
 
 
 def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:

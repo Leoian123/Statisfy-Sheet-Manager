@@ -5,6 +5,7 @@
 import { request } from "./client";
 import type { Mech } from "./mech";
 import type { Aggiunta } from "./pgAbilita";
+import type { RigaMod } from "./modificatori";
 import type { Ticket } from "./tickets";
 
 export type TipoRichiestaAbilita = "evoluzione" | "variante" | "specializzazione" | "miracolo";
@@ -22,7 +23,7 @@ export interface OpzioniRichieste {
 export interface NuovaSkill { nome: string; descrizione?: string; categoria_id?: number | null; mech?: Mech | null; x_ciclo?: number | null }
 export interface ContenutoEvoluzione { istanza_id: number; abilita_id?: number | null; nuova?: NuovaSkill | null }
 export interface ContenutoVariante { istanza_id: number; mech: Aggiunta; contesto_dio?: string | null }
-export interface ContenutoSpecializzazione { istanza_id: number; mech?: Aggiunta | null; contesto_dio?: string | null }
+export interface ContenutoSpecializzazione { istanza_id: number; mech?: Aggiunta | null; contesto_dio?: string | null; modificatori?: RigaMod[] | null }
 export interface ForgiaMiracolo { natura: string; livello: number; costo: number; ricarica: number; voti: string[]; contro: string; contro_nota: string }
 export interface ContenutoMiracolo {
   nome: string; descrizione?: string; dio_id: number; potenza_a?: number | null; potenza_b?: number | null;
@@ -43,6 +44,8 @@ export interface ContestoRichiesta {
   base_testo?: string;
   /** l'abilità è un miracolo: c'è la nota sul rapporto con il dio */
   miracolo?: boolean;
+  /** solo per una specializzazione: i modificatori del contenuto (D33) */
+  modificatori?: RigaMod[];
   rami?: Ramo[];
   categorie?: { id: number; nome: string }[];
   categoria_madre_id?: number | null;

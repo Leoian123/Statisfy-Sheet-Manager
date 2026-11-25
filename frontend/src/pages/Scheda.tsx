@@ -41,7 +41,7 @@ export function Scheda() {
   const { char, setChar, error, reload } = useCharacter(id);
   if (error && !char) return <ErrorBox title="Scheda personaggio" message={error} action={<button className="btn" type="button" onClick={reload}>Riprova</button>} />;
   if (!char) return <Loading text="Caricamento scheda…" />;
-  return <SchedaView c={char} onChange={setChar} />;
+  return <SchedaView c={char} onChange={setChar} onReload={reload} />;
 }
 
 /** Il Master modifica ogni sezione; il giocatore resta in sola lettura sui campi del Master. */
@@ -49,7 +49,7 @@ function useIsMaster() {
   return useAuth().user?.role === "master";
 }
 
-function SchedaView({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
+function SchedaView({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   const d = dmap(c.derived);
   return (
     <>
@@ -66,7 +66,7 @@ function SchedaView({ c, onChange }: { c: Character; onChange: (c: Character) =>
           </Win>
         </div>
       </div>
-      <Details c={c} onChange={onChange} />
+      <Details c={c} onChange={onChange} onReload={onReload} />
     </>
   );
 }
@@ -219,7 +219,7 @@ function tabSubset(tab: TabKey): ListSubset | undefined {
   };
 }
 
-function Details({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
+function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   const [tab, setTab] = useState<TabKey>(() => (hasProfile(c) ? "profilo" : "titoli"));
   const master = useIsMaster();
   const [edit, setEdit] = useState(false);
@@ -254,7 +254,7 @@ function Details({ c, onChange }: { c: Character; onChange: (c: Character) => vo
     <Win title="Dettagli" right={modificabile ? <EditToggle on={false} onClick={() => setEdit(true)} label={label} /> : undefined}>
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
         {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master}
-          onChange={(abilita) => onChange({ ...c, abilita })} />}
+          onChange={(abilita) => onChange({ ...c, abilita })} onNumeri={onReload} />}
         {VECCHIE[tab] && <p className="small pa-vecchie" role="note">
           <b>Abilità vecchie.</b> Queste {VECCHIE[tab]} sono scritte sulla scheda da prima del catalogo: si leggono soltanto, non
           si usano più (né in scontro né da «Usa abilità») e non verranno convertite. Le abilità del personaggio sono nella tab «Abilità»{master ? ": dagliele dal catalogo." : "."}</p>}

@@ -1058,6 +1058,36 @@ Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](AUDIT_7.md).
 515. **`sfere.per_codice` confronta nella forma del catalogo** (maiuscole e accenti non contano), e `sfere.crea` la usa per i doppioni.
 516. **`abilita.py` non interroga più `dio` e `sfera`**: passa da `dei.per_id`, `sfere.per_id` e `sfere.definizioni`. `richieste_abilita` non interroga più `abilita` e `dio`: passa da `abilita.rami_di` e `dei.per_id`.
 
+600. **(Passo 8, numeri provvisori.) Una riga, un bersaglio, per id.** Statistica, risorsa e miracolo sono riferimenti al catalogo. Una derivata si indica con la sua chiave e, se serve, con il parametro della formula: sono due elenchi chiusi scritti nel programma (`rules.DERIVATE`), non nel database. Aggiungere una derivata non richiede una revisione.
+601. **La fonte la decide chi concede.** Uno status è un effetto in corso: `attiva`. Una specializzazione, e poi titoli, razza, classi e talenti: `passiva`. L'editor non la chiede.
+602. **`aumenta` si scrive in punti percentuali**: −10 vuol dire −10%.
+603. **Un valore scritto sulla riga vale per ogni stack** (`somma` e `aumenta`): due stack di −10% fanno −20% (D57). Un `imposta` non si moltiplica mai.
+604. **Una riga di status può non avere un valore**: allora vale l'intensità con cui lo status è stato applicato, com'è, senza moltiplicarla per gli stack. È ciò che faceva il flag «potenza dei miracoli». Solo gli status: nient'altro ha un'istanza con un'intensità.
+605. **Uno status derivato porta anche i modificatori del genitore**, come ne eredita i flag.
+606. **«Tutte le statistiche» è una riga per statistica.** Una statistica creata dopo viene coperta da sola per le voci che modificano allo stesso modo tutte le altre.
+607. **Sulla potenza, senza un miracolo indicato, la riga vale per tutti i miracoli del portatore.** Una specializzazione agisce solo sul miracolo della sua istanza: lo scrive il programma.
+608. **I bonus fissi che la scheda porta già sono `somma`** (D25): le colonne «Titoli» e «Oggetti» delle statistiche e i bonus degli oggetti su derivate e massimi. Un `imposta` non li cancella. Senza `imposta` i numeri sono identici a prima.
+609. **Il tetto di critico e blocco (75%) resta l'ultima cosa.** D17 dice «nessun tetto» dei modificatori; quel 75% è una regola delle due derivate. Vedi DOMANDE_IN_SOSPESO.
+610. **Parametri dichiarati**: il divisore di Bonus Fortuna (100), Evasione (20), Bonus EXP (20), Res. veleni (5), Res. elementi (10). Le altre formule non ne hanno: per cambiarle si agisce sul valore finale.
+611. **Un divisore portato a zero dà 0**, non un errore. L'editor rifiuta `imposta divisore = 0`.
+612. **Il bonus EXP della morte è `somma +50` sulla derivata «Bonus EXP».** Quella derivata oggi si mostra e basta: l'EXP la assegni tu.
+613. **Alla morte i massimi si leggono dopo aver applicato la penalità**: si rinasce con la metà dei massimi da indebolito.
+614. **Lo status «Modifica» non è una riga**: che cosa modifica e di quanto lo decide chi lo applica, e sta sull'istanza. Entra nel calcolo come un `aumenta` attivo.
+615. **Nello scontro il motore applica dal vivo** ciò che gli status fanno alle statistiche di combattimento e alla potenza, leggendo gli status che ha nello stato. Tutto il resto (statistiche, parametri, massimi, rigenerazione, Fede) arriva dalla scheda, riletta a ogni azione.
+616. **Se la scheda ha già un modificatore su una statistica di combattimento**, lo scontro porta con sé la base e l'elenco, e il motore ricalcola tutto insieme: le percentuali si sommano una volta sola anche fra scheda e scontro.
+617. **Uno status nascosto al giocatore**: nella spiegazione il giocatore legge «Effetto nascosto», senza nome (D53). Il numero cambia comunque.
+618. **Una specializzazione può avere solo modificatori.** La meccanica resta vuota.
+619. **Solo le specializzazioni portano modificatori**, non le varianti: una variante cambia come si usa l'abilità.
+620. **Il flag «potenza dei miracoli» non esiste più.** La revisione lo trasforma; tornando indietro lo rimette.
+621. **`status.mech` resta vuoto.** Gli effetti numerici di uno status sono le righe di `modificatore`.
+622. **L'aggancio per i passi 9–11** è una funzione sola (`modificatori.registra_tratti`): chi sa quali voci un personaggio possiede le elenca, e i loro modificatori entrano come passivi. La funzione di calcolo non cambia.
+623. **Salvando un editor le righe si mandano tutte.** Quelle indicate con il loro id restano le stesse righe.
+624. **Chi è stato attivato per ultimo**: per gli status, il momento in cui sono stati applicati; nello scontro, l'ordine in cui sono arrivati; per le specializzazioni, l'ordine in cui sono nate.
+625. **La Fede è un totale come gli altri**: «−10% a tutte le statistiche» abbassa anche la potenza dei miracoli.
+626. **Un valore non si legge mai sopra il suo massimo.** Se uno status abbassa un massimo, la risorsa si legge entro il nuovo massimo, come già succede togliendo un oggetto. Vedi DOMANDE_IN_SOSPESO.
+627. **L'anteprima della creazione e del level up non conta gli status**: lavora su righe scritte a mano, senza un personaggio.
+628. **Modificando la scheda, i massimi con cui si controllano le risorse sono quelli di adesso**, status compresi.
+
 ---
 
 ## Domande aperte (da non decidere da soli)

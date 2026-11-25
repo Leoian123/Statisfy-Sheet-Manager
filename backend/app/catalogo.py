@@ -53,7 +53,6 @@ FLAGS = {
     "legame": "Il valore% del danno subito passa a chi ha creato il legame",
     "azioni_extra": "+valore azioni principali per turno",
     "reazioni_extra": "+valore reazioni per turno",
-    "potenza_miracoli": "Potenza dei miracoli che invoca +valore% (negativo = in meno): il favore del dio, se il Master vuole (D27)",
     "lanci_doppi": "Può lanciare due incantesimi con una sola azione",
     "stat_mod": "Statistica modificata di valore%",
     "non_ostile": "Non attacca per primo",

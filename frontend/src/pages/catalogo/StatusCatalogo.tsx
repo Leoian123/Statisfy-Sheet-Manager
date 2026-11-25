@@ -4,9 +4,11 @@
 import { useState } from "react";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ModificatoriEditor } from "../../components/ModificatoriEditor";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
+import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
 import {
   UNITA, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, norm, numero, possibiliGenitori, secondiDi, sottoStatus,
   type Unita,
@@ -14,6 +16,8 @@ import {
 
 const TITOLO = "Status";
 const PROPRIO = "__proprio";
+/* Uno status può prendere il valore dall'intensità con cui viene applicato, e agire sulla potenza di ogni miracolo */
+const LIMITI_STATUS: Limiti = { valoreIstanza: true, potenza: "tutti" };
 
 export function StatusCatalogo() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.status);
@@ -38,6 +42,10 @@ export function StatusCatalogo() {
                 sotto: sottoStatus(s, dati),
                 chips: <>
                   {s.flags.length > 0 && <span className="chip muted ab-chip" title={`${s.flags.length} flag: passa sopra alla riga per leggerli`}>{s.flags.length}</span>}
+                  {s.modificatori.length + s.modificatori_ereditati.length > 0 && (
+                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo porta: ${testoModificatori([...s.modificatori_ereditati, ...s.modificatori])}`}>
+                      ±{s.modificatori.length + s.modificatori_ereditati.length}</span>
+                  )}
                   <span className={`chip ab-chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.polarita === "buono" ? "positivo" : "negativo"}</span>
                 </>,
                 dettaglio: dettaglioStatus(s, dati),
@@ -73,6 +81,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     dispellabile: status?.dispellabile ?? madre?.dispellabile ?? true,
     tipo: status?.propri.tipo_danno == null ? "" : status.propri.tipo_danno === `voce:${status.id}` ? PROPRIO : status.propri.tipo_danno,
     alias: (status?.alias ?? []).join(", "),
+    mods: (status?.modificatori ?? []).map(bozzaDa),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
@@ -84,7 +93,8 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     : !intero(stack) ? "Gli stack massimi sono un intero da 1 a 99, oppure vuoto."
     : !intero(soglia) ? "La soglia è un intero da 1 a 99, oppure vuota."
     : m.durata.trim() !== "" && secondi == null ? "La durata suggerita è un numero maggiore di zero, oppure vuota."
-    : m.diventa_id != null && soglia == null ? "Per trasformarsi in un altro status serve la soglia di stack." : "";
+    : m.diventa_id != null && soglia == null ? "Per trasformarsi in un altro status serve la soglia di stack."
+    : erroreBozze(m.mods, LIMITI_STATUS);
   const nomeTipo = (rif: string | null) => dati.tipi_danno.find((t) => t.rif === rif)?.nome ?? rif ?? "";
   const eredita = (v: string | number | null | undefined, testo = (x: string | number) => String(x)) =>
     (genitore && v != null && v !== "" ? `da ${genitore.nome}: ${testo(v)}` : "");
@@ -101,6 +111,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id, categoria: m.categoria || null,
       flags: m.flags.filter((f) => !ereditati.includes(f)), stack_max: stack, soglia, diventa_id: m.diventa_id, durata_suggerita_s: secondi,
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
+      modificatori: righeDa(m.mods, LIMITI_STATUS),
     };
     const r = await fai(() => (status ? catalogoApi.modificaStatus(status.id, corpo) : catalogoApi.creaStatus(corpo)));
     if (!r) return;
@@ -170,6 +181,11 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
         <Scelte legenda="Cosa fa a chi lo porta" title="I comportamenti che il motore di combattimento applica. «valore» è l'intensità scelta da chi applica lo status"
                 opzioni={gruppo(true)} scelte={m.flags} fisse={ereditati} onChange={(flags) => set({ flags })} />
         <Scelte legenda="Quando finisce e altre regole" opzioni={gruppo(false)} scelte={m.flags} fisse={ereditati} onChange={(flags) => set({ flags })} />
+        <fieldset className="ab-largo ab-gruppo" title="Ciò che lo status cambia ai numeri di chi lo ha addosso: statistiche, valori derivati, massimi delle risorse, potenza dei miracoli. Vale finché lo status resta; un valore fisso vale per ogni stack">
+          <legend className="label">Cosa cambia ai numeri</legend>
+          <ModificatoriEditor id="ct-mod" righe={m.mods} onChange={(mods) => set({ mods })} limiti={LIMITI_STATUS} disabled={busy}
+                              ereditati={genitore ? [...genitore.modificatori_ereditati, ...genitore.modificatori] : []} />
+        </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {basi.length > 0 && (
           <p className="hint ab-largo">È lo status che il motore applica da solo per: {basi.join(", ")}. Vale il più vecchio fra quelli di base non archiviati con quel flag: archiviando questo, passa al successivo.</p>

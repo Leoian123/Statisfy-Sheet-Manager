@@ -954,6 +954,61 @@ class RollNodo(Base):
     testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
+# ---------- Modificatori (passo 8, SCHEMA.md §3.8; D17, D25, D27, D33) ----------
+
+# Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
+_TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
+_FONTI_MODIFICATORE = ("passiva", "attiva")
+_BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza")
+# Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
+# `abilita_id` vale per tutti i miracoli del portatore.
+_BERSAGLIO_COERENTE = (
+    "(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "AND parametro IS NULL AND abilita_id IS NULL) OR "
+    "(bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL "
+    "AND parametro IS NULL AND abilita_id IS NULL) OR "
+    "(bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
+    "AND abilita_id IS NULL) OR "
+    "(bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "AND parametro IS NULL)")
+
+
+class Modificatore(Base):
+    """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
+    formula), il massimo di una risorsa o la potenza di un miracolo.
+    - **Chi lo concede**: una voce del catalogo (`voce_id`: uno status oggi; titolo, razza, classe, talento, abilità
+      passiva dai passi 9–11) oppure una specializzazione personale (`particolarita_id`, D33). Esattamente uno.
+    - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
+      sono chiavi dei vocabolari chiusi dichiarati in app/rules.py (le derivate Python e i parametri delle formule).
+    - **Come**: `tipo` (`imposta`, `somma`, `aumenta`) e `fonte` (`passiva`, `attiva`), i due dati di D17.
+    - `valore`: il numero (`aumenta` = punti percentuali). Vuoto, solo per una voce: vale l'intensità dell'istanza
+      che lo porta (lo status applicato «al 20%»).
+    Solo app/modificatori.py la scrive."""
+    __tablename__ = "modificatore"
+    __table_args__ = (
+        CheckConstraint("(voce_id IS NOT NULL) + (particolarita_id IS NOT NULL) = 1", name="una_fonte"),
+        CheckConstraint(_in("bersaglio_tipo", _BERSAGLI_MODIFICATORE), name="bersaglio_tipo"),
+        CheckConstraint(_BERSAGLIO_COERENTE, name="bersaglio"),
+        CheckConstraint(_in("tipo", _TIPI_MODIFICATORE), name="tipo"),
+        CheckConstraint(_in("fonte", _FONTI_MODIFICATORE), name="fonte"),
+        CheckConstraint("valore IS NOT NULL OR voce_id IS NOT NULL", name="valore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    particolarita_id: Mapped[int | None] = mapped_column(ForeignKey("particolarita.id", ondelete="CASCADE"),
+                                                         nullable=True, default=None, index=True)
+    bersaglio_tipo: Mapped[str] = mapped_column(String(20))
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
+    statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
+    risorsa_id: Mapped[int | None] = mapped_column(ForeignKey("risorsa.voce_id"), nullable=True, default=None)
+    derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    parametro: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    tipo: Mapped[str] = mapped_column(String(10))
+    fonte: Mapped[str] = mapped_column(String(10))
+    valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
 @event.listens_for(Session, "before_flush")
 def _list_ids(session: Session, _ctx, _instances) -> None:
     """Punto unico: prima di ogni salvataggio, ogni elemento delle liste di una scheda ha un id stabile

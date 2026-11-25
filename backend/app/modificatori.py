@@ -1,0 +1,536 @@
+"""I modificatori (passo 8, docs/migrazione/SCHEMA.md §3.8; D9, D17, D25, D27, D33).
+
+È l'unico modulo che scrive la tabella `modificatore`. Fa tre cose:
+
+1. **Scrive le righe di una fonte**: una voce del catalogo (`imposta_di_voce`: oggi uno status) oppure una
+   specializzazione personale (`imposta_di_particolarita`). Ogni riga ha un solo bersaglio, per id: una statistica,
+   il massimo di una risorsa, la potenza di un miracolo; una derivata si indica con la chiave del vocabolario chiuso
+   di app/rules.py (`DERIVATE`), con l'eventuale parametro della sua formula.
+2. **Le legge** con i nomi, per gli editor (`di_voci`, `di_particolarita`, `vocabolario`).
+3. **Raccoglie i modificatori di un portatore** (`del_portatore`): è l'elenco che la funzione unica di calcolo
+   (app/calcolo.py, usata da app/rules.py e dal motore) riceve. Le fonti, come in SCHEMA §3.8:
+   - gli **status** che ha addosso (`status_istanza` → `status` → righe per `voce_id`, proprie ed ereditate dal
+     genitore): fonte `attiva`, attivati quando l'istanza è stata applicata (`applicata_at`);
+   - le **specializzazioni** delle sue istanze di abilità (`particolarita` → righe per `particolarita_id`): `passiva`;
+   - le **voci che possiede come tratto** (titoli, razza, classi, talenti e le abilità che questi concedono):
+     `passiva`. Arrivano con `concessione` ai passi 9–11: qui c'è il punto in cui si agganciano (`registra_tratti`),
+     e finché nessuno si registra non ne arriva nessuna.
+
+La **fonte** (`passiva` / `attiva`, D17) la decide il tipo di chi concede, non chi scrive la riga: uno status è un
+effetto in corso, quindi `attiva`; tutto il resto è sempre attivo, quindi `passiva`.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Callable, Iterable, Literal, Mapping
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import calcolo, catalogo, rules
+from .models import (Abilita, Character, CreaturaIstanza, Modificatore, Npc, Particolarita, PgAbilita, Risorsa,
+                     Statistica, Status, StatusIstanza, Voce)
+
+Portatore = Character | Npc | CreaturaIstanza
+
+TIPI = calcolo.TIPI
+BERSAGLI = calcolo.BERSAGLI
+MAX_RIGHE = 200         # per fonte
+VALORE_MAX = 1e9
+# I tipi di voce che possono concedere modificatori (SCHEMA §3.8) e la fonte che ne deriva (D17)
+FONTE_PER_TIPO = {"status": "attiva", "titolo": "passiva", "razza": "passiva", "classe": "passiva",
+                  "talento": "passiva", "abilita": "passiva"}
+# Solo l'istanza di uno status ha un'intensità propria: solo lì una riga può lasciare vuoto il valore
+CON_VALORE_ISTANZA = ("status",)
+COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
+COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
+FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
+
+
+class ModificatoreNonValido(ValueError):
+    """Riga rifiutata: bersaglio, tipo o valore non ammessi."""
+
+
+class RigaIn(BaseModel):
+    """Una riga come la manda un editor. Il bersaglio è uno solo, coerente con `bersaglio_tipo`: `statistica_id`,
+    `risorsa_id`, `derivata` (chiave del vocabolario, con l'eventuale `parametro` della formula), oppure, per la
+    potenza, `abilita_id` (vuoto = tutti i miracoli). `valore` vuoto, solo su uno status = l'intensità dell'istanza.
+    `id` = la riga che si sta correggendo; senza, è una riga nuova. La fonte non si indica: la decide chi concede."""
+    model_config = ConfigDict(extra="forbid")
+    id: int | None = None
+    bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza"]
+    statistica_id: int | None = None
+    risorsa_id: int | None = None
+    derivata: str | None = Field(None, max_length=40)
+    parametro: str | None = Field(None, max_length=40)
+    abilita_id: int | None = None
+    tipo: Literal["imposta", "somma", "aumenta"]
+    valore: float | None = Field(None, ge=-VALORE_MAX, le=VALORE_MAX)
+
+
+def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
+    """Le righe arrivate da una richiesta, come dict (None = campo non indicato)."""
+    return None if dati is None else [r.model_dump() for r in dati]
+
+
+# ---------------------------------------------------------------- vocabolario per gli editor
+
+def vocabolario() -> dict:
+    """I vocabolari chiusi da cui un editor sceglie: tipi, tipi di bersaglio, derivate con i loro parametri.
+    Statistiche, risorse e miracoli si scelgono dal catalogo, per id."""
+    return {"tipi": [{"v": t, "nome": calcolo.NOMI_TIPI[t]} for t in TIPI],
+            "bersagli": [{"v": b, "nome": calcolo.NOMI_BERSAGLI[b]} for b in BERSAGLI],
+            "derivate": [{"chiave": k, "nome": d["label"],
+                          "parametri": [{"nome": n, "predefinito": v} for n, v in d["parametri"].items()]}
+                         for k, d in rules.DERIVATE.items()]}
+
+
+def per_editor(db: Session) -> dict:
+    """Tutto ciò che serve a un editor di modificatori: i vocabolari chiusi e, dal catalogo, le statistiche, le
+    risorse e i miracoli fra cui scegliere il bersaglio, per id (le voci archiviate ci sono, segnate)."""
+    def voci(q) -> list[dict]:
+        return [{"id": vid, "codice": codice, "nome": nome, "archiviata": stato == "archiviata"}
+                for vid, codice, nome, stato in db.execute(q)]
+    return {**vocabolario(),
+            "statistiche": voci(select(Statistica.voce_id, Statistica.codice, Voce.nome, Voce.stato)
+                                .join(Voce, Voce.id == Statistica.voce_id)
+                                .order_by(Statistica.di_sistema.desc(), Statistica.voce_id)),
+            "risorse": voci(select(Risorsa.voce_id, Risorsa.codice, Voce.nome, Voce.stato)
+                            .join(Voce, Voce.id == Risorsa.voce_id).order_by(Risorsa.voce_id)),
+            "miracoli": [{"id": vid, "nome": nome, "archiviata": stato == "archiviata"}
+                         for vid, nome, stato in db.execute(
+                             select(Voce.id, Voce.nome, Voce.stato).join(Abilita, Abilita.voce_id == Voce.id)
+                             .where(Abilita.sottotipo == "miracolo").order_by(Voce.nome))]}
+
+
+# ---------------------------------------------------------------- validazione
+
+def _id(v, cosa: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ModificatoreNonValido(f"Modificatore: {cosa} si indica con il suo id.")
+    return v
+
+
+def _valore(v, *, vuoto: bool) -> float | None:
+    if v is None:
+        if not vuoto:
+            raise ModificatoreNonValido("Modificatore: manca il valore.")
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > VALORE_MAX:
+        raise ModificatoreNonValido("Modificatore: il valore è un numero.")
+    return float(v)
+
+
+def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fisso: int | None,
+          solo_miracolo_fisso: bool) -> dict:
+    """Una riga arrivata da un editor, controllata: ritorna i valori delle colonne. `miracolo_fisso` = il miracolo
+    dell'istanza di una specializzazione: la sua potenza è l'unica che può modificare."""
+    if not isinstance(g, Mapping):
+        raise ModificatoreNonValido("Modificatore: un oggetto con bersaglio, tipo e valore.")
+    b, tipo = g.get("bersaglio_tipo"), g.get("tipo")
+    if b not in BERSAGLI:
+        raise ModificatoreNonValido(f"Modificatore: il bersaglio è uno fra {', '.join(BERSAGLI)}.")
+    if tipo not in TIPI:
+        raise ModificatoreNonValido(f"Modificatore: il tipo è uno fra {', '.join(TIPI)}.")
+    out = {"bersaglio_tipo": b, "abilita_id": None, "statistica_id": None, "risorsa_id": None, "derivata": None,
+           "parametro": None, "tipo": tipo, "fonte": fonte, "valore": _valore(g.get("valore"), vuoto=valore_istanza)}
+    if b == "statistica":
+        out["statistica_id"] = _id(g.get("statistica_id"), "la statistica")
+        if db.get(Statistica, out["statistica_id"]) is None:
+            raise ModificatoreNonValido("Modificatore: la statistica indicata non è nel catalogo.")
+    elif b == "risorsa_max":
+        out["risorsa_id"] = _id(g.get("risorsa_id"), "la risorsa")
+        if db.get(Risorsa, out["risorsa_id"]) is None:
+            raise ModificatoreNonValido("Modificatore: la risorsa indicata non è nel catalogo.")
+    elif b == "derivata":
+        d = rules.DERIVATE.get(g.get("derivata")) if isinstance(g.get("derivata"), str) else None
+        if d is None:
+            raise ModificatoreNonValido("Modificatore: il valore derivato si sceglie dall'elenco "
+                                        f"({', '.join(rules.DERIVATE)}).")
+        out["derivata"] = g["derivata"]
+        par = g.get("parametro") or None
+        if par is not None:
+            if par not in d["parametri"]:
+                ammessi = ", ".join(d["parametri"]) or "nessuno"
+                raise ModificatoreNonValido(f"Modificatore: «{d['label']}» non ha il parametro «{par}» (ha: {ammessi}).")
+            if par == "divisore" and tipo == "imposta" and out["valore"] == 0:
+                raise ModificatoreNonValido("Modificatore: un divisore non può essere 0.")
+            out["parametro"] = par
+    else:  # potenza
+        if solo_miracolo_fisso:
+            if miracolo_fisso is None:
+                raise ModificatoreNonValido("Modificatore: solo la specializzazione di un miracolo agisce sulla potenza.")
+            out["abilita_id"] = miracolo_fisso
+        elif g.get("abilita_id") is not None:
+            a = db.get(Abilita, _id(g["abilita_id"], "il miracolo"))
+            if a is None or a.sottotipo != "miracolo":
+                raise ModificatoreNonValido("Modificatore: la potenza è quella di un miracolo del catalogo.")
+            out["abilita_id"] = a.voce_id
+    return out
+
+
+_BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "derivata", "parametro")
+_COLONNE = (*_BERSAGLIO, "tipo", "fonte", "valore")
+
+
+def _valide(db: Session, righe: Any, **kw) -> list[dict]:
+    if righe is None:
+        return []
+    if isinstance(righe, (str, bytes, Mapping)) or not isinstance(righe, Iterable):
+        raise ModificatoreNonValido("Modificatori: un elenco.")
+    righe = list(righe)
+    if len(righe) > MAX_RIGHE:
+        raise ModificatoreNonValido(f"Modificatori: al massimo {MAX_RIGHE} per fonte.")
+    out, visti = [], set()
+    for g in righe:
+        r = _riga(db, g, **kw)
+        chiave = tuple(r[c] for c in (*_BERSAGLIO, "tipo"))
+        if chiave in visti:
+            raise ModificatoreNonValido("Modificatori: due righe uguali per bersaglio e tipo. Tienine una sola.")
+        visti.add(chiave)
+        out.append({**r, "id": g.get("id") if isinstance(g.get("id"), int) and not isinstance(g.get("id"), bool) else None})
+    return out
+
+
+def _porta_a(db: Session, attuali: list[Modificatore], volute: list[dict], **fonte) -> list[Modificatore]:
+    """Le righe della fonte diventano esattamente `volute`. Una riga indicata con il suo `id` resta quella e cambia;
+    una senza id nasce; quelle non più indicate spariscono."""
+    per_id = {m.id: m for m in attuali}
+    tenute: set[int] = set()
+    out = []
+    for r in volute:
+        m = per_id.get(r["id"]) if r["id"] is not None and r["id"] not in tenute else None
+        if m is None:
+            m = Modificatore(**fonte)
+            db.add(m)
+        else:
+            tenute.add(m.id)
+        for c in _COLONNE:
+            setattr(m, c, r[c])
+        out.append(m)
+    for m in attuali:
+        if m.id not in tenute:
+            db.delete(m)
+    db.flush()
+    return out
+
+
+# ---------------------------------------------------------------- scrittura
+
+def _voce(db: Session, voce: Voce | int) -> Voce:
+    v = voce if isinstance(voce, Voce) else db.get(Voce, voce) if isinstance(voce, int) else None
+    if v is None:
+        raise ModificatoreNonValido("La voce che concede il modificatore non esiste.")
+    if v.tipo not in FONTE_PER_TIPO:
+        raise ModificatoreNonValido(f"Una voce di tipo «{v.tipo}» non concede modificatori.")
+    return v
+
+
+def imposta_di_voce(db: Session, voce: Voce | int, righe: Any) -> list[Modificatore]:
+    """I modificatori che una voce del catalogo concede diventano esattamente `righe`:
+    [{id?, bersaglio_tipo, statistica_id | risorsa_id | derivata (+ parametro) | abilita_id, tipo, valore}].
+    Per uno status `valore` può mancare: vale l'intensità dell'istanza. La fonte la decide il tipo della voce."""
+    v = _voce(db, voce)
+    volute = _valide(db, righe, fonte=FONTE_PER_TIPO[v.tipo], valore_istanza=v.tipo in CON_VALORE_ISTANZA,
+                     miracolo_fisso=None, solo_miracolo_fisso=False)
+    attuali = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == v.id).order_by(Modificatore.id)))
+    return _porta_a(db, attuali, volute, voce_id=v.id)
+
+
+def imposta_di_particolarita(db: Session, part: Particolarita, righe: Any) -> list[Modificatore]:
+    """I modificatori di una **specializzazione** (D33) diventano esattamente `righe`. Fonte `passiva`. Sulla potenza
+    agisce solo se l'istanza è un miracolo, e solo su quel miracolo. Una variante non ne ha: cambia come si usa
+    l'abilità, non i numeri del personaggio."""
+    if part.id is None:
+        db.flush()
+    if part.tipo != "specializzazione":
+        if righe:
+            raise ModificatoreNonValido("Solo una specializzazione porta modificatori: una variante cambia come si usa "
+                                        "l'abilità.")
+        return []
+    istanza = db.get(PgAbilita, part.istanza_id)
+    a = db.get(Abilita, istanza.abilita_id) if istanza is not None else None
+    volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
+                     miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
+                     solo_miracolo_fisso=True)
+    attuali = list(db.scalars(select(Modificatore).where(Modificatore.particolarita_id == part.id).order_by(Modificatore.id)))
+    return _porta_a(db, attuali, volute, particolarita_id=part.id)
+
+
+def valide_per_istanza(db: Session, istanza: PgAbilita, righe: Any) -> list[dict]:
+    """Le righe che una specializzazione di quell'istanza porterebbe, controllate senza scrivere nulla: serve alle
+    richieste, che le tengono nel contenuto finché il Master non decide. Tornano nella forma di `RigaIn`."""
+    a = db.get(Abilita, istanza.abilita_id)
+    volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
+                     miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
+                     solo_miracolo_fisso=True)
+    return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore") if k != "abilita_id"} for r in volute]
+
+
+def copri_statistica(db: Session, statistica_id: int) -> int:
+    """Una statistica nuova entra in «tutte le statistiche»: ogni voce che modifica **allo stesso modo tutte le altre**
+    statistiche del catalogo (la «Debolezza post-mortem»: −10% a tutte) riceve la stessa riga anche per lei.
+    La chiama app/statistiche.py quando una statistica nasce. Ritorna quante righe ha aggiunto."""
+    altre = set(db.scalars(select(Statistica.voce_id).where(Statistica.voce_id != statistica_id)))
+    if not altre:
+        return 0
+    per_fonte: dict[tuple, set[int]] = {}
+    for m in db.scalars(select(Modificatore).where(Modificatore.bersaglio_tipo == "statistica",
+                                                    Modificatore.voce_id.is_not(None))):
+        per_fonte.setdefault((m.voce_id, m.tipo, m.fonte, m.valore), set()).add(m.statistica_id)
+    nuove = 0
+    for (voce_id, tipo, fonte, valore), coperte in per_fonte.items():
+        if altre <= coperte and statistica_id not in coperte:
+            db.add(Modificatore(voce_id=voce_id, bersaglio_tipo="statistica", statistica_id=statistica_id, tipo=tipo,
+                                fonte=fonte, valore=valore))
+            nuove += 1
+    if nuove:
+        db.flush()
+    return nuove
+
+
+# ---------------------------------------------------------------- lettura per gli editor
+
+def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
+    righe = list(righe)
+    stat = {m.statistica_id for m in righe if m.statistica_id is not None}
+    ris = {m.risorsa_id for m in righe if m.risorsa_id is not None}
+    ab = {m.abilita_id for m in righe if m.abilita_id is not None}
+    return {
+        "statistica": dict(db.execute(select(Statistica.voce_id, Statistica.codice).where(Statistica.voce_id.in_(stat))).all()) if stat else {},
+        "risorsa": dict(db.execute(select(Risorsa.voce_id, Risorsa.codice).where(Risorsa.voce_id.in_(ris))).all()) if ris else {},
+        "abilita": dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(ab))).all()) if ab else {}}
+
+
+def testo(r: Mapping, nomi: Mapping | None = None) -> str:
+    """Una riga da leggere: «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Potenza dei miracoli +valore%»."""
+    nomi = nomi or {}
+    b = r.get("bersaglio_tipo")
+    if b == "statistica":
+        cosa = str((nomi.get("statistica") or {}).get(r.get("statistica_id")) or r.get("statistica") or "statistica")
+    elif b == "risorsa_max":
+        cosa = f"{(nomi.get('risorsa') or {}).get(r.get('risorsa_id')) or r.get('risorsa') or 'risorsa'} max"
+    elif b == "derivata":
+        cosa = (rules.DERIVATE.get(r.get("derivata")) or {}).get("label") or str(r.get("derivata"))
+        if r.get("parametro"):
+            cosa += f": {r['parametro']}"
+    else:
+        nome = (nomi.get("abilita") or {}).get(r.get("abilita_id")) or r.get("abilita")
+        cosa = f"Potenza di «{nome}»" if nome else "Potenza dei miracoli"
+    if r.get("valore") is None:
+        effetto = {"imposta": "= valore", "somma": "+valore", "aumenta": "+valore%"}[r.get("tipo")]
+    else:
+        effetto = calcolo.testo_effetto(r)
+    return f"{cosa} {effetto}"
+
+
+def _out(m: Modificatore, nomi: Mapping) -> dict:
+    r = {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
+         "statistica": nomi["statistica"].get(m.statistica_id), "risorsa_id": m.risorsa_id,
+         "risorsa": nomi["risorsa"].get(m.risorsa_id), "derivata": m.derivata, "parametro": m.parametro,
+         "abilita_id": m.abilita_id, "abilita": nomi["abilita"].get(m.abilita_id), "tipo": m.tipo, "fonte": m.fonte,
+         "valore": rules.clean(m.valore) if m.valore is not None else None}
+    return {**r, "testo": testo(r, nomi)}
+
+
+def di_voci(db: Session, voce_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
+    """{id della voce: [righe con i nomi]} dei modificatori concessi dalle voci indicate (tutte, senza indicarle).
+    Ogni riga: {id, bersaglio_tipo, statistica_id, statistica (codice), risorsa_id, risorsa (codice), derivata,
+    parametro, abilita_id, abilita (nome), tipo, fonte, valore (None = quello dell'istanza), testo}."""
+    q = select(Modificatore).where(Modificatore.voce_id.is_not(None)).order_by(Modificatore.id)
+    if voce_ids is not None:
+        ids = list(voce_ids)
+        if not ids:
+            return {}
+        q = q.where(Modificatore.voce_id.in_(ids))
+    righe = list(db.scalars(q))
+    nomi = _nomi(db, righe)
+    out: dict[int, list[dict]] = {}
+    for m in righe:
+        out.setdefault(m.voce_id, []).append(_out(m, nomi))
+    return out
+
+
+def di_particolarita(db: Session, ids: Iterable[int]) -> dict[int, list[dict]]:
+    """{id della particolarità: [righe con i nomi]}, nella stessa forma di `di_voci`."""
+    ids = list(ids)
+    if not ids:
+        return {}
+    righe = list(db.scalars(select(Modificatore).where(Modificatore.particolarita_id.in_(ids)).order_by(Modificatore.id)))
+    nomi = _nomi(db, righe)
+    out: dict[int, list[dict]] = {}
+    for m in righe:
+        out.setdefault(m.particolarita_id, []).append(_out(m, nomi))
+    return out
+
+
+def testi(db: Session, righe: Any) -> list[str]:
+    """Le righe di una richiesta (ancora da salvare) da leggere, con i nomi del catalogo. Non valida nulla."""
+    out = []
+    for g in righe or []:
+        if not isinstance(g, Mapping) or g.get("tipo") not in TIPI or g.get("bersaglio_tipo") not in BERSAGLI:
+            continue
+        nomi = {"statistica": {}, "risorsa": {}, "abilita": {}}
+        if isinstance(g.get("statistica_id"), int) and (s := db.get(Statistica, g["statistica_id"])) is not None:
+            nomi["statistica"][s.voce_id] = s.codice
+        if isinstance(g.get("risorsa_id"), int) and (r := db.get(Risorsa, g["risorsa_id"])) is not None:
+            nomi["risorsa"][r.voce_id] = r.codice
+        if isinstance(g.get("abilita_id"), int) and (v := db.get(Voce, g["abilita_id"])) is not None:
+            nomi["abilita"][v.id] = v.nome
+        out.append(testo(g, nomi))
+    return out
+
+
+# ---------------------------------------------------------------- raccolta per portatore
+
+def _riga_calcolo(m: Modificatore) -> dict:
+    return {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
+            "risorsa_id": m.risorsa_id, "derivata": m.derivata, "parametro": m.parametro, "abilita_id": m.abilita_id,
+            "tipo": m.tipo, "fonte": m.fonte, "valore": m.valore}
+
+
+def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
+    """{id dello status: righe per il calcolo}, **proprie ed ereditate**: uno status derivato porta anche i
+    modificatori del genitore, come ne eredita i flag. È ciò che il motore riceve con il catalogo degli status."""
+    tutti = dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
+    ids = list(tutti) if status_ids is None else [i for i in status_ids if i in tutti]
+    catene = {i: _catena(tutti, i) for i in ids}
+    servono = {a for c in catene.values() for a in c}
+    if not servono:
+        return {}
+    proprie: dict[int, list[dict]] = {}
+    for m in db.scalars(select(Modificatore).where(Modificatore.voce_id.in_(servono)).order_by(Modificatore.id)):
+        proprie.setdefault(m.voce_id, []).append(_riga_calcolo(m))
+    # dal genitore più lontano allo status: prima ciò che si eredita, poi il proprio
+    return {i: [r for a in reversed(c) for r in proprie.get(a, [])] for i, c in catene.items()}
+
+
+def _catena(genitori: Mapping, sid) -> list:
+    out, visti = [], set()
+    while sid is not None and sid in genitori and sid not in visti:
+        visti.add(sid)
+        out.append(sid)
+        sid = genitori[sid]
+    return out
+
+
+# Le voci che un portatore possiede **come tratto** (SCHEMA §3.8): titoli, razza, classi, talenti e le abilità che
+# questi concedono in modo `tratto`. Ogni fonte registrata è una funzione `(db, portatore) -> [{voce_id, nome,
+# acquisito_at}]`: i modificatori di quelle voci (`modificatore.voce_id`) entrano nel calcolo come passivi, attivati
+# quando la voce è stata acquisita. Il passo 9 registra qui i titoli (`pg_titolo` e `concessione`), i passi 10 e 11
+# talenti, classi e razza: la funzione di calcolo e questa raccolta non cambiano.
+_TRATTI: list[Callable[[Session, Any], list[dict]]] = []
+
+
+def registra_tratti(fn: Callable[[Session, Any], list[dict]]) -> None:
+    if fn not in _TRATTI:
+        _TRATTI.append(fn)
+
+
+def _da_tratti(db: Session, p: Portatore) -> list[dict]:
+    voci = [v for fn in _TRATTI for v in fn(db, p)]
+    if not voci:
+        return []
+    righe: dict[int, list[Modificatore]] = {}
+    for m in db.scalars(select(Modificatore).where(Modificatore.voce_id.in_({v["voce_id"] for v in voci}))
+                        .order_by(Modificatore.id)):
+        righe.setdefault(m.voce_id, []).append(m)
+    out = []
+    for v in voci:
+        for m in righe.get(v["voce_id"], []):
+            if m.valore is None:
+                continue
+            out.append({**_riga_calcolo(m), "fonte": "passiva", "istanza_id": None,
+                        "ordine": [str(v.get("acquisito_at") or ""), m.id],
+                        "origine": {"tipo": "voce", "id": v["voce_id"], "nome": str(v.get("nome") or "")}})
+    return out
+
+
+def _da_specializzazioni(db: Session, p: Portatore) -> list[dict]:
+    col = COLONNA_ABILITA.get(type(p))
+    if col is None:
+        return []
+    q = (select(Modificatore, Particolarita, PgAbilita, Voce.nome)
+         .join(Particolarita, Modificatore.particolarita_id == Particolarita.id)
+         .join(PgAbilita, Particolarita.istanza_id == PgAbilita.id)
+         .join(Voce, Voce.id == PgAbilita.abilita_id)
+         .where(getattr(PgAbilita, col) == p.id, Particolarita.tipo == "specializzazione")
+         .order_by(Particolarita.id, Modificatore.id))
+    out = []
+    for m, part, istanza, nome in db.execute(q):
+        out.append({**_riga_calcolo(m), "fonte": "passiva",
+                    # sulla potenza una specializzazione vale solo per il miracolo della sua istanza
+                    "istanza_id": istanza.id if m.bersaglio_tipo == "potenza" else None,
+                    "ordine": ["", part.id],
+                    "origine": {"tipo": "specializzazione", "id": part.id,
+                                "nome": f"{nome}: specializzazione del ciclo {part.ciclo}"}})
+    return out
+
+
+def _da_status(db: Session, p: Portatore) -> list[dict]:
+    col = COLONNA_STATUS.get(type(p))
+    if col is None:
+        return []
+    istanze = list(db.scalars(select(StatusIstanza).where(getattr(StatusIstanza, col) == p.id)
+                              .order_by(StatusIstanza.applicata_at, StatusIstanza.id)))
+    if not istanze:
+        return []
+    ids = {r.status_id for r in istanze}
+    righe = per_status(db, ids)
+    genitori = dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
+    catene = {i: _catena(genitori, i) for i in ids}
+    flags = catalogo.flag_di(db, {a for c in catene.values() for a in c})
+    nomi = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(ids))).all())
+    out = []
+    for r in istanze:
+        nome = r.etichetta or nomi.get(r.status_id) or f"status {r.status_id}"
+        ordine = [r.applicata_at or "", r.id]
+        suoi = calcolo.da_status(righe.get(r.status_id, []), nome=nome, status_id=r.status_id, stack=r.stack,
+                                 valore=r.valore, ordine=ordine, istanza=r.id)
+        if any(FLAG_MODIFICA in flags.get(a, ()) for a in catene[r.status_id]):
+            suoi += calcolo.da_modifica(nome=nome, status_id=r.status_id, valore=r.valore, statistica_id=r.statistica_id,
+                                        derivata=r.chiave if r.chiave in rules.DERIVATE else None, ordine=ordine,
+                                        istanza=r.id)
+        if not r.visibile_al_giocatore:  # D53: agisce, ma il suo nome lo legge solo il Master
+            for m in suoi:
+                m["origine"]["nascosto"] = True
+        out += suoi
+    return out
+
+
+def del_portatore(db: Session, p: Portatore) -> list[dict]:
+    """**Tutti i modificatori che valgono per un portatore adesso** (SCHEMA §3.8), nella forma che la funzione unica
+    riceve (app/calcolo.py): prima i passivi (tratti, specializzazioni), poi quelli degli status che ha addosso,
+    nell'ordine in cui sono stati applicati. Chi non ne ha costa due letture."""
+    return [*_da_tratti(db, p), *_da_specializzazioni(db, p), *_da_status(db, p)]
+
+
+# ---------------------------------------------------------------- valori di partenza
+
+# Gli stessi che la revisione 0017 scrive nei DB esistenti (D50, D57; valori provvisori, D26): lo status della morte
+# con il flag `malus_morte` toglie il 10% a ogni statistica, quello con `bonus_morte` aggiunge 50 al Bonus EXP.
+SEED_MALUS_MORTE_PCT = -10.0
+SEED_BONUS_MORTE_EXP = 50.0
+SEED_DERIVATA_EXP = "bonusExp"
+
+
+def assicura_seed(db: Session) -> None:
+    """Per i DB ricreati da zero (sviluppo e test), dopo il seed degli status: i modificatori di partenza dei due
+    status della morte. Uno status che ha già dei modificatori non si tocca."""
+    from .models import VoceFlag
+    per_flag: dict[str, list[int]] = {}
+    for vid, flag in db.execute(select(VoceFlag.voce_id, VoceFlag.flag).where(
+            VoceFlag.flag.in_(("malus_morte", "bonus_morte")), VoceFlag.voce_id.in_(select(Status.voce_id)))
+            .order_by(VoceFlag.voce_id)):
+        per_flag.setdefault(flag, []).append(vid)
+    gia = set(db.scalars(select(Modificatore.voce_id).where(Modificatore.voce_id.is_not(None))))
+    statistiche = list(db.scalars(select(Statistica.voce_id).order_by(Statistica.voce_id)))
+    for sid in per_flag.get("malus_morte", []):
+        if sid not in gia:
+            imposta_di_voce(db, sid, [{"bersaglio_tipo": "statistica", "statistica_id": st, "tipo": "aumenta",
+                                       "valore": SEED_MALUS_MORTE_PCT} for st in statistiche])
+    for sid in per_flag.get("bonus_morte", []):
+        if sid not in gia:
+            imposta_di_voce(db, sid, [{"bersaglio_tipo": "derivata", "derivata": SEED_DERIVATA_EXP, "tipo": "somma",
+                                       "valore": SEED_BONUS_MORTE_EXP}])

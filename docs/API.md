@@ -948,6 +948,47 @@ archiviata, esemplari}], rarita: [str]}`. `abbozzo` = nata da un nome scritto in
   `PATCH /api/catalogo/creature/{id}`. `livello_base` e `rarita` `null` = non ancora definiti; `rarita` è una di
   quelle dell'elenco. Modificare un abbozzo lo rende una voce definita.
 
+## Modificatori (passo 8; D17, D25, D27, D33)
+
+Un modificatore è una riga: chi lo concede cambia **un** bersaglio. Tutto per id.
+
+**Una riga in ingresso** (negli editor di status e specializzazioni):
+
+| Campo | Note |
+|---|---|
+| `id` | facoltativo: la riga che si corregge. Senza, nasce una riga nuova. Le righe non più mandate spariscono. |
+| `bersaglio_tipo` | `statistica`, `derivata`, `risorsa_max`, `potenza` |
+| `statistica_id` | con `statistica` |
+| `risorsa_id` | con `risorsa_max` |
+| `derivata`, `parametro` | con `derivata`: la chiave dell'elenco chiuso; `parametro` vuoto = il valore finale |
+| `abilita_id` | con `potenza`, solo su uno status: un miracolo; vuoto = tutti i miracoli. Per una specializzazione lo mette il server |
+| `tipo` | `imposta`, `somma`, `aumenta` (punti percentuali) |
+| `valore` | numero. Vuoto, solo su uno status: l'intensità con cui lo status è applicato |
+
+La fonte (`passiva` / `attiva`) non si manda: uno status è attivo, una specializzazione passiva.
+
+**Una riga in uscita** aggiunge `fonte`, i nomi (`statistica`, `risorsa`: il codice; `abilita`: il nome) e `testo` («STR −10%»).
+
+- `GET /api/catalogo/modificatori` (solo master): ciò che serve a un editor.
+  - `tipi`, `bersagli`: gli elenchi chiusi, `{v, nome}`.
+  - `derivate`: `[{chiave, nome, parametri: [{nome, predefinito}]}]`.
+  - `statistiche`, `risorse`: `[{id, codice, nome, archiviata}]`; `miracoli`: `[{id, nome, archiviata}]`.
+- **Status**: `POST /api/status` e `PATCH /api/status/{id}` accettano `modificatori` (le righe proprie diventano quelle mandate). Ogni status in risposta ha `modificatori` e `modificatori_ereditati` (quelle del genitore, con `da_id`).
+- **Specializzazioni**: `POST /api/abilita/istanze/{id}/specializzazioni` e `PATCH /api/abilita/particolarita/{id}` accettano `modificatori`. `mech` può essere `{}` se c'è almeno un modificatore. Ogni particolarità in risposta ha `modificatori`. Una variante li rifiuta.
+- **Richiesta di specializzazione**: il contenuto ha `modificatori`; il contesto (`GET /api/richieste-abilita/{id}/contesto`) li ripete e aggiunge la riga «Modifica».
+
+**La spiegazione di un calcolo** (`explain`, D17) compare dove un modificatore tocca un numero:
+
+- `Character.stats[].modificatori`, `Character.derived[].modificatori`, `Character.abilita[].potenza.modificatori`;
+- forma: `{base, valore, applicati: [...], scartati: [...]}`; ogni voce `{nome, tipo, fonte, valore, effetto, origine, origine_id, parametro?, motivo?}`;
+- `origine`: `status`, `istanza_status` (lo status «Modifica»), `specializzazione`, `voce` (titoli e simili, dal passo 9), `scheda` (colonne «Titoli» e «Oggetti», bonus degli oggetti);
+- senza modificatori il campo non c'è;
+- chi non è il Master legge «Effetto nascosto» al posto del nome di uno status nascosto (D53).
+
+`Character.totals`, `stats[].total`, `derived[].value`, `risorse[].max` e `resources` sono già i valori modificati. `resources` non supera mai il massimo.
+
+A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la rigenerazione dei PG si rileggono dalla scheda.
+
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
 (`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Uno status nasce solo

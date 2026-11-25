@@ -667,3 +667,28 @@ Ciò che scrive ancora un nome o un codice dove esiste un id, e perché l'ho las
 12. **`scontri.encounter_id`** indica una voce della libreria senza foreign key. Non era fra le cose trovate; aggiungerla vuol dire ricostruire `scontri`.
 13. **`status_istanze.py` legge la tabella `status` direttamente**, mentre `status.py` si dice il solo modulo che la legge. È l'area del passo 8 e non l'ho toccata. Lo stesso per `status.crea`, che accetta ancora il nome di un tipo di danno (scelta 510).
 14. **Le rotte della Forgia leggono `campaigns`, `characters` e `npcs` direttamente.** Era così e non era fra le cose trovate.
+
+## Passo 8 — I modificatori
+
+Riassunto in [PASSO8.md](PASSO8.md).
+
+1. **Il valore di una riga può essere vuoto** (scelta 604): SCHEMA §3.8 dice solo `valore REAL`. Serviva per non perdere il favore «al 20%» deciso quando si applica lo status. Dimmi se lo approvi.
+2. **«Tutte le statistiche» sono undici righe**, una per statistica (scelta 606). Una statistica nuova viene coperta da sola; una che modifichi a mano in modo diverso dalle altre no.
+   - Nell'editor c'è il pulsante «A tutte le statistiche».
+3. **Il malus della morte non ha ancora un tetto** (punto 12 del passo 6c-3): dieci morti nell'ora sono −100% e le statistiche vanno a zero. Ora conta. Il campo «Stack massimi» dello status è il modo per metterlo.
+4. **La fonte non si sceglie nell'editor** (scelta 601). D17 dice che è un dato del modificatore: lo è, ma lo scrive il programma dal tipo di chi concede.
+5. **Parametri delle formule**: ne hanno uno solo cinque derivate (scelta 610). Se vuoi poter cambiare altro (la base del Carico, il divisore del critico) va dichiarato nel programma.
+6. **Il Bonus EXP non viene applicato da nessun calcolo.** Lo «Slancio di rinascita» lo alza di 50, ma l'EXP la assegni tu.
+7. **A scontro aperto la scheda si rilegge a ogni azione** (scelta 615). Prima i numeri di un PG erano quelli dell'ingresso nello scontro.
+   - Vale anche per un oggetto cambiato o una statistica corretta dal Master a scontro aperto.
+   - Il danno dell'arma resta quello dell'ingresso.
+8. **Uno status che cambia una statistica (non una derivata) a scontro aperto vale dall'azione successiva**, non dentro la stessa azione.
+9. **Il simulatore non carica gli status**, come prima; però le statistiche che legge dalla scheda li contano. Un PG con il malus della morte nel simulatore è indebolito.
+10. **L'anteprima della creazione e del level up non conta gli status** (scelta 627).
+11. **La scheda di combattimento di un PNG** (sezione PNG) conta gli status che il PNG ha addosso nei massimi delle risorse, non nelle altre righe: quelle sono calcolate dal generatore.
+12. **Gli oggetti che danno Fede non entrano nella potenza**: era già così. Entreranno quando gli oggetti saranno entità.
+13. **`status.mech` resta una colonna vuota** (scelta 621). Proposta: toglierla con le contrazioni finali.
+14. **Le immunità non sono state fatte** (punto 9 del passo 6c-1): non sono uno dei quattro bersagli di un modificatore.
+15. **Nello stato salvato di uno scontro c'è un campo in più**, `calcolo`, solo per i PG che hanno bonus su una statistica di combattimento. Chi guarda lo scontro non lo riceve.
+16. **Durante il lavoro `tsc -b` ha riscritto due file di cache** nella cartella principale (`frontend/node_modules/.tmp/*.tsbuildinfo`), passando dal collegamento a `node_modules`. Non sono file del progetto. Dopo l'avviso ho usato una cartella a parte.
+17. **Nella prova del browser il pannello non era a schermo**: ho letto testi ed elementi. L'elenco di ciò che non ho provato è in PASSO8.md.

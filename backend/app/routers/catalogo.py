@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import abilita, catalogo as voci, creature, dei, risorse, rules, sfere, statistiche, status
+from .. import abilita, catalogo as voci, creature, dei, modificatori, risorse, rules, sfere, statistiche, status
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
@@ -58,6 +58,16 @@ def _fai(fn, *args, **kw):
         return fn(*args, **kw)
     except ERRORI as ex:
         raise _errore(ex) from None
+
+
+# ---------------------------------------------------------------- modificatori (passo 8)
+
+@router.get("/modificatori")
+def vocabolario_modificatori(db: Session = Depends(get_db)):
+    """Ciò che serve all'editor dei modificatori di uno status o di una specializzazione: i tipi (`imposta`, `somma`,
+    `aumenta`), i tipi di bersaglio, le derivate con i parametri della loro formula (vocabolario chiuso del
+    programma) e, dal catalogo, statistiche, risorse e miracoli, da scegliere per id."""
+    return modificatori.per_editor(db)
 
 
 # ---------------------------------------------------------------- statistiche

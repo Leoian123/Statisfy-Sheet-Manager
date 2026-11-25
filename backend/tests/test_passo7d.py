@@ -227,7 +227,7 @@ def test_specialization_opens_itself_at_grade_x_and_the_master_defines_it(client
     t = client.get(f"/api/tickets/{tid}", headers=p1)  # il proprietario del PG la vede e può scrivere nei messaggi
     assert t.status_code == 200 and t.json()["to_me"] is True
     t = t.json()
-    assert (t["decisione_tipo"], t["autore_tipo"], t["contenuto"]) == ("specializzazione", "sistema", {"istanza_id": iid, "mech": None, "contesto_dio": None})
+    assert (t["decisione_tipo"], t["autore_tipo"], t["contenuto"]) == ("specializzazione", "sistema", {"istanza_id": iid, "mech": None, "contesto_dio": None, "modificatori": None})
     assert imposta(client, master, iid, pct=50).get("richiesta_id") is None  # una sola in attesa per ciclo
     assert len(aperte("specializzazione")) == 1
     assert "definisce il Master" in chiedi(client, p1, "specializzazione", 422, istanza_id=iid, mech=BONUS)["detail"]
@@ -395,13 +395,18 @@ def test_counts_do_not_scale_and_the_old_multiplier_is_gone():
 
 
 def test_master_can_raise_or_lower_the_power_with_a_status():
-    """D27: il favore non si calcola; il Master, se vuole, aumenta o diminuisce la potenza (status con il modificatore)."""
+    """D27: il favore non si calcola; il Master, se vuole, aumenta o diminuisce la potenza con uno status. Dal passo 8
+    non è più un flag: lo status ha una riga di `modificatore` sulla potenza (`aumenta`, il valore è quello
+    dell'istanza), che viaggia con la sua definizione. I numeri sono gli stessi."""
     from app import status as ST
-    assert "potenza_miracoli" in ST.MODIFICATORI
+    assert "potenza_miracoli" not in ST.MODIFICATORI
     for valore, atteso in ((50, 325), (-50, 175)):
         s = base_state([miracolo(fede=1000)])
+        tab = s["catalogo_status"]
+        favore = ST.risolvi(tab, "Forma")  # uno status qualsiasi del catalogo di prova, con la riga del favore
+        tab["def"][str(favore)]["modificatori"] = [{"bersaglio_tipo": "potenza", "tipo": "aumenta", "valore": None}]
         s["combattenti"]["p2"]["hp"] = 100
-        s["combattenti"]["p1"]["status"].append({"nome": "Favore di Solaria", "mod": {"potenza_miracoli": True}, "valore": valore,
+        s["combattenti"]["p1"]["status"].append({"nome": "Favore di Solaria", "status_id": favore, "mod": {}, "valore": valore,
                                                  "stack": 1, "turni": 3})
         use(s, "Cura", bersagli=("p2",))
         assert s["combattenti"]["p2"]["hp"] == atteso  # 150 × (1 ± 50%)

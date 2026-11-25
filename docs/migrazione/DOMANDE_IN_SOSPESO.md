@@ -402,3 +402,37 @@ Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).
 - **Le alternative:** si propongono e li puoi cambiare; si propongono solo se la riga è vuota; restano due cose
   separate (il Bestiario è solo una scheda da consultare).
 - Finché non rispondi resta com'è: il Bestiario non cambia gli incontri.
+
+## Passo 8 — I modificatori
+
+Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
+
+### 1. Un modificatore può portare critico e blocco oltre il 75%?
+
+- **Adesso:** no. Il 75% resta l'ultima cosa, anche dopo status e specializzazioni.
+- **Perché lo chiedo:** D9 e D17 dicono «nessun tetto» per i modificatori. La regola del 19/11 dice «massimo 75%» per queste due derivate, e che i bonus degli oggetti restano entro il 75%.
+- **Le alternative:** il tetto vale sempre (come adesso); il tetto vale solo per la formula e gli oggetti, e un modificatore lo supera; un `imposta` lo supera, somme e percentuali no.
+- **Cosa cambia al tavolo:** con la seconda uno status «+50% critico» può portare un PG all'80%.
+- Finché non rispondi resta il tetto.
+
+### 2. Se uno status abbassa un massimo sotto il valore di adesso, i punti in più si perdono?
+
+- **Adesso:** sì, come togliendo un oggetto. Con 2.000 HP su 2.890 e uno status che porta il massimo a 1.445, gli HP si leggono 1.445. Finito lo status il massimo torna, i punti no.
+- **Perché lo chiedo:** per un oggetto è una regola già scritta. Per una penalità a tempo potresti volere altro.
+- **Le alternative:** si perdono (come adesso); restano da parte e tornano quando lo status finisce; scendono in proporzione (chi era al 70% resta al 70%).
+- Finché non rispondi si perdono.
+
+### 3. Il «+50% EXP» della morte si somma al Bonus EXP o lo moltiplica?
+
+- **Adesso:** si somma. Con INT 200 il Bonus EXP è 10%; con lo «Slancio di rinascita» diventa 60%.
+- **Perché lo chiedo:** «+50% EXP» si può leggere anche come «la metà in più di ciò che guadagni», cioè un numero a parte.
+- **Le alternative:** si somma (come adesso); è un moltiplicatore separato, mostrato a parte.
+- **Cosa cambia al tavolo:** oggi nulla nei calcoli: il Bonus EXP lo leggi tu quando assegni l'EXP. È ciò che leggi a cambiare.
+- Finché non rispondi si somma.
+
+### 4. Il malus della morte abbassa anche la Fede e la Fortuna?
+
+- **Adesso:** sì. «Tutte le statistiche» sono tutte quelle del catalogo: anche Fede, Fortuna, KI, Carisma. Un chierico appena morto cura di meno.
+- **Le alternative:** tutte (come adesso); solo le quattro di sistema; tutte tranne quelle che indichi tu.
+- **Cosa cambia al tavolo:** si corregge anche da solo: in Mondo → Catalogo → Status, «Debolezza post-mortem», togli le righe che non vuoi.
+- Finché non rispondi vale per tutte.

@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import catalogo as voci
+from .. import modificatori as MOD
 from .. import rules, status
 from .. import tipi_danno as TD
 from .. import status_istanze as SI
@@ -64,6 +65,8 @@ class StatusIn(BaseModel):
     tipo_danno: str | None = Field(None, max_length=40)
     danno_proprio: bool = False
     alias: list[str] | None = Field(None, max_length=20)
+    # i modificatori che lo status dà a chi lo ha addosso (passo 8): statistiche, derivate, massimi, potenza
+    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class StatusModifica(StatusIn):
@@ -82,7 +85,8 @@ def _catalogo(db: Session, **extra) -> dict:
         **extra,
         "status": [{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
                                       "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
-                                      "tipo_danno", "flags", "flags_propri", "alias", "propri", "archiviata")}
+                                      "tipo_danno", "flags", "flags_propri", "alias", "propri", "archiviata",
+                                      "modificatori", "modificatori_ereditati")}
                    for d in defs],
         "turno_secondi": rules.TURNO_SECONDI,
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
@@ -107,6 +111,8 @@ def _campi(data: BaseModel) -> dict:
     if tipo is not None and tipo not in TD.SISTEMA and TD.voce_di(tipo) is None:
         raise HTTPException(422, "Il tipo di danno si indica con il suo riferimento (uno dei tipi di danno elencati "
                                  "nella risposta, campo `rif`), non con il nome.")
+    if "modificatori" in campi:
+        campi["modificatori"] = MOD.righe_di(campi["modificatori"])
     return campi
 
 

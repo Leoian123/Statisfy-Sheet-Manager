@@ -10,15 +10,19 @@ import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
+import type { RigaMod } from "../api/modificatori";
 import { pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Particolarita, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, lettureGrado, progresso,
-  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoPotenza,
+  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoParticolarita, testoPotenza,
 } from "../lib/pgAbilita";
+import { bozzaDa, erroreBozze, righeDa, type Bozza } from "../lib/modificatori";
+import { limitiSpecializzazione } from "../lib/richiesteAbilita";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
 import { useBusy } from "../lib/useCharacter";
 import { MechEditor } from "./mech/MechEditor";
+import { ModificatoriEditor } from "./ModificatoriEditor";
 import { loadVocab } from "./mech/MechField";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
@@ -36,10 +40,13 @@ interface Props {
   max?: string;
   /** chi guarda è il proprietario del PG (non il Master): può proporre un'evoluzione o una variante al Master */
   proprietario?: boolean;
+  /** una specializzazione è nata, cambiata o sparita: i suoi modificatori cambiano statistiche, derivate e massimi,
+   *  quindi chi mostra la scheda la rilegge (passo 8) */
+  onNumeri?: () => void;
 }
 type Scrivi = { a: AbilitaConosciuta; quale: "variante" | "specializzazione"; part?: Particolarita };
 
-export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, max, proprietario }: Props) {
+export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, max, proprietario, onNumeri }: Props) {
   const toast = useToast();
   const { busy, error, setError, run } = useBusy();
   const [aperta, setAperta] = useState<number | null>(null);
@@ -82,11 +89,11 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
     const rami = discendenti(lista, a.id);
     const cosa = rami ? `Togliere «${a.nome}» a ${nome}, con ${rami === 1 ? "il suo ramo" : `i suoi ${rami} rami`}?` : `Togliere «${a.nome}» a ${nome}?`;
     if (!window.confirm(`${cosa}\nSi perdono grado, cicli, varianti e specializzazioni. La definizione resta nel catalogo.`)) return;
-    if (await fai(() => pgAbilitaApi.rimuovi(a.id, rami > 0))) { setAperta(null); setEdit(null); }
+    if (await fai(() => pgAbilitaApi.rimuovi(a.id, rami > 0))) { setAperta(null); setEdit(null); onNumeri?.(); }
   }
   async function togliParticolarita(p: Particolarita) {
     if (!window.confirm(`Togliere questa ${p.tipo}? Grado e cicli chiusi restano come sono.`)) return;
-    await fai(() => pgAbilitaApi.rimuoviParticolarita(p.id));
+    if (await fai(() => pgAbilitaApi.rimuoviParticolarita(p.id)) && p.tipo === "specializzazione") onNumeri?.();
   }
 
   return (
@@ -130,7 +137,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                         {[...a.varianti, ...a.specializzazioni].map((p) => (
                           <li key={p.id} title={rigaParticolarita(p)}>
                             <span className={`chip ${p.tipo === "variante" ? "violet" : "gold"} pa-chip`}>{p.tipo === "variante" ? "variante" : `spec. ciclo ${p.ciclo}`}</span>
-                            <span className="small pa-part-t">{p.mech_testo || "—"}</span>
+                            <span className="small pa-part-t">{testoParticolarita(p) || "—"}</span>
                             {master && <>
                               <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica la ${p.tipo}`} title="Modifica ciò che aggiunge"
                                 onClick={() => setScrivi({ a, quale: p.tipo, part: p })}>✎</button>
@@ -204,11 +211,13 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
       )}
       {master && scrivi && (
         <ScriviParticolarita s={scrivi} nome={nome} busy={busy} errore={error} chiudi={() => { setScrivi(null); setError(null); }}
-          onSalva={async (mech, dio) => {
-            const corpo = { mech: soloAggiunta(mech), ...(scrivi.a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {}) };
+          onSalva={async (mech, dio, modificatori) => {
+            const corpo = { mech: soloAggiunta(mech), ...(scrivi.a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {}),
+                            ...(scrivi.quale === "specializzazione" ? { modificatori } : {}) };
             const r = await fai(() => scrivi.part ? pgAbilitaApi.modificaParticolarita(scrivi.part.id, corpo)
               : scrivi.quale === "variante" ? pgAbilitaApi.variante(scrivi.a.id, corpo) : pgAbilitaApi.specializza(scrivi.a.id, corpo));
             if (!r) return;
+            if (scrivi.quale === "specializzazione") onNumeri?.();
             if (!scrivi.part && scrivi.quale === "specializzazione") {
               toast("CICLO CHIUSO", [`«${scrivi.a.nome}» di ${nome} ha la specializzazione del ciclo e riparte dal grado I.`], { gold: true });
             }
@@ -350,8 +359,10 @@ function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
 
 /* ---------- Scrivere una variante o una specializzazione: solo ciò che aggiunge ---------- */
 function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
-  s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string) => void;
+  s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string, modificatori: RigaMod[]) => void;
 }) {
+  const limiti = limitiSpecializzazione(s.a.tipo === "miracolo");
+  const [mods, setMods] = useState<Bozza[]>(() => (s.part?.modificatori ?? []).map(bozzaDa));
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<Mech>(() => aggiuntaComeMech(s.part ? JSON.parse(JSON.stringify(s.part.mech_nomi)) : null));
   const [dio, setDio] = useState(s.part?.contesto_dio ?? "");
@@ -382,6 +393,13 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
           : !voc ? <p className="small muted">Caricamento…</p>
             : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
               : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+        {!variante && (
+          <div className="field">
+            <span className="label" title="Ciò che la specializzazione cambia sempre ai numeri del personaggio: statistiche, valori derivati, massimi delle risorse e, per un miracolo, la sua potenza. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
+            <ModificatoriEditor id="pa-mod" righe={mods} onChange={setMods} limiti={limiti} disabled={busy} />
+            <span className="hint bad" role="alert">{erroreBozze(mods, limiti)}</span>
+          </div>
+        )}
         {s.a.tipo === "miracolo" && (
           <div className="field"><label className="label" htmlFor="pa-dio" title="Solo una nota: non ha effetti sulle regole">Il rapporto con {s.a.dio ?? "il dio"} (facoltativo)</label>
             <textarea className="input" id="pa-dio" rows={2} maxLength={2000} value={dio} onChange={(e) => setDio(e.target.value)} /></div>
@@ -391,8 +409,9 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
       <div className="row mc-dlgf">
         <span className="xs muted">Il server verifica che aggiunga e basta.</span>
         <button type="button" className="btn" onClick={chiudi}>Annulla</button>
-        <button type="button" className="btn primary" disabled={busy || !voc?.vocab || !aggiungeQualcosa(soloAggiunta(draft))}
-          onClick={() => onSalva(draft, dio)}>{s.part ? "Salva" : variante ? "Concedi la variante" : "Assegna e chiudi il ciclo"}</button>
+        <button type="button" className="btn primary"
+          disabled={busy || !voc?.vocab || !!erroreBozze(mods, limiti) || !(aggiungeQualcosa(soloAggiunta(draft)) || (!variante && mods.length > 0))}
+          onClick={() => onSalva(draft, dio, righeDa(mods, limiti))}>{s.part ? "Salva" : variante ? "Concedi la variante" : "Assegna e chiudi il ciclo"}</button>
       </div>
     </dialog>,
     document.body,

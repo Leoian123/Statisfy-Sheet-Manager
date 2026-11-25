@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 from . import abilita as AB
 from . import decisioni, dei, libreria_forgia, rules
 from . import mech as MECH
+from . import modificatori as MOD
 from . import pg_abilita as PA
 from .models import Abilita, Character, Dio, Npc, PgAbilita, Ticket, User  # Abilita, Dio, PgAbilita, Npc: solo come tipi
 
@@ -101,10 +102,13 @@ class ContenutoVariante(_C):
 
 
 class ContenutoSpecializzazione(_C):
-    """`mech` vuoto = da definire: è il Master a scriverla, accettando la richiesta «con modifiche» (D2)."""
+    """`mech` vuoto = da definire: è il Master a scriverla, accettando la richiesta «con modifiche» (D2).
+    `modificatori` (D33, passo 8) = ciò che la specializzazione cambia a statistiche, derivate, massimi e potenza:
+    righe con il bersaglio per id, come nel catalogo. Basta una delle due parti."""
     istanza_id: int
     mech: dict[str, Any] | None = None
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class ForgiaMiracolo(_C):
@@ -338,15 +342,17 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
                                  f"{r.grado}, il ciclo si chiude al grado {x}.")
     if c.contesto_dio and c.contesto_dio.strip() and a.sottotipo != "miracolo":
         raise RichiestaNonValida("Il rapporto con il dio si annota solo sui miracoli.")
-    if c.mech is None:
-        if completa:
+    try:
+        if c.modificatori:
+            c.modificatori = [MOD.RigaIn(**v) for v in
+                              PA.modificatori_validi(db, r, [m.model_dump() for m in c.modificatori])]
+        if c.mech is not None:
+            c.mech = PA.aggiunta_valida(db, a, c.mech, "specializzazione", anche_vuota=bool(c.modificatori))
+        elif completa and not c.modificatori:
             raise RichiestaNonValida("La specializzazione è ancora da definire: accettala «con modifiche» indicando che "
                                      "cosa aggiunge (la definisce il Master, D2).")
-    else:
-        try:
-            c.mech = PA.aggiunta_valida(db, a, c.mech, "specializzazione")
-        except PA.IstanzaNonValida as ex:
-            raise _errore(ex) from None
+    except PA.IstanzaNonValida as ex:
+        raise _errore(ex) from None
     return r, p, a
 
 
@@ -398,7 +404,8 @@ def _esegui_specializzazione(db: Session, tk: Ticket, c: ContenutoSpecializzazio
     """Accettata: nasce la specializzazione e il ciclo si chiude (`pg_abilita.specializza`)."""
     r, p, _a = _controlla_specializzazione(db, c, completa=True)
     try:
-        part = PA.specializza(db, r, c.mech, concessa_da=_decisore(db, tk), contesto_dio=c.contesto_dio, ticket_id=tk.id)
+        part = PA.specializza(db, r, c.mech, concessa_da=_decisore(db, tk), contesto_dio=c.contesto_dio, ticket_id=tk.id,
+                              modificatori=[m.model_dump() for m in c.modificatori or []])
     except PA.IstanzaNonValida as ex:
         raise _errore(ex) from None
     c.mech = part.mech
@@ -623,12 +630,18 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             out.update(mech_nomi=AB.mech_con_nomi(tab, c.nuova.mech), mech_testo=AB.descrivi(tab, c.nuova.mech))
         out["avviso"] = prova(lambda: _controlla_evoluzione(db, c.model_copy(deep=True)))
         return out
+    mods = [m.model_dump() for m in getattr(c, "modificatori", None) or []]
     if c.mech is not None:
         out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech), mech_testo=PA.testo_aggiunta(tab, c.mech))
-        righe.append(["Aggiunge", out["mech_testo"] or "—"])
-        out["mech_nelle_righe"] = True
-    else:
+        if out["mech_testo"] or not mods:
+            righe.append(["Aggiunge", out["mech_testo"] or "—"])
+            out["mech_nelle_righe"] = True
+    elif not mods:
         righe.append(["Aggiunge", "da definire: scrivila tu e accetta «con modifiche»"])
+    if mods:  # ciò che la specializzazione cambia ai numeri del personaggio (D33), con i nomi del catalogo
+        righe.append(["Modifica", " · ".join(MOD.testi(db, mods))])
+    if tipo == SPECIALIZZAZIONE:
+        out["modificatori"] = mods
     if c.contesto_dio:
         righe.append(["Il rapporto con il dio", c.contesto_dio])
     if tipo == VARIANTE:

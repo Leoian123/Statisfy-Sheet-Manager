@@ -1,7 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
-from . import pg_abilita, risorse, rules, statistiche, status_istanze
+from . import calcolo, modificatori, pg_abilita, risorse, rules, statistiche, status_istanze
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -11,15 +11,19 @@ LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pet
 def raw_input(c: Character) -> dict:
     """Dati salvati del PG per le regole (equip e item_bonus = soli valori manuali del Master)."""
     stats = statistiche.righe(c)
-    return {"stats": stats, "equip": c.equip or {}, "magia": c.magia or {},
-            "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level,
-            "risorse": risorse.possedute(c, stats)}
+    # i modificatori che valgono per lui adesso (passo 8): da qui ogni totale, derivata, massimo e potenza ne tiene conto
+    return rules.con_modificatori(
+        {"stats": stats, "equip": c.equip or {}, "magia": c.magia or {},
+         "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level,
+         "risorse": risorse.possedute(c, stats)}, modificatori.del_portatore(object_session(c), c))
 
 
 def npc_input(n: Npc) -> dict:
     """Dati per le regole di un PNG portatore di risorse (D29): le sue righe di statistica e le risorse che ha."""
-    stats = statistiche.righe_png(object_session(n), n.id)
-    return {"stats": stats, "risorse": risorse.possedute(n, stats)}
+    db = object_session(n)
+    stats = statistiche.righe_png(db, n.id)
+    return rules.con_modificatori({"stats": stats, "risorse": risorse.possedute(n, stats)},
+                                  modificatori.del_portatore(db, n))
 
 
 def bearer_input(p: Character | Npc) -> dict:
@@ -54,9 +58,31 @@ def inventory_out(ri: dict) -> list[dict]:
     return [{**it, "unmet": rules.unmet_requirements(ri, it, t)} for it in ri["inventory"]]
 
 
-def stats_out(stats: list[dict]) -> list[dict]:
-    """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`), con il totale."""
-    return [{**statistiche.pubblica(r), "note": r.get("note"), "total": rules.stat_total(r)} for r in stats]
+def stats_out(stats: list[dict], master: bool = True) -> list[dict]:
+    """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`, `mods`), con il totale.
+    Una statistica toccata da un modificatore porta in `modificatori` la spiegazione del calcolo (D17): base, valore,
+    applicati e scartati con il motivo."""
+    out = []
+    for r in stats:
+        riga = {**statistiche.pubblica(r), "note": r.get("note"), "total": rules.stat_total(r)}
+        sp = rules.stat_spiegazione(r)
+        if sp:
+            riga["modificatori"] = spiegazione_per(sp, master)
+        out.append(riga)
+    return out
+
+
+def spiegazione_per(sp: dict | None, master: bool) -> dict | None:
+    return calcolo.spiegazione_per(sp, master)
+
+
+def derived_out(ri: dict, master: bool = True) -> list[dict]:
+    """Le derivate per le risposte, con la spiegazione dei modificatori adatta a chi legge."""
+    out = rules.derived(ri)
+    for d in out:
+        if d.get("modificatori"):
+            d["modificatori"] = spiegazione_per(d["modificatori"], master)
+    return out
 
 
 def num_out(v):
@@ -78,19 +104,19 @@ def character_out(c: Character, master: bool = False) -> dict:
         "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "profile": profile_out(c.profile), "corone": c.corone, "scellini": c.scellini,
-        "stats": stats_out(ri["stats"]), "item_bonus": c.item_bonus or {},
+        "stats": stats_out(ri["stats"], master), "item_bonus": c.item_bonus or {},
         "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
         "status": status_istanze.di(object_session(c), c, nascosti=master),
         # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo. Quelle
         # scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59)
-        "abilita": pg_abilita.di(object_session(c), c),
+        "abilita": pg_abilita.di(object_session(c), c, nascosti=master),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),
         "item_previews": rules.item_previews(raw_input(c)),
         "combat": combat, "death": c.death,
-        "derived": rules.derived(ri), "totals": rules.totals(ri["stats"]),
+        "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
         "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
     }

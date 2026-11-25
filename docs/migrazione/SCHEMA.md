@@ -256,6 +256,17 @@ Un vincolo CHECK richiede esattamente un bersaglio coerente con `bersaglio_tipo`
 
 Le derivate Python dichiarano i propri parametri con il valore predefinito. Per esempio `bonusFortuna(divisore=100)`, e la formula legge il parametro già modificato. Così "Re dei Giochi" è `imposta divisore = 50` e "All In" è `imposta divisore = 1`, senza nessun caso speciale.
 
+**Com'è stato fatto (passo 8).**
+- La tabella è scritta solo da `app/modificatori.py`; la funzione unica è `app/calcolo.py`, senza database; `app/rules.py` la usa per totali, derivate, massimi e potenza, `app/engine.py` per le statistiche di combattimento e la potenza.
+- `valore` può essere vuoto, solo su una voce di tipo status: vale l'intensità dell'istanza (scelta tecnica 604).
+- `abilita_id` vuoto con `bersaglio_tipo = potenza`: tutti i miracoli del portatore (scelta 607).
+- Vincoli CHECK: una fonte sola; `bersaglio_tipo`, `tipo`, `fonte` negli elenchi chiusi; il bersaglio coerente; `valore` obbligatorio per una specializzazione.
+- `particolarita_id` ha `ON DELETE CASCADE`: tolta la specializzazione, le sue righe spariscono.
+- Le derivate e i loro parametri sono `rules.DERIVATE`. Oggi hanno un parametro (`divisore`) Bonus Fortuna, Evasione, Bonus EXP, Res. veleni e Res. elementi.
+- Lo status «Modifica» (flag `stat_mod`) porta bersaglio e valore sull'istanza (`status_istanza.statistica_id` o `chiave`, e `valore`): entra nel calcolo come `aumenta` attivo senza una riga propria (scelta 614).
+- Le voci possedute come tratto si agganciano con `modificatori.registra_tratti` (passi 9–11).
+- Dettagli in [PASSO8.md](PASSO8.md).
+
 I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
 
 ---
@@ -577,12 +588,13 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
 | `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
 | `status_istanza.veicolo` | mano, abilita, sistema | Come uno status è arrivato (D55): lo scrive il programma, in tre punti diversi. |
-| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `riposo`, `rimosso_dal_riposo` | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
+| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…; non più `potenza_miracoli`, che dal passo 8 è una riga di `modificatore`), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `riposo`, `rimosso_dal_riposo` | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
 | `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
 | `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
 | `autore_tipo`, forme di `esito`, stati | giocatore/master/sistema/modello; accettata/accettata_modificata/rifiutata; stati di oggi | Contratto delle richieste (D13, D16, D24). |
-| `modificatore.tipo`, `fonte`, `bersaglio_tipo` | imposta/somma/aumenta; passiva/attiva; statistica/derivata/risorsa_max | Ordine di calcolo di D17 e D25. |
+| `modificatore.tipo`, `fonte`, `bersaglio_tipo` | imposta/somma/aumenta; passiva/attiva; statistica/derivata/risorsa_max/potenza | Ordine di calcolo di D17 e D25. |
+| Derivate e parametri dei modificatori | le derivate Python (`carico`, `evasione`, `bonusFortuna`…) e i parametri che la loro formula dichiara (`divisore`) | Sono formule scritte nel programma (D6): un modificatore le indica per chiave. L'elenco è `rules.DERIVATE`. |
 | `concessione.modo` | tratto, dotazione | Retroattività di D6. |
 | `particolarita.tipo` | variante, specializzazione | Invarianti di D1, ridotti in D32. |
 | `status.polarita` | buono, cattivo | Il motore la usa per dissolvi, ruba buff e cure. Resta un campo proprio (scelta tecnica 12). |
@@ -780,3 +792,19 @@ Dettagli in [PASSO7D.md](PASSO7D.md). I numeri da 400 sono provvisori.
 410. **Nel wizard del miracolo scrivi `a` e `b`**, e il costo può essere 0. Scegliendo un modello arrivano i numeri che lo riproducono. (D16, D27)
 411. **Sulla scheda ogni miracolo mostra la sua potenza** con la Fede del personaggio.
 
+### I modificatori (D9, D17, D25, D27, D33, D50, D57, passo 8)
+Dettagli in [PASSO8.md](PASSO8.md). I numeri da 600 sono provvisori.
+
+600. **La «Debolezza post-mortem» toglie davvero il 10% a ogni statistica.** (D50) Con lei scendono massimi, derivate e Fede. Due morti nell'ora: −20%. (D57)
+601. **Al checkpoint si rinasce con la metà dei massimi da indebolito.** Prima erano la metà dei massimi pieni.
+602. **Lo «Slancio di rinascita» alza il Bonus EXP di 50** per mezz'ora. Non si somma. (D58) Il Bonus EXP resta un numero che leggi tu: l'EXP la assegni a mano.
+603. **Uno status può cambiare i numeri della scheda**: una statistica, una derivata, un massimo, la potenza dei miracoli. Lo decidi in Mondo → Catalogo → Status, «Cosa cambia ai numeri».
+604. **Tre modi**: imposta un valore, somma un bonus fisso, aumenta di una percentuale. Le percentuali si sommano fra loro e si applicano una volta sola. (D17, D25)
+605. **Se due effetti impostano lo stesso valore**, quello di uno status prevale su quello sempre attivo; fra due status vince l'ultimo applicato. (D17)
+606. **La scheda dice chi ha cambiato un numero.** Il valore è viola; passandoci sopra si legge l'elenco, e che cosa è stato scartato.
+607. **Uno status nascosto cambia i numeri senza dire il suo nome al giocatore.** (D53)
+608. **Una specializzazione può dare un bonus ai numeri del personaggio**, oltre o invece di un effetto di combattimento. (D33) Sulla potenza agisce solo quella di un miracolo, e solo sul suo.
+609. **Il favore del dio si esprime con uno status che ha un modificatore sulla potenza.** (D27) Sostituisce il punto 409: il valore è ancora la percentuale decisa quando lo applichi.
+610. **Lo status «Modifica» su una statistica del catalogo ora agisce**: «+10% STR» alza la Forza, e tutto ciò che ne dipende.
+611. **A scontro aperto i numeri della scheda si rileggono a ogni azione**: una statistica o un massimo cambiati fuori dallo scontro valgono dall'azione successiva.
+612. **Una risorsa non si legge mai sopra il suo massimo.** Se uno status abbassa il massimo sotto il valore di adesso, il valore scende con lui.

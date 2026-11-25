@@ -2,6 +2,7 @@
 // sfere, domini divini, dei, status e bestiario. Tutto si indica per id: nessun nome sta al posto di una voce.
 // Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
 import { request } from "./client";
+import type { Modificatore, RigaMod } from "./modificatori";
 
 interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean }
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
@@ -103,6 +104,9 @@ export interface StatusCat extends Voce {
   flags: string[];
   flags_propri: string[];
   propri: StatusPropri;
+  /** ciò che lo status cambia ai numeri di chi lo ha addosso (passo 8): i suoi, e quelli che eredita dal genitore */
+  modificatori: Modificatore[];
+  modificatori_ereditati: Modificatore[];
 }
 export interface Combinazione { id: number; a: number; b: number; risultato: number; a_nome: string | null; b_nome: string | null; risultato_nome: string | null }
 export interface SezStatus {
@@ -122,6 +126,8 @@ export interface StatusCorpo {
   flags?: string[]; stack_max?: number | null; soglia?: number | null; diventa_id?: number | null;
   durata_suggerita_s?: number | null; dispellabile?: boolean; tipo_danno?: string | null; danno_proprio?: boolean;
   alias?: string[];
+  /** i modificatori propri diventano esattamente questi */
+  modificatori?: RigaMod[];
 }
 
 // ---------------------------------------------------------------- bestiario

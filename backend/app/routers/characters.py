@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import risorse, rules, statistiche, status
+from .. import modificatori, risorse, rules, statistiche, status
 from .. import mech as MECH
 from ..auth import current_user
 from ..db import get_db
@@ -245,7 +245,8 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
              "inventory": fields.get("inventory", c.inventory or [])}
     # Le risorse che la scheda possiederà dopo la modifica (una statistica nuova può portarne una, es. il KI)
     after["risorse"] = risorse.possedute(c, after["stats"])
-    after = rules.apply_equipment(after)
+    # … e ciò che status e specializzazioni cambiano ai suoi numeri (passo 8): i massimi sono quelli di adesso
+    after = rules.con_modificatori(rules.apply_equipment(after), modificatori.del_portatore(db, c))
     new_max = maxes_of(after)  # massimi con gli oggetti indossati
     res_now = rules.resource_values(after)
     new_res = None

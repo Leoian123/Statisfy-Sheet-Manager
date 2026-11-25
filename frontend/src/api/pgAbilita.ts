@@ -5,6 +5,7 @@
 import { request } from "./client";
 import type { TipoAbilita } from "./abilita";
 import type { Mech, MechEffect } from "./mech";
+import type { Modificatore, RigaMod, Spiegazione } from "./modificatori";
 
 /** Ciò che una particolarità aggiunge alla meccanica di base: nient'altro è ammesso (lo rifiuta il server). */
 export interface Aggiunta {
@@ -16,6 +17,8 @@ export interface Particolarita {
   mech: Aggiunta; mech_nomi: Aggiunta; mech_testo: string; mech_versione: number;
   grado_nascita: number; ciclo: number; concessa_da: number; concessa_da_nome: string | null;
   contesto_dio: string | null; ticket_id: number | null;
+  /** Solo le specializzazioni (D33): ciò che cambia a statistiche, derivate, massimi e potenza. */
+  modificatori: Modificatore[];
 }
 /** Un nodo dell'albero delle abilità di un personaggio. L'elenco arriva già ordinato: ogni radice seguita dai rami. */
 export interface AbilitaConosciuta {
@@ -32,7 +35,7 @@ export interface AbilitaConosciuta {
   /** Le sfere e il dio della definizione, per id. */
   sfere_ids: number[]; dio_id: number | null; livello_lancio: number | null; efficacia: number | null;
   /** Solo i miracoli con i due numeri definiti: la potenza `a + b × Fede` con la Fede di questo personaggio (D16). */
-  potenza?: { a: number; b: number; fede: number; valore: number };
+  potenza?: { a: number; b: number; fede: number; valore: number; /** se un modificatore la tocca: il calcolo */ modificatori?: Spiegazione };
   /** Solo le skill: ha un ciclo chiuso (o lo sta chiudendo) senza ancora il suo ramo: si può proporre l'evoluzione (D2). */
   puo_evolvere?: boolean;
   /** base più varianti */
@@ -74,9 +77,9 @@ export const pgAbilitaApi = {
   rimuovi: (istanza: number, rami = false) => request<Conosciute>("DELETE", `/abilita/istanze/${istanza}${rami ? "?rami=true" : ""}`),
   variante: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null }) =>
     request<Conosciute>("POST", `/abilita/istanze/${istanza}/varianti`, body),
-  specializza: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null }) =>
+  specializza: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null; modificatori?: RigaMod[] }) =>
     request<Conosciute>("POST", `/abilita/istanze/${istanza}/specializzazioni`, body),
-  modificaParticolarita: (id: number, body: { mech?: Aggiunta; contesto_dio?: string | null }) =>
+  modificaParticolarita: (id: number, body: { mech?: Aggiunta; contesto_dio?: string | null; modificatori?: RigaMod[] }) =>
     request<Conosciute>("PATCH", `/abilita/particolarita/${id}`, body),
   rimuoviParticolarita: (id: number) => request<Conosciute>("DELETE", `/abilita/particolarita/${id}`),
 };

@@ -23,7 +23,7 @@ from ..png import controlla as K
 from ..png import dati as D
 from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
-from .. import risorse, rules, statistiche
+from .. import modificatori, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
 
 router = APIRouter(prefix="/api/png", tags=["png"], dependencies=[Depends(require_master)])
@@ -318,10 +318,13 @@ def _valida_campi(campi: dict[str, Any], s: dict) -> dict:
 @router.get("/schede/{npc_id}/combattimento")
 def combattimento(npc_id: int, db: Session = Depends(get_db)):
     """Calcolato dai dati della scheda, non salvato."""
+    npc = _npc(db, npc_id)
+    mods = modificatori.del_portatore(db, npc)  # gli status che il PNG ha addosso e le sue specializzazioni (passo 8)
+
     def massimi(stats: list[dict]) -> dict:
         righe = statistiche.annota(db, stats)
-        return rules.resource_maxes({"stats": righe, "risorse": risorse.per_scheda(db, righe)})
-    return G.combattimento(scheda_di(_npc(db, npc_id)), massimi=massimi)
+        return rules.resource_maxes(rules.con_modificatori({"stats": righe, "risorse": risorse.per_scheda(db, righe)}, mods))
+    return G.combattimento(scheda_di(npc), massimi=massimi)
 
 
 @router.post("/schede/{npc_id}/promuovi")

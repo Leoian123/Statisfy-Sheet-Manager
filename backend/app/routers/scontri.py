@@ -36,7 +36,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import mech as MECH
-from .. import creature, decisioni, libreria_forgia, risorse, rules, status
+from .. import calcolo, creature, decisioni, libreria_forgia, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -162,26 +162,67 @@ def abilities_of(c: Character) -> list[dict]:
     return out
 
 
+STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
+
+
+def valori_scheda(ri: dict) -> tuple[dict, dict]:
+    """Le statistiche di combattimento di un PG **dalla funzione unica** (passo 8), come lo scontro le riceve:
+    (`stat` = il valore di ognuna, `calcolo` = {chiave: {base, mods}} per quelle che hanno già dei modificatori).
+    Si calcolano senza ciò che gli status fanno al valore finale di una derivata: quello lo aggiunge il motore dal
+    vivo, leggendo gli status nello stato (engine.stat), così non conta due volte e cambia appena uno status arriva
+    o scade. Ciò che gli status fanno alle statistiche (STR, VIT…), ai parametri e ai massimi è già qui dentro."""
+    fermi = {**ri, "modificatori": calcolo.senza_vivi(ri.get("modificatori"))}
+    d = rules.derived_combat(fermi, STAT_SCONTRO)
+    stat_vals = {k: rules.num((d.get(k) or {}).get("valore")) for k in STAT_SCONTRO}
+    stat_vals["moltFis"] = stat_vals["moltFis"] or 1
+    stat_vals["moltMag"] = stat_vals["moltMag"] or 1
+    return stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items() if v["mods"]}
+
+
 def pg_combatant(c: Character) -> dict:
     ri = rules_input(c)
-    d = {x["key"]: x["value"] for x in rules.derived(ri)}
     mx = maxes_of(ri)
     res = rules.clamp_resources(resources_of(ri), mx)
     weapon = next((it for it in rules.equipped_items(ri.get("inventory") or []) if rules.num(it.get("weapon_base")) > 0),
                   None)
     base = rules.num(weapon["weapon_base"]) if weapon else rules.weapon_base_mid(rules.rarity_for_level(c.level))
-    stat_vals = {k: rules.num(d.get(k)) for k in ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag",
-                                                  "moltFis", "moltMag", "iniziativa")}
-    stat_vals["moltFis"] = stat_vals["moltFis"] or 1
-    stat_vals["moltMag"] = stat_vals["moltMag"] or 1
+    stat_vals, calc = valori_scheda(ri)
     combat = c.combat or {}
     cb = E.combatant(f"p{c.id}", c.name, "alleati", mx["hp"], mp=mx["mp"], sp=mx["sp"],
                      risorse=risorse.per_scontro(object_session(c), ri), stat_vals=stat_vals, arma=[base, base],
                      abilita=abilities_of(c), rif=f"pg:{c.id}", tipo="pg",
                      posizione=combat.get("position") or "Mischia",
                      hp_cur=res.get("hp"), mp_cur=res.get("mp"), sp_cur=res.get("sp"))
+    if calc:
+        cb["calcolo"] = calc
     cb["ricarica_reale"] = active_recharges(c)
     return cb
+
+
+def _aggiorna_valori(db: Session, cb: dict, ri: dict) -> None:
+    """A scontro aperto, i numeri che un PG prende dalla scheda si rileggono a ogni azione (passo 8): statistiche di
+    combattimento, massimi delle risorse e rigenerazione a turno. Così uno status che cambia una statistica o un
+    massimo («−10% a tutte le statistiche») vale dall'azione successiva, come già le abilità rilette dal catalogo.
+    I valori attuali non si alzano mai: restano entro i nuovi massimi."""
+    stat_vals, calc = valori_scheda(ri)
+    cb["stat"] = {**(cb.get("stat") or {}), **stat_vals}
+    cb.pop("calcolo", None)
+    if calc:
+        cb["calcolo"] = calc
+    nuove = risorse.per_scontro(db, ri)
+    mx = maxes_of(ri)
+    for rid, e in (cb.get("risorse") or {}).items():
+        n = nuove.get(rid)
+        if n is None:
+            continue
+        e["regen"] = n["regen"]
+        if e.get("campo"):
+            campo = e["campo"]
+            cb[f"{campo}_max"] = mx.get(campo, cb.get(f"{campo}_max"))
+            cb[campo] = min(rules.num(cb.get(campo)), rules.num(cb[f"{campo}_max"]))
+        else:
+            e["max"] = n["max"]
+            e["att"] = min(rules.num(e.get("att")), rules.num(e["max"]))
 
 
 def active_recharges(c: Character) -> dict:
@@ -298,7 +339,9 @@ def pull(db: Session, state: dict):
         # Le abilità si rileggono dal catalogo (D1: se la definizione cambia, cambia subito per chi la conosce; il
         # Master può averne data o tolta una a scontro aperto). Resta l'attacco base, costruito sull'arma all'ingresso.
         cb["abilita"] = [a for a in cb.get("abilita") or [] if a.get("base")] + abilities_of(ch)
-        r = resources_of(rules_input(ch))
+        ri = rules_input(ch)
+        _aggiorna_valori(db, cb, ri)
+        r = resources_of(ri)
         for e in (cb.get("risorse") or {}).values():
             k = str(e["codice"]).lower()
             box, att, mx = E.dove(cb, e)

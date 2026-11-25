@@ -5,6 +5,7 @@ import type { Aggiunta } from "../api/pgAbilita.ts";
 import type {
   ContenutoEvoluzione, ContenutoMiracolo, ContenutoSpecializzazione, ContenutoVariante, ContestoRichiesta, TipoRichiestaAbilita,
 } from "../api/richiesteAbilita.ts";
+import { bozzaDa, erroreBozze, righeDa, type Bozza, type Limiti } from "./modificatori.ts";
 import { aggiungeQualcosa, soloAggiunta } from "./pgAbilita.ts";
 
 export const TIPI_ABILITA: readonly string[] = ["evoluzione", "variante", "specializzazione", "miracolo"];
@@ -20,7 +21,12 @@ export interface Modulo {
   mech: Mech | null;
   contesto_dio: string;
   dio_id: number | null; potenza_a: string; potenza_b: string; pg_id: number | null;
+  /** specializzazione: ciò che cambia ai numeri del personaggio (D33) */
+  modificatori: Bozza[];
 }
+
+/** Una specializzazione non prende il valore da un'istanza; sulla potenza agisce solo quella di un miracolo. */
+export const limitiSpecializzazione = (miracolo: boolean): Limiti => ({ valoreIstanza: false, potenza: miracolo ? "proprio" : "no" });
 
 const testo = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? String(n).replace(".", ",") : "");
 /** Numero scritto all'italiana («0,1»); null se vuoto, NaN se non è un numero. */
@@ -43,11 +49,13 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
     mech: particolarita ? { v: 1, tipo: "passiva", effetti: [], ...(mech ?? {}) } as Mech : mech,
     contesto_dio: c.contesto_dio ?? "", dio_id: c.dio_id ?? null, potenza_a: testo(c.potenza_a), potenza_b: testo(c.potenza_b),
     pg_id: c.pg_id ?? null,
+    modificatori: tipo === "specializzazione"
+      ? (ctx?.modificatori ?? (contenuto as Partial<ContenutoSpecializzazione>).modificatori ?? []).map(bozzaDa) : [],
   };
 }
 
 /** Che cosa manca al modulo per poterlo mandare; "" se è pronto. */
-export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo): string {
+export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo, miracolo = false): string {
   if (tipo === "evoluzione") {
     if (m.via === "ramo") return m.abilita_id == null ? "Scegli il ramo dal catalogo, oppure crea una skill nuova." : "";
     return m.nome.trim().length < 2 ? "Dai un nome alla skill nuova (almeno 2 caratteri)." : "";
@@ -60,11 +68,16 @@ export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo): string {
     if ((a == null) !== (b == null)) return "La potenza ha due numeri: indica sia a sia b, oppure nessuno.";
     return "";
   }
+  if (tipo === "specializzazione") {
+    const guasto = erroreBozze(m.modificatori, limitiSpecializzazione(miracolo));
+    if (guasto) return guasto;
+    return aggiungeQualcosa(soloAggiunta(m.mech)) || m.modificatori.length > 0 ? "" : "Scrivi che cosa aggiunge: almeno un effetto o un modificatore.";
+  }
   return aggiungeQualcosa(soloAggiunta(m.mech)) ? "" : "Scrivi che cosa aggiunge: almeno un effetto.";
 }
 
 /** Il contenuto finale da mandare accettando «con modifiche»: stessi id dell'originale, più ciò che il modulo cambia. */
-export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<string, unknown>, m: Modulo): Record<string, unknown> {
+export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<string, unknown>, m: Modulo, miracolo = false): Record<string, unknown> {
   const o = originale as Partial<ContenutoEvoluzione & ContenutoVariante & ContenutoSpecializzazione & ContenutoMiracolo>;
   if (tipo === "evoluzione") {
     if (m.via === "ramo") return { istanza_id: o.istanza_id, abilita_id: m.abilita_id, nuova: null };
@@ -77,6 +90,11 @@ export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<st
              potenza_b: numero(m.potenza_b), mech: m.mech ?? null, pg_id: m.pg_id };
   }
   const aggiunta: Aggiunta = soloAggiunta(m.mech);
+  if (tipo === "specializzazione") {
+    // una specializzazione fatta solo di modificatori non manda una meccanica vuota: il server la rifiuterebbe
+    return { istanza_id: o.istanza_id, mech: aggiungeQualcosa(aggiunta) ? aggiunta : null, contesto_dio: m.contesto_dio.trim() || null,
+             modificatori: righeDa(m.modificatori, limitiSpecializzazione(miracolo)) };
+  }
   return { istanza_id: o.istanza_id, mech: aggiunta, contesto_dio: m.contesto_dio.trim() || null };
 }
 

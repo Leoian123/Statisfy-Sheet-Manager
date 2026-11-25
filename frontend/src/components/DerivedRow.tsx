@@ -1,10 +1,12 @@
 import type { Derived } from "../api/types";
 import { fmt } from "../lib/format";
+import { eModificato, righeSpiegazione } from "../lib/modificatori";
 import { TipRow } from "./TipRow";
 
 /** Derivata compatta: etichetta e valore; formula, calcolo, bonus, nota e fonte nel tooltip. */
 export function DerivedRow({ d }: { d: Derived }) {
   const boosted = !!d.bonus;
+  const mod = eModificato(d.modificatori);
   return (
     <TipRow
       className="drow"
@@ -18,6 +20,11 @@ export function DerivedRow({ d }: { d: Derived }) {
               Bonus oggetti: <b className="num gold-t">{d.bonus > 0 ? "+" : ""}{fmt(d.bonus, d.fmt)}</b> → <b className="num gold-t">{fmt(d.value, d.fmt)}</b>
             </span>
           )}
+          {mod && <>
+            <span className="label">Modificatori</span>
+            {righeSpiegazione(d.modificatori).map((r) => <span className={`tmod${r.scartato ? " scartato" : ""}`} key={r.testo}>{r.testo}</span>)}
+            <span>→ <b className="num mod-t">{fmt(d.value, d.fmt)}</b></span>
+          </>}
           {d.cap != null && <span className="muted">Massimo: {fmt(d.cap, d.fmt)}</span>}
           {d.note && <span>{d.note}</span>}
           <span className="muted">Fonte: {d.src}</span>
@@ -29,8 +36,9 @@ export function DerivedRow({ d }: { d: Derived }) {
         {d.label}
         {d.disputed && <span className="dot warn" aria-hidden="true" />}
         {boosted && <span className="dot gold" aria-hidden="true" />}
+        {mod && <span className="dot mod" aria-label="modificata da uno status o da una specializzazione" />}
       </span>
-      <span className={`dval num${boosted ? " gold-t" : ""}`}>{fmt(d.value, d.fmt)}</span>
+      <span className={`dval num${mod ? " mod-t" : boosted ? " gold-t" : ""}`}>{fmt(d.value, d.fmt)}</span>
     </TipRow>
   );
 }
@@ -39,6 +47,7 @@ export function DerivedLegend({ list }: { list: Derived[] }) {
   return (
     <div className="row xs muted legend">
       <span><span className="dot gold" /> include bonus oggetti</span>
+      {list.some((x) => eModificato(x.modificatori)) && <span><span className="dot mod" /> cambiata da uno status o da una specializzazione</span>}
       {list.some((x) => x.disputed) && <span><span className="dot warn" /> formula da decidere</span>}
       <span>Passa sopra un valore per vedere il calcolo</span>
     </div>

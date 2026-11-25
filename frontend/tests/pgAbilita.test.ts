@@ -24,7 +24,7 @@ function sua(p: Partial<AbilitaConosciuta> & { id: number; abilita_id: number; n
 }
 const part = (p: Partial<Particolarita>): Particolarita => ({
   id: 1, tipo: "variante", mech: {}, mech_nomi: {}, mech_testo: "Applica Veleno.", mech_versione: 1, grado_nascita: 3, ciclo: 1,
-  concessa_da: 1, concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, ...p,
+  concessa_da: 1, concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, modificatori: [], ...p,
 });
 
 const CATALOGO = [

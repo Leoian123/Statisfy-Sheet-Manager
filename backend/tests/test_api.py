@@ -250,11 +250,13 @@ def test_death(client, p1):
     assert [(s["nome"], s["durata_s"], s["polarita"]) for s in d["status"]] == [
         ("Debolezza post-mortem", 3600, "cattivo"), ("Slancio di rinascita", 1800, "buono")]
     assert [(s["nome"], s["durata_s"]) for s in r["status"]] == [("Debolezza post-mortem", 3600), ("Slancio di rinascita", 1800)]
-    assert r["resources"] == {"hp": 1445, "mp": 455, "sp": 1680}
+    # Passo 8 (D50): la «Debolezza post-mortem» toglie il 10% a ogni statistica, quindi i massimi scendono e si
+    # rinasce con la metà dei massimi di adesso (prima: 1445, 455, 1680, cioè la metà di 2890, 910 e 3360)
+    assert r["resources"] == {"hp": 1306, "mp": 412, "sp": 1515}
     assert r["combat"]["cooldowns"] == []
     r = client.post(f"/api/characters/{kid}/death", json={"hubris": True, "respawn": "here"}, headers=p1).json()
     assert r["level"] == 72 and r["exp_pct"] == 50 and r["death"]["lost"] == 3
-    assert r["resources"] == {"hp": 1, "mp": 455, "sp": 1680}
+    assert r["resources"] == {"hp": 1, "mp": 412, "sp": 1515}
     # livello protetto
     body = {"name": "Nuovo1", "classe_id": "mago", "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30},
             "regno_id": "qadesh"}

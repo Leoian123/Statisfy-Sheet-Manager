@@ -1,0 +1,58 @@
+// Modificatori (passo 8; D17, D25, D27, D33): ciò che uno status o una specializzazione cambia a una statistica, a
+// un valore derivato (o a un parametro della sua formula), al massimo di una risorsa o alla potenza di un miracolo.
+// Il bersaglio è sempre un id del catalogo; le derivate e i loro parametri sono un elenco chiuso che arriva dal server.
+// Il calcolo (imposta → somma → aumenta) lo fa solo il server: qui le righe si scrivono e la spiegazione si mostra.
+import { request } from "./client";
+
+export type TipoMod = "imposta" | "somma" | "aumenta";
+export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza";
+
+/** Una riga salvata, con i nomi letti dal catalogo. `valore` vuoto = l'intensità dello status applicato. */
+export interface Modificatore {
+  id: number; bersaglio_tipo: BersaglioMod;
+  statistica_id: number | null; statistica: string | null;
+  risorsa_id: number | null; risorsa: string | null;
+  derivata: string | null; parametro: string | null;
+  abilita_id: number | null; abilita: string | null;
+  tipo: TipoMod; fonte: "passiva" | "attiva"; valore: number | null;
+  /** la riga da leggere: «STR −10%» */
+  testo: string;
+  /** solo fra gli ereditati di uno status: da quale genitore viene */
+  da_id?: number;
+}
+/** Una riga come si manda al server: con `id` corregge quella riga, senza ne crea una. */
+export interface RigaMod {
+  id?: number | null; bersaglio_tipo: BersaglioMod;
+  statistica_id?: number | null; risorsa_id?: number | null; derivata?: string | null; parametro?: string | null;
+  abilita_id?: number | null; tipo: TipoMod; valore: number | null;
+}
+export interface VoceVocabolario { id: number; codice: string; nome: string; archiviata: boolean }
+export interface DerivataVocabolario { chiave: string; nome: string; parametri: { nome: string; predefinito: number }[] }
+/** Da dove un editor sceglie: i vocabolari chiusi e le voci del catalogo. */
+export interface VocabolarioMod {
+  tipi: { v: TipoMod; nome: string }[];
+  bersagli: { v: BersaglioMod; nome: string }[];
+  derivate: DerivataVocabolario[];
+  statistiche: VoceVocabolario[];
+  risorse: VoceVocabolario[];
+  miracoli: { id: number; nome: string; archiviata: boolean }[];
+}
+
+/** Una voce della spiegazione di un calcolo: chi, che cosa fa, e perché è stato scartato. */
+export interface VoceSpiegazione {
+  nome: string; tipo: TipoMod; fonte: "passiva" | "attiva"; valore: number; effetto: string;
+  origine: string | null; origine_id: number | null; parametro?: string; motivo?: string;
+}
+/** `explain` (D17): da dove parte il valore, dove arriva, che cosa lo ha cambiato e che cosa no. */
+export interface Spiegazione { base: number; valore: number; applicati: VoceSpiegazione[]; scartati: VoceSpiegazione[] }
+
+let vocabolario: Promise<VocabolarioMod> | null = null;
+export const modificatoriApi = {
+  /** Letto una volta per pagina: cambia solo quando cambia il catalogo. `fresco` lo rilegge. */
+  vocabolario: (fresco = false) => {
+    if (!vocabolario || fresco) {
+      vocabolario = request<VocabolarioMod>("GET", "/catalogo/modificatori").catch((e) => { vocabolario = null; throw e; });
+    }
+    return vocabolario;
+  },
+};

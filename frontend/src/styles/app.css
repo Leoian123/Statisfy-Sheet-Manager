@@ -315,3 +315,22 @@ table.t td { overflow-wrap: anywhere; }
 .sc-prof > div { min-width: 0; }
 .sc-prof > div.wide { grid-column: 1 / -1; }
 .sc-prof dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* Editor dei modificatori (passo 8): una riga per modificatore, i campi vanno a capo insieme; l'elenco lungo scorre
+   dentro il suo riquadro */
+.md-editor { gap: 6px; min-width: 0; }
+.md-righe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; --scroll-max: min(40vh, 300px); }
+.md-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.md-riga > .input { min-width: 0; padding: 4px 6px; }
+.md-riga > .md-cosa { flex: 1 1 150px; }
+.md-riga > .md-quale { flex: 2 1 150px; }
+.md-riga > .md-par { flex: 1 1 130px; }
+.md-riga > .md-tipo { flex: 0 1 132px; }
+.md-riga > .md-val { flex: 0 1 76px; width: 76px; min-width: 56px; }
+.md-riga > .md-ist { flex: 0 0 auto; min-height: 0; white-space: nowrap; }
+.md-riga > .btn.icon { flex: 0 0 auto; }
+/* la spiegazione di un calcolo dentro un tooltip: ciò che ha agito e, barrato, ciò che è stato scartato */
+.tmod { color: var(--violet, var(--fg)); }
+.tmod.scartato { color: var(--muted); text-decoration: line-through; }
+.dot.mod { background: var(--violet, #a78bfa); }
+.mod-t { color: var(--violet, #a78bfa); }
