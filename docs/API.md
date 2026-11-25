@@ -787,10 +787,10 @@ sulle schede (`skills`, `active_skills`) non sono offerte e sono rifiutate.
   chiave d'uso: è dell'abilità (`voce:<id>`), la stessa per tutte le sue istanze (D86, più sotto).
   Lo stato si rilegge dal catalogo a ogni azione.
 - **`GET /api/characters/{id}/abilita`** → `{abilita: [...], bersagli}`: solo le istanze con una meccanica, con
-  `istanza_id`, `paradigma`, `ricarica`, `usi_per_ricarica`, `usi_fatti` (D86).
+  `istanza_id`, `paradigma`, `ricarica`, `usi_per_ricarica`, `usi_fatti`, `usi_disponibili` (D86, D96).
 - **`POST /api/characters/{id}/abilita`** e **`/anteprima`** `{istanza_id, nodi?, bersaglio?, tiri?}`. 404 se il PG non
   conosce quell'istanza; 422 se non ha una meccanica. La risposta dell'uso ha `uso` (la riga dello storico).
-  `combat.cooldowns[]` = `{name, turns, abilita_id, secondi, lunga}`: la ricarica è dell'abilità (D73, D86, più sotto).
+  `combat.cooldowns[]` = `{name, turns, abilita_id, secondi, lunga, usi}`: la ricarica è dell'abilità (D73, D86, più sotto).
 - **Storico (solo Master)**: `GET /api/abilita/istanze/{id}/usi` → `{istanza_id, usi: [Uso], paradigma, complessivo, padroneggiata}`;
   `Uso` = `{id, istanza_id, scontro_id, turno, bersagli, insieme_a, esito, at, grado, livello_lancio, overcast, overcast_calcolato, usata_da, nodi: [{istanza_id, nome}]}`.
   `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
@@ -970,31 +970,45 @@ Riassunto in `docs/migrazione/D61_D73.md`.
 
 **Ricariche (D73).** `mech.cooldown` = `{valore: 0–9999, unita: "turni" | "minuti" | "ore" | "giorni" | "settimana" |
 "mesi" | "anni"}`. Si contano in secondi di tempo di gioco (un mese = 30 giorni, un anno = 365).
-- `Character.combat.cooldowns[]` = `{name, turns, abilita_id?, secondi?, lunga?}`. Con `abilita_id` è la ricarica di
-  un'abilità del catalogo (una riga per abilità, D86; `secondi` = tempo di gioco che manca, `lunga` = non è in turni);
-  senza è un promemoria scritto a mano. Si legge e basta.
+- `Character.combat.cooldowns[]` = `{name, turns, abilita_id?, secondi?, lunga?, usi?}`. Con `abilita_id` è la ricarica
+  di un'abilità del catalogo (una riga per abilità, D86; `secondi` = tempo di gioco che manca, `lunga` = non è in turni,
+  `usi` = gli usi già fatti da quando è partita, D96); senza è un promemoria scritto a mano. Si legge e basta.
 - `GET /api/characters/{id}/abilita`: `ricarica` (turni) e `ricarica_secondi` (una ricarica lunga).
 - Scontro: `combattenti[..].ricarica_lunga` = `{chiave dell'abilità: secondi}`; a ogni fine turno perde 6 secondi; chi
   salva lo scontro la riporta sul personaggio. `ricarica_reale` non c'è più. `cd` di un'abilità porta l'unità.
-- 422 usando un'abilità in ricarica: «manca ancora 1 giorno di tempo di gioco».
+- 422 usando un'abilità in ricarica che non ha più usi: «manca ancora 1 giorno di tempo di gioco».
 - `POST /api/characters/{id}/combat/reset` e la morte svuotano le ricariche a turni, non quelle lunghe.
 - `POST /api/tempo/avanza`, la fine turno e il riposo le fanno scalare; `pronte` porta i nomi di quelle tornate pronte.
 - `forge/meta → mech`: `cd_units` (sette unità), `cd_max`.
 
 **La ricarica è dell'abilità (D86).** Tutte le istanze della stessa abilità condividono ricarica, usi e cariche.
 - `GET /api/characters/{id}/abilita`: ogni istanza della stessa abilità porta la stessa `ricarica` e lo stesso
-  `ricarica_secondi`. `usi_per_ricarica` = quante volte si usa prima che la ricarica parta (1, salvo un modificatore);
-  `usi_fatti` = quante ne ha già usate.
-- `POST /api/characters/{id}/abilita` con un'istanza qualsiasi di un'abilità in ricarica → 422 «è in ricarica».
+  `ricarica_secondi`. `usi_per_ricarica` = quante volte si usa per ricarica (1, salvo un modificatore);
+  `usi_fatti` = quante ne ha già usate nella ricarica che sta scorrendo; `usi_disponibili` = quante ne restano adesso.
+- `POST /api/characters/{id}/abilita` con un'istanza qualsiasi di un'abilità in ricarica e senza usi → 422 «è in
+  ricarica».
 - Scontro: `combattenti[..].abilita[..].uso` = la chiave d'uso (`voce:<id>` per le abilità del catalogo; uguale a `id`
   per il resto). `cooldown`, `ricarica_lunga`, `usi`, `cariche`, `contatori` si leggono con quella.
-  `usi_ricarica` = `{chiave d'uso: usi già fatti}` per le abilità con più usi per ricarica.
+  `usi_ricarica` = `{chiave d'uso: usi già fatti nella ricarica che sta scorrendo}`.
+  Ogni abilità con una ricarica porta `usi_per_ricarica` e `usi_disponibili`.
 - **Usi per ricarica**: una riga di modificatore `{bersaglio_tipo: "usi_ricarica", abilita_id, tipo, valore}`.
-  - Ammessa su una passiva (`POST`/`PATCH /api/abilita`) e su uno status (`POST`/`PATCH /api/status`).
-  - 422: su una specializzazione; senza `abilita_id`; se l'abilità è una passiva o non esiste; `imposta` sotto 1.
+  - Ammessa su una passiva (`POST`/`PATCH /api/abilita`), su uno status (`POST`/`PATCH /api/status`) e su una
+    specializzazione (`POST /api/abilita/istanze/{id}/specializzazioni`, `PATCH /api/abilita/particolarita/{id}`, e
+    nel contenuto di una richiesta di specializzazione: D98).
+  - 422: senza `abilita_id`; se l'abilità è una passiva o non esiste; `imposta` sotto 1.
   - Il valore finale è intero, per difetto, mai meno di 1.
 - `GET /api/catalogo/modificatori`: `bersagli` ha `usi_ricarica`; `abilita` = `[{id, nome, tipo, archiviata}]`, le
   abilità che si usano (tutte tranne le passive).
+
+**La ricarica parte dal primo uso (D96) e resta al personaggio (D97).**
+- Con più usi per ricarica, il primo uso fatto quando la ricarica non scorre la fa partire. Gli altri usi restano
+  disponibili mentre scorre e non la cambiano. Quando finisce tornano tutti.
+- Un'abilità è rifiutata (422 «è in ricarica») solo se la ricarica scorre **e** `usi_disponibili` è 0.
+- `ricarica` e `ricarica_secondi` si leggono anche quando restano usi: è la ricarica che resta.
+- Nel registro, per le abilità con più di un uso: «uso 1 di 2, la ricarica parte», «uso 2 di 2 in questa ricarica».
+- La ricarica di un'abilità che il personaggio non possiede più resta e scala con il tempo, con i suoi usi; non
+  compare in `combat.cooldowns` finché l'abilità manca. Riprendendo l'abilità si ritrova com'è.
+- Scontro: `ricarica_lunga` entra con `usi_ricarica`, e chi salva lo scontro riporta tutti e due sul personaggio.
 
 ## Editor del catalogo (`/api/catalogo`, solo master)
 Gli editor delle voci che il resto del programma indica per id ([EDITOR_CATALOGO.md](migrazione/EDITOR_CATALOGO.md)):

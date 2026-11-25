@@ -9,17 +9,21 @@ import type { CombatAbility, ParadigmCheck } from "../../api/scontri";
 import { ParadigmPicker } from "./ParadigmPicker";
 import type { Character } from "../../api/types";
 import { durataCirca } from "../../lib/format";
+import { fermaPerRicarica, quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import "../../styles/use-ability.css";
 
 type TargetKind = "nessuno" | "pg" | "creatura" | "voce";
 interface Target { tipo: TargetKind; id?: number; index?: number; nome?: string; difesa?: number; resistenza?: number }
 /** `ricarica` = turni che mancano; `ricarica_secondi` = tempo di gioco che manca a una ricarica lunga (D73). La
  *  ricarica è dell'abilità (D86): tutte le sue istanze mostrano la stessa. `usi_per_ricarica` = quante volte si usa
- *  prima che la ricarica parta (1, salvo un modificatore), `usi_fatti` = quante ne ha già usate. */
-interface Ability extends CombatAbility { ricarica: number; ricarica_secondi?: number; usi_per_ricarica?: number; usi_fatti?: number }
-const usiRimasti = (a: Ability) => ((a.usi_per_ricarica ?? 1) > 1 && a.cd?.valore
-  ? `Usi prima della ricarica: ${Math.max(0, (a.usi_per_ricarica ?? 1) - (a.usi_fatti ?? 0))} di ${a.usi_per_ricarica}` : "");
-const inRicarica = (a: Ability) => (a.ricarica_secondi ? durataCirca(a.ricarica_secondi) : a.ricarica ? `${a.ricarica} ${a.ricarica === 1 ? "turno" : "turni"}` : "");
+ *  per ricarica (1, salvo un modificatore), `usi_disponibili` = quante ne restano adesso (D96: la ricarica parte dal
+ *  primo uso, e finché restano usi l'abilità si usa anche mentre scorre). */
+interface Ability extends CombatAbility { ricarica: number; ricarica_secondi?: number; usi_fatti?: number }
+/** La ricarica che resta, da leggere; "" se non scorre. Si mostra anche quando restano usi (D96). */
+const ricaricaResta = (a: Ability) => (a.ricarica_secondi ? durataCirca(a.ricarica_secondi) : a.ricarica ? `${a.ricarica} ${a.ricarica === 1 ? "turno" : "turni"}` : "");
+/** L'abilità è ferma: la ricarica scorre e gli usi sono finiti. */
+const inRicarica = (a: Ability) => (fermaPerRicarica(a, !!ricaricaResta(a)) ? ricaricaResta(a) : "");
+const usiRimasti = (a: Ability) => [ricaricaResta(a) && !inRicarica(a) ? `Ricarica: ancora ${ricaricaResta(a)}.` : "", testoUsi(a, !!ricaricaResta(a))].filter(Boolean).join(" ");
 interface Options {
   abilita: Ability[];
   bersagli: { pg: { id: number; nome: string }[]; creature: { encounter_id: number; index: number; nome: string; count: number; hp: number; max: number }[] };
@@ -134,7 +138,7 @@ export function UseAbility({ c, busy, apply }: {
                 <button key={a.id} type="button" className={`ua-it${inRicarica(a) ? " off" : ""}`} onClick={() => pick(a)}
                   title={[a.descrizione, inRicarica(a) ? `In ricarica: ${inRicarica(a)}` : usiRimasti(a)].filter(Boolean).join("\n")}>
                   <span>{a.nome}</span>
-                  <small className="muted">{inRicarica(a) ? `⏳ ${a.ricarica_secondi ? inRicarica(a) : a.ricarica}` : costText(a)}</small>
+                  <small className="muted">{ricaricaResta(a) ? `⏳ ${a.ricarica_secondi ? ricaricaResta(a) : a.ricarica}${usiInRicarica(a, true) ? ` · ${quantiUsi(usiInRicarica(a, true))}` : ""}` : costText(a)}</small>
                 </button>
               ))}
             </div>
@@ -210,6 +214,7 @@ export function UseAbility({ c, busy, apply }: {
             <details className="ua-steps"><summary className="xs">Come è calcolato</summary>
               <ul className="xs mono">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul></details>
           )}
+          {usiRimasti(ab) && <p className="xs muted">{usiRimasti(ab)}</p>}
           <div className="ua-act">
             <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setMine((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
             <button type="button" className="btn primary" disabled={busy || !ready || !!inRicarica(ab) || !!pvErr} onClick={go}>

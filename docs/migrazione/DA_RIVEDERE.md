@@ -992,3 +992,25 @@ Riassunto in [D91_D95.md](D91_D95.md).
 14. **File condivisi con D96–D100**: `app/models.py`, `app/pg_abilita.py` (`istanza_in_apprendimento`, `oltre_x`, `sale_a`, il ramo «oltre X» di `avanza`, due docstring), `app/concessioni.py`, `app/routers/pg_abilita.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`, `frontend/src/api/pgAbilita.ts`, `frontend/src/lib/pgAbilita.ts`, `frontend/src/components/AbilitaPersonaggio.tsx`.
 15. **Cambiare l'oggetto di una concessione esistente azzera il suo conto** (scelta 1818): chi la aveva già ricevuta la riceve di nuovo, perché è un'altra cosa.
 16. **La revisione `0028` segue per ora la `0026`** (scelta 1819).
+
+## Dopo D91–D100 — D96, D97, D98: ricarica dal primo uso, ricarica che resta, specializzazioni e usi
+
+Riassunto in [D96_D98.md](D96_D98.md).
+
+1. **Le schermate cambiate non sono state aperte in un browser** («Usa abilità», pannello d'azione dello scontro, scheda del combattente, editor dei modificatori di una specializzazione). Passano il controllo dei tipi e i test.
+2. **Chiude i punti 2, 3 e 4 di «D84, D86»**: la ricarica parte dal primo uso (D96), resta al personaggio (D97), una specializzazione può cambiare gli usi (D98).
+3. **Se gli usi per ricarica salgono mentre la ricarica scorre, l'uso in più c'è subito** (scelta 1904). Domanda in DOMANDE_IN_SOSPESO.
+4. **Un uso contato prima di D96 e mai seguito da una ricarica è condonato** (scelta 1908). Sui dati reali non ce n'erano.
+5. **Una ricarica in corso scritta prima di D96 vale come usi finiti** (scelta 1906): è ciò che era.
+6. **Una specializzazione può cambiare gli usi di un'abilità che non è la sua** (scelta 1915), come una passiva del catalogo. Se deve valere solo per la sua, va detto.
+7. **Anche il giocatore può proporlo in una richiesta di specializzazione** (scelta 1916): decide il Master.
+8. **Con D100 una passiva vale solo sotto il suo nodo.** Qui il modificatore sugli usi di una specializzazione vale come valeva ogni specializzazione fatta di modificatori: sempre. Chi unisce D99–D100 deve far tacere anche questo.
+9. **Il test di D98 costruisce due istanze a X della stessa abilità.** Con D100 si fondono in un nodo: il test va riletto all'unione.
+10. **A scontro aperto vale ancora lo stato del motore** (scelta 1136): un uso fatto dalla scheda non si conta in quello scontro.
+11. **Gli usi di una ricarica a turni non escono dallo scontro** (scelta 1911), come la ricarica a turni.
+12. **L'elenco delle ricariche sulla plancia ha `usi`**, ma non lo mostra: gli usi che restano si leggono in «Usa abilità».
+13. **La revisione `0029` segue la `0026`**, per ora (scelta 1917): va agganciata sopra le `0027` e `0028`.
+14. **Tornando indietro** si perdono i modificatori sugli usi delle specializzazioni e gli usi ancora disponibili delle ricariche in corso (scelta 1917).
+15. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+16. **L'intestazione di DOMANDE_IN_SOSPESO dice ancora «Aperte: nessuna»**: non è stata toccata per non scontrarsi con le altre parti. Ora c'è una domanda aperta (parte D96–D98).
+17. **File condivisi con le altre parti**: `app/models.py`, `app/engine.py`, `app/calcolo.py`, `app/modificatori.py`, `app/routers/ability_use.py`, `app/routers/scontri.py`, `tests/test_d84_d86.py`, `tests/test_d61_d73.py`, `tests/test_ability_use.py`, `frontend/src/api/scontri.ts`, `frontend/src/api/types.ts`, `frontend/src/lib/modificatori.ts`, `frontend/src/lib/richiesteAbilita.ts`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`. `app/uso.py`, `app/pg_abilita.py`, `app/abilita.py`, `app/insight.py`, `app/progresso.py` e `app/concessioni.py` non sono stati toccati.

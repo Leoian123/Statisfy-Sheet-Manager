@@ -112,13 +112,16 @@ def _target(db: Session, user: User, c: Character, t: TargetIn) -> tuple[dict | 
     return cb, None
 
 
-def _ricariche(db: Session, c: Character) -> tuple[dict[str, int], dict[str, float]]:
-    """Le ricariche in corso delle abilità del catalogo, per chiave d'uso del motore: quelle a turni ({chiave: turni})
-    e quelle lunghe, in tempo di gioco ({chiave: secondi}, D73). Sono righe per abilità, non per istanza (D86,
+def _ricariche(db: Session, c: Character, me: dict) -> None:
+    """Mette sul combattente le ricariche in corso delle abilità del catalogo, per chiave d'uso del motore: quelle a
+    turni (`cooldown`: {chiave: turni}), quelle lunghe, in tempo di gioco (`ricarica_lunga`: {chiave: secondi}, D73)
+    e gli usi già fatti da quando sono partite (`usi_ricarica`, D96). Sono righe per abilità, non per istanza (D86,
     app/ricariche.py): la chiave è la stessa per tutte le istanze. Un promemoria scritto a mano sulla plancia non
     blocca nulla."""
-    a_turni, lunghe, _ = ricariche.per_motore(db, c)
-    return ({USO.chiave_uso(a): t for a, t in a_turni.items()}, {USO.chiave_uso(a): s for a, s in lunghe.items()})
+    a_turni, lunghe, usi = ricariche.per_motore(db, c)
+    me["cooldown"] = {USO.chiave_uso(a): t for a, t in a_turni.items()}
+    me["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
+    me["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
 
 
 def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, dict, object, dict | None, object, dict]:
@@ -133,8 +136,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
     par["_uso"] = uso_azione(db, c, par)  # con i bonus alla scheda dei nodi in uso (D100)
     me = pg_combatant(c)
     me["id"] = SELF
-    me["cooldown"], me["ricarica_lunga"] = _ricariche(db, c)
-    me["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in ricariche.usi_fatti(db, c).items()}  # D86
+    _ricariche(db, c, me)
     tgt, ref = _target(db, user, c, data.bersaglio)
     if tgt is not None:
         hostile_side = data.bersaglio.tipo != "pg"
@@ -161,16 +163,22 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
     """Abilità usabili dal pannello: solo quelle del catalogo che il PG conosce e che hanno una meccanica (D59).
     Di ognuna: `istanza_id` (con cui la si usa), nome, tipo, costi, ricarica, bersaglio tipico e `paradigma`, gli
     alberi fra cui scegliere il nodo (D10). La ricarica è dell'abilità (D86): tutte le sue istanze mostrano la stessa.
-    `usi_per_ricarica` = quante volte si usa prima che la ricarica parta (1, salvo un modificatore che lo dichiari),
-    `usi_fatti` = quante ne ha già usate."""
+    `usi_per_ricarica` = quante volte si usa per ricarica (1, salvo un modificatore che lo dichiari), `usi_fatti` =
+    quante ne ha già usate nella ricarica che sta scorrendo, `usi_disponibili` = quante ne restano adesso (D96: la
+    ricarica parte dal primo uso, e finché restano usi l'abilità si usa anche mentre scorre)."""
     c = get_char(char_id, user, db)
     me = pg_combatant(c)
+    _ricariche(db, c, me)
     st = E.new_state([me], risorse.codici(db), status.per_scontro(db))
     SI.carica(db, st)  # gli status addosso possono cambiare gli usi per ricarica (D86)
-    quanti = {a["id"]: E.usi_per_ricarica(st, me, a) for a in me.get("abilita") or [] if a.get("id") is not None}
+    # il conto degli usi lo fa il motore (`usi_per_ricarica`, `usi_disponibili` di ogni abilità con una ricarica)
     pub = E.public(st)["combattenti"][me["id"]]["abilita"]
-    cds, lunghe = _ricariche(db, c)
-    fatti = ricariche.usi_fatti(db, c)
+    cds, lunghe = me["cooldown"], me["ricarica_lunga"]
+
+    def usi(a: dict) -> dict:
+        per = a.get("usi_per_ricarica", 1)
+        restano = a.get("usi_disponibili", per)
+        return {"usi_per_ricarica": per, "usi_fatti": per - restano, "usi_disponibili": restano}
     # Bersagli possibili: i PG del gruppo e le creature dell'incontro in corso (Forgia, «Avvia»)
     pcs = [{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.id))]
     creature = []
@@ -186,8 +194,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
             creature.append({"encounter_id": e.id, "index": i, "nome": str(row.get("name") or "Creatura"),
                              "count": int(rules.num(row.get("count")) or 1), "hp": rules.clean(cur), "max": rules.clean(mx)})
     # `ricarica` = i turni che mancano; `ricarica_secondi` = il tempo di gioco che manca a una ricarica lunga (D73)
-    return {"abilita": [{**a, "ricarica": cds.get(a["uso"], 0), "ricarica_secondi": lunghe.get(a["uso"], 0),
-                         "usi_per_ricarica": quanti.get(a["id"], 1), "usi_fatti": fatti.get(a["abilita_id"], 0)}
+    return {"abilita": [{**a, "ricarica": cds.get(a["uso"], 0), "ricarica_secondi": lunghe.get(a["uso"], 0), **usi(a)}
                         for a in pub if a["tipo"] != "passiva" and a.get("istanza_id") is not None],
             "bersagli": {"pg": pcs, "creature": creature}}
 
@@ -228,7 +235,7 @@ def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: S
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
     st, me, ref, tgt, r, par = _state(db, user, c, data)
-    # D86: quante volte l'abilità si usa prima che parta la ricarica, con gli status che ha addosso adesso
+    # D86: quante volte l'abilità si usa per ricarica, con gli status che ha addosso adesso
     per_ricarica = E.usi_per_ricarica(st, me, E.ability(me, USO.chiave(r.id)))
     try:
         res = E.act(st, _azione(st, r, par), random.SystemRandom(), data.tiri, reactions=False)
@@ -249,7 +256,7 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
     m = E.ability(me, USO.chiave(r.id))
     # la ricarica è dell'abilità, non dell'istanza (D86, app/ricariche.py): a turni oppure lunga, in tempo di gioco
-    # (D73). Parte quando gli usi disponibili per ricarica sono finiti
+    # (D73). Parte al primo uso fatto con tutti gli usi disponibili (D96)
     ricariche.usa(db, c, r.abilita_id, m["mech"].get("cooldown"), per_ricarica)
 
     def righe(master: bool) -> list[str]:

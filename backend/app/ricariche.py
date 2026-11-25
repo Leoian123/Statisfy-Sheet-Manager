@@ -1,4 +1,5 @@
-"""Le ricariche delle abilità che un personaggio conosce (D39, D73, D86; docs/migrazione/D61_D73.md, D84_D86.md).
+"""Le ricariche delle abilità che un personaggio conosce (D39, D73, D86, D96, D97; docs/migrazione/D61_D73.md,
+D84_D86.md, D96_D98.md).
 
 È il solo modulo che legge e scrive `ricarica`.
 
@@ -7,9 +8,12 @@
   possiede condividono quella riga: usarne una mette in ricarica l'abilità, qualunque istanza si scelga dopo.
   Riapprendere non aggiunge usi.
 - **Usi disponibili per ricarica (D86)**: un parametro dell'abilità, predefinito 1. Lo cambia solo un modificatore
-  che lo dichiara (bersaglio `usi_ricarica`: una passiva o uno status), con la funzione unica dei modificatori
-  (`calcolo.usi_per_ricarica`, D17). La riga conta gli usi già fatti (`usi`); la ricarica parte quando sono finiti
-  (`usa`), e lì il conto torna a zero. Qui non si calcola quanti sono: chi usa l'abilità lo passa.
+  che lo dichiara (bersaglio `usi_ricarica`: una passiva, uno status, una specializzazione: D98), con la funzione
+  unica dei modificatori (`calcolo.usi_per_ricarica`, D17). Qui non si calcola quanti sono: chi usa l'abilità lo passa.
+- **La ricarica parte dal primo uso (D96)**: al primo uso fatto con tutti gli usi disponibili nasce la riga, con la
+  ricarica intera. Gli altri usi restano disponibili mentre scorre: la riga li conta (`usi`) e la ricarica non
+  cambia. Quando finisce la riga sparisce, e con lei il conto: gli usi tornano tutti. Una riga esiste solo finché la
+  ricarica scorre.
 - **La ricarica può essere molto lunga** (D73): giorni, mesi, anni. L'unità è della meccanica (`mech.Cooldown`); qui
   tutto è secondi di tempo di gioco, senza un tetto. Nessun uso dell'ora reale.
 - **Scala solo quando il tempo passa** per il portatore: `passa` è chiamata da `tempo.avanza_tempo` (il Master che fa
@@ -18,8 +22,10 @@
   resta (`dallo_scontro`).
 - `lunga` = la ricarica non è nata in turni: «Nuovo scontro» e la morte svuotano le ricariche a turni (`azzera_turni`),
   non quelle lunghe.
-- **La riga resta al personaggio anche se perde l'abilità**: il tempo continua a consumarla, e se l'abilità torna
-  (una fonte ripresa, uno status riapplicato) la ricarica è dov'era. Finché non la possiede non si mostra (`di`).
+- **La riga resta al personaggio anche se perde l'abilità (D97)**, con gli usi spesi: il tempo continua a
+  consumarla, e se l'abilità torna (una fonte ripresa, uno status riapplicato) la ricarica è dov'era. Togliere e
+  riapplicare la fonte non la accorcia mai: nessuna funzione qui guarda se il portatore possiede l'abilità, tranne
+  `di`, che decide solo che cosa mostrare.
 
 I promemoria scritti a mano sulla plancia prima del catalogo (`combat.cooldowns` senza un'abilità) non indicano
 nessuna entità: restano dove sono, e li fa scalare `rules.passa_ricariche`.
@@ -62,12 +68,13 @@ def turni(secondi: float) -> int:
 
 
 def imposta(db: Session, p: Portatore, abilita_id: int, secondi: float, *, lunga: bool = False, usi: int = 0) -> None:
-    """La ricarica di quell'abilità per il portatore diventa di `secondi`, con `usi` già fatti dall'ultima ricarica
-    finita. Senza tempo che manca e senza usi contati la riga si toglie: l'abilità è pronta, con tutti i suoi usi."""
+    """La ricarica di quell'abilità per il portatore diventa di `secondi`, con `usi` già fatti da quando è partita
+    (D96; 0 = non si sa: vale come usi finiti). Senza tempo che manca la riga si toglie: l'abilità è pronta, con
+    tutti i suoi usi."""
     secondi = max(0.0, float(secondi or 0))
     usi = max(0, int(usi or 0))
     riga = _riga(db, p, abilita_id)
-    if secondi <= 0 and usi <= 0:
+    if secondi <= 0:
         if riga is not None:
             db.delete(riga)
     elif riga is None:
@@ -78,16 +85,22 @@ def imposta(db: Session, p: Portatore, abilita_id: int, secondi: float, *, lunga
 
 
 def usa(db: Session, p: Portatore, abilita_id: int, cooldown: Mapping | None, per_ricarica: int = 1) -> bool:
-    """**L'abilità è stata usata** (con una qualunque delle sue istanze, D86): conta un uso e, se gli usi disponibili
-    per ricarica (`per_ricarica`: predefinito 1) sono finiti, fa partire la ricarica indicata dalla meccanica
-    (`{valore, unita}`), intera. Un'abilità senza ricarica non conta nulla. Ritorna True se la ricarica è partita."""
+    """**L'abilità è stata usata** (con una qualunque delle sue istanze, D86). Se la sua ricarica non sta scorrendo
+    (gli usi sono tutti disponibili) **parte adesso** quella indicata dalla meccanica (`{valore, unita}`), intera, e
+    questo è il primo uso (D96). Se sta già scorrendo l'uso si conta e la ricarica non cambia: né si allunga né
+    riparte. `per_ricarica` = gli usi disponibili per ricarica (predefinito 1). Un'abilità senza ricarica non conta
+    nulla. Ritorna True se la ricarica è partita."""
     cd = dict(cooldown or {})
     secondi = MECH.cd_secondi(cd)
     if secondi <= 0:
         return False
     riga = _riga(db, p, abilita_id)
-    fatti, parte = calcolo.conta_uso(riga.usi if riga is not None else 0, per_ricarica)
-    imposta(db, p, abilita_id, secondi if parte else 0, lunga=MECH.cd_lunga(cd), usi=fatti)
+    scorre = riga is not None and riga.secondi > 0
+    fatti, parte = calcolo.conta_uso(riga.usi if scorre else 0, per_ricarica, scorre)
+    if parte:
+        imposta(db, p, abilita_id, secondi, lunga=MECH.cd_lunga(cd), usi=fatti)
+    else:
+        imposta(db, p, abilita_id, riga.secondi, lunga=riga.lunga, usi=fatti)
     return parte
 
 
@@ -97,44 +110,42 @@ def _secondi(v: float) -> float | int:
 
 def di(db: Session, p: Portatore) -> list[dict]:
     """Le ricariche in corso del portatore, come le mostra la plancia:
-    [{abilita_id, name (letto adesso dal catalogo), turns (per eccesso), secondi, lunga}]. Solo delle abilità che
-    possiede adesso; gli usi contati di un'abilità non ancora in ricarica non sono una ricarica (`usi_fatti`)."""
+    [{abilita_id, name (letto adesso dal catalogo), turns (per eccesso), secondi, lunga, usi (quelli già fatti da
+    quando è partita, D96)}]. Solo delle abilità che possiede adesso: quella di un'abilità persa resta e scorre, ma
+    non si mostra (D97)."""
     sue = {r.abilita_id for r in PA._righe(db, p)}
     return [{"abilita_id": r.abilita_id, "name": _nome(db, r.abilita_id), "turns": turni(r.secondi),
-             "secondi": _secondi(r.secondi), "lunga": bool(r.lunga)}
+             "secondi": _secondi(r.secondi), "lunga": bool(r.lunga), "usi": int(r.usi)}
             for r in _righe(db, p) if r.secondi > 0 and r.abilita_id in sue]
 
 
 def usi_fatti(db: Session, p: Portatore) -> dict[int, int]:
-    """{abilità: usi già fatti dall'ultima ricarica finita} (D86), per quelle che ne hanno."""
-    return {r.abilita_id: int(r.usi) for r in _righe(db, p) if r.usi > 0}
+    """{abilità: usi già fatti nella ricarica che sta scorrendo} (D96), per quelle che ne hanno."""
+    return {r.abilita_id: int(r.usi) for r in _righe(db, p) if r.secondi > 0 and r.usi > 0}
 
 
 def per_motore(db: Session, p: Portatore) -> tuple[dict[int, int], dict[int, float], dict[int, int]]:
     """Le ricariche del portatore per il motore di combattimento, per id dell'abilità:
-    ({abilità: turni}, {abilità: secondi}, {abilità: usi già fatti di una ricarica lunga}). Le prime sono quelle a
-    turni, le seconde quelle lunghe (D73); i terzi sono gli usi contati delle abilità con una ricarica lunga non
-    ancora partita (D86), che attraversano gli scontri come lei."""
-    a_turni, lunghe, usi = {}, {}, {}
+    ({abilità: turni}, {abilità: secondi}, {abilità: usi già fatti}). Le prime sono quelle a turni, le seconde quelle
+    lunghe (D73); i terzi sono gli usi fatti nelle une e nelle altre da quando sono partite (D96): chi porta una
+    ricarica nel motore porta con lei i suoi."""
+    a_turni, lunghe = {}, {}
     for r in _righe(db, p):
         if r.secondi > 0:
             if r.lunga:
                 lunghe[r.abilita_id] = float(r.secondi)
             else:
                 a_turni[r.abilita_id] = turni(r.secondi)
-        elif r.lunga and r.usi > 0:
-            usi[r.abilita_id] = int(r.usi)
-    return a_turni, lunghe, usi
+    return a_turni, lunghe, usi_fatti(db, p)
 
 
 def passa(db: Session, p: Portatore, secondi: float) -> list[str]:
     """Per il portatore passano `secondi` di tempo di gioco: ogni ricarica perde quel tempo e a zero l'abilità è di
-    nuovo pronta, con tutti i suoi usi. Il risultato non dipende da come il tempo viene diviso. Gli usi contati di
-    un'abilità non ancora in ricarica non scadono. Ritorna i nomi delle abilità tornate pronte."""
+    nuovo pronta, con tutti i suoi usi (D96: la riga sparisce con il conto). Il risultato non dipende da come il
+    tempo viene diviso. Vale anche per le abilità che il portatore non possiede più (D97). Ritorna i nomi delle
+    abilità tornate pronte."""
     pronte = []
     for r in _righe(db, p):
-        if r.secondi <= 0:
-            continue
         resta = float(r.secondi) - float(secondi)
         if resta <= 0:
             pronte.append(_nome(db, r.abilita_id))
@@ -157,12 +168,10 @@ def azzera_turni(db: Session, p: Portatore) -> None:
 def dallo_scontro(db: Session, p: Portatore, lunghe: Mapping[int, float], usi: Mapping[int, int] | None = None) -> None:
     """Chi salva uno scontro riporta sul personaggio le ricariche lunghe che il motore ha nello stato (D73, D86), per
     id dell'abilità: `lunghe` = {abilità: secondi che mancano}; zero = finita durante lo scontro, la riga si toglie.
-    `usi` = {abilità: usi già fatti} per le abilità con una ricarica lunga non ancora partita. Le ricariche che lo
-    stato non conosce (un'abilità usata dalla scheda mentre lo scontro è aperto) non si toccano."""
+    `usi` = {abilità: usi già fatti da quando la ricarica è partita} (D96). Le ricariche che lo stato non conosce
+    (un'abilità usata dalla scheda mentre lo scontro è aperto) non si toccano. Non si guarda se il personaggio
+    possiede ancora l'abilità (D97)."""
     for aid, secondi in lunghe.items():
         if AB.per_id(db, aid) is not None:
-            imposta(db, p, aid, secondi, lunga=True)
-    for aid, fatti in (usi or {}).items():
-        if aid not in lunghe and AB.per_id(db, aid) is not None:
-            imposta(db, p, aid, 0, lunga=True, usi=fatti)
+            imposta(db, p, aid, secondi, lunga=True, usi=(usi or {}).get(aid, 0))
     db.flush()

@@ -1023,12 +1023,15 @@ class Ricarica(Base):
     istanza. Tutte le istanze della stessa abilità condividono la riga: usarne una mette in ricarica l'abilità,
     qualunque istanza si scelga dopo (D86). Il portatore è un PG o un PNG: esattamente uno. L'abilità si indica per id
     della definizione, mai per nome.
-    - `secondi`: il tempo di gioco che manca (D15); 0 = non è in ricarica. Lo fa scalare solo il tempo che passa per
-      il portatore (`avanza_tempo`, e a fine turno il motore di combattimento): nessun uso dell'ora reale.
-    - `usi`: gli usi già fatti dall'ultima ricarica finita. La ricarica parte quando arrivano agli **usi disponibili
-      per ricarica** dell'abilità (predefinito 1; lo cambia solo un modificatore `usi_ricarica`, D86), e lì tornano a 0.
+    - `secondi`: il tempo di gioco che manca (D15). Lo fa scalare solo il tempo che passa per il portatore
+      (`avanza_tempo`, e a fine turno il motore di combattimento): nessun uso dell'ora reale.
+    - `usi`: gli usi fatti **da quando questa ricarica è partita** (D96). La ricarica parte al primo uso fatto con
+      tutti gli usi disponibili; gli altri (gli **usi disponibili per ricarica** dell'abilità: predefinito 1, li
+      cambia solo un modificatore `usi_ricarica`, D86) restano disponibili mentre scorre, e alla fine tornano tutti.
+      0 = una ricarica scritta prima di D96: gli usi sono finiti.
     - `lunga` = la ricarica non è in turni (ore, giorni, mesi, anni): «Nuovo scontro» non la svuota.
-    Una riga esiste solo finché dice qualcosa: è in ricarica oppure ha usi contati. Solo app/ricariche.py la scrive."""
+    Una riga esiste solo finché la ricarica scorre, e resta al personaggio anche se perde l'abilità (D97). Solo
+    app/ricariche.py la scrive."""
     __tablename__ = "ricarica"
     __table_args__ = (
         UniqueConstraint("pg_id", "abilita_id"),
@@ -1074,8 +1077,8 @@ _FONTI_MODIFICATORE = ("passiva", "attiva")
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
-# `abilita_id` è obbligatorio, e li porta solo una voce del catalogo (una passiva o uno status), mai una
-# specializzazione.
+# `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: una passiva, uno status, una specializzazione
+# (D98).
 _BERSAGLIO_COERENTE = (
     "(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
@@ -1085,7 +1088,7 @@ _BERSAGLIO_COERENTE = (
     "AND abilita_id IS NULL) OR "
     "(bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL) OR "
-    "(bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND voce_id IS NOT NULL AND statistica_id IS NULL "
+    "(bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL "
     "AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL)")
 
 

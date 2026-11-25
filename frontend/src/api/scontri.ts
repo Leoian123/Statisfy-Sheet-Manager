@@ -51,6 +51,9 @@ export interface CombatAbility {
   livello_lancio?: number | null;
   nome: string; grado: number | null; tipo: MechKind; timing: MechTiming; azione: MechActionSlot; durata: MechDuration;
   etichette: string[]; costi: MechCost[]; cd: { valore: number; unita: string }; bersaglio: MechTarget | null;
+  /** Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La
+   *  ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
+  usi_per_ricarica?: number; usi_disponibili?: number;
   descrizione: string; base: boolean;
   /** Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master */
   testo?: boolean;
@@ -95,7 +98,7 @@ export interface Combatant {
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
   /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave d'uso dell'abilità: i secondi che mancano. */
   ricarica_lunga?: Record<string, number>;
-  /** D86: gli usi già fatti di un'abilità con più usi per ricarica, per chiave d'uso; la ricarica parte quando finiscono. */
+  /** D96: gli usi già fatti nella ricarica che sta scorrendo, per chiave d'uso; quando finisce tornano tutti. */
   usi_ricarica?: Record<string, number>;
   /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
   mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];

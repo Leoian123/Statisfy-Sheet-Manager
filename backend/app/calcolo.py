@@ -183,7 +183,7 @@ def per_usi_ricarica(mods: Iterable[Mapping] | None, abilita_id: int | None) -> 
 
 
 def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:
-    """**Quante volte un'abilità si usa prima che parta la ricarica** (D86): la base è 1 per ogni abilità, e la cambia
+    """**Quante volte un'abilità si usa per ricarica** (D86): la base è 1 per ogni abilità, e la cambia
     solo un modificatore che la dichiara (`mods` = quelli di `per_usi_ricarica`), con il calcolo di sempre (D17).
     Nessun caso speciale: senza modificatori vale 1. Ritorna l'esito di `calcola` più `usi`: il valore intero, per
     difetto, mai meno di 1 (un'abilità che esiste si usa almeno una volta per ricarica)."""
@@ -191,14 +191,29 @@ def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:
     return {**esito, "usi": max(USI_PER_RICARICA, int(math.floor(esito["valore"] + 1e-9)))}
 
 
-def conta_uso(fatti: Any, per_ricarica: Any) -> tuple[int, bool]:
-    """Un uso in più di un'abilità che ha una ricarica (D86): `fatti` = gli usi già contati dall'ultima ricarica
-    finita, `per_ricarica` = quanti ne ha a disposizione. Ritorna (usi contati dopo questo, la ricarica parte adesso).
-    Quando la ricarica parte il conto torna a zero: finita la ricarica gli usi sono di nuovo tutti disponibili."""
-    fatti = max(0, int(_num(fatti))) + 1
-    if fatti >= max(1, int(_num(per_ricarica) or 1)):
-        return 0, True
-    return fatti, False
+def usi_spesi(fatti: Any, per_ricarica: Any, in_ricarica: bool) -> int:
+    """Gli usi già fatti di un'abilità **nella ricarica che sta scorrendo** (D96). Senza una ricarica in corso sono
+    0: gli usi sono tutti disponibili, qualunque conto sia rimasto scritto. Una ricarica in corso senza un conto è
+    stata scritta prima di D96, quando partiva a usi finiti: vale come tutti gli usi spesi."""
+    if not in_ricarica:
+        return 0
+    fatti = max(0, int(_num(fatti)))
+    return fatti if fatti > 0 else max(1, int(_num(per_ricarica) or 1))
+
+
+def usi_disponibili(fatti: Any, per_ricarica: Any, in_ricarica: bool) -> int:
+    """Quanti usi restano adesso (D96): tutti se la ricarica non scorre, altrimenti quelli non ancora spesi. Mai meno
+    di zero: gli usi per ricarica possono scendere mentre la ricarica scorre (uno status che finisce)."""
+    return max(0, max(1, int(_num(per_ricarica) or 1)) - usi_spesi(fatti, per_ricarica, in_ricarica))
+
+
+def conta_uso(fatti: Any, per_ricarica: Any, in_ricarica: bool) -> tuple[int, bool]:
+    """Un uso in più di un'abilità che ha una ricarica (D96): **la ricarica parte al primo uso fatto quando gli usi
+    sono tutti disponibili**, cioè quando non sta già scorrendo; gli altri usi restano disponibili mentre scorre e non
+    la toccano. `fatti` = gli usi già fatti nella ricarica in corso, `per_ricarica` = quanti ne ha a disposizione.
+    Ritorna (usi fatti dopo questo, la ricarica parte adesso). Quando la ricarica finisce il conto sparisce con lei:
+    gli usi tornano tutti. Con un solo uso per ricarica è la regola di sempre."""
+    return usi_spesi(fatti, per_ricarica, in_ricarica) + 1, not in_ricarica
 
 
 def senza_vivi(mods: Iterable[Mapping] | None) -> list[dict]:

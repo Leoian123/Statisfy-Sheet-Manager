@@ -10,6 +10,7 @@ import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
+import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { ni, shieldOf, statusText } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
@@ -191,11 +192,13 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           {cmd && cmd !== "mantieni" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
             const cd = actor?.cooldown?.[chiaveUso(a)];
+            const scorre = !!cd || !!actor?.ricarica_lunga?.[chiaveUso(a)];
+            const restano = usiInRicarica(a, scorre);  // D96: la ricarica scorre, ma restano usi
             return (
               <button key={a.id} type="button" className={`b1-si${abName === a.id ? " on" : ""}${no ? " off" : ""}`}
-                onClick={() => pickAb(a)} title={[a.descrizione, no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>
+                onClick={() => pickAb(a)} title={[a.descrizione, testoUsi(a, scorre), no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>
                 <span>{abName === a.id ? "▶ " : ""}{a.nome}</span>
-                <small className="muted">{cd ? `⏳${cd}` : costText(a).replace("gratis", "")}</small>
+                <small className="muted">{cd ? `⏳${cd}${restano ? ` · ${quantiUsi(restano)}` : ""}` : restano ? `⏳ · ${quantiUsi(restano)}` : costText(a).replace("gratis", "")}</small>
               </button>
             );
           })}

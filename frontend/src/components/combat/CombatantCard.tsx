@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { combatantResources, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
 import { nRes } from "../../lib/format";
-import { nomeDiUso } from "../../lib/paradigma";
+import { chiaveUso, nomeDiUso } from "../../lib/paradigma";
+import { quantiUsi, usiInRicarica } from "../../lib/ricariche";
 import { barColor } from "../../lib/resources";
 import { BarTrack } from "../Bar";
 
@@ -86,7 +87,13 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       <div className="cb-meta xs muted">
         <span>{c.posizione}</span>
         {c.iniziativa != null && <span title="Iniziativa">ini {c.iniziativa}</span>}
-        {Object.entries(c.cooldown).map(([k, v]) => <span key={k} title={`${nomeDiUso(c.abilita, k)} in ricarica`}>⏳ {nomeDiUso(c.abilita, k)} {v}</span>)}
+        {Object.entries(c.cooldown).map(([k, v]) => {
+          // D97: la ricarica di un'abilità che il combattente non ha più resta e scorre, ma non si mostra
+          const a = c.abilita.find((x) => chiaveUso(x) === k && x.tipo !== "passiva");
+          if (!a) return null;
+          const restano = usiInRicarica(a, true);  // D96: mentre scorre possono restare usi
+          return <span key={k} title={`${nomeDiUso(c.abilita, k)}: ricarica, ${v} ${v === 1 ? "turno" : "turni"}${restano ? `. Restano ${quantiUsi(restano)}.` : ""}`}>⏳ {nomeDiUso(c.abilita, k)} {v}{restano ? ` · ${quantiUsi(restano)}` : ""}</span>;
+        })}
         {master && onAdjust && (
           <button type="button" className="btn ghost cb-mini" onClick={() => setEdit((e) => !e)} aria-expanded={edit}>Correggi</button>
         )}

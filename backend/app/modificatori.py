@@ -36,8 +36,9 @@ lo cambia è ammessa solo su una passiva che nessuna fonte diversa da un talento
 specializzazione non la portano.
 
 **Gli usi disponibili per ricarica di un'abilità (D86)** li cambia solo ciò che lo dichiara: una riga con bersaglio
-`usi_ricarica` e l'abilità indicata per id, su una passiva (anche concessa da un talento, D82) o su uno status. Una
-specializzazione non la porta: nasce chiudendo un ciclo, e riapprendere non aumenta mai gli usi.
+`usi_ricarica` e l'abilità indicata per id, su una passiva (anche concessa da un talento, D82), su uno status o su
+una specializzazione (D98: è una passiva come le altre, se il Master la definisce così). Mai in automatico: una
+seconda istanza o un ciclo chiuso, di per sé, non aumentano gli usi.
 
 La **fonte** (`passiva` / `attiva`, D17) la decide il tipo di chi porta la riga: uno status è un effetto in corso,
 quindi `attiva`; tutto il resto è sempre attivo, quindi `passiva`.
@@ -74,9 +75,6 @@ COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 TETTO_SPECIALIZZAZIONE = "Una specializzazione non lo cambia."
 USI_RICARICA = calcolo.USI_RICARICA
-# D86: perché una specializzazione non porta un modificatore sugli usi per ricarica
-USI_SPECIALIZZAZIONE = ("li cambia solo una passiva o uno status che lo dichiara. Una specializzazione non li porta: "
-                        "riapprendere un'abilità non aumenta mai quante volte si può usare.")
 SENZA_USI = "passiva"  # il tipo di abilità che non si usa: non ha usi per ricarica
 
 
@@ -162,11 +160,11 @@ def _valore(v, *, vuoto: bool) -> float | None:
 
 
 def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fisso: int | None,
-          solo_miracolo_fisso: bool, tetto: str | None = None, usi: str | None = None) -> dict:
+          solo_miracolo_fisso: bool, tetto: str | None = None) -> dict:
     """Una riga arrivata da un editor, controllata: ritorna i valori delle colonne. `miracolo_fisso` = il miracolo
     dell'istanza di una specializzazione: la sua potenza è l'unica che può modificare. `tetto` = perché chi porta la
-    riga **non** può cambiare il tetto di critico e blocco (D69); None = può. `usi` = perché chi porta la riga **non**
-    può cambiare gli usi per ricarica di un'abilità (D86); None = può."""
+    riga **non** può cambiare il tetto di critico e blocco (D69); None = può. Gli usi per ricarica di un'abilità (D86) li
+    può cambiare ogni cosa che porta modificatori, anche una specializzazione (D98)."""
     if not isinstance(g, Mapping):
         raise ModificatoreNonValido("Modificatore: un oggetto con bersaglio, tipo e valore.")
     b, tipo = g.get("bersaglio_tipo"), g.get("tipo")
@@ -206,8 +204,6 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
                                                 "portalo a un valore che non taglia (100 o più).")
             out["parametro"] = par
     elif b == USI_RICARICA:
-        if usi is not None:
-            raise ModificatoreNonValido(f"Modificatore: gli usi per ricarica di un'abilità {usi}")
         a = db.get(Abilita, _id(g.get("abilita_id"), "l'abilità"))
         if a is None or a.sottotipo == SENZA_USI:
             raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono quelli di un'abilità del catalogo che "
@@ -346,19 +342,21 @@ def imposta_di_particolarita(db: Session, part: Particolarita, righe: Any) -> li
     a = db.get(Abilita, istanza.abilita_id) if istanza is not None else None
     volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
                      miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
-                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE, usi=USI_SPECIALIZZAZIONE)
+                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE)
     attuali = list(db.scalars(select(Modificatore).where(Modificatore.particolarita_id == part.id).order_by(Modificatore.id)))
     return _porta_a(db, attuali, volute, particolarita_id=part.id)
 
 
 def valide_per_istanza(db: Session, istanza: PgAbilita, righe: Any) -> list[dict]:
     """Le righe che una specializzazione di quell'istanza porterebbe, controllate senza scrivere nulla: serve alle
-    richieste, che le tengono nel contenuto finché il Master non decide. Tornano nella forma di `RigaIn`."""
+    richieste, che le tengono nel contenuto finché il Master non decide. Tornano nella forma di `RigaIn`. L'abilità
+    resta scritta solo per gli usi per ricarica (D98): per la potenza è sempre il miracolo dell'istanza."""
     a = db.get(Abilita, istanza.abilita_id)
     volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
                      miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
-                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE, usi=USI_SPECIALIZZAZIONE)
-    return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore") if k != "abilita_id"} for r in volute]
+                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE)
+    return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore")
+             if k != "abilita_id" or r["bersaglio_tipo"] == USI_RICARICA} for r in volute]
 
 
 def copri_statistica(db: Session, statistica_id: int) -> int:

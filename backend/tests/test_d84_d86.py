@@ -211,10 +211,11 @@ def test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d
     # ognuno indica la sua abilità: quello di un'altra non conta
     assert calcolo.per_usi_ricarica([m("somma", 1), m("somma", 1, abilita_id=8)], 7) == [m("somma", 1)]
     assert calcolo.per_usi_ricarica([m("somma", 1)], None) == []
-    # il conto: la ricarica parte quando gli usi sono finiti, e lì torna a zero
-    assert calcolo.conta_uso(0, 1) == (0, True) and calcolo.conta_uso(None, None) == (0, True)
-    assert calcolo.conta_uso(0, 2) == (1, False) and calcolo.conta_uso(1, 2) == (0, True)
-    assert calcolo.conta_uso(1, 1) == (0, True)                                         # gli usi sono scesi nel frattempo
+    # il conto (D96, che precisa D86): la ricarica parte al primo uso fatto con tutti gli usi disponibili; gli altri
+    # si contano mentre scorre (tests/test_d96_d98.py)
+    assert calcolo.conta_uso(0, 1, False) == (1, True) and calcolo.conta_uso(None, None, False) == (1, True)
+    assert calcolo.conta_uso(0, 2, False) == (1, True) and calcolo.conta_uso(1, 2, True) == (2, False)
+    assert calcolo.usi_disponibili(1, 1, True) == 0                                     # gli usi sono scesi nel frattempo
     # uno status che li cambia è un effetto in corso: lo scontro lo ricalcola dal vivo
     assert calcolo.vivo({**m("somma", 1), "origine": {"tipo": "status"}}) and not calcolo.vivo(m("somma", 1))
 
@@ -227,9 +228,9 @@ def test_d86_two_instances_of_dardo_arcano_share_one_cooldown(client, master):
     d2 = riapprendi(client, master, d1)["id"]
     assert [(a["ricarica"], a["usi_per_ricarica"], a["usi_fatti"]) for a in (lista(client, master)[i] for i in (d1, d2))] == [(0, 1, 0)] * 2
     c = usa(client, master, d1)["character"]
-    assert ricariche_di() == [(dardo, 12.0, False, 0)]                    # una riga sola, dell'abilità
+    assert ricariche_di() == [(dardo, 12.0, False, 1)]                    # una riga sola, dell'abilità
     assert [x for x in c["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == \
-        [{"abilita_id": dardo, "name": "Dardo Arcano", "turns": 2, "secondi": 12, "lunga": False}]
+        [{"abilita_id": dardo, "name": "Dardo Arcano", "turns": 2, "secondi": 12, "lunga": False, "usi": 1}]
     assert [lista(client, master)[i]["ricarica"] for i in (d1, d2)] == [2, 2]
     for iid in (d1, d2):                                                  # né quella usata né l'altra
         assert "è in ricarica" in usa(client, master, iid, atteso=422)["detail"]
@@ -238,7 +239,7 @@ def test_d86_two_instances_of_dardo_arcano_share_one_cooldown(client, master):
     fine_turno(client, master)                                            # la ricarica è finita: l'abilità è pronta
     assert ricariche_di() == [] and [lista(client, master)[i]["ricarica"] for i in (d1, d2)] == [0, 0]
     usa(client, master, d2)                                               # usare l'altra la mette di nuovo in ricarica
-    assert ricariche_di() == [(dardo, 12.0, False, 0)]
+    assert ricariche_di() == [(dardo, 12.0, False, 1)]
     assert "è in ricarica" in usa(client, master, d1, atteso=422)["detail"]
     # riapprendere non aumenta mai quante volte si può usare: una terza istanza trova la stessa ricarica
     d3 = riapprendi(client, master, d1)["id"]
@@ -246,7 +247,8 @@ def test_d86_two_instances_of_dardo_arcano_share_one_cooldown(client, master):
 
 
 def test_d86_a_passive_that_brings_the_uses_to_two_gives_two_casts_then_the_cooldown(client, master):
-    """Il secondo test di D86: con una passiva che porta gli usi a 2, due lanci, poi ricarica."""
+    """Il secondo test di D86: con una passiva che porta gli usi a 2, due lanci, poi ricarica. Da D96 la ricarica
+    parte dal primo dei due: il secondo si fa mentre scorre."""
     dardo = dardo_arcano(client, master, DUE_TURNI)
     d1 = dai(client, master, dardo)["id"]
     d2 = riapprendi(client, master, d1)["id"]
@@ -255,12 +257,12 @@ def test_d86_a_passive_that_brings_the_uses_to_two_gives_two_casts_then_the_cool
     dai(client, master, p["id"])
     assert [(lista(client, master)[i]["usi_per_ricarica"], lista(client, master)[i]["usi_fatti"]) for i in (d1, d2)] == [(2, 0)] * 2
     r = usa(client, master, d1)
-    assert any("uso 1 di 2 prima della ricarica" in x for x in r["eventi"])
-    assert ricariche_di() == [(dardo, 0.0, False, 1)]                     # un uso contato, nessuna ricarica
-    assert [x for x in r["character"]["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == []
-    assert [(lista(client, master)[i]["ricarica"], lista(client, master)[i]["usi_fatti"]) for i in (d1, d2)] == [(0, 1)] * 2
-    usa(client, master, d2)                                               # il secondo, con l'altra istanza: poi ricarica
-    assert ricariche_di() == [(dardo, 12.0, False, 0)]
+    assert any("uso 1 di 2, la ricarica parte" in x for x in r["eventi"])
+    assert ricariche_di() == [(dardo, 12.0, False, 1)]                    # D96: la ricarica parte dal primo uso
+    assert [x["turns"] for x in r["character"]["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == [2]
+    assert [(lista(client, master)[i]["ricarica"], lista(client, master)[i]["usi_fatti"]) for i in (d1, d2)] == [(2, 1)] * 2
+    usa(client, master, d2)                                               # il secondo, con l'altra istanza, mentre scorre
+    assert ricariche_di() == [(dardo, 12.0, False, 2)]
     for iid in (d1, d2):
         assert "è in ricarica" in usa(client, master, iid, atteso=422)["detail"]
     fine_turno(client, master)
@@ -269,12 +271,12 @@ def test_d86_a_passive_that_brings_the_uses_to_two_gives_two_casts_then_the_cool
     usa(client, master, d1)
     usa(client, master, d1)
     assert "è in ricarica" in usa(client, master, d1, atteso=422)["detail"]
-    # un uso contato a metà non scade con il tempo, e «Nuovo scontro» svuota ciò che è a turni
+    # un uso solo: finita la ricarica tornano tutti e due (D96), e «Nuovo scontro» svuota ciò che è a turni
     fine_turno(client, master)
     fine_turno(client, master)
     usa(client, master, d1)
     fine_turno(client, master)
-    assert ricariche_di() == [(dardo, 0.0, False, 1)]
+    assert ricariche_di() == [(dardo, 6.0, False, 1)]
     assert client.post("/api/characters/1/combat/reset", headers=master).status_code == 200
     assert ricariche_di() == []
     # senza la passiva il valore torna 1, senza casi speciali
@@ -308,16 +310,15 @@ def test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17(client,
     assert lista(client, master)[altro]["usi_per_ricarica"] == 1
 
 
-def test_d86_only_a_passive_or_a_status_declares_the_uses(client, master):
+def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(client, master):
     dardo = dardo_arcano(client, master, DUE_TURNI)
     vocabolario = voc(client, master)
     assert {"v": "usi_ricarica", "nome": "Usi per ricarica di un'abilità"} in vocabolario["bersagli"]
     assert {"id": dardo, "nome": "Dardo Arcano", "tipo": "incantesimo", "archiviata": False} in vocabolario["abilita"]
     assert all(a["tipo"] != "passiva" for a in vocabolario["abilita"])
-    # una specializzazione non li porta: nasce chiudendo un ciclo, e riapprendere non aumenta gli usi
+    # anche una specializzazione li può portare, se il Master la definisce così (D98, tests/test_d96_d98.py)
     iid = dai(client, master, dardo, grado=10)["id"]
-    r = specializza(client, master, iid, [usi_mod(dardo)], atteso=422)
-    assert "li cambia solo una passiva o uno status" in r["detail"]
+    specializza(client, master, iid, [usi_mod(dardo)], mech=rider(1))
     # l'abilità è obbligatoria, è una che si usa, e gli usi sono almeno uno
     senza = {"bersaglio_tipo": "usi_ricarica", "tipo": "somma", "valore": 1}
     assert passiva(client, master, "Senza abilità", [senza], atteso=422)
@@ -325,8 +326,7 @@ def test_d86_only_a_passive_or_a_status_declares_the_uses(client, master):
     assert "che si usa" in passiva(client, master, "Di una passiva", [usi_mod(buona)], atteso=422)["detail"]
     assert "almeno 1" in passiva(client, master, "Zero usi", [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
     assert "che si usa" in passiva(client, master, "Fantasma", [usi_mod(10 ** 6)], atteso=422)["detail"]
-    # il database dice lo stesso: senza abilità, o da una specializzazione, la riga è rifiutata
-    specializza(client, master, iid, [], mech=rider(1))
+    # il database dice lo stesso: senza abilità la riga è rifiutata, da chiunque venga
     with SessionLocal() as db:
         st = db.scalar(select(Status.voce_id).order_by(Status.voce_id))
         pid = db.scalar(select(func.max(Particolarita.id)))
@@ -342,7 +342,8 @@ def test_d86_only_a_passive_or_a_status_declares_the_uses(client, master):
             return False
         assert not rifiutata(voce_id=st, abilita_id=dardo)
         assert rifiutata(voce_id=st) and rifiutata(voce_id=st, abilita_id=dardo, derivata="evasione")
-        assert pid is not None and rifiutata(particolarita_id=pid, abilita_id=dardo)
+        assert pid is not None and not rifiutata(particolarita_id=pid, abilita_id=dardo, tipo="aumenta")
+        assert rifiutata(particolarita_id=pid)
 
 
 def test_d86_in_the_engine_every_use_counter_belongs_to_the_ability():
@@ -373,9 +374,11 @@ def test_d86_in_the_engine_every_use_counter_belongs_to_the_ability():
     p1 = s["combattenti"]["p1"]
     assert E.usi_per_ricarica(s, p1, E.ability(p1, "ist:1")) == 2 and E.usi_per_ricarica(s, p1, {"nome": "Attacco"}) == 1
     E.act(s, {"attore": "p1", "abilita": "ist:1", "bersagli": ["n1"], "forza": True})
-    assert p1["usi_ricarica"] == {"voce:40": 1} and not p1.get("cooldown")
+    assert p1["usi_ricarica"] == {"voce:40": 1} and p1["cooldown"] == {"voce:40": 3}   # D96: parte dal primo uso
     E.act(s, {"attore": "p1", "abilita": "ist:2", "bersagli": ["n1"], "forza": True})
-    assert p1["usi_ricarica"] == {} and p1["cooldown"] == {"voce:40": 3} and p1["usi"] == {"voce:40": 2}
+    assert p1["usi_ricarica"] == {"voce:40": 2} and p1["cooldown"] == {"voce:40": 3} and p1["usi"] == {"voce:40": 2}
+    with pytest.raises(E.EngineError, match="è in ricarica"):
+        E.act(s, {"attore": "p1", "abilita": "ist:1", "bersagli": ["n1"], "forza": True})
     assert E.usi_lunghi(p1) == {}
 
 
@@ -394,19 +397,19 @@ def test_d86_in_a_fight_the_instances_share_the_cooldown_and_a_long_one_keeps_it
     assert "è in ricarica" in azione(client, master, sc, f"ist:{d2}", atteso=422)["detail"]
     assert {a["id"]: a["uso"] for a in sc["state"]["combattenti"]["p1"]["abilita"] if a["istanza_id"] in (d1, d2)} == \
         {f"ist:{d1}": f"voce:{dardo}", f"ist:{d2}": f"voce:{dardo}"}
-    # la ricarica lunga con due usi: il primo uso si conta, e chi salva lo scontro lo riporta sul personaggio
+    # la ricarica lunga con due usi: parte dal primo (D96), e chi salva lo scontro la riporta sul personaggio con il conto
     sc = azione(client, master, sc, f"ist:{r1}")
     p1 = sc["state"]["combattenti"]["p1"]
-    assert p1["usi_ricarica"] == {f"voce:{raro}": 1} and p1["ricarica_lunga"] == {}
-    assert ricariche_di() == [(raro, 0.0, True, 1)]                       # la ricarica a turni resta nello scontro
+    assert p1["usi_ricarica"] == {f"voce:{dardo}": 1, f"voce:{raro}": 1} and p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400}
+    assert ricariche_di() == [(raro, 60 * 86400.0, True, 1)]              # la ricarica a turni resta nello scontro
     assert client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master).status_code == 200
-    # un nuovo scontro lo ritrova; il secondo uso fa partire la ricarica, che torna al personaggio
+    # un nuovo scontro la ritrova; il secondo uso si conta, e torna al personaggio
     sc2 = start(client, master, pg_ids=(1,))
     assert sc2["state"]["combattenti"]["p1"]["usi_ricarica"] == {f"voce:{raro}": 1}
     sc2 = azione(client, master, sc2, f"ist:{r1}")
     p1 = sc2["state"]["combattenti"]["p1"]
-    assert p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400} and not p1.get("usi_ricarica")
-    assert ricariche_di() == [(raro, 60 * 86400.0, True, 0)]
+    assert p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400} and p1["usi_ricarica"] == {f"voce:{raro}": 2}
+    assert ricariche_di() == [(raro, 60 * 86400.0, True, 2)]
     assert "manca ancora 2 mesi" in azione(client, master, sc2, f"ist:{r1}", atteso=422)["detail"]
     assert "manca ancora 2 mesi" in usa(client, master, r1, atteso=422)["detail"]     # anche dalla scheda
 
@@ -419,9 +422,9 @@ def test_d86_the_cooldown_stays_with_the_character_when_the_ability_goes_and_com
     d2 = riapprendi(client, master, d1)["id"]
     usa(client, master, d1)
     assert client.delete(f"{API}/istanze/{d1}", headers=master).status_code == 200
-    assert ricariche_di() == [(dardo, 86400.0, True, 0)] and lista(client, master)[d2]["ricarica_secondi"] == 86400
+    assert ricariche_di() == [(dardo, 86400.0, True, 1)] and lista(client, master)[d2]["ricarica_secondi"] == 86400
     assert client.delete(f"{API}/istanze/{d2}", headers=master).status_code == 200
-    assert ricariche_di() == [(dardo, 86400.0, True, 0)]
+    assert ricariche_di() == [(dardo, 86400.0, True, 1)]
     assert [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == []
     fine_turno(client, master)
     d3 = dai(client, master, dardo)["id"]
@@ -437,20 +440,20 @@ def test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_forei
         for p in (png, pg):
             assert RIC.usa(db, p, spada, {"valore": 2, "unita": "anni"}) is True
         assert RIC.usa(db, pg, spada, {"valore": 0, "unita": "turni"}) is False        # senza ricarica non si conta nulla
-        assert RIC.per_motore(db, png) == ({}, {spada: 2 * 365 * 86400.0}, {})
+        assert RIC.per_motore(db, png) == ({}, {spada: 2 * 365 * 86400.0}, {spada: 1})
         assert RIC.di(db, png) == []                                                     # non la possiede: non si mostra
         assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png)[1] == {spada: 365 * 86400.0}
         RIC.azzera_turni(db, png)                                                        # una ricarica lunga non è «a turni»
         assert RIC.passa(db, png, 365 * 86400) == ["Spada"] and RIC.per_motore(db, png) == ({}, {}, {})
-        # con tre usi per ricarica: due si contano, il terzo la fa partire
-        assert [RIC.usa(db, png, spada, DUE_TURNI, 3) for _ in range(3)] == [False, False, True]
-        assert RIC.per_motore(db, png) == ({spada: 2}, {}, {}) and RIC.usi_fatti(db, png) == {}
-        RIC.imposta(db, png, spada, 0, lunga=True, usi=2)
-        assert RIC.per_motore(db, png) == ({}, {}, {spada: 2}) and RIC.usi_fatti(db, png) == {spada: 2}
+        # con tre usi per ricarica: il primo la fa partire, gli altri due si contano mentre scorre (D96)
+        assert [RIC.usa(db, png, spada, DUE_TURNI, 3) for _ in range(3)] == [True, False, False]
+        assert RIC.per_motore(db, png) == ({spada: 2}, {}, {spada: 3}) and RIC.usi_fatti(db, png) == {spada: 3}
+        RIC.imposta(db, png, spada, 0, lunga=True, usi=2)                                # senza ricarica non c'è un conto
+        assert RIC.per_motore(db, png) == ({}, {}, {}) and RIC.usi_fatti(db, png) == {}
         RIC.dallo_scontro(db, png, {}, {spada: 1})                                       # ciò che lo scontro riporta
-        assert RIC.usi_fatti(db, png) == {spada: 1}
-        RIC.dallo_scontro(db, png, {spada: 500.0}, {})
-        assert RIC.per_motore(db, png) == ({}, {spada: 500.0}, {})
+        assert RIC.usi_fatti(db, png) == {}
+        RIC.dallo_scontro(db, png, {spada: 500.0}, {spada: 2})
+        assert RIC.per_motore(db, png) == ({}, {spada: 500.0}, {spada: 2})
         RIC.dallo_scontro(db, png, {spada: 0, 10 ** 6: 50.0})                            # finita; un id che non esiste si ignora
         assert RIC.per_motore(db, png) == ({}, {}, {})
         db.add(Ricarica(pg_id=1, abilita_id=10 ** 6, secondi=5))                         # foreign key vera
@@ -486,7 +489,9 @@ def test_revision_0025_constants_equal_the_app(client):
     from app import models
     assert rev.revision == "0025"
     assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE == calcolo.BERSAGLI and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert rev.BERSAGLIO_COERENTE == models._BERSAGLIO_COERENTE
+    # da D98 (revisione 0029) anche una specializzazione porta gli usi per ricarica: il vincolo non chiede più la voce
+    assert rev.BERSAGLIO_COERENTE.replace("AND voce_id IS NOT NULL ", "") == models._BERSAGLIO_COERENTE
+    assert rev.BERSAGLIO_COERENTE != models._BERSAGLIO_COERENTE
     assert rev.PREFISSO_ISTANZA == USO.PREFISSO and f"{rev.PREFISSO_VOCE}7" == TD.rif_voce(7)
 
 

@@ -30,7 +30,7 @@ def test_list_and_preview_and_use_on_spoken_target(client, master):
     c = r.json()["character"]
     assert c["resources"]["mp"] == mp0 - 30
     # la ricarica è dell'abilità (D86): una riga con il tempo di gioco che manca (app/ricariche.py)
-    assert {"name": "Dardo", "turns": 2, "abilita_id": dardo["abilita_id"], "secondi": 12, "lunga": False} in c["combat"]["cooldowns"]
+    assert {"name": "Dardo", "turns": 2, "abilita_id": dardo["abilita_id"], "secondi": 12, "lunga": False, "usi": 1} in c["combat"]["cooldowns"]
     assert any("Golem" in line for line in c["combat"]["log"])
     assert not any("999" in line for line in c["combat"]["log"])  # vita fittizia del bersaglio a voce
     assert not any("voce:" in line for line in c["combat"]["log"])  # nel registro i nomi, mai i riferimenti

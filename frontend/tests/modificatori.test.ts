@@ -73,8 +73,8 @@ test("che cosa manca a una riga, detto in chiaro", () => {
 });
 
 test("la potenza: uno status sceglie un miracolo o tutti, una specializzazione solo il suo", () => {
-  assert.deepEqual(bersagliAmmessi(VOC, limitiSpecializzazione(false)).map((b) => b.v), ["statistica", "derivata", "risorsa_max"]);
-  assert.deepEqual(bersagliAmmessi(VOC, limitiSpecializzazione(true)).map((b) => b.v), ["statistica", "derivata", "risorsa_max", "potenza"]);
+  assert.deepEqual(bersagliAmmessi(VOC, limitiSpecializzazione(false)).map((b) => b.v), ["statistica", "derivata", "risorsa_max", "usi_ricarica"]);
+  assert.deepEqual(bersagliAmmessi(VOC, limitiSpecializzazione(true)).map((b) => b.v), ["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica"]);
   const p = bozza({ bersaglio_tipo: "potenza", statistica_id: null, abilita_id: 40, tipo: "somma", valore: "30" });
   assert.equal(testoBozza(p, VOC), "Potenza di «Cura» +30");
   assert.deepEqual(righeDa([p], STATUS), [{ bersaglio_tipo: "potenza", abilita_id: 40, tipo: "somma", valore: 30 }]);
@@ -84,11 +84,11 @@ test("la potenza: uno status sceglie un miracolo o tutti, una specializzazione s
   assert.equal(testoBozza(bozza({ bersaglio_tipo: "potenza", statistica_id: null, valore: "", istanza: true }), VOC), "Potenza dei miracoli +valore%");
 });
 
-test("D86: gli usi per ricarica li dichiara una passiva o uno status, per un'abilità scelta", () => {
+test("D86, D98: gli usi per ricarica li dichiara una passiva, uno status o una specializzazione, per un'abilità scelta", () => {
   const PASSIVA: Limiti = { valoreIstanza: false, potenza: "tutti" };
   assert.ok(bersagliAmmessi(VOC, STATUS).some((b) => b.v === "usi_ricarica") && bersagliAmmessi(VOC, PASSIVA).some((b) => b.v === "usi_ricarica"));
-  // una specializzazione no: riapprendere non aumenta mai gli usi
-  assert.ok(!bersagliAmmessi(VOC, limitiSpecializzazione(true)).some((b) => b.v === "usi_ricarica"));
+  // anche una specializzazione (D98): è una passiva come le altre, se il Master la definisce così
+  for (const miracolo of [true, false]) assert.ok(bersagliAmmessi(VOC, limitiSpecializzazione(miracolo)).some((b) => b.v === "usi_ricarica"));
   // scegliendo il bersaglio la riga parte da «somma» e senza abilità: va scelta
   const nuova = conBersaglio(bozza({ valore: "1" }), "usi_ricarica", VOC);
   assert.deepEqual([nuova.tipo, nuova.abilita_id, nuova.statistica_id], ["somma", null, null]);
@@ -98,7 +98,10 @@ test("D86: gli usi per ricarica li dichiara una passiva o uno status, per un'abi
   assert.equal(testoBozza(u, VOC), "Usi per ricarica di «Dardo Arcano» +1");
   assert.deepEqual(righeDa([u], PASSIVA), [{ bersaglio_tipo: "usi_ricarica", abilita_id: 50, tipo: "somma", valore: 1 }]);
   assert.match(erroreBozze([{ ...u, tipo: "imposta", valore: "0" }], PASSIVA), /almeno 1/);
-  assert.match(erroreBozze([u], limitiSpecializzazione(false)), /solo una passiva o uno status/);
+  // la specializzazione manda l'abilità scelta (per la potenza no: è il miracolo della sua istanza)
+  assert.equal(erroreBozze([u], limitiSpecializzazione(false)), "");
+  assert.deepEqual(righeDa([u], limitiSpecializzazione(false)), [{ bersaglio_tipo: "usi_ricarica", abilita_id: 50, tipo: "somma", valore: 1 }]);
+  assert.match(erroreBozze([nuova], limitiSpecializzazione(false)), /scegli l'abilità/);
   // il miracolo scelto per la potenza non resta attaccato alla riga quando diventa «usi per ricarica», e viceversa
   assert.equal(conBersaglio(bozza({ bersaglio_tipo: "potenza", statistica_id: null, abilita_id: 40 }), "usi_ricarica", VOC).abilita_id, null);
   assert.equal(conBersaglio(u, "potenza", VOC).abilita_id, null);

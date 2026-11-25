@@ -500,7 +500,7 @@ def test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing(client, mast
     c = r.json()["character"]
     assert c["resources"] == prima                                       # senza costo
     [cd] = [x for x in c["combat"]["cooldowns"] if x.get("abilita_id") == all_in["abilita_id"]]
-    assert cd == {"abilita_id": all_in["abilita_id"], "name": "All In", "turns": 14400, "secondi": 86400, "lunga": True}
+    assert cd == {"abilita_id": all_in["abilita_id"], "name": "All In", "turns": 14400, "secondi": 86400, "lunga": True, "usi": 1}
     assert "ricariche" not in c["combat"]                                # nessuna ricarica «reale» per nome
     lista = client.get("/api/characters/1/abilita", headers=p1).json()["abilita"]
     assert next(a for a in lista if a["istanza_id"] == all_in["id"])["ricarica_secondi"] == 86400
@@ -521,7 +521,7 @@ def test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing(client, mast
     assert client.post("/api/characters/1/abilita", json={"istanza_id": all_in["id"]}, headers=p1).status_code == 200
     with SessionLocal() as db:
         riga = db.scalar(select(Ricarica).where(Ricarica.pg_id == 1, Ricarica.abilita_id == all_in["abilita_id"]))
-        assert (riga.secondi, riga.lunga, riga.usi) == (86400, True, 0)
+        assert (riga.secondi, riga.lunga, riga.usi) == (86400, True, 1)   # D96: l'uso che l'ha fatta partire
 
 
 def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character(client, master):
@@ -575,8 +575,8 @@ def test_the_cooldown_service_is_the_only_writer_and_works_for_npcs(client, mast
         png = db.get(Npc, npc_id())
         assert RIC.usa(db, png, aid, None) is False and RIC.usa(db, png, aid, {"valore": 0, "unita": "anni"}) is False
         assert RIC.usa(db, png, aid, {"valore": 2, "unita": "anni"}) is True
-        assert RIC.di(db, png) == [{"abilita_id": aid, "name": "Spada", "turns": 2 * 365 * 14400, "secondi": 2 * 365 * 86400, "lunga": True}]
-        assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png) == ({}, {aid: 365 * 86400.0}, {})
+        assert RIC.di(db, png) == [{"abilita_id": aid, "name": "Spada", "turns": 2 * 365 * 14400, "secondi": 2 * 365 * 86400, "lunga": True, "usi": 1}]
+        assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png) == ({}, {aid: 365 * 86400.0}, {aid: 1})
         RIC.azzera_turni(db, png)                                        # una ricarica lunga non è «a turni»
         assert RIC.passa(db, png, 365 * 86400) == ["Spada"] and RIC.di(db, png) == []
         RIC.usa(db, png, aid, {"valore": 3, "unita": "turni"})

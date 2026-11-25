@@ -231,6 +231,7 @@ Passo 6c-3:
 - Dettagli in [PASSO11.md](PASSO11.md).
 
 **Com'è stato fatto (D83).**
+- Revisione `0029` (D96, D98): il vincolo `bersaglio` di `modificatore` ammette `usi_ricarica` anche su una specializzazione; `ricarica.usi` conta gli usi fatti da quando la ricarica è partita, e le righe senza una ricarica in corso si tolgono.
 - Revisione `0026`: `classe.scelta_creazione`; il flag `scelta_creazione` delle classi diventa la colonna; il flag `incantatore` delle classi diventa la concessione (non vincolata) della passiva «Incantatore», che porta il flag.
 - Il motore chiede `pg_abilita.ha_flag(portatore, flag)`: il portatore possiede un'abilità con quel flag? Mai la classe.
 - I flag di un'abilità (`catalogo.FLAG_PER_TIPO["abilita"]`) li porta solo una passiva.
@@ -298,7 +299,7 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 | voce_id | FK voce NULL: chi lo porta. Solo ciò che agisce: un'abilità passiva o uno status (D82). Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio. |
 | particolarita_id | FK particolarita NULL: la specializzazione personale che lo concede (D33). CHECK: esattamente uno fra `voce_id` e `particolarita_id`. |
 | bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86) |
-| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria; CHECK: la riga è di una voce (passiva o status), mai di una specializzazione. |
+| abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza. Per una specializzazione è sempre il miracolo della sua istanza. Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria (CHECK). La riga può essere di una voce (passiva o status) o di una specializzazione (D98, revisione `0029`). |
 | statistica_id | FK statistica NULL |
 | risorsa_id | FK risorsa NULL |
 | derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
@@ -392,17 +393,17 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 **Il progresso (D88, D89).** L'istanza personale è l'unico dato di progresso. Un avanzamento dato dal Master (`pg_abilita.avanza`) si scrive su di lei moltiplicato per il cambio fra il grado a cui il personaggio agisce e il suo, ricalcolato a ogni grado raggiunto. Nessuna colonna nuova: il grado a cui agisce si calcola in lettura dal livello concesso (prestito) e dagli status che bloccano l'abilità (§4.6). Specializzazioni e varianti (§4.4) nascono solo su un'istanza del personaggio: sul livello concesso sono rifiutate.
 
-### 4.3b `ricarica` (D73, D86)
+### 4.3b `ricarica` (D73, D86, D96, D97)
 `(id, pg_id FK characters NULL, npc_id FK npcs NULL, abilita_id FK abilita, secondi REAL ≥ 0, lunga BOOLEAN, usi INTEGER ≥ 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `secondi > 0 OR usi > 0`. UNIQUE su `(pg_id, abilita_id)` e su `(npc_id, abilita_id)`.
 
 **La ricarica è dell'abilità, non dell'istanza (D86)**: una riga per portatore e abilità. Tutte le istanze della stessa abilità la condividono.
-- `secondi`: il tempo di gioco che manca (D15); 0 = non è in ricarica.
-- `usi`: gli usi già fatti dall'ultima ricarica finita. La ricarica parte quando arrivano agli usi disponibili per ricarica (1, salvo un modificatore `usi_ricarica`: §3.8), e lì tornano a 0.
+- `secondi`: il tempo di gioco che manca (D15). Una riga esiste solo finché la ricarica scorre.
+- `usi`: gli usi fatti da quando questa ricarica è partita (D96). La ricarica parte al primo uso fatto con tutti gli usi disponibili; gli altri (gli usi disponibili per ricarica: 1, salvo un modificatore `usi_ricarica`, §3.8) restano disponibili mentre scorre. Quando finisce la riga sparisce: tornano tutti. 0 = una ricarica scritta prima di D96: vale come usi finiti.
 - `lunga` = non è nata in turni di scontro (ore, giorni, mesi, anni): «Nuovo scontro» e la morte non la svuotano.
 - Scala solo quando per il portatore passa il tempo; nessun uso dell'ora reale.
-- Resta al portatore anche se perde l'abilità (scelta 1518).
+- Resta al portatore anche se perde l'abilità, con gli usi spesi, e continua a scalare (D97).
 
-Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518).
+Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518, 1900–1914).
 
 ### 4.3c `insight` (D88, D91, D92)
 | Colonna | Note |
@@ -1102,8 +1103,17 @@ Dettagli in [D84_D86.md](D84_D86.md).
 1502. **L'uso resta solo sul nodo scelto.** (D84)
 1503. **La ricarica è dell'abilità**: due «Dardo Arcano» hanno una ricarica sola. Riapprendere non dà un lancio in più. (D86)
 1504. **Per più lanci serve qualcosa che lo dica**: una passiva o uno status con «Usi per ricarica di un'abilità». Senza, è 1. (D86)
-1505. **Con più usi la ricarica parte dopo l'ultimo.** (scelta 1513)
-1506. **Chi perde un'abilità in ricarica e la riprende la trova in ricarica.** (scelta 1518)
+1505. **Con più usi la ricarica parte dopo l'ultimo.** (scelta 1513) *Cambiato da D96: vedi 1900.*
+1506. **Chi perde un'abilità in ricarica e la riprende la trova in ricarica.** (scelta 1518, confermata da D97)
+
+### Ricarica dal primo uso, ricarica che resta, specializzazioni e usi (D96, D97, D98)
+Dettagli in [D96_D98.md](D96_D98.md).
+
+1900. **Con più usi la ricarica parte dal primo lancio.** Gli altri usi restano disponibili mentre scorre; alla fine tornano tutti. Corregge il punto 1505. (D96)
+1901. **Si possono concatenare fino a 2N − 1 lanci**, tenendo un uso fino a ridosso della fine. È voluto. (D96)
+1902. **Scheda e scontro mostrano la ricarica che resta e gli usi che restano.** (D96)
+1903. **Chi perde un'abilità in ricarica la ritrova in ricarica, con gli usi già spesi**, anche se la perde durante uno scontro. (D97)
+1904. **Una specializzazione può dare usi in più**, se la definisci con «Usi per ricarica di un'abilità». Una seconda istanza o un ciclo chiuso, da soli, no. Corregge il punto 1504. (D98)
 
 ### Le classi non hanno flag: «Incantatore» è una passiva (D83)
 Dettagli in [D83.md](D83.md).

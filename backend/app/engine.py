@@ -44,9 +44,11 @@ ciò che dura (finestra di reazione, canalizzazione, mantenuto). `antenati` = le
 (D64: una specializzazione è anche la disciplina madre, per chi la cita). Le ricariche: `cooldown{chiave: turni}` per
 quelle in turni e `ricarica_lunga{chiave: secondi}` per quelle in tempo di gioco (D73), che a fine turno perdono i
 secondi di un turno e che chi salva lo scontro riporta sul personaggio (app/ricariche.py). `usi_ricarica{chiave: n}`
-= gli usi già fatti di un'abilità che ha una ricarica e più di un uso disponibile per ricarica (D86): la ricarica
-parte quando sono finiti. Quanti sono lo dice la funzione unica dei modificatori (`usi_per_ricarica`): 1 senza un
+= gli usi già fatti di un'abilità **nella ricarica che sta scorrendo** (D96): la ricarica parte al primo uso fatto
+con tutti gli usi disponibili, gli altri restano disponibili mentre scorre, e quando finisce tornano tutti (il conto
+sparisce con lei). Quanti sono lo dice la funzione unica dei modificatori (`usi_per_ricarica`): 1 senza un
 modificatore che lo dichiari; `ab["usi_ricarica"]` = {mods} porta quelli che lo scontro non ricalcola da solo.
+Ricariche e usi sono del combattente, per chiave: restano nello stato anche se perde l'abilità (D97).
 
 Tiri: ogni passo aleatorio ha una chiave ("colpo:<bers>", "danno:<percorso>:<bers>", …). Il valore arriva da
 `tiri` (dado fisico del tavolo), altrimenti da `rng` (tiro del server). In anteprima si risolve due volte su copie
@@ -406,7 +408,7 @@ def chiave_uso(ab: dict) -> str:
 
 
 def usi_per_ricarica(s: dict | None, c: dict, ab: dict) -> int:
-    """**Quante volte il combattente usa quell'abilità prima che parta la ricarica** (D86), dalla funzione unica dei
+    """**Quante volte il combattente usa quell'abilità per ricarica** (D86), dalla funzione unica dei
     modificatori (`calcolo.usi_per_ricarica`): 1, finché un modificatore non lo cambia. Quelli che lo scontro non
     ricalcola (le passive) arrivano con l'abilità (`ab["usi_ricarica"]["mods"]`); quelli degli status addosso si
     leggono qui dallo stato, dal vivo."""
@@ -416,16 +418,30 @@ def usi_per_ricarica(s: dict | None, c: dict, ab: dict) -> int:
     return calcolo.usi_per_ricarica([*fissi, *vivi])["usi"]
 
 
+def in_ricarica(c: dict, ku: str) -> bool:
+    """La ricarica con quella chiave d'uso sta scorrendo per il combattente? A turni oppure lunga (D73)."""
+    return int(num((c.get("cooldown") or {}).get(ku))) > 0 or num((c.get("ricarica_lunga") or {}).get(ku)) > 0
+
+
+def usi_disponibili(s: dict | None, c: dict, ab: dict) -> int:
+    """**Quanti usi di quell'abilità restano adesso al combattente** (D96): tutti se la ricarica non scorre,
+    altrimenti quelli non ancora spesi da quando è partita."""
+    ku = chiave_uso(ab)
+    return calcolo.usi_disponibili((c.get("usi_ricarica") or {}).get(ku), usi_per_ricarica(s, c, ab), in_ricarica(c, ku))
+
+
 def usi_lunghi(c: dict) -> dict[str, int]:
-    """Gli usi già fatti delle abilità del combattente che hanno una **ricarica lunga** non ancora partita (D86):
-    {chiave: usi}. Chi salva lo scontro li riporta sul personaggio, come le ricariche lunghe (D73)."""
+    """Gli usi già fatti nelle **ricariche lunghe** che stanno scorrendo per il combattente (D96): {chiave: usi}. Chi
+    salva lo scontro li riporta sul personaggio con la ricarica (D73). Si leggono dalle ricariche, non dalle abilità:
+    valgono anche per un'abilità che il combattente ha perso nel frattempo (D97)."""
     fatti = c.get("usi_ricarica") or {}
-    out = {}
-    for ab in c.get("abilita") or []:
-        k = chiave_uso(ab)
-        if num(fatti.get(k)) > 0 and cd_lunga(mech_of(ab).cooldown):
-            out[k] = int(num(fatti[k]))
-    return out
+    return {k: int(num(fatti[k])) for k, v in (c.get("ricarica_lunga") or {}).items()
+            if num(v) > 0 and num(fatti.get(k)) > 0}
+
+
+def _ricarica_finita(c: dict, ku: str) -> None:
+    """La ricarica con quella chiave è finita: gli usi tornano tutti (D96), cioè il conto sparisce con lei."""
+    (c.get("usi_ricarica") or {}).pop(ku, None)
 
 
 def ability(c: dict, rif) -> dict | None:
@@ -1330,6 +1346,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             tgt["cooldown"][k] = max(0, int(tgt["cooldown"][k]) + d)
             if tgt["cooldown"][k] == 0:
                 del tgt["cooldown"][k]
+                _ricarica_finita(tgt, k)
         ctx.log(f"{abn}: cooldown di {tgt['nome']} {'+' if d > 0 else ''}{d}.", "azione")
     elif op == "turno_mod":
         order = s["ordine"]
@@ -1513,11 +1530,12 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
         elif m.timing == "reazione":
             return f"{ab['nome']} si usa solo come reazione."
     ku = chiave_uso(ab)  # D86: ricarica, usi e cariche sono dell'abilità, con qualunque istanza la si usi
-    cd = int((c.get("cooldown") or {}).get(ku, 0))
-    if cd > 0:
-        return f"{ab['nome']} è in ricarica ({cd} turni)."
-    lunga = num((c.get("ricarica_lunga") or {}).get(ku))
-    if lunga > 0:  # D73: tempo di gioco, non turni di questo scontro
+    # D96: la ricarica blocca solo quando gli usi disponibili sono finiti; gli altri si usano mentre scorre
+    if in_ricarica(c, ku) and usi_disponibili(s, c, ab) <= 0:
+        cd = int((c.get("cooldown") or {}).get(ku, 0))
+        if cd > 0:
+            return f"{ab['nome']} è in ricarica ({cd} turni)."
+        lunga = num((c.get("ricarica_lunga") or {}).get(ku))  # D73: tempo di gioco, non turni di questo scontro
         return f"{ab['nome']} è in ricarica: manca ancora {durata_circa(lunga)} di tempo di gioco."
     if m.usi and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n:
         return f"{ab['nome']}: usi esauriti ({m.usi.n} per {m.usi.per})."
@@ -1560,18 +1578,19 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
             ch = c.setdefault("cariche", {})
             ch[ku] = num(ch.get(ku, k.valore)) - 1
     if m.cooldown.valore:
-        # D86: la ricarica parte quando gli usi disponibili per ricarica sono finiti (1, senza un modificatore)
+        # D96: la ricarica parte al primo uso fatto con tutti gli usi disponibili (1, senza un modificatore: D86);
+        # gli altri usi non la toccano. Il conto vive con la ricarica: quando finisce, gli usi tornano tutti
         quanti = usi_per_ricarica(ctx.s, c, ab)
-        fatti, parte = calcolo.conta_uso((c.get("usi_ricarica") or {}).get(ku), quanti)
-        if not parte:
-            c.setdefault("usi_ricarica", {})[ku] = fatti
-            ctx.log(f"{ab['nome']}: uso {fatti} di {quanti} prima della ricarica.", "azione")
-        else:
-            (c.get("usi_ricarica") or {}).pop(ku, None)
+        fatti, parte = calcolo.conta_uso((c.get("usi_ricarica") or {}).get(ku), quanti, in_ricarica(c, ku))
+        c.setdefault("usi_ricarica", {})[ku] = fatti
+        if parte:
             if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
                 c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)
             else:
                 c.setdefault("cooldown", {})[ku] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
+        if quanti > 1:
+            ctx.log(f"{ab['nome']}: uso {fatti} di {quanti}" + (", la ricarica parte." if parte else " in questa ricarica."),
+                    "azione")
     if m.usi:
         c.setdefault("usi", {})[ku] = int(c["usi"].get(ku, 0)) + 1
     c.setdefault("contatori", {})[ku] = int(c["contatori"].get(ku, 0)) + 1
@@ -1936,9 +1955,12 @@ def end_turn_of(ctx: Ctx, c: dict):
         c["cooldown"][k] = int(c["cooldown"][k]) - 1
         if c["cooldown"][k] <= 0:
             del c["cooldown"][k]
+            _ricarica_finita(c, k)
     for k in list((c.get("ricarica_lunga") or {}).keys()):  # D73: un turno è tempo di gioco che passa
         # a zero la chiave resta: chi salva lo scontro toglie la ricarica dal personaggio e poi la chiave
         c["ricarica_lunga"][k] = max(0.0, num(c["ricarica_lunga"][k]) - TURNO_SECONDI)
+        if c["ricarica_lunga"][k] <= 0:
+            _ricarica_finita(c, k)
     for mt in list(c.get("mantenuti") or []):
         if mt.get("resta"):
             mt["resta"] = int(mt["resta"]) - 1
@@ -2096,12 +2118,17 @@ def public(state: dict, master: bool = False) -> dict:
     li nominano: senza indicarlo vale la forma per i giocatori."""
     s = copy.deepcopy(state)
     tipi = tipi_danno(s)
+    # D96: quanti usi ha per ricarica ogni abilità che ne ha una, e quanti ne restano adesso. Si contano qui, sullo
+    # stato intero (il catalogo degli status e anche quelli nascosti: agiscono), così il client non rifà il conto
+    usi = {cid: {kid(ab): {"usi_per_ricarica": usi_per_ricarica(state, c, ab), "usi_disponibili": usi_disponibili(state, c, ab)}
+                 for ab in c.get("abilita") or [] if mech_of(ab).cooldown.valore and mech_of(ab).tipo != "passiva"}
+           for cid, c in state["combattenti"].items()}
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)
     if s.get("in_attesa"):
         s["in_attesa"] = [finestra_pubblica(w) for w in s["in_attesa"]]
     s["registro"] = per_chi(s.get("registro") or [], master)
-    for c in s["combattenti"].values():
+    for cid, c in s["combattenti"].items():
         c.pop("calcolo", None)  # la base e i modificatori che la scheda ha già contato: servono solo a `stat`
         if not master:
             c["status"] = [st for st in c.get("status") or [] if not st.get("nascosto")]
@@ -2117,7 +2144,7 @@ def public(state: dict, master: bool = False) -> dict:
             # chi ha preparato l'abilità ha letto dal catalogo (`mostra`), mai con i riferimenti
             mostra = ab.get("mostra") or {}
             out.append({"id": kid(ab), "uso": chiave_uso(ab), "istanza_id": ab.get("istanza_id"),
-                        "abilita_id": ab.get("abilita_id"),
+                        "abilita_id": ab.get("abilita_id"), **usi[cid].get(kid(ab), {}),
                         "nome": ab["nome"], "grado": ab.get("grado"), "tipo": m.tipo, "timing": m.timing,
                         "azione": m.azione, "durata": m.durata.tipo, "etichette": mostra.get("etichette", m.etichette),
                         "costi": mostra.get("costi", [k.model_dump() for k in m.costi]), "cd": m.cooldown.model_dump(),

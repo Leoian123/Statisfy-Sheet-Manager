@@ -717,6 +717,19 @@ Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con 
   - il giocatore tiene il suo grado di prima e riceve il grado consegnato come nuova istanza.
 - Finché non rispondi resta rifiutato.
 
+### Parte D96–D98
+
+Dettagli in [D96_D98.md](D96_D98.md). Non blocca: il programma funziona con ciò che è scritto in «Adesso».
+
+#### 1. Se gli usi per ricarica aumentano mentre la ricarica scorre, l'uso in più c'è subito?
+
+- **Adesso:** sì. Dardo Arcano, 1 uso, ricarica di un giorno: lo lanci, poi ricevi uno status che porta gli usi a 2. Puoi lanciarlo di nuovo subito, e la ricarica continua da dov'era.
+- **Perché lo chiedo:** D96 parla di usi che ci sono già quando la ricarica parte. Non dice che cosa succede se arrivano dopo.
+- **Le alternative:**
+  - c'è subito (come adesso): contano gli usi di adesso meno quelli già fatti;
+  - vale dalla ricarica successiva: fino alla fine di questa restano gli usi che c'erano quando è partita.
+- **Cosa cambia al tavolo:** uno status o una passiva che dà un uso in più permette un lancio immediato di un'abilità in ricarica; oppure serve aspettare che la ricarica finisca.
+
 ### Parte D99–D100
 
 Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso». Le prime due sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non la toglie.
