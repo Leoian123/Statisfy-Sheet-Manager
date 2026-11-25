@@ -51,8 +51,9 @@ MODIFICATORI = (
     "danno_bonus", "furto_vita", "riflesso", "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra",
     "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura")
 # Flag di uno status che non sono modificatori: il motore li legge sulla definizione.
+# `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status. Nessuno status di partenza lo ha.
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
-                "bonus_morte")
+                "bonus_morte", "rimosso_dal_riposo")
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # Gli status che il motore applica da solo (scudo, salvavita, legame, danno riflesso, rivela, modifica di una
 # statistica) si trovano dal flag: è lo «status di base» di quel flag, cioè la prima definizione senza genitore che
@@ -120,7 +121,8 @@ SEED_STATUS = {
     "Forma": {"polarita": "buono", "mod": {}, "desc": "Trasformazione o postura."},
     # Passo 6c-2
     "Bagnato": {"polarita": "cattivo", "mod": {}, "desc": "Fradicio. Nessun effetto proprio: conta per le combinazioni."},
-    "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "stack_max": 1, "dispellabile": False,
+    # D57 (passo 6c-3, revisione 0012): il malus non ha un limite di stack, una seconda morte lo somma
+    "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "dispellabile": False,
                               "desc": "−10% a tutte le statistiche."},
     "Slancio di rinascita": {"polarita": "buono", "mod": {}, "stack_max": 1, "dispellabile": False,
                              "desc": "+50% EXP."},

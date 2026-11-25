@@ -309,3 +309,69 @@ SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezi
 18. **Il database reale è alla revisione 0010** (dal 24/11/2026, con la copia datata accanto). Al prossimo avvio del
     programma passa alla 0011, con un'altra copia. Provato su una copia: «Tutto a posto», sia dalla 0010 sia dal
     database com'era prima di ogni revisione.
+
+## Passo 6c-3 — D55, D56, D57: chi tocca gli status, riposo, morire di nuovo
+
+Riassunto in [PASSO6C3.md](PASSO6C3.md); scelte di costruzione 174–193 in DECISIONI; ciò che cambia al tavolo in
+SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 6c-3».
+
+1. **Il database reale è stato migrato mentre questo passo era in corso, e non dai comandi di questo passo.** Un
+   server del programma è stato avviato sul database reale (porta 8000, la configurazione «backend» di
+   `.claude/launch.json`, che non indica un database di prova) il 25/11/2026:
+   - alle 00:30 lo ha portato dalla 0010 alla 0011 (copia di prima: `statisfy-backup-2026-11-25-003052-pre-0011.db`);
+   - alle 00:42, riavviato, lo ha portato alla 0012 con **una bozza** di questa revisione (copia di prima:
+     `statisfy-backup-2026-11-25-004223-pre-0012.db`).
+   La bozza differisce dalla revisione finale in un punto solo: aveva riscritto il testo di «Debolezza post-mortem»
+   in «−10% a tutte le statistiche per ogni stack.». Il resto è uguale (contesto «Riposo» con quattro regole, tre
+   colonne nuove, malus senza limite di stack). Nessuno status addosso nel database reale.
+   **Deciso (25/11/2026)**: ripristinato. Il server è stato avviato dall'autore, che non aveva creato dati dopo le
+   00:42; `statisfy.db` è tornato alla copia di prima della 0012 (revisione 0011) e il database con la bozza è messo da
+   parte come `statisfy-2026-11-25-bozza-0012.db`. Al prossimo avvio si applica la 0012 finale. Finché la migrazione è
+   in corso, ogni revisione nuova scritta su disco migra il database reale al primo avvio del server.
+2. **Revisione `0012`.** Aggiunge tre colonne a `status_istanza` (l'origine), crea il contesto «Riposo» con una regola
+   di rigenerazione per risorsa, toglie il limite di uno stack al malus della morte. Nessun valore dei personaggi
+   cambia. Tornando indietro: vedi la scelta 193.
+3. **Tre campi in più su ogni status addosso rispetto allo schema** (scelte 174–177): `veicolo`, `origine_abilita`,
+   `usata_da_pg_id`. Sono già in SCHEMA §4.6: dimmi se li approvi. In particolare:
+   - il nome dell'abilità è un testo, contro la regola «riferimenti per id». È provvisorio: l'abilità diventa una voce
+     al passo 7, e lì questo campo va convertito e tolto. L'alternativa era non scrivere quale abilità fino al passo 7;
+   - «chi l'ha usata» è solo un PG. Un PNG o una creatura che usa un'abilità lascia il campo vuoto.
+4. **Ciò che un giocatore fa ancora agli status senza usare un'abilità** (scelta 179). Non sono le tre operazioni a
+   mano, ma li cambiano:
+   - il danno che si segna da solo consuma il suo Scudo;
+   - la «Fine turno» della sua plancia fa passare 6 secondi: uno status scade, un veleno scatta;
+   - segnare la propria morte toglie gli status e applica i due della morte.
+   Se una di queste deve essere solo del Master, dimmelo.
+5. **Il tiro lo può dire il giocatore**, come prima: i dadi sono sul tavolo. Per un'abilità con un'intensità «da 5 a
+   8» può quindi dichiarare 8. Non può uscire dall'intervallo scritto nella meccanica.
+6. **«Usa abilità» dalla scheda non controlla il turno né le azioni rimaste** (fuori da uno scontro non ci sono
+   turni). Costi, ricariche e status che impediscono di agire valgono. Non è nuovo.
+7. **I valori di partenza del riposo sono miei** (scelte 182–183): 8 ore proposte, un ottavo del massimo ogni ora per
+   ogni risorsa. Li ho scelti perché il riposo di 8 ore dia ciò che dava prima. Si cambiano nei dati: non c'è ancora
+   una schermata per le regole di rigenerazione.
+8. **Una risorsa creata dopo questa revisione non si rigenera nel riposo** finché non le dai una regola per quel
+   contesto. Prima il riposo riempiva qualsiasi risorsa posseduta.
+9. **Un riposo breve non è più un «tutto pieno».** Dieci minuti di riposo danno un quarantottesimo delle risorse. Chi
+   usava «Riposo del gruppo» dopo ogni scontro per azzerare tutto ora deve scegliere 8 ore, o usare «Al massimo» PG
+   per PG.
+10. **Riposo con un veleno perenne addosso.** Il veleno agisce a ogni turno del riposo: in 8 ore sono 4.800 scatti, e
+    il PG può arrivare a zero HP riposando (il messaggio lo dice: «HP a zero»). Oltre 20.000 scatti per PG, cioè
+    più di 33 ore con uno status a turno perenne, il riposo risponde di farlo in più volte e non cambia nulla per
+    nessuno (scelta 154).
+11. **Chi è morto e non è rinato riposa come gli altri**: gli HP si rigenerano. Era così anche prima.
+12. **Il malus della morte non ha un tetto** (scelta 189): dieci morti nell'ora sarebbero −100%. Oggi non cambia i
+    numeri; quando arrivano i modificatori (passo 8) conviene dargli un massimo di stack dall'editor.
+13. **Una sola durata per tutti gli stack del malus** (scelta 190): l'ora riparte dall'ultima morte. L'alternativa,
+    ogni morte con la sua ora, vuole un'istanza per morte invece degli stack: dimmi se la preferisci.
+14. **Cambi nelle risposte del programma**:
+    - `POST /api/forge/party/rest`: accetta `secondi` al posto di `clear_effects` (che ora è rifiutato, 422);
+      risponde anche `secondi`, `contesto` e `personaggi` (come «Il tempo passa», più `tolti`); 409 se non c'è un
+      contesto del riposo;
+    - `GET /api/tempo/contesti`: ogni contesto ha `riposo`; in più `riposo: {contesto_id, nome, secondi}`;
+    - ogni status addosso ha `veicolo`, `origine_abilita`, `usata_da_pg_id`, `usata_da`;
+    - nello stato di uno scontro uno status nato da un'abilità porta `abilita` (e, se letto dalle tabelle, `veicolo`
+      e `usata_da_pg`);
+    - `death.status[]` ha `stack`; `death.malus` dice «(×2)» quando gli stack sono più di uno;
+    - l'editor delle meccaniche non riceve più `stack_max: 1` per «Debolezza post-mortem».
+15. **La schermata del riposo** è una riga sola sulla plancia del Master: quanto, unità, «Riposa». Le regole del
+    riposo si leggono passando sopra al pulsante. Non sceglie i PG: riposa tutto il gruppo, come prima.

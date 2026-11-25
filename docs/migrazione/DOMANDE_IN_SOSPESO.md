@@ -1,7 +1,8 @@
 # Domande in sospeso
 
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
-> Il testo di quelle sezioni resta come storia delle domande. **Aperte: nessuna.** Le tre del passo 6c-2 hanno risposta in D55–D57.
+> Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
+> **Aperte: una**, in fondo, sezione «Passo 6c-3».
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -249,3 +250,18 @@ Nascono da D50 e D52. Per ognuna è scritto cosa fa il programma adesso.
   rinnovarla; un livello protetto li cancella.
 - Finché i modificatori non ci sono (passo 8) i due status non cambiano i numeri: la scelta conta da allora.
 - **Risposta: D57.** Si sommano: due morti in un'ora danno −20%.
+
+## Passo 6c-3 — Chi tocca gli status, riposo, morire di nuovo
+
+Nasce da D57. È scritto cosa fa il programma adesso.
+
+### 1. Il bonus EXP della morte si somma, come il malus?
+
+- **Adesso:** no. D57 dice «si sommano» parlando delle penalità: l'ho applicato al malus. Chi muore di nuovo con lo
+  «Slancio di rinascita» addosso lo tiene una volta sola: resta +50% e torna alla durata piena (30 minuti).
+- **Perché lo chiedo:** sommare il bonus vorrebbe dire +100% EXP dopo due morti nella mezz'ora. Morire più volte di
+  fila farebbe risalire più in fretta.
+- **Le alternative:** si somma (+50% per ogni morte); resta com'è; non si rinnova nemmeno (vale dalla prima morte e
+  basta).
+- Finché i modificatori non ci sono (passo 8) il bonus non cambia i numeri: la scelta conta da allora.
+- Finché non rispondi resta com'è.

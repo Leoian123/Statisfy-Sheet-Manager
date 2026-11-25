@@ -102,8 +102,9 @@ Fede e Fortuna si riconoscono dal flag `fede` / `fortuna` in `voce_flag`, mai da
 - Il divisore separato evita frazioni inesatte come `1/30`.
 - È un dato validato, mai una stringa da interpretare.
 
-**`contesto`** (PK `voce_id`): nessuna colonna oltre a `voce`. È una voce aperta: il Master ne crea di nuove (D15, D26). Seed: `combattimento`, `fuori`, `meditazione`.
+**`contesto`** (PK `voce_id`): nessuna colonna oltre a `voce`. È una voce aperta: il Master ne crea di nuove (D15, D26). Seed: `combattimento`, `fuori`, `meditazione` e, dal passo 6c-3, `riposo`.
 - Il motore a fine turno passa il contesto che ha il flag `turno_scontro`. Lo cerca per flag, mai per nome, così il Master può rinominarlo.
+- Il «Riposo del gruppo» fa passare il tempo nel contesto che ha il flag `riposo` (D56), cercato anche lui per flag. Il valore del flag è la durata proposta al Master, in secondi (seed: 28.800, cioè 8 ore).
 - Nessun altro contesto ha un trattamento speciale.
 
 **`risorsa_rigenerazione`**: `(id, risorsa_id FK, contesto_id FK contesto, formula_id FK, ogni_secondi INTEGER)`, `UNIQUE(risorsa_id, contesto_id)`. Senza una riga per il contesto in corso la risorsa non si rigenera; mai oltre il massimo.
@@ -120,6 +121,8 @@ Tutti i valori sono **seed provvisori** (D26): il Master li corregge dall'editor
 | MP (sistema) | 50 + INT×10 | 15% del massimo di MP ogni 6 s in `combattimento` |
 | SP (sistema) | 50 + STR×5 + DEX×5 | 25% del massimo di SP ogni 6 s in `combattimento` |
 | KI (catalogo) | 100 + KI×8 | VIT / 30 ogni 6 s in `combattimento`; VIT / 15 ogni 60 s in `fuori`; VIT / 5 ogni 60 s in `meditazione` |
+
+Nel contesto `riposo` (D56, passo 6c-3) ogni risorsa che esiste ha la stessa regola di partenza: **un ottavo del proprio massimo ogni 3.600 s**. In 8 ore torna piena. Sono seed provvisori, senza `chiave`: non compaiono fra i valori derivati della scheda. Una risorsa creata dopo non ha una regola per il riposo finché il Master non gliela dà.
 
 **Il tempo (D15).** Nessuna tabella: `avanza_tempo(personaggi, durata_secondi, contesto_id)` è l'unica operazione che fa passare il tempo. Ha un registro di reazioni; ora ne ha tre: rigenerazione, durata degli status e ricariche della plancia (D39). La durata del turno (6 s) è una costante in un solo punto.
 
@@ -173,6 +176,10 @@ Flag aggiunti al passo 6c-2, ereditati dai derivati come tutti gli altri:
 - `termina_con_scontro` (D51): lo status finisce quando lo scontro si chiude. Seed: Legame, Provocato.
 - `persiste_alla_morte` (D50): lo status resta addosso quando il portatore muore. Seed: i due status della morte.
 - `malus_morte`, `bonus_morte` (D50): lo status che la morte applica come penalità e come bonus. Il programma li trova da qui, non dal nome. Seed: «Debolezza post-mortem» e «Slancio di rinascita».
+
+Passo 6c-3:
+- flag `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status, dopo aver fatto passare il tempo. Si eredita come gli altri. Nessuno status di partenza lo ha;
+- «Debolezza post-mortem» non ha più `stack_max` (D57): una seconda morte la somma. «Slancio di rinascita» resta a 1.
 
 **`status_combinazione`** (D12): `(id, status_a_id FK status, status_b_id FK status, risultato_id FK status, creata_da FK users)`.
 - L'ordine non conta: si salva con `status_a_id < status_b_id` e `UNIQUE(status_a_id, status_b_id, risultato_id)`.
@@ -319,13 +326,18 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 | valore | REAL: l'intensità decisa da chi applica, come oggi |
 | statistica_id | FK statistica NULL: per gli status come "Modifica" |
 | tipo_danno_voce_id | FK voce NULL (D41): il tipo di danno di un danno a turno, di una resistenza o di una vulnerabilità, quando nasce da una voce. Lo stesso riferimento usato dal danno. |
-| origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). NULL = applicato direttamente dal Master. Non si richiede mai (D4; scelta tecnica 11). |
-| applicata_da | FK users NULL |
+| origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). Non si richiede mai (D4). Oggi lo riempie solo lo status che nasce da una soglia. **Vuoto non vuol dire più «applicato dal Master»** (scelta tecnica 175): lo dice `veicolo`. |
+| veicolo | TEXT NULL, CHECK (D55): come è arrivato. `mano` = dato dal Master a mano; `abilita` = da un'abilità usata; `sistema` = dal programma per una sua regola (morte, combinazione accettata, soglia). NULL = non registrato (righe nate prima del passo 6c-3). |
+| origine_abilita | TEXT NULL (D55): il nome dell'abilità usata. Provvisorio: quando le abilità saranno voci (passo 7) diventa `origine_voce_id` e questa colonna sparisce. Solo da mostrare, mai usato per cercare. |
+| usata_da_pg_id | FK characters NULL, ON DELETE SET NULL (D55): il PG che ha usato l'abilità. Vuoto per un PNG o una creatura. |
+| applicata_da | FK users NULL: l'utente che ha fatto la richiesta (il Master, o il giocatore che ha usato l'abilità). |
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
 | visibile_al_giocatore | BOOL, parte da vero (D53). Lo decide il Master quando applica. Uno status nascosto agisce, ma nessuna risposta lo dà a chi non è il Master. |
 | scatto_s | INTEGER, parte da 0 (D48): i secondi passati dall'ultimo scatto di un danno o di una cura a turno **perenne**. Uno status a tempo conta gli scatti dalla durata che gli resta e non lo usa. |
 
 Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello scontro conserva solo gli id delle istanze. La durata scala solo dentro `avanza_tempo`, in qualsiasi contesto (D15).
+
+**Chi le usa (D55).** A mano, senza un veicolo, solo il Master: lo verificano le rotte del server. Un giocatore cambia gli status solo usando le abilità del proprio PG, e ciò che viene applicato o tolto lo decide la `Mech` dell'abilità, non la richiesta. Il riposo del gruppo (D56) è costruito su `avanza_tempo` e `rimuovi`: nessun campo suo sulle istanze.
 
 È **l'unico elenco** di ciò che un portatore ha addosso (D52): la plancia di un PG non ha più «effetti» suoi. Uno scudo è un'istanza di uno status con il flag `scudo`; un danno o una cura a turno è un'istanza con `tick_danno` o `tick_cura`, e agisce quando passa il tempo, dentro e fuori dagli scontri (D48).
 
@@ -539,7 +551,8 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
 | Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
 | `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
-| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte` | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
+| `status_istanza.veicolo` | mano, abilita, sistema | Come uno status è arrivato (D55): lo scrive il programma, in tre punti diversi. |
+| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `riposo`, `rimosso_dal_riposo` | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
 | `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
 | `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
@@ -651,3 +664,16 @@ I numeri sono di Kelvin (HP massimi 2.890, VIT 186), misurati il 24/11/2026 su u
 48. **Il valore di una risorsa si legge per difetto.** (D54) Dopo una fine turno Kelvin ha 776,5 MP: prima si leggeva 777, adesso 776. Con 99,6 HP si legge 99, e un danno di 10 lascia scritto «HP 89». Chiude il punto 32: la barra non promette più di quello che c'è. Nei registri degli scontri molte righe «HP …» hanno un punto in meno di prima, a parità di valore.
 49. **«Bagnato» è uno status del catalogo.** (D42) La regola «Bagnato + Gelo → Congelato» ora si può scrivere, e il Congelato che ne nasce dura un turno (D45).
 50. **Prima di avviare uno scontro il Master vede gli status che i personaggi hanno già addosso**, con la durata che resta. (D52) Nulla si toglie da solo.
+
+### Chi tocca gli status, il riposo, morire di nuovo (D55–D57, passo 6c-3)
+I numeri sono di Kelvin (massimi: 2.890 HP, 910 MP, 3.360 SP), misurati il 25/11/2026 su una copia del database.
+
+51. **«Riposo del gruppo» chiede quanto dura, e fa passare quel tempo.** (D56) Proposto: 8 ore. Prima riportava tutto al massimo in un colpo. Adesso per ogni PG passa il tempo «riposando»: le risorse si rigenerano con le regole del riposo, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Corregge il punto 46.
+    - Con 8 ore il risultato è quello di prima: tutti al massimo (provato sugli 8 PG).
+    - Con un'ora no. Kelvin a 100 HP, 0 MP e 0 SP, con un Veleno 25 da tre turni: recupera 361 HP, 114 MP e 420 SP (un ottavo del massimo) e il Veleno gliene toglie 83. Il registro: «Riposo di 1 h: HP +361, MP +114, SP +420, Veleno −83 HP, status terminati: Veleno».
+52. **Il riposo non toglie gli status, a meno che lo dica lo status.** (D56) Un Marchio perenne resta. Uno Stordito di due ore, dopo un'ora di riposo, dura ancora un'ora. Un Veleno di tre turni fa i suoi tre scatti e finisce. Uno status creato con l'etichetta «tolto dal riposo» sparisce alla fine del riposo, anche se è perenne: oggi nessuno status del catalogo la ha.
+53. **Le ricariche non si azzerano più con il riposo: scalano con il tempo.** Con 8 ore tornano tutte pronte. Con un riposo di un minuto una ricarica lunga resta.
+54. **«Al massimo» sulla plancia del Master non è più un riposo.** È una correzione a mano: scrive i massimi di quel PG, il tempo non passa, non lascia una riga nel registro.
+55. **Morire due volte nell'ora dà due volte il malus.** (D57) «Debolezza post-mortem ×2», e l'ora riparte dall'ultima morte per tutti e due gli stack. Il messaggio dice «−10% a tutte le statistiche (×2) per 1 ora». Prima la seconda morte lo rinnovava soltanto (punto 45). Il bonus EXP resta uno solo (DOMANDE_IN_SOSPESO). Finché non ci sono i modificatori (passo 8) i numeri non cambiano da soli: il −20% si applica a mano.
+56. **Ogni status dice da dove viene.** (D55) Passando sopra a uno status sulla plancia si legge «Da «Tossina», usata da Kelvin», «Dato dal Master» oppure «Applicato dal programma». Prima non c'era scritto.
+57. **Per i giocatori i permessi non cambiano** (D55): già non potevano dare, togliere o modificare uno status a mano. Possono farlo solo usando le abilità del proprio PG, anche su altri, e solo come dice la meccanica. Ora lo verificano dei test sul server.

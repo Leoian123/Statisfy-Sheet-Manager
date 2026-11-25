@@ -21,7 +21,9 @@ import { quickAsks } from "../lib/asks";
 import { CloseEncounter } from "./Forgia";
 import { battleApi } from "../api/scontri";
 import { durataStatus } from "../api/status";
+import { tempoApi } from "../api/tempo";
 import { nRes } from "../lib/format";
+import { UNITA_RIPOSO, durataRiposo, righeRiposo, secondiRiposo } from "../lib/riposo";
 import { BattleBanner } from "../components/combat/BattleBanner";
 import "../styles/forge.css";
 import "../styles/plancia.css";
@@ -164,11 +166,29 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
   const [sortBy, setSortBy] = useState<"level" | "hp">("level");
   const [confirmRest, setConfirmRest] = useState(false);
   const [resting, setResting] = useState(false);
+  // Quanto dura il riposo lo indica il Master (D56); il valore proposto e le regole del riposo vengono dal catalogo
+  const [quanto, setQuanto] = useState("8");
+  const [unita, setUnita] = useState("h");
+  const [regole, setRegole] = useState("");
+  const secondi = secondiRiposo(quanto, unita);
+  function askRest() {
+    setConfirmRest(true);
+    tempoApi.contesti().then((r) => {
+      if (!r.riposo) return;
+      const d = durataRiposo(r.riposo.secondi);
+      setQuanto(d.quanto); setUnita(d.unita);
+      const c = r.contesti.find((x) => x.id === r.riposo?.contesto_id);
+      setRegole(c?.rigenerazioni.length
+        ? c.rigenerazioni.map((g) => `${g.risorsa}: ${g.formula} ${g.ogni_secondi === 3600 ? "all'ora" : g.ogni_secondi === 60 ? "al minuto" : `ogni ${g.ogni_secondi} s`}`).join("\n")
+        : "Nel contesto del riposo nessuna risorsa si rigenera.");
+    }).catch(() => { /* senza il valore proposto resta quello del modulo */ });
+  }
   async function rest() {
+    if (secondi == null) return;
     setResting(true);
     try {
-      const out = await forgeApi.partyRest();
-      toast("SISTEMA", [`Riposo: ${out.rested.map((x) => x.name).join(", ") || "nessuno"}.`, "Risorse al massimo, ricariche azzerate. Gli status addosso restano."], { gold: true });
+      const out = await forgeApi.partyRest(undefined, secondi);
+      toast("SISTEMA", righeRiposo(out.secondi, out.personaggi), { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }
   }
@@ -186,11 +206,17 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
       <div className="win-b">
         <div className="row pl-rest">
           {confirmRest ? <>
-            <span className="small">Tutto il gruppo con ogni risorsa al massimo e senza ricariche? Gli status addosso restano.</span>
-            <button type="button" className="btn primary" disabled={resting} onClick={rest}>{resting ? "Riposo…" : "Sì, riposo"}</button>
+            <label className="small" htmlFor="pl-rest-q" title={regole || undefined}>Quanto riposa il gruppo?</label>
+            <input className="input num pl-rest-q" id="pl-rest-q" type="number" min={1} inputMode="numeric" value={quanto} disabled={resting}
+              onChange={(e) => setQuanto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") rest(); else if (e.key === "Escape") setConfirmRest(false); }} autoFocus />
+            <select className="input pl-rest-u" aria-label="Unità di tempo" value={unita} disabled={resting} onChange={(e) => setUnita(e.target.value)}>
+              {UNITA_RIPOSO.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+            </select>
+            <button type="button" className="btn primary" disabled={resting || secondi == null} onClick={rest}
+              title={"Per tutti i PG passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>
-          </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={() => setConfirmRest(true)}
-            title="Fine scontro o riposo lungo: risorse al massimo, ricariche e turno azzerati per tutti i PG. Gli status addosso non si toccano: scadono quando fai passare il tempo">☾ Riposo del gruppo</button>}
+          </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={askRest}
+            title="Il gruppo riposa: per tutti i PG passa il tempo che indichi (proposto: 8 ore). Le risorse si rigenerano, gli status scalano e scadono, poi si tolgono quelli che il riposo rimuove. Gli altri status restano">☾ Riposo del gruppo</button>}
         </div>
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>
@@ -209,9 +235,10 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
   const hp = p.resources.hp ?? 0;
   const low = pct(hp, p.maxes.hp) < 30;
   async function restOne() {
+    // Una correzione a mano del Master, non un riposo (che fa passare il tempo, D56): scrive i massimi sulla scheda
     setBusy(true);
     try {
-      await forgeApi.partyRest([p.id], false);
+      await api.patchCharacter(p.id, { resources: p.maxes });
       toast("SISTEMA", [`${p.name}: risorse al massimo.`]);
       setOpen(false); onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
@@ -256,7 +283,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
             title="Invio = Danno · Maiusc+Invio = Cura · Esc chiude" autoFocus />
           <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("damage")}>Danno</button>
           <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("heal")}>Cura</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Tutte le risorse di ${p.name} al massimo; status e ricariche restano`}>Al massimo</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Correzione a mano: tutte le risorse di ${p.name} al massimo. Non è un riposo: il tempo non passa, status e ricariche restano`}>Al massimo</button>
           <button type="button" className="btn ghost icon" aria-label="Chiudi" onClick={() => setOpen(false)}>✕</button>
         </div>
       ) : (

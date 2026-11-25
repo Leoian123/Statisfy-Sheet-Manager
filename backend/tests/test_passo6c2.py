@@ -357,10 +357,11 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
     # sono status come gli altri: scadono con il tempo (finché non ci sono i modificatori non cambiano i numeri)
     assert passa(client, master, 1800)[0]["scaduti"] == ["Slancio di rinascita"]
     assert ("Debolezza post-mortem", 1, 1800, 300, 0) in addosso(client, master)
-    # una seconda morte non li cancella e non li raddoppia: tornano alla durata piena
+    # una seconda morte non li cancella: il malus si somma (D57, passo 6c-3) e torna alla durata piena; il bonus,
+    # che era scaduto, arriva di nuovo
     r = client.post("/api/characters/1/death", json={"hubris": True, "respawn": "here"}, headers=p1).json()
     assert [(s["nome"], s["stack"], s["durata_s"]) for s in r["status"]] == [
-        ("Maledizione", 1, None), ("Maledizione antica", 1, 7200), ("Debolezza post-mortem", 1, 3600), ("Slancio di rinascita", 1, 1800)]
+        ("Maledizione", 1, None), ("Maledizione antica", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
     assert r["death"]["persi"] == []
     # un livello protetto: gli status si perdono lo stesso, ma malus e bonus non arrivano
     body = {"name": "Nuovo1", "classe_id": "mago", "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": "qadesh"}
@@ -692,7 +693,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
     esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() == "0011" and verifica(engine) == []
+    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
     with SessionLocal() as db:
         controlla_0011(db)
     engine.dispose()
@@ -789,7 +790,7 @@ def test_revision_keeps_a_status_the_master_already_made_by_hand(client, master)
 
 def test_revision_on_an_empty_db(tmp_path):
     url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == "0011"
+    assert prepara(url)["a"] == ultima_revisione()
     eng = create_engine(url)
     with eng.connect() as c:
         st, v, vf = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce", "voce_flag"))

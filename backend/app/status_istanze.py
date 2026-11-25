@@ -18,8 +18,14 @@ PG, un PNG o l'esemplare di una creatura. Resta addosso anche fuori dagli scontr
   ogni turno trascorso, con lo stesso calcolo dello scontro (`engine.scatto_status`), nei momenti giusti rispetto
   alla rigenerazione: lo guida app/tempo.py;
 - `combina`: l'esito accettato di una richiesta `combinazione_status` fuori da uno scontro;
-- `assorbi` (il danno dato a mano dalla plancia consuma prima gli scudi, D52), `alla_morte` (D50) e la chiusura di
-  uno scontro (D51, `engine.fine_scontro` sulla copia dello scontro, poi `salva`).
+- `assorbi` (il danno dato a mano dalla plancia consuma prima gli scudi, D52), `alla_morte` (D50), `dopo_riposo`
+  (D56) e la chiusura di uno scontro (D51, `engine.fine_scontro` sulla copia dello scontro, poi `salva`).
+
+**Chi tocca gli status (D55)**: le tre operazioni usate a mano sono solo del Master, e lo verificano le rotte
+(routers/status.py). Un giocatore cambia gli status solo usando le abilità del suo PG: ciò che applica o toglie lo
+decide la meccanica dell'abilità, nel motore. Ogni istanza ricorda la sua **origine**: `veicolo` (`mano` = il Master,
+a mano; `abilita` = un'abilità usata; `sistema` = il programma, per una sua regola), per un'abilità il suo nome e il
+PG che l'ha usata, e sempre l'utente che ha fatto la richiesta (`applicata_da`).
 
 **Status nascosti (D53)**: `visibile_al_giocatore` lo decide il Master quando applica. Lo status agisce comunque;
 `di` non lo dà a chi non è il Master, e nello stato di uno scontro l'istanza porta `nascosto`, così il motore sa
@@ -39,7 +45,7 @@ from . import creature, rules
 from . import engine as E
 from . import status as ST
 from . import tipi_danno as TD
-from .models import Character, CreaturaIstanza, Npc, Status, StatusIstanza
+from .models import _VEICOLI_STATUS, Character, CreaturaIstanza, Npc, Status, StatusIstanza
 
 log = logging.getLogger("statisfy.status")
 
@@ -49,6 +55,7 @@ MODELLO = {v: k for k, v in COLONNA.items()}
 TIPI = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}  # come le rotte indicano il tipo di portatore
 MAX_SECONDI = 366 * 24 * 3600
 STACK_MAX = 99
+VEICOLI = _VEICOLI_STATUS  # come uno status arriva addosso a qualcuno (D55): mano, abilita, sistema
 _STESSO = object()  # «non cambiare questo campo»
 _SOLO = "x"  # id del portatore nello stato di lavoro usato fuori dagli scontri
 
@@ -112,20 +119,28 @@ def _valore(valore) -> float:
 def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None = None, stack: int = 1,
             valore: float = 0, etichetta: str | None = None, chiave: str | None = None, polarita: str | None = None,
             tipo_danno_voce_id: int | None = None, origine_voce_id: int | None = None,
-            applicata_da: int | None = None, visibile: bool = True) -> StatusIstanza:
+            applicata_da: int | None = None, visibile: bool = True, veicolo: str | None = None,
+            origine_abilita: str | None = None, usata_da_pg_id: int | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
-    L'origine è facoltativa (D4): vuota = l'ha applicato il Master. `visibile` falso = il giocatore non lo vede (D53).
+    `visibile` falso = il giocatore non lo vede (D53).
+    L'origine (D55): `veicolo` dice come è arrivato (`mano`, `abilita`, `sistema`; vuoto = non registrato);
+    `origine_abilita` e `usata_da_pg_id` sono il nome dell'abilità usata e il PG che l'ha usata; `applicata_da` è
+    l'utente che ha fatto la richiesta; `origine_voce_id` la voce del catalogo che l'ha causato, se ce n'è una.
     Non controlla le regole del gioco (stack che si sommano, soglia, combinazioni): quelle stanno in
-    `applica_con_regole` e nel motore, che finiscono qui."""
+    `applica_con_regole` e nel motore, che finiscono qui. Non controlla nemmeno chi chiama: lo fanno le rotte."""
     if not isinstance(status_id, int) or isinstance(status_id, bool) or db.get(Status, status_id) is None:
         raise IstanzaNonValida("Non è uno status del catalogo.")
     if polarita is not None and polarita not in ST.POLARITA:
         raise IstanzaNonValida(f"La polarità di uno status è una fra: {', '.join(ST.POLARITA)}.")
+    if veicolo is not None and veicolo not in VEICOLI:
+        raise IstanzaNonValida(f"L'origine di uno status è una fra: {', '.join(VEICOLI)}.")
     r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
                       tipo_danno_voce_id=tipo_danno_voce_id, visibile_al_giocatore=bool(visibile),
-                      origine_voce_id=origine_voce_id, applicata_da=applicata_da, applicata_at=_ora())
+                      origine_voce_id=origine_voce_id, applicata_da=applicata_da, applicata_at=_ora(),
+                      veicolo=veicolo, origine_abilita=(str(origine_abilita)[:120] or None) if origine_abilita else None,
+                      usata_da_pg_id=usata_da_pg_id)
     db.add(r)
     db.flush()
     return r
@@ -169,7 +184,9 @@ def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
 def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     """Gli status che il portatore ha addosso, come li mostra la scheda: [{id, status_id, nome, descrizione, polarita,
     durata_s (None = perenne), turni (la durata in turni di scontro, 0 = perenne), stack, valore, chiave,
-    tipo_danno, origine_voce_id, applicata_at, visibile, flags}], nell'ordine in cui sono arrivati. `chiave` è ciò
+    tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_abilita, usata_da_pg_id, usata_da}],
+    nell'ordine in cui sono arrivati. Gli ultimi quattro sono l'origine (D55): come è arrivato (`mano`, `abilita`,
+    `sistema`; vuoto = non registrato) e, per un'abilità, il suo nome e il PG che l'ha usata (id e nome). `chiave` è ciò
     che si mostra (la statistica di combattimento modificata, o il nome del tipo di danno); `tipo_danno` è il
     riferimento del tipo di danno (D41), vuoto se lo status non ne riguarda uno; `flags` sono i comportamenti dello
     status, propri ed ereditati (uno scudo si riconosce da lì, mai dal nome).
@@ -189,8 +206,15 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "tipo_danno": TD.da_colonne(r.chiave if r.chiave in TD.SISTEMA else None, r.tipo_danno_voce_id),
                     "origine_voce_id": r.origine_voce_id,
                     "applicata_at": r.applicata_at, "visibile": bool(r.visibile_al_giocatore),
-                    "flags": list(flags.get(r.status_id, ()))})
+                    "flags": list(flags.get(r.status_id, ())),
+                    "veicolo": r.veicolo, "origine_abilita": r.origine_abilita, "usata_da_pg_id": r.usata_da_pg_id,
+                    "usata_da": _nome_pg(db, r.usata_da_pg_id)})
     return out
+
+
+def _nome_pg(db: Session, pg_id: int | None) -> str | None:
+    pg = db.get(Character, pg_id) if pg_id is not None else None
+    return pg.name if pg is not None else None
 
 
 # ---------------------------------------------------------------- fra le righe e lo stato del motore
@@ -208,6 +232,12 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
     ST.imposta_durata(st, r.durata_s)
     if r.origine_voce_id is not None:
         st["origine"] = r.origine_voce_id
+    if r.veicolo:  # l'origine viaggia con l'istanza: se un «Annulla» la ricrea, resta quella (D55)
+        st["veicolo"] = r.veicolo
+    if r.origine_abilita:
+        st["abilita"] = r.origine_abilita
+    if r.usata_da_pg_id is not None:
+        st["usata_da_pg"] = r.usata_da_pg_id
     if not r.visibile_al_giocatore:
         st["nascosto"] = True
     if r.scatto_s:
@@ -263,10 +293,24 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
     cb["status"] = nuovo
 
 
-def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applicata_da: int | None = None) -> None:
+def _origine(st: dict, veicolo: str, fonti: dict | None) -> dict:
+    """L'origine di un'istanza nuova, da ciò che il motore ha scritto sullo status (D55). Se nasce dagli effetti di
+    un'abilità (`abilita`) il veicolo è l'abilità, con il suo nome e il PG che l'ha usata: `fonte` è il combattente
+    che l'ha causato, e `fonti` dice quali combattenti sono PG. Altrimenti vale il veicolo di chi salva: `mano` per
+    ciò che il Master applica a mano, `sistema` per ciò che il programma fa da solo. Un'istanza che il motore aveva
+    letto dalle tabelle porta già la sua origine e la conserva."""
+    if st.get("abilita"):
+        pg = st["usata_da_pg"] if "usata_da_pg" in st else (fonti or {}).get(st.get("fonte"))
+        return {"veicolo": "abilita", "origine_abilita": str(st["abilita"]), "usata_da_pg_id": pg}
+    return {"veicolo": st.get("veicolo") if st.get("veicolo") in VEICOLI else veicolo}
+
+
+def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applicata_da: int | None = None,
+                veicolo: str = "sistema", fonti: dict | None = None) -> None:
     """Riporta sulle tabelle gli status che il motore ha lasciato addosso al portatore, con le tre operazioni: applica
     quelli nuovi (e ne scrive l'id nell'istanza dello stato), modifica quelli cambiati, rimuove quelli che non ci sono
-    più. Un'istanza dello stato il cui id non è più di questo portatore (un «Annulla», un buff rubato) è nuova."""
+    più. Un'istanza dello stato il cui id non è più di questo portatore (un «Annulla», un buff rubato) è nuova.
+    `veicolo` e `fonti` servono a scrivere l'origine delle istanze nuove (`_origine`)."""
     righe = {r.id: r for r in _righe(db, p)}
     visti: set[int] = set()
     for st in lista:
@@ -277,7 +321,7 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
         r = righe.get(st.get("istanza"))
         if r is None or r.id in visti or r.status_id != st["status_id"]:
             r = applica(db, p, st["status_id"], **campi, origine_voce_id=st.get("origine"), applicata_da=applicata_da,
-                        visibile=not st.get("nascosto"))
+                        visibile=not st.get("nascosto"), **_origine(st, veicolo, fonti))
             st["istanza"] = r.id
         elif (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
             modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])
@@ -298,15 +342,19 @@ def carica(db: Session, state: dict) -> None:
 
 def salva(db: Session, state: dict, applicata_da: int | None = None) -> None:
     """Dopo un'azione di scontro: gli status di ogni combattente che è un portatore salvato, sulle tabelle. Chi non è
-    un portatore (un'evocazione) tiene i suoi nello stato."""
+    un portatore (un'evocazione) tiene i suoi nello stato. `applicata_da` = l'utente che ha agito. Uno status nuovo
+    che non viene da un'abilità (D55) lo ha messo il programma: veicolo `sistema`."""
     tab = state.get("catalogo_status") or {}
+    # quali combattenti sono PG: serve a scrivere chi ha usato l'abilità da cui nasce uno status (D55)
+    fonti = {cid: ST.portatore_di(cb).get("pg_id") for cid, cb in (state.get("combattenti") or {}).items()}
+    fonti = {cid: pg for cid, pg in fonti.items() if pg is not None}
     for cb in (state.get("combattenti") or {}).values():
         p = portatore(db, ST.portatore_di(cb))
         if p is None:
             for st in cb.get("status") or []:
                 st.pop("istanza", None)
             continue
-        sincronizza(db, p, cb.setdefault("status", []), tab, applicata_da)
+        sincronizza(db, p, cb.setdefault("status", []), tab, applicata_da, fonti=fonti)
 
 
 # ---------------------------------------------------------------- fuori dagli scontri
@@ -319,10 +367,10 @@ def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict]:
     return {"round": 1, "combattenti": {_SOLO: cb}, "catalogo_status": tab, "registro": [], "in_attesa": []}, cb
 
 
-def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int | None) -> dict:
+def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int | None, veicolo: str) -> dict:
     """`registro` = cosa è successo, per il Master; `registro_pubblico` = ciò che può leggere anche il giocatore
     (senza le righe che nominano uno status nascosto, D53)."""
-    sincronizza(db, p, state["combattenti"][_SOLO]["status"], tab, applicata_da)
+    sincronizza(db, p, state["combattenti"][_SOLO]["status"], tab, applicata_da, veicolo)
     richieste = ST.proponi_combinazioni(db, None, state)
     righe = state.get("registro") or []
     return {"registro": [r["t"] for r in E.per_chi(righe, True)],
@@ -332,9 +380,11 @@ def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int 
 
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
                        valore: float = 0, chiave: str = "", applicata_da: int | None = None,
-                       visibile: bool = True) -> dict:
+                       visibile: bool = True, veicolo: str = "mano") -> dict:
     """Il Master dà uno status a un portatore, in qualunque momento (D4). `rif` = id o nome dello status: va scelto dal
     catalogo, un nome che non c'è viene rifiutato. `durata_s` vuoto = perenne.
+    È l'operazione «a mano», che le rotte riservano al Master (D55): l'origine scritta è `mano`. Il programma la usa
+    anche per ciò che applica da solo con le stesse regole (i due status della morte): allora `veicolo` è `sistema`.
     Valgono le regole di uno scontro: se lo ha già gli stack si sommano e resta la durata più lunga, alla soglia si
     trasforma, chi è rivelato non diventa invisibile, e una combinazione riconosciuta apre una richiesta al Master
     (D12) senza bloccare nulla. `visibile` falso = il giocatore non lo vede (D53); se si somma a uno che ha già, resta
@@ -350,7 +400,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     state, cb = _stato_di(db, p, tab)
     E.add_status(E.Ctx(state, None, None), cb, cb, sid, stack, valore=rules.clean(_valore(valore)),
                  stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile)
-    return _esito(db, p, state, tab, applicata_da)
+    return _esito(db, p, state, tab, applicata_da, veicolo)
 
 
 def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risultato_id: int, *,
@@ -363,7 +413,7 @@ def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risu
         E.combina(state, _SOLO, presente_id, in_arrivo_id, risultato_id, durata_s=durata_s, valore=rules.clean(valore))
     except E.EngineError as ex:
         raise IstanzaNonValida(str(ex)) from None
-    return _esito(db, p, state, tab, applicata_da)
+    return _esito(db, p, state, tab, applicata_da, "sistema")  # una regola del gioco accettata dal Master (D12)
 
 
 def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
@@ -581,6 +631,23 @@ def alla_morte(db: Session, p: Portatore) -> list[dict]:
         persi.append({"nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "nascosto": not r.visibile_al_giocatore})
         rimuovi(db, r)
     return persi
+
+
+def dopo_riposo(db: Session, p: Portatore) -> list[dict]:
+    """D56: dopo un riposo il portatore perde gli status la cui definizione ha il flag `rimosso_dal_riposo` (proprio
+    o ereditato). Tutti gli altri restano: se dovevano finire, li ha già fatti scadere il tempo passato riposando.
+    Con `rimuovi`. Ritorna [{nome, nascosto}] di quelli tolti."""
+    righe = _righe(db, p)
+    if not righe:
+        return []
+    via = {d["id"] for d in ST.definizioni(db) if "rimosso_dal_riposo" in d["flags"]}
+    tolti = []
+    for r in righe:
+        if r.status_id not in via:
+            continue
+        tolti.append({"nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "nascosto": not r.visibile_al_giocatore})
+        rimuovi(db, r)
+    return tolti
 
 
 def di_base(db: Session, flag: str) -> dict | None:

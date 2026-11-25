@@ -149,7 +149,7 @@ export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggl
                     Status ricevuti:{" "}
                     {deathMsg.death.status!.map((s, i) => (
                       <span key={s.id}>{i ? " " : ""}<span className={`chip ${s.polarita === "buono" ? "good" : "bad"}`}
-                        title={s.descrizione}>{s.nome}</span> {s.descrizione.replace(/\.$/, "")}{s.durata_s != null ? ` per ${durataStatus(s.durata_s)}` : ""}.</span>
+                        title={s.descrizione}>{s.nome}{(s.stack ?? 1) > 1 ? ` ×${s.stack}` : ""}</span> {s.descrizione.replace(/\.$/, "")}{s.durata_s != null ? ` per ${durataStatus(s.durata_s)}` : ""}.</span>
                     ))}
                   </span>
                 ) : (

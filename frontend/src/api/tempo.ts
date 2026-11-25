@@ -8,6 +8,8 @@ export interface Contesto {
   id: number; nome: string;
   /** è il contesto che il motore usa a fine turno di scontro */
   turno_scontro: boolean;
+  /** è il contesto usato dal «Riposo del gruppo» (D56) */
+  riposo?: boolean;
   /** le regole di rigenerazione che valgono in questo contesto (solo da leggere) */
   rigenerazioni: { risorsa: string; ogni_secondi: number; formula: string }[];
 }
@@ -25,7 +27,8 @@ export interface TempoEsito {
 }
 
 export const tempoApi = {
-  contesti: () => request<{ contesti: Contesto[]; turno_secondi: number }>("GET", "/tempo/contesti"),
+  /** `riposo` = il contesto del «Riposo del gruppo» e la durata proposta, in secondi (vuoto se non ce n'è uno) */
+  contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null }>("GET", "/tempo/contesti"),
   avanza: (charIds: number[], secondi: number, contestoId: number) =>
     request<TempoEsito>("POST", "/tempo/avanza", { char_ids: charIds, secondi, contesto_id: contestoId }),
 };

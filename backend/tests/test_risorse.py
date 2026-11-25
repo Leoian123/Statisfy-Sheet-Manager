@@ -75,10 +75,12 @@ def test_revision_moves_json_resources_of_a_pre_alembic_db(client, master):
         assert list(ris) == ["HP", "MP", "SP", "KI"] and [r.di_sistema for r in ris.values()] == [True, True, True, False]
         assert [r.voce.nome for r in ris.values()] == ["Vita", "Mana", "Stamina", "KI"]
         assert all(r.voce.tipo == "risorsa" and r.voce.stato == "definita" for r in ris.values())
-        # contesti: tre voci aperte; quello del turno si riconosce dal flag, mai dal nome
+        # contesti: tre voci aperte più quello del riposo (0012); quello del turno e quello del riposo si
+        # riconoscono dal flag, mai dal nome
         ctx = risorse.contesti(db)
-        assert [(c["nome"], c["turno_scontro"]) for c in ctx] == [("Combattimento", True), ("Fuori combattimento", False),
-                                                                  ("Meditazione", False)]
+        assert [(c["nome"], c["turno_scontro"], c["riposo"]) for c in ctx] == [
+            ("Combattimento", True, False), ("Fuori combattimento", False, False), ("Meditazione", False, False),
+            ("Riposo", False, True)]
         assert catalogo.trova(db, "contesto", "fuori").id == ctx[1]["id"]  # l'alias dello schema
         assert risorse.contesto_turno(db) == ctx[0]["id"]
         assert catalogo.flag_di(db, [ris["KI"].voce_id]) == {ris["KI"].voce_id: ["segue_statistica"]}
@@ -92,7 +94,9 @@ def test_revision_moves_json_resources_of_a_pre_alembic_db(client, master):
             ("HP", "Fuori combattimento"): ("VIT / 10", 60, "regen"),
             ("MP", "Combattimento"): ("MP max×15 / 100", 6, None), ("SP", "Combattimento"): ("SP max×25 / 100", 6, None),
             ("KI", "Combattimento"): ("VIT / 30", 6, "kiCombat"), ("KI", "Fuori combattimento"): ("VIT / 15", 60, "kiFuori"),
-            ("KI", "Meditazione"): ("VIT / 5", 60, "kiMeditazione")}
+            ("KI", "Meditazione"): ("VIT / 5", 60, "kiMeditazione"),
+            # passo 6c-3 (D56): nel riposo ogni risorsa recupera un ottavo del massimo ogni ora
+            **{(k, "Riposo"): (f"{k} max / 8", 3600, None) for k in ("HP", "MP", "SP", "KI")}}
         # righe: HP, MP, SP per ogni PG; il KI solo a chi ha la statistica KI
         n_pg = db.scalar(select(func.count()).select_from(Character))
         assert db.scalar(select(func.count()).select_from(PgRisorsa)) == 3 * n_pg + 1
@@ -139,7 +143,7 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
     prepara(url)
     eng = create_engine(url)
     with eng.connect() as c:
-        assert conta(c, TABELLE) == [3, 10, 11, 4, 6, 0]
+        assert conta(c, TABELLE) == [4, 14, 15, 4, 10, 0]  # con il contesto del riposo e le sue quattro regole (0012)
         ris = Table("risorsa", MetaData(), autoload_with=c)
         assert c.execute(select(ris.c.codice, ris.c.di_sistema).order_by(ris.c.voce_id)).all() == [
             ("HP", True), ("MP", True), ("SP", True), ("KI", False)]
@@ -401,7 +405,7 @@ def test_master_advances_time_out_of_combat(client, master):
     kelvin, corax = cid(client, master, "Kelvin"), cid(client, master, "Corax")
     r = client.get("/api/tempo/contesti", headers=master).json()
     ctx = {c["nome"]: c for c in r["contesti"]}
-    assert r["turno_secondi"] == 6 and list(ctx) == ["Combattimento", "Fuori combattimento", "Meditazione"]
+    assert r["turno_secondi"] == 6 and list(ctx) == ["Combattimento", "Fuori combattimento", "Meditazione", "Riposo"]
     assert ctx["Combattimento"]["turno_scontro"] is True and ctx["Meditazione"]["turno_scontro"] is False
     assert ctx["Meditazione"]["rigenerazioni"] == [{"risorsa": "KI", "ogni_secondi": 60, "formula": "VIT / 5"}]
     for i in (kelvin, corax):

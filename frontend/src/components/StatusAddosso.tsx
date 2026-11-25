@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { api, errorText } from "../api/client";
 import { durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
+import { origineStatus } from "../lib/status";
 import type { Character } from "../api/types";
 import { n } from "../lib/format";
 import { InlineError } from "./Status";
@@ -40,6 +41,7 @@ function tip(s: Riga): string {
     s.visibile === false ? "Nascosto al giocatore: agisce, ma lui non lo vede" : "",
     s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
     s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
+    origineStatus(s),
   ].filter(Boolean).join("\n");
 }
 

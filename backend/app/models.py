@@ -23,6 +23,9 @@ _POLARITA_STATUS = ("buono", "cattivo")
 _TIPI_DANNO_SISTEMA = ("fisico", "magico", "puro")
 # Come si mostra una risorsa (D43): una barra oppure un contatore a tacche. Solo presentazione.
 _ASPETTI_RISORSA = ("barra", "tacche")
+# Come uno status è arrivato addosso a qualcuno (D55): dato dal Master a mano, da un'abilità usata, oppure dal
+# programma per una sua regola (morte, combinazione accettata, soglia, tempo).
+_VEICOLI_STATUS = ("mano", "abilita", "sistema")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -701,7 +704,13 @@ class StatusIstanza(Base):
     """Uno status addosso a un portatore (D4): collegato alla definizione (`status_id`) e a chi lo porta, con dati
     propri. Solo app/status_istanze.py la scrive, con tre operazioni: applica, rimuovi, modifica.
     `durata_s` = secondi rimanenti (D15), vuoto = perenne. `valore` = intensità decisa da chi applica.
-    `origine_voce_id` = la voce che l'ha causato, vuoto = applicato dal Master (scelta tecnica 11).
+    `origine_voce_id` = la voce che l'ha causato, quando è una voce del catalogo (oggi lo status da cui nasce per
+    soglia). Vuoto non vuol dire più «applicato dal Master»: come è arrivato lo dice `veicolo` (D55).
+    **Origine (D55, passo 6c-3)**: `veicolo` = `mano` (il Master, a mano), `abilita` (un'abilità usata) o `sistema`
+    (il programma: morte, combinazione, soglia, tempo); vuoto = non registrato, per le righe nate prima. Per
+    un'abilità: `origine_abilita` = il suo nome (un testo solo finché le abilità non sono voci del catalogo: al passo 7
+    diventa `origine_voce_id`) e `usata_da_pg_id` = il PG che l'ha usata. `applicata_da` = l'utente che ha fatto la
+    richiesta, sempre.
     Tre campi in più rispetto allo schema, serviti a non perdere ciò che lo scontro sa di un'istanza: `etichetta`
     (testo mostrato quando non è il nome della definizione: «Forma: Lupo»), `chiave` (a cosa si riferisce, quando è
     un vocabolario del motore: la statistica di combattimento di «Modifica», oppure uno dei tre tipi di danno di
@@ -716,6 +725,7 @@ class StatusIstanza(Base):
         CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata"),
         CheckConstraint("stack >= 1", name="stack"),
         CheckConstraint("polarita IS NULL OR " + _in("polarita", _POLARITA_STATUS), name="polarita"),
+        CheckConstraint("veicolo IS NULL OR " + _in("veicolo", _VEICOLI_STATUS), name="veicolo"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -739,6 +749,10 @@ class StatusIstanza(Base):
     # D48: secondi passati dall'ultimo scatto di un danno o di una cura a turno **perenne** (uno a tempo li conta
     # dalla durata che gli resta). Serve perché il risultato non dipenda da come il tempo viene diviso
     scatto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # D55: l'origine (vedi sopra)
+    veicolo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
+    origine_abilita: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
+    usata_da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True, default=None)
 
 
 @event.listens_for(Session, "before_flush")

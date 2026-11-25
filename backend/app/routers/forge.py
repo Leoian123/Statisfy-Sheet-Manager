@@ -11,13 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, status_istanze, tipi_danno
+from .. import dei, forge, mech, mech_templates, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc
 from ..png import archivio
 from ..serialize import maxes_of, npc_out, quests_out, resources_of, rules_input
-from .combat import _state, _store
+from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
 
@@ -57,9 +57,11 @@ class LiveIn(BaseModel):
 
 
 class RestIn(BaseModel):
+    """`secondi` = quanto dura il riposo, lo indica il Master (D56); senza, vale la durata proposta dal contesto del
+    riposo (un valore di partenza del catalogo: 8 ore)."""
     model_config = ConfigDict(extra="forbid")
     char_ids: list[int] | None = Field(None, max_length=200)
-    clear_effects: bool = True
+    secondi: int | None = Field(None, gt=0, le=rotte_tempo.MAX_SECONDI)
 
 
 class CloseIn(BaseModel):
@@ -319,10 +321,18 @@ def assign_entry(entry_id: int, data: AssignIn, db: Session = Depends(get_db)):
 
 @router.post("/party/rest")
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
-    """Riposo del gruppo: HP, MP, SP (e KI) al massimo per i PG scelti (tutti se `char_ids` manca).
-    Con `clear_effects` azzera anche le ricariche e riporta il turno a 1; l'esito della morte sparisce.
-    Gli status addosso non si toccano (D52: non c'è più un elenco di «effetti» della plancia; uno status scade quando
-    il Master fa passare il tempo, o lo toglie lui). Una riga nel registro del combattimento di ognuno."""
+    """Riposo del gruppo (D56): **fa passare il tempo** per i PG scelti (tutti se `char_ids` manca), nel contesto del
+    riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
+    1. `tempo.avanza_tempo` nel contesto con il flag `riposo`: le risorse si rigenerano con le regole di quel contesto
+       (dati del catalogo), le durate degli status scalano e a zero scadono, danni e cure a turno agiscono, le
+       ricariche della plancia scalano;
+    2. poi `status_istanze.dopo_riposo` toglie, con `rimuovi`, gli status la cui definizione ha il flag
+       `rimosso_dal_riposo`. Gli altri restano: un PG avvelenato resta avvelenato, se il Veleno non è scaduto.
+    Non riporta più le risorse al massimo per conto suo e non svuota le ricariche: ci pensa il tempo, con le regole
+    del contesto (i valori di partenza danno tutto al massimo in 8 ore). Il turno della plancia torna a 1 e l'esito
+    della morte sparisce, come prima. Una riga nel registro del combattimento di ognuno.
+    Ritorna {rested: [{id, name}], secondi, contesto: {id, nome}, personaggi: [come `POST /api/tempo/avanza`, più
+    `tolti`: i nomi degli status tolti dal riposo]}."""
     chars = _chars(db)
     if data.char_ids is not None:
         want = set(data.char_ids)
@@ -330,19 +340,28 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
         if missing:
             raise HTTPException(404, f"Personaggio {min(missing)} non trovato.")
         chars = [c for c in chars if c.id in want]
-    rested = []
-    for c in chars:
-        combat, r = _state(c)
-        mx = maxes_of(rules_input(c))
-        for k, v in mx.items():
-            r[k] = v
-        if data.clear_effects:
-            combat.update({"turn": 1, "cooldowns": []})
-        rules.add_log(combat, "Riposo: risorse al massimo" + (", ricariche azzerate." if data.clear_effects else "."))
-        _store(c, combat, r)
-        rested.append({"id": c.id, "name": c.name})
+    ctx = risorse.contesto_riposo(db)
+    if ctx is None:
+        raise HTTPException(409, "Nel catalogo non c'è un contesto per il riposo: usa «Il tempo passa» e scegli tu "
+                                 "il contesto.")
+    secondi = data.secondi or ctx["secondi"]
+    try:
+        esiti = tempo.avanza_tempo(db, chars, secondi, ctx["id"])
+    except tempo.TempoNonValido as e:
+        raise HTTPException(422, str(e)) from None
+    personaggi = []
+    for e in esiti:
+        c = e["portatore"]
+        tolti = status_istanze.dopo_riposo(db, c)
+        visti = [x["nome"] for x in tolti if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
+        voce = rotte_tempo.racconta(e, f"Riposo di {rotte_tempo.durata(secondi)}",
+                                    ["tolti dal riposo: " + ", ".join(visti)] if visti else None, sempre=True)
+        c.combat = {**(c.combat or {}), "turn": 1}
+        c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
+        personaggi.append({**voce, "tolti": [x["nome"] for x in tolti]})
     db.commit()
-    return {"rested": rested}
+    return {"rested": [{"id": p["id"], "name": p["name"]} for p in personaggi], "secondi": secondi,
+            "contesto": {"id": ctx["id"], "nome": ctx["nome"]}, "personaggi": personaggi}
 
 
 def _live(e: ForgeEntry) -> dict:

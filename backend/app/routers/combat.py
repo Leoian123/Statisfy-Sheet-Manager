@@ -180,7 +180,12 @@ def _status_della_morte(db: Session, c, user: User) -> list[dict]:
     """D50: il malus e il bonus della morte sono due status del catalogo, trovati dal flag (`malus_morte`,
     `bonus_morte`) e applicati per la durata che la loro definizione suggerisce. Agiranno sui numeri quando ci
     saranno i modificatori (passo 8). Ritorna ciò che è stato applicato: [{flag, id, nome, descrizione, polarita,
-    durata_s}]."""
+    durata_s, stack}].
+    **Morire di nuovo (D57)**: chi ha già addosso il malus lo riceve un'altra volta e gli stack si sommano (due morti
+    in un'ora = due stack, −20%); la durata torna quella piena per tutti gli stack, come per ogni status che si somma.
+    Lo decide la definizione (il malus non ha un limite di stack): qui non c'è nessuna regola in più. Il bonus ha un
+    solo stack e si rinnova soltanto. `stack` = quanti ne ha addosso dopo questa morte.
+    L'origine scritta sull'istanza è `sistema` (D55): li applica il programma, chiunque abbia segnato la morte."""
     out = []
     for flag in ("malus_morte", "bonus_morte"):
         d = SI.di_base(db, flag)
@@ -188,20 +193,26 @@ def _status_della_morte(db: Session, c, user: User) -> list[dict]:
             log.warning("Nel catalogo manca lo status con il flag «%s»: la morte non lo applica.", flag)
             continue
         try:
-            SI.applica_con_regole(db, c, d["id"], durata_s=d["durata_suggerita_s"], applicata_da=user.id)
+            esito = SI.applica_con_regole(db, c, d["id"], durata_s=d["durata_suggerita_s"], applicata_da=user.id,
+                                          veicolo="sistema")
         except SI.IstanzaNonValida as e:  # archiviato dal Master: non si applica più
             log.warning("La morte non applica «%s»: %s", d["nome"], e)
             continue
+        addosso = next((x for x in esito["status"] if x["status_id"] == d["id"]), None)
         out.append({"flag": flag, "id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"] or "",
-                    "polarita": d["polarita"], "durata_s": d["durata_suggerita_s"]})
+                    "polarita": d["polarita"], "durata_s": addosso["durata_s"] if addosso else d["durata_suggerita_s"],
+                    "stack": addosso["stack"] if addosso else 1})
     return out
 
 
 def _testo(st: dict | None) -> str:
-    """«−10% a tutte le statistiche per 1 ora»: la descrizione dello status e la sua durata, in una frase."""
+    """«−10% a tutte le statistiche per 1 ora»: la descrizione dello status e la sua durata, in una frase. Se ne ha
+    addosso più di uno stack lo dice (D57): «−10% a tutte le statistiche (×2) per 1 ora»."""
     if st is None:
         return ""
     testo = (st["descrizione"] or st["nome"]).strip().rstrip(".")
+    if st.get("stack", 1) > 1:
+        testo += f" (×{st['stack']})"
     return testo + (f" per {rules.durata_testo(st['durata_s'])}" if st["durata_s"] else "")
 
 
@@ -244,7 +255,8 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
         rules.add_log(combat, f"Status persi con la morte: {', '.join(visti)}.")
     if applicati:
         rules.add_log(combat, "Status ricevuti: " + ", ".join(
-            s["nome"] + (f" ({rules.durata_testo(s['durata_s'])})" if s["durata_s"] else "") for s in applicati) + ".")
+            s["nome"] + (f" ×{s['stack']}" if s["stack"] > 1 else "")
+            + (f" ({rules.durata_testo(s['durata_s'])})" if s["durata_s"] else "") for s in applicati) + ".")
     rules.add_log(combat, res_line)
     _store(c, combat, r, clear_death=False)
     c.death = outcome

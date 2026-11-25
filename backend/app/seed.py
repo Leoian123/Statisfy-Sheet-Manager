@@ -337,6 +337,7 @@ def seed(db: Session) -> None:
     sfere.assicura_seed(db)    # le sfere della magia con compatibilità e metamagie (passo 5)
     dei.assicura_seed(db)      # gli dei (passo 5)
     status.assicura_seed(db)   # gli status del motore di combattimento (passo 6a)
+    risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])

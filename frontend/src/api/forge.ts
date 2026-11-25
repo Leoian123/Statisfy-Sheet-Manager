@@ -3,6 +3,7 @@
 import { request } from "./client";
 import type { MechVocabulary } from "./mech";
 import type { CampaignQuest } from "./types";
+import type { TempoEsito } from "./tempo";
 
 export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles" | "items";
 export type ExpMode = "intera" | "divisa";
@@ -106,6 +107,11 @@ export interface BoardPc {
 }
 export interface LiveCreature { name: string; count: number; rarity: string; level: number; max: number; hp: number }
 export interface BoardEncounter extends ForgeEntry { live: { active?: boolean; turn?: number; hp?: number[] }; creatures: LiveCreature[] }
+/** Esito del «Riposo del gruppo» (D56): come «Il tempo passa», più gli status che il riposo ha tolto a ognuno. */
+export interface RestEsito {
+  rested: { id: number; name: string }[]; secondi: number; contesto: { id: number; nome: string };
+  personaggi: (TempoEsito["personaggi"][number] & { tolti: string[] })[];
+}
 export interface Board {
   campaign: { name: string; session: number; master_name: string; open_quests: CampaignQuest[] } | null;
   party: BoardPc[];
@@ -135,10 +141,11 @@ export const forgeApi = {
     request<{ entry: ForgeEntry; messages: string[] }>("POST", `/forge/entries/${enc(id)}/assign`, { char_id: charId, force }),
   live: (id: number, action: LiveAction, index?: number, amount?: number) =>
     request<{ entry: ForgeEntry; message: string }>("POST", `/forge/encounters/${enc(id)}/live`, { action, index, amount }),
-  /** Riposo: risorse al massimo (e con clearEffects ricariche e turno azzerati); senza charIds tutto il gruppo.
-   *  Gli status addosso non si toccano. */
-  partyRest: (charIds?: number[], clearEffects = true) =>
-    request<{ rested: { id: number; name: string }[] }>("POST", "/forge/party/rest", { ...(charIds ? { char_ids: charIds } : {}), clear_effects: clearEffects }),
+  /** Riposo (D56): per i PG scelti (senza charIds tutto il gruppo) passa il tempo nel contesto del riposo, per
+   *  `secondi` (senza, la durata proposta dal catalogo). Le risorse si rigenerano con le regole di quel contesto, gli
+   *  status scalano e scadono, e alla fine si tolgono quelli che il riposo rimuove. */
+  partyRest: (charIds?: number[], secondi?: number) =>
+    request<RestEsito>("POST", "/forge/party/rest", { ...(charIds ? { char_ids: charIds } : {}), ...(secondi ? { secondi } : {}) }),
   closeEncounter: (id: number, mode: ExpMode) =>
     request<{ entry: ForgeEntry; results: ExpRow[]; messages: string[] }>("POST", `/forge/encounters/${enc(id)}/close`, { mode }),
 };

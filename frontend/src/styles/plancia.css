@@ -130,6 +130,8 @@
 /* Riposo del gruppo (conferma in due passi) e richieste rapide */
 .pl-rest { gap: 8px; margin-bottom: 10px; align-items: center; }
 .pl-rest .small { flex: 1 1 220px; min-width: 0; }
+.pl-rest .pl-rest-q { flex: 0 1 8ch; min-width: 6ch; }
+.pl-rest .pl-rest-u { flex: 0 1 12ch; min-width: 0; }
 .pl-quickask { display: flex; flex-wrap: wrap; gap: 6px; }
 .pl-qa { cursor: pointer; font: inherit; font-size: var(--fs-xs, 12px); background: var(--panel-2); color: inherit; border: 1px solid var(--line); }
 .pl-qa:hover { border-color: var(--violet); }

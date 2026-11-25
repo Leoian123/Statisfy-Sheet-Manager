@@ -109,6 +109,7 @@ class Ctx:
         self.totals: dict[str, dict] = {}  # per anteprima: {bers: {danno, cura, scudo}}
         self.window: dict | None = None  # finestra di reazione in corso (reagisci)
         self.nascosto = False  # D53: ciò che si scrive ora nel registro riguarda uno status nascosto (solo Master)
+        self.abilita: str | None = None  # D55: l'abilità i cui effetti si stanno applicando (l'origine di uno status)
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
@@ -656,7 +657,9 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     caso la polarità la decide chi applica.
     La durata si dà in turni (le meccaniche) oppure in secondi con `durata_s` (fuori dagli scontri); 0 = finché non
     viene rimosso. `origine` = la voce del catalogo che l'ha causato, se c'è. `nascosto` = il giocatore non lo vede
-    (D53): lo decide il Master quando lo applica; uno status che si somma a uno già addosso resta com'era quello."""
+    (D53): lo decide il Master quando lo applica; uno status che si somma a uno già addosso resta com'era quello.
+    Uno status nuovo ricorda da dove viene (D55): `fonte` = chi l'ha causato e, se nasce dagli effetti di un'abilità,
+    `abilita` = il suo nome. Chi salva le istanze (app/status_istanze.py) ne ricava l'origine."""
     if not tgt.get("vivo", True):
         return None
     secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
@@ -700,6 +703,8 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
             st["origine"] = origine
         if nascosto:
             st["nascosto"] = True
+        if ctx.abilita:
+            st["abilita"] = ctx.abilita
         tgt["status"].append(st)
     ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
                    + (f" ({turni} turni)" if turni else "") + ".", None)
@@ -850,6 +855,20 @@ def is_hostile(s: dict, eff, src: dict, tgt: dict) -> bool:
 
 def run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, path: str, roll_hit: bool,
                 only_event: str | None = "al_lancio", ev_target: dict | None = None):
+    """Applica gli effetti di un'abilità (`ab`; None = un effetto senza abilità: trappola, bomba, campo). È il solo
+    punto da cui gli effetti di una meccanica arrivano ai bersagli: mentre lavora, `ctx.abilita` dice di quale
+    abilità sono (D55), così uno status che nasce qui ricorda la sua origine."""
+    prima = ctx.abilita
+    if ab is not None and ab.get("nome"):
+        ctx.abilita = str(ab["nome"])
+    try:
+        _run_effects(ctx, src, effs, chosen, ab, path, roll_hit, only_event, ev_target)
+    finally:
+        ctx.abilita = prima
+
+
+def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, path: str, roll_hit: bool,
+                 only_event: str | None, ev_target: dict | None):
     for i, eff in enumerate(effs):
         if only_event and eff.trigger.evento != only_event:
             continue
@@ -1015,6 +1034,9 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         if buff:
             tgt["status"].remove(buff)
             buff["fonte"] = src["id"]
+            buff.pop("abilita", None)  # per chi lo ruba l'origine è l'abilità con cui lo ha rubato (D55)
+            if ctx.abilita:
+                buff["abilita"] = ctx.abilita
             src.setdefault("status", []).append(buff)
             ctx.log_status([buff], f"{src['nome']} ruba {buff['nome']} a {tgt['nome']}.", None)
     elif op == "cd_mod":
@@ -1566,7 +1588,9 @@ def start_turn(ctx: Ctx, c: dict):
         else:
             e = Mech.model_validate({"effetti": [w["effetto"]]}).effetti[0].model_copy(update={"ritardo": 0})
             ctx.log(f"{w.get('abilita') or 'Bomba'} esplode!", "trigger")
+            ctx.abilita = w.get("abilita") or None  # l'effetto ritardato è ancora di quell'abilità (D55)
             run_effects(ctx, c, [e], w.get("bersagli") or [], None, f"bomba.{w['id']}", False, only_event=None)
+            ctx.abilita = None
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "inizio_turno" and m.tipo == "passiva"]
         if effs:

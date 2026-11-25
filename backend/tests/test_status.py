@@ -232,6 +232,8 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
     assert status.SEED_DURATE == r11.DURATE
     for nome, (polarita, descrizione, stack_max, dispellabile, flags) in r11.NUOVI.items():
         d = status.SEED_STATUS[nome]
+        if "malus_morte" in flags:  # D57 (revisione 0012): il malus della morte non ha più il limite di uno stack
+            stack_max = None
         assert (d["polarita"], d["desc"], d.get("stack_max"), d.get("dispellabile", True)) == (polarita, descrizione, stack_max, dispellabile)
         assert tuple(status.SEED_AGGIUNTE.get(nome, {}).get("flags", ())) == flags
     assert {k: tuple(status.SEED_AGGIUNTE[k]["flags"]) for k in r11.FLAG} == r11.FLAG
@@ -252,7 +254,7 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
     m = meta_status(client, master)
     nuovi = {k: m["status"].pop(k) for k in r11.NUOVI}  # i tre del passo 6c-2, in coda: senza modificatori
     assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
-                     "Debolezza post-mortem": {"polarita": "cattivo", "stack_max": 1, "mod": {}, "desc": "−10% a tutte le statistiche."},
+                     "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "desc": "−10% a tutte le statistiche."},
                      "Slancio di rinascita": {"polarita": "buono", "stack_max": 1, "mod": {}, "desc": "+50% EXP."}}
     assert m == {"status": come_prima(rev.STATUS), "modifiers": MODIFICATORI_DI_PRIMA}
     assert list(m["status"]) == list(rev.STATUS) and list(m["modifiers"]) == list(MODIFICATORI_DI_PRIMA)
@@ -447,7 +449,7 @@ def test_public_state_hides_the_catalog_and_instances_carry_the_id(client, maste
     assert st["combattenti"]["n1"]["status"] == [{
         "nome": "Veleno", "polarita": "cattivo", "stack": 1, "turni": 3, "valore": 5, "stat": "Veleno", "fonte": "p1",
         "mod": {"tick_danno": True}, "dispellabile": True, "negativo": False, "status_id": sid("Veleno"),
-        "durata_s": 18}]
+        "durata_s": 18, "abilita": "Tossina"}]  # D55: lo status ricorda l'abilità da cui nasce
 
 
 # ---------------------------------------------------------------- D4: niente status liberi

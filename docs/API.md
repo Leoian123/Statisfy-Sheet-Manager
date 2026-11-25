@@ -162,6 +162,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   di scontro (secondi / 6 per eccesso, 0 = perenne). `chiave` = a cosa si riferisce, come si mostra (la statistica
   modificata, o il nome del tipo di danno: «Ignis»); `tipo_danno` = lo stesso tipo di danno come riferimento del
   catalogo (D41: `fisico`, `magico`, `puro` oppure `voce:<id>`), `null` se lo status non riguarda un tipo di danno. Solo il Master li cambia (vedi «Status addosso ai portatori»).
+  Passo 6c-3 (D55): ogni status ha anche la sua origine, `veicolo` (`mano` | `abilita` | `sistema` | `null` = non
+  registrato), `origine_abilita`, `usata_da_pg_id` e `usata_da` (il nome di quel PG).
 - `POST /api/characters` — creazione guidata → `Character` (201)
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
@@ -252,9 +254,13 @@ difetto (99,6 → «99», D54); le risposte portano sempre il valore esatto.
   ereditato); poi, se il livello non è protetto, riceve i due status della morte, trovati dai flag `malus_morte` e
   `bonus_morte` (seed: «Debolezza post-mortem» 1 ora, «Slancio di rinascita» 30 minuti), per la durata suggerita dalla
   loro definizione. Valorizza `death`: `{lost, protected, malus, bonus, status: [{id, nome, descrizione, polarita,
-  durata_s}], persi: [nome]}`. `malus` e `bonus` sono il testo di sempre («−10% a tutte le statistiche per 1 ora»),
+  durata_s, stack}], persi: [nome]}`. `malus` e `bonus` sono il testo di sempre («−10% a tutte le statistiche per 1 ora»),
   ricavato dai due status; `status` li elenca; `persi` sono i nomi degli status persi (non quelli nascosti al giocatore).
   I due status non cambiano ancora i numeri: arrivano con i modificatori (passo 8).
+  **Morire di nuovo (D57):** chi ha già addosso il malus lo riceve un'altra volta: gli stack si sommano (fino al
+  massimo della definizione, che di partenza non c'è) e la durata torna piena per tutti. `stack` dice quanti ne ha
+  dopo questa morte, e `malus` lo scrive: «−10% a tutte le statistiche (×2) per 1 ora». Il bonus ha un solo stack: si
+  rinnova soltanto. L'origine dei due status è `sistema`, chiunque segni la morte.
 - **«Usa abilità» dalla scheda**, senza aprire uno scontro: `GET /api/characters/{id}/abilita` (abilità usabili e bersagli
   possibili), `POST …/abilita/anteprima` e `POST …/abilita` `{abilita, bersaglio?: {tipo: "nessuno"|"pg"|"creatura"|"voce", …},
   tiri?}` → `{character, eventi, passi, tiri}`. Il calcolo è quello del motore degli scontri, su uno stato temporaneo.
@@ -263,6 +269,11 @@ difetto (99,6 → «99», D54); le risposte portano sempre il valore esatto.
   stack si sommano, lo Scudo addosso al bersaglio assorbe, chi è stordito o silenziato riceve 422 («Kelvin non può agire
   (Stordito).»), e una combinazione riconosciuta apre la richiesta `combinazione_status`. `eventi` e il registro del PG
   non nominano gli status nascosti a chi non è il Master.
+  **Chi tocca gli status (D55):** è l'unico modo in cui un giocatore applica o toglie uno status, sul proprio PG o su
+  un altro. Può usare solo le abilità del proprio PG (404 per il PG di un altro e per un'abilità che il suo non ha).
+  Status, intensità, durata e status rimossi sono quelli della meccanica: la richiesta non ha campi per sceglierli (un
+  campo in più → 422), e un valore in `tiri` fuori dall'intervallo della meccanica vale il suo estremo. Lo status
+  nato così ha `veicolo: "abilita"`, il nome dell'abilità e il PG che l'ha usata.
 
 ## Il tempo fuori dagli scontri (`/api/tempo`, solo master)
 Il tempo si misura in secondi e passa in un solo modo (D15): a fine turno negli scontri e sulla scheda, oppure quando il
@@ -276,9 +287,11 @@ massimo. Rigenerazione e scatti si intrecciano nel tempo, quindi il risultato no
 A zero HP uno status non agisce. Anche le ricariche a
 turni della plancia (`combat.cooldowns`) scalano in qualsiasi contesto (D39): una ricarica può avere `secondi` (il tempo
 rimasto) accanto a `turns` (ciò che si mostra, per eccesso).
-- `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
-  turno_secondi: 6}`. I contesti sono voci aperte del catalogo (oggi Combattimento, Fuori combattimento, Meditazione);
-  `turno_scontro` segna quello usato a fine turno.
+- `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, riposo: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
+  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null}`. I contesti sono voci aperte del catalogo (oggi
+  Combattimento, Fuori combattimento, Meditazione, Riposo); `turno_scontro` segna quello usato a fine turno, `riposo`
+  quello usato dal «Riposo del gruppo» (D56). Il `riposo` in fondo dice quale è e la durata proposta al Master, in
+  secondi (seed: 28.800); `null` se nessun contesto è quello del riposo.
 - `POST /api/tempo/avanza` `{char_ids: int[] (1–200), secondi: int (1–31.622.400), contesto_id: int}` →
   `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti, pronte,
   scatti, a_terra}]}`.
@@ -358,10 +371,17 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   Profilo di drop generato al momento: tabella d100 (soglie del tipo di profilo, rarità a partire dalla creatura più rara), un tiro per creatura (max 6),
   monete (Corone = numero × grado² / 4 ±50%, più 0–19 Scellini) e materiali. Senza `seed` è casuale.
 - `POST /api/forge/drop-roll` `{profile: DropProfile, seed?: int}` → `{rolls: [{d100, what, rarity}], text}` («Tira il bottino»: `text` va nel bottino deciso dal Master).
-- `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), clear_effects?: bool = true}` → `{rested: [{id, name}]}`: **riposo**. Ogni risorsa posseduta
-  al massimo per i PG scelti (tutti se `char_ids` manca); con `clear_effects` azzera le ricariche e riporta il turno a 1 (gli
-  status addosso non si toccano). L'esito della morte
-  sparisce e ogni PG ha una riga «Riposo: …» nel registro del combattimento. 404 se un id non esiste.
+- `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), secondi?: int (1–31.622.400)}` → `{rested: [{id, name}],
+  secondi, contesto: {id, nome}, personaggi: [...]}`: **riposo (D56)**. Per i PG scelti (tutti se `char_ids` manca)
+  **passa il tempo** nel contesto del riposo, per `secondi` (senza, la durata proposta dal catalogo: 8 ore). È
+  `POST /api/tempo/avanza` in quel contesto: le risorse si rigenerano con le regole del riposo (seed: un ottavo del
+  massimo ogni ora), gli status scalano e a zero scadono, danni e cure a turno agiscono, le ricariche scalano. Poi si
+  tolgono gli status la cui definizione ha il flag `rimosso_dal_riposo` (proprio o ereditato); gli altri restano.
+  Il turno della plancia torna a 1 e l'esito della morte sparisce. `personaggi` ha la forma di `/api/tempo/avanza`,
+  più `tolti` (i nomi degli status tolti dal riposo). Ogni PG ha una riga nel registro del combattimento («Riposo di
+  8 h: HP +2.511, MP +796, status terminati: Stordito, tolti dal riposo: Fatica.»), che non nomina gli status
+  nascosti. Non riporta più le risorse al massimo per conto suo, e `clear_effects` non esiste più (422).
+  404 se un id non esiste; 409 se nessun contesto è quello del riposo; 422 come `/api/tempo/avanza`.
 - `GET /api/forge/encounters/{id}/exp?mode=intera|divisa` → `{mode, party: int, rows: ExpRow[]}`: anteprima della chiusura.
 - `POST /api/forge/encounters/{id}/close` `{mode: "intera"|"divisa"}` → `{entry, results: ExpRow[], messages}`; 409 se già chiuso.
   Assegna l'EXP a ogni PG che partecipa e applica i level up (come `POST /characters/{id}/level-up`: +1 a ogni statistica e 10 punti liberi
@@ -681,9 +701,18 @@ creare o modificare uno status: arrivano con gli editor del catalogo.
 `durata_suggerita_s` (D47) e `flags` (propri ed ereditati).
 
 **`Character.status`** (e `status` nelle risposte qui sotto): `[{id, status_id, nome, descrizione, polarita, durata_s,
-turni, stack, valore, chiave, tipo_danno, origine_voce_id, applicata_at, visibile, flags}]`. `visibile: false` = il
+turni, stack, valore, chiave, tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_abilita,
+usata_da_pg_id, usata_da}]`. `visibile: false` = il
 giocatore non lo vede (D53): **una scheda letta da chi non è il Master non contiene gli status nascosti**, in nessuna
 rotta; il Master li riceve tutti. `flags` = i comportamenti dello status (uno scudo si riconosce da `scudo`).
+**Origine (D55):** `veicolo` = come è arrivato: `mano` (dato dal Master con le rotte qui sotto), `abilita` (da
+un'abilità usata: `origine_abilita` ne è il nome, `usata_da_pg_id` e `usata_da` il PG che l'ha usata, vuoti per un
+PNG o una creatura), `sistema` (dal programma: morte, combinazione accettata), `null` = non registrato (nato prima
+del passo 6c-3). `origine_voce_id` vuoto non vuol dire «dal Master».
+
+**Solo il Master (D55).** Tutte le rotte di `/api/status` rispondono 403 «Operazione riservata al Master.» a un
+giocatore, per qualsiasi portatore, anche il proprio PG. Un giocatore agisce sugli status solo usando le abilità del
+suo PG («Usa abilità» dalla scheda e l'azione di scontro).
 
 Il Master dà, toglie e modifica uno status su qualsiasi portatore, in qualunque momento, dentro o fuori da uno scontro.
 `tipo` = `pg` | `npc` | `creatura` (l'id è quello del PG, del PNG o dell'esemplare di creatura). Sono le sole tre

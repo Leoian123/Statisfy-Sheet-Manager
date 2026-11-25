@@ -66,6 +66,9 @@ FLAGS = {
     "persiste_alla_morte": "Resta addosso anche dopo la morte (D50)",
     "malus_morte": "È la penalità che la morte applica (D50)",
     "bonus_morte": "È il bonus che la morte applica (D50)",
+    # Passo 6c-3: letti da app/risorse.py (`contesto_riposo`) e da app/status_istanze.py (`dopo_riposo`)
+    "riposo": "Contesto usato dal «Riposo del gruppo»; il valore è la durata proposta, in secondi (D56)",
+    "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",
 }
 
 NOME_MAX = 120

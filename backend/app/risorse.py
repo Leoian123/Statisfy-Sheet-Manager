@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session, object_session
 
 from . import catalogo, rules
 from .models import (_ASPETTI_RISORSA, Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa,
-                     Risorsa, RisorsaRigenerazione, Statistica)
+                     Risorsa, RisorsaRigenerazione, Statistica, VoceFlag)
 
 CODICE_RE = re.compile(r"[A-Z][A-Z0-9]{0,9}")
 COLORE_RE = re.compile(r"#[0-9a-fA-F]{3,8}|var\(--[a-z0-9-]{1,14}\)")
@@ -49,6 +49,12 @@ _CACHE = "risorse_definizioni"
 # Valori di partenza del catalogo (seed provvisori, D26), per i DB di sviluppo e di test ricreati da zero: gli stessi
 # che la revisione 0006 scrive nei DB esistenti. I codici qui sono dati di partenza, non riferimenti del programma.
 SEED_CONTESTI = [("Combattimento", "turno_scontro", None), ("Fuori combattimento", None, "fuori"), ("Meditazione", None, None)]
+# Il contesto del riposo (D56, passo 6c-3): gli stessi valori di partenza che la revisione 0012 scrive nei DB
+# esistenti. Nome, durata proposta e ritmo sono seed provvisori: in 8 ore di riposo ogni risorsa torna al massimo
+# (un ottavo del massimo ogni ora), come faceva il «Riposo del gruppo» di prima.
+SEED_RIPOSO = {"nome": "Riposo", "secondi": 8 * 3600, "molt": 1, "div": 8, "ogni": 3600,
+               "descrizione": "Un riposo lungo: è il contesto usato dal «Riposo del gruppo».",
+               "fonte": "Valore di partenza (D56)"}
 SEED_RISORSE = [
     {"codice": "HP", "nome": "Vita", "di_sistema": True, "colore": "var(--hp)", "max": (100, [("VIT", 15, 1)]),
      "regen": [(1, 60, (0, [("VIT", 1, 10)]), "regen", "Regen HP", "HP/min")]},
@@ -130,11 +136,11 @@ def chiavi_derivate(db: Session) -> dict[str, str]:
 # ---------------------------------------------------------------- contesti
 
 def contesti(db: Session) -> list[dict]:
-    """I contesti non archiviati: [{id, nome, turno_scontro}]."""
+    """I contesti non archiviati: [{id, nome, turno_scontro, riposo}]."""
     tutti = [c for c in db.scalars(select(Contesto).order_by(Contesto.voce_id)) if c.voce.stato != "archiviata"]
     flags = catalogo.flag_di(db, [c.voce_id for c in tutti])
-    return [{"id": c.voce_id, "nome": c.voce.nome, "turno_scontro": "turno_scontro" in flags.get(c.voce_id, ())}
-            for c in tutti]
+    return [{"id": c.voce_id, "nome": c.voce.nome, "turno_scontro": "turno_scontro" in flags.get(c.voce_id, ()),
+             "riposo": "riposo" in flags.get(c.voce_id, ())} for c in tutti]
 
 
 def contesto_turno(db: Session) -> int | None:
@@ -143,19 +149,39 @@ def contesto_turno(db: Session) -> int | None:
     return next((c["id"] for c in contesti(db) if c["turno_scontro"]), None)
 
 
-def crea_contesto(db: Session, nome: str, *, turno_scontro: bool = False, creata_da: int | None = None) -> Contesto:
+def contesto_riposo(db: Session) -> dict | None:
+    """Il contesto del «Riposo del gruppo» (D56): quello con il flag `riposo` (mai per nome), come
+    {id, nome, secondi}. `secondi` è la durata proposta al Master, il valore del flag. None se nessun contesto ha il
+    flag (il Master lo ha archiviato): allora il riposo non si può fare finché non ne indica uno."""
+    c = next((c for c in contesti(db) if c["riposo"]), None)
+    if c is None:
+        return None
+    valore = db.get(VoceFlag, (c["id"], "riposo")).valore
+    secondi = valore.get("secondi") if isinstance(valore, dict) else None
+    if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
+        secondi = SEED_RIPOSO["secondi"]
+    return {"id": c["id"], "nome": c["nome"], "secondi": secondi}
+
+
+def crea_contesto(db: Session, nome: str, *, turno_scontro: bool = False, riposo_secondi: int | None = None,
+                  descrizione: str | None = None, creata_da: int | None = None) -> Contesto:
+    """Nuovo contesto. `turno_scontro` e `riposo_secondi` (la durata proposta per il riposo, D56) ne fanno il contesto
+    del turno o quello del riposo: ce n'è uno solo per ciascuno, quindi il flag passa da quello di prima a questo."""
     try:
-        voce = catalogo.crea(db, "contesto", nome, creata_da=creata_da, stato="definita")
+        voce = catalogo.crea(db, "contesto", nome, descrizione=descrizione, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise RisorsaNonValida(str(e)) from None
     c = Contesto(voce_id=voce.id, voce=voce)
     db.add(c)
     db.flush()
-    if turno_scontro:
-        for altro in contesti(db):  # uno solo è il contesto del turno
-            if altro["turno_scontro"]:
-                catalogo.togli_flag(db, db.get(Contesto, altro["id"]).voce, "turno_scontro")
-        catalogo.imposta_flag(db, voce, "turno_scontro")
+    for flag, valore in (("turno_scontro", None if turno_scontro else False),
+                         ("riposo", {"secondi": int(riposo_secondi)} if riposo_secondi else False)):
+        if valore is False:
+            continue
+        for altro in contesti(db):  # uno solo è il contesto del turno, e uno solo quello del riposo
+            if altro[flag]:
+                catalogo.togli_flag(db, db.get(Contesto, altro["id"]).voce, flag)
+        catalogo.imposta_flag(db, voce, flag, valore)
     return c
 
 
@@ -351,6 +377,20 @@ def assicura_seed(db: Session) -> None:
                 imposta_rigenerazione(db, r, ctx[i], base=b, termini=termini(lista_r, r.voce_id),
                                       ogni_secondi=ogni or rules.TURNO_SECONDI, chiave=chiave, etichetta=etichetta,
                                       unita=unita)
+
+
+def assicura_riposo(db: Session) -> None:
+    """Il contesto del riposo con le sue regole di partenza (D56), creato se nessun contesto ha il flag `riposo` (DB
+    di sviluppo o di test appena svuotato): ciò che la revisione 0012 scrive nei DB esistenti. Viene per ultimo, dopo
+    tutto il resto del catalogo, come nei DB migrati. Ogni risorsa che esiste riceve la regola."""
+    if contesto_riposo(db) is not None:
+        return
+    s = SEED_RIPOSO
+    c = crea_contesto(db, s["nome"], riposo_secondi=s["secondi"], descrizione=s["descrizione"])
+    for r in db.scalars(select(Risorsa).order_by(Risorsa.voce_id)):
+        imposta_rigenerazione(db, r, c.voce_id, termini=[{"risorsa_max_id": r.voce_id, "moltiplicatore": s["molt"],
+                                                         "divisore": s["div"]}],
+                              ogni_secondi=s["ogni"], fonte=s["fonte"])
 
 
 # ---------------------------------------------------------------- portatori

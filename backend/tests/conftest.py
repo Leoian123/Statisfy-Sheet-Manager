@@ -47,11 +47,12 @@ def pre_alembic(url: str) -> None:
 # Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.
 _ID_STAT = {"STR": 1, "DEX": 2, "VIT": 3, "INT": 4}
 CONTESTI_FINTI = {"combattimento": 201, "fuori": 202, "meditazione": 203}
+RIPOSO_FINTO = 204  # il contesto del riposo (D56, passo 6c-3): nasce per ultimo, dopo gli altri
 
 
 def definizioni_seed() -> list[dict]:
     """Le risorse di partenza del catalogo (app.risorse.SEED_RISORSE) nella forma che `rules` legge, senza database."""
-    from app.risorse import SEED_RISORSE
+    from app.risorse import SEED_RIPOSO, SEED_RISORSE
     ris = {s["codice"]: 101 + i for i, s in enumerate(SEED_RISORSE)}
     ctx = list(CONTESTI_FINTI.values())
 
@@ -69,6 +70,11 @@ def definizioni_seed() -> list[dict]:
                     "regen": [{"id": 1000 + ris[s["codice"]] * 10 + i, "contesto_id": ctx[i], "ogni": ogni or 6,
                                "chiave": chiave, "etichetta": etichetta, "unita": unita, "formula": formula(*f)}
                               for i, ogni, f, chiave, etichetta, unita in s["regen"]]})
+    for d in out:  # la regola del riposo, uguale per ogni risorsa: una parte del massimo ogni ora
+        d["regen"].append({"id": 2000 + d["id"], "contesto_id": RIPOSO_FINTO, "ogni": SEED_RIPOSO["ogni"], "chiave": None,
+                           "etichetta": None, "unita": "",
+                           "formula": formula(0, [(f"{d['codice']} max", SEED_RIPOSO["molt"], SEED_RIPOSO["div"])],
+                                              SEED_RIPOSO["fonte"])})
     return out
 
 

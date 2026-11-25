@@ -3,6 +3,8 @@
 Passa da `tempo.avanza_tempo`, l'unica operazione che fa passare il tempo: le risorse si rigenerano secondo le regole
 del contesto scelto (sul tempo trascorso, con i decimali: D38), le durate degli status e le ricariche della plancia
 scalano in qualsiasi contesto (D39). Negli scontri il tempo passa a fine turno.
+Il «Riposo del gruppo» (routers/forge.py, D56) è la stessa cosa nel contesto del riposo: usa `racconta` di qui per
+scrivere la riga nel registro di ogni PG e comporre la risposta.
 """
 from __future__ import annotations
 
@@ -42,14 +44,43 @@ def durata(secondi: int) -> str:
 @router.get("/contesti")
 def contesti(db: Session = Depends(get_db)):
     """I contesti fra cui scegliere e la durata di un turno di scontro. Per ogni contesto, le regole di rigenerazione
-    che vi valgono: [{risorsa, formula, ogni_secondi}] (solo da leggere)."""
+    che vi valgono: [{risorsa, formula, ogni_secondi}] (solo da leggere).
+    `riposo` = il contesto del «Riposo del gruppo» con la durata proposta (D56): {contesto_id, nome, secondi}, oppure
+    vuoto se nessun contesto è quello del riposo."""
     out = []
     for c in risorse.contesti(db):
         regole = [{"risorsa": d["codice"], "ogni_secondi": g["ogni"],
                    "formula": rules.formula_text_of(g["formula"]) or "0"}
                   for d in risorse.definizioni(db) for g in d["regen"] if g["contesto_id"] == c["id"]]
         out.append({**c, "rigenerazioni": regole})
-    return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI}
+    r = risorse.contesto_riposo(db)
+    return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI,
+            "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None}
+
+
+def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: bool = False) -> dict:
+    """Ciò che il tempo ha fatto a un PG (`e` = il suo esito di `tempo.avanza_tempo`): scrive una riga nel registro
+    del combattimento, che legge anche il giocatore e quindi non nomina gli status nascosti (D53), e ritorna la voce
+    della risposta per il Master, che nomina tutto. La riga si scrive se una risorsa è cambiata, se uno status ha
+    agito o è terminato, se un'abilità è tornata pronta, se c'è una `coda` (altre cose da dire) oppure `sempre`."""
+    c = e["portatore"]
+    regen = {k: g for k, g in e["rigenerazione"].items() if g["gain"]}
+    scaduti = [x["nome"] for x in e["durata_status"]["scaduti"]]
+    pronte = list(e["ricariche"]["pronte"])
+    parti = [f"{g['label']} {rules.fmt_delta(g['gain'])}" for g in regen.values()] + SI.racconto(e["durata_status"])
+    if pronte:
+        parti.append("di nuovo pronte: " + ", ".join(pronte))
+    parti += list(coda or [])
+    if parti or sempre:
+        combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
+        rules.add_log(combat, intestazione + (": " + ", ".join(parti) if parti else "") + ".")
+        c.combat = combat
+    ri = rules_input(c)
+    return {"id": c.id, "name": c.name, "recuperato": {k: g["gain"] for k, g in regen.items()},
+            "resources": resources_of(ri), "maxes": maxes_of(ri), "scaduti": scaduti, "pronte": pronte,
+            "scatti": [{k: t[k] for k in ("nome", "scatti", "hp", "nascosto")}
+                       for t in e["durata_status"]["scatti"] if t["hp"]],
+            "a_terra": bool(e["durata_status"]["a_terra"])}
 
 
 @router.post("/avanza")
@@ -74,25 +105,6 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
         esiti = tempo.avanza_tempo(db, [chars[i] for i in ids], data.secondi, data.contesto_id)
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
-    out = []
-    for e in esiti:
-        c = e["portatore"]
-        regen = {k: g for k, g in e["rigenerazione"].items() if g["gain"]}
-        scaduti = [x["nome"] for x in e["durata_status"]["scaduti"]]
-        pronte = list(e["ricariche"]["pronte"])
-        status = SI.racconto(e["durata_status"])
-        if regen or status or pronte:
-            combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
-            parti = [f"{g['label']} {rules.fmt_delta(g['gain'])}" for g in regen.values()] + status
-            if pronte:
-                parti.append("di nuovo pronte: " + ", ".join(pronte))
-            rules.add_log(combat, f"Passano {durata(data.secondi)} ({nome}): " + ", ".join(parti) + ".")
-            c.combat = combat
-        ri = rules_input(c)
-        out.append({"id": c.id, "name": c.name, "recuperato": {k: g["gain"] for k, g in regen.items()},
-                    "resources": resources_of(ri), "maxes": maxes_of(ri), "scaduti": scaduti, "pronte": pronte,
-                    "scatti": [{k: t[k] for k in ("nome", "scatti", "hp", "nascosto")}
-                               for t in e["durata_status"]["scatti"] if t["hp"]],
-                    "a_terra": bool(e["durata_status"]["a_terra"])})
+    out = [racconta(e, f"Passano {durata(data.secondi)} ({nome})") for e in esiti]
     db.commit()
     return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out}

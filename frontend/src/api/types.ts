@@ -149,8 +149,9 @@ export interface Death {
   malus: string;
   bonus: string;
   protected: boolean;
-  /** i due status ricevuti morendo (nessuno se il livello è protetto) */
-  status?: { id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo"; durata_s: number | null }[];
+  /** i due status ricevuti morendo (nessuno se il livello è protetto); `stack` = quanti ne ha addosso dopo questa
+   *  morte: il malus si somma a ogni morte (D57) */
+  status?: { id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo"; durata_s: number | null; stack?: number }[];
   /** i nomi degli status persi con la morte */
   persi?: string[];
 }
@@ -388,6 +389,10 @@ export interface StatusAddosso {
   /** il tipo di danno a cui si riferisce, come riferimento del catalogo (un tipo di sistema o `voce:<id>`) */
   tipo_danno?: string | null;
   origine_voce_id: number | null; applicata_at: string;
+  /** l'origine (D55): come è arrivato (`mano` = dato dal Master, `abilita` = da un'abilità usata, `sistema` = dal
+   *  programma: morte, combinazione, soglia; vuoto = non registrato) e, per un'abilità, il suo nome e il PG che l'ha usata */
+  veicolo?: "mano" | "abilita" | "sistema" | null;
+  origine_abilita?: string | null; usata_da_pg_id?: number | null; usata_da?: string | null;
   /** falso = il giocatore non lo vede (lo riceve solo il Master) */
   visibile?: boolean;
   /** i comportamenti dello status (es. `scudo`): uno scudo si riconosce da qui, mai dal nome */
