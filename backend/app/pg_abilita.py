@@ -129,6 +129,17 @@ def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
     return next(iter(istanze_di(db, p, abilita_id)), None)
 
 
+def ha_flag(db: Session, p: Portatore, flag: str) -> bool:
+    """Il portatore **possiede un'abilità che porta quel flag** (D83)? È la sola domanda che il programma fa su un
+    flag di comportamento di un'abilità: conta ogni istanza che ha adesso, sua o concessa, da qualunque fonte. Non
+    chiede mai da dove viene: se l'abilità era vincolata a una fonte che non ha più, l'istanza non c'è più
+    (`concessioni.allinea`), e la risposta cambia da sé."""
+    if p.id is None:
+        return False
+    flags = catalogo.flag_di(db, {r.abilita_id for r in _righe(db, p)})
+    return any(flag in f for f in flags.values())
+
+
 def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
     vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per

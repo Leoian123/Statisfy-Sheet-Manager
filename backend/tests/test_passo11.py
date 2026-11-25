@@ -1,8 +1,8 @@
 """Passo 11 (D6, D18, D59; SCHEMA §3.7, §4.5b, §4.8): classi (albero e rarità), `pg_classe`, razze, `razza_id` di
 personaggi e PNG, la richiesta `voce_catalogo`.
 
-- una classe e una razza sono voci del catalogo, indicate per id; ciò che danno (concessioni vincolate o no, flag; D80, D82)
-  valgono per chi le possiede, e una specializzazione eredita quelli della madre;
+- una classe e una razza sono voci del catalogo, indicate per id; ciò che danno sono solo concessioni, vincolate o
+  no (D80, D82), e una specializzazione eredita le vincolate della madre. Nessun flag (D83: tests/test_d83.py);
 - il personaggio ha un elenco di classi acquisite: l'attuale è l'ultima; la razza è una sola;
 - il Master sceglie dal catalogo o crea al volo scrivendo un nome; il giocatore propone, e solo l'esito applica;
 - classe e razza scritte prima sulle schede restano, da leggere: nessuna regola le legge e non si modificano.
@@ -74,10 +74,12 @@ def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
     per_nome = {k["nome"]: k for k in cat["classi"]}
     for s in classi.SEED:  # le quattro classi che il programma offriva alla creazione (D6: dati iniziali)
         k = per_nome[s["nome"]]
-        assert (k["flags"], k["equip_iniziale"], k["descrizione"], k["rarita"], k["parent_id"]) == \
-            (sorted(s["flags"]), s["equip_iniziale"], s["descrizione"], None, None)
-    assert [k["nome"] for k in cat["classi"] if "incantatore" in k["flags"]] == ["Mago"]
-    assert {f["v"] for f in cat["flag"]} == {"scelta_creazione", "incantatore"} and len(cat["rarita"]) == 8
+        assert (k["scelta_creazione"], k["equip_iniziale"], k["descrizione"], k["rarita"], k["parent_id"]) == \
+            (s["scelta_creazione"], s["equip_iniziale"], s["descrizione"], None, None)
+        assert "flags" not in k and "flags" not in k["ereditati"]  # D83: una classe non ha flag
+    # D83: «Mago» è la sola che concede la passiva «Incantatore»; le altre non concedono nulla
+    assert {k["nome"]: [x["oggetto"] for x in k["concessioni"]] for k in cat["classi"] if k["concessioni"]} == {"Mago": ["Incantatore"]}
+    assert "flag" not in cat and len(cat["rarita"]) == 8
     # chi crea un personaggio legge solo quelle che si scelgono alla creazione; il catalogo è del Master
     scelte = client.get(f"{K}/creazione", headers=p1).json()
     assert [k["nome"] for k in scelte] == ["Chierico", "Guerriero", "Ladro", "Mago"] and scelte[1]["equip"][0]["name"] == "Spada di Ferro"
@@ -101,7 +103,9 @@ def test_class_catalog_crud_tree_and_rarity(client, master):
     assert classe(client, master, "furioso", atteso=422)
     assert "rarità" in client.post(K, json={"nome": "X", "rarita": "Non comune"}, headers=master).json()["detail"]
     assert client.post(K, json={"nome": "X", "parent_id": 999999}, headers=master).status_code == 422
-    assert client.post(K, json={"nome": "X", "flags": ["fede"]}, headers=master).status_code == 422
+    for flags in (["fede"], ["incantatore"], ["scelta_creazione"]):  # D83: nessun flag su una classe
+        r = client.post(K, json={"nome": "X", "flags": flags}, headers=master)
+        assert r.status_code == 422 and "non porta flag" in r.json()["detail"]
     # niente cicli: una classe non deriva da se stessa né da una sua specializzazione
     r = client.patch(f"{K}/{guerriero}", json={"parent_id": bid}, headers=master)
     assert r.status_code == 422 and "derivare da se stessa" in r.json()["detail"]
@@ -134,7 +138,7 @@ def test_a_character_has_a_list_of_classes_and_the_last_is_current(client, maste
     c = out["character"]
     assert c["classe"] == "Mago" and out["creata"] is False
     assert [(k["nome"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [("Ladro", 1, False), ("Mago", 60, True)]
-    assert "incantatore" in c["classi"][1]["flags"]
+    assert "flags" not in c["classi"][1] and [x["oggetto"] for x in c["classi"][1]["concessioni"]] == ["Incantatore"]
     # negli elenchi il nome si legge dal catalogo: rinominata la classe, cambia ovunque (è indicata per id)
     client.patch(f"{K}/{mago}", json={"nome": "Arcanista"}, headers=master)
     assert scheda(client, master, did)["classe"] == "Arcanista"
@@ -197,7 +201,7 @@ def test_what_a_class_gives_bound_and_unbound(client, master):
     s_str, s_dex = stat_id(client, master, "STR"), stat_id(client, master, "DEX")
     spada, scudo, passo = (nuova(client, master, "skill", n) for n in ("Spada", "Scudo", "Passo felpato"))
     furia = nuovo_status(client, master, "Furia", [somma_stat(s_str, 4)])
-    madre = classe(client, master, "Combattente", flags=["incantatore"],
+    madre = classe(client, master, "Combattente",
                    bonus=[{"nome": "Tempra", "vincolata": True, "modificatori": [somma_stat(s_str, 10)]}],
                    concessioni=[{"oggetto_id": spada, "vincolata": True, "parametri": {"grado": 2}},
                                 {"oggetto_id": scudo, "parametri": {"grado": 2}}])["id"]
@@ -205,8 +209,8 @@ def test_what_a_class_gives_bound_and_unbound(client, master):
                concessioni=[{"oggetto_id": furia, "vincolata": True}, {"oggetto_id": passo, "parametri": {"grado": 3}}])
     figlia = r["id"]
     e = voce(r, "classi")["ereditati"]
-    # dalla madre: i flag e le sole concessioni vincolate (lo «Scudo», non vincolato, no)
-    assert e["flags"] == ["incantatore"] and [x["oggetto"] for x in e["concessioni"]] == ["Spada", "Tempra"]
+    # dalla madre: le sole concessioni vincolate (lo «Scudo», non vincolato, no)
+    assert "flags" not in e and [x["oggetto"] for x in e["concessioni"]] == ["Spada", "Tempra"]
     assert "modificatori" not in e and "modificatori" not in voce(r, "classi")
     assert client.patch(f"{K}/{madre}", json={"modificatori": [somma_stat(s_str, 1)]}, headers=master).status_code == 422  # D82
     prima = scheda(client, master, did)
@@ -223,7 +227,7 @@ def test_what_a_class_gives_bound_and_unbound(client, master):
     assert st["id"] is None and st["tratto"]["fonte"] == "Furioso"
     assert [(a["grado"], a["concessione_id"]) for a in ha(c, passo)] == [(3, None)] and any("Passo felpato" in n for n in out["note"])
     attuale = c["classi"][-1]
-    assert attuale["flags"] == ["incantatore"] and "modificatori" not in attuale
+    assert "flags" not in attuale and "modificatori" not in attuale
     assert {(x["oggetto"], x["ereditata"], x["vale"]) for x in attuale["concessioni"]} == {
         ("Furia", False, True), ("Passo felpato", False, True), ("Slancio", False, True), ("Spada", True, True), ("Tempra", True, True)}
     # la spiegazione del numero dice la passiva con il suo nome, e la fonte che la concede (D82)
@@ -279,19 +283,6 @@ def test_what_a_class_gives_bound_and_unbound(client, master):
     assert not ha(scheda(client, master, did), spada)
 
 
-def test_the_caster_flag_comes_from_the_class_not_from_its_name(client, master):
-    """Il wizard dell'incantesimo mostrava «Mago» a chi aveva «mago» nel nome della classe: ora lo dice il flag."""
-    did = pg_id(client, master, "Dante")
-    bozza = {"kind": "spells", "draft": {"name": "Prova", "charId": did}}
-    mage = lambda: client.post("/api/forge/preview", json=bozza, headers=master).json()["computed"]["char"]["mage"]
-    assert mage() is False
-    dai(client, master, did, nome="Mago di corte")          # il nome non conta
-    assert mage() is False
-    kid = classe(client, master, "Evocatore", parent_id=id_classe("Mago"))["id"]  # il flag della madre sì
-    dai(client, master, did, classe_id=kid)
-    assert mage() is True
-
-
 def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     body = {"name": "Aria", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}, "regno_id": "valeria"}
     # una classe del catalogo che non si sceglie alla creazione è rifiutata, come un id che non c'è
@@ -300,7 +291,7 @@ def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     # il Master la rende sceglibile e le fa concedere un'abilità in dotazione: il personaggio nasce con quella
     pugno = nuova(client, master, "skill", "Pugno")
     monaco = id_classe("Monaco")
-    r = client.patch(f"{K}/{monaco}", json={"flags": ["scelta_creazione"], "concessioni": [{"oggetto_id": pugno}]}, headers=master)
+    r = client.patch(f"{K}/{monaco}", json={"scelta_creazione": True, "concessioni": [{"oggetto_id": pugno}]}, headers=master)
     assert r.status_code == 200, r.text
     assert "Monaco" in [k["nome"] for k in client.get(f"{K}/creazione", headers=p2).json()]
     r = client.post("/api/characters", json={**body, "classe_id": monaco}, headers=p2)
@@ -494,9 +485,13 @@ def revisione():
 
 def test_revision_constants_equal_the_app_seed():
     rev = revisione()
-    assert rev.SEED_CLASSI == classi.SEED and rev.SEED_RAZZE == razze.SEED
-    assert rev.RARITA == rules.RARITA_CHIAVI and set(rev.FLAG_CLASSE) == set(classi.FLAG)
-    assert (rev.FLAG_CREAZIONE, rev.FLAG_INCANTATORE) == (classi.FLAG_CREAZIONE, classi.FLAG_INCANTATORE)
+    # la 0020 scriveva i due flag sulle classi; la 0026 li porta dove stanno oggi (D83): `scelta_creazione` è una
+    # colonna, `incantatore` è la concessione della passiva. Tradotti così, i valori sono quelli dell'app
+    come_oggi = [{"nome": s["nome"], "descrizione": s["descrizione"], "scelta_creazione": rev.FLAG_CREAZIONE in s["flags"],
+                  "concede_incantatore": rev.FLAG_INCANTATORE in s["flags"], "equip_iniziale": s["equip_iniziale"]}
+                 for s in rev.SEED_CLASSI]
+    assert come_oggi == classi.SEED and rev.SEED_RAZZE == razze.SEED
+    assert rev.RARITA == rules.RARITA_CHIAVI
 
 
 def _seme(db) -> dict:
@@ -504,7 +499,10 @@ def _seme(db) -> dict:
     out = {"classi": {}, "razze": {}}
     for s in classi.SEED:
         k = classi.per_nome(db, s["nome"])
+        concede = sorted(db.scalars(select(Voce.nome).join(Concessione, Concessione.oggetto_id == Voce.id)
+                                    .where(Concessione.fonte_id == k.voce_id)))
         out["classi"][s["nome"]] = (k.voce.descrizione, k.voce.stato, k.parent_id, k.rarita, k.equip_iniziale,
+                                    k.scelta_creazione, concede,
                                     sorted(db.scalars(select(VoceFlag.flag).where(VoceFlag.voce_id == k.voce_id))))
     for s in razze.SEED:
         r = razze.per_nome(db, s["nome"])

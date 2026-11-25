@@ -57,6 +57,7 @@ Dal passo 7a c'è anche `UNIQUE(id, sottotipo)`: serve solo alla foreign key di 
 ### `voce_flag`
 `(voce_id FK, flag TEXT, valore JSON NULL)`, PK `(voce_id, flag)`.
 - I nomi dei flag sono vocabolario chiuso del motore, validato in un solo punto: per esempio `fede`, `fortuna`, `si_rompe_colpito`, `non_bersagliabile`, `incantatore`.
+- **Chi porta un flag** (D83): statistiche, contesti, risorse, sfere, status e abilità passive. **Classi, razze, titoli e talenti no**: non portano né flag né modificatori, concedono entità. Lo rifiuta il servizio dei flag.
 - Il motore chiede "questa voce ha il flag X?" con una sola funzione, che per gli status risale anche il `parent_id` (D4).
 - I modificatori di `status_catalog.MODIFIERS` diventano questi flag.
 
@@ -199,10 +200,11 @@ Passo 6c-3:
 
 ### 3.7 `talento`, `classe`, `razza`, `titolo`  (PK `voce_id`)
 - **`talento`** (D18): `rarita NULL`. Gli effetti restano testo descrittivo (`voce.descrizione`). Nel contratto, non ora: cosa concede a ogni rarità.
-- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`. Albero come skill e status; la specializzazione eredita i flag e le concessioni **vincolate** della madre (D80).
+- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`, `scelta_creazione BOOL NOT NULL` (predefinito falso; D83). Albero come skill e status; la specializzazione eredita le concessioni **vincolate** della madre (D80).
 - **`razza`**: nessuna colonna oltre a `voce`.
 - **`titolo`**: `rarita`, `unico BOOL`.
-- Ciò che danno tutte e quattro sono flag e concessioni (§3.7b). **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte.
+- Ciò che danno tutte e quattro sono **solo concessioni** (§3.7b). **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. **Nessuna ha flag di comportamento** (D83): «Incantatore» è un'abilità passiva che porta il flag `incantatore`, concessa dalla classe.
+- Sulla voce resta ciò che dice come si mostra o si propone nel catalogo: `rarita`, `unico`, `scelta_creazione`, `equip_iniziale`.
 
 **Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
 
@@ -215,10 +217,16 @@ Passo 6c-3:
 **Com'è stato fatto (passo 11).**
 - `classe` (`parent_id`, `rarita` chiave o NULL, e in più `equip_iniziale` JSON: scelta 907), `razza`, `pg_classe` con `UNIQUE(pg_id, classe_id)`, revisione `0020`.
 - Una sola funzione per tabella: `app/classi.py` (classe, pg_classe), `app/razze.py` (razza, `characters.razza_id`, `npcs.razza_id`).
-- Flag delle classi: `scelta_creazione`, `incantatore` (si aggiungono ai nomi dei flag della §11).
-- Una specializzazione eredita i flag e le concessioni vincolate della madre. Le concessioni vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita restano (D79, D80).
+- Flag delle classi: `scelta_creazione`, `incantatore`. **Superato da D83**: vedi sotto.
+- Una specializzazione eredita le concessioni vincolate della madre. Le concessioni vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita restano (D79, D80).
 - Richiesta `voce_catalogo`: `app/richieste_catalogo.py`.
 - Dettagli in [PASSO11.md](PASSO11.md).
+
+**Com'è stato fatto (D83).**
+- Revisione `0026`: `classe.scelta_creazione`; il flag `scelta_creazione` delle classi diventa la colonna; il flag `incantatore` delle classi diventa la concessione (non vincolata) della passiva «Incantatore», che porta il flag.
+- Il motore chiede `pg_abilita.ha_flag(portatore, flag)`: il portatore possiede un'abilità con quel flag? Mai la classe.
+- I flag di un'abilità (`catalogo.FLAG_PER_TIPO["abilita"]`) li porta solo una passiva.
+- Dettagli in [D83.md](D83.md).
 
 **Dopo D76, D80, D82** (revisione `0021`): dettagli in [D80_D82.md](D80_D82.md).
 
@@ -667,7 +675,7 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
 | `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
 | `status_istanza.veicolo` | mano, abilita, sistema | Come uno status è arrivato (D55): lo scrive il programma, in tre punti diversi. |
-| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…; non più `potenza_miracoli`, che dal passo 8 è una riga di `modificatore`), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `riposo`, `rimosso_dal_riposo` | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
+| Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…; non più `potenza_miracoli`, che dal passo 8 è una riga di `modificatore`), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `riposo`, `rimosso_dal_riposo`, `incantatore` (su un'abilità passiva, D83; `scelta_creazione` non è più un flag) | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
 | `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
 | `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
@@ -978,3 +986,14 @@ Dettagli in [D81.md](D81.md).
 1304. **Tornando alla classe il livello concesso torna**, e il progresso personale è rimasto com'era. (D80, D81)
 1305. **Chi è più in alto del livello concesso usa il suo grado**; un livello concesso a X non raddoppia chi è a X di suo. (scelta 1300)
 1306. **Uno status può concedere un'abilità per la sua durata.** Lo scrivi in Mondo → Status, «Che cosa concede». (D81)
+
+### Le classi non hanno flag: «Incantatore» è una passiva (D83)
+Dettagli in [D83.md](D83.md).
+
+1600. **«Incantatore» è un'abilità passiva del catalogo.** La trovi in Mondo → Abilità. «Mago» la concede. (D83)
+1601. **È incantatore chi possiede quella passiva**, da qualunque parte gli arrivi: una classe, un titolo, una razza, un talento, uno status, o data a mano. La classe non conta più. (D83)
+1602. **Dopo un cambio di classe decide la concessione.** Non vincolata: resta incantatore. Vincolata: lo è finché ha la classe. «Mago» la concede non vincolata. (D80, D83)
+1603. **Chi prende solo una specializzazione di «Mago» non è incantatore**, finché la concessione non è vincolata. Prima lo era. (D80)
+1604. **Una classe non ha più «Che cosa fa il programma».** Ha la casella «Si può scegliere creando un personaggio» e ciò che concede. (D83)
+1605. **Puoi creare altre passive che rendono incantatori**: in Mondo → Abilità, su una passiva, «Che cosa è chi la possiede». (D83)
+1606. **Il wizard dell'incantesimo scrive «✓ Incantatore»** dove scriveva «✓ Mago». Non blocca nulla, come prima.

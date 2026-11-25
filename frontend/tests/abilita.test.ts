@@ -9,7 +9,7 @@ import {
 function ab(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
   return {
     tipo: "skill", descrizione: "", stato: "definita", archiviata: false, x_ciclo: null, alias: [], dio_id: null, dio: null,
-    potenza_a: null, potenza_b: null, mech: null, mech_nomi: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [],
+    potenza_a: null, potenza_b: null, mech: null, mech_nomi: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [], flags: [],
     sfera_id: null, sfera: null, sfera_radice_id: null, deriva_da_id: null, deriva_da: null, rami: 0, categoria_id: null,
     categoria: null, ...p,
   };

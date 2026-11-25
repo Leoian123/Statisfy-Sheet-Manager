@@ -20,30 +20,28 @@ export function possibiliMadri(lista: ClasseDef[], id: number | null, attuale: n
   return lista.filter((k) => (id == null || !discende(k)) && (!k.archiviata || k.id === attuale));
 }
 
+/** «Si sceglie alla creazione»: una proprietà della classe (come la rarità), non un effetto su chi la possiede. */
+export const CREAZIONE = "Si può scegliere creando un personaggio";
+
 /** Il dettaglio di una classe del catalogo, da leggere passandoci sopra. */
-export function dettaglioClasse(k: ClasseDef, nomiFlag: Record<string, string> = {}): string {
-  const flag = (xs: string[]) => xs.map((f) => nomiFlag[f] ?? f).join(" · ");
+export function dettaglioClasse(k: ClasseDef): string {
   return [
     `${k.nome}${k.archiviata ? " (archiviata)" : k.abbozzo ? " (abbozzo: da completare)" : ""}`,
     k.descrizione,
     k.madre ? `Specializzazione di ${k.madre}: ne eredita le concessioni vincolate` : "",
     `Rarità: ${k.rarita_nome || "non definita"}`,
-    k.flags.length ? flag(k.flags) : "",
+    k.scelta_creazione ? CREAZIONE : "",
     k.equip_iniziale.length ? `Equipaggiamento iniziale: ${k.equip_iniziale.map((e) => e.name).join(", ")}` : "",
     bonusDi(k.concessioni).length ? `Ai numeri: ${bonusTesti(k.concessioni).join(" · ")}` : "",
     k.concessioni.length ? `Concede: ${k.concessioni.map((c) => c.testo).join(" · ")}` : "",
-    ereditatiTesto(k, nomiFlag),
+    ereditatiTesto(k),
     k.possessori.length ? `La hanno: ${k.possessori.map((p) => p.nome).join(", ")}` : "",
   ].filter(Boolean).join("\n");
 }
 
-/** Ciò che una classe ha perché lo hanno le sue madri; "" se non eredita nulla. */
-export function ereditatiTesto(k: ClasseDef, nomiFlag: Record<string, string> = {}): string {
-  const e = k.ereditati;
-  const pezzi = [
-    ...e.flags.map((f) => nomiFlag[f] ?? f),
-    ...e.concessioni.map((c) => c.testo),
-  ];
+/** Ciò che una classe ha perché lo hanno le sue madri (le concessioni vincolate); "" se non eredita nulla. */
+export function ereditatiTesto(k: ClasseDef): string {
+  const pezzi = k.ereditati.concessioni.map((c) => c.testo);
   return pezzi.length ? `Dalle classi madri: ${pezzi.join(" · ")}` : "";
 }
 

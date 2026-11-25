@@ -231,7 +231,7 @@ const incantesimo: WizardDef = {
             {reqs.map((r) => <li key={r.s}><span>{r.s} <span className="xs muted">{r.studiata ? `Grado ${roman(x, r.has)}${r.pct != null ? ` · ${r.pct}%` : ""} · complessivo ${r.complessivo}` : "non ancora studiata"}</span></span>
               <span className="muted" title="Solo informazione: non blocca l'assegnazione. L'overcast si calcola al lancio, sul nodo scelto.">{r.status === "ok" ? `livello di lancio ${r.rec}` : `sotto il livello di lancio ${r.rec}`}</span></li>)}
             <li><span>Mana massimo <span className="xs muted">{ni(ch.mp)} MP</span></span><span className={cost <= ch.mp ? "wz-ok" : "wz-warn"}>{cost <= ch.mp ? "✓" : "costo oltre il massimo"}</span></li>
-            <li><span>Classe <span className="xs muted">{ch.classe || "—"}</span></span><span className={ch.mage ? "wz-ok" : "muted"}>{ch.mage ? "✓ Mago" : "—"}</span></li>
+            <li><span>Classe <span className="xs muted">{ch.classe || "—"}</span></span><span className={ch.mage ? "wz-ok" : "muted"}>{ch.mage ? "✓ Incantatore" : "—"}</span></li>
           </ul> : <span className="small muted">Nessun PG.</span>}
           {((x.c.avvisi ?? []) as string[]).length > 0 && <div className="sysmsg" role="status"><span className="tag">[AVVISO]</span>{((x.c.avvisi ?? []) as string[]).map((t) => <span key={t}>{t}.</span>)}<span className="xs muted">Si assegna lo stesso.</span></div>}
           <span className="xs muted">Grado nella sfera = quello della sua conoscenza fra le abilità del catalogo che il PG conosce (sezione «Abilità» della scheda).</span>

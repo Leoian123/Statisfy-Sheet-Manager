@@ -177,7 +177,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   personaggi»). Le abilità scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59).
 - `POST /api/characters` — creazione guidata → `Character` (201)
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `classe_id` = l'id di una
-  classe del catalogo con il flag `scelta_creazione` (passo 11). Il PG nasce con quella classe in `classi` (livello 1),
+  classe del catalogo con `scelta_creazione` vero (passo 11; D83: una proprietà della classe, non un flag). Il PG nasce con quella classe in `classi` (livello 1),
   il suo `equip_iniziale` e ciò che la classe concede in dotazione; `active_skills` nasce vuoto.
   Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha),
   `classe_vecchia` = il testo scritto prima (solo da leggere); in `Character` anche `classi: ClassePosseduta[]` e
@@ -815,8 +815,11 @@ sulle schede (`skills`, `active_skills`) non sono offerte e sono rifiutate.
 Le definizioni di base delle abilità (passo 7a; D1, D3, D16, D20, D34, D60): una sola per tutti, con id. Nulla si
 cancella: si archivia. Ogni risposta, anche dopo una scrittura, è il catalogo intero:
 `Catalogo = {id?, abilita: [AbilitaDef], categorie: [CategoriaSkill], tipi: [{key, nome}], sfere: [{id, codice, nome,
-archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10}`; `id` = l'abilità o la categoria appena
-creata o modificata.
+archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10, flag: [{v, nome}]}`; `id` = l'abilità o la
+categoria appena creata o modificata. `flag` = i flag di comportamento che una passiva può portare (D83; oggi `incantatore`).
+Ogni `AbilitaDef` ha `flags: string[]`. `POST` e `PATCH /api/abilita` accettano `flags` (in una modifica diventano
+esattamente quelli mandati): solo per il tipo `passiva` e solo fra quelli di `flag`, altrimenti 422. Chi possiede una
+passiva con un flag è ciò che il flag dice, da qualunque fonte la abbia.
 
 `AbilitaDef = {id, nome, tipo, descrizione, stato, archiviata, x_ciclo, alias, dio_id, dio, potenza_a, potenza_b, mech,
 mech_nomi, mech_testo, mech_versione, sfere: [{id, codice, grado_richiesto}], tipi_danno, sfera_id, sfera,
@@ -1142,19 +1145,21 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 **Il catalogo delle classi** (Mondo → Catalogo → Classi; solo master).
 
-- `GET /api/classi` → `{classi: Classe[], rarita, flag: [{v, nome}], concedibili}` (`rarita` e `concedibili` come per i titoli).
-  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, flags[], alias[], stato, abbozzo, archiviata, equip_iniziale: Item[], modificatori: Riga[], concessioni: Concessione[], ereditati: {flags, modificatori, concessioni}, possessori: [{id, nome}]}`.
-  - `flags`: `scelta_creazione`, `incantatore`. `ereditati` = ciò che viene dalle classi madri.
-- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, flags?, alias?, modificatori?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, flag non delle classi.
+- `GET /api/classi` → `{classi: Classe[], rarita, concedibili}` (`rarita` e `concedibili` come per i titoli).
+  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, scelta_creazione: bool, alias[], stato, abbozzo, archiviata, equip_iniziale: Item[], concessioni: Concessione[], ereditati: {concessioni}, possessori: [{id, nome}]}`.
+  - `scelta_creazione` = si può scegliere creando un personaggio: una proprietà della classe, come la rarità. `ereditati` = le concessioni vincolate delle classi madri.
+  - **D83: una classe non ha flag né modificatori.** Ciò che dà a chi la possiede sono le concessioni. Una classe di incantatori concede la passiva «Incantatore» (un'abilità con il flag `incantatore`).
+- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, scelta_creazione?, alias?, bonus?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, `flags` o `modificatori` non vuoti (D82, D83; lo stesso per razze, titoli e talenti).
 - `PATCH /api/classi/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi mandati. Una madre che è la classe stessa o una sua specializzazione → 422. Vale subito per chi la possiede, anche attraverso una specializzazione.
 - `POST /api/classi/{id}/archivia` · `POST /api/classi/{id}/ripristina`.
-- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, equip: Item[], concede: string[]}]` (le classi con `scelta_creazione`); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
+- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, equip: Item[], concede: string[]}]` (le classi con `scelta_creazione` vero, non archiviate); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
 
-**Le classi di un PG** (solo master). `ClassePosseduta = {id, classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at, attuale, flags, modificatori, concessioni}` (flag, modificatori e concessioni con quelli ereditati). L'ultima dell'elenco è l'attuale.
+**Le classi di un PG** (solo master). `ClassePosseduta = {id, classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at, attuale, concessioni}` (le concessioni con le vincolate ereditate). L'ultima dell'elenco è l'attuale.
 
 - `POST /api/classi/pg/{char_id}` `{classe_id | nome, livello?}` → 201 `{character, note, classe_id, creata}`. Con `nome` (creazione al volo, D6) vale la classe con quel nome o altro nome; se non c'è nasce come abbozzo (`creata: true`). Senza `livello` vale quello di adesso. 422: tutti e due o nessuno fra `classe_id` e `nome`, classe archiviata, già acquisita.
 - `PATCH /api/classi/pg/{char_id}/{classe_id}` `{livello}` · `DELETE /api/classi/pg/{char_id}/{classe_id}` → `{character, note}`.
-- Concessioni come per i titoli (`concessa_da.fonte_tipo` = `classe` o `razza`). **D80**: le vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita sono state consegnate e restano. `Character.classi[].concessioni` porta di ognuna `ereditata` (viene da una madre) e `vale` (vale adesso). `ereditati` di una classe: `{flags, concessioni}` con le sole vincolate.
+- Concessioni come per i titoli (`concessa_da.fonte_tipo` = `classe` o `razza`). **D80**: le vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita sono state consegnate e restano. `Character.classi[].concessioni` porta di ognuna `ereditata` (viene da una madre) e `vale` (vale adesso). `ereditati` di una classe: `{concessioni}` con le sole vincolate.
+- **D83**: `computed.char.mage` del wizard dell'incantesimo (`POST /api/forge/preview`, `kind: "spells"`) è vero se il PG possiede un'abilità con il flag `incantatore`, da qualunque fonte. Non guarda la classe.
 
 **Le razze** (Mondo → Catalogo → Razze; solo master).
 

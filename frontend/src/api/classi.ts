@@ -1,7 +1,8 @@
 // Classi e razze (passo 11; D6, D18, D59). Due cataloghi (Mondo → Catalogo → Classi, Razze), le classi e la razza
 // dei personaggi, la razza dei PNG e la richiesta `voce_catalogo`. Una classe ha la classe madre (albero), la rarità,
-// i flag e le concessioni; una specializzazione eredita i flag e le concessioni **vincolate** della madre (D80). Una
-// razza ha le concessioni. Nessuna delle due ha modificatori suoi: un bonus è una passiva concessa (D82). Tutto si indica per id; un nome scritto (creazione al volo, proposta) diventa una voce
+// «si sceglie alla creazione» e le concessioni; una specializzazione eredita le concessioni **vincolate** della madre
+// (D80). Una razza ha le concessioni. Nessuna delle due ha modificatori suoi (D82: un bonus è una passiva concessa)
+// né flag di comportamento (D83: «Incantatore» è una passiva che la classe concede). Tutto si indica per id; un nome scritto (creazione al volo, proposta) diventa una voce
 // sul server, in un punto solo. I numeri li calcola solo il server.
 import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
@@ -14,19 +15,21 @@ export type OggettoIniziale = Partial<InventoryItem> & { name: string; type?: st
 
 export interface ClasseDef {
   id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
-  rarita: string | null; rarita_nome: string; flags: string[]; alias: string[];
+  rarita: string | null; rarita_nome: string;
+  /** si può scegliere creando un personaggio: una proprietà della classe, come la rarità (D83) */
+  scelta_creazione: boolean; alias: string[];
   stato: string; abbozzo: boolean; archiviata: boolean; equip_iniziale: OggettoIniziale[];
   concessioni: Concessione[];
-  /** ciò che la classe ha perché lo hanno le sue madri: i flag e le sole concessioni vincolate */
-  ereditati: { flags: string[]; concessioni: Concessione[] };
+  /** ciò che la classe ha perché lo hanno le sue madri: le sole concessioni vincolate */
+  ereditati: { concessioni: Concessione[] };
   possessori: Possessore[];
 }
 export interface SezClassi {
   id?: number; note?: string[];
-  classi: ClasseDef[]; rarita: RaritaDef[]; flag: { v: string; nome: string }[]; concedibili: Concedibili;
+  classi: ClasseDef[]; rarita: RaritaDef[]; concedibili: Concedibili;
 }
 export interface ClasseCorpo {
-  nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; flags?: string[];
+  nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; scelta_creazione?: boolean;
   alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
 }
 /** Una classe che si può scegliere creando un personaggio. */
@@ -36,7 +39,7 @@ export interface ClasseScelta { id: number; nome: string; madre: string | null; 
 export interface ClassePosseduta {
   id: number; classe_id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
   rarita: string | null; rarita_nome: string; archiviata: boolean; livello_ottenuta: number; acquisita_at: string;
-  attuale: boolean; flags: string[]; concessioni: Concessione[];
+  attuale: boolean; concessioni: Concessione[];
 }
 
 export interface RazzaDef {

@@ -181,8 +181,9 @@ def test_revision_0021_on_an_empty_db(tmp_path):
         assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa", "ck_concessione_rarita"}
         co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)
-        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id)).all()
-        assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True)]
+        # … e «Mago» concede «Incantatore», non vincolata (D83, revisione 0026)
+        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).order_by(co.c.id)).all()
+        assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False)]
     assert verifica(eng) == []
     eng.dispose()
 

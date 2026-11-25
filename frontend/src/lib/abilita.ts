@@ -63,9 +63,10 @@ export function anteprimaPotenzaGradi(a: number | null, b: number | null, c: num
 }
 
 /** Il dettaglio che compare passando sopra a una riga dell'elenco. */
-export function dettaglio(a: AbilitaDef, xPredefinito = 10): string {
+export function dettaglio(a: AbilitaDef, xPredefinito = 10, nomiFlag: Record<string, string> = {}): string {
   const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
+  if (a.flags.length) righe.push(a.flags.map((f) => nomiFlag[f] ?? f).join(" · "));
   if (a.tipo === "incantesimo") {
     righe.push(`Sfere: ${a.sfere.map((s) => s.codice).join(", ") || "nessuna"}`);
     righe.push(a.livello_lancio != null ? `Livello di lancio: ${a.livello_lancio}` : "Livello di lancio non stimato: nessun overcast");

@@ -85,8 +85,9 @@ def _char_ctx(c: Character) -> dict:
     ri = rules_input(c)
     db = object_session(c)
     return {"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
-            # il flag della classe (o di una sua madre), mai il nome (D6): lo mostra il wizard dell'incantesimo
-            "incantatore": classi.pg_ha_flag(db, c, classi.FLAG_INCANTATORE), "exp_pct": c.exp_pct,
+            # D83: possiede un'abilità con il flag `incantatore`? Mai la classe, mai un nome: lo mostra il wizard
+            # dell'incantesimo
+            "incantatore": pg_abilita.ha_flag(db, c, abilita.FLAG_INCANTATORE), "exp_pct": c.exp_pct,
             "sfere_gradi": uso.gradi_sfere(object_session(c), c),
             "stats": ri["stats"], "skills": c.skills or [], "active_skills": c.active_skills or [],
             "titles": _titoli_ctx(object_session(c), c), "reputation": c.reputation or [], "ri": ri,

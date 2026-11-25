@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import abilita, dei, forge, rules, sfere
+from .. import catalogo as catalogo_voci
 from .. import modificatori as MOD
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -56,6 +57,8 @@ class AbilitaIn(BaseModel):
     efficacia: int | None = Field(None, ge=1, le=999)  # vuota = vale il grado con cui l'abilità viene usata
     # solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    # solo una passiva (D83): i flag di comportamento, fra quelli delle abilità (`flag` nel catalogo)
+    flags: list[str] | None = Field(None, max_length=10)
 
 
 class AbilitaModifica(BaseModel):
@@ -78,6 +81,7 @@ class AbilitaModifica(BaseModel):
     livello_lancio: int | None = Field(None, ge=1, le=10)
     efficacia: int | None = Field(None, ge=1, le=999)
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    flags: list[str] | None = Field(None, max_length=10)
 
 
 class CategoriaIn(BaseModel):
@@ -107,6 +111,8 @@ def _catalogo(db: Session, **extra) -> dict:
         "dei": [{"id": g["id"], "nome": g["name"], "dominio": g["domain"], "archiviata": g["archiviata"]}
                 for g in dei.definizioni(db)],
         "x_predefinito": abilita.X_PREDEFINITO,
+        # D83: i flag di comportamento che una passiva può portare (chi la possiede è ciò che il flag dice)
+        "flag": [{"v": f, "nome": catalogo_voci.FLAGS[f]} for f in abilita.FLAG],
         # D67: ciò che l'editor propone per `c`, e per quali gradi e quali Fedi mostrare l'anteprima della potenza
         "potenza_c_predefinita": rules.POTENZA_C,
         "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},

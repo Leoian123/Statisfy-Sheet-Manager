@@ -19,7 +19,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, CategoriaSkill, Character, Dio, IncantesimoSfera, Sfera, Voce
-from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED
+from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import SKILL, save
 from test_passo6c3 import usa
@@ -82,8 +82,8 @@ def controlla_seed(db) -> None:
     assert [c["nome"] for c in cats] == sorted((c["nome"] for c in abilita.SEED_CATEGORIE), key=catalogo.norm)
     assert {c["nome"]: c["alias"] for c in cats} == {c["nome"]: c["alias"] for c in abilita.SEED_CATEGORIE}
     assert not any(c["archiviata"] for c in cats)
-    # passo 9: tests/test_passo9.py; il miracolo di partenza (D61): tests/test_d61_d73.py
-    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9 + MIRACOLI_SEED]
+    # passo 9: tests/test_passo9.py; il miracolo di partenza (D61): tests/test_d61_d73.py; «Incantatore» (D83): tests/test_d83.py
+    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9 + MIRACOLI_SEED + PASSIVE_D83]
     sfere = {s.voce_id: s for s in db.scalars(select(Sfera))}
     assert len(defs) == len(sfere) == 10 and {d["sfera_id"] for d in defs} == set(sfere)
     cat_sfere = next(c for c in cats if c["nome"] == "Sfera della magia")
@@ -124,7 +124,7 @@ def test_today_sheet_abilities_are_not_converted(client, master):
         scritte = sum(len(c.skills or []) + len(c.active_skills or []) for c in db.scalars(select(Character)).unique())
         assert scritte >= 10
         # solo le conoscenze delle sfere, più la passiva e l'attiva di «Re dei Giochi» (passo 9) e «Cura» (D61)
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED)
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83)
         assert db.scalar(select(func.count()).select_from(IncantesimoSfera)) == 0
 
 
@@ -419,7 +419,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     r = save(client, master, "skills", SKILL)
     assert r.status_code == 422 and "esiste già nel catalogo delle abilità" in r.json()["detail"]
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + 4
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83) + 4
 
 
 def test_an_approved_spell_request_enters_the_catalog_once(client, master, p1, p2):
