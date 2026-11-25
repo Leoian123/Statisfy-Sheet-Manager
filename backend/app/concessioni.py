@@ -1,4 +1,4 @@
-"""Le concessioni (docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18, **D80, D81, D82, D88, D90**, scelta tecnica 1000).
+"""Le concessioni (docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18, **D80, D81, D82, D88, D90, D91, D95**, scelta 1000).
 
 È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità», ed è
 **tutto** ciò che una fonte dà (D82: una fonte non porta modificatori diretti; un bonus è un'abilità passiva che
@@ -48,16 +48,21 @@ fonte **che detiene adesso** e che la concede in modo non vincolato. Persa la fo
 È ciò che la spiegazione di un numero mostra sotto il nome della passiva (D82), che decide la colonna «Titoli»
 (D21) e che dice se un tetto viene da un talento (D69).
 
-**Ricevere e contare (D88, D90).** Una concessione viene **ricevuta** quando una non vincolata viene consegnata
-(`_consegna`) e quando arriva la fonte che concede un'abilità in modo vincolato (`acquisita`). Ogni ricezione si
-conta, per personaggio e per concessione (app/consegne.py). Chi crea la fonte può dichiarare sulla singola
-concessione un numero massimo di ricezioni (`limite_consegne`; vuoto = senza limite, non zero): raggiunto il limite,
-le ricezioni dopo non consegnano nulla e non danno insight. Uno status che arriva su chi non lo aveva è una
-ricezione nuova ogni volta (D90).
-**Nessuna ricompensa va sprecata (D88).** Ricevere un'abilità che il personaggio ha già di suo a un grado non
-inferiore non la cambia e non la abbassa: diventa un **insight**, un avanzamento dell'istanza personale
-(app/insight.py), che resta anche se la fonte si perde. Se la ha di suo a un grado **più basso** e la concessione
-non è vincolata, oggi resta com'è: è una ricompensa che andrebbe persa, segnalata in DOMANDE_IN_SOSPESO.
+**Ricevere e contare (D88, D90, D95).** Una concessione viene **ricevuta**:
+- quando una **non vincolata** viene consegnata (`_consegna`). Ogni consegna si conta, per personaggio e per
+  concessione (app/consegne.py). Chi crea la fonte può dichiarare sulla singola concessione un numero massimo di
+  consegne (`limite_consegne`; vuoto = senza limite, non zero): raggiunto il limite, le consegne dopo non danno
+  nulla, nemmeno un insight. Uno status che arriva su chi non lo aveva è una consegna nuova ogni volta (D90);
+- **la prima volta che una vincolata vale per il personaggio** (`allinea`, il solo che sa quando una concessione
+  vincolata comincia a valere): l'arrivo della fonte, oppure il momento in cui il Master aggiunge la concessione a
+  una fonte che il personaggio ha già. **Una volta sola per personaggio e per concessione (D95)**: se smette di
+  valere e poi riprende (classe lasciata e ripresa, titolo tolto e ridato, status riapplicato) è la stessa relazione
+  che continua, non un evento nuovo. Il programma lo ricorda con la riga di `consegna` di quella concessione.
+**Nessuna ricompensa va sprecata (D88, D91).** Ricevere un'abilità che il personaggio ha già di suo non la abbassa
+mai: vale il grado più alto fra il suo e quello ricevuto, e il più basso dei due diventa avanzamento su quel grado
+(app/insight.py). Se la ha a un grado non inferiore resta dov'è e riceve un insight; se la ha **più in basso** e la
+concessione non è vincolata **sale al grado consegnato** e il suo percorso diventa insight (D91). Una vincolata più
+alta è un prestito (D89), non un insight. L'insight resta anche se la fonte si perde.
 
 Chi sa **chi possiede che cosa** si registra con `registra_fonte`: questo modulo non conosce le tabelle di possesso
 (`pg_titolo`, `pg_talento`, `pg_classe`, `razza_id`).
@@ -527,6 +532,8 @@ def imposta(db: Session, fonte: Voce | int, righe: Any, *, applicata_da: int | N
             tenute.add(c.id)
             # la stessa riga che cambia oggetto o smette di essere vincolata è, per chi detiene la fonte, una consegna nuova
             nuova = c.oggetto_id != r["oggetto_id"] or bool(c.vincolata)
+            if c.oggetto_id != r["oggetto_id"]:  # la riga ora concede un'altra cosa: per tutti è una concessione nuova (D90, D95)
+                CG.dimentica(db, c.id)
         c.oggetto_id, c.vincolata, c.parametri = r["oggetto_id"], r["vincolata"], r["parametri"]
         c.limite_consegne = r["limite_consegne"]
         if nuova and not c.vincolata:
@@ -546,7 +553,8 @@ def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[C
     visti: set[tuple] = set()
     detentori = f.detentori(db, v.id)
     # una concessione che smette di essere vincolata è già una consegna per chi ne aveva il livello concesso: quella
-    # riga diventa sua (`allinea`). Non è «riceverla di nuovo»: si conta, ma non dà insight (D88)
+    # riga diventa sua (`allinea`). Non è «riceverla di nuovo»: si conta, ma non dà insight (D88). Il verso opposto
+    # (una non vincolata già consegnata che diventa vincolata) è la stessa relazione che continua: nessun insight (D95)
     diventate = {(c.id, type(p).__name__, p.id) for c in da_consegnare for p in detentori
                  if any(r.concessione_id == c.id for r in PA.di_tratto(db, p))}
     # prima le istanze vincolate alle righe che spariscono passano a un'altra concessione che vale, o si tolgono: la
@@ -641,14 +649,16 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
       riceve di nuovo lo status) il livello concesso rinasce;
     - **nulla di personale si cancella**, con una sola eccezione (`pg_abilita.chiudi_provvisorie`): l'istanza nata al
       primo uso che è ancora senza progresso se ne va con il suo storico; con un qualsiasi progresso dato dal Master resta, ed è sua (D89).
+    - una concessione vincolata che **vale per la prima volta** per il portatore dà il suo insight, una volta sola
+      (`_prima_volta`, D95).
     `senza` = concessioni che stanno per sparire: non contano più. Si chiama quando una fonte viene acquisita o
     persa (uno status che arriva o finisce compreso), quando la classe attuale cambia e quando le concessioni di una
     fonte cambiano. Ritorna le note."""
     senza = set(senza)
     volute: dict[int, dict] = {}
-    for t in _concesse(db, p, "abilita", vincolata=True):
-        if t["concessione_id"] not in senza:
-            volute.setdefault(t["oggetto_id"], t)  # due fonti, stessa abilità: vale la più vecchia
+    valgono = [t for t in _concesse(db, p, "abilita", vincolata=True) if t["concessione_id"] not in senza]
+    for t in valgono:
+        volute.setdefault(t["oggetto_id"], t)  # due fonti, stessa abilità: vale la più vecchia
     note: list[str] = []
     for r in PA.di_tratto(db, p):
         if PA.istanza(db, r.id) is None:  # già tolta insieme alla skill da cui deriva
@@ -686,6 +696,28 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
         except PA.IstanzaNonValida as e:
             note.append(f"{p.name} non riceve l'abilità concessa da «{t['fonte']}»: {e}")
     PA.chiudi_provvisorie(db, p)
+    return note + _prima_volta(db, p, valgono)
+
+
+def _prima_volta(db: Session, p: Portatore, valgono: list[dict]) -> list[str]:
+    """**Una concessione vincolata dà l'insight una volta sola, la prima volta che vale** (D95). `valgono` = le
+    concessioni vincolate di abilità che valgono adesso per il portatore (`_concesse`). Quelle che per lui non erano
+    mai valse si segnano come valse (la riga di `consegna`: è ciò che il programma ricorda, per personaggio e per
+    concessione) e, se concedono un'abilità che ha già di suo a un grado non inferiore, danno l'insight (D88).
+    Succede all'arrivo della fonte e quando il Master aggiunge la concessione a una fonte che il personaggio ha già
+    («una voce completata dopo vale come se fosse sempre esistita»). Quelle già valse non danno più nulla: lasciare la
+    fonte e riprenderla è la stessa relazione che continua. L'accesso concesso non dipende da questo: si calcola in
+    lettura e c'è sempre (`allinea`)."""
+    if not valgono:
+        return []
+    gia = CG.di_concessioni(db, p, {t["concessione_id"] for t in valgono})
+    note: list[str] = []
+    for t in valgono:
+        if t["concessione_id"] in gia:
+            continue
+        gia[t["concessione_id"]] = CG.segna(db, p, t["concessione_id"])
+        note += INS.ricevuta(db, p, concessione_id=t["concessione_id"], abilita_id=t["oggetto_id"],
+                             grado=int(t["parametri"].get("grado") or 1), fonte=t["fonte"])
     return note
 
 
@@ -697,8 +729,10 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
     che è andato come previsto (una consegna a molti).
     **Il limite (D90)**: se la concessione dichiara un numero massimo di consegne e il portatore le ha già ricevute
     tutte, non succede nulla: nessuna consegna e nessun insight. Ogni consegna riuscita si conta.
-    **L'insight (D88)**: un'abilità che conosce già di suo a un grado non inferiore non cambia e non scende: riceve
-    un avanzamento sull'istanza personale (app/insight.py)."""
+    **Un'abilità che ha già di suo (D88, D91)** non nasce una seconda volta e non scende: vale il grado più alto fra
+    il suo e quello consegnato, e il più basso diventa avanzamento (app/insight.py). Più in alto o alla pari →
+    insight; più in basso → sale al grado consegnato, e il suo percorso diventa insight. Vale anche per ciò che ha
+    maturato sull'istanza nata da un prestito, che la consegna conferma."""
     o = db.get(Voce, c.oggetto_id)
     par = c.parametri or {}
     if CG.esaurita(db, p, c.id, c.limite_consegne):
@@ -706,18 +740,20 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
                                  f"volt{'a' if c.limite_consegne == 1 else 'e'}, il limite: nessuna consegna."]
     if o.tipo == "abilita":
         grado = int(par.get("grado") or 1)
-        if any(not r.provvisoria for r in PA.personali(db, p, o.id)):
+        sue = PA.tenute(db, p, o.id)
+        if sue:
+            try:
+                if all(r.provvisoria for r in sue):  # maturata in un prestito: la consegna la conferma (D81)
+                    PA.dai(db, p, o.id)
+            except PA.IstanzaNonValida as e:
+                return [f"«{o.nome}» ({fonte}) non è stata data a {p.name}: {e}"]
             CG.segna(db, p, c.id)
-            note = INS.ricevuta(db, p, concessione_id=c.id, abilita_id=o.id, grado=grado, fonte=fonte)
+            note = INS.ricevuta(db, p, concessione_id=c.id, abilita_id=o.id, grado=grado, fonte=fonte, consegnata=True)
             return note or ([] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la conosce già, resta com'è."])
         era = PA.concessa(db, p, o.id)
-        aveva = PA.grado_proprio(db, p, o.id)  # ciò che ha maturato sull'istanza nata dal prestito; 0 se è vuota o manca
         try:
             r = PA.dai(db, p, o.id, grado=grado)
             CG.segna(db, p, c.id)
-            if aveva >= grado:  # la aveva già a quel grado o più in alto, maturata nel prestito: confermata, e insight
-                note = INS.ricevuta(db, p, concessione_id=c.id, abilita_id=o.id, grado=grado, fonte=fonte)
-                return note or ([] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la aveva già, ora è sua."])
             if era is not None and r.id == era.id:  # un'attiva o una passiva che aveva solo per una concessione
                 return [] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la aveva per una concessione, ora è sua."]
             return [f"{p.name} riceve «{o.nome}» al grado {r.grado} ({fonte})."]
@@ -733,37 +769,18 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
         return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: {e}"]
 
 
-def _insight_vincolate(db: Session, p: Portatore, fonte_id: int, fonte: str) -> list[str]:
-    """**Ricevere una fonte che concede in modo vincolato un'abilità già posseduta più in alto** (D88): l'accesso
-    concesso nasce comunque (`allinea`) e non abbassa nulla; in più il personaggio riceve un insight sull'istanza
-    personale. Succede quando la fonte **arriva** (`acquisita`), non ogni volta che la concessione torna a valere
-    (chi torna alla classe di prima non la riceve di nuovo). Si conta come ogni altra ricezione e rispetta il limite
-    dichiarato (D90)."""
-    note: list[str] = []
-    valgono = {t["concessione_id"]: t for t in _concesse(db, p, "abilita", vincolata=True)}
-    for c in db.scalars(select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.vincolata.is_(True))
-                        .order_by(Concessione.id)):
-        if c.id not in valgono or CG.esaurita(db, p, c.id, c.limite_consegne):
-            continue
-        CG.segna(db, p, c.id)
-        note += INS.ricevuta(db, p, concessione_id=c.id, abilita_id=c.oggetto_id,
-                             grado=int((c.parametri or {}).get("grado") or 1), fonte=fonte)
-    return note
-
-
 def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | None = None) -> list[str]:
     """Il portatore ha appena ricevuto la fonte: gli si **consegnano** le sue concessioni non vincolate (solo le sue:
     una specializzazione non consegna quelle della madre, D80) e le vincolate che adesso valgono si allineano. Se
-    una delle sue vincolate concede un'abilità che ha già di suo a un grado non inferiore, riceve un insight (D88).
-    Ritorna ciò che è successo, da leggere."""
+    una vincolata che vale per lui per la prima volta concede un'abilità che ha già di suo a un grado non inferiore,
+    riceve un insight, una volta sola (`allinea`, D88 e D95). Ritorna ciò che è successo, da leggere."""
     note: list[str] = []
     voci = _nomi(db, {fonte_id})
     fonte = voci[fonte_id].nome if fonte_id in voci else "la fonte"
     for c in db.scalars(select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.vincolata.is_(False))
                         .order_by(Concessione.id)):
         note += _consegna(db, p, c, fonte, applicata_da=applicata_da)
-    note += allinea(db, p)
-    return note + _insight_vincolate(db, p, fonte_id, fonte)
+    return note + allinea(db, p)
 
 
 def persa(db: Session, p: Portatore) -> list[str]:

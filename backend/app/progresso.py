@@ -13,6 +13,12 @@ I tre casi sono la stessa chiamata, e cambia solo il grado a cui si agisce:
 - **prestito** (D89): il livello concesso, finché è sopra il grado personale;
 - **blocco** (D89): il grado usabile imposto dallo status, sotto il grado personale;
 - **insight** (D88): 100 punti maturati al grado ricevuto (`INSIGHT_PUNTI`). Stesso grado → un grado intero.
+
+Due casi in più usano la stessa funzione, senza formule nuove (D91, D92, D93):
+- **il proprio percorso che diventa insight** (D91): chi riceve più in alto un'abilità che ha già sale al grado
+  ricevuto, e ciò che aveva vale `punti_del_percorso` punti maturati al suo grado di prima;
+- **il progresso destinato a un'istanza già a X** (D92, D93): punti di grado X (o del grado ricevuto, per un insight)
+  scritti sull'istanza che li riceve, cioè `avanza` con quel grado come grado a cui si agisce.
 """
 from __future__ import annotations
 
@@ -37,6 +43,14 @@ def peso(grado: int, rapporto: float) -> float:
 def cambio(agito: int, personale: int, rapporto: float) -> float:
     """Quanto vale sul grado `personale` un punto maturato agendo al grado `agito`."""
     return peso(agito, rapporto) / peso(personale, rapporto)
+
+
+def punti_del_percorso(pct: float) -> float:
+    """**Quanto vale il percorso già fatto in un grado** (D91), in punti maturati a quel grado: il grado intero più la
+    percentuale già maturata, cioè `peso(g) × (1 + pct)` una volta convertito. Spada II 50% → 150 punti di grado II.
+    È un'**ipotesi di chi implementa**, isolata qui: se la percentuale va contata in un altro modo si corregge solo
+    questa funzione."""
+    return INSIGHT_PUNTI + min(100.0, max(0.0, float(pct)))
 
 
 def avanza(grado: int, pct: float, punti: float, *, x: int, rapporto: float,

@@ -1,9 +1,12 @@
-"""Il conto delle consegne (tabella `consegna`; D90).
+"""Il conto delle consegne (tabella `consegna`; D90, D95).
 
 È **il solo modulo che legge e scrive `consegna`**: quante volte ciascun personaggio ha ricevuto ciascuna
-concessione. Serve al limite che chi crea una fonte può dichiarare sulla singola concessione
-(`concessione.limite_consegne`, vuoto = senza limite): raggiunto il limite, le ricezioni dopo non consegnano nulla e
-non danno insight. Chi decide quando una concessione viene ricevuta è app/concessioni.py; qui si conta e basta.
+concessione. Serve a due cose:
+- **il limite** che chi crea una fonte può dichiarare sulla singola concessione (`concessione.limite_consegne`,
+  vuoto = senza limite): raggiunto il limite, le consegne dopo non danno nulla, nemmeno un insight (D90);
+- **ricordare che una concessione vincolata è già valsa** per quel personaggio (D95): la riga nasce la prima volta
+  che la concessione vale per lui, e da lì non dà più il suo insight, nemmeno se smette di valere e poi riprende.
+Chi decide quando una concessione viene ricevuta è app/concessioni.py; qui si conta e basta.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -47,6 +50,14 @@ def segna(db: Session, p: Portatore, concessione_id: int) -> int:
         r.quante, r.ultima_at = int(r.quante) + 1, ora
     db.flush()
     return int(r.quante)
+
+
+def dimentica(db: Session, concessione_id: int) -> None:
+    """Il conto di quella concessione riparte da zero, per tutti: la riga ora concede un'altra cosa, e ciò che era
+    stato ricevuto prima non la riguarda (app/concessioni.py, `imposta`)."""
+    for r in db.scalars(select(Consegna).where(Consegna.concessione_id == concessione_id)):
+        db.delete(r)
+    db.flush()
 
 
 def di_concessioni(db: Session, p: Portatore, concessione_ids) -> dict[int, int]:

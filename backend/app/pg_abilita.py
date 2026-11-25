@@ -103,6 +103,7 @@ MAX_CONTESTO = 2000
 _STESSO = object()  # «non cambiare questo campo»
 FONTE_NASCOSTA = "un effetto nascosto"  # D53: ciò che il giocatore legge al posto del nome di uno status nascosto
 PUNTI_MAX = 10000.0  # il più grande avanzamento che il Master dà in una volta (cento gradi interi)
+_PASSAGGI_MAX = 200  # quante istanze un solo avanzamento può attraversare oltre X (D93): mai raggiunto con PUNTI_MAX
 
 
 class IstanzaNonValida(ValueError):
@@ -924,6 +925,54 @@ def riapprendi(db: Session, r: PgAbilita) -> PgAbilita:
     return nuova
 
 
+def istanza_in_apprendimento(db: Session, portatore: Portatore, abilita_id: int, crea: bool = True) -> PgAbilita | None:
+    """**L'istanza su cui il personaggio sta ancora imparando quell'abilità** (D92, D93): fra le sue (senza
+    `concessione_id`) quella di grado più alto sotto il grado X; a parità di grado la più avanti, poi la più recente.
+    Se non ne ha nessuna sotto X e `crea`, nasce adesso al grado I e allo 0% (D62): accanto alla sua istanza più
+    recente, con la stessa madre (`riapprendi`), oppure come prima istanza se non la conosce affatto (`dai`). Senza
+    `crea` torna None. È il solo punto che decide **dove va il progresso destinato a un'istanza che è già a X**:
+    un insight (app/insight.py) o l'avanzamento oltre il 100% del grado X (`avanza`)."""
+    a = _definizione(db, abilita_id)
+    x = x_di(a)
+    mie = personali(db, portatore, a.voce_id)
+    sotto = [r for r in mie if int(r.grado) < x]
+    if sotto:
+        return max(sotto, key=lambda r: (int(r.grado), float(r.pct), r.id))
+    if not crea:
+        return None
+    return riapprendi(db, mie[-1]) if mie else dai(db, portatore, a.voce_id)
+
+
+def oltre_x(db: Session, portatore: Portatore, abilita_id: int, punti: float, *, grado: int | None = None) -> tuple[list[dict], float]:
+    """**Il progresso destinato a un'istanza che è già a X passa al percorso successivo** (D92, D93): `punti` maturati
+    al grado `grado` (senza indicarlo: il grado X, cioè i punti in eccesso di un'istanza a X) si scrivono
+    sull'istanza in apprendimento (`istanza_in_apprendimento`, che nasce se manca), con la funzione unica del cambio
+    rispetto al grado di chi li riceve, ricalcolato a ogni grado. Se anche quella arriva a X, 100%, ciò che resta
+    prosegue allo stesso modo. Nulla si perde. Ritorna (i passaggi, i punti rimasti senza posto: sempre 0, salvo un
+    numero di passaggi fuori misura): [{istanza_id, nata, punti (al grado indicato), grado_prima, pct_prima, grado,
+    pct}]."""
+    a = _definizione(db, abilita_id)
+    x = x_di(a)
+    g = x if grado is None else max(1, min(int(grado), x))
+    rapporto = regole.rapporto_gradi(db)
+    resto, flusso = float(punti), []
+    for _ in range(_PASSAGGI_MAX):
+        if resto <= 0:
+            break
+        nata = istanza_in_apprendimento(db, portatore, a.voce_id, crea=False) is None
+        r = istanza_in_apprendimento(db, portatore, a.voce_id, crea=True)
+        prima = (int(r.grado), float(r.pct))
+        es = PR.avanza(r.grado, r.pct, resto, x=x, rapporto=rapporto, agito=lambda _g: g)
+        r.grado, r.pct = es.grado, es.pct
+        if r.provvisoria:
+            r.provvisoria = False  # contiene un progresso: è sua (D89)
+        db.flush()
+        flusso.append({"istanza_id": r.id, "nata": nata, "punti": round(resto - es.avanzo, 4),
+                       "grado_prima": prima[0], "pct_prima": _pulito(prima[1]), "grado": int(r.grado), "pct": _pulito(r.pct)})
+        resto = es.avanzo
+    return flusso, max(0.0, resto)
+
+
 def avvisi(db: Session, r: PgAbilita) -> list[str]:
     """Ciò che il Master è bene sappia dopo aver dato un'abilità. Sono informazioni, non blocchi (D10, D13): un ramo si
     apre di norma alla chiusura di un ciclo della skill madre, uno per ciclo (D2)."""
@@ -1014,8 +1063,9 @@ def stato_progresso(db: Session, r: PgAbilita) -> dict:
     sull'abilità, o None), rami (il moltiplicatore che un blocco impone a questo ramo), rami_da, rami_su,
     agito (funzione: il grado a cui agisce quando l'istanza è al grado g)}.
     **Il grado a cui agisce, per il cambio**: il livello concesso se è sopra ciò che il personaggio ha da sé (il
-    prestito), altrimenti il grado di questa istanza; poi il blocco lo limita. Le altre istanze sue non amplificano:
-    chi riapprende un'abilità che ha già a X matura sulla nuova istanza al grado di quella (vedi DOMANDE_IN_SOSPESO)."""
+    prestito), altrimenti il grado di questa istanza; poi il blocco lo limita. **Le altre istanze sue non contano
+    come grado a cui agisce (D94)**: chi riapprende un'abilità che ha già a X matura sulla nuova istanza uno a uno,
+    come la prima volta. Il cambio c'è solo quando agisce a un grado non suo: un prestito o un blocco."""
     a = AB.per_id(db, r.abilita_id)
     x = x_di(a)
     righe = gruppo(db, r)
@@ -1045,10 +1095,15 @@ def avanza(db: Session, r: PgAbilita, punti) -> dict:
     - altrimenti vale com'è: superato il 100% passa al grado dopo.
     Se l'abilità è un **ramo** di un'abilità bloccata, prima i punti si moltiplicano per `blocco_rami`: con 0
     l'avanzamento non produce nulla e `avvisi` lo dice al Master.
-    Al grado X l'istanza si ferma al 100%: i punti che non trovano posto tornano in `avanzo` con un avviso, non
-    spariscono in silenzio (D88). Il livello concesso non avanza: si indica l'istanza personale.
-    Ritorna {istanza_id, punti, moltiplicatore, grado_prima, pct_prima, grado, pct, avanzo, agito (il grado a cui
-    agiva all'inizio), passi [{grado, agito, cambio, punti, pct}], avvisi [testi per il Master]}.
+    **Oltre il 100% del grado X il progresso passa al percorso successivo (D93)**: l'istanza resta a X, 100%, e i
+    punti in eccesso (punti di grado X) vanno all'istanza in apprendimento della stessa abilità, o a una nuova
+    (`oltre_x`), con il cambio rispetto al grado di chi li riceve. `flusso` dice dove sono finiti e `avvisi` lo dice
+    al Master, che può correggere. Il livello concesso non avanza: si indica l'istanza personale.
+    **Riapprendere matura uno a uno (D94)**: il cambio c'è solo in un prestito o in un blocco (`stato_progresso`);
+    avere già la stessa abilità a X non amplifica nulla.
+    Ritorna {istanza_id, punti, moltiplicatore, grado_prima, pct_prima, grado, pct, avanzo (sempre 0: nulla resta
+    fuori), flusso [{istanza_id, nata, punti, grado_prima, pct_prima, grado, pct}], agito (il grado a cui agiva
+    all'inizio), passi [{grado, agito, cambio, punti, pct}], avvisi [testi per il Master]}.
     (`imposta` resta la correzione a mano di grado e percentuale, senza cambio.)"""
     a = AB.per_id(db, r.abilita_id)
     nome = a.voce.nome
@@ -1062,6 +1117,7 @@ def avanza(db: Session, r: PgAbilita, punti) -> dict:
     st = stato_progresso(db, r)
     prima = (int(r.grado), float(r.pct))
     avvisi: list[str] = []
+    flusso: list[dict] = []
     dati = float(punti) * st["rami"]
     if st["rami"] < 1:
         madre = AB.per_id(db, st["rami_su"]).voce.nome
@@ -1072,18 +1128,29 @@ def avanza(db: Session, r: PgAbilita, punti) -> dict:
             avvisi.append(f"«{nome}» discende da «{madre}», bloccata da «{st['rami_da']['nome']}»: il progresso dei "
                           f"rami vale {_n(st['rami'] * 100)}%, {_n(punti)}% dati valgono {_n(dati)}%.")
     if dati > 0:
-        es = PR.avanza(r.grado, r.pct, dati, x=st["x"], rapporto=regole.rapporto_gradi(db), agito=st["agito"])
+        rapporto = regole.rapporto_gradi(db)
+        es = PR.avanza(r.grado, r.pct, dati, x=st["x"], rapporto=rapporto, agito=st["agito"])
         r.grado, r.pct = es.grado, es.pct
         db.flush()
-        if es.avanzo > 0:
-            avvisi.append(f"«{nome}» è al grado {st['x']}, 100%: {_n(es.avanzo)} punti non hanno trovato posto. Non "
-                          "sono stati dati: decidi tu che cosa farne.")
         passi, avanzo = es.passi, es.avanzo
+        if avanzo > 0:
+            # D93: oltre il 100% del grado X nulla si perde. I punti in eccesso sono punti di grado X (il cambio di
+            # un blocco sull'istanza a X li ha già ridotti) e passano all'istanza in apprendimento, o a una nuova
+            in_x = avanzo * PR.cambio(min(st["agito"](int(r.grado)), st["x"]), st["x"], rapporto)
+            flusso, avanzo = oltre_x(db, portatore_di(db, r), r.abilita_id, in_x)
+            for f in flusso:
+                avvisi.append(f"«{nome}» è al grado {st['x']}, 100%: {_n(f['punti'])} punti in eccesso sono passati "
+                              + ("a una nuova istanza" if f["nata"] else "all'istanza che sta riapprendendo")
+                              + f" (dal grado {f['grado_prima']}, {_n(f['pct_prima'])}% al grado {f['grado']}, "
+                              f"{_n(f['pct'])}%). Se non va bene, correggila a mano.")
+            if avanzo > 0:
+                avvisi.append(f"{_n(avanzo)} punti di grado {st['x']} non hanno trovato posto: non sono stati dati, "
+                              "decidi tu che cosa farne.")
     else:
         passi, avanzo = [], 0.0
     return {"istanza_id": r.id, "punti": _pulito(punti), "moltiplicatore": _pulito(st["rami"]),
             "grado_prima": prima[0], "pct_prima": _pulito(prima[1]), "grado": int(r.grado), "pct": _pulito(r.pct),
-            "avanzo": _pulito(avanzo), "agito": st["agito"](prima[0]),
+            "avanzo": _pulito(avanzo), "flusso": flusso, "agito": st["agito"](prima[0]),
             "passi": [{**x, "cambio": round(x["cambio"], 4), "punti": round(x["punti"], 4), "pct": _pulito(x["pct"])}
                       for x in passi],
             "avvisi": avvisi}
@@ -1113,6 +1180,26 @@ def insight_su(db: Session, r: PgAbilita, grado_concesso: int, punti: float = PR
     g = max(1, int(grado_concesso))
     es = PR.avanza(r.grado, r.pct, punti, x=x_di(a), rapporto=regole.rapporto_gradi(db), agito=lambda _g: g)
     r.grado, r.pct = es.grado, es.pct
+    db.flush()
+    return es
+
+
+def sale_a(db: Session, r: PgAbilita, grado: int, punti: float | None = None) -> PR.Avanzamento:
+    """**Consegnata più in alto: si sale, e il proprio percorso diventa insight** (D91). L'istanza personale `r`, che
+    è sotto il grado consegnato, va a quel grado allo 0%; poi ciò che aveva vale come avanzamento: `punti` maturati
+    al suo grado di prima (senza indicarli: `progresso.punti_del_percorso`, il grado intero più la percentuale già
+    maturata), con la funzione unica del cambio. Spada II 0% consegnata al V → V, 24,4%. Solo app/insight.py."""
+    a = AB.per_id(db, r.abilita_id)
+    if r.concessione_id is not None or not matura_progresso(a):
+        raise IstanzaNonValida("Un insight avanza solo l'istanza personale di un incantesimo, un miracolo o una skill.")
+    x = x_di(a)
+    prima = (int(r.grado), float(r.pct))
+    g = max(prima[0], min(int(grado), x))
+    dati = PR.punti_del_percorso(prima[1]) if punti is None else float(punti)
+    es = PR.avanza(g, 0.0, dati, x=x, rapporto=regole.rapporto_gradi(db), agito=lambda _g: prima[0])
+    r.grado, r.pct = es.grado, es.pct
+    if r.provvisoria:
+        r.provvisoria = False  # la consegna la conferma: è sua
     db.flush()
     return es
 

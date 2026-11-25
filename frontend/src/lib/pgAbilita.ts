@@ -101,19 +101,31 @@ export function testoAgito(a: AbilitaConosciuta): string {
   return parti.join(" · ");
 }
 
-/** D89: che cosa è successo dando un avanzamento, da dire al Master. */
+/** D89, D93: che cosa è successo dando un avanzamento, da dire al Master. Oltre il 100% dell'ultimo grado i punti
+ *  passano a un altro percorso: dove, lo dicono gli avvisi del server. */
 export function testoAvanzamento(nome: string, e: Avanzamento): string[] {
-  const righe = [e.grado === e.grado_prima && e.pct === e.pct_prima
+  const fermo = e.grado === e.grado_prima && e.pct === e.pct_prima;
+  const righe = [fermo && (e.flusso ?? []).length > 0
+    ? `«${nome}»: +${pct(e.punti)}% dati, ma è già al grado ${romano(e.grado)}, ${pct(e.pct)}%: i punti passano oltre.`
+    : fermo
     ? `«${nome}»: nessun avanzamento.`
     : `«${nome}»: +${pct(e.punti)}% dati → dal grado ${romano(e.grado_prima)}, ${pct(e.pct_prima)}% al grado ${romano(e.grado)}, ${pct(e.pct)}%`
       + (e.agito !== e.grado_prima ? ` (agiva al grado ${romano(e.agito)})` : "") + "."];
   return [...righe, ...e.avvisi];
 }
 
-/** D88: un insight in una riga. */
+/** D88, D91, D92: un insight in una riga. */
 export function testoInsight(i: Insight): string {
-  return `Insight su «${i.abilita}»: l'ha ricevuta di nuovo al grado ${romano(i.grado_concesso)}${i.fonte ? ` da ${i.fonte}` : ""} `
-    + `e la aveva già. Dal grado ${romano(i.grado_prima)}, ${pct(i.pct_prima)}% al grado ${romano(i.grado_dopo)}, ${pct(i.pct_dopo)}%.`;
+  const da = i.fonte ? ` da ${i.fonte}` : "";
+  const come = `Dal grado ${romano(i.grado_prima)}, ${pct(i.pct_prima)}% al grado ${romano(i.grado_dopo)}, ${pct(i.pct_dopo)}%.`;
+  if (i.verso === "percorso")  // D91: consegnata più in alto, sale; il suo percorso diventa avanzamento
+    return `Insight su «${i.abilita}»: l'ha ricevuta al grado ${romano(i.grado_concesso)}${da} e la aveva più in basso. `
+      + `Sale al grado ricevuto, e il percorso che aveva fatto conta come avanzamento. ${come}`;
+  if (i.istanza_nata)  // D92: la aveva solo al grado massimo, l'insight apre un nuovo percorso
+    return `Insight su «${i.abilita}»: l'ha ricevuta di nuovo al grado ${romano(i.grado_concesso)}${da} e la aveva già al grado massimo. `
+      + `L'insight è andato su un nuovo percorso, nato adesso: al grado ${romano(i.grado_dopo)}, ${pct(i.pct_dopo)}%.`;
+  return `Insight su «${i.abilita}»: l'ha ricevuta di nuovo al grado ${romano(i.grado_concesso)}${da} `
+    + `e la aveva già. ${come}`;
 }
 
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false });

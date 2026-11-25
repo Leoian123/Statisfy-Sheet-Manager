@@ -165,9 +165,10 @@ def test_a_loan_stops_amplifying_when_the_character_catches_up_and_x_is_just_x(c
     r = avanza(client, master, mia, 700)
     assert (r["avanzamento"]["grado"], r["avanzamento"]["pct"], r["avanzamento"]["avanzo"]) == (10, 10, 0)
     assert r.get("richiesta_id") is not None
-    # oltre il 100% del grado X i punti non spariscono in silenzio: il Master lo legge
+    # oltre il 100% del grado X i punti non si perdono (D93): passano a una nuova istanza, e il Master lo legge
     r = avanza(client, master, mia, 150)
-    assert (r["avanzamento"]["pct"], r["avanzamento"]["avanzo"]) == (100, 60) and "non hanno trovato posto" in r["avvisi"][0]
+    assert (r["avanzamento"]["pct"], r["avanzamento"]["avanzo"]) == (100, 0) and "nuova istanza" in r["avvisi"][0]
+    assert [(f["nata"], f["punti"]) for f in r["avanzamento"]["flusso"]] == [(True, 60)]
     # solo il Master, solo punti sensati
     assert client.post(f"{API}/istanze/{mia}/avanza", json={"punti": 0}, headers=master).status_code == 422
     assert client.post(f"{API}/istanze/{mia}/avanza", json={"punti": -3}, headers=master).status_code == 422
@@ -417,15 +418,17 @@ def test_a_grant_never_lowers_and_a_bound_grant_gives_insight_when_the_source_ar
 def test_insight_goes_to_the_instance_being_relearned_and_is_not_dropped_at_x(client, master):
     spada = nuova(client, master, "skill", "Spada")
     prima = dai_abilita(client, master, spada, grado=10)["id"]
-    # la ha già al grado massimo e non la sta riapprendendo: l'insight non ha dove scriversi. Non si applica e non
-    # si scarta: il Master riceve un avviso e decide (D88)
+    # la ha già al grado massimo e non la sta riapprendendo: l'insight va su un nuovo percorso (D92, al posto
+    # dell'avviso «Insight non applicato»). 100 punti di grado III su un'istanza al grado I: II, 97,5%
     tid = consegna(client, master, spada, 3, "Scuola di scherma")
-    assert [(a["grado"], a["pct"]) for a in di(client, master, spada)["sue"]] == [(10, 0)]
+    assert [(a["grado"], a["pct"]) for a in di(client, master, spada)["sue"]] == [(10, 0), (2, 97.5)]
     [tk] = avvisi_master()
-    assert "Insight non applicato" in tk.title and client.get("/api/insight", headers=master).json()["insight"] == []
-    # se la sta riapprendendo ed è già almeno al grado ricevuto, l'insight va lì
-    seconda = riapprendi(client, master, prima)["id"]
-    imposta(client, master, seconda, grado=4)
+    assert "non applicato" not in tk.title and "Insight" in tk.title
+    [ins] = client.get("/api/insight", headers=master).json()["insight"]
+    seconda = ins["istanza_id"]
+    assert seconda != prima and ins["istanza_nata"] is True
+    # se la sta riapprendendo, l'insight va lì
+    imposta(client, master, seconda, grado=4, pct=0)
     togli_titolo(client, master, 1, tid)
     dai_titolo(client, master, 1, tid)
     stato = {a["id"]: (a["grado"], a["pct"]) for a in di(client, master, spada)["sue"]}

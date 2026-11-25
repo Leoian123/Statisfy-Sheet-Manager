@@ -947,3 +947,24 @@ Riassunto in [D83.md](D83.md).
 9. **Tornando alla revisione 0023** chi era incantatore per un titolo, una razza o un'abilità data a mano non lo è più; la passiva resta nel catalogo e sulle schede.
 10. **La revisione 0026 segue per ora la 0023** (scelta 1613): va rimessa in catena dopo le 0024 e 0025.
 11. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+
+## Dopo D91–D100 — D91–D95: insight in tutti i versi, progresso oltre X, insight una volta
+
+Riassunto in [D91_D95.md](D91_D95.md).
+
+1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
+2. **La percentuale già maturata conta nella salita** (scelta 1800): è l'ipotesi scritta in D91. Spada II 50% consegnata al V → V, 36,6%.
+3. **Consegnato il grado X a chi era al IX, 100%**: va a X, 100% e il resto apre un nuovo percorso (D93).
+4. **Dare punti a un'istanza a X, 100% amplifica** (scelta 1811). Vedi DOMANDE_IN_SOSPESO, domanda 1.
+5. **Annullato un insight su un'istanza nata, l'istanza resta vuota** (scelta 1809). La togli tu se non serve.
+6. **Per una salita non c'è «Riapprendi invece»** (scelta 1810).
+7. **Cambiare i punti di un insight oltre X, 100% è rifiutato** (scelta 1813).
+8. **Un insight che porta un'istanza a X non apre la richiesta di specializzazione.** Era già così per ogni insight. La apre un avanzamento o una correzione a mano.
+9. **`limite_consegne` su una concessione vincolata non fa più nulla** (scelta 1817). Corregge il punto 14 di D88–D90. L'editor lo lascia ancora scrivere.
+10. **Chi aveva già una fonte con una concessione vincolata, senza che il programma l'avesse contata, riceve l'insight al primo riallineamento** (scelta 1817): un cambio di classe, un titolo, uno status. Riguarda solo dati nati prima di questa versione.
+11. **Una concessione vincolata di uno status dà l'insight una volta sola**, anche riapplicando lo status. Prima lo dava a ogni applicazione. L'avviso dell'editor (D90) riguarda solo le non vincolate, com'era.
+12. **L'avviso «Insight non applicato» non esiste più.** Quelli già aperti restano fra le richieste: li chiudi tu.
+13. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+14. **File condivisi con D96–D100**: `app/models.py`, `app/pg_abilita.py` (`istanza_in_apprendimento`, `oltre_x`, `sale_a`, il ramo «oltre X» di `avanza`, due docstring), `app/concessioni.py`, `app/routers/pg_abilita.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`, `frontend/src/api/pgAbilita.ts`, `frontend/src/lib/pgAbilita.ts`, `frontend/src/components/AbilitaPersonaggio.tsx`.
+15. **Cambiare l'oggetto di una concessione esistente azzera il suo conto** (scelta 1818): chi la aveva già ricevuta la riceve di nuovo, perché è un'altra cosa.
+16. **La revisione `0028` segue per ora la `0026`** (scelta 1819).
