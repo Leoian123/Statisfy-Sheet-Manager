@@ -5,6 +5,9 @@ Editor del catalogo (Mondo → Status): il Master crea uno status, ne crea un de
 vuoti), lo modifica, lo archivia e lo riporta nel catalogo. È l'unico posto in cui uno status nasce (D4): gli altri
 editor lo scelgono dall'elenco. Tutto si indica per id (genitore, status in cui si trasforma, i due status e il
 risultato di una combinazione); il tipo di danno è un riferimento (D41).
+**Ciò che uno status concede (D81)**: `concessioni` nei corpi di `POST` e `PATCH`, come per titoli, talenti, classi e
+razze (app/concessioni.py). Chi ha addosso lo status ha le concessioni vincolate finché dura; le non vincolate gli
+vengono consegnate quando lo status arriva, e restano.
 Le regole di combinazione si creano e si tolgono. Una regola non applica nulla: quando un portatore si trova addosso i
 due status, il sistema apre una richiesta di decisione (`combinazione_status`) che il Master chiude da
 `POST /api/tickets/{id}/decisione`.
@@ -23,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import catalogo as voci
+from .. import concessioni as CONC
 from .. import modificatori as MOD
 from .. import rules, status
 from .. import tipi_danno as TD
@@ -67,6 +71,8 @@ class StatusIn(BaseModel):
     alias: list[str] | None = Field(None, max_length=20)
     # i modificatori che lo status dà a chi lo ha addosso (passo 8): statistiche, derivate, massimi, potenza
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    # ciò che lo status concede a chi lo ha addosso (D81): [{id?, oggetto_id, vincolata, parametri}], tutte
+    concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class StatusModifica(StatusIn):
@@ -81,13 +87,20 @@ def _catalogo(db: Session, **extra) -> dict:
     nome = {d["id"]: d["nome"] for d in defs}
     tab = status.per_scontro(db)
     tipi = tab["tipi_danno"]
+    conc = CONC.di_fonti(db, [d["id"] for d in defs])
     return {
         **extra,
-        "status": [{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
-                                      "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
-                                      "tipo_danno", "flags", "flags_propri", "alias", "propri", "archiviata",
-                                      "modificatori", "modificatori_ereditati")}
+        # `concessioni` = ciò che lo status concede di suo; `concessioni_ereditate` = quelle degli status da cui
+        # deriva (`da_id`), che chi lo ha addosso riceve allo stesso modo (D81)
+        "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
+                                         "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
+                                         "tipo_danno", "flags", "flags_propri", "alias", "propri", "archiviata",
+                                         "modificatori", "modificatori_ereditati")},
+                    "concessioni": conc.get(d["id"], []),
+                    "concessioni_ereditate": [{**r, "da_id": a} for a in reversed(d["catena"][1:])
+                                              for r in conc.get(a, [])]}
                    for d in defs],
+        "concedibili": CONC.per_editor(db),
         "turno_secondi": rules.TURNO_SECONDI,
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],
@@ -113,7 +126,12 @@ def _campi(data: BaseModel) -> dict:
                                  "nella risposta, campo `rif`), non con il nome.")
     if "modificatori" in campi:
         campi["modificatori"] = MOD.righe_di(campi["modificatori"])
+    if "concessioni" in campi:
+        campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
     return campi
+
+
+_NIENTE = object()  # campo non presente nella richiesta
 
 
 def _errore(ex: Exception) -> HTTPException:
@@ -129,29 +147,36 @@ def catalogo(db: Session = Depends(get_db)):
 @router.post("", status_code=201)
 def crea(data: StatusIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Crea uno status nel catalogo: l'unico modo in cui uno status nasce (D4)."""
+    campi = _campi(data)
+    concede = campi.pop("concessioni", None)
     try:
         s = status.crea(db, data.nome, creata_da=user.id,
-                        **{k: v for k, v in _campi(data).items() if k != "nome" and v is not None})
+                        **{k: v for k, v in campi.items() if k != "nome" and v is not None})
+        note = status.imposta_concessioni(db, s.voce_id, concede, applicata_da=user.id) if concede else []
     except status.StatusNonValido as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
-    return _catalogo(db, id=s.voce_id)
+    return _catalogo(db, id=s.voce_id, note=note)
 
 
 @router.patch("/{status_id}")
-def modifica_status(status_id: int, data: StatusModifica, db: Session = Depends(get_db)):
+def modifica_status(status_id: int, data: StatusModifica, user: User = Depends(current_user),
+                    db: Session = Depends(get_db)):
     """Cambia la definizione: vale subito per chi lo ha addosso e per i derivati. Cambiando il nome, quello di prima
-    resta fra gli altri nomi (le abilità scritte sulle schede lo ritrovano)."""
+    resta fra gli altri nomi (le abilità scritte sulle schede lo ritrovano). `concessioni` (tutte): chi ha addosso lo
+    status riceve subito le nuove e perde le vincolate tolte (D81); `note` dice ciò che è successo."""
     campi = _campi(data)
     for k in ("nome", "polarita", "dispellabile", "danno_proprio"):
         if k in campi and campi[k] is None:
             raise HTTPException(422, f"«{k}» non può essere vuoto.")
+    concede = campi.pop("concessioni", _NIENTE)
     try:
         status.modifica(db, status_id, **campi)
+        note = status.imposta_concessioni(db, status_id, concede, applicata_da=user.id) if concede is not _NIENTE else []
     except status.StatusNonValido as ex:
         raise _errore(ex) from None
     db.commit()
-    return _catalogo(db, id=status_id)
+    return _catalogo(db, id=status_id, note=note)
 
 
 @router.post("/{status_id}/archivia")

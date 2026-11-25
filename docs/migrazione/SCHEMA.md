@@ -222,13 +222,13 @@ Passo 6c-3:
 
 **Dopo D76, D80, D82** (revisione `0021`): dettagli in [D80_D82.md](D80_D82.md).
 
-### 3.7b `concessione` (D18, D80, D82)
-Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi e razze. È **tutto** ciò che una fonte dà.
+### 3.7b `concessione` (D18, D80, D81, D82)
+Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi, razze e status (D81). È **tutto** ciò che una fonte dà.
 
 | Colonna | Note |
 |---|---|
 | id | |
-| fonte_id | FK voce: chi concede (titolo, talento, classe, razza) |
+| fonte_id | FK voce: chi concede (titolo, talento, classe, razza, status) |
 | oggetto_id | FK voce: cosa concede (abilità, status, titolo…). Il tipo di entità è `voce.tipo` dell'oggetto. |
 | vincolata | BOOL, predefinito falso (D80, scelta 1000). Vero: vale solo finché il personaggio ha la fonte, calcolato in lettura. Falso: consegnata quando riceve la fonte, e da lì è sua. Sostituisce `modo` (`tratto` / `dotazione`). |
 | parametri | JSON NULL validato: per esempio il grado di partenza di un'abilità ("Schermidore": Spada al grado 3) |
@@ -251,6 +251,12 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi 
 - Una concessione non vincolata aggiunta dopo viene consegnata a chi detiene la fonte; tolta, ciò che è stato consegnato resta.
 - Da dove viene un'abilità si calcola in lettura (`concessioni.provenienza`): nessun'altra colonna.
 - Dettagli in [D80_D82.md](D80_D82.md).
+
+**Com'è adesso (D81; revisione `0023`).**
+- L'istanza vincolata di un'abilità è il **livello concesso**: il suo grado è quello della concessione. Il progresso del personaggio è un'altra istanza, la sua (§4.3).
+- Quando la concessione smette di valere `concessioni.allinea` toglie il livello concesso e nulla di personale, tranne l'istanza nata al primo uso ancora senza progresso.
+- **Lo status è una fonte.** Lo detiene chi ne ha una riga in `status_istanza` (PG e PNG); `status_istanze.applica` e `rimuovi` avvisano le concessioni. Un derivato porta anche le concessioni dello status da cui deriva. Nessuna colonna nuova: `fonte_id` indica già una voce.
+- Dettagli in [D81.md](D81.md).
 
 ### 3.8 `modificatore`
 Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3).
@@ -334,10 +340,14 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | cicli_chiusi | INTEGER DEFAULT 0. Un'istanza chiude un ciclo solo (D62): per le istanze nuove vale 0 o 1 (scelte 1106, 1107). |
 | usi | INTEGER DEFAULT 0. Lo scrive l'uso (passo 7c). |
 | acquisita_at | |
+| concessione_id | FK concessione NULL, ON DELETE CASCADE (passo 9). Con un valore l'istanza è il **livello concesso** da una fonte in modo vincolato (D80, D81): vive finché la concessione vale, il grado è quello della concessione, non conta usi. |
+| provvisoria | BOOL, predefinito falso (D81, revisione `0023`). Istanza del personaggio nata al primo uso di un'abilità concessa: finché è senza progresso se ne va con la concessione; con almeno l'1% resta e torna falso. |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
 
 **Più istanze della stessa abilità (D62).** «Tornare ai fondamentali» fa nascere una nuova istanza della stessa definizione, al grado I, accanto a quella di prima (stessa madre, se è un ramo). Ogni istanza ha il suo storico d'uso, il suo ramo e la sua specializzazione. Il servizio è `pg_abilita.riapprendi`.
+
+**Livello concesso e progresso personale (D81).** Sono due righe della stessa abilità e dello stesso portatore: una con `concessione_id` e le istanze del personaggio. L'uso di un'abilità concessa si registra sull'istanza personale (`uso_abilita.istanza_id`), che nasce allo 0% al primo uso (`pg_abilita.personale_di`). Solo incantesimi, miracoli e skill: un'attiva o una passiva ha una sola istanza. Il grado all'uso è in §4.7b.
 
 ### 4.3b `ricarica` (D73)
 `(istanza_id PK e FK pg_abilita ON DELETE CASCADE, secondi REAL > 0, lunga BOOLEAN)`. La ricarica in corso di un'istanza: i secondi di tempo di gioco che mancano (D15). `lunga` = non è nata in turni di scontro (ore, giorni, mesi, anni): «Nuovo scontro» e la morte non la svuotano. Scala solo quando per il portatore passa il tempo; nessun uso dell'ora reale. Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1133–1137).
@@ -447,7 +457,7 @@ Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Qu
 ### 4.7b Le letture del grado (D10, D62)
 Funzioni separate, senza scorciatoie:
 - `grado_nodo(istanza)`: il grado di quella sola istanza. Serve a chiudere il suo ciclo;
-- `grado_abilita(istanza)`: **il grado dell'abilità con tutte le sue istanze** (D62). Si sommano i gradi delle istanze a X; se nessuna è a X vale la più alta. I rami non entrano. È il grado con cui l'abilità si usa, per ogni tipo;
+- `grado_abilita(istanza)`: **il grado dell'abilità con tutte le sue istanze** (D62). Si sommano i gradi delle istanze a X; se nessuna è a X vale la più alta. I rami non entrano. È il grado con cui l'abilità si usa, per ogni tipo. **Il livello concesso (D81) non entra nella somma**: il risultato è il più alto fra lui e il grado delle istanze del personaggio (scelta 1300);
 - `grado_complessivo(radice)`: il grado dell'abilità di base più quello di ogni ramo, a qualsiasi profondità;
 - `padroneggiato(istanza)`: l'abilità ha almeno un'istanza al grado X della sua definizione.
 
@@ -456,6 +466,9 @@ Funzioni separate, senza scorciatoie:
 | Spada IV, Spada III | 4 | 4 |
 | Spada X, Spada: Iaido II, Spada V | 10 | 12 |
 | Spada X, Spada: Iaido V, Spada X | 20 | 25 |
+| Spada IV concessa, Spada I sua | 4 | 4 |
+| Spada X concessa, Spada X sua | 10 | 10 |
+| Spada X concessa, Spada X e Spada X sue | 20 | 20 |
 
 Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padronanza per combinare nodi).
 
@@ -954,3 +967,14 @@ Dettagli in [D61_D73.md](D61_D73.md).
 1110. **Una ricarica può durare giorni, mesi o anni di gioco.** Scala quando fai passare il tempo, non con l'orologio vero, e resta dopo lo scontro. (D73)
 1111. **«All In» si ricarica in un giorno di gioco**, senza costo. (D73)
 1112. **«Nuovo scontro» svuota solo le ricariche a turni.** (D73)
+
+### Istanza personale delle abilità concesse e status come fonte (D81)
+Dettagli in [D81.md](D81.md).
+
+1300. **Un'abilità concessa mostra il livello concesso e, a parte, il progresso personale.** (D81)
+1301. **Al primo uso nasce il progresso personale, allo 0%.** Gli usi si contano lì. (D81)
+1302. **Il progresso lo alzi tu**, con «Progresso personale». Il livello concesso si cambia nella fonte. (D81, D66)
+1303. **Persa la fonte resta ciò che il personaggio ha maturato**: con almeno l'1% tiene la sua istanza e il suo storico; senza, l'abilità sparisce. (D81)
+1304. **Tornando alla classe il livello concesso torna**, e il progresso personale è rimasto com'era. (D80, D81)
+1305. **Chi è più in alto del livello concesso usa il suo grado**; un livello concesso a X non raddoppia chi è a X di suo. (scelta 1300)
+1306. **Uno status può concedere un'abilità per la sua durata.** Lo scrivi in Mondo → Status, «Che cosa concede». (D81)

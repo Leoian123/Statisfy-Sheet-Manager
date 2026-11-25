@@ -19,6 +19,17 @@ D1, D2, D10, D11, D20, D32, D59).
   la sua versione dell'abilità, la `specializzazione` è il bonus sempre attivo che nasce alla chiusura di un ciclo.
   La loro meccanica **aggiunge e basta**: effetti, interazioni, rider ed etichette in più. Ogni altro campo
   riscriverebbe la base ed è rifiutato (`aggiunta_valida`).
+- **Livello concesso e progresso personale (D81).** Un'istanza con `concessione_id` è il **livello concesso** da una
+  fonte in modo vincolato: il suo grado è quello della concessione, non raccoglie usi e il Master non lo alza. Il
+  progresso del personaggio sta su un'**istanza personale** (senza `concessione_id`), che nasce allo 0% al primo uso
+  dell'abilità concessa (`personale_di`, segnata `provvisoria`) e raccoglie lo storico. Finché la concessione vale
+  l'abilità si usa al livello concesso, o al grado delle istanze personali se è più alto (`_grado_gruppo`). Quando
+  l'accesso finisce (`togli_concessa`, `chiudi_provvisorie`: le chiama solo app/concessioni.py) nulla di personale
+  si cancella, tranne l'istanza provvisoria ancora senza progresso, che se ne va con il suo storico.
+  **Solo le abilità che maturano progresso** (`matura_progresso`: incantesimi, miracoli e skill, quelle con i cicli)
+  hanno un'istanza personale accanto al livello concesso. Un'attiva o una passiva non ha né percentuale né cicli:
+  di lei il personaggio ha una sola istanza, concessa oppure sua, mai due (una passiva contata due volte darebbe
+  due volte il suo bonus), e l'uso resta sull'istanza che ha.
 - **L'abilità effettiva si calcola in lettura** (`di`): la meccanica della definizione più le aggiunte delle varianti,
   e accanto le specializzazioni, ognuna una passiva. Non si salva mai.
 
@@ -73,6 +84,8 @@ CON_SPECIALIZZAZIONI = ("incantesimo", "miracolo", "skill")  # D2: i tre tipi ch
 CICLI_MAX = 999
 MAX_CONTESTO = 2000
 _STESSO = object()  # «non cambiare questo campo»
+FONTE_NASCOSTA = "un effetto nascosto"  # D53: ciò che il giocatore legge al posto del nome di uno status nascosto
+SOGLIA_PROGRESSO = 1.0  # D81: «anche solo l'1%» è progresso maturato; sotto, l'istanza provvisoria non ne ha
 
 
 class IstanzaNonValida(ValueError):
@@ -118,8 +131,8 @@ def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
 
 def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
-    vincolata a una fonte (D80) e una del personaggio possono stare insieme: contano allo stesso modo, finché la
-    concessione vale (scelta tecnica 1143)."""
+    vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per
+    il grado lo dice `_grado_gruppo`."""
     col, chi = (PgAbilita.pg_id, r.pg_id) if r.pg_id is not None else (PgAbilita.npc_id, r.npc_id)
     return list(db.scalars(select(PgAbilita).where(col == chi, PgAbilita.abilita_id == r.abilita_id).order_by(PgAbilita.id)))
 
@@ -128,6 +141,39 @@ def di_tratto(db: Session, p: Portatore) -> list[PgAbilita]:
     """Le istanze che il portatore ha **perché una fonte gliele concede come tratto** (`concessione_id`, passo 9).
     Le chiede app/concessioni.py, il solo che decide quando nascono e quando spariscono."""
     return [r for r in _righe(db, p) if r.concessione_id is not None]
+
+
+def personali(db: Session, p: Portatore, abilita_id: int) -> list[PgAbilita]:
+    """Le istanze **del personaggio** di quella abilità (senza `concessione_id`), dalla più vecchia: il suo progresso
+    (D81), comprese quelle provvisorie."""
+    return [r for r in istanze_di(db, p, abilita_id) if r.concessione_id is None]
+
+
+def concessa(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
+    """L'istanza con cui il portatore ha quell'abilità **per una concessione vincolata** (il livello concesso, D81);
+    None se nessuna fonte gliela concede adesso. Ce n'è al massimo una per abilità (`concessioni.allinea`)."""
+    return next((r for r in istanze_di(db, p, abilita_id) if r.concessione_id is not None), None)
+
+
+def posto(db: Session, r: PgAbilita) -> tuple[int, int]:
+    """(quante istanze, quale è questa da 1) fra quelle che si contano insieme a `r` (D62): le istanze personali
+    della stessa abilità. Il livello concesso (D81) non è un'istanza del ciclo del personaggio: sta a sé, (1, 1)."""
+    if r.concessione_id is not None:
+        return 1, 1
+    mie = [g.id for g in gruppo(db, r) if g.concessione_id is None]
+    return len(mie), mie.index(r.id) + 1
+
+
+def matura_progresso(a: Abilita) -> bool:
+    """Su quell'abilità un personaggio matura un progresso suo (D81)? Solo i tipi che salgono di grado a cicli:
+    incantesimi, miracoli e skill. È l'unico punto che lo decide."""
+    return a.sottotipo in CON_SPECIALIZZAZIONI
+
+
+def senza_progresso(r: PgAbilita) -> bool:
+    """L'istanza non ha maturato nulla (D81): è al grado I, sotto l'1% e senza cicli chiusi. È l'unico punto che lo
+    decide."""
+    return int(r.grado) <= 1 and float(r.pct) < SOGLIA_PROGRESSO and int(r.cicli_chiusi) == 0
 
 
 def lega_concessione(db: Session, r: PgAbilita, concessione_id: int | None) -> None:
@@ -285,8 +331,15 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       una sfera), deriva_da_id, deriva_catena (lei e le skill da cui deriva, per id: D64) — tutti letti dalla
       definizione, mai salvati sull'istanza;
       x (il grado che chiude il ciclo), grado (di questa istanza), pct, cicli_chiusi, usi, acquisita_at;
-      istanze (quante istanze di questa abilità ha il portatore, D62), istanza_n (quale è questa, da 1: la più
-      vecchia), grado_abilita (D62: la somma dei gradi delle istanze a X, altrimenti il più alto), a_x (questa
+      istanze (quante istanze **sue** di questa abilità ha il portatore, D62), istanza_n (quale è questa, da 1: la
+      più vecchia); il livello concesso non si conta fra le sue (per lui 1 e 1);
+      provvisoria (D81: istanza personale nata al primo uso di un'abilità concessa; finché è senza progresso se ne
+      va con la concessione), livello_concesso (il grado a cui una fonte gli concede adesso questa abilità; vuoto se
+      nessuna), concessa_id (su un'istanza sua: l'id dell'istanza del livello concesso, se c'è), personale (solo
+      sul livello concesso: {id, grado, pct, usi, provvisoria, istanze} del suo progresso, l'istanza personale più
+      recente; vuoto finché non l'ha mai usata);
+      grado_abilita (il grado con cui l'abilità si usa: D62 sulle sue istanze — la somma di quelle a X, altrimenti
+      la più alta — e mai sotto il livello concesso, D81), a_x (questa
       istanza è al grado X), ciclo_chiuso (questa istanza ha già chiuso il suo ciclo: ha la sua passiva);
       padroneggiata (D10, D62: l'abilità ha almeno un'istanza al grado X), radice_id (la radice del suo albero),
       complessivo (solo sulle radici: il grado complessivo, D10 e D62: il grado dell'abilità di base più quello di
@@ -331,6 +384,24 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
         stessa.setdefault(r.abilita_id, []).append(r)
     x_def = {i: d["x_ciclo"] or AB.X_PREDEFINITO for i, d in defs.items()}
     grado_ab = {i: _grado_gruppo(rs, x_def[i]) for i, rs in stessa.items()}
+    # D81: il livello concesso e le istanze del personaggio sono due cose; D62 conta solo le seconde
+    mie = {i: [g for g in rs if g.concessione_id is None] for i, rs in stessa.items()}
+    data = {i: next((g for g in rs if g.concessione_id is not None), None) for i, rs in stessa.items()}
+    # D53: il nome di uno status nascosto lo legge solo il Master, anche come fonte di un'abilità
+    if not nascosti and any(f["fonte_tipo"] == "status" for f in fonti.values()):
+        from . import status_istanze
+        celate = status_istanze.fonti_nascoste(db, p)
+        fonti = {i: ({"concessione_id": f["concessione_id"], "fonte_id": None, "fonte": FONTE_NASCOSTA,
+                      "fonte_tipo": f["fonte_tipo"], "vincolata": f["vincolata"], "nascosta": True}
+                     if f["fonte_tipo"] == "status" and f["fonte_id"] in celate else f) for i, f in fonti.items()}
+
+    def personale_out(r: PgAbilita) -> dict | None:
+        sue = mie[r.abilita_id]
+        if r.concessione_id is None or not sue:
+            return None
+        g = sue[-1]
+        return {"id": g.id, "grado": g.grado, "pct": _pulito(g.pct), "usi": sum(s.usi for s in sue),
+                "provvisoria": bool(g.provvisoria), "istanze": len(sue)}
 
     def complessivo(r: PgAbilita) -> int:
         nodi, coda = {}, list(stessa[r.abilita_id])
@@ -366,7 +437,13 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 "deriva_da_id": d["deriva_da_id"], "deriva_catena": list(d["deriva_catena"]),
                 "x": x, "grado": r.grado, "pct": _pulito(r.pct),
                 "cicli_chiusi": r.cicli_chiusi, "usi": r.usi, "acquisita_at": r.acquisita_at,
-                "istanze": len(stessa[r.abilita_id]), "istanza_n": stessa[r.abilita_id].index(r) + 1,
+                "istanze": len(mie[r.abilita_id]) if r.concessione_id is None else 1,
+                "istanza_n": mie[r.abilita_id].index(r) + 1 if r.concessione_id is None else 1,
+                # D81: il livello concesso (di una fonte) e il progresso personale (del personaggio), distinti
+                "provvisoria": bool(r.provvisoria),
+                "livello_concesso": data[r.abilita_id].grado if data[r.abilita_id] is not None else None,
+                "concessa_id": data[r.abilita_id].id if data[r.abilita_id] is not None and r.concessione_id is None else None,
+                "personale": personale_out(r),
                 "grado_abilita": grado_ab[r.abilita_id], "a_x": r.grado >= x, "ciclo_chiuso": _ciclo_chiuso(r, x),
                 "padroneggiata": any(g.grado >= x for g in stessa[r.abilita_id]), "radice_id": radice(r).id,
                 "complessivo": complessivo(r) if profondita == 0 else None,
@@ -473,11 +550,16 @@ def grado_nodo(r: PgAbilita) -> int:
 
 
 def _grado_gruppo(righe: Iterable[PgAbilita], x: int) -> int:
-    """D62 su un elenco di istanze della stessa abilità: la somma dei gradi di quelle a X; se nessuna è a X, il più
-    alto. È l'unico punto che lo calcola."""
-    gradi = [int(r.grado) for r in righe]
+    """Il grado di un'abilità dalle sue istanze. È l'unico punto che lo calcola.
+    - **Le istanze del personaggio (D62)**: la somma dei gradi di quelle a X; se nessuna è a X, il più alto.
+    - **Il livello concesso (D81)**: un'istanza vincolata a una fonte non è un ciclo del personaggio e non entra nella
+      somma. Finché la concessione vale l'abilità si usa al livello concesso; se il personaggio da sé è arrivato più
+      in alto vale il suo. Quindi: il più alto fra il livello concesso e il grado delle istanze personali."""
+    righe = list(righe)
+    gradi = [int(r.grado) for r in righe if r.concessione_id is None]
     a_x = [g for g in gradi if g >= x]
-    return sum(a_x) if a_x else max(gradi, default=0)
+    suo = sum(a_x) if a_x else max(gradi, default=0)
+    return max([suo, *(int(r.grado) for r in righe if r.concessione_id is not None)])
 
 
 def grado_abilita(db: Session, r: PgAbilita) -> int:
@@ -555,10 +637,114 @@ def _pct(pct) -> float:
     return float(pct)
 
 
+def _nuova_personale(db: Session, p: Portatore, abilita_id: int) -> PgAbilita:
+    """L'istanza personale più recente di quell'abilità; se non c'è nasce adesso, **provvisoria**, al grado I e allo
+    0% (D81). Se l'abilità è un ramo sta sotto l'istanza personale della skill madre, che nasce allo stesso modo se
+    manca: un'istanza del personaggio non resta appesa a un livello concesso, che può sparire."""
+    mie = personali(db, p, abilita_id)
+    if mie:
+        return mie[-1]
+    a = AB.per_id(db, abilita_id)
+    madre = _nuova_personale(db, p, a.deriva_da_id) if a.deriva_da_id is not None else None
+    r = PgAbilita(**chiave_di(p), abilita_id=a.voce_id, parent_id=madre.id if madre is not None else None, grado=1,
+                  pct=0.0, acquisita_at=_ora(), provvisoria=True)
+    db.add(r)
+    db.flush()
+    return r
+
+
+def personale_di(db: Session, r: PgAbilita, *, crea: bool = False) -> PgAbilita | None:
+    """**L'istanza personale** dell'abilità di `r` (D81): `r` stessa se è del personaggio; se `r` è il livello
+    concesso, la sua istanza personale più recente (è lei che raccoglie lo storico e il progresso). Con `crea`, se
+    non c'è nasce adesso allo 0%, provvisoria: è ciò che succede **al primo uso** di un'abilità concessa (app/uso.py)
+    e quando il Master vuole alzarne il progresso prima che sia stata usata.
+    Un'abilità che non matura progresso (`matura_progresso`) non ha un'istanza personale: torna `r`."""
+    if r.concessione_id is None or not matura_progresso(AB.per_id(db, r.abilita_id)):
+        return r  # un'attiva o una passiva concessa non ha un'istanza personale: l'uso resta su di lei
+    p = portatore_di(db, r)
+    mie = personali(db, p, r.abilita_id)
+    if mie:
+        return mie[-1]
+    return _nuova_personale(db, p, r.abilita_id) if crea else None
+
+
+def livello_concesso(db: Session, r: PgAbilita, grado: int) -> None:
+    """Il grado di un'istanza vincolata è quello scritto nella sua concessione (D81: il livello concesso è della
+    fonte), entro il grado X della definizione. Solo app/concessioni.py."""
+    grado = max(1, min(int(grado), x_di(AB.per_id(db, r.abilita_id))))
+    if r.grado != grado or r.pct:
+        r.grado, r.pct = grado, 0.0
+        db.flush()
+
+
+def togli_concessa(db: Session, r: PgAbilita) -> list[int]:
+    """**L'accesso concesso finisce** (D81): si toglie l'istanza vincolata `r`, con le sue particolarità. Nulla del
+    personaggio sparisce con lei: un ramo **suo** aperto sotto il livello concesso passa sotto la sua istanza
+    personale della skill madre (che nasce provvisoria se manca); un ramo a sua volta concesso se ne va con la madre
+    (se la sua concessione vale ancora, `concessioni.allinea` lo fa rinascere dove può). Ritorna gli id tolti.
+    Solo app/concessioni.py; dopo chiama `chiudi_provvisorie`."""
+    if r.concessione_id is None:
+        raise IstanzaNonValida("Non è un'abilità concessa da una fonte.")
+    p = portatore_di(db, r)
+    tolte: list[int] = []
+    for f in _figli(db, r):
+        if f.concessione_id is not None:
+            tolte += togli_concessa(db, f)
+        else:
+            f.parent_id = _nuova_personale(db, p, r.abilita_id).id
+    db.flush()
+    for part in _particolarita_di(db, [r.id]):
+        db.delete(part)
+    db.flush()
+    db.delete(r)
+    db.flush()
+    return [*tolte, r.id]
+
+
+def chiudi_provvisorie(db: Session, p: Portatore) -> list[int]:
+    """**Che cosa resta del progresso quando l'accesso concesso finisce** (D81). Per ogni istanza provvisoria del
+    portatore la cui abilità nessuna fonte gli concede più:
+    - se non ha maturato nulla (`senza_progresso`), non regge rami e non ha particolarità, si toglie **con il suo
+      storico d'uso**;
+    - altrimenti resta al personaggio com'è, con il suo storico, e non è più provvisoria: è sua.
+    Un'istanza provvisoria la cui abilità è ancora concessa non si tocca. Ritorna gli id tolti.
+    Solo app/concessioni.py (`allinea`), dopo aver tolto e creato le istanze vincolate."""
+    tolte: list[int] = []
+    while True:
+        righe = _righe(db, p)
+        ancora = {r.abilita_id for r in righe if r.concessione_id is not None}
+        aperte = {r.id for r in righe if r.provvisoria and r.concessione_id is None and r.abilita_id not in ancora}
+        if not aperte:
+            return tolte
+        figli: dict[int, list[int]] = {}
+        for r in righe:
+            if r.parent_id is not None:
+                figli.setdefault(r.parent_id, []).append(r.id)
+        con_particolarita = {x.istanza_id for x in _particolarita_di(db, aperte)}
+        fatte = 0
+        for r in righe:
+            if r.id not in aperte or any(f in aperte for f in figli.get(r.id, [])):
+                continue  # prima i rami: una madre provvisoria aspetta di sapere se le resta qualcosa sotto
+            if senza_progresso(r) and not figli.get(r.id) and r.id not in con_particolarita:
+                db.delete(r)  # lo storico (uso_abilita, uso_nodo) e la ricarica vanno via con lei: ON DELETE CASCADE
+                tolte.append(r.id)
+            else:
+                r.provvisoria = False
+            fatte += 1
+        db.flush()
+        if not fatte:
+            return tolte
+
+
 def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: float = 0,
         concessione_id: int | None = None, madre_id: int | None = None) -> PgAbilita:
     """**Dà** al portatore un'abilità del catalogo che non conosce: nasce la sua istanza, al grado I se non indicato.
     (Un'altra istanza di un'abilità che conosce già nasce con `riapprendi`, D62.)
+    **«Conoscere» riguarda le istanze del personaggio (D81)**: chi ha un'abilità solo perché una fonte gliela concede
+    può riceverla anche come sua (nasce la sua istanza personale, accanto al livello concesso). Se di suo ha solo
+    l'istanza provvisoria nata al primo uso, darla la conferma: non è più provvisoria, e sale al grado e alla
+    percentuale indicati se sono più alti. Un'abilità che non matura progresso (attiva, passiva) non si sdoppia:
+    darla a chi la ha per una concessione fa diventare sua l'istanza che ha già.
     Se la definizione è un ramo (deriva da un'altra skill, D20) l'istanza nasce **sotto quella della skill madre**:
     è così che si apre un ramo dell'albero del personaggio (D2). Il personaggio deve già conoscere la madre; se ne
     ha più istanze (D62) il ramo nasce sotto quella indicata da `madre_id` (l'istanza che chiude il ciclo: lo sa
@@ -571,11 +757,32 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
     nome = a.voce.nome
     if a.voce.stato == "archiviata":
         raise IstanzaNonValida(f"«{nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
-    if conosce(db, p, a.voce_id) is not None:
-        raise IstanzaNonValida(f"{p.name} conosce già «{nome}».")
+    sue = istanze_di(db, p, a.voce_id)
+    if concessione_id is not None:
+        if any(r.concessione_id is not None for r in sue):
+            raise IstanzaNonValida(f"{p.name} ha già «{nome}» da una concessione.")
+    else:
+        mie = [r for r in sue if r.concessione_id is None]
+        if any(not r.provvisoria for r in mie):
+            raise IstanzaNonValida(f"{p.name} conosce già «{nome}».")
+        if mie:  # solo l'istanza nata al primo uso di un'abilità concessa: darla è confermarla (D81)
+            r = mie[-1]
+            voluto = (_grado(grado, x_di(a)), _pct(pct))
+            if voluto > (r.grado, r.pct):
+                r.grado, r.pct = voluto
+            r.provvisoria = False
+            db.flush()
+            return r
+        if sue and not matura_progresso(a):  # la ha solo per una concessione, e di lei si ha una sola istanza
+            r = sue[0]
+            r.concessione_id = None
+            db.flush()
+            return r
     madre = None
     if a.deriva_da_id is not None:
         madri = istanze_di(db, p, a.deriva_da_id)
+        # un ramo del personaggio sta di preferenza sotto un'istanza sua, uno concesso sotto quella concessa (D81)
+        madri = [m for m in madri if (m.concessione_id is None) == (concessione_id is None)] or madri
         if not madri:
             origine = AB.per_id(db, a.deriva_da_id).voce.nome
             raise IstanzaNonValida(f"«{nome}» è un ramo di «{origine}»: {p.name} deve prima conoscere «{origine}».")
@@ -662,8 +869,13 @@ def rimuovi(db: Session, r: PgAbilita, *, con_rami: bool = False, di_tratto: boo
 
 def imposta(db: Session, r: PgAbilita, *, grado=_STESSO, pct=_STESSO, cicli_chiusi=_STESSO) -> PgAbilita:
     """Il Master corregge a mano grado, percentuale e cicli chiusi di un'istanza: cambiano solo i campi indicati.
-    I cicli chiusi non scendono sotto quello dell'ultima specializzazione che l'istanza ha."""
+    I cicli chiusi non scendono sotto quello dell'ultima specializzazione che l'istanza ha.
+    **Solo un'istanza del personaggio (D81)**: il livello concesso è della fonte e si cambia nella concessione; il
+    progresso si alza sull'istanza personale (`personale_di`)."""
     a = AB.per_id(db, r.abilita_id)
+    if r.concessione_id is not None:
+        raise IstanzaNonValida(f"«{a.voce.nome}» qui è il livello concesso da una fonte: si cambia nella concessione. Il "
+                               "progresso del personaggio si alza sulla sua istanza personale.")
     if grado is not _STESSO:
         r.grado = _grado(grado, x_di(a))
     if pct is not _STESSO:

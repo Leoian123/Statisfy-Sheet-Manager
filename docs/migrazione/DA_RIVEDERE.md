@@ -828,7 +828,7 @@ Se «Re dei Giochi» avesse avuto un modificatore diretto, la passiva si sarebbe
 2. **La revisione, invece, converte non vincolato** (scelta 1008), come dice D80 per ciò che esiste. Nei dati reali non converte nulla.
 3. **Nell'editor il bonus nuovo nasce non vincolato** (il predefinito). Per un titolo va spuntato «vincolato» se deve sparire con il titolo.
 4. **Le passive dei bonus compaiono fra le abilità del personaggio**, una per bonus. Con molti titoli l'elenco si allunga.
-5. **Finché D81 non è fatto**, un'abilità vincolata che smette di valere perde le sue specializzazioni e il suo storico d'uso, com'era per i titoli dal passo 9 (scelta 1002).
+5. ~~Finché D81 non è fatto, un'abilità vincolata che smette di valere perde le sue specializzazioni e il suo storico d'uso (scelta 1002).~~ **Fatto con D81**: vedi «Dopo D61–D82 — D81».
 6. **I flag di classe non seguono la classe attuale** (scelta 1004): vedi DOMANDE_IN_SOSPESO.
 7. **Un talento non vincolato che cambia il tetto**: perso il talento, la passiva resta ma il tetto no (scelta 1011). È l'unico caso in cui una passiva consegnata smette di fare qualcosa.
 8. **Sul tetto vale anche `somma`** (scelta 1012); D69 nomina `imposta` e `aumenta`.
@@ -863,3 +863,24 @@ Riassunto in [D61_D73.md](D61_D73.md).
 17. **Tornando alla revisione di prima le istanze in più si uniscono** (scelta 1141) e le ricariche lunghe diventano turni.
 18. **File condivisi con le parti A e C**: `app/titoli.py` (la ricarica di «All In» nel seed), `app/models.py`, `app/engine.py`, `app/routers/scontri.py`, `app/rules.py`, `app/serialize.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `tests/conftest.py`.
 19. **La revisione `0022` segue la `0021`** della parte A.
+
+## Dopo D61–D82 — D81: istanza personale e status come fonte
+
+Riassunto in [D81.md](D81.md).
+
+1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
+2. **Livello concesso a X più istanza personale a X vale X, non 20** (scelta 1300). Corregge la scelta 1143 e il punto 15 della parte B.
+3. **Se il personaggio è più in alto del livello concesso vale il suo** (scelta 1300). D81 alla lettera direbbe il livello concesso: domanda in DOMANDE_IN_SOSPESO.
+4. **Chi conosce già l'abilità riceve anche il livello concesso** (scelta 1306): sulla scheda sono due righe, «Spada» e «Spada (personale)».
+5. **Il grado di un'abilità concessa non si corregge più sulla scheda** (scelta 1307): `PATCH` risponde 422. Si cambia nella concessione, e vale per tutti quelli che hanno la fonte.
+6. **Un livello concesso che il Master aveva alzato a mano torna al grado della concessione** la prima volta che le concessioni di quel personaggio si riallineano. Sui dati reali non c'è nessuna istanza.
+7. **«Senza progresso» è sotto l'1%** (scelta 1304): lo 0,5% non basta a tenere l'istanza.
+8. **L'istanza nata al primo uso non compare nel pannello d'azione** finché la concessione vale (scelta 1313). Un'istanza personale non provvisoria sì, come «Spada (personale)»: ha la sua ricarica, come ogni istanza (parte B, punto 8).
+9. **Un'attiva o una passiva concessa non lascia nulla** (scelta 1310): domanda in DOMANDE_IN_SOSPESO.
+10. **Varianti e specializzazioni sul livello concesso si perdono con lui** (scelta 1316): domanda in DOMANDE_IN_SOSPESO.
+11. **Gli usi contati prima di D81 su un'istanza vincolata restano lì** (D59): non passano all'istanza personale. La revisione dice quanti sono.
+12. **Lo status concede solo a PG e PNG** (scelta 1319), non agli esemplari di creatura.
+13. **Uno status applicato a metà scontro concede**: l'abilità compare fra quelle del combattente alla sua azione successiva.
+14. **Uno status avuto senza riga non consegna le sue non vincolate** (scelta 1321). Un titolo concede vincolato uno status che a sua volta dà «una volta» un'abilità: quell'abilità non arriva finché lo status non viene applicato.
+15. **Tornando alla revisione 0022** le concessioni degli status si tolgono, e ciò che davano resta a chi lo aveva.
+16. **La modalità dimostrativa del frontend** non conosce i campi nuovi.

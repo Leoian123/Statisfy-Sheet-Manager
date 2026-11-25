@@ -25,6 +25,10 @@ D30, D59).
   togliere dopo (`correggi_overcast`). Vale allo stesso modo per gli incantesimi combinati: `COMBO_GRADE` non c'è più.
 - **Lo storico (D2)**: ogni uso è una riga di `uso_abilita` con i suoi nodi in `uso_nodo`, e l'istanza conta un uso
   in più. Ogni tiro con un bonus da un'abilità ha i suoi nodi in `roll_nodo`.
+- **L'uso di un'abilità concessa si registra sull'istanza personale (D81)**: il livello concesso è della fonte e non
+  raccoglie nulla. Al primo uso nasce l'istanza personale del personaggio, allo 0% (`pg_abilita.personale_di`), e da
+  lì lo storico è suo. L'uso da solo non fa crescere nulla (D66): il progresso lo alza il Master su quell'istanza.
+  La ricarica resta dell'istanza usata (app/ricariche.py).
 """
 from __future__ import annotations
 
@@ -72,12 +76,13 @@ def istanza_di_chiave(testo) -> int | None:
 
 def _nodo(db: Session, r: PgAbilita, profondita: int = 0) -> dict:
     """Un nodo come si mostra: `grado` = quello con cui l'abilità si usa scegliendolo (D62: tutte le istanze di quella
-    abilità), `grado_istanza` = quello di questa sola istanza; `istanze` e `istanza_n` distinguono più istanze."""
+    abilità), `grado_istanza` = quello di questa sola istanza; `istanze` e `istanza_n` distinguono più istanze del
+    personaggio; `concessa` = è il livello concesso da una fonte (D81)."""
     a = AB.per_id(db, r.abilita_id)
-    stesse = PA.gruppo(db, r)
+    istanze, n = PA.posto(db, r)
     return {"id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome, "parent_id": r.parent_id,
             "profondita": profondita, "grado": PA.grado_abilita(db, r), "grado_istanza": PA.grado_nodo(r),
-            "istanze": len(stesse), "istanza_n": [g.id for g in stesse].index(r.id) + 1, "x": PA.x_di(a),
+            "istanze": istanze, "istanza_n": n, "x": PA.x_di(a), "concessa": r.concessione_id is not None,
             "padroneggiato": PA.padroneggiato(db, r)}
 
 
@@ -265,6 +270,15 @@ def _citate(m: Mapping, tab: Mapping) -> dict:
     return out
 
 
+def nome_istanza(x: Mapping) -> str:
+    """Ciò che distingue un'istanza nel nome di un'abilità (`x` = una voce di `pg_abilita.di`): « (2ª istanza)» fra
+    più istanze del personaggio (D62), « (personale)» per una sua istanza accanto al livello concesso (D81)."""
+    quale = f"{x['istanza_n']}ª istanza" if x["istanze"] > 1 else ""
+    if x.get("concessa_id") is not None:
+        return f" (personale{', ' + quale if quale else ''})"
+    return f" ({quale})" if quale else ""
+
+
 def per_motore(db: Session, p: Portatore) -> list[dict]:
     """**Le abilità che il personaggio può usare**, nella forma che il motore riceve (engine.py, «Abilità»): solo
     quelle del catalogo che conosce (D59) e che hanno una meccanica. Di ognuna la meccanica effettiva (base più
@@ -284,7 +298,11 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
         r = righe[x["id"]]
         # D62: il grado con cui l'abilità si usa è quello dell'abilità, con tutte le sue istanze. Più istanze della
         # stessa abilità sono voci distinte (ognuna ha il suo storico): il nome dice quale
-        nome = x["nome"] + (f" ({x['istanza_n']}ª istanza)" if x["istanze"] > 1 else "")
+        # D81: accanto al livello concesso, le istanze del personaggio si dicono «personali». Quella nata al primo uso
+        # è la stessa abilità, senza nulla di suo: finché la concessione vale non è una voce a sé (le sue
+        # specializzazioni, se ne avesse, restano passive attive)
+        nome = x["nome"] + nome_istanza(x)
+        doppia = x["provvisoria"] and x["concessa_id"] is not None and not x["varianti"]
         base = {"istanza_id": x["id"], "abilita_id": x["abilita_id"], "tipo_abilita": x["tipo"], "fonte": "catalogo",
                 "grado": x["grado_abilita"], "efficacia": x["efficacia"] or x["grado_abilita"],
                 "livello_lancio": x["livello_lancio"],
@@ -294,7 +312,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                 # qui per gli effetti con base `potenza`. Senza, un effetto così varrebbe 0. `mods` = i modificatori
                 # che lo scontro non ricalcola da solo (passo 8); quelli degli status li aggiunge il motore, dal vivo
                 **({"potenza": potenze[x["id"]]} if x["id"] in potenze else {})}
-        if x["mech"]:
+        if x["mech"] and not doppia:
             grezza = dict(x["mech"])
             if x["tipo"] == "incantesimo":
                 grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
@@ -348,18 +366,23 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
     storico e i suoi nodi. **L'uso si registra sui nodi scelti (D64)**: contano un uso in più i nodi del paradigma e,
     se non è una skill, l'istanza stessa (un incantesimo si esegue con i nodi delle sue sfere ma resta lui a essere
     lanciato); una skill eseguita con una sua specializzazione conta sulla specializzazione. `storico` segue la stessa
-    regola. `bersagli` = su chi ([{pg_id}|{npc_id}|{creatura_id}|{nome}]), `turno` = il round dello scontro."""
+    regola. `bersagli` = su chi ([{pg_id}|{npc_id}|{creatura_id}|{nome}]), `turno` = il round dello scontro.
+    **Un'abilità concessa (D81)**: l'uso si registra sull'istanza personale del personaggio, non sul livello concesso.
+    Se non c'è ancora nasce adesso, allo 0%: è il primo uso. Vale per l'istanza usata e per ogni nodo del paradigma.
+    L'uso conta e basta (D66): percentuale e grado li alza il Master."""
+    r = PA.personale_di(db, r, crea=True)
+    nodi = list(dict.fromkeys(_personale(db, n) for n in par["nodi"]))
     u = UsoAbilita(istanza_id=r.id, scontro_id=scontro_id, turno=turno, bersagli=[dict(b) for b in bersagli][:40],
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    at=_ora(), grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da)
     db.add(u)
     db.flush()
-    for n in par["nodi"]:
+    for n in nodi:
         db.add(UsoNodo(uso_id=u.id, istanza_id=n))
     grado_prima = r.grado
     db.flush()
-    for x in _contate(db, r, par["nodi"]):
+    for x in _contate(db, r, nodi):
         PA.segna_uso(db, x, 1)
     db.flush()
     if r.grado != grado_prima:
@@ -368,6 +391,13 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
         # arriva al grado X nasce la richiesta di specializzazione (D2, passo 7d)
         RA.alla_chiusura(db, r)
     return u
+
+
+def _personale(db: Session, istanza_id: int) -> int:
+    """L'id dell'istanza su cui si registra l'uso di quel nodo: lei stessa, o la sua istanza personale se è un
+    livello concesso (D81; nasce se manca)."""
+    n = db.get(PgAbilita, istanza_id)
+    return PA.personale_di(db, n, crea=True).id if n is not None else istanza_id
 
 
 def _contate(db: Session, r: PgAbilita, nodi: Iterable[int]) -> list[PgAbilita]:
@@ -444,7 +474,11 @@ def storico(db: Session, r: PgAbilita, limite: int = 50) -> list[dict]:
     """Gli ultimi usi **registrati su quell'istanza**, dal più recente: il materiale su cui il Master costruisce la
     specializzazione (D2), di quella sola istanza (D62). Sono gli usi eseguiti con lei come nodo del paradigma (anche
     di un'altra abilità: l'incantesimo lanciato con questa conoscenza di sfera, D64) e, se non è una skill, i suoi.
-    Di ognuno i nodi del paradigma, con il nome letto adesso dal catalogo."""
+    Di ognuno i nodi del paradigma, con il nome letto adesso dal catalogo.
+    Per un livello concesso (D81) è lo storico della sua istanza personale: vuoto finché non è mai stata usata."""
+    r = PA.personale_di(db, r)
+    if r is None:
+        return []
     come_nodo = select(UsoNodo.uso_id).where(UsoNodo.istanza_id == r.id)
     candidati = list(db.scalars(select(UsoAbilita).where((UsoAbilita.istanza_id == r.id) | UsoAbilita.id.in_(come_nodo))
                                 .order_by(UsoAbilita.id.desc()).limit(1000)))

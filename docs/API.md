@@ -1188,6 +1188,29 @@ Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/D80_D82.m
 - **Tetto (D69)**: `GET /api/catalogo/modificatori` elenca il parametro `tetto` per `critico` e `blocco`. Una riga `{bersaglio_tipo: "derivata", derivata: "critico"|"blocco", parametro: "tetto", tipo, valore}` è accettata solo nel `bonus` di un **talento**, o su una passiva che nessuna fonte diversa da un talento concede. Altrove → 422 («lo cambia solo un talento»). `imposta` a 0 o meno → 422.
 - **Scontro**: un combattente PG porta `tetti: {critico, blocco}`; il motore non li supera.
 
+## Istanza personale delle abilità concesse e status come fonte (D81)
+
+Dettagli in `docs/migrazione/D81.md`.
+
+- **`AbilitaConosciuta`, campi nuovi**:
+  - `livello_concesso`: il grado a cui una fonte concede adesso quell'abilità; `null` se nessuna. C'è su ogni riga di quell'abilità.
+  - `personale` (solo sulla riga del livello concesso, quella con `concessione_id`): `{id, grado, pct, usi, provvisoria, istanze}` dell'istanza personale più recente; `null` finché l'abilità non è mai stata usata, e sempre per un'attiva o una passiva.
+  - `concessa_id` (solo su un'istanza del personaggio): l'id dell'istanza del livello concesso, se c'è.
+  - `provvisoria`: istanza del personaggio nata al primo uso di un'abilità concessa.
+  - `istanze` e `istanza_n` contano le sole istanze del personaggio; il livello concesso porta 1 e 1.
+  - `grado_abilita`: il più alto fra il livello concesso e il grado delle istanze del personaggio (D62).
+- **Usare un'abilità concessa** (`POST /api/characters/{id}/abilita`, un'azione di scontro, `POST /api/abilita/istanze/{id}/usi`): l'uso si registra sull'istanza personale, che nasce allo 0% se manca. `uso.istanza_id` e `uso.nodi[].istanza_id` sono l'istanza personale.
+- `GET /api/abilita/istanze/{id}/usi` sul livello concesso → lo storico dell'istanza personale.
+- `POST /api/abilita/istanze/{id}/personale` → `Conosciute` con `id` = l'istanza personale di quell'abilità concessa. Se non c'è nasce adesso, allo 0%. Solo Master. Su un'istanza del personaggio torna lei.
+- `PATCH /api/abilita/istanze/{id}` sul livello concesso → 422: il grado è quello della concessione. Si alza l'istanza personale.
+- `POST /api/abilita/portatori/{tipo}/{id}` a chi ha l'abilità solo per una concessione: nasce (o viene confermata) la sua istanza personale. Per un'attiva o una passiva l'istanza che ha diventa sua. 422 «conosce già» solo se ne ha già una sua, non provvisoria.
+- Un nodo del paradigma porta `concessa: bool`.
+- **Status come fonte**:
+  - `POST /api/status` e `PATCH /api/status/{id}` accettano `concessioni: [{id?, oggetto_id, vincolata?, parametri?}]` (tutte: diventano quelle mandate). Niente `bonus`: uno status ha i suoi `modificatori`.
+  - La risposta porta `concedibili` e, per ogni status, `concessioni` e `concessioni_ereditate` (quelle degli status da cui deriva, con `da_id`); `note` dopo una scrittura che cambia le concessioni.
+  - `concessa_da.fonte_tipo` può essere `"status"`. Se lo status è nascosto al giocatore (D53), chi non è il Master riceve `{fonte: "un effetto nascosto", fonte_id: null, nascosta: true}`; lo stesso in `concessa_da` della spiegazione di un numero.
+  - Vale per PG e PNG. Le concessioni vincolate valgono finché lo status è addosso; le non vincolate sono consegnate quando lo status arriva.
+
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
 (`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Uno status nasce solo

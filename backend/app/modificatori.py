@@ -501,6 +501,9 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
         return []
     from . import concessioni  # import locale: concessioni usa questo modulo
     da = concessioni.provenienza(db, p, {istanza.id: istanza for _, istanza, _ in righe}.values())
+    # D53: se la fonte è uno status che il giocatore non vede, il suo nome lo legge solo il Master (D81)
+    from . import status_istanze
+    celate = status_istanze.fonti_nascoste(db, p) if any(f["fonte_tipo"] == "status" for f in da.values()) else set()
     out = []
     for m, istanza, nome in righe:
         f = da.get(istanza.id)
@@ -509,6 +512,8 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
         if f is not None:
             origine.update(fonte_id=f["fonte_id"], fonte_nome=f["fonte"], fonte_tipo=f["fonte_tipo"],
                            vincolata=f["vincolata"])
+            if f["fonte_tipo"] == "status" and f["fonte_id"] in celate:
+                origine["fonte_nascosta"] = True
         out.append({**_riga_calcolo(m), "fonte": "passiva", "istanza_id": None,
                     "ordine": [istanza.acquisita_at or "", m.id], "origine": origine})
     return out

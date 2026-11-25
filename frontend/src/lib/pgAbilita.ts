@@ -22,9 +22,30 @@ export function progresso(a: AbilitaConosciuta): string {
   return `Grado ${romano(a.grado)} · ${pct(a.pct)}%${a.cicli_chiusi ? ` · ${a.cicli_chiusi} ${a.cicli_chiusi === 1 ? "ciclo chiuso" : "cicli chiusi"}` : ""}`;
 }
 
-/** Il nome di un'istanza quando il personaggio ne ha più d'una della stessa abilità (D62): «Spada (2ª)». */
+/** Il nome di un'istanza quando il personaggio ne ha più d'una della stessa abilità (D62): «Spada (2ª)». Accanto al
+ *  livello concesso da una fonte (D81) le istanze del personaggio si dicono personali: «Spada (personale)». */
 export function nomeIstanza(a: AbilitaConosciuta): string {
-  return a.istanze > 1 ? `${a.nome} (${a.istanza_n}ª)` : a.nome;
+  const quale = a.istanze > 1 ? `${a.istanza_n}ª` : "";
+  if (a.concessa_id != null) return `${a.nome} (personale${quale ? `, ${quale}` : ""})`;
+  return quale ? `${a.nome} (${quale})` : a.nome;
+}
+
+/** Questa riga è il livello concesso da una fonte, vincolato (D81)? */
+export const eConcessa = (a: AbilitaConosciuta): boolean => a.concessione_id != null;
+
+/** Su questa abilità un personaggio matura un progresso suo (D81)? Solo i tipi con i cicli; lo decide il server. */
+export const maturaProgresso = (a: AbilitaConosciuta): boolean => haSpecializzazioni(a);
+
+/** D81, in una riga: il livello concesso e, a parte, il progresso personale. "" se la riga non è un livello concesso
+ *  o se l'abilità non matura progresso. */
+export function testoConcesso(a: AbilitaConosciuta): string {
+  if (!eConcessa(a) || !maturaProgresso(a)) return "";
+  const p = a.personale;
+  const suo = p
+    ? `progresso personale: grado ${romano(p.grado)} · ${pct(p.pct)}% · ${p.usi} ${p.usi === 1 ? "uso" : "usi"}`
+      + (p.provvisoria && p.grado <= 1 && p.pct < 1 ? " (senza progresso: se ne va con la concessione)" : "")
+    : "nessun progresso personale: nasce al primo uso";
+  return `Livello concesso ${romano(a.grado)} · ${suo}`;
 }
 
 /** D62: il grado dell'abilità con più istanze: la somma di quelle a X; se nessuna è a X, la più alta. È la stessa
@@ -47,6 +68,8 @@ export function sottoRiga(a: AbilitaConosciuta): string {
 export function lettureGrado(a: AbilitaConosciuta): string {
   const parti: string[] = [];
   if (a.istanze > 1) parti.push(`${a.istanze} istanze di questa abilità: all'uso vale grado ${a.grado_abilita} (la somma di quelle al grado ${romano(a.x)}, altrimenti la più alta)`);
+  if (a.livello_concesso != null && !eConcessa(a)) parti.push(`una fonte la concede al grado ${romano(a.livello_concesso)}: finché la concessione vale si usa al grado ${romano(a.grado_abilita)}`);
+  if (a.provvisoria) parti.push("nata al primo uso dell'abilità concessa: con almeno l'1% resta al personaggio anche quando la concessione finisce");
   if (a.ciclo_chiuso) parti.push("ciclo chiuso: resta a questo grado, padroneggiata per sempre");
   if (a.padroneggiata) parti.push("padroneggiata: si può combinare con altri nodi padroneggiati del suo albero");
   if (a.complessivo != null && a.complessivo !== a.grado_abilita) parti.push(`grado complessivo dell'albero ${a.complessivo}`);

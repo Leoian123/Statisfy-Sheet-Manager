@@ -1,9 +1,9 @@
-"""Le concessioni (docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18, **D80, D82**, scelta tecnica 1000).
+"""Le concessioni (docs/migrazione/SCHEMA.md §3.7b; D6, D9, D18, **D80, D81, D82**, scelta tecnica 1000).
 
 È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità», ed è
 **tutto** ciò che una fonte dà (D82: una fonte non porta modificatori diretti; un bonus è un'abilità passiva che
-porta il modificatore, concessa da qui). Le fonti sono i titoli, i talenti, le classi e le razze, ognuna
-registrandosi con `registra_fonte`.
+porta il modificatore, concessa da qui). Le fonti sono i titoli, i talenti, le classi, le razze e **gli status**
+(D81: uno status concede per la sua durata), ognuna registrandosi con `registra_fonte`.
 
 Una concessione è `{fonte_id, oggetto_id, vincolata, parametri}`, tutti id del catalogo. **Un solo campo** dice
 come arriva (D80, scelta 1000):
@@ -19,15 +19,28 @@ Che cosa si può concedere, e come si realizza:
 
 | Oggetto | vincolata | non vincolata | `parametri` |
 |---|---|---|---|
-| un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché la concessione vale: `allinea` la crea e la toglie | `pg_abilita.dai`, una volta, se non la conosce già: un'istanza sua, senza `concessione_id` | `grado`: il grado di partenza |
+| un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché la concessione vale: `allinea` la crea e la toglie. È il **livello concesso** (D81) | `pg_abilita.dai`, una volta, se non la conosce già di suo: un'istanza sua, senza `concessione_id` | `grado`: il livello concesso, o il grado di partenza |
 | uno **status** | lo ha addosso finché la concessione vale, **senza una riga** e senza durata: si legge da qui (`status_vincolati`) | `status_istanze.applica`, una volta, origine `sistema`, con la durata scritta (vuota = perenne) | `stack`, `valore`; `durata_s` solo se non vincolata |
 
 **Perché un'abilità vincolata ha un'istanza.** Un'abilità si usa con la sua istanza: l'id serve alle ricariche, allo
 storico d'uso, al paradigma, al diario (passo 7c). La verità resta il calcolo (`_concesse`): l'istanza è la riga che
 serve a usarla, tenuta allineata in un punto solo (`allinea`), chiamato ogni volta che il possesso o le concessioni
-cambiano. Non ha né nome né meccanica. D81 (non ancora fatto) separerà il livello concesso dal progresso personale
-con un'istanza propria al primo uso: il punto in cui agganciarla è `allinea`, che è l'unico a sapere quando una
-concessione vincolata comincia e smette di valere.
+cambiano. Non ha né nome né meccanica.
+
+**Livello concesso e progresso personale (D81).** L'istanza vincolata è il livello concesso: il suo grado è quello
+scritto nella concessione (`allinea` lo tiene uguale) e il personaggio la ha anche se conosce già l'abilità di suo.
+Il progresso è un'altra riga, l'istanza personale, che nasce allo 0% al primo uso (app/uso.py) e raccoglie lo
+storico. `allinea` è l'unico a sapere quando una concessione vincolata comincia e smette di valere: quando smette
+toglie il livello concesso e **nulla di personale**, tranne l'istanza nata al primo uso che è ancora senza progresso
+(`pg_abilita.chiudi_provvisorie`). Se la concessione torna a valere il livello concesso rinasce, e l'istanza
+personale è rimasta com'era.
+
+**Lo status come fonte (D81).** Chi ha addosso uno status (una riga di `status_istanza`: lo dice
+app/status_istanze.py, che avvisa qui quando uno status arriva e quando se ne va) ha ciò che lo status concede:
+- **vincolata** = finché lo status è addosso. Vale anche per uno status che il portatore ha senza riga, perché
+  un'altra fonte glielo concede in modo vincolato (`vincolanti` segue la catena);
+- **non vincolata** = consegnata una volta, quando lo status arriva (non a ogni stack), e resta dopo che è finito.
+Solo PG e PNG (l'esemplare di una creatura non ha abilità del catalogo).
 
 **Da dove viene un'abilità (`provenienza`).** Si calcola in lettura, senza altre colonne (D80: «nessun'altra
 modifica allo schema»): un'istanza vincolata viene dalla sua concessione; un'istanza del personaggio viene dalla
@@ -52,6 +65,7 @@ from sqlalchemy.orm import Session
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import rules
+from . import status as ST
 from . import status_istanze as SI
 from .models import Abilita, Character, Concessione, Npc, Status, Voce
 
@@ -65,6 +79,7 @@ GRADO_MAX = 99
 NOME_MAX = 120
 _PARAMETRI = {"abilita": ("grado",), "status": ("stack", "valore", "durata_s")}
 NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
+# Le fonti che non hanno modificatori propri (D82). Uno status li ha: è una fonte (D81) ma anche qualcosa che agisce.
 SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza) non porta modificatori diretti: un bonus è un'abilità "
                       "passiva concessa. Scrivilo in «bonus»: nasce la passiva e la concessione che la dà.")
 
@@ -139,8 +154,59 @@ def detenute(db: Session, p: Portatore) -> list[dict]:
 
 
 def vincolanti(db: Session, p: Portatore) -> list[dict]:
-    """Le fonti le cui concessioni vincolate valgono adesso per il portatore, dalla più vecchia."""
-    return _ordinate(v for f in _fonti_registrate().values() for v in f.vincolanti(db, p))
+    """Le fonti le cui concessioni vincolate valgono adesso per il portatore, dalla più vecchia. **Uno status che il
+    portatore ha per una concessione vincolata** (senza riga: `status_vincolati`) è a sua volta una fonte (D81), con
+    gli status da cui deriva: la catena si segue finché aggiunge qualcosa, una volta per status."""
+    fonti = [v for f in _fonti_registrate().values() for v in f.vincolanti(db, p)]
+    visti = {f["voce_id"] for f in fonti}
+    nuove = list(fonti)
+    genitori: dict | None = None
+    while nuove:
+        da = {f["voce_id"]: f for f in nuove}
+        righe = db.execute(select(Concessione.fonte_id, Voce.id).join(Voce, Voce.id == Concessione.oggetto_id)
+                           .where(Concessione.fonte_id.in_(da), Concessione.vincolata.is_(True), Voce.tipo == "status")
+                           .order_by(Concessione.id)).all()
+        nuove = []
+        for fonte_id, sid in righe:
+            if genitori is None:
+                genitori = ST.genitori(db)
+            for a in ST.catena_di(genitori, sid):
+                if a not in visti:
+                    visti.add(a)
+                    nuove.append({"voce_id": a, "tipo": "status", "nome": "",
+                                  "acquisito_at": da[fonte_id].get("acquisito_at") or ""})
+        if nuove:
+            nomi = _nomi(db, {f["voce_id"] for f in nuove})
+            for f in nuove:
+                f["nome"] = nomi[f["voce_id"]].nome if f["voce_id"] in nomi else f"status {f['voce_id']}"
+            fonti += nuove
+    return _ordinate(fonti)
+
+
+def _per_chi_vincola(db: Session, v: Voce, visti: set[int] | None = None) -> list:
+    """Tutti quelli per cui le concessioni vincolate di quella fonte valgono adesso. Per uno status: chi lo ha
+    addosso e chi lo ha perché un'altra fonte glielo concede in modo vincolato (lui o uno status che ne deriva)."""
+    visti = set() if visti is None else visti
+    if v.id in visti:
+        return []
+    visti.add(v.id)
+    out = list(_fonti_registrate()[v.tipo].vincolati(db, v.id))
+    if v.tipo == "status":
+        genitori = ST.genitori(db)
+        ids = [i for i in genitori if v.id in ST.catena_di(genitori, i)]
+        q = (select(Voce).join(Concessione, Concessione.fonte_id == Voce.id)
+             .where(Concessione.oggetto_id.in_(ids), Concessione.vincolata.is_(True)).order_by(Voce.id))
+        for fonte in db.scalars(q).unique():
+            if fonte.tipo in _FONTI:
+                out += _per_chi_vincola(db, fonte, visti)
+    return out
+
+
+def ci_sono_fonti(db: Session, tipo: str) -> bool:
+    """Almeno una voce di quel tipo concede qualcosa? (Lo chiede app/status_istanze.py prima di seguire uno status
+    come fonte: quasi sempre la risposta è no, e costa una lettura.)"""
+    return db.scalar(select(Concessione.id).join(Voce, Voce.id == Concessione.fonte_id).where(Voce.tipo == tipo)
+                     .limit(1)) is not None
 
 
 # ---------------------------------------------------------------- validazione
@@ -446,7 +512,7 @@ def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[C
     detentori = f.detentori(db, v.id)
     # prima le istanze vincolate alle righe che spariscono passano a un'altra concessione che vale, o si tolgono: la
     # riga non si cancella finché un'istanza la indica (il CASCADE del database resta la rete di sicurezza)
-    for p in [*f.vincolati(db, v.id), *detentori]:
+    for p in [*_per_chi_vincola(db, v), *detentori]:
         chiave = (type(p).__name__, p.id)
         if chiave not in visti:
             visti.add(chiave)
@@ -469,6 +535,8 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
     v = _fonte(db, fonte)
     if bonus is None:
         return []
+    if v.tipo == "status":
+        raise ConcessioneNonValida("Uno status porta già i suoi modificatori: scrivili lì, non come bonus concesso.")
     if isinstance(bonus, (str, bytes, Mapping)) or not isinstance(bonus, Iterable):
         raise ConcessioneNonValida("Bonus: un elenco.")
     bonus = list(bonus)
@@ -513,16 +581,26 @@ def _nome_bonus(db: Session, fonte: Voce, testi: list[str]) -> str:
 
 
 def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str]:
-    """**Il solo punto che crea e toglie le istanze vincolate** (`pg_abilita.concessione_id`). Porta le abilità che il
-    portatore ha per una concessione vincolata a ciò che vale adesso (`_concesse`, il calcolo di D80):
-    - un'abilità concessa che non conosce nasce, al grado indicato dai parametri (I se non c'è);
-    - una che conosce già per conto suo resta sua, e non diventa vincolata: persa la fonte la tiene;
+    """**Il solo punto che crea e toglie le istanze vincolate** (`pg_abilita.concessione_id`): il **livello concesso**
+    (D81). Porta le abilità che il portatore ha per una concessione vincolata a ciò che vale adesso (`_concesse`, il
+    calcolo di D80):
+    - un'abilità concessa nasce come istanza vincolata, al grado indicato dai parametri (I se non c'è), **anche se
+      il personaggio la conosce già di suo**: livello concesso e progresso personale sono due righe distinte, e le
+      sue istanze non si toccano. Solo per le abilità che maturano progresso (`pg_abilita.matura_progresso`:
+      incantesimi, miracoli, skill): un'attiva o una passiva che conosce già di suo resta sua e non nasce una
+      seconda volta (una passiva contata due volte darebbe due volte il suo bonus);
+    - il grado dell'istanza vincolata resta quello della concessione che vale;
     - un'istanza la cui concessione **non è più vincolata** diventa del personaggio (gli è stata consegnata);
     - un'istanza la cui concessione non vale più passa a un'altra concessione vincolata che vale per la stessa
-      abilità, se c'è; altrimenti si toglie, con le sue particolarità e i suoi rami. La concessione resta: se torna
-      a valere (il personaggio riprende il titolo, o torna a quella classe) l'istanza rinasce.
+      abilità, se c'è; altrimenti **l'accesso finisce** e si toglie, con le sue particolarità
+      (`pg_abilita.togli_concessa`: i rami del personaggio aperti sotto di lei passano sotto la sua istanza
+      personale). La concessione resta: se torna a valere (il personaggio riprende il titolo, torna a quella classe,
+      riceve di nuovo lo status) il livello concesso rinasce;
+    - **nulla di personale si cancella**, con una sola eccezione (`pg_abilita.chiudi_provvisorie`): l'istanza nata al
+      primo uso che è ancora senza progresso se ne va con il suo storico; con anche solo l'1% resta, ed è sua.
     `senza` = concessioni che stanno per sparire: non contano più. Si chiama quando una fonte viene acquisita o
-    persa, quando la classe attuale cambia e quando le concessioni di una fonte cambiano. Ritorna le note."""
+    persa (uno status che arriva o finisce compreso), quando la classe attuale cambia e quando le concessioni di una
+    fonte cambiano. Ritorna le note."""
     senza = set(senza)
     volute: dict[int, dict] = {}
     for t in _concesse(db, p, "abilita", vincolata=True):
@@ -536,17 +614,19 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
         if t is not None:
             if r.concessione_id != t["concessione_id"]:
                 PA.lega_concessione(db, r, t["concessione_id"])
+            PA.livello_concesso(db, r, int(t["parametri"].get("grado") or 1))
             continue
         c = db.get(Concessione, r.concessione_id)
         if c is not None and not c.vincolata and c.id not in senza:
             PA.lega_concessione(db, r, None)  # la concessione non è più vincolata: ciò che aveva gli resta
         else:
-            PA.rimuovi(db, r, con_rami=True, di_tratto=True)
+            PA.togli_concessa(db, r)  # l'accesso finisce: il progresso del personaggio resta (D81)
     restano = dict(volute)
     while restano:  # una skill prima dei suoi rami: si ripete finché qualcosa nasce
         nate = 0
         for oid, t in list(restano.items()):
-            if PA.conosce(db, p, oid) is not None:
+            if PA.concessa(db, p, oid) is not None or (
+                    PA.conosce(db, p, oid) is not None and not PA.matura_progresso(db.get(Abilita, oid))):
                 del restano[oid]
                 continue
             try:
@@ -562,20 +642,26 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
             PA.dai(db, p, oid, grado=int(t["parametri"].get("grado") or 1), concessione_id=t["concessione_id"])
         except PA.IstanzaNonValida as e:
             note.append(f"{p.name} non riceve l'abilità concessa da «{t['fonte']}»: {e}")
+    PA.chiudi_provvisorie(db, p)
     return note
 
 
 def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicata_da: int | None = None,
               zitta: bool = False) -> list[str]:
     """**Consegna** al portatore ciò che una concessione non vincolata dà: da qui è suo (scelta 1000). Un'abilità che
-    conosce già resta com'è. `zitta` = non dire ciò che è andato come previsto (una consegna a molti)."""
+    conosce già **di suo** resta com'è; se la ha solo perché un'altra fonte gliela concede in modo vincolato la
+    riceve lo stesso, come istanza sua (D81: l'istanza nata al primo uso viene confermata). `zitta` = non dire ciò
+    che è andato come previsto (una consegna a molti)."""
     o = db.get(Voce, c.oggetto_id)
     par = c.parametri or {}
     if o.tipo == "abilita":
-        if PA.conosce(db, p, o.id) is not None:
+        if any(not r.provvisoria for r in PA.personali(db, p, o.id)):
             return [] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la conosce già, resta com'è."]
+        era = PA.concessa(db, p, o.id)
         try:
             r = PA.dai(db, p, o.id, grado=int(par.get("grado") or 1))
+            if era is not None and r.id == era.id:  # un'attiva o una passiva che aveva solo per una concessione
+                return [] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la aveva per una concessione, ora è sua."]
             return [f"{p.name} riceve «{o.nome}» al grado {r.grado} ({fonte})."]
         except PA.IstanzaNonValida as e:
             return [f"«{o.nome}» ({fonte}) non è stata data a {p.name}: {e}"]
@@ -605,3 +691,8 @@ def persa(db: Session, p: Portatore) -> list[str]:
     """Il portatore ha appena perso una fonte: le concessioni vincolate che venivano solo da lei smettono di valere.
     Ciò che gli era stato consegnato resta."""
     return allinea(db, p)
+
+
+# Gli status addosso sono fonti di concessioni (D81): chi li ha lo sa app/status_istanze.py, che questo modulo usa già
+# per applicare gli status concessi. Titoli, talenti, classi e razze si registrano dai loro moduli.
+registra_fonte("status", SI.fonti_addosso, SI.portatori_con)

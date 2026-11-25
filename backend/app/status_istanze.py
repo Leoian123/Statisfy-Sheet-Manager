@@ -40,6 +40,14 @@ qui: il personaggio lo ha finché possiede il titolo, e lo si legge ogni volta d
 non si toglie: si perde con la fonte); `carica_su` lo porta nello stato di uno scontro, segnato `tratto`, perenne e
 non dissolvibile; `sincronizza` non lo scrive mai sulle righe.
 
+**Uno status è una fonte di concessioni (D81).** Uno status del catalogo può concedere abilità e altri status per
+la sua durata, come un titolo o una classe. Chi lo «ha» è chi ne ha un'istanza addosso (`fonti_addosso`,
+`portatori_con`: le funzioni con cui lo status si registra come fonte in app/concessioni.py); un derivato porta anche
+le concessioni di ciò da cui deriva, come ne porta flag e modificatori. `applica` e `rimuovi` sono le sole vie per
+cui uno status arriva o se ne va, e sono loro ad avvisare le concessioni (`_fonti_cambiate`): così vale allo stesso
+modo a mano, in scontro, per il tempo che passa, alla morte, dopo il riposo. Solo PG e PNG: l'esemplare di una
+creatura non ha abilità del catalogo (`pg_abilita` non lo prevede), quindi per lui uno status non concede nulla.
+
 **Avviso alla scadenza (passo 9, D9).** Quando un'istanza a tempo finisce e la definizione dello status ha il flag
 `avvisa_scadenza` (proprio o ereditato), il Master riceve un avviso (app/avvisi.py): fuori dagli scontri da
 `passa_tempo` e da `Scorrere.salva`, in uno scontro da `avvisa_scadenze`, che legge ciò che il motore ha visto scadere
@@ -148,6 +156,7 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
         raise IstanzaNonValida(f"La polarità di uno status è una fra: {', '.join(ST.POLARITA)}.")
     if veicolo is not None and veicolo not in VEICOLI:
         raise IstanzaNonValida(f"L'origine di uno status è una fra: {', '.join(VEICOLI)}.")
+    prima = _fonti_prima(db, p)
     r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
@@ -157,13 +166,94 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
                       veicolo=veicolo, origine_pg_abilita_id=origine_pg_abilita_id, usata_da_pg_id=usata_da_pg_id)
     db.add(r)
     db.flush()
+    _fonti_cambiate(db, p, prima, applicata_da)
     return r
 
 
 def rimuovi(db: Session, r: StatusIstanza) -> None:
-    """**Rimuovi**: toglie l'istanza dal portatore."""
+    """**Rimuovi**: toglie l'istanza dal portatore. Se era l'ultima di quello status, ciò che lo status concedeva in
+    modo vincolato smette di valere (D81)."""
+    p = portatore_di(db, r)
+    prima = _fonti_prima(db, p)
     db.delete(r)
     db.flush()
+    _fonti_cambiate(db, p, prima, None)
+
+
+# ---------------------------------------------------------------- lo status come fonte di concessioni (D81)
+
+def _fonti_ids(db: Session, p: Portatore, *, solo_visibili: bool = False) -> set[int]:
+    """Gli status che il portatore ha addosso con una riga, ognuno con ciò da cui deriva (per id)."""
+    ids = {r.status_id for r in _righe(db, p) if not solo_visibili or r.visibile_al_giocatore}
+    if not ids:
+        return set()
+    genitori = ST.genitori(db)
+    return {a for i in ids for a in ST.catena_di(genitori, i)}
+
+
+def fonti_addosso(db: Session, p) -> list[dict]:
+    """Gli status che il portatore ha addosso, come **fonti di concessioni**: [{voce_id, tipo, nome, acquisito_at}],
+    uno per status (da quando ne ha la prima istanza), con gli status da cui derivano. Solo PG e PNG."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return []
+    righe = _righe(db, p)
+    if not righe:
+        return []
+    genitori = ST.genitori(db)
+    quando: dict[int, str] = {}
+    for r in righe:
+        for a in ST.catena_di(genitori, r.status_id):
+            quando.setdefault(a, r.applicata_at or "")
+    nomi = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(list(quando)))).all())
+    return [{"voce_id": i, "tipo": "status", "nome": nomi.get(i) or f"status {i}", "acquisito_at": q}
+            for i, q in quando.items()]
+
+
+def portatori_con(db: Session, status_id: int) -> list:
+    """I PG e i PNG che hanno addosso quello status, o uno che ne deriva."""
+    genitori = ST.genitori(db)
+    ids = [i for i in genitori if status_id in ST.catena_di(genitori, i)]
+    if not ids:
+        return []
+    out: list = []
+    for modello, col in ((Character, StatusIstanza.pg_id), (Npc, StatusIstanza.npc_id)):
+        out += list(db.scalars(select(modello).where(modello.id.in_(
+            select(col).where(StatusIstanza.status_id.in_(ids), col.is_not(None)))).order_by(modello.id)).unique())
+    return out
+
+
+def fonti_nascoste(db: Session, p) -> set[int]:
+    """Gli status che il portatore ha addosso **solo** con istanze nascoste al giocatore (D53), con ciò da cui
+    derivano: come fonti di una concessione il giocatore non ne legge il nome."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return set()
+    return _fonti_ids(db, p) - _fonti_ids(db, p, solo_visibili=True)
+
+
+def _fonti_prima(db: Session, p) -> set[int] | None:
+    """Gli status-fonte che il portatore ha prima di una scrittura; None se non c'è nulla da seguire (non è un PG o
+    un PNG, oppure nessuno status del catalogo concede qualcosa: il caso di sempre, che costa una lettura)."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return None
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    return _fonti_ids(db, p) if concessioni.ci_sono_fonti(db, "status") else None
+
+
+def _fonti_cambiate(db: Session, p, prima: set[int] | None, applicata_da: int | None) -> None:
+    """Dopo `applica` o `rimuovi`: se il portatore ha uno status che prima non aveva, riceve ciò che quello status
+    concede (le non vincolate consegnate una volta, le vincolate finché lo ha); se ne ha perso uno, le sue
+    concessioni vincolate smettono di valere (D81)."""
+    if prima is None:
+        return
+    from . import concessioni
+    dopo = _fonti_ids(db, p)
+    note: list[str] = []
+    for sid in sorted(dopo - prima):
+        note += concessioni.acquisita(db, p, sid, applicata_da=applicata_da)
+    if prima - dopo and not dopo - prima:
+        note += concessioni.persa(db, p)
+    for n in note:
+        log.info("Concessioni di uno status: %s", n)
 
 
 def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, valore=_STESSO, visibile=_STESSO,

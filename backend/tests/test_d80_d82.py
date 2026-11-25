@@ -166,7 +166,8 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     assert "text(" not in testo and "exec_driver_sql" not in testo
     rev = revisione()
     assert (rev.revision, rev.down_revision) == ("0021", "0020") and rev.RARITA == rules.RARITA_CHIAVI
-    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) == set(concessioni._fonti_registrate())
+    # D81: dopo la 0021 anche lo status è una fonte di concessioni; è la sola che porta modificatori suoi
+    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) == set(concessioni._fonti_registrate()) - {"status"}
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):

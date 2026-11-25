@@ -28,6 +28,8 @@ export interface ParadigmNode {
    *  somma di quelle a X, altrimenti la più alta. `grado_istanza` = quello di questa sola istanza. */
   grado: number; x: number; padroneggiato: boolean;
   grado_istanza?: number; istanze?: number; istanza_n?: number;
+  /** D81: il nodo è il livello concesso da una fonte, non un'istanza del personaggio */
+  concessa?: boolean;
 }
 /** Un albero del paradigma: quello della skill, oppure quello della conoscenza di una sfera dell'incantesimo.
  *  `radice_id` null = il personaggio non ha studiato quella sfera (lancia lo stesso, con grado 0). */

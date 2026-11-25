@@ -4,11 +4,13 @@
 import { useState } from "react";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { ModificatoriEditor } from "../../components/ModificatoriEditor";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { bozzaDa, erroreBozze, righeDa, testoModificatori, type Limiti } from "../../lib/modificatori";
+import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 import {
   UNITA, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, norm, numero, possibiliGenitori, secondiDi, sottoStatus,
   type Unita,
@@ -82,6 +84,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     tipo: status?.propri.tipo_danno == null ? "" : status.propri.tipo_danno === `voce:${status.id}` ? PROPRIO : status.propri.tipo_danno,
     alias: (status?.alias ?? []).join(", "),
     mods: (status?.modificatori ?? []).map(bozzaDa),
+    conc: (status?.concessioni ?? []).map(bozzaConcDa),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
@@ -94,7 +97,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     : !intero(soglia) ? "La soglia è un intero da 1 a 99, oppure vuota."
     : m.durata.trim() !== "" && secondi == null ? "La durata suggerita è un numero maggiore di zero, oppure vuota."
     : m.diventa_id != null && soglia == null ? "Per trasformarsi in un altro status serve la soglia di stack."
-    : erroreBozze(m.mods, LIMITI_STATUS);
+    : erroreBozze(m.mods, LIMITI_STATUS) || erroreConcessioni(m.conc, dati.concedibili);
   const nomeTipo = (rif: string | null) => dati.tipi_danno.find((t) => t.rif === rif)?.nome ?? rif ?? "";
   const eredita = (v: string | number | null | undefined, testo = (x: string | number) => String(x)) =>
     (genitore && v != null && v !== "" ? `da ${genitore.nome}: ${testo(v)}` : "");
@@ -111,11 +114,14 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id, categoria: m.categoria || null,
       flags: m.flags.filter((f) => !ereditati.includes(f)), stack_max: stack, soglia, diventa_id: m.diventa_id, durata_suggerita_s: secondi,
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
-      modificatori: righeDa(m.mods, LIMITI_STATUS),
+      modificatori: righeDa(m.mods, LIMITI_STATUS), concessioni: righeConcDa(m.conc),
     };
     const r = await fai(() => (status ? catalogoApi.modificaStatus(status.id, corpo) : catalogoApi.creaStatus(corpo)));
     if (!r) return;
-    toast("CATALOGO", [status ? `«${corpo.nome}» aggiornato: vale subito per chi lo ha addosso.` : `«${corpo.nome}» è nel catalogo.`], { gold: !status });
+    const salvato = r.status.find((x) => x.id === (status?.id ?? r.id));
+    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa) });
+    toast("CATALOGO", [status ? `«${corpo.nome}» aggiornato: vale subito per chi lo ha addosso.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
+          { gold: !status });
     if (!status && r.id != null) creato(r.id);
   }
 
@@ -185,6 +191,15 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
           <legend className="label">Cosa cambia ai numeri</legend>
           <ModificatoriEditor id="ct-mod" righe={m.mods} onChange={(mods) => set({ mods })} limiti={LIMITI_STATUS} disabled={busy}
                               ereditati={genitore ? [...genitore.modificatori_ereditati, ...genitore.modificatori] : []} />
+        </fieldset>
+        <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che lo status dà a chi lo ha addosso. Vincolata: vale finché lo status dura, e chi ha maturato un progresso suo sull'abilità lo tiene. Non vincolata: la riceve una volta, quando lo status arriva, e resta sua">
+          <legend className="label">Che cosa concede</legend>
+          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="lo status" disabled={busy} />
+          {genitore && [...genitore.concessioni_ereditate, ...genitore.concessioni].length > 0 && (
+            <p className="hint" title={[...genitore.concessioni_ereditate, ...genitore.concessioni].map((c) => c.testo).join("\n")}>
+              Da {genitore.nome} eredita anche: {[...genitore.concessioni_ereditate, ...genitore.concessioni].map((c) => c.oggetto).join(", ")}.
+            </p>
+          )}
         </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {basi.length > 0 && (

@@ -557,3 +557,39 @@ Dettagli in [D61_D73.md](D61_D73.md).
   - una sola ricarica per l'abilità, qualunque istanza si usi.
 - **Cosa cambia al tavolo:** riapprendere un incantesimo con una ricarica lunga lo rende usabile due volte, oppure no.
 - Finché non rispondi ogni istanza ha la sua.
+
+### Parte D81
+
+Dettagli in [D81.md](D81.md).
+
+#### 1. Un'attiva o una passiva concessa lascia qualcosa a chi perde la fonte?
+
+- **Adesso:** no. Solo incantesimi, miracoli e skill hanno un'istanza personale. Un'attiva come «All In» non ha percentuale né cicli: persa la fonte se ne va, con i suoi usi, com'era prima.
+- **Perché lo chiedo:** D81 parla di «progresso maturato», e su un'attiva o una passiva non c'è nulla che il Master alzi.
+- **Le alternative:**
+  - come adesso;
+  - anche per loro un'istanza personale al primo uso, che il Master può far restare alzandone la percentuale.
+- **Cosa cambia al tavolo:** chi ha usato a lungo l'attiva di un titolo e lo perde, la perde sempre; oppure la tiene se gli hai segnato un progresso.
+- Finché non rispondi resta com'è.
+
+#### 2. Se il personaggio è arrivato da sé più in alto del livello concesso, quale grado vale?
+
+- **Adesso:** il più alto. «Spada» concessa al grado IV e sua al grado VI si usa al VI.
+- **Perché lo chiedo:** D81 dice «finché la concessione vale, l'abilità si usa al livello concesso». Alla lettera sarebbe il IV.
+- **Cosa cambia al tavolo:** ricevere un titolo può abbassare un'abilità che il personaggio aveva già più alta, oppure no.
+- Finché non rispondi vale il più alto.
+
+#### 3. Una specializzazione o una variante data sul livello concesso di chi è?
+
+- **Adesso:** si può dare, e se ne va con il livello concesso quando la fonte è persa. Com'era prima.
+- **Le alternative:**
+  - come adesso;
+  - vietarla lì: varianti e specializzazioni solo sull'istanza personale, che resta.
+- **Cosa cambia al tavolo:** la passiva di fine ciclo guadagnata su un'abilità concessa a X si perde con la fonte, oppure nasce sull'istanza personale e resta.
+- Finché non rispondi resta com'è.
+
+#### 4. Uno status riapplicato consegna di nuovo ciò che concede «una volta»?
+
+- **Adesso:** sì, ogni volta che lo status arriva su chi non lo ha. Un'abilità già sua resta com'è; uno status concesso viene applicato di nuovo.
+- **Le alternative:** come adesso; oppure una volta sola per personaggio, per sempre.
+- Finché non rispondi resta com'è.

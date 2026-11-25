@@ -3,6 +3,7 @@
 // Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
+import type { Concedibili, Concessione, RigaConcessione } from "./titoli";
 
 interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean }
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
@@ -107,10 +108,18 @@ export interface StatusCat extends Voce {
   /** ciò che lo status cambia ai numeri di chi lo ha addosso (passo 8): i suoi, e quelli che eredita dal genitore */
   modificatori: Modificatore[];
   modificatori_ereditati: Modificatore[];
+  /** D81: ciò che lo status concede a chi lo ha addosso (abilità e status del catalogo): le sue, e quelle degli
+   *  status da cui deriva (`da_id`), che chi lo porta riceve allo stesso modo */
+  concessioni: Concessione[];
+  concessioni_ereditate: (Concessione & { da_id: number })[];
 }
 export interface Combinazione { id: number; a: number; b: number; risultato: number; a_nome: string | null; b_nome: string | null; risultato_nome: string | null }
 export interface SezStatus {
   id?: number;
+  /** ciò che è successo a chi ha addosso lo status dopo aver cambiato le sue concessioni (D81) */
+  note?: string[];
+  /** le abilità e gli status fra cui scegliere che cosa lo status concede */
+  concedibili: Concedibili;
   status: StatusCat[];
   combinazioni: Combinazione[];
   turno_secondi: number;
@@ -128,6 +137,8 @@ export interface StatusCorpo {
   alias?: string[];
   /** i modificatori propri diventano esattamente questi */
   modificatori?: RigaMod[];
+  /** D81: ciò che lo status concede diventa esattamente questo */
+  concessioni?: RigaConcessione[];
 }
 
 // ---------------------------------------------------------------- bestiario

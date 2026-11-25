@@ -370,13 +370,15 @@ def test_changing_trait_grants_realigns_every_holder(client, master):
     client.patch(f"{T}/{tid}", json={"concessioni": []}, headers=master)
     for pid in (1, 2):
         assert not [a for a in scheda(client, master, pid)["abilita"] if a["abilita_id"] == bussola]
-    # chi conosce già l'abilità per conto suo la tiene come sua, anche perdendo il titolo
+    # chi conosce già l'abilità per conto suo la tiene come sua, anche perdendo il titolo. D81: accanto ha il livello
+    # concesso, che è un'altra riga e se ne va con il titolo; l'abilità si usa al più alto dei due
     dai_abilita(client, master, bussola, pid=1, grado=5)
     client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "vincolata": True}]}, headers=master)
-    [ab] = [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola]
-    assert ab["concessione_id"] is None and ab["grado"] == 5
+    sue = {a["concessione_id"] is None: a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola}
+    assert (sue[True]["grado"], sue[False]["grado"]) == (5, 1) and sue[True]["grado_abilita"] == sue[False]["grado_abilita"] == 5
+    assert not sue[True]["provvisoria"] and sue[True]["livello_concesso"] == 1
     togli_titolo(client, master, 1, tid)
-    assert [a["grado"] for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola] == [5]
+    assert [(a["grado"], a["concessione_id"]) for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola] == [(5, None)]
 
 
 # ---------------------------------------------------------------- «Re dei Giochi» e «All In» (D9, D17)

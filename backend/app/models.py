@@ -872,7 +872,13 @@ class PgAbilita(Base):
     quella concessione vale per il personaggio. Un'abilità consegnata da una concessione non vincolata è del
     personaggio: non ha `concessione_id`. Non è una copia dell'abilità (l'istanza non ha né nome né meccanica):
     è la riga che serve a usarla, con il suo id per ricariche, storico e diario. La crea e la toglie solo
-    app/concessioni.py (`allinea`); se la concessione sparisce, il database la toglie con lei (ON DELETE CASCADE)."""
+    app/concessioni.py (`allinea`); se la concessione sparisce, il database la toglie con lei (ON DELETE CASCADE).
+    **Livello concesso e progresso personale sono due righe distinte (D81).** L'istanza con `concessione_id` è il
+    livello concesso: il suo grado è quello scritto nella concessione, e non raccoglie né usi né progresso. Al primo
+    uso di un'abilità concessa nasce l'**istanza personale** del personaggio (senza `concessione_id`), allo 0%:
+    `provvisoria` dice che è nata così. Raccoglie lo storico d'uso e il progresso che il Master alza. Quando
+    l'accesso concesso finisce, un'istanza provvisoria ancora senza progresso si toglie con il suo storico; se ha
+    anche solo l'1% resta al personaggio e smette di essere provvisoria."""
     __tablename__ = "pg_abilita"
     __table_args__ = (
         # D62: un personaggio può avere **più istanze della stessa abilità** (chiuso un ciclo l'istanza resta a X e si
@@ -903,6 +909,7 @@ class PgAbilita(Base):
     acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"),
                                                        nullable=True, default=None, index=True)
+    provvisoria: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class Particolarita(Base):

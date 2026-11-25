@@ -7,7 +7,10 @@
    grado X, il ramo sta sotto la sua skill) le applica il server.
    D62: chiuso un ciclo l'istanza resta al grado X. «Torna ai fondamentali» fa nascere una nuova istanza della stessa
    abilità, al grado I: lo sceglie il giocatore per il suo PG (o il Master), senza approvazione. Più istanze della
-   stessa abilità sono righe distinte («Spada (2ª)»), ognuna con il suo storico e la sua passiva. */
+   stessa abilità sono righe distinte («Spada (2ª)»), ognuna con il suo storico e la sua passiva.
+   D81: un'abilità che una fonte concede in modo vincolato mostra il livello concesso e, a parte, il progresso
+   personale. Il livello concesso non si corregge da qui: il Master alza l'istanza personale («Progresso personale»),
+   che nasce al primo uso o quando lui la apre. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
@@ -17,8 +20,9 @@ import type { RigaMod } from "../api/modificatori";
 import { pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Particolarita, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, lettureGrado, nomeIstanza, progresso,
-  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoParticolarita, testoPotenza,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, haSpecializzazioni, haVarianti, lettureGrado,
+  maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoConcesso,
+  testoParticolarita, testoPotenza,
 } from "../lib/pgAbilita";
 import { bozzaDa, erroreBozze, righeDa, type Bozza } from "../lib/modificatori";
 import { limitiSpecializzazione } from "../lib/richiesteAbilita";
@@ -80,6 +84,16 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
     setEdit(edit === a.id ? null : a.id);
     setGr({ grado: String(a.grado), pct: String(a.pct), cicli: String(a.cicli_chiusi) });
   }
+  /** D81: apre l'istanza personale di un'abilità concessa (nasce allo 0% se non è mai stata usata) e ne mostra
+   *  grado e percentuale da correggere. Il livello concesso resta quello della fonte. */
+  async function progressoPersonale(a: AbilitaConosciuta) {
+    const r = await fai(() => pgAbilitaApi.personale(a.id));
+    const sua = r?.abilita.find((x) => x.id === r.id);
+    if (!sua) return;
+    setAperta(sua.id);
+    setEdit(sua.id);
+    setGr({ grado: String(sua.grado), pct: String(sua.pct), cicli: String(sua.cicli_chiusi) });
+  }
   async function salva(a: AbilitaConosciuta) {
     const grado = Math.floor(Number(gr.grado)), pct = Number(gr.pct.replace(",", ".")), cicli = Math.floor(Number(gr.cicli));
     if (!(grado >= 1) || !(pct >= 0 && pct <= 100) || !(cicli >= 0)) { setError("Grado da 1 in su, percentuale da 0 a 100, cicli da 0 in su."); return; }
@@ -137,6 +151,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                   {alGradoX(a) && !a.ciclo_chiuso && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere. La specializzazione la definisce il Master, dalla richiesta nata da sola.">X</span>}
                   {a.ciclo_chiuso && <span className="chip good pa-chip" title="Ciclo chiuso: resta al grado X, padroneggiata per sempre. Per un nuovo ciclo: «Torna ai fondamentali».">X ✓</span>}
                   {a.istanze > 1 && <span className="chip muted pa-chip" title={`${a.istanze} istanze di «${a.nome}»: all'uso vale grado ${a.grado_abilita}`}>= {a.grado_abilita}</span>}
+                  {a.provvisoria && <span className="chip muted pa-chip" title="Progresso personale su un'abilità concessa, nato al primo uso. Con almeno l'1% resta al personaggio quando la concessione finisce; senza progresso se ne va con lei.">personale</span>}
                   {a.concessa_da && <span className={`chip ${a.concessa_da.vincolata ? "gold" : "muted"} pa-chip`}
                     title={a.concessa_da.vincolata ? `Concessa da «${a.concessa_da.fonte}», vincolata: la ha solo finché ha «${a.concessa_da.fonte}»`
                       : `Ricevuta da «${a.concessa_da.fonte}»: è sua, e resta anche se perde «${a.concessa_da.fonte}»`}>da {a.concessa_da.fonte}</span>}
@@ -147,7 +162,9 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                 {on && (
                   <div className="pa-dett anim-in">
                     {a.descrizione && <p className="small">{a.descrizione}</p>}
-                    <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.{lettureGrado(a) ? ` ${lettureGrado(a)}.` : ""}</p>
+                    {testoConcesso(a)
+                      ? <p className="small muted" title="Il livello concesso è della fonte: vale finché la concessione vale. Il progresso personale è del personaggio: lo alza il Master, e con almeno l'1% gli resta.">{testoConcesso(a)}. All'uso vale grado {romano(a.grado_abilita)}.</p>
+                      : <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.{lettureGrado(a) ? ` ${lettureGrado(a)}.` : ""}</p>}
                     <p className="small"><span className="label">Meccanica</span> {a.mech ? a.mech_testo || "definita" : <span className="muted">non ancora definita</span>}</p>
                     {a.tipo === "miracolo" && (
                       <p className="small" title="Potenza = (1 + c × (grado − 1)) × (a + b × Fede). La Fede è quella di questo personaggio; il grado è quello del miracolo (con più istanze, la somma di quelle padroneggiate). Nessun requisito.">
@@ -171,7 +188,11 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                     {master && <UsiIstanza a={a} />}
                     {master && (
                       <div className="row pa-azioni">
-                        <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={edit === a.id} onClick={() => modifica(a)}>Grado e %</button>
+                        {!eConcessa(a)
+                          ? <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={edit === a.id} onClick={() => modifica(a)}>Grado e %</button>
+                          : maturaProgresso(a) && <button type="button" className="btn ghost tv-mini" disabled={busy}
+                              title="Il livello concesso è della fonte e si cambia nella concessione. Qui alzi il progresso del personaggio, sulla sua istanza personale: se non c'è ancora nasce adesso, allo 0%."
+                              onClick={() => progressoPersonale(a)}>Progresso personale</button>}
                         {a.tipo === "skill" && <button type="button" className="btn ghost tv-mini" disabled={busy}
                           title="Apre un ramo: una skill del catalogo che deriva da questa" onClick={() => apriDai(a)}>Apri un ramo</button>}
                         {haVarianti(a) && <button type="button" className="btn ghost tv-mini" disabled={busy}
@@ -185,7 +206,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                           title={TITOLO_RIAPPRENDI} onClick={() => riapprendi(a)}>Torna ai fondamentali</button>}
                         <span className="spacer" />
                         {a.concessione_id != null && a.concessa_da
-                          ? <span className="xs muted" title="Un'abilità vincolata a un titolo, un talento, una classe o una razza si perde togliendo ciò che la concede, dalla sua sezione della scheda">da «{a.concessa_da.fonte}»</span>
+                          ? <span className="xs muted" title="Un'abilità vincolata a un titolo, un talento, una classe, una razza o uno status si perde togliendo ciò che la concede, dalla sua sezione della scheda">da «{a.concessa_da.fonte}»</span>
                           : <button type="button" className="btn ghost tv-mini pa-togli" disabled={busy} onClick={() => togli(a)}>Togli</button>}
                       </div>
                     )}

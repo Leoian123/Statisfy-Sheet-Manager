@@ -301,6 +301,11 @@ def _tutti(db: Session) -> list[Status]:
     return list(db.scalars(select(Status).order_by(Status.voce_id)))
 
 
+def genitori(db: Session) -> dict[int, int | None]:
+    """{id dello status: id di quello da cui deriva, o None}: ciò che serve a `catena_di`."""
+    return dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
+
+
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
     lo conserva). Un derivato eredita dal genitore i flag e i campi che lascia vuoti (categoria, durata suggerita,
@@ -620,6 +625,19 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
                                    tranne=s.voce_id)
     db.flush()
     return s
+
+
+def imposta_concessioni(db: Session, status_id: int, righe, *, applicata_da: int | None = None) -> list[str]:
+    """**Ciò che lo status concede a chi lo ha addosso** (D81) diventa esattamente `righe`, come le manda l'editor
+    delle concessioni: [{id?, oggetto_id, vincolata, parametri}]. Le scrive il loro servizio (app/concessioni.py), che
+    le fa valere subito per chi ha lo status. Uno status non ha «bonus» da scrivere qui: i suoi modificatori li porta
+    già lui. Ritorna le note per il Master."""
+    from . import concessioni  # import locale: concessioni usa i servizi che usano questo modulo
+    s = _esiste(db, status_id, "Status")
+    try:
+        return concessioni.imposta(db, s.voce, righe or [], applicata_da=applicata_da)
+    except concessioni.ConcessioneNonValida as e:
+        raise StatusNonValido(str(e)) from None
 
 
 def archivia(db: Session, status_id: int, archiviata: bool = True) -> Status:

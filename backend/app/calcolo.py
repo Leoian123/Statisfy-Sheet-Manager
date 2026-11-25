@@ -230,6 +230,7 @@ def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict
                    if o.get("fonte_nome") else {}),
                 **({"parametro": m["parametro"]} if m.get("parametro") else {}),
                 **({"nascosto": True} if o.get("nascosto") else {}),
+                **({"fonte_nascosta": True} if o.get("fonte_nascosta") else {}),
                 **({"motivo": m["motivo"]} if m.get("motivo") else {})}
     if not esiti:
         return None
@@ -249,10 +250,12 @@ def spiegazione_per(sp: dict | None, master: bool) -> dict | None:
         return sp
 
     def voce(v: dict) -> dict:
-        nascosto = v.get("nascosto")
-        v = {k: x for k, x in v.items() if k != "nascosto"}
+        nascosto, fonte_nascosta = v.get("nascosto"), v.get("fonte_nascosta")
+        v = {k: x for k, x in v.items() if k not in ("nascosto", "fonte_nascosta")}
         if nascosto and not master:
             v = {**v, "nome": "Effetto nascosto", "origine_id": None}
+        if fonte_nascosta and not master:  # la passiva si vede, lo status nascosto che la concede no (D81)
+            v = {**v, "concessa_da": "un effetto nascosto", "concessa_da_id": None}
         if v.get("motivo") and not master:  # il motivo nomina chi ha vinto: potrebbe essere lui quello nascosto
             v["motivo"] = v["motivo"].split(":")[0]
         return v

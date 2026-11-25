@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import type { AbilitaDef } from "../src/api/abilita.ts";
 import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, gradoAbilita, haSpecializzazioni, haVarianti,
-  lettureGrado, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoPotenza,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoAbilita, haSpecializzazioni, haVarianti,
+  lettureGrado, maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
+  testoConcesso, testoPotenza,
 } from "../src/lib/pgAbilita.ts";
 
 function def(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
@@ -126,6 +127,30 @@ test("D62: più istanze della stessa abilità si distinguono, e la riga dice qua
   assert.match(lettureGrado(seconda), /2 istanze di questa abilità: all'uso vale grado 10/);
   assert.match(lettureGrado(prima), /ciclo chiuso: resta a questo grado/);
   assert.ok(dettaglioConosciuta(seconda).startsWith("Spada (2ª) — Skill"));
+});
+
+test("D81: il livello concesso e il progresso personale si leggono separati", () => {
+  const fonte = { concessione_id: 7, fonte_id: 3, fonte: "Maestro d'armi", fonte_tipo: "titolo", vincolata: true };
+  const concessa = sua({ id: 1, abilita_id: 1, nome: "Spada", grado: 4, grado_abilita: 4, concessione_id: 7, concessa_da: fonte,
+                         livello_concesso: 4, personale: null });
+  assert.equal(eConcessa(concessa), true);
+  assert.equal(testoConcesso(concessa), "Livello concesso IV · nessun progresso personale: nasce al primo uso");
+  // dopo il primo uso: l'istanza personale allo 0%, che se ne va con la concessione finché è senza progresso
+  const usata = { ...concessa, personale: { id: 2, grado: 1, pct: 0, usi: 1, provvisoria: true, istanze: 1 } };
+  assert.equal(testoConcesso(usata), "Livello concesso IV · progresso personale: grado I · 0% · 1 uso (senza progresso: se ne va con la concessione)");
+  const cresciuta = { ...concessa, personale: { id: 2, grado: 2, pct: 37.5, usi: 3, provvisoria: true, istanze: 1 } };
+  assert.equal(testoConcesso(cresciuta), "Livello concesso IV · progresso personale: grado II · 37,5% · 3 usi");
+  // l'istanza del personaggio accanto al livello concesso si chiama «personale», e dice a che grado si usa
+  const personale = sua({ id: 2, abilita_id: 1, nome: "Spada", grado: 2, pct: 37.5, grado_abilita: 4, provvisoria: true,
+                          livello_concesso: 4, concessa_id: 1 });
+  assert.deepEqual([concessa, personale].map(nomeIstanza), ["Spada", "Spada (personale)"]);
+  assert.equal(nomeIstanza({ ...personale, istanze: 2, istanza_n: 2 }), "Spada (personale, 2ª)");
+  assert.equal(testoConcesso(personale), "");
+  assert.match(lettureGrado(personale), /una fonte la concede al grado IV: finché la concessione vale si usa al grado IV/);
+  assert.match(lettureGrado(personale), /nata al primo uso/);
+  // un'attiva o una passiva concessa non ha un progresso personale
+  const attiva = sua({ id: 3, abilita_id: 9, nome: "All In", tipo: "attiva", concessione_id: 8, concessa_da: fonte });
+  assert.deepEqual([maturaProgresso(attiva), maturaProgresso(concessa), testoConcesso(attiva)], [false, true, ""]);
 });
 
 test("D67: la potenza di chi conosce il miracolo dice anche il grado", () => {

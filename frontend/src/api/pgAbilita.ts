@@ -48,6 +48,13 @@ export interface AbilitaConosciuta {
   /** passo 9: l'istanza c'è perché una fonte che possiede (un titolo) gliela concede in modo vincolato (D80); non si toglie a mano,
    *  si perde con la fonte */
   concessione_id?: number | null; concessa_da?: FonteTratto | null;
+  /** D81: livello concesso e progresso personale sono due righe distinte. `livello_concesso` = il grado a cui una
+   *  fonte concede adesso questa abilità (vuoto se nessuna). Sulla riga del livello concesso (`concessione_id`):
+   *  `personale` = il progresso del personaggio, cioè la sua istanza personale più recente (vuoto finché non l'ha
+   *  mai usata). Su un'istanza sua: `concessa_id` = l'istanza del livello concesso, se c'è, e `provvisoria` = è nata
+   *  al primo uso dell'abilità concessa (finché è senza progresso se ne va con la concessione). */
+  provvisoria?: boolean; livello_concesso?: number | null; concessa_id?: number | null;
+  personale?: { id: number; grado: number; pct: number; usi: number; provvisoria: boolean; istanze: number } | null;
   /** base più varianti */
   mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
   varianti: Particolarita[]; specializzazioni: Particolarita[];
@@ -84,6 +91,9 @@ export const pgAbilitaApi = {
     request<Conosciute>("POST", `/abilita/portatori/${tipo}/${id}`, body),
   imposta: (istanza: number, body: { grado?: number; pct?: number; cicli_chiusi?: number }) =>
     request<Conosciute>("PATCH", `/abilita/istanze/${istanza}`, body),
+  /** D81: l'istanza personale di un'abilità concessa, quella su cui il Master alza il progresso. Se non c'è ancora
+   *  nasce adesso allo 0%, come al primo uso. `id` nella risposta è l'istanza personale. */
+  personale: (istanza: number) => request<Conosciute>("POST", `/abilita/istanze/${istanza}/personale`),
   /** Torna ai fondamentali (D62): nasce una nuova istanza della stessa abilità, al grado I. Il Master, per PG e PNG. */
   riapprendi: (istanza: number) => request<Conosciute>("POST", `/abilita/istanze/${istanza}/riapprendi`),
   /** Lo stesso dalla scheda del PG: il suo giocatore (o il Master). Ritorna la scheda aggiornata. */

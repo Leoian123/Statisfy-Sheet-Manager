@@ -16,6 +16,11 @@ Il giocatore non ha rotte qui: le abilità del suo PG gli arrivano con la scheda
 `abilita`). Le usa in scontro e da «Usa abilità» (routers/scontri.py, routers/ability_use.py), e da lì torna ai
 fondamentali per il suo PG (`POST /api/characters/{id}/abilita/{istanza_id}/riapprendi`).
 
+**Livello concesso e progresso personale (D81).** Un'abilità che una fonte concede in modo vincolato compare con il
+livello concesso (`livello_concesso`) e, a parte, con il progresso del personaggio (`personale`). Il livello concesso
+non si corregge da qui (si cambia nella concessione): grado e percentuale si alzano sull'istanza personale, che nasce
+al primo uso oppure quando il Master la apre (`POST /istanze/{id}/personale`).
+
 Passo 7c: lo **storico d'uso** di un'istanza (D2), l'uso registrato a mano dal Master (per un PNG, o per ciò che si
 gioca a voce) e la correzione dell'overcast dopo il lancio (D30). Scrive tutto app/uso.py.
 """
@@ -148,6 +153,17 @@ def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: S
     richiesta = RA.alla_chiusura(db, r, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
     db.commit()
     return _conosciute(db, p, id=r.id, **({"richiesta_id": richiesta.id} if richiesta else {}))
+
+
+@router.post("/istanze/{iid}/personale")
+def personale(iid: int, db: Session = Depends(get_db)):
+    """**L'istanza personale di un'abilità concessa** (D81): quella su cui il Master alza il progresso del
+    personaggio. Se non c'è ancora (l'abilità non è mai stata usata) nasce adesso, allo 0%, come al primo uso.
+    `id` nella risposta è l'istanza personale; indicando un'istanza che è già del personaggio torna lei."""
+    r, p = _istanza(db, iid)
+    sua = PA.personale_di(db, r, crea=True)
+    db.commit()
+    return _conosciute(db, p, id=sua.id)
 
 
 @router.post("/istanze/{iid}/riapprendi", status_code=201)

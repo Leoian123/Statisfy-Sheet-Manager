@@ -38,6 +38,7 @@ export function combinabile(albero: ParadigmTree, scelti: number[], nodo: Paradi
 
 /** Come si chiama un nodo quando il personaggio ha più istanze della stessa abilità: «Spada (2ª)». */
 export function nomeNodo(n: ParadigmNode): string {
+  if (n.concessa) return `${n.nome} (concessa)`;  // D81: il livello concesso da una fonte, accanto alle istanze sue
   return (n.istanze ?? 1) > 1 ? `${n.nome} (${n.istanza_n}ª)` : n.nome;
 }
 

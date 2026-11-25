@@ -458,8 +458,10 @@ export interface StatusAddosso {
   /** passo 9: lo ha perché una fonte che possiede (un titolo) glielo concede come tratto; lo perde con la fonte */
   tratto?: FonteTratto | null;
 }
-/** Da dove viene un'abilità o uno status concesso da una fonte. `vincolata` (D80): lo ha solo finché ha la fonte. */
-export interface FonteTratto { concessione_id: number; fonte_id: number; fonte: string; fonte_tipo: string; vincolata?: boolean }
+/** Da dove viene un'abilità o uno status concesso da una fonte. `vincolata` (D80): lo ha solo finché ha la fonte.
+ *  La fonte può essere uno status (D81); se il giocatore non lo vede (D53) `nascosta` è vero, `fonte_id` è vuoto e
+ *  `fonte` è un testo generico. */
+export interface FonteTratto { concessione_id: number; fonte_id: number | null; fonte: string; fonte_tipo: string; vincolata?: boolean; nascosta?: boolean }
 /** Il tetto di una derivata (D69: critico e blocco): quello che vale adesso, se ha tagliato il valore, chi lo ha cambiato. */
 export interface TettoDerivata {
   predefinito: number; valore: number; tagliato: boolean; prima: number;

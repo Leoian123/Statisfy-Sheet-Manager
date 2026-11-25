@@ -113,9 +113,10 @@ def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1
     assert r["portatore"] == {"pg_id": 1, "nome": "Kelvin"} and r["avvisi"] == []
     # sulla tabella non c'è posto per un nome o una meccanica
     colonne = {c.name for c in PgAbilita.__table__.columns}
-    # `concessione_id` (passo 9): l'istanza esiste perché un titolo la concede come tratto
+    # `concessione_id` (passo 9): l'istanza esiste perché un titolo la concede come tratto; `provvisoria` (D81): è nata
+    # al primo uso di un'abilità concessa. Nessun nome, nessuna meccanica
     assert colonne == {"id", "pg_id", "npc_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
-                       "concessione_id"}
+                       "concessione_id", "provvisoria"}
     # la scheda la porta al Master e al proprietario; un altro PG che la riceve indica la stessa definizione
     assert scheda(client, master)["abilita"] == r["abilita"] == scheda(client, p1)["abilita"]
     altro = nodo(dai(client, master, dardo, pid=2, grado=4, pct=37.5))

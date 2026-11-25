@@ -178,8 +178,8 @@ def test_the_player_goes_back_to_the_fundamentals_for_his_own_character_only(cli
     concessa = next(a for a in scheda(client, p1)["abilita"] if a["nome"] == "All In")
     r = client.post(f"/api/characters/1/abilita/{concessa['id']}/riapprendi", headers=p1)
     assert r.status_code == 422 and "concessa da una fonte" in r.json()["detail"]
-    # un'istanza vincolata e una del personaggio della stessa abilità stanno insieme (D80, D81): la regola del grado
-    # è la stessa di D62, e perdendo la fonte sparisce solo quella vincolata
+    # un'istanza vincolata e una del personaggio della stessa abilità stanno insieme (D80, D81): il livello concesso
+    # non si conta fra le istanze del personaggio (D62 vale per le sue), e perdendo la fonte sparisce solo lui
     with SessionLocal() as db:
         vincolata = db.get(PgAbilita, concessa["id"])
         sua = PgAbilita(pg_id=1, abilita_id=vincolata.abilita_id, grado=1, pct=5)
@@ -190,7 +190,7 @@ def test_the_player_goes_back_to_the_fundamentals_for_his_own_character_only(cli
         sua_id = sua.id
     due = [a for a in scheda(client, p1)["abilita"] if a["nome"] == "All In"]
     assert [(a["id"], a["istanze"], a["istanza_n"], bool(a["concessione_id"])) for a in due] == \
-        [(concessa["id"], 2, 1, True), (sua_id, 2, 2, False)]
+        [(concessa["id"], 1, 1, True), (sua_id, 1, 1, False)]
     assert client.delete(f"/api/titoli/pg/1/{t['id']}", headers=master).status_code == 200
     assert [(a["id"], a["istanze"]) for a in scheda(client, p1)["abilita"] if a["nome"] == "All In"] == [(sua_id, 1)]
 
