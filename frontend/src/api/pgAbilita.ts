@@ -112,7 +112,9 @@ export interface Avanzamento {
  *  diventato avanzamento; `percorso` = la aveva più in basso, è salito al grado consegnato e il suo percorso è
  *  diventato avanzamento (D91). `istanza_nata` = la aveva solo a X: l'insight è su un nuovo percorso, nato per
  *  riceverlo (D92). `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata: si può ancora cambiare,
- *  annullare o convertire in una nuova istanza. */
+ *  annullare o convertire in una nuova istanza. Per una salita (`percorso`) la scelta del giocatore è tenere
+ *  separate le due istanze (D103): la sua com'era, e quella consegnata al grado consegnato, 0%. Fatta la scelta lo
+ *  stato è `riappreso` e `nuova_istanza_id` è l'istanza nata. */
 export interface Insight {
   id: number; pg_id: number | null; npc_id: number | null; portatore: string; istanza_id: number; abilita_id: number; abilita: string;
   fonte: string | null; fonte_tipo: string | null; grado_concesso: number; punti: number;
@@ -170,6 +172,9 @@ export const insightApi = {
   annulla: (id: number) => request<{ insight: Insight }>("POST", `/insight/${id}/annulla`),
   /** Al posto dell'insight il personaggio riapprende l'abilità da zero (D62): il giocatore per il suo PG, o il Master. */
   riapprendi: (pg: number, id: number) => request<{ istanza_id: number }>("POST", `/characters/${pg}/insight/${id}/riapprendi`),
+  /** D103: al posto della salita il personaggio tiene separate le due istanze: la sua torna com'era, e quella
+   *  consegnata nasce al grado consegnato, 0%. Il giocatore per il suo PG, o il Master. */
+  separa: (pg: number, id: number) => request<{ istanza_id: number }>("POST", `/characters/${pg}/insight/${id}/separa`),
   regole: () => request<{ regole: Regola[] }>("GET", "/regole"),
   imposta: (chiave: string, valore: number) => request<{ regole: Regola[] }>("PUT", `/regole/${chiave}`, { valore }),
 };

@@ -116,8 +116,8 @@ export function testoAgito(a: AbilitaConosciuta): string {
   return parti.join(" · ");
 }
 
-/** D89, D93: che cosa è successo dando un avanzamento, da dire al Master. Oltre il 100% dell'ultimo grado i punti
- *  passano a un altro percorso: dove, lo dicono gli avvisi del server. */
+/** D89, D93, D101: che cosa è successo dando un avanzamento, da dire al Master. Oltre il 100% dell'ultimo grado i
+ *  punti passano uno a uno a un altro percorso: dove, lo dicono gli avvisi del server. */
 export function testoAvanzamento(nome: string, e: Avanzamento): string[] {
   const fermo = e.grado === e.grado_prima && e.pct === e.pct_prima;
   const righe = [fermo && (e.flusso ?? []).length > 0
@@ -127,6 +127,21 @@ export function testoAvanzamento(nome: string, e: Avanzamento): string[] {
     : `«${nome}»: +${pct(e.punti)}% dati → dal grado ${romano(e.grado_prima)}, ${pct(e.pct_prima)}% al grado ${romano(e.grado)}, ${pct(e.pct)}%`
       + (e.agito !== e.grado_prima ? ` (agiva al grado ${romano(e.agito)})` : "") + "."];
   return [...righe, ...e.avvisi];
+}
+
+/** D88, D103: che cosa può scegliere il giocatore al posto di un insight. `riapprendi` = l'abilità da zero, come
+ *  nuova istanza al grado I (D88); `separa` = dopo una salita, tenere separate le due istanze: la sua com'era e
+ *  quella consegnata al grado consegnato, 0% (D103). Nessuna scelta se l'insight è già su un percorso nato per lui. */
+export function sceltaInsight(i: Insight): "riapprendi" | "separa" | null {
+  if (i.verso === "percorso") return "separa";
+  return i.istanza_nata ? null : "riapprendi";
+}
+
+/** D103: che cosa succede tenendo separate le istanze, da leggere prima di confermare. */
+export function testoSepara(i: Insight): string {
+  return `Tenere separate le due istanze di «${i.abilita}»?
+Quella che avevi torna al grado ${romano(i.grado_prima)}, ${pct(i.pct_prima)}%, `
+    + `e quella ricevuta resta un'istanza a sé, al grado ${romano(i.grado_concesso)}, 0%. Nessun insight.`;
 }
 
 /** D88, D91, D92: un insight in una riga. */

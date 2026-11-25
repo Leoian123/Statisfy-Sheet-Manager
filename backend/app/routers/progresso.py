@@ -7,6 +7,8 @@
   ne cambia i punti o li annulla.
 - **`/api/characters/{id}/insight/{insight_id}/riapprendi`** (il giocatore per il suo PG, o il Master): al posto
   dell'insight il personaggio riapprende l'abilità da zero come nuova istanza (D62). Nessuna approvazione.
+- **`/api/characters/{id}/insight/{insight_id}/separa`** (il giocatore per il suo PG, o il Master): al posto della
+  salita al grado consegnato (D91) il personaggio tiene separate le due istanze (D103). Nessuna approvazione.
 
 Gli insight applicati di un PG arrivano con la scheda (`GET /api/characters/{id}`, campo `insight`).
 """
@@ -105,6 +107,23 @@ def riapprendi(char_id: int, insight_id: int, user: User = Depends(current_user)
         raise HTTPException(404, "Insight non trovato.")
     try:
         INS.riapprendi(db, ins)
+    except INS.InsightNonValido as ex:
+        raise HTTPException(409, str(ex)) from None
+    nuova = ins.nuova_istanza_id
+    return {"character": save(db, c, user), "istanza_id": nuova}
+
+
+@router.post("/api/characters/{char_id}/insight/{insight_id}/separa", status_code=201)
+def separa(char_id: int, insight_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Al posto della salita, tenere separate le istanze** (D103): l'istanza che aveva torna com'era prima della
+    consegna, e quella consegnata nasce come istanza distinta, al grado consegnato e allo 0%. Nessun insight. Lo
+    sceglie il giocatore per il suo PG, o il Master. Ritorna la scheda e l'istanza nata."""
+    c = get_char(char_id, user, db)
+    ins = INS.per_id(db, insight_id)
+    if ins is None or ins.pg_id != c.id:
+        raise HTTPException(404, "Insight non trovato.")
+    try:
+        INS.separa(db, ins)
     except INS.InsightNonValido as ex:
         raise HTTPException(409, str(ex)) from None
     nuova = ins.nuova_istanza_id

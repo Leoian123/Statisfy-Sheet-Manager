@@ -28,7 +28,7 @@ import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoNodo, haSpecializzazioni, haVarianti,
   idPerChiudere, lettureGrado, quantiPercorsi,
   maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
-  testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza,
+  sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, testoSepara,
 } from "../lib/pgAbilita";
 import { bozzaDa, erroreBozze, righeDa, type Bozza } from "../lib/modificatori";
 import { limitiSpecializzazione } from "../lib/richiesteAbilita";
@@ -128,6 +128,11 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
       + "e nasce una nuova istanza al grado I, accanto a quella che hai.")) return;
     if (await run(() => insightApi.riapprendi(id, i.id))) onNumeri?.();
   }
+  /** D103: al posto della salita, tenere separate le due istanze (il giocatore per il suo PG, o il Master). */
+  async function separaInvece(i: Insight) {
+    if (!window.confirm(testoSepara(i))) return;
+    if (await run(() => insightApi.separa(id, i.id))) onNumeri?.();
+  }
   async function annullaInsight(i: Insight) {
     if (!window.confirm(`Annullare l'insight su «${i.abilita}»? L'abilità torna al grado ${romano(i.grado_prima)}, com'era.`)) return;
     if (await run(() => insightApi.annulla(i.id))) onNumeri?.();
@@ -171,7 +176,10 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
             <li key={i.id} title={`${testoInsight(i)}\nUn insight è un avanzamento dato dal programma quando si riceve di nuovo un'abilità che si ha già: resta anche se la fonte si perde.`}>
               <span className="chip gold pa-chip">insight</span>
               <span className="small pa-part-t">{testoInsight(i)}</span>
-              {(master || proprietario) && tipo === "pg" && i.verso !== "percorso" && !i.istanza_nata && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
+              {(master || proprietario) && tipo === "pg" && sceltaInsight(i) === "separa" && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
+                title={i.modificabile ? `Al posto della salita: tieni la tua istanza com'era (grado ${romano(i.grado_prima)}) e ricevi quella consegnata come istanza a sé, al grado ${romano(i.grado_concesso)}, 0%. Nessun insight` : "L'abilità è cambiata dopo la salita: non si può più separare"}
+                onClick={() => separaInvece(i)}>Tieni separate</button>}
+              {(master || proprietario) && tipo === "pg" && sceltaInsight(i) === "riapprendi" && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
                 title={i.modificabile ? "Al posto dell'insight: riapprendi l'abilità da zero, come nuova istanza al grado I" : "L'abilità è cambiata dopo l'insight: non si può più convertire"}
                 onClick={() => riapprendiInvece(i)}>Riapprendi invece</button>}
               {master && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}

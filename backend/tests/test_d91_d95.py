@@ -3,7 +3,7 @@
   nessuna Spada consegnata al V → V, 0%; Spada VI consegnata al IV → VI, +39%; II 50% consegnata al V → V, 36,6%;
 - D92: un insight a chi ha l'abilità solo a X va su un nuovo percorso. Spada X + insight di grado I → nuova Spada al
   II, 0%; Spada X e Spada IV 10% → nessuna nuova istanza, la IV sale di circa 24 punti;
-- D93: il progresso oltre X, 100% passa allo stesso modo, convertito da punti di grado X;
+- D93: il progresso oltre X, 100% passa allo stesso modo; dal Master, uno a uno (D101: tests/test_d101_d103.py);
 - D94: riapprendere matura uno a uno. Spada X e nuova Spada I 0%, +10% → I, 10%;
 - D95: una concessione vincolata dà l'insight una volta sola, la prima volta che vale. Guerriero con Spada VI, il
   Master aggiunge «Spada III» vincolata alla classe → insight una volta; lascia e riprende la classe → nessuno;
@@ -109,9 +109,10 @@ def test_the_climb_is_registered_notified_changed_and_undone(client, master, p1)
     # resta anche se la fonte si perde
     togli_titolo(client, master, 1, tid)
     assert stato(client, master, spada) == [(5, 36.62)]
-    # qui non c'è un insight da scambiare con un nuovo percorso: il giocatore è salito
+    # qui non c'è un insight da scambiare con un nuovo percorso dal grado I: il giocatore è salito. Ciò che può
+    # scegliere è tenere separate le due istanze (D103: tests/test_d101_d103.py)
     r = client.post(f"/api/characters/1/insight/{ins['id']}/riapprendi", headers=p1)
-    assert r.status_code == 409 and "D91" in r.json()["detail"]
+    assert r.status_code == 409 and "D103" in r.json()["detail"]
     # il Master cambia quanto vale il percorso (punti maturati al grado di prima)…
     r = client.patch(f"/api/insight/{ins['id']}", json={"punti": 100}, headers=master)
     assert r.status_code == 200 and (r.json()["insight"]["grado_dopo"], r.json()["insight"]["pct_dopo"]) == (5, 24.41)
@@ -198,18 +199,16 @@ def test_progress_beyond_x_flows_to_a_new_instance(client, master):
     mia = dai_abilita(client, master, spada, grado=10, pct=90)["id"]
     r = avanza(client, master, mia, 30)
     a = r["avanzamento"]
-    atteso = PR.avanza(1, 0, 20, x=10, rapporto=R, agito=lambda g: 10)   # 20 punti di grado X su un'istanza appena nata
-    assert (atteso.grado, round(atteso.pct, 1)) == (5, 68.5)
     assert (a["grado"], a["pct"], a["avanzo"]) == (10, 100, 0)           # l'istanza a X resta a X, 100%; nulla resta fuori
-    [f] = a["flusso"]
-    assert (f["nata"], f["punti"], f["grado_prima"], f["pct_prima"], f["grado"], f["pct"]) == (True, 20, 1, 0, 5, round(atteso.pct, 2))
-    assert stato(client, master, spada) == [(10, 100), (5, round(atteso.pct, 2))]
+    [f] = a["flusso"]                                                    # D101: i 20 punti in più passano uno a uno
+    assert (f["nata"], f["punti"], f["grado_prima"], f["pct_prima"], f["grado"], f["pct"]) == (True, 20, 1, 0, 1, 20)
+    assert stato(client, master, spada) == [(10, 100), (1, 20)]
     [avviso] = r["avvisi"]                                               # il Master sa dove è finito l'eccesso
     assert "nuova istanza" in avviso and "20 punti" in avviso and "correggila" in avviso
     # di nuovo: l'istanza a X è piena, tutto passa a quella che sta riapprendendo. Nessuna terza istanza
     a = avanza(client, master, mia, 1)["avanzamento"]
     [f] = a["flusso"]
-    assert (f["nata"], f["istanza_id"], f["grado_prima"]) == (False, r["avanzamento"]["flusso"][0]["istanza_id"], 5)
+    assert (f["nata"], f["istanza_id"], f["grado_prima"], f["pct"]) == (False, r["avanzamento"]["flusso"][0]["istanza_id"], 1, 21)
     assert len(stato(client, master, spada)) == 2
 
 
@@ -218,36 +217,48 @@ def test_progress_beyond_x_goes_to_the_instance_being_relearned_and_keeps_flowin
     prima = dai_abilita(client, master, spada, grado=10, pct=100)["id"]
     seconda = riapprendi(client, master, prima)["id"]
     imposta(client, master, seconda, grado=9, pct=50)
-    # 100 punti di grado X: 50 × 1,6 chiudono il IX (31,25 punti), 68,75 al X; poi nulla in più
+    # 100 punti, uno a uno (D101): 50 chiudono il IX, 50 al X; poi nulla in più
     a = avanza(client, master, prima, 100)["avanzamento"]
     [f] = a["flusso"]
-    assert (f["istanza_id"], f["nata"], f["grado"], f["pct"]) == (seconda, False, 10, 68.75)
+    assert (f["istanza_id"], f["nata"], f["grado"], f["pct"]) == (seconda, False, 10, 50)
     # altri 100: la seconda è arrivata a X, non è più «sotto X». Tutto apre un terzo percorso
     a = avanza(client, master, prima, 100)["avanzamento"]
     assert [(f["nata"], f["punti"]) for f in a["flusso"]] == [(True, 100)] and a["avanzo"] == 0
-    terzo = PR.avanza(1, 0, 100, x=10, rapporto=R, agito=lambda g: 10)
-    assert stato(client, master, spada) == [(10, 100), (10, 68.75), (terzo.grado, round(terzo.pct, 2))]
+    assert stato(client, master, spada) == [(10, 100), (10, 50), (2, 0)]
     # D100: la seconda, arrivata a X, si è fusa con il nodo (X + X = XX); il terzo percorso è una voce a sé
-    assert voci(client, master, spada) == [(20, 2), (terzo.grado, 1)]
-    # un avanzamento che attraversa più percorsi: nulla si perde. 300 punti di grado X riempiono il terzo e ne aprono un quarto
-    a = avanza(client, master, prima, 300)["avanzamento"]
-    assert [f["nata"] for f in a["flusso"]] == [False, True] and a["avanzo"] == 0
-    assert vicino(sum(f["punti"] for f in a["flusso"]), 300, 1e-3)
-    assert stato(client, master, spada)[:3] == [(10, 100), (10, 68.75), (10, 100)] and len(stato(client, master, spada)) == 4
+    assert voci(client, master, spada) == [(20, 2), (2, 1)]
+    # un avanzamento che attraversa più percorsi: nulla si perde. 950 punti riempiono il terzo (900) e aprono un quarto
+    a = avanza(client, master, prima, 950)["avanzamento"]
+    assert [(f["nata"], f["punti"]) for f in a["flusso"]] == [(False, 900), (True, 50)] and a["avanzo"] == 0
+    assert stato(client, master, spada) == [(10, 100), (10, 50), (10, 100), (1, 50)]
     assert [v for v in voci(client, master, spada)][0] == (30, 3) and len(voci(client, master, spada)) == 2   # XXX e il quarto
 
 
-def test_a_block_on_the_mastered_instance_reduces_what_flows(client, master):
+def test_a_block_weighs_on_whoever_receives_as_if_given_directly(client, master):
+    """D101 con un blocco (D89): i punti passano uno a uno, e su chi li riceve il blocco vale come se il Master li
+    avesse dati a lui. Sotto il grado usabile non riduce nulla; sopra sì."""
     spada = nuova(client, master, "skill", "Spada")
     mia = dai_abilita(client, master, spada, grado=10, pct=100)["id"]
     malus = nuovo_status(client, master, "Braccio spezzato", polarita="cattivo")["id"]
     blocca(client, master, malus, spada, 3, perenne=True)
-    # agendo al III i punti valgono cambio(III, X) al grado X; poi tornano al grado di chi li riceve (I): cambio(III, I)
     a = avanza(client, master, mia, 10)["avanzamento"]
     [f] = a["flusso"]
-    assert vicino(f["punti"], 10 * PR.cambio(3, 10, R), 1e-3)
-    atteso = PR.avanza(1, 0, 10, x=10, rapporto=R, agito=lambda g: 3)
+    assert (f["nata"], f["punti"], f["grado"], f["pct"]) == (True, 10, 1, 10)   # la nuova è al I, sotto il blocco al III
+    # dati al nodo o alla nuova istanza: lo stesso, anche oltre il grado usabile (dal IV il blocco riduce)
+    atteso = PR.avanza(1, 10, 400, x=10, rapporto=R, agito=lambda g: min(g, 3))
+    assert atteso.grado == 4 and 0 < atteso.pct < 100
+    a = avanza(client, master, mia, 400)["avanzamento"]
+    [f] = a["flusso"]
     assert (f["grado"], f["pct"]) == (atteso.grado, round(atteso.pct, 2))
+    # l'istanza a X sotto blocco si riempie più piano; ciò che non usa passa com'è
+    altra = nuova(client, master, "skill", "Lancia")
+    sua_l = dai_abilita(client, master, altra, grado=10, pct=90)["id"]
+    blocca(client, master, malus, altra, 3, perenne=True)
+    servono = 10 / PR.cambio(3, 10, R)                                          # i punti che la portano al 100%
+    a = avanza(client, master, sua_l, 300)["avanzamento"]
+    [f] = a["flusso"]
+    assert (a["grado"], a["pct"]) == (10, 100) and vicino(f["punti"], 300 - servono, 1e-3)
+    assert (f["grado"], f["pct"]) == (1, round(300 - servono, 2))
 
 
 # ================================================================ D91–D93 con la fusione dei nodi (D100)
@@ -294,28 +305,29 @@ def test_overflow_that_brings_the_learning_instance_to_x_merges_it(client, maste
     imposta(client, master, seconda, grado=9, pct=50)
     r = avanza(client, master, prima, 100)
     [f] = r["avanzamento"]["flusso"]
-    assert (f["istanza_id"], f["grado"], f["pct"]) == (seconda, 10, 68.75)
+    assert (f["istanza_id"], f["grado"], f["pct"]) == (seconda, 10, 50)
     assert _fusioni(spada) == {prima: None, seconda: prima}
     [v] = di(client, master, spada)["sue"]                             # una voce sola: «Spada XX»
     assert (v["id"], v["grado"], v["pct"], v["grado_nodo"], v["grado_abilita"]) == (prima, 10, 100, 20, 20)
-    assert [(g["id"], g["grado"], g["pct"]) for g in v["percorsi"]] == [(prima, 10, 100), (seconda, 10, 68.75)]
+    assert [(g["id"], g["grado"], g["pct"]) for g in v["percorsi"]] == [(prima, 10, 100), (seconda, 10, 50)]
     # «oltre X» è oltre il 100% della riga del nodo: un altro avanzamento sul nodo XX non tocca il percorso fuso
-    # (resta a X, 68,75%) e apre un terzo percorso accanto al nodo
+    # (resta a X, 50%) e apre un terzo percorso accanto al nodo
     a = avanza(client, master, prima, 10)["avanzamento"]
     [f] = a["flusso"]
     assert (a["grado"], a["pct"], f["nata"], f["punti"]) == (10, 100, True, 10) and f["istanza_id"] not in (prima, seconda)
-    assert stato(client, master, spada)[:2] == [(10, 100), (10, 68.75)]
+    assert stato(client, master, spada)[:2] == [(10, 100), (10, 50)]
     assert _fusioni(spada) == {prima: None, seconda: prima, f["istanza_id"]: None}
-    # un solo avanzamento che riempie il terzo e va oltre: il terzo si fonde (XXX) e ne nasce un quarto
-    a = avanza(client, master, prima, 400)["avanzamento"]
+    # un solo avanzamento che riempie il terzo (I 10% → X 100%: 990 punti) e va oltre: il terzo si fonde (XXX) e ne
+    # nasce un quarto
+    a = avanza(client, master, prima, 1000)["avanzamento"]
     assert [x["nata"] for x in a["flusso"]] == [False, True] and a["avanzo"] == 0
     terzo, quarto = (x["istanza_id"] for x in a["flusso"])
     assert _fusioni(spada) == {prima: None, seconda: prima, terzo: prima, quarto: None}
     assert voci(client, master, spada)[0] == (30, 3) and len(voci(client, master, spada)) == 2
     # dare l'avanzamento indicando un percorso fuso scrive sulla sua riga, e oltre il suo 100% passa allo stesso modo
-    a = avanza(client, master, seconda, 40)["avanzamento"]
+    a = avanza(client, master, seconda, 60)["avanzamento"]
     assert (a["istanza_id"], a["grado"], a["pct"]) == (seconda, 10, 100) and [x["istanza_id"] for x in a["flusso"]] == [quarto]
-    assert vicino(a["flusso"][0]["punti"], 8.75, 1e-3)
+    assert (a["flusso"][0]["punti"], a["flusso"][0]["pct"]) == (10, 20)
 
 
 def test_an_insight_that_overflows_x_merges_and_flows_on(client, master):

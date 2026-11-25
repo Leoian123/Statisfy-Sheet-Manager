@@ -1026,3 +1026,17 @@ Scelte 1950–1958. Nessuna domanda nuova sulle regole.
 5. **Una concessione vincolata al grado X a chi ha già il nodo apre un nuovo percorso** (D92 con D95): l'insight di grado X vale molto su un'istanza al grado I. È la domanda 1 della parte D91–D95.
 6. **Chiusi all'unione**: il punto 16 di «D91–D95», i punti 8, 9, 13 e 16 di «D96, D97, D98», e la nota di D99–D100 su `avanza`.
 7. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+
+## Dopo D101–D106 — D101, D103: eccesso oltre X uno a uno, istanze tenute separate
+
+Scelte 2000–2013. Riassunto in [D101_D103.md](D101_D103.md). Nessuna revisione dello schema.
+
+1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
+2. **Un blocco sull'abilità padroneggiata non riduce più ciò che passa oltre X** (scelta 2002). Spada X 100% bloccata al III, +10 → nuova Spada al I, 10% (prima 0,37 punti di grado X). Il blocco pesa su chi riceve come se i punti fossero dati a lui: nulla sotto il grado usabile, il cambio di sempre sopra. È ciò che «all'una o all'altra, lo stesso risultato» chiede; se un blocco deve invece fermare anche l'eccesso, va detto.
+3. **La scelta di D103 si fa dopo la consegna, non prima** (scelta 2007). La consegna applica la salita; il giocatore (o il Master) preme «Tieni separate» sull'insight, e la salita viene sostituita. Non c'è una finestra che ferma la consegna in attesa di risposta.
+4. **La scelta scade quando l'istanza cambia** (scelta 2008): dopo un avanzamento del Master il pulsante è spento. Da lì si corregge a mano.
+5. **Non c'è il verso contrario**: chi ha tenuto separate le istanze e ci ripensa non ha un pulsante «unisci». Il Master toglie l'istanza consegnata e porta l'altra al grado e alla percentuale della salita (li legge nell'insight, stato `riappreso`).
+6. **«Tieni separate» c'è solo per i PG**, come «Riapprendi invece»: per un PNG il Master corregge a mano.
+7. **Una salita che aveva superato X, 100%** (possibile solo con un percorso al 100% consegnato a X) ha già fatto passare l'eccesso a un altro percorso: separando, o annullando, quell'eccesso resta dov'è. Era già così per «Annulla».
+8. **La modalità dimostrativa del frontend** non conosce la rotta nuova.
+9. **Il comando dei test del frontend è `npm test`** (`node --test`): `npx vitest run` non trova test in nessun file, anche senza queste modifiche.

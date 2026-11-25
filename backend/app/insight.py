@@ -22,6 +22,10 @@ basso dei due diventa avanzamento su quel grado** (D91), con la funzione unica d
 - **Il Master ne ha notizia** con un avviso (app/avvisi.py) e può cambiarne i punti (`modifica`) o toglierlo
   (`annulla`). **Il giocatore può preferire riapprendere** l'abilità da zero come nuova istanza (D62, `riapprendi`):
   allora l'insight si toglie e nasce l'istanza nuova (o resta, vuota, quella nata per l'insight).
+- **Salito al grado consegnato, può preferire tenerle separate** (D103, `separa`): la sua istanza torna com'era e
+  quella consegnata nasce come istanza distinta, al grado consegnato e allo 0%. Nessun insight. È la stessa scelta
+  di `riapprendi`, per il verso `percorso`: si fa dopo la consegna, finché l'istanza è rimasta come la salita l'ha
+  lasciata; se non si fa vale la salita (D91). La può fare il giocatore o il Master.
 - Togliere o cambiare un insight vale finché l'istanza è rimasta come l'insight l'ha lasciata: se il Master l'ha
   già toccata non si sa più che cosa togliere, e lo corregge lui a mano.
 
@@ -141,7 +145,9 @@ def ricevuta(db: Session, p: Portatore, *, concessione_id: int | None, abilita_i
         nota = (f"«{nome}» ({fonte}): {p.name} {dove}. Insight: {come}.")
     tk = avvisi.avvisa_master(
         db, titolo, corpo + "L'insight resta anche se la fonte si perde. Puoi cambiarlo o annullarlo dalle abilità del "
-        "personaggio" + ("" if sale or nata else "; il giocatore può invece scegliere di riapprendere l'abilità da zero")
+        "personaggio" + ("; il giocatore può invece scegliere di tenere separate le due istanze (la sua com'era, e "
+                         f"quella consegnata al grado {g}, 0%)" if sale
+                         else "" if nata else "; il giocatore può invece scegliere di riapprendere l'abilità da zero")
         + ". Poi chiudi questo avviso.", char_id=char_id)
     ins.ticket_id = tk.id if tk is not None else None
     db.flush()
@@ -214,7 +220,8 @@ def riapprendi(db: Session, ins: Insight) -> Insight:
     r = _istanza_intatta(db, ins)
     if ins.verso == "percorso":
         raise InsightNonValido("Qui il personaggio è salito al grado consegnato (D91): non c'è un insight da scambiare "
-                               "con un nuovo percorso. Per riapprendere, torna ai fondamentali dall'abilità.")
+                               "con un nuovo percorso dal grado I. Può invece tenere separate le due istanze (D103); "
+                               "per riapprendere, torna ai fondamentali dall'abilità.")
     PA.riporta(db, r, ins.grado_prima, ins.pct_prima)
     if ins.istanza_nata:  # D92: l'insight era già su un nuovo percorso. Tolto l'insight, quel percorso resta, da zero
         ins.stato, ins.nuova_istanza_id = "riappreso", r.id
@@ -226,6 +233,39 @@ def riapprendi(db: Session, ins: Insight) -> Insight:
         raise InsightNonValido(str(e)) from None
     ins.stato, ins.nuova_istanza_id = "riappreso", nuova.id
     db.flush()
+    return ins
+
+
+def separa(db: Session, ins: Insight) -> Insight:
+    """**Tenere separate le istanze** (D103): al posto della salita (D91, verso `percorso`) il personaggio conserva la
+    sua istanza com'era prima della consegna e riceve quella consegnata come **istanza distinta**, al grado
+    consegnato e allo 0%. Nessun insight: nessuna delle due viene convertita. Nessuna approvazione, come per
+    `riapprendi`; il Master ne ha notizia e può correggere.
+    L'insight passa a `riappreso` con `nuova_istanza_id` = l'istanza consegnata: è lo stesso stato di chi ha
+    preferito un'istanza nuova all'insight, e `verso` dice quale delle due scelte è stata."""
+    r = _istanza_intatta(db, ins)
+    if ins.verso != "percorso":
+        raise InsightNonValido("Si tengono separate solo due istanze a gradi diversi: qui il personaggio non è salito, "
+                               "ha ricevuto un insight sul grado che aveva. Può invece riapprendere l'abilità da zero.")
+    PA.riporta(db, r, ins.grado_prima, ins.pct_prima)
+    try:
+        nuova = PA.ricevi_separata(db, r, ins.grado_concesso)
+    except PA.IstanzaNonValida as e:
+        PA.riporta(db, r, ins.grado_dopo, ins.pct_dopo)
+        raise InsightNonValido(str(e)) from None
+    ins.stato, ins.nuova_istanza_id = "riappreso", nuova.id
+    db.flush()
+    p = portatore_di(db, ins)
+    a = PA.definizione(db, ins.abilita_id)
+    if p is not None and a is not None:
+        nome = a.voce.nome
+        avvisi.avvisa_master(
+            db, f"Istanze separate: «{nome}» di {p.name}",
+            f"{p.name} aveva ricevuto «{nome}» al grado {ins.grado_concesso} ed era salito a quel grado. Ha scelto di "
+            f"tenere separate le due istanze: quella che aveva è tornata al grado {ins.grado_prima}, "
+            f"{_n(ins.pct_prima)}%, e quella consegnata è un'istanza distinta, al grado {ins.grado_concesso}, 0%. "
+            "Nessun insight. Se non va bene correggi a mano dalle abilità del personaggio. Poi chiudi questo avviso.",
+            char_id=p.id if isinstance(p, Character) else None)
     return ins
 
 

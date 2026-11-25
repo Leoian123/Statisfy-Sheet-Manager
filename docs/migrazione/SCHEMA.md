@@ -418,7 +418,7 @@ Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia pri
 | verso | `ricevuto`, `percorso` (CHECK), predefinito `ricevuto` (revisione `0028`). `ricevuto` = la aveva a un grado non inferiore, e il grado ricevuto è diventato avanzamento (D88). `percorso` = la aveva più in basso: è salito a `grado_concesso` e il suo percorso è diventato avanzamento (D91) |
 | istanza_nata | BOOL, predefinito falso (revisione `0028`). La aveva solo a X: `istanza_id` è nata per ricevere l'insight (D92) |
 | grado_prima, pct_prima, grado_dopo, pct_dopo | l'istanza prima e dopo: servono a cambiarlo e ad annullarlo |
-| stato | `applicato`, `annullato`, `riappreso` (CHECK) |
+| stato | `applicato`, `annullato`, `riappreso` (CHECK). `riappreso` con `verso = percorso`: le istanze sono state tenute separate (D103) |
 | nuova_istanza_id | FK pg_abilita NULL, ON DELETE SET NULL: l'istanza nata se il giocatore ha preferito riapprendere |
 | ticket_id | FK tickets NULL, ON DELETE SET NULL: l'avviso al Master |
 | creato_at | |

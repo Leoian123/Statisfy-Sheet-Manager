@@ -5,7 +5,7 @@ import type { AbilitaConosciuta, Avanzamento, Insight, Particolarita } from "../
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoAbilita, haSpecializzazioni, haVarianti,
   lettureGrado, maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
-  rigaGrado, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza,
+  rigaGrado, sceltaInsight, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza, testoSepara,
   cicliNodo, gradoNodo, idPerChiudere, idPerEvolvere, quantiPercorsi, testoParticolarita,
 } from "../src/lib/pgAbilita.ts";
 
@@ -230,7 +230,19 @@ test("D91, D92, D93: la salita, l'insight su un nuovo percorso e i punti oltre l
   assert.equal(testoInsight(nata), "Insight su «Spada»: l'ha ricevuta di nuovo al grado I da Scuola di scherma e la aveva già al grado massimo. "
     + "L'insight è andato su un nuovo percorso, nato adesso: al grado II, 0%.");
   const oltre: Avanzamento = { istanza_id: 1, punti: 10, moltiplicatore: 1, grado_prima: 10, pct_prima: 100, grado: 10, pct: 100, avanzo: 0,
-                               flusso: [{ istanza_id: 2, nata: true, punti: 10, grado_prima: 1, pct_prima: 0, grado: 4, pct: 49.2 }],
+                               flusso: [{ istanza_id: 2, nata: true, punti: 10, grado_prima: 1, pct_prima: 0, grado: 1, pct: 10 }],
                                agito: 10, passi: [], avvisi: ["«Spada» è al grado 10, 100%: 10 punti in eccesso sono passati a una nuova istanza."] };
   assert.deepEqual(testoAvanzamento("Spada", oltre), ["«Spada»: +10% dati, ma è già al grado X, 100%: i punti passano oltre.", oltre.avvisi[0]]);
+});
+
+test("D103: dopo una salita la scelta è tenere separate le istanze; dopo un insight, riapprendere", () => {
+  const i: Insight = { id: 1, pg_id: 1, npc_id: null, portatore: "Kelvin", istanza_id: 1, abilita_id: 1, abilita: "Spada",
+                       fonte: "Scuola di scherma", fonte_tipo: "titolo", grado_concesso: 5, punti: 150, grado_prima: 2, pct_prima: 50,
+                       grado_dopo: 5, pct_dopo: 36.62, stato: "applicato", verso: "percorso", istanza_nata: false, nuova_istanza_id: null,
+                       creato_at: "", modificabile: true };
+  assert.equal(sceltaInsight(i), "separa");
+  assert.equal(sceltaInsight({ ...i, verso: "ricevuto" }), "riapprendi");
+  assert.equal(sceltaInsight({ ...i, verso: "ricevuto", istanza_nata: true }), null);
+  assert.equal(testoSepara(i), "Tenere separate le due istanze di «Spada»?\nQuella che avevi torna al grado II, 50%, "
+    + "e quella ricevuta resta un'istanza a sé, al grado V, 0%. Nessun insight.");
 });
