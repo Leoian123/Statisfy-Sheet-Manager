@@ -1,5 +1,5 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
-   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Bestiario. Le abilità hanno la loro scheda
+   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Titoli · Bestiario. Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Bestiario } from "./catalogo/Bestiario";
@@ -7,6 +7,7 @@ import { Magia } from "./catalogo/Magia";
 import { Risorse } from "./catalogo/Risorse";
 import { Statistiche } from "./catalogo/Statistiche";
 import { StatusCatalogo } from "./catalogo/StatusCatalogo";
+import { Titoli } from "./catalogo/Titoli";
 import "../styles/abilita.css";
 import "../styles/catalogo.css";
 
@@ -15,6 +16,7 @@ const SEZIONI = [
   { key: "risorse", label: "Risorse", titolo: "Risorse, formule, rigenerazioni e contesti", vista: Risorse },
   { key: "magia", label: "Magia", titolo: "Sfere, compatibilità, dei e domini divini", vista: Magia },
   { key: "status", label: "Status", titolo: "Status, derivati, flag e combinazioni", vista: StatusCatalogo },
+  { key: "titoli", label: "Titoli", titolo: "Titoli: rarità, bonus, abilità e status che concedono", vista: Titoli },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
 ] as const;
 

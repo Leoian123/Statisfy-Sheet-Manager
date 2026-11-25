@@ -256,7 +256,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
   const tip = <>
     {Object.keys(p.maxes).filter((k) => k !== "hp").map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{nRes(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
     <span className="tline"><span>Rango</span><span>{p.power_rank}</span></span>
-    {p.status.length ? p.status.map((e) => <span key={e.id} className="tline"><span>{e.nome}{e.stack > 1 ? ` ×${e.stack}` : ""}{e.visibile ? "" : " (nascosto)"}</span><span>{e.durata_s == null ? "perenne" : durataStatus(e.durata_s)}</span></span>) : <span className="muted">Nessuno status addosso.</span>}
+    {p.status.length ? p.status.map((e, i) => <span key={e.id ?? `t${i}`} className="tline"><span>{e.nome}{e.stack > 1 ? ` ×${e.stack}` : ""}{e.visibile ? "" : " (nascosto)"}</span><span>{e.durata_s == null ? "perenne" : durataStatus(e.durata_s)}</span></span>) : <span className="muted">Nessuno status addosso.</span>}
     {p.dead && <span className="pl-bad">Morto: in attesa di rinascita.</span>}
   </>;
   return (

@@ -32,7 +32,8 @@ _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo work
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
 Kind = Literal["funzione", "contenuto", "regola"]  # quelle che il giocatore può aprire
-AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione", "decisione"]
+AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione", "decisione",
+                  "avviso"]  # «avviso»: aperto dal programma per il Master (passo 9, app/avvisi.py)
 # Si chiudono con il loro modulo, non con «Risolvi». Le richieste «evoluzione» e «comunicazione» del vecchio flusso
 # (prima del passo 7d) non hanno più un modulo: quelle rimaste si chiudono come una richiesta qualsiasi (D59).
 FORM_KINDS = ("incanto", "decisione")

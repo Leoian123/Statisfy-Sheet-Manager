@@ -1793,6 +1793,9 @@ def end_turn_of(ctx: Ctx, c: dict):
         gone += reazione(c, TURNO_SECONDI)
     if gone:
         ctx.log_nomi(gone, f"Terminati su {c['nome']}: ", ".")
+        # chi salva lo scontro decide se una scadenza avvisa il Master (flag della definizione: status_istanze)
+        s.setdefault("scaduti", []).extend({"combattente": c["id"], "status_id": st.get("status_id"), "nome": st.get("nome")}
+                                           for st in gone if st.get("status_id") is not None)
     for k in list((c.get("cooldown") or {}).keys()):
         c["cooldown"][k] = int(c["cooldown"][k]) - 1
         if c["cooldown"][k] <= 0:

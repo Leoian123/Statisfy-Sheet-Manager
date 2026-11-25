@@ -67,12 +67,9 @@ def test_miracle_rules():
 
 
 def test_title_evolution_replaces_previous():
-    stats = [{"code": "STR", "titoli": 10}, {"code": "VIT", "titoli": 10}]
-    titles = [{"name": "Ammazzadraghi", "rarity": "Raro", "bonus": {"STR": 10, "VIT": 10}}]
-    res = rules.assign_title(stats, titles, {"name": "Flagello dei Draghi", "rarity": "Epico", "bonus": {"STR": 20, "AUT": 5}}, "Ammazzadraghi")
-    assert res == {"missing": ["AUT"], "replaced": "Ammazzadraghi"}
-    assert [t["name"] for t in titles] == ["Flagello dei Draghi"]
-    assert stats == [{"code": "STR", "titoli": 20}, {"code": "VIT", "titoli": 0}]
+    # passo 9: dare un titolo e sostituire il precedente lo fa il catalogo dei titoli (app/titoli.py); le regole pure
+    # non scrivono più la colonna «Titoli», che si calcola in lettura (D21). Resta l'espansione dei bonus della bozza
+    assert not hasattr(rules, "assign_title") and not hasattr(rules, "add_title_bonus")
     assert rules.expand_title_bonus([{"code": "ALL", "val": 5}, {"code": "STR", "val": 2}]) == {"STR": 7, "DEX": 5, "VIT": 5, "INT": 5}
 
 
@@ -150,8 +147,10 @@ def test_title_evolution_on_character(client, master):
     r = save(client, master, "titles", draft)
     assert r.status_code == 201, r.text
     after = char(client, master, kid)
-    names = [t["name"] for t in after["titles"]]
+    # passo 9: il titolo nasce nel catalogo e Kelvin lo possiede; il precedente gli viene tolto
+    names = [t["nome"] for t in after["titoli"]]
     assert "Artigiano Talentuoso" not in names and "Maestro Artigiano" in names
+    assert r.json()["entry"]["titolo_id"] == next(t["titolo_id"] for t in after["titoli"] if t["nome"] == "Maestro Artigiano")
     # Artigiano Talentuoso dava DEX +5: tolto, poi +20
     assert after["totals"]["DEX"] == dex - 5 + 20
     # stesso PG, titolo incompatibile
@@ -339,7 +338,7 @@ def test_assign_from_library_later(client, master):
     assert r.status_code == 200, r.text
     assert r.json()["entry"]["data"]["assignments"][0]["name"] == "Kelvin"
     after = char(client, master, kid)
-    assert after["totals"]["DEX"] == dex + 15 and "Artigiano Talentuoso" not in [t["name"] for t in after["titles"]]
+    assert after["totals"]["DEX"] == dex + 15 and "Artigiano Talentuoso" not in [t["nome"] for t in after["titoli"]]
     again = client.post(f"/api/forge/entries/{eid}/assign", json={"char_id": kid}, headers=master)
     assert again.status_code == 422 and "ha già il titolo" in again.json()["detail"]
     # incantesimo con sfere che il PG non ha: si assegna lo stesso, senza «force» (D30). Il grado è un'informazione

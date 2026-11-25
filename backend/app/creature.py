@@ -78,17 +78,26 @@ def _livello(v) -> int | None:
 
 
 def _rarita(v) -> str | None:
-    """La rarità della specie: una di quelle del gioco (`rules.RARITIES`), oppure vuota = non ancora definita."""
+    """La rarità della specie: la **chiave** di una rarità della scala chiusa (passo 9, SCHEMA §10), oppure vuota =
+    non ancora definita. Si riconosce con `rules.rarita_chiave`, l'unico punto che legge una rarità."""
     from . import rules  # import locale: questo modulo non dipende dalle regole per il resto
     v = str(v or "").strip() or None
-    if v is not None and v not in rules.RARITIES:
-        raise CreaturaNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITIES)}.")
-    return v
+    if v is None:
+        return None
+    k = rules.rarita_chiave(v)
+    if k is None:
+        raise CreaturaNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITA_CHIAVI)}.")
+    return k
+
+
+def _nome_rarita(k: str | None) -> str:
+    from . import rules
+    return rules.rarita_nome(k)
 
 
 def definizioni(db: Session) -> list[dict]:
     """Le specie del bestiario in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, livello_base,
-    rarita, alias, stato, abbozzo, archiviata, esemplari: quanti esemplari ne esistono}]. `abbozzo` = nata da un nome
+    rarita (chiave), rarita_nome, alias, stato, abbozzo, archiviata, esemplari: quanti esemplari ne esistono}]. `abbozzo` = nata da un nome
     scritto in un incontro e non ancora curata dal Master (D6)."""
     tutte = sorted(db.scalars(select(Creatura)), key=lambda c: c.voce.nome_norm)
     alias = catalogo.alias_di(db, [c.voce_id for c in tutte])
@@ -96,7 +105,8 @@ def definizioni(db: Session) -> list[dict]:
     for cid in db.scalars(select(CreaturaIstanza.creatura_id)):
         quanti[cid] = quanti.get(cid, 0) + 1
     return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
-             "livello_base": c.livello_base, "rarita": c.rarita, "alias": alias.get(c.voce_id, []),
+             "livello_base": c.livello_base, "rarita": c.rarita, "rarita_nome": _nome_rarita(c.rarita),
+             "alias": alias.get(c.voce_id, []),
              "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
              "esemplari": quanti.get(c.voce_id, 0)} for c in tutte]
 

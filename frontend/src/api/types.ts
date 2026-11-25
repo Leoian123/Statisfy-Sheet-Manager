@@ -2,6 +2,7 @@
 import type { AbilitaConosciuta } from "./pgAbilita";
 import type { Mech } from "./mech";
 import type { Spiegazione } from "./modificatori";
+import type { TitoloPosseduto } from "./titoli";
 
 export type Role = "master" | "player";
 
@@ -31,7 +32,11 @@ export interface StatRow {
   investiti: number;
   levelup: number;
   altro: number;
+  /** Bonus fissi dei titoli del catalogo posseduti: calcolato dal server dai titoli (passo 9, D21), mai inserito a mano. */
   titoli: number;
+  /** Il valore che la colonna «Titoli» aveva prima del catalogo dei titoli: dato di prima, solo da leggere, non conta
+   *  nel totale (D21, D59). */
+  titoli_vecchi?: number;
   /** Bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano. */
   oggetti: number;
   note?: string | null;
@@ -209,6 +214,9 @@ export interface Character {
   /** Le abilità del catalogo che il personaggio conosce (passo 7b): un albero già ordinato, con l'abilità effettiva
    *  di ogni nodo. Quelle scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59). */
   abilita: AbilitaConosciuta[];
+  /** I titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo. */
+  titoli: TitoloPosseduto[];
+  /** I titoli scritti sulla scheda prima del catalogo: dato di prima, solo da leggere, non contano nei numeri (D59). */
   titles: Title[];
   skills: Skill[];
   active_skills: ActiveSkill[];
@@ -245,7 +253,8 @@ export interface CharacterSummary {
   hp_max: number;
 }
 
-export interface RarityDef { name: string; key: string; grade: number; weapon_base: [number, number | null]; creature_mult: number }
+/** `chiave` = la chiave stabile della scala chiusa (passo 9); `name` e `key` sono quelli di prima. */
+export interface RarityDef { name: string; key: string; chiave?: string; grade: number; weapon_base: [number, number | null]; creature_mult: number }
 export interface ClassDef {
   id: string;
   name: string;
@@ -268,6 +277,8 @@ export interface RulesConfig {
   sources: { key: SourceKey; label: string; help: string }[];
   grades: string[];
   rarities: RarityDef[];
+  /** la scala chiusa delle rarità, con chiave stabile e nome mostrato (passo 9, D18) */
+  rarita?: { chiave: string; nome: string; grado: number }[];
   classes: ClassDef[];
   kingdoms: KingdomDef[];
   positions: string[];
@@ -348,8 +359,9 @@ export interface Issue {
  *  «Skill» e «Skill attiva» restano solo nei tiri fatti prima del catalogo: non si allegano più. */
 export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Skill" | "Skill attiva";
 /** Allegato a un tiro: modificatore intero tra −999 e 999. Un'abilità si indica con `istanza_id` (il nome lo mette
- *  il server quando mostra il tiro, con il grado del nodo); titoli, talenti e Fortuna con `name`, com'è sulla scheda. */
-export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number }
+ *  il server quando mostra il tiro, con il grado del nodo); un titolo con `titolo_id`, un titolo del catalogo che il PG
+ *  possiede (passo 9); talenti e Fortuna con `name`, com'è sulla scheda. */
+export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number }
 /** Dichiarazione prima del tiro: "sopra" (critico 91–99, supercritico 100) o "sotto" (critico 2–9, supercritico 1). */
 export type RollCall = "sopra" | "sotto";
 /** Critico calcolato dal server sul naturale e sulla dichiarazione; null = nessun critico. */
@@ -394,7 +406,8 @@ export interface CharRollRequest { call: RollCall; reason?: string; mods?: RollM
 /** Uno status addosso a un portatore: la durata è in secondi (`null` = perenne), `turni` la stessa in turni di
  *  scontro (0 = perenne). */
 export interface StatusAddosso {
-  id: number; status_id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo";
+  /** null = posseduto come tratto (`tratto`): non è un'istanza, non si modifica e non si toglie */
+  id: number | null; status_id: number; nome: string; descrizione: string; polarita: "buono" | "cattivo";
   durata_s: number | null; turni: number; stack: number; valore: number;
   /** a cosa si riferisce, come si mostra: la statistica modificata o il nome del tipo di danno */
   chiave: string;
@@ -414,4 +427,8 @@ export interface StatusAddosso {
   visibile?: boolean;
   /** i comportamenti dello status (es. `scudo`): uno scudo si riconosce da qui, mai dal nome */
   flags?: string[];
+  /** passo 9: lo ha perché una fonte che possiede (un titolo) glielo concede come tratto; lo perde con la fonte */
+  tratto?: FonteTratto | null;
 }
+/** Da dove viene un'abilità o uno status posseduto come tratto (passo 9). */
+export interface FonteTratto { concessione_id: number; fonte_id: number; fonte: string; fonte_tipo: string }

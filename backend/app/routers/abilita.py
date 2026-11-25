@@ -8,6 +8,9 @@ Tutto si indica per id: dio, sfere, categoria, skill da cui un ramo deriva. Solo
 accettano ancora i nomi dei tipi di danno e degli status, come li scrive l'editor delle meccaniche: diventano
 riferimenti in un punto solo (`abilita.mech_da_nomi`) e così si salvano.
 Dare un'abilità del catalogo a un personaggio arriva con il passo 7b.
+Passo 9 (D9, D17): una **passiva** porta righe di modificatore (`modificatori`, come gli status; fonte `passiva`),
+che valgono per chi la conosce. È così che la passiva «Re dei Giochi» porta il divisore del Bonus Fortuna a 50. Le
+righe le scrive app/modificatori.py, che rifiuta i modificatori su ogni altro tipo di abilità.
 """
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import abilita, dei, sfere
+from .. import modificatori as MOD
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -48,6 +52,8 @@ class AbilitaIn(BaseModel):
     alias: list[str] | None = Field(None, max_length=20)
     livello_lancio: int | None = Field(None, ge=1, le=10)  # solo incantesimi; vuoto = non stimato (nessun overcast)
     efficacia: int | None = Field(None, ge=1, le=999)  # vuota = vale il grado con cui l'abilità viene usata
+    # solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce
+    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class AbilitaModifica(BaseModel):
@@ -68,6 +74,7 @@ class AbilitaModifica(BaseModel):
     alias: list[str] | None = Field(None, max_length=20)
     livello_lancio: int | None = Field(None, ge=1, le=10)
     efficacia: int | None = Field(None, ge=1, le=999)
+    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class CategoriaIn(BaseModel):
@@ -85,9 +92,11 @@ class CategoriaModifica(BaseModel):
 
 
 def _catalogo(db: Session, **extra) -> dict:
+    defs = abilita.definizioni(db)
+    mods = MOD.di_voci(db, [d["id"] for d in defs if d["tipo"] == MOD.ABILITA_CON_MODIFICATORI])
     return {
         **extra,
-        "abilita": abilita.definizioni(db),
+        "abilita": [{**d, "modificatori": mods.get(d["id"], [])} for d in defs],
         "categorie": abilita.categorie(db),
         "tipi": [{"key": t, "nome": abilita.NOMI_TIPI[t]} for t in abilita.TIPI],
         "sfere": [{"id": s["id"], "codice": s["key"], "nome": s["it"], "archiviata": s["archiviata"]}
@@ -99,8 +108,8 @@ def _catalogo(db: Session, **extra) -> dict:
 
 
 def _campi(data: BaseModel) -> dict:
-    """Solo i campi presenti nella richiesta."""
-    campi = {k: getattr(data, k) for k in data.model_fields_set}
+    """Solo i campi presenti nella richiesta (i modificatori a parte: li scrive app/modificatori.py)."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set if k != "modificatori"}
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "Il nome non può essere vuoto.")
     return campi
@@ -109,6 +118,11 @@ def _campi(data: BaseModel) -> dict:
 def _errore(ex: Exception) -> HTTPException:
     testo = str(ex)
     return HTTPException(404 if testo in ("Abilità non trovata.", "Categoria non trovata.") else 422, testo)
+
+
+def _modificatori(db: Session, abilita_id: int, data: BaseModel) -> None:
+    if "modificatori" in data.model_fields_set:
+        MOD.imposta_di_voce(db, abilita_id, MOD.righe_di(data.modificatori) or [])
 
 
 @router.get("")
@@ -123,7 +137,8 @@ def crea(data: AbilitaIn, user: User = Depends(current_user), db: Session = Depe
     try:
         a = abilita.crea(db, data.tipo, data.nome, creata_da=user.id,
                          **{k: v for k, v in _campi(data).items() if k not in ("tipo", "nome") and v is not None})
-    except abilita.AbilitaNonValida as ex:
+        _modificatori(db, a.voce_id, data)
+    except (abilita.AbilitaNonValida, MOD.ModificatoreNonValido) as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
     return _catalogo(db, id=a.voce_id)
@@ -176,8 +191,11 @@ def modifica(abilita_id: int, data: AbilitaModifica, db: Session = Depends(get_d
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1)."""
     try:
         abilita.modifica(db, abilita_id, **_campi(data))
+        _modificatori(db, abilita_id, data)
     except abilita.AbilitaNonValida as ex:
         raise _errore(ex) from None
+    except MOD.ModificatoreNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
     db.commit()
     return _catalogo(db, id=abilita_id)
 

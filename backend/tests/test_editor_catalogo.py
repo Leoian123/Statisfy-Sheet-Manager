@@ -11,6 +11,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, VoceFlag
+from conftest import STATUS_PASSO9
 from test_scontri import start
 
 C = "/api/catalogo"
@@ -580,7 +581,7 @@ def test_every_forge_template_uses_catalog_statuses(client, master):
             assert mech.catalog_errors(m, risorse.codici(db), tab["tipi_danno"]) == [], nome
     # e il vocabolario dell'editor delle meccaniche è il catalogo, senza gli archiviati
     voc = client.get("/api/forge/meta", headers=master).json()["mech"]["status"]["status"]
-    assert set(voc) == set(status.SEED_STATUS)
+    assert set(voc) == set(status.SEED_STATUS) | set(STATUS_PASSO9)  # più «All In» (passo 9)
 
 
 def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
@@ -602,12 +603,18 @@ def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
 
 def test_bestiary_editor(client, master):
     b = chiedi(client, master, "GET", f"{C}/creature", 200)
-    assert b["creature"] == [] and b["rarita"] == list(rules.RARITIES)
-    b = chiedi(client, master, "POST", f"{C}/creature", 201, nome="Lupo delle nevi", livello_base=3, rarita="Raro",
+    # passo 9 (SCHEMA §10): la rarità è la chiave stabile della scala chiusa; il nome si mostra
+    assert b["creature"] == [] and b["rarita"] == rules.rarita_vocabolario()
+    assert [r["chiave"] for r in b["rarita"]][:2] == ["comune", "non_comune"] and b["rarita"][1]["nome"] == "Non comune"
+    b = chiedi(client, master, "POST", f"{C}/creature", 201, nome="Lupo delle nevi", livello_base=3, rarita="raro",
                descrizione="Caccia in branco.", alias=["Lupo bianco"])
     lupo = una(b["creature"], id=b["id"])
     assert (lupo["livello_base"], lupo["rarita"], lupo["alias"], lupo["stato"], lupo["abbozzo"], lupo["esemplari"]) \
-        == (3, "Raro", ["Lupo bianco"], "definita", False, 0)
+        == (3, "raro", ["Lupo bianco"], "definita", False, 0)
+    assert lupo["rarita_nome"] == "Raro"
+    # un nome di prima («Non Comune») si riconosce in un punto solo e diventa la chiave
+    b = chiedi(client, master, "POST", f"{C}/creature", 201, nome="Volpe", rarita="Non Comune")
+    assert una(b["creature"], id=b["id"])["rarita"] == "non_comune"
     assert "Esiste già" in chiedi(client, master, "POST", f"{C}/creature", 422, nome="lupo delle nevi")["detail"]
     assert "Esiste già" in chiedi(client, master, "POST", f"{C}/creature", 422, nome="Lupo bianco")["detail"]
     assert "rarità" in chiedi(client, master, "POST", f"{C}/creature", 422, nome="Orso", rarita="Rarissimo")["detail"]

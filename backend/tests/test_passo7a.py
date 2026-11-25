@@ -19,7 +19,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, CategoriaSkill, Character, Dio, IncantesimoSfera, Sfera, Voce
-from conftest import pre_alembic, senza_id_risorse
+from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import SKILL, save
 from test_passo6c3 import usa
@@ -82,7 +82,7 @@ def controlla_seed(db) -> None:
     assert [c["nome"] for c in cats] == sorted((c["nome"] for c in abilita.SEED_CATEGORIE), key=catalogo.norm)
     assert {c["nome"]: c["alias"] for c in cats} == {c["nome"]: c["alias"] for c in abilita.SEED_CATEGORIE}
     assert not any(c["archiviata"] for c in cats)
-    defs = abilita.definizioni(db)
+    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9]  # passo 9: tests/test_passo9.py
     sfere = {s.voce_id: s for s in db.scalars(select(Sfera))}
     assert len(defs) == len(sfere) == 10 and {d["sfera_id"] for d in defs} == set(sfere)
     cat_sfere = next(c for c in cats if c["nome"] == "Sfera della magia")
@@ -122,7 +122,8 @@ def test_today_sheet_abilities_are_not_converted(client, master):
     with SessionLocal() as db:
         scritte = sum(len(c.skills or []) + len(c.active_skills or []) for c in db.scalars(select(Character)).unique())
         assert scritte >= 10
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10  # solo le conoscenze delle sfere
+        # solo le conoscenze delle sfere, più la passiva e l'attiva di «Re dei Giochi» (passo 9)
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9)
         assert db.scalar(select(func.count()).select_from(IncantesimoSfera)) == 0
 
 
@@ -415,7 +416,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     r = save(client, master, "skills", SKILL)
     assert r.status_code == 422 and "esiste già nel catalogo delle abilità" in r.json()["detail"]
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + 4
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + 4
 
 
 def test_an_approved_spell_request_enters_the_catalog_once(client, master, p1, p2):
@@ -461,6 +462,7 @@ def tabelle() -> set[str]:
 
 
 def test_revision_on_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
@@ -475,6 +477,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
 
 
 def test_revision_on_a_0012_db_and_back(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     c = cat(client, master)
     spell = una(crea(client, master, tipo="incantesimo", nome="Dardo Arcano", sfere=[sfera(c, "Vis")]))
     prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
@@ -526,7 +529,8 @@ def test_revision_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         v, ab, cs = (Table(n, MetaData(), autoload_with=c) for n in ("voce", "abilita", "categoria_skill"))
         assert c.scalar(select(func.count()).select_from(cs)) == 10
-        righe = c.execute(select(v.c.nome, ab.c.sottotipo, ab.c.sfera_id).join(ab, ab.c.voce_id == v.c.id)).all()
+        righe = c.execute(select(v.c.nome, ab.c.sottotipo, ab.c.sfera_id).join(ab, ab.c.voce_id == v.c.id)
+                          .where(ab.c.sottotipo == "skill")).all()  # passiva e attiva di «Re dei Giochi»: passo 9
         assert len(righe) == 10 and all(r.sottotipo == "skill" and r.sfera_id is not None for r in righe)
     with eng.begin() as c:
         assert revisione().semina(c) == {"categorie": 0, "conoscenze": 0}

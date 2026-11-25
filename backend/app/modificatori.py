@@ -2,7 +2,8 @@
 
 È l'unico modulo che scrive la tabella `modificatore`. Fa tre cose:
 
-1. **Scrive le righe di una fonte**: una voce del catalogo (`imposta_di_voce`: oggi uno status) oppure una
+1. **Scrive le righe di una fonte**: una voce del catalogo (`imposta_di_voce`: uno status, un titolo, un'abilità
+   passiva) oppure una
    specializzazione personale (`imposta_di_particolarita`). Ogni riga ha un solo bersaglio, per id: una statistica,
    il massimo di una risorsa, la potenza di un miracolo; una derivata si indica con la chiave del vocabolario chiuso
    di app/rules.py (`DERIVATE`), con l'eventuale parametro della sua formula.
@@ -12,9 +13,14 @@
    - gli **status** che ha addosso (`status_istanza` → `status` → righe per `voce_id`, proprie ed ereditate dal
      genitore): fonte `attiva`, attivati quando l'istanza è stata applicata (`applicata_at`);
    - le **specializzazioni** delle sue istanze di abilità (`particolarita` → righe per `particolarita_id`): `passiva`;
-   - le **voci che possiede come tratto** (titoli, razza, classi, talenti e le abilità che questi concedono):
-     `passiva`. Arrivano con `concessione` ai passi 9–11: qui c'è il punto in cui si agganciano (`registra_tratti`),
-     e finché nessuno si registra non ne arriva nessuna.
+   - le **voci che possiede come tratto**: `passiva`. Dal passo 9 i **titoli** (`pg_titolo`, registrati da
+     app/titoli.py con `registra_tratti`); razza, classi e talenti si registreranno allo stesso modo (passi 10–11);
+   - le **abilità passive che conosce** (`pg_abilita` → `abilita` di tipo `passiva` → righe per `voce_id`):
+     `passiva`. È così che la passiva concessa da un titolo cambia i numeri (D9): il titolo la concede come tratto,
+     il personaggio ne ha l'istanza finché ha il titolo (app/concessioni.py), e le sue righe valgono finché c'è;
+   - gli **status posseduti come tratto** (una fonte li concede in modo `tratto`: non hanno una riga in
+     `status_istanza`, si leggono dalle concessioni): `attiva` come ogni status, attivati quando la fonte è stata
+     acquisita.
 
 La **fonte** (`passiva` / `attiva`, D17) la decide il tipo di chi concede, non chi scrive la riga: uno status è un
 effetto in corso, quindi `attiva`; tutto il resto è sempre attivo, quindi `passiva`.
@@ -43,6 +49,7 @@ FONTE_PER_TIPO = {"status": "attiva", "titolo": "passiva", "razza": "passiva", "
                   "talento": "passiva", "abilita": "passiva"}
 # Solo l'istanza di uno status ha un'intensità propria: solo lì una riga può lasciare vuoto il valore
 CON_VALORE_ISTANZA = ("status",)
+ABILITA_CON_MODIFICATORI = "passiva"  # il solo tipo di abilità che porta righe di `modificatore` sulla definizione
 COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
 COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
@@ -227,11 +234,20 @@ def _voce(db: Session, voce: Voce | int) -> Voce:
     return v
 
 
+def _concede(v: Voce, righe: Any) -> None:
+    """Fra le abilità solo una **passiva** cambia i numeri da sola (D9, D17: «passive di titoli»). Un'attiva lo fa con
+    lo status che applica; skill, incantesimi e miracoli con le loro specializzazioni (D33)."""
+    if v.tipo == "abilita" and v.sottotipo != ABILITA_CON_MODIFICATORI and righe:
+        raise ModificatoreNonValido("Fra le abilità solo una passiva porta modificatori: un'attiva cambia i numeri con "
+                                    "lo status che applica, le altre con le loro specializzazioni.")
+
+
 def imposta_di_voce(db: Session, voce: Voce | int, righe: Any) -> list[Modificatore]:
     """I modificatori che una voce del catalogo concede diventano esattamente `righe`:
     [{id?, bersaglio_tipo, statistica_id | risorsa_id | derivata (+ parametro) | abilita_id, tipo, valore}].
     Per uno status `valore` può mancare: vale l'intensità dell'istanza. La fonte la decide il tipo della voce."""
     v = _voce(db, voce)
+    _concede(v, righe)
     volute = _valide(db, righe, fonte=FONTE_PER_TIPO[v.tipo], valore_istanza=v.tipo in CON_VALORE_ISTANZA,
                      miracolo_fisso=None, solo_miracolo_fisso=False)
     attuali = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == v.id).order_by(Modificatore.id)))
@@ -334,6 +350,11 @@ def _out(m: Modificatore, nomi: Mapping) -> dict:
     return {**r, "testo": testo(r, nomi)}
 
 
+def righe_della_voce(db: Session, voce_id: int) -> list[Modificatore]:
+    """Le righe che una voce del catalogo concede, così come sono salvate."""
+    return list(db.scalars(select(Modificatore).where(Modificatore.voce_id == voce_id).order_by(Modificatore.id)))
+
+
 def di_voci(db: Session, voce_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
     """{id della voce: [righe con i nomi]} dei modificatori concessi dalle voci indicate (tutte, senza indicarle).
     Ogni riga: {id, bersaglio_tipo, statistica_id, statistica (codice), risorsa_id, risorsa (codice), derivata,
@@ -415,11 +436,12 @@ def _catena(genitori: Mapping, sid) -> list:
     return out
 
 
-# Le voci che un portatore possiede **come tratto** (SCHEMA §3.8): titoli, razza, classi, talenti e le abilità che
-# questi concedono in modo `tratto`. Ogni fonte registrata è una funzione `(db, portatore) -> [{voce_id, nome,
-# acquisito_at}]`: i modificatori di quelle voci (`modificatore.voce_id`) entrano nel calcolo come passivi, attivati
-# quando la voce è stata acquisita. Il passo 9 registra qui i titoli (`pg_titolo` e `concessione`), i passi 10 e 11
-# talenti, classi e razza: la funzione di calcolo e questa raccolta non cambiano.
+# Le voci che un portatore possiede **come tratto** (SCHEMA §3.8): titoli, razza, classi, talenti. Ogni fonte
+# registrata è una funzione `(db, portatore) -> [{voce_id, tipo, nome, acquisito_at}]`: i modificatori di quelle voci
+# (`modificatore.voce_id`) entrano nel calcolo come passivi, attivati quando la voce è stata acquisita. Il passo 9
+# registra qui i titoli (app/titoli.py, da `pg_titolo`), i passi 10 e 11 talenti, classi e razza: la funzione di
+# calcolo e questa raccolta non cambiano. `tipo` è `voce.tipo`: finisce in `origine.voce_tipo`, e la scheda ci
+# riconosce ciò che viene dai titoli (la colonna «Titoli», D21).
 _TRATTI: list[Callable[[Session, Any], list[dict]]] = []
 
 
@@ -429,6 +451,7 @@ def registra_tratti(fn: Callable[[Session, Any], list[dict]]) -> None:
 
 
 def _da_tratti(db: Session, p: Portatore) -> list[dict]:
+    from . import titoli  # noqa: F401  import locale: caricandosi registra i titoli fra le fonti di tratti
     voci = [v for fn in _TRATTI for v in fn(db, p)]
     if not voci:
         return []
@@ -443,8 +466,28 @@ def _da_tratti(db: Session, p: Portatore) -> list[dict]:
                 continue
             out.append({**_riga_calcolo(m), "fonte": "passiva", "istanza_id": None,
                         "ordine": [str(v.get("acquisito_at") or ""), m.id],
-                        "origine": {"tipo": "voce", "id": v["voce_id"], "nome": str(v.get("nome") or "")}})
+                        "origine": {"tipo": "voce", "id": v["voce_id"], "nome": str(v.get("nome") or ""),
+                                    "voce_tipo": v.get("tipo")}})
     return out
+
+
+def _da_abilita(db: Session, p: Portatore) -> list[dict]:
+    """Le righe delle **abilità passive** che il portatore conosce: valgono finché ne ha l'istanza. Una passiva
+    concessa da un titolo ha l'istanza finché c'è il titolo (app/concessioni.py), quindi sparisce con lui."""
+    col = COLONNA_ABILITA.get(type(p))
+    if col is None:
+        return []
+    q = (select(Modificatore, PgAbilita, Voce.nome)
+         .join(PgAbilita, Modificatore.voce_id == PgAbilita.abilita_id)
+         .join(Abilita, Abilita.voce_id == PgAbilita.abilita_id)
+         .join(Voce, Voce.id == PgAbilita.abilita_id)
+         .where(getattr(PgAbilita, col) == p.id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI,
+                Modificatore.valore.is_not(None))
+         .order_by(PgAbilita.id, Modificatore.id))
+    return [{**_riga_calcolo(m), "fonte": "passiva", "istanza_id": None, "ordine": [istanza.acquisita_at or "", m.id],
+             "origine": {"tipo": "abilita", "id": istanza.abilita_id, "nome": nome, "voce_tipo": "abilita",
+                         "istanza": istanza.id}}
+            for m, istanza, nome in db.execute(q)]
 
 
 def _da_specializzazioni(db: Session, p: Portatore) -> list[dict]:
@@ -474,9 +517,11 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
         return []
     istanze = list(db.scalars(select(StatusIstanza).where(getattr(StatusIstanza, col) == p.id)
                               .order_by(StatusIstanza.applicata_at, StatusIstanza.id)))
-    if not istanze:
+    from . import concessioni  # import locale: concessioni usa i servizi che usano questo modulo
+    tratti = concessioni.status_di_tratto(db, p)  # status che ha finché possiede la fonte: nessuna riga, si leggono
+    if not istanze and not tratti:
         return []
-    ids = {r.status_id for r in istanze}
+    ids = {r.status_id for r in istanze} | {t["status_id"] for t in tratti}
     righe = per_status(db, ids)
     genitori = dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
     catene = {i: _catena(genitori, i) for i in ids}
@@ -496,14 +541,18 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
             for m in suoi:
                 m["origine"]["nascosto"] = True
         out += suoi
+    for t in tratti:
+        nome = f"{nomi.get(t['status_id']) or 'status'} ({t['fonte']})"
+        out += calcolo.da_status(righe.get(t["status_id"], []), nome=nome, status_id=t["status_id"], stack=t["stack"],
+                                 valore=t["valore"], ordine=[t.get("acquisito_at") or "", t["concessione_id"]])
     return out
 
 
 def del_portatore(db: Session, p: Portatore) -> list[dict]:
     """**Tutti i modificatori che valgono per un portatore adesso** (SCHEMA §3.8), nella forma che la funzione unica
-    riceve (app/calcolo.py): prima i passivi (tratti, specializzazioni), poi quelli degli status che ha addosso,
-    nell'ordine in cui sono stati applicati. Chi non ne ha costa due letture."""
-    return [*_da_tratti(db, p), *_da_specializzazioni(db, p), *_da_status(db, p)]
+    riceve (app/calcolo.py): prima i passivi (titoli, abilità passive, specializzazioni), poi quelli degli status che
+    ha addosso, nell'ordine in cui sono stati applicati."""
+    return [*_da_tratti(db, p), *_da_abilita(db, p), *_da_specializzazioni(db, p), *_da_status(db, p)]
 
 
 # ---------------------------------------------------------------- valori di partenza

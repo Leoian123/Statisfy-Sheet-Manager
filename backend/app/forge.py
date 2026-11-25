@@ -476,9 +476,14 @@ def race_build(d: dict, ctx: dict) -> dict:
 
 # ======================================================================
 # 4. TITOLO (deciso: l'evoluzione sostituisce il precedente e ne toglie i bonus)
+# Passo 9: salvando, il titolo nasce nel catalogo dei titoli (i bonus diventano modificatori `somma`) e assegnarlo
+# è dare quel titolo al PG (app/titoli.py); lo fa la rotta. `c["titles"]` sono i titoli del catalogo che il PG
+# possiede: quelli scritti sulla scheda prima del catalogo non contano (D59).
 # ======================================================================
 def known_titles(ctx: dict) -> list[dict]:
     seen: dict[str, str] = {}
+    for t in ctx.get("titoli_catalogo") or []:
+        seen.setdefault(t["name"], t.get("rarity") or "Comune")
     for t in lib(ctx, "titles"):
         seen.setdefault(t["name"], t.get("rarity", "Comune"))
     for c in ctx.get("chars") or []:
@@ -508,6 +513,8 @@ def title_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     s0 = ("dai un nome al titolo." if len(name) < 2
           else f"«{name}» esiste già nella libreria." if name_taken(ctx, "titles", name)
+          else f"«{name}» è già nel catalogo dei titoli (Mondo → Catalogo → Titoli): assegnalo da lì."
+          if name_taken({}, "titles", name, [t["name"] for t in ctx.get("titoli_catalogo") or []])
           else "scegli la rarità." if d.get("rarity") not in R.RARITIES
           else "" if filled(d.get("how"), 5) else "scrivi come si ottiene, in una frase.")
     rows = [dct(b) for b in lst(d.get("bonus"))]
@@ -577,17 +584,6 @@ def title_build(d: dict, ctx: dict) -> dict:
         "summary": f"{d.get('rarity')} · {', '.join(f'{k} {signed(v)}' for k, v in bonus.items()) or 'nessun bonus'}"
                    + (" · segreto" if d.get("secret") else "") + (f" · assegnato a {c['name']}" if c else ""),
     }
-
-
-def title_apply(e: dict, pg: dict) -> list[str]:
-    res = R.assign_title(pg["stats"], pg["titles"], e, e.get("prev"))
-    msgs = [f"{pg['name']}: nuovo titolo «{e['name']}» ({e['rarity']})."]
-    if res["replaced"]:
-        msgs.append(f"Sostituisce «{res['replaced']}»: i suoi bonus sono stati tolti.")
-    if res["missing"]:
-        msgs.append(f"Bonus ignorati (statistica assente): {', '.join(res['missing'])}.")
-        e["summary"] += f" (ignorati: {', '.join(res['missing'])})"
-    return msgs
 
 
 # ======================================================================
@@ -1172,7 +1168,7 @@ WIZARDS: dict[str, dict[str, Any]] = {
     "races": {"steps": ["Identità", "Talenti razziali", "Statistiche", "Lingue e rapporti"], "check": race_check,
               "compute": race_compute, "build": race_build, "apply": None},
     "titles": {"steps": ["Identità", "Effetti", "Requisiti", "Evoluzione", "Assegna"], "check": title_check,
-               "compute": title_compute, "build": title_build, "apply": title_apply},
+               "compute": title_compute, "build": title_build, "apply": None},
     "npcs": {"steps": ["Strati", "Persona", "Sette campi", "Storia", "Rapporto con i PG"], "check": npc_check,
              "compute": npc_compute, "build": npc_build, "apply": None},
     "encounters": {"steps": ["Scena", "Gruppo", "Creature", "Bottino e ganci"], "check": encounter_check,

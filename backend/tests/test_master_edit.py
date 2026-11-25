@@ -74,10 +74,11 @@ def test_stats_lower_max_clamps_resources(client, master):
 def test_master_edits_lists(client, master):
     kid = kelvin_id(client, master)
     body = {
-        "titles": [{"name": "Nuovo", "rarity": "Mitico", "bonus": {"FIN": 3}}],
+        # passo 9 (D59): i titoli scritti sulla scheda sono un dato di prima e non si modificano più (vedi sotto)
         "skills": [{"name": "Cooking", "lvl": 10, "pct": "MAX", "type": "Craft"}, {"name": "Nuoto", "lvl": 1, "pct": 5}],
         "active_skills": [{"name": "Urlo", "effect": "Spaventa", "lvl": 2, "pct": 50, "cost": "10 SP", "cd": 2}],
-        "talents": [{"name": "Gatherer", "rarity": "Comune", "origin": "Lvl 10", "effect": "+20%"}],
+        "talents": [{"name": "Gatherer", "rarity": "Comune", "origin": "Lvl 10", "effect": "+20%"},
+                    {"name": "Nuovo", "rarity": "Mitico", "origin": "Lvl 80", "effect": "+3 FIN"}],
         "inventory": [{"name": "Elmo", "rarity": "Raro", "type": "Armatura", "equip_type": "elmo", "stats": {"VIT": 8},
                        "qty": 1, "weight": 3, "slot": "testa", "id": "it-elmo"}],
         "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
@@ -157,14 +158,15 @@ def test_every_list_element_has_an_id(client, master):
 
 
 def test_editing_one_element_keeps_every_id(client, master):
+    # passo 9 (D59): i titoli scritti sulla scheda non si modificano più; la stessa regola si prova sui talenti
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    before = {f: [it["id"] for it in c[f]] for f in ("titles", "inventory")}
-    titles = c["titles"]
+    before = {f: [it["id"] for it in c[f]] for f in ("talents", "inventory")}
+    titles = c["talents"]
     titles[0] = {**titles[0], "rarity": "Epico"}
     inv = c["inventory"]
     inv[1] = {**inv[1], "weight": 9}
-    r = patch(client, master, kid, {"titles": titles, "inventory": inv})
+    r = patch(client, master, kid, {"talents": titles, "inventory": inv})
     assert r.status_code == 200, r.text
     after = r.json()
     assert {f: [it["id"] for it in after[f]] for f in before} == before
@@ -174,48 +176,49 @@ def test_editing_one_element_keeps_every_id(client, master):
 def test_new_element_gets_an_id_and_others_stay(client, master):
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    old = [t["id"] for t in c["titles"]]
-    r = patch(client, master, kid, {"titles": c["titles"] + [{"name": "Nuovo", "rarity": "Raro", "bonus": {}}]})
+    old = [t["id"] for t in c["talents"]]
+    r = patch(client, master, kid, {"talents": c["talents"] + [{"name": "Nuovo", "rarity": "Raro", "origin": "Lvl 80"}]})
     assert r.status_code == 200, r.text
-    ids = [t["id"] for t in r.json()["titles"]]
+    ids = [t["id"] for t in r.json()["talents"]]
     assert ids[:-1] == old and ids[-1] and ids[-1] not in old
     # lo stesso elemento rimandato con il suo id resta quello
-    again = patch(client, master, kid, {"titles": r.json()["titles"]}).json()
-    assert [t["id"] for t in again["titles"]] == ids
+    again = patch(client, master, kid, {"talents": r.json()["talents"]}).json()
+    assert [t["id"] for t in again["talents"]] == ids
 
 
 def test_removal_is_explicit(client, master):
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    first, rest = c["titles"][0], c["titles"][1:]
-    r = patch(client, master, kid, {"titles": rest})
+    # passo 9: sui talenti, perché i titoli scritti sulla scheda non si modificano più (D59)
+    first, rest = c["talents"][0], c["talents"][1:]
+    r = patch(client, master, kid, {"talents": rest})
     assert r.status_code == 422 and first["name"] in r.json()["detail"] and "rimossi" in r.json()["detail"]
-    r = patch(client, master, kid, {"titles": rest, "rimossi": {"titles": [first["id"]]}})
+    r = patch(client, master, kid, {"talents": rest, "rimossi": {"talents": [first["id"]]}})
     assert r.status_code == 200, r.text
-    assert [t["id"] for t in r.json()["titles"]] == [t["id"] for t in rest]
+    assert [t["id"] for t in r.json()["talents"]] == [t["id"] for t in rest]
 
 
 def test_list_ids_are_checked(client, master):
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    t = c["titles"]
+    t = c["talents"]
     cases = [
-        {"titles": t + [{"id": "el-inventato", "name": "X", "rarity": "Raro"}]},  # id sconosciuto
-        {"titles": t + [dict(t[0])]},                                              # stesso id due volte
-        {"titles": t, "rimossi": {"titles": ["el-nessuno"]}},                     # rimosso che non c'è
-        {"titles": t, "rimossi": {"titles": [t[0]["id"]]}},                       # inviato e rimosso
-        {"rimossi": {"titles": [t[0]["id"]]}},                                    # lista non inviata
-        {"titles": t, "rimossi": {"stats": ["x"]}},                               # campo non lista
+        {"talents": t + [{"id": "el-inventato", "name": "X", "rarity": "Raro"}]},  # id sconosciuto
+        {"talents": t + [dict(t[0])]},                                              # stesso id due volte
+        {"talents": t, "rimossi": {"talents": ["el-nessuno"]}},                     # rimosso che non c'è
+        {"talents": t, "rimossi": {"talents": [t[0]["id"]]}},                       # inviato e rimosso
+        {"rimossi": {"talents": [t[0]["id"]]}},                                    # lista non inviata
+        {"talents": t, "rimossi": {"stats": ["x"]}},                               # campo non lista
     ]
     for body in cases:
         assert patch(client, master, kid, body).status_code == 422, body
-    assert [x["id"] for x in get(client, master, kid)["titles"]] == [x["id"] for x in t]
+    assert [x["id"] for x in get(client, master, kid)["talents"]] == [x["id"] for x in t]
 
 
 def test_player_cannot_remove(client, p1):
     kid = kelvin_id(client, p1)
     c = get(client, p1, kid)
-    assert patch(client, p1, kid, {"rimossi": {"titles": [c["titles"][0]["id"]]}}).status_code == 403
+    assert patch(client, p1, kid, {"rimossi": {"talents": [c["talents"][0]["id"]]}}).status_code == 403
 
 
 def test_ids_assigned_on_every_save_and_by_migration(client):
@@ -234,3 +237,15 @@ def test_ids_assigned_on_every_save_and_by_migration(client):
         assert migrate(db) >= 1
         assert db.get(Character, c.id).skills[0]["id"].startswith("el-")
         assert migrate(db) == 0
+
+
+def test_old_sheet_titles_are_read_only(client, master, p1):
+    """Passo 9 (D59): i titoli scritti sulla scheda prima del catalogo restano leggibili e non si modificano più."""
+    kid = kelvin_id(client, master)
+    c = get(client, master, kid)
+    assert c["titles"] and c["titoli"]
+    r = patch(client, master, kid, {"titles": c["titles"]})
+    assert r.status_code == 422 and "titolo del catalogo" in r.json()["detail"]
+    assert patch(client, master, kid, {"talents": c["talents"], "rimossi": {"titles": [c["titles"][0]["id"]]}}).status_code == 422
+    assert patch(client, p1, kid, {"titles": c["titles"]}).status_code == 403  # un giocatore non arriva nemmeno lì
+    assert get(client, master, kid)["titles"] == c["titles"]

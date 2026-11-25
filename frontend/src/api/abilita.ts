@@ -4,6 +4,7 @@
 // meccaniche: il server li traduce in riferimenti quando salva. Ogni risposta è il catalogo intero.
 import { request } from "./client";
 import type { Mech } from "./mech";
+import type { Modificatore, RigaMod } from "./modificatori";
 
 export type TipoAbilita = "incantesimo" | "miracolo" | "skill" | "passiva" | "attiva";
 
@@ -27,6 +28,8 @@ export interface AbilitaDef {
   livello_lancio: number | null;
   /** Il moltiplicatore delle formule «× efficacia»; null = vale il grado con cui l'abilità viene usata. */
   efficacia: number | null;
+  /** Solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce (fonte passiva). */
+  modificatori?: Modificatore[];
 }
 export interface CategoriaSkill { id: number; nome: string; descrizione: string; alias: string[]; archiviata: boolean; skill: number }
 export interface Catalogo {
@@ -46,6 +49,8 @@ export interface AbilitaCorpo {
   potenza_a?: number | null; potenza_b?: number | null; sfere?: number[]; sfera_id?: number | null;
   deriva_da_id?: number | null; categoria_id?: number | null; x_ciclo?: number | null; alias?: string[];
   livello_lancio?: number | null; efficacia?: number | null;
+  /** solo per una passiva: le righe di modificatore diventano esattamente queste */
+  modificatori?: RigaMod[];
 }
 export interface CategoriaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
 

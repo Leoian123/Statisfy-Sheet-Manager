@@ -1,7 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
-from . import calcolo, modificatori, pg_abilita, risorse, rules, statistiche, status_istanze
+from . import calcolo, modificatori, pg_abilita, risorse, rules, statistiche, status_istanze, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -111,6 +111,9 @@ def character_out(c: Character, master: bool = False) -> dict:
         # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo. Quelle
         # scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59)
         "abilita": pg_abilita.di(object_session(c), c, nascosti=master),
+        # i titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo.
+        # Quelli scritti sulla scheda prima del catalogo restano in `titles`, dato di prima solo da leggere (D59)
+        "titoli": titoli.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),

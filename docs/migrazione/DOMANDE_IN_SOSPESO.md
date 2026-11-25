@@ -436,3 +436,22 @@ Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
 - **Le alternative:** tutte (come adesso); solo le quattro di sistema; tutte tranne quelle che indichi tu.
 - **Cosa cambia al tavolo:** si corregge anche da solo: in Mondo → Catalogo → Status, «Debolezza post-mortem», togli le righe che non vuoi.
 - Finché non rispondi vale per tutte.
+
+## Passo 9 — Titoli e concessioni
+
+Dettagli in [PASSO9.md](PASSO9.md).
+
+### 1. «All In» ha un costo o una ricarica?
+
+- **Adesso:** no. L'attiva applica a sé lo status per 10 turni e si può usare di nuovo subito, anche mentre lo status è ancora addosso (si rinnova).
+- **Perché lo chiedo:** D9 dice durata ed effetto, non quanto spesso si usa. Un Bonus Fortuna pari alla Fortuna intera, sempre disponibile, è molto.
+- **Le alternative:** nessun limite (come adesso); una ricarica (per esempio una volta al giorno); un costo in una risorsa.
+- **Cosa cambia al tavolo:** si corregge da solo, senza programma: Mondo → Abilità, «All In», meccanica, campi costo e ricarica.
+- Finché non rispondi non ha limiti.
+
+### 2. «All In» si può dissolvere?
+
+- **Adesso:** sì, come ogni status buono che non dice il contrario: un «Dissolvi» nemico lo toglie prima dei 10 turni. L'avviso al Master arriva solo quando scade, non quando viene dissolto.
+- **Le alternative:** dissolvibile (come adesso); non dissolvibile.
+- **Cosa cambia al tavolo:** si corregge da solo: Mondo → Catalogo → Status, «All In», «Dissolvibile».
+- Finché non rispondi si può dissolvere.

@@ -109,3 +109,11 @@
 
 /* Elenchi della scheda: scorrono nella finestra (la pagina non si allunga) */
 .og-list.scroll-y { --scroll-max: min(62vh, 640px); }
+
+/* Titoli del catalogo sulla scheda (passo 9): comandi del Master e titoli scritti prima del catalogo, chiusi */
+.tt-togli { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px;
+  max-height: min(24vh, 200px); overflow-y: auto; }
+.tt-togli .spacer { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-vecchi > summary { cursor: pointer; padding: 4px 2px; }
+.tt-vecchi[open] > summary { margin-bottom: 8px; }
+.tt-vecchi .og-tab { opacity: .85; }

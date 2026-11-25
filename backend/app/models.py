@@ -28,6 +28,12 @@ _ASPETTI_RISORSA = ("barra", "tacche")
 # Come uno status è arrivato addosso a qualcuno (D55): dato dal Master a mano, da un'abilità usata, oppure dal
 # programma per una sua regola (morte, combinazione accettata, soglia, tempo).
 _VEICOLI_STATUS = ("mano", "abilita", "sistema")
+# La rarità (D18, SCHEMA.md §10): scala chiusa e ordinata di otto livelli, con chiave stabile. Il nome mostrato e i
+# dati di regole stanno in app/rules.py (`RARITA`, `RARITA_REGOLE`); un test verifica che le chiavi coincidano.
+_RARITA = ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
+# Come una fonte concede un'entità (D6, D18): `tratto` = vale finché si possiede la fonte; `dotazione` = ricevuta una
+# volta all'acquisizione.
+_MODI_CONCESSIONE = ("tratto", "dotazione")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -166,7 +172,7 @@ class ForgeEntry(Base):
     `closed` = chiusura di un incontro. La scrive solo app/libreria_forgia.py.
     `abilita_id` = la definizione del catalogo di una skill, di un incantesimo o di un miracolo: dio, sfere, categoria,
     potenza e meccanica si leggono da lì e nella voce non se ne tiene copia. Le abilità non si cancellano (si
-    archiviano): la foreign key non ha `ondelete`. `assigned_to` e `npc_id`: se il PG o il PNG viene eliminato la voce
+    archiviano): la foreign key non ha `ondelete`. `titolo_id` (passo 9) = allo stesso modo, il titolo del catalogo. `assigned_to` e `npc_id`: se il PG o il PNG viene eliminato la voce
     resta e perde il collegamento (SET NULL)."""
     __tablename__ = "forge_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -179,6 +185,8 @@ class ForgeEntry(Base):
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None,
                                                index=True)
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    # passo 9: il titolo del catalogo che la voce indica (un titolo della Forgia nasce nel catalogo, D18)
+    titolo_id: Mapped[int | None] = mapped_column(ForeignKey("titolo.voce_id"), nullable=True, default=None, index=True)
     closed: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     session: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[str] = mapped_column(String(40), default="")
@@ -440,7 +448,10 @@ class Statistica(Base):
 
 class PgStatistica(Base):
     """Riga di statistica sulla scheda di un portatore (PG o PNG; le creature di oggi non hanno statistiche). Le colonne sono
-    quelle della scheda di oggi; `titoli` resta salvata fino al passo 9 (D21). `ordine` = posizione sulla scheda.
+    quelle della scheda di oggi. `ordine` = posizione sulla scheda.
+    **La colonna «Titoli» non si salva più** (passo 9, D21): si calcola in lettura dai titoli posseduti. La colonna
+    `titoli` del database resta com'era fino alla contrazione (D5, D59) e qui si chiama `titoli_vecchi`: è un dato di
+    prima, solo da leggere, che nessun calcolo somma e che nessuno scrive più.
     Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
     __tablename__ = "pg_statistica"
     __table_args__ = (
@@ -458,7 +469,7 @@ class PgStatistica(Base):
     investiti: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     levelup: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     altro: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
-    titoli: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    titoli_vecchi: Mapped[float] = mapped_column("titoli", Float, nullable=False, default=0, server_default="0")
     note: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     statistica: Mapped[Statistica] = relationship(lazy="joined")
 
@@ -688,9 +699,10 @@ class StatusCombinazione(Base):
 
 class Creatura(Base):
     """Voce del bestiario (D19): la specie. Bastano id e nome (D6): livello di base e rarità vuoti = non ancora
-    definiti. Solo app/creature.py la legge e la scrive."""
+    definiti. `rarita` è la chiave del vocabolario chiuso (passo 9). Solo app/creature.py la legge e la scrive."""
     __tablename__ = "creatura"
-    __table_args__ = (CheckConstraint("livello_base IS NULL OR livello_base >= 0", name="livello_base"),)
+    __table_args__ = (CheckConstraint("livello_base IS NULL OR livello_base >= 0", name="livello_base"),
+                      CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
@@ -845,7 +857,11 @@ class PgAbilita(Base):
     quella della skill da cui la sua definizione deriva. Le due foreign key composte `(parent_id, pg_id)` e
     `(parent_id, npc_id)` fanno garantire al database che il ramo e la madre siano dello stesso portatore; che la
     definizione del ramo derivi da quella della madre lo garantisce il servizio (con un test).
-    `id` è ciò che useranno cooldown, usi, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive."""
+    `id` è ciò che useranno cooldown, usi, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive.
+    `concessione_id` (passo 9): l'istanza esiste **perché una fonte la concede come tratto** (un titolo, D9) e vive
+    finché il personaggio possiede quella fonte. Non è una copia dell'abilità (l'istanza non ha né nome né meccanica):
+    è la riga che serve a usarla, con il suo id per ricariche, storico e diario. La crea e la toglie solo
+    app/concessioni.py (`allinea`); se la concessione sparisce, il database la toglie con lei (ON DELETE CASCADE)."""
     __tablename__ = "pg_abilita"
     __table_args__ = (
         UniqueConstraint("pg_id", "abilita_id"),
@@ -874,6 +890,8 @@ class PgAbilita(Base):
     cicli_chiusi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     usi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"),
+                                                       nullable=True, default=None, index=True)
 
 
 class Particolarita(Base):
@@ -976,8 +994,8 @@ _BERSAGLIO_COERENTE = (
 class Modificatore(Base):
     """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
     formula), il massimo di una risorsa o la potenza di un miracolo.
-    - **Chi lo concede**: una voce del catalogo (`voce_id`: uno status oggi; titolo, razza, classe, talento, abilità
-      passiva dai passi 9–11) oppure una specializzazione personale (`particolarita_id`, D33). Esattamente uno.
+    - **Chi lo concede**: una voce del catalogo (`voce_id`: uno status, un titolo, un'abilità passiva; razza, classe
+      e talento dai passi 10–11) oppure una specializzazione personale (`particolarita_id`, D33). Esattamente uno.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
       sono chiavi dei vocabolari chiusi dichiarati in app/rules.py (le derivate Python e i parametri delle formule).
     - **Come**: `tipo` (`imposta`, `somma`, `aumenta`) e `fonte` (`passiva`, `attiva`), i due dati di D17.
@@ -1007,6 +1025,72 @@ class Modificatore(Base):
     tipo: Mapped[str] = mapped_column(String(10))
     fonte: Mapped[str] = mapped_column(String(10))
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+# ---------- Titoli e concessioni (passo 9, SCHEMA.md §3.7, §3.7b, §4.5; D6, D9, D18, D21) ----------
+
+class Titolo(Base):
+    """Un titolo del catalogo (D9): voce (nome, descrizione, altri nomi) più `rarita` (chiave del vocabolario chiuso;
+    vuota = non ancora definita, D6) e `unico` (un solo possessore). Ciò che fa sono i suoi **tratti**: righe di
+    `modificatore` (i bonus, fonte `passiva`) e di `concessione` (le abilità e gli status che concede).
+    Solo app/titoli.py la legge e la scrive."""
+    __tablename__ = "titolo"
+    __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    unico: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Concessione(Base):
+    """«Una fonte concede un'entità» (D18): un solo meccanismo per titoli oggi, talenti, classi e razze poi.
+    `fonte_id` = chi concede, `oggetto_id` = che cosa (il tipo di entità è `voce.tipo` dell'oggetto: un'abilità, uno
+    status). `modo`: `tratto` = vale finché si possiede la fonte, e chi la perde lo perde; `dotazione` = ricevuta una
+    volta all'acquisizione e mai riassegnata da sola (D6). `parametri` = dati validati per tipo di oggetto (il grado
+    di partenza di un'abilità; stack, intensità e durata di uno status). `rarita`: nel contratto, per ciò che un
+    talento concede a una certa rarità; oggi sempre vuota. Solo app/concessioni.py la legge e la scrive."""
+    __tablename__ = "concessione"
+    __table_args__ = (
+        CheckConstraint(_in("modo", _MODI_CONCESSIONE), name="modo"),
+        CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
+        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    modo: Mapped[str] = mapped_column(String(10))
+    parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+
+
+class PgTitolo(Base):
+    """Un titolo posseduto da un personaggio. `unico_blocco` vale `titolo_id` quando il titolo è unico e resta vuoto
+    altrimenti: con `UNIQUE(unico_blocco)` **è il database a rifiutare un secondo possessore** (SCHEMA §4.5), e il
+    vincolo `unico_blocco` impedisce di scriverci altro. Lo imposta app/titoli.py, il solo modulo che scrive qui.
+    Eliminato il personaggio, le sue righe spariscono con lui."""
+    __tablename__ = "pg_titolo"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "titolo_id"),
+        UniqueConstraint("unico_blocco"),
+        CheckConstraint("unico_blocco IS NULL OR unico_blocco = titolo_id", name="unico_blocco"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    titolo_id: Mapped[int] = mapped_column(ForeignKey("titolo.voce_id"), index=True)
+    acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    unico_blocco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class RollTitolo(Base):
+    """Un titolo allegato a un tiro: il titolo posseduto da cui viene il bonus, con il bonus (`mod`) e la nota. Il nome
+    non si salva: si legge dal catalogo, come per i nodi delle abilità (`roll_nodo`). Solo app/titoli.py la scrive."""
+    __tablename__ = "roll_titolo"
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), primary_key=True)
+    titolo_id: Mapped[int] = mapped_column(ForeignKey("titolo.voce_id"), primary_key=True, index=True)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
 @event.listens_for(Session, "before_flush")

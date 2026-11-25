@@ -16,6 +16,9 @@ ability_use.py) e gli altri servizi (app/richieste_abilita.py) passano da qui; q
   ogni sfera (`spheres: [{sfera_id, role, traverso}]`), l'origine, il backlash stimato; per un miracolo la natura, i
   voti, il livello; per una skill la tabella dei gradi.
 
+- `titolo_id` (passo 9, colonna con foreign key): il titolo del catalogo che un titolo della Forgia è diventato. Nome,
+  rarità e bonus si leggono dal catalogo quando la voce si mostra.
+
 **Le voci scritte prima** (senza `abilita_id`, cioè salvate prima del catalogo delle abilità; la revisione 0016 ha
 già portato agli id ciò che ha trovato) possono ancora indicare un dio per nome o una sfera per codice: diventano id
 in un punto solo, `riferimenti`, che per il dio usa `dei.per_nome`.
@@ -35,6 +38,7 @@ from . import abilita as AB
 from . import dei, forge, sfere
 from .models import Campaign, Character, ForgeEntry
 
+TITOLI = "titles"  # un titolo della Forgia ha il suo titolo nel catalogo (passo 9)
 CON_DEFINIZIONE = AB.TIPO_FORGIA  # i tipi di voce che hanno una definizione nel catalogo delle abilità
 # ciò che è della definizione del catalogo, o si compone quando si mostra: in una voce che ha la sua definizione non si salva
 COPIE = ("mech", "effect", "potenza_a", "potenza_b", "dio_id", "categoria_id", "god", "domain", "summary")
@@ -77,7 +81,10 @@ def catalogo_per(db: Session, righe: Iterable[ForgeEntry]) -> dict:
     righe = list(righe)
     ids = {e.abilita_id for e in righe if e.abilita_id is not None}
     serve = any(e.kind in CON_DEFINIZIONE for e in righe)
+    tit = {e.titolo_id for e in righe if e.titolo_id is not None}
+    from . import titoli as TIT  # import locale: titoli usa i servizi che usano questo modulo
     return {"abilita": {d["id"]: d for d in AB.definizioni(db, solo=ids)} if ids else {},
+            "titoli": {t["id"]: t for t in TIT.definizioni(db) if t["id"] in tit} if tit else {},
             "dei": {g["id"]: g for g in dei.definizioni(db)} if serve else {},
             "sfere": {s["id"]: s["key"] for s in sfere.definizioni(db)} if serve else {},
             "pg": dict(db.execute(select(Character.id, Character.name)).all())}
@@ -93,6 +100,13 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     if d.get("assignments"):
         d["assignments"] = [{**a, "name": cat["pg"].get(a.get("char_id")) or a.get("name") or PG_ELIMINATO}
                             for a in d["assignments"] if isinstance(a, Mapping)]
+    if e.kind == TITOLI:
+        t = cat.get("titoli", {}).get(e.titolo_id) if e.titolo_id is not None else None
+        if t is not None:  # nome, rarità e bonus fissi sulle statistiche sono quelli del catalogo, adesso
+            bonus = {m["statistica"]: m["valore"] for m in t["modificatori"]
+                     if m.get("bersaglio_tipo") == "statistica" and m.get("tipo") == "somma" and m.get("statistica")}
+            d.update(name=t["nome"], rarity=t["rarita_nome"] or d.get("rarity"), bonus=bonus, titolo_id=t["id"])
+        return d
     if e.kind not in CON_DEFINIZIONE:
         return d
     a = cat["abilita"].get(e.abilita_id) if e.abilita_id is not None else None
@@ -125,7 +139,7 @@ def esposta(e: ForgeEntry, cat: Mapping) -> dict:
     return {"id": e.id, "kind": e.kind, "name": d.get("name") or e.name if con_definizione else e.name,
             "summary": d["summary"] if con_definizione else e.summary, "data": d, "assigned_to": e.assigned_to,
             "assigned_name": cat["pg"].get(e.assigned_to) if e.assigned_to else None, "npc_id": e.npc_id,
-            "abilita_id": e.abilita_id, "closed": e.closed, "session": e.session, "created_at": e.created_at}
+            "abilita_id": e.abilita_id, "titolo_id": e.titolo_id, "closed": e.closed, "session": e.session, "created_at": e.created_at}
 
 
 def esposte(db: Session, righe: Iterable[ForgeEntry]) -> list[dict]:
@@ -209,6 +223,28 @@ def definizione(db: Session, e: ForgeEntry, *, creata_da: int | None = None):
     return a
 
 
+def titolo(db: Session, e: ForgeEntry, *, creata_da: int | None = None):
+    """Il titolo del catalogo di un titolo della libreria: quello che la voce indica per id. Una voce scritta prima
+    del catalogo dei titoli non ne ha uno: vale il titolo con lo stesso nome (`titoli.per_nome`), e se non c'è nasce
+    adesso dalla voce (solo con `creata_da`, cioè quando si assegna). Con `creata_da` la voce viene collegata.
+    Ritorna (titolo o None, note)."""
+    from . import titoli as TIT
+    if e.kind != TITOLI:
+        return None, []
+    if e.titolo_id is not None:
+        return db.get(TIT.Titolo, e.titolo_id), []
+    t, note = TIT.per_nome(db, (e.data or {}).get("name") or e.name), []
+    if t is None and creata_da is not None:
+        try:
+            t, note = TIT.da_forgia(db, e.data or {}, creata_da=creata_da)
+        except TIT.TitoloNonValido as ex:
+            raise VoceNonValida(f"Catalogo dei titoli: {ex}") from None
+    if t is not None and creata_da is not None:
+        e.titolo_id = t.voce_id
+        db.flush()
+    return t, note
+
+
 # ---------------------------------------------------------------- scrittura
 
 def _senza_copie(d: Mapping) -> dict:
@@ -224,7 +260,7 @@ def _assegnazione(c: Character, sessione_n: int, forzata: bool | None = None) ->
     return {"char_id": c.id, "at": _ora(), "session": sessione_n, **({} if forzata is None else {"forced": forzata})}
 
 
-def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None = None,
+def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None = None, titolo_id: int | None = None,
          assegnata_a: Character | None = None, npc_id: int | None = None, messaggi: Iterable[str] = ()) -> ForgeEntry:
     """Nuova voce della libreria, già valida (la costruisce `forge.build`, o chi esegue una richiesta accettata).
     `abilita_id` = la definizione del catalogo che la voce indica: ciò che è della definizione non si salva.
@@ -237,7 +273,8 @@ def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None =
     d = _senza_copie(dati_voce) if abilita_id is not None else dict(dati_voce)
     e = ForgeEntry(kind=kind, name=str(dati_voce.get("name") or "")[:100],
                    summary="" if abilita_id is not None else str(dati_voce.get("summary") or ""),
-                   abilita_id=abilita_id, npc_id=npc_id, session=n, created_at=_ora())
+                   abilita_id=abilita_id, titolo_id=titolo_id if kind == TITOLI else None, npc_id=npc_id, session=n,
+                   created_at=_ora())
     if assegnata_a is not None:
         e.assigned_to = assegnata_a.id
         d["assignments"] = [_assegnazione(assegnata_a, n)]

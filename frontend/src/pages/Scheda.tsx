@@ -12,7 +12,8 @@ import { Bar } from "../components/Bar";
 import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
 import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
-import { activeKind, ActiveListTab, SkillsTab, TalentsTab, TitlesTab, type ActiveSection } from "../components/SheetLists";
+import { activeKind, ActiveListTab, SkillsTab, TalentsTab, type ActiveSection } from "../components/SheetLists";
+import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { RarityChip } from "../components/RarityChip";
 import { SourceLegend, StatRow } from "../components/StatRow";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
@@ -198,8 +199,9 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 }
 
 /* ---------- Tab ---------- */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita">, ListKey> = {
-  titoli: "titles", skill: "skills", attive: "active_skills", incantesimi: "active_skills", miracoli: "active_skills",
+/* I titoli (passo 9) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli">, ListKey> = {
+  skill: "skills", attive: "active_skills", incantesimi: "active_skills", miracoli: "active_skills",
   talenti: "talents", inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
 };
 /* Skill attive, incantesimi e miracoli sono tutti in active_skills (campo `kind`): ogni tab ne modifica solo la sua parte. */
@@ -225,7 +227,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   const [edit, setEdit] = useState(false);
   const tabs: TabDef<TabKey>[] = [
     { key: "profilo", label: "Profilo" },
-    { key: "titoli", label: "Titoli", count: c.titles.length },
+    { key: "titoli", label: "Titoli", count: c.titoli.length },
     { key: "abilita", label: "Abilità", count: c.abilita.length },
     { key: "skill", label: "Skill (vecchie)", count: c.skills.length },
     { key: "attive", label: "Skill attive (vecchie)", count: c.active_skills.filter((s) => activeKind(s) === "Skill").length },
@@ -240,7 +242,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // la tab «Abilità» ha i suoi comandi; le abilità vecchie si leggono soltanto
-  const modificabile = master && tab !== "abilita" && !VECCHIE[tab];
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && !VECCHIE[tab];
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
@@ -259,7 +261,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
           <b>Abilità vecchie.</b> Queste {VECCHIE[tab]} sono scritte sulla scheda da prima del catalogo: si leggono soltanto, non
           si usano più (né in scontro né da «Usa abilità») e non verranno convertite. Le abilità del personaggio sono nella tab «Abilità»{master ? ": dagliele dal catalogo." : "."}</p>}
         {tab === "profilo" && <TabProfilo c={c} />}
-        {tab === "titoli" && <TitlesTab c={c} />}
+        {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "skill" && <SkillsTab c={c} />}
         {ACTIVE_TABS[tab] && <ActiveListTab key={tab} c={c} kind={ACTIVE_TABS[tab]!} />}
         {tab === "talenti" && <TalentsTab c={c} />}

@@ -52,7 +52,9 @@ router = APIRouter(prefix="/api/scontri", tags=["scontri"])
 HISTORY_MAX = 10
 # Ciò che della scheda porta ancora una meccanica in uno scontro: talenti e titoli, finché non sono voci del
 # catalogo (passi 9–11). Le abilità (`skills`, `active_skills`) no: valgono solo quelle del catalogo (D59).
-PASSIVE_SOURCES = ("talents", "titles")
+# Passo 9 (D59): i titoli scritti sulla scheda non portano più nulla nello scontro; un titolo del catalogo agisce con
+# i suoi modificatori e con le abilità che concede (istanze del catalogo, già in `uso.per_motore`).
+PASSIVE_SOURCES = ("talents",)
 Nodi = Field(default_factory=list, max_length=USO.MAX_NODI)
 Id = Field(min_length=1, max_length=40)
 
@@ -138,8 +140,8 @@ def now() -> str:
 
 def abilities_of(c: Character) -> list[dict]:
     """Abilità di un PG per lo scontro (passo 7c, D59): **quelle del catalogo che conosce** (`uso.per_motore`: la
-    meccanica effettiva, le specializzazioni come passive), più le **passive** di talenti e titoli che hanno una
-    meccanica sulla scheda. Le abilità scritte sulla scheda (`skills`, `active_skills`) non ci sono: non si usano. E
+    meccanica effettiva, le specializzazioni come passive; anche quelle concesse da un titolo), più le **passive** dei
+    talenti che hanno una meccanica sulla scheda. Le abilità scritte sulla scheda (`skills`, `active_skills`) non ci sono: non si usano. E
     un talento o un titolo con una meccanica che si lancia non la porta nello scontro: un'abilità che si usa è
     un'istanza del catalogo (per i titoli: il tipo «attiva»)."""
     out = USO.per_motore(object_session(c), c)
@@ -418,6 +420,7 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     push(db, state, utente)
     # Le combinazioni di status riconosciute dal motore diventano richieste di decisione (D12): non bloccano nulla
     status.proponi_combinazioni(db, s.id, state)
+    SI.avvisa_scadenze(db, state)  # uno status scaduto a fine turno che lo chiede avvisa il Master (D9)
     if before is not None:
         hist = list(s.history or [])
         hist.append(before)

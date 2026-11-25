@@ -18,7 +18,7 @@ from app import catalogo, config, decisioni, engine as E, mech as MECH, status, 
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import chiave, pre_alembic, status_seed
+from conftest import STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, old, start
 
@@ -136,7 +136,8 @@ def nomi(c):
 # ---------------------------------------------------------------- revisione 0008
 
 def controlla_catalogo(db):
-    tutti = list(db.scalars(select(Status).order_by(Status.voce_id)))
+    # lo status «All In» del passo 9 (revisione 0018) si prova in tests/test_passo9.py
+    tutti = [s for s in db.scalars(select(Status).order_by(Status.voce_id)) if s.voce.nome not in STATUS_PASSO9]
     rev = revisione()
     r11 = revisione("0011")  # passo 6c-2: tre status in più, durate suggerite, quattro flag
     assert [s.voce.nome for s in tutti] == list(rev.STATUS) + list(r11.NUOVI) and len(tutti) == 38
@@ -192,7 +193,7 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
     voce = Table("voce", MetaData(), autoload_with=engine)
     with engine.connect() as c:  # tornando indietro le voci restano: non si cancellano mai
         voci = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all()
-    assert len(voci) == 38
+    assert len([v for v in voci if v.nome not in STATUS_PASSO9]) == 38  # più «All In» del passo 9
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0007" and verifica(engine) == []
     with engine.connect() as c:  # le stesse voci, riusate
@@ -219,7 +220,7 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
     prepara(url)
     eng = create_engine(url)
     with eng.connect() as c:
-        assert conta(c, TABELLE) == [38, 0]
+        assert conta(c, TABELLE) == [38 + len(STATUS_PASSO9), 0]  # più «All In», che la 0018 scrive (passo 9)
         st, v = Table("status", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         assert c.execute(select(v.c.nome, st.c.polarita).join(st, st.c.voce_id == v.c.id).order_by(v.c.id)).first() \
             == ("Veleno", "cattivo")
@@ -244,7 +245,8 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
     assert {k: tuple(status.SEED_AGGIUNTE[k]["flags"]) for k in r11.FLAG} == r11.FLAG
     with SessionLocal() as db:
         dalla_revisione = status.per_scontro(db)
-        assert senza_id(dalla_revisione) == senza_id(status_seed())  # ciò che i test del motore usano senza database
+        # «All In» (passo 9) non è fra gli status di partenza del motore: lo scrive la 0018 o il seed dei titoli
+        assert senza_passo9_status(senza_id(dalla_revisione)) == senza_id(status_seed())  # ciò che i test del motore usano senza database
         # svuotato il catalogo, il seed dell'app ricrea le stesse definizioni
         ids = list(db.scalars(select(Status.voce_id)))
         db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(ids)))  # passo 8: le righe dei due status della morte
@@ -254,10 +256,12 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
         db.execute(delete(Voce).where(Voce.id.in_(ids)))
         db.expire_all()
         status.assicura_seed(db)
-        assert senza_id(status.per_scontro(db)) == senza_id(dalla_revisione)
+        assert senza_id(status.per_scontro(db)) == senza_passo9_status(senza_id(dalla_revisione))
         db.rollback()
     # l'editor delle meccaniche riceve ciò che riceveva: stessi status, stessi campi, stesso ordine
     m = meta_status(client, master)
+    for k in STATUS_PASSO9:  # passo 9: si prova in tests/test_passo9.py
+        m["status"].pop(k)
     nuovi = {k: m["status"].pop(k) for k in r11.NUOVI}  # i tre del passo 6c-2, in coda: senza modificatori
     assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
                      "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "desc": "−10% a tutte le statistiche."},
@@ -503,7 +507,7 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
         assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
-    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS)
+    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS) | set(STATUS_PASSO9)
 
 
 def test_unknown_names_still_work_as_plain_labels(client):
@@ -567,7 +571,7 @@ def test_combination_rule_routes(client, master, p1):
     assert client.post("/api/status/combinazioni", json={"status_a": 1, "status_b": 2, "risultato": 3},
                        headers=p1).status_code == 403
     cat = client.get("/api/status", headers=master).json()
-    assert len(cat["status"]) == 38 and cat["combinazioni"] == []
+    assert len(cat["status"]) == 38 + len(STATUS_PASSO9) and cat["combinazioni"] == []  # più «All In» (passo 9)
     gelo = next(d for d in cat["status"] if d["nome"] == "Gelo")
     assert gelo["soglia"] == 3 and gelo["flags"] == [] and gelo["parent_id"] is None
     out = regola(client, master, "bruciatura", gelo["id"], "Stordito")  # per nome (come nelle meccaniche) o per id

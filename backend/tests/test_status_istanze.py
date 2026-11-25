@@ -16,7 +16,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Creatura, CreaturaIstanza, Npc, PgRisorsa, Scontro, StatusIstanza, Ticket, User, Voce
-from conftest import chiave, pre_alembic
+from conftest import chiave, pre_alembic, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import applica, regola, sid
@@ -89,6 +89,7 @@ def sql_di(c, tabella: str) -> str:
 # ---------------------------------------------------------------- revisione 0009
 
 def test_revision_on_a_pre_alembic_db_adds_empty_tables(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [scheda(client, master, i) for i in (1, 2)]
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
@@ -105,6 +106,7 @@ def test_revision_on_a_pre_alembic_db_adds_empty_tables(client, master):
 
 
 def test_revision_on_a_0008_db_keeps_every_resource_row(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [scheda(client, master, i) for i in (1, 2)]
     sc = start(client, master)  # un esemplare di creatura con i suoi PV: tornando indietro non ha più un posto
     chiudi(client, master, sc)

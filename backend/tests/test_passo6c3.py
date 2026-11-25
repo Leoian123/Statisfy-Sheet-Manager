@@ -18,7 +18,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Contesto, Npc, PgAbilita, Status, StatusIstanza, User, Voce, VoceFlag
-from conftest import chiave, istanza, pre_alembic
+from conftest import chiave, istanza, pre_alembic, senza_titoli_di_esempio, STATUS_PASSO9
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import current, give, start
 from test_status import applica, regola, sid
@@ -415,7 +415,7 @@ def controlla_0012(db):
         g = [g for g in d["regen"] if g["contesto_id"] == rip["id"]]
         assert len(g) == 1 and (g[0]["ogni"], g[0]["chiave"], g[0]["formula"]["fonte"]) == (3600, None, rev.FONTE)
         assert g[0]["formula"]["termini"] == [{"stat_id": None, "risorsa_id": d["id"], "ref": d["codice"], "molt": 1, "div": 8}]
-    defs = {d["nome"]: d for d in status.definizioni(db)}
+    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9}  # «All In»: passo 9
     assert len(defs) == 38
     assert (defs["Debolezza post-mortem"]["stack_max"], defs["Slancio di rinascita"]["stack_max"]) == (None, 1)
     assert defs["Debolezza post-mortem"]["descrizione"] == "−10% a tutte le statistiche."
@@ -445,6 +445,7 @@ def test_seed_of_dev_db_equals_the_revision(client, master):
 
 
 def test_revision_on_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [scheda(client, master, i) for i in (1, 2, 3)]
     engine.dispose()
     pre_alembic(config.DATABASE_URL)

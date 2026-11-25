@@ -206,3 +206,62 @@ def chiave(client, attore, nome: str) -> str:
         return nome
     iid = istanza(client, int(testo[1:]), nome)
     return f"ist:{iid}" if iid is not None else nome
+
+
+# ---------------------------------------------------------------- passo 9: titoli
+# Ciò che il passo 9 aggiunge al catalogo di partenza (D9): lo status «All In», la passiva «Re dei Giochi», l'attiva
+# «All In», il titolo «Re dei Giochi». Lo scrivono la revisione 0018 (DB con un catalogo) e `titoli.assicura_seed`.
+# I test dei passi precedenti confrontano il loro catalogo senza queste voci.
+STATUS_PASSO9 = ("All In",)
+ABILITA_PASSO9 = ("Re dei Giochi", "All In")
+
+
+def senza_passo9_status(tab: dict) -> dict:
+    """Una tabella `status.per_scontro` (o la sua forma con i nomi) senza gli status del passo 9."""
+    via = {d.get("id") for d in tab["def"].values() if d.get("nome") in STATUS_PASSO9} - {None}
+    return {**tab, "def": {k: d for k, d in tab["def"].items() if d.get("nome") not in STATUS_PASSO9},
+            "nomi": {k: v for k, v in tab["nomi"].items() if v not in via and v not in STATUS_PASSO9}}
+
+
+def senza_titoli_di_esempio() -> None:
+    """Toglie ai PG di esempio i titoli del catalogo che il seed dà loro (app/seed.py `_titoli_di_esempio`) e ne
+    porta i bonus nella colonna «Altro», così i numeri restano quelli di prima. Serve ai test che tornano a una
+    revisione di prima del passo 9 e poi risalgono: `pg_titolo` lì non esiste e i titoli dati si perderebbero (D59:
+    nessuna conversione), quindi la fotografia «prima» si prende già senza di loro."""
+    from sqlalchemy import select
+    from app import modificatori, statistiche, titoli
+    from app.db import SessionLocal
+    from app.models import Character, PgTitolo
+    with SessionLocal() as db:
+        for c in db.scalars(select(Character).order_by(Character.id)).unique():
+            tid = list(db.scalars(select(PgTitolo.titolo_id).where(PgTitolo.pg_id == c.id)))
+            if not tid:
+                continue
+            bonus: dict[int, float] = {}
+            for t in tid:
+                for m in modificatori.righe_della_voce(db, t):
+                    if m.bersaglio_tipo == "statistica" and m.tipo == "somma":
+                        bonus[m.statistica_id] = bonus.get(m.statistica_id, 0) + m.valore
+                titoli.togli(db, c, t)
+            righe = statistiche.righe(c)
+            for r in righe:
+                r["altro"] = rules_num(r.get("altro")) + bonus.get(r["stat_id"], 0)
+            statistiche.salva(db, c, righe)
+        db.commit()
+
+
+def rules_num(v) -> float:
+    from app import rules
+    return rules.num(v)
+
+
+def titoli_come_modificatori(c: dict) -> dict:
+    """Una scheda scritta a mano (già passata da `con_risorse`) con la colonna «Titoli» delle sue righe portata nei
+    modificatori `somma` di un titolo posseduto, come li dà il catalogo dal passo 9 (D21, D25): così i test delle
+    regole pure tengono i loro numeri. La colonna scritta non conta più."""
+    from app import rules
+    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "fonte": "passiva",
+             "valore": float(r["titoli"]), "istanza_id": None, "ordine": ["", i],
+             "origine": {"tipo": "voce", "id": 900, "nome": "Titoli di esempio", "voce_tipo": "titolo"}}
+            for i, r in enumerate(c.get("stats") or []) if r.get("titoli")]
+    return rules.con_modificatori(c, mods)

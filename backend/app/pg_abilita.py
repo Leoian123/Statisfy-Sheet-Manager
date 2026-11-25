@@ -102,6 +102,19 @@ def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
     return db.scalar(select(PgAbilita).where(col == p.id, PgAbilita.abilita_id == abilita_id))
 
 
+def di_tratto(db: Session, p: Portatore) -> list[PgAbilita]:
+    """Le istanze che il portatore ha **perché una fonte gliele concede come tratto** (`concessione_id`, passo 9).
+    Le chiede app/concessioni.py, il solo che decide quando nascono e quando spariscono."""
+    return [r for r in _righe(db, p) if r.concessione_id is not None]
+
+
+def lega_concessione(db: Session, r: PgAbilita, concessione_id: int) -> None:
+    """Un'istanza di tratto passa a un'altra concessione che il portatore possiede (due titoli concedono la stessa
+    abilità e ne perde uno). Solo app/concessioni.py."""
+    r.concessione_id = concessione_id
+    db.flush()
+
+
 def quanti_conoscono(db: Session, abilita_id: int) -> int:
     """Quanti personaggi conoscono quella definizione (lo chiede il catalogo prima di spostare un ramo)."""
     return db.scalar(select(func.count()).select_from(PgAbilita).where(PgAbilita.abilita_id == abilita_id)) or 0
@@ -242,6 +255,8 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     definizione del catalogo e dalle particolarità dell'istanza. Un elenco già ordinato come un albero: ogni radice
     (in ordine alfabetico) seguita dai suoi rami; `profondita` dice quanto è annidata (0 = radice).
     [{id (dell'istanza), abilita_id, parent_id, profondita,
+      concessione_id e concessa_da ({concessione_id, fonte_id, fonte, fonte_tipo}: solo se l'istanza è un tratto, cioè
+      il personaggio la ha perché un titolo gliela concede; la perde con il titolo, passo 9),
       nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
       una sfera), deriva_da_id — tutti letti dalla definizione, mai salvati sull'istanza;
       x (il grado che chiude il ciclo), grado, pct, cicli_chiusi, usi, acquisita_at;
@@ -274,6 +289,10 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     miracoli = any(d["tipo"] == "miracolo" for d in defs.values())
     mods = MOD.del_portatore(db, p) if miracoli else []
     fede = fede_di(db, p, mods) if miracoli else 0.0
+    fonti: dict[int, dict] = {}
+    if any(r.concessione_id is not None for r in righe):
+        from . import concessioni  # import locale: concessioni usa questo modulo
+        fonti = concessioni.fonti_di(db, {r.concessione_id for r in righe if r.concessione_id is not None})
     for r in righe:
         figli.setdefault(r.parent_id if r.parent_id in ids else None, []).append(r)
     for lista in figli.values():
@@ -297,6 +316,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 pot = AB.potenza(d, fede, calcolo.per_potenza(mods, r.abilita_id, r.id), master=nascosti)
             out.append({
                 "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
+                "concessione_id": r.concessione_id, "concessa_da": fonti.get(r.concessione_id),
                 "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
                 "categoria_id": d["categoria_id"], "categoria": d["categoria"],
                 "sfere": [s["codice"] for s in d["sfere"]], "dio": d["dio"], "sfera": d["sfera"],
@@ -438,13 +458,16 @@ def _pct(pct) -> float:
     return float(pct)
 
 
-def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: float = 0) -> PgAbilita:
+def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: float = 0,
+        concessione_id: int | None = None) -> PgAbilita:
     """**Dà** al portatore un'abilità del catalogo: nasce la sua istanza, al grado I se non indicato.
     Se la definizione è un ramo (deriva da un'altra skill, D20) l'istanza nasce **sotto quella della skill madre**:
     è così che si apre un ramo dell'albero del personaggio (D2). Il padre non lo indica chi chiama: lo decide la
     derivazione del catalogo, e il personaggio deve già conoscere la madre.
     Non controlla chi chiama (lo fanno le rotte) né il grado della madre: quando aprire un ramo lo decide il Master;
-    `avvisi` dice se di norma non sarebbe ancora il momento."""
+    `avvisi` dice se di norma non sarebbe ancora il momento.
+    `concessione_id` (solo app/concessioni.py): l'istanza nasce come **tratto** di una fonte che il portatore possiede
+    e vive finché la possiede."""
     a = _definizione(db, abilita_id)
     nome = a.voce.nome
     if a.voce.stato == "archiviata":
@@ -458,7 +481,7 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
             origine = AB.per_id(db, a.deriva_da_id).voce.nome
             raise IstanzaNonValida(f"«{nome}» è un ramo di «{origine}»: {p.name} deve prima conoscere «{origine}».")
     r = PgAbilita(**chiave_di(p), abilita_id=a.voce_id, parent_id=madre.id if madre is not None else None,
-                  grado=_grado(grado, x_di(a)), pct=_pct(pct), acquisita_at=_ora())
+                  grado=_grado(grado, x_di(a)), pct=_pct(pct), acquisita_at=_ora(), concessione_id=concessione_id)
     db.add(r)
     db.flush()
     return r
@@ -480,10 +503,16 @@ def avvisi(db: Session, r: PgAbilita) -> list[str]:
             f"ciclo (grado {x_di(def_madre)}). Il ramo è stato aperto lo stesso."]
 
 
-def rimuovi(db: Session, r: PgAbilita, *, con_rami: bool = False) -> list[int]:
+def rimuovi(db: Session, r: PgAbilita, *, con_rami: bool = False, di_tratto: bool = False) -> list[int]:
     """**Toglie** l'abilità al portatore, con le sue particolarità. Se l'istanza ha dei rami li toglie solo con
     `con_rami`: un ramo non resta senza la skill da cui nasce. Ritorna gli id delle istanze tolte.
-    La definizione del catalogo non si tocca."""
+    La definizione del catalogo non si tocca.
+    Un'istanza che è un **tratto** (`concessione_id`) non si toglie a mano: sparisce quando il personaggio perde la
+    fonte che la concede. Solo app/concessioni.py passa `di_tratto`."""
+    if r.concessione_id is not None and not di_tratto:
+        from . import concessioni  # import locale: concessioni usa questo modulo
+        fonte = (concessioni.fonti_di(db, [r.concessione_id]).get(r.concessione_id) or {}).get("fonte") or "una fonte"
+        raise IstanzaNonValida(f"Questa abilità è concessa da «{fonte}»: si perde togliendo quello, non da qui.")
     tutte, coda = [r], [r]
     while coda:
         for f in _figli(db, coda.pop()):

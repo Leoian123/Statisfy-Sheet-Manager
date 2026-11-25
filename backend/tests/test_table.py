@@ -30,13 +30,18 @@ def test_d100_uses_secrets_and_00_0_is_100(client, p1, monkeypatch):
     assert body["by"] == "giocatore" and body["char_name"] == "Kelvin" and body["author_name"] == "Giocatore 1"
 
 
+def titolo_id(client, h, kid, nome: str) -> int:
+    """Passo 9: un titolo si allega a un tiro con l'id del titolo del catalogo che il PG possiede."""
+    return next(t["titolo_id"] for t in client.get(f"/api/characters/{kid}", headers=h).json()["titoli"] if t["nome"] == nome)
+
+
 def test_roll_with_mods_total(client, p1, monkeypatch):
     fixed_dice(monkeypatch, 0, 1)  # 01 naturale
     kid = kelvin_id(client, p1)
     # passo 7c: un'abilità si allega con l'id dell'istanza del catalogo che il PG conosce, non con il nome
     domare = dai_abilita(client, login(client, "master"), kid, "Domare", grado=6)["istanza_id"]
     mods = [{"kind": "Abilità", "istanza_id": domare, "mod": 12, "text": "Grado VI"},
-            {"kind": "Titolo", "name": "Domatore delle Epoche", "mod": -3},
+            {"kind": "Titolo", "titolo_id": titolo_id(client, p1, kid, "Domatore delle Epoche"), "mod": -3},
             {"kind": "Talento", "name": "Segugio", "mod": 0}]
     r = client.post(f"/api/table/characters/{kid}/rolls", headers=p1, json={"reason": "Domare il lupo", "call": "sotto", "mods": mods})
     assert r.status_code == 201, r.text
@@ -44,7 +49,11 @@ def test_roll_with_mods_total(client, p1, monkeypatch):
     assert b["natural"] == 1 and b["total"] == 1 + 12 - 3
     assert [m["name"] for m in b["mods"]] == ["Domare", "Domatore delle Epoche", "Segugio"]
     assert (b["mods"][0]["kind"], b["mods"][0]["istanza_id"], b["mods"][0]["grado"], b["mods"][0]["text"]) == ("Abilità", domare, 6, "Grado VI")
-    assert b["mods"][1]["text"] == ""
+    assert b["mods"][1]["text"] == "" and b["mods"][1]["kind"] == "Titolo" and b["mods"][1]["titolo_id"]
+    # passo 9 (D59): un titolo scritto sulla scheda prima del catalogo non si allega più, nemmeno per nome
+    r = client.post(f"/api/table/characters/{kid}/rolls", headers=p1,
+                    json={"call": "sotto", "mods": [{"kind": "Titolo", "name": "Domatore delle Epoche", "mod": 1}]})
+    assert r.status_code == 422
 
 
 def test_invalid_mods(client, p1):
@@ -196,10 +205,11 @@ def test_character_roll_crit_edges(client, p1, monkeypatch):
         assert (b["natural"], b["call"], b["crit"]) == (nat, call, crit), (call, nat, b)
     # conta il naturale, non il totale: 95 naturale con −20 resta critico sopra; 50 con +60 non lo è
     fixed_dice(monkeypatch, 9, 5)
-    b = client.post(url, headers=p1, json={"call": "sopra", "mods": [{"kind": "Titolo", "name": "Domatore delle Epoche", "mod": -20}]}).json()
+    dom = titolo_id(client, p1, kid, "Domatore delle Epoche")  # passo 9: per id
+    b = client.post(url, headers=p1, json={"call": "sopra", "mods": [{"kind": "Titolo", "titolo_id": dom, "mod": -20}]}).json()
     assert (b["total"], b["crit"]) == (75, "critico")
     fixed_dice(monkeypatch, 5, 0)
-    b = client.post(url, headers=p1, json={"call": "sopra", "mods": [{"kind": "Titolo", "name": "Domatore delle Epoche", "mod": 60}]}).json()
+    b = client.post(url, headers=p1, json={"call": "sopra", "mods": [{"kind": "Titolo", "titolo_id": dom, "mod": 60}]}).json()
     assert (b["total"], b["crit"]) == (110, None)
     # nel registro restano call e crit
     first = client.get("/api/table/rolls?limit=200", headers=p1).json()[-1]

@@ -165,10 +165,10 @@ export function TitlesTab({ c }: { c: Character }) {
 
   return (
     <div className="og-tab">
-      <Win og title="Titoli">
+      <Win og title="Titoli scritti prima del catalogo">
         <div className="og-info">
-          <Kv k="Titoli posseduti">{c.titles.length}</Kv>
-          <Kv k="Bonus totali" cls={totalLines.length ? "good" : ""}>{totalLines.length ? totalLines.join(" · ") : "Nessuno"}</Kv>
+          <Kv k="Titoli scritti">{c.titles.length}</Kv>
+          <Kv k="Bonus scritti (non contano)">{totalLines.length ? totalLines.join(" · ") : "Nessuno"}</Kv>
         </div>
         {c.titles.length >= SEARCH_FROM && (
           <div className="og-tools"><Search value={q} onChange={setQ} placeholder="Cerca un titolo…" label="Cerca tra i titoli" /></div>
@@ -187,7 +187,7 @@ export function TitlesTab({ c }: { c: Character }) {
               tipProps={bind(i)} />
           );
         })} />
-        <p className="footnote">Passa sopra un titolo (o toccalo) per la finestra del titolo. I bonus sono già sommati nella colonna Titoli delle statistiche.</p>
+        <p className="footnote">Scritti sulla scheda prima del catalogo dei titoli: si leggono soltanto e i loro bonus non contano più (D21, D59).</p>
       </Win>
       {tip && tipT && (
         <TipLayer id={tipId} anchor={tip.el} border={`var(--r-${rarityKey(tipT.rarity)})`}><TitleTip t={tipT} /></TipLayer>

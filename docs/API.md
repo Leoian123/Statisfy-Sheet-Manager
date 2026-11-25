@@ -79,7 +79,9 @@ manoPrincipale, manoSecondaria`. Tipo di equipaggiamento → slot ammessi (model
 
 ```ts
 StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: number; creazione: number;
-            investiti: number; levelup: number; altro: number; titoli: number;
+            investiti: number; levelup: number; altro: number;
+            titoli: number;      // passo 9 (D21): bonus fissi dei titoli del catalogo posseduti, calcolato dal server
+            titoli_vecchi: number; // il valore salvato nella colonna prima del passo 9: dato di prima, non conta nel totale
             oggetti: number;     // bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano
             note?: string|null; total: number }  // total calcolato dal server (somma di tutte le colonne)
 
@@ -116,7 +118,9 @@ Character = {
                                  // (null = in combattimento non si rigenera; negativo = si disperde).
                                  // I valori delle risorse sono ESATTI, con i decimali (D38): la rigenerazione si calcola sul
                                  // tempo trascorso. Si arrotondano all'intero solo quando si mostrano.
-  titles:   {name; rarity; bonus: {[code]: number}}[];
+  titoli:   {id: int; titolo_id: int; nome; descrizione; rarita: string|null; rarita_nome; unico: bool; archiviato: bool;
+             acquisito_at; modificatori: Riga[]; concessioni: Concessione[]}[];  // passo 9: i titoli del catalogo posseduti
+  titles:   {name; rarity; bonus: {[code]: number}}[];  // titoli scritti prima del catalogo: dato di prima, solo da leggere (D59)
   skills:   {name; lvl: int; pct: number|"MAX"; type: string; passive?: string}[];
   active_skills: {name; effect; lvl; pct; cost; cd: int}[];
   talents:  {name; rarity; origin; effect}[];
@@ -185,9 +189,12 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `corone`, `scellini`, `stats`,
     `item_bonus`, `equip`, `magia` e le liste `titles, skills, active_skills, talents, inventory, pets, curses, quests, reputation`.
   - Non modificabili da nessuno: `name`, `classe`, `id`, `owner_id` → 422.
+  - Passo 9: `titles` (anche in `rimossi`) → 422: i titoli scritti prima del catalogo non si modificano più. I titoli si
+    danno e si tolgono con `/api/titoli/pg/{id}`.
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
-    `total` inviato viene ignorato (ricalcolato). La colonna **`oggetti`** è calcolata dagli oggetti equipaggiati:
+    `total` inviato viene ignorato (ricalcolato). Anche `titoli`, `titoli_vecchi` e `modificatori` si ignorano (passo 9).
+    La colonna **`oggetti`** è calcolata dagli oggetti equipaggiati:
     il valore salvato si conserva e inviarne uno diverso → 422. Cambiare il livello non tocca la colonna `levelup`.
   - `resources`: `{codice minuscolo: valore}`; 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
     Ogni chiave è facoltativa: una risorsa non inviata resta quella salvata. Una chiave che non è una risorsa posseduta
@@ -367,8 +374,10 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   (nasce la sua istanza, vedi «Abilità dei personaggi»); sulla scheda non si scrive più nessuna copia.
   (`"Passo 3 (Gradi): riga 1: manca il valore del Grado III."`). Se la bozza assegna un PG (`charId`) il PG viene modificato:
   - skill: il PG riceve la definizione del catalogo (Grado I · 0%), in `Character.abilita`;
-  - titolo: aggiunto a `titles` e bonus sommati alla colonna `titoli`; con `prev` = un titolo che il PG ha, l'**evoluzione lo sostituisce**
-    e ne toglie i bonus; bonus su statistiche che il PG non ha: ignorati e segnalati;
+  - titolo (passo 9): il titolo nasce nel catalogo dei titoli (`entry.titolo_id`; bonus → modificatori `somma`, rarità →
+    chiave) e il PG lo riceve (`Character.titoli`); con `prev` = un titolo del catalogo che il PG possiede, l'**evoluzione
+    lo sostituisce** (lo toglie). Un nome già nel catalogo dei titoli ferma il wizard al passo del nome. Assegnare più
+    tardi una voce della libreria = dare quel titolo; una voce di prima riceve il suo titolo in quel momento;
   - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): il PG riceve la definizione del catalogo (Grado I · 1%);
     le sfere mancanti di un incantesimo richiedono `force: true`; un miracolo non ha requisiti (D16).
   - oggetto: va nella borsa del PG (`inventory`, `slot` null, nuovo `id`); si equipaggia dalla scheda se i requisiti sono soddisfatti;
@@ -466,6 +475,7 @@ col tiro; il client non lo invia.
 
 - `POST /api/table/characters/{id}/rolls` `{call: "sopra"|"sotto", reason?: str ≤120, mods?: Mod[] (max 30), request_id?: int}` → 201 `Roll`.
   Passo 7c: `Mod.kind` = `"Abilità"` | `"Titolo"` | `"Talento"` | `"Fortuna"`. Un'abilità si allega con `istanza_id` (un nodo, salvato in `roll_nodo`); nella risposta porta `name` e `grado` letti dal catalogo. `"Skill"` e `"Skill attiva"` → 422.
+  Passo 9: un `"Titolo"` si allega con `titolo_id`, un titolo del catalogo che il PG possiede (salvato in `roll_titolo`); nella risposta porta `name` letto dal catalogo. Un titolo scritto sulla scheda non si allega più.
   `call` è **obbligatorio** (422 se manca o non è uno dei due valori), anche quando tira il Master per conto del PG.
   Player solo sui propri PG (404 altrimenti), master su tutti. Ogni `Mod` è validato (422 con messaggio): `kind` tra
   `"Skill"|"Skill attiva"|"Titolo"|"Talento"|"Fortuna"`, `name` presente nella scheda del PG per quel tipo (`skills`, `active_skills`, `titles`,
@@ -988,6 +998,31 @@ La fonte (`passiva` / `attiva`) non si manda: uno status è attivo, una speciali
 `Character.totals`, `stats[].total`, `derived[].value`, `risorse[].max` e `resources` sono già i valori modificati. `resources` non supera mai il massimo.
 
 A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la rigenerazione dei PG si rileggono dalla scheda.
+
+## Titoli e concessioni (`/api/titoli`, passo 9; D6, D9, D18, D21, D59; solo master)
+
+**Il catalogo** (Mondo → Catalogo → Titoli).
+
+- `GET /api/titoli` → `{titoli: Titolo[], rarita: [{chiave, nome, grado}], concedibili: {modi: [{v, nome}], abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}}`.
+  - `Titolo = {id, nome, descrizione, rarita (chiave|null), rarita_nome, unico, alias[], stato, archiviata, modificatori: Riga[], concessioni: Concessione[], possessori: [{id, nome}]}`.
+  - `Concessione = {id, fonte_id, oggetto_id, oggetto (nome), oggetto_tipo ("abilita"|"status"), oggetto_sottotipo, archiviato, modo ("tratto"|"dotazione"), parametri, testo}`.
+- `POST /api/titoli` `{nome, descrizione?, rarita?, unico?, alias?, modificatori?: Riga[], concessioni?: [{id?, oggetto_id, modo, parametri?}]}` → 201, il catalogo con `id`.
+  - `rarita`: una chiave di `rarita`, o vuota (= non ancora definita). Le righe dei modificatori come per gli status (fonte `passiva`).
+  - `parametri`: per un'abilità `{grado}` (1 … il grado che chiude il ciclo); per uno status `{stack, valore, durata_s}` (`durata_s` solo in `dotazione`). Altre chiavi → 422.
+- `PATCH /api/titoli/{id}` → il catalogo con `id` e `note` (ciò che il Master è bene sappia, per esempio un'abilità di tratto che a qualcuno non si è potuta dare). Le righe si mandano tutte. Cambiare le concessioni riallinea subito chi possiede il titolo. `unico: true` con più di un possessore → 422.
+- `POST /api/titoli/{id}/archivia` · `POST /api/titoli/{id}/ripristina`. Un titolo archiviato non si dà; chi lo ha lo tiene.
+
+**I titoli di un PG.**
+
+- `POST /api/titoli/pg/{char_id}` `{titolo_id}` → 201 `{character: Character, note: string[]}`. 422: titolo archiviato, già posseduto, unico con un altro possessore (lo rifiuta anche il database, `pg_titolo.unico_blocco`).
+- `DELETE /api/titoli/pg/{char_id}/{titolo_id}` → `{character, note}`.
+- Con il titolo: i suoi modificatori entrano nella funzione unica come `origine: "voce"` (fonte passiva); i bonus `somma` sulle statistiche formano la colonna `titoli`.
+- **Tratti**: un'abilità concessa compare in `Character.abilita` con `concessione_id` e `concessa_da: {concessione_id, fonte_id, fonte, fonte_tipo}`; non si toglie con `DELETE /api/abilita/istanze/{id}` (422), sparisce togliendo il titolo. Uno status concesso compare in `Character.status` con `id: null` e `tratto: {…}`, perenne. **Dotazioni**: arrivano una volta, al momento in cui il titolo viene dato, e restano.
+- Le passive del catalogo portano modificatori: `GET /api/abilita` dà `modificatori` per ogni abilità; `POST`/`PATCH /api/abilita` accettano `modificatori` solo per il tipo `passiva` (altri tipi → 422).
+
+**Avvisi** (D9): quando scade uno status con il flag `avvisa_scadenza` (fuori dagli scontri o a fine turno) nasce una richiesta `kind: "avviso"`, autore il sistema, per il Master. Si chiude come le altre.
+
+**Rarità** (SCHEMA §10): `GET /api/rules` → `rarita: [{chiave, nome, grado}]`; `rarities[]` ha in più `chiave`. Il bestiario (`/api/catalogo/creature`) salva e restituisce la chiave (`rarita`) con `rarita_nome`; la risposta ha `rarita: [{chiave, nome, grado}]`.
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

@@ -19,12 +19,15 @@ SOURCES = [
     {"key": "investiti", "label": "Investiti", "help": "Punti liberi distribuiti dal giocatore ai level up."},
     {"key": "levelup", "label": "Level up", "help": "+1 automatico a ogni statistica per ogni livello guadagnato."},
     {"key": "altro", "label": "Altro", "help": "Talenti, maledizioni, oggetti o decisioni del Master."},
-    {"key": "titoli", "label": "Titoli", "help": "Bonus dei titoli ottenuti."},
+    {"key": "titoli", "label": "Titoli",
+     "help": "Bonus fissi dei titoli posseduti: calcolato dal server dai titoli del catalogo, non si inserisce a mano."},
     {"key": "oggetti", "label": "Oggetti",
      "help": "Bonus degli oggetti equipaggiati: calcolato dal server, non si inserisce a mano."},
 ]
-# Colonne inseribili (tutte tranne "oggetti", che è calcolata dall'equipaggiamento)
-STORED_SOURCE_KEYS = [s["key"] for s in SOURCES if s["key"] != "oggetti"]
+# Colonne calcolate dal server: «Oggetti» dall'equipaggiamento, «Titoli» dai titoli posseduti (passo 9, D21).
+COMPUTED_SOURCES = {"oggetti", "titoli"}
+# Colonne inseribili: tutte le altre
+STORED_SOURCE_KEYS = [s["key"] for s in SOURCES if s["key"] not in COMPUTED_SOURCES]
 SOURCE_KEYS = [s["key"] for s in SOURCES]
 
 CREATION = {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15}
@@ -36,16 +39,67 @@ GRADES = ["Assoluto Novizio", "Novizio", "Praticante", "Amatore", "Dilettante", 
           "Abile", "Esperto", "Professionista", "Maestro"]
 ROMAN = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
-RARITY_SCALE = [
-    {"name": "Comune", "grade": 1, "weapon_base": [15, 30], "creature_mult": 1},
-    {"name": "Non Comune", "grade": 2, "weapon_base": [30, 60], "creature_mult": 8},
-    {"name": "Raro", "grade": 3, "weapon_base": [60, 120], "creature_mult": 27},
-    {"name": "Epico", "grade": 4, "weapon_base": [120, 250], "creature_mult": 64},
-    {"name": "Unico", "grade": 5, "weapon_base": [250, 500], "creature_mult": 125},
-    {"name": "Leggendario", "grade": 6, "weapon_base": [500, 1000], "creature_mult": 216},
-    {"name": "Mitico", "grade": 7, "weapon_base": [1000, 2000], "creature_mult": 343},
-    {"name": "Divino", "grade": 8, "weapon_base": [2000, None], "creature_mult": 512},
+# ---------- Rarità (passo 9; D18, docs/migrazione/SCHEMA.md §10) ----------
+# **Il vocabolario**: chiuso e ordinato, otto livelli. Ogni livello ha una chiave stabile (ciò che si salva e che il
+# programma confronta) e un nome mostrato. L'ordine è la posizione nell'elenco. Solo questo è il vocabolario.
+RARITA = [
+    {"chiave": "comune", "nome": "Comune"}, {"chiave": "non_comune", "nome": "Non comune"},
+    {"chiave": "raro", "nome": "Raro"}, {"chiave": "epico", "nome": "Epico"}, {"chiave": "unico", "nome": "Unico"},
+    {"chiave": "leggendario", "nome": "Leggendario"}, {"chiave": "mitico", "nome": "Mitico"},
+    {"chiave": "divino", "nome": "Divino"},
 ]
+RARITA_CHIAVI = tuple(r["chiave"] for r in RARITA)
+RARITA_NOMI = {r["chiave"]: r["nome"] for r in RARITA}
+# **Dati di regole**, indicizzati per chiave e fuori dal vocabolario: il danno base delle armi e il moltiplicatore
+# delle creature (grado³).
+RARITA_REGOLE = {
+    "comune": {"weapon_base": [15, 30], "creature_mult": 1},
+    "non_comune": {"weapon_base": [30, 60], "creature_mult": 8},
+    "raro": {"weapon_base": [60, 120], "creature_mult": 27},
+    "epico": {"weapon_base": [120, 250], "creature_mult": 64},
+    "unico": {"weapon_base": [250, 500], "creature_mult": 125},
+    "leggendario": {"weapon_base": [500, 1000], "creature_mult": 216},
+    "mitico": {"weapon_base": [1000, 2000], "creature_mult": 343},
+    "divino": {"weapon_base": [2000, None], "creature_mult": 512},
+}
+
+
+def _rarita_norm(testo: str) -> str:
+    return "".join(ch for ch in testo.lower() if not ch.isspace() and ch != "_")
+
+
+_RARITA_PER_TESTO = {_rarita_norm(t): r["chiave"] for r in RARITA for t in (r["chiave"], r["nome"])}
+
+
+def rarita_chiave(v: Any) -> str | None:
+    """**L'unico punto che riconosce una rarità**: dalla chiave (`non_comune`) o dal nome scritto in un dato di prima
+    (`Non Comune`, `Non comune`), senza badare a maiuscole e spazi. None se non è una rarità."""
+    return _RARITA_PER_TESTO.get(_rarita_norm(v)) if isinstance(v, str) else None
+
+
+def rarita_nome(chiave: str | None) -> str:
+    """Il nome mostrato di una rarità, dalla chiave; vuoto se la chiave manca o non è nel vocabolario."""
+    return RARITA_NOMI.get(chiave or "", "")
+
+
+def rarita_grado(v: Any) -> int:
+    """La posizione nella scala, da 1 (Comune) a 8 (Divino); 0 se non è una rarità."""
+    k = rarita_chiave(v)
+    return RARITA_CHIAVI.index(k) + 1 if k else 0
+
+
+def rarita_vocabolario() -> list[dict]:
+    """La scala come la ricevono gli editor: [{chiave, nome, grado}]."""
+    return [{"chiave": r["chiave"], "nome": r["nome"], "grado": i + 1} for i, r in enumerate(RARITA)]
+
+
+# I dati che non sono ancora entità (oggetti, missioni, talenti e titoli scritti sulle schede, creature degli
+# incontri) hanno la rarità scritta con il nome di prima, «Non Comune» compreso: questo elenco serve a loro, e nasce
+# dal vocabolario. Si toglie quando anche quelli avranno la chiave. Chi deve *riconoscere* una rarità usa
+# `rarita_chiave`, mai il confronto con questi nomi.
+_NOMI_DI_PRIMA = {"non_comune": "Non Comune"}
+RARITY_SCALE = [{"key": r["chiave"], "name": _NOMI_DI_PRIMA.get(r["chiave"], r["nome"]), "grade": i + 1,
+                 **RARITA_REGOLE[r["chiave"]]} for i, r in enumerate(RARITA)]
 RARITIES = [r["name"] for r in RARITY_SCALE]
 
 POWER_RANKS = [
@@ -121,15 +175,39 @@ def clean(n: float) -> float | int:
 
 
 # Le colonne che sono bonus fissi portati dalla scheda (D25): entrano nel calcolo come `somma`, dopo un eventuale
-# `imposta`. Le altre fanno la base. I titoli diventano modificatori veri al passo 9, gli oggetti quando saranno entità.
-COLONNE_BONUS = {"titoli": "Titoli", "oggetti": "Oggetti"}
-COLONNE_BASE = [k for k in SOURCE_KEYS if k not in COLONNE_BONUS]
+# `imposta`. Le altre fanno la base. I titoli sono modificatori veri (passo 9): la colonna «Titoli» si calcola da
+# loro e non si somma una seconda volta. Gli oggetti diventeranno modificatori quando saranno entità.
+COLONNE_BONUS = {"oggetti": "Oggetti"}
+COLONNE_BASE = [k for k in SOURCE_KEYS if k not in COMPUTED_SOURCES]
+ORIGINE_TITOLO = "titolo"  # `origine.voce_tipo` dei modificatori che vengono da un titolo posseduto
+
+
+def titoli_di(mods: list[dict] | None) -> float | int:
+    """La colonna «Titoli» di una statistica (D21): la somma dei bonus fissi (`somma`) che i titoli posseduti danno a
+    quella statistica. Si calcola in lettura dai modificatori del portatore e non si salva. Un titolo che imposta un
+    valore o dà una percentuale non sta in una colonna: si legge nella spiegazione del totale."""
+    return clean(sum(num(m.get("valore")) for m in mods or []
+                     if m.get("tipo") == "somma" and (m.get("origine") or {}).get("voce_tipo") == ORIGINE_TITOLO))
+
+
+def con_titoli_scritti(c: dict) -> dict:
+    """Per l'anteprima (`POST /api/rules/preview`), che lavora su righe mandate dal client senza un personaggio: la
+    colonna «Titoli» che il client manda è quella che ha letto dalla scheda, già calcolata dai titoli posseduti
+    (D21). Entra come un bonus fisso `somma` di quella statistica, così l'anteprima di un level up dà i numeri della
+    scheda. Sulla scheda vera la colonna non si legge mai da ciò che arriva: si calcola."""
+    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "fonte": "passiva",
+             "valore": float(num(r.get("titoli"))), "istanza_id": None, "ordine": ["", i],
+             "origine": {"tipo": "voce", "id": None, "nome": "Titoli", "voce_tipo": ORIGINE_TITOLO}}
+            for i, r in enumerate(c.get("stats") or []) if num(r.get("titoli")) and r.get("stat_id") is not None]
+    return con_modificatori(c, mods)
 
 
 def stat_esito(row: dict) -> dict:
     """Il totale di una statistica, dalla **funzione unica** (app/calcolo.py; D17, D25): la base sono le colonne
-    proprie della riga; le colonne «Titoli» e «Oggetti» sono bonus fissi (`somma`); poi i modificatori che il
-    portatore ha su quella statistica (`row["mods"]`, messi da `con_modificatori`: status, specializzazioni…)."""
+    proprie della riga; la colonna «Oggetti» è un bonus fisso (`somma`); poi i modificatori che il portatore ha su
+    quella statistica (`row["mods"]`, messi da `con_modificatori`: titoli, status, specializzazioni…).
+    La colonna «Titoli» **non è un addendo**: è la parte di quei modificatori che viene dai titoli posseduti
+    (`titoli_di`), mostrata a parte. Il valore salvato prima del passo 9 (`titoli_vecchi`) non entra nel calcolo (D21)."""
     base = sum(num(row.get(k)) for k in COLONNE_BASE)
     mods = [m for k, nome in COLONNE_BONUS.items() for m in calcolo.implicito(nome, row.get(k))]
     return calcolo.calcola(base, mods + list(row.get("mods") or []))
@@ -150,8 +228,11 @@ def con_modificatori(c: dict, mods: list[dict] | None) -> dict:
     derivata, massimo e potenza calcolati su `c` ne tengono conto. Senza modificatori `c` torna com'è."""
     if not mods:
         return c
-    return {**c, "modificatori": list(mods),
-            "stats": [{**r, "mods": calcolo.per_statistica(mods, r.get("stat_id"))} for r in c.get("stats") or []]}
+    stats = []
+    for r in c.get("stats") or []:
+        suoi = calcolo.per_statistica(mods, r.get("stat_id"))
+        stats.append({**r, "mods": suoi, "titoli": titoli_di(suoi)})
+    return {**c, "modificatori": list(mods), "stats": stats}
 
 
 def totals(stats: list[dict]) -> dict[str, float | int]:
@@ -1085,8 +1166,9 @@ def rules_config() -> dict:
         "level": dict(LEVEL),
         "sources": [dict(s) for s in SOURCES],
         "grades": list(GRADES),
-        "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "grade": r["grade"],
+        "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
                       "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in RARITY_SCALE],
+        "rarita": rarita_vocabolario(),
         "classes": [{k: v for k, v in c.items()} for c in CLASSES],
         "kingdoms": [dict(k) for k in KINGDOMS],
         "positions": list(POSITIONS),
@@ -1202,32 +1284,6 @@ def expand_title_bonus(rows: list[dict]) -> dict:
     return out
 
 
-def add_title_bonus(stats: list[dict], bonus: dict, sign: int) -> list[str]:
-    """Somma (sign=+1) o toglie (−1) i bonus alla colonna «Titoli»; ritorna i codici che il PG non ha."""
-    missing = []
-    for k, v in (bonus or {}).items():
-        row = next((r for r in stats if r.get("code") == k), None)
-        if row is None:
-            missing.append(k)
-            continue
-        row["titoli"] = clean(num(row.get("titoli")) + sign * num(v))
-    return missing
-
-
-def assign_title(stats: list[dict], titles: list[dict], title: dict, replace: str | None) -> dict:
-    """Aggiunge un titolo al PG (stats e titles modificati sul posto). Se `replace` è un titolo del PG
-    (evoluzione), lo toglie con i suoi bonus. {missing, replaced}"""
-    replaced = None
-    if replace:
-        i = next((j for j, t in enumerate(titles) if t.get("name") == replace), -1)
-        if i >= 0:
-            replaced = titles.pop(i)
-            add_title_bonus(stats, replaced.get("bonus") or {}, -1)
-    titles.append({"name": title["name"], "rarity": title["rarity"], "bonus": dict(title.get("bonus") or {})})
-    missing = add_title_bonus(stats, title.get("bonus") or {}, +1)
-    return {"missing": missing, "replaced": replaced["name"] if replaced else None}
-
-
 # PNG (Sistema PNG)
 TRUST_LEVELS = ["Scarso", "Neutrale", "Buono", "Eccellente"]
 RACES_KNOWN = ["Umano", "Umana", "Elfo", "Nano", "Dragonborn", "Drow", "Svirfneblin", "Duergar", "Halfling", "Elementale minore"]
@@ -1239,7 +1295,9 @@ ENVIRONMENTS = ["Foresta", "Montagna", "Grotta o dungeon", "Città", "Deserto", 
 
 
 def rarity_info(name: str | None) -> dict:
-    return next((r for r in RARITY_SCALE if r["name"] == name), RARITY_SCALE[0])
+    """I dati di regole di una rarità, riconosciuta con `rarita_chiave` (chiave o nome); «Comune» se non lo è."""
+    k = rarita_chiave(name)
+    return next((r for r in RARITY_SCALE if r["key"] == k), RARITY_SCALE[0])
 
 
 def size_mult(size: str | None) -> float:
@@ -1361,11 +1419,11 @@ def difficulty(creatures: list[dict], powers: list[dict]) -> dict:
 
 
 def top_rarity(creatures: list[dict]) -> str:
-    best = "Comune"
+    best = RARITY_SCALE[0]
     for c in creatures:
-        if rarity_info(c.get("rarity"))["grade"] > rarity_info(best)["grade"]:
-            best = c.get("rarity")
-    return best
+        if rarity_info(c.get("rarity"))["grade"] > best["grade"]:
+            best = rarity_info(c.get("rarity"))
+    return best["name"]
 
 
 # Bottino (deciso: lo decide il Master). Il wizard genera al momento un profilo di drop generico:
@@ -1381,7 +1439,7 @@ DROP_MAX_ROLLS = 6
 
 
 def rarity_step(name: str, d: int) -> str:
-    i = RARITIES.index(name) if name in RARITIES else 0
+    i = max(0, rarita_grado(name) - 1)
     return RARITIES[max(0, min(len(RARITIES) - 1, i + d))]
 
 
@@ -1719,8 +1777,8 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
 
 # ---------- Modifica della scheda da parte del Master ----------
 
-# Colonne di origine che il Master scrive a mano. "oggetti" (se presente) è calcolata dagli oggetti equipaggiati.
-COMPUTED_SOURCES = {"oggetti"}
+# Colonne di origine che il Master scrive a mano: non «Oggetti» (dagli oggetti equipaggiati) né «Titoli» (dai titoli
+# posseduti), che sono calcolate.
 EDITABLE_SOURCES = [k for k in SOURCE_KEYS if k not in COMPUTED_SOURCES]
 GRADE_MAX = len(GRADES)
 
@@ -1737,7 +1795,7 @@ def _grade_errors(where: str, lvl: Any, pct: Any) -> list[str]:
 def _rarity_errors(where: str, rarity: Any, required: bool = True) -> list[str]:
     if not rarity and not required:
         return []
-    if rarity not in RARITIES:
+    if rarita_chiave(rarity) is None:
         return [f"{where}: rarità «{rarity or '—'}» fuori scala ({', '.join(RARITIES)})."]
     return []
 
@@ -1764,12 +1822,6 @@ def sheet_errors(sheet: dict) -> list[str]:
             if stat_total(r) < 0:
                 errs.append(f"{r.get('code')}: il totale non può essere negativo.")
     known = set(codes)
-    for t in sheet.get("titles") or []:
-        w = f"Titolo «{t.get('name')}»"
-        errs += _rarity_errors(w, t.get("rarity"))
-        unknown = sorted(k for k in (t.get("bonus") or {}) if k not in known)
-        if unknown:
-            errs.append(f"{w}: bonus a statistiche inesistenti ({', '.join(unknown)}).")
     for sk in sheet.get("skills") or []:
         errs += _grade_errors(f"Skill «{sk.get('name')}»", sk.get("lvl"), sk.get("pct"))
     for sk in sheet.get("active_skills") or []:

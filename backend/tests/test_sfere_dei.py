@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from app import catalogo, config, dei, forge, mech as MECH, rules, sfere, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import Dio, Sfera, SferaCompatibilita, Voce, VoceAlias, VoceFlag
-from conftest import dei_seed, pre_alembic, senza_id_risorse, sfere_seed
+from conftest import dei_seed, pre_alembic, senza_id_risorse, sfere_seed, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, verifica
 from test_api import kelvin_id
 from test_forge import preview, save
@@ -78,6 +78,7 @@ def sfere_di(*codici, **extra):
 # ---------------------------------------------------------------- revisione 0007
 
 def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima, prima_pg = magia(client, master), schede(client, master)
     engine.dispose()
     pre_alembic(config.DATABASE_URL)

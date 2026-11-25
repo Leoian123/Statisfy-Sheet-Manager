@@ -6,6 +6,7 @@ import { request } from "./client";
 import type { TipoAbilita } from "./abilita";
 import type { Mech, MechEffect } from "./mech";
 import type { Modificatore, RigaMod, Spiegazione } from "./modificatori";
+import type { FonteTratto } from "./types";
 
 /** Ciò che una particolarità aggiunge alla meccanica di base: nient'altro è ammesso (lo rifiuta il server). */
 export interface Aggiunta {
@@ -38,6 +39,9 @@ export interface AbilitaConosciuta {
   potenza?: { a: number; b: number; fede: number; valore: number; /** se un modificatore la tocca: il calcolo */ modificatori?: Spiegazione };
   /** Solo le skill: ha un ciclo chiuso (o lo sta chiudendo) senza ancora il suo ramo: si può proporre l'evoluzione (D2). */
   puo_evolvere?: boolean;
+  /** passo 9: l'istanza c'è perché una fonte che possiede (un titolo) gliela concede come tratto; non si toglie a mano,
+   *  si perde con la fonte */
+  concessione_id?: number | null; concessa_da?: FonteTratto | null;
   /** base più varianti */
   mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
   varianti: Particolarita[]; specializzazioni: Particolarita[];

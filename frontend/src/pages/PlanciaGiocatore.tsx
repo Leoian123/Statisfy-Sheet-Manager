@@ -170,9 +170,9 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
     }
     setRolling(true);
     setErr(null);
-    // un'abilità va al server con l'id dell'istanza (un nodo, D10): il nome serve solo a mostrarla qui
+    // un'abilità va al server con l'id dell'istanza (un nodo, D10), un titolo con il suo id: il nome serve solo a mostrarli qui
     const mods: RollMod[] = list.map((a) => ({ kind: a.kind, name: a.name, mod: clampMod(a.mod), text: a.text.slice(0, 300),
-      ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}) }));
+      ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}), ...(a.titolo_id != null ? { titolo_id: a.titolo_id } : {}) }));
     try {
       const r = await api.rollForChar(c.id, { call, reason: reason.trim().slice(0, 120), mods, request_id: requestId });
       setLast(null);

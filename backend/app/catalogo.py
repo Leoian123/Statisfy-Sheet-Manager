@@ -69,6 +69,8 @@ FLAGS = {
     # Passo 6c-3: letti da app/risorse.py (`contesto_riposo`) e da app/status_istanze.py (`dopo_riposo`)
     "riposo": "Contesto usato dal «Riposo del gruppo»; il valore è la durata proposta, in secondi (D56)",
     "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",
+    # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
+    "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
 }
 
 NOME_MAX = 120

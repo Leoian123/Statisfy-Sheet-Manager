@@ -23,6 +23,7 @@ from app.db import SessionLocal, engine
 from app.models import Character, Modificatore, Particolarita, Statistica, Status, StatusIstanza, Voce, VoceFlag
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
+from conftest import senza_titoli_di_esempio
 from test_engine import ab, base_state, use
 from test_passo7a import cat, crea, dio
 from test_passo7b import conosciute, dai, nodo, nuova, scheda
@@ -173,15 +174,18 @@ def test_derived_formulas_declare_their_parameters():
 
 
 def test_stat_total_keeps_item_and_title_bonuses_under_an_imposta():
-    """D25: i bonus fissi (oggi le colonne «Titoli» e «Oggetti») si sommano dopo un `imposta`, che non li cancella."""
+    """D25: i bonus fissi (la colonna «Oggetti» e, dal passo 9, i `somma` dei titoli posseduti) si sommano dopo un
+    `imposta`, che non li cancella. Un valore scritto nella colonna «Titoli» non conta più (D21)."""
     row = {"code": "STR", "stat_id": 1, "iniziale": 100, "levelup": 20, "titoli": 13, "oggetti": 7}
-    assert rules.stat_total(row) == 140 and rules.stat_spiegazione(row) is None
-    mods = [{**m("imposta", 50), "bersaglio_tipo": "statistica", "statistica_id": 1},
+    assert rules.stat_total(row) == 127 and rules.stat_spiegazione(row) is None
+    titolo = {**m("somma", 13, "passiva", nome="Ammazzadraghi"), "bersaglio_tipo": "statistica", "statistica_id": 1,
+              "origine": {"tipo": "voce", "nome": "Ammazzadraghi", "voce_tipo": "titolo"}}
+    mods = [titolo, {**m("imposta", 50), "bersaglio_tipo": "statistica", "statistica_id": 1},
             {**m("aumenta", 10), "bersaglio_tipo": "statistica", "statistica_id": 1}]
     [r] = rules.con_modificatori({"stats": [row]}, mods)["stats"]
-    assert rules.stat_total(r) == pytest.approx((50 + 13 + 7) * 1.1)
+    assert rules.stat_total(r) == pytest.approx((50 + 13 + 7) * 1.1) and r["titoli"] == 13  # la colonna calcolata
     sp = rules.stat_spiegazione(r)
-    assert sp["base"] == 120 and [x["nome"] for x in sp["applicati"]] == ["x", "Titoli", "Oggetti", "x"]
+    assert sp["base"] == 120 and sorted(x["nome"] for x in sp["applicati"]) == sorted(["x", "Ammazzadraghi", "Oggetti", "x"])
 
 
 # ---------------------------------------------------------------- D17: i test alla lettera (LCK 1500, base LCK / 100)
@@ -198,15 +202,16 @@ def test_d17_cases_with_statuses_and_a_specialization(client, master):
     iid = skill_al_grado_x(client, master, did)
     specializza(client, master, iid, [div(50)])
     assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"
-    # più «All In» (imposta divisore 1, attivo) → 1500, con la passiva scartata
-    all_in = nuovo_status(client, master, "All In", [div(1)])["id"]
+    # più «All In» (imposta divisore 1, attivo) → 1500, con la passiva scartata. Dal passo 9 lo status «All In» c'è
+    # già nel catalogo (tests/test_passo9.py lo prova con il titolo vero): qui uno status uguale con un altro nome
+    all_in = nuovo_status(client, master, "Tutto o niente", [div(1)])["id"]
     ist = applica(client, master, did, all_in)
     d = bf()
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
     assert (scartata["origine"], scartata["fonte"], scartata["valore"]) == ("specializzazione", "passiva", 50)
-    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: All In"
-    assert [(x["nome"], x["fonte"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [("All In", "attiva", "= 1")]
+    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: Tutto o niente"
+    assert [(x["nome"], x["fonte"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [("Tutto o niente", "attiva", "= 1")]
     # «All In» scade → 30
     togli(client, master, ist)
     assert bf()["value"] == 30
@@ -227,7 +232,7 @@ def test_d17_cases_with_statuses_and_a_specialization(client, master):
     d = bf()
     assert d["value"] == 150
     assert {(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]} == {
-        ("All In", "vince l'ultimo attivato: Azzardo prudente"),
+        ("Tutto o niente", "vince l'ultimo attivato: Azzardo prudente"),
         ("Gioco d'azzardo: specializzazione del ciclo 1", "un effetto attivo prevale su uno passivo: Azzardo prudente")}
     # il tiro sulla Fortuna lo vede: il Bonus Fortuna è quello della scheda
     assert scheda(client, master, did)["totals"]["LCK"] == 1500
@@ -353,6 +358,7 @@ def test_a_derived_status_inherits_the_modifiers_of_its_parent(client, master):
 # ---------------------------------------------------------------- statistiche, massimi, derivate sulla scheda
 
 def test_status_changes_totals_maxima_and_derived_and_explains_it(client, master, p1):
+    senza_titoli_di_esempio()  # passo 9: senza i titoli di esempio la VIT di Kelvin non ha altri modificatori
     kid = pg_id(client, master, "Kelvin")
     prima = scheda(client, p1, kid)
     vit, hp = stat_id(client, master, "VIT"), ris_id(client, master, "HP")

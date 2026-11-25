@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, dei, forge, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, uso
+from .. import abilita, dei, forge, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -86,8 +86,22 @@ def _char_ctx(c: Character) -> dict:
     return {"id": c.id, "name": c.name, "level": c.level, "classe": c.classe, "exp_pct": c.exp_pct,
             "sfere_gradi": uso.gradi_sfere(object_session(c), c),
             "stats": ri["stats"], "skills": c.skills or [], "active_skills": c.active_skills or [],
-            "titles": c.titles or [], "reputation": c.reputation or [], "ri": ri,
+            "titles": _titoli_ctx(object_session(c), c), "reputation": c.reputation or [], "ri": ri,
             "derived": {d["key"]: d["value"] for d in rules.derived(ri)}}
+
+
+def _titoli_ctx(db: Session, c: Character) -> list[dict]:
+    """I titoli del catalogo che il PG possiede, nella forma dei wizard (passo 9). Quelli scritti sulla scheda prima
+    del catalogo non contano (D59)."""
+    return [{"name": t["nome"], "titolo_id": t["titolo_id"], "rarity": t["rarita_nome"],
+             # i bonus fissi sulle statistiche (per l'anteprima di un'evoluzione, che toglie quelli del precedente)
+             "bonus": {m["statistica"]: m["valore"] for m in t["modificatori"]
+                       if m["bersaglio_tipo"] == "statistica" and m["tipo"] == "somma" and m.get("statistica")}}
+            for t in titoli.di(db, c)]
+
+
+def _titoli_catalogo(db: Session) -> list[dict]:
+    return [{"name": t["nome"], "rarity": t["rarita_nome"]} for t in titoli.definizioni(db)]
 
 
 def magia_ctx(db: Session) -> dict:
@@ -106,6 +120,7 @@ def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
             "npc_names": sorted(archivio.nomi_usati(db)),
             "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
             "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
+            "titoli_catalogo": _titoli_catalogo(db),
             "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, **magia_ctx(db)}
 
 
@@ -128,7 +143,8 @@ def meta(db: Session = Depends(get_db)):
     """Opzioni dei wizard: costanti della Forgia, PG, contenuti già creati, regni e classi base."""
     chars = _chars(db)
     lib = LF.per_contesto(db)
-    ctx_like = {"chars": [{"titles": c.titles or []} for c in chars], "library": {"titles": lib["titles"]}}
+    ctx_like = {"chars": [{"titles": _titoli_ctx(db, c)} for c in chars], "library": {"titles": lib["titles"]},
+                "titoli_catalogo": _titoli_catalogo(db)}
     stats = statistiche.elenco(db)  # le quattro di sistema più tutte le emergenti del catalogo (D9)
     tab = status.per_scontro(db)
 
@@ -204,13 +220,22 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
             except abilita.AbilitaNonValida as ex:
                 raise HTTPException(422, f"Catalogo delle abilità: {ex}") from None
             messages.append(f"«{entry['name']}» è nel catalogo delle abilità (Mondo → Abilità).")
+    titolo = None
+    if data.kind == LF.TITOLI:
+        # passo 9: il titolo nasce nel catalogo dei titoli, con i bonus come modificatori (D18, D25)
+        try:
+            titolo, note = titoli.da_forgia(db, entry, creata_da=user.id)
+        except titoli.TitoloNonValido as ex:
+            raise HTTPException(422, f"Catalogo dei titoli: {ex}") from None
+        messages += [f"«{titolo.voce.nome}» è nel catalogo dei titoli (Mondo → Catalogo → Titoli).", *note]
     target = entry.get("assignedTo")
     c = None
-    if target and (definizione is not None or forge.apply_fn(data.kind)):
+    if target and (definizione is not None or titolo is not None or forge.apply_fn(data.kind)):
         c = db.get(Character, target)
         if c is None:
             raise HTTPException(404, "Personaggio non trovato.")
         messages += (_dai(db, c, data.kind, definizione, entry) if definizione is not None
+                     else _dai_titolo(db, c, titolo, entry, user) if titolo is not None
                      else _apply_to(db, c, entry, forge.apply_fn(data.kind)))
     npc_id = None
     if data.kind == "npcs":
@@ -224,7 +249,7 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
         messages.append(f"«{n['nome']}» aggiunto all'archivio PNG (Mondo → PNG).")
     try:
         e = LF.crea(db, data.kind, entry, abilita_id=definizione.voce_id if definizione is not None else None,
-                    assegnata_a=c, npc_id=npc_id, messaggi=messages)
+                    titolo_id=titolo.voce_id if titolo is not None else None, assegnata_a=c, npc_id=npc_id, messaggi=messages)
     except LF.VoceNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
@@ -280,6 +305,21 @@ def _dai(db: Session, c: Character, kind: str, definizione, entry: dict) -> list
     return [f"{c.name}: nuova skill{' attiva' if entry.get('mode') == 'attiva' else ''} «{definizione.voce.nome}», Grado I · {pct}%."]
 
 
+def _dai_titolo(db: Session, c: Character, titolo, entry: dict, user: User) -> list[str]:
+    """Dà al PG il titolo del catalogo (passo 9). Se il wizard dice che evolve da un titolo che il PG possiede
+    (`prev`, scelto per nome nel wizard: diventa un titolo qui, con `titoli.per_nome`), quello si toglie prima."""
+    msgs = []
+    prev = titoli.per_nome(db, entry.get("prev")) if entry.get("prev") else None
+    try:
+        if prev is not None and prev.voce_id != titolo.voce_id and titoli.possiede(db, c, prev.voce_id) is not None:
+            msgs += [f"Sostituisce «{prev.voce.nome}»: i suoi bonus non valgono più.", *titoli.togli(db, c, prev.voce_id)]
+        _, note = titoli.dai(db, c, titolo.voce_id, applicata_da=user.id)
+    except titoli.TitoloNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    return [f"{c.name}: nuovo titolo «{titolo.voce.nome}»"
+            + (f" ({rules.rarita_nome(titolo.rarita)})." if titolo.rarita else "."), *msgs, *note]
+
+
 def _apply_to(db: Session, c: Character, entry: dict, apply) -> list[str]:
     """Applica una voce al PG su copie dei campi, poi salva ciò che è cambiato (le statistiche nelle loro tabelle)."""
     pg = {"name": c.name, "stats": statistiche.righe(c),
@@ -322,7 +362,14 @@ def _anteprima(db: Session, e: ForgeEntry, c: Character) -> dict:
     catalogo (per id): le abilità con lo stesso nome scritte sulla scheda prima del catalogo non contano (D59)."""
     a = LF.definizione(db, e)  # senza crearla: per una voce scritta prima del catalogo può non esserci ancora
     conosce = a is not None and pg_abilita.conosce(db, c, a.voce_id) is not None
-    return forge.assign_preview(e.kind, LF.dati(e, LF.catalogo_per(db, [e])), _char_ctx(c), conosce=conosce)
+    pv = forge.assign_preview(e.kind, LF.dati(e, LF.catalogo_per(db, [e])), _char_ctx(c), conosce=conosce)
+    t, _ = LF.titolo(db, e)
+    if t is not None and not pv["error"]:
+        if titoli.possiede(db, c, t.voce_id) is not None:
+            pv["error"] = f"{c.name} ha già il titolo «{t.voce.nome}»."
+        elif t.unico and any(x["id"] != c.id for x in titoli.possessori(db, t.voce_id)):
+            pv["error"] = f"«{t.voce.nome}» è un titolo unico e ha già un possessore."
+    return pv
 
 
 @router.post("/entries/{entry_id}/assign")
@@ -347,6 +394,12 @@ def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_use
         except LF.VoceNonValida as ex:
             raise HTTPException(422, str(ex)) from None
         messages = _dai(db, c, e.kind, definizione, e.data or {})
+    elif e.kind == LF.TITOLI:
+        try:  # il titolo del catalogo che la voce indica; una voce scritta prima del catalogo ci entra adesso
+            t, note = LF.titolo(db, e, creata_da=user.id)
+        except LF.VoceNonValida as ex:
+            raise HTTPException(422, str(ex)) from None
+        messages = _dai_titolo(db, c, t, e.data or {}, user) + note
     else:
         entry = copy.deepcopy(e.data or {})
         messages = _apply_to(db, c, entry, forge.apply_fn(e.kind))

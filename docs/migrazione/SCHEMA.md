@@ -219,6 +219,13 @@ Un unico meccanismo per "una fonte concede un'entità": titoli oggi, talenti, cl
 
 "Re dei Giochi" concede in modo `tratto` la passiva "Re dei Giochi" e l'attiva "All In".
 
+**Com'è stato fatto (passo 9).**
+- `titolo` (`rarita` chiave o NULL, `unico`), `concessione`, `pg_titolo` (con `unico_blocco`) e `roll_titolo` (il titolo allegato a un tiro, per id), revisione `0018`.
+- Una sola funzione per tabella: `app/titoli.py` (titolo, pg_titolo, roll_titolo), `app/concessioni.py` (concessione).
+- Il tratto di uno **status** si calcola in lettura, senza righe. Il tratto di un'**abilità** ha un'istanza `pg_abilita` con `concessione_id` (ON DELETE CASCADE), creata e tolta solo da `concessioni.allinea`: un'abilità si usa con la sua istanza (scelta 703).
+- `parametri`: grado di partenza per un'abilità; stack, intensità e (solo in dotazione) durata per uno status. `rarita` resta sempre NULL.
+- Dettagli in [PASSO9.md](PASSO9.md).
+
 ### 3.8 `modificatore`
 Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3).
 
@@ -267,7 +274,7 @@ Le derivate Python dichiarano i propri parametri con il valore predefinito. Per 
 - Le voci possedute come tratto si agganciano con `modificatori.registra_tratti` (passi 9–11).
 - Dettagli in [PASSO8.md](PASSO8.md).
 
-I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
+I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9: i titoli posseduti si agganciano con `registra_tratti`, e anche una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709). I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
 
 ---
 
@@ -333,6 +340,8 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 `(id, pg_id FK, titolo_id FK, acquisito_at, unico_blocco INTEGER NULL)`, `UNIQUE(pg_id, titolo_id)`, `UNIQUE(unico_blocco)`.
 
 `unico_blocco` vale `titolo_id` quando il titolo è unico e NULL altrimenti. In questo modo il DB stesso rifiuta un secondo possessore. Il servizio lo imposta, e un test verifica il rifiuto.
+
+Fatto al passo 9, con in più un vincolo CHECK (`unico_blocco` è NULL oppure uguale a `titolo_id`) e `ON DELETE CASCADE` su `pg_id`.
 
 ### 4.5b `pg_talento` e `pg_classe` (D18)
 - **`pg_talento`**: `(id, portatore, talento_id FK talento, rarita, acquisito_at)`, `UNIQUE(portatore, talento_id)`. `rarita` è quella a cui il personaggio lo possiede, già pronta per l'evoluzione futura.
@@ -576,6 +585,8 @@ Proposta:
 - nome mostrato "Non comune" come in D18; la migrazione converte "Non Comune" nella chiave `non_comune`;
 - `weapon_base` e `creature_mult` restano dati di regole indicizzati per chiave, fuori dal vocabolario.
 
+**Com'è stato fatto (passo 9).** Come proposto: `rules.RARITA` (chiave e nome, in ordine), `rules.RARITA_REGOLE` (per chiave), `rules.rarita_chiave` come unico punto che riconosce un nome scritto prima. La chiave si salva in `titolo`, `concessione` e `creatura`, con un vincolo CHECK. I dati che non sono ancora entità (oggetti, missioni, incontri) tengono il nome (scelte 700–702).
+
 ---
 
 ## 11. Elenchi chiusi nello schema (D26, scelta tecnica 10)
@@ -808,3 +819,19 @@ Dettagli in [PASSO8.md](PASSO8.md). I numeri da 600 sono provvisori.
 610. **Lo status «Modifica» su una statistica del catalogo ora agisce**: «+10% STR» alza la Forza, e tutto ciò che ne dipende.
 611. **A scontro aperto i numeri della scheda si rileggono a ogni azione**: una statistica o un massimo cambiati fuori dallo scontro valgono dall'azione successiva.
 612. **Una risorsa non si legge mai sopra il suo massimo.** Se uno status abbassa il massimo sotto il valore di adesso, il valore scende con lui.
+
+### Titoli e concessioni (D6, D9, D18, D21, D59, passo 9)
+Dettagli in [PASSO9.md](PASSO9.md). I numeri da 700 sono provvisori.
+
+700. **I titoli scritti oggi sulle schede non contano più nei numeri.** Restano leggibili, in fondo alla sezione Titoli, come dato di prima. Sui dati reali i totali scendono: la STR di Eric perde 213, e con le statistiche scendono massimi e derivate. (D21, D59)
+701. **La colonna «Titoli» si calcola dai titoli del catalogo che il PG possiede.** Non si scrive più a mano. Il numero che c'era resta visibile, in grigio, e non conta. (D21)
+702. **I titoli sono un catalogo**: Mondo → Catalogo → Titoli. Un titolo ha rarità, «unico», i bonus (gli stessi dell'editor degli status) e ciò che concede: abilità e status del catalogo. (D9, D18)
+703. **Dai e togli un titolo dalla scheda**, sezione Titoli. I suoi bonus valgono subito, con la spiegazione sul numero.
+704. **Ciò che un titolo concede come tratto c'è finché c'è il titolo.** Le abilità compaiono fra quelle del PG con «da <titolo>» e non si tolgono a mano; uno status compare addosso, perenne. Togliendo il titolo spariscono. (D9)
+705. **Ciò che un titolo dà in dotazione arriva una volta**, quando lo dai, al grado indicato, e resta anche se il titolo se ne va. (D18)
+706. **Un titolo unico non si può dare a un secondo PG**, nemmeno con due richieste insieme. (D9)
+707. **«Re dei Giochi» è nel catalogo e non lo ha nessuno.** Con il titolo il Bonus Fortuna è Fortuna / 50; usando «All In», per 10 turni, Fortuna / 1; alla fine il Master riceve un avviso fra le richieste. Lo dai tu a chi deve averlo. (D9, D17, D59)
+708. **Una passiva del catalogo può cambiare i numeri** di chi la conosce: Mondo → Abilità, sezione «Cosa cambia ai numeri».
+709. **I tiri allegano i titoli del catalogo**, non più quelli scritti sulla scheda.
+710. **Un titolo creato con la Forgia finisce nel catalogo dei titoli** e assegnarlo è dare quel titolo; l'evoluzione toglie il titolo precedente.
+711. **La rarità ha una chiave stabile**: il nome «Non comune» si scrive con la minuscola. (D18)

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, config, dei, modificatori, risorse, rules, sfere, statistiche, status
+from . import abilita, config, dei, modificatori, risorse, rules, sfere, statistiche, status, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -318,10 +318,29 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     db.add(c)
     # Statistiche: voci del catalogo (trovate o create per codice) e righe della scheda (passo 3)
     statistiche.salva(db, c, copy.deepcopy(data["stats"]))
+    db.flush()
+    _titoli_di_esempio(db, c, data.get("titles") or [])  # prima delle risorse: i loro massimi ne tengono conto
     # Risorse (passo 4): quelle che la scheda possiede, ai valori del seed oppure al massimo
     ri = rules_input(c)
     risorse.scrivi(c, data.get("resources") or rules.resource_maxes(ri), ri)
     return c
+
+
+def _titoli_di_esempio(db: Session, c: Character, scritti: list[dict]) -> None:
+    """Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): i titoli scritti sulla scheda di
+    esempio esistono anche nel catalogo, con gli stessi bonus come modificatori `somma`, e il PG li possiede. Così la
+    colonna «Titoli» calcolata (D21) dà gli stessi numeri di prima. La lista scritta resta, dato di prima."""
+    for t in scritti:
+        righe = [{"bersaglio_tipo": "statistica", "statistica_id": statistiche.per_codice(db, k).voce_id,
+                  "tipo": "somma", "valore": float(v)} for k, v in (t.get("bonus") or {}).items()]
+        voluti = {(r["statistica_id"], r["valore"]) for r in righe}
+        nome = t["name"]
+        tit = titoli.per_nome(db, nome)
+        if tit is not None and {(m.statistica_id, m.valore) for m in modificatori.righe_della_voce(db, tit.voce_id)} != voluti:
+            nome, tit = f"{nome} ({c.name})", None  # stesso nome, bonus diversi su due schede di esempio
+        if tit is None:
+            tit = titoli.crea(db, nome, rarita=rules.rarita_chiave(t.get("rarity")), modificatori=righe)
+        titoli.dai(db, c, tit.voce_id)
 
 
 def seed(db: Session) -> None:
@@ -340,6 +359,7 @@ def seed(db: Session) -> None:
     modificatori.assicura_seed(db)  # ciò che i due status della morte fanno ai numeri (passo 8, D50)
     risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
+    titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])

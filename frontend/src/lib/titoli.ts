@@ -1,0 +1,90 @@
+// Titoli (passo 9): funzioni pure dell'editor delle concessioni e dei testi da leggere. Nessuna regola di gioco:
+// che cosa un titolo fa ai numeri lo calcola il server. Testate in tests/titoli.test.ts.
+import type { Concedibili, Concessione, ModoConcessione, RigaConcessione, TitoloDef, TitoloPosseduto } from "../api/titoli.ts";
+
+/** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità) o "s:<id>" (uno status); i numeri sono testo. */
+export interface BozzaConc {
+  id: number | null; oggetto: string; modo: ModoConcessione; grado: string; stack: string; valore: string; durata: string;
+}
+
+const testoNum = (n: number | undefined | null) => (n == null ? "" : String(n).replace(".", ","));
+
+export function bozzaConcDa(c: Concessione): BozzaConc {
+  const p = c.parametri ?? {};
+  return { id: c.id, oggetto: `${c.oggetto_tipo === "status" ? "s" : "a"}:${c.oggetto_id}`, modo: c.modo,
+           grado: testoNum(p.grado), stack: testoNum(p.stack), valore: testoNum(p.valore), durata: testoNum(p.durata_s) };
+}
+
+export function bozzaConcVuota(): BozzaConc {
+  return { id: null, oggetto: "", modo: "tratto", grado: "", stack: "", valore: "", durata: "" };
+}
+
+/** Il tipo e l'id dell'oggetto scelto; null se non è stato scelto. */
+export function oggettoDi(b: BozzaConc): { tipo: "abilita" | "status"; id: number } | null {
+  const m = /^([as]):(\d+)$/.exec(b.oggetto);
+  return m ? { tipo: m[1] === "a" ? "abilita" : "status", id: Number(m[2]) } : null;
+}
+
+function num(s: string): number | null {
+  const t = s.trim().replace("−", "-").replace(",", ".");
+  if (!t) return null;
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+
+/** Che cosa manca alle concessioni per poterle mandare; "" se sono pronte. */
+export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string {
+  const visti = new Set<string>();
+  for (const [i, b] of righe.entries()) {
+    const n = `Concessione ${i + 1}`;
+    const o = oggettoDi(b);
+    if (!o) return `${n}: scegli che cosa concede.`;
+    if (visti.has(b.oggetto)) return `${n}: la stessa voce compare due volte. Tienine una sola.`;
+    visti.add(b.oggetto);
+    if (o.tipo === "abilita") {
+      const g = num(b.grado);
+      const x = cat.abilita.find((a) => a.id === o.id)?.x ?? 10;
+      if (g != null && (!Number.isInteger(g) || g < 1 || g > x)) return `${n}: il grado di partenza è un intero da 1 a ${x}, oppure vuoto (I).`;
+    } else {
+      const s = num(b.stack), v = num(b.valore), d = num(b.durata);
+      if (s != null && (!Number.isInteger(s) || s < 1 || s > 99)) return `${n}: gli stack sono un intero da 1 a 99, oppure vuoti (1).`;
+      if (v != null && Number.isNaN(v)) return `${n}: l'intensità è un numero.`;
+      if (d != null && b.modo === "tratto") return `${n}: uno status posseduto come tratto non ha durata: resta finché si possiede il titolo.`;
+      if (d != null && (!Number.isInteger(d) || d < 1)) return `${n}: la durata è un numero intero di secondi, oppure vuota.`;
+    }
+  }
+  return "";
+}
+
+/** Le concessioni come si mandano al server (le bozze devono essere senza errori). */
+export function righeConcDa(righe: BozzaConc[]): RigaConcessione[] {
+  return righe.flatMap((b) => {
+    const o = oggettoDi(b);
+    if (!o) return [];
+    const p: Record<string, number> = {};
+    const put = (k: string, s: string) => { const v = num(s); if (v != null && !Number.isNaN(v)) p[k] = v; };
+    if (o.tipo === "abilita") put("grado", b.grado);
+    else { put("stack", b.stack); put("valore", b.valore); if (b.modo === "dotazione") put("durata_s", b.durata); }
+    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, modo: b.modo, parametri: Object.keys(p).length ? p : null }];
+  });
+}
+
+/** Il dettaglio di un titolo, da leggere passandoci sopra. */
+export function dettaglioTitolo(t: TitoloDef | TitoloPosseduto): string {
+  const righe = [
+    `${t.nome}${"archiviata" in t ? (t.archiviata ? " (archiviato)" : "") : t.archiviato ? " (archiviato)" : ""}`,
+    t.descrizione,
+    `Rarità: ${t.rarita_nome || "non definita"}${t.unico ? " · unico: un solo possessore" : ""}`,
+    t.modificatori.length ? `Ai numeri: ${t.modificatori.map((m) => m.testo).join(" · ")}` : "",
+    t.concessioni.length ? `Concede: ${t.concessioni.map((c) => c.testo).join(" · ")}` : "",
+    "possessori" in t && t.possessori.length ? `Lo possiede: ${t.possessori.map((p) => p.nome).join(", ")}` : "",
+  ];
+  return righe.filter(Boolean).join("\n");
+}
+
+/** Perché un titolo non si può dare a quel personaggio; "" = si può. */
+export function motivoNonDare(t: TitoloDef, charId: number): string {
+  if (t.archiviata) return "Archiviato: riportalo nel catalogo prima di darlo.";
+  if (t.possessori.some((p) => p.id === charId)) return "Lo possiede già.";
+  if (t.unico && t.possessori.length) return `Titolo unico: lo possiede già ${t.possessori[0].nome}.`;
+  return "";
+}

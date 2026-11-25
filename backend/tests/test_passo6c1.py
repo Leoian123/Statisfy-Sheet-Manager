@@ -18,7 +18,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Dio, Dominio, Npc, PgRisorsa, PgStatistica, Risorsa, Sfera, Status, StatusIstanza, Voce
-from conftest import CONTESTI_FINTI, con_risorse, pre_alembic, senza_id_risorse, status_seed
+from conftest import CONTESTI_FINTI, con_risorse, pre_alembic, senza_id_risorse, status_seed, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 
 TIPI_DI_SEMPRE = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
@@ -303,6 +303,7 @@ def controlla_0010(db):
 
 
 def test_revision_on_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [senza_id_risorse(get(client, master, i)) for i in (1, 2, 3)]
     meta = client.get("/api/forge/meta", headers=master).json()
     engine.dispose()

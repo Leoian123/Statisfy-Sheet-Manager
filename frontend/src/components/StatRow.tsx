@@ -29,6 +29,11 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
               <b className="num">{n(row[k])}</b>
             </span>
           ))}
+          {Number(row.titoli_vecchi) ? (
+            <span className="tline muted" title="Valore scritto prima del catalogo dei titoli: non conta più nel totale (D21)">
+              <span>Titoli (scritti prima, non contano)</span><b className="num">{n(Number(row.titoli_vecchi))}</b>
+            </span>
+          ) : null}
           {mod && righeSpiegazione(row.modificatori).map((r) => (
             <span className={`tline tmod${r.scartato ? " scartato" : ""}`} key={r.testo}><span>{r.testo}</span></span>
           ))}
@@ -39,7 +44,7 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
     >
       <span className="scode mono">{row.code}</span>
       <span className="sname">{row.name}{row.note && <span className="dot violet" aria-hidden="true" />}
-        {mod && <span className="dot mod" aria-label="modificata da uno status o da una specializzazione" />}</span>
+        {mod && <span className="dot mod" aria-label="modificata da un titolo, uno status o una specializzazione" />}</span>
       <span className="sbar" aria-hidden="true">
         {SOURCE_KEYS.map((k) => {
           const v = Number(row[k]) || 0;

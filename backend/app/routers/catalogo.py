@@ -580,7 +580,8 @@ def ripristina_dio(dio_id: int, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------- bestiario
 
 class CreaturaIn(Corpo):
-    """La specie: bastano id e nome (D6). `livello_base` e `rarita` vuoti = non ancora definiti."""
+    """La specie: bastano id e nome (D6). `livello_base` e `rarita` vuoti = non ancora definiti. `rarita` = la chiave
+    di una rarità (`rarita[].chiave` nella risposta, passo 9)."""
     nome: str = Nome
     descrizione: str | None = Testo
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
@@ -597,7 +598,7 @@ class CreaturaModifica(Corpo):
 
 
 def _bestiario(db: Session, **extra) -> dict:
-    return {**extra, "creature": creature.definizioni(db), "rarita": list(rules.RARITIES)}
+    return {**extra, "creature": creature.definizioni(db), "rarita": rules.rarita_vocabolario()}
 
 
 @router.get("/creature")

@@ -33,6 +33,17 @@ nome salvato), il PG che l'ha usata, e sempre l'utente che ha fatto la richiesta
 quali righe di registro sono solo per il Master.
 
 Le etichette senza meccanica (un nome che non è nel catalogo, D4) non sono istanze: restano nello stato dello scontro.
+
+**Status posseduti come tratto (passo 9, D6, D9).** Uno status che un titolo concede in modo `tratto` non ha una riga
+qui: il personaggio lo ha finché possiede il titolo, e lo si legge ogni volta dalle concessioni
+(`concessioni.status_di_tratto`). `di` lo mostra in coda, con `tratto` = da dove viene e senza id (non si modifica e
+non si toglie: si perde con la fonte); `carica_su` lo porta nello stato di uno scontro, segnato `tratto`, perenne e
+non dissolvibile; `sincronizza` non lo scrive mai sulle righe.
+
+**Avviso alla scadenza (passo 9, D9).** Quando un'istanza a tempo finisce e la definizione dello status ha il flag
+`avvisa_scadenza` (proprio o ereditato), il Master riceve un avviso (app/avvisi.py): fuori dagli scontri da
+`passa_tempo` e da `Scorrere.salva`, in uno scontro da `avvisa_scadenze`, che legge ciò che il motore ha visto scadere
+a fine turno (`stato["scaduti"]`). Nessun nome di status nel programma: decide il flag.
 """
 from __future__ import annotations
 
@@ -42,7 +53,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import creature, rules
+from . import avvisi, creature, rules
 from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
@@ -189,7 +200,8 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     durata_s (None = perenne), turni (la durata in turni di scontro, 0 = perenne), stack, valore, chiave,
     tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_pg_abilita_id, origine_abilita,
     usata_da_pg_id, usata_da}],
-    nell'ordine in cui sono arrivati. Gli ultimi cinque sono l'origine (D55): come è arrivato (`mano`, `abilita`,
+    nell'ordine in cui sono arrivati. In coda, gli status **posseduti come tratto** (passo 9): stessa forma, `id`
+    vuoto e `tratto` = {concessione_id, fonte_id, fonte, fonte_tipo}; restano finché il portatore possiede la fonte. Gli ultimi cinque sono l'origine (D55): come è arrivato (`mano`, `abilita`,
     `sistema`; vuoto = non registrato) e, per un'abilità, l'istanza che l'ha causato, il nome della sua definizione
     (letto adesso dal catalogo, mai salvato) e il PG che l'ha usata (id e nome). `chiave` è ciò
     che si mostra (la statistica di combattimento modificata, il nome della statistica del catalogo indicata da
@@ -219,7 +231,36 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "origine_abilita": _nome_abilita(db, r),
                     "usata_da_pg_id": r.usata_da_pg_id,
                     "usata_da": _nome_pg(db, r.usata_da_pg_id)})
+    tratti = _tratti(db, p)
+    if tratti:
+        flags = flags or {d["id"]: d["flags"] for d in ST.definizioni(db)}
+    for t in tratti:
+        d = db.get(Status, t["status_id"])
+        out.append({"id": None, "status_id": t["status_id"], "nome": d.voce.nome, "descrizione": d.voce.descrizione or "",
+                    "polarita": d.polarita, "durata_s": None, "turni": 0, "stack": t["stack"],
+                    "valore": rules.clean(t["valore"]), "chiave": "", "statistica_id": None, "tipo_danno": None,
+                    "origine_voce_id": t["fonte_id"], "applicata_at": t.get("acquisito_at") or "", "visibile": True,
+                    "flags": list(flags.get(t["status_id"], ())), "veicolo": "sistema", "origine_pg_abilita_id": None,
+                    "origine_abilita": None, "usata_da_pg_id": None, "usata_da": None,
+                    "tratto": {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo")}})
     return out
+
+
+def _tratti(db: Session, p: Portatore) -> list[dict]:
+    """Gli status che il portatore ha come tratto di una fonte che possiede (app/concessioni.py): nessuna riga."""
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    return concessioni.status_di_tratto(db, p)
+
+
+def _tratto_per_motore(tab: dict, t: dict) -> dict:
+    """Uno status di tratto nella forma che il motore tiene nello stato: perenne, non dissolvibile, senza istanza."""
+    d = ST.definizione(tab, t["status_id"])
+    flags = d.get("flags") or ()
+    return {"nome": d.get("nome") or f"status {t['status_id']}", "polarita": d.get("polarita") or "buono",
+            "stack": t["stack"], "turni": 0, "valore": rules.clean(t["valore"]), "fonte": "", "stat": "",
+            "mod": {f: True for f in flags if f in ST.MODIFICATORI}, "dispellabile": False,
+            "negativo": "valore_negativo" in flags, "status_id": t["status_id"], "durata_s": None,
+            "origine": t["fonte_id"], "veicolo": "sistema", "tratto": t["concessione_id"]}
 
 
 def _nome_di_voce(db: Session, voce_id: int) -> str:
@@ -309,6 +350,8 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
     visti: set[int] = set()
     nuovo = []
     for st in cb.get("status") or []:
+        if st.get("tratto") is not None:  # i tratti si rileggono ogni volta dalle concessioni: vedi in fondo
+            continue
         i = st.get("istanza")
         if i is None:
             nuovo.append(st)
@@ -327,6 +370,7 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
             st.pop("nascosto", None) if r.visibile_al_giocatore else st.update(nascosto=True)
         nuovo.append(st)
     nuovo += [_per_motore(tab, r) for i, r in righe.items() if i not in visti]
+    nuovo += [_tratto_per_motore(tab, t) for t in _tratti(db, p)]  # chi ha perso la fonte non li ritrova
     cb["status"] = nuovo
 
 
@@ -364,6 +408,8 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
     for st in lista:
         if st.get("status_id") is None:  # etichetta senza meccanica: non è un'istanza
             st.pop("istanza", None)
+            continue
+        if st.get("tratto") is not None:  # posseduto come tratto: non diventa mai una riga
             continue
         campi = _campi(tab, st)
         r = righe.get(st.get("istanza"))
@@ -468,8 +514,8 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
     """Reazione al tempo «durata degli status» (D15): passano `secondi` per il portatore, in qualsiasi contesto. Gli
     status a tempo perdono i secondi e a zero scadono (si rimuovono); i perenni restano.
     Ritorna {scaduti: [{id, status_id, nome, nascosto}], rimasti: quanti ne restano, scatti: []} (chi ha un danno o
-    una cura a turno passa da `Scorrere`, che dà la stessa forma). Ogni scadenza va nel registro del server:
-    è il punto da cui, più avanti, uno status potrà avvisare il Master quando finisce."""
+    una cura a turno passa da `Scorrere`, che dà la stessa forma). Ogni scadenza va nel registro del server, e uno
+    status con il flag `avvisa_scadenza` avvisa il Master (`_avvisa`)."""
     righe = _righe(db, p)
     lista = [{"durata_s": r.durata_s, "riga": r} for r in righe]
     rimaste, scadute = ST.passa(lista, secondi)
@@ -485,7 +531,43 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
     if out:
         log.info("Status scaduti su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
                  ", ".join(f"{x['nome']} (status {x['status_id']})" for x in out))
+        _avvisa(db, p, out)
     return {"scaduti": out, "rimasti": len(rimaste), "scatti": [], "a_terra": False}
+
+
+# ---------------------------------------------------------------- avviso alla scadenza (D9)
+
+FLAG_AVVISO = "avvisa_scadenza"
+
+
+def _avvisa(db: Session, p: Portatore | None, scaduti: list[dict], nome: str | None = None) -> list:
+    """Per ogni status scaduto la cui definizione ha il flag `avvisa_scadenza` (proprio o ereditato) apre un avviso per
+    il Master: lo status è terminato, la conseguenza la decide lui (D9). `scaduti` = [{status_id, nome}]."""
+    ids = {x.get("status_id") for x in scaduti if x.get("status_id") is not None}
+    if not ids:
+        return []
+    con_flag = {d["id"] for d in ST.definizioni(db) if d["id"] in ids and FLAG_AVVISO in d["flags"]}
+    chi = nome or (nome_di(p) if p is not None else "un combattente")
+    out = []
+    for x in scaduti:
+        if x.get("status_id") in con_flag:
+            out.append(avvisi.avvisa_master(
+                db, f"«{x['nome']}» è terminato su {chi}",
+                f"Lo status «{x['nome']}» che {chi} aveva addosso è scaduto. Il programma non calcola nessuna "
+                "conseguenza: decidila tu, poi chiudi questo avviso.",
+                char_id=p.id if isinstance(p, Character) else None))
+    return [t for t in out if t is not None]
+
+
+def avvisa_scadenze(db: Session, state: dict) -> list:
+    """Dopo un'azione di scontro: gli status che il motore ha visto scadere a fine turno (`stato["scaduti"]`, che viene
+    svuotato) avvisano il Master se la loro definizione lo chiede. Vale per ogni combattente, portatore salvato o no."""
+    pendenti = state.pop("scaduti", None) or []
+    out = []
+    for x in pendenti:
+        cb = (state.get("combattenti") or {}).get(x.get("combattente")) or {}
+        out += _avvisa(db, portatore(db, ST.portatore_di(cb)), [x], nome=cb.get("nome"))
+    return out
 
 
 # ---------------------------------------------------------------- danni e cure a turno fuori dagli scontri (D48)
@@ -600,6 +682,7 @@ class Scorrere:
         if scaduti:
             log.info("Status scaduti su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
                      ", ".join(f"{x['nome']} (status {x['status_id']})" for x in scaduti))
+            _avvisa(db, p, scaduti)
         return {"scaduti": scaduti, "rimasti": len(self.cb["status"]),
                 "scatti": [{**t, "hp": rules.clean(t["hp"])} for t in self.totali.values()], "a_terra": self.a_terra}
 

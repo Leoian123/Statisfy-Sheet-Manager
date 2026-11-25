@@ -27,7 +27,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
 from app.serialize import rules_input
-from conftest import chiave, istanza, login, pre_alembic, status_seed
+from conftest import STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_titoli_di_esempio, status_seed
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import regola, sid
@@ -104,7 +104,8 @@ def test_bagnato_is_a_catalog_status_and_the_example_rule_works(client, master):
 def test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default(client, master):
     cat = client.get("/api/status", headers=master).json()
     assert cat["turno_secondi"] == 6
-    durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"]}
+    # «All In» (passo 9) ha la sua durata, 10 turni: si prova in tests/test_passo9.py
+    durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9}
     assert {k: v for k, v in durate.items() if v is not None} == status.SEED_DURATE == revisione().DURATE
     assert [k for k, v in durate.items() if v is None] == ["Neutrale", "Salvavita", "Forma"]
     assert (durate["Stordito"], durate["Veleno"], durate["Scudo"], durate["Silenzio"]) == (6, 18, 18, 12)
@@ -680,7 +681,7 @@ def colonne(tabella):
 
 
 def controlla_0011(db):
-    defs = {d["nome"]: d for d in status.definizioni(db)}
+    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9}  # «All In»: passo 9
     assert len(defs) == 38 and list(defs)[-3:] == ["Bagnato", "Debolezza post-mortem", "Slancio di rinascita"]
     assert {k: d["durata_suggerita_s"] for k, d in defs.items() if d["durata_suggerita_s"] is not None} == revisione().DURATE
     assert sorted(k for k, d in defs.items() if "termina_con_scontro" in d["flags"]) == ["Legame", "Provocato"]
@@ -690,6 +691,7 @@ def controlla_0011(db):
 
 
 def test_revision_on_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [scheda(client, master, i) for i in (1, 2, 3)]
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
@@ -727,8 +729,9 @@ def test_revision_on_a_0010_db_and_back(client, master, caplog):
     assert not {"visibile_al_giocatore", "scatto_s"} & colonne("status_istanza")
     with engine.connect() as c:
         st, vf, si = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce_flag", "status_istanza"))
-        assert c.scalar(select(func.count()).select_from(st)) == 38                # le voci non si cancellano mai
-        assert c.scalar(select(func.count()).select_from(st).where(st.c.durata_suggerita_s.is_not(None))) == 0
+        assert c.scalar(select(func.count()).select_from(st)) == 38 + len(STATUS_PASSO9)  # le voci non si cancellano mai
+        # «All In» (passo 9) tiene la sua durata: non è fra quelle della 0011
+        assert c.scalar(select(func.count()).select_from(st).where(st.c.durata_suggerita_s.is_not(None))) == len(STATUS_PASSO9)
         assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag.in_(
             ("termina_con_scontro", "persiste_alla_morte", "malus_morte", "bonus_morte")))) == 0
         assert c.scalar(select(func.count()).select_from(si)) == 3                 # gli status addosso restano
@@ -783,7 +786,7 @@ def test_revision_keeps_a_status_the_master_already_made_by_hand(client, master)
     with SessionLocal() as db:
         b = db.get(Status, bagnato)
         assert (b.polarita, b.stack_max, b.durata_suggerita_s) == ("buono", 4, 30)  # suo com'era; la durata era vuota
-        assert db.scalar(select(func.count()).select_from(Status)) == 38
+        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9)  # più «All In» (passo 9)
         assert status.flag_di(db, status.id_di(db, "Debolezza post-mortem")) == ["malus_morte", "persiste_alla_morte"]
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "malus_morte")) == 1
     engine.dispose()
@@ -795,7 +798,8 @@ def test_revision_on_an_empty_db(tmp_path):
     eng = create_engine(url)
     with eng.connect() as c:
         st, v, vf = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce", "voce_flag"))
-        righe = c.execute(select(v.c.nome, st.c.polarita, st.c.durata_suggerita_s).join(st, st.c.voce_id == v.c.id).order_by(v.c.id)).all()
+        righe = [r for r in c.execute(select(v.c.nome, st.c.polarita, st.c.durata_suggerita_s).join(st, st.c.voce_id == v.c.id)
+                                      .order_by(v.c.id)).all() if r.nome not in STATUS_PASSO9]  # «All In»: passo 9
         assert len(righe) == 38 and righe[-3:] == [("Bagnato", "cattivo", 30), ("Debolezza post-mortem", "cattivo", 3600),
                                                     ("Slancio di rinascita", "buono", 1800)]
         assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "termina_con_scontro")) == 2

@@ -160,7 +160,7 @@ export function dettaglioDio(g: DioDef, nature: Record<string, string>): string 
 export function dettaglioCreatura(c: CreaturaDef): string {
   return righe(
     `${c.nome}${archiviata(c)}`, c.descrizione, c.abbozzo && "Abbozzo: è nata da un nome scritto in un incontro.",
-    `Livello di base: ${c.livello_base ?? "non definito"} · Rarità: ${c.rarita ?? "non definita"}`, altriNomi(c),
+    `Livello di base: ${c.livello_base ?? "non definito"} · Rarità: ${c.rarita_nome || "non definita"}`, altriNomi(c),
     `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`,
   );
 }

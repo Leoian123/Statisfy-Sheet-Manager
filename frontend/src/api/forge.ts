@@ -106,7 +106,7 @@ export interface BoardPc {
   id: number; name: string; classe: string; owner_name: string; level: number; exp_pct: number; power_rank: string;
   resources: Record<string, number>; maxes: Record<string, number>; dead: boolean;
   /** gli status che ha addosso, anche quelli nascosti al giocatore (`visibile: false`) */
-  status: { id: number; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
+  status: { id: number | null; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
 }
 export interface LiveCreature { name: string; count: number; rarity: string; level: number; max: number; hp: number }
 export interface BoardEncounter extends ForgeEntry { live: { active?: boolean; turn?: number; hp?: number[] }; creatures: LiveCreature[] }

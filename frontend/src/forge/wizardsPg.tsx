@@ -321,7 +321,7 @@ const titolo: WizardDef = {
           <NumF path={`bonus.${i}.val`} label="Valore" cls="wz-narrow" min={-999} max={999} ph="+5" />
         </>} />
         <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.bonus.push({ code: "STR", val: "" }); })}>＋ Aggiungi bonus</button></div>
-        <span className="hint">I bonus finiscono nella colonna «Titoli» delle statistiche del PG. {x.meta.title_examples[x.d.rarity] ? `Esempio ${x.d.rarity} dal regolamento: ${x.meta.title_examples[x.d.rarity]}.` : ""}</span>
+        <span className="hint">Salvando, il titolo nasce nel catalogo dei titoli (Mondo → Catalogo → Titoli) e i bonus diventano suoi: chi lo possiede li vede nella colonna «Titoli», calcolata. {x.meta.title_examples[x.d.rarity] ? `Esempio ${x.d.rarity} dal regolamento: ${x.meta.title_examples[x.d.rarity]}.` : ""}</span>
       </GroupF>
       <Picks path="effType" label="Effetto speciale" opts={[{ v: "nessuno", l: "Nessuno" }, { v: "passivo", l: "Passivo" }, { v: "attivo", l: "Attivo" }]} />
       {x.d.effType !== "nessuno" && <TextF path="effText" label={x.d.effType === "attivo" ? "Effetto attivo (costo, durata, ricarica)" : "Effetto passivo"} req area rows={2}
@@ -351,7 +351,7 @@ const titolo: WizardDef = {
       </>;
     } },
     { render: (x) => <>
-      <SelF path="charId" label="Assegna a un PG (facoltativo)" opts={charOpts(x.meta)} hint="Il titolo entra tra i Titoli del PG e i bonus si sommano alla colonna «Titoli» delle statistiche." />
+      <SelF path="charId" label="Assegna a un PG (facoltativo)" opts={charOpts(x.meta)} hint="Il PG riceve il titolo del catalogo: i bonus valgono finché lo possiede (colonna «Titoli», calcolata)." />
       <Ref>Le statistiche che il PG non ha (es. FIN su chi non l'ha sbloccata) restano fuori: l'anteprima le segnala.</Ref>
     </> },
   ],

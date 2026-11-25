@@ -5,7 +5,7 @@ import pytest
 
 from app import rules
 from app.seed import KELVIN
-from conftest import con_risorse
+from conftest import con_risorse, titoli_come_modificatori
 
 from test_api import kelvin_id
 
@@ -13,7 +13,8 @@ from test_api import kelvin_id
 def kelvin(**over):
     c = {k: copy.deepcopy(KELVIN[k]) for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")}
     c.update(over)
-    return con_risorse(c)
+    # passo 9 (D21): i titoli di Kelvin entrano come modificatori del titolo posseduto, non come colonna scritta
+    return titoli_come_modificatori(con_risorse(c))
 
 
 def item(c, item_id):

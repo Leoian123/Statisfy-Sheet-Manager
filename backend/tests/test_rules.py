@@ -2,12 +2,14 @@ import pytest
 
 from app import rules
 from app.seed import KELVIN
-from conftest import CONTESTI_FINTI, con_risorse
+from conftest import CONTESTI_FINTI, con_risorse, titoli_come_modificatori
 
 
 def kelvin():
     """Kelvin con l'equipaggiamento applicato (Thanatos a due mani + Spalla del Simbionte)."""
-    return rules.apply_equipment(con_risorse({k: KELVIN[k] for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")}))
+    # passo 9 (D21): i titoli entrano come modificatori del titolo posseduto, non come colonna scritta
+    return rules.apply_equipment(titoli_come_modificatori(
+        con_risorse({k: KELVIN[k] for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")})))
 
 
 def by_key(c):
@@ -15,8 +17,11 @@ def by_key(c):
 
 
 def test_kelvin_totals_and_resources():
-    t = rules.totals(KELVIN["stats"])
+    t = rules.totals(kelvin()["stats"])
     assert (t["STR"], t["DEX"], t["VIT"], t["INT"]) == (170, 492, 186, 86)
+    # la colonna «Titoli» scritta non conta più (D21): da sola la riga dà 5 in meno a DEX e VIT
+    t0 = rules.totals(KELVIN["stats"])
+    assert (t0["DEX"], t0["VIT"]) == (487, 181)
     d = by_key(kelvin())
     assert d["hp"]["value"] == 2890
     assert d["mp"]["value"] == 910
@@ -115,9 +120,13 @@ def _row(code, kind="base", **v):
 
 
 def test_stat_total_sums_every_source():
+    # passo 9 (D21): la colonna «Titoli» si calcola dai titoli posseduti; un valore scritto nella riga non conta
     row = _row("STR", iniziale=10, creazione=5, investiti=200, levelup=180, altro=-7, titoli=135)
-    assert rules.stat_total(row) == 523
-    assert rules.totals([row, _row("KI", "avanzata", iniziale=10, levelup=180, titoli=539)]) == {"STR": 523, "KI": 729}
+    assert rules.stat_total(row) == 388
+    titolo = {"bersaglio_tipo": "statistica", "statistica_id": 1, "tipo": "somma", "fonte": "passiva", "valore": 135.0,
+              "ordine": ["", 1], "origine": {"tipo": "voce", "id": 9, "nome": "T", "voce_tipo": "titolo"}}
+    c = rules.con_modificatori({"stats": [{**row, "stat_id": 1}, _row("KI", "avanzata", iniziale=10, levelup=180)]}, [titolo])
+    assert rules.totals(c["stats"]) == {"STR": 523, "KI": 190} and c["stats"][0]["titoli"] == 135
 
 
 def test_free_points_from_level_and_invested():

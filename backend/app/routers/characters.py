@@ -131,14 +131,21 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     return save(db, c, user)
 
 
+IGNORATE = ("titoli", "titoli_vecchi", "modificatori")  # campi di una riga di statistica che si leggono soltanto
+
+
 def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     """Righe di statistica dal Master: tiene le colonne calcolate (oggetti) già salvate, scarta `total`.
-    Una riga che c'era già conserva l'id della sua statistica e i flag (campi interni di app/statistiche.py)."""
+    Una riga che c'era già conserva l'id della sua statistica e i flag (campi interni di app/statistiche.py).
+    `titoli` (calcolata in lettura dai titoli posseduti, D21), `titoli_vecchi` (dato di prima) e la spiegazione
+    `modificatori` non si scrivono: si scartano."""
     prev = {r.get("code"): r for r in old}
     out = []
     for r in rows:
         before = prev.get(r["code"], {})
-        for k in rules.COMPUTED_SOURCES:
+        for k in IGNORATE:
+            r.pop(k, None)
+        for k in rules.COMPUTED_SOURCES - set(IGNORATE):
             sent = r.pop(k, None)
             stored = rules.num(before.get(k))
             if sent is not None and rules.num(sent) != stored:
@@ -198,6 +205,11 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         denied = sorted(k for k in body if k in MASTER_FIELDS)
         if denied:
             raise HTTPException(403, f"Solo il Master può modificare: {', '.join(denied)}.")
+    rimossi = body.get("rimossi") if isinstance(body.get("rimossi"), dict) else {}
+    if "titles" in body or "titles" in rimossi:
+        # passo 9 (D59): i titoli scritti sulla scheda prima del catalogo sono un dato di prima, solo da leggere
+        raise HTTPException(422, "I titoli scritti sulla scheda prima del catalogo non si modificano più: "
+                                 "dai o togli un titolo del catalogo (Titoli, sulla scheda).")
     data = validate(CharacterPatch, body)
     fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
     removed = fields.pop("rimossi", None) or {}

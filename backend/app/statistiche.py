@@ -1,11 +1,15 @@
 """Statistiche dei personaggi (passo 3 della migrazione a entità, docs/migrazione/SCHEMA.md §3.1 e §4.1).
 
 È il solo modulo che legge e scrive `statistica` e `pg_statistica`. Al resto del programma dà le righe della scheda
-nella forma di sempre, `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`, più due
-campi interni che le risposte delle API non mostrano (`serialize.stats_out` li toglie):
+nella forma di sempre, `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`, più
+`titoli_vecchi` e due campi interni che le risposte delle API non mostrano (`serialize.stats_out` li toglie):
 - `stat_id`: l'id della statistica nel catalogo;
 - `flags`: i flag della sua voce («fortuna», «fede»). Le formule di `rules.py` lavorano su semplici dict, senza
   database: riconoscono Fortuna e Fede da qui, con `rules.emergent`.
+
+**La colonna «Titoli» (passo 9, D21)** non si salva più: `titoli` vale 0 finché `rules.con_modificatori` non la calcola
+dai titoli posseduti, e ciò che arriva da fuori in quel campo si ignora. `titoli_vecchi` è il numero che la colonna
+aveva prima del passo 9: un dato di prima (D59), solo da leggere, che nessun calcolo somma.
 
 Regole:
 - `kind` viene da `di_sistema`: «base» solo per STR, DEX, VIT, INT, che ogni scheda ha sempre;
@@ -23,7 +27,7 @@ from sqlalchemy.orm import Session, object_session
 from . import catalogo, modificatori, rules
 from .models import Character, Npc, PgStatistica, Statistica
 
-COLONNE = tuple(rules.STORED_SOURCE_KEYS)  # iniziale, creazione, investiti, levelup, altro, titoli
+COLONNE = tuple(rules.STORED_SOURCE_KEYS)  # iniziale, creazione, investiti, levelup, altro
 INTERNI = ("stat_id", "flags", "mods")             # campi delle righe che non escono dalle API
 CODICE_MAX = 10
 
@@ -91,7 +95,8 @@ def _sessione(c: Character) -> Session:
 def _riga(r: PgStatistica, flags: dict[int, list[str]]) -> dict:
     s = r.statistica
     return {"code": s.codice, "name": s.voce.nome, "kind": "base" if s.di_sistema else "avanzata",
-            **{k: rules.clean(rules.num(getattr(r, k))) for k in COLONNE}, "note": r.note,
+            **{k: rules.clean(rules.num(getattr(r, k))) for k in COLONNE}, "titoli": 0,
+            "titoli_vecchi": rules.clean(rules.num(r.titoli_vecchi)), "note": r.note,
             "stat_id": s.voce_id, "flags": list(flags.get(s.voce_id, ()))}
 
 

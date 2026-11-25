@@ -58,8 +58,9 @@ MODIFICATORI = (
 # definizione (`modificatori`) e passa alla funzione unica di calcolo (app/calcolo.py).
 # Flag di uno status che non sono modificatori: il motore li legge sulla definizione.
 # `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status. Nessuno status di partenza lo ha.
+# `avvisa_scadenza` (passo 9, D9): quando un'istanza a tempo finisce il Master riceve un avviso (app/status_istanze.py).
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
-                "bonus_morte", "rimosso_dal_riposo")
+                "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza")
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # Gli status che il motore applica da solo (scudo, salvavita, legame, danno riflesso, rivela, modifica di una
 # statistica) si trovano dal flag: è lo «status di base» di quel flag, cioè la prima definizione senza genitore che

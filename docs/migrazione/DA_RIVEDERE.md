@@ -692,3 +692,20 @@ Riassunto in [PASSO8.md](PASSO8.md).
 15. **Nello stato salvato di uno scontro c'è un campo in più**, `calcolo`, solo per i PG che hanno bonus su una statistica di combattimento. Chi guarda lo scontro non lo riceve.
 16. **Durante il lavoro `tsc -b` ha riscritto due file di cache** nella cartella principale (`frontend/node_modules/.tmp/*.tsbuildinfo`), passando dal collegamento a `node_modules`. Non sono file del progetto. Dopo l'avviso ho usato una cartella a parte.
 17. **Nella prova del browser il pannello non era a schermo**: ho letto testi ed elementi. L'elenco di ciò che non ho provato è in PASSO8.md.
+
+## Passo 9 — Titoli e concessioni
+
+Riassunto in [PASSO9.md](PASSO9.md).
+
+1. **Sui dati reali i titoli di oggi smettono di contare** (scelte 711–712, D21 con D59). Eric, Corax, Kelvin e Connor perdono il valore della colonna «Titoli»: la STR di Eric scende di 213, e con le statistiche scendono massimi, derivate, rigenerazione, statistiche di combattimento. Finché non ricrei i titoli nel catalogo e non li dai, i numeri sono più bassi. Ho provato che è l'unica differenza: ricreando i 39 titoli delle schede nel catalogo, con gli stessi bonus, il confronto torna identico in ogni numero.
+2. **Un'abilità concessa ha un'istanza** (scelta 703), mentre SCHEMA §3.7b dice «calcolato in lettura». È ciò che serve per usarla; il prezzo è che togliendo il titolo se ne va anche il suo storico d'uso.
+3. **Una passiva del catalogo cambia i numeri di chiunque la conosca** (scelta 709), non solo di chi la riceve da un titolo. Oggi nessuna passiva dei dati reali ha modificatori.
+4. **«Re dei Giochi» ha rarità vuota** e l'attiva non ha costo né ricarica: due valori da decidere tu (vedi DOMANDE_IN_SOSPESO, «Passo 9»).
+5. **L'avviso alla scadenza** è un tipo di richiesta nuovo (`avviso`), non una richiesta di decisione: non ha nulla da eseguire. Arriva solo quando lo status scade, non quando viene tolto o dissolto.
+6. **Il motore scrive nello stato di uno scontro gli status scaduti a fine turno** (`scaduti`); la rotta li legge e li toglie a ogni azione. Chi usa il motore senza salvare (il simulatore) li lascia lì, senza effetti.
+7. **I dati di esempio** (sviluppo e test) hanno ora i titoli delle schede nel catalogo, posseduti dai PG (scelta 720). Due titoli con lo stesso nome e bonus diversi su due schede di esempio sono diventati due titoli («Amici dei Draghi» e «Amici dei Draghi (Corax)»).
+8. **Il diario allega ancora i titoli scritti sulla scheda** (scelta 723): è una fotografia, non un riferimento. Lo stesso valeva per le skill dopo il passo 7.
+9. **La Forgia del titolo sceglie ancora per nome** il titolo da cui evolve e quelli incompatibili: il nome diventa un titolo in un punto solo (`titoli.per_nome`) quando si salva o si assegna. Gli incompatibili restano un controllo sul nome.
+10. **Il suggerimento «Talento» del tiro riconosce ancora per nome il talento «Re dei Giochi»**: è codice di prima sui talenti scritti sulla scheda (passo 10). Il Bonus Fortuna del tiro è già quello calcolato con il titolo.
+11. **La Forgia di uno scontro (`/api/forge/board`) mostra anche gli status di tratto**, con `id` vuoto.
+12. **Tornando alla 0017 le abilità concesse restano ai personaggi** come abilità loro (scelta 721): il programma di prima non sa che venivano da un titolo.

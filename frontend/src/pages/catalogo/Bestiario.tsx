@@ -19,9 +19,9 @@ export function Bestiario() {
     <div className="ab-pagina">
       <Elenco titolo={TITOLO} voci={dati.creature} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuova creatura"
               vuoto="Il bestiario è vuoto: crea la prima specie, oppure aggiungi una creatura a un incontro e la ritrovi qui."
-              altro={(c) => [c.descrizione, c.rarita]}
+              altro={(c) => [c.descrizione, c.rarita_nome]}
               riga={(c) => ({
-                sotto: [c.livello_base != null && `Lv ${c.livello_base}`, c.rarita, `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`].filter(Boolean).join(" · "),
+                sotto: [c.livello_base != null && `Lv ${c.livello_base}`, c.rarita_nome, `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`].filter(Boolean).join(" · "),
                 chips: c.abbozzo && <span className="chip warn ab-chip" title="Nata da un nome scritto in un incontro: non ancora curata">abbozzo</span>,
                 dettaglio: dettaglioCreatura(c),
               })} />
@@ -76,7 +76,7 @@ function Modulo({ dati, creatura, busy, errore, fai, chiudi, creata }: {
         <Campo label="Rarità" title="Vuota = non ancora definita">
           <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
             <option value="">— non definita —</option>
-            {dati.rarita.map((r) => <option key={r} value={r}>{r}</option>)}
+            {dati.rarita.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
           </select>
         </Campo>
         <Campo label="Descrizione" largo>

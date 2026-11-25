@@ -1,0 +1,518 @@
+"""Passo 9 della migrazione a entità: titoli, concessioni, rarità con chiave stabile
+(docs/migrazione/SCHEMA.md §3.7, §3.7b, §4.5, §10; DECISIONI.md D6, D9, D17, D18, D21, D59; docs/migrazione/PASSO9.md).
+
+- la rarità: vocabolario chiuso e ordinato con chiave stabile, i dati di regole fuori dal vocabolario, il bestiario;
+- il catalogo dei titoli (`/api/titoli`): bonus come righe di `modificatore`, concessioni per id;
+- `pg_titolo`: un titolo unico ha un solo possessore, e lo rifiuta anche il database (`unico_blocco`);
+- la colonna «Titoli» calcolata dai titoli posseduti (D21); il valore scritto prima non conta;
+- le concessioni: un tratto c'è finché c'è il titolo, una dotazione arriva una volta e resta (D6, D18);
+- «Re dei Giochi» e «All In» (D9) con i numeri di D17, attraverso il titolo vero; l'avviso al Master alla scadenza;
+- la Forgia dei titoli, i titoli scritti sulle schede (D59), la revisione 0018 avanti e indietro."""
+import pytest
+from alembic import command
+from alembic.script import ScriptDirectory
+from sqlalchemy import MetaData, Table, func, inspect, select, update
+from sqlalchemy.exc import IntegrityError
+
+from app import catalogo, config, models, rules, titoli
+from app import status_istanze as SI
+from app.db import SessionLocal, engine
+from app.models import (Abilita, Character, Concessione, Creatura, Modificatore, PgAbilita, PgStatistica, PgTitolo,
+                        Status, Ticket, Titolo, Voce, VoceFlag)
+from migrations.runner import _config, prepara, verifica
+from migrations.runner import testa as ultima_revisione
+from test_passo7b import dai as dai_abilita
+from test_passo7b import nuova, scheda
+from test_passo8 import applica, derivata, div, imposta_stat, pg_id, riga, stat_id, togli
+from test_scontri import start
+
+T = "/api/titoli"
+A = "/api/abilita"
+S = "/api/status"
+
+
+# ---------------------------------------------------------------- aiuti
+
+def cat(client, h) -> dict:
+    r = client.get(T, headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def titolo(client, h, nome, atteso=201, **campi) -> dict:
+    r = client.post(T, json={"nome": nome, **campi}, headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
+def def_titolo(risposta: dict, tid: int | None = None) -> dict:
+    return next(t for t in risposta["titoli"] if t["id"] == (tid if tid is not None else risposta["id"]))
+
+
+def dai(client, h, pid, tid, atteso=201) -> dict:
+    r = client.post(f"{T}/pg/{pid}", json={"titolo_id": tid}, headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
+def togli_titolo(client, h, pid, tid, atteso=200) -> dict:
+    r = client.delete(f"{T}/pg/{pid}/{tid}", headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
+def somma_stat(sid, valore) -> dict:
+    return {"bersaglio_tipo": "statistica", "statistica_id": sid, "tipo": "somma", "valore": valore}
+
+
+def nuovo_status(client, h, nome, mods) -> int:
+    r = client.post(S, json={"nome": nome, "polarita": "buono", "modificatori": mods}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def re_dei_giochi(client, h) -> dict:
+    return next(t for t in cat(client, h)["titoli"] if t["nome"] == "Re dei Giochi")
+
+
+def status_id(nome: str) -> int:
+    with SessionLocal() as db:
+        return db.scalar(select(Status.voce_id).join(Voce, Voce.id == Status.voce_id).where(Voce.nome == nome))
+
+
+# ---------------------------------------------------------------- la rarità (D18, SCHEMA §10)
+
+def test_rarity_is_a_closed_ordered_vocabulary_with_stable_keys():
+    assert rules.RARITA_CHIAVI == models._RARITA == tuple(rules.RARITA_REGOLE)
+    assert rules.RARITA_CHIAVI == ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
+    assert [r["nome"] for r in rules.rarita_vocabolario()][:2] == ["Comune", "Non comune"]
+    assert [r["grado"] for r in rules.rarita_vocabolario()] == list(range(1, 9))
+    # un nome di prima si riconosce in un punto solo; ciò che non è una rarità resta tale
+    assert [rules.rarita_chiave(x) for x in ("Non Comune", "non comune", "non_comune", "LEGGENDARIO")] == \
+        ["non_comune", "non_comune", "non_comune", "leggendario"]
+    assert rules.rarita_chiave("Rarissimo") is None and rules.rarita_chiave(None) is None
+    # i dati di regole sono indicizzati per chiave, fuori dal vocabolario
+    assert rules.rarity_info("Non Comune")["creature_mult"] == 8 == rules.RARITA_REGOLE["non_comune"]["creature_mult"]
+    assert rules.rarita_grado("divino") == 8 and rules.rarity_step("Raro", 1) == "Epico"
+    assert rules.rules_config()["rarita"] == rules.rarita_vocabolario()
+
+
+def test_the_database_keeps_only_keys_as_creature_and_title_rarity(client):
+    with SessionLocal() as db:
+        v = catalogo.crea(db, "creatura", "Basilisco", stato="definita")
+        db.add(Creatura(voce_id=v.id, rarita="Raro"))  # il nome mostrato non è una chiave
+        with pytest.raises(IntegrityError):
+            db.flush()
+        db.rollback()
+        v = catalogo.crea(db, "titolo", "Titolo strano", stato="definita")
+        db.add(Titolo(voce_id=v.id, rarita="Leggendaria"))
+        with pytest.raises(IntegrityError):
+            db.flush()
+        db.rollback()
+
+
+# ---------------------------------------------------------------- il catalogo dei titoli
+
+def test_title_catalog_crud_by_id(client, master, p1):
+    assert client.get(T, headers=p1).status_code == 403
+    c = cat(client, master)
+    assert c["rarita"] == rules.rarita_vocabolario() and {m["v"] for m in c["concedibili"]["modi"]} == {"tratto", "dotazione"}
+    s_str = stat_id(client, master, "STR")
+    spada = nuova(client, master, "skill", "Spada")
+    r = titolo(client, master, "Ammazzadraghi", rarita="epico", descrizione="Ha ucciso un drago.", alias=["Draghicida"],
+               modificatori=[somma_stat(s_str, 10)],
+               concessioni=[{"oggetto_id": spada, "modo": "dotazione", "parametri": {"grado": 3}}])
+    t = def_titolo(r)
+    assert (t["rarita"], t["rarita_nome"], t["unico"], t["alias"], t["possessori"]) == ("epico", "Epico", False, ["Draghicida"], [])
+    [m] = t["modificatori"]
+    assert (m["statistica_id"], m["tipo"], m["fonte"], m["valore"]) == (s_str, "somma", "passiva", 10)
+    [cc] = t["concessioni"]
+    assert (cc["oggetto_id"], cc["oggetto"], cc["modo"], cc["parametri"]) == (spada, "Spada", "dotazione", {"grado": 3})
+    # rarità e concessioni si validano
+    assert "rarità" in titolo(client, master, "Altro", 422, rarita="Epico")["detail"]
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": s_str, "modo": "tratto"}]},
+                        headers=master).status_code == 422  # una statistica non si concede
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "modo": "tratto", "parametri": {"durata_s": 5}}]},
+                        headers=master).status_code == 422
+    assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "modo": "tratto", "parametri": {"grado": 99}}]},
+                        headers=master).status_code == 422  # oltre il grado che chiude il ciclo
+    # la modifica tiene la riga indicata con il suo id
+    r = client.patch(f"{T}/{t['id']}", json={"rarita": None, "nome": "Uccisore di draghi",
+                                              "modificatori": [{**somma_stat(s_str, 15), "id": m["id"]}]}, headers=master)
+    assert r.status_code == 200, r.text
+    t2 = def_titolo(r.json(), t["id"])
+    assert (t2["nome"], t2["rarita"], t2["modificatori"][0]["id"], t2["modificatori"][0]["valore"]) == ("Uccisore di draghi", None, m["id"], 15)
+    # archiviato: non si dà più, e si riporta nel catalogo
+    assert def_titolo(client.post(f"{T}/{t['id']}/archivia", headers=master).json(), t["id"])["archiviata"]
+    assert "archiviato" in dai(client, master, 1, t["id"], 422)["detail"]
+    assert not def_titolo(client.post(f"{T}/{t['id']}/ripristina", headers=master).json(), t["id"])["archiviata"]
+    assert client.patch(f"{T}/999999", json={"descrizione": "x"}, headers=master).status_code == 404
+
+
+def test_a_unique_title_has_one_holder_and_the_database_says_so(client, master):
+    tid = titolo(client, master, "Primo fra tutti", unico=True)["id"]
+    dai(client, master, 1, tid)
+    assert "lo possiede già Kelvin" in dai(client, master, 2, tid, 422)["detail"]
+    with SessionLocal() as db:
+        # il database rifiuta un secondo possessore anche senza passare dal servizio (UNIQUE(unico_blocco))
+        db.add(PgTitolo(pg_id=2, titolo_id=tid, acquisito_at="", unico_blocco=tid))
+        with pytest.raises(IntegrityError):
+            db.flush()
+        db.rollback()
+        db.add(PgTitolo(pg_id=2, titolo_id=tid, acquisito_at="", unico_blocco=tid + 1))  # solo il proprio id
+        with pytest.raises(IntegrityError):
+            db.flush()
+        db.rollback()
+        # un servizio che prova lo stesso, se il controllo leggibile non lo ferma, lo ferma il database
+        c = db.get(Character, 2)
+        with pytest.raises(titoli.TitoloNonValido):
+            titoli.dai(db, c, tid)
+    # renderlo comune e di nuovo unico: con due possessori è rifiutato
+    assert client.patch(f"{T}/{tid}", json={"unico": False}, headers=master).status_code == 200
+    dai(client, master, 2, tid)
+    r = client.patch(f"{T}/{tid}", json={"unico": True}, headers=master)
+    assert r.status_code == 422 and "Kelvin" in r.json()["detail"] and "Eric" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------- la colonna «Titoli» (D21)
+
+def test_the_titles_column_is_computed_from_held_titles(client, master, p1):
+    did = pg_id(client, master, "Dante")
+    s_str = stat_id(client, master, "STR")
+    prima = scheda(client, master, did)
+    assert prima["titoli"] == [] and riga(prima, "STR")["titoli"] == 0
+    # un valore scritto prima del catalogo resta leggibile e non conta (D21, D59)
+    with SessionLocal() as db:
+        db.execute(update(PgStatistica).where(PgStatistica.pg_id == did, PgStatistica.statistica_id == s_str).values(titoli_vecchi=500))
+        db.commit()
+    c = scheda(client, master, did)
+    assert riga(c, "STR")["titoli_vecchi"] == 500 and c["totals"]["STR"] == prima["totals"]["STR"]
+    tid = titolo(client, master, "Forzuto", modificatori=[somma_stat(s_str, 10)])["id"]
+    out = dai(client, master, did, tid)["character"]
+    r = riga(out, "STR")
+    assert out["totals"]["STR"] == prima["totals"]["STR"] + 10 and r["titoli"] == 10 and r["titoli_vecchi"] == 500
+    [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "voce"]
+    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Forzuto", "passiva", "+10", tid)
+    [mio] = out["titoli"]
+    assert (mio["titolo_id"], mio["nome"], mio["modificatori"][0]["valore"]) == (tid, "Forzuto", 10)
+    # mandare la colonna dalla scheda non la scrive: si calcola
+    stats = [{**s, "titoli": 999} for s in out["stats"]]
+    assert client.patch(f"/api/characters/{did}", json={"stats": stats}, headers=master).status_code == 200
+    assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 10
+    # cambiare il titolo vale subito (D6); toglierlo lo toglie
+    client.patch(f"{T}/{tid}", json={"modificatori": [somma_stat(s_str, 4)]}, headers=master)
+    assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"] + 4
+    togli_titolo(client, master, did, tid)
+    assert scheda(client, master, did)["totals"]["STR"] == prima["totals"]["STR"]
+    assert "non ha questo titolo" in togli_titolo(client, master, did, tid, 422)["detail"]
+
+
+# ---------------------------------------------------------------- le concessioni (D6, D18)
+
+def test_trait_grants_exist_while_the_title_is_held(client, master):
+    did = pg_id(client, master, "Dante")
+    s_dex = stat_id(client, master, "DEX")
+    r = client.post(A, json={"tipo": "passiva", "nome": "Occhio di falco",
+                             "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "precisione", "tipo": "somma", "valore": 5}]},
+                    headers=master)
+    assert r.status_code == 201, r.text
+    occhio = r.json()["id"]
+    assert next(a for a in r.json()["abilita"] if a["id"] == occhio)["modificatori"][0]["valore"] == 5
+    # solo una passiva porta modificatori
+    assert client.post(A, json={"tipo": "skill", "nome": "Sbirciare", "modificatori": [somma_stat(s_dex, 1)]},
+                       headers=master).status_code == 422
+    benedizione = nuovo_status(client, master, "Benedizione del cacciatore", [somma_stat(s_dex, 7)])
+    prima = scheda(client, master, did)
+    tid = titolo(client, master, "Cacciatore", concessioni=[
+        {"oggetto_id": occhio, "modo": "tratto"}, {"oggetto_id": benedizione, "modo": "tratto", "parametri": {"stack": 2}}])["id"]
+    c = dai(client, master, did, tid)["character"]
+    [ab] = [a for a in c["abilita"] if a["abilita_id"] == occhio]
+    assert ab["concessa_da"] == {"concessione_id": ab["concessione_id"], "fonte_id": tid, "fonte": "Cacciatore", "fonte_tipo": "titolo"}
+    [st] = [s for s in c["status"] if s["status_id"] == benedizione]
+    assert st["id"] is None and st["tratto"]["fonte"] == "Cacciatore" and st["stack"] == 2 and st["durata_s"] is None
+    assert c["totals"]["DEX"] == prima["totals"]["DEX"] + 14                                   # 7 × 2 stack
+    # la passiva concessa cambia la precisione (che legge anche la DEX alzata dallo status)
+    assert [(x["nome"], x["effetto"]) for x in derivata(c, "precisione")["modificatori"]["applicati"]] == [("Occhio di falco", "+5")]
+    with SessionLocal() as db:  # lo status di tratto non è una riga: si legge dalle concessioni
+        assert db.scalar(select(func.count()).select_from(models.StatusIstanza).where(models.StatusIstanza.status_id == benedizione)) == 0
+    # l'abilità di tratto non si toglie a mano: si perde con il titolo
+    r = client.delete(f"{A}/istanze/{ab['id']}", headers=master)
+    assert r.status_code == 409 and "Cacciatore" in r.json()["detail"]
+    c = togli_titolo(client, master, did, tid)["character"]
+    assert not [a for a in c["abilita"] if a["abilita_id"] == occhio] and not [s for s in c["status"] if s["status_id"] == benedizione]
+    assert c["totals"] == prima["totals"]
+
+
+def test_an_endowment_comes_once_and_stays(client, master):
+    did = pg_id(client, master, "Dante")
+    spada = nuova(client, master, "skill", "Spada")
+    tid = titolo(client, master, "Schermidore", concessioni=[{"oggetto_id": spada, "modo": "dotazione", "parametri": {"grado": 3}}])["id"]
+    out = dai(client, master, did, tid)
+    [ab] = [a for a in out["character"]["abilita"] if a["abilita_id"] == spada]
+    assert (ab["grado"], ab["concessione_id"]) == (3, None) and any("Spada" in n for n in out["note"])
+    c = togli_titolo(client, master, did, tid)["character"]
+    assert [a["grado"] for a in c["abilita"] if a["abilita_id"] == spada] == [3]  # la dotazione resta
+    # una dotazione aggiunta dopo non arriva a chi il titolo lo ha già (D6: non si riassegna da sola)
+    dai(client, master, 1, tid)
+    lancia = nuova(client, master, "skill", "Lancia")
+    client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": lancia, "modo": "dotazione"}]}, headers=master)
+    assert not [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == lancia]
+
+
+def test_changing_trait_grants_realigns_every_holder(client, master):
+    tid = titolo(client, master, "Esploratore")["id"]
+    dai(client, master, 1, tid)
+    dai(client, master, 2, tid)
+    bussola = nuova(client, master, "skill", "Orientamento")
+    r = client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "modo": "tratto", "parametri": {"grado": 2}}]}, headers=master)
+    assert r.status_code == 200, r.text
+    for pid in (1, 2):
+        [ab] = [a for a in scheda(client, master, pid)["abilita"] if a["abilita_id"] == bussola]
+        assert ab["grado"] == 2 and ab["concessa_da"]["fonte_id"] == tid
+    client.patch(f"{T}/{tid}", json={"concessioni": []}, headers=master)
+    for pid in (1, 2):
+        assert not [a for a in scheda(client, master, pid)["abilita"] if a["abilita_id"] == bussola]
+    # chi conosce già l'abilità per conto suo la tiene come sua, anche perdendo il titolo
+    dai_abilita(client, master, bussola, pid=1, grado=5)
+    client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": bussola, "modo": "tratto"}]}, headers=master)
+    [ab] = [a for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola]
+    assert ab["concessione_id"] is None and ab["grado"] == 5
+    togli_titolo(client, master, 1, tid)
+    assert [a["grado"] for a in scheda(client, master, 1)["abilita"] if a["abilita_id"] == bussola] == [5]
+
+
+# ---------------------------------------------------------------- «Re dei Giochi» e «All In» (D9, D17)
+
+def test_d17_numbers_through_the_real_title(client, master):
+    """LCK 1500, base LCK / 100. Il titolo è quello del seed; D59: il Dante vero non lo riceve, questo sì, nel test."""
+    did = pg_id(client, master, "Dante")
+    imposta_stat(client, master, did, "LCK", 1500)
+    bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
+    rdg = re_dei_giochi(client, master)
+    assert rdg["unico"] and rdg["possessori"] == [] and rdg["rarita"] is None
+    assert {(c["oggetto"], c["oggetto_sottotipo"], c["modo"]) for c in rdg["concessioni"]} == {
+        ("Re dei Giochi", "passiva", "tratto"), ("All In", "attiva", "tratto")}
+    # nessun modificatore → 15
+    assert bf()["value"] == 15
+    # il titolo → la passiva «Re dei Giochi» (imposta divisore 50) → 30
+    c = dai(client, master, did, rdg["id"])["character"]
+    assert {a["nome"]: a["tipo"] for a in c["abilita"] if a["concessa_da"]} == {"Re dei Giochi": "passiva", "All In": "attiva"}
+    assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"
+    # più lo status «All In» (imposta divisore 1, attivo) → 1500, con la passiva scartata
+    all_in = status_id("All In")
+    ist = applica(client, master, did, all_in)
+    d = bf()
+    assert d["value"] == 1500
+    [scartata] = d["modificatori"]["scartati"]
+    assert (scartata["nome"], scartata["fonte"], scartata["valore"]) == ("Re dei Giochi", "passiva", 50)
+    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: All In"
+    # «All In» finisce → 30
+    togli(client, master, ist)
+    assert bf()["value"] == 30
+    # senza il titolo torna 15, e passiva e attiva non ci sono più
+    c = togli_titolo(client, master, did, rdg["id"])["character"]
+    assert bf()["value"] == 15 and not [a for a in c["abilita"] if a["nome"] in ("Re dei Giochi", "All In")]
+
+
+def test_all_in_expiring_warns_the_master(client, master):
+    did = pg_id(client, master, "Dante")
+    all_in = status_id("All In")
+    with SessionLocal() as db:
+        assert [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == all_in))] == ["avvisa_scadenza"]
+        assert db.get(Status, all_in).durata_suggerita_s == 10 * rules.TURNO_SECONDI
+    applica(client, master, did, all_in, perenne=False)  # la durata suggerita: 10 turni
+    with SessionLocal() as db:
+        esito = SI.passa_tempo(db, db.get(Character, did), 10 * rules.TURNO_SECONDI)
+        db.commit()
+        assert [x["nome"] for x in esito["scaduti"]] == ["All In"]
+        [tk] = db.scalars(select(Ticket).where(Ticket.kind == "avviso")).all()
+        assert (tk.autore_tipo, tk.char_id, tk.status) == ("sistema", did, "aperta") and "All In" in tk.title
+    # il Master lo vede fra le richieste; uno status senza il flag non avvisa
+    r = client.get("/api/tickets?kind=avviso", headers=master)
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        SI.applica(db, db.get(Character, did), status_id("Veleno"), durata_s=6)
+        SI.passa_tempo(db, db.get(Character, did), 6)
+        db.commit()
+        assert db.scalar(select(func.count()).select_from(Ticket).where(Ticket.kind == "avviso")) == 1
+
+
+def test_all_in_expiring_in_a_fight_warns_the_master(client, master):
+    all_in = status_id("All In")
+    applica(client, master, 1, all_in, perenne=False, durata_s=rules.TURNO_SECONDI)  # un turno
+    sc = start(client, master, pg_ids=(1,))
+    assert sc["state"]["ordine"][sc["state"]["turno"]] == "p1"
+    r = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master)
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        [tk] = db.scalars(select(Ticket).where(Ticket.kind == "avviso")).all()
+        assert "All In" in tk.title and "Kelvin" in tk.title
+
+
+# ---------------------------------------------------------------- la Forgia, i tiri, i titoli scritti prima
+
+def test_the_forge_title_wizard_creates_a_catalog_title(client, master):
+    did = pg_id(client, master, "Dante")
+    draft = {"name": "Ammazzalupi", "rarity": "Non Comune", "how": "Cento lupi", "bonus": [{"code": "STR", "val": 6}],
+             "effType": "nessuno", "trigger": "Il centesimo lupo", "charId": did}
+    prima = scheda(client, master, did)["totals"]["STR"]
+    r = client.post("/api/forge/entries", json={"kind": "titles", "draft": draft}, headers=master)
+    assert r.status_code == 201, r.text
+    t = next(x for x in cat(client, master)["titoli"] if x["nome"] == "Ammazzalupi")
+    assert (t["rarita"], [(m["statistica"], m["tipo"], m["valore"]) for m in t["modificatori"]]) == ("non_comune", [("STR", "somma", 6)])
+    assert r.json()["entry"]["titolo_id"] == t["id"] and t["possessori"] == [{"id": did, "nome": "Dante"}]
+    assert scheda(client, master, did)["totals"]["STR"] == prima + 6
+    # lo stesso nome di un titolo del catalogo ferma il wizard
+    pv = client.post("/api/forge/preview", json={"kind": "titles", "draft": {**draft, "charId": None}}, headers=master).json()
+    assert "esiste già" in pv["steps"][0] or "catalogo dei titoli" in pv["steps"][0]
+
+
+def test_a_roll_carries_a_held_title_by_id(client, master, p1):
+    tid = titolo(client, master, "Fortunello")["id"]
+    url = "/api/table/characters/1/rolls"
+    r = client.post(url, json={"call": "sopra", "mods": [{"kind": "Titolo", "titolo_id": tid, "mod": 5}]}, headers=p1)
+    assert r.status_code == 422  # Kelvin non lo possiede
+    dai(client, master, 1, tid)
+    r = client.post(url, json={"call": "sopra", "mods": [{"kind": "Titolo", "titolo_id": tid, "mod": 5, "text": "fortuna"}]}, headers=p1)
+    assert r.status_code == 201, r.text
+    [m] = [x for x in r.json()["mods"] if x["kind"] == "Titolo"]
+    assert (m["titolo_id"], m["name"], m["mod"]) == (tid, "Fortunello", 5) and r.json()["total"] == r.json()["natural"] + 5
+    client.patch(f"{T}/{tid}", json={"nome": "Fortunato"}, headers=master)  # il nome si legge adesso dal catalogo
+    tiri = client.get("/api/table/rolls?char_id=1", headers=p1).json()
+    assert [x["name"] for x in tiri[0]["mods"] if x["kind"] == "Titolo"] == ["Fortunato"]
+
+
+def test_old_sheet_titles_stay_readable_and_are_not_converted(client, master):
+    c = scheda(client, master, 1)
+    assert c["titles"] and all("name" in t for t in c["titles"])
+    r = client.patch("/api/characters/1", json={"titles": c["titles"]}, headers=master)
+    assert r.status_code == 422 and "catalogo" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------- la revisione 0018
+
+def revisione():
+    return ScriptDirectory.from_config(_config()).get_revision("0018").module
+
+
+def test_revision_constants_equal_the_app_seed():
+    rev, s = revisione(), titoli.SEED
+    assert rev.TURNO_SECONDI == rules.TURNO_SECONDI and rev.TURNI_ALL_IN == titoli.SEED_TURNI_ALL_IN
+    st = rev.SEED_STATUS
+    assert {k: st[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "flags", "descrizione")} == \
+        {k: s["status"][k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "flags", "descrizione")}
+    assert s["status"]["modificatori"] == [{"bersaglio_tipo": "derivata", "derivata": rev.DERIVATA, "parametro": rev.PARAMETRO,
+                                            "tipo": "imposta", "valore": st["divisore"]}]
+    assert s["passiva"]["modificatori"][0]["valore"] == rev.SEED_PASSIVA["divisore"]
+    assert (rev.SEED_PASSIVA["nome"], rev.SEED_PASSIVA["descrizione"]) == (s["passiva"]["nome"], s["passiva"]["descrizione"])
+    assert (rev.SEED_ATTIVA["nome"], rev.SEED_ATTIVA["descrizione"]) == (s["attiva"]["nome"], s["attiva"]["descrizione"])
+    assert {k: rev.SEED_TITOLO[k] for k in ("nome", "unico", "descrizione")} == {k: s["titolo"][k] for k in ("nome", "unico", "descrizione")}
+    assert rev.RARITA == rules.RARITA_CHIAVI and set(rev.NOMI_DI_PRIMA) == set(rules.RARITA_CHIAVI)
+
+
+def test_revision_mech_equals_what_the_ability_catalog_saves(client, master):
+    """La meccanica che la 0018 scrive per l'attiva «All In» è quella che il catalogo delle abilità salva."""
+    from app import abilita as AB
+    with SessionLocal() as db:
+        sid = status_id("All In")
+        salvata = AB.mech_da_nomi(db, titoli.seed_mech_attiva("All In"), "attiva")
+        assert salvata == revisione().mech_attiva(sid)
+
+
+def _seme(db) -> dict:
+    """Ciò che è «Re dei Giochi» nel DB, confrontabile fra due copie (gli id diventano nomi)."""
+    t = db.scalar(select(Titolo).join(Voce, Voce.id == Titolo.voce_id).where(Voce.nome == "Re dei Giochi"))
+    conc = list(db.scalars(select(Concessione).where(Concessione.fonte_id == t.voce_id).order_by(Concessione.id)))
+    out = {"titolo": (t.voce.nome, t.voce.descrizione, t.voce.stato, t.unico, t.rarita), "concessioni": []}
+    for c in conc:
+        a = db.get(Abilita, c.oggetto_id)
+        mods = [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.fonte, m.valore)
+                for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == a.voce_id))]
+        mech = a.mech
+        if mech:
+            sid = int(mech["effetti"][0]["azione"]["status"].split(":")[1])
+            s = db.get(Status, sid)
+            mech = {**mech, "effetti": [{**mech["effetti"][0], "azione": {**mech["effetti"][0]["azione"], "status": s.voce.nome}}]}
+            out["status"] = (s.voce.nome, s.voce.descrizione, s.polarita, s.durata_suggerita_s, s.stack_max, s.dispellabile,
+                             [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == sid))],
+                             [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.fonte, m.valore)
+                              for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == sid))])
+        out["concessioni"].append((c.modo, c.parametri or None, a.voce.nome, a.sottotipo, a.voce.descrizione, a.voce.stato,
+                                   a.mech_versione, mech, mods))
+    return out
+
+
+def test_revision_0018_back_and_forth_and_the_creation_path(client, master):
+    with SessionLocal() as db:
+        dal_seed = _seme(db)
+    tid = re_dei_giochi(client, master)["id"]
+    dai(client, master, 1, tid)
+    engine.dispose()
+    with engine.connect() as conn:
+        command.downgrade(_config(conn), "0017")
+    engine.dispose()
+    nomi = set(inspect(engine).get_table_names())
+    assert not {"titolo", "concessione", "pg_titolo", "roll_titolo"} & nomi
+    assert "concessione_id" not in {c["name"] for c in inspect(engine).get_columns("pg_abilita")}
+    with engine.begin() as conn:
+        vf, v = Table("voce_flag", MetaData(), autoload_with=conn), Table("voce", MetaData(), autoload_with=conn)
+        assert conn.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "avvisa_scadenza")) == 0
+        # le voci restano: rinominate, la revisione deve crearne di nuove uguali al seed (il percorso di creazione)
+        for nome in ("All In", "Re dei Giochi"):
+            conn.execute(update(v).where(v.c.nome == nome).values(nome=f"{nome} (vecchio)", nome_norm=f"{catalogo.norm(nome)} (vecchio)"))
+    engine.dispose()
+    esito = prepara(config.DATABASE_URL, copia=False)
+    assert (esito["da"], esito["a"]) == ("0017", ultima_revisione()) and verifica(engine) == []
+    with SessionLocal() as db:
+        assert _seme(db) == dal_seed
+        assert db.scalar(select(func.count()).select_from(PgTitolo)) == 0  # i titoli dati si perdono (D59)
+        prima = [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Concessione, Modificatore, Titolo)]
+    engine.dispose()
+    with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge nulla
+        nuovo = revisione().re_dei_giochi(conn)
+    with SessionLocal() as db:
+        assert [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Concessione, Modificatore, Titolo)] == prima
+        assert db.get(Titolo, nuovo).voce.nome == "Re dei Giochi"
+    # il programma funziona: il titolo nuovo si dà
+    assert dai(client, master, 1, nuovo)["character"]["titoli"][-1]["nome"] == "Re dei Giochi"
+
+
+def test_revision_0018_on_an_empty_db(tmp_path):
+    from sqlalchemy import create_engine
+    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
+    assert prepara(url)["a"] == ultima_revisione()
+    eng = create_engine(url)
+    with eng.connect() as c:
+        assert {"titolo", "concessione", "pg_titolo", "roll_titolo"} <= set(inspect(c).get_table_names())
+        assert {x["name"] for x in inspect(c).get_check_constraints("pg_titolo")} == {"ck_pg_titolo_unico_blocco"}
+        assert "ck_creatura_rarita" in {x["name"] for x in inspect(c).get_check_constraints("creatura")}
+        t, v = Table("titolo", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
+        # il catalogo degli status nasce già con le revisioni (0008): «Re dei Giochi» c'è anche qui
+        assert c.execute(select(v.c.nome, t.c.unico).join(t, t.c.voce_id == v.c.id)).all() == [("Re dei Giochi", True)]
+    assert verifica(eng) == []
+    eng.dispose()
+
+
+def test_revision_0018_has_no_app_imports_and_no_textual_sql():
+    from pathlib import Path
+    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0018_titoli_concessioni.py").read_text(encoding="utf-8")
+    assert "from app" not in testo and "import app" not in testo
+    assert "text(" not in testo and "exec_driver_sql" not in testo
+
+
+def test_creature_rarity_names_become_keys_and_back(client, master):
+    with SessionLocal() as db:
+        v = catalogo.crea(db, "creatura", "Grifone", stato="definita")
+        db.add(Creatura(voce_id=v.id, rarita="non_comune"))
+        db.commit()
+        gid = v.id
+    engine.dispose()
+    with engine.connect() as conn:
+        command.downgrade(_config(conn), "0017")
+    with engine.begin() as conn:
+        cr = Table("creatura", MetaData(), autoload_with=conn)
+        assert conn.scalar(select(cr.c.rarita).where(cr.c.voce_id == gid)) == "Non Comune"  # il nome di prima
+    engine.dispose()
+    prepara(config.DATABASE_URL, copia=False)
+    with SessionLocal() as db:
+        assert db.get(Creatura, gid).rarita == "non_comune"

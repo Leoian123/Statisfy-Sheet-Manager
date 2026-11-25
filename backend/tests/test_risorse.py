@@ -17,7 +17,7 @@ from app.mech_templates import TEMPLATES
 from app.models import (Character, Contesto, Formula, FormulaTermine, Npc, PgRisorsa, PgStatistica, Risorsa,
                         RisorsaRigenerazione, VoceFlag)
 from app.serialize import npc_input, rules_input
-from conftest import CONTESTI_FINTI, con_risorse, definizioni_seed, login, pre_alembic, senza_id_risorse, status_seed
+from conftest import CONTESTI_FINTI, con_risorse, definizioni_seed, login, pre_alembic, senza_id_risorse, status_seed, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, verifica
 
 TABELLE = ("contesto", "formula", "formula_termine", "risorsa", "risorsa_rigenerazione", "pg_risorsa")
@@ -57,6 +57,7 @@ def conta(c, tabelle=TABELLE + ("voce", "voce_alias", "voce_flag")):
 # ---------------------------------------------------------------- revisione 0006
 
 def test_revision_moves_json_resources_of_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = tutti(client, master)
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
@@ -111,6 +112,7 @@ def test_revision_moves_json_resources_of_a_pre_alembic_db(client, master):
 
 
 def test_revision_on_a_0005_db_missing_values_and_idempotent(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     kelvin, corax = cid(client, master, "Kelvin"), cid(client, master, "Corax")
     client.patch(f"/api/characters/{kelvin}", json={"resources": {"hp": 7, "mp": 8.5, "sp": 9}}, headers=master)
     engine.dispose()
@@ -153,6 +155,7 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
 
 def test_seed_of_dev_db_equals_the_revision(client, master):
     """Il DB dei test è ricreato da `risorse.assicura_seed`: deve dare le stesse definizioni della revisione."""
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     with SessionLocal() as db:
         app_defs = risorse.definizioni(db)
     senza_id = lambda defs: [{**{k: v for k, v in d.items() if k not in ("id", "segue", "max", "regen")},

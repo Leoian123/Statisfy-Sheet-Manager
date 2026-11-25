@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
 import { MechField } from "../components/mech/MechField";
+import { ModificatoriEditor } from "../components/ModificatoriEditor";
+import { bozzaDa, erroreBozze, righeDa, type Limiti } from "../lib/modificatori";
 import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
@@ -106,13 +108,17 @@ export function Abilita() {
   );
 }
 
+/* Una passiva è sempre attiva: un valore fisso per riga; sulla potenza sceglie un miracolo o tutti */
+const LIMITI_PASSIVA: Limiti = { valoreIstanza: false, potenza: "tutti" };
+
 function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   cat: Catalogo; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
 }) {
   const toast = useToast();
   const [m, setM] = useState<Modulo>(() => (abilita ? moduloDi(abilita) : moduloVuoto()));
   const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
-  const guasto = problema(m);
+  const [mods, setMods] = useState(() => (abilita?.modificatori ?? []).map(bozzaDa));
+  const guasto = problema(m) || (m.tipo === "passiva" ? erroreBozze(mods, LIMITI_PASSIVA) : "");
   const madri = possibiliMadri(cat, abilita?.id ?? null);
   const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
   const potenza = anteprimaPotenza(numero(m.potenza_a), numero(m.potenza_b));
@@ -120,7 +126,10 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
-    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, corpo(m)) : abilitaApi.crea({ ...corpo(m), tipo: m.tipo, nome: m.nome.trim() })));
+    // una passiva cambia i numeri di chi la conosce con le sue righe di modificatore (passo 9: la passiva di un titolo)
+    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods, LIMITI_PASSIVA) } : {};
+    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m), ...extra })
+      : abilitaApi.crea({ ...corpo(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
     if (!r) return;
     toast("ABILITÀ", [abilita ? `«${m.nome.trim()}» aggiornata: vale subito per chi la conosce.` : `«${m.nome.trim()}» è nel catalogo.`], { gold: !abilita });
     if (!abilita && r.id != null) creata(r.id);
@@ -239,6 +248,13 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
                      kindHint={m.tipo === "attiva" ? "skill" : m.tipo}
                      onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} />
         </div>
+
+        {m.tipo === "passiva" && (
+          <fieldset className="ab-largo ab-gruppo" title="Ciò che la passiva cambia ai numeri di chi la conosce: statistiche, valori derivati (anche un parametro della formula, come il divisore del Bonus Fortuna), massimi, potenza dei miracoli. Sempre attiva: uno status che imposta lo stesso valore prevale">
+            <legend className="label">Cosa cambia ai numeri</legend>
+            <ModificatoriEditor id="ab-mod" righe={mods} onChange={setMods} limiti={LIMITI_PASSIVA} disabled={busy} />
+          </fieldset>
+        )}
 
         {abilita && abilita.tipi_danno.length > 0 && (
           <p className="hint ab-largo">Tipi di danno che le vengono {abilita.tipo === "miracolo" ? "dal dominio del dio" : "dalle sfere"}: {abilita.tipi_danno.join(", ")}.</p>

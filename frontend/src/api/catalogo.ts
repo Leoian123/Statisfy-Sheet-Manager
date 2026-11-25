@@ -132,12 +132,15 @@ export interface StatusCorpo {
 
 // ---------------------------------------------------------------- bestiario
 export interface CreaturaDef extends Voce {
-  descrizione: string; livello_base: number | null; rarita: string | null; stato: string;
+  /** `rarita` = la chiave della scala chiusa (passo 9); `rarita_nome` = come si mostra */
+  descrizione: string; livello_base: number | null; rarita: string | null; rarita_nome: string; stato: string;
   /** nata da un nome scritto in un incontro, non ancora curata */
   abbozzo: boolean;
   esemplari: number;
 }
-export interface SezBestiario { id?: number; creature: CreaturaDef[]; rarita: string[] }
+/** Un livello della scala chiusa delle rarità (passo 9, D18): chiave stabile, nome mostrato, posizione. */
+export interface RaritaDef { chiave: string; nome: string; grado: number }
+export interface SezBestiario { id?: number; creature: CreaturaDef[]; rarita: RaritaDef[] }
 export interface CreaturaCorpo { nome?: string; descrizione?: string | null; livello_base?: number | null; rarita?: string | null; alias?: string[] }
 
 const C = "/catalogo";

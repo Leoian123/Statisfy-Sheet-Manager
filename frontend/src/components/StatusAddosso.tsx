@@ -39,6 +39,7 @@ function tip(s: Riga): string {
   return [
     `${s.nome}${s.stack > 1 ? ` ×${n(s.stack)}` : ""}${s.descrizione ? ` — ${s.descrizione}` : ""}`,
     s.visibile === false ? "Nascosto al giocatore: agisce, ma lui non lo vede" : "",
+    s.tratto ? `Lo ha finché possiede «${s.tratto.fonte}»: lo perde con il titolo` :
     s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
     s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
     origineStatus(s),
@@ -127,7 +128,9 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     const sec = secondi(nuova);
     const st = Math.floor(Number(stack));
     if (sec === undefined || !(st >= 1)) return;
-    const out = await fai(() => statusApi.modifica(s.id, { ...(sec == null ? { perenne: true } : { durata_s: sec }), stack: st }));
+    if (s.id == null) return;
+    const id = s.id;
+    const out = await fai(() => statusApi.modifica(id, { ...(sec == null ? { perenne: true } : { durata_s: sec }), stack: st }));
     if (out) setEdit(null);
   }
 
@@ -142,24 +145,25 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
       </div>
       {list.length ? (
         <ul className="lu-list pg-list pg-st-list scroll-y">{list.map((s) => (
-          <li key={s.id} title={tip(s)}>
+          <li key={s.id ?? `t${s.tratto?.concessione_id ?? s.status_id}`} title={tip(s)}>
             <span className={`chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.nome}{s.stack > 1 ? ` ×${n(s.stack)}` : ""}</span>
             {s.visibile === false && <span className="chip muted" title="Il giocatore non lo vede. Lo status agisce comunque.">nascosto</span>}
+            {s.tratto && <span className="chip gold" title={`Lo ha finché possiede «${s.tratto.fonte}»: non si modifica e non si toglie da qui, si perde con il titolo`}>da {s.tratto.fonte}</span>}
             <span className="small pg-list-txt">{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
             <span className="lu-turns">{s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}</span>
-            {master && (
+            {master && s.id != null && (() => { const id = s.id; return (
               <>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica ${s.nome}`} aria-expanded={edit === s.id}
                   title="Cambia durata e stack" onClick={() => modifica(s)}>✎</button>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-pressed={s.visibile === false}
                   aria-label={s.visibile === false ? `Mostra ${s.nome} al giocatore` : `Nascondi ${s.nome} al giocatore`}
                   title={s.visibile === false ? "Nascosto al giocatore: clic per mostrarlo" : "Visibile al giocatore: clic per nasconderlo"}
-                  onClick={() => fai(() => statusApi.modifica(s.id, { visibile: s.visibile === false }))}>{s.visibile === false ? "◌" : "◉"}</button>
+                  onClick={() => fai(() => statusApi.modifica(id, { visibile: s.visibile === false }))}>{s.visibile === false ? "◌" : "◉"}</button>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${s.nome}`}
-                  onClick={() => fai(() => statusApi.rimuovi(s.id))}>✕</button>
+                  onClick={() => fai(() => statusApi.rimuovi(id))}>✕</button>
               </>
-            )}
-            {master && edit === s.id && (
+            ); })()}
+            {master && s.id != null && edit === s.id && (
               <div className="lu-form pg-st-form anim-in">
                 <DurataFields id={`pg-st-e${s.id}`} d={nuova} set={setNuova} />
                 <div className="field pg-st-num"><label className="label" htmlFor={`pg-st-e${s.id}-s`}>Stack</label>

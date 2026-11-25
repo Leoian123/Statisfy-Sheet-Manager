@@ -22,7 +22,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, ForgeEntry, Npc, Particolarita, PgAbilita, User
-from conftest import pre_alembic, senza_id_risorse
+from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import save
 from test_passo7a import SPELL, cat, crea, dio, modifica, sfera, sid, tabelle, una
@@ -113,7 +113,9 @@ def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1
     assert r["portatore"] == {"pg_id": 1, "nome": "Kelvin"} and r["avvisi"] == []
     # sulla tabella non c'è posto per un nome o una meccanica
     colonne = {c.name for c in PgAbilita.__table__.columns}
-    assert colonne == {"id", "pg_id", "npc_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at"}
+    # `concessione_id` (passo 9): l'istanza esiste perché un titolo la concede come tratto
+    assert colonne == {"id", "pg_id", "npc_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
+                       "concessione_id"}
     # la scheda la porta al Master e al proprietario; un altro PG che la riceve indica la stessa definizione
     assert scheda(client, master)["abilita"] == r["abilita"] == scheda(client, p1)["abilita"]
     altro = nodo(dai(client, master, dardo, pid=2, grado=4, pct=37.5))
@@ -491,6 +493,7 @@ def test_today_sheet_abilities_stay_where_they_are(client, master, p1):
 # ---------------------------------------------------------------- la revisione 0014
 
 def test_revision_on_a_pre_alembic_db(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     prima = [scheda(client, master, i) for i in (1, 2, 3)]
     engine.dispose()
     pre_alembic(config.DATABASE_URL)
@@ -506,6 +509,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
 
 
 def test_revision_on_a_0013_db_and_back(client, master):
+    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     spada = nuova(client, master, "skill", "Spada")
     iid = dai(client, master, spada, grado=10)["id"]
     particolare(client, master, iid, "specializzazioni", BONUS)
