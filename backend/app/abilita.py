@@ -49,6 +49,11 @@ NOMI_TIPI = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Ski
              "attiva": "Attiva (di un titolo)"}
 MECH_VERSIONE = 1  # la versione dello schema `Mech` con cui si salva oggi (app/mech.py, campo `v`)
 X_PREDEFINITO = 10  # il grado X di una voce che non ne indica uno (D11)
+# D83: i flag di comportamento che un'abilità può portare, e il solo tipo che li porta. Un flag dice che cosa è chi
+# **possiede** l'abilità: per questo sta su una passiva, che vale sempre. Chi lo chiede: app/pg_abilita.py, `ha_flag`.
+FLAG = catalogo.FLAG_PER_TIPO["abilita"]
+FLAG_INCANTATORE = "incantatore"
+TIPO_CON_FLAG = "passiva"
 # Il tipo scritto dentro la meccanica (app/mech.KINDS) che ogni tipo di abilità ammette; il primo è il predefinito.
 _MECH_TIPI = {"incantesimo": ("incantesimo", "passiva"), "miracolo": ("miracolo", "passiva"),
               "skill": ("skill", "attacco", "passiva"), "passiva": ("passiva",), "attiva": ("skill", "attacco")}
@@ -541,11 +546,12 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
      dal dominio del dio di un miracolo; D3, D41],
      sfera_id, sfera (codice) per la conoscenza di una sfera; sfera_radice_id = la sfera ereditata dalla radice (D3),
      deriva_da_id, deriva_da (nome), rami (quante skill ne derivano), categoria_id, categoria (nome),
-     livello_lancio (incantesimi; None = non stimato), efficacia (None = vale il grado usato)}."""
+     livello_lancio (incantesimi; None = non stimato), efficacia (None = vale il grado usato),
+     flags (i flag di comportamento di una passiva, D83: chi la possiede è ciò che il flag dice)}."""
     tab = tabella(db, tab)
     tutte = _tutte(db)
     per_id = {a.voce_id: a for a in tutte}
-    alias = catalogo.alias_di(db, per_id)
+    alias, flags = catalogo.alias_di(db, per_id), catalogo.flag_di(db, per_id)
     codici = {s["id"]: s["key"] for s in sfere.definizioni(db)}
     divinita = {g["id"]: g for g in dei.definizioni(db)}
     nomi_cat = {c.voce_id: c.voce.nome for c in db.scalars(select(CategoriaSkill))}
@@ -566,7 +572,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
         out.append({
             "id": a.voce_id, "nome": a.voce.nome, "tipo": a.sottotipo, "descrizione": a.voce.descrizione or "",
             "stato": a.voce.stato, "archiviata": a.voce.stato == "archiviata", "x_ciclo": a.voce.x_ciclo,
-            "alias": alias.get(a.voce_id, []),
+            "alias": alias.get(a.voce_id, []), "flags": [f for f in flags.get(a.voce_id, ()) if f in FLAG],
             "dio_id": a.dio_id, "dio": dio["name"] if dio else None,
             "dominio_id": dio.get("domain_id") if dio else None,
             "potenza_a": a.potenza_a, "potenza_b": a.potenza_b, "potenza_c": a.potenza_c,
@@ -763,18 +769,30 @@ def _lista_sfere(v) -> list[int]:
     return list(v)
 
 
+def _flags(tipo: str, flags) -> list[str]:
+    """I flag arrivati da un editor, controllati: fra quelli delle abilità, e solo su una passiva (D83)."""
+    try:
+        voluti = catalogo.flag_scelti(flags or (), FLAG)
+    except catalogo.VoceNonValida as e:
+        raise AbilitaNonValida(str(e)) from None
+    if voluti and tipo != TIPO_CON_FLAG:
+        raise AbilitaNonValida("Solo un'abilità passiva porta un flag di comportamento: dice che cosa è chi la possiede.")
+    return voluti
+
+
 def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, mech: Any = None,
          dio_id: int | None = None, potenza_a: float | None = None, potenza_b: float | None = None,
          potenza_c: float | None = None, sfere: list[int] | None = None, sfera_id: int | None = None, deriva_da_id: int | None = None,
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
-         livello_lancio: int | None = None, efficacia: int | None = None,
+         livello_lancio: int | None = None, efficacia: int | None = None, flags: Iterable[str] | None = None,
          creata_da: int | None = None) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
-    incantesimo. Tutto il resto si indica per id."""
+    incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83)."""
     if tipo not in TIPI:
         raise AbilitaNonValida(f"Tipo di abilità sconosciuto: {tipo}. Valgono: {', '.join(TIPI)}.")
     sfere_ids = _lista_sfere(sfere)
+    voluti = _flags(tipo, flags)
     salvata = mech_da_nomi(db, mech, tipo)
     try:
         voce = catalogo.crea(db, "abilita", nome, sottotipo=tipo, descrizione=str(descrizione or "").strip() or None,
@@ -795,13 +813,15 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     _imposta_sfere(a, sfere_ids)
     db.flush()
     _imposta_alias(db, voce, alias)
+    if voluti:
+        catalogo.imposta_flags(db, voce, voluti, FLAG)
     return a
 
 
 def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, mech=_MANCA, dio_id=_MANCA,
              potenza_a=_MANCA, potenza_b=_MANCA, potenza_c=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
              categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA, livello_lancio=_MANCA,
-             efficacia=_MANCA) -> Abilita:
+             efficacia=_MANCA, flags=_MANCA) -> Abilita:
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1). Cambiano solo i campi indicati; il
     tipo non cambia mai. L'id resta: nessun riferimento si rompe."""
     a = _esiste(db, abilita_id)
@@ -852,6 +872,8 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
     db.flush()
     if alias is not _MANCA:
         _imposta_alias(db, a.voce, alias or ())
+    if flags is not _MANCA:
+        catalogo.imposta_flags(db, a.voce, _flags(a.sottotipo, flags), FLAG)
     return a
 
 
@@ -932,6 +954,29 @@ def assicura_miracoli(db: Session, seed: Iterable[Mapping] | None = None) -> lis
                          dio_id=g.voce_id, potenza_a=s.get("potenza_a"), potenza_b=s.get("potenza_b"),
                          potenza_c=s.get("potenza_c")))
     return nati
+
+
+# «Incantatore» (D83): la passiva di partenza che porta il flag `incantatore`. La concede «Mago» (app/classi.py); il
+# Master può concederla da qualunque altra fonte, o crearne altre con lo stesso flag. Il programma chiede il flag, mai
+# questo nome. Gli stessi valori li scrive la revisione 0026 nei DB esistenti (contratto provato da un test).
+SEED_INCANTATORE = {"nome": "Incantatore", "descrizione": "Chi la possiede è un incantatore.",
+                    "flags": [FLAG_INCANTATORE]}
+
+
+def con_flag(db: Session, flag: str) -> list[Abilita]:
+    """Le abilità del catalogo che portano quel flag, dalla più vecchia."""
+    ids = catalogo.con_flag(db, "abilita", flag)
+    return [a for a in (db.get(Abilita, i) for i in ids) if a is not None]
+
+
+def assicura_incantatore(db: Session) -> Abilita:
+    """La passiva di partenza con il flag `incantatore`: una che il catalogo ha già (con quel flag), altrimenti nasce
+    «Incantatore». DB di sviluppo o di test; la revisione 0026 fa lo stesso sui DB esistenti."""
+    gia = con_flag(db, FLAG_INCANTATORE)
+    if gia:
+        return gia[0]
+    s = SEED_INCANTATORE
+    return crea(db, TIPO_CON_FLAG, s["nome"], descrizione=s["descrizione"], flags=s["flags"])
 
 
 def assicura_seed(db: Session) -> None:

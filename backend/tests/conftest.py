@@ -216,6 +216,8 @@ STATUS_PASSO9 = ("All In",)
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
+# D83: la passiva che porta il flag `incantatore`, concessa da «Mago» (tests/test_d83.py)
+PASSIVE_D83 = ("Incantatore",)
 
 
 def senza_passo9_status(tab: dict) -> dict:

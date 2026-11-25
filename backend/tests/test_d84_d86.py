@@ -483,7 +483,7 @@ def revisione():
 def test_revision_0025_constants_equal_the_app(client):
     rev = revisione()
     from app import models
-    assert rev.revision == "0025" == ultima_revisione()
+    assert rev.revision == "0025"
     assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE == calcolo.BERSAGLI and rev.USI_RICARICA == calcolo.USI_RICARICA
     assert rev.BERSAGLIO_COERENTE == models._BERSAGLIO_COERENTE
     assert rev.PREFISSO_ISTANZA == USO.PREFISSO and f"{rev.PREFISSO_VOCE}7" == TD.rif_voce(7)

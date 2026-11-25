@@ -1286,8 +1286,10 @@ class RollTalento(Base):
 class Classe(Base):
     """Una classe del catalogo (D6, D18): voce (nome, descrizione, altri nomi) più `parent_id` (la classe di cui è la
     specializzazione: albero, come skill e status) e `rarita` (chiave del vocabolario chiuso; vuota = non ancora
-    definita). Ciò che fa sono i suoi **tratti**: flag (`voce_flag`), righe di `modificatore` e di `concessione`; una
-    specializzazione eredita quelli della madre. `equip_iniziale` = gli oggetti con cui parte chi la sceglie alla
+    definita). Ciò che dà a chi la possiede sono le sue righe di `concessione`, e nient'altro: una classe non porta
+    né flag di comportamento né modificatori (D82, D83). `scelta_creazione` = si può scegliere creando un
+    personaggio: è una proprietà della definizione, come la rarità (dice come la classe si propone nel catalogo, non
+    che cosa succede a chi la possiede). `equip_iniziale` = gli oggetti con cui parte chi la sceglie alla
     creazione: JSON finché gli oggetti non sono entità (SCHEMA §5). Solo app/classi.py la legge e la scrive."""
     __tablename__ = "classe"
     __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
@@ -1295,6 +1297,7 @@ class Classe(Base):
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    scelta_creazione: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     equip_iniziale: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 

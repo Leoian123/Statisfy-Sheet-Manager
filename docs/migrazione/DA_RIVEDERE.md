@@ -931,3 +931,19 @@ Riassunto in [D84_D86.md](D84_D86.md).
 14. **Tornando indietro** si perdono gli usi contati, i modificatori sugli usi e le ricariche di abilità non più possedute (scelta 1523).
 15. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
 16. **File condivisi con le altre parti**: `app/models.py`, `app/engine.py`, `app/uso.py`, `app/modificatori.py`, `app/calcolo.py`, `app/serialize.py`, `app/tempo.py`, `app/routers/ability_use.py`, `app/routers/scontri.py`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`, `tests/test_d61_d73.py`. `app/pg_abilita.py` e `app/concessioni.py` non sono stati toccati.
+
+## Dopo D83–D90 — D83: le classi non hanno flag
+
+Riassunto in [D83.md](D83.md).
+
+1. **Le schermate cambiate non sono state aperte in un browser** (Catalogo → Classi, Mondo → Abilità, wizard dell'incantesimo). Passano il controllo dei tipi e i test.
+2. **«Mago» concede «Incantatore» non vincolata** (scelta 1602). Chi è stato Mago resta incantatore anche da Guerriero, com'era. Se deve valere solo finché si è Mago, segna la concessione come vincolata dall'editor della classe.
+3. **Chi prende solo una specializzazione di «Mago» non è più incantatore** (scelta 1602). Prima il flag si ereditava dalla madre. Due modi per riaverlo: segnare la concessione di «Mago» come vincolata (le specializzazioni la ereditano, ma si perde cambiando albero), oppure far concedere la passiva anche alla specializzazione. Chi **aveva già** una specializzazione al momento della migrazione ha ricevuto la passiva.
+4. **Il nome e la descrizione della passiva sono proposti**: «Incantatore», «Chi la possiede è un incantatore.». Li cambi da Mondo → Abilità; il programma guarda il flag, non il nome.
+5. **Se nel catalogo c'era già una passiva di nome «Incantatore»**, la revisione mette il flag su quella invece di crearne un'altra, e lo scrive nel registro. Sui dati reali non c'era.
+6. **Il flag sta solo sulle passive** (scelta 1600). Su un incantesimo o una skill è rifiutato.
+7. **Una passiva con il flag data a un PNG** lo rende incantatore per `ha_flag`, ma oggi nessuna schermata lo chiede per un PNG: il wizard dell'incantesimo guarda solo i PG.
+8. **«Incantatore» oggi cambia una sola riga** del wizard dell'incantesimo. Nessuna regola ne dipende.
+9. **Tornando alla revisione 0023** chi era incantatore per un titolo, una razza o un'abilità data a mano non lo è più; la passiva resta nel catalogo e sulle schede.
+10. **La revisione 0026 segue per ora la 0023** (scelta 1613): va rimessa in catena dopo le 0024 e 0025.
+11. **La modalità dimostrativa del frontend** non conosce i campi nuovi.

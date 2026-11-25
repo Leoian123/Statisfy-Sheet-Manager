@@ -8,6 +8,7 @@ import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type T
 import { MechField } from "../components/mech/MechField";
 import { ModificatoriEditor } from "../components/ModificatoriEditor";
 import { bozzaDa, erroreBozze, righeDa, type Limiti } from "../lib/modificatori";
+import { Scelte } from "../components/catalogo/Comuni";
 import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
@@ -44,6 +45,7 @@ export function Abilita() {
   if (!cat) return <Win title="Catalogo delle abilità"><Loading text="Caricamento…" /></Win>;
 
   const n = conteggi(cat.abilita);
+  const nomiFlag = Object.fromEntries((cat.flag ?? []).map((f) => [f.v, f.nome]));
   const aperta = typeof scelta === "number" ? cat.abilita.find((a) => a.id === scelta) ?? null : null;
   const set = (p: Partial<Filtro>) => setFiltro((f) => ({ ...f, ...p }));
 
@@ -76,7 +78,7 @@ export function Abilita() {
               {visibili.map((a) => (
                 <li key={a.id}>
                   <button type="button" className={`ab-riga${a.id === scelta ? " attiva" : ""}${a.archiviata ? " archiviata" : ""}`}
-                          title={dettaglio(a, cat.x_predefinito)} aria-pressed={a.id === scelta}
+                          title={dettaglio(a, cat.x_predefinito, nomiFlag)} aria-pressed={a.id === scelta}
                           onClick={() => { setError(null); setScelta(a.id); }}>
                     <span className="ab-nome">{a.nome}</span>
                     <span className="ab-sotto small muted">{sotto(a)}</span>
@@ -118,6 +120,7 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   const [m, setM] = useState<Modulo>(() => (abilita ? moduloDi(abilita) : moduloVuoto()));
   const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
   const [mods, setMods] = useState(() => (abilita?.modificatori ?? []).map(bozzaDa));
+  const [flags, setFlags] = useState<string[]>(() => abilita?.flags ?? []);
   const guasto = problema(m) || (m.tipo === "passiva" ? erroreBozze(mods, LIMITI_PASSIVA) : "");
   const madri = possibiliMadri(cat, abilita?.id ?? null);
   const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
@@ -127,7 +130,8 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
     e.preventDefault();
     if (guasto) return;
     // una passiva cambia i numeri di chi la conosce con le sue righe di modificatore (passo 9: la passiva di un titolo)
-    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods, LIMITI_PASSIVA) } : {};
+    // … e dice che cosa è chi la possiede con i suoi flag (D83: «Incantatore»)
+    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods, LIMITI_PASSIVA), flags } : {};
     const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m), ...extra })
       : abilitaApi.crea({ ...corpo(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
     if (!r) return;
@@ -261,6 +265,11 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
             <legend className="label">Cosa cambia ai numeri</legend>
             <ModificatoriEditor id="ab-mod" righe={mods} onChange={setMods} limiti={LIMITI_PASSIVA} disabled={busy} />
           </fieldset>
+        )}
+
+        {m.tipo === "passiva" && (cat.flag ?? []).length > 0 && (
+          <Scelte legenda="Che cosa è chi la possiede" title="Un comportamento del programma che vale per chi possiede questa passiva, da qualunque fonte la abbia: una classe, un titolo, una razza, o data a mano"
+                  opzioni={(cat.flag ?? []).map((f) => ({ key: f.v, label: f.nome }))} scelte={flags} onChange={setFlags} disabled={busy} />
         )}
 
         {abilita && abilita.tipi_danno.length > 0 && (

@@ -5,9 +5,9 @@ import { contenutoVoceFinale, dettaglioClasse, ereditatiTesto, erroreModuloVoce,
          riconosci, testoRisultatoVoce } from "../src/lib/classi.ts";
 
 const k = (id: number, nome: string, parent_id: number | null = null, extra: Partial<ClasseDef> = {}): ClasseDef => ({
-  id, nome, descrizione: "", parent_id, madre: null, rarita: null, rarita_nome: "", flags: [], alias: [], stato: "definita",
+  id, nome, descrizione: "", parent_id, madre: null, rarita: null, rarita_nome: "", scelta_creazione: false, alias: [], stato: "definita",
   abbozzo: false, archiviata: false, equip_iniziale: [], concessioni: [],
-  ereditati: { flags: [], concessioni: [] }, possessori: [], ...extra,
+  ereditati: { concessioni: [] }, possessori: [], ...extra,
 });
 const LISTA = [k(1, "Guerriero"), k(2, "Berserker", 1), k(3, "Furioso", 2), k(4, "Mago"), k(5, "Vecchia", null, { archiviata: true })];
 
@@ -26,15 +26,17 @@ test("un testo scritto è una voce che c'è già (anche con un altro nome) oppur
   assert.equal(riconosci("   ", scelte), null);
 });
 
-test("il dettaglio di una classe dice la madre, i flag e ciò che eredita", () => {
-  const c = k(2, "Berserker", 1, { madre: "Guerriero", flags: ["scelta_creazione"], abbozzo: true,
-    ereditati: { flags: ["incantatore"], concessioni: [] } });
-  const nomi = { scelta_creazione: "Si può scegliere creando un personaggio", incantatore: "Classe di incantatori" };
-  const t = dettaglioClasse(c, nomi);
+test("il dettaglio di una classe dice la madre, se si sceglie alla creazione e ciò che eredita", () => {
+  const tempra = { id: 9, oggetto_id: 3, oggetto: "Tempra", oggetto_tipo: "abilita", vincolata: true, parametri: null,
+                   testo: "Tempra (finché ha la fonte)", modificatori: [] } as unknown as ClasseDef["concessioni"][number];
+  const c = k(2, "Berserker", 1, { madre: "Guerriero", scelta_creazione: true, abbozzo: true, ereditati: { concessioni: [tempra] } });
+  const t = dettaglioClasse(c);
   assert.match(t, /abbozzo/);
   assert.match(t, /Specializzazione di Guerriero/);
   assert.match(t, /Si può scegliere creando un personaggio/);
-  assert.equal(ereditatiTesto(c, nomi), "Dalle classi madri: Classe di incantatori");
+  assert.doesNotMatch(dettaglioClasse(k(1, "Guerriero")), /creando un personaggio/);
+  // D83: una classe non ha flag; dalle madri vengono solo le concessioni vincolate
+  assert.equal(ereditatiTesto(c), "Dalle classi madri: Tempra (finché ha la fonte)");
   assert.equal(ereditatiTesto(k(1, "Guerriero")), "");
 });
 

@@ -12,6 +12,8 @@ export interface AbilitaDef {
   id: number; nome: string; tipo: TipoAbilita; descrizione: string; stato: string; archiviata: boolean;
   /** Grado X; null = il valore predefinito (`Catalogo.x_predefinito`). */
   x_ciclo: number | null; alias: string[];
+  /** Solo una passiva (D83): i flag di comportamento. Chi la possiede è ciò che il flag dice (es. `incantatore`). */
+  flags: string[];
   dio_id: number | null; dio: string | null; potenza_a: number | null; potenza_b: number | null;
   /** D67: quanto il grado moltiplica la potenza, `(1 + c × (grado − 1)) × (a + b × Fede)`. null = 1; 0 = il grado non conta. */
   potenza_c: number | null;
@@ -43,6 +45,8 @@ export interface Catalogo {
   sfere: { id: number; codice: string; nome: string; archiviata: boolean }[];
   dei: { id: number; nome: string; dominio: string; archiviata: boolean }[];
   x_predefinito: number;
+  /** D83: i flag di comportamento che una passiva può portare. */
+  flag?: { v: string; nome: string }[];
   /** D67: ciò che l'editor propone per `c`, e per quali gradi e Fedi il server mostra l'anteprima della potenza. */
   potenza_c_predefinita?: number; anteprima_potenza?: { gradi: number[]; fedi: number[] };
 }
@@ -55,6 +59,8 @@ export interface AbilitaCorpo {
   livello_lancio?: number | null; efficacia?: number | null;
   /** solo per una passiva: le righe di modificatore diventano esattamente queste */
   modificatori?: RigaMod[];
+  /** solo per una passiva (D83): i flag diventano esattamente questi */
+  flags?: string[];
 }
 export interface CategoriaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
 

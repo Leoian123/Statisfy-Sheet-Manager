@@ -2,8 +2,8 @@
 
 **Il catalogo** (Mondo → Catalogo → Classi, solo Master): il Master elenca, crea, modifica, archivia e riporta nel
 catalogo le classi. Una classe ha nome, descrizione, altri nomi, la classe madre (albero), la rarità (una chiave della
-scala chiusa, o vuota), i flag («si sceglie alla creazione», «incantatori»), le righe di modificatore e le
-concessioni. Una specializzazione eredita le concessioni vincolate della madre (D80). Una modifica vale subito per chi la possiede (D6).
+scala chiusa, o vuota), «si sceglie alla creazione» e le concessioni. **Una classe non porta né flag di comportamento
+né modificatori** (D82, D83): ciò che dà a chi la possiede sono abilità e status concessi. Una specializzazione eredita le concessioni vincolate della madre (D80). Una modifica vale subito per chi la possiede (D6).
 
 **Le classi di un personaggio** (solo Master): dà una classe del catalogo (in fondo all'elenco: diventa la classe
 attuale), corregge il livello a cui è stata ottenuta, la toglie. Per darla si indica l'id oppure, **creandola al
@@ -33,14 +33,16 @@ pubblico = APIRouter(prefix="/api/classi", tags=["classi"], dependencies=[Depend
 
 class ClasseIn(BaseModel):
     """Una classe nuova. `parent_id` = la classe di cui è la specializzazione; `rarita` = la chiave di una rarità,
-    vuota = non ancora definita; `flags` fra quelli delle classi; `bonus` = [{nome?, vincolata, modificatori}] (D82); `concessioni` =
-    [{oggetto_id, modo, parametri}]."""
+    vuota = non ancora definita; `scelta_creazione` = si può scegliere creando un personaggio (una proprietà della
+    definizione, come la rarità: D83); `bonus` = [{nome?, vincolata, modificatori}] (D82); `concessioni` =
+    [{oggetto_id, vincolata, parametri}]."""
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
     parent_id: int | None = None
     rarita: str | None = Field(None, max_length=20)
-    flags: list[str] | None = Field(None, max_length=10)
+    scelta_creazione: bool | None = None
+    flags: list | None = None  # rifiutato se non è vuoto: una classe non porta flag di comportamento (D83)
     alias: list[str] | None = Field(None, max_length=20)
     bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
     modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
@@ -82,6 +84,10 @@ def _campi(data: BaseModel) -> dict:
         raise HTTPException(422, "«nome» non può essere vuoto.")
     if campi.pop("modificatori", None):
         raise HTTPException(422, CONC.SENZA_MODIFICATORI)
+    if campi.pop("flags", None):
+        raise HTTPException(422, classi.SENZA_FLAG)
+    if "scelta_creazione" in campi and campi["scelta_creazione"] is None:
+        raise HTTPException(422, "«scelta_creazione» è vero oppure falso.")
     if "bonus" in campi:
         campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:
@@ -108,8 +114,8 @@ def scelte(db: Session = Depends(get_db)):
 
 @router.get("")
 def catalogo(db: Session = Depends(get_db)):
-    """Le classi del catalogo (archiviate comprese) con flag, bonus, concessioni, ciò che ereditano e chi le ha; la
-    scala delle rarità; i flag delle classi; le abilità e gli status che si possono concedere."""
+    """Le classi del catalogo (archiviate comprese) con le concessioni, ciò che ereditano e chi le ha; la scala
+    delle rarità; le abilità e gli status che si possono concedere."""
     return _catalogo(db)
 
 

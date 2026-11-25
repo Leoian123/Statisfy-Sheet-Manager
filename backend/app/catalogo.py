@@ -71,10 +71,16 @@ FLAGS = {
     "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
     "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
-    # Passo 11: letti da app/classi.py (la creazione di un personaggio, la Forgia degli incantesimi)
-    "scelta_creazione": "Si può scegliere creando un personaggio",
-    "incantatore": "Classe di incantatori",
+    # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
+    # incantesimi: «il personaggio possiede un'abilità con questo flag?»
+    "incantatore": "Chi la possiede è un incantatore",
 }
+
+# D83: classi, razze, titoli e talenti non portano flag di comportamento (né modificatori, D82). Concedono entità;
+# flag e modificatori stanno solo su ciò che agisce: abilità e status.
+TIPI_SENZA_FLAG = ("classe", "razza", "titolo", "talento")
+SENZA_FLAG = ("Una fonte (classe, razza, titolo, talento) non porta flag di comportamento: il comportamento sta su "
+              "un'abilità o su uno status, e la fonte li concede (D83).")
 
 NOME_MAX = 120
 
@@ -174,6 +180,8 @@ def cerca(db: Session, testo: str, tipo: str | None = None, *, archiviate: bool 
 def imposta_flag(db: Session, voce: Voce, flag: str, valore=None) -> VoceFlag:
     if flag not in FLAGS:
         raise VoceNonValida(f"Flag sconosciuto: {flag}.")
+    if voce.tipo in TIPI_SENZA_FLAG:
+        raise VoceNonValida(SENZA_FLAG)
     f = db.get(VoceFlag, (voce.id, flag))
     if f is None:
         f = VoceFlag(voce_id=voce.id, flag=flag, valore=valore)
@@ -203,6 +211,14 @@ def ha_flag(db: Session, voce_id: int, flag: str) -> bool:
         from . import status  # import locale: status.py usa questo modulo
         return flag in status.flag_di(db, voce_id)
     return False
+
+
+def con_flag(db: Session, tipo: str, flag: str) -> list[int]:
+    """Gli id delle voci di quel tipo che portano quel flag, dalla più vecchia."""
+    if flag not in FLAGS:
+        raise VoceNonValida(f"Flag sconosciuto: {flag}.")
+    return list(db.scalars(select(VoceFlag.voce_id).join(Voce, Voce.id == VoceFlag.voce_id)
+                           .where(VoceFlag.flag == flag, Voce.tipo == tipo).order_by(VoceFlag.voce_id)))
 
 
 def flag_di(db: Session, voce_ids) -> dict[int, list[str]]:
@@ -298,7 +314,7 @@ FLAG_PER_TIPO = {
     "contesto": ("turno_scontro", "riposo"),
     "risorsa": ("segue_statistica",),
     "sfera": ("sfera_pura",),
-    "classe": ("scelta_creazione", "incantatore"),
+    "abilita": ("incantatore",),  # solo sulle passive: app/abilita.py
 }
 
 
@@ -317,6 +333,8 @@ def imposta_flags(db: Session, voce: Voce, flags, ammessi) -> None:
     """I flag della voce, fra gli `ammessi` per il suo tipo, diventano esattamente quelli indicati. Un flag che c'era
     già conserva il suo valore; quelli fuori da `ammessi` non si toccano."""
     voluti = flag_scelti(flags, ammessi)
+    if voluti and voce.tipo in TIPI_SENZA_FLAG:
+        raise VoceNonValida(SENZA_FLAG)
     for riga in list(db.scalars(select(VoceFlag).where(VoceFlag.voce_id == voce.id))):
         if riga.flag in ammessi and riga.flag not in voluti:
             db.delete(riga)
