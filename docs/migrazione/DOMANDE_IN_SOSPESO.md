@@ -593,3 +593,54 @@ Dettagli in [D81.md](D81.md).
 - **Adesso:** sì, ogni volta che lo status arriva su chi non lo ha. Un'abilità già sua resta com'è; uno status concesso viene applicato di nuovo.
 - **Le alternative:** come adesso; oppure una volta sola per personaggio, per sempre.
 - Finché non rispondi resta com'è.
+
+
+## Dopo D83–D90
+
+Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non li applica e non li scarta.
+
+### 1. Una consegna «una volta» di un'abilità che il personaggio ha già più in basso
+
+- **Adesso:** non succede nulla. Chi ha «Spada» al grado II e riceve un titolo che la consegna al grado V resta al II.
+- **Perché lo chiedo:** D88 dice che cosa fare se la ha più in alto (insight). Non dice che cosa fare se la ha più in basso e la concessione non è vincolata. Così la ricompensa si perde.
+- **Le alternative:**
+  - resta com'è (adesso);
+  - sale al grado consegnato;
+  - riceve i 100 punti al grado ricevuto, con il cambio: dal II arriverebbe al IV, 58%.
+- **Cosa cambia al tavolo:** un titolo che «insegna Spada V» a chi la sa già poco non gli dà nulla, oppure lo porta in alto.
+- Finché non rispondi resta com'è.
+
+### 2. Un insight per chi ha l'abilità solo al grado X
+
+- **Adesso:** l'insight non viene applicato. Nasce un avviso per te: «Insight non applicato».
+- **Perché lo chiedo:** a X non c'è un grado dopo, quindi non c'è una percentuale utile da alzare.
+- **Le alternative:**
+  - avviso e decidi tu (adesso);
+  - nasce da sola una nuova istanza (D62) con dentro l'insight;
+  - niente: a X un insight non serve.
+- Finché non rispondi resta l'avviso.
+
+### 3. Un avanzamento che supera il 100% del grado X
+
+- **Adesso:** l'istanza si ferma a X, 100%. I punti in più tornano nella risposta con un avviso: non vengono dati.
+- **Le alternative:**
+  - avviso e decidi tu (adesso);
+  - passano a una nuova istanza della stessa abilità;
+  - si perdono.
+- Finché non rispondi resta l'avviso.
+
+### 4. Chi riapprende un'abilità che ha già a X, a che grado matura?
+
+- **Adesso:** al grado della nuova istanza. Chi ha «Spada» X e la riapprende dal grado I riceve i punti uno a uno.
+- **Perché lo chiedo:** D62 dice che all'uso vale X. D89 dice «il progresso si matura al grado a cui il personaggio agisce». Alla lettera, 1% dato varrebbe 69% sulla nuova istanza al grado I.
+- **Le alternative:**
+  - uno a uno (adesso);
+  - amplificato come in un prestito.
+- **Cosa cambia al tavolo:** riapprendere un'abilità padroneggiata è lento come la prima volta, oppure molto più veloce.
+- Finché non rispondi resta uno a uno.
+
+### 5. Un insight quando una concessione vincolata torna a valere
+
+- **Adesso:** no. L'insight arriva quando la fonte arriva (titolo dato, classe acquisita, status applicato). Chi lascia una classe e ci torna non lo riceve di nuovo. Non lo riceve nemmeno chi ha già la fonte quando le aggiungi una concessione vincolata.
+- **Le alternative:** come adesso; oppure ogni volta che la concessione ricomincia a valere, con il limite di consegne a fermarlo.
+- Finché non rispondi resta com'è.

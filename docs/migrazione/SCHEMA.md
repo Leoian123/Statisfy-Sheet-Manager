@@ -233,6 +233,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 | vincolata | BOOL, predefinito falso (D80, scelta 1000). Vero: vale solo finché il personaggio ha la fonte, calcolato in lettura. Falso: consegnata quando riceve la fonte, e da lì è sua. Sostituisce `modo` (`tratto` / `dotazione`). |
 | parametri | JSON NULL validato: per esempio il grado di partenza di un'abilità ("Schermidore": Spada al grado 3) |
 | rarita | NULL: nel contratto, per le concessioni di un talento a una certa rarità; non usata ora |
+| limite_consegne | INTEGER NULL, CHECK ≥ 1 (D90, revisione `0024`): quante volte al massimo uno stesso personaggio riceve questa concessione. NULL = senza limite, non zero. Il conto è in `consegna` (§3.7c). |
 
 "Re dei Giochi" concede, vincolate, la passiva "Re dei Giochi" e l'attiva "All In".
 
@@ -257,6 +258,18 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - Quando la concessione smette di valere `concessioni.allinea` toglie il livello concesso e nulla di personale, tranne l'istanza nata al primo uso ancora senza progresso.
 - **Lo status è una fonte.** Lo detiene chi ne ha una riga in `status_istanza` (PG e PNG); `status_istanze.applica` e `rimuovi` avvisano le concessioni. Un derivato porta anche le concessioni dello status da cui deriva. Nessuna colonna nuova: `fonte_id` indica già una voce.
 - Dettagli in [D81.md](D81.md).
+
+**Com'è adesso (D88, D90; revisione `0024`).**
+- Una concessione viene **ricevuta** quando una non vincolata è consegnata e quando arriva la fonte che concede un'abilità in modo vincolato. Ogni ricezione si conta (§3.7c); `limite_consegne` le ferma.
+- Ricevere un'abilità che il personaggio ha già a un grado non inferiore non la cambia: nasce un insight (§4.3c).
+- Nelle risposte ogni concessione porta `limite_consegne` e `avviso` (uno status che consegna un'abilità senza limite).
+- Dettagli in [D88_D90.md](D88_D90.md).
+
+### 3.7c `consegna` (D90)
+`(id, concessione_id FK concessione ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE NULL, npc_id FK npcs ON DELETE CASCADE NULL, quante INTEGER ≥ 1, ultima_at)`. Una riga per concessione e portatore: quante volte l'ha ricevuta. `UNIQUE(concessione_id, pg_id)`, `UNIQUE(concessione_id, npc_id)`, esattamente un portatore (CHECK). Solo `app/consegne.py` la legge e la scrive (scelte 1424, 1425).
+
+### 3.7d `regola` (D26, D88, D89)
+`(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401.
 
 ### 3.8 `modificatore`
 Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3).
@@ -341,13 +354,33 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | usi | INTEGER DEFAULT 0. Lo scrive l'uso (passo 7c). |
 | acquisita_at | |
 | concessione_id | FK concessione NULL, ON DELETE CASCADE (passo 9). Con un valore l'istanza è il **livello concesso** da una fonte in modo vincolato (D80, D81): vive finché la concessione vale, il grado è quello della concessione, non conta usi. |
-| provvisoria | BOOL, predefinito falso (D81, revisione `0023`). Istanza del personaggio nata al primo uso di un'abilità concessa: finché è senza progresso se ne va con la concessione; con almeno l'1% resta e torna falso. |
+| provvisoria | BOOL, predefinito falso (D81, revisione `0023`). Istanza del personaggio nata dal prestito di un'abilità concessa: al grado I e allo 0% se ne va con la concessione; con un qualsiasi progresso dato dal Master resta e torna falso (D89, scelta 1414). |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
 
 **Più istanze della stessa abilità (D62).** «Tornare ai fondamentali» fa nascere una nuova istanza della stessa definizione, al grado I, accanto a quella di prima (stessa madre, se è un ramo). Ogni istanza ha il suo storico d'uso, il suo ramo e la sua specializzazione. Il servizio è `pg_abilita.riapprendi`.
 
 **Livello concesso e progresso personale (D81).** Sono due righe della stessa abilità e dello stesso portatore: una con `concessione_id` e le istanze del personaggio. L'uso di un'abilità concessa si registra sull'istanza personale (`uso_abilita.istanza_id`), che nasce allo 0% al primo uso (`pg_abilita.personale_di`). Solo incantesimi, miracoli e skill: un'attiva o una passiva ha una sola istanza. Il grado all'uso è in §4.7b.
+
+**Il progresso (D88, D89).** L'istanza personale è l'unico dato di progresso. Un avanzamento dato dal Master (`pg_abilita.avanza`) si scrive su di lei moltiplicato per il cambio fra il grado a cui il personaggio agisce e il suo, ricalcolato a ogni grado raggiunto. Nessuna colonna nuova: il grado a cui agisce si calcola in lettura dal livello concesso (prestito) e dagli status che bloccano l'abilità (§4.6). Specializzazioni e varianti (§4.4) nascono solo su un'istanza del personaggio: sul livello concesso sono rifiutate.
+
+### 4.3c `insight` (D88)
+| Colonna | Note |
+|---|---|
+| id | |
+| portatore | `pg_id` / `npc_id`: esattamente uno (CHECK), ON DELETE CASCADE |
+| istanza_id | FK pg_abilita, ON DELETE CASCADE: l'istanza personale che è avanzata |
+| abilita_id | FK abilita |
+| concessione_id | FK concessione NULL, ON DELETE SET NULL: da dove viene |
+| grado_concesso | il grado ricevuto |
+| punti | REAL, predefinito 100: l'avanzamento, in punti maturati al grado ricevuto |
+| grado_prima, pct_prima, grado_dopo, pct_dopo | l'istanza prima e dopo: servono a cambiarlo e ad annullarlo |
+| stato | `applicato`, `annullato`, `riappreso` (CHECK) |
+| nuova_istanza_id | FK pg_abilita NULL, ON DELETE SET NULL: l'istanza nata se il giocatore ha preferito riapprendere |
+| ticket_id | FK tickets NULL, ON DELETE SET NULL: l'avviso al Master |
+| creato_at | |
+
+Solo `app/insight.py` la legge e la scrive (scelte 1416–1423).
 
 ### 4.3b `ricarica` (D73)
 `(istanza_id PK e FK pg_abilita ON DELETE CASCADE, secondi REAL > 0, lunga BOOLEAN)`. La ricarica in corso di un'istanza: i secondi di tempo di gioco che mancano (D15). `lunga` = non è nata in turni di scontro (ore, giorni, mesi, anni): «Nuovo scontro» e la morte non la svuotano. Scala solo quando per il portatore passa il tempo; nessun uso dell'ora reale. Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1133–1137).
@@ -411,10 +444,15 @@ Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHE
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
 | visibile_al_giocatore | BOOL, parte da vero (D53). Lo decide il Master quando applica. Uno status nascosto agisce, ma nessuna risposta lo dà a chi non è il Master. |
 | scatto_s | INTEGER, parte da 0 (D48): i secondi passati dall'ultimo scatto di un danno o di una cura a turno **perenne**. Uno status a tempo conta gli scatti dalla durata che gli resta e non lo usa. |
+| blocco_abilita_id | FK abilita NULL, ON DELETE CASCADE (D89, revisione `0024`): l'abilità del portatore che questo status limita. Vuoto = lo status non è un blocco. |
+| blocco_grado | INTEGER NULL, ≥ 1: il grado a cui l'abilità si usa finché lo status dura. C'è se e solo se c'è `blocco_abilita_id` (CHECK). |
+| blocco_rami | REAL NULL, da 0 a 1: moltiplicatore del progresso dei rami che discendono dall'abilità. NULL o 1 = nessun effetto, 0 = fermi. |
 
 Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello scontro conserva solo gli id delle istanze. La durata scala solo dentro `avanza_tempo`, in qualsiasi contesto (D15).
 
 **Chi le usa (D55).** A mano, senza un veicolo, solo il Master: lo verificano le rotte del server. Un giocatore cambia gli status solo usando le abilità del proprio PG, e ciò che viene applicato o tolto lo decide la `Mech` dell'abilità, non la richiesta. Il riposo del gruppo (D56) è costruito su `avanza_tempo` e `rimuovi`: nessun campo suo sulle istanze.
+
+**Il blocco (D89).** Lo applica il Master con `status_istanze.blocca`, che non passa dalle regole degli stack: ogni blocco è un'istanza a sé. Solo PG e PNG. `status_istanze.blocchi_di` è la sola lettura; la usa `app/pg_abilita.py` per il grado a cui si agisce (§4.7b). Scelte 1406–1411.
 
 È **l'unico elenco** di ciò che un portatore ha addosso (D52): la plancia di un PG non ha più «effetti» suoi. Uno scudo è un'istanza di uno status con il flag `scudo`; un danno o una cura a turno è un'istanza con `tick_danno` o `tick_cura`, e agisce quando passa il tempo, dentro e fuori dagli scontri (D48).
 
@@ -460,6 +498,16 @@ Funzioni separate, senza scorciatoie:
 - `grado_abilita(istanza)`: **il grado dell'abilità con tutte le sue istanze** (D62). Si sommano i gradi delle istanze a X; se nessuna è a X vale la più alta. I rami non entrano. È il grado con cui l'abilità si usa, per ogni tipo. **Il livello concesso (D81) non entra nella somma**: il risultato è il più alto fra lui e il grado delle istanze del personaggio (scelta 1300);
 - `grado_complessivo(radice)`: il grado dell'abilità di base più quello di ogni ramo, a qualsiasi profondità;
 - `padroneggiato(istanza)`: l'abilità ha almeno un'istanza al grado X della sua definizione.
+
+**Il grado a cui si agisce (D88, D89).** `grado_abilita` è il grado a cui il personaggio agisce: quello qui sopra, **mai sotto il livello concesso** (una concessione non abbassa mai) e **mai sopra il grado usabile di un blocco**. `grado_complessivo` e `padroneggiato` non guardano i blocchi.
+
+| Istanze e blocchi | `grado_abilita` |
+|---|---|
+| Spada II sua, Spada X concessa (prestito) | 10 |
+| Spada VI sua, Spada IV concessa | 6 |
+| Spada VIII sua, bloccata a III | 3 |
+| Spada IV sua, bloccata a IX | 4 |
+| Spada IV sua, Spada VII concessa, bloccata a II | 2 |
 
 | Istanze possedute | `grado_abilita` di Spada | `grado_complessivo` |
 |---|---|---|
@@ -974,7 +1022,23 @@ Dettagli in [D81.md](D81.md).
 1300. **Un'abilità concessa mostra il livello concesso e, a parte, il progresso personale.** (D81)
 1301. **Al primo uso nasce il progresso personale, allo 0%.** Gli usi si contano lì. (D81)
 1302. **Il progresso lo alzi tu**, con «Progresso personale». Il livello concesso si cambia nella fonte. (D81, D66)
-1303. **Persa la fonte resta ciò che il personaggio ha maturato**: con almeno l'1% tiene la sua istanza e il suo storico; senza, l'abilità sparisce. (D81)
+1303. **Persa la fonte resta ciò che il personaggio ha maturato**: con un qualsiasi progresso tiene la sua istanza e il suo storico; al grado I, 0% l'abilità sparisce. (D81, D89)
 1304. **Tornando alla classe il livello concesso torna**, e il progresso personale è rimasto com'era. (D80, D81)
 1305. **Chi è più in alto del livello concesso usa il suo grado**; un livello concesso a X non raddoppia chi è a X di suo. (scelta 1300)
 1306. **Uno status può concedere un'abilità per la sua durata.** Lo scrivi in Mondo → Status, «Che cosa concede». (D81)
+
+### Insight, prestito e blocco, consegne degli status (D88, D89, D90)
+Dettagli in [D88_D90.md](D88_D90.md).
+
+1400. **Il progresso si dà in punti**, con «Avanzamento +%»: il programma fa il cambio fra il grado a cui il personaggio agisce e il suo. (D89)
+1401. **Chi usa un'abilità in prestito cresce più in fretta**; chi è limitato da un blocco cresce più piano. (D89)
+1402. **Un blocco è uno status** che applichi tu, con la durata e il grado usabile. (D89)
+1403. **Durante un prestito o un blocco la scheda mostra il grado a cui si agisce**, non la barra personale. (D89)
+1404. **Un blocco può rallentare o fermare i rami** dell'abilità. Con i rami fermi un avanzamento non scrive nulla, e te lo dice. (D89)
+1405. **Specializzazioni e varianti solo sull'istanza personale.** (D89)
+1406. **L'istanza nata dal prestito resta con un qualsiasi progresso**; si toglie solo al grado I, 0%. (D89)
+1407. **Una concessione non abbassa mai un'abilità.** (D88)
+1408. **Ricevere di nuovo un'abilità che si ha già è un insight**: I ricevuto al V → 15%; stesso grado → un grado. Resta anche se la fonte si perde. (D88)
+1409. **Dell'insight ricevi un avviso**, e lo puoi cambiare o annullare. Il giocatore può preferire riapprendere. (D88)
+1410. **Uno status riapplicato consegna di nuovo**, salvo il limite scritto sulla concessione. (D90)
+1411. **Il rapporto 1,6 fra i gradi è un numero che cambi tu.** (D26, D88)

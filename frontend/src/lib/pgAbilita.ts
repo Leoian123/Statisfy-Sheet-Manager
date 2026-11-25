@@ -2,7 +2,7 @@
 // dare dal catalogo). Nessuna regola di gioco qui: ciò che è valido lo decide il server.
 import type { AbilitaDef } from "../api/abilita.ts";
 import type { Mech } from "../api/mech.ts";
-import type { AbilitaConosciuta, Aggiunta, Particolarita } from "../api/pgAbilita.ts";
+import type { AbilitaConosciuta, Aggiunta, Avanzamento, Insight, Particolarita } from "../api/pgAbilita.ts";
 import { TIPO_BREVE, norm } from "./abilita.ts";
 import { righeSpiegazione, testoModificatori } from "./modificatori.ts";
 
@@ -43,7 +43,7 @@ export function testoConcesso(a: AbilitaConosciuta): string {
   const p = a.personale;
   const suo = p
     ? `progresso personale: grado ${romano(p.grado)} · ${pct(p.pct)}% · ${p.usi} ${p.usi === 1 ? "uso" : "usi"}`
-      + (p.provvisoria && p.grado <= 1 && p.pct < 1 ? " (senza progresso: se ne va con la concessione)" : "")
+      + (p.provvisoria && p.grado <= 1 && p.pct <= 0 ? " (senza progresso: se ne va con la concessione)" : "")
     : "nessun progresso personale: nasce al primo uso";
   return `Livello concesso ${romano(a.grado)} · ${suo}`;
 }
@@ -69,11 +69,51 @@ export function lettureGrado(a: AbilitaConosciuta): string {
   const parti: string[] = [];
   if (a.istanze > 1) parti.push(`${a.istanze} istanze di questa abilità: all'uso vale grado ${a.grado_abilita} (la somma di quelle al grado ${romano(a.x)}, altrimenti la più alta)`);
   if (a.livello_concesso != null && !eConcessa(a)) parti.push(`una fonte la concede al grado ${romano(a.livello_concesso)}: finché la concessione vale si usa al grado ${romano(a.grado_abilita)}`);
-  if (a.provvisoria) parti.push("nata al primo uso dell'abilità concessa: con almeno l'1% resta al personaggio anche quando la concessione finisce");
+  if (a.provvisoria) parti.push("nata dal prestito dell'abilità concessa: con un qualsiasi progresso dato dal Master resta al personaggio anche quando la concessione finisce");
+  const agito = testoAgito(a);
+  if (agito) parti.push(agito);
   if (a.ciclo_chiuso) parti.push("ciclo chiuso: resta a questo grado, padroneggiata per sempre");
   if (a.padroneggiata) parti.push("padroneggiata: si può combinare con altri nodi padroneggiati del suo albero");
   if (a.complessivo != null && a.complessivo !== a.grado_abilita) parti.push(`grado complessivo dell'albero ${a.complessivo}`);
   return parti.join(" · ");
+}
+
+/** D89: ciò che la riga mostra a destra. Finché vale un prestito o un blocco la scheda mostra il grado a cui il
+ *  personaggio agisce; la barra personale esiste e avanza, ma non si vede. */
+export function rigaGrado(a: AbilitaConosciuta): string {
+  if (a.barra_nascosta) return `agisce al ${romano(a.grado_abilita)}`;
+  return `${romano(a.grado)} · ${Math.round(a.pct)}%${a.cicli_chiusi ? ` · ⟳${a.cicli_chiusi}` : ""}`;
+}
+
+/** D89, in una riga: perché il personaggio agisce a un grado che non è il suo, e che cosa succede al progresso.
+ *  "" se non c'è né un prestito, né un blocco, né un ramo rallentato. */
+export function testoAgito(a: AbilitaConosciuta): string {
+  const parti: string[] = [];
+  if (a.blocco?.attivo) {
+    parti.push(`limitata al grado ${romano(a.blocco.grado)} da «${a.blocco.status}»: finché dura la usa a quel grado, e il progresso che riceve vale meno. Grado, percentuale e passive restano i suoi`);
+  } else if (a.prestito && a.livello_concesso != null) {
+    parti.push(`in prestito al grado ${romano(a.livello_concesso)}: finché la concessione vale agisce a quel grado, e il progresso che riceve vale di più`);
+  }
+  if (a.progresso_rami != null) {
+    parti.push(a.progresso_rami <= 0 ? "ramo di un'abilità bloccata: il suo progresso è fermo finché dura il blocco"
+      : `ramo di un'abilità bloccata: il progresso che riceve vale ${pct(a.progresso_rami * 100)}%`);
+  }
+  return parti.join(" · ");
+}
+
+/** D89: che cosa è successo dando un avanzamento, da dire al Master. */
+export function testoAvanzamento(nome: string, e: Avanzamento): string[] {
+  const righe = [e.grado === e.grado_prima && e.pct === e.pct_prima
+    ? `«${nome}»: nessun avanzamento.`
+    : `«${nome}»: +${pct(e.punti)}% dati → dal grado ${romano(e.grado_prima)}, ${pct(e.pct_prima)}% al grado ${romano(e.grado)}, ${pct(e.pct)}%`
+      + (e.agito !== e.grado_prima ? ` (agiva al grado ${romano(e.agito)})` : "") + "."];
+  return [...righe, ...e.avvisi];
+}
+
+/** D88: un insight in una riga. */
+export function testoInsight(i: Insight): string {
+  return `Insight su «${i.abilita}»: l'ha ricevuta di nuovo al grado ${romano(i.grado_concesso)}${i.fonte ? ` da ${i.fonte}` : ""} `
+    + `e la aveva già. Dal grado ${romano(i.grado_prima)}, ${pct(i.pct_prima)}% al grado ${romano(i.grado_dopo)}, ${pct(i.pct_dopo)}%.`;
 }
 
 const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false });

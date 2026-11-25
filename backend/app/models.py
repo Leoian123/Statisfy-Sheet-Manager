@@ -756,6 +756,11 @@ class StatusIstanza(Base):
         CheckConstraint("stack >= 1", name="stack"),
         CheckConstraint("polarita IS NULL OR " + _in("polarita", _POLARITA_STATUS), name="polarita"),
         CheckConstraint("veicolo IS NULL OR " + _in("veicolo", _VEICOLI_STATUS), name="veicolo"),
+        # D89: il blocco indica un'abilità e il grado usabile insieme, o nessuno dei due
+        CheckConstraint("(blocco_abilita_id IS NULL) = (blocco_grado IS NULL)", name="blocco"),
+        CheckConstraint("blocco_grado IS NULL OR blocco_grado >= 1", name="blocco_grado"),
+        CheckConstraint("blocco_rami IS NULL OR (blocco_abilita_id IS NOT NULL AND blocco_rami >= 0 AND blocco_rami <= 1)",
+                        name="blocco_rami"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -783,6 +788,14 @@ class StatusIstanza(Base):
     veicolo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     usata_da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True, default=None)
     origine_pg_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
+    # D89, il **blocco**: lo status limita un'abilità del portatore a un grado usabile più basso del suo, per la
+    # durata dello status. `blocco_abilita_id` = l'abilità del catalogo, per id; `blocco_grado` = il grado usabile;
+    # `blocco_rami` = moltiplicatore del progresso dei rami che ne discendono (vuoto o 1 = nessun effetto, 0 = fermi).
+    # Lo decide il Master quando applica. L'istanza personale non si tocca. Tolta l'abilità dal catalogo, il blocco
+    # sparisce con lei
+    blocco_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    blocco_grado: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    blocco_rami: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
@@ -877,8 +890,12 @@ class PgAbilita(Base):
     livello concesso: il suo grado è quello scritto nella concessione, e non raccoglie né usi né progresso. Al primo
     uso di un'abilità concessa nasce l'**istanza personale** del personaggio (senza `concessione_id`), allo 0%:
     `provvisoria` dice che è nata così. Raccoglie lo storico d'uso e il progresso che il Master alza. Quando
-    l'accesso concesso finisce, un'istanza provvisoria ancora senza progresso si toglie con il suo storico; se ha
-    anche solo l'1% resta al personaggio e smette di essere provvisoria."""
+    l'accesso concesso finisce, un'istanza provvisoria ancora al grado I e allo 0% si toglie con il suo storico; con
+    un qualsiasi progresso dato dal Master resta al personaggio e smette di essere provvisoria (D89).
+    **L'istanza personale è l'unico dato di progresso (D89)**: non c'è un progresso «al grado concesso» o «al grado
+    bloccato». Un avanzamento dato dal Master si scrive qui, moltiplicato per il cambio fra il grado a cui il
+    personaggio agisce e il suo (`pg_abilita.avanza`). Specializzazioni e varianti nascono solo su un'istanza del
+    personaggio, mai sul livello concesso."""
     __tablename__ = "pg_abilita"
     __table_args__ = (
         # D62: un personaggio può avere **più istanze della stessa abilità** (chiuso un ciclo l'istanza resta a X e si
@@ -1081,11 +1098,14 @@ class Concessione(Base):
     lettura; falsa (predefinito) = consegnata al personaggio quando riceve la fonte, e da lì è sua. `parametri` =
     dati validati per tipo di oggetto (il grado di partenza di un'abilità; stack, intensità e durata di uno status).
     `rarita`: nel contratto, per ciò che un talento concede a una certa rarità; oggi sempre vuota.
+    `limite_consegne` (D90): quante volte al massimo uno stesso personaggio riceve questa concessione; vuoto = senza
+    limite (non zero). Il conto è in `consegna`.
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+        CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1094,6 +1114,78 @@ class Concessione(Base):
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    # D90: quante volte al massimo questa concessione viene ricevuta da uno stesso personaggio; vuoto = senza limite
+    limite_consegne: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class Consegna(Base):
+    """Quante volte un personaggio ha **ricevuto** una concessione (D90): una riga per concessione e portatore, con
+    il conto. Serve al limite dichiarato sulla concessione (`concessione.limite_consegne`): raggiunto il limite, le
+    ricezioni dopo non consegnano nulla e non danno insight. Conta ogni ricezione: la consegna di una concessione non
+    vincolata e l'arrivo di una fonte che concede un'abilità in modo vincolato (D88). Il portatore è un PG o un PNG.
+    Sparita la concessione o il personaggio, il conto sparisce con loro. Solo app/consegne.py la legge e la scrive."""
+    __tablename__ = "consegna"
+    __table_args__ = (
+        UniqueConstraint("concessione_id", "pg_id"),
+        UniqueConstraint("concessione_id", "npc_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint("quante >= 1", name="quante"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    concessione_id: Mapped[int] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    quante: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    ultima_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+_STATI_INSIGHT = ("applicato", "annullato", "riappreso")
+
+
+class Insight(Base):
+    """Un **insight** (D88): l'avanzamento che il programma ha dato da solo all'istanza personale di un'abilità quando
+    il personaggio l'ha ricevuta di nuovo a un grado non superiore al suo. `istanza_id` = l'istanza che è avanzata;
+    `abilita_id` = l'abilità, per id; `concessione_id` = la concessione da cui viene (vuota se è stata tolta);
+    `grado_concesso` = il grado ricevuto; `punti` = l'avanzamento dato, in punti percentuali al grado concesso;
+    `grado_prima`/`pct_prima` e `grado_dopo`/`pct_dopo` = l'istanza prima e dopo, per poterlo annullare.
+    `stato`: `applicato`; `annullato` (il Master lo ha tolto); `riappreso` (il giocatore ha preferito riapprendere
+    l'abilità da zero come nuova istanza, D62: l'insight è stato tolto ed è nata `nuova_istanza_id`).
+    `ticket_id` = l'avviso con cui il Master ne ha avuto notizia. Solo app/insight.py la legge e la scrive."""
+    __tablename__ = "insight"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint(_in("stato", _STATI_INSIGHT), name="stato"),
+        CheckConstraint("grado_concesso >= 1", name="grado_concesso"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
+    concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
+    grado_concesso: Mapped[int] = mapped_column(Integer, nullable=False)
+    punti: Mapped[float] = mapped_column(Float, nullable=False, default=100, server_default="100")
+    grado_prima: Mapped[int] = mapped_column(Integer, nullable=False)
+    pct_prima: Mapped[float] = mapped_column(Float, nullable=False)
+    grado_dopo: Mapped[int] = mapped_column(Integer, nullable=False)
+    pct_dopo: Mapped[float] = mapped_column(Float, nullable=False)
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="applicato", server_default="applicato")
+    nuova_istanza_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class Regola(Base):
+    """Un **numero delle regole che il Master può cambiare** (D26: i valori di seed sono dati, non costanti nel
+    codice). Una riga per regola: `chiave` (l'elenco è chiuso, in app/regole.py: aggiungerne una è scrivere lì il
+    suo valore di partenza) e `valore`. Oggi: `rapporto_gradi`, il rapporto fra il peso di un grado e quello del
+    grado prima (D88, D89: `peso(g) = rapporto ^ (g − 1)`). Solo app/regole.py la legge e la scrive."""
+    __tablename__ = "regola"
+    __table_args__ = (CheckConstraint("valore > 0", name="valore"),)
+    chiave: Mapped[str] = mapped_column(String(40), primary_key=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class PgTitolo(Base):

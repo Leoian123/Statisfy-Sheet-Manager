@@ -48,6 +48,13 @@ cui uno status arriva o se ne va, e sono loro ad avvisare le concessioni (`_font
 modo a mano, in scontro, per il tempo che passa, alla morte, dopo il riposo. Solo PG e PNG: l'esemplare di una
 creatura non ha abilità del catalogo (`pg_abilita` non lo prevede), quindi per lui uno status non concede nulla.
 
+**Il blocco di un'abilità (D89).** Il Master può limitare un'abilità di un personaggio a un grado più basso del suo:
+è uno status del catalogo applicato con `blocca`, con la sua durata, la cui istanza indica l'abilità per id
+(`blocco_abilita_id`), il grado usabile (`blocco_grado`) e il moltiplicatore del progresso dei rami che ne discendono
+(`blocco_rami`: 1 = nessun effetto, 0 = fermi). Finché lo status è addosso l'abilità si usa a quel grado
+(`blocchi_di`, letto da app/pg_abilita.py); l'istanza personale non si tocca e le passive restano attive. Finito lo
+status il blocco finisce con lui: nessuna conversione. Solo PG e PNG.
+
 **Avviso alla scadenza (passo 9, D9).** Quando un'istanza a tempo finisce e la definizione dello status ha il flag
 `avvisa_scadenza` (proprio o ereditato), il Master riceve un avviso (app/avvisi.py): fuori dagli scontri da
 `passa_tempo` e da `Scorrere.salva`, in uno scontro da `avvisa_scadenze`, che legge ciò che il motore ha visto scadere
@@ -141,13 +148,16 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
             valore: float = 0, etichetta: str | None = None, chiave: str | None = None, polarita: str | None = None,
             tipo_danno_voce_id: int | None = None, statistica_id: int | None = None, origine_voce_id: int | None = None,
             applicata_da: int | None = None, visibile: bool = True, veicolo: str | None = None,
-            origine_pg_abilita_id: int | None = None, usata_da_pg_id: int | None = None) -> StatusIstanza:
+            origine_pg_abilita_id: int | None = None, usata_da_pg_id: int | None = None,
+            blocco_abilita_id: int | None = None, blocco_grado: int | None = None,
+            blocco_rami: float | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
     `visibile` falso = il giocatore non lo vede (D53).
     L'origine (D55): `veicolo` dice come è arrivato (`mano`, `abilita`, `sistema`; vuoto = non registrato);
     `origine_pg_abilita_id` e `usata_da_pg_id` sono l'istanza dell'abilità usata e il PG che l'ha usata;
     `applicata_da` è l'utente che ha fatto la richiesta; `origine_voce_id` la voce del catalogo che l'ha causato, se
     ce n'è una (per un'abilità: la sua definizione).
+    `blocco_*` (D89): l'istanza limita un'abilità del portatore a un grado usabile (vedi `blocca`, che li valida).
     Non controlla le regole del gioco (stack che si sommano, soglia, combinazioni): quelle stanno in
     `applica_con_regole` e nel motore, che finiscono qui. Non controlla nemmeno chi chiama: lo fanno le rotte."""
     if not isinstance(status_id, int) or isinstance(status_id, bool) or db.get(Status, status_id) is None:
@@ -163,7 +173,10 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
                       tipo_danno_voce_id=tipo_danno_voce_id, statistica_id=statistica_id,
                       visibile_al_giocatore=bool(visibile),
                       origine_voce_id=origine_voce_id, applicata_da=applicata_da, applicata_at=_ora(),
-                      veicolo=veicolo, origine_pg_abilita_id=origine_pg_abilita_id, usata_da_pg_id=usata_da_pg_id)
+                      veicolo=veicolo, origine_pg_abilita_id=origine_pg_abilita_id, usata_da_pg_id=usata_da_pg_id,
+                      blocco_abilita_id=blocco_abilita_id,
+                      blocco_grado=blocco_grado if blocco_abilita_id is not None else None,
+                      blocco_rami=blocco_rami if blocco_abilita_id is not None else None)
     db.add(r)
     db.flush()
     _fonti_cambiate(db, p, prima, applicata_da)
@@ -178,6 +191,54 @@ def rimuovi(db: Session, r: StatusIstanza) -> None:
     db.delete(r)
     db.flush()
     _fonti_cambiate(db, p, prima, None)
+
+
+# ---------------------------------------------------------------- il blocco di un'abilità (D89)
+
+def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami: float = 1.0,
+           durata_s: int | None = None, applicata_da: int | None = None, visibile: bool = True) -> StatusIstanza:
+    """**Il Master limita un'abilità del portatore a un grado usabile** (D89): applica lo status `rif` (id o nome,
+    dal catalogo) con la sua durata (`durata_s` vuoto = perenne), e l'istanza indica l'abilità per id, il grado a cui
+    si usa finché lo status dura e `rami`, il moltiplicatore del progresso dei rami che ne discendono (da 0 a 1:
+    1 = nessun effetto, 0 = fermi; lo decide il Master, nessuna formula).
+    Non è una concessione: una concessione non abbassa mai un'abilità (D88). Non passa dalle regole degli stack:
+    ogni blocco è un'istanza a sé, anche dello stesso status, perché riguarda un'abilità precisa.
+    Il portatore deve conoscere l'abilità, che deve essere di un tipo con i gradi (incantesimo, miracolo, skill)."""
+    if not isinstance(p, (Character, Npc)):
+        raise IstanzaNonValida("Solo un PG o un PNG ha abilità del catalogo da limitare.")
+    sid = ST.risolvi(ST.per_scontro(db), rif)
+    if sid is None:
+        raise IstanzaNonValida(f"«{rif}» non è uno status del catalogo.")
+    if db.get(Status, sid).voce.stato == "archiviata":
+        raise IstanzaNonValida("Questo status è archiviato: non si applica più.")
+    a = PA.definizione(db, abilita_id)
+    if a is None or not PA.matura_progresso(a):
+        raise IstanzaNonValida("Si limita un incantesimo, un miracolo o una skill del catalogo: le abilità che hanno "
+                               "i gradi.")
+    if PA.conosce(db, p, a.voce_id) is None:
+        raise IstanzaNonValida(f"{p.name} non conosce «{a.voce.nome}»: non c'è nulla da limitare.")
+    x = PA.x_di(a)
+    if isinstance(grado, bool) or not isinstance(grado, int) or not 1 <= grado <= x:
+        raise IstanzaNonValida(f"Il grado usabile va da 1 a {x} (il grado X di «{a.voce.nome}»).")
+    if isinstance(rami, bool) or not isinstance(rami, (int, float)) or not 0 <= rami <= 1:
+        raise IstanzaNonValida("Il progresso dei rami è un moltiplicatore da 0 (fermi) a 1 (nessun effetto).")
+    return applica(db, p, sid, durata_s=durata_s, applicata_da=applicata_da, visibile=visibile, veicolo="mano",
+                   blocco_abilita_id=a.voce_id, blocco_grado=grado, blocco_rami=float(rami))
+
+
+def blocchi_di(db: Session, p) -> list[dict]:
+    """I blocchi che il portatore ha addosso adesso (D89), nell'ordine in cui sono arrivati:
+    [{istanza_id, status_id, nome (dello status), abilita_id, grado, rami, visibile, durata_s}]. Nessuna riga, nessun
+    blocco: costa una lettura. Solo PG e PNG."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return []
+    col = getattr(StatusIstanza, COLONNA[type(p)])
+    righe = list(db.scalars(select(StatusIstanza).where(col == p.id, StatusIstanza.blocco_abilita_id.is_not(None))
+                            .order_by(StatusIstanza.id)))
+    return [{"istanza_id": r.id, "status_id": r.status_id, "nome": r.etichetta or db.get(Status, r.status_id).voce.nome,
+             "abilita_id": r.blocco_abilita_id, "grado": int(r.blocco_grado),
+             "rami": 1.0 if r.blocco_rami is None else float(r.blocco_rami),
+             "visibile": bool(r.visibile_al_giocatore), "durata_s": r.durata_s} for r in righe]
 
 
 # ---------------------------------------------------------------- lo status come fonte di concessioni (D81)
@@ -289,7 +350,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     """Gli status che il portatore ha addosso, come li mostra la scheda: [{id, status_id, nome, descrizione, polarita,
     durata_s (None = perenne), turni (la durata in turni di scontro, 0 = perenne), stack, valore, chiave,
     tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_pg_abilita_id, origine_abilita,
-    usata_da_pg_id, usata_da}],
+    usata_da_pg_id, usata_da, blocco ({abilita_id, abilita, grado, rami} se l'istanza limita un'abilità, D89)}],
     nell'ordine in cui sono arrivati. In coda, gli status **posseduti come tratto** (passo 9): stessa forma, `id`
     vuoto e `tratto` = {concessione_id, fonte_id, fonte, fonte_tipo}; restano finché il portatore possiede la fonte. Gli ultimi cinque sono l'origine (D55): come è arrivato (`mano`, `abilita`,
     `sistema`; vuoto = non registrato) e, per un'abilità, l'istanza che l'ha causato, il nome della sua definizione
@@ -320,7 +381,12 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "veicolo": r.veicolo, "origine_pg_abilita_id": r.origine_pg_abilita_id,
                     "origine_abilita": _nome_abilita(db, r),
                     "usata_da_pg_id": r.usata_da_pg_id,
-                    "usata_da": _nome_pg(db, r.usata_da_pg_id)})
+                    "usata_da": _nome_pg(db, r.usata_da_pg_id),
+                    # D89: se l'istanza limita un'abilità, quale (per id, con il nome letto adesso) e come
+                    "blocco": {"abilita_id": r.blocco_abilita_id, "abilita": _nome_di_voce(db, r.blocco_abilita_id),
+                               "grado": r.blocco_grado,
+                               "rami": 1 if r.blocco_rami is None else rules.clean(r.blocco_rami)}
+                    if r.blocco_abilita_id is not None else None})
     tratti = _tratti(db, p)
     if tratti:
         flags = flags or {d["id"]: d["flags"] for d in ST.definizioni(db)}
@@ -331,7 +397,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "valore": rules.clean(t["valore"]), "chiave": "", "statistica_id": None, "tipo_danno": None,
                     "origine_voce_id": t["fonte_id"], "applicata_at": t.get("acquisito_at") or "", "visibile": True,
                     "flags": list(flags.get(t["status_id"], ())), "veicolo": "sistema", "origine_pg_abilita_id": None,
-                    "origine_abilita": None, "usata_da_pg_id": None, "usata_da": None,
+                    "origine_abilita": None, "usata_da_pg_id": None, "usata_da": None, "blocco": None,
                     "tratto": {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo")}})
     return out
 
@@ -405,6 +471,8 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
         st["nascosto"] = True
     if r.scatto_s:
         st["scatto_s"] = r.scatto_s
+    if r.blocco_abilita_id is not None:  # D89: il blocco viaggia con l'istanza: se un «Annulla» la ricrea, resta
+        st["blocco"] = {"abilita_id": r.blocco_abilita_id, "grado": r.blocco_grado, "rami": r.blocco_rami}
     return st
 
 
@@ -429,7 +497,17 @@ def _campi(tab: dict, st: dict) -> dict:
             "etichetta": st.get("nome") if st.get("nome") and st.get("nome") != d.get("nome") else None,
             "chiave": (stat[:40] or None) if voce is None else None, "tipo_danno_voce_id": tipo_voce,
             "statistica_id": statistica,
-            "polarita": pol if pol in ST.POLARITA and pol != d.get("polarita") else None}
+            "polarita": pol if pol in ST.POLARITA and pol != d.get("polarita") else None,
+            **_blocco_di(st)}
+
+
+def _blocco_di(st: dict) -> dict:
+    """Il blocco (D89) che un'istanza dello stato porta con sé, come colonne; vuoto se non ne porta."""
+    b = st.get("blocco")
+    if not isinstance(b, dict) or b.get("abilita_id") is None or b.get("grado") is None:
+        return {}
+    return {"blocco_abilita_id": int(b["abilita_id"]), "blocco_grado": int(b["grado"]),
+            "blocco_rami": None if b.get("rami") is None else float(b["rami"])}
 
 
 def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:

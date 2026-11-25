@@ -55,6 +55,14 @@ export interface AbilitaConosciuta {
    *  al primo uso dell'abilità concessa (finché è senza progresso se ne va con la concessione). */
   provvisoria?: boolean; livello_concesso?: number | null; concessa_id?: number | null;
   personale?: { id: number; grado: number; pct: number; usi: number; provvisoria: boolean; istanze: number } | null;
+  /** D88, D89: `grado_abilita` è il grado a cui il personaggio **agisce**. `grado_proprio` = quello delle sole
+   *  istanze sue (0 se non ne ha). `prestito` = una fonte la concede sopra il suo grado. `blocco` = lo status che la
+   *  limita a un grado usabile (`attivo` = sotto quello che avrebbe). `progresso_rami` = su un ramo, il
+   *  moltiplicatore del progresso imposto da un blocco su un'abilità da cui discende (vuoto = nessun effetto).
+   *  `barra_nascosta` = finché vale un prestito o un blocco la scheda mostra il grado a cui agisce, non la barra
+   *  personale: esiste e avanza, e torna visibile com'è quando finiscono. */
+  grado_proprio?: number; prestito?: boolean; progresso_rami?: number | null; barra_nascosta?: boolean;
+  blocco?: { grado: number; rami: number; status_id: number | null; status: string; istanza_id: number | null; attivo: boolean } | null;
   /** base più varianti */
   mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
   varianti: Particolarita[]; specializzazioni: Particolarita[];
@@ -70,7 +78,25 @@ export interface Conosciute {
   tolte?: number[];
   /** la richiesta di specializzazione nata perché l'abilità è arrivata al grado X */
   richiesta_id?: number;
+  /** D89: che cosa è successo dando un avanzamento */
+  avanzamento?: Avanzamento;
 }
+/** Un avanzamento dato dal Master (D89): i punti si scrivono sull'istanza personale con il cambio fra il grado a cui
+ *  il personaggio agisce e il suo grado reale. `avanzo` = punti che non hanno trovato posto (grado X, 100%). */
+export interface Avanzamento {
+  istanza_id: number; punti: number; moltiplicatore: number; grado_prima: number; pct_prima: number; grado: number; pct: number;
+  avanzo: number; agito: number; passi: { grado: number; agito: number; cambio: number; punti: number; pct: number }[]; avvisi: string[];
+}
+/** Un insight (D88): l'avanzamento che il programma ha dato da solo quando il personaggio ha ricevuto di nuovo
+ *  un'abilità che aveva già a un grado non inferiore. `modificabile` = l'istanza è rimasta come l'insight l'ha
+ *  lasciata: si può ancora cambiare, annullare o convertire in una nuova istanza. */
+export interface Insight {
+  id: number; pg_id: number | null; npc_id: number | null; portatore: string; istanza_id: number; abilita_id: number; abilita: string;
+  fonte: string | null; fonte_tipo: string | null; grado_concesso: number; punti: number;
+  grado_prima: number; pct_prima: number; grado_dopo: number; pct_dopo: number;
+  stato: "applicato" | "annullato" | "riappreso"; nuova_istanza_id: number | null; creato_at: string; modificabile: boolean;
+}
+export interface Regola { chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number }
 
 /** Un uso registrato dell'istanza (lo storico, D2): con quali nodi, con che grado, se era overcast. */
 export interface UsoAbilita {
@@ -94,6 +120,9 @@ export const pgAbilitaApi = {
   /** D81: l'istanza personale di un'abilità concessa, quella su cui il Master alza il progresso. Se non c'è ancora
    *  nasce adesso allo 0%, come al primo uso. `id` nella risposta è l'istanza personale. */
   personale: (istanza: number) => request<Conosciute>("POST", `/abilita/istanze/${istanza}/personale`),
+  /** D89: dà un avanzamento in punti percentuali. Il server applica il cambio (prestito, blocco, rami); indicando il
+   *  livello concesso avanza l'istanza personale, che nasce se manca. */
+  avanza: (istanza: number, punti: number) => request<Conosciute>("POST", `/abilita/istanze/${istanza}/avanza`, { punti }),
   /** Torna ai fondamentali (D62): nasce una nuova istanza della stessa abilità, al grado I. Il Master, per PG e PNG. */
   riapprendi: (istanza: number) => request<Conosciute>("POST", `/abilita/istanze/${istanza}/riapprendi`),
   /** Lo stesso dalla scheda del PG: il suo giocatore (o il Master). Ritorna la scheda aggiornata. */
@@ -107,4 +136,17 @@ export const pgAbilitaApi = {
   modificaParticolarita: (id: number, body: { mech?: Aggiunta; contesto_dio?: string | null; modificatori?: RigaMod[] }) =>
     request<Conosciute>("PATCH", `/abilita/particolarita/${id}`, body),
   rimuoviParticolarita: (id: number) => request<Conosciute>("DELETE", `/abilita/particolarita/${id}`),
+};
+
+/** Gli insight (D88) e i numeri delle regole (D88, D89). */
+export const insightApi = {
+  /** Il Master: gli insight applicati, dal più recente. */
+  elenco: () => request<{ insight: Insight[] }>("GET", "/insight"),
+  /** Il Master cambia quanto vale: punti maturati al grado ricevuto (100 = ciò che il programma dà). */
+  modifica: (id: number, punti: number) => request<{ insight: Insight }>("PATCH", `/insight/${id}`, { punti }),
+  annulla: (id: number) => request<{ insight: Insight }>("POST", `/insight/${id}/annulla`),
+  /** Al posto dell'insight il personaggio riapprende l'abilità da zero (D62): il giocatore per il suo PG, o il Master. */
+  riapprendi: (pg: number, id: number) => request<{ istanza_id: number }>("POST", `/characters/${pg}/insight/${id}/riapprendi`),
+  regole: () => request<{ regole: Regola[] }>("GET", "/regole"),
+  imposta: (chiave: string, valore: number) => request<{ regole: Regola[] }>("PUT", `/regole/${chiave}`, { valore }),
 };

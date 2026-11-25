@@ -6,6 +6,8 @@ import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, 
 /** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità) o "s:<id>" (uno status); i numeri sono testo. */
 export interface BozzaConc {
   id: number | null; oggetto: string; vincolata: boolean; grado: string; stack: string; valore: string; durata: string;
+  /** D90: il numero massimo di consegne per personaggio; vuoto = senza limite */
+  limite?: string;
 }
 
 const testoNum = (n: number | undefined | null) => (n == null ? "" : String(n).replace(".", ","));
@@ -13,11 +15,12 @@ const testoNum = (n: number | undefined | null) => (n == null ? "" : String(n).r
 export function bozzaConcDa(c: Concessione): BozzaConc {
   const p = c.parametri ?? {};
   return { id: c.id, oggetto: `${c.oggetto_tipo === "status" ? "s" : "a"}:${c.oggetto_id}`, vincolata: c.vincolata,
-           grado: testoNum(p.grado), stack: testoNum(p.stack), valore: testoNum(p.valore), durata: testoNum(p.durata_s) };
+           grado: testoNum(p.grado), stack: testoNum(p.stack), valore: testoNum(p.valore), durata: testoNum(p.durata_s),
+           limite: testoNum(c.limite_consegne) };
 }
 
 export function bozzaConcVuota(): BozzaConc {
-  return { id: null, oggetto: "", vincolata: false, grado: "", stack: "", valore: "", durata: "" };  // predefinito: non vincolata (D80)
+  return { id: null, oggetto: "", vincolata: false, grado: "", stack: "", valore: "", durata: "", limite: "" };  // predefinito: non vincolata (D80)
 }
 
 /** Il tipo e l'id dell'oggetto scelto; null se non è stato scelto. */
@@ -52,8 +55,18 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
       if (d != null && b.vincolata) return `${n}: uno status vincolato non ha durata: resta finché si ha ciò che lo concede.`;
       if (d != null && (!Number.isInteger(d) || d < 1)) return `${n}: la durata è un numero intero di secondi, oppure vuota.`;
     }
+    const l = num(b.limite ?? "");
+    if (l != null && (!Number.isInteger(l) || l < 1 || l > 999)) return `${n}: il limite di consegne è un intero da 1 a 999, oppure vuoto (senza limite).`;
   }
   return "";
+}
+
+/** D90: uno status che consegna un'abilità (non vincolata) senza un limite di consegne va segnalato a chi lo scrive:
+ *  ogni riapplicazione la consegna di nuovo, e chi la ha già riceve un insight. Solo un avviso, non un errore. */
+export function avvisoSenzaLimite(b: BozzaConc, fonteStatus: boolean): string {
+  const o = oggettoDi(b);
+  if (!fonteStatus || !o || o.tipo !== "abilita" || b.vincolata || (b.limite ?? "").trim()) return "";
+  return "Senza un limite di consegne: ogni volta che lo status viene riapplicato a chi non lo ha, l'abilità viene consegnata di nuovo, e chi la ha già riceve un insight.";
 }
 
 /** Le concessioni come si mandano al server (le bozze devono essere senza errori). */
@@ -65,7 +78,9 @@ export function righeConcDa(righe: BozzaConc[]): RigaConcessione[] {
     const put = (k: string, s: string) => { const v = num(s); if (v != null && !Number.isNaN(v)) p[k] = v; };
     if (o.tipo === "abilita") put("grado", b.grado);
     else { put("stack", b.stack); put("valore", b.valore); if (!b.vincolata) put("durata_s", b.durata); }
-    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: b.vincolata, parametri: Object.keys(p).length ? p : null }];
+    const l = num(b.limite ?? "");  // vuoto = senza limite: il campo non si manda
+    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: b.vincolata, parametri: Object.keys(p).length ? p : null,
+              ...(l != null && !Number.isNaN(l) ? { limite_consegne: l } : {}) }];
   });
 }
 

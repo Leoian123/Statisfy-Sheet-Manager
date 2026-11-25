@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Concedibili, Concessione, TitoloDef } from "../src/api/titoli.ts";
-import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, bozzaConcVuota, dettaglioTitolo, erroreConcessioni, motivoNonDare, oggettoDi, righeConcDa } from "../src/lib/titoli.ts";
+import { avvisoSenzaLimite, bonusDa, bonusDi, bonusTesti, bozzaConcDa, bozzaConcVuota, dettaglioTitolo, erroreConcessioni, motivoNonDare, oggettoDi, righeConcDa } from "../src/lib/titoli.ts";
 
 const CAT: Concedibili = {
   abilita: [{ id: 93, nome: "Re dei Giochi", tipo: "passiva", x: 10, archiviata: false }, { id: 7, nome: "Spada", tipo: "skill", x: 5, archiviata: false }],
@@ -62,4 +62,21 @@ test("perché un titolo non si dà, e il dettaglio da leggere", () => {
   assert.deepEqual(bonusDa([riga], "  ", true), [{ vincolata: true, modificatori: [riga] }]);
   assert.deepEqual(bonusDa([riga], " Forza del drago ", false), [{ nome: "Forza del drago", vincolata: false, modificatori: [riga] }]);
   assert.match(d, /Lo possiede: Dante/);
+});
+
+test("D90: il limite di consegne e l'avviso per lo status che consegna un'abilità senza limite", () => {
+  const c: Concessione = { id: 3, fonte_id: 95, oggetto_id: 7, oggetto: "Spada", oggetto_tipo: "abilita", oggetto_sottotipo: "skill",
+    archiviato: false, vincolata: false, parametri: null, modificatori: [], testo: "", limite_consegne: 1 };
+  const b = bozzaConcDa(c);
+  assert.equal(b.limite, "1");
+  assert.deepEqual(righeConcDa([b]), [{ id: 3, oggetto_id: 7, vincolata: false, parametri: null, limite_consegne: 1 }]);
+  // vuoto vuol dire «senza limite», non zero: il campo non si manda
+  assert.deepEqual(righeConcDa([{ ...b, limite: "" }]), [{ id: 3, oggetto_id: 7, vincolata: false, parametri: null }]);
+  assert.match(erroreConcessioni([{ ...b, limite: "0" }], CAT), /limite di consegne/);
+  assert.equal(erroreConcessioni([b], CAT), "");
+  // l'avviso: solo uno status, solo un'abilità consegnata (non vincolata), solo senza limite
+  const senza = { ...b, limite: "" };
+  assert.match(avvisoSenzaLimite(senza, true), /insight/);
+  assert.deepEqual([avvisoSenzaLimite(senza, false), avvisoSenzaLimite(b, true), avvisoSenzaLimite({ ...senza, vincolata: true }, true),
+                    avvisoSenzaLimite({ ...senza, oggetto: "s:92" }, true)], ["", "", "", ""]);
 });

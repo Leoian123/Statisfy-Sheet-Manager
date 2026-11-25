@@ -1,0 +1,91 @@
+"""I numeri delle regole che il Master può cambiare (tabella `regola`; D26, D88, D89).
+
+È **il solo modulo che legge e scrive `regola`**. Un valore di seed è un dato, non una costante nel codice (D26):
+il programma lo scrive una volta, quando la riga manca, e da lì vale ciò che c'è nella tabella. L'elenco delle regole
+è chiuso (`REGOLE`): aggiungerne una è scrivere qui il suo valore di partenza e i suoi limiti.
+
+Oggi c'è una sola regola:
+- `rapporto_gradi` (seed 1,6): il rapporto fra il peso di un grado e quello del grado prima. È il numero della
+  **conversione unica** fra gradi di D88 e D89, `peso(g) = rapporto ^ (g − 1)` (app/progresso.py): la usano
+  l'insight, il prestito e il blocco.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+import math
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .models import Regola
+
+RAPPORTO_GRADI = "rapporto_gradi"
+# {chiave: {seed, min, max, nome, descrizione}}. `seed` = il valore di partenza, provvisorio (D26).
+REGOLE: dict[str, dict] = {
+    RAPPORTO_GRADI: {
+        "seed": 1.6, "min": 1.0, "max": 10.0, "nome": "Rapporto fra i gradi",
+        "descrizione": "Quanto pesa un grado rispetto a quello prima: peso(g) = rapporto ^ (g − 1). Decide quanto "
+                       "vale un insight (D88) e quanto il progresso è amplificato in un prestito o ridotto in un "
+                       "blocco (D89). Con 1 tutti i gradi pesano uguale."},
+}
+
+
+class RegolaNonValida(ValueError):
+    pass
+
+
+def _definizione(chiave: str) -> dict:
+    d = REGOLE.get(chiave)
+    if d is None:
+        raise RegolaNonValida(f"«{chiave}» non è una regola del programma (oggi: {', '.join(REGOLE)}).")
+    return d
+
+
+def valore(db: Session, chiave: str) -> float:
+    """Il valore che vale adesso: quello scritto nella tabella; se la riga manca (un database appena creato, prima
+    del seed), il valore di partenza."""
+    d = _definizione(chiave)
+    v = db.scalar(select(Regola.valore).where(Regola.chiave == chiave))
+    return float(v) if v is not None else float(d["seed"])
+
+
+def rapporto_gradi(db: Session) -> float:
+    """Il rapporto fra i pesi di due gradi consecutivi (D88, D89)."""
+    return valore(db, RAPPORTO_GRADI)
+
+
+def imposta(db: Session, chiave: str, v) -> float:
+    """Il Master cambia il valore di una regola. Vale da subito per ogni calcolo; ciò che è già stato dato non si
+    ricalcola."""
+    d = _definizione(chiave)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not d["min"] <= v <= d["max"]:
+        raise RegolaNonValida(f"{d['nome']}: un numero da {_n(d['min'])} a {_n(d['max'])}.")
+    r = db.get(Regola, chiave)
+    if r is None:
+        db.add(Regola(chiave=chiave, valore=float(v)))
+    else:
+        r.valore = float(v)
+    db.flush()
+    return float(v)
+
+
+def semina(db: Session) -> int:
+    """Scrive le regole che mancano con il loro valore di partenza (seed e avvio). Ritorna quante ne ha scritte."""
+    presenti = set(db.scalars(select(Regola.chiave)))
+    nuove = [Regola(chiave=k, valore=float(d["seed"])) for k, d in REGOLE.items() if k not in presenti]
+    db.add_all(nuove)
+    db.flush()
+    return len(nuove)
+
+
+def tutte(db: Session) -> list[dict]:
+    """[{chiave, nome, descrizione, valore, seed, min, max}], nell'ordine dell'elenco."""
+    scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all())
+    return [{"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
+             "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"]}
+            for k, d in REGOLE.items()]
+
+
+def _n(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else str(x).replace(".", ",")

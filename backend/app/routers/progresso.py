@@ -1,0 +1,111 @@
+"""I numeri delle regole e gli insight (D88, D89).
+
+- **`/api/regole`** (solo Master): i numeri delle regole che il Master può cambiare (app/regole.py). Oggi il
+  rapporto fra i gradi, da cui dipende quanto vale un insight e quanto il progresso è amplificato in un prestito o
+  ridotto in un blocco.
+- **`/api/insight`** (solo Master): gli insight che il programma ha applicato da solo (app/insight.py). Il Master
+  ne cambia i punti o li annulla.
+- **`/api/characters/{id}/insight/{insight_id}/riapprendi`** (il giocatore per il suo PG, o il Master): al posto
+  dell'insight il personaggio riapprende l'abilità da zero come nuova istanza (D62). Nessuna approvazione.
+
+Gli insight applicati di un PG arrivano con la scheda (`GET /api/characters/{id}`, campo `insight`).
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import insight as INS
+from .. import regole
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..models import User
+from .characters import get_char, save
+
+router = APIRouter(tags=["progresso"])
+
+
+class RegolaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    valore: float = Field(allow_inf_nan=False)
+
+
+class InsightIn(BaseModel):
+    """`punti` = quanto vale l'insight, in punti maturati al grado ricevuto (100 = ciò che il programma dà)."""
+    model_config = ConfigDict(extra="forbid")
+    punti: float = Field(gt=0, le=INS.PUNTI_MAX, allow_inf_nan=False)
+
+
+@router.get("/api/regole", dependencies=[Depends(require_master)])
+def leggi_regole(db: Session = Depends(get_db)):
+    """I numeri delle regole: {regole: [{chiave, nome, descrizione, valore, seed, min, max}]}."""
+    return {"regole": regole.tutte(db)}
+
+
+@router.put("/api/regole/{chiave}", dependencies=[Depends(require_master)])
+def imposta_regola(chiave: str, data: RegolaIn, db: Session = Depends(get_db)):
+    """Cambia il valore di una regola. Vale da subito; ciò che è già stato dato non si ricalcola."""
+    if chiave not in regole.REGOLE:
+        raise HTTPException(404, "Regola non trovata.")
+    try:
+        regole.imposta(db, chiave, data.valore)
+    except regole.RegolaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return {"regole": regole.tutte(db)}
+
+
+@router.get("/api/insight", dependencies=[Depends(require_master)])
+def elenco(stato: Literal["applicato", "annullato", "riappreso", "tutti"] = "applicato", db: Session = Depends(get_db)):
+    """Gli insight, dal più recente. Senza indicare lo stato: quelli applicati."""
+    return {"insight": INS.tutti(db, stato=None if stato == "tutti" else stato)}
+
+
+def _insight(db: Session, insight_id: int):
+    ins = INS.per_id(db, insight_id)
+    if ins is None:
+        raise HTTPException(404, "Insight non trovato.")
+    return ins
+
+
+@router.patch("/api/insight/{insight_id}", dependencies=[Depends(require_master)])
+def modifica(insight_id: int, data: InsightIn, db: Session = Depends(get_db)):
+    """Il Master cambia quanto vale un insight: l'istanza torna a com'era e avanza con i punti indicati."""
+    ins = _insight(db, insight_id)
+    try:
+        INS.modifica(db, ins, data.punti)
+    except INS.InsightNonValido as ex:
+        raise HTTPException(409, str(ex)) from None
+    db.commit()
+    return {"insight": INS.uno(db, ins)}
+
+
+@router.post("/api/insight/{insight_id}/annulla", dependencies=[Depends(require_master)])
+def annulla(insight_id: int, db: Session = Depends(get_db)):
+    """Il Master toglie un insight: l'istanza torna al grado e alla percentuale di prima."""
+    ins = _insight(db, insight_id)
+    try:
+        INS.annulla(db, ins)
+    except INS.InsightNonValido as ex:
+        raise HTTPException(409, str(ex)) from None
+    db.commit()
+    return {"insight": INS.uno(db, ins)}
+
+
+@router.post("/api/characters/{char_id}/insight/{insight_id}/riapprendi", status_code=201)
+def riapprendi(char_id: int, insight_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Al posto dell'insight, riapprendere** (D88, D62): l'insight si toglie e nasce una nuova istanza della stessa
+    abilità, al grado I. Lo sceglie il giocatore per il suo PG, o il Master. Ritorna la scheda e l'istanza nata."""
+    c = get_char(char_id, user, db)
+    ins = INS.per_id(db, insight_id)
+    if ins is None or ins.pg_id != c.id:
+        raise HTTPException(404, "Insight non trovato.")
+    try:
+        INS.riapprendi(db, ins)
+    except INS.InsightNonValido as ex:
+        raise HTTPException(409, str(ex)) from None
+    nuova = ins.nuova_istanza_id
+    return {"character": save(db, c, user), "istanza_id": nuova}

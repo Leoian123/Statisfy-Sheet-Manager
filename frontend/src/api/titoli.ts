@@ -18,8 +18,13 @@ export interface Concessione {
   oggetto_tipo: "abilita" | "status" | null; oggetto_sottotipo: string | null; archiviato: boolean;
   vincolata: boolean; parametri: ParametriConcessione | null; modificatori: Modificatore[]; testo: string;
   ereditata?: boolean; vale?: boolean;
+  /** D90: quante volte al massimo uno stesso personaggio la riceve (vuoto = senza limite); `avviso` = ciò che il
+   *  server segnala a chi scrive la fonte (uno status che consegna un'abilità senza limite) */
+  limite_consegne?: number | null; avviso?: string | null;
 }
-export interface RigaConcessione { id?: number | null; oggetto_id: number; vincolata: boolean; parametri?: ParametriConcessione | null }
+export interface RigaConcessione {
+  id?: number | null; oggetto_id: number; vincolata: boolean; parametri?: ParametriConcessione | null; limite_consegne?: number;
+}
 /** Un bonus scritto nell'editor di una fonte: nasce la passiva (con quel nome, o uno proposto) e la concessione. */
 export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[] }
 

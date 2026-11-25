@@ -16,6 +16,10 @@ Il Master può dare, togliere e modificare uno status su qualsiasi portatore (PG
 qualunque momento, dentro o fuori da uno scontro: `/portatori/{tipo}/{id}` e `/istanze/{id}`. Lo status si sceglie dal
 catalogo. Sono le tre operazioni di app/status_istanze.py; se il portatore è in uno scontro in corso, lo scontro le
 vede alla sua prossima azione.
+
+**Il blocco di un'abilità (D89)**: lo stesso `POST /portatori/{tipo}/{id}` con `blocco` = {abilita_id, grado, rami}
+applica lo status come limite di un'abilità del personaggio: finché dura, l'abilità si usa a quel grado. È
+un'istanza a sé (non passa dalle regole degli stack) e si toglie come ogni altro status.
 """
 from __future__ import annotations
 
@@ -229,11 +233,23 @@ def elimina_combinazione(regola_id: int, db: Session = Depends(get_db)):
 Tipo = Literal["pg", "npc", "creatura"]
 
 
+class BloccoIn(BaseModel):
+    """Il blocco di un'abilità (D89): `abilita_id` = l'abilità del catalogo che il personaggio conosce; `grado` = il
+    grado a cui la usa finché lo status dura; `rami` = moltiplicatore del progresso dei rami che ne discendono
+    (1 = nessun effetto, 0 = fermi)."""
+    model_config = ConfigDict(extra="forbid")
+    abilita_id: int
+    grado: int = Field(ge=1, le=99)
+    rami: float = Field(1, ge=0, le=1, allow_inf_nan=False)
+
+
 class ApplicaIn(BaseModel):
     """`status` = id oppure nome dello status del catalogo. Durata: `durata_s` in secondi, oppure `perenne`; senza
     nessuno dei due vale la durata suggerita dello status e, se non ne ha, resta finché non viene rimosso.
-    `visibile` falso = il giocatore non lo vede (D53): lo status agisce comunque."""
+    `visibile` falso = il giocatore non lo vede (D53): lo status agisce comunque.
+    `blocco` (D89): lo status limita un'abilità del personaggio a un grado usabile."""
     model_config = ConfigDict(extra="forbid")
+    blocco: BloccoIn | None = None
     status: int | str
     durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
     perenne: bool = False
@@ -294,6 +310,18 @@ def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_
     if durata is None and not data.perenne:
         sid = status.id_di(db, data.status)
         durata = next((d["durata_suggerita_s"] for d in status.definizioni(db) if d["id"] == sid), None)
+    if data.blocco is not None:  # D89: il limite di un'abilità, un'istanza a sé
+        try:
+            r = SI.blocca(db, p, data.status, data.blocco.abilita_id, data.blocco.grado, rami=data.blocco.rami,
+                          durata_s=durata, applicata_da=user.id, visibile=data.visibile)
+        except SI.IstanzaNonValida as ex:
+            raise HTTPException(422, str(ex)) from None
+        riga = next(x for x in SI.di(db, p, nascosti=True) if x["id"] == r.id)
+        testo = f"{riga['nome']}: «{riga['blocco']['abilita']}» limitata al grado {riga['blocco']['grado']}."
+        if data.visibile:
+            _annota(p, [f"Master: {testo}"])
+        db.commit()
+        return {**_addosso(db, p), "registro": [testo], "richieste": []}
     try:
         esito = SI.applica_con_regole(db, p, data.status, durata_s=durata, stack=data.stack, valore=data.valore,
                                       chiave=data.chiave, applicata_da=user.id, visibile=data.visibile)

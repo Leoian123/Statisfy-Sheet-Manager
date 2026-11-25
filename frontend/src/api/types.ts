@@ -1,5 +1,5 @@
 // Tipi del contratto API v1 (docs/API.md). Il frontend non calcola regole: mostra ciò che riceve.
-import type { AbilitaConosciuta } from "./pgAbilita";
+import type { AbilitaConosciuta, Insight } from "./pgAbilita";
 import type { Mech } from "./mech";
 import type { Spiegazione } from "./modificatori";
 import type { TalentoPosseduto } from "./talenti";
@@ -228,6 +228,9 @@ export interface Character {
   /** Le abilità del catalogo che il personaggio conosce (passo 7b): un albero già ordinato, con l'abilità effettiva
    *  di ogni nodo. Quelle scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59). */
   abilita: AbilitaConosciuta[];
+  /** Gli insight applicati (D88): ciò che il programma ha dato da solo quando il personaggio ha ricevuto di nuovo
+   *  un'abilità che aveva già. */
+  insight?: Insight[];
   /** I titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo. */
   titoli: TitoloPosseduto[];
   /** I titoli scritti sulla scheda prima del catalogo: dato di prima, solo da leggere, non contano nei numeri (D59). */
@@ -457,6 +460,9 @@ export interface StatusAddosso {
   flags?: string[];
   /** passo 9: lo ha perché una fonte che possiede (un titolo) glielo concede come tratto; lo perde con la fonte */
   tratto?: FonteTratto | null;
+  /** D89: lo status limita un'abilità del personaggio a un grado usabile; `rami` = moltiplicatore del progresso dei
+   *  rami che ne discendono (1 = nessun effetto, 0 = fermi) */
+  blocco?: { abilita_id: number; abilita: string; grado: number; rami: number } | null;
 }
 /** Da dove viene un'abilità o uno status concesso da una fonte. `vincolata` (D80): lo ha solo finché ha la fonte.
  *  La fonte può essere uno status (D81); se il giocatore non lo vede (D53) `nascosta` è vero, `fonte_id` è vuoto e

@@ -21,6 +21,12 @@ livello concesso (`livello_concesso`) e, a parte, con il progresso del personagg
 non si corregge da qui (si cambia nella concessione): grado e percentuale si alzano sull'istanza personale, che nasce
 al primo uso oppure quando il Master la apre (`POST /istanze/{id}/personale`).
 
+**Il progresso (D89).** `PATCH /istanze/{id}` resta la correzione a mano di grado e percentuale. Per **dare un
+avanzamento** c'è `POST /istanze/{id}/avanza` con i punti percentuali: si scrivono sull'istanza personale con il
+cambio fra il grado a cui il personaggio agisce e il suo grado reale (amplificati in un prestito, ridotti in un
+blocco, moltiplicati per il progresso dei rami se discende da un'abilità bloccata). Varianti e specializzazioni
+nascono solo sull'istanza personale: sul livello concesso sono rifiutate.
+
 Passo 7c: lo **storico d'uso** di un'istanza (D2), l'uso registrato a mano dal Master (per un PNG, o per ciò che si
 gioca a voce) e la correzione dell'overcast dopo il lancio (D30). Scrive tutto app/uso.py.
 """
@@ -59,6 +65,12 @@ class ImpostaIn(BaseModel):
     grado: int | None = Field(None, ge=1, le=99)
     pct: float | None = Field(None, ge=0, le=100, allow_inf_nan=False)
     cicli_chiusi: int | None = Field(None, ge=0, le=PA.CICLI_MAX)
+
+
+class AvanzaIn(BaseModel):
+    """`punti` = l'avanzamento che il Master dà, in punti percentuali (5 = «+5%»)."""
+    model_config = ConfigDict(extra="forbid")
+    punti: float = Field(gt=0, le=PA.PUNTI_MAX, allow_inf_nan=False)
 
 
 class ParticolaritaIn(BaseModel):
@@ -153,6 +165,24 @@ def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: S
     richiesta = RA.alla_chiusura(db, r, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
     db.commit()
     return _conosciute(db, p, id=r.id, **({"richiesta_id": richiesta.id} if richiesta else {}))
+
+
+@router.post("/istanze/{iid}/avanza")
+def avanza(iid: int, data: AvanzaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Dà un avanzamento** all'abilità (D89): i punti si scrivono sull'istanza personale moltiplicati per il cambio
+    fra il grado a cui il personaggio agisce e il suo grado reale, ricalcolato a ogni grado raggiunto. Indicando il
+    livello concesso vale la sua istanza personale, che nasce se manca. `avanzamento` dice che cosa è successo,
+    `avvisi` ciò che il Master deve sapere (un ramo fermo per un blocco: nulla è stato scritto)."""
+    r, p = _istanza(db, iid)
+    try:
+        sua = PA.personale_di(db, r, crea=True)
+        esito = PA.avanza(db, sua, data.punti)
+    except PA.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    richiesta = RA.alla_chiusura(db, sua, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
+    db.commit()
+    return _conosciute(db, p, id=sua.id, avanzamento=esito, avvisi=esito["avvisi"],
+                       **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
 @router.post("/istanze/{iid}/personale")

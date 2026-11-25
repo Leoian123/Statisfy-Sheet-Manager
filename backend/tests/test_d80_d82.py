@@ -178,7 +178,8 @@ def test_revision_0021_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         colonne = {x["name"]: x for x in inspect(c).get_columns("concessione")}
         assert "modo" not in colonne and colonne["vincolata"]["nullable"] is False
-        assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa", "ck_concessione_rarita"}
+        assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa", "ck_concessione_rarita",
+                                                                                           "ck_concessione_limite_consegne"}  # D90, revisione 0024
         co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)
         righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id)).all()

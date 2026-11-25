@@ -15,6 +15,7 @@ from .web import SecurityHeaders, frontend_dist, page_csp, spa_handler
 from .routers import (abilita, ability_use, catalogo, admin, auth, characters, combat, equipment, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
                       simulatore, status, table, tempo, tickets)
 from .routers import pg_abilita as rotte_pg_abilita
+from .routers import progresso as rotte_progresso
 from .routers import classi as rotte_classi
 from .routers import razze as rotte_razze
 from .routers import richieste_abilita as rotte_richieste_abilita
@@ -78,6 +79,7 @@ for r in (auth.router, rules.router, characters.router, combat.router, equipment
           forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, simulatore.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router, catalogo.router):
     app.include_router(r)
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
+app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e gli insight
 app.include_router(rotte_richieste_abilita.router)  # passo 7d: evoluzione, variante, specializzazione, miracolo
 app.include_router(rotte_titoli.router)  # passo 9: il catalogo dei titoli e i titoli dei personaggi
 app.include_router(rotte_talenti.router)  # passo 10: il catalogo dei talenti e i talenti dei personaggi

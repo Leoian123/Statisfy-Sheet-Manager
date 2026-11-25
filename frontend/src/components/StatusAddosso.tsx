@@ -3,13 +3,16 @@
    un'emorragia è Sanguinamento). Tutti li leggono (il dettaglio sta nel tooltip); solo il Master ne dà uno
    scegliendolo dal catalogo, lo toglie o ne cambia durata e stack, e decide se il giocatore lo vede: uno status
    nascosto agisce comunque, ma il server non lo manda al giocatore. Le regole (stack che si sommano, soglie,
-   combinazioni) le applica il server. */
+   combinazioni) le applica il server.
+   D89: applicando uno status il Master può farne il **blocco** di un'abilità del personaggio: finché dura, l'abilità
+   si usa al grado indicato, e il progresso dei rami che ne discendono può essere rallentato o fermato. */
 import { useState } from "react";
 import { api, errorText } from "../api/client";
 import { durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
 import { origineStatus } from "../lib/status";
 import type { Character } from "../api/types";
 import { n } from "../lib/format";
+import { romano } from "../lib/pgAbilita";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 
@@ -42,6 +45,8 @@ function tip(s: Riga): string {
     s.tratto ? `Lo ha finché possiede «${s.tratto.fonte}»: perdendolo, lo perde` :
     s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
     s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
+    s.blocco ? `Limita «${s.blocco.abilita}» al grado ${romano(s.blocco.grado)}: finché dura la usa a quel grado`
+      + (s.blocco.rami < 1 ? (s.blocco.rami <= 0 ? "; il progresso dei suoi rami è fermo" : `; il progresso dei suoi rami vale ${n(s.blocco.rami * 100)}%`) : "") : "",
     origineStatus(s),
   ].filter(Boolean).join("\n");
 }
@@ -78,6 +83,13 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   const [durata, setDurata] = useState<Durata>({ quanto: "3", unita: "t" });
   const [valore, setValore] = useState("");
   const [visibile, setVisibile] = useState(true);
+  // D89: il blocco di un'abilità. `abilita` = "" finché lo status non è un blocco
+  const [blocco, setBlocco] = useState({ abilita: "", grado: "1", rami: "1" });
+  /** le abilità che si possono limitare: quelle con i gradi, una riga per abilità */
+  const limitabili = [...new Map((c.abilita ?? []).filter((a) => a.tipo === "skill" || a.tipo === "incantesimo" || a.tipo === "miracolo")
+    .map((a) => [a.abilita_id, a] as const)).values()].sort((a, b) => a.nome.localeCompare(b.nome, "it"));
+  const bloccoGrado = Math.floor(Number(blocco.grado)), bloccoRami = Number(blocco.rami.replace(",", "."));
+  const bloccoValido = !blocco.abilita || (bloccoGrado >= 1 && bloccoRami >= 0 && bloccoRami <= 1);
   const [edit, setEdit] = useState<number | null>(null);
   const [nuova, setNuova] = useState<Durata>({ quanto: "3", unita: "t" });
   const [stack, setStack] = useState("1");
@@ -111,10 +123,11 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
       esito = await statusApi.applica("pg", c.id, {
         status: scelto, ...(s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}),
         ...(visibile ? {} : { visibile: false }),
+        ...(blocco.abilita ? { blocco: { abilita_id: Number(blocco.abilita), grado: bloccoGrado, rami: bloccoRami } } : {}),
       });
     });
     if (!out) return;
-    setAddOpen(false); setValore(""); setVisibile(true);
+    setAddOpen(false); setValore(""); setVisibile(true); setBlocco({ abilita: "", grado: "1", rami: "1" });
     if (esito?.richieste?.length) toast("SISTEMA", ["Combinazione di status possibile: trovi la richiesta fra le Decisioni."], { gold: true });
   }
 
@@ -148,6 +161,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
           <li key={s.id ?? `t${s.tratto?.concessione_id ?? s.status_id}`} title={tip(s)}>
             <span className={`chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.nome}{s.stack > 1 ? ` ×${n(s.stack)}` : ""}</span>
             {s.visibile === false && <span className="chip muted" title="Il giocatore non lo vede. Lo status agisce comunque.">nascosto</span>}
+            {s.blocco && <span className="chip warn" title={tip(s)}>{s.blocco.abilita} → {romano(s.blocco.grado)}</span>}
             {s.tratto && <span className="chip gold" title={`Lo ha finché possiede «${s.tratto.fonte}»: non si modifica e non si toglie da qui, si perde con ciò che lo concede`}>da {s.tratto.fonte}</span>}
             <span className="small pg-list-txt">{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
             <span className="lu-turns">{s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}</span>
@@ -192,8 +206,21 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
             <label className="lu-check small pg-st-vis" htmlFor="pg-st-vis" title="Se lo togli, il giocatore non vede lo status: agisce comunque, e nei registri che lui legge non viene nominato">
               <input type="checkbox" id="pg-st-vis" checked={visibile} onChange={(e) => setVisibile(e.target.checked)} /> Visibile al giocatore
             </label>
+            {limitabili.length > 0 && <>
+              <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-b" title="Lo status limita un'abilità del personaggio a un grado più basso del suo, finché dura. L'abilità non perde nulla: grado, percentuale e passive restano i suoi. Il progresso che riceve intanto vale meno.">Limita un'abilità</label>
+                <select className="input" id="pg-st-b" value={blocco.abilita} onChange={(e) => setBlocco({ ...blocco, abilita: e.target.value })}>
+                  <option value="">nessuna</option>
+                  {limitabili.map((a) => <option key={a.abilita_id} value={a.abilita_id}>{a.nome} ({romano(a.grado_proprio ?? a.grado)})</option>)}
+                </select></div>
+              {blocco.abilita && <>
+                <div className="field pg-st-num"><label className="label" htmlFor="pg-st-bg">Grado usabile</label>
+                  <input className="input num" id="pg-st-bg" type="number" min={1} inputMode="numeric" value={blocco.grado} onChange={(e) => setBlocco({ ...blocco, grado: e.target.value })} /></div>
+                <div className="field pg-st-num"><label className="label" htmlFor="pg-st-br" title="Il progresso dei rami che discendono dall'abilità: 1 = nessun effetto, 0,5 = vale la metà, 0 = fermi">Rami ×</label>
+                  <input className="input num" id="pg-st-br" type="number" min={0} max={1} step="any" inputMode="decimal" value={blocco.rami} onChange={(e) => setBlocco({ ...blocco, rami: e.target.value })} /></div>
+              </>}
+            </>}
             <div className="row">
-              <button type="button" className="btn primary" disabled={busy || scelto == null || secondi(durata) === undefined} onClick={applica}>Applica</button>
+              <button type="button" className="btn primary" disabled={busy || scelto == null || secondi(durata) === undefined || !bloccoValido} onClick={applica}>Applica</button>
               <button type="button" className="btn ghost" onClick={() => setAddOpen(false)}>Annulla</button>
             </div>
           </div>

@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AbilitaDef } from "../src/api/abilita.ts";
-import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
+import type { AbilitaConosciuta, Avanzamento, Insight, Particolarita } from "../src/api/pgAbilita.ts";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoAbilita, haSpecializzazioni, haVarianti,
   lettureGrado, maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
-  testoConcesso, testoPotenza,
+  rigaGrado, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza,
 } from "../src/lib/pgAbilita.ts";
 
 function def(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
@@ -147,7 +147,7 @@ test("D81: il livello concesso e il progresso personale si leggono separati", ()
   assert.equal(nomeIstanza({ ...personale, istanze: 2, istanza_n: 2 }), "Spada (personale, 2ª)");
   assert.equal(testoConcesso(personale), "");
   assert.match(lettureGrado(personale), /una fonte la concede al grado IV: finché la concessione vale si usa al grado IV/);
-  assert.match(lettureGrado(personale), /nata al primo uso/);
+  assert.match(lettureGrado(personale), /nata dal prestito/);
   // un'attiva o una passiva concessa non ha un progresso personale
   const attiva = sua({ id: 3, abilita_id: 9, nome: "All In", tipo: "attiva", concessione_id: 8, concessa_da: fonte });
   assert.deepEqual([maturaProgresso(attiva), maturaProgresso(concessa), testoConcesso(attiva)], [false, true, ""]);
@@ -160,4 +160,38 @@ test("D67: la potenza di chi conosce il miracolo dice anche il grado", () => {
   assert.equal(testoPotenza(cura(10, 1, 1500)), "(50 + 0,1 × Fede 1000) × 10 (grado X) = 1500");
   assert.equal(testoPotenza(cura(10, 0, 150)), "50 + 0,1 × Fede 1000 = 150");   // c = 0: il grado non conta
   assert.equal(testoPotenza(sua({ id: 1, abilita_id: 8, nome: "Cura", tipo: "miracolo" })), "");
+});
+
+test("D89: finché vale un prestito o un blocco la riga mostra il grado a cui si agisce, non la barra", () => {
+  const libera = sua({ id: 1, abilita_id: 1, nome: "Spada", grado: 2, pct: 37.4, cicli_chiusi: 1 });
+  assert.equal(rigaGrado(libera), "II · 37% · ⟳1");
+  assert.equal(testoAgito(libera), "");
+  // prestito: Spada reale II, concessa a X
+  const prestito = sua({ id: 2, abilita_id: 1, nome: "Spada", grado: 2, grado_abilita: 10, grado_proprio: 2, livello_concesso: 10,
+                         concessa_id: 1, prestito: true, barra_nascosta: true });
+  assert.equal(rigaGrado(prestito), "agisce al X");
+  assert.match(testoAgito(prestito), /in prestito al grado X.*vale di più/);
+  // blocco: Spada reale VIII, bloccata a III da uno status
+  const blocco = sua({ id: 3, abilita_id: 1, nome: "Spada", grado: 8, grado_abilita: 3, grado_proprio: 8, barra_nascosta: true,
+                       blocco: { grado: 3, rami: 1, status_id: 5, status: "Braccio spezzato", istanza_id: 9, attivo: true } });
+  assert.equal(rigaGrado(blocco), "agisce al III");
+  assert.match(testoAgito(blocco), /limitata al grado III da «Braccio spezzato».*vale meno.*restano i suoi/);
+  assert.match(lettureGrado(blocco), /limitata al grado III/);
+  // un blocco sopra il suo grado non cambia nulla, e non si dice
+  assert.equal(testoAgito({ ...blocco, barra_nascosta: false, blocco: { ...blocco.blocco!, grado: 9, attivo: false } }), "");
+  // i rami di un'abilità bloccata: rallentati o fermi
+  assert.match(testoAgito(sua({ id: 4, abilita_id: 2, nome: "Spada: Iaido", grado: 4, progresso_rami: 0.5 })), /vale 50%/);
+  assert.match(testoAgito(sua({ id: 4, abilita_id: 2, nome: "Spada: Iaido", grado: 4, progresso_rami: 0 })), /è fermo/);
+});
+
+test("D88, D89: l'avanzamento dato e l'insight, da leggere", () => {
+  const e: Avanzamento = { istanza_id: 1, punti: 5, moltiplicatore: 1, grado_prima: 2, pct_prima: 0, grado: 3, pct: 71.72, avanzo: 0,
+                           agito: 10, passi: [], avvisi: [] };
+  assert.deepEqual(testoAvanzamento("Spada", e), ["«Spada»: +5% dati → dal grado II, 0% al grado III, 71,72% (agiva al grado X)."]);
+  const fermo = { ...e, grado: 2, pct: 0, agito: 2, avvisi: ["«Spada: Iaido» discende da «Spada»: nulla è stato scritto."] };
+  assert.deepEqual(testoAvanzamento("Spada: Iaido", fermo), ["«Spada: Iaido»: nessun avanzamento.", fermo.avvisi[0]]);
+  const i: Insight = { id: 1, pg_id: 1, npc_id: null, portatore: "Kelvin", istanza_id: 1, abilita_id: 1, abilita: "Spada",
+                       fonte: "Scuola di scherma", fonte_tipo: "titolo", grado_concesso: 1, punti: 100, grado_prima: 5, pct_prima: 0,
+                       grado_dopo: 5, pct_dopo: 15.26, stato: "applicato", nuova_istanza_id: null, creato_at: "", modificabile: true };
+  assert.equal(testoInsight(i), "Insight su «Spada»: l'ha ricevuta di nuovo al grado I da Scuola di scherma e la aveva già. Dal grado V, 0% al grado V, 15,26%.");
 });

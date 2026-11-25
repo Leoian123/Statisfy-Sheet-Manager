@@ -2,7 +2,8 @@
 - livello concesso e progresso personale sono due dati distinti: al primo uso di un'abilità concessa nasce l'istanza
   personale allo 0%, che raccoglie lo storico; l'abilità si usa al livello concesso;
 - quando la concessione vincolata finisce l'accesso sparisce e nulla di personale si cancella, tranne l'istanza
-  personale ancora allo 0%, che se ne va con il suo storico; con almeno l'1% resta, con il suo storico;
+  personale ancora allo 0%, che se ne va con il suo storico; con un qualsiasi progresso resta, con il suo storico
+  (D89 ha tolto la soglia dell'1%: vedi test_d88_d90.py);
 - cambiare classe verso un altro albero e tornare: il livello concesso va e viene, l'istanza personale non si tocca;
 - uno status è una fonte di concessioni: concede per la sua durata, e alla scadenza valgono le stesse regole;
 - le concessioni non vincolate non cambiano; un'attiva o una passiva non si sdoppia;
@@ -171,12 +172,12 @@ def test_source_lost_with_no_progress_removes_the_personal_instance_and_its_hist
         assert db.scalar(select(func.count()).select_from(UsoAbilita)) == 0
         assert db.scalar(select(func.count()).select_from(UsoNodo)) == 0
         assert db.scalar(select(func.count()).select_from(PgAbilita).where(PgAbilita.abilita_id == spada)) == 0
-    # sotto l'1% non è progresso
+    # D89: non c'è più la soglia dell'1%. Un qualsiasi progresso dato dal Master è progresso, e l'istanza resta
     dai_titolo(client, master, 1, tid)
     usa(client, p1, di(client, master, spada)["concessa"]["id"])
     imposta(client, master, di(client, master, spada)["sue"][0]["id"], pct=0.5)
     togli_titolo(client, master, 1, tid)
-    assert di(client, master, spada) == {"concessa": None, "sue": []}
+    assert [(a["grado"], a["pct"], a["provvisoria"]) for a in di(client, master, spada)["sue"]] == [(1, 0.5, False)]
 
 
 def test_source_lost_with_one_percent_keeps_the_personal_instance_and_its_history(client, master, p1):

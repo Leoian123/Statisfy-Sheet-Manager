@@ -884,3 +884,29 @@ Riassunto in [D81.md](D81.md).
 14. **Uno status avuto senza riga non consegna le sue non vincolate** (scelta 1321). Un titolo concede vincolato uno status che a sua volta dà «una volta» un'abilità: quell'abilità non arriva finché lo status non viene applicato.
 15. **Tornando alla revisione 0022** le concessioni degli status si tolgono, e ciò che davano resta a chi lo aveva.
 16. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+
+
+## Dopo D83–D90 — D88, D89, D90: insight, prestito e blocco, consegne degli status
+
+Riassunto in [D88_D90.md](D88_D90.md).
+
+1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
+2. **Specializzazioni e varianti agganciate a un livello concesso** (D89: da elencare, non da spostare): **nessuna**, né sul database di oggi né su quello di prima di ogni revisione. La revisione `0024` le elenca nel registro se ne trova.
+3. **Il rapporto 1,6 è un seed** (scelta 1401). Si cambia da `PUT /api/regole/rapporto_gradi`: non c'è ancora una schermata.
+4. **«Grado e %» scrive ancora uno a uno** (scelta 1402). Il cambio vale solo per «Avanzamento +%».
+5. **Lo 0,5% ora tiene l'istanza nata dal prestito** (scelta 1414). Corregge il punto 7 di D81.
+6. **Stesso grado → un grado intero**, a ogni ricezione. Uno status senza limite che consegna «Canto» al grado I porta chi è al grado I al II ogni volta che viene riapplicato. È ciò che D88 e D90 dicono; l'editor lo segnala.
+7. **Un insight ricalcola il cambio a ogni grado** (scelta 1416): chi è al V, 30% e riceve il V arriva al VI, 18,75%.
+8. **La barra nascosta è nascosta dalla schermata** (scelta 1413): la risposta del server porta ancora grado e percentuale.
+9. **Qualsiasi status può fare da blocco** (scelta 1406). Non c'è uno status «Blocco» nel seed.
+10. **Un blocco non tocca padronanza e grado complessivo** (scelta 1409): chi ha «Spada» X bloccata a III combina ancora i nodi, ma la somma usa III.
+11. **Il moltiplicatore dei rami vale anche se l'abilità bloccata non è a X** (scelta 1410).
+12. **Con i rami a 0 l'avviso è nella risposta**, non fra le richieste (scelta 1410): chi dà l'avanzamento sei tu, e lo leggi subito.
+13. **Il limite di consegne è su ogni concessione**, anche di titoli, talenti, classi e razze (scelta 1424).
+14. **Su una concessione vincolata il limite ferma solo l'insight** (scelta 1425).
+15. **I punti di un insight si cambiano solo da `PATCH /api/insight/{id}`**: dalla scheda si annulla o si converte.
+16. **Per un PNG non c'è «Riapprendi invece»** (scelta 1423).
+17. **L'avviso «Insight» resta aperto** anche se l'insight viene annullato o convertito: lo chiudi tu.
+18. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+19. **File condivisi con D83, D84 e D86**: `app/models.py`, `app/main.py`, `app/seed.py`, `app/serialize.py`, `app/concessioni.py`, `app/pg_abilita.py`, `app/status_istanze.py`, `app/richieste_abilita.py`, `app/routers/status.py`, `app/routers/pg_abilita.py`, `frontend/src/api/types.ts`, `frontend/src/api/pgAbilita.ts`, `frontend/src/api/titoli.ts`, `frontend/src/lib/titoli.ts`, `frontend/src/lib/pgAbilita.ts`, `frontend/src/components/AbilitaPersonaggio.tsx`, `StatusAddosso.tsx`, `ConcessioniEditor.tsx`, `frontend/src/pages/Scheda.tsx`, `PlanciaGiocatore.tsx`, `catalogo/StatusCatalogo.tsx`, `frontend/src/api/status.ts`, `docs/API.md`, `DECISIONI.md`, `SCHEMA.md`, `DOMANDE_IN_SOSPESO.md`, `tests/test_d81.py`, `tests/test_d80_d82.py`.
+20. **La revisione `0024` segue la `0023`.**

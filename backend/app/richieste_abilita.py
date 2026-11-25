@@ -397,6 +397,8 @@ def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket
     a = AB.per_id(db, r.abilita_id)
     if a is None or a.sottotipo not in PA.CON_SPECIALIZZAZIONI or r.grado < PA.x_di(a) or r.cicli_chiusi >= PA.CICLI_MAX:
         return None
+    if r.concessione_id is not None:  # D89: un livello concesso non chiude cicli; lo chiude l'istanza personale a X
+        return None
     if PA.ciclo_chiuso(db, r):  # D62: resta a X con il ciclo già chiuso: non c'è un'altra specializzazione da definire
         return None
     if _aperta(db, SPECIALIZZAZIONE, r.id) is not None:

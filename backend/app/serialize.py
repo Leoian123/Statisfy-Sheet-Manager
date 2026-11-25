@@ -1,6 +1,7 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
 from sqlalchemy.orm import object_session
 
+from . import insight as insight_personaggi
 from . import calcolo, classi, modificatori, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
@@ -121,6 +122,9 @@ def character_out(c: Character, master: bool = False) -> dict:
         # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo. Quelle
         # scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59)
         "abilita": pg_abilita.di(object_session(c), c, nascosti=master),
+        # gli insight applicati (D88): ciò che il programma ha dato da solo quando ha ricevuto di nuovo un'abilità
+        # che aveva già; il giocatore può preferire riapprenderla da zero
+        "insight": insight_personaggi.di(object_session(c), c, master=master),
         # i titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo.
         # Quelli scritti sulla scheda prima del catalogo restano in `titles`, dato di prima solo da leggere (D59)
         "titoli": titoli.di(object_session(c), c),

@@ -22,7 +22,11 @@ export interface Addosso {
   richieste?: number[];
 }
 /** `visibile: false` = il giocatore non lo vede; lo status agisce comunque. */
-export interface ApplicaStatus { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
+export interface ApplicaStatus {
+  status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean;
+  /** D89: lo status limita un'abilità del personaggio a un grado usabile, finché dura */
+  blocco?: { abilita_id: number; grado: number; rami?: number };
+}
 export interface ModificaStatus { durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
 
 export const statusApi = {

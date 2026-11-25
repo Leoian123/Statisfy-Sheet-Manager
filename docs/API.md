@@ -1198,7 +1198,7 @@ Dettagli in `docs/migrazione/D81.md`.
   - `concessa_id` (solo su un'istanza del personaggio): l'id dell'istanza del livello concesso, se c'è.
   - `provvisoria`: istanza del personaggio nata al primo uso di un'abilità concessa.
   - `istanze` e `istanza_n` contano le sole istanze del personaggio; il livello concesso porta 1 e 1.
-  - `grado_abilita`: il più alto fra il livello concesso e il grado delle istanze del personaggio (D62).
+  - `grado_abilita`: il più alto fra il livello concesso e il grado delle istanze del personaggio (D62); un blocco lo può limitare (D89, più sotto).
 - **Usare un'abilità concessa** (`POST /api/characters/{id}/abilita`, un'azione di scontro, `POST /api/abilita/istanze/{id}/usi`): l'uso si registra sull'istanza personale, che nasce allo 0% se manca. `uso.istanza_id` e `uso.nodi[].istanza_id` sono l'istanza personale.
 - `GET /api/abilita/istanze/{id}/usi` sul livello concesso → lo storico dell'istanza personale.
 - `POST /api/abilita/istanze/{id}/personale` → `Conosciute` con `id` = l'istanza personale di quell'abilità concessa. Se non c'è nasce adesso, allo 0%. Solo Master. Su un'istanza del personaggio torna lei.
@@ -1210,6 +1210,42 @@ Dettagli in `docs/migrazione/D81.md`.
   - La risposta porta `concedibili` e, per ogni status, `concessioni` e `concessioni_ereditate` (quelle degli status da cui deriva, con `da_id`); `note` dopo una scrittura che cambia le concessioni.
   - `concessa_da.fonte_tipo` può essere `"status"`. Se lo status è nascosto al giocatore (D53), chi non è il Master riceve `{fonte: "un effetto nascosto", fonte_id: null, nascosta: true}`; lo stesso in `concessa_da` della spiegazione di un numero.
   - Vale per PG e PNG. Le concessioni vincolate valgono finché lo status è addosso; le non vincolate sono consegnate quando lo status arriva.
+
+## Insight, prestito e blocco, consegne degli status (D88, D89, D90)
+
+Dettagli in `docs/migrazione/D88_D90.md`.
+
+- **`AbilitaConosciuta`, campi nuovi**:
+  - `grado_abilita`: il grado a cui il personaggio **agisce**. Mai sotto il livello concesso, mai sopra il grado usabile di un blocco.
+  - `grado_proprio`: il grado delle sole istanze del personaggio (D62); 0 se non ne ha.
+  - `prestito`: una fonte la concede sopra il suo grado.
+  - `blocco`: `{grado, rami, status_id, status, istanza_id, attivo}` dello status che limita l'abilità; `null` se nessuno. `attivo` = il grado usabile è sotto quello che avrebbe. Per chi non è il Master uno status nascosto dà `status: "un effetto nascosto"` e gli id `null`.
+  - `progresso_rami`: su un ramo, il moltiplicatore del progresso imposto da un blocco su un'abilità da cui discende; `null` = nessun effetto.
+  - `barra_nascosta`: su un'istanza del personaggio, vale un prestito o un blocco: la scheda mostra `grado_abilita` e non la barra personale. `grado` e `pct` ci sono comunque.
+  - `puo_evolvere` è sempre falso sul livello concesso.
+- `POST /api/abilita/istanze/{id}/avanza` `{punti}` (Master; `punti` > 0, al massimo 10.000) → `Conosciute` più:
+  - `id`: l'istanza personale che è avanzata (indicando il livello concesso vale la sua istanza personale, che nasce se manca);
+  - `avanzamento`: `{istanza_id, punti, moltiplicatore, grado_prima, pct_prima, grado, pct, avanzo, agito, passi: [{grado, agito, cambio, punti, pct}], avvisi}`. `agito` = il grado a cui agiva; `moltiplicatore` = quello dei rami; `avanzo` = punti che non hanno trovato posto (grado X, 100%);
+  - `avvisi`: testi per il Master (ramo rallentato o fermo, punti avanzati);
+  - `richiesta_id` se l'istanza è arrivata al grado X.
+  - 422 su un'attiva o una passiva, o con punti non validi.
+- `PATCH /api/abilita/istanze/{id}` resta la correzione a mano, senza cambio.
+- `POST /api/abilita/istanze/{id}/varianti` e `/specializzazioni` sul livello concesso → 422: nascono solo sull'istanza personale.
+- **Blocco**: `POST /api/status/portatori/{tipo}/{id}` accetta `blocco: {abilita_id, grado, rami?}` (`rami` da 0 a 1, predefinito 1).
+  - Lo status diventa il limite di quell'abilità: un'istanza a sé, senza regole degli stack. `stack`, `valore` e `chiave` non si usano.
+  - 422 se il portatore non è un PG o un PNG, se non conosce l'abilità, se l'abilità non ha i gradi, se il grado è fuori da 1–X.
+  - Ogni riga di `status` porta `blocco: {abilita_id, abilita, grado, rami}` oppure `null`.
+  - Si toglie e scade come ogni status.
+- **Insight**:
+  - `Character.insight`: gli insight applicati del PG, dal più recente: `[{id, pg_id, npc_id, portatore, istanza_id, abilita_id, abilita, fonte, fonte_id, fonte_tipo, grado_concesso, punti, grado_prima, pct_prima, grado_dopo, pct_dopo, stato, nuova_istanza_id, creato_at, modificabile, concessione_id, ticket_id}]`. `concessione_id` e `ticket_id` solo per il Master. `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata.
+  - `GET /api/insight?stato=applicato|annullato|riappreso|tutti` (Master) → `{insight: [...]}`.
+  - `PATCH /api/insight/{id}` `{punti}` (Master; 100 = ciò che il programma dà) → `{insight}`. L'istanza torna com'era e avanza con i punti indicati.
+  - `POST /api/insight/{id}/annulla` (Master) → `{insight}`. L'istanza torna com'era.
+  - `POST /api/characters/{id}/insight/{insight_id}/riapprendi` (il giocatore per il suo PG, o il Master) → 201 `{character, istanza_id}`. L'insight si toglie e nasce una nuova istanza al grado I.
+  - 409 dalle ultime tre se l'insight non è più applicato o se l'istanza è cambiata dopo.
+  - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Oggi una sola chiave: `rapporto_gradi` (da 1 a 10, seed 1,6).
+- **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro

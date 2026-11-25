@@ -4,13 +4,15 @@
    (lib/titoli.ts); che cosa una concessione fa lo decide solo il server. */
 import type { Concedibili } from "../api/titoli";
 import { norm } from "../lib/catalogo";
-import { bozzaConcVuota, oggettoDi, type BozzaConc } from "../lib/titoli";
+import { avvisoSenzaLimite, bozzaConcVuota, oggettoDi, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
 
-/** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». */
-export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled }: {
-  righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean;
+/** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». `status` = chi concede è uno
+ *  status: una consegna senza limite viene segnalata (D90: ogni riapplicazione consegna di nuovo). */
+export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, status }: {
+  righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean; status?: boolean;
 }) {
+  const LIMITE = `Quante volte al massimo uno stesso personaggio la riceve da ${fonte}. Vuoto = senza limite. Raggiunto il limite non riceve più nulla, nemmeno un insight`;
   const aiuto = `Vincolata: vale solo finché il personaggio ha ${fonte}, e segue ciò che scrivi qui. Non vincolata: la riceve una volta, quando riceve ${fonte}, e resta sua anche se lo perde`;
   const cambia = (i: number, p: Partial<BozzaConc>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const ord = <T extends { nome: string }>(xs: T[]) => [...xs].sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
@@ -56,6 +58,10 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled }: {
                            onChange={(e) => cambia(i, { durata: e.target.value })} />
                   )}
                 </>}
+                <input className="input num md-val" inputMode="numeric" value={b.limite ?? ""} disabled={disabled} placeholder="max volte"
+                       aria-label={`Concessione ${i + 1}: limite di consegne`} title={LIMITE}
+                       onChange={(e) => cambia(i, { limite: e.target.value })} />
+                {avvisoSenzaLimite(b, !!status) && <span className="chip warn" title={avvisoSenzaLimite(b, !!status)}>senza limite</span>}
                 <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli la concessione ${i + 1}`}
                         onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>
               </li>
