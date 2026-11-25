@@ -12,7 +12,7 @@ from .db import SessionLocal
 from .errors import message
 from .guard import BodyGuard
 from .web import SecurityHeaders, frontend_dist, page_csp, spa_handler
-from .routers import (abilita, ability_use, admin, auth, characters, combat, equipment, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
+from .routers import (abilita, ability_use, catalogo, admin, auth, characters, combat, equipment, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
                       simulatore, status, table, tempo, tickets)
 from .routers import pg_abilita as rotte_pg_abilita
 from .seed import seed_if_empty
@@ -69,7 +69,7 @@ async def overflow_handler(request: Request, exc: OverflowError):
 
 
 for r in (auth.router, rules.router, characters.router, combat.router, equipment.router, master.router,
-          forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, simulatore.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router):
+          forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, simulatore.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router, catalogo.router):
     app.include_router(r)
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
 

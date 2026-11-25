@@ -42,6 +42,100 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> Cre
     return c
 
 
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Bestiario)
+
+LIVELLO_MAX = 9999
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+class CreaturaNonValida(ValueError):
+    pass
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise CreaturaNonValida(str(e)) from None
+
+
+def _esiste(db: Session, creatura_id) -> Creatura:
+    c = db.get(Creatura, creatura_id) if isinstance(creatura_id, int) and not isinstance(creatura_id, bool) else None
+    if c is None:
+        raise CreaturaNonValida("Creatura non trovata.")
+    return c
+
+
+def _livello(v) -> int | None:
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= LIVELLO_MAX):
+        raise CreaturaNonValida(f"Il livello di base va da 0 a {LIVELLO_MAX}, oppure vuoto (non ancora definito).")
+    return v
+
+
+def _rarita(v) -> str | None:
+    """La rarità della specie: una di quelle del gioco (`rules.RARITIES`), oppure vuota = non ancora definita."""
+    from . import rules  # import locale: questo modulo non dipende dalle regole per il resto
+    v = str(v or "").strip() or None
+    if v is not None and v not in rules.RARITIES:
+        raise CreaturaNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITIES)}.")
+    return v
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Le specie del bestiario in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, livello_base,
+    rarita, alias, stato, abbozzo, archiviata, esemplari: quanti esemplari ne esistono}]. `abbozzo` = nata da un nome
+    scritto in un incontro e non ancora curata dal Master (D6)."""
+    tutte = sorted(db.scalars(select(Creatura)), key=lambda c: c.voce.nome_norm)
+    alias = catalogo.alias_di(db, [c.voce_id for c in tutte])
+    quanti: dict[int, int] = {}
+    for cid in db.scalars(select(CreaturaIstanza.creatura_id)):
+        quanti[cid] = quanti.get(cid, 0) + 1
+    return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
+             "livello_base": c.livello_base, "rarita": c.rarita, "alias": alias.get(c.voce_id, []),
+             "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
+             "esemplari": quanti.get(c.voce_id, 0)} for c in tutte]
+
+
+def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base: int | None = None,
+         rarita: str | None = None, alias=(), creata_da: int | None = None) -> Creatura:
+    """Nuova specie del bestiario, creata dall'editor: nasce definita. Livello di base e rarità possono restare vuoti."""
+    livello_base, rarita = _livello(livello_base), _rarita(rarita)
+    voce = _voce(catalogo.crea, db, "creatura", nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato="definita")
+    c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita=rarita, voce=voce)
+    db.add(c)
+    db.flush()
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    return c
+
+
+def modifica(db: Session, creatura_id: int, *, nome=_MANCA, descrizione=_MANCA, livello_base=_MANCA, rarita=_MANCA,
+             alias=_MANCA) -> Creatura:
+    """Cambia una specie: gli esemplari la indicano per id e la seguono. Un abbozzo curato dal Master diventa una voce
+    definita. Livello e rarità degli esemplari già nati restano i loro."""
+    c = _esiste(db, creatura_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, c.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, c.voce, descrizione)
+    if livello_base is not _MANCA:
+        c.livello_base = _livello(livello_base)
+    if rarita is not _MANCA:
+        c.rarita = _rarita(rarita)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, c.voce, alias or ())
+    catalogo.definisci(db, c.voce)
+    db.flush()
+    return c
+
+
+def archivia(db: Session, creatura_id: int, archiviata: bool = True) -> Creatura:
+    """Una specie archiviata non si propone più nel bestiario; i suoi esemplari restano, con PV e status."""
+    c = _esiste(db, creatura_id)
+    catalogo.imposta_stato(db, c.voce, archiviata)
+    return c
+
+
 def nuovo_esemplare(db: Session, creatura: Creatura, *, nome: str | None = None, livello: int = 0,
                     scontro_id: int | None = None) -> CreaturaIstanza:
     """Un esemplare della specie. `nome` = come si mostra («Lupo A»); vuoto = il nome della specie."""

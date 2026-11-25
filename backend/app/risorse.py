@@ -108,6 +108,7 @@ def definizioni(db: Session) -> list[dict]:
         out.append({
             "id": r.voce_id, "code": r.codice.lower(), "codice": r.codice, "name": r.voce.nome, "colore": r.colore,
             "di_sistema": bool(r.di_sistema), "note": r.voce.descrizione, "segue": segue, "aspetto": r.aspetto,
+            "archiviata": r.voce.stato == "archiviata",
             "max": _formula(r.formula_max, stat, ris),
             "regen": [{"id": g.id, "contesto_id": g.contesto_id, "ogni": g.ogni_secondi, "chiave": g.chiave,
                        "etichetta": g.etichetta, "unita": g.unita, "formula": _formula(g.formula, stat, ris)}
@@ -343,6 +344,189 @@ def togli_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int) -> None
             db.delete(g.formula)
     db.flush()
     db.info.pop(_CACHE, None)
+
+
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Risorse)
+
+FLAG_CONTESTO = catalogo.FLAG_PER_TIPO["contesto"]  # turno_scontro, riposo
+RIPOSO_MAX_SECONDI = 366 * 24 * 3600
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise RisorsaNonValida(str(e)) from None
+
+
+def _esiste(db: Session, risorsa_id) -> Risorsa:
+    r = db.get(Risorsa, risorsa_id) if isinstance(risorsa_id, int) and not isinstance(risorsa_id, bool) else None
+    if r is None:
+        raise RisorsaNonValida("Risorsa non trovata.")
+    return r
+
+
+def _contesto(db: Session, contesto_id) -> Contesto:
+    c = db.get(Contesto, contesto_id) if isinstance(contesto_id, int) and not isinstance(contesto_id, bool) else None
+    if c is None:
+        raise RisorsaNonValida("Contesto non trovato.")
+    return c
+
+
+trova, trova_contesto = _esiste, _contesto  # per chi deve solo sapere se la voce c'è (le rotte dell'editor)
+
+
+def per_editor(db: Session) -> list[dict]:
+    """Le risorse del catalogo per l'editor, archiviate comprese: le definizioni più gli altri nomi, il testo delle
+    formule («100 + VIT×15») e quante schede hanno la riga della risorsa."""
+    defs = definizioni(db)
+    alias = catalogo.alias_di(db, [d["id"] for d in defs])
+    usi: dict[int, int] = {}
+    for rid in db.scalars(select(PgRisorsa.risorsa_id)):
+        usi[rid] = usi.get(rid, 0) + 1
+    segue = {vid for vid, ff in catalogo.flag_di(db, [d["id"] for d in defs]).items() if "segue_statistica" in ff}
+    return [{"id": d["id"], "codice": d["codice"], "nome": d["name"], "descrizione": d["note"] or "",
+             "colore": d["colore"], "aspetto": d["aspetto"], "di_sistema": d["di_sistema"],
+             "archiviata": d["archiviata"], "alias": alias.get(d["id"], []), "segue_statistica": d["id"] in segue,
+             "max": {**d["max"], "testo": rules.formula_text_of(d["max"]) or "0"},
+             "rigenerazioni": [{"contesto_id": g["contesto_id"], "ogni_secondi": g["ogni"], "mostra": bool(g["chiave"]),
+                                "chiave": g["chiave"], "etichetta": g["etichetta"] or "", "unita": g["unita"],
+                                "formula": {**g["formula"], "testo": rules.formula_text_of(g["formula"]) or "0"}}
+                               for g in d["regen"]],
+             "righe": usi.get(d["id"], 0)} for d in defs]
+
+
+def contesti_tutti(db: Session) -> list[dict]:
+    """Tutti i contesti per l'editor, archiviati compresi: [{id, nome, descrizione, alias, turno_scontro, riposo,
+    riposo_secondi, archiviata, regole: quante risorse hanno una regola in questo contesto}]."""
+    tutti = list(db.scalars(select(Contesto).order_by(Contesto.voce_id)))
+    ids = [c.voce_id for c in tutti]
+    flags, alias = catalogo.flag_di(db, ids), catalogo.alias_di(db, ids)
+    regole: dict[int, int] = {}
+    for cid in db.scalars(select(RisorsaRigenerazione.contesto_id)):
+        regole[cid] = regole.get(cid, 0) + 1
+    out = []
+    for c in tutti:
+        riposo = "riposo" in flags.get(c.voce_id, ())
+        valore = db.get(VoceFlag, (c.voce_id, "riposo")).valore if riposo else None
+        secondi = valore.get("secondi") if isinstance(valore, dict) else None
+        out.append({"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
+                    "alias": alias.get(c.voce_id, []), "turno_scontro": "turno_scontro" in flags.get(c.voce_id, ()),
+                    "riposo": riposo, "riposo_secondi": (secondi or SEED_RIPOSO["secondi"]) if riposo else None,
+                    "archiviata": c.voce.stato == "archiviata", "regole": regole.get(c.voce_id, 0)})
+    return out
+
+
+def _un_solo(db: Session, contesto: Contesto, flag: str, valore) -> None:
+    """Mette il flag sul contesto togliendolo a chi lo aveva: il contesto del turno è uno solo, e così quello del
+    riposo (D15, D56)."""
+    for altro in db.scalars(select(Contesto)):
+        if altro.voce_id != contesto.voce_id and catalogo.ha_flag(db, altro.voce_id, flag):
+            catalogo.togli_flag(db, altro.voce, flag)
+    catalogo.imposta_flag(db, contesto.voce, flag, valore)
+
+
+def _riposo_secondi(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 < v <= RIPOSO_MAX_SECONDI:
+        raise RisorsaNonValida("La durata proposta per il riposo è un numero intero di secondi maggiore di zero.")
+    return v
+
+
+def modifica_contesto(db: Session, contesto_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,
+                      turno_scontro=_MANCA, riposo_secondi=_MANCA) -> Contesto:
+    """Cambia un contesto. `turno_scontro` vero ne fa il contesto del turno di scontro (lo toglie a chi lo era), falso
+    glielo toglie: senza, a fine turno nulla si rigenera. `riposo_secondi` = la durata proposta del «Riposo del
+    gruppo»: un numero ne fa il contesto del riposo, vuoto glielo toglie (D56)."""
+    c = _contesto(db, contesto_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, c.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, c.voce, descrizione)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, c.voce, alias or ())
+    if turno_scontro is not _MANCA:
+        if turno_scontro:
+            _un_solo(db, c, "turno_scontro", None)
+        else:
+            catalogo.togli_flag(db, c.voce, "turno_scontro")
+    if riposo_secondi is not _MANCA:
+        if riposo_secondi is None:
+            catalogo.togli_flag(db, c.voce, "riposo")
+        else:
+            _un_solo(db, c, "riposo", {"secondi": _riposo_secondi(riposo_secondi)})
+    db.flush()
+    return c
+
+
+def archivia_contesto(db: Session, contesto_id: int, archiviata: bool = True) -> Contesto:
+    """Un contesto archiviato non si propone più quando il tempo passa; le sue regole restano scritte. Se era il
+    contesto del turno o del riposo, finché è archiviato quel ruolo non lo ha nessuno. Riportandolo nel catalogo
+    riprende il ruolo solo se nel frattempo non lo ha preso un altro."""
+    c = _contesto(db, contesto_id)
+    if not archiviata:
+        attivi = contesti(db)
+        for flag in FLAG_CONTESTO:
+            if catalogo.ha_flag(db, c.voce_id, flag) and any(a[flag] for a in attivi):
+                catalogo.togli_flag(db, c.voce, flag)
+    catalogo.imposta_stato(db, c.voce, archiviata)
+    return c
+
+
+def modifica(db: Session, risorsa_id: int, *, nome=_MANCA, descrizione=_MANCA, colore=_MANCA, aspetto=_MANCA,
+             segue_statistica=_MANCA, alias=_MANCA) -> Risorsa:
+    """Cambia una risorsa del catalogo: vale subito per chi la possiede. Il codice non cambia mai: è la chiave con cui
+    le meccaniche salvate e i bonus degli oggetti la indicano. La formula del massimo e le rigenerazioni hanno le loro
+    operazioni (`imposta_formula_max`, `imposta_rigenerazione`, `togli_rigenerazione`)."""
+    r = _esiste(db, risorsa_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, r.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, r.voce, descrizione)
+    if colore is not _MANCA:
+        colore = str(colore or "").strip()
+        if colore and not COLORE_RE.fullmatch(colore):
+            raise RisorsaNonValida("Il colore è un valore esadecimale (#rrggbb) o una variabile del tema (var(--nome)).")
+        r.colore = colore
+    if aspetto is not _MANCA:
+        r.aspetto = _aspetto(aspetto)
+    if segue_statistica is not _MANCA:
+        if segue_statistica and r.di_sistema:
+            raise RisorsaNonValida(f"{r.codice} è una risorsa di sistema: la hanno tutti, non segue una statistica.")
+        if segue_statistica:
+            catalogo.imposta_flag(db, r.voce, "segue_statistica")
+        else:
+            catalogo.togli_flag(db, r.voce, "segue_statistica")
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, r.voce, alias or ())
+    db.flush()
+    db.info.pop(_CACHE, None)
+    return r
+
+
+def archivia(db: Session, risorsa_id: int, archiviata: bool = True) -> Risorsa:
+    """Una risorsa archiviata non si propone più (costi delle meccaniche, assegnazioni nuove); chi la possiede la
+    conserva, con il suo valore e le sue regole. Le tre di sistema non si archiviano."""
+    r = _esiste(db, risorsa_id)
+    if r.di_sistema:
+        raise RisorsaNonValida(f"{r.codice} è una risorsa di sistema: non si archivia.")
+    catalogo.imposta_stato(db, r.voce, archiviata)
+    db.info.pop(_CACHE, None)
+    return r
+
+
+def chiave_nuova(db: Session, risorsa: Risorsa, contesto_id: int) -> str:
+    """Una chiave libera per mostrare sulla scheda la rigenerazione della risorsa in quel contesto. Il Master non la
+    scrive: serve solo al programma (è anche ciò su cui agisce il bonus di un oggetto)."""
+    base = f"regen{risorsa.codice.capitalize()}{contesto_id}"[:36]
+    chiave, n = base, 1
+    while True:
+        try:
+            _chiave_libera(db, chiave)
+            return chiave
+        except RisorsaNonValida:
+            n += 1
+            chiave = f"{base}x{n}"
 
 
 def assicura_seed(db: Session) -> None:

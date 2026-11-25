@@ -994,5 +994,15 @@ export async function handle(method: string, path: string, body: unknown, token:
     });
   }
   if (path.startsWith("/abilita")) return err(422, "Nella modalità di prova il catalogo delle abilità non si salva.");
+  // Editor del catalogo: nella modalità di prova ogni sezione è vuota e non si salva
+  if (path.startsWith("/catalogo/") || path === "/status" || /^\/status\/(\d+|combinazioni)/.test(path)) {
+    if (!isMaster) return err(403, "Operazione riservata al Master.");
+    if (method !== "GET") return err(422, "Nella modalità di prova il catalogo non si salva.");
+    if (path === "/catalogo/statistiche") return ok({ statistiche: [], flags: [] });
+    if (path === "/catalogo/risorse") return ok({ risorse: [], contesti: [], statistiche: [], personaggi: [], aspetti: ["barra", "tacche"], turno_secondi: 6 });
+    if (path === "/catalogo/magia") return ok({ sfere: [], domini: [], dei: [], giudizi: [], nature: [] });
+    if (path === "/catalogo/creature") return ok({ creature: [], rarita: [] });
+    if (path === "/status") return ok({ status: [], combinazioni: [], turno_secondi: 6, flags: [], categorie: [], tipi_danno: [], basi: {}, forma: null });
+  }
   return err(404, "Rotta non trovata.");
 }

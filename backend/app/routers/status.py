@@ -1,11 +1,13 @@
 """Catalogo degli status, regole di combinazione (passo 6a; D4, D12) e status addosso ai portatori (passo 6b; D4,
 D15). Solo Master.
 
-Gli status si leggono; le regole di combinazione si creano e si tolgono. Una regola non applica nulla: quando in uno
-scontro un combattente si trova addosso i due status, il sistema apre una richiesta di decisione
-(`combinazione_status`) che il Master chiude da `POST /api/tickets/{id}/decisione`.
-L'editor per creare e modificare gli status arriva con gli editor del catalogo: fino ad allora valgono quelli di
-partenza.
+Editor del catalogo (Mondo → Status): il Master crea uno status, ne crea un derivato (che eredita flag e campi lasciati
+vuoti), lo modifica, lo archivia e lo riporta nel catalogo. È l'unico posto in cui uno status nasce (D4): gli altri
+editor lo scelgono dall'elenco. Tutto si indica per id (genitore, status in cui si trasforma, i due status e il
+risultato di una combinazione); il tipo di danno è un riferimento (D41).
+Le regole di combinazione si creano e si tolgono. Una regola non applica nulla: quando un portatore si trova addosso i
+due status, il sistema apre una richiesta di decisione (`combinazione_status`) che il Master chiude da
+`POST /api/tickets/{id}/decisione`.
 
 Il Master può dare, togliere e modificare uno status su qualsiasi portatore (PG, PNG, esemplare di creatura), in
 qualunque momento, dentro o fuori da uno scontro: `/portatori/{tipo}/{id}` e `/istanze/{id}`. Lo status si sceglie dal
@@ -20,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import catalogo as voci
 from .. import rules, status
 from .. import status_istanze as SI
 from ..auth import current_user, require_master
@@ -38,23 +41,122 @@ class RegolaIn(BaseModel):
     risultato: int | str
 
 
-def _catalogo(db: Session) -> dict:
+class StatusIn(BaseModel):
+    """Uno status nuovo. Con `parent_id` è un derivato: eredita i flag e i campi lasciati vuoti, e per il motore è
+    anche il suo genitore. `flags` = i flag propri (chiavi di `flags` nella risposta). `diventa_id` = lo status in cui
+    si trasforma raggiunta la `soglia` di stack. `durata_suggerita_s` in secondi; vuota = resta finché non viene
+    rimosso. Tipo di danno predefinito: `danno_proprio` (lo status è lui stesso un tipo di danno, come Veleno) oppure
+    `tipo_danno` = il riferimento di un tipo che esiste (`rif` di `tipi_danno` nella risposta)."""
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=120)
+    descrizione: str | None = Field(None, max_length=4000)
+    polarita: Literal["buono", "cattivo"] | None = None
+    parent_id: int | None = None
+    categoria: str | None = Field(None, max_length=40)
+    flags: list[str] | None = Field(None, max_length=60)
+    stack_max: int | None = Field(None, ge=1, le=SI.STACK_MAX)
+    soglia: int | None = Field(None, ge=1, le=SI.STACK_MAX)
+    diventa_id: int | None = None
+    durata_suggerita_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
+    dispellabile: bool | None = None
+    tipo_danno: str | None = Field(None, max_length=40)
+    danno_proprio: bool = False
+    alias: list[str] | None = Field(None, max_length=20)
+
+
+class StatusModifica(StatusIn):
+    """Cambiano solo i campi presenti nella richiesta; un campo presente e vuoto (`null`) torna a essere ereditato dal
+    genitore (o resta indefinito)."""
+    nome: str | None = Field(None, min_length=1, max_length=120)
+    danno_proprio: bool | None = None
+
+
+def _catalogo(db: Session, **extra) -> dict:
     defs = status.definizioni(db)
     nome = {d["id"]: d["nome"] for d in defs}
+    tab = status.per_scontro(db)
+    tipi = tab["tipi_danno"]
     return {
+        **extra,
         "status": [{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
                                       "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
-                                      "tipo_danno", "flags", "flags_propri", "alias", "archiviata")} for d in defs],
+                                      "tipo_danno", "flags", "flags_propri", "alias", "propri", "archiviata")}
+                   for d in defs],
         "turno_secondi": rules.TURNO_SECONDI,
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],
+        # ciò che serve all'editor del catalogo: i flag fra cui scegliere (`modificatore` = lo mostra l'editor delle
+        # meccaniche e lo porta l'istanza), le categorie, i tipi di danno, e quale status il motore usa quando applica
+        # da solo l'effetto di un flag (`basi`: scudo, salvavita…) o una trasformazione (`forma`)
+        "flags": [{"key": f, "testo": voci.FLAGS[f], "modificatore": f in status.MODIFICATORI}
+                  for f in status.FLAG_STATUS],
+        "categorie": [{"key": k, "testo": v} for k, v in status.CATEGORIE.items()],
+        "tipi_danno": [{"rif": r, "nome": tipi["tipi"][r]["nome"], "origine": tipi["tipi"][r]["origine"],
+                        "archiviata": tipi["tipi"][r]["archiviata"]} for r in tipi["ordine"]],
+        "basi": dict(tab["base"]), "forma": tab["forma"],
     }
+
+
+def _campi(data: BaseModel) -> dict:
+    return {k: getattr(data, k) for k in data.model_fields_set}
+
+
+def _errore(ex: Exception) -> HTTPException:
+    return HTTPException(404 if str(ex).startswith("Status: non è") else 422, str(ex))
 
 
 @router.get("")
 def catalogo(db: Session = Depends(get_db)):
     """Gli status del catalogo (con i flag ereditati da quello da cui derivano) e le regole di combinazione."""
     return _catalogo(db)
+
+
+@router.post("", status_code=201)
+def crea(data: StatusIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Crea uno status nel catalogo: l'unico modo in cui uno status nasce (D4)."""
+    try:
+        s = status.crea(db, data.nome, creata_da=user.id,
+                        **{k: v for k, v in _campi(data).items() if k != "nome" and v is not None})
+    except status.StatusNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return _catalogo(db, id=s.voce_id)
+
+
+@router.patch("/{status_id}")
+def modifica_status(status_id: int, data: StatusModifica, db: Session = Depends(get_db)):
+    """Cambia la definizione: vale subito per chi lo ha addosso e per i derivati. Cambiando il nome, quello di prima
+    resta fra gli altri nomi (le abilità scritte sulle schede lo ritrovano)."""
+    campi = _campi(data)
+    for k in ("nome", "polarita", "dispellabile", "danno_proprio"):
+        if k in campi and campi[k] is None:
+            raise HTTPException(422, f"«{k}» non può essere vuoto.")
+    try:
+        status.modifica(db, status_id, **campi)
+    except status.StatusNonValido as ex:
+        raise _errore(ex) from None
+    db.commit()
+    return _catalogo(db, id=status_id)
+
+
+@router.post("/{status_id}/archivia")
+def archivia(status_id: int, db: Session = Depends(get_db)):
+    """Uno status archiviato non si propone più; chi lo ha addosso lo conserva. Nulla si cancella."""
+    return _stato(db, status_id, True)
+
+
+@router.post("/{status_id}/ripristina")
+def ripristina(status_id: int, db: Session = Depends(get_db)):
+    return _stato(db, status_id, False)
+
+
+def _stato(db: Session, status_id: int, archiviata: bool) -> dict:
+    try:
+        status.archivia(db, status_id, archiviata)
+    except status.StatusNonValido as ex:
+        raise _errore(ex) from None
+    db.commit()
+    return _catalogo(db, id=status_id)
 
 
 @router.post("/combinazioni", status_code=201)

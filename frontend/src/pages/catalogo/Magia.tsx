@@ -1,0 +1,276 @@
+/* Catalogo → Magia (solo Master): le sfere con i giudizi di compatibilità, gli dei e i domini divini.
+   Una sfera e un dominio sono anche tipi di danno. Il dominio di un dio e l'altra sfera di un giudizio si scelgono
+   dall'elenco: sono riferimenti per id, mai nomi scritti. */
+import { useEffect, useState } from "react";
+import { catalogoApi, type DioDef, type DominioDef, type Giudizio, type SezMagia, type SferaDef } from "../../api/catalogo";
+import {
+  Attesa, Azioni, BottoneArchivio, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, invio, useSezione, type Fai,
+} from "../../components/catalogo/Comuni";
+import { InlineError } from "../../components/Status";
+import { Tabs } from "../../components/Tabs";
+import { useToast } from "../../components/Toast";
+import { Win } from "../../components/Win";
+import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi } from "../../lib/catalogo";
+
+type Vista = "sfere" | "dei";
+
+export function Magia() {
+  const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.magia);
+  const [vista, setVista] = useState<Vista>("sfere");
+  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  if (!dati) return <Attesa titolo="Magia" errore={errore} pronto={false} />;
+  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const nomiGiudizi = Object.fromEntries(dati.giudizi.map((g) => [g.key, g.nome]));
+  const nature = Object.fromEntries(dati.nature.map((n) => [n.key, n.nome]));
+  const sfera = vista === "sfere" && typeof scelta === "number" ? dati.sfere.find((s) => s.id === scelta) ?? null : null;
+  const dio = vista === "dei" && typeof scelta === "number" ? dati.dei.find((g) => g.id === scelta) ?? null : null;
+  const attive = dati.sfere.filter((s) => !s.archiviata).length, attivi = dati.dei.filter((g) => !g.archiviata).length;
+  return (
+    <Tabs label="Magia" active={vista} onChange={(v) => { setVista(v); setScelta(null); setError(null); }}
+          tabs={[{ key: "sfere", label: "Sfere", count: attive }, { key: "dei", label: "Dei e domini", count: attivi }]}>
+      <div className="ab-pagina">
+        {vista === "sfere"
+          ? <Elenco titolo="Sfere della magia" voci={dati.sfere} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuova sfera"
+                    vuoto="Non ci sono sfere." altro={(s) => [s.codice, s.elemento, s.campo]}
+                    riga={(s) => ({
+                      prima: <span className="chip violet ab-chip ct-codice">{s.codice}</span>,
+                      sotto: [s.elemento, s.campo].filter(Boolean).join(" · "),
+                      chips: s.pura && <span className="chip gold ab-chip" title="Sfera pura: +2 alla gravità del backlash">pura</span>,
+                      dettaglio: dettaglioSfera(s, dati.sfere, nomiGiudizi),
+                    })} />
+          : <Elenco titolo="Dei" voci={dati.dei} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo dio"
+                    vuoto="Non ci sono dei." altro={(g) => [g.epiteto, g.dominio, g.ambito]}
+                    riga={(g) => ({
+                      sotto: g.epiteto || g.ambito,
+                      chips: <>
+                        {g.originario && <span className="chip muted ab-chip" title="Dio originario del suo dominio">originario</span>}
+                        <span className={`chip ab-chip ${g.dominio ? "gold" : "muted"}`}>{g.dominio || "senza dominio"}</span>
+                      </>,
+                      dettaglio: dettaglioDio(g, nature),
+                    })} />}
+        <div className="ab-lato">
+          {vista === "sfere" && (scelta === "nuova" || sfera) && (
+            <ModuloSfera key={sfera ? `s${sfera.id}-${sfera.archiviata}` : "nuova"} dati={dati} sfera={sfera} busy={busy} errore={error} fai={fai}
+                         chiudi={() => setScelta(null)} creata={setScelta} />
+          )}
+          {vista === "dei" && (scelta === "nuova" || dio) && (
+            <ModuloDio key={dio ? `g${dio.id}-${dio.archiviata}` : "nuova"} dati={dati} dio={dio} busy={busy} errore={error} fai={fai}
+                       chiudi={() => setScelta(null)} creata={setScelta} />
+          )}
+          {vista === "sfere" && scelta == null && (
+            <Win title="Scheda della sfera">
+              <p className="small muted">Scegli una sfera dall'elenco, oppure creane una nuova: diventa subito un tipo di danno e riceve la sua skill di conoscenza (in Mondo → Abilità).</p>
+              <p className="hint">La compatibilità è il giudizio di una sfera sulle altre: se due sfere si giudicano in modo diverso vale il più severo.</p>
+            </Win>
+          )}
+          {vista === "dei" && scelta == null && (
+            <Win title="Scheda del dio">
+              <p className="small muted">Scegli un dio dall'elenco, oppure creane uno nuovo. Il dominio si sceglie fra i domini divini qui sotto: è il tipo di danno dei suoi miracoli.</p>
+            </Win>
+          )}
+          {vista === "dei" && <Domini dati={dati} busy={busy} fai={fai} errore={scelta == null ? error : null} />}
+        </div>
+      </div>
+    </Tabs>
+  );
+}
+
+function ModuloSfera({ dati, sfera, busy, errore, fai, chiudi, creata }: {
+  dati: SezMagia; sfera: SferaDef | null; busy: boolean; errore: string | null; fai: Fai<SezMagia>; chiudi: () => void; creata: (id: number) => void;
+}) {
+  const toast = useToast();
+  const [m, setM] = useState(() => ({
+    codice: sfera?.codice ?? "", nome: sfera?.nome ?? "", elemento: sfera?.elemento ?? "", campo: sfera?.campo ?? "", pura: sfera?.pura ?? false,
+    compat: (sfera?.compat_predefinita ?? "N") as Giudizio, giudizi: { ...(sfera?.giudizi ?? {}) } as Record<string, Giudizio | "">,
+    nota: sfera?.nota_compat ?? "", metaNome: sfera?.metamagia_nome ?? "", metaTesto: sfera?.metamagia_testo ?? "", gradi: sfera?.note_gradi ?? "",
+    alias: (sfera?.alias ?? []).join(", "),
+  }));
+  const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const altre = dati.sfere.filter((s) => s.id !== sfera?.id && (!s.archiviata || m.giudizi[String(s.id)]));
+  const nomeG = Object.fromEntries(dati.giudizi.map((g) => [g.key, g.nome]));
+  const codice = m.codice.trim();
+  const guasto = !sfera && (!codice || /\s/.test(codice)) ? "Dai un codice alla sfera, senza spazi (es. Lux)."
+    : sfera && !m.nome.trim() ? "Dai un nome alla sfera."
+    : m.metaTesto.trim() && !m.metaNome.trim() ? "Dai un nome alla metamagia, oppure svuota il suo testo." : "";
+
+  async function salva(e: React.FormEvent) {
+    e.preventDefault();
+    if (guasto) return;
+    const giudizi = Object.fromEntries(altre.map((s) => [String(s.id), m.giudizi[String(s.id)] || null]));
+    const corpo = {
+      ...(m.nome.trim() ? { nome: m.nome.trim() } : {}), elemento: m.elemento.trim(), campo: m.campo.trim() || null, pura: m.pura,
+      compat_predefinita: m.compat, giudizi, nota_compat: m.nota.trim() || null, metamagia_nome: m.metaNome.trim() || null,
+      metamagia_testo: m.metaTesto.trim() || null, note_gradi: m.gradi.trim() || null, alias: elencoAlias(m.alias),
+    };
+    const r = await fai(() => (sfera ? catalogoApi.modificaSfera(sfera.id, corpo) : catalogoApi.creaSfera({ ...corpo, codice })));
+    if (!r) return;
+    toast("CATALOGO", [sfera ? `«${sfera.codice}» aggiornata.` : `«${codice}» è una sfera: ha il suo tipo di danno e la sua conoscenza.`], { gold: !sfera });
+    if (!sfera && r.id != null) creata(r.id);
+  }
+
+  return (
+    <Scheda titolo={sfera ? `Scheda · ${sfera.codice}` : "Nuova sfera"} chiudi={chiudi}>
+      <form className="ab-form" onSubmit={salva}>
+        <Campo label="Codice" title={sfera ? "Il codice non cambia: è ciò che le abilità salvate scrivono per indicare la sfera" : "Il nome breve mostrato sui pulsanti della Forgia (es. Ignis): poi non cambia"}>
+          <input className="input" value={m.codice} maxLength={40} disabled={!!sfera} required onChange={(e) => set({ codice: e.target.value })} />
+        </Campo>
+        <Campo label="Nome" title="Vuoto alla creazione = uguale al codice">
+          <input className="input" value={m.nome} maxLength={120} placeholder={codice} onChange={(e) => set({ nome: e.target.value })} />
+        </Campo>
+        <Campo label="Elemento" title="Il nome comune: «Fuoco» per Ignis">
+          <input className="input" value={m.elemento} maxLength={40} onChange={(e) => set({ elemento: e.target.value })} />
+        </Campo>
+        <label className="ab-check small" title="Un incantesimo che usa una sfera pura ha +2 alla gravità del backlash">
+          <input type="checkbox" checked={m.pura} onChange={(e) => set({ pura: e.target.checked })} /> sfera pura
+        </label>
+        <Campo label="Cosa governa" largo>
+          <textarea className="input" rows={2} maxLength={4000} value={m.campo} onChange={(e) => set({ campo: e.target.value })} />
+        </Campo>
+        <fieldset className="ab-largo ab-gruppo">
+          <legend className="label" title="Come questa sfera giudica la combinazione con ciascuna delle altre. Fra due sfere vale il giudizio più severo">Compatibilità</legend>
+          <div className="ct-giudizi">
+            <label className="ct-giudizio" title="Il giudizio per tutte le sfere che non ne hanno uno loro, comprese quelle create in futuro">
+              <span className="small">Con tutte le altre</span>
+              <select className="input" value={m.compat} onChange={(e) => set({ compat: e.target.value as Giudizio })}>
+                {dati.giudizi.map((g) => <option key={g.key} value={g.key}>{g.nome}</option>)}
+              </select>
+            </label>
+            {altre.map((s) => (
+              <label className="ct-giudizio" key={s.id} title={`${s.codice}${s.elemento ? ` (${s.elemento})` : ""}: ${s.codice} giudica questa sfera «${sfera ? nomeG[giudizioDi(s, sfera.id)] : nomeG[s.compat_predefinita]}»`}>
+                <span className="small">{s.codice}</span>
+                <select className="input" value={m.giudizi[String(s.id)] ?? ""} onChange={(e) => set({ giudizi: { ...m.giudizi, [String(s.id)]: e.target.value as Giudizio | "" } })}>
+                  <option value="">come le altre ({nomeG[m.compat]})</option>
+                  {dati.giudizi.map((g) => <option key={g.key} value={g.key}>{g.nome}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Campo label="Nota sulla compatibilità" largo title="Il testo che la Forgia mostra accanto alla sfera">
+          <input className="input" value={m.nota} maxLength={400} onChange={(e) => set({ nota: e.target.value })} />
+        </Campo>
+        <Campo label="Metamagia della sfera" title="Il nome della metamagia propria della sfera; vuoto = non ne ha">
+          <input className="input" value={m.metaNome} maxLength={80} onChange={(e) => set({ metaNome: e.target.value })} />
+        </Campo>
+        <Campo label="Cosa fa la metamagia">
+          <input className="input" value={m.metaTesto} maxLength={400} onChange={(e) => set({ metaTesto: e.target.value })} />
+        </Campo>
+        <Campo label="Note sui gradi" largo title="Facoltativo: cosa si sa fare ai vari gradi. Nessuna regola lo legge">
+          <textarea className="input" rows={2} maxLength={4000} value={m.gradi} onChange={(e) => set({ gradi: e.target.value })} />
+        </Campo>
+        <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
+        <Azioni esiste={!!sfera} archiviata={!!sfera?.archiviata} busy={busy} guasto={guasto} errore={errore}
+                onArchivia={() => sfera && fai(() => catalogoApi.archiviaSfera(sfera.id, !sfera.archiviata))} />
+      </form>
+    </Scheda>
+  );
+}
+
+function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
+  dati: SezMagia; dio: DioDef | null; busy: boolean; errore: string | null; fai: Fai<SezMagia>; chiudi: () => void; creata: (id: number) => void;
+}) {
+  const toast = useToast();
+  const [m, setM] = useState(() => ({
+    nome: dio?.nome ?? "", dominio_id: dio?.dominio_id ?? null as number | null, epiteto: dio?.epiteto ?? "", tono: dio?.tono ?? "", ambito: dio?.ambito ?? "",
+    voti: (dio?.voti ?? []).join("\n"), affini: dio?.affini ?? [], originario: dio?.originario ?? false, alias: (dio?.alias ?? []).join(", "),
+  }));
+  const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const guasto = !m.nome.trim() ? "Dai un nome al dio." : "";
+
+  async function salva(e: React.FormEvent) {
+    e.preventDefault();
+    if (guasto) return;
+    const corpo = {
+      nome: m.nome.trim(), dominio_id: m.dominio_id, epiteto: m.epiteto.trim(), tono: m.tono.trim(), ambito: m.ambito.trim() || null,
+      voti: m.voti.split("\n").map((v) => v.trim()).filter(Boolean), affini: m.affini, originario: m.originario, alias: elencoAlias(m.alias),
+    };
+    const r = await fai(() => (dio ? catalogoApi.modificaDio(dio.id, corpo) : catalogoApi.creaDio(corpo)));
+    if (!r) return;
+    toast("CATALOGO", [dio ? `«${corpo.nome}» aggiornato.` : `«${corpo.nome}» è nel catalogo.`], { gold: !dio });
+    if (!dio && r.id != null) creata(r.id);
+  }
+
+  return (
+    <Scheda titolo={dio ? `Scheda · ${dio.nome}` : "Nuovo dio"} chiudi={chiudi}>
+      <form className="ab-form" onSubmit={salva}>
+        <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: i miracoli già salvati lo ritrovano">
+          <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
+        </Campo>
+        <Campo label="Dominio divino" title="Il tipo di danno dei miracoli che concede">
+          <select className="input" value={m.dominio_id ?? ""} onChange={(e) => set({ dominio_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">— nessuno —</option>
+            {dati.domini.filter((d) => !d.archiviata || d.id === m.dominio_id).map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
+          </select>
+        </Campo>
+        <Campo label="Epiteto" largo>
+          <input className="input" value={m.epiteto} maxLength={120} placeholder="es. Il Padre Luminoso" onChange={(e) => set({ epiteto: e.target.value })} />
+        </Campo>
+        <Campo label="Su cosa regna" largo>
+          <textarea className="input" rows={2} maxLength={4000} value={m.ambito} onChange={(e) => set({ ambito: e.target.value })} />
+        </Campo>
+        <Campo label="Tono" largo title="Come parla e come giudica">
+          <input className="input" value={m.tono} maxLength={400} onChange={(e) => set({ tono: e.target.value })} />
+        </Campo>
+        <Scelte legenda="Nature di miracolo affini" title="Le nature di miracolo del suo dominio" scelte={m.affini} onChange={(affini) => set({ affini })}
+                opzioni={dati.nature.map((n) => ({ key: n.key, label: n.nome, title: n.testo }))} />
+        <Campo label="Voti" largo title="Uno per riga">
+          <textarea className="input" rows={3} maxLength={3000} value={m.voti} placeholder="uno per riga" onChange={(e) => set({ voti: e.target.value })} />
+        </Campo>
+        <label className="ab-check small ab-largo" title="È il dio da cui il suo dominio ha origine">
+          <input type="checkbox" checked={m.originario} onChange={(e) => set({ originario: e.target.checked })} /> dio originario del dominio
+        </label>
+        <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
+        <Azioni esiste={!!dio} archiviata={!!dio?.archiviata} busy={busy} guasto={guasto} errore={errore}
+                onArchivia={() => dio && fai(() => catalogoApi.archiviaDio(dio.id, !dio.archiviata))} />
+      </form>
+    </Scheda>
+  );
+}
+
+function Domini({ dati, busy, fai, errore }: { dati: SezMagia; busy: boolean; fai: Fai<SezMagia>; errore: string | null }) {
+  const [nome, setNome] = useState("");
+  async function aggiungi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nome.trim()) return;
+    if (await fai(() => catalogoApi.creaDominio({ nome: nome.trim() }))) setNome("");
+  }
+  return (
+    <Win title="Domini divini" right={<span className="small muted">{dati.domini.filter((d) => !d.archiviata).length} in uso</span>}>
+      <p className="hint">Il contraltare divino della sfera: un dominio è il tipo di danno dei miracoli dei suoi dei. Rinominandolo, il nome di prima resta fra gli altri nomi.</p>
+      <ul className="ab-cat scroll-y" style={altezza("min(40vh, 320px)")}>
+        {dati.domini.map((d) => <DominioRiga key={d.id} d={d} busy={busy} fai={fai} />)}
+      </ul>
+      <form className="ab-nuova" onSubmit={aggiungi}>
+        <input className="input" value={nome} maxLength={120} placeholder="Dominio nuovo" aria-label="Nome del dominio nuovo" onChange={(e) => setNome(e.target.value)} />
+        <button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Aggiungi</button>
+      </form>
+      <InlineError message={errore} />
+    </Win>
+  );
+}
+
+function DominioRiga({ d, busy, fai }: { d: DominioDef; busy: boolean; fai: Fai<SezMagia> }) {
+  const [nome, setNome] = useState(d.nome);
+  const [alias, setAlias] = useState(d.alias.join(", "));
+  useEffect(() => { setNome(d.nome); setAlias(d.alias.join(", ")); }, [d.nome, d.alias.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  function rinomina() {
+    const v = nome.trim();
+    if (!v || v === d.nome) { setNome(d.nome); return; }
+    fai(() => catalogoApi.modificaDominio(d.id, { nome: v })).then((r) => { if (!r) setNome(d.nome); });
+  }
+  function salvaAlias() {
+    const nuovi = elencoAlias(alias);
+    if (nuovi.join("|") === d.alias.join("|")) { setAlias(d.alias.join(", ")); return; }
+    fai(() => catalogoApi.modificaDominio(d.id, { alias: nuovi })).then((r) => { if (!r) setAlias(d.alias.join(", ")); });
+  }
+  return (
+    <li className={`ab-cat-r${d.archiviata ? " archiviata" : ""}`} title={d.descrizione || undefined}>
+      <input className="input ab-cat-nome" value={nome} maxLength={120} aria-label={`Nome del dominio ${d.nome}`} disabled={busy}
+             title="Clicca per rinominare" onChange={(e) => setNome(e.target.value)} onBlur={rinomina} onKeyDown={invio} />
+      <input className="input ab-cat-alias small" value={alias} placeholder="altri nomi" aria-label={`Altri nomi di ${d.nome}`} disabled={busy}
+             title="Altri nomi, separati da una virgola" onChange={(e) => setAlias(e.target.value)} onBlur={salvaAlias} onKeyDown={invio} />
+      <span className="chip muted ab-chip" title={`${d.dei} dei appartengono a questo dominio`}>{d.dei}</span>
+      <BottoneArchivio nome={d.nome} archiviata={d.archiviata} busy={busy} onClick={() => fai(() => catalogoApi.archiviaDominio(d.id, !d.archiviata))} />
+    </li>
+  );
+}

@@ -1522,7 +1522,9 @@ def god_of(dei: list[dict] | None, *, key: Any = None, name: Any = None) -> dict
     chiave o un nome diventano una definizione (e quindi un id). Transizione fino al passo 7 (D16)."""
     if key is not None:
         return next((g for g in dei or [] if g["key"] == key), None)
-    return next((g for g in dei or [] if g["name"] == name), None)
+    trovato = next((g for g in dei or [] if g["name"] == name), None)
+    # un dio rinominato dall'editor conserva il nome di prima fra gli altri nomi: le voci salvate lo ritrovano
+    return trovato or next((g for g in dei or [] if name and name in (g.get("alias") or ())), None)
 
 
 MIRACLE_NATURES = [

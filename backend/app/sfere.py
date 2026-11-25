@@ -126,8 +126,9 @@ def crea(db: Session, codice: str, *, nome: str | None = None, elemento: str = "
     codice = str(codice or "").strip()
     if not codice or len(codice) > CODICE_MAX:
         raise SferaNonValida(f"Il codice di una sfera ha da 1 a {CODICE_MAX} caratteri.")
-    if per_codice(db, codice) is not None:
-        raise SferaNonValida(f"Esiste già una sfera con il codice {codice}.")
+    doppia = next((x for x in _tutte(db) if catalogo.norm(x.codice) == catalogo.norm(codice)), None)
+    if doppia is not None:
+        raise SferaNonValida(f"Esiste già una sfera con il codice {doppia.codice}.")
     compat_predefinita = _giudizio(compat_predefinita)
     try:
         voce = catalogo.crea(db, "sfera", nome or codice, descrizione=campo, creata_da=creata_da, stato="definita")
@@ -141,6 +142,89 @@ def crea(db: Session, codice: str, *, nome: str | None = None, elemento: str = "
     db.flush()
     if pura:
         catalogo.imposta_flag(db, voce, "sfera_pura")
+    return s
+
+
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Magia)
+
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise SferaNonValida(str(e)) from None
+
+
+def _esiste(db: Session, sfera_id) -> Sfera:
+    s = db.get(Sfera, sfera_id) if isinstance(sfera_id, int) and not isinstance(sfera_id, bool) else None
+    if s is None:
+        raise SferaNonValida("Sfera non trovata.")
+    return s
+
+
+def per_editor(db: Session) -> list[dict]:
+    """Le sfere per l'editor, archiviate comprese: le definizioni più gli altri nomi. I giudizi sono
+    {id dell'altra sfera: giudizio}; per le sfere senza riga vale `compat` (il giudizio predefinito)."""
+    defs = definizioni(db)
+    alias = catalogo.alias_di(db, [d["id"] for d in defs])
+    return [{"id": d["id"], "codice": d["key"], "nome": d["name"], "elemento": d["it"], "campo": d["field"],
+             "pura": "sfera_pura" in d["flags"], "compat_predefinita": d["compat"],
+             "giudizi": {str(k): v for k, v in d["giudizi"].items()}, "nota_compat": d["nota"] or "",
+             "metamagia_nome": d["meta"]["name"] if d["meta"] else "", "metamagia_testo": d["meta"]["text"] if d["meta"] else "",
+             "note_gradi": d["note_gradi"] or "", "alias": alias.get(d["id"], []), "archiviata": d["archiviata"]}
+            for d in defs]
+
+
+def modifica(db: Session, sfera_id: int, *, nome=_MANCA, elemento=_MANCA, campo=_MANCA, compat_predefinita=_MANCA,
+             nota_compat=_MANCA, metamagia_nome=_MANCA, metamagia_testo=_MANCA, pura=_MANCA, note_gradi=_MANCA,
+             alias=_MANCA, giudizi=_MANCA) -> Sfera:
+    """Cambia una sfera del catalogo. Il codice non cambia mai: è ciò che le bozze della Forgia e le abilità scritte
+    sulle schede salvano per indicarla. `giudizi` = {id dell'altra sfera: giudizio, oppure vuoto per tornare al
+    giudizio predefinito}: si toccano solo le sfere indicate."""
+    s = _esiste(db, sfera_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, s.voce, nome)
+    if campo is not _MANCA:
+        catalogo.descrivi(db, s.voce, campo)
+    if elemento is not _MANCA:
+        s.elemento = _voce(catalogo.testo, elemento, 40, "Elemento")
+    if compat_predefinita is not _MANCA:
+        s.compat_predefinita = _giudizio(compat_predefinita)
+    if nota_compat is not _MANCA:
+        s.nota_compat = str(nota_compat or "").strip() or None
+    if note_gradi is not _MANCA:
+        s.note_gradi = str(note_gradi or "").strip() or None
+    if metamagia_nome is not _MANCA:
+        s.metamagia_nome = _voce(catalogo.testo, metamagia_nome, 80, "Nome della metamagia") or None
+    if metamagia_testo is not _MANCA:
+        s.metamagia_testo = str(metamagia_testo or "").strip() or None
+    if s.metamagia_nome is None:
+        s.metamagia_testo = None  # una metamagia senza nome non esiste
+    if pura is not _MANCA:
+        if pura:
+            catalogo.imposta_flag(db, s.voce, "sfera_pura")
+        else:
+            catalogo.togli_flag(db, s.voce, "sfera_pura")
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, s.voce, alias or ())
+    if giudizi is not _MANCA:
+        if not isinstance(giudizi, dict):
+            raise SferaNonValida("Giudizi: {id dell'altra sfera: giudizio}.")
+        for altra, g in giudizi.items():
+            if isinstance(altra, bool) or not str(altra).isdigit():
+                raise SferaNonValida("Il giudizio riguarda un'altra sfera del catalogo, indicata con il suo id.")
+            imposta_giudizio(db, s, int(altra), g)
+    db.flush()
+    return s
+
+
+def archivia(db: Session, sfera_id: int, archiviata: bool = True) -> Sfera:
+    """Una sfera archiviata non si propone più (Forgia, incantesimi nuovi); gli incantesimi che la usano, la sua
+    conoscenza e il suo tipo di danno restano."""
+    s = _esiste(db, sfera_id)
+    catalogo.imposta_stato(db, s.voce, archiviata)
     return s
 
 

@@ -947,6 +947,28 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 232. **Quante volte un'abilità è stata usata e la richiesta da cui nasce una particolarità hanno già il loro posto**, ma restano vuoti: li riempiono i passi 7c e 7d.
 233. **Tornando indietro di una revisione** le abilità date ai personaggi e le loro particolarità si perdono. Il catalogo e le abilità scritte sulle schede restano.
 
+300. **Negli editor uno status si sceglie, non si scrive** (D4). L'editor delle meccaniche mostra un elenco; il catalogo delle abilità, i wizard della Forgia e le richieste di incantesimo rifiutano uno status che non è nel catalogo. Corregge le scelte 87 e 200. Le abilità già scritte sulle schede non si toccano (D59): lì un'etichetta funziona come prima, fino ai passi 7b e 7c.
+301. **Gli editor del catalogo sono una sola scheda di «Mondo», «Catalogo», con cinque sezioni**: Statistiche, Risorse, Magia, Status, Bestiario. Ognuna ha il suo indirizzo. Cinque schede in più avrebbero riempito il menu.
+302. **Fede e Fortuna sono di una statistica sola ciascuna.** Le formule cercano «la statistica con quel flag»: con due, sceglierebbero a caso. L'editor rifiuta la seconda finché la prima lo tiene.
+303. **Le quattro statistiche di sistema si rinominano soltanto.** Codice, flag e archivio no: ogni scheda le ha e il programma le chiama per codice.
+304. **Si cambia il codice di una statistica emergente; non quello di una risorsa o di una sfera, né la chiave di un dio.** Questi sono ciò che meccaniche, bozze e abilità salvate scrivono. Il nome si cambia sempre.
+305. **I flag di nascita restano** (scelta 33) per una statistica che nasce da una scheda. Una statistica creata dall'editor ha solo i flag che il Master le dà.
+306. **Il contesto del turno e quello del riposo sono uno solo ciascuno.** Darlo a un contesto lo toglie all'altro. Un contesto archiviato non ha ruoli; riportato nel catalogo li riprende solo se nel frattempo non li ha presi un altro.
+307. **La chiave con cui una rigenerazione compare sulla scheda la sceglie il programma**, e resta quella finché la regola è mostrata. Il Master sceglie solo il nome e l'unità.
+308. **L'editor delle risorse assegna la risorsa ai PG.** Chi la riceve parte dal massimo. Se la risorsa segue una statistica, si dà e si toglie anche quella (D37).
+309. **Un tipo di danno non prende il nome di un altro.** Una sfera, un dominio o uno status che infligge un danno suo non possono chiamarsi come un tipo che c'è già: le meccaniche salvate che scrivono quel nome indicherebbero quello sbagliato.
+310. **Rinominando un dio, un dominio o uno status, il nome di prima resta fra gli altri nomi.** Ciò che è stato salvato con il vecchio nome (un miracolo sulla scheda, un tipo di danno in una meccanica, uno status in un'abilità) continua a trovarlo.
+311. **La chiave di un dio creato dall'editor nasce dal suo nome**, in minuscolo e senza spazi. Il Master non la vede.
+312. **La categoria di uno status è un elenco chiuso**, oggi solo «forma». Come per i flag, una categoria senza codice che la legge non farebbe nulla.
+313. **Lo status che il motore applica da solo per un flag** (scudo, salvavita…) resta il più vecchio fra quelli di base non archiviati (scelta 84). L'editor lo mostra; per cambiarlo si archivia il più vecchio. Nessun campo nuovo.
+314. **Uno status che è un tipo di danno resta tale finché un altro status ne infligge il danno.**
+315. **La rarità di una creatura è una di quelle del gioco**, scritta con il nome di oggi. La chiave stabile di D18 non è ancora stata introdotta.
+316. **Un abbozzo modificato dal Master diventa una voce definita.**
+317. **Una risorsa archiviata non compare più fra i costi dell'editor delle meccaniche.** Le meccaniche che la usano già restano valide.
+318. **Nessuna revisione nuova.** Gli editor scrivono tabelle che esistevano. Ogni tabella è scritta solo dal suo servizio; le rotte traducono la richiesta.
+319. **Un flag ereditato non si toglie dal derivato.** L'editor lo mostra spuntato e fermo: per toglierlo si toglie la derivazione, oppure lo si toglie al genitore.
+320. **Una sfera creata dall'editor riceve subito la sua conoscenza** (scelta 198), con il suo nome.
+
 ---
 
 ## Domande aperte (da non decidere da soli)

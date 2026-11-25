@@ -99,8 +99,11 @@ def _entries(db: Session, kind: str | None = None) -> list[ForgeEntry]:
 
 def magia_ctx(db: Session) -> dict:
     """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py), e i tipi di danno
-    del catalogo per il passo Meccanica (D41)."""
-    return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": status.tipi_danno(db)}
+    del catalogo per il passo Meccanica (D41). `status_noto` dice se un nome scritto in una meccanica è uno status del
+    catalogo: chi non lo è viene rifiutato (D4: negli editor uno status si sceglie, non si scrive)."""
+    tab = status.per_scontro(db)
+    return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": tab["tipi_danno"],
+            "status_noto": lambda nome: status.risolvi(tab, nome) is not None}
 
 
 def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
@@ -160,7 +163,7 @@ def meta(db: Session = Depends(get_db)):
         "equip_types": [{"key": k, "label": v["label"], "slots": [rules.SLOT_LABELS[x] for x in v["slots"]],
                          "two_handed": bool(v.get("two_handed"))} for k, v in rules.EQUIP_TYPES.items()],
         "assignable": list(forge.ASSIGNABLE),
-        "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db)},
+        "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db) if not r["archiviata"]},
                                    tipi_danno.scelte(status.tipi_danno(db))),
                  "status": status.per_forgia(db), "templates": mech_templates.templates()},
     }

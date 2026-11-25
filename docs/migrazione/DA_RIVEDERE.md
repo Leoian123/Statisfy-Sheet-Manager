@@ -12,10 +12,14 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
      regola, aggiungere la Fede a un PG smetterebbe di far funzionare i miracoli.
    - Attenzione: INVENTARI riga 16 chiede "nessun riconoscimento per codice o nome". Qui il riconoscimento avviene
      una volta sola, alla nascita. Va tolto quando esisterà l'editor dei flag del catalogo.
+   - **Editor fatto** (Mondo → Catalogo → Statistiche, [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md)): i flag si mettono e si tolgono da lì. La regola di
+     nascita **non l'ho tolta** (scelta tecnica 305): vale ancora per una statistica che nasce da una scheda, perché
+     toglierla cambierebbe ciò che succede aggiungendo «LCK» a un PG. Dimmi se la vuoi via.
 2. **Il nome di una statistica è del catalogo (scelta tecnica 34).** Rinominare una statistica dalla scheda di un PG
    la rinomina per tutti. Prima il nome era della singola scheda. È la conseguenza del modello a entità (D1).
 3. **Manca l'editor del catalogo delle statistiche**: cambiare codice, nome o flag di una statistica emergente.
    È lavoro di interfaccia, non incluso nello schema approvato.
+   - **Fatto**: Mondo → Catalogo → Statistiche ([EDITOR_CATALOGO.md](EDITOR_CATALOGO.md)).
 
 ## Passo 4 — Risorse e tempo
 
@@ -38,6 +42,8 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
 6. **Mancano gli editor**: creare una risorsa o un contesto, cambiare una formula o una rigenerazione, assegnare una
    risorsa a un personaggio. Il programma sa già farlo (e i test lo provano), ma non c'è ancora né una rotta né una
    schermata: sono previsti con gli editor del catalogo. Fino ad allora valgono i valori di partenza.
+   - **Fatto**: Mondo → Catalogo → Risorse ([EDITOR_CATALOGO.md](EDITOR_CATALOGO.md)): risorse, formule, rigenerazioni per contesto, contesti
+     («Riposo» compreso) e assegnazione ai PG.
 7. **Far passare il tempo non tocca effetti e ricariche della scheda**, che oggi contano i turni: scalano solo a fine
    turno, come prima. La durata degli status in secondi arriva al passo 6 (D15). Domanda n. 3.
 8. **La rigenerazione nello scontro è calcolata all'inizio dello scontro** (scelta tecnica 55), come già i massimi:
@@ -77,9 +83,12 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
    - i modelli di meccanica e gli status di partenza («Bruciatura» di tipo Ignis) nominano le sfere.
 5. **Rinominare una sfera non cambia il suo codice.** Il nome è della voce; il codice è ciò che i dati salvati
    scrivono e ciò che la Forgia mostra oggi sui pulsanti. Finché non c'è un editor non si può cambiare nessuno dei due.
+   - **Editor fatto** (Mondo → Catalogo → Magia): il nome si cambia. Il **codice resta fisso** (scelta tecnica 304):
+     le abilità scritte sulle schede e le bozze lo salvano, e cambiandolo non troverebbero più la sfera.
 6. **Mancano gli editor**: creare o modificare una sfera, i giudizi di compatibilità, un dio. Il programma sa già
    farlo (i test creano una sfera «Gravitas» e un dio «Aurora» e i wizard li usano), ma non c'è né una rotta né una
    schermata.
+   - **Fatto**: Mondo → Catalogo → Magia ([EDITOR_CATALOGO.md](EDITOR_CATALOGO.md)): sfere con i giudizi di compatibilità, dei, domini divini.
 7. **Il testo «sfera pura» dentro il campo di Spatium e Tempus** («… · sfera pura») è parte della descrizione, come
    prima: se togli l'etichetta a una sfera, quel testo va corretto a mano.
 8. **«Umbris» è un alias di Umbranis (scelta tecnica 75)**: vale per la ricerca. Una reputazione scritta verso
@@ -107,13 +116,22 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
    - Cosa succede: il nome resta un'etichetta senza meccanica e non diventa mai una voce (lo prova un test).
    - Da fare con l'editor del catalogo: togliere il testo libero dall'editor delle meccaniche (D4) e decidere
      «Bagnato» e «Carica» (DOMANDE_IN_SOSPESO).
+   - **Fatto** ([EDITOR_CATALOGO.md](EDITOR_CATALOGO.md), scelta tecnica 300): nell'editor delle meccaniche lo status si sceglie da un elenco, e il
+     server rifiuta uno status che non è nel catalogo quando la meccanica arriva da un editor (catalogo delle abilità,
+     Forgia, richieste di incantesimo). «Bagnato» e «Carica» erano già decisi (D42, D43): nessun modello usa più un
+     nome libero. Le abilità già scritte sulle schede non si toccano.
 6. **Le meccaniche salvate tengono il nome dello status, non l'id (scelta tecnica 86).** D4 dice che il contenuto
    passa da nome a id: avviene al passo 7, quando le abilità diventano entità. Fino ad allora rinominare uno status
    nel catalogo scollega le abilità che lo nominano con il vecchio nome; si rimedia lasciando il vecchio nome come
    alias. Oggi non c'è modo di rinominare uno status dalle schermate.
+   - **Ora si rinomina** da Mondo → Catalogo → Status, e il nome di prima resta da solo fra gli altri nomi (scelta
+     tecnica 310): le abilità che lo scrivono lo ritrovano.
 7. **Status di base di un'etichetta (scelta tecnica 84).** Se un giorno il Master crea un secondo status senza
    genitore con l'etichetta «scudo», l'effetto «scudo» continua a usare il più vecchio. Per cambiarlo servirà una
    scelta esplicita nell'editor del catalogo.
+   - **L'editor lo mostra e lo lascia cambiare** (scelta tecnica 313): la scheda dello status dice «è quello che il
+     motore applica da solo per: scudo». Vale il più vecchio fra quelli di base non archiviati: archiviando quello,
+     passa al successivo. Un campo apposta per sceglierlo vorrebbe una colonna nuova: non l'ho aggiunta.
 8. **Il portatore di una richiesta di combinazione è «il combattente n1 dello scontro 3»** fino al 6b (SCHEMA §4.6b
    lo prevede). Una richiesta rimasta aperta dopo la chiusura dello scontro non si può più accettare: va rifiutata a
    mano. Non le chiudo d'ufficio: D24 non prevede uno stato per questo.
@@ -125,6 +143,8 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
     di combinazione. Le regole hanno già le rotte (docs/API.md); creare uno status è pronto nel programma, senza
     rotta. La richiesta di combinazione compare fra le richieste del Master come «Decisione», con il contenuto per id:
     una finestra che mostri i nomi e i pulsanti accetta/modifica/rifiuta è lavoro di interfaccia.
+    - **Fatto l'editor** (Mondo → Catalogo → Status, [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md)): creare, derivare, modificare, archiviare, e le regole
+      di combinazione. La finestra per rispondere a una richiesta di combinazione resta da fare: non è un editor.
 12. **Annullare un'azione dello scontro non ritira le richieste di combinazione già aperte.** Se dopo l'annullamento
     i due status non ci sono più, accettarla dà l'errore del punto 8 e si rifiuta.
 13. **Il DB reale non è ancora stato migrato da nessun passo** (è senza revisione): la prima volta che il server
@@ -237,6 +257,7 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
     rigenerazione negativa, assegnarla a un personaggio: tutto pronto nel programma e provato dai test, ma senza
     rotte né schermate. Arrivano con gli editor del catalogo. Il contatore a tacche è già disegnato dove oggi ci
     sono le barre (scheda, plancia di gioco, scontro).
+    - **Fatto**: Mondo → Catalogo → Risorse ([EDITOR_CATALOGO.md](EDITOR_CATALOGO.md)).
 14. **Modello 47 della Forgia** (scelta tecnica 142): parte da «30 MP» per una skill. È un esempio da ritoccare, come
     tutti i modelli; il testo dice di scegliere la risorsa.
 15. **I test che usavano «Carica» come etichetta** ora usano una risorsa di prova («Furia», creata dentro il test) per
@@ -361,6 +382,7 @@ SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
 11. **Chi è morto e non è rinato riposa come gli altri**: gli HP si rigenerano. Era così anche prima.
 12. **Il malus della morte non ha un tetto** (scelta 189): dieci morti nell'ora sarebbero −100%. Oggi non cambia i
     numeri; quando arrivano i modificatori (passo 8) conviene dargli un massimo di stack dall'editor.
+    - L'editor c'è: Mondo → Catalogo → Status, «Debolezza post-mortem», campo «Stack massimi».
 13. **Una sola durata per tutti gli stack del malus** (scelta 190): l'ora riparte dall'ultima morte. L'alternativa,
     ogni morte con la sua ora, vuole un'istanza per morte invece degli stack: dimmi se la preferisci.
 14. **Cambi nelle risposte del programma**:
@@ -420,6 +442,7 @@ SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
     resta la definizione di prima. Fino al 7b le due cose sono indipendenti.
 12. **Una sfera creata in futuro deve ricevere la sua conoscenza.** La funzione c'è (`abilita.assicura_conoscenze`),
     ma oggi nessuna schermata crea sfere: va richiamata dall'editor delle sfere quando ci sarà.
+    - **Fatto**: creare una sfera da Mondo → Catalogo → Magia le dà la sua conoscenza (lo prova un test).
 13. **La modalità di prova del frontend** (senza server) mostra il catalogo vuoto e non salva.
 14. **I test del server vogliono il frontend compilato.** Un test (`test_api.py`, effetti vecchi) si aspetta 405 e
     riceve 404 se `frontend/dist` non c'è, come nella copia di lavoro: lì i test sono stati fatti girare indicando la
@@ -477,3 +500,61 @@ SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezi
 17. **Provato nel browser**: dare un'abilità, aprire un ramo, assegnare una specializzazione, la plancia, le sezioni
     vecchie, lo schermo stretto. **Non provato nel browser**, coperto dai test del server: varianti, correggere grado
     e percentuale, togliere, il riquadro dei PNG, l'assegnazione dalla Forgia.
+
+## Editor del catalogo
+
+Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md); scelte di costruzione 300–320 in DECISIONI; ciò che cambia al tavolo in SCHEMA §12, punti
+300–308. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Editor del catalogo».
+
+1. **È stato scritto in una copia di lavoro separata**, sul ramo `migrazione/entita` com'era al passo 7a, mentre il
+   passo 7b procedeva in un'altra. Non tocca le abilità dei personaggi. I numeri delle scelte tecniche (300–320) e dei
+   punti di SCHEMA §12 (300–308) sono provvisori: vanno rinumerati quando i due lavori si uniscono.
+2. **Nessuna revisione nuova.** Le tabelle c'erano tutte. Non ho trovato nulla che chiedesse una colonna in più, con
+   una eccezione che ho lasciato com'è: scegliere a mano lo «status di base» di un flag (punto 7 del passo 6a).
+3. **Uno status che non è nel catalogo ora è rifiutato dagli editor** (scelta 300). Corregge le scelte 87 e 200, che
+   lo lasciavano passare come etichetta. È ciò che D4 chiede («negli altri editor solo scelta, niente testo libero»).
+   - Dove vale: Mondo → Abilità, i wizard della Forgia (skill, incantesimo, miracolo), le richieste di incantesimo
+     dei giocatori, anche quando le approvi.
+   - Dove non vale: le abilità già scritte sulle schede e le loro modifiche dalla scheda. Lì un'etichetta funziona
+     come prima. Passa tutto al catalogo con i passi 7b e 7c.
+   - Nei dati reali nessuna meccanica ha uno status fuori catalogo: non si ferma nulla.
+4. **Cambiare il codice di una statistica emergente è permesso, ma lascia indietro ciò che lo scrive.** Le formule
+   delle risorse la indicano per id e la seguono. Requisiti degli oggetti, bonus dei titoli e meccaniche già salvati
+   scrivono ancora il codice: dopo il cambio vanno corretti a mano. La scheda lo dice nel suggerimento del campo.
+   Se preferisci, il codice si può bloccare come per risorse e sfere: è una riga.
+5. **Il codice di una risorsa e di una sfera, e la chiave di un dio, non si cambiano** (scelta 304). Sono ciò che i
+   dati salvati scrivono. Il nome sì, sempre.
+6. **Fede e Fortuna: una statistica sola per flag** (scelta 302). L'editor rifiuta di metterlo a una seconda finché
+   la prima lo tiene. Una statistica nata da una scheda con il codice «FED» mentre un'altra ha già la Fede riceve
+   comunque il flag (regola di nascita, scelta 305): in quel caso, raro, l'editor mostra le due e ne correggi una.
+7. **Le quattro statistiche di sistema non ricevono Fede né Fortuna** (scelta 303). Le formule le cercano fra le
+   emergenti. Se un giorno vuoi che la Fortuna sia la Destrezza, è una regola da decidere.
+8. **Archiviare il contesto del riposo ferma il «Riposo del gruppo»** finché non ne scegli un altro (il programma lo
+   dice: 409). Vale lo stesso per il contesto del turno: senza, a fine turno nulla si rigenera. Era già così per come
+   sono scritti i due punti che li cercano; ora c'è un pulsante che lo rende possibile.
+9. **Assegnare una risorsa dall'editor vale solo per i PG.** Il programma sa darla anche a un PNG, ma i PNG non hanno
+   ancora statistiche né una scheda dove vederla.
+10. **Togliere «mostra sulla scheda» a una rigenerazione** le toglie la chiave: il bonus di un oggetto che la
+    indicava non vale più. Rimettendola nasce una chiave nuova. La scheda lo dice nel suggerimento.
+11. **Il colore di una risorsa** è uno dei colori del tema oppure un colore scelto a mano: quello scelto a mano non
+    cambia fra tema chiaro e scuro.
+12. **Rinominare un dio**: il miracolo del catalogo lo segue (lo indica per id). Il favore scritto nella reputazione
+    di una scheda e i miracoli scritti sulle schede tengono ancora il nome: la Forgia li ritrova dal nome di prima
+    (scelta 310), ma il confronto «favore verso il dio del miracolo» nello scontro confronta i due nomi fra loro e
+    con un nome cambiato a metà non corrisponde. Si chiude al passo 7c.
+13. **Togliere «è un tipo di danno» a uno status** è rifiutato se un altro status ne infligge il danno. Non controlla
+    le meccaniche delle abilità che lo usano come tipo: lì il tipo resterebbe scritto e si mostrerebbe come
+    riferimento. Conviene archiviare lo status invece di togliergli il tipo.
+14. **La categoria di uno status è un elenco chiuso**, oggi solo «forma» (scelta 312): è il motore a decidere cosa fa
+    una categoria. Prima il programma accettava un testo qualsiasi, che non faceva nulla.
+15. **Il bestiario non entra ancora negli incontri.** La riga di un incontro resta un nome scritto, che trova o crea
+    la specie (D6). Livello e rarità della specie non si propongono: domanda in DOMANDE_IN_SOSPESO.
+16. **Una specie archiviata si riusa se riscrivi il suo nome in un incontro**: l'esemplare la indica, e la specie
+    resta archiviata. Non nasce un doppione.
+17. **La rarità di una creatura è il nome di oggi** («Non Comune»), non la chiave stabile di D18, che non è ancora
+    stata introdotta: quando lo sarà, questa colonna si converte con le altre.
+18. **Gli editor sono una scheda sola, «Catalogo», con cinque sezioni** (scelta 301), invece di cinque schede in più
+    accanto ad «Abilità»: Mondo ne avrebbe avute undici. Se preferisci anche «Abilità» lì dentro, è uno spostamento.
+19. **La modalità di prova del frontend** (senza server) mostra le cinque sezioni vuote e non salva.
+20. **Il pannello del browser non ha risposto bene durante la prova**: alcune schermate le ho controllate dal
+    contenuto della pagina invece che in immagine. L'elenco è in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).

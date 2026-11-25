@@ -317,3 +317,17 @@ Riassunto del passo in [PASSO7B.md](PASSO7B.md).
 - **Cosa cambia al tavolo:** con la 2 e la 3 il programma rifiuterebbe un ramo dato in anticipo. Con la 3 una skill
   che evolve non riceve la passiva di quel ciclo.
 - Finché non rispondi resta la 1. Serve prima del passo 7d, dove l'evoluzione passa da una richiesta.
+
+## Editor del catalogo
+
+Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).
+
+### 1. Livello e rarità della specie devono proporsi quando aggiungi una creatura a un incontro?
+
+- **Adesso:** no. Nel Bestiario una specie può avere un livello di base e una rarità, ma l'incontro non li guarda:
+  livello e rarità li scrivi nella riga dell'incontro, come prima, e valgono per quell'esemplare.
+- **Perché lo chiedo:** se «Lupo delle nevi» è di livello 3 e Raro nel Bestiario, ti aspetteresti di ritrovarli già
+  scritti quando lo aggiungi a un incontro. Ma cambierebbe ciò che succede preparando uno scontro.
+- **Le alternative:** si propongono e li puoi cambiare; si propongono solo se la riga è vuota; restano due cose
+  separate (il Bestiario è solo una scheda da consultare).
+- Finché non rispondi resta com'è: il Bestiario non cambia gli incontri.

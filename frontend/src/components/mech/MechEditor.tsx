@@ -208,7 +208,27 @@ function Tags({ value, onChange, label = "Etichette", ph = "es. Ignis, Proiettil
 }
 
 /* ---------------- Contesto condiviso dalle card ---------------- */
-interface K { vocab: MechVocabulary; kind: MechKind; statusList: string; statList: string }
+interface K { vocab: MechVocabulary; kind: MechKind; statList: string }
+
+/** Uno status si sceglie dal catalogo, non si scrive (D4): per uno nuovo c'è Mondo → Catalogo → Status. Un nome già
+    salvato che non è nel catalogo resta visibile, segnato, finché non lo si sostituisce: il server non lo accetta. */
+function StatusSel({ value, onChange, k }: { value: string | undefined; onChange: (v: string) => void; k: K }) {
+  const id = useId();
+  const v = value ?? "";
+  const nomi = Object.keys(k.vocab.status.status).sort((a, b) => a.localeCompare(b, "it"));
+  const ignoto = !!v && !nomi.includes(v);
+  return (
+    <span className="mc-f" title={ignoto ? `«${v}» non è nel catalogo degli status: scegline uno, oppure crealo in Mondo → Catalogo → Status`
+      : k.vocab.status.status[v]?.desc || "Gli status si scelgono dal catalogo. Per uno nuovo: Mondo → Catalogo → Status"}>
+      <label className="mc-k" htmlFor={id}>Status</label>
+      <select id={id} className={`input mc-in${ignoto ? " mc-bad" : ""}`} value={v} aria-invalid={ignoto || undefined} onChange={(e) => onChange(e.target.value)}>
+        <option value="">— scegli —</option>
+        {ignoto && <option value={v}>{v} (non è nel catalogo)</option>}
+        {nomi.map((s) => <option key={s} value={s}>{s}</option>)}
+      </select>
+    </span>
+  );
+}
 
 let kseq = 0;
 /** Chiavi stabili per le righe di una lista (gli oggetti vengono ricreati a ogni modifica). */
@@ -281,8 +301,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
   const setB = (key: string, v: unknown) => up((e) => { e.bersaglio = e.bersaglio ?? { lato: "nemico", forma: "singolo" }; put(e.bersaglio, key, v); });
   const pct = (label: string, title?: string) => <Num label={label} unit="%" min={0} max={1000} value={a.pct} onChange={(v) => setA("pct", v)} title={title} />;
   const turni = <Num label="Turni" int min={0} max={99} value={a.turni} ph="0" onChange={(v) => setA("turni", v)} />;
-  const statusF = <Txt label="Status" value={a.status} list={k.statusList} ph="es. Bruciatura" onChange={(v) => setA("status", v)} />;
-  const known = !!a.status && a.status in vocab.status.status;
+  const statusF = <StatusSel value={a.status} k={k} onChange={(v) => up((e) => { put(e.azione, "status", v); delete e.azione.polarita; })} />;
 
   return (
     <div className={`mc-eff${open ? " is-open" : ""}`}>
@@ -334,9 +353,6 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
             {statusF}
             {op !== "status_rimuovi" && <Num label="Stack" int min={1} max={99} value={a.stack} ph="1" onChange={(v) => setA("stack", v)} />}
             {op === "status_applica" && turni}
-            {op === "status_applica" && a.status && !known &&
-              <Chips label="Status nuovo" value={a.polarita ?? ""} opts={[["", "—"], ["buono", "Positivo"], ["cattivo", "Negativo"]]}
-                onPick={(v) => setA("polarita", v)} title="Lo status non è nel catalogo: indica se è positivo o negativo" />}
           </>}
           {op === "stat_mod" && <>
             <Txt label="Statistica" value={a.stat} max={20} list={k.statList} ph="es. difesa, STR" onChange={(v) => setA("stat", v)} />
@@ -442,7 +458,7 @@ function CondRow({ c, k, onChange, onRemove }: { c: MechCondition; k: K; onChang
       <Sel label="Chi" value={c.soggetto ?? "bersaglio"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onChange={(v) => set("soggetto", v)} />
       <Sel label="Test" value={t} opts={entries(k.vocab.tests)} onChange={(v) => onChange({ soggetto: c.soggetto ?? "bersaglio", test: v })} />
       {(t === "ha_status" || t === "non_ha_status" || t === "stack_min") &&
-        <Txt label="Status" value={c.status} list={k.statusList} onChange={(v) => set("status", v)} />}
+        <StatusSel value={c.status} k={k} onChange={(v) => set("status", v)} />}
       {(t === "hp_sotto" || t === "hp_sopra") && <Num label="Vita" unit="%" value={c.valore} onChange={(v) => set("valore", v)} />}
       {(t === "stack_min" || t === "lanci_min") && <Num label="Almeno" value={c.valore} onChange={(v) => set("valore", v)} />}
       {(t === "tipo" || t === "taglia") && <Txt label={t === "tipo" ? "Tipo" : "Taglia"} value={c.testo} ph={t === "tipo" ? "es. Non morto" : "es. Grande"} onChange={(v) => set("testo", v)} />}
@@ -464,7 +480,7 @@ function ScaleRow({ s, k, onChange, onRemove }: { s: MechScaling; k: K; onChange
         if (s.max !== undefined) n.max = s.max;
         onChange(n);
       }} />
-      {(s.da === "stack" || s.da === "consumati") && <Txt label="Status" value={s.status} list={k.statusList} onChange={(v) => set("status", v)} />}
+      {(s.da === "stack" || s.da === "consumati") && <StatusSel value={s.status} k={k} onChange={(v) => set("status", v)} />}
       {s.da === "storico" && <Txt label="Evento" value={s.evento} ph="es. uccide" onChange={(v) => set("evento", v)} />}
       <Num label="Passo" unit="%" value={s.passo} ph="10" onChange={(v) => set("passo", v ?? 0)} />
       <Num label="Tetto" unit="%" min={0} max={1000} value={s.max} ph="nessuno" onChange={(v) => set("max", v)} />
@@ -511,7 +527,7 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
   const [gallery, setGallery] = useState(false);
   const m = value;
   const kind: MechKind = m?.tipo ?? mechKind(kindHint);
-  const k: K = { vocab, kind, statusList: `${uid}-st`, statList: `${uid}-sk` };
+  const k: K = { vocab, kind, statList: `${uid}-sk` };
   const edit = (fn: (m: Mech) => void) => { if (!m) return; const n = clone(m); fn(n); onChange(n); };
 
   const pick = (t: MechTemplate) => {
@@ -538,9 +554,6 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
 
   return (
     <div className="mc">
-      <datalist id={k.statusList}>
-        {Object.entries(vocab.status.status).map(([s, d]) => <option key={s} value={s}>{d.desc}</option>)}
-      </datalist>
       <datalist id={k.statList}>
         {Array.from(new Set(statOpts)).map((s) => <option key={s} value={s}>{vocab.status.modifiers[s] ?? s}</option>)}
       </datalist>

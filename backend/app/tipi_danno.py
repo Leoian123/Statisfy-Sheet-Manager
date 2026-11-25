@@ -78,7 +78,7 @@ def tabella(sfere: Iterable[dict] = (), domini: Iterable[dict] = (), status: Ite
     for s in sfere:
         metti(rif_voce(s["id"]), s["key"], "sfera", s.get("archiviata", False), altri_nomi=[s.get("name") or ""])
     for d in domini:
-        metti(rif_voce(d["id"]), d["nome"], "dominio", d.get("archiviata", False))
+        metti(rif_voce(d["id"]), d["nome"], "dominio", d.get("archiviata", False), altri_nomi=d.get("alias") or ())
     for st in status:
         if st.get("tipo_danno") == rif_voce(st["id"]):  # indica se stesso: è un tipo di danno
             metti(rif_voce(st["id"]), st["nome"], "status", st.get("archiviata", False),

@@ -17,7 +17,7 @@ Regole:
 """
 from __future__ import annotations
 
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session, object_session
 
 from . import catalogo, rules
@@ -259,3 +259,117 @@ def salva(db: Session, c: Character, rows: list[dict], *, creata_da: int | None 
         if object_session(c) is not None:
             _allinea_risorse(c)
     return cambiato
+
+
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Statistiche)
+
+FLAG = catalogo.FLAG_PER_TIPO["statistica"]  # fede, fortuna
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Tutte le statistiche del catalogo per l'editor, prima le quattro di sistema, archiviate comprese:
+    [{id, codice, nome, descrizione, di_sistema, flags, alias, archiviata, portatori: quante schede la hanno}]."""
+    tutte = sorted(db.scalars(select(Statistica)), key=lambda s: (not s.di_sistema, s.voce_id))
+    ids = [s.voce_id for s in tutte]
+    flags, alias = catalogo.flag_di(db, ids), catalogo.alias_di(db, ids)
+    usi = dict(db.execute(select(PgStatistica.statistica_id, func.count()).group_by(PgStatistica.statistica_id)).all())
+    return [{"id": s.voce_id, "codice": s.codice, "nome": s.voce.nome, "descrizione": s.voce.descrizione or "",
+             "di_sistema": bool(s.di_sistema), "flags": [f for f in flags.get(s.voce_id, ()) if f in FLAG],
+             "alias": alias.get(s.voce_id, []), "archiviata": s.voce.stato == "archiviata",
+             "portatori": usi.get(s.voce_id, 0)} for s in tutte]
+
+
+def _esiste(db: Session, stat_id) -> Statistica:
+    s = db.get(Statistica, stat_id) if isinstance(stat_id, int) and not isinstance(stat_id, bool) else None
+    if s is None:
+        raise StatisticaNonValida("Statistica non trovata.")
+    return s
+
+
+def _codice(db: Session, codice, *, tranne: int | None = None) -> str:
+    """Il codice di una statistica: da 1 a 10 caratteri senza spazi, unico (maiuscole e minuscole non contano)."""
+    codice = str(codice or "").strip()
+    if not codice or len(codice) > CODICE_MAX or any(ch.isspace() for ch in codice):
+        raise StatisticaNonValida("Il codice di una statistica ha da 1 a 10 caratteri, senza spazi.")
+    for altra in db.scalars(select(Statistica)):
+        if altra.voce_id != tranne and altra.codice.casefold() == codice.casefold():
+            raise StatisticaNonValida(f"Esiste già una statistica con il codice {altra.codice}: «{altra.voce.nome}».")
+    return codice
+
+
+def _flag_liberi(db: Session, s: Statistica | None, flags: list[str]) -> None:
+    """Fede e Fortuna sono una statistica sola ciascuna: le formule cercano «la statistica con quel flag». Un flag che
+    la statistica ha già non si ricontrolla."""
+    if s is not None and s.di_sistema and flags:
+        raise StatisticaNonValida("Fede e Fortuna sono statistiche emergenti: una statistica di sistema non può esserlo.")
+    suoi = set(catalogo.flag_di(db, [s.voce_id]).get(s.voce_id, ())) if s is not None else set()
+    for f in flags:
+        if f in suoi:
+            continue
+        for altra in db.scalars(select(Statistica)):
+            if (s is None or altra.voce_id != s.voce_id) and altra.voce.stato != "archiviata" \
+                    and catalogo.ha_flag(db, altra.voce_id, f):
+                raise StatisticaNonValida(f"Il flag «{f}» è già della statistica {altra.codice} («{altra.voce.nome}»): "
+                                          "toglilo prima da quella.")
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise StatisticaNonValida(str(e)) from None
+
+
+def crea(db: Session, codice: str, nome: str, *, descrizione: str | None = None, flags=(), alias=(),
+         creata_da: int | None = None) -> Statistica:
+    """Nuova statistica emergente, creata dall'editor: voce e statistica con un solo gesto. I flag sono solo quelli
+    indicati (qui non valgono i flag di nascita di `trova_o_crea`: chi crea dall'editor li sceglie)."""
+    codice = _codice(db, codice)
+    if codice.upper() in rules.BASE_STATS:
+        raise StatisticaNonValida(f"{codice.upper()} è una statistica di sistema.")
+    flags = _voce(catalogo.flag_scelti, flags, FLAG)
+    _flag_liberi(db, None, flags)
+    voce = _voce(catalogo.crea, db, "statistica", nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato="definita")
+    s = Statistica(voce_id=voce.id, codice=codice, di_sistema=False, voce=voce)
+    db.add(s)
+    db.flush()
+    _voce(catalogo.imposta_flags, db, voce, flags, FLAG)
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    return s
+
+
+def modifica(db: Session, stat_id: int, *, codice=_MANCA, nome=_MANCA, descrizione=_MANCA, flags=_MANCA,
+             alias=_MANCA) -> Statistica:
+    """Cambia una statistica del catalogo: vale subito per tutte le schede (il nome è del catalogo, l'id non cambia).
+    Il codice delle quattro di sistema non si tocca; quello di un'emergente sì: le formule la indicano per id."""
+    s = _esiste(db, stat_id)
+    if codice is not _MANCA and str(codice or "").strip() != s.codice:
+        if s.di_sistema:
+            raise StatisticaNonValida(f"Il codice della statistica di sistema {s.codice} non cambia.")
+        s.codice = _codice(db, codice, tranne=s.voce_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, s.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, s.voce, descrizione)
+    if flags is not _MANCA:
+        scelti = _voce(catalogo.flag_scelti, flags or (), FLAG)
+        _flag_liberi(db, s, scelti)
+        _voce(catalogo.imposta_flags, db, s.voce, scelti, FLAG)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, s.voce, alias or ())
+    db.flush()
+    return s
+
+
+def archivia(db: Session, stat_id: int, archiviata: bool = True) -> Statistica:
+    """Una statistica archiviata non si propone più (Forgia, formule nuove); le schede che la hanno la conservano, con
+    i suoi flag. Le quattro di sistema non si archiviano."""
+    s = _esiste(db, stat_id)
+    if s.di_sistema:
+        raise StatisticaNonValida(f"La statistica di sistema {s.codice} non si archivia.")
+    if not archiviata:
+        _flag_liberi(db, None, [f for f in catalogo.flag_di(db, [s.voce_id]).get(s.voce_id, ()) if f in FLAG])
+    catalogo.imposta_stato(db, s.voce, archiviata)
+    return s

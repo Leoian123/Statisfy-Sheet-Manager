@@ -110,8 +110,8 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     """La meccanica come si salva nel catalogo, a partire da ciò che arriva da una richiesta (editor, Forgia): è
     **l'unico punto in cui i nomi scritti in una meccanica diventano riferimenti**. Valida con `Mech`, controlla sul
     catalogo risorse e tipi di danno, poi scrive ogni tipo di danno come riferimento (`fisico`, `voce:<id>`) e ogni
-    status del catalogo come `voce:<id>`. Un nome di status che non è nel catalogo resta un'etichetta senza meccanica,
-    com'è da sempre (scelta tecnica 87). Chi manda già riferimenti li ritrova uguali. None = meccanica non definita."""
+    status come `voce:<id>`. Un nome di status che non è nel catalogo è rifiutato (D4: niente status liberi; gli
+    editor lo scelgono dall'elenco). Chi manda già riferimenti li ritrova uguali. None = meccanica non definita."""
     if grezza is None or grezza == {}:
         return None
     if not isinstance(grezza, Mapping):
@@ -123,7 +123,8 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     m, errori = MECH.parse(grezza)
     tab = status.per_scontro(db)
     if m is not None:
-        errori = MECH.catalog_errors(m, risorse.codici(db), tab["tipi_danno"])
+        errori = MECH.catalog_errors(m, risorse.codici(db), tab["tipi_danno"]) \
+            + MECH.status_errors(m, lambda nome: status.risolvi(tab, nome) is not None)
     if errori:
         raise AbilitaNonValida("Meccanica: " + errori[0])
 

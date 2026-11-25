@@ -171,7 +171,8 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
 def test_seed_of_dev_db_equals_the_revision(client, master):
     """Il DB dei test è ricreato da `sfere.assicura_seed` e `dei.assicura_seed`: devono dare le stesse definizioni
     della revisione."""
-    senza = lambda defs: [{k: v for k, v in d.items() if k not in ("id", "domain_id")} for d in defs]
+    # gli altri nomi si confrontano più sotto, tutti insieme
+    senza = lambda defs: [{k: v for k, v in d.items() if k not in ("id", "domain_id", "alias")} for d in defs]
     with SessionLocal() as db:
         app_sfere, app_dei = sfere.definizioni(db), dei.definizioni(db)
     engine.dispose()
@@ -259,8 +260,8 @@ def test_service_shapes(client):
         assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], "Luce", "Ombra", "Veleno"]
         assert [TD.risolvi(tipi, s["key"]) for s in sfere.SEED_SFERE] == [TD.rif_voce(d["id"]) for d in sf]
 
-        assert set(dd[0]) == {"id", "key", "name", "domain", "domain_id", "origin", "epithet", "sphere", "tone", "affine",
-                              "vows", "archiviata"}
+        assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "origin", "epithet", "sphere", "tone",
+                              "affine", "vows", "archiviata"}
         assert db.get(Voce, dd[0]["domain_id"]).nome == dd[0]["domain"] == "Luce"
         assert dei.pubblici(dd) == dei.SEED_DEI and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
         # la chiave di una bozza e il nome di una voce salvata diventano una definizione in un punto solo

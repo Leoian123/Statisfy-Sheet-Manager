@@ -152,7 +152,9 @@ class Azione(_M):
     nome: Short = ""  # evoca / trasforma / campo
     hp: Pos = 0  # evoca: vita della creatura
     eccesso_scudo: bool = False  # cura: la cura oltre il massimo diventa scudo
-    polarita: Literal["", "buono", "cattivo"] = ""  # status personalizzato: positivo o negativo
+    # solo nelle abilità scritte prima degli editor del catalogo: la polarità di un'etichetta che non è uno status
+    # del catalogo. Gli editor non la scrivono più: lì lo status si sceglie, e la polarità è la sua (D4)
+    polarita: Literal["", "buono", "cattivo"] = ""
     testo: Text = ""  # narrativo, o nota mostrata nel registro
 
 
@@ -507,6 +509,15 @@ def status_names(m: Mech) -> list[str]:
         out += [c.status for c in e.condizioni] + [sc.status for sc in e.scaling]
     out += [c.status for c in m.costi] + [i.consuma_status for i in m.interazioni]
     return list(dict.fromkeys(x for x in out if x.strip()))
+
+
+def status_errors(m: Mech, noto) -> list[str]:
+    """Errori sugli status indicati da una meccanica: ognuno deve essere uno status del catalogo (D4: niente status
+    liberi, niente testo libero negli editor). `noto(nome)` dice se il nome, o il riferimento, è nel catalogo: lo dà
+    chi ha il catalogo (`status.risolvi`). Si controlla dove una meccanica viene scritta da un editor (Forgia, catalogo
+    delle abilità); le meccaniche già salvate sulle schede non si toccano."""
+    return [f"«{n}» non è uno status del catalogo: scegline uno dall'elenco, oppure crealo prima in Mondo → Catalogo → Status."
+            for n in status_names(m) if not noto(n)]
 
 
 def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | None = None) -> dict:

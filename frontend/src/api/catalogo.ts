@@ -1,0 +1,179 @@
+// Editor del catalogo (Mondo → Catalogo, solo Master): statistiche, risorse con formule e rigenerazioni, contesti,
+// sfere, domini divini, dei, status e bestiario. Tutto si indica per id: nessun nome sta al posto di una voce.
+// Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
+import { request } from "./client";
+
+interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean }
+const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
+
+// ---------------------------------------------------------------- statistiche
+export interface StatisticaDef extends Voce {
+  codice: string; descrizione: string; di_sistema: boolean;
+  /** fra `fede` e `fortuna` */
+  flags: string[];
+  /** quante schede la hanno */
+  portatori: number;
+}
+export interface FlagDef { key: string; testo: string }
+export interface SezStatistiche { id?: number; statistiche: StatisticaDef[]; flags: FlagDef[] }
+export interface StatisticaCorpo { codice?: string; nome?: string; descrizione?: string | null; flags?: string[]; alias?: string[] }
+
+// ---------------------------------------------------------------- risorse, formule, contesti
+/** Un termine: una statistica **oppure** il massimo di una risorsa, per id. */
+export interface TermineDef { stat_id: number | null; risorsa_id: number | null; ref: string; molt: number; div: number }
+export interface FormulaDef { base: number; fonte: string; termini: TermineDef[]; testo: string }
+export interface TermineCorpo { statistica_id?: number; risorsa_max_id?: number; moltiplicatore: number; divisore: number }
+export interface FormulaCorpo { base: number; termini: TermineCorpo[]; fonte?: string }
+export interface RigenerazioneDef {
+  contesto_id: number; ogni_secondi: number; mostra: boolean; chiave: string | null; etichetta: string; unita: string;
+  formula: FormulaDef;
+}
+export interface RigenerazioneCorpo extends FormulaCorpo { ogni_secondi: number; mostra: boolean; etichetta?: string; unita?: string }
+export type Aspetto = "barra" | "tacche";
+export interface RisorsaDef extends Voce {
+  codice: string; descrizione: string; colore: string; aspetto: Aspetto; di_sistema: boolean; segue_statistica: boolean;
+  max: FormulaDef; rigenerazioni: RigenerazioneDef[];
+  /** quante schede ne hanno la riga */
+  righe: number;
+}
+export interface ContestoDef extends Voce {
+  descrizione: string; turno_scontro: boolean; riposo: boolean; riposo_secondi: number | null;
+  /** quante risorse hanno una regola in questo contesto */
+  regole: number;
+}
+export interface SezRisorse {
+  id?: number;
+  risorse: RisorsaDef[];
+  contesti: ContestoDef[];
+  statistiche: { id: number; codice: string; nome: string; di_sistema: boolean; archiviata: boolean }[];
+  /** per ogni PG, gli id delle risorse del catalogo (non di sistema) che possiede */
+  personaggi: { id: number; nome: string; risorse: number[] }[];
+  aspetti: Aspetto[];
+  turno_secondi: number;
+}
+export interface RisorsaCorpo {
+  nome?: string; descrizione?: string | null; colore?: string | null; aspetto?: Aspetto; segue_statistica?: boolean;
+  alias?: string[]; max?: FormulaCorpo;
+}
+export interface ContestoCorpo { nome?: string; descrizione?: string | null; alias?: string[]; turno_scontro?: boolean; riposo_secondi?: number | null }
+
+// ---------------------------------------------------------------- sfere, domini, dei
+export type Giudizio = "S" | "N" | "W" | "D";
+export interface SferaDef extends Voce {
+  codice: string; elemento: string; campo: string; pura: boolean; compat_predefinita: Giudizio;
+  /** {id dell'altra sfera: giudizio}; per le altre vale `compat_predefinita` */
+  giudizi: Record<string, Giudizio>;
+  nota_compat: string; metamagia_nome: string; metamagia_testo: string; note_gradi: string;
+}
+export interface DominioDef extends Voce { descrizione: string; dei: number }
+export interface DioDef extends Voce {
+  chiave: string; dominio_id: number | null; dominio: string; epiteto: string; tono: string; ambito: string;
+  voti: string[]; affini: string[]; originario: boolean;
+}
+export interface SezMagia {
+  id?: number;
+  sfere: SferaDef[]; domini: DominioDef[]; dei: DioDef[];
+  giudizi: { key: Giudizio; nome: string; tono: string }[];
+  nature: { key: string; nome: string; testo: string }[];
+}
+export interface SferaCorpo {
+  nome?: string; elemento?: string; campo?: string | null; pura?: boolean; compat_predefinita?: Giudizio;
+  giudizi?: Record<string, Giudizio | null>; nota_compat?: string | null; metamagia_nome?: string | null;
+  metamagia_testo?: string | null; note_gradi?: string | null; alias?: string[];
+}
+export interface DominioCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
+export interface DioCorpo {
+  nome?: string; dominio_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];
+  affini?: string[]; originario?: boolean; alias?: string[];
+}
+
+// ---------------------------------------------------------------- status
+export type Polarita = "buono" | "cattivo";
+/** Ciò che lo status dice di suo: vuoto = ereditato dal genitore (o non definito). */
+export interface StatusPropri {
+  categoria: string | null; durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
+  diventa_id: number | null; tipo_danno: string | null;
+}
+export interface StatusCat extends Voce {
+  descrizione: string | null; parent_id: number | null; polarita: Polarita; dispellabile: boolean;
+  /** valori effettivi, eredità compresa */
+  categoria: string | null; durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
+  diventa_id: number | null; tipo_danno: string | null;
+  /** propri ed ereditati */
+  flags: string[];
+  flags_propri: string[];
+  propri: StatusPropri;
+}
+export interface Combinazione { id: number; a: number; b: number; risultato: number; a_nome: string | null; b_nome: string | null; risultato_nome: string | null }
+export interface SezStatus {
+  id?: number;
+  status: StatusCat[];
+  combinazioni: Combinazione[];
+  turno_secondi: number;
+  flags: { key: string; testo: string; modificatore: boolean }[];
+  categorie: { key: string; testo: string }[];
+  tipi_danno: { rif: string; nome: string; origine: string; archiviata: boolean }[];
+  /** {flag: id dello status che il motore usa quando applica da solo quell'effetto} */
+  basi: Record<string, number>;
+  forma: number | null;
+}
+export interface StatusCorpo {
+  nome?: string; descrizione?: string | null; polarita?: Polarita; parent_id?: number | null; categoria?: string | null;
+  flags?: string[]; stack_max?: number | null; soglia?: number | null; diventa_id?: number | null;
+  durata_suggerita_s?: number | null; dispellabile?: boolean; tipo_danno?: string | null; danno_proprio?: boolean;
+  alias?: string[];
+}
+
+// ---------------------------------------------------------------- bestiario
+export interface CreaturaDef extends Voce {
+  descrizione: string; livello_base: number | null; rarita: string | null; stato: string;
+  /** nata da un nome scritto in un incontro, non ancora curata */
+  abbozzo: boolean;
+  esemplari: number;
+}
+export interface SezBestiario { id?: number; creature: CreaturaDef[]; rarita: string[] }
+export interface CreaturaCorpo { nome?: string; descrizione?: string | null; livello_base?: number | null; rarita?: string | null; alias?: string[] }
+
+const C = "/catalogo";
+export const catalogoApi = {
+  statistiche: () => request<SezStatistiche>("GET", `${C}/statistiche`),
+  creaStatistica: (b: StatisticaCorpo & { codice: string; nome: string }) => request<SezStatistiche>("POST", `${C}/statistiche`, b),
+  modificaStatistica: (id: number, b: StatisticaCorpo) => request<SezStatistiche>("PATCH", `${C}/statistiche/${id}`, b),
+  archiviaStatistica: (id: number, a: boolean) => request<SezStatistiche>("POST", `${C}/statistiche/${id}/${stato(a)}`),
+
+  risorse: () => request<SezRisorse>("GET", `${C}/risorse`),
+  creaRisorsa: (b: RisorsaCorpo & { codice: string; nome: string }) => request<SezRisorse>("POST", `${C}/risorse`, b),
+  modificaRisorsa: (id: number, b: RisorsaCorpo) => request<SezRisorse>("PATCH", `${C}/risorse/${id}`, b),
+  archiviaRisorsa: (id: number, a: boolean) => request<SezRisorse>("POST", `${C}/risorse/${id}/${stato(a)}`),
+  rigenerazione: (id: number, contesto: number, b: RigenerazioneCorpo) =>
+    request<SezRisorse>("PUT", `${C}/risorse/${id}/rigenerazioni/${contesto}`, b),
+  togliRigenerazione: (id: number, contesto: number) => request<SezRisorse>("DELETE", `${C}/risorse/${id}/rigenerazioni/${contesto}`),
+  assegnaRisorsa: (id: number, pg: number, ha: boolean) => request<SezRisorse>(ha ? "PUT" : "DELETE", `${C}/risorse/${id}/personaggi/${pg}`),
+  creaContesto: (b: ContestoCorpo & { nome: string }) => request<SezRisorse>("POST", `${C}/contesti`, b),
+  modificaContesto: (id: number, b: ContestoCorpo) => request<SezRisorse>("PATCH", `${C}/contesti/${id}`, b),
+  archiviaContesto: (id: number, a: boolean) => request<SezRisorse>("POST", `${C}/contesti/${id}/${stato(a)}`),
+
+  magia: () => request<SezMagia>("GET", `${C}/magia`),
+  creaSfera: (b: SferaCorpo & { codice: string }) => request<SezMagia>("POST", `${C}/sfere`, b),
+  modificaSfera: (id: number, b: SferaCorpo) => request<SezMagia>("PATCH", `${C}/sfere/${id}`, b),
+  archiviaSfera: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/sfere/${id}/${stato(a)}`),
+  creaDominio: (b: DominioCorpo & { nome: string }) => request<SezMagia>("POST", `${C}/domini`, b),
+  modificaDominio: (id: number, b: DominioCorpo) => request<SezMagia>("PATCH", `${C}/domini/${id}`, b),
+  archiviaDominio: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/domini/${id}/${stato(a)}`),
+  creaDio: (b: DioCorpo & { nome: string }) => request<SezMagia>("POST", `${C}/dei`, b),
+  modificaDio: (id: number, b: DioCorpo) => request<SezMagia>("PATCH", `${C}/dei/${id}`, b),
+  archiviaDio: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/dei/${id}/${stato(a)}`),
+
+  status: () => request<SezStatus>("GET", "/status"),
+  creaStatus: (b: StatusCorpo & { nome: string }) => request<SezStatus>("POST", "/status", b),
+  modificaStatus: (id: number, b: StatusCorpo) => request<SezStatus>("PATCH", `/status/${id}`, b),
+  archiviaStatus: (id: number, a: boolean) => request<SezStatus>("POST", `/status/${id}/${stato(a)}`),
+  creaCombinazione: (a: number, b: number, risultato: number) =>
+    request<SezStatus>("POST", "/status/combinazioni", { status_a: a, status_b: b, risultato }),
+  eliminaCombinazione: (id: number) => request<SezStatus>("DELETE", `/status/combinazioni/${id}`),
+
+  creature: () => request<SezBestiario>("GET", `${C}/creature`),
+  creaCreatura: (b: CreaturaCorpo & { nome: string }) => request<SezBestiario>("POST", `${C}/creature`, b),
+  modificaCreatura: (id: number, b: CreaturaCorpo) => request<SezBestiario>("PATCH", `${C}/creature/${id}`, b),
+  archiviaCreatura: (id: number, a: boolean) => request<SezBestiario>("POST", `${C}/creature/${id}/${stato(a)}`),
+};

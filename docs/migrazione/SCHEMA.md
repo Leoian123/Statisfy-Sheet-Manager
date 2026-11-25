@@ -712,3 +712,17 @@ Misurato il 25/11/2026 su una copia del database.
 71. **Un'abilità vecchia con lo stesso nome non blocca più.** Prima la Forgia rifiutava di assegnare una skill se sulla scheda ce n'era una con quel nome, e una richiesta di incantesimo veniva respinta per lo stesso motivo. Ora conta solo se il personaggio conosce già quella abilità del catalogo.
 72. **Un account che ha concesso varianti o specializzazioni non si può eliminare**: si disattiva.
 73. **Nient'altro cambia.** Schede, Forgia, simulatore, uso delle abilità e scontri danno le stesse risposte di prima: 835.337 valori confrontati; la sola differenza è l'elenco nuovo, vuoto, sulle 22 schede lette.
+
+### Gli editor del catalogo
+Misurato il 25/11/2026 su una copia del database. Dettagli in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md). I numeri da 300 sono provvisori.
+
+300. **In «Mondo» c'è una scheda nuova, «Catalogo».** Cinque sezioni: Statistiche, Risorse, Magia, Status, Bestiario. In ognuna il Master elenca, crea, modifica, archivia e riporta nel catalogo. La vede solo il Master.
+301. **Nell'editor delle meccaniche lo status si sceglie da un elenco.** (D4) Non si può più scriverne uno nuovo lì: si crea prima in Mondo → Catalogo → Status. Se una meccanica arriva con uno status che non c'è, la Forgia si ferma al passo Meccanica: «…non è uno status del catalogo».
+    - Le abilità già sulle schede non cambiano. Nei dati di oggi nessuna usa uno status fuori catalogo.
+302. **Puoi creare una risorsa e darla a chi vuoi.** (D9, D43) Una barra come il KI o un contatore a tacche, con il massimo che decidi (anche un numero fisso) e una rigenerazione per ogni contesto, anche negativa. Dalla stessa pagina la assegni ai PG: compare sulla loro scheda al massimo.
+303. **Formule e rigenerazioni si cambiano senza toccare il programma.** (D26) Cambiare «100 + VIT×15» cambia subito il massimo di Vita di tutti. I valori di partenza sono quelli di prima.
+304. **Quale contesto vale a fine turno e quale per il riposo lo decidi tu.** (D15, D56) Anche la durata proposta del riposo. Se archivi il contesto del riposo, «Riposa» risponde che non c'è finché non ne scegli un altro.
+305. **Una sfera nuova è subito usabile.** (D3, D41) Compare nella Forgia, è un tipo di danno e ha la sua skill di conoscenza. I giudizi di compatibilità si cambiano sfera per sfera.
+306. **Uno status nuovo, o un derivato, agisce da subito.** (D4) I flag che gli dai sono ciò che il motore fa: uno status con «il riposo del gruppo lo toglie» sparisce al prossimo riposo. Un derivato («Veleno forte») eredita tutto dal genitore e chi resiste a Veleno resiste anche a lui.
+307. **Le creature degli incontri compaiono nel Bestiario.** (D19) Come abbozzi, finché non le curi. Livello e rarità della specie per ora non cambiano nulla negli incontri.
+308. **Archiviare non toglie nulla a nessuno.** Uno status archiviato resta addosso a chi lo ha, una risorsa archiviata resta sulla scheda, un dio archiviato resta il dio dei suoi miracoli. Semplicemente non si propongono più.
