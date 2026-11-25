@@ -5,10 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
 import {
-  KIND_LABELS, STATUS_LABELS, TICKET_LIMITS, incantoMeta, ticketsApi,
+  STATUS_LABELS, TICKET_LIMITS, incantoMeta, kindLabel, ticketsApi,
   type PlayerTicketKind, type Ticket, type TicketList, type TicketPatch, type TicketStatus,
 } from "../api/tickets";
-import { EvolutionForm } from "../components/EvolutionForm";
+import { DecisioneBox } from "../components/DecisioneBox";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { InlineError, Loading, SysMsg } from "../components/Status";
@@ -270,8 +270,8 @@ export function Richieste() {
 function Row({ t, role, unread, selected, onOpen }: { t: Ticket; role: Role; unread: boolean; selected: boolean; onOpen: (id: number) => void }) {
   const tipId = `rq-tip-${t.id}`;
   const done = t.status === "risolta" || t.status === "respinta";
-  const who = role === "master" ? (t.kind === "comunicazione" ? `a ${t.recipient_name ?? "giocatore"}` : t.kind === "evoluzione" ? null : t.author_name) : null;
-  const meta = [KIND_SHORT[t.kind], who, t.char_name, ageText(t.updated_at)].filter(Boolean).join(" · ");
+  const who = role === "master" ? (t.kind === "comunicazione" ? `a ${t.recipient_name ?? "giocatore"}` : t.kind === "evoluzione" || t.autore_tipo === "sistema" ? null : t.author_name) : null;
+  const meta = [t.kind === "decisione" ? kindLabel(t) : KIND_SHORT[t.kind], who, t.char_name, ageText(t.updated_at)].filter(Boolean).join(" · ");
   const msgs = t.messages.length;
   const arch = archiveText(t.archive_at);
   return (
@@ -286,7 +286,7 @@ function Row({ t, role, unread, selected, onOpen }: { t: Ticket; role: Role; unr
         <StatusChip s={t.status} />
       </button>
       <div className="rq-tip" role="tooltip" id={tipId}>
-        <span className="label">{KIND_LABELS[t.kind]}</span>
+        <span className="label">{kindLabel(t)}</span>
         <span className="rq-pre">{clip(t.body, 280)}</span>
         {t.answer && <span className="rq-pre rq-tip-ans"><b>{isClosed(t.status) ? "Decisione:" : "Risposta:"}</b> {clip(t.answer, 160)}</span>}
         {(arch || t.archived_at) && <span className="muted">{t.archived_at ? `In archivio dal ${dayText(t.archived_at)}` : arch}</span>}
@@ -498,7 +498,7 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
           <>
             <h2 className="rq-d-title">{t.title}</h2>
             <div className="row rq-d-chips">
-              <span className="chip violet" title={KIND_HINTS[t.kind]}>{KIND_LABELS[t.kind]}</span>
+              <span className="chip violet" title={KIND_HINTS[t.kind]}>{kindLabel(t)}</span>
               {t.char_name && <span className="chip muted">{t.char_name}</span>}
               {t.issue_id != null && (master
                 ? <Link className="chip good rq-chiplink" to="/master">Nelle Questioni sulle regole</Link>
@@ -532,19 +532,23 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
 
         {archived && <SysMsg lines={["In archivio: solo lettura."]} />}
 
-        {master && !archived && t.kind === "evoluzione" && t.meta && (t.status === "aperta" || t.status === "in_esame") && (
-          <EvolutionForm t={t} busy={busy} onDone={(x) => { onChange(x); onListChanged(); toast("RICHIESTE", ["Evoluzione definita: passiva aggiunta e nuovo ciclo."], { gold: true }); onReload(); }}
-            onError={(m) => setErr(m)} />
+        {t.kind === "decisione" && (
+          <DecisioneBox t={t} master={master} busy={busy}
+            onDecisa={(x, esito) => {
+              onChange(x); onListChanged();
+              toast("RICHIESTE", [esito === "rifiutata" ? "Richiesta rifiutata: non è cambiato nulla." : "Richiesta accettata: l'effetto è applicato."], { gold: esito !== "rifiutata" });
+            }}
+            onErrore={(e) => { if (e instanceof ApiError && e.status === 409) { onReload(); onListChanged(); } }} />
         )}
 
         {master && !archived && (
           <div className="stack rq-master">
-            <div className="field">
+            {t.kind !== "decisione" && <div className="field">
               <label className="label" htmlFor="rq-ans">Risposta o decisione</label>
               <textarea ref={ansRef} className="input" id="rq-ans" rows={3} maxLength={TICKET_LIMITS.body} value={ans}
                 placeholder={t.kind === "regola" ? "La regola è…" : "Cosa hai deciso e perché"} onChange={(e) => setAns(e.target.value)} />
               <span className="hint">{t.kind === "incanto" ? "Obbligatoria per respingere; per approvare usa «Rivedi e approva»." : "Obbligatoria per risolvere o respingere: il giocatore la legge come decisione."}</span>
-            </div>
+            </div>}
             {t.kind === "regola" && t.issue_id == null && (t.status === "aperta" || t.status === "in_esame") && (
               <label className="ms-check rq-check" htmlFor="rq-promote">
                 <input type="checkbox" id="rq-promote" checked={promote} onChange={(e) => setPromote(e.target.checked)} />
@@ -552,12 +556,13 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
               </label>
             )}
             <div className="row rq-actions">
-              {masterMoves(t.status).filter((m) => !(isFormKind(t.kind) && m.to === "risolta") && !(t.kind === "comunicazione" && m.to !== "respinta")).map((m) => (
+              {masterMoves(t.status).filter((m) => !(isFormKind(t.kind) && m.to === "risolta")
+                && !(t.kind === "decisione" && (m.to === "respinta" || isClosed(t.status)))).map((m) => (
                 <button key={m.to + m.label} type="button" disabled={busy} className={`btn${m.primary ? " primary" : ""}${m.danger ? " danger" : ""}`} onClick={() => move(m)}>
                   {m.label}
                 </button>
               ))}
-              {ans.trim() !== t.answer && (
+              {t.kind !== "decisione" && ans.trim() !== t.answer && (
                 <button type="button" className="btn ghost" disabled={busy} onClick={saveAnswer}>Salva risposta</button>
               )}
               {t.kind === "regola" && t.status === "risolta" && t.issue_id == null && (

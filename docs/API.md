@@ -358,7 +358,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   `draft` è la bozza libera del wizard (campi del modulo, vedi `frontend/src/forge/*.tsx`); `steps` ha un messaggio per passo
   (`""` = passo valido), `first_bad` il primo passo non valido (−1 = tutto valido); `computed` i valori dell'anteprima calcolati dal server
   (gradi della skill, statistiche di un PG di livello 1 della razza, variazioni del titolo sul PG, creature, difficoltà stimata, EXP per PG,
-  livelli/costo/backlash/danno dell'incantesimo, Fede/favore/potenza del miracolo, requisiti sul PG…). Non salva niente.
+  livelli/costo/backlash/danno dell'incantesimo, potenza del miracolo, requisiti sul PG…). Non salva niente.
 - `POST /api/forge/entries` `{kind, draft}` → 201 `{entry: ForgeEntry, messages: [str]}`; 422 con il primo passo non valido
   Passo 7a: una skill, un incantesimo o un miracolo diventano anche una definizione del catalogo delle abilità
   (`entry.abilita_id`, e una riga in più in `messages`); un nome già nel catalogo per quel tipo ferma il wizard al
@@ -369,7 +369,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   - titolo: aggiunto a `titles` e bonus sommati alla colonna `titoli`; con `prev` = un titolo che il PG ha, l'**evoluzione lo sostituisce**
     e ne toglie i bonus; bonus su statistiche che il PG non ha: ignorati e segnalati;
   - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): il PG riceve la definizione del catalogo (Grado I · 1%);
-    sfere mancanti (incantesimo) o classe/Fede/favore insufficienti (miracolo) richiedono `force: true`.
+    le sfere mancanti di un incantesimo richiedono `force: true`; un miracolo non ha requisiti (D16).
   - oggetto: va nella borsa del PG (`inventory`, `slot` null, nuovo `id`); si equipaggia dalla scheda se i requisiti sono soddisfatti;
   - PNG: crea anche il PNG nell'archivio (`/api/npcs`, `entry.npc_id`); i campi in più (personalità, background, combattimento) restano in `entry.data.npc`.
 - `DELETE /api/forge/entries/{id}` → 204. Toglie la voce dalla libreria; non annulla assegnazioni né cancella il PNG,
@@ -397,7 +397,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 - `GET /api/forge/entries/{id}/assign-preview?char_id=` → `AssignPreview`: cosa succede assegnando una voce già salvata
   (`titles`, `items`, `skills`, `spells`, `miracles`) al PG: `{error, issues, replaces, lines: [{code, missing, delta, before, after, total_before, total_after}], unmet}`.
   `error` blocca (titolo già posseduto o incompatibile, abilità del catalogo che il PG conosce già, incantesimo improvvisato); `issues` richiedono `force`
-  (sfere mancanti, classe/Fede/favore insufficienti); `lines` = variazioni della colonna «Titoli» (con l'evoluzione che toglie il precedente);
+  (le sfere mancanti di un incantesimo; un miracolo non ne ha mai); `lines` = variazioni della colonna «Titoli» (con l'evoluzione che toglie il precedente);
   `unmet` = requisiti dell'oggetto non soddisfatti (l'oggetto va comunque nella borsa).
 - `POST /api/forge/entries/{id}/assign` `{char_id, force?}` → `{entry, messages}`; 422 con `error` o con il primo avviso senza `force`.
   Stesse regole del wizard; l'assegnazione si aggiunge a `entry.data.assignments` `[{char_id, name, at, session, forced}]`.
@@ -428,7 +428,10 @@ Regole usate (tutte nel backend):
 - **Skill**: un valore per ognuno dei 10 Gradi per ogni riga «cosa migliora» (nessuna formula unica).
 - **Razze**: statistiche e talenti razziali liberi (qualsiasi statistica, anche negativa, nessun limite).
 - **Incantesimi**: Mana 10 × L × (L+1), lancio ⌈L/3⌉ turni, ricarica ⌈L/2⌉, backlash L×2 + fattori, danno 15–30 × efficacia × molt. magico × composizione.
-- **Miracoli**: Fede 5 × L × (L+1), Mana 12,5 × L × (L+1), favore richiesto per livello (+1 grado fuori dominio), potenza base × L × (1 + Fede/100) × molt. favore.
+- **Miracoli** (D16, D27): potenza `a + b × Fede`, con `a` e `b` scritti nel wizard (`potenzaA`, `potenzaB`, senza valori
+  suggeriti); Mana suggerito 12,5 × L × (L+1), 0 = nessun costo. Nessuna Fede richiesta, nessun favore richiesto, nessun
+  controllo sulla classe. `computed.power` = `{a, b, definita, anteprima: [{fede, valore}], valore}` (`valore` con la
+  Fede del PG scelto); `computed.issues` è sempre vuoto. La voce salvata porta `potenza_a`, `potenza_b`.
 
 ## Tavolo: tiri d100 e richieste del Master
 Plancia del giocatore e parte «tavolo» della plancia del Master (porting di `mockup/screens/plancia.js`). Rotte in `backend/app/routers/table.py`.
@@ -558,8 +561,8 @@ Il giocatore vede solo le sue; il Master tutte. Chiusa da più di `STATISFY_TICK
 
 ### Richieste di decisione (`kind: "decisione"`, D13)
 Il canale unico per ciò che attende una decisione (combinazioni di status, specializzazioni, varianti, evoluzioni, miracoli
-proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`; oggi è attivo un solo tipo,
-`combinazione_status` (vedi «Status e combinazioni»).
+proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`. Tipi attivi: `combinazione_status`
+(vedi «Status e combinazioni») e, dal passo 7d, `evoluzione`, `variante`, `specializzazione`, `miracolo` (vedi sotto).
 - Campi in più di `Ticket`: `decisione_tipo`, `autore_tipo` (`giocatore`, `master`, `sistema`, `modello`), `contenuto`
   (validato per tipo, con soli id), `contenuto_versione`, `esito` `{esito, contenuto, risultato, motivazione}`,
   `deciso_da`, `deciso_da_name`, `deciso_at`.
@@ -568,15 +571,49 @@ proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.pro
   contenuto finale (validato); con gli altri esiti non si manda. 409 se già chiusa, 422 se il contenuto non è valido.
 - `PATCH` non la chiude (`risolta`/`respinta` → 422); la ritira solo l'autore e solo se è una proposta di un giocatore.
 
+### Richieste sulle abilità (`/api/richieste-abilita`, passo 7d; D2, D13, D16, D32)
+
+Si propone qui; l'esito passa da `POST /api/tickets/{id}/decisione`. Ogni `POST` → 201 `Ticket` (`kind: "decisione"`),
+con `motivazione?` (≤2000) oltre al contenuto. 404 se il personaggio non è di chi chiede, 422 con il motivo se la
+richiesta non si può proporre, 429 oltre i tetti delle richieste (solo giocatori). Dentro `mech` si mandano i nomi di
+tipi di danno e status come li scrive l'editor: il contenuto salvato porta i riferimenti.
+
+| Rotta | Contenuto | Chi | Accettandola (`esito.risultato`) |
+|---|---|---|---|
+| `POST /evoluzione` | `{istanza_id, abilita_id}` (un ramo del catalogo che deriva da quella skill) oppure `{istanza_id, nuova: {nome, descrizione?, categoria_id?, mech?, x_ciclo?}}` | proprietario del PG, Master | nasce il ramo: `{pg_id \| npc_id, istanza_id, parent_id, abilita_id, definizione_creata}` |
+| `POST /variante` | `{istanza_id, mech, contesto_dio?}` | incantesimo: proprietario o Master; miracolo: solo Master; skill: nessuno | `{istanza_id, particolarita_id}` |
+| `POST /specializzazione` | `{istanza_id, mech?, contesto_dio?}` | solo Master (di norma nasce da sola al grado X, autore `sistema`, `recipient_id` = proprietario) | `{istanza_id, particolarita_id, ciclo}`; il ciclo si chiude |
+| `POST /miracolo` | `{nome, descrizione?, dio_id, potenza_a?, potenza_b?, mech?, x_ciclo?, pg_id?, forgia?}` | proprietario del PG (`pg_id` obbligatorio), Master | `{abilita_id, pg_id?, istanza_id?, voce_forgia_id?}` |
+
+- Evoluzione: solo skill; solo alla chiusura di un ciclo, **un ramo per ciclo** (cicli chiusi + 1 se è al grado X − rami
+  già aperti > 0); una sola proposta in attesa per skill.
+- Specializzazione: serve il grado X. Senza `mech` è «da definire»: `accettata` → 422, serve `accettata_modificata` con
+  `{istanza_id, mech}`. `mech` di variante e specializzazione: solo `effetti`, `interazioni`, `rider`, `etichette`.
+- Miracolo: `forgia` = `{natura, livello, costo, ricarica, voti[], contro, contro_nota}`, ciò che il wizard raccoglie
+  oltre alla definizione; accettando finisce nella libreria della Forgia. Se la meccanica usa la base `potenza`,
+  `potenza_a` e `potenza_b` sono obbligatori. Nessun requisito di classe, Fede o favore.
+- `GET /opzioni/{istanza_id}` → `{istanza_id, nome, tipo, evoluzione: {puo, motivo, in_attesa, rami: [{id, nome,
+  descrizione}]}, variante: {puo, motivo}, specializzazione: {puo, motivo, in_attesa}}`: che cosa chi chiede può
+  proporre per quell'abilità.
+- `GET /{ticket_id}/contesto` (chi può leggere la richiesta) → `{tipo, righe: [[etichetta, valore]], avviso, mech_nomi,
+  mech_testo, base_testo?, miracolo?, rami?, categorie?, categoria_madre_id?, dei?, personaggi?}`: ciò che serve per
+  decidere, con i nomi accanto agli id. `avviso` = perché oggi non si potrebbe eseguire ("" se si può). Di una
+  richiesta accettata con modifiche spiega il contenuto finale.
+- `PATCH /api/abilita/istanze/{iid}` e `POST /api/abilita/portatori/…` rispondono con `richiesta_id` quando l'abilità
+  arriva al grado X e nasce la richiesta di specializzazione.
+- Le vecchie rotte `POST /api/characters/{id}/evoluzione` e `POST /api/tickets/{id}/evoluzione` non esistono più (D59).
+
 ### Richieste di incantesimo (`/api/tickets/incanti`)
 
-Il giocatore compone un incantesimo (o un miracolo, se ha un chierico) con il wizard della Forgia e lo manda al Master:
-richiesta `kind: "incanto"` con `meta = {forge_kind: "spells"|"miracles", draft, card: {name, type, summary, effect, mech_text, issues}, note, entry_id, learned?}`.
-- `GET /incanti/meta` → come `GET /forge/meta`, ma solo `spells`/`miracles` e solo i PG di chi chiede (`characters[].cleric`).
+Il giocatore compone un incantesimo o un miracolo con il wizard della Forgia e lo manda al Master. **Un miracolo
+diventa una richiesta di decisione `miracolo`** (vedi sopra): si decide da `/decisione`, non da `/approva`.
+Un incantesimo è una richiesta `kind: "incanto"` con `meta = {forge_kind: "spells"|"miracles", draft, card: {name, type, summary, effect, mech_text, issues}, note, entry_id, learned?}`.
+- `GET /incanti/meta` → come `GET /forge/meta`, ma solo `spells`/`miracles` e solo i PG di chi chiede.
 - `POST /incanti/preview` `{kind, draft}` → come `/forge/preview` sui soli PG di chi chiede; `assign` e `force` ignorati.
 - `POST /incanti` `{kind, draft, note?}` → 201 `Ticket`. La bozza deve passare tutti i passi (422 «Passo N …»); `draft.charId`
   = un PG di chi chiede (404 altrimenti); 409 se il PG ha già una skill attiva con quel nome. Stessi tetti delle richieste (429).
-  Requisiti non soddisfatti (sfere, chierico, Fede, favore) non bloccano: finiscono in `card.issues` per il Master.
+  Requisiti non soddisfatti (le sfere di un incantesimo) non bloccano: finiscono in `card.issues` per il Master.
+  Un miracolo non ha requisiti (D16).
 - `PUT /incanti/{id}` `{version?, draft, note?}` (solo l'autore, richiesta attiva): nuova bozza, la richiesta torna `aperta`
   con il messaggio «Ho aggiornato l'incantesimo.».
 - `POST /incanti/{id}/approva` (Master) `{version?, draft?, force?, risposta?}` → `{ticket, messages}`: la bozza (quella del
@@ -616,6 +653,11 @@ Solo Master (`/api/admin`, 403 altrimenti):
   Il PATCH la valida (422 con messaggio leggibile) e la salva normalizzata. Il testo `effect` resta la descrizione.
   Il costo (`costi[].risorsa`) è il codice di una risorsa del catalogo (`MP`, `KI`…) oppure `stack` o `cariche`; l'azione
   `risorsa` indica la sua con il codice minuscolo. Una risorsa che non esiste nel catalogo → 422. La Fede non è un costo.
+- Formula, base `potenza` (solo miracoli; D16, D27): l'effetto vale `pct% × (a + b × Fede)`, `pct` = 100 se manca. `a`
+  e `b` arrivano con l'abilità (`potenza: {a, b, fede}`), la Fede è quella di chi invoca. Nessun moltiplicatore, nessun
+  requisito. Gli status addosso a chi invoca con il modificatore `potenza_miracoli` la aumentano del loro valore in
+  percentuale (negativo = la diminuiscono). `templates[].miracolo` = `{mech, potenza_a, potenza_b}`: il modello
+  convertito per un miracolo (null se non ha valori da convertire).
   `GET /forge/meta` → `mech.resources` elenca i codici ammessi (quelli del catalogo più stack e cariche).
 - **Forgia:** passo «Meccanica» per `spells` (2° passo, obbligatorio), `miracles` (3°, obbligatorio) e `skills`
   (penultimo, facoltativo); `computed.mech = {text, errors}`, con costo e ricarica del wizard già inclusi. Gli incantesimi
@@ -690,8 +732,11 @@ sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria}`.
   riepilogo leggibile. `null` = non ancora definita.
 - `sfere`: solo incantesimi. `grado_richiesto` è sempre `null`: non stimato (D3). `tipi_danno`: i nomi dei tipi di
   danno derivati, dalle sfere di un incantesimo o dal dominio del dio di un miracolo.
-- `dio_id`, `potenza_a`, `potenza_b`: solo miracoli. Potenza = `a + b × Fede` (D16); oggi si salva e si mostra, non
-  entra ancora nei calcoli.
+- `dominio_id`, `usa_potenza` (passo 7d): il dominio del dio (da lì il tipo di danno del miracolo, imposto dal server
+  su ogni effetto che fa danno) e se la meccanica ha un effetto con base `potenza`. Se la usa, `potenza_a` e `potenza_b`
+  sono obbligatori (422). Un miracolo rifiuta le basi `incantesimo` e `arma` e i moltiplicatori magico e fisico.
+- `dio_id`, `potenza_a`, `potenza_b`: solo miracoli. Potenza = `a + b × Fede` (D16, D27): la usano gli effetti con base
+  `potenza`, ognuno con la sua percentuale. Cambiarli vale subito per chi conosce il miracolo.
 - `sfera_id`: la skill è la conoscenza di quella sfera, una per sfera. `deriva_da_id`: la skill è un ramo di
   quell'altra (D20); `sfera_radice_id` è la sfera che eredita dalla radice. `rami`: quante skill ne derivano.
 - `categoria_id`: solo skill (D60).
@@ -727,7 +772,10 @@ particolarità dell'istanza. Il portatore è un PG o un PNG (`tipo` = `pg` | `np
 
 `AbilitaConosciuta = {id, abilita_id, parent_id, profondita, nome, tipo, descrizione, archiviata, categoria_id,
 categoria, sfere: [codice], dio, sfera, deriva_da_id, x, grado, pct, cicli_chiusi, usi, acquisita_at, mech, mech_nomi,
-mech_testo, mech_base, varianti: [Particolarita], specializzazioni: [Particolarita]}`.
+mech_testo, mech_base, varianti: [Particolarita], specializzazioni: [Particolarita], potenza?, puo_evolvere?}`.
+- `potenza` (passo 7d, solo i miracoli con i due numeri definiti): `{a, b, fede, valore}`, la potenza `a + b × Fede` con
+  la Fede di quel personaggio (dal flag `fede`). `puo_evolvere` (solo le skill): ha un ciclo chiuso, o lo sta
+  chiudendo, senza ancora il suo ramo: si può proporre l'evoluzione.
 - `id` è l'istanza; `abilita_id` la definizione. Nome, tipo, descrizione, categoria, sfere e dio si leggono dalla
   definizione: cambiano per tutti quando cambia lei.
 - L'elenco è già ordinato come un albero: ogni radice (in ordine alfabetico) seguita dai suoi rami. `parent_id` è

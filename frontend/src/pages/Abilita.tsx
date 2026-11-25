@@ -222,7 +222,8 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
         <div className="field ab-largo">
           <span className="label">Meccanica</span>
           <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome}
-                     kindHint={m.tipo === "attiva" ? "skill" : m.tipo} />
+                     kindHint={m.tipo === "attiva" ? "skill" : m.tipo}
+                     onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} />
         </div>
 
         {abilita && abilita.tipi_danno.length > 0 && (

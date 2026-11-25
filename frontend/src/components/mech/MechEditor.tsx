@@ -30,6 +30,8 @@ export interface MechEditorProps {
   /** Particolarità di un'abilità (variante, specializzazione): si scrive solo ciò che **si aggiunge** alla base,
    *  cioè effetti ed etichette. Niente modelli e niente campi della base (tipo, momento, azione, durata, tiro). */
   aggiunta?: boolean;
+  /** Miracoli: scegliendo un modello, i due numeri della potenza (a, b) che lo riproducono (D27). */
+  onPotenza?: (a: number, b: number) => void;
 }
 
 const FORMULA_OPS: MechOp[] = ["danno", "cura", "danno_e_cura", "scudo", "risorsa"];
@@ -57,8 +59,9 @@ export function mechKind(hint: MechKindHint, tpl?: MechKind): MechKind {
   return hint === "incantesimo" ? "incantesimo" : "skill";
 }
 const isMagic = (k: MechKind) => k === "incantesimo" || k === "miracolo";
+/** Un miracolo parte dalla sua potenza (a + b × Fede), al 100%: non prende moltiplicatori di chi lo invoca (D27). */
 export const defaultFormula = (k: MechKind): MechFormula =>
-  isMagic(k) ? { base: "incantesimo", tipo: "magico" } : { base: "arma", tipo: "fisico" };
+  k === "miracolo" ? { base: "potenza", pct: 100 } : isMagic(k) ? { base: "incantesimo", tipo: "magico" } : { base: "arma", tipo: "fisico" };
 export const blankEffect = (k: MechKind): MechEffect => ({
   trigger: { evento: "al_lancio" }, bersaglio: { lato: "nemico", forma: "singolo" }, azione: { op: "danno" }, formula: defaultFormula(k),
 });
@@ -67,7 +70,8 @@ export function blankMech(hint: MechKindHint): Mech {
   return { v: 1, tipo: k, effetti: [blankEffect(k)] };
 }
 export function fromTemplate(t: MechTemplate, hint: MechKindHint, stripCosts?: boolean): Mech {
-  const m = clone(t.mech);
+  // per un miracolo il modello arriva già convertito dal server: i valori usano la potenza (D27)
+  const m = clone(hint === "miracolo" && t.miracolo ? t.miracolo.mech : t.mech);
   m.tipo = mechKind(hint, t.mech.tipo);
   if (stripCosts) {
     const keep = (m.costi ?? []).filter((c) => !(c.per !== "turno" && isResourceCost(c.risorsa)));
@@ -388,13 +392,17 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {!FORMULA_OPS.includes(op) &&
             <Check label="Usa una formula" checked={!!f} onChange={(v) => up((e) => { if (v) e.formula = defaultFormula(k.kind); else delete e.formula; })} />}
           {f && <>
-            <Sel label="Base" value={f.base} opts={entries(vocab.bases)} onChange={(v) => up((e) => {
+            <Sel label="Base" value={f.base} opts={entries(vocab.bases).filter(([b]) => b === f.base || (k.kind === "miracolo" ? b !== "incantesimo" && b !== "arma" : b !== "potenza"))} onChange={(v) => up((e) => {
               const o = e.formula!;
               const nf: MechFormula = { base: v as MechFormula["base"] };
               for (const key of ["molt", "tipo", "penetrazione"] as const) if (o[key] !== undefined) (nf as unknown as Obj)[key] = o[key];
-              if (v === "incantesimo" || v === "arma") delete nf.molt;
+              if (v === "incantesimo" || v === "arma" || v === "potenza") delete nf.molt;
+              if (v === "potenza") nf.pct = 100;
               e.formula = nf;
             })} />
+            {f.base === "potenza" &&
+              <Num label="Della potenza" unit="%" min={0} max={1000} value={f.pct} ph="100"
+                title="Quanta parte della potenza del miracolo (a + b × Fede) usa questo effetto. Vuoto = 100%." onChange={(v) => setF("pct", v)} />}
             {f.base === "fissa" && <Num label="Valore" value={f.min} ph="0" onChange={(v) => setF("min", v)} />}
             {f.base === "intervallo" && <>
               <Num label="Min" value={f.min} ph="0" onChange={(v) => setF("min", v)} />
@@ -407,9 +415,12 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <Chips label="Di" value={f.di ?? "bersaglio"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onPick={(v) => setF("di", v)} />
               <Chips label="Vita" value={f.quale ?? "max"} opts={[["max", "Massima"], ["attuale", "Attuale"], ["mancante", "Mancante"]]} onPick={(v) => setF("quale", v)} />
             </>}
-            {f.base !== "incantesimo" && f.base !== "arma" &&
-              <Sel label="Moltiplicatore" value={f.molt ?? "nessuno"} opts={entries(vocab.mults)} onChange={(v) => setF("molt", v === "nessuno" ? undefined : v)} />}
-            <Sel label="Tipo" value={f.tipo ?? "magico"} opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />
+            {f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
+              <Sel label="Moltiplicatore" value={f.molt ?? "nessuno"} opts={entries(vocab.mults).filter(([x]) => k.kind !== "miracolo" || x === (f.molt ?? "nessuno") || (x !== "moltMag" && x !== "moltFis"))}
+                onChange={(v) => setF("molt", v === "nessuno" ? undefined : v)} />}
+            {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
+              ? <span className="xs muted mc-nota" title="Il tipo di danno di un miracolo deriva dal dominio del suo dio: non si sceglie qui (D41)">Tipo: il dominio del dio</span>
+              : <Sel label="Tipo" value={f.tipo ?? "magico"} opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />}
             <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />
           </>}
         </Axis>
@@ -522,7 +533,7 @@ function Gallery({ templates, onPick, onClose }: { templates: MechTemplate[]; on
 }
 
 /* ---------------- Editor ---------------- */
-export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTemplateCosts, text, errors, statKeys, required, aggiunta }: MechEditorProps) {
+export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTemplateCosts, text, errors, statKeys, required, aggiunta, onPotenza }: MechEditorProps) {
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const [gallery, setGallery] = useState(false);
   const m = value;
@@ -533,6 +544,7 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
   const pick = (t: MechTemplate) => {
     if (m && m.effetti?.length && !window.confirm(`Sostituire la meccanica attuale con il modello «${t.nome}»?`)) return;
     onChange(fromTemplate(t, kindHint, stripTemplateCosts));
+    if (kindHint === "miracolo" && t.miracolo) onPotenza?.(t.miracolo.potenza_a, t.miracolo.potenza_b);
     setGallery(false);
   };
   const scratch = () => {

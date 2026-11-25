@@ -11,20 +11,21 @@ export const KIND_HINTS: Record<TicketKind, string> = {
   contenuto: "Oggetti, mostri, classi, missioni o luoghi da aggiungere al gioco.",
   regola: "Un dubbio sul regolamento: il Master risponde e può fissarlo nelle regole.",
   incanto: "Componi un incantesimo (o un miracolo, se sei un chierico) con il wizard: il Master lo approva o lo respinge.",
-  evoluzione: "Una skill ha raggiunto il Grado X: il Master definisce la passiva e il nuovo ciclo.",
+  evoluzione: "Richiesta del vecchio flusso delle skill: oggi evoluzioni e specializzazioni sono decisioni.",
   comunicazione: "Messaggio del Master: rispondi con un messaggio.",
   decisione: "Una proposta che attende una decisione: si accetta, si accetta con modifiche o si rifiuta.",
 };
 export const KIND_ORDER: PlayerTicketKind[] = ["funzione", "contenuto", "regola"];
 /** Filtro del Master: anche le richieste aperte dal sistema. */
 export const KIND_FILTER: TicketKind[] = ["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione"];
-/** Aperte dal sistema: non si risolvono a mano (l'evoluzione si chiude con «Definisci evoluzione»). */
+/** Aperte dal sistema nel vecchio flusso delle skill (prima del passo 7d): l'autore non le ritira. */
 export function isSystemKind(k: TicketKind): boolean {
   return k === "evoluzione" || k === "comunicazione";
 }
-/** Si chiudono «risolte» solo con il loro modulo (evoluzione, approvazione dell'incantesimo), non con «Risolvi». */
+/** Si chiudono solo con il loro modulo (approvazione dell'incantesimo, esito della decisione), non con «Risolvi».
+ *  Le vecchie «evoluzione» e «comunicazione» non hanno più un modulo: si chiudono come le altre. */
 export function isFormKind(k: TicketKind): boolean {
-  return isSystemKind(k) || k === "incanto" || k === "decisione";
+  return k === "incanto" || k === "decisione";
 }
 /** Colore del chip di stato (classi .chip del tema). */
 export const STATUS_TONE: Record<TicketStatus, string> = {
@@ -181,7 +182,8 @@ export function bucketOf(t: Ticket, role: "master" | "giocatore"): Bucket {
 
 export interface KindGroup { key: string; label: string; kinds: TicketKind[] }
 export const KIND_GROUPS: KindGroup[] = [
-  { key: "evoluzione", label: "Evoluzioni", kinds: ["evoluzione"] },
+  { key: "decisione", label: "Decisioni", kinds: ["decisione"] },
+  { key: "evoluzione", label: "Evoluzioni (vecchie)", kinds: ["evoluzione"] },
   { key: "comunicazione", label: "Dal Master", kinds: ["comunicazione"] },
   { key: "incanto", label: "Incantesimi", kinds: ["incanto"] },
   { key: "regola", label: "Domande", kinds: ["regola"] },

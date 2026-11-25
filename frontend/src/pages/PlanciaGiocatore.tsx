@@ -314,7 +314,7 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
           </div>
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
             {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
-            <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} max="300px"
+            <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px"
               onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); }} />
           </Win>
           <Win title="Allegati al tiro" className="pg-sec sec-allegati" right={list.length ? <span className="chip gold num">{signed(sum)}</span> : undefined}>

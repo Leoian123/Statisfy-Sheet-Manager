@@ -5,6 +5,7 @@ Ogni modello è un `mech` valido: il Master lo sceglie, poi ritocca nomi, numeri
 """
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 
@@ -209,8 +210,91 @@ TEMPLATES: list[dict] = [
 ]
 
 
+# ---------- Il modello usato per un miracolo (D27; SCHEMA §9) ----------
+# Fino al passo 7c la Fede moltiplicava ogni valore di un miracolo per `1 + Fede / 100`. Con D27 un miracolo ha una
+# coppia `a`, `b` e ogni effetto ne usa una percentuale. La conversione «senza cambiarne l'effetto»:
+#   valore principale V → a = V, b = V / 100, effetto al 100% (a + b × Fede = V × (1 + Fede / 100));
+#   ogni altro valore Vi → percentuale Vi / V;
+#   durate e conteggi non si convertono: restano fissi.
+# Il valore di un effetto è il suo valore centrale: un intervallo o dei dadi diventano la loro media, la base
+# «incantesimo» (15–30 × efficacia × molt. magico) vale 22,5 perché un miracolo non prende moltiplicatori di chi lo
+# invoca. Le basi che non sono un numero proprio (arma, % della vita, % del danno) restano com'erano: non
+# dipendevano dal miracolo e ora non dipendono più dalla Fede.
+_CONTEGGI = ("azione extra", "reazione extra")  # status il cui valore è un conteggio: non si converte (SCHEMA §9)
+_PCT_MAX = 1000.0  # il massimo di `Formula.pct`
+
+
+def _valore_centrale(f: dict) -> float | None:
+    """Il valore proprio di una formula, se ne ha uno: fisso, la media di un intervallo o dei dadi, 22,5 per la base
+    «incantesimo». None per le basi che dipendono da altro (arma, vita, danno inflitto)."""
+    base = f.get("base", "fissa")
+    if base == "fissa":
+        return float(f.get("min") or 0)
+    if base == "intervallo":
+        return (float(f.get("min") or 0) + float(f.get("max") or 0)) / 2
+    if base == "incantesimo":
+        return 22.5
+    if base == "dadi":
+        e = str(f.get("dadi") or "").replace(" ", "").lower()
+        if not e:
+            return None
+        if "d" not in e:
+            return float(e)
+        n, resto = e.split("d", 1)
+        bonus = 0
+        for segno in ("+", "-"):
+            if segno in resto:
+                resto, b = resto.split(segno, 1)
+                bonus = int(b) if segno == "+" else -int(b)
+        return int(n or 1) * (int(resto) + 1) / 2 + bonus
+    return None
+
+
+def _effetti(m: dict):
+    def giu(effs):
+        for e in effs or []:
+            yield e
+            yield from giu(e.get("figli"))
+    yield from giu(m.get("effetti"))
+    yield from giu([i.get("effetto") for i in m.get("interazioni") or [] if i.get("effetto")])
+    yield from giu([r.get("effetto") for r in m.get("rider") or [] if r.get("effetto")])
+
+
+def per_miracolo(mech: dict) -> dict | None:
+    """Un modello convertito per un miracolo secondo D27: {"mech", "potenza_a", "potenza_b"}. La meccanica ha tipo
+    `miracolo` e i suoi valori usano la base `potenza`; `a` e `b` sono quelli che riproducono il modello.
+    None se il modello non ha nessun valore proprio da convertire (resta com'è: non dipende dalla Fede)."""
+    m = copy.deepcopy(mech)
+    if m.get("tipo") == "passiva":
+        return None
+    convertibili = []
+    for e in _effetti(m):
+        f = e.get("formula")
+        if not f:
+            continue
+        if str((e.get("azione") or {}).get("status") or "").strip().lower() in _CONTEGGI:
+            continue  # un conteggio resta fisso
+        v = _valore_centrale(f)
+        if v is not None and v > 0:
+            convertibili.append((e, v))
+    if not convertibili:
+        return None
+    principale = convertibili[0][1]
+    for e, v in convertibili:
+        pct = round(100 * v / principale, 2)
+        if pct > _PCT_MAX:
+            continue  # fuori scala rispetto al valore principale: resta fisso
+        f = e["formula"]
+        e["formula"] = {"base": "potenza", "pct": pct, **{k: f[k] for k in ("tipo", "penetrazione") if k in f}}
+    m["tipo"] = "miracolo"
+    m.pop("costi", None)  # il costo di un miracolo si sceglie alla creazione (D16)
+    return {"mech": m, "potenza_a": principale, "potenza_b": round(principale / 100, 4)}
+
+
 def templates() -> list[dict]:
-    return TEMPLATES
+    """I modelli della galleria. Ognuno porta anche `miracolo`: lo stesso modello convertito per un miracolo
+    ({mech, potenza_a, potenza_b}; None se non ha valori da convertire). Lo usa l'editor quando si scrive un miracolo."""
+    return [{**t, "miracolo": per_miracolo(t["mech"])} for t in TEMPLATES]
 
 
 # Skill iniziali delle classi (rules.CLASSES): meccanica di default quando la scheda non ne ha una
@@ -224,6 +308,8 @@ CLASS_MECH: dict[str, dict] = {
     "colpo furtivo": M(E("danno", F("arma", tipo="fisico"), condizioni=[_VIS]),
                        E("danno", F("arma", tipo="fisico"), critico=100, condizioni=[_INVIS]),
                        tipo="skill", mp=10, cooldown={"valore": 2, "unita": "turni"}),
+    # abilità vecchia delle schede (D59): senza definizione nel catalogo non ha la potenza `a + b × Fede`, quindi
+    # resta un valore fisso. La Fede non la moltiplica più (D16, D27)
     "cura minore": M(E("cura", F("intervallo", min=40, max=60, tipo="Vita"), lato="alleato"), tipo="miracolo", mp=0,
                      costi=[{"risorsa": "MP", "valore": 25, "per": "lancio"}], cooldown={"valore": 1, "unita": "turni"}),
 }

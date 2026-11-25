@@ -49,7 +49,7 @@ MODIFICATORI = (
     "salta_turno", "si_rompe_colpito", "si_rompe_agisce", "immobilizzato", "silenzio", "disarmo", "provocazione",
     "charme", "confuso", "non_bersagliabile", "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura",
     "danno_bonus", "furto_vita", "riflesso", "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra",
-    "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura")
+    "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura", "potenza_miracoli")
 # Flag di uno status che non sono modificatori: il motore li legge sulla definizione.
 # `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status. Nessuno status di partenza lo ha.
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",

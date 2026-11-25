@@ -40,8 +40,8 @@ from typing import Any
 
 from . import status as ST
 from . import tipi_danno as TD
-from .mech import Mech
-from .rules import TURNO_SECONDI, regen_gain, regen_step
+from .mech import BASE_POTENZA, Mech, pct_potenza
+from .rules import TURNO_SECONDI, fmt_dec, potenza_miracolo, regen_gain, regen_step
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -445,6 +445,8 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         lo = hi = base * f.pct / 100
     elif b == "pct_danno":
         lo = hi = ctx.last_damage * f.pct / 100
+    elif b == BASE_POTENZA:
+        return potenza_effetto(ctx, eff, src, tgt, ab, label)
     else:
         lo = hi = ctx.overkill * f.pct / 100
     v = ctx.value(key, label, lo, hi)
@@ -458,15 +460,32 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     elif f.molt != "nessuno":
         mult = num(stat(src, f.molt)) or 1
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
-    div = (ab or {}).get("divino") or {}
-    dm = num(div.get("mult")) if div else 1.0
-    out = v * mult * (1 + sc / 100) * dm
+    out = v * mult * (1 + sc / 100)
     ctx.step(f"{label}: {fmt(v)}" + (f" × {mult:.2f}".replace(".", ",") if mult != 1 else "")
-             + (f" × (1 + {fmt(sc)}%)" if sc else "")
-             + (f" × {dm:.2f}".replace(".", ",") + f" (Fede {fmt(num(div.get('fede')))}, favore di {div.get('dio') or '—'} "
-                f"{div.get('stato')})" if div and dm != 1 else "") + f" = {fmt(out)}")
-    if div and dm == 0:
-        ctx.log(f"{div.get('dio') or 'Il dio'} nega il miracolo: favore troppo basso.", "avviso")
+             + (f" × (1 + {fmt(sc)}%)" if sc else "") + f" = {fmt(out)}")
+    return out
+
+
+def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label: str) -> float:
+    """Un effetto con base `potenza` (D16, D27; SCHEMA §9): `pct% × (a + b × Fede)`, `pct` = 100 se non indicato.
+    `a`, `b` e la Fede di chi invoca arrivano con l'abilità (`ab["potenza"]`, preparato da app/pg_abilita.potenza_di:
+    la Fede è letta dal flag `fede`). Nessun moltiplicatore di chi lancia, nessun requisito, nessun blocco: senza
+    Fede la potenza è `a`. Il solo ritocco è l'`aumenta` in percentuale deciso dal Master (D27): gli status addosso a
+    chi invoca con il modificatore `potenza_miracoli` (per esempio il favore, o lo sfavore, del dio).
+    Restano le scale dell'effetto (stack, grado…) e, dopo, i modificatori del bersaglio come per ogni altro effetto."""
+    p = (ab or {}).get("potenza")
+    if not isinstance(p, dict) or p.get("a") is None and p.get("b") is None:
+        ctx.log(f"{(ab or {}).get('nome') or 'Il miracolo'} non ha la potenza definita nel catalogo: l'effetto vale 0.", "avviso")
+        return 0.0
+    a, b, fede = num(p.get("a")), num(p.get("b")), num(p.get("fede"))
+    pot = potenza_miracolo(a, b, fede)
+    aum = sum(num(x.get("valore")) for x in statuses(src, "potenza_miracoli"))
+    pct = pct_potenza(eff.formula)
+    sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
+    out = pot * (1 + aum / 100) * pct / 100 * (1 + sc / 100)
+    ctx.step(f"{label}: potenza {fmt_dec(pot, 2)} ({fmt_dec(a)} + {fmt_dec(b)} × Fede {fmt(fede)})"
+             + (f" × (1 {'+' if aum >= 0 else '−'} {fmt(abs(aum))}%)" if aum else "")
+             + (f" × {fmt(pct)}%" if pct != 100 else "") + (f" × (1 + {fmt(sc)}%)" if sc else "") + f" = {fmt(out)}")
     return out
 
 

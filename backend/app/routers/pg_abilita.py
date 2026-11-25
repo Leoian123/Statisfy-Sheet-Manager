@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import pg_abilita as PA
+from .. import richieste_abilita as RA
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -96,7 +97,7 @@ def conosciute(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
 
 
 @router.post("/portatori/{tipo}/{pid}", status_code=201)
-def dai(tipo: Tipo, pid: int, data: DaiIn, db: Session = Depends(get_db)):
+def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Dà al personaggio un'abilità del catalogo. Se è un ramo, lo apre sotto la skill madre: `avvisi` dice se di
     norma non sarebbe ancora il momento (un'informazione: il ramo si apre lo stesso)."""
     p = _portatore(db, tipo, pid)
@@ -105,12 +106,13 @@ def dai(tipo: Tipo, pid: int, data: DaiIn, db: Session = Depends(get_db)):
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     avvisi = PA.avvisi(db, r)
+    richiesta = RA.alla_chiusura(db, r, user)  # data già al grado X: il ciclo si può chiudere
     db.commit()
-    return _conosciute(db, p, id=r.id, avvisi=avvisi)
+    return _conosciute(db, p, id=r.id, avvisi=avvisi, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
 @router.patch("/istanze/{iid}")
-def imposta(iid: int, data: ImpostaIn, db: Session = Depends(get_db)):
+def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Corregge a mano grado, percentuale e cicli chiusi."""
     r, p = _istanza(db, iid)
     campi = {k: getattr(data, k) for k in data.model_fields_set if getattr(data, k) is not None}
@@ -120,8 +122,9 @@ def imposta(iid: int, data: ImpostaIn, db: Session = Depends(get_db)):
         PA.imposta(db, r, **campi)
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
+    richiesta = RA.alla_chiusura(db, r, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
     db.commit()
-    return _conosciute(db, p, id=r.id)
+    return _conosciute(db, p, id=r.id, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
 @router.delete("/istanze/{iid}")

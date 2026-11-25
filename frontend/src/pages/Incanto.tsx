@@ -80,7 +80,6 @@ export function Incanto() {
   }
 
   // Nuova richiesta del giocatore: prima si sceglie tra incantesimo e miracolo
-  const clerics = meta.characters.filter((c) => c.cleric);
   if (!kind) {
     return (
       <div className="stack fg-root in-root">
@@ -95,11 +94,10 @@ export function Incanto() {
                   <h3>Incantesimo</h3>
                   <span className="small muted">Il mago compone le sfere: effetto, meccanica, livello, metamagia, costo Mana e backlash.</span>
                 </button>
-                <button type="button" className="fg-card" disabled={!clerics.length} onClick={() => setParams({ k: "miracles" })}
-                  title={clerics.length ? undefined : "Solo i chierici chiedono miracoli: nessuno dei tuoi PG è un chierico."}>
+                <button type="button" className="fg-card" onClick={() => setParams({ k: "miracles" })}>
                   <span className="label">Fede</span>
                   <h3>Miracolo</h3>
-                  <span className="small muted">{clerics.length ? "Il chierico chiede al suo dio: Fede, favore divino, costo Mana, voti e tabù." : "Solo per i chierici: nessuno dei tuoi PG lo è."}</span>
+                  <span className="small muted">Il personaggio chiede a un dio: natura, meccanica, potenza, voti e tabù. Esiste solo se il Master lo accetta.</span>
                 </button>
               </div>
             </div>
@@ -110,10 +108,10 @@ export function Incanto() {
   }
 
   const def = defOf(kind);
-  // Il miracolo lo chiede un chierico: nella richiesta del giocatore si scelgono solo i suoi chierici
-  const wmeta: ForgeMeta = !master && kind === "miracles" ? { ...meta, characters: clerics } : meta;
+  // Un miracolo lo può chiedere qualsiasi personaggio (D16: nessun requisito di classe)
+  const wmeta: ForgeMeta = meta;
   if (!master && !wmeta.characters.length) {
-    return <ErrorBox title={title} message={kind === "miracles" ? "Nessuno dei tuoi PG è un chierico." : "Non hai ancora un personaggio."}
+    return <ErrorBox title={title} message="Non hai ancora un personaggio."
       action={<button type="button" className="btn" onClick={back}>Torna alle richieste</button>} />;
   }
   const cur = state ?? { d: def.fresh(wmeta), step: 0 };
@@ -135,7 +133,8 @@ export function Incanto() {
         ? await ticketsApi.incantoUpdate(ticket.id, { version: ticket.version, draft: d, note: note.trim() })
         : await ticketsApi.incantoCreate(k as MagicKind, d, note.trim());
       sentId.current = t.id;
-      return { tag: "RICHIESTE", messages: [ticket ? "Incantesimo aggiornato: il Master vedrà la nuova versione." : "Richiesta inviata al Master.", "Ti avviso qui quando risponde."] };
+      return { tag: "RICHIESTE", messages: [ticket ? "Incantesimo aggiornato: il Master vedrà la nuova versione."
+        : k === "miracles" ? "Richiesta di miracolo inviata: esiste solo se il Master la accetta." : "Richiesta inviata al Master.", "Ti avviso qui quando risponde."] };
     },
     ready: "Pronto: invialo al Master.",
   };

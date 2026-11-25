@@ -2,7 +2,8 @@
 import { request } from "./client";
 import type { Draft, ForgeMeta, ForgePreview } from "./forge";
 
-/** Tipi che un giocatore apre; "evoluzione" e "comunicazione" le apre il sistema (skill al Grado X). */
+/** Tipi che un giocatore apre. "evoluzione" e "comunicazione" sono le richieste del vecchio flusso delle skill
+ *  (prima del passo 7d): non ne nascono più, quelle rimaste si leggono e si chiudono come le altre. */
 export type PlayerTicketKind = "funzione" | "contenuto" | "regola";
 /** "decisione": richiesta di decisione (passo 2, D13): si chiude solo con l'esito, accettata, modificata o rifiutata. */
 export type TicketKind = PlayerTicketKind | "incanto" | "evoluzione" | "comunicazione" | "decisione";
@@ -13,6 +14,13 @@ export const KIND_LABELS: Record<TicketKind, string> = {
   funzione: "Nuova funzione", contenuto: "Nuovo contenuto", regola: "Domanda sul regolamento", incanto: "Incantesimo da approvare",
   evoluzione: "Evoluzione di una skill", comunicazione: "Dal Master", decisione: "Decisione da prendere",
 };
+export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
+  combinazione_status: "Combinazione di status", evoluzione: "Evoluzione di una skill", variante: "Variante",
+  specializzazione: "Specializzazione di fine ciclo", voce_catalogo: "Voce del catalogo", miracolo: "Miracolo", class_up: "Cambio di classe",
+};
+/** L'etichetta del tipo di una richiesta: per una decisione, il suo tipo. */
+export const kindLabel = (t: Pick<Ticket, "kind" | "decisione_tipo">): string =>
+  t.kind === "decisione" && t.decisione_tipo ? DECISIONE_LABELS[t.decisione_tipo] ?? KIND_LABELS.decisione : KIND_LABELS[t.kind];
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   aperta: "Aperta", in_esame: "In esame", risolta: "Risolta", respinta: "Respinta", ritirata: "Ritirata",
 };
@@ -43,8 +51,8 @@ export interface Ticket {
   recipient_id?: number | null;
   recipient_name?: string | null;
   to_me?: boolean;
-  /** Dati di sistema: evoluzione {field, skill, ciclo, role, pair}. Per gli incantesimi leggerli con incantoMeta(t). */
-  meta?: EvolutionMeta | null;
+  /** Dati di sistema. Per gli incantesimi leggerli con incantoMeta(t). */
+  meta?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
   closed_at: string | null;
@@ -62,7 +70,6 @@ export interface Ticket {
   deciso_da_name?: string | null;
   deciso_at?: string | null;
 }
-export interface EvolutionMeta { field: "skills" | "active_skills"; skill: string; ciclo: number; role: "master" | "giocatore"; pair?: number }
 /** Richiesta di incantesimo: bozza del wizard della Forgia e riepilogo calcolato dal server all'invio. */
 export type MagicKind = "spells" | "miracles";
 export interface IncantoCard { name: string; type: string; summary: string; effect: string; mech_text: string; issues: string[] }
@@ -70,10 +77,6 @@ export interface IncantoMeta { forge_kind: MagicKind; draft: Draft; card: Incant
 export function incantoMeta(t: Ticket): IncantoMeta | null {
   const m = t.meta as unknown as IncantoMeta | null | undefined;
   return t.kind === "incanto" && m && typeof m === "object" && "draft" in m ? m : null;
-}
-export interface EvolveBody {
-  version?: number; passiva_nome?: string; passiva_effetto?: string; passiva_mech?: unknown | null;
-  skill_mech?: unknown | null; togli_meccanica?: boolean; risposta?: string;
 }
 export interface TicketList {
   total: number;
@@ -112,11 +115,10 @@ export const ticketsApi = {
   message: (n: number, text: string) => changed(request<Ticket>("POST", `/tickets/${id(n)}/messages`, { text })),
   update: (n: number, patch: TicketPatch) => changed(request<Ticket>("PATCH", `/tickets/${id(n)}`, patch)),
   archive: (n: number) => changed(request<Ticket>("POST", `/tickets/${id(n)}/archive`)),
-  /** Il Master definisce l'evoluzione: passiva nuova, meccanica facoltativa della skill, nuovo ciclo. */
-  evolve: (n: number, body: EvolveBody) => changed(request<Ticket>("POST", `/tickets/${id(n)}/evoluzione`, body)),
-  /** Il Master apre a mano l'evoluzione di una skill già al Grado X. */
-  openEvolution: (charId: number, field: "skills" | "active_skills", name: string) =>
-    changed(request<{ opened: number[] }>("POST", `/characters/${id(charId)}/evoluzione`, { field, name })),
+  /** Il decisore chiude una richiesta di decisione: è l'unica via per applicarne l'effetto (D13). Il contenuto si
+   *  manda solo per accettarla modificata. */
+  decide: (n: number, body: { version?: number; esito: EsitoDecisione; contenuto?: Record<string, unknown>; motivazione?: string }) =>
+    changed(request<Ticket>("POST", `/tickets/${id(n)}/decisione`, body)),
   /** Richieste di incantesimo: wizard della Forgia ristretto ai PG del giocatore. */
   incantoMeta: () => request<ForgeMeta>("GET", "/tickets/incanti/meta"),
   incantoPreview: (kind: MagicKind, draft: Draft) => request<ForgePreview>("POST", "/tickets/incanti/preview", { kind, draft }),

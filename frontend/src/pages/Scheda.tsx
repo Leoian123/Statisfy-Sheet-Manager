@@ -253,7 +253,7 @@ function Details({ c, onChange }: { c: Character; onChange: (c: Character) => vo
   return (
     <Win title="Dettagli" right={modificabile ? <EditToggle on={false} onClick={() => setEdit(true)} label={label} /> : undefined}>
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
-        {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master}
+        {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master}
           onChange={(abilita) => onChange({ ...c, abilita })} />}
         {VECCHIE[tab] && <p className="small pa-vecchie" role="note">
           <b>Abilità vecchie.</b> Queste {VECCHIE[tab]} sono scritte sulla scheda da prima del catalogo: si leggono soltanto e non

@@ -18,10 +18,10 @@ def spell(cid, **kw):
 
 def miracle(cid, **kw):
     return {"god": "luxor", "name": "Luce che Risana", "nature": "guarigione", "effect": "Chiude le ferite di un alleato",
-            "level": 1, "fede": None, "favor": None, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
+            "level": 1, "potenzaA": 50, "potenzaB": 0.1, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
             "customVows": "", "against": "indebolito", "againstNote": "", "charId": cid,
             "mech": {"v": 1, "effetti": [{"bersaglio": {"lato": "alleato", "forma": "singolo"}, "azione": {"op": "cura"},
-                                          "formula": {"base": "incantesimo", "tipo": "magico"}}]}, **kw}
+                                          "formula": {"base": "potenza", "pct": 100}}]}, **kw}
 
 
 def send(client, h, kind, draft, note=""):
@@ -36,7 +36,7 @@ def skills(client, h, cid):
 def test_player_meta_and_preview_see_only_own_characters(client, p1, p2):
     kid = char_id(client, p1, "Kelvin")
     m = client.get(f"{I}/meta", headers=p1).json()
-    assert [c["name"] for c in m["characters"]] == ["Kelvin"] and m["characters"][0]["cleric"] is False
+    assert [c["name"] for c in m["characters"]] == ["Kelvin"] and "cleric" not in m["characters"][0]  # nessun blocco per classe (D16)
     assert set(m["steps"]) == {"spells", "miracles"} and m["spell_origins"] and m["gods"] and m["mech"]
     assert m["library_skills"] == [] and m["known_titles"] == []
     pv = client.post(f"{I}/preview", json={"kind": "spells", "draft": spell(kid)}, headers=p1).json()
@@ -139,12 +139,16 @@ def test_player_revises_then_master_rejects(client, p1, p2, master):
 def test_miracle_request(client, p1, master):
     kid = char_id(client, p1, "Kelvin")
     t = send(client, p1, "miracles", miracle(kid)).json()
-    assert t["title"] == "Miracolo: Luce che Risana"
-    assert any("chierico" in i for i in t["meta"]["card"]["issues"])
-    r = client.post(f"{I}/{t['id']}/approva", json={"force": True}, headers=master)
+    # D16: il wizard del giocatore produce una richiesta di decisione `miracolo`, non una richiesta «incanto»
+    assert t["title"] == "Miracolo: Luce che Risana (Kelvin)" and (t["kind"], t["decisione_tipo"]) == ("decisione", "miracolo")
+    assert t["meta"] is None and t["contenuto"]["pg_id"] == kid and t["contenuto"]["potenza_a"] == 50
+    # non si approva dalla via degli incantesimi: l'unica via è la decisione
+    assert client.post(f"{I}/{t['id']}/approva", json={}, headers=master).status_code == 422
+    assert skills(client, master, kid) == []
+    r = client.post(f"/api/tickets/{t['id']}/decisione", json={"esito": "accettata"}, headers=master)
     assert r.status_code == 200, r.text
     sk = client.get(f"/api/characters/{kid}", headers=master).json()["abilita"][-1]
-    assert sk["nome"] == "Luce che Risana" and sk["tipo"] == "miracolo" and sk["dio"] == "Luxor"
+    assert sk["nome"] == "Luce che Risana" and sk["tipo"] == "miracolo" and sk["dio"] == "Luxor" and sk["potenza"]["valore"] == 50
 
 
 def test_request_limits_shared_with_tickets(client, p1, monkeypatch):

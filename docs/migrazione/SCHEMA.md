@@ -304,6 +304,8 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 I tipi di richiesta `passiva` e `specializzazione` diventano uno solo: `specializzazione`.
 
+Dal passo 7d una variante o una specializzazione può nascere da una richiesta accettata (`ticket_id`): la concede chi decide. Le richieste sono in `app/richieste_abilita.py`.
+
 **Le due particolarità al tavolo (D32):**
 - **Variante**: cambia *come* il personaggio usa la sua versione dell'abilità, aggiungendo qualcosa alla base. Nasce dall'uso prima della chiusura del ciclo. Esempio: il "Dardo Arcano" di Eric che insegue il bersaglio dietro un angolo. Per gli incantesimi la crea il giocatore con l'uso (approvata dal Master con una richiesta); per i miracoli la dona il dio, quindi solo il Master; le skill non ne hanno.
 - **Specializzazione**: il bonus sempre attivo che il Master assegna quando un ciclo si chiude (grado X), in base a come l'abilità è stata usata. È la "passiva" di D2. Se ne accumula una per ciclo.
@@ -524,6 +526,13 @@ Le percentuali degli status (Marchio, Potenziato, Resistente…) e i danni a tur
 
 Nei dati non c'è oggi nessun miracolo con meccanica: 0 sui PG, 0 nella Forgia. La conversione vale per il modello della Forgia e per quelli che si creeranno.
 
+### Com'è stato fatto (passo 7d)
+- La base `potenza` è in `app/mech.py`; la formula in un punto solo, `rules.potenza_miracolo`; il motore la applica in `engine.potenza_effetto`.
+- `scontri.divine_power`, il moltiplicatore in `engine.amount` e i controlli di `forge._miracle_state` non ci sono più.
+- Un miracolo non accetta le basi «incantesimo» e «arma» né i moltiplicatori magico e fisico.
+- Il favore: uno status con il modificatore `potenza_miracoli` aumenta o diminuisce la potenza in percentuale.
+- La conversione dei modelli è `mech_templates.per_miracolo`, con un esempio in [PASSO7D.md](PASSO7D.md).
+
 ---
 
 ## 10. Rarità (D18): confronto con `RARITY_SCALE`
@@ -726,3 +735,20 @@ Misurato il 25/11/2026 su una copia del database. Dettagli in [EDITOR_CATALOGO.m
 306. **Uno status nuovo, o un derivato, agisce da subito.** (D4) I flag che gli dai sono ciò che il motore fa: uno status con «il riposo del gruppo lo toglie» sparisce al prossimo riposo. Un derivato («Veleno forte») eredita tutto dal genitore e chi resiste a Veleno resiste anche a lui.
 307. **Le creature degli incontri compaiono nel Bestiario.** (D19) Come abbozzi, finché non le curi. Livello e rarità della specie per ora non cambiano nulla negli incontri.
 308. **Archiviare non toglie nulla a nessuno.** Uno status archiviato resta addosso a chi lo ha, una risorsa archiviata resta sulla scheda, un dio archiviato resta il dio dei suoi miracoli. Semplicemente non si propongono più.
+
+### Richieste sulle abilità e potenza dei miracoli (D2, D13, D16, D27, D32, passo 7d)
+Dettagli in [PASSO7D.md](PASSO7D.md). I numeri da 400 sono provvisori.
+
+400. **Evoluzioni, varianti, specializzazioni e miracoli proposti passano dalle Richieste.** (D13) Tre esiti: accetta, accetta con modifiche, rifiuta. Finché non accetti non esiste nulla.
+401. **Quando un'abilità arriva al grado X ti arriva da sola la richiesta di specializzazione.** (D2) La scrivi tu e accetti «con modifiche»; il giocatore la vede e può dire come la vorrebbe.
+402. **Il giocatore propone l'evoluzione dalla scheda**, alla chiusura di un ciclo: un ramo che esiste già o una skill nuova. Un ramo per ciclo. (D2)
+403. **Il giocatore propone la variante di un incantesimo dalla scheda.** Di un miracolo no: la dona il dio. Di una skill nessuno. (D1, D32)
+404. **«Definisci evoluzione» e «Apri evoluzione» sulle skill vecchie non ci sono più.** (D59)
+405. **Un giocatore che compone un miracolo manda una richiesta di decisione**, e qualsiasi personaggio può farlo: non serve essere un chierico. (D16) È il punto 18, ora fatto.
+406. **La potenza di un miracolo è `a + b × Fede`; ogni effetto ne usa una percentuale.** (D16, D27) Sono i punti 13–16, ora fatti: niente Fede richiesta, niente favore richiesto, niente «il dio nega il miracolo», conteggi fissi.
+407. **Un miracolo non usa più il moltiplicatore magico.** (D27) Un effetto è una parte della potenza oppure un valore fisso.
+408. **Il danno di un miracolo è del dominio del suo dio.** (D41) Nell'editor non si sceglie.
+409. **Per far contare il favore dai uno status** con «potenza dei miracoli»: +25 la alza di un quarto, −50 la dimezza. (D27)
+410. **Nel wizard del miracolo scrivi `a` e `b`**, e il costo può essere 0. Scegliendo un modello arrivano i numeri che lo riproducono. (D16, D27)
+411. **Sulla scheda ogni miracolo mostra la sua potenza** con la Fede del personaggio.
+

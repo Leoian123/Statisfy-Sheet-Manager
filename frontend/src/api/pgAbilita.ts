@@ -26,6 +26,10 @@ export interface AbilitaConosciuta {
   deriva_da_id: number | null;
   /** il grado che chiude il ciclo di questa abilità */
   x: number; grado: number; pct: number; cicli_chiusi: number; usi: number; acquisita_at: string;
+  /** Solo i miracoli con i due numeri definiti: la potenza `a + b × Fede` con la Fede di questo personaggio (D16). */
+  potenza?: { a: number; b: number; fede: number; valore: number };
+  /** Solo le skill: ha un ciclo chiuso (o lo sta chiudendo) senza ancora il suo ramo: si può proporre l'evoluzione (D2). */
+  puo_evolvere?: boolean;
   /** base più varianti */
   mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
   varianti: Particolarita[]; specializzazioni: Particolarita[];
@@ -39,6 +43,8 @@ export interface Conosciute {
   /** informazioni per il Master dopo aver dato un'abilità (non blocchi) */
   avvisi?: string[];
   tolte?: number[];
+  /** la richiesta di specializzazione nata perché l'abilità è arrivata al grado X */
+  richiesta_id?: number;
 }
 
 export const pgAbilitaApi = {

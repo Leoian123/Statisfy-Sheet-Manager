@@ -13,6 +13,7 @@ Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB 
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from typing import Any, Callable
@@ -48,11 +49,19 @@ def mech_catalog_errors(m, ctx: dict | None) -> list[str]:
     return errs + (MECH.status_errors(m, ctx["status_noto"]) if "status_noto" in ctx else [])
 
 
-def mech_msg(d: dict, required: bool = False, ctx: dict | None = None) -> str:
+def _con_tipo(raw: Any, tipo: str | None) -> Any:
+    """La meccanica della bozza con il tipo che il wizard le darà salvando (`mech_final`): le regole di un tipo (per
+    esempio la potenza, solo dei miracoli) si verificano già al passo Meccanica."""
+    if not tipo or not isinstance(raw, dict):
+        return raw
+    return {**raw, "tipo": "passiva" if raw.get("tipo") == "passiva" else tipo}
+
+
+def mech_msg(d: dict, required: bool = False, ctx: dict | None = None, tipo: str | None = None) -> str:
     """Passo Meccanica: facoltativo per le skill (senza `mech` resta descrittiva), obbligatorio per incantesimi e miracoli.
     Il costo e l'azione «risorsa» devono indicare una risorsa che esiste nel catalogo, e ogni formula un tipo di danno
     che esiste."""
-    raw = d.get("mech")
+    raw = _con_tipo(d.get("mech"), tipo)
     if not raw:
         return "Definisci la meccanica: parti da un modello o da zero." if required else ""
     m, errs = MECH.parse(raw)
@@ -98,17 +107,18 @@ def mech_ops(m: dict | None) -> str:
 
 
 def with_mech(check: Callable, compute: Callable, at: int = -1, required: bool = False,
-              final: Callable | None = None) -> tuple[Callable, Callable]:
+              final: Callable | None = None, tipo: str | None = None) -> tuple[Callable, Callable]:
     """Aggiunge il passo Meccanica a un wizard (in posizione `at`, default penultimo) e la sua descrizione
-    all'anteprima. `final(d, ctx)` dà la meccanica come verrà salvata (costo e ricarica del wizard compresi)."""
+    all'anteprima. `final(d, ctx)` dà la meccanica come verrà salvata (costo e ricarica del wizard compresi).
+    `tipo` = il tipo che il wizard dà alla meccanica (incantesimo, miracolo): si valida con quello."""
     def c(d: dict, ctx: dict) -> list[str]:
         msgs = check(d, ctx)
         i = at if at >= 0 else len(msgs) - 1
-        return msgs[:i] + [mech_msg(d, required, ctx)] + msgs[i:]
+        return msgs[:i] + [mech_msg(d, required, ctx, tipo)] + msgs[i:]
 
     def k(d: dict, ctx: dict) -> dict:
         out = compute(d, ctx)
-        raw = d.get("mech")
+        raw = _con_tipo(d.get("mech"), tipo)
         if raw:
             m, errs = MECH.parse(raw)
             if m and not errs:
@@ -851,13 +861,26 @@ def _god(d: dict, ctx: dict) -> dict | None:
     return g if g and not g.get("archiviata") else None
 
 
+def _potenza_num(v: Any) -> float | None:
+    """Uno dei due numeri della potenza scritto nel wizard: un numero finito, altrimenti None (non indicato)."""
+    if isinstance(v, bool) or v in (None, ""):
+        return None
+    try:
+        n = float(str(v).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    return n if math.isfinite(n) and abs(n) <= 1e9 else None
+
+
 def _miracle_vals(d: dict, ctx: dict) -> dict:
+    """I numeri del wizard. La potenza `a + b × Fede` (D16) non ha valori suggeriti né predefiniti: `a` e `b` si
+    decidono qui. Costo e ricarica hanno un suggerimento per livello; il costo può essere 0 (nessun costo)."""
     L = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL) or 0
     god = _god(d, ctx)
     affine = bool(god and d.get("nature") in god["affine"])
-    sugg = {"fede": R.miracle_fede(L), "favor": R.favor_required(L, affine), "cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
-    return {"L": L, "god": god, "affine": affine, "sugg": sugg, "fede": _pick(d.get("fede"), sugg["fede"]),
-            "favor": _pick(d.get("favor"), sugg["favor"]), "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
+    sugg = {"cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
+    return {"L": L, "god": god, "affine": affine, "sugg": sugg, "a": _potenza_num(d.get("potenzaA")),
+            "b": _potenza_num(d.get("potenzaB")), "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
 
 
 def _vows(d: dict, ctx: dict) -> list[str]:
@@ -866,21 +889,21 @@ def _vows(d: dict, ctx: dict) -> list[str]:
     return own + [s.strip() for s in txt(d.get("customVows")).split("\n") if s.strip()]
 
 
+FEDE_ANTEPRIMA = (0, 100, 500, 1000)  # D16: l'anteprima della potenza per alcuni valori di Fede
+
+
 def _miracle_state(d: dict, ctx: dict) -> dict:
+    """Il PG scelto e la potenza del miracolo con la sua Fede (letta dal flag `fede`). **Nessun requisito** (D16): né
+    Fede minima, né classe, né favore del dio. `issues` resta nella forma di sempre ed è sempre vuoto."""
     V = _miracle_vals(d, ctx)
     c = char_by_id(ctx, d.get("charId"))
     fede = R.char_fede(c["stats"]) if c else 0
-    fav = R.char_favor(c["reputation"], V["god"]["name"]) if c and V["god"] else {"v": 0, "recorded": False}
-    need = as_int(V["favor"], -3, 4) or 0
-    issues = []
-    if c and not R.is_cleric(c["classe"]):
-        issues.append(f"{c['name']} non è un chierico ({c['classe'] or '—'})")
-    if c and as_int(V["fede"], 0, 10 ** 7) is not None and fede < V["fede"]:
-        issues.append(f"Fede {R.fmt_n(fede)} su {R.fmt_n(V['fede'])} richiesta")
-    if c and V["god"] and fav["v"] < need:
-        issues.append(f"favore di {V['god']['name']}: {R.favor_name(fav['v'])}, serve {R.favor_name(need)}")
-    return {"V": V, "char": c, "fede": fede, "fav": fav, "need": need, "issues": issues,
-            "power": {"fm": R.favor_mult(fav["v"], need) if fav["recorded"] else {"mult": 1.0, "state": "non registrato"}}}
+    definita = V["a"] is not None and V["b"] is not None
+    return {"V": V, "char": c, "fede": fede, "issues": [],
+            "power": {"a": V["a"], "b": V["b"], "definita": definita,
+                      "anteprima": [{"fede": f, "valore": R.potenza_miracolo(V["a"], V["b"], f)} for f in FEDE_ANTEPRIMA]
+                      if definita else [],
+                      "valore": R.potenza_miracolo(V["a"], V["b"], fede) if definita and c else None}}
 
 
 def miracle_check(d: dict, ctx: dict) -> list[str]:
@@ -892,20 +915,18 @@ def miracle_check(d: dict, ctx: dict) -> list[str]:
           else "Scegli la natura del miracolo." if d.get("nature") not in [n["key"] for n in R.MIRACLE_NATURES]
           else "" if filled(d.get("effect"), 5) else "Descrivi l'effetto del miracolo.")
     V = _miracle_vals(d, ctx)
+    usa = MECH.usa_potenza(d.get("mech") if isinstance(d.get("mech"), dict) else None)
+    indicati = [k for k in ("potenzaA", "potenzaB") if d.get(k) not in (None, "")]
     s2 = ("Il livello va da 1 a 10." if not V["L"]
-          else "La Fede richiesta deve essere un intero ≥ 0." if as_int(V["fede"], 0, 10 ** 7) is None
-          else "Il favore richiesto va da −3 a +4." if as_int(V["favor"], -3, 4) is None
-          else "Il costo Mana deve essere un intero ≥ 1." if as_int(V["cost"], 1, 10 ** 7) is None
+          else "La potenza: indica due numeri, quanto fa senza Fede (a) e quanto aggiunge ogni punto di Fede (b)."
+          if any(_potenza_num(d.get(k)) is None for k in indicati) or len(indicati) == 1
+          else "La meccanica usa la potenza del miracolo: indica a e b. Non hanno un valore predefinito."
+          if usa and not indicati
+          else "Il costo Mana deve essere un intero ≥ 0 (0 = nessun costo)." if as_int(V["cost"], 0, 10 ** 7) is None
           else "La ricarica deve essere un intero ≥ 0." if as_int(V["cd"], 0, 999) is None else "")
     s3 = ("Indica almeno una condizione, un voto o un tabù del dio." if not _vows(d, ctx)
           else "" if d.get("against") in [a["key"] for a in R.MIRACLE_AGAINST] else "Scegli cosa succede se usato contro la volontà del dio.")
-    s4 = ""
-    if d.get("assign"):
-        A = _miracle_state(d, ctx)
-        if not A["char"]:
-            s4 = "Nessun PG da assegnare."
-        elif A["issues"] and not d.get("force"):
-            s4 = f"{cap(A['issues'][0])}: forza o togli l'assegnazione."
+    s4 = "Nessun PG da assegnare." if d.get("assign") and not _miracle_state(d, ctx)["char"] else ""
     return [s0, s1, s2, s3, s4]
 
 
@@ -913,11 +934,10 @@ def miracle_compute(d: dict, ctx: dict) -> dict:
     A = _miracle_state(d, ctx)
     V, c = A["V"], A["char"]
     return {
-        "level": V["L"], "affine": V["affine"], "sugg": V["sugg"], "fede": V["fede"], "favor": V["favor"], "cost": V["cost"], "cd": V["cd"],
-        "favor_name": R.favor_name(V["favor"]), "sugg_favor_name": R.favor_name(V["sugg"]["favor"]),
-        "power": A["power"], "char_fede": A["fede"], "char_favor": A["fav"], "char_favor_name": R.favor_name(A["fav"]["v"]),
+        "level": V["L"], "affine": V["affine"], "sugg": V["sugg"], "cost": V["cost"], "cd": V["cd"],
+        "power": A["power"], "char_fede": A["fede"],
         "issues": A["issues"], "vows": _vows(d, ctx), "name_taken": name_taken(ctx, "miracles", d.get("name")),
-        "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "cleric": R.is_cleric(c["classe"])} if c else None,
+        "char": {**char_brief(c), "mp": c["derived"].get("mp", 0)} if c else None,
     }
 
 
@@ -928,14 +948,16 @@ def miracle_build(d: dict, ctx: dict) -> dict:
     assign = bool(d.get("assign") and A["char"])
     mech = _miracle_mech(d, ctx)
     ops = mech_ops(mech)
+    costo = int(V["cost"])
     return {
         "name": txt(d.get("name")),
-        "summary": f"{V['god']['name']} · {nat['name']} · Lv {V['L']} · {R.fmt_n(V['cost'])} MP" + (f" · {ops}" if ops else "")
-                   + f" · Fede {R.fmt_n(V['fede'])} · {R.favor_name(V['favor'])}",
+        "summary": f"{V['god']['name']} · {nat['name']} · Lv {V['L']}" + (f" · {R.fmt_n(costo)} MP" if costo else "")
+                   + (f" · {ops}" if ops else "")
+                   + (f" · potenza {R.fmt_dec(V['a'])} + {R.fmt_dec(V['b'])} × Fede" if A["power"]["definita"] else ""),
         "type": "Miracolo", "god": V["god"]["name"], "domain": V["god"]["domain"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
-        "level": V["L"], "fede": int(V["fede"]), "favor": int(V["favor"]), "favorName": R.favor_name(V["favor"]),
-        "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
-        "assignedTo": A["char"]["id"] if assign else None, "forced": bool(assign and A["issues"]),
+        "level": V["L"], "potenza_a": V["a"], "potenza_b": V["b"],
+        "cost": costo, "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
+        "assignedTo": A["char"]["id"] if assign else None, "forced": False,
         "mech": mech,
     }
 
@@ -943,7 +965,7 @@ def miracle_build(d: dict, ctx: dict) -> dict:
 def _miracle_mech(d: dict, ctx: dict) -> dict | None:
     """Meccanica del miracolo con il costo Mana e la ricarica del wizard, il dio come etichetta."""
     V = _miracle_vals(d, ctx)
-    return mech_final(d, "miracolo", as_int(V["cost"], 1, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [V["god"]["name"]] if V["god"] else [])
+    return mech_final(d, "miracolo", as_int(V["cost"], 0, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [V["god"]["name"]] if V["god"] else [])
 
 
 # ======================================================================
@@ -1091,10 +1113,7 @@ def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None, c
             reqs = R.sphere_reqs(sph, int(R.num(e.get("castLevel"))), bool(e.get("combo")), c["skills"])
             out["issues"] = [f"{c['name']} non possiede {r['s']} Grado {R.ROMAN[r['need']]}" for r in reqs if r["status"] == "missing"]
     elif kind == "miracles":
-        god = R.god_of(dei, name=e.get("god"))
-        d = {"god": god["key"] if god else "", "level": e.get("level"), "fede": e.get("fede"), "favor": e.get("favor"),
-             "cost": e.get("cost"), "cd": e.get("cd"), "nature": e.get("nature"), "charId": c["id"]}
-        out["issues"] = _miracle_state(d, {"chars": [c], "dei": dei})["issues"]
+        pass  # nessun requisito (D16): né Fede, né classe, né favore del dio. Conta solo se lo conosce già
     elif kind == "items":
         out["unmet"] = R.unmet_requirements(c["ri"], dct(e.get("item")))
     else:
@@ -1106,8 +1125,8 @@ def assign_preview(kind: str, e: dict, c: dict, dei: list[dict] | None = None, c
 # Registro dei wizard
 # ======================================================================
 _SK = with_mech(skill_check, skill_compute)
-_SP = with_mech(spell_check, spell_compute, at=1, required=True, final=_spell_mech)
-_MI = with_mech(miracle_check, miracle_compute, at=2, required=True, final=_miracle_mech)
+_SP = with_mech(spell_check, spell_compute, at=1, required=True, final=_spell_mech, tipo="incantesimo")
+_MI = with_mech(miracle_check, miracle_compute, at=2, required=True, final=_miracle_mech, tipo="miracolo")
 
 WIZARDS: dict[str, dict[str, Any]] = {
     "skills": {"steps": ["Identità", "Effetto", "Gradi", "Ottenimento", "Meccanica", "Assegna"],
@@ -1124,7 +1143,7 @@ WIZARDS: dict[str, dict[str, Any]] = {
                    "compute": encounter_compute, "build": encounter_build, "apply": None},
     "spells": {"steps": ["Concetto", "Meccanica", "Sfere", "Potenza", "Costo e rischi", "Anteprima"],
                "check": _SP[0], "compute": _SP[1], "build": spell_build, "apply": None},
-    "miracles": {"steps": ["Divinità", "Natura", "Meccanica", "Requisiti e costo", "Voti e tabù", "Anteprima"],
+    "miracles": {"steps": ["Divinità", "Natura", "Meccanica", "Potenza e costo", "Voti e tabù", "Anteprima"],
                  "check": _MI[0], "compute": _MI[1], "build": miracle_build, "apply": None},
     "items": {"steps": ["Identità", "Effetti", "Requisiti e peso", "Assegna"], "check": item_check,
               "compute": item_compute, "build": item_build, "apply": item_apply},

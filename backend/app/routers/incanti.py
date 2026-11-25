@@ -1,5 +1,8 @@
-"""Richieste di incantesimo: il giocatore compone un incantesimo (o un miracolo, per il chierico) con lo stesso wizard
-della Forgia e lo manda al Master dentro una richiesta (kind "incanto"); il Master lo rivede, lo approva o lo respinge.
+"""Richieste di incantesimo: il giocatore compone un incantesimo o un miracolo con lo stesso wizard della Forgia e lo
+manda al Master. Un incantesimo va in una richiesta di kind "incanto": il Master lo rivede, lo approva o lo respinge.
+**Un miracolo diventa una richiesta di decisione di tipo `miracolo`** (D16, passo 7d; app/richieste_abilita.py): la
+bozza del wizard si traduce nel contenuto con soli id (il dio, il PG) e il miracolo esiste solo quando il Master lo
+accetta, anche modificato, da `POST /api/tickets/{id}/decisione`. Nessun requisito di classe, di Fede o di favore.
 
 - Il giocatore usa meta e anteprima ristrette: vede solo i suoi PG, non può assegnare né forzare.
 - La bozza sta in `Ticket.meta` = {forge_kind, draft, card, note, entry_id}; `card` è il riepilogo calcolato all'invio.
@@ -17,7 +20,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, config, forge, pg_abilita, rules, statistiche
+from .. import abilita, config, decisioni, forge, pg_abilita, rules, statistiche
+from .. import richieste_abilita as RA
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Ticket, User
@@ -151,7 +155,7 @@ def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
             "kinds": [k for k in m["kinds"] if k["key"] in ("spells", "miracles")],
             "steps": {k: v for k, v in m["steps"].items() if k in ("spells", "miracles")},
             "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe,
-                            "exp_pct": rules.clean(rules.num(c.exp_pct)), "cleric": rules.is_cleric(c.classe)} for c in chars],
+                            "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
             "library_skills": [], "known_titles": [], "races": [], "classes": [], "assignable": []}
 
 
@@ -176,11 +180,43 @@ def _prepare(db: Session, user: User, kind: str, draft: dict) -> tuple[dict, Cha
     return d, c, card
 
 
+def contenuto_miracolo(db: Session, c: Character, d: dict) -> dict:
+    """Il contenuto della richiesta `miracolo` (app/richieste_abilita.ContenutoMiracolo) dalla bozza del wizard: il dio
+    e il PG per id, la definizione da creare e ciò che del wizard resta nella libreria della Forgia (`forgia`)."""
+    ctx = _ctx(db, [c])
+    entry, err = forge.build("miracles", d, ctx)
+    if entry is None:
+        raise HTTPException(422, err or "Bozza non valida.")
+    god = rules.god_of(ctx["dei"], key=d.get("god") or "")
+    return {"nome": entry["name"], "descrizione": entry.get("effect") or "", "dio_id": god["id"],
+            "potenza_a": entry.get("potenza_a"), "potenza_b": entry.get("potenza_b"), "mech": entry.get("mech"),
+            "pg_id": c.id,
+            "forgia": {"natura": str(entry.get("nature") or ""), "livello": entry["level"], "costo": entry["cost"],
+                       "ricarica": entry["cd"], "voti": [str(v)[:200] for v in entry.get("vows") or []][:20],
+                       "contro": str(entry.get("against") or ""), "contro_nota": entry.get("againstNote") or ""}}
+
+
+def _richiedi_miracolo(db: Session, user: User, data: IncantoIn):
+    c = _char_of(db, user, data.draft)
+    d = _player_draft(data.draft, c.id)
+    try:
+        t = RA.proponi_miracolo(db, user, contenuto_miracolo(db, c, d), _clean_text(data.note).strip())
+    except RA.NonPermesso:
+        raise HTTPException(404, "Personaggio non trovato.") from None
+    except decisioni.DecisioneNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return _out(t, _names(db), _chars(db), user)
+
+
 @router.post("", status_code=201)
 def create(data: IncantoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Invia la bozza al Master come richiesta di incantesimo."""
+    """Invia la bozza al Master: un incantesimo come richiesta di incantesimo, un miracolo come richiesta di decisione
+    `miracolo` (D16)."""
     with _CREATE_LOCK:
         check_limits(db, user)
+        if data.kind == "miracles":
+            return _richiedi_miracolo(db, user, data)
         d, c, card = _prepare(db, user, data.kind, data.draft)
         now = _iso(_now())
         t = Ticket(author_id=user.id, char_id=c.id, kind="incanto", title=_title(card),

@@ -29,6 +29,13 @@ export function sottoRiga(a: AbilitaConosciuta): string {
   return "concessa da un titolo";
 }
 
+const dec = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 4, useGrouping: false });
+/** «50 + 0,1 × Fede 120 = 62»: la potenza di un miracolo per chi lo conosce; "" se non è definita. */
+export function testoPotenza(a: AbilitaConosciuta): string {
+  const p = a.potenza;
+  return p ? `${dec(p.a)} + ${dec(p.b)} × Fede ${dec(p.fede)} = ${dec(p.valore)}` : "";
+}
+
 /** Il ciclo si può chiudere: l'abilità è al grado X (o oltre). È il momento della specializzazione. */
 export const alGradoX = (a: AbilitaConosciuta) => a.grado >= a.x;
 /** D1: solo incantesimi e miracoli hanno varianti. */
@@ -50,6 +57,7 @@ export function dettaglioConosciuta(a: AbilitaConosciuta): string {
   const sotto = sottoRiga(a);
   if (sotto) righe.push(a.tipo === "incantesimo" ? `Sfere: ${sotto}` : a.tipo === "miracolo" ? `Dio: ${sotto}` : sotto);
   righe.push(a.mech ? `Meccanica: ${a.mech_testo || "definita"}` : "Meccanica non ancora definita");
+  if (a.tipo === "miracolo") righe.push(a.potenza ? `Potenza: ${testoPotenza(a)}` : "Potenza non ancora definita");
   for (const p of [...a.varianti, ...a.specializzazioni]) righe.push(rigaParticolarita(p));
   if (a.usi) righe.push(`Usata ${a.usi} ${a.usi === 1 ? "volta" : "volte"}`);
   return righe.join("\n");

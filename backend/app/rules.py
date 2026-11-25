@@ -1548,55 +1548,24 @@ MIRACLE_AGAINST = [
 ]
 
 
-def favor_name(v: Any) -> str:
-    return next((f["name"] for f in FAVOR_SCALE if f["v"] == int(num(v))), "Neutrale")
-
-
 def miracle_cost(level: int) -> int:
     """Mana = 12,5 × L × (L+1) (livello 1 = 25, la Cura Minore)."""
     return js_round(12.5 * level * (level + 1))
 
 
-def miracle_fede(level: int) -> int:
-    """Fede richiesta = 5 × L × (L+1)."""
-    return 5 * level * (level + 1)
-
-
-def favor_required(level: int, affine: bool) -> int:
-    """Livello 1–2 Notato, 3–5 Favorito, 6–8 Prescelto, 9–10 Benedizione; un grado in più fuori dominio."""
-    base = 1 if level <= 2 else 2 if level <= 5 else 3 if level <= 8 else 4
-    return min(4, base + (0 if affine else 1))
-
-
-def favor_mult(have: int, need: int) -> dict:
-    """×1 al favore richiesto, +25% per ogni grado in più; un grado sotto ×0,5; due o più gradi sotto 0."""
-    d = have - need
-    if d >= 0:
-        return {"mult": 1 + 0.25 * d, "state": "potenziato" if d > 0 else "pieno"}
-    if d == -1:
-        return {"mult": 0.5, "state": "indebolito"}
-    return {"mult": 0, "state": "cessa"}
-
-
 def char_fede(stats: list[dict]) -> float:
-    """Fede del PG: la statistica emergente con il flag `fede` (si sblocca quando il PG crede in un dio); 0 se non c'è."""
+    """Fede di un personaggio: la statistica emergente con il flag `fede` (si sblocca quando crede in un dio); 0 se non
+    c'è. Si riconosce dal flag del catalogo, mai dal nome o dal codice (D16)."""
     row = emergent(stats, flag="fede")
     return stat_total(row) if row else 0
 
 
-def char_favor(reputation: list[dict], god_name: str) -> dict:
-    """Favore = reputazione cosmica del PG verso il dio (per nome della scala o valore −3…+4)."""
-    rep = next((r for r in reputation or [] if "cosmic" in str(r.get("scope") or "").lower()
-                and str(r.get("target") or "").lower() == god_name.lower()), None)
-    if not rep:
-        return {"v": 0, "recorded": False}
-    by_name = next((f for f in FAVOR_SCALE if f["name"].lower() == str(rep.get("label") or "").lower()), None)
-    v = by_name["v"] if by_name else max(-3, min(4, js_round(num(rep.get("value")))))
-    return {"v": v, "recorded": True}
-
-
-def is_cleric(classe: str | None) -> bool:
-    return "chieric" in str(classe or "").lower()
+def potenza_miracolo(a: Any, b: Any, fede: Any) -> float:
+    """**La potenza di un miracolo** (D16, D27): `a + b × Fede`. `a` è ciò che il miracolo fa senza Fede, `b` quanto
+    aggiunge ogni punto di Fede; stanno sulla definizione del miracolo. Senza Fede (assente o 0) la potenza è `a`.
+    Nessun tetto, nessun requisito, nessun moltiplicatore di chi invoca; il favore del dio non entra nella formula.
+    È l'unico punto che la calcola: lo usano il motore (base `potenza` della meccanica), la scheda e gli editor."""
+    return num(a) + num(b) * max(0.0, num(fede))
 
 
 def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
@@ -1729,6 +1698,13 @@ def resource_errors(resources: dict, maxes: dict) -> list[str]:
 
 
 # ---------- Combattimento (funzioni pure su dict) ----------
+
+def fmt_dec(x: Any, cifre: int = 4) -> str:
+    """Numero con i suoi decimali (al più `cifre`), virgola all'italiana e senza zeri in coda: 50, 0,1, 0,225. Per i
+    due numeri della potenza di un miracolo, che `fmt_n` arrotonderebbe all'intero."""
+    v = round(num(x), cifre)
+    return (f"{v:.{cifre}f}".rstrip("0").rstrip(".") or "0").replace(".", ",")
+
 
 def fmt_n(x: float) -> str:
     """Intero con separatore delle migliaia all'italiana. È l'arrotondamento «a schermo» dei testi scritti dal

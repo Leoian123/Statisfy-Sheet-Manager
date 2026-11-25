@@ -1,11 +1,11 @@
 /* Forgia · gruppo "Magia": Incantesimo e Miracolo (porting di mockup/screens/wizards-magia.js).
    Che cosa fa l'abilità lo dice la meccanica (passo obbligatorio subito dopo il concetto: danno, cura, status… con le
    loro formule). Gli altri passi danno ciò che la meccanica non copre: sfere, livello ed efficacia, costo Mana,
-   ricarica, backlash (incantesimo); Fede, favore, voti (miracolo). Tutti i numeri li calcola il server: decisioni 6–22
+   ricarica, backlash (incantesimo); potenza `a + b × Fede`, costo, voti (miracolo: nessun requisito, D16). Tutti i numeri li calcola il server: decisioni 6–22
    di docs/PROPOSTE.md; costo e ricarica entrano nella meccanica salvata. */
 import type { Draft } from "../api/forge";
 import { MechStep, PvMech } from "./MechStep";
-import { CheckF, DASH, Decided, NameOr, Picks, PvRow, PvWin, Ref, SelF, TextF, ni, nf, readNum, useW, type WCtx, type WizardDef } from "./engine";
+import { CheckF, DASH, Decided, NameOr, NumF, Picks, PvRow, PvWin, Ref, SelF, TextF, ni, nf, readNum, useW, type WCtx, type WizardDef } from "./engine";
 
 // Come si presentano i due domini di oggi; gli dei e i loro domini vengono dal catalogo (meta.gods): un dominio
 // nuovo compare comunque, con un titolo generico.
@@ -27,10 +27,8 @@ const D = {
   sintonia: "Con più sfere la sintonia della zona si somma sfera per sfera, limite ±2.",
   efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
   miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
-  fede: "Fede richiesta = 5 × L × (L+1).",
-  costoMiracolo: "Costo = 12,5 × L × (L+1) Mana (livello 1 = 25, come Cura Minore).",
-  favore: "Scala del favore: −3 Maledizione divina … 0 Neutrale … +4 Benedizione divina. Richiesto: livello 1–2 Notato, 3–5 Favorito, 6–8 Prescelto, 9–10 Benedizione; un grado in più fuori dal dominio del dio.",
-  potenza: "In combattimento ogni valore della meccanica × (1 + Fede/100) × molt. favore. Molt. favore: al favore richiesto ×1, +25% per ogni grado in più; un grado sotto ×0,5, due o più gradi sotto 0 (il miracolo non funziona). Senza favore registrato nella reputazione cosmica: ×1.",
+  costoMiracolo: "Costo suggerito = 12,5 × L × (L+1) Mana (livello 1 = 25). Un miracolo può anche non avere costo: metti 0.",
+  potenza: "Potenza = a + b × Fede (D16). a è ciò che il miracolo fa senza Fede, b quanto aggiunge ogni punto di Fede: si decidono qui, senza valori predefiniti. Ogni effetto della meccanica ne usa una percentuale. Nessun requisito di Fede, di classe o di favore; il favore del dio non entra nel calcolo.",
   profilo: "Profilo di ogni dio: nature affini, tono, voti e tabù.",
   abuso: "Conseguenze dell'abuso: −1 o −2 favore, oppure Maledizione divina.",
 };
@@ -304,15 +302,15 @@ function SpellCard() {
    ===================================================================== */
 const miracolo: WizardDef = {
   id: "miracolo", kind: "miracles", group: "Magia", title: "Miracolo",
-  desc: "Il chierico chiede al suo dio: Fede, favore divino, costo Mana, voti e tabù. Diventa una skill.",
+  desc: "Un personaggio chiede a un dio: natura, meccanica, potenza (a + b × Fede), costo, voti e tabù.",
   heading: "Nuovo miracolo",
-  intro: "Il chierico non usa le sfere arcane: riceve il potere dal dio in cui crede. I domini sono due, Luce e Ombra; gli altri dèi ne sono derivati.",
-  fresh: (meta) => ({ god: "", name: "", nature: "guarigione", effect: "", level: 1, fede: null, favor: null, cost: null, cd: null,
+  intro: "Un miracolo non usa le sfere arcane: lo concede un dio, e la sua potenza cresce con la Fede di chi lo invoca. Il tipo di danno è il dominio del dio.",
+  fresh: (meta) => ({ god: "", name: "", nature: "guarigione", effect: "", level: 1, potenzaA: "", potenzaB: "", cost: null, cd: null,
     vows: [], customVows: "", against: "indebolito", againstNote: "", mech: null,
-    charId: String((meta.characters.find((c) => /chieric/i.test(c.classe)) ?? meta.characters[0])?.id ?? ""), assign: true, force: false }),
+    charId: String(meta.characters[0]?.id ?? ""), assign: true, force: false }),
   saveLabel: (x) => (x.d.assign && x.c.char ? `Salva e assegna a ${x.c.char.name}` : "Salva nella libreria"),
   playerHeading: "Richiedi un miracolo",
-  playerIntro: "Il chierico chiede al suo dio: scegli la divinità, descrivi il miracolo e la sua meccanica, Fede, favore, voti e tabù. Il Master lo rivede e lo approva o lo respinge.",
+  playerIntro: "Scegli la divinità, descrivi il miracolo e la sua meccanica, la potenza, i voti e i tabù. Il miracolo esiste solo se il Master lo accetta, anche modificato: è il dio a confezionarlo.",
   steps: [
     { render: (x) => <>
       {Array.from(new Set(x.meta.gods.map((g) => g.domain))).map((dom) => (
@@ -327,36 +325,29 @@ const miracolo: WizardDef = {
         hint={x.c.name_taken ? <span className="wz-warn">Esiste già un miracolo con questo nome nella libreria.</span> : "Da 2 a 40 caratteri."} />
       <Picks path="nature" label="Natura" opts={x.meta.natures.map((n) => ({ v: n.key, l: n.name, title: n.text }))} />
       {x.d.god && <span className="small"><span className={`chip ${x.c.affine ? "good" : "warn"}`}>{x.c.affine ? "Affine" : "Fuori dominio"}</span>{" "}
-        {x.c.affine ? `Rientra nel dominio del dio.` : "Il dio lo concede a fatica: favore richiesto +1 grado."}</span>}
+        {x.c.affine ? "Rientra nel dominio del dio." : "Non è fra le nature del dio: lo valuta il Master."}</span>}
       <TextF path="effect" label="Effetto" req area rows={4} max={600} ph="Es. Una luce calda chiude le ferite di un alleato a portata di voce." />
     </> },
     { render: () => <MechStep kind={() => "miracolo"} required /> },
     { render: (x) => {
-      const P = x.c.power as Draft | undefined;
+      const P = x.c.power as { definita: boolean; anteprima: { fede: number; valore: number }[]; valore: number | null } | undefined;
       return <>
         <LevelStepper label="Livello del miracolo (1–10)" why={D.miracoli} />
-        <p className="xs muted">Il miracolo costa Mana come ogni magia; l'effetto è quello della meccanica, l'accesso dipende dalla Fede e dal favore del dio.</p>
         <div className="wz-grid2">
-          <SuggNum path="fede" label="Fede richiesta" sugg={x.c.sugg?.fede} why={D.fede} hint={`Suggerito: ${ni(x.c.sugg?.fede)} (5 × ${x.c.level} × ${(x.c.level ?? 0) + 1}).`} />
-          <div className="field">
-            <label className="label" htmlFor="wz-miracolo-favor">Favore divino richiesto <Decided why={D.favore} /></label>
-            <div className="wz-num">
-              <select className="input" id="wz-miracolo-favor" value={String(x.d.favor ?? x.c.sugg?.favor ?? 1)}
-                onChange={(e) => { const v = Number(e.target.value); x.set("favor", v === x.c.sugg?.favor ? null : v); }}>
-                {x.meta.favor.map((f) => <option key={f.v} value={f.v}>{f.v > 0 ? "+" : ""}{f.v} · {f.name}</option>)}
-              </select>
-              {x.d.favor != null && <button type="button" className="btn ghost" onClick={() => x.set("favor", null)}>Ripristina {x.c.sugg_favor_name}</button>}
-            </div>
-            <span className="hint">Suggerito: {x.c.sugg_favor_name} (livello {x.c.level}{x.c.affine ? "" : ", +1 fuori dominio"}).</span>
-          </div>
-          <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={1} why={D.costoMiracolo} hint={`Suggerito: ${ni(x.c.sugg?.cost)} MP. Cura Minore: 25 MP.`} />
+          <NumF path="potenzaA" label="Potenza senza Fede (a)" step={0.01} ph="es. 50" after={<Decided why={D.potenza} />}
+            hint="Ciò che il miracolo fa con Fede 0." />
+          <NumF path="potenzaB" label="Per ogni punto di Fede (b)" step={0.01} ph="es. 0,1" hint="Quanto aggiunge ogni punto di Fede." />
+          <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={0} why={D.costoMiracolo} hint={`Suggerito: ${ni(x.c.sugg?.cost)} MP. 0 = nessun costo.`} />
           <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={D.ricarica} />
         </div>
-        {P && <div className="wz-box">
-          <div className="row wz-between"><span className="label">Favore di {x.c.char?.name ?? "—"} <Decided why={D.potenza} /></span>
-            <span className={`wz-big ${P.fm.mult ? "" : "wz-bad"}`}>×{nf(P.fm.mult)}</span></div>
-          <span className="small">Fede {ni(x.c.char_fede)} · favore {x.c.char_favor_name}{x.c.char_favor?.recorded ? "" : " (non registrato)"} su {x.c.favor_name} richiesto → {P.fm.state}</span>
-        </div>}
+        <div className="wz-box">
+          <span className="label">Potenza = a + b × Fede</span>
+          {P?.definita ? <>
+            <span className="small">{P.anteprima.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`).join(" · ")}</span>
+            {x.c.char && P.valore != null && <span className="small">Con la Fede di {x.c.char.name} ({ni(x.c.char_fede)}): <b>{nf(P.valore)}</b></span>}
+          </> : <span className="small muted">Indica a e b: non hanno un valore predefinito. Scegliendo un modello nel passo Meccanica si riempiono da soli.</span>}
+          <span className="xs muted">Ogni effetto della meccanica ne usa una percentuale («Della potenza»). Gli effetti con un'altra base non dipendono dalla Fede.</span>
+        </div>
       </>;
     } },
     { render: (x) => {
@@ -371,38 +362,25 @@ const miracolo: WizardDef = {
     } },
     { render: (x) => {
       const ch = x.c.char as Draft | null;
-      const issues = (x.c.issues ?? []) as string[];
-      const fedeOk = Number(x.c.char_fede) >= Number(x.c.fede);
-      const favOk = (x.c.char_favor?.v ?? 0) >= Number(x.c.favor);
+      const P = x.c.power as { definita: boolean; valore: number | null } | undefined;
       return <>
         <div className="sysmsg gold wz-sys anim-in" role="group" aria-label="Scheda del miracolo">
           <span className="tag">[MIRACOLO] {String(x.d.name).trim() || "Senza nome"}</span>
           <span><span className="muted">Dio</span> {x.meta.gods.find((g) => g.key === x.d.god)?.name ?? "—"} · <span className="muted">Natura</span> {x.meta.natures.find((n) => n.key === x.d.nature)?.name}{x.c.affine ? "" : " (fuori dominio)"}</span>
-          <span><span className="muted">Livello</span> {x.c.level} · <span className="muted">Fede</span> {ni(x.c.fede)} · <span className="muted">Favore</span> {x.c.favor_name}</span>
-          <span><span className="muted">Costo</span> {ni(x.c.cost)} MP · <span className="muted">Ricarica</span> {x.c.cd} t</span>
+          <span><span className="muted">Livello</span> {x.c.level} · <span className="muted">Potenza</span> {P?.definita ? `${nf(x.d.potenzaA)} + ${nf(x.d.potenzaB)} × Fede` : "non definita"}</span>
+          <span><span className="muted">Costo</span> {Number(x.c.cost) ? `${ni(x.c.cost)} MP` : "nessuno"} · <span className="muted">Ricarica</span> {x.c.cd} t</span>
           <span><span className="muted">Voti</span> {(x.c.vows ?? []).join(" · ") || "—"}</span>
           {x.c.mech?.text && <span><span className="muted">Meccanica</span> {x.c.mech.text}</span>}
         </div>
         {charSel(x)}
-        <div className="wz-box"><span className="label">Requisiti su {ch?.name ?? "—"}</span>
-          {ch && <ul className="wz-reqs">
-            <li><span>Classe <span className="xs muted">{ch.classe || "—"}</span></span><span className={ch.cleric ? "wz-ok" : "wz-warn"}>{ch.cleric ? "✓ Chierico" : "non è un chierico"}</span></li>
-            <li><span>Fede <span className="xs muted">{ni(x.c.char_fede)}{x.c.char_fede ? "" : " (si sblocca quando il PG crede in un dio)"}</span></span><span className={fedeOk ? "wz-ok" : "wz-bad"}>{fedeOk ? "✓" : `serve ${ni(x.c.fede)}`}</span></li>
-            <li><span>Favore <span className="xs muted">{x.c.char_favor_name}{x.c.char_favor?.recorded ? "" : " · non registrato"}</span></span><span className={favOk ? "wz-ok" : "wz-bad"}>{favOk ? "✓" : `serve ${x.c.favor_name}`}</span></li>
-            <li><span>Mana massimo <span className="xs muted">{ni(ch.mp)} MP</span></span><span className={Number(x.c.cost) <= ch.mp ? "wz-ok" : "wz-warn"}>{Number(x.c.cost) <= ch.mp ? "✓" : "costo oltre il massimo"}</span></li>
-          </ul>}
-          <span className="xs muted">Favore = reputazione cosmica del PG verso il dio (Sistema Status Sociale, Livello 5).</span>
-        </div>
-        {x.mode === "player" ? <>
-          {issues.length > 0 && <div className="sysmsg bad" role="status"><span className="tag">[AVVISO]</span>{issues.map((t) => <span key={t}>{t}.</span>)}</div>}
-          <PlayerNote what="il miracolo" ch={ch?.name ?? "il tuo PG"} />
-        </> : <>
-          {x.mode === "forge" && <CheckF path="assign" label={`Assegna a ${ch?.name ?? "—"}`} hint="Diventa una skill attiva di Grado I all'1%." />}
-          {x.d.assign && issues.length > 0 && <>
-            <div className="sysmsg bad" role="alert"><span className="tag">[AVVISO]</span>{issues.map((t) => <span key={t}>{t}.</span>)}</div>
-            <CheckF path="force" label="Forza l'assegnazione (decisione del Master)" />
-          </>}
-          <Ref>{x.mode === "approve" ? `Approvando entra nella libreria e tra le skill attive di ${ch?.name ?? "—"} (Grado I · 1%).` : "Il miracolo entra comunque nella libreria della campagna."}</Ref>
+        {ch && <div className="wz-box"><span className="label">Su {ch.name}</span>
+          <span className="small">Fede {ni(x.c.char_fede)}{x.c.char_fede ? "" : " (non ha ancora la statistica: la potenza è a)"}
+            {P?.definita && P.valore != null ? <> → potenza <b>{nf(P.valore)}</b></> : null}</span>
+          <span className="xs muted">Nessun requisito: né classe, né Fede minima, né favore del dio.</span>
+        </div>}
+        {x.mode === "player" ? <PlayerNote what="il miracolo" ch={ch?.name ?? "il tuo PG"} /> : <>
+          {x.mode === "forge" && <CheckF path="assign" label={`Assegna a ${ch?.name ?? "—"}`} hint="Lo conosce dal grado I, all'1%." />}
+          <Ref>{x.mode === "approve" ? `Approvando entra nella libreria e fra le abilità di ${ch?.name ?? "—"} (Grado I · 1%).` : "Il miracolo entra comunque nella libreria e nel catalogo delle abilità."}</Ref>
         </>}
       </>;
     } },
@@ -412,8 +390,7 @@ const miracolo: WizardDef = {
     const god = x.meta.gods.find((g) => g.key === d.god);
     const nat = x.meta.natures.find((n) => n.key === d.nature);
     const ag = x.meta.against.find((a) => a.key === d.against);
-    const P = c.power as Draft | undefined;
-    const issues = (c.issues ?? []) as string[];
+    const P = c.power as { definita: boolean; anteprima: { fede: number; valore: number }[]; valore: number | null } | undefined;
     return (
       <PvWin tag="MIRACOLO" head={<NameOr s={d.name} ph="Miracolo senza nome" />}>
         <PvMech />
@@ -421,17 +398,14 @@ const miracolo: WizardDef = {
         <PvRow label="Dominio" tip={god && DOMINI[god.domain] ? `Opposto: ${DOMINI[god.domain].opposto}` : undefined}>{god?.domain ?? DASH}</PvRow>
         <PvRow label="Natura" tip={nat?.text}><span className={god && !c.affine ? "wz-warn" : ""}>{nat ? `${nat.name}${god && !c.affine ? " · fuori dominio" : ""}` : "—"}</span></PvRow>
         <PvRow label="Livello" tip={D.miracoli}>{c.level || "—"}</PvRow>
-        <PvRow label="Fede richiesta" tip={c.sugg ? [`Suggerito: 5 × ${c.level} × ${c.level + 1} = ${ni(c.sugg.fede)}`, d.fede != null ? "Valore modificato a mano" : ""] : undefined}>{c.fede != null ? ni(c.fede) : "—"}</PvRow>
-        <PvRow label="Favore richiesto" tip={c.sugg ? [`Suggerito: ${c.sugg_favor_name}`, d.favor != null ? "Valore modificato a mano" : ""] : undefined}>{c.favor_name ?? "—"}</PvRow>
-        <PvRow label="Costo Mana" tip={c.sugg ? [`Suggerito: 12,5 × ${c.level} × ${c.level + 1} = ${ni(c.sugg.cost)} MP`, "Cura Minore: 25 MP a livello 1"] : undefined}>{c.cost != null ? `${ni(c.cost)} MP` : "—"}</PvRow>
+        <PvRow label="Potenza" tip={P?.definita ? [D.potenza, ...P.anteprima.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`)] : D.potenza}>
+          {P?.definita ? `${nf(d.potenzaA)} + ${nf(d.potenzaB)} × Fede` : DASH}</PvRow>
+        <PvRow label="Costo Mana" tip={c.sugg ? [`Suggerito: 12,5 × ${c.level} × ${c.level + 1} = ${ni(c.sugg.cost)} MP`, "0 = nessun costo"] : undefined}>{c.cost != null ? (Number(c.cost) ? `${ni(c.cost)} MP` : "nessuno") : "—"}</PvRow>
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>
-        {P && <PvRow label={`Favore (${c.char?.name ?? "PG"})`} tip={[`Fede del PG ${ni(c.char_fede)} · favore ${c.char_favor_name}${c.char_favor?.recorded ? "" : " (non registrato)"}`, `Molt. favore ×${nf(P.fm.mult)}`, D.potenza]}>
-          <span className={P.fm.mult ? "" : "wz-bad"}>{P.fm.state}</span></PvRow>}
+        {P?.definita && P.valore != null && <PvRow label={`Potenza (${c.char?.name ?? "PG"})`} tip={`Fede ${ni(c.char_fede)}`}>{nf(P.valore)}</PvRow>}
         <PvRow label="Voti e tabù" tip={c.vows}>{(c.vows ?? []).length || DASH}</PvRow>
         <PvRow label="Contro la volontà" tip={ag ? [ag.text, String(d.againstNote ?? "").trim()] : undefined}>{ag?.name ?? DASH}</PvRow>
-        {x.mode === "player"
-          ? <PvRow label="Requisiti PG" tip={issues}><span className={issues.length ? "wz-warn" : "wz-ok"}>{!c.char ? "—" : issues.length ? "da valutare" : "ok"}</span></PvRow>
-          : <PvRow label="Assegnazione" tip={issues}><span className={d.assign && issues.length ? "wz-warn" : ""}>{!d.assign ? "solo libreria" : issues.length ? (d.force ? "forzata" : "da verificare") : `a ${c.char?.name ?? "—"}`}</span></PvRow>}
+        {x.mode !== "player" && <PvRow label="Assegnazione">{!d.assign ? "solo libreria" : `a ${c.char?.name ?? "—"}`}</PvRow>}
       </PvWin>
     );
   },

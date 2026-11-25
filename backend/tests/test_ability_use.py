@@ -93,24 +93,20 @@ def test_hostile_without_target_is_explained(client, master):
     assert r.status_code == 422 and "bersaglio" in r.json()["detail"].lower()
 
 
-def test_miracle_scales_with_faith_and_favor(client, master):
-    """Decisione 19: la potenza del miracolo × (1 + Fede/100) × molt. favore (favore non registrato: ×1)."""
+def test_old_sheet_miracle_is_no_longer_multiplied_by_faith_or_favor(client, master):
+    """D16, D27: via il moltiplicatore `(1 + Fede/100) × favore` e «il dio nega il miracolo». Un miracolo scritto sulla
+    scheda prima del catalogo (D59) non ha la potenza `a + b × Fede`: i suoi valori restano fissi."""
     mech = {"v": 1, "tipo": "miracolo", "tiro_colpire": False, "effetti": [
         {"bersaglio": {"lato": "alleato"}, "azione": {"op": "cura"}, "formula": {"base": "fissa", "min": 100}}]}
     give(client, master, 1, "Luce Sacra", mech, kind="Miracolo", god="Solaria", efficacia=1, favor=1)
     body = {"abilita": "Luce Sacra", "bersaglio": {"tipo": "pg", "id": 1}}
     prev = lambda: client.post("/api/characters/1/abilita/anteprima", json=body, headers=master).json()
-    p = prev()
-    assert any("Cura: 100 =" in s or "= 100" in s for s in p["passi"]), p["passi"]  # nessuna Fede né favore registrato
+    assert any("= 100" in s for s in prev()["passi"])
     c = client.get("/api/characters/1", headers=master).json()
     stats = c["stats"] + [{"code": "FED", "name": "Fede", "kind": "avanzata", "iniziale": 50}]
-    rep = (c.get("reputation") or []) + [{"scope": "Cosmica", "target": "Solaria", "label": "Prescelto", "value": 3}]
+    rep = (c.get("reputation") or []) + [{"scope": "Cosmica", "target": "Solaria", "label": "Rinnegato", "value": -2}]
     r = client.patch("/api/characters/1", json={"stats": stats, "reputation": rep}, headers=master)
     assert r.status_code == 200, r.text
     p = prev()
-    assert any("= 225" in s and "Solaria" in s for s in p["passi"]), p["passi"]  # 100 × 1,5 Fede × 1,5 favore (+2 gradi)
-    rep = r.json()["reputation"]  # con gli id assegnati dal server (D35)
-    rep[-1] = {**rep[-1], "label": "Rinnegato", "value": -2}
-    assert client.patch("/api/characters/1", json={"reputation": rep}, headers=master).status_code == 200
-    p = prev()
-    assert any("= 0" in s for s in p["passi"]), p["passi"]  # due o più gradi sotto: il miracolo non avviene
+    # né la Fede (50) né il favore (due gradi sotto: prima il miracolo non avveniva) cambiano il valore
+    assert any("= 100" in s for s in p["passi"]) and not any("Solaria" in s or "= 0" in s for s in p["passi"]), p["passi"]

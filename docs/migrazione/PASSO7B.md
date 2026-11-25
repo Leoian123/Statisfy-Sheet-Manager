@@ -105,7 +105,7 @@ Non provati nel browser: varianti, correggere grado e percentuale, togliere, il 
 
 ## Rimane da fare
 
-- **Due domande sulle regole** in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), sezione «Passo 7b»: se chiuso un ciclo l'abilità riparte dal grado I, e se un ramo richiede un ciclo chiuso.
+- **Due domande sulle regole** in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), sezione «Passo 7b»: se chiuso un ciclo l'abilità riparte dal grado I, e se un ramo richiede un ciclo chiuso. La seconda è chiusa: risponde D2, applicata dal passo 7d.
 - **Usare le abilità del catalogo** in scontro e da «Usa abilità» (passo 7c). Fino ad allora si usano solo quelle vecchie.
 - **Le tre letture del grado** (complessivo, del nodo, padronanza) e il paradigma scelto all'uso (passo 7c).
 - **Le richieste** di evoluzione, variante, specializzazione e miracolo (passo 7d). Useranno le funzioni di questo passo; oggi il Master fa tutto direttamente.

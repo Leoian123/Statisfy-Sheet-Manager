@@ -111,13 +111,22 @@ def risolvi(db: Session, tk: Ticket, esito: str, *, decisore: User, contenuto: d
             if contenuto is None:
                 raise DecisioneNonValida("Per accettarla modificata serve il contenuto finale.")
             modello = _valida(t, contenuto)
-            finale = modello.model_dump(mode="json")
         else:
             if tk.contenuto_versione != t.versione:
                 raise DecisioneNonValida("Lo schema di questa decisione è cambiato: accettala modificata con il "
                                          "contenuto aggiornato.")
             modello = _valida(t, tk.contenuto or {})
-        risultato = t.esegui(db, tk, modello)
+        # l'esecutore sa chi sta decidendo (`tk.deciso_da`: chi concede una particolarità, D1) e può rendere canonico
+        # il contenuto che esegue (nomi → id): il contenuto finale salvato è quello eseguito
+        prima = (tk.deciso_da, tk.deciso_da_tipo)
+        tk.deciso_da, tk.deciso_da_tipo = decisore.id, "master"
+        try:
+            risultato = t.esegui(db, tk, modello)
+        except Exception:
+            tk.deciso_da, tk.deciso_da_tipo = prima
+            raise
+        if esito == "accettata_modificata":
+            finale = modello.model_dump(mode="json")
     ora = _ora()
     tk.esito = {"esito": esito, "contenuto": finale, "risultato": risultato, "motivazione": motivazione}
     tk.status = "respinta" if esito == "rifiutata" else "risolta"

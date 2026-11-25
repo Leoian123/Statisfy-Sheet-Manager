@@ -1,0 +1,239 @@
+/* Una richiesta di decisione (D13) dentro la pagina Richieste: che cosa si decide, il contesto con i nomi accanto agli
+   id, e per il Master i tre esiti — accetta, accetta con modifiche, rifiuta. È solo un client di
+   POST /tickets/{id}/decisione: nessuna regola qui, l'effetto lo applica il server nella stessa transazione.
+   Le richieste sulle abilità (evoluzione, variante, specializzazione, miracolo) hanno il loro modulo per le modifiche;
+   gli altri tipi si ritoccano scrivendo il contenuto. */
+import { useEffect, useState } from "react";
+import { errorText } from "../api/client";
+import type { Mech, MechVocabulary } from "../api/mech";
+import { richiesteAbilitaApi, type ContestoRichiesta } from "../api/richiesteAbilita";
+import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
+import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
+import { MechEditor } from "./mech/MechEditor";
+import { MechField, loadVocab } from "./mech/MechField";
+import { InlineError } from "./Status";
+
+const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
+
+export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
+  t: Ticket; master: boolean; busy: boolean;
+  /** la richiesta dopo la decisione */
+  onDecisa: (t: Ticket, esito: EsitoDecisione) => void;
+  onErrore: (e: unknown) => void;
+}) {
+  const tipo = t.decisione_tipo ?? null;
+  const abilita = eRichiestaAbilita(tipo);
+  const aperta = (t.status === "aperta" || t.status === "in_esame") && !t.archived_at;
+  const [ctx, setCtx] = useState<ContestoRichiesta | null>(null);
+  const [ctxErr, setCtxErr] = useState<string | null>(null);
+  const [modifica, setModifica] = useState(false);
+  const [modulo, setModulo] = useState<Modulo | null>(null);
+  const [grezzo, setGrezzo] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [errore, setErrore] = useState<string | null>(null);
+  const [invio, setInvio] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    setCtx(null); setCtxErr(null); setModifica(false); setModulo(null); setErrore(null);
+    if (abilita) richiesteAbilitaApi.contesto(t.id).then((c) => { if (vivo) setCtx(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [t.id, t.version, abilita]);
+
+  function apriModifica() {
+    setErrore(null);
+    if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx));
+    else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
+    setModifica(true);
+  }
+
+  async function decidi(esito: EsitoDecisione) {
+    setErrore(null);
+    let contenuto: Record<string, unknown> | undefined;
+    if (esito === "accettata_modificata") {
+      if (abilita) {
+        if (!modulo) return;
+        const manca = erroreModulo(tipo, modulo);
+        if (manca) { setErrore(manca); return; }
+        contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo);
+      } else {
+        try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
+      }
+    }
+    if (esito === "rifiutata" && !motivo.trim()) { setErrore("Scrivi perché la rifiuti: chi l'ha proposta lo legge come decisione."); return; }
+    setInvio(true);
+    try {
+      onDecisa(await ticketsApi.decide(t.id, { version: t.version, esito, contenuto, motivazione: motivo.trim() }), esito);
+    } catch (e) {
+      setErrore(errorText(e));
+      onErrore(e);
+    } finally { setInvio(false); }
+  }
+
+  const fermo = busy || invio;
+  const serveModifica = abilita && tipo === "specializzazione" && (t.contenuto as { mech?: unknown } | null)?.mech == null;
+  return (
+    <div className="stack rq-dec" role="group" aria-label="Decisione">
+      <div className="sysmsg gold">
+        <span className="tag">[{(tipo ? DECISIONE_LABELS[tipo] ?? tipo : "Decisione").toUpperCase()}]</span>
+        <span className="small muted">Proposta da {AUTORE[t.autore_tipo ?? ""] ?? "—"}{t.autore_tipo === "giocatore" ? ` (${t.author_name})` : ""}</span>
+        {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
+        {ctx?.mech_testo && !ctx.righe.some(([k]) => k === "Aggiunge") && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
+        {!abilita && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+      </div>
+      {ctxErr && <InlineError message={ctxErr} />}
+      {aperta && ctx?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctx.avviso}</span></div>}
+
+      {t.esito && (
+        <div className={`rq-decision rq-dec-${t.esito.esito === "rifiutata" ? "bad" : "good"}`}>
+          <b>{testoEsito(t.esito.esito, t.deciso_da_name)}.</b>{" "}
+          {t.esito.esito !== "rifiutata" && <span className="small">{testoRisultato(tipo, t.esito.risultato)}</span>}
+        </div>
+      )}
+
+      {master && aperta && (
+        <div className="stack rq-dec-form">
+          {modifica && abilita && modulo && ctx && <ModuloAbilita tipo={tipo} m={modulo} set={(p) => setModulo({ ...modulo, ...p })} ctx={ctx} />}
+          {modifica && !abilita && (
+            <div className="field">
+              <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
+              <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
+              <span className="hint">Ogni riferimento è un id. Il server lo verifica con lo schema del tipo.</span>
+            </div>
+          )}
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-mot">Motivazione</label>
+            <textarea className="input" id="rq-dec-mot" rows={2} maxLength={5000} value={motivo} placeholder="Obbligatoria per rifiutare; chi ha proposto la legge come decisione"
+              onChange={(e) => setMotivo(e.target.value)} />
+          </div>
+          <InlineError message={errore} />
+          <div className="row rq-actions">
+            {modifica ? <>
+              <button type="button" className="btn primary" disabled={fermo} onClick={() => decidi("accettata_modificata")}>Accetta con queste modifiche</button>
+              <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
+            </> : <>
+              <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx)}
+                title={serveModifica ? "È ancora da definire: scrivila con «Accetta con modifiche»" : "Applica la proposta così com'è"}
+                onClick={() => decidi("accettata")}>Accetta</button>
+              <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx)} onClick={apriModifica}>
+                {serveModifica ? "Definisci e accetta" : "Accetta con modifiche"}</button>
+            </>}
+            <button type="button" className="btn danger" disabled={fermo} onClick={() => decidi("rifiutata")}>Rifiuta</button>
+          </div>
+          <span className="hint">Accettare applica subito l'effetto. Rifiutare non cambia nulla. Intanto il gioco non è bloccato.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Il modulo delle modifiche per le richieste sulle abilità ---------- */
+function ModuloAbilita({ tipo, m, set, ctx }: {
+  tipo: "evoluzione" | "variante" | "specializzazione" | "miracolo"; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
+}) {
+  const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
+  const [vocErr, setVocErr] = useState<string | null>(null);
+  const particolarita = tipo === "variante" || tipo === "specializzazione";
+  useEffect(() => {
+    if (particolarita) loadVocab().then(setVoc).catch((e) => setVocErr(errorText(e)));
+  }, [particolarita]);
+
+  if (tipo === "evoluzione") {
+    return (
+      <div className="stack rq-dec-mod">
+        <div className="seg" role="group" aria-label="Che ramo si apre">
+          <button type="button" aria-pressed={m.via === "ramo"} onClick={() => set({ via: "ramo" })}>Un ramo del catalogo</button>
+          <button type="button" aria-pressed={m.via === "nuova"} onClick={() => set({ via: "nuova" })}>Una skill nuova</button>
+        </div>
+        {m.via === "ramo" ? (
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-ramo">Ramo</label>
+            <select className="input" id="rq-dec-ramo" value={m.abilita_id ?? ""} onChange={(e) => set({ abilita_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">{ctx.rami?.length ? "Scegli…" : "Il catalogo non ha rami di questa skill"}</option>
+              {(ctx.rami ?? []).map((r) => <option key={r.id} value={r.id} title={r.descrizione}>{r.nome}</option>)}
+            </select>
+          </div>
+        ) : <>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-nome">Nome della skill nuova</label>
+            <input className="input" id="rq-dec-nome" maxLength={120} value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-desc">Descrizione</label>
+            <textarea className="input" id="rq-dec-desc" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-cat">Categoria</label>
+            <select className="input" id="rq-dec-cat" value={m.categoria_id ?? ""} onChange={(e) => set({ categoria_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Quella della skill madre</option>
+              {(ctx.categorie ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+          </div>
+          <div className="field"><span className="label">Meccanica (facoltativa)</span>
+            <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="skill" /></div>
+          <span className="hint">Nasce nel catalogo come ramo della skill madre: la potranno aprire anche altri personaggi.</span>
+        </>}
+      </div>
+    );
+  }
+  if (tipo === "miracolo") {
+    return (
+      <div className="stack rq-dec-mod">
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-nome">Nome del miracolo</label>
+          <input className="input" id="rq-dec-nome" maxLength={120} value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-desc">Descrizione</label>
+          <textarea className="input" id="rq-dec-desc" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+        </div>
+        <div className="rq-dec-grid">
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-dio">Dio che lo concede</label>
+            <select className="input" id="rq-dec-dio" value={m.dio_id ?? ""} onChange={(e) => set({ dio_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Scegli…</option>
+              {(ctx.dei ?? []).map((g) => <option key={g.id} value={g.id}>{g.nome}{g.dominio ? ` · ${g.dominio}` : ""}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-a" title="Ciò che il miracolo fa senza Fede">Potenza senza Fede (a)</label>
+            <input className="input num" id="rq-dec-a" inputMode="decimal" value={m.potenza_a} onChange={(e) => set({ potenza_a: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-b" title="Quanto aggiunge ogni punto di Fede">Per punto di Fede (b)</label>
+            <input className="input num" id="rq-dec-b" inputMode="decimal" value={m.potenza_b} onChange={(e) => set({ potenza_b: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-pg">Lo riceve</label>
+            <select className="input" id="rq-dec-pg" value={m.pg_id ?? ""} onChange={(e) => set({ pg_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Nessuno: solo il catalogo</option>
+              {(ctx.personaggi ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="field"><span className="label">Meccanica</span>
+          <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="miracolo"
+            onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} /></div>
+        <span className="hint">Potenza = a + b × Fede. Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno è il dominio del dio.</span>
+      </div>
+    );
+  }
+  return (
+    <div className="stack rq-dec-mod">
+      <span className="small muted">{tipo === "variante"
+        ? "Che cosa la variante aggiunge a come il personaggio usa l'abilità. La base non cambia."
+        : "Il bonus sempre attivo di questo ciclo. Accettando, il ciclo si chiude e l'abilità riparte dal grado I."}</span>
+      {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
+        : !voc ? <p className="small muted">Caricamento…</p>
+          : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
+            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+      {ctx.miracolo && (
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>
+          <textarea className="input" id="rq-dec-dio-nota" rows={2} maxLength={2000} value={m.contesto_dio} onChange={(e) => set({ contesto_dio: e.target.value })} />
+        </div>
+      )}
+    </div>
+  );
+}

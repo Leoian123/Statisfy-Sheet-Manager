@@ -12,7 +12,8 @@ export type MechOp =
   | "evoca" | "sposta" | "interrompi" | "reindirizza" | "dispel" | "risorsa" | "ruba_buff" | "cd_mod" | "turno_mod"
   | "copia" | "trasforma" | "campo" | "esegui_sotto" | "resuscita" | "salvavita" | "legame" | "riflesso" | "doma"
   | "rivela" | "narrativo";
-export type MechBase = "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso";
+/** "potenza": solo nei miracoli, `pct% × (a + b × Fede)` con `pct` = 100 se non indicato (D16, D27). */
+export type MechBase = "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza";
 export type MechKind = "incantesimo" | "miracolo" | "skill" | "attacco" | "passiva";
 export type MechTiming = "mio_turno" | "reazione" | "entrambi";
 export type MechActionSlot = "principale" | "bonus" | "libera" | "reazione";
@@ -57,7 +58,12 @@ export interface Mech {
   rider?: { etichetta: string; effetto?: MechEffect | null; grado?: number }[]; fusione?: string[];
 }
 
-export interface MechTemplate { id: string; cat: number; gruppo: string; nome: string; desc: string; mech: Mech }
+/** `miracolo`: lo stesso modello convertito per un miracolo (D27): i valori usano la base `potenza` e `potenza_a`,
+ *  `potenza_b` sono i due numeri che lo riproducono. null = il modello non ha valori da convertire. */
+export interface MechTemplate {
+  id: string; cat: number; gruppo: string; nome: string; desc: string; mech: Mech;
+  miracolo?: { mech: Mech; potenza_a: number; potenza_b: number } | null;
+}
 export interface StatusDef {
   polarita: "buono" | "cattivo"; desc: string; mod?: Record<string, boolean>; stack_max?: number; soglia?: number;
   diventa?: string; tipo?: string;

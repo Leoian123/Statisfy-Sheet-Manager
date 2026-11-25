@@ -281,6 +281,9 @@ Riassunto del passo in [PASSO7A.md](PASSO7A.md).
   Tempestus, Venenum); oppure nessun miracolo di partenza, e li crei tu dall'editor o dalla Forgia.
 - Finché non rispondi resta così: il catalogo parte senza miracoli. Crearlo a mano da Mondo → Abilità richiede il
   nome, il dio e i due numeri.
+- **Dal passo 7d è tutto pronto tranne il dio**: «Cura» è scritto fra i miracoli di partenza con 50 e 0,1 e un solo
+  effetto (cura = 100% della potenza). Appena scegli il dio, nasce. Il favore non conta più (D16, D27): dal dio
+  dipende solo il dominio.
 
 ## Passo 7b — Le abilità dei personaggi
 
@@ -302,7 +305,15 @@ Riassunto del passo in [PASSO7B.md](PASSO7B.md).
   di assegnare la specializzazione. Con la 2 e la 3 chi ha finito un ciclo può sempre combinarli.
 - Finché non rispondi resta la 1. La padronanza non è ancora usata da nessuna parte: la leggerà il passo 7c.
 
-### 2. Aprire un ramo richiede che la skill madre abbia chiuso un ciclo?
+### 2. Aprire un ramo richiede che la skill madre abbia chiuso un ciclo? — **Risposta: D2**
+
+**Chiusa con il passo 7d.** D2 risponde: alla chiusura del ciclo il giocatore propone la skill successiva e il Master
+definisce la passiva; per un secondo ramo la skill madre ricomincia il ciclo. Quindi:
+- alla stessa chiusura nascono tutti e due, il ramo e la specializzazione;
+- la richiesta di evoluzione vale solo alla chiusura di un ciclo, un ramo per ciclo;
+- il Master può ancora aprire un ramo a mano, con l'avviso (scelta tecnica 406).
+
+Il testo di prima resta qui sotto per memoria.
 
 - **Adesso:** no. Il Master apre un ramo quando vuole. Se la skill madre ha più rami che cicli chiusi (contando
   quello in corso, se è al grado X) il programma lo dice, e lo apre lo stesso. Aprire un ramo non cambia il grado
@@ -317,6 +328,24 @@ Riassunto del passo in [PASSO7B.md](PASSO7B.md).
 - **Cosa cambia al tavolo:** con la 2 e la 3 il programma rifiuterebbe un ramo dato in anticipo. Con la 3 una skill
   che evolve non riceve la passiva di quel ciclo.
 - Finché non rispondi resta la 1. Serve prima del passo 7d, dove l'evoluzione passa da una richiesta.
+
+## Passo 7d — Richieste sulle abilità e potenza dei miracoli
+
+Riassunto del passo in [PASSO7D.md](PASSO7D.md). Resta aperta anche la domanda del passo 7a: quale dio concede «Cura».
+
+### 1. Il grado di un miracolo conta nella sua potenza?
+
+- **Adesso:** no. La potenza è `a + b × Fede` e basta: un miracolo al grado I e lo stesso al grado VIII fanno lo
+  stesso. Chi scrive il miracolo può aggiungere a un effetto la scala «per grado» (+N% per grado), a mano.
+- **Perché lo chiedo:** prima un miracolo nato dal modello «incantesimo» valeva `15–30 × efficacia`, quindi cresceva
+  con il grado. D27 toglie i moltiplicatori di chi invoca, ma non dice se il grado del miracolo sia uno di quelli.
+- **Le alternative:**
+  1. il grado non conta, salvo la scala scritta a mano (come adesso);
+  2. la potenza cresce con il grado per tutti i miracoli, con una regola unica da decidere;
+  3. ogni miracolo ha un terzo numero: quanto aggiunge ogni grado.
+- **Cosa cambia al tavolo:** con la 1 salire di grado in un miracolo serve solo a chiudere il ciclo e avere la
+  specializzazione. Con la 2 e la 3 un miracolo allenato cura o colpisce di più.
+- Finché non rispondi resta la 1.
 
 ## Editor del catalogo
 

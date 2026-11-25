@@ -361,10 +361,10 @@ SPELL = {"name": "Dardo di Forza", "effect": "Un proiettile di energia pura", "o
          "env": {"zone": "", "ley": 0, "anti": False}, "risk": {"overcast": "auto", "protections": 0},
          "cost": None, "cd": None, "assign": False, "force": False}
 MIRACLE = {"god": "luxor", "name": "Luce che Risana", "nature": "guarigione", "effect": "Chiude le ferite di un alleato",
-           "level": 1, "fede": None, "favor": None, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
+           "level": 1, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
            "customVows": "", "against": "indebolito", "againstNote": "", "assign": False, "force": False,
            "mech": {"v": 1, "effetti": [{"bersaglio": {"lato": "alleato", "forma": "singolo"}, "azione": {"op": "cura"},
-                                         "formula": {"base": "incantesimo", "tipo": "Luce"}}]}}
+                                         "formula": {"base": "fissa", "min": 50, "tipo": "Luce"}}]}}  # un valore fisso: non usa la potenza
 
 
 def test_forge_writes_definitions_into_the_catalog(client, master):

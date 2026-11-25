@@ -238,6 +238,24 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
     return {"entry": entry_out(e, _names(db)), "messages": messages}
 
 
+def in_libreria(db: Session, kind: str, entry: dict, *, assegnata_a: Character | None = None, messaggio: str = "") -> ForgeEntry:
+    """Scrive nella libreria una voce già pronta e già valida, **senza salvare** (lo fa chi chiama, nella sua
+    transazione): serve alla richiesta `miracolo` accettata (app/richieste_abilita.py), che ha già creato la
+    definizione del catalogo e, se chiesto, l'istanza del PG. `entry` ha la forma di `forge.miracle_build`."""
+    session = _session(db)
+    e = ForgeEntry(kind=kind, name=str(entry.get("name") or "")[:100], summary=entry.get("summary", ""), session=session,
+                   created_at=_now())
+    dati = dict(entry)
+    if assegnata_a is not None:
+        e.assigned_to = assegnata_a.id
+        dati["assignments"] = [{"char_id": assegnata_a.id, "name": assegnata_a.name, "at": _now(), "session": session}]
+    dati["events"] = [{"at": _now(), "session": session, "text": messaggio}] if messaggio else []
+    e.data = dati
+    db.add(e)
+    db.flush()
+    return e
+
+
 @router.delete("/entries/{entry_id}", status_code=204)
 def delete_entry(entry_id: int, db: Session = Depends(get_db)):
     """Toglie la voce dalla libreria. Non annulla le assegnazioni già fatte ai PG né cancella il PNG creato, e non

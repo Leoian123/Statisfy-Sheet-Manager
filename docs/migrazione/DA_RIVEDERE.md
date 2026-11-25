@@ -558,3 +558,36 @@ Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md); scelte di costruzione 300
 19. **La modalità di prova del frontend** (senza server) mostra le cinque sezioni vuote e non salva.
 20. **Il pannello del browser non ha risposto bene durante la prova**: alcune schermate le ho controllate dal
     contenuto della pagina invece che in immagine. L'elenco è in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).
+
+## Passo 7d — Richieste sulle abilità e potenza dei miracoli
+
+Riassunto in [PASSO7D.md](PASSO7D.md). Le scelte sono le righe 400–426 di «Scelte tecniche».
+
+1. **Un miracolo del catalogo non si usa ancora in scontro**: lo fa il passo 7c. Il calcolo della potenza è provato
+   nel motore, ma va collegato con una riga quando il 7c entra (vedi «Da collegare» in PASSO7D.md). Lo stesso per la
+   richiesta di specializzazione quando il grado sale con l'uso.
+2. **Il Master può ancora aprire un ramo a mano** fuori dalla chiusura di un ciclo, con l'avviso (scelta 406). Se
+   vuoi che anche a mano sia vietato, è una riga.
+3. **Un intervallo o dei dadi, in un modello convertito, diventano la media**: il miracolo non oscilla più. La base
+   `potenza` è una percentuale e non ha un minimo e un massimo.
+4. **Il modello «incantesimo» convertito vale 22,5** e non cresce con il grado. Vedi la domanda del passo 7d.
+5. **Un miracolo non può più usare «15–30 × efficacia» né il moltiplicatore magico**: l'editor non li propone e il
+   server li rifiuta. Chi ne aveva scritto uno così dovrebbe riscriverlo; nei dati reali non ce ne sono.
+6. **Il favore non fa più nulla da solo.** La reputazione verso un dio resta sulla scheda, ma nessun calcolo la
+   legge. Per farlo contare serve uno status con «potenza dei miracoli», che non è fra quelli di partenza.
+7. **«Fuori dominio» nel wizard è solo un'etichetta**: non alza più il favore richiesto, che non esiste.
+8. **Voti, tabù e «contro la volontà del dio» restano testi** nella libreria della Forgia: nessun effetto.
+9. **La specializzazione di un miracolo non può usare la potenza** (scelta 414). Agirà con i modificatori (passo 8).
+10. **Chi ha proposto una skill nuova ne risulta il creatore nel catalogo**, anche se il Master l'ha riscritta
+    accettando con modifiche.
+11. **Un miracolo richiesto non si modifica dopo l'invio**: il giocatore lo ritira e lo rimanda (scelta 413).
+12. **La richiesta di specializzazione resta aperta se il Master abbassa il grado sotto X**: accettarla dà l'errore
+    «il ciclo si chiude al grado X». Va rifiutata a mano.
+13. **Il punto 12 dell'editor del catalogo si chiude qui**: il confronto «favore verso il dio del miracolo» nello
+    scontro non esiste più.
+14. **La schermata delle decisioni per la combinazione di status è quella generica**: mostra il contenuto con gli id
+    e, se le alternative sono più d'una, si sceglie scrivendo i due id. Funziona ma non è comoda.
+15. **La scala del favore resta fra i dati della Forgia** (`favor`), ma il wizard non la usa più.
+16. **Nella prova del browser il pannello non dava immagini**: ho letto testi ed elementi. L'elenco di ciò che non ho
+    provato è in PASSO7D.md.
+

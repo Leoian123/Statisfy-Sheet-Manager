@@ -23,8 +23,9 @@ Invarianti verificati qui, ciascuno con un test (tests/test_passo7b.py):
   (D2, D11). Nascendo chiude il ciclo: i cicli chiusi crescono di uno e l'abilità riparte dal grado I, come oggi;
 - la variante di un miracolo la concede solo un Master (D1: è il dio a donarla).
 
-Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e dal passo 7d gli
-esecutori delle richieste `evoluzione`, `variante`, `specializzazione` e `miracolo` (stesse funzioni, con `ticket_id`).
+Chi chiama: le rotte del Master (routers/pg_abilita.py), la Forgia quando assegna a un PG, e gli esecutori delle
+richieste `evoluzione`, `variante`, `specializzazione` e `miracolo` (app/richieste_abilita.py: stesse funzioni, con
+`ticket_id`). Qui si calcola anche la potenza di un miracolo per chi lo conosce (`potenza_di`, D16 e D27).
 L'uso delle abilità (paradigma, storico, le tre letture del grado) arriva con il passo 7c.
 """
 from __future__ import annotations
@@ -40,7 +41,7 @@ from sqlalchemy.orm import Session
 from . import abilita as AB
 from . import catalogo
 from . import mech as MECH
-from . import status
+from . import rules, statistiche, status
 from .models import _TIPI_PARTICOLARITA, Abilita, Character, Npc, Particolarita, PgAbilita, Ticket, User
 
 Portatore = Character | Npc
@@ -200,11 +201,22 @@ def aggiunta_valida(db: Session, a: Abilita, grezza: Any, tipo: str) -> dict:
 
 # ---------------------------------------------------------------- lettura: l'abilità effettiva
 
-def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[int, str]) -> dict:
-    testo = AB.descrivi(tab, _passiva(part.mech))
-    etichette = [str(e) for e in part.mech.get("etichette") or []]
+def testo_aggiunta(tab: Mapping, mech: Mapping) -> str:
+    """Ciò che una particolarità aggiunge, da leggere: gli effetti con i nomi e le etichette. `tab` = `status.per_scontro`."""
+    testo = AB.descrivi(tab, _passiva(mech))
+    etichette = [str(e) for e in mech.get("etichette") or []]
     if etichette:
         testo = (testo + " " if testo else "") + "Etichette: " + ", ".join("#" + e.lstrip("#") for e in etichette) + "."
+    return testo
+
+
+def figli(db: Session, r: PgAbilita) -> list[PgAbilita]:
+    """I rami aperti direttamente sotto quell'istanza."""
+    return _figli(db, r)
+
+
+def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[int, str]) -> dict:
+    testo = testo_aggiunta(tab, part.mech)
     return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech),
             "mech_testo": testo, "mech_versione": part.mech_versione, "grado_nascita": part.grado_nascita,
             "ciclo": part.ciclo, "concessa_da": part.concessa_da, "concessa_da_nome": nomi_utenti.get(part.concessa_da),
@@ -219,6 +231,9 @@ def di(db: Session, p: Portatore) -> list[dict]:
       nome, tipo, descrizione, archiviata, categoria_id, categoria, sfere [codici], dio, sfera (se è la conoscenza di
       una sfera), deriva_da_id — tutti letti dalla definizione, mai salvati sull'istanza;
       x (il grado che chiude il ciclo), grado, pct, cicli_chiusi, usi, acquisita_at;
+      potenza (solo i miracoli con i due numeri definiti: {a, b, fede, valore} — la potenza `a + b × Fede` con la Fede
+      **di questo portatore**, letta dal flag `fede`; è ciò che il motore usa per gli effetti con base `potenza`);
+      puo_evolvere (solo le skill: ha un ciclo chiuso, o lo sta chiudendo, senza ancora il suo ramo; D2);
       mech (base più varianti, com'è salvata: riferimenti), mech_nomi (con i nomi, da mostrare), mech_testo,
       mech_base (c'è una meccanica nella definizione?),
       varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
@@ -236,6 +251,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     nomi_utenti = {u.id: u.display_name for u in db.scalars(select(User).where(User.id.in_(utenti)))} if utenti else {}
     figli: dict[int | None, list[PgAbilita]] = {}
     ids = {r.id for r in righe}
+    fede = fede_di(db, p) if any(d["tipo"] == "miracolo" for d in defs.values()) else 0.0
     for r in righe:
         figli.setdefault(r.parent_id if r.parent_id in ids else None, []).append(r)
     for lista in figli.values():
@@ -247,6 +263,10 @@ def di(db: Session, p: Portatore) -> list[dict]:
             d = defs[r.abilita_id]
             sue = parts.get(r.id, [])
             mech = effettiva(d["mech"], [x.mech for x in sue if x.tipo == "variante"], d["tipo"])
+            pot = None
+            if d["tipo"] == "miracolo":  # anche ciò che una variante aggiunge fa danno del dominio del dio (D41)
+                mech = AB.mech_di_miracolo(mech, d["dominio_id"])
+                pot = AB.potenza(d, fede)
             out.append({
                 "id": r.id, "abilita_id": r.abilita_id, "parent_id": r.parent_id, "profondita": profondita,
                 "nome": d["nome"], "tipo": d["tipo"], "descrizione": d["descrizione"], "archiviata": d["archiviata"],
@@ -255,6 +275,9 @@ def di(db: Session, p: Portatore) -> list[dict]:
                 "deriva_da_id": d["deriva_da_id"],
                 "x": d["x_ciclo"] or AB.X_PREDEFINITO, "grado": r.grado, "pct": _pulito(r.pct),
                 "cicli_chiusi": r.cicli_chiusi, "usi": r.usi, "acquisita_at": r.acquisita_at,
+                **({"potenza": pot} if pot else {}),
+                **({"puo_evolvere": rami_liberi(r, d["x_ciclo"] or AB.X_PREDEFINITO, len(figli.get(r.id, []))) > 0}
+                   if d["tipo"] == "skill" else {}),
                 "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech), "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
                 "varianti": [_particolarita_out(tab, x, nomi_utenti) for x in sue if x.tipo == "variante"],
@@ -262,6 +285,28 @@ def di(db: Session, p: Portatore) -> list[dict]:
             scendi(r.id, profondita + 1)
     scendi(None, 0)
     return out
+
+
+def fede_di(db: Session, p: Portatore) -> float:
+    """La Fede del portatore: la sua statistica con il flag `fede` (D16), 0 se non ce l'ha. Mai per nome."""
+    return rules.char_fede(statistiche.del_portatore(db, p))
+
+
+def potenza_di(db: Session, r: PgAbilita) -> dict | None:
+    """La potenza del miracolo di quell'istanza, con la Fede di chi lo conosce: {a, b, fede, valore}. None se non è un
+    miracolo o se la definizione non ha i due numeri. È ciò che va messo nell'abilità passata al motore (chiave
+    `potenza`): senza, un effetto con base `potenza` vale 0 e il registro lo dice."""
+    a = AB.per_id(db, r.abilita_id)
+    if a is None or a.sottotipo != "miracolo":
+        return None
+    return AB.potenza(a, fede_di(db, portatore_di(db, r)))
+
+
+def rami_liberi(r: PgAbilita, x: int, rami: int) -> int:
+    """Quanti rami la skill può ancora aprire (D2): **uno per ciclo**, alla chiusura. Conta i cicli chiusi, più quello
+    che si sta chiudendo se è al grado X, meno i rami che ha già. Dopo un ramo, per aprirne un altro la skill madre
+    deve ricominciare il ciclo e chiuderlo di nuovo."""
+    return max(0, r.cicli_chiusi + (1 if r.grado >= x else 0) - rami)
 
 
 def _pulito(v: float) -> float | int:
@@ -316,8 +361,7 @@ def avvisi(db: Session, r: PgAbilita) -> list[str]:
     madre = db.get(PgAbilita, r.parent_id)
     def_madre = AB.per_id(db, madre.abilita_id)
     rami = len(_figli(db, madre))
-    cicli = madre.cicli_chiusi + (1 if madre.grado >= x_di(def_madre) else 0)
-    if rami <= cicli:
+    if rami_liberi(madre, x_di(def_madre), rami - 1) > 0:  # il ramo appena aperto aveva il suo ciclo
         return []
     nome = def_madre.voce.nome
     return [f"«{nome}» è al grado {madre.grado} con {madre.cicli_chiusi} cicl{'o chiuso' if madre.cicli_chiusi == 1 else 'i chiusi'} "

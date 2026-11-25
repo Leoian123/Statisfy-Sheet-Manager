@@ -14,8 +14,9 @@ import { pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Particolari
 import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, haSpecializzazioni, haVarianti, progresso,
-  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
+  proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoPotenza,
 } from "../lib/pgAbilita";
+import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
 import { useBusy } from "../lib/useCharacter";
 import { MechEditor } from "./mech/MechEditor";
 import { loadVocab } from "./mech/MechField";
@@ -33,10 +34,12 @@ interface Props {
   onChange: (lista: AbilitaConosciuta[]) => void;
   /** altezza massima dell'elenco (CSS); l'elenco scorre al suo interno */
   max?: string;
+  /** chi guarda è il proprietario del PG (non il Master): può proporre un'evoluzione o una variante al Master */
+  proprietario?: boolean;
 }
 type Scrivi = { a: AbilitaConosciuta; quale: "variante" | "specializzazione"; part?: Particolarita };
 
-export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, max }: Props) {
+export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, max, proprietario }: Props) {
   const toast = useToast();
   const { busy, error, setError, run } = useBusy();
   const [aperta, setAperta] = useState<number | null>(null);
@@ -46,6 +49,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   /** il pannello «dai un'abilità»: aperto dal catalogo intero, oppure sui rami di un nodo */
   const [dai, setDai] = useState<{ ramoDi: AbilitaConosciuta | null } | null>(null);
   const [scrivi, setScrivi] = useState<Scrivi | null>(null);
+  const [proponi, setProponi] = useState<{ a: AbilitaConosciuta; quale: Proposta } | null>(null);
 
   const fai = async (fn: () => Promise<Conosciute>) => {
     const r = await run(fn);
@@ -69,7 +73,10 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   async function salva(a: AbilitaConosciuta) {
     const grado = Math.floor(Number(gr.grado)), pct = Number(gr.pct.replace(",", ".")), cicli = Math.floor(Number(gr.cicli));
     if (!(grado >= 1) || !(pct >= 0 && pct <= 100) || !(cicli >= 0)) { setError("Grado da 1 in su, percentuale da 0 a 100, cicli da 0 in su."); return; }
-    if (await fai(() => pgAbilitaApi.imposta(a.id, { grado, pct, cicli_chiusi: cicli }))) setEdit(null);
+    const r = await fai(() => pgAbilitaApi.imposta(a.id, { grado, pct, cicli_chiusi: cicli }));
+    if (!r) return;
+    setEdit(null);
+    if (r.richiesta_id) toast("CICLO DA CHIUDERE", [`«${a.nome}» è al grado ${romano(a.x)}: fra le richieste c'è la specializzazione da definire.`], { gold: true });
   }
   async function togli(a: AbilitaConosciuta) {
     const rami = discendenti(lista, a.id);
@@ -104,7 +111,8 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                   <span className="pa-sotto small muted">{sottoRiga(a)}</span>
                   {a.varianti.length > 0 && <span className="chip violet pa-chip" title={a.varianti.map(rigaParticolarita).join("\n")}>{a.varianti.length} var.</span>}
                   {a.specializzazioni.length > 0 && <span className="chip gold pa-chip" title={a.specializzazioni.map(rigaParticolarita).join("\n")}>{a.specializzazioni.length} spec.</span>}
-                  {alGradoX(a) && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere con la specializzazione">X</span>}
+                  {alGradoX(a) && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere. La specializzazione la definisce il Master, dalla richiesta nata da sola.">X</span>}
+                  {a.puo_evolvere && <span className="chip good pa-chip" title="Ha chiuso un ciclo senza ancora il suo ramo: si può proporre l'evoluzione">evolve</span>}
                   <span className={`chip ${TIPO_CHIP[a.tipo]} pa-chip pa-tipo`}>{TIPO_BREVE[a.tipo]}</span>
                   <span className="pa-grado num xs">{romano(a.grado)} · {Math.round(a.pct)}%{a.cicli_chiusi ? ` · ⟳${a.cicli_chiusi}` : ""}</span>
                 </button>
@@ -113,6 +121,10 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                     {a.descrizione && <p className="small">{a.descrizione}</p>}
                     <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.</p>
                     <p className="small"><span className="label">Meccanica</span> {a.mech ? a.mech_testo || "definita" : <span className="muted">non ancora definita</span>}</p>
+                    {a.tipo === "miracolo" && (
+                      <p className="small" title="Potenza = a + b × Fede. La Fede è quella di questo personaggio; senza Fede vale a. Nessun requisito.">
+                        <span className="label">Potenza</span> {a.potenza ? testoPotenza(a) : <span className="muted">non ancora definita nel catalogo</span>}</p>
+                    )}
                     {[...a.varianti, ...a.specializzazioni].length > 0 && (
                       <ul className="pa-part">
                         {[...a.varianti, ...a.specializzazioni].map((p) => (
@@ -143,6 +155,15 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                         <button type="button" className="btn ghost tv-mini pa-togli" disabled={busy} onClick={() => togli(a)}>Togli</button>
                       </div>
                     )}
+                    {proprietario && !master && (a.tipo === "skill" || a.tipo === "incantesimo") && (
+                      <div className="row pa-azioni">
+                        {a.tipo === "skill" && <button type="button" className="btn ghost tv-mini" disabled={!a.puo_evolvere}
+                          title={a.puo_evolvere ? "Proponi al Master la skill successiva: un ramo di questa" : `Si propone alla chiusura di un ciclo (grado ${romano(a.x)}), un ramo per ciclo`}
+                          onClick={() => setProponi({ a, quale: "evoluzione" })}>Proponi l'evoluzione</button>}
+                        {a.tipo === "incantesimo" && <button type="button" className="btn ghost tv-mini"
+                          title="Proponi al Master ciò che l'uso ti ha fatto scoprire" onClick={() => setProponi({ a, quale: "variante" })}>Proponi una variante</button>}
+                      </div>
+                    )}
                     {master && edit === a.id && (
                       <div className="pa-form anim-in">
                         <div className="field"><label className="label" htmlFor={`pa-g${a.id}`}>Grado (1–{a.x})</label>
@@ -168,6 +189,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
         </ul>
       )}
       {!scrivi && <InlineError message={error} />}
+      {proponi && <ProponiAbilita key={`${proponi.a.id}-${proponi.quale}`} a={proponi.a} nome={nome} quale={proponi.quale} chiudi={() => setProponi(null)} />}
       {master && dai && cat && (
         <Dai cat={cat} lista={lista} ramoDi={dai.ramoDi} nome={nome} busy={busy} chiudi={() => setDai(null)}
           onDai={async (def, grado, pct) => {
@@ -175,7 +197,8 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
             if (!r) return;
             setDai(null);
             if (r.id != null) setAperta(r.id);
-            toast("ABILITÀ", [`${nome} ora conosce «${def.nome}».`, ...(r.avvisi ?? [])], { gold: !!r.avvisi?.length });
+            toast("ABILITÀ", [`${nome} ora conosce «${def.nome}».`, ...(r.avvisi ?? []),
+              ...(r.richiesta_id ? ["È al grado X: fra le richieste c'è la specializzazione da definire."] : [])], { gold: !!r.avvisi?.length });
           }} />
       )}
       {master && scrivi && (

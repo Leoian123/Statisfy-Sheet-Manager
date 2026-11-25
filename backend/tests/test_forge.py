@@ -61,9 +61,9 @@ def test_spell_rules():
 
 def test_miracle_rules():
     assert [rules.miracle_cost(l) for l in (1, 3, 5)] == [25, 150, 375]
-    assert [rules.miracle_fede(l) for l in (1, 3, 10)] == [10, 60, 550]
-    assert rules.favor_required(1, True) == 1 and rules.favor_required(9, True) == 4 and rules.favor_required(4, False) == 3
-    assert rules.favor_mult(3, 1)["mult"] == 1.5 and rules.favor_mult(0, 1)["mult"] == 0.5 and rules.favor_mult(-1, 1)["mult"] == 0
+    # D16: niente Fede richiesta, niente favore richiesto, niente moltiplicatore del favore
+    assert not any(hasattr(rules, n) for n in ("miracle_fede", "favor_required", "favor_mult", "is_cleric"))
+    assert [rules.potenza_miracolo(50, 0.1, f) for f in (0, 100, 1000)] == [50, 60, 150]
 
 
 def test_title_evolution_replaces_previous():
@@ -259,19 +259,22 @@ def test_spell_and_miracle_assignment(client, master):
     assert "Danno" in lib["summary"] and "category" not in lib["data"]
 
     miracle = {"god": "luxor", "name": "Luce che Risana", "nature": "guarigione", "effect": "Chiude le ferite di un alleato",
-               "level": 1, "fede": None, "favor": None, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
-               "customVows": "", "against": "indebolito", "againstNote": "", "charId": kid, "assign": True, "force": False,
+               "level": 1, "potenzaA": 50, "potenzaB": 0.1, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
+               "customVows": "", "against": "indebolito", "againstNote": "", "charId": kid, "assign": True,
                "mech": {"v": 1, "effetti": [{"bersaglio": {"lato": "alleato", "forma": "singolo"}, "azione": {"op": "cura"},
-                                             "formula": {"base": "incantesimo", "tipo": "magico"}}]}}
+                                             "formula": {"base": "potenza", "pct": 100}}]}}
     assert preview(client, master, "miracles", {**miracle, "mech": None})["first_bad"] == 2
     pv = preview(client, master, "miracles", miracle)
-    assert "value" not in pv["computed"]["power"] and "25 MP" in pv["computed"]["mech"]["text"]
-    assert pv["computed"]["cost"] == 25 and pv["computed"]["fede"] == 10
-    # guarigione fuori dal dominio di Luxor: favore richiesto +1 grado (Favorito)
-    assert pv["computed"]["sugg_favor_name"] == "Favorito"
-    assert "non è un chierico" in pv["steps"][-1]
-    r = save(client, master, "miracles", {**miracle, "force": True})
-    assert r.status_code == 201 and r.json()["entry"]["data"]["forced"] is True
+    assert "25 MP" in pv["computed"]["mech"]["text"] and "100% della potenza" in pv["computed"]["mech"]["text"]
+    assert pv["computed"]["cost"] == 25 and pv["computed"]["power"]["valore"] == 50
+    # Kelvin non è un chierico, non ha Fede né favore: nessun requisito, niente da forzare (D16)
+    assert pv["first_bad"] == -1 and pv["computed"]["issues"] == [] and pv["computed"]["affine"] is False
+    # un miracolo non usa il moltiplicatore magico di chi lo invoca (D27)
+    vecchio = {**miracle, "mech": {"v": 1, "effetti": [{"bersaglio": {"lato": "alleato"}, "azione": {"op": "cura"},
+                                                         "formula": {"base": "incantesimo", "tipo": "magico"}}]}}
+    assert "moltiplicatore magico" in preview(client, master, "miracles", vecchio)["steps"][2]
+    r = save(client, master, "miracles", miracle)
+    assert r.status_code == 201 and r.json()["entry"]["data"]["forced"] is False
     mir = next(a for a in char(client, master, kid)["abilita"] if a["nome"] == "Luce che Risana")
     assert (mir["tipo"], mir["dio"], mir["grado"], mir["pct"]) == ("miracolo", "Luxor", 1, 1)
 

@@ -60,7 +60,12 @@ FORMULA_BASES = {
     "fissa": "Valore fisso", "intervallo": "Intervallo min–max", "dadi": "Dadi (es. 2d6+3)",
     "incantesimo": "Incantesimo (15–30 × efficacia × molt. magico)", "arma": "Arma (base × molt. fisico)",
     "pct_hp": "% della vita", "pct_danno": "% del danno inflitto", "pct_eccesso": "% del danno in eccesso",
+    "potenza": "Potenza del miracolo (a + b × Fede)",
 }
+# La base `potenza` (D16, D27; SCHEMA §9): l'effetto vale `pct% × (a + b × Fede)`, con `pct` = 100 se non indicato.
+# `a` e `b` stanno sulla definizione del miracolo (catalogo), la Fede è la statistica con il flag `fede` di chi lo
+# invoca. È ammessa solo nei miracoli e non prende moltiplicatori di chi lancia.
+BASE_POTENZA = "potenza"
 MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia"}
 # I tipi di danno non sono un elenco qui (D41): sono i tre di sistema più le sfere, i domini divini e gli status che
 # infliggono danno, letti dal catalogo (app/tipi_danno.py). Una meccanica indica il tipo con il nome di sempre; che
@@ -120,6 +125,11 @@ class Formula(_M):
     molt: Literal[tuple(MULTS)] = "nessuno"  # type: ignore[valid-type]
     tipo: Annotated[str, Field(max_length=20)] = "magico"
     penetrazione: Pct = 0  # % di resistenza ignorata
+
+
+def pct_potenza(f: Formula) -> float:
+    """Quanta parte della potenza usa una formula di base `potenza`: la sua percentuale, 100 se non indicata."""
+    return f.pct or 100.0
 
 
 class Condizione(_M):
@@ -270,6 +280,13 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: indica la percentuale.")
             if f.base == "dadi" and not f.dadi.strip():
                 errs.append(f"{where}: scrivi i dadi (es. 2d6+3).")
+            if f.base == BASE_POTENZA and m.tipo != "miracolo":
+                errs.append(f"{where}: la potenza che dipende dalla Fede è solo dei miracoli.")
+            if f.base == BASE_POTENZA and f.molt != "nessuno":
+                errs.append(f"{where}: la potenza di un miracolo non prende moltiplicatori di chi lo invoca.")
+            if m.tipo == "miracolo" and (f.base in ("incantesimo", "arma") or f.molt in ("moltMag", "moltFis")):
+                errs.append(f"{where}: un miracolo non usa il moltiplicatore magico o fisico di chi lo invoca (D27). "
+                            "Usa la potenza del miracolo (a + b × Fede) oppure un valore fisso.")
         if e.bersaglio.forma == "catena" and e.bersaglio.n < 2:
             errs.append(f"{where}: una catena salta su almeno 2 bersagli.")
     if m.durata.tipo in ("turni", "canalizzato") and m.durata.turni < 1:
@@ -318,6 +335,8 @@ def describe_formula(f: Formula | None) -> str:
     if f is None:
         return ""
     t = "" if f.tipo in ("magico", "fisico") and f.base in ("incantesimo", "arma") else f" {f.tipo}"
+    if f.base == BASE_POTENZA and f.tipo == "magico":
+        t = ""  # il tipo non indicato: per il danno di un miracolo lo dà il dominio del dio (D41)
     b = f.base
     if b == "fissa":
         s = _n(f.min)
@@ -334,6 +353,8 @@ def describe_formula(f: Formula | None) -> str:
         s = f"{_n(f.pct)}% della vita {q} di {'chi lancia' if f.di == 'se' else 'del bersaglio'}"
     elif b == "pct_danno":
         s = f"{_n(f.pct)}% del danno inflitto"
+    elif b == BASE_POTENZA:
+        s = f"{_n(pct_potenza(f))}% della potenza"
     else:
         s = f"{_n(f.pct)}% del danno in eccesso"
     if f.molt != "nessuno" and b not in ("incantesimo", "arma"):
@@ -530,6 +551,19 @@ def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | No
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
             "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "kinds": KINDS,
             "max_effects": MAX_EFFECTS}
+
+
+def usa_potenza(m: "Mech | dict | None") -> bool:
+    """La meccanica ha almeno un effetto che usa la base `potenza`? Accetta un `Mech` o il suo dict."""
+    if m is None:
+        return False
+    d = m if isinstance(m, dict) else dump(m)
+
+    def giu(effs) -> bool:
+        return any(bool(e) and ((e.get("formula") or {}).get("base") == BASE_POTENZA or giu(e.get("figli")))
+                   for e in effs or [])
+    return (giu(d.get("effetti")) or giu([i.get("effetto") for i in d.get("interazioni") or []])
+            or giu([r.get("effetto") for r in d.get("rider") or []]))
 
 
 def finite(x: Any) -> bool:

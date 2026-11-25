@@ -969,6 +969,34 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 319. **Un flag ereditato non si toglie dal derivato.** L'editor lo mostra spuntato e fermo: per toglierlo si toglie la derivazione, oppure lo si toglie al genitore.
 320. **Una sfera creata dall'editor riceve subito la sua conoscenza** (scelta 198), con il suo nome.
 
+400. **(Passo 7d, numeri provvisori.) Il passo 7d non aggiunge revisioni.** I quattro tipi di richiesta erano già nell'elenco chiuso (passo 2), i due numeri della potenza sul miracolo (7a), la richiesta di origine sulle particolarità (7b).
+401. **Le quattro richieste sulle abilità stanno in un modulo solo** (`app/richieste_abilita.py`): lo schema del contenuto, chi può proporre, l'esecutore. Gli esecutori non scrivono tabelle: chiamano le funzioni che già lo fanno (catalogo delle abilità, abilità dei personaggi), nella transazione della decisione.
+402. **Il contenuto di una richiesta si rende canonico due volte**: alla proposta e all'esecuzione. Dentro una meccanica i nomi dei tipi di danno e degli status diventano riferimenti; anche il contenuto finale di una «accettata con modifiche» si salva così. Per questo l'esecutore ora sa chi sta decidendo e può ritoccare il contenuto che esegue: due righe in più nel modulo delle decisioni.
+403. **Chi ha proposto è chi «ha creato» la definizione; chi ha deciso è chi «ha concesso» la particolarità.** Una skill o un miracolo nati da una richiesta portano l'account di chi li ha proposti; una variante o una specializzazione portano quello del Master che ha accettato, e la richiesta da cui nascono.
+404. **L'istanza nata da un'evoluzione o da un miracolo non porta la richiesta**: non c'è la colonna, e non ho aggiunto una revisione per questo. L'id dell'istanza è nell'esito della richiesta.
+405. **Un ramo per ciclo si conta così**: cicli chiusi, più uno se la skill è al grado X, meno i rami che ha già. È la lettura di D2 («per aprire un secondo ramo il PG ricomincia il ciclo della skill madre»). Vale per proporre e per accettare.
+406. **Il Master può ancora aprire un ramo a mano fuori da quel momento**, con l'avviso di prima (scelta 217). La richiesta è la via normale; la correzione a mano resta, come per grado e percentuale.
+407. **Ramo e specializzazione nascono alla stessa chiusura, in qualsiasi ordine.** Se il Master chiude prima il ciclo, il giocatore può ancora proporre il ramo di quel ciclo: la skill è tornata al grado I ma ha un ciclo chiuso senza ramo.
+408. **Una sola proposta di evoluzione e una sola specializzazione in attesa per abilità.** Le varianti in attesa possono essere più d'una: valgono i tetti di ogni richiesta del giocatore.
+409. **La richiesta di specializzazione nasce da sola quando un'abilità arriva al grado X**: oggi quando il Master corregge il grado o dà un'abilità già al grado X; dal passo 7c anche quando il grado sale con l'uso (un aggancio di una riga). È intestata al Master e indirizzata al proprietario del PG, che la vede e ci scrive.
+410. **La specializzazione nasce senza contenuto.** D2: non la sceglie il giocatore e non è calcolata. «Accetta» da sola è rifiutata: serve «accetta con modifiche» con ciò che aggiunge.
+411. **Una skill nuova proposta dal giocatore ha solo nome e descrizione**: la meccanica la scrive il Master accettando con modifiche. Se il Master non indica la categoria vale quella della skill madre.
+412. **Il wizard del miracolo del giocatore produce una richiesta di decisione**, non più una richiesta «incanto». La bozza si traduce nel contenuto: il dio e il PG per id, la definizione da creare e, a parte, ciò che del wizard non è della definizione (natura, livello, voti e tabù, che cosa succede contro la volontà del dio). Accettando, quest'ultima parte va nella libreria della Forgia, com'era.
+413. **Un miracolo richiesto non si corregge: si ritira e si rimanda.** Per gli incantesimi resta «Modifica l'incantesimo».
+414. **La base `potenza` della meccanica**: `pct% × (a + b × Fede)`, 100% se la percentuale manca. È ammessa solo se la meccanica è di un miracolo, e allora `a` e `b` sono obbligatori. Una specializzazione, che è una passiva a sé, non la usa.
+415. **Un miracolo non usa le basi «incantesimo» e «arma» né i moltiplicatori magico e fisico** (D27): il validatore li rifiuta. Restano le percentuali della vita o del danno e la scala per grado, stack e simili, che non sono moltiplicatori di chi invoca.
+416. **La potenza si calcola in un punto solo** (`rules.potenza_miracolo`): lo usano il motore, la scheda, la Forgia e il contesto delle richieste.
+417. **La Fede è di chi invoca, PG o PNG**, letta dal flag della statistica. Un portatore senza statistiche ha Fede 0.
+418. **Il favore come aumento o diminuzione è uno status** con il modificatore nuovo «potenza dei miracoli»: il suo valore è la percentuale, anche negativa, e più status si sommano. D27 dice che status, passive e titoli possono agire sulla potenza: lo status si può fare già oggi, il resto arriva con i modificatori (passo 8). Non ho creato uno status di partenza: lo crei tu in Mondo → Catalogo → Status.
+419. **Il tipo di danno di un miracolo si impone due volte**: quando la meccanica si salva e quando si legge. Così se un dio cambia dominio i suoi miracoli lo seguono senza toccarli. Vale per ogni effetto che fa danno, anche quelli aggiunti da una variante. Un dio senza dominio lascia il tipo scritto.
+420. **La conversione di un modello per un miracolo** (D27): il valore principale è il primo valore proprio del modello; un intervallo o dei dadi valgono la loro media; la base «incantesimo» vale 22,5; arma e percentuali restano com'erano; il costo del modello si toglie (D16). Un valore oltre dieci volte il principale resta fisso.
+421. **`a` e `b` nel wizard non hanno suggerimento** (D16). Scegliendo un modello si riempiono con i numeri che lo riproducono, e si possono cambiare.
+422. **Il costo di un miracolo può essere 0** (D16: «una risorsa qualsiasi o nessuna»). Il suggerimento per livello resta.
+423. **Un miracolo scritto sulla scheda prima del catalogo** (D59) non ha `a` e `b`: i suoi valori restano fissi e la Fede non li moltiplica più. Nei dati reali non ce ne sono.
+424. **Il seed di «Cura» è scritto ma non nasce**: manca il dio. Basta indicare la chiave del dio nell'elenco dei miracoli di partenza.
+425. **Le vecchie richieste «evoluzione» e «comunicazione»** non nascono più. Quelle rimaste si leggono e si chiudono come una richiesta qualsiasi. Nei dati reali non ce ne sono.
+426. **La schermata delle decisioni è una sola per tutti i tipi.** I quattro tipi sulle abilità hanno il loro modulo per le modifiche; gli altri (oggi la combinazione di status) si ritoccano scrivendo il contenuto.
+
 ---
 
 ## Domande aperte (da non decidere da soli)

@@ -120,7 +120,8 @@ test("richieste di incantesimo: si chiudono con l'approvazione e si correggono c
   const { isFormKind, canReviseIncanto, KIND_GROUPS } = await import("../src/lib/richieste.ts");
   const inc = tk({ kind: "incanto" });
   assert.equal(isFormKind("incanto"), true);
-  assert.equal(isFormKind("evoluzione"), true);
+  assert.equal(isFormKind("decisione"), true);
+  assert.equal(isFormKind("evoluzione"), false);  // il vecchio flusso non ha più un modulo: si chiude come le altre
   assert.equal(isFormKind("regola"), false);
   // titolo e testo li scrive il server dalla bozza: niente «Modifica titolo e testo»
   assert.equal(canEdit(inc), false);

@@ -57,6 +57,10 @@ MODIFICATORI_DI_PRIMA = {
     "tick_danno": "Subisce valore danni (× stack) a inizio turno",
     "tick_cura": "Recupera valore HP (× stack) a inizio turno",
 }
+# Dal passo 7d (D27): il Master può aumentare o diminuire la potenza dei miracoli di chi porta lo status.
+MODIFICATORI_DI_OGGI = {**MODIFICATORI_DI_PRIMA,
+                        "potenza_miracoli": "Potenza dei miracoli che invoca +valore% (negativo = in meno): il favore del dio, "
+                                            "se il Master vuole (D27)"}
 
 
 def revisione(quale="0008"):
@@ -162,7 +166,7 @@ def controlla_catalogo(db):
     assert flags[per["Slancio di rinascita"].voce_id] == ["bonus_morte", "persiste_alla_morte"]
     assert (per["Bagnato"].polarita, per["Bagnato"].voce.descrizione[:8]) == ("cattivo", "Fradicio")
     # ogni modificatore di prima è un flag del catalogo chiuso, con lo stesso testo
-    assert {f: catalogo.FLAGS[f] for f in status.MODIFICATORI} == MODIFICATORI_DI_PRIMA
+    assert {f: catalogo.FLAGS[f] for f in status.MODIFICATORI} == MODIFICATORI_DI_OGGI
     assert db.scalar(select(func.count()).select_from(StatusCombinazione)) == 0  # le regole le crea il Master (D12)
 
 
@@ -256,8 +260,8 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
     assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
                      "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "desc": "−10% a tutte le statistiche."},
                      "Slancio di rinascita": {"polarita": "buono", "stack_max": 1, "mod": {}, "desc": "+50% EXP."}}
-    assert m == {"status": come_prima(rev.STATUS), "modifiers": MODIFICATORI_DI_PRIMA}
-    assert list(m["status"]) == list(rev.STATUS) and list(m["modifiers"]) == list(MODIFICATORI_DI_PRIMA)
+    assert m == {"status": come_prima(rev.STATUS), "modifiers": MODIFICATORI_DI_OGGI}
+    assert list(m["status"]) == list(rev.STATUS) and list(m["modifiers"]) == list(MODIFICATORI_DI_OGGI)
     assert list(m["status"]["Veleno"]) == ["polarita", "stack_max", "mod", "tipo", "desc"]
     assert list(m["status"]["Gelo"]) == ["polarita", "stack_max", "soglia", "diventa", "mod", "desc"]
     assert list(m["status"]["Indebolito"]) == ["polarita", "mod", "negativo", "desc"]
@@ -690,7 +694,7 @@ def test_rules_hold_for_derived_statuses(client, master):
 
 
 def test_decision_type_is_registered_with_its_schema(client):
-    assert decisioni.attivi() == ["combinazione_status"]
+    assert "combinazione_status" in decisioni.attivi()
     with SessionLocal() as db, pytest.raises(decisioni.DecisioneNonValida, match="Contenuto non valido"):
         decisioni.proponi(db, "combinazione_status", {"pg_id": 1, "in_arrivo_id": 2,
                                                       "alternative": []}, autore_tipo="sistema", autore_id=1, titolo="x")

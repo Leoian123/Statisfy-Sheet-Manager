@@ -50,9 +50,10 @@ def _proponi(contenuto=None, autore_tipo="sistema", autore="master", char_id=Non
 
 
 def test_only_registered_types_are_active(client):
-    assert decisioni.attivi() == ["combinazione_status"]  # registrato con il suo esecutore al passo 6a
+    # `combinazione_status` dal passo 6a; i quattro sulle abilità dal passo 7d (app/richieste_abilita.py)
+    assert decisioni.attivi() == ["combinazione_status", "evoluzione", "miracolo", "specializzazione", "variante"]
     with SessionLocal() as db, pytest.raises(decisioni.DecisioneNonValida, match="non sono ancora attive"):
-        decisioni.proponi(db, "miracolo", {}, autore_tipo="giocatore", autore_id=_uid("giocatore1"), titolo="x")
+        decisioni.proponi(db, "class_up", {}, autore_tipo="giocatore", autore_id=_uid("giocatore1"), titolo="x")
     with pytest.raises(decisioni.DecisioneNonValida, match="sconosciuto"):
         decisioni.registra("inventato", Prova, _esegui)
 

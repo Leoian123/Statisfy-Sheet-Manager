@@ -5,6 +5,8 @@ Archiviazione (logrotate): una richiesta chiusa da più di `config.TICKET_ARCHIV
 (`archived_at`) a ogni lettura dell'elenco, all'avvio e con «Archivia ora» del Master. In archivio è solo leggibile.
 Una domanda sul regolamento risolta può diventare una «Questione delle regole» decisa (Area Master).
 Le richieste di incantesimo («incanto»: wizard della Forgia composto dal giocatore) stanno in routers/incanti.py.
+Le richieste di decisione (kind «decisione», D13) si chiudono solo con l'esito, da `POST /{id}/decisione`: quelle
+sulle abilità (evoluzione, variante, specializzazione, miracolo) si propongono da routers/richieste_abilita.py.
 
 Permessi: il giocatore vede e scrive solo le sue richieste; il Master le vede tutte e ne cambia lo stato."""
 from datetime import datetime, timedelta, timezone
@@ -22,7 +24,7 @@ from ..db import get_db
 from ..models import Character, Issue, Ticket, User
 import threading
 
-from .. import decisioni, evolution, statistiche
+from .. import decisioni
 from .journal import _clean_text, _like
 
 _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo worker, vedi docs/DEPLOY.md)
@@ -31,7 +33,9 @@ router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
 Kind = Literal["funzione", "contenuto", "regola"]  # quelle che il giocatore può aprire
 AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione", "decisione"]
-FORM_KINDS = ("evoluzione", "comunicazione", "incanto", "decisione")  # si chiudono con il loro modulo, non con «Risolvi»
+# Si chiudono con il loro modulo, non con «Risolvi». Le richieste «evoluzione» e «comunicazione» del vecchio flusso
+# (prima del passo 7d) non hanno più un modulo: quelle rimaste si chiudono come una richiesta qualsiasi (D59).
+FORM_KINDS = ("incanto", "decisione")
 Status = Literal["aperta", "in_esame", "risolta", "respinta", "ritirata"]
 ACTIVE = ("aperta", "in_esame")
 CLOSED = ("risolta", "respinta", "ritirata")
@@ -70,18 +74,6 @@ class TicketPatch(BaseModel):
     title: str | None = Field(None, min_length=3, max_length=120)
     body: str | None = Field(None, min_length=1, max_length=5000)
     promote_issue: bool = False  # solo Master, solo domande sul regolamento risolte
-
-
-class EvolveIn(BaseModel):
-    """Il Master definisce l'evoluzione di una skill arrivata al Grado X."""
-    model_config = ConfigDict(extra="forbid")
-    version: int | None = None
-    passiva_nome: str = Field("", max_length=120)
-    passiva_effetto: str = Field("", max_length=2000)
-    passiva_mech: dict | None = None
-    skill_mech: dict | None = None  # nuove caratteristiche della Forgia per la skill stessa (sostituisce la meccanica)
-    togli_meccanica: bool = False
-    risposta: str = Field("", max_length=5000)
 
 
 class DecisioneIn(BaseModel):
@@ -268,18 +260,6 @@ def add_message(ticket_id: int, data: MessageIn, user: User = Depends(current_us
         t.seen_by_author = False
     if t.recipient_id is not None and user.id != t.recipient_id:
         t.seen_by_recipient = False
-    if t.kind == "comunicazione" and user.id == t.recipient_id:
-        # La proposta del giocatore arriva anche nella richiesta di evoluzione del Master
-        other = evolution.pair_of(db, t)
-        if other is not None and not other.archived_at:
-            om = list(other.messages or [])
-            if len(om) < config.TICKET_MAX_MESSAGES:
-                om.append({"by": user.id, "by_name": user.display_name, "role": user.role, "text": text, "at": now})
-                other.messages = om
-                flag_modified(other, "messages")
-                other.updated_at = now
-                if other.status == "in_esame":
-                    other.status = "aperta"  # proposta nuova: torna tra le richieste da guardare
     db.commit()
     return _out(t, _names(db), _chars(db), user)
 
@@ -295,8 +275,6 @@ def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current
     now = _now()
     if not master and t.author_id != user.id:
         raise HTTPException(403, "Le comunicazioni del Master si commentano con un messaggio.")
-    if t.kind in ("evoluzione", "comunicazione") and data.status == "risolta":
-        raise HTTPException(422, "Un'evoluzione si chiude con «Definisci evoluzione».")
     if t.kind == "decisione" and data.status in ("risolta", "respinta"):
         raise HTTPException(422, "Una decisione si chiude con «Decidi»: accettata, accettata con modifiche o rifiutata.")
     if t.kind == "decisione" and data.status == "ritirata" and t.autore_tipo != "giocatore":
@@ -349,44 +327,6 @@ def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current
             i.decision, i.resolved = t.answer, True
     t.updated_at = _iso(now)
     db.commit()
-    return _out(t, _names(db), _chars(db), user)
-
-
-@router.post("/{ticket_id}/evoluzione", dependencies=[Depends(require_master)])
-def define_evolution(ticket_id: int, data: EvolveIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master definisce l'evoluzione: passiva nuova tra le skill, meccanica facoltativa della skill, ciclo completato.
-    Chiude la richiesta e la comunicazione al giocatore con la stessa risposta."""
-    t = _get(db, user, ticket_id)
-    _editable(t)
-    if t.kind == "comunicazione":
-        t = evolution.pair_of(db, t) or t
-    if t.kind != "evoluzione":
-        raise HTTPException(422, "Questa richiesta non è un'evoluzione.")
-    if data.version is not None and data.version != t.version:
-        raise HTTPException(409, "La richiesta è cambiata in un'altra sessione: ricarica e riprova.")
-    if t.status not in ACTIVE:
-        raise HTTPException(409, "L'evoluzione è già chiusa.")
-    try:
-        c, text = evolution.complete(db, t, data)
-    except ValueError as ex:
-        raise HTTPException(422, str(ex)) from None
-    from .. import rules as R
-    errs = R.sheet_errors({"skills": c.skills, "active_skills": c.active_skills, "stats": statistiche.righe(c),
-                           "_changed": {"skills", "active_skills"}})
-    if errs:
-        raise HTTPException(422, " ".join(errs[:3]))
-    now = _iso(_now())
-    for x in (t, evolution.pair_of(db, t)):
-        if x is None or x.archived_at:
-            continue
-        x.answer = text
-        x.status = "risolta"
-        x.closed_at = now
-        x.updated_at = now
-        if x.recipient_id:
-            x.seen_by_recipient = False
-    db.commit()
-    db.refresh(t)
     return _out(t, _names(db), _chars(db), user)
 
 

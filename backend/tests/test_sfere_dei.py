@@ -65,10 +65,10 @@ def senza_id(defs: list[dict]) -> list[dict]:
 SPELL = {"name": "Prova", "effect": "Un effetto di prova", "origin": "grimorio", "combo": False, "level": 2, "meta": [],
          "env": {"zone": "", "ley": 0, "anti": False}, "risk": {}, "assign": False,
          "mech": {"v": 1, "effetti": [{"azione": {"op": "danno"}, "formula": {"base": "incantesimo", "tipo": "Vis"}}]}}
-MIRACLE = {"name": "Prodigio", "nature": "castigo", "effect": "Un effetto di prova", "level": 1, "fede": None,
-           "favor": None, "cost": None, "cd": None, "vows": [], "customVows": "Un voto", "against": "cessa", "assign": False,
+MIRACLE = {"name": "Prodigio", "nature": "castigo", "effect": "Un effetto di prova", "level": 1, "potenzaA": 50,
+           "potenzaB": 0.1, "cost": None, "cd": None, "vows": [], "customVows": "Un voto", "against": "cessa", "assign": False,
            "mech": {"v": 1, "effetti": [{"bersaglio": {"lato": "alleato", "forma": "singolo"}, "azione": {"op": "cura"},
-                                         "formula": {"base": "incantesimo", "tipo": "magico"}}]}}
+                                         "formula": {"base": "potenza", "pct": 100}}]}}
 
 
 def sfere_di(*codici, **extra):
@@ -374,23 +374,24 @@ def test_a_new_god_works_in_the_wizard_and_is_found_by_key_and_by_name(client, m
     bozza = {**MIRACLE, "god": "aurora", "vows": ["Salutare il sole", "Un voto che non è suo"], "customVows": ""}
     pv = preview(client, master, "miracles", bozza)
     c = pv["computed"]
-    # castigo è nel suo dominio: favore richiesto senza il grado in più; i voti validi sono solo i suoi
-    assert pv["first_bad"] == -1 and c["affine"] is True and c["sugg_favor_name"] == "Notato" and c["vows"] == ["Salutare il sole"]
-    assert preview(client, master, "miracles", {**bozza, "nature": "guarigione"})["computed"]["sugg_favor_name"] == "Favorito"
+    # castigo è fra le nature del dio; i voti validi sono solo i suoi. Nessun favore richiesto (D16)
+    assert pv["first_bad"] == -1 and c["affine"] is True and "sugg_favor_name" not in c and c["vows"] == ["Salutare il sole"]
+    assert preview(client, master, "miracles", {**bozza, "nature": "guarigione"})["computed"]["affine"] is False
     # salvato nella libreria, il miracolo tiene il nome del dio: l'assegnazione lo ritrova per nome
     r = save(client, master, "miracles", bozza)
     assert r.status_code == 201 and r.json()["entry"]["data"]["god"] == "Aurora" and r.json()["entry"]["data"]["domain"] == "Luce"
     eid = r.json()["entry"]["id"]
     pv = client.get(f"/api/forge/entries/{eid}/assign-preview", params={"char_id": kid}, headers=master).json()
-    assert pv["error"] == "" and any("favore di Aurora" in i for i in pv["issues"]) and any("chierico" in i for i in pv["issues"])
-    # il favore resta nella reputazione della scheda, per nome del dio (fuori da questa migrazione)
+    # nessun requisito per assegnarlo (D16): né il favore del dio né la classe
+    assert pv["error"] == "" and pv["issues"] == []
+    # il favore resta nella reputazione della scheda (fuori da questa migrazione) e non entra in nessun calcolo
     rep = client.get(f"/api/characters/{kid}", headers=master).json()["reputation"] + [
-        {"scope": "Cosmica", "target": "Aurora", "value": 1, "range": 0, "label": "Notato"}]
+        {"scope": "Cosmica", "target": "Aurora", "value": -3, "range": 0, "label": "Maledizione divina"}]
     assert client.patch(f"/api/characters/{kid}", json={"reputation": rep}, headers=master).status_code == 200
     pv = client.get(f"/api/forge/entries/{eid}/assign-preview", params={"char_id": kid}, headers=master).json()
-    assert not any("favore" in i for i in pv["issues"])
+    assert pv["error"] == "" and pv["issues"] == []
     c = preview(client, master, "miracles", {**bozza, "charId": kid, "assign": True})["computed"]
-    assert c["char_favor"] == {"v": 1, "recorded": True} and c["power"]["fm"]["state"] == "pieno"
+    assert "char_favor" not in c and c["power"]["valore"] == 50 and c["issues"] == []
 
 
 def test_player_wizard_uses_the_catalog_too(client, p1, master):
