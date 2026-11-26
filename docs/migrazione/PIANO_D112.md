@@ -449,7 +449,7 @@ Regole per tutti: nessun push; il database vero non si tocca; ogni riferimento �
 ## 10. Punti da decidere, non toccati da questo piano
 
 - **Bonus Fortuna.** Oggi il motore di combattimento non lo legge: in scontro non entra in nessun tiro. Questo piano **non lo cambia**. Resta com'è sulla scheda, con «Re dei Giochi» e «All In». Un modificatore al Bonus Fortuna con una condizione d'uso non avrebbe quindi nessun effetto: l'editor avvisa. Da decidere: dove deve contare in scontro.
-- **Comportamenti concessi da una fonte che non è uno status** (§4.3 punto 8): il motore li leggerà in un secondo momento.
+- ~~**Comportamenti concessi da una fonte che non è uno status** (§4.3 punto 8): il motore li leggerà in un secondo momento.~~ **Si fa stanotte** come pacchetto **E**, dopo B e C: sarebbe un'eccezione (D112). Il motore legge i comportamenti da ogni abilità passiva posseduta, qualunque sia la fonte.
 - **Posture** («vale il nodo usato per ultimo»): non si fa e non si predispone, come già detto in D106.
 
 ---
@@ -460,6 +460,6 @@ Finché non rispondi vale il comportamento indicato.
 
 1. **Un'abilità concessa da uno status conta come effetto attivo o passivo (D17)?** Conta per sapere chi vince fra due «imposta». *Intanto:* attivo, attivato quando lo status è stato applicato. È ciò che tiene vero il test di D17 («All In» scarta «Re dei Giochi»).
 2. **Uno status potenziato resta tale se chi l'ha lanciato perde l'abilità?** Esempio: Veleno +20% già addosso al nemico, poi il lanciatore perde la passiva. *Intanto:* resta +20%. Il numero si fissa quando lo status nasce.
-3. **Due specializzazioni possono concedere la stessa abilità passiva?** Un personaggio ha una sola istanza di una passiva: la seconda non darebbe nulla. *Intanto:* la seconda chiusura è rifiutata con la spiegazione, e il Master sceglie o crea un'altra abilità.
+3. ~~**Due specializzazioni possono concedere la stessa abilità passiva?**~~ **Tolta all'unione** (per D112 non è una domanda: una specializzazione è una fonte come le altre). Due specializzazioni che concedono la stessa abilità seguono la stessa regola di due fonti qualsiasi che concedono la stessa abilità; nessun rifiuto apposito.
 4. **Le varianti restano come sono?** D112 parla di specializzazioni, non di varianti (ciò che un personaggio aggiunge alla sua versione di un incantesimo prima di chiudere il ciclo). *Intanto:* non cambiano.
 5. **I nomi proposti** per le tre passive degli status (§4.4) e per le passive dei comportamenti (§4.2). *Intanto:* si usano quelli scritti qui; si cambiano dall'editor in qualsiasi momento.

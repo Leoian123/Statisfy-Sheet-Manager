@@ -14,10 +14,9 @@ Dal passo 6b lo stesso vale per gli **status** e per le **creature** (SCHEMA.md 
 Le evocazioni restano nello stato fino al passo 7.
 
 Dal passo 7c **un personaggio usa solo le abilità del catalogo che conosce** (`pg_abilita`, D59): le prepara
-app/uso.py (`per_motore`), con la meccanica effettiva e le specializzazioni come passive. Le abilità scritte sulle
-schede (`skills`, `active_skills`) non entrano più in uno scontro: non vengono offerte e, se una richiesta le
-indica, il motore non le trova. Nemmeno titoli (passo 9) e talenti (passo 10) scritti sulla scheda portano più
-qualcosa: quelli del catalogo agiscono con i loro modificatori e con le abilità che concedono. L'azione indica l'abilità con la sua chiave (`abilita`, quella che lo stato dà in
+app/uso.py (`per_motore`), con la meccanica effettiva e le specializzazioni come passive. Abilità, titoli e talenti
+scritti sulle schede prima del catalogo non esistono più (D107): titoli e talenti del catalogo agiscono con le
+abilità che concedono. L'azione indica l'abilità con la sua chiave (`abilita`, quella che lo stato dà in
 `combattenti[..].abilita[..].id`) e il paradigma con gli id dei nodi (`nodi`, D10); ogni uso si registra in
 `uso_abilita` nella stessa transazione che salva lo scontro, e «Annulla» lo toglie.
 """
@@ -143,9 +142,7 @@ def now() -> str:
 def abilities_of(c: Character) -> list[dict]:
     """Abilità di un PG per lo scontro (passo 7c, D59): **solo quelle del catalogo che conosce** (`uso.per_motore`: la
     meccanica effettiva, le specializzazioni come passive; anche quelle concesse da un titolo o da un talento).
-    Nulla di ciò che è scritto sulla scheda entra in uno scontro: né le abilità (`skills`, `active_skills`), né i
-    titoli (passo 9), né i talenti (passo 10: prima un talento con una meccanica passiva la portava da qui). Un
-    titolo o un talento del catalogo agisce con i suoi modificatori e con le abilità che concede."""
+    Sulla scheda non c'è altro (D107). Un titolo o un talento del catalogo agisce con le abilità che concede."""
     return USO.per_motore(object_session(c), c)
 
 

@@ -124,7 +124,7 @@ def test_skill_wizard_saves_and_assigns(client, master):
     scheda = char(client, master, kid)
     sua = next(a for a in scheda["abilita"] if a["nome"] == "Lancia del Gelo")
     assert (sua["abilita_id"], sua["tipo"], sua["grado"], sua["pct"]) == (body["entry"]["abilita_id"], "skill", 1, 0)
-    assert "Lancia del Gelo" not in [x["name"] for x in scheda["active_skills"] + scheda["skills"]]
+    assert "active_skills" not in scheda and "skills" not in scheda  # D107: quelle liste non esistono più
     assert body["messages"][-1] == "Kelvin: nuova skill attiva «Lancia del Gelo», Grado I · 0%."
     # stesso nome: rifiutata; un valore di Grado mancante: rifiutata
     assert save(client, master, "skills", SKILL).status_code == 422
@@ -268,7 +268,6 @@ def test_spell_and_miracle_assignment(client, master):
     two = {**spell, "name": "Fiamma di Forza", "spheres": [*spell["spheres"], {"s": "Ignis", "role": "sostanza", "trav": False}]}
     pv2 = preview(client, master, "spells", two)
     assert pv2["steps"][-1] == "" and "Kelvin non ha ancora studiato Ignis" in pv2["computed"]["avvisi"]
-    prima = [x["name"] for x in char(client, master, kid)["active_skills"]]
     r = save(client, master, "spells", spell)
     assert r.status_code == 201 and r.json()["messages"][-1] == "Aggiunto al grimorio di Kelvin: Grado I · 1%."
     # Kelvin conosce la definizione del catalogo (passo 7b): costo e meccanica sono i suoi, letti e non copiati
@@ -278,7 +277,6 @@ def test_spell_and_miracle_assignment(client, master):
     assert {k: sk["mech_nomi"]["costi"][0][k] for k in ("risorsa", "valore", "per")} == {"risorsa": "MP", "valore": 20, "per": "lancio"}
     assert sk["mech"]["costi"][0]["risorsa"].startswith("voce:")  # salvata per riferimento (passo 7c)
     assert (sk["livello_lancio"], sk["efficacia"]) == (1, 1)  # dal wizard: servono al lancio
-    assert [x["name"] for x in scheda["active_skills"]] == prima
     lib = next(e for e in client.get("/api/forge/library", headers=master).json() if e["name"] == "Dardo di Forza")
     assert "Danno" in lib["summary"] and "category" not in lib["data"]
 

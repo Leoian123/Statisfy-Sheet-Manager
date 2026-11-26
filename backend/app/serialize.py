@@ -6,7 +6,7 @@ from . import calcolo, classi, modificatori, pg_abilita, razze, ricariche, risor
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
-LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"]
+LIST_FIELDS = ["inventory", "pets", "curses", "quests", "reputation"]
 
 
 def raw_input(c: Character) -> dict:
@@ -110,9 +110,9 @@ def character_out(c: Character, master: bool = False) -> dict:
     out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
         # passo 11: `classe` = il nome della classe attuale, letto dal catalogo (`classi` = tutte quelle acquisite,
-        # per id); `razza` = la razza del catalogo. `classe_vecchia` e `profile.razza` sono i testi scritti prima
-        # del catalogo: dato di prima, solo da leggere (D59)
-        "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "", "classe_vecchia": c.classe or "",
+        # per id); `razza` = la razza del catalogo. I testi scritti prima del catalogo non ci sono più (D107):
+        # finché il Master non assegna classe e razza, la scheda resta senza
+        "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "",
         "classi": le_classi, "razza": razze.di(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
@@ -121,17 +121,14 @@ def character_out(c: Character, master: bool = False) -> dict:
         "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
         "status": status_istanze.di(object_session(c), c, nascosti=master),
-        # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo. Quelle
-        # scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59)
+        # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo
         "abilita": pg_abilita.di(object_session(c), c, nascosti=master),
         # gli insight applicati (D88): ciò che il programma ha dato da solo quando ha ricevuto di nuovo un'abilità
         # che aveva già; il giocatore può preferire riapprenderla da zero
         "insight": insight_personaggi.di(object_session(c), c, master=master),
-        # i titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo.
-        # Quelli scritti sulla scheda prima del catalogo restano in `titles`, dato di prima solo da leggere (D59)
+        # i titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo
         "titoli": titoli.di(object_session(c), c),
-        # i talenti del catalogo che possiede (passo 10), con la rarità a cui li possiede. Quelli scritti sulla scheda
-        # prima del catalogo restano in `talents`, dato di prima solo da leggere (D18, D59)
+        # i talenti del catalogo che possiede (passo 10), con la rarità a cui li possiede
         "talenti": talenti.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
@@ -149,7 +146,7 @@ def summary_out(c: Character) -> dict:
     ri = rules_input(c)
     return {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
-        "name": c.name, "classe": classi.nome_attuale(object_session(c), c), "classe_vecchia": c.classe or "",
+        "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "power_rank": rules.power_rank(c.level),
@@ -158,13 +155,12 @@ def summary_out(c: Character) -> dict:
 
 
 def npc_out(n: Npc) -> dict:
-    """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo. `race_vecchia` = il
-    testo scritto prima del catalogo: dato di prima, solo da leggere (passo 11, D59)."""
+    """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
+    scritto prima del catalogo non c'è più)."""
     nome = razze.nome_di(object_session(n), n) if n.razza_id is not None else ""
     return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
                                         "knows", "debts", "last", "secret")} | {
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
-        "race_vecchia": n.race or "",
         "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n)}
 
 

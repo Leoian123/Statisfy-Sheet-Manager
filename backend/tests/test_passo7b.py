@@ -493,24 +493,15 @@ def test_forge_assigns_old_library_entries_through_the_catalog(client, master):
     assert client.get(f"/api/forge/entries/{vid}/assign-preview?char_id=1", headers=master).json()["error"] == "Kelvin conosce già «Vecchio Dardo»."
 
 
-def test_today_sheet_abilities_stay_where_they_are(client, master, p1):
-    """D59: le abilità scritte sulle schede non si convertono; restano nelle loro colonne, accanto a quelle nuove."""
+def test_a_new_ability_changes_only_the_abilities_of_the_sheet(client, master, p1):
+    """Dare un'abilità del catalogo e specializzarla tocca solo `abilita` (D107: le liste scritte non esistono più)."""
     prima = scheda(client, master)
-    assert prima["skills"] and prima["active_skills"] and prima["abilita"] == []
-    spada = nuova(client, master, "skill", prima["skills"][0]["name"])   # stesso nome di una skill vecchia: non conta
+    assert "skills" not in prima and "active_skills" not in prima and prima["abilita"] == []
+    spada = nuova(client, master, "skill", "Cooking")
     iid = dai(client, master, spada, grado=10)["id"]
     particolare(client, master, iid, "specializzazioni", BONUS)
     dopo = scheda(client, master)
-    assert (dopo["skills"], dopo["active_skills"]) == (prima["skills"], prima["active_skills"])
     assert senza_id_risorse({**dopo, "abilita": []}) == senza_id_risorse(prima)
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(PgAbilita)) == 1
-    # eliminato il PG, le sue istanze e le loro particolarità se ne vanno con lui
-    assert client.delete("/api/characters/1", headers=master).status_code in (200, 204)
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(PgAbilita)) == 0
-        assert db.scalar(select(func.count()).select_from(Particolarita)) == 0
-        assert db.get(Abilita, spada) is not None
 
 
 # ---------------------------------------------------------------- la revisione 0014

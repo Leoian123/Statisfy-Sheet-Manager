@@ -5,10 +5,11 @@ import type { AttachableItem, AttachKind, JournalAttachment, JournalEntry } from
 /** Limiti del server (stessi di JOURNAL_LIMITS in api/journal.ts, ripetuti per non importare il client HTTP nei test). */
 export const LIMITS = { title: 120, body: 20000, tags: 8, tag: 24, attachments: 12 };
 export const KINDS: AttachKind[] = ["roll", "item", "title", "skill", "talent", "quest", "png"];
-/** Tipi che richiedono il personaggio della pagina (sul server si cercano nella sua scheda). */
+/** Tipi che richiedono il personaggio della pagina (sul server si cercano nella sua scheda). Titoli, abilità
+    (`skill`) e talenti sono quelli del catalogo che il PG possiede: `ref` è il loro id (D107). */
 export const NEEDS_CHAR: ReadonlySet<AttachKind> = new Set<AttachKind>(["item", "title", "skill", "talent", "png"]);   // png: le persone della mappa di quel PG
 export const KIND_ICON: Record<AttachKind, string> = { roll: "d%", item: "◈", title: "✦", skill: "⚔", talent: "❖", quest: "!", png: "☍" };
-export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Skill", talent: "Talento", quest: "Quest", png: "Persona" };
+export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Abilità", talent: "Talento", quest: "Quest", png: "Persona" };
 
 /** Allegato scelto nel compositore: {kind, ref} per il server più etichetta e dettagli solo per mostrarlo. */
 export interface Picked { kind: AttachKind; ref: string; label: string; detail: string; rarity: string | null }

@@ -6,13 +6,12 @@ import { resourceMaxes, resourcesFor } from "../lib/resources";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { EditToggle } from "../components/edit/fields";
-import { HeaderEditor, ListSectionEditor, PROFILE_FIELDS, ProfileEditor, ResourcesEditor, StatsEditor, type ListKey, type ListSubset } from "../components/edit/sections";
+import { HeaderEditor, ListSectionEditor, PROFILE_FIELDS, ProfileEditor, ResourcesEditor, StatsEditor, type ListKey } from "../components/edit/sections";
 import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
 import { Bar } from "../components/Bar";
 import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
 import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
-import { activeKind, ActiveListTab, SkillsTab, type ActiveSection } from "../components/SheetLists";
 import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
@@ -24,7 +23,7 @@ import { Win } from "../components/Win";
 import { n } from "../lib/format";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 
-type TabKey = "profilo" | "classi" | "titoli" | "abilita" | "skill" | "attive" | "incantesimi" | "miracoli" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
+type TabKey = "profilo" | "classi" | "titoli" | "abilita" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -87,9 +86,9 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
         <div className="sc-head-main">
           <h1 className="sc-name">{c.name}</h1>
           <div className="row">
-            {/* la classe attuale e la razza, dal catalogo; il testo di prima si legge in grigio finché non le assegni */}
+            {/* la classe attuale e la razza, dal catalogo: finché il Master non le assegna la scheda resta senza */}
             {c.classe ? <span className="sc-sub">{c.classe}</span>
-              : <span className="sc-sub muted" title="Scritta sulla scheda prima del catalogo: dato di prima. La classe si assegna in «Classi e razza»">{c.classe_vecchia || "Senza classe"}</span>}
+              : <span className="sc-sub muted" title="La classe si assegna dal catalogo, in «Classi e razza»">Senza classe</span>}
             {c.razza && <span className="sc-sub">· {c.razza.nome}</span>}
             <span className="chip gold num">Lv {c.level}</span>
             <span className="chip violet" title="Rango di potere per livello">{c.power_rank}</span>
@@ -206,26 +205,8 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
 const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "talenti" | "classi">, ListKey> = {
-  skill: "skills", attive: "active_skills", incantesimi: "active_skills", miracoli: "active_skills",
   inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
 };
-/* Skill attive, incantesimi e miracoli sono tutti in active_skills (campo `kind`): ogni tab ne modifica solo la sua parte. */
-const ACTIVE_TABS: Partial<Record<TabKey, ActiveSection>> = { attive: "Skill", incantesimi: "Incantesimo", miracoli: "Miracolo" };
-/* Le abilità scritte sulla scheda prima del catalogo (D59): non si convertono e non si modificano più da qui. Restano
-   leggibili, segnate come vecchie, finché le colonne non si tolgono; le abilità vere sono nella tab «Abilità». */
-const VECCHIE: Partial<Record<TabKey, string>> = {
-  skill: "skill", attive: "skill attive", incantesimi: "incantesimi", miracoli: "miracoli",
-};
-function tabSubset(tab: TabKey): ListSubset | undefined {
-  const kind = ACTIVE_TABS[tab];
-  if (!kind) return undefined;
-  return {
-    match: (it) => activeKind(it as never) === kind,
-    blank: kind === "Skill" ? {} : { kind, cost: "0 MP", ...(kind === "Miracolo" ? { god: "" } : { spheres: [] }) },
-    noun: kind === "Skill" ? "Skill attiva" : kind,
-  };
-}
-
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   const [tab, setTab] = useState<TabKey>(() => (hasProfile(c) ? "profilo" : "titoli"));
   const master = useIsMaster();
@@ -235,10 +216,6 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "classi", label: "Classi e razza", count: c.classi.length },
     { key: "titoli", label: "Titoli", count: c.titoli.length },
     { key: "abilita", label: "Abilità", count: c.abilita.length },
-    { key: "skill", label: "Skill (vecchie)", count: c.skills.length },
-    { key: "attive", label: "Skill attive (vecchie)", count: c.active_skills.filter((s) => activeKind(s) === "Skill").length },
-    { key: "incantesimi", label: "Incantesimi (vecchi)", count: c.active_skills.filter((s) => activeKind(s) === "Incantesimo").length },
-    { key: "miracoli", label: "Miracoli (vecchi)", count: c.active_skills.filter((s) => activeKind(s) === "Miracolo").length },
     { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.inventory.length },
     { key: "pet", label: "Pet", count: c.pets.length },
@@ -247,14 +224,14 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
-  // la tab «Abilità» ha i suoi comandi; le abilità vecchie si leggono soltanto
-  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "talenti" && tab !== "classi" && !VECCHIE[tab];
+  // le tab del catalogo («Abilità», «Titoli», «Talenti», «Classi e razza») hanno i loro comandi
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "talenti" && tab !== "classi";
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
         {tab === "profilo"
           ? <ProfileEditor key={c.id} c={c} onChange={onChange} onClose={() => setEdit(false)} />
-          : <ListSectionEditor key={`${c.id}-${tab}`} c={c} field={TAB_FIELD[tab]} subset={tabSubset(tab)} what={label} onChange={onChange} onClose={() => setEdit(false)} />}
+          : <ListSectionEditor key={`${c.id}-${tab}`} c={c} field={TAB_FIELD[tab]} what={label} onChange={onChange} onClose={() => setEdit(false)} />}
       </Win>
     );
   }
@@ -263,14 +240,9 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
         {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master} insight={c.insight}
           onChange={(abilita) => onChange({ ...c, abilita })} onNumeri={onReload} />}
-        {VECCHIE[tab] && <p className="small pa-vecchie" role="note">
-          <b>Abilità vecchie.</b> Queste {VECCHIE[tab]} sono scritte sulla scheda da prima del catalogo: si leggono soltanto, non
-          si usano più (né in scontro né da «Usa abilità») e non verranno convertite. Le abilità del personaggio sono nella tab «Abilità»{master ? ": dagliele dal catalogo." : "."}</p>}
         {tab === "profilo" && <TabProfilo c={c} />}
         {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
-        {tab === "skill" && <SkillsTab c={c} />}
-        {ACTIVE_TABS[tab] && <ActiveListTab key={tab} c={c} kind={ACTIVE_TABS[tab]!} />}
         {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} />}
         {tab === "pet" && <TabPet c={c} />}
@@ -298,10 +270,9 @@ function TabProfilo({ c }: { c: Character }) {
         <dl className="sc-prof">
           {razza && <div><dt className="xs muted">Razza</dt><dd className="small">{razza.nome}</dd></div>}
           {rows.map((f) => (
-            <div key={f.key} className={f.area ? "wide" : undefined}
-                 title={f.key === "razza" ? "Scritta prima del catalogo delle razze: dato di prima, non conta. La razza si sceglie in «Classi e razza»" : undefined}>
-              <dt className="xs muted">{f.key === "razza" ? "Razza (scritta prima)" : f.label}</dt>
-              <dd className={`small${f.key === "razza" ? " muted" : ""}`}>{c.profile[f.key]}</dd>
+            <div key={f.key} className={f.area ? "wide" : undefined}>
+              <dt className="xs muted">{f.label}</dt>
+              <dd className="small">{c.profile[f.key]}</dd>
             </div>
           ))}
         </dl>

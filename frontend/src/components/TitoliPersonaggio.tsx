@@ -9,7 +9,6 @@ import { rarityKey } from "../lib/format";
 import { useBusy } from "../lib/useCharacter";
 import { bonusDi, bonusTesti, motivoNonDare } from "../lib/titoli";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
-import { TitlesTab } from "./SheetLists";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -97,14 +96,6 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
       </Win>
       {tip && tipT && (
         <TipLayer id={tipId} anchor={tip.el} border={tipT.rarita_nome ? `var(--r-${rarityKey(tipT.rarita_nome)})` : undefined}><TitoloTip t={tipT} /></TipLayer>
-      )}
-      {c.titles.length > 0 && (
-        <details className="tt-vecchi">
-          <summary className="small muted" title="Non si convertono e non contano nei numeri (D59): restano leggibili finché le colonne non si tolgono">
-            Titoli scritti prima del catalogo (dato di prima, non contano nei numeri) · {c.titles.length}
-          </summary>
-          <TitlesTab c={c} />
-        </details>
       )}
     </div>
   );

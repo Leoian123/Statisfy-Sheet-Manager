@@ -1,14 +1,11 @@
 // Moduli di modifica della scheda per il Master. Ogni modulo salva solo il proprio campo con PATCH /characters/{id}.
 import { useState, type ReactNode } from "react";
 import { api } from "../../api/client";
-import type { Mech } from "../../api/mech";
 import type { Character, Profile, Pvp, ResourceKey, Resources, RulesConfig, StatRow } from "../../api/types";
 import { useAppData } from "../../auth/AppData";
 import { n, ROMAN } from "../../lib/format";
 import { resourcesFor } from "../../lib/resources";
 import { useBusy } from "../../lib/useCharacter";
-import { MechField } from "../mech/MechField";
-import type { MechKindHint } from "../mech/MechEditor";
 import { useToast } from "../Toast";
 import { EditActions, NumField, SelectField, TextField } from "./fields";
 import { ListEditor, type FieldDef, type Item, type ListDef } from "./ListEditor";
@@ -75,7 +72,6 @@ export function HeaderEditor(p: Props) {
 
 /* ---------- Profilo: identità, alleanze, aspetto (solo testo) ---------- */
 export const PROFILE_FIELDS: { key: keyof Profile; label: string; area?: boolean; group: "id" | "look" }[] = [
-  { key: "razza", label: "Razza / Specie", group: "id" },
   { key: "eta", label: "Età", group: "id" },
   { key: "sesso", label: "Sesso", group: "id" },
   { key: "patria", label: "Patria / Regno d'origine", group: "id" },
@@ -92,8 +88,8 @@ export function ProfileEditor(p: Props) {
     <SectionForm<Profile> {...p} what="Profilo" init={(c) => ({ ...c.profile })} toPatch={(d) => ({ profile: d })}>
       {(d, set) => (
         <div className="ed-grid">
-          {/* la razza scritta prima del catalogo non si modifica più (passo 11): la razza si sceglie in «Classi e razza» */}
-          {PROFILE_FIELDS.filter((f) => f.key !== "razza").map((f) => (
+          {/* la razza non sta nel profilo: si sceglie dal catalogo, in «Classi e razza» */}
+          {PROFILE_FIELDS.map((f) => (
             <TextField key={f.key} label={f.label} area={f.area} value={d[f.key]} onChange={(v) => set({ ...d, [f.key]: v })} />
           ))}
         </div>
@@ -196,7 +192,8 @@ export function StatsEditor(p: Props) {
 const EQUIP_TYPE_OPTIONS = ["", "elmo", "amuleto", "spallacci", "mantello", "corazza", "bracciali", "guanti", "cintura", "gambali",
   "stivali", "anello", "ninnolo", "unaMano", "manoPrincipale", "dueMani", "scudo", "tenuto"];
 
-export type ListKey = "titles" | "skills" | "active_skills" | "talents" | "inventory" | "pets" | "curses" | "quests" | "reputation";
+/* Titoli, talenti e abilità non sono liste della scheda: sono del catalogo e hanno le loro tab (D107) */
+export type ListKey = "inventory" | "pets" | "curses" | "quests" | "reputation";
 
 const pctText = (p: unknown) => (p === "MAX" ? "MAX" : `${Number(p) || 0}%`);
 const gradeText = (l: unknown) => `Grado ${ROMAN[Number(l)] ?? l}`;
@@ -212,38 +209,6 @@ function listDefs(c: Character): Record<ListKey, ListDef> {
   const codes = c.stats.map((s: StatRow) => s.code);
   const dkeys = c.derived.map((d) => d.key);
   return {
-    titles: {
-      noun: "Titolo", blank: () => ({ name: "", rarity: "Comune", bonus: {} }),
-      summary: (t) => <>{t.rarity}{Object.keys(t.bonus || {}).length ? ` · ${Object.entries(t.bonus).map(([k, v]) => `${k} ${Number(v) >= 0 ? "+" : ""}${v}`).join(", ")}` : ""}</>,
-      fields: [
-        { key: "name", label: "Nome", kind: "text" },
-        { key: "rarity", label: "Rarità", kind: "rarity" },
-        { key: "bonus", label: "Bonus alle statistiche", kind: "map", mapKeys: codes, hint: "Riportali anche nella colonna Titoli delle statistiche" },
-      ],
-    },
-    skills: {
-      noun: "Skill", blank: () => ({ name: "", lvl: 1, pct: 0, type: "", passive: null }),
-      summary: (s) => <>{s.type || "—"} · {gradeText(s.lvl)} · {pctText(s.pct)}</>,
-      fields: [...skillFields, { key: "type", label: "Tipo", kind: "text", hint: "Craft, Combat, Utility…" }, { key: "passive", label: "Passiva", kind: "area" }],
-    },
-    active_skills: {
-      noun: "Skill attiva", blank: () => ({ name: "", effect: "", lvl: 1, pct: 0, cost: "", cd: 0 }),
-      summary: (s) => <>{gradeText(s.lvl)} · {pctText(s.pct)} · {s.cost || "—"} · CD {s.cd}</>,
-      fields: [...skillFields, { key: "cost", label: "Costo", kind: "text", hint: "es. 20 MP" },
-        { key: "cd", label: "Cooldown (turni)", kind: "int", min: 0 },
-        { key: "kind", label: "Tipo", kind: "select", options: ["", "Skill", "Incantesimo", "Miracolo"],
-          hint: "Decide il tab: Skill attive, Incantesimi o Miracoli (vuoto = skill attiva)" },
-        { key: "god", label: "Divinità", kind: "text", when: (s) => s.kind === "Miracolo" || !!s.god },
-        { key: "spheres", label: "Sfere", kind: "static", when: (s) => Array.isArray(s.spheres) && s.spheres.length > 0,
-          render: (s) => (s.spheres as string[]).join(", "), hint: "Dalla Forgia (wizard Incantesimo)" },
-        { key: "effect", label: "Effetto", kind: "area" }],
-    },
-    talents: {
-      noun: "Talento", blank: () => ({ name: "", rarity: "Comune", origin: `Lvl ${String(c.level).padStart(2, "0")}`, effect: "" }),
-      summary: (t) => <>{t.rarity} · {t.origin || "—"}</>,
-      fields: [{ key: "name", label: "Nome", kind: "text" }, { key: "rarity", label: "Rarità", kind: "rarity" },
-        { key: "origin", label: "Origine", kind: "text" }, { key: "effect", label: "Effetto", kind: "area" }],
-    },
     inventory: {
       noun: "Oggetto", blank: () => ({ name: "", rarity: "Comune", type: "", equip_type: "", qty: 1, weight: 0, stats: {}, bonus: {}, req: {}, stats_text: "" }),
       summary: (i) => <>{i.rarity} · {i.type || "—"} · ×{n(Number(i.qty) || 0)}</>,
@@ -299,47 +264,6 @@ function listDefs(c: Character): Record<ListKey, ListDef> {
   };
 }
 
-/* ---------- Meccanica strutturata (skill attive, incantesimi, miracoli, skill, talenti) ---------- */
-const MECH_LISTS: Partial<Record<ListKey, (it: Item) => MechKindHint>> = {
-  active_skills: (it) => (it.kind === "Incantesimo" ? "incantesimo" : it.kind === "Miracolo" ? "miracolo" : "skill"),
-  skills: () => "passiva",
-  talents: () => "passiva",
-};
-
-/** Aggiunge il campo «Meccanica» (pop-up con l'editor) alle liste che la prevedono. */
-function withMech(def: ListDef, field: ListKey, items: Item[], set: (d: Item[]) => void): ListDef {
-  const hint = MECH_LISTS[field];
-  if (!hint) return def;
-  const mechField: FieldDef = {
-    key: "mech", label: "Meccanica", kind: "static",
-    render: (it) => (
-      <MechField value={it.mech as Mech | null | undefined} kindHint={hint(it)} name={String(it.name ?? "")}
-        onChange={(m) => set(items.map((x) => {
-          if (x !== it) return x;
-          const { mech: _old, ...rest } = x;
-          void _old;
-          return m ? { ...rest, mech: m } : rest;
-        }))} />
-    ),
-  };
-  const add = (fs: FieldDef[]) => [...fs, mechField];
-  return { ...def, fields: add(def.fields), ...(def.fieldsFor ? { fieldsFor: (it: Item) => add(def.fieldsFor!(it)) } : {}) };
-}
-
-/** Parte di una lista modificata da sola (es. gli incantesimi dentro `active_skills`): le altre voci restano
-    al loro posto, le voci nuove prendono i campi di `blank`. */
-export interface ListSubset { match: (it: Item) => boolean; blank?: Item; noun?: string }
-
-function mergeSubset(all: Item[], edited: Item[], match: (it: Item) => boolean): Item[] {
-  const queue = [...edited];
-  const out: Item[] = [];
-  for (const it of all) {
-    if (!match(it)) out.push(it);
-    else if (queue.length) out.push(queue.shift()!);
-  }
-  return [...out, ...queue];
-}
-
 /** Corpo del PATCH di una lista: gli elementi conservano il loro id; quelli tolti vanno in `rimossi` (il server
     rifiuta una lista più corta senza di loro). */
 function listPatch(field: ListKey, before: Item[], after: Item[]): Record<string, unknown> {
@@ -348,17 +272,12 @@ function listPatch(field: ListKey, before: Item[], after: Item[]): Record<string
   return { [field]: after, ...(gone.length ? { rimossi: { [field]: gone } } : {}) };
 }
 
-export function ListSectionEditor({ field, what, subset, ...p }: Props & { field: ListKey; what: string; subset?: ListSubset }) {
-  const base = listDefs(p.c)[field];
-  const def: ListDef = subset
-    ? { ...base, noun: subset.noun ?? base.noun, blank: () => ({ ...base.blank(), ...(subset.blank ?? {}) }) }
-    : base;
+export function ListSectionEditor({ field, what, ...p }: Props & { field: ListKey; what: string }) {
+  const def = listDefs(p.c)[field];
   const all = (p.c[field] ?? []) as Item[];
   return (
-    <SectionForm<Item[]> {...p} what={what}
-      init={(c) => clone((c[field] as Item[]).filter((it) => !subset || subset.match(it)))}
-      toPatch={(d) => listPatch(field, all, subset ? mergeSubset(all, d, subset.match) : d)}>
-      {(d, set) => <ListEditor items={d} onChange={set} def={withMech(def, field, d, set)} />}
+    <SectionForm<Item[]> {...p} what={what} init={(c) => clone(c[field] as Item[])} toPatch={(d) => listPatch(field, all, d)}>
+      {(d, set) => <ListEditor items={d} onChange={set} def={def} />}
     </SectionForm>
   );
 }

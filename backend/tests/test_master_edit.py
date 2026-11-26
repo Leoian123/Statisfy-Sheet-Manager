@@ -74,9 +74,7 @@ def test_stats_lower_max_clamps_resources(client, master):
 def test_master_edits_lists(client, master):
     kid = kelvin_id(client, master)
     body = {
-        # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda sono un dato di prima e non si modificano più (vedi sotto)
-        "skills": [{"name": "Cooking", "lvl": 10, "pct": "MAX", "type": "Craft"}, {"name": "Nuoto", "lvl": 1, "pct": 5}],
-        "active_skills": [{"name": "Urlo", "effect": "Spaventa", "lvl": 2, "pct": 50, "cost": "10 SP", "cd": 2}],
+        # D107: titoli, talenti e abilità non sono liste della scheda: sono del catalogo (vedi sotto)
         "inventory": [{"name": "Elmo", "rarity": "Raro", "type": "Armatura", "equip_type": "elmo", "stats": {"VIT": 8},
                        "qty": 1, "weight": 3, "slot": "testa", "id": "it-elmo"}],
         "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
@@ -107,13 +105,10 @@ def test_master_edits_lists(client, master):
 def test_list_rules(client, master):
     kid = kelvin_id(client, master)
     cases = [
-        {"titles": [{"name": "X", "rarity": "Leggendaria", "bonus": {}}]},
-        {"titles": [{"name": "X", "rarity": "Raro", "bonus": {"XYZ": 1}}]},
-        {"skills": [{"name": "X", "lvl": 11, "pct": 0}]},
-        {"skills": [{"name": "X", "lvl": 1, "pct": 120}]},
-        {"skills": [{"name": "", "lvl": 1, "pct": 0}]},
-        {"active_skills": [{"name": "X", "lvl": 0}]},
-        {"active_skills": [{"name": "X", "lvl": 1, "cd": -1}]},
+        {"inventory": [{"name": "X", "rarity": "Leggendaria"}]},
+        {"inventory": [{"name": "", "rarity": "Raro"}]},
+        {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 1, "pct": 120}]}]},
+        {"pets": [{"name": "X", "lvl": 0}]},
         {"inventory": [{"name": "X", "rarity": "Raro", "qty": -1}]},
         {"inventory": [{"name": "X", "rarity": "Raro", "stats": {"ABC": 2}}]},
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 12, "pct": 0}]}]},
@@ -126,15 +121,16 @@ def test_list_rules(client, master):
         assert r.status_code == 422, (body, r.text)
         assert isinstance(r.json()["detail"], str)
     # nessuna modifica parziale salvata
-    assert get(client, master, kid)["titles"][0]["name"] == "Artigiano Talentuoso"
+    assert get(client, master, kid)["pets"][0]["name"] == "Celsius"
 
 
 def test_player_read_only_on_master_fields(client, p1):
     kid = kelvin_id(client, p1)
-    for body in ({"level": 99}, {"stats": []}, {"skills": []}, {"inventory": []}, {"reputation": []}):
+    for body in ({"level": 99}, {"stats": []}, {"pets": []}, {"inventory": []}, {"reputation": []}):
         r = patch(client, p1, kid, body)
         assert r.status_code == 403, body
-    assert patch(client, p1, kid, {"classe": "Mago"}).status_code == 403  # dato di prima (passo 11): al Master 422
+    for body in ({"classe": "Mago"}, {"skills": []}):  # D107: campi che non esistono più, per nessuno
+        assert patch(client, p1, kid, body).status_code == 422, body
     assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 422
 
 
@@ -221,44 +217,30 @@ def test_player_cannot_remove(client, p1):
 def test_ids_assigned_on_every_save_and_by_migration(client):
     with SessionLocal() as db:
         c = db.query(Character).filter_by(name="Kelvin").one()
-        c.titles = [*c.titles, {"name": "Scritto da un altro percorso", "rarity": "Raro", "bonus": {}}]
+        c.curses = [*c.curses, {"name": "Scritta da un altro percorso", "desc": "", "bonus": "", "malus": ""}]
         db.commit()
         db.refresh(c)
-        assert c.titles[-1]["id"].startswith("el-")
+        assert c.curses[-1]["id"].startswith("el-")
         # un DB vecchio, senza id: la migrazione li assegna e la seconda volta non cambia nulla
         from sqlalchemy import update
-        db.execute(update(Character).where(Character.id == c.id).values(skills=[{"name": "Vecchia", "lvl": 1}]))
+        db.execute(update(Character).where(Character.id == c.id).values(pets=[{"name": "Vecchio", "lvl": 1}]))
         db.commit()
         db.expire_all()
-        assert "id" not in db.get(Character, c.id).skills[0]
+        assert "id" not in db.get(Character, c.id).pets[0]
         assert migrate(db) >= 1
-        assert db.get(Character, c.id).skills[0]["id"].startswith("el-")
+        assert db.get(Character, c.id).pets[0]["id"].startswith("el-")
         assert migrate(db) == 0
 
 
-def test_old_sheet_titles_are_read_only(client, master, p1):
-    """Passo 9 (D59): i titoli scritti sulla scheda prima del catalogo restano leggibili e non si modificano più."""
+def test_old_sheet_titles_and_talents_are_gone(client, master, p1):
+    """D107: titoli e talenti scritti sulla scheda prima del catalogo non esistono più. Chi li invia, Master o
+    giocatore, riceve un 422 che dice dove si fa adesso."""
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    assert c["titles"] and c["titoli"]
-    r = patch(client, master, kid, {"titles": c["titles"]})
-    assert r.status_code == 422 and "titolo del catalogo" in r.json()["detail"]
-    assert patch(client, master, kid, {"pets": c["pets"], "rimossi": {"titles": [c["titles"][0]["id"]]}}).status_code == 422
-    assert patch(client, p1, kid, {"titles": c["titles"]}).status_code == 403  # un giocatore non arriva nemmeno lì
-    assert get(client, master, kid)["titles"] == c["titles"]
-
-
-def test_old_sheet_talents_are_read_only(client, master, p1):
-    """Passo 10 (D18, D59): lo stesso per i talenti scritti sulla scheda prima del catalogo. Non si convertono: il PG
-    di esempio li ha ancora tutti scritti e non possiede nessun talento del catalogo."""
-    kid = kelvin_id(client, master)
-    c = get(client, master, kid)
-    assert len(c["talents"]) == 8 and c["talenti"] == []
-    for corpo in ({"talents": c["talents"]}, {"talents": []},
-                  {"talents": c["talents"] + [{"name": "Nuovo", "rarity": "Raro", "origin": "Lvl 80"}]},
-                  {"pets": c["pets"], "rimossi": {"talents": [c["talents"][0]["id"]]}}):
-        r = patch(client, master, kid, corpo)
-        assert r.status_code == 422 and "talento del catalogo" in r.json()["detail"], corpo
-    assert patch(client, p1, kid, {"talents": c["talents"]}).status_code == 403  # un giocatore non arriva nemmeno lì
-    assert patch(client, p1, kid, {"rimossi": {"talents": [c["talents"][0]["id"]]}}).status_code == 403
-    assert get(client, master, kid)["talents"] == c["talents"]
+    assert "titles" not in c and "talents" not in c and c["titoli"] and c["talenti"] == []
+    for campo, dove in (("titles", "Titoli"), ("talents", "Talenti")):
+        for corpo in ({campo: []}, {campo: [{"name": "Nuovo", "rarity": "Raro"}]}, {"pets": c["pets"], "rimossi": {campo: ["el-1"]}}):
+            for h in (master, p1):
+                r = patch(client, h, kid, corpo)
+                assert r.status_code == 422 and f"«{campo}» non esiste più" in r.json()["detail"] and dove in r.json()["detail"], corpo
+    assert get(client, master, kid) == c

@@ -4,11 +4,11 @@ Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e qu
   check(d, ctx)   -> un messaggio per passo ("" = passo valido)
   compute(d, ctx) -> valori calcolati per l'anteprima (numeri, formule, requisiti)
   build(d, ctx)   -> voce della libreria {name, summary, ...}
-  apply(e, pg)    -> modifica il PG assegnato (dict con stats/titles/inventory) e ritorna i messaggi. Solo titoli e
-                     oggetti: una skill, un incantesimo o un miracolo si assegnano dando al PG la definizione del
-                     catalogo (app/pg_abilita.py, passo 7b), non scrivendo una copia sulla scheda
+  apply(e, pg)    -> modifica il PG assegnato (dict con stats/inventory) e ritorna i messaggi. Solo gli oggetti: un
+                     titolo, una skill, un incantesimo o un miracolo si assegnano dando al PG la voce del catalogo
+                     (app/titoli.py, app/pg_abilita.py), non scrivendo una copia sulla scheda
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
-  {"chars": [{id, name, level, classe, exp_pct, stats, skills, active_skills, titles, reputation, ri, derived}],
+  {"chars": [{id, name, level, classe, exp_pct, stats, titles (del catalogo), reputation, ri, derived}],
    "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]},
    "sfere", "dei": le definizioni di app/sfere.py e app/dei.py, "categorie_skill": {tipo della skill: id della categoria}}
 

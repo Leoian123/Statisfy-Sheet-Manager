@@ -89,14 +89,13 @@ def _char_ctx(c: Character) -> dict:
             # dell'incantesimo
             "incantatore": pg_abilita.ha_flag(db, c, abilita.FLAG_INCANTATORE), "exp_pct": c.exp_pct,
             "sfere_gradi": uso.gradi_sfere(object_session(c), c),
-            "stats": ri["stats"], "skills": c.skills or [], "active_skills": c.active_skills or [],
+            "stats": ri["stats"],
             "titles": _titoli_ctx(object_session(c), c), "reputation": c.reputation or [], "ri": ri,
             "derived": {d["key"]: d["value"] for d in rules.derived(ri)}}
 
 
 def _titoli_ctx(db: Session, c: Character) -> list[dict]:
-    """I titoli del catalogo che il PG possiede, nella forma dei wizard (passo 9). Quelli scritti sulla scheda prima
-    del catalogo non contano (D59)."""
+    """I titoli del catalogo che il PG possiede, nella forma dei wizard (passo 9)."""
     return [{"name": t["nome"], "titolo_id": t["titolo_id"], "rarity": t["rarita_nome"],
              # i bonus fissi sulle statistiche (per l'anteprima di un'evoluzione, che toglie quelli del precedente)
              "bonus": concessioni.bonus_fissi(t["concessioni"])}
@@ -314,7 +313,7 @@ def drop_roll(data: DropRollIn):
     return rules.roll_drop(data.profile, _rng(data.seed))
 
 
-PG_FIELDS = ("stats", "titles", "inventory")
+PG_FIELDS = ("stats", "inventory")  # ciò che `apply` di un wizard può cambiare sul PG (solo gli oggetti lo fanno)
 _PCT_INIZIALE = {"skills": 0, "spells": 1, "miracles": 1}  # come prima: un incantesimo o un miracolo nasce all'1%
 
 

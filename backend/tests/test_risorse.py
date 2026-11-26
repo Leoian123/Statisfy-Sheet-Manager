@@ -105,10 +105,9 @@ def test_revision_moves_json_resources_of_a_pre_alembic_db(client, master):
         assert {r.risorsa_id: r.attuale for r in corax.righe_risorsa} == {
             ris["HP"].voce_id: 7675, ris["MP"].voce_id: 7330, ris["SP"].voce_id: 6365, ris["KI"].voce_id: 5932}
         assert db.scalars(select(PgRisorsa.pg_id).where(PgRisorsa.risorsa_id == ris["KI"].voce_id)).all() == [corax.id]
-    # per ogni PG l'uscita delle API è quella di prima, e il JSON vecchio è rimasto dov'era
+    # per ogni PG l'uscita delle API è quella di prima. Il JSON vecchio non c'è più: lo toglie la revisione 0031 (D107)
     assert tutti(client, master) == prima
-    with engine.connect() as c:
-        assert dict(c.execute(select(chars.c.name, chars.c.resources)).all()) == vecchie
+    assert "resources" not in {x["name"] for x in inspect(engine).get_columns("characters")}
 
 
 def test_revision_on_a_0005_db_missing_values_and_idempotent(client, master):
@@ -127,16 +126,21 @@ def test_revision_on_a_0005_db_missing_values_and_idempotent(client, master):
         c.execute(update(chars).where(chars.c.id == corax).values(resources={"hp": 10, "mp": "boh", "sp": 30}))
         c.execute(update(chars).where(chars.c.id == kelvin).values(resources={"hp": 7, "mp": 8.5, "sp": 9, "ki": 5}))
     engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0005" and verifica(engine) == []
-    # ciò che mancava o non era un numero vale il massimo; il KI di chi non ha la statistica non entra
-    assert get(client, master, corax)["resources"] == {"hp": 10, "mp": 7330, "sp": 30, "ki": 5932}
-    assert get(client, master, kelvin)["resources"] == {"hp": 7, "mp": 8.5, "sp": 9}
-    # rieseguire la trasformazione non aggiunge e non cambia nulla
+    # la trasformazione si riesegue alla sua revisione, dove il JSON c'è ancora (la 0031 poi lo toglie, D107): non
+    # aggiunge e non cambia nulla
     rev = ScriptDirectory.from_config(_config()).get_revision("0006").module
+    with engine.connect() as c:
+        command.upgrade(_config(c), "0006")
+    engine.dispose()
     with engine.begin() as c:
         prima = conta(c)
         assert rev.trasforma(c) == {"contesti": 0, "risorse": 0, "righe": 0}
         assert conta(c) == prima
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0006" and verifica(engine) == []
+    # ciò che mancava o non era un numero vale il massimo; il KI di chi non ha la statistica non entra
+    assert get(client, master, corax)["resources"] == {"hp": 10, "mp": 7330, "sp": 30, "ki": 5932}
+    assert get(client, master, kelvin)["resources"] == {"hp": 7, "mp": 8.5, "sp": 9}
 
 
 def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
@@ -665,12 +669,11 @@ def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, ma
     assert MECH.resource_errors(MECH.parse(costo("KI"))[0], ["KI"]) == [] and MECH.resource_errors(MECH.parse(costo("stack") | {
         "costi": [{"risorsa": "stack", "status": "Veleno", "valore": 1}]})[0], []) == []
     assert MECH.parse(costo("ki"))[1] and MECH.parse(costo("Mana!"))[1]  # il codice è maiuscolo
-    c = get(client, master, 1)
-    skill = lambda ris: {"name": "Prova", "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, "mech": costo(ris)}
-    nuova = lambda ris: {"active_skills": c["active_skills"] + [skill(ris)]}
-    r = client.patch("/api/characters/1", json=nuova("FEDE"), headers=master)
-    assert r.status_code == 422 and "Meccanica di «Prova»: Costo: la risorsa «FEDE» non esiste nel catalogo." in r.json()["detail"]
-    assert client.patch("/api/characters/1", json=nuova("KI"), headers=master).status_code == 200
+    # dove c'è il catalogo (le rotte delle abilità: sulla scheda non se ne scrivono più, D107) il costo si controlla
+    nuova = lambda ris, nome="Prova": {"tipo": "skill", "nome": nome, "mech": costo(ris)}
+    r = client.post("/api/abilita", json=nuova("FEDE"), headers=master)
+    assert r.status_code == 422 and "la risorsa «FEDE» non esiste nel catalogo." in r.json()["detail"]
+    assert client.post("/api/abilita", json=nuova("KI"), headers=master).status_code == 201
     # l'azione «risorsa» accetta il codice di qualunque risorsa del catalogo, non un elenco fisso
     az = lambda ris: {"v": 1, "effetti": [{"azione": {"op": "risorsa", "risorsa": ris, "modo": "dai"}, "formula": {"base": "fissa", "min": 5}}]}
     assert MECH.resource_errors(MECH.parse(az("ki"))[0], ["KI"]) == []
@@ -681,10 +684,8 @@ def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, ma
         db.commit()
     v = client.get("/api/forge/meta", headers=master).json()
     assert "RAB" in v["mech"]["resources"] and {"v": "rab", "l": "Rabbia (RAB) max"} in v["item_bonus"]
-    c = get(client, master, 1)
-    r = client.patch("/api/characters/1", json={"active_skills": c["active_skills"] + [{**skill("RAB"), "name": "Prova 2"}]},
-                     headers=master)
-    assert r.status_code == 200, r.text
+    r = client.post("/api/abilita", json=nuova("RAB", "Prova 2"), headers=master)
+    assert r.status_code == 201, r.text
 
 
 def test_engine_finds_a_resource_by_reference_or_by_code():

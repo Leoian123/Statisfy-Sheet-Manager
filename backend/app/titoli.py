@@ -12,8 +12,8 @@
   possessore: lo rifiuta il servizio con un messaggio leggibile, e comunque **il database** (`unico_blocco`).
 - **La colonna «Titoli» delle statistiche (D21)** non si salva più: `rules.titoli_di` somma i bonus fissi delle passive
   che i titoli posseduti concedono (ogni modificatore dice da quale fonte viene la sua passiva).
-- **I titoli scritti sulle schede prima del catalogo** (`characters.titles`) non si convertono (D59): restano
-  leggibili, non si modificano più e non contano in nessun calcolo.
+- **I titoli scritti sulle schede prima del catalogo** (`characters.titles`) non si sono convertiti (D59) e non ci
+  sono più (D107): i titoli si ricreano dal catalogo.
 - **I titoli allegati a un tiro** (`roll_titolo`): il titolo posseduto da cui viene un bonus, per id.
 
 Nessuna funzione qui fa `commit`.

@@ -20,7 +20,7 @@ from app.mech_templates import E as EFF, F, M
 from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
 from conftest import STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
 from migrations.runner import _config, prepara, verifica
-from test_scontri import give, old, start
+from test_scontri import give, start
 
 TABELLE = ("status", "status_combinazione")
 T = "/api/tickets"
@@ -466,17 +466,13 @@ def test_public_state_hides_the_catalog_and_instances_carry_the_id(client, maste
 
 # ---------------------------------------------------------------- D4: niente status liberi
 
-def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
+def test_no_free_status_can_be_created_from_an_ability(client, master):
     """D4: non può esistere un «veleno» dentro un'abilità che non sia il Veleno del catalogo. Un nome che non è nel
     catalogo, in un'abilità già scritta su una scheda, resta un'etichetta senza meccanica e non diventa mai una voce;
     la Forgia, che è un editor, lo rifiuta: lì uno status si sceglie dal catalogo (scelta tecnica 300)."""
     with SessionLocal() as db:
         prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status"))
     unto = M(EFF("status_applica", status="Unto", turni=2, polarita="cattivo"), mp=0, tiro_colpire=False)
-    with caplog.at_level(logging.WARNING, logger="statisfy.status"):
-        old(client, master, 1, "Morso", applica("veleno", valore=7, turni=2))
-        old(client, master, 1, "Secchiata", unto)
-    assert "Unto" in caplog.text and "veleno" not in caplog.text  # annotato solo ciò che non è nel catalogo
     # le abilità che si usano sono del catalogo (passo 7c): lì «veleno» è il Veleno, e «Unto» è rifiutato
     give(client, master, 1, "Morso", applica("veleno", valore=7, turni=2))
     r = client.post("/api/abilita", json={"tipo": "incantesimo", "nome": "Secchiata", "mech": unto}, headers=master)
@@ -492,7 +488,7 @@ def test_no_free_status_can_be_created_from_an_ability(client, master, caplog):
     spell["mech"] = M(EFF("status_applica", status="bagnato", turni=2), mp=0)  # scelto dal catalogo: passa
     assert client.post("/api/forge/entries", json={"kind": "spells", "draft": spell}, headers=master).status_code == 201
     sc = start(client, master)
-    # la «Secchiata» scritta sulla scheda non si usa (D59): l'etichetta «Unto» non arriva più addosso a nessuno
+    # «Secchiata» non è nata: un nome non indica nessuna abilità, e l'etichetta «Unto» non arriva addosso a nessuno
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={
         "version": sc["version"], "attore": "p1", "abilita": "Secchiata", "bersagli": ["n1"], "forza": True}, headers=master)
     assert r.status_code == 422

@@ -8,8 +8,8 @@
   razza non ha modificatori suoi (D82): un bonus è una passiva concessa.
 - **La razza di un personaggio o di un PNG**: una sola, indicata per id (`razza_id`). `assegna` è la sola scrittura:
   con un id nuovo cambia razza, con `None` la toglie.
-- **Il testo scritto prima** (`characters.profile.razza`, `npcs.race`) non si converte (D59): resta leggibile, non si
-  modifica più e nessuna regola lo legge.
+- **Il testo scritto prima** (`characters.profile.razza`, `npcs.race`) non si è convertito (D59) e non c'è più
+  (D107): finché il Master non sceglie una razza del catalogo, la scheda resta senza.
 
 Il nome di una razza diventa una razza in un punto solo, `per_nome` (ciò che arriva scritto: la Forgia, una
 richiesta, la chiave di un preset dei PNG con `per_preset`); dentro il programma una razza si indica con il suo id.

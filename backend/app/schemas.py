@@ -65,14 +65,13 @@ class Gilda(BaseModel):
 
 
 ProfileText = Annotated[str, Field(max_length=2000)]
-PROFILE_KEYS = ("razza", "eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura")
+PROFILE_KEYS = ("eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura")
 
 
 class Profile(BaseModel):
-    """Profilo descrittivo del PG: solo testo, nessun effetto sulle regole. `razza` è il testo scritto prima del
-    catalogo delle razze (passo 11): dato di prima, non si modifica più; la razza è `characters.razza_id`."""
+    """Profilo descrittivo del PG: solo testo, nessun effetto sulle regole. La razza non sta qui: è una voce del
+    catalogo (`characters.razza_id`); il testo scritto prima del catalogo non c'è più (D107)."""
     model_config = ConfigDict(extra="forbid")
-    razza: ProfileText = ""
     eta: ProfileText = ""
     sesso: ProfileText = ""
     patria: ProfileText = ""
@@ -110,18 +109,22 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip",
-                 "magia", "titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests",
-                 "reputation", "rimossi", "classe"}
+                 "magia", "inventory", "pets", "curses", "quests", "reputation", "rimossi"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
-# Passo 11 (D59): `classe` è il testo scritto prima del catalogo delle classi. Sta fra i campi del Master solo perché
-# il giocatore riceva il 403 di ogni campo non suo; al Master la modifica è rifiutata (422) da routers/characters.py.
+# D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
+# 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
+CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, sulla scheda)",
+               "talents": "i talenti si danno e si tolgono dal catalogo (Talenti, sulla scheda)",
+               "skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
+               "active_skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
+               "classe": "la classe si dà e si toglie dal catalogo (Classi, sulla scheda)"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-ListField = Literal["titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"]
+ListField = Literal["inventory", "pets", "curses", "quests", "reputation"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -163,32 +166,6 @@ class _Item(BaseModel):
             raise ValueError(f"Meccanica di «{self.name}»: " + "; ".join(errs[:3]))
         extra["mech"] = MECH.dump(m)
         return self
-
-
-class TitleIn(_Item):
-    rarity: str
-    bonus: dict[str, float] = Field(default_factory=dict)
-
-
-class SkillIn(_Item):
-    lvl: int
-    pct: Pct = 0
-    type: str = ""
-    passive: str | None = None
-
-
-class ActiveSkillIn(_Item):
-    effect: str = ""
-    lvl: int = 1
-    pct: Pct = 0
-    cost: str = ""
-    cd: int = Field(0, ge=0)
-
-
-class TalentIn(_Item):
-    rarity: str
-    origin: str = ""
-    effect: str = ""
 
 
 class InventoryItemIn(_Item):
@@ -248,10 +225,6 @@ class CharacterPatch(BaseModel):
     item_bonus: dict[str, float] | None = None
     equip: Equip | None = None
     magia: Magia | None = None
-    titles: list[TitleIn] | None = None
-    skills: list[SkillIn] | None = None
-    active_skills: list[ActiveSkillIn] | None = None
-    talents: list[TalentIn] | None = None
     inventory: list[InventoryItemIn] | None = None
     pets: list[PetIn] | None = None
     curses: list[CurseIn] | None = None
@@ -316,7 +289,7 @@ def _nome_pieno(v: str | None) -> str | None:
 
 class NpcCreate(BaseModel):
     """`razza_id` = una razza del catalogo; oppure `razza_nome` = creazione al volo (D6): la razza con quel nome, e
-    se non c'è nasce come abbozzo. Il testo `race` di prima non si scrive più (passo 11)."""
+    se non c'è nasce come abbozzo. Il testo `race` di prima non c'è più (D107)."""
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     _nome = field_validator("name")(_nome_pieno)
