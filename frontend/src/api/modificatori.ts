@@ -1,13 +1,18 @@
 // Modificatori (passo 8; D17, D25, D27, D112): ciò che un'abilità passiva cambia a una statistica, a un valore
 // derivato (o a un parametro della sua formula), al massimo di una risorsa, alla potenza di un miracolo, agli usi
-// disponibili per ricarica di un'abilità (D86), al costo dell'azione o all'intensità di uno status applicato (D112).
-// Le righe stanno solo sulle abilità passive del catalogo: titoli, status e specializzazioni le concedono.
+// disponibili per ricarica di un'abilità (D86), al costo dell'azione o all'intensità di uno status applicato (D112),
+// al contributo di una statistica in ogni formula che la legge (D113 §5).
+// Una riga portata da uno status è un effetto in corso; portata da un'abilità passiva, un effetto permanente (D113 §2).
 // Il bersaglio è sempre un id del catalogo; le derivate e i loro parametri sono un elenco chiuso che arriva dal server.
 // Il calcolo (imposta → somma → aumenta) lo fa solo il server: qui le righe si scrivono e la spiegazione si mostra.
 import { request } from "./client";
 
 export type TipoMod = "imposta" | "somma" | "aumenta";
-export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status";
+export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo";
+/** D113 §2: lo decide chi porta la riga. Uno status è un effetto in corso, un'abilità passiva un effetto permanente. */
+export type EffettoMod = "permanente" | "in_corso";
+/** D113 §5: i due parametri del contributo di una statistica. */
+export type ParametroContributo = "fattore" | "divisore";
 
 /** Una riga salvata, con i nomi letti dal catalogo. `valore` vuoto = l'intensità della fonte che concede l'abilità
  *  (lo status applicato, o il valore scritto nella concessione). */
@@ -19,7 +24,9 @@ export interface Modificatore {
   abilita_id: number | null; abilita: string | null;
   /** solo per il bersaglio `intensita_status` (D112): lo status di cui cambia l'intensità quando viene applicato */
   status_id?: number | null; status?: string | null;
-  tipo: TipoMod; fonte: "passiva" | "attiva"; valore: number | null;
+  tipo: TipoMod; valore: number | null;
+  /** D113 §2: in corso se la riga la porta uno status, permanente se la porta un'abilità passiva */
+  effetto?: EffettoMod;
   /** la riga da leggere: «STR −10%» */
   testo: string;
   /** solo fra gli ereditati di uno status: da quale genitore viene */
@@ -49,11 +56,14 @@ export interface VocabolarioMod {
   /** Gli status fra cui scegliere per il bersaglio `intensita_status`. Se il server non li manda, l'editor li legge
    *  dal catalogo degli status. */
   status?: { id: number; nome: string; archiviata: boolean }[];
+  /** D113 §5: i parametri del contributo di una statistica (fattore: di base 1; divisore: quello della formula) */
+  contributo?: { parametri: { nome: ParametroContributo; predefinito: number | null }[] };
 }
 
 /** Una voce della spiegazione di un calcolo: chi, che cosa fa, e perché è stato scartato. */
 export interface VoceSpiegazione {
-  nome: string; tipo: TipoMod; fonte: "passiva" | "attiva"; valore: number; effetto: string;
+  /** `effetto` è il testo («= 50»); `effetto_tipo` se è un effetto in corso o permanente (D113 §2) */
+  nome: string; tipo: TipoMod; effetto_tipo?: EffettoMod; valore: number; effetto: string;
   origine: string | null; origine_id: number | null; parametro?: string; motivo?: string;
   /** D112: la condizione d'uso dell'abilità che porta la riga («vale usando X o un suo discendente»); vuota = sempre */
   condizione?: { abilita_id: number; nome: string } | null;
@@ -62,6 +72,19 @@ export interface VoceSpiegazione {
 }
 /** `explain` (D17): da dove parte il valore, dove arriva, che cosa lo ha cambiato e che cosa no. */
 export interface Spiegazione { base: number; valore: number; applicati: VoceSpiegazione[]; scartati: VoceSpiegazione[] }
+
+/** L'esito di un parametro del contributo: senza nomi (li porta la spiegazione della derivata, filtrata per chi legge). */
+export interface EsitoContributo {
+  base: number; valore: number;
+  applicati: { effetto: string; effetto_tipo: EffettoMod; motivo?: string }[];
+  scartati: { effetto: string; effetto_tipo: EffettoMod; motivo?: string }[];
+}
+/** D113 §5: un termine di una formula. Contributo = valore × molt × fattore / divisore. */
+export interface Contributo {
+  statistica_id: number | null; codice: string | null; valore: number; molt: number;
+  divisore_formula: number; fattore: number; divisore: number; contributo: number;
+  esiti: { fattore: EsitoContributo; divisore: EsitoContributo };
+}
 
 /** Gli status per il bersaglio `intensita_status`: se il vocabolario non li porta si leggono dal catalogo degli
  *  status (solo Master, come l'editor). Se non si riesce l'elenco resta vuoto: le righe già scritte si leggono lo

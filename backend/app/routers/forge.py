@@ -98,7 +98,7 @@ def _titoli_ctx(db: Session, c: Character) -> list[dict]:
     """I titoli del catalogo che il PG possiede, nella forma dei wizard (passo 9)."""
     return [{"name": t["nome"], "titolo_id": t["titolo_id"], "rarity": t["rarita_nome"],
              # i bonus fissi sulle statistiche (per l'anteprima di un'evoluzione, che toglie quelli del precedente)
-             "bonus": concessioni.bonus_fissi(t["concessioni"])}
+             "bonus": concessioni.bonus_fissi(t["concessioni"], t.get("statistiche"))}
             for t in titoli.di(db, c)]
 
 

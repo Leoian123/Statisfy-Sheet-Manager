@@ -123,6 +123,11 @@ sqlite_master = sa.table("sqlite_master", sa.column("type", sa.String), sa.colum
 sqlite_sequence = sa.table("sqlite_sequence", sa.column("name", sa.String), sa.column("seq", sa.Integer))
 
 
+def _con_fonte(conn, valore: str) -> dict:
+    """`fonte` da scrivere su una riga di `modificatore`, solo se la colonna c'è: la revisione 0037 (D113 §2) la toglie,
+    e un database già più avanti può rieseguire questa revisione (un test che la marca e risale)."""
+    return {"fonte": valore} if "fonte" in {c["name"] for c in sa.inspect(conn).get_columns("modificatore")} else {}
+
 def norm(testo) -> str:
     """Stessa forma di confronto di app.catalogo.norm: minuscola, senza accenti né spazi in eccesso."""
     t = unicodedata.normalize("NFKD", str(testo or ""))
@@ -322,7 +327,7 @@ def trasforma(conn) -> dict:
                                        "un'altra fonte, e i suoi modificatori restano suoi; controlla")
                 continue
             n = conn.execute(sa.update(modificatore).where(modificatore.c.voce_id == p["id"])
-                             .values(voce_id=s_id, fonte="attiva")).rowcount
+                             .values(voce_id=s_id, **_con_fonte(conn, "attiva"))).rowcount
             p["righe"] = 0
             esito["righe"].append((stati[s_id], p["nome"], n))
         conn.execute(concessione.delete().where(concessione.c.id == k.id))
@@ -428,7 +433,7 @@ def passive_dai_modificatori(conn) -> list[tuple[str, str, int]]:
             proposta = (EFFETTO_DI.format(nome=nomi[sid]), EFFETTO_DESCRIZIONE.format(nome=nomi[sid]))
         pid, nome = _passiva_da_riusare(conn, sid, proposta[0]) or _nuova_passiva(conn, *proposta)
         righe = conn.execute(sa.update(modificatore).where(modificatore.c.voce_id == sid)
-                             .values(voce_id=pid, fonte="passiva")).rowcount
+                             .values(voce_id=pid, **_con_fonte(conn, "passiva"))).rowcount
         _concedi(conn, sid, pid)
         nate.append((nomi[sid], nome, righe))
     return nate

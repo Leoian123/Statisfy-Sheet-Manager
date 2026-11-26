@@ -142,6 +142,12 @@ def _colonne(conn, tabella: str) -> set[str]:
     return {c["name"] for c in sa.inspect(conn).get_columns(tabella)}
 
 
+def _con_fonte(conn, valore: str) -> dict:
+    """`fonte` da scrivere su una riga di `modificatore`, solo se la colonna c'è: la revisione 0037 (D113 §2) la toglie,
+    e un database già più avanti può rieseguire questa revisione (un test che la marca e risale)."""
+    return {"fonte": valore} if "fonte" in {c["name"] for c in sa.inspect(conn).get_columns("modificatore")} else {}
+
+
 # ---------------------------------------------------------------- le passive
 
 def nome_libero(conn, proposto: str) -> str:
@@ -233,7 +239,7 @@ def passive_dai_modificatori(conn) -> list[tuple[str, str, int]]:
             proposta = (EFFETTO_DI.format(nome=nomi[sid]), f"Ciò che «{nomi[sid]}» fa ai numeri di chi lo porta.")
         pid, nome = _passiva_da_riusare(conn, sid, proposta[0]) or _nuova_passiva(conn, *proposta)
         righe = conn.execute(sa.update(modificatore).where(modificatore.c.voce_id == sid)
-                             .values(voce_id=pid, fonte="passiva")).rowcount
+                             .values(voce_id=pid, **_con_fonte(conn, "passiva"))).rowcount
         _concedi(conn, sid, pid)
         nate.append((nomi[sid], nome, righe))
     return nate
@@ -349,7 +355,7 @@ def downgrade() -> None:
         if altre:
             restate += righe
             continue
-        conn.execute(sa.update(modificatore).where(modificatore.c.voce_id == pid).values(voce_id=sid, fonte="attiva"))
+        conn.execute(sa.update(modificatore).where(modificatore.c.voce_id == pid).values(voce_id=sid, **_con_fonte(conn, "attiva")))
         tornate += righe
     if tornate:
         log.warning("D112: %s modificatori sono tornati righe degli status. Le abilità passive che li portavano "

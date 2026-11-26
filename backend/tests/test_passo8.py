@@ -113,8 +113,9 @@ def pct_fortuna(valore) -> dict:
 
 # ---------------------------------------------------------------- la funzione unica, senza database
 
-def m(tipo, valore, fonte="attiva", ordine=0, nome="x") -> dict:
-    return {"tipo": tipo, "valore": valore, "fonte": fonte, "ordine": ["", ordine], "origine": {"tipo": "status", "nome": nome}}
+def m(tipo, valore, effetto="in_corso", ordine=0, nome="x") -> dict:
+    """Un modificatore raccolto: `effetto` è `in_corso` (uno status) o `permanente` (un'abilità passiva), D113 §2."""
+    return {"tipo": tipo, "valore": valore, "effetto": effetto, "ordine": ["", ordine], "origine": {"tipo": "status", "nome": nome}}
 
 
 def test_single_function_order_and_explain():
@@ -126,15 +127,15 @@ def test_single_function_order_and_explain():
     # nessun tetto, e una percentuale negativa oltre il 100% non viene fermata
     assert calcolo.calcola(10, [m("aumenta", 5000)])["valore"] == 510
     assert calcolo.calcola(10, [m("aumenta", -150)])["valore"] == -5
-    # un attivo prevale su un passivo, qualunque sia l'ordine in cui sono nati
-    e = calcolo.calcola(100, [m("imposta", 1, "attiva", 1, "All In"), m("imposta", 50, "passiva", 9, "Re dei Giochi")])
+    # un effetto in corso prevale su uno permanente, qualunque sia l'ordine in cui sono nati (D113 §2)
+    e = calcolo.calcola(100, [m("imposta", 1, "in_corso", 1, "All In"), m("imposta", 50, "permanente", 9, "Re dei Giochi")])
     assert e["valore"] == 1
     [s] = e["scartati"]
-    assert calcolo.nome_di(s) == "Re dei Giochi" and s["motivo"] == "un effetto attivo prevale su uno passivo: All In"
-    # a parità di fonte vince l'ultimo attivato
-    e = calcolo.calcola(100, [m("imposta", 1, "attiva", 1, "primo"), m("imposta", 10, "attiva", 2, "secondo")])
+    assert calcolo.nome_di(s) == "Re dei Giochi" and s["motivo"] == "un effetto in corso prevale su uno permanente: All In"
+    # fra due dello stesso tipo vince l'ultimo attivato
+    e = calcolo.calcola(100, [m("imposta", 1, "in_corso", 1, "primo"), m("imposta", 10, "in_corso", 2, "secondo")])
     assert e["valore"] == 10 and e["scartati"][0]["motivo"] == "vince l'ultimo attivato: secondo"
-    e = calcolo.calcola(100, [m("imposta", 7, "passiva", 3, "tardi"), m("imposta", 9, "passiva", 2, "presto")])
+    e = calcolo.calcola(100, [m("imposta", 7, "permanente", 3, "tardi"), m("imposta", 9, "permanente", 2, "presto")])
     assert e["valore"] == 7
     # un imposta non annulla somme e percentuali: è il punto di partenza
     sp = calcolo.spiega(calcolo.calcola(100, [m("imposta", 0), m("somma", 10), m("aumenta", 100)]))
@@ -146,7 +147,7 @@ def test_status_rows_follow_stacks_and_instance_value():
              {"id": 2, "tipo": "imposta", "bersaglio_tipo": "derivata", "derivata": "evasione", "valore": 5},
              {"id": 3, "tipo": "aumenta", "bersaglio_tipo": "potenza", "valore": None}]
     a, b, c = calcolo.da_status(righe, nome="Debolezza", status_id=9, stack=3, valore=40, ordine=["t", 1])
-    assert (a["valore"], a["origine"]["nome"], a["fonte"]) == (-30, "Debolezza ×3", "attiva")   # per ogni stack (D57)
+    assert (a["valore"], a["origine"]["nome"], a["effetto"]) == (-30, "Debolezza ×3", "in_corso")   # per ogni stack (D57)
     assert b["valore"] == 5                                                                   # un imposta non si moltiplica
     assert (c["valore"], c["origine"]["nome"]) == (40, "Debolezza")                           # l'intensità dell'istanza, com'è
     # ciò che lo scontro ricalcola da solo: gli status sul valore finale di una derivata e sulla potenza
@@ -164,14 +165,14 @@ def test_derived_formulas_declare_their_parameters():
     c = {"stats": [{"code": "LCK", "iniziale": 1500, "stat_id": 9, "flags": ["fortuna"]}, {"code": "DEX", "iniziale": 100, "stat_id": 2}]}
     d = {x["key"]: x for x in rules.derived(c)}
     assert d["bonusFortuna"]["value"] == 15 and "modificatori" not in d["bonusFortuna"]
-    re = {**m("imposta", 50, "passiva", 1, "Re dei Giochi"), "bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore"}
+    re = {**m("imposta", 50, "permanente", 1, "Re dei Giochi"), "bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore"}
     d = {x["key"]: x for x in rules.derived(rules.con_modificatori(c, [re]))}
     assert d["bonusFortuna"]["value"] == 30
     assert (d["bonusFortuna"]["formula"], d["bonusFortuna"]["explain"]) == ("LCK / 50", "1500 / 50")
     assert d["bonusFortuna"]["modificatori"]["applicati"][0] | {"parametro": "divisore", "effetto": "= 50"} == d["bonusFortuna"]["modificatori"]["applicati"][0]
     assert d["evasione"]["value"] == 80   # (100 + 1500) / 20: un'altra derivata non è toccata
     # un divisore portato a zero non rompe nulla
-    zero = {**m("somma", -100, "attiva", 1), "bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore"}
+    zero = {**m("somma", -100, "in_corso", 1), "bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore"}
     assert {x["key"]: x for x in rules.derived(rules.con_modificatori(c, [zero]))}["bonusFortuna"]["value"] == 0
 
 
@@ -180,7 +181,7 @@ def test_stat_total_keeps_item_and_title_bonuses_under_an_imposta():
     `imposta`, che non li cancella. Un valore scritto nella colonna «Titoli» non conta più (D21)."""
     row = {"code": "STR", "stat_id": 1, "iniziale": 100, "levelup": 20, "titoli": 13, "oggetti": 7}
     assert rules.stat_total(row) == 127 and rules.stat_spiegazione(row) is None
-    titolo = {**m("somma", 13, "passiva", nome="Ammazzadraghi"), "bersaglio_tipo": "statistica", "statistica_id": 1,
+    titolo = {**m("somma", 13, "permanente", nome="Ammazzadraghi"), "bersaglio_tipo": "statistica", "statistica_id": 1,
               "origine": {"tipo": "abilita", "nome": "Ammazzadraghi", "fonte_tipo": "titolo"}}
     mods = [titolo, {**m("imposta", 50), "bersaglio_tipo": "statistica", "statistica_id": 1},
             {**m("aumenta", 10), "bersaglio_tipo": "statistica", "statistica_id": 1}]
@@ -212,9 +213,9 @@ def test_d17_cases_with_statuses_and_a_general_passive(client, master):
     d = bf()
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["origine"], scartata["fonte"], scartata["valore"]) == ("abilita", "passiva", 50)
-    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: Tutto o niente"
-    assert [(x["nome"], x["fonte"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [("Tutto o niente", "attiva", "= 1")]
+    assert (scartata["origine"], scartata["effetto_tipo"], scartata["valore"]) == ("abilita", "permanente", 50)
+    assert scartata["motivo"] == "un effetto in corso prevale su uno permanente: Tutto o niente"
+    assert [(x["nome"], x["effetto_tipo"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [("Tutto o niente", "in_corso", "= 1")]
     # «All In» scade → 30
     togli(client, master, ist)
     assert bf()["value"] == 30
@@ -236,7 +237,7 @@ def test_d17_cases_with_statuses_and_a_general_passive(client, master):
     assert d["value"] == 150
     assert {(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]} == {
         ("Tutto o niente", "vince l'ultimo attivato: Azzardo prudente"),
-        ("Gioco d'azzardo vinto", "un effetto attivo prevale su uno passivo: Azzardo prudente")}
+        ("Gioco d'azzardo vinto", "un effetto in corso prevale su uno permanente: Azzardo prudente")}
     # il tiro sulla Fortuna lo vede: il Bonus Fortuna è quello della scheda
     assert scheda(client, master, did)["totals"]["LCK"] == 1500
 
@@ -249,7 +250,7 @@ def test_database_refuses_incoherent_rows(client, master):
         stat = db.scalar(select(Statistica.voce_id).order_by(Statistica.voce_id))
 
         def rifiutata(**campi) -> bool:
-            db.add(Modificatore(**{"tipo": "somma", "fonte": "attiva", "valore": 1, **campi}))
+            db.add(Modificatore(**{"tipo": "somma", "valore": 1, **campi}))
             try:
                 db.flush()
             except IntegrityError:
@@ -264,7 +265,7 @@ def test_database_refuses_incoherent_rows(client, master):
         assert rifiutata(**{**buona, "derivata": "evasione"})                             # due bersagli
         assert rifiutata(**{**buona, "bersaglio_tipo": "potenza"})                        # bersaglio non coerente
         assert rifiutata(**{**buona, "bersaglio_tipo": "derivata", "statistica_id": None})  # derivata senza chiave
-        assert rifiutata(**{**buona, "tipo": "moltiplica"}) and rifiutata(**{**buona, "fonte": "sempre"})
+        assert rifiutata(**{**buona, "tipo": "moltiplica"})
         assert rifiutata(**{**buona, "bersaglio_tipo": "altro"})
         assert rifiutata(**{**buona, "statistica_id": 10 ** 6})                           # foreign key
         assert not rifiutata(voce_id=st, bersaglio_tipo="potenza", valore=None)           # tutti i miracoli, valore dell'istanza
@@ -283,7 +284,7 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
     v = voc(client, master)
     assert [t["v"] for t in v["tipi"]] == ["imposta", "somma", "aumenta"]
     assert [b["v"] for b in v["bersagli"]] == ["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica",
-                                             "costo", "intensita_status"]  # gli ultimi due: D112
+                                             "costo", "intensita_status", "contributo"]  # D112, D113
     assert {"chiave": "bonusFortuna", "nome": "Bonus Fortuna sui tiri", "parametri": [{"nome": "divisore", "predefinito": 100}]} in v["derivate"]
     assert [s["codice"] for s in v["statistiche"]][:4] == ["STR", "DEX", "VIT", "INT"] and {r["codice"] for r in v["risorse"]} >= {"HP", "MP", "SP"}
     s_str, hp = stat_id(client, master, "STR"), ris_id(client, master, "HP")
@@ -294,7 +295,7 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
         {"bersaglio_tipo": "potenza", "tipo": "aumenta", "valore": None}])
     st = status_di(r)
     assert [x["testo"] for x in st["modificatori"]] == ["STR +20%", "HP max +50", "Evasione +valore%", "Potenza dei miracoli +valore%"]
-    assert {x["fonte"] for x in st["modificatori"]} == {"attiva"} and st["modificatori_ereditati"] == []
+    assert {x["effetto"] for x in st["modificatori"]} == {"in_corso"} and st["modificatori_ereditati"] == []
     ids = [x["id"] for x in st["modificatori"]]
     # una riga indicata con il suo id resta quella e cambia; quelle non più indicate spariscono; una senza id nasce
     r = client.patch(f"{S}/{st['id']}", headers=master, json={"modificatori": [
@@ -310,7 +311,7 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
     with SessionLocal() as db:
         # D113: le righe sono dello status, che agisce in proprio
         righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == st["id"]).order_by(Modificatore.id)))
-        assert [(x.statistica_id, x.derivata, x.fonte) for x in righe] == [(s_str, None, "attiva"), (None, "carico", "attiva")]
+        assert [(x.statistica_id, x.derivata) for x in righe] == [(s_str, None), (None, "carico")]
 
 
 @pytest.mark.parametrize("riga_, atteso", [
@@ -442,7 +443,7 @@ def test_seed_of_death_modifiers_equals_the_revision_and_covers_new_statistics(c
         bonus = db.scalar(select(VoceFlag.voce_id).where(VoceFlag.flag == "bonus_morte"))
         tutte = set(db.scalars(select(Statistica.voce_id)))
         righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == malus)))
-        assert {x.statistica_id for x in righe} == tutte and {(x.tipo, x.fonte, x.valore) for x in righe} == {("aumenta", "attiva", -10.0)}
+        assert {x.statistica_id for x in righe} == tutte and {(x.tipo, x.valore) for x in righe} == {("aumenta", -10.0)}
         [b] = db.scalars(select(Modificatore).where(Modificatore.voce_id == bonus)).all()
         assert (b.bersaglio_tipo, b.derivata, b.parametro, b.tipo, b.valore) == ("derivata", "bonusExp", None, "somma", 50.0)
     # una statistica creata dopo entra da sola in «tutte le statistiche»
@@ -471,12 +472,12 @@ def test_a_specialization_acts_through_modifiers(client, master, p1):
     spec = nodo(r, iid)["specializzazioni"][0]
     assert spec["mech"] == {"v": 1, "effetti": [], "interazioni": [], "rider": [], "etichette": []}   # non ha effetti propri
     assert [x["testo"] for x in spec["modificatori"]] == ["Prob. critico +5", "Precisione +10%"]
-    assert {x["fonte"] for x in spec["modificatori"]} == {"passiva"} and spec["abilita_id"] == r["abilita_id"]
+    assert {x["effetto"] for x in spec["modificatori"]} == {"permanente"} and spec["abilita_id"] == r["abilita_id"]
     assert nodo(r, iid)["grado"] == 10 and nodo(r, iid)["cicli_chiusi"] == 1              # ha chiuso il ciclo e resta a X (D62)
     c = scheda(client, p1, kid)
     assert c["totals"] == prima["totals"]                                                  # la scheda non cambia
     [m_] = [x for x in derivata(c, "critico")["modificatori"]["scartati"] if x["origine"] == "abilita"]
-    assert (m_["nome"], m_["fonte"], m_["effetto"]) == (spec["abilita"]["nome"], "passiva", "+5")
+    assert (m_["nome"], m_["effetto_tipo"], m_["effetto"]) == (spec["abilita"]["nome"], "permanente", "+5")
     assert m_["concessa_da"] == "Specializzazione di Spada, ciclo 1" and m_["concessa_da_tipo"] == "specializzazione"
     # si corregge l'abilità, nel catalogo: le righe diventano quelle indicate
     r = client.patch(f"/api/abilita/{spec['abilita_id']}", headers=master,
@@ -597,8 +598,8 @@ def test_engine_combines_sheet_modifiers_and_live_ones_in_one_pass():
     s = con_catalogo(base_state(), {"Potenziato": [{"bersaglio_tipo": "derivata", "derivata": "precisione", "tipo": "aumenta", "valore": 30}],
                                     "Forma": [{"bersaglio_tipo": "derivata", "derivata": "precisione", "tipo": "imposta", "valore": 10}]})
     p1 = s["combattenti"]["p1"]
-    passivi = [{**m("aumenta", 20, "passiva", 1, "spec"), "bersaglio_tipo": "derivata", "derivata": "precisione"},
-               {**m("imposta", 50, "passiva", 1, "spec"), "bersaglio_tipo": "derivata", "derivata": "precisione"}]
+    passivi = [{**m("aumenta", 20, "permanente", 1, "spec"), "bersaglio_tipo": "derivata", "derivata": "precisione"},
+               {**m("imposta", 50, "permanente", 1, "spec"), "bersaglio_tipo": "derivata", "derivata": "precisione"}]
     p1["stat"]["precisione"] = 60                                      # 50 × 1,2: com'è sulla scheda
     p1["calcolo"] = {"precisione": {"base": 100, "mods": passivi}}
     assert E.stat(p1, "precisione", s) == 60
@@ -618,7 +619,7 @@ def test_engine_power_uses_the_single_function():
     assert any("potenza 225 (50 + 0,1 × Fede 1.000; Potenziato +50%)" in p for p in r["passi"]), r["passi"]
     # i modificatori che arrivano con l'abilità (una specializzazione) e quelli vivi passano insieme
     a = miracolo(fede=1000)
-    a["potenza"]["mods"] = [{**m("somma", 50, "passiva", 1, "spec"), "bersaglio_tipo": "potenza"}]
+    a["potenza"]["mods"] = [{**m("somma", 50, "permanente", 1, "spec"), "bersaglio_tipo": "potenza"}]
     s = con_catalogo(base_state([a]), {"Potenziato": [{"bersaglio_tipo": "potenza", "tipo": "aumenta", "valore": None}],
                                        "Forma": [{"bersaglio_tipo": "potenza", "tipo": "imposta", "valore": 400}]})
     s["combattenti"]["p2"]["hp"] = 100
@@ -689,7 +690,7 @@ def test_specialization_request_carries_the_ability_with_its_modifiers(client, m
     with SessionLocal() as db:
         [part] = db.scalars(select(Particolarita)).all()
         [mod] = db.scalars(select(Modificatore).where(Modificatore.voce_id == part.abilita_id)).all()
-        assert (part.ticket_id, mod.derivata, mod.fonte) == (tid, "critico", "passiva")
+        assert (part.ticket_id, mod.derivata) == (tid, "critico")
 
 
 # ---------------------------------------------------------------- l'aggancio per i passi 9–11
@@ -714,7 +715,8 @@ def test_a_known_passive_carries_modifiers_and_a_source_never_does(client, maste
     aid = r.json()["id"]
     with SessionLocal() as db:
         [riga_] = MOD.righe_della_voce(db, aid)
-        assert riga_.fonte == "passiva"                                    # lo decide il tipo della voce, non chi scrive
+        # D113 §2: se è un effetto in corso o permanente non è scritto sulla riga: lo decide chi la porta
+        assert not hasattr(riga_, "fonte") and MOD.effetto_di("abilita") == "permanente"
         # D112: una riga senza valore è ammessa: vale l'intensità con cui la fonte concede la passiva
         [senza] = MOD.imposta_di_voce(db, aid, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": None}])
         assert senza.valore is None
@@ -723,7 +725,7 @@ def test_a_known_passive_carries_modifiers_and_a_source_never_does(client, maste
     c = scheda(client, master, kid)
     assert c["totals"]["STR"] == prima["totals"]["STR"] + 10
     [x] = [v for v in riga(c, "STR")["modificatori"]["applicati"] if v["nome"] == "Braccio forte"]
-    assert (x["fonte"], x["effetto"], x["origine"], x["origine_id"]) == ("passiva", "+10", "abilita", aid)
+    assert (x["effetto_tipo"], x["effetto"], x["origine"], x["origine_id"]) == ("permanente", "+10", "abilita", aid)
     assert "concessa_da" not in x  # la conosce per conto suo: nessuna fonte gliela concede
 
 # ---------------------------------------------------------------- la revisione 0017
@@ -751,7 +753,7 @@ def test_revision_0017_back_and_forth(client, master):
         # il flag è tornato una riga, e non c'è più; i due status della morte hanno i loro modificatori
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "potenza_miracoli")) == 0
         [r] = db.scalars(select(Modificatore).where(Modificatore.voce_id == favore)).all()
-        assert (r.bersaglio_tipo, r.tipo, r.fonte, r.valore, r.abilita_id) == ("potenza", "aumenta", "attiva", None, None)
+        assert (r.bersaglio_tipo, r.tipo, r.valore, r.abilita_id) == ("potenza", "aumenta", None, None)
         assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == malus)) == statistiche
         prima = db.scalar(select(func.count()).select_from(Modificatore))
     engine.dispose()
@@ -772,7 +774,7 @@ def test_revision_0017_on_an_empty_db(tmp_path):
         assert "modificatore" in inspect(c).get_table_names()
         assert {x["name"] for x in inspect(c).get_check_constraints("modificatore")} == {
             "ck_modificatore_bersaglio_tipo", "ck_modificatore_bersaglio", "ck_modificatore_tipo",
-            "ck_modificatore_fonte",                       # `una_fonte` e `valore`: tolti dalla revisione 0034 (D112)
+            # `una_fonte` e `valore`: tolti dalla revisione 0034 (D112); `fonte`: dalla 0037 (D113 §2)
             "ck_modificatore_status_id"}  # D112, revisione 0032
     assert verifica(eng) == []
     eng.dispose()
@@ -803,7 +805,7 @@ def test_modifica_status_on_a_catalog_statistic_now_changes_the_sheet(client, ma
     assert sorted(x["nome"] for x in c["status"]) == ["Modifica: STR", "Modifica: precisione"]
     assert c["totals"]["STR"] == pytest.approx(prima["totals"]["STR"] * 1.1)
     [x] = [v for v in riga(c, "STR")["modificatori"]["applicati"] if v["origine"] == "istanza_status"]
-    assert (x["nome"], x["tipo"], x["fonte"], x["effetto"]) == ("Modifica: STR", "aumenta", "attiva", "+10%")
+    assert (x["nome"], x["tipo"], x["effetto_tipo"], x["effetto"]) == ("Modifica: STR", "aumenta", "in_corso", "+10%")
     assert derivata(c, "precisione")["value"] == pytest.approx(derivata(prima, "precisione")["value"] * 0.8)
     # nello scontro la precisione arriva ferma e lo status la cambia dal vivo: una volta sola, come sulla scheda
     with SessionLocal() as db:

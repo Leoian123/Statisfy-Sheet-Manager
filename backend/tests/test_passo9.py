@@ -137,7 +137,7 @@ def test_title_catalog_crud_by_id(client, master, p1):
     assert (cc["oggetto_id"], cc["oggetto"], cc["vincolata"], cc["parametri"]) == (spada, "Spada", False, {"grado": 3})  # D80: predefinito
     assert (bb["oggetto"], bb["oggetto_tipo"], bb["oggetto_sottotipo"], bb["vincolata"]) == ("Ammazzadraghi", "abilita", "passiva", False)
     [m] = bb["modificatori"]
-    assert (m["statistica_id"], m["tipo"], m["fonte"], m["valore"]) == (s_str, "somma", "passiva", 10)
+    assert (m["statistica_id"], m["tipo"], m["effetto"], m["valore"]) == (s_str, "somma", "permanente", 10)
     passiva = next(a for a in client.get(A, headers=master).json()["abilita"] if a["id"] == bb["oggetto_id"])
     assert (passiva["nome"], passiva["tipo"]) == ("Ammazzadraghi", "passiva")
     # l'API rifiuta i modificatori diretti su una fonte, e il servizio pure
@@ -226,7 +226,7 @@ def test_the_titles_column_is_computed_from_held_titles(client, master, p1):
     assert out["totals"]["STR"] == prima["totals"]["STR"] + 10 and r["titoli"] == 10
     # D82: la spiegazione mostra la passiva con il suo nome, sotto il titolo che la concede
     [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "abilita"]
-    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Braccia forti", "passiva", "+10", passiva)
+    assert (x["nome"], x["effetto_tipo"], x["effetto"], x["origine_id"]) == ("Braccia forti", "permanente", "+10", passiva)
     assert (x["concessa_da"], x["concessa_da_id"], x["concessa_da_tipo"], x["vincolata"]) == ("Forzuto", tid, "titolo", True)
     [mio] = out["titoli"]
     assert (mio["titolo_id"], mio["nome"], bonus_di(mio)[0]["valore"]) == (tid, "Forzuto", 10)
@@ -401,8 +401,8 @@ def test_d17_numbers_through_the_real_title(client, master):
     d = bf()
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["nome"], scartata["fonte"], scartata["valore"]) == ("Re dei Giochi", "passiva", 50)
-    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: All In"
+    assert (scartata["nome"], scartata["effetto_tipo"], scartata["valore"]) == ("Re dei Giochi", "permanente", 50)
+    assert scartata["motivo"] == "un effetto in corso prevale su uno permanente: All In"
     # «All In» finisce → 30
     togli(client, master, ist)
     assert bf()["value"] == 30
@@ -456,8 +456,9 @@ def test_the_forge_title_wizard_creates_a_catalog_title(client, master):
     r = client.post("/api/forge/entries", json={"kind": "titles", "draft": draft}, headers=master)
     assert r.status_code == 201, r.text
     t = next(x for x in cat(client, master)["titoli"] if x["nome"] == "Ammazzalupi")
-    assert (t["rarita"], [(m["statistica"], m["tipo"], m["valore"]) for m in bonus_di(t)]) == ("non_comune", [("STR", "somma", 6)])
-    assert [(c["oggetto"], c["vincolata"]) for c in t["concessioni"]] == [("Ammazzalupi", True)]  # va via con il titolo (scelta 718)
+    # D113 §3: i bonus sono righe della lista di statistiche del titolo, vincolate (vanno via con il titolo, scelta 718)
+    assert (t["rarita"], [(x["codice"], x["valore"], x["vincolata"]) for x in t["statistiche"]]) == ("non_comune", [("STR", 6, True)])
+    assert t["concessioni"] == []
     assert r.json()["entry"]["titolo_id"] == t["id"] and t["possessori"] == [{"id": did, "nome": "Dante"}]
     assert scheda(client, master, did)["totals"]["STR"] == prima + 6
     # lo stesso nome di un titolo del catalogo ferma il wizard
@@ -527,7 +528,7 @@ def _seme(db) -> dict:
     out = {"titolo": (t.voce.nome, t.voce.descrizione, t.voce.stato, t.unico, t.rarita), "concessioni": []}
     for c in conc:
         a = db.get(Abilita, c.oggetto_id)
-        mods = [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.fonte, m.valore)
+        mods = [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.valore)
                 for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == a.voce_id))]
         mech = a.mech
         if mech:
@@ -536,7 +537,7 @@ def _seme(db) -> dict:
             mech = {**mech, "effetti": [{**mech["effetti"][0], "azione": {**mech["effetti"][0]["azione"], "status": s.voce.nome}}]}
             out["status"] = (s.voce.nome, s.voce.descrizione, s.polarita, s.durata_suggerita_s, s.stack_max, s.dispellabile,
                              [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == sid))],
-                             [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.fonte, m.valore)
+                             [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.valore)
                               for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == sid))])
         out["concessioni"].append((c.vincolata, c.parametri or None, a.voce.nome, a.sottotipo, a.voce.descrizione, a.voce.stato,
                                    a.mech_versione, mech, mods))

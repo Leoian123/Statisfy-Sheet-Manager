@@ -199,7 +199,7 @@ def con_titoli_scritti(c: dict) -> dict:
     colonna «Titoli» che il client manda è quella che ha letto dalla scheda, già calcolata dai titoli posseduti
     (D21). Entra come un bonus fisso `somma` di quella statistica, così l'anteprima di un level up dà i numeri della
     scheda. Sulla scheda vera la colonna non si legge mai da ciò che arriva: si calcola."""
-    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "fonte": "passiva",
+    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "effetto": calcolo.PERMANENTE,
              "valore": float(num(r.get("titoli"))), "istanza_id": None, "ordine": ["", i],
              "origine": {"tipo": "voce", "id": None, "nome": "Titoli", "fonte_tipo": ORIGINE_TITOLO}}
             for i, r in enumerate(c.get("stats") or []) if num(r.get("titoli")) and r.get("stat_id") is not None]
@@ -267,77 +267,196 @@ class T(dict):
         return 0
 
 
+# ---------- Il contributo di una statistica (D113 §5) ----------
+# Ogni formula legge le statistiche **per termini**: «DEX / 20», «STR × 2», «VIT / 10». Il valore di un termine è il
+# **contributo** di quella statistica nella formula:
+#     contributo = valore della statistica × moltiplicatore del termine × fattore / divisore
+# - `fattore` parte da 1, `divisore` dal divisore che la formula dà a quel termine;
+# - li cambiano i modificatori con bersaglio `contributo` (`statistica_id`, `parametro` = `fattore` o `divisore`), con
+#   la funzione unica (D17 come la riscrive D113): valgono **in ogni formula che legge quella statistica**, per ogni
+#   statistica e ogni valore derivato, scritto in codice o come dato (massimi e rigenerazioni delle risorse);
+# - un divisore portato a 0 dà contributo 0, non un errore (`_div`). Nessun tetto e nessun minimo (D113 §5).
+
+def _num_rif(rif: Any) -> bool:
+    return isinstance(rif, int) and not isinstance(rif, bool)
+
+
+class Contributi:
+    """Il lettore dei termini di una formula (D113 §5). Si chiama come `k(rif, divisore=1, molt=1)`: `rif` è un codice
+    di sistema («DEX»: le quattro statistiche di sistema, D6), il flag di una statistica emergente («fortuna») oppure
+    l'id di una statistica (le formule-dato). Restituisce il contributo di quella statistica e **registra il termine**
+    in `termini`: {statistica_id, codice, valore, molt, divisore_formula, fattore, divisore, contributo, esiti}
+    (`esiti` = {fattore, divisore}: gli esiti della funzione unica sui due parametri). `testo(…)` dà lo stesso termine
+    da leggere («139 / 20», «1510×2 / 100»), senza registrarlo. Una statistica che il personaggio non ha vale 0."""
+
+    def __init__(self, c: dict, t: dict | None = None):
+        self.c = c
+        self.t = T(totals(c.get("stats") or [])) if t is None else t
+        self.termini: list[dict] = []
+        self._esiti: dict[tuple, dict] = {}
+
+    def _riga(self, rif: Any) -> tuple[dict | None, float]:
+        stats = self.c.get("stats") or []
+        if _num_rif(rif):
+            r = emergent(stats, stat_id=rif)
+            return r, (stat_total(r) if r else 0)
+        if rif in BASE_STATS:
+            r = next((x for x in stats if x.get("code") == rif), None)
+            return r, self.t[rif]
+        r = emergent(stats, flag=rif)
+        return r, (stat_total(r) if r else 0)
+
+    def _parametro(self, sid: int | None, parametro: str, base: float) -> dict:
+        chiave = (sid, parametro, base)
+        if chiave not in self._esiti:
+            self._esiti[chiave] = calcolo.calcola(base, calcolo.per_contributo(_mods(self.c), sid, parametro))
+        return self._esiti[chiave]
+
+    def parti(self, rif: Any, divisore: Any = 1, molt: Any = 1) -> dict:
+        """Il termine, calcolato, senza registrarlo."""
+        r, valore = self._riga(rif)
+        sid = r.get("stat_id") if r else None
+        div_formula = num(divisore) if divisore is not None else 1
+        e_f = self._parametro(sid, "fattore", 1)
+        e_d = self._parametro(sid, "divisore", div_formula)
+        fattore, div = e_f["valore"], e_d["valore"]
+        return {"statistica_id": sid, "codice": (r.get("code") if r else None) or (rif if isinstance(rif, str) else None),
+                "valore": valore, "molt": num(molt), "divisore_formula": div_formula, "fattore": fattore, "divisore": div,
+                "contributo": _div(num(valore) * num(molt) * fattore, div), "esiti": {"fattore": e_f, "divisore": e_d}}
+
+    def __call__(self, rif: Any, divisore: Any = 1, molt: Any = 1) -> float:
+        p = self.parti(rif, divisore, molt)
+        self.termini.append(p)
+        return p["contributo"]
+
+    def testo(self, rif: Any, divisore: Any = 1, molt: Any = 1, sep: str = " / ") -> str:
+        """Il termine da leggere: il valore, «×moltiplicatore», «×fattore» se non è 1, «/ divisore» se non è 1 (`sep`:
+        come la formula scrive la divisione, «/» o « / »)."""
+        p = self.parti(rif, divisore, molt)
+        s = _f(p["valore"])
+        if p["molt"] != 1:
+            s += f"×{_f(p['molt'])}"
+        if p["fattore"] != 1:
+            s += f"×{_f(p['fattore'])}"
+        if p["divisore"] != 1:
+            s += f"{sep}{_f(p['divisore'])}"
+        return s
+
+    def esiti(self) -> list[dict]:
+        """Gli esiti dei parametri dei contributi registrati che qualche modificatore ha toccato, uno per statistica
+        e parametro: entrano nella spiegazione della derivata (D17)."""
+        out, visti = [], set()
+        for p in self.termini:
+            for nome, e in p["esiti"].items():
+                if (p["statistica_id"], nome) in visti or not (e["applicati"] or e["scartati"]):
+                    continue
+                visti.add((p["statistica_id"], nome))
+                out.append(e)
+        return out
+
+
+def _esito_contributo(e: dict) -> dict:
+    """L'esito di un parametro del contributo nella forma delle risposte: base, valore, e che cosa lo ha cambiato o
+    no, **senza nomi** (D53: uno status nascosto al giocatore agisce sui numeri, ma il suo nome lo legge solo il
+    Master; i nomi stanno nella spiegazione della derivata, che le risposte filtrano per chi legge)."""
+    def voce(m: dict) -> dict:
+        return {"effetto": calcolo.testo_effetto(m), "effetto_tipo": m.get("effetto") or calcolo.PERMANENTE,
+                **({"motivo": str(m["motivo"]).split(":")[0]} if m.get("motivo") else {})}
+    return {"base": clean(e["base"]), "valore": clean(e["valore"]), "applicati": [voce(m) for m in e["applicati"]],
+            "scartati": [voce(m) for m in e["scartati"]]}
+
+
+def contributi_out(termini: list[dict]) -> list[dict]:
+    """I termini di una formula nella forma delle risposte (`derived[].contributi`)."""
+    return [{"statistica_id": p["statistica_id"], "codice": p["codice"], "valore": clean(num(p["valore"])),
+             "molt": clean(p["molt"]), "divisore_formula": clean(p["divisore_formula"]), "fattore": clean(p["fattore"]),
+             "divisore": clean(p["divisore"]), "contributo": clean(p["contributo"]),
+             "esiti": {k: _esito_contributo(e) for k, e in p["esiti"].items()}} for p in termini]
+
+
 # Massimi e rigenerazioni delle risorse (HP, MP, SP, KI…) non sono più formule Python: vengono dai dati delle risorse
 # che la scheda possiede (`c["risorse"]`, preparato da app/risorse.py; passo 4, D9). I tre «posti» qui sotto dicono solo
 # dove compaiono nell'elenco, che resta nell'ordine di sempre.
+# Ogni formula legge le statistiche con `k` (`Contributi`, D113 §5): `calc(k, c[, p])` dà il numero, `explain(k, c[, p])`
+# lo stesso calcolo da leggere (`k.testo`).
 DERIVED: list[dict] = [
     {"slot": "risorse_sistema"},   # massimo delle risorse di sistema
     {"key": "carico", "label": "Carico massimo", "fmt": "kg", "src": "Regole",
-     "calc": lambda t, c: 50 + t["STR"] * 2, "formula": "50 + STR×2 kg"},
-    # Con la Fortuna (statistica emergente con il flag `fortuna`, D9) l'Evasione è (DEX + Fortuna)/20
+     "calc": lambda k, c: 50 + k("STR", molt=2), "formula": "50 + STR×2 kg",
+     "explain": lambda k, c: f"50 + {k.testo('STR', molt=2)} kg"},
+    # D113 §5: due termini, la Destrezza e la Fortuna (statistica emergente con il flag `fortuna`, D9), ciascuno con il
+    # suo contributo: un modificatore sulla Fortuna cambia solo il suo
     {"key": "evasione", "label": "Evasione", "fmt": "pct", "src": "Regole", "params": {"divisore": 20},
-     "calc": lambda t, c, p: _div(t["DEX"] + emergent_total(c, flag="fortuna"), p["divisore"]), "formula": "DEX / 20 %",
-     "formula_for": lambda c, p: (f"(DEX + {_code(c, 'fortuna')}) / {_f(p['divisore'])} %" if _has_flag(c, "fortuna")
-                                  else f"DEX / {_f(p['divisore'])} %"),
-     "explain": lambda t, c, p: (f"({_f(t['DEX'])} + {_f(emergent_total(c, flag='fortuna'))}) / {_f(p['divisore'])}"
-                                 if _has_flag(c, "fortuna") else f"{_f(t['DEX'])} / {_f(p['divisore'])}")},
+     "calc": lambda k, c, p: k("DEX", p["divisore"]) + (k("fortuna", p["divisore"]) if _has_flag(c, "fortuna") else 0),
+     "formula": "DEX / 20 %",
+     "formula_for": lambda c, p: (f"DEX / {_f(p['divisore'])} + {_code(c, 'fortuna')} / {_f(p['divisore'])} %"
+                                  if _has_flag(c, "fortuna") else f"DEX / {_f(p['divisore'])} %"),
+     "explain": lambda k, c, p: (f"{k.testo('DEX', p['divisore'])} + {k.testo('fortuna', p['divisore'])}"
+                                 if _has_flag(c, "fortuna") else k.testo("DEX", p["divisore"]))},
     {"key": "precisione", "label": "Precisione", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: 70 + t["DEX"] / 10, "formula": "70 + DEX/10 %"},
+     "calc": lambda k, c: 70 + k("DEX", 10), "formula": "70 + DEX/10 %",
+     "explain": lambda k, c: f"70 + {k.testo('DEX', 10, sep='/')}"},
     {"slot": "regen_sistema"},     # rigenerazioni delle risorse di sistema mostrate sulla scheda
     {"key": "bonusExp", "label": "Bonus EXP", "fmt": "pct", "src": "Regole", "params": {"divisore": 20},
-     "calc": lambda t, c, p: _div(t["INT"], p["divisore"]), "formula": "INT / 20 %",
+     "calc": lambda k, c, p: k("INT", p["divisore"]), "formula": "INT / 20 %",
      "formula_for": lambda c, p: f"INT / {_f(p['divisore'])} %",
-     "explain": lambda t, c, p: f"{_f(t['INT'])} / {_f(p['divisore'])}"},
+     "explain": lambda k, c, p: k.testo("INT", p["divisore"])},
     {"key": "moltFis", "label": "Molt. danno fisico", "fmt": "mult", "src": "Regole",
-     "calc": lambda t, c: 1 + t["STR"] / 100, "formula": "1 + STR/100"},
+     "calc": lambda k, c: 1 + k("STR", 100), "formula": "1 + STR/100",
+     "explain": lambda k, c: f"1 + {k.testo('STR', 100, sep='/')}"},
     {"key": "moltMag", "label": "Molt. danno magico", "fmt": "mult", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda t, c: 1 + t["INT"] / magic_divisor(c),
+     "calc": lambda k, c: 1 + k("INT", magic_divisor(c)),
      "formula": "1 + INT / divisore",
      "formula_for": lambda c: f"1 + INT/{magic_divisor(c)}",
-     "explain": lambda t, c: f"1 + {_f(t['INT'])}/{magic_divisor(c)}",
+     "explain": lambda k, c: f"1 + {k.testo('INT', magic_divisor(c), sep='/')}",
      "note": lambda c: (f"Divisore base 100, −10 per ogni grado di nucleo e talento magico "
                         f"(nucleo {magic(c)['nucleo']}, talenti {magic(c)['talenti']}).")},
     {"key": "difesa", "label": "Difesa", "fmt": "int1", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda t, c: t["VIT"] / 10 + num(equip(c)["difesa"]) * (1 + t["VIT"] / 100),
+     "calc": lambda k, c: k("VIT", 10) + num(equip(c)["difesa"]) * (1 + k("VIT", 100)),
      "formula": "VIT/10 + Difesa equip × (1 + VIT/100)",
-     "explain": lambda t, c: f"{_f(t['VIT'])}/10 + {_f(num(equip(c)['difesa']))} × (1 + {_f(t['VIT'])}/100)",
+     "explain": lambda k, c: f"{k.testo('VIT', 10, sep='/')} + {_f(num(equip(c)['difesa']))} × (1 + {k.testo('VIT', 100, sep='/')})",
      "note": lambda c: "Si sottrae al danno fisico subito (minimo 1)."},
     {"key": "difesaMag", "label": "Difesa magica", "fmt": "int1", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda t, c: t["INT"] / 10 + num(equip(c)["difesaMagica"]) * (1 + t["INT"] / 100),
+     "calc": lambda k, c: k("INT", 10) + num(equip(c)["difesaMagica"]) * (1 + k("INT", 100)),
      "formula": "INT/10 + Difesa magica equip × (1 + INT/100)",
-     "explain": lambda t, c: f"{_f(t['INT'])}/10 + {_f(num(equip(c)['difesaMagica']))} × (1 + {_f(t['INT'])}/100)",
+     "explain": lambda k, c: f"{k.testo('INT', 10, sep='/')} + {_f(num(equip(c)['difesaMagica']))} × (1 + {k.testo('INT', 100, sep='/')})",
      "note": lambda c: "Riduce gli effetti magici ostili; il danno magico diretto ignora la Difesa fisica."},
     {"key": "iniziativa", "label": "Iniziativa", "fmt": "dec", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda t, c: 10 + t["DEX"] / 10, "formula": "10 + DEX/10",
+     "calc": lambda k, c: 10 + k("DEX", 10), "formula": "10 + DEX/10",
+     "explain": lambda k, c: f"10 + {k.testo('DEX', 10, sep='/')}",
      "note": lambda c: "Ordine di turno decrescente; a parità agisce chi ha più DEX."},
     {"key": "critico", "label": "Prob. critico", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
-     "calc": lambda t, c: 5 + t["DEX"] / 40, "formula": "5 + DEX/40 % (max 75%)",
+     "calc": lambda k, c: 5 + k("DEX", 40), "formula": "5 + DEX/40 % (max 75%)",
+     "explain": lambda k, c: f"5 + {k.testo('DEX', 40, sep='/')}",
      "note": lambda c: "Il critico raddoppia il danno. I bonus degli oggetti si sommano, sempre entro il 75%."},
     {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
-     "calc": lambda t, c: (num(equip(c)["blocco"]) + t["STR"] / 40) if num(equip(c)["blocco"]) > 0 else 0,
+     "calc": lambda k, c: (num(equip(c)["blocco"]) + k("STR", 40)) if num(equip(c)["blocco"]) > 0 else 0,
      "formula": "Blocco scudo + STR/40 % (solo con scudo, max 75%)",
-     "explain": lambda t, c: (f"{_f(num(equip(c)['blocco']))} + {_f(t['STR'])}/40" if num(equip(c)["blocco"]) > 0
+     "explain": lambda k, c: (f"{_f(num(equip(c)['blocco']))} + {k.testo('STR', 40, sep='/')}" if num(equip(c)["blocco"]) > 0
                               else "nessuno scudo equipaggiato → 0"),
      "note": lambda c: "Un blocco riuscito annulla il colpo."},
     {"key": "attacchi", "label": "Attacchi per turno", "fmt": "dec", "src": "Regole",
-     "calc": lambda t, c: 1 + t["DEX"] * 0.005, "formula": "1 + DEX×0.005"},
+     "calc": lambda k, c: 1 + k("DEX", molt=0.005), "formula": "1 + DEX×0.005",
+     "explain": lambda k, c: f"1 + {k.testo('DEX', molt=0.005)}"},
     {"key": "velocita", "label": "Velocità movimento", "fmt": "pct", "src": "Regole",
-     "calc": lambda t, c: 100 + t["DEX"] / 5, "formula": "100 + DEX/5 %"},
+     "calc": lambda k, c: 100 + k("DEX", 5), "formula": "100 + DEX/5 %",
+     "explain": lambda k, c: f"100 + {k.testo('DEX', 5, sep='/')}"},
     {"key": "resVeleni", "label": "Res. veleni", "fmt": "pct", "src": "Regole", "params": {"divisore": 5},
-     "calc": lambda t, c, p: _div(t["VIT"], p["divisore"]), "formula": "VIT / 5 %",
+     "calc": lambda k, c, p: k("VIT", p["divisore"]), "formula": "VIT / 5 %",
      "formula_for": lambda c, p: f"VIT / {_f(p['divisore'])} %",
-     "explain": lambda t, c, p: f"{_f(t['VIT'])} / {_f(p['divisore'])}"},
+     "explain": lambda k, c, p: k.testo("VIT", p["divisore"])},
     {"key": "resElementi", "label": "Res. elementi", "fmt": "pct", "src": "Regole", "params": {"divisore": 10},
-     "calc": lambda t, c, p: _div(t["VIT"], p["divisore"]), "formula": "VIT / 10 %",
+     "calc": lambda k, c, p: k("VIT", p["divisore"]), "formula": "VIT / 10 %",
      "formula_for": lambda c, p: f"VIT / {_f(p['divisore'])} %",
-     "explain": lambda t, c, p: f"{_f(t['VIT'])} / {_f(p['divisore'])}"},
+     "explain": lambda k, c, p: k.testo("VIT", p["divisore"])},
     # Derivate delle statistiche avanzate: compaiono solo se il PG ha quella statistica
-    # `bonusFortuna(divisore=100)`: «Re dei Giochi» è `imposta divisore = 50`, «All In» `imposta divisore = 1` (D9, D17)
+    # `bonusFortuna(divisore=100)`: il divisore della formula è il punto di partenza del divisore del contributo della
+    # Fortuna (D113 §5): «Re dei Giochi» ne raddoppia il fattore, «All In» lo porta a 1 (D9, D17, D113 §4)
     {"key": "bonusFortuna", "label": "Bonus Fortuna sui tiri", "fmt": "dec", "src": "Regole", "only_flag": "fortuna",
      "params": {"divisore": 100},
-     "calc": lambda t, c, p: _div(emergent_total(c, flag="fortuna"), p["divisore"]), "formula": "Fortuna / 100",
+     "calc": lambda k, c, p: k("fortuna", p["divisore"]), "formula": "Fortuna / 100",
      "formula_for": lambda c, p: f"{_code(c, 'fortuna')} / {_f(p['divisore'])}",
-     "explain": lambda t, c, p: f"{_f(emergent_total(c, flag='fortuna'))} / {_f(p['divisore'])}"},
+     "explain": lambda k, c, p: k.testo("fortuna", p["divisore"])},
     {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
 ]
 DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati
@@ -346,14 +465,12 @@ DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scr
 # cambiare un parametro invece del valore finale, il nome del parametro. Aggiungere una derivata o un parametro è una
 # modifica di questo elenco, cioè del codice.
 #
-# **Il tetto (D69).** Critico e blocco hanno un tetto, applicato come **ultimo passo** del calcolo: è il parametro
-# `tetto` di quelle due derivate (predefinito 75), dichiarato qui sopra con la chiave `tetto`. Solo un modificatore
-# che punta a quel parametro lo cambia (`imposta`, `somma`, `aumenta`, con le precedenze di D17), ed è ammesso solo
-# se viene da un **talento**: cioè da una passiva che un talento posseduto concede (D82). Le altre derivate non ne
-# hanno (D9, D17).
+# **Il tetto (D69, D116).** Critico e blocco hanno un tetto, applicato come **ultimo passo** del calcolo: è il
+# parametro `tetto` di quelle due derivate (predefinito 75), dichiarato qui sopra con la chiave `tetto`. Solo un
+# modificatore che punta a quel parametro lo cambia (`imposta`, `somma`, `aumenta`, con le precedenze di D17).
+# **Chi lo porta non conta (D116)**: un'abilità passiva concessa da qualunque fonte, uno status. Riservarlo ai talenti
+# è un'indicazione di design del Master, non una regola del codice: l'editor avvisa. Le altre derivate non ne hanno.
 PARAMETRO_TETTO = "tetto"
-FONTE_DEL_TETTO = "talento"  # `voce.tipo` della sola fonte che può cambiare un tetto
-MOTIVO_TETTO = "il tetto lo cambia solo un talento"
 DERIVATE = {d["key"]: {"label": d["label"],
                        "parametri": {**(d.get("params") or {}),
                                      **({PARAMETRO_TETTO: d["tetto"]} if d.get("tetto") is not None else {})}}
@@ -385,22 +502,26 @@ def parametri(d: dict, c: dict) -> tuple[dict, list[dict]]:
     return valori, esiti
 
 
-def _calc(d: dict, t: dict, c: dict, p: dict) -> float:
-    return d["calc"](t, c, p) if "params" in d else d["calc"](t, c)
+def _calc(d: dict, k: Contributi, c: dict, p: dict) -> float:
+    return d["calc"](k, c, p) if "params" in d else d["calc"](k, c)
 
 
 def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
-    """Il valore di una derivata, dalla **funzione unica**: la formula (che legge i parametri già modificati) dà la
-    base; il bonus degli oggetti è un `somma` (D25); poi i modificatori sul valore finale. **Il tetto** delle derivate
-    che ne hanno uno (critico, blocco) è l'ultimo passo (D69): ciò che eccede si perde.
+    """Il valore di una derivata, dalla **funzione unica**: la formula (che legge i parametri già modificati e i
+    **contributi** delle statistiche, D113 §5) dà la base; il bonus degli oggetti è un `somma` (D25); poi i
+    modificatori sul valore finale. **Il tetto** delle derivate che ne hanno uno (critico, blocco) è l'ultimo passo
+    (D69): ciò che eccede si perde.
     Ritorna {base (la formula, entro il tetto: ciò che si mostra), grezza (la formula non tagliata: da lì parte il
-    calcolo), bonus, valore, parametri, esito (del valore finale), esiti_parametri, tetto (None per le derivate
-    senza tetto; altrimenti `tetto_esito`, con `tagliato` e `prima` = il valore prima del taglio)}."""
-    t = T(totals(c.get("stats") or [])) if t is None else t
+    calcolo), bonus, valore, parametri, esito (del valore finale), esiti_parametri (dei parametri della formula, del
+    tetto e dei contributi toccati da un modificatore), contributi (i termini della formula: `Contributi.termini`),
+    tetto (None per le derivate senza tetto; altrimenti `tetto_esito`, con `tagliato` e `prima` = il valore prima del
+    taglio)}."""
+    k = Contributi(c, t)
     p, esiti_p = parametri(d, c)
     tetto = tetto_esito(d, c)
     limite = tetto["valore"] if tetto is not None else None
-    grezza = _calc(d, t, c, p)
+    grezza = _calc(d, k, c, p)
+    esiti_p = [*esiti_p, *k.esiti()]
     base = _cap(limite, grezza)  # la base che si mostra: la formula, entro il tetto
     bonus = num((c.get("item_bonus") or {}).get(d["key"]))
     mods = d["mods"](c) if "mods" in d else calcolo.per_derivata(_mods(c), d["key"])
@@ -411,31 +532,37 @@ def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
         if tetto["esito"] is not None:
             esiti_p = [*esiti_p, tetto["esito"]]
     return {"base": base, "grezza": grezza, "bonus": bonus, "valore": _cap(limite, esito["valore"]), "parametri": p,
-            "esito": esito, "esiti_parametri": esiti_p, "tetto": tetto}
+            "esito": esito, "esiti_parametri": esiti_p, "contributi": k.termini, "tetto": tetto}
 
 
 def tetto_esito(d: dict, c: dict) -> dict | None:
-    """**Il tetto di una derivata** (D69), dalla funzione unica: parte dal valore dichiarato (75) e lo cambiano solo i
-    modificatori sul parametro `tetto` che vengono da un **talento**, cioè da una passiva concessa da un talento che
-    il portatore possiede (`origine.fonte_tipo`). Quelli di ogni altra origine (uno status, una passiva che non viene
-    da un talento, un titolo, una classe, una razza) sono scartati, con il motivo.
-    None se la derivata non ha un tetto. Altrimenti {predefinito, valore, cambiato_da [{id, nome, passiva}: i talenti
-    che lo hanno cambiato], esito (del calcolo, None se nessun modificatore lo riguarda)}."""
+    """**Il tetto di una derivata** (D69, D116), dalla funzione unica: parte dal valore dichiarato (75) e lo cambiano
+    **tutti** i modificatori sul parametro `tetto`, da qualunque origine: un'abilità passiva concessa da qualunque
+    fonte, uno status. Chi lo porta non conta (D116).
+    None se la derivata non ha un tetto. Altrimenti {predefinito, valore, cambiato_da [{id, nome, passiva, origine}:
+    chi lo ha cambiato: `passiva` = l'abilità (o lo status) che porta la riga, `nome`/`id` = la fonte che la concede,
+    se c'è], esito (del calcolo, None se nessun modificatore lo riguarda)}. Uno status nascosto al giocatore (D53)
+    compare senza nome, `nascosto`: il nome lo legge il Master nella spiegazione della derivata."""
     if d.get("tetto") is None:
         return None
     predefinito = d["tetto"]
     mods = calcolo.per_derivata(_mods(c), d["key"], PARAMETRO_TETTO)
     if not mods:
         return {"predefinito": predefinito, "valore": predefinito, "cambiato_da": [], "esito": None}
-    ammessi = [m for m in mods if (m.get("origine") or {}).get("fonte_tipo") == FONTE_DEL_TETTO]
-    esito = calcolo.calcola(predefinito, ammessi)
-    esito["scartati"] = [*esito["scartati"], *({**m, "motivo": MOTIVO_TETTO} for m in mods if m not in ammessi)]
+    esito = calcolo.calcola(predefinito, mods)
     da, visti = [], set()
     for m in esito["applicati"]:
         o = m.get("origine") or {}
-        if o.get("fonte_id") not in visti:
-            visti.add(o.get("fonte_id"))
-            da.append({"id": o.get("fonte_id"), "nome": o.get("fonte_nome"), "passiva": o.get("nome")})
+        chiave = (o.get("tipo"), o.get("id"), o.get("fonte_id"))
+        if chiave in visti:
+            continue
+        visti.add(chiave)
+        if o.get("nascosto"):
+            da.append({"id": None, "nome": None, "passiva": None, "origine": o.get("tipo"), "nascosto": True})
+        else:
+            da.append({"id": None if o.get("fonte_nascosta") else o.get("fonte_id"),
+                       "nome": None if o.get("fonte_nascosta") else o.get("fonte_nome"),
+                       "passiva": o.get("nome"), "origine": o.get("tipo")})
     return {"predefinito": predefinito, "valore": esito["valore"], "cambiato_da": da, "esito": esito}
 
 
@@ -474,26 +601,32 @@ def _code(c: dict, flag: str) -> str:
 #   FORMULA = {base, fonte, termini: [{stat_id | risorsa_id, ref (codice mostrato), molt, div}]}
 # Qui le si legge soltanto, per id: nessun accesso al database.
 
-def formula_value(f: dict, c: dict, res_max: Callable[[int], float] | None = None) -> float:
-    """L'unica valutazione di una formula-dato: base + Σ riferimento × moltiplicatore / divisore. Il riferimento è una
-    statistica (per id) oppure il massimo di una risorsa (`res_max`, D28). Statistica o risorsa assente = 0."""
+def formula_value(f: dict, c: dict, res_max: Callable[[int], float] | None = None,
+                  k: Contributi | None = None) -> float:
+    """L'unica valutazione di una formula-dato: base + Σ termini. Un termine è il massimo di una risorsa (`res_max`,
+    D28) × moltiplicatore / divisore, oppure il **contributo** di una statistica (per id) con il moltiplicatore e il
+    divisore del termine (`Contributi`, D113 §5: i modificatori del contributo valgono anche qui). `k` = il lettore
+    dei termini da usare (registra i contributi); senza, se ne usa uno nuovo. Statistica o risorsa assente = 0."""
+    k = Contributi(c) if k is None else k
     v = num(f.get("base"))
     for t in f.get("termini") or []:
         if t.get("risorsa_id") is not None:
             ref = res_max(t["risorsa_id"]) if res_max else 0
-        else:
-            ref = emergent_total(c, stat_id=t["stat_id"]) if t.get("stat_id") is not None else 0
-        v += num(ref) * num(t.get("molt")) / (num(t.get("div")) or 1)
+            v += num(ref) * num(t.get("molt")) / (num(t.get("div")) or 1)
+        elif t.get("stat_id") is not None:
+            v += k(t["stat_id"], num(t.get("div")) or 1, num(t.get("molt")))
     return v
 
 
-def formula_text_of(f: dict, val: Callable[[dict], str] | None = None) -> str:
+def formula_text_of(f: dict, val: Callable[[dict], str] | None = None,
+                    div_di: Callable[[dict], float] | None = None) -> str:
     """Testo di una formula-dato: «100 + VIT×15», «50 + (STR+DEX)×5», «VIT / 30». I termini vicini con lo stesso
-    moltiplicatore e divisore si raggruppano. Con `val` ogni riferimento è sostituito dal suo valore (spiegazione)."""
+    moltiplicatore e divisore si raggruppano. Con `val` ogni riferimento è sostituito dal suo valore (spiegazione);
+    con `div_di` il divisore di un termine è quello che vale adesso (il divisore del contributo, D113 §5)."""
     groups: list[tuple[tuple[float, float], list[str]]] = []
     for t in f.get("termini") or []:
         ref = val(t) if val else (f"{t.get('ref')} max" if t.get("risorsa_id") is not None else str(t.get("ref")))
-        key = (num(t.get("molt")), num(t.get("div")) or 1)
+        key = (num(t.get("molt")), (div_di(t) if div_di else num(t.get("div"))) or 1)
         if groups and groups[-1][0] == key:
             groups[-1][1].append(ref)
         else:
@@ -534,6 +667,7 @@ def resource_max_fn(c: dict) -> Callable[[int], float]:
     Una risorsa che la scheda non possiede vale 0; lo stesso un riferimento circolare (rifiutato già al salvataggio)."""
     owned = {r["id"]: r for r in c.get("risorse") or []}
     ib = c.get("item_bonus") or {}
+    contributi = Contributi(c)
     fatte: dict[int, float] = {}
     in_corso: set[int] = set()
 
@@ -545,7 +679,7 @@ def resource_max_fn(c: dict) -> Callable[[int], float]:
             return 0
         in_corso.add(rid)
         # la funzione unica: formula → bonus degli oggetti (`somma`) → modificatori sul massimo di questa risorsa
-        fatte[rid] = clean(calcolo.calcola(formula_value(r["max"], c, mx),
+        fatte[rid] = clean(calcolo.calcola(formula_value(r["max"], c, mx, contributi),
                                            calcolo.implicito("Oggetti", ib.get(r["code"]))
                                            + calcolo.per_risorsa(_mods(c), rid))["valore"])
         in_corso.discard(rid)
@@ -623,16 +757,25 @@ def _resource_derived(c: dict) -> dict[str, list[dict]]:
     """Le derivate che vengono dalle risorse possedute, nella stessa forma delle voci di DERIVED, divise per posto."""
     mx = resource_max_fn(c)
 
-    def val(t: dict) -> str:
-        return _f(mx(t["risorsa_id"]) if t.get("risorsa_id") is not None else emergent_total(c, stat_id=t.get("stat_id")))
+    def val(k: Contributi, t: dict) -> str:
+        if t.get("risorsa_id") is not None:
+            return _f(mx(t["risorsa_id"]))
+        p = k.parti(t.get("stat_id"), num(t.get("div")) or 1, num(t.get("molt")))
+        return _f(p["valore"]) + (f"×{_f(p['fattore'])}" if p["fattore"] != 1 else "")
+
+    def div_di(k: Contributi, t: dict) -> float:
+        if t.get("risorsa_id") is not None or t.get("stat_id") is None:
+            return num(t.get("div"))
+        return k.parti(t["stat_id"], num(t.get("div")) or 1, num(t.get("molt")))["divisore"]
 
     def voce(key: str, label: str, fmt: str, f: dict, coda: str = "", note: str | None = None,
              risorsa_id: int | None = None) -> dict:
         # i modificatori di un massimo sono quelli della risorsa (per id); una rigenerazione non ne ha
         d = {"key": key, "label": label, "fmt": fmt, "src": f.get("fonte") or "Regole",
-             "calc": lambda t, c2, f=f: formula_value(f, c2, mx),
+             "calc": lambda k, c2, f=f: formula_value(f, c2, mx, k),
              "mods": lambda c2, rid=risorsa_id: calcolo.per_risorsa(_mods(c2), rid),
-             "formula": formula_text_of(f) + coda, "explain": lambda t, c2, f=f: formula_text_of(f, val) + coda}
+             "formula": formula_text_of(f) + coda,
+             "explain": lambda k, c2, f=f: formula_text_of(f, lambda t: val(k, t), lambda t: div_di(k, t)) + coda}
         if note:
             d["note"] = lambda c2, note=note: note
         return d
@@ -709,16 +852,12 @@ def formula_text(d: dict, c: dict, p: dict | None = None) -> str:
 
 
 def explain(d: dict, c: dict, p: dict | None = None) -> str:
-    t = T(totals(c.get("stats") or []))
-    if "explain" in d:
-        if "params" in d:
-            return d["explain"](t, c, parametri(d, c)[0] if p is None else p)
-        return d["explain"](t, c)
-    s = re.sub(r" \(.*\)$", "", d["formula"])
-    s = re.sub(r" %$", "", s)
-    # Le formule scritte come testo leggono solo le quattro statistiche di sistema (D6): ogni parola che è uno di
-    # quei codici diventa il suo valore. Chi usa una statistica emergente ha la sua `explain`.
-    return re.sub(r"\w+", lambda m: _f(t[m.group(0)]) if m.group(0) in BASE_STATS and m.group(0) in t else m.group(0), s)
+    """Il calcolo della formula da leggere, con i valori e i **contributi** di adesso (D113 §5: «1510×2 / 100»).
+    Ogni derivata ha la sua `explain`, scritta con `k.testo`."""
+    k = Contributi(c)
+    if "params" in d:
+        return d["explain"](k, c, parametri(d, c)[0] if p is None else p)
+    return d["explain"](k, c)
 
 
 def derived(c: dict) -> list[dict]:
@@ -734,6 +873,8 @@ def derived(c: dict) -> list[dict]:
             "src": d["src"], "note": d["note"](c) if "note" in d else None,
             # `cap` = il tetto che vale adesso per questo personaggio (D69); `tetto` dice se ha tagliato e chi lo ha cambiato
             "cap": clean(e["tetto"]["valore"]) if e["tetto"] is not None else None, "disputed": False,
+            # D113 §5: i termini della formula, ciascuno con il contributo della sua statistica
+            "contributi": contributi_out(e["contributi"]),
         }
         if e["tetto"] is not None:
             riga["tetto"] = _tetto_out(e["tetto"])

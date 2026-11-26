@@ -146,7 +146,10 @@ def abilities_of(c: Character) -> list[dict]:
     return USO.per_motore(object_session(c), c)
 
 
-STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
+# D117: anche il Bonus Fortuna, che il motore somma al tiro per colpire e al tiro del critico di chi agisce (0 per chi
+# non ha la Fortuna: la derivata non c'è)
+STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa",
+                "bonusFortuna")
 
 
 def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
@@ -156,13 +159,16 @@ def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
     applica per ultimo anche a ciò che gli status aggiungono dal vivo).
     Si calcolano senza ciò che gli status fanno al valore finale di una derivata: quello lo aggiunge il motore dal
     vivo, leggendo gli status nello stato (engine.stat), così non conta due volte e cambia appena uno status arriva
-    o scade. Ciò che gli status fanno alle statistiche (STR, VIT…), ai parametri e ai massimi è già qui dentro."""
+    o scade. Ciò che gli status fanno alle statistiche (STR, VIT…), ai parametri e ai massimi è già qui dentro.
+    `calcolo` c'è anche per un valore che il tetto ha tagliato (base ≠ valore): il motore somma il Bonus Fortuna al
+    critico **prima** del tetto (D117, D69), quindi gli serve il valore non tagliato."""
     fermi = {**ri, "modificatori": calcolo.senza_vivi(ri.get("modificatori"))}
     d = rules.derived_combat(fermi, STAT_SCONTRO)
     stat_vals = {k: rules.num((d.get(k) or {}).get("valore")) for k in STAT_SCONTRO}
     stat_vals["moltFis"] = stat_vals["moltFis"] or 1
     stat_vals["moltMag"] = stat_vals["moltMag"] or 1
-    return (stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items() if v["mods"]},
+    return (stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items()
+                        if v["mods"] or rules.num(v["base"]) != rules.num(v["valore"])},
             {k: v["tetto"] for k, v in d.items() if v.get("tetto") is not None})
 
 

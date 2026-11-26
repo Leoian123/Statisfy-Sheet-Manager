@@ -188,7 +188,7 @@ def _mech(cooldown: dict) -> dict:
 
 def _due(abilita_id: int) -> dict:
     """Il modificatore di una passiva che dà un uso in più, come arriva al motore con l'abilità."""
-    return {"mods": [{"tipo": "somma", "valore": 1, "fonte": "passiva", "ordine": ["", 0], "bersaglio_tipo": "usi_ricarica",
+    return {"mods": [{"tipo": "somma", "valore": 1, "effetto": "permanente", "ordine": ["", 0], "bersaglio_tipo": "usi_ricarica",
                       "abilita_id": abilita_id, "origine": {"tipo": "abilita", "nome": "Doppio"}}]}
 
 
@@ -437,11 +437,12 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
     altro = dardo_arcano(client, master, DUE_TURNI, "Dardo di Ghiaccio")
     iid = dai(client, master, dardo, grado=10)["id"]
     a2 = dai(client, master, altro)["id"]
-    # l'abilità è obbligatoria, è una che si usa, e gli usi sono almeno uno: come per una passiva del catalogo
+    # l'abilità è obbligatoria, è del catalogo, e gli usi sono almeno uno: come per una passiva del catalogo (una
+    # passiva indicata è ammessa: D113 §13.1, tests/test_d84_d86.py)
     assert specializza(client, master, iid, [{"bersaglio_tipo": "usi_ricarica", "tipo": "somma", "valore": 1}], atteso=422)
     assert "almeno 1" in specializza(client, master, iid, [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
     buona = passiva(client, master, "Mano lesta", [usi_mod(dardo)])["id"]
-    assert "che si usa" in specializza(client, master, iid, [usi_mod(buona)], atteso=422)["detail"]
+    assert "del catalogo" in specializza(client, master, iid, [usi_mod(10 ** 6)], atteso=422)["detail"]
     # la passiva concessa vale «usando Dardo Arcano»: gli usi di un'altra abilità, scritti lì, non contano (D112)
     specializza(client, master, iid, [usi_mod(dardo, 2), usi_mod(altro, 2)])
     assert stato(client, master, a2)[2] == 1 and stato(client, master, iid)[2] == 3
@@ -460,7 +461,7 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
         pid = db.get(Particolarita, db.scalar(select(func.max(Particolarita.id)))).abilita_id
 
         def rifiutata(**campi) -> bool:
-            db.add(Modificatore(**{"tipo": "aumenta", "fonte": "passiva", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
+            db.add(Modificatore(**{"tipo": "aumenta", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
             try:
                 db.flush()
             except IntegrityError:
@@ -492,7 +493,7 @@ def test_revision_0029_constants_equal_the_app(client):
     assert rev.revision == "0029"
     # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
     assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status")
+    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status", "contributo")  # D113: + `contributo` (0037)
     assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE + " OR ")   # la 0032 aggiunge due casi in coda
     prima = ScriptDirectory.from_config(_config()).get_revision("0025").module
     assert rev.BERSAGLIO_COERENTE_PRIMA == prima.BERSAGLIO_COERENTE

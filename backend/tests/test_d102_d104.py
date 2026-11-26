@@ -281,7 +281,7 @@ def test_d104_holds_for_a_passive_gained_and_lost_and_for_a_cooldown_in_turns(cl
 
 
 def _somma_usi(abilita_id: int, valore: int) -> dict:
-    return {"mods": [{"tipo": "somma", "valore": valore, "fonte": "passiva", "ordine": ["", 0], "bersaglio_tipo": "usi_ricarica",
+    return {"mods": [{"tipo": "somma", "valore": valore, "effetto": "permanente", "ordine": ["", 0], "bersaglio_tipo": "usi_ricarica",
                       "abilita_id": abilita_id, "origine": {"tipo": "abilita", "nome": "Doppio"}}]}
 
 

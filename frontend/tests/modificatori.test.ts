@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Modificatore, Spiegazione, VocabolarioMod } from "../src/api/modificatori.ts";
+import type { Contributo, Modificatore, Spiegazione, VocabolarioMod } from "../src/api/modificatori.ts";
 import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
 import {
-  bozzaDa, bozzaVuota, conBersaglio, eModificato, erroreBozze, numero, parametriDi, righeDa, righeSpiegazione, testoBozza, testoModificatori,
-  type Bozza,
+  AVVISO_LIMITE, avvisoLimite, bozzaDa, bozzaVuota, conBersaglio, contributiCambiati, eModificato, erroreBozze, numero, parametriDi, righeDa,
+  righeSpiegazione, rigaTetto, testoBozza, testoContributo, testoModificatori, type Bozza,
 } from "../src/lib/modificatori.ts";
 import { rigaParticolarita, testoParticolarita, testoPotenza } from "../src/lib/pgAbilita.ts";
 
@@ -22,7 +22,7 @@ const VOC: VocabolarioMod = {
 };
 const riga = (p: Partial<Modificatore>): Modificatore => ({
   id: 1, bersaglio_tipo: "statistica", statistica_id: 1, statistica: "STR", risorsa_id: null, risorsa: null, derivata: null, parametro: null,
-  abilita_id: null, abilita: null, tipo: "aumenta", fonte: "attiva", valore: -10, testo: "STR −10%", ...p,
+  abilita_id: null, abilita: null, tipo: "aumenta", effetto: "in_corso", valore: -10, testo: "STR −10%", ...p,
 });
 const bozza = (p: Partial<Bozza> = {}): Bozza => ({ ...bozzaVuota(VOC), valore: "5", ...p });
 
@@ -97,14 +97,14 @@ test("D86, D98: gli usi per ricarica li dichiara un'abilità passiva, per un'abi
 test("la spiegazione di un calcolo: ciò che ha agito e, a parte, ciò che è stato scartato", () => {
   const sp: Spiegazione = {
     base: 15, valore: 1500,
-    applicati: [{ nome: "All In", tipo: "imposta", fonte: "attiva", valore: 1, effetto: "= 1", origine: "status", origine_id: 3, parametro: "divisore" },
-                { nome: "Oggetti", tipo: "somma", fonte: "passiva", valore: 2, effetto: "+2", origine: "scheda", origine_id: null }],
-    scartati: [{ nome: "Re dei Giochi", tipo: "imposta", fonte: "passiva", valore: 50, effetto: "= 50", origine: "abilita", origine_id: 8,
-                 parametro: "divisore", motivo: "un effetto attivo prevale su uno passivo: All In" }],
+    applicati: [{ nome: "All In", tipo: "imposta", effetto_tipo: "in_corso", valore: 1, effetto: "= 1", origine: "status", origine_id: 3, parametro: "divisore" },
+                { nome: "Oggetti", tipo: "somma", effetto_tipo: "permanente", valore: 2, effetto: "+2", origine: "scheda", origine_id: null }],
+    scartati: [{ nome: "Re dei Giochi", tipo: "imposta", effetto_tipo: "permanente", valore: 50, effetto: "= 50", origine: "abilita", origine_id: 8,
+                 parametro: "divisore", motivo: "un effetto in corso prevale su uno permanente: All In" }],
   };
   assert.deepEqual(righeSpiegazione(sp), [
     { testo: "All In: divisore = 1", scartato: false },
-    { testo: "Re dei Giochi: divisore = 50 — scartato: un effetto attivo prevale su uno passivo: All In", scartato: true }]);
+    { testo: "Re dei Giochi: divisore = 50 — scartato: un effetto in corso prevale su uno permanente: All In", scartato: true }]);
   assert.equal(eModificato(sp), true);
   assert.equal(eModificato(undefined), false);
   // i soli bonus di oggetti e titoli non sono «un modificatore»: la riga resta quella di sempre
@@ -125,8 +125,8 @@ test("D112: una specializzazione si legge con l'abilità che concede, e la poten
   assert.match(rigaParticolarita(p), /Specializzazione \(grado X, ciclo 1 · concessa da Il Narratore\): concede «Mano ferma»/);
   const a = { potenza: { a: 50, b: 0.1, fede: 1000, valore: 270, modificatori: {
     base: 150, valore: 270, scartati: [],
-    applicati: [{ nome: "Mano che guarisce", tipo: "somma", fonte: "passiva", valore: 30, effetto: "+30", origine: "abilita", origine_id: 1 },
-                { nome: "Favore di Solaria", tipo: "aumenta", fonte: "attiva", valore: 50, effetto: "+50%", origine: "status", origine_id: 2 }] } } } as AbilitaConosciuta;
+    applicati: [{ nome: "Mano che guarisce", tipo: "somma", effetto_tipo: "permanente", valore: 30, effetto: "+30", origine: "abilita", origine_id: 1 },
+                { nome: "Favore di Solaria", tipo: "aumenta", effetto_tipo: "in_corso", valore: 50, effetto: "+50%", origine: "status", origine_id: 2 }] } } } as AbilitaConosciuta;
   assert.equal(testoPotenza(a), "50 + 0,1 × Fede 1000 = 150 → 270 (Mano che guarisce +30; Favore di Solaria +50%)");
   assert.equal(testoPotenza({ potenza: { a: 50, b: 0.1, fede: 120, valore: 62 } } as AbilitaConosciuta), "50 + 0,1 × Fede 120 = 62");
 });
@@ -141,4 +141,63 @@ test("D112: un solo comportamento per tutti: nessun bersaglio è rifiutato per c
   // una riga nuova parte dalla prima statistica, per ogni abilità
   const nuova = bozzaVuota(VOC);
   assert.deepEqual([nuova.bersaglio_tipo, nuova.statistica_id, nuova.tipo, nuova.status_id], ["statistica", 1, "aumenta", null]);
+});
+
+// ---------------------------------------------------------------- D113: contributo di una statistica, effetti in corso e permanenti
+
+test("D113 §5: il contributo di una statistica è un bersaglio: statistica per id, fattore o divisore", () => {
+  const c = conBersaglio(bozza(), "contributo", VOC);
+  assert.deepEqual([c.bersaglio_tipo, c.statistica_id, c.parametro, c.derivata], ["contributo", 1, "fattore", ""]);
+  const re = { ...c, statistica_id: 9, tipo: "imposta" as const, valore: "2" };
+  assert.equal(testoBozza(re, VOC), "Contributo di LCK: fattore = 2");
+  assert.deepEqual(righeDa([re]), [{ bersaglio_tipo: "contributo", statistica_id: 9, parametro: "fattore", tipo: "imposta", valore: 2 }]);
+  assert.equal(erroreBozze([re]), "");
+  // il divisore non può essere 0, come quello di una derivata; senza statistica o senza parametro la riga non è pronta
+  assert.match(erroreBozze([{ ...re, parametro: "divisore", valore: "0" }]), /un divisore non può essere 0/);
+  assert.match(erroreBozze([{ ...re, statistica_id: null }]), /scegli la statistica/);
+  assert.match(erroreBozze([{ ...re, parametro: "" }]), /scegli fattore o divisore/);
+  // «−1» rovescia il contributo (la Sfortuna): è un valore valido
+  assert.equal(erroreBozze([{ ...re, valore: "-1" }]), "");
+  // una riga salvata torna bozza com'era; cambiando bersaglio il parametro del contributo non resta
+  assert.equal(bozzaDa(riga({ bersaglio_tipo: "contributo", statistica_id: 9, parametro: "divisore", tipo: "imposta", valore: 1 })).parametro, "divisore");
+  assert.deepEqual([conBersaglio(re, "statistica", VOC).parametro, conBersaglio(re, "derivata", VOC).parametro], ["", ""]);
+});
+
+test("D113 §5: i termini di una formula si leggono con il loro contributo, e solo quelli cambiati si ripetono", () => {
+  const esiti = { fattore: { base: 1, valore: 1, applicati: [], scartati: [] }, divisore: { base: 20, valore: 20, applicati: [], scartati: [] } };
+  const dex: Contributo = { statistica_id: 2, codice: "DEX", valore: 139, molt: 1, divisore_formula: 20, fattore: 1, divisore: 20, contributo: 6.95, esiti };
+  const lck: Contributo = { statistica_id: 9, codice: "LCK", valore: 1510, molt: 1, divisore_formula: 20, fattore: 2, divisore: 20, contributo: 151, esiti };
+  assert.equal(testoContributo(lck), "LCK 1510 ×2 / 20 = 151");
+  assert.equal(testoContributo({ ...lck, fattore: -1, divisore: 1, contributo: -1510 }), "LCK 1510 ×−1 = −1510");
+  assert.deepEqual(contributiCambiati([dex, lck]), ["LCK 1510 ×2 / 20 = 151"]);
+  assert.deepEqual(contributiCambiati(undefined), []);
+});
+
+test("D113 §2: la spiegazione dice «un effetto in corso prevale su uno permanente»", () => {
+  const sp: Spiegazione = {
+    base: 30, valore: 1500,
+    applicati: [{ nome: "All In", tipo: "imposta", effetto_tipo: "in_corso", valore: 1, effetto: "= 1", origine: "status", origine_id: 3, parametro: "divisore" }],
+    scartati: [{ nome: "Re dei Giochi", tipo: "imposta", effetto_tipo: "permanente", valore: 50, effetto: "= 50", origine: "abilita", origine_id: 8,
+                 parametro: "divisore", motivo: "un effetto in corso prevale su uno permanente: All In" }],
+  };
+  assert.match(righeSpiegazione(sp)[1].testo, /scartato: un effetto in corso prevale su uno permanente: All In$/);
+});
+
+test("D116: il tetto di critico e blocco lo cambia chiunque; l'editor avvisa, non blocca", () => {
+  const tetto = bozza({ bersaglio_tipo: "derivata", statistica_id: null, derivata: "critico", parametro: "tetto", tipo: "imposta", valore: "100" });
+  assert.equal(avvisoLimite([bozza(), tetto]), "questa abilità supera un limite del gioco");
+  assert.equal(avvisoLimite([tetto], "status"), "questo status supera un limite del gioco");
+  assert.equal(avvisoLimite([tetto], "status"), AVVISO_LIMITE.status);
+  // il valore finale del critico non è un limite: nessun avviso
+  assert.equal(avvisoLimite([{ ...tetto, parametro: "" }, bozza()]), null);
+  // è un avviso: la riga si salva lo stesso
+  assert.equal(erroreBozze([tetto]), "");
+  const f = (n: number) => `${n}%`;
+  // chi lo cambia: l'abilità, e la fonte che la concede, qualunque sia; uno status; un effetto nascosto
+  assert.equal(rigaTetto({ predefinito: 75, valore: 100, tagliato: false, prima: 90,
+                           cambiato_da: [{ nome: "Duellante", passiva: "Occhio fino" }, { nome: null, passiva: "Furia" },
+                                         { nome: null, passiva: null, nascosto: true }] }, f),
+               "Tetto: 100% (di norma 75%; lo cambia Occhio fino (da Duellante), Furia, un effetto nascosto)");
+  assert.equal(rigaTetto({ predefinito: 75, valore: 75, tagliato: true, prima: 90, cambiato_da: [] }, f),
+               "Tetto: 75% · il valore sarebbe 90%: ciò che eccede si perde");
 });

@@ -1,16 +1,17 @@
 /* Catalogo → Talenti (solo Master, passo 10). Un talento è una voce del catalogo: descrizione (i suoi effetti, D18) e
-   rarità (scala chiusa). Di suo è un testo. Se il Master lo vuole, cambia anche i numeri (modificatori, fonte passiva)
+   rarità (scala chiusa). Di suo è un testo. Se il Master lo vuole, cambia anche i numeri (effetti permanenti)
    e concede abilità e status del catalogo, per id, con lo stesso meccanismo dei titoli. Una modifica vale subito per
    chi lo possiede. Dare o togliere un talento a un personaggio si fa dalla sua scheda. Il catalogo nasce vuoto. */
 import { useState } from "react";
 import { talentiApi, type SezTalenti, type TalentoDef } from "../../api/talenti";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
-import { ConcessioniEditor } from "../../components/ConcessioniEditor";
+import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
 import { dettaglioTalento, possessoriTesto } from "../../lib/talenti";
 import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
@@ -30,6 +31,9 @@ export function Talenti() {
               riga={(t) => ({
                 sotto: [t.rarita_nome || "rarità da definire", t.possessori.length ? possessoriTesto(t) : "nessuno lo ha"].join(" · "),
                 chips: <>
+                  {t.statistiche.length > 0 && (
+                    <span className="chip violet ab-chip" title={`Statistiche che dà: ${testiStatistiche(t.statistiche).join(" · ")}`}>{testiStatistiche(t.statistiche)[0]}{t.statistiche.length > 1 ? " …" : ""}</span>
+                  )}
                   {bonusDi(t.concessioni).length > 0 && (
                     <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo possiede: ${bonusTesti(t.concessioni).join(" · ")}`}>±{bonusDi(t.concessioni).length}</span>
                   )}
@@ -46,7 +50,7 @@ export function Talenti() {
           : (
             <Win title="Scheda del talento">
               <p className="small muted">Scegli un talento dall'elenco, oppure creane uno nuovo. Lo dai a un personaggio dalla sua scheda, nella sezione «Talenti».</p>
-              <p className="hint">Un talento è la sua descrizione: di suo non fa nulla in automatico. Se compili «Cosa cambia ai numeri» o «Che cosa concede», vale finché il personaggio lo possiede.</p>
+              <p className="hint">Un talento è la sua descrizione: di suo non fa nulla in automatico. Se compili le statistiche che dà o ciò che concede, ogni riga vale come dice la sua casella «vincolata».</p>
             </Win>
           )}
       </div>
@@ -62,23 +66,24 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
   const [m, setM] = useState(() => ({
     nome: talento?.nome ?? "", descrizione: talento?.descrizione ?? "", rarita: talento?.rarita ?? "",
     alias: (talento?.alias ?? []).join(", "), mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
-    conc: (talento?.concessioni ?? []).map(bozzaConcDa),
+    stat: (talento?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((talento?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const guasto = !m.nome.trim() ? "Dai un nome al talento."
-    : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
+    : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null,
-      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
+      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
     };
     const r = await fai(() => (talento ? talentiApi.modifica(talento.id, corpo) : talentiApi.crea(corpo)));
     if (!r) return;
     const salvato = r.talenti.find((x) => x.id === (talento?.id ?? r.id));
-    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [talento ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !talento });
     if (!talento && r.id != null) creato(r.id);
@@ -99,15 +104,17 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
         <Campo label="Effetto (descrizione)" largo title="Che cosa fa il talento, a parole: è ciò che si legge sulla scheda">
           <textarea className="input" rows={4} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi lo possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e il talento la concede: è il solo modo in cui il talento cambia i numeri">
-          <legend className="label">Aggiungi un bonus ai numeri</legend>
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni (D113): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
+          <legend className="label">Statistiche che dà</legend>
+          <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="il talento" disabled={busy} />
+        </fieldset>
+        <ConcessioniPerTipo gruppi={m.gruppi} onChange={(gruppi) => set({ gruppi })} cat={dati.concedibili} fonte="il talento" disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi lo possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e il talento la concede. Un bonus fisso a una statistica si scrive in «Statistiche che dà»">
+          <legend className="label">Aggiungi un'abilità passiva che cambia i numeri</legend>
           <BonusEditor id="tl-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
                        vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={talento?.concessioni ?? []}
                        fonte="il talento" disabled={busy} />
-        </fieldset>
-        <fieldset className="ab-largo ab-gruppo" title="Facoltativo. Abilità e status del catalogo che il talento dà a chi lo possiede">
-          <legend className="label">Che cosa concede</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="il talento" disabled={busy} />
+          <p className="xs muted">{AIUTO_BONUS}</p>
         </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {talento && (

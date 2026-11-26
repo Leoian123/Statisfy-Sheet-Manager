@@ -2,7 +2,8 @@
 // titoli dei personaggi. Un titolo ha rarità (chiave della scala chiusa), `unico` e le concessioni: un'abilità o uno
 // status del catalogo, per id, **vincolata** (vale finché si ha il titolo) oppure no (consegnata una volta, e resta:
 // D80). Un titolo non ha modificatori suoi: un bonus è un'abilità passiva che lo porta, concessa dal titolo (D82);
-// `bonus` nel corpo la crea e la concede in un solo gesto. I numeri li calcola solo il server.
+// `bonus` nel corpo la crea e la concede in un solo gesto. D113 §3: una fonte ha anche la sua lista di **statistiche che
+// dà** (bonus fissi, per id, vincolati o no come ogni concessione). I numeri li calcola solo il server.
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
 import type { Character } from "./types";
@@ -25,13 +26,24 @@ export interface Concessione {
 export interface RigaConcessione {
   id?: number | null; oggetto_id: number; vincolata: boolean; parametri?: ParametriConcessione | null; limite_consegne?: number;
 }
+/** D113 §3: una riga delle statistiche che una fonte dà (titolo, classe, razza, talento), come la rilegge il server.
+ *  Sulla scheda di un personaggio una classe dice anche se viene da una madre (`ereditata`) e se vale adesso (`vale`). */
+export interface StatisticaFonte {
+  id: number; statistica_id: number; nome: string; codice: string; valore: number; vincolata: boolean; testo: string;
+  ereditata?: boolean; vale?: boolean;
+}
+/** Una riga come la manda l'editor: la statistica per id, il valore (mai 0), vincolata o no (predefinito no, D80). */
+export interface RigaStatistica { statistica_id: number; valore: number; vincolata: boolean }
+/** Una statistica del catalogo fra cui l'editor di una fonte sceglie. */
+export interface StatisticaScelta { id: number; codice: string; nome: string; archiviata: boolean }
+
 /** Un bonus scritto nell'editor di una fonte: nasce la passiva (con quel nome, o uno proposto) e la concessione. */
 export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[] }
 
 export interface TitoloDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string; unico: boolean;
   alias: string[]; stato: string; archiviata: boolean;
-  concessioni: Concessione[]; possessori: { id: number; nome: string }[];
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: { id: number; nome: string }[];
 }
 export interface Concedibili {
   abilita: { id: number; nome: string; tipo: string; x: number; archiviata: boolean }[];
@@ -41,16 +53,16 @@ export interface SezTitoli {
   id?: number;
   /** ciò che una modifica ha fatto a chi possiede il titolo (ciò che è stato consegnato, ciò che non si è potuto dare) */
   note?: string[];
-  titoli: TitoloDef[]; rarita: RaritaDef[]; concedibili: Concedibili;
+  titoli: TitoloDef[]; rarita: RaritaDef[]; concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[];
 }
 export interface TitoloCorpo {
   nome?: string; descrizione?: string | null; rarita?: string | null; unico?: boolean; alias?: string[];
-  concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
+  concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; statistiche?: RigaStatistica[];
 }
 /** Un titolo che il personaggio possiede, come lo mostra la scheda (`Character.titoli`). */
 export interface TitoloPosseduto {
   id: number; titolo_id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
-  unico: boolean; archiviato: boolean; acquisito_at: string; concessioni: Concessione[];
+  unico: boolean; archiviato: boolean; acquisito_at: string; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 export interface EsitoTitolo { character: Character; note: string[] }
 

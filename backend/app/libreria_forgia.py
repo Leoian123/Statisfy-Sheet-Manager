@@ -110,7 +110,7 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     if e.kind == TITOLI:
         t = cat.get("titoli", {}).get(e.titolo_id) if e.titolo_id is not None else None
         if t is not None:  # nome, rarità e bonus fissi sulle statistiche sono quelli del catalogo, adesso
-            bonus = concessioni.bonus_fissi(t["concessioni"])  # dalle passive che il titolo concede (D82)
+            bonus = concessioni.bonus_fissi(t["concessioni"], t.get("statistiche"))  # la lista del titolo (D113) e le passive che concede (D82)
             d.update(name=t["nome"], rarity=t["rarita_nome"] or d.get("rarity"), bonus=bonus, titolo_id=t["id"])
         return d
     if e.kind == CLASSI:
@@ -121,7 +121,7 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     if e.kind == RAZZE:
         r = cat.get("razze", {}).get(e.razza_id) if e.razza_id is not None else None
         if r is not None:  # il nome e i bonus fissi sulle statistiche sono quelli del catalogo, adesso
-            mods = concessioni.bonus_fissi(r["concessioni"])  # dalle passive che la razza concede (D82)
+            mods = concessioni.bonus_fissi(r["concessioni"], r.get("statistiche"))  # la lista della razza (D113) e le passive che concede (D82)
             d.update(name=r["nome"], razza_id=r["id"], mods=mods)
         return d
     if e.kind not in CON_DEFINIZIONE:

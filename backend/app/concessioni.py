@@ -85,6 +85,7 @@ from . import pg_abilita as PA
 from . import rules
 from . import status as ST
 from . import status_istanze as SI
+from . import statistiche_fonte as SF
 from .models import Abilita, Character, Concessione, Npc, Status, Voce
 
 Portatore = Character | Npc
@@ -291,12 +292,6 @@ def _fonte(db: Session, fonte: Voce | int) -> Voce:
     return v
 
 
-def _tetto_ammesso(db: Session, fonte: Voce, ogg: Voce) -> None:
-    """D69: una passiva che cambia il tetto di critico o blocco la concede solo un talento."""
-    if ogg.tipo == "abilita" and fonte.tipo != rules.FONTE_DEL_TETTO and MOD.tocca_tetto(db, ogg.id):
-        raise ConcessioneNonValida(f"«{ogg.nome}» cambia il tetto di critico o blocco: lo può concedere solo un talento.")
-
-
 def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
     if righe is None:
         return []
@@ -327,7 +322,6 @@ def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
         visti.add(oid)
         if ogg.tipo == "abilita" and db.get(Abilita, oid) is None or ogg.tipo == "status" and db.get(Status, oid) is None:
             raise ConcessioneNonValida("Concessione: la voce indicata non è completa nel catalogo.")
-        _tetto_ammesso(db, fonte, ogg)
         a = db.get(Abilita, oid) if ogg.tipo == "abilita" else None
         rid = g.get("id")
         limite = g.get("limite_consegne")
@@ -412,10 +406,12 @@ def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, l
     return out
 
 
-def bonus_fissi(righe: Iterable[Mapping] | None) -> dict[str, float]:
-    """{codice della statistica: bonus fisso} che le passive concesse da quelle righe (come le dà `di_fonti`) danno
-    in tutto: i soli `somma` sulle statistiche. Serve a chi mostra «il bonus di un titolo» in una riga (la Forgia)."""
-    out: dict[str, float] = {}
+def bonus_fissi(righe: Iterable[Mapping] | None, statistiche: Iterable[Mapping] | None = None) -> dict[str, float]:
+    """{codice della statistica: bonus fisso} che una fonte dà in tutto: le righe della sua lista di statistiche
+    (`statistiche`, come le dà `statistiche_fonte.di_fonti`; D113 §3) più i soli `somma` sulle statistiche delle
+    passive concesse da quelle righe (come le dà `di_fonti`). Serve a chi mostra «il bonus di un titolo» in una riga
+    (la Forgia)."""
+    out: dict[str, float] = dict(SF.bonus_fissi(statistiche))
     for r in righe or []:
         for m in r.get("modificatori") or []:
             if m.get("bersaglio_tipo") == "statistica" and m.get("tipo") == "somma" and m.get("statistica"):
@@ -473,14 +469,6 @@ def _intensita_delle_fonti(db: Session, p: Any, fonte_ids: set[int]) -> dict[int
     for t in status_vincolati(db, p):
         segna(t["status_id"], t["valore"])
     return out
-
-
-def fonti_non_talento(db: Session, oggetto_id: int) -> list[str]:
-    """I nomi delle fonti che concedono quella voce e **non** sono talenti (D69: lo chiede chi scrive un modificatore
-    sul tetto di critico o blocco)."""
-    return [nome for nome, in db.execute(
-        select(Voce.nome).join(Concessione, Concessione.fonte_id == Voce.id)
-        .where(Concessione.oggetto_id == oggetto_id, Voce.tipo != rules.FONTE_DEL_TETTO).order_by(Voce.nome_norm))]
 
 
 def per_editor(db: Session) -> dict:
@@ -668,7 +656,7 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
             a = AB.crea(db, MOD.ABILITA_CON_MODIFICATORI, nome,
                         descrizione=str(b.get("descrizione") or "").strip() or f"Bonus di «{v.nome}».",
                         creata_da=creata_da)
-            MOD.imposta_di_voce(db, a.voce, b["modificatori"], fonte_tetto=v.tipo)
+            MOD.imposta_di_voce(db, a.voce, b["modificatori"])
         except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
             raise ConcessioneNonValida(str(e)) from None
         c = Concessione(fonte_id=v.id, oggetto_id=a.voce_id, vincolata=vincolata, parametri=None)
@@ -843,6 +831,7 @@ def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | N
     for c in db.scalars(select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.vincolata.is_(False))
                         .order_by(Concessione.id)):
         note += _consegna(db, p, c, fonte, applicata_da=applicata_da)
+    note += SF.consegna(db, p, fonte_id)  # D113 §3: le statistiche non vincolate della fonte diventano doni, e restano
     return note + allinea(db, p)
 
 

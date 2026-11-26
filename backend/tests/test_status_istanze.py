@@ -101,7 +101,11 @@ def test_revision_on_a_pre_alembic_db_adds_empty_tables(client, master):
             assert c.scalar(select(func.count()).select_from(Table(t, MetaData(), autoload_with=c))) == 0
         assert len(righe_risorsa(c)) > 0
     dopo = [scheda(client, master, i) for i in (1, 2)]
-    assert [{**d, "risorse": None} for d in dopo] == [{**p, "risorse": None} for p in prima]  # gli id del catalogo rinascono
+    def senza_id(c: dict) -> dict:  # gli id del catalogo rinascono: anche quelli delle statistiche nei contributi (D113)
+        return {**c, "risorse": None, "derived": [{**d, "contributi": [{k: v for k, v in t.items() if k != "statistica_id"}
+                                                                       for t in d.get("contributi") or []]}
+                                                  for d in c["derived"]]}
+    assert [senza_id(d) for d in dopo] == [senza_id(p) for p in prima]
     assert all(d["status"] == [] for d in dopo)
 
 

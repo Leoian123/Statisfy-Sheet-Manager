@@ -1,8 +1,12 @@
 // Modificatori: funzioni pure dell'editor (la riga in scrittura, che cosa le manca, che cosa si manda) e della
 // spiegazione di un calcolo. Nessuna regola di gioco qui: l'ordine imposta → somma → aumenta lo applica il server.
-// D112: le righe stanno solo sulle abilità passive, e l'editor è lo stesso per tutte: nessuna regola dipende da chi
-// concede l'abilità (un titolo, uno status, una specializzazione). Testate in tests/modificatori.test.ts e d112.test.ts.
-import type { BersaglioMod, Modificatore, RigaMod, Spiegazione, TipoMod, VocabolarioMod, VoceSpiegazione } from "../api/modificatori.ts";
+// D112: l'editor è lo stesso per tutte le righe: nessuna regola dipende da chi concede l'abilità (un titolo, uno
+// status, una specializzazione). D113: una riga di uno status è un effetto in corso, di un'abilità passiva un effetto
+// permanente; il contributo di una statistica è un bersaglio come gli altri. D116: il tetto di critico e blocco lo
+// cambia chiunque, e l'editor avvisa. Testate in tests/modificatori.test.ts e d112.test.ts.
+import type {
+  BersaglioMod, Contributo, Modificatore, ParametroContributo, RigaMod, Spiegazione, TipoMod, VocabolarioMod, VoceSpiegazione,
+} from "../api/modificatori.ts";
 
 /** Una riga mentre la si scrive: il valore è testo (si scrive «−10» o «0,5»). */
 export interface Bozza {
@@ -40,6 +44,14 @@ export function bozzaVuota(voc: VocabolarioMod | null): Bozza {
 
 /** I bersagli che indicano un'abilità: la potenza (un miracolo, o tutti) e gli usi per ricarica. */
 const CON_ABILITA: BersaglioMod[] = ["potenza", "usi_ricarica"];
+/** I bersagli che indicano una statistica del catalogo: il suo totale e il suo contributo nelle formule (D113 §5). */
+const CON_STATISTICA: BersaglioMod[] = ["statistica", "contributo"];
+/** D113 §5: i due parametri del contributo, se il server non li dice. */
+export const PARAMETRI_CONTRIBUTO: ParametroContributo[] = ["fattore", "divisore"];
+export const AIUTO_CONTRIBUTO: Record<ParametroContributo, string> = {
+  fattore: "Moltiplica il contributo della statistica in ogni formula che la legge: di base 1 («= 2» lo raddoppia, «= −1» lo rovescia)",
+  divisore: "Sostituisce il divisore che ogni formula dà a questa statistica («= 1»: il valore pieno). Un divisore non può essere 0",
+};
 /** I bersagli che partono da un bonus fisso e non da una percentuale: sono numeri di usi o di punti. */
 const DA_SOMMA: BersaglioMod[] = ["usi_ricarica", "costo"];
 
@@ -48,10 +60,11 @@ const DA_SOMMA: BersaglioMod[] = ["usi_ricarica", "costo"];
 export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod | null): Bozza {
   const stesso = b.bersaglio_tipo === tipo;
   return { ...b, bersaglio_tipo: tipo,
-           statistica_id: tipo === "statistica" ? b.statistica_id ?? voc?.statistiche.find((s) => !s.archiviata)?.id ?? null : null,
+           statistica_id: CON_STATISTICA.includes(tipo) ? b.statistica_id ?? voc?.statistiche.find((s) => !s.archiviata)?.id ?? null : null,
            risorsa_id: tipo === "risorsa_max" ? (stesso ? b.risorsa_id : null) ?? voc?.risorse.find((r) => !r.archiviata)?.id ?? null
              : tipo === "costo" && stesso ? b.risorsa_id : null,
-           derivata: tipo === "derivata" ? b.derivata || voc?.derivate[0]?.chiave || "" : "", parametro: tipo === "derivata" ? b.parametro : "",
+           derivata: tipo === "derivata" ? b.derivata || voc?.derivate[0]?.chiave || "" : "",
+           parametro: tipo === "derivata" && stesso ? b.parametro : tipo === "contributo" ? (stesso && b.parametro) || "fattore" : "",
            abilita_id: CON_ABILITA.includes(tipo) && stesso ? b.abilita_id : null,
            status_id: tipo === "intensita_status" && stesso ? b.status_id : null,
            // usi e costo sono numeri: si parte da «somma», non da una percentuale
@@ -69,7 +82,8 @@ export function erroreBozze(righe: Bozza[]): string {
   const viste = new Set<string>();
   for (const [i, b] of righe.entries()) {
     const n = `Modificatore ${i + 1}`;
-    if (b.bersaglio_tipo === "statistica" && b.statistica_id == null) return `${n}: scegli la statistica.`;
+    if (CON_STATISTICA.includes(b.bersaglio_tipo) && b.statistica_id == null) return `${n}: scegli la statistica.`;
+    if (b.bersaglio_tipo === "contributo" && !PARAMETRI_CONTRIBUTO.includes(b.parametro as ParametroContributo)) return `${n}: scegli fattore o divisore.`;
     if (b.bersaglio_tipo === "risorsa_max" && b.risorsa_id == null) return `${n}: scegli la risorsa.`;
     if (b.bersaglio_tipo === "derivata" && !b.derivata) return `${n}: scegli il valore derivato.`;
     if (b.bersaglio_tipo === "usi_ricarica" && b.abilita_id == null) return `${n}: scegli l'abilità.`;
@@ -93,6 +107,7 @@ export function righeDa(righe: Bozza[]): RigaMod[] {
   return righe.map((b) => ({
     ...(b.id != null ? { id: b.id } : {}), bersaglio_tipo: b.bersaglio_tipo,
     ...(b.bersaglio_tipo === "statistica" ? { statistica_id: b.statistica_id } : {}),
+    ...(b.bersaglio_tipo === "contributo" ? { statistica_id: b.statistica_id, parametro: b.parametro } : {}),
     ...(b.bersaglio_tipo === "risorsa_max" || b.bersaglio_tipo === "costo" ? { risorsa_id: b.risorsa_id } : {}),
     ...(b.bersaglio_tipo === "derivata" ? { derivata: b.derivata, parametro: b.parametro || null } : {}),
     ...(CON_ABILITA.includes(b.bersaglio_tipo) ? { abilita_id: b.abilita_id } : {}),
@@ -104,6 +119,9 @@ export function righeDa(righe: Bozza[]): RigaMod[] {
 /** Che cosa cambia la riga, senza il valore: «STR», «Costo dell'azione (MP)», «Intensità di «Veleno» applicato». */
 export function cosaBozza(b: Bozza, voc: VocabolarioMod | null): string {
   if (b.bersaglio_tipo === "statistica") return voc?.statistiche.find((s) => s.id === b.statistica_id)?.codice ?? "statistica";
+  if (b.bersaglio_tipo === "contributo") {
+    return `Contributo di ${voc?.statistiche.find((s) => s.id === b.statistica_id)?.codice ?? "una statistica"}${b.parametro ? `: ${b.parametro}` : ""}`;
+  }
   if (b.bersaglio_tipo === "risorsa_max") return `${voc?.risorse.find((r) => r.id === b.risorsa_id)?.codice ?? "risorsa"} max`;
   if (b.bersaglio_tipo === "derivata") return (voc?.derivate.find((d) => d.chiave === b.derivata)?.nome ?? (b.derivata || "valore derivato")) + (b.parametro ? `: ${b.parametro}` : "");
   if (b.bersaglio_tipo === "usi_ricarica") {
@@ -149,6 +167,13 @@ export function avvisiCondizione(righe: Bozza[], voc: VocabolarioMod | null, val
     : [`Modificatore ${i + 1}: «${cosaBozza(b, voc)}» non è un valore che un'azione legge. Con «Vale usando ${valeUsando}» non avrebbe mai effetto: togli la condizione d'uso perché valga sempre, oppure cambia bersaglio.`]));
 }
 
+/** D116: una riga che cambia un tetto del gioco (il parametro `tetto` di critico e blocco) è valida chiunque la porti
+ *  e chiunque conceda l'abilità; chi la scrive lo deve sapere. Avviso, non errore. `chi` = che cosa porta le righe. */
+export const AVVISO_LIMITE = { abilita: "questa abilità supera un limite del gioco", status: "questo status supera un limite del gioco" } as const;
+export function avvisoLimite(righe: Pick<Bozza, "bersaglio_tipo" | "parametro">[], chi: keyof typeof AVVISO_LIMITE = "abilita"): string | null {
+  return righe.some((b) => b.bersaglio_tipo === "derivata" && b.parametro === "tetto") ? AVVISO_LIMITE[chi] : null;
+}
+
 /** Le righe salvate da leggere in una frase: «STR −10% · VIT −10%». */
 export const testoModificatori = (righe: Modificatore[] | undefined | null) => (righe ?? []).map((r) => r.testo).join(" · ");
 
@@ -160,12 +185,14 @@ export function rigaSpiegazione(v: VoceSpiegazione): string {
   return `${v.nome}${da}${v.parametro ? `: ${v.parametro}` : ""} ${v.effetto}`;
 }
 
-/** Il tetto di una derivata (D69), da leggere: quanto vale, se ha tagliato il valore, e quale talento lo ha cambiato. */
-export function rigaTetto(t: { predefinito: number; valore: number; tagliato: boolean; prima: number; cambiato_da: { nome: string | null; passiva: string | null }[] },
+/** Il tetto di una derivata (D69, D116), da leggere: quanto vale, se ha tagliato il valore, e chi lo ha cambiato:
+ *  «lo cambia ‹abilità› (da ‹fonte›)». Chi lo porta non conta: un'abilità concessa da qualunque fonte, uno status. */
+export function rigaTetto(t: { predefinito: number; valore: number; tagliato: boolean; prima: number;
+                               cambiato_da: { nome: string | null; passiva: string | null; nascosto?: boolean }[] },
                           f: (n: number) => string): string {
-  const chi = t.cambiato_da.map((x) => `${x.nome ?? "un talento"}${x.passiva ? ` («${x.passiva}»)` : ""}`).join(", ");
+  const chi = t.cambiato_da.map((x) => `${x.passiva ?? "un effetto nascosto"}${x.nome ? ` (da ${x.nome})` : ""}`).join(", ");
   return `Tetto: ${f(t.valore)}`
-    + (t.cambiato_da.length ? ` (di norma ${f(t.predefinito)}; lo cambia il talento ${chi})` : "")
+    + (t.cambiato_da.length ? ` (di norma ${f(t.predefinito)}; lo cambia ${chi})` : "")
     + (t.tagliato ? ` · il valore sarebbe ${f(t.prima)}: ciò che eccede si perde` : "");
 }
 
@@ -179,6 +206,19 @@ export function righeSpiegazione(sp: Spiegazione | null | undefined): { testo: s
     ...sp.applicati.filter((v) => v.origine !== "scheda").map((v) => ({ testo: rigaSpiegazione(v), scartato: false })),
     ...sp.scartati.map((v) => ({ testo: `${rigaSpiegazione(v)} — ${v.condizione ? "adesso non vale" : "scartato"}: ${v.motivo ?? "non si applica"}`, scartato: true })),
   ];
+}
+
+/** D113 §5: un termine di una formula da leggere: «LCK 1510 ×2 / 100 = 30,2». */
+export function testoContributo(c: Contributo): string {
+  const quanto = (x: number) => dec(x);
+  return `${c.codice ?? "statistica"} ${quanto(c.valore)}${c.molt !== 1 ? ` ×${quanto(c.molt)}` : ""}`
+    + `${c.fattore !== 1 ? ` ×${quanto(c.fattore)}` : ""}${c.divisore !== 1 ? ` / ${quanto(c.divisore)}` : ""} = ${quanto(c.contributo)}`;
+}
+
+/** I termini il cui contributo un modificatore ha cambiato (fattore diverso da 1 o divisore diverso da quello della
+ *  formula), da leggere. Gli altri sono la formula di sempre: non si ripetono. */
+export function contributiCambiati(lista: Contributo[] | null | undefined): string[] {
+  return (lista ?? []).filter((c) => c.fattore !== 1 || c.divisore !== c.divisore_formula).map(testoContributo);
 }
 
 /** Il valore è cambiato per un modificatore vero (non per i soli bonus di oggetti e titoli)? */

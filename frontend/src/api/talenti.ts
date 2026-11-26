@@ -5,7 +5,7 @@
 // I numeri li calcola solo il server.
 import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
-import type { BonusCorpo, Concedibili, Concessione, RigaConcessione } from "./titoli";
+import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatistica, StatisticaFonte, StatisticaScelta } from "./titoli";
 import type { Character } from "./types";
 
 /** Chi possiede un talento: un PG o un PNG, con la rarità a cui lo possiede. */
@@ -13,23 +13,23 @@ export interface PossessoreTalento { tipo: "pg" | "png"; id: number; nome: strin
 export interface TalentoDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
   alias: string[]; stato: string; archiviata: boolean;
-  concessioni: Concessione[]; possessori: PossessoreTalento[];
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: PossessoreTalento[];
 }
 export interface SezTalenti {
   id?: number;
   /** ciò che una modifica ha fatto a chi possiede il talento (ciò che è stato consegnato, un'abilità che non si è potuta dare, chi è salito di rarità) */
   note?: string[];
-  talenti: TalentoDef[]; rarita: RaritaDef[]; concedibili: Concedibili;
+  talenti: TalentoDef[]; rarita: RaritaDef[]; concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[];
 }
 export interface TalentoCorpo {
   nome?: string; descrizione?: string | null; rarita?: string | null; alias?: string[];
-  concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
+  concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; statistiche?: RigaStatistica[];
 }
 /** Un talento che il personaggio possiede, come lo mostra la scheda (`Character.talenti`). `rarita` è quella a cui lo
  *  possiede, non quella della definizione. */
 export interface TalentoPosseduto {
   id: number; talento_id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
-  archiviato: boolean; acquisito_at: string; concessioni: Concessione[];
+  archiviato: boolean; acquisito_at: string; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 export interface EsitoTalento { character: Character; note: string[] }
 

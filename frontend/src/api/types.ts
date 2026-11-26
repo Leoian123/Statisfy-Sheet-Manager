@@ -1,6 +1,6 @@
 // Tipi del contratto API v1 (docs/API.md). Il frontend non calcola regole: mostra ciò che riceve.
 import type { AbilitaConosciuta, Insight } from "./pgAbilita";
-import type { Spiegazione } from "./modificatori";
+import type { Contributo, Spiegazione } from "./modificatori";
 import type { TalentoPosseduto } from "./talenti";
 import type { TitoloPosseduto } from "./titoli";
 import type { ClassePosseduta, RazzaPosseduta } from "./classi";
@@ -61,6 +61,9 @@ export interface Derived {
   /** il tetto che vale adesso per questo personaggio (D69); `tetto` dice se ha tagliato e quale talento lo ha cambiato */
   cap?: number | null;
   tetto?: TettoDerivata;
+  /** i termini della formula, ciascuno con il contributo della sua statistica (D113 §5); quelli cambiati da un
+   *  modificatore si leggono nel tooltip */
+  contributi?: Contributo[];
   disputed: boolean;
 }
 

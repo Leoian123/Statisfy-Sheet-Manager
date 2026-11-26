@@ -46,7 +46,7 @@ const SPADA = ab({ id: 60, nome: "Spada" });
 const IAIDO = ab({ id: 61, nome: "Spada: Iaido", deriva_da_id: 60, deriva_da: "Spada" });
 const MANO = ab({ id: 70, nome: "Mano ferma", tipo: "passiva", vale_usando_id: 60, vale_usando: { id: 60, nome: "Spada" }, mech_testo: "Quando colpisci, +5 danni da fuoco.",
                   modificatori: [{ id: 1, bersaglio_tipo: "derivata", statistica_id: null, statistica: null, risorsa_id: null, risorsa: null, derivata: "critico",
-                                   parametro: null, abilita_id: null, abilita: null, tipo: "somma", fonte: "passiva", valore: 5, testo: "Prob. critico +5" }] });
+                                   parametro: null, abilita_id: null, abilita: null, tipo: "somma", effetto: "permanente", valore: 5, testo: "Prob. critico +5" }] });
 const TEMPRA = ab({ id: 71, nome: "Tempra", tipo: "passiva", vale_usando_id: null, vale_usando: null });
 const COLPO = ab({ id: 72, nome: "Colpo doppio", tipo: "attiva" });
 const VECCHIA = ab({ id: 73, nome: "Àbaco", tipo: "passiva", archiviata: true });
@@ -65,8 +65,10 @@ const VOC: VocabolarioMod = {
   miracoli: [],
   abilita: [{ id: 50, nome: "Dardo Arcano", tipo: "incantesimo", archiviata: false }],
   status: [{ id: 90, nome: "Veleno", archiviata: false }],
-  // ciò che il server dichiara letto da un'azione per chi agisce (D112_A, scelta 2313)
-  in_azione: { bersagli: ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status"], derivate: ["precisione", "critico", "moltFis", "moltMag"] },
+  // ciò che il server dichiara letto da un'azione per chi agisce (D112_A, scelta 2313; D113 §7.1: il contributo di una
+  // statistica, e il Bonus Fortuna, che entra nei tiri di chi agisce, D117)
+  in_azione: { bersagli: ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status", "contributo"],
+               derivate: ["precisione", "critico", "moltFis", "moltMag", "bonusFortuna"] },
 };
 const bozza = (p: Partial<Bozza> = {}): Bozza => ({ ...bozzaVuota(VOC), valore: "5", ...p });
 
@@ -154,7 +156,7 @@ test("il testo di una riga `costo` e di una `intensita_status`", () => {
   // una riga salvata torna una bozza con il suo status, e torna la stessa riga
   const salvata = bozzaDa({ id: 8, bersaglio_tipo: "intensita_status", statistica_id: null, statistica: null, risorsa_id: null, risorsa: null,
                             derivata: null, parametro: null, abilita_id: null, abilita: null, status_id: 90, status: "Veleno", tipo: "aumenta",
-                            fonte: "passiva", valore: 20, testo: "Intensità di «Veleno» applicato +20%" });
+                            effetto: "permanente", valore: 20, testo: "Intensità di «Veleno» applicato +20%" });
   assert.equal(salvata.status_id, 90);
   assert.deepEqual(righeDa([salvata]), [{ id: 8, bersaglio_tipo: "intensita_status", status_id: 90, tipo: "aumenta", valore: 20 }]);
   // due righe sul costo di risorse diverse non sono un doppione; sulla stessa sì
@@ -172,12 +174,14 @@ test("l'avviso per un modificatore con condizione d'uso su un valore non letto i
   const costo = bozza({ bersaglio_tipo: "costo", statistica_id: null, risorsa_id: 22, tipo: "somma", valore: "-10" });
   // senza condizione d'uso l'abilità vale sempre: nulla da dire, nemmeno per i PF massimi
   assert.deepEqual(avvisiCondizione([pf, iniziativa, fortuna, critico, costo], VOC, null), []);
-  // con «Vale usando Spada»: PF massimi, iniziativa e Bonus Fortuna non avrebbero mai effetto
-  const avvisi = avvisiCondizione([pf, critico, iniziativa, costo, fortuna, bozza()], VOC, "Spada");
-  assert.equal(avvisi.length, 3);
+  // con «Vale usando Spada»: PF massimi e iniziativa non avrebbero mai effetto. Il Bonus Fortuna sì (D117: entra nei
+  // tiri di chi agisce), e il contributo di una statistica pure (entra nelle formule che l'azione legge, D113 §7.1)
+  const contributo = bozza({ bersaglio_tipo: "contributo", statistica_id: 1, parametro: "fattore", tipo: "imposta", valore: "2" });
+  const avvisi = avvisiCondizione([pf, critico, iniziativa, costo, fortuna, bozza(), contributo], VOC, "Spada");
+  assert.equal(avvisi.length, 2);
   assert.match(avvisi[0], /^Modificatore 1: «HP max» non è un valore che un'azione legge\. Con «Vale usando Spada» non avrebbe mai effetto/);
   assert.match(avvisi[1], /^Modificatore 3: «Iniziativa»/);
-  assert.match(avvisi[2], /^Modificatore 5: «Bonus Fortuna sui tiri: divisore»/);
+  assert.deepEqual([fortuna, contributo].map((b) => lettoInAzione(b, VOC)), [true, true]);
   // è un avviso, non un errore: le righe si salvano lo stesso
   assert.equal(erroreBozze([pf, iniziativa, fortuna]), "");
   assert.deepEqual([pf, critico, costo, bozza()].map((b) => lettoInAzione(b, VOC)), [false, true, true, true]);
@@ -194,13 +198,13 @@ test("l'avviso per un modificatore con condizione d'uso su un valore non letto i
 test("la spiegazione di un numero: una riga che tace per la condizione d'uso dice il motivo", () => {
   const sp: Spiegazione = {
     base: 10, valore: 10, applicati: [],
-    scartati: [{ nome: "Mano ferma", tipo: "somma", fonte: "passiva", valore: 5, effetto: "+5", origine: "abilita", origine_id: 70,
+    scartati: [{ nome: "Mano ferma", tipo: "somma", effetto_tipo: "permanente", valore: 5, effetto: "+5", origine: "abilita", origine_id: 70,
                  condizione: { abilita_id: 60, nome: "Spada" }, motivo: "vale solo usando «Spada» o un suo discendente" }],
   };
   assert.deepEqual(righeSpiegazione(sp), [{ testo: "Mano ferma +5 — adesso non vale: vale solo usando «Spada» o un suo discendente", scartato: true }]);
   // l'abilità concessa da uno status si legge con il suo nome, sotto lo status
   const debolezza: Spiegazione = { base: 20, valore: 16, scartati: [], applicati: [
-    { nome: "Corpo provato dalla morte", tipo: "aumenta", fonte: "attiva", valore: -20, effetto: "−20%", origine: "status", origine_id: 3,
+    { nome: "Corpo provato dalla morte", tipo: "aumenta", effetto_tipo: "in_corso", valore: -20, effetto: "−20%", origine: "status", origine_id: 3,
       concessa_da: "Debolezza post-mortem ×2", concessa_da_tipo: "status" }] };
   assert.deepEqual(righeSpiegazione(debolezza), [{ testo: "Corpo provato dalla morte (status Debolezza post-mortem ×2) −20%", scartato: false }]);
 });
@@ -247,7 +251,7 @@ test("chiudendo un ciclo si sceglie fra le abilità passive e attive del catalog
   assert.deepEqual(concedibiliDaSpecializzazione(CATALOGO).map((a) => a.nome), ["Colpo doppio", "Mano ferma", "Tempra"]);
   // nessun rifiuto per ciò che l'abilità porta: PF massimi, una statistica, una difesa, un effetto sempre attivo
   const generale = ab({ id: 74, nome: "Vigore", tipo: "passiva", modificatori: [{ id: 2, bersaglio_tipo: "risorsa_max", statistica_id: null, statistica: null,
-    risorsa_id: 21, risorsa: "HP", derivata: null, parametro: null, abilita_id: null, abilita: null, tipo: "somma", fonte: "passiva", valore: 20, testo: "HP max +20" }] });
+    risorsa_id: 21, risorsa: "HP", derivata: null, parametro: null, abilita_id: null, abilita: null, tipo: "somma", effetto: "permanente", valore: 20, testo: "HP max +20" }] });
   assert.equal(concedibiliDaSpecializzazione([...CATALOGO, generale]).some((a) => a.id === 74), true);
   assert.equal(testoAbilita(generale), "Vigore (passiva): HP max +20");
 });
@@ -283,7 +287,9 @@ test("nessuna stringa dell'interfaccia contiene «passiva generale», «passiva 
   assert.ok(file.length > 50, "i sorgenti dell'interfaccia non si trovano");
   // singolare e plurale, con «di», «del» o «di questo» davanti a «nodo»: nessuna delle tre parole deve tornare,
   // nemmeno in un commento (i commenti diventano suggerimenti e messaggi alla prossima modifica)
-  const vietate = /passiv[ae]\s+general[ei]|passiv[ae]\s+d(?:i|el|i\s+questo)\s+nod[oi]|passiv[ae]\s+di\s+fine\s+ciclo/i;
+  // D113 §2: per un modificatore non si dice «effetto attivo/passivo» né «fonte attiva/passiva», ma «in corso» e
+  // «permanente» (le abilità «attive» e «passive» restano parole valide)
+  const vietate = /passiv[ae]\s+general[ei]|passiv[ae]\s+d(?:i|el|i\s+questo)\s+nod[oi]|passiv[ae]\s+di\s+fine\s+ciclo|effett[oi]\s+(?:attiv|passiv)[oi]|font[ei]\s+(?:attiv|passiv)[ae]/i;
   const trovate: string[] = [];
   for (const p of file) {
     readFileSync(p, "utf8").split(/\r?\n/).forEach((riga, i) => {
@@ -293,8 +299,10 @@ test("nessuna stringa dell'interfaccia contiene «passiva generale», «passiva 
   }
   assert.deepEqual(trovate, []);
   // la regola trova davvero ciò che cerca
-  for (const frase of ["crea una passiva generale", "La passiva di nodo", "la passiva del nodo per questo ciclo", "Passive di fine ciclo", "passive generali"]) {
+  for (const frase of ["crea una passiva generale", "La passiva di nodo", "la passiva del nodo per questo ciclo", "Passive di fine ciclo", "passive generali",
+                       "un effetto attivo prevale", "Effetti passivi", "fonte attiva", "fonti passive"]) {
     assert.match(frase, vietate);
   }
-  for (const frase of ["abilità passiva", "abilità attiva", "Specializzazione di fine ciclo", "passiva: vale sempre"]) assert.doesNotMatch(frase, vietate);
+  for (const frase of ["abilità passiva", "abilità attiva", "Specializzazione di fine ciclo", "passiva: vale sempre", "effetto in corso",
+                       "effetto permanente", "Effetto dell'abilità attiva", "la fonte, attiva"]) assert.doesNotMatch(frase, vietate);
 });

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Concedibili, Concessione, TitoloDef } from "../src/api/titoli.ts";
 import { avvisoSenzaLimite, bonusDa, bonusDi, bonusTesti, bozzaConcDa, bozzaConcVuota, dettaglioTitolo, erroreConcessioni, motivoNonDare, oggettoDi, righeConcDa } from "../src/lib/titoli.ts";
+import { AIUTO_BONUS, bozzaStatDa, bozzaStatVuota, concedibiliDi, erroreStatistiche, GRUPPI_CONC, gruppoDi, perGruppo, righeStatDa, testiStatistiche } from "../src/lib/statisticheFonte.ts";
 
 const CAT: Concedibili = {
   abilita: [{ id: 93, nome: "Re dei Giochi", tipo: "passiva", x: 10, archiviata: false }, { id: 7, nome: "Spada", tipo: "skill", x: 5, archiviata: false }],
@@ -79,4 +80,36 @@ test("D90: il limite di consegne e l'avviso per lo status che consegna un'abilit
   assert.match(avvisoSenzaLimite(senza, true), /insight/);
   assert.deepEqual([avvisoSenzaLimite(senza, false), avvisoSenzaLimite(b, true), avvisoSenzaLimite({ ...senza, vincolata: true }, true),
                     avvisoSenzaLimite({ ...senza, oggetto: "s:92" }, true)], ["", "", "", ""]);
+});
+
+test("D113 §3: le statistiche che una fonte dà, dalla bozza alla riga e ritorno", () => {
+  const cat = [{ id: 1, codice: "STR", nome: "Forza", archiviata: false }, { id: 9, codice: "LCK", nome: "Fortuna", archiviata: false }];
+  const salvata = { id: 4, statistica_id: 9, nome: "Fortuna", codice: "LCK", valore: 10.5, vincolata: true, testo: "" };
+  const b = bozzaStatDa(salvata);
+  assert.deepEqual(b, { statistica: "9", valore: "10,5", vincolata: true });
+  assert.deepEqual(righeStatDa([b, { statistica: "1", valore: "−2", vincolata: false }]),
+                   [{ statistica_id: 9, valore: 10.5, vincolata: true }, { statistica_id: 1, valore: -2, vincolata: false }]);
+  assert.equal(bozzaStatVuota().vincolata, false);  // D80: il predefinito è «non vincolata»
+  assert.equal(erroreStatistiche([b], cat), "");
+  assert.match(erroreStatistiche([bozzaStatVuota()], cat), /scegli quale statistica/);
+  assert.match(erroreStatistiche([{ ...b, valore: "0" }], cat), /non può essere 0/);
+  assert.match(erroreStatistiche([{ ...b, valore: "tanto" }], cat), /è un numero/);
+  assert.match(erroreStatistiche([b, { ...b, valore: "3" }], cat), /due volte/);
+  assert.deepEqual(testiStatistiche([salvata, { ...salvata, codice: "STR", valore: -2, vincolata: false }]), ["LCK +10,5", "STR −2 (resta)"]);
+  assert.match(AIUTO_BONUS, /Statistiche che dà/);
+});
+
+test("D113 §3: ciò che una fonte concede si mostra in tre gruppi: passive, attive, il resto", () => {
+  const cat: Concedibili = { ...CAT, abilita: [...CAT.abilita, { id: 94, nome: "All In", tipo: "attiva", x: 10, archiviata: false }] };
+  const v = bozzaConcVuota();
+  const righe = [{ ...v, oggetto: "s:92" }, { ...v, oggetto: "a:94" }, { ...v, oggetto: "a:93" }, { ...v, oggetto: "a:7" }, v];
+  const g = perGruppo(righe, cat);
+  assert.deepEqual(g.passive.map((b) => b.oggetto), ["a:93"]);
+  assert.deepEqual(g.attive.map((b) => b.oggetto), ["a:94"]);
+  assert.deepEqual(g.altro.map((b) => b.oggetto), ["s:92", "a:7", ""]);
+  assert.equal(gruppoDi(v, cat), null);
+  assert.deepEqual(concedibiliDi("passive", cat), { abilita: [cat.abilita[0]], status: [] });
+  assert.deepEqual(concedibiliDi("attive", cat).abilita.map((a) => a.id), [94]);
+  assert.deepEqual(concedibiliDi("altro", cat), { abilita: [cat.abilita[1]], status: cat.status });
+  assert.deepEqual(GRUPPI_CONC.map((x) => x.titolo), ["Abilità passive concesse", "Abilità attive concesse", "Altro che concede"]);
 });

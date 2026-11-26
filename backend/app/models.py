@@ -1091,9 +1091,8 @@ class RollNodo(Base):
 
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
-_FONTI_MODIFICATORE = ("passiva", "attiva")
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                          "intensita_status")
+                          "intensita_status", "contributo")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
@@ -1113,19 +1112,27 @@ _BERSAGLIO_COERENTE = (
     "AND abilita_id IS NULL) OR "
     # D112: l'intensità di uno status nel momento in cui un'azione lo applica (`status_id` obbligatorio)
     "(bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
-    "AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)")
+    "AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR "
+    # D113 §5: il contributo di una statistica in ogni formula che la legge (`parametro`: `fattore` o `divisore`)
+    "(bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL "
+    "AND parametro IN ('fattore', 'divisore') "
+    "AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL)")
 
 
 class Modificatore(Base):
     """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
     formula), il massimo di una risorsa, la potenza di un miracolo o gli usi disponibili per ricarica di un'abilità
     (D86); e, da D112, il **costo** dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo) e
-    l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati).
+    l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati);
+    e, da D113, il **contributo di una statistica** in ogni formula che la legge (`statistica_id`, `parametro` =
+    `fattore` o `divisore`).
     - **Chi lo concede**: sempre una voce del catalogo (`voce_id`: uno status, un'abilità passiva). Una
       specializzazione non porta righe (D112): concede un'abilità del catalogo, e le righe sono di quella.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
       sono chiavi dei vocabolari chiusi dichiarati in app/rules.py (le derivate Python e i parametri delle formule).
-    - **Come**: `tipo` (`imposta`, `somma`, `aumenta`) e `fonte` (`passiva`, `attiva`), i due dati di D17.
+    - **Come**: `tipo` (`imposta`, `somma`, `aumenta`), il dato di D17. Se la riga è un **effetto in corso** o un
+      **effetto permanente** (D113 §2) non si scrive: lo decide chi la porta (uno status è in corso, un'abilità
+      passiva è permanente).
     - `valore`: il numero (`aumenta` = punti percentuali). Vuoto, solo per una voce: vale l'intensità dell'istanza
       che lo porta (lo status applicato «al 20%»).
     Solo app/modificatori.py la scrive."""
@@ -1134,7 +1141,6 @@ class Modificatore(Base):
         CheckConstraint(_in("bersaglio_tipo", _BERSAGLI_MODIFICATORE), name="bersaglio_tipo"),
         CheckConstraint(_BERSAGLIO_COERENTE, name="bersaglio"),
         CheckConstraint(_in("tipo", _TIPI_MODIFICATORE), name="tipo"),
-        CheckConstraint(_in("fonte", _FONTI_MODIFICATORE), name="fonte"),
         # D112: lo status si indica solo per il bersaglio «intensità di uno status applicato»
         CheckConstraint("status_id IS NULL OR bersaglio_tipo = 'intensita_status'", name="status_id"),
         {"sqlite_autoincrement": True},
@@ -1149,7 +1155,6 @@ class Modificatore(Base):
     derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     parametro: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     tipo: Mapped[str] = mapped_column(String(10))
-    fonte: Mapped[str] = mapped_column(String(10))
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
@@ -1391,6 +1396,50 @@ class PgClasse(Base):
     classe_id: Mapped[int] = mapped_column(ForeignKey("classe.voce_id"), index=True)
     livello_ottenuta: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+# ---------- Le statistiche che una fonte dà (D113 §3, PIANO_D113 §6) ----------
+
+class FonteStatistica(Base):
+    """**Le statistiche che una fonte dà** (D113 §3): una riga per statistica, un bonus fisso senza condizioni.
+    `fonte_id` = il titolo, la classe, la razza o il talento (lo controlla app/statistiche_fonte.py), `statistica_id`
+    = la statistica del catalogo, `valore` = il bonus (mai 0). `vincolata` (D80, D82): vera = vale finché il portatore
+    ha la fonte, e si calcola in lettura; falsa (predefinito) = consegnata quando la riceve (`dono_statistica`), e
+    resta sua. Tutto ciò che ha una condizione, un innesco o cambia qualcosa che non è una statistica è un'abilità
+    passiva concessa, non una riga qui. Solo app/statistiche_fonte.py la legge e la scrive."""
+    __tablename__ = "fonte_statistica"
+    __table_args__ = (
+        UniqueConstraint("fonte_id", "statistica_id"),
+        CheckConstraint("valore <> 0", name="valore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+    vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+
+
+class DonoStatistica(Base):
+    """**Un bonus non vincolato consegnato** (D113 §3, D80): quando un portatore riceve una fonte, ogni sua riga di
+    `fonte_statistica` non vincolata diventa un dono, che resta suo anche se perde la fonte. Il portatore è un PG o un
+    PNG (esattamente uno). `fonte_statistica_id` = la riga da cui viene (vuota se è stata tolta dalla fonte: il dono
+    resta); `fonte_id` = la fonte, per la spiegazione del numero anche quando la riga non c'è più; `at` = quando.
+    Solo app/statistiche_fonte.py la legge e la scrive."""
+    __tablename__ = "dono_statistica"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+    fonte_statistica_id: Mapped[int | None] = mapped_column(ForeignKey("fonte_statistica.id", ondelete="SET NULL"),
+                                                           nullable=True, default=None, index=True)
+    fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 @event.listens_for(Session, "before_flush")

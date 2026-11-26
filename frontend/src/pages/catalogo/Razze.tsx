@@ -1,17 +1,18 @@
 /* Catalogo → Razze (solo Master, passo 11). Una razza è una voce del catalogo: nome, descrizione, altri nomi («Umano»,
-   «Umana», «Umani» sono una razza sola), ciò che cambia ai numeri (modificatori, fonte passiva) e ciò che concede
+   «Umana», «Umani» sono una razza sola), ciò che cambia ai numeri (effetti permanenti) e ciò che concede
    (abilità e status del catalogo, per id). Una modifica vale subito per chi è di quella razza. La razza di un
    personaggio si sceglie dalla sua scheda, quella di un PNG dall'archivio dei PNG. */
 import { useState } from "react";
 import { razzeApi, type RazzaDef, type SezRazze } from "../../api/classi";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
-import { ConcessioniEditor } from "../../components/ConcessioniEditor";
+import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { dettaglioRazza } from "../../lib/classi";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
 import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Razze";
@@ -31,6 +32,9 @@ export function Razze() {
                 sotto: [r.alias.length ? `anche ${r.alias.join(", ")}` : "", r.possessori.length ? `${r.possessori.length} fra PG e PNG` : "nessuno"].filter(Boolean).join(" · "),
                 chips: <>
                   {r.abbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare">abbozzo</span>}
+                  {r.statistiche.length > 0 && (
+                    <span className="chip violet ab-chip" title={`Statistiche che dà: ${testiStatistiche(r.statistiche).join(" · ")}`}>{testiStatistiche(r.statistiche)[0]}{r.statistiche.length > 1 ? " …" : ""}</span>
+                  )}
                   {bonusDi(r.concessioni).length > 0 && (
                     <span className="chip violet ab-chip" title={`Cambia i numeri di chi è di questa razza: ${bonusTesti(r.concessioni).join(" · ")}`}>±{bonusDi(r.concessioni).length}</span>
                   )}
@@ -62,22 +66,23 @@ function Modulo({ dati, razza, busy, errore, fai, chiudi, creata }: {
   const toast = useToast();
   const [m, setM] = useState(() => ({
     nome: razza?.nome ?? "", descrizione: razza?.descrizione ?? "", alias: (razza?.alias ?? []).join(", "),
-    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, conc: (razza?.concessioni ?? []).map(bozzaConcDa),
+    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, stat: (razza?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((razza?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
-  const guasto = !m.nome.trim() ? "Dai un nome alla razza." : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
+  const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
+  const guasto = !m.nome.trim() ? "Dai un nome alla razza." : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, alias: elencoAlias(m.alias),
-      bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
+      bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
     };
     const r = await fai(() => (razza ? razzeApi.modifica(razza.id, corpo) : razzeApi.crea(corpo)));
     if (!r) return;
     const salvato = r.razze.find((x) => x.id === (razza?.id ?? r.id));
-    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [razza ? `«${corpo.nome}» aggiornata: vale subito per chi è di questa razza.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !razza });
     if (!razza && r.id != null) creata(r.id);
@@ -92,15 +97,17 @@ function Modulo({ dati, razza, busy, errore, fai, chiudi, creata }: {
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi è di questa razza (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e la razza la concede: è il solo modo in cui la razza cambia i numeri">
-          <legend className="label">Aggiungi un bonus ai numeri</legend>
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni (D113): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
+          <legend className="label">Statistiche che dà</legend>
+          <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la razza" disabled={busy} />
+        </fieldset>
+        <ConcessioniPerTipo gruppi={m.gruppi} onChange={(gruppi) => set({ gruppi })} cat={dati.concedibili} fonte="la razza" disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi è di questa razza (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e la razza la concede. Un bonus fisso a una statistica si scrive in «Statistiche che dà»">
+          <legend className="label">Aggiungi un'abilità passiva che cambia i numeri</legend>
           <BonusEditor id="rz-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
                        vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={razza?.concessioni ?? []}
                        fonte="la razza" disabled={busy} />
-        </fieldset>
-        <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che la razza dà a chi ne fa parte">
-          <legend className="label">Che cosa concede</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="la razza" disabled={busy} />
+          <p className="xs muted">{AIUTO_BONUS}</p>
         </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {razza && (
