@@ -176,11 +176,24 @@ export function testoPotenza(a: AbilitaConosciuta): string {
 export function testoParticolarita(p: Particolarita): string {
   // D100: un bonus alla scheda legato al nodo vale solo usando quel nodo o un suo ramo
   const legati = (p.modificatori ?? []).some((m) => m.sotto_il_nodo);
-  return [p.mech_testo, testoModificatori(p.modificatori) + (legati ? " (vale usando questo nodo o un suo ramo)" : "")].filter(Boolean).join(" · ");
+  // D105: una riga di prima che una specializzazione non può più portare tace sempre, e va detto
+  const vietati = (p.modificatori ?? []).filter((m) => m.non_ammesso);
+  const sempre = p.fuori_dalle_azioni ? " (gli effetti «sempre» non valgono: sono di una passiva generale)" : "";
+  return [p.mech_testo ? p.mech_testo + sempre : "",
+          testoModificatori(p.modificatori) + (legati ? " (vale usando questo nodo o un suo ramo)" : "")
+            + (vietati.length ? ` (non vale: ${vietati.map((m) => m.testo).join(", ")} va in una passiva generale)` : "")].filter(Boolean).join(" · ");
 }
 
 /** Il ciclo si può chiudere: l'abilità è al grado X (o oltre). È il momento della specializzazione. */
 export const alGradoX = (a: AbilitaConosciuta) => a.grado >= a.x;
+
+/** D105, D106: il vocabolario della meccanica per chi scrive una **specializzazione**. Non propone l'evento «Sempre
+ *  (passivo)»: una specializzazione agisce nelle azioni compiute con il suo nodo e in ciò che creano; un effetto
+ *  sempre attivo è di una passiva generale (il server lo rifiuta comunque, spiegando l'alternativa). */
+export function vocabolarioSpecializzazione<V extends { events: Record<string, string> }>(vocab: V): V {
+  const events = Object.fromEntries(Object.entries(vocab.events).filter(([k]) => k !== "passivo"));
+  return { ...vocab, events };
+}
 /** D1: solo incantesimi e miracoli hanno varianti. */
 export const haVarianti = (a: AbilitaConosciuta) => a.tipo === "incantesimo" || a.tipo === "miracolo";
 /** D2: i tre tipi che salgono di grado a cicli. */

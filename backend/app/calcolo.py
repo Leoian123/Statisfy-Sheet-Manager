@@ -11,9 +11,11 @@ ricarica di un'abilità) passa da
 3. **`+`** la somma di tutti i bonus fissi `somma` (D25);
 4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola.
 
-**Un modificatore che tace (D100)** non entra nel calcolo e finisce fra gli scartati, con il motivo: è il bonus di una
-specializzazione **legato al suo nodo** (`legato_al_nodo`), fuori da un'azione eseguita con quel nodo o con un suo
-discendente. Chi raccoglie i modificatori dice che cosa è in uso (`nel_contesto`); qui si legge solo `tace`.
+**Un modificatore che tace (D100, D105)** non entra nel calcolo e finisce fra gli scartati, con il motivo: è il bonus
+di una specializzazione **legato al suo nodo** (`legato_al_nodo`), fuori da un'azione eseguita con quel nodo o con un
+suo discendente; oppure è un bonus che una specializzazione **non può portare** (`ammesso_su_specializzazione`), rimasto
+nel database da prima di D105. Chi raccoglie i modificatori dice che cosa è in uso (`nel_contesto`); qui si legge solo
+`tace`.
 
 Nessun tetto qui: quello di critico e blocco è un parametro di quelle due derivate, che app/rules.py calcola con
 questa stessa funzione e applica per ultimo (D69). L'esito elenca i modificatori applicati e quelli scartati, con il
@@ -46,12 +48,21 @@ USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, 
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
 
-# D100: i valori derivati che un'azione legge **per chi agisce** (colpire, critico, moltiplicatori del danno). Il bonus
-# che una specializzazione dà a uno di questi (al valore o a un parametro della sua formula) appartiene al suo nodo:
-# vale usando quel nodo o un suo discendente, e tace altrimenti. Ogni altro bonus di una specializzazione (statistiche,
-# massimi delle risorse, difese, iniziativa…) non è letto da un'azione di chi lo possiede: resta sempre attivo, in
-# attesa della risposta dell'autore (DOMANDE_IN_SOSPESO, «Dopo D91–D100»). È l'unico punto che lo decide.
+# D100, D105: **ciò che un'azione legge per chi agisce**, ed è quindi tutto ciò che il modificatore di una
+# specializzazione può cambiare. È l'unico punto che lo decide.
+# - I valori derivati che il motore legge per chi compie l'azione: colpire, critico, i due moltiplicatori del danno
+#   (`engine.stat(src, …)` con i valori dell'azione), al valore o a un parametro della formula. Il bonus appartiene al
+#   nodo: vale usando quel nodo o un suo discendente, e tace altrimenti (`legato_al_nodo`).
+# - La potenza del miracolo che si sta invocando e gli usi per ricarica di un'abilità (`BERSAGLI_DI_AZIONE`): si
+#   leggono solo usando quell'abilità. Che l'abilità stia sotto il nodo lo controlla app/modificatori.py.
+# Tutto il resto (statistiche, massimi delle risorse, difese, blocco, evasione, iniziativa, resistenze e ogni altro
+# valore derivato) è della scheda: un'azione di chi lo possiede non lo legge. **Una specializzazione non lo porta
+# (D105)**: è una passiva generale, cioè un'abilità passiva del catalogo posseduta dal personaggio.
 DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag")
+BERSAGLI_DI_AZIONE = ("potenza", USI_RICARICA)
+MOTIVO_NON_AMMESSO = ("una specializzazione non porta bonus a statistiche, massimi o difese (D105): "
+                      "va espresso con una passiva generale")
+MOTIVO_FUORI_DAL_NODO = "una specializzazione cambia gli usi solo del suo nodo o di un suo ramo (D105)"
 
 MOTIVO_ATTIVO = "un effetto attivo prevale su uno passivo"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
@@ -116,6 +127,14 @@ def legato_al_nodo(m: Mapping) -> bool:
     """Quel modificatore, **se lo porta una specializzazione**, vale solo sotto il suo nodo (D100)? Sì se cambia un
     valore che un'azione legge per chi agisce (`DERIVATE_DI_AZIONE`), o un parametro della sua formula."""
     return m.get("bersaglio_tipo") == "derivata" and m.get("derivata") in DERIVATE_DI_AZIONE
+
+
+def ammesso_su_specializzazione(m: Mapping) -> bool:
+    """**Quel modificatore può stare su una specializzazione (D105)?** Sì se cambia ciò che un'azione legge per chi
+    agisce: una derivata di `DERIVATE_DI_AZIONE` (o un suo parametro), la potenza, gli usi per ricarica. No per una
+    statistica, il massimo di una risorsa, una difesa e ogni altro valore della scheda."""
+    b = m.get("bersaglio_tipo")
+    return b in BERSAGLI_DI_AZIONE or legato_al_nodo(m)
 
 
 def motivo_nodo(nome: Any) -> str:

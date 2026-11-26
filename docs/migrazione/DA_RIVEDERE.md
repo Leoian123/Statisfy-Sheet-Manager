@@ -955,11 +955,11 @@ Riassunto in [D99_D100.md](D99_D100.md).
 
 1. **Le schermate cambiate non sono state aperte in un browser** (abilità del personaggio). Passano il controllo dei tipi e i test.
 2. **Tacciono anche le passive di un altro albero** (scelta 1716). Usando Arco non vale più una passiva di Spada; lanciando «Dardo Arcano» non vale più la passiva di un altro incantesimo. È D100 alla lettera, ma prima valevano. Nei dati reali non c'è nessuna istanza di abilità: nessun personaggio esistente cambia.
-3. **Quali bonus alla scheda sono legati al nodo** (scelta 1718): solo precisione, critico e i due moltiplicatori del danno. Tutti gli altri restano sempre attivi. Domanda in DOMANDE_IN_SOSPESO.
-4. **Chi non agisce ha tutte le sue passive** (scelta 1724). Domanda in DOMANDE_IN_SOSPESO.
-5. **Il critico sulla scheda non comprende più i bonus delle specializzazioni** (scelta 1719). Si leggono nella spiegazione, con il motivo. Nell'anteprima e nello scontro valgono quando si usa il loro nodo.
+3. *Chiuso da D105*: quali bonus alla scheda sono legati al nodo. Gli altri non sono più di una specializzazione.
+4. *Chiuso da D106*: chi non agisce ha solo le passive generali.
+5. **Il critico sulla scheda non comprende i bonus delle specializzazioni** (scelta 1719). Confermato da D105 e D106: sulla scheda non c'è un'azione. Si leggono nella spiegazione, con il motivo; nell'anteprima e nello scontro valgono quando si usa il loro nodo. Un bonus al critico che deve vedersi sulla scheda è una passiva generale.
 6. **Per un PNG un bonus legato al nodo non vale mai**: i PNG non agiscono con il paradigma negli scontri. La scheda del PNG mostra il valore di base.
-7. **Un effetto che dura oltre l'azione** (mantenuto, a turni) nei turni dopo legge i valori di base di chi lo ha lanciato, non quelli dell'azione. Come già `esclusi`.
+7. *Chiuso da D106 (scelta 2123)*: un effetto che dura oltre l'azione tiene i valori e le specializzazioni dell'azione.
 8. **`avanza` al grado X non è cambiata** (scelta 1714): i punti in più tornano nella risposta con l'avviso. D93 arriva con D91–D95, che usa `pg_abilita.istanza_in_apprendimento`.
 9. **Le varianti di tutti i percorsi stanno nel nodo** (scelta 1709). Prima ogni istanza a X era una voce con le sue varianti; ora la voce è una e le ha tutte.
 10. **Il nodo e un'istanza in apprendimento sono ancora due voci nel pannello** (scelta 1715), «(1ª)» e «(2ª)». Usare la seconda vale come usare il nodo; cambia solo dove si registra lo storico.
@@ -1022,7 +1022,7 @@ Scelte 1950–1958. Nessuna domanda nuova sulle regole.
 1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
 2. **Un avanzamento dato a «Spada XX» già piena apre un nuovo percorso** (scelta 1953). Il percorso fuso che era arrivato a X al 68,75% resta al 68,75%: a X la percentuale non serve a nulla.
 3. **Chi riceve un insight o un eccesso e arriva a X sparisce nel nodo** (scelta 1954). La scheda mostra «Spada XX»; l'avviso al Master dice ancora a quale istanza sono andati i punti.
-4. **Una specializzazione che dà usi a un'abilità fuori dal suo nodo è accettata, ma non vale mai** (scelta 1957). Supera il punto 6 di «D96, D97, D98». L'editor non avvisa: se preferisci che la rifiuti, va detto.
+4. *Chiuso da D105 (scelta 2103)*: una specializzazione che dà usi a un'abilità fuori dal suo nodo è rifiutata dall'editor, con la spiegazione.
 5. **Una concessione vincolata al grado X a chi ha già il nodo apre un nuovo percorso** (D92 con D95): l'insight di grado X vale molto su un'istanza al grado I. È la domanda 1 della parte D91–D95.
 6. **Chiusi all'unione**: il punto 16 di «D91–D95», i punti 8, 9, 13 e 16 di «D96, D97, D98», e la nota di D99–D100 su `avanza`.
 7. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
@@ -1040,3 +1040,23 @@ Scelte 2000–2013. Riassunto in [D101_D103.md](D101_D103.md). Nessuna revisione
 7. **Una salita che aveva superato X, 100%** (possibile solo con un percorso al 100% consegnato a X) ha già fatto passare l'eccesso a un altro percorso: separando, o annullando, quell'eccesso resta dov'è. Era già così per «Annulla».
 8. **La modalità dimostrativa del frontend** non conosce la rotta nuova.
 9. **Il comando dei test del frontend è `npm test`** (`node --test`): `npx vitest run` non trova test in nessun file, anche senza queste modifiche.
+
+## Dopo D101–D106 — D105, D106: specializzazioni e passive generali
+
+Riassunto in [D105_D106.md](D105_D106.md). Scelte 2100–2133.
+
+1. **Le schermate cambiate non sono state aperte in un browser** (editor della specializzazione, decisione di una richiesta). Passano il controllo dei tipi e i test.
+2. **Molte specializzazioni di prima smettono di agire.** Ogni effetto «sempre», «quando colpito», «a inizio turno» di una specializzazione ora tace, salvo finché dura uno status o un effetto mantenuto creato con il suo nodo. È D106 alla lettera. Sulla copia dei dati reali non c'è nessuna specializzazione.
+3. **Un effetto «Sempre» nella meccanica di una specializzazione è rifiutato** (scelta 2106). D105 nomina solo i bonus a statistiche, massimi e difese; questo è il loro equivalente nella meccanica. Se preferisci che resti accettato (e taccia), va detto.
+4. **Lo Scudo lanciato su un alleato non riflette** (scelta 2122). Il legame è scritto; manca la regola. Domanda in DOMANDE_IN_SOSPESO.
+5. **Lo status porta tutte le specializzazioni in effetto nell'azione** (scelta 2120), anche quelle degli antenati del nodo. Con Scudo lanciato usando «Vis: Termodinamica», lo status tiene sveglie le passive di Scudo, di Termodinamica e di Vis.
+6. **Finché lo status dura valgono anche «quando colpisce» e «quando uccide»** della specializzazione, con qualunque azione (scelta 2121). Non valgono rider e potenziamenti: sarebbero una postura.
+7. **Fuori dagli scontri gli effetti a evento non scattano**: il tempo che passa fa scattare solo danni e cure a turno (D48), come prima.
+8. **Un PNG e una creatura non hanno un paradigma negli scontri**: per un PNG con abilità del catalogo vale la sola specializzazione dell'istanza usata (scelta 2116).
+9. **Un effetto mantenuto tiene i valori dell'azione com'erano al lancio** (scelta 2123). Se intanto la scheda cambia, l'effetto continua con quelli.
+10. **La passiva generale si crea e si assegna a mano**, in due gesti (scelta 2133). Alla chiusura del ciclo non c'è un pulsante che la crei insieme alla specializzazione.
+11. **Il nome proposto dagli elenchi** («Maestria di Spada») è un seed da rivedere (scelta 2129).
+12. **La revisione è la `0030` e segue la `0029`**: nata come `0032` in parallelo, rinumerata all'unione (D102–D104 e D101–D103 non hanno creato revisioni).
+13. **Due test falliscono nella copia di lavoro senza `frontend/dist`**, e non dipendono da questo lavoro: `test_api.py::test_old_effects_can_only_be_removed_and_reset_keeps_statuses` e `test_corner_cases.py::test_status_bounds` si aspettano 405, e senza il frontend compilato la rotta risponde 404. Con `frontend/dist` presente passano.
+14. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
+15. **File condivisi con le altre parti**: `app/models.py`, `app/engine.py`, `app/calcolo.py`, `app/modificatori.py`, `app/pg_abilita.py`, `app/status_istanze.py`, `docs/API.md`, `DECISIONI.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`; test `test_passo7b.py`, `test_passo7c.py`, `test_passo7d.py`, `test_passo8.py`, `test_d84_d86.py`, `test_d96_d98.py`, `test_d99_d100.py`; frontend `src/lib/modificatori.ts`, `src/lib/pgAbilita.ts`, `src/lib/richiesteAbilita.ts`, `src/api/modificatori.ts`, `src/api/pgAbilita.ts`. Non toccati: `app/insight.py`, `app/consegne.py`, `app/progresso.py`, `app/ricariche.py`, `app/concessioni.py`, `app/uso.py`.

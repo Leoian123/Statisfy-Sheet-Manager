@@ -496,6 +496,13 @@ Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello 
 
 È **l'unico elenco** di ciò che un portatore ha addosso (D52): la plancia di un PG non ha più «effetti» suoi. Uno scudo è un'istanza di uno status con il flag `scudo`; un danno o una cura a turno è un'istanza con `tick_danno` o `tick_cura`, e agisce quando passa il tempo, dentro e fuori dagli scontri (D48).
 
+### 4.6a `status_istanza_specializzazione` (D106)
+`(status_istanza_id FK status_istanza, particolarita_id FK particolarita)`, PK su entrambi, ON DELETE CASCADE da entrambe. Revisione `0030`.
+- Dice quali specializzazioni porta un'istanza di status: quelle con cui è stata compiuta l'azione che l'ha creato.
+- Finché lo status è addosso a chi le possiede, i loro effetti a evento valgono anche fuori dalle sue azioni.
+- La scrive chi salva gli status di uno scontro, da `status.specializzazioni` dello stato. Solo `app/status_istanze.py`. Scelte 2119–2125.
+- Nasce vuota.
+
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
 - **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`. Statistiche, abilità e status della specie si esprimono con le stesse tabelle di tutti: concessioni (§3.7b) in modo `dotazione` e modificatori.

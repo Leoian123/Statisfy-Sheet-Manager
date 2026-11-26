@@ -14,12 +14,15 @@
    - gli **status** che ha addosso (`status_istanza` → `status` → righe per `voce_id`, proprie ed ereditate dal
      genitore): fonte `attiva`, attivati quando l'istanza è stata applicata (`applicata_at`);
    - le **specializzazioni** delle sue istanze di abilità (`particolarita` → righe per `particolarita_id`): `passiva`.
-     **Una passiva vale solo sotto il suo nodo (D100)**: il bonus che una specializzazione dà a un valore che
-     un'azione legge per chi agisce (`calcolo.DERIVATE_DI_AZIONE`: colpire, critico, moltiplicatori del danno) porta
-     `nodo` e **tace** fuori da un'azione eseguita con quel nodo o con un suo discendente (`del_portatore(…, in_uso=)`).
-     Sulla scheda, dove non c'è un'azione, tace sempre: il numero mostrato è quello di base e la spiegazione elenca
-     il bonus con il motivo. La potenza di un miracolo è già legata al suo miracolo. Gli altri bonus di una
-     specializzazione restano sempre attivi (DOMANDE_IN_SOSPESO, «Dopo D91–D100»);
+     **Una specializzazione modifica solo ciò che un'azione legge per chi agisce con il suo nodo (D100, D105)**:
+     colpire, critico, moltiplicatori del danno (`calcolo.DERIVATE_DI_AZIONE`), la potenza del suo miracolo, gli usi
+     per ricarica del suo nodo o di un suo ramo. Il bonus a una di quelle derivate porta `nodo` e **tace** fuori da
+     un'azione eseguita con quel nodo o con un suo discendente (`del_portatore(…, in_uso=)`). Sulla scheda, dove non
+     c'è un'azione, tace sempre: il numero mostrato è quello di base e la spiegazione elenca il bonus con il motivo.
+     **Non porta bonus a statistiche, massimi di risorsa o difese (D105)**: l'editor li rifiuta (`_riga`), spiegando
+     l'alternativa, la passiva generale. Una riga così rimasta nel database da prima **tace sempre**: resta
+     nell'elenco con il motivo, la spiegazione del numero la mostra fra gli scartati, e `scripts/d105_d106.py` la
+     elenca all'autore. Nessuna riga viene tolta o convertita da sola;
    - le **abilità passive che conosce** (`pg_abilita` → `abilita` di tipo `passiva` → righe per `voce_id`):
      `passiva`. **È il solo modo in cui un titolo, un talento, una classe o una razza cambia i numeri (D82)**: la
      fonte concede la passiva (app/concessioni.py), il personaggio ne ha l'istanza, e le sue righe valgono finché
@@ -74,6 +77,11 @@ COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_
 COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 TETTO_SPECIALIZZAZIONE = "Una specializzazione non lo cambia."
+# D105: la via alternativa che l'editor spiega quando rifiuta un bonus alla scheda su una specializzazione
+PASSIVA_GENERALE = ("È un miglioramento generale del personaggio: crealo come passiva generale, cioè un'abilità passiva "
+                    "del catalogo che porta quel modificatore, e concedila al personaggio. È sempre attiva, e il Master "
+                    "può darla in qualsiasi momento, anche alla chiusura di un ciclo, insieme alla specializzazione o al "
+                    "suo posto.")
 USI_RICARICA = calcolo.USI_RICARICA
 SENZA_USI = "passiva"  # il tipo di abilità che non si usa: non ha usi per ricarica
 
@@ -109,9 +117,14 @@ def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
 
 def vocabolario() -> dict:
     """I vocabolari chiusi da cui un editor sceglie: tipi, tipi di bersaglio, derivate con i loro parametri.
-    Statistiche, risorse e miracoli si scelgono dal catalogo, per id."""
+    Statistiche, risorse e miracoli si scelgono dal catalogo, per id.
+    `specializzazione` (D105) = ciò che il modificatore di una specializzazione può cambiare, cioè ciò che un'azione
+    legge per chi agisce: {bersagli [tipi di bersaglio], derivate [chiavi]}. L'editor di una specializzazione
+    propone solo quelli; il resto lo rifiuta il server, spiegando l'alternativa."""
     return {"tipi": [{"v": t, "nome": calcolo.NOMI_TIPI[t]} for t in TIPI],
             "bersagli": [{"v": b, "nome": calcolo.NOMI_BERSAGLI[b]} for b in BERSAGLI],
+            "specializzazione": {"bersagli": ["derivata", *calcolo.BERSAGLI_DI_AZIONE],
+                                 "derivate": list(calcolo.DERIVATE_DI_AZIONE)},
             "derivate": [{"chiave": k, "nome": d["label"],
                           "parametri": [{"nome": n, "predefinito": v} for n, v in d["parametri"].items()]}
                          for k, d in rules.DERIVATE.items()]}
@@ -120,7 +133,10 @@ def vocabolario() -> dict:
 def per_editor(db: Session) -> dict:
     """Tutto ciò che serve a un editor di modificatori: i vocabolari chiusi e, dal catalogo, le statistiche, le
     risorse, i miracoli e le abilità che si usano (`abilita`: per gli usi per ricarica, D86) fra cui scegliere il
-    bersaglio, per id (le voci archiviate ci sono, segnate)."""
+    bersaglio, per id (le voci archiviate ci sono, segnate). Ogni abilità porta `antenati`: le definizioni da cui
+    deriva, per id (D105: una specializzazione cambia gli usi solo del suo nodo o di un suo ramo)."""
+    from . import status  # import locale: la sola funzione che risale i genitori
+    madri = _madri(db)
     def voci(q) -> list[dict]:
         return [{"id": vid, "codice": codice, "nome": nome, "archiviata": stato == "archiviata"}
                 for vid, codice, nome, stato in db.execute(q)]
@@ -134,7 +150,8 @@ def per_editor(db: Session) -> dict:
                          for vid, nome, stato in db.execute(
                              select(Voce.id, Voce.nome, Voce.stato).join(Abilita, Abilita.voce_id == Voce.id)
                              .where(Abilita.sottotipo == "miracolo").order_by(Voce.nome))],
-            "abilita": [{"id": vid, "nome": nome, "tipo": tipo, "archiviata": stato == "archiviata"}
+            "abilita": [{"id": vid, "nome": nome, "tipo": tipo, "archiviata": stato == "archiviata",
+                         "antenati": [a for a in status.catena_di(madri, vid) if a != vid]}
                         for vid, nome, tipo, stato in db.execute(
                             select(Voce.id, Voce.nome, Abilita.sottotipo, Voce.stato)
                             .join(Abilita, Abilita.voce_id == Voce.id)
@@ -160,11 +177,15 @@ def _valore(v, *, vuoto: bool) -> float | None:
 
 
 def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fisso: int | None,
-          solo_miracolo_fisso: bool, tetto: str | None = None) -> dict:
+          solo_miracolo_fisso: bool, tetto: str | None = None, nodo: int | None = None) -> dict:
     """Una riga arrivata da un editor, controllata: ritorna i valori delle colonne. `miracolo_fisso` = il miracolo
     dell'istanza di una specializzazione: la sua potenza è l'unica che può modificare. `tetto` = perché chi porta la
     riga **non** può cambiare il tetto di critico e blocco (D69); None = può. Gli usi per ricarica di un'abilità (D86) li
-    può cambiare ogni cosa che porta modificatori, anche una specializzazione (D98)."""
+    può cambiare ogni cosa che porta modificatori, anche una specializzazione (D98).
+    `nodo` = la definizione dell'abilità di cui la riga è una **specializzazione** (None = non lo è). Una
+    specializzazione modifica solo ciò che un'azione legge per chi agisce con quel nodo (D105,
+    `calcolo.ammesso_su_specializzazione`): una statistica, il massimo di una risorsa, una difesa o un altro valore
+    della scheda sono rifiutati, con l'alternativa; e gli usi per ricarica solo del nodo o di un suo ramo."""
     if not isinstance(g, Mapping):
         raise ModificatoreNonValido("Modificatore: un oggetto con bersaglio, tipo e valore.")
     b, tipo = g.get("bersaglio_tipo"), g.get("tipo")
@@ -210,6 +231,8 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
                                         "si usa (non di una passiva).")
         if tipo == "imposta" and out["valore"] is not None and out["valore"] < calcolo.USI_PER_RICARICA:
             raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono almeno 1.")
+        if nodo is not None and fuori_dal_nodo(_madri(db), nodo, a.voce_id):  # D100, D105: non varrebbe mai
+            raise ModificatoreNonValido(_rifiuto_usi(db, nodo, a.voce_id))
         out["abilita_id"] = a.voce_id
     else:  # potenza
         if solo_miracolo_fisso:
@@ -221,7 +244,48 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
             if a is None or a.sottotipo != "miracolo":
                 raise ModificatoreNonValido("Modificatore: la potenza è quella di un miracolo del catalogo.")
             out["abilita_id"] = a.voce_id
+    if nodo is not None and not calcolo.ammesso_su_specializzazione(out):  # D105: dopo aver capito che cosa indica
+        raise ModificatoreNonValido(_rifiuto_d105(db, out))
     return out
+
+
+def _madri(db: Session) -> Mapping:
+    from . import abilita as AB  # import locale: abilita usa questo modulo
+    return AB.genitori(db)
+
+
+def _nome_bersaglio(db: Session, g: Mapping) -> str:
+    """Il bersaglio di una riga con il suo nome, per un messaggio: «PF max», «VIT», «Difesa»."""
+    b = g.get("bersaglio_tipo")
+    if b == "statistica":
+        st = db.get(Statistica, g["statistica_id"]) if isinstance(g.get("statistica_id"), int) else None
+        return st.codice if st is not None else "una statistica"
+    if b == "risorsa_max":
+        r = db.get(Risorsa, g["risorsa_id"]) if isinstance(g.get("risorsa_id"), int) else None
+        return f"{r.codice} max" if r is not None else "il massimo di una risorsa"
+    d = rules.DERIVATE.get(g.get("derivata")) if isinstance(g.get("derivata"), str) else None
+    return d["label"] if d is not None else "quel valore"
+
+
+def _rifiuto_d105(db: Session, g: Mapping) -> str:
+    """Perché una specializzazione non porta quella riga, e che cosa fare invece (D105)."""
+    b = g.get("bersaglio_tipo")
+    cosa = {"statistica": "un bonus a una statistica", "risorsa_max": "un bonus al massimo di una risorsa"}.get(
+        b, "un bonus a una difesa o a un altro valore della scheda")
+    ammessi = ", ".join(rules.DERIVATE[k]["label"] for k in calcolo.DERIVATE_DI_AZIONE)
+    return (f"Modificatore: una specializzazione non porta {cosa} («{_nome_bersaglio(db, g)}»). Modifica solo ciò che "
+            f"un'azione legge per chi agisce con il suo nodo: {ammessi}, la potenza del suo miracolo, gli usi per "
+            f"ricarica del suo nodo. {PASSIVA_GENERALE}")
+
+
+def _rifiuto_usi(db: Session, nodo: int, abilita_id: int) -> str:
+    def nome(vid: int) -> str:
+        v = db.get(Voce, vid)
+        return v.nome if v is not None else f"abilità {vid}"
+    return (f"Modificatore: la specializzazione di «{nome(nodo)}» cambia gli usi per ricarica solo di «{nome(nodo)}» o "
+            f"di un suo ramo: «{nome(abilita_id)}» non sta sotto quel nodo, e il bonus non varrebbe mai. Per dare più "
+            "usi a un'altra abilità usa una passiva generale (un'abilità passiva del catalogo, concessa al "
+            "personaggio) o uno status.")
 
 
 _BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "derivata", "parametro")
@@ -330,7 +394,9 @@ def imposta_di_voce(db: Session, voce: Voce | int, righe: Any, *, fonte_tetto: s
 def imposta_di_particolarita(db: Session, part: Particolarita, righe: Any) -> list[Modificatore]:
     """I modificatori di una **specializzazione** (D33) diventano esattamente `righe`. Fonte `passiva`. Sulla potenza
     agisce solo se l'istanza è un miracolo, e solo su quel miracolo. Una variante non ne ha: cambia come si usa
-    l'abilità, non i numeri del personaggio."""
+    l'abilità, non i numeri del personaggio. **Solo ciò che un'azione legge per chi agisce con quel nodo (D105)**:
+    statistiche, massimi di risorsa, difese e gli usi di un'abilità fuori dal nodo sono rifiutati, con l'alternativa.
+    Vale per tutte le righe mandate: chi corregge una specializzazione di prima di D105 toglie quelle non ammesse."""
     if part.id is None:
         db.flush()
     if part.tipo != "specializzazione":
@@ -342,7 +408,8 @@ def imposta_di_particolarita(db: Session, part: Particolarita, righe: Any) -> li
     a = db.get(Abilita, istanza.abilita_id) if istanza is not None else None
     volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
                      miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
-                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE)
+                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE,
+                     nodo=istanza.abilita_id if istanza is not None else None)
     attuali = list(db.scalars(select(Modificatore).where(Modificatore.particolarita_id == part.id).order_by(Modificatore.id)))
     return _porta_a(db, attuali, volute, particolarita_id=part.id)
 
@@ -354,7 +421,8 @@ def valide_per_istanza(db: Session, istanza: PgAbilita, righe: Any) -> list[dict
     a = db.get(Abilita, istanza.abilita_id)
     volute = _valide(db, righe, fonte="passiva", valore_istanza=False,
                      miracolo_fisso=a.voce_id if a is not None and a.sottotipo == "miracolo" else None,
-                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE)
+                     solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE,
+                     nodo=istanza.abilita_id if istanza is not None else None)
     return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore")
              if k != "abilita_id" or r["bersaglio_tipo"] == USI_RICARICA} for r in volute]
 
@@ -453,16 +521,36 @@ def di_voci(db: Session, voce_ids: Iterable[int] | None = None) -> dict[int, lis
 
 
 def di_particolarita(db: Session, ids: Iterable[int]) -> dict[int, list[dict]]:
-    """{id della particolarità: [righe con i nomi]}, nella stessa forma di `di_voci`."""
+    """{id della particolarità: [righe con i nomi]}, nella stessa forma di `di_voci`. In più ogni riga dice
+    `non_ammesso`: il motivo per cui una specializzazione non la può portare (D105; vuoto = ammessa). È una riga
+    rimasta da prima: tace sempre, e chi corregge la specializzazione la deve togliere."""
     ids = list(ids)
     if not ids:
         return {}
     righe = list(db.scalars(select(Modificatore).where(Modificatore.particolarita_id.in_(ids)).order_by(Modificatore.id)))
     nomi = _nomi(db, righe)
+    nodi = dict(db.execute(select(Particolarita.id, PgAbilita.abilita_id)
+                           .join(PgAbilita, PgAbilita.id == Particolarita.istanza_id)
+                           .where(Particolarita.id.in_(ids))).all()) if righe else {}
+    madri = _madri(db) if any(m.bersaglio_tipo == USI_RICARICA for m in righe) else {}
     out: dict[int, list[dict]] = {}
     for m in righe:
-        out.setdefault(m.particolarita_id, []).append(_out(m, nomi))
+        r = _out(m, nomi)
+        out.setdefault(m.particolarita_id, []).append(
+            {**r, "non_ammesso": non_ammesso(madri, nodi.get(m.particolarita_id), r)})
     return out
+
+
+def non_ammesso(madri: Mapping, nodo_abilita_id: int | None, riga: Mapping) -> str | None:
+    """**Perché una specializzazione non può portare quella riga (D105)**; None se può. È l'unico punto che lo dice
+    per le righe già salvate: una statistica, il massimo di una risorsa, una difesa o un altro valore della scheda
+    (`calcolo.ammesso_su_specializzazione`), oppure gli usi per ricarica di un'abilità che non sta sotto il nodo."""
+    if not calcolo.ammesso_su_specializzazione(riga):
+        return calcolo.MOTIVO_NON_AMMESSO
+    if riga.get("bersaglio_tipo") == USI_RICARICA and nodo_abilita_id is not None \
+            and fuori_dal_nodo(madri, nodo_abilita_id, riga.get("abilita_id")):
+        return calcolo.MOTIVO_FUORI_DAL_NODO
+    return None
 
 
 def testi(db: Session, righe: Any) -> list[str]:
@@ -566,21 +654,21 @@ def _da_specializzazioni(db: Session, p: Portatore) -> list[dict]:
          .where(getattr(PgAbilita, col) == p.id, Particolarita.tipo == "specializzazione")
          .order_by(Particolarita.id, Modificatore.id))
     out = []
-    madri: dict | None = None
+    madri: Mapping | None = None
     for m, part, istanza, nome in db.execute(q):
         riga = _riga_calcolo(m)
-        legata = legato_al_nodo(riga)
-        if riga["bersaglio_tipo"] == USI_RICARICA:  # D98, D100: gli usi di un'abilità che non sta sotto il nodo
-            if madri is None:
-                from . import abilita as AB  # import locale: abilita usa questo modulo
-                madri = AB.genitori(db)
-            legata = fuori_dal_nodo(madri, istanza.abilita_id, riga["abilita_id"])
+        if riga["bersaglio_tipo"] == USI_RICARICA and madri is None:
+            madri = _madri(db)
+        # D105: una riga che una specializzazione non può portare (rimasta da prima) tace sempre, con il motivo
+        vietata = non_ammesso(madri or {}, istanza.abilita_id, riga)
         out.append({**riga, "fonte": "passiva",
                     # sulla potenza una specializzazione vale solo per il miracolo della sua istanza
                     "istanza_id": istanza.id if m.bersaglio_tipo == "potenza" else None,
                     "ordine": ["", part.id],
                     # D100: il bonus appartiene al nodo (la definizione dell'istanza): vale usando lui o un discendente
-                    **({"nodo": {"abilita_id": istanza.abilita_id, "nome": nome}} if legata else {}),
+                    **({"nodo": {"abilita_id": istanza.abilita_id, "nome": nome}}
+                       if vietata is None and legato_al_nodo(riga) else {}),
+                    **({"tace": vietata, "non_ammesso": True} if vietata is not None else {}),
                     "origine": {"tipo": "specializzazione", "id": part.id,
                                 "nome": f"{nome}: specializzazione del ciclo {part.ciclo}"}})
     return out
@@ -594,9 +682,9 @@ def legato_al_nodo(riga: Mapping) -> bool:
 def fuori_dal_nodo(madri: Mapping, nodo_abilita_id: int, abilita_id: int | None) -> bool:
     """**Gli usi per ricarica dati da una specializzazione (D98) valgono solo sotto il suo nodo (D100).** Gli usi di
     un'abilità si contano quando la si usa: il modificatore vale se l'abilità indicata è il nodo della
-    specializzazione o un suo discendente (`madri` = `abilita.genitori`). Per ogni altra abilità tace sempre: il
-    nodo non è mai in uso mentre la si usa. Ritorna vero se la riga è fuori dal suo nodo (e porta `nodo`, quindi
-    tace)."""
+    specializzazione o un suo discendente (`madri` = `abilita.genitori`). Per ogni altra abilità non varrebbe mai: il
+    nodo non è mai in uso mentre la si usa. Ritorna vero se la riga è fuori dal suo nodo: l'editor la rifiuta
+    (`_riga`, D105), e una riga così già salvata tace sempre (`non_ammesso`)."""
     from . import status  # import locale: la sola funzione che risale i genitori
     return abilita_id is None or nodo_abilita_id not in status.catena_di(madri, abilita_id)
 

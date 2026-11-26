@@ -171,26 +171,30 @@ def test_d84_holds_for_a_skill_too_and_silences_the_sibling_branch(client, maste
         assert USO._esclusi(db, pg, [spada]) == [kendo] and USO._esclusi(db, pg, []) == []
 
 
-def test_d84_a_modifier_passive_is_a_number_of_the_sheet_and_always_holds(client, master):
-    """Le specializzazioni fatte di modificatori cambiano i numeri della scheda, non un'azione (D33): restano attive
-    qualunque nodo si scelga. Fra loro i conflitti seguono D17, con la funzione unica."""
+def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
+    """Un numero della scheda (una statistica) non è di un'azione: **una specializzazione non lo porta (D105)**. Lo
+    porta una passiva generale, che vale qualunque nodo si scelga; fra più passive i conflitti seguono D17."""
     vis = conoscenza(client, master, "Vis")
     radice = dai(client, master, vis, grado=10)["id"]
     termo = dai(client, master, nuova(client, master, "skill", "Vis: Termodinamica", deriva_da_id=vis), grado=10)["id"]
     s_str = stat_id(client, master, "STR")
     prima = scheda(client, master)["totals"]["STR"]
-    specializza(client, master, radice, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 50}])
-    specializza(client, master, termo, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 10},
-                                        {"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 5}])
+    r = specializza(client, master, radice, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 50}], atteso=422)
+    assert "passiva generale" in r["detail"] and scheda(client, master)["totals"]["STR"] == prima
+    for nome, righe in (("Forza del Vis", [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 50}]),
+                        ("Forza del calore", [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 10},
+                                              {"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 5}])):
+        dai(client, master, nuova(client, master, "passiva", nome, modificatori=righe))
     c = scheda(client, master)
     riga = next(s for s in c["stats"] if s["code"] == "STR")["modificatori"]
     assert prima != 15 and c["totals"]["STR"] == 15                       # D17: fra due passive vince l'ultima, poi la somma
-    assert [x["effetto"] for x in riga["applicati"] if x["origine"] == "specializzazione"] == ["= 10", "+5"]
+    assert [x["effetto"] for x in riga["applicati"] if x["origine"] == "abilita"] == ["= 10", "+5"]
     assert [x["effetto"] for x in riga["scartati"]] == ["= 50"]
-    # e nessuna delle due tace quando si lancia con l'altro nodo: non sono fra le passive di un'azione
+    # e nessuna delle due tace quando si lancia con un nodo o con l'altro: non sono le passive di un nodo
     dardo = dai(client, master, dardo_arcano(client, master))["id"]
     assert stima(client, master, dardo, [termo])["danno"] == stima(client, master, dardo)["danno"] == [10, 10]
     assert scheda(client, master)["totals"]["STR"] == 15
+    assert radice
 
 
 # ================================================================ D86: la ricarica è dell'abilità
@@ -314,7 +318,7 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
     dardo = dardo_arcano(client, master, DUE_TURNI)
     vocabolario = voc(client, master)
     assert {"v": "usi_ricarica", "nome": "Usi per ricarica di un'abilità"} in vocabolario["bersagli"]
-    assert {"id": dardo, "nome": "Dardo Arcano", "tipo": "incantesimo", "archiviata": False} in vocabolario["abilita"]
+    assert {"id": dardo, "nome": "Dardo Arcano", "tipo": "incantesimo", "archiviata": False, "antenati": []} in vocabolario["abilita"]
     assert all(a["tipo"] != "passiva" for a in vocabolario["abilita"])
     # anche una specializzazione li può portare, se il Master la definisce così (D98, tests/test_d96_d98.py)
     iid = dai(client, master, dardo, grado=10)["id"]

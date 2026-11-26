@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
 import { modificatoriApi, type BersaglioMod, type Modificatore, type TipoMod, type VocabolarioMod } from "../api/modificatori";
-import { bersagliAmmessi, bozzaVuota, conBersaglio, parametriDi, testoBozza, type Bozza, type Limiti } from "../lib/modificatori";
+import { abilitaAmmesse, bersagliAmmessi, bozzaVuota, conBersaglio, derivateAmmesse, parametriDi, testoBozza, type Bozza, type Limiti } from "../lib/modificatori";
 
 /** Il vocabolario dell'editor: letto una volta, condiviso da tutti gli editor della pagina. */
 export function useVocabolarioMod(): { voc: VocabolarioMod | null; errore: string | null } {
@@ -36,6 +36,11 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
   const cambia = (i: number, p: Partial<Bozza>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const voci = (lista: { id: number; codice?: string; nome: string; archiviata: boolean }[], scelto: number | null) =>
     lista.filter((v) => !v.archiviata || v.id === scelto);
+  // D105: una specializzazione propone solo ciò che un'azione legge per chi agisce. Una riga di prima che indica
+  // altro resta visibile con la sua scelta (va tolta: lo dice l'errore sotto l'editor)
+  const bersagli = bersagliAmmessi(voc, limiti);
+  const derivate = derivateAmmesse(voc, limiti);
+  const abilita = abilitaAmmesse(voc, limiti);
   return (
     <div className="stack md-editor">
       {(ereditati?.length ?? 0) > 0 && (
@@ -50,8 +55,9 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
             return (
               <li key={b.id ?? `n${i}`} className="md-riga" title={testoBozza(b, voc)}>
                 <select className="input md-cosa" value={b.bersaglio_tipo} aria-label={`Modificatore ${i + 1}: che cosa cambia`} disabled={disabled}
-                        onChange={(e) => onChange(righe.map((r, k) => (k === i ? conBersaglio(r, e.target.value as BersaglioMod, voc) : r)))}>
-                  {bersagliAmmessi(voc, limiti).map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}
+                        onChange={(e) => onChange(righe.map((r, k) => (k === i ? conBersaglio(r, e.target.value as BersaglioMod, voc, limiti) : r)))}>
+                  {[...bersagli, ...voc.bersagli.filter((x) => x.v === b.bersaglio_tipo && !bersagli.some((y) => y.v === x.v))]
+                    .map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}
                 </select>
                 {b.bersaglio_tipo === "statistica" && (
                   <select className="input md-quale" value={b.statistica_id ?? ""} aria-label={`Modificatore ${i + 1}: statistica`} disabled={disabled}
@@ -70,7 +76,8 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
                 {b.bersaglio_tipo === "derivata" && <>
                   <select className="input md-quale" value={b.derivata} aria-label={`Modificatore ${i + 1}: valore derivato`} disabled={disabled}
                           onChange={(e) => cambia(i, { derivata: e.target.value, parametro: "" })}>
-                    {voc.derivate.map((d) => <option key={d.chiave} value={d.chiave}>{d.nome}</option>)}
+                    {[...derivate, ...voc.derivate.filter((d) => d.chiave === b.derivata && !derivate.some((y) => y.chiave === d.chiave))]
+                      .map((d) => <option key={d.chiave} value={d.chiave}>{d.nome}</option>)}
                   </select>
                   {parametri.length > 0 && (
                     <select className="input md-par" value={b.parametro} aria-label={`Modificatore ${i + 1}: parametro della formula`} disabled={disabled}
@@ -93,7 +100,8 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
                           title="Quante volte l'abilità si usa prima che parta la ricarica: di base 1, per ogni abilità"
                           onChange={(e) => cambia(i, { abilita_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">Scegli…</option>
-                    {(voc.abilita ?? []).filter((a) => !a.archiviata || a.id === b.abilita_id).map((a) => <option key={a.id} value={a.id} title={a.tipo}>{a.nome}</option>)}
+                    {[...abilita, ...(voc.abilita ?? []).filter((a) => a.id === b.abilita_id && !abilita.some((y) => y.id === a.id))]
+                      .filter((a) => !a.archiviata || a.id === b.abilita_id).map((a) => <option key={a.id} value={a.id} title={a.tipo}>{a.nome}</option>)}
                   </select>
                 )}
                 <select className="input md-tipo" value={b.tipo} aria-label={`Modificatore ${i + 1}: come`} title={TIPO_AIUTO[b.tipo]} disabled={disabled}
@@ -118,7 +126,7 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
       )}
       <div className="row">
         <button type="button" className="btn ghost tv-mini" disabled={disabled} id={`${id}-nuovo`}
-                onClick={() => onChange([...righe, bozzaVuota(voc)])}>+ Modificatore</button>
+                onClick={() => onChange([...righe, bozzaVuota(voc, limiti)])}>+ Modificatore</button>
         {limiti.valoreIstanza && voc.statistiche.length > 1 && (
           <button type="button" className="btn ghost tv-mini" disabled={disabled}
                   title="Una riga per ogni statistica del catalogo, con lo stesso tipo e valore: poi le ritocchi. Una statistica creata dopo viene coperta da sola"
@@ -131,6 +139,11 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
         )}
         <span className="xs muted">Ordine del calcolo: base → imposta → somma → percentuali sommate.</span>
       </div>
+      {limiti.specializzazione && (
+        <p className="xs muted" title="Un miglioramento generale del personaggio è una passiva generale: un'abilità passiva del catalogo, sempre attiva, che il Master concede quando vuole, anche alla chiusura di un ciclo, insieme alla specializzazione o al suo posto">
+          Una specializzazione cambia solo ciò che un'azione legge per chi agisce con questo nodo: precisione, critico, danno, potenza, usi. Per statistiche, massimi e difese crea una passiva generale.
+        </p>
+      )}
     </div>
   );
 }

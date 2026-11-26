@@ -997,7 +997,7 @@ Riassunto in `docs/migrazione/D61_D73.md`.
     nel contenuto di una richiesta di specializzazione: D98).
   - 422: senza `abilita_id`; se l'abilità è una passiva o non esiste; `imposta` sotto 1.
   - Il valore finale è intero, per difetto, mai meno di 1.
-- `GET /api/catalogo/modificatori`: `bersagli` ha `usi_ricarica`; `abilita` = `[{id, nome, tipo, archiviata}]`, le
+- `GET /api/catalogo/modificatori`: `bersagli` ha `usi_ricarica`; `abilita` = `[{id, nome, tipo, archiviata, antenati}]`, le
   abilità che si usano (tutte tranne le passive).
 
 **La ricarica parte dal primo uso (D96) e resta al personaggio (D97).**
@@ -1431,6 +1431,25 @@ vede il cambiamento alla sua prossima azione.
   campi indicati: `durata_s` allunga o accorcia, `perenne: true` toglie la scadenza, `visibile` mostra o nasconde lo status
   al giocatore. 422 senza nessun campo o con valori fuori intervallo, 404 se l'istanza non esiste.
 - `DELETE /api/status/istanze/{id}` → la risposta di `GET`; 404 se non esiste.
+
+### Specializzazioni e passive generali (D105, D106)
+
+Nessuna rotta nuova. Cambia ciò che alcune accettano e ciò che rispondono.
+
+- **Una specializzazione modifica solo ciò che un'azione legge per chi agisce con il suo nodo.** `POST /api/abilita/istanze/{id}/specializzazioni`, `PATCH /api/abilita/particolarita/{id}` e le richieste di specializzazione (`accettata_modificata`, `POST /api/richieste-abilita/specializzazione`) rispondono 422 se `modificatori` contiene:
+  - una statistica (`bersaglio_tipo: "statistica"`) o il massimo di una risorsa (`"risorsa_max"`);
+  - un valore derivato che non è `precisione`, `critico`, `moltFis`, `moltMag`;
+  - gli usi per ricarica (`"usi_ricarica"`) di un'abilità che non è il nodo della specializzazione né un suo ramo.
+  - Il messaggio nomina il bersaglio e l'alternativa: una **passiva generale**, cioè un'abilità passiva del catalogo (`POST /api/abilita` con `tipo: "passiva"` e `modificatori`) data al personaggio (`POST /api/abilita/portatori/{tipo}/{id}`) o concessa da una fonte.
+- **422 anche per un effetto con `trigger.evento: "passivo"`** nella `mech` di una specializzazione. Una variante lo accetta come prima.
+- **`GET /api/catalogo/modificatori`** ha in più:
+  - `specializzazione: {bersagli: ["derivata", "potenza", "usi_ricarica"], derivate: ["precisione", "critico", "moltFis", "moltMag"]}`: ciò che l'editor di una specializzazione propone;
+  - in ogni voce di `abilita`, `antenati: [id]`: le definizioni da cui deriva.
+- **Ogni riga di `modificatori` di una specializzazione** ha `non_ammesso`: `null`, oppure il motivo per cui la riga non vale più (una riga salvata prima di D105). Una riga così ha `sotto_il_nodo: false`, tace sempre e compare fra gli `scartati` nella spiegazione del numero.
+- **Una specializzazione con effetti «sempre» salvati prima** ha `fuori_dalle_azioni: n` (quanti sono). Non valgono.
+- **Lo stato di uno scontro**: uno status nato da un'azione compiuta con una specializzazione porta `specializzazioni: [id di particolarita]`. È solo un'informazione per chi legge lo stato.
+  - Bombe e trappole in `in_attesa` portano `uso`, come le finestre di reazione. `uso.valori` non esce mai verso un client, nemmeno in `mantenuti`.
+- **Nello scontro e in «Usa abilità»** le passive di un nodo valgono solo nelle azioni compiute con quel nodo o con un suo ramo, e in ciò che quelle azioni creano. L'attacco base riceve solo le passive generali.
 
 ## Servizio e produzione
 

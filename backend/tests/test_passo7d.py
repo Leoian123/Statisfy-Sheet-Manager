@@ -438,7 +438,7 @@ def test_power_base_only_in_miracles_and_needs_both_numbers(client, master):
     kid = kelvin_id(client, master)
     iid = dai(client, master, ok["id"], pid=kid, grado=10)["id"]
     r = client.post(f"/api/abilita/istanze/{iid}/specializzazioni", headers=master,
-                    json={"mech": {"effetti": [{**CURA["effetti"][0], "trigger": {"evento": "passivo"}}]}})
+                    json={"mech": {"effetti": [{**CURA["effetti"][0], "trigger": {"evento": "quando_colpisce"}}]}})
     assert r.status_code == 422 and "solo dei miracoli" in r.json()["detail"]
 
 

@@ -414,16 +414,15 @@ def test_d98_d100_the_uses_of_a_specialization_count_only_under_its_node(client,
     i = dai(client, master, iaido, grado=10)["id"]
     f = dai(client, master, scherma)["id"]
     usi = lambda: tuple(stato(client, master, x)[2] for x in (s, i, f))  # noqa: E731
-    # la specializzazione di Iaido: il ramo fratello e la madre non stanno sotto il suo nodo → tace
-    specializza(client, master, i, [usi_mod(scherma, 2, "imposta"), usi_mod(spada, 2, "imposta")])
+    # la specializzazione di Iaido: il ramo fratello e la madre non stanno sotto il suo nodo → non varrebbe mai, e
+    # l'editor la rifiuta (D105), dicendo perché
+    for fuori in (scherma, spada):
+        r = specializza(client, master, i, [usi_mod(fuori, 2, "imposta")], atteso=422)
+        assert "non sta sotto quel nodo" in r["detail"] and "passiva generale" in r["detail"]
     assert usi() == (1, 1, 1)
+    specializza(client, master, i, [usi_mod(iaido, 2, "imposta")])            # il suo nodo → vale
     [sp] = istanze_di(client, master, iaido)["sue"][0]["specializzazioni"]
-    assert len(sp["modificatori"]) == 2 and all(m["sotto_il_nodo"] for m in sp["modificatori"])   # la scheda lo dice
-    usa(client, master, f)
-    assert "è in ricarica" in usa(client, master, f, atteso=422)["detail"]    # usando il ramo fratello: un uso solo
-    fine_turno(client, master)
-    fine_turno(client, master)
-    correggi(client, master, [usi_mod(iaido, 2, "imposta")])                  # il suo nodo → vale
+    assert [(m["sotto_il_nodo"], m["non_ammesso"]) for m in sp["modificatori"]] == [(True, None)]   # la scheda lo dice
     assert usi() == (1, 2, 1)
     # la specializzazione della Spada: un discendente sta sotto il suo nodo → vale
     specializza(client, master, s, [usi_mod(scherma, 3, "imposta")])
@@ -444,10 +443,11 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
     assert "almeno 1" in specializza(client, master, iid, [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
     buona = passiva(client, master, "Mano lesta", [usi_mod(dardo)])["id"]
     assert "che si usa" in specializza(client, master, iid, [usi_mod(buona)], atteso=422)["detail"]
-    # può indicare qualunque abilità che si usa, anche non la sua: è accettata come per ogni passiva. Ma una
-    # specializzazione vale solo sotto il suo nodo (D100): per un'abilità di un altro albero tace
-    specializza(client, master, iid, [usi_mod(altro, 2)])
-    assert stato(client, master, a2)[2] == 1 and stato(client, master, iid)[2] == 1
+    # una specializzazione vale solo sotto il suo nodo (D100): gli usi di un'abilità di un altro albero non
+    # varrebbero mai, e l'editor li rifiuta (D105). Quelli del suo nodo sì
+    assert "non sta sotto quel nodo" in specializza(client, master, iid, [usi_mod(altro, 2)], atteso=422)["detail"]
+    specializza(client, master, iid, [usi_mod(dardo, 2)])
+    assert stato(client, master, a2)[2] == 1 and stato(client, master, iid)[2] == 3
     # si somma alle altre fonti con le regole di sempre (D17)
     dai(client, master, buona)
     assert "almeno 1" in correggi(client, master, [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
