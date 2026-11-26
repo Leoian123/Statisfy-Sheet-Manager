@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. **Aperte: quelle della sezione «Dopo D101–D106».**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111. **Nessuna domanda aperta.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -763,7 +763,7 @@ Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona co
 
 Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
 
-#### 1. Uno status creato con una specializzazione e messo su un altro: la specializzazione agisce anche lì?
+#### 1. Uno status creato con una specializzazione e messo su un altro: la specializzazione agisce anche lì? — **Risposta: D108**
 
 - **Adesso:** no. Lo status ricorda la specializzazione, ma i suoi effetti valgono solo finché è addosso a chi la possiede.
 - **Perché lo chiedo:** D106 dice «lanciato lo Scudo, lo status riflette finché dura». Se lo Scudo è su un alleato, non è scritto chi riflette.
@@ -775,7 +775,7 @@ Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona 
   - vale addosso agli alleati, non ai nemici.
 - **Cosa cambia al tavolo:** uno Scudo potenziato lanciato su un compagno lo protegge come proteggerebbe chi lo lancia, oppure no.
 
-#### 2. Bonus Fortuna, iniziativa e attacchi per turno sono «ciò che un'azione legge»?
+#### 2. Bonus Fortuna, iniziativa e attacchi per turno sono «ciò che un'azione legge»? — **Risposta: D109**
 
 - **Adesso:** no. Una specializzazione può cambiare solo precisione, critico, moltiplicatori del danno, potenza del suo miracolo e usi del suo nodo. Il resto è una passiva generale.
 - **Perché lo chiedo:** D105 dice «precisione, critico, danno, costi, usi e simili». Tre valori sono di confine:
@@ -788,7 +788,7 @@ Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona 
   - indicami tu quali.
 - **Cosa cambia al tavolo:** una specializzazione «più fortuna con la Spada» si può scrivere, oppure diventa una passiva generale che vale sempre.
 
-#### 3. Una specializzazione può abbassare il costo della sua abilità?
+#### 3. Una specializzazione può abbassare il costo della sua abilità? — **Risposta: D110**
 
 - **Adesso:** non con un modificatore. Il costo sta nella meccanica dell'abilità, e una specializzazione non lo cambia.
 - **Perché lo chiedo:** D105 nomina i costi fra ciò che una specializzazione modifica. Oggi non esiste un modificatore sul costo, per nessuno.
@@ -797,7 +797,7 @@ Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona 
   - un bersaglio nuovo dei modificatori, «costo di un'abilità», che vale per il nodo e i suoi rami.
 - **Cosa cambia al tavolo:** «Dardo Arcano costa 10 MP in meno» si scrive come specializzazione, oppure no.
 
-#### 4. Colpito durante la propria azione: le passive del nodo in uso rispondono?
+#### 4. Colpito durante la propria azione: le passive del nodo in uso rispondono? — **Risposta: D111**
 
 - **Adesso:** sì. Un contrattacco che arriva mentre il personaggio sta agendo con un nodo trova sveglie le passive di quel nodo.
 - **Perché lo chiedo:** D106 dice «fuori dalle proprie azioni». Un contrattacco subìto durante la propria azione è dentro l'azione, ma è un «quando vieni colpito».

@@ -1342,6 +1342,62 @@ Risponde alla domanda 2 (parte D99–D100) di «Dopo D91–D100» («Nessuna»).
 - Passiva generale «riflette 10% del danno fisico» → scatta sempre.
 - Scudo lanciato con la specializzazione «riflette 10%»: il personaggio viene colpito nel turno di un avversario → il danno viene riflesso.
 
+## D107 — Contrazione: i dati scritti prima del catalogo si buttano
+
+Risposta dell'autore del 26/11/2026, dopo il censimento del codice. Chiude SCHEMA §4.9 e completa D5 e D59.
+
+**Le vecchie skill si buttano del tutto.**
+- `characters.skills` e `characters.active_skills` (skill, skill attive, incantesimi e miracoli scritti sulla scheda) spariscono: dallo schema, dalle API, dalla scheda e da ogni punto che li legge (allegati del diario, contesto della Forgia, controlli delle regole, PATCH del Master).
+- Ciò che serviva di loro si fa con il catalogo: gli allegati del diario scelgono fra le abilità e i titoli del catalogo che il personaggio possiede, per id.
+
+**Si tolgono adesso anche:**
+- `characters.stats` e `characters.resources`: nessuno le legge più, i valori stanno in `pg_statistica` e `pg_risorsa`;
+- `characters.titles` e `characters.talents`: titoli e talenti si ricreano dal catalogo;
+- il testo `characters.classe`, il testo `npcs.race` e la razza scritta in `characters.profile`: classe e razza si assegnano dal catalogo. Finché non le assegni, la scheda resta senza.
+
+**Restano** (fuori da questa migrazione, SCHEMA §5): inventario, famigli, maledizioni, missioni, reputazione, gilda. `npcs.scheda` non contiene abilità né status: non c'è nulla da contrarre.
+
+**Come.** Una revisione sola, con la copia automatica del database prima della migrazione. Il ritorno indietro ricrea le colonne vuote: i dati non tornano.
+
+## D108 — Lo status creato da una specializzazione agisce su chiunque lo porti
+
+Risponde alla domanda 1 di «Dopo D101–D106». Precisa D106.
+
+- Gli effetti che una specializzazione dà allo status creato dalla sua abilità valgono su chiunque porti quello status: chi l'ha lanciato, un alleato, un nemico.
+- L'effetto è dello status e agisce per chi lo porta. Nessuna distinzione fra alleati e nemici.
+- L'istanza conserva l'origine: l'abilità e chi l'ha usata.
+
+**Test.**
+- Dardo Velenoso con la specializzazione «+20% danno del veleno», su un nemico → il veleno fa il 20% in più.
+- Scudo riflettente su un alleato → l'alleato riflette.
+
+## D109 — Una specializzazione modifica ciò che si legge durante un'azione col suo nodo
+
+Risponde alla domanda 2 di «Dopo D101–D106». Precisa D105.
+
+- Criterio: un valore è modificabile da una specializzazione se viene letto durante un'azione compiuta con il nodo.
+- Bonus Fortuna: sì, legato al nodo come il critico.
+- Iniziativa e attacchi per turno: no. Sono del personaggio e si modificano con una passiva generale.
+- Lo stesso criterio vale per ogni altro valore dubbio, senza chiedere all'autore: la scelta si registra fra le scelte tecniche.
+
+## D110 — Il modificatore «costo dell'azione»
+
+Risponde alla domanda 3 di «Dopo D101–D106».
+
+- Nuovo bersaglio dei modificatori: «costo dell'azione». Vale per le azioni compiute con il nodo che lo porta e con i suoi discendenti.
+- Segue le regole di D17 (`imposta`, `somma`, `aumenta`).
+- Un costo non scende mai sotto zero.
+
+**Test.** Specializzazione «Dardo Arcano costa 10 MP in meno».
+
+## D111 — Una specializzazione non risponde mai a «quando vieni colpito»
+
+Risponde alla domanda 4 di «Dopo D101–D106». Precisa D106.
+
+- Una specializzazione non risponde mai a «quando vieni colpito», nemmeno durante un'azione compiuta con il suo nodo.
+- L'editor rifiuta quell'innesco su una specializzazione e indica le due forme corrette: passiva generale, oppure effetto dello status creato dall'abilità.
+- **Migrazione:** elencare all'autore le specializzazioni esistenti con questo innesco.
+
 ---
 
 ## Scelte tecniche
