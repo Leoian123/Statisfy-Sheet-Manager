@@ -302,7 +302,8 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
         fonti = select(v.c.id).where(v.c.tipo.in_(("titolo", "talento", "classe", "razza")))
         assert conn.scalar(select(func.count()).select_from(mo).where(mo.c.voce_id.in_(fonti))) == 0
         # D113: scendendo, la 0036 rifà le 30 passive della 0033 (che la 0033 non cancella); risalendo la 0036 le toglie
-        assert conn.scalar(select(func.count()).select_from(v)) == n_voci + 30
+        # (e la 0039, scendendo, cancella la «Sfortuna», che risalendo rinasce)
+        assert conn.scalar(select(func.count()).select_from(v)) == n_voci + 30 - 1
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == ("0020", ultima_revisione()) and verifica(engine) == []

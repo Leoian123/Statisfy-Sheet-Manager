@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ContestoDef, FormulaDef, RisorsaDef, SezStatus, SferaDef, StatusCat } from "../src/api/catalogo.ts";
 import {
-  cerca, dettaglioRisorsa, dettaglioSfera, dettaglioStatus, durataParti, durataTesto, flagEreditati, formulaCorpo, formulaModulo,
+  allaScadenzaDa, cerca, dettaglioRisorsa, dettaglioSfera, dettaglioStatus, durataParti, durataTesto, flagEreditati, formulaCorpo, formulaModulo,
   formulaTesto, formulaVuota, giudizioDi, possibiliGenitori, problemaFormula, secondiDi, sottoContesto, sottoStatus,
 } from "../src/lib/catalogo.ts";
 
@@ -102,8 +102,8 @@ test("il giudizio di una sfera su un'altra è quello scritto, altrimenti il pred
 function st(id: number, nome: string, p: Partial<StatusCat> = {}): StatusCat {
   return {
     ...voce(id, nome), descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true, categoria: null, durata_suggerita_s: null,
-    stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, flags: [], flags_propri: [],
-    propri: { categoria: null, durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null }, ...p,
+    stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null, flags: [], flags_propri: [],
+    propri: { categoria: null, durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null }, ...p,
   };
 }
 const VELENO = st(1, "Veleno", { flags: ["tick_danno"], flags_propri: ["tick_danno"], tipo_danno: "voce:1", durata_suggerita_s: 18, stack_max: 10 });
@@ -147,4 +147,15 @@ test("la riga e il dettaglio di uno status", () => {
   assert.match(s, /positivo/);
   assert.match(s, /Non si può dissolvere/);
   assert.match(s, /il motore usa per: scudo/);
+});
+
+test("D113 §6: «alla scadenza applica» si scrive con lo status per id e la durata nella sua unità, e si legge nel dettaglio", () => {
+  assert.deepEqual(allaScadenzaDa(null, "", "turni"), { valore: null, errore: null });             // niente (o il genitore)
+  assert.deepEqual(allaScadenzaDa(7, "1", "giorni"), { valore: { status_id: 7, secondi: 86400 }, errore: null });
+  assert.deepEqual(allaScadenzaDa(7, "10", "turni", 6).valore, { status_id: 7, secondi: 60 });
+  assert.match(allaScadenzaDa(7, "", "ore").errore ?? "", /per quanto tempo/);                  // lo status senza durata
+  assert.match(allaScadenzaDa(7, "0", "secondi").errore ?? "", /maggiore di zero/);
+  const allIn = st(8, "All In", { polarita: "buono", alla_scadenza: { status_id: 9, nome: "Sfortuna", secondi: 86400 } });
+  assert.match(dettaglioStatus(allIn, CAT), /Alla scadenza applica: Sfortuna per 1 giorno/);
+  assert.doesNotMatch(dettaglioStatus(VELENO, CAT), /Alla scadenza/);
 });

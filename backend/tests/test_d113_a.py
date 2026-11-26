@@ -109,14 +109,16 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
         dopo = conti(db)
         # D113 §3 (0038): le statistiche dei titoli di esempio, scendendo sotto la 0038, tornano righe di passive
         lista = db.scalar(select(func.count()).select_from(FonteStatistica))
+        # D113 §4–§6 (0039): «All In» senza `avvisa_scadenza` e con la riga «fattore» in più; le due righe della «Sfortuna»
         assert {k: v for k, v in dopo.items() if k != "righe_su_passive"} == {
-            "flag": 44, "status_con_flag": 36, "righe_su_status": 13, "concessioni_da_status": 0}
+            "flag": 43, "status_con_flag": 35, "righe_su_status": 13 + 1 + 2, "concessioni_da_status": 0}
     giu()
     with SessionLocal() as db:  # com'era alla 0035: tutto su passive concesse
         prima = conti(db)
         assert {k: v for k, v in prima.items() if k != "righe_su_passive"} == {
             "flag": 11, "status_con_flag": 8, "righe_su_status": 0, "concessioni_da_status": CONCESSIONI_0033}
-        assert prima["righe_su_passive"] == dopo["righe_su_passive"] + lista + 13
+        # (la Fortuna +10 di «Re dei Giochi» la toglie la 0039: non torna una passiva)
+        assert prima["righe_su_passive"] == dopo["righe_su_passive"] + lista - 1 + 13
         massimo = db.scalar(select(func.max(Voce.id)))
         della_0033 = set(db.scalars(select(Concessione.oggetto_id).where(
             Concessione.fonte_id.in_(select(Status.voce_id)))))
@@ -139,9 +141,11 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
             ("in_corso", -10.0)}
     with engine.connect() as c:
         assert autoincrement(c)
-    # la prossima voce non riprende l'id di una passiva cancellata
+    # la prossima voce non riprende l'id di una passiva cancellata (la prima dopo è la «Sfortuna», che la 0039 ricrea)
+    with SessionLocal() as db:
+        assert status.id_di(db, "Sfortuna") == massimo + 1
     r = client.post(S, json={"nome": "Nuovo", "polarita": "buono"}, headers=master)
-    assert r.status_code == 201 and r.json()["id"] == massimo + 1
+    assert r.status_code == 201 and r.json()["id"] == massimo + 2
 
 
 def test_revision_0036_keeps_what_was_changed_after_0033(client, master, caplog):
@@ -406,9 +410,10 @@ def test_a_hidden_status_shows_what_it_grants_without_its_name(client, master, p
 def test_a_database_from_the_revisions_and_one_from_the_seed_have_the_same_catalog(client, tmp_path):
     with SessionLocal() as db:
         dalle_revisioni = fotografia(db)
-    assert dalle_revisioni["righe_su_status"] == 13 and dalle_revisioni["concessioni_da_status"] == []
+    assert dalle_revisioni["righe_su_status"] == 16 and dalle_revisioni["concessioni_da_status"] == []
     assert dalle_revisioni["status"]["Sonno"]["flags"] == ["salta_turno", "si_rompe_colpito"]
-    assert dalle_revisioni["status"]["All In"]["modificatori"] == [("Bonus Fortuna sui tiri: divisore = 1", "in_corso")]
+    assert dalle_revisioni["status"]["All In"]["modificatori"] == [("Contributo di LCK: divisore = 1", "in_corso"),
+                                                                ("Contributo di LCK: fattore = 1", "in_corso")]
     dal_seed = create_engine(f"sqlite:///{(tmp_path / 'dal_seed.db').as_posix()}", poolclass=pool.NullPool)
     try:
         Base.metadata.create_all(dal_seed)

@@ -730,9 +730,10 @@ def test_revision_on_a_0010_db_and_back(client, master, caplog):
     assert not {"visibile_al_giocatore", "scatto_s"} & colonne("status_istanza")
     with engine.connect() as c:
         st, vf, si = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce_flag", "status_istanza"))
-        assert c.scalar(select(func.count()).select_from(st)) == 38 + len(STATUS_PASSO9)  # le voci non si cancellano mai
+        # le voci non si cancellano mai, tranne la «Sfortuna», che nasce con la 0039 e se ne va con lei (scelta 2578)
+        assert c.scalar(select(func.count()).select_from(st)) == 38 + len(STATUS_PASSO9) - 1
         # «All In» (passo 9) tiene la sua durata: non è fra quelle della 0011
-        assert c.scalar(select(func.count()).select_from(st).where(st.c.durata_suggerita_s.is_not(None))) == len(STATUS_PASSO9)
+        assert c.scalar(select(func.count()).select_from(st).where(st.c.durata_suggerita_s.is_not(None))) == len(STATUS_PASSO9) - 1
         assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag.in_(
             ("termina_con_scontro", "persiste_alla_morte", "malus_morte", "bonus_morte")))) == 0
         assert c.scalar(select(func.count()).select_from(si)) == 3                 # gli status addosso restano
@@ -787,7 +788,9 @@ def test_revision_keeps_a_status_the_master_already_made_by_hand(client, master)
     with SessionLocal() as db:
         b = db.get(Status, bagnato)
         assert (b.polarita, b.stack_max, b.durata_suggerita_s) == ("buono", 4, 30)  # suo com'era; la durata era vuota
-        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9)  # più «All In» (passo 9)
+        # più «All In» (passo 9). Non la «Sfortuna»: scendendo sotto la 0017 «All In» perde la sua riga (la 0018, risalendo,
+        # lo riusa com'è), e senza la riga la 0039 non lo riconosce (scelta 2576)
+        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9) - 1
         assert status.flag_di(db, status.id_di(db, "Debolezza post-mortem")) == ["malus_morte", "persiste_alla_morte"]
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "malus_morte")) == 1
     engine.dispose()

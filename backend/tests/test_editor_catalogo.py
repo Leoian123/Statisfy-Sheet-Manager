@@ -456,7 +456,7 @@ def test_status_editor_creates_derives_and_validates(client, master):
     assert (grave["polarita"], grave["flags"], grave["stack_max"], grave["durata_suggerita_s"], grave["dispellabile"]) \
         == ("cattivo", ["immobilizzato", "rimosso_dal_riposo"], 3, 7200, False) and "flags_propri" not in grave
     assert grave["propri"] == {"categoria": None, "durata_suggerita_s": 7200, "stack_max": None, "soglia": None,
-                               "diventa_id": None, "tipo_danno": None}
+                               "diventa_id": None, "tipo_danno": None, "alla_scadenza": None}
     # unicità (nomi e altri nomi dentro il tipo) e dati non validi
     assert "Esiste già" in chiedi(client, master, "POST", "/api/status", 422, nome="fatica", polarita="cattivo")["detail"]
     assert "Esiste già" in chiedi(client, master, "POST", "/api/status", 422, nome="Spossatezza", polarita="cattivo")["detail"]

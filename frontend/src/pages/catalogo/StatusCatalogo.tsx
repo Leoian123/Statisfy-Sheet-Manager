@@ -16,7 +16,7 @@ import { Win } from "../../components/Win";
 import { bozzaDa, erroreBozze, righeDa, testoModificatori } from "../../lib/modificatori";
 import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 import {
-  UNITA, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm, numeriStatus, numero,
+  UNITA, allaScadenzaDa, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm, numeriStatus, numero,
   possibiliGenitori, secondiDi, sottoStatus, type Unita,
 } from "../../lib/catalogo";
 
@@ -82,6 +82,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const toast = useToast();
   const madre = derivaDa != null ? dati.status.find((s) => s.id === derivaDa) ?? null : null;
   const durata = durataParti(status?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
+  const scadenza = durataParti(status?.propri.alla_scadenza?.secondi ?? null, dati.turno_secondi);
   const [m, setM] = useState(() => ({
     nome: status?.nome ?? "", descrizione: status?.descrizione ?? "", polarita: (status?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
     parent_id: status ? status.parent_id : derivaDa, categoria: status?.propri.categoria ?? "",
@@ -93,19 +94,28 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     alias: (status?.alias ?? []).join(", "),
     conc: (status?.concessioni ?? []).map(bozzaConcDa),
     mods: (status?.modificatori ?? []).map(bozzaDa),
+    // D113 §6: «alla scadenza applica», il suo (vuoto = niente, o quello del genitore)
+    scad_id: status?.propri.alla_scadenza?.status_id ?? null as number | null, scad_durata: scadenza.valore, scad_unita: scadenza.unita as Unita,
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
   const ereditati = flagEreditati(dati.status, m.parent_id);
   const stack = numero(m.stack), soglia = numero(m.soglia), tempo = numero(m.durata);
   const secondi = m.durata.trim() === "" ? null : secondiDi(tempo, m.unita, dati.turno_secondi);
+  const allaScadenza = allaScadenzaDa(m.scad_id, m.scad_durata, m.scad_unita, dati.turno_secondi);
+  // scelto lo status, la durata vuota parte dalla sua durata suggerita
+  const scegliScadenza = (id: number | null) => {
+    const suggerita = id == null || m.scad_durata.trim() ? null : dati.status.find((s) => s.id === id)?.durata_suggerita_s ?? null;
+    const p = suggerita == null ? null : durataParti(suggerita, dati.turno_secondi);
+    set({ scad_id: id, ...(p ? { scad_durata: p.valore, scad_unita: p.unita as Unita } : {}) });
+  };
   const intero = (n: number | null) => n == null || (Number.isInteger(n) && n >= 1 && n <= 99);
   const guasto = !m.nome.trim() ? "Dai un nome allo status."
     : !intero(stack) ? "Gli stack massimi sono un intero da 1 a 99, oppure vuoto."
     : !intero(soglia) ? "La soglia è un intero da 1 a 99, oppure vuota."
     : m.durata.trim() !== "" && secondi == null ? "La durata suggerita è un numero maggiore di zero, oppure vuota."
     : m.diventa_id != null && soglia == null ? "Per trasformarsi in un altro status serve la soglia di stack."
-    : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
+    : allaScadenza.errore || erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
   const nomeTipo = (rif: string | null) => dati.tipi_danno.find((t) => t.rif === rif)?.nome ?? rif ?? "";
   const eredita = (v: string | number | null | undefined, testo = (x: string | number) => String(x)) =>
     (genitore && v != null && v !== "" ? `da ${genitore.nome}: ${testo(v)}` : "");
@@ -124,7 +134,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id, categoria: m.categoria || null,
       flags: m.flags.filter((f) => !ereditati.includes(f)), stack_max: stack, soglia, diventa_id: m.diventa_id, durata_suggerita_s: secondi,
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
-      modificatori: righeDa(m.mods), concessioni: righeConcDa(m.conc),
+      modificatori: righeDa(m.mods), concessioni: righeConcDa(m.conc), alla_scadenza: allaScadenza.valore,
     };
     const r = await fai(() => (status ? catalogoApi.modificaStatus(status.id, corpo) : catalogoApi.creaStatus(corpo)));
     if (!r) return;
@@ -182,6 +192,21 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
             <option value="">— niente —</option>
             {altri.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
           </select>
+        </Campo>
+        <Campo label="Alla scadenza applica" largo title="Quando lo status finisce per durata, chi lo portava riceve quest'altro status per questo tempo. Non scatta se lo status si toglie prima, si dissolve o si rompe">
+          <span className="ct-colore">
+            <select className="input" value={m.scad_id ?? ""} aria-label="Status da applicare alla scadenza" onChange={(e) => scegliScadenza(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">{genitore?.alla_scadenza ? `da ${genitore.nome}: ${genitore.alla_scadenza.nome} per ${durataTesto(genitore.alla_scadenza.secondi, dati.turno_secondi)}` : "— niente —"}</option>
+              {dati.status.filter((s) => s.id !== status?.id && (!s.archiviata || s.id === m.scad_id))
+                .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it")).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+            </select>
+            <input className="input num" inputMode="decimal" value={m.scad_durata} aria-label="Per quanto tempo" disabled={m.scad_id == null}
+                   onChange={(e) => set({ scad_durata: e.target.value })} placeholder="durata" />
+            <select className="input" value={m.scad_unita} aria-label="Unità della durata alla scadenza" disabled={m.scad_id == null}
+                    onChange={(e) => set({ scad_unita: e.target.value as Unita })}>
+              {UNITA.map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </span>
         </Campo>
         <Campo label="Tipo di danno" largo title="Il tipo del danno a turno, o della resistenza o vulnerabilità che dà">
           <select className="input" value={m.tipo} onChange={(e) => set({ tipo: e.target.value })}>

@@ -4,28 +4,39 @@
   come ultimo passo), con il suo segno; per una creatura nulla cambia;
 - §13.1 (al posto della scelta 2411): consumare lo scudo o il salvavita di una passiva è un uso della passiva, che si
   ricarica come dice la sua meccanica; senza ricarica torna intero subito;
-- §8: «alla scadenza applica», scritto sul contratto `def["alla_scadenza"] = {status_id, secondi}` (la fase 2 lo
-  riempie dalle colonne nuove di `status`): qui la definizione si scrive a mano;
+- §8: «alla scadenza applica», scritto sul contratto `def["alla_scadenza"] = {status_id, secondi}`: nel motore la
+  definizione si scrive a mano, fuori dagli scontri viene dalle colonne di `status` (fase 2);
 - D114: uno status potenziato resta com'è nato."""
+import logging
 import random
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.script import ScriptDirectory
+from sqlalchemy import MetaData, Table, create_engine, func, inspect, pool, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
+from app import abilita as AB_
+from app import catalogo, config, seed, titoli
 from app import engine as E
+from app import modificatori as MOD
 from app import status as ST
 from app import status_istanze as SI
-from app.db import SessionLocal
+from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Character
+from app.models import Abilita, Character, Statistica, Status
+from migrations.runner import _config, prepara, verifica
 from app.routers.scontri import pg_combatant, push
 from conftest import status_seed
 from test_d112_b import c, incantesimo, lancia, morde, per_motore, scontro
 from test_d112_c import sid
 from test_d112_e import nuovo_status, vincolata
-from test_passo7b import nuova
-from test_passo8 import imposta_stat, pg_id
+from test_passo7b import nuova, scheda
+from test_passo8 import derivata, imposta_stat, pg_id
 from test_passo9 import dai as dai_titolo
-from test_passo9 import titolo, togli_titolo
+from test_passo9 import re_dei_giochi, titolo, togli_titolo
 
 pytestmark = pytest.mark.usefixtures("senza_esempi")
 
@@ -285,19 +296,14 @@ def test_in_combat_all_in_removed_early_gives_nothing(come):
 # ---------------------------------------------------------------- fuori dagli scontri
 
 @pytest.fixture
-def azzardo(client, master, monkeypatch):
-    """Due status del catalogo, «Azzardo» e «Debito»: la definizione di Azzardo dice, alla scadenza, «Debito per un
-    giorno». La coppia la scrive qui il test nella tabella del motore (la fase 2 la leggerà dalle colonne)."""
-    az = nuovo_status(client, master, "Azzardo")
+def azzardo(client, master):
+    """Due status del catalogo, «Azzardo» e «Debito»: Azzardo dice, alla scadenza, «Debito per un giorno». Dalla fase 2
+    la coppia è nelle colonne di `status`, scritta dall'editor (`POST /api/status`)."""
     de = nuovo_status(client, master, "Debito")
-    originale = ST.per_scontro
-
-    def con_la_coppia(db):
-        tab = originale(db)
-        tab["def"][str(az)]["alla_scadenza"] = {"status_id": de, "secondi": 86400}
-        return tab
-    monkeypatch.setattr(ST, "per_scontro", con_la_coppia)
-    return az, de
+    r = client.post("/api/status", json={"nome": "Azzardo", "polarita": "buono",
+                                         "alla_scadenza": {"status_id": de, "secondi": 86400}}, headers=master)
+    assert r.status_code == 201, r.text
+    return r.json()["id"], de
 
 
 def contesto(client, master) -> int:
@@ -425,3 +431,341 @@ def test_d114_a_strengthened_status_stays_as_it_was_born(client, master):
     c(s)["abilita"] = [x for x in c(s)["abilita"] if x.get("base")] + per_motore()
     lancia(s, nube, ["p2"])
     assert [x["valore"] for x in E.portati(s, bersaglio, veleno)] == [12]
+
+
+# ================================================================ fase 2: Re dei Giochi, All In, Sfortuna (§7.5, §7.6, §8.4)
+
+S = "/api/status"
+
+
+def lck(d: dict) -> float:
+    """Il contributo della Fortuna in una derivata, letto dai suoi termini (`contributi`)."""
+    [t] = [t for t in d["contributi"] if t["codice"] == "LCK"]
+    return t["contributo"]
+
+
+def fortuna(client, master, pid) -> tuple[float, float]:
+    """(contributo della Fortuna nel Bonus Fortuna, contributo della Fortuna nell'Evasione)."""
+    c = scheda(client, master, pid)
+    bf = derivata(c, "bonusFortuna")
+    assert bf["value"] == pytest.approx(lck(bf))                                 # il Bonus Fortuna è il solo termine
+    return lck(bf), lck(derivata(c, "evasione"))
+
+
+@pytest.fixture
+def dante(client, master) -> int:
+    """Dante con Fortuna 1500, senza titoli."""
+    did = pg_id(client, master, "Dante")
+    imposta_stat(client, master, did, "LCK", 1500)
+    return did
+
+
+def col_titolo(client, master, did) -> None:
+    dai_titolo(client, master, did, re_dei_giochi(client, master)["id"])
+
+
+def test_d113_table_the_luck_contribution_with_the_seed_catalog(client, master, dante):
+    """D113 §7 (piano §7.6): Fortuna 1500, più 10 dal titolo. Bonus Fortuna: divisore 100; Evasione: divisore 20."""
+    all_in, sfortuna = sid("All In"), sid("Sfortuna")
+    assert fortuna(client, master, dante) == pytest.approx((15, 75))             # senza titolo
+    col_titolo(client, master, dante)
+    assert scheda(client, master, dante)["totals"]["LCK"] == 1510                 # Fortuna +10 dal titolo
+    assert fortuna(client, master, dante) == pytest.approx((30.2, 151))          # 1510 × 2 / 100; 1510 × 2 / 20
+    dai_status(all_in, 60, pid=dante)
+    assert fortuna(client, master, dante) == pytest.approx((1510, 1510))         # fattore 1 in corso, divisore 1
+    passa(client, master, 60, pid=dante)                                          # «All In» scade: arriva la Sfortuna
+    assert status_di(dante) == {sfortuna: 86400}
+    assert fortuna(client, master, dante) == pytest.approx((-1510, -1510))       # fattore −1, divisore 1
+    passa(client, master, 86400, pid=dante)                                       # dopo 24 ore
+    assert status_di(dante) == {}
+    assert fortuna(client, master, dante) == pytest.approx((30.2, 151))          # torna il fattore 2 permanente
+    # le spiegazioni: chi ha cambiato il termine
+    dai_status(all_in, 60, pid=dante)
+    [t] = [t for t in derivata(scheda(client, master, dante), "bonusFortuna")["contributi"] if t["codice"] == "LCK"]
+    assert (t["fattore"], t["divisore"], t["divisore_formula"]) == (1, 1, 100)
+    assert [x["effetto_tipo"] for x in t["esiti"]["fattore"]["scartati"]] == ["permanente"]
+
+
+def test_d117_with_the_title_all_in_and_sfortuna_in_the_rolls(client, master, dante):
+    """D117 con il titolo: per colpire +30,2; con «All In» +1510; con «Sfortuna» −1510; il critico con «All In» si
+    ferma al 75%. Il Bonus Fortuna viene dalla scheda (`pg_combatant`), con gli status addosso."""
+    col_titolo(client, master, dante)
+
+    def bonus() -> float:
+        with SessionLocal() as db:
+            return pg_combatant(db.get(Character, dante))["stat"]["bonusFortuna"]
+    assert bonus() == pytest.approx(30.2)
+    assert colpisce(duello(bonus()), 80) and not colpisce(duello(bonus()), 81)
+    dai_status(sid("All In"), 60, pid=dante)
+    assert bonus() == pytest.approx(1510)
+    assert colpisce(duello(bonus()), 100)
+    assert soglia_critico(duello(bonus(), critico=8.475)) == 75                  # non 1518,475
+    passa(client, master, 60, pid=dante)
+    assert bonus() == pytest.approx(-1510)
+    assert not colpisce(duello(bonus()), 1)
+
+
+def test_all_in_used_again_during_sfortuna_the_last_activated_wins(client, master, dante):
+    """§8.4, il caso naturale, con l'attiva vera (ricarica 24 ore, «All In» per 60 secondi): uso a 0; «All In» scade a
+    60; «Sfortuna» fino a 86460; la ricarica finisce a 86400 e si usa di nuovo: vince l'ultimo attivato (1510). A
+    86460 scadono insieme la vecchia «Sfortuna» e «All In»: una «Sfortuna» sola, con 86400 secondi. A 172860: 30,2."""
+    col_titolo(client, master, dante)
+    all_in, sfortuna = sid("All In"), sid("Sfortuna")
+    ist = next(a for a in scheda(client, master, dante)["abilita"] if a["nome"] == "All In")["id"]
+
+    def usa():
+        return client.post(f"/api/characters/{dante}/abilita", json={"istanza_id": ist}, headers=master)
+    r = usa()                                                                     # t = 0
+    assert r.status_code == 200, r.text
+    assert status_di(dante) == {all_in: 60}
+    passa(client, master, 60, pid=dante)                                          # t = 60
+    assert status_di(dante) == {sfortuna: 86400}
+    passa(client, master, 86340, pid=dante)                                       # t = 86400: la ricarica è finita
+    assert status_di(dante) == {sfortuna: 60}
+    assert fortuna(client, master, dante)[0] == pytest.approx(-1510)
+    r = usa()
+    assert r.status_code == 200, r.text
+    assert fortuna(client, master, dante) == pytest.approx((1510, 1510))         # l'ultimo attivato
+    passa(client, master, 60, pid=dante)                                          # t = 86460
+    assert status_di(dante) == {sfortuna: 86400}
+    assert fortuna(client, master, dante)[0] == pytest.approx(-1510)
+    passa(client, master, 86400, pid=dante)                                       # t = 172860
+    assert status_di(dante) == {}
+    assert fortuna(client, master, dante)[0] == pytest.approx(30.2)
+
+
+def test_in_combat_the_real_all_in_brings_sfortuna_after_ten_end_turns(client):
+    with SessionLocal() as db:
+        tab = ST.per_scontro(db)
+    all_in, sfortuna = sid("All In"), sid("Sfortuna")
+    assert tab["def"][str(all_in)]["alla_scadenza"] == {"status_id": sfortuna, "secondi": 86400}
+    assert tab["def"][str(sfortuna)]["alla_scadenza"] is None
+    io = E.combatant("p1", "Dante", "alleati", 1000, stat_vals={"iniziativa": 50})
+    lupo = E.combatant("n1", "Lupo", "nemici", 1000, stat_vals={"iniziativa": 1})
+    s = E.new_state([io, lupo], status=tab)
+    E.start(s, random.Random(1), tiri={"ini:p1": 20, "ini:n1": 1})
+    io = s["combattenti"]["p1"]
+    E.add_status(E.Ctx(s, None, None), io, io, all_in, durata_s=60)
+    for _ in range(10 * 2):
+        E.next_turn(s, random.Random(1))
+    assert addosso(io) == {sfortuna: 86400}
+
+
+# ---------------------------------------------------------------- l'editor degli status
+
+def test_the_status_editor_writes_reads_and_checks_alla_scadenza(client, master):
+    de = nuovo_status(client, master, "Debito")
+    r = client.post(S, json={"nome": "Azzardo", "polarita": "buono", "alla_scadenza": {"status_id": de, "secondi": 3600}},
+                    headers=master)
+    assert r.status_code == 201, r.text
+    az = r.json()["id"]
+    d = next(x for x in r.json()["status"] if x["id"] == az)
+    assert d["alla_scadenza"] == d["propri"]["alla_scadenza"] == {"status_id": de, "nome": "Debito", "secondi": 3600}
+    # un derivato che la lascia vuota la eredita, intera
+    r = client.post(S, json={"nome": "Azzardo forte", "parent_id": az}, headers=master)
+    forte = next(x for x in r.json()["status"] if x["id"] == r.json()["id"])
+    assert forte["alla_scadenza"] == {"status_id": de, "nome": "Debito", "secondi": 3600} and forte["propri"]["alla_scadenza"] is None
+    with SessionLocal() as db:
+        tab = ST.per_scontro(db)
+    assert tab["def"][str(forte["id"])]["alla_scadenza"] == {"status_id": de, "secondi": 3600}
+    assert tab["def"][str(de)]["alla_scadenza"] is None
+    # i controlli: lo status esiste, non è lui, i secondi da 1 in su
+    for corpo, frase in (({"status_id": az, "secondi": 60}, "se stesso"),
+                         ({"status_id": 999999, "secondi": 60}, "non è uno status del catalogo"),
+                         ({"status_id": de, "secondi": 0}, ""), ({"status_id": de}, ""),
+                         ({"status_id": de, "secondi": 60, "valore": 3}, "")):
+        r = client.patch(f"{S}/{az}", json={"alla_scadenza": corpo}, headers=master)
+        assert r.status_code == 422 and frase in str(r.json()["detail"]), (corpo, r.text)
+    with SessionLocal() as db:
+        with pytest.raises(ST.StatusNonValido, match="da 1 in su"):
+            ST.modifica(db, az, alla_scadenza={"status_id": de, "secondi": 0})
+        with pytest.raises(ST.StatusNonValido, match="se stesso"):
+            ST.modifica(db, az, alla_scadenza={"status_id": az, "secondi": 5})
+        db.rollback()
+    # cambiare e togliere
+    r = client.patch(f"{S}/{az}", json={"alla_scadenza": {"status_id": de, "secondi": 7200}}, headers=master)
+    assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"]["secondi"] == 7200
+    r = client.patch(f"{S}/{az}", json={"alla_scadenza": None}, headers=master)
+    assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"] is None
+    # il database: tutte e due vuote o tutte e due piene, mai lo status stesso
+    for valori in ({"alla_scadenza_secondi": 5}, {"alla_scadenza_status_id": de},
+                   {"alla_scadenza_status_id": de, "alla_scadenza_secondi": 0},
+                   {"alla_scadenza_status_id": az, "alla_scadenza_secondi": 5}):
+        with SessionLocal() as db:
+            s = db.get(Status, az)
+            for k, v in valori.items():
+                setattr(s, k, v)
+            with pytest.raises(IntegrityError):
+                db.flush()
+
+
+# ---------------------------------------------------------------- la revisione 0039 e il seed
+
+def rev39():
+    return ScriptDirectory.from_config(_config()).get_revision("0039").module
+
+
+def giu(a: str = "0038") -> None:
+    engine.dispose()
+    with engine.connect() as c:
+        command.downgrade(_config(c), a)
+    engine.dispose()
+
+
+def su() -> None:
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0038"
+    assert verifica(engine) == []
+
+
+def catalogo_rdg(db) -> dict:
+    """«Re dei Giochi» con ciò che dà, concede e applica, trovato per struttura e senza id: per confrontare due
+    database. Dal titolo alle sue abilità, dall'attiva allo status che applica, da quello al suo «alla scadenza»."""
+    [t] = [t for t in titoli.definizioni(db) if t["unico"] and t["concessioni"]]
+    defs = {d["id"]: d for d in ST.definizioni(db)}
+
+    def righe(vid):
+        return sorted((m["testo"], m["effetto"]) for m in MOD.di_voci(db, [vid]).get(vid, []))
+
+    def stato(sid_):
+        d = defs[sid_]
+        return {k: d[k] for k in ("nome", "descrizione", "polarita", "stack_max", "durata_suggerita_s", "dispellabile",
+                                  "flags")} | {"modificatori": righe(sid_),
+                                               "alla_scadenza": d["alla_scadenza"] and (d["alla_scadenza"]["nome"],
+                                                                                        d["alla_scadenza"]["secondi"])}
+    out = {"titolo": (t["nome"], t["descrizione"], [(x["codice"], x["valore"], x["vincolata"]) for x in t["statistiche"]]),
+           "abilita": {}, "status": []}
+    for conc in t["concessioni"]:
+        a = db.get(Abilita, conc["oggetto_id"])
+        voce = {"tipo": a.sottotipo, "descrizione": a.voce.descrizione, "vincolata": conc["vincolata"],
+                "modificatori": righe(a.voce_id)}
+        for e in (a.mech or {}).get("effetti") or []:
+            if e["azione"]["op"] == "status_applica":
+                applicato = int(e["azione"]["status"].split(":")[1])
+                voce["applica"] = (defs[applicato]["nome"], e["azione"]["turni"], a.mech["cooldown"])
+                out["status"].append(stato(applicato))
+                dopo = defs[applicato]["alla_scadenza"]
+                if dopo:
+                    out["status"].append(stato(dopo["status_id"]))
+        out["abilita"][a.voce.nome + "/" + a.sottotipo] = voce
+    return out
+
+
+def test_the_seed_catalog_of_re_dei_giochi(client):
+    """Il seed scrive il catalogo di §7.5."""
+    with SessionLocal() as db:
+        c = catalogo_rdg(db)
+    assert c["titolo"] == ("Re dei Giochi", "Spetta a chi per primo ha sbloccato la Fortuna come statistica.",
+                           [("LCK", 10, True)])
+    assert c["abilita"]["Re dei Giochi/passiva"]["modificatori"] == [("Contributo di LCK: fattore = 2", "permanente")]
+    assert c["abilita"]["All In/attiva"]["applica"] == ("All In", 10, {"valore": 1, "unita": "giorni"})
+    all_in, sfortuna = c["status"]
+    assert all_in["modificatori"] == [("Contributo di LCK: divisore = 1", "in_corso"), ("Contributo di LCK: fattore = 1", "in_corso")]
+    assert all_in["flags"] == [] and all_in["alla_scadenza"] == ("Sfortuna", 86400) and all_in["durata_suggerita_s"] == 60
+    assert sfortuna["modificatori"] == [("Contributo di LCK: divisore = 1", "in_corso"), ("Contributo di LCK: fattore = −1", "in_corso")]
+    assert (sfortuna["polarita"], sfortuna["stack_max"], sfortuna["durata_suggerita_s"], sfortuna["dispellabile"]) == (
+        "cattivo", 1, 86400, False)
+    assert sfortuna["alla_scadenza"] is None
+
+
+def test_revision_0039_constants_are_the_seed_before_and_after():
+    rev, r18 = rev39(), ScriptDirectory.from_config(_config()).get_revision("0018").module
+    assert (rev.revision, rev.down_revision) == ("0039", "0038")
+    assert (rev.PRIMA["passiva"], rev.PRIMA["attiva"], rev.PRIMA["status"]) == (
+        r18.SEED_PASSIVA["descrizione"], r18.SEED_ATTIVA["descrizione"], r18.SEED_STATUS["descrizione"])
+    assert (rev.DIVISORE_R, rev.DIVISORE_A, rev.FLAG_AVVISO) == (r18.SEED_PASSIVA["divisore"], r18.SEED_STATUS["divisore"],
+                                                                 r18.FLAG_AVVISO)
+    s = titoli.SEED
+    assert (rev.DOPO["passiva"], rev.DOPO["attiva"], rev.DOPO["status"]) == (
+        s["passiva"]["descrizione"], s["attiva"]["descrizione"], s["status"]["descrizione"])
+    sf = s["sfortuna"]
+    assert {k: rev.SFORTUNA[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "dispellabile", "descrizione")} == \
+        {k: sf[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "dispellabile", "descrizione")}
+    assert tuple((r["parametro"], r["valore"]) for r in sf["modificatori"]) == rev.SFORTUNA["righe"]
+    assert tuple((r["parametro"], r["valore"]) for r in s["status"]["modificatori"]) == rev.RIGHE_A
+    assert [(r["parametro"], r["valore"]) for r in s["passiva"]["modificatori"]] == [("fattore", rev.FATTORE_R)]
+    assert s["titolo"]["statistiche"] == [{"valore": rev.FORTUNA_TITOLO, "vincolata": True}]
+    assert (rev.SECONDI_SFORTUNA, rev.RICARICA_ALL_IN, rev.TURNI_ALL_IN) == (
+        titoli.SEED_SECONDI_SFORTUNA, titoli.SEED_RICARICA_ALL_IN, titoli.SEED_TURNI_ALL_IN)
+    assert rev.norm("  Sfòrtuna  ") == catalogo.norm("  Sfòrtuna  ")
+    testo = Path(rev.__file__).read_text(encoding="utf-8")
+    assert "from app" not in testo and "import app" not in testo
+    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
+
+
+def test_revision_0039_back_and_forth_and_idempotent(client, master):
+    """Indietro: com'era il seed di prima (righe sul Bonus Fortuna, il flag, nessuna Sfortuna, nessuna Fortuna +10, le
+    colonne via). Avanti: lo stesso catalogo del seed. Rieseguita: nulla da fare."""
+    with SessionLocal() as db:
+        dal_seed = catalogo_rdg(db)
+    giu()
+    md = MetaData()
+    voce, mod_ = Table("voce", md, autoload_with=engine), Table("modificatore", md, autoload_with=engine)
+    flag, fs = Table("voce_flag", md, autoload_with=engine), Table("fonte_statistica", md, autoload_with=engine)
+    assert "alla_scadenza_status_id" not in {c["name"] for c in inspect(engine).get_columns("status")}
+    with engine.connect() as c:
+        def vid(tipo, nome, sottotipo=""):
+            return c.scalar(select(voce.c.id).where(voce.c.tipo == tipo, voce.c.sottotipo == sottotipo, voce.c.nome == nome))
+        R, A, T = vid("abilita", "Re dei Giochi", "passiva"), vid("status", "All In"), vid("titolo", "Re dei Giochi")
+        righe = lambda v: c.execute(select(mod_.c.bersaglio_tipo, mod_.c.derivata, mod_.c.parametro, mod_.c.tipo,  # noqa: E731
+                                           mod_.c.valore).where(mod_.c.voce_id == v)).all()
+        assert righe(R) == [("derivata", "bonusFortuna", "divisore", "imposta", 50.0)]
+        assert righe(A) == [("derivata", "bonusFortuna", "divisore", "imposta", 1.0)]
+        assert c.scalar(select(flag.c.flag).where(flag.c.voce_id == A)) == "avvisa_scadenza"
+        assert vid("status", "Sfortuna") is None
+        assert c.scalar(select(func.count()).select_from(fs).where(fs.c.fonte_id == T)) == 0
+        assert c.scalar(select(voce.c.descrizione).where(voce.c.id == R)) == rev39().PRIMA["passiva"]
+    su()
+    with SessionLocal() as db:
+        assert catalogo_rdg(db) == dal_seed
+    engine.dispose()
+    with engine.begin() as c:
+        esito = rev39().trasforma(c)
+    assert [esito[k] for k in ("passiva", "titolo", "attiva", "status", "sfortuna")] == [None] * 5
+    with SessionLocal() as db:
+        assert catalogo_rdg(db) == dal_seed
+
+
+def test_revision_0039_with_a_missing_piece_leaves_it_and_says_so(client, master, caplog):
+    """La passiva non la concede più nessuno: la passiva, il titolo e l'attiva restano come sono (il registro lo dice);
+    lo status «All In» si trova da solo e si converte, con la sua «Sfortuna»."""
+    giu()
+    md = MetaData()
+    voce, conc = Table("voce", md, autoload_with=engine), Table("concessione", md, autoload_with=engine)
+    with engine.begin() as c:
+        R = c.scalar(select(voce.c.id).where(voce.c.tipo == "abilita", voce.c.sottotipo == "passiva",
+                                             voce.c.nome == "Re dei Giochi"))
+        c.execute(conc.delete().where(conc.c.oggetto_id == R))
+    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
+        su()
+    assert "nessuno la concede" in caplog.text and "non c'è: quel pezzo non si tocca" in caplog.text
+    with SessionLocal() as db:
+        [r] = MOD.di_voci(db, [R])[R]
+        assert (r["bersaglio_tipo"], r["derivata"], r["valore"]) == ("derivata", "bonusFortuna", 50)
+        assert db.get(Abilita, R).voce.descrizione == rev39().PRIMA["passiva"]
+        t = next(t for t in titoli.definizioni(db) if t["nome"] == "Re dei Giochi")
+        assert t["statistiche"] == []
+        attiva = AB_.per_nome(db, "attiva", "All In")
+        assert attiva.voce.descrizione == rev39().PRIMA["attiva"]
+        d = next(d for d in ST.definizioni(db) if d["nome"] == "All In")
+        assert d["alla_scadenza"]["nome"] == "Sfortuna" and "avvisa_scadenza" not in d["flags"]
+
+
+def test_an_empty_db_from_the_revisions_and_one_from_the_seed_have_the_same_re_dei_giochi(tmp_path):
+    """Un DB nuovo dalle revisioni (la 0018 scrive «Re dei Giochi» com'era, la 0039 lo porta a §7.5, facendo nascere la
+    Fortuna che ancora non c'è) e uno dai modelli con il seed: lo stesso catalogo."""
+    url = f"sqlite:///{(tmp_path / 'dalle_revisioni.db').as_posix()}"
+    assert prepara(url, copia=False)["a"] == "0039"
+    dalle_revisioni = create_engine(url, poolclass=pool.NullPool)
+    dal_seed = create_engine(f"sqlite:///{(tmp_path / 'dal_seed.db').as_posix()}", poolclass=pool.NullPool)
+    try:
+        assert verifica(dalle_revisioni) == []
+        Base.metadata.create_all(dal_seed)
+        with Session(dalle_revisioni) as a, Session(dal_seed) as b:
+            seed.seed(b)
+            assert catalogo_rdg(a) == catalogo_rdg(b)
+            [f] = catalogo.con_flag(a, "statistica", "fortuna")
+            assert a.get(Statistica, f).codice == "LCK" and a.get(Statistica, f).voce.nome == "Fortuna"
+    finally:
+        dalle_revisioni.dispose()
+        dal_seed.dispose()

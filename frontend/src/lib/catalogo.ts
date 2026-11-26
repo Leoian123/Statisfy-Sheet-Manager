@@ -53,6 +53,16 @@ export function durataTesto(secondi: number | null, turno = 6, conTurni = true):
   return `${valore} ${valore === "1" ? uno[unita] : unita}`;
 }
 
+/** D113 §6, «alla scadenza applica» nel modulo dell'editor degli status: lo status scelto (per id) e la durata scritta
+    con la sua unità diventano ciò che il server riceve. Nessuno status = null (niente, o ereditato dal genitore). */
+export function allaScadenzaDa(statusId: number | null, durata: string, unita: Unita, turno = 6):
+  { valore: { status_id: number; secondi: number } | null; errore: string | null } {
+  if (statusId == null) return { valore: null, errore: null };
+  const secondi = durata.trim() === "" ? null : secondiDi(numero(durata), unita, turno);
+  if (secondi == null) return { valore: null, errore: "Alla scadenza applica: scrivi per quanto tempo (un numero maggiore di zero)." };
+  return { valore: { status_id: statusId, secondi }, errore: null };
+}
+
 // ---------------------------------------------------------------- formule (D9, D28)
 
 /** Un termine nel modulo: `ref` = "s:<id statistica>" oppure "r:<id risorsa>" (il suo massimo). */
@@ -229,6 +239,7 @@ export function dettaglioStatus(s: StatusCat, cat: SezStatus): string {
     s.categoria && `Categoria: ${s.categoria}`, !s.dispellabile && "Non si può dissolvere.",
     tipo && (tipo.rif === `voce:${s.id}` ? "È un tipo di danno: infligge un danno suo." : `Tipo di danno: ${tipo.nome}`),
     numeri.length > 0 && `Ai numeri: ${numeri.join(" · ")}`,
+    s.alla_scadenza && `Alla scadenza applica: ${s.alla_scadenza.nome ?? "?"} per ${durataTesto(s.alla_scadenza.secondi, cat.turno_secondi)}`,
     ...s.flags.map((f) => `• ${testo[f] ?? f}${ereditati.includes(f) ? " (ereditato)" : ""}`),
     concede.length > 0 && `Concede: ${concede.join(", ")}`,
     basi.length > 0 && `È lo status che il motore usa per: ${basi.join(", ")}.`,

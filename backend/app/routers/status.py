@@ -52,6 +52,13 @@ class RegolaIn(BaseModel):
     risultato: int | str
 
 
+class AllaScadenzaIn(BaseModel):
+    """«Alla scadenza applica» (D113 §6): lo status del catalogo (per id) e la sua durata in secondi."""
+    model_config = ConfigDict(extra="forbid")
+    status_id: int
+    secondi: int = Field(ge=1, le=SI.MAX_SECONDI)
+
+
 class StatusIn(BaseModel):
     """Uno status nuovo. Con `parent_id` è un derivato: eredita i flag, i modificatori e i campi lasciati vuoti, e per
     il motore è anche il suo genitore. `flags` = i flag propri (chiavi di `flags` nella risposta), comportamenti
@@ -81,6 +88,8 @@ class StatusIn(BaseModel):
     # ciò che lo status concede a chi lo ha addosso (D81, D113 §1): [{id?, oggetto_id, vincolata, parametri,
     # limite_consegne}], tutte, con le regole di ogni concessione
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    # D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status (vuoto = niente, o ereditato)
+    alla_scadenza: AllaScadenzaIn | None = None
     # D113, D118: campi tolti. Restano nel modello solo per rispondere 422 con la spiegazione (`_campi`)
     comportamenti: Any = None
     bonus: Any = None
@@ -113,7 +122,7 @@ def _catalogo(db: Session, **extra) -> dict:
         # cui deriva (`da_id`), che chi lo ha addosso riceve allo stesso modo (D81)
         "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
                                          "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
-                                         "tipo_danno", "flags", "alias", "propri", "archiviata",
+                                         "tipo_danno", "flags", "alias", "propri", "archiviata", "alla_scadenza",
                                          "modificatori", "modificatori_ereditati")},
                     "concessioni": conc.get(d["id"], []),
                     "concessioni_ereditate": [{**r, "da_id": a} for a in reversed(d["catena"][1:])
@@ -151,6 +160,8 @@ def _campi(data: BaseModel) -> dict:
         campi["modificatori"] = MOD.righe_di(campi["modificatori"])
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
+    if campi.get("alla_scadenza") is not None:
+        campi["alla_scadenza"] = campi["alla_scadenza"].model_dump()
     return campi
 
 

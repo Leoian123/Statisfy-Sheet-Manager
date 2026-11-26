@@ -335,28 +335,52 @@ def allegati(db: Session, roll_ids: Iterable[int]) -> dict[int, list[dict]]:
 
 # ---------------------------------------------------------------- valori di partenza
 
-# «Re dei Giochi» (D9, INVENTARI §3.4): un titolo unico che concede, vincolate (D80), una passiva e un'attiva. È fatto
-# solo con ciò che esiste per tutti: uno status del catalogo, due abilità del catalogo, righe di `modificatore`, righe
-# di `concessione`. Nessun punto del programma conosce questi nomi. Gli stessi valori li scrive la revisione 0018 nei
-# DB esistenti (contratto provato da un test). Il titolo non viene dato a nessuno (D59): lo assegna il Master.
+# «Re dei Giochi» (D9, INVENTARI §3.4; D113 §4–§6): un titolo unico che dà Fortuna +10 e concede, vincolate (D80), una
+# passiva e un'attiva. È fatto solo con ciò che esiste per tutti: due status del catalogo, due abilità del catalogo,
+# righe di `modificatore` sul **contributo della Fortuna** (D113 §5), una riga della lista di statistiche del titolo
+# (D113 §3), righe di `concessione`. Nessun punto del programma conosce questi nomi. Gli stessi valori li scrivono le
+# revisioni 0018 e 0039 nei DB esistenti (contratto provato da un test). Il titolo non viene dato a nessuno (D59): lo
+# assegna il Master.
+# - la passiva «Re dei Giochi»: fattore 2 sul contributo della Fortuna (effetto permanente);
+# - l'attiva «All In»: ricarica 24 ore, applica lo status «All In» per 10 turni (60 secondi);
+# - lo status «All In»: contributo integrale (divisore 1, fattore 1: effetto in corso, prevale sul fattore 2); alla
+#   scadenza applica «Sfortuna» per 24 ore;
+# - lo status «Sfortuna»: il valore pieno con il segno invertito (divisore 1, fattore −1), non dissolvibile.
+# Le righe sul contributo non scrivono la statistica: è la Fortuna del catalogo (`_fortuna`), messa alla nascita.
 SEED_TURNI_ALL_IN = 10
 # D73: «All In» si ricarica in un giorno di tempo di gioco, senza costo. La revisione 0022 lo scrive nei DB esistenti
 SEED_RICARICA_ALL_IN = {"valore": 1, "unita": "giorni"}
+SEED_SECONDI_SFORTUNA = 24 * 3600
+
+
+def _contributo(parametro: str, valore: float) -> dict:
+    return {"bersaglio_tipo": "contributo", "parametro": parametro, "tipo": "imposta", "valore": valore}
+
+
 SEED = {
     "status": {"nome": "All In", "polarita": "buono", "stack_max": 1, "durata_suggerita_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI,
-               "flags": ["avvisa_scadenza"],
-               "descrizione": "Il Bonus Fortuna si calcola come Fortuna / 1. Quando finisce, il Master decide la conseguenza.",
-               # D113: lo status agisce in proprio, la riga è sua (come la scrivono la 0018 e, di nuovo, la 0036)
-               "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore",
-                                 "tipo": "imposta", "valore": 1.0}]},
-    "passiva": {"nome": "Re dei Giochi", "descrizione": "Il Bonus Fortuna si calcola come Fortuna / 50 invece di Fortuna / 100.",
-                "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore",
-                                  "tipo": "imposta", "valore": 50.0}]},
+               "flags": [],
+               "descrizione": "Il contributo della Fortuna è integrale. Alla scadenza arriva la Sfortuna.",
+               # D113: lo status agisce in proprio, le righe sono sue
+               "modificatori": [_contributo("divisore", 1.0), _contributo("fattore", 1.0)]},
+    "sfortuna": {"nome": "Sfortuna", "polarita": "cattivo", "stack_max": 1, "durata_suggerita_s": SEED_SECONDI_SFORTUNA,
+                 "dispellabile": False, "flags": [],
+                 "descrizione": "Il contributo della Fortuna è il valore pieno con il segno invertito: si restituisce il "
+                                "prestito di All In.",
+                 "modificatori": [_contributo("divisore", 1.0), _contributo("fattore", -1.0)]},
+    "passiva": {"nome": "Re dei Giochi", "descrizione": "Il contributo della Fortuna vale il doppio, in ogni formula che la legge.",
+                "modificatori": [_contributo("fattore", 2.0)]},
     "attiva": {"nome": "All In",
-               "descrizione": "Per 10 turni il Bonus Fortuna si calcola come Fortuna / 1. Sostituisce il divisore della passiva."},
+               "descrizione": "Per 60 secondi il contributo della Fortuna è integrale: il valore pieno, senza divisore. "
+                              "Ricarica: 24 ore."},
     "titolo": {"nome": "Re dei Giochi", "unico": True, "rarita": None,
-               "descrizione": "Spetta a chi per primo ha sbloccato la Fortuna come statistica."},
+               "descrizione": "Spetta a chi per primo ha sbloccato la Fortuna come statistica.",
+               # le statistiche che dà (D113 §3): Fortuna +10, vincolata come le sue concessioni
+               "statistiche": [{"valore": 10.0, "vincolata": True}]},
 }
+# La statistica che nasce se il catalogo non ha ancora la Fortuna (DB appena svuotato: le schede di esempio arrivano
+# dopo). È un valore di partenza: riceve il flag `fortuna` alla nascita (app/statistiche.py `_flag_di_nascita`)
+SEED_FORTUNA = ("LCK", "Fortuna")
 
 
 def seed_mech_attiva(status_nome: str) -> dict:
@@ -367,25 +391,44 @@ def seed_mech_attiva(status_nome: str) -> dict:
                          "azione": {"op": "status_applica", "status": status_nome, "turni": SEED_TURNI_ALL_IN}}]}
 
 
+def _fortuna(db: Session) -> int:
+    """La Fortuna del catalogo (la statistica con il flag `fortuna`); se non c'è ancora nasce dal seed."""
+    ids = catalogo.con_flag(db, "statistica", "fortuna")
+    if ids:
+        return ids[0]
+    from . import statistiche  # import locale: statistiche usa i servizi che usano questo modulo
+    return statistiche.trova_o_crea(db, *SEED_FORTUNA).voce_id
+
+
+def _sulla(stat_id: int, voce: Mapping) -> dict:
+    """Una voce del seed con le righe sul contributo della statistica indicata."""
+    return {**voce, "modificatori": [{**r, "statistica_id": stat_id} for r in voce["modificatori"]]}
+
+
 def assicura_seed(db: Session) -> Titolo | None:
     """Per i DB ricreati da zero (sviluppo e test), dopo il seed di status e abilità: «Re dei Giochi» con ciò che
-    concede. Se il titolo c'è già non tocca nulla; uno status o un'abilità con quel nome che esistono già si usano
-    come sono."""
+    dà e concede, e gli status «All In» e «Sfortuna». Se il titolo c'è già non tocca nulla; uno status o
+    un'abilità con quel nome che esistono già si usano come sono."""
     s = SEED
     if db.scalar(select(func.count()).select_from(Titolo)) or per_nome(db, s["titolo"]["nome"]) is not None:
         return None
+    fortuna = _fortuna(db)
     sid = ST.id_di(db, s["status"]["nome"])
     if sid is None:
-        sid = ST.crea(db, **s["status"]).voce_id
+        sfortuna = ST.id_di(db, s["sfortuna"]["nome"])
+        if sfortuna is None:
+            sfortuna = ST.crea(db, **_sulla(fortuna, s["sfortuna"])).voce_id
+        ST.crea(db, **_sulla(fortuna, s["status"]), alla_scadenza={"status_id": sfortuna, "secondi": SEED_SECONDI_SFORTUNA})
     passiva = AB.per_nome(db, "passiva", s["passiva"]["nome"])
     if passiva is None:
         passiva = AB.crea(db, "passiva", s["passiva"]["nome"], descrizione=s["passiva"]["descrizione"])
-        MOD.imposta_di_voce(db, passiva.voce, s["passiva"]["modificatori"])
+        MOD.imposta_di_voce(db, passiva.voce, _sulla(fortuna, s["passiva"])["modificatori"])
     attiva = AB.per_nome(db, "attiva", s["attiva"]["nome"])
     if attiva is None:
         attiva = AB.crea(db, "attiva", s["attiva"]["nome"], descrizione=s["attiva"]["descrizione"],
                          mech=seed_mech_attiva(s["status"]["nome"]))
     return crea(db, s["titolo"]["nome"], descrizione=s["titolo"]["descrizione"], rarita=s["titolo"]["rarita"],
                 unico=s["titolo"]["unico"],
+                statistiche=[{**r, "statistica_id": fortuna} for r in s["titolo"]["statistiche"]],
                 concessioni=[{"oggetto_id": passiva.voce_id, "vincolata": True, "parametri": None},
                              {"oggetto_id": attiva.voce_id, "vincolata": True, "parametri": None}])
