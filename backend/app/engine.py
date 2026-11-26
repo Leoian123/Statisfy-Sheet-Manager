@@ -66,6 +66,8 @@ due volte (D112, pacchetto E):
   specializzazione, il Master): `ab["comportamenti"]` = {flags, valore}, che `statuses` mostra nella forma di uno
   status (`come_status`), senza metterlo fra gli status. Una passiva avuta per uno status non li porta: li ha già
   lo status.
+Consumare lo scudo o il salvavita di una passiva è **un uso di quella passiva** (D119, §13.1 del piano di D113): la
+fa ricaricare come dice la sua meccanica (`segna_uso`), e torna intero quando ha di nuovo un uso.
 In tutti e due i casi **vale la condizione d'uso della passiva**: un comportamento «usando Scudo» c'è solo mentre il
 combattente agisce usando Scudo (`in_uso`: l'azione in corso, che `Ctx` tiene scritta sul combattente in `_attivi`
 per la durata dell'azione e toglie all'uscita; non si salva mai).
@@ -128,6 +130,12 @@ def rnd(x: float) -> int:
 
 def fmt(x: float) -> str:
     return f"{rnd(x):,}".replace(",", ".")
+
+
+def _con_segno(x: float) -> str:
+    """Un numero con il segno e i suoi decimali, all'italiana: «+30,2», «−1510»."""
+    v = num(x)
+    return ("−" if v < 0 else "+") + fmt_dec(abs(v), 2)
 
 
 def fmt_res(x: float) -> str:
@@ -319,13 +327,27 @@ def in_uso(c: dict):
 
 def porta(c: dict, x: dict, flag: str) -> bool:
     """**L'istanza `x` (uno status di `c`, o una sua passiva vista come status) dà a `c` quel comportamento adesso?**
-    `x["mod"][flag]` è True (sempre) oppure l'elenco degli id delle abilità della condizione d'uso: in quel caso
-    solo mentre `c` agisce usando una di quelle (D112). Un flag che non c'è, no."""
-    v = (x.get("mod") or {}).get(flag)
-    if not isinstance(v, (list, tuple)):
-        return bool(v)
-    attivi = in_uso(c) or ()
-    return any(i in attivi for i in v)
+    `x["mod"][flag]` è vero o falso: un comportamento proprio di uno status non ha una condizione d'uso (D113), e
+    quella di una passiva la guarda già `come_status`. Un flag che non c'è, no."""
+    return bool((x.get("mod") or {}).get(flag))
+
+
+# I comportamenti che un uso **consuma** (D119, §13.1 del piano di D113): lo scudo quando è esaurito, il salvavita
+# quando salva. Sono parole del motore, non contenuti: consumarne uno di un'abilità passiva è un uso di quella passiva
+# (`segna_uso`), che la fa ricaricare come dice la sua meccanica.
+SI_CONSUMANO = ("scudo", "salvavita")
+
+
+def disponibile(c: dict, ab: dict) -> bool:
+    """**L'abilità passiva `ab` ha ancora un uso adesso?** (§13.1): sì se la sua ricarica non scorre o le restano usi
+    per ricarica (D96), e se non ha finito gli usi per scontro o per giorno della sua meccanica. Una passiva senza
+    ricarica né usi scritti ne ha sempre. Gli usi per ricarica sono quelli che arrivano con l'abilità; quelli che uno
+    status addosso aggiungerebbe dal vivo qui non si leggono (non c'è lo stato dello scontro: scelta 2564)."""
+    ku = chiave_uso(ab)
+    if in_ricarica(c, ku) and usi_disponibili(None, c, ab) <= 0:
+        return False
+    m = mech_of(ab) if (ab.get("mech") or ab.get("_m")) else None
+    return not (m and m.usi and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n)
 
 
 def come_status(c: dict, ab: dict) -> dict | None:
@@ -333,17 +355,20 @@ def come_status(c: dict, ab: dict) -> dict | None:
     così che `statuses` li dà a chi li legge, senza un secondo percorso per ogni comportamento. Non è uno status:
     non sta in `c["status"]`, non si dissolve, non si salva, non ha durata né fonte. None se l'abilità non porta
     comportamenti o se la sua condizione d'uso non è vera adesso.
-    `valore` = l'intensità con cui la fonte concede l'abilità. Ciò che un comportamento **consuma** resta scritto
-    sul combattente (`passive_spese`, per abilità): lo scudo già assorbito e il salvavita già usato valgono per
-    tutto lo scontro, e non tornano a ogni lettura."""
+    `valore` = l'intensità con cui la fonte concede l'abilità. **Ciò che un comportamento consuma (§13.1, al posto
+    della scelta 2411):** consumare lo scudo (esaurirlo) o il salvavita (salvare) è un uso della passiva, che la fa
+    ricaricare come dice la sua meccanica (`segna_uso`). Mentre la passiva non ha usi disponibili (`disponibile`) lo
+    scudo e il salvavita non ci sono; gli altri suoi comportamenti sì. Lo scudo assorbito in parte resta scritto sul
+    combattente (`passive_spese`, per abilità) finché non si esaurisce; quando si esaurisce, o quando la ricarica
+    finisce, torna intero. Senza ricarica scritta, quindi, torna intero subito dopo ogni uso."""
     comp = ab.get("comportamenti") or {}
     flags = [f for f in comp.get("flags") or () if f in ST.MODIFICATORI]
     if not flags or not vale_con(in_uso(c), ab):
         return None
+    if any(f in SI_CONSUMANO for f in flags) and not disponibile(c, ab):
+        flags = [f for f in flags if f not in SI_CONSUMANO]
     spese = (c.get("passive_spese") or {}).get(chiave_uso(ab)) or {}
     valore = num(comp.get("valore"))
-    if "salvavita" in flags and spese.get("salvavita"):
-        flags.remove("salvavita")
     if "scudo" in flags:
         if valore - num(spese.get("scudo")) <= 0:
             flags.remove("scudo")
@@ -356,11 +381,25 @@ def come_status(c: dict, ab: dict) -> dict | None:
             "status_id": None, "durata_s": None, "passiva": chiave_uso(ab)}
 
 
-def spendi(c: dict, x: dict, flag: str, quanto: float = 1) -> None:
-    """Segna che il comportamento `flag` di una passiva (`come_status`) è stato consumato di `quanto`."""
-    if x.get("passiva") is not None:
-        suoi = c.setdefault("passive_spese", {}).setdefault(x["passiva"], {})
-        suoi[flag] = num(suoi.get(flag)) + quanto
+def spendi(ctx: "Ctx", c: dict, x: dict, flag: str, quanto: float = 1) -> None:
+    """Il comportamento `flag` di una passiva (`come_status`) è stato consumato di `quanto` (§13.1). Uno scudo
+    assorbito in parte resta scritto (`passive_spese`). Uno scudo esaurito o un salvavita che salva è **un uso della
+    passiva** (`segna_uso`): ciò che ha consumato si azzera, e torna quando la passiva ha di nuovo un uso. Uno status
+    vero (non una passiva) si consuma sulla sua istanza: qui non c'è nulla da fare."""
+    ku = x.get("passiva")
+    if ku is None:
+        return
+    ab = next((a for a in c.get("abilita") or [] if a.get("comportamenti") and chiave_uso(a) == ku), None)
+    suoi = c.setdefault("passive_spese", {}).setdefault(ku, {})
+    suoi[flag] = num(suoi.get(flag)) + quanto
+    intero = num(((ab or {}).get("comportamenti") or {}).get("valore"))
+    if flag == "scudo" and num(x.get("valore")) > 0 and num(suoi[flag]) < intero:
+        return  # non ancora esaurito: non è un uso
+    suoi.pop(flag, None)
+    if not suoi:
+        c["passive_spese"].pop(ku, None)
+    if ab is not None and (ab.get("mech") or ab.get("_m")):
+        segna_uso(ctx, c, ab, mech_of(ab))
 
 
 def statuses(c: dict, mod: str | None = None) -> list[dict]:
@@ -448,7 +487,7 @@ def vivi_con(s: dict | None, c: dict, attivi) -> list[dict]:
     return [m for m in modificatori_vivi(s, c) if calcolo.condizione_vera(m.get("condizione"), attivi or ())]
 
 
-def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None) -> float:
+def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None, in_piu: float = 0) -> float:
     """Una statistica di combattimento del combattente (precisione, evasione, difesa…), dalla **funzione unica** di
     calcolo (app/calcolo.py; D17, D25). `c["stat"][key]` è il valore com'è sulla scheda, senza ciò che gli status
     fanno a quel valore; qui si aggiungono i modificatori vivi (`modificatori_vivi`). Se la scheda aveva già dei
@@ -460,21 +499,31 @@ def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None) -
     scheda (un PNG, una creatura) non ne porta: per lui nulla cambia.
     `valori` (D112) = {stat, calcolo, tetti} di chi agisce **per l'azione in corso**: gli stessi tre dati, calcolati
     con le righe delle abilità passive la cui condizione d'uso è vera (`Ctx.valori_di`). Senza, valgono quelli del
-    combattente, dove quelle righe tacciono."""
+    combattente, dove quelle righe tacciono.
+    `in_piu` (D117) = ciò che si somma al valore **prima del tetto**: il Bonus Fortuna e il bonus al critico di un
+    effetto, sul tiro del critico. Il tetto resta l'ultimo passo (D69)."""
     if key == "evasione" and has(c, "immobilizzato"):
         return 0.0
     da = valori if valori and key in (valori.get("stat") or {}) else c
     vivi = calcolo.per_derivata(vivi_con(s, c, in_uso(c)), key)
     fermo = num((da.get("stat") or {}).get(key))
-    if not vivi:
+    if not vivi and not in_piu:
         return fermo
     fissi = (da.get("calcolo") or {}).get(key)
     if fissi:
         v = calcolo.calcola(fissi.get("base"), [*(fissi.get("mods") or []), *vivi])["valore"]
     else:
-        v = calcolo.calcola(fermo, vivi)["valore"]
+        v = calcolo.calcola(fermo, vivi)["valore"] if vivi else fermo
+    v += num(in_piu)
     tetto = (da.get("tetti") or {}).get(key)
     return min(v, num(tetto)) if tetto is not None else v
+
+
+def bonus_fortuna(ctx: "Ctx", c: dict) -> float:
+    """**Il Bonus Fortuna di chi agisce** (D117), con il segno: si somma al suo tiro per colpire e al suo tiro del
+    critico. È un valore della scheda come gli altri (`stat`, con ciò che gli status gli fanno dal vivo); 0 per chi
+    non ha la Fortuna (creature e PNG senza scheda)."""
+    return stat(c, "bonusFortuna", ctx.s, ctx.valori_di(c))
 
 
 def hp_pct(c: dict) -> float:
@@ -541,6 +590,21 @@ def scadenze(c: dict, secondi: int) -> list[dict]:
 REAZIONI_TURNO = [rigenera, scadenze]
 
 
+def alla_scadenza(ctx: "Ctx", c: dict, scaduti: list[dict]) -> list[dict]:
+    """**«Alla scadenza applica» (D113 §6) in uno scontro**: per gli status di `c` appena scaduti per durata
+    (`scadenze`), quelli che la definizione dice (`status.alla_scadenza`, lo stesso calcolo usato fuori dagli scontri)
+    arrivano sullo stesso combattente, applicati come ogni status (`add_status`), con la durata meno il tempo passato
+    oltre la scadenza. Nessun combattente li applica: `fonte` è il portatore stesso, `origine` lo status scaduto, e chi
+    salva lo scontro scrive il veicolo `sistema`. Uno status scaduto nascosto (D53) dà uno status nascosto.
+    Ritorna gli status applicati."""
+    out = []
+    for x in ST.alla_scadenza(catalogo(ctx.s), scaduti, c.get("status") or []):
+        st = add_status(ctx, c, c, x["status_id"], durata_s=x["secondi"], origine=x["da"], nascosto=x["nascosto"])
+        if st is not None:
+            out.append(st)
+    return out
+
+
 def kid(ab: dict) -> str:
     """La chiave di un'abilità dentro lo scontro: il suo `id` se viene dal catalogo, altrimenti il nome (attacco base,
     evocazioni, passive di talenti e titoli)."""
@@ -590,8 +654,10 @@ def usi_lunghi(c: dict) -> dict[str, int]:
 
 
 def _ricarica_finita(c: dict, ku: str) -> None:
-    """La ricarica con quella chiave è finita: gli usi tornano tutti (D96), cioè il conto sparisce con lei."""
+    """La ricarica con quella chiave è finita: gli usi tornano tutti (D96), cioè il conto sparisce con lei, e ciò che
+    i comportamenti di quella passiva avevano consumato torna intero (§13.1)."""
     (c.get("usi_ricarica") or {}).pop(ku, None)
+    (c.get("passive_spese") or {}).pop(ku, None)
 
 
 def ability(c: dict, rif) -> dict | None:
@@ -1034,7 +1100,13 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if bonus:
         dmg *= 1 + bonus / 100
         ctx.step(f"Danno {'+' if bonus > 0 else ''}{fmt(bonus)}% (effetti di {src['nome']})")
-    if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})", stat(src, "critico", ctx.s, ctx.valori_di(src)) + crit_bonus, want=False):
+    fortuna = 0.0 if not can_crit or dot else bonus_fortuna(ctx, src)
+    if fortuna:
+        ctx.step(f"Critico: Bonus Fortuna {_con_segno(fortuna)}")
+    # D117, D69: il Bonus Fortuna e il bonus al critico dell'effetto si sommano prima del tetto, che resta l'ultimo passo
+    if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})",
+                                          stat(src, "critico", ctx.s, ctx.valori_di(src), in_piu=fortuna + crit_bonus),
+                                          want=False):
         dmg *= 2
         ctx.step("Critico ×2")
         ctx.log(f"Critico di {src['nome']}!", "colpo")
@@ -1079,7 +1151,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                 break
             a = min(num(sh.get("valore")), rest)
             sh["valore"] = num(sh.get("valore")) - a
-            spendi(tgt, sh, "scudo", a)  # lo scudo di una passiva: ciò che ha assorbito resta scritto
+            spendi(ctx, tgt, sh, "scudo", a)  # lo scudo di una passiva: esaurito, è un uso (§13.1)
             rest -= a
             if a:
                 ctx.log(f"{sh['nome']} di {tgt['nome']} assorbe {fmt(a)}.", "colpo", "master" if nascosti(sh) else None)
@@ -1158,7 +1230,7 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
     if sv:
         tgt["hp"] = 1.0
         tgt["status"] = [x for x in tgt.get("status") or [] if x is not sv[0]]
-        spendi(tgt, sv[0], "salvavita")  # quello di una passiva vale una volta per scontro
+        spendi(ctx, tgt, sv[0], "salvavita")  # quello di una passiva: salvare è un uso (§13.1)
         ctx.log_status(sv[:1], f"{sv[0]['nome']}: {tgt['nome']} resta a 1 HP.", f"{tgt['nome']} resta a 1 HP.", "colpo")
         return
     tgt["vivo"] = False
@@ -1441,6 +1513,10 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
                     soglia = max(5.0, min(95.0, stat(src, "precisione", ctx.s, ctx.valori_di(src)) - stat(tgt, "evasione", ctx.s)))
+                    fortuna = bonus_fortuna(ctx, src)  # D117: con il segno, dopo i limiti 5–95 e senza tetto
+                    if fortuna:
+                        soglia += fortuna
+                        ctx.step(f"Colpire {tgt['nome']}: Bonus Fortuna {_con_segno(fortuna)}")
                     ok = ctx.check(f"colpo:{tgt['id']}", f"Colpire {tgt['nome']} (≤ {fmt(soglia)})", soglia)
                     ctx.hit[tgt["id"]] = ok
                     if not ok:
@@ -1824,6 +1900,30 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
     return None
 
 
+def segna_uso(ctx: Ctx, c: dict, ab: dict, m: Mech) -> None:
+    """**Un uso dell'abilità `ab`**: lo conta e, se è il caso, fa partire la sua ricarica come dice la meccanica `m`.
+    È la parte di `pay` che non riguarda i costi; la usa anche `spendi`, quando un comportamento di una passiva si
+    consuma (§13.1). Senza ricarica né usi scritti nella meccanica l'uso non fa partire nulla."""
+    ku = chiave_uso(ab)  # D86: ciò che si conta sull'uso è dell'abilità, non dell'istanza
+    if m.cooldown.valore:
+        # D96: la ricarica parte al primo uso fatto con tutti gli usi disponibili (1, senza un modificatore: D86);
+        # gli altri usi non la toccano. Il conto vive con la ricarica: quando finisce, gli usi tornano tutti
+        quanti = usi_per_ricarica(ctx.s, c, ab)
+        fatti, parte = calcolo.conta_uso((c.get("usi_ricarica") or {}).get(ku), quanti, in_ricarica(c, ku))
+        c.setdefault("usi_ricarica", {})[ku] = fatti
+        if parte:
+            if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
+                c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)
+            else:
+                c.setdefault("cooldown", {})[ku] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
+        if quanti > 1:
+            ctx.log(f"{ab['nome']}: uso {fatti} di {quanti}" + (", la ricarica parte." if parte else " in questa ricarica."),
+                    "azione")
+    if m.usi:
+        c.setdefault("usi", {})[ku] = int((c.get("usi") or {}).get(ku, 0)) + 1
+    c.setdefault("contatori", {})[ku] = int(c["contatori"].get(ku, 0)) + 1
+
+
 def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
     ku = chiave_uso(ab)  # D86: ciò che si conta sull'uso è dell'abilità, non dell'istanza
     for k in m.costi:
@@ -1844,23 +1944,7 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
         elif k.risorsa == "cariche":
             ch = c.setdefault("cariche", {})
             ch[ku] = num(ch.get(ku, k.valore)) - 1
-    if m.cooldown.valore:
-        # D96: la ricarica parte al primo uso fatto con tutti gli usi disponibili (1, senza un modificatore: D86);
-        # gli altri usi non la toccano. Il conto vive con la ricarica: quando finisce, gli usi tornano tutti
-        quanti = usi_per_ricarica(ctx.s, c, ab)
-        fatti, parte = calcolo.conta_uso((c.get("usi_ricarica") or {}).get(ku), quanti, in_ricarica(c, ku))
-        c.setdefault("usi_ricarica", {})[ku] = fatti
-        if parte:
-            if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
-                c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)
-            else:
-                c.setdefault("cooldown", {})[ku] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
-        if quanti > 1:
-            ctx.log(f"{ab['nome']}: uso {fatti} di {quanti}" + (", la ricarica parte." if parte else " in questa ricarica."),
-                    "azione")
-    if m.usi:
-        c.setdefault("usi", {})[ku] = int(c["usi"].get(ku, 0)) + 1
-    c.setdefault("contatori", {})[ku] = int(c["contatori"].get(ku, 0)) + 1
+    segna_uso(ctx, c, ab, m)
     if not force:
         slot = "reazione" if reaction else m.azione
         if slot != "libera":
@@ -2230,6 +2314,7 @@ def end_turn_of(ctx: Ctx, c: dict):
         # chi salva lo scontro decide se una scadenza avvisa il Master (flag della definizione: status_istanze)
         s.setdefault("scaduti", []).extend({"combattente": c["id"], "status_id": st.get("status_id"), "nome": st.get("nome")}
                                            for st in gone if st.get("status_id") is not None)
+        alla_scadenza(ctx, c, gone)
     for k in list((c.get("cooldown") or {}).keys()):
         c["cooldown"][k] = int(c["cooldown"][k]) - 1
         if c["cooldown"][k] <= 0:

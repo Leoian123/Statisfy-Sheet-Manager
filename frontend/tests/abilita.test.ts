@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AbilitaDef, Catalogo } from "../src/api/abilita.ts";
 import {
-  FILTRO_VUOTO, anteprimaPotenza, anteprimaPotenzaGradi, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
+  AVVISO_AL_LANCIO, AVVISO_SENZA_RICARICA, FILTRO_VUOTO, anteprimaPotenza, anteprimaPotenzaGradi, avvisoAlLancio, avvisoSenzaRicarica, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
   possibiliMadri, potenza, problema, sotto,
 } from "../src/lib/abilita.ts";
 
@@ -109,4 +109,29 @@ test("D67: il grado moltiplica la potenza, (1 + c × (grado − 1)) × (a + b ×
     "Grado 10: Fede 0 → 500 · Fede 100 → 600 · Fede 500 → 1000 · Fede 1000 → 1500",
   ]);
   assert.match(dettaglio(CURA), /Grado 10: Fede 0 → 500/);
+});
+
+// D115: un effetto «al lancio» su una passiva senza condizione d'uso si aggiunge a ogni azione: l'editor lo dice
+test("D115: l'avviso «al lancio» compare solo senza condizione d'uso e con un effetto al lancio", () => {
+  const effetto = (evento?: "al_lancio" | "quando_colpito" | "passivo") => ({
+    ...(evento ? { trigger: { evento } } : {}), bersaglio: { lato: "nemico" as const, forma: "singolo" as const }, azione: { op: "danno" as const },
+  }) as never;
+  const mech = (...effetti: never[]) => ({ v: 1 as const, tipo: "passiva" as const, effetti });
+  assert.equal(avvisoAlLancio(mech(effetto("al_lancio")), null), AVVISO_AL_LANCIO);
+  assert.equal(AVVISO_AL_LANCIO, "Questo effetto si aggiungerà a ogni azione del personaggio.");
+  assert.equal(avvisoAlLancio(mech(effetto()), ""), AVVISO_AL_LANCIO);                         // senza innesco scritto è «al lancio»
+  assert.equal(avvisoAlLancio(mech(effetto("al_lancio")), "Dardo"), "");                       // con una condizione d'uso: no
+  assert.equal(avvisoAlLancio(mech(effetto("quando_colpito"), effetto("passivo")), null), ""); // nessun effetto al lancio
+  assert.equal(avvisoAlLancio(null, null), "");
+});
+
+// D119, piano di D113 §13.1: uno scudo o un salvavita di una passiva si ricaricano come dice la sua meccanica
+test("§13.1: l'avviso sullo scudo e sul salvavita senza ricarica", () => {
+  const senza = { v: 1 as const, tipo: "passiva" as const, effetti: [] };
+  const con = { ...senza, cooldown: { valore: 3, unita: "turni" as const } };
+  assert.equal(avvisoSenzaRicarica(senza, ["scudo"]), AVVISO_SENZA_RICARICA);
+  assert.equal(avvisoSenzaRicarica(null, ["salvavita"]), AVVISO_SENZA_RICARICA);
+  assert.equal(avvisoSenzaRicarica(con, ["scudo", "salvavita"]), "");                          // con una ricarica: no
+  assert.equal(avvisoSenzaRicarica(senza, ["invulnerabile"]), "");                              // non si consuma
+  assert.equal(avvisoSenzaRicarica(senza, []), "");
 });

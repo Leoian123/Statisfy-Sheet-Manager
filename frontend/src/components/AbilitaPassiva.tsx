@@ -3,7 +3,7 @@
    nasce nel catalogo e la specializzazione la concede, in un solo gesto). Nessuna regola qui: decide il server. */
 import { useState } from "react";
 import type { AbilitaDef, Catalogo, TipoAbilita } from "../api/abilita";
-import { TIPO_BREVE, TIPO_CHIP, avvisoColpito, dettaglio, norm, possibiliCondizioni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
+import { TIPO_BREVE, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicarica, dettaglio, norm, possibiliCondizioni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
 import type { Bozza } from "../lib/modificatori";
 import { concedibiliDaSpecializzazione } from "../lib/pgAbilita";
 import { Scelte } from "./catalogo/Comuni";
@@ -33,11 +33,13 @@ export function CampoValeUsando({ value, onChange, abilita, propria, disabled, i
   );
 }
 
-/** Gli avvisi (non errori) di un'abilità passiva con una condizione d'uso: per ora quello sugli effetti «quando vieni
- *  colpito». Quelli sui modificatori li mostra l'editor dei modificatori. */
-export function AvvisiCondizione({ mech, valeUsando }: { mech: Modulo["mech"]; valeUsando: string | null }) {
-  const avviso = avvisoColpito(mech, valeUsando);
-  return avviso ? <p className="hint warn-t ab-largo" role="status">{avviso}</p> : null;
+/** Gli avvisi (non errori: si salva lo stesso) di un'abilità passiva: un effetto «quando vieni colpito» con una
+ *  condizione d'uso (D112); un effetto «al lancio» senza condizione, che si aggiunge a ogni azione (D115); uno scudo o
+ *  un salvavita senza ricarica, che torna intero subito dopo ogni uso (D119, §13.1). Quelli sui modificatori li
+ *  mostra l'editor dei modificatori. */
+export function AvvisiCondizione({ mech, valeUsando, flags }: { mech: Modulo["mech"]; valeUsando: string | null; flags?: readonly string[] }) {
+  const avvisi = [avvisoColpito(mech, valeUsando), avvisoAlLancio(mech, valeUsando), avvisoSenzaRicarica(mech, flags)].filter(Boolean);
+  return avvisi.length ? <>{avvisi.map((a) => <p key={a} className="hint warn-t ab-largo" role="status">{a}</p>)}</> : null;
 }
 
 /** D112: l'abilità che una specializzazione concede. Due vie: sceglierla dal catalogo (passiva o attiva), oppure
@@ -117,7 +119,7 @@ export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disa
         <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint={m.tipo === "attiva" ? "skill" : "passiva"} />
       </div>
       {m.tipo === "passiva" && <>
-        <AvvisiCondizione mech={m.mech} valeUsando={usando} />
+        <AvvisiCondizione mech={m.mech} valeUsando={usando} flags={flags} />
         <fieldset className="ab-largo ab-gruppo" title="Ciò che l'abilità cambia ai numeri di chi la possiede: statistiche, valori derivati, massimi, potenza, usi per ricarica, costo dell'azione, intensità di uno status applicato">
           <legend className="label">Cosa cambia ai numeri</legend>
           <ModificatoriEditor id={`${id}-mod`} righe={mods} onChange={setMods} disabled={disabled} valeUsando={usando} />

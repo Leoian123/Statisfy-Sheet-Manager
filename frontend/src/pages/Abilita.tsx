@@ -265,7 +265,7 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
         {m.tipo === "passiva" && <>
           <CampoValeUsando value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita}
                            propria={abilita?.id ?? null} disabled={busy} />
-          <AvvisiCondizione mech={m.mech} valeUsando={usando} />
+          <AvvisiCondizione mech={m.mech} valeUsando={usando} flags={flags} />
           <fieldset className="ab-largo ab-gruppo" title="Ciò che l'abilità cambia ai numeri di chi la possiede: statistiche, valori derivati (anche un parametro della formula, come il divisore del Bonus Fortuna), massimi, potenza dei miracoli, usi per ricarica, costo dell'azione, intensità di uno status applicato. Quando vale lo dice «Vale usando»">
             <legend className="label">Cosa cambia ai numeri</legend>
             <ModificatoriEditor id="ab-mod" righe={mods} onChange={setMods} disabled={busy} valeUsando={usando} />

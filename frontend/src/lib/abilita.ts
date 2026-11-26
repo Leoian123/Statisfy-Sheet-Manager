@@ -144,6 +144,28 @@ export function avvisoColpito(mech: Mech | null, valeUsando: string | null | und
     : "";
 }
 
+/** D115: un effetto «al lancio» su un'abilità passiva **senza** «Vale usando» si aggiunge a ogni azione di chi la
+ *  possiede, attacco base compreso. È voluto (senza condizione una passiva vale sempre), ma chi scrive lo deve sapere.
+ *  Avviso, non blocco: si salva lo stesso. Un effetto senza innesco scritto è «al lancio» (come per il server). */
+export const AVVISO_AL_LANCIO = "Questo effetto si aggiungerà a ogni azione del personaggio.";
+
+export function avvisoAlLancio(mech: Mech | null, valeUsando: string | null | undefined): string {
+  if (valeUsando) return "";
+  return (mech?.effetti ?? []).some((e) => (e.trigger?.evento ?? "al_lancio") === "al_lancio") ? AVVISO_AL_LANCIO : "";
+}
+
+/** D119 (piano di D113 §13.1): i comportamenti che un uso **consuma** (lo scudo quando si esaurisce, il salvavita
+ *  quando salva). Sono parole del motore, le stesse di `engine.SI_CONSUMANO`: consumarne uno è un uso della passiva,
+ *  che si ricarica come dice la sua meccanica. */
+export const COMPORTAMENTI_CHE_SI_CONSUMANO = ["scudo", "salvavita"];
+export const AVVISO_SENZA_RICARICA = "Senza una ricarica questo comportamento torna intero subito dopo ogni uso.";
+
+/** §13.1: una passiva con uno scudo o un salvavita e senza una ricarica nella meccanica. Avviso, non blocco. */
+export function avvisoSenzaRicarica(mech: Mech | null, flags: readonly string[] | null | undefined): string {
+  const consuma = (flags ?? []).some((f) => COMPORTAMENTI_CHE_SI_CONSUMANO.includes(f));
+  return consuma && !((mech?.cooldown?.valore ?? 0) > 0) ? AVVISO_SENZA_RICARICA : "";
+}
+
 const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 
 export function moduloDi(a: AbilitaDef): Modulo {
