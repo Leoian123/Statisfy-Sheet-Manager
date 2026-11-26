@@ -437,11 +437,12 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
     altro = dardo_arcano(client, master, DUE_TURNI, "Dardo di Ghiaccio")
     iid = dai(client, master, dardo, grado=10)["id"]
     a2 = dai(client, master, altro)["id"]
-    # l'abilità è obbligatoria, è una che si usa, e gli usi sono almeno uno: come per una passiva del catalogo
+    # l'abilità è obbligatoria, è del catalogo, e gli usi sono almeno uno: come per una passiva del catalogo (una
+    # passiva indicata è ammessa: D113 §13.1, tests/test_d84_d86.py)
     assert specializza(client, master, iid, [{"bersaglio_tipo": "usi_ricarica", "tipo": "somma", "valore": 1}], atteso=422)
     assert "almeno 1" in specializza(client, master, iid, [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
     buona = passiva(client, master, "Mano lesta", [usi_mod(dardo)])["id"]
-    assert "che si usa" in specializza(client, master, iid, [usi_mod(buona)], atteso=422)["detail"]
+    assert "del catalogo" in specializza(client, master, iid, [usi_mod(10 ** 6)], atteso=422)["detail"]
     # la passiva concessa vale «usando Dardo Arcano»: gli usi di un'altra abilità, scritti lì, non contano (D112)
     specializza(client, master, iid, [usi_mod(dardo, 2), usi_mod(altro, 2)])
     assert stato(client, master, a2)[2] == 1 and stato(client, master, iid)[2] == 3

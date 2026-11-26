@@ -41,7 +41,8 @@ divisore 0` è rifiutato, come per il divisore di una derivata.
 **Gli usi disponibili per ricarica di un'abilità (D86)** li cambia solo ciò che lo dichiara: una riga con bersaglio
 `usi_ricarica` e l'abilità indicata per id, su una passiva (concessa da un talento, D82, o da una specializzazione,
 D98 e D112) o su uno status. Mai in automatico: una seconda istanza o un ciclo chiuso, di per sé, non aumentano
-gli usi.
+gli usi. L'abilità indicata può essere anche una passiva (D113 §13.1, scelta 2567): consumare il suo scudo o il suo
+salvavita è un uso, e una passiva può dichiarare gli usi per ricarica suoi o di un'altra.
 
 **La condizione d'uso (D112).** Un'abilità passiva può dire «vale usando quell'abilità o un suo discendente»
 (`abilita.vale_usando_id`). È dell'abilità, non di chi la concede, e vale per ogni sua riga: `_da_abilita` la scrive
@@ -94,7 +95,6 @@ COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 USI_RICARICA = calcolo.USI_RICARICA
 COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO
-SENZA_USI = "passiva"  # il tipo di abilità che non si usa: non ha usi per ricarica
 
 
 class ModificatoreNonValido(ValueError):
@@ -181,7 +181,7 @@ def per_editor(db: Session) -> dict:
                         for vid, nome, tipo, stato in db.execute(
                             select(Voce.id, Voce.nome, Abilita.sottotipo, Voce.stato)
                             .join(Abilita, Abilita.voce_id == Voce.id)
-                            .where(Abilita.sottotipo != SENZA_USI).order_by(Voce.nome, Voce.id))]}
+                            .order_by(Voce.nome, Voce.id))]}
 
 
 # ---------------------------------------------------------------- validazione
@@ -246,9 +246,8 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
             out["parametro"] = par
     elif b == USI_RICARICA:
         a = db.get(Abilita, _id(g.get("abilita_id"), "l'abilità"))
-        if a is None or a.sottotipo == SENZA_USI:
-            raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono quelli di un'abilità del catalogo che "
-                                        "si usa (non di una passiva).")
+        if a is None:  # D113 §13.1: anche una passiva ha usi per ricarica (scudo, salvavita)
+            raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono quelli di un'abilità del catalogo.")
         if tipo == "imposta" and out["valore"] is not None and out["valore"] < calcolo.USI_PER_RICARICA:
             raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono almeno 1.")
         out["abilita_id"] = a.voce_id

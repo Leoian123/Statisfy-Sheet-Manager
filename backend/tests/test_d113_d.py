@@ -16,7 +16,7 @@ from app import status as ST
 from app import status_istanze as SI
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, Modificatore
+from app.models import Character
 from app.routers.scontri import pg_combatant, push
 from conftest import status_seed
 from test_d112_b import c, incantesimo, lancia, morde, per_motore, scontro
@@ -166,14 +166,17 @@ def test_a_shield_without_a_cooldown_is_whole_again_at_the_next_hit(client, mast
 
 def test_a_life_saver_with_two_uses_per_cooldown_saves_twice(client, master):
     chance = passiva_con(client, master, "Ultima occasione", "salvavita", {"valore": 1, "unita": "giorni"})
-    # una passiva che dà un uso in più per ricarica all'altra. Il bersaglio «usi per ricarica» di una passiva l'editor
-    # oggi lo rifiuta (`modificatori._riga`, SENZA_USI: «non di una passiva»): la riga si scrive qui direttamente,
-    # per provare il motore. Vedi D113_D.md, scelta 2566
+    # una passiva che dà un uso in più per ricarica all'altra, scritta dall'editor (scelta 2567, tolta all'unione: il
+    # bersaglio «usi per ricarica» può indicare una passiva)
     seconda = nuova(client, master, "passiva", "Seconda occasione")
-    with SessionLocal() as db:
-        db.add(Modificatore(voce_id=seconda, bersaglio_tipo="usi_ricarica", abilita_id=chance, tipo="somma", valore=1,
-                            **({"fonte": "passiva"} if hasattr(Modificatore, "fonte") else {})))
-        db.commit()
+    r = client.patch(f"/api/abilita/{seconda}", headers=master, json={"modificatori": [
+        {"bersaglio_tipo": "usi_ricarica", "abilita_id": chance, "tipo": "somma", "valore": 1}]})
+    assert r.status_code == 200, r.text
+    # e una passiva può dichiarare gli usi per ricarica suoi
+    sola = passiva_con(client, master, "Ostinazione", "salvavita", {"valore": 1, "unita": "giorni"})
+    r = client.patch(f"/api/abilita/{sola}", headers=master, json={"modificatori": [
+        {"bersaglio_tipo": "usi_ricarica", "abilita_id": sola, "tipo": "imposta", "valore": 2}]})
+    assert r.status_code == 200, r.text
     dai_titolo(client, master, 1, titolo(client, master, "Fortunato",
                                          concessioni=[vincolata(chance), vincolata(seconda)])["id"])
     s = scontro()

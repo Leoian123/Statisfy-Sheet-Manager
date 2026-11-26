@@ -319,17 +319,18 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
     vocabolario = voc(client, master)
     assert {"v": "usi_ricarica", "nome": "Usi per ricarica di un'abilità"} in vocabolario["bersagli"]
     assert {"id": dardo, "nome": "Dardo Arcano", "tipo": "incantesimo", "archiviata": False, "antenati": []} in vocabolario["abilita"]
-    assert all(a["tipo"] != "passiva" for a in vocabolario["abilita"])
+    # D113 §13.1 (scelta 2567, all'unione): anche una passiva ha usi per ricarica, e il vocabolario la elenca
+    assert any(a["tipo"] == "passiva" for a in vocabolario["abilita"])
     # anche una specializzazione li può portare, se il Master la definisce così (D98, tests/test_d96_d98.py)
     iid = dai(client, master, dardo, grado=10)["id"]
     specializza(client, master, iid, [usi_mod(dardo)], mech=rider(1))
-    # l'abilità è obbligatoria, è una che si usa, e gli usi sono almeno uno
+    # l'abilità è obbligatoria, è del catalogo (anche una passiva), e gli usi sono almeno uno
     senza = {"bersaglio_tipo": "usi_ricarica", "tipo": "somma", "valore": 1}
     assert passiva(client, master, "Senza abilità", [senza], atteso=422)
     buona = passiva(client, master, "Doppio dardo", [usi_mod(dardo)])["id"]
-    assert "che si usa" in passiva(client, master, "Di una passiva", [usi_mod(buona)], atteso=422)["detail"]
+    assert passiva(client, master, "Di una passiva", [usi_mod(buona)])["id"]  # D113 §13.1: una passiva ha usi per ricarica
     assert "almeno 1" in passiva(client, master, "Zero usi", [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
-    assert "che si usa" in passiva(client, master, "Fantasma", [usi_mod(10 ** 6)], atteso=422)["detail"]
+    assert "del catalogo" in passiva(client, master, "Fantasma", [usi_mod(10 ** 6)], atteso=422)["detail"]
     # il database dice lo stesso: senza abilità la riga è rifiutata, da chiunque venga
     with SessionLocal() as db:
         st = db.scalar(select(Status.voce_id).order_by(Status.voce_id))

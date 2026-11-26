@@ -199,7 +199,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
         <Scelte legenda="Quando finisce e altre regole" opzioni={gruppo(false)} scelte={m.flags} fisse={ereditati} onChange={(flags) => set({ flags })} />
         <fieldset className="ab-largo ab-gruppo" title="Ciò che lo status cambia ai numeri di chi lo ha addosso: statistiche, valori derivati, massimi delle risorse, potenza dei miracoli. Vale finché lo status resta. Una riga senza valore («dalla fonte») prende l'intensità con cui lo status è applicato; una riga con il valore scritto vale per ogni stack">
           <legend className="label">Cosa cambia ai numeri</legend>
-          <ModificatoriEditor id="ct-mod" righe={m.mods} onChange={(mods) => set({ mods })} ereditati={ereditate} disabled={busy} />
+          <ModificatoriEditor id="ct-mod" righe={m.mods} onChange={(mods) => set({ mods })} ereditati={ereditate} disabled={busy} chi="status" />
         </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Le abilità (e gli status) del catalogo che lo status dà a chi lo ha addosso, con le regole di ogni concessione. Vincolata: vale finché lo status dura, e chi ha maturato un progresso suo sull'abilità lo tiene. Non vincolata: la riceve quando lo status arriva, e resta sua">
           <legend className="label">Che cosa concede</legend>

@@ -1,4 +1,3 @@
-import type { Contributo } from "../api/modificatori";
 import type { Derived } from "../api/types";
 import { fmt } from "../lib/format";
 import { contributiCambiati, eModificato, righeSpiegazione, rigaTetto } from "../lib/modificatori";
@@ -6,7 +5,7 @@ import { TipRow } from "./TipRow";
 
 /** Derivata compatta: etichetta e valore; formula, calcolo, bonus, nota e fonte nel tooltip. D113 §5: ogni riga porta
  *  i termini della formula (`contributi`); quelli che un modificatore ha cambiato si leggono nel tooltip. */
-export function DerivedRow({ d }: { d: Derived & { contributi?: Contributo[] } }) {
+export function DerivedRow({ d }: { d: Derived }) {
   const boosted = !!d.bonus;
   const mod = eModificato(d.modificatori);
   const contributi = contributiCambiati(d.contributi);
