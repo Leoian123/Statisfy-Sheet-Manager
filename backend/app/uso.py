@@ -345,12 +345,6 @@ def nome_istanza(x: Mapping) -> str:
 MECH_PASSIVA_VUOTA = {"v": 1, "tipo": "passiva"}  # un'abilità passiva fatta solo di modificatori
 
 
-def _per_uno_status(x: Mapping) -> bool:
-    """L'istanza (una voce di `pg_abilita.di`) c'è **perché uno status addosso la concede**: vincolata a una
-    concessione la cui fonte è uno status. Ciò che dà a chi la porta lo conta lo status (D112)."""
-    return x.get("concessione_id") is not None and (x.get("concessa_da") or {}).get("fonte_tipo") == "status"
-
-
 def per_motore(db: Session, p: Portatore) -> list[dict]:
     """**Le abilità del personaggio per il motore**, nella forma che il motore riceve (engine.py, «Abilità»): solo
     quelle del catalogo che conosce (D59) e che hanno una meccanica. Di ognuna la meccanica effettiva (base più
@@ -361,16 +355,14 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
       decide con quella se la passiva vale nell'azione in corso (`engine.vale`);
     - `modificatori` (solo un'abilità passiva che ne ha): le sue righe sul **costo dell'azione** e sull'**intensità
       di uno status applicato** (D112), che si leggono solo durante un'azione. Un'abilità passiva fatta solo di
-      queste righe arriva al motore lo stesso, con una meccanica vuota. Quelle di un'abilità avuta per uno status
-      non sono qui: il motore le legge dallo stato, dal vivo, come ogni cosa che uno status dà;
+      queste righe arriva al motore lo stesso, con una meccanica vuota;
     - `comportamenti` (solo un'abilità passiva che ne ha, D112 pacchetto E): {flags, valore} = i suoi comportamenti
       (`catalogo.COMPORTAMENTI`: «Non subisce danni», «Salta il turno»…) e l'intensità con cui la fonte la concede
-      (`parametri.valore` della concessione; 0 se non la indica). Il motore li legge da qui **qualunque sia la
-      fonte** (un titolo, un talento, la classe, la razza, una specializzazione, il Master), con la condizione
-      d'uso dell'abilità. **Tranne una**: l'abilità avuta per uno status addosso non li porta, perché li porta già
-      lo status, con i suoi stack e la sua intensità (come le sue righe in `modificatori._da_abilita`): così non
-      contano due volte, e una creatura, che non ha abilità, li legge allo stesso modo. Un'abilità passiva fatta
-      solo di comportamenti arriva al motore lo stesso, con una meccanica vuota;
+      (`concessioni.intensita_di`: `parametri.valore` della concessione, oppure l'intensità dell'istanza dello
+      status che la concede; 0 se non c'è). Il motore li legge da qui **qualunque sia la fonte** (un titolo, un
+      talento, la classe, la razza, uno status, una specializzazione, il Master), con la condizione d'uso
+      dell'abilità (D113: ciò che uno status fa da sé lo porta lo status, ciò che concede è un'abilità come le
+      altre). Un'abilità passiva fatta solo di comportamenti arriva al motore lo stesso, con una meccanica vuota;
     - `usi_ricarica` {mods} e `potenza` {…, mods}: i modificatori che lo scontro non ricalcola da solo. Si leggono
       **usando quell'abilità**: una riga con una condizione d'uso c'è solo se è vera con l'abilità e le definizioni
       da cui deriva (il paradigma scelto al momento non le aggiunge: scelta 2331).
@@ -394,12 +386,12 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
         if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS) and origine.get("tipo") == "abilita" \
                 and origine.get("istanza") is not None:
             di_azione.setdefault(origine["istanza"], []).append({k: v for k, v in m.items() if k != "tace"})
-    # D112 (pacchetto E): i comportamenti delle passive, da ogni fonte che non sia uno status addosso
-    passive = [x for x in conosciute if x["tipo"] == "passiva" and not _per_uno_status(x)]
+    # D112 (pacchetto E), D113: i comportamenti delle passive, da ogni fonte
+    passive = [x for x in conosciute if x["tipo"] == "passiva"]
     flag = catalogo.flag_di(db, {x["abilita_id"] for x in passive})
     comportamenti = {x["id"]: [f for f in catalogo.COMPORTAMENTI if f in flag.get(x["abilita_id"], ())] for x in passive}
     intensita = concessioni.intensita_di(db, {(x.get("concessa_da") or {}).get("concessione_id") for x in passive
-                                              if comportamenti[x["id"]]})
+                                              if comportamenti[x["id"]]}, p)
     out: list[dict] = []
     for x in conosciute:
         r = righe[x["id"]]

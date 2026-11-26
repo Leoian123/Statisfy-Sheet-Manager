@@ -1,25 +1,23 @@
 /* Catalogo → Status (solo Master). È l'unico posto in cui uno status nasce: gli altri editor lo scelgono dall'elenco.
    Uno status può derivare da un altro: ne eredita i flag e i campi lasciati vuoti, e per il motore è anche il suo
    genitore. Genitore, «diventa», tipo di danno e i tre status di una combinazione si scelgono: sono riferimenti.
-   D112: uno status non ha modificatori né comportamenti suoi. Sullo status resta ciò che lo descrive (che cos'è,
-   quanto dura, come si accumula, quando finisce); ciò che cambia qualcosa a chi lo porta è un'abilità passiva che lo
-   status concede, finché dura. Qui si vede l'elenco «Abilità concesse» e, in sola lettura, i comportamenti e i numeri
-   che il server ricompone da quelle abilità. Due gesti rapidi, come per i titoli (D82): «aggiungi un bonus» (nasce
-   la passiva e la concessione) e «aggiungi un comportamento» (concede la passiva che porta quel comportamento). */
-import { useEffect, useState } from "react";
-import { abilitaApi, type AbilitaDef } from "../../api/abilita";
+   D113: lo status agisce in proprio. Ciò che succede da solo a chi lo porta sta sullo status: i comportamenti sono
+   caselle fra i suoi flag, i numeri sono le sue righe (ModificatoriEditor, con quelle ereditate in sola lettura).
+   Uno status può anche concedere abilità (ConcessioniEditor), con le regole di ogni concessione: ciò che concede è
+   del personaggio. */
+import { useState } from "react";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
-import { BonusEditor } from "../../components/BonusEditor";
+import { ModificatoriEditor } from "../../components/ModificatoriEditor";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { erroreBozze, righeDa, testoModificatori, type Bozza } from "../../lib/modificatori";
-import { bonusDa, bozzaConcDa, bozzaConcVuota, erroreConcessioni, oggettoDi, righeConcDa } from "../../lib/titoli";
+import { bozzaDa, erroreBozze, righeDa, testoModificatori } from "../../lib/modificatori";
+import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 import {
-  UNITA, comportamentiStatus, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, norm, numeriStatus, numero,
-  passiveConComportamento, possibiliGenitori, secondiDi, sottoStatus, type Unita,
+  UNITA, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm, numeriStatus, numero,
+  possibiliGenitori, secondiDi, sottoStatus, type Unita,
 } from "../../lib/catalogo";
 
 const TITOLO = "Status";
@@ -53,7 +51,7 @@ export function StatusCatalogo() {
                       {s.concessioni.length + s.concessioni_ereditate.length} conc.</span>
                   )}
                   {numeriStatus(s).length > 0 && (
-                    <span className="chip violet ab-chip" title={`Le abilità che concede cambiano i numeri di chi lo porta: ${testoModificatori(numeriStatus(s))}`}>
+                    <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo porta: ${testoModificatori(numeriStatus(s))}`}>
                       ±{numeriStatus(s).length}</span>
                   )}
                   <span className={`chip ab-chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.polarita === "buono" ? "positivo" : "negativo"}</span>
@@ -68,7 +66,7 @@ export function StatusCatalogo() {
             <Win title="Scheda dello status">
               <p className="small muted">Scegli uno status dall'elenco, oppure creane uno nuovo. Per una variante («Veleno forte») apri lo status di partenza e scegli «Crea un derivato».</p>
               <p className="hint">Uno status nasce solo qui: nell'editor delle meccaniche e in «Applica status» si sceglie da questo elenco.</p>
-              <p className="hint">Uno status non ha effetti suoi: ciò che cambia a chi lo porta (numeri, danni a ogni turno, comportamenti) è un'abilità passiva che lo status concede finché dura.</p>
+              <p className="hint">Uno status agisce da sé su chi lo porta (comportamenti e numeri), e può anche concedere abilità: quelle sono del personaggio, con le regole di ogni concessione.</p>
             </Win>
           )}
         <Combinazioni dati={dati} busy={busy} fai={fai} errore={scelta == null ? error : null} />
@@ -86,26 +84,16 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const durata = durataParti(status?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
   const [m, setM] = useState(() => ({
     nome: status?.nome ?? "", descrizione: status?.descrizione ?? "", polarita: (status?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
-    parent_id: status ? status.parent_id : derivaDa, categoria: status?.propri.categoria ?? "", flags: status?.flags_propri ?? [],
+    parent_id: status ? status.parent_id : derivaDa, categoria: status?.propri.categoria ?? "",
+    flags: status ? flagPropri(dati.status, status) : [],
     stack: status?.propri.stack_max == null ? "" : String(status.propri.stack_max), soglia: status?.propri.soglia == null ? "" : String(status.propri.soglia),
     diventa_id: status?.propri.diventa_id ?? null as number | null, durata: durata.valore, unita: durata.unita as Unita,
     dispellabile: status?.dispellabile ?? madre?.dispellabile ?? true,
     tipo: status?.propri.tipo_danno == null ? "" : status.propri.tipo_danno === `voce:${status.id}` ? PROPRIO : status.propri.tipo_danno,
     alias: (status?.alias ?? []).join(", "),
     conc: (status?.concessioni ?? []).map(bozzaConcDa),
-    // il gesto «aggiungi un bonus»: le righe scritte adesso, il nome della passiva che nasce, se è vincolata allo
-    // status (di norma sì: vale finché lo status è addosso)
-    mods: [] as Bozza[], bonusNome: "", bonusVinc: true,
+    mods: (status?.modificatori ?? []).map(bozzaDa),
   }));
-  /** le abilità passive del catalogo, per il gesto «aggiungi un comportamento» */
-  const [passive, setPassive] = useState<{ abilita: AbilitaDef[]; nomi: Record<string, string> } | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    abilitaApi.catalogo().then((c) => {
-      if (vivo) setPassive({ abilita: c.abilita, nomi: Object.fromEntries((c.flag ?? []).map((f) => [f.v, f.nome])) });
-    }).catch(() => undefined);  // senza, il gesto rapido non c'è: la passiva si concede dall'elenco qui sopra
-    return () => { vivo = false; };
-  }, []);
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
   const ereditati = flagEreditati(dati.status, m.parent_id);
@@ -125,13 +113,9 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const figli = status ? dati.status.filter((s) => s.parent_id === status.id).length : 0;
   const altri = dati.status.filter((s) => s.id !== status?.id && (!s.archiviata || s.id === m.diventa_id))
     .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
-  // D112: sullo status restano solo i flag che dicono quando finisce e le altre regole; i comportamenti sono delle
-  // abilità passive che concede
-  const regole = dati.flags.filter((f) => !f.modificatore).map((f) => ({ key: f.key, label: f.testo, title: f.key }));
-  const concesse = m.conc.flatMap((c) => { const o = oggettoDi(c); return o?.tipo === "abilita" ? [o.id] : []; });
-  const daConcedere = passive ? passiveConComportamento(passive.abilita, passive.nomi, concesse) : [];
-  const comportamenti = status ? comportamentiStatus(status, dati) : [];
-  const numeri = status ? numeriStatus(status) : [];
+  // D113: i comportamenti (ciò che lo status fa a chi lo porta) e le altre regole (quando finisce…) sono flag suoi
+  const gruppo = (mod: boolean) => dati.flags.filter((f) => f.modificatore === mod).map((f) => ({ key: f.key, label: f.testo, title: f.key }));
+  const ereditate = genitore ? numeriStatus(genitore) : [];
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
@@ -140,13 +124,12 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id, categoria: m.categoria || null,
       flags: m.flags.filter((f) => !ereditati.includes(f)), stack_max: stack, soglia, diventa_id: m.diventa_id, durata_suggerita_s: secondi,
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
-      // D112: nessun `modificatori`: un bonus diventa una passiva concessa (nasce con la concessione, come per un titolo)
-      bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
+      modificatori: righeDa(m.mods), concessioni: righeConcDa(m.conc),
     };
     const r = await fai(() => (status ? catalogoApi.modificaStatus(status.id, corpo) : catalogoApi.creaStatus(corpo)));
     if (!r) return;
     const salvato = r.status.find((x) => x.id === (status?.id ?? r.id));
-    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: true });
+    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: salvato.modificatori.map(bozzaDa) });
     toast("CATALOGO", [status ? `«${corpo.nome}» aggiornato: vale subito per chi lo ha addosso.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !status });
     if (!status && r.id != null) creato(r.id);
@@ -211,37 +194,22 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
         <label className="ab-check small ab-largo" title="Un effetto «dissolvi» o «purifica» può toglierlo">
           <input type="checkbox" checked={m.dispellabile} onChange={(e) => set({ dispellabile: e.target.checked })} /> si può dissolvere
         </label>
-        <Scelte legenda="Quando finisce e altre regole" opzioni={regole} scelte={m.flags} fisse={ereditati} onChange={(flags) => set({ flags })} />
-        <fieldset className="ab-largo ab-gruppo" title="Le abilità (e gli status) del catalogo che lo status dà a chi lo ha addosso: è il solo modo in cui uno status cambia qualcosa a chi lo porta. Vincolata: vale finché lo status dura, e chi ha maturato un progresso suo sull'abilità lo tiene. Non vincolata: la riceve una volta, quando lo status arriva, e resta sua">
-          <legend className="label">Abilità concesse</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="lo status" status disabled={busy} />
+        <Scelte legenda="Che cosa fa a chi lo porta" title="I comportamenti che il motore di combattimento applica a chi ha addosso lo status. «valore» è l'intensità scelta da chi applica lo status"
+                opzioni={gruppo(true)} scelte={m.flags} fisse={ereditati} onChange={(flags) => set({ flags })} />
+        <Scelte legenda="Quando finisce e altre regole" opzioni={gruppo(false)} scelte={m.flags} fisse={ereditati} onChange={(flags) => set({ flags })} />
+        <fieldset className="ab-largo ab-gruppo" title="Ciò che lo status cambia ai numeri di chi lo ha addosso: statistiche, valori derivati, massimi delle risorse, potenza dei miracoli. Vale finché lo status resta. Una riga senza valore («dalla fonte») prende l'intensità con cui lo status è applicato; una riga con il valore scritto vale per ogni stack">
+          <legend className="label">Cosa cambia ai numeri</legend>
+          <ModificatoriEditor id="ct-mod" righe={m.mods} onChange={(mods) => set({ mods })} ereditati={ereditate} disabled={busy} />
+        </fieldset>
+        <fieldset className="ab-largo ab-gruppo" title="Le abilità (e gli status) del catalogo che lo status dà a chi lo ha addosso, con le regole di ogni concessione. Vincolata: vale finché lo status dura, e chi ha maturato un progresso suo sull'abilità lo tiene. Non vincolata: la riceve quando lo status arriva, e resta sua">
+          <legend className="label">Che cosa concede</legend>
+          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="lo status" riapplicabile disabled={busy} />
           {genitore && [...genitore.concessioni_ereditate, ...genitore.concessioni].length > 0 && (
             <p className="hint" title={[...genitore.concessioni_ereditate, ...genitore.concessioni].map((c) => c.testo).join("\n")}>
               Da {genitore.nome} eredita anche: {[...genitore.concessioni_ereditate, ...genitore.concessioni].map((c) => c.oggetto).join(", ")}.
             </p>
           )}
-          <div className="row">
-            <select className="input md-quale" value="" disabled={busy || daConcedere.length === 0} aria-label="Aggiungi un comportamento"
-                    title="Concede allo status, in modo vincolato, l'abilità passiva del catalogo che porta quel comportamento: vale per chiunque lo porti, finché dura. Un comportamento che non è in elenco si crea in Mondo → Abilità: un'abilità passiva con quel comportamento"
-                    onChange={(e) => { if (e.target.value) set({ conc: [...m.conc, { ...bozzaConcVuota(), oggetto: `a:${e.target.value}`, vincolata: true }] }); }}>
-              <option value="">{daConcedere.length ? "+ Aggiungi un comportamento…" : passive ? "Nessun altro comportamento da aggiungere" : "Comportamenti: caricamento…"}</option>
-              {daConcedere.map((a) => <option key={a.id} value={a.id}>{a.comportamenti} — «{a.nome}»</option>)}
-            </select>
-          </div>
         </fieldset>
-        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi porta lo status (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e lo status la concede. Una riga «dalla fonte» prende il valore dall'intensità con cui lo status è applicato; una riga con il valore scritto vale per ogni stack">
-          <legend className="label">Aggiungi un bonus ai numeri</legend>
-          <BonusEditor id="ct-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
-                       vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={status?.concessioni ?? []}
-                       fonte="lo status" disabled={busy} />
-        </fieldset>
-        {status && (comportamenti.length > 0 || numeri.length > 0) && (
-          <div className="ab-largo stack" role="group" aria-label="Che cosa fa a chi lo porta, in sola lettura">
-            <span className="label" title="Ricomposto dalle abilità che lo status concede in modo vincolato, sue ed ereditate. Si cambia sull'abilità che lo porta (Mondo → Abilità), oppure togliendo o aggiungendo una concessione">Che cosa fa a chi lo porta (dalle abilità concesse)</span>
-            {comportamenti.length > 0 && <p className="small" title={comportamenti.join("\n")}><span className="muted">Comportamenti</span> {comportamenti.join(" · ")}</p>}
-            {numeri.length > 0 && <p className="small" title={numeri.map((x) => x.testo).join("\n")}><span className="muted">Numeri</span> {testoModificatori(numeri)}</p>}
-          </div>
-        )}
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {basi.length > 0 && (
           <p className="hint ab-largo">È lo status che il motore applica da solo per: {basi.join(", ")}. Vale il più vecchio fra quelli di base non archiviati con quel flag: archiviando questo, passa al successivo.</p>

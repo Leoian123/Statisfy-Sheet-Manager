@@ -3,10 +3,10 @@
 
 - un titolo che concede una passiva «Non subisce danni» → nessun danno in scontro; tolto il titolo, il danno torna;
 - la stessa passiva con «usando Scudo» → solo mentre chi la possiede agisce usando Scudo;
-- uno status che concede una passiva (Stordito → «Salta il turno», Marchio) agisce come prima e **non conta due
-  volte**, anche se il personaggio ha l'istanza vincolata della passiva;
-- uno status che concede una passiva con una condizione d'uso: comportamento, riga su una statistica di
-  combattimento e riga sul costo valgono solo durante quell'uso; su una creatura (che non agisce mai «usando») mai;
+- D113: uno status (Stordito, Marchio) agisce in proprio e **non conta due volte**;
+- D113: una passiva con una condizione d'uso concessa da uno status è del personaggio: comportamento, riga su una
+  statistica di combattimento e riga sul costo valgono solo durante quell'uso; su una creatura (che non ha abilità
+  del catalogo) mai;
 - un contrattacco «quando vieni colpito» concesso da un talento scatta;
 - una creatura, che non ha abilità del catalogo, con il Veleno subisce ancora il danno;
 - ciò che un comportamento consuma (scudo, salvavita) non torna a ogni lettura;
@@ -108,15 +108,15 @@ def test_the_same_passive_using_scudo_holds_only_while_using_scudo(client, maste
     pulito(s)
 
 
-# ================================================================ uno status: come prima, e una volta sola
+# ================================================================ uno status agisce in proprio (D113), una volta sola
 
-def test_a_status_granting_a_passive_still_acts_and_is_not_counted_twice(client, master):
+def test_a_status_acts_on_its_own_and_is_not_counted_twice(client, master):
+    """D113: Stordito e Marchio portano i loro comportamenti; il personaggio non riceve abilità per loro, e nulla
+    conta due volte."""
     stordito, marchio = sid("Stordito"), sid("Marchio")
     applica(client, master, 1, marchio, valore=30)
     ist = applica(client, master, 1, stordito)
-    # il personaggio ha le istanze vincolate delle passive; al motore non portano comportamenti: li porta lo status
-    passive_sue = [x for x in per_motore() if x.get("tipo_abilita") == "passiva"]
-    assert not [x for x in passive_sue if x.get("comportamenti")]
+    assert not [x for x in per_motore() if x.get("comportamenti")]               # nessuna passiva: agisce lo status
     s = con_status()
     io = c(s)
     assert len(E.statuses(io, "salta_turno")) == 1 and len(E.statuses(io, "marchio")) == 1
@@ -132,46 +132,41 @@ def test_a_status_granting_a_passive_still_acts_and_is_not_counted_twice(client,
     pulito(s)
 
 
-def test_a_status_granting_a_passive_with_a_usage_condition_holds_only_during_that_use(client, master):
+def test_a_passive_granted_by_a_status_is_the_characters_and_keeps_its_usage_condition(client, master):
+    """D113 §4.4: uno status può concedere un'abilità passiva; è del personaggio, come da ogni altra fonte, e agisce
+    con la sua condizione d'uso. Lo status non la porta: la sua definizione non ha né il comportamento né la
+    condizione."""
     scudo, sc = skill(client, master, "Scudo", SU_DI_SE)
     _, altra = skill(client, master, "Autolesione", SU_DI_SE)
     pietra = nuova(client, master, "passiva", "Pelle di pietra", flags=["invulnerabile"], vale_usando_id=scudo)
     guardia = nuovo_status(client, master, "Guardia alta", vincolata(pietra))
     with SessionLocal() as db:
         d = ST.definizione(ST.per_scontro(db), guardia)
-    assert d["flags"] == ["invulnerabile"] and d["condizioni"] == {"invulnerabile": [scudo]}
-    assert ST.mod_di(d) == {"invulnerabile": [scudo]}
+    assert d["flags"] == [] and d["modificatori"] == [] and "condizioni" not in d and ST.mod_di(d) == {}
     applica(client, master, 1, guardia)
-    assert not [x for x in per_motore() if x.get("comportamenti")]               # la passiva è avuta per lo status
+    [p] = [x for x in per_motore() if x.get("comportamenti")]                   # la passiva concessa dallo status
+    assert p["comportamenti"]["flags"] == ["invulnerabile"] and p["vale_usando"]["abilita_id"] == scudo
     s = con_status()
     [st] = c(s)["status"]
-    assert st["mod"] == {"invulnerabile": [scudo]} and not E.has(c(s), "invulnerabile")
+    assert st["mod"] == {} and not E.has(c(s), "invulnerabile")
     morde(s)
     assert c(s)["hp"] == 1900
     lancia(s, altra, ["p1"])
     assert c(s)["hp"] == 1850
     lancia(s, sc, ["p1"])
     assert c(s)["hp"] == 1850                                                    # solo usando Scudo
-    # una creatura con lo stesso status non agisce mai «usando Scudo»: il comportamento per lei non c'è
+    # una creatura non ha abilità del catalogo (scelta 1319): ciò che lo status concede non agisce su di lei
     lupo = c(s, "n1")
-    assert E.add_status(ctx(s), c(s), lupo, guardia, turni=3)["mod"] == {"invulnerabile": [scudo]}
-    lancia(s, sc, ["p1"])
+    assert E.add_status(ctx(s), c(s), lupo, guardia, turni=3)["mod"] == {}
     c(s)["hp"] = 2000
     E.deal(ctx(s), c(s), lupo, 40, "puro", key="x", label="x", can_crit=False)
     assert lupo["hp"] == 960
-    # basta una passiva concessa che lo porta senza condizione, e lo status lo dà sempre
-    sempre = nuova(client, master, "passiva", "Pelle di ferro", flags=["invulnerabile"])
-    r = client.patch(f"{S}/{guardia}", json={"concessioni": [vincolata(pietra), vincolata(sempre)]}, headers=master)
-    assert r.status_code == 200, r.text
-    with SessionLocal() as db:
-        d = ST.definizione(ST.per_scontro(db), guardia)
-    assert d["condizioni"] == {} and ST.mod_di(d) == {"invulnerabile": True}
     pulito(s)
 
 
-def test_a_status_row_with_a_usage_condition_reaches_the_engine_and_is_gated(client, master):
-    """Le righe di una passiva con una condizione d'uso concessa da uno status: prima non arrivavano al motore
-    (le avrebbe applicate sempre). Ora arrivano con la condizione: il critico usando Scherma, il costo usando Dardo."""
+def test_the_rows_of_a_passive_granted_by_a_status_reach_the_engine_with_their_condition(client, master):
+    """Le righe di una passiva con una condizione d'uso, concessa da uno status: sono della passiva del personaggio,
+    e valgono solo durante quell'uso (il critico usando Scherma, il costo usando Dardo Arcano)."""
     mp = ris_id(client, master, "MP")
     scherma, sp = skill(client, master, "Scherma", SCHERMA)
     _, ascia = skill(client, master, "Ascia", SCHERMA)
@@ -183,10 +178,10 @@ def test_a_status_row_with_a_usage_condition_reaches_the_engine_and_is_gated(cli
         {"bersaglio_tipo": "costo", "risorsa_id": mp, "tipo": "somma", "valore": -10}])
     stato = nuovo_status(client, master, "Concentrazione", vincolata(occhio), vincolata(sconto))
     with SessionLocal() as db:
-        righe = ST.definizione(ST.per_scontro(db), stato)["modificatori"]
-    assert [(m["bersaglio_tipo"], m["valore"], m["condizione"]["abilita_id"]) for m in righe] == [
-        ("derivata", 100.0, scherma), ("costo", -10.0, dardo)]
+        assert ST.definizione(ST.per_scontro(db), stato)["modificatori"] == []  # lo status non porta righe sue
     applica(client, master, 1, stato)
+    [leggero] = [x for x in per_motore() if x.get("abilita_id") == sconto]
+    assert [(m["bersaglio_tipo"], m["valore"]) for m in leggero["modificatori"]] == [("costo", -10.0)]
     s = con_status()
     assert E.stat(c(s), "critico", s) == 0                                       # fuori da un'azione la riga tace
     lancia(s, ascia, ["n1"])
@@ -197,7 +192,7 @@ def test_a_status_row_with_a_usage_condition_reaches_the_engine_and_is_gated(cli
     assert c(s)["mp"] == 1000 - 5                                                # Scintilla costa il suo
     lancia(s, d)
     assert c(s)["mp"] == 1000 - 5 - 20                                           # Dardo Arcano: 30 − 10
-    # sulla creatura, che non agisce usando Scherma, la riga non vale mai
+    # sulla creatura, che non ha abilità del catalogo, ciò che lo status concede non vale
     lupo = c(s, "n1")
     E.add_status(ctx(s), c(s), lupo, stato, turni=3)
     assert E.stat(lupo, "critico", s) == lupo["stat"]["critico"]

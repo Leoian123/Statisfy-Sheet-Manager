@@ -742,9 +742,9 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                                      for part, n, c in sue if part.tipo == "specializzazione"]})
             scendi(r.id, profondita + 1)
     scendi(None, 0)
-    # D53, D112: un'abilità passiva avuta per uno status nascosto è il modo in cui quello status agisce. Chi non è il
-    # Master non la riceve: il suo nome direbbe che cosa ha addosso (`fonti` segna `nascosta` solo senza `nascosti`)
-    return [a for a in out if not (a["tipo"] == "passiva" and (a["concessa_da"] or {}).get("nascosta"))]
+    # D53, D113 (scelta 2380 corretta): un'abilità avuta per uno status nascosto si vede, passiva o attiva, senza il
+    # nome dello status (`fonti` lo sostituisce con FONTE_NASCOSTA): una regola per ogni tipo di abilità
+    return out
 
 
 def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:

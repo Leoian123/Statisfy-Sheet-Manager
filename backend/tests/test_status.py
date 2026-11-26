@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from app import catalogo, config, decisioni, engine as E, mech as MECH, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Concessione, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
+from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
 from conftest import STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, start
@@ -142,7 +142,7 @@ def controlla_catalogo(db):
     r11 = revisione("0011")  # passo 6c-2: tre status in più, durate suggerite, quattro flag
     assert [s.voce.nome for s in tutti] == list(rev.STATUS) + list(r11.NUOVI) and len(tutti) == 38
     assert all(s.voce.tipo == "status" and s.voce.stato == "definita" and s.parent_id is None for s in tutti)
-    assert not hasattr(Status, "mech")  # D112 (revisione 0033): uno status non ha effetti propri
+    assert not hasattr(Status, "mech")  # revisione 0033: la colonna `status.mech` non c'è più
     assert [s.voce.nome for s in tutti if not s.dispellabile] == ["Debolezza post-mortem", "Slancio di rinascita"]
     assert {s.voce.nome: s.durata_suggerita_s for s in tutti if s.durata_suggerita_s is not None} == r11.DURATE
     assert [s.voce.nome for s in tutti if s.durata_suggerita_s is None] == ["Neutrale", "Salvavita", "Forma"]
@@ -157,12 +157,7 @@ def controlla_catalogo(db):
     assert (per["Gelo"].soglia, per["Gelo"].diventa_id) == (3, per["Congelato"].voce_id)
     assert [s.voce.nome for s in tutti if s.soglia is not None] == ["Gelo"]
     assert [s.voce.nome for s in tutti if s.categoria] == ["Forma"] and per["Forma"].categoria == "forma"
-    # D112: ciò che il motore legge per ogni status è ricomposto (i flag dello status più i comportamenti delle
-    # passive che concede); sulla voce dello status restano solo i flag che lo descrivono (tests/test_d112_c.py)
-    flags = {d["id"]: d["flags"] for d in status.definizioni(db) if d["flags"]}
-    scritti = catalogo.flag_di(db, [s.voce_id for s in tutti])
-    assert not {f for ff in scritti.values() for f in ff} & set(catalogo.COMPORTAMENTI)
-    assert scritti[per["Invisibile"].voce_id] == ["invisibilita", "si_rompe_agisce"]
+    flags = catalogo.flag_di(db, [s.voce_id for s in tutti])
     assert flags[per["Invisibile"].voce_id] == ["invisibilita", "non_bersagliabile", "si_rompe_agisce"]
     assert flags[per["Indebolito"].voce_id] == ["danno_bonus", "valore_negativo"]
     assert flags[per["Sonno"].voce_id] == ["salta_turno", "si_rompe_colpito"]
@@ -210,8 +205,7 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
     with SessionLocal() as db:
         veleno = db.get(Status, status.id_di(db, "Veleno"))
         veleno.stack_max = 7
-        # D112: il danno a ogni turno è un'abilità passiva che Veleno concede; il Master toglie la concessione
-        status.imposta_concessioni(db, veleno.voce_id, [])
+        catalogo.togli_flag(db, veleno.voce, "tick_danno")
         db.commit()
     with engine.begin() as c:
         conti = conta(c)
@@ -255,9 +249,7 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
         assert senza_passo9_status(senza_id(dalla_revisione)) == senza_id(status_seed())  # ciò che i test del motore usano senza database
         # svuotato il catalogo, il seed dell'app ricrea le stesse definizioni
         ids = list(db.scalars(select(Status.voce_id)))
-        # D112: ciò che gli status concedono (le passive dei comportamenti e dei modificatori). Le passive restano
-        # nel catalogo: il seed ritrova quella di ogni comportamento dal flag che porta
-        db.execute(delete(Concessione).where(Concessione.fonte_id.in_(ids)))
+        db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(ids)))  # passo 8: le righe dei due status della morte
         db.execute(update(Status).values(diventa_id=None))
         db.execute(delete(Status))
         db.execute(delete(VoceFlag).where(VoceFlag.voce_id.in_(ids)))
@@ -287,20 +279,13 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
 def test_derived_status_inherits_through_the_whole_chain(client):
     with SessionLocal() as db:
         veleno = status.id_di(db, "Veleno")
-        # D112: un comportamento è un'abilità passiva concessa; in `flags` è rifiutato, con la spiegazione
-        with pytest.raises(status.StatusNonValido, match="è un comportamento"):
-            status.crea(db, "Veleno forte", parent_id=veleno, flags=["anti_cura"])
-        forte = status.crea(db, "Veleno forte", parent_id=veleno, comportamenti=["anti_cura"], descrizione="Più tenace.")
-        letale = status.crea(db, "Veleno letale", parent_id=forte.voce_id, stack_max=20, comportamenti=["marchio"],
-                             flags=["rimosso_dal_riposo"])
+        forte = status.crea(db, "Veleno forte", parent_id=veleno, flags=["anti_cura"], descrizione="Più tenace.")
+        letale = status.crea(db, "Veleno letale", parent_id=forte.voce_id, stack_max=20, flags=["marchio"])
         db.commit()
         defs = {d["nome"]: d for d in status.definizioni(db)}
         f, l = defs["Veleno forte"], defs["Veleno letale"]
-        assert f["flags"] == ["anti_cura", "tick_danno"] and f["flags_propri"] == []
-        assert [(c["flag"], c["da_id"]) for c in f["comportamenti"]] == [("tick_danno", veleno), ("anti_cura", forte.voce_id)]
-        assert l["flags"] == ["anti_cura", "marchio", "rimosso_dal_riposo", "tick_danno"]
-        assert l["flags_propri"] == ["rimosso_dal_riposo"]
-        assert [c["flag"] for c in l["comportamenti"]] == ["tick_danno", "anti_cura", "marchio"]
+        assert f["flags"] == ["anti_cura", "tick_danno"] and f["flags_propri"] == ["anti_cura"]
+        assert l["flags"] == ["anti_cura", "marchio", "tick_danno"] and l["flags_propri"] == ["marchio"]
         assert l["catena"] == [letale.voce_id, forte.voce_id, veleno]
         # i campi lasciati vuoti sono quelli del genitore; polarità e «dissolvibile» nascono uguali
         assert (f["stack_max"], f["tipo_danno"], f["polarita"], f["dispellabile"]) == (10, TD.rif_voce(veleno), "cattivo", True)

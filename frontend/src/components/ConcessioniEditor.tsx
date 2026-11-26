@@ -2,17 +2,20 @@
    id. Ogni concessione è **vincolata** (vale solo finché il personaggio ha la fonte) oppure no (gli viene consegnata
    una volta, e resta sua): un solo campo, predefinito «non vincolata» (D80). Le righe sono bozze di testo
    (lib/titoli.ts); che cosa una concessione fa lo decide solo il server.
-   D112: per uno status questo elenco è tutto ciò che lo status fa a chi lo porta. Un'abilità passiva concessa da una
-   fonte che non è uno status prende l'intensità dalla concessione (`valore`): uno status la dà con la sua istanza. */
+   D113: le stesse regole per ogni fonte. Un'abilità passiva concessa ha il campo «intensità» chiunque la conceda. */
 import type { Concedibili } from "../api/titoli";
 import { norm } from "../lib/catalogo";
 import { avvisoSenzaLimite, bozzaConcVuota, oggettoDi, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
 
-/** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». `status` = chi concede è uno
- *  status: una consegna senza limite viene segnalata (D90: ogni riapplicazione consegna di nuovo). */
-export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, status }: {
-  righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean; status?: boolean;
+/** Che cosa dice il campo «intensità» di una passiva concessa, uguale per ogni fonte (D113). */
+const AIUTO_INTENSITA = "L'intensità con cui la fonte concede l'abilità: è il valore delle sue righe di modificatore scritte «dalla fonte» e dei suoi comportamenti con un numero. Vuota: una riga senza valore prende l'intensità della fonte, se ne ha una (l'istanza di uno status), altrimenti non dà nulla";
+
+/** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». `riapplicabile` = la fonte può
+ *  arrivare di nuovo sullo stesso personaggio (uno status riapplicato): una consegna senza limite viene segnalata
+ *  (D90: ogni nuovo arrivo consegna di nuovo). */
+export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile }: {
+  righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean; riapplicabile?: boolean;
 }) {
   const LIMITE = `Quante volte al massimo uno stesso personaggio la riceve da ${fonte}. Vuoto = senza limite. Raggiunto il limite non riceve più nulla, nemmeno un insight`;
   const aiuto = `Vincolata: vale solo finché il personaggio ha ${fonte}, e segue ciò che scrivi qui. Non vincolata: la riceve una volta, quando riceve ${fonte}, e resta sua anche se lo perde`;
@@ -26,8 +29,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, statu
             const o = oggettoDi(b);
             const scelta = o?.tipo === "abilita" ? cat.abilita.find((a) => a.id === o.id) : undefined;
             const x = scelta?.x ?? 10;
-            // D112: un'abilità passiva concessa da una fonte che non è uno status prende l'intensità dalla concessione
-            // (uno status la dà con la sua istanza: intensità e stack)
+            // D112, D113: un'abilità passiva concessa prende l'intensità dalla concessione, da qualunque fonte
             const passiva = scelta?.tipo === "passiva";
             return (
               <li key={b.id ?? `n${i}`} className="md-riga">
@@ -54,10 +56,9 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, statu
                          aria-label={`Concessione ${i + 1}: grado di partenza`} title={`Grado di partenza, da 1 a ${x}. Vuoto = I`}
                          onChange={(e) => cambia(i, { grado: e.target.value })} />
                 )}
-                {o?.tipo === "abilita" && !status && passiva && (
+                {o?.tipo === "abilita" && passiva && (
                   <input className="input num md-val" inputMode="decimal" value={b.valore} disabled={disabled} placeholder="intensità"
-                         aria-label={`Concessione ${i + 1}: intensità`}
-                         title={`L'intensità con cui ${fonte} concede l'abilità: è il valore delle sue righe di modificatore scritte «dalla fonte», e dei suoi comportamenti con un numero. Vuota = quelle righe non danno nulla`}
+                         aria-label={`Concessione ${i + 1}: intensità`} title={AIUTO_INTENSITA}
                          onChange={(e) => cambia(i, { valore: e.target.value })} />
                 )}
                 {o?.tipo === "status" && <>
@@ -75,7 +76,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, statu
                 <input className="input num md-val" inputMode="numeric" value={b.limite ?? ""} disabled={disabled} placeholder="max volte"
                        aria-label={`Concessione ${i + 1}: limite di consegne`} title={LIMITE}
                        onChange={(e) => cambia(i, { limite: e.target.value })} />
-                {avvisoSenzaLimite(b, !!status) && <span className="chip warn" title={avvisoSenzaLimite(b, !!status)}>senza limite</span>}
+                {avvisoSenzaLimite(b, !!riapplicabile) && <span className="chip warn" title={avvisoSenzaLimite(b, !!riapplicabile)}>senza limite</span>}
                 <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli la concessione ${i + 1}`}
                         onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>
               </li>

@@ -72,7 +72,8 @@ def test_d69_crit_90_is_cut_to_75_and_a_talent_lifts_the_cap(client, master):
     assert d["tetto"] == {"predefinito": 75, "valore": 75, "tagliato": True, "prima": 90, "cambiato_da": []}
     assert "modificatori" not in d  # nessun modificatore: lo dice il tetto
     # uno status che prova a cambiare il tetto è rifiutato, e così un titolo, una classe, una razza, una specializzazione
-    r = client.post("/api/status", json={"nome": "Occhio lungo", "polarita": "buono", "bonus": [{"modificatori": [tetto(100)]}]}, headers=master)
+    # (D113: le righe sono dello status; il pacchetto B toglie questo rifiuto, D116)
+    r = client.post("/api/status", json={"nome": "Occhio lungo", "polarita": "buono", "modificatori": [tetto(100)]}, headers=master)
     assert r.status_code == 422 and "solo un talento" in r.json()["detail"]
     for rotta in (TIT, "/api/classi", "/api/razze"):
         r = client.post(rotta, json={"nome": "Sfonda tetti", "bonus": [{"modificatori": [tetto(100)]}]}, headers=master)
@@ -309,7 +310,8 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
         # i modificatori non tornano sulle fonti: restano sulle passive nate, che restano nel catalogo
         fonti = select(v.c.id).where(v.c.tipo.in_(("titolo", "talento", "classe", "razza")))
         assert conn.scalar(select(func.count()).select_from(mo).where(mo.c.voce_id.in_(fonti))) == 0
-        assert conn.scalar(select(func.count()).select_from(v)) == n_voci
+        # D113: scendendo, la 0036 rifà le 30 passive della 0033 (che la 0033 non cancella); risalendo la 0036 le toglie
+        assert conn.scalar(select(func.count()).select_from(v)) == n_voci + 30
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == ("0020", ultima_revisione()) and verifica(engine) == []

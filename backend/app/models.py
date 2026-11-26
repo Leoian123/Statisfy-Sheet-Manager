@@ -397,6 +397,8 @@ class Voce(Base):
         UniqueConstraint("id", "sottotipo"),
         CheckConstraint(_in("tipo", _TIPI_VOCE), name="tipo"),
         CheckConstraint(_in("stato", _STATI_VOCE), name="stato"),
+        # D113 (revisione 0036): l'id di una voce cancellata non si dà mai a un'altra (regola 2316)
+        {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tipo: Mapped[str] = mapped_column(String(20))

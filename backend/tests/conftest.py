@@ -220,16 +220,9 @@ MIRACOLI_SEED = ("Cura",)
 PASSIVE_D83 = ("Incantatore",)
 
 
-def _passive_d112() -> tuple[str, ...]:
-    from app import modificatori, status, titoli
-    comportamenti = {**status.SEED_PASSIVE, "furto_vita": "Furto di vita (passiva)"}  # il nome era già di uno status
-    return (*comportamenti.values(), *(s["nome"] for s in modificatori.SEED_PASSIVE_MORTE.values()),
-            *(b["nome"] for b in titoli.SEED["status"]["bonus"]))
-
-
-# D112: le abilità passive che gli status di partenza concedono (tests/test_d112_c.py): una per comportamento, più le
-# tre che portano i modificatori dei due status della morte e di «All In». Le scrivono la revisione 0033 e il seed
-PASSIVE_D112 = _passive_d112()
+# D112 → D113: le abilità passive che la revisione 0033 aveva fatto concedere agli status di partenza. Dalla 0036 lo
+# status agisce in proprio e quelle passive non ci sono più (tests/test_d113_a.py): l'elenco è vuoto
+PASSIVE_D112: tuple[str, ...] = ()
 
 
 def senza_passo9_status(tab: dict) -> dict:

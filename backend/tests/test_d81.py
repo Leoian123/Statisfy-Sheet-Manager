@@ -339,11 +339,11 @@ def test_status_grants_follow_the_definition_the_parent_and_the_chain(client, ma
     assert ha(passo) and di(client, master, passo, did)["concessa"]["concessa_da"]["fonte"] == "Aura"
     togli_titolo(client, master, did, tid)
     assert not ha(passo)
-    # D112: uno status non porta modificatori suoi: il «bonus» vale anche per lui, e nasce vincolato
-    # (tests/test_d112_c.py). Non concede se stesso
+    # D113: il servizio del «bonus» vale per ogni fonte e la concessione nasce non vincolata, anche da uno status
+    # (D82; l'API degli status non lo espone). Non concede se stesso
     with SessionLocal() as db:
         concessioni.aggiungi_bonus(db, aura, [{"modificatori": [somma_stat(stat_id(client, master, "STR"), 1)]}])
-        assert [(c["oggetto"], c["vincolata"]) for c in concessioni.di_fonti(db, [aura])[aura]][-1] == ("Aura", True)
+        assert [(c["oggetto"], c["vincolata"]) for c in concessioni.di_fonti(db, [aura])[aura]][-1] == ("Aura", False)
         db.rollback()
     assert client.patch(f"{S}/{aura}", json={"concessioni": [{"oggetto_id": aura}]}, headers=master).status_code == 422
     assert client.patch(f"{S}/{aura}", json={"concessioni": [{"oggetto_id": 999999}]}, headers=master).status_code == 422

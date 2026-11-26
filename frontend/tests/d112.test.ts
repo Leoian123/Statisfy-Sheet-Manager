@@ -8,14 +8,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AbilitaDef } from "../src/api/abilita.ts";
-import type { SezStatus, StatusCat } from "../src/api/catalogo.ts";
 import type { Spiegazione, VocabolarioMod } from "../src/api/modificatori.ts";
 import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
 import type { Concedibili } from "../src/api/titoli.ts";
 import {
   avvisoColpito, corpo, corpoNuova, dettaglio, moduloDaChiusura, moduloDi, moduloVuoto, possibiliCondizioni, sotto, testoAbilita, testoCondizione,
 } from "../src/lib/abilita.ts";
-import { comportamentiStatus, dettaglioStatus, numeriStatus, passiveConComportamento } from "../src/lib/catalogo.ts";
 import {
   avvisiCondizione, bozzaDa, bozzaVuota, conBersaglio, erroreBozze, lettoInAzione, righeDa, righeSpiegazione, testoBozza, type Bozza,
 } from "../src/lib/modificatori.ts";
@@ -256,46 +254,9 @@ test("chiudendo un ciclo si sceglie fra le abilità passive e attive del catalog
 
 // ---------------------------------------------------------------- lo status concede abilità
 
-test("status: comportamenti e numeri si leggono, ricomposti dalle abilità concesse; i gesti rapidi", () => {
-  const flags = [{ key: "salta_turno", testo: "Salta il turno", modificatore: true }, { key: "tick_danno", testo: "Subisce danni a inizio turno", modificatore: true },
-                 { key: "rimosso_dal_riposo", testo: "Il riposo lo toglie", modificatore: false }];
-  const stordito = { comportamenti: ["salta_turno"], flags: ["rimosso_dal_riposo"] } as Pick<StatusCat, "comportamenti" | "flags">;
-  assert.deepEqual(comportamentiStatus(stordito, { flags }), ["Salta il turno"]);
-  // il server può dire anche quale abilità porta il comportamento
-  assert.deepEqual(comportamentiStatus({ comportamenti: [{ v: "salta_turno", nome: "Salta il turno", abilita: "Turno saltato" }], flags: [] }, { flags }),
-                   ["Salta il turno («Turno saltato»)"]);
-  // un server che non li ricompone ancora: si leggono dai flag di comportamento dello status
-  assert.deepEqual(comportamentiStatus({ flags: ["tick_danno", "rimosso_dal_riposo"] }, { flags }), ["Subisce danni a inizio turno"]);
-  const riga = { id: 1, bersaglio_tipo: "statistica" as const, statistica_id: 1, statistica: "STR", risorsa_id: null, risorsa: null, derivata: null,
-                 parametro: null, abilita_id: null, abilita: null, tipo: "aumenta" as const, fonte: "attiva" as const, valore: -10, testo: "STR −10%" };
-  assert.deepEqual(numeriStatus({ modificatori: [riga], modificatori_ereditati: [{ ...riga, id: 2, testo: "VIT −10%" }] }).map((m) => m.testo), ["VIT −10%", "STR −10%"]);
-  assert.deepEqual(numeriStatus({}), []);
-  // «aggiungi un comportamento»: le abilità passive che portano un comportamento, tranne quelle già concesse
-  const turno = ab({ id: 81, nome: "Turno saltato", tipo: "passiva", flags: ["salta_turno"] });
-  const veleno = ab({ id: 82, nome: "Danno a ogni turno", tipo: "passiva", flags: ["tick_danno"] });
-  const nomi = { salta_turno: "Salta il turno", tick_danno: "Subisce danni a inizio turno" };
-  assert.deepEqual(passiveConComportamento([...CATALOGO, turno, veleno], nomi), [
-    { id: 81, nome: "Turno saltato", comportamenti: "Salta il turno" }, { id: 82, nome: "Danno a ogni turno", comportamenti: "Subisce danni a inizio turno" }]);
-  assert.deepEqual(passiveConComportamento([turno, veleno], nomi, [81]).map((a) => a.id), [82]);
-  // il gesto aggiunge una concessione vincolata di quell'abilità: è una riga come le altre
-  assert.deepEqual(righeConcDa([{ ...bozzaConcVuota(), oggetto: "a:81", vincolata: true }]), [{ oggetto_id: 81, vincolata: true, parametri: null }]);
-  // il dettaglio dello status dice che cosa concede e che cosa ne viene
-  const cat = { status: [], combinazioni: [], turno_secondi: 6, flags, categorie: [], tipi_danno: [], basi: {}, forma: null,
-                concedibili: { abilita: [], status: [] } } as SezStatus;
-  const s = { id: 3, nome: "Stordito", alias: [], archiviata: false, descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true,
-              categoria: null, durata_suggerita_s: 6, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, flags: ["rimosso_dal_riposo"],
-              flags_propri: ["rimosso_dal_riposo"], propri: {}, comportamenti: ["salta_turno"], modificatori: [riga], modificatori_ereditati: [],
-              concessioni: [{ id: 1, fonte_id: 3, oggetto_id: 81, oggetto: "Turno saltato", oggetto_tipo: "abilita", oggetto_sottotipo: "passiva",
-                              archiviato: false, vincolata: true, parametri: null, modificatori: [], testo: "Turno saltato (vincolata)" }],
-              concessioni_ereditate: [] } as unknown as StatusCat;
-  const d = dettaglioStatus(s, cat);
-  assert.match(d, /^Concede: Turno saltato$/m);
-  assert.match(d, /^• Salta il turno$/m);
-  assert.match(d, /^Ai numeri: STR −10%$/m);
-  assert.match(d, /^• Il riposo lo toglie$/m);
-});
+// D113: lo status agisce in proprio. Comportamenti e numeri dello status: tests/d113_a.test.ts
 
-test("una passiva concessa da una fonte che non è uno status prende l'intensità dalla concessione", () => {
+test("una passiva concessa prende l'intensità dalla concessione, da qualunque fonte (D113)", () => {
   const cat: Concedibili = { abilita: [{ id: 71, nome: "Tempra", tipo: "passiva", x: 10, archiviata: false }], status: [] };
   const b = { ...bozzaConcVuota(), oggetto: "a:71", vincolata: true, valore: "20" };
   assert.equal(erroreConcessioni([b], cat), "");

@@ -73,8 +73,7 @@ def somma_stat(sid, valore) -> dict:
 
 
 def nuovo_status(client, h, nome, mods) -> int:
-    """D112: uno status non porta modificatori: con «bonus» nasce la passiva che li porta, concessa vincolata."""
-    r = client.post(S, json={"nome": nome, "polarita": "buono", **({"bonus": [{"modificatori": mods}]} if mods else {})}, headers=h)
+    r = client.post(S, json={"nome": nome, "polarita": "buono", "modificatori": mods}, headers=h)
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -403,8 +402,7 @@ def test_d17_numbers_through_the_real_title(client, master):
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
     assert (scartata["nome"], scartata["fonte"], scartata["valore"]) == ("Re dei Giochi", "passiva", 50)
-    # D112: ciò che «All In» fa al divisore è l'abilità passiva «Tutto sul piatto», che lo status concede
-    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: Tutto sul piatto"
+    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: All In"
     # «All In» finisce → 30
     togli(client, master, ist)
     assert bf()["value"] == 30
@@ -502,8 +500,7 @@ def test_revision_constants_equal_the_app_seed():
     st = rev.SEED_STATUS
     assert {k: st[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "flags", "descrizione")} == \
         {k: s["status"][k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "flags", "descrizione")}
-    [bonus] = s["status"]["bonus"]  # D112: le righe sono della passiva «Tutto sul piatto», che lo status concede
-    assert bonus["vincolata"] and bonus["modificatori"] == [{"bersaglio_tipo": "derivata", "derivata": rev.DERIVATA, "parametro": rev.PARAMETRO,
+    assert s["status"]["modificatori"] == [{"bersaglio_tipo": "derivata", "derivata": rev.DERIVATA, "parametro": rev.PARAMETRO,
                                             "tipo": "imposta", "valore": st["divisore"]}]
     assert s["passiva"]["modificatori"][0]["valore"] == rev.SEED_PASSIVA["divisore"]
     assert (rev.SEED_PASSIVA["nome"], rev.SEED_PASSIVA["descrizione"]) == (s["passiva"]["nome"], s["passiva"]["descrizione"])
