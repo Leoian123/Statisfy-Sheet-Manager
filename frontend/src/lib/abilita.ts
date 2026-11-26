@@ -1,8 +1,9 @@
 // Catalogo delle abilità: funzioni pure dell'editor del Master (filtro, testi delle righe, modulo ↔ richiesta).
 // Nessuna regola di gioco qui: ciò che è valido lo decide il server.
-import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, Catalogo, TipoAbilita } from "../api/abilita.ts";
+import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, Catalogo, Dati, EccezioneRiga, TipoAbilita } from "../api/abilita.ts";
 import type { Mech, MechEffect } from "../api/mech.ts";
 import type { RigaMod } from "../api/modificatori.ts";
+import { datiDi } from "./datiComportamento.ts";
 
 export const TIPO_BREVE: Record<TipoAbilita, string> = {
   incantesimo: "Incantesimo", miracolo: "Miracolo", skill: "Skill", passiva: "Passiva", attiva: "Attiva",
@@ -112,12 +113,15 @@ export interface Modulo {
   categoria_id: number | null; x_ciclo: string; alias: string; livello_lancio: string; efficacia: string;
   /** D112, solo una passiva: «Vale usando», l'abilità della condizione d'uso per id; vuoto = sempre */
   vale_usando_id: number | null;
+  /** D121, solo una passiva: il dato dei comportamenti che lo chiedono. D120, D122: effetti aggiunti ed eccezioni. */
+  dati: Dati; aggiunte: AggiuntaRiga[]; eccezioni: EccezioneRiga[];
 }
 
 /** Il modulo di un'abilità nuova. Da Mondo → Abilità «Vale usando» parte vuoto. */
 export function moduloVuoto(tipo: TipoAbilita = "skill"): Modulo {
   return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", potenza_c: "", sfere: [], sfera_id: null,
-           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "", vale_usando_id: null };
+           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "", vale_usando_id: null,
+           dati: {}, aggiunte: [], eccezioni: [] };
 }
 
 /** D112: il modulo dell'abilità che si crea chiudendo un ciclo, per concederla con la specializzazione. Nasce passiva
@@ -172,7 +176,8 @@ export function moduloDi(a: AbilitaDef): Modulo {
   return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech_nomi, dio_id: a.dio_id,
            potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), potenza_c: testo(a.potenza_c), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
            deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
-           livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia), vale_usando_id: a.vale_usando_id ?? null };
+           livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia), vale_usando_id: a.vale_usando_id ?? null,
+           dati: a.dati ?? {}, aggiunte: a.aggiunte ?? [], eccezioni: a.eccezioni ?? [] };
 }
 
 /** Numero digitato («0,1»); null se vuoto, NaN se non è un numero. */
@@ -215,9 +220,16 @@ export function corpo(m: Modulo): AbilitaCorpo {
   return c;
 }
 
+/** Ciò che solo una passiva porta, oltre a righe e flag: il dato dei comportamenti scelti (D121), gli effetti aggiunti
+ *  (D120) e le eccezioni (D122) sugli status che applica chi la possiede. */
+export function corpoPassiva(m: Modulo, flags: string[]): Pick<AbilitaCorpo, "dati" | "aggiunte" | "eccezioni"> {
+  return { dati: datiDi(flags, m.dati ?? {}), aggiunte: m.aggiunte ?? [], eccezioni: m.eccezioni ?? [] };
+}
+
 /** Il corpo di un'abilità da creare: quello di `POST /abilita`. Solo una passiva porta righe di modificatore e flag. */
 export function corpoNuova(m: Modulo, modificatori: RigaMod[] = [], flags: string[] = []): AbilitaNuova {
-  return { ...corpo(m), ...(m.tipo === "passiva" ? { modificatori, flags } : {}), tipo: m.tipo, nome: m.nome.trim() };
+  return { ...corpo(m), ...(m.tipo === "passiva" ? { modificatori, flags, ...corpoPassiva(m, flags) } : {}),
+           tipo: m.tipo, nome: m.nome.trim() };
 }
 
 /** Le skill da cui `a` può derivare: tutte le skill non archiviate tranne lei e i suoi rami (niente giri). */

@@ -321,7 +321,7 @@ def test_rest_lets_statuses_run_and_removes_only_the_flagged_ones(client, master
     with SessionLocal() as db:
         # nessuno status di partenza è «tolto dal riposo»: il flag c'è, lo usa chi crea lo status
         assert [d["nome"] for d in status.definizioni(db) if "rimosso_dal_riposo" in d["flags"]] == []
-        f = status.crea(db, "Fatica", polarita="cattivo", flags=["rimosso_dal_riposo"])
+        f = status.crea(db, "Fatica", polarita="cattivo", flags=["rimosso_dal_riposo"], unibile=True)  # D122: convivono
         status.crea(db, "Sfinimento", polarita="cattivo", parent_id=f.voce_id)  # il flag si eredita per derivazione
         db.commit()
         assert status.ha_flag(db, status.id_di(db, "Sfinimento"), "rimosso_dal_riposo")
@@ -467,7 +467,7 @@ def test_revision_on_a_0011_db_and_back(client, master, p1):
     muori(client, master, 2)
     muori(client, master, 2)                           # il malus due volte su Eric
     with SessionLocal() as db:
-        f = status.crea(db, "Fatica", polarita="cattivo", flags=["rimosso_dal_riposo"])
+        f = status.crea(db, "Fatica", polarita="cattivo", flags=["rimosso_dal_riposo"], unibile=True)  # D122: convivono
         db.commit()
         fatica = f.voce_id
         ultimo = SI.applica(db, db.get(Character, 3), sid("Veleno"))  # un id usato e poi cancellato non si riusa mai

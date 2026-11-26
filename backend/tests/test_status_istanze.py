@@ -309,25 +309,28 @@ def test_master_modifies_and_removes(client, master):
 
 def test_statuses_stay_on_the_bearer_after_the_fight_closes(client, master):
     give(client, master, 1, "Autoveleno", M(EFF("status_applica", F("fissa", min=5), lato="se", status="Veleno", turni=5), mp=0))
-    give(client, master, 1, "Lupo", M(EFF("trasforma", lato="se", nome="Lupo", turni=0), mp=0))
+    with SessionLocal() as db:  # D122: una forma è uno status derivato da «Forma»
+        status.crea(db, "Lupo", parent_id=status.id_di(db, "Forma"))
+        db.commit()
+    give(client, master, 1, "Lupo", M(EFF("status_applica", lato="se", status="Lupo", turni=0), mp=0))
     give(client, master, 1, "Fiacca", M(EFF("stat_mod", lato="se", stat="precisione", valore=-20, turni=4), mp=0))
     sc = start(client, master)
     for ab in ("Autoveleno", "Lupo", "Fiacca"):
         sc = azione(client, master, sc, ab, "p1")
     kelvin = sc["state"]["combattenti"]["p1"]
-    assert nomi(kelvin) == [("Veleno", 5), ("Forma: Lupo", 0), ("Modifica: precisione", 4)]
+    assert nomi(kelvin) == [("Veleno", 5), ("Lupo", 0), ("Modifica: precisione", 4)]
     assert [(x["durata_s"], "istanza" in x) for x in kelvin["status"]] == [(30, True), (None, True), (24, True)]
     # durante lo scontro sono già sulla scheda (un'abilità del catalogo non può più applicare un'etichetta libera:
     # uno status si sceglie dal catalogo, D4)
-    assert addosso(client, master) == [("Veleno", 1, 30, 5, 5), ("Forma: Lupo", 1, None, 0, 0), ("Modifica: precisione", 1, 24, 4, -20)]
+    assert addosso(client, master) == [("Veleno", 1, 30, 5, 5), ("Lupo", 1, None, 0, 0), ("Modifica: precisione", 1, 24, 4, -20)]
     assert [x["polarita"] for x in scheda(client, master)["status"]] == ["cattivo", "buono", "cattivo"]
     chiuso = chiudi(client, master, sc)
     assert nomi(chiuso["state"]["combattenti"]["p1"]) == nomi(kelvin)  # lo scontro chiuso resta un'istantanea
-    assert addosso(client, master) == [("Veleno", 1, 30, 5, 5), ("Forma: Lupo", 1, None, 0, 0), ("Modifica: precisione", 1, 24, 4, -20)]
+    assert addosso(client, master) == [("Veleno", 1, 30, 5, 5), ("Lupo", 1, None, 0, 0), ("Modifica: precisione", 1, 24, 4, -20)]
     # nello scontro successivo Kelvin entra con gli status che ha addosso, e funzionano (precisione −20%)
     sc2 = start(client, master)
     k2 = sc2["state"]["combattenti"]["p1"]
-    assert nomi(k2) == [("Veleno", 5), ("Forma: Lupo", 0), ("Modifica: precisione", 4)]
+    assert nomi(k2) == [("Veleno", 5), ("Lupo", 0), ("Modifica: precisione", 4)]
     assert [(x["stat"], x["valore"], x["mod"], x["fonte"]) for x in k2["status"]] == [
         ("Veleno", 5, {"tick_danno": True}, ""), ("", 0, {}, ""), ("precisione", -20, {"stat_mod": True}, "")]
     with SessionLocal() as db:
@@ -587,7 +590,7 @@ def test_combination_request_when_the_master_applies_outside_a_fight(client, mas
     assert t["contenuto"] == {
         "pg_id": 1, "npc_id": None, "creatura_id": None, "scontro_id": None, "combattente_id": None, "in_arrivo_id": gelo,
         "alternative": [{"regola_id": regola_id, "presente_id": bruciatura, "risultato_id": stordito}],
-        "presente_id": bruciatura, "risultato_id": stordito, "durata_s": None, "valore": 0.0}
+        "presente_id": bruciatura, "risultato_id": stordito, "regola_id": None, "durata_s": None, "valore": 0.0}
     assert dai(client, master, "Gelo", durata_s=6)["richieste"] == []  # la stessa richiesta, ancora aperta, non si ripete
     r = client.post(f"{T}/{t['id']}/decisione", json={"esito": "accettata"}, headers=master)
     assert r.status_code == 200, r.text

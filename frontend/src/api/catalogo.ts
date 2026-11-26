@@ -95,16 +95,20 @@ export type Polarita = "buono" | "cattivo";
 export interface AllaScadenza { status_id: number; nome: string | null; secondi: number }
 /** Ciò che lo status dice di suo: vuoto = ereditato dal genitore (o non definito). */
 export interface StatusPropri {
-  categoria: string | null; durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
+  durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
   diventa_id: number | null; tipo_danno: string | null; alla_scadenza: AllaScadenza | null;
+  /** D122: la regola di ramo come lo status la dichiara (null = non dichiarata: si eredita) */
+  unibile: boolean | null; priorita: number | null; eccezione_priorita: number | null;
 }
 export interface StatusCat extends Voce {
   descrizione: string | null; parent_id: number | null; polarita: Polarita; dispellabile: boolean;
   /** valori effettivi, eredità compresa */
-  categoria: string | null; durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
+  durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
   diventa_id: number | null; tipo_danno: string | null;
   /** D113 §6: «alla scadenza applica», eredità compresa (la coppia si eredita intera) */
   alla_scadenza: AllaScadenza | null;
+  /** D122: i genitori diretti (il primo è `parent_id`) e la regola di ramo come vale (ereditata) */
+  genitori_ids: number[]; unibile: boolean; priorita: number; eccezione_priorita: number | null;
   /** D113: tutti i flag dello status, comportamenti compresi, propri ed ereditati. Quelli propri sono quelli che il
    *  genitore non ha (`lib/catalogo.ts::flagPropri`). */
   flags: string[];
@@ -119,7 +123,8 @@ export interface StatusCat extends Voce {
   concessioni: Concessione[];
   concessioni_ereditate: (Concessione & { da_id: number })[];
 }
-export interface Combinazione { id: number; a: number; b: number; risultato: number; a_nome: string | null; b_nome: string | null; risultato_nome: string | null }
+/** D122: `risultato` null = i due status si tolgono e non nasce nulla. */
+export interface Combinazione { id: number; a: number; b: number; risultato: number | null; a_nome: string | null; b_nome: string | null; risultato_nome: string | null }
 export interface SezStatus {
   id?: number;
   /** ciò che è successo a chi ha addosso lo status dopo aver cambiato le sue concessioni (D81) */
@@ -130,14 +135,16 @@ export interface SezStatus {
   combinazioni: Combinazione[];
   turno_secondi: number;
   flags: { key: string; testo: string; modificatore: boolean }[];
-  categorie: { key: string; testo: string }[];
   tipi_danno: { rif: string; nome: string; origine: string; archiviata: boolean }[];
   /** {flag: id dello status che il motore usa quando applica da solo quell'effetto} */
   basi: Record<string, number>;
-  forma: number | null;
+  /** D122: la priorità della regola di ramo (1), con cui si confronta un'eccezione «si unisce comunque» */
+  priorita_regola: number;
 }
 export interface StatusCorpo {
-  nome?: string; descrizione?: string | null; polarita?: Polarita; parent_id?: number | null; categoria?: string | null;
+  nome?: string; descrizione?: string | null; polarita?: Polarita; parent_id?: number | null;
+  /** D122: i genitori in più (oltre `parent_id`) e la regola di ramo; null = non dichiarata (si eredita) */
+  genitori_ids?: number[]; unibile?: boolean | null; priorita?: number | null; eccezione_priorita?: number | null;
   flags?: string[]; stack_max?: number | null; soglia?: number | null; diventa_id?: number | null;
   durata_suggerita_s?: number | null; dispellabile?: boolean; tipo_danno?: string | null; danno_proprio?: boolean;
   alias?: string[];
@@ -196,7 +203,7 @@ export const catalogoApi = {
   creaStatus: (b: StatusCorpo & { nome: string }) => request<SezStatus>("POST", "/status", b),
   modificaStatus: (id: number, b: StatusCorpo) => request<SezStatus>("PATCH", `/status/${id}`, b),
   archiviaStatus: (id: number, a: boolean) => request<SezStatus>("POST", `/status/${id}/${stato(a)}`),
-  creaCombinazione: (a: number, b: number, risultato: number) =>
+  creaCombinazione: (a: number, b: number, risultato: number | null) =>
     request<SezStatus>("POST", "/status/combinazioni", { status_a: a, status_b: b, risultato }),
   eliminaCombinazione: (id: number) => request<SezStatus>("DELETE", `/status/combinazioni/${id}`),
 

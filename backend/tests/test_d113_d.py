@@ -27,7 +27,7 @@ from app import status_istanze as SI
 from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, Statistica, Status
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from app.routers.scontri import pg_combatant, push
 from conftest import status_seed
 from test_d112_b import c, incantesimo, lancia, morde, per_motore, scontro
@@ -755,7 +755,7 @@ def test_an_empty_db_from_the_revisions_and_one_from_the_seed_have_the_same_re_d
     """Un DB nuovo dalle revisioni (la 0018 scrive «Re dei Giochi» com'era, la 0039 lo porta a §7.5, facendo nascere la
     Fortuna che ancora non c'è) e uno dai modelli con il seed: lo stesso catalogo."""
     url = f"sqlite:///{(tmp_path / 'dalle_revisioni.db').as_posix()}"
-    assert prepara(url, copia=False)["a"] == "0039"
+    assert prepara(url, copia=False)["a"] == ultima_revisione()
     dalle_revisioni = create_engine(url, poolclass=pool.NullPool)
     dal_seed = create_engine(f"sqlite:///{(tmp_path / 'dal_seed.db').as_posix()}", poolclass=pool.NullPool)
     try:

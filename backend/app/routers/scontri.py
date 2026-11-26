@@ -461,16 +461,22 @@ def _esegui_combinazione(db: Session, tk, c: status.ContenutoCombinazione) -> di
     portatore, con le operazioni di base. Se il portatore è in uno scontro in corso lo fa il motore sullo stato dello
     scontro (così compare nel registro e si annulla con «Annulla»); altrimenti si fa direttamente sul portatore, dentro
     o fuori da qualsiasi scontro. Lavora nella transazione della decisione: se qualcosa non va (status non più
-    presenti, nessuna alternativa scelta, evocazione di uno scontro chiuso) la richiesta resta aperta e nulla cambia."""
-    if c.presente_id is None or c.risultato_id is None:
+    presenti, nessuna alternativa scelta, evocazione di uno scontro chiuso) la richiesta resta aperta e nulla cambia.
+    **Risultato vuoto (D122)**: i due status si tolgono e non nasce nulla."""
+    scelta = c.scelta()
+    if scelta is None:
         raise decisioni.DecisioneNonValida("Le combinazioni possibili sono più di una: accettala «con modifiche» "
-                                           "indicando quale (presente_id e risultato_id).")
-    definizione = next((d for d in status.definizioni(db) if d["id"] == c.risultato_id), None)
-    if definizione is None:
-        raise decisioni.DecisioneNonValida("Il risultato non è uno status del catalogo.")
+                                           "indicando quale (regola_id, oppure presente_id e risultato_id).")
+    presente_id, risultato_id = scelta
     durata = c.durata_s
-    if durata is None:  # la durata suggerita dello status, altrimenti un turno come la trasformazione a soglia
-        durata = definizione["durata_suggerita_s"] or rules.TURNO_SECONDI
+    if risultato_id is not None:
+        definizione = next((d for d in status.definizioni(db) if d["id"] == risultato_id), None)
+        if definizione is None:
+            raise decisioni.DecisioneNonValida("Il risultato non è uno status del catalogo.")
+        if durata is None:  # la durata suggerita dello status, altrimenti un turno come la trasformazione a soglia
+            durata = definizione["durata_suggerita_s"] or rules.TURNO_SECONDI
+    else:
+        durata = 0
     chi = c.portatore()
     s = _active(db)
     cid = None
@@ -487,19 +493,19 @@ def _esegui_combinazione(db: Session, tk, c: status.ContenutoCombinazione) -> di
         if isinstance(p, CreaturaIstanza) and p.scontro_id is not None:  # l'esemplare di uno scontro finito
             raise decisioni.DecisioneNonValida("Lo scontro è chiuso: la combinazione non si può più fare, rifiuta la richiesta.")
         try:
-            SI.combina(db, p, c.presente_id, c.in_arrivo_id, c.risultato_id, durata_s=durata, valore=c.valore)
+            SI.combina(db, p, presente_id, c.in_arrivo_id, risultato_id, durata_s=durata, valore=c.valore)
         except SI.IstanzaNonValida as ex:
             raise decisioni.DecisioneNonValida(str(ex)) from None
-        return {**chi, "applicato_id": c.risultato_id, "durata_s": durata}
+        return {**chi, "applicato_id": risultato_id, "durata_s": durata}
     before = copy.deepcopy(s.state)
     state = copy.deepcopy(s.state)
     pull(db, state)
     try:
-        E.combina(state, cid, c.presente_id, c.in_arrivo_id, c.risultato_id, durata_s=durata, valore=c.valore)
+        E.combina(state, cid, presente_id, c.in_arrivo_id, risultato_id, durata_s=durata, valore=c.valore)
     except E.EngineError as ex:
         raise decisioni.DecisioneNonValida(str(ex)) from None
     _salva(db, s, state, before)  # il risultato può a sua volta combinarsi con altro: nasce un'altra richiesta
-    return {**chi, "scontro_id": s.id, "combattente_id": cid, "applicato_id": c.risultato_id, "durata_s": durata}
+    return {**chi, "scontro_id": s.id, "combattente_id": cid, "applicato_id": risultato_id, "durata_s": durata}
 
 
 # versione 2 del contenuto (passo 6b): il portatore per id e la durata in secondi

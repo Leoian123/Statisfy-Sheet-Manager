@@ -91,10 +91,11 @@ def senza_id(tab: dict) -> dict:
     tipi = tab["tipi_danno"]  # i tipi di danno sono riferimenti per id (D41): qui diventano i loro nomi
     # le righe di `modificatore` (passo 8) portano id del database: si provano a parte, in tests/test_passo8.py
     return {"def": {d["nome"]: {**{k: v for k, v in d.items() if k not in ("id", "modificatori")}, "diventa_id": n(d["diventa_id"]),
-                                "catena": [n(i) for i in d["catena"]], "tipo": TD.nome(tipi, d["tipo"])}
+                                "catena": [n(i) for i in d["catena"]], "genitori": [n(i) for i in d["genitori"]],
+                                "tipo": TD.nome(tipi, d["tipo"])}
                     for d in tab["def"].values()},
             "nomi": {k: n(v) for k, v in tab["nomi"].items()}, "base": {k: n(v) for k, v in tab["base"].items()},
-            "forma": n(tab["forma"]), "regole": tab["regole"],
+            "regole": tab["regole"],
             "tipi_danno": [(t["nome"], t["origine"], [TD.nome(tipi, r) for r in t["catena"]]) for t in tipi["tipi"].values()]}
 
 
@@ -156,7 +157,7 @@ def controlla_catalogo(db):
     assert per["Veleno"].voce.descrizione == "Danno a inizio turno per ogni stack."
     assert (per["Gelo"].soglia, per["Gelo"].diventa_id) == (3, per["Congelato"].voce_id)
     assert [s.voce.nome for s in tutti if s.soglia is not None] == ["Gelo"]
-    assert [s.voce.nome for s in tutti if s.categoria] == ["Forma"] and per["Forma"].categoria == "forma"
+    assert [s.voce.nome for s in tutti if s.unibile is not None] == ["Forma"] and per["Forma"].unibile is False
     flags = catalogo.flag_di(db, [s.voce_id for s in tutti])
     assert flags[per["Invisibile"].voce_id] == ["invisibilita", "non_bersagliabile", "si_rompe_agisce"]
     assert flags[per["Indebolito"].voce_id] == ["danno_bonus", "valore_negativo"]
@@ -235,7 +236,10 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
     # i 35 di sempre, nello stesso ordine, poi i tre del passo 6c-2 (0011)
     assert list(status.SEED_STATUS) == list(rev.STATUS) + list(r11.NUOVI)
     assert {k: status.SEED_STATUS[k] for k in rev.STATUS} == rev.STATUS
-    assert {k: status.SEED_AGGIUNTE[k] for k in rev.AGGIUNTE} == rev.AGGIUNTE
+    # D122: la categoria di «Forma» è diventata «unibile» = no (revisione 0042)
+    assert {k: status.SEED_AGGIUNTE[k] for k in rev.AGGIUNTE if k != "Forma"} == \
+        {k: v for k, v in rev.AGGIUNTE.items() if k != "Forma"}
+    assert rev.AGGIUNTE["Forma"] == {"categoria": "forma"} and status.SEED_AGGIUNTE["Forma"] == {"unibile": False}
     assert status.SEED_DURATE == r11.DURATE
     for nome, (polarita, descrizione, stack_max, dispellabile, flags) in r11.NUOVI.items():
         d = status.SEED_STATUS[nome]
@@ -406,6 +410,9 @@ def test_engine_reads_flags_and_category_never_names(client):
                                ("Salvavita", "Ultimo respiro"), ("Legame", "Patto"), ("Spine", "Rovi"),
                                ("Forma", "Aspetto"), ("Modifica", "Alterazione")):
             catalogo.rinomina(db, db.get(Status, status.id_di(db, vecchio)).voce, nuovo)
+        # D122: una forma è uno status derivato da «Forma» (qui «Aspetto»), applicato per id
+        for forma in ("Forma del lupo", "Forma dell'orso"):
+            status.crea(db, forma, parent_id=status.id_di(db, "Aspetto"))
         db.commit()
         s = stato(db,
                   ("Sparisci", M(EFF("status_applica", lato="se", status="Occultato", turni=3), mp=0)),
@@ -413,8 +420,8 @@ def test_engine_reads_flags_and_category_never_names(client):
                   ("Scherma", M(EFF("scudo", F("fissa", min=100), lato="se", turni=2), mp=0)),
                   ("Ancora", M(EFF("salvavita", lato="se"), mp=0)),
                   ("Rovo", M(EFF("riflesso", lato="se", pct=30, turni=3), mp=0)),
-                  ("Lupo", M(EFF("trasforma", lato="se", nome="Lupo", turni=5), mp=0)),
-                  ("Orso", M(EFF("trasforma", lato="se", nome="Orso", turni=5), mp=0)),
+                  ("Lupo", M(EFF("status_applica", lato="se", status="Forma del lupo", turni=5), mp=0)),
+                  ("Orso", M(EFF("status_applica", lato="se", status="Forma dell'orso", turni=5), mp=0)),
                   ("Fiacca", M(EFF("stat_mod", stat="precisione", valore=-20, turni=2), mp=0, tiro_colpire=False)))
     eric, lupo = s["combattenti"]["p1"], s["combattenti"]["n1"]
     # scudo, salvavita, riflesso: lo status di base si trova dal flag
@@ -422,11 +429,12 @@ def test_engine_reads_flags_and_category_never_names(client):
         usa(s, ab, ["p1"])
     assert nomi(eric) == ["Barriera", "Ultimo respiro", "Rovi"]
     assert [list(x["mod"]) for x in eric["status"]] == [["scudo"], ["salvavita"], ["riflesso"]]
-    # una forma toglie quella di prima (categoria), e si mostra con il nome della forma
+    # una forma toglie quella di prima: lo dice il ramo da cui discendono («unibile» = no, D122), non un nome
     usa(s, "Lupo", ["p1"])
     usa(s, "Orso", ["p1"])
-    assert nomi(eric)[3:] == ["Aspetto: Orso"] and eric["status"][3]["polarita"] == "buono"
-    assert E.portati(s, eric, "Aspetto") and E.portati(s, eric, "Aspetto: Orso") and not E.portati(s, eric, "Aspetto: Lupo")
+    assert nomi(eric)[3:] == ["Forma dell'orso"] and eric["status"][3]["polarita"] == "buono"
+    assert E.portati(s, eric, "Aspetto") and E.portati(s, eric, "Forma dell'orso") \
+        and not E.portati(s, eric, "Forma del lupo")
     # la modifica di una statistica: etichetta con la statistica, polarità decisa dal segno
     usa(s, "Fiacca")
     assert [(x["nome"], x["polarita"], x["stat"], x["mod"]) for x in lupo["status"]] \
@@ -600,7 +608,7 @@ def test_matching_rule_opens_a_request_without_blocking_the_fight(client, master
         "pg_id": None, "npc_id": None, "creatura_id": lupo["creatura_id"],
         "scontro_id": sc["id"], "combattente_id": "n1", "in_arrivo_id": gelo,
         "alternative": [{"regola_id": regola_id, "presente_id": bruciatura, "risultato_id": stordito}],
-        "presente_id": bruciatura, "risultato_id": stordito, "durata_s": None, "valore": 0.0}
+        "presente_id": bruciatura, "risultato_id": stordito, "regola_id": None, "durata_s": None, "valore": 0.0}
     # la stessa combinazione ancora in attesa non apre una seconda richiesta
     sc = azione(client, master, sc, "Gelata")
     assert len(decisioni_aperte(client, master)) == 1

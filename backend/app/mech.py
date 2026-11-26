@@ -51,7 +51,9 @@ OPS = {
     "stat_mod": "Modifica statistica", "evoca": "Evoca alleato o costrutto", "sposta": "Sposta",
     "interrompi": "Interrompi", "reindirizza": "Reindirizza il colpo", "dispel": "Dissolvi / purifica",
     "risorsa": "Risorse (dai, togli, ruba)", "ruba_buff": "Ruba effetti positivi", "cd_mod": "Modifica cooldown",
-    "turno_mod": "Modifica turni", "copia": "Copia l'ultima abilità", "trasforma": "Trasformazione / postura",
+    # D122: «trasforma» non c'è più: una trasformazione è l'applicazione (`status_applica`) di uno status derivato da
+    # «Forma», per id; la regola di ramo toglie la forma di prima
+    "turno_mod": "Modifica turni", "copia": "Copia l'ultima abilità",
     "campo": "Effetto di campo", "esegui_sotto": "Esecuzione sotto soglia", "resuscita": "Resurrezione",
     "salvavita": "Salvavita", "legame": "Legame (divide il danno)", "riflesso": "Danno riflesso",
     "doma": "Doma / cattura", "rivela": "Rivela (annulla invisibilità)", "narrativo": "Solo testo",
@@ -189,7 +191,7 @@ class Azione(_M):
     pct: Pct = 0  # danno_e_cura: % del danno che diventa cura; esegui_sotto: soglia; resuscita: % vita; riflesso
     risorsa: CodiceRisorsa = ""  # op «risorsa»: codice minuscolo di una risorsa del catalogo ("" = mp)
     modo: Annotated[str, Field(max_length=20)] = ""  # risorsa: dai|togli|ruba · sposta: spingi|attira|scambia · turno_mod: extra|anticipa|ritarda · dispel: buoni|cattivi
-    # trasforma / campo: il nome della forma o del campo (un testo: non indica una voce). evoca: la specie evocata,
+    # campo: il nome del campo (un testo: non indica una voce). evoca: la specie evocata,
     # nel catalogo per riferimento alla voce del bestiario (`voce:<id>`), in ingresso con il nome
     nome: Short = ""
     hp: Pos = 0  # evoca: vita della creatura
@@ -442,7 +444,6 @@ def describe_effect(e: Effetto) -> str:
         "turno_mod": {"extra": "concede un turno extra", "anticipa": "anticipa il turno",
                       "ritarda": "ritarda il turno"}.get(a.modo, "modifica i turni") + f" {who}",
         "copia": "ripete l'ultima abilità usata dal bersaglio",
-        "trasforma": f"assume la forma {a.nome}{dur}",
         "campo": f"crea il campo {a.nome}{dur}",
         "esegui_sotto": f"uccide {who} se ha meno del {_n(a.pct)}% di vita",
         "resuscita": f"riporta in vita un alleato al {_n(a.pct or 10)}% di vita",

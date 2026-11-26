@@ -7,6 +7,7 @@ import { TIPO_BREVE, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicari
 import type { Bozza } from "../lib/modificatori";
 import { concedibiliDaSpecializzazione } from "../lib/pgAbilita";
 import { Scelte } from "./catalogo/Comuni";
+import { DatiComportamento, EffettiSuStatus } from "./DatiComportamento";
 import { MechField } from "./mech/MechField";
 import { ModificatoriEditor } from "./ModificatoriEditor";
 
@@ -128,6 +129,10 @@ export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disa
           <Scelte legenda="Comportamenti" title="Un comportamento del programma che vale per chi possiede questa abilità, da qualunque fonte la abbia"
                   opzioni={(cat.flag ?? []).map((f) => ({ key: f.v, label: f.nome }))} scelte={flags} onChange={setFlags} disabled={disabled} />
         )}
+        {/* D121: il dato si sceglie insieme al comportamento; D120, D122: ciò che dà agli status che applica */}
+        <DatiComportamento cat={cat} flags={flags} dati={m.dati ?? {}} onChange={(dati) => set({ dati })} disabled={disabled} id={`${id}-dato`} />
+        <EffettiSuStatus cat={cat} aggiunte={m.aggiunte ?? []} eccezioni={m.eccezioni ?? []} onAggiunte={(aggiunte) => set({ aggiunte })}
+                         onEccezioni={(eccezioni) => set({ eccezioni })} disabled={disabled} />
       </>}
     </div>
   );

@@ -51,7 +51,9 @@ from sqlalchemy.orm import Session
 
 from . import abilita as AB
 from . import calcolo, catalogo, concessioni
+from . import dati_comportamento as DC
 from . import mech as MECH
+from . import passive_status as PS
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import richieste_abilita as RA
@@ -362,7 +364,13 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
       status che la concede; 0 se non c'è). Il motore li legge da qui **qualunque sia la fonte** (un titolo, un
       talento, la classe, la razza, uno status, una specializzazione, il Master), con la condizione d'uso
       dell'abilità (D113: ciò che uno status fa da sé lo porta lo status, ciò che concede è un'abilità come le
-      altre). Un'abilità passiva fatta solo di comportamenti arriva al motore lo stesso, con una meccanica vuota;
+      altre). Un'abilità passiva fatta solo di comportamenti arriva al motore lo stesso, con una meccanica vuota.
+      **D121**: `dati` = {comportamento: […]}, il dato dei comportamenti che lo chiedono (i tipi di danno di una
+      resistenza, le statistiche di «Statistica modificata»); un comportamento che chiede un dato e non ce l'ha non
+      arriva (non agisce);
+    - `aggiunte` (D120) e `eccezioni` (D122), solo una passiva che ne ha: ciò che la passiva dà agli status che chi la
+      possiede applica (gli effetti aggiunti, l'eccezione «si unisce comunque»). Li legge `engine.add_status`, con la
+      condizione d'uso dell'abilità, quando lo status nasce;
     - `usi_ricarica` {mods} e `potenza` {…, mods}: i modificatori che lo scontro non ricalcola da solo. Si leggono
       **usando quell'abilità**: una riga con una condizione d'uso c'è solo se è vera con l'abilità e le definizioni
       da cui deriva (il paradigma scelto al momento non le aggiunge: scelta 2331).
@@ -389,7 +397,10 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     # D112 (pacchetto E), D113: i comportamenti delle passive, da ogni fonte, uno status compreso
     passive = [x for x in conosciute if x["tipo"] == "passiva"]
     flag = catalogo.flag_di(db, {x["abilita_id"] for x in passive})
-    comportamenti = {x["id"]: [f for f in catalogo.COMPORTAMENTI if f in flag.get(x["abilita_id"], ())] for x in passive}
+    dati = DC.di(db, {x["abilita_id"] for x in passive})  # D121: il dato dei comportamenti
+    su_status = PS.di(db, {x["abilita_id"] for x in passive})  # D120, D122
+    comportamenti = {x["id"]: DC.attivi([f for f in catalogo.COMPORTAMENTI if f in flag.get(x["abilita_id"], ())],
+                                        dati.get(x["abilita_id"], {})) for x in passive}
     intensita = concessioni.intensita_di(db, {(x.get("concessa_da") or {}).get("concessione_id") for x in passive
                                               if comportamenti[x["id"]]}, p)
     out: list[dict] = []
@@ -420,10 +431,15 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                 **({"modificatori": di_azione[x["id"]]} if x["tipo"] == "passiva" and x["id"] in di_azione else {}),
                 **({"comportamenti": {
                     "flags": comportamenti[x["id"]],
-                    "valore": intensita.get((x.get("concessa_da") or {}).get("concessione_id"), 0.0)}}
-                   if comportamenti.get(x["id"]) else {})}
+                    "valore": intensita.get((x.get("concessa_da") or {}).get("concessione_id"), 0.0),
+                    **({"dati": DC.per_motore({f: v for f, v in dati[x["abilita_id"]].items()
+                                               if f in comportamenti[x["id"]]})} if dati.get(x["abilita_id"]) else {})}}
+                   if comportamenti.get(x["id"]) else {}),
+                **({k: v for k, v in su_status[x["abilita_id"]].items() if v}
+                   if x["tipo"] == "passiva" and x["abilita_id"] in su_status else {})}
         grezza = dict(x["mech"]) if x["mech"] else (
-            dict(MECH_PASSIVA_VUOTA) if base.get("modificatori") or base.get("comportamenti") else None)
+            dict(MECH_PASSIVA_VUOTA) if base.get("modificatori") or base.get("comportamenti") or base.get("aggiunte")
+            or base.get("eccezioni") else None)
         if grezza is None or doppia:
             continue
         if x["tipo"] == "incantesimo":

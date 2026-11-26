@@ -186,7 +186,9 @@ export function possibiliGenitori(lista: StatusCat[], id: number | null, attuale
     for (let cambiato = true; cambiato;) {
       cambiato = false;
       for (const s of lista) {
-        if (s.parent_id != null && figli.has(s.parent_id) && !figli.has(s.id)) { figli.add(s.id); cambiato = true; }
+        // D122: con più genitori, discende da lui chi ha fra i suoi genitori uno dei suoi discendenti
+        const madri = [...(s.parent_id != null ? [s.parent_id] : []), ...(s.genitori_ids ?? [])];
+        if (madri.some((g) => figli.has(g)) && !figli.has(s.id)) { figli.add(s.id); cambiato = true; }
       }
     }
   }
@@ -227,6 +229,22 @@ export function flagPropri(lista: StatusCat[], s: Pick<StatusCat, "flags" | "par
   return s.flags.filter((f) => !ereditati.includes(f));
 }
 
+/** D122: la regola di ramo di uno status, in chiaro: se ciò che ne discende si unisce, la priorità, l'eccezione. Ciò
+ *  che lo status non dichiara è ereditato (un capostipite che non dichiara nulla vale «no», priorità 1). */
+export function testoRamo(s: Pick<StatusCat, "unibile" | "priorita" | "eccezione_priorita" | "propri">): string {
+  const ered = (proprio: unknown) => (proprio == null ? " (ereditato)" : "");
+  return [`Ciò che ne deriva ${s.unibile ? "si unisce" : "non si unisce"}${ered(s.propri.unibile)}`,
+          `priorità ${s.priorita}${ered(s.propri.priorita)}`,
+          s.eccezione_priorita != null && `si unisce comunque, priorità ${s.eccezione_priorita}${ered(s.propri.eccezione_priorita)}`]
+    .filter(Boolean).join(" · ");
+}
+
+/** D122: i genitori in più di uno status (oltre il primo): quelli fra cui scegliere, senza lui, i suoi discendenti e
+ *  il primo genitore. */
+export function possibiliAltriGenitori(lista: StatusCat[], id: number | null, primo: number | null): StatusCat[] {
+  return possibiliGenitori(lista, id, primo).filter((s) => s.id !== primo);
+}
+
 export function dettaglioStatus(s: StatusCat, cat: SezStatus): string {
   const testo = Object.fromEntries(cat.flags.map((f) => [f.key, f.testo]));
   const tipo = cat.tipi_danno.find((t) => t.rif === s.tipo_danno);
@@ -236,13 +254,13 @@ export function dettaglioStatus(s: StatusCat, cat: SezStatus): string {
   const numeri = numeriStatus(s).map((m) => m.testo);
   return righe(
     `${s.nome} — ${s.polarita === "buono" ? "positivo" : "negativo"}${archiviata(s)}`, s.descrizione, sottoStatus(s, cat),
-    s.categoria && `Categoria: ${s.categoria}`, !s.dispellabile && "Non si può dissolvere.",
+    testoRamo(s), !s.dispellabile && "Non si può dissolvere.",
     tipo && (tipo.rif === `voce:${s.id}` ? "È un tipo di danno: infligge un danno suo." : `Tipo di danno: ${tipo.nome}`),
     numeri.length > 0 && `Ai numeri: ${numeri.join(" · ")}`,
     s.alla_scadenza && `Alla scadenza applica: ${s.alla_scadenza.nome ?? "?"} per ${durataTesto(s.alla_scadenza.secondi, cat.turno_secondi)}`,
     ...s.flags.map((f) => `• ${testo[f] ?? f}${ereditati.includes(f) ? " (ereditato)" : ""}`),
     concede.length > 0 && `Concede: ${concede.join(", ")}`,
     basi.length > 0 && `È lo status che il motore usa per: ${basi.join(", ")}.`,
-    cat.forma === s.id && "È lo status delle trasformazioni («Forma: …»).", altriNomi(s),
+    altriNomi(s),
   );
 }

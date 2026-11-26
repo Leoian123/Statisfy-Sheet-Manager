@@ -8,6 +8,18 @@ import type { Modificatore, RigaMod } from "./modificatori";
 
 export type TipoAbilita = "incantesimo" | "miracolo" | "skill" | "passiva" | "attiva";
 
+/** D121: un elemento del dato di un comportamento. Un tipo di danno per riferimento (`"*"` = ogni tipo di danno, solo
+ *  per la resistenza), oppure una statistica del catalogo per id, oppure un valore derivato per chiave. `nome` arriva
+ *  dal server, per mostrarlo. */
+export interface ElementoDato { tipo_danno?: string; statistica_id?: number; derivata?: string; nome?: string }
+/** {comportamento: [elemento, …]}: almeno un elemento per ogni comportamento che chiede un dato. */
+export type Dati = Record<string, ElementoDato[]>;
+/** D120: «quando applico lo status `status_id` (o un derivato), l'istanza porta anche ciò che fa `aggiunge_status_id`,
+ *  con questa intensità» (vuota = quella dell'istanza). */
+export interface AggiuntaRiga { status_id: number | null; aggiunge_status_id: number | null; valore: number | null }
+/** D122: «gli status `status_id` (e derivati) che applico si uniscono comunque, con questa priorità». */
+export interface EccezioneRiga { status_id: number | null; priorita: number }
+
 export interface AbilitaDef {
   id: number; nome: string; tipo: TipoAbilita; descrizione: string; stato: string; archiviata: boolean;
   /** Grado X; null = il valore predefinito (`Catalogo.x_predefinito`). */
@@ -37,6 +49,9 @@ export interface AbilitaDef {
   /** Solo una passiva (D112): la condizione d'uso. L'abilità vale solo mentre chi la possiede agisce usando quella
    *  abilità o un suo discendente; vuota = vale sempre. Vale per tutta l'abilità: effetti e modificatori. */
   vale_usando_id?: number | null; vale_usando?: { id: number; nome: string } | null;
+  /** D121: il dato dei comportamenti che lo chiedono; `senza_dato` = quelli che lo chiedono e non ce l'hanno (non
+   *  agiscono). D120, D122: effetti aggiunti ed eccezioni sugli status che applica chi la possiede. */
+  dati?: Dati; senza_dato?: string[]; aggiunte?: AggiuntaRiga[]; eccezioni?: EccezioneRiga[];
 }
 export interface CategoriaSkill { id: number; nome: string; descrizione: string; alias: string[]; archiviata: boolean; skill: number }
 export interface Catalogo {
@@ -52,6 +67,15 @@ export interface Catalogo {
   flag?: { v: string; nome: string }[];
   /** D67: ciò che l'editor propone per `c`, e per quali gradi e Fedi il server mostra l'anteprima della potenza. */
   potenza_c_predefinita?: number; anteprima_potenza?: { gradi: number[]; fedi: number[] };
+  /** D121: quale dato chiede ogni comportamento (null = solo uno status lo sa) e fra che cosa si sceglie. */
+  dati_richiesti?: Record<string, "tipo_danno" | "statistica" | null>;
+  tipi_danno?: { rif: string; nome: string; origine: string; archiviata: boolean }[];
+  statistiche?: { id: number; nome: string; archiviata: boolean }[];
+  derivate?: { key: string; nome: string }[];
+  /** D120, D122: gli status fra cui scegliere. */
+  status?: { id: number; nome: string; archiviata: boolean }[];
+  /** D121: le abilità con un comportamento senza il suo dato (non agiscono finché non lo scegli). */
+  senza_dato?: { id: number; nome: string; comportamento: string }[];
 }
 
 /** In una modifica cambiano solo i campi presenti; `null` svuota il valore. */
@@ -66,6 +90,8 @@ export interface AbilitaCorpo {
   flags?: string[];
   /** solo per una passiva (D112): la condizione d'uso, per id; `null` la toglie (vale sempre) */
   vale_usando_id?: number | null;
+  /** solo per una passiva: il dato dei comportamenti (D121), gli effetti aggiunti (D120), le eccezioni (D122) */
+  dati?: Dati; aggiunte?: AggiuntaRiga[]; eccezioni?: EccezioneRiga[];
 }
 /** Un'abilità da creare: il corpo di `POST /abilita`. È anche ciò che si manda per «crea e concedi» chiudendo un
  *  ciclo (D112): nasce nel catalogo e la specializzazione la concede, in una sola richiesta. */

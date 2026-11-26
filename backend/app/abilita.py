@@ -51,6 +51,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import calcolo, catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
+from . import dati_comportamento as DC
+from . import passive_status as PS
 from . import tipi_danno as TD
 from .models import _TIPI_ABILITA, Abilita, AbilitaGenitore, CategoriaSkill, IncantesimoSfera, Voce
 
@@ -641,11 +643,16 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
      deriva_da_id, deriva_da (nome), rami (quante skill ne derivano), categoria_id, categoria (nome),
      livello_lancio (incantesimi; None = non stimato), efficacia (None = vale il grado usato),
      vale_usando_id, vale_usando ({id, nome} oppure None: la condizione d'uso di un'abilità passiva, D112),
-     flags (i flag di comportamento di una passiva, D83: chi la possiede è ciò che il flag dice)}."""
+     flags (i flag di comportamento di una passiva, D83: chi la possiede è ciò che il flag dice),
+     dati (D121: il dato dei comportamenti che lo chiedono, {comportamento: [elemento con `nome`]}),
+     senza_dato (D121: i comportamenti che chiedono un dato e non ce l'hanno: non agiscono),
+     aggiunte (D120: [{status_id, aggiunge_status_id, valore}]), eccezioni (D122: [{status_id, priorita}])}."""
     tab = tabella(db, tab)
     tutte = _tutte(db)
     per_id = {a.voce_id: a for a in tutte}
     alias, flags = catalogo.alias_di(db, per_id), catalogo.flag_di(db, per_id)
+    dati, su_status = DC.di(db), PS.di(db)
+    nomi_stat = {s["id"]: s["nome"] for s in statistiche.definizioni(db)} if dati else {}
     codici = {s["id"]: s["key"] for s in sfere.definizioni(db)}
     divinita = {g["id"]: g for g in dei.definizioni(db)}
     nomi_cat = {c.voce_id: c.voce.nome for c in db.scalars(select(CategoriaSkill))}
@@ -668,6 +675,11 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "id": a.voce_id, "nome": a.voce.nome, "tipo": a.sottotipo, "descrizione": a.voce.descrizione or "",
             "stato": a.voce.stato, "archiviata": a.voce.stato == "archiviata", "x_ciclo": a.voce.x_ciclo,
             "alias": alias.get(a.voce_id, []), "flags": [f for f in flags.get(a.voce_id, ()) if f in FLAG],
+            "dati": DC.con_nomi(dati.get(a.voce_id, {}), tab.get("tipi_danno"), nomi_stat),
+            "senza_dato": [f for f in flags.get(a.voce_id, ()) if f in DC.RICHIESTI
+                           and not dati.get(a.voce_id, {}).get(f)],
+            "aggiunte": (su_status.get(a.voce_id) or {}).get("aggiunte", []),
+            "eccezioni": (su_status.get(a.voce_id) or {}).get("eccezioni", []),
             "dio_id": a.dio_id, "dio": dio["name"] if dio else None,
             "dominio_id": dio.get("domain_id") if dio else None,
             "potenza_a": a.potenza_a, "potenza_b": a.potenza_b, "potenza_c": a.potenza_c,
@@ -898,15 +910,20 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
          potenza_c: float | None = None, sfere: list[int] | None = None, sfera_id: int | None = None, deriva_da_id: int | None = None,
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
          livello_lancio: int | None = None, efficacia: int | None = None, flags: Iterable[str] | None = None,
-         vale_usando_id: int | None = None, creata_da: int | None = None) -> Abilita:
+         vale_usando_id: int | None = None, creata_da: int | None = None, dati: Mapping | None = None,
+         aggiunte: list | None = None, eccezioni: list | None = None) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
     incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83).
-    `vale_usando_id` = la condizione d'uso di una passiva (D112): vale usando quell'abilità o un suo discendente."""
+    `vale_usando_id` = la condizione d'uso di una passiva (D112): vale usando quell'abilità o un suo discendente.
+    `dati` = il dato dei comportamenti che lo chiedono (D121: {comportamento: [elemento, …]}, obbligatorio);
+    `aggiunte` = gli effetti che aggiunge agli status che applica chi la possiede (D120); `eccezioni` = gli status
+    che applica e che si uniscono comunque (D122). Tutti e tre solo su una passiva."""
     if tipo not in TIPI:
         raise AbilitaNonValida(f"Tipo di abilità sconosciuto: {tipo}. Valgono: {', '.join(TIPI)}.")
     sfere_ids = _lista_sfere(sfere)
     voluti = _flags(tipo, flags)
+    righe_dati, righe_agg, righe_ecc = _passiva_status(db, tipo, voluti, dati, aggiunte, eccezioni)
     salvata = mech_da_nomi(db, mech, tipo)
     try:
         voce = catalogo.crea(db, "abilita", nome, sottotipo=tipo, descrizione=str(descrizione or "").strip() or None,
@@ -930,16 +947,48 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     _imposta_alias(db, voce, alias)
     if voluti:
         catalogo.imposta_flags(db, voce, voluti, FLAG)
+    if righe_dati:
+        DC.imposta(db, a.voce_id, righe_dati)
+    if righe_agg or righe_ecc:
+        PS.imposta(db, a.voce_id, aggiunte=righe_agg, eccezioni=righe_ecc)
     return a
+
+
+def valida_passiva_status(db: Session, tipo: str, flags, dati, aggiunte=None, eccezioni=None) -> None:
+    """Il controllo di `crea` sul dato dei comportamenti, gli effetti aggiunti e le eccezioni, senza scrivere nulla: per
+    chi tiene un'abilità da creare in una richiesta (app/pg_abilita.py, «crea e concedi»)."""
+    _passiva_status(db, tipo, _flags(tipo, flags), dati, aggiunte, eccezioni)
+
+
+def _passiva_status(db: Session, tipo: str, flags, dati, aggiunte, eccezioni) -> tuple[list, list, list]:
+    """Il dato dei comportamenti (D121), gli effetti aggiunti (D120) e le eccezioni (D122), controllati."""
+    try:
+        return (DC.valida(db, flags, dati), PS.valida_aggiunte(db, tipo, aggiunte),
+                PS.valida_eccezioni(db, tipo, eccezioni))
+    except (DC.DatoNonValido, PS.PassivaStatusNonValida) as e:
+        raise AbilitaNonValida(str(e)) from None
 
 
 def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, mech=_MANCA, dio_id=_MANCA,
              potenza_a=_MANCA, potenza_b=_MANCA, potenza_c=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
              categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA, livello_lancio=_MANCA,
-             efficacia=_MANCA, flags=_MANCA, vale_usando_id=_MANCA) -> Abilita:
+             efficacia=_MANCA, flags=_MANCA, vale_usando_id=_MANCA, dati=_MANCA, aggiunte=_MANCA,
+             eccezioni=_MANCA) -> Abilita:
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1). Cambiano solo i campi indicati; il
-    tipo non cambia mai. L'id resta: nessun riferimento si rompe."""
+    tipo non cambia mai. L'id resta: nessun riferimento si rompe. Cambiando i comportamenti (`flags`) o il loro dato
+    (`dati`), il dato si controlla di nuovo (D121): un comportamento che lo chiede non resta senza; un comportamento
+    tolto perde il suo dato."""
     a = _esiste(db, abilita_id)
+    if flags is not _MANCA or dati is not _MANCA or aggiunte is not _MANCA or eccezioni is not _MANCA:
+        nuovi = _flags(a.sottotipo, flags) if flags is not _MANCA else \
+            [f for f in catalogo.flag_di(db, [a.voce_id]).get(a.voce_id, ()) if f in FLAG]
+        if dati is _MANCA:
+            dati = {f: v for f, v in DC.di(db, [a.voce_id]).get(a.voce_id, {}).items() if f in nuovi}
+        righe_dati, righe_agg, righe_ecc = _passiva_status(
+            db, a.sottotipo, nuovi, dati, None if aggiunte is _MANCA else aggiunte,
+            None if eccezioni is _MANCA else eccezioni)
+    else:
+        righe_dati = None
     if nome is not _MANCA:
         try:
             catalogo.rinomina(db, a.voce, nome)
@@ -991,6 +1040,10 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         _imposta_alias(db, a.voce, alias or ())
     if flags is not _MANCA:
         catalogo.imposta_flags(db, a.voce, _flags(a.sottotipo, flags), FLAG)
+    if righe_dati is not None:
+        DC.imposta(db, a.voce_id, righe_dati)
+        PS.imposta(db, a.voce_id, aggiunte=None if aggiunte is _MANCA else righe_agg,
+                   eccezioni=None if eccezioni is _MANCA else righe_ecc)
     return a
 
 

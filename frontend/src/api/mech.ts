@@ -10,7 +10,7 @@ export type MechReach = "mischia" | "distanza" | "a_vista";
 export type MechOp =
   | "danno" | "cura" | "danno_e_cura" | "scudo" | "status_applica" | "status_rimuovi" | "status_consuma" | "stat_mod"
   | "evoca" | "sposta" | "interrompi" | "reindirizza" | "dispel" | "risorsa" | "ruba_buff" | "cd_mod" | "turno_mod"
-  | "copia" | "trasforma" | "campo" | "esegui_sotto" | "resuscita" | "salvavita" | "legame" | "riflesso" | "doma"
+  | "copia" | "campo" | "esegui_sotto" | "resuscita" | "salvavita" | "legame" | "riflesso" | "doma"
   | "rivela" | "narrativo";
 /** "potenza": solo nei miracoli, `pct% × potenza` con `pct` = 100 se non indicato; potenza =
  *  `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D27, D67). */

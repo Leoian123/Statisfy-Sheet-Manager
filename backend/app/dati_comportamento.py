@@ -1,0 +1,205 @@
+"""Il dato di un comportamento di un'abilità passiva (D121): tabella `abilita_dato`. È il solo modulo che la legge e la
+scrive.
+
+**Dove sta il dato.** Ciò che determina **cosa fa** un'abilità sta sull'abilità: «Resistenza al Fuoco» e «Resistenza al
+Gelo» sono due abilità distinte del catalogo, e si comportano allo stesso modo qualunque fonte le conceda. Ciò che
+determina **come arriva** (grado, vincolo, limite di consegne, intensità) sta sulla concessione.
+
+**Il dato è una lista**, per id, con almeno un elemento: una resistenza o una vulnerabilità a uno o più tipi di danno
+(vale la derivazione: resistere al Veleno è resistere anche al «Veleno forte»); «Statistica modificata» su una o più
+statistiche (una statistica del catalogo, per id, o una derivata, per chiave del vocabolario chiuso di app/rules.py).
+Per la resistenza c'è in più il valore esplicito «ogni tipo di danno» (`tipi_danno.OGNI`), che comprende anche i tipi
+creati in futuro: si sceglie apposta, non è mai il valore predefinito.
+
+**Il dato è obbligatorio.** Un comportamento che chiede un dato non si salva senza (`valida`). Resta lecita la voce
+abbozzata: un'abilità con il solo nome e nessun comportamento. Un comportamento senza il suo dato (una passiva scritta
+prima di D121) **non agisce** (`per_motore` non lo dà al motore, `di_stat_mod` non dà righe), e `senza_dato` le elenca.
+Al posto della scelta provvisoria 2413 («vale per ogni tipo», «non fa nulla») non c'è nessun comportamento implicito.
+
+**Provocazione e legame** chiedono chi ha provocato o chi ha creato il legame: è il combattente che ha applicato uno
+status, un dato che solo l'istanza di uno status ha. Un'abilità non lo può dire: una passiva con quei comportamenti
+non si salva, e il messaggio lo spiega (uno status applicato da un'azione lo descrive).
+
+Gli status non passano di qui: tengono i loro dati sull'istanza (D113), come prima.
+"""
+from __future__ import annotations
+
+from typing import Iterable, Mapping
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import catalogo, rules
+from . import tipi_danno as TD
+from .models import Abilita, AbilitaDato, Statistica, Voce, VoceFlag
+
+TIPO_DANNO = "tipo_danno"
+STATISTICA = "statistica"
+# Il dato che ogni comportamento chiede. None = un dato che solo l'istanza di uno status ha (chi l'ha applicato).
+RICHIESTI: dict[str, str | None] = {"resistenza": TIPO_DANNO, "vulnerabilita": TIPO_DANNO, "stat_mod": STATISTICA,
+                                    "provocazione": None, "legame": None}
+# Solo la resistenza ha il valore esplicito «ogni tipo di danno» (D121)
+CON_OGNI_TIPO = ("resistenza",)
+MAX_ELEMENTI = 30
+SOLO_ISTANZA = ("«{nome}» chiede chi ha applicato l'effetto: lo sa solo l'istanza di uno status, applicata da "
+                "un'azione. Un'abilità passiva non lo può dire (D121): descrivilo con uno status.")
+
+
+class DatoNonValido(ValueError):
+    pass
+
+
+def _nome_flag(f: str) -> str:
+    return catalogo.FLAGS.get(f, f)
+
+
+def _tipi(db: Session) -> dict:
+    from . import status  # import locale: status usa i servizi che usano questo modulo
+    return status.tipi_danno(db)
+
+
+def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
+    """Un elemento della lista, controllato, nella forma delle colonne. In ingresso: {"tipo_danno": riferimento o
+    "*"}, {"statistica_id": id} oppure {"derivata": chiave}."""
+    if not isinstance(e, Mapping) or len([k for k in e if e.get(k) is not None and k != "nome"]) != 1:
+        raise DatoNonValido(f"«{_nome_flag(comportamento)}»: ogni elemento indica una cosa sola.")
+    tipo = RICHIESTI[comportamento]
+    if tipo == TIPO_DANNO:
+        rif = e.get("tipo_danno")
+        if not isinstance(rif, str) or not rif:
+            raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede uno o più tipi di danno.")
+        if rif == TD.OGNI:
+            if comportamento not in CON_OGNI_TIPO:
+                raise DatoNonValido(f"«ogni tipo di danno» vale solo per la resistenza, non per "
+                                    f"«{_nome_flag(comportamento)}».")
+            return {"ogni_tipo": True}
+        if rif not in tipi["tipi"]:
+            raise DatoNonValido(f"«{rif}» non è un tipo di danno: indicane uno per riferimento (un tipo di sistema o "
+                                "`voce:<id>`).")
+        sistema, voce = TD.a_colonne(rif)
+        return {"tipo_danno_sistema": sistema, "tipo_danno_voce_id": voce}
+    sid, der = e.get("statistica_id"), e.get("derivata")
+    if sid is not None:
+        if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Statistica, sid) is None:
+            raise DatoNonValido("La statistica indicata non è nel catalogo.")
+        return {"statistica_id": sid}
+    if isinstance(der, str) and der in rules.DERIVATE:
+        return {"derivata": der}
+    raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede una o più statistiche (del catalogo, per id, o un "
+                        "valore derivato).")
+
+
+def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict]:
+    """**Il dato dei comportamenti di un'abilità**, controllato: `flags` = i comportamenti che l'abilità avrà,
+    `dati` = {comportamento: [elemento, …]}. Ogni comportamento che chiede un dato ne ha almeno uno; nessun dato per
+    un comportamento che non c'è o che non ne chiede. Ritorna le righe da scrivere (senza `abilita_id`)."""
+    dati = dict(dati or {})
+    if not all(isinstance(k, str) for k in dati):
+        raise DatoNonValido("Dati: {comportamento: [elemento, …]}.")
+    flags = list(flags or ())
+    tipi = None
+    righe: list[dict] = []
+    for f in flags:
+        if f not in RICHIESTI:
+            continue
+        if RICHIESTI[f] is None:
+            raise DatoNonValido(SOLO_ISTANZA.format(nome=_nome_flag(f)))
+        lista = dati.get(f)
+        if not isinstance(lista, (list, tuple)) or not lista:
+            cosa = "uno o più tipi di danno" if RICHIESTI[f] == TIPO_DANNO else "una o più statistiche"
+            raise DatoNonValido(f"«{_nome_flag(f)}» chiede {cosa}: sceglili insieme al comportamento (D121).")
+        if len(lista) > MAX_ELEMENTI:
+            raise DatoNonValido(f"«{_nome_flag(f)}»: al più {MAX_ELEMENTI} elementi.")
+        tipi = tipi if tipi is not None else _tipi(db)
+        visti = []
+        for e in lista:
+            col = _elemento(db, f, e, tipi)
+            if col not in visti:
+                visti.append(col)
+        if any(c.get("ogni_tipo") for c in visti) and len(visti) > 1:
+            raise DatoNonValido("«Ogni tipo di danno» comprende già tutti i tipi: non va insieme ad altri.")
+        righe += [{"comportamento": f, **c} for c in visti]
+    for f in dati:
+        if f not in flags:
+            raise DatoNonValido(f"Un dato per «{_nome_flag(f)}», che l'abilità non ha fra i suoi comportamenti.")
+        if f not in RICHIESTI:
+            raise DatoNonValido(f"«{_nome_flag(f)}» non chiede un dato.")
+    return righe
+
+
+def imposta(db: Session, abilita_id: int, righe: Iterable[Mapping]) -> None:
+    """Il dato dei comportamenti dell'abilità diventa esattamente `righe` (già controllate da `valida`)."""
+    for r in list(db.scalars(select(AbilitaDato).where(AbilitaDato.abilita_id == abilita_id))):
+        db.delete(r)
+    db.flush()
+    for r in righe:
+        db.add(AbilitaDato(abilita_id=abilita_id, comportamento=r["comportamento"],
+                           ogni_tipo=bool(r.get("ogni_tipo")), tipo_danno_sistema=r.get("tipo_danno_sistema"),
+                           tipo_danno_voce_id=r.get("tipo_danno_voce_id"), statistica_id=r.get("statistica_id"),
+                           derivata=r.get("derivata")))
+    db.flush()
+
+
+def _uscita(r: AbilitaDato) -> dict:
+    """Un elemento come lo legge chi lo usa: `tipo_danno` (riferimento o `*`), oppure `statistica_id` / `derivata`."""
+    if r.ogni_tipo:
+        return {"tipo_danno": TD.OGNI}
+    rif = TD.da_colonne(r.tipo_danno_sistema, r.tipo_danno_voce_id)
+    if rif is not None:
+        return {"tipo_danno": rif}
+    if r.statistica_id is not None:
+        return {"statistica_id": r.statistica_id}
+    return {"derivata": r.derivata}
+
+
+def di(db: Session, abilita_ids: Iterable[int] | None = None) -> dict[int, dict[str, list[dict]]]:
+    """{id dell'abilità: {comportamento: [elemento, …]}} (`_uscita`). Chi non ha dati non compare."""
+    q = select(AbilitaDato).order_by(AbilitaDato.abilita_id, AbilitaDato.id)
+    if abilita_ids is not None:
+        ids = sorted({i for i in abilita_ids if i is not None})
+        if not ids:
+            return {}
+        q = q.where(AbilitaDato.abilita_id.in_(ids))
+    out: dict[int, dict[str, list[dict]]] = {}
+    for r in db.scalars(q):
+        out.setdefault(r.abilita_id, {}).setdefault(r.comportamento, []).append(_uscita(r))
+    return out
+
+
+def con_nomi(dati: Mapping[str, list], tipi: Mapping, statistiche: Mapping[int, str]) -> dict[str, list[dict]]:
+    """Gli elementi con il nome da mostrare (`nome`), per l'editor."""
+    def nome(e):
+        if "tipo_danno" in e:
+            return "ogni tipo di danno" if e["tipo_danno"] == TD.OGNI else TD.nome(tipi, e["tipo_danno"])
+        if e.get("statistica_id") is not None:
+            return statistiche.get(e["statistica_id"], f"statistica {e['statistica_id']}")
+        return (rules.DERIVATE.get(e.get("derivata")) or {}).get("label") or str(e.get("derivata"))
+    return {f: [{**e, "nome": nome(e)} for e in lista] for f, lista in dati.items()}
+
+
+def attivi(flags: Iterable[str], dati: Mapping[str, list]) -> list[str]:
+    """I comportamenti che agiscono davvero: quelli che non chiedono un dato, e quelli che lo chiedono e lo hanno
+    (D121: senza il dato un comportamento non agisce)."""
+    return [f for f in flags if f not in RICHIESTI or (RICHIESTI[f] is not None and dati.get(f))]
+
+
+def per_motore(dati: Mapping[str, list]) -> dict[str, list]:
+    """Il dato nella forma che il motore legge (engine.py, `come_status`): {comportamento: [riferimento del tipo di
+    danno o `*`]} per resistenza e vulnerabilità; {comportamento: [{statistica_id} o {derivata}]} per le statistiche."""
+    out: dict[str, list] = {}
+    for f, lista in dati.items():
+        if RICHIESTI.get(f) == TIPO_DANNO:
+            out[f] = [e["tipo_danno"] for e in lista if e.get("tipo_danno")]
+        else:
+            out[f] = [dict(e) for e in lista]
+    return out
+
+
+def senza_dato(db: Session) -> list[dict]:
+    """**L'elenco per l'autore** (D121, «Migrazione»): le abilità con un comportamento che chiede un dato e non ce l'ha.
+    [{id, nome, comportamento}]. Non si completano: non agiscono finché il Master non sceglie il dato."""
+    righe = db.execute(select(Voce.id, Voce.nome, VoceFlag.flag).join(VoceFlag, VoceFlag.voce_id == Voce.id)
+                       .join(Abilita, Abilita.voce_id == Voce.id).where(VoceFlag.flag.in_(list(RICHIESTI)))
+                       .order_by(Voce.id, VoceFlag.flag)).all()
+    con = set(db.execute(select(AbilitaDato.abilita_id, AbilitaDato.comportamento)).all())
+    return [{"id": i, "nome": n, "comportamento": f} for i, n, f in righe if (i, f) not in con]

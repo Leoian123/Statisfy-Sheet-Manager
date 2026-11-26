@@ -6,6 +6,9 @@ vuoti), lo modifica, lo archivia e lo riporta nel catalogo. È l'unico posto in 
 editor lo scelgono dall'elenco. Tutto si indica per id (genitore, status in cui si trasforma, i due status e il
 risultato di una combinazione); il tipo di danno è un riferimento (D41).
 **Lo status agisce in proprio (D113)**: i comportamenti sono fra i suoi `flags`, i numeri sono i suoi `modificatori`.
+**La regola di ramo (D122)**: niente categorie. `unibile` (sì, no, vuoto = ereditato), `priorita` (vuota = ereditata) ed
+`eccezione_priorita` (l'eccezione «si unisce comunque», vuota = nessuna); `genitori_ids` = i genitori in più oltre
+`parent_id`. Una combinazione può avere il risultato vuoto: accettata, i due status si tolgono e basta.
 **Ciò che uno status concede (D81)**: `concessioni` nei corpi di `POST` e `PATCH`, come per titoli, talenti, classi e
 razze (app/concessioni.py). Chi ha addosso lo status ha le concessioni vincolate finché dura; le non vincolate gli
 vengono consegnate quando lo status arriva, e restano.
@@ -49,7 +52,7 @@ class RegolaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status_a: int | str
     status_b: int | str
-    risultato: int | str
+    risultato: int | str | None = None  # D122: vuoto = i due status si tolgono e non nasce nulla
 
 
 class AllaScadenzaIn(BaseModel):
@@ -73,7 +76,11 @@ class StatusIn(BaseModel):
     descrizione: str | None = Field(None, max_length=4000)
     polarita: Literal["buono", "cattivo"] | None = None
     parent_id: int | None = None
-    categoria: str | None = Field(None, max_length=40)
+    # D122: i genitori in più (oltre `parent_id`) e la regola di ramo
+    genitori_ids: list[int] | None = Field(None, max_length=10)
+    unibile: bool | None = None
+    priorita: int | None = Field(None, ge=-1000, le=1000)
+    eccezione_priorita: int | None = Field(None, ge=-1000, le=1000)
     flags: list[str] | None = Field(None, max_length=60)
     stack_max: int | None = Field(None, ge=1, le=SI.STACK_MAX)
     soglia: int | None = Field(None, ge=1, le=SI.STACK_MAX)
@@ -93,6 +100,7 @@ class StatusIn(BaseModel):
     # D113, D118: campi tolti. Restano nel modello solo per rispondere 422 con la spiegazione (`_campi`)
     comportamenti: Any = None
     bonus: Any = None
+    categoria: Any = None  # D122
 
 
 class StatusModifica(StatusIn):
@@ -106,6 +114,10 @@ class StatusModifica(StatusIn):
 CAMPI_TOLTI = ("comportamenti", "bonus")
 CAMPO_TOLTO = ("Lo status agisce in proprio (D113): scrivi il comportamento in `flags` e il numero in `modificatori`. "
                "Ciò che lo status concede si scrive in `concessioni`.")
+# D122, D118: la categoria non c'è più, per nessuno
+CATEGORIA_TOLTA = ("La categoria non c'è più (D122): se due status possono stare insieme lo decide il ramo da cui "
+                   "discendono. Fai derivare gli status che si escludono da uno stesso status che dichiara "
+                   "`unibile` = false (come «Forma»).")
 
 
 def _catalogo(db: Session, **extra) -> dict:
@@ -120,7 +132,8 @@ def _catalogo(db: Session, **extra) -> dict:
         # proprio); `modificatori` = le sue righe, `modificatori_ereditati` = quelle degli status da cui deriva
         # (`da_id`). `concessioni` = ciò che lo status concede di suo; `concessioni_ereditate` = quelle degli status da
         # cui deriva (`da_id`), che chi lo ha addosso riceve allo stesso modo (D81)
-        "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
+        "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "genitori_ids", "polarita",
+                                         "unibile", "priorita", "eccezione_priorita",
                                          "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
                                          "tipo_danno", "flags", "alias", "propri", "archiviata", "alla_scadenza",
                                          "modificatori", "modificatori_ereditati")},
@@ -133,15 +146,14 @@ def _catalogo(db: Session, **extra) -> dict:
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],
         # ciò che serve all'editor del catalogo: i flag fra cui scegliere (`modificatore` vero = è un
-        # **comportamento**, ciò che lo status fa a chi lo porta; falso = quando finisce e le altre regole), le
-        # categorie, i tipi di danno, e quale status il motore usa quando applica da solo l'effetto di un
-        # comportamento (`basi`: scudo, salvavita…) o una trasformazione (`forma`)
+        # **comportamento**, ciò che lo status fa a chi lo porta; falso = quando finisce e le altre regole), i tipi
+        # di danno, e quale status il motore usa quando applica da solo l'effetto di un comportamento (`basi`:
+        # scudo, salvavita…). D122: la priorità della regola di ramo, con cui si confronta un'eccezione
         "flags": [{"key": f, "testo": voci.FLAGS[f], "modificatore": f in status.COMPORTAMENTI}
                   for f in status.FLAG_STATUS],
-        "categorie": [{"key": k, "testo": v} for k, v in status.CATEGORIE.items()],
         "tipi_danno": [{"rif": r, "nome": tipi["tipi"][r]["nome"], "origine": tipi["tipi"][r]["origine"],
                         "archiviata": tipi["tipi"][r]["archiviata"]} for r in tipi["ordine"]],
-        "basi": dict(tab["base"]), "forma": tab["forma"],
+        "basi": dict(tab["base"]), "priorita_regola": status.PRIORITA_REGOLA,
     }
 
 
@@ -152,6 +164,8 @@ def _campi(data: BaseModel) -> dict:
     campi = {k: getattr(data, k) for k in data.model_fields_set}
     if any(k in campi for k in CAMPI_TOLTI):
         raise HTTPException(422, CAMPO_TOLTO)
+    if "categoria" in campi:
+        raise HTTPException(422, CATEGORIA_TOLTA)
     tipo = campi.get("tipo_danno")
     if tipo is not None and tipo not in TD.SISTEMA and TD.voce_di(tipo) is None:
         raise HTTPException(422, "Il tipo di danno si indica con il suo riferimento (uno dei tipi di danno elencati "
@@ -238,6 +252,9 @@ def crea_combinazione(data: RegolaIn, user: User = Depends(current_user), db: Se
     tab = status.per_scontro(db)
     ids = []
     for campo, rif in (("Primo status", data.status_a), ("Secondo status", data.status_b), ("Risultato", data.risultato)):
+        if rif is None and campo == "Risultato":  # D122: nessun risultato, i due si annullano
+            ids.append(None)
+            continue
         sid = status.risolvi(tab, rif)
         if sid is None:
             raise HTTPException(422, f"{campo}: «{rif}» non è uno status del catalogo.")

@@ -34,6 +34,7 @@ import {
   sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, testoQuandoVale, testoSepara,
 } from "../lib/pgAbilita";
 import { erroreBozze, righeDa, testoModificatori, type Bozza } from "../lib/modificatori";
+import { erroreDati, erroreSuStatus } from "../lib/datiComportamento";
 import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
 import { useBusy } from "../lib/useCharacter";
@@ -567,7 +568,7 @@ function ChiudiCiclo({ a, cat, nome, busy, errore, chiudi, onSalva }: {
   }, []);
 
   const guasto = via === "ramo" ? (abilitaId == null ? "Scegli l'abilità dall'elenco, oppure creane una nuova." : "")
-    : problema(m) || (m.tipo === "passiva" ? erroreBozze(mods) : "");
+    : problema(m) || (m.tipo === "passiva" ? erroreBozze(mods) || erroreDati(flags, m.dati) || erroreSuStatus(m.aggiunte, m.eccezioni) : "");
   const titolo = `Chiudi il ciclo · ${a.nome} di ${nome}`;
   function salva() {
     if (guasto) return;

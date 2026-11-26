@@ -153,8 +153,10 @@ TEMPLATES: list[dict] = [
       M(E("cd_mod", lato="se", valore=-2), E("cd_mod", valore=2), mp=60)),
     T(50, RIS, "Turno extra", "Un alleato ottiene un'azione in più.", M(E("turno_mod", lato="alleato", modo="extra"))),
     T(51, META, "Copia", "Ripete l'ultima abilità usata dal bersaglio.", M(E("copia"), tiro_colpire=False)),
-    T(52, META, "Trasformazione", "Cambia forma: più evasione per tre turni.",
-      M(E("trasforma", lato="se", nome="Forma dell'acqua", turni=3,
+    # D122: una trasformazione applica uno status derivato da «Forma» (scegli quale: Lupo, Drago…, li crei in Mondo →
+    # Status); «Forma» non si unisce con le altre forme, quindi arrivata la nuova la vecchia si toglie da sola
+    T(52, META, "Trasformazione", "Cambia forma (uno status derivato da «Forma»): più evasione per tre turni.",
+      M(E("status_applica", lato="se", status="Forma", turni=3,
           figli=[E("stat_mod", lato="se", stat="evasione", valore=30, turni=3)]))),
     T(53, META, "Critici e proc", "Alta probabilità di critico e 30% di bruciare.",
       M(E("danno", F(tipo="Ignis"), critico=20,

@@ -376,16 +376,26 @@ def come_status(c: dict, ab: dict) -> dict | None:
             valore -= num(spese.get("scudo"))
     if not flags:
         return None
+    # D121: il dato dei comportamenti sta sull'abilità (i tipi di danno di una resistenza, le statistiche…): un
+    # comportamento che lo chiede arriva qui solo con il suo dato (app/uso.py), mai «per ogni tipo»
     return {"nome": ab.get("nome") or "", "polarita": "buono", "stack": 1, "turni": 0, "valore": valore, "stat": "",
             "fonte": "", "mod": {f: True for f in flags}, "dispellabile": False, "negativo": False,
-            "status_id": None, "durata_s": None, "passiva": chiave_uso(ab)}
+            "status_id": None, "durata_s": None, "passiva": chiave_uso(ab), "dati": dict(comp.get("dati") or {})}
 
 
 def spendi(ctx: "Ctx", c: dict, x: dict, flag: str, quanto: float = 1) -> None:
     """Il comportamento `flag` di una passiva (`come_status`) è stato consumato di `quanto` (§13.1). Uno scudo
     assorbito in parte resta scritto (`passive_spese`). Uno scudo esaurito o un salvavita che salva è **un uso della
     passiva** (`segna_uso`): ciò che ha consumato si azzera, e torna quando la passiva ha di nuovo un uso. Uno status
-    vero (non una passiva) si consuma sulla sua istanza: qui non c'è nulla da fare."""
+    vero (non una passiva) si consuma sulla sua istanza: qui non c'è nulla da fare. **Un effetto aggiunto** (D120)
+    si consuma sull'istanza che lo porta: lo scudo che resta si scrive lì, e uno scudo esaurito o un salvavita che
+    salva se ne va (l'istanza resta)."""
+    if x.get("_aggiunta") is not None:
+        ospite, a = x["_aggiunta"]
+        a["valore"] = num(x.get("valore"))
+        if flag == "salvavita" or (flag == "scudo" and num(a["valore"]) <= 0):
+            ospite["aggiunte"] = [y for y in ospite.get("aggiunte") or [] if y is not a]
+        return
     ku = x.get("passiva")
     if ku is None:
         return
@@ -405,15 +415,43 @@ def spendi(ctx: "Ctx", c: dict, x: dict, flag: str, quanto: float = 1) -> None:
 def statuses(c: dict, mod: str | None = None) -> list[dict]:
     """Senza `mod`: gli status che il combattente ha addosso. Con `mod` (un comportamento o un flag di `mod`):
     **tutto ciò che glielo dà adesso**, da qualunque fonte (D112): gli status addosso che lo portano e le sue
-    abilità passive che lo portano (`come_status`), ognuno solo se la sua condizione d'uso è vera (`porta`)."""
+    abilità passive che lo portano (`come_status`), ognuno solo se la sua condizione d'uso è vera (`porta`), e gli
+    **effetti aggiunti** alle istanze addosso (D120, `aggiunte_di`)."""
     out = c.get("status") or []
     if mod:
-        out = [x for x in out if porta(c, x, mod)]
+        out = [x for x in out if porta(c, x, mod)] + [x for x in aggiunte_di(c) if porta(c, x, mod)]
         for ab in c.get("abilita") or []:
             if mod in ((ab.get("comportamenti") or {}).get("flags") or ()):
                 x = come_status(c, ab)
                 if x is not None and x["mod"].get(mod):
                     out.append(x)
+    return out
+
+
+def aggiunta(tab: dict, status_id: int, valore: float) -> dict:
+    """**Un effetto aggiunto** (D120) come lo porta un'istanza nello stato: lo status di cui porta ciò che fa da sé
+    (`status_id`), l'intensità decisa alla nascita (`valore`), e dalla definizione di quello status i comportamenti
+    (`mod`, come `status.mod_di`), il segno (`negativo`) e il tipo di danno predefinito (`stat`). Lo compongono il
+    motore quando lo status nasce e chi porta nello stato le istanze salvate (app/status_istanze.py)."""
+    d = ST.definizione(tab, status_id)
+    return {"status_id": status_id, "valore": valore, "nome": d.get("nome") or str(status_id), "mod": ST.mod_di(d),
+            "negativo": "valore_negativo" in (d.get("flags") or ()), "stat": d.get("tipo") or ""}
+
+
+def aggiunte_di(c: dict) -> list[dict]:
+    """**Ciò che le istanze addosso a `c` portano in più** (D120), nella forma di uno status: il nome dell'istanza,
+    i suoi stack, la sua durata e chi l'ha causata; l'intensità, i comportamenti e il tipo dell'effetto aggiunto. Non
+    è uno status: non sta in `c["status"]`, non si dissolve né si salva da solo, e finisce con l'istanza che lo porta.
+    `_aggiunta` = (l'istanza, l'effetto): serve solo a `spendi`, e non esce mai dal motore."""
+    out = []
+    for x in c.get("status") or []:
+        for a in x.get("aggiunte") or []:
+            out.append({"nome": x.get("nome") or "", "polarita": x.get("polarita") or "buono",
+                        "stack": x.get("stack", 1), "turni": x.get("turni", 0), "valore": a.get("valore", 0),
+                        "stat": a.get("stat") or "", "fonte": x.get("fonte") or "", "mod": dict(a.get("mod") or {}),
+                        "dispellabile": False, "negativo": bool(a.get("negativo")), "status_id": a.get("status_id"),
+                        "durata_s": x.get("durata_s"), **({"nascosto": True} if x.get("nascosto") else {}),
+                        "_aggiunta": (x, a)})
     return out
 
 
@@ -478,6 +516,12 @@ def modificatori_vivi(s: dict | None, c: dict) -> list[dict]:
             out += calcolo.da_modifica(nome=x.get("nome") or "Modifica", status_id=x.get("status_id"),
                                        valore=x.get("valore"), derivata=str(x["stat"]), ordine=["", i],
                                        istanza=x.get("istanza"))
+        for a in x.get("aggiunte") or []:  # D120: ciò che l'istanza porta in più, con la sua intensità
+            righe = ST.definizione(tab, a.get("status_id")).get("modificatori") if tab else None
+            if righe:
+                out += calcolo.da_status(righe, nome=x.get("nome") or "status", status_id=a.get("status_id"),
+                                         stack=x.get("stack"), valore=a.get("valore"), ordine=["", i],
+                                         istanza=x.get("istanza"))
     return out
 
 
@@ -1079,12 +1123,22 @@ def tipo_danno(s: dict, testo) -> str:
     return TD.risolvi(tipi_danno(s), testo) or str(testo or "")
 
 
+def riferimenti_di(s: dict, x: dict, mod: str) -> list[str]:
+    """I tipi di danno a cui vale una resistenza (o vulnerabilità) `x`: quelli scritti sull'abilità (D121, `dati`) per
+    una passiva; per uno status il tipo della sua istanza, e senza tipo **ogni tipo** (la regola di sempre per uno
+    status: i suoi dati stanno sull'istanza, D113)."""
+    if "dati" in x:
+        return [r if r == TD.OGNI else tipo_danno(s, r) for r in (x["dati"].get(mod) or [])]
+    return [tipo_danno(s, x["stat"])] if x.get("stat") else [TD.OGNI]
+
+
 def type_mod(s: dict, c: dict, mod: str, tipo: str) -> float:
-    """Somma delle resistenze (o vulnerabilità) di `c` che valgono per un danno di tipo `tipo` (un riferimento):
-    quelle senza tipo, quelle di quel tipo e quelle di un tipo di cui `tipo` è un caso («Veleno forte» è Veleno)."""
+    """Somma delle resistenze (o vulnerabilità) di `c` che valgono per un danno di tipo `tipo` (un riferimento). Se
+    un tipo è coperto lo decide **una funzione sola**, `tipi_danno.coperto` (D121: derivazione, «ogni tipo», danno
+    puro)."""
     tab = tipi_danno(s)
     return sum(num(x.get("valore")) for x in statuses(c, mod)
-               if not x.get("stat") or TD.copre(tab, tipo_danno(s, x.get("stat")), tipo))
+               if any(TD.coperto(tab, r, tipo, resistenza=mod == "resistenza") for r in riferimenti_di(s, x, mod)))
 
 
 def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, crit_bonus: float = 0,
@@ -1115,15 +1169,17 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if mark or vuln:
         dmg *= 1 + (mark + vuln) / 100
         ctx.step(f"Marchio/vulnerabilità +{fmt(mark + vuln)}%")
+    # resistenze proprie del combattente, per tipo di danno: uno stato salvato prima di D41 le ha ancora per nome.
+    # Se una resistenza copre il danno lo decide `tipi_danno.coperto` (D121): il danno puro non lo copre nessuna
+    fisse = {tipo_danno(ctx.s, k): v for k, v in (tgt.get("resistenze") or {}).items()}
+    res = type_mod(ctx.s, tgt, "resistenza", tipo) \
+        + num(next((fisse[t] for t in TD.catena(tipi_danno(ctx.s), tipo)
+                    if t in fisse and TD.coperto(tipi_danno(ctx.s), t, tipo, resistenza=True)), 0))
+    if res:
+        eff_res = res * (1 - pen / 100)
+        dmg *= max(0.0, 1 - eff_res / 100)
+        ctx.step(f"Resistenza {fmt(res)}%" + (f" − penetrazione {fmt(pen)}%" if pen else ""))
     if tipo != TD.PURO:
-        # resistenze proprie del combattente, per tipo di danno: uno stato salvato prima di D41 le ha ancora per nome
-        fisse = {tipo_danno(ctx.s, k): v for k, v in (tgt.get("resistenze") or {}).items()}
-        res = type_mod(ctx.s, tgt, "resistenza", tipo) \
-            + num(next((fisse[t] for t in TD.catena(tipi_danno(ctx.s), tipo) if t in fisse), 0))
-        if res:
-            eff_res = res * (1 - pen / 100)
-            dmg *= max(0.0, 1 - eff_res / 100)
-            ctx.step(f"Resistenza {fmt(res)}%" + (f" − penetrazione {fmt(pen)}%" if pen else ""))
         if dot:
             d = 0.0
         elif tipo == TD.FISICO:
@@ -1267,7 +1323,14 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     salva le istanze (app/status_istanze.py) ne ricava l'origine.
     **L'intensità (D112)**: se `src` sta compiendo un'azione, i suoi modificatori sull'intensità di quello status (o di
     uno status da cui deriva) che valgono in quell'azione cambiano `valore` adesso, con la funzione unica. Il numero
-    resta scritto sull'istanza: vale per chiunque porti lo status e non si ricalcola dopo."""
+    resta scritto sull'istanza: vale per chiunque porti lo status e non si ricalcola dopo.
+    **Alla nascita, dalle passive di chi agisce (D120, D122)**, con la loro condizione d'uso: gli effetti aggiunti
+    («l'istanza porta anche ciò che fa lo status Y», `aggiunte`) e l'eccezione «si unisce comunque» (`eccezione`, la
+    priorità più alta fra quelle date). Si scrivono una volta e restano com'erano (D114).
+    **La regola di ramo (D122)**: uno status nuovo che non può convivere con uno già addosso passa da
+    `status.regola_di_ramo`: resta il derivato, poi la priorità più alta, poi il nuovo; l'altro si toglie. Lo stesso
+    status riapplicato segue gli stack. Uno status posseduto come tratto (passo 9) non si toglie: se dovrebbe
+    lasciare il posto, è il nuovo a non applicarsi."""
     if not tgt.get("vivo", True):
         return None
     secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
@@ -1321,6 +1384,21 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
             st["nascosto"] = True
         if ctx.abilita:
             st["abilita"] = dict(ctx.abilita)
+        if azione is not None:  # D120, D122: ciò che le passive di chi agisce danno allo status che nasce
+            dalle_passive(ctx, src, azione, d, st)
+        if sid is not None:  # D122: la regola di ramo
+            resta, via = ST.regola_di_ramo(tab, st, tgt["status"])
+            if resta and any(x.get("tratto") is not None for x in via):
+                resta, via = False, []
+            if not resta:
+                altri = [x for x in tgt["status"] if ST.convivono(tab, st, x) is False]
+                ctx.log_status([st, *altri], f"{tgt['nome']}: {nome} non si unisce a "
+                               + ", ".join(dict.fromkeys(x["nome"] for x in altri)) + ": resta quello che c'è.", None)
+                return None
+            if via:
+                remove_status(tgt, lambda x: any(x is v for v in via))
+                ctx.log_status([st, *via], f"{tgt['nome']}: {', '.join(dict.fromkeys(x['nome'] for x in via))} "
+                               f"lascia il posto a {nome}.", None)
         tgt["status"].append(st)
     ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
                    + (f" ({turni} turni)" if turni else "") + ".", None)
@@ -1342,6 +1420,30 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     return st
 
 
+def dalle_passive(ctx: Ctx, src: dict, azione: dict, d: dict, st: dict) -> None:
+    """**Ciò che le abilità passive di chi agisce danno allo status che nasce** (D120, D122): per ogni passiva di `src`
+    la cui condizione d'uso è vera in questa azione (`vale_con`), le righe che indicano lo status che nasce o uno
+    da cui deriva. Gli effetti aggiunti vanno in `st["aggiunte"]` (l'intensità vuota è quella dell'istanza, già
+    cambiata dai modificatori sull'intensità); l'eccezione «si unisce comunque» in `st["eccezione"]`, la più alta."""
+    tab = catalogo(ctx.s)
+    catena = d.get("catena") or ()
+    attivi = azione.get("attivi")
+    aggiunte, eccezioni = [], []
+    for ab in src.get("abilita") or []:
+        if not (ab.get("aggiunte") or ab.get("eccezioni")) or not vale_con(attivi, ab):
+            continue
+        for r in ab.get("aggiunte") or []:
+            y = r.get("aggiunge_status_id")
+            if r.get("status_id") in catena and ST.definizione(tab, y) and all(a["status_id"] != y for a in aggiunte):
+                aggiunte.append(aggiunta(tab, y, num(st["valore"]) if r.get("valore") is None else num(r["valore"])))
+                ctx.step(f"{st['nome']}: porta anche {aggiunte[-1]['nome']} ({ab.get('nome') or ''})")
+        eccezioni += [int(r["priorita"]) for r in ab.get("eccezioni") or [] if r.get("status_id") in catena]
+    if aggiunte:
+        st["aggiunte"] = aggiunte
+    if eccezioni:
+        st["eccezione"] = min(eccezioni)
+
+
 def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
     """Se lo status appena applicato corrisponde, con uno già addosso, a una regola di combinazione, lo annota nello
     stato (D12). Lo status resta applicato e lo scontro prosegue: chi salva lo scontro apre la richiesta di decisione
@@ -1355,7 +1457,7 @@ def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
            for x in coinvolti for r in ST.alternative(tab, x["status_id"], st["status_id"])]
     if not alt:
         return
-    nome = lambda i: ST.definizione(tab, i).get("nome") or str(i)  # noqa: E731
+    nome = lambda i: "nulla" if i is None else ST.definizione(tab, i).get("nome") or str(i)  # noqa: E731
     ctx.s.setdefault("combinazioni", []).append({"combattente": tgt["id"], "in_arrivo": st["status_id"],
                                                  "alternative": alt})
     ctx.log_status([st, *coinvolti], f"{tgt['nome']}: combinazione possibile, " + " oppure ".join(
@@ -1363,17 +1465,17 @@ def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
         + " (richiesta al Master).", None)
 
 
-def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int,
+def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int | None,
             durata_s: int = TURNO_SECONDI, valore: float = 0) -> dict:
     """Esegue una combinazione accettata (D12) con le operazioni di base: toglie i due status e applica il risultato
-    per `durata_s` secondi (0 = finché non viene rimosso). Se il combattente non li ha più entrambi non cambia nulla
-    e lo dice."""
+    per `durata_s` secondi (0 = finché non viene rimosso). **Risultato vuoto (D122)**: i due status si tolgono e
+    basta. Se il combattente non li ha più entrambi non cambia nulla e lo dice."""
     ctx = Ctx(state, None, None)
     c = C(state, cid)
     tab = catalogo(state)
     if not c.get("vivo", True):
         raise EngineError(f"{c['nome']} è a terra: la combinazione non si può più fare.")
-    if not ST.definizione(tab, risultato_id):
+    if risultato_id is not None and not ST.definizione(tab, risultato_id):
         raise EngineError("Il risultato non è uno status del catalogo.")
     due = [[x for x in c.get("status") or [] if x.get("status_id") == i] for i in (presente_id, in_arrivo_id)]
     if presente_id == in_arrivo_id or not all(due):
@@ -1381,6 +1483,9 @@ def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultat
     via = due[0] + due[1]
     remove_status(c, lambda x: any(x is v for v in via))
     # se uno dei due era nascosto al giocatore lo è anche il risultato (D53): il Master lo può sempre mostrare
+    if risultato_id is None:
+        ctx.log_status(via, f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si annullano.", None)
+        return {"esito": "ok"}
     ctx.log_status(via, f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", None)
     add_status(ctx, c, c, risultato_id, durata_s=durata_s, valore=valore, nascosto=nascosti(*via))
     return {"esito": "ok"}
@@ -1699,14 +1804,6 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             return
         ctx.log(f"{src['nome']} copia {cab['nome']}.", "azione")
         run_effects(ctx, src, mech_of(cab).effetti, [tgt["id"]], {**cab, "_m": mech_of(cab)}, key + ".copia", True)
-    elif op == "trasforma":
-        tab = catalogo(s)  # una forma toglie quella di prima: si riconoscono dalla categoria, non dal nome
-        forma = tab.get("forma")
-        if forma is None:
-            raise EngineError("Nel catalogo manca lo status di base per le trasformazioni.")
-        remove_status(tgt, lambda x: ST.definizione(tab, x.get("status_id")).get("categoria") == ST.CATEGORIA_FORMA)
-        add_status(ctx, src, tgt, forma, turni=a.turni, polarita="buono",
-                   etichetta=f"{ST.definizione(tab, forma)['nome']}: {a.nome}")
     elif op == "campo":
         s.setdefault("campo", []).append({"nome": a.nome or abn, "turni": a.turni, "fonte": src["id"],
                                           "lato": src["lato"], "effetti": [e.model_dump(mode="json") for e in eff.figli]})
@@ -2225,8 +2322,10 @@ def start_turn(ctx: Ctx, c: dict):
     c["azioni"] = {"principale": 1 + extra, "bonus": 1, "reazione": 1 + rex}
     c["lancio_doppio"] = False
     # D112: scattano gli status addosso e i danni o le cure a turno di una passiva avuta da un'altra fonte
+    # D120: e quelli che le istanze portano in più (un effetto aggiunto con un danno o una cura a turno)
     for st in [*(c.get("status") or []), *(x for f in ("tick_danno", "tick_cura") for x in statuses(c, f)
-                                            if x.get("passiva") is not None)]:
+                                            if x.get("passiva") is not None),
+               *(x for x in aggiunte_di(c) if porta(c, x, "tick_danno") or porta(c, x, "tick_cura"))]:
         scatto_status(ctx, c, st)
     if not c.get("vivo", True):
         return

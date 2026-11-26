@@ -299,6 +299,8 @@ def test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight(client, mas
     give(client, master, 1, "Sfida", M(EFF("status_applica", lato="se", status="Provocato", turni=5), mp=0))
     give(client, master, 1, "Vincolo", M(EFF("legame", lato="alleato", pct=50, turni=5), mp=0))
     with SessionLocal() as db:  # un derivato eredita il flag: finisce anche lui con lo scontro
+        # D122: qui il genitore e il derivato devono convivere: il ramo lo dichiara
+        status.modifica(db, status.id_di(db, "Provocato"), unibile=True)
         status.crea(db, "Provocato a morte", parent_id=status.id_di(db, "Provocato"))
         assert status.ha_flag(db, status.id_di(db, "Provocato a morte"), "termina_con_scontro")
         assert [d["nome"] for d in status.definizioni(db) if "termina_con_scontro" in d["flags"]] == [
@@ -334,7 +336,8 @@ def test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight(client, mas
 
 def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(client, master, p1):
     with SessionLocal() as db:
-        m = status.crea(db, "Maledizione", polarita="cattivo", flags=["persiste_alla_morte"])
+        # D122: «unibile» perché la maledizione e la sua forma antica convivano
+        m = status.crea(db, "Maledizione", polarita="cattivo", flags=["persiste_alla_morte"], unibile=True)
         status.crea(db, "Maledizione antica", parent_id=m.voce_id)  # il flag si eredita per derivazione
         db.commit()
     for nome, kw in (("Veleno", dict(valore=5, durata_s=600)), ("Scudo", dict(valore=100, perenne=True)),
@@ -437,6 +440,7 @@ def test_ability_used_from_the_sheet_applies_statuses_on_the_bearer(client, mast
 def test_manual_damage_goes_through_shield_statuses_in_order(client, master, p1):
     dai(client, master, "Scudo", valore=30, durata_s=60)
     with SessionLocal() as db:  # un secondo scudo, derivato: si riconosce dal flag, non dal nome
+        status.modifica(db, status.id_di(db, "Scudo"), unibile=True)  # D122: i due scudi convivono
         status.crea(db, "Barriera", parent_id=status.id_di(db, "Scudo"))
         db.commit()
     dai(client, master, "Barriera", valore=50, perenne=True)

@@ -26,7 +26,12 @@ Regole:
   motore riceve la tabella con `flags` e `modificatori` di ogni status e non guarda mai il nome;
 - il tipo di danno predefinito di uno status è un riferimento (D41, app/tipi_danno.py): un tipo di sistema oppure la
   voce da cui nasce. Uno status che indica se stesso è un tipo di danno (Veleno). Qui si compone anche la tabella di
-  tutti i tipi di danno del catalogo (`tipi_danno`), che il motore riceve insieme agli status.
+  tutti i tipi di danno del catalogo (`tipi_danno`), che il motore riceve insieme agli status;
+- **la regola di ramo (D122)**: niente categorie. Se due status possono stare insieme sullo stesso portatore lo
+  decide il ramo da cui entrambi discendono (`unibile` del primo antenato comune; un capostipite che non dichiara
+  nulla vale «no»), con la priorità e l'eccezione «si unisce comunque». È una funzione sola, `regola_di_ramo`, che il
+  motore chiama ovunque uno status venga applicato. Uno status può avere più genitori (`status_genitore`): il primo
+  è `parent_id`, gli altri si leggono con `genitori`.
 """
 from __future__ import annotations
 
@@ -41,7 +46,7 @@ from . import catalogo, decisioni, dei, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
-from .models import _POLARITA_STATUS, Status, StatusCombinazione, Ticket, User, VoceAlias
+from .models import _POLARITA_STATUS, Status, StatusCombinazione, StatusGenitore, Ticket, User, VoceAlias
 
 log = logging.getLogger("statisfy.status")
 
@@ -49,7 +54,9 @@ POLARITA = _POLARITA_STATUS
 TIPO_DECISIONE = "combinazione_status"
 # ciò che di una riga di `modificatore` viaggia con la definizione nello stato di uno scontro
 MOD_CAMPI = ("id", "bersaglio_tipo", "statistica_id", "risorsa_id", "derivata", "parametro", "abilita_id", "tipo", "valore")
-CATEGORIA_FORMA = "forma"  # una trasformazione toglie quella di prima: il motore lo riconosce dalla categoria
+# D122: la regola di ramo ha priorità 1; un capostipite che non dichiara la sua priorità ha 1
+PRIORITA_REGOLA = 1
+PRIORITA_RADICE = 1
 
 # Ciò che l'editor delle meccaniche elenca e che il combattente porta sull'istanza (`mod`), nell'ordine mostrato da
 # sempre: i **comportamenti** (`catalogo.COMPORTAMENTI`) e i due flag `si_rompe_*`, che dicono quando lo status finisce.
@@ -143,8 +150,9 @@ SEED_STATUS = {
                              "desc": "+50% EXP."},
 }
 # Ciò che il motore riconosceva dal nome e che ora è un dato della definizione (D4): l'Invisibile che non si applica
-# a chi è rivelato, e «Forma: …» come categoria.
-SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"categoria": CATEGORIA_FORMA},
+# a chi è rivelato. D122: «Forma» dichiara `unibile` = no (le forme che ne derivano si escludono: arrivato il Drago,
+# il Lupo si toglie), come la scrive la revisione 0042.
+SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"unibile": False},
                  # D51: hanno senso solo fra i due combattenti che li hanno creati
                  "Legame": {"flags": ["termina_con_scontro"]}, "Provocato": {"flags": ["termina_con_scontro"]},
                  # D50: la penalità e il bonus della morte; una seconda morte non li cancella
@@ -224,6 +232,117 @@ def alternative(tab: Mapping, presente_id, arrivo_id) -> list[dict]:
     cb = definizione(tab, arrivo_id).get("catena") or ()
     return [r for r in tab.get("regole") or []
             if (r["a"] in ca and r["b"] in cb) or (r["a"] in cb and r["b"] in ca)]
+
+
+# ---------------------------------------------------------------- la regola di ramo (D122)
+
+def antenati(tab: Mapping, sid) -> dict:
+    """{id: distanza}: lo status (a distanza 0) e i suoi antenati, per ogni linea (più genitori), ognuno alla distanza
+    più corta. Dalla tabella del motore (`genitori` di ogni definizione)."""
+    out = {sid: 0}
+    fronte, d = [sid], 0
+    while fronte:
+        d += 1
+        dopo = []
+        for x in fronte:
+            for g in definizione(tab, x).get("genitori") or ():
+                if g not in out:
+                    out[g] = d
+                    dopo.append(g)
+        fronte = dopo
+    return out
+
+
+def comuni(tab: Mapping, a, b) -> list:
+    """I primi antenati in comune di due status: quelli alla distanza totale più corta (più d'uno con più genitori).
+    Uno status e un suo discendente hanno come antenato comune lo status stesso. Vuoto = nessun antenato comune."""
+    da, db_ = antenati(tab, a), antenati(tab, b)
+    c = {x: da[x] + db_[x] for x in da if x in db_}
+    if not c:
+        return []
+    m = min(c.values())
+    return [x for x in c if c[x] == m]
+
+
+def eccezione_di(tab: Mapping, st: Mapping) -> int | None:
+    """La priorità dell'eccezione «si unisce comunque» di un'istanza: quella dichiarata dallo status (propria o
+    ereditata) e quella che le ha dato una passiva di chi l'ha applicata (`eccezione` sull'istanza); vale la più alta
+    (numero più basso). None = nessuna eccezione."""
+    v = [p for p in (definizione(tab, st.get("status_id")).get("eccezione"), st.get("eccezione")) if p is not None]
+    return min(v) if v else None
+
+
+def convivono(tab: Mapping, nuovo: Mapping, vecchio: Mapping) -> bool | None:
+    """**Due istanze possono stare sullo stesso portatore?** (D122). None = è lo stesso status: non passa dalla regola
+    di ramo, segue la logica degli stack. Senza antenati comuni convivono sempre. Altrimenti decide il valore di
+    `unibile` dei primi antenati comuni (con più antenati alla stessa distanza vale «no» se anche uno solo lo dice),
+    con la priorità della regola (1), contro le eccezioni «si unisce comunque» delle due istanze: vince la priorità
+    più alta (numero più basso) e, a parità, «no»."""
+    a, b = nuovo.get("status_id"), vecchio.get("status_id")
+    if a is None or b is None:
+        return True  # un'etichetta senza meccanica non è uno status del catalogo
+    if a == b:
+        return None
+    nca = comuni(tab, a, b)
+    if not nca:
+        return True
+    voci = [(PRIORITA_REGOLA, all(bool(definizione(tab, x).get("unibile")) for x in nca))]
+    for ist in (nuovo, vecchio):
+        p = eccezione_di(tab, ist)
+        if p is not None:
+            voci.append((p, True))
+    migliore = min(p for p, _ in voci)
+    return all(v for p, v in voci if p == migliore)
+
+
+def chi_resta(tab: Mapping, nuovo_id, vecchio_id) -> str:
+    """Fra due status che non possono convivere, quale resta: `nuovo` o `vecchio` (D122).
+    1. Il derivato, se uno dei due discende dall'altro.
+    2. Altrimenti quello con la priorità più alta (numero più basso).
+    3. A parità, il nuovo arrivato."""
+    if vecchio_id in antenati(tab, nuovo_id):
+        return "nuovo"
+    if nuovo_id in antenati(tab, vecchio_id):
+        return "vecchio"
+    pn = definizione(tab, nuovo_id).get("priorita", PRIORITA_RADICE)
+    pv = definizione(tab, vecchio_id).get("priorita", PRIORITA_RADICE)
+    return "vecchio" if pv < pn else "nuovo"
+
+
+def regola_di_ramo(tab: Mapping, nuovo: Mapping, addosso: Iterable[Mapping]) -> tuple[bool, list]:
+    """**La regola di ramo, in un punto solo** (D122): `nuovo` è l'istanza che sta arrivando, `addosso` quelle che il
+    portatore ha già. Ritorna (il nuovo resta?, le istanze da togliere). Se anche uno solo degli status addosso che
+    non convivono con il nuovo resta al suo posto, il nuovo non si applica e non si toglie nulla. Lo stesso status
+    riapplicato non conta qui (stack). Chi chiama toglie le istanze con l'operazione di sempre (`rimuovi`)."""
+    via = []
+    for x in addosso:
+        if convivono(tab, nuovo, x) is not False:
+            continue
+        if chi_resta(tab, nuovo.get("status_id"), x.get("status_id")) == "vecchio":
+            return False, []
+        via.append(x)
+    return True, via
+
+
+def _ramo(genitori: Mapping, dichiarati: Mapping) -> dict:
+    """{id: (unibile, priorità, eccezione)} come valgono, con l'eredità di D122: un valore non dichiarato si eredita.
+    `unibile`: con più genitori vale «no» se anche uno solo lo dice; un capostipite che non dichiara vale «no».
+    Priorità: con più genitori la più alta (numero più basso); un capostipite che non la dichiara ha 1. Eccezione: la
+    più alta fra quelle dei genitori, oppure nessuna. `dichiarati` = {id: (unibile, priorita, eccezione)} propri."""
+    memo: dict = {}
+
+    def val(sid, visti=()):
+        if sid in memo:
+            return memo[sid]
+        u, p, e = dichiarati.get(sid, (None, None, None))
+        madri = [g for g in genitori.get(sid) or () if g not in visti and g in dichiarati]
+        su = [val(g, (*visti, sid)) for g in madri]
+        out = (u if u is not None else (all(x[0] for x in su) if su else False),
+               p if p is not None else (min(x[1] for x in su) if su else PRIORITA_RADICE),
+               e if e is not None else min((x[2] for x in su if x[2] is not None), default=None))
+        memo[sid] = out
+        return out
+    return {sid: val(sid) for sid in dichiarati}
 
 
 # ---------------------------------------------------------------- durate (D15) e portatori
@@ -334,22 +453,28 @@ def mod_di(d: Mapping) -> dict:
 def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict | None = None) -> dict:
     """Ciò che il motore sa degli status, in una forma che si salva nello stato dello scontro (solo JSON):
     def{"<id>": definizione con flag ereditati e catena}, nomi{nome o alias in forma di confronto: id},
-    base{flag: id dello status di base}, forma (id dello status di base della categoria `forma`), regole[],
+    base{flag: id dello status di base}, regole[],
     tipi_danno (la tabella dei tipi di danno di app/tipi_danno.py, D41: viaggia insieme agli status perché il motore
-    la riceve negli stessi punti). In ogni definizione `tipo` è il riferimento del tipo di danno predefinito."""
+    la riceve negli stessi punti). In ogni definizione `tipo` è il riferimento del tipo di danno predefinito.
+    D122: in ogni definizione `genitori` (i genitori diretti, per id), `unibile`, `priorita` ed `eccezione` come
+    valgono (ereditati): ciò che serve alla regola di ramo (`regola_di_ramo`)."""
     defs = list(defs)
-    tab: dict = {"def": {}, "nomi": {}, "base": {}, "forma": None, "regole": [dict(r) for r in regole],
+    tab: dict = {"def": {}, "nomi": {}, "base": {}, "regole": [dict(r) for r in regole],
                  "tipi_danno": tipi_danno if tipi_danno is not None else TD.tabella(status=defs)}
     for d in defs:
         tab["def"][str(d["id"])] = {
             "id": d["id"], "nome": d["nome"], "polarita": d["polarita"], "stack_max": d["stack_max"],
             "soglia": d["soglia"], "diventa_id": d["diventa_id"], "dispellabile": d["dispellabile"],
             "durata_suggerita_s": d.get("durata_suggerita_s"),
-            "tipo": d["tipo_danno"] or "", "categoria": d["categoria"], "flags": list(d["flags"]),
+            "tipo": d["tipo_danno"] or "", "flags": list(d["flags"]),
             "catena": list(d["catena"]),
             # D113 §6: {status_id, secondi} oppure None (letta da `alla_scadenza`)
             "alla_scadenza": ({"status_id": d["alla_scadenza"]["status_id"], "secondi": d["alla_scadenza"]["secondi"]}
                               if d.get("alla_scadenza") else None),
+            # D122: la regola di ramo
+            "genitori": list(d.get("genitori_ids") or ([d["parent_id"]] if d.get("parent_id") is not None else [])),
+            "unibile": bool(d.get("unibile")), "priorita": d.get("priorita", PRIORITA_RADICE),
+            "eccezione": d.get("eccezione_priorita"),
             # le righe di `modificatore` dello status, ereditate e proprie, ridotte a ciò che serve al calcolo (passo
             # 8, D113): il motore le applica a chi porta lo status, con l'intensità e gli stack dell'istanza
             "modificatori": [{k: r.get(k) for k in MOD_CAMPI}
@@ -364,8 +489,6 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
         d = next((d for d in radici if flag in d["flags"]), None)
         if d is not None:
             tab["base"][flag] = d["id"]
-    forma = next((d for d in radici if d["categoria"] == CATEGORIA_FORMA), None)
-    tab["forma"] = forma["id"] if forma else None
     return tab
 
 
@@ -375,17 +498,28 @@ def _tutti(db: Session) -> list[Status]:
     return list(db.scalars(select(Status).order_by(Status.voce_id)))
 
 
-def genitori(db: Session) -> dict[int, int | None]:
-    """{id dello status: id di quello da cui deriva, o None}: ciò che serve a `catena_di`."""
-    return dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
+def genitori(db: Session) -> dict[int, list[int]]:
+    """{id dello status: i suoi genitori}: prima `parent_id` (il primo genitore), poi gli altri (`status_genitore`,
+    D122), per id. Chi non deriva da nulla ha un elenco vuoto. È ciò che serve a `catena_di`, e l'unico punto che
+    mette insieme le due fonti (come `abilita.genitori` per le abilità, D99)."""
+    out: dict[int, list[int]] = {vid: ([madre] if madre is not None else [])
+                                 for vid, madre in db.execute(select(Status.voce_id, Status.parent_id))}
+    for vid, g in db.execute(select(StatusGenitore.status_id, StatusGenitore.genitore_id)
+                             .order_by(StatusGenitore.status_id, StatusGenitore.genitore_id)):
+        if vid in out and g not in out[vid]:
+            out[vid].append(g)
+    return out
 
 
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
-    lo conserva). Un derivato eredita dal genitore i flag, i modificatori e i campi che lascia vuoti (categoria,
-    durata suggerita, stack massimi, soglia, tipo di danno, «alla scadenza applica»); polarità e «dissolvibile» sono
-    sempre i suoi. `alla_scadenza` = {status_id, nome, secondi} oppure None (D113 §6: la coppia si eredita intera).
-    `catena` = lui e i suoi antenati. `tipo_danno` è un riferimento (app/tipi_danno.py): un tipo di sistema oppure
+    lo conserva). Un derivato eredita dal genitore i flag, i modificatori e i campi che lascia vuoti (durata
+    suggerita, stack massimi, soglia, tipo di danno, «alla scadenza applica»); polarità e «dissolvibile» sono sempre
+    i suoi. `alla_scadenza` = {status_id, nome, secondi} oppure None (D113 §6: la coppia si eredita intera).
+    `catena` = lui e i suoi antenati, di ogni linea (più genitori, D122: un campo vuoto si eredita dal più vicino, e
+    fra due alla stessa distanza dal primo genitore). `genitori_ids` = i genitori diretti (il primo è `parent_id`).
+    **La regola di ramo (D122)**: `unibile`, `priorita` ed `eccezione_priorita` come valgono, con l'eredità (`_ramo`);
+    quelli dichiarati sono in `propri`. `tipo_danno` è un riferimento (app/tipi_danno.py): un tipo di sistema oppure
     `voce:<id>`.
     **Ciò che lo status fa da sé a chi lo porta (D113)**:
     - `flags` = i suoi flag e quelli che eredita, comportamenti compresi (`FLAG_STATUS`); `flags_propri` = i soli
@@ -395,7 +529,8 @@ def definizioni(db: Session) -> list[dict]:
     Ciò che lo status **concede** (D81) non è qui: è delle concessioni (app/concessioni.py)."""
     tutti = _tutti(db)
     per_id = {s.voce_id: s for s in tutti}
-    genitori = {s.voce_id: s.parent_id for s in tutti}
+    madri = {k: v for k, v in genitori(db).items() if k in per_id}
+    ramo = _ramo(madri, {s.voce_id: (s.unibile, s.priorita, s.eccezione_priorita) for s in tutti})
     propri = catalogo.flag_di(db, per_id)
     alias: dict[int, list[str]] = {}
     if per_id:
@@ -405,7 +540,7 @@ def definizioni(db: Session) -> list[dict]:
     mods = MOD.di_voci(db, list(per_id))
     out = []
     for s in tutti:
-        catena = catena_di(genitori, s.voce_id)
+        catena = catena_di(madri, s.voce_id)
         antenati = [per_id[i] for i in catena]
 
         def ereditato(campo: str):
@@ -415,7 +550,8 @@ def definizioni(db: Session) -> list[dict]:
         con_scadenza = next((a for a in antenati if a.alla_scadenza_status_id is not None), None)
         out.append({
             "id": s.voce_id, "nome": s.voce.nome, "descrizione": s.voce.descrizione, "parent_id": s.parent_id,
-            "catena": catena, "categoria": ereditato("categoria"), "polarita": s.polarita,
+            "catena": catena, "genitori_ids": list(madri.get(s.voce_id) or []), "polarita": s.polarita,
+            "unibile": ramo[s.voce_id][0], "priorita": ramo[s.voce_id][1], "eccezione_priorita": ramo[s.voce_id][2],
             "durata_suggerita_s": ereditato("durata_suggerita_s"), "stack_max": ereditato("stack_max"),
             "soglia": con_soglia.soglia if con_soglia else None,
             "diventa_id": con_soglia.diventa_id if con_soglia else None,
@@ -429,8 +565,9 @@ def definizioni(db: Session) -> list[dict]:
             "modificatori": list(mods.get(s.voce_id, [])),
             "modificatori_ereditati": [{**r, "da_id": a} for a in reversed(catena[1:]) for r in mods.get(a, [])],
             # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
-            "propri": {"categoria": s.categoria, "durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
+            "propri": {"durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
                        "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(s, per_id),
+                       "unibile": s.unibile, "priorita": s.priorita, "eccezione_priorita": s.eccezione_priorita,
                        "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
             "archiviata": s.voce.stato == "archiviata"})
     return out
@@ -458,7 +595,7 @@ def ha_flag(db: Session, status_id: int, flag: str) -> bool:
 
 def deriva_da(db: Session, status_id: int, antenato_id: int) -> bool:
     """Lo status è `antenato_id` o ne deriva (a qualunque distanza)?"""
-    return antenato_id in catena_di({s.voce_id: s.parent_id for s in _tutti(db)}, status_id)
+    return antenato_id in catena_di(genitori(db), status_id)
 
 
 def regole(db: Session) -> list[dict]:
@@ -533,10 +670,11 @@ def _esiste(db: Session, status_id, cosa: str) -> Status:
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: str | None = None,
-         parent_id: int | None = None, categoria: str | None = None, flags: Iterable[str] = (),
+         parent_id: int | None = None, genitori_ids: Iterable[int] = (), flags: Iterable[str] = (),
          stack_max: int | None = None, soglia: int | None = None, diventa_id: int | None = None,
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
          danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
+         unibile: bool | None = None, priorita: int | None = None, eccezione_priorita: int | None = None,
          modificatori: Iterable[Mapping] | None = None, alla_scadenza: Mapping | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
     Con `parent_id` è un derivato: eredita i flag, i modificatori e i campi lasciati vuoti; `flags` sono quelli in
@@ -549,7 +687,9 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     il suo nome: un tipo di sistema, una sfera, un dominio divino, un altro status); `danno_proprio` = lo status
     infligge un danno suo e diventa lui stesso un tipo di danno, come Veleno.
     `alla_scadenza` = {status_id, secondi} (D113 §6): quando un'istanza scade per durata, chi la portava riceve
-    quello status per quei secondi."""
+    quello status per quei secondi.
+    **La regola di ramo (D122)**: `genitori_ids` = i genitori in più oltre `parent_id` (`status_genitore`);
+    `unibile`, `priorita` ed `eccezione_priorita` vuoti = non dichiarati (si ereditano)."""
     genitore = _esiste(db, parent_id, "Genitore") if parent_id is not None else None
     scadenza = _alla_scadenza(db, alla_scadenza)
     polarita = polarita or (genitore.polarita if genitore else None)
@@ -563,7 +703,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
         _esiste(db, diventa_id, "Lo status in cui si trasforma")
         if soglia is None:
             raise StatusNonValido("Per trasformarsi in un altro status serve la soglia di stack.")
-    categoria = _categoria(categoria)
+    unibile, priorita, eccezione_priorita = _ramo_dichiarato(unibile, priorita, eccezione_priorita)
     sistema, tipo_voce = None, None
     if str(tipo_danno or "").strip():
         if danno_proprio:
@@ -576,7 +716,8 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
         catalogo.imposta_alias(db, voce, alias or ())
     except catalogo.VoceNonValida as e:
         raise StatusNonValido(str(e)) from None
-    s = Status(voce_id=voce.id, parent_id=parent_id, categoria=categoria, polarita=polarita,
+    s = Status(voce_id=voce.id, parent_id=parent_id, unibile=unibile, priorita=priorita,
+               eccezione_priorita=eccezione_priorita, polarita=polarita,
                durata_suggerita_s=durata_suggerita_s, stack_max=stack_max, soglia=soglia, diventa_id=diventa_id,
                dispellabile=(genitore.dispellabile if genitore else True) if dispellabile is None else bool(dispellabile),
                tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce,
@@ -587,7 +728,59 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
         catalogo.imposta_flag(db, voce, f)
     if modificatori:
         _modificatori(db, voce, modificatori)
+    if genitori_ids:
+        imposta_genitori(db, s.voce_id, genitori_ids)
     return s
+
+
+def _ramo_dichiarato(unibile, priorita, eccezione) -> tuple:
+    """I tre dati della regola di ramo (D122), controllati: `unibile` sì/no/vuoto, le due priorità interi o vuote."""
+    if unibile is not None and not isinstance(unibile, bool):
+        raise StatusNonValido("«Unibile»: sì, no, oppure vuoto (si eredita).")
+    for cosa, v in (("La priorità", priorita), ("La priorità dell'eccezione", eccezione)):
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not -1000 <= v <= 1000):
+            raise StatusNonValido(f"{cosa}: un numero intero (più basso = precedenza più alta), oppure vuoto.")
+    return unibile, priorita, eccezione
+
+
+def altri_genitori(db: Session, status_id: int) -> list[int]:
+    """I genitori in più di uno status (D122), per id: quelli oltre `parent_id`."""
+    return list(db.scalars(select(StatusGenitore.genitore_id).where(StatusGenitore.status_id == status_id)
+                           .order_by(StatusGenitore.genitore_id)))
+
+
+def imposta_genitori(db: Session, status_id: int, genitori_ids: Iterable[int]) -> list[int]:
+    """**I genitori in più di uno status diventano quelli indicati** (D122, come `abilita.imposta_genitori` di D99:
+    «Ustione da freddo» deriva da «Assiderato» e da «Scottato»). Il primo genitore resta `parent_id`. Regole:
+    - si aggiungono a un derivato: prima il primo genitore;
+    - mai sé stesso, mai il primo genitore due volte, mai un suo discendente (nessun ciclo, per nessuna linea).
+    Ritorna gli id salvati."""
+    s = _esiste(db, status_id, "Status")
+    if isinstance(genitori_ids, (str, bytes)) or not isinstance(genitori_ids, Iterable):
+        raise StatusNonValido("Genitori: un elenco di id di status.")
+    voluti = list(dict.fromkeys(genitori_ids))
+    if any(isinstance(g, bool) or not isinstance(g, int) for g in voluti):
+        raise StatusNonValido("Genitori: un elenco di id di status.")
+    if voluti:
+        if s.parent_id is None:
+            raise StatusNonValido("Un genitore in più si aggiunge a un derivato: indica prima da quale status deriva.")
+        tutti = genitori(db)
+        sotto = {x for x in tutti if x != s.voce_id and s.voce_id in catena_di(tutti, x)}
+        for g in voluti:
+            madre = _esiste(db, g, "Genitore")
+            if g == s.voce_id or g in sotto:
+                raise StatusNonValido("Uno status non può derivare da se stesso, nemmeno passando da altri status.")
+            if g == s.parent_id:
+                raise StatusNonValido(f"«{madre.voce.nome}» è già lo status da cui deriva: non si indica due volte.")
+    attuali = {r.genitore_id: r for r in db.scalars(select(StatusGenitore).where(StatusGenitore.status_id == s.voce_id))}
+    for g, riga in attuali.items():
+        if g not in voluti:
+            db.delete(riga)
+    for g in voluti:
+        if g not in attuali:
+            db.add(StatusGenitore(status_id=s.voce_id, genitore_id=g))
+    db.flush()
+    return voluti
 
 
 def _flags(flags) -> list[str]:
@@ -611,17 +804,8 @@ def _modificatori(db: Session, voce, righe) -> None:
 
 # ---------------------------------------------------------------- editor del catalogo (Mondo → Status)
 
-# Le categorie che il motore conosce: status della stessa categoria si escludono a vicenda. Come i flag, una categoria
-# senza codice che la legge non farebbe nulla: l'elenco cresce insieme al motore.
-CATEGORIE = {CATEGORIA_FORMA: "Forma: una trasformazione o postura toglie quella di prima (D46)"}
+# D122: niente categorie. Se due status si escludono lo decide il ramo da cui discendono (`regola_di_ramo`).
 _MANCA = object()  # in `modifica`: campo non indicato
-
-
-def _categoria(categoria) -> str | None:
-    c = str(categoria or "").strip().lower() or None
-    if c is not None and c not in CATEGORIE:
-        raise StatusNonValido(f"«{c}» non è una categoria di status. Valgono: {', '.join(CATEGORIE)}, oppure nessuna.")
-    return c
 
 
 def _tipo_danno(db: Session, tipo_danno) -> tuple[str | None, int | None]:
@@ -669,13 +853,15 @@ def _intero(v, cosa: str) -> int | None:
 
 
 def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, polarita=_MANCA, parent_id=_MANCA,
-             categoria=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
+             genitori_ids=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
              durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
-             alias=_MANCA, modificatori=_MANCA, alla_scadenza=_MANCA) -> Status:
+             alias=_MANCA, modificatori=_MANCA, alla_scadenza=_MANCA, unibile=_MANCA, priorita=_MANCA,
+             eccezione_priorita=_MANCA) -> Status:
     """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
     indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
     genitore. `flags` = i flag propri, comportamenti compresi (D113; quelli ereditati non si tolgono qui: si toglie
-    la derivazione). `modificatori` = le sue righe, tutte (quelle ereditate sono del genitore).
+    la derivazione). `modificatori` = le sue righe, tutte (quelle ereditate sono del genitore). D122: `genitori_ids` =
+    i genitori in più (tutti); `unibile`, `priorita`, `eccezione_priorita` vuoti = si ereditano.
     Cambiando il nome, quello di prima resta fra gli altri nomi: le abilità scritte sulle schede lo ritrovano."""
     s = _esiste(db, status_id, "Status")
     if flags is not _MANCA:
@@ -701,15 +887,26 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
             raise StatusNonValido(f"La polarità di uno status è una fra: {', '.join(POLARITA)}.")
         s.polarita = polarita
     if parent_id is not _MANCA:
+        altri = list(genitori_ids) if genitori_ids is not _MANCA and genitori_ids else (
+            [] if genitori_ids is not _MANCA else altri_genitori(db, s.voce_id))
         if parent_id is not None:
             _esiste(db, parent_id, "Genitore")
-            genitori = {x.voce_id: x.parent_id for x in _tutti(db)}
-            genitori[s.voce_id] = parent_id
-            if s.voce_id in catena_di(genitori, parent_id):
+            tutti = genitori(db)
+            tutti[s.voce_id] = [parent_id, *(g for g in altri if g != parent_id)]
+            if s.voce_id in catena_di(tutti, parent_id):
                 raise StatusNonValido("Uno status non può derivare da se stesso, nemmeno passando da altri status.")
+            if parent_id in altri and genitori_ids is _MANCA:
+                raise StatusNonValido("Quello status è già fra i suoi genitori in più: toglilo da lì prima.")
+        elif altri:
+            raise StatusNonValido("Uno status senza un primo genitore non ne ha altri: togli prima i genitori in più.")
         s.parent_id = parent_id
-    if categoria is not _MANCA:
-        s.categoria = _categoria(categoria)
+        db.flush()
+    if genitori_ids is not _MANCA:
+        imposta_genitori(db, s.voce_id, genitori_ids or [])
+    if unibile is not _MANCA or priorita is not _MANCA or eccezione_priorita is not _MANCA:
+        s.unibile, s.priorita, s.eccezione_priorita = _ramo_dichiarato(
+            s.unibile if unibile is _MANCA else unibile, s.priorita if priorita is _MANCA else priorita,
+            s.eccezione_priorita if eccezione_priorita is _MANCA else eccezione_priorita)
     if stack_max is not _MANCA:
         s.stack_max = _intero(stack_max, "Gli stack massimi")
     if soglia is not _MANCA:
@@ -778,18 +975,22 @@ def archivia(db: Session, status_id: int, archiviata: bool = True) -> Status:
     return s
 
 
-def crea_regola(db: Session, status_a_id: int, status_b_id: int, risultato_id: int, *,
+def crea_regola(db: Session, status_a_id: int, status_b_id: int, risultato_id: int | None, *,
                 creata_da: int | None = None) -> StatusCombinazione:
     """Nuova regola di combinazione (D12): chi ha addosso i due status può vederli diventare `risultato_id`. L'ordine
-    dei due non conta. La stessa regola non si scrive due volte."""
+    dei due non conta. La stessa regola non si scrive due volte. **Risultato vuoto (D122)**: accettata, i due status
+    si tolgono e non nasce nulla («si annullano»)."""
     a = _esiste(db, status_a_id, "Primo status").voce_id
     b = _esiste(db, status_b_id, "Secondo status").voce_id
-    _esiste(db, risultato_id, "Risultato")
+    if risultato_id is not None:
+        _esiste(db, risultato_id, "Risultato")
     if a == b:
         raise StatusNonValido("Una combinazione riguarda due status diversi: per lo stesso status c'è la soglia di stack.")
     a, b = min(a, b), max(a, b)
+    uguale = StatusCombinazione.risultato_id.is_(None) if risultato_id is None \
+        else StatusCombinazione.risultato_id == risultato_id
     if db.scalar(select(StatusCombinazione).where(StatusCombinazione.status_a_id == a, StatusCombinazione.status_b_id == b,
-                                                  StatusCombinazione.risultato_id == risultato_id)) is not None:
+                                                  uguale)) is not None:
         raise StatusNonValido("Questa regola di combinazione esiste già.")
     r = StatusCombinazione(status_a_id=a, status_b_id=b, risultato_id=risultato_id, creata_da=creata_da)
     db.add(r)
@@ -818,7 +1019,7 @@ def seed_righe() -> list[dict]:
         out.append({"nome": nome, "descrizione": d["desc"], "polarita": d["polarita"], "stack_max": d.get("stack_max"),
                     "soglia": d.get("soglia"), "diventa": d.get("diventa"), "flags": flags,
                     "tipo_danno": d.get("tipo") if d.get("tipo") != nome else None,
-                    "danno_proprio": d.get("tipo") == nome, "categoria": extra.get("categoria"),
+                    "danno_proprio": d.get("tipo") == nome, "unibile": extra.get("unibile"),
                     "dispellabile": d.get("dispellabile", True), "durata_suggerita_s": SEED_DURATE.get(nome)})
     return out
 
@@ -843,7 +1044,7 @@ class Alternativa(BaseModel):
     model_config = ConfigDict(extra="forbid")
     regola_id: int
     presente_id: int
-    risultato_id: int
+    risultato_id: int | None = None  # D122: vuoto = i due status si tolgono e non nasce nulla
 
 
 class ContenutoCombinazione(BaseModel):
@@ -851,7 +1052,8 @@ class ContenutoCombinazione(BaseModel):
     Il portatore è uno fra `pg_id`, `npc_id` e `creatura_id` (l'esemplare). `scontro_id` + `combattente_id` dicono in
     quale scontro è stata riconosciuta, e sono l'unico riferimento per un'evocazione, che vive solo nello scontro.
     `presente_id` e `risultato_id` sono la combinazione scelta: già compilati se l'alternativa è una sola, vuoti se
-    sono più di una (il decisore accetta «con modifiche» indicando quale). `durata_s` = durata del risultato in
+    sono più di una (il decisore accetta «con modifiche» indicando quale). `regola_id` = la regola scelta: dice anche
+    quando il risultato è vuoto (D122: i due status si tolgono e non nasce nulla). `durata_s` = durata del risultato in
     secondi (vuoto: la durata suggerita dello status, altrimenti un turno; 0 = finché non viene rimosso);
     `valore` = la sua intensità."""
     model_config = ConfigDict(extra="forbid")
@@ -864,6 +1066,7 @@ class ContenutoCombinazione(BaseModel):
     alternative: list[Alternativa] = Field(min_length=1, max_length=20)
     presente_id: int | None = None
     risultato_id: int | None = None
+    regola_id: int | None = None
     durata_s: int | None = Field(None, ge=0, le=366 * 24 * 3600)
     valore: float = Field(0, ge=-1e9, le=1e9, allow_inf_nan=False)
 
@@ -875,6 +1078,17 @@ class ContenutoCombinazione(BaseModel):
         if quanti == 0 and (self.scontro_id is None or self.combattente_id is None):
             raise ValueError("Serve un portatore (pg_id, npc_id o creatura_id) oppure il combattente di uno scontro.")
         return self
+
+    def scelta(self) -> tuple[int, int | None] | None:
+        """La combinazione scelta: (presente_id, risultato_id; vuoto = nulla, D122), oppure None se non è detta.
+        `presente_id` con `risultato_id`, come sempre; con il risultato vuoto decide `regola_id` (l'alternativa di
+        quella regola)."""
+        if self.presente_id is not None and self.risultato_id is not None:
+            return self.presente_id, self.risultato_id
+        if self.regola_id is not None:
+            a = next((a for a in self.alternative if a.regola_id == self.regola_id), None)
+            return (a.presente_id, a.risultato_id) if a is not None else None
+        return None
 
     def portatore(self) -> dict:
         return {k: v for k, v in (("pg_id", self.pg_id), ("npc_id", self.npc_id), ("creatura_id", self.creatura_id))
@@ -895,7 +1109,7 @@ def proponi_combinazioni(db: Session, scontro_id: int | None, stato: dict) -> li
         return []
     aperte = [t.contenuto or {} for t in db.scalars(select(Ticket).where(
         Ticket.decisione_tipo == TIPO_DECISIONE, Ticket.status.in_(decisioni.APERTE)))]
-    nome = lambda sid: definizione(tab, sid).get("nome") or f"status {sid}"  # noqa: E731
+    nome = lambda sid: "nulla" if sid is None else definizione(tab, sid).get("nome") or f"status {sid}"  # noqa: E731
 
     def chiave(c: dict):
         chi = tuple(c.get(k) for k in ("pg_id", "npc_id", "creatura_id"))
@@ -909,7 +1123,10 @@ def proponi_combinazioni(db: Session, scontro_id: int | None, stato: dict) -> li
         dove = {"scontro_id": scontro_id, "combattente_id": p["combattente"]} if scontro_id is not None else {}
         contenuto = {**portatore_di(cb), **dove, "in_arrivo_id": p["in_arrivo"],
                      "alternative": alt, "presente_id": alt[0]["presente_id"] if len(alt) == 1 else None,
-                     "risultato_id": alt[0]["risultato_id"] if len(alt) == 1 else None}
+                     "risultato_id": alt[0]["risultato_id"] if len(alt) == 1 else None,
+                     # D122: con il risultato vuoto la scelta la dice la regola
+                     **({"regola_id": alt[0]["regola_id"]} if len(alt) == 1 and alt[0]["risultato_id"] is None
+                        else {})}
         if any(chiave(c) == chiave(contenuto) for c in aperte):
             continue
         chi = cb.get("nome") or p["combattente"]
@@ -918,7 +1135,7 @@ def proponi_combinazioni(db: Session, scontro_id: int | None, stato: dict) -> li
             db, TIPO_DECISIONE, contenuto, autore_tipo="sistema", autore_id=master.id,
             titolo=f"Combinazione di status su {chi}: {righe[0]}" + (f" (+{len(righe) - 1})" if len(righe) > 1 else ""),
             testo=f"{chi} ha addosso status che si possono combinare:\n" + "\n".join(f"- {r}" for r in righe)
-                  + "\nAccettando, i due status si tolgono e si applica il risultato."
+                  + "\nAccettando, i due status si tolgono e si applica il risultato (se è «nulla», non nasce niente)."
                   + (" Lo scontro intanto prosegue." if scontro_id is not None else ""))
         aperte.append(contenuto)
         fatte.append(tk)

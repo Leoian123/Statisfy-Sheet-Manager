@@ -980,7 +980,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (path === "/catalogo/creature") return ok({ creature: [], rarita: [] });
     if (path === "/titoli") return ok({ titoli: [], rarita: [], concedibili: { modi: [], abilita: [], status: [] } });
     if (path === "/talenti") return ok({ talenti: [], rarita: [], concedibili: { modi: [], abilita: [], status: [] } });
-    if (path === "/status") return ok({ status: [], combinazioni: [], turno_secondi: 6, flags: [], categorie: [], tipi_danno: [], basi: {}, forma: null });
+    if (path === "/status") return ok({ status: [], combinazioni: [], turno_secondi: 6, flags: [], tipi_danno: [], basi: {}, priorita_regola: 1 });
   }
   return err(404, "Rotta non trovata.");
 }

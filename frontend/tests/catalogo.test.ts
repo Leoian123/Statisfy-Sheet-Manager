@@ -101,9 +101,11 @@ test("il giudizio di una sfera su un'altra è quello scritto, altrimenti il pred
 
 function st(id: number, nome: string, p: Partial<StatusCat> = {}): StatusCat {
   return {
-    ...voce(id, nome), descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true, categoria: null, durata_suggerita_s: null,
+    ...voce(id, nome), descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true, durata_suggerita_s: null,
+    genitori_ids: [], unibile: false, priorita: 1, eccezione_priorita: null,
     stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null, flags: [], flags_propri: [],
-    propri: { categoria: null, durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null }, ...p,
+    propri: { durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null,
+              unibile: null, priorita: null, eccezione_priorita: null }, ...p,
   };
 }
 const VELENO = st(1, "Veleno", { flags: ["tick_danno"], flags_propri: ["tick_danno"], tipo_danno: "voce:1", durata_suggerita_s: 18, stack_max: 10 });
@@ -116,9 +118,8 @@ const CAT: SezStatus = {
   status: [VELENO, FORTE, LETALE, GELO, CONGELATO, SCUDO], combinazioni: [], turno_secondi: 6,
   flags: [{ key: "tick_danno", testo: "Subisce danni a inizio turno", modificatore: true }, { key: "marchio", testo: "Subisce +valore% danni", modificatore: true },
           { key: "scudo", testo: "Assorbe danni", modificatore: true }],
-  categorie: [{ key: "forma", testo: "Forma" }],
   tipi_danno: [{ rif: "fisico", nome: "fisico", origine: "sistema", archiviata: false }, { rif: "voce:1", nome: "Veleno", origine: "status", archiviata: false }],
-  basi: { scudo: 6 }, forma: null,
+  basi: { scudo: 6 }, priorita_regola: 1,
 };
 
 test("uno status non può derivare da se stesso né da un suo derivato; gli archiviati non si propongono", () => {
