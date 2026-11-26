@@ -41,7 +41,7 @@ export interface StatRow {
   /** Bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano. */
   oggetti: number;
   note?: string | null;
-  /** C'è solo se un modificatore (status, specializzazione…) tocca il totale: la spiegazione del calcolo (D17). */
+  /** C'è solo se un modificatore (di un'abilità passiva che possiede) tocca il totale: la spiegazione del calcolo (D17). */
   modificatori?: Spiegazione;
   total: number;
 }

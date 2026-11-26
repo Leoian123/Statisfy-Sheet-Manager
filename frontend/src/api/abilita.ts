@@ -34,6 +34,9 @@ export interface AbilitaDef {
   efficacia: number | null;
   /** Solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce (fonte passiva). */
   modificatori?: Modificatore[];
+  /** Solo una passiva (D112): la condizione d'uso. L'abilità vale solo mentre chi la possiede agisce usando quella
+   *  abilità o un suo discendente; vuota = vale sempre. Vale per tutta l'abilità: effetti e modificatori. */
+  vale_usando_id?: number | null; vale_usando?: { id: number; nome: string } | null;
 }
 export interface CategoriaSkill { id: number; nome: string; descrizione: string; alias: string[]; archiviata: boolean; skill: number }
 export interface Catalogo {
@@ -61,7 +64,12 @@ export interface AbilitaCorpo {
   modificatori?: RigaMod[];
   /** solo per una passiva (D83): i flag diventano esattamente questi */
   flags?: string[];
+  /** solo per una passiva (D112): la condizione d'uso, per id; `null` la toglie (vale sempre) */
+  vale_usando_id?: number | null;
 }
+/** Un'abilità da creare: il corpo di `POST /abilita`. È anche ciò che si manda per «crea e concedi» chiudendo un
+ *  ciclo (D112): nasce nel catalogo e la specializzazione la concede, in una sola richiesta. */
+export type AbilitaNuova = AbilitaCorpo & { tipo: TipoAbilita; nome: string };
 export interface CategoriaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
 
 export const abilitaApi = {

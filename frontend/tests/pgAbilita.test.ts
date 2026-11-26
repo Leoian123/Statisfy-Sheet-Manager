@@ -28,7 +28,7 @@ function sua(p: Partial<AbilitaConosciuta> & { id: number; abilita_id: number; n
 }
 const part = (p: Partial<Particolarita>): Particolarita => ({
   id: 1, tipo: "variante", mech: {}, mech_nomi: {}, mech_testo: "Applica Veleno.", mech_versione: 1, grado_nascita: 3, ciclo: 1,
-  concessa_da: 1, concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, modificatori: [], ...p,
+  concessa_da: 1, concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, ...p,
 });
 
 const CATALOGO = [
@@ -210,13 +210,17 @@ test("D100: un nodo fuso è una voce sola, con il grado dei suoi percorsi e l'is
   assert.deepEqual([idPerChiudere(nodo), idPerEvolvere(nodo)], [13, 10]);  // la specializzazione nasce sul percorso che chiude
   // una voce che non è fusa resta com'era, anche senza i campi nuovi
   assert.deepEqual([gradoNodo(IAIDO), cicliNodo(SPADA), quantiPercorsi(IAIDO), idPerChiudere(IAIDO), idPerEvolvere(IAIDO)], [4, 1, 1, 11, 11]);
-  // un bonus alla scheda legato al nodo lo dice
+  // D112: ogni percorso ha la sua specializzazione, e ognuna concede la sua abilità: il personaggio le ha tutte
   const mod = { id: 1, bersaglio_tipo: "derivata" as const, statistica_id: null, statistica: null, risorsa_id: null, risorsa: null,
                 derivata: "critico", parametro: null, abilita_id: null, abilita: null, tipo: "somma" as const, fonte: "passiva" as const,
                 valore: 5, testo: "Prob. critico +5" };
-  assert.equal(testoParticolarita(part({ tipo: "specializzazione", mech_testo: "", modificatori: [{ ...mod, sotto_il_nodo: true }] })),
-               "Prob. critico +5 (vale usando questo nodo o un suo ramo)");
-  assert.equal(testoParticolarita(part({ tipo: "specializzazione", mech_testo: "", modificatori: [{ ...mod, sotto_il_nodo: false }] })), "Prob. critico +5");
+  const spec = part({ id: 31, tipo: "specializzazione", mech_testo: "", grado_nascita: 10, abilita_id: 70 });
+  const concessa = sua({ id: 20, abilita_id: 70, nome: "Mano ferma", tipo: "passiva", particolarita_id: 31, modificatori: [mod],
+                         vale_usando: { id: 1, nome: "Spada" } });
+  const lista = [{ ...nodo, specializzazioni: [spec] }, concessa];
+  assert.equal(testoParticolarita(spec, lista), "concede «Mano ferma» (passiva): Prob. critico +5 · Vale solo usando «Spada» o un suo discendente");
+  assert.equal(testoParticolarita(spec), "concede «un'abilità del catalogo»");  // senza l'elenco resta l'id: il nome non si inventa
+  assert.equal(testoParticolarita(part({ tipo: "variante" }), lista), "Applica Veleno.");
 });
 
 test("D91, D92, D93: la salita, l'insight su un nuovo percorso e i punti oltre l'ultimo grado, da leggere", () => {

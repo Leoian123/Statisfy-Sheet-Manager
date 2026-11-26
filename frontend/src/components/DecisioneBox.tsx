@@ -2,19 +2,23 @@
    id, e per il Master i tre esiti — accetta, accetta con modifiche, rifiuta. È solo un client di
    POST /tickets/{id}/decisione: nessuna regola qui, l'effetto lo applica il server nella stessa transazione.
    Le richieste sulle abilità (evoluzione, variante, specializzazione, miracolo) e quelle di una voce del catalogo
-   (classe, razza: passo 11) hanno il loro modulo per le modifiche; gli altri tipi si ritoccano scrivendo il contenuto. */
+   (classe, razza: passo 11) hanno il loro modulo per le modifiche; gli altri tipi si ritoccano scrivendo il contenuto.
+   D112: una richiesta di specializzazione propone l'abilità che la specializzazione concede, e la mostra con il suo
+   testo. Il Master la accetta, oppure sceglie un'altra abilità del catalogo o ne crea una lì. */
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
+import { abilitaApi, type Catalogo } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
-import { richiesteAbilitaApi, type ContestoRichiesta } from "../api/richiesteAbilita";
+import { pgAbilitaApi } from "../api/pgAbilita";
+import { richiesteAbilitaApi, type ContenutoSpecializzazione, type ContestoRichiesta } from "../api/richiesteAbilita";
 import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
 import { NOME_TIPO, contenutoVoceFinale, erroreModuloVoce, moduloVoceDa, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
-import { contenutoFinale, eRichiestaAbilita, erroreModulo, limitiSpecializzazione, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
-import { vocabolarioSpecializzazione } from "../lib/pgAbilita";
+import { TIPO_BREVE, testoAbilita } from "../lib/abilita";
+import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
+import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
-import { ModificatoriEditor } from "./ModificatoriEditor";
 import { InlineError } from "./Status";
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
@@ -39,6 +43,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const [motivo, setMotivo] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
+  /** D112, solo il Master su una specializzazione: il catalogo (per leggere e scegliere l'abilità concessa) e
+   *  l'abilità del ciclo che si chiude (da lei parte «Vale usando» di un'abilità creata qui) */
+  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [nodoId, setNodoId] = useState<number | null>(null);
+  const spec = abilita && tipo === "specializzazione";
+  const proposta = (t.contenuto ?? null) as Partial<ContenutoSpecializzazione> | null;
 
   useEffect(() => {
     let vivo = true;
@@ -48,9 +58,24 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     return () => { vivo = false; };
   }, [t.id, t.version, abilita, voce]);
 
+  useEffect(() => {
+    if (!spec || !master) return;
+    let vivo = true;
+    setNodoId(null);
+    abilitaApi.catalogo().then((c) => { if (vivo) setCat(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    // se il contesto non dice di quale abilità si chiude il ciclo, la si legge dalle abilità del personaggio
+    if (t.char_id != null && proposta?.istanza_id != null) {
+      pgAbilitaApi.di("pg", t.char_id).then((r) => {
+        const a = r.abilita.find((x) => x.id === proposta.istanza_id || (x.percorsi ?? []).some((p) => p.id === proposta.istanza_id));
+        if (vivo && a) setNodoId(a.abilita_id);
+      }).catch(() => undefined);  // senza, «Vale usando» parte vuoto: si sceglie a mano
+    }
+    return () => { vivo = false; };
+  }, [t.id, t.version, spec, master]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function apriModifica() {
     setErrore(null);
-    if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx));
+    if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx && spec ? { ...ctx, nodo_abilita_id: ctx.nodo_abilita_id ?? nodoId } : ctx));
     else if (voce) setModuloVoce(moduloVoceDa((t.contenuto ?? {}) as unknown as ContenutoVoce));
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
@@ -62,9 +87,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     if (esito === "accettata_modificata") {
       if (abilita) {
         if (!modulo) return;
-        const manca = erroreModulo(tipo, modulo, !!ctx?.miracolo);
+        const manca = erroreModulo(tipo, modulo);
         if (manca) { setErrore(manca); return; }
-        contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo, !!ctx?.miracolo);
+        contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo);
       } else if (voce) {
         if (!moduloVoce) return;
         const proposta = (t.contenuto ?? {}) as unknown as ContenutoVoce;
@@ -86,8 +111,14 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   }
 
   const fermo = busy || invio;
-  const proposta = t.contenuto as { mech?: unknown; modificatori?: unknown[] | null } | null;
-  const serveModifica = abilita && tipo === "specializzazione" && proposta?.mech == null && !(proposta?.modificatori?.length);
+  // D112: una specializzazione senza l'abilità che concede è ancora da definire (la richiesta nata al grado X)
+  const serveModifica = spec && proposta?.abilita_id == null && !proposta?.nuova;
+  // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
+  const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
+  const testoProposta = !spec ? "" : ctx?.abilita_proposta
+    ? `${ctx.abilita_proposta.nome}${ctx.abilita_proposta.tipo ? ` (${ctx.abilita_proposta.tipo})` : ""}${ctx.abilita_proposta.testo ? `: ${ctx.abilita_proposta.testo}` : ""}`
+    : scelta ? testoAbilita(scelta)
+      : proposta?.nuova ? `${proposta.nuova.nome} (${TIPO_BREVE[proposta.nuova.tipo].toLowerCase()}, da creare nel catalogo)` : "";
   return (
     <div className="stack rq-dec" role="group" aria-label="Decisione">
       <div className="sysmsg gold">
@@ -95,6 +126,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         <span className="small muted">Proposta da {AUTORE[t.autore_tipo ?? ""] ?? "—"}{t.autore_tipo === "giocatore" ? ` (${t.author_name})` : ""}</span>
         {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
+        {testoProposta && <span className="small rq-pre"><span className="muted">Abilità che la specializzazione concede</span> {testoProposta}</span>}
+        {spec && serveModifica && <span className="small muted">Ancora da definire: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova.</span>}
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {!abilita && !voce && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
@@ -112,7 +145,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
 
       {master && aperta && (
         <div className="stack rq-dec-form">
-          {modifica && abilita && modulo && ctx && <ModuloAbilita tipo={tipo} m={modulo} set={(p) => setModulo({ ...modulo, ...p })} ctx={ctx} />}
+          {modifica && abilita && modulo && ctx && <ModuloAbilita tipo={tipo} m={modulo} set={(p) => setModulo({ ...modulo, ...p })} ctx={ctx} cat={cat} />}
           {modifica && voce && moduloVoce && ctxVoce?.tipo && (
             <div className="stack rq-dec-mod">
               <div className="seg" role="group" aria-label="Quale voce">
@@ -168,7 +201,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
             </> : <>
               <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
-                title={serveModifica ? "È ancora da definire: scrivila con «Accetta con modifiche»" : "Applica la proposta così com'è"}
+                title={serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>
               <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>
                 {serveModifica ? "Definisci e accetta" : "Accetta con modifiche"}</button>
@@ -183,15 +216,36 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
 }
 
 /* ---------- Il modulo delle modifiche per le richieste sulle abilità ---------- */
-function ModuloAbilita({ tipo, m, set, ctx }: {
+function ModuloAbilita({ tipo, m, set, ctx, cat }: {
   tipo: "evoluzione" | "variante" | "specializzazione" | "miracolo"; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
+  /** solo per una specializzazione (D112): il catalogo fra cui scegliere l'abilità concessa */
+  cat?: Catalogo | null;
 }) {
   const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
   const [vocErr, setVocErr] = useState<string | null>(null);
-  const particolarita = tipo === "variante" || tipo === "specializzazione";
+  const variante = tipo === "variante";
   useEffect(() => {
-    if (particolarita) loadVocab().then(setVoc).catch((e) => setVocErr(errorText(e)));
-  }, [particolarita]);
+    if (variante) loadVocab().then(setVoc).catch((e) => setVocErr(errorText(e)));
+  }, [variante]);
+
+  if (tipo === "specializzazione") {
+    return (
+      <div className="stack rq-dec-mod">
+        <span className="small muted">La specializzazione di questo ciclo concede al personaggio un'abilità del catalogo, passiva o attiva: scegline una, oppure creala qui. Accettando, il ciclo si chiude e l'abilità del ciclo resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali.</span>
+        {!cat ? <p className="small muted">Caricamento…</p> : (
+          <ScegliAbilitaConcessa id="rq-sc" cat={cat} via={m.via} onVia={(via) => set({ via })} abilitaId={m.abilita_id} onAbilita={(abilita_id) => set({ abilita_id })}
+            m={m.nuova} set={(p) => set({ nuova: { ...m.nuova, ...p } })} mods={m.modificatori} setMods={(modificatori) => set({ modificatori })}
+            flags={m.flags} setFlags={(flags) => set({ flags })} />
+        )}
+        {ctx.miracolo && (
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>
+            <textarea className="input" id="rq-dec-dio-nota" rows={2} maxLength={2000} value={m.contesto_dio} onChange={(e) => set({ contesto_dio: e.target.value })} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (tipo === "evoluzione") {
     return (
@@ -279,19 +333,11 @@ function ModuloAbilita({ tipo, m, set, ctx }: {
   }
   return (
     <div className="stack rq-dec-mod">
-      <span className="small muted">{tipo === "variante"
-        ? "Che cosa la variante aggiunge a come il personaggio usa l'abilità. La base non cambia."
-        : "La passiva del nodo per questo ciclo: vale nelle azioni compiute con il nodo o con un suo ramo, e in ciò che quelle azioni creano. Accettando, il ciclo si chiude e l'abilità resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali."}</span>
+      <span className="small muted">Che cosa la variante aggiunge a come il personaggio usa l'abilità. La base non cambia.</span>
       {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
         : !voc ? <p className="small muted">Caricamento…</p>
           : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={tipo === "specializzazione" ? vocabolarioSpecializzazione(voc.vocab) : voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
-      {tipo === "specializzazione" && (
-        <div className="field">
-          <span className="label" title="Ciò che la specializzazione cambia ai numeri di chi agisce con questo nodo: precisione, critico, moltiplicatori del danno, usi per ricarica e, per un miracolo, la sua potenza. Statistiche, massimi e difese sono di una passiva generale. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
-          <ModificatoriEditor id="rq-dec-mod" righe={m.modificatori} onChange={(modificatori) => set({ modificatori })} limiti={limitiSpecializzazione(!!ctx.miracolo)} />
-        </div>
-      )}
+            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
       {ctx.miracolo && (
         <div className="field">
           <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>

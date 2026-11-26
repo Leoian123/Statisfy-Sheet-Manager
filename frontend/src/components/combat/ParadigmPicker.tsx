@@ -2,7 +2,8 @@
    chip per nodo; il dettaglio (grado, padronanza) è nel suggerimento al passaggio del mouse. Parte dal predefinito:
    per una skill lei stessa, per un incantesimo la radice della conoscenza di ogni sua sfera.
    I nodi sono quelli validi (D64): l'abilità richiesta e le sue specializzazioni, mai la disciplina da cui deriva.
-   Il nodo scelto decide il grado usato, le passive che si applicano e dove l'uso si registra. */
+   Il nodo scelto decide il grado usato, quali abilità passive valgono (D112: quelle senza condizione d'uso, e quelle
+   che dicono «vale usando» il nodo scelto o un suo antenato) e dove l'uso si registra. */
 import type { ParadigmTree } from "../../api/scontri";
 import { combinabile, gradoDi, nodiDi, nomeNodo, paradigmaDaMostrare, toccaNodo } from "../../lib/paradigma";
 import "../../styles/paradigma.css";
@@ -38,7 +39,7 @@ export function ParadigmPicker({ alberi, scelti, onChange, livello }: Props) {
                     style={{ marginLeft: n.profondita ? 2 : 0 }}
                     onClick={() => onChange(toccaNodo(alberi, scelti, n.id))}
                     title={`${nomeNodo(n)}: grado ${n.grado}${(n.istanze ?? 1) > 1 ? ` (questa istanza: ${n.grado_istanza} su ${n.x}; l'uso si registra su questa)` : ` su ${n.x}`}${n.padroneggiato ? " · padroneggiato" : ""}\n`
-                      + "Il nodo scelto decide il grado, le passive che si applicano e dove l'uso si registra.\n"
+                      + "Il nodo scelto decide il grado, quali abilità passive valgono (quelle che dicono «vale usando» questo nodo o un suo antenato, più quelle che valgono sempre) e dove l'uso si registra.\n"
                       + (on ? "Scelto. Tocca per toglierlo." : puo ? "Padroneggiato come quelli scelti: tocca per combinarlo (i gradi si sommano)."
                         : "Tocca per usare questo nodo al posto di quello scelto. Più nodi si combinano solo se ciascuno è padroneggiato.")}>
                     {n.profondita > 0 ? "↳ " : ""}{nomeNodo(n)} <small>{n.grado}</small>

@@ -328,6 +328,7 @@ table.t td { overflow-wrap: anywhere; }
 .md-riga > .md-tipo { flex: 0 1 132px; }
 .md-riga > .md-val { flex: 0 1 76px; width: 76px; min-width: 56px; }
 .md-riga > .md-ist { flex: 0 0 auto; min-height: 0; white-space: nowrap; }
+.md-avvisi { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
 .md-riga > .btn.icon { flex: 0 0 auto; }
 /* la spiegazione di un calcolo dentro un tooltip: ciò che ha agito e, barrato, ciò che è stato scartato */
 .tmod { color: var(--violet, var(--fg)); }

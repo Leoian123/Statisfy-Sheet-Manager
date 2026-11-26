@@ -3,29 +3,34 @@
 // meccanica. Ciò che arriva qui è l'abilità effettiva, calcolata dal server a ogni lettura: la definizione più le
 // particolarità dell'istanza. Le abilità di un PG arrivano anche con la sua scheda (`Character.abilita`).
 import { request } from "./client";
-import type { TipoAbilita } from "./abilita";
+import type { AbilitaNuova, TipoAbilita } from "./abilita";
 import type { Mech, MechEffect } from "./mech";
-import type { Modificatore, RigaMod, Spiegazione } from "./modificatori";
+import type { Modificatore, Spiegazione } from "./modificatori";
 import type { FonteTratto } from "./types";
 
-/** Ciò che una particolarità aggiunge alla meccanica di base: nient'altro è ammesso (lo rifiuta il server). */
+/** Ciò che una variante aggiunge alla meccanica di base: nient'altro è ammesso (lo rifiuta il server). */
 export interface Aggiunta {
   v?: 1; effetti?: MechEffect[]; interazioni?: NonNullable<Mech["interazioni"]>; rider?: NonNullable<Mech["rider"]>; etichette?: string[];
 }
+/** L'abilità del catalogo che una specializzazione concede, come la può descrivere il server accanto all'id. */
+export interface AbilitaConcessa { id?: number; nome: string; tipo?: TipoAbilita; testo?: string; mech_testo?: string }
+/** Una particolarità di un'istanza. Una **variante** aggiunge qualcosa alla meccanica di base (`mech`). Una
+ *  **specializzazione** (D112) non ha effetti né modificatori suoi: nasce alla chiusura di un ciclo e concede
+ *  un'abilità del catalogo, passiva o attiva (`abilita_id`); il personaggio ne ha l'istanza finché la
+ *  specializzazione c'è (`AbilitaConosciuta.particolarita_id`). */
 export interface Particolarita {
   id: number; tipo: "variante" | "specializzazione";
-  /** Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare modificata. */
+  /** Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare modificata. Vuota per una
+   *  specializzazione. */
   mech: Aggiunta; mech_nomi: Aggiunta; mech_testo: string; mech_versione: number;
   grado_nascita: number; ciclo: number; concessa_da: number; concessa_da_nome: string | null;
   contesto_dio: string | null; ticket_id: number | null;
   /** D100: il percorso del nodo (la riga dell'istanza) da cui è nata, quale percorso è (da 1) e quale ciclo del nodo
    *  ha chiuso (i cicli dei percorsi in fila). */
   percorso_id?: number; percorso_n?: number; ciclo_nodo?: number;
-  /** Solo le specializzazioni (D33, D105): ciò che cambia a chi agisce con il nodo (precisione, critico, danno,
-   *  potenza, usi). Una riga di prima che non è più ammessa porta il motivo in non_ammesso, e tace. */
-  modificatori: Modificatore[];
-  /** D105, D106: quanti effetti «sempre» ha una specializzazione di prima. Non valgono: sono di una passiva generale. */
-  fuori_dalle_azioni?: number;
+  /** D112, solo una specializzazione: l'abilità che concede, per id; il server può dare accanto il suo nome
+   *  (`abilita` come testo) o una descrizione breve (`abilita` come oggetto). */
+  abilita_id?: number | null; abilita?: string | AbilitaConcessa | null;
 }
 /** D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha
  *  più d'una (lui per primo); ogni altra voce ne ha una sola. */
@@ -54,7 +59,7 @@ export interface AbilitaConosciuta {
    *  apprendimento (chiuso un ciclo si riapprende con un'istanza nuova). `istanze` = quante ne ha, `istanza_n` = quale
    *  è questa (da 1, la più vecchia); `grado_abilita` = il grado dell'abilità: quello del nodo padroneggiato,
    *  altrimenti l'istanza più alta; `a_x` = questa riga è al grado X; `ciclo_chiuso` = ogni suo percorso ha già
-   *  chiuso il suo ciclo (ha la sua passiva). */
+   *  chiuso il suo ciclo (ha la sua specializzazione). */
   istanze: number; istanza_n: number; grado_abilita: number; a_x: boolean; ciclo_chiuso: boolean;
   /** Le letture del grado (D10, D62), solo da mostrare: l'abilità ha un'istanza al grado X; la radice del suo
    *  albero; sulle radici il grado complessivo (il grado dell'abilità di base più quello di ogni ramo). */
@@ -69,6 +74,11 @@ export interface AbilitaConosciuta {
   /** passo 9: l'istanza c'è perché una fonte che possiede (un titolo) gliela concede in modo vincolato (D80); non si toglie a mano,
    *  si perde con la fonte */
   concessione_id?: number | null; concessa_da?: FonteTratto | null;
+  /** D112: l'istanza c'è perché quella specializzazione concede l'abilità: non si toglie a mano, si perde togliendo la
+   *  specializzazione. Mai insieme a `concessione_id`. */
+  particolarita_id?: number | null;
+  /** D112, solo una passiva: la sua condizione d'uso (vuota = vale sempre) e ciò che cambia ai numeri. */
+  vale_usando?: { id: number; nome: string } | null; modificatori?: Modificatore[];
   /** D81: livello concesso e progresso personale sono due righe distinte. `livello_concesso` = il grado a cui una
    *  fonte concede adesso questa abilità (vuoto se nessuna). Sulla riga del livello concesso (`concessione_id`):
    *  `personale` = il progresso del personaggio, cioè la sua istanza personale più recente (vuoto finché non l'ha
@@ -134,6 +144,9 @@ export interface UsoAbilita {
 }
 export interface StoricoUsi { istanza_id: number; usi: UsoAbilita[]; complessivo: number; padroneggiata: boolean }
 
+/** Il corpo di una specializzazione (D112): l'abilità che concede, scelta dal catalogo oppure creata lì. */
+export interface Specializza { abilita_id?: number | null; nuova?: AbilitaNuova | null; contesto_dio?: string | null }
+
 export const pgAbilitaApi = {
   /** Lo storico d'uso di un'istanza, dal più recente (solo Master). */
   usi: (istanza: number) => request<StoricoUsi>("GET", `/abilita/istanze/${istanza}/usi`),
@@ -159,9 +172,13 @@ export const pgAbilitaApi = {
   rimuovi: (istanza: number, rami = false) => request<Conosciute>("DELETE", `/abilita/istanze/${istanza}${rami ? "?rami=true" : ""}`),
   variante: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null }) =>
     request<Conosciute>("POST", `/abilita/istanze/${istanza}/varianti`, body),
-  specializza: (istanza: number, body: { mech: Aggiunta; contesto_dio?: string | null; modificatori?: RigaMod[] }) =>
+  /** D112: chiude il ciclo con una specializzazione che concede un'abilità. `abilita_id` = un'abilità del catalogo,
+   *  passiva o attiva; oppure `nuova` = «crea e concedi»: l'abilità nasce nel catalogo e viene concessa, in una sola
+   *  richiesta. Mai tutti e due. */
+  specializza: (istanza: number, body: Specializza) =>
     request<Conosciute>("POST", `/abilita/istanze/${istanza}/specializzazioni`, body),
-  modificaParticolarita: (id: number, body: { mech?: Aggiunta; contesto_dio?: string | null; modificatori?: RigaMod[] }) =>
+  /** Solo le varianti si riscrivono: l'abilità che una specializzazione concede si modifica nel catalogo. */
+  modificaParticolarita: (id: number, body: { mech?: Aggiunta; contesto_dio?: string | null }) =>
     request<Conosciute>("PATCH", `/abilita/particolarita/${id}`, body),
   rimuoviParticolarita: (id: number) => request<Conosciute>("DELETE", `/abilita/particolarita/${id}`),
 };

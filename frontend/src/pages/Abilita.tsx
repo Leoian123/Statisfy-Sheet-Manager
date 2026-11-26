@@ -1,13 +1,16 @@
 /* Catalogo delle abilità (Mondo → Abilità, solo Master). Ogni abilità è la definizione di base, una sola per tutti:
-   incantesimi, miracoli, skill, passive e attive dei titoli. Qui il Master le elenca, le crea, le modifica e le
+   incantesimi, miracoli, skill, abilità passive e abilità attive. Qui il Master le elenca, le crea, le modifica e le
    archivia, e cura l'elenco delle categorie delle skill. Una modifica vale subito per chiunque conosca l'abilità.
+   D112: un'abilità passiva dice da sé quando agisce, con «Vale usando» (un'abilità, e ogni suo discendente) oppure
+   sempre. Chi la concede (un titolo, uno status, una specializzazione) non cambia ciò che può fare.
    Righe compatte, dettaglio passando sopra; gli elenchi scorrono dentro il loro pannello. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
+import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
 import { MechField } from "../components/mech/MechField";
 import { ModificatoriEditor } from "../components/ModificatoriEditor";
-import { bozzaDa, erroreBozze, righeDa, type Limiti } from "../lib/modificatori";
+import { bozzaDa, erroreBozze, righeDa } from "../lib/modificatori";
 import { Scelte } from "../components/catalogo/Comuni";
 import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -102,6 +105,7 @@ export function Abilita() {
             <Win title="Scheda dell'abilità">
               <p className="small muted">Scegli un'abilità dall'elenco, oppure creane una nuova. Skill, incantesimi e miracoli creati nella Forgia arrivano qui da soli.</p>
               <p className="hint">Per dare un'abilità a un personaggio apri la sua scheda, tab «Abilità» (per un PNG: Mondo → PNG). Un ramo è una skill che «deriva da» un'altra: creala qui, poi aprila sulla scheda di chi conosce la skill madre.</p>
+              <p className="hint">Un'abilità passiva dice da sé quando agisce: sempre, oppure solo «usando» un'altra abilità o un suo discendente. La concedono un titolo, un talento, una classe, una razza, uno status o una specializzazione: per tutti è la stessa abilità.</p>
             </Win>
           )}
         <Categorie cat={cat} busy={busy} fai={fai} errore={scelta == null ? error : null} />
@@ -109,9 +113,6 @@ export function Abilita() {
     </div>
   );
 }
-
-/* Una passiva è sempre attiva: un valore fisso per riga; sulla potenza sceglie un miracolo o tutti */
-const LIMITI_PASSIVA: Limiti = { valoreIstanza: false, potenza: "tutti" };
 
 function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   cat: Catalogo; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
@@ -121,7 +122,8 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
   const [mods, setMods] = useState(() => (abilita?.modificatori ?? []).map(bozzaDa));
   const [flags, setFlags] = useState<string[]>(() => abilita?.flags ?? []);
-  const guasto = problema(m) || (m.tipo === "passiva" ? erroreBozze(mods, LIMITI_PASSIVA) : "");
+  const guasto = problema(m) || (m.tipo === "passiva" ? erroreBozze(mods) : "");
+  const usando = m.tipo === "passiva" ? nomeCondizione(cat.abilita, m.vale_usando_id) : null;
   const madri = possibiliMadri(cat, abilita?.id ?? null);
   const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
   const potenza = anteprimaPotenzaGradi(numero(m.potenza_a), numero(m.potenza_b), numero(m.potenza_c));
@@ -129,9 +131,9 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
-    // una passiva cambia i numeri di chi la conosce con le sue righe di modificatore (passo 9: la passiva di un titolo)
-    // … e dice che cosa è chi la possiede con i suoi flag (D83: «Incantatore»)
-    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods, LIMITI_PASSIVA), flags } : {};
+    // una passiva cambia i numeri di chi la possiede con le sue righe di modificatore (passo 9), dice che cosa è chi
+    // la possiede con i suoi flag (D83: «Incantatore») e quando agisce con la sua condizione d'uso (D112: è in `corpo`)
+    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods), flags } : {};
     const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m), ...extra })
       : abilitaApi.crea({ ...corpo(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
     if (!r) return;
@@ -147,7 +149,7 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
           <span className="label">Nome</span>
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </label>
-        <label className="field" title={abilita ? "Il tipo di un'abilità non cambia" : "Passiva e attiva sono le abilità concesse dai titoli"}>
+        <label className="field" title={abilita ? "Il tipo di un'abilità non cambia" : "Un'abilità passiva o attiva la concede una fonte: un titolo, un talento, una classe, una razza, uno status, una specializzazione"}>
           <span className="label">Tipo</span>
           <select className="input" value={m.tipo} disabled={!!abilita} onChange={(e) => set({ tipo: e.target.value as TipoAbilita })}>
             {cat.tipi.map((t) => <option key={t.key} value={t.key}>{t.nome}</option>)}
@@ -260,15 +262,18 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
                      onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} />
         </div>
 
-        {m.tipo === "passiva" && (
-          <fieldset className="ab-largo ab-gruppo" title="Ciò che la passiva cambia ai numeri di chi la conosce: statistiche, valori derivati (anche un parametro della formula, come il divisore del Bonus Fortuna), massimi, potenza dei miracoli. Sempre attiva: uno status che imposta lo stesso valore prevale">
+        {m.tipo === "passiva" && <>
+          <CampoValeUsando value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita}
+                           propria={abilita?.id ?? null} disabled={busy} />
+          <AvvisiCondizione mech={m.mech} valeUsando={usando} />
+          <fieldset className="ab-largo ab-gruppo" title="Ciò che l'abilità cambia ai numeri di chi la possiede: statistiche, valori derivati (anche un parametro della formula, come il divisore del Bonus Fortuna), massimi, potenza dei miracoli, usi per ricarica, costo dell'azione, intensità di uno status applicato. Quando vale lo dice «Vale usando»">
             <legend className="label">Cosa cambia ai numeri</legend>
-            <ModificatoriEditor id="ab-mod" righe={mods} onChange={setMods} limiti={LIMITI_PASSIVA} disabled={busy} />
+            <ModificatoriEditor id="ab-mod" righe={mods} onChange={setMods} disabled={busy} valeUsando={usando} />
           </fieldset>
-        )}
+        </>}
 
         {m.tipo === "passiva" && (cat.flag ?? []).length > 0 && (
-          <Scelte legenda="Che cosa è chi la possiede" title="Un comportamento del programma che vale per chi possiede questa passiva, da qualunque fonte la abbia: una classe, un titolo, una razza, o data a mano"
+          <Scelte legenda="Comportamenti" title="Un comportamento del programma che vale per chi possiede questa abilità, da qualunque fonte la abbia: una classe, un titolo, una razza, uno status, una specializzazione, o data a mano"
                   opzioni={(cat.flag ?? []).map((f) => ({ key: f.v, label: f.nome }))} scelte={flags} onChange={setFlags} disabled={busy} />
         )}
 

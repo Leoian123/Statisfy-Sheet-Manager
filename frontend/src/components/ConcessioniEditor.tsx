@@ -1,7 +1,9 @@
-/* L'editor di ciò che una fonte concede (titoli, talenti, classi, razze): abilità e status del catalogo, per id.
-   Ogni concessione è **vincolata** (vale solo finché il personaggio ha la fonte) oppure no (gli viene consegnata una
-   volta, e resta sua): un solo campo, predefinito «non vincolata» (D80). Le righe sono bozze di testo
-   (lib/titoli.ts); che cosa una concessione fa lo decide solo il server. */
+/* L'editor di ciò che una fonte concede (titoli, talenti, classi, razze, status): abilità e status del catalogo, per
+   id. Ogni concessione è **vincolata** (vale solo finché il personaggio ha la fonte) oppure no (gli viene consegnata
+   una volta, e resta sua): un solo campo, predefinito «non vincolata» (D80). Le righe sono bozze di testo
+   (lib/titoli.ts); che cosa una concessione fa lo decide solo il server.
+   D112: per uno status questo elenco è tutto ciò che lo status fa a chi lo porta. Un'abilità passiva concessa da una
+   fonte che non è uno status prende l'intensità dalla concessione (`valore`): uno status la dà con la sua istanza. */
 import type { Concedibili } from "../api/titoli";
 import { norm } from "../lib/catalogo";
 import { avvisoSenzaLimite, bozzaConcVuota, oggettoDi, type BozzaConc } from "../lib/titoli";
@@ -22,11 +24,17 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, statu
         <ul className="md-righe scroll-y" style={altezza("min(34vh, 280px)")}>
           {righe.map((b, i) => {
             const o = oggettoDi(b);
-            const x = o?.tipo === "abilita" ? cat.abilita.find((a) => a.id === o.id)?.x ?? 10 : 10;
+            const scelta = o?.tipo === "abilita" ? cat.abilita.find((a) => a.id === o.id) : undefined;
+            const x = scelta?.x ?? 10;
+            // D112: un'abilità passiva concessa da una fonte che non è uno status prende l'intensità dalla concessione
+            // (uno status la dà con la sua istanza: intensità e stack)
+            const passiva = scelta?.tipo === "passiva";
             return (
               <li key={b.id ?? `n${i}`} className="md-riga">
                 <select className="input md-quale" value={b.oggetto} aria-label={`Concessione ${i + 1}: che cosa`} disabled={disabled}
-                        onChange={(e) => cambia(i, { oggetto: e.target.value })}>
+                        onChange={(e) => cambia(i, { oggetto: e.target.value,
+                          // cambiando voce i numeri di quella di prima non restano attaccati alla riga
+                          ...(e.target.value !== b.oggetto ? { grado: "", stack: "", valore: "", durata: "" } : {}) })}>
                   <option value="">Scegli…</option>
                   <optgroup label="Abilità">
                     {ord(cat.abilita).filter((a) => !a.archiviata || b.oggetto === `a:${a.id}`)
@@ -45,6 +53,12 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, statu
                   <input className="input num md-val" inputMode="numeric" value={b.grado} disabled={disabled} placeholder="grado I"
                          aria-label={`Concessione ${i + 1}: grado di partenza`} title={`Grado di partenza, da 1 a ${x}. Vuoto = I`}
                          onChange={(e) => cambia(i, { grado: e.target.value })} />
+                )}
+                {o?.tipo === "abilita" && !status && passiva && (
+                  <input className="input num md-val" inputMode="decimal" value={b.valore} disabled={disabled} placeholder="intensità"
+                         aria-label={`Concessione ${i + 1}: intensità`}
+                         title={`L'intensità con cui ${fonte} concede l'abilità: è il valore delle sue righe di modificatore scritte «dalla fonte», e dei suoi comportamenti con un numero. Vuota = quelle righe non danno nulla`}
+                         onChange={(e) => cambia(i, { valore: e.target.value })} />
                 )}
                 {o?.tipo === "status" && <>
                   <input className="input num md-val" inputMode="numeric" value={b.stack} disabled={disabled} placeholder="stack 1"

@@ -38,7 +38,7 @@ export function DerivedRow({ d }: { d: Derived }) {
         {d.label}
         {d.disputed && <span className="dot warn" aria-hidden="true" />}
         {boosted && <span className="dot gold" aria-hidden="true" />}
-        {mod && <span className="dot mod" aria-label="modificata da uno status, una specializzazione, un titolo o una passiva" />}
+        {mod && <span className="dot mod" aria-label="modificata da un'abilità passiva che possiede: di un titolo, di uno status, di una specializzazione o di un'altra fonte" />}
       </span>
       <span className={`dval num${mod ? " mod-t" : boosted ? " gold-t" : ""}`}>{fmt(d.value, d.fmt)}</span>
     </TipRow>
@@ -49,7 +49,7 @@ export function DerivedLegend({ list }: { list: Derived[] }) {
   return (
     <div className="row xs muted legend">
       <span><span className="dot gold" /> include bonus oggetti</span>
-      {list.some((x) => eModificato(x.modificatori)) && <span><span className="dot mod" /> cambiata da uno status, una specializzazione, un titolo o una passiva</span>}
+      {list.some((x) => eModificato(x.modificatori)) && <span><span className="dot mod" /> cambiata da un'abilità passiva che possiede (di un titolo, di uno status, di una specializzazione…)</span>}
       {list.some((x) => x.disputed) && <span><span className="dot warn" /> formula da decidere</span>}
       <span>Passa sopra un valore per vedere il calcolo</span>
     </div>

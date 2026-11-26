@@ -1,7 +1,8 @@
 // Catalogo delle abilità: funzioni pure dell'editor del Master (filtro, testi delle righe, modulo ↔ richiesta).
 // Nessuna regola di gioco qui: ciò che è valido lo decide il server.
-import type { AbilitaCorpo, AbilitaDef, Catalogo, TipoAbilita } from "../api/abilita.ts";
-import type { Mech } from "../api/mech.ts";
+import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, Catalogo, TipoAbilita } from "../api/abilita.ts";
+import type { Mech, MechEffect } from "../api/mech.ts";
+import type { RigaMod } from "../api/modificatori.ts";
 
 export const TIPO_BREVE: Record<TipoAbilita, string> = {
   incantesimo: "Incantesimo", miracolo: "Miracolo", skill: "Skill", passiva: "Passiva", attiva: "Attiva",
@@ -37,7 +38,21 @@ export function sotto(a: AbilitaDef): string {
     if (a.sfera) return `conoscenza di ${a.sfera}`;
     return [a.deriva_da ? `ramo di ${a.deriva_da}` : "", a.categoria ?? ""].filter(Boolean).join(" · ") || "senza categoria";
   }
-  return "concessa da un titolo o da un talento";
+  if (a.vale_usando) return `vale usando ${a.vale_usando.nome}`;
+  // «vale sempre» solo se il server lo dice (`null`); se il campo manca non si afferma nulla
+  return a.tipo === "passiva" ? `abilità passiva${a.vale_usando === null ? ": vale sempre" : ""}` : "abilità attiva";
+}
+
+/** D112: la condizione d'uso di un'abilità passiva, da leggere. "" se vale sempre. */
+export function testoCondizione(a: Pick<AbilitaDef, "vale_usando">): string {
+  return a.vale_usando ? `Vale solo usando «${a.vale_usando.nome}» o un suo discendente` : "";
+}
+
+/** Un'abilità del catalogo in una riga, con il suo testo: ciò che fa, ciò che cambia ai numeri e quando vale. È ciò
+ *  che si legge scegliendo l'abilità che una specializzazione concede, e nella richiesta che la propone (D112). */
+export function testoAbilita(a: AbilitaDef): string {
+  const cosa = [a.mech_testo, (a.modificatori ?? []).map((m) => m.testo).join(" · "), testoCondizione(a)].filter(Boolean).join(" · ");
+  return `${a.nome} (${TIPO_BREVE[a.tipo].toLowerCase()})${cosa ? `: ${cosa}` : a.descrizione ? `: ${a.descrizione}` : ""}`;
 }
 
 const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
@@ -67,6 +82,8 @@ export function dettaglio(a: AbilitaDef, xPredefinito = 10, nomiFlag: Record<str
   const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   if (a.flags.length) righe.push(a.flags.map((f) => nomiFlag[f] ?? f).join(" · "));
+  if (a.tipo === "passiva" && a.vale_usando !== undefined) righe.push(testoCondizione(a) || "Vale sempre");
+  if (a.modificatori?.length) righe.push(`Ai numeri: ${a.modificatori.map((m) => m.testo).join(" · ")}`);
   if (a.tipo === "incantesimo") {
     righe.push(`Sfere: ${a.sfere.map((s) => s.codice).join(", ") || "nessuna"}`);
     righe.push(a.livello_lancio != null ? `Livello di lancio: ${a.livello_lancio}` : "Livello di lancio non stimato: nessun overcast");
@@ -93,11 +110,38 @@ export interface Modulo {
   tipo: TipoAbilita; nome: string; descrizione: string; mech: Mech | null; dio_id: number | null;
   potenza_a: string; potenza_b: string; potenza_c: string; sfere: number[]; sfera_id: number | null; deriva_da_id: number | null;
   categoria_id: number | null; x_ciclo: string; alias: string; livello_lancio: string; efficacia: string;
+  /** D112, solo una passiva: «Vale usando», l'abilità della condizione d'uso per id; vuoto = sempre */
+  vale_usando_id: number | null;
 }
 
+/** Il modulo di un'abilità nuova. Da Mondo → Abilità «Vale usando» parte vuoto. */
 export function moduloVuoto(tipo: TipoAbilita = "skill"): Modulo {
   return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", potenza_c: "", sfere: [], sfera_id: null,
-           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "" };
+           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "", vale_usando_id: null };
+}
+
+/** D112: il modulo dell'abilità che si crea chiudendo un ciclo, per concederla con la specializzazione. Nasce passiva
+ *  e con «Vale usando» già impostato sull'abilità del ciclo che si chiude. È solo un aiuto dell'interfaccia: si può
+ *  cambiare e si può togliere, e il server accetta qualsiasi valore, anche vuoto. */
+export function moduloDaChiusura(abilitaDelCiclo: number | null): Modulo {
+  return { ...moduloVuoto("passiva"), vale_usando_id: abilitaDelCiclo };
+}
+
+/** D112: le abilità fra cui scegliere «Vale usando»: quelle che si usano (una passiva non si usa), tranne lei stessa.
+ *  Le archiviate non si propongono, salvo quella scelta adesso. */
+export function possibiliCondizioni(lista: AbilitaDef[], id: number | null, attuale: number | null = null): AbilitaDef[] {
+  return lista.filter((a) => a.tipo !== "passiva" && a.id !== id && (!a.archiviata || a.id === attuale))
+    .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
+}
+
+/** D112 (piano §6.3): un effetto «quando vieni colpito» su un'abilità con una condizione d'uso scatta solo se si
+ *  viene colpiti durante una propria azione con quell'abilità: è raro, e chi scrive lo deve sapere. Non è un errore. */
+export function avvisoColpito(mech: Mech | null, valeUsando: string | null | undefined): string {
+  if (!valeUsando) return "";
+  const colpito = (e: MechEffect): boolean => e.trigger?.evento === "quando_colpito" || (e.figli ?? []).some(colpito);
+  return (mech?.effetti ?? []).some(colpito)
+    ? `Un effetto «quando vieni colpito» con «Vale usando ${valeUsando}» scatta solo se vieni colpito durante una tua azione con quell'abilità: è raro. Per un contrattacco che scatta sempre togli la condizione d'uso.`
+    : "";
 }
 
 const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
@@ -106,7 +150,7 @@ export function moduloDi(a: AbilitaDef): Modulo {
   return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech_nomi, dio_id: a.dio_id,
            potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), potenza_c: testo(a.potenza_c), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
            deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
-           livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia) };
+           livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia), vale_usando_id: a.vale_usando_id ?? null };
 }
 
 /** Numero digitato («0,1»); null se vuoto, NaN se non è un numero. */
@@ -144,7 +188,14 @@ export function corpo(m: Modulo): AbilitaCorpo {
   }
   if (m.tipo === "incantesimo") Object.assign(c, { sfere: m.sfere, livello_lancio: numero(m.livello_lancio) });
   if (m.tipo === "skill") Object.assign(c, { sfera_id: m.sfera_id, deriva_da_id: m.sfera_id != null ? null : m.deriva_da_id, categoria_id: m.categoria_id });
+  // D112: la condizione d'uso è solo di una passiva; `null` la toglie (vale sempre)
+  if (m.tipo === "passiva") c.vale_usando_id = m.vale_usando_id;
   return c;
+}
+
+/** Il corpo di un'abilità da creare: quello di `POST /abilita`. Solo una passiva porta righe di modificatore e flag. */
+export function corpoNuova(m: Modulo, modificatori: RigaMod[] = [], flags: string[] = []): AbilitaNuova {
+  return { ...corpo(m), ...(m.tipo === "passiva" ? { modificatori, flags } : {}), tipo: m.tipo, nome: m.nome.trim() };
 }
 
 /** Le skill da cui `a` può derivare: tutte le skill non archiviate tranne lei e i suoi rami (niente giri). */

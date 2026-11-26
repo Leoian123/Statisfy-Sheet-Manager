@@ -5,9 +5,13 @@
    pannello. Solo il Master dà un'abilità scegliendola dal catalogo, la toglie, corregge grado e percentuale, apre un
    ramo, aggiunge una variante o una specializzazione: le regole (una skill non ha varianti, la specializzazione nasce al
    grado X, il ramo sta sotto la sua skill) le applica il server.
+   D112: una specializzazione non ha effetti suoi. Chiudendo un ciclo il Master sceglie un'abilità del catalogo, passiva
+   o attiva, oppure la crea lì, e la specializzazione la concede: l'abilità compare fra quelle del personaggio con il
+   suo nome e, sotto, da dove viene («dalla specializzazione di Dardo Arcano, ciclo 1»). Si perde togliendo la
+   specializzazione. Quando un'abilità passiva vale lo dice la sua condizione d'uso, non chi la concede.
    D62: chiuso un ciclo l'istanza resta al grado X. «Torna ai fondamentali» fa nascere una nuova istanza della stessa
    abilità, al grado I: lo sceglie il giocatore per il suo PG (o il Master), senza approvazione. Più istanze della
-   stessa abilità sono righe distinte («Spada (2ª)»), ognuna con il suo storico e la sua passiva.
+   stessa abilità sono righe distinte («Spada (2ª)»), ognuna con il suo storico e la sua specializzazione.
    D81: un'abilità che una fonte concede in modo vincolato mostra il livello concesso e, a parte, il progresso
    personale. Il livello concesso non si corregge da qui: il Master alza l'istanza personale («Progresso personale»),
    che nasce al primo uso o quando lui la apre.
@@ -21,22 +25,19 @@ import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
-import type { RigaMod } from "../api/modificatori";
-import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Insight, type Particolarita, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
-import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, dettaglio, filtra, sotto, type Filtro } from "../lib/abilita";
+import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
+import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, corpoNuova, dettaglio, filtra, moduloDaChiusura, problema, sotto, type Filtro, type Modulo } from "../lib/abilita";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoNodo, haSpecializzazioni, haVarianti,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, eDaSpecializzazione, gradoNodo, haSpecializzazioni, haVarianti,
   idPerChiudere, lettureGrado, quantiPercorsi,
-  maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
-  sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, testoSepara,
-  vocabolarioSpecializzazione,
+  maturaProgresso, nomeIstanza, progresso, proposte, provenienza, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
+  sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, testoQuandoVale, testoSepara,
 } from "../lib/pgAbilita";
-import { bozzaDa, erroreBozze, righeDa, type Bozza } from "../lib/modificatori";
-import { limitiSpecializzazione } from "../lib/richiesteAbilita";
+import { erroreBozze, righeDa, testoModificatori, type Bozza } from "../lib/modificatori";
+import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
 import { useBusy } from "../lib/useCharacter";
 import { MechEditor } from "./mech/MechEditor";
-import { ModificatoriEditor, useVocabolarioMod } from "./ModificatoriEditor";
 import { loadVocab } from "./mech/MechField";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
@@ -54,13 +55,13 @@ interface Props {
   max?: string;
   /** chi guarda è il proprietario del PG (non il Master): può proporre un'evoluzione o una variante al Master */
   proprietario?: boolean;
-  /** una specializzazione è nata, cambiata o sparita: i suoi modificatori cambiano statistiche, derivate e massimi,
-   *  quindi chi mostra la scheda la rilegge (passo 8) */
+  /** una specializzazione è nata o sparita: l'abilità che concede può cambiare statistiche, derivate e massimi,
+   *  quindi chi mostra la scheda la rilegge (passo 8, D112) */
   onNumeri?: () => void;
   /** gli insight applicati del PG (D88), dalla scheda; dopo un'azione su uno di loro la scheda si rilegge (`onNumeri`) */
   insight?: Insight[];
 }
-type Scrivi = { a: AbilitaConosciuta; quale: "variante" | "specializzazione"; part?: Particolarita };
+type Scrivi = { a: AbilitaConosciuta; part?: Particolarita };
 
 export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, max, proprietario, onNumeri, insight }: Props) {
   const toast = useToast();
@@ -73,6 +74,8 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   /** il pannello «dai un'abilità»: aperto dal catalogo intero, oppure sui rami di un nodo */
   const [dai, setDai] = useState<{ ramoDi: AbilitaConosciuta | null } | null>(null);
   const [scrivi, setScrivi] = useState<Scrivi | null>(null);
+  /** D112: la chiusura di un ciclo: si sceglie o si crea l'abilità che la specializzazione concede */
+  const [chiudi, setChiudi] = useState<AbilitaConosciuta | null>(null);
   const [proponi, setProponi] = useState<{ a: AbilitaConosciuta; quale: Proposta } | null>(null);
 
   const fai = async (fn: () => Promise<Conosciute>) => {
@@ -89,6 +92,10 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   async function apriDai(ramoDi: AbilitaConosciuta | null) {
     setError(null);
     if (await catalogo()) setDai({ ramoDi });
+  }
+  async function apriChiudi(a: AbilitaConosciuta) {
+    setError(null);
+    if (await catalogo()) setChiudi(a);
   }
   function modifica(a: AbilitaConosciuta) {
     setEdit(edit === a.id ? null : a.id);
@@ -147,7 +154,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   /** D62: una nuova istanza della stessa abilità, al grado I. Il Master per chiunque, il giocatore per il suo PG. */
   async function riapprendi(a: AbilitaConosciuta) {
     if (!window.confirm(`Tornare ai fondamentali di «${a.nome}»?\nNasce una nuova istanza al grado I, accanto a questa, che resta com'è (grado ${romano(a.grado)}). `
-      + "Ramo e passiva nasceranno alla chiusura della nuova, dal suo storico d'uso. Nessun limite e nessuna penalità.")) return;
+      + "Ramo e specializzazione nasceranno alla chiusura della nuova, dal suo storico d'uso. Nessun limite e nessuna penalità.")) return;
     if (master) {
       const r = await fai(() => pgAbilitaApi.riapprendi(a.id));
       if (r?.id != null) setAperta(r.id);
@@ -158,7 +165,9 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   }
   const TITOLO_RIAPPRENDI = "Torna ai fondamentali: nasce una nuova istanza di questa abilità, al grado I. Questa resta com'è. La nuova non dà nulla finché non arriva al grado X: lì si fonde con il nodo padroneggiato (X + X = XX).";
   async function togliParticolarita(p: Particolarita) {
-    if (!window.confirm(`Togliere questa ${p.tipo}? Grado e cicli chiusi restano come sono.`)) return;
+    if (!window.confirm(p.tipo === "specializzazione"
+      ? `Togliere questa specializzazione?\n${nome} perde l'abilità che concede. Grado e cicli chiusi restano come sono; l'abilità resta nel catalogo.`
+      : "Togliere questa variante? Grado e cicli chiusi restano come sono.")) return;
     if (await fai(() => pgAbilitaApi.rimuoviParticolarita(p.id)) && p.tipo === "specializzazione") onNumeri?.();
   }
 
@@ -197,21 +206,23 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
             const on = aperta === a.id;
             return (
               <li key={a.id} className={`pa-nodo${on ? " on" : ""}`} style={{ "--pa-liv": Math.min(a.profondita, 6) } as React.CSSProperties}>
-                <button type="button" className="pa-riga" aria-expanded={on} title={dettaglioConosciuta(a)}
+                <button type="button" className="pa-riga" aria-expanded={on} title={dettaglioConosciuta(a, lista)}
                   onClick={() => { setAperta(on ? null : a.id); setEdit(null); setError(null); setPunti(""); }}>
                   {a.profondita > 0 && <span className="pa-ramo" aria-label="ramo">└</span>}
                   <span className={`pa-nome${a.archiviata ? " archiviata" : ""}`}>{nomeIstanza(a)}</span>
-                  <span className="pa-sotto small muted">{sottoRiga(a)}</span>
-                  {a.varianti.length > 0 && <span className="chip violet pa-chip" title={a.varianti.map(rigaParticolarita).join("\n")}>{a.varianti.length} var.</span>}
-                  {a.specializzazioni.length > 0 && <span className="chip gold pa-chip" title={a.specializzazioni.map(rigaParticolarita).join("\n")}>{a.specializzazioni.length} spec.</span>}
-                  {alGradoX(a) && !a.ciclo_chiuso && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere. La specializzazione la definisce il Master, dalla richiesta nata da sola.">X</span>}
+                  <span className="pa-sotto small muted">{sottoRiga(a, lista)}</span>
+                  {a.varianti.length > 0 && <span className="chip violet pa-chip" title={a.varianti.map((p) => rigaParticolarita(p, lista)).join("\n")}>{a.varianti.length} var.</span>}
+                  {a.specializzazioni.length > 0 && <span className="chip gold pa-chip" title={a.specializzazioni.map((p) => rigaParticolarita(p, lista)).join("\n")}>{a.specializzazioni.length} spec.</span>}
+                  {alGradoX(a) && !a.ciclo_chiuso && haSpecializzazioni(a) && <span className="chip warn pa-chip" title="È al grado X: il ciclo si può chiudere. Il Master sceglie o crea l'abilità che la specializzazione concede, dalla richiesta nata da sola.">X</span>}
                   {a.ciclo_chiuso && <span className="chip good pa-chip" title="Ciclo chiuso: resta al grado X, padroneggiata per sempre. Per un nuovo ciclo: «Torna ai fondamentali».">X ✓</span>}
-                  {quantiPercorsi(a) > 1 && <span className="chip gold pa-chip" title={`Nodo padroneggiato: ${quantiPercorsi(a)} percorsi al grado ${romano(a.x)} fusi in uno. Porta le passive di tutti, e ha come rami quelli nati da ognuno.`}>{quantiPercorsi(a)} percorsi</span>}
+                  {quantiPercorsi(a) > 1 && <span className="chip gold pa-chip" title={`Nodo padroneggiato: ${quantiPercorsi(a)} percorsi al grado ${romano(a.x)} fusi in uno. Ha le specializzazioni di tutti, e ha come rami quelli nati da ognuno.`}>{quantiPercorsi(a)} percorsi</span>}
                   {a.istanze > 1 && <span className="chip muted pa-chip" title={`${a.istanze} istanze di «${a.nome}»: all'uso vale grado ${a.grado_abilita}`}>= {a.grado_abilita}</span>}
                   {a.provvisoria && <span className="chip muted pa-chip" title="Progresso personale su un'abilità concessa, nato dal prestito. Con un qualsiasi progresso dato dal Master resta al personaggio quando la concessione finisce; al grado I e allo 0% se ne va con lei.">personale</span>}
                   {a.blocco?.attivo && <span className="chip bad pa-chip" title={testoAgito(a)}>limitata a {romano(a.blocco.grado)}</span>}
                   {a.progresso_rami != null && <span className="chip warn pa-chip" title={testoAgito(a)}>{a.progresso_rami <= 0 ? "ferma" : "rallentata"}</span>}
-                  {a.concessa_da && <span className={`chip ${a.concessa_da.vincolata ? "gold" : "muted"} pa-chip`}
+                  {eDaSpecializzazione(a) && <span className="chip gold pa-chip"
+                    title={`Concessa ${provenienza(a, lista)}: la ha finché ha quella specializzazione`}>spec.</span>}
+                  {a.concessa_da && !eDaSpecializzazione(a) && <span className={`chip ${a.concessa_da.vincolata ? "gold" : "muted"} pa-chip`}
                     title={a.concessa_da.vincolata ? `Concessa da «${a.concessa_da.fonte}», vincolata: la ha solo finché ha «${a.concessa_da.fonte}»`
                       : `Ricevuta da «${a.concessa_da.fonte}»: è sua, e resta anche se perde «${a.concessa_da.fonte}»`}>da {a.concessa_da.fonte}</span>}
                   {a.puo_evolvere && <span className="chip good pa-chip" title="Ha chiuso un ciclo senza ancora il suo ramo: si può proporre l'evoluzione">evolve</span>}
@@ -227,7 +238,10 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                         ? <p className="small muted">Agisce al grado {romano(a.grado_abilita)}. {testoAgito(a)}.</p>
                         : <p className="small muted">{progresso(a)} · il ciclo si chiude al grado {romano(a.x)}.{lettureGrado(a) ? ` ${lettureGrado(a)}.` : ""}
                           {a.barra_nascosta ? " Il giocatore vede solo il grado a cui agisce." : ""}</p>}
+                    {eDaSpecializzazione(a) && <p className="small muted">Concessa {provenienza(a, lista)}: resta al personaggio finché ha quella specializzazione.</p>}
                     <p className="small"><span className="label">Meccanica</span> {a.mech ? a.mech_testo || "definita" : <span className="muted">non ancora definita</span>}</p>
+                    {(a.modificatori ?? []).length > 0 && <p className="small"><span className="label">Ai numeri</span> {testoModificatori(a.modificatori)}</p>}
+                    {testoQuandoVale(a) && <p className="small" title="La condizione d'uso è dell'abilità: è la stessa per chiunque la possieda, qualunque fonte la conceda. Si cambia in Mondo → Abilità"><span className="label">Quando vale</span> {testoQuandoVale(a)}.</p>}
                     {a.tipo === "miracolo" && (
                       <p className="small" title="Potenza = (1 + c × (grado − 1)) × (a + b × Fede). La Fede è quella di questo personaggio; il grado è quello del miracolo (con più istanze, la somma di quelle padroneggiate). Nessun requisito.">
                         <span className="label">Potenza</span> {a.potenza ? testoPotenza(a) : <span className="muted">non ancora definita nel catalogo</span>}</p>
@@ -235,13 +249,15 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                     {[...a.varianti, ...a.specializzazioni].length > 0 && (
                       <ul className="pa-part">
                         {[...a.varianti, ...a.specializzazioni].map((p) => (
-                          <li key={p.id} title={rigaParticolarita(p)}>
+                          <li key={p.id} title={rigaParticolarita(p, lista)}>
                             <span className={`chip ${p.tipo === "variante" ? "violet" : "gold"} pa-chip`}>{p.tipo === "variante" ? "variante" : `spec. ciclo ${p.ciclo_nodo ?? p.ciclo}`}</span>
-                            <span className="small pa-part-t">{testoParticolarita(p) || "—"}</span>
+                            <span className="small pa-part-t">{testoParticolarita(p, lista) || "—"}</span>
                             {master && <>
-                              <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica la ${p.tipo}`} title="Modifica ciò che aggiunge"
-                                onClick={() => setScrivi({ a, quale: p.tipo, part: p })}>✎</button>
-                              <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli la ${p.tipo}`} onClick={() => togliParticolarita(p)}>✕</button>
+                              {p.tipo === "variante" && <button type="button" className="btn icon ghost" disabled={busy} aria-label="Modifica la variante" title="Modifica ciò che aggiunge"
+                                onClick={() => setScrivi({ a, part: p })}>✎</button>}
+                              <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli la ${p.tipo}`}
+                                title={p.tipo === "specializzazione" ? "Toglie la specializzazione e l'abilità che concede. Ciò che l'abilità fa si cambia in Mondo → Abilità" : undefined}
+                                onClick={() => togliParticolarita(p)}>✕</button>
                             </>}
                           </li>
                         ))}
@@ -258,16 +274,18 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                         {a.tipo === "skill" && <button type="button" className="btn ghost tv-mini" disabled={busy}
                           title="Apre un ramo: una skill del catalogo che deriva da questa" onClick={() => apriDai(a)}>Apri un ramo</button>}
                         {haVarianti(a) && !eConcessa(a) && <button type="button" className="btn ghost tv-mini" disabled={busy}
-                          title="Aggiunge qualcosa a come questo personaggio usa l'abilità" onClick={() => setScrivi({ a, quale: "variante" })}>+ Variante</button>}
+                          title="Aggiunge qualcosa a come questo personaggio usa l'abilità" onClick={() => setScrivi({ a })}>+ Variante</button>}
                         {haSpecializzazioni(a) && !eConcessa(a) && <button type="button" className="btn ghost tv-mini" disabled={busy || !alGradoX(a) || a.ciclo_chiuso}
-                          title={a.ciclo_chiuso ? "Questa istanza ha già chiuso il suo ciclo e ha la sua passiva. Per un nuovo ciclo: «Torna ai fondamentali»."
-                            : alGradoX(a) ? "Chiude il ciclo: il bonus sempre attivo di questo ciclo. L'abilità resta al grado X, padroneggiata."
+                          title={a.ciclo_chiuso ? "Questa istanza ha già chiuso il suo ciclo e ha la sua specializzazione. Per un nuovo ciclo: «Torna ai fondamentali»."
+                            : alGradoX(a) ? "Chiude il ciclo: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova, e la specializzazione la concede. L'abilità del ciclo resta al grado X, padroneggiata."
                             : `Nasce solo alla chiusura del ciclo: serve il grado ${romano(a.x)}`}
-                          onClick={() => setScrivi({ a, quale: "specializzazione" })}>+ Specializzazione</button>}
+                          onClick={() => apriChiudi(a)}>+ Specializzazione</button>}
                         {haSpecializzazioni(a) && !a.concessa_da?.vincolata && <button type="button" className="btn ghost tv-mini" disabled={busy}
                           title={TITOLO_RIAPPRENDI} onClick={() => riapprendi(a)}>Torna ai fondamentali</button>}
                         <span className="spacer" />
-                        {a.concessione_id != null && a.concessa_da
+                        {eDaSpecializzazione(a)
+                          ? <span className="xs muted" title="Un'abilità concessa da una specializzazione si perde togliendo la specializzazione, dal nodo di cui ha chiuso il ciclo">{provenienza(a, lista)}</span>
+                          : a.concessione_id != null && a.concessa_da
                           ? <span className="xs muted" title="Un'abilità vincolata a un titolo, un talento, una classe, una razza o uno status si perde togliendo ciò che la concede, dalla sua sezione della scheda">da «{a.concessa_da.fonte}»</span>
                           : <button type="button" className="btn ghost tv-mini pa-togli" disabled={busy} onClick={() => togli(a)}>Togli</button>}
                       </div>
@@ -315,7 +333,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
           })}
         </ul>
       )}
-      {!scrivi && <InlineError message={error} />}
+      {!scrivi && !chiudi && <InlineError message={error} />}
       {proponi && <ProponiAbilita key={`${proponi.a.id}-${proponi.quale}`} a={proponi.a} nome={nome} quale={proponi.quale} chiudi={() => setProponi(null)} />}
       {master && dai && cat && (
         <Dai cat={cat} lista={lista} ramoDi={dai.ramoDi} nome={nome} busy={busy} chiudi={() => setDai(null)}
@@ -330,19 +348,23 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
       )}
       {master && scrivi && (
         <ScriviParticolarita s={scrivi} nome={nome} busy={busy} errore={error} chiudi={() => { setScrivi(null); setError(null); }}
-          onSalva={async (mech, dio, modificatori) => {
-            const corpo = { mech: soloAggiunta(mech), ...(scrivi.a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {}),
-                            ...(scrivi.quale === "specializzazione" ? { modificatori } : {}) };
-            const r = await fai(() => scrivi.part ? pgAbilitaApi.modificaParticolarita(scrivi.part.id, corpo)
-              : scrivi.quale === "variante" ? pgAbilitaApi.variante(scrivi.a.id, corpo)
-              : pgAbilitaApi.specializza(idPerChiudere(scrivi.a), corpo));  // D100: sul percorso che chiude il suo ciclo
+          onSalva={async (mech, dio) => {
+            const corpo = { mech: soloAggiunta(mech), ...(scrivi.a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {}) };
+            const r = await fai(() => scrivi.part ? pgAbilitaApi.modificaParticolarita(scrivi.part.id, corpo) : pgAbilitaApi.variante(scrivi.a.id, corpo));
+            if (r) setScrivi(null);
+          }} />
+      )}
+      {master && chiudi && cat && (
+        <ChiudiCiclo a={chiudi} cat={cat} nome={nome} busy={busy} errore={error} chiudi={() => { setChiudi(null); setError(null); }}
+          onSalva={async (corpo, concessa) => {
+            // D100: la specializzazione nasce sul percorso che chiude il suo ciclo
+            const r = await fai(() => pgAbilitaApi.specializza(idPerChiudere(chiudi), corpo));
             if (!r) return;
-            if (scrivi.quale === "specializzazione") onNumeri?.();
-            if (!scrivi.part && scrivi.quale === "specializzazione") {
-              toast("CICLO CHIUSO", [`«${scrivi.a.nome}» di ${nome} ha la specializzazione del ciclo e resta al grado ${romano(gradoNodo(scrivi.a))}, padroneggiata.`,
-                "Per un nuovo ciclo: «Torna ai fondamentali»."], { gold: true });
-            }
-            setScrivi(null);
+            if (corpo.nuova) setCat(null);  // il catalogo ha un'abilità in più: alla prossima apertura si rilegge
+            onNumeri?.();
+            toast("CICLO CHIUSO", [`«${chiudi.nome}» di ${nome} ha la specializzazione del ciclo, che concede «${concessa}», e resta al grado ${romano(gradoNodo(chiudi))}, padroneggiata.`,
+              "Per un nuovo ciclo: «Torna ai fondamentali»."], { gold: true });
+            setChiudi(null);
           }} />
       )}
     </div>
@@ -478,13 +500,10 @@ function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
   );
 }
 
-/* ---------- Scrivere una variante o una specializzazione: solo ciò che aggiunge ---------- */
+/* ---------- Scrivere una variante: solo ciò che aggiunge ---------- */
 function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
-  s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string, modificatori: RigaMod[]) => void;
+  s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string) => void;
 }) {
-  const limiti = limitiSpecializzazione(s.a.tipo === "miracolo", s.a.abilita_id);  // D105: il nodo della passiva
-  const vocMod = useVocabolarioMod().voc;
-  const [mods, setMods] = useState<Bozza[]>(() => (s.part?.modificatori ?? []).map(bozzaDa));
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<Mech>(() => aggiuntaComeMech(s.part ? JSON.parse(JSON.stringify(s.part.mech_nomi)) : null));
   const [dio, setDio] = useState(s.part?.contesto_dio ?? "");
@@ -497,8 +516,7 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
     loadVocab().then(setVoc).catch((e) => setErr(errorText(e)));
   }, []);
 
-  const variante = s.quale === "variante";
-  const titolo = `${s.part ? "Modifica" : "Nuova"} ${s.quale} · ${s.a.nome} di ${nome}`;
+  const titolo = `${s.part ? "Modifica" : "Nuova"} variante · ${s.a.nome} di ${nome}`;
   return createPortal(
     <dialog ref={ref} className="mc-dlg" aria-label={titolo} onCancel={(e) => { e.preventDefault(); chiudi(); }}>
       <div className="mc-dlgh">
@@ -506,22 +524,12 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
         <button type="button" className="btn icon ghost" aria-label="Chiudi senza salvare" onClick={chiudi}>✕</button>
       </div>
       <div className="mc-dlgb stack">
-        <p className="small muted">{variante
-          ? "Una variante aggiunge qualcosa a come questo personaggio usa l'abilità. Non cambia la base: costo, ricarica, durata e gli effetti della definizione restano quelli del catalogo."
-          : s.part ? "La passiva di questo nodo, nata alla chiusura di un ciclo: vale nelle azioni compiute con «" + s.a.nome + "» o con un suo ramo, e in ciò che quelle azioni creano. Resta di questo personaggio."
-            : `La passiva di questo nodo, che nasce ora che «${s.a.nome}» è al grado ${romano(s.a.grado)}: vale nelle azioni compiute con questo nodo o con un suo ramo, e in ciò che quelle azioni creano (un miglioramento sempre attivo è una passiva generale). Salvando il ciclo si chiude: l'abilità resta al grado ${romano(s.a.grado)}, padroneggiata per sempre. Per un nuovo ciclo il personaggio torna ai fondamentali.`}</p>
-        {variante && <p className="small"><span className="label">La base</span> {s.a.mech_base ? s.a.mech_testo || "definita" : <span className="muted">senza meccanica</span>}</p>}
+        <p className="small muted">Una variante aggiunge qualcosa a come questo personaggio usa l'abilità. Non cambia la base: costo, ricarica, durata e gli effetti della definizione restano quelli del catalogo.</p>
+        <p className="small"><span className="label">La base</span> {s.a.mech_base ? s.a.mech_testo || "definita" : <span className="muted">senza meccanica</span>}</p>
         {err ? <p className="hint bad" role="alert">Vocabolario non disponibile: {err}</p>
           : !voc ? <p className="small muted">Caricamento…</p>
             : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={variante ? voc.vocab : vocabolarioSpecializzazione(voc.vocab)} kindHint="passiva" statKeys={voc.stats} aggiunta />}
-        {!variante && (
-          <div className="field">
-            <span className="label" title="Ciò che la specializzazione cambia ai numeri di chi agisce con questo nodo: precisione, critico, moltiplicatori del danno, usi per ricarica e, per un miracolo, la sua potenza. Statistiche, massimi e difese sono di una passiva generale. Gli effetti di combattimento stanno sopra, nella meccanica">Cosa cambia ai numeri</span>
-            <ModificatoriEditor id="pa-mod" righe={mods} onChange={setMods} limiti={limiti} disabled={busy} />
-            <span className="hint bad" role="alert">{erroreBozze(mods, limiti, vocMod)}</span>
-          </div>
-        )}
+              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
         {s.a.tipo === "miracolo" && (
           <div className="field"><label className="label" htmlFor="pa-dio" title="Solo una nota: non ha effetti sulle regole">Il rapporto con {s.a.dio ?? "il dio"} (facoltativo)</label>
             <textarea className="input" id="pa-dio" rows={2} maxLength={2000} value={dio} onChange={(e) => setDio(e.target.value)} /></div>
@@ -531,9 +539,63 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
       <div className="row mc-dlgf">
         <span className="xs muted">Il server verifica che aggiunga e basta.</span>
         <button type="button" className="btn" onClick={chiudi}>Annulla</button>
-        <button type="button" className="btn primary"
-          disabled={busy || !voc?.vocab || !!erroreBozze(mods, limiti, vocMod) || !(aggiungeQualcosa(soloAggiunta(draft)) || (!variante && mods.length > 0))}
-          onClick={() => onSalva(draft, dio, righeDa(mods, limiti))}>{s.part ? "Salva" : variante ? "Concedi la variante" : "Assegna e chiudi il ciclo"}</button>
+        <button type="button" className="btn primary" disabled={busy || !voc?.vocab || !aggiungeQualcosa(soloAggiunta(draft))}
+          onClick={() => onSalva(draft, dio)}>{s.part ? "Salva" : "Concedi la variante"}</button>
+      </div>
+    </dialog>,
+    document.body,
+  );
+}
+
+/* ---------- Chiudere un ciclo (D112): la specializzazione concede un'abilità, scelta dal catalogo o creata qui ---------- */
+function ChiudiCiclo({ a, cat, nome, busy, errore, chiudi, onSalva }: {
+  a: AbilitaConosciuta; cat: Catalogo; nome: string; busy: boolean; errore: string | null; chiudi: () => void;
+  /** `concessa` = il nome dell'abilità, per dirlo a chi ha salvato */
+  onSalva: (corpo: Specializza, concessa: string) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [via, setVia] = useState<"ramo" | "nuova">("ramo");
+  const [abilitaId, setAbilitaId] = useState<number | null>(null);
+  // creandola qui «Vale usando» è già sull'abilità del ciclo che si chiude: un aiuto, che si cambia e si toglie
+  const [m, setM] = useState<Modulo>(() => moduloDaChiusura(a.abilita_id));
+  const [mods, setMods] = useState<Bozza[]>([]);
+  const [flags, setFlags] = useState<string[]>([]);
+  const [dio, setDio] = useState("");
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  const guasto = via === "ramo" ? (abilitaId == null ? "Scegli l'abilità dall'elenco, oppure creane una nuova." : "")
+    : problema(m) || (m.tipo === "passiva" ? erroreBozze(mods) : "");
+  const titolo = `Chiudi il ciclo · ${a.nome} di ${nome}`;
+  function salva() {
+    if (guasto) return;
+    const nota = a.tipo === "miracolo" ? { contesto_dio: dio.trim() || null } : {};
+    if (via === "ramo") onSalva({ abilita_id: abilitaId, ...nota }, cat.abilita.find((x) => x.id === abilitaId)?.nome ?? "l'abilità scelta");
+    else onSalva({ nuova: corpoNuova(m, righeDa(mods), flags), ...nota }, m.nome.trim());
+  }
+  return createPortal(
+    <dialog ref={ref} className="mc-dlg" aria-label={titolo} onCancel={(e) => { e.preventDefault(); chiudi(); }}>
+      <div className="mc-dlgh">
+        <h3 className="mc-dlgt">{titolo}</h3>
+        <button type="button" className="btn icon ghost" aria-label="Chiudi senza salvare" onClick={chiudi}>✕</button>
+      </div>
+      <div className="mc-dlgb stack">
+        <p className="small muted">«{a.nome}» è al grado {romano(a.grado)}: la specializzazione di questo ciclo concede a {nome} un'abilità del catalogo, passiva o attiva. L'abilità compare fra le sue, con il suo nome, e la perde solo se la specializzazione viene tolta. Salvando il ciclo si chiude: «{a.nome}» resta al grado {romano(a.grado)}, padroneggiata per sempre. Per un nuovo ciclo il personaggio torna ai fondamentali.</p>
+        <ScegliAbilitaConcessa id="pa-sc" cat={cat} via={via} onVia={setVia} abilitaId={abilitaId} onAbilita={setAbilitaId}
+          m={m} set={(p) => setM((x) => ({ ...x, ...p }))} mods={mods} setMods={setMods} flags={flags} setFlags={setFlags} disabled={busy} />
+        {a.tipo === "miracolo" && (
+          <div className="field"><label className="label" htmlFor="pa-dio" title="Solo una nota: non ha effetti sulle regole">Il rapporto con {a.dio ?? "il dio"} (facoltativo)</label>
+            <textarea className="input" id="pa-dio" rows={2} maxLength={2000} value={dio} onChange={(e) => setDio(e.target.value)} /></div>
+        )}
+        <InlineError message={errore} />
+      </div>
+      <div className="row mc-dlgf">
+        <span className="hint bad" role="alert">{guasto}</span>
+        <button type="button" className="btn" onClick={chiudi}>Annulla</button>
+        <button type="button" className="btn primary" disabled={busy || !!guasto} onClick={salva}>
+          {via === "nuova" ? "Crea, concedi e chiudi il ciclo" : "Concedi e chiudi il ciclo"}</button>
       </div>
     </dialog>,
     document.body,

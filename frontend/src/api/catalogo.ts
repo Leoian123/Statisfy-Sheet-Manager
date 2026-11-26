@@ -2,8 +2,8 @@
 // sfere, domini divini, dei, status e bestiario. Tutto si indica per id: nessun nome sta al posto di una voce.
 // Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
 import { request } from "./client";
-import type { Modificatore, RigaMod } from "./modificatori";
-import type { Concedibili, Concessione, RigaConcessione } from "./titoli";
+import type { Modificatore } from "./modificatori";
+import type { BonusCorpo, Concedibili, Concessione, RigaConcessione } from "./titoli";
 
 interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean }
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
@@ -105,11 +105,17 @@ export interface StatusCat extends Voce {
   flags: string[];
   flags_propri: string[];
   propri: StatusPropri;
-  /** ciò che lo status cambia ai numeri di chi lo ha addosso (passo 8): i suoi, e quelli che eredita dal genitore */
-  modificatori: Modificatore[];
-  modificatori_ereditati: Modificatore[];
-  /** D81: ciò che lo status concede a chi lo ha addosso (abilità e status del catalogo): le sue, e quelle degli
-   *  status da cui deriva (`da_id`), che chi lo porta riceve allo stesso modo */
+  /** D112, in sola lettura: ciò che lo status cambia ai numeri di chi lo ha addosso, ricomposto dal server dalle
+   *  abilità passive che lo status concede in modo vincolato (le sue e quelle dei genitori). Uno status non ha righe
+   *  sue: si cambiano sull'abilità che le porta. */
+  modificatori?: Modificatore[];
+  modificatori_ereditati?: Modificatore[];
+  /** D112, in sola lettura: i comportamenti che il motore applica a chi lo porta, ricomposti allo stesso modo. Una
+   *  chiave di comportamento, oppure la chiave con il suo nome e l'abilità che lo porta. */
+  comportamenti?: (string | { v?: string; key?: string; nome?: string; testo?: string; abilita?: string | null })[];
+  /** D81, D112: ciò che lo status concede a chi lo ha addosso (abilità e status del catalogo): le sue, e quelle degli
+   *  status da cui deriva (`da_id`), che chi lo porta riceve allo stesso modo. È il solo modo in cui uno status
+   *  cambia qualcosa a chi lo porta. */
   concessioni: Concessione[];
   concessioni_ereditate: (Concessione & { da_id: number })[];
 }
@@ -135,8 +141,9 @@ export interface StatusCorpo {
   flags?: string[]; stack_max?: number | null; soglia?: number | null; diventa_id?: number | null;
   durata_suggerita_s?: number | null; dispellabile?: boolean; tipo_danno?: string | null; danno_proprio?: boolean;
   alias?: string[];
-  /** i modificatori propri diventano esattamente questi */
-  modificatori?: RigaMod[];
+  /** D112: un bonus scritto nell'editor dello status, come per un titolo (D82): nasce l'abilità passiva che lo porta
+   *  e la concessione che la dà. Uno status non manda più `modificatori`: il server li rifiuta. */
+  bonus?: BonusCorpo[];
   /** D81: ciò che lo status concede diventa esattamente questo */
   concessioni?: RigaConcessione[];
 }

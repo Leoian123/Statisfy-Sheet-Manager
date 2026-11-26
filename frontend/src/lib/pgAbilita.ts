@@ -69,19 +69,50 @@ export function gradoAbilita(istanze: { grado: number; x: number }[]): number {
   return aX.length ? aX.reduce((s, i) => s + i.grado, 0) : Math.max(0, ...istanze.map((i) => i.grado));
 }
 
-/** La seconda riga compatta: ciò che distingue l'abilità dentro il suo tipo. */
-export function sottoRiga(a: AbilitaConosciuta): string {
+/** D112: l'istanza c'è perché una specializzazione concede l'abilità? */
+export const eDaSpecializzazione = (a: AbilitaConosciuta): boolean => a.particolarita_id != null;
+
+/** D112: la specializzazione che concede quell'istanza e il nodo di cui chiude il ciclo, cercati fra le abilità del
+ *  personaggio. null se l'istanza non viene da una specializzazione, o se il nodo non è nell'elenco. */
+export function specializzazioneDi(a: AbilitaConosciuta, lista: AbilitaConosciuta[]): { nodo: AbilitaConosciuta; part: Particolarita } | null {
+  if (a.particolarita_id == null) return null;
+  for (const nodo of lista) {
+    const part = nodo.specializzazioni.find((p) => p.id === a.particolarita_id);
+    if (part) return { nodo, part };
+  }
+  return null;
+}
+
+/** D112: da dove viene un'abilità, da leggere sotto il suo nome: «dalla specializzazione di Dardo Arcano, ciclo 1»,
+ *  oppure «da Amici dei Draghi» per ogni altra fonte. "" se è solo del personaggio. */
+export function provenienza(a: AbilitaConosciuta, lista: AbilitaConosciuta[] = []): string {
+  const s = specializzazioneDi(a, lista);
+  if (s) return `dalla specializzazione di ${s.nodo.nome}, ciclo ${s.part.ciclo_nodo ?? s.part.ciclo}`;
+  if (a.particolarita_id != null) return a.concessa_da?.fonte ? `dalla specializzazione di ${a.concessa_da.fonte}` : "da una specializzazione";
+  return a.concessa_da ? `da ${a.concessa_da.fonte}` : "";
+}
+
+/** La seconda riga compatta: ciò che distingue l'abilità dentro il suo tipo. Un'abilità passiva o attiva dice da dove
+ *  viene (D112); con `lista` (le abilità del personaggio) si riconosce quella concessa da una specializzazione. */
+export function sottoRiga(a: AbilitaConosciuta, lista: AbilitaConosciuta[] = []): string {
   if (a.tipo === "incantesimo") return a.sfere.join(" + ") || "nessuna sfera";
   if (a.tipo === "miracolo") return a.dio ?? "—";
   if (a.tipo === "skill") return a.sfera ? `conoscenza di ${a.sfera}` : a.categoria ?? "";
-  return "concessa da un titolo o da un talento";
+  return provenienza(a, lista) || (a.tipo === "passiva" ? "abilità passiva" : "abilità attiva");
+}
+
+/** D112: quando vale un'abilità passiva, da leggere. "" per ogni altro tipo, e se il server non dice la condizione
+ *  (campo assente: non si afferma «sempre» senza saperlo). */
+export function testoQuandoVale(a: AbilitaConosciuta): string {
+  if (a.tipo !== "passiva" || a.vale_usando === undefined) return "";
+  return a.vale_usando ? `Vale solo usando «${a.vale_usando.nome}» o un suo discendente` : "Vale sempre";
 }
 
 /** Le letture del grado che non sono «il grado del nodo» (D10), in una riga: la padronanza e, sulle radici con rami,
  *  il grado complessivo dell'albero. Sono informazioni: non concedono e non vietano nulla. */
 export function lettureGrado(a: AbilitaConosciuta): string {
   const parti: string[] = [];
-  if (quantiPercorsi(a) > 1) parti.push(`nodo padroneggiato: ${quantiPercorsi(a)} percorsi al grado ${romano(a.x)} fusi in uno, con le passive e i rami di ognuno`);
+  if (quantiPercorsi(a) > 1) parti.push(`nodo padroneggiato: ${quantiPercorsi(a)} percorsi al grado ${romano(a.x)} fusi in uno, con le specializzazioni e i rami di ognuno`);
   if (a.istanze > 1) parti.push(`${a.istanze} istanze di questa abilità: all'uso vale grado ${a.grado_abilita} (il nodo padroneggiato, altrimenti la più alta)`);
   if (a.livello_concesso != null && !eConcessa(a)) parti.push(`una fonte la concede al grado ${romano(a.livello_concesso)}: finché la concessione vale si usa al grado ${romano(a.grado_abilita)}`);
   if (a.provvisoria) parti.push("nata dal prestito dell'abilità concessa: con un qualsiasi progresso dato dal Master resta al personaggio anche quando la concessione finisce");
@@ -105,7 +136,7 @@ export function rigaGrado(a: AbilitaConosciuta): string {
 export function testoAgito(a: AbilitaConosciuta): string {
   const parti: string[] = [];
   if (a.blocco?.attivo) {
-    parti.push(`limitata al grado ${romano(a.blocco.grado)} da «${a.blocco.status}»: finché dura la usa a quel grado, e il progresso che riceve vale meno. Grado, percentuale e passive restano i suoi`);
+    parti.push(`limitata al grado ${romano(a.blocco.grado)} da «${a.blocco.status}»: finché dura la usa a quel grado, e il progresso che riceve vale meno. Grado, percentuale e specializzazioni restano i suoi`);
   } else if (a.prestito && a.livello_concesso != null) {
     parti.push(`in prestito al grado ${romano(a.livello_concesso)}: finché la concessione vale agisce a quel grado, e il progresso che riceve vale di più`);
   }
@@ -167,56 +198,71 @@ export function testoPotenza(a: AbilitaConosciuta): string {
   const fattore = 1 + (p.c ?? 1) * Math.max(0, (p.grado ?? 1) - 1);
   const fede = `${dec(p.a)} + ${dec(p.b)} × Fede ${dec(p.fede)}`;
   const base = fattore === 1 ? fede : `(${fede}) × ${dec(fattore)} (grado ${romano(p.grado)})`;
-  // con dei modificatori (specializzazioni, status: D27) si legge anche da dove parte e che cosa l'ha cambiata
+  // con dei modificatori (le abilità passive che possiede: D27, D112) si legge anche da dove parte e che cosa l'ha cambiata
   const mod = righeSpiegazione(p.modificatori);
   return mod.length ? `${base} = ${dec(p.modificatori!.base)} → ${dec(p.valore)} (${mod.map((r) => r.testo).join("; ")})` : `${base} = ${dec(p.valore)}`;
 }
 
-/** Ciò che una particolarità fa, in una riga: la meccanica e, per una specializzazione, i modificatori. */
-export function testoParticolarita(p: Particolarita): string {
-  // D100: un bonus alla scheda legato al nodo vale solo usando quel nodo o un suo ramo
-  const legati = (p.modificatori ?? []).some((m) => m.sotto_il_nodo);
-  // D105: una riga di prima che una specializzazione non può più portare tace sempre, e va detto
-  const vietati = (p.modificatori ?? []).filter((m) => m.non_ammesso);
-  const sempre = p.fuori_dalle_azioni ? " (gli effetti «sempre» non valgono: sono di una passiva generale)" : "";
-  return [p.mech_testo ? p.mech_testo + sempre : "",
-          testoModificatori(p.modificatori) + (legati ? " (vale usando questo nodo o un suo ramo)" : "")
-            + (vietati.length ? ` (non vale: ${vietati.map((m) => m.testo).join(", ")} va in una passiva generale)` : "")].filter(Boolean).join(" · ");
+/** D112: l'abilità che una specializzazione concede, con ciò che di lei si sa: dal server (`abilita`), oppure
+ *  dall'istanza che il personaggio ne ha (`lista`). null per una variante o se l'abilità non è indicata. */
+export function abilitaConcessa(p: Particolarita, lista: AbilitaConosciuta[] = []): { id: number | null; nome: string; tipo: string; testo: string } | null {
+  if (p.tipo !== "specializzazione") return null;
+  const sua = lista.find((a) => a.particolarita_id === p.id) ?? null;
+  const dal = p.abilita && typeof p.abilita === "object" ? p.abilita : null;
+  const id = p.abilita_id ?? dal?.id ?? sua?.abilita_id ?? null;
+  const nome = (typeof p.abilita === "string" ? p.abilita : dal?.nome) || sua?.nome || "";
+  if (id == null && !nome) return null;
+  const tipo = dal?.tipo ?? sua?.tipo;
+  const testo = dal?.testo || dal?.mech_testo
+    || (sua ? [sua.mech_testo, testoModificatori(sua.modificatori), sua.vale_usando ? testoQuandoVale(sua) : ""].filter(Boolean).join(" · ") : "");
+  return { id, nome: nome || "un'abilità del catalogo", tipo: tipo ? TIPO_BREVE[tipo].toLowerCase() : "", testo };
+}
+
+/** Ciò che una particolarità fa, in una riga. Una variante: ciò che aggiunge alla meccanica. Una specializzazione
+ *  (D112): l'abilità che concede, con il suo testo: «concede «Mano ferma» (passiva): +5% critico · Vale solo usando
+ *  «Spada» o un suo discendente». */
+export function testoParticolarita(p: Particolarita, lista: AbilitaConosciuta[] = []): string {
+  if (p.tipo === "variante") return p.mech_testo;
+  const a = abilitaConcessa(p, lista);
+  if (!a) return p.mech_testo;  // una specializzazione di prima, non ancora convertita: si legge ciò che c'è
+  return `concede «${a.nome}»${a.tipo ? ` (${a.tipo})` : ""}${a.testo ? `: ${a.testo}` : ""}`;
 }
 
 /** Il ciclo si può chiudere: l'abilità è al grado X (o oltre). È il momento della specializzazione. */
 export const alGradoX = (a: AbilitaConosciuta) => a.grado >= a.x;
 
-/** D105, D106: il vocabolario della meccanica per chi scrive una **specializzazione**. Non propone l'evento «Sempre
- *  (passivo)»: una specializzazione agisce nelle azioni compiute con il suo nodo e in ciò che creano; un effetto
- *  sempre attivo è di una passiva generale (il server lo rifiuta comunque, spiegando l'alternativa). */
-export function vocabolarioSpecializzazione<V extends { events: Record<string, string> }>(vocab: V): V {
-  const events = Object.fromEntries(Object.entries(vocab.events).filter(([k]) => k !== "passivo"));
-  return { ...vocab, events };
+/** D112: le abilità del catalogo che una specializzazione può concedere: le abilità passive e le abilità attive.
+ *  Nessun altro filtro: ciò che l'abilità fa non dipende da chi la concede. */
+export function concedibiliDaSpecializzazione(catalogo: AbilitaDef[]): AbilitaDef[] {
+  return catalogo.filter((d) => !d.archiviata && (d.tipo === "passiva" || d.tipo === "attiva"))
+    .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
 }
 /** D1: solo incantesimi e miracoli hanno varianti. */
 export const haVarianti = (a: AbilitaConosciuta) => a.tipo === "incantesimo" || a.tipo === "miracolo";
 /** D2: i tre tipi che salgono di grado a cicli. */
 export const haSpecializzazioni = (a: AbilitaConosciuta) => a.tipo === "incantesimo" || a.tipo === "miracolo" || a.tipo === "skill";
 
-export function rigaParticolarita(p: Particolarita): string {
+export function rigaParticolarita(p: Particolarita, lista: AbilitaConosciuta[] = []): string {
   const chi = p.concessa_da_nome ? ` · concessa da ${p.concessa_da_nome}` : "";
-  return `${p.tipo === "variante" ? "Variante" : "Specializzazione"} (grado ${romano(p.grado_nascita)}, ciclo ${p.ciclo}${chi}): ${testoParticolarita(p) || "senza effetti leggibili"}`
+  return `${p.tipo === "variante" ? "Variante" : "Specializzazione"} (grado ${romano(p.grado_nascita)}, ciclo ${p.ciclo}${chi}): ${testoParticolarita(p, lista) || "senza effetti leggibili"}`
     + (p.contesto_dio ? `\n   Il dio: ${p.contesto_dio}` : "");
 }
 
-/** Il dettaglio che compare passando sopra a una riga. */
-export function dettaglioConosciuta(a: AbilitaConosciuta): string {
+/** Il dettaglio che compare passando sopra a una riga. `lista` = le abilità del personaggio: serve a dire da quale
+ *  specializzazione viene un'abilità e quale abilità concede una specializzazione (D112). */
+export function dettaglioConosciuta(a: AbilitaConosciuta, lista: AbilitaConosciuta[] = []): string {
   const righe = [`${nomeIstanza(a)} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   righe.push(`${progresso(a)} · il ciclo si chiude al grado ${romano(a.x)}`);
   const letture = lettureGrado(a);
   if (letture) righe.push(letture);
-  const sotto = sottoRiga(a);
+  const sotto = sottoRiga(a, lista);
   if (sotto) righe.push(a.tipo === "incantesimo" ? `Sfere: ${sotto}` : a.tipo === "miracolo" ? `Dio: ${sotto}` : sotto);
   righe.push(a.mech ? `Meccanica: ${a.mech_testo || "definita"}` : "Meccanica non ancora definita");
+  if (a.modificatori?.length) righe.push(`Ai numeri: ${testoModificatori(a.modificatori)}`);
+  if (testoQuandoVale(a)) righe.push(testoQuandoVale(a));
   if (a.tipo === "miracolo") righe.push(a.potenza ? `Potenza: ${testoPotenza(a)}` : "Potenza non ancora definita");
-  for (const p of [...a.varianti, ...a.specializzazioni]) righe.push(rigaParticolarita(p));
+  for (const p of [...a.varianti, ...a.specializzazioni]) righe.push(rigaParticolarita(p, lista));
   if (a.usi) righe.push(`Usata ${a.usi} ${a.usi === 1 ? "volta" : "volte"}`);
   return righe.join("\n");
 }

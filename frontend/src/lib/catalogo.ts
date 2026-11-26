@@ -4,6 +4,8 @@ import type {
   ContestoDef, CreaturaDef, DioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
   SezStatus, TermineCorpo,
 } from "../api/catalogo.ts";
+import type { AbilitaDef } from "../api/abilita.ts";
+import type { Modificatore } from "../api/modificatori.ts";
 import { elencoAlias, norm, numero } from "./abilita.ts";
 
 export { elencoAlias, norm, numero };
@@ -199,15 +201,51 @@ export function sottoStatus(s: StatusCat, cat: SezStatus): string {
   ].filter(Boolean).join(" · ");
 }
 
+/** D112: i comportamenti che lo status dà a chi lo porta, da leggere. Li ricompone il server dalle abilità passive
+ *  che lo status concede (`comportamenti`); se il server non li manda si leggono dai flag di comportamento dello
+ *  status, com'era prima. Sola lettura: un comportamento si aggiunge concedendo l'abilità passiva che lo porta. */
+export function comportamentiStatus(s: Pick<StatusCat, "comportamenti" | "flags">, cat: Pick<SezStatus, "flags">): string[] {
+  const testo = Object.fromEntries(cat.flags.map((f) => [f.key, f.testo]));
+  if (s.comportamenti) {
+    return s.comportamenti.map((c) => {
+      if (typeof c === "string") return testo[c] ?? c;
+      const chiave = c.v ?? c.key ?? "";
+      return `${c.nome ?? c.testo ?? testo[chiave] ?? chiave}${c.abilita ? ` («${c.abilita}»)` : ""}`;
+    }).filter(Boolean);
+  }
+  const di = new Set(cat.flags.filter((f) => f.modificatore).map((f) => f.key));
+  return s.flags.filter((f) => di.has(f)).map((f) => testo[f] ?? f);
+}
+
+/** D112: ciò che lo status cambia ai numeri di chi lo porta, ricomposto dal server: le righe delle abilità passive
+ *  che concede, sue e dei genitori. Sola lettura. */
+export const numeriStatus = (s: Pick<StatusCat, "modificatori" | "modificatori_ereditati">): Modificatore[] =>
+  [...(s.modificatori_ereditati ?? []), ...(s.modificatori ?? [])];
+
+/** D112, il gesto «aggiungi un comportamento»: le abilità passive del catalogo che portano un comportamento, da
+ *  concedere allo status. `nomi` = {chiave del comportamento: nome}; `gia` = le abilità che lo status concede già. */
+export function passiveConComportamento(abilita: AbilitaDef[], nomi: Record<string, string>, gia: number[] = []): { id: number; nome: string; comportamenti: string }[] {
+  return abilita.filter((a) => a.tipo === "passiva" && !a.archiviata && a.flags.length > 0 && !gia.includes(a.id))
+    .map((a) => ({ id: a.id, nome: a.nome, comportamenti: a.flags.map((f) => nomi[f] ?? f).join(", ") }))
+    .sort((a, b) => norm(a.comportamenti).localeCompare(norm(b.comportamenti), "it"));
+}
+
 export function dettaglioStatus(s: StatusCat, cat: SezStatus): string {
   const testo = Object.fromEntries(cat.flags.map((f) => [f.key, f.testo]));
   const tipo = cat.tipi_danno.find((t) => t.rif === s.tipo_danno);
   const basi = Object.entries(cat.basi).filter(([, id]) => id === s.id).map(([f]) => f);
+  const di = new Set(cat.flags.filter((f) => f.modificatore).map((f) => f.key));
+  const concede = [...(s.concessioni_ereditate ?? []), ...(s.concessioni ?? [])].map((c) => c.oggetto).filter(Boolean);
+  const numeri = numeriStatus(s).map((m) => m.testo);
   return righe(
     `${s.nome} — ${s.polarita === "buono" ? "positivo" : "negativo"}${archiviata(s)}`, s.descrizione, sottoStatus(s, cat),
     s.categoria && `Categoria: ${s.categoria}`, !s.dispellabile && "Non si può dissolvere.",
     tipo && (tipo.rif === `voce:${s.id}` ? "È un tipo di danno: infligge un danno suo." : `Tipo di danno: ${tipo.nome}`),
-    ...s.flags.map((f) => `• ${testo[f] ?? f}${s.flags_propri.includes(f) ? "" : " (ereditato)"}`),
+    concede.length > 0 && `Concede: ${concede.join(", ")}`,
+    // i comportamenti ricomposti dal server; se non li manda, i flag dello status li dicono già (riga sotto)
+    ...(s.comportamenti ? comportamentiStatus(s, cat).map((c) => `• ${c}`) : []),
+    numeri.length > 0 && `Ai numeri: ${numeri.join(" · ")}`,
+    ...s.flags.filter((f) => !s.comportamenti || !di.has(f)).map((f) => `• ${testo[f] ?? f}${s.flags_propri.includes(f) ? "" : " (ereditato)"}`),
     basi.length > 0 && `È lo status che il motore usa per: ${basi.join(", ")}.`,
     cat.forma === s.id && "È lo status delle trasformazioni («Forma: …»).", altriNomi(s),
   );

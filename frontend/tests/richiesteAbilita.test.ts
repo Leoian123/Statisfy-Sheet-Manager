@@ -35,17 +35,44 @@ test("evoluzione: il contenuto finale indica il ramo per id oppure la skill nuov
   assert.match(erroreModulo("evoluzione", { ...m, abilita_id: null }), /ramo/);
 });
 
-test("variante e specializzazione: si manda solo ciò che si aggiunge", () => {
+test("variante: si manda solo ciò che si aggiunge", () => {
   const originale = { istanza_id: 4, mech: null, contesto_dio: null };
-  const vuoto = moduloDa("specializzazione", originale, ctx({ tipo: "specializzazione", mech_nomi: null }));
-  assert.match(erroreModulo("specializzazione", vuoto), /almeno un effetto/);
-  const m = moduloDa("specializzazione", originale, ctx({ tipo: "specializzazione", mech_nomi: { v: 1, effetti: [effetto], etichette: ["Lama"] } }));
-  assert.equal(erroreModulo("specializzazione", m), "");
-  const finale = contenutoFinale("specializzazione", originale, { ...m, contesto_dio: "  " });
-  assert.deepEqual(Object.keys(finale).sort(), ["contesto_dio", "istanza_id", "mech", "modificatori"]);  // passo 8: anche i modificatori
-  assert.deepEqual(finale.modificatori, []);
+  const vuoto = moduloDa("variante", originale, ctx({ mech_nomi: null }));
+  assert.match(erroreModulo("variante", vuoto), /almeno un effetto/);
+  const m = moduloDa("variante", originale, ctx({ mech_nomi: { v: 1, effetti: [effetto], etichette: ["Lama"] } }));
+  assert.equal(erroreModulo("variante", m), "");
+  const finale = contenutoFinale("variante", originale, { ...m, contesto_dio: "  " });
+  assert.deepEqual(Object.keys(finale).sort(), ["contesto_dio", "istanza_id", "mech"]);
   assert.equal(finale.contesto_dio, null);
   assert.deepEqual(Object.keys(finale.mech as object).sort(), ["effetti", "etichette", "interazioni", "rider", "v"]);  // niente tipo, costi, durata
+});
+
+test("D112, specializzazione: il contenuto indica l'abilità concessa per id, oppure quella da creare; mai tutte e due", () => {
+  // la richiesta nata da sola al grado X non indica nulla: va definita
+  const daDefinire = { istanza_id: 4, contesto_dio: null };
+  const vuoto = moduloDa("specializzazione", daDefinire, ctx({ tipo: "specializzazione", nodo_abilita_id: 7 }));
+  assert.equal(vuoto.via, "ramo");
+  assert.match(erroreModulo("specializzazione", vuoto), /Scegli l'abilità che la specializzazione concede/);
+  // un'abilità del catalogo
+  const scelta = { ...vuoto, abilita_id: 70, contesto_dio: "  " };
+  assert.equal(erroreModulo("specializzazione", scelta), "");
+  assert.deepEqual(contenutoFinale("specializzazione", daDefinire, scelta), { istanza_id: 4, abilita_id: 70, nuova: null, contesto_dio: null });
+  // un'abilità nuova, creata lì: «Vale usando» parte dall'abilità del ciclo che si chiude
+  assert.deepEqual([vuoto.nuova.tipo, vuoto.nuova.vale_usando_id], ["passiva", 7]);
+  const nuova = { ...vuoto, via: "nuova" as const, nuova: { ...vuoto.nuova, nome: " Dardo rapido " } };
+  assert.equal(erroreModulo("specializzazione", nuova), "");
+  assert.match(erroreModulo("specializzazione", { ...nuova, nuova: { ...nuova.nuova, nome: "x" } }), /nome/);
+  const finale = contenutoFinale("specializzazione", daDefinire, nuova);
+  assert.equal(finale.abilita_id, null);
+  assert.deepEqual([(finale.nuova as { nome: string }).nome, (finale.nuova as { tipo: string }).tipo, (finale.nuova as { vale_usando_id: number }).vale_usando_id],
+                   ["Dardo rapido", "passiva", 7]);
+  // la proposta di un'abilità nuova torna nel modulo com'è
+  const proposta = { istanza_id: 4, abilita_id: null, nuova: { tipo: "attiva" as const, nome: "Colpo doppio", descrizione: "Due fendenti", vale_usando_id: null,
+                                                               modificatori: [], flags: [] } };
+  const m = moduloDa("specializzazione", proposta, ctx({ tipo: "specializzazione", nodo_abilita_id: 7 }));
+  assert.deepEqual([m.via, m.nuova.tipo, m.nuova.nome, m.nuova.vale_usando_id], ["nuova", "attiva", "Colpo doppio", null]);
+  // un'abilità attiva non ha una condizione d'uso: non si manda
+  assert.equal("vale_usando_id" in (contenutoFinale("specializzazione", proposta, m).nuova as object), false);
 });
 
 test("miracolo: il dio e il PG per id, la potenza con due numeri o nessuno", () => {

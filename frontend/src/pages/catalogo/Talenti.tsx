@@ -6,7 +6,7 @@ import { useState } from "react";
 import { talentiApi, type SezTalenti, type TalentoDef } from "../../api/talenti";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
-import { BonusEditor, LIMITI_BONUS } from "../../components/BonusEditor";
+import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
@@ -66,14 +66,14 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const guasto = !m.nome.trim() ? "Dai un nome al talento."
-    : erroreBozze(m.mods, LIMITI_BONUS) || erroreConcessioni(m.conc, dati.concedibili);
+    : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null,
-      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods, LIMITI_BONUS), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
+      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
     };
     const r = await fai(() => (talento ? talentiApi.modifica(talento.id, corpo) : talentiApi.crea(corpo)));
     if (!r) return;

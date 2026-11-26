@@ -48,6 +48,7 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
       const g = num(b.grado);
       const x = cat.abilita.find((a) => a.id === o.id)?.x ?? 10;
       if (g != null && (!Number.isInteger(g) || g < 1 || g > x)) return `${n}: il grado di partenza è un intero da 1 a ${x}, oppure vuoto (I).`;
+      if (Number.isNaN(num(b.valore))) return `${n}: l'intensità è un numero, oppure vuota.`;
     } else {
       const s = num(b.stack), v = num(b.valore), d = num(b.durata);
       if (s != null && (!Number.isInteger(s) || s < 1 || s > 99)) return `${n}: gli stack sono un intero da 1 a 99, oppure vuoti (1).`;
@@ -76,7 +77,8 @@ export function righeConcDa(righe: BozzaConc[]): RigaConcessione[] {
     if (!o) return [];
     const p: Record<string, number> = {};
     const put = (k: string, s: string) => { const v = num(s); if (v != null && !Number.isNaN(v)) p[k] = v; };
-    if (o.tipo === "abilita") put("grado", b.grado);
+    // D112: un'abilità passiva concessa prende l'intensità dalla concessione (`valore`, accanto a `grado`)
+    if (o.tipo === "abilita") { put("grado", b.grado); put("valore", b.valore); }
     else { put("stack", b.stack); put("valore", b.valore); if (!b.vincolata) put("durata_s", b.durata); }
     const l = num(b.limite ?? "");  // vuoto = senza limite: il campo non si manda
     return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: b.vincolata, parametri: Object.keys(p).length ? p : null,

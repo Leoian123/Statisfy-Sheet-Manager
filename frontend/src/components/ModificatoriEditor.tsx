@@ -1,10 +1,13 @@
-/* L'editor dei modificatori di uno status o di una specializzazione (passo 8). Una riga = un solo bersaglio, scelto
-   dal catalogo per id (statistica, risorsa, miracolo) o dall'elenco chiuso delle derivate, più il tipo e il valore.
+/* L'editor dei modificatori di un'abilità passiva (passo 8, D112). Una riga = un solo bersaglio, scelto dal catalogo
+   per id (statistica, risorsa, miracolo, abilità, status) o dall'elenco chiuso delle derivate, più il tipo e il valore.
+   Un solo comportamento per tutte le abilità: nessuna regola dipende da chi la concede (un titolo, uno status, una
+   specializzazione). Quando l'abilità vale lo dice la sua condizione d'uso («Vale usando»), non questo editor: qui
+   compare solo un avviso se una riga, con quella condizione, non avrebbe mai effetto.
    Righe compatte: il testo intero di ognuna («STR −10%») compare passandoci sopra. Qui non si calcola nulla. */
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
 import { modificatoriApi, type BersaglioMod, type Modificatore, type TipoMod, type VocabolarioMod } from "../api/modificatori";
-import { abilitaAmmesse, bersagliAmmessi, bozzaVuota, conBersaglio, derivateAmmesse, parametriDi, testoBozza, type Bozza, type Limiti } from "../lib/modificatori";
+import { avvisiCondizione, bozzaVuota, conBersaglio, parametriDi, testoBozza, type Bozza } from "../lib/modificatori";
 
 /** Il vocabolario dell'editor: letto una volta, condiviso da tutti gli editor della pagina. */
 export function useVocabolarioMod(): { voc: VocabolarioMod | null; errore: string | null } {
@@ -24,23 +27,22 @@ const TIPO_AIUTO: Record<TipoMod, string> = {
   somma: "Un bonus fisso, sommato dopo l'eventuale «imposta»",
   aumenta: "Una percentuale: tutte le percentuali si sommano e si applicano una volta sola, alla fine",
 };
+const DALLA_FONTE = "Il valore non è scritto qui: è l'intensità di ciò che concede l'abilità. Per uno status è l'intensità scelta da chi lo applica («Potenziato al 20%»); per un titolo o un'altra fonte è il valore scritto nella concessione. Senza un'intensità la riga non dà nulla";
 
-export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disabled, id = "mod" }: {
-  righe: Bozza[]; onChange: (righe: Bozza[]) => void; limiti: Limiti;
-  /** uno status derivato: le righe del genitore, che porta anche lui (si cambiano sul genitore) */
+export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando }: {
+  righe: Bozza[]; onChange: (righe: Bozza[]) => void;
+  /** righe che l'abilità riceve da altrove e che qui si leggono soltanto */
   ereditati?: Modificatore[]; disabled?: boolean; id?: string;
+  /** D112: il nome dell'abilità della condizione d'uso («Vale usando»), se c'è: serve solo per l'avviso */
+  valeUsando?: string | null;
 }) {
   const { voc, errore } = useVocabolarioMod();
   if (errore) return <p className="hint bad" role="alert">Elenco dei bersagli non disponibile: {errore}</p>;
   if (!voc) return <p className="small muted">Caricamento…</p>;
   const cambia = (i: number, p: Partial<Bozza>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
-  const voci = (lista: { id: number; codice?: string; nome: string; archiviata: boolean }[], scelto: number | null) =>
+  const voci = <T extends { id: number; archiviata: boolean }>(lista: T[], scelto: number | null) =>
     lista.filter((v) => !v.archiviata || v.id === scelto);
-  // D105: una specializzazione propone solo ciò che un'azione legge per chi agisce. Una riga di prima che indica
-  // altro resta visibile con la sua scelta (va tolta: lo dice l'errore sotto l'editor)
-  const bersagli = bersagliAmmessi(voc, limiti);
-  const derivate = derivateAmmesse(voc, limiti);
-  const abilita = abilitaAmmesse(voc, limiti);
+  const avvisi = avvisiCondizione(righe, voc, valeUsando);
   return (
     <div className="stack md-editor">
       {(ereditati?.length ?? 0) > 0 && (
@@ -55,9 +57,8 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
             return (
               <li key={b.id ?? `n${i}`} className="md-riga" title={testoBozza(b, voc)}>
                 <select className="input md-cosa" value={b.bersaglio_tipo} aria-label={`Modificatore ${i + 1}: che cosa cambia`} disabled={disabled}
-                        onChange={(e) => onChange(righe.map((r, k) => (k === i ? conBersaglio(r, e.target.value as BersaglioMod, voc, limiti) : r)))}>
-                  {[...bersagli, ...voc.bersagli.filter((x) => x.v === b.bersaglio_tipo && !bersagli.some((y) => y.v === x.v))]
-                    .map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}
+                        onChange={(e) => onChange(righe.map((r, k) => (k === i ? conBersaglio(r, e.target.value as BersaglioMod, voc) : r)))}>
+                  {voc.bersagli.map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}
                 </select>
                 {b.bersaglio_tipo === "statistica" && (
                   <select className="input md-quale" value={b.statistica_id ?? ""} aria-label={`Modificatore ${i + 1}: statistica`} disabled={disabled}
@@ -76,8 +77,7 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
                 {b.bersaglio_tipo === "derivata" && <>
                   <select className="input md-quale" value={b.derivata} aria-label={`Modificatore ${i + 1}: valore derivato`} disabled={disabled}
                           onChange={(e) => cambia(i, { derivata: e.target.value, parametro: "" })}>
-                    {[...derivate, ...voc.derivate.filter((d) => d.chiave === b.derivata && !derivate.some((y) => y.chiave === d.chiave))]
-                      .map((d) => <option key={d.chiave} value={d.chiave}>{d.nome}</option>)}
+                    {voc.derivate.map((d) => <option key={d.chiave} value={d.chiave}>{d.nome}</option>)}
                   </select>
                   {parametri.length > 0 && (
                     <select className="input md-par" value={b.parametro} aria-label={`Modificatore ${i + 1}: parametro della formula`} disabled={disabled}
@@ -88,35 +88,48 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
                     </select>
                   )}
                 </>}
-                {b.bersaglio_tipo === "potenza" && (limiti.potenza === "tutti" ? (
+                {b.bersaglio_tipo === "potenza" && (
                   <select className="input md-quale" value={b.abilita_id ?? ""} aria-label={`Modificatore ${i + 1}: miracolo`} disabled={disabled}
                           onChange={(e) => cambia(i, { abilita_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">tutti i miracoli</option>
-                    {voc.miracoli.filter((m) => !m.archiviata || m.id === b.abilita_id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                    {voci(voc.miracoli, b.abilita_id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
                   </select>
-                ) : <span className="small muted md-quale">di questo miracolo</span>)}
+                )}
                 {b.bersaglio_tipo === "usi_ricarica" && (
                   <select className="input md-quale" value={b.abilita_id ?? ""} aria-label={`Modificatore ${i + 1}: abilità`} disabled={disabled}
                           title="Quante volte l'abilità si usa prima che parta la ricarica: di base 1, per ogni abilità"
                           onChange={(e) => cambia(i, { abilita_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">Scegli…</option>
-                    {[...abilita, ...(voc.abilita ?? []).filter((a) => a.id === b.abilita_id && !abilita.some((y) => y.id === a.id))]
-                      .filter((a) => !a.archiviata || a.id === b.abilita_id).map((a) => <option key={a.id} value={a.id} title={a.tipo}>{a.nome}</option>)}
+                    {voci(voc.abilita ?? [], b.abilita_id).map((a) => <option key={a.id} value={a.id} title={a.tipo}>{a.nome}</option>)}
+                  </select>
+                )}
+                {b.bersaglio_tipo === "costo" && (
+                  <select className="input md-quale" value={b.risorsa_id ?? ""} aria-label={`Modificatore ${i + 1}: risorsa del costo`} disabled={disabled}
+                          title="Il costo dell'azione in corso, in quella risorsa. Non scende mai sotto zero. Su quali azioni vale lo dice «Vale usando» dell'abilità: senza, vale per ogni azione"
+                          onChange={(e) => cambia(i, { risorsa_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">ogni costo dell'azione</option>
+                    {voci(voc.risorse, b.risorsa_id).map((r) => <option key={r.id} value={r.id} title={r.nome}>{r.codice}</option>)}
+                  </select>
+                )}
+                {b.bersaglio_tipo === "intensita_status" && (
+                  <select className="input md-quale" value={b.status_id ?? ""} aria-label={`Modificatore ${i + 1}: status`} disabled={disabled}
+                          title="L'intensità di quello status (e dei suoi derivati) nel momento in cui un'azione di chi possiede l'abilità lo applica. Il numero cambiato resta scritto sullo status applicato"
+                          onChange={(e) => cambia(i, { status_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Scegli…</option>
+                    {voci(voc.status ?? [], b.status_id).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
                   </select>
                 )}
                 <select className="input md-tipo" value={b.tipo} aria-label={`Modificatore ${i + 1}: come`} title={TIPO_AIUTO[b.tipo]} disabled={disabled}
                         onChange={(e) => cambia(i, { tipo: e.target.value as TipoMod })}>
                   {voc.tipi.map((t) => <option key={t.v} value={t.v} title={TIPO_AIUTO[t.v]}>{TIPO_BREVE[t.v]}</option>)}
                 </select>
-                <input className="input num md-val" inputMode="decimal" value={b.istanza && limiti.valoreIstanza ? "" : b.valore}
-                       disabled={disabled || (b.istanza && limiti.valoreIstanza)} aria-label={`Modificatore ${i + 1}: valore`}
-                       placeholder={b.istanza && limiti.valoreIstanza ? "valore" : b.tipo === "aumenta" ? "es. −10" : "numero"}
+                <input className="input num md-val" inputMode="decimal" value={b.istanza ? "" : b.valore}
+                       disabled={disabled || b.istanza} aria-label={`Modificatore ${i + 1}: valore`}
+                       placeholder={b.istanza ? "valore" : b.tipo === "aumenta" ? "es. −10" : "numero"}
                        onChange={(e) => cambia(i, { valore: e.target.value })} />
-                {limiti.valoreIstanza && (
-                  <label className="ab-check xs md-ist" title="Il valore è l'intensità scelta da chi applica lo status («Potenziato al 20%»), non un numero fisso">
-                    <input type="checkbox" checked={b.istanza} disabled={disabled} onChange={(e) => cambia(i, { istanza: e.target.checked })} /> di chi applica
-                  </label>
-                )}
+                <label className="ab-check xs md-ist" title={DALLA_FONTE}>
+                  <input type="checkbox" checked={b.istanza} disabled={disabled} onChange={(e) => cambia(i, { istanza: e.target.checked })} /> dalla fonte
+                </label>
                 <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli il modificatore ${i + 1}`}
                         onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>
               </li>
@@ -126,10 +139,10 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
       )}
       <div className="row">
         <button type="button" className="btn ghost tv-mini" disabled={disabled} id={`${id}-nuovo`}
-                onClick={() => onChange([...righe, bozzaVuota(voc, limiti)])}>+ Modificatore</button>
-        {limiti.valoreIstanza && voc.statistiche.length > 1 && (
+                onClick={() => onChange([...righe, bozzaVuota(voc)])}>+ Modificatore</button>
+        {voc.statistiche.length > 1 && (
           <button type="button" className="btn ghost tv-mini" disabled={disabled}
-                  title="Una riga per ogni statistica del catalogo, con lo stesso tipo e valore: poi le ritocchi. Una statistica creata dopo viene coperta da sola"
+                  title="Una riga per ogni statistica del catalogo, con lo stesso tipo e valore: poi le ritocchi"
                   onClick={() => {
                     const gia = new Set(righe.filter((r) => r.bersaglio_tipo === "statistica").map((r) => r.statistica_id));
                     const modello = righe.find((r) => r.bersaglio_tipo === "statistica") ?? bozzaVuota(voc);
@@ -139,10 +152,10 @@ export function ModificatoriEditor({ righe, onChange, limiti, ereditati, disable
         )}
         <span className="xs muted">Ordine del calcolo: base → imposta → somma → percentuali sommate.</span>
       </div>
-      {limiti.specializzazione && (
-        <p className="xs muted" title="Un miglioramento generale del personaggio è una passiva generale: un'abilità passiva del catalogo, sempre attiva, che il Master concede quando vuole, anche alla chiusura di un ciclo, insieme alla specializzazione o al suo posto">
-          Una specializzazione cambia solo ciò che un'azione legge per chi agisce con questo nodo: precisione, critico, danno, potenza, usi. Per statistiche, massimi e difese crea una passiva generale.
-        </p>
+      {avvisi.length > 0 && (
+        <ul className="hint warn-t md-avvisi" role="status" aria-label="Avvisi sui modificatori">
+          {avvisi.map((a) => <li key={a}>{a}</li>)}
+        </ul>
       )}
     </div>
   );

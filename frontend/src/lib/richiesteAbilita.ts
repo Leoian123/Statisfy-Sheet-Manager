@@ -5,7 +5,8 @@ import type { Aggiunta } from "../api/pgAbilita.ts";
 import type {
   ContenutoEvoluzione, ContenutoMiracolo, ContenutoSpecializzazione, ContenutoVariante, ContestoRichiesta, TipoRichiestaAbilita,
 } from "../api/richiesteAbilita.ts";
-import { bozzaDa, erroreBozze, righeDa, type Bozza, type Limiti } from "./modificatori.ts";
+import { corpoNuova, moduloDaChiusura, problema, type Modulo as ModuloAbilita } from "./abilita.ts";
+import { bozzaDa, erroreBozze, righeDa, type Bozza } from "./modificatori.ts";
 import { aggiungeQualcosa, soloAggiunta } from "./pgAbilita.ts";
 
 export const TIPI_ABILITA: readonly string[] = ["evoluzione", "variante", "specializzazione", "miracolo"];
@@ -13,23 +14,19 @@ export const eRichiestaAbilita = (tipo: string | null | undefined): tipo is Tipo
 
 /** Lo stato del modulo con cui il Master ritocca una richiesta prima di accettarla. */
 export interface Modulo {
-  /** evoluzione: "ramo" = un ramo che il catalogo ha già, "nuova" = una skill da creare */
+  /** evoluzione: "ramo" = un ramo che il catalogo ha già, "nuova" = una skill da creare. Specializzazione (D112):
+   *  "ramo" = un'abilità che il catalogo ha già, "nuova" = un'abilità da creare e concedere */
   via: "ramo" | "nuova";
   abilita_id: number | null;
   nome: string; descrizione: string; categoria_id: number | null;
-  /** la meccanica con i nomi (skill nuova, miracolo) oppure ciò che la particolarità aggiunge */
+  /** la meccanica con i nomi (skill nuova, miracolo) oppure ciò che la variante aggiunge */
   mech: Mech | null;
   contesto_dio: string;
   dio_id: number | null; potenza_a: string; potenza_b: string; potenza_c: string; pg_id: number | null;
-  /** specializzazione: ciò che cambia ai numeri del personaggio (D33) */
-  modificatori: Bozza[];
+  /** specializzazione, via "nuova" (D112): l'abilità da creare (come in Mondo → Abilità), i suoi modificatori e i
+   *  suoi comportamenti */
+  nuova: ModuloAbilita; modificatori: Bozza[]; flags: string[];
 }
-
-/** Una specializzazione non prende il valore da un'istanza; sulla potenza agisce solo quella di un miracolo. Può
- *  dichiarare gli usi per ricarica del suo nodo o di un suo ramo (D98). Modifica solo ciò che un'azione legge per chi
- *  agisce con il suo nodo (D105): `nodo` = la definizione dell'abilità di cui è la passiva, se chi chiama la conosce. */
-export const limitiSpecializzazione = (miracolo: boolean, nodo: number | null = null): Limiti =>
-  ({ valoreIstanza: false, potenza: miracolo ? "proprio" : "no", specializzazione: { nodo } });
 
 const testo = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? String(n).replace(".", ",") : "");
 /** Numero scritto all'italiana («0,1»); null se vuoto, NaN se non è un numero. */
@@ -44,21 +41,26 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
   const c = contenuto as Partial<ContenutoEvoluzione & ContenutoVariante & ContenutoMiracolo>;
   const nuova = c.nuova ?? null;
   const mech = (ctx?.mech_nomi as Mech | null | undefined) ?? null;
-  const particolarita = tipo === "variante" || tipo === "specializzazione";
+  // D112: l'abilità che la specializzazione crea e concede. Se la richiesta non ne porta una, il modulo è pronto per
+  // crearla: passiva, con «Vale usando» già sull'abilità del ciclo che si chiude (si cambia e si toglie)
+  const sua = tipo === "specializzazione" ? (contenuto as Partial<ContenutoSpecializzazione>).nuova ?? null : null;
+  const daCreare: ModuloAbilita = sua
+    ? { ...moduloDaChiusura(null), tipo: sua.tipo, nome: sua.nome ?? "", descrizione: sua.descrizione ?? "", mech: mech ?? sua.mech ?? null,
+        vale_usando_id: sua.vale_usando_id ?? null }
+    : moduloDaChiusura(tipo === "specializzazione" ? ctx?.nodo_abilita_id ?? null : null);
   return {
     via: nuova ? "nuova" : "ramo", abilita_id: c.abilita_id ?? null,
     nome: tipo === "miracolo" ? c.nome ?? "" : nuova?.nome ?? "", descrizione: tipo === "miracolo" ? c.descrizione ?? "" : nuova?.descrizione ?? "",
     categoria_id: nuova?.categoria_id ?? null,
-    mech: particolarita ? { v: 1, tipo: "passiva", effetti: [], ...(mech ?? {}) } as Mech : mech,
+    mech: tipo === "variante" ? { v: 1, tipo: "passiva", effetti: [], ...(mech ?? {}) } as Mech : mech,
     contesto_dio: c.contesto_dio ?? "", dio_id: c.dio_id ?? null, potenza_a: testo(c.potenza_a), potenza_b: testo(c.potenza_b),
     potenza_c: testo(c.potenza_c), pg_id: c.pg_id ?? null,
-    modificatori: tipo === "specializzazione"
-      ? (ctx?.modificatori ?? (contenuto as Partial<ContenutoSpecializzazione>).modificatori ?? []).map(bozzaDa) : [],
+    nuova: daCreare, modificatori: (sua?.modificatori ?? []).map(bozzaDa), flags: sua?.flags ?? [],
   };
 }
 
 /** Che cosa manca al modulo per poterlo mandare; "" se è pronto. */
-export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo, miracolo = false): string {
+export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo): string {
   if (tipo === "evoluzione") {
     if (m.via === "ramo") return m.abilita_id == null ? "Scegli il ramo dal catalogo, oppure crea una skill nuova." : "";
     return m.nome.trim().length < 2 ? "Dai un nome alla skill nuova (almeno 2 caratteri)." : "";
@@ -74,15 +76,16 @@ export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo, miracolo = f
     return "";
   }
   if (tipo === "specializzazione") {
-    const guasto = erroreBozze(m.modificatori, limitiSpecializzazione(miracolo));
-    if (guasto) return guasto;
-    return aggiungeQualcosa(soloAggiunta(m.mech)) || m.modificatori.length > 0 ? "" : "Scrivi che cosa aggiunge: almeno un effetto o un modificatore.";
+    // D112: serve solo l'abilità che la specializzazione concede. Che cosa quell'abilità fa non si controlla qui
+    if (m.via === "ramo") return m.abilita_id == null ? "Scegli l'abilità che la specializzazione concede, oppure creane una nuova." : "";
+    if (m.nuova.nome.trim().length < 2) return "Dai un nome all'abilità nuova (almeno 2 caratteri).";
+    return problema(m.nuova) || (m.nuova.tipo === "passiva" ? erroreBozze(m.modificatori) : "");
   }
   return aggiungeQualcosa(soloAggiunta(m.mech)) ? "" : "Scrivi che cosa aggiunge: almeno un effetto.";
 }
 
 /** Il contenuto finale da mandare accettando «con modifiche»: stessi id dell'originale, più ciò che il modulo cambia. */
-export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<string, unknown>, m: Modulo, miracolo = false): Record<string, unknown> {
+export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<string, unknown>, m: Modulo): Record<string, unknown> {
   const o = originale as Partial<ContenutoEvoluzione & ContenutoVariante & ContenutoSpecializzazione & ContenutoMiracolo>;
   if (tipo === "evoluzione") {
     if (m.via === "ramo") return { istanza_id: o.istanza_id, abilita_id: m.abilita_id, nuova: null };
@@ -94,12 +97,13 @@ export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<st
     return { ...o, nome: m.nome.trim(), descrizione: m.descrizione.trim(), dio_id: m.dio_id, potenza_a: numero(m.potenza_a),
              potenza_b: numero(m.potenza_b), potenza_c: numero(m.potenza_c), mech: m.mech ?? null, pg_id: m.pg_id };
   }
-  const aggiunta: Aggiunta = soloAggiunta(m.mech);
   if (tipo === "specializzazione") {
-    // una specializzazione fatta solo di modificatori non manda una meccanica vuota: il server la rifiuterebbe
-    return { istanza_id: o.istanza_id, mech: aggiungeQualcosa(aggiunta) ? aggiunta : null, contesto_dio: m.contesto_dio.trim() || null,
-             modificatori: righeDa(m.modificatori, limitiSpecializzazione(miracolo)) };
+    // D112: l'abilità concessa per id, oppure i dati di quella da creare; mai tutti e due
+    const dio = m.contesto_dio.trim() || null;
+    if (m.via === "ramo") return { istanza_id: o.istanza_id, abilita_id: m.abilita_id, nuova: null, contesto_dio: dio };
+    return { istanza_id: o.istanza_id, abilita_id: null, nuova: corpoNuova(m.nuova, righeDa(m.modificatori), m.flags), contesto_dio: dio };
   }
+  const aggiunta: Aggiunta = soloAggiunta(m.mech);
   return { istanza_id: o.istanza_id, mech: aggiunta, contesto_dio: m.contesto_dio.trim() || null };
 }
 
@@ -114,7 +118,7 @@ export function testoRisultato(tipo: string | null | undefined, risultato: unkno
   const r = (risultato ?? {}) as Record<string, unknown>;
   if (tipo === "evoluzione") return r.definizione_creata ? "Il ramo è nato nel catalogo e il personaggio lo conosce dal grado I." : "Il personaggio conosce il ramo dal grado I.";
   if (tipo === "variante") return "La variante è stata aggiunta a come il personaggio usa l'abilità.";
-  if (tipo === "specializzazione") return `La specializzazione del ciclo ${r.ciclo ?? ""} è assegnata: il ciclo è chiuso e l'abilità resta al grado X, padroneggiata. Per un nuovo ciclo si torna ai fondamentali.`.replace("  ", " ");
+  if (tipo === "specializzazione") return `La specializzazione del ciclo ${r.ciclo ?? ""} è assegnata${r.definizione_creata ? ": l'abilità che concede è nata nel catalogo" : ""}. Il personaggio ha l'abilità che concede, il ciclo è chiuso e l'abilità del ciclo resta al grado X, padroneggiata. Per un nuovo ciclo si torna ai fondamentali.`.replace("  ", " ");
   if (tipo === "miracolo") return r.istanza_id != null ? "Il miracolo è nel catalogo e il personaggio lo conosce dal grado I." : "Il miracolo è nel catalogo.";
   return "";
 }
