@@ -1398,6 +1398,25 @@ Risponde alla domanda 4 di «Dopo D101–D106». Precisa D106.
 - L'editor rifiuta quell'innesco su una specializzazione e indica le due forme corrette: passiva generale, oppure effetto dello status creato dall'abilità.
 - **Migrazione:** elencare all'autore le specializzazioni esistenti con questo innesco.
 
+## D112 — Ogni variazione è un'abilità concessa da una fonte; la specializzazione è una fonte
+
+Chiarimento dell'autore del 26/11/2026 sul vocabolario. Principio: **niente design per eccezioni**. Rivede D84, D100, D105, D106 e supera D109, D110, D111 così come erano scritte.
+
+**Vocabolario.** Esistono solo:
+- **abilità passiva**: un'entità del catalogo, con un nome, posseduta dal personaggio. Agisce secondo la sua condizione (sempre, «quando vieni colpito», «a inizio turno», «usando Dardo Arcano»…). Porta bonus a statistiche, massimi e difese, effetti, modifiche a numeri, costo e usi;
+- **abilità attiva**: un'entità del catalogo che il personaggio sceglie di usare, con costo e ricarica propri («All In»);
+- **specializzazione**: la particolarità di un'istanza, nata alla chiusura di un ciclo.
+
+Non si usano «passiva di nodo», «passiva generale», «passiva di fine ciclo».
+
+**Regola.**
+- Ogni cosa che applica una variazione (specializzazione, talento, titolo, classe, razza, status, nodo) ha un'entità di riferimento e un'abilità passiva o attiva di riferimento. È una **fonte** che **concede** quell'abilità (D82).
+- Una specializzazione non contiene effetti né modificatori propri: fa riferimento a un'abilità del catalogo e la concede.
+- L'abilità concessa può fare tutto ciò che può un'abilità: aggiungere effetti, modificare numeri, costo e usi, avere inneschi.
+- **Quando agisce lo dice la condizione dell'abilità**, non chi la concede. «+5 danni da fuoco al bersaglio colpito da Dardo Arcano» e «+5 danni da fuoco quando colpisci con qualunque azione» sono due abilità passive che differiscono solo per la condizione.
+- Un contrattacco è un'abilità passiva con la sua condizione di innesco, non un comportamento previsto solo da un nodo.
+- Non c'è un elenco di cose che «una specializzazione può fare»: può ciò che può l'abilità che concede.
+
 ---
 
 ## Scelte tecniche
