@@ -26,7 +26,7 @@ def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
         n.name, n.level = s["nome"][:100], int(s.get("livello") or 1)
     # passo 11: la razza del PNG è una voce del catalogo. La chiave del preset (`s["razza"]`, il nome di un file che
     # il Master scrive a mano) diventa una razza in un punto solo, `razze.per_preset`; nella scheda resta la chiave,
-    # che è lo strato del preset da cui il PNG è stato composto. Il testo `npcs.race` non si scrive più.
+    # che è lo strato del preset da cui il PNG è stato composto. Il testo `npcs.race` non c'è più (D107).
     db.flush()
     r = razze.per_preset(db, s.get("razza"))
     if r is not None and n.razza_id != r.voce_id and r.voce.stato != "archiviata":

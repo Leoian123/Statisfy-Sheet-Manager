@@ -12,7 +12,6 @@ import { motivoNonDare, raritaAmmesse } from "../lib/talenti";
 import { bonusDi, bonusTesti } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
-import { TalentsTab } from "./SheetLists";
 import { InlineError, SysMsg } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -142,14 +141,6 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
       </Win>
       {tip && tipT && (
         <TipLayer id={tipId} anchor={tip.el} border={tipT.rarita_nome ? `var(--r-${rarityKey(tipT.rarita_nome)})` : undefined}><TalentoTip t={tipT} /></TipLayer>
-      )}
-      {c.talents.length > 0 && (
-        <details className="tt-vecchi">
-          <summary className="small muted" title="Non si convertono (D18, D59): restano leggibili finché le colonne non si tolgono">
-            Talenti scritti prima del catalogo (dato di prima, solo da leggere) · {c.talents.length}
-          </summary>
-          <TalentsTab c={c} />
-        </details>
       )}
     </div>
   );

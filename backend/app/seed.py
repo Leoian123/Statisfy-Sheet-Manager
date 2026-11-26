@@ -41,32 +41,6 @@ KELVIN = {
         {"name": "Il Primo Passo verso l'Artigiano", "rarity": "Raro", "bonus": {"FIN": 50}},
         {"name": "Domatore delle Epoche", "rarity": "Epico", "bonus": {"AUT": 50}},
     ],
-    "skills": [
-        {"name": "Cooking", "lvl": 10, "pct": "MAX", "type": "Craft", "passive": "Gli effetti dei consumabili ingeriti raddoppiano"},
-        {"name": "Crafting", "lvl": 10, "pct": "MAX", "type": "Craft", "passive": "Passiva di Grado X sbloccata"},
-        {"name": "Leatherworking", "lvl": 9, "pct": 20, "type": "Craft"},
-        {"name": "Ispeziona", "lvl": 8, "pct": 85, "type": "Utility"},
-        {"name": "Domare", "lvl": 6, "pct": 40, "type": "Classe"},
-        {"name": "Gathering", "lvl": 7, "pct": 12, "type": "Gathering"},
-        {"name": "Spear", "lvl": 4, "pct": 66, "type": "Combat"},
-        {"name": "Schivata", "lvl": 5, "pct": 30, "type": "Defense"},
-        {"name": "Vis", "lvl": 1, "pct": 80, "type": "Knowledge"},
-        {"name": "Lingua Eldarin", "lvl": 1, "pct": 85, "type": "Language"},
-    ],
-    "active_skills": [
-        {"name": "Comando: Sottomissione", "effect": "Tenta di sottomettere una creatura indebolita", "lvl": 1, "pct": 0, "cost": "120 MP", "cd": 5},
-        {"name": "Comando: Battaglia", "effect": "I compagni attaccano il bersaglio indicato con +20% danno", "lvl": 1, "pct": 60, "cost": "80 SP", "cd": 3},
-    ],
-    "talents": [
-        {"name": "Ispeziona", "rarity": "Non Comune", "origin": "Lvl 05", "effect": "Rivela statistiche base di oggetti e creature"},
-        {"name": "Gatherer", "rarity": "Comune", "origin": "Lvl 10", "effect": "+20% materiali raccolti"},
-        {"name": "Segugio", "rarity": "Non Comune", "origin": "Lvl 15", "effect": "Segue le tracce di creature fino a 24 ore"},
-        {"name": "Finesse I", "rarity": "Raro", "origin": "Lvl 20", "effect": "Sblocca la statistica Finesse"},
-        {"name": "Finesse II", "rarity": "Raro", "origin": "Libro Abilità", "effect": "Finesse ×1,05"},
-        {"name": "Giant Killer", "rarity": "Epico", "origin": "Lvl 45", "effect": "+30% danno contro creature di taglia grande"},
-        {"name": "Linguistica", "rarity": "Non Comune", "origin": "Lvl 55", "effect": "Apprendimento lingue raddoppiato"},
-        {"name": "Finesse IV", "rarity": "Epico", "origin": "Lvl 75", "effect": "Finesse ×1,2 su somma e titoli"},
-    ],
     # Oggetti di Kelvin (da mockup/data.js). Pesi e numeri degli oggetti nuovi sono di esempio.
     # equip_type = tipo (rules.EQUIP_TYPES), slot = dove è indossato (None = borsa).
     "inventory": [
@@ -196,7 +170,6 @@ OTHERS = [
             stat("WIS", "Saggezza", "avanzata", 5, 0, 0, 129, 0, 180, "Excel: Punti Level Up 129, più dei 109 level up del livello 110"),
         ],
         "titles": [{"name": "Questo Matrimonio non s'ha da fare", "rarity": "Raro", "bonus": {"STR": 5, "VIT": 10}}, {"name": "Fratello d'Armi del Passo dell'Aquila", "rarity": "Raro", "bonus": {"STR": 8, "VIT": 10}}, {"name": "EROE DELL'ECLISSI", "rarity": "Unico", "bonus": {"VIT": 20, "INT": 25, "CHA": 30}}, {"name": "Primo Erudito", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Portatore di Eclissi", "rarity": "Epico", "bonus": {"VIT": 12, "INT": 8, "CHA": 10}}, {"name": "Primo Maestro della Sfera del Flusso", "rarity": "Epico", "bonus": {"DEX": 10, "VIT": 8, "INT": 15}}, {"name": "Amico delle scaglie Blu", "rarity": "Raro", "bonus": {"VIT": 5, "INT": 10}}, {"name": "Pionoere di Abyssos", "rarity": "Epico", "bonus": {"VIT": 10, "INT": 10, "CHA": 15}}, {"name": "Cacciatore di Maghi", "rarity": "Epico", "bonus": {"DEX": 5, "VIT": 10, "INT": 5}}, {"name": "Portatore di Calamità", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Amici dei Draghi", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Maestro dell'accademia Magica di Valeria", "rarity": "Raro", "bonus": {"INT": 30}}, {"name": "Pioniere di Karak'Ktur", "rarity": "Epico", "bonus": {"VIT": 30}}, {"name": "Uccisore del Corvo", "rarity": "Leggendario", "bonus": {"STR": 30, "DEX": 30, "VIT": 30, "INT": 30, "CHA": 30, "WIS": 30}}, {"name": "Cacciatori degli Abissi", "rarity": "Unico", "bonus": {"STR": 20, "DEX": 25, "VIT": 50}}, {"name": "Mano destra e Mano sinistra del dottore", "rarity": "Raro", "bonus": {"VIT": 15}}, {"name": "Signore dei Nani", "rarity": "Unico", "bonus": {"VIT": 50, "CHA": 30}}],
-        "talents": [],
     },
     {
         "owner": "giocatore3", "name": "Corax", "classe": "Monaco", "level": 181, "exp_pct": 0,
@@ -212,7 +185,6 @@ OTHERS = [
             stat("CHA", "Carisma", "avanzata", 10, 0, 100, 108, 30, 150, "Titoli: +150 dai bonus CHA dei titoli (nell’Excel la cella Punti Titoli era 0 senza formula)"),
         ],
         "titles": [{"name": "La Santa del Mattatoio", "rarity": "Epico", "bonus": {"DEX": 10, "VIT": 8, "INT": 6, "SHA": 10}}, {"name": "Prima Maestra", "rarity": "Epico", "bonus": {"DEX": 25}}, {"name": "Primo Monaco", "rarity": "Epico", "bonus": {"DEX": 15, "VIT": 15, "KI": 10}}, {"name": "Il Primo Agente dei Nocturn", "rarity": "Unico", "bonus": {"VIT": -20, "INT": 15, "SHA": 30, "CHA": 20}}, {"name": "Mano DX e Mano Sx del Doc", "rarity": "Raro", "bonus": {"VIT": 15}}, {"name": "Underdog", "rarity": "Epico", "bonus": {"DEX": 50}}, {"name": "Cacciatore di Maghi", "rarity": "Epico", "bonus": {"DEX": 5, "VIT": 10, "INT": 5}}, {"name": "Portatori di Calamità", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "SHA": 50, "KI": 50, "CHA": 50}}, {"name": "Amici dei Draghi", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "SHA": 50, "KI": 50, "CHA": 50}}, {"name": "Come Russel", "rarity": "Leggendario", "bonus": {"STR": 30, "DEX": 30, "VIT": 30, "INT": 30, "SHA": 30, "KI": 30, "CHA": 30}}, {"name": "Confessore della Madre", "rarity": "Raro", "bonus": {"SHA": 50}}, {"name": "Sangue di Oni", "rarity": "Epico", "bonus": {"STR": 50, "VIT": 35}}],
-        "talents": [],
     },
     {
         "owner": "giocatore4", "name": "Deniel", "classe": "Guerriero", "level": 110, "exp_pct": 0,
@@ -225,7 +197,6 @@ OTHERS = [
             stat("INT", "Intelligenza", "base", 10, 0, 0, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
         ],
         "titles": [],
-        "talents": [{"name": "Rabbia del Berserker", "rarity": "Raro", "origin": "Excel", "effect": "Sotto il 25% della vita"}],
     },
     {
         "owner": "giocatore5", "name": "Connor", "classe": "Guerriero", "level": 111, "exp_pct": 0,
@@ -239,7 +210,6 @@ OTHERS = [
             stat("CHA", "Carisma", "avanzata", 0, 0, 0, 69, 0, 30),
         ],
         "titles": [{"name": "Questo Matrimonio non s'ha da fare", "rarity": "Raro", "bonus": {"STR": 5, "VIT": 10}}, {"name": "Fratello d'Armi del Passo dell'Aquila", "rarity": "Raro", "bonus": {"STR": 8, "VIT": 10}}, {"name": "EROE DELL'ECLISSI", "rarity": "Unico", "bonus": {"VIT": 20, "INT": 25, "CHA": 30}}],
-        "talents": [],
     },
     {
         "owner": "giocatore6", "name": "Dante", "classe": "Ladro", "level": 120, "exp_pct": 0,
@@ -253,7 +223,6 @@ OTHERS = [
             stat("LCK", "Fortuna", "avanzata", 5, 0, 1190, 113, 25, 0, "Fortuna: la gimmick di Dante. Altro = +25 dal talento Re dei Giochi. Entra nell’Evasione: (DEX + LCK)/20"),
         ],
         "titles": [],
-        "talents": [{"name": "Re dei Giochi", "rarity": "Epico", "origin": "Evolutivo", "effect": "Fortuna +25. Talento evolutivo: cresce evolvendo. Bonus Fortuna sui tiri = LCK/100."}],
     },
 ]
 
@@ -299,12 +268,12 @@ ISSUES = [
      "decision": "Difesa = VIT/10 + Difesa equip × (1 + VIT/100); Difesa magica = INT/10 + Difesa magica equip × (1 + INT/100); Iniziativa = 10 + DEX/10; Critico = 5 + DEX/40 % (max 75%); Blocco = Blocco scudo + STR/40 % (solo con scudo, max 75%)."},
 ]
 
-LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"]
+LIST_FIELDS = ["inventory", "pets", "curses", "quests", "reputation"]
 
 
 def _character(db: Session, data: dict, owner: User) -> Character:
     c = Character(
-        owner_id=owner.id, name=data["name"], name_key=data["name"].lower(), classe="",
+        owner_id=owner.id, name=data["name"], name_key=data["name"].lower(),
         level=data["level"], exp_pct=data["exp_pct"], regno=data["regno"], pvp=data["pvp"], gilda=data["gilda"],
         corone=data.get("corone", 0), scellini=data.get("scellini", 0),
         item_bonus=data.get("item_bonus", {}), equip=data.get("equip", {"difesa": 0, "difesaMagica": 0, "blocco": 0}),
@@ -321,7 +290,7 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     db.flush()
     _titoli_di_esempio(db, c, data.get("titles") or [])  # prima delle risorse: i loro massimi ne tengono conto
     # Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): la classe scritta nell'esempio è una
-    # classe del catalogo (nasce se non c'è) e il PG la possiede. Il testo `characters.classe` resta vuoto.
+    # classe del catalogo (nasce se non c'è) e il PG la possiede.
     classi.dai(db, c, classi.trova_o_crea(db, data["classe"])[0].voce_id, livello=1)
     # Risorse (passo 4): quelle che la scheda possiede, ai valori del seed oppure al massimo
     ri = rules_input(c)
@@ -330,11 +299,11 @@ def _character(db: Session, data: dict, owner: User) -> Character:
 
 
 def _titoli_di_esempio(db: Session, c: Character, scritti: list[dict]) -> None:
-    """Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): i titoli scritti sulla scheda di
-    esempio esistono anche nel catalogo, e il PG li possiede. I loro bonus sono una **passiva concessa** dal titolo
+    """Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): i titoli elencati nell'esempio
+    (`titles`) nascono nel catalogo, e il PG li possiede; sulla scheda non si scrive nulla (D107). I loro bonus sono una **passiva concessa** dal titolo
     (D82), con il nome del titolo, che porta gli stessi numeri come modificatori `somma`: la colonna «Titoli»
     calcolata (D21) dà gli stessi numeri di prima. La concessione è vincolata: il bonus vale finché il PG ha il titolo
-    (D21), come per i titoli della Forgia. La lista scritta resta, dato di prima."""
+    (D21), come per i titoli della Forgia."""
     for t in scritti:
         righe = [{"bersaglio_tipo": "statistica", "statistica_id": statistiche.per_codice(db, k).voce_id,
                   "tipo": "somma", "valore": float(v)} for k, v in (t.get("bonus") or {}).items()]

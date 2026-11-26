@@ -1,8 +1,9 @@
-"""Profilo descrittivo del PG (razza, età, aspetto, alleanze): solo testo, modificabile dal Master."""
+"""Profilo descrittivo del PG (età, aspetto, alleanze): solo testo, modificabile dal Master. La razza non sta qui:
+è una voce del catalogo (D107)."""
 from conftest import pre_alembic
 from test_api import kelvin_id
 
-KEYS = {"razza", "eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura"}
+KEYS = {"eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura"}
 
 
 def test_profile_empty_by_default(client, p1):
@@ -21,7 +22,9 @@ def test_master_edits_profile(client, master, p1):
     assert p["alleanze"] == "Eclipse [Gilda]\nDante [Alleato]"
     # il giocatore lo vede ma non lo modifica
     assert client.get(f"/api/characters/{kid}", headers=p1).json()["profile"]["sesso"] == "F"
-    assert client.patch(f"/api/characters/{kid}", headers=p1, json={"profile": {"razza": "Elfo"}}).status_code == 403
+    assert client.patch(f"/api/characters/{kid}", headers=p1, json={"profile": {"sesso": "M"}}).status_code == 403
+    for h in (p1, master):  # la razza scritta nel profilo non esiste più, per nessuno (D107)
+        assert client.patch(f"/api/characters/{kid}", headers=h, json={"profile": {"razza": "Elfo"}}).status_code == 422
     # campi sconosciuti e testi troppo lunghi rifiutati; il profilo resta com'era
     assert client.patch(f"/api/characters/{kid}", headers=master, json={"profile": {"colore": "blu"}}).status_code == 422
     assert client.patch(f"/api/characters/{kid}", headers=master, json={"profile": {"segni": "x" * 2001}}).status_code == 422

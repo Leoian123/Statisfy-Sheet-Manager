@@ -84,16 +84,10 @@ def test_damage_creature_of_live_encounter(client, master):
     assert hp < full
 
 
-def test_old_sheet_abilities_are_not_offered_and_cannot_be_used(client, master):
-    """D59: un'abilità scritta sulla scheda non si usa. Non è nell'elenco, e la richiesta non ha modo di indicarla:
-    vale solo l'id di un'istanza del catalogo."""
-    c = client.get("/api/characters/1", headers=master).json()
-    vecchia = {"name": "Richiamo", "effect": "Chiama un animale", "lvl": 3, "pct": 0, "cost": "20 MP", "cd": 0,
-               "mech": TPL[1]}
-    assert client.patch("/api/characters/1", json={"active_skills": c["active_skills"] + [vecchia]}, headers=master).status_code == 200
-    nomi = [a["nome"] for a in client.get("/api/characters/1/abilita", headers=master).json()["abilita"]]
-    assert "Richiamo" not in nomi and nomi == []
-    # il vecchio modo (per nome) è rifiutato: il campo non esiste più
+def test_an_ability_is_indicated_only_by_instance_id(client, master):
+    """D59, D107: si usa solo un'abilità del catalogo che il personaggio conosce, indicata con l'id della sua istanza.
+    Un nome non indica nulla: il campo non esiste."""
+    assert client.get("/api/characters/1/abilita", headers=master).json()["abilita"] == []
     r = client.post("/api/characters/1/abilita", json={"abilita": "Richiamo"}, headers=master)
     assert r.status_code == 422
     assert client.post("/api/characters/1/abilita", json={"istanza_id": 999999}, headers=master).status_code == 404

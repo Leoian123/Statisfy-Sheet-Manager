@@ -14,8 +14,8 @@
   o un PNG. `rarita` è quella a cui il personaggio lo possiede (D18). **Quella della definizione è la minima
   (D76)**: si riceve lì, il Master può darlo più in alto e cambiarla dopo, mai sotto e mai vuota; se la definizione
   non ne ha una va indicata. Oggi non decide nulla (l'evoluzione dei talenti è nel contratto, non fatta).
-- **I talenti scritti sulle schede prima del catalogo** (`characters.talents`) non si convertono (D18, D59): restano
-  leggibili, non si modificano più, non si allegano ai tiri e non portano nulla in uno scontro.
+- **I talenti scritti sulle schede prima del catalogo** (`characters.talents`) non si sono convertiti (D18, D59) e
+  non ci sono più (D107): i talenti si ricreano dal catalogo.
 - **I talenti allegati a un tiro** (`roll_talento`): il talento posseduto da cui viene un bonus, per id.
 
 Il catalogo nasce vuoto: i talenti li crea il Master, uno per uno (D18). Nessuna funzione qui fa `commit`.

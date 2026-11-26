@@ -1,6 +1,5 @@
 // Tipi del contratto API v1 (docs/API.md). Il frontend non calcola regole: mostra ciò che riceve.
 import type { AbilitaConosciuta, Insight } from "./pgAbilita";
-import type { Mech } from "./mech";
 import type { Spiegazione } from "./modificatori";
 import type { TalentoPosseduto } from "./talenti";
 import type { TitoloPosseduto } from "./titoli";
@@ -70,28 +69,6 @@ export interface Derived {
 
 export type Pvp = "Bianco" | "Grigio" | "Rosso";
 
-export interface Title {
-  name: string; rarity: string; bonus: Record<string, number>;
-  /** Campi facoltativi (voci della Forgia o aggiunte a mano): come si ottiene, effetto, evoluzione */
-  how?: string; effect?: { type: string | null; text: string } | string | null; next?: string | null; evoCond?: string; prev?: string | null;
-}
-/** Ciclo completato di una skill (passiva ottenuta al Grado X). */
-export interface SkillEvolution { ciclo: number; passiva: string; at: string }
-export interface Skill {
-  name: string; lvl: number; pct: number | "MAX"; type: string; passive?: string | null; mech?: Mech;
-  /** Cicli di 10 Gradi completati: livello totale = cicli × 10 + lvl */
-  cicli?: number; evoluzioni?: SkillEvolution[]; origine?: string; ciclo?: number;
-}
-/** Skill attive, incantesimi e miracoli stanno tutti in `active_skills`: li distingue `kind` (assente = skill attiva). */
-export type ActiveKind = "Skill" | "Incantesimo" | "Miracolo";
-export interface ActiveSkill {
-  name: string; effect: string; lvl: number; pct: number | "MAX"; cost: string; cd: number;
-  kind?: ActiveKind | string; spheres?: string[]; god?: string;
-  /** Meccanica strutturata (motore di combattimento): facoltativa */
-  mech?: Mech; efficacia?: number;
-  cicli?: number; evoluzioni?: SkillEvolution[];
-}
-export interface Talent { name: string; rarity: string; origin: string; effect: string; mech?: Mech }
 export type SlotKey =
   | "testa" | "collo" | "spalle" | "mantello" | "torso" | "polsi" | "mani" | "cintura" | "gambe" | "piedi"
   | "anello1" | "anello2" | "ninnolo1" | "ninnolo2" | "manoPrincipale" | "manoSecondaria";
@@ -194,7 +171,7 @@ export interface OwnedResource {
 
 /** Profilo descrittivo (solo testo, nessun effetto sulle regole). */
 export interface Profile {
-  razza: string; eta: string; sesso: string; patria: string; alleanze: string;
+  eta: string; sesso: string; patria: string; alleanze: string;
   capelli: string; occhi: string; abbigliamento: string; segni: string; statura: string;
 }
 
@@ -205,11 +182,9 @@ export interface Character {
   name: string;
   /** Il nome della classe attuale, letto dal catalogo (passo 11); "" se non ha classi del catalogo. */
   classe: string;
-  /** La classe scritta sulla scheda prima del catalogo: dato di prima, solo da leggere (D59). */
-  classe_vecchia: string;
   /** Le classi del catalogo che ha acquisito, dalla prima: l'ultima è la classe attuale. */
   classi: ClassePosseduta[];
-  /** La razza del catalogo; `profile.razza` è il testo scritto prima, solo da leggere. */
+  /** La razza del catalogo (null finché il Master non la sceglie). */
   razza: RazzaPosseduta | null;
   level: number;
   exp_pct: number;
@@ -228,21 +203,15 @@ export interface Character {
   /** Gli status che il personaggio ha addosso, dentro e fuori dagli scontri (li cambia solo il Master). */
   status: StatusAddosso[];
   /** Le abilità del catalogo che il personaggio conosce (passo 7b): un albero già ordinato, con l'abilità effettiva
-   *  di ogni nodo. Quelle scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59). */
+   *  di ogni nodo. */
   abilita: AbilitaConosciuta[];
   /** Gli insight applicati (D88): ciò che il programma ha dato da solo quando il personaggio ha ricevuto di nuovo
    *  un'abilità che aveva già. */
   insight?: Insight[];
   /** I titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo. */
   titoli: TitoloPosseduto[];
-  /** I titoli scritti sulla scheda prima del catalogo: dato di prima, solo da leggere, non contano nei numeri (D59). */
-  titles: Title[];
-  skills: Skill[];
-  active_skills: ActiveSkill[];
   /** I talenti del catalogo che possiede (passo 10), ognuno con la rarità a cui lo possiede. */
   talenti: TalentoPosseduto[];
-  /** I talenti scritti sulla scheda prima del catalogo: dato di prima, solo da leggere (D18, D59). */
-  talents: Talent[];
   inventory: InventoryItem[];
   pets: Pet[];
   curses: Curse[];
@@ -265,8 +234,6 @@ export interface CharacterSummary {
   owner_name: string;
   name: string;
   classe: string;
-  /** la classe scritta prima del catalogo: dato di prima (passo 11) */
-  classe_vecchia?: string;
   level: number;
   exp_pct: number;
   regno: string;
@@ -362,8 +329,6 @@ export interface Npc {
   race: string;
   /** La razza del catalogo (passo 11). */
   razza?: { id: number; nome: string } | null;
-  /** La razza scritta prima del catalogo: dato di prima, solo da leggere (D59). */
-  race_vecchia?: string;
   place: string;
   role: string;
   trust: Trust;

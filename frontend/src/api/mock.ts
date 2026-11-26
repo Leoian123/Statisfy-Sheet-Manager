@@ -311,13 +311,13 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
-type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli" | "talenti" | "classi" | "razza" | "classe_vecchia">;
+type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli" | "talenti" | "classi" | "razza">;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
 
-const emptyProfile = { razza: "", eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
-const emptyLists = { titles: [], skills: [], active_skills: [], talents: [], inventory: [], pets: [], curses: [], quests: [], reputation: [] };
+const emptyProfile = { eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
+const emptyLists = { inventory: [], pets: [], curses: [], quests: [], reputation: [] };
 
 const kelvin: Stored = {
   id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
@@ -331,33 +331,6 @@ const kelvin: Stored = {
   // Difesa, critico ed evasione arrivano dagli oggetti equipaggiati
   item_bonus: {}, equip: { difesa: 0, difesaMagica: 0, blocco: 0 }, magia: { nucleo: 4, talenti: 0 },
   resources: { hp: 2410, mp: 640, sp: 2900 },
-  titles: [
-    { name: "Artigiano Talentuoso", rarity: "Raro", bonus: { DEX: 5, VIT: 5, FIN: 10 } },
-    { name: "Il Primo Passo verso l'Artigiano", rarity: "Raro", bonus: { FIN: 50 } },
-    { name: "Domatore delle Epoche", rarity: "Epico", bonus: { AUT: 50 } },
-  ],
-  skills: [
-    { name: "Cooking", lvl: 10, pct: "MAX", type: "Craft", passive: "Gli effetti dei consumabili ingeriti raddoppiano" },
-    { name: "Crafting", lvl: 10, pct: "MAX", type: "Craft", passive: "Passiva di Grado X sbloccata" },
-    { name: "Leatherworking", lvl: 9, pct: 20, type: "Craft" }, { name: "Ispeziona", lvl: 8, pct: 85, type: "Utility" },
-    { name: "Domare", lvl: 6, pct: 40, type: "Classe" }, { name: "Gathering", lvl: 7, pct: 12, type: "Gathering" },
-    { name: "Spear", lvl: 4, pct: 66, type: "Combat" }, { name: "Schivata", lvl: 5, pct: 30, type: "Defense" },
-    { name: "Vis", lvl: 1, pct: 80, type: "Knowledge" }, { name: "Lingua Eldarin", lvl: 1, pct: 85, type: "Language" },
-  ],
-  active_skills: [
-    { name: "Comando: Sottomissione", effect: "Tenta di sottomettere una creatura indebolita", lvl: 1, pct: 0, cost: "120 MP", cd: 5 },
-    { name: "Comando: Battaglia", effect: "I compagni attaccano il bersaglio indicato con +20% danno", lvl: 1, pct: 60, cost: "80 SP", cd: 3 },
-  ],
-  talents: [
-    { name: "Ispeziona", rarity: "Non Comune", origin: "Lvl 05", effect: "Rivela statistiche base di oggetti e creature" },
-    { name: "Gatherer", rarity: "Comune", origin: "Lvl 10", effect: "+20% materiali raccolti" },
-    { name: "Segugio", rarity: "Non Comune", origin: "Lvl 15", effect: "Segue le tracce di creature fino a 24 ore" },
-    { name: "Finesse I", rarity: "Raro", origin: "Lvl 20", effect: "Sblocca la statistica Finesse" },
-    { name: "Finesse II", rarity: "Raro", origin: "Libro Abilità", effect: "Finesse ×1,05" },
-    { name: "Giant Killer", rarity: "Epico", origin: "Lvl 45", effect: "+30% danno contro creature di taglia grande" },
-    { name: "Linguistica", rarity: "Non Comune", origin: "Lvl 55", effect: "Apprendimento lingue raddoppiato" },
-    { name: "Finesse IV", rarity: "Epico", origin: "Lvl 75", effect: "Finesse ×1,2 su somma e titoli" },
-  ],
   inventory: ([
     { id: "it-thanatos", name: "La Promessa di Thanatos", rarity: "Unico", type: "Arma", equip_type: "dueMani", slot: "manoPrincipale", weapon_base: 410,
       bonus: { critico: 12 }, durability: { cur: 182, max: 200 }, req: { level: 70, DEX: 300 }, stats_text: "Lancia a due mani · Base 410 · +12% critico",
@@ -491,7 +464,6 @@ const db = {
         st("CHA", "Carisma", "avanzata", 5, 0, 90, 109, 0, 265),
         st("WIS", "Saggezza", "avanzata", 5, 0, 0, 129, 0, 180, "Excel: Punti Level Up 129, più dei 109 level up del livello 110"),
       ],
-      titles: [{"name": "Questo Matrimonio non s'ha da fare", "rarity": "Raro", "bonus": {"STR": 5, "VIT": 10}}, {"name": "Fratello d'Armi del Passo dell'Aquila", "rarity": "Raro", "bonus": {"STR": 8, "VIT": 10}}, {"name": "EROE DELL'ECLISSI", "rarity": "Unico", "bonus": {"VIT": 20, "INT": 25, "CHA": 30}}, {"name": "Primo Erudito", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Portatore di Eclissi", "rarity": "Epico", "bonus": {"VIT": 12, "INT": 8, "CHA": 10}}, {"name": "Primo Maestro della Sfera del Flusso", "rarity": "Epico", "bonus": {"DEX": 10, "VIT": 8, "INT": 15}}, {"name": "Amico delle scaglie Blu", "rarity": "Raro", "bonus": {"VIT": 5, "INT": 10}}, {"name": "Pionoere di Abyssos", "rarity": "Epico", "bonus": {"VIT": 10, "INT": 10, "CHA": 15}}, {"name": "Cacciatore di Maghi", "rarity": "Epico", "bonus": {"DEX": 5, "VIT": 10, "INT": 5}}, {"name": "Portatore di Calamità", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Amici dei Draghi", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Maestro dell'accademia Magica di Valeria", "rarity": "Raro", "bonus": {"INT": 30}}, {"name": "Pioniere di Karak'Ktur", "rarity": "Epico", "bonus": {"VIT": 30}}, {"name": "Uccisore del Corvo", "rarity": "Leggendario", "bonus": {"STR": 30, "DEX": 30, "VIT": 30, "INT": 30, "CHA": 30, "WIS": 30}}, {"name": "Cacciatori degli Abissi", "rarity": "Unico", "bonus": {"STR": 20, "DEX": 25, "VIT": 50}}, {"name": "Mano destra e Mano sinistra del dottore", "rarity": "Raro", "bonus": {"VIT": 15}}, {"name": "Signore dei Nani", "rarity": "Unico", "bonus": {"VIT": 50, "CHA": 30}}],
     }),
     real(3, 3, {
       name: "Corax", classe: "Monaco", level: 181, exp_pct: 0, regno: "Valeria", pvp: "Grigio",
@@ -505,7 +477,6 @@ const db = {
         st("KI", "KI", "avanzata", 5, 10, 430, 144, 0, 140),
         st("CHA", "Carisma", "avanzata", 10, 0, 100, 108, 30, 150, "Titoli: +150 dai bonus CHA dei titoli (nell’Excel la cella Punti Titoli era 0 senza formula)"),
       ],
-      titles: [{"name": "La Santa del Mattatoio", "rarity": "Epico", "bonus": {"DEX": 10, "VIT": 8, "INT": 6, "SHA": 10}}, {"name": "Prima Maestra", "rarity": "Epico", "bonus": {"DEX": 25}}, {"name": "Primo Monaco", "rarity": "Epico", "bonus": {"DEX": 15, "VIT": 15, "KI": 10}}, {"name": "Il Primo Agente dei Nocturn", "rarity": "Unico", "bonus": {"VIT": -20, "INT": 15, "SHA": 30, "CHA": 20}}, {"name": "Mano DX e Mano Sx del Doc", "rarity": "Raro", "bonus": {"VIT": 15}}, {"name": "Underdog", "rarity": "Epico", "bonus": {"DEX": 50}}, {"name": "Cacciatore di Maghi", "rarity": "Epico", "bonus": {"DEX": 5, "VIT": 10, "INT": 5}}, {"name": "Portatori di Calamità", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "SHA": 50, "KI": 50, "CHA": 50}}, {"name": "Amici dei Draghi", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "SHA": 50, "KI": 50, "CHA": 50}}, {"name": "Come Russel", "rarity": "Leggendario", "bonus": {"STR": 30, "DEX": 30, "VIT": 30, "INT": 30, "SHA": 30, "KI": 30, "CHA": 30}}, {"name": "Confessore della Madre", "rarity": "Raro", "bonus": {"SHA": 50}}, {"name": "Sangue di Oni", "rarity": "Epico", "bonus": {"STR": 50, "VIT": 35}}],
     }),
     real(4, 4, {
       name: "Deniel", classe: "Guerriero", level: 110, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
@@ -516,7 +487,6 @@ const db = {
         st("VIT", "Vitalità", "base", 10, 0, 390, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
         st("INT", "Intelligenza", "base", 10, 0, 0, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
       ],
-      talents: [{"name": "Rabbia del Berserker", "rarity": "Raro", "origin": "Excel", "effect": "Sotto il 25% della vita"}],
     }),
     real(5, 5, {
       name: "Connor", classe: "Guerriero", level: 111, exp_pct: 0, regno: "Qadesh", pvp: "Bianco",
@@ -528,7 +498,6 @@ const db = {
         st("INT", "Intelligenza", "base", 10, 0, 56, 110, 0, 25),
         st("CHA", "Carisma", "avanzata", 0, 0, 0, 69, 0, 30),
       ],
-      titles: [{"name": "Questo Matrimonio non s'ha da fare", "rarity": "Raro", "bonus": {"STR": 5, "VIT": 10}}, {"name": "Fratello d'Armi del Passo dell'Aquila", "rarity": "Raro", "bonus": {"STR": 8, "VIT": 10}}, {"name": "EROE DELL'ECLISSI", "rarity": "Unico", "bonus": {"VIT": 20, "INT": 25, "CHA": 30}}],
     }),
     real(6, 6, {
       name: "Dante", classe: "Ladro", level: 120, exp_pct: 0, regno: "Valeria", pvp: "Rosso",
@@ -540,7 +509,6 @@ const db = {
         st("INT", "Intelligenza", "base", 10, 10, 0, 119, 0, 0),
         st("LCK", "Fortuna", "avanzata", 5, 0, 1190, 113, 25, 0, "Fortuna: la gimmick di Dante. Altro = +25 dal talento Re dei Giochi. Entra nell’Evasione: (DEX + LCK)/20"),
       ],
-      talents: [{"name": "Re dei Giochi", "rarity": "Epico", "origin": "Evolutivo", "effect": "Fortuna +25. Talento evolutivo: cresce evolvendo. Bonus Fortuna sui tiri = LCK/100."}],
     }),
   ] as Stored[],
   campaign: {
@@ -592,10 +560,10 @@ function full(c: Stored): Character {
     inventory: c.inventory.map((it) => ({ ...clone(it), unmet: unmetOf(c, it, t) })),
     risorse: risorseOf(c),
     status: [],  // la modalità dimostrativa non ha il catalogo degli status
-    abilita: [],  // né quello delle abilità: restano solo quelle scritte sulla scheda
+    abilita: [],  // né quello delle abilità
     titoli: [],   // né quello dei titoli (passo 9)
     talenti: [],  // né quello dei talenti (passo 10)
-    classi: [], razza: null, classe_vecchia: "",  // né quelli di classi e razze (passo 11): la classe resta un testo
+    classi: [], razza: null,  // né quelli di classi e razze (passo 11): la classe resta un testo
     equipped: eqMap(c.inventory), item_previews: previews(c),
     derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),
@@ -736,7 +704,6 @@ export async function handle(method: string, path: string, body: unknown, token:
       stats: codes.map((k) => st(k, names[k], "base", C.base, Number(s[k]) - C.base, 0, 0, 0, 0)),
       item_bonus: {}, equip: { difesa: 0, difesaMagica: 0, blocco: 0 }, magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 },
       ...clone(emptyLists),
-      active_skills: [{ name: cls.skill, effect: cls.skill_text, lvl: 1, pct: 0, cost: cls.cost, cd: cls.cooldown }],
       inventory: [
         ...cls.equip.map((e) => mkItem({ ...(e as ClassItem), equip_type: (e as ClassItem).equip_type ?? null })),
         mkItem({ name: "Corone d'Oro", stats_text: "Moneta di Valeria", type: "Monete", qty: 20, weight: 0 }),
@@ -763,7 +730,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     }
     if (sub === "" && method === "PATCH") {
       const masterKeys = ["level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip", "magia",
-        "titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"];
+        "inventory", "pets", "curses", "quests", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {

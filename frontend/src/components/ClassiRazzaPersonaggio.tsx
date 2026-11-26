@@ -84,7 +84,6 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
     toast("RAZZA", [`${c.name} non ha più una razza del catalogo.`, ...r.note]);
   }
 
-  const razzaVecchia = c.profile?.razza ?? "";
   return (
     <div className="og-tab">
       <Win og title="Classi">
@@ -175,14 +174,6 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
           {tipK.concessioni.length > 0 && <><div className="og-sep">Concede</div>
             <OgOpts lines={tipK.concessioni.map((x) => `${x.testo}${x.ereditata ? " · dalla classe madre" : ""}${x.vale === false ? " · non vale ora: non è la classe attuale" : ""}`)} /></>}
         </TipLayer>
-      )}
-      {(c.classe_vecchia || razzaVecchia) && (
-        <p className="small muted tt-vecchi" role="note"
-           title="Non si convertono e nessuna regola li legge (D59): restano leggibili finché le colonne non si tolgono">
-          Scritti sulla scheda prima del catalogo (dato di prima, non contano):
-          {c.classe_vecchia && <> classe <b>{c.classe_vecchia}</b></>}{c.classe_vecchia && razzaVecchia ? " ·" : ""}
-          {razzaVecchia && <> razza <b>{razzaVecchia}</b></>}.
-        </p>
       )}
     </div>
   );

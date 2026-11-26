@@ -570,12 +570,16 @@ Funzioni separate, senza scorciatoie:
 Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padronanza per combinare nodi).
 
 ### 4.8 Colonne nuove su tabelle esistenti
-- `characters.razza_id FK razza NULL`. Il testo originale resta finché la voce non è decisa (D6), poi si contrae.
-- La classe non diventa una colonna: va in `pg_classe` (D18). Il testo `characters.classe` resta finché la voce non è decisa, poi si contrae.
-- `npcs.razza_id FK razza NULL`, con la stessa regola.
+- `characters.razza_id FK razza NULL`. **Fatto** (passo 11). Il testo originale (`profile.razza`) è stato tolto con D107 (revisione `0031`).
+- La classe non diventa una colonna: va in `pg_classe` (D18). **Fatto** (passo 11). Il testo `characters.classe` è stato tolto con D107 (revisione `0031`).
+- `npcs.razza_id FK razza NULL`. **Fatto** (passo 11). Il testo `npcs.race` è stato tolto con D107 (revisione `0031`).
 
 ### 4.9 Cosa si contrae alla fine (solo dopo conferma, D5)
-`characters.stats`, `resources`, `titles`, `skills`, `active_skills`, `talents`; le abilità e gli status dentro `npcs.scheda`; il testo di `classe` e `razza`.
+**Fatto con D107** (revisione `0031`, [D107.md](D107.md)). Tolte: `characters.stats`, `resources`, `titles`, `skills`, `active_skills`, `talents`, `classe`; `npcs.race`; la chiave `razza` di `characters.profile`. Nulla è stato convertito (D59): i dati di prima restano solo nella copia del database fatta prima della migrazione.
+
+`npcs.scheda` non contiene abilità né status: lì non c'era nulla da contrarre.
+
+Non è in D107 e resta: `pg_statistica.titoli` (nel programma `titoli_vecchi`), il numero che la colonna «Titoli» aveva prima del passo 9. Vedi DA_RIVEDERE.
 
 ---
 
@@ -656,7 +660,7 @@ Oggi un giocatore vede una quest della campagna se il nome di un suo PG compare 
 
 ### 8b. Dati dei personaggi: cosa trasformo e cosa ricrei tu
 
-Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati dei PG che oggi esistono e cosa propongo. **T** = li trasformo io, in modo meccanico e senza scelte; **R** = li ricrei tu dall'interfaccia, quando l'editor di quel passo è pronto. Nei passi R non serve nessun file di mappatura: la decisione la prendi tu ricreando. Finché non hai ricreato, il dato vecchio resta leggibile (non si contrae prima).
+Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati dei PG che oggi esistono e cosa propongo. **T** = li trasformo io, in modo meccanico e senza scelte; **R** = li ricrei tu dall'interfaccia, quando l'editor di quel passo è pronto. Nei passi R non serve nessun file di mappatura: la decisione la prendi tu ricreando. Finché non hai ricreato, il dato vecchio resta leggibile (non si contrae prima). **Superato da D107**: i dati vecchi dei passi 7, 9, 10 e 11 sono stati tolti senza aspettare; restano nella copia del database di prima.
 
 | Passo | Dati dei PG oggi | Proposta | Perché |
 |---|---|---|---|

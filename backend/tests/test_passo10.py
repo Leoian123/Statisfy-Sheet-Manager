@@ -72,14 +72,14 @@ def tira(client, h, pid, mods, atteso=201) -> dict:
 # ---------------------------------------------------------------- il catalogo
 
 def test_the_talent_catalog_starts_empty_and_nothing_is_converted(client, master):
-    """D18, D59: i talenti scritti sulle schede non diventano voci, e nessun PG possiede un talento del catalogo."""
+    """D18, D59: i talenti che erano scritti sulle schede non sono diventati voci, e nessun PG possiede un talento
+    del catalogo. D107: quelli scritti non esistono più."""
     assert cat(client, master)["talenti"] == []
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "talento")) == 0
         assert db.scalar(select(func.count()).select_from(PgTalento)) == 0
-        scritti = {c.name: len(c.talents or []) for c in db.scalars(select(Character)).unique() if c.talents}
-    assert scritti["Kelvin"] == 8 and "Dante" in scritti  # restano dove sono, da leggere
-    assert scheda(client, master, 1)["talenti"] == []
+    c = scheda(client, master, 1)
+    assert c["talenti"] == [] and "talents" not in c
 
 
 def test_talent_catalog_crud_by_id(client, master, p1):
@@ -363,7 +363,6 @@ def test_no_talent_is_recognised_by_name(client, master):
     come gli altri: non cambia il Bonus Fortuna e non porta nulla che la sua definizione non dica."""
     did = pg_id(client, master, "Dante")
     prima = scheda(client, master, did)
-    assert any(t["name"] == "Re dei Giochi" for t in prima["talents"])  # quello scritto sulla scheda, da leggere
     tid = talento(client, master, "Re dei Giochi", rarita="epico", descrizione="Fortuna +25.")["id"]
     c = dai(client, master, did, tid)["character"]
     assert c["derived"] == prima["derived"] and c["totals"] == prima["totals"] and c["abilita"] == prima["abilita"]
@@ -404,19 +403,11 @@ def test_a_roll_attaches_a_held_talent_by_id(client, master, p1):
     assert [x for x in client.get("/api/table/rolls", headers=p1).json() if x["id"] == b["id"]][0]["mods"][0]["talento_id"] == tid
 
 
-def test_sheet_talents_bring_nothing_into_a_fight(client, master):
-    """Prima un talento scritto sulla scheda con una meccanica passiva entrava nello scontro. Ora ci entra solo ciò
-    che viene dal catalogo: un talento agisce con i modificatori e con le abilità che concede."""
+def test_a_catalog_talent_brings_what_it_grants_into_a_fight(client, master):
+    """In uno scontro entra solo ciò che viene dal catalogo: un talento agisce con le abilità che concede."""
     kid = pg_id(client, master, "Kelvin")
     with SessionLocal() as db:
-        c = db.get(Character, kid)
-        prima = scontri.abilities_of(c)
-        c.talents = [*c.talents, {"name": "Talento con meccanica", "rarity": "Raro", "origin": "", "effect": "", "lvl": 5,
-                                  "mech": TPL[23]}]  # una passiva vera: prima sarebbe entrata
-        db.commit()
-        db.refresh(c)
-        assert scontri.abilities_of(c) == prima
-        assert "Talento con meccanica" not in {a.get("nome") for a in scontri.abilities_of(c)}
+        assert "Colpo basso" not in {a.get("nome") for a in scontri.abilities_of(db.get(Character, kid))}
     # un talento del catalogo che concede un'abilità la porta: è un'istanza, come ogni altra
     colpo = nuova(client, master, "attiva", "Colpo basso", mech=TPL[14])
     tid = talento(client, master, "Scorretto", rarita="comune", concessioni=[{"oggetto_id": colpo, "vincolata": True}])["id"]
@@ -429,7 +420,7 @@ def test_the_journal_attaches_a_held_talent_by_id(client, master, p1):
     kid = pg_id(client, master, "Kelvin")
     tid = talento(client, master, "Linguistica", rarita="non_comune", descrizione="Apprendimento lingue raddoppiato.")["id"]
     scelte = client.get(f"/api/journal/attachables?char_id={kid}", headers=p1).json()["talent"]
-    assert scelte == []  # quelli scritti sulla scheda non si propongono più
+    assert scelte == []  # non ne possiede
     dai(client, master, kid, tid, rarita="raro")
     [s] = client.get(f"/api/journal/attachables?char_id={kid}", headers=p1).json()["talent"]
     assert s == {"ref": str(tid), "label": "Linguistica", "rarity": "Raro", "detail": "Apprendimento lingue raddoppiato."}
@@ -444,13 +435,12 @@ def test_the_journal_attaches_a_held_talent_by_id(client, master, p1):
     assert pagina(client, p1, attachments=[{"kind": "talent", "ref": str(tid)}]).status_code == 422  # senza personaggio
 
 
-def test_old_sheet_talents_stay_readable_and_are_not_converted(client, master, p1):
-    c = scheda(client, master, 1)
-    assert c["talents"] and all("name" in t for t in c["talents"])
-    r = client.patch("/api/characters/1", json={"talents": c["talents"]}, headers=master)
-    assert r.status_code == 422 and "talento del catalogo" in r.json()["detail"]
-    assert client.patch("/api/characters/1", json={"talents": c["talents"]}, headers=p1).status_code == 403
-    assert scheda(client, master, 1)["talents"] == c["talents"]
+def test_old_sheet_talents_are_gone(client, master, p1):
+    """D107: i talenti scritti sulla scheda non esistono più; il campo è rifiutato per chiunque."""
+    assert "talents" not in scheda(client, master, 1)
+    for h in (master, p1):
+        r = client.patch("/api/characters/1", json={"talents": []}, headers=h)
+        assert r.status_code == 422 and "catalogo" in r.json()["detail"]
 
 
 def test_one_module_writes_each_table():
@@ -498,7 +488,6 @@ def test_revision_0019_back_and_forth(client, master, p1):
     prima_di_averlo = scheda(client, master, kid)["totals"]
     dai(client, master, kid, tid)
     b = tira(client, p1, kid, [{"kind": "Talento", "talento_id": tid, "mod": 1}])
-    scritti = scheda(client, master, kid)["talents"]
     with SessionLocal() as db:
         foto = _fotografia(db, tid)
         istanza = db.scalar(select(PgAbilita.id).where(PgAbilita.pg_id == kid, PgAbilita.abilita_id == colpo))
@@ -531,10 +520,9 @@ def test_revision_0019_back_and_forth(client, master, p1):
         assert revisione().righe_mancanti(conn) == 0
     with SessionLocal() as db:
         assert [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Talento, Concessione, Modificatore)] == prima
-    # i talenti scritti sulla scheda non sono stati toccati, né all'andata né al ritorno
     c = scheda(client, master, kid)
     # ciò che il talento concedeva (l'attiva e la passiva del bonus) è rimasto al personaggio come suo
-    assert c["talents"] == scritti and c["talenti"] == [] and c["totals"]["STR"] == prima_di_averlo["STR"] + 2
+    assert c["talenti"] == [] and c["totals"]["STR"] == prima_di_averlo["STR"] + 2
     assert [a["concessa_da"] for a in c["abilita"] if a["abilita_id"] == colpo] == [None]
     # il programma funziona: il talento ritrovato si dà di nuovo (la definizione ha perso la rarità: va indicata, D76),
     # e le sue abilità restano quelle che il PG ha già
@@ -589,17 +577,3 @@ def test_revision_0019_has_no_app_imports_and_no_textual_sql():
     testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0019_talenti.py").read_text(encoding="utf-8")
     assert "from app" not in testo and "import app" not in testo
     assert "text(" not in testo and "exec_driver_sql" not in testo and "execute(\"" not in testo
-
-
-def test_revision_0019_does_not_touch_sheet_talents(client, master):
-    """D59: all'andata e al ritorno `characters.talents` resta byte per byte."""
-    with SessionLocal() as db:
-        prima = {c.id: list(c.talents or []) for c in db.scalars(select(Character)).unique()}
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0018")
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    with SessionLocal() as db:
-        assert {c.id: list(c.talents or []) for c in db.scalars(select(Character)).unique()} == prima
-        assert db.scalar(select(func.count()).select_from(Talento)) == 0

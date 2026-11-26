@@ -196,11 +196,8 @@ def test_paradigm_of_a_spell_is_the_sphere_tree_and_overcast_is_computed_at_cast
 
 
 def test_sphere_grade_comes_from_the_knowledge_instance_never_from_names(client, master):
-    """D3, SCHEMA §7: il grado in una sfera è quello dell'istanza della skill con `sfera_id`. Una skill della scheda
-    che si chiama «Vis» ed è di tipo Knowledge (il modo di prima) non conta più nulla."""
-    c0 = client.get("/api/characters/1", headers=master).json()
-    vecchia = {"name": "Vis", "lvl": 9, "pct": 0, "type": "Knowledge"}
-    assert client.patch("/api/characters/1", json={"skills": c0["skills"] + [vecchia]}, headers=master).status_code == 200
+    """D3, SCHEMA §7: il grado in una sfera è quello dell'istanza della skill con `sfera_id`. Senza quell'istanza il
+    personaggio non ha gradi in nessuna sfera (D107: le skill scritte sulla scheda non esistono più)."""
     with SessionLocal() as db:
         assert USO.gradi_sfere(db, db.get(Character, 1)) == {}
     radice = dai(client, master, conoscenza(client, master, "Vis"), grado=4)["id"]
@@ -218,10 +215,6 @@ def test_sphere_grade_comes_from_the_knowledge_instance_never_from_names(client,
 
 def test_battle_uses_only_catalog_instances(client, master, p1):
     iid = dai_abilita(client, master, 1, "Fendente", FENDENTE, grado=3)["istanza_id"]
-    # un'abilità scritta sulla scheda, con meccanica: prima si usava, ora non entra nello scontro
-    c0 = client.get("/api/characters/1", headers=master).json()
-    vecchia = {"name": "Colpo Vecchio", "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, "mech": FENDENTE}
-    assert client.patch("/api/characters/1", json={"active_skills": c0["active_skills"] + [vecchia]}, headers=master).status_code == 200
     sc = start(client, master)
     mie = sc["state"]["combattenti"]["p1"]["abilita"]
     assert [(a["id"], a["nome"], a["istanza_id"]) for a in mie if not a["base"]] == [(f"ist:{iid}", "Fendente", iid)]
@@ -229,7 +222,7 @@ def test_battle_uses_only_catalog_instances(client, master, p1):
     # il costo si mostra con il codice della risorsa, e la plancia riceve gli alberi del paradigma
     fend = next(a for a in mie if a["nome"] == "Fendente")
     assert fend["costi"][0]["risorsa"] == "SP" and fend["paradigma"][0]["predefinito"] == [iid]
-    # il server rifiuta la vecchia, comunque la si indichi: per nome, o con il nome di quella del catalogo
+    # il server rifiuta un nome, anche quello dell'abilità del catalogo: vale solo la chiave dell'istanza
     for nome in ("Colpo Vecchio", "Fendente", "ist:999999"):
         r = client.post(f"/api/scontri/{sc['id']}/azione", json={"version": sc["version"], "attore": "p1", "abilita": nome,
                                                                  "bersagli": ["n1"], "forza": True}, headers=master)

@@ -132,7 +132,7 @@ def test_class_catalog_crud_tree_and_rarity(client, master):
 def test_a_character_has_a_list_of_classes_and_the_last_is_current(client, master, p1):
     did = pg_id(client, master, "Dante")
     c = scheda(client, master, did)
-    assert c["classe"] == "Ladro" and [k["attuale"] for k in c["classi"]] == [True] and c["classe_vecchia"] == ""
+    assert c["classe"] == "Ladro" and [k["attuale"] for k in c["classi"]] == [True] and "classe_vecchia" not in c
     mago = id_classe("Mago")
     out = dai(client, master, did, classe_id=mago, livello=60)
     c = out["character"]
@@ -298,10 +298,8 @@ def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     assert r.status_code == 201, r.text
     c = r.json()
     assert c["classe"] == "Monaco" and [(k["classe_id"], k["livello_ottenuta"]) for k in c["classi"]] == [(monaco, 1)]
-    assert [a["abilita_id"] for a in c["abilita"]] == [pugno] and c["active_skills"] == []
+    assert [a["abilita_id"] for a in c["abilita"]] == [pugno] and "active_skills" not in c
     assert [i["name"] for i in c["inventory"]] == ["Corone d'Oro"]  # nessun equipaggiamento iniziale scritto
-    with SessionLocal() as db:
-        assert db.get(Character, c["id"]).classe == ""  # il testo di prima non si scrive più
 
 
 # ---------------------------------------------------------------- le razze
@@ -349,7 +347,7 @@ def test_npc_race_is_a_catalog_entry(client, master):
     npcs = client.get("/api/npcs", headers=master).json()
     marta = next(n for n in npcs if n["name"].startswith("Marta"))
     # nei dati di esempio «Umana» è la razza «Umano», per id: un altro nome, una voce sola
-    assert marta["razza"] == {"id": id_razza("Umano"), "nome": "Umano"} and marta["race"] == "Umano" and marta["race_vecchia"] == ""
+    assert marta["razza"] == {"id": id_razza("Umano"), "nome": "Umano"} and marta["race"] == "Umano" and "race_vecchia" not in marta
     out = assegna(client, master, marta["id"], tipo="png", razza_id=id_razza("Halfling"))
     assert out["npc"]["race"] == "Halfling" and out["creata"] is False
     out = assegna(client, master, marta["id"], tipo="png", nome="Fata")
@@ -361,8 +359,7 @@ def test_npc_race_is_a_catalog_entry(client, master):
     assert client.post("/api/npcs", json={"name": "Brog2", "razza_id": 999999}, headers=master).status_code == 422
     assert client.post("/api/npcs", json={"name": "Brog3", "razza_id": 1, "razza_nome": "X"}, headers=master).status_code == 422
     assert client.patch(f"/api/npcs/{marta['id']}", json={"race": "Elfa"}, headers=master).status_code == 422
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Npc).where(Npc.race != "")) == 0
+    assert not hasattr(Npc, "race")  # la colonna del testo non c'è più (D107)
     # un PNG nato dai preset prende la razza del catalogo dalla chiave del suo preset, in un punto solo
     r = client.post("/api/png/nuovo", json={"ruolo": "cittadino", "eta": "adulto", "razza": "elementale_minore", "regno": "qadesh",
                                             "insediamento": "villaggio", "seme": 7, "salva": True, "nome": "Sabbia"}, headers=master)
@@ -371,34 +368,26 @@ def test_npc_race_is_a_catalog_entry(client, master):
     assert r.json()["npc"]["scheda"]["razza"] == "elementale_minore"  # lo strato del preset resta quello
 
 
-# ---------------------------------------------------------------- il dato di prima (D59)
+# ---------------------------------------------------------------- senza classe e senza razza (D107)
 
-def test_old_class_and_race_texts_are_read_only(client, master, p1):
-    with SessionLocal() as db:  # come su un DB reale: testo scritto prima, nessuna classe e nessuna razza del catalogo
+def test_without_catalog_class_and_race_the_sheet_has_none(client, master, p1):
+    with SessionLocal() as db:  # come su un DB reale dopo la contrazione: nessuna classe e nessuna razza del catalogo
         c = db.get(Character, 1)
         for kid in list(db.scalars(select(PgClasse.classe_id).where(PgClasse.pg_id == 1))):
             classi.togli(db, c, kid)
-        c.classe, c.profile = "Domatore", {"razza": "Umana", "eta": "23"}
         db.commit()
     c = scheda(client, master)
-    assert (c["classe"], c["classe_vecchia"], c["classi"], c["razza"], c["profile"]["razza"]) == ("", "Domatore", [], None, "Umana")
-    assert next(x for x in client.get("/api/characters", headers=master).json() if x["id"] == 1)["classe_vecchia"] == "Domatore"
-    # nell'ordine del passo 9: al giocatore 403 (non sono campi suoi), al Master 422
-    assert client.patch("/api/characters/1", json={"classe": "Mago"}, headers=p1).status_code == 403
-    assert client.patch("/api/characters/1", json={"profile": {"razza": "Elfo"}}, headers=p1).status_code == 403
-    r = client.patch("/api/characters/1", json={"classe": "Mago"}, headers=master)
-    assert r.status_code == 422 and "catalogo" in r.json()["detail"]
-    r = client.patch("/api/characters/1", json={"profile": {"razza": "Elfo", "eta": "24"}}, headers=master)
-    assert r.status_code == 422 and "catalogo" in r.json()["detail"]
-    # il resto del profilo si modifica, e la razza scritta prima resta com'era (anche se non viene rimandata)
+    assert (c["classe"], c["classi"], c["razza"]) == ("", [], None)
+    assert "classe_vecchia" not in c and "razza" not in c["profile"]
+    riga = next(x for x in client.get("/api/characters", headers=master).json() if x["id"] == 1)
+    assert riga["classe"] == "" and "classe_vecchia" not in riga
+    # i testi di prima non si scrivono: i campi non esistono più, per nessuno
+    for h in (p1, master):
+        assert client.patch("/api/characters/1", json={"classe": "Mago"}, headers=h).status_code == 422
+        assert client.patch("/api/characters/1", json={"profile": {"razza": "Elfo"}}, headers=h).status_code == 422
     r = client.patch("/api/characters/1", json={"profile": {"eta": "24"}}, headers=master)
-    assert r.status_code == 200 and (r.json()["profile"]["razza"], r.json()["profile"]["eta"]) == ("Umana", "24")
-    assert client.patch("/api/characters/1", json={"profile": {"razza": "Umana", "eta": "25"}}, headers=master).status_code == 200
-    assert scheda(client, master)["classe_vecchia"] == "Domatore"
-    # nessuna regola legge quei testi: una classe «Mago» scritta prima non è una classe di incantatori
-    with SessionLocal() as db:
-        db.get(Character, 1).classe = "Mago"
-        db.commit()
+    assert r.status_code == 200 and r.json()["profile"]["eta"] == "24" and "razza" not in r.json()["profile"]
+    # senza classe non è un incantatore
     bozza = {"kind": "spells", "draft": {"name": "Prova", "charId": 1}}
     assert client.post("/api/forge/preview", json=bozza, headers=master).json()["computed"]["char"]["mage"] is False
 
