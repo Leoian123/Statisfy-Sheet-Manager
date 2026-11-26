@@ -28,8 +28,18 @@ scontro, con le stesse funzioni di questo modulo):
      parametro, abilita_id, istanza_id (l'istanza dell'abilità, per la potenza data da una specializzazione),
      ordine ([momento di attivazione, progressivo]: decide quale `imposta` vince),
      origine {tipo: status | istanza_status | specializzazione | voce | scheda, id, nome},
+     status_id (lo status di cui cambia l'intensità: solo per il bersaglio `intensita_status`),
+     condizione ({abilita_id, nome} oppure None: la **condizione d'uso** dell'abilità passiva che porta la riga,
+     D112: «usando quell'abilità o un suo discendente»; None = nessuna condizione d'uso),
      nodo ({abilita_id, nome}: solo per il bonus di una specializzazione legato al suo nodo, D100),
      tace (il motivo per cui adesso non vale: lo scrive `nel_contesto`)}
+
+**La condizione d'uso (D112)** è dell'abilità passiva, non di chi la concede: vale per ogni sua riga. Una riga con
+`condizione` vale solo mentre chi possiede l'abilità compie un'azione con quell'abilità o con un suo discendente;
+altrimenti tace, con il motivo. Lo decide `nel_contesto`, e nessun altro.
+
+**Due valori si leggono solo durante un'azione (D112)**: il **costo** dell'azione in corso (`per_costo`, `costo`) e
+l'**intensità di uno status** nel momento in cui l'azione lo applica (`per_intensita_status`).
 """
 from __future__ import annotations
 
@@ -39,11 +49,14 @@ from typing import Any, Iterable, Mapping
 # Vocabolari chiusi (SCHEMA §11): il calcolo fa una cosa diversa per ciascun valore. Gli stessi dei vincoli del DB.
 TIPI = ("imposta", "somma", "aumenta")
 FONTI = ("passiva", "attiva")
-BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica")
+USI_RICARICA = "usi_ricarica"
+COSTO = "costo"                          # D112: il costo dell'azione in corso
+INTENSITA_STATUS = "intensita_status"    # D112: l'intensità di uno status nel momento in cui un'azione lo applica
+BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS)
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
-                 "potenza": "Potenza dei miracoli", "usi_ricarica": "Usi per ricarica di un'abilità"}
-USI_RICARICA = "usi_ricarica"
+                 "potenza": "Potenza dei miracoli", USI_RICARICA: "Usi per ricarica di un'abilità",
+                 COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato"}
 USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
@@ -63,6 +76,13 @@ BERSAGLI_DI_AZIONE = ("potenza", USI_RICARICA)
 MOTIVO_NON_AMMESSO = ("una specializzazione non porta bonus a statistiche, massimi o difese (D105): "
                       "va espresso con una passiva generale")
 MOTIVO_FUORI_DAL_NODO = "una specializzazione cambia gli usi solo del suo nodo o di un suo ramo (D105)"
+
+# D112: **i valori che un'azione legge per chi agisce**, come informazione (nulla è rifiutato). Le derivate sono
+# `DERIVATE_DI_AZIONE`; le statistiche entrano nelle formule di quelle derivate; potenza, usi, costo e intensità di
+# uno status applicato si leggono usando un'abilità. Il massimo di una risorsa e le altre derivate (difese, blocco,
+# evasione, iniziativa, Bonus Fortuna…) nessuna azione li legge: su un'abilità passiva con una condizione d'uso un
+# modificatore così non avrebbe mai effetto, e l'editor avvisa.
+BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS)
 
 MOTIVO_ATTIVO = "un effetto attivo prevale su uno passivo"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
@@ -137,22 +157,47 @@ def ammesso_su_specializzazione(m: Mapping) -> bool:
     return b in BERSAGLI_DI_AZIONE or legato_al_nodo(m)
 
 
+def letto_in_azione(m: Mapping) -> bool:
+    """Quel modificatore cambia un valore che un'azione legge per chi agisce (D112)? Serve solo all'avviso
+    dell'editor: una riga che non lo è, su un'abilità passiva con una condizione d'uso, non avrebbe mai effetto."""
+    b = m.get("bersaglio_tipo")
+    return b in BERSAGLI_LETTI_IN_AZIONE or (b == "derivata" and m.get("derivata") in DERIVATE_DI_AZIONE)
+
+
 def motivo_nodo(nome: Any) -> str:
     return f"vale solo usando «{nome}» o un suo ramo"
 
 
+def motivo_condizione(nome: Any) -> str:
+    """Perché una riga con una condizione d'uso adesso non vale (D112)."""
+    return f"vale solo usando «{nome}» o un suo discendente"
+
+
+def condizione_vera(condizione: Mapping | None, in_uso: Iterable[int] | None) -> bool:
+    """**La condizione d'uso di un'abilità passiva è vera adesso (D112)?** `condizione` = {abilita_id, nome} oppure
+    None; `in_uso` = le definizioni delle abilità in uso nell'azione, con tutti i loro antenati. Senza condizione è
+    sempre vera. Con una condizione è vera solo se quell'abilità è fra quelle in uso: «usando Spada o un suo
+    discendente» vale usando Iaido (Spada è un suo antenato) e non vale usando un'altra abilità, né fuori da
+    un'azione (la scheda, il turno di un altro, l'attacco base)."""
+    return condizione is None or condizione.get("abilita_id") in set(in_uso or ())
+
+
 def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = None) -> list[dict]:
-    """I modificatori di un portatore **per ciò che sta facendo** (D100). `in_uso` = le definizioni delle abilità in
-    uso con tutti i loro antenati (il nodo scelto e la sua catena: `uso.paradigma`, `attivi`); vuoto = nessuna azione
-    (la scheda). Un modificatore legato a un nodo (`nodo`) che non è fra quelli **tace**: resta nell'elenco con il
-    motivo in `tace`, così il calcolo non lo applica e la spiegazione lo mostra. Tutti gli altri restano come sono."""
+    """I modificatori di un portatore **per ciò che sta facendo** (D112). `in_uso` = le definizioni delle abilità in
+    uso con tutti i loro antenati (l'abilità usata, i nodi scelti e le loro catene: `uso.paradigma`, `attivi`); vuoto
+    = nessuna azione (la scheda). **È l'unico punto che decide se una riga vale.** Una riga la cui `condizione` d'uso
+    non è vera **tace**: resta nell'elenco con il motivo in `tace`, così il calcolo non la applica e la spiegazione
+    la mostra. Una riga senza condizione resta com'è.
+    Finché esistono, vale lo stesso per le righe di una specializzazione legate al suo nodo (`nodo`, D100)."""
     attivi = set(in_uso or ())
     out = []
     for m in mods or []:
-        nodo = m.get("nodo")
-        if nodo is None:
+        condizione, nodo = m.get("condizione"), m.get("nodo")
+        if condizione is not None and not condizione_vera(condizione, attivi):
+            out.append({**m, "tace": motivo_condizione(condizione.get("nome"))})
+        elif nodo is None and condizione is None:
             out.append(dict(m))
-        elif nodo.get("abilita_id") in attivi:
+        elif nodo is None or nodo.get("abilita_id") in attivi:
             out.append({k: v for k, v in m.items() if k != "tace"})
         else:
             out.append({**m, "tace": motivo_nodo(nodo.get("nome"))})
@@ -199,6 +244,36 @@ def per_usi_ricarica(mods: Iterable[Mapping] | None, abilita_id: int | None) -> 
     if abilita_id is None:
         return []
     return [m for m in mods or [] if m.get("bersaglio_tipo") == USI_RICARICA and m.get("abilita_id") == abilita_id]
+
+
+def per_costo(mods: Iterable[Mapping] | None, risorsa_id: int | None = None) -> list[dict]:
+    """I modificatori del **costo dell'azione in corso** (D112) per il costo pagato in quella risorsa: quelli che
+    indicano quella risorsa e quelli che non ne indicano nessuna (valgono per ogni costo dell'azione). Con
+    `risorsa_id` None (un costo che non è in una risorsa del catalogo) restano solo quelli senza risorsa.
+    Su quali azioni valgono lo dice la condizione d'uso dell'abilità che li porta: `mods` è già passato da
+    `nel_contesto`, e una riga che tace finisce fra gli scartati del calcolo."""
+    return [m for m in mods or [] if m.get("bersaglio_tipo") == COSTO
+            and (m.get("risorsa_id") is None or m.get("risorsa_id") == risorsa_id)]
+
+
+def costo(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
+    """**Quanto costa** (D112): la base è il costo scritto nell'abilità, e la cambiano i modificatori di `per_costo`
+    con il calcolo di sempre (D17). Ritorna l'esito di `calcola` con `valore` **mai sotto zero**: un costo di 5 con
+    «−10» è 0, non un guadagno."""
+    esito = calcola(base, mods)
+    return {**esito, "valore": max(0.0, esito["valore"])}
+
+
+def per_intensita_status(mods: Iterable[Mapping] | None, status_id: int | None,
+                         antenati: Iterable[int] | None = None) -> list[dict]:
+    """I modificatori dell'**intensità di uno status nel momento in cui un'azione lo applica** (D112). `status_id` =
+    lo status applicato; `antenati` = gli status da cui deriva: una riga scritta per «Veleno» vale anche per i suoi
+    derivati. `mods` sono quelli di chi compie l'azione, già passati da `nel_contesto`. Il numero che ne esce resta
+    scritto sull'istanza dello status: non si ricalcola dopo."""
+    if status_id is None:
+        return []
+    validi = {status_id, *(antenati or ())}
+    return [m for m in mods or [] if m.get("bersaglio_tipo") == INTENSITA_STATUS and m.get("status_id") in validi]
 
 
 def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:

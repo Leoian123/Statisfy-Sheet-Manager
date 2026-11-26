@@ -11,6 +11,8 @@ Dare un'abilità del catalogo a un personaggio arriva con il passo 7b.
 Passo 9 (D9, D17): una **passiva** porta righe di modificatore (`modificatori`, come gli status; fonte `passiva`),
 che valgono per chi la conosce. È così che la passiva «Re dei Giochi» porta il divisore del Bonus Fortuna a 50. Le
 righe le scrive app/modificatori.py, che rifiuta i modificatori su ogni altro tipo di abilità.
+D112: una **passiva** può avere una condizione d'uso, `vale_usando_id` («vale usando quell'abilità o un suo
+discendente»; vuoto = nessuna). Ogni abilità torna con `vale_usando_id` e `vale_usando` ({id, nome} oppure null).
 """
 from __future__ import annotations
 
@@ -59,6 +61,8 @@ class AbilitaIn(BaseModel):
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
     # solo una passiva (D83): i flag di comportamento, fra quelli delle abilità (`flag` nel catalogo)
     flags: list[str] | None = Field(None, max_length=10)
+    # solo una passiva (D112): la condizione d'uso, «vale usando quell'abilità o un suo discendente»; vuoto = nessuna
+    vale_usando_id: int | None = None
 
 
 class AbilitaModifica(BaseModel):
@@ -82,6 +86,8 @@ class AbilitaModifica(BaseModel):
     efficacia: int | None = Field(None, ge=1, le=999)
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
     flags: list[str] | None = Field(None, max_length=10)
+    # solo una passiva (D112): la condizione d'uso, «vale usando quell'abilità o un suo discendente»; vuoto = nessuna
+    vale_usando_id: int | None = None
 
 
 class CategoriaIn(BaseModel):

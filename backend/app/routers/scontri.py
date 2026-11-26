@@ -174,11 +174,13 @@ def uso_azione(db: Session, p, par: dict) -> dict:
     combattimento con i bonus dei nodi in uso** (D100: una passiva vale solo sotto il suo nodo, anche quando è un
     bonus alla scheda). Sul combattente quei bonus tacciono; qui si ricalcolano gli stessi tre dati di
     `valori_scheda` con i modificatori nel contesto dell'azione (`par["attivi"]`), e il motore li usa per chi agisce
-    (`uso.valori`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla."""
+    (`uso.valori`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla.
+    Lo stesso vale per le righe di un'abilità passiva con una **condizione d'uso** vera in questa azione (D112,
+    `condizione`): sul combattente tacciono, qui entrano nei valori di chi agisce."""
     uso = USO.per_azione(par)
     if isinstance(p, Character):
         mods = modificatori.del_portatore(db, p, in_uso=par.get("attivi") or [])
-        if any(m.get("nodo") and not m.get("tace") for m in mods):
+        if any((m.get("nodo") or m.get("condizione")) and not m.get("tace") for m in mods):
             stat_vals, calc, tetti = valori_scheda(rules.con_modificatori(rules_input(p), mods))
             uso["valori"] = {"stat": stat_vals, "calcolo": calc, "tetti": tetti}
     return uso

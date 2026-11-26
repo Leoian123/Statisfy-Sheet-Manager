@@ -816,7 +816,10 @@ class Abilita(Base):
     `mech` è la meccanica validata da `app.mech.Mech`; vuota = non ancora definita. Al suo interno tipi di danno e
     status sono riferimenti (`fisico`, `voce:<id>`), mai nomi (D41). `sfera_id` è valorizzato solo sulla skill
     «conoscenza della sfera», una per sfera (D3). `deriva_da_id`: la skill nasce come ramo di un'altra («Spada:
-    Iaido» deriva da «Spada»), una sola definizione per ramo (D20). Solo app/abilita.py la legge e la scrive."""
+    Iaido» deriva da «Spada»), una sola definizione per ramo (D20).
+    `vale_usando_id` (D112) è la **condizione d'uso** di un'abilità passiva: «usando quell'abilità o un suo
+    discendente». Vuota = nessuna condizione d'uso. Vale per tutta l'abilità: ogni suo effetto e ogni sua riga di
+    modificatore. Solo su un'abilità passiva, mai verso sé stessa (CHECK). Solo app/abilita.py la legge e la scrive."""
     __tablename__ = "abilita"
     __table_args__ = (
         ForeignKeyConstraint(["voce_id", "sottotipo"], ["voce.id", "voce.sottotipo"]),
@@ -834,6 +837,9 @@ class Abilita(Base):
         CheckConstraint("livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1 AND livello_lancio <= 10)",
                         name="livello_lancio"),
         CheckConstraint("efficacia IS NULL OR efficacia >= 1", name="efficacia"),
+        # D112: la condizione d'uso è solo di un'abilità passiva, e non indica mai l'abilità stessa
+        CheckConstraint("vale_usando_id IS NULL OR (sottotipo = 'passiva' AND vale_usando_id <> voce_id)",
+                        name="vale_usando"),
     )
     voce_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sottotipo: Mapped[str] = mapped_column(String(20))
@@ -851,6 +857,8 @@ class Abilita(Base):
     livello_lancio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = non stimato
     # l'efficacia della definizione (formule «× efficacia»); NULL = vale il grado con cui l'abilità viene usata
     efficacia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D112: «vale usando quell'abilità o un suo discendente»; vuoto = nessuna condizione d'uso
+    vale_usando_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id], primaryjoin="Abilita.voce_id == Voce.id")
     sfere: Mapped[list["IncantesimoSfera"]] = relationship(
         order_by="IncantesimoSfera.sfera_id", cascade="all, delete-orphan", lazy="selectin")
@@ -916,7 +924,10 @@ class PgAbilita(Base):
     ramo indica il percorso da cui è nato; il nodo di quel percorso è il suo genitore nell'albero). Il grado del nodo
     è la somma dei gradi dei suoi percorsi. Un percorso non indica mai un altro percorso (nessuna catena), sta sullo
     stesso portatore (foreign key composte, come `parent_id`) e sulla stessa abilità (lo garantisce il servizio); un
-    livello concesso non si fonde mai (CHECK)."""
+    livello concesso non si fonde mai (CHECK).
+    `particolarita_id` (D112): l'istanza esiste **perché quella specializzazione concede l'abilità**, come
+    `concessione_id` per le altre fonti; tolta la specializzazione, il database toglie l'istanza con lei (ON DELETE
+    CASCADE). Mai insieme a `concessione_id` (CHECK): un'istanza ha al massimo una fonte che la tiene in vita."""
     __tablename__ = "pg_abilita"
     __table_args__ = (
         # D62: un personaggio può avere **più istanze della stessa abilità** (chiuso un ciclo l'istanza resta a X e si
@@ -935,6 +946,8 @@ class PgAbilita(Base):
         CheckConstraint("parent_id IS NULL OR parent_id <> id", name="parent"),
         # D100: un percorso fuso indica il suo nodo, mai sé stesso; un livello concesso non si fonde
         CheckConstraint("fuso_in_id IS NULL OR (fuso_in_id <> id AND concessione_id IS NULL)", name="fuso_in"),
+        # D112: tenuta in vita da una fonte del catalogo oppure da una specializzazione, mai da tutte e due
+        CheckConstraint("concessione_id IS NULL OR particolarita_id IS NULL", name="una_fonte"),
         CheckConstraint("grado >= 1", name="grado"),
         CheckConstraint("pct >= 0 AND pct <= 100", name="pct"),
         CheckConstraint("cicli_chiusi >= 0", name="cicli_chiusi"),
@@ -956,6 +969,11 @@ class PgAbilita(Base):
     provvisoria: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # D100: il nodo padroneggiato con cui questo percorso si è fuso; vuoto = è un nodo o un'istanza in apprendimento
     fuso_in_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
+    # D112: la specializzazione che concede questa istanza; vuoto = non viene da una specializzazione.
+    # `use_alter`: `particolarita` indica già `pg_abilita` (`istanza_id`); così l'ordine delle tabelle resta definito
+    # (con SQLite la foreign key si scrive comunque dentro la CREATE TABLE)
+    particolarita_id: Mapped[int | None] = mapped_column(
+        ForeignKey("particolarita.id", ondelete="CASCADE", use_alter=True), nullable=True, default=None, index=True)
 
 
 class Particolarita(Base):
@@ -986,6 +1004,8 @@ class Particolarita(Base):
     ciclo: Mapped[int] = mapped_column(Integer, nullable=False)
     contesto_dio: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
+    # D112: l'abilità del catalogo (passiva o attiva) che la specializzazione concede; una variante non ne ha
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
 
 
 class StatusIstanzaSpecializzazione(Base):
@@ -1086,7 +1106,8 @@ class RollNodo(Base):
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
 _FONTI_MODIFICATORE = ("passiva", "attiva")
-_BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica")
+_BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
+                          "intensita_status")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: una passiva, uno status, una specializzazione
@@ -1101,13 +1122,20 @@ _BERSAGLIO_COERENTE = (
     "(bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL) OR "
     "(bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL "
-    "AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL)")
+    "AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR "
+    # D112: il costo dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo dell'azione)
+    "(bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL "
+    "AND abilita_id IS NULL) OR "
+    # D112: l'intensità di uno status nel momento in cui un'azione lo applica (`status_id` obbligatorio)
+    "(bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
+    "AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)")
 
 
 class Modificatore(Base):
     """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
     formula), il massimo di una risorsa, la potenza di un miracolo o gli usi disponibili per ricarica di un'abilità
-    (D86).
+    (D86); e, da D112, il **costo** dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo) e
+    l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati).
     - **Chi lo concede**: una voce del catalogo (`voce_id`: uno status, un titolo, un'abilità passiva; razza, classe
       e talento dai passi 10–11) oppure una specializzazione personale (`particolarita_id`, D33). Esattamente uno.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
@@ -1124,6 +1152,8 @@ class Modificatore(Base):
         CheckConstraint(_in("tipo", _TIPI_MODIFICATORE), name="tipo"),
         CheckConstraint(_in("fonte", _FONTI_MODIFICATORE), name="fonte"),
         CheckConstraint("valore IS NOT NULL OR voce_id IS NOT NULL", name="valore"),
+        # D112: lo status si indica solo per il bersaglio «intensità di uno status applicato»
+        CheckConstraint("status_id IS NULL OR bersaglio_tipo = 'intensita_status'", name="status_id"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1134,6 +1164,7 @@ class Modificatore(Base):
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
     risorsa_id: Mapped[int | None] = mapped_column(ForeignKey("risorsa.voce_id"), nullable=True, default=None)
+    status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
     derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     parametro: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     tipo: Mapped[str] = mapped_column(String(10))

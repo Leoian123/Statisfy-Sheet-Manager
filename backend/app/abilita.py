@@ -33,7 +33,13 @@ Regole:
   la specie di un'evocazione (una voce del bestiario). I nomi si accettano solo dove una richiesta entra nel
   programma e diventano riferimenti in `mech_da_nomi`. `mech_con_nomi` fa il percorso inverso, per mostrare. Un'abilità
   citata che non è nel catalogo viene rifiutata; l'attacco base è `attacco`, vocabolario del motore;
-- le voci non si cancellano: si archiviano (scelta tecnica 2).
+- le voci non si cancellano: si archiviano (scelta tecnica 2);
+- **la condizione d'uso di un'abilità passiva (D112)**: `vale_usando_id` dice «vale usando quell'abilità o un suo
+  discendente». È un campo di ogni abilità passiva, chiunque la conceda (un titolo, una razza, uno status, una
+  specializzazione, il Master), e vale per tutta l'abilità: ogni suo effetto e ogni sua riga di modificatore. Vuoto =
+  nessuna condizione d'uso. Insieme agli inneschi dei suoi effetti è ciò che dice **quando** l'abilità agisce. Solo
+  una passiva la ha; non indica mai sé stessa né un'altra passiva (una passiva non si usa: la condizione non
+  sarebbe mai vera). Se è vera in un'azione lo decide `calcolo.condizione_vera`.
 """
 from __future__ import annotations
 
@@ -58,6 +64,7 @@ X_PREDEFINITO = 10  # il grado X di una voce che non ne indica uno (D11)
 FLAG = catalogo.FLAG_PER_TIPO["abilita"]
 FLAG_INCANTATORE = "incantatore"
 TIPO_CON_FLAG = "passiva"
+TIPO_CON_CONDIZIONE = "passiva"  # D112: il solo tipo di abilità che ha una condizione d'uso (`vale_usando_id`)
 # Il tipo scritto dentro la meccanica (app/mech.KINDS) che ogni tipo di abilità ammette; il primo è il predefinito.
 _MECH_TIPI = {"incantesimo": ("incantesimo", "passiva"), "miracolo": ("miracolo", "passiva"),
               "skill": ("skill", "attacco", "passiva"), "passiva": ("passiva",), "attiva": ("skill", "attacco")}
@@ -633,6 +640,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
      sfera_id, sfera (codice) per la conoscenza di una sfera; sfera_radice_id = la sfera ereditata dalla radice (D3),
      deriva_da_id, deriva_da (nome), rami (quante skill ne derivano), categoria_id, categoria (nome),
      livello_lancio (incantesimi; None = non stimato), efficacia (None = vale il grado usato),
+     vale_usando_id, vale_usando ({id, nome} oppure None: la condizione d'uso di un'abilità passiva, D112),
      flags (i flag di comportamento di una passiva, D83: chi la possiede è ciò che il flag dice)}."""
     tab = tabella(db, tab)
     tutte = _tutte(db)
@@ -677,7 +685,10 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "deriva_da": per_id[a.deriva_da_id].voce.nome if a.deriva_da_id in per_id else None,
             "rami": rami.get(a.voce_id, 0),
             "categoria_id": a.categoria_id, "categoria": nomi_cat.get(a.categoria_id) if a.categoria_id else None,
-            "livello_lancio": a.livello_lancio, "efficacia": a.efficacia})
+            "livello_lancio": a.livello_lancio, "efficacia": a.efficacia,
+            "vale_usando_id": a.vale_usando_id,
+            "vale_usando": ({"id": a.vale_usando_id, "nome": per_id[a.vale_usando_id].voce.nome}
+                            if a.vale_usando_id in per_id else None)})
     return out
 
 
@@ -836,6 +847,18 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
     for sid in sfere_ids or []:
         if sfere.per_id(db, sid) is None:
             raise AbilitaNonValida("Una delle sfere indicate non è nel catalogo.")
+    if a.vale_usando_id is not None:  # D112: la condizione d'uso
+        if tipo != TIPO_CON_CONDIZIONE:
+            raise AbilitaNonValida("«Vale usando» è la condizione d'uso di un'abilità passiva: un'abilità che si usa "
+                                   "non ne ha.")
+        if a.vale_usando_id == a.voce_id:
+            raise AbilitaNonValida("«Vale usando»: un'abilità non può indicare sé stessa.")
+        usata = db.get(Abilita, a.vale_usando_id)
+        if usata is None:
+            raise AbilitaNonValida("«Vale usando»: l'abilità indicata non è nel catalogo.")
+        if usata.sottotipo == TIPO_CON_CONDIZIONE:
+            raise AbilitaNonValida(f"«Vale usando»: «{usata.voce.nome}» è un'abilità passiva e non si usa: la "
+                                   "condizione non sarebbe mai vera. Indica un'abilità che si usa.")
 
 
 def _imposta_sfere(a: Abilita, sfere_ids: list[int]) -> None:
@@ -875,10 +898,11 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
          potenza_c: float | None = None, sfere: list[int] | None = None, sfera_id: int | None = None, deriva_da_id: int | None = None,
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
          livello_lancio: int | None = None, efficacia: int | None = None, flags: Iterable[str] | None = None,
-         creata_da: int | None = None) -> Abilita:
+         vale_usando_id: int | None = None, creata_da: int | None = None) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
-    incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83)."""
+    incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83).
+    `vale_usando_id` = la condizione d'uso di una passiva (D112): vale usando quell'abilità o un suo discendente."""
     if tipo not in TIPI:
         raise AbilitaNonValida(f"Tipo di abilità sconosciuto: {tipo}. Valgono: {', '.join(TIPI)}.")
     sfere_ids = _lista_sfere(sfere)
@@ -894,7 +918,8 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
                 potenza_a=_numero(potenza_a, "Potenza senza Fede"), potenza_b=_numero(potenza_b, "Potenza per punto di Fede"),
                 potenza_c=_numero(potenza_c, "Potenza per grado"), mech=salvata, mech_versione=MECH_VERSIONE, sfera_id=_id(sfera_id, "Sfera"),
                 deriva_da_id=_id(deriva_da_id, "Skill da cui deriva"), categoria_id=_id(categoria_id, "Categoria"),
-                livello_lancio=_livello(livello_lancio), efficacia=_efficacia(efficacia), voce=voce)
+                livello_lancio=_livello(livello_lancio), efficacia=_efficacia(efficacia),
+                vale_usando_id=_id(vale_usando_id, "Vale usando"), voce=voce)
     _controlla(db, a, sfere_ids)
     if tipo == "miracolo":
         a.mech = mech_di_miracolo(a.mech, _dominio_di(db, a.dio_id))
@@ -911,7 +936,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
 def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, mech=_MANCA, dio_id=_MANCA,
              potenza_a=_MANCA, potenza_b=_MANCA, potenza_c=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
              categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA, livello_lancio=_MANCA,
-             efficacia=_MANCA, flags=_MANCA) -> Abilita:
+             efficacia=_MANCA, flags=_MANCA, vale_usando_id=_MANCA) -> Abilita:
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1). Cambiano solo i campi indicati; il
     tipo non cambia mai. L'id resta: nessun riferimento si rompe."""
     a = _esiste(db, abilita_id)
@@ -953,6 +978,8 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         a.deriva_da_id = deriva_da_id
     if categoria_id is not _MANCA:
         a.categoria_id = _id(categoria_id, "Categoria")
+    if vale_usando_id is not _MANCA:  # D112: vuoto = nessuna condizione d'uso
+        a.vale_usando_id = _id(vale_usando_id, "Vale usando")
     sfere_ids = _lista_sfere(sfere) if sfere is not _MANCA else None
     _controlla(db, a, sfere_ids)
     if a.sottotipo == "miracolo" and (mech is not _MANCA or dio_id is not _MANCA):

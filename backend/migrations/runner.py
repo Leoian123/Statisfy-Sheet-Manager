@@ -8,6 +8,8 @@ Unico punto in cui lo schema cambia: all'avvio del server, da `python -m migrati
 from __future__ import annotations
 
 import sqlite3
+import warnings
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -18,6 +20,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, pool
 from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import SAWarning
 
 HERE = Path(__file__).resolve().parent
 INI = HERE.parent / "alembic.ini"
@@ -25,6 +28,15 @@ INI = HERE.parent / "alembic.ini"
 
 class MigrazioneFallita(RuntimeError):
     pass
+
+
+@contextmanager
+def _senza_avviso_sui_cicli():
+    """`pg_abilita` e `particolarita` si indicano a vicenda (D112). Uno schema letto dal database non sa in che
+    ordine metterle, e SQLAlchemy avvisa: qui le foreign key sono spente e l'ordine non conta."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*sort tables.*", category=SAWarning)
+        yield
 
 
 def _config(conn=None) -> Config:
@@ -132,7 +144,9 @@ def svuota(url: str) -> None:
             if c.dialect.name == "sqlite":
                 c.exec_driver_sql("PRAGMA foreign_keys=OFF")
                 c.commit()
-            for t in reversed(md.sorted_tables):
+            with _senza_avviso_sui_cicli():
+                tabelle = list(reversed(md.sorted_tables))
+            for t in tabelle:
                 if t.name != "alembic_version":
                     c.execute(t.delete())
             c.commit()
@@ -151,7 +165,8 @@ def azzera(url: str) -> None:
             if c.dialect.name == "sqlite":
                 c.exec_driver_sql("PRAGMA foreign_keys=OFF")
                 c.commit()
-            md.drop_all(c)
+            with _senza_avviso_sui_cicli():
+                md.drop_all(c)
             c.commit()
     finally:
         eng.dispose()

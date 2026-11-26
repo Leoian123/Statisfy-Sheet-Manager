@@ -43,6 +43,16 @@ specializzazione non la portano.
 una specializzazione (D98: è una passiva come le altre, se il Master la definisce così). Mai in automatico: una
 seconda istanza o un ciclo chiuso, di per sé, non aumentano gli usi.
 
+**La condizione d'uso (D112).** Un'abilità passiva può dire «vale usando quell'abilità o un suo discendente»
+(`abilita.vale_usando_id`). È dell'abilità, non di chi la concede, e vale per ogni sua riga: `_da_abilita` la scrive
+su ciascuna (`condizione`: {abilita_id, nome} oppure None) e `calcolo.nel_contesto` decide se vale. Sulla scheda,
+dove non c'è un'azione, una riga con condizione tace: il numero è quello di base e la spiegazione mostra il bonus con
+il motivo. Una passiva senza condizione d'uso vale sempre.
+
+**Costo dell'azione e intensità di uno status applicato (D112)** sono due bersagli come gli altri: `costo` (con
+`risorsa_id` facoltativo: vuoto = ogni costo dell'azione) e `intensita_status` (con `status_id`, che vale anche per
+gli status derivati). Si leggono solo durante un'azione (`calcolo.per_costo`, `calcolo.per_intensita_status`).
+
 La **fonte** (`passiva` / `attiva`, D17) la decide il tipo di chi porta la riga: uno status è un effetto in corso,
 quindi `attiva`; tutto il resto è sempre attivo, quindi `passiva`.
 """
@@ -53,7 +63,7 @@ from typing import Any, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from . import calcolo, catalogo, rules
 from .models import (Abilita, Character, CreaturaIstanza, Modificatore, Npc, Particolarita, PgAbilita, Risorsa,
@@ -83,6 +93,7 @@ PASSIVA_GENERALE = ("È un miglioramento generale del personaggio: crealo come p
                     "può darla in qualsiasi momento, anche alla chiusura di un ciclo, insieme alla specializzazione o al "
                     "suo posto.")
 USI_RICARICA = calcolo.USI_RICARICA
+COSTO, INTENSITA_STATUS = calcolo.COSTO, calcolo.INTENSITA_STATUS
 SENZA_USI = "passiva"  # il tipo di abilità che non si usa: non ha usi per ricarica
 
 
@@ -94,13 +105,17 @@ class RigaIn(BaseModel):
     """Una riga come la manda un editor. Il bersaglio è uno solo, coerente con `bersaglio_tipo`: `statistica_id`,
     `risorsa_id`, `derivata` (chiave del vocabolario, con l'eventuale `parametro` della formula), oppure, per la
     potenza, `abilita_id` (vuoto = tutti i miracoli); per gli usi per ricarica (D86), `abilita_id` dell'abilità,
-    obbligatorio. `valore` vuoto, solo su uno status = l'intensità dell'istanza.
+    obbligatorio. Per il costo dell'azione (D112) `risorsa_id` è facoltativo: vuoto = ogni costo dell'azione. Per
+    l'intensità di uno status applicato (D112), `status_id` dello status, obbligatorio.
+    `valore` vuoto, solo su uno status = l'intensità dell'istanza.
     `id` = la riga che si sta correggendo; senza, è una riga nuova. La fonte non si indica: la decide chi concede."""
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
-    bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica"]
+    bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
+                            "intensita_status"]
     statistica_id: int | None = None
     risorsa_id: int | None = None
+    status_id: int | None = None
     derivata: str | None = Field(None, max_length=40)
     parametro: str | None = Field(None, max_length=40)
     abilita_id: int | None = None
@@ -120,9 +135,14 @@ def vocabolario() -> dict:
     Statistiche, risorse e miracoli si scelgono dal catalogo, per id.
     `specializzazione` (D105) = ciò che il modificatore di una specializzazione può cambiare, cioè ciò che un'azione
     legge per chi agisce: {bersagli [tipi di bersaglio], derivate [chiavi]}. L'editor di una specializzazione
-    propone solo quelli; il resto lo rifiuta il server, spiegando l'alternativa."""
+    propone solo quelli; il resto lo rifiuta il server, spiegando l'alternativa.
+    `in_azione` (D112) = i valori che un'azione legge per chi agisce: {bersagli [tipi di bersaglio], derivate
+    [chiavi]} (`calcolo.letto_in_azione`). È solo un'informazione: un modificatore su un altro valore, portato da
+    un'abilità passiva con una condizione d'uso, non avrebbe mai effetto, e l'editor avvisa. Nulla è rifiutato."""
     return {"tipi": [{"v": t, "nome": calcolo.NOMI_TIPI[t]} for t in TIPI],
             "bersagli": [{"v": b, "nome": calcolo.NOMI_BERSAGLI[b]} for b in BERSAGLI],
+            "in_azione": {"bersagli": list(calcolo.BERSAGLI_LETTI_IN_AZIONE),
+                          "derivate": list(calcolo.DERIVATE_DI_AZIONE)},
             "specializzazione": {"bersagli": ["derivata", *calcolo.BERSAGLI_DI_AZIONE],
                                  "derivate": list(calcolo.DERIVATE_DI_AZIONE)},
             "derivate": [{"chiave": k, "nome": d["label"],
@@ -185,7 +205,9 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
     `nodo` = la definizione dell'abilità di cui la riga è una **specializzazione** (None = non lo è). Una
     specializzazione modifica solo ciò che un'azione legge per chi agisce con quel nodo (D105,
     `calcolo.ammesso_su_specializzazione`): una statistica, il massimo di una risorsa, una difesa o un altro valore
-    della scheda sono rifiutati, con l'alternativa; e gli usi per ricarica solo del nodo o di un suo ramo."""
+    della scheda sono rifiutati, con l'alternativa; e gli usi per ricarica solo del nodo o di un suo ramo.
+    I due bersagli di D112: `costo` (la risorsa è facoltativa: senza, vale per ogni costo dell'azione) e
+    `intensita_status` (lo status è obbligatorio, per id)."""
     if not isinstance(g, Mapping):
         raise ModificatoreNonValido("Modificatore: un oggetto con bersaglio, tipo e valore.")
     b, tipo = g.get("bersaglio_tipo"), g.get("tipo")
@@ -193,8 +215,9 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
         raise ModificatoreNonValido(f"Modificatore: il bersaglio è uno fra {', '.join(BERSAGLI)}.")
     if tipo not in TIPI:
         raise ModificatoreNonValido(f"Modificatore: il tipo è uno fra {', '.join(TIPI)}.")
-    out = {"bersaglio_tipo": b, "abilita_id": None, "statistica_id": None, "risorsa_id": None, "derivata": None,
-           "parametro": None, "tipo": tipo, "fonte": fonte, "valore": _valore(g.get("valore"), vuoto=valore_istanza)}
+    out = {"bersaglio_tipo": b, "abilita_id": None, "statistica_id": None, "risorsa_id": None, "status_id": None,
+           "derivata": None, "parametro": None, "tipo": tipo, "fonte": fonte,
+           "valore": _valore(g.get("valore"), vuoto=valore_istanza)}
     if b == "statistica":
         out["statistica_id"] = _id(g.get("statistica_id"), "la statistica")
         if db.get(Statistica, out["statistica_id"]) is None:
@@ -234,6 +257,15 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, miracolo_fis
         if nodo is not None and fuori_dal_nodo(_madri(db), nodo, a.voce_id):  # D100, D105: non varrebbe mai
             raise ModificatoreNonValido(_rifiuto_usi(db, nodo, a.voce_id))
         out["abilita_id"] = a.voce_id
+    elif b == COSTO:  # D112: il costo dell'azione in corso; senza risorsa vale per ogni costo
+        if g.get("risorsa_id") is not None:
+            out["risorsa_id"] = _id(g["risorsa_id"], "la risorsa")
+            if db.get(Risorsa, out["risorsa_id"]) is None:
+                raise ModificatoreNonValido("Modificatore: la risorsa indicata non è nel catalogo.")
+    elif b == INTENSITA_STATUS:  # D112: l'intensità di uno status nel momento in cui un'azione lo applica
+        out["status_id"] = _id(g.get("status_id"), "lo status")
+        if db.get(Status, out["status_id"]) is None:
+            raise ModificatoreNonValido("Modificatore: lo status indicato non è nel catalogo.")
     else:  # potenza
         if solo_miracolo_fisso:
             if miracolo_fisso is None:
@@ -288,7 +320,7 @@ def _rifiuto_usi(db: Session, nodo: int, abilita_id: int) -> str:
             "personaggio) o uno status.")
 
 
-_BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "derivata", "parametro")
+_BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "status_id", "derivata", "parametro")
 _COLONNE = (*_BERSAGLIO, "tipo", "fonte", "valore")
 
 
@@ -456,7 +488,9 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
     stat = {m.statistica_id for m in righe if m.statistica_id is not None}
     ris = {m.risorsa_id for m in righe if m.risorsa_id is not None}
     ab = {m.abilita_id for m in righe if m.abilita_id is not None}
+    st = {m.status_id for m in righe if m.status_id is not None}
     return {
+        "status": dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(st))).all()) if st else {},
         "statistica": dict(db.execute(select(Statistica.voce_id, Statistica.codice).where(Statistica.voce_id.in_(stat))).all()) if stat else {},
         "risorsa": dict(db.execute(select(Risorsa.voce_id, Risorsa.codice).where(Risorsa.voce_id.in_(ris))).all()) if ris else {},
         "abilita": dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(ab))).all()) if ab else {}}
@@ -464,7 +498,7 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
 
 def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     """Una riga da leggere: «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Potenza dei miracoli +valore%»,
-    «Usi per ricarica di «Dardo Arcano» +1»."""
+    «Usi per ricarica di «Dardo Arcano» +1», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»."""
     nomi = nomi or {}
     b = r.get("bersaglio_tipo")
     if b == "statistica":
@@ -478,6 +512,12 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     elif b == USI_RICARICA:
         nome = (nomi.get("abilita") or {}).get(r.get("abilita_id")) or r.get("abilita")
         cosa = f"Usi per ricarica di «{nome}»" if nome else "Usi per ricarica"
+    elif b == COSTO:
+        risorsa = (nomi.get("risorsa") or {}).get(r.get("risorsa_id")) or r.get("risorsa")
+        cosa = f"Costo dell'azione ({risorsa})" if risorsa else "Costo dell'azione"
+    elif b == INTENSITA_STATUS:
+        nome = (nomi.get("status") or {}).get(r.get("status_id")) or r.get("status")
+        cosa = f"Intensità di «{nome}» applicato" if nome else "Intensità di uno status applicato"
     else:
         nome = (nomi.get("abilita") or {}).get(r.get("abilita_id")) or r.get("abilita")
         cosa = f"Potenza di «{nome}»" if nome else "Potenza dei miracoli"
@@ -491,7 +531,8 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
 def _out(m: Modificatore, nomi: Mapping) -> dict:
     r = {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
          "statistica": nomi["statistica"].get(m.statistica_id), "risorsa_id": m.risorsa_id,
-         "risorsa": nomi["risorsa"].get(m.risorsa_id), "derivata": m.derivata, "parametro": m.parametro,
+         "risorsa": nomi["risorsa"].get(m.risorsa_id), "status_id": m.status_id,
+         "status": nomi["status"].get(m.status_id), "derivata": m.derivata, "parametro": m.parametro,
          "abilita_id": m.abilita_id, "abilita": nomi["abilita"].get(m.abilita_id), "tipo": m.tipo, "fonte": m.fonte,
          "valore": rules.clean(m.valore) if m.valore is not None else None}
     return {**r, "testo": testo(r, nomi)}
@@ -504,7 +545,8 @@ def righe_della_voce(db: Session, voce_id: int) -> list[Modificatore]:
 
 def di_voci(db: Session, voce_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
     """{id della voce: [righe con i nomi]} dei modificatori concessi dalle voci indicate (tutte, senza indicarle).
-    Ogni riga: {id, bersaglio_tipo, statistica_id, statistica (codice), risorsa_id, risorsa (codice), derivata,
+    Ogni riga: {id, bersaglio_tipo, statistica_id, statistica (codice), risorsa_id, risorsa (codice), status_id,
+    status (nome), derivata,
     parametro, abilita_id, abilita (nome), tipo, fonte, valore (None = quello dell'istanza), testo}."""
     q = select(Modificatore).where(Modificatore.voce_id.is_not(None)).order_by(Modificatore.id)
     if voce_ids is not None:
@@ -559,13 +601,15 @@ def testi(db: Session, righe: Any) -> list[str]:
     for g in righe or []:
         if not isinstance(g, Mapping) or g.get("tipo") not in TIPI or g.get("bersaglio_tipo") not in BERSAGLI:
             continue
-        nomi = {"statistica": {}, "risorsa": {}, "abilita": {}}
+        nomi = {"statistica": {}, "risorsa": {}, "abilita": {}, "status": {}}
         if isinstance(g.get("statistica_id"), int) and (s := db.get(Statistica, g["statistica_id"])) is not None:
             nomi["statistica"][s.voce_id] = s.codice
         if isinstance(g.get("risorsa_id"), int) and (r := db.get(Risorsa, g["risorsa_id"])) is not None:
             nomi["risorsa"][r.voce_id] = r.codice
         if isinstance(g.get("abilita_id"), int) and (v := db.get(Voce, g["abilita_id"])) is not None:
             nomi["abilita"][v.id] = v.nome
+        if isinstance(g.get("status_id"), int) and (v := db.get(Voce, g["status_id"])) is not None:
+            nomi["status"][v.id] = v.nome
         out.append(testo(g, nomi))
     return out
 
@@ -574,8 +618,8 @@ def testi(db: Session, righe: Any) -> list[str]:
 
 def _riga_calcolo(m: Modificatore) -> dict:
     return {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
-            "risorsa_id": m.risorsa_id, "derivata": m.derivata, "parametro": m.parametro, "abilita_id": m.abilita_id,
-            "tipo": m.tipo, "fonte": m.fonte, "valore": m.valore}
+            "risorsa_id": m.risorsa_id, "status_id": m.status_id, "derivata": m.derivata, "parametro": m.parametro,
+            "abilita_id": m.abilita_id, "tipo": m.tipo, "fonte": m.fonte, "valore": m.valore}
 
 
 def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
@@ -609,14 +653,19 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     vincolato ha l'istanza finché la concessione vale (app/concessioni.py), una consegnata è del personaggio.
     `origine` porta il nome della passiva e, se viene da una fonte che il portatore ha, **da quale**:
     `fonte_id`, `fonte_nome`, `fonte_tipo`, `vincolata` (`concessioni.provenienza`). Da lì la spiegazione mostra il
-    bonus sotto la sua fonte, la scheda calcola la colonna «Titoli» (D21) e il tetto riconosce un talento (D69)."""
+    bonus sotto la sua fonte, la scheda calcola la colonna «Titoli» (D21) e il tetto riconosce un talento (D69).
+    **Ogni riga porta `condizione` (D112)**: la condizione d'uso dell'abilità, {abilita_id, nome} («vale usando
+    quell'abilità o un suo discendente»), oppure None se l'abilità non ne ha. È dell'abilità: vale per tutte le sue
+    righe, chiunque l'abbia concessa. Se vale adesso lo decide `calcolo.nel_contesto`."""
     col = COLONNA_ABILITA.get(type(p))
     if col is None:
         return []
-    q = (select(Modificatore, PgAbilita, Voce.nome)
+    usata = aliased(Voce)  # l'abilità della condizione d'uso, per il suo nome
+    q = (select(Modificatore, PgAbilita, Voce.nome, Abilita.vale_usando_id, usata.nome)
          .join(PgAbilita, Modificatore.voce_id == PgAbilita.abilita_id)
          .join(Abilita, Abilita.voce_id == PgAbilita.abilita_id)
          .join(Voce, Voce.id == PgAbilita.abilita_id)
+         .outerjoin(usata, usata.id == Abilita.vale_usando_id)
          .where(getattr(PgAbilita, col) == p.id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI,
                 Modificatore.valore.is_not(None))
          .order_by(PgAbilita.id, Modificatore.id))
@@ -624,12 +673,12 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     if not righe:
         return []
     from . import concessioni  # import locale: concessioni usa questo modulo
-    da = concessioni.provenienza(db, p, {istanza.id: istanza for _, istanza, _ in righe}.values())
+    da = concessioni.provenienza(db, p, {r[1].id: r[1] for r in righe}.values())
     # D53: se la fonte è uno status che il giocatore non vede, il suo nome lo legge solo il Master (D81)
     from . import status_istanze
     celate = status_istanze.fonti_nascoste(db, p) if any(f["fonte_tipo"] == "status" for f in da.values()) else set()
     out = []
-    for m, istanza, nome in righe:
+    for m, istanza, nome, usando_id, usando_nome in righe:
         f = da.get(istanza.id)
         origine = {"tipo": "abilita", "id": istanza.abilita_id, "nome": nome, "voce_tipo": "abilita",
                    "istanza": istanza.id}
@@ -639,7 +688,9 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
             if f["fonte_tipo"] == "status" and f["fonte_id"] in celate:
                 origine["fonte_nascosta"] = True
         out.append({**_riga_calcolo(m), "fonte": "passiva", "istanza_id": None,
-                    "ordine": [istanza.acquisita_at or "", m.id], "origine": origine})
+                    "ordine": [istanza.acquisita_at or "", m.id], "origine": origine,
+                    "condizione": ({"abilita_id": usando_id, "nome": usando_nome or f"abilità {usando_id}"}
+                                   if usando_id is not None else None)})
     return out
 
 
