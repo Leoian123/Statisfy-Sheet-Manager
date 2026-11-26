@@ -1590,6 +1590,102 @@ Risponde alla domanda 12 di «Dopo D107–D112» e chiude la 13: non esiste una 
 
 Solo le domande del secondo tipo riguardano il sistema. La domanda 13 (quando si ricaricano scudo e salvavita dati da una passiva) è del primo tipo: lo dice la meccanica di quell'abilità (durata, ricarica, usi).
 
+## D120 — Il pezzo «effetto aggiunto» sull'istanza di uno status
+
+Risponde al pezzo 1 di [PIANO_D113.md](PIANO_D113.md) §15 («Sì, il pezzo»). Completa D113 §1.
+- Un'abilità passiva può dire: «quando applico lo status X, l'istanza porta anche ciò che fa lo status Y, con questa intensità».
+- Si scrive sull'istanza **una volta, alla nascita** (come D114), con la condizione d'uso della passiva; vale per chi porta l'istanza e finisce con lei (scade, si dissolve, si toglie insieme).
+- Per id, con chiavi esterne. Schema proposto in PIANO_D113 §4.6 (tabelle `aggiunta_status` e `status_istanza_aggiunta`).
+
+## D121 — Il dato di un comportamento sta sull'abilità, è una lista ed è obbligatorio
+
+Risponde al pezzo 2 di PIANO_D113 §15 («Sull'abilità»).
+
+**Dove sta il dato.**
+- Il dato che un comportamento richiede (tipo di danno, statistica) fa parte dell'abilità, per id. «Resistenza al Fuoco» e «Resistenza al Gelo» sono due abilità distinte del catalogo.
+- Criterio: ciò che determina **cosa fa** l'abilità sta sull'abilità; ciò che determina **come arriva** al personaggio (grado di partenza, vincolo, limite di consegne) sta sulla concessione.
+- Un'abilità si comporta allo stesso modo qualunque fonte la conceda.
+
+**Il dato è una lista.**
+- Una lista di riferimenti per id, con almeno un elemento. Una resistenza accetta uno o più tipi di danno; «Statistica modificata» una o più statistiche.
+- Regola generale: ogni comportamento che chiede un dato accetta una lista. Non esistono una versione «singola» e una «multipla».
+- Vale la derivazione: resistere a un tipo significa resistere anche a ciò che ne deriva (un danno da «Veleno forte» è danno da «Veleno»).
+
+**Resistenza a tutto.** Per la resistenza esiste in più il valore esplicito «ogni tipo di danno», che comprende anche i tipi creati in futuro. Va scelto deliberatamente: non è mai il valore predefinito.
+
+**Dato obbligatorio.**
+- Un comportamento che richiede un dato non può essere salvato senza quel dato. L'editor chiede il dato insieme al comportamento e rifiuta il salvataggio se la lista è vuota.
+- Resta lecita la voce abbozzata: un'abilità con il solo nome e nessun comportamento.
+- Si toglie il comportamento provvisorio («vale per ogni tipo», «non fa nulla»).
+
+**Editor.** Un'abilità di questo tipo si crea in un gesto, scegliendo il comportamento e il dato, anche derivandola da un'abilità esistente.
+
+**Danno «puro».** Oggi non ha un significato definito rispetto alle resistenze: non gliene si attribuisce uno (né «le ignora» né «le subisce»). Si mantiene il comportamento attuale, qualunque sia, e lo si riferisce all'autore. La decisione «questo tipo di danno è coperto da questa resistenza?» sta in un'unica funzione; un'eventuale regola futura sul danno puro si aggiungerà lì.
+
+**Migrazione.** Se nei dati esistono abilità con un comportamento privo del dato richiesto, si elencano all'autore. Non si completano e non restano attive.
+
+## D122 — Status che si escludono: la regola di ramo
+
+Risponde al pezzo 3 di PIANO_D113 §15. Niente categoria: la famiglia è l'albero di derivazione, e se due status possono stare insieme lo decide il ramo da cui entrambi discendono. Simulazione dell'autore: [allegati/simulazione_unibile.py](allegati/simulazione_unibile.py).
+
+**Regola di ramo.**
+- Ogni status ha `unibile` (sì/no): dice se gli status che discendono da lui possono stare insieme sullo stesso portatore.
+- Se non dichiarato si eredita dal genitore. Un capostipite che non dichiara nulla vale «no».
+- Per due status si risale al primo antenato in comune e si applica il suo valore. Uno status e un suo discendente hanno come antenato comune lo status stesso.
+- «Sì» → convivono. «No» → ne resta uno solo.
+- Due status senza antenati in comune convivono sempre.
+- Con più antenati comuni alla stessa distanza (status con due genitori) vale «no» se anche uno solo lo dice.
+- Il motore non guarda il nome di nessuno status o famiglia.
+
+**Chi resta quando non possono convivere.**
+1. Il derivato, se uno dei due discende dall'altro.
+2. Altrimenti quello con la priorità più alta.
+3. A parità, il nuovo arrivato.
+
+L'altro viene tolto con l'operazione `rimuovi`.
+
+**Priorità ed eccezione.**
+- Ogni status ha una `priorità` (intero, predefinito 1): numero più basso, precedenza più alta. Si eredita come `unibile`.
+- La regola di ramo ha priorità 1.
+- Uno status può dichiarare l'eccezione «si unisce comunque», con una priorità propria. Se è più alta di quella della regola, convive anche dove il ramo dice «no». A parità vince «no».
+- Un'abilità passiva può dare la stessa eccezione agli status applicati da chi la possiede. Il valore sta sull'istanza.
+- Non esiste l'eccezione opposta («non si unisce mai»).
+
+**Stesso status riapplicato.** Non passa dalla regola di ramo: segue la logica degli stack esistente.
+
+**Status che si contraddicono.**
+- Due status di rami diversi che insieme producono un altro effetto si descrivono con una regola di combinazione (D12): «Assiderato» + «Scottato» → «Ustione da freddo».
+- Estensione a D12: il risultato può essere vuoto. Accettata la combinazione, i due status vengono rimossi e non nasce nulla.
+- Le combinazioni restano proposte tramite richiesta, non automatiche.
+- Regola di ramo e combinazioni sono indipendenti. Nessuna incompatibilità automatica fra status «opposti».
+
+**Migrazione.**
+- Il campo categoria sparisce: ogni categoria diventa uno status capostipite e i suoi status ne diventano derivati. «Forma» vale «no». **La conversione si propone all'autore prima di eseguirla.**
+- Si elencano all'autore gli alberi di status esistenti e, per ciascuno, se con queste regole il comportamento cambia rispetto a oggi.
+
+**Test.** La simulazione dell'autore, aggiornata con la regola «chi resta», diventa test. Albero di riferimento:
+- Afflizione (sì) → Veleno (no) → Veleno debole, Veleno forte
+- Afflizione (sì) → Tossina (no) → Tossina nera
+- Forma (no) → Lupo, Drago, Rana
+- Ustione da freddo ← Assiderato, Scottato (due genitori)
+
+| Caso | Atteso |
+|---|---|
+| Veleno debole, poi Veleno forte | resta il forte |
+| Veleno forte, poi Veleno (genitore) | resta il forte |
+| Veleno forte, poi Veleno debole, stessa priorità | resta il debole |
+| Stesso caso, forte con priorità più alta | resta il forte |
+| Veleno forte, poi Tossina nera | convivono |
+| Veleno, poi Veleno | logica degli stack |
+| Lupo, poi Drago | resta il Drago |
+| Lupo e Drago resi unibili a priorità 0 | convivono |
+| Tossina, poi status del ramo con eccezione a priorità 0 | convivono |
+| Stessa eccezione a priorità 1 | resta il nuovo |
+| Assiderato, poi Scottato | convivono; richiesta di combinazione |
+| Assiderato e Scottato, poi Ustione da freddo | resta l'ustione |
+| Ustione da freddo, poi Assiderato | resta l'ustione |
+| Due genitori discordi (uno «sì», uno «no») | ne resta uno |
+
 ---
 
 ## Scelte tecniche
