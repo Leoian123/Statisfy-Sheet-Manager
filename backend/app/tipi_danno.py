@@ -113,8 +113,28 @@ def catena(tab: dict | None, rif) -> list[str]:
 
 
 def copre(tab: dict | None, rif, danno) -> bool:
-    """Una resistenza (o una vulnerabilità) al tipo `rif` vale per un danno di tipo `danno`?"""
+    """Il tipo `rif` comprende un danno di tipo `danno`? Sì se è lo stesso o se `danno` ne deriva («Veleno forte» è
+    Veleno). Per resistenze e vulnerabilità si usa `coperto`, che aggiunge le loro regole."""
     return str(rif or "") in catena(tab, danno)
+
+
+# D121: «ogni tipo di danno», il valore esplicito di una resistenza a tutto. Comprende anche i tipi creati in futuro.
+# Non è mai un valore predefinito: si sceglie apposta (app/dati_comportamento.py).
+OGNI = "*"
+
+
+def coperto(tab: dict | None, rif, danno, *, resistenza: bool) -> bool:
+    """**L'unica funzione che decide se un danno di tipo `danno` è coperto da una resistenza (`resistenza` vero) o da
+    una vulnerabilità al tipo `rif`** (D121). `rif` = il riferimento di un tipo di danno, oppure `OGNI`.
+    - Vale la derivazione: resistere a un tipo è resistere anche a ciò che ne deriva (`copre`).
+    - **Danno puro** (comportamento di sempre, mantenuto: D121 non gliene attribuisce uno nuovo): nessuna resistenza lo
+      copre, nemmeno una a ogni tipo; una vulnerabilità sì, se è a ogni tipo o al tipo puro. Un'eventuale regola
+      futura sul danno puro si aggiunge qui."""
+    if resistenza and str(danno or "") == PURO:
+        return False
+    if rif == OGNI:
+        return True
+    return copre(tab, rif, danno)
 
 
 def scelte(tab: dict | None) -> list[str]:

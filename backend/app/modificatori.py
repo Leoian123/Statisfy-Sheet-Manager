@@ -532,9 +532,10 @@ def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int
     """{id dello status: righe per il calcolo}, **proprie ed ereditate** (D113: lo status agisce in proprio): uno
     status derivato porta anche i modificatori del genitore, come ne eredita i flag, dal genitore più lontano allo
     status. È ciò che il motore riceve con il catalogo degli status."""
-    tutti = dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
+    from . import status as ST  # import locale: status usa questo modulo
+    tutti = ST.genitori(db)  # D122: con più genitori, ogni linea
     ids = list(tutti) if status_ids is None else [i for i in status_ids if i in tutti]
-    catene = {i: _catena(tutti, i) for i in ids}
+    catene = {i: ST.catena_di(tutti, i) for i in ids}
     servono = {a for c in catene.values() for a in c}
     if not servono:
         return {}
@@ -542,15 +543,6 @@ def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int
     for m in db.scalars(select(Modificatore).where(Modificatore.voce_id.in_(servono)).order_by(Modificatore.id)):
         proprie.setdefault(m.voce_id, []).append(_riga_calcolo(m))
     return {i: [r for a in reversed(c) for r in proprie.get(a, [])] for i, c in catene.items()}
-
-
-def _catena(genitori: Mapping, sid) -> list:
-    out, visti = [], set()
-    while sid is not None and sid in genitori and sid not in visti:
-        visti.add(sid)
-        out.append(sid)
-        sid = genitori[sid]
-    return out
 
 
 def _da_abilita(db: Session, p: Portatore) -> list[dict]:
@@ -613,6 +605,51 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     return out
 
 
+def _statistica_modificata(db: Session, p: Portatore) -> list[dict]:
+    """**«Statistica modificata» di un'abilità passiva** (flag `stat_mod`, D121): le statistiche sono il dato
+    dell'abilità (`abilita_dato`, per id: una statistica del catalogo o una derivata), il numero è l'intensità con cui
+    la fonte la concede (`concessioni.intensita_di`; senza, 0), in percentuale come lo status «Modifica»
+    (`calcolo.da_modifica`). È un effetto permanente, con la condizione d'uso dell'abilità. Senza il dato non dà
+    nulla (D121: al posto della scelta provvisoria 2413)."""
+    col = COLONNA_ABILITA.get(type(p))
+    if col is None:
+        return []
+    from .models import VoceFlag  # import locale: solo qui
+    usata = aliased(Voce)
+    righe = db.execute(select(PgAbilita, Voce.nome, Abilita.vale_usando_id, usata.nome)
+                       .join(Abilita, Abilita.voce_id == PgAbilita.abilita_id)
+                       .join(Voce, Voce.id == PgAbilita.abilita_id)
+                       .join(VoceFlag, (VoceFlag.voce_id == PgAbilita.abilita_id) & (VoceFlag.flag == FLAG_MODIFICA))
+                       .outerjoin(usata, usata.id == Abilita.vale_usando_id)
+                       .where(getattr(PgAbilita, col) == p.id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI)
+                       .order_by(PgAbilita.id)).all()
+    if not righe:
+        return []
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    from . import dati_comportamento as DC
+    dati = DC.di(db, {r[0].abilita_id for r in righe})
+    da = concessioni.provenienza(db, p, [r[0] for r in righe])
+    intensita = concessioni.intensita_di(db, {f["concessione_id"] for f in da.values()}, p)
+    out = []
+    for istanza, nome, usando_id, usando_nome in righe:
+        lista = (dati.get(istanza.abilita_id) or {}).get(FLAG_MODIFICA) or []
+        f = da.get(istanza.id)
+        v = intensita.get(f["concessione_id"]) if f is not None else None
+        origine = {"tipo": "abilita", "id": istanza.abilita_id, "nome": nome, "voce_tipo": "abilita",
+                   "istanza": istanza.id}
+        if f is not None:
+            origine.update(fonte_id=f["fonte_id"], fonte_nome=f["fonte"], fonte_tipo=f["fonte_tipo"],
+                           vincolata=f["vincolata"])
+        for e in lista:
+            for m in calcolo.da_modifica(nome=nome, status_id=None, valore=v or 0.0,
+                                         statistica_id=e.get("statistica_id"), derivata=e.get("derivata"),
+                                         ordine=[istanza.acquisita_at or "", istanza.id]):
+                out.append({**m, "effetto": calcolo.PERMANENTE, "origine": origine,
+                            "condizione": ({"abilita_id": usando_id, "nome": usando_nome or f"abilità {usando_id}"}
+                                           if usando_id is not None else None)})
+    return out
+
+
 def _da_status(db: Session, p: Portatore) -> list[dict]:
     """I modificatori che gli status addosso al portatore gli danno **da sé** (D113): le righe di ogni status,
     proprie ed ereditate (`status.definizioni`), valutate con l'intensità e gli stack dell'istanza da
@@ -642,6 +679,9 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
             suoi += calcolo.da_modifica(nome=nome, status_id=r.status_id, valore=r.valore, statistica_id=r.statistica_id,
                                         derivata=r.chiave if r.chiave in rules.DERIVATE else None, ordine=ordine,
                                         istanza=r.id)
+        for a in r.aggiunte:  # D120: ciò che l'istanza porta in più, con la sua intensità e gli stack dell'istanza
+            suoi += _righe_dello_status(defs.get(a.status_id) or {}, nome=nome, status_id=a.status_id, stack=r.stack,
+                                        valore=a.valore, ordine=ordine, istanza=r.id)
         if not r.visibile_al_giocatore:  # D53: agisce, ma il suo nome lo legge solo il Master
             for m in suoi:
                 m["origine"]["nascosto"] = True
@@ -676,7 +716,8 @@ def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = N
     (la scheda, fuori da un'azione) **tacciono**: restano nell'elenco con `tace`, e la spiegazione di ogni numero
     le mostra con il motivo."""
     from . import statistiche_fonte  # import locale: D113 §3, le statistiche che le fonti danno (effetti permanenti)
-    mods = calcolo.nel_contesto([*_da_abilita(db, p), *statistiche_fonte.del_portatore(db, p), *_da_status(db, p)], in_uso)
+    mods = calcolo.nel_contesto([*_da_abilita(db, p), *_statistica_modificata(db, p),
+                                 *statistiche_fonte.del_portatore(db, p), *_da_status(db, p)], in_uso)
     for m in mods:  # D112: una riga senza valore e senza un'intensità da chi concede l'abilità non dà nulla, mai
         if m.pop("senza_intensita", False):
             m["tace"] = SENZA_INTENSITA

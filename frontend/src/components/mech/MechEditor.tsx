@@ -368,8 +368,8 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
             <Num label="Vita" unit="HP" min={0} value={a.hp} onChange={(v) => setA("hp", v)} />
             {turni}
           </>}
-          {(op === "trasforma" || op === "campo") && <>
-            <Txt label="Nome" value={a.nome} ph={op === "campo" ? "es. Nebbia" : "es. Forma d'orso"} onChange={(v) => setA("nome", v)} />
+          {op === "campo" && <>
+            <Txt label="Nome" value={a.nome} ph="es. Nebbia" onChange={(v) => setA("nome", v)} />
             {turni}
           </>}
           {op === "sposta" && <Chips label="Modo" value={a.modo ?? ""} opts={[["spingi", "Spingi"], ["attira", "Attira"], ["scambia", "Scambia"]]} onPick={(v) => setA("modo", v)} />}

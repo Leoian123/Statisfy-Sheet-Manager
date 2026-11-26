@@ -121,6 +121,10 @@ class NuovaAbilita(BaseModel):
     flags: list[str] | None = Field(None, max_length=10)
     alias: list[str] | None = Field(None, max_length=20)
     efficacia: int | None = Field(None, ge=1, le=999)
+    # D121: il dato dei comportamenti che lo chiedono; D120, D122: effetti aggiunti ed eccezioni (solo una passiva)
+    dati: dict[str, list[dict[str, Any]]] | None = None
+    aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
+    eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
 
 
 class ContenutoSpecializzazione(_C):

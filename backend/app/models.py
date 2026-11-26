@@ -642,8 +642,12 @@ class Status(Base):
     concede in modo vincolato (`concessione`). Sulla sua voce restano i flag che lo descrivono: quando finisce, come
     si legge il suo valore (`voce_flag`, app/status.py `FLAG_PROPRI`). `parent_id` è la
     derivazione: «Veleno forte» deriva da «Veleno», ne eredita i flag, ciò che concede e i campi lasciati vuoti, e per il motore è
-    anche un Veleno (app/status.py, `catena_di`). `categoria` raggruppa status che si escludono a vicenda: oggi solo
-    `forma` (una trasformazione toglie la precedente). `soglia` + `diventa_id`: raggiunti quegli stack lo status
+    anche un Veleno (app/status.py, `catena_di`); gli altri genitori, oltre al primo, stanno in `status_genitore`
+    (D122). **La regola di ramo (D122)**: `unibile` dice se gli status che discendono da questo possono stare insieme
+    sullo stesso portatore (vuoto = non dichiarato: si eredita, e un capostipite che non dichiara vale «no»);
+    `priorita` decide chi resta quando non possono (numero più basso, precedenza più alta; vuoto = ereditata, 1 alla
+    radice); `eccezione_priorita` è l'eccezione «si unisce comunque» con la sua priorità (vuoto = nessuna eccezione).
+    Niente categoria: la famiglia è l'albero di derivazione. `soglia` + `diventa_id`: raggiunti quegli stack lo status
     sparisce e diventa l'altro, da solo (D12). `durata_suggerita_s` è solo un suggerimento per chi lo applica, in
     secondi (D15); vuoto = perenne. Il tipo di danno predefinito del danno a turno o della resistenza è un riferimento
     (D41): uno dei tre tipi di sistema (`tipo_danno_sistema`) oppure la voce da cui nasce (`tipo_danno_voce_id`: una
@@ -664,7 +668,10 @@ class Status(Base):
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
-    categoria: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    # D122: la regola di ramo. Vuoti = non dichiarati (si ereditano)
+    unibile: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
+    priorita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    eccezione_priorita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     polarita: Mapped[str] = mapped_column(String(8), nullable=False, default="cattivo", server_default="cattivo")
     durata_suggerita_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = perenne
     stack_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -676,10 +683,24 @@ class Status(Base):
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
 
 
+class StatusGenitore(Base):
+    """**Un genitore in più** di uno status (D122, come `abilita_genitore` di D99): «Ustione da freddo» deriva da
+    «Assiderato» e da «Scottato», e per il motore è anche ciascuno dei due. `status.parent_id` resta **il primo
+    genitore**; qui stanno solo gli altri, una riga per genitore. Chi risale gli antenati (`status.catena_di`) li
+    percorre tutti e conta una volta sola un antenato comune. Mai sé stesso, mai un ciclo, mai un doppione del primo
+    genitore: lo garantisce app/status.py, il solo modulo che legge e scrive questa tabella."""
+    __tablename__ = "status_genitore"
+    __table_args__ = (CheckConstraint("status_id <> genitore_id", name="distinti"),)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), primary_key=True)
+    genitore_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
 class StatusCombinazione(Base):
     """Regola di combinazione fra due status (D12), creata dal Master: chi ha addosso `status_a_id` e `status_b_id`
     può vederli diventare `risultato_id`. Il sistema la riconosce e la propone (richiesta `combinazione_status`), non la
-    applica mai da solo. L'ordine non conta: si salva con `status_a_id < status_b_id`. Vale anche per i derivati."""
+    applica mai da solo. L'ordine non conta: si salva con `status_a_id < status_b_id`. Vale anche per i derivati.
+    **Risultato vuoto (D122, estensione di D12)**: accettata la combinazione, i due status si tolgono e non nasce
+    nulla. Due regole uguali non si scrivono (lo controlla app/status.py: per SQLite due risultati vuoti sono diversi)."""
     __tablename__ = "status_combinazione"
     __table_args__ = (
         UniqueConstraint("status_a_id", "status_b_id", "risultato_id"),
@@ -688,7 +709,7 @@ class StatusCombinazione(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     status_a_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
     status_b_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
-    risultato_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"))
+    risultato_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
     creata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
 
 
@@ -789,6 +810,25 @@ class StatusIstanza(Base):
     blocco_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     blocco_grado: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     blocco_rami: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D122: l'eccezione «si unisce comunque» data a questa istanza da un'abilità passiva di chi l'ha applicata, con
+    # la sua priorità; vuoto = nessuna. Si scrive alla nascita e non cambia
+    eccezione_priorita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D120: ciò che l'istanza porta in più (gli effetti aggiunti); finiscono con lei
+    aggiunte: Mapped[list["StatusIstanzaAggiunta"]] = relationship(
+        order_by="StatusIstanzaAggiunta.id", cascade="all, delete-orphan", lazy="selectin")
+
+
+class StatusIstanzaAggiunta(Base):
+    """**Un effetto aggiunto** a un'istanza di status (D120): l'istanza porta anche ciò che lo status `status_id` fa
+    da sé (i suoi flag e le sue righe), con l'intensità `valore`. Lo scrive, una volta alla nascita dell'istanza, un'
+    abilità passiva di chi l'ha applicata (`aggiunta_status`); vale per chi porta l'istanza e finisce con lei (scade,
+    si dissolve, si toglie: ON DELETE CASCADE). Solo app/status_istanze.py la scrive."""
+    __tablename__ = "status_istanza_aggiunta"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    status_istanza_id: Mapped[int] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"), index=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
 
 
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
@@ -877,6 +917,64 @@ class AbilitaGenitore(Base):
     __table_args__ = (CheckConstraint("abilita_id <> genitore_id", name="distinti"),)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), primary_key=True)
     genitore_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class AbilitaDato(Base):
+    """**Il dato di un comportamento** di un'abilità passiva (D121): ciò su cui il comportamento agisce fa parte
+    dell'abilità, per id. Una riga per elemento della lista: «Resistenza» o «Vulnerabilità» a un tipo di danno
+    (`tipo_danno_sistema` oppure `tipo_danno_voce_id`), la resistenza anche a **ogni tipo di danno** (`ogni_tipo`,
+    scelto apposta: mai il valore predefinito); «Statistica modificata» su una statistica del catalogo
+    (`statistica_id`) o su una derivata (`derivata`, chiave del vocabolario chiuso di app/rules.py). Esattamente uno
+    dei cinque. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce app/dati_comportamento.py, il
+    solo modulo che legge e scrive questa tabella."""
+    __tablename__ = "abilita_dato"
+    __table_args__ = (
+        CheckConstraint("(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) "
+                        "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) = 1", name="un_dato"),
+        CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
+                        name="tipo_danno_sistema"),
+        CheckConstraint("ogni_tipo = 0 OR comportamento = 'resistenza'", name="ogni_tipo"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
+    comportamento: Mapped[str] = mapped_column(String(40))
+    ogni_tipo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    tipo_danno_sistema: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
+    tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
+    derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+
+
+class AggiuntaStatus(Base):
+    """**«Quando applico lo status X, l'istanza porta anche ciò che fa lo status Y»** (D120), su un'abilità passiva di
+    chi applica: `status_id` = X (vale anche per i suoi derivati), `aggiunge_status_id` = Y (ciò che fa da sé: flag e
+    righe), `valore` = l'intensità dell'aggiunta (vuoto = quella dell'istanza). Vale con la condizione d'uso della
+    passiva e si scrive sull'istanza una volta, alla nascita (`status_istanza_aggiunta`). Solo app/passive_status.py."""
+    __tablename__ = "aggiunta_status"
+    __table_args__ = (
+        CheckConstraint("status_id <> aggiunge_status_id", name="distinti"),
+        UniqueConstraint("abilita_id", "status_id", "aggiunge_status_id"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), index=True)
+    aggiunge_status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), index=True)
+    valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+class EccezioneStatus(Base):
+    """**«Gli status che applico si uniscono comunque»** (D122), su un'abilità passiva: lo status `status_id` (e i suoi
+    derivati) applicato da chi possiede la passiva porta l'eccezione con la priorità `priorita` (numero più basso,
+    precedenza più alta; la regola di ramo ha priorità 1). Vale con la condizione d'uso della passiva; il valore si
+    scrive sull'istanza (`status_istanza.eccezione_priorita`). Solo app/passive_status.py."""
+    __tablename__ = "eccezione_status"
+    __table_args__ = (UniqueConstraint("abilita_id", "status_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), index=True)
+    priorita: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 # ---------- Abilità: l'istanza del personaggio e le sue particolarità (passo 7b, SCHEMA.md §4.3 e §4.4; D1, D2, D32) ----------

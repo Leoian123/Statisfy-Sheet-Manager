@@ -4,7 +4,10 @@
    D113: lo status agisce in proprio. Ciò che succede da solo a chi lo porta sta sullo status: i comportamenti sono
    caselle fra i suoi flag, i numeri sono le sue righe (ModificatoriEditor, con quelle ereditate in sola lettura).
    Uno status può anche concedere abilità (ConcessioniEditor), con le regole di ogni concessione: ciò che concede è
-   del personaggio. */
+   del personaggio.
+   D122: niente categorie. Se due status possono stare insieme lo decide il ramo da cui discendono («Ciò che ne
+   deriva si unisce»), con la priorità e l'eccezione «si unisce comunque»; uno status può avere più genitori. Una
+   combinazione può non dare nulla: i due status si annullano. */
 import { useState } from "react";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
@@ -17,11 +20,12 @@ import { bozzaDa, erroreBozze, righeDa, testoModificatori } from "../../lib/modi
 import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 import {
   UNITA, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm, numeriStatus, numero,
-  possibiliGenitori, secondiDi, sottoStatus, type Unita,
+  possibiliAltriGenitori, possibiliGenitori, secondiDi, sottoStatus, testoRamo, type Unita,
 } from "../../lib/catalogo";
 
 const TITOLO = "Status";
 const PROPRIO = "__proprio";
+const NULLA = "__nulla";
 
 export function StatusCatalogo() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.status);
@@ -84,7 +88,12 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const durata = durataParti(status?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
   const [m, setM] = useState(() => ({
     nome: status?.nome ?? "", descrizione: status?.descrizione ?? "", polarita: (status?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
-    parent_id: status ? status.parent_id : derivaDa, categoria: status?.propri.categoria ?? "",
+    parent_id: status ? status.parent_id : derivaDa,
+    // D122: i genitori in più e la regola di ramo come lo status la dichiara ("" = non dichiarata: si eredita)
+    altri: (status?.genitori_ids ?? []).filter((g) => g !== status?.parent_id),
+    unibile: status?.propri.unibile == null ? "" : status.propri.unibile ? "si" : "no",
+    priorita: status?.propri.priorita == null ? "" : String(status.propri.priorita),
+    eccezione: status?.propri.eccezione_priorita == null ? "" : String(status.propri.eccezione_priorita),
     flags: status ? flagPropri(dati.status, status) : [],
     stack: status?.propri.stack_max == null ? "" : String(status.propri.stack_max), soglia: status?.propri.soglia == null ? "" : String(status.propri.soglia),
     diventa_id: status?.propri.diventa_id ?? null as number | null, durata: durata.valore, unita: durata.unita as Unita,
@@ -98,6 +107,8 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
   const ereditati = flagEreditati(dati.status, m.parent_id);
   const stack = numero(m.stack), soglia = numero(m.soglia), tempo = numero(m.durata);
+  const priorita = numero(m.priorita), eccezione = numero(m.eccezione);
+  const relativo = (n: number | null) => n == null || (Number.isInteger(n) && n >= -1000 && n <= 1000);
   const secondi = m.durata.trim() === "" ? null : secondiDi(tempo, m.unita, dati.turno_secondi);
   const intero = (n: number | null) => n == null || (Number.isInteger(n) && n >= 1 && n <= 99);
   const guasto = !m.nome.trim() ? "Dai un nome allo status."
@@ -105,12 +116,14 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     : !intero(soglia) ? "La soglia è un intero da 1 a 99, oppure vuota."
     : m.durata.trim() !== "" && secondi == null ? "La durata suggerita è un numero maggiore di zero, oppure vuota."
     : m.diventa_id != null && soglia == null ? "Per trasformarsi in un altro status serve la soglia di stack."
+    : !relativo(priorita) || !relativo(eccezione) ? "Le priorità sono numeri interi (più basso = precedenza più alta), oppure vuote."
+    : m.altri.length > 0 && m.parent_id == null ? "Un genitore in più si aggiunge a un derivato: scegli prima da quale status deriva."
     : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
   const nomeTipo = (rif: string | null) => dati.tipi_danno.find((t) => t.rif === rif)?.nome ?? rif ?? "";
   const eredita = (v: string | number | null | undefined, testo = (x: string | number) => String(x)) =>
     (genitore && v != null && v !== "" ? `da ${genitore.nome}: ${testo(v)}` : "");
   const basi = status ? Object.entries(dati.basi).filter(([, id]) => id === status.id).map(([f]) => f) : [];
-  const figli = status ? dati.status.filter((s) => s.parent_id === status.id).length : 0;
+  const figli = status ? dati.status.filter((s) => s.parent_id === status.id || s.genitori_ids.includes(status.id)).length : 0;
   const altri = dati.status.filter((s) => s.id !== status?.id && (!s.archiviata || s.id === m.diventa_id))
     .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
   // D113: i comportamenti (ciò che lo status fa a chi lo porta) e le altre regole (quando finisce…) sono flag suoi
@@ -121,7 +134,9 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     e.preventDefault();
     if (guasto) return;
     const corpo = {
-      nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id, categoria: m.categoria || null,
+      nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id,
+      genitori_ids: m.parent_id == null ? [] : m.altri.filter((g) => g !== m.parent_id),
+      unibile: m.unibile === "" ? null : m.unibile === "si", priorita, eccezione_priorita: eccezione,
       flags: m.flags.filter((f) => !ereditati.includes(f)), stack_max: stack, soglia, diventa_id: m.diventa_id, durata_suggerita_s: secondi,
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
       modificatori: righeDa(m.mods), concessioni: righeConcDa(m.conc),
@@ -153,11 +168,34 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
             {possibiliGenitori(dati.status, status?.id ?? null, m.parent_id).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
           </select>
         </Campo>
-        <Campo label="Categoria" title="Status della stessa categoria si escludono a vicenda">
-          <select className="input" value={m.categoria} onChange={(e) => set({ categoria: e.target.value })}>
-            <option value="">{eredita(genitore?.categoria) || "— nessuna —"}</option>
-            {dati.categorie.map((c) => <option key={c.key} value={c.key} title={c.testo}>{c.key}</option>)}
+        {m.parent_id != null && (
+          <Campo label="Deriva anche da" title="Gli altri genitori («Ustione da freddo» deriva da «Assiderato» e da «Scottato»): per il motore è anche ciascuno di loro">
+            <select className="input" value="" onChange={(e) => e.target.value && set({ altri: [...m.altri, Number(e.target.value)] })}>
+              <option value="">{m.altri.length ? "— aggiungi —" : "— nessun altro —"}</option>
+              {possibiliAltriGenitori(dati.status, status?.id ?? null, m.parent_id).filter((s) => !m.altri.includes(s.id))
+                .map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+            </select>
+            {m.altri.map((g) => (
+              <span key={g} className="chip violet ab-chip">{dati.status.find((s) => s.id === g)?.nome ?? g}
+                <button type="button" className="btn ghost icon" aria-label="Togli il genitore" onClick={() => set({ altri: m.altri.filter((x) => x !== g) })}>✕</button>
+              </span>
+            ))}
+          </Campo>
+        )}
+        <Campo label="Ciò che ne deriva si unisce" title="Se gli status che discendono da questo possono stare insieme sullo stesso portatore. Per due status vale il primo antenato che hanno in comune; uno status che non deriva da nulla e non dichiara vale «no». Senza antenati in comune convivono sempre">
+          <select className="input" value={m.unibile} onChange={(e) => set({ unibile: e.target.value as "" | "si" | "no" })}>
+            <option value="">{genitore ? `da ${genitore.nome}: ${genitore.unibile ? "sì" : "no"}` : "— non dichiarato: no —"}</option>
+            <option value="si">Sì, convivono</option>
+            <option value="no">No, ne resta uno</option>
           </select>
+        </Campo>
+        <Campo label="Priorità" title="Quando due status non possono convivere resta il derivato; altrimenti quello con la priorità più alta (numero più basso); a parità il nuovo arrivato. Vuota = ereditata (1 per uno status che non deriva da nulla)">
+          <input className="input num" inputMode="numeric" value={m.priorita} onChange={(e) => set({ priorita: e.target.value })}
+                 placeholder={genitore ? `da ${genitore.nome}: ${genitore.priorita}` : "1"} />
+        </Campo>
+        <Campo label="Si unisce comunque, priorità" title={`L'eccezione: con una priorità più alta (numero più basso) di quella della regola di ramo (${dati.priorita_regola}) lo status convive anche dove il ramo dice «no». A parità vince «no». Vuota = nessuna eccezione`}>
+          <input className="input num" inputMode="numeric" value={m.eccezione} onChange={(e) => set({ eccezione: e.target.value })}
+                 placeholder={genitore?.eccezione_priorita != null ? `da ${genitore.nome}: ${genitore.eccezione_priorita}` : "nessuna"} />
         </Campo>
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={2} maxLength={4000} value={m.descrizione ?? ""} onChange={(e) => set({ descrizione: e.target.value })} />
@@ -215,6 +253,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
           <p className="hint ab-largo">È lo status che il motore applica da solo per: {basi.join(", ")}. Vale il più vecchio fra quelli di base non archiviati con quel flag: archiviando questo, passa al successivo.</p>
         )}
         {status && figli > 0 && <p className="hint ab-largo">{figli} {figli === 1 ? "status deriva" : "status derivano"} da questo: ciò che cambi qui vale anche per loro.</p>}
+        {status && <p className="hint ab-largo">{testoRamo(status)}.</p>}
         {status && (
           <div className="row ab-largo">
             <button type="button" className="btn ghost" disabled={busy || status.archiviata} title={`Crea una variante di ${status.nome}: eredita flag e campi vuoti`}
@@ -235,22 +274,24 @@ function Combinazioni({ dati, busy, fai, errore }: { dati: SezStatus; busy: bool
   async function aggiungi(e: React.FormEvent) {
     e.preventDefault();
     if (!a || !b || !r || guasto) return;
-    if (await fai(() => catalogoApi.creaCombinazione(Number(a), Number(b), Number(r)))) { setA(""); setB(""); setR(""); }
+    // D122: «nulla» = accettata la combinazione, i due status si tolgono e non nasce niente
+    if (await fai(() => catalogoApi.creaCombinazione(Number(a), Number(b), r === NULLA ? null : Number(r)))) { setA(""); setB(""); setR(""); }
   }
-  const scegli = (v: string, set: (x: string) => void, label: string) => (
+  const scegli = (v: string, set: (x: string) => void, label: string, nulla = false) => (
     <select className="input" value={v} aria-label={label} onChange={(e) => set(e.target.value)}>
       <option value="">{label}</option>
+      {nulla && <option value={NULLA} title="Accettata la combinazione, i due status si tolgono e non nasce niente">Nulla: si annullano</option>}
       {scelte.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
     </select>
   );
   return (
     <Win title="Combinazioni" right={<span className="small muted">{dati.combinazioni.length}</span>}>
-      <p className="hint">Chi ha addosso i due status può vederli diventare il terzo. Il programma non lo fa da solo: apre una richiesta e decidi tu. Vale anche per i derivati.</p>
+      <p className="hint">Chi ha addosso i due status può vederli diventare il terzo, oppure annullarsi. Il programma non lo fa da solo: apre una richiesta e decidi tu. Vale anche per i derivati.</p>
       {dati.combinazioni.length > 0 && (
         <ul className="ab-cat scroll-y" style={altezza("min(30vh, 240px)")}>
           {dati.combinazioni.map((c) => (
             <li key={c.id} className="ab-cat-r">
-              <span className="ab-sotto">{c.a_nome} + {c.b_nome} → <strong>{c.risultato_nome}</strong></span>
+              <span className="ab-sotto">{c.a_nome} + {c.b_nome} → <strong>{c.risultato == null ? "nulla (si annullano)" : c.risultato_nome}</strong></span>
               <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli la combinazione ${c.a_nome} più ${c.b_nome}`}
                       title="Togli la regola. Le richieste già aperte restano" onClick={() => fai(() => catalogoApi.eliminaCombinazione(c.id))}>✕</button>
             </li>
@@ -260,7 +301,7 @@ function Combinazioni({ dati, busy, fai, errore }: { dati: SezStatus; busy: bool
       <form className="ct-combo" onSubmit={aggiungi}>
         {scegli(a, setA, "Primo status")}
         {scegli(b, setB, "Secondo status")}
-        {scegli(r, setR, "Diventano")}
+        {scegli(r, setR, "Diventano", true)}
         <button className="btn primary" type="submit" disabled={busy || !a || !b || !r || !!guasto}>Aggiungi</button>
       </form>
       <span className="hint bad" role="alert">{guasto}</span>

@@ -7,6 +7,7 @@ import type {
 } from "../api/richiesteAbilita.ts";
 import { corpoNuova, moduloDaChiusura, problema, type Modulo as ModuloAbilita } from "./abilita.ts";
 import { bozzaDa, erroreBozze, righeDa, type Bozza } from "./modificatori.ts";
+import { erroreDati, erroreSuStatus } from "./datiComportamento.ts";
 import { aggiungeQualcosa, soloAggiunta } from "./pgAbilita.ts";
 
 export const TIPI_ABILITA: readonly string[] = ["evoluzione", "variante", "specializzazione", "miracolo"];
@@ -46,7 +47,7 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
   const sua = tipo === "specializzazione" ? (contenuto as Partial<ContenutoSpecializzazione>).nuova ?? null : null;
   const daCreare: ModuloAbilita = sua
     ? { ...moduloDaChiusura(null), tipo: sua.tipo, nome: sua.nome ?? "", descrizione: sua.descrizione ?? "", mech: mech ?? sua.mech ?? null,
-        vale_usando_id: sua.vale_usando_id ?? null }
+        vale_usando_id: sua.vale_usando_id ?? null, dati: sua.dati ?? {}, aggiunte: sua.aggiunte ?? [], eccezioni: sua.eccezioni ?? [] }
     : moduloDaChiusura(tipo === "specializzazione" ? ctx?.nodo_abilita_id ?? null : null);
   return {
     via: nuova ? "nuova" : "ramo", abilita_id: c.abilita_id ?? null,
@@ -79,7 +80,8 @@ export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo): string {
     // D112: serve solo l'abilità che la specializzazione concede. Che cosa quell'abilità fa non si controlla qui
     if (m.via === "ramo") return m.abilita_id == null ? "Scegli l'abilità che la specializzazione concede, oppure creane una nuova." : "";
     if (m.nuova.nome.trim().length < 2) return "Dai un nome all'abilità nuova (almeno 2 caratteri).";
-    return problema(m.nuova) || (m.nuova.tipo === "passiva" ? erroreBozze(m.modificatori) : "");
+    return problema(m.nuova) || (m.nuova.tipo === "passiva"
+      ? erroreBozze(m.modificatori) || erroreDati(m.flags, m.nuova.dati ?? {}) || erroreSuStatus(m.nuova.aggiunte ?? [], m.nuova.eccezioni ?? []) : "");
   }
   return aggiungeQualcosa(soloAggiunta(m.mech)) ? "" : "Scrivi che cosa aggiunge: almeno un effetto.";
 }

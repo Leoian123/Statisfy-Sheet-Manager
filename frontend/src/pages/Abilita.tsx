@@ -3,11 +3,15 @@
    archivia, e cura l'elenco delle categorie delle skill. Una modifica vale subito per chiunque conosca l'abilità.
    D112: un'abilità passiva dice da sé quando agisce, con «Vale usando» (un'abilità, e ogni suo discendente) oppure
    sempre. Chi la concede (un titolo, uno status, una specializzazione) non cambia ciò che può fare.
+   D121: un comportamento che chiede un dato (i tipi di danno di una resistenza…) si sceglie insieme al dato; «Crea una
+   simile» parte da un'abilità esistente. D120, D122: ciò che la passiva dà agli status che applica chi la possiede.
    Righe compatte, dettaglio passando sopra; gli elenchi scorrono dentro il loro pannello. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
 import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
+import { DatiComportamento, EffettiSuStatus } from "../components/DatiComportamento";
+import { DATI_RICHIESTI, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
 import { MechField } from "../components/mech/MechField";
 import { ModificatoriEditor } from "../components/ModificatoriEditor";
 import { bozzaDa, erroreBozze, righeDa } from "../lib/modificatori";
@@ -16,7 +20,7 @@ import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
-  FILTRO_VUOTO, POTENZA_C, TIPO_BREVE, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi,
+  FILTRO_VUOTO, POTENZA_C, TIPO_BREVE, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
   moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, type Modulo,
 } from "../lib/abilita";
 import { useBusy } from "../lib/useCharacter";
@@ -29,6 +33,8 @@ export function Abilita() {
   const [errore, setErrore] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
   const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  // D121: «Crea una simile» apre un'abilità nuova che parte da quella indicata
+  const [base, setBase] = useState<number | null>(null);
   const { busy, error, setError, run } = useBusy();
 
   useEffect(() => {
@@ -55,7 +61,7 @@ export function Abilita() {
   return (
     <div className="ab-pagina">
       <Win title="Catalogo delle abilità" className="ab-elenco"
-           right={<button className="btn primary" type="button" onClick={() => { setError(null); setScelta("nuova"); }}>Nuova abilità</button>}>
+           right={<button className="btn primary" type="button" onClick={() => { setError(null); setBase(null); setScelta("nuova"); }}>Nuova abilità</button>}>
         <div className="ab-filtri">
           <input className="input" type="search" value={filtro.testo} placeholder="Cerca per nome, alias o descrizione"
                  aria-label="Cerca un'abilità" onChange={(e) => set({ testo: e.target.value })} />
@@ -99,8 +105,10 @@ export function Abilita() {
 
       <div className="ab-lato">
         {scelta === "nuova" || aperta
-          ? <Scheda key={aperta ? `a${aperta.id}-${aperta.archiviata}` : "nuova"} cat={cat} abilita={aperta} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creata={(id) => setScelta(id)} />
+          ? <Scheda key={aperta ? `a${aperta.id}-${aperta.archiviata}` : `nuova-${base}`} cat={cat} abilita={aperta} busy={busy} errore={error} fai={fai}
+                    base={aperta ? null : cat.abilita.find((a) => a.id === base) ?? null}
+                    chiudi={() => setScelta(null)} creata={(id) => setScelta(id)}
+                    simile={(id) => { setError(null); setBase(id); setScelta("nuova"); }} />
           : (
             <Win title="Scheda dell'abilità">
               <p className="small muted">Scegli un'abilità dall'elenco, oppure creane una nuova. Skill, incantesimi e miracoli creati nella Forgia arrivano qui da soli.</p>
@@ -114,15 +122,21 @@ export function Abilita() {
   );
 }
 
-function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
+function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile: creaSimile }: {
   cat: Catalogo; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
+  /** D121: l'abilità da cui parte una nuova («Crea una simile»): stessi comportamenti, dato, righe ed effetti */
+  base?: AbilitaDef | null; simile?: (id: number) => void;
 }) {
   const toast = useToast();
-  const [m, setM] = useState<Modulo>(() => (abilita ? moduloDi(abilita) : moduloVuoto()));
+  const da = abilita ?? base ?? null;
+  const [m, setM] = useState<Modulo>(() => (abilita ? moduloDi(abilita) : base ? simile(moduloDi(base)) : moduloVuoto()));
   const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
-  const [mods, setMods] = useState(() => (abilita?.modificatori ?? []).map(bozzaDa));
-  const [flags, setFlags] = useState<string[]>(() => abilita?.flags ?? []);
-  const guasto = problema(m) || (m.tipo === "passiva" ? erroreBozze(mods) : "");
+  const [mods, setMods] = useState(() => (da?.modificatori ?? []).map(bozzaDa));
+  const [flags, setFlags] = useState<string[]>(() => da?.flags ?? []);
+  const nomiFlag = Object.fromEntries((cat.flag ?? []).map((f) => [f.v, f.nome]));
+  const guasto = problema(m) || (m.tipo === "passiva"
+    ? erroreBozze(mods) || erroreDati(flags, m.dati, cat.dati_richiesti ?? DATI_RICHIESTI, nomiFlag) || erroreSuStatus(m.aggiunte, m.eccezioni)
+    : "");
   const usando = m.tipo === "passiva" ? nomeCondizione(cat.abilita, m.vale_usando_id) : null;
   const madri = possibiliMadri(cat, abilita?.id ?? null);
   const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
@@ -133,7 +147,8 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
     if (guasto) return;
     // una passiva cambia i numeri di chi la possiede con le sue righe di modificatore (passo 9), dice che cosa è chi
     // la possiede con i suoi flag (D83: «Incantatore») e quando agisce con la sua condizione d'uso (D112: è in `corpo`)
-    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods), flags } : {};
+    // D121: con i comportamenti il loro dato; D120, D122: ciò che dà agli status che applica chi la possiede
+    const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods), flags, ...corpoPassiva(m, flags) } : {};
     const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m), ...extra })
       : abilitaApi.crea({ ...corpo(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
     if (!r) return;
@@ -276,6 +291,14 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
           <Scelte legenda="Comportamenti" title="Un comportamento del programma che vale per chi possiede questa abilità, da qualunque fonte la abbia: una classe, un titolo, una razza, uno status, una specializzazione, o data a mano"
                   opzioni={(cat.flag ?? []).map((f) => ({ key: f.v, label: f.nome }))} scelte={flags} onChange={setFlags} disabled={busy} />
         )}
+        {m.tipo === "passiva" && <>
+          <DatiComportamento cat={cat} flags={flags} dati={m.dati} onChange={(dati) => set({ dati })} disabled={busy} id="ab-dato" />
+          {abilita && (abilita.senza_dato ?? []).length > 0 && (
+            <p className="hint warn-t ab-largo" role="status">Scritta prima che il dato fosse obbligatorio: {(abilita.senza_dato ?? []).map((f) => nomiFlag[f] ?? f).join(", ")} non agisce finché non scegli su che cosa.</p>
+          )}
+          <EffettiSuStatus cat={cat} aggiunte={m.aggiunte} eccezioni={m.eccezioni} onAggiunte={(aggiunte) => set({ aggiunte })}
+                           onEccezioni={(eccezioni) => set({ eccezioni })} disabled={busy} />
+        </>}
 
         {abilita && abilita.tipi_danno.length > 0 && (
           <p className="hint ab-largo">Tipi di danno che le vengono {abilita.tipo === "miracolo" ? "dal dominio del dio" : "dalle sfere"}: {abilita.tipi_danno.join(", ")}.</p>
@@ -287,6 +310,11 @@ function Scheda({ cat, abilita, busy, errore, fai, chiudi, creata }: {
                     onClick={() => fai(() => abilitaApi.archivia(abilita.id, !abilita.archiviata))}>
               {abilita.archiviata ? "Riporta nel catalogo" : "Archivia"}
             </button>
+          )}
+          {abilita && creaSimile && (
+            <button className="btn ghost" type="button" disabled={busy}
+                    title="Un'abilità nuova che parte da questa: stessi comportamenti, dato, numeri ed effetti. Cambia il nome e ciò che serve («Resistenza al Gelo» da «Resistenza al Fuoco»)"
+                    onClick={() => creaSimile(abilita.id)}>Crea una simile</button>
           )}
           <span className="spacer" />
           <span className="hint bad" role="alert">{guasto}</span>

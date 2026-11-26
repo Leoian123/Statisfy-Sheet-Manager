@@ -82,7 +82,8 @@ from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import _VEICOLI_STATUS, Character, CreaturaIstanza, Npc, PgAbilita, Status, StatusIstanza, Voce
+from .models import (_VEICOLI_STATUS, Character, CreaturaIstanza, Npc, PgAbilita, Status, StatusIstanza,
+                     StatusIstanzaAggiunta, Voce)
 
 log = logging.getLogger("statisfy.status")
 
@@ -159,7 +160,8 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
             applicata_da: int | None = None, visibile: bool = True, veicolo: str | None = None,
             origine_pg_abilita_id: int | None = None, usata_da_pg_id: int | None = None,
             blocco_abilita_id: int | None = None, blocco_grado: int | None = None,
-            blocco_rami: float | None = None) -> StatusIstanza:
+            blocco_rami: float | None = None, eccezione_priorita: int | None = None,
+            aggiunte: list[dict] | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
     `visibile` falso = il giocatore non lo vede (D53).
     L'origine (D55): `veicolo` dice come è arrivato (`mano`, `abilita`, `sistema`; vuoto = non registrato);
@@ -167,6 +169,8 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     `applicata_da` è l'utente che ha fatto la richiesta; `origine_voce_id` la voce del catalogo che l'ha causato, se
     ce n'è una (per un'abilità: la sua definizione).
     `blocco_*` (D89): l'istanza limita un'abilità del portatore a un grado usabile (vedi `blocca`, che li valida).
+    `eccezione_priorita` (D122) e `aggiunte` (D120, [{status_id, valore}]): ciò che le passive di chi l'ha applicata
+    le hanno dato alla nascita (li decide il motore, `engine.add_status`).
     Non controlla le regole del gioco (stack che si sommano, soglia, combinazioni): quelle stanno in
     `applica_con_regole` e nel motore, che finiscono qui. Non controlla nemmeno chi chiama: lo fanno le rotte."""
     if not isinstance(status_id, int) or isinstance(status_id, bool) or db.get(Status, status_id) is None:
@@ -185,11 +189,32 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
                       veicolo=veicolo, origine_pg_abilita_id=origine_pg_abilita_id, usata_da_pg_id=usata_da_pg_id,
                       blocco_abilita_id=blocco_abilita_id,
                       blocco_grado=blocco_grado if blocco_abilita_id is not None else None,
-                      blocco_rami=blocco_rami if blocco_abilita_id is not None else None)
+                      blocco_rami=blocco_rami if blocco_abilita_id is not None else None,
+                      eccezione_priorita=eccezione_priorita)
+    for a in aggiunte or ():
+        if db.get(Status, a.get("status_id")) is not None:
+            r.aggiunte.append(StatusIstanzaAggiunta(status_id=a["status_id"], valore=_valore(a.get("valore") or 0)))
     db.add(r)
     db.flush()
     _fonti_cambiate(db, p, prima, applicata_da)
     return r
+
+
+def regola_di_ramo(db: Session, p: Portatore, status_id: int, tab: dict | None = None) -> list[str] | None:
+    """**La regola di ramo (D122) per chi applica senza passare dal motore** (una concessione non vincolata che consegna
+    uno status, il blocco di un'abilità): la stessa funzione del motore, `status.regola_di_ramo`, sulle istanze che il
+    portatore ha addosso. Se il nuovo status deve lasciare il posto ritorna None e non tocca nulla; altrimenti toglie
+    con `rimuovi` le istanze che perdono e ne ritorna i nomi. Uno status posseduto come tratto non si toglie: se
+    dovrebbe, è il nuovo a non applicarsi (come nel motore)."""
+    tab = tab or ST.per_scontro(db)
+    righe = {r.id: r for r in _righe(db, p)}
+    addosso = [_per_motore(tab, r) for r in righe.values()] + [_tratto_per_motore(tab, t) for t in _tratti(db, p)]
+    resta, via = ST.regola_di_ramo(tab, {"status_id": status_id}, addosso)
+    if not resta or any(x.get("tratto") is not None for x in via):
+        return None
+    for x in via:
+        rimuovi(db, righe[x["istanza"]])
+    return [x["nome"] for x in via]
 
 
 def rimuovi(db: Session, r: StatusIstanza) -> None:
@@ -231,6 +256,8 @@ def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami:
         raise IstanzaNonValida(f"Il grado usabile va da 1 a {x} (il grado X di «{a.voce.nome}»).")
     if isinstance(rami, bool) or not isinstance(rami, (int, float)) or not 0 <= rami <= 1:
         raise IstanzaNonValida("Il progresso dei rami è un moltiplicatore da 0 (fermi) a 1 (nessun effetto).")
+    if regola_di_ramo(db, p, sid) is None:  # D122: il blocco è uno status come gli altri
+        raise IstanzaNonValida("Questo status non si unisce a uno che il portatore ha già addosso (regola di ramo).")
     return applica(db, p, sid, durata_s=durata_s, applicata_da=applicata_da, visibile=visibile, veicolo="mano",
                    blocco_abilita_id=a.voce_id, blocco_grado=grado, blocco_rami=float(rami))
 
@@ -367,7 +394,9 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     che si mostra (la statistica di combattimento modificata, il nome della statistica del catalogo indicata da
     `statistica_id`, o il nome del tipo di danno); `tipo_danno` è il
     riferimento del tipo di danno (D41), vuoto se lo status non ne riguarda uno; `flags` sono i comportamenti dello
-    status, propri ed ereditati (uno scudo si riconosce da lì, mai dal nome).
+    status, propri ed ereditati (uno scudo si riconosce da lì, mai dal nome). `aggiunte` (D120) = ciò che l'istanza
+    porta in più, [{status_id, nome, valore, flags}]; `eccezione` (D122) = la priorità dell'eccezione «si unisce
+    comunque» data alla nascita, o vuota.
     **Senza `nascosti` gli status che il giocatore non deve vedere non ci sono (D53)**: li chiede solo chi risponde
     al Master."""
     out = []
@@ -395,7 +424,11 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "blocco": {"abilita_id": r.blocco_abilita_id, "abilita": _nome_di_voce(db, r.blocco_abilita_id),
                                "grado": r.blocco_grado,
                                "rami": 1 if r.blocco_rami is None else rules.clean(r.blocco_rami)}
-                    if r.blocco_abilita_id is not None else None})
+                    if r.blocco_abilita_id is not None else None,
+                    "aggiunte": [{"status_id": a.status_id, "nome": _nome_di_voce(db, a.status_id),
+                                  "valore": rules.clean(a.valore), "flags": list(flags.get(a.status_id, ()))}
+                                 for a in r.aggiunte],
+                    "eccezione": r.eccezione_priorita})
     tratti = _tratti(db, p)
     if tratti:
         flags = flags or {d["id"]: d["flags"] for d in ST.definizioni(db)}
@@ -407,6 +440,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "origine_voce_id": t["fonte_id"], "applicata_at": t.get("acquisito_at") or "", "visibile": True,
                     "flags": list(flags.get(t["status_id"], ())), "veicolo": "sistema", "origine_pg_abilita_id": None,
                     "origine_abilita": None, "usata_da_pg_id": None, "usata_da": None, "blocco": None,
+                    "aggiunte": [], "eccezione": None,
                     "tratto": {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo")}})
     return out
 
@@ -482,7 +516,22 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
         st["scatto_s"] = r.scatto_s
     if r.blocco_abilita_id is not None:  # D89: il blocco viaggia con l'istanza: se un «Annulla» la ricrea, resta
         st["blocco"] = {"abilita_id": r.blocco_abilita_id, "grado": r.blocco_grado, "rami": r.blocco_rami}
+    if r.eccezione_priorita is not None:  # D122: l'eccezione data alla nascita da una passiva di chi l'ha applicata
+        st["eccezione"] = r.eccezione_priorita
+    if r.aggiunte:  # D120: ciò che l'istanza porta in più
+        st["aggiunte"] = _aggiunte(tab, r)
     return st
+
+
+def _aggiunte(tab: dict, r: StatusIstanza) -> list[dict]:
+    """Gli effetti aggiunti di un'istanza salvata, nella forma del motore (`engine.aggiunta`)."""
+    return [E.aggiunta(tab, a.status_id, rules.clean(a.valore)) for a in r.aggiunte]
+
+
+def _aggiunte_di(st: dict) -> list[tuple]:
+    """Gli effetti aggiunti di un'istanza dello stato, come si confrontano con le righe: [(status_id, valore)]."""
+    return [(a.get("status_id"), float(rules.num(a.get("valore")))) for a in st.get("aggiunte") or []
+            if a.get("status_id") is not None]
 
 
 def _campi(tab: dict, st: dict) -> dict:
@@ -507,7 +556,9 @@ def _campi(tab: dict, st: dict) -> dict:
             "chiave": (stat[:40] or None) if voce is None else None, "tipo_danno_voce_id": tipo_voce,
             "statistica_id": statistica,
             "polarita": pol if pol in ST.POLARITA and pol != d.get("polarita") else None,
-            **_blocco_di(st)}
+            **_blocco_di(st),
+            # D122: l'eccezione «si unisce comunque» data alla nascita
+            **({"eccezione_priorita": int(st["eccezione"])} if st.get("eccezione") is not None else {})}
 
 
 def _blocco_di(st: dict) -> dict:
@@ -546,6 +597,10 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
             ST.imposta_durata(st, r.durata_s)
         if bool(st.get("nascosto")) == bool(r.visibile_al_giocatore):  # il Master lo ha mostrato o nascosto da fuori
             st.pop("nascosto", None) if r.visibile_al_giocatore else st.update(nascosto=True)
+        if _aggiunte_di(st) != [(a.status_id, float(a.valore)) for a in r.aggiunte]:  # D120: ciò che ne resta
+            st["aggiunte"] = _aggiunte(tab, r)
+            if not st["aggiunte"]:
+                st.pop("aggiunte")
         st.pop("specializzazioni", None)  # un dato di prima di D112, rimasto in uno scontro salvato: si ignora
         nuovo.append(st)
     nuovo += [_per_motore(tab, r) for i, r in righe.items() if i not in visti]
@@ -594,14 +649,33 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
         r = righe.get(st.get("istanza"))
         if r is None or r.id in visti or r.status_id != st["status_id"]:
             r = applica(db, p, st["status_id"], **campi, applicata_da=applicata_da,
-                        visibile=not st.get("nascosto"), **_origine(db, st, veicolo, fonti))
+                        visibile=not st.get("nascosto"), **_origine(db, st, veicolo, fonti),
+                        aggiunte=[{"status_id": s, "valore": v} for s, v in _aggiunte_di(st)])
             st["istanza"] = r.id
-        elif (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
-            modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])
+        else:
+            if (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
+                modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])
+            if _aggiunte_di(st) != [(a.status_id, float(a.valore)) for a in r.aggiunte]:
+                _consuma_aggiunte(db, r, _aggiunte_di(st))
         visti.add(r.id)
     for i, r in righe.items():
         if i not in visti:
             rimuovi(db, r)
+
+
+def _consuma_aggiunte(db: Session, r: StatusIstanza, voluti: list[tuple]) -> None:
+    """Gli effetti aggiunti di un'istanza diventano quelli rimasti nello stato (D120): uno scudo aggiunto assorbe e
+    cala, uno esaurito o un salvavita che ha salvato se ne va. Non se ne aggiungono: si scrivono solo alla nascita."""
+    resto = list(voluti)
+    for a in list(r.aggiunte):
+        q = next((x for x in resto if x[0] == a.status_id), None)
+        if q is None:
+            r.aggiunte.remove(a)
+            continue
+        resto.remove(q)
+        if float(a.valore) != q[1]:
+            a.valore = _valore(q[1])
+    db.flush()
 
 
 def carica(db: Session, state: dict) -> None:
@@ -676,10 +750,11 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     return _esito(db, p, state, tab, applicata_da, veicolo)
 
 
-def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risultato_id: int, *,
+def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risultato_id: int | None, *,
             durata_s: int, valore: float = 0, applicata_da: int | None = None) -> dict:
     """Esegue fuori da uno scontro una combinazione accettata (D12): toglie i due status e applica il risultato
-    (`durata_s` 0 = perenne). Se il portatore non li ha più entrambi solleva `IstanzaNonValida` e non cambia nulla."""
+    (`durata_s` 0 = perenne; risultato vuoto = i due si tolgono e basta, D122). Se il portatore non li ha più
+    entrambi solleva `IstanzaNonValida` e non cambia nulla."""
     tab = ST.per_scontro(db)
     state, _ = _stato_di(db, p, tab)
     try:

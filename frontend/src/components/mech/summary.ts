@@ -6,7 +6,7 @@ export const OP_SHORT: Record<MechOp, string> = {
   danno: "Danno", cura: "Cura", danno_e_cura: "Furto di vita", scudo: "Scudo", status_applica: "Applica status",
   status_rimuovi: "Rimuove status", status_consuma: "Consuma status", stat_mod: "Statistica", evoca: "Evocazione",
   sposta: "Sposta", interrompi: "Interrompe", reindirizza: "Reindirizza", dispel: "Dissolve", risorsa: "Risorse",
-  ruba_buff: "Ruba buff", cd_mod: "Cooldown", turno_mod: "Turni", copia: "Copia", trasforma: "Trasformazione",
+  ruba_buff: "Ruba buff", cd_mod: "Cooldown", turno_mod: "Turni", copia: "Copia",
   campo: "Campo", esegui_sotto: "Esecuzione", resuscita: "Resurrezione", salvavita: "Salvavita", legame: "Legame",
   riflesso: "Riflesso", doma: "Doma", rivela: "Rivela", narrativo: "Testo",
 };

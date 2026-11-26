@@ -13,6 +13,11 @@ che valgono per chi la conosce. È così che la passiva «Re dei Giochi» porta 
 righe le scrive app/modificatori.py, che rifiuta i modificatori su ogni altro tipo di abilità.
 D112: una **passiva** può avere una condizione d'uso, `vale_usando_id` («vale usando quell'abilità o un suo
 discendente»; vuoto = nessuna). Ogni abilità torna con `vale_usando_id` e `vale_usando` ({id, nome} oppure null).
+D121: una **passiva** con un comportamento che chiede un dato (resistenza, vulnerabilità, statistica modificata) lo
+porta in `dati` = {comportamento: [elemento]}: `{"tipo_danno": riferimento}` (oppure `"*"`, ogni tipo di danno: solo
+per la resistenza), `{"statistica_id": id}` o `{"derivata": chiave}`. Senza il dato non si salva (422).
+D120: `aggiunte` = [{status_id, aggiunge_status_id, valore}] («quando applica X, l'istanza porta anche ciò che fa Y»).
+D122: `eccezioni` = [{status_id, priorita}] («gli status X che applica si uniscono comunque»).
 """
 from __future__ import annotations
 
@@ -22,8 +27,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import abilita, dei, forge, rules, sfere
+from .. import abilita, dei, forge, rules, sfere, statistiche, status
 from .. import catalogo as catalogo_voci
+from .. import dati_comportamento as DC
 from .. import modificatori as MOD
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -63,6 +69,10 @@ class AbilitaIn(BaseModel):
     flags: list[str] | None = Field(None, max_length=10)
     # solo una passiva (D112): la condizione d'uso, «vale usando quell'abilità o un suo discendente»; vuoto = nessuna
     vale_usando_id: int | None = None
+    # solo una passiva: il dato dei comportamenti (D121), gli effetti aggiunti (D120), le eccezioni (D122)
+    dati: dict[str, list[dict[str, Any]]] | None = None
+    aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
+    eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
 
 
 class AbilitaModifica(BaseModel):
@@ -88,6 +98,9 @@ class AbilitaModifica(BaseModel):
     flags: list[str] | None = Field(None, max_length=10)
     # solo una passiva (D112): la condizione d'uso, «vale usando quell'abilità o un suo discendente»; vuoto = nessuna
     vale_usando_id: int | None = None
+    dati: dict[str, list[dict[str, Any]]] | None = None
+    aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
+    eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
 
 
 class CategoriaIn(BaseModel):
@@ -106,6 +119,7 @@ class CategoriaModifica(BaseModel):
 
 def _catalogo(db: Session, **extra) -> dict:
     defs = abilita.definizioni(db)
+    tipi = status.tipi_danno(db)
     mods = MOD.di_voci(db, [d["id"] for d in defs if d["tipo"] == MOD.ABILITA_CON_MODIFICATORI])
     return {
         **extra,
@@ -119,6 +133,18 @@ def _catalogo(db: Session, **extra) -> dict:
         "x_predefinito": abilita.X_PREDEFINITO,
         # D83: i flag di comportamento che una passiva può portare (chi la possiede è ciò che il flag dice)
         "flag": [{"v": f, "nome": catalogo_voci.FLAGS[f]} for f in abilita.FLAG],
+        # D121: quale dato chiede ogni comportamento (`tipo_danno`, `statistica`; null = solo l'istanza di uno status
+        # lo sa: una passiva non lo porta) e fra che cosa si sceglie
+        "dati_richiesti": dict(DC.RICHIESTI), "ogni_tipo": {"rif": "*", "per": list(DC.CON_OGNI_TIPO)},
+        "tipi_danno": [{"rif": r, "nome": tipi["tipi"][r]["nome"], "origine": tipi["tipi"][r]["origine"],
+                        "archiviata": tipi["tipi"][r]["archiviata"]} for r in tipi["ordine"]],
+        "statistiche": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]}
+                        for s in statistiche.definizioni(db)],
+        "derivate": [{"key": k, "nome": v["label"]} for k, v in rules.DERIVATE.items()],
+        # D120, D122: gli status fra cui scegliere effetti aggiunti ed eccezioni
+        "status": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]} for s in status.definizioni(db)],
+        # D121, «Migrazione»: le abilità con un comportamento senza il suo dato (non agiscono)
+        "senza_dato": DC.senza_dato(db),
         # D67: ciò che l'editor propone per `c`, e per quali gradi e quali Fedi mostrare l'anteprima della potenza
         "potenza_c_predefinita": rules.POTENZA_C,
         "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},

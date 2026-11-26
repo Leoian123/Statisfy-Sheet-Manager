@@ -811,11 +811,16 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
         except PA.IstanzaNonValida as e:
             return [f"«{o.nome}» ({fonte}) non è stata data a {p.name}: {e}"]
     try:  # uno status: applicato una volta, con la durata scritta nella concessione (vuota = perenne)
+        tolti = SI.regola_di_ramo(db, p, o.id)  # D122: la regola di ramo vale anche qui
+        if tolti is None:
+            return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: non si unisce a uno che ha già "
+                    "addosso (regola di ramo)."]
         SI.applica(db, p, o.id, durata_s=par.get("durata_s"), stack=int(par.get("stack") or 1),
                    valore=float(par.get("valore") or 0), origine_voce_id=c.fonte_id, applicata_da=applicata_da,
                    veicolo="sistema")
         CG.segna(db, p, c.id)
-        return [f"{p.name} riceve lo status «{o.nome}» ({fonte})."]
+        return [f"{p.name} riceve lo status «{o.nome}» ({fonte})."
+                + (f" Lascia il posto: {', '.join(tolti)}." if tolti else "")]
     except SI.IstanzaNonValida as e:
         return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: {e}"]
 

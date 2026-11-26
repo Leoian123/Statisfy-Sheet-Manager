@@ -438,9 +438,11 @@ def _st(client, master) -> dict:
 
 def test_status_editor_creates_derives_and_validates(client, master):
     cat = _st(client, master)
-    assert {f["key"] for f in cat["flags"]} == set(status.FLAG_STATUS) and [c["key"] for c in cat["categorie"]] == ["forma"]
+    # D122: niente categorie; «Forma» dichiara «unibile» = no
+    assert {f["key"] for f in cat["flags"]} == set(status.FLAG_STATUS) and "categorie" not in cat
+    assert (una(cat["status"], nome="Forma")["unibile"], una(cat["status"], nome="Forma")["propri"]["unibile"]) == (False, False)
     veleno, gelo, congelato = (una(cat["status"], nome=n) for n in ("Veleno", "Gelo", "Congelato"))
-    assert cat["basi"]["scudo"] == una(cat["status"], nome="Scudo")["id"] and cat["forma"] == una(cat["status"], nome="Forma")["id"]
+    assert cat["basi"]["scudo"] == una(cat["status"], nome="Scudo")["id"] and "forma" not in cat
     assert veleno["propri"]["tipo_danno"] == TD.rif_voce(veleno["id"]) and gelo["propri"]["diventa_id"] == congelato["id"]
     ignis = una(cat["tipi_danno"], nome="Ignis")["rif"]
     cat = chiedi(client, master, "POST", "/api/status", 201, nome="Fatica", polarita="cattivo", descrizione="Stanco morto.",
@@ -455,8 +457,8 @@ def test_status_editor_creates_derives_and_validates(client, master):
     # D113: l'API non manda più `flags_propri`; i propri sono quelli che il genitore non ha
     assert (grave["polarita"], grave["flags"], grave["stack_max"], grave["durata_suggerita_s"], grave["dispellabile"]) \
         == ("cattivo", ["immobilizzato", "rimosso_dal_riposo"], 3, 7200, False) and "flags_propri" not in grave
-    assert grave["propri"] == {"categoria": None, "durata_suggerita_s": 7200, "stack_max": None, "soglia": None,
-                               "diventa_id": None, "tipo_danno": None}
+    assert grave["propri"] == {"durata_suggerita_s": 7200, "stack_max": None, "soglia": None, "diventa_id": None,
+                               "unibile": None, "priorita": None, "eccezione_priorita": None, "tipo_danno": None}
     # unicità (nomi e altri nomi dentro il tipo) e dati non validi
     assert "Esiste già" in chiedi(client, master, "POST", "/api/status", 422, nome="fatica", polarita="cattivo")["detail"]
     assert "Esiste già" in chiedi(client, master, "POST", "/api/status", 422, nome="Spossatezza", polarita="cattivo")["detail"]
@@ -470,15 +472,17 @@ def test_status_editor_creates_derives_and_validates(client, master):
     assert "tipo di danno" in chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="buono", tipo_danno="Plasma")["detail"]
     chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="buono", tipo_danno=ignis, danno_proprio=True)
     assert "X" not in [s["nome"] for s in _st(client, master)["status"]]
-    # modifica: soglia e trasformazione, tipo di danno per riferimento, categoria, flag
+    # modifica: soglia e trasformazione, tipo di danno per riferimento, regola di ramo (D122), flag
+    assert "categoria" in chiedi(client, master, "PATCH", f"/api/status/{fatica['id']}", 422, categoria="forma")["detail"]
     cat = chiedi(client, master, "PATCH", f"/api/status/{fatica['id']}", 200, soglia=3, diventa_id=una(cat["status"], nome="Sonno")["id"],
-                 tipo_danno=ignis, categoria="forma", flags=["rimosso_dal_riposo", "tick_danno"], polarita="cattivo", dispellabile=True)
+                 tipo_danno=ignis, unibile=True, priorita=2, flags=["rimosso_dal_riposo", "tick_danno"], polarita="cattivo",
+                 dispellabile=True)
     fatica = una(cat["status"], id=fatica["id"])
-    assert (fatica["soglia"], fatica["tipo_danno"], fatica["categoria"], fatica["flags"], fatica["dispellabile"]) \
-        == (3, ignis, "forma", ["rimosso_dal_riposo", "tick_danno"], True)
-    grave = una(cat["status"], id=grave["id"])  # il derivato segue: eredita soglia, trasformazione, tipo e categoria
-    assert (grave["soglia"], grave["diventa_id"], grave["tipo_danno"], grave["categoria"], grave["flags"]) \
-        == (3, fatica["diventa_id"], ignis, "forma", ["immobilizzato", "rimosso_dal_riposo", "tick_danno"])
+    assert (fatica["soglia"], fatica["tipo_danno"], fatica["unibile"], fatica["priorita"], fatica["flags"], fatica["dispellabile"]) \
+        == (3, ignis, True, 2, ["rimosso_dal_riposo", "tick_danno"], True)
+    grave = una(cat["status"], id=grave["id"])  # il derivato segue: eredita soglia, trasformazione, tipo e regola di ramo
+    assert (grave["soglia"], grave["diventa_id"], grave["tipo_danno"], grave["unibile"], grave["priorita"], grave["flags"]) \
+        == (3, fatica["diventa_id"], ignis, True, 2, ["immobilizzato", "rimosso_dal_riposo", "tick_danno"])
     assert "soglia" in chiedi(client, master, "PATCH", f"/api/status/{fatica['id']}", 422, soglia=None)["detail"]
     assert "se stesso" in chiedi(client, master, "PATCH", f"/api/status/{fatica['id']}", 422, diventa_id=fatica["id"])["detail"]
     assert "se stesso" in chiedi(client, master, "PATCH", f"/api/status/{fatica['id']}", 422, parent_id=fatica["id"])["detail"]

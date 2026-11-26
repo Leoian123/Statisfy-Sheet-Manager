@@ -1670,7 +1670,8 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     return part
 
 
-CAMPI_NUOVA = ("descrizione", "alias", "flags", "efficacia", "vale_usando_id")  # oltre a tipo, nome, mech, modificatori
+# oltre a tipo, nome, mech, modificatori. D121: `dati` (il dato dei comportamenti); D120, D122: `aggiunte`, `eccezioni`
+CAMPI_NUOVA = ("descrizione", "alias", "flags", "efficacia", "vale_usando_id", "dati", "aggiunte", "eccezioni")
 
 
 def nuova_valida(db: Session, nuova: Any) -> dict:
@@ -1705,6 +1706,8 @@ def nuova_valida(db: Session, nuova: Any) -> dict:
     try:
         mech = AB.mech_da_nomi(db, nuova.get("mech"), tipo)
         righe = MOD.valide_per_nuova(db, nuova.get("modificatori"), tipo)
+        AB.valida_passiva_status(db, tipo, nuova.get("flags"), nuova.get("dati"), nuova.get("aggiunte"),
+                                 nuova.get("eccezioni"))  # D121: un comportamento non arriva senza il suo dato
     except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
         raise IstanzaNonValida(str(e)) from None
     return {**{k: nuova[k] for k in CAMPI_NUOVA if nuova.get(k) is not None},
