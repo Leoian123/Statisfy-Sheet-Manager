@@ -184,18 +184,19 @@ def test_a_passive_without_a_condition_holds_on_the_sheet_and_with_any_ability_i
         assert m["condizione"] is None and not m.get("tace")
 
 
-def test_nel_contesto_reads_the_condition_and_still_reads_the_node():
+def test_nel_contesto_reads_the_condition_and_nothing_else():
+    """Il solo motivo per cui una riga tace è la condizione d'uso della sua abilità (D112): la chiave `nodo` di
+    prima, se è rimasta su una riga, non si legge più."""
     con = {"tipo": "somma", "valore": 5, "condizione": {"abilita_id": 7, "nome": "Spada"}}
     senza = {"tipo": "somma", "valore": 3, "condizione": None}
-    nodo = {"tipo": "somma", "valore": 2, "nodo": {"abilita_id": 9, "nome": "Scudo"}}
-    fuori = calcolo.nel_contesto([con, senza, nodo])
-    assert [m.get("tace") for m in fuori] == ["vale solo usando «Spada» o un suo discendente", None,
-                                              "vale solo usando «Scudo» o un suo ramo"]
-    assert calcolo.calcola(10, fuori)["valore"] == 13
+    di_prima = {"tipo": "somma", "valore": 2, "nodo": {"abilita_id": 9, "nome": "Scudo"}}
+    fuori = calcolo.nel_contesto([con, senza, di_prima])
+    assert [m.get("tace") for m in fuori] == ["vale solo usando «Spada» o un suo discendente", None, None]
+    assert calcolo.calcola(10, fuori)["valore"] == 15
     dentro = calcolo.nel_contesto(fuori, [7])              # una riga che taceva torna a valere
-    assert [m.get("tace") for m in dentro] == [None, None, "vale solo usando «Scudo» o un suo ramo"]
-    assert calcolo.calcola(10, dentro)["valore"] == 18
-    assert calcolo.calcola(10, calcolo.nel_contesto(fuori, [7, 9]))["valore"] == 20
+    assert [m.get("tace") for m in dentro] == [None, None, None]
+    assert calcolo.calcola(10, dentro)["valore"] == 20
+    assert [m.get("tace") for m in calcolo.nel_contesto(dentro, [9])][0]   # e una che valeva torna a tacere
     assert calcolo.condizione_vera(None, []) and calcolo.condizione_vera({"abilita_id": 7}, [3, 7])
     assert not calcolo.condizione_vera({"abilita_id": 7}, []) and not calcolo.condizione_vera({"abilita_id": 7}, None)
 

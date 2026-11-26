@@ -98,7 +98,7 @@ def test_d84_casting_with_the_specialization_applies_the_passive_of_vis_and_uses
     assert [(a["nodi"], a["grado"]) for a in p["paradigma"]["alberi"]] == [([ramo], 2)]
     with SessionLocal() as db:
         par = USO.paradigma(db, db.get(Character, 1), db.get(PgAbilita, dardo), [ramo])
-        assert par["sfere"] == {str(sfera(cat(client, master), "Vis")): 2} and par["esclusi"] == []
+        assert par["sfere"] == {str(sfera(cat(client, master), "Vis")): 2} and vis in par["attivi"]
     # l'uso si registra solo sul nodo scelto: l'antenato non riceve storico
     usa(client, master, dardo, [ramo])
     ab = {a["id"]: a for a in conosciute(client, master)}
@@ -122,9 +122,11 @@ def test_d84_the_whole_chain_of_ancestors_applies_but_not_siblings_nor_descendan
     assert stima(client, master, dardo, [termo])["danno"] == [115, 115]   # il fratello: lui e Vis, non l'altro ramo
     with SessionLocal() as db:
         pg, r = db.get(Character, 1), db.get(PgAbilita, dardo)
-        assert sorted(USO.paradigma(db, pg, r, [fq])["esclusi"]) == sorted([onde, termo])
-        assert sorted(USO.paradigma(db, pg, r)["esclusi"]) == sorted([fq, onde, termo])
-        assert USO.paradigma(db, pg, r, [onde])["esclusi"] == [termo]
+        d = lambda iid: db.get(PgAbilita, iid).abilita_id  # noqa: E731
+        # D112: in uso sono l'abilità, il nodo scelto e i suoi antenati; non i fratelli né i discendenti
+        assert set(USO.paradigma(db, pg, r, [fq])["attivi"]) == {d(dardo), d(fq), vis}
+        assert set(USO.paradigma(db, pg, r)["attivi"]) == {d(dardo), vis}
+        assert set(USO.paradigma(db, pg, r, [onde])["attivi"]) == {d(dardo), d(onde), d(fq), vis}
     # combinare due nodi a X resta un'altra cosa: aggiunge la somma dei gradi (e valgono le passive di entrambi)
     p = stima(client, master, dardo, [fq, termo])
     assert p["danno"] == [122, 122] and p["paradigma"]["alberi"][0]["grado"] == 20
@@ -164,23 +166,21 @@ def test_d84_holds_for_a_skill_too_and_silences_the_sibling_branch(client, maste
     assert stima(client, master, s, [iaido])["danno"] == [15, 15]         # Spada eseguita con Iaido: come Iaido
     with SessionLocal() as db:
         pg = db.get(Character, 1)
-        assert USO.paradigma(db, pg, db.get(PgAbilita, iaido))["esclusi"] == [kendo]
-        # tace chi ha una passiva e non è né scelto né antenato di uno scelto (Iaido non ne ha: non c'è nulla da tacere)
-        assert USO.paradigma(db, pg, db.get(PgAbilita, s))["esclusi"] == [kendo]
-        # D100: una passiva vale solo sotto il suo nodo, quindi tace anche da un altro albero
-        assert USO._esclusi(db, pg, [spada]) == [kendo] and USO._esclusi(db, pg, []) == []
+        d = lambda iid: db.get(PgAbilita, iid).abilita_id  # noqa: E731
+        # D112: in uso sono l'abilità e i suoi antenati; il ramo fratello non c'è, e la sua passiva tace
+        assert set(USO.paradigma(db, pg, db.get(PgAbilita, iaido))["attivi"]) == {d(iaido), spada}
+        assert USO.paradigma(db, pg, db.get(PgAbilita, s))["attivi"] == [spada]
+        assert not hasattr(USO, "_esclusi")
 
 
 def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
-    """Un numero della scheda (una statistica) non è di un'azione: **una specializzazione non lo porta (D105)**. Lo
-    porta una passiva generale, che vale qualunque nodo si scelga; fra più passive i conflitti seguono D17."""
+    """Un numero della scheda (una statistica) non è di un'azione: lo porta un'abilità passiva **senza condizione
+    d'uso**, che vale qualunque nodo si scelga (D112); fra più passive i conflitti seguono D17."""
     vis = conoscenza(client, master, "Vis")
     radice = dai(client, master, vis, grado=10)["id"]
     termo = dai(client, master, nuova(client, master, "skill", "Vis: Termodinamica", deriva_da_id=vis), grado=10)["id"]
     s_str = stat_id(client, master, "STR")
     prima = scheda(client, master)["totals"]["STR"]
-    r = specializza(client, master, radice, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 50}], atteso=422)
-    assert "passiva generale" in r["detail"] and scheda(client, master)["totals"]["STR"] == prima
     for nome, righe in (("Forza del Vis", [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 50}]),
                         ("Forza del calore", [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "imposta", "valore": 10},
                                               {"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 5}])):
@@ -190,7 +190,7 @@ def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
     assert prima != 15 and c["totals"]["STR"] == 15                       # D17: fra due passive vince l'ultima, poi la somma
     assert [x["effetto"] for x in riga["applicati"] if x["origine"] == "abilita"] == ["= 10", "+5"]
     assert [x["effetto"] for x in riga["scartati"]] == ["= 50"]
-    # e nessuna delle due tace quando si lancia con un nodo o con l'altro: non sono le passive di un nodo
+    # e nessuna delle due tace quando si lancia con un nodo o con l'altro: non hanno una condizione d'uso
     dardo = dai(client, master, dardo_arcano(client, master))["id"]
     assert stima(client, master, dardo, [termo])["danno"] == stima(client, master, dardo)["danno"] == [10, 10]
     assert scheda(client, master)["totals"]["STR"] == 15
@@ -333,7 +333,6 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
     # il database dice lo stesso: senza abilità la riga è rifiutata, da chiunque venga
     with SessionLocal() as db:
         st = db.scalar(select(Status.voce_id).order_by(Status.voce_id))
-        pid = db.scalar(select(func.max(Particolarita.id)))
 
         def rifiutata(**campi) -> bool:
             db.add(Modificatore(**{"tipo": "somma", "fonte": "passiva", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
@@ -346,22 +345,20 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
             return False
         assert not rifiutata(voce_id=st, abilita_id=dardo)
         assert rifiutata(voce_id=st) and rifiutata(voce_id=st, abilita_id=dardo, derivata="evasione")
-        assert pid is not None and not rifiutata(particolarita_id=pid, abilita_id=dardo, tipo="aumenta")
-        assert rifiutata(particolarita_id=pid)
+        assert not rifiutata(voce_id=buona, abilita_id=dardo, tipo="aumenta") and rifiutata(voce_id=buona)
 
 
 def test_d86_in_the_engine_every_use_counter_belongs_to_the_ability():
     """Ricarica, usi, cariche e contatori hanno per chiave la definizione: due istanze della stessa abilità li
-    condividono. Ciò che non viene dal catalogo e le specializzazioni tengono la loro chiave."""
+    condividono. Ciò che non viene dal catalogo tiene la sua chiave."""
     mech = MECH.dump(MECH.parse({"v": 1, "tipo": "skill", "tiro_colpire": False, "cooldown": DUE_TURNI,
                                  "usi": {"n": 3, "per": "scontro"},
                                  "costi": [{"risorsa": "cariche", "valore": 5, "per": "lancio"}],
                                  "effetti": [EFF("danno", F("fissa", tipo="fisico", min=1))]})[0])
     a = {"id": "ist:1", "istanza_id": 1, "abilita_id": 40, "nome": "Colpo (1ª istanza)", "grado": 1, "efficacia": 1, "mech": mech}
     b = {**a, "id": "ist:2", "istanza_id": 2, "nome": "Colpo (2ª istanza)"}
-    spec = {**a, "id": "spec:9", "particolarita_id": 9}
     assert E.chiave_uso(a) == E.chiave_uso(b) == TD.rif_voce(40) == USO.chiave_uso(40) and USO.abilita_di_chiave("voce:40") == 40
-    assert E.chiave_uso(spec) == "spec:9" and E.chiave_uso({"nome": "Attacco"}) == "Attacco"
+    assert E.chiave_uso({"nome": "Attacco"}) == "Attacco"
     assert USO.abilita_di_chiave("ist:1") is None and USO.abilita_di_chiave("Attacco") is None
     s = base_state([a, b])
     use(s, "ist:1")

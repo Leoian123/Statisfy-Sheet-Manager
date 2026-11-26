@@ -50,8 +50,11 @@ class VarianteIn(_In):
 
 
 class SpecializzazioneIn(_In):
+    """`abilita_id` = l'abilità passiva o attiva del catalogo che la specializzazione concede, oppure `nuova` = quella
+    da creare se il Master accetta (D112). Senza nessuna delle due la richiesta è «da definire»."""
     istanza_id: int
-    mech: dict[str, Any] | None = None
+    abilita_id: int | None = None
+    nuova: RA.NuovaAbilita | None = None
     contesto_dio: str | None = Field(None, max_length=2000)
 
 

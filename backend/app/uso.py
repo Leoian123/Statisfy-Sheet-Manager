@@ -4,8 +4,9 @@ D30, D59).
 È il solo modulo che scrive `uso_abilita`, `uso_nodo` e `roll_nodo`.
 
 - **Si usa solo ciò che viene dal catalogo (D59)**: `per_motore` prepara per il motore di combattimento le abilità
-  che un personaggio conosce (`pg_abilita`), con la meccanica effettiva (base più varianti) e le specializzazioni
-  come passive sempre attive. Le abilità scritte sulle schede non passano di qui: non si usano più.
+  che un personaggio conosce (`pg_abilita`), con la meccanica effettiva (base più varianti). L'abilità concessa da
+  una specializzazione è un'abilità sua come le altre (D112): arriva al motore con la sua istanza. Le abilità scritte
+  sulle schede non passano di qui: non si usano più.
 - **Il paradigma (D10)**: quando usa un'abilità il giocatore sceglie con quale nodo dell'albero la esegue. Più nodi
   dello stesso albero si combinano solo se ciascuno è padroneggiato, e i gradi si sommano. Lo verifica `paradigma`,
   l'unico punto che lo fa, con le letture del grado di app/pg_abilita.py.
@@ -16,15 +17,13 @@ D30, D59).
     lo stesso (D30), con grado 0 in quella sfera.
   - Un **miracolo** e le abilità dei titoli non hanno un albero: il nodo è l'istanza stessa.
   - **Che cosa decide il nodo scelto (D64, D84)**: il grado usato (quello dell'abilità del nodo: il suo nodo
-    padroneggiato, D100), le passive applicate e dove l'uso si registra (`registra`: solo sui nodi scelti; gli
+    padroneggiato, D100), che cosa è **in uso** e dove l'uso si registra (`registra`: solo sui nodi scelti; gli
     antenati non ricevono storico).
-  - **Le passive applicate (D84, D100)**: una passiva appartiene al suo nodo e **vale usando quel nodo o un suo
-    discendente**. Quindi valgono quelle del nodo scelto e di **tutti i suoi antenati**, lungo ogni linea (D99: una
-    sintesi eredita da entrambi i genitori, e un antenato comune conta una volta), e per un incantesimo o un miracolo
-    le sue. Un nodo padroneggiato porta le passive di tutti i percorsi fusi in lui. Tacciono per quell'azione le
-    specializzazioni di **ogni altra abilità** di chi agisce: rami fratelli, discendenti, altri alberi (`esclusi`,
-    calcolati da `_esclusi`). Vale anche per i **bonus alla scheda** legati a un nodo: `attivi` dice quali
-    definizioni sono in uso, e da lì chi prepara l'azione calcola i valori di chi agisce (`modificatori.del_portatore`).
+  - **Che cosa è in uso (D84, D112)**: l'abilità usata, i nodi scelti e **tutti i loro antenati**, lungo ogni linea
+    (D99: una sintesi discende da entrambi i genitori, e un antenato comune conta una volta). È `attivi`, per id di
+    definizione. Un'abilità passiva con una condizione d'uso («usando Spada o un suo discendente») vale in
+    quell'azione se l'abilità che indica è fra quelle: lo decide `calcolo.condizione_vera`, per la scheda
+    (`modificatori.del_portatore`) e per il motore (`engine.vale`). Qui non si decide quali abilità passive valgono.
   - **Un percorso fuso si usa come il suo nodo (D100)**: chi indica l'id di un percorso (una schermata rimasta
     indietro) usa il nodo. Lo storico di un nodo comprende quello dei suoi percorsi.
   - **Il grado nella sfera (D63)**: il grado del paradigma di ogni sfera va al motore (`sfere`), dove lo legge solo
@@ -39,7 +38,7 @@ D30, D59).
   lì lo storico è suo. L'uso da solo non fa crescere nulla (D66): il progresso lo alza il Master su quell'istanza.
 - **La ricarica è dell'abilità, non dell'istanza (D86)**: nel motore ricarica, usi, cariche e contatori hanno per
   chiave il riferimento alla definizione (`chiave_uso`), la stessa per tutte le istanze. Gli usi disponibili per
-  ricarica li dice la funzione unica dei modificatori: `per_motore` passa al motore quelli delle passive
+  ricarica li dice la funzione unica dei modificatori: `per_motore` passa al motore quelli delle abilità passive
   (`usi_ricarica.mods`), il motore aggiunge quelli degli status (app/ricariche.py tiene la riga).
 """
 from __future__ import annotations
@@ -62,7 +61,6 @@ from .models import PgAbilita, Roll, RollNodo, UsoAbilita, UsoNodo
 
 Portatore = PA.Portatore
 PREFISSO = "ist:"       # la chiave nel motore di un'abilità del catalogo: "ist:<id dell'istanza>"
-PREFISSO_SPEC = "spec:"  # la chiave nel motore di una specializzazione: "spec:<id della particolarità>"
 MAX_ESITO = 2000
 MAX_NODI = 12
 BACKLASH_OVERCAST = 2  # ciò che l'overcast aggiunge alla gravità del backlash (rules.backlash)
@@ -174,7 +172,7 @@ def alberi(db: Session, p: Portatore, r: PgAbilita) -> list[dict]:
 
 
 def _attivi(db: Session, scelte: Iterable[int]) -> list[int]:
-    """**Le definizioni in uso** (D84, D100): le abilità `scelte` (id delle definizioni: i nodi del paradigma e, se
+    """**Le definizioni in uso** (D84, D112): le abilità `scelte` (id delle definizioni: i nodi del paradigma e, se
     non è una skill, l'abilità usata) con **tutti i loro antenati**, ognuno una volta sola anche se ci si arriva da
     due genitori (D99). La catena dei genitori è quella di `abilita.catena` (D64)."""
     madri = AB.genitori(db)
@@ -182,18 +180,6 @@ def _attivi(db: Session, scelte: Iterable[int]) -> list[int]:
     for sid in dict.fromkeys(scelte):
         out += [a for a in ST.catena_di(madri, sid) if a not in out]
     return out
-
-
-def _esclusi(db: Session, p: Portatore, attivi: Iterable[int]) -> list[int]:
-    """**Le passive che tacciono (D84, D100)**: gli id dei nodi del portatore che hanno delle specializzazioni e la
-    cui abilità non è fra quelle in uso (`attivi`, da `_attivi`). Una passiva vale usando il suo nodo o un suo
-    discendente: tacciono i rami fratelli, i discendenti e ogni altro albero. Si ragiona sulle definizioni: del nodo
-    scelto e di ogni disciplina da cui deriva valgono le passive di tutti i percorsi (`pg_abilita.nodi_con_passive`
-    le riporta al nodo). Senza nulla in uso non tace nulla: non c'è un'azione."""
-    attivi = set(attivi)
-    if not attivi:
-        return []
-    return sorted(nid for nid, aid in PA.nodi_con_passive(db, p).items() if aid not in attivi)
 
 
 def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | None = None) -> dict:
@@ -207,11 +193,8 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     Ritorna {nodi[id…] (tutti, da registrare), alberi[{sfera_id, sfera, nodi[id…], nomi[…], grado}],
     grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio, overcast, note[righe per il registro],
     sfere {id della sfera: grado del suo paradigma} (D63: lo legge solo la formula che lo cita),
-    attivi[id di definizione…] (D100: le abilità in uso con tutti i loro antenati: sotto quei nodi valgono le
-    passive e i bonus alla scheda),
-    esclusi[id…] (D84, D100: i nodi di chi agisce con delle specializzazioni che non sono né scelti né antenati di
-    uno scelto: rami fratelli, discendenti, altri alberi. Le loro passive tacciono per questa azione. Le passive
-    del nodo scelto e di tutti i suoi antenati valgono)}.
+    attivi[id di definizione…] (D84, D112: le abilità in uso con tutti i loro antenati. Un'abilità passiva con una
+    condizione d'uso vale in questa azione se l'abilità che indica è fra queste)}.
     Un percorso fuso in un nodo (D100) vale come il suo nodo: `r` e i nodi scelti si leggono così.
     **Il grado usato**: per una skill, quello del paradigma del suo albero; per un incantesimo, un miracolo o
     un'abilità di un titolo, quello dell'abilità (`grado_abilita`, D62: due «Dardo Arcano» a X valgono 20): il
@@ -255,7 +238,7 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     else:
         grado = PA.grado_abilita(db, r)
     livello = a.livello_lancio if a.sottotipo == "incantesimo" else None
-    # D100: ciò che è in uso. I nodi scelti; un incantesimo, un miracolo o un'attiva sono anche il proprio nodo
+    # D112: ciò che è in uso. I nodi scelti; un incantesimo, un miracolo o un'attiva sono anche il proprio nodo
     attivi = _attivi(db, usate if a.sottotipo == "skill" and usate else [*usate, r.abilita_id])
     overcast = False
     for t in out_alberi:
@@ -270,7 +253,7 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
             "efficacia": a.efficacia or grado, "livello_lancio": livello, "overcast": overcast, "note": note,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
-            "attivi": attivi, "esclusi": [n for n in _esclusi(db, p, attivi) if n not in tutti]}
+            "attivi": attivi}
 
 
 def _nodo_id(db: Session, istanza_id: int) -> int:
@@ -286,9 +269,10 @@ def per_anteprima(par: Mapping) -> dict:
 
 def per_azione(par: Mapping) -> dict:
     """Ciò che del paradigma serve al motore (`azione["uso"]`): il grado, l'efficacia, le righe per il registro, il
-    grado del paradigma di ogni sfera (D63) e i nodi le cui passive tacciono per questa azione (D84)."""
+    grado del paradigma di ogni sfera (D63) e le abilità in uso con i loro antenati (`attivi`, D112: da lì il
+    motore sa quali abilità passive con una condizione d'uso valgono in questa azione)."""
     return {"grado": par["grado"], "efficacia": par["efficacia"], "note": list(par["note"]),
-            "sfere": dict(par.get("sfere") or {}), "esclusi": list(par.get("esclusi") or [])}
+            "sfere": dict(par.get("sfere") or {}), "attivi": list(par.get("attivi") or [])}
 
 
 def gradi_sfere(db: Session, p: Portatore) -> dict[str, dict]:
@@ -358,10 +342,24 @@ def nome_istanza(x: Mapping) -> str:
     return f" ({quale})" if quale else ""
 
 
+MECH_PASSIVA_VUOTA = {"v": 1, "tipo": "passiva"}  # un'abilità passiva fatta solo di modificatori
+
+
 def per_motore(db: Session, p: Portatore) -> list[dict]:
-    """**Le abilità che il personaggio può usare**, nella forma che il motore riceve (engine.py, «Abilità»): solo
+    """**Le abilità del personaggio per il motore**, nella forma che il motore riceve (engine.py, «Abilità»): solo
     quelle del catalogo che conosce (D59) e che hanno una meccanica. Di ognuna la meccanica effettiva (base più
-    varianti); ogni specializzazione è una passiva sempre attiva a sé.
+    varianti). **L'abilità concessa da una specializzazione è un'abilità come le altre** (D112): ha la sua istanza e
+    arriva qui con quella; non c'è una voce a parte per la specializzazione.
+    Ogni abilità porta:
+    - `vale_usando` ({abilita_id, nome} oppure None): la condizione d'uso di un'abilità passiva (D112). Il motore
+      decide con quella se la passiva vale nell'azione in corso (`engine.vale`);
+    - `modificatori` (solo un'abilità passiva che ne ha): le sue righe sul **costo dell'azione** e sull'**intensità
+      di uno status applicato** (D112), che si leggono solo durante un'azione. Un'abilità passiva fatta solo di
+      queste righe arriva al motore lo stesso, con una meccanica vuota. Quelle di un'abilità avuta per uno status
+      non sono qui: il motore le legge dallo stato, dal vivo, come ogni cosa che uno status dà;
+    - `usi_ricarica` {mods} e `potenza` {…, mods}: i modificatori che lo scontro non ricalcola da solo. Si leggono
+      **usando quell'abilità**: una riga con una condizione d'uso c'è solo se è vera con l'abilità e le definizioni
+      da cui deriva (il paradigma scelto al momento non le aggiunge: scelta 2331).
     Le etichette di un incantesimo comprendono sempre le sue sfere, per riferimento (D3: si derivano, non si scrivono
     a mano); quelle di un miracolo il suo dio, allo stesso modo (il dio è della definizione: non si scrive il suo nome
     fra le etichette). `mostra` e `citate` portano i nomi letti adesso dal catalogo, per la plancia e per il registro: il
@@ -372,59 +370,65 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     tab = AB.tabella(db)
     righe = {r.id: r for r in PA._righe(db, p)}
     potenze = PA.potenza_per_motore(db, p, conosciute)
-    # D86: i modificatori sugli usi per ricarica che lo scontro non ricalcola da solo (quelli delle passive); quelli
-    # degli status li legge il motore dallo stato, dal vivo
-    usi = [m for m in calcolo.senza_vivi(MOD.del_portatore(db, p)) if m.get("bersaglio_tipo") == calcolo.USI_RICARICA]
+    # i modificatori che lo scontro non ricalcola da solo (quelli delle abilità passive); quelli degli status li
+    # legge il motore dallo stato, dal vivo
+    fissi = calcolo.senza_vivi(MOD.del_portatore(db, p))
+    usi = [m for m in fissi if m.get("bersaglio_tipo") == calcolo.USI_RICARICA]  # D86
+    di_azione: dict[int, list[dict]] = {}  # D112: costo e intensità di uno status, per istanza della passiva
+    for m in fissi:
+        origine = m.get("origine") or {}
+        if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS) and origine.get("tipo") == "abilita" \
+                and origine.get("istanza") is not None:
+            di_azione.setdefault(origine["istanza"], []).append({k: v for k, v in m.items() if k != "tace"})
     out: list[dict] = []
     for x in conosciute:
         r = righe[x["id"]]
         # D62: il grado con cui l'abilità si usa è quello dell'abilità, con tutte le sue istanze. Più istanze della
         # stessa abilità sono voci distinte (ognuna ha il suo storico): il nome dice quale
         # D81: accanto al livello concesso, le istanze del personaggio si dicono «personali». Quella nata al primo uso
-        # è la stessa abilità, senza nulla di suo: finché la concessione vale non è una voce a sé (le sue
-        # specializzazioni, se ne avesse, restano passive attive)
+        # è la stessa abilità, senza nulla di suo: finché la concessione vale non è una voce a sé
         nome = x["nome"] + nome_istanza(x)
         doppia = x["provvisoria"] and x["concessa_id"] is not None and not x["varianti"]
+        # D86, D112: gli usi per ricarica si leggono usando l'abilità
+        suoi_usi = [m for m in calcolo.per_usi_ricarica(calcolo.nel_contesto(usi, x["deriva_catena"]), x["abilita_id"])
+                    if not m.get("tace")]
         base = {"istanza_id": x["id"], "abilita_id": x["abilita_id"], "tipo_abilita": x["tipo"], "fonte": "catalogo",
                 "grado": x["grado_abilita"], "efficacia": x["efficacia"] or x["grado_abilita"],
                 "livello_lancio": x["livello_lancio"],
                 # D64: una specializzazione è anche la disciplina da cui deriva: chi cita la madre trova anche lei
                 "antenati": list(x["deriva_catena"][1:]),
+                # D112: la condizione d'uso di un'abilità passiva («usando quell'abilità o un suo discendente»)
+                "vale_usando": ({"abilita_id": x["vale_usando_id"], "nome": (x.get("vale_usando") or {}).get("nome")}
+                                if x.get("vale_usando_id") is not None else None),
                 # la potenza di un miracolo per chi lo invoca ({a, b, fede, mods}: D16, D27): il motore la legge da
                 # qui per gli effetti con base `potenza`. Senza, un effetto così varrebbe 0. `mods` = i modificatori
                 # che lo scontro non ricalcola da solo (passo 8); quelli degli status li aggiunge il motore, dal vivo
                 **({"potenza": potenze[x["id"]]} if x["id"] in potenze else {}),
-                **({"usi_ricarica": {"mods": calcolo.per_usi_ricarica(usi, x["abilita_id"])}}
-                   if calcolo.per_usi_ricarica(usi, x["abilita_id"]) else {})}
-        if x["mech"] and not doppia:
-            grezza = dict(x["mech"])
-            if x["tipo"] == "incantesimo":
-                grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
-                                                          *(TD.rif_voce(s) for s in x["sfere_ids"])]))[:12]
-            elif x["tipo"] == "miracolo" and x.get("dio_id") is not None:
-                grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
-                                                          TD.rif_voce(x["dio_id"])]))[:12]
-            m, errori = MECH.parse(grezza)
-            if m is not None and not errori:
-                salvata = MECH.dump(m)
-                nomi = AB.mech_con_nomi(tab, salvata) or {}
-                trees = alberi(db, p, r)
-                # D63: il grado nelle sfere con il paradigma predefinito; l'azione porta quello scelto (`uso.sfere`)
-                sfere = {str(t["sfera_id"]): sum(n["grado"] for n in t["nodi"] if n["id"] in t["predefinito"])
-                         for t in trees if t["sfera_id"] is not None}
-                out.append({**base, "id": chiave(x["id"]), "nome": nome, "mech": salvata,
-                            "descrizione": (x["mech_testo"] or x["descrizione"] or "")[:300],
-                            "citate": _citate(salvata, tab),
-                            "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])},
-                            "paradigma": trees, **({"gradi_sfere": sfere} if sfere else {})})
-        for s in x["specializzazioni"]:
-            m, errori = MECH.parse(PA.come_passiva(s["mech"]))
-            if m is None or errori:
-                continue
-            salvata = MECH.dump(m)
-            out.append({**base, "id": f"{PREFISSO_SPEC}{s['id']}", "particolarita_id": s["id"],
-                        "nome": f"{nome}: specializzazione del ciclo {s['ciclo_nodo']}", "mech": salvata,
-                        "descrizione": (s["mech_testo"] or "")[:300], "citate": _citate(salvata, tab)})
+                **({"usi_ricarica": {"mods": suoi_usi}} if suoi_usi else {}),
+                **({"modificatori": di_azione[x["id"]]} if x["tipo"] == "passiva" and x["id"] in di_azione else {})}
+        grezza = dict(x["mech"]) if x["mech"] else (dict(MECH_PASSIVA_VUOTA) if base.get("modificatori") else None)
+        if grezza is None or doppia:
+            continue
+        if x["tipo"] == "incantesimo":
+            grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
+                                                      *(TD.rif_voce(s) for s in x["sfere_ids"])]))[:12]
+        elif x["tipo"] == "miracolo" and x.get("dio_id") is not None:
+            grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
+                                                      TD.rif_voce(x["dio_id"])]))[:12]
+        m, errori = MECH.parse(grezza)
+        if m is None or errori:
+            continue
+        salvata = MECH.dump(m)
+        nomi = AB.mech_con_nomi(tab, salvata) or {}
+        trees = alberi(db, p, r)
+        # D63: il grado nelle sfere con il paradigma predefinito; l'azione porta quello scelto (`uso.sfere`)
+        sfere = {str(t["sfera_id"]): sum(n["grado"] for n in t["nodi"] if n["id"] in t["predefinito"])
+                 for t in trees if t["sfera_id"] is not None}
+        out.append({**base, "id": chiave(x["id"]), "nome": nome, "mech": salvata,
+                    "descrizione": (x["mech_testo"] or x["descrizione"] or "")[:300],
+                    "citate": _citate(salvata, tab),
+                    "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])},
+                    "paradigma": trees, **({"gradi_sfere": sfere} if sfere else {})})
     return out
 
 

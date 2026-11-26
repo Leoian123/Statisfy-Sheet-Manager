@@ -478,16 +478,18 @@ def test_combat_statistics_are_the_engine_closed_vocabulary():
 
 
 def test_specialization_is_a_passive_of_its_node_in_battle(client, master):
-    """Nel motore una specializzazione è una passiva a sé, legata all'istanza del suo nodo. **Non è sempre attiva**
-    (D106): quando lo scontro comincia nessuno sta agendo, e non fa nulla. Agisce nelle azioni compiute con il suo
-    nodo (tests/test_d105_d106.py)."""
+    """Nel motore l'abilità concessa da una specializzazione è un'abilità passiva del personaggio, con la sua istanza
+    (D112). Qui ha la condizione «usando Spada»: quando lo scontro comincia nessuno sta agendo, e non fa nulla.
+    Agisce nelle azioni compiute con Spada (tests/test_d105_d106.py, tests/test_d112_b.py)."""
     spada = nuova(client, master, "skill", "Spada", mech=FENDENTE)
     iid = dai(client, master, spada, grado=10)["id"]
-    particolare(client, master, iid, "specializzazioni", BONUS)
+    r = particolare(client, master, iid, "specializzazioni", BONUS)
+    [concessa] = [a for a in r["abilita"] if a["abilita_id"] == r["abilita_id"]]
     with SessionLocal() as db:
-        ab = USO.per_motore(db, db.get(Character, 1))
-        assert [(a["id"], a["mech"]["tipo"]) for a in ab] == [(f"ist:{iid}", "skill"), (ab[1]["id"], "passiva")]
-        assert ab[1]["id"].startswith("spec:") and ab[1]["istanza_id"] == iid and ab[1]["nome"].startswith("Spada: specializzazione")
+        ab = sorted(USO.per_motore(db, db.get(Character, 1)), key=lambda a: a["istanza_id"])
+        assert [(a["id"], a["mech"]["tipo"]) for a in ab] == [(f"ist:{iid}", "skill"), (f"ist:{concessa['id']}", "passiva")]
+        assert ab[1]["vale_usando"] == {"abilita_id": spada, "nome": "Spada"} and ab[0]["vale_usando"] is None
+        assert not [a for a in ab if "particolarita_id" in a]
     sc = start(client, master)
     assert sc["state"]["combattenti"]["p1"]["status"] == []
     with SessionLocal() as db:

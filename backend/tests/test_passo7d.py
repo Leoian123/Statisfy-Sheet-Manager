@@ -26,6 +26,7 @@ from test_api import kelvin_id
 from test_engine import ab, base_state, use
 from test_forge import preview, save
 from test_passo7a import cat, crea, dio, sid
+from test_passo7b import concessa_nuova  # noqa: E402
 from test_passo7b import BONUS, DARDO, INSEGUE, conosciute, dai, imposta, nodo, nuova, scheda
 
 R = "/api/richieste-abilita"
@@ -137,7 +138,7 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
     # il Master chiude il ciclo con la specializzazione: la madre resta al grado X con un ciclo chiuso e un ramo (D62)
     spec = aperte("specializzazione")
     assert len(spec) == 1
-    decidi(client, master, spec[0].id, "accettata_modificata", contenuto={"istanza_id": iid, "mech": BONUS})
+    decidi(client, master, spec[0].id, "accettata_modificata", contenuto={"istanza_id": iid, **concessa_nuova(iid, BONUS)})
     madre = nodo({"abilita": conosciute(client, master, pid=kid)}, iid)
     assert (madre["grado"], madre["cicli_chiusi"], madre["puo_evolvere"], madre["ciclo_chiuso"]) == (10, 1, False, True)
     assert "torna ai fondamentali" in chiedi(client, p1, "evoluzione", 422, istanza_id=iid, nuova={"nome": "Spada: Iaido"})["detail"]
@@ -231,31 +232,31 @@ def test_specialization_opens_itself_at_grade_x_and_the_master_defines_it(client
     _aid, iid = spada(client, master, kid, grado=9)
     assert aperte("specializzazione") == []
     # il giocatore non la propone, e prima del grado X non la apre nessuno
-    assert "grado 9" in chiedi(client, master, "specializzazione", 422, istanza_id=iid, mech=BONUS)["detail"]
+    assert "grado 9" in chiedi(client, master, "specializzazione", 422, istanza_id=iid)["detail"]
     r = imposta(client, master, iid, grado=10)
     tid = r["richiesta_id"]
     t = client.get(f"/api/tickets/{tid}", headers=p1)  # il proprietario del PG la vede e può scrivere nei messaggi
     assert t.status_code == 200 and t.json()["to_me"] is True
     t = t.json()
-    assert (t["decisione_tipo"], t["autore_tipo"], t["contenuto"]) == ("specializzazione", "sistema", {"istanza_id": iid, "mech": None, "contesto_dio": None, "modificatori": None})
+    assert (t["decisione_tipo"], t["autore_tipo"], t["contenuto"]) == ("specializzazione", "sistema", {"istanza_id": iid, "abilita_id": None, "nuova": None, "contesto_dio": None})
     assert imposta(client, master, iid, pct=50).get("richiesta_id") is None  # una sola in attesa per ciclo
     assert len(aperte("specializzazione")) == 1
-    assert "definisce il Master" in chiedi(client, p1, "specializzazione", 422, istanza_id=iid, mech=BONUS)["detail"]
+    assert "definisce il Master" in chiedi(client, p1, "specializzazione", 422, istanza_id=iid)["detail"]
     assert client.post(f"/api/tickets/{tid}/messages", json={"text": "La vorrei sulla precisione"}, headers=p1).status_code == 200
     # senza contenuto non si accetta così com'è: resta aperta e nulla cambia
     assert "con modifiche" in decidi(client, master, tid, "accettata", 422)["detail"]
-    # una specializzazione aggiunge e basta
-    r = decidi(client, master, tid, "accettata_modificata", 422, contenuto={"istanza_id": iid, "mech": {**BONUS, "cooldown": {"valore": 1}}})
-    assert "non la riscrive" in r["detail"]
+    # una specializzazione concede un'abilità passiva o attiva del catalogo (D112)
+    r = decidi(client, master, tid, "accettata_modificata", 422, contenuto={"istanza_id": iid, "abilita_id": _aid})
+    assert "passiva o un'abilità attiva" in r["detail"]
     with SessionLocal() as db:
         assert db.get(Ticket, tid).status == "aperta" and db.get(PgAbilita, iid).grado == 10
-    fatta = decidi(client, master, tid, "accettata_modificata", contenuto={"istanza_id": iid, "mech": BONUS})
+    fatta = decidi(client, master, tid, "accettata_modificata", contenuto={"istanza_id": iid, **concessa_nuova(iid, BONUS)})
     assert fatta["esito"]["risultato"]["ciclo"] == 1
     a = nodo({"abilita": conosciute(client, master, pid=kid)}, iid)
     assert (a["grado"], a["pct"], a["cicli_chiusi"]) == (10, 50, 1)  # D62: resta al grado X, non torna al grado I
     assert a["specializzazioni"][0]["ticket_id"] == tid and a["specializzazioni"][0]["grado_nascita"] == 10
     # una decisione chiusa non si ripete
-    assert decidi(client, master, tid, "accettata_modificata", 409, contenuto={"istanza_id": iid, "mech": BONUS})["detail"]
+    assert decidi(client, master, tid, "accettata_modificata", 409, contenuto={"istanza_id": iid})["detail"]
 
 
 def test_ability_given_at_grade_x_asks_for_its_specialization(client, master):
@@ -434,11 +435,11 @@ def test_power_base_only_in_miracles_and_needs_both_numbers(client, master):
     ok = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)
     d = next(a for a in ok["abilita"] if a["id"] == ok["id"])
     assert d["usa_potenza"] is True and "100% della potenza" in d["mech_testo"]
-    # una specializzazione è una passiva a sé: non usa la potenza
+    # l'abilità passiva che una specializzazione concede è una passiva: non usa la potenza
     kid = kelvin_id(client, master)
     iid = dai(client, master, ok["id"], pid=kid, grado=10)["id"]
-    r = client.post(f"/api/abilita/istanze/{iid}/specializzazioni", headers=master,
-                    json={"mech": {"effetti": [{**CURA["effetti"][0], "trigger": {"evento": "quando_colpisce"}}]}})
+    r = client.post(f"/api/abilita/istanze/{iid}/specializzazioni", headers=master, json=concessa_nuova(
+        iid, {"effetti": [{**CURA["effetti"][0], "trigger": {"evento": "quando_colpisce"}}]}))
     assert r.status_code == 422 and "solo dei miracoli" in r.json()["detail"]
 
 

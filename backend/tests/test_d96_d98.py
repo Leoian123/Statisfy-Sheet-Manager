@@ -56,10 +56,11 @@ def due_usi(client, master, abilita_id, nome="Doppio dardo") -> int:
 
 
 def correggi(client, h, mods, atteso=200) -> dict:
-    """Il Master corregge i modificatori dell'ultima specializzazione nata."""
+    """Il Master corregge, nel catalogo, i modificatori dell'abilità passiva concessa dall'ultima specializzazione
+    nata (D112: una specializzazione non ha righe sue)."""
     with SessionLocal() as db:
-        pid = db.scalar(select(func.max(Particolarita.id)))
-    r = client.patch(f"/api/abilita/particolarita/{pid}", json={"modificatori": mods}, headers=h)
+        aid = db.get(Particolarita, db.scalar(select(func.max(Particolarita.id)))).abilita_id
+    r = client.patch(f"/api/abilita/{aid}", json={"modificatori": mods}, headers=h)
     assert r.status_code == atteso, r.text
     return r.json()
 
@@ -414,15 +415,13 @@ def test_d98_d100_the_uses_of_a_specialization_count_only_under_its_node(client,
     i = dai(client, master, iaido, grado=10)["id"]
     f = dai(client, master, scherma)["id"]
     usi = lambda: tuple(stato(client, master, x)[2] for x in (s, i, f))  # noqa: E731
-    # la specializzazione di Iaido: il ramo fratello e la madre non stanno sotto il suo nodo → non varrebbe mai, e
-    # l'editor la rifiuta (D105), dicendo perché
-    for fuori in (scherma, spada):
-        r = specializza(client, master, i, [usi_mod(fuori, 2, "imposta")], atteso=422)
-        assert "non sta sotto quel nodo" in r["detail"] and "passiva generale" in r["detail"]
+    # D112: la specializzazione di Iaido concede una passiva «usando Iaido» con gli usi di Iaido, del ramo fratello e
+    # della madre. Nulla è rifiutato; gli usi di un'abilità si leggono usandola, e usando Scherma o Spada la
+    # condizione «usando Iaido» è falsa: quelle due righe non contano
     assert usi() == (1, 1, 1)
-    specializza(client, master, i, [usi_mod(iaido, 2, "imposta")])            # il suo nodo → vale
+    specializza(client, master, i, [usi_mod(iaido, 2, "imposta"), usi_mod(scherma, 2, "imposta"), usi_mod(spada, 2, "imposta")])
     [sp] = istanze_di(client, master, iaido)["sue"][0]["specializzazioni"]
-    assert [(m["sotto_il_nodo"], m["non_ammesso"]) for m in sp["modificatori"]] == [(True, None)]   # la scheda lo dice
+    assert sp["abilita"]["vale_usando"] == {"id": iaido, "nome": "Spada: Iaido"} and len(sp["modificatori"]) == 3
     assert usi() == (1, 2, 1)
     # la specializzazione della Spada: un discendente sta sotto il suo nodo → vale
     specializza(client, master, s, [usi_mod(scherma, 3, "imposta")])
@@ -443,10 +442,8 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
     assert "almeno 1" in specializza(client, master, iid, [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
     buona = passiva(client, master, "Mano lesta", [usi_mod(dardo)])["id"]
     assert "che si usa" in specializza(client, master, iid, [usi_mod(buona)], atteso=422)["detail"]
-    # una specializzazione vale solo sotto il suo nodo (D100): gli usi di un'abilità di un altro albero non
-    # varrebbero mai, e l'editor li rifiuta (D105). Quelli del suo nodo sì
-    assert "non sta sotto quel nodo" in specializza(client, master, iid, [usi_mod(altro, 2)], atteso=422)["detail"]
-    specializza(client, master, iid, [usi_mod(dardo, 2)])
+    # la passiva concessa vale «usando Dardo Arcano»: gli usi di un'altra abilità, scritti lì, non contano (D112)
+    specializza(client, master, iid, [usi_mod(dardo, 2), usi_mod(altro, 2)])
     assert stato(client, master, a2)[2] == 1 and stato(client, master, iid)[2] == 3
     # si somma alle altre fonti con le regole di sempre (D17)
     dai(client, master, buona)
@@ -456,11 +453,11 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
     # una richiesta di specializzazione tiene l'abilità scelta fino alla decisione del Master
     with SessionLocal() as db:
         r = db.get(PgAbilita, iid)
-        assert MOD.valide_per_istanza(db, r, [usi_mod(dardo, 2, "imposta")]) == [
+        assert r is not None and MOD.valide_per_nuova(db, [usi_mod(dardo, 2, "imposta")]) == [
             {"id": None, "bersaglio_tipo": "usi_ricarica", "abilita_id": dardo, "statistica_id": None, "risorsa_id": None,
-             "derivata": None, "parametro": None, "tipo": "imposta", "valore": 2.0}]
-        # il database dice lo stesso: da una specializzazione la riga è accettata, senza abilità no
-        pid = db.scalar(select(func.max(Particolarita.id)))
+             "status_id": None, "derivata": None, "parametro": None, "tipo": "imposta", "valore": 2.0}]
+        # il database dice lo stesso: sull'abilità concessa la riga è accettata, senza abilità indicata no
+        pid = db.get(Particolarita, db.scalar(select(func.max(Particolarita.id)))).abilita_id
 
         def rifiutata(**campi) -> bool:
             db.add(Modificatore(**{"tipo": "aumenta", "fonte": "passiva", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
@@ -471,8 +468,8 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
                 return True
             db.rollback()
             return False
-        assert not rifiutata(particolarita_id=pid, abilita_id=dardo)
-        assert rifiutata(particolarita_id=pid) and rifiutata(particolarita_id=pid, abilita_id=dardo, derivata="evasione")
+        assert not rifiutata(voce_id=pid, abilita_id=dardo)
+        assert rifiutata(voce_id=pid) and rifiutata(voce_id=pid, abilita_id=dardo, derivata="evasione")
 
 
 # ================================================================ la revisione 0029
@@ -507,7 +504,7 @@ def test_revision_0029_back_and_forth(client, master):
     dardo = dardo_arcano(client, master, UN_GIORNO)
     d1 = dai(client, master, dardo, grado=10)["id"]
     doppio = passiva(client, master, "Doppio dardo", [usi_mod(dardo)])["id"]
-    specializza(client, master, d1, [usi_mod(dardo, 2, "imposta")])
+    concessa = specializza(client, master, d1, [usi_mod(dardo, 2, "imposta")])["abilita_id"]
     usa(client, master, d1)                                               # la ricarica scorre, con un uso di due
     assert ricariche_di() == [(dardo, float(GIORNO), True, 1)]
     engine.dispose()
@@ -516,10 +513,12 @@ def test_revision_0029_back_and_forth(client, master):
     engine.dispose()
     tabella = rev._riflessa(engine.connect(), "ricarica")
     with engine.begin() as conn:
-        # il vincolo torna quello di prima; il modificatore della specializzazione si perde, quello della passiva no
+        # il vincolo torna quello di prima. D112: il modificatore non è più della specializzazione ma della passiva
+        # che lei concede, quindi resta, come quello di ogni passiva
         assert rev.solo_voce(conn) and rev.SOLO_VOCE in _vincolo(conn)
-        assert conn.execute(select(rev.modificatore.c.voce_id, rev.modificatore.c.particolarita_id)
-                            .where(rev.modificatore.c.bersaglio_tipo == "usi_ricarica")).all() == [(doppio, None)]
+        assert sorted(conn.execute(select(rev.modificatore.c.voce_id, rev.modificatore.c.particolarita_id)
+                                   .where(rev.modificatore.c.bersaglio_tipo == "usi_ricarica")).all()) == \
+            sorted([(doppio, None), (concessa, None)])
         # la ricarica in corso resta, e per il programma di prima blocca: il conto torna a zero
         assert conn.execute(select(rev.ricarica.c.secondi, rev.ricarica.c.usi)).all() == [(float(GIORNO), 0)]
         # un conto di prima di D96: usi contati di una ricarica mai partita
@@ -529,7 +528,8 @@ def test_revision_0029_back_and_forth(client, master):
     assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
     # in avanti: il conto senza ricarica si toglie; la ricarica in corso senza conto vale come usi finiti
     assert ricariche_di() == [(dardo, float(GIORNO), True, 0)] and ricariche_di(2) == []
-    assert stato(client, master, d1) == (0, GIORNO, 1, 1, 0)
+    # D112: gli usi per ricarica restano 2, perché la riga è dell'abilità passiva concessa e non si è persa
+    assert stato(client, master, d1) == (0, GIORNO, 2, 2, 0)
     assert "manca ancora" in usa(client, master, d1, atteso=422)["detail"]
     with engine.connect() as conn:
         assert not rev.solo_voce(conn) and "voce_id" not in _vincolo(conn).split("usi_ricarica")[1]
