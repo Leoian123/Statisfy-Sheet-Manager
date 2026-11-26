@@ -226,8 +226,8 @@ def test_a_cost_row_and_a_status_intensity_row_are_saved_and_read_back_with_name
     v = voc(client, master)
     assert {"v": "costo", "nome": "Costo dell'azione"} in v["bersagli"]
     assert {"v": "intensita_status", "nome": "Intensità di uno status applicato"} in v["bersagli"]
-    assert v["in_azione"] == {"bersagli": ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status"],
-                              "derivate": ["precisione", "critico", "moltFis", "moltMag"]}
+    assert v["in_azione"] == {"bersagli": ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status", "contributo"],
+                              "derivate": ["precisione", "critico", "moltFis", "moltMag", "bonusFortuna"]}  # D113 §7.1, D117
     # le righe per il calcolo portano risorsa, status e condizione
     dai(client, master, aid)
     with SessionLocal() as db:
@@ -261,7 +261,7 @@ def test_the_new_targets_are_checked(client, master):
 def test_the_database_checks_the_new_targets(client, master):
     passiva = nuova(client, master, "passiva", "Prova")
     veleno, mp = sid("veleno"), ris_id(client, master, "MP")
-    base = {"voce_id": passiva, "tipo": "somma", "fonte": "passiva", "valore": 1.0}
+    base = {"voce_id": passiva, "tipo": "somma", "valore": 1.0}
     rifiutate = [{"bersaglio_tipo": "intensita_status"},                                   # manca lo status
                  {"bersaglio_tipo": "intensita_status", "status_id": veleno, "risorsa_id": mp},
                  {"bersaglio_tipo": "costo", "status_id": veleno},                         # lo status solo per l'intensità
@@ -281,7 +281,7 @@ def test_the_database_checks_the_new_targets(client, master):
 
 
 def test_the_cost_and_status_intensity_selectors():
-    m = lambda **kw: {"tipo": "somma", "fonte": "passiva", "valore": -10, **kw}  # noqa: E731
+    m = lambda **kw: {"tipo": "somma", "effetto": "permanente", "valore": -10, **kw}  # noqa: E731
     mods = [m(bersaglio_tipo="costo", risorsa_id=11), m(bersaglio_tipo="costo", risorsa_id=None, tipo="aumenta", valore=-50),
             m(bersaglio_tipo="costo", risorsa_id=12), m(bersaglio_tipo="intensita_status", status_id=5, tipo="aumenta", valore=20),
             m(bersaglio_tipo="derivata", derivata="critico")]
@@ -313,7 +313,7 @@ def test_the_cost_and_status_intensity_selectors():
 
 def test_the_vocabulary_of_the_code_and_of_the_models_is_the_same():
     from app import models
-    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI)
+    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI) | {"contributo"}  # D113: la 0037 aggiunge `contributo`
     assert set(calcolo.NOMI_BERSAGLI) == set(calcolo.BERSAGLI)
     assert set(MOD.RigaIn.model_fields["bersaglio_tipo"].annotation.__args__) == set(calcolo.BERSAGLI)
 

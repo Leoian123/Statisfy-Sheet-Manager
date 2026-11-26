@@ -1,13 +1,16 @@
-/* L'editor dei modificatori di un'abilità passiva (passo 8, D112). Una riga = un solo bersaglio, scelto dal catalogo
-   per id (statistica, risorsa, miracolo, abilità, status) o dall'elenco chiuso delle derivate, più il tipo e il valore.
-   Un solo comportamento per tutte le abilità: nessuna regola dipende da chi la concede (un titolo, uno status, una
-   specializzazione). Quando l'abilità vale lo dice la sua condizione d'uso («Vale usando»), non questo editor: qui
-   compare solo un avviso se una riga, con quella condizione, non avrebbe mai effetto.
+/* L'editor dei modificatori di un'abilità passiva o di uno status (passo 8, D112, D113). Una riga = un solo
+   bersaglio, scelto dal catalogo per id (statistica, contributo di una statistica, risorsa, miracolo, abilità, status)
+   o dall'elenco chiuso delle derivate, più il tipo e il valore. Un solo comportamento per tutti: nessuna regola dipende
+   da chi la concede (un titolo, uno status, una specializzazione). Quando l'abilità vale lo dice la sua condizione
+   d'uso («Vale usando»), non questo editor: qui compare solo un avviso se una riga, con quella condizione, non avrebbe
+   mai effetto, e uno se una riga supera un limite del gioco (il tetto di critico e blocco, D116). Avvisi, non blocchi.
    Righe compatte: il testo intero di ognuna («STR −10%») compare passandoci sopra. Qui non si calcola nulla. */
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
-import { modificatoriApi, type BersaglioMod, type Modificatore, type TipoMod, type VocabolarioMod } from "../api/modificatori";
-import { avvisiCondizione, bozzaVuota, conBersaglio, parametriDi, testoBozza, type Bozza } from "../lib/modificatori";
+import { modificatoriApi, type BersaglioMod, type Modificatore, type ParametroContributo, type TipoMod, type VocabolarioMod } from "../api/modificatori";
+import {
+  AIUTO_CONTRIBUTO, AVVISO_LIMITE, PARAMETRI_CONTRIBUTO, avvisiCondizione, avvisoLimite, bozzaVuota, conBersaglio, parametriDi, testoBozza, type Bozza,
+} from "../lib/modificatori";
 
 /** Il vocabolario dell'editor: letto una volta, condiviso da tutti gli editor della pagina. */
 export function useVocabolarioMod(): { voc: VocabolarioMod | null; errore: string | null } {
@@ -23,18 +26,20 @@ export function useVocabolarioMod(): { voc: VocabolarioMod | null; errore: strin
 
 const TIPO_BREVE: Record<TipoMod, string> = { imposta: "imposta a", somma: "somma", aumenta: "aumenta del %" };
 const TIPO_AIUTO: Record<TipoMod, string> = {
-  imposta: "Sostituisce il valore di partenza. Se più effetti impostano lo stesso valore, uno attivo prevale su uno passivo e fra pari vince l'ultimo attivato",
+  imposta: "Sostituisce il valore di partenza. Se più effetti impostano lo stesso valore, uno in corso (uno status) prevale su uno permanente (un'abilità passiva); fra pari vince l'ultimo attivato",
   somma: "Un bonus fisso, sommato dopo l'eventuale «imposta»",
   aumenta: "Una percentuale: tutte le percentuali si sommano e si applicano una volta sola, alla fine",
 };
 const DALLA_FONTE = "Il valore non è scritto qui: è l'intensità di ciò che concede l'abilità. Per uno status è l'intensità scelta da chi lo applica («Potenziato al 20%»); per un titolo o un'altra fonte è il valore scritto nella concessione. Senza un'intensità la riga non dà nulla";
 
-export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando }: {
+export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando, chi = "abilita" }: {
   righe: Bozza[]; onChange: (righe: Bozza[]) => void;
   /** righe che l'abilità riceve da altrove e che qui si leggono soltanto */
   ereditati?: Modificatore[]; disabled?: boolean; id?: string;
   /** D112: il nome dell'abilità della condizione d'uso («Vale usando»), se c'è: serve solo per l'avviso */
   valeUsando?: string | null;
+  /** che cosa porta le righe: decide le parole dell'avviso sul limite del gioco (D116) */
+  chi?: keyof typeof AVVISO_LIMITE;
 }) {
   const { voc, errore } = useVocabolarioMod();
   if (errore) return <p className="hint bad" role="alert">Elenco dei bersagli non disponibile: {errore}</p>;
@@ -42,7 +47,10 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
   const cambia = (i: number, p: Partial<Bozza>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const voci = <T extends { id: number; archiviata: boolean }>(lista: T[], scelto: number | null) =>
     lista.filter((v) => !v.archiviata || v.id === scelto);
-  const avvisi = avvisiCondizione(righe, voc, valeUsando);
+  const limite = avvisoLimite(righe, chi);
+  const avvisi = [...(limite ? [`${limite[0].toUpperCase()}${limite.slice(1)}: il tetto di critico e blocco è un limite del gioco. Vale lo stesso, chiunque conceda ${chi === "status" ? "lo status" : "l'abilità"}.`] : []),
+                  ...avvisiCondizione(righe, voc, valeUsando)];
+  const parContributo = voc.contributo?.parametri.map((p) => p.nome) ?? PARAMETRI_CONTRIBUTO;
   return (
     <div className="stack md-editor">
       {(ereditati?.length ?? 0) > 0 && (
@@ -67,6 +75,19 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
                     {voci(voc.statistiche, b.statistica_id).map((s) => <option key={s.id} value={s.id} title={s.nome}>{s.codice} · {s.nome}</option>)}
                   </select>
                 )}
+                {b.bersaglio_tipo === "contributo" && <>
+                  <select className="input md-quale" value={b.statistica_id ?? ""} aria-label={`Modificatore ${i + 1}: statistica del contributo`} disabled={disabled}
+                          title="Il contributo di questa statistica in ogni formula che la legge (Bonus Fortuna, Evasione, difese, massimi…)"
+                          onChange={(e) => cambia(i, { statistica_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Scegli…</option>
+                    {voci(voc.statistiche, b.statistica_id).map((s) => <option key={s.id} value={s.id} title={s.nome}>{s.codice} · {s.nome}</option>)}
+                  </select>
+                  <select className="input md-par" value={b.parametro} aria-label={`Modificatore ${i + 1}: parametro del contributo`} disabled={disabled}
+                          title={AIUTO_CONTRIBUTO[b.parametro as ParametroContributo] ?? "Fattore o divisore del contributo"}
+                          onChange={(e) => cambia(i, { parametro: e.target.value })}>
+                    {parContributo.map((p) => <option key={p} value={p} title={AIUTO_CONTRIBUTO[p]}>{p}</option>)}
+                  </select>
+                </>}
                 {b.bersaglio_tipo === "risorsa_max" && (
                   <select className="input md-quale" value={b.risorsa_id ?? ""} aria-label={`Modificatore ${i + 1}: risorsa`} disabled={disabled}
                           onChange={(e) => cambia(i, { risorsa_id: e.target.value ? Number(e.target.value) : null })}>

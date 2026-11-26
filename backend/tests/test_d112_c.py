@@ -97,7 +97,7 @@ def fotografia(db) -> dict:
         "status": {d["nome"]: {
             "flags": d["flags"], "flags_propri": sorted(d["flags_propri"]),
             "comportamenti": sorted((c["flag"], c["abilita"], nomi[c["da_id"]]) for c in d["comportamenti"]),
-            "modificatori": sorted((m["passiva"]["nome"], m["testo"], m["fonte"]) for m in d["modificatori"])}
+            "modificatori": sorted((m["passiva"]["nome"], m["testo"], m["effetto"]) for m in d["modificatori"])}
             for d in defs},
         "passive": passive_,
         "concessioni": sorted((nomi[sid_], c["oggetto"], c["vincolata"], str(c["parametri"]))
@@ -126,11 +126,11 @@ def test_d17_seven_cases_on_re_dei_giochi_and_all_in(client, master):
     d = bf()
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["nome"], scartata["fonte"], scartata["valore"]) == ("Re dei Giochi", "passiva", 50)
-    assert scartata["motivo"] == "un effetto attivo prevale su uno passivo: Tutto sul piatto"
+    assert (scartata["nome"], scartata["effetto_tipo"], scartata["valore"]) == ("Re dei Giochi", "permanente", 50)
+    assert scartata["motivo"] == "un effetto in corso prevale su uno permanente: Tutto sul piatto"
     [applicata] = d["modificatori"]["applicati"]
-    assert (applicata["nome"], applicata["concessa_da"], applicata["concessa_da_tipo"], applicata["fonte"],
-            applicata["effetto"], applicata["origine"]) == ("Tutto sul piatto", "All In", "status", "attiva", "= 1", "status")
+    assert (applicata["nome"], applicata["concessa_da"], applicata["concessa_da_tipo"], applicata["effetto_tipo"],
+            applicata["effetto"], applicata["origine"]) == ("Tutto sul piatto", "All In", "status", "in_corso", "= 1", "status")
     # 4. «All In» scade → 30
     togli(client, master, ist)
     assert bf()["value"] == 30
@@ -152,7 +152,7 @@ def test_d17_seven_cases_on_re_dei_giochi_and_all_in(client, master):
     assert d["value"] == 150
     assert {(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]} == {
         ("Tutto sul piatto", "vince l'ultimo attivato: Azzardo prudente"),
-        ("Re dei Giochi", "un effetto attivo prevale su uno passivo: Azzardo prudente")}
+        ("Re dei Giochi", "un effetto in corso prevale su uno permanente: Azzardo prudente")}
 
 
 # ================================================================ i tre status di partenza
@@ -166,8 +166,8 @@ def test_two_death_weaknesses_lower_every_stat_by_twenty_percent_and_the_explana
     for codice, v in prima["totals"].items():
         assert una["totals"][codice] == pytest.approx(v * 0.9), codice
     [x] = dello_status(una)
-    assert (x["nome"], x["concessa_da"], x["concessa_da_id"], x["vincolata"], x["fonte"], x["effetto"]) == (
-        "Corpo provato dalla morte", "Debolezza post-mortem", deb, True, "attiva", "−10%")
+    assert (x["nome"], x["concessa_da"], x["concessa_da_id"], x["vincolata"], x["effetto_tipo"], x["effetto"]) == (
+        "Corpo provato dalla morte", "Debolezza post-mortem", deb, True, "in_corso", "−10%")
     togli(client, master, ist)
     applica(client, master, kid, deb, stack=2)
     due = scheda(client, p1, kid)
@@ -319,7 +319,7 @@ def test_a_status_acts_on_a_creature_that_has_no_catalog_abilities(client, maste
         db.flush()
         SI.applica(db, esemplare, status.id_di(db, "Debolezza post-mortem"), stack=2)
         mods = MOD.del_portatore(db, esemplare)
-        assert len(mods) == 11 and {(m["fonte"], m["tipo"], m["valore"]) for m in mods} == {("attiva", "aumenta", -20.0)}
+        assert len(mods) == 11 and {(m["effetto"], m["tipo"], m["valore"]) for m in mods} == {("in_corso", "aumenta", -20.0)}
         assert {(m["origine"]["nome"], m["origine"]["fonte_nome"]) for m in mods} == {
             ("Corpo provato dalla morte", "Debolezza post-mortem ×2")}
         SI.applica(db, esemplare, status.id_di(db, "Veleno"), valore=5)
@@ -391,7 +391,7 @@ def test_status_with_modifiers_is_rejected_and_the_two_quick_gestures_create_gra
     with SessionLocal() as db:
         a = db.get(Abilita, c["oggetto_id"])
         assert a.sottotipo == "passiva" and a.voce.descrizione == "Bonus di «Furia»."
-        assert [m.fonte for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == a.voce_id))] == ["passiva"]
+        assert len(db.scalars(select(Modificatore).where(Modificatore.voce_id == a.voce_id)).all()) == 1
     # il gesto «aggiungi un comportamento»: lo status concede la passiva di quel comportamento, che c'è già
     stordito = per_nome(catalogo_status(client, master), "Stordito")
     r = client.patch(f"{S}/{furia['id']}", json={"comportamenti": ["salta_turno", "scudo"]}, headers=master)
@@ -476,7 +476,7 @@ def test_a_valueless_row_takes_the_intensity_from_the_grant(client, master, p1):
     c = scheda(client, p1, kid)
     assert c["totals"]["STR"] == prima + 20
     [x] = [x for x in riga(c, "STR")["modificatori"]["applicati"] if x["nome"] == "Vigore"]
-    assert (x["effetto"], x["fonte"], x["concessa_da"], x["concessa_da_tipo"]) == ("+20", "passiva", "Braccio di ferro", "titolo")
+    assert (x["effetto"], x["effetto_tipo"], x["concessa_da"], x["concessa_da_tipo"]) == ("+20", "permanente", "Braccio di ferro", "titolo")
     togli_titolo(client, master, kid, tid)
     # senza `valore` non dà nulla, e la spiegazione lo dice
     t2 = titolo(client, master, "Braccio stanco", concessioni=[{"oggetto_id": vigore, "vincolata": True}])["id"]
@@ -618,8 +618,8 @@ def test_revision_0033_moves_an_unforeseen_status_to_a_passive_named_after_it(cl
         d = next(x for x in status.definizioni(db) if x["nome"] == "Furia")
         assert d["flags"] == ["rimosso_dal_riposo", "salta_turno"] and d["flags_propri"] == ["rimosso_dal_riposo"]
         [m] = d["modificatori"]
-        assert (m["id"], m["passiva"]["nome"], m["testo"], m["fonte"], m["valore"]) == (
-            riga_id, "Effetto di Furia (passiva)", "STR +valore%", "passiva", None)
+        assert (m["id"], m["passiva"]["nome"], m["testo"], m["effetto"], m["valore"]) == (
+            riga_id, "Effetto di Furia (passiva)", "STR +valore%", "permanente", None)
         assert [(c["flag"], c["abilita"]) for c in d["comportamenti"]] == [("salta_turno", "Turno saltato")]
         assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == furia)) == 0
         assert {(c.vincolata, db.get(Voce, c.oggetto_id).nome) for c in db.scalars(
@@ -685,7 +685,7 @@ def test_ricomponi_reads_behaviours_and_modifiers_from_abilities_whatever_grants
         pg = db.get(Character, 1)
         SI.applica(db, pg, s.voce_id)
         [riga_] = [m for m in MOD.del_portatore(db, pg) if m["origine"].get("abilita_id") == guardia]
-        assert riga_["tace"] == "vale solo usando «Spada» o un suo discendente" and riga_["fonte"] == "attiva"
+        assert riga_["tace"] == "vale solo usando «Spada» o un suo discendente" and riga_["effetto"] == "in_corso"
         [riga_] = [m for m in MOD.del_portatore(db, pg, in_uso=[spada]) if m["origine"].get("abilita_id") == guardia]
         assert not riga_.get("tace") and riga_["valore"] == 3
         # l'istanza che il personaggio ha per lo status non si conta una seconda volta fra le sue passive

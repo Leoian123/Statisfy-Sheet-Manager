@@ -1089,9 +1089,8 @@ class RollNodo(Base):
 
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
-_FONTI_MODIFICATORE = ("passiva", "attiva")
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                          "intensita_status")
+                          "intensita_status", "contributo")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
@@ -1111,19 +1110,27 @@ _BERSAGLIO_COERENTE = (
     "AND abilita_id IS NULL) OR "
     # D112: l'intensità di uno status nel momento in cui un'azione lo applica (`status_id` obbligatorio)
     "(bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
-    "AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)")
+    "AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR "
+    # D113 §5: il contributo di una statistica in ogni formula che la legge (`parametro`: `fattore` o `divisore`)
+    "(bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL "
+    "AND parametro IN ('fattore', 'divisore') "
+    "AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL)")
 
 
 class Modificatore(Base):
     """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
     formula), il massimo di una risorsa, la potenza di un miracolo o gli usi disponibili per ricarica di un'abilità
     (D86); e, da D112, il **costo** dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo) e
-    l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati).
+    l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati);
+    e, da D113, il **contributo di una statistica** in ogni formula che la legge (`statistica_id`, `parametro` =
+    `fattore` o `divisore`).
     - **Chi lo concede**: sempre una voce del catalogo (`voce_id`: uno status, un'abilità passiva). Una
       specializzazione non porta righe (D112): concede un'abilità del catalogo, e le righe sono di quella.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
       sono chiavi dei vocabolari chiusi dichiarati in app/rules.py (le derivate Python e i parametri delle formule).
-    - **Come**: `tipo` (`imposta`, `somma`, `aumenta`) e `fonte` (`passiva`, `attiva`), i due dati di D17.
+    - **Come**: `tipo` (`imposta`, `somma`, `aumenta`), il dato di D17. Se la riga è un **effetto in corso** o un
+      **effetto permanente** (D113 §2) non si scrive: lo decide chi la porta (uno status è in corso, un'abilità
+      passiva è permanente).
     - `valore`: il numero (`aumenta` = punti percentuali). Vuoto, solo per una voce: vale l'intensità dell'istanza
       che lo porta (lo status applicato «al 20%»).
     Solo app/modificatori.py la scrive."""
@@ -1132,7 +1139,6 @@ class Modificatore(Base):
         CheckConstraint(_in("bersaglio_tipo", _BERSAGLI_MODIFICATORE), name="bersaglio_tipo"),
         CheckConstraint(_BERSAGLIO_COERENTE, name="bersaglio"),
         CheckConstraint(_in("tipo", _TIPI_MODIFICATORE), name="tipo"),
-        CheckConstraint(_in("fonte", _FONTI_MODIFICATORE), name="fonte"),
         # D112: lo status si indica solo per il bersaglio «intensità di uno status applicato»
         CheckConstraint("status_id IS NULL OR bersaglio_tipo = 'intensita_status'", name="status_id"),
         {"sqlite_autoincrement": True},
@@ -1147,7 +1153,6 @@ class Modificatore(Base):
     derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     parametro: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     tipo: Mapped[str] = mapped_column(String(10))
-    fonte: Mapped[str] = mapped_column(String(10))
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 

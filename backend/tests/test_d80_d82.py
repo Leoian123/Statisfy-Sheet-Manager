@@ -1,6 +1,8 @@
 """Concessioni vincolate e bonus come passive (docs/migrazione/D80_D82.md; D69, D76, D80, D82, scelta tecnica 1000).
 
-- D69: il tetto di critico e blocco è il parametro `tetto` di quelle due derivate; lo cambia solo un talento;
+- D69: il tetto di critico e blocco è il parametro `tetto` di quelle due derivate; D116: lo cambia un modificatore su
+  quel parametro, chiunque lo porti e chiunque conceda l'abilità (tests/test_d113_b.py lo prova con titolo, status e
+  specializzazione);
 - D82: una fonte non porta modificatori diretti (i test delle fonti sono in test_passo9/10/11);
 - la revisione 0021: `vincolata` al posto di `modo`, i modificatori delle fonti diventano passive concesse, la rarità
   minima dei talenti; andata, ritorno, DB vuoto, idempotenza.
@@ -62,24 +64,16 @@ def test_the_cap_is_a_declared_parameter_of_two_derived_values_only():
     assert voc["critico"] == ["tetto"] and voc["bonusFortuna"] == ["divisore"]
 
 
-def test_d69_crit_90_is_cut_to_75_and_a_talent_lifts_the_cap(client, master):
-    """I tre test di D69: critico 90% senza talento → 75; con un talento che porta il tetto a 100 → 90; uno status
-    che prova a cambiare il tetto → rifiutato."""
+def test_d69_crit_90_is_cut_to_75_and_a_cap_modifier_lifts_it(client, master):
+    """D69 come la corregge D116: critico 90% → 75; con un talento che porta il tetto a 100 → 90. Il test «uno status
+    che prova a cambiare il tetto → rifiutato» non c'è più: chi lo porta non conta (D116)."""
     did = pg_id(client, master, "Dante")
     imposta_stat(client, master, did, "DEX", 3400)  # 5 + 3400/40 = 90
     d = derivata(scheda(client, master, did), "critico")
     assert (d["value"], d["cap"]) == (75, 75)
     assert d["tetto"] == {"predefinito": 75, "valore": 75, "tagliato": True, "prima": 90, "cambiato_da": []}
     assert "modificatori" not in d  # nessun modificatore: lo dice il tetto
-    # uno status che prova a cambiare il tetto è rifiutato, e così un titolo, una classe, una razza, una specializzazione
-    r = client.post("/api/status", json={"nome": "Occhio lungo", "polarita": "buono", "bonus": [{"modificatori": [tetto(100)]}]}, headers=master)
-    assert r.status_code == 422 and "solo un talento" in r.json()["detail"]
-    for rotta in (TIT, "/api/classi", "/api/razze"):
-        r = client.post(rotta, json={"nome": "Sfonda tetti", "bonus": [{"modificatori": [tetto(100)]}]}, headers=master)
-        assert r.status_code == 422 and "solo un talento" in r.json()["detail"], rotta
-    with SessionLocal() as db:  # il bonus rifiutato non ha lasciato né la fonte né la passiva
-        assert db.scalar(select(func.count()).select_from(Voce).where(Voce.nome == "Sfonda tetti")) == 0
-    # un talento sì: con D82 è una passiva che il talento concede
+    # un talento: con D82 è una passiva che il talento concede
     t = talento(client, master, "Colpo perfetto", bonus=[{"nome": "Mano ferma", "vincolata": True, "modificatori": [tetto(100)]}])
     tid = t["id"]
     passiva = next(x for x in t["talenti"] if x["id"] == tid)["concessioni"][0]["oggetto_id"]
@@ -87,26 +81,25 @@ def test_d69_crit_90_is_cut_to_75_and_a_talent_lifts_the_cap(client, master):
     d = derivata(c, "critico")
     assert (d["value"], d["cap"]) == (90, 100)
     assert d["tetto"] == {"predefinito": 75, "valore": 100, "tagliato": False, "prima": 90,
-                          "cambiato_da": [{"id": tid, "nome": "Colpo perfetto", "passiva": "Mano ferma"}]}
+                          "cambiato_da": [{"id": tid, "nome": "Colpo perfetto", "passiva": "Mano ferma", "origine": "abilita"}]}
     [x] = d["modificatori"]["applicati"]
     assert (x["nome"], x["parametro"], x["effetto"], x["concessa_da"], x["concessa_da_tipo"]) == \
         ("Mano ferma", "tetto", "= 100", "Colpo perfetto", "talento")
     # le altre derivate e il blocco non cambiano
     assert derivata(c, "blocco")["cap"] == 75
-    # una passiva che cambia il tetto non la concede nessun'altra fonte, e una già concessa da un titolo non lo porta
-    r = client.post(TIT, json={"nome": "Cecchino", "concessioni": [{"oggetto_id": passiva}]}, headers=master)
-    assert r.status_code == 422 and "solo un talento" in r.json()["detail"]
+    # D116: la stessa passiva la può concedere ogni fonte, e una già concessa da un titolo può portare il tetto
+    assert client.post(TIT, json={"nome": "Cecchino", "concessioni": [{"oggetto_id": passiva}]}, headers=master).status_code == 201
     altra = client.post(A, json={"tipo": "passiva", "nome": "Vista"}, headers=master).json()["id"]
     assert client.post(TIT, json={"nome": "Vedetta", "concessioni": [{"oggetto_id": altra}]}, headers=master).status_code == 201
-    r = client.patch(f"{A}/{altra}", json={"modificatori": [tetto(100)]}, headers=master)
-    assert r.status_code == 422 and "Vedetta" in r.json()["detail"]
+    assert client.patch(f"{A}/{altra}", json={"modificatori": [tetto(100)]}, headers=master).status_code == 200
+    # resta la regola del numero: un tetto è maggiore di 0
     assert client.patch(f"{A}/{passiva}", json={"modificatori": [tetto(0)]}, headers=master).status_code == 422
     # tolto il talento il tetto torna 75
     r = client.delete(f"{TAL}/pg/{did}/{tid}", headers=master)
     assert derivata(r.json()["character"], "critico")["value"] == 75
 
 
-def test_cap_modifiers_follow_d17_and_only_talents_count(client, master):
+def test_cap_modifiers_follow_d17_whoever_grants_them(client, master):
     did = pg_id(client, master, "Dante")
     imposta_stat(client, master, did, "DEX", 3400)
     # due talenti: `imposta` 80 e `aumenta` +10% → 88; il valore (90) è tagliato a 88
@@ -121,22 +114,21 @@ def test_cap_modifiers_follow_d17_and_only_talents_count(client, master):
     applica(client, master, did, sid)
     d = derivata(scheda(client, master, did), "critico")
     assert d["value"] == 88 and d["tetto"]["prima"] == 140
-    # una passiva che porta il tetto, conosciuta senza un talento che la concede (data a mano): ignorata, con il motivo
+    # D116: una passiva che porta il tetto, data a mano (nessuna fonte la concede): vale come ogni altra
     kid = pg_id(client, master, "Kelvin")
     imposta_stat(client, master, kid, "DEX", 3400)
     passiva = next(x for x in client.get(TAL, headers=master).json()["talenti"] if x["id"] == a)["concessioni"][0]["oggetto_id"]
     r = client.post(f"{A}/portatori/pg/{kid}", json={"abilita_id": passiva}, headers=master)
     assert r.status_code == 201, r.text
     d = derivata(scheda(client, master, kid), "critico")
-    assert d["value"] == 75 and d["tetto"]["valore"] == 75 and d["tetto"]["cambiato_da"] == []
-    [s] = d["modificatori"]["scartati"]
-    assert (s["nome"], s["parametro"]) == ("Preciso", "tetto") and s["motivo"].startswith(rules.MOTIVO_TETTO)
-    # un talento NON vincolato consegna la passiva: finché ha il talento il tetto vale, perso il talento la passiva
-    # resta ma non viene più da un talento, e il tetto torna quello di tutti
+    assert d["value"] == 80 and d["tetto"]["valore"] == 80
+    assert d["tetto"]["cambiato_da"] == [{"id": None, "nome": None, "passiva": "Preciso", "origine": "abilita"}]
+    assert not d["modificatori"]["scartati"]
+    # un talento NON vincolato consegna la passiva: perso il talento la passiva resta del personaggio, e il tetto con lei
     c_ = talento(client, master, "Fortunato", bonus=[{"nome": "Buona stella", "modificatori": [tetto(100, derivata_="blocco")]}])["id"]
     assert derivata(dai_talento(client, master, kid, c_), "blocco")["cap"] == 100
     r = client.delete(f"{TAL}/pg/{kid}/{c_}", headers=master).json()["character"]
-    assert derivata(r, "blocco")["cap"] == 75 and any(x["nome"] == "Buona stella" for x in r["abilita"])
+    assert derivata(r, "blocco")["cap"] == 100 and any(x["nome"] == "Buona stella" for x in r["abilita"])
 
 
 def test_the_cap_is_the_last_step_in_a_fight_too(client, master):
@@ -260,7 +252,7 @@ def test_revision_0021_turns_modes_into_bound_and_direct_modifiers_into_passives
             assert (v.tipo, v.sottotipo, v.stato, c.vincolata, db.get(Abilita, v.id).mech) == ("abilita", "passiva", "definita", False, None)
             nate[nome_fonte] = v.nome
             [m] = db.scalars(select(Modificatore).where(Modificatore.voce_id == v.id)).all()
-            assert (m.bersaglio_tipo, m.statistica_id, m.tipo, m.fonte) == ("statistica", x["s_str"], "somma", "passiva")
+            assert (m.bersaglio_tipo, m.statistica_id, m.tipo) == ("statistica", x["s_str"], "somma")
         # il nome della fonte, o «… (bonus)» se una passiva si chiama già così
         assert nate == {"Guardiano": "Guardiano", "Re dei Giochi": "Re dei Giochi (bonus)", "Combattente": "Combattente",
                         "Scudo": "Scudo", "Nano": "Nano"}

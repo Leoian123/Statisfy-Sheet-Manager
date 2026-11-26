@@ -1558,17 +1558,14 @@ def _puo_chiudere(db: Session, r: PgAbilita) -> Abilita:
 def concedibile(db: Session, abilita_id) -> Abilita:
     """L'abilità del catalogo che una specializzazione può concedere (D112): **un'abilità passiva o un'abilità
     attiva**, non archiviata. È l'unico controllo sull'abilità: che cosa fa e quando agisce lo dice lei (effetti,
-    modificatori, costo, usi, inneschi, condizione d'uso), e nulla è rifiutato «perché è una specializzazione».
-    Resta la regola di D69, che vale per ogni fonte: il tetto di critico e blocco lo cambia solo ciò che concede un
-    talento."""
+    modificatori, costo, usi, inneschi, condizione d'uso), e nulla è rifiutato «perché è una specializzazione»: anche
+    un'abilità che cambia il tetto di critico e blocco (D116)."""
     a = _definizione(db, abilita_id)
     if a.sottotipo not in CONCESSE_DA_SPECIALIZZAZIONE:
         raise IstanzaNonValida(f"Una specializzazione concede un'abilità passiva o un'abilità attiva del catalogo: "
                                f"«{a.voce.nome}» è {AB.NOMI_TIPI.get(a.sottotipo, a.sottotipo).lower()}.")
     if a.voce.stato == "archiviata":
         raise IstanzaNonValida(f"«{a.voce.nome}» è archiviata: riportala nel catalogo prima di concederla.")
-    if MOD.tocca_tetto(db, a.voce_id):
-        raise IstanzaNonValida(f"«{a.voce.nome}» cambia il tetto di critico o blocco: lo può concedere solo un talento.")
     return a
 
 

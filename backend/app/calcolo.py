@@ -1,4 +1,5 @@
-"""La funzione unica di calcolo dei modificatori (passo 8, docs/migrazione/SCHEMA.md §3.8; D17, D25, D27, D33).
+"""La funzione unica di calcolo dei modificatori (passo 8, docs/migrazione/SCHEMA.md §3.8; D17 come la riscrive D113,
+D25, D27, D33).
 
 Qui non c'è il database: solo numeri e dict. Ogni valore che un modificatore può cambiare (il totale di una
 statistica, una derivata o un suo parametro, il massimo di una risorsa, la potenza di un miracolo, gli usi per
@@ -6,8 +7,9 @@ ricarica di un'abilità) passa da
 `calcola`, e da nessun'altra parte:
 
 1. la **base** viene dalla formula;
-2. **`imposta`**: se ce n'è almeno uno, il suo valore sostituisce la base. Un attivo prevale su un passivo; a parità
-   di fonte vince l'ultimo attivato;
+2. **`imposta`**: se ce n'è almeno uno, il suo valore sostituisce la base. Un **effetto in corso** (uno status)
+   prevale su un **effetto permanente** (un'abilità passiva, D113 §2); fra due dello stesso tipo vince l'ultimo
+   attivato;
 3. **`+`** la somma di tutti i bonus fissi `somma` (D25);
 4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola.
 
@@ -21,7 +23,8 @@ motivo (`explain`).
 
 Un **modificatore raccolto** è un dict (lo preparano app/modificatori.py dalle tabelle e il motore dallo stato di uno
 scontro, con le stesse funzioni di questo modulo):
-    {id (della riga di `modificatore`, None se non viene da una riga), tipo, fonte, valore (già quello che vale:
+    {id (della riga di `modificatore`, None se non viene da una riga), tipo, effetto (`permanente` o `in_corso`:
+     lo decide chi porta la riga, D113 §2), valore (già quello che vale:
      percentuale per `aumenta`, numero per `somma` e `imposta`), bersaglio_tipo, statistica_id, risorsa_id, derivata,
      parametro, abilita_id, istanza_id (vuoto per le righe di un'abilità del catalogo),
      ordine ([momento di attivazione, progressivo]: decide quale `imposta` vince),
@@ -45,31 +48,39 @@ from typing import Any, Iterable, Mapping
 
 # Vocabolari chiusi (SCHEMA §11): il calcolo fa una cosa diversa per ciascun valore. Gli stessi dei vincoli del DB.
 TIPI = ("imposta", "somma", "aumenta")
-FONTI = ("passiva", "attiva")
+# D113 §2: un modificatore è un **effetto permanente** (un'abilità passiva, la lista di una fonte, gli oggetti) o un
+# **effetto in corso** (uno status). Non è scritto sulla riga: lo decide chi la porta.
+PERMANENTE, IN_CORSO = "permanente", "in_corso"
+EFFETTI = (PERMANENTE, IN_CORSO)
 USI_RICARICA = "usi_ricarica"
 COSTO = "costo"                          # D112: il costo dell'azione in corso
 INTENSITA_STATUS = "intensita_status"    # D112: l'intensità di uno status nel momento in cui un'azione lo applica
-BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS)
+CONTRIBUTO = "contributo"              # D113 §5: il contributo di una statistica in ogni formula che la legge
+PARAMETRI_CONTRIBUTO = ("fattore", "divisore")  # fattore: parte da 1; divisore: parte da quello della formula
+BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO)
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
                  "potenza": "Potenza dei miracoli", USI_RICARICA: "Usi per ricarica di un'abilità",
-                 COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato"}
+                 COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato",
+                 CONTRIBUTO: "Contributo di una statistica"}
 USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
 
 # I valori derivati che il motore legge per chi compie un'azione: colpire, critico, i due moltiplicatori del danno
-# (`engine.stat(src, …)` con i valori dell'azione). È un'informazione, non una regola: nulla è rifiutato (D112).
-DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag")
+# (`engine.stat(src, …)` con i valori dell'azione) e, da D117, il Bonus Fortuna, che entra nei tiri di chi agisce.
+# È un'informazione, non una regola: nulla è rifiutato (D112).
+DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag", "bonusFortuna")
 
 # D112: **i valori che un'azione legge per chi agisce**, come informazione (nulla è rifiutato). Le derivate sono
 # `DERIVATE_DI_AZIONE`; le statistiche entrano nelle formule di quelle derivate; potenza, usi, costo e intensità di
-# uno status applicato si leggono usando un'abilità. Il massimo di una risorsa e le altre derivate (difese, blocco,
-# evasione, iniziativa, Bonus Fortuna…) nessuna azione li legge: su un'abilità passiva con una condizione d'uso un
-# modificatore così non avrebbe mai effetto, e l'editor avvisa.
-BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS)
+# uno status applicato si leggono usando un'abilità; il contributo di una statistica entra nelle formule di quelle
+# derivate (D113 §5). Il massimo di una risorsa e le altre derivate (difese, blocco, evasione, iniziativa…) nessuna
+# azione li legge: su un'abilità passiva con una condizione d'uso un modificatore così non avrebbe mai effetto, e
+# l'editor avvisa.
+BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO)
 
-MOTIVO_ATTIVO = "un effetto attivo prevale su uno passivo"
+MOTIVO_IN_CORSO = "un effetto in corso prevale su uno permanente"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
 
 
@@ -103,12 +114,12 @@ def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
     imposta = [m for m in mods if m["tipo"] == "imposta"]
     v = base
     if imposta:
-        # attivo prima di passivo; a parità di fonte l'ultimo attivato (D17)
-        vince = max(imposta, key=lambda m: (m.get("fonte") == "attiva", _ordine(m)))
+        # in corso prima di permanente; fra due dello stesso tipo l'ultimo attivato (D17, D113 §2)
+        vince = max(imposta, key=lambda m: (in_corso(m), _ordine(m)))
         for m in imposta:
             if m is vince:
                 continue
-            motivo = MOTIVO_ATTIVO if vince.get("fonte") == "attiva" and m.get("fonte") != "attiva" else MOTIVO_ULTIMO
+            motivo = MOTIVO_IN_CORSO if in_corso(vince) and not in_corso(m) else MOTIVO_ULTIMO
             esito["scartati"].append({**m, "motivo": f"{motivo}: {nome_di(vince)}"})
         v = _num(vince.get("valore"))
         esito["imposta"] = vince
@@ -120,6 +131,12 @@ def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
     esito["applicati"] += somme + aumenti
     esito["valore"] = (v + esito["somma"]) * (1 + esito["aumenta"] / 100)
     return esito
+
+
+def in_corso(m: Mapping) -> bool:
+    """Quel modificatore è un effetto in corso (D113 §2)? Ogni modificatore raccolto porta `effetto`; uno che non lo
+    dice è permanente."""
+    return m.get("effetto") == IN_CORSO
 
 
 def nome_di(m: Mapping) -> str:
@@ -181,6 +198,16 @@ def per_derivata(mods: Iterable[Mapping] | None, chiave: str, parametro: str | N
     """I modificatori di una derivata: del suo valore finale (`parametro` None) o di un parametro della formula."""
     return [m for m in mods or [] if m.get("bersaglio_tipo") == "derivata" and m.get("derivata") == chiave
             and (m.get("parametro") or None) == parametro]
+
+
+def per_contributo(mods: Iterable[Mapping] | None, stat_id: int | None, parametro: str) -> list[dict]:
+    """I modificatori del **contributo di una statistica** (D113 §5) su un parametro, `fattore` o `divisore`. Valgono
+    in ogni formula che legge quella statistica: le formule li chiedono per id, termine per termine (app/rules.py,
+    `Contributi`)."""
+    if stat_id is None:
+        return []
+    return [m for m in mods or [] if m.get("bersaglio_tipo") == CONTRIBUTO and m.get("statistica_id") == stat_id
+            and m.get("parametro") == parametro]
 
 
 def per_risorsa(mods: Iterable[Mapping] | None, risorsa_id: int | None) -> list[dict]:
@@ -297,7 +324,7 @@ def da_status(righe: Iterable[Mapping], *, nome: str, status_id: int | None, sta
     - `valore` vuoto sulla riga = **l'intensità dell'istanza** (ciò che ha deciso chi ha applicato lo status), com'è;
     - `valore` scritto sulla riga: un `somma` o un `aumenta` vale **per ogni stack** (D57: due morti, −20%); un
       `imposta` non si moltiplica mai.
-    La fonte è sempre `attiva` e il momento di attivazione è quello dell'istanza (D17)."""
+    È sempre un **effetto in corso** (D113 §2) e il momento di attivazione è quello dell'istanza (D17)."""
     n = max(1, int(_num(stack) or 1))
     out = []
     for r in righe or []:
@@ -307,7 +334,7 @@ def da_status(righe: Iterable[Mapping], *, nome: str, status_id: int | None, sta
             v, etichetta = _num(r["valore"]), nome
         else:
             v, etichetta = _num(r["valore"]) * n, f"{nome} ×{n}"
-        out.append({"id": r.get("id"), "tipo": r.get("tipo"), "fonte": "attiva", "valore": v,
+        out.append({"id": r.get("id"), "tipo": r.get("tipo"), "effetto": IN_CORSO, "valore": v,
                     "bersaglio_tipo": r.get("bersaglio_tipo"), "statistica_id": r.get("statistica_id"),
                     "risorsa_id": r.get("risorsa_id"), "derivata": r.get("derivata"),
                     "parametro": r.get("parametro") or None, "abilita_id": r.get("abilita_id"), "istanza_id": None,
@@ -320,10 +347,11 @@ def da_modifica(*, nome: str, status_id: int | None, valore: Any, statistica_id:
                 derivata: str | None = None, ordine: list | None = None, istanza: int | None = None) -> list[dict]:
     """Il modificatore di uno status «Modifica» (flag `stat_mod`): è l'istanza a dire **che cosa** modifica (una
     statistica del catalogo, per id, oppure una derivata, per chiave) e **di quanto** (il suo valore, in percentuale).
-    È un `aumenta` attivo. Non viene da una riga di `modificatore`: bersaglio e valore li sceglie chi lo applica."""
+    È un `aumenta`, effetto in corso. Non viene da una riga di `modificatore`: bersaglio e valore li sceglie chi lo
+    applica."""
     if statistica_id is None and not derivata:
         return []
-    return [{"id": None, "tipo": "aumenta", "fonte": "attiva", "valore": _num(valore),
+    return [{"id": None, "tipo": "aumenta", "effetto": IN_CORSO, "valore": _num(valore),
              "bersaglio_tipo": "statistica" if statistica_id is not None else "derivata",
              "statistica_id": statistica_id, "risorsa_id": None, "derivata": derivata if statistica_id is None else None,
              "parametro": None, "abilita_id": None, "istanza_id": None, "ordine": list(ordine or ["", 0]),
@@ -332,12 +360,12 @@ def da_modifica(*, nome: str, status_id: int | None, valore: Any, statistica_id:
 
 def implicito(nome: str, valore: Any) -> list[dict]:
     """Un bonus fisso che la scheda porta già di suo (la colonna «Oggetti», la colonna «Titoli», il bonus di un
-    oggetto su una derivata): entra nel calcolo come un `somma` passivo (D25), così un `imposta` non lo cancella.
+    oggetto su una derivata): entra nel calcolo come un `somma` permanente (D25), così un `imposta` non lo cancella.
     Diventerà una riga vera quando titoli (passo 9) e oggetti saranno entità."""
     v = _num(valore)
     if not v:
         return []
-    return [{"id": None, "tipo": "somma", "fonte": "passiva", "valore": v, "bersaglio_tipo": None, "statistica_id": None,
+    return [{"id": None, "tipo": "somma", "effetto": PERMANENTE, "valore": v, "bersaglio_tipo": None, "statistica_id": None,
              "risorsa_id": None, "derivata": None, "parametro": None, "abilita_id": None, "istanza_id": None,
              "ordine": ["", 0], "origine": {"tipo": "scheda", "id": None, "nome": nome}}]
 
@@ -364,7 +392,8 @@ def testo_effetto(m: Mapping) -> str:
 
 
 def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict | None:
-    """`explain` (D17) nella forma delle risposte: {base, valore, applicati [{nome, tipo, fonte, valore, effetto,
+    """`explain` (D17) nella forma delle risposte: {base, valore, applicati [{nome, tipo, effetto_tipo (`permanente` o
+    `in_corso`, D113 §2), valore, effetto (il testo: «= 50», «+5»),
     origine, parametro?, condizione? ({abilita_id, nome}: la condizione d'uso, D112), concessa_da?, concessa_da_id?, concessa_da_tipo?, vincolata? (la fonte che concede la
     passiva, D82: nome, id, tipo di voce)}], scartati [{…, motivo}]}. Più esiti si uniscono: prima quelli dei parametri di una formula,
     per ultimo quello del valore finale, che dà `base` e `valore` (`valore` indicato = dopo l'eventuale tetto).
@@ -372,7 +401,8 @@ def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict
     soli non fanno una spiegazione, salvo `impliciti`."""
     def voce(m: Mapping) -> dict:
         o = m.get("origine") or {}
-        return {"nome": nome_di(m), "tipo": m.get("tipo"), "fonte": m.get("fonte"), "valore": _pulito(m.get("valore")),
+        return {"nome": nome_di(m), "tipo": m.get("tipo"), "effetto_tipo": m.get("effetto") or PERMANENTE,
+                "valore": _pulito(m.get("valore")),
                 "effetto": testo_effetto(m), "origine": o.get("tipo"), "origine_id": o.get("id"),
                 # la fonte che dà la passiva (D82): il bonus si legge con il suo nome, sotto chi lo concede
                 **({"concessa_da": o["fonte_nome"], "concessa_da_id": o.get("fonte_id"),

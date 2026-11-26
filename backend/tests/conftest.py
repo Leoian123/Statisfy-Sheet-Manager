@@ -137,8 +137,12 @@ def status_seed() -> dict:
 
 def senza_id_risorse(scheda: dict) -> dict:
     """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
-    ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico."""
-    return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []]}
+    ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico. Lo stesso per l'id della
+    statistica nei termini delle formule (`derived[].contributi`, D113 §5)."""
+    derivate = [{**d, "contributi": [{k: v for k, v in t.items() if k != "statistica_id"} for t in d["contributi"]]}
+                if d.get("contributi") else d for d in scheda.get("derived") or []]
+    return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []],
+            **({"derived": derivate} if "derived" in scheda else {})}
 
 
 def login(client, username, password=None):
@@ -341,7 +345,7 @@ def titoli_come_modificatori(c: dict) -> dict:
     modificatori `somma` di un titolo posseduto, come li dà il catalogo dal passo 9 (D21, D25): così i test delle
     regole pure tengono i loro numeri. La colonna scritta non conta più."""
     from app import rules
-    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "fonte": "passiva",
+    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "effetto": "permanente",
              "valore": float(r["titoli"]), "istanza_id": None, "ordine": ["", i],
              "origine": {"tipo": "voce", "id": 900, "nome": "Titoli di esempio", "voce_tipo": "titolo"}}
             for i, r in enumerate(c.get("stats") or []) if r.get("titoli")]

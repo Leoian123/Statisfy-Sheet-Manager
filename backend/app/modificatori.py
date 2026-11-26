@@ -4,9 +4,9 @@
 
 1. **Scrive le righe di una voce del catalogo** (`imposta_di_voce`: uno status, un'abilità passiva). Ogni riga ha
    un solo bersaglio, per id: una statistica, il massimo di una risorsa, la potenza di un miracolo, gli usi per
-   ricarica di un'abilità (D86), il costo dell'azione, l'intensità di uno status applicato (D112); una derivata si
-   indica con la chiave del vocabolario chiuso di app/rules.py (`DERIVATE`), con l'eventuale parametro della sua
-   formula. **Una specializzazione non porta righe (D112)**: concede un'abilità del catalogo, e le righe sono di
+   ricarica di un'abilità (D86), il costo dell'azione, l'intensità di uno status applicato (D112), il contributo di
+   una statistica in ogni formula che la legge (D113 §5); una derivata si indica con la chiave del vocabolario chiuso
+   di app/rules.py (`DERIVATE`), con l'eventuale parametro della sua formula. **Una specializzazione non porta righe (D112)**: concede un'abilità del catalogo, e le righe sono di
    quell'abilità.
 2. **Le legge** con i nomi, per gli editor (`di_voci`, `vocabolario`).
 3. **Raccoglie i modificatori di un portatore** (`del_portatore`): è l'elenco che la funzione unica di calcolo
@@ -29,7 +29,12 @@ Nemmeno una specializzazione ne porta (D112): concede un'abilità del catalogo, 
 `parametri.valore` della concessione. Senza un'intensità non dà nulla, e la spiegazione lo dice.
 
 **Il tetto di critico e blocco (D69)** è un parametro di quelle due derivate (`rules.PARAMETRO_TETTO`). Una riga che
-lo cambia è ammessa solo su una passiva che nessuna fonte diversa da un talento concede; uno status non la porta.
+lo cambia vale chiunque la porti e chiunque conceda l'abilità (D116): l'editor avvisa, non rifiuta. Resta solo la
+regola del numero: un tetto è maggiore di 0.
+
+**Il contributo di una statistica (D113 §5)** è un bersaglio come gli altri: `contributo`, con `statistica_id` e
+`parametro` = `fattore` (parte da 1) o `divisore` (parte dal divisore che la formula dà al termine). Un `imposta
+divisore 0` è rifiutato, come per il divisore di una derivata.
 
 **Gli usi disponibili per ricarica di un'abilità (D86)** li cambia solo ciò che lo dichiara: una riga con bersaglio
 `usi_ricarica` e l'abilità indicata per id, su una passiva (concessa da un talento, D82, o da una specializzazione,
@@ -46,8 +51,9 @@ il motivo. Una passiva senza condizione d'uso vale sempre.
 `risorsa_id` facoltativo: vuoto = ogni costo dell'azione) e `intensita_status` (con `status_id`, che vale anche per
 gli status derivati). Si leggono solo durante un'azione (`calcolo.per_costo`, `calcolo.per_intensita_status`).
 
-La **fonte** (`passiva` / `attiva`, D17) la decide il tipo di chi porta la riga: uno status è un effetto in corso,
-quindi `attiva`; tutto il resto è sempre attivo, quindi `passiva`.
+Se una riga è un **effetto in corso** o un **effetto permanente** (D113 §2) non è scritto sulla riga: lo decide ciò
+che la porta. Uno status è in corso; un'abilità passiva è permanente, chiunque la conceda. Ogni modificatore raccolto
+porta la chiave `effetto` (`calcolo.IN_CORSO`, `calcolo.PERMANENTE`).
 """
 from __future__ import annotations
 
@@ -68,11 +74,9 @@ TIPI = calcolo.TIPI
 BERSAGLI = calcolo.BERSAGLI
 MAX_RIGHE = 200         # per fonte
 VALORE_MAX = 1e9
-# I tipi di voce che portano modificatori (SCHEMA §3.8; D82, D112: solo le abilità) e la fonte scritta sulla riga.
-# Se la riga conta come effetto passivo o attivo (D17) lo decide **da dove il portatore ha l'abilità**: avuta per uno
-# status che ha addosso è un effetto attivo, attivato quando lo status è stato applicato (`_da_status`); altrimenti
-# è passiva (`_da_abilita`).
-FONTE_PER_TIPO = {"abilita": "passiva"}
+# I tipi di voce che portano modificatori (SCHEMA §3.8; D82, D112: le abilità). Se una riga è un effetto in corso o
+# permanente lo decide chi la porta (D113 §2): non si scrive.
+CON_MODIFICATORI = ("abilita",)
 # Le fonti di concessioni: non portano modificatori diretti (D82; D112: nemmeno uno status). Servono solo a dire
 # perché, in un messaggio.
 SENZA_MODIFICATORI = ("titolo", "talento", "classe", "razza", "status")
@@ -87,7 +91,7 @@ COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_
 COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 USI_RICARICA = calcolo.USI_RICARICA
-COSTO, INTENSITA_STATUS = calcolo.COSTO, calcolo.INTENSITA_STATUS
+COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO
 SENZA_USI = "passiva"  # il tipo di abilità che non si usa: non ha usi per ricarica
 
 
@@ -100,13 +104,15 @@ class RigaIn(BaseModel):
     `risorsa_id`, `derivata` (chiave del vocabolario, con l'eventuale `parametro` della formula), oppure, per la
     potenza, `abilita_id` (vuoto = tutti i miracoli); per gli usi per ricarica (D86), `abilita_id` dell'abilità,
     obbligatorio. Per il costo dell'azione (D112) `risorsa_id` è facoltativo: vuoto = ogni costo dell'azione. Per
-    l'intensità di uno status applicato (D112), `status_id` dello status, obbligatorio.
-    `valore` vuoto, solo su uno status = l'intensità dell'istanza.
-    `id` = la riga che si sta correggendo; senza, è una riga nuova. La fonte non si indica: la decide chi concede."""
+    l'intensità di uno status applicato (D112), `status_id` dello status, obbligatorio. Per il contributo di una
+    statistica (D113 §5), `statistica_id` e `parametro` (`fattore` o `divisore`), obbligatori.
+    `valore` vuoto = l'intensità di chi concede l'abilità.
+    `id` = la riga che si sta correggendo; senza, è una riga nuova. Se è un effetto in corso o permanente non si
+    indica: lo decide chi la porta (D113 §2)."""
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                            "intensita_status"]
+                            "intensita_status", "contributo"]
     statistica_id: int | None = None
     risorsa_id: int | None = None
     status_id: int | None = None
@@ -132,6 +138,10 @@ def vocabolario() -> dict:
     un'abilità passiva con una condizione d'uso, non avrebbe mai effetto, e l'editor avvisa. Nulla è rifiutato."""
     return {"tipi": [{"v": t, "nome": calcolo.NOMI_TIPI[t]} for t in TIPI],
             "bersagli": [{"v": b, "nome": calcolo.NOMI_BERSAGLI[b]} for b in BERSAGLI],
+            # D113 §5: i due parametri del contributo di una statistica (fattore: di base 1; divisore: di base quello
+            # che la formula dà al termine, quindi senza un numero fisso)
+            "contributo": {"parametri": [{"nome": "fattore", "predefinito": 1},
+                                         {"nome": "divisore", "predefinito": None}]},
             "in_azione": {"bersagli": list(calcolo.BERSAGLI_LETTI_IN_AZIONE),
                           "derivate": list(calcolo.DERIVATE_DI_AZIONE)},
             "derivate": [{"chiave": k, "nome": d["label"],
@@ -190,12 +200,12 @@ def _valore(v, *, vuoto: bool) -> float | None:
     return float(v)
 
 
-def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, tetto: str | None = None) -> dict:
-    """Una riga arrivata da un editor, controllata: ritorna i valori delle colonne. `tetto` = perché chi porta la
-    riga **non** può cambiare il tetto di critico e blocco (D69); None = può. Gli usi per ricarica di un'abilità (D86)
-    li può cambiare ogni cosa che porta modificatori. Nessun bersaglio è rifiutato per chi concede la voce (D112).
+def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
+    """Una riga arrivata da un editor, controllata: ritorna i valori delle colonne. Nessun bersaglio è rifiutato per
+    chi porta la riga o per chi concede la voce (D112, D116: anche il tetto di critico e blocco).
     I due bersagli di D112: `costo` (la risorsa è facoltativa: senza, vale per ogni costo dell'azione) e
-    `intensita_status` (lo status è obbligatorio, per id)."""
+    `intensita_status` (lo status è obbligatorio, per id). Quello di D113 §5: `contributo` (statistica e parametro
+    obbligatori)."""
     if not isinstance(g, Mapping):
         raise ModificatoreNonValido("Modificatore: un oggetto con bersaglio, tipo e valore.")
     b, tipo = g.get("bersaglio_tipo"), g.get("tipo")
@@ -204,7 +214,7 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, tetto: str |
     if tipo not in TIPI:
         raise ModificatoreNonValido(f"Modificatore: il tipo è uno fra {', '.join(TIPI)}.")
     out = {"bersaglio_tipo": b, "abilita_id": None, "statistica_id": None, "risorsa_id": None, "status_id": None,
-           "derivata": None, "parametro": None, "tipo": tipo, "fonte": fonte,
+           "derivata": None, "parametro": None, "tipo": tipo,
            "valore": _valore(g.get("valore"), vuoto=valore_istanza)}
     if b == "statistica":
         out["statistica_id"] = _id(g.get("statistica_id"), "la statistica")
@@ -228,9 +238,6 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, tetto: str |
             if par == "divisore" and tipo == "imposta" and out["valore"] == 0:
                 raise ModificatoreNonValido("Modificatore: un divisore non può essere 0.")
             if par == PARAMETRO_TETTO:
-                if tetto is not None:
-                    raise ModificatoreNonValido(f"Modificatore: il tetto di «{d['label']}» lo cambia solo un talento, "
-                                                f"con una passiva che concede. {tetto}")
                 if tipo == "imposta" and (out["valore"] is None or out["valore"] <= 0):
                     raise ModificatoreNonValido("Modificatore: un tetto è un numero maggiore di 0. Per toglierlo, "
                                                 "portalo a un valore che non taglia (100 o più).")
@@ -248,6 +255,17 @@ def _riga(db: Session, g: Any, *, fonte: str, valore_istanza: bool, tetto: str |
             out["risorsa_id"] = _id(g["risorsa_id"], "la risorsa")
             if db.get(Risorsa, out["risorsa_id"]) is None:
                 raise ModificatoreNonValido("Modificatore: la risorsa indicata non è nel catalogo.")
+    elif b == CONTRIBUTO:  # D113 §5: il contributo di una statistica in ogni formula che la legge
+        out["statistica_id"] = _id(g.get("statistica_id"), "la statistica")
+        if db.get(Statistica, out["statistica_id"]) is None:
+            raise ModificatoreNonValido("Modificatore: la statistica indicata non è nel catalogo.")
+        par = g.get("parametro")
+        if par not in calcolo.PARAMETRI_CONTRIBUTO:
+            raise ModificatoreNonValido("Modificatore: il contributo di una statistica si cambia con il parametro "
+                                        "«fattore» o «divisore».")
+        if par == "divisore" and tipo == "imposta" and out["valore"] == 0:
+            raise ModificatoreNonValido("Modificatore: un divisore non può essere 0.")
+        out["parametro"] = par
     elif b == INTENSITA_STATUS:  # D112: l'intensità di uno status nel momento in cui un'azione lo applica
         out["status_id"] = _id(g.get("status_id"), "lo status")
         if db.get(Status, out["status_id"]) is None:
@@ -267,7 +285,7 @@ def _madri(db: Session) -> Mapping:
 
 
 _BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "status_id", "derivata", "parametro")
-_COLONNE = (*_BERSAGLIO, "tipo", "fonte", "valore")
+_COLONNE = (*_BERSAGLIO, "tipo", "valore")
 
 
 def _valide(db: Session, righe: Any, **kw) -> list[dict]:
@@ -321,30 +339,9 @@ def _voce(db: Session, voce: Voce | int) -> Voce:
     if v.tipo in SENZA_MODIFICATORI:
         raise ModificatoreNonValido(f"«{v.nome}» è una fonte ({v.tipo}): non porta modificatori diretti. Un bonus è "
                                     "un'abilità passiva che porta il modificatore, concessa dalla fonte.")
-    if v.tipo not in FONTE_PER_TIPO:
+    if v.tipo not in CON_MODIFICATORI:
         raise ModificatoreNonValido(f"Una voce di tipo «{v.tipo}» non concede modificatori.")
     return v
-
-
-def _tetto_di_voce(db: Session, v: Voce, per_fonte: str | None) -> str | None:
-    """Perché quella voce non può portare un modificatore sul tetto (D69); None se può. Lo può una passiva che nessuna
-    fonte diversa da un talento concede. `per_fonte` = il tipo della fonte che sta per concederla (il bonus scritto
-    nell'editor di una fonte: la passiva nasce adesso)."""
-    if v.tipo != "abilita" or v.sottotipo != ABILITA_CON_MODIFICATORI:
-        return "Uno status non lo cambia."
-    if per_fonte is not None and per_fonte != rules.FONTE_DEL_TETTO:
-        return f"Una fonte di tipo «{per_fonte}» non lo cambia."
-    from . import concessioni  # import locale: concessioni usa questo modulo
-    altre = concessioni.fonti_non_talento(db, v.id)
-    if altre:
-        return f"«{v.nome}» è concessa anche da {', '.join('«' + n + '»' for n in altre)}, che non è un talento."
-    return None
-
-
-def tocca_tetto(db: Session, voce_id: int) -> bool:
-    """Quella voce porta una riga sul tetto di critico o blocco? (Lo chiede app/concessioni.py: D69.)"""
-    return db.scalar(select(Modificatore.id).where(Modificatore.voce_id == voce_id,
-                                                   Modificatore.parametro == PARAMETRO_TETTO).limit(1)) is not None
 
 
 def _concede(v: Voce, righe: Any) -> None:
@@ -357,18 +354,16 @@ def _concede(v: Voce, righe: Any) -> None:
                                     "specializzazione).")
 
 
-def imposta_di_voce(db: Session, voce: Voce | int, righe: Any, *, fonte_tetto: str | None = None) -> list[Modificatore]:
+def imposta_di_voce(db: Session, voce: Voce | int, righe: Any) -> list[Modificatore]:
     """I modificatori che una voce del catalogo porta diventano esattamente `righe`:
     [{id?, bersaglio_tipo, statistica_id | risorsa_id | derivata (+ parametro) | abilita_id, tipo, valore}].
     **Solo un'abilità passiva**: una fonte di concessioni (titolo, talento, classe, razza, **status**) è rifiutata
     con la spiegazione di D82: un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte.
     `valore` può mancare (D112): vale l'intensità di chi concede l'abilità (l'istanza dello status, oppure
-    `parametri.valore` della concessione). `fonte_tetto` = il tipo della fonte che sta per concedere questa passiva
-    (solo app/concessioni.py)."""
+    `parametri.valore` della concessione). Il tetto di critico e blocco lo può cambiare ogni riga (D116)."""
     v = _voce(db, voce)
     _concede(v, righe)
-    volute = _valide(db, righe, fonte=FONTE_PER_TIPO[v.tipo], valore_istanza=True,
-                     tetto=_tetto_di_voce(db, v, fonte_tetto))
+    volute = _valide(db, righe, valore_istanza=True)
     attuali = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == v.id).order_by(Modificatore.id)))
     return _porta_a(db, attuali, volute, voce_id=v.id)
 
@@ -377,12 +372,11 @@ def valide_per_nuova(db: Session, righe: Any, sottotipo: str = ABILITA_CON_MODIF
     """Le righe che un'abilità **non ancora nel catalogo** porterebbe, controllate senza scrivere nulla: serve a chi
     crea un'abilità e la concede in un solo gesto (la chiusura di un ciclo, D112) e alle richieste, che tengono le
     righe nel contenuto finché il Master non decide. Tornano nella forma di `RigaIn`. Valgono le regole di ogni
-    abilità: solo una passiva porta righe; il tetto di critico e blocco lo cambia solo ciò che concede un talento."""
+    abilità: solo una passiva porta righe. Il tetto di critico e blocco lo può cambiare anche lei (D116)."""
     if righe and sottotipo != ABILITA_CON_MODIFICATORI:
         raise ModificatoreNonValido("Fra le abilità solo una passiva porta modificatori: un'attiva cambia i numeri con "
                                     "lo status che applica.")
-    volute = _valide(db, righe, fonte=FONTE_PER_TIPO["abilita"], valore_istanza=False,
-                     tetto="Un'abilità concessa da una specializzazione non lo cambia.")
+    volute = _valide(db, righe, valore_istanza=False)
     return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore")} for r in volute]
 
 
@@ -396,12 +390,12 @@ def copri_statistica(db: Session, statistica_id: int) -> int:
     per_fonte: dict[tuple, set[int]] = {}
     for m in db.scalars(select(Modificatore).where(Modificatore.bersaglio_tipo == "statistica",
                                                     Modificatore.voce_id.is_not(None))):
-        per_fonte.setdefault((m.voce_id, m.tipo, m.fonte, m.valore), set()).add(m.statistica_id)
+        per_fonte.setdefault((m.voce_id, m.tipo, m.valore), set()).add(m.statistica_id)
     nuove = 0
-    for (voce_id, tipo, fonte, valore), coperte in per_fonte.items():
+    for (voce_id, tipo, valore), coperte in per_fonte.items():
         if altre <= coperte and statistica_id not in coperte:
             db.add(Modificatore(voce_id=voce_id, bersaglio_tipo="statistica", statistica_id=statistica_id, tipo=tipo,
-                                fonte=fonte, valore=valore))
+                                valore=valore))
             nuove += 1
     if nuove:
         db.flush()
@@ -416,7 +410,9 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
     ris = {m.risorsa_id for m in righe if m.risorsa_id is not None}
     ab = {m.abilita_id for m in righe if m.abilita_id is not None}
     st = {m.status_id for m in righe if m.status_id is not None}
+    voci = {m.voce_id for m in righe if m.voce_id is not None}
     return {
+        "tipo_voce": dict(db.execute(select(Voce.id, Voce.tipo).where(Voce.id.in_(voci))).all()) if voci else {},
         "status": dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(st))).all()) if st else {},
         "statistica": dict(db.execute(select(Statistica.voce_id, Statistica.codice).where(Statistica.voce_id.in_(stat))).all()) if stat else {},
         "risorsa": dict(db.execute(select(Risorsa.voce_id, Risorsa.codice).where(Risorsa.voce_id.in_(ris))).all()) if ris else {},
@@ -425,10 +421,14 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
 
 def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     """Una riga da leggere: «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Potenza dei miracoli +valore%»,
-    «Usi per ricarica di «Dardo Arcano» +1», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»."""
+    «Usi per ricarica di «Dardo Arcano» +1», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»,
+    «Contributo di LCK: fattore = 2»."""
     nomi = nomi or {}
     b = r.get("bersaglio_tipo")
-    if b == "statistica":
+    if b == CONTRIBUTO:
+        stat = (nomi.get("statistica") or {}).get(r.get("statistica_id")) or r.get("statistica") or "una statistica"
+        cosa = f"Contributo di {stat}" + (f": {r['parametro']}" if r.get("parametro") else "")
+    elif b == "statistica":
         cosa = str((nomi.get("statistica") or {}).get(r.get("statistica_id")) or r.get("statistica") or "statistica")
     elif b == "risorsa_max":
         cosa = f"{(nomi.get('risorsa') or {}).get(r.get('risorsa_id')) or r.get('risorsa') or 'risorsa'} max"
@@ -456,12 +456,15 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
 
 
 def _out(m: Modificatore, nomi: Mapping) -> dict:
+    """Una riga per gli editor. `effetto` (D113 §2): `in_corso` se la porta uno status, `permanente` altrimenti; lo
+    decide chi la porta (`nomi["tipo_voce"]`)."""
+    tipo_voce = (nomi.get("tipo_voce") or {}).get(m.voce_id)
     r = {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
          "statistica": nomi["statistica"].get(m.statistica_id), "risorsa_id": m.risorsa_id,
          "risorsa": nomi["risorsa"].get(m.risorsa_id), "status_id": m.status_id,
          "status": nomi["status"].get(m.status_id), "derivata": m.derivata, "parametro": m.parametro,
-         "abilita_id": m.abilita_id, "abilita": nomi["abilita"].get(m.abilita_id), "tipo": m.tipo, "fonte": m.fonte,
-         "valore": rules.clean(m.valore) if m.valore is not None else None}
+         "abilita_id": m.abilita_id, "abilita": nomi["abilita"].get(m.abilita_id), "tipo": m.tipo,
+         "effetto": effetto_di(tipo_voce), "valore": rules.clean(m.valore) if m.valore is not None else None}
     return {**r, "testo": testo(r, nomi)}
 
 
@@ -474,7 +477,8 @@ def di_voci(db: Session, voce_ids: Iterable[int] | None = None) -> dict[int, lis
     """{id della voce: [righe con i nomi]} dei modificatori concessi dalle voci indicate (tutte, senza indicarle).
     Ogni riga: {id, bersaglio_tipo, statistica_id, statistica (codice), risorsa_id, risorsa (codice), status_id,
     status (nome), derivata,
-    parametro, abilita_id, abilita (nome), tipo, fonte, valore (None = quello dell'istanza), testo}."""
+    parametro, abilita_id, abilita (nome), tipo, effetto (`permanente` / `in_corso`, D113 §2), valore (None = quello
+    dell'istanza), testo}."""
     q = select(Modificatore).where(Modificatore.voce_id.is_not(None)).order_by(Modificatore.id)
     if voce_ids is not None:
         ids = list(voce_ids)
@@ -510,10 +514,17 @@ def testi(db: Session, righe: Any) -> list[str]:
 
 # ---------------------------------------------------------------- raccolta per portatore
 
+def effetto_di(tipo_voce: str | None) -> str:
+    """D113 §2: una riga portata da uno status è un **effetto in corso**; da ogni altra voce (un'abilità passiva) è un
+    **effetto permanente**. È l'unico punto che lo decide da chi porta la riga."""
+    return calcolo.IN_CORSO if tipo_voce == "status" else calcolo.PERMANENTE
+
+
 def _riga_calcolo(m: Modificatore) -> dict:
+    """Una riga per il calcolo, senza `effetto`: lo aggiunge chi la raccoglie, che sa chi la porta."""
     return {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
             "risorsa_id": m.risorsa_id, "status_id": m.status_id, "derivata": m.derivata, "parametro": m.parametro,
-            "abilita_id": m.abilita_id, "tipo": m.tipo, "fonte": m.fonte, "valore": m.valore}
+            "abilita_id": m.abilita_id, "tipo": m.tipo, "valore": m.valore}
 
 
 def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
@@ -548,8 +559,8 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     quell'abilità o un suo discendente»), oppure None se l'abilità non ne ha. È dell'abilità: vale per tutte le sue
     righe, chiunque l'abbia concessa. Se vale adesso lo decide `calcolo.nel_contesto`.
     **Un'abilità avuta per uno status che il portatore ha addosso non si conta qui (D112)**: l'istanza vincolata a
-    uno status la conta `_da_status`, che conosce l'intensità e gli stack dello status e la fa valere come effetto
-    attivo (D17). Così una creatura, che non ha istanze di abilità, e un personaggio leggono le stesse righe.
+    uno status la conta `_da_status`, che conosce l'intensità e gli stack dello status e la fa valere come effetto in
+    corso (D17, D113 §2). Così una creatura, che non ha istanze di abilità, e un personaggio leggono le stesse righe.
     **Una riga senza valore** vale l'intensità scritta nella concessione da cui l'abilità viene (`parametri.valore`);
     senza, non dà nulla: resta nell'elenco con `tace` e la spiegazione del numero ne dice il motivo."""
     col = COLONNA_ABILITA.get(type(p))
@@ -591,7 +602,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
             riga["valore"] = v if v is not None else 0.0
             if v is None:
                 riga["senza_intensita"] = True  # tace sempre: lo scrive `del_portatore`, dopo la condizione d'uso
-        out.append({**riga, "fonte": "passiva", "istanza_id": None,
+        out.append({**riga, "effetto": calcolo.PERMANENTE, "istanza_id": None,
                     "ordine": [istanza.acquisita_at or "", m.id], "origine": origine,
                     "condizione": ({"abilita_id": usando_id, "nome": usando_nome or f"abilità {usando_id}"}
                                    if usando_id is not None else None)})

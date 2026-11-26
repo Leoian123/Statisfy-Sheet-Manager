@@ -1,5 +1,5 @@
 /* Catalogo → Razze (solo Master, passo 11). Una razza è una voce del catalogo: nome, descrizione, altri nomi («Umano»,
-   «Umana», «Umani» sono una razza sola), ciò che cambia ai numeri (modificatori, fonte passiva) e ciò che concede
+   «Umana», «Umani» sono una razza sola), ciò che cambia ai numeri (effetti permanenti) e ciò che concede
    (abilità e status del catalogo, per id). Una modifica vale subito per chi è di quella razza. La razza di un
    personaggio si sceglie dalla sua scheda, quella di un PNG dall'archivio dei PNG. */
 import { useState } from "react";

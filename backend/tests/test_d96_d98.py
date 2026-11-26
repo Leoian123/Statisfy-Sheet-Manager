@@ -188,7 +188,7 @@ def _mech(cooldown: dict) -> dict:
 
 def _due(abilita_id: int) -> dict:
     """Il modificatore di una passiva che dà un uso in più, come arriva al motore con l'abilità."""
-    return {"mods": [{"tipo": "somma", "valore": 1, "fonte": "passiva", "ordine": ["", 0], "bersaglio_tipo": "usi_ricarica",
+    return {"mods": [{"tipo": "somma", "valore": 1, "effetto": "permanente", "ordine": ["", 0], "bersaglio_tipo": "usi_ricarica",
                       "abilita_id": abilita_id, "origine": {"tipo": "abilita", "nome": "Doppio"}}]}
 
 
@@ -460,7 +460,7 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
         pid = db.get(Particolarita, db.scalar(select(func.max(Particolarita.id)))).abilita_id
 
         def rifiutata(**campi) -> bool:
-            db.add(Modificatore(**{"tipo": "aumenta", "fonte": "passiva", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
+            db.add(Modificatore(**{"tipo": "aumenta", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
             try:
                 db.flush()
             except IntegrityError:
@@ -492,7 +492,7 @@ def test_revision_0029_constants_equal_the_app(client):
     assert rev.revision == "0029"
     # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
     assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status")
+    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status", "contributo")  # D113: + `contributo` (0037)
     assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE + " OR ")   # la 0032 aggiunge due casi in coda
     prima = ScriptDirectory.from_config(_config()).get_revision("0025").module
     assert rev.BERSAGLIO_COERENTE_PRIMA == prima.BERSAGLIO_COERENTE

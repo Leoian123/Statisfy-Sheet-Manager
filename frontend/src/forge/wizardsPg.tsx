@@ -324,7 +324,7 @@ const titolo: WizardDef = {
         <span className="hint">Salvando, il titolo nasce nel catalogo dei titoli (Mondo → Catalogo → Titoli) e i bonus diventano suoi: chi lo possiede li vede nella colonna «Titoli», calcolata. {x.meta.title_examples[x.d.rarity] ? `Esempio ${x.d.rarity} dal regolamento: ${x.meta.title_examples[x.d.rarity]}.` : ""}</span>
       </GroupF>
       <Picks path="effType" label="Effetto speciale" opts={[{ v: "nessuno", l: "Nessuno" }, { v: "passivo", l: "Passivo" }, { v: "attivo", l: "Attivo" }]} />
-      {x.d.effType !== "nessuno" && <TextF path="effText" label={x.d.effType === "attivo" ? "Effetto attivo (costo, durata, ricarica)" : "Effetto passivo"} req area rows={2}
+      {x.d.effType !== "nessuno" && <TextF path="effText" label={x.d.effType === "attivo" ? "Effetto dell'abilità attiva (costo, durata, ricarica)" : "Effetto dell'abilità passiva"} req area rows={2}
         ph={x.d.effType === "attivo" ? "es. Invulnerabile per 10 secondi, una volta al giorno" : "es. +5% critici contro umanoidi"} />}
       <TextF path="unlocks" label="Statistiche sbloccate (facoltativo)" ph="es. Autorità" />
     </> },
