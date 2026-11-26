@@ -30,6 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni, rules
+from . import statistiche_fonte as SF
 from .models import Character, Npc, PgTalento, Roll, RollTalento, Talento, Voce
 
 Portatore = Character | Npc
@@ -110,16 +111,18 @@ def _possessori(db: Session, ids: Iterable[int] | None = None) -> dict[int, list
 
 def definizioni(db: Session) -> list[dict]:
     """I talenti del catalogo in ordine alfabetico, archiviati compresi: [{id, nome, descrizione, rarita (chiave),
-    rarita_nome, alias, stato, archiviata, concessioni [righe con i nomi, e i modificatori della passiva concessa],
-    possessori [{tipo, id, nome, rarita, rarita_nome}]}]."""
+    rarita_nome, alias, stato, archiviata, statistiche [le statistiche che dà, D113 §3], concessioni [righe con i
+    nomi, e i modificatori della passiva concessa], possessori [{tipo, id, nome, rarita, rarita_nome}]}]."""
     tutti = sorted(db.scalars(select(Talento)), key=lambda t: t.voce.nome_norm)
     ids = [t.voce_id for t in tutti]
     alias = catalogo.alias_di(db, ids)
     conc = concessioni.di_fonti(db, ids)
+    stat = SF.di_fonti(db, ids)
     chi = _possessori(db)
     return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita,
              "rarita_nome": rules.rarita_nome(t.rarita), "alias": alias.get(t.voce_id, []),
              "stato": t.voce.stato, "archiviata": t.voce.stato == "archiviata",
+             "statistiche": stat.get(t.voce_id, []),
              "concessioni": conc.get(t.voce_id, []),
              "possessori": chi.get(t.voce_id, [])} for t in tutti]
 
@@ -130,22 +133,26 @@ def per_nome(db: Session, nome) -> Talento | None:
     return db.get(Talento, v.id) if v is not None else None
 
 
-def _tratti(db: Session, t: Talento, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
-    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
-    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
+def _tratti(db: Session, t: Talento, concessioni_, bonus, creata_da: int | None = None,
+            statistiche: Any = _MANCA) -> list[str]:
+    """Ciò che la fonte dà: **le statistiche che dà** (`statistiche`, tutte: D113 §3, app/statistiche_fonte.py), le
+    righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor (D82: per ognuno nasce la passiva
+    che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
     try:
+        if statistiche is not _MANCA:
+            note += SF.imposta(db, t.voce, statistiche or [])
         if concessioni_ is not _MANCA:
             note += concessioni.imposta(db, t.voce, concessioni_ or [], applicata_da=creata_da)
         if bonus is not _MANCA and bonus:
             note += concessioni.aggiungi_bonus(db, t.voce, bonus, creata_da=creata_da)
-    except concessioni.ConcessioneNonValida as e:
+    except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
         raise TalentoNonValido(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str | None = None,
-         alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA,
+         alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
          creata_da: int | None = None) -> Talento:
     """Nuovo talento del catalogo (voce + talento): nasce definito. Bastano id e nome (D6): descrizione, rarità,
     bonus e concessioni possono arrivare dopo."""
@@ -156,12 +163,12 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str 
     db.add(t)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, t, concessioni, bonus, creata_da)
+    _tratti(db, t, concessioni, bonus, creata_da, statistiche)
     return t
 
 
 def modifica(db: Session, talento_id: int, *, nome=_MANCA, descrizione=_MANCA, rarita=_MANCA, alias=_MANCA,
-             concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
              creata_da: int | None = None) -> tuple[Talento, list[str]]:
     """Cambia un talento: chi lo possiede lo indica per id e lo segue subito (D6). Cambiano solo i campi indicati.
     La rarità della definizione non tocca quella a cui ciascuno lo possiede. Ritorna il talento e le note per il
@@ -177,7 +184,7 @@ def modifica(db: Session, talento_id: int, *, nome=_MANCA, descrizione=_MANCA, r
         note += _alza_possessori(db, t)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, t.voce, alias or ())
-    note += _tratti(db, t, concessioni, bonus, creata_da)
+    note += _tratti(db, t, concessioni, bonus, creata_da, statistiche)
     catalogo.definisci(db, t.voce)
     db.flush()
     return t, note
@@ -209,7 +216,8 @@ def archivia(db: Session, talento_id: int, archiviata: bool = True) -> Talento:
 
 def per_editor(db: Session) -> dict:
     """Ciò che serve all'editor dei talenti oltre all'elenco: la scala delle rarità e ciò che si può concedere."""
-    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db)}
+    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db),
+            "statistiche_catalogo": SF.per_editor(db)}
 
 
 # ---------------------------------------------------------------- i talenti di un portatore
@@ -225,20 +233,21 @@ def possiede(db: Session, p: Portatore, talento_id: int) -> PgTalento | None:
 def di(db: Session, p: Portatore) -> list[dict]:
     """I talenti che il portatore possiede, dal più vecchio, come li mostra la scheda: [{id (del possesso),
     talento_id, nome, descrizione, rarita (quella a cui lo possiede), rarita_nome, archiviato, acquisito_at,
-    concessioni [righe con i nomi, e i modificatori della passiva concessa]}]. Nome, descrizione, bonus e concessioni si
-    leggono adesso dal catalogo."""
+    statistiche (D113 §3), concessioni [righe con i nomi, e i modificatori della passiva concessa]}]. Nome,
+    descrizione, bonus e concessioni si leggono adesso dal catalogo."""
     righe = _righe(db, p)
     if not righe:
         return []
     ids = [r.talento_id for r in righe]
     conc = concessioni.di_fonti(db, ids)
+    stat = SF.di_fonti(db, ids)
     out = []
     for r in righe:
         t = db.get(Talento, r.talento_id)
         out.append({"id": r.id, "talento_id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "",
                     "rarita": r.rarita, "rarita_nome": rules.rarita_nome(r.rarita),
                     "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
-                    "concessioni": conc.get(t.voce_id, [])})
+                    "statistiche": stat.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, [])})
     return out
 
 

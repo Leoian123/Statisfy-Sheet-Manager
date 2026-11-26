@@ -245,17 +245,23 @@ def senza_titoli_di_esempio() -> None:
     revisione di prima del passo 9 e poi risalgono: `pg_titolo` lì non esiste e i titoli dati si perderebbero (D59:
     nessuna conversione), quindi la fotografia «prima» si prende già senza di loro."""
     from sqlalchemy import delete, select
-    from app import concessioni, modificatori, pg_abilita, statistiche, titoli
+    from app import concessioni, modificatori, pg_abilita, statistiche, statistiche_fonte, titoli
     from app.db import SessionLocal
-    from app.models import Abilita, Character, Concessione, Modificatore, PgAbilita, PgTitolo, Voce
+    from app.models import Abilita, Character, Concessione, FonteStatistica, Modificatore, PgAbilita, PgTitolo, Voce
     with SessionLocal() as db:
         passive: set[int] = set()
+        righe_fonte: set[int] = set()
         for c in db.scalars(select(Character).order_by(Character.id)).unique():
             tid = list(db.scalars(select(PgTitolo.titolo_id).where(PgTitolo.pg_id == c.id)))
             if not tid:
                 continue
             bonus: dict[int, float] = {}
             for t in tid:
+                # D113 §3: i titoli di esempio danno i loro bonus come statistiche del titolo, vincolate
+                for r in statistiche_fonte.di_fonte(db, t):
+                    righe_fonte.add(r["id"])
+                    if r["vincolata"]:
+                        bonus[r["statistica_id"]] = bonus.get(r["statistica_id"], 0) + r["valore"]
                 # D82: il bonus di un titolo è la passiva che concede (per quelli di esempio vincolata: va via con il titolo)
                 for x in concessioni.di_fonti(db, [t]).get(t, []):
                     for m in modificatori.righe_della_voce(db, x["oggetto_id"]):
@@ -270,7 +276,9 @@ def senza_titoli_di_esempio() -> None:
                 r["altro"] = rules_num(r.get("altro")) + bonus.get(r["stat_id"], 0)
             statistiche.salva(db, c, righe)
         # le passive di esempio escono anche dal catalogo: prima del passo 9 non esistevano. Solo qui, in un aiuto dei
-        # test, si cancella una voce: il programma non lo fa mai.
+        # test, si cancella una voce: il programma non lo fa mai. Lo stesso per le righe dei titoli di esempio (D113)
+        if righe_fonte:
+            db.execute(delete(FonteStatistica).where(FonteStatistica.id.in_(righe_fonte)))
         if passive:
             db.execute(delete(Concessione).where(Concessione.oggetto_id.in_(passive)))
             db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(passive)))

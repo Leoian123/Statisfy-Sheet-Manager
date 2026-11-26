@@ -173,10 +173,9 @@ def test_race_npc_class_entries(client, master):
     rid = r.json()["entry"]["razza_id"]
     nana = next(x for x in client.get("/api/razze", headers=master).json()["razze"] if x["id"] == rid)
     assert nana["nome"] == "Nani delle Montagne" and "Pelle di pietra" in nana["descrizione"]
-    # D82: i modificatori sono una passiva con il nome della razza, che la razza concede; vincolata (natura del corpo, D81)
-    [conc] = nana["concessioni"]
-    assert (conc["oggetto"], conc["oggetto_sottotipo"], conc["vincolata"]) == ("Nani delle Montagne", "passiva", True) and "modificatori" not in nana
-    assert sorted((m["statistica"], m["tipo"], m["valore"]) for m in conc["modificatori"]) == [("DEX", "somma", -5), ("LCK", "somma", 3), ("VIT", "somma", 30)]
+    # D113 §3: i modificatori sono righe della lista di statistiche della razza; vincolate (natura del corpo, D81)
+    assert nana["concessioni"] == [] and "modificatori" not in nana
+    assert sorted((x["codice"], x["valore"], x["vincolata"]) for x in nana["statistiche"]) == [("DEX", -5, True), ("LCK", 3, True), ("VIT", 30, True)]
     assert save(client, master, "races", {**race, "name": "Umana"}).status_code == 422  # è un altro nome di «Umano»
     npc = {"ruolo": "cittadino", "eta": "anziano", "razza": "umano", "zona": "alba-chiara", "seme": 4,
            "ritocchi": ["livello 45", "ex cortigiana"], "nome": "Elena la Saggia",

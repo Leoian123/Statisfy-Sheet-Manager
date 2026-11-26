@@ -1,0 +1,326 @@
+"""Le statistiche che una fonte dà (D113 §3; docs/migrazione/PIANO_D113.md §6, D113_C.md).
+
+È **il solo modulo che legge e scrive `fonte_statistica` e `dono_statistica`**.
+
+Una fonte (titolo, classe, razza, talento) è fatta così (D113 §3): nome e descrizione; **le statistiche che dà**;
+le abilità passive e attive che concede (app/concessioni.py). Le statistiche che dà sono una lista di righe: una
+statistica del catalogo per id e un valore, **un bonus fisso senza condizioni**. Tutto ciò che ha una condizione, un
+innesco o cambia qualcosa che non è una statistica è un'abilità passiva concessa (D82, D112), e resta tale: qui non
+si rifiuta nulla di ciò che un'abilità può fare (D119).
+
+Ogni riga segue la regola di ogni concessione (D80):
+- **vincolata**: vale finché il portatore ha la fonte. Si calcola in lettura, con le stesse fonti per cui valgono le
+  concessioni vincolate (`concessioni.vincolanti`): per una classe, la classe attuale e le sue madri;
+- **non vincolata** (predefinito): quando il portatore riceve la fonte (`consegna`, chiamata da
+  `concessioni.acquisita`) nasce un **dono** (`dono_statistica`) che resta suo anche se perde la fonte. Una riga non
+  vincolata aggiunta a una fonte che qualcuno ha già gli viene consegnata subito; riacquisire la fonte consegna di
+  nuovo (come uno status riapplicato senza limite, D90).
+
+Nel calcolo (`del_portatore`, che app/modificatori.py aggiunge a ciò che raccoglie) ogni riga è un modificatore
+`somma` sulla statistica, un **effetto permanente** (D113 §2): porta `effetto: "permanente"` e, in `origine`, la fonte
+(`fonte_id`, `fonte_nome`, `fonte_tipo`, `vincolata`). La spiegazione del numero la mostra sotto la fonte («Fortuna
+(titolo Re dei Giochi) +10») e la colonna «Titoli» della scheda (D21, `rules.titoli_di`) la conta senza modifiche.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+import math
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import calcolo, rules
+from .models import Character, DonoStatistica, FonteStatistica, Npc, Statistica, Voce
+
+Portatore = Character | Npc
+# Le fonti che hanno una lista di statistiche (D113 §3). Uno status agisce in proprio con i suoi modificatori (D113 §1)
+TIPI_FONTE = ("titolo", "talento", "classe", "razza")
+MAX_RIGHE = 50
+VALORE_MAX = 1e9
+COLONNA = {Character: "pg_id", Npc: "npc_id"}
+EFFETTO = "permanente"  # D113 §2: una riga della lista di una fonte è un effetto permanente
+AIUTO_BONUS = "Per un bonus fisso a una statistica usa «statistiche»: è una riga della fonte, non un'abilità."
+
+
+class StatisticheNonValide(ValueError):
+    """Lista di statistiche rifiutata: fonte, statistica o valore non ammessi."""
+
+
+class RigaIn(BaseModel):
+    """Una riga come la manda l'editor di una fonte: la statistica per id, il valore (mai 0), vincolata o no
+    (predefinito no, D80)."""
+    model_config = ConfigDict(extra="forbid")
+    statistica_id: int
+    valore: float = Field(ge=-VALORE_MAX, le=VALORE_MAX, allow_inf_nan=False)
+    vincolata: bool = False
+
+
+def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
+    """Le righe arrivate da una richiesta, come dict (None = campo non indicato)."""
+    return None if dati is None else [r.model_dump() for r in dati]
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _n(x: float) -> str:
+    return calcolo.testo_effetto({"tipo": "somma", "valore": x})
+
+
+# ---------------------------------------------------------------- validazione
+
+def _fonte(db: Session, fonte: Voce | int) -> Voce:
+    v = fonte if isinstance(fonte, Voce) else db.get(Voce, fonte) if isinstance(fonte, int) and not isinstance(fonte, bool) else None
+    if v is None:
+        raise StatisticheNonValide("La fonte non esiste.")
+    if v.tipo not in TIPI_FONTE:
+        raise StatisticheNonValide(f"Una voce di tipo «{v.tipo}» non ha una lista di statistiche "
+                                   f"(ce l'hanno: {', '.join(TIPI_FONTE)}).")
+    return v
+
+
+def _valide(db: Session, righe: Any) -> list[dict]:
+    """Le righe controllate: {statistica_id, valore, vincolata}. Rifiuta una statistica che non c'è, un valore 0 o
+    non finito, una statistica ripetuta."""
+    if righe is None:
+        return []
+    if isinstance(righe, (str, bytes, Mapping)) or not isinstance(righe, Iterable):
+        raise StatisticheNonValide("Statistiche: un elenco.")
+    righe = list(righe)
+    if len(righe) > MAX_RIGHE:
+        raise StatisticheNonValide(f"Statistiche: al massimo {MAX_RIGHE} per fonte.")
+    out, visti = [], set()
+    for g in righe:
+        if not isinstance(g, Mapping):
+            raise StatisticheNonValide("Statistiche: ogni riga è un oggetto con statistica, valore e «vincolata».")
+        sid, v, vincolata = g.get("statistica_id"), g.get("valore"), g.get("vincolata", False)
+        if isinstance(sid, bool) or not isinstance(sid, int):
+            raise StatisticheNonValide("Statistiche: la statistica si indica con il suo id.")
+        s = db.get(Statistica, sid)
+        if s is None:
+            raise StatisticheNonValide("Statistiche: la statistica indicata non è nel catalogo.")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > VALORE_MAX:
+            raise StatisticheNonValide(f"Statistiche: il valore di {s.codice} è un numero.")
+        if v == 0:
+            raise StatisticheNonValide(f"Statistiche: il valore di {s.codice} non può essere 0. Per toglierla, togli la riga.")
+        if not isinstance(vincolata, bool):
+            raise StatisticheNonValide("Statistiche: «vincolata» è vero o falso.")
+        if sid in visti:
+            raise StatisticheNonValide(f"Statistiche: {s.codice} compare due volte. Tienine una sola riga.")
+        visti.add(sid)
+        out.append({"statistica_id": sid, "valore": float(v), "vincolata": vincolata})
+    return out
+
+
+# ---------------------------------------------------------------- lettura
+
+def _nomi_statistiche(db: Session, ids: Iterable[int]) -> dict[int, tuple[str, str]]:
+    ids = set(ids)
+    if not ids:
+        return {}
+    return {sid: (codice, nome) for sid, codice, nome in db.execute(
+        select(Statistica.voce_id, Statistica.codice, Voce.nome).join(Voce, Voce.id == Statistica.voce_id)
+        .where(Statistica.voce_id.in_(ids)))}
+
+
+def testo(r: Mapping) -> str:
+    """Una riga da leggere: «STR +5 · finché ha la fonte», «Fortuna +10 · una volta, e resta»."""
+    vinc = "finché ha la fonte" if r.get("vincolata") else "una volta, e resta"
+    return f"{r.get('codice') or r.get('nome') or 'statistica'} {_n(r.get('valore') or 0)} · {vinc}"
+
+
+def di_fonti(db: Session, fonte_ids: Iterable[int]) -> dict[int, list[dict]]:
+    """{id della fonte: [righe]}: {id, statistica_id, nome, codice, valore, vincolata, testo}, nell'ordine in cui sono
+    state scritte."""
+    ids = list(fonte_ids)
+    if not ids:
+        return {}
+    righe = list(db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id.in_(ids)).order_by(FonteStatistica.id)))
+    nomi = _nomi_statistiche(db, {r.statistica_id for r in righe})
+    out: dict[int, list[dict]] = {}
+    for r in righe:
+        codice, nome = nomi.get(r.statistica_id, ("", ""))
+        d = {"id": r.id, "statistica_id": r.statistica_id, "nome": nome, "codice": codice,
+             "valore": rules.clean(r.valore), "vincolata": bool(r.vincolata)}
+        out.setdefault(r.fonte_id, []).append({**d, "testo": testo(d)})
+    return out
+
+
+def di_fonte(db: Session, fonte_id: int) -> list[dict]:
+    return di_fonti(db, [fonte_id]).get(fonte_id, [])
+
+
+def per_editor(db: Session) -> list[dict]:
+    """Le statistiche del catalogo fra cui l'editor di una fonte sceglie, per id: [{id, codice, nome, archiviata}]
+    (quelle di sistema per prime)."""
+    return [{"id": vid, "codice": codice, "nome": nome, "archiviata": stato == "archiviata"}
+            for vid, codice, nome, stato in db.execute(
+                select(Statistica.voce_id, Statistica.codice, Voce.nome, Voce.stato)
+                .join(Voce, Voce.id == Statistica.voce_id)
+                .order_by(Statistica.di_sistema.desc(), Statistica.voce_id))]
+
+
+def da_codici(db: Session, bonus: Any, *, vincolata: bool, cosa: str = "Bonus") -> tuple[list[dict], list[str]]:
+    """I bonus scritti per codice (`{codice: valore}`, come li tiene una bozza della Forgia) come righe della lista di
+    una fonte, per id: ([{statistica_id, valore, vincolata}], note). Il codice diventa un id qui
+    (`statistiche.per_codice`): uno che non è nel catalogo non diventa nulla, e lo dice la nota; un valore 0 o che non
+    è un numero non è un bonus."""
+    from . import statistiche  # import locale: il solo punto che legge un codice di statistica
+    righe, note, visti = [], [], set()
+    for codice, valore in (bonus or {}).items() if isinstance(bonus, Mapping) else ():
+        st = statistiche.per_codice(db, str(codice))
+        if st is None:
+            note.append(f"{cosa} a {codice} ignorato: la statistica non è nel catalogo.")
+            continue
+        try:
+            v = float(valore)
+        except (TypeError, ValueError):
+            v = float("nan")
+        if not math.isfinite(v) or v == 0 or abs(v) > VALORE_MAX:
+            note.append(f"{cosa} a {codice} ignorato: non è un numero diverso da 0.")
+            continue
+        if st.voce_id in visti:
+            continue
+        visti.add(st.voce_id)
+        righe.append({"statistica_id": st.voce_id, "valore": v, "vincolata": vincolata})
+    return righe, note
+
+
+def bonus_fissi(righe: Iterable[Mapping] | None) -> dict[str, float]:
+    """{codice della statistica: bonus} delle righe di una fonte (come le dà `di_fonti`): la riga «bonus» della
+    Forgia."""
+    out: dict[str, float] = {}
+    for r in righe or []:
+        if r.get("codice"):
+            out[r["codice"]] = rules.clean(out.get(r["codice"], 0) + (r.get("valore") or 0))
+    return out
+
+
+# ---------------------------------------------------------------- scrittura
+
+def _detentori(db: Session, v: Voce) -> list:
+    """Chi detiene la fonte adesso: lo sa il registro delle fonti di app/concessioni.py, lo stesso che consegna le
+    concessioni non vincolate aggiunte dopo (`_propaga`)."""
+    from . import concessioni  # import locale: concessioni chiama questo modulo
+    f = concessioni._fonti_registrate().get(v.tipo)
+    return list(f.detentori(db, v.id)) if f is not None else []
+
+
+def imposta(db: Session, fonte: Voce | int, righe: Any) -> list[str]:
+    """Le statistiche che una fonte dà diventano esattamente `righe`: [{statistica_id, valore, vincolata}] (sostituisce
+    l'elenco intero; una statistica = una riga). Una riga **non vincolata nuova** (o che prima era vincolata) viene
+    consegnata subito a chi detiene la fonte; una tolta lascia ciò che è già stato consegnato; cambiare il valore di
+    una non vincolata non tocca i doni già fatti (come per le concessioni). Le vincolate valgono in lettura: nulla
+    da fare. Ritorna le note."""
+    v = _fonte(db, fonte)
+    volute = _valide(db, righe)
+    attuali = {r.statistica_id: r for r in db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id == v.id))}
+    nuove: list[FonteStatistica] = []
+    for g in volute:
+        r = attuali.pop(g["statistica_id"], None)
+        if r is None:
+            r = FonteStatistica(fonte_id=v.id, statistica_id=g["statistica_id"])
+            db.add(r)
+            da_consegnare = not g["vincolata"]
+        else:
+            da_consegnare = bool(r.vincolata) and not g["vincolata"]
+        r.valore, r.vincolata = g["valore"], g["vincolata"]
+        if da_consegnare:
+            nuove.append(r)
+    for r in attuali.values():
+        db.delete(r)
+    db.flush()
+    note: list[str] = []
+    if nuove:
+        for p in _detentori(db, v):
+            note += _dona(db, p, v, nuove)
+    return note
+
+
+def _dona(db: Session, p: Portatore, v: Voce, righe: Iterable[FonteStatistica]) -> list[str]:
+    col = COLONNA.get(type(p))
+    righe = list(righe)
+    if col is None or p.id is None or not righe:
+        return []
+    nomi = _nomi_statistiche(db, {r.statistica_id for r in righe})
+    ora = _ora()
+    for r in righe:
+        db.add(DonoStatistica(**{col: p.id}, statistica_id=r.statistica_id, valore=r.valore, fonte_statistica_id=r.id,
+                              fonte_id=v.id, at=ora))
+    db.flush()
+    testi = ", ".join(f"{nomi.get(r.statistica_id, ('statistica', ''))[0]} {_n(r.valore)}" for r in righe)
+    return [f"{p.name} riceve {testi} ({v.nome}): resta suo anche se perde «{v.nome}»."]
+
+
+def consegna(db: Session, p: Portatore, fonte_id: int) -> list[str]:
+    """Il portatore ha appena ricevuto la fonte (`concessioni.acquisita`): ogni riga **non vincolata** della sua
+    lista diventa un dono, che resta suo. Riceverla di nuovo consegna di nuovo. Una fonte senza lista (uno status)
+    non dà nulla qui. Ritorna le note."""
+    v = db.get(Voce, fonte_id)
+    if v is None or v.tipo not in TIPI_FONTE:
+        return []
+    righe = list(db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id == v.id,
+                                                          FonteStatistica.vincolata.is_(False))
+                            .order_by(FonteStatistica.id)))
+    return _dona(db, p, v, righe)
+
+
+# ---------------------------------------------------------------- raccolta per il calcolo
+
+def _mod(*, valore: float, statistica_id: int, nome: str, fonte: Mapping, vincolata: bool, ordine: list,
+         rid: int | None) -> dict:
+    """Una riga nella forma che la funzione unica riceve (app/calcolo.py): un bonus fisso `somma` sulla statistica,
+    effetto permanente, sotto la fonte che lo dà."""
+    return {"id": None, "tipo": "somma", "effetto": EFFETTO, "valore": float(valore), "bersaglio_tipo": "statistica",
+            "statistica_id": statistica_id, "risorsa_id": None, "status_id": None, "derivata": None, "parametro": None,
+            "abilita_id": None, "istanza_id": None, "ordine": ordine, "condizione": None,
+            "origine": {"tipo": "voce", "id": fonte["id"], "nome": nome, "voce_tipo": fonte["tipo"],
+                        "fonte_id": fonte["id"], "fonte_nome": fonte["nome"], "fonte_tipo": fonte.get("detenuta"),
+                        "vincolata": vincolata, "statistica_fonte": rid}}
+
+
+def del_portatore(db: Session, p: Any) -> list[dict]:
+    """**Le statistiche che le fonti danno al portatore, adesso**: le righe vincolate delle fonti per cui le
+    concessioni vincolate valgono (`concessioni.vincolanti`: per una classe, l'attuale e le sue madri) e i suoi doni.
+    Ogni riga è un modificatore `somma` sulla statistica, un effetto permanente (D113 §2), con la fonte in `origine`.
+    **Un dono dice sempre da quale fonte viene** (`fonte_nome`: la spiegazione lo mostra sotto di lei), ma ne porta il
+    tipo (`fonte_tipo`) solo finché il portatore detiene quella fonte: come una passiva consegnata
+    (`concessioni.provenienza`), persa la fonte il bonus è solo suo, e la colonna «Titoli» (D21: i titoli
+    posseduti) non lo conta più. Solo un PG o un PNG ha fonti."""
+    col = COLONNA.get(type(p))
+    if col is None or getattr(p, "id", None) is None:
+        return []
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    out: list[dict] = []
+    fonti = [f for f in concessioni.vincolanti(db, p) if f.get("tipo") in TIPI_FONTE]
+    doni = list(db.scalars(select(DonoStatistica).where(getattr(DonoStatistica, col) == p.id)
+                           .order_by(DonoStatistica.at, DonoStatistica.id)))
+    if not fonti and not doni:
+        return []
+    per_id = {f["voce_id"]: f for f in fonti}
+    vinc = list(db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id.in_(per_id),
+                                                         FonteStatistica.vincolata.is_(True))
+                           .order_by(FonteStatistica.id))) if per_id else []
+    nomi = _nomi_statistiche(db, {r.statistica_id for r in vinc} | {d.statistica_id for d in doni})
+    voci = {vid: (tipo, nome) for vid, tipo, nome in db.execute(
+        select(Voce.id, Voce.tipo, Voce.nome).where(Voce.id.in_({d.fonte_id for d in doni})))} if doni else {}
+    detenute = {f["voce_id"] for f in concessioni.detenute(db, p)} if doni else set()
+    ordine = {fid: i for i, fid in enumerate(per_id)}
+    for r in sorted(vinc, key=lambda r: (ordine[r.fonte_id], r.id)):
+        f = per_id[r.fonte_id]
+        out.append(_mod(valore=r.valore, statistica_id=r.statistica_id, nome=nomi.get(r.statistica_id, ("", "statistica"))[1],
+                        fonte={"id": f["voce_id"], "tipo": f["tipo"], "nome": f["nome"], "detenuta": f["tipo"]},
+                        vincolata=True,
+                        ordine=[f.get("acquisito_at") or "", r.id], rid=r.id))
+    for d in doni:
+        out.append(_mod(valore=d.valore, statistica_id=d.statistica_id, nome=nomi.get(d.statistica_id, ("", "statistica"))[1],
+                        fonte={"id": d.fonte_id, "tipo": voci.get(d.fonte_id, ("", ""))[0],
+                               "nome": voci.get(d.fonte_id, ("", ""))[1],
+                               "detenuta": voci.get(d.fonte_id, ("", ""))[0] if d.fonte_id in detenute else None},
+                        vincolata=False, ordine=[d.at or "", d.id], rid=d.fonte_statistica_id))
+    return out

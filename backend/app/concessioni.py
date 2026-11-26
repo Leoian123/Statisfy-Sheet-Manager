@@ -85,6 +85,7 @@ from . import pg_abilita as PA
 from . import rules
 from . import status as ST
 from . import status_istanze as SI
+from . import statistiche_fonte as SF
 from .models import Abilita, Character, Concessione, Npc, Status, Voce
 
 Portatore = Character | Npc
@@ -415,10 +416,12 @@ def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, l
     return out
 
 
-def bonus_fissi(righe: Iterable[Mapping] | None) -> dict[str, float]:
-    """{codice della statistica: bonus fisso} che le passive concesse da quelle righe (come le dà `di_fonti`) danno
-    in tutto: i soli `somma` sulle statistiche. Serve a chi mostra «il bonus di un titolo» in una riga (la Forgia)."""
-    out: dict[str, float] = {}
+def bonus_fissi(righe: Iterable[Mapping] | None, statistiche: Iterable[Mapping] | None = None) -> dict[str, float]:
+    """{codice della statistica: bonus fisso} che una fonte dà in tutto: le righe della sua lista di statistiche
+    (`statistiche`, come le dà `statistiche_fonte.di_fonti`; D113 §3) più i soli `somma` sulle statistiche delle
+    passive concesse da quelle righe (come le dà `di_fonti`). Serve a chi mostra «il bonus di un titolo» in una riga
+    (la Forgia)."""
+    out: dict[str, float] = dict(SF.bonus_fissi(statistiche))
     for r in righe or []:
         for m in r.get("modificatori") or []:
             if m.get("bersaglio_tipo") == "statistica" and m.get("tipo") == "somma" and m.get("statistica"):
@@ -818,6 +821,7 @@ def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | N
     for c in db.scalars(select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.vincolata.is_(False))
                         .order_by(Concessione.id)):
         note += _consegna(db, p, c, fonte, applicata_da=applicata_da)
+    note += SF.consegna(db, p, fonte_id)  # D113 §3: le statistiche non vincolate della fonte diventano doni, e restano
     return note + allinea(db, p)
 
 

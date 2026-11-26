@@ -31,6 +31,7 @@ from . import abilita as AB
 from . import catalogo, concessioni, rules
 from . import modificatori as MOD  # solo per il seed: la passiva di «Re dei Giochi»
 from . import status as ST
+from . import statistiche_fonte as SF
 from .models import Character, PgTitolo, Roll, RollTitolo, Titolo, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
@@ -87,16 +88,19 @@ def possessori(db: Session, titolo_id: int) -> list[dict]:
 
 def definizioni(db: Session) -> list[dict]:
     """I titoli del catalogo in ordine alfabetico, archiviati compresi: [{id, nome, descrizione, rarita (chiave),
-    rarita_nome, unico, alias, stato, archiviata, concessioni [righe con i nomi, e i modificatori della passiva concessa],
+    rarita_nome, unico, alias, stato, archiviata, statistiche [le statistiche che dà: {id, statistica_id, nome, codice,
+    valore, vincolata, testo}, D113 §3], concessioni [righe con i nomi, e i modificatori della passiva concessa],
     possessori [{id, nome}]}]."""
     tutti = sorted(db.scalars(select(Titolo)), key=lambda t: t.voce.nome_norm)
     ids = [t.voce_id for t in tutti]
     alias = catalogo.alias_di(db, ids)
     conc = concessioni.di_fonti(db, ids)
+    stat = SF.di_fonti(db, ids)
     chi = _possessori(db)
     return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita,
              "rarita_nome": rules.rarita_nome(t.rarita), "unico": bool(t.unico), "alias": alias.get(t.voce_id, []),
              "stato": t.voce.stato, "archiviata": t.voce.stato == "archiviata",
+             "statistiche": stat.get(t.voce_id, []),
              "concessioni": conc.get(t.voce_id, []),
              "possessori": chi.get(t.voce_id, [])} for t in tutti]
 
@@ -107,26 +111,31 @@ def per_nome(db: Session, nome) -> Titolo | None:
     return db.get(Titolo, v.id) if v is not None else None
 
 
-def _tratti(db: Session, t: Titolo, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
-    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
-    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
+def _tratti(db: Session, t: Titolo, concessioni_, bonus, creata_da: int | None = None,
+            statistiche: Any = _MANCA) -> list[str]:
+    """Ciò che la fonte dà: **le statistiche che dà** (`statistiche`, tutte: D113 §3, app/statistiche_fonte.py), le
+    righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor (D82: per ognuno nasce la passiva
+    che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
     try:
+        if statistiche is not _MANCA:
+            note += SF.imposta(db, t.voce, statistiche or [])
         if concessioni_ is not _MANCA:
             note += concessioni.imposta(db, t.voce, concessioni_ or [], applicata_da=creata_da)
         if bonus is not _MANCA and bonus:
             note += concessioni.aggiungi_bonus(db, t.voce, bonus, creata_da=creata_da)
-    except concessioni.ConcessioneNonValida as e:
+    except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
         raise TitoloNonValido(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str | None = None, unico: bool = False,
-         alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA,
+         alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
          creata_da: int | None = None) -> Titolo:
     """Nuovo titolo del catalogo (voce + titolo): nasce definito. Bastano id e nome (D6): rarità e concessioni
-    possono arrivare dopo. `concessioni` = le righe come le manda il loro editor; `bonus` = [{nome?, vincolata,
-    modificatori}]: ognuno diventa una passiva concessa (D82). Un titolo non ha modificatori suoi."""
+    possono arrivare dopo. `statistiche` = le statistiche che dà [{statistica_id, valore, vincolata}] (D113 §3);
+    `concessioni` = le righe come le manda il loro editor; `bonus` = [{nome?, vincolata, modificatori}]: ognuno
+    diventa una passiva concessa (D82). Un titolo non ha modificatori suoi."""
     rarita = _rarita(rarita)
     voce = _voce(catalogo.crea, db, "titolo", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="definita")
@@ -134,12 +143,12 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str 
     db.add(t)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, t, concessioni, bonus, creata_da)
+    _tratti(db, t, concessioni, bonus, creata_da, statistiche)
     return t
 
 
 def modifica(db: Session, titolo_id: int, *, nome=_MANCA, descrizione=_MANCA, rarita=_MANCA, unico=_MANCA,
-             alias=_MANCA, concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             alias=_MANCA, concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
              creata_da: int | None = None) -> tuple[Titolo, list[str]]:
     """Cambia un titolo: chi lo possiede lo indica per id e lo segue subito (D6). Cambiano solo i campi indicati.
     Renderlo `unico` quando lo possiedono in più di uno è rifiutato: prima va tolto a chi non deve averlo.
@@ -163,7 +172,7 @@ def modifica(db: Session, titolo_id: int, *, nome=_MANCA, descrizione=_MANCA, ra
             r.unico_blocco = t.voce_id if t.unico else None
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, t.voce, alias or ())
-    note = _tratti(db, t, concessioni, bonus, creata_da)
+    note = _tratti(db, t, concessioni, bonus, creata_da, statistiche)
     catalogo.definisci(db, t.voce)
     db.flush()
     return t, note
@@ -178,19 +187,19 @@ def archivia(db: Session, titolo_id: int, archiviata: bool = True) -> Titolo:
 
 def per_editor(db: Session) -> dict:
     """Ciò che serve all'editor dei titoli oltre all'elenco: la scala delle rarità e ciò che si può concedere."""
-    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db)}
+    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db),
+            "statistiche_catalogo": SF.per_editor(db)}
 
 
 def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = None) -> tuple[Titolo, list[str]]:
     """Il titolo del catalogo che nasce da un titolo della Forgia (D18: il titolo è un'entità del catalogo). Dalla
     bozza vengono il nome, la rarità (riconosciuta con `rules.rarita_chiave`, l'unico punto che legge un nome di
     rarità), la descrizione (come si ottiene, l'effetto, ciò che sblocca) e i bonus `{codice: valore}`, che
-    diventano una **passiva concessa dal titolo** (D82) che porta righe `somma` sulla statistica, per id (D25). La
-    concessione è **vincolata**: l'evoluzione di un titolo della Forgia toglie il precedente, e con lui i suoi bonus
-    (scelta 718; D21: il contributo dei titoli si calcola dai titoli posseduti). Il codice di una statistica diventa un id qui, con
-    `statistiche.per_codice`: uno che non è nel catalogo non diventa nulla, e lo dice la nota.
+    diventano **righe della lista di statistiche del titolo** (D113 §3), per id. Sono **vincolate**: l'evoluzione di
+    un titolo della Forgia toglie il precedente, e con lui i suoi bonus (scelta 718; D21: il contributo dei titoli si
+    calcola dai titoli posseduti). Il codice di una statistica diventa un id qui (`statistiche_fonte.da_codici`): uno
+    che non è nel catalogo non diventa nulla, e lo dice la nota.
     Ritorna il titolo e le note."""
-    from . import statistiche
     d = voce_libreria
     parti = [str(d.get("how") or "").strip()]
     eff = d.get("effect") if isinstance(d.get("effect"), Mapping) else None
@@ -198,17 +207,9 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
         parti.append(f"Effetto {eff.get('type') or ''}: {str(eff['text']).strip()}".replace("  ", " "))
     if str(d.get("unlocks") or "").strip():
         parti.append(f"Sblocca: {str(d['unlocks']).strip()}")
-    righe, note = [], []
-    for codice, valore in (d.get("bonus") or {}).items():
-        st = statistiche.per_codice(db, str(codice))
-        if st is None:
-            note.append(f"Bonus a {codice} ignorato: la statistica non è nel catalogo.")
-            continue
-        righe.append({"bersaglio_tipo": "statistica", "statistica_id": st.voce_id, "tipo": "somma",
-                      "valore": float(valore)})
+    righe, note = SF.da_codici(db, d.get("bonus"), vincolata=True, cosa="Bonus")
     t = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
-             rarita=rules.rarita_chiave(d.get("rarity")), bonus=[{"vincolata": True, "modificatori": righe}] if righe else _MANCA,
-             creata_da=creata_da)
+             rarita=rules.rarita_chiave(d.get("rarity")), statistiche=righe if righe else _MANCA, creata_da=creata_da)
     return t, note
 
 
@@ -224,20 +225,22 @@ def possiede(db: Session, c: Character, titolo_id: int) -> PgTitolo | None:
 
 def di(db: Session, c: Character) -> list[dict]:
     """I titoli che il personaggio possiede, dal più vecchio, come li mostra la scheda: [{id (del possesso),
-    titolo_id, nome, descrizione, rarita, rarita_nome, unico, archiviato, acquisito_at, concessioni [righe con i
-    nomi, e i modificatori della passiva concessa]}]. Nome, bonus e concessioni si leggono adesso dal catalogo."""
+    titolo_id, nome, descrizione, rarita, rarita_nome, unico, archiviato, acquisito_at, statistiche (D113 §3),
+    concessioni [righe con i nomi, e i modificatori della passiva concessa]}]. Nome, bonus e concessioni si leggono
+    adesso dal catalogo."""
     righe = _righe(db, c.id)
     if not righe:
         return []
     ids = [r.titolo_id for r in righe]
     conc = concessioni.di_fonti(db, ids)
+    stat = SF.di_fonti(db, ids)
     out = []
     for r in righe:
         t = db.get(Titolo, r.titolo_id)
         out.append({"id": r.id, "titolo_id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "",
                     "rarita": t.rarita, "rarita_nome": rules.rarita_nome(t.rarita), "unico": bool(t.unico),
                     "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
-                    "concessioni": conc.get(t.voce_id, [])})
+                    "statistiche": stat.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, [])})
     return out
 
 

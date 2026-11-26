@@ -1,17 +1,18 @@
 /* Catalogo → Classi (solo Master, passo 11). Una classe è una voce del catalogo: la classe madre (albero: una
    specializzazione eredita le concessioni vincolate della madre), la rarità (scala chiusa), «si sceglie alla
    creazione» e ciò che concede (abilità e status del catalogo, per id). Una classe non ha flag né modificatori suoi
-   (D82, D83): un bonus è una passiva concessa, «Incantatore» anche. Una modifica vale subito per chi la possiede. Dare o togliere una classe a un personaggio si fa dalla sua scheda. */
+   (D82, D83): dà le sue statistiche (D113) e concede abilità, «Incantatore» compreso. Una modifica vale subito per chi la possiede. Dare o togliere una classe a un personaggio si fa dalla sua scheda. */
 import { useState } from "react";
 import { classiApi, type ClasseDef, type SezClassi } from "../../api/classi";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
-import { ConcessioniEditor } from "../../components/ConcessioniEditor";
+import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { CREAZIONE, dettaglioClasse, ereditatiTesto, possibiliMadri } from "../../lib/classi";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
 import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Classi";
@@ -33,6 +34,9 @@ export function Classi() {
                 chips: <>
                   {k.abbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare">abbozzo</span>}
                   {k.scelta_creazione && <span className="chip muted ab-chip" title={CREAZIONE}>creazione</span>}
+                  {k.statistiche.length > 0 && (
+                    <span className="chip violet ab-chip" title={`Statistiche che dà: ${testiStatistiche(k.statistiche).join(" · ")}`}>{testiStatistiche(k.statistiche)[0]}{k.statistiche.length > 1 ? " …" : ""}</span>
+                  )}
                   {bonusDi(k.concessioni).length > 0 && (
                     <span className="chip violet ab-chip" title={`Cambia i numeri di chi la possiede: ${bonusTesti(k.concessioni).join(" · ")}`}>±{bonusDi(k.concessioni).length}</span>
                   )}
@@ -65,11 +69,12 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
   const [m, setM] = useState(() => ({
     nome: classe?.nome ?? "", descrizione: classe?.descrizione ?? "", madre: classe?.parent_id != null ? String(classe.parent_id) : "",
     rarita: classe?.rarita ?? "", creazione: classe?.scelta_creazione ?? false, alias: (classe?.alias ?? []).join(", "),
-    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, conc: (classe?.concessioni ?? []).map(bozzaConcDa),
+    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, stat: (classe?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((classe?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const madri = possibiliMadri(dati.classi, classe?.id ?? null, classe?.parent_id ?? null);
-  const guasto = !m.nome.trim() ? "Dai un nome alla classe." : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
+  const guasto = !m.nome.trim() ? "Dai un nome alla classe." : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
   const ereditati = classe ? ereditatiTesto(classe) : "";
 
   async function salva(e: React.FormEvent) {
@@ -77,12 +82,12 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, parent_id: m.madre ? Number(m.madre) : null, rarita: m.rarita || null,
-      scelta_creazione: m.creazione, alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
+      scelta_creazione: m.creazione, alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
     };
     const r = await fai(() => (classe ? classiApi.modifica(classe.id, corpo) : classiApi.crea(corpo)));
     if (!r) return;
     const salvato = r.classi.find((x) => x.id === (classe?.id ?? r.id));
-    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [classe ? `«${corpo.nome}» aggiornata: vale subito per chi la possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !classe });
     if (!classe && r.id != null) creata(r.id);
@@ -109,18 +114,20 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <label className="ab-largo small" title="Chi crea un personaggio la trova fra le classi da cui partire. Riguarda solo come la classe si propone: ciò che dà a chi la possiede sta in «Che cosa concede»">
+        <label className="ab-largo small" title="Chi crea un personaggio la trova fra le classi da cui partire. Riguarda solo come la classe si propone: ciò che dà a chi la possiede sta nelle statistiche che dà e in ciò che concede">
           <input type="checkbox" checked={m.creazione} disabled={busy} onChange={(e) => set({ creazione: e.target.checked })} /> {CREAZIONE}
         </label>
-        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi la possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e la classe la concede: è il solo modo in cui la classe cambia i numeri">
-          <legend className="label">Aggiungi un bonus ai numeri</legend>
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni (D113): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
+          <legend className="label">Statistiche che dà</legend>
+          <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la classe" disabled={busy} />
+        </fieldset>
+        <ConcessioniPerTipo gruppi={m.gruppi} onChange={(gruppi) => set({ gruppi })} cat={dati.concedibili} fonte="la classe" disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi la possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e la classe la concede. Un bonus fisso a una statistica si scrive in «Statistiche che dà»">
+          <legend className="label">Aggiungi un'abilità passiva che cambia i numeri</legend>
           <BonusEditor id="cl-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
                        vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={classe?.concessioni ?? []}
                        fonte="la classe" disabled={busy} />
-        </fieldset>
-        <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che la classe dà a chi la possiede. Anche ciò che la classe «è» sta qui: una classe di incantatori concede la passiva «Incantatore»">
-          <legend className="label">Che cosa concede</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="la classe" disabled={busy} />
+          <p className="xs muted">{AIUTO_BONUS}</p>
         </fieldset>
         {ereditati && <p className="hint ab-largo">{ereditati}.</p>}
         {classe && classe.equip_iniziale.length > 0 && (
