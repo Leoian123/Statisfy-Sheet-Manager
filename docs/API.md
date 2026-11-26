@@ -106,7 +106,7 @@ Character = {
   id: int; owner_id: int; owner_name: string;
   name: string; classe: string; level: int; exp_pct: number; regno: string; pvp: "Bianco"|"Grigio"|"Rosso";
   gilda: {nome: string; ruolo: string};
-  profile: {razza; eta; sesso; patria; alleanze; capelli; occhi; abbigliamento; segni; statura};  // solo testo, max 2000 caratteri
+  profile: {eta; sesso; patria; alleanze; capelli; occhi; abbigliamento; segni; statura};  // solo testo, max 2000 caratteri
   corone: int; scellini: int;
   stats: StatRow[]; item_bonus: {[key: string]: number};
   equip: {difesa: number; difesaMagica: number; blocco: number}; magia: {nucleo: int; talenti: int};
@@ -122,13 +122,9 @@ Character = {
                                  // tempo trascorso. Si arrotondano all'intero solo quando si mostrano.
   titoli:   {id: int; titolo_id: int; nome; descrizione; rarita: string|null; rarita_nome; unico: bool; archiviato: bool;
              acquisito_at; modificatori: Riga[]; concessioni: Concessione[]}[];  // passo 9: i titoli del catalogo posseduti
-  titles:   {name; rarity; bonus: {[code]: number}}[];  // titoli scritti prima del catalogo: dato di prima, solo da leggere (D59)
-  skills:   {name; lvl: int; pct: number|"MAX"; type: string; passive?: string}[];
-  active_skills: {name; effect; lvl; pct; cost; cd: int}[];
   talenti:  {id: int; talento_id: int; nome; descrizione; rarita: string|null; rarita_nome; archiviato: bool;
              acquisito_at; modificatori: Riga[]; concessioni: Concessione[]}[];  // passo 10: i talenti del catalogo posseduti;
                                                                               // `rarita` è quella a cui il PG lo possiede
-  talents:  {name; rarity; origin; effect}[];  // talenti scritti prima del catalogo: dato di prima, solo da leggere (D18, D59)
   inventory: Item[];      // illimitato: nessun limite di caselle, conta solo il peso (carico)
   pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
   curses:   {name; desc; bonus; malus}[];
@@ -174,36 +170,39 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   Passo 6c-3 (D55): ogni status ha anche la sua origine, `veicolo` (`mano` | `abilita` | `sistema` | `null` = non
   registrato), `origine_abilita`, `usata_da_pg_id` e `usata_da` (il nome di quel PG).
   Passo 7b: `abilita` = le abilità del catalogo che il PG conosce, `[AbilitaConosciuta]` (vedi «Abilità dei
-  personaggi»). Le abilità scritte sulla scheda prima del catalogo restano in `skills` e `active_skills` (D59).
+  personaggi»).
+  **D107**: i dati scritti sulla scheda prima del catalogo non esistono più. `Character` non ha `titles`, `skills`,
+  `active_skills`, `talents`, `classe_vecchia`; `profile` non ha `razza`; `Npc` non ha `race_vecchia`. Titoli, talenti,
+  abilità, classi e razza sono solo quelli del catalogo (`titoli`, `talenti`, `abilita`, `classi`, `razza`): finché il
+  Master non li assegna, la scheda resta senza.
 - `POST /api/characters` — creazione guidata → `Character` (201)
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `classe_id` = l'id di una
   classe del catalogo con `scelta_creazione` vero (passo 11; D83: una proprietà della classe, non un flag). Il PG nasce con quella classe in `classi` (livello 1),
-  il suo `equip_iniziale` e ciò che la classe concede in dotazione; `active_skills` nasce vuoto.
-  Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha),
-  `classe_vecchia` = il testo scritto prima (solo da leggere); in `Character` anche `classi: ClassePosseduta[]` e
-  `razza: {id, nome, descrizione, archiviata, modificatori, concessioni} | null`. `PATCH` con `classe`, o con
-  `profile.razza` diverso da quello salvato → 403 al giocatore, 422 al Master (D59).
+  il suo `equip_iniziale` e ciò che la classe concede in dotazione.
+  Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha);
+  in `Character` anche `classi: ClassePosseduta[]` e
+  `razza: {id, nome, descrizione, archiviata, modificatori, concessioni} | null`.
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
   somma(valore−10) == 20 esatti; classe e regno esistenti. Il PG nasce lv 1, exp 0, PvP Bianco, 20 Corone,
-  risorse al massimo, active_skills = abilità di classe, inventory = equipaggiamento di classe (Comune) + "Corone d'Oro" ×20
+  risorse al massimo, inventory = equipaggiamento di classe (Comune) + "Corone d'Oro" ×20
   (gli oggetti di classe con requisiti soddisfatti vengono indossati subito),
   posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
 - `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
   validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
-  - **Id degli elementi delle liste** (`titles, skills, active_skills, talents, inventory, pets, curses, quests, reputation`):
+  - **Id degli elementi delle liste** (`inventory, pets, curses, quests, reputation`):
     ogni elemento ha un `id` stabile (`it-…` nell'inventario, `el-…` altrove), assegnato dal server al primo salvataggio.
     Una lista inviata contiene gli elementi esistenti **con il loro id** (lo conservano) e quelli nuovi **senza id**.
-    Togliere un elemento è esplicito: `rimossi: {"titles": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
+    Togliere un elemento è esplicito: `rimossi: {"curses": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
     dalla lista senza essere in `rimossi`, se un id è sconosciuto o ripetuto, se un id è sia inviato sia rimosso, o se
     `rimossi` indica una lista non inviata.
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `corone`, `scellini`, `stats`,
-    `item_bonus`, `equip`, `magia` e le liste `titles, skills, active_skills, talents, inventory, pets, curses, quests, reputation`.
-  - Non modificabili da nessuno: `name`, `classe`, `id`, `owner_id` → 422.
-  - Passo 9: `titles` (anche in `rimossi`) → 422: i titoli scritti prima del catalogo non si modificano più. I titoli si
-    danno e si tolgono con `/api/titoli/pg/{id}`.
-  - Passo 10: lo stesso per `talents` (anche in `rimossi`) → 422. I talenti si danno e si tolgono con
-    `/api/talenti/pg/{id}`. Per un player resta 403, come per ogni campo del Master.
+    `item_bonus`, `equip`, `magia` e le liste `inventory, pets, curses, quests, reputation`.
+  - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
+  - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
+    `profile.razza` → 422 per chiunque, Master o giocatore: «Il campo «…» non esiste più», con l'indicazione di dove si fa
+    adesso. Titoli: `/api/titoli/pg/{id}`; talenti: `/api/talenti/pg/{id}`; abilità: `/api/abilita/portatori/pg/{id}`;
+    classi: `/api/classi/pg/{id}`; razza: `/api/razze/pg/{id}`.
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
     `total` inviato viene ignorato (ricalcolato). Anche `titoli`, `titoli_vecchi` e `modificatori` si ignorano (passo 9).
@@ -338,7 +337,7 @@ rimasto) accanto a `turns` (ciò che si mostra, per eccesso).
 - `POST /api/campaign/session` → campagna con `session`+1
 - `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
   Passo 11: `POST` accetta `razza_id` oppure `razza_nome` (creazione al volo); `race` non si scrive più (422 in `POST` e
-  `PATCH`). In `Npc`: `race` = il nome della razza del catalogo, `razza: {id, nome} | null`, `race_vecchia` = il testo di prima.
+  `PATCH`). In `Npc`: `race` = il nome della razza del catalogo ("" se non ne ha), `razza: {id, nome} | null`. D107: `race_vecchia` non c'è più.
 - `POST /api/npcs/{id}/interactions` `{text}` → `Npc` (aggiunge a `history` `{session, text, at}` e aggiorna `last` = "Sessione N — text")
   `Npc = {id, name, level, race, place, role, trust: "Scarso"|"Neutrale"|"Buono"|"Eccellente", knows, debts, last, secret, history: {session, text, at}[], dettaglio: "comparsa"|"scheda"|"completa", scheda: Scheda|null}`
   `scheda` è `null` per i PNG scritti a mano prima della sezione PNG; vedi sotto.
@@ -520,12 +519,14 @@ Il frontend aggiorna tiri e richieste ogni 5 s solo con la pagina visibile (poll
 
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.
 - `GET /api/journal?scope=tutto|miei|gruppo&char_id&tag&q&limit≤200&offset` → `{total, tags, items: JournalEntry[]}` (fissate prima, poi dalla più recente).
-- `GET /api/journal/attachables?char_id` → `{roll, item, title, skill, talent, quest}`: candidati da allegare (tiri non segreti del PG, scheda, quest del PG e della campagna).
-  Passo 10: `talent` = i talenti del catalogo che il PG possiede; `ref` è l'id del talento (come testo). Un talento scritto sulla scheda non si propone e un nome come `ref` → 422. L'allegato resta un'istantanea.
+- `GET /api/journal/attachables?char_id` → `{roll, item, title, skill, talent, quest, png}`: candidati da allegare (tiri non segreti del PG, scheda, quest del PG e della campagna).
+  Titoli, abilità e talenti sono **quelli del catalogo che il PG possiede**, indicati per id (passo 10, D107). `ref` è un id scritto come testo:
+  `title` → l'id del titolo (`titolo_id`); `talent` → l'id del talento (`talento_id`); `skill` → l'id dell'**istanza** dell'abilità (`pg_abilita`, lo stesso `id` di `Character.abilita[]`), con `detail` = «tipo · Grado a cui la usa · descrizione». Un nome come `ref` → 422. L'allegato resta un'istantanea.
 - `POST /api/journal` `{title ≤120, body ≤20000, tags ≤8, char_id?, visibility, pinned, attachments ≤12: [{kind, ref}]}` → 201 `JournalEntry`.
   Gli allegati li risolve il server in istantanee `{kind, ref, label, detail, rarity}`: 422 se l'elemento non c'è o non è dell'utente;
   un tiro segreto solo su pagina privata. Max `JOURNAL_MAX_ENTRIES` (1000) pagine per utente.
 - `PATCH /api/journal/{id}` (autore) stessi campi + `version`: 409 se cambiata nel frattempo. `DELETE /api/journal/{id}` → 204.
+  Un allegato `title`, `skill` o `talent` già salvato sulla pagina e rimandato con lo stesso `{kind, ref}` resta com'era anche se il PG non lo possiede più (o se era scritto per nome, prima di D107): è una fotografia. Aggiungerne uno che non si possiede → 422.
 
 ## Mappa dei legami (`/api/legami`, ogni utente)
 
@@ -691,13 +692,13 @@ Solo Master (`/api/admin`, 403 altrimenti):
 
 ## Meccanica delle abilità e scontri (`/api/scontri`)
 
-- Passi 9 e 10: `titles` e `talents` non si scrivono più, e ciò che è scritto sulla scheda non entra in uno scontro (prima
-  un talento con una meccanica passiva la portava). Un titolo o un talento del catalogo agisce con i suoi modificatori e
-  con le abilità che concede.
-- **`mech` (facoltativo)** su elementi di `active_skills`, `skills`, `talents`, `titles`: meccanica strutturata
-  (schema in `backend/app/mech.py`, versione `v: 1`). Ogni effetto ha Trigger, Bersaglio, Azione, Formula,
-  Condizioni/Scaling; l'abilità ha costi, cooldown, timing, durata, etichette, interazioni, rider, fusione.
-  Il PATCH la valida (422 con messaggio leggibile) e la salva normalizzata. Il testo `effect` resta la descrizione.
+- D107: titoli, talenti e abilità scritti sulla scheda non esistono più. Un titolo o un talento del catalogo agisce con
+  le abilità che concede.
+- **`mech`**: la meccanica strutturata di un'abilità del catalogo (schema in `backend/app/mech.py`, versione `v: 1`).
+  Ogni effetto ha Trigger, Bersaglio, Azione, Formula, Condizioni/Scaling; l'abilità ha costi, cooldown, timing,
+  durata, etichette, interazioni, rider, fusione. Si scrive con le rotte del catalogo delle abilità, che la validano
+  (422 con messaggio leggibile) e la salvano normalizzata. Un elemento delle liste rimaste sulla scheda (un oggetto,
+  la skill di un famiglio) può ancora portare `mech`: il `PATCH` la valida nella forma e la salva normalizzata.
   Il costo (`costi[].risorsa`) è il codice di una risorsa del catalogo (`MP`, `KI`…) oppure `stack` o `cariche`; l'azione
   `risorsa` indica la sua con il codice minuscolo. Una risorsa che non esiste nel catalogo → 422. La Fede non è un costo.
 - Formula, base `potenza` (solo miracoli; D16, D27): l'effetto vale `pct% × (a + b × Fede)`, `pct` = 100 se manca. `a`
@@ -769,8 +770,7 @@ Solo Master (`/api/admin`, 403 altrimenti):
     com'erano. Le evocazioni non hanno `creatura_id`: restano nello stato.
 
 ### Usare le abilità (passo 7c; D2, D10, D30, D59)
-Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), indicata per id. Le abilità scritte
-sulle schede (`skills`, `active_skills`) non sono offerte e sono rifiutate.
+Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), indicata per id.
 - **Paradigma** (`nodi: [id di istanze]`, facoltativo in ogni rotta d'uso): i nodi con cui l'abilità viene eseguita.
   Vuoto = i predefiniti. 422 se un nodo non appartiene agli alberi dell'abilità, o se più nodi dello stesso albero non
   sono tutti padroneggiati. `paradigma` su un'abilità = gli alberi fra cui scegliere:

@@ -1,5 +1,6 @@
-"""Diario dell'avventuriero: appunti in stile blog dei giocatori, con allegati (tiri, oggetti, titoli, skill,
-talenti, quest) salvati come istantanee.
+"""Diario dell'avventuriero: appunti in stile blog dei giocatori, con allegati (tiri, oggetti, titoli, abilità,
+talenti, quest) salvati come istantanee. Titoli, abilità e talenti sono quelli del catalogo che il PG possiede e
+si indicano per id (D107); il tipo dell'allegato di un'abilità resta `skill`.
 
 Visibilità: "privato" = solo l'autore (nemmeno il Master); "gruppo" = tutti gli utenti della campagna.
 Solo l'autore modifica; il Master può eliminare le pagine "gruppo" (moderazione), mai leggere quelle private.
@@ -17,7 +18,10 @@ from sqlalchemy.orm import Session
 from .. import config
 from ..auth import current_user
 from ..db import get_db
+from .. import abilita as AB
+from .. import pg_abilita as PGA
 from .. import talenti as TAL
+from .. import titoli as TIT
 from ..models import Campaign, Character, JournalEntry, Roll, User
 from ..serialize import quests_out
 
@@ -122,6 +126,18 @@ def _short(s: object, n: int = 300) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+def _id(ref: str) -> int | None:
+    """L'id scritto in `ref` (titoli, abilità e talenti si allegano per id), o None se non è un id."""
+    r = ref.strip()
+    return int(r) if r.isascii() and r.isdigit() and len(r) < 19 else None
+
+
+def _abilita_detail(v: dict) -> str:
+    """Il dettaglio dell'istantanea di un'abilità: che cos'è, a che grado la usa, la sua descrizione."""
+    return " · ".join(x for x in (AB.NOMI_TIPI.get(v["tipo"], "").split(" (")[0], f"Grado {v['grado_abilita']}",
+                                  v["descrizione"]) if x)
+
+
 def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visibility: str) -> dict:
     """Istantanea di un allegato, verificata sul server."""
     if a.kind == "roll":
@@ -169,39 +185,56 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
         return {"kind": "quest", "ref": found["name"], "label": _short(found["name"], 120), "detail": _short(detail),
                 "rarity": found.get("rarity")}
     if char is None:
-        raise HTTPException(422, "Per allegare oggetti, titoli, skill o talenti scegli il personaggio della pagina.")
+        raise HTTPException(422, "Per allegare oggetti, titoli, abilità o talenti scegli il personaggio della pagina.")
+    # Talenti (passo 10), titoli e abilità (D107) si scelgono fra le entità del catalogo che il PG possiede, per id.
+    # L'allegato resta una fotografia (nome, rarità e descrizione di adesso).
     if a.kind == "talent":
-        # passo 10: un talento del catalogo che il PG possiede, indicato con il suo id. L'allegato resta una fotografia
-        # (nome, rarità ed effetto di adesso), ma si sceglie fra entità, non fra i nomi scritti sulla scheda
-        tid = int(a.ref) if a.ref.strip().isascii() and a.ref.strip().isdigit() and len(a.ref.strip()) < 19 else None
+        tid = _id(a.ref)
         t = next((x for x in TAL.di(db, char) if x["talento_id"] == tid), None) if tid is not None else None
         if t is None:
             raise HTTPException(422, f"{char.name} non ha il talento allegato.")
         return {"kind": "talent", "ref": str(t["talento_id"]), "label": _short(t["nome"], 120),
                 "detail": _short(t["descrizione"]), "rarity": t["rarita_nome"] or None}
-    field = {"item": "inventory", "title": "titles"}.get(a.kind)
+    if a.kind == "title":
+        tid = _id(a.ref)
+        t = next((x for x in TIT.di(db, char) if x["titolo_id"] == tid), None) if tid is not None else None
+        if t is None:
+            raise HTTPException(422, f"{char.name} non ha il titolo allegato.")
+        return {"kind": "title", "ref": str(t["titolo_id"]), "label": _short(t["nome"], 120),
+                "detail": _short(t["descrizione"]), "rarity": t["rarita_nome"] or None}
     if a.kind == "skill":
-        found = _find(char.skills, a.ref) or _find(char.active_skills, a.ref)
-    else:
-        found = _find(getattr(char, field), a.ref)
+        # `ref` = l'id dell'istanza (`pg_abilita`): la voce della scheda, con il grado a cui il PG la usa adesso
+        iid = _id(a.ref)
+        v = next((x for x in PGA.di(db, char) if x["id"] == iid), None) if iid is not None else None
+        if v is None:
+            raise HTTPException(422, f"{char.name} non ha l'abilità allegata.")
+        return {"kind": "skill", "ref": str(v["id"]), "label": _short(v["nome"], 120),
+                "detail": _short(_abilita_detail(v)), "rarity": None}
+    found = _find(char.inventory, a.ref)
     if found is None:
         raise HTTPException(422, f"«{_short(a.ref, 60)}» non è nella scheda di {char.name}.")
-    if a.kind == "title":
-        detail = ", ".join(f"{k} {'+' if v >= 0 else ''}{v}" for k, v in (found.get("bonus") or {}).items()
-                           if isinstance(v, (int, float))) or found.get("effect") or "Effetto narrativo"
-    elif a.kind == "item":
-        detail = " · ".join(str(x) for x in (found.get("type"), found.get("stats_text")) if x)
-    else:
-        detail = " · ".join(str(x) for x in (f"Grado {found.get('lvl')}" if found.get("lvl") else "", found.get("type"),
-                                              found.get("effect") or found.get("passive")) if x)
+    detail = " · ".join(str(x) for x in (found.get("type"), found.get("stats_text")) if x)
     return {"kind": a.kind, "ref": found["name"], "label": _short(found["name"], 120), "detail": _short(detail),
             "rarity": found.get("rarity")}
 
 
-def _attachments(db: Session, user: User, char: Character | None, items: list[AttachIn], visibility: str) -> list[dict]:
+PER_ID = ("title", "skill", "talent")  # gli allegati che indicano un'entità del catalogo posseduta dal PG
+
+
+def _attachments(db: Session, user: User, char: Character | None, items: list[AttachIn], visibility: str,
+                 gia: list[dict] | None = None) -> list[dict]:
+    """Le istantanee degli allegati inviati. `gia` = quelli già salvati sulla pagina che si sta modificando: un
+    titolo, un'abilità o un talento che il PG non ha più (o scritto sulla scheda prima del catalogo, D107) resta
+    com'era, perché un allegato è una fotografia; non si può però aggiungerne uno che non si possiede."""
+    prima = {(x.get("kind"), str(x.get("ref", "")).strip().lower()): x for x in gia or [] if isinstance(x, dict)}
     out, seen = [], set()
     for a in items:
-        snap = _resolve(db, user, char, a, visibility)
+        try:
+            snap = _resolve(db, user, char, a, visibility)
+        except HTTPException:
+            snap = prima.get((a.kind, a.ref.strip().lower())) if a.kind in PER_ID else None
+            if snap is None:
+                raise
         key = (snap["kind"], snap["ref"].lower())
         if key not in seen:
             seen.add(key)
@@ -294,7 +327,8 @@ def list_entries(scope: Literal["tutto", "miei", "gruppo"] = "tutto", char_id: i
 
 @router.get("/attachables")
 def attachables(char_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Cosa si può allegare: tiri recenti del PG, oggetti, titoli, skill, talenti, quest del PG e della campagna."""
+    """Cosa si può allegare: tiri recenti del PG, oggetti, quest del PG e della campagna, e i titoli, le abilità e
+    i talenti del catalogo che il PG possiede (per id)."""
     char = _char_for(db, user, char_id)
     out: dict[str, list[dict]] = {k: [] for k in ("roll", "item", "title", "skill", "talent", "quest", "png")}
     from .legami import nodi_noti
@@ -308,10 +342,11 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
                                 "detail": f"d100 {r.natural} → {r.total}" + (f" · {r.crit}" if r.crit else ""), "at": r.created_at})
         out["item"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": x.get("type") or ""}
                        for x in char.inventory or [] if isinstance(x, dict) and x.get("name")]
-        out["title"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": ""}
-                        for x in char.titles or [] if isinstance(x, dict) and x.get("name")]
-        out["skill"] = [{"ref": x["name"], "label": x["name"], "rarity": None, "detail": f"Grado {x.get('lvl', '—')}"}
-                        for x in [*(char.skills or []), *(char.active_skills or [])] if isinstance(x, dict) and x.get("name")]
+        # titoli, abilità e talenti: le entità del catalogo che il PG possiede, per id (D107)
+        out["title"] = [{"ref": str(t["titolo_id"]), "label": t["nome"], "rarity": t["rarita_nome"] or None,
+                         "detail": _short(t["descrizione"], 80)} for t in TIT.di(db, char)]
+        out["skill"] = [{"ref": str(v["id"]), "label": v["nome"], "rarity": None, "detail": _short(_abilita_detail(v), 80)}
+                        for v in PGA.di(db, char)]
         out["talent"] = [{"ref": str(t["talento_id"]), "label": t["nome"], "rarity": t["rarita_nome"] or None,
                           "detail": _short(t["descrizione"], 80)} for t in TAL.di(db, char)]
         out["quest"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": x.get("progress") or ""}
@@ -378,7 +413,7 @@ def patch_entry(entry_id: int, data: EntryPatch, user: User = Depends(current_us
         e.char_id = _char_for(db, user, data.char_id).id if data.char_id is not None else None
     char = db.get(Character, e.char_id) if e.char_id else None
     if "attachments" in f and data.attachments is not None:
-        e.attachments = _attachments(db, user, char, data.attachments, e.visibility)
+        e.attachments = _attachments(db, user, char, data.attachments, e.visibility, e.attachments)
     elif e.visibility != "privato" and any(a.get("kind") == "roll" and _is_secret(db, a) for a in e.attachments or []):
         raise HTTPException(422, "Un tiro segreto si allega solo a una pagina privata.")
     e.updated_at = _now()

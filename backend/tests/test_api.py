@@ -67,9 +67,9 @@ def test_create_character(client, p2):
     assert c["classe"] == "Guerriero" and c["regno"] == "Valeria"
     # passo 11: la classe è la prima del suo elenco, per id, ottenuta al livello 1; nessun testo scritto
     assert [(k["classe_id"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [(id_classe("Guerriero"), 1, True)]
-    assert c["classe_vecchia"] == "" and c["razza"] is None
+    assert "classe_vecchia" not in c and c["razza"] is None
     assert c["resources"] == {"hp": 325, "mp": 150, "sp": 225}
-    assert c["active_skills"] == []  # l'abilità iniziale non si scrive più sulla scheda: la dà la classe, se la concede
+    assert "active_skills" not in c  # l'abilità iniziale non si scrive sulla scheda: la dà la classe, se la concede
     coins = c["inventory"][-1]
     assert (coins["name"], coins["stats_text"], coins["type"], coins["qty"], coins["weight"]) ==         ("Corone d'Oro", "Moneta di Valeria", "Monete", 20, 0)
     assert coins["category"] == "altro" and coins["slot"] is None and coins["id"]

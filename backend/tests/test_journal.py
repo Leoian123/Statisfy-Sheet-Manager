@@ -20,7 +20,8 @@ def test_create_with_attachments_snapshot(client, p1):
     kid = char_id(client, p1, "Kelvin")
     rr = roll(client, p1, kid)
     k = client.get(f"/api/characters/{kid}", headers=p1).json()
-    item, title, quest = k["inventory"][0]["name"], k["titles"][0]["name"], k["quests"][0]["name"]
+    # un titolo si allega con l'id del titolo del catalogo che il PG possiede (D107)
+    item, title, quest = k["inventory"][0]["name"], str(k["titoli"][0]["titolo_id"]), k["quests"][0]["name"]
     r = new(client, p1, char_id=kid, tags=["Porto", "porto", "  Marta  ", ""], attachments=[
         {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item.upper()}, {"kind": "title", "ref": title},
         {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": "Ambasceria a Qadesh"}, {"kind": "roll", "ref": str(rr["id"])}])

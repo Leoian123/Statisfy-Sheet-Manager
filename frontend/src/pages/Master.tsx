@@ -147,7 +147,7 @@ function PcsWin() {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (chars ?? [])
-      .filter((c) => !q || [c.name, c.owner_name, c.classe, c.classe_vecchia, c.gilda?.nome].some((v) => String(v || "").toLowerCase().includes(q)))
+      .filter((c) => !q || [c.name, c.owner_name, c.classe, c.gilda?.nome].some((v) => String(v || "").toLowerCase().includes(q)))
       .slice()
       .sort((a, b) => (sortBy === "name" ? a.name.localeCompare(b.name, "it") : b.level - a.level || a.name.localeCompare(b.name, "it")));
   }, [chars, query, sortBy]);
@@ -182,7 +182,7 @@ function PcsWin() {
               </div>
               <div className="row small">
                 {c.classe ? <span>{c.classe}</span>
-                  : <span className="muted" title="Scritta prima del catalogo: la classe si assegna dalla scheda">{c.classe_vecchia || "senza classe"}</span>}
+                  : <span className="muted" title="La classe si assegna dalla scheda, dal catalogo">senza classe</span>}
                 <span className="num">Lv {c.level}</span>
                 <span className="chip violet">{c.power_rank}</span>
               </div>
@@ -311,8 +311,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
               <div className="ms-facts">
                 <div className="kv"><span className="label">Livello</span><span className="v num">{sel.level}</span></div>
                 <div className="kv"><span className="label">Razza</span>
-                  {sel.race ? <span className="v">{sel.race}</span>
-                    : <span className="v muted" title="Scritta prima del catalogo delle razze: dato di prima">{sel.race_vecchia || "—"}</span>}
+                  <span className={sel.race ? "v" : "v muted"}>{sel.race || "—"}</span>
                 </div>
                 <div className="kv"><span className="label">Luogo</span><span className="v">{sel.place}</span></div>
                 <div className="kv"><span className="label">Ruolo</span><span className="v">{sel.role}</span></div>

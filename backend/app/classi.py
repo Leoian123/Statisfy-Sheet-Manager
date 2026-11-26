@@ -19,8 +19,8 @@
     Berserker è ancora un Guerriero»), valgono finché la classe **attuale** è lei o una sua specializzazione.
     Passando a un altro albero smettono di valere, senza cancellarsi: tornano se il personaggio torna.
   - le concessioni non vincolate della madre **non** si ereditano: chi salta la madre non le riceve.
-- **Il testo scritto prima** (`characters.classe`) non si converte (D59): resta leggibile, non si modifica più e
-  nessuna regola lo legge.
+- **Il testo scritto prima** (`characters.classe`) non si è convertito (D59) e non c'è più (D107): finché il Master
+  non dà una classe del catalogo, la scheda resta senza.
 
 Il nome di una classe diventa una classe in un punto solo, `per_nome` (ciò che arriva scritto: la Forgia, una
 richiesta); dentro il programma una classe si indica sempre con il suo id.

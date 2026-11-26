@@ -484,10 +484,11 @@ def test_a_roll_carries_a_held_title_by_id(client, master, p1):
     assert [x["name"] for x in tiri[0]["mods"] if x["kind"] == "Titolo"] == ["Fortunato"]
 
 
-def test_old_sheet_titles_stay_readable_and_are_not_converted(client, master):
+def test_old_sheet_titles_are_gone(client, master):
+    """D107: i titoli scritti sulla scheda prima del catalogo non esistono più; restano quelli del catalogo."""
     c = scheda(client, master, 1)
-    assert c["titles"] and all("name" in t for t in c["titles"])
-    r = client.patch("/api/characters/1", json={"titles": c["titles"]}, headers=master)
+    assert "titles" not in c and len(c["titoli"]) == 3
+    r = client.patch("/api/characters/1", json={"titles": []}, headers=master)
     assert r.status_code == 422 and "catalogo" in r.json()["detail"]
 
 

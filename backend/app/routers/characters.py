@@ -9,13 +9,12 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import classi, modificatori, risorse, rules, statistiche, status
-from .. import mech as MECH
+from .. import classi, modificatori, risorse, rules, statistiche
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
 from ..models import Character, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
-from ..schemas import (LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
+from ..schemas import (CAMPI_TOLTI, LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
 from ..serialize import character_out, maxes_of, rules_input, summary_out
 
@@ -115,11 +114,11 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "creazione": values[code] - cr["base"], "investiti": 0, "levelup": 0, "altro": 0, "titoli": 0,
               "note": None} for code in rules.BASE_STATS]
     c = Character(
-        owner_id=owner_id, name=name, name_key=name.lower(), classe="", level=1, exp_pct=0,
+        owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
         regno=regno["name"], pvp="Bianco", corone=20, scellini=0, gilda={"nome": "—", "ruolo": "Nessuna gilda"},
         item_bonus={}, equip={"difesa": 0, "difesaMagica": 0, "blocco": 0},
         magia={"nucleo": 0, "talenti": 0},
-        titles=[], skills=[], talents=[], pets=[], curses=[], quests=[], reputation=[], active_skills=[],
+        pets=[], curses=[], quests=[], reputation=[],
         inventory=starting_inventory(classe.equip_iniziale, stats, 1),
         combat={"position": "Mischia", "turn": 1, "cooldowns": [], "log": []},
         death=None,
@@ -165,8 +164,7 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
-LIST_LABELS = {"titles": "Titoli", "skills": "Skill", "active_skills": "Skill attive", "talents": "Talenti",
-               "inventory": "Inventario", "pets": "Famigli", "curses": "Maledizioni", "quests": "Missioni",
+LIST_LABELS = {"inventory": "Inventario", "pets": "Famigli", "curses": "Maledizioni", "quests": "Missioni",
                "reputation": "Reputazione"}
 
 
@@ -205,27 +203,19 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     locked = sorted(k for k in body if k in LOCKED_FIELDS)
     if locked:
         raise HTTPException(422, f"Campo non modificabile: {', '.join(locked)}.")
+    # D107: ciò che era scritto sulla scheda prima del catalogo non esiste più. Chiunque lo invii riceve un 422 che
+    # dice dove si fa adesso (anche dentro «rimossi» e, per la razza, dentro «profile»)
+    rimossi = body.get("rimossi") if isinstance(body.get("rimossi"), dict) else {}
+    tolti = [k for k in CAMPI_TOLTI if k in body or k in rimossi]
+    if tolti:
+        raise HTTPException(422, f"Il campo «{tolti[0]}» non esiste più: {CAMPI_TOLTI[tolti[0]]}.")
+    if isinstance(body.get("profile"), dict) and "razza" in body["profile"]:
+        raise HTTPException(422, "Il campo «profile.razza» non esiste più: la razza si sceglie dal catalogo "
+                                 "(Razza, sulla scheda).")
     if user.role != "master":
         denied = sorted(k for k in body if k in MASTER_FIELDS)
         if denied:
             raise HTTPException(403, f"Solo il Master può modificare: {', '.join(denied)}.")
-    rimossi = body.get("rimossi") if isinstance(body.get("rimossi"), dict) else {}
-    if "classe" in body:
-        # passo 11 (D59): il testo della classe scritto prima del catalogo è un dato di prima, solo da leggere
-        raise HTTPException(422, "La classe scritta sulla scheda prima del catalogo non si modifica più: "
-                                 "dai o togli una classe del catalogo (Classi, sulla scheda).")
-    prof = body.get("profile")
-    if isinstance(prof, dict) and "razza" in prof and str(prof["razza"] or "").strip() != str((c.profile or {}).get("razza") or "").strip():
-        raise HTTPException(422, "La razza scritta sulla scheda prima del catalogo non si modifica più: "
-                                 "scegli una razza del catalogo (Razza, sulla scheda).")
-    if "titles" in body or "titles" in rimossi:
-        # passo 9 (D59): i titoli scritti sulla scheda prima del catalogo sono un dato di prima, solo da leggere
-        raise HTTPException(422, "I titoli scritti sulla scheda prima del catalogo non si modificano più: "
-                                 "dai o togli un titolo del catalogo (Titoli, sulla scheda).")
-    if "talents" in body or "talents" in rimossi:
-        # passo 10 (D18, D59): lo stesso per i talenti scritti sulla scheda prima del catalogo
-        raise HTTPException(422, "I talenti scritti sulla scheda prima del catalogo non si modificano più: "
-                                 "dai o togli un talento del catalogo (Talenti, sulla scheda).")
     data = validate(CharacterPatch, body)
     fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
     removed = fields.pop("rimossi", None) or {}
@@ -242,9 +232,8 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     if "stats" in fields:
         fields["stats"] = statistiche.annota(db, merge_stats(stats_now, fields["stats"]))
     fields = {k: tidy(v) for k, v in fields.items() if k in PLAYER_FIELDS or k in MASTER_FIELDS}
-    if "profile" in fields:  # la razza scritta prima resta com'è: non si scrive più (passo 11)
-        fields["profile"] = {**{k: v.strip() for k, v in fields["profile"].items()},
-                             "razza": str((c.profile or {}).get("razza") or "").strip()}
+    if "profile" in fields:
+        fields["profile"] = {k: v.strip() for k, v in fields["profile"].items()}
     if "inventory" in fields:
         # Inventario MMORPG: id agli oggetti e slot coerenti (i requisiti no: il Master può forzare)
         inv = rules.normalize_inventory(fields["inventory"])
@@ -256,19 +245,6 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
 
     # Regole: controlla lo stato risultante prima di toccare il personaggio
     errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
-    # Il costo di una meccanica indica una risorsa che esiste nel catalogo, e ogni formula un tipo di danno che esiste
-    # (codici e nomi si controllano qui, dove c'è il DB)
-    codici, tipi = risorse.codici(db), None
-    nomi_status: list[str] = []
-    for f in ("active_skills", "skills", "talents", "titles"):
-        for x in fields.get(f) or []:
-            m = MECH.parse(x["mech"])[0] if isinstance(x, dict) and x.get("mech") else None
-            if m is not None:
-                tipi = tipi if tipi is not None else status.tipi_danno(db)
-                errs += [f"Meccanica di «{x.get('name')}»: {e}" for e in MECH.catalog_errors(m, codici, tipi)]
-                nomi_status += MECH.status_names(m)
-    if nomi_status:  # uno status non nel catalogo resta un'etichetta senza meccanica: si annota, non si crea (D4)
-        status.nomi_liberi(db, nomi_status)
     after = {"stats": fields.get("stats", stats_now), "equip": fields.get("equip", c.equip or {}),
              "magia": fields.get("magia", c.magia or {}), "item_bonus": fields.get("item_bonus", c.item_bonus or {}),
              "inventory": fields.get("inventory", c.inventory or [])}
@@ -287,7 +263,6 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     if errs:
         raise HTTPException(422, " ".join(errs[:3]) + (f" (e altri {len(errs) - 3})" if len(errs) > 3 else ""))
 
-    before = {f: copy.deepcopy(getattr(c, f) or []) for f in ("skills", "active_skills")}
     for k, v in fields.items():
         if k == "stats":  # le statistiche stanno nelle loro tabelle: un codice nuovo crea la voce del catalogo (D6)
             try:

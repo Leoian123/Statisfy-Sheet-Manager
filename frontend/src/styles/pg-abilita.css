@@ -40,8 +40,6 @@
 .pa-scelte { --scroll-max: 240px; }
 .pa-scelte .ab-riga:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Le abilità scritte sulla scheda prima del catalogo: restano leggibili, segnate come vecchie (D59) */
-.pa-vecchie { margin: 0 0 8px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--muted); }
 
 @media (max-width: 560px) {
   .pa-sotto, .pa-tipo { display: none; }

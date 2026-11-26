@@ -472,12 +472,11 @@ def test_mech_damage_types_are_checked_where_the_catalog_is(client, master):
     assert all(MECH.catalog_errors(MECH.parse(danno(t))[0], codici, tipi) == [] for t in TIPI_DI_SEMPRE)
     assert all(MECH.catalog_errors(MECH.parse(t["mech"])[0], codici, tipi) == [] for t in TEMPLATES)  # tutti i 74 modelli
     # salvare un'abilità con un tipo di danno che non esiste viene rifiutato; con uno del catalogo passa
-    c = get(client, master, 1)
-    skill = lambda tipo: {"active_skills": c["active_skills"] + [
-        {"name": "Prova", "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, "mech": danno(tipo)}]}
-    r = client.patch("/api/characters/1", json=skill("Acido"), headers=master)
+    # (D107: un'abilità si scrive solo nel catalogo; sulla scheda non ce ne sono più)
+    skill = lambda tipo: {"tipo": "skill", "nome": f"Prova {tipo}", "mech": danno(tipo)}
+    r = client.post("/api/abilita", json=skill("Acido"), headers=master)
     assert r.status_code == 422 and "Tipo di danno sconosciuto «Acido»" in r.json()["detail"]
-    assert client.patch("/api/characters/1", json=skill("Ombra"), headers=master).status_code == 200
+    assert client.post("/api/abilita", json=skill("Ombra"), headers=master).status_code == 201
     # nella Forgia: il passo Meccanica lo segnala
     from app import forge
     assert forge.mech_msg({"mech": danno("Acido")}, ctx={"tipi_danno": tipi}) == "Tipo di danno sconosciuto «Acido»."

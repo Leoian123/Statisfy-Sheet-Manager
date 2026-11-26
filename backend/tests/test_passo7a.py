@@ -119,10 +119,8 @@ def test_seed_of_dev_db_equals_the_revision(client, master):
 
 
 def test_today_sheet_abilities_are_not_converted(client, master):
-    """D59: le abilità scritte sulle schede restano dove sono e non entrano nel catalogo."""
+    """D59, D107: le abilità che erano scritte sulle schede non sono entrate nel catalogo."""
     with SessionLocal() as db:
-        scritte = sum(len(c.skills or []) + len(c.active_skills or []) for c in db.scalars(select(Character)).unique())
-        assert scritte >= 10
         # solo le conoscenze delle sfere, più la passiva e l'attiva di «Re dei Giochi» (passo 9) e «Cura» (D61)
         assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83)
         assert db.scalar(select(func.count()).select_from(IncantesimoSfera)) == 0
@@ -385,7 +383,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     # dal passo 7b assegnare al PG è dargli questa definizione: nessuna copia scritta sulla scheda
     scheda = client.get("/api/characters/1", headers=master).json()
     assert [(a["nome"], a["abilita_id"], a["grado"]) for a in scheda["abilita"]] == [("Lancia del Gelo", skill["id"], 1)]
-    assert "Lancia del Gelo" not in [x["name"] for x in scheda["active_skills"]]
+    assert "active_skills" not in scheda
 
     r = save(client, master, "spells", SPELL)
     assert r.status_code == 201, r.text

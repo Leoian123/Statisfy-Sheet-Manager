@@ -91,7 +91,6 @@ class Character(Base):
     owner: Mapped[User] = relationship(lazy="joined")
     name: Mapped[str] = mapped_column(String(50))
     name_key: Mapped[str] = mapped_column(String(50), unique=True, index=True)  # nome minuscolo, per l'unicità
-    classe: Mapped[str] = mapped_column(String(100), default="")  # dato di prima (passo 11): vedi `pg_classe`
     level: Mapped[int] = mapped_column(Integer, default=1)
     exp_pct: Mapped[float] = mapped_column(default=0)
     regno: Mapped[str] = mapped_column(String(100))
@@ -100,26 +99,20 @@ class Character(Base):
     scellini: Mapped[int] = mapped_column(Integer, default=0)
     gilda: Mapped[dict] = mapped_column(JSON, default=dict)
     profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # età, aspetto, alleanze…
-    # Passo 11: la razza è una voce del catalogo (solo app/razze.py la scrive). Il testo `profile.razza` e la colonna
-    # `classe` qui sopra sono il dato di prima, solo da leggere (D59): le classi stanno in `pg_classe` (app/classi.py).
+    # Passo 11: la razza è una voce del catalogo (solo app/razze.py la scrive); le classi stanno in `pg_classe`
+    # (app/classi.py). I testi scritti prima del catalogo (`classe`, `profile.razza`) non ci sono più (D107).
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
-    # Passo 3: le statistiche stanno in `pg_statistica` (solo app/statistiche.py le legge e le scrive). La vecchia
-    # colonna JSON `stats` resta nel DB finché non si contrae (D5): l'app non la legge e non la aggiorna più.
-    stats_vecchie: Mapped[list] = mapped_column("stats", JSON, default=list)
+    # Passo 3: le statistiche stanno in `pg_statistica` (solo app/statistiche.py le legge e le scrive).
     righe_stat: Mapped[list["PgStatistica"]] = relationship(
         order_by="PgStatistica.ordine", cascade="all, delete-orphan", lazy="selectin")
     item_bonus: Mapped[dict] = mapped_column(JSON, default=dict)
     equip: Mapped[dict] = mapped_column(JSON, default=dict)
     magia: Mapped[dict] = mapped_column(JSON, default=dict)
-    # Passo 4: le risorse attuali stanno in `pg_risorsa` (solo app/risorse.py le legge e le scrive). La vecchia
-    # colonna JSON `resources` resta nel DB finché non si contrae (D5): l'app non la legge e non la aggiorna più.
-    resources_vecchie: Mapped[dict] = mapped_column("resources", JSON, default=dict)
+    # Passo 4: le risorse attuali stanno in `pg_risorsa` (solo app/risorse.py le legge e le scrive).
     righe_risorsa: Mapped[list["PgRisorsa"]] = relationship(
         order_by="PgRisorsa.risorsa_id", cascade="all, delete-orphan", lazy="selectin")
-    titles: Mapped[list] = mapped_column(JSON, default=list)
-    skills: Mapped[list] = mapped_column(JSON, default=list)
-    active_skills: Mapped[list] = mapped_column(JSON, default=list)
-    talents: Mapped[list] = mapped_column(JSON, default=list)
+    # D107: titoli, talenti, skill e skill attive scritti sulla scheda prima del catalogo non ci sono più. Titoli,
+    # talenti e abilità sono righe del catalogo (`pg_titolo`, `pg_talento`, `pg_abilita`).
     inventory: Mapped[list] = mapped_column(JSON, default=list)
     pets: Mapped[list] = mapped_column(JSON, default=list)
     curses: Mapped[list] = mapped_column(JSON, default=list)
@@ -138,7 +131,6 @@ class Npc(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     level: Mapped[int] = mapped_column(Integer, default=1)
-    race: Mapped[str] = mapped_column(String(100), default="")  # dato di prima (passo 11): vale `razza_id`
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
     place: Mapped[str] = mapped_column(String(200), default="")
     role: Mapped[str] = mapped_column(String(200), default="")

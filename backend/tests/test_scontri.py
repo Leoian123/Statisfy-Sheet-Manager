@@ -15,15 +15,6 @@ def give(client, master, char_id, name, mech, field="active_skills", **extra):
     return dai_abilita(client, master, char_id, name, mech, grado=extra.pop("lvl", 5), **extra)["chiave"]
 
 
-def old(client, master, char_id, name, mech=None, field="active_skills", **extra):
-    """Scrive sulla scheda un'abilità alla vecchia maniera (D59: resta leggibile, non si usa)."""
-    c = client.get(f"/api/characters/{char_id}", headers=master).json()
-    item = {"name": name, "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, **({"mech": mech} if mech else {}), **extra}
-    r = client.patch(f"/api/characters/{char_id}", json={field: c[field] + [item]}, headers=master)
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
 def start(client, master, pg_ids=(1, 2), creature=None):
     body = {"pg_ids": list(pg_ids),
             "creature": creature or [{"name": "Lupo", "count": 2, "level": 1}],
@@ -38,14 +29,13 @@ def current(sc):
     return st["ordine"][st["turno"]]
 
 
-def test_mech_validated_on_patch(client, master):
+def test_mech_validated_on_save(client, master):
+    """Una meccanica si scrive nel catalogo delle abilità (D107: sulla scheda non ci sono più abilità scritte)."""
     bad = {"v": 1, "effetti": [{"azione": {"op": "danno"}}]}  # danno senza formula
-    c = client.get("/api/characters/1", headers=master).json()
-    r = client.patch("/api/characters/1", json={"active_skills": c["active_skills"] + [
-        {"name": "Rotto", "mech": bad}]}, headers=master)
+    r = client.post("/api/abilita", json={"tipo": "skill", "nome": "Rotto", "mech": bad}, headers=master)
     assert r.status_code == 422 and "formula" in r.json()["detail"]
-    out = old(client, master, 1, "Dardo", TPL[1])
-    saved = next(x for x in out["active_skills"] if x["name"] == "Dardo")
+    give(client, master, 1, "Dardo", TPL[1])
+    saved = next(a for a in client.get("/api/characters/1", headers=master).json()["abilita"] if a["nome"] == "Dardo")
     assert saved["mech"]["v"] == 1 and saved["mech"]["tiro_colpire"] is True  # normalizzata
 
 
@@ -174,9 +164,7 @@ def test_forge_spell_with_mech_reaches_sheet(client, master):
 
 
 def test_quick_start_without_old_abilities_and_add_enemies(client, master):
-    """D59: le abilità scritte sulle schede non entrano più nello scontro, né con la meccanica di classe predefinita
-    né come «solo testo». Kelvin ha «Comando: Battaglia» sulla scheda (dati di partenza): non è fra le sue abilità."""
-    old(client, master, 1, "Dardo Magico", effect="Colpisce sempre", lvl=1, cost="20 MP", cd=1)
+    """D59, D107: senza abilità del catalogo un personaggio entra nello scontro con il solo attacco base."""
     r = client.post("/api/scontri", json={"tutti": True}, headers=master)
     assert r.status_code == 200, r.text
     sc = r.json()
@@ -184,7 +172,6 @@ def test_quick_start_without_old_abilities_and_add_enemies(client, master):
     assert all(c["lato"] == "alleati" for c in st["combattenti"].values()) and len(st["combattenti"]) >= 6
     kel = next(c for c in st["combattenti"].values() if c["nome"] == "Kelvin")
     assert [a["nome"] for a in kel["abilita"] if a["tipo"] != "passiva"] == ["Attacco"]
-    assert "Comando: Battaglia" in [x["name"] for x in client.get("/api/characters/1", headers=master).json()["active_skills"]]
     cur = st["ordine"][st["turno"]]
     r = client.post(f"/api/scontri/{sc['id']}/aggiungi", json={"version": sc["version"], "creature": [
         {"name": "Lupo", "count": 2, "level": 3}]}, headers=master)

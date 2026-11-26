@@ -1060,3 +1060,19 @@ Riassunto in [D105_D106.md](D105_D106.md). Scelte 2100–2133.
 13. **Due test falliscono nella copia di lavoro senza `frontend/dist`**, e non dipendono da questo lavoro: `test_api.py::test_old_effects_can_only_be_removed_and_reset_keeps_statuses` e `test_corner_cases.py::test_status_bounds` si aspettano 405, e senza il frontend compilato la rotta risponde 404. Con `frontend/dist` presente passano.
 14. **La modalità dimostrativa del frontend** non conosce i campi nuovi.
 15. **File condivisi con le altre parti**: `app/models.py`, `app/engine.py`, `app/calcolo.py`, `app/modificatori.py`, `app/pg_abilita.py`, `app/status_istanze.py`, `docs/API.md`, `DECISIONI.md`, `DOMANDE_IN_SOSPESO.md`, `DA_RIVEDERE.md`; test `test_passo7b.py`, `test_passo7c.py`, `test_passo7d.py`, `test_passo8.py`, `test_d84_d86.py`, `test_d96_d98.py`, `test_d99_d100.py`; frontend `src/lib/modificatori.ts`, `src/lib/pgAbilita.ts`, `src/lib/richiesteAbilita.ts`, `src/api/modificatori.ts`, `src/api/pgAbilita.ts`. Non toccati: `app/insight.py`, `app/consegne.py`, `app/progresso.py`, `app/ricariche.py`, `app/concessioni.py`, `app/uso.py`.
+
+## D107 — Contrazione dei dati scritti prima del catalogo
+
+Riassunto in [D107.md](D107.md). Scelte 2200–2224. Revisione `0031`.
+
+1. **Dopo la migrazione le otto schede vere restano senza classe, razza, titoli, talenti e abilità.** In entrambe le copie del database nessun personaggio ha ancora nulla del catalogo. I dati di prima si leggono solo nella copia `…-pre-0031.db`, fatta da sola accanto al database: tienila finché non hai ricreato tutto.
+2. **`pg_statistica.titoli` non è stata tolta** (scelta 2205). È il numero che la colonna «Titoli» aveva prima del passo 9; la scheda lo mostra ancora in grigio nell'editor delle statistiche («Titoli (prima)»). D107 non la nomina. Dimmi se va via anche lei.
+3. **Un giocatore che invia un campo tolto riceve 422, non più 403** (scelta 2207). Il campo non esiste per nessuno.
+4. **Le passive dei bonus dei titoli compaiono fra le abilità allegabili al diario** (scelta 2215), con il nome del titolo. Sono abilità che il personaggio possiede. Se danno fastidio si filtrano, ma è una regola da decidere.
+5. **Un allegato salvato resta anche se il personaggio non possiede più la cosa** (scelta 2216). Prima, modificare una pagina con un talento tolto falliva. Vale solo per ciò che era già sulla pagina.
+6. **I dati di esempio non hanno più abilità né talenti** (scelta 2218): chi prova il programma con il seed parte con titoli, classi e razze dei PNG, e il catalogo delle abilità da riempire.
+7. **Test riscritti.** Quelli che scrivevano una skill vecchia sulla scheda per provare che «non conta» ora provano la stessa cosa senza scriverla, o provano il 422. I controlli sulle meccaniche (costo con una risorsa che non esiste, tipo di danno sconosciuto) si provano sulle rotte del catalogo delle abilità. Tolti: `test_revision_0019_does_not_touch_sheet_talents` e il test sui talenti scritti in sola lettura.
+8. **La trasformazione delle revisioni `0005` e `0006` si riesegue, nei test, alla loro revisione** e non più all'ultima: dopo `0031` la colonna JSON che leggono non c'è.
+9. **Le schermate cambiate non sono state aperte in un browser** (scheda, Titoli, Talenti, Classi e razza, elenco del Master, diario). Passano il controllo dei tipi e i test.
+10. **Il mockup statico (`mockup/`) mostra ancora le liste vecchie.** Non è stato toccato.
+11. **File condivisi con D108–D111**: `app/rules.py`, `app/schemas.py`, `app/models.py`, `app/serialize.py`, `docs/API.md`, `DECISIONI.md`, `DA_RIVEDERE.md`, `SCHEMA.md`. All'unione le scelte tecniche vanno in ordine di numero.
