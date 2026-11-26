@@ -380,7 +380,8 @@ def test_changing_trait_grants_realigns_every_holder(client, master):
 # ---------------------------------------------------------------- «Re dei Giochi» e «All In» (D9, D17)
 
 def test_d17_numbers_through_the_real_title(client, master):
-    """LCK 1500, base LCK / 100. Il titolo è quello del seed; D59: il Dante vero non lo riceve, questo sì, nel test."""
+    """LCK 1500, base LCK / 100. Il titolo è quello del seed; D59: il Dante vero non lo riceve, questo sì, nel test.
+    Dalla 0039 (D113 §4) il titolo dà Fortuna +10 e le righe sono sul contributo della Fortuna."""
     did = pg_id(client, master, "Dante")
     imposta_stat(client, master, did, "LCK", 1500)
     bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
@@ -391,59 +392,63 @@ def test_d17_numbers_through_the_real_title(client, master):
         ("Re dei Giochi", "passiva", True), ("All In", "attiva", True)}
     # nessun modificatore → 15
     assert bf()["value"] == 15
-    # il titolo → la passiva «Re dei Giochi» (imposta divisore 50) → 30
+    # il titolo → Fortuna 1510 e la passiva «Re dei Giochi» (fattore 2 sul contributo) → 30,2
     c = dai(client, master, did, rdg["id"])["character"]
     assert {a["nome"]: a["tipo"] for a in c["abilita"] if a["concessa_da"]} == {"Re dei Giochi": "passiva", "All In": "attiva"}
-    assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"
-    # più lo status «All In» (imposta divisore 1, attivo) → 1500, con la passiva scartata
+    assert bf()["value"] == pytest.approx(30.2) and bf()["formula"] == "LCK / 100"
+    # più lo status «All In» (divisore 1 e fattore 1, in corso) → 1510, con la passiva scartata
     all_in = status_id("All In")
     ist = applica(client, master, did, all_in)
     d = bf()
-    assert d["value"] == 1500
+    assert d["value"] == 1510
     [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["nome"], scartata["effetto_tipo"], scartata["valore"]) == ("Re dei Giochi", "permanente", 50)
+    assert (scartata["nome"], scartata["effetto_tipo"], scartata["valore"]) == ("Re dei Giochi", "permanente", 2)
     assert scartata["motivo"] == "un effetto in corso prevale su uno permanente: All In"
-    # «All In» finisce → 30
+    # «All In» finisce → 30,2
     togli(client, master, ist)
-    assert bf()["value"] == 30
+    assert bf()["value"] == pytest.approx(30.2)
     # senza il titolo torna 15, e passiva e attiva non ci sono più
     c = togli_titolo(client, master, did, rdg["id"])["character"]
     assert bf()["value"] == 15 and not [a for a in c["abilita"] if a["nome"] in ("Re dei Giochi", "All In")]
-
-
-def test_all_in_expiring_warns_the_master(client, master):
+def test_a_status_with_the_warning_flag_warns_the_master_when_it_expires(client, master):
+    """Il flag `avvisa_scadenza` (passo 9, D9). Dalla 0039 «All In» non lo ha più (la sua conseguenza è la «Sfortuna»,
+    D113 §4): lo prova uno status del Master."""
     did = pg_id(client, master, "Dante")
     all_in = status_id("All In")
     with SessionLocal() as db:
-        assert [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == all_in))] == ["avvisa_scadenza"]
+        assert [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == all_in))] == []
         assert db.get(Status, all_in).durata_suggerita_s == 10 * rules.TURNO_SECONDI
-    applica(client, master, did, all_in, perenne=False)  # la durata suggerita: 10 turni
+    r = client.post(S, json={"nome": "Presagio", "polarita": "cattivo", "flags": ["avvisa_scadenza"],
+                             "durata_suggerita_s": 10 * rules.TURNO_SECONDI}, headers=master)
+    assert r.status_code == 201, r.text
+    presagio = r.json()["id"]
+    applica(client, master, did, presagio, perenne=False)  # la durata suggerita: 10 turni
     with SessionLocal() as db:
         esito = SI.passa_tempo(db, db.get(Character, did), 10 * rules.TURNO_SECONDI)
         db.commit()
-        assert [x["nome"] for x in esito["scaduti"]] == ["All In"]
+        assert [x["nome"] for x in esito["scaduti"]] == ["Presagio"]
         [tk] = db.scalars(select(Ticket).where(Ticket.kind == "avviso")).all()
-        assert (tk.autore_tipo, tk.char_id, tk.status) == ("sistema", did, "aperta") and "All In" in tk.title
-    # il Master lo vede fra le richieste; uno status senza il flag non avvisa
+        assert (tk.autore_tipo, tk.char_id, tk.status) == ("sistema", did, "aperta") and "Presagio" in tk.title
+    # il Master lo vede fra le richieste; uno status senza il flag non avvisa, «All In» nemmeno
     r = client.get("/api/tickets?kind=avviso", headers=master)
     assert r.status_code == 200, r.text
     with SessionLocal() as db:
         SI.applica(db, db.get(Character, did), status_id("Veleno"), durata_s=6)
+        SI.applica(db, db.get(Character, did), all_in, durata_s=6)
         SI.passa_tempo(db, db.get(Character, did), 6)
         db.commit()
         assert db.scalar(select(func.count()).select_from(Ticket).where(Ticket.kind == "avviso")) == 1
-
-
-def test_all_in_expiring_in_a_fight_warns_the_master(client, master):
-    all_in = status_id("All In")
-    applica(client, master, 1, all_in, perenne=False, durata_s=rules.TURNO_SECONDI)  # un turno
+def test_a_status_with_the_warning_flag_expiring_in_a_fight_warns_the_master(client, master):
+    r = client.post(S, json={"nome": "Presagio", "polarita": "cattivo", "flags": ["avvisa_scadenza"]}, headers=master)
+    assert r.status_code == 201, r.text
+    applica(client, master, 1, r.json()["id"], perenne=False, durata_s=rules.TURNO_SECONDI)  # un turno
     sc = start(client, master, pg_ids=(1,))
     assert sc["state"]["ordine"][sc["state"]["turno"]] == "p1"
     r = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master)
     assert r.status_code == 200, r.text
     with SessionLocal() as db:
         [tk] = db.scalars(select(Ticket).where(Ticket.kind == "avviso")).all()
-        assert "All In" in tk.title and "Kelvin" in tk.title
+        assert "Presagio" in tk.title and "Kelvin" in tk.title
 
 
 # ---------------------------------------------------------------- la Forgia, i tiri, i titoli scritti prima
@@ -496,20 +501,21 @@ def revisione():
 
 
 def test_revision_constants_equal_the_app_seed():
+    """Le costanti della 0018 sono il seed di prima della 0039 (D113 §4): la 0039 le riconosce (`PRIMA`) e le porta a
+    quelle di `titoli.SEED`. Turni e ricarica non cambiano."""
     rev, s = revisione(), titoli.SEED
-    assert rev.TURNO_SECONDI == rules.TURNO_SECONDI and rev.TURNI_ALL_IN == titoli.SEED_TURNI_ALL_IN
+    r39 = ScriptDirectory.from_config(_config()).get_revision("0039").module
+    assert rev.TURNO_SECONDI == rules.TURNO_SECONDI and rev.TURNI_ALL_IN == titoli.SEED_TURNI_ALL_IN == r39.TURNI_ALL_IN
     st = rev.SEED_STATUS
-    assert {k: st[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "flags", "descrizione")} == \
-        {k: s["status"][k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "flags", "descrizione")}
-    assert s["status"]["modificatori"] == [{"bersaglio_tipo": "derivata", "derivata": rev.DERIVATA, "parametro": rev.PARAMETRO,
-                                            "tipo": "imposta", "valore": st["divisore"]}]
-    assert s["passiva"]["modificatori"][0]["valore"] == rev.SEED_PASSIVA["divisore"]
-    assert (rev.SEED_PASSIVA["nome"], rev.SEED_PASSIVA["descrizione"]) == (s["passiva"]["nome"], s["passiva"]["descrizione"])
-    assert (rev.SEED_ATTIVA["nome"], rev.SEED_ATTIVA["descrizione"]) == (s["attiva"]["nome"], s["attiva"]["descrizione"])
+    assert {k: st[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s")} == \
+        {k: s["status"][k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s")}
+    assert (st["flags"], st["descrizione"], st["divisore"]) == ([r39.FLAG_AVVISO], r39.PRIMA["status"], r39.DIVISORE_A)
+    assert (rev.DERIVATA, rev.PARAMETRO) == (r39.DERIVATA, r39.PARAMETRO)
+    assert rev.SEED_PASSIVA["divisore"] == r39.DIVISORE_R
+    assert (rev.SEED_PASSIVA["nome"], rev.SEED_PASSIVA["descrizione"]) == (s["passiva"]["nome"], r39.PRIMA["passiva"])
+    assert (rev.SEED_ATTIVA["nome"], rev.SEED_ATTIVA["descrizione"]) == (s["attiva"]["nome"], r39.PRIMA["attiva"])
     assert {k: rev.SEED_TITOLO[k] for k in ("nome", "unico", "descrizione")} == {k: s["titolo"][k] for k in ("nome", "unico", "descrizione")}
     assert rev.RARITA == rules.RARITA_CHIAVI and set(rev.NOMI_DI_PRIMA) == set(rules.RARITA_CHIAVI)
-
-
 def test_revision_mech_equals_what_the_ability_catalog_saves(client, master):
     """La meccanica che la 0018 scrive per l'attiva «All In» è quella che il catalogo delle abilità salva."""
     from app import abilita as AB

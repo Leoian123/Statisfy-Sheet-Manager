@@ -661,6 +661,11 @@ class Status(Base):
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("tipo_danno_sistema IS NULL OR tipo_danno_voce_id IS NULL", name="tipo_danno"),
+        # D113 §6, revisione 0039: «alla scadenza applica», tutte e due vuote o tutte e due piene; mai lo status stesso
+        CheckConstraint("(alla_scadenza_status_id IS NULL AND alla_scadenza_secondi IS NULL) OR "
+                        "(alla_scadenza_status_id IS NOT NULL AND alla_scadenza_secondi IS NOT NULL "
+                        "AND alla_scadenza_secondi >= 1)", name="alla_scadenza"),
+        CheckConstraint("alla_scadenza_status_id IS NULL OR alla_scadenza_status_id <> voce_id", name="alla_scadenza_altro"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
@@ -673,6 +678,9 @@ class Status(Base):
     dispellabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     tipo_danno_sistema: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    # D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status per questi secondi
+    alla_scadenza_status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
+    alla_scadenza_secondi: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
 
 

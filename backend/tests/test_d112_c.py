@@ -17,7 +17,7 @@ from app import status
 from app.db import SessionLocal
 from app.models import Modificatore
 from test_passo7b import dai, nuova, scheda
-from test_passo8 import (applica, derivata, div, imposta_stat, nuovo_status, pct_fortuna, pg_id, riga, stat_id,
+from test_passo8 import (applica, derivata, imposta_stat, nuovo_status, pct_fortuna, pg_id, riga, stat_id,
                          status_di, togli)
 from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo, togli_titolo
@@ -60,27 +60,27 @@ def dello_status(c: dict, chiave_riga: str = "STR") -> list[dict]:
 # ================================================================ D17: i sette casi, alla lettera
 
 def test_d17_seven_cases_on_re_dei_giochi_and_all_in(client, master):
-    """LCK 1500, base LCK / 100. La passiva è «Re dei Giochi»; «All In» è lo status del catalogo, che porta la sua
-    riga sul divisore (D113: lo status agisce in proprio). Le parole della spiegazione sono del pacchetto B."""
+    """LCK 1500, base LCK / 100. La passiva è «Re dei Giochi»; «All In» è lo status del catalogo, che porta le sue
+    righe (D113: lo status agisce in proprio). Le parole della spiegazione sono del pacchetto B. Dalla 0039 (D113 §4)
+    le righe sono sul **contributo della Fortuna**: la passiva «fattore = 2», «All In» «divisore = 1» e «fattore = 1»."""
     did = pg_id(client, master, "Dante")
     imposta_stat(client, master, did, "LCK", 1500)
     bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
     # 1. nessun modificatore → 15
     assert bf()["value"] == 15 and "modificatori" not in bf()
-    # 2. passiva «Re dei Giochi» (imposta divisore 50) → 30
+    # 2. passiva «Re dei Giochi» (imposta fattore 2 sul contributo della Fortuna) → 30
     dai(client, master, passiva_id("Re dei Giochi"), pid=did)
-    assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"
-    # 3. più «All In» (imposta divisore 1, dello status) → 1500, con la passiva scartata
+    assert bf()["value"] == 30 and bf()["formula"] == "LCK / 100" and bf()["explain"] == "1500×2 / 100"
+    # 3. più «All In» (imposta divisore 1 e fattore 1, dello status) → 1500, con la passiva scartata
     all_in = sid("All In")
     ist = applica(client, master, did, all_in)
     d = bf()
     assert d["value"] == 1500
     [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["nome"], scartata["valore"]) == ("Re dei Giochi", 50) and scartata["motivo"].endswith(": All In")
-    [applicata] = d["modificatori"]["applicati"]
-    assert (applicata["nome"], applicata["effetto"], applicata["origine"], applicata["origine_id"]) == (
-        "All In", "= 1", "status", all_in)
-    assert "concessa_da" not in applicata                                        # nessuna abilità in mezzo
+    assert (scartata["nome"], scartata["valore"]) == ("Re dei Giochi", 2) and scartata["motivo"].endswith(": All In")
+    assert sorted((a["nome"], a["parametro"], a["effetto"], a["origine"], a["origine_id"]) for a in d["modificatori"]["applicati"]) == [
+        ("All In", "divisore", "= 1", "status", all_in), ("All In", "fattore", "= 1", "status", all_in)]
+    assert not [a for a in d["modificatori"]["applicati"] if "concessa_da" in a]     # nessuna abilità in mezzo
     # 4. «All In» scade → 30
     togli(client, master, ist)
     assert bf()["value"] == 30
@@ -95,13 +95,16 @@ def test_d17_seven_cases_on_re_dei_giochi_and_all_in(client, master):
     ist, c = applica(client, master, did, all_in), applica(client, master, did, piu50)
     assert bf()["value"] == 2250
     togli(client, master, ist), togli(client, master, c)
-    # 7. due status che impostano il divisore a 1 e poi a 10 → vince il secondo: 150
-    dieci = nuovo_status(client, master, "Azzardo prudente", [div(10)])["id"]
+    # 7. due status che impostano il divisore del contributo a 1 e poi a 10 → vince il secondo: 150 (il fattore resta
+    #    quello di «All In», in corso, che prevale sul fattore 2 della passiva)
+    lck = stat_id(client, master, "LCK")
+    dieci = nuovo_status(client, master, "Azzardo prudente", [{"bersaglio_tipo": "contributo", "statistica_id": lck,
+                                                                "parametro": "divisore", "tipo": "imposta", "valore": 10}])["id"]
     applica(client, master, did, all_in), applica(client, master, did, dieci)
     d = bf()
     assert d["value"] == 150
     assert {(x["nome"], x["motivo"].rsplit(": ", 1)[1]) for x in d["modificatori"]["scartati"]} == {
-        ("All In", "Azzardo prudente"), ("Re dei Giochi", "Azzardo prudente")}
+        ("All In", "Azzardo prudente"), ("Re dei Giochi", "All In")}
 
 
 # ================================================================ un derivato eredita

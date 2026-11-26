@@ -493,7 +493,8 @@ def test_revision_on_a_0012_db_and_back(client, master):
         v, va = (Table(n, MetaData(), autoload_with=conn) for n in ("voce", "voce_alias"))
         # le voci delle abilità e delle categorie se ne vanno con le loro tabelle; tutte le altre restano
         assert conn.scalar(select(func.count()).select_from(v).where(v.c.tipo.in_(("abilita", "categoria_skill")))) == 0
-        assert conn.scalar(select(func.count()).select_from(v)) == voci_prima
+        # (tranne la «Sfortuna», che la 0039 cancella scendendo e ricrea salendo)
+        assert conn.scalar(select(func.count()).select_from(v)) == voci_prima - 1
         assert conn.scalar(select(func.count()).select_from(va).where(va.c.testo == "Gravità")) == 0
         assert "uq_voce_id_sottotipo" not in {u["name"] for u in inspect(conn).get_unique_constraints("voce")}
     esito = prepara(config.DATABASE_URL, copia=False)

@@ -397,7 +397,8 @@ def test_revision_0032_back_and_forth_with_data(client, master):
         m = table("modificatore", column("bersaglio_tipo"), column("voce_id"))
         # i due bersagli nuovi si perdono (lo dice la revisione); il resto resta
         assert [r[0] for r in conn.execute(select(m.c.bersaglio_tipo).where(m.c.voce_id == filo))] == ["derivata"]
-        assert conn.scalar(select(func.count()).select_from(m)) == righe_prima - 2
+        # (e la 0039, tornando indietro, toglie la riga «fattore» di «All In» e le due della «Sfortuna», cancellata)
+        assert conn.scalar(select(func.count()).select_from(m)) == righe_prima - 2 - 3
         assert conn.scalar(select(func.count()).select_from(table("pg_abilita"))) == istanze
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)

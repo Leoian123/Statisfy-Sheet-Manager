@@ -216,7 +216,7 @@ def chiave(client, attore, nome: str) -> str:
 # Ciò che il passo 9 aggiunge al catalogo di partenza (D9): lo status «All In», la passiva «Re dei Giochi», l'attiva
 # «All In», il titolo «Re dei Giochi». Lo scrivono la revisione 0018 (DB con un catalogo) e `titoli.assicura_seed`.
 # I test dei passi precedenti confrontano il loro catalogo senza queste voci.
-STATUS_PASSO9 = ("All In",)
+STATUS_PASSO9 = ("All In", "Sfortuna")  # D113 §4: «Sfortuna» arriva alla scadenza di «All In»
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)

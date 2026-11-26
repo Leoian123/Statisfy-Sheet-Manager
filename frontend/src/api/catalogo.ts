@@ -91,16 +91,20 @@ export interface DioCorpo {
 
 // ---------------------------------------------------------------- status
 export type Polarita = "buono" | "cattivo";
+/** D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status per questi secondi. */
+export interface AllaScadenza { status_id: number; nome: string | null; secondi: number }
 /** Ciò che lo status dice di suo: vuoto = ereditato dal genitore (o non definito). */
 export interface StatusPropri {
   categoria: string | null; durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
-  diventa_id: number | null; tipo_danno: string | null;
+  diventa_id: number | null; tipo_danno: string | null; alla_scadenza: AllaScadenza | null;
 }
 export interface StatusCat extends Voce {
   descrizione: string | null; parent_id: number | null; polarita: Polarita; dispellabile: boolean;
   /** valori effettivi, eredità compresa */
   categoria: string | null; durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
   diventa_id: number | null; tipo_danno: string | null;
+  /** D113 §6: «alla scadenza applica», eredità compresa (la coppia si eredita intera) */
+  alla_scadenza: AllaScadenza | null;
   /** D113: tutti i flag dello status, comportamenti compresi, propri ed ereditati. Quelli propri sono quelli che il
    *  genitore non ha (`lib/catalogo.ts::flagPropri`). */
   flags: string[];
@@ -141,6 +145,8 @@ export interface StatusCorpo {
   modificatori?: RigaMod[];
   /** D81: ciò che lo status concede diventa esattamente questo */
   concessioni?: RigaConcessione[];
+  /** D113 §6: null = niente (o ereditato dal genitore) */
+  alla_scadenza?: { status_id: number; secondi: number } | null;
 }
 
 // ---------------------------------------------------------------- bestiario

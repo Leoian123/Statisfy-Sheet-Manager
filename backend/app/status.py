@@ -347,6 +347,9 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
             "durata_suggerita_s": d.get("durata_suggerita_s"),
             "tipo": d["tipo_danno"] or "", "categoria": d["categoria"], "flags": list(d["flags"]),
             "catena": list(d["catena"]),
+            # D113 §6: {status_id, secondi} oppure None (letta da `alla_scadenza`)
+            "alla_scadenza": ({"status_id": d["alla_scadenza"]["status_id"], "secondi": d["alla_scadenza"]["secondi"]}
+                              if d.get("alla_scadenza") else None),
             # le righe di `modificatore` dello status, ereditate e proprie, ridotte a ciò che serve al calcolo (passo
             # 8, D113): il motore le applica a chi porta lo status, con l'intensità e gli stack dell'istanza
             "modificatori": [{k: r.get(k) for k in MOD_CAMPI}
@@ -380,7 +383,8 @@ def genitori(db: Session) -> dict[int, int | None]:
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
     lo conserva). Un derivato eredita dal genitore i flag, i modificatori e i campi che lascia vuoti (categoria,
-    durata suggerita, stack massimi, soglia, tipo di danno); polarità e «dissolvibile» sono sempre i suoi.
+    durata suggerita, stack massimi, soglia, tipo di danno, «alla scadenza applica»); polarità e «dissolvibile» sono
+    sempre i suoi. `alla_scadenza` = {status_id, nome, secondi} oppure None (D113 §6: la coppia si eredita intera).
     `catena` = lui e i suoi antenati. `tipo_danno` è un riferimento (app/tipi_danno.py): un tipo di sistema oppure
     `voce:<id>`.
     **Ciò che lo status fa da sé a chi lo porta (D113)**:
@@ -408,6 +412,7 @@ def definizioni(db: Session) -> list[dict]:
             return next((getattr(a, campo) for a in antenati if getattr(a, campo) is not None), None)
         con_soglia = next((a for a in antenati if a.soglia is not None), None)
         con_tipo = next((a for a in antenati if a.tipo_danno_sistema is not None or a.tipo_danno_voce_id is not None), None)
+        con_scadenza = next((a for a in antenati if a.alla_scadenza_status_id is not None), None)
         out.append({
             "id": s.voce_id, "nome": s.voce.nome, "descrizione": s.voce.descrizione, "parent_id": s.parent_id,
             "catena": catena, "categoria": ereditato("categoria"), "polarita": s.polarita,
@@ -415,6 +420,7 @@ def definizioni(db: Session) -> list[dict]:
             "soglia": con_soglia.soglia if con_soglia else None,
             "diventa_id": con_soglia.diventa_id if con_soglia else None,
             "dispellabile": bool(s.dispellabile),
+            "alla_scadenza": _scadenza(con_scadenza, per_id),
             "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
             "flags": sorted({f for i in catena for f in propri.get(i, ())}),
             "flags_propri": list(propri.get(s.voce_id, ())), "alias": alias.get(s.voce_id, []),
@@ -424,10 +430,19 @@ def definizioni(db: Session) -> list[dict]:
             "modificatori_ereditati": [{**r, "da_id": a} for a in reversed(catena[1:]) for r in mods.get(a, [])],
             # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
             "propri": {"categoria": s.categoria, "durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
-                       "soglia": s.soglia, "diventa_id": s.diventa_id,
+                       "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(s, per_id),
                        "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
             "archiviata": s.voce.stato == "archiviata"})
     return out
+
+
+def _scadenza(s: Status | None, per_id: Mapping) -> dict | None:
+    """«Alla scadenza applica» (D113 §6) di uno status: {status_id, nome, secondi}, oppure None."""
+    if s is None or s.alla_scadenza_status_id is None:
+        return None
+    dopo = per_id.get(s.alla_scadenza_status_id)
+    return {"status_id": s.alla_scadenza_status_id, "nome": dopo.voce.nome if dopo else None,
+            "secondi": s.alla_scadenza_secondi}
 
 
 def flag_di(db: Session, status_id: int) -> list[str]:
@@ -522,7 +537,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          stack_max: int | None = None, soglia: int | None = None, diventa_id: int | None = None,
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
          danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
-         modificatori: Iterable[Mapping] | None = None) -> Status:
+         modificatori: Iterable[Mapping] | None = None, alla_scadenza: Mapping | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
     Con `parent_id` è un derivato: eredita i flag, i modificatori e i campi lasciati vuoti; `flags` sono quelli in
     più, fra tutti i flag degli status (`FLAG_STATUS`: comportamenti compresi). Polarità e «dissolvibile» non
@@ -532,8 +547,11 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     Ciò che concede si scrive con `imposta_concessioni`.
     Il tipo di danno predefinito (D41) è un riferimento: `tipo_danno` = un tipo che esiste già (il suo riferimento o
     il suo nome: un tipo di sistema, una sfera, un dominio divino, un altro status); `danno_proprio` = lo status
-    infligge un danno suo e diventa lui stesso un tipo di danno, come Veleno."""
+    infligge un danno suo e diventa lui stesso un tipo di danno, come Veleno.
+    `alla_scadenza` = {status_id, secondi} (D113 §6): quando un'istanza scade per durata, chi la portava riceve
+    quello status per quei secondi."""
     genitore = _esiste(db, parent_id, "Genitore") if parent_id is not None else None
+    scadenza = _alla_scadenza(db, alla_scadenza)
     polarita = polarita or (genitore.polarita if genitore else None)
     if polarita not in POLARITA:
         raise StatusNonValido(f"La polarità di uno status è una fra: {', '.join(POLARITA)}.")
@@ -561,7 +579,8 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     s = Status(voce_id=voce.id, parent_id=parent_id, categoria=categoria, polarita=polarita,
                durata_suggerita_s=durata_suggerita_s, stack_max=stack_max, soglia=soglia, diventa_id=diventa_id,
                dispellabile=(genitore.dispellabile if genitore else True) if dispellabile is None else bool(dispellabile),
-               tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce)
+               tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce,
+               alla_scadenza_status_id=scadenza[0], alla_scadenza_secondi=scadenza[1])
     db.add(s)
     db.flush()
     for f in flags:
@@ -627,6 +646,22 @@ def nome_tipo_danno_libero(db: Session, nomi: Iterable[str], *, tranne: int | No
             raise StatusNonValido(f"«{n}» è già un tipo di danno ({tipo['nome']}, {tipo['origine']}): scegli un altro nome.")
 
 
+def _alla_scadenza(db: Session, v, status_id: int | None = None) -> tuple[int | None, int | None]:
+    """«Alla scadenza applica» (D113 §6), controllato: (status, secondi), oppure (None, None) se vuoto. Lo status
+    indicato esiste e non è lo status stesso; i secondi sono un intero da 1 in su."""
+    if v is None:
+        return None, None
+    if not isinstance(v, Mapping):
+        raise StatusNonValido("Alla scadenza applica: uno status e una durata, oppure niente.")
+    dopo = _esiste(db, v.get("status_id"), "Alla scadenza applica")
+    if status_id is not None and dopo.voce_id == status_id:
+        raise StatusNonValido("Alla scadenza applica: uno status non applica se stesso.")
+    secondi = v.get("secondi")
+    if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi < 1:
+        raise StatusNonValido("Alla scadenza applica: la durata è un numero intero di secondi da 1 in su.")
+    return dopo.voce_id, secondi
+
+
 def _intero(v, cosa: str) -> int | None:
     if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
         raise StatusNonValido(f"{cosa}: un numero intero da 1 in su, oppure vuoto.")
@@ -636,7 +671,7 @@ def _intero(v, cosa: str) -> int | None:
 def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, polarita=_MANCA, parent_id=_MANCA,
              categoria=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
              durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
-             alias=_MANCA, modificatori=_MANCA) -> Status:
+             alias=_MANCA, modificatori=_MANCA, alla_scadenza=_MANCA) -> Status:
     """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
     indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
     genitore. `flags` = i flag propri, comportamenti compresi (D113; quelli ereditati non si tolgono qui: si toglie
@@ -692,6 +727,8 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
             raise StatusNonValido("Per trasformarsi in un altro status serve la soglia di stack.")
     if dispellabile is not _MANCA:
         s.dispellabile = bool(dispellabile)
+    if alla_scadenza is not _MANCA:  # D113 §6; vuoto = torna a essere ereditato
+        s.alla_scadenza_status_id, s.alla_scadenza_secondi = _alla_scadenza(db, alla_scadenza, s.voce_id)
     era_proprio = s.tipo_danno_voce_id == s.voce_id
     if tipo_danno is not _MANCA or danno_proprio is not _MANCA:
         proprio = bool(danno_proprio) if danno_proprio is not _MANCA else False

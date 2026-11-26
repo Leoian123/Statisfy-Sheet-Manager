@@ -196,8 +196,9 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
     assert len([v for v in voci if v.nome not in STATUS_PASSO9]) == 38  # più «All In» del passo 9
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0007" and verifica(engine) == []
-    with engine.connect() as c:  # le stesse voci, riusate
-        assert c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all() == voci
+    with engine.connect() as c:  # le stesse voci, riusate (più la «Sfortuna», che la 0039 toglie scendendo e ricrea)
+        dopo = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all()
+        assert [v for v in dopo if v.nome != "Sfortuna"] == voci and len(dopo) == len(voci) + 1
     with SessionLocal() as db:
         controlla_catalogo(db)
     assert meta_status(client, master) == prima
