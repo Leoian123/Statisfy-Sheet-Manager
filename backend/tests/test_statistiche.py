@@ -15,8 +15,8 @@ from app.models import Character, PgStatistica, Statistica, Voce, VoceAlias, Voc
 from conftest import con_risorse, pre_alembic, senza_id_risorse, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, verifica
 
-# passo 9 (D21): `titoli_vecchi` = il valore scritto prima del catalogo dei titoli, solo da leggere
-FORMA = {"code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "titoli_vecchi", "note",
+# passo 9 (D21): `titoli` si calcola in lettura. Il numero scritto a mano prima non c'è più (revisione 0035, D107)
+FORMA = {"code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "note",
          "oggetti", "total"}
 
 
@@ -152,9 +152,9 @@ def test_service_gives_the_rows_in_todays_shape(client, master):
         dante = db.scalar(select(Character).where(Character.name == "Dante"))
         rows = statistiche.righe(dante)
         assert [r["code"] for r in rows] == ["STR", "DEX", "VIT", "INT", "LCK"]
-        # passo 9 (D21): `titoli` si calcola in lettura; `titoli_vecchi` è il valore scritto prima, che non conta
+        # passo 9 (D21): `titoli` si calcola in lettura; il numero scritto prima non c'è più (revisione 0035)
         assert list(rows[0]) == ["code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro",
-                                 "titoli", "titoli_vecchi", "note", "stat_id", "flags"]
+                                 "titoli", "note", "stat_id", "flags"]
         assert [r["kind"] for r in rows] == ["base"] * 4 + ["avanzata"]
         assert rows[4]["flags"] == ["fortuna"] and rows[0]["flags"] == []
         assert all(isinstance(r[k], int) for r in rows for k in statistiche.COLONNE)  # 10, non 10.0
@@ -229,7 +229,7 @@ def test_master_adds_a_new_stat_with_one_gesture_and_removes_it(client, master):
     assert r.status_code == 200, r.text
     c = r.json()
     assert c["stats"][-1] == {"code": "WIL", "name": "Volontà", "kind": "avanzata", "iniziale": 5, "creazione": 0,
-                              "investiti": 0, "levelup": 0, "altro": 2, "titoli": 0, "titoli_vecchi": 0, "note": "sbloccata ora",
+                              "investiti": 0, "levelup": 0, "altro": 2, "titoli": 0, "note": "sbloccata ora",
                               "oggetti": 0, "total": 7}
     assert c["totals"]["WIL"] == 7
     with SessionLocal() as db:  # la voce del catalogo è nata con lo stesso gesto

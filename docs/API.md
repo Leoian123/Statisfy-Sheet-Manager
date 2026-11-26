@@ -80,7 +80,6 @@ manoPrincipale, manoSecondaria`. Tipo di equipaggiamento → slot ammessi (model
 StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: number; creazione: number;
             investiti: number; levelup: number; altro: number;
             titoli: number;      // passo 9 (D21): bonus fissi dei titoli del catalogo posseduti, calcolato dal server
-            titoli_vecchi: number; // il valore salvato nella colonna prima del passo 9: dato di prima, non conta nel totale
             oggetti: number;     // bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano
             note?: string|null; total: number }  // total calcolato dal server (somma di tutte le colonne)
 
@@ -205,7 +204,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     classi: `/api/classi/pg/{id}`; razza: `/api/razze/pg/{id}`.
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
-    `total` inviato viene ignorato (ricalcolato). Anche `titoli`, `titoli_vecchi` e `modificatori` si ignorano (passo 9).
+    `total` inviato viene ignorato (ricalcolato). Anche `titoli` e `modificatori` si ignorano (passo 9). `titoli_vecchi` non esiste più (revisione `0035`, D107): inviato → 422.
     La colonna **`oggetti`** è calcolata dagli oggetti equipaggiati:
     il valore salvato si conserva e inviarne uno diverso → 422. Cambiare il livello non tocca la colonna `levelup`.
   - `resources`: `{codice minuscolo: valore}`; 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
@@ -548,6 +547,7 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
   422 per capi inesistenti/uguali, PNG non conosciuto (stesso messaggio: niente indovinelli sugli id) o «alcuni» senza nessun
   PG. Al più 200 legami per PG e 2000 del Master.
 - `PATCH /api/legami/{id}` (autore o Master) stessi campi + `version` (409 se cambiato). `DELETE` → 204 (toglie anche il segreto).
+- `GET /api/legami/gettoni?keys=png:1,png:4[&char_id][&come]` → `{"png:1": "<data URL>", …}`: le immagini dei gettoni dei PNG chiesti (al più 60). Il giocatore riceve solo quelli dei PNG nella mappa del suo PG; un PNG senza ritratto non compare.
 - `PUT /api/legami/disposizione` `{vista, pos: {"png:3": {x, y}, …}}` → 204: dove l'utente ha trascinato i nodi, per sé e per
   quella vista (`master`, `come:<pg>`, `pg:<pg>`, la `chiave_disposizione` della mappa). `pos` vuoto = rimetti in ordine.
 - `POST /api/legami/png` (Master) `{nome, ruolo?, luogo?, nota?}` → 201 nodo: PNG creato sul momento, finisce nell'archivio.
@@ -627,13 +627,15 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
 |---|---|---|---|
 | `POST /evoluzione` | `{istanza_id, abilita_id}` (un ramo del catalogo che deriva da quella skill) oppure `{istanza_id, nuova: {nome, descrizione?, categoria_id?, mech?, x_ciclo?}}` | proprietario del PG, Master | nasce il ramo: `{pg_id \| npc_id, istanza_id, parent_id, abilita_id, definizione_creata}` |
 | `POST /variante` | `{istanza_id, mech, contesto_dio?}` | incantesimo: proprietario o Master; miracolo: solo Master; skill: nessuno | `{istanza_id, particolarita_id}` |
-| `POST /specializzazione` | `{istanza_id, mech?, contesto_dio?}` | solo Master (di norma nasce da sola al grado X, autore `sistema`, `recipient_id` = proprietario) | `{istanza_id, particolarita_id, ciclo}`; il ciclo si chiude |
+| `POST /specializzazione` | `{istanza_id, abilita_id?, nuova?, contesto_dio?}` (D112): `abilita_id` = un'abilità passiva o attiva del catalogo; `nuova` = quella da creare, con il corpo di `POST /api/abilita`. Tutti e due vuoti = da definire | solo Master (di norma nasce da sola al grado X, autore `sistema`, `recipient_id` = proprietario) | `{istanza_id, particolarita_id, ciclo, abilita_id, definizione_creata}`; il ciclo si chiude e il personaggio riceve l'abilità |
 | `POST /miracolo` | `{nome, descrizione?, dio_id, potenza_a?, potenza_b?, mech?, x_ciclo?, pg_id?, forgia?}` | proprietario del PG (`pg_id` obbligatorio), Master | `{abilita_id, pg_id?, istanza_id?, voce_forgia_id?}` |
 
 - Evoluzione: solo skill; solo alla chiusura di un ciclo, **un ramo per ciclo** (cicli chiusi + 1 se è al grado X − rami
   già aperti > 0); una sola proposta in attesa per skill.
-- Specializzazione: serve il grado X. Senza `mech` è «da definire»: `accettata` → 422, serve `accettata_modificata` con
-  `{istanza_id, mech}`. `mech` di variante e specializzazione: solo `effetti`, `interazioni`, `rider`, `etichette`.
+- Specializzazione (D112): serve il grado X. Senza `abilita_id` e senza `nuova` è «da definire»: `accettata` → 422,
+  serve `accettata_modificata` con `{istanza_id, abilita_id}` oppure `{istanza_id, nuova}`. Una richiesta scritta prima
+  di D112 (con `mech` e `modificatori`) si legge come «da definire». `mech` di una variante: solo `effetti`,
+  `interazioni`, `rider`, `etichette`.
 - Miracolo: `forgia` = `{natura, livello, costo, ricarica, voti[], contro, contro_nota}`, ciò che il wizard raccoglie
   oltre alla definizione; accettando finisce nella libreria della Forgia. Se la meccanica usa la base `potenza`,
   `potenza_a` e `potenza_b` sono obbligatori. Nessun requisito di classe, Fede o favore.
@@ -643,7 +645,10 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
 - `GET /{ticket_id}/contesto` (chi può leggere la richiesta) → `{tipo, righe: [[etichetta, valore]], avviso, mech_nomi,
   mech_testo, mech_nelle_righe (il testo della meccanica è già una delle `righe`: chi mostra non lo ripete), base_testo?, miracolo?, rami?, categorie?, categoria_madre_id?, dei?, personaggi?}`: ciò che serve per
   decidere, con i nomi accanto agli id. `avviso` = perché oggi non si potrebbe eseguire ("" se si può). Di una
-  richiesta accettata con modifiche spiega il contenuto finale.
+  richiesta accettata con modifiche spiega il contenuto finale. Per una specializzazione (D112) porta anche `abilita`
+  (quella del catalogo), `nuova` (quella da creare, con `mech_nomi`, `mech_testo`, `modificatori_testi`,
+  `vale_usando`), `abilita_proposta: {id, nome, tipo, testo}` (`id` vuoto se è da creare) e `nodo_abilita_id`
+  (l'abilità del ciclo che si chiude); le `righe` dicono «Concede», «Effetti», «Modifica», «Vale».
 - `PATCH /api/abilita/istanze/{iid}` e `POST /api/abilita/portatori/…` rispondono con `richiesta_id` quando l'abilità
   arriva al grado X e nasce la richiesta di specializzazione.
 - Le vecchie rotte `POST /api/characters/{id}/evoluzione` e `POST /api/tickets/{id}/evoluzione` non esistono più (D59).
@@ -818,14 +823,18 @@ Le definizioni di base delle abilità (passo 7a; D1, D3, D16, D20, D34, D60): un
 cancella: si archivia. Ogni risposta, anche dopo una scrittura, è il catalogo intero:
 `Catalogo = {id?, abilita: [AbilitaDef], categorie: [CategoriaSkill], tipi: [{key, nome}], sfere: [{id, codice, nome,
 archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10, flag: [{v, nome}]}`; `id` = l'abilità o la
-categoria appena creata o modificata. `flag` = i flag di comportamento che una passiva può portare (D83; oggi `incantatore`).
+categoria appena creata o modificata. `flag` = i flag di comportamento che una passiva può portare (D83, D112: `incantatore` e i 27 comportamenti che prima stavano sugli status).
 Ogni `AbilitaDef` ha `flags: string[]`. `POST` e `PATCH /api/abilita` accettano `flags` (in una modifica diventano
 esattamente quelli mandati): solo per il tipo `passiva` e solo fra quelli di `flag`, altrimenti 422. Chi possiede una
 passiva con un flag è ciò che il flag dice, da qualunque fonte la abbia.
 
 `AbilitaDef = {id, nome, tipo, descrizione, stato, archiviata, x_ciclo, alias, dio_id, dio, potenza_a, potenza_b, mech,
 mech_nomi, mech_testo, mech_versione, sfere: [{id, codice, grado_richiesto}], tipi_danno, sfera_id, sfera,
-sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria}`.
+sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria, vale_usando_id, vale_usando}`.
+- `vale_usando_id`, `vale_usando: {id, nome} | null` (D112): la **condizione d'uso** di una passiva. Vale usando
+  quell'abilità o un suo discendente; vuoto = vale sempre. In `POST` e `PATCH`: `vale_usando_id` (in `PATCH`, `null`
+  toglie la condizione; assente la lascia). 422: su un'abilità che non è passiva; verso sé stessa; verso un'abilità
+  che non è nel catalogo; verso un'altra passiva.
 - `tipo`: `incantesimo` | `miracolo` | `skill` | `passiva` | `attiva` (le ultime due: abilità concesse dai titoli). Non
   cambia mai. Il nome è unico dentro lo stesso tipo, alias compresi (D34).
 - `x_ciclo`: il grado X; `null` = `x_predefinito`.
@@ -890,7 +899,16 @@ mech_testo, mech_base, varianti: [Particolarita], specializzazioni: [Particolari
 
 `Particolarita = {id, tipo: "variante" | "specializzazione", mech, mech_nomi, mech_testo, mech_versione, grado_nascita,
 ciclo, concessa_da, concessa_da_nome, contesto_dio, ticket_id}`. `mech` contiene solo `{v, effetti, interazioni, rider,
-etichette}`: ciò che aggiunge alla base.
+etichette}`: ciò che aggiunge alla base. **Una specializzazione (D112)** ha in più `abilita_id`, `abilita` (`{id,
+nome, tipo, testo, descrizione, archiviata, mech_testo, vale_usando_id, vale_usando, modificatori}`),
+`concessa_istanza_id` e `tiene_istanza` (falso se il personaggio aveva già quell'abilità da un'altra fonte); la sua
+`mech` è sempre vuota, e `mech_testo` e `modificatori` sono quelli dell'abilità concessa.
+
+Da D112 ogni `AbilitaConosciuta` porta anche `particolarita_id` (l'istanza esiste perché quella specializzazione la
+concede; altrimenti vuoto), `vale_usando_id`, `vale_usando`; una passiva porta `modificatori` (le sue righe con i
+nomi). `concessa_da` di un'abilità avuta da una specializzazione: `{concessione_id: null, fonte_id: null, fonte:
+"Specializzazione di Dardo Arcano, ciclo 1", fonte_tipo: "specializzazione", vincolata: true, particolarita_id,
+nodo_abilita_id, nodo_istanza_id, ciclo}`.
 
 - `GET /api/abilita/portatori/{tipo}/{id}` → `Conosciute`. Le abilità di un PG arrivano anche con la sua scheda
   (`Character.abilita`), al Master e al proprietario.
@@ -905,14 +923,22 @@ etichette}`: ciò che aggiunge alla base.
   particolarità; se ha dei rami serve `rami=true`, che toglie anche quelli (409 senza). La definizione resta.
 - `POST /api/abilita/istanze/{id}/varianti` `{mech, contesto_dio?}` → 201. Solo incantesimi e miracoli: una skill non
   ha varianti (422).
-- `POST /api/abilita/istanze/{id}/specializzazioni` `{mech, contesto_dio?}` → 201. Serve `grado ≥ x` (422 altrimenti).
-  **Chiude il ciclo**: `cicli_chiusi` + 1; l'istanza resta al grado X (D62). 422 se ha già chiuso il suo ciclo.
-- `PATCH /api/abilita/particolarita/{id}` `{mech?, contesto_dio?}`; `DELETE /api/abilita/particolarita/{id}` →
-  `Conosciute`. Togliere una particolarità non cambia grado né cicli.
-- `mech` di una particolarità: solo `effetti`, `interazioni`, `rider`, `etichette`, almeno uno non vuoto. Ogni altro
-  campo della meccanica è rifiutato con 422 («aggiunge alla base e non la riscrive»). Una variante si valida insieme
-  alla base; una specializzazione come una passiva. I nomi dei tipi di danno e degli status diventano riferimenti.
-  `contesto_dio`: solo per i miracoli, un testo senza effetti.
+- `POST /api/abilita/istanze/{id}/specializzazioni` (D112) `{abilita_id, contesto_dio?}` oppure `{nuova: <il corpo di
+  POST /api/abilita, tipo passiva o attiva>, contesto_dio?}` → 201 `Conosciute` più `abilita_id` (l'abilità concessa).
+  Una delle due, mai tutte e due (422). Serve `grado ≥ x` (422 altrimenti). **Chiude il ciclo**: `cicli_chiusi` + 1;
+  l'istanza resta al grado X (D62). 422 se ha già chiuso il suo ciclo, se l'abilità non è una passiva o un'attiva del
+  catalogo, se è archiviata. Con `nuova` l'abilità nasce e viene concessa nella stessa transazione: se la
+  specializzazione non può nascere, l'abilità non resta nel catalogo.
+- `PATCH /api/abilita/particolarita/{id}` `{mech?, contesto_dio?}`: **solo per una variante**. Su una specializzazione →
+  422: non si corregge, si toglie (ciò che fa si corregge nel catalogo, sull'abilità che concede).
+- `DELETE /api/abilita/particolarita/{id}` → `Conosciute`. Togliere una particolarità non cambia grado né cicli.
+  Togliere una specializzazione toglie anche l'istanza dell'abilità che lei teneva in vita.
+- `DELETE /api/abilita/istanze/{id}` su un'istanza concessa da una specializzazione → 409: si perde togliendo la
+  specializzazione.
+- `mech` di una variante: solo `effetti`, `interazioni`, `rider`, `etichette`, almeno uno non vuoto. Ogni altro
+  campo della meccanica è rifiutato con 422 («aggiunge alla base e non la riscrive»). Si valida insieme alla base.
+  I nomi dei tipi di danno e degli status diventano riferimenti. `contesto_dio`: solo per i miracoli, un testo senza
+  effetti.
 - 403 per i giocatori, 404 se il personaggio, l'istanza o la particolarità non esistono.
 
 ### Istanze multiple, grado nella sfera, potenza per grado, ricariche lunghe (D61–D64, D67, D73)
@@ -991,10 +1017,10 @@ Riassunto in `docs/migrazione/D61_D73.md`.
   per il resto). `cooldown`, `ricarica_lunga`, `usi`, `cariche`, `contatori` si leggono con quella.
   `usi_ricarica` = `{chiave d'uso: usi già fatti nella ricarica che sta scorrendo}`.
   Ogni abilità con una ricarica porta `usi_per_ricarica` e `usi_disponibili`.
-- **Usi per ricarica**: una riga di modificatore `{bersaglio_tipo: "usi_ricarica", abilita_id, tipo, valore}`. Su una specializzazione vale solo se `abilita_id` è il suo nodo o un discendente (D100): la riga porta `sotto_il_nodo: true`, e fuori dal nodo tace.
-  - Ammessa su una passiva (`POST`/`PATCH /api/abilita`), su uno status (`POST`/`PATCH /api/status`) e su una
-    specializzazione (`POST /api/abilita/istanze/{id}/specializzazioni`, `PATCH /api/abilita/particolarita/{id}`, e
-    nel contenuto di una richiesta di specializzazione: D98).
+- **Usi per ricarica**: una riga di modificatore `{bersaglio_tipo: "usi_ricarica", abilita_id, tipo, valore}`.
+  - Da D112 la porta solo un'abilità passiva (`POST`/`PATCH /api/abilita`). Uno status o una specializzazione la danno
+    concedendo quella passiva. Si legge «usando quell'abilità»: se la passiva ha una condizione d'uso, vale quando la
+    condizione è vera con l'abilità e i suoi antenati. `sotto_il_nodo` non c'è più.
   - 422: senza `abilita_id`; se l'abilità è una passiva o non esiste; `imposta` sotto 1.
   - Il valore finale è intero, per difetto, mai meno di 1.
 - `GET /api/catalogo/modificatori`: `bersagli` ha `usi_ricarica`; `abilita` = `[{id, nome, tipo, archiviata, antenati}]`, le
@@ -1092,37 +1118,47 @@ archiviata, esemplari}], rarita: [str]}`. `abbozzo` = nata da un nome scritto in
 
 Un modificatore è una riga: chi lo concede cambia **un** bersaglio. Tutto per id.
 
-**Una riga in ingresso** (negli editor di status e specializzazioni):
+> **Da D112** una riga di modificatore si scrive solo su un'abilità passiva (`POST`/`PATCH /api/abilita`, oppure il
+> `bonus` di una fonte, che crea la passiva). Status e specializzazioni non ne portano: concedono la passiva. Dove
+> qui sotto è scritto «su uno status» o «su una specializzazione» si legga «sull'abilità passiva». Le aggiunte sono
+> nella sezione «D112», in fondo.
+
+**Una riga in ingresso**:
 
 | Campo | Note |
 |---|---|
 | `id` | facoltativo: la riga che si corregge. Senza, nasce una riga nuova. Le righe non più mandate spariscono. |
-| `bersaglio_tipo` | `statistica`, `derivata`, `risorsa_max`, `potenza` |
+| `bersaglio_tipo` | `statistica`, `derivata`, `risorsa_max`, `potenza`, `usi_ricarica` (D86), `costo`, `intensita_status` (D112) |
 | `statistica_id` | con `statistica` |
-| `risorsa_id` | con `risorsa_max` |
+| `risorsa_id` | con `risorsa_max`; con `costo` è facoltativo (vuoto = ogni costo dell'azione) |
+| `status_id` | con `intensita_status`, obbligatorio: lo status di cui cambia l'intensità quando un'azione lo applica (vale anche per i suoi derivati) |
 | `derivata`, `parametro` | con `derivata`: la chiave dell'elenco chiuso; `parametro` vuoto = il valore finale |
-| `abilita_id` | con `potenza`, solo su uno status: un miracolo; vuoto = tutti i miracoli. Per una specializzazione lo mette il server |
+| `abilita_id` | con `potenza`: un miracolo; vuoto = tutti i miracoli. Con `usi_ricarica`: l'abilità, obbligatoria |
 | `tipo` | `imposta`, `somma`, `aumenta` (punti percentuali) |
-| `valore` | numero. Vuoto, solo su uno status: l'intensità con cui lo status è applicato |
+| `valore` | numero. Vuoto (D112, su ogni passiva): vale l'intensità di chi concede l'abilità, cioè l'istanza dello status oppure `parametri.valore` della concessione |
 
-La fonte (`passiva` / `attiva`) non si manda: uno status è attivo, una specializzazione passiva.
+La fonte (`passiva` / `attiva`) non si manda. Se una riga conta come attiva o passiva (D17) lo decide da dove il portatore ha l'abilità: avuta per uno status addosso è attiva, posseduta per un'altra via è passiva.
 
-**Una riga in uscita** aggiunge `fonte`, i nomi (`statistica`, `risorsa`: il codice; `abilita`: il nome) e `testo` («STR −10%»).
+**Una riga in uscita** aggiunge `fonte`, i nomi (`statistica`, `risorsa`: il codice; `abilita`: il nome; `status`: il nome, con `status_id`) e `testo` («STR −10%», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»).
 
 - `GET /api/catalogo/modificatori` (solo master): ciò che serve a un editor.
   - `tipi`, `bersagli`: gli elenchi chiusi, `{v, nome}`.
   - `derivate`: `[{chiave, nome, parametri: [{nome, predefinito}]}]`.
   - `statistiche`, `risorse`: `[{id, codice, nome, archiviata}]`; `miracoli`: `[{id, nome, archiviata}]`;
-    `abilita`: `[{id, nome, tipo, archiviata}]` (per `usi_ricarica`, D86).
-- **Status**: `POST /api/status` e `PATCH /api/status/{id}` accettano `modificatori` (le righe proprie diventano quelle mandate). Ogni status in risposta ha `modificatori` e `modificatori_ereditati` (quelle del genitore, con `da_id`).
-- **Specializzazioni**: `POST /api/abilita/istanze/{id}/specializzazioni` e `PATCH /api/abilita/particolarita/{id}` accettano `modificatori`. `mech` può essere `{}` se c'è almeno un modificatore. Ogni particolarità in risposta ha `modificatori`. Una variante li rifiuta.
-- **Richiesta di specializzazione**: il contenuto ha `modificatori`; il contesto (`GET /api/richieste-abilita/{id}/contesto`) li ripete e aggiunge la riga «Modifica».
+    `abilita`: `[{id, nome, tipo, archiviata, antenati}]` (per `usi_ricarica`, D86); `status`: `[{id, nome, archiviata}]`
+    (per `intensita_status`, D112).
+  - `in_azione: {bersagli: [...], derivate: [...]}` (D112): i valori che un'azione legge per chi agisce. Serve
+    all'avviso dell'editor: nulla è rifiutato. La chiave `specializzazione` non c'è più.
+- **Status** (D112): `POST /api/status` e `PATCH /api/status/{id}` **non** accettano `modificatori` (un elenco non vuoto → 422 con la spiegazione; si usa `bonus`). Ogni status in risposta ha `modificatori` e `modificatori_ereditati` in sola lettura: le righe delle passive che concede.
+- **Specializzazioni** (D112): non accettano `modificatori` né `mech`. Concedono un'abilità; le righe sono di quella.
+- **Richiesta di specializzazione** (D112): il contenuto è `{istanza_id, abilita_id, nuova, contesto_dio}`.
 
 **La spiegazione di un calcolo** (`explain`, D17) compare dove un modificatore tocca un numero:
 
 - `Character.stats[].modificatori`, `Character.derived[].modificatori`, `Character.abilita[].potenza.modificatori`;
-- forma: `{base, valore, applicati: [...], scartati: [...]}`; ogni voce `{nome, tipo, fonte, valore, effetto, origine, origine_id, parametro?, motivo?}`;
-- `origine`: `status`, `istanza_status` (lo status «Modifica»), `specializzazione`, `voce` (titoli e simili, dal passo 9), `scheda` (colonne «Titoli» e «Oggetti», bonus degli oggetti);
+- forma: `{base, valore, applicati: [...], scartati: [...]}`; ogni voce `{nome, tipo, fonte, valore, effetto, origine, origine_id, parametro?, motivo?, condizione?}`;
+- `origine`: `abilita` (una passiva posseduta), `status` (una passiva avuta per uno status addosso: `nome` è l'abilità, `concessa_da` lo status con gli stack, «Debolezza post-mortem ×2», `concessa_da_tipo: "status"`), `istanza_status` (lo status «Modifica»), `voce`, `scheda` (colonne «Titoli» e «Oggetti», bonus degli oggetti). `specializzazione` non c'è più (D112);
+- `condizione: {abilita_id, nome}` (D112): c'è quando la riga viene da una passiva con una condizione d'uso. Se la condizione non è vera la voce sta fra gli `scartati`, con `motivo` = «vale solo usando «…» o un suo discendente»;
 - senza modificatori il campo non c'è;
 - chi non è il Master legge «Effetto nascosto» al posto del nome di uno status nascosto (D53).
 
@@ -1245,7 +1281,7 @@ Dettagli in `docs/migrazione/D81.md`.
 - `POST /api/abilita/portatori/{tipo}/{id}` a chi ha l'abilità solo per una concessione: nasce (o viene confermata) la sua istanza personale. Per un'attiva o una passiva l'istanza che ha diventa sua. 422 «conosce già» solo se ne ha già una sua, non provvisoria.
 - Un nodo del paradigma porta `concessa: bool`.
 - **Status come fonte**:
-  - `POST /api/status` e `PATCH /api/status/{id}` accettano `concessioni: [{id?, oggetto_id, vincolata?, parametri?}]` (tutte: diventano quelle mandate). Niente `bonus`: uno status ha i suoi `modificatori`.
+  - `POST /api/status` e `PATCH /api/status/{id}` accettano `concessioni: [{id?, oggetto_id, vincolata?, parametri?}]` (tutte: diventano quelle mandate). Da D112 accettano anche `bonus` e `comportamenti`, e non accettano più `modificatori`: vedi la sezione «D112».
   - La risposta porta `concedibili` e, per ogni status, `concessioni` e `concessioni_ereditate` (quelle degli status da cui deriva, con `da_id`); `note` dopo una scrittura che cambia le concessioni.
   - `concessa_da.fonte_tipo` può essere `"status"`. Se lo status è nascosto al giocatore (D53), chi non è il Master riceve `{fonte: "un effetto nascosto", fonte_id: null, nascosta: true}`; lo stesso in `concessa_da` della spiegazione di un numero.
   - Vale per PG e PNG. Le concessioni vincolate valgono finché lo status è addosso; le non vincolate sono consegnate quando lo status arriva.
@@ -1312,7 +1348,7 @@ istanze in apprendimento. Un'istanza che arriva a X si fonde con il nodo: nell'e
   un percorso ha un ramo da aprire; `grado_abilita` è il grado del nodo padroneggiato, altrimenti l'istanza più alta;
   `complessivo` conta ogni abilità che discende dalla radice una volta sola.
 - `Particolarita`, campi nuovi: `percorso_id`, `percorso_n` (da quale percorso del nodo nasce), `ciclo_nodo` (quale
-  ciclo del nodo ha chiuso). Ogni riga di `modificatori` porta `sotto_il_nodo`.
+  ciclo del nodo ha chiuso). ~~Ogni riga di `modificatori` porta `sotto_il_nodo`.~~ Tolto da D112.
 - Le rotte che ricevono l'id di un'istanza accettano anche l'id di un percorso fuso:
   - `PATCH /api/abilita/istanze/{id}` corregge quella riga. Portarla a X la fonde; riportarla sotto X la rimette in
     apprendimento. Il grado resta da 1 a `x` (422 oltre);
@@ -1323,9 +1359,10 @@ istanze in apprendimento. Un'istanza che arriva a X si fonde con il nodo: nell'e
 - `POST /api/abilita/istanze/{id}/avanza`, `PATCH`, un insight: se l'istanza arriva a X la risposta porta già il nodo
   fuso.
 
-**Una passiva vale solo sotto il suo nodo (D100).**
-- `Paradigma` (da `USO.paradigma`, nelle azioni): `attivi` = gli id delle definizioni in uso con i loro antenati;
-  `esclusi` = i nodi con una specializzazione che non sono in uso, di qualunque albero.
+**Una passiva vale solo sotto il suo nodo (D100).** *Rivisto da D112: una passiva vale secondo la sua condizione
+d'uso, non secondo il nodo da cui viene. `esclusi` non c'è più; il motivo di una riga che tace è «vale solo usando «…»
+o un suo discendente». Vedi la sezione «D112».*
+- `Paradigma` (da `USO.paradigma`, nelle azioni): `attivi` = gli id delle definizioni in uso con i loro antenati.
 - Sulla scheda (`Character.derived[].modificatori`, `stats[].modificatori`): il bonus di una specializzazione a
   `precisione`, `critico`, `moltFis`, `moltMag` sta fra gli `scartati`, con `motivo` = «vale solo usando «…» o un suo
   ramo». `value` è il valore di base.
@@ -1338,14 +1375,20 @@ istanze in apprendimento. Un'istanza che arriva a X si fonde con il nodo: nell'e
 - Nessuna rotta scrive i genitori in più.
 
 ## Status e combinazioni (`/api/status`, solo master)
-Gli status sono voci del catalogo (D4): ognuno ha un id, i suoi comportamenti sono flag, e può derivare da un altro
-(`parent_id`: ne eredita i flag e i campi lasciati vuoti; per il motore è anche il suo genitore). Uno status nasce solo
+Gli status sono voci del catalogo (D4): ognuno ha un id e può derivare da un altro (`parent_id`: ne eredita i flag,
+ciò che concede e i campi lasciati vuoti; per il motore è anche il suo genitore). **Da D112** i suoi comportamenti e
+i suoi numeri stanno sulle abilità passive che concede in modo vincolato: sullo status restano solo i flag «quando
+finisce e altre regole». Uno status nasce solo
 qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
 - `GET /api/status` → `{id?, status: [{id, nome, descrizione, parent_id, categoria, polarita, durata_suggerita_s,
-  stack_max, soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, propri, archiviata}],
+  stack_max, soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, propri, archiviata,
+  comportamenti, modificatori, modificatori_ereditati}],
   combinazioni: [{id, a, b, risultato, a_nome, b_nome, risultato_nome}], turno_secondi, flags: [{key, testo,
-  modificatore}], categorie: [{key, testo}], tipi_danno: [{rif, nome, origine, archiviata}], basi: {flag: id},
-  forma}`. `flags` = propri ed ereditati; `flags_propri` = solo i suoi. `propri = {categoria, durata_suggerita_s,
+  modificatore}], comportamenti: [{key, testo, abilita_id, abilita, nome_proposto}], categorie: [{key, testo}],
+  tipi_danno: [{rif, nome, origine, archiviata}], basi: {flag: id}, forma}`. Su ogni status `flags` = tutto ciò che il
+  motore legge (flag dello status e comportamenti, propri ed ereditati); `flags_propri` = i soli flag scritti sullo
+  status. In testa, `flags[].modificatore` vero = è un comportamento (sta su una passiva concessa), falso = è un flag
+  dello status; `comportamenti` = la passiva che il gesto rapido concederà per ognuno. `propri = {categoria, durata_suggerita_s,
   stack_max, soglia, diventa_id, tipo_danno}` = ciò che lo status dice di suo, senza eredità (`null` = ereditato o non
   definito). `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio
   divino, uno status; Veleno indica se stesso). `basi` dice quale status il motore applica da solo per un flag (scudo,
@@ -1353,7 +1396,8 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
 - `POST /api/status` `{nome, descrizione?, polarita?, parent_id?, categoria?, flags?, stack_max?, soglia?, diventa_id?,
   durata_suggerita_s?, dispellabile?, tipo_danno?, danno_proprio?, alias?}` → 201, stessa risposta di `GET` con `id`.
   Con `parent_id` è un derivato: polarità e «dissolvibile» non indicati sono quelli del genitore. `flags` sono i flag
-  propri, fra quelli di `flags` nella risposta. `tipo_danno` = il `rif` di un tipo che esiste (un nome al posto del
+  propri, solo quelli dello status (`modificatore: false`): un comportamento in `flags` → 422, si usa `comportamenti`
+  (sezione «D112»). `tipo_danno` = il `rif` di un tipo che esiste (un nome al posto del
   riferimento è 422, anche se il tipo esiste); `danno_proprio: true` =
   lo status è lui stesso un tipo di danno. `categoria` è una di `categorie`.
 - `PATCH /api/status/{id}` con gli stessi campi: cambiano solo quelli presenti; `null` torna a ereditare. Vale subito
@@ -1432,24 +1476,81 @@ vede il cambiamento alla sua prossima azione.
   al giocatore. 422 senza nessun campo o con valori fuori intervallo, 404 se l'istanza non esiste.
 - `DELETE /api/status/istanze/{id}` → la risposta di `GET`; 404 se non esiste.
 
-### Specializzazioni e passive generali (D105, D106)
+### Specializzazioni e passive generali (D105, D106): superato da D112
 
-Nessuna rotta nuova. Cambia ciò che alcune accettano e ciò che rispondono.
+Tutto ciò che questa sezione descriveva non c'è più: i 422 per i modificatori «non ammessi» su una specializzazione e
+per l'effetto «sempre»; la chiave `specializzazione` di `GET /api/catalogo/modificatori`; i campi `non_ammesso`,
+`sotto_il_nodo`, `fuori_dalle_azioni`; `specializzazioni` sugli status di uno scontro. Resta vero: bombe e trappole in
+`in_attesa` portano `uso`, come le finestre di reazione, e `uso.valori` non esce mai verso un client. Com'è adesso è
+qui sotto.
 
-- **Una specializzazione modifica solo ciò che un'azione legge per chi agisce con il suo nodo.** `POST /api/abilita/istanze/{id}/specializzazioni`, `PATCH /api/abilita/particolarita/{id}` e le richieste di specializzazione (`accettata_modificata`, `POST /api/richieste-abilita/specializzazione`) rispondono 422 se `modificatori` contiene:
-  - una statistica (`bersaglio_tipo: "statistica"`) o il massimo di una risorsa (`"risorsa_max"`);
-  - un valore derivato che non è `precisione`, `critico`, `moltFis`, `moltMag`;
-  - gli usi per ricarica (`"usi_ricarica"`) di un'abilità che non è il nodo della specializzazione né un suo ramo.
-  - Il messaggio nomina il bersaglio e l'alternativa: una **passiva generale**, cioè un'abilità passiva del catalogo (`POST /api/abilita` con `tipo: "passiva"` e `modificatori`) data al personaggio (`POST /api/abilita/portatori/{tipo}/{id}`) o concessa da una fonte.
-- **422 anche per un effetto con `trigger.evento: "passivo"`** nella `mech` di una specializzazione. Una variante lo accetta come prima.
-- **`GET /api/catalogo/modificatori`** ha in più:
-  - `specializzazione: {bersagli: ["derivata", "potenza", "usi_ricarica"], derivate: ["precisione", "critico", "moltFis", "moltMag"]}`: ciò che l'editor di una specializzazione propone;
-  - in ogni voce di `abilita`, `antenati: [id]`: le definizioni da cui deriva.
-- **Ogni riga di `modificatori` di una specializzazione** ha `non_ammesso`: `null`, oppure il motivo per cui la riga non vale più (una riga salvata prima di D105). Una riga così ha `sotto_il_nodo: false`, tace sempre e compare fra gli `scartati` nella spiegazione del numero.
-- **Una specializzazione con effetti «sempre» salvati prima** ha `fuori_dalle_azioni: n` (quanti sono). Non valgono.
-- **Lo stato di uno scontro**: uno status nato da un'azione compiuta con una specializzazione porta `specializzazioni: [id di particolarita]`. È solo un'informazione per chi legge lo stato.
-  - Bombe e trappole in `in_attesa` portano `uso`, come le finestre di reazione. `uso.valori` non esce mai verso un client, nemmeno in `mantenuti`.
-- **Nello scontro e in «Usa abilità»** le passive di un nodo valgono solo nelle azioni compiute con quel nodo o con un suo ramo, e in ciò che quelle azioni creano. L'attacco base riceve solo le passive generali.
+## D112: ogni variazione è un'abilità concessa da una fonte
+
+Revisioni `0032`–`0034`. Nessuna rotta nuova: cambia ciò che alcune accettano e ciò che rispondono. Dettagli nei file
+`docs/migrazione/D112_A.md` … `D112_E.md`.
+
+**La condizione d'uso di un'abilità passiva** (`/api/abilita`)
+- `vale_usando_id` in `POST` e `PATCH`; `vale_usando_id` e `vale_usando: {id, nome} | null` in lettura. Vuoto = vale
+  sempre. Con un valore: vale solo durante un'azione compiuta con quell'abilità o con un suo discendente.
+- 422: su un'abilità che non è passiva; verso sé stessa; verso un'abilità che non c'è; verso un'altra passiva.
+- Sulla scheda una riga di modificatore di una passiva con condizione d'uso sta fra gli `scartati` della spiegazione,
+  con `condizione` e `motivo`. Nell'anteprima e nell'azione vale se l'abilità indicata è fra quelle in uso.
+
+**I due bersagli nuovi dei modificatori**
+- `{bersaglio_tipo: "costo", risorsa_id?, tipo, valore}`: il costo dell'azione in corso. Senza `risorsa_id` vale per
+  ogni costo. Il risultato non scende mai sotto zero.
+- `{bersaglio_tipo: "intensita_status", status_id, tipo, valore}`: l'intensità di quello status (o di un suo
+  derivato) quando un'azione di chi possiede l'abilità lo applica. Il numero resta scritto sull'istanza.
+- Su quali azioni valgono lo dice la condizione d'uso della passiva che li porta.
+- `GET /api/catalogo/modificatori`: i due bersagli in `bersagli`; `status` (gli status fra cui scegliere);
+  `in_azione` (ciò che un'azione legge, per l'avviso dell'editor).
+- Nello stato di uno scontro (`public`) un costo cambiato porta `valore` (quello che vale) e `valore_base` (quello
+  scritto).
+
+**La specializzazione concede un'abilità** (`/api/abilita`, solo Master)
+- `POST /istanze/{id}/specializzazioni` `{abilita_id}` oppure `{nuova: <corpo di POST /api/abilita>}`, più
+  `contesto_dio`. Risposta: `Conosciute` più `abilita_id`.
+- `PATCH /particolarita/{id}`: solo per una variante; su una specializzazione → 422.
+- `DELETE /particolarita/{id}`: toglie la specializzazione e l'istanza dell'abilità che lei teneva in vita.
+- Si concede un'abilità passiva o attiva del catalogo, non archiviata. È il solo controllo.
+- Due fonti che concedono la stessa abilità: nessun rifiuto, una sola istanza. La specializzazione dice
+  `tiene_istanza: false` se l'istanza è tenuta da un'altra fonte.
+- I campi di ogni abilità del personaggio e di ogni specializzazione sono in «Abilità dei personaggi».
+
+**Lo status concede le sue abilità** (`/api/status`)
+
+| Campo | Dove | Che cosa |
+|---|---|---|
+| `comportamenti` | scrittura (`POST`, `PATCH`) | elenco di chiavi. Lo status concede, vincolata, la passiva di quel comportamento. Aggiunge soltanto. |
+| `bonus` | scrittura | `[{nome?, descrizione?, vincolata?, modificatori}]`, come per i titoli (D82): nasce la passiva che porta quelle righe, concessa dallo status. Per uno status `vincolata` non indicata vale vero. |
+| `modificatori` | scrittura | un elenco non vuoto → 422 con la spiegazione. Vuoto: accettato, non fa nulla. |
+| `flags` | scrittura | solo i flag dello status. Un comportamento → 422. |
+| `concessioni` | scrittura | come prima, tutte. Togliere la concessione di una passiva toglie ciò che dava. |
+| `comportamenti` | lettura, su ogni status | `[{flag, key, testo, abilita_id, abilita, concessione_id, da_id}]`, propri ed ereditati. Sola lettura. |
+| `modificatori`, `modificatori_ereditati` | lettura, su ogni status | le righe delle passive concesse; ognuna con `passiva`, `concessione_id`, `condizione`. Sola lettura. |
+
+- `parametri.valore` è accettato sulla concessione di un'abilità, da ogni fonte (titoli, talenti, classi, razze,
+  status): è l'intensità per le righe senza valore.
+- Un'abilità passiva avuta per uno status nascosto (D53) non compare nella scheda del giocatore.
+
+**Nello scontro**
+- L'azione porta `uso.attivi` (gli id delle definizioni in uso con i loro antenati). `uso.esclusi` non c'è più; in
+  uno scontro salvato prima si ignora, come le voci `spec:` fra le abilità e `specializzazioni` su uno status.
+- Ogni abilità di un combattente porta `vale_usando: {abilita_id, nome} | null`.
+- Una passiva senza condizione d'uso vale sempre, attacco base compreso. Una con condizione d'uso vale nelle azioni
+  compiute con quell'abilità o un suo discendente e in ciò che quelle azioni creano (effetto mantenuto,
+  canalizzazione, bomba, trappola).
+- Gli effetti «al lancio» di una passiva che vale si aggiungono all'azione, sugli stessi bersagli.
+
+## Simulatore di danno (`/api/simulatore`, solo master)
+
+Nessuna scheda cambia.
+- `GET /api/simulatore/opzioni` → `{pg: [{id, nome, level, classe}], rarita: [str], taglie: [str]}`.
+- `POST /api/simulatore` `{attaccante: Lato, bersaglio: Lato, abilita?: [chiave], grado?, bonus_danni?}` con
+  `Lato = {tipo: "pg" | "creatura" | "voce", id? (pg), nome?, level?, rarity?, size? (creatura), hp?, difesa?,
+  evasione?, resistenza? (voce)}` → `{attaccante: {nome, stat}, bersaglio: {nome, hp, stat}, risultati: [{id,
+  abilita, tipo, testo, costo, costo_valore, tipo_valore?, min?, max?, medio?, colpire?, critico?, lanci?, per_costo?,
+  passi?, nota?}]}`, dal più forte. `nota` dice perché un'abilità non ha numeri. 404 se il PG non esiste.
 
 ## Servizio e produzione
 

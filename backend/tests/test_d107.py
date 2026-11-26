@@ -13,9 +13,9 @@ from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, create_engine, inspect, select, update
 
-from app import config, rules
+from app import config, rules, statistiche
 from app.db import SessionLocal, engine
-from app.models import Character, JournalEntry, Npc
+from app.models import Character, JournalEntry, Npc, PgStatistica
 from conftest import dai_abilita, id_classe
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
@@ -248,11 +248,114 @@ def test_revision_0031_has_no_app_imports_and_no_textual_sql():
     assert "text(" not in testo and "exec_driver_sql" not in testo
 
 
+# ================================================================ la revisione 0035: `pg_statistica.titoli`
+
+FILE_0035 = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0035_contrazione_titoli_scritti.py"
+
+
+def revisione_0035():
+    return ScriptDirectory.from_config(_config()).get_revision("0035").module
+
+
+def test_the_hand_written_titles_number_is_gone(client, master, p1):
+    """Il numero «Titoli» scritto a mano prima del passo 9 non c'è più: modello, database, scheda, PATCH."""
+    assert "titoli" not in {c.name for c in PgStatistica.__table__.columns} and not hasattr(PgStatistica, "titoli_vecchi")
+    with engine.connect() as c:
+        assert "titoli" not in _colonne(c, "pg_statistica")
+    kid = pg_id(client, master, "Kelvin")
+    for h in (master, p1):
+        c = client.get(f"/api/characters/{kid}", headers=h).json()
+        assert c["stats"] and all("titoli_vecchi" not in r and "titoli" in r for r in c["stats"])
+    with SessionLocal() as db:
+        assert all("titoli_vecchi" not in r for r in statistiche.righe(db.get(Character, kid)))
+    # la scheda rimanda le righe com'erano: si salvano. Il campo tolto non esiste più: 422
+    stats = client.get(f"/api/characters/{kid}", headers=master).json()["stats"]
+    assert client.patch(f"/api/characters/{kid}", json={"stats": stats}, headers=master).status_code == 200
+    r = client.patch(f"/api/characters/{kid}", json={"stats": [{**stats[0], "titoli_vecchi": 5}, *stats[1:]]}, headers=master)
+    assert r.status_code == 422
+    for nome in ("models.py", "statistiche.py", "schemas.py", "rules.py", "serialize.py", "routers/characters.py"):
+        assert "titoli_vecchi" not in (Path(__file__).resolve().parent.parent / "app" / nome).read_text(encoding="utf-8"), nome
+
+
+def test_revision_0035_back_and_forth(client, master):
+    rev = revisione_0035()
+    assert rev.revision == "0035" and rev.down_revision == "0034"
+    kid = pg_id(client, master, "Kelvin")
+    prima = client.get(f"/api/characters/{kid}", headers=master).json()
+    engine.dispose()
+    with engine.connect() as conn:
+        command.downgrade(_config(conn), rev.down_revision)
+    engine.dispose()
+    with engine.begin() as conn:
+        # la colonna torna con i vincoli di prima (NOT NULL, predefinito 0) e a zero su ogni riga
+        col = _colonne(conn, "pg_statistica")["titoli"]
+        assert not col["nullable"] and str(col["default"]).strip("'\"") == "0"
+        t = Table("pg_statistica", MetaData(), autoload_with=conn)
+        valori = list(conn.scalars(select(t.c.titoli)))
+        assert valori and set(valori) == {0}
+        indici = {i["name"] for i in inspect(conn).get_indexes("pg_statistica")}
+        esterne = {f["referred_table"] for f in inspect(conn).get_foreign_keys("pg_statistica")}
+        # il programma di prima ci scrive dentro: tornando avanti il numero si perde
+        conn.execute(update(t).where(t.c.pg_id == kid).values(titoli=500))
+        assert rev.quante_scritte(conn) > 0
+    engine.dispose()
+    esito = prepara(config.DATABASE_URL, copia=False)
+    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
+    with engine.connect() as conn:
+        assert "titoli" not in _colonne(conn, "pg_statistica")
+        # indici, foreign key e vincoli di `pg_statistica` sono sopravvissuti alla ricostruzione
+        assert {i["name"] for i in inspect(conn).get_indexes("pg_statistica")} == indici
+        assert {f["referred_table"] for f in inspect(conn).get_foreign_keys("pg_statistica")} == esterne == {"characters", "npcs", "statistica"}
+        assert {k["name"] for k in inspect(conn).get_check_constraints("pg_statistica")} == {"ck_pg_statistica_portatore"}
+        assert len(inspect(conn).get_unique_constraints("pg_statistica")) == 2
+    dopo = client.get(f"/api/characters/{kid}", headers=master).json()
+    for k in ("stats", "totals", "resources", "titoli", "derived"):
+        assert dopo[k] == prima[k], k                                             # il 500 scritto non contava e non c'è più
+    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
+    assert verifica(engine) == []
+
+
+def test_revision_0035_is_idempotent_on_an_empty_db(tmp_path):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
+    assert prepara(url)["a"] == ultima_revisione()
+    eng = create_engine(url)
+    rev = revisione_0035()
+    assert verifica(eng) == []
+    with eng.connect() as c:
+        assert "titoli" not in _colonne(c, "pg_statistica")
+        command.downgrade(_config(c), rev.down_revision)
+    with eng.begin() as c:                                                       # le due funzioni, rieseguite a mano
+        assert "titoli" in _colonne(c, "pg_statistica")
+        with Operations.context(MigrationContext.configure(c)):
+            rev.downgrade()                                                      # la colonna c'è già: non fa nulla
+            assert "titoli" in _colonne(c, "pg_statistica")
+            rev.upgrade()
+            assert "titoli" not in _colonne(c, "pg_statistica")
+            rev.upgrade()                                                        # la colonna non c'è più: non fa nulla
+            assert "titoli" not in _colonne(c, "pg_statistica")
+            rev.downgrade()
+            assert "titoli" in _colonne(c, "pg_statistica")
+    with eng.connect() as c:
+        command.upgrade(_config(c), "head")
+    with eng.connect() as c:
+        assert "titoli" not in _colonne(c, "pg_statistica")
+    assert verifica(eng) == []
+    eng.dispose()
+
+
+def test_revision_0035_has_no_app_imports_and_no_textual_sql():
+    testo = FILE_0035.read_text(encoding="utf-8")
+    assert "from app" not in testo and "import app" not in testo
+    assert "text(" not in testo and "exec_driver_sql" not in testo
+
+
 def test_no_code_reads_the_removed_columns():
     """Nessun modulo dell'app nomina più i dati di prima come attributi di un personaggio o di un PNG."""
     app = Path(__file__).resolve().parent.parent / "app"
     vietati = ("stats_vecchie", "resources_vecchie", "classe_vecchia", "race_vecchia", ".active_skills", "c.skills", "char.skills",
-               "char.titles", "c.titles", "c.talents", "n.race")
+               "char.titles", "c.titles", "c.talents", "n.race", "titoli_vecchi")
     for f in app.rglob("*.py"):
         testo = f.read_text(encoding="utf-8")
         for v in vietati:

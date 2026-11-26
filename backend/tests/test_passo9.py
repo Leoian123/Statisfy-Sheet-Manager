@@ -217,18 +217,14 @@ def test_the_titles_column_is_computed_from_held_titles(client, master, p1):
     s_str = stat_id(client, master, "STR")
     prima = scheda(client, master, did)
     assert prima["titoli"] == [] and riga(prima, "STR")["titoli"] == 0
-    # un valore scritto prima del catalogo resta leggibile e non conta (D21, D59)
-    with SessionLocal() as db:
-        db.execute(update(PgStatistica).where(PgStatistica.pg_id == did, PgStatistica.statistica_id == s_str).values(titoli_vecchi=500))
-        db.commit()
-    c = scheda(client, master, did)
-    assert riga(c, "STR")["titoli_vecchi"] == 500 and c["totals"]["STR"] == prima["totals"]["STR"]
+    # il numero scritto a mano prima del catalogo non c'è più, né sulla riga né nel modello (revisione 0035, D107)
+    assert "titoli_vecchi" not in riga(prima, "STR") and not hasattr(PgStatistica, "titoli_vecchi")
     creato = titolo(client, master, "Forzuto", bonus=[{"nome": "Braccia forti", "vincolata": True, "modificatori": [somma_stat(s_str, 10)]}])
     tid = creato["id"]
     passiva = def_titolo(creato)["concessioni"][0]["oggetto_id"]
     out = dai(client, master, did, tid)["character"]
     r = riga(out, "STR")
-    assert out["totals"]["STR"] == prima["totals"]["STR"] + 10 and r["titoli"] == 10 and r["titoli_vecchi"] == 500
+    assert out["totals"]["STR"] == prima["totals"]["STR"] + 10 and r["titoli"] == 10
     # D82: la spiegazione mostra la passiva con il suo nome, sotto il titolo che la concede
     [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "abilita"]
     assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Braccia forti", "passiva", "+10", passiva)

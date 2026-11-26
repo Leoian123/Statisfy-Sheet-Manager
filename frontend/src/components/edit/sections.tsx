@@ -158,9 +158,6 @@ export function StatsEditor(p: Props) {
       f.push({ key: "name", label: "Nome", kind: "text" });
       f.push(...srcs.map((s): FieldDef => ({ key: s.key, label: s.label, kind: "num", hint: s.help })));
       if ("titoli" in r) f.push({ key: "titoli", label: "Titoli", kind: "static", hint: "Calcolata dai titoli del catalogo che possiede", render: (x) => n(Number(x.titoli) || 0) });
-      if (Number(r.titoli_vecchi) || 0) f.push({ key: "titoli_vecchi", label: "Titoli (prima)", kind: "static",
-        hint: "Valore scritto prima del catalogo dei titoli: non conta più nel totale (D21)",
-        render: (x) => <span className="muted" title="Valore scritto prima del catalogo dei titoli: non conta più nel totale (D21)">{n(Number(x.titoli_vecchi) || 0)}</span> });
       if ("oggetti" in r) f.push({ key: "oggetti", label: "Oggetti", kind: "static", hint: "Calcolata dagli oggetti equipaggiati", render: (x) => n(Number(x.oggetti) || 0) });
       f.push({ key: "total", label: "Totale", kind: "static", render: (x) => <b className="gold-t">{n(rowTotal(x, keys))}</b> });
       f.push({ key: "note", label: "Nota", kind: "area" });
@@ -171,9 +168,9 @@ export function StatsEditor(p: Props) {
     <SectionForm<Item[]> {...p} what="Statistiche" init={(c) => clone(c.stats) as Item[]}
       toPatch={(d) => ({
         stats: d.map((r) => {
-          // il totale, la colonna «Titoli» (dai titoli posseduti), il valore di prima e la spiegazione non si scrivono
-          const { total: _t, titoli: _ti, titoli_vecchi: _tv, modificatori: _m, ...rest } = r;
-          void _t; void _ti; void _tv; void _m;
+          // il totale, la colonna «Titoli» (dai titoli posseduti) e la spiegazione non si scrivono
+          const { total: _t, titoli: _ti, modificatori: _m, ...rest } = r;
+          void _t; void _ti; void _m;
           return { ...rest, code: String(rest.code || "").trim().toUpperCase(), note: rest.note || null };
         }),
       })}>

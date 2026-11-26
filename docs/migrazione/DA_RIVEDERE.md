@@ -1066,7 +1066,7 @@ Riassunto in [D105_D106.md](D105_D106.md). Scelte 2100–2133.
 Riassunto in [D107.md](D107.md). Scelte 2200–2224. Revisione `0031`.
 
 1. **Dopo la migrazione le otto schede vere restano senza classe, razza, titoli, talenti e abilità.** In entrambe le copie del database nessun personaggio ha ancora nulla del catalogo. I dati di prima si leggono solo nella copia `…-pre-0031.db`, fatta da sola accanto al database: tienila finché non hai ricreato tutto.
-2. **`pg_statistica.titoli` non è stata tolta** (scelta 2205). È il numero che la colonna «Titoli» aveva prima del passo 9; la scheda lo mostra ancora in grigio nell'editor delle statistiche («Titoli (prima)»). D107 non la nomina. Dimmi se va via anche lei.
+2. *(Chiuso all'unione di D112: la colonna è stata tolta con la revisione `0035`. Vedi «D112», punto 1.)* **`pg_statistica.titoli` non è stata tolta** (scelta 2205). È il numero che la colonna «Titoli» aveva prima del passo 9; la scheda lo mostra ancora in grigio nell'editor delle statistiche («Titoli (prima)»). D107 non la nomina. Dimmi se va via anche lei.
 3. **Un giocatore che invia un campo tolto riceve 422, non più 403** (scelta 2207). Il campo non esiste per nessuno.
 4. **Le passive dei bonus dei titoli compaiono fra le abilità allegabili al diario** (scelta 2215), con il nome del titolo. Sono abilità che il personaggio possiede. Se danno fastidio si filtrano, ma è una regola da decidere.
 5. **Un allegato salvato resta anche se il personaggio non possiede più la cosa** (scelta 2216). Prima, modificare una pagina con un talento tolto falliva. Vale solo per ciò che era già sulla pagina.
@@ -1076,3 +1076,48 @@ Riassunto in [D107.md](D107.md). Scelte 2200–2224. Revisione `0031`.
 9. **Le schermate cambiate non sono state aperte in un browser** (scheda, Titoli, Talenti, Classi e razza, elenco del Master, diario). Passano il controllo dei tipi e i test.
 10. **Il mockup statico (`mockup/`) mostra ancora le liste vecchie.** Non è stato toccato.
 11. **File condivisi con D108–D111**: `app/rules.py`, `app/schemas.py`, `app/models.py`, `app/serialize.py`, `docs/API.md`, `DECISIONI.md`, `DA_RIVEDERE.md`, `SCHEMA.md`. All'unione le scelte tecniche vanno in ordine di numero.
+
+## D112 — Ogni variazione è un'abilità concessa da una fonte
+
+Piano in [PIANO_D112.md](PIANO_D112.md); pacchetti in [D112_A.md](D112_A.md), [D112_B.md](D112_B.md), [D112_C.md](D112_C.md), [D112_D.md](D112_D.md), [D112_E.md](D112_E.md) (in scrittura). Scelte 2300–2419 e 2225–2228. Revisioni `0032`–`0035`. Le domande sulle regole sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
+
+**Da guardare per primi**
+
+1. **Il numero «Titoli» scritto a mano è stato tolto, e nei dati veri non era vuoto** (scelte 2225–2228, revisione `0035`). Sulla copia del database vero 21 righe di statistica su 41, di 4 personaggi su 8, avevano un numero in quella colonna (somma 3223). Dal passo 9 non contava più nel totale: la scheda lo mostrava solo in grigio. È stato tolto per il principio di D107, su richiesta dell'unione. I numeri restano leggibili solo nella copia `…-pre-0035.db` (o in quelle precedenti): **tienila finché non hai ricreato i titoli nel catalogo**, perché sono l'unica traccia di quanto valevano i bonus dei titoli di quei quattro personaggi.
+2. **Nessuna schermata è stata aperta in un browser.** Il pacchetto D è nato in parallelo a B e C, quando il loro server non c'era. Sono verdi i test, il controllo dei tipi e la build. Da provare a mano: il campo «Vale usando» in Mondo → Abilità; la chiusura di un ciclo («scegli o crea l'abilità»); la scheda con la provenienza «dalla specializzazione di…»; l'editor dei modificatori con «Costo dell'azione» e «Intensità di uno status applicato»; l'editor degli status con «Abilità concesse» e i due gesti rapidi; la richiesta di specializzazione.
+3. **I campi che l'interfaccia si aspetta dal server sono stati scritti prima che il server ci fosse.** L'elenco è in fondo a [D112_D.md](D112_D.md) («Campi del server presunti»). All'unione corrispondono ai contratti di B e C sulla carta; la prova vera è il punto 2.
+4. **Un effetto «al lancio» su una passiva senza condizione d'uso ora agisce a ogni azione** (scelta 2335), attacco base compreso. Prima non faceva nulla. «Al lancio» è l'innesco che l'editor propone per primo. Domanda 7.
+5. **I nomi delle 30 abilità passive nuove sono proposte** (scelte 2363, 2364). Domanda 4.
+
+**Che cosa è cambiato nei dati veri** (copia di sola lettura, dalla revisione 0029 alla 0035, `verifica` pulita)
+
+6. **Status.** Le 13 righe di modificatore di tre status sono passate a tre passive; i 27 comportamenti a 27 passive; 36 concessioni vincolate nuove. Sugli status restano 11 flag su 8 status. I numeri non cambiano. Status, istanze di status e istanze di abilità: 39, 0, 0, come prima.
+7. **Specializzazioni.** Nei dati veri non ce n'è nessuna: la conversione della revisione `0034` non ha toccato nulla. Nei database di prova ogni specializzazione di prima diventa una passiva «‹Abilità›: maestria del ciclo ‹n›» con la condizione «usando ‹l'abilità›»; quelle con bonus a statistiche, massimi o difese sono segnate «DA RIVEDERE» nel registro, perché con la condizione d'uso quei bonus non agiscono (scelta 2339).
+8. **`status.mech` e la tabella `status_istanza_specializzazione` non ci sono più** (scelte 2383, 2340). Erano vuote.
+
+**Scelte che potresti voler diverse**
+
+9. **Due chiusure di ciclo che concedono la stessa abilità non sono rifiutate** (scelta 2322). Il personaggio ne ha una sola istanza: la seconda chiusura chiude il ciclo e non aggiunge nulla. È la regola di ogni coppia di fonti. L'interfaccia lo dice (`tiene_istanza`), ma è facile non accorgersene.
+10. **Una specializzazione non si corregge** (scelte 2328, 2392). Si corregge l'abilità nel catalogo, e la correzione vale per chiunque la possieda. Per darne un'altra si toglie la specializzazione e si richiude il ciclo.
+11. **Togliere una specializzazione toglie l'abilità che concedeva** (scelta 2324), salvo che un'altra fonte la conceda ancora o che il Master l'abbia data al personaggio come sua.
+12. **Gli usi per ricarica «usando Vis» non contano per Dardo Arcano** (scelta 2331): i nodi di sfera scelti al lancio non entrano in questo conto. Per farli contare la condizione deve dire «usando Dardo Arcano».
+13. **L'intensità di uno status cambia solo se lo applica un'azione** (scelta 2334). Uno status dato a mano dal Master, o nato da uno scatto, non riceve il potenziamento.
+14. **La stessa passiva da uno status e posseduta di suo conta due volte** (scelta 2381). Domanda 5.
+15. **Una passiva avuta per uno status nascosto non compare al giocatore; un'attiva o una skill sì**, senza il nome dello status (scelta 2380). È com'era prima per le attive. Se uno status nascosto concede un'attiva, il giocatore la vede comparire.
+16. **Il gesto «aggiungi un comportamento» a uno status aggiunge e non toglie** (scelta 2377). Per togliere un comportamento si toglie la concessione dall'elenco «Abilità concesse».
+17. **Una riga senza valore su una passiva concessa da un titolo o da una razza tace finché la concessione non ha un'«intensità»** (scelte 2374, 2375). La spiegazione dice «manca l'intensità». Riguarda le passive dei comportamenti con un numero («Danni subiti aumentati») date da una fonte che non è uno status.
+18. **Gli avvisi dell'editor non bloccano** (scelta 2396): si può salvare una passiva con una condizione d'uso che cambia i PF massimi, e non avrà mai effetto.
+
+**Limiti noti**
+
+19. **I comportamenti concessi da una fonte che non è uno status** (un titolo che concede «Nessun danno») compaiono sulla scheda ma in scontro non agiscono, finché il pacchetto E non è unito. Lo stesso per le righe di una passiva con condizione d'uso concessa da uno status (scelta 2373). È il lavoro di [D112_E.md](D112_E.md), in corso.
+20. **Il Bonus Fortuna non entra in nessun tiro in scontro** (piano §10). Non è cambiato. Domanda 9.
+21. **Le creature non hanno abilità del catalogo.** Le passive che uno status concede valgono anche per loro, perché si leggono dalla definizione (scelta 2369). Un'abilità attiva concessa da uno status a una creatura no, come prima.
+22. **Tornando indietro dalla `0034` le specializzazioni restano convertite** e il programma di prima le vede senza effetti; dalla `0033` passive e concessioni restano nel catalogo; dalla `0032` si perdono le condizioni d'uso. In produzione non si torna indietro: c'è la copia fatta prima della migrazione.
+23. **Uno scontro salvato prima di D112 si carica**, e i dati di prima (`esclusi`, voci `spec:`, `specializzazioni` su uno status) si ignorano (scelta 2337). Uno scontro lasciato a metà riparte con le regole nuove.
+
+**Sul lavoro**
+
+24. **Il test sulle parole c'è anche per il backend** (`tests/test_d112_parole.py`): nessun file di `backend/app` contiene «passiva generale», «passiva di nodo», «passiva di fine ciclo». Nei documenti di `docs/migrazione` quelle parole restano dove raccontano la storia delle decisioni superate.
+25. **La modalità dimostrativa del frontend e il mockup statico** non conoscono nulla di D112.
+26. **`docs/API.md`** ha una sezione «D112» con ciò che vale adesso; le sezioni più vecchie sono corrette dove dicevano il contrario, e la sezione di D105–D106 è segnata come superata. In più sono state scritte due rotte che mancavano: `GET /api/legami/gettoni` e il simulatore di danno.

@@ -211,7 +211,7 @@ def stat_esito(row: dict) -> dict:
     proprie della riga; la colonna «Oggetti» è un bonus fisso (`somma`); poi i modificatori che il portatore ha su
     quella statistica (`row["mods"]`, messi da `con_modificatori`: titoli, status, specializzazioni…).
     La colonna «Titoli» **non è un addendo**: è la parte di quei modificatori che viene dai titoli posseduti
-    (`titoli_di`), mostrata a parte. Il valore salvato prima del passo 9 (`titoli_vecchi`) non entra nel calcolo (D21)."""
+    (`titoli_di`), mostrata a parte (D21)."""
     base = sum(num(row.get(k)) for k in COLONNE_BASE)
     mods = [m for k, nome in COLONNE_BONUS.items() for m in calcolo.implicito(nome, row.get(k))]
     return calcolo.calcola(base, mods + list(row.get("mods") or []))

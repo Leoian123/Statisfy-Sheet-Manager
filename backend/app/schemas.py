@@ -130,9 +130,8 @@ Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 class StatRowEdit(BaseModel):
     """Riga di statistica inviata dal Master. `total` è calcolato e viene ignorato; `oggetti` è calcolata
-    dagli oggetti equipaggiati e non si può cambiare. Passo 9 (D21): `titoli` si calcola dai titoli posseduti e
-    `titoli_vecchi` è il dato di prima, solo da leggere: si accettano (la scheda li rimanda com'erano) e si ignorano,
-    come la spiegazione `modificatori`."""
+    dagli oggetti equipaggiati e non si può cambiare. Passo 9 (D21): `titoli` si calcola dai titoli posseduti: si
+    accetta (la scheda la rimanda com'era) e si ignora, come la spiegazione `modificatori`."""
     model_config = ConfigDict(extra="forbid")
     code: str = Field(pattern=r"^[A-Z]{2,5}$")
     name: str = Field(min_length=1, max_length=40)
@@ -146,7 +145,6 @@ class StatRowEdit(BaseModel):
     note: str | None = None
     oggetti: float | None = None
     total: float | None = None
-    titoli_vecchi: float | None = None
     modificatori: dict[str, Any] | None = None
 
 

@@ -134,14 +134,14 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     return save(db, c, user)
 
 
-IGNORATE = ("titoli", "titoli_vecchi", "modificatori")  # campi di una riga di statistica che si leggono soltanto
+IGNORATE = ("titoli", "modificatori")  # campi di una riga di statistica che si leggono soltanto
 
 
 def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     """Righe di statistica dal Master: tiene le colonne calcolate (oggetti) già salvate, scarta `total`.
     Una riga che c'era già conserva l'id della sua statistica e i flag (campi interni di app/statistiche.py).
-    `titoli` (calcolata in lettura dai titoli posseduti, D21), `titoli_vecchi` (dato di prima) e la spiegazione
-    `modificatori` non si scrivono: si scartano."""
+    `titoli` (calcolata in lettura dai titoli posseduti, D21) e la spiegazione `modificatori` non si scrivono: si
+    scartano."""
     prev = {r.get("code"): r for r in old}
     out = []
     for r in rows:

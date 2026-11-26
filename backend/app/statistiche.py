@@ -2,14 +2,14 @@
 
 È il solo modulo che legge e scrive `statistica` e `pg_statistica`. Al resto del programma dà le righe della scheda
 nella forma di sempre, `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`, più
-`titoli_vecchi` e due campi interni che le risposte delle API non mostrano (`serialize.stats_out` li toglie):
+due campi interni che le risposte delle API non mostrano (`serialize.stats_out` li toglie):
 - `stat_id`: l'id della statistica nel catalogo;
 - `flags`: i flag della sua voce («fortuna», «fede»). Le formule di `rules.py` lavorano su semplici dict, senza
   database: riconoscono Fortuna e Fede da qui, con `rules.emergent`.
 
 **La colonna «Titoli» (passo 9, D21)** non si salva più: `titoli` vale 0 finché `rules.con_modificatori` non la calcola
-dai titoli posseduti, e ciò che arriva da fuori in quel campo si ignora. `titoli_vecchi` è il numero che la colonna
-aveva prima del passo 9: un dato di prima (D59), solo da leggere, che nessun calcolo somma.
+dai titoli posseduti, e ciò che arriva da fuori in quel campo si ignora. Il numero scritto a mano prima del passo 9
+non c'è più: la sua colonna è stata tolta dalla revisione 0035 (D107).
 
 Regole:
 - `kind` viene da `di_sistema`: «base» solo per STR, DEX, VIT, INT, che ogni scheda ha sempre;
@@ -96,7 +96,7 @@ def _riga(r: PgStatistica, flags: dict[int, list[str]]) -> dict:
     s = r.statistica
     return {"code": s.codice, "name": s.voce.nome, "kind": "base" if s.di_sistema else "avanzata",
             **{k: rules.clean(rules.num(getattr(r, k))) for k in COLONNE}, "titoli": 0,
-            "titoli_vecchi": rules.clean(rules.num(r.titoli_vecchi)), "note": r.note,
+            "note": r.note,
             "stat_id": s.voce_id, "flags": list(flags.get(s.voce_id, ()))}
 
 

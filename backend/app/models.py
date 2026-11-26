@@ -445,9 +445,8 @@ class Statistica(Base):
 class PgStatistica(Base):
     """Riga di statistica sulla scheda di un portatore (PG o PNG; le creature di oggi non hanno statistiche). Le colonne sono
     quelle della scheda di oggi. `ordine` = posizione sulla scheda.
-    **La colonna «Titoli» non si salva più** (passo 9, D21): si calcola in lettura dai titoli posseduti. La colonna
-    `titoli` del database resta com'era fino alla contrazione (D5, D59) e qui si chiama `titoli_vecchi`: è un dato di
-    prima, solo da leggere, che nessun calcolo somma e che nessuno scrive più.
+    **La colonna «Titoli» non si salva** (passo 9, D21): si calcola in lettura dai titoli posseduti. La colonna
+    `titoli` del database, con il numero scritto a mano prima del passo 9, è stata tolta dalla revisione 0035 (D107).
     Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
     __tablename__ = "pg_statistica"
     __table_args__ = (
@@ -465,7 +464,6 @@ class PgStatistica(Base):
     investiti: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     levelup: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     altro: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
-    titoli_vecchi: Mapped[float] = mapped_column("titoli", Float, nullable=False, default=0, server_default="0")
     note: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     statistica: Mapped[Statistica] = relationship(lazy="joined")
 

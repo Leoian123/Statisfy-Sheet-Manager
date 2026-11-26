@@ -35,9 +35,6 @@ export interface StatRow {
   altro: number;
   /** Bonus fissi dei titoli del catalogo posseduti: calcolato dal server dai titoli (passo 9, D21), mai inserito a mano. */
   titoli: number;
-  /** Il valore che la colonna «Titoli» aveva prima del catalogo dei titoli: dato di prima, solo da leggere, non conta
-   *  nel totale (D21, D59). */
-  titoli_vecchi?: number;
   /** Bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano. */
   oggetti: number;
   note?: string | null;

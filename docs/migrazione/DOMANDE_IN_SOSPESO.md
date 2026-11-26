@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111. **Nessuna domanda aperta.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). **Aperte: le dieci della sezione «Dopo D107–D112», in fondo.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -805,3 +805,107 @@ Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona 
   - rispondono (adesso);
   - non rispondono mai a «quando vieni colpito», salvo per uno status creato dall'abilità.
 - **Cosa cambia al tavolo:** poco. Riguarda solo i contrattacchi e i danni riflessi durante il proprio turno.
+
+## Dopo D107–D112
+
+Dettagli in [PIANO_D112.md](PIANO_D112.md) (§10, §11) e nei file dei pacchetti: [D112_B.md](D112_B.md), [D112_C.md](D112_C.md), [D107.md](D107.md). **Sono aperte.** Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
+
+Vale per tutte: per D112 non esiste una regola «delle specializzazioni». Le domande riguardano le abilità, gli status e le fonti in generale.
+
+#### 1. Un'abilità avuta per uno status conta come effetto attivo o passivo? (D17)
+
+- **Adesso:** attivo. Si considera attivato nel momento in cui lo status è stato applicato.
+- **Perché lo chiedo:** D17 dice che fra due «imposta» un effetto attivo prevale su uno passivo. Prima di D112 i numeri di uno status erano dello status, quindi attivi. Ora sono di un'abilità passiva che lo status concede, e la parola «passiva» potrebbe far pensare il contrario.
+- **Le alternative:**
+  - attivo (adesso): «All In», che è uno status, continua a prevalere sulla passiva «Re dei Giochi». I sette numeri del test di D17 restano gli stessi;
+  - passivo: «All In» e «Re dei Giochi» sarebbero alla pari, e vincerebbe l'ultimo arrivato.
+- **Cosa cambia al tavolo:** quale divisore del Bonus Fortuna vale quando un personaggio ha «Re dei Giochi» e attiva «All In». Con «attivo» vale quello di «All In», come oggi.
+
+#### 2. Uno status potenziato resta potenziato se chi l'ha lanciato perde l'abilità?
+
+- **Adesso:** sì. L'intensità si fissa quando lo status nasce e resta scritta sullo status.
+- **Perché lo chiedo:** con D112 un'abilità passiva può alzare l'intensità dello status che un'azione applica («il Veleno che applichi vale il 20% in più»). Non è scritto che cosa succede allo status già addosso al nemico se poi il lanciatore perde quell'abilità.
+- **Le alternative:**
+  - resta com'è nato (adesso): Veleno +20% resta +20% finché dura;
+  - torna al valore di base appena l'abilità si perde.
+- **Cosa cambia al tavolo:** togliere un titolo o uno status a un personaggio indebolisce anche i veleni e gli scudi che ha già messo in giro, oppure no.
+
+#### 3. Le varianti restano come sono?
+
+- **Adesso:** sì. Una variante è ancora ciò che un personaggio aggiunge alla sua versione di un incantesimo o di un miracolo prima di chiudere il ciclo. Ha la sua meccanica, scritta su di lei.
+- **Perché lo chiedo:** D112 dice «ogni cosa che applica una variazione ha un'abilità di riferimento» e nomina specializzazione, talento, titolo, classe, razza, status, nodo. Non nomina la variante. Ma anche una variante applica una variazione.
+- **Le alternative:**
+  - restano come sono (adesso);
+  - anche una variante diventa un'abilità del catalogo, concessa: avrebbe un nome suo e si potrebbe dare a più personaggi.
+- **Cosa cambia al tavolo:** «il Dardo Arcano di Eric insegue il bersaglio» resta un dettaglio del Dardo di Eric, oppure diventa un'abilità con un nome che compare fra le sue.
+
+#### 4. I nomi proposti per le abilità passive nuove vanno bene?
+
+- **Adesso:** si usano i nomi proposti. Si cambiano dall'editor (Mondo → Abilità) in qualsiasi momento: il programma le riconosce dall'id e dal comportamento, mai dal nome.
+- **Perché lo chiedo:** per spostare numeri e comportamenti dagli status alle abilità sono nate 30 abilità passive, e ognuna ha bisogno di un nome. Sono valori di partenza (D26).
+- **Le alternative:** tenerli, oppure dirmi quali cambiare. I nomi:
+  - le tre dei numeri: «Corpo provato dalla morte» (da Debolezza post-mortem), «Esperienza della rinascita» (da Slancio di rinascita), «Tutto sul piatto» (da All In);
+  - le 27 dei comportamenti: «Turno saltato», «Movimento bloccato», «Voce spezzata», «Mani vuote», «Bersaglio obbligato», «Volontà piegata», «Bersagli a caso», «Non bersagliabile», «Nessun danno», «Non attacca per primo», «Sempre visibile», «Danni subiti aumentati», «Debolezza a un tipo di danno», «Resistenza a un tipo di danno», «Cure ridotte», «Danni inflitti modificati», «Furto di vita (passiva)», «Danno riflesso», «Assorbimento dei danni», «Ultimo respiro», «Danno condiviso», «Azione principale in più», «Reazione in più», «Due incantesimi con un'azione», «Danno a ogni turno», «Cura a ogni turno», «Statistica modificata»;
+  - «Furto di vita (passiva)» ha la coda perché «Furto di vita» è già il nome dello status. Se preferisci un altro nome, la coda sparisce;
+  - una specializzazione scritta prima di D112 (solo nei database di prova) diventa «‹Abilità›: maestria del ciclo ‹n›».
+- **Cosa cambia al tavolo:** i nomi che i giocatori leggono sulla scheda sotto «da Stordito», «da Veleno», e nella spiegazione di un numero.
+
+#### 5. Chi ha già di suo la passiva che uno status gli concede la conta due volte?
+
+- **Adesso:** sì, contano entrambe. Quella avuta per lo status come effetto attivo, con i suoi stack; quella posseduta di suo come passiva.
+- **Perché lo chiedo:** ora che i numeri di uno status sono un'abilità con un nome, quell'abilità si può anche dare a un personaggio per un'altra via (un titolo, una razza, a mano). Per ogni altra coppia di fonti la regola è «una sola istanza»: qui no, perché lo status porta intensità e stack suoi.
+- **Le alternative:**
+  - contano entrambe (adesso): chi possiede «Corpo provato dalla morte» e ha addosso «Debolezza post-mortem» ha −10% e −10%;
+  - conta una volta sola, la più forte;
+  - conta solo quella dello status finché lo status è addosso.
+- **Cosa cambia al tavolo:** poco, finché nessuno riceve per un'altra via una delle passive degli status. Conta se userai le stesse passive anche su titoli e razze («Resistenza a un tipo di danno» da una razza e da uno status insieme).
+
+#### 6. Il giocatore vede sulla scheda le abilità che uno status gli concede?
+
+- **Adesso:** sì, se lo status è visibile. Con Stordito addosso compare «Turno saltato» fra le sue abilità, con scritto «da Stordito». Se lo status è nascosto (D53) non compare né lo status né l'abilità.
+- **Perché lo chiedo:** prima il comportamento era dentro lo status e il giocatore vedeva solo lo status. Ora è un'abilità che possiede finché lo status dura, e la scheda elenca le abilità possedute.
+- **Le alternative:**
+  - si vedono, con la provenienza (adesso);
+  - non si vedono fra le abilità: restano solo nella descrizione dello status;
+  - si vedono solo quelle che portano numeri, non quelle dei comportamenti.
+- **Cosa cambia al tavolo:** la tab «Abilità» di un personaggio con cinque status addosso ha cinque righe in più, oppure no.
+
+#### 7. Un effetto «al lancio» su una passiva senza condizione d'uso si aggiunge a ogni azione?
+
+- **Adesso:** sì. Si aggiunge a ogni azione di chi possiede la passiva, attacco base compreso, sugli stessi bersagli.
+- **Perché lo chiedo:** è ciò che D112 dice («quando agisce lo dice la condizione»), ma ha una conseguenza pratica. Prima di D112 un effetto «al lancio» su una passiva non faceva nulla. «Al lancio» è l'innesco che l'editor propone per primo: una passiva del catalogo scritta senza cambiarlo ora agisce a ogni azione.
+- **Le alternative:**
+  - si aggiunge a ogni azione (adesso);
+  - si aggiunge solo se la passiva ha una condizione d'uso; senza, l'editor chiede di sceglierne una o di cambiare innesco;
+  - come adesso, ma l'editor avvisa quando si salva una passiva così.
+- **Cosa cambia al tavolo:** una passiva «al lancio: applica Spine 10%» data senza altre indicazioni mette le Spine a ogni attacco. Prima di riempire il catalogo conviene sapere se è ciò che vuoi.
+
+#### 8. Il tetto di critico e blocco su un'abilità concessa alla chiusura di un ciclo resta rifiutato? (D69)
+
+- **Adesso:** rifiutato. D69 dice che il tetto del 75% su critico e blocco lo cambia solo ciò che concede un talento. Vale per ogni fonte che non è un talento: titolo, razza, classe, status, chiusura di un ciclo.
+- **Perché lo chiedo:** per D112 la chiusura di un ciclo è una fonte come le altre, quindi la risposta coerente è «rifiutato come per le altre». Lo chiedo perché chiudere un ciclo è un traguardo raro, e potresti volerlo fra i modi di alzare il tetto.
+- **Le alternative:**
+  - solo un talento (adesso, D69 alla lettera);
+  - un talento, e anche un'abilità concessa alla chiusura di un ciclo;
+  - qualsiasi fonte, se il Master lo decide.
+- **Cosa cambia al tavolo:** un personaggio senza il talento giusto può superare il 75% di critico chiudendo un ciclo, oppure no.
+
+#### 9. Dove conta il Bonus Fortuna in scontro?
+
+- **Adesso:** da nessuna parte. Il motore di combattimento non lo legge: in scontro non entra in nessun tiro. Sulla scheda si calcola come prima, con «Re dei Giochi» e «All In». D112 non lo ha cambiato.
+- **Perché lo chiedo:** D109 diceva «Bonus Fortuna: sì, legato al nodo come il critico», ma D109 è superata. Oggi un'abilità passiva che cambia il Bonus Fortuna con una condizione d'uso non avrebbe nessun effetto: l'editor avvisa.
+- **Le alternative:**
+  - resta solo sulla scheda (adesso), e lo applichi tu a voce;
+  - entra nel tiro per colpire;
+  - entra nel tiro del critico;
+  - indicami tu dove.
+- **Cosa cambia al tavolo:** «più fortuna usando la Spada» si può scrivere e ha effetto, oppure resta un numero che leggi sulla scheda.
+
+#### 10. Un giocatore che invia un campo tolto riceve 422 invece di 403: va bene? (D107)
+
+- **Adesso:** 422, per chiunque, con un messaggio che dice che il campo non esiste più e dove si fa ora la stessa cosa. Riguarda i campi tolti da D107 (titoli, talenti, skill, classe e razza scritti a mano).
+- **Perché lo chiedo:** prima un giocatore che provava a scrivere quei campi riceveva 403, «solo il Master». Ora il campo non esiste per nessuno, e la risposta è la stessa per giocatore e Master. Non è una regola del gioco in senso stretto: decide che cosa legge un giocatore con una versione vecchia della pagina aperta.
+- **Le alternative:**
+  - 422 per tutti (adesso): il messaggio spiega dove andare;
+  - 403 per il giocatore, 422 per il Master, come prima.
+- **Cosa cambia al tavolo:** nulla, salvo il messaggio che vede un giocatore con la pagina non aggiornata.

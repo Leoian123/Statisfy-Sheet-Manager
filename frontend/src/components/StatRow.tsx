@@ -29,11 +29,6 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
               <b className="num">{n(row[k])}</b>
             </span>
           ))}
-          {Number(row.titoli_vecchi) ? (
-            <span className="tline muted" title="Valore scritto prima del catalogo dei titoli: non conta più nel totale (D21)">
-              <span>Titoli (scritti prima, non contano)</span><b className="num">{n(Number(row.titoli_vecchi))}</b>
-            </span>
-          ) : null}
           {mod && righeSpiegazione(row.modificatori).map((r) => (
             <span className={`tline tmod${r.scartato ? " scartato" : ""}`} key={r.testo}><span>{r.testo}</span></span>
           ))}

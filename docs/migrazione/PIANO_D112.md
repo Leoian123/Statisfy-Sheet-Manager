@@ -6,6 +6,27 @@ Dati letti per scriverlo: la copia di sola lettura `statisfy-backup-2026-11-26-m
 
 ---
 
+## Com'è andata
+
+Scritto all'unione. Il piano qui sotto resta com'era: dove il lavoro se ne è allontanato lo dicono i file dei pacchetti («Deviazioni dal piano»).
+
+| Pacchetto | Commit su `migrazione/entita` | Revisione | Scelte | File |
+|---|---|---|---|---|
+| A — Fondamenta | `8f2c6d1` | `0032` | 2300–2319 | [D112_A.md](D112_A.md) |
+| D — Interfaccia e parole | `589314c` | — | 2390–2399 | [D112_D.md](D112_D.md) |
+| C — Status | unione `48dc73f` | `0033` | 2360–2386 | [D112_C.md](D112_C.md) |
+| B — Specializzazione e motore | unione `6bb0196` | `0034` | 2320–2343 | [D112_B.md](D112_B.md) |
+| E — Comportamenti da ogni fonte | **in corso** | — | 2400–2419 | [D112_E.md](D112_E.md), in scrittura |
+
+- **Ordine.** A da solo; poi B, C e D in parallelo dal commit di A; uniti nell'ordine D, C, B. E è nato dopo (§10): parte da B e C.
+- **Catena delle revisioni:** `0031` (D107) → `0032` → `0033` → `0034` → `0035`. La `0034` era nata dopo la `0032` ed è stata ricucita dopo la `0033` all'unione.
+- **Documenti.** Le scelte dei pacchetti sono in [DECISIONI.md](DECISIONI.md), «Scelte tecniche», blocco D112, con le scelte superate segnate una per una. Aggiornati [SCHEMA.md](SCHEMA.md) (§3.4, §3.6, §3.7b, §3.8, §4.3, §4.4, §4.6a, §4.10) e `docs/API.md`.
+- **Domande.** La 3 di §11 è stata tolta. Le altre quattro, più quelle nate nei pacchetti, sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112»: dieci, aperte. I punti da rileggere sono in [DA_RIVEDERE.md](DA_RIVEDERE.md), «D112».
+- **In più, all'unione.** Il test sulle parole per il backend (`tests/test_d112_parole.py`). La revisione `0035`, che toglie `pg_statistica.titoli` per il principio di D107 (scelte 2225–2228).
+- **Non fatto.** Le schermate non sono state aperte in un browser. Il pacchetto E non è ancora unito: fino ad allora un comportamento concesso da una fonte che non è uno status non agisce in scontro.
+
+---
+
 ## 1. In breve
 
 - Una **specializzazione** non contiene più effetti né modificatori. Indica un'abilità del catalogo e la concede al personaggio.
