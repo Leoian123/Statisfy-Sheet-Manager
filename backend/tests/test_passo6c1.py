@@ -498,7 +498,7 @@ def test_resistances_point_to_the_same_reference_and_follow_derivation(client):
         with pytest.raises(status.StatusNonValido, match="non entrambi"):
             status.crea(db, "Doppio", polarita="cattivo", tipo_danno="Ignis", danno_proprio=True)
         db.rollback()
-        brace = status.crea(db, "Brace", polarita="cattivo", flags=["tick_danno"], tipo_danno="ignis")  # il danno di una sfera
+        brace = status.crea(db, "Brace", polarita="cattivo", comportamenti=["tick_danno"], tipo_danno="ignis")  # il danno di una sfera
         assert (brace.tipo_danno_sistema, brace.tipo_danno_voce_id) == (None, ignis)
         db.rollback()
     tipi = tab["tipi_danno"]

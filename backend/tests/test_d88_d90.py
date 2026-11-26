@@ -480,7 +480,8 @@ def test_snake_bite_delivers_poison_again_at_every_new_application(client, maste
     applica(client, master, morso, perenne=True)
     assert len(addosso(veleno)) == 1
     with SessionLocal() as db:  # il programma conta le consegne, per personaggio e per concessione
-        [c] = db.scalars(select(Consegna)).all()
+        # (D112: Morso e Veleno concedono anche le loro abilità passive, vincolate: sono altre righe)
+        [c] = db.scalars(select(Consegna).where(Consegna.concessione_id == voce["concessioni"][0]["id"])).all()
         assert (c.pg_id, c.npc_id, c.quante, c.concessione_id) == (1, None, 2, voce["concessioni"][0]["id"])
 
 

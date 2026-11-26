@@ -96,11 +96,13 @@ MAX_BONUS = 20
 GRADO_MAX = 99
 LIMITE_MAX = 999
 NOME_MAX = 120
-_PARAMETRI = {"abilita": ("grado",), "status": ("stack", "valore", "durata_s")}
+_PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "durata_s")}
 NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
-# Le fonti che non hanno modificatori propri (D82). Uno status li ha: è una fonte (D81) ma anche qualcosa che agisce.
+# Nessuna fonte ha modificatori propri (D82; D112: nemmeno uno status).
 SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza) non porta modificatori diretti: un bonus è un'abilità "
                       "passiva concessa. Scrivilo in «bonus»: nasce la passiva e la concessione che la dà.")
+# D112: il bonus scritto nell'editor di uno status vale finché lo status è addosso, se non è detto altrimenti
+BONUS_VINCOLATO = ("status",)
 
 
 class ConcessioneNonValida(ValueError):
@@ -122,10 +124,13 @@ class RigaIn(BaseModel):
 class BonusIn(BaseModel):
     """**Un bonus scritto nell'editor di una fonte** (D82, «+5 Forza»): con un solo gesto nasce l'abilità passiva che
     porta quei modificatori e la concessione che la dà. `nome` = il nome della passiva (senza, lo propone il
-    programma dal nome della fonte e dal bonus); `modificatori` come nell'editor di una passiva."""
+    programma dal nome della fonte e dal bonus); `descrizione` = quella della passiva (senza: «Bonus di …»);
+    `modificatori` come nell'editor di una passiva. `vincolata` non indicata: falsa, tranne per uno status (D112: il
+    bonus vale finché lo status è addosso)."""
     model_config = ConfigDict(extra="forbid")
     nome: str | None = Field(None, min_length=1, max_length=NOME_MAX)
-    vincolata: bool = False
+    descrizione: str | None = Field(None, max_length=4000)
+    vincolata: bool | None = None
     modificatori: list[MOD.RigaIn] = Field(min_length=1, max_length=20)
 
 
@@ -256,6 +261,14 @@ def _parametri(tipo: str, vincolata: bool, grezzi: Any, a: Abilita | None) -> di
             if a is not None and out["grado"] > PA.x_di(a):
                 raise ConcessioneNonValida(f"Concessione: il grado di partenza non supera il grado che chiude il ciclo "
                                            f"di «{a.voce.nome}» ({PA.x_di(a)}).")
+        if grezzi.get("valore") is not None:
+            # D112: l'intensità con cui la fonte concede l'abilità. La leggono le righe di modificatore della passiva
+            # che non hanno un valore proprio (`modificatori._da_abilita`). Uno status non la scrive qui: la sua
+            # intensità è quella dell'istanza addosso al portatore.
+            v = grezzi["valore"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > 1e9:
+                raise ConcessioneNonValida("Concessione: l'intensità dell'abilità concessa è un numero.")
+            out["valore"] = float(v)
     else:
         if grezzi.get("stack") is not None:
             out["stack"] = _intero(grezzi["stack"], "gli stack", 1, SI.STACK_MAX)
@@ -425,6 +438,16 @@ def fonti_di(db: Session, concessione_ids: Iterable[int]) -> dict[int, dict]:
             for c in righe if c.fonte_id in voci}
 
 
+def intensita_di(db: Session, concessione_ids: Iterable[int]) -> dict[int, float]:
+    """{id della concessione: l'intensità con cui concede la sua abilità} (`parametri.valore`, D112). Chi non la
+    indica non compare. Lo chiede chi valuta una riga di modificatore senza valore (app/modificatori.py)."""
+    ids = [i for i in concessione_ids if i is not None]
+    if not ids:
+        return {}
+    return {c.id: float(c.parametri["valore"]) for c in db.scalars(select(Concessione).where(Concessione.id.in_(ids)))
+            if (c.parametri or {}).get("valore") is not None}
+
+
 def fonti_non_talento(db: Session, oggetto_id: int) -> list[str]:
     """I nomi delle fonti che concedono quella voce e **non** sono talenti (D69: lo chiede chi scrive un modificatore
     sul tetto di critico o blocco)."""
@@ -578,16 +601,17 @@ def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[C
 
 
 def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int | None = None) -> list[str]:
-    """**Il bonus scritto nell'editor di una fonte** (D82): per ogni voce di `bonus` = [{nome?, vincolata,
-    modificatori}] nasce un'abilità passiva che porta quei modificatori (app/abilita.py, app/modificatori.py) e la
-    concessione che la dà, nella stessa transazione. È una comodità: nel modello esiste solo la passiva, che dopo si
-    modifica da Mondo → Abilità come ogni altra. Ritorna le note."""
+    """**Il bonus scritto nell'editor di una fonte** (D82): per ogni voce di `bonus` = [{nome?, descrizione?,
+    vincolata?, modificatori}] nasce un'abilità passiva che porta quei modificatori (app/abilita.py,
+    app/modificatori.py) e la concessione che la dà, nella stessa transazione. È una comodità: nel modello esiste
+    solo la passiva, che dopo si modifica da Mondo → Abilità come ogni altra. Ritorna le note.
+    **Vale per ogni fonte, status compresi (D112)**: uno status non porta modificatori propri. Per uno status la
+    concessione nasce vincolata se `vincolata` non è indicata (`BONUS_VINCOLATO`): il bonus vale finché lo status è
+    addosso, e una riga senza valore vale l'intensità dell'istanza."""
     from . import abilita as AB  # import locale: le abilità non conoscono le concessioni
     v = _fonte(db, fonte)
     if bonus is None:
         return []
-    if v.tipo == "status":
-        raise ConcessioneNonValida("Uno status porta già i suoi modificatori: scrivili lì, non come bonus concesso.")
     if isinstance(bonus, (str, bytes, Mapping)) or not isinstance(bonus, Iterable):
         raise ConcessioneNonValida("Bonus: un elenco.")
     bonus = list(bonus)
@@ -597,14 +621,18 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
     for b in bonus:
         if not isinstance(b, Mapping) or not b.get("modificatori"):
             raise ConcessioneNonValida("Bonus: indica almeno un modificatore.")
-        vincolata = b.get("vincolata", False)
+        vincolata = b.get("vincolata")
+        if vincolata is None:
+            vincolata = v.tipo in BONUS_VINCOLATO
         if not isinstance(vincolata, bool):
             raise ConcessioneNonValida("Bonus: «vincolata» è vero o falso.")
         if db.scalar(select(Concessione.id).where(Concessione.fonte_id == v.id).limit(1).offset(MAX_RIGHE - 1)) is not None:
             raise ConcessioneNonValida(f"Concessioni: al massimo {MAX_RIGHE} per fonte.")
         try:
             nome = str(b.get("nome") or "").strip() or _nome_bonus(db, v, MOD.testi(db, b["modificatori"]))
-            a = AB.crea(db, MOD.ABILITA_CON_MODIFICATORI, nome, descrizione=f"Bonus di «{v.nome}».", creata_da=creata_da)
+            a = AB.crea(db, MOD.ABILITA_CON_MODIFICATORI, nome,
+                        descrizione=str(b.get("descrizione") or "").strip() or f"Bonus di «{v.nome}».",
+                        creata_da=creata_da)
             MOD.imposta_di_voce(db, a.voce, b["modificatori"], fonte_tetto=v.tipo)
         except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
             raise ConcessioneNonValida(str(e)) from None
