@@ -1,5 +1,5 @@
 /* Catalogo → Titoli (solo Master, passo 9). Un titolo è una voce del catalogo: rarità (scala chiusa), unico (un solo
-   possessore), ciò che cambia ai numeri (modificatori, fonte passiva) e ciò che concede (abilità e status del catalogo,
+   possessore), ciò che cambia ai numeri (effetti permanenti) e ciò che concede (abilità e status del catalogo,
    per id): vincolato, finché lo si possiede, oppure no, consegnato una volta (D80). Una modifica vale
    subito per chi lo possiede. Dare o togliere un titolo a un personaggio si fa dalla sua scheda. */
 import { useState } from "react";

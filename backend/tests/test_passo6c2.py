@@ -28,7 +28,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
 from app.serialize import rules_input
-from conftest import STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_titoli_di_esempio, status_seed
+from conftest import STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import regola, sid
@@ -702,7 +702,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
         controlla_0011(db)
     engine.dispose()
     dopo = [scheda(client, master, i) for i in (1, 2, 3)]
-    senza = lambda c: {**c, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in c["risorse"]]}  # noqa: E731
+    senza = senza_id_risorse  # id del catalogo: risorse e statistiche dei contributi
     assert [senza(c) for c in dopo] == [senza(c) for c in prima]  # nessun valore dei personaggi cambia
 
 

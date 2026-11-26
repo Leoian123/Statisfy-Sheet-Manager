@@ -232,8 +232,8 @@ def test_an_npc_holds_talents_too_and_rows_go_with_the_holder(client, master):
         assert [t["nome"] for t in talenti.di(db, png)] == ["Pelle dura"]
         # è una fonte anche per lui: la passiva che il talento concede entra nella raccolta della funzione unica
         [m] = [x for x in MOD.del_portatore(db, png) if x["origine"].get("fonte_tipo") == "talento"]
-        assert (m["fonte"], m["tipo"], m["valore"], m["origine"]["fonte_id"], m["origine"]["nome"], m["origine"]["vincolata"]) == \
-            ("passiva", "somma", 3, tid, "Pelle dura", True)
+        assert (m["effetto"], m["tipo"], m["valore"], m["origine"]["fonte_id"], m["origine"]["nome"], m["origine"]["vincolata"]) == \
+            ("permanente", "somma", 3, tid, "Pelle dura", True)
         assert [f["voce_id"] for f in concessioni.detenute(db, png) if f["tipo"] == "talento"] == [tid]  # il PNG di esempio ha anche una razza (passo 11)
         nome = png.name
     assert definizione(cat(client, master), tid)["possessori"] == \
@@ -257,14 +257,14 @@ def test_talent_modifiers_enter_the_single_calculation_as_passive(client, master
     tid = talento(client, master, "Forza bruta", rarita="comune", bonus=[{"vincolata": True, "modificatori": [somma_stat(s_str, 10)]}])["id"]
     [conc] = definizione(cat(client, master), tid)["concessioni"]
     [m] = conc["modificatori"]
-    assert (m["statistica_id"], m["tipo"], m["fonte"], m["valore"]) == (s_str, "somma", "passiva", 10)
+    assert (m["statistica_id"], m["tipo"], m["effetto"], m["valore"]) == (s_str, "somma", "permanente", 10)
     c = dai(client, master, did, tid)["character"]
     r = riga(c, "STR")
     assert c["totals"]["STR"] == prima["totals"]["STR"] + 10
     # la colonna «Titoli» resta dei titoli (D21): il bonus di un talento si legge nella spiegazione del totale
     assert r["titoli"] == riga(prima, "STR")["titoli"]
     [x] = [v for v in r["modificatori"]["applicati"] if v["origine"] == "abilita"]
-    assert (x["nome"], x["fonte"], x["effetto"], x["origine_id"]) == ("Forza bruta", "passiva", "+10", conc["oggetto_id"])
+    assert (x["nome"], x["effetto_tipo"], x["effetto"], x["origine_id"]) == ("Forza bruta", "permanente", "+10", conc["oggetto_id"])
     assert (x["concessa_da"], x["concessa_da_id"], x["concessa_da_tipo"]) == ("Forza bruta", tid, "talento")
     assert bonus_di(c["talenti"][0])[0]["valore"] == 10
     # cambiare i numeri della passiva vale subito per chi la ha; il bonus è vincolato: toglierlo lo toglie
@@ -472,7 +472,7 @@ def _fotografia(db, tid: int) -> dict:
     t = db.get(Talento, tid)
     return {"voce": (t.voce.nome, t.voce.descrizione, t.voce.stato, t.voce.tipo),
             "alias": catalogo.alias_di(db, [tid]).get(tid, []),
-            "mods": [(m.bersaglio_tipo, m.statistica_id, m.tipo, m.fonte, m.valore)
+            "mods": [(m.bersaglio_tipo, m.statistica_id, m.tipo, m.valore)
                      for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == tid).order_by(Modificatore.id))],
             "conc": [(c.id, c.oggetto_id, c.parametri)
                      for c in db.scalars(select(Concessione).where(Concessione.fonte_id == tid).order_by(Concessione.id))]}

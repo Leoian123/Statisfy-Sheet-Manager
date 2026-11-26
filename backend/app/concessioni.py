@@ -291,12 +291,6 @@ def _fonte(db: Session, fonte: Voce | int) -> Voce:
     return v
 
 
-def _tetto_ammesso(db: Session, fonte: Voce, ogg: Voce) -> None:
-    """D69: una passiva che cambia il tetto di critico o blocco la concede solo un talento."""
-    if ogg.tipo == "abilita" and fonte.tipo != rules.FONTE_DEL_TETTO and MOD.tocca_tetto(db, ogg.id):
-        raise ConcessioneNonValida(f"«{ogg.nome}» cambia il tetto di critico o blocco: lo può concedere solo un talento.")
-
-
 def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
     if righe is None:
         return []
@@ -327,7 +321,6 @@ def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
         visti.add(oid)
         if ogg.tipo == "abilita" and db.get(Abilita, oid) is None or ogg.tipo == "status" and db.get(Status, oid) is None:
             raise ConcessioneNonValida("Concessione: la voce indicata non è completa nel catalogo.")
-        _tetto_ammesso(db, fonte, ogg)
         a = db.get(Abilita, oid) if ogg.tipo == "abilita" else None
         rid = g.get("id")
         limite = g.get("limite_consegne")
@@ -473,14 +466,6 @@ def _intensita_delle_fonti(db: Session, p: Any, fonte_ids: set[int]) -> dict[int
     for t in status_vincolati(db, p):
         segna(t["status_id"], t["valore"])
     return out
-
-
-def fonti_non_talento(db: Session, oggetto_id: int) -> list[str]:
-    """I nomi delle fonti che concedono quella voce e **non** sono talenti (D69: lo chiede chi scrive un modificatore
-    sul tetto di critico o blocco)."""
-    return [nome for nome, in db.execute(
-        select(Voce.nome).join(Concessione, Concessione.fonte_id == Voce.id)
-        .where(Concessione.oggetto_id == oggetto_id, Voce.tipo != rules.FONTE_DEL_TETTO).order_by(Voce.nome_norm))]
 
 
 def per_editor(db: Session) -> dict:
@@ -668,7 +653,7 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
             a = AB.crea(db, MOD.ABILITA_CON_MODIFICATORI, nome,
                         descrizione=str(b.get("descrizione") or "").strip() or f"Bonus di «{v.nome}».",
                         creata_da=creata_da)
-            MOD.imposta_di_voce(db, a.voce, b["modificatori"], fonte_tetto=v.tipo)
+            MOD.imposta_di_voce(db, a.voce, b["modificatori"])
         except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
             raise ConcessioneNonValida(str(e)) from None
         c = Concessione(fonte_id=v.id, oggetto_id=a.voce_id, vincolata=vincolata, parametri=None)

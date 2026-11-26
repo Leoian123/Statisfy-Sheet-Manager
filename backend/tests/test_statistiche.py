@@ -293,7 +293,7 @@ def test_one_lookup_for_emergent_stats():
 def test_luck_works_through_the_flag_not_the_code(client, master):
     did = cid(client, master, "Dante")
     d = der(get(client, master, did))
-    assert (d["evasione"]["formula"], d["evasione"]["explain"], d["evasione"]["value"]) == ("(DEX + LCK) / 20 %", "(139 + 1333) / 20", 73.6)
+    assert (d["evasione"]["formula"], d["evasione"]["explain"], d["evasione"]["value"]) == ("DEX / 20 + LCK / 20 %", "139 / 20 + 1333 / 20", 73.6)
     assert (d["bonusFortuna"]["formula"], d["bonusFortuna"]["explain"], d["bonusFortuna"]["value"]) == ("LCK / 100", "1333 / 100", 13.33)
     with SessionLocal() as db:  # il Master cambia il codice: la Fortuna resta la Fortuna
         st = statistiche.per_codice(db, "LCK")
@@ -302,7 +302,7 @@ def test_luck_works_through_the_flag_not_the_code(client, master):
     c = get(client, master, did)
     d = der(c)
     assert c["totals"]["FOR"] == 1333 and "LCK" not in c["totals"]
-    assert (d["evasione"]["formula"], d["evasione"]["value"]) == ("(DEX + FOR) / 20 %", 73.6)
+    assert (d["evasione"]["formula"], d["evasione"]["value"]) == ("DEX / 20 + FOR / 20 %", 73.6)
     assert (d["bonusFortuna"]["formula"], d["bonusFortuna"]["value"]) == ("FOR / 100", 13.33)
     with SessionLocal() as db:  # senza il flag è una statistica qualsiasi
         catalogo.togli_flag(db, statistiche.per_codice(db, "FOR").voce, "fortuna")
@@ -320,7 +320,7 @@ def test_new_luck_and_faith_stats_are_born_with_their_flag(client, master):
     r = client.patch(f"/api/characters/{kid}", json={"stats": stats}, headers=master)
     assert r.status_code == 200, r.text
     d = der(r.json())
-    assert d["evasione"]["explain"] == "(492 + 100) / 20" and d["bonusFortuna"]["value"] == 1
+    assert d["evasione"]["explain"] == "492 / 20 + 100 / 20" and d["bonusFortuna"]["value"] == 1
     with SessionLocal() as db:
         assert catalogo.ha_flag(db, statistiche.per_codice(db, "FED").voce_id, "fede")
         assert rules.char_fede(statistiche.righe(db.get(Character, kid))) == 50

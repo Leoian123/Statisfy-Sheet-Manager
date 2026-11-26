@@ -386,7 +386,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
         if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS) and origine.get("tipo") == "abilita" \
                 and origine.get("istanza") is not None:
             di_azione.setdefault(origine["istanza"], []).append({k: v for k, v in m.items() if k != "tace"})
-    # D112 (pacchetto E), D113: i comportamenti delle passive, da ogni fonte
+    # D112 (pacchetto E), D113: i comportamenti delle passive, da ogni fonte, uno status compreso
     passive = [x for x in conosciute if x["tipo"] == "passiva"]
     flag = catalogo.flag_di(db, {x["abilita_id"] for x in passive})
     comportamenti = {x["id"]: [f for f in catalogo.COMPORTAMENTI if f in flag.get(x["abilita_id"], ())] for x in passive}

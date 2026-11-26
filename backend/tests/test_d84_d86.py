@@ -202,13 +202,13 @@ def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
 def test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d17():
     assert calcolo.USI_PER_RICARICA == 1 and calcolo.usi_per_ricarica()["usi"] == 1 == calcolo.usi_per_ricarica([])["usi"]
 
-    def m(tipo, valore, fonte="passiva", ordine=0, abilita_id=7):
-        return {"tipo": tipo, "valore": valore, "fonte": fonte, "ordine": ["", ordine], "bersaglio_tipo": "usi_ricarica",
+    def m(tipo, valore, effetto="permanente", ordine=0, abilita_id=7):
+        return {"tipo": tipo, "valore": valore, "effetto": effetto, "ordine": ["", ordine], "bersaglio_tipo": "usi_ricarica",
                 "abilita_id": abilita_id, "origine": {"tipo": "abilita", "nome": "x"}}
     assert calcolo.usi_per_ricarica([m("somma", 1)])["usi"] == 2
     assert calcolo.usi_per_ricarica([m("somma", 1), m("somma", 2)])["usi"] == 4
     assert calcolo.usi_per_ricarica([m("imposta", 3), m("somma", 1)])["usi"] == 4       # imposta, poi le somme
-    assert calcolo.usi_per_ricarica([m("imposta", 3), m("imposta", 5, "attiva")])["usi"] == 5  # l'attivo prevale
+    assert calcolo.usi_per_ricarica([m("imposta", 3), m("imposta", 5, "in_corso")])["usi"] == 5  # l'effetto in corso prevale
     assert calcolo.usi_per_ricarica([m("somma", 1), m("aumenta", 100)])["usi"] == 4     # (1 + 1) × 2
     assert calcolo.usi_per_ricarica([m("aumenta", 50)])["usi"] == 1                     # 1,5: per difetto
     assert calcolo.usi_per_ricarica([m("somma", -5)])["usi"] == 1                       # mai meno di uno
@@ -335,7 +335,7 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
         st = db.scalar(select(Status.voce_id).order_by(Status.voce_id))
 
         def rifiutata(**campi) -> bool:
-            db.add(Modificatore(**{"tipo": "somma", "fonte": "passiva", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
+            db.add(Modificatore(**{"tipo": "somma", "valore": 1, "bersaglio_tipo": "usi_ricarica", **campi}))
             try:
                 db.flush()
             except IntegrityError:
@@ -369,7 +369,7 @@ def test_d86_in_the_engine_every_use_counter_belongs_to_the_ability():
     pub = {x["id"]: x["uso"] for x in E.public(s)["combattenti"]["p1"]["abilita"]}
     assert pub == {"ist:1": "voce:40", "ist:2": "voce:40", "Attacco": "Attacco"}
     # con due usi per ricarica (una passiva: arriva con l'abilità; uno status: si legge dallo stato)
-    due = {"usi_ricarica": {"mods": [{"tipo": "somma", "valore": 1, "fonte": "passiva", "bersaglio_tipo": "usi_ricarica",
+    due = {"usi_ricarica": {"mods": [{"tipo": "somma", "valore": 1, "effetto": "permanente", "bersaglio_tipo": "usi_ricarica",
                                       "abilita_id": 40, "ordine": ["", 0], "origine": {"tipo": "abilita", "nome": "Doppio"}}]}}
     s = base_state([{**a, **due}, {**b, **due}])
     p1 = s["combattenti"]["p1"]
@@ -491,7 +491,7 @@ def test_revision_0025_constants_equal_the_app(client):
     assert rev.revision == "0025"
     # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
     assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status")
+    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status", "contributo")  # D113: + `contributo` (0037)
     # da D98 (revisione 0029) anche una specializzazione porta gli usi per ricarica: il vincolo non chiede più la voce
     assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE.replace("AND voce_id IS NOT NULL ", "") + " OR ")  # + i due casi di D112
     assert rev.BERSAGLIO_COERENTE != models._BERSAGLIO_COERENTE

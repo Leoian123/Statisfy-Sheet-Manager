@@ -39,7 +39,7 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
     >
       <span className="scode mono">{row.code}</span>
       <span className="sname">{row.name}{row.note && <span className="dot violet" aria-hidden="true" />}
-        {mod && <span className="dot mod" aria-label="modificata da un'abilità passiva che possiede: di un titolo, di uno status, di una specializzazione o di un'altra fonte" />}</span>
+        {mod && <span className="dot mod" aria-label="modificata da un effetto in corso (uno status) o da un effetto permanente (un'abilità passiva, di qualunque fonte)" />}</span>
       <span className="sbar" aria-hidden="true">
         {SOURCE_KEYS.map((k) => {
           const v = Number(row[k]) || 0;

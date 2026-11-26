@@ -332,8 +332,8 @@ def test_d100_a_sheet_bonus_of_a_sibling_branch_is_silent(client, master):
 def test_d100_only_what_an_action_reads_for_the_actor_is_tied_to_the_node():
     """Solo i valori che un'azione legge per chi agisce sono legati al nodo. Ogni altro bonus non è di una
     specializzazione (D105: tests/test_d105_d106.py)."""
-    assert calcolo.DERIVATE_DI_AZIONE == ("precisione", "critico", "moltFis", "moltMag")
-    assert set(calcolo.DERIVATE_DI_AZIONE) <= set(E_STAT())
+    assert calcolo.DERIVATE_DI_AZIONE == ("precisione", "critico", "moltFis", "moltMag", "bonusFortuna")  # D117
+    assert set(calcolo.DERIVATE_DI_AZIONE) <= set(E_STAT()) | {"bonusFortuna"}  # STAT_SCONTRO lo prende con D117 (pacchetto D)
 
 
 def E_STAT() -> tuple:
@@ -343,7 +343,7 @@ def E_STAT() -> tuple:
 
 def test_d100_the_single_calculation_skips_a_silent_modifier_and_says_why():
     def m(valore, tipo="somma", **kw):
-        return {"tipo": tipo, "fonte": "passiva", "valore": valore, "bersaglio_tipo": "derivata", "derivata": "critico",
+        return {"tipo": tipo, "effetto": "permanente", "valore": valore, "bersaglio_tipo": "derivata", "derivata": "critico",
                 "origine": {"tipo": "abilita", "id": 1, "nome": "Filo perfetto"}, **kw}
     nodo = {"abilita_id": 7, "nome": "Spada"}
     mods = [m(5, condizione=nodo), m(2), m(50, "imposta", condizione={"abilita_id": 8, "nome": "Arco"})]

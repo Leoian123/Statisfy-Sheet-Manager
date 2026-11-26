@@ -1,5 +1,5 @@
 /* Catalogo → Talenti (solo Master, passo 10). Un talento è una voce del catalogo: descrizione (i suoi effetti, D18) e
-   rarità (scala chiusa). Di suo è un testo. Se il Master lo vuole, cambia anche i numeri (modificatori, fonte passiva)
+   rarità (scala chiusa). Di suo è un testo. Se il Master lo vuole, cambia anche i numeri (effetti permanenti)
    e concede abilità e status del catalogo, per id, con lo stesso meccanismo dei titoli. Una modifica vale subito per
    chi lo possiede. Dare o togliere un talento a un personaggio si fa dalla sua scheda. Il catalogo nasce vuoto. */
 import { useState } from "react";

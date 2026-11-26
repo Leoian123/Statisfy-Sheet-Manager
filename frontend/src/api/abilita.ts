@@ -32,7 +32,7 @@ export interface AbilitaDef {
   livello_lancio: number | null;
   /** Il moltiplicatore delle formule «× efficacia»; null = vale il grado con cui l'abilità viene usata. */
   efficacia: number | null;
-  /** Solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce (fonte passiva). */
+  /** Solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce (effetti permanenti, D113). */
   modificatori?: Modificatore[];
   /** Solo una passiva (D112): la condizione d'uso. L'abilità vale solo mentre chi la possiede agisce usando quella
    *  abilità o un suo discendente; vuota = vale sempre. Vale per tutta l'abilità: effetti e modificatori. */

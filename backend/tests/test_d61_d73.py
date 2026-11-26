@@ -381,7 +381,7 @@ def test_miracle_power_formula_with_the_grade():
     assert rules.potenza_miracolo(40, 0, 0, c=0.5, grado=5) == 120         # (1 + 0,5 × 4) × 40
     assert [rules.fattore_grado(1, g) for g in (1, 2, 10, 20)] == [1, 2, 10, 20] and rules.POTENZA_C == 1
     # i modificatori restano quelli di D27, sulla potenza già moltiplicata
-    piu30 = [{"bersaglio_tipo": "potenza", "tipo": "somma", "valore": 30, "fonte": "passiva", "nome": "x"}]
+    piu30 = [{"bersaglio_tipo": "potenza", "tipo": "somma", "valore": 30, "effetto": "permanente", "nome": "x"}]
     assert rules.potenza_miracolo(50, 0.1, 1000, piu30, c=1, grado=10) == 1530
 
 

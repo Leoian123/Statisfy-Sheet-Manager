@@ -75,7 +75,7 @@ def fotografia(db) -> dict:
                 for v in db.scalars(select(Voce).where(Voce.tipo == "abilita", Voce.sottotipo == "passiva"))}
     return {
         "status": {d["nome"]: {"flags": d["flags"], "flags_propri": sorted(d["flags_propri"]),
-                               "modificatori": sorted((m["testo"], m["fonte"]) for m in d["modificatori"])}
+                               "modificatori": sorted((m["testo"], m["effetto"]) for m in d["modificatori"])}
                    for d in defs},
         "passive": passive_,
         "concessioni_da_status": sorted((nomi[s], c["oggetto"], c["vincolata"]) for s, righe in
@@ -132,8 +132,9 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
         assert not set(db.scalars(select(Voce.id).where(Voce.id.in_(della_0033))))
         # le righe tornate sono dello status, effetto in corso
         deb = status.id_di(db, "Debolezza post-mortem")
-        assert {(m.fonte, m.valore) for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == deb))} == {
-            ("attiva", -10.0)}
+        d = next(x for x in status.definizioni(db) if x["id"] == deb)
+        assert {(m["effetto"], m["valore"]) for m in d["modificatori"]} == {
+            ("in_corso", -10.0)}
     with engine.connect() as c:
         assert autoincrement(c)
     # la prossima voce non riprende l'id di una passiva cancellata
@@ -296,7 +297,7 @@ def test_two_death_weaknesses_lower_every_stat_by_twenty_percent_and_the_explana
         db.flush()
         SI.applica(db, esemplare, deb, stack=2)
         mods = MOD.del_portatore(db, esemplare)
-        assert len(mods) == 11 and {(m["fonte"], m["tipo"], m["valore"]) for m in mods} == {("attiva", "aumenta", -20.0)}
+        assert len(mods) == 11 and {(m["effetto"], m["tipo"], m["valore"]) for m in mods} == {("in_corso", "aumenta", -20.0)}
         db.rollback()
 
 
@@ -308,7 +309,7 @@ def test_status_api_accepts_modifiers_and_rejects_the_removed_fields(client, mas
     r = client.post(S, json={"nome": "Furia", "polarita": "buono", "modificatori": [piu5]}, headers=master)
     assert r.status_code == 201, r.text
     furia = status_di(r.json())
-    assert [(m["testo"], m["fonte"]) for m in furia["modificatori"]] == [("STR +5", "attiva")] and furia["concessioni"] == []
+    assert [(m["testo"], m["effetto"]) for m in furia["modificatori"]] == [("STR +5", "in_corso")] and furia["concessioni"] == []
     for campo, valore in (("comportamenti", ["salta_turno"]), ("bonus", [{"modificatori": [piu5]}]), ("comportamenti", [])):
         r = client.post(S, json={"nome": "Altra", "polarita": "buono", campo: valore}, headers=master)
         assert r.status_code == 422 and "Lo status agisce in proprio (D113)" in r.json()["detail"], campo
@@ -405,7 +406,7 @@ def test_a_database_from_the_revisions_and_one_from_the_seed_have_the_same_catal
         dalle_revisioni = fotografia(db)
     assert dalle_revisioni["righe_su_status"] == 13 and dalle_revisioni["concessioni_da_status"] == []
     assert dalle_revisioni["status"]["Sonno"]["flags"] == ["salta_turno", "si_rompe_colpito"]
-    assert dalle_revisioni["status"]["All In"]["modificatori"] == [("Bonus Fortuna sui tiri: divisore = 1", "attiva")]
+    assert dalle_revisioni["status"]["All In"]["modificatori"] == [("Bonus Fortuna sui tiri: divisore = 1", "in_corso")]
     dal_seed = create_engine(f"sqlite:///{(tmp_path / 'dal_seed.db').as_posix()}", poolclass=pool.NullPool)
     try:
         Base.metadata.create_all(dal_seed)
