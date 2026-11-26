@@ -1110,7 +1110,7 @@ Piano in [PIANO_D112.md](PIANO_D112.md); pacchetti in [D112_A.md](D112_A.md), [D
 
 **Limiti noti**
 
-19. **I comportamenti concessi da una fonte che non è uno status** (un titolo che concede «Nessun danno») compaiono sulla scheda ma in scontro non agiscono, finché il pacchetto E non è unito. Lo stesso per le righe di una passiva con condizione d'uso concessa da uno status (scelta 2373). È il lavoro di [D112_E.md](D112_E.md), in corso.
+19. ~~I comportamenti concessi da una fonte che non è uno status non agiscono in scontro.~~ **Chiuso dal pacchetto E** ([D112_E.md](D112_E.md)): agiscono, da qualunque fonte, con la loro condizione d'uso. Restano i limiti scritti in D112_E.md: uno scudo o un salvavita da un titolo valgono una volta per scontro (2411); danno e cura a turno di una passiva scattano solo in scontro (2412); provocazione, legame e «Statistica modificata» da una fonte che non è uno status non fanno nulla (2413); il riflesso (Spine) ignora «Non subisce danni», come prima.
 20. **Il Bonus Fortuna non entra in nessun tiro in scontro** (piano §10). Non è cambiato. Domanda 9.
 21. **Le creature non hanno abilità del catalogo.** Le passive che uno status concede valgono anche per loro, perché si leggono dalla definizione (scelta 2369). Un'abilità attiva concessa da uno status a una creatura no, come prima.
 22. **Tornando indietro dalla `0034` le specializzazioni restano convertite** e il programma di prima le vede senza effetti; dalla `0033` passive e concessioni restano nel catalogo; dalla `0032` si perdono le condizioni d'uso. In produzione non si torna indietro: c'è la copia fatta prima della migrazione.

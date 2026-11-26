@@ -303,6 +303,25 @@ def portatore_di(cb: Mapping) -> dict:
     return {}
 
 
+def condizioni_di(d: Mapping) -> dict[str, list[int]]:
+    """I comportamenti che la definizione `d` (di `definizioni`) dà **solo con una condizione d'uso** (D112):
+    {flag: [id delle abilità indicate dalle condizioni]}. Un comportamento è qui solo se **ogni** passiva concessa
+    che lo porta ha una condizione d'uso; basta una che lo porta senza, e vale sempre."""
+    per_flag: dict[str, list] = {}
+    for c in d.get("comportamenti") or ():
+        per_flag.setdefault(c["flag"], []).append((c.get("condizione") or {}).get("abilita_id"))
+    return {f: sorted(set(ids)) for f, ids in per_flag.items() if all(i is not None for i in ids)}
+
+
+def mod_di(d: Mapping) -> dict:
+    """**`mod` di un'istanza di status**, dalla sua definizione nella tabella del motore (`tabella`): {flag: True}
+    per ciò che vale sempre, {flag: [id delle abilità]} per un comportamento che lo status dà solo con una condizione
+    d'uso (D112: «usando una di quelle abilità o un suo discendente»). È l'unico punto che lo compone: lo usano il
+    motore quando applica uno status e chi porta nello stato le istanze salvate (app/status_istanze.py)."""
+    condizioni = d.get("condizioni") or {}
+    return {f: (list(condizioni[f]) if condizioni.get(f) else True) for f in d.get("flags") or () if f in MODIFICATORI}
+
+
 def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict | None = None) -> dict:
     """Ciò che il motore sa degli status, in una forma che si salva nello stato dello scontro (solo JSON):
     def{"<id>": definizione con flag ereditati e catena}, nomi{nome o alias in forma di confronto: id},
@@ -319,12 +338,17 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
             "durata_suggerita_s": d.get("durata_suggerita_s"),
             "tipo": d["tipo_danno"] or "", "categoria": d["categoria"], "flags": list(d["flags"]),
             "catena": list(d["catena"]),
+            # D112 (pacchetto E): i comportamenti che lo status dà **solo con una condizione d'uso**: {flag: [id
+            # delle abilità «usando …»]}. Un comportamento che almeno una passiva concessa porta senza condizione
+            # non è qui: vale sempre. `mod_di` lo scrive sull'istanza, e il motore lo legge da lì (`engine.porta`)
+            "condizioni": condizioni_di(d),
             # le righe di `modificatore` delle passive che lo status concede, ereditate e proprie, ridotte a ciò che
-            # serve al calcolo (passo 8, D112). Il motore le applica a chi porta lo status, sempre: una riga la cui
-            # passiva ha una condizione d'uso («usando X») qui non viaggia, la legge solo il calcolo di un'azione
-            "modificatori": [{k: r.get(k) for k in MOD_CAMPI}
-                             for r in [*(d.get("modificatori_ereditati") or []), *(d.get("modificatori") or [])]
-                             if not r.get("condizione")]}
+            # serve al calcolo (passo 8, D112). Il motore le applica a chi porta lo status; una riga la cui passiva
+            # ha una condizione d'uso («usando X») la porta in `condizione` ({abilita_id, nome}), e il motore la
+            # applica solo mentre chi porta lo status agisce così (`engine.vivi_con`)
+            "modificatori": [{**{k: r.get(k) for k in MOD_CAMPI},
+                              **({"condizione": dict(r["condizione"])} if r.get("condizione") else {})}
+                             for r in [*(d.get("modificatori_ereditati") or []), *(d.get("modificatori") or [])]]}
     for d in defs:  # prima i nomi, poi gli alias: un alias non copre mai il nome di un altro status
         tab["nomi"].setdefault(catalogo.norm(d["nome"]), d["id"])
     for d in defs:
@@ -361,8 +385,9 @@ def definizioni(db: Session) -> list[dict]:
     sue e degli status da cui deriva (`passive.ricomponi`):
     - `flags` = tutto ciò che il motore legge, come sempre: i flag dello status (suoi ed ereditati) più i
       comportamenti delle passive concesse; `flags_propri` = solo i flag scritti su di lui (`FLAG_PROPRI`);
-    - `comportamenti` = [{flag, key (lo stesso), testo, abilita_id, abilita (nome), concessione_id, da_id}], in sola lettura:
-      `da_id` = lo status che concede la passiva (lui o un antenato);
+    - `comportamenti` = [{flag, key (lo stesso), testo, abilita_id, abilita (nome), concessione_id, da_id,
+      condizione}], in sola lettura: `da_id` = lo status che concede la passiva (lui o un antenato); `condizione` =
+      la condizione d'uso della passiva ({abilita_id, nome} oppure None);
     - `modificatori` = le righe delle passive che concede lui, `modificatori_ereditati` = quelle degli antenati
       (`da_id`), in sola lettura. Ogni riga porta `passiva` ({id, nome}), `concessione_id` e `condizione`."""
     from . import concessioni  # import locale: concessioni usa questo modulo
@@ -388,7 +413,8 @@ def definizioni(db: Session) -> list[dict]:
             if a is None:
                 continue
             comportamenti += [{"flag": f, "key": f, "testo": catalogo.FLAGS[f], "abilita_id": a["id"], "abilita": a["nome"],
-                               "concessione_id": c["id"], "da_id": sid} for f in a["flags"]]
+                               "concessione_id": c["id"], "da_id": sid, "condizione": a["condizione"]}
+                              for f in a["flags"]]
             mods += [{**r, "concessione_id": c["id"]} for r in a["modificatori"]]
         return comportamenti, mods
     dati = {sid: date_da(sid) for sid in per_id}

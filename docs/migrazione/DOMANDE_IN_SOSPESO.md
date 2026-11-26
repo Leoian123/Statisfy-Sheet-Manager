@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). **Aperte: le dieci della sezione «Dopo D107–D112», in fondo.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). **Aperte: le tredici della sezione «Dopo D107–D112», in fondo.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -909,3 +909,31 @@ Vale per tutte: per D112 non esiste una regola «delle specializzazioni». Le do
   - 422 per tutti (adesso): il messaggio spiega dove andare;
   - 403 per il giocatore, 422 per il Master, come prima.
 - **Cosa cambia al tavolo:** nulla, salvo il messaggio che vede un giocatore con la pagina non aggiornata.
+
+#### 11. Un'abilità passiva con un valore «per intensità» data senza intensità (D112, pacchetto E)
+
+- **Adesso:** vale 0. Una passiva come «+valore% danni» prende il numero dall'intensità di chi la concede: l'istanza dello status, oppure `parametri.valore` della concessione. Data a mano dal Master o concessa da una specializzazione non ne ha.
+- **Perché lo chiedo:** il numero manca, e il programma non lo inventa.
+- **Le alternative:**
+  - vale 0 finché qualcuno non scrive un'intensità (adesso);
+  - chi concede a mano o con una specializzazione scrive l'intensità nel momento in cui concede.
+- **Cosa cambia al tavolo:** una passiva «per intensità» data senza numero non fa nulla, oppure il Master lo scrive quando la dà.
+
+#### 12. «Nessun danno usando Scudo»: protegge nei turni avversari?
+
+- **Adesso:** no. Una condizione d'uso è vera solo durante l'azione compiuta con quell'abilità (o un suo discendente). Un comportamento difensivo con «usando Scudo» protegge solo dai colpi che arrivano mentre il personaggio sta usando lo Scudo.
+- **Perché lo chiedo:** per un effetto difensivo è facile pensare il contrario. La via che già esiste per «dura dopo l'azione» è uno status creato dallo Scudo, che concede l'abilità a chi lo porta.
+- **Le alternative:**
+  - come adesso: per durare, lo Scudo crea uno status;
+  - la condizione d'uso vale anche dopo, finché… (va detto fino a quando).
+- **Cosa cambia al tavolo:** una protezione legata a un'abilità dura solo mentre la si usa, oppure anche dopo.
+
+#### 13. Scudo e salvavita permanenti dati da un titolo: quando si ricaricano?
+
+- **Adesso:** una riserva per scontro. Lo scudo di una passiva concessa da un titolo si consuma nello scontro e torna intero allo scontro successivo; il salvavita vale una volta per scontro.
+- **Perché lo chiedo:** uno status finisce e con lui la riserva; una passiva permanente no, quindi serve dire quando torna.
+- **Le alternative:**
+  - una volta per scontro (adesso);
+  - con il riposo;
+  - con una ricarica scritta sull'abilità.
+- **Cosa cambia al tavolo:** quanto spesso un titolo protegge un personaggio.

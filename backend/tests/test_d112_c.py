@@ -670,13 +670,18 @@ def test_ricomponi_reads_behaviours_and_modifiers_from_abilities_whatever_grants
         assert len(r["modificatori"]) == 1 + 11 and r["modificatori"][0] == m
         assert r["per_abilita"][saltato]["modificatori"] == [] and r["per_abilita"][corpo]["flags"] == []
         assert passive.ricomponi(db, []) == {"flags": [], "modificatori": [], "per_abilita": {}}
-        # una passiva con una condizione d'uso concessa da uno status: il motore non riceve le sue righe (le applica
-        # sempre, a chi porta lo status); la scheda le mostra con il motivo
+        # una passiva con una condizione d'uso concessa da uno status: il motore riceve le sue righe e i suoi
+        # comportamenti **con la condizione** (pacchetto E: li applica solo durante quell'uso); la scheda le mostra
+        # con il motivo
         s = status.crea(db, "Postura", polarita="buono")
         status.imposta_concessioni(db, s.voce_id, [{"oggetto_id": guardia, "vincolata": True}])
         d = next(x for x in status.definizioni(db) if x["id"] == s.voce_id)
         assert d["flags"] == ["riflesso", "scudo"] and len(d["modificatori"]) == 1
-        assert status.definizione(status.tabella([d]), s.voce_id)["modificatori"] == []
+        per_motore = status.definizione(status.tabella([d]), s.voce_id)
+        [riga_motore] = per_motore["modificatori"]
+        assert riga_motore["condizione"] == {"abilita_id": spada, "nome": "Spada"} and riga_motore["valore"] == 3
+        assert per_motore["condizioni"] == {"riflesso": [spada], "scudo": [spada]}
+        assert status.mod_di(per_motore) == {"riflesso": [spada], "scudo": [spada]}
         pg = db.get(Character, 1)
         SI.applica(db, pg, s.voce_id)
         [riga_] = [m for m in MOD.del_portatore(db, pg) if m["origine"].get("abilita_id") == guardia]

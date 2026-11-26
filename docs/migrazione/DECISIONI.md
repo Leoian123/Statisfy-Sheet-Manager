@@ -2582,7 +2582,25 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 
 **Pacchetto E — i comportamenti da ogni fonte (2400–2419)**
 
-In scrittura: [D112_E.md](D112_E.md). Il motore legge i comportamenti da ogni abilità passiva posseduta, qualunque fonte la conceda (piano §10). Chiude i limiti delle scelte 2373 e del punto 8 di §4.3 del piano. Le scelte si riportano qui quando il pacchetto è unito.
+Dettagli in [D112_E.md](D112_E.md). Il motore legge i comportamenti da ogni abilità passiva posseduta, qualunque fonte la conceda (piano §10), rispettando la condizione d'uso e senza contare due volte ciò che arriva da uno status. Chiude i limiti della scelta 2373 e del punto 8 di §4.3 del piano. Nessuna revisione.
+
+2400. **La via scelta: l'abilità passiva porta i suoi comportamenti, e `statuses`/`has` li leggono.**
+2401. **La forma di ciò che `statuses` restituisce per una passiva.**
+2402. **L'intensità di un comportamento di una passiva.**
+2403. **Niente doppio conteggio: l'istanza avuta per uno status non porta comportamenti.**
+2404. **Due fonti diverse non sono un doppio conteggio.**
+2405. **La condizione d'uso di un comportamento dato da uno status sta sull'istanza.**
+2406. **Come `statuses` sa che cosa il combattente sta usando.**
+2407. **Fuori dalle proprie azioni la condizione d'uso è falsa, anche per un comportamento.**
+2408. **Le righe con una condizione d'uso di uno status viaggiano nella tabella del motore.**
+2409. **Nessun doppio conteggio fra scheda e motore per quelle righe.**
+2410. **Lo status «Modifica» con una condizione d'uso.**
+2411. **Ciò che un comportamento consuma resta scritto sul combattente.**
+2412. **Danno e cura a turno di una passiva.**
+2413. **Comportamenti che chiedono un dato dell'istanza.**
+2414. **`mod` di un'istanza già nello stato di uno scontro aperto non si ricompone.**
+
+2415–2419 sono liberi.
 
 **Unione**
 

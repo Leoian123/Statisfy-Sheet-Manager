@@ -23,7 +23,8 @@ Scritto all'unione. Il piano qui sotto resta com'era: dove il lavoro se ne è al
 - **Documenti.** Le scelte dei pacchetti sono in [DECISIONI.md](DECISIONI.md), «Scelte tecniche», blocco D112, con le scelte superate segnate una per una. Aggiornati [SCHEMA.md](SCHEMA.md) (§3.4, §3.6, §3.7b, §3.8, §4.3, §4.4, §4.6a, §4.10) e `docs/API.md`.
 - **Domande.** La 3 di §11 è stata tolta. Le altre quattro, più quelle nate nei pacchetti, sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112»: dieci, aperte. I punti da rileggere sono in [DA_RIVEDERE.md](DA_RIVEDERE.md), «D112».
 - **In più, all'unione.** Il test sulle parole per il backend (`tests/test_d112_parole.py`). La revisione `0035`, che toglie `pg_statistica.titoli` per il principio di D107 (scelte 2225–2228).
-- **Non fatto.** Le schermate non sono state aperte in un browser. Il pacchetto E non è ancora unito: fino ad allora un comportamento concesso da una fonte che non è uno status non agisce in scontro.
+- **E** unito nella notte: il motore legge i comportamenti da ogni fonte ([D112_E.md](D112_E.md)).
+- **Non fatto.** Le schermate non sono state aperte in un browser.
 
 ---
 

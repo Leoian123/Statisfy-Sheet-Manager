@@ -419,7 +419,7 @@ def _tratto_per_motore(tab: dict, t: dict) -> dict:
     flags = d.get("flags") or ()
     return {"nome": d.get("nome") or f"status {t['status_id']}", "polarita": d.get("polarita") or "buono",
             "stack": t["stack"], "turni": 0, "valore": rules.clean(t["valore"]), "fonte": "", "stat": "",
-            "mod": {f: True for f in flags if f in ST.MODIFICATORI}, "dispellabile": False,
+            "mod": ST.mod_di(d), "dispellabile": False,
             "negativo": "valore_negativo" in flags, "status_id": t["status_id"], "durata_s": None,
             "origine": t["fonte_id"], "veicolo": "sistema", "tratto": t["concessione_id"]}
 
@@ -460,7 +460,7 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
           "polarita": r.polarita or d.get("polarita") or "cattivo", "stack": r.stack, "turni": 0,
           "valore": rules.clean(r.valore), "fonte": "",
           "stat": TD.rif_voce(r.statistica_id) if r.statistica_id is not None else TD.da_colonne(r.chiave, r.tipo_danno_voce_id) or "",
-          "mod": {f: True for f in flags if f in ST.MODIFICATORI}, "dispellabile": d.get("dispellabile", True),
+          "mod": ST.mod_di(d), "dispellabile": d.get("dispellabile", True),
           "negativo": "valore_negativo" in flags, "status_id": r.status_id, "durata_s": None, "istanza": r.id}
     ST.imposta_durata(st, r.durata_s)
     if r.origine_voce_id is not None:
