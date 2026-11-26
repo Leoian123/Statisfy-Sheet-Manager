@@ -28,8 +28,9 @@ FLAGS = {
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
     "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
-    # Status (passo 6): i modificatori che il motore di combattimento legge su chi li ha addosso. Il testo è quello
-    # mostrato nell'editor delle meccaniche. Quali di questi sono «modificatori» lo dice app/status.py (MODIFICATORI).
+    # Passo 6, D112: ciò che il motore di combattimento legge su chi ha addosso uno status. Il testo è quello
+    # mostrato nell'editor delle meccaniche. I **comportamenti** (`COMPORTAMENTI`, più sotto) stanno sulle abilità
+    # passive che lo status concede; gli altri (quando finisce, come si legge il valore) sono dello status.
     "salta_turno": "Salta il turno",
     "si_rompe_colpito": "Finisce quando subisce danno",
     "si_rompe_agisce": "Finisce quando agisce",
@@ -308,13 +309,25 @@ def imposta_x(db: Session, voce: Voce, x_ciclo: int | None) -> Voce:
 # ---------------------------------------------------------------- editor del catalogo
 
 # I flag che l'editor del catalogo lascia mettere e togliere su ogni tipo di voce. Quelli degli status li elenca
-# app/status.py (FLAG_STATUS). Un flag fuori dal suo tipo non farebbe nulla: nessun codice lo leggerebbe.
+# app/status.py (FLAG_PROPRI). Un flag fuori dal suo tipo non farebbe nulla: nessun codice lo leggerebbe.
+# D112: **i comportamenti**. Sono i flag che dicono che cosa succede a chi possiede un'abilità passiva («salta il
+# turno», «assorbe danni», «subisce valore danni a inizio turno»…). Stanno sulle abilità passive, mai sugli status:
+# uno status li dà a chi lo porta concedendo la passiva che ne porta uno (app/status.py, app/passive.py). Un
+# comportamento con un numero («+valore%») lo legge dall'intensità di chi concede la passiva. L'ordine è quello
+# mostrato da sempre nell'editor delle meccaniche.
+COMPORTAMENTI = (
+    "salta_turno", "immobilizzato", "silenzio", "disarmo", "provocazione", "charme", "confuso", "non_bersagliabile",
+    "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura", "danno_bonus", "furto_vita", "riflesso",
+    "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra", "lanci_doppi", "stat_mod", "non_ostile",
+    "rivelato", "tick_danno", "tick_cura")
+
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna"),
     "contesto": ("turno_scontro", "riposo"),
     "risorsa": ("segue_statistica",),
     "sfera": ("sfera_pura",),
-    "abilita": ("incantatore",),  # solo sulle passive: app/abilita.py
+    # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)
+    "abilita": ("incantatore", *COMPORTAMENTI),
 }
 
 

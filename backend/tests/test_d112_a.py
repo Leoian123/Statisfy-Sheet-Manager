@@ -242,7 +242,8 @@ def test_the_new_targets_are_checked(client, master):
     assert "lo status si indica con il suo id" in prova({"bersaglio_tipo": "intensita_status", "tipo": "aumenta", "valore": 20})
     assert "status indicato non è nel catalogo" in prova({"bersaglio_tipo": "intensita_status", "status_id": 999999,
                                                           "tipo": "aumenta", "valore": 20})
-    assert "manca il valore" in prova({"bersaglio_tipo": "costo", "tipo": "somma"})
+    # D112 (pacchetto C): una riga senza valore è ammessa su una passiva: vale l'intensità di chi concede l'abilità
+    assert modifica(client, master, passiva, modificatori=[{"bersaglio_tipo": "costo", "tipo": "somma"}])["id"] == passiva
     # due righe uguali per bersaglio e tipo: una per risorsa va bene, due sulla stessa no
     mp, hp = ris_id(client, master, "MP"), ris_id(client, master, "HP")
     costo = lambda r: {"bersaglio_tipo": "costo", "risorsa_id": r, "tipo": "somma", "valore": -1}  # noqa: E731

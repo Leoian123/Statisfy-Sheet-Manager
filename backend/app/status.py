@@ -18,7 +18,12 @@ Regole:
   scrivono: diventa un id in un punto solo, `risolvi`. Un nome che non è nel catalogo resta un'etichetta senza
   meccanica, come prima del passo 6, e non diventa mai una voce;
 - un derivato è anche il suo genitore: la catena dei `parent_id` si risale con una sola funzione, `catena_di`;
-- i comportamenti sono flag della voce (app/catalogo.py); il motore non guarda mai il nome;
+- **uno status non porta né comportamenti né modificatori propri (D112, D82)**: ciò che cambia qualcosa per chi lo
+  porta («salta il turno», «−10% a ogni statistica») sta su un'abilità passiva del catalogo, che lo status concede
+  in modo vincolato (app/concessioni.py). Sullo status restano i flag che lo descrivono (`FLAG_PROPRI`: quando
+  finisce, come si legge il suo valore). `definizioni` **ricompone** ciò che lo status dà, suo ed ereditato, dalle
+  passive che concede (app/passive.py): il motore riceve la tabella di sempre, con `flags` e `modificatori`, e non
+  guarda mai il nome;
 - il tipo di danno predefinito di uno status è un riferimento (D41, app/tipi_danno.py): un tipo di sistema oppure la
   voce da cui nasce. Uno status che indica se stesso è un tipo di danno (Veleno). Qui si compone anche la tabella di
   tutti i tipi di danno del catalogo (`tipi_danno`), che il motore riceve insieme agli status.
@@ -32,11 +37,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, decisioni, dei, sfere
+from . import catalogo, decisioni, dei, passive, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
-from .models import _POLARITA_STATUS, Status, StatusCombinazione, Ticket, User, Voce, VoceAlias
+from .models import _POLARITA_STATUS, Status, StatusCombinazione, Ticket, User, Voce, VoceAlias, VoceFlag
 
 log = logging.getLogger("statisfy.status")
 
@@ -44,10 +49,12 @@ POLARITA = _POLARITA_STATUS
 TIPO_DECISIONE = "combinazione_status"
 # ciò che di una riga di `modificatore` viaggia con la definizione nello stato di uno scontro
 MOD_CAMPI = ("id", "bersaglio_tipo", "statistica_id", "risorsa_id", "derivata", "parametro", "abilita_id", "tipo", "valore")
+PASSIVA = MOD.ABILITA_CON_MODIFICATORI  # il tipo di abilità che uno status concede per agire su chi lo porta
 CATEGORIA_FORMA = "forma"  # una trasformazione toglie quella di prima: il motore lo riconosce dalla categoria
 
-# I flag che sono «modificatori» di uno status: quelli che l'editor delle meccaniche elenca e che il combattente
-# porta sull'istanza (`mod`). L'ordine è quello mostrato da sempre.
+# Ciò che l'editor delle meccaniche elenca e che il combattente porta sull'istanza (`mod`), nell'ordine mostrato da
+# sempre. Dopo D112 sono di due specie: i **comportamenti** (`catalogo.COMPORTAMENTI`), che stanno sulle abilità
+# passive concesse dallo status, e i due flag `si_rompe_*`, che dicono quando lo status finisce e restano suoi.
 MODIFICATORI = (
     "salta_turno", "si_rompe_colpito", "si_rompe_agisce", "immobilizzato", "silenzio", "disarmo", "provocazione",
     "charme", "confuso", "non_bersagliabile", "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura",
@@ -62,6 +69,32 @@ MODIFICATORI = (
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
                 "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza")
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
+COMPORTAMENTI = catalogo.COMPORTAMENTI
+# D112: i flag che stanno **sullo status** (quelli che l'editor del catalogo mette e toglie): dicono quando finisce
+# e come si legge. Tutto il resto di `FLAG_STATUS` è un comportamento, e sta su un'abilità passiva concessa.
+FLAG_PROPRI = tuple(f for f in FLAG_STATUS if f not in COMPORTAMENTI)
+COMPORTAMENTO_IN_FLAG = ("«{flag}» è un comportamento: non sta sullo status ma su un'abilità passiva che lo status "
+                         "concede (D112). Indicalo in «comportamenti»: lo status concede la passiva che lo porta.")
+SENZA_MODIFICATORI = ("Uno status è una fonte: non porta modificatori diretti (D82, D112). Un bonus è un'abilità "
+                      "passiva che porta il modificatore, concessa dallo status. Scrivilo in «bonus»: nasce la passiva "
+                      "e la concessione che la dà a chi porta lo status.")
+
+# D112: le abilità passive di partenza, una per comportamento. I nomi sono proposte (D26): il Master li cambia da
+# Mondo → Abilità. Il programma cerca la passiva dal flag che porta, mai da questo nome. Se il nome è già di uno
+# status o di un'altra abilità, nasce con « (passiva)» in coda (`nome_passiva_libero`). Gli stessi nomi li scrive la
+# revisione 0033 nei DB esistenti (contratto provato da un test).
+SEED_PASSIVE = {
+    "salta_turno": "Turno saltato", "immobilizzato": "Movimento bloccato", "silenzio": "Voce spezzata",
+    "disarmo": "Mani vuote", "provocazione": "Bersaglio obbligato", "charme": "Volontà piegata",
+    "confuso": "Bersagli a caso", "non_bersagliabile": "Non bersagliabile", "invulnerabile": "Nessun danno",
+    "non_ostile": "Non attacca per primo", "rivelato": "Sempre visibile", "marchio": "Danni subiti aumentati",
+    "vulnerabilita": "Debolezza a un tipo di danno", "resistenza": "Resistenza a un tipo di danno",
+    "anti_cura": "Cure ridotte", "danno_bonus": "Danni inflitti modificati", "furto_vita": "Furto di vita",
+    "riflesso": "Danno riflesso", "scudo": "Assorbimento dei danni", "salvavita": "Ultimo respiro",
+    "legame": "Danno condiviso", "azioni_extra": "Azione principale in più", "reazioni_extra": "Reazione in più",
+    "lanci_doppi": "Due incantesimi con un'azione", "tick_danno": "Danno a ogni turno",
+    "tick_cura": "Cura a ogni turno", "stat_mod": "Statistica modificata"}
+SUFFISSO_PASSIVA = "passiva"  # «Furto di vita (passiva)»: il nome proposto è già di uno status o di un'abilità
 # Gli status che il motore applica da solo (scudo, salvavita, legame, danno riflesso, rivela, modifica di una
 # statistica) si trovano dal flag: è lo «status di base» di quel flag, cioè la prima definizione senza genitore che
 # lo ha fra i suoi.
@@ -286,9 +319,12 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
             "durata_suggerita_s": d.get("durata_suggerita_s"),
             "tipo": d["tipo_danno"] or "", "categoria": d["categoria"], "flags": list(d["flags"]),
             "catena": list(d["catena"]),
-            # le righe di `modificatore`, ereditate e proprie, ridotte a ciò che serve al calcolo (passo 8)
+            # le righe di `modificatore` delle passive che lo status concede, ereditate e proprie, ridotte a ciò che
+            # serve al calcolo (passo 8, D112). Il motore le applica a chi porta lo status, sempre: una riga la cui
+            # passiva ha una condizione d'uso («usando X») qui non viaggia, la legge solo il calcolo di un'azione
             "modificatori": [{k: r.get(k) for k in MOD_CAMPI}
-                             for r in [*(d.get("modificatori_ereditati") or []), *(d.get("modificatori") or [])]]}
+                             for r in [*(d.get("modificatori_ereditati") or []), *(d.get("modificatori") or [])]
+                             if not r.get("condizione")]}
     for d in defs:  # prima i nomi, poi gli alias: un alias non copre mai il nome di un altro status
         tab["nomi"].setdefault(catalogo.norm(d["nome"]), d["id"])
     for d in defs:
@@ -317,10 +353,19 @@ def genitori(db: Session) -> dict[int, int | None]:
 
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
-    lo conserva). Un derivato eredita dal genitore i flag e i campi che lascia vuoti (categoria, durata suggerita,
-    stack massimi, soglia, tipo di danno, effetti); polarità e «dissolvibile» sono sempre i suoi.
-    `flags` = propri ed ereditati; `flags_propri` = solo i suoi; `catena` = lui e i suoi antenati.
-    `tipo_danno` è un riferimento (app/tipi_danno.py): un tipo di sistema oppure `voce:<id>`."""
+    lo conserva). Un derivato eredita dal genitore i flag, ciò che il genitore concede e i campi che lascia vuoti
+    (categoria, durata suggerita, stack massimi, soglia, tipo di danno); polarità e «dissolvibile» sono sempre i suoi.
+    `catena` = lui e i suoi antenati. `tipo_danno` è un riferimento (app/tipi_danno.py): un tipo di sistema oppure
+    `voce:<id>`.
+    **Ciò che lo status dà a chi lo porta è ricomposto dalle abilità passive che concede in modo vincolato (D112)**,
+    sue e degli status da cui deriva (`passive.ricomponi`):
+    - `flags` = tutto ciò che il motore legge, come sempre: i flag dello status (suoi ed ereditati) più i
+      comportamenti delle passive concesse; `flags_propri` = solo i flag scritti su di lui (`FLAG_PROPRI`);
+    - `comportamenti` = [{flag, key (lo stesso), testo, abilita_id, abilita (nome), concessione_id, da_id}], in sola lettura:
+      `da_id` = lo status che concede la passiva (lui o un antenato);
+    - `modificatori` = le righe delle passive che concede lui, `modificatori_ereditati` = quelle degli antenati
+      (`da_id`), in sola lettura. Ogni riga porta `passiva` ({id, nome}), `concessione_id` e `condizione`."""
+    from . import concessioni  # import locale: concessioni usa questo modulo
     tutti = _tutti(db)
     per_id = {s.voce_id: s for s in tutti}
     genitori = {s.voce_id: s.parent_id for s in tutti}
@@ -330,7 +375,23 @@ def definizioni(db: Session) -> list[dict]:
         for vid, testo in db.execute(select(VoceAlias.voce_id, VoceAlias.testo).where(VoceAlias.voce_id.in_(list(per_id)))
                                      .order_by(VoceAlias.id)):
             alias.setdefault(vid, []).append(testo)
-    mods = MOD.di_voci(db, list(per_id))
+    # le passive che ogni status concede in modo vincolato: sono loro a portare comportamenti e modificatori
+    concesse = {sid: [c for c in righe if c["vincolata"] and c["oggetto_tipo"] == "abilita"
+                      and c["oggetto_sottotipo"] == PASSIVA]
+                for sid, righe in concessioni.di_fonti(db, list(per_id)).items()}
+    parti = passive.ricomponi(db, [c["oggetto_id"] for righe in concesse.values() for c in righe])["per_abilita"]
+
+    def date_da(sid: int) -> tuple[list[dict], list[dict]]:
+        comportamenti, mods = [], []
+        for c in concesse.get(sid, ()):
+            a = parti.get(c["oggetto_id"])
+            if a is None:
+                continue
+            comportamenti += [{"flag": f, "key": f, "testo": catalogo.FLAGS[f], "abilita_id": a["id"], "abilita": a["nome"],
+                               "concessione_id": c["id"], "da_id": sid} for f in a["flags"]]
+            mods += [{**r, "concessione_id": c["id"]} for r in a["modificatori"]]
+        return comportamenti, mods
+    dati = {sid: date_da(sid) for sid in per_id}
     out = []
     for s in tutti:
         catena = catena_di(genitori, s.voce_id)
@@ -340,20 +401,23 @@ def definizioni(db: Session) -> list[dict]:
             return next((getattr(a, campo) for a in antenati if getattr(a, campo) is not None), None)
         con_soglia = next((a for a in antenati if a.soglia is not None), None)
         con_tipo = next((a for a in antenati if a.tipo_danno_sistema is not None or a.tipo_danno_voce_id is not None), None)
+        # dal genitore più lontano allo status: prima ciò che si eredita, poi il proprio
+        comportamenti = [c for a in reversed(catena) for c in dati[a][0]]
         out.append({
             "id": s.voce_id, "nome": s.voce.nome, "descrizione": s.voce.descrizione, "parent_id": s.parent_id,
             "catena": catena, "categoria": ereditato("categoria"), "polarita": s.polarita,
             "durata_suggerita_s": ereditato("durata_suggerita_s"), "stack_max": ereditato("stack_max"),
             "soglia": con_soglia.soglia if con_soglia else None,
-            "diventa_id": con_soglia.diventa_id if con_soglia else None, "mech": ereditato("mech"),
+            "diventa_id": con_soglia.diventa_id if con_soglia else None,
             "dispellabile": bool(s.dispellabile),
             "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
-            "flags": sorted({f for i in catena for f in propri.get(i, ())}),
+            "flags": sorted({f for i in catena for f in propri.get(i, ())} | {c["flag"] for c in comportamenti}),
             "flags_propri": list(propri.get(s.voce_id, ())), "alias": alias.get(s.voce_id, []),
-            # i modificatori (passo 8): i suoi, che l'editor modifica, e quelli che eredita dal genitore più lontano
-            # al più vicino. Un derivato li porta tutti, come porta i flag
-            "modificatori": list(mods.get(s.voce_id, [])),
-            "modificatori_ereditati": [{**r, "da_id": a} for a in reversed(catena[1:]) for r in mods.get(a, [])],
+            "comportamenti": comportamenti,
+            # i modificatori (passo 8, D112): quelli delle passive che concede lui, e quelli che eredita dal genitore
+            # più lontano al più vicino. Un derivato li porta tutti, come porta i comportamenti
+            "modificatori": list(dati[s.voce_id][1]),
+            "modificatori_ereditati": [{**r, "da_id": a} for a in reversed(catena[1:]) for r in dati[a][1]],
             # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
             "propri": {"categoria": s.categoria, "durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
                        "soglia": s.soglia, "diventa_id": s.diventa_id,
@@ -454,10 +518,15 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          stack_max: int | None = None, soglia: int | None = None, diventa_id: int | None = None,
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
          danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
-         modificatori: Iterable[Mapping] | None = None) -> Status:
+         modificatori: Iterable[Mapping] | None = None, comportamenti: Iterable[str] = (),
+         bonus: Iterable[Mapping] | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
-    Con `parent_id` è un derivato: eredita i flag e i campi lasciati vuoti; `flags` sono quelli in più. Polarità e
+    Con `parent_id` è un derivato: eredita i flag, ciò che il genitore concede e i campi lasciati vuoti; `flags` sono
+    quelli in più, fra i soli flag dello status (`FLAG_PROPRI`). Polarità e
     «dissolvibile» non indicati sono quelli del genitore (senza genitore: la polarità va indicata).
+    **Ciò che lo status fa a chi lo porta sono abilità passive concesse (D112)**, con i due gesti rapidi:
+    `comportamenti` = i comportamenti che dà (`concedi_comportamenti`), `bonus` = [{nome?, descrizione?,
+    modificatori}] (`aggiungi_bonus`). `modificatori` non vuoti sono rifiutati, con la spiegazione (D82).
     Il tipo di danno predefinito (D41) è un riferimento: `tipo_danno` = un tipo che esiste già (il suo riferimento o
     il suo nome: un tipo di sistema, una sfera, un dominio divino, un altro status); `danno_proprio` = lo status
     infligge un danno suo e diventa lui stesso un tipo di danno, come Veleno."""
@@ -465,10 +534,10 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     polarita = polarita or (genitore.polarita if genitore else None)
     if polarita not in POLARITA:
         raise StatusNonValido(f"La polarità di uno status è una fra: {', '.join(POLARITA)}.")
-    flags = list(dict.fromkeys(flags))
-    for f in flags:
-        if f not in FLAG_STATUS:
-            raise StatusNonValido(f"«{f}» non è un flag degli status.")
+    flags = _flag_propri(flags)
+    comportamenti = _comportamenti(comportamenti)
+    if modificatori:
+        raise StatusNonValido(SENZA_MODIFICATORI)
     for campo, v in (("Gli stack massimi", stack_max), ("La soglia", soglia), ("La durata suggerita", durata_suggerita_s)):
         if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
             raise StatusNonValido(f"{campo}: un numero intero da 1 in su, oppure vuoto.")
@@ -497,16 +566,125 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     db.flush()
     for f in flags:
         catalogo.imposta_flag(db, voce, f)
-    if modificatori:
-        _modificatori(db, voce, modificatori)
+    if comportamenti:
+        concedi_comportamenti(db, s.voce_id, comportamenti, creata_da=creata_da)
+    if bonus:
+        aggiungi_bonus(db, s.voce_id, bonus, creata_da=creata_da)
     return s
 
 
-def _modificatori(db: Session, voce, righe) -> None:
-    """I modificatori dello status diventano quelli indicati: li scrive il loro servizio (app/modificatori.py)."""
+# ---------------------------------------------------------------- ciò che lo status dà: passive concesse (D112)
+
+def _flag_propri(flags) -> list[str]:
+    """I flag scritti su uno status, controllati: solo quelli che lo descrivono (`FLAG_PROPRI`). Un comportamento
+    è rifiutato con la spiegazione: sta su un'abilità passiva concessa."""
+    if isinstance(flags, str) or not all(isinstance(f, str) for f in flags or ()):
+        raise StatusNonValido("Flag: un elenco di nomi.")
+    voluti = list(dict.fromkeys(flags or ()))
+    for f in voluti:
+        if f in COMPORTAMENTI:
+            raise StatusNonValido(COMPORTAMENTO_IN_FLAG.format(flag=f))
+        if f not in FLAG_PROPRI:
+            raise StatusNonValido(f"«{f}» non è un flag degli status.")
+    return voluti
+
+
+def _comportamenti(flags) -> list[str]:
+    if isinstance(flags, str) or not all(isinstance(f, str) for f in flags or ()):
+        raise StatusNonValido("Comportamenti: un elenco di nomi.")
+    voluti = list(dict.fromkeys(flags or ()))
+    for f in voluti:
+        if f not in COMPORTAMENTI:
+            raise StatusNonValido(f"«{f}» non è un comportamento. Valgono: {', '.join(COMPORTAMENTI)}.")
+    return voluti
+
+
+def nome_passiva_libero(db: Session, proposto: str) -> str:
+    """Il nome con cui nasce una passiva di partenza: quello proposto; se è già il nome (o un altro nome) di uno
+    status o di un'abilità, «Nome (passiva)», poi «Nome (passiva 2)»… La revisione 0033 fa lo stesso."""
+    def preso(nome: str) -> bool:
+        n = catalogo.norm(nome)
+        tipi = Voce.tipo.in_(("status", "abilita"))
+        return (db.scalar(select(Voce.id).where(tipi, Voce.nome_norm == n).limit(1)) is not None
+                or db.scalar(select(VoceAlias.id).join(Voce, Voce.id == VoceAlias.voce_id)
+                             .where(tipi, VoceAlias.testo_norm == n).limit(1)) is not None)
+    base = str(proposto)[:catalogo.NOME_MAX - 14]
+    candidato, i = base, 1
+    while preso(candidato):
+        candidato = f"{base} ({SUFFISSO_PASSIVA})" if i == 1 else f"{base} ({SUFFISSO_PASSIVA} {i})"
+        i += 1
+    return candidato
+
+
+def passive_dei_comportamenti(db: Session) -> dict[str, dict]:
+    """{comportamento: {id, nome, archiviata}}: per ogni comportamento, **l'abilità passiva che lo status concede con
+    il gesto «aggiungi un comportamento»**. È la più vecchia passiva non archiviata che porta quel flag (archiviata,
+    se non ce n'è un'altra); chi non compare non ha ancora una passiva, e nasce al primo uso (`SEED_PASSIVE`)."""
+    out: dict[str, dict] = {}
+    q = (select(VoceFlag.flag, Voce.id, Voce.nome, Voce.stato).join(Voce, Voce.id == VoceFlag.voce_id)
+         .where(VoceFlag.flag.in_(COMPORTAMENTI), Voce.tipo == "abilita", Voce.sottotipo == PASSIVA).order_by(Voce.id))
+    for flag, vid, nome, stato in db.execute(q):
+        gia = out.get(flag)
+        if gia is None or (gia["archiviata"] and stato != "archiviata"):
+            out[flag] = {"id": vid, "nome": nome, "archiviata": stato == "archiviata"}
+    return out
+
+
+def passiva_del_comportamento(db: Session, flag: str, *, creata_da: int | None = None) -> int:
+    """L'id dell'abilità passiva che porta quel comportamento: quella che c'è (`passive_dei_comportamenti`),
+    altrimenti nasce adesso con il nome di partenza. Una per comportamento, non una per status."""
+    from . import abilita as AB  # import locale: le abilità usano questo modulo
+    if flag not in COMPORTAMENTI:
+        raise StatusNonValido(f"«{flag}» non è un comportamento.")
+    gia = passive_dei_comportamenti(db).get(flag)
+    if gia is not None:
+        return gia["id"]
     try:
-        MOD.imposta_di_voce(db, voce, righe)
-    except MOD.ModificatoreNonValido as e:
+        a = AB.crea(db, PASSIVA, nome_passiva_libero(db, SEED_PASSIVE[flag]), descrizione=f"{catalogo.FLAGS[flag]}.",
+                    flags=[flag], creata_da=creata_da)
+    except AB.AbilitaNonValida as e:
+        raise StatusNonValido(str(e)) from None
+    return a.voce_id
+
+
+def concedi_comportamenti(db: Session, status_id: int, flags, *, creata_da: int | None = None) -> list[str]:
+    """**Il gesto «aggiungi un comportamento» (D112)**: lo status concede, in modo vincolato, l'abilità passiva che
+    porta ciascuno dei comportamenti indicati (`passiva_del_comportamento`). Aggiunge soltanto: un comportamento che
+    lo status dà già, di suo o perché lo eredita, resta com'è; per toglierlo si toglie la concessione. È una comodità:
+    nel modello esiste solo la concessione, che dopo si vede e si modifica fra le abilità concesse. Ritorna le note."""
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    s = _esiste(db, status_id, "Status")
+    voluti = _comportamenti(flags)
+    if not voluti:
+        return []
+    d = next(x for x in definizioni(db) if x["id"] == s.voce_id)
+    mancano = [f for f in voluti if f not in d["flags"]]
+    if not mancano:
+        return []
+    attuali = concessioni.di_fonti(db, [s.voce_id]).get(s.voce_id, [])
+    righe = [{k: c[k] for k in ("id", "oggetto_id", "vincolata", "parametri", "limite_consegne")} for c in attuali]
+    gia = {c["oggetto_id"] for c in attuali}
+    for f in mancano:
+        pid = passiva_del_comportamento(db, f, creata_da=creata_da)
+        if pid not in gia:
+            gia.add(pid)
+            righe.append({"oggetto_id": pid, "vincolata": True, "parametri": None})
+    try:
+        return concessioni.imposta(db, s.voce, righe, applicata_da=creata_da)
+    except concessioni.ConcessioneNonValida as e:
+        raise StatusNonValido(str(e)) from None
+
+
+def aggiungi_bonus(db: Session, status_id: int, bonus, *, creata_da: int | None = None) -> list[str]:
+    """**Il gesto «aggiungi un bonus» (D82, D112)**: per ogni voce di `bonus` = [{nome?, descrizione?, vincolata?,
+    modificatori}] nasce un'abilità passiva che porta quei modificatori e la concessione che la dà a chi porta lo
+    status (app/concessioni.py). Per uno status la concessione nasce **vincolata** se non è detto altrimenti: il
+    bonus vale finché lo status è addosso. Una riga senza valore vale l'intensità dell'istanza. Ritorna le note."""
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    s = _esiste(db, status_id, "Status")
+    try:
+        return concessioni.aggiungi_bonus(db, s.voce, bonus, creata_da=creata_da)
+    except concessioni.ConcessioneNonValida as e:
         raise StatusNonValido(str(e)) from None
 
 
@@ -556,14 +734,22 @@ def _intero(v, cosa: str) -> int | None:
 def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, polarita=_MANCA, parent_id=_MANCA,
              categoria=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
              durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
-             alias=_MANCA, modificatori=_MANCA) -> Status:
+             alias=_MANCA, modificatori=_MANCA, comportamenti=_MANCA, bonus=_MANCA,
+             creata_da: int | None = None) -> Status:
     """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
     indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
-    genitore. `flags` = i flag propri (quelli ereditati non si tolgono qui: si toglie la derivazione).
+    genitore. `flags` = i flag propri, fra quelli dello status (`FLAG_PROPRI`; quelli ereditati non si tolgono qui:
+    si toglie la derivazione). Un comportamento in `flags` è rifiutato: sta su una passiva concessa (D112).
+    `comportamenti` e `bonus` sono i due gesti rapidi, e **aggiungono** (`concedi_comportamenti`, `aggiungi_bonus`):
+    ciò che lo status concede si toglie dalle sue concessioni. `modificatori` non vuoti sono rifiutati (D82).
     Cambiando il nome, quello di prima resta fra gli altri nomi: le abilità scritte sulle schede lo ritrovano."""
     s = _esiste(db, status_id, "Status")
-    if modificatori is not _MANCA:  # i suoi modificatori (quelli ereditati sono del genitore)
-        _modificatori(db, s.voce, modificatori or [])
+    if modificatori is not _MANCA and modificatori:
+        raise StatusNonValido(SENZA_MODIFICATORI)
+    if flags is not _MANCA:
+        flags = _flag_propri(flags or ())
+    if comportamenti is not _MANCA:
+        comportamenti = _comportamenti(comportamenti or ())
     try:
         if alias is not _MANCA:
             catalogo.imposta_alias(db, s.voce, alias or ())
@@ -573,7 +759,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
             if catalogo.norm(prima) != s.voce.nome_norm:
                 catalogo.aggiungi_alias(db, s.voce, prima)
         if flags is not _MANCA:
-            catalogo.imposta_flags(db, s.voce, flags or (), FLAG_STATUS)
+            catalogo.imposta_flags(db, s.voce, flags, FLAG_PROPRI)
     except catalogo.VoceNonValida as e:
         raise StatusNonValido(str(e)) from None
     if descrizione is not _MANCA:
@@ -633,14 +819,19 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
             nome_tipo_danno_libero(db, [s.voce.nome, *catalogo.alias_di(db, [s.voce_id]).get(s.voce_id, [])],
                                    tranne=s.voce_id)
     db.flush()
+    if comportamenti is not _MANCA and comportamenti:
+        concedi_comportamenti(db, s.voce_id, comportamenti, creata_da=creata_da)
+    if bonus is not _MANCA and bonus:
+        aggiungi_bonus(db, s.voce_id, bonus, creata_da=creata_da)
     return s
 
 
 def imposta_concessioni(db: Session, status_id: int, righe, *, applicata_da: int | None = None) -> list[str]:
     """**Ciò che lo status concede a chi lo ha addosso** (D81) diventa esattamente `righe`, come le manda l'editor
     delle concessioni: [{id?, oggetto_id, vincolata, parametri}]. Le scrive il loro servizio (app/concessioni.py), che
-    le fa valere subito per chi ha lo status. Uno status non ha «bonus» da scrivere qui: i suoi modificatori li porta
-    già lui. Ritorna le note per il Master."""
+    le fa valere subito per chi ha lo status. Fra queste ci sono le abilità passive che portano i suoi comportamenti e
+    i suoi modificatori (D112): toglierne una toglie allo status ciò che quella passiva dava. Ritorna le note per il
+    Master."""
     from . import concessioni  # import locale: concessioni usa i servizi che usano questo modulo
     s = _esiste(db, status_id, "Status")
     try:
@@ -689,7 +880,8 @@ def elimina_regola(db: Session, regola_id: int) -> bool:
 def seed_righe() -> list[dict]:
     """I valori di partenza, status per status, nella forma che `crea` riceve (più `diventa`, il nome dello status in
     cui si trasforma), con le durate suggerite di `SEED_DURATE` (D47). Il tipo di danno che porta il nome dello status
-    stesso (Veleno) diventa `danno_proprio`."""
+    stesso (Veleno) diventa `danno_proprio`. `flags` = tutto ciò che il motore legge per quello status, come lo
+    ricompone `definizioni`: `assicura_seed` lo divide fra i flag dello status e i comportamenti concessi (D112)."""
     out = []
     for nome, d in SEED_STATUS.items():
         extra = SEED_AGGIUNTE.get(nome, {})
@@ -703,11 +895,17 @@ def seed_righe() -> list[dict]:
 
 
 def assicura_seed(db: Session) -> None:
-    """Gli status di partenza, creati se il catalogo non ne ha (DB di sviluppo o di test appena svuotato)."""
+    """Gli status di partenza, creati se il catalogo non ne ha (DB di sviluppo o di test appena svuotato). Ogni
+    comportamento è un'abilità passiva che lo status concede in modo vincolato (D112): le passive nascono qui, una
+    per comportamento, con i nomi di `SEED_PASSIVE`. La revisione 0033 scrive lo stesso catalogo nei DB esistenti."""
     if _tutti(db):
         return
     righe = seed_righe()
-    nati = {r["nome"]: crea(db, **{k: v for k, v in r.items() if k != "diventa"}) for r in righe}
+    nati = {}
+    for r in righe:
+        campi = {k: v for k, v in r.items() if k not in ("diventa", "flags")}
+        nati[r["nome"]] = crea(db, **campi, flags=[f for f in r["flags"] if f not in COMPORTAMENTI],
+                               comportamenti=[f for f in r["flags"] if f in COMPORTAMENTI])
     for r in righe:
         if r["diventa"]:
             nati[r["nome"]].diventa_id = nati[r["diventa"]].voce_id

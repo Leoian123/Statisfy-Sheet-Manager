@@ -17,6 +17,7 @@ from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from app import calcolo, catalogo, config, modificatori as MOD, rules
+from app import concessioni as CONC
 from app import engine as E
 from app import status as ST
 from app.db import SessionLocal, engine
@@ -54,7 +55,10 @@ def ris_id(client, h, codice: str) -> int:
 
 
 def nuovo_status(client, h, nome, mods, atteso=201, **campi) -> dict:
-    r = client.post(S, json={"nome": nome, "polarita": "buono", "modificatori": mods, **campi}, headers=h)
+    """D82, D112: uno status non porta modificatori. Con il gesto «aggiungi un bonus» nasce l'abilità passiva che
+    porta le righe (qui prende il nome dello status) e lo status la concede in modo vincolato."""
+    bonus = {"bonus": [{"modificatori": mods}]} if mods else {}
+    r = client.post(S, json={"nome": nome, "polarita": "buono", **bonus, **campi}, headers=h)
     assert r.status_code == atteso, r.text
     return r.json()
 
@@ -293,22 +297,34 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
         {"bersaglio_tipo": "potenza", "tipo": "aumenta", "valore": None}])
     st = status_di(r)
     assert [x["testo"] for x in st["modificatori"]] == ["STR +20%", "HP max +50", "Evasione +valore%", "Potenza dei miracoli +valore%"]
-    assert {x["fonte"] for x in st["modificatori"]} == {"attiva"} and st["modificatori_ereditati"] == []
+    assert {x["fonte"] for x in st["modificatori"]} == {"passiva"} and st["modificatori_ereditati"] == []
+    # D112: le righe sono dell'abilità passiva che lo status concede in modo vincolato; lo status le mostra ricomposte
+    [conc] = st["concessioni"]
+    passiva = conc["oggetto_id"]
+    assert (conc["oggetto"], conc["oggetto_sottotipo"], conc["vincolata"]) == ("Furia", "passiva", True)
+    assert {x["passiva"]["id"] for x in st["modificatori"]} == {passiva}
     ids = [x["id"] for x in st["modificatori"]]
-    # una riga indicata con il suo id resta quella e cambia; quelle non più indicate spariscono; una senza id nasce
-    r = client.patch(f"{S}/{st['id']}", headers=master, json={"modificatori": [
-        {"id": ids[0], "bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "aumenta", "valore": 25},
-        {"bersaglio_tipo": "derivata", "derivata": "carico", "tipo": "somma", "valore": 10}]})
+    # sullo status non si scrivono: 422 con la spiegazione (D82)
+    nuova_riga = {"bersaglio_tipo": "derivata", "derivata": "carico", "tipo": "somma", "valore": 10}
+    r = client.patch(f"{S}/{st['id']}", headers=master, json={"modificatori": [nuova_riga]})
+    assert r.status_code == 422 and "non porta modificatori diretti" in r.json()["detail"] and "bonus" in r.json()["detail"]
+    assert client.patch(f"{S}/{st['id']}", headers=master, json={"modificatori": []}).status_code == 200  # vuoto: nulla da rifiutare
+    # si correggono sulla passiva: una riga indicata con il suo id resta quella e cambia; quelle non più indicate
+    # spariscono; una senza id nasce
+    r = client.patch(f"{A}/{passiva}", headers=master, json={"modificatori": [
+        {"id": ids[0], "bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "aumenta", "valore": 25}, nuova_riga]})
     assert r.status_code == 200, r.text
+    r = client.get(S, headers=master)
     dopo = status_di(r.json(), st["id"])["modificatori"]
     assert [(x["id"] == ids[0], x["testo"]) for x in dopo] == [(True, "STR +25%"), (False, "Carico massimo +10")]
-    # gli altri campi dello status non si toccano mandando solo i modificatori, e viceversa
+    # gli altri campi dello status non toccano ciò che concede
     assert status_di(r.json(), st["id"])["nome"] == "Furia"
     r = client.patch(f"{S}/{st['id']}", headers=master, json={"descrizione": "Rabbia cieca"})
     assert len(status_di(r.json(), st["id"])["modificatori"]) == 2
     with SessionLocal() as db:
-        righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == st["id"]).order_by(Modificatore.id)))
-        assert [(x.statistica_id, x.derivata, x.particolarita_id, x.fonte) for x in righe] == [(s_str, None, None, "attiva"), (None, "carico", None, "attiva")]
+        assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == st["id"])) == 0
+        righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == passiva).order_by(Modificatore.id)))
+        assert [(x.statistica_id, x.derivata, x.particolarita_id, x.fonte) for x in righe] == [(s_str, None, None, "passiva"), (None, "carico", None, "passiva")]
 
 
 @pytest.mark.parametrize("riga_, atteso", [
@@ -376,7 +392,10 @@ def test_status_changes_totals_maxima_and_derived_and_explains_it(client, master
     v0, v1 = prima["totals"]["VIT"], c["totals"]["VIT"]
     assert v1 == pytest.approx(v0 * 1.2)                                   # due stack: +20%
     sp = riga(c, "VIT")["modificatori"]
-    assert sp["valore"] == pytest.approx(v1) and [(x["nome"], x["effetto"]) for x in sp["applicati"] if x["origine"] == "status"] == [("Tempra ×2", "+20%")]
+    # D112: il bonus porta il nome dell'abilità passiva e, sotto, lo status che la concede con i suoi stack
+    assert sp["valore"] == pytest.approx(v1) and [(x["nome"], x["concessa_da"], x["concessa_da_tipo"], x["effetto"])
+                                                  for x in sp["applicati"] if x["origine"] == "status"] == [
+        ("Tempra", "Tempra ×2", "status", "+20%")]
     assert riga(c, "VIT")["total"] == v1 and "mods" not in riga(c, "VIT") and "stat_id" not in riga(c, "VIT")
     # il massimo degli HP: la formula legge la VIT modificata, poi il bonus fisso dello status (per stack)
     hp_max = lambda x: next(r for r in x["risorse"] if r["codice"] == "HP")["max"]  # noqa: E731
@@ -418,7 +437,8 @@ def test_death_malus_lowers_every_stat_and_stacks(client, master, p1):
     una = r.json()
     for codice, v in prima["totals"].items():
         assert una["totals"][codice] == pytest.approx(v * 0.9), codice        # −10% a tutte le statistiche
-    assert [x["nome"] for x in riga(una, "STR")["modificatori"]["applicati"] if x["origine"] == "status"] == ["Debolezza post-mortem"]
+    assert [(x["nome"], x["concessa_da"]) for x in riga(una, "STR")["modificatori"]["applicati"] if x["origine"] == "status"] == [
+        ("Corpo provato dalla morte", "Debolezza post-mortem")]  # D112: l'abilità passiva, e lo status che la concede
     # il bonus della morte: +50 al Bonus EXP (la INT è scesa del 10%)
     assert derivata(una, "bonusExp")["value"] == pytest.approx(prima["totals"]["INT"] * 0.9 / 20 + 50)
     # si rinasce con la metà dei massimi di adesso, cioè di chi è indebolito
@@ -428,19 +448,26 @@ def test_death_malus_lowers_every_stat_and_stacks(client, master, p1):
     due = client.post(f"/api/characters/{kid}/death", json={"respawn": "here", "hubris": False}, headers=p1).json()
     for codice, v in prima["totals"].items():
         assert due["totals"][codice] == pytest.approx(v * 0.8), codice        # D57: due morti, −20%
-    assert [x["nome"] for x in riga(due, "STR")["modificatori"]["applicati"] if x["origine"] == "status"] == ["Debolezza post-mortem ×2"]
+    assert [(x["nome"], x["concessa_da"]) for x in riga(due, "STR")["modificatori"]["applicati"] if x["origine"] == "status"] == [
+        ("Corpo provato dalla morte", "Debolezza post-mortem ×2")]
     assert derivata(due, "bonusExp")["value"] == pytest.approx(prima["totals"]["INT"] * 0.8 / 20 + 50)   # D58: il bonus non si somma
     for res in due["risorse"]:                                              # nessuna risorsa oltre il suo nuovo massimo
         assert res["value"] <= res["max"] + 1e-9
 
 
 def test_seed_of_death_modifiers_equals_the_revision_and_covers_new_statistics(client, master):
+    def passiva_di(db, flag: str) -> int:
+        """D112: i modificatori di uno status della morte sono dell'abilità passiva che concede in modo vincolato."""
+        sid = db.scalar(select(VoceFlag.voce_id).where(VoceFlag.flag == flag))
+        [c] = [x for x in CONC.di_fonti(db, [sid])[sid] if x["modificatori"]]
+        assert c["vincolata"] and c["oggetto"] == MOD.SEED_PASSIVE_MORTE[flag]["nome"]
+        assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == sid)) == 0
+        return c["oggetto_id"]
     with SessionLocal() as db:
-        malus = db.scalar(select(VoceFlag.voce_id).where(VoceFlag.flag == "malus_morte"))
-        bonus = db.scalar(select(VoceFlag.voce_id).where(VoceFlag.flag == "bonus_morte"))
+        malus, bonus = passiva_di(db, "malus_morte"), passiva_di(db, "bonus_morte")
         tutte = set(db.scalars(select(Statistica.voce_id)))
         righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id == malus)))
-        assert {x.statistica_id for x in righe} == tutte and {(x.tipo, x.fonte, x.valore) for x in righe} == {("aumenta", "attiva", -10.0)}
+        assert {x.statistica_id for x in righe} == tutte and {(x.tipo, x.fonte, x.valore) for x in righe} == {("aumenta", "passiva", -10.0)}
         [b] = db.scalars(select(Modificatore).where(Modificatore.voce_id == bonus)).all()
         assert (b.bersaglio_tipo, b.derivata, b.parametro, b.tipo, b.valore) == ("derivata", "bonusExp", None, "somma", 50.0)
     # una statistica creata dopo entra da sola in «tutte le statistiche»
@@ -721,8 +748,12 @@ def test_a_known_passive_carries_modifiers_and_a_source_never_does(client, maste
     with SessionLocal() as db:
         [riga_] = MOD.righe_della_voce(db, aid)
         assert riga_.fonte == "passiva"                                    # lo decide il tipo della voce, non chi scrive
-        with pytest.raises(MOD.ModificatoreNonValido):                      # solo uno status ha un'istanza con un'intensità
-            MOD.imposta_di_voce(db, aid, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": None}])
+        # D112: una riga senza valore è ammessa: vale l'intensità di chi concede la passiva (tests/test_d112_c.py)
+        [senza] = MOD.imposta_di_voce(db, aid, [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": None}])
+        assert senza.valore is None
+        db.rollback()
+        with pytest.raises(MOD.ModificatoreNonValido, match="non porta modificatori diretti"):  # nemmeno uno status
+            MOD.imposta_di_voce(db, db.scalar(select(Status.voce_id)), [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 1}])
     assert client.post(f"/api/abilita/portatori/pg/{kid}", json={"abilita_id": aid}, headers=master).status_code == 201
     c = scheda(client, master, kid)
     assert c["totals"]["STR"] == prima["totals"]["STR"] + 10
@@ -754,9 +785,14 @@ def test_revision_0017_back_and_forth(client, master):
     with SessionLocal() as db:
         # il flag è tornato una riga, e non c'è più; i due status della morte hanno i loro modificatori
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "potenza_miracoli")) == 0
-        [r] = db.scalars(select(Modificatore).where(Modificatore.voce_id == favore)).all()
-        assert (r.bersaglio_tipo, r.tipo, r.fonte, r.valore, r.abilita_id) == ("potenza", "aumenta", "attiva", None, None)
-        assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == malus)) == statistiche
+        # D112 (revisione 0033): le righe sono delle abilità passive che gli status concedono, non degli status
+        def righe_di(sid: int) -> list[Modificatore]:
+            [c] = [x for x in CONC.di_fonti(db, [sid])[sid] if x["modificatori"]]
+            assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == sid)) == 0
+            return list(db.scalars(select(Modificatore).where(Modificatore.voce_id == c["oggetto_id"])))
+        [r] = righe_di(favore)
+        assert (r.bersaglio_tipo, r.tipo, r.fonte, r.valore, r.abilita_id) == ("potenza", "aumenta", "passiva", None, None)
+        assert len(righe_di(malus)) == statistiche
         prima = db.scalar(select(func.count()).select_from(Modificatore))
     engine.dispose()
     # la trasformazione dei dati eseguita di nuovo non aggiunge nulla
@@ -807,7 +843,9 @@ def test_modifica_status_on_a_catalog_statistic_now_changes_the_sheet(client, ma
     assert sorted(x["nome"] for x in c["status"]) == ["Modifica: STR", "Modifica: precisione"]
     assert c["totals"]["STR"] == pytest.approx(prima["totals"]["STR"] * 1.1)
     [x] = [v for v in riga(c, "STR")["modificatori"]["applicati"] if v["origine"] == "istanza_status"]
-    assert (x["nome"], x["tipo"], x["fonte"], x["effetto"]) == ("Modifica: STR", "aumenta", "attiva", "+10%")
+    # D112: è l'abilità passiva «Statistica modificata», concessa dallo status; bersaglio e valore sono dell'istanza
+    assert (x["nome"], x["concessa_da"], x["tipo"], x["fonte"], x["effetto"]) == (
+        "Statistica modificata", "Modifica: STR", "aumenta", "attiva", "+10%")
     assert derivata(c, "precisione")["value"] == pytest.approx(derivata(prima, "precisione")["value"] * 0.8)
     # nello scontro la precisione arriva ferma e lo status la cambia dal vivo: una volta sola, come sulla scheda
     with SessionLocal() as db:

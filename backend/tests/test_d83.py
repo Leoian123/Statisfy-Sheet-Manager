@@ -58,8 +58,9 @@ def test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability(client, mast
     cat = client.get(A, headers=master).json()
     d = next(a for a in cat["abilita"] if a["id"] == inc)
     assert (d["nome"], d["tipo"], d["flags"], d["descrizione"]) == ("Incantatore", "passiva", [FLAG], abilita.SEED_INCANTATORE["descrizione"])
-    assert cat["flag"] == [{"v": FLAG, "nome": catalogo.FLAGS[FLAG]}]
-    assert [a["nome"] for a in cat["abilita"] if a["flags"]] == ["Incantatore"]
+    # D112: fra i flag di una passiva ci sono anche i comportamenti, che gli status danno concedendo la passiva
+    assert cat["flag"] == [{"v": f, "nome": catalogo.FLAGS[f]} for f in (FLAG, *catalogo.COMPORTAMENTI)]
+    assert [a["nome"] for a in cat["abilita"] if FLAG in a["flags"]] == ["Incantatore"]
     # «Mago» la concede, non vincolata (D80: predefinito); nessuna classe ha flag
     m = next(k for k in client.get(K, headers=master).json()["classi"] if k["nome"] == "Mago")
     assert [(x["oggetto_id"], x["vincolata"]) for x in m["concessioni"]] == [(inc, False)] and "flags" not in m
@@ -174,8 +175,10 @@ def test_only_a_passive_carries_a_flag_and_only_a_known_one(client, master):
     for tipo in ("skill", "incantesimo", "miracolo", "attiva"):
         r = client.post(A, json={"tipo": tipo, "nome": f"Con flag {tipo}", "flags": [FLAG]}, headers=master)
         assert r.status_code == 422 and "passiva" in r.json()["detail"], tipo
-    r = client.post(A, json={"tipo": "passiva", "nome": "Volante", "flags": ["salta_turno"]}, headers=master)
+    r = client.post(A, json={"tipo": "passiva", "nome": "Volante", "flags": ["avvisa_scadenza"]}, headers=master)  # è di uno status
     assert r.status_code == 422 and "non è un flag" in r.json()["detail"]
+    # D112: un comportamento («salta il turno») è un flag di un'abilità passiva (tests/test_d112_c.py)
+    assert client.post(A, json={"tipo": "passiva", "nome": "Volante", "flags": ["salta_turno"]}, headers=master).status_code == 201
     spada = nuova(client, master, "skill", "Spada")
     assert client.patch(f"{A}/{spada}", json={"flags": [FLAG]}, headers=master).status_code == 422
     assert client.patch(f"{A}/{spada}", json={"flags": []}, headers=master).status_code == 200
@@ -227,12 +230,15 @@ def test_revision_0026_has_no_app_imports_and_no_textual_sql():
     assert "text(" not in testo and "exec_driver_sql" not in testo
     rev = revisione()
     assert rev.revision == "0026" and rev.PASSIVA == abilita.SEED_INCANTATORE and rev.TIPO_PASSIVA == abilita.TIPO_CON_FLAG
-    assert (rev.FLAG_INCANTATORE,) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG)
+    # dalla 0033 (D112) una passiva porta anche i comportamenti
+    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG)
 
 
 def _flag(conn, rev) -> set[tuple[str, str]]:
     return set(conn.execute(select(rev.voce.c.nome, rev.voce_flag.c.flag).join(rev.voce, rev.voce.c.id == rev.voce_flag.c.voce_id)
-                            .where(rev.voce.c.tipo.in_(("classe", "abilita")))).all())
+                            .where(rev.voce.c.tipo.in_(("classe", "abilita")),
+                                   # i comportamenti sulle passive sono della 0033 (D112), non di questa revisione
+                                   rev.voce_flag.c.flag.not_in(catalogo.COMPORTAMENTI))).all())
 
 
 def test_revision_0026_back_and_forth(client, master):
@@ -329,7 +335,8 @@ def test_revision_0026_on_an_empty_db(tmp_path):
                 c.execute(select(v.c.nome, ogg.c.nome, ogg.c.sottotipo, co.c.vincolata).join(co, co.c.fonte_id == v.c.id)
                           .join(ogg, ogg.c.id == co.c.oggetto_id).where(v.c.tipo == "classe")).all(),
                 c.execute(select(v.c.tipo, v.c.nome, vf.c.flag).join(vf, vf.c.voce_id == v.c.id)
-                          .where(v.c.tipo.in_(("classe", "abilita", "razza", "titolo", "talento")))).all())
+                          .where(v.c.tipo.in_(("classe", "abilita", "razza", "titolo", "talento")),
+                                 vf.c.flag.not_in(catalogo.COMPORTAMENTI))).all())  # quelli sono della 0033 (D112)
     with eng.connect() as c:
         col = next(x for x in inspect(c).get_columns("classe") if x["name"] == "scelta_creazione")
         assert col["nullable"] is False

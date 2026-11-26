@@ -147,7 +147,8 @@ def test_closing_a_cycle_keeps_the_instance_at_x_and_each_instance_has_its_own_p
     assert (a["grado"], a["cicli_chiusi"], a["usi"], len(a["specializzazioni"])) == (10, 1, 1, 1)
     # senza limiti: anche una terza, e senza che la seconda sia a X
     s3 = riapprendi(client, master, s2)["id"]
-    assert [x["istanza_n"] for x in conosciute(client, master)] == [1, 2, 3]
+    # (D112: usando la skill il personaggio ha addosso uno status, e con lui le abilità passive che concede)
+    assert [x["istanza_n"] for x in conosciute(client, master) if x["abilita_id"] == spada] == [1, 2, 3]
     # lo storico è di ogni istanza: la passiva della seconda nasce dal suo solo uso
     usa(client, master, s2)
     usa(client, master, s2)
@@ -163,7 +164,7 @@ def test_closing_a_cycle_keeps_the_instance_at_x_and_each_instance_has_its_own_p
     assert passive == ["Spada (1ª istanza): specializzazione del ciclo 1", "Spada (1ª istanza): specializzazione del ciclo 2"]
     # togliere un'istanza non tocca le altre
     assert client.delete(f"{API}/istanze/{s3}", headers=master).status_code == 200
-    assert [x["id"] for x in conosciute(client, master)] == [s1]
+    assert [x["id"] for x in conosciute(client, master) if x["abilita_id"] == spada] == [s1]
 
 
 def test_the_player_goes_back_to_the_fundamentals_for_his_own_character_only(client, master, p1, p2):

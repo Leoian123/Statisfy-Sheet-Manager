@@ -232,7 +232,8 @@ def test_what_a_class_gives_bound_and_unbound(client, master):
         ("Furia", False, True), ("Passo felpato", False, True), ("Slancio", False, True), ("Spada", True, True), ("Tempra", True, True)}
     # la spiegazione del numero dice la passiva con il suo nome, e la fonte che la concede (D82)
     riga = next(s for s in c["stats"] if s["code"] == "STR")
-    assert {x["nome"] for x in riga["modificatori"]["applicati"]} == {"Tempra", "Furia (Furioso)"}
+    # D112: ciò che lo status «Furia» dà è la sua abilità passiva (qui con lo stesso nome), concessa dallo status
+    assert {(x["nome"], x["concessa_da"]) for x in riga["modificatori"]["applicati"]} == {("Tempra", "Combattente"), ("Furia", "Furia (Furioso)")}
     [x] = [x for x in riga["modificatori"]["applicati"] if x["nome"] == "Tempra"]
     assert (x["concessa_da"], x["concessa_da_tipo"], x["vincolata"]) == ("Combattente", "classe", True)
     # acquisita anche la madre, l'attuale è lei: riceve il suo «Scudo»; le sue vincolate non contano due volte; le

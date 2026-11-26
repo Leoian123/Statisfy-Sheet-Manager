@@ -73,10 +73,17 @@ class StatusIn(BaseModel):
     tipo_danno: str | None = Field(None, max_length=40)
     danno_proprio: bool = False
     alias: list[str] | None = Field(None, max_length=20)
-    # i modificatori che lo status dà a chi lo ha addosso (passo 8): statistiche, derivate, massimi, potenza
+    # D82, D112: uno status non porta modificatori. Il campo resta solo per rispondere con la spiegazione: un elenco
+    # non vuoto è rifiutato (422), con l'indicazione di usare `bonus`
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
-    # ciò che lo status concede a chi lo ha addosso (D81): [{id?, oggetto_id, vincolata, parametri}], tutte
+    # ciò che lo status concede a chi lo ha addosso (D81): [{id?, oggetto_id, vincolata, parametri}], tutte. Fra
+    # queste ci sono le abilità passive che portano i suoi comportamenti e i suoi modificatori (D112)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    # i due gesti rapidi (D112), che **aggiungono** concessioni: `comportamenti` = chiavi di `comportamenti` nella
+    # risposta (lo status concede, vincolata, la passiva che porta quel comportamento); `bonus` = [{nome?,
+    # descrizione?, vincolata?, modificatori}] (nasce la passiva che porta quei modificatori, concessa vincolata)
+    comportamenti: list[str] | None = Field(None, max_length=60)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
 
 
 class StatusModifica(StatusIn):
@@ -92,14 +99,19 @@ def _catalogo(db: Session, **extra) -> dict:
     tab = status.per_scontro(db)
     tipi = tab["tipi_danno"]
     conc = CONC.di_fonti(db, [d["id"] for d in defs])
+    passive = status.passive_dei_comportamenti(db)
     return {
         **extra,
         # `concessioni` = ciò che lo status concede di suo; `concessioni_ereditate` = quelle degli status da cui
-        # deriva (`da_id`), che chi lo ha addosso riceve allo stesso modo (D81)
+        # deriva (`da_id`), che chi lo ha addosso riceve allo stesso modo (D81).
+        # D112: `comportamenti`, `modificatori` e `modificatori_ereditati` sono **in sola lettura**, ricomposti dalle
+        # abilità passive che lo status concede in modo vincolato (ognuno dice da quale: `abilita_id` / `passiva`).
+        # `flags` = tutto ciò che il motore legge (flag dello status e comportamenti, propri ed ereditati);
+        # `flags_propri` = i soli flag scritti sullo status, quelli che l'editor modifica
         "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "categoria", "polarita",
                                          "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
                                          "tipo_danno", "flags", "flags_propri", "alias", "propri", "archiviata",
-                                         "modificatori", "modificatori_ereditati")},
+                                         "comportamenti", "modificatori", "modificatori_ereditati")},
                     "concessioni": conc.get(d["id"], []),
                     "concessioni_ereditate": [{**r, "da_id": a} for a in reversed(d["catena"][1:])
                                               for r in conc.get(a, [])]}
@@ -108,11 +120,20 @@ def _catalogo(db: Session, **extra) -> dict:
         "turno_secondi": rules.TURNO_SECONDI,
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],
-        # ciò che serve all'editor del catalogo: i flag fra cui scegliere (`modificatore` = lo mostra l'editor delle
-        # meccaniche e lo porta l'istanza), le categorie, i tipi di danno, e quale status il motore usa quando applica
-        # da solo l'effetto di un flag (`basi`: scudo, salvavita…) o una trasformazione (`forma`)
-        "flags": [{"key": f, "testo": voci.FLAGS[f], "modificatore": f in status.MODIFICATORI}
+        # ciò che serve all'editor del catalogo: i flag dello status fra cui scegliere («quando finisce e altre
+        # regole»; `modificatore` = lo mostra l'editor delle meccaniche e lo porta l'istanza), i comportamenti che il
+        # gesto «aggiungi un comportamento» può dare (`abilita_id` / `abilita` = la passiva che lo status concederà;
+        # vuoti = nasce al primo uso, con il nome `nome_proposto`), le categorie, i tipi di danno, e quale status il
+        # motore usa quando applica da solo l'effetto di un comportamento (`basi`: scudo, salvavita…) o una
+        # trasformazione (`forma`)
+        # `flags` elenca tutto ciò che uno status può mostrare: `modificatore` vero = è un **comportamento** (sta su
+        # un'abilità passiva concessa: si aggiunge con `comportamenti`, mai con `flags`); falso = è un flag dello
+        # status, che l'editor mette e toglie con `flags`
+        "flags": [{"key": f, "testo": voci.FLAGS[f], "modificatore": f in status.COMPORTAMENTI}
                   for f in status.FLAG_STATUS],
+        "comportamenti": [{"key": f, "testo": voci.FLAGS[f], "abilita_id": (passive.get(f) or {}).get("id"),
+                           "abilita": (passive.get(f) or {}).get("nome"), "nome_proposto": status.SEED_PASSIVE[f]}
+                          for f in status.COMPORTAMENTI],
         "categorie": [{"key": k, "testo": v} for k, v in status.CATEGORIE.items()],
         "tipi_danno": [{"rif": r, "nome": tipi["tipi"][r]["nome"], "origine": tipi["tipi"][r]["origine"],
                         "archiviata": tipi["tipi"][r]["archiviata"]} for r in tipi["ordine"]],
@@ -132,6 +153,8 @@ def _campi(data: BaseModel) -> dict:
         campi["modificatori"] = MOD.righe_di(campi["modificatori"])
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
+    if "bonus" in campi:
+        campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     return campi
 
 
@@ -153,10 +176,15 @@ def crea(data: StatusIn, user: User = Depends(current_user), db: Session = Depen
     """Crea uno status nel catalogo: l'unico modo in cui uno status nasce (D4)."""
     campi = _campi(data)
     concede = campi.pop("concessioni", None)
+    gesti = {k: campi.pop(k) for k in ("comportamenti", "bonus") if k in campi}
     try:
         s = status.crea(db, data.nome, creata_da=user.id,
                         **{k: v for k, v in campi.items() if k != "nome" and v is not None})
         note = status.imposta_concessioni(db, s.voce_id, concede, applicata_da=user.id) if concede else []
+        if gesti.get("comportamenti"):
+            note += status.concedi_comportamenti(db, s.voce_id, gesti["comportamenti"], creata_da=user.id)
+        if gesti.get("bonus"):
+            note += status.aggiungi_bonus(db, s.voce_id, gesti["bonus"], creata_da=user.id)
     except status.StatusNonValido as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
@@ -174,9 +202,15 @@ def modifica_status(status_id: int, data: StatusModifica, user: User = Depends(c
         if k in campi and campi[k] is None:
             raise HTTPException(422, f"«{k}» non può essere vuoto.")
     concede = campi.pop("concessioni", _NIENTE)
+    gesti = {k: campi.pop(k) for k in ("comportamenti", "bonus") if k in campi}
     try:
         status.modifica(db, status_id, **campi)
+        # prima le concessioni mandate per intero, poi i gesti rapidi, che ne aggiungono
         note = status.imposta_concessioni(db, status_id, concede, applicata_da=user.id) if concede is not _NIENTE else []
+        if gesti.get("comportamenti"):
+            note += status.concedi_comportamenti(db, status_id, gesti["comportamenti"], creata_da=user.id)
+        if gesti.get("bonus"):
+            note += status.aggiungi_bonus(db, status_id, gesti["bonus"], creata_da=user.id)
     except status.StatusNonValido as ex:
         raise _errore(ex) from None
     db.commit()

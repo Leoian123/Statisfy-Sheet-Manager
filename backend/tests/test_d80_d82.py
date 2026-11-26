@@ -72,7 +72,7 @@ def test_d69_crit_90_is_cut_to_75_and_a_talent_lifts_the_cap(client, master):
     assert d["tetto"] == {"predefinito": 75, "valore": 75, "tagliato": True, "prima": 90, "cambiato_da": []}
     assert "modificatori" not in d  # nessun modificatore: lo dice il tetto
     # uno status che prova a cambiare il tetto è rifiutato, e così un titolo, una classe, una razza, una specializzazione
-    r = client.post("/api/status", json={"nome": "Occhio lungo", "polarita": "buono", "modificatori": [tetto(100)]}, headers=master)
+    r = client.post("/api/status", json={"nome": "Occhio lungo", "polarita": "buono", "bonus": [{"modificatori": [tetto(100)]}]}, headers=master)
     assert r.status_code == 422 and "solo un talento" in r.json()["detail"]
     for rotta in (TIT, "/api/classi", "/api/razze"):
         r = client.post(rotta, json={"nome": "Sfonda tetti", "bonus": [{"modificatori": [tetto(100)]}]}, headers=master)
@@ -166,8 +166,8 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     assert "text(" not in testo and "exec_driver_sql" not in testo
     rev = revisione()
     assert (rev.revision, rev.down_revision) == ("0021", "0020") and rev.RARITA == rules.RARITA_CHIAVI
-    # D81: dopo la 0021 anche lo status è una fonte di concessioni; è la sola che porta modificatori suoi
-    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) == set(concessioni._fonti_registrate()) - {"status"}
+    # D81: dopo la 0021 anche lo status è una fonte di concessioni; dalla 0033 (D112) nemmeno lui porta modificatori suoi
+    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"status"} == set(concessioni._fonti_registrate()) - {"status"}
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):
@@ -183,7 +183,8 @@ def test_revision_0021_on_an_empty_db(tmp_path):
         co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)
         # … e «Mago» concede «Incantatore», non vincolata (D83, revisione 0026)
-        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).order_by(co.c.id)).all()
+        # (gli status concedono le loro abilità passive: revisione 0033, tests/test_d112_c.py)
+        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).where(v.c.tipo != "status").order_by(co.c.id)).all()
         assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False)]
     assert verifica(eng) == []
     eng.dispose()
@@ -241,7 +242,8 @@ def test_revision_0021_turns_modes_into_bound_and_direct_modifiers_into_passives
     with SessionLocal() as db:
         # D80: tutte non vincolate, tranne le abilità di «Re dei Giochi»
         vincolate = {(db.get(Voce, c.fonte_id).nome, db.get(Voce, c.oggetto_id).nome)
-                     for c in db.scalars(select(Concessione).where(Concessione.vincolata.is_(True)))}
+                     for c in db.scalars(select(Concessione).where(Concessione.vincolata.is_(True)))
+                     if db.get(Voce, c.fonte_id).tipo != "status"}  # D112: gli status concedono le loro passive, vincolate
         assert vincolate == {("Re dei Giochi", "Re dei Giochi"), ("Re dei Giochi", "All In")}
         # l'istanza della concessione che non è più vincolata è del personaggio; quelle di «Re dei Giochi» restano vincolate
         ist = {db.get(Voce, r.abilita_id).nome: r.concessione_id

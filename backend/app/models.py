@@ -637,16 +637,18 @@ class Dio(Base):
 
 class Status(Base):
     """Definizione di uno status: voce del catalogo (nome, descrizione) più ciò che il motore ne legge (passo 6, D4).
-    I comportamenti («salta il turno», «assorbe danni»…) sono flag della voce (`voce_flag`). `parent_id` è la
-    derivazione: «Veleno forte» deriva da «Veleno», ne eredita i flag e i campi lasciati vuoti, e per il motore è
+    **Uno status non porta né comportamenti né modificatori propri (D112)**: ciò che cambia qualcosa per chi lo porta
+    («salta il turno», «assorbe danni», «−10% a ogni statistica») sta su abilità passive del catalogo che lo status
+    concede in modo vincolato (`concessione`). Sulla sua voce restano i flag che lo descrivono: quando finisce, come
+    si legge il suo valore (`voce_flag`, app/status.py `FLAG_PROPRI`). `parent_id` è la
+    derivazione: «Veleno forte» deriva da «Veleno», ne eredita i flag, ciò che concede e i campi lasciati vuoti, e per il motore è
     anche un Veleno (app/status.py, `catena_di`). `categoria` raggruppa status che si escludono a vicenda: oggi solo
     `forma` (una trasformazione toglie la precedente). `soglia` + `diventa_id`: raggiunti quegli stack lo status
     sparisce e diventa l'altro, da solo (D12). `durata_suggerita_s` è solo un suggerimento per chi lo applica, in
     secondi (D15); vuoto = perenne. Il tipo di danno predefinito del danno a turno o della resistenza è un riferimento
     (D41): uno dei tre tipi di sistema (`tipo_danno_sistema`) oppure la voce da cui nasce (`tipo_danno_voce_id`: una
     sfera, un dominio divino, uno status). Uno status che punta a se stesso è un tipo di danno: «Veleno» infligge
-    danno da Veleno.
-    `mech` (effetti numerici, D4) è previsto dallo schema e oggi vuoto per tutti."""
+    danno da Veleno."""
     __tablename__ = "status"
     __table_args__ = (
         CheckConstraint(_in("polarita", _POLARITA_STATUS), name="polarita"),
@@ -668,7 +670,6 @@ class Status(Base):
     stack_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     diventa_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
-    mech: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     dispellabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     tipo_danno_sistema: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
