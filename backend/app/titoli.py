@@ -343,12 +343,9 @@ SEED = {
     "status": {"nome": "All In", "polarita": "buono", "stack_max": 1, "durata_suggerita_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI,
                "flags": ["avvisa_scadenza"],
                "descrizione": "Il Bonus Fortuna si calcola come Fortuna / 1. Quando finisce, il Master decide la conseguenza.",
-               # D112: uno status non porta modificatori. Ciò che fa ai numeri è un'abilità passiva che concede in
-               # modo vincolato: nasce con lui («Tutto sul piatto»). La revisione 0033 fa lo stesso nei DB esistenti
-               "bonus": [{"nome": "Tutto sul piatto", "descrizione": "Il Bonus Fortuna si calcola come Fortuna / 1.",
-                          "vincolata": True,
-                          "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "bonusFortuna",
-                                            "parametro": "divisore", "tipo": "imposta", "valore": 1.0}]}]},
+               # D113: lo status agisce in proprio, la riga è sua (come la scrivono la 0018 e, di nuovo, la 0036)
+               "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore",
+                                 "tipo": "imposta", "valore": 1.0}]},
     "passiva": {"nome": "Re dei Giochi", "descrizione": "Il Bonus Fortuna si calcola come Fortuna / 50 invece di Fortuna / 100.",
                 "modificatori": [{"bersaglio_tipo": "derivata", "derivata": "bonusFortuna", "parametro": "divisore",
                                   "tipo": "imposta", "valore": 50.0}]},
@@ -376,8 +373,7 @@ def assicura_seed(db: Session) -> Titolo | None:
         return None
     sid = ST.id_di(db, s["status"]["nome"])
     if sid is None:
-        bonus = [{**b, "nome": ST.nome_passiva_libero(db, b["nome"])} for b in s["status"]["bonus"]]
-        sid = ST.crea(db, **{**s["status"], "bonus": bonus}).voce_id
+        sid = ST.crea(db, **s["status"]).voce_id
     passiva = AB.per_nome(db, "passiva", s["passiva"]["nome"])
     if passiva is None:
         passiva = AB.crea(db, "passiva", s["passiva"]["nome"], descrizione=s["passiva"]["descrizione"])

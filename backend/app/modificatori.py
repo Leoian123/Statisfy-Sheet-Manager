@@ -11,9 +11,9 @@
 2. **Le legge** con i nomi, per gli editor (`di_voci`, `vocabolario`).
 3. **Raccoglie i modificatori di un portatore** (`del_portatore`): è l'elenco che la funzione unica di calcolo
    (app/calcolo.py, usata da app/rules.py e dal motore) riceve. Le fonti, come in SCHEMA §3.8:
-   - gli **status** che ha addosso (`status_istanza` → `status` → le abilità passive che lo status concede in modo
-     vincolato, sue e del genitore → le loro righe; D112: uno status non ha righe proprie): fonte `attiva`, attivati
-     quando l'istanza è stata applicata (`applicata_at`), con l'intensità e gli stack dell'istanza;
+   - gli **status** che ha addosso (`status_istanza` → `status` → righe per `voce_id`, proprie ed ereditate dal
+     genitore; D113: lo status agisce in proprio): fonte `attiva`, attivati quando l'istanza è stata applicata
+     (`applicata_at`), con l'intensità e gli stack dell'istanza;
    - le **abilità passive che conosce** (`pg_abilita` → `abilita` di tipo `passiva` → righe per `voce_id`):
      `passiva`. **È il solo modo in cui un titolo, un talento, una classe o una razza cambia i numeri (D82)**: la
      fonte concede la passiva (app/concessioni.py), il personaggio ne ha l'istanza, e le sue righe valgono finché
@@ -21,12 +21,14 @@
    - gli **status che ha per una concessione vincolata** (non hanno una riga in `status_istanza`, si leggono dalle
      concessioni): `attiva` come ogni status, attivati quando la fonte è stata acquisita.
 
-**Una fonte non porta modificatori diretti (D82, D112).** Titoli, talenti, classi, razze e **status** non hanno righe
-di `modificatore`: `imposta_di_voce` le rifiuta. Le righe stanno sulle abilità passive, che la fonte concede.
-Nemmeno una specializzazione ne porta (D112): concede un'abilità del catalogo, come le altre fonti.
+**Una fonte non porta modificatori diretti (D82, D112).** Titoli, talenti, classi e razze non hanno righe di
+`modificatore`: `imposta_di_voce` le rifiuta. Le righe stanno su ciò che agisce: le abilità passive e gli **status**
+(D113: lo status agisce in proprio). Nemmeno una specializzazione ne porta (D112): concede un'abilità del catalogo,
+come le altre fonti.
 
-**Una riga senza valore (D112)** vale l'intensità di chi concede l'abilità: l'istanza dello status, oppure
-`parametri.valore` della concessione. Senza un'intensità non dà nulla, e la spiegazione lo dice.
+**Una riga senza valore (D112, D113)**: su uno status vale l'intensità dell'istanza; su un'abilità passiva vale
+l'intensità con cui la fonte la concede (`concessioni.intensita_di`: `parametri.valore` della concessione, oppure
+l'intensità dell'istanza dello status che la concede). Senza un'intensità non dà nulla, e la spiegazione lo dice.
 
 **Il tetto di critico e blocco (D69)** è un parametro di quelle due derivate (`rules.PARAMETRO_TETTO`). Una riga che
 lo cambia è ammessa solo su una passiva che nessuna fonte diversa da un talento concede; uno status non la porta.
@@ -68,14 +70,12 @@ TIPI = calcolo.TIPI
 BERSAGLI = calcolo.BERSAGLI
 MAX_RIGHE = 200         # per fonte
 VALORE_MAX = 1e9
-# I tipi di voce che portano modificatori (SCHEMA §3.8; D82, D112: solo le abilità) e la fonte scritta sulla riga.
-# Se la riga conta come effetto passivo o attivo (D17) lo decide **da dove il portatore ha l'abilità**: avuta per uno
-# status che ha addosso è un effetto attivo, attivato quando lo status è stato applicato (`_da_status`); altrimenti
-# è passiva (`_da_abilita`).
-FONTE_PER_TIPO = {"abilita": "passiva"}
-# Le fonti di concessioni: non portano modificatori diretti (D82; D112: nemmeno uno status). Servono solo a dire
-# perché, in un messaggio.
-SENZA_MODIFICATORI = ("titolo", "talento", "classe", "razza", "status")
+# I tipi di voce che portano modificatori (SCHEMA §3.8; D82, D113: ciò che agisce) e la fonte scritta sulla riga.
+# Lo decide chi porta la riga: uno status è un effetto in corso (`attiva`), un'abilità passiva è sempre attiva
+# (`passiva`). (D113: pacchetto B toglie la colonna; qui serve finché c'è.)
+FONTE_PER_TIPO = {"status": "attiva", "abilita": "passiva"}
+# Le fonti di concessioni: non portano modificatori diretti (D82). Servono solo a dire perché, in un messaggio.
+SENZA_MODIFICATORI = ("titolo", "talento", "classe", "razza")
 PARAMETRO_TETTO = rules.PARAMETRO_TETTO
 # D112: una riga di un'abilità passiva può lasciare vuoto il valore. Vale **l'intensità di chi concede l'abilità**:
 # l'istanza dello status che la concede, oppure `parametri.valore` della concessione di un'altra fonte. Senza
@@ -360,10 +360,10 @@ def _concede(v: Voce, righe: Any) -> None:
 def imposta_di_voce(db: Session, voce: Voce | int, righe: Any, *, fonte_tetto: str | None = None) -> list[Modificatore]:
     """I modificatori che una voce del catalogo porta diventano esattamente `righe`:
     [{id?, bersaglio_tipo, statistica_id | risorsa_id | derivata (+ parametro) | abilita_id, tipo, valore}].
-    **Solo un'abilità passiva**: una fonte di concessioni (titolo, talento, classe, razza, **status**) è rifiutata
-    con la spiegazione di D82: un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte.
-    `valore` può mancare (D112): vale l'intensità di chi concede l'abilità (l'istanza dello status, oppure
-    `parametri.valore` della concessione). `fonte_tetto` = il tipo della fonte che sta per concedere questa passiva
+    **Solo ciò che agisce**: un'abilità passiva o uno status (D113). Una fonte di concessioni (titolo, talento,
+    classe, razza) è rifiutata con la spiegazione di D82: un bonus è un'abilità passiva che porta il modificatore,
+    concessa dalla fonte. `valore` può mancare (D112): su uno status vale l'intensità dell'istanza, su una passiva
+    quella con cui la fonte la concede. `fonte_tetto` = il tipo della fonte che sta per concedere questa passiva
     (solo app/concessioni.py)."""
     v = _voce(db, voce)
     _concede(v, righe)
@@ -517,15 +517,19 @@ def _riga_calcolo(m: Modificatore) -> dict:
 
 
 def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
-    """{id dello status: righe per il calcolo}: **le righe delle abilità passive che lo status concede in modo
-    vincolato (D112)**, sue e degli status da cui deriva, dal genitore più lontano allo status. Uno status non ha
-    righe proprie. Le ricompone `status.definizioni`; ogni riga porta `passiva` ({id, nome}: l'abilità che la porta)
-    e `condizione` (la condizione d'uso di quell'abilità, o None). È ciò che il motore riceve con il catalogo degli
-    status."""
-    from . import status as ST  # import locale: status usa questo modulo
-    voluti = None if status_ids is None else set(status_ids)
-    return {d["id"]: [*d["modificatori_ereditati"], *d["modificatori"]] for d in ST.definizioni(db)
-            if voluti is None or d["id"] in voluti}
+    """{id dello status: righe per il calcolo}, **proprie ed ereditate** (D113: lo status agisce in proprio): uno
+    status derivato porta anche i modificatori del genitore, come ne eredita i flag, dal genitore più lontano allo
+    status. È ciò che il motore riceve con il catalogo degli status."""
+    tutti = dict(db.execute(select(Status.voce_id, Status.parent_id)).all())
+    ids = list(tutti) if status_ids is None else [i for i in status_ids if i in tutti]
+    catene = {i: _catena(tutti, i) for i in ids}
+    servono = {a for c in catene.values() for a in c}
+    if not servono:
+        return {}
+    proprie: dict[int, list[dict]] = {}
+    for m in db.scalars(select(Modificatore).where(Modificatore.voce_id.in_(servono)).order_by(Modificatore.id)):
+        proprie.setdefault(m.voce_id, []).append(_riga_calcolo(m))
+    return {i: [r for a in reversed(c) for r in proprie.get(a, [])] for i, c in catene.items()}
 
 
 def _catena(genitori: Mapping, sid) -> list:
@@ -547,11 +551,11 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     **Ogni riga porta `condizione` (D112)**: la condizione d'uso dell'abilità, {abilita_id, nome} («vale usando
     quell'abilità o un suo discendente»), oppure None se l'abilità non ne ha. È dell'abilità: vale per tutte le sue
     righe, chiunque l'abbia concessa. Se vale adesso lo decide `calcolo.nel_contesto`.
-    **Un'abilità avuta per uno status che il portatore ha addosso non si conta qui (D112)**: l'istanza vincolata a
-    uno status la conta `_da_status`, che conosce l'intensità e gli stack dello status e la fa valere come effetto
-    attivo (D17). Così una creatura, che non ha istanze di abilità, e un personaggio leggono le stesse righe.
-    **Una riga senza valore** vale l'intensità scritta nella concessione da cui l'abilità viene (`parametri.valore`);
-    senza, non dà nulla: resta nell'elenco con `tace` e la spiegazione del numero ne dice il motivo."""
+    **Vale per ogni fonte, uno status compreso (D113)**: un'abilità passiva concessa da uno status è un'abilità del
+    personaggio come le altre; ciò che lo status fa da sé lo conta `_da_status`.
+    **Una riga senza valore** vale l'intensità con cui la fonte concede l'abilità (`concessioni.intensita_di`:
+    `parametri.valore` della concessione, oppure l'intensità dell'istanza dello status che la concede); senza, non dà
+    nulla: resta nell'elenco con `tace` e la spiegazione del numero ne dice il motivo."""
     col = COLONNA_ABILITA.get(type(p))
     if col is None:
         return []
@@ -572,12 +576,10 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     from . import status_istanze
     celate = status_istanze.fonti_nascoste(db, p) if any(f["fonte_tipo"] == "status" for f in da.values()) else set()
     senza_valore = {da[r[1].id]["concessione_id"] for r in righe if r[0].valore is None and r[1].id in da}
-    intensita = concessioni.intensita_di(db, senza_valore) if senza_valore else {}
+    intensita = concessioni.intensita_di(db, senza_valore, p) if senza_valore else {}
     out = []
     for m, istanza, nome, usando_id, usando_nome in righe:
         f = da.get(istanza.id)
-        if f is not None and f["fonte_tipo"] == "status" and istanza.concessione_id is not None:
-            continue  # avuta per uno status addosso: la conta `_da_status`, con la sua intensità e i suoi stack
         origine = {"tipo": "abilita", "id": istanza.abilita_id, "nome": nome, "voce_tipo": "abilita",
                    "istanza": istanza.id}
         if f is not None:
@@ -599,6 +601,12 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
 
 
 def _da_status(db: Session, p: Portatore) -> list[dict]:
+    """I modificatori che gli status addosso al portatore gli danno **da sé** (D113): le righe di ogni status,
+    proprie ed ereditate (`status.definizioni`), valutate con l'intensità e gli stack dell'istanza da
+    `calcolo.da_status`, l'unico punto che decide quanto vale una riga su un'istanza. Contano come effetto **attivo**,
+    attivato quando lo status è stato applicato (D17). Lo status «Modifica» si riconosce dal flag `stat_mod` della
+    definizione: bersaglio e valore sono dell'istanza (`calcolo.da_modifica`). Ciò che lo status **concede** è del
+    personaggio e lo conta `_da_abilita`."""
     col = COLONNA_STATUS.get(type(p))
     if col is None:
         return []
@@ -615,63 +623,41 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
         d = defs.get(r.status_id) or {}
         nome = r.etichetta or d.get("nome") or f"status {r.status_id}"
         ordine = [r.applicata_at or "", r.id]
-        suoi = _dalle_passive(d, nome=nome, status_id=r.status_id, stack=r.stack, valore=r.valore, ordine=ordine,
-                              istanza=r.id)
-        # la passiva che porta «Statistica modificata»: se più d'una, prima quella senza condizione d'uso
-        modifica = min((c for c in d.get("comportamenti") or () if c["flag"] == FLAG_MODIFICA),
-                       key=lambda c: c.get("condizione") is not None, default=None)
-        if modifica is not None:  # «Statistica modificata»: bersaglio e valore li legge dall'istanza dello status
-            fatti = calcolo.da_modifica(nome=nome, status_id=r.status_id, valore=r.valore, statistica_id=r.statistica_id,
+        suoi = _righe_dello_status(d, nome=nome, status_id=r.status_id, stack=r.stack, valore=r.valore, ordine=ordine,
+                                   istanza=r.id)
+        if FLAG_MODIFICA in (d.get("flags") or ()):  # «Modifica»: bersaglio e valore li legge dall'istanza
+            suoi += calcolo.da_modifica(nome=nome, status_id=r.status_id, valore=r.valore, statistica_id=r.statistica_id,
                                         derivata=r.chiave if r.chiave in rules.DERIVATE else None, ordine=ordine,
                                         istanza=r.id)
-            for m in fatti:  # D112: vale con la condizione d'uso della passiva, come ogni sua riga
-                m["condizione"] = modifica.get("condizione")
-            suoi += [_sotto_lo_status(m, {"id": modifica["abilita_id"], "nome": modifica["abilita"]}, r.status_id)
-                     for m in fatti]
-        if not r.visibile_al_giocatore:  # D53: agisce, ma né il suo nome né quello dell'abilità li legge il giocatore
+        if not r.visibile_al_giocatore:  # D53: agisce, ma il suo nome lo legge solo il Master
             for m in suoi:
                 m["origine"]["nascosto"] = True
-                m["origine"]["fonte_nascosta"] = True
         out += suoi
     for t in tratti:
         d = defs.get(t["status_id"]) or {}
         nome = f"{d.get('nome') or 'status'} ({t['fonte']})"
-        out += _dalle_passive(d, nome=nome, status_id=t["status_id"], stack=t["stack"], valore=t["valore"],
-                              ordine=[t.get("acquisito_at") or "", t["concessione_id"]])
+        out += _righe_dello_status(d, nome=nome, status_id=t["status_id"], stack=t["stack"], valore=t["valore"],
+                                   ordine=[t.get("acquisito_at") or "", t["concessione_id"]])
     return out
 
 
-def _sotto_lo_status(m: dict, passiva: Mapping, status_id: int | None) -> dict:
-    """Un modificatore che viene da un'abilità passiva concessa da uno status addosso: nella spiegazione porta il
-    nome dell'abilità e, sotto, lo status da cui viene («Corpo provato dalla morte», concessa da «Debolezza
-    post-mortem ×2»), come ogni bonus concesso da una fonte (D82). `m` è ciò che ha calcolato app/calcolo.py: il suo
-    nome è quello dello status, con gli stack."""
-    o = m["origine"]
-    o.update(fonte_nome=o.get("nome"), fonte_id=status_id, fonte_tipo="status", vincolata=True,
-             nome=passiva.get("nome") or o.get("nome"), abilita_id=passiva.get("id"))
-    return m
-
-
-def _dalle_passive(d: Mapping, **istanza) -> list[dict]:
-    """I modificatori che un'istanza di status dà a chi la porta, **dalle abilità passive che lo status concede**
-    (D112): le righe della definizione ricomposta (`status.definizioni`: proprie ed ereditate), valutate con
-    l'intensità e gli stack dell'istanza da `calcolo.da_status`, l'unico punto che decide quanto vale una riga su
-    un'istanza. Contano come effetto **attivo**, attivato quando lo status è stato applicato (D17). Ogni riga tiene
-    la condizione d'uso della sua passiva (`condizione`) e, per l'intensità di uno status, lo status indicato."""
+def _righe_dello_status(d: Mapping, **istanza) -> list[dict]:
+    """Le righe della definizione `d` (ereditate, poi proprie) valutate sull'istanza; ognuna tiene, per l'intensità
+    di uno status, lo status indicato (`status_id`)."""
     righe = [*(d.get("modificatori_ereditati") or ()), *(d.get("modificatori") or ())]
     out = []
     for r, m in zip(righe, calcolo.da_status(righe, **istanza)):
-        m["condizione"] = r.get("condizione")
-        m["status_id"] = r.get("status_id")
-        out.append(_sotto_lo_status(m, r.get("passiva") or {}, istanza.get("status_id")))
+        if r.get("status_id") is not None:
+            m["status_id"] = r["status_id"]
+        out.append(m)
     return out
 
 
 def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = None) -> list[dict]:
     """**Tutti i modificatori che valgono per un portatore adesso** (SCHEMA §3.8), nella forma che la funzione unica
     riceve (app/calcolo.py): prima i passivi (le abilità passive che possiede, da qualunque fonte vengano: un
-    titolo, un talento, una classe, la razza, una specializzazione, il Master), poi quelli degli status che ha
-    addosso, nell'ordine in cui sono stati applicati.
+    titolo, un talento, una classe, la razza, uno status, una specializzazione, il Master), poi quelli degli status
+    che ha addosso, nell'ordine in cui sono stati applicati.
     `in_uso` (D112) = le definizioni delle abilità che sta usando, con i loro antenati (`uso.paradigma`, `attivi`):
     le righe di un'abilità passiva con una condizione d'uso valgono solo se l'abilità indicata è fra quelle. Senza
     (la scheda, fuori da un'azione) **tacciono**: restano nell'elenco con `tace`, e la spiegazione di ogni numero
@@ -690,31 +676,21 @@ def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = N
 SEED_MALUS_MORTE_PCT = -10.0
 SEED_BONUS_MORTE_EXP = 50.0
 SEED_DERIVATA_EXP = "bonusExp"
-
-
-# D112: ciò che i due status della morte fanno ai numeri sono due abilità passive, che gli status concedono in modo
-# vincolato. I nomi sono proposte (D26); la revisione 0033 scrive gli stessi nei DB esistenti.
-SEED_PASSIVE_MORTE = {
-    "malus_morte": {"nome": "Corpo provato dalla morte",
-                    "descrizione": "−10% a ogni statistica, per ogni stack dello status che la concede."},
-    "bonus_morte": {"nome": "Esperienza della rinascita", "descrizione": "+50 al Bonus EXP."}}
+FLAG_MORTE = ("malus_morte", "bonus_morte")
 
 
 def assicura_seed(db: Session) -> None:
-    """Per i DB ricreati da zero (sviluppo e test), dopo il seed degli status: ciò che i due status della morte fanno
-    ai numeri. **Uno status non porta righe (D82, D112)**: nasce un'abilità passiva che le porta («Corpo provato
-    dalla morte», «Esperienza della rinascita») e lo status la concede in modo vincolato. Uno status che dà già dei
-    modificatori, suoi o ereditati, non si tocca."""
+    """Per i DB ricreati da zero (sviluppo e test), dopo il seed degli status: i modificatori di partenza dei due
+    status della morte, **sullo status** (D113: lo status agisce in proprio), come li scrive la revisione 0017 e come
+    li riporta la 0036. Uno status che ha già dei modificatori, suoi o ereditati, non si tocca."""
     from . import status as ST  # import locale: status usa questo modulo
-    defs = {d["id"]: d for d in ST.definizioni(db)}
     statistiche = list(db.scalars(select(Statistica.voce_id).order_by(Statistica.voce_id)))
     righe = {"malus_morte": [{"bersaglio_tipo": "statistica", "statistica_id": st, "tipo": "aumenta",
                               "valore": SEED_MALUS_MORTE_PCT} for st in statistiche],
              "bonus_morte": [{"bersaglio_tipo": "derivata", "derivata": SEED_DERIVATA_EXP, "tipo": "somma",
                               "valore": SEED_BONUS_MORTE_EXP}]}
-    for flag, s in SEED_PASSIVE_MORTE.items():
-        for sid, d in defs.items():
-            if flag not in d["flags_propri"] or d["modificatori"] or d["modificatori_ereditati"]:
-                continue
-            ST.aggiungi_bonus(db, sid, [{"nome": ST.nome_passiva_libero(db, s["nome"]), "descrizione": s["descrizione"],
-                                         "vincolata": True, "modificatori": righe[flag]}])
+    for d in ST.definizioni(db):
+        for flag in FLAG_MORTE:
+            if flag in d["flags_propri"] and not d["modificatori"] and not d["modificatori_ereditati"]:
+                imposta_di_voce(db, d["id"], righe[flag])
+                break

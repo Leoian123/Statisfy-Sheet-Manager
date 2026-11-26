@@ -28,9 +28,9 @@ FLAGS = {
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
     "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
-    # Passo 6, D112: ciò che il motore di combattimento legge su chi ha addosso uno status. Il testo è quello
-    # mostrato nell'editor delle meccaniche. I **comportamenti** (`COMPORTAMENTI`, più sotto) stanno sulle abilità
-    # passive che lo status concede; gli altri (quando finisce, come si legge il valore) sono dello status.
+    # Passo 6, D113: ciò che il motore di combattimento legge su chi ha addosso uno status. Il testo è quello
+    # mostrato nell'editor delle meccaniche. I **comportamenti** (`COMPORTAMENTI`, più sotto) li porta lo status, e
+    # anche un'abilità passiva; gli altri (quando finisce, come si legge il valore) sono solo dello status.
     "salta_turno": "Salta il turno",
     "si_rompe_colpito": "Finisce quando subisce danno",
     "si_rompe_agisce": "Finisce quando agisce",
@@ -309,12 +309,12 @@ def imposta_x(db: Session, voce: Voce, x_ciclo: int | None) -> Voce:
 # ---------------------------------------------------------------- editor del catalogo
 
 # I flag che l'editor del catalogo lascia mettere e togliere su ogni tipo di voce. Quelli degli status li elenca
-# app/status.py (FLAG_PROPRI). Un flag fuori dal suo tipo non farebbe nulla: nessun codice lo leggerebbe.
-# D112: **i comportamenti**. Sono i flag che dicono che cosa succede a chi possiede un'abilità passiva («salta il
-# turno», «assorbe danni», «subisce valore danni a inizio turno»…). Stanno sulle abilità passive, mai sugli status:
-# uno status li dà a chi lo porta concedendo la passiva che ne porta uno (app/status.py, app/passive.py). Un
-# comportamento con un numero («+valore%») lo legge dall'intensità di chi concede la passiva. L'ordine è quello
-# mostrato da sempre nell'editor delle meccaniche.
+# app/status.py (FLAG_STATUS). Un flag fuori dal suo tipo non farebbe nulla: nessun codice lo leggerebbe.
+# D112, D113: **i comportamenti**. Sono i flag che dicono che cosa succede a chi li ha («salta il turno», «assorbe
+# danni», «subisce valore danni a inizio turno»…). Li porta ciò che agisce: uno **status**, che agisce in proprio su
+# chi lo porta (D113), oppure un'**abilità passiva**, di qualunque fonte (D119: il sistema non limita i pezzi). Un
+# comportamento con un numero («+valore%») lo legge dall'intensità: dell'istanza dello status, oppure quella con cui
+# la fonte concede la passiva. L'ordine è quello mostrato da sempre nell'editor delle meccaniche.
 COMPORTAMENTI = (
     "salta_turno", "immobilizzato", "silenzio", "disarmo", "provocazione", "charme", "confuso", "non_bersagliabile",
     "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura", "danno_bonus", "furto_vita", "riflesso",
