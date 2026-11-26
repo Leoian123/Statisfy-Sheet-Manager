@@ -617,11 +617,15 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
         ordine = [r.applicata_at or "", r.id]
         suoi = _dalle_passive(d, nome=nome, status_id=r.status_id, stack=r.stack, valore=r.valore, ordine=ordine,
                               istanza=r.id)
-        modifica = next((c for c in d.get("comportamenti") or () if c["flag"] == FLAG_MODIFICA), None)
+        # la passiva che porta «Statistica modificata»: se più d'una, prima quella senza condizione d'uso
+        modifica = min((c for c in d.get("comportamenti") or () if c["flag"] == FLAG_MODIFICA),
+                       key=lambda c: c.get("condizione") is not None, default=None)
         if modifica is not None:  # «Statistica modificata»: bersaglio e valore li legge dall'istanza dello status
             fatti = calcolo.da_modifica(nome=nome, status_id=r.status_id, valore=r.valore, statistica_id=r.statistica_id,
                                         derivata=r.chiave if r.chiave in rules.DERIVATE else None, ordine=ordine,
                                         istanza=r.id)
+            for m in fatti:  # D112: vale con la condizione d'uso della passiva, come ogni sua riga
+                m["condizione"] = modifica.get("condizione")
             suoi += [_sotto_lo_status(m, {"id": modifica["abilita_id"], "nome": modifica["abilita"]}, r.status_id)
                      for m in fatti]
         if not r.visibile_al_giocatore:  # D53: agisce, ma né il suo nome né quello dell'abilità li legge il giocatore

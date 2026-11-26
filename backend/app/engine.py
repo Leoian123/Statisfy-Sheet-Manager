@@ -56,8 +56,19 @@ Che cosa una passiva che vale aggiunge a un'azione: i suoi effetti «al lancio»
 rider, i suoi effetti «dopo un'abilità»; e le sue righe `modificatori` sul **costo** dell'azione (`costo_di`) e
 sull'**intensità di uno status** che l'azione applica (`add_status`). Lo status nato così porta il suo numero già
 cambiato, per chiunque lo riceva: non ricorda da quale abilità passiva viene.
-**I flag di comportamento** (salta il turno, silenzio, riflesso, scudo…) il motore li legge **dagli status** che il
-combattente ha addosso (`statuses(c, flag)`, `has`), con `mod` e `valore` dell'istanza: li prepara app/status.py.
+**I comportamenti** (salta il turno, silenzio, riflesso, scudo…: `catalogo.COMPORTAMENTI`) sono di un'abilità
+passiva, e il motore li legge **in un punto solo** (`statuses(c, flag)`, `has`), da due parti che non si contano mai
+due volte (D112, pacchetto E):
+- dagli **status** che il combattente ha addosso: `mod` dell'istanza = {flag: True oppure l'elenco degli id delle
+  abilità della condizione d'uso}, con `valore` e stack dell'istanza (li prepara app/status.py, `mod_di`). È la via
+  di ciò che uno status concede, per un personaggio e per una creatura (che non ha abilità del catalogo);
+- dalle sue **abilità passive** avute da ogni altra fonte (un titolo, un talento, la classe, la razza, una
+  specializzazione, il Master): `ab["comportamenti"]` = {flags, valore}, che `statuses` mostra nella forma di uno
+  status (`come_status`), senza metterlo fra gli status. Una passiva avuta per uno status non li porta: li ha già
+  lo status.
+In tutti e due i casi **vale la condizione d'uso della passiva**: un comportamento «usando Scudo» c'è solo mentre il
+combattente agisce usando Scudo (`in_uso`: l'azione in corso, che `Ctx` tiene scritta sul combattente in `_attivi`
+per la durata dell'azione e toglie all'uscita; non si salva mai).
 `antenati` = le definizioni da cui l'abilità deriva
 (D64: una specializzazione è anche la disciplina madre, per chi la cita). Le ricariche: `cooldown{chiave: turni}` per
 quelle in turni e `ricarica_lunga{chiave: secondi}` per quelle in tempo di gioco (D73), che a fine turno perdono i
@@ -183,6 +194,7 @@ class Ctx:
             self.valori[cid] = dict(uso["valori"])
         else:
             self.valori.pop(cid, None)
+        self.specchia()
         try:
             yield
         finally:
@@ -191,6 +203,19 @@ class Ctx:
                     tab.pop(cid, None)
                 else:
                     tab[cid] = prima
+            self.specchia()
+
+    def specchia(self) -> None:
+        """Scrive su ogni combattente l'azione che sta compiendo (`_attivi` = le definizioni in uso), e la toglie a
+        chi non sta agendo: è da lì che `statuses`, `has` e `stat` leggono la condizione d'uso di un comportamento
+        o di una riga, senza che ogni chiamata debba portarsi dietro il contesto (`in_uso`). Va richiamata ogni
+        volta che `azione` cambia. Fuori da un'azione nessun combattente ha `_attivi`: non arriva mai a chi salva."""
+        for cid, c in (self.s.get("combattenti") or {}).items():
+            a = self.azione.get(cid)
+            if a is None:
+                c.pop("_attivi", None)
+            else:
+                c["_attivi"] = sorted(a.get("attivi") or ())
 
     def accoda(self, evento: str, di: str, altro: str) -> None:
         """Mette in coda un evento per chi ascolta (`drain`), **con l'azione in corso in quel momento** (D112): quando
@@ -286,10 +311,70 @@ def allies_of(s: dict, c: dict) -> list[dict]:
     return [x for x in alive(s) if x["lato"] == c["lato"]]
 
 
+def in_uso(c: dict):
+    """Le definizioni in uso nell'azione che il combattente sta compiendo (D112), o None se non sta agendo: ciò che
+    `Ctx.specchia` gli ha scritto addosso. È con questo che si legge una condizione d'uso (`vale_con`)."""
+    return c.get("_attivi")
+
+
+def porta(c: dict, x: dict, flag: str) -> bool:
+    """**L'istanza `x` (uno status di `c`, o una sua passiva vista come status) dà a `c` quel comportamento adesso?**
+    `x["mod"][flag]` è True (sempre) oppure l'elenco degli id delle abilità della condizione d'uso: in quel caso
+    solo mentre `c` agisce usando una di quelle (D112). Un flag che non c'è, no."""
+    v = (x.get("mod") or {}).get(flag)
+    if not isinstance(v, (list, tuple)):
+        return bool(v)
+    attivi = in_uso(c) or ()
+    return any(i in attivi for i in v)
+
+
+def come_status(c: dict, ab: dict) -> dict | None:
+    """**I comportamenti di un'abilità passiva che `c` possiede, nella forma di uno status** (D112, pacchetto E): è
+    così che `statuses` li dà a chi li legge, senza un secondo percorso per ogni comportamento. Non è uno status:
+    non sta in `c["status"]`, non si dissolve, non si salva, non ha durata né fonte. None se l'abilità non porta
+    comportamenti o se la sua condizione d'uso non è vera adesso.
+    `valore` = l'intensità con cui la fonte concede l'abilità. Ciò che un comportamento **consuma** resta scritto
+    sul combattente (`passive_spese`, per abilità): lo scudo già assorbito e il salvavita già usato valgono per
+    tutto lo scontro, e non tornano a ogni lettura."""
+    comp = ab.get("comportamenti") or {}
+    flags = [f for f in comp.get("flags") or () if f in ST.MODIFICATORI]
+    if not flags or not vale_con(in_uso(c), ab):
+        return None
+    spese = (c.get("passive_spese") or {}).get(chiave_uso(ab)) or {}
+    valore = num(comp.get("valore"))
+    if "salvavita" in flags and spese.get("salvavita"):
+        flags.remove("salvavita")
+    if "scudo" in flags:
+        if valore - num(spese.get("scudo")) <= 0:
+            flags.remove("scudo")
+        elif flags == ["scudo"]:  # lo scudo che resta; con altri comportamenti il numero è il loro, intero
+            valore -= num(spese.get("scudo"))
+    if not flags:
+        return None
+    return {"nome": ab.get("nome") or "", "polarita": "buono", "stack": 1, "turni": 0, "valore": valore, "stat": "",
+            "fonte": "", "mod": {f: True for f in flags}, "dispellabile": False, "negativo": False,
+            "status_id": None, "durata_s": None, "passiva": chiave_uso(ab)}
+
+
+def spendi(c: dict, x: dict, flag: str, quanto: float = 1) -> None:
+    """Segna che il comportamento `flag` di una passiva (`come_status`) è stato consumato di `quanto`."""
+    if x.get("passiva") is not None:
+        suoi = c.setdefault("passive_spese", {}).setdefault(x["passiva"], {})
+        suoi[flag] = num(suoi.get(flag)) + quanto
+
+
 def statuses(c: dict, mod: str | None = None) -> list[dict]:
+    """Senza `mod`: gli status che il combattente ha addosso. Con `mod` (un comportamento o un flag di `mod`):
+    **tutto ciò che glielo dà adesso**, da qualunque fonte (D112): gli status addosso che lo portano e le sue
+    abilità passive che lo portano (`come_status`), ognuno solo se la sua condizione d'uso è vera (`porta`)."""
     out = c.get("status") or []
     if mod:
-        out = [x for x in out if (x.get("mod") or {}).get(mod)]
+        out = [x for x in out if porta(c, x, mod)]
+        for ab in c.get("abilita") or []:
+            if mod in ((ab.get("comportamenti") or {}).get("flags") or ()):
+                x = come_status(c, ab)
+                if x is not None and x["mod"].get(mod):
+                    out.append(x)
     return out
 
 
@@ -334,19 +419,33 @@ def modificatori_vivi(s: dict | None, c: dict) -> list[dict]:
     - le righe di `modificatore` della definizione dello status (proprie ed ereditate: viaggiano con il catalogo
       nello stato), con gli stack e l'intensità dell'istanza;
     - lo status «Modifica» (flag `stat_mod`): è l'istanza a dire quale statistica di combattimento cambia e di quanto.
-    L'ordine di attivazione è quello in cui gli status sono arrivati sul combattente."""
+    L'ordine di attivazione è quello in cui gli status sono arrivati sul combattente.
+    **Una riga la cui passiva ha una condizione d'uso la porta in `condizione`** (D112): chi legge l'elenco decide se
+    vale (`vivi_con`). Lo status «Modifica» concesso con una condizione d'uso c'è solo mentre `c` agisce così."""
     tab = catalogo(s) if s else {}
     out: list[dict] = []
     for i, x in enumerate(c.get("status") or []):
         righe = ST.definizione(tab, x.get("status_id")).get("modificatori") if tab else None
         if righe:
-            out += calcolo.da_status(righe, nome=x.get("nome") or "status", status_id=x.get("status_id"),
-                                     stack=x.get("stack"), valore=x.get("valore"), ordine=["", i], istanza=x.get("istanza"))
-        if (x.get("mod") or {}).get("stat_mod") and x.get("stat"):
+            fatti = calcolo.da_status(righe, nome=x.get("nome") or "status", status_id=x.get("status_id"),
+                                      stack=x.get("stack"), valore=x.get("valore"), ordine=["", i], istanza=x.get("istanza"))
+            for r, m in zip(righe, fatti):  # D112: la condizione d'uso della passiva che porta la riga
+                if r.get("condizione"):
+                    m["condizione"] = r["condizione"]
+                if r.get("status_id") is not None:  # l'intensità di uno status: quale
+                    m["status_id"] = r["status_id"]
+            out += fatti
+        if porta(c, x, "stat_mod") and x.get("stat"):
             out += calcolo.da_modifica(nome=x.get("nome") or "Modifica", status_id=x.get("status_id"),
                                        valore=x.get("valore"), derivata=str(x["stat"]), ordine=["", i],
                                        istanza=x.get("istanza"))
     return out
+
+
+def vivi_con(s: dict | None, c: dict, attivi) -> list[dict]:
+    """I modificatori vivi di `c` **che valgono con quelle definizioni in uso** (`attivi`; None = non sta agendo):
+    una riga con una condizione d'uso non vera non c'è (`calcolo.condizione_vera`, la regola di ogni passiva)."""
+    return [m for m in modificatori_vivi(s, c) if calcolo.condizione_vera(m.get("condizione"), attivi or ())]
 
 
 def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None) -> float:
@@ -365,7 +464,7 @@ def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None) -
     if key == "evasione" and has(c, "immobilizzato"):
         return 0.0
     da = valori if valori and key in (valori.get("stat") or {}) else c
-    vivi = calcolo.per_derivata(modificatori_vivi(s, c), key)
+    vivi = calcolo.per_derivata(vivi_con(s, c, in_uso(c)), key)
     fermo = num((da.get("stat") or {}).get(key))
     if not vivi:
         return fermo
@@ -465,7 +564,7 @@ def usi_per_ricarica(s: dict | None, c: dict, ab: dict) -> int:
     leggono qui dallo stato, dal vivo."""
     aid = ab.get("abilita_id")
     fissi = (ab.get("usi_ricarica") or {}).get("mods") or []
-    vivi = calcolo.per_usi_ricarica(modificatori_vivi(s, c), aid)
+    vivi = calcolo.per_usi_ricarica(vivi_con(s, c, voci_di(ab)), aid)  # si leggono usando quell'abilità (2331)
     return calcolo.usi_per_ricarica([*fissi, *vivi])["usi"]
 
 
@@ -883,7 +982,8 @@ def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label:
         return 0.0
     a, b, fede = num(p.get("a")), num(p.get("b")), num(p.get("fede"))
     c, grado = p.get("c"), max(1.0, num((ab or {}).get("grado") or 1))
-    vivi = calcolo.per_potenza(modificatori_vivi(ctx.s, src), (ab or {}).get("abilita_id"), (ab or {}).get("istanza_id"))
+    vivi = calcolo.per_potenza(vivi_con(ctx.s, src, in_uso(src)), (ab or {}).get("abilita_id"),
+                               (ab or {}).get("istanza_id"))
     esito = potenza_esito(a, b, fede, [*(p.get("mods") or []), *vivi], c=c, grado=grado)
     pot = esito["valore"]
     pct = pct_potenza(eff.formula)
@@ -979,6 +1079,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                 break
             a = min(num(sh.get("valore")), rest)
             sh["valore"] = num(sh.get("valore")) - a
+            spendi(tgt, sh, "scudo", a)  # lo scudo di una passiva: ciò che ha assorbito resta scritto
             rest -= a
             if a:
                 ctx.log(f"{sh['nome']} di {tgt['nome']} assorbe {fmt(a)}.", "colpo", "master" if nascosti(sh) else None)
@@ -1056,7 +1157,8 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
     sv = statuses(tgt, "salvavita")
     if sv:
         tgt["hp"] = 1.0
-        tgt["status"] = [x for x in tgt["status"] if x is not sv[0]]
+        tgt["status"] = [x for x in tgt.get("status") or [] if x is not sv[0]]
+        spendi(tgt, sv[0], "salvavita")  # quello di una passiva vale una volta per scontro
         ctx.log_status(sv[:1], f"{sv[0]['nome']}: {tgt['nome']} resta a 1 HP.", f"{tgt['nome']} resta a 1 HP.", "colpo")
         return
     tgt["vivo"] = False
@@ -1138,7 +1240,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     else:
         st = {"nome": nome, "polarita": (polarita if etichetta else "") or d.get("polarita") or polarita or "cattivo",
               "stack": max(1, min(smax, stack)), "turni": ST.turni_di(secondi), "valore": valore, "stat": stat_key,
-              "fonte": src["id"], "mod": {f: True for f in flags if f in ST.MODIFICATORI},
+              "fonte": src["id"], "mod": ST.mod_di(d),
               "dispellabile": d.get("dispellabile", True), "negativo": "valore_negativo" in flags, "status_id": sid,
               "durata_s": secondi or None}
         if origine is not None:
@@ -1600,6 +1702,7 @@ def drain(ctx: Ctx):
         # rispondono le sue abilità passive senza condizione d'uso (`vale`)
         qui = (ctx.azione, ctx.valori)
         ctx.azione, ctx.valori = azione, valori
+        ctx.specchia()
         try:
             for ab, m in listeners(owner):
                 effs = [e for e in m.effetti if e.trigger.evento == ev]
@@ -1617,6 +1720,7 @@ def drain(ctx: Ctx):
                 ctx.depth -= 1
         finally:
             ctx.azione, ctx.valori = qui
+            ctx.specchia()
 
 
 def enemy_acted(ctx: Ctx, actor: dict, kind: str):
@@ -2004,7 +2108,7 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
     usano l'inizio del turno in uno scontro e il tempo che passa fuori dagli scontri (D48, app/status_istanze.py).
     Se lo status è nascosto al giocatore (D53) le righe che lo nominano sono solo per il Master: i giocatori leggono
     quanti HP cambiano, senza il perché."""
-    mod = st.get("mod") or {}
+    mod = {f: porta(c, st, f) for f in ("tick_danno", "tick_cura")}  # D112: con la condizione d'uso, se c'è
     v = num(st.get("valore")) * max(1, int(st.get("stack", 1)))
     if v <= 0 or not (mod.get("tick_danno") or mod.get("tick_cura")):
         return
@@ -2036,7 +2140,9 @@ def start_turn(ctx: Ctx, c: dict):
     rex = sum(int(num(x.get("valore") or 1)) for x in statuses(c, "reazioni_extra"))
     c["azioni"] = {"principale": 1 + extra, "bonus": 1, "reazione": 1 + rex}
     c["lancio_doppio"] = False
-    for st in list(c.get("status") or []):
+    # D112: scattano gli status addosso e i danni o le cure a turno di una passiva avuta da un'altra fonte
+    for st in [*(c.get("status") or []), *(x for f in ("tick_danno", "tick_cura") for x in statuses(c, f)
+                                            if x.get("passiva") is not None)]:
         scatto_status(ctx, c, st)
     if not c.get("vivo", True):
         return
