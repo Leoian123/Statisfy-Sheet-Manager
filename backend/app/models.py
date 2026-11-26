@@ -637,10 +637,10 @@ class Dio(Base):
 
 class Status(Base):
     """Definizione di uno status: voce del catalogo (nome, descrizione) più ciò che il motore ne legge (passo 6, D4).
-    **Uno status non porta né comportamenti né modificatori propri (D112)**: ciò che cambia qualcosa per chi lo porta
-    («salta il turno», «assorbe danni», «−10% a ogni statistica») sta su abilità passive del catalogo che lo status
-    concede in modo vincolato (`concessione`). Sulla sua voce restano i flag che lo descrivono: quando finisce, come
-    si legge il suo valore (`voce_flag`, app/status.py `FLAG_PROPRI`). `parent_id` è la
+    **Lo status agisce in proprio (D113)**: ciò che fa a chi lo porta («salta il turno», «assorbe danni», «−10% a ogni
+    statistica») sta sulla sua voce, comportamenti fra i flag (`voce_flag`) e numeri fra le righe di `modificatore`.
+    Può anche concedere abilità (`concessione`). «Alla scadenza applica» (D113 §6): `alla_scadenza_status_id` per
+    `alla_scadenza_secondi`, anche lo status stesso (D119). `parent_id` è la
     derivazione: «Veleno forte» deriva da «Veleno», ne eredita i flag, ciò che concede e i campi lasciati vuoti, e per il motore è
     anche un Veleno (app/status.py, `catena_di`); gli altri genitori, oltre al primo, stanno in `status_genitore`
     (D122). **La regola di ramo (D122)**: `unibile` dice se gli status che discendono da questo possono stare insieme
@@ -665,11 +665,11 @@ class Status(Base):
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("tipo_danno_sistema IS NULL OR tipo_danno_voce_id IS NULL", name="tipo_danno"),
-        # D113 §6, revisione 0039: «alla scadenza applica», tutte e due vuote o tutte e due piene; mai lo status stesso
+        # D113 §6, revisione 0039: «alla scadenza applica», tutte e due vuote o tutte e due piene (può essere lo
+        # status stesso: D119)
         CheckConstraint("(alla_scadenza_status_id IS NULL AND alla_scadenza_secondi IS NULL) OR "
                         "(alla_scadenza_status_id IS NOT NULL AND alla_scadenza_secondi IS NOT NULL "
                         "AND alla_scadenza_secondi >= 1)", name="alla_scadenza"),
-        CheckConstraint("alla_scadenza_status_id IS NULL OR alla_scadenza_status_id <> voce_id", name="alla_scadenza_altro"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
@@ -1269,7 +1269,8 @@ class Modificatore(Base):
 class Titolo(Base):
     """Un titolo del catalogo (D9): voce (nome, descrizione, altri nomi) più `rarita` (chiave del vocabolario chiuso;
     vuota = non ancora definita, D6) e `unico` (un solo possessore). Ciò che fa sono i suoi **tratti**: righe di
-    `modificatore` (i bonus, fonte `passiva`) e di `concessione` (le abilità e gli status che concede).
+    `fonte_statistica` (i bonus fissi alle statistiche, D113 §3) e di `concessione` (le abilità e gli status che
+    concede; ogni bonus con una condizione è una passiva concessa).
     Solo app/titoli.py la legge e la scrive."""
     __tablename__ = "titolo"
     __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),)
@@ -1281,7 +1282,8 @@ class Titolo(Base):
 
 class Concessione(Base):
     """«Una fonte concede un'entità» (D18, D80, D82): un solo meccanismo per titoli, talenti, classi e razze, ed è
-    **tutto** ciò che una fonte dà (un bonus è una passiva concessa: una fonte non ha righe di `modificatore`).
+    ciò che una fonte dà, oltre ai bonus fissi alle statistiche (`fonte_statistica`, D113 §3): un bonus con una
+    condizione è una passiva concessa (una fonte non ha righe di `modificatore`). Concede anche uno status (D81).
     `fonte_id` = chi concede, `oggetto_id` = che cosa (il tipo di entità è `voce.tipo` dell'oggetto: un'abilità, uno
     status). `vincolata` (D80, scelta 1000): vera = vale solo finché il personaggio ha la fonte, e si calcola in
     lettura; falsa (predefinito) = consegnata al personaggio quando riceve la fonte, e da lì è sua. `parametri` =
@@ -1420,7 +1422,7 @@ class RollTitolo(Base):
 class Talento(Base):
     """Un talento del catalogo (passo 10; D18, SCHEMA.md §3.7): la voce (nome, descrizione, altri nomi) più `rarita`,
     una chiave del vocabolario chiuso o vuota = non ancora definita. Gli effetti sono la descrizione (D18); ciò che
-    cambia ai numeri e ciò che concede sono righe di `modificatore` (fonte `passiva`) e di `concessione`, lo stesso
+    cambia ai numeri e ciò che concede sono righe di `fonte_statistica` (D113 §3) e di `concessione`, lo stesso
     meccanismo dei titoli. Solo app/talenti.py la legge e la scrive."""
     __tablename__ = "talento"
     __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),)

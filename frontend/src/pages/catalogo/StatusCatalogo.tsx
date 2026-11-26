@@ -235,7 +235,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
           <span className="ct-colore">
             <select className="input" value={m.scad_id ?? ""} aria-label="Status da applicare alla scadenza" onChange={(e) => scegliScadenza(e.target.value ? Number(e.target.value) : null)}>
               <option value="">{genitore?.alla_scadenza ? `da ${genitore.nome}: ${genitore.alla_scadenza.nome} per ${durataTesto(genitore.alla_scadenza.secondi, dati.turno_secondi)}` : "— niente —"}</option>
-              {dati.status.filter((s) => s.id !== status?.id && (!s.archiviata || s.id === m.scad_id))
+              {dati.status.filter((s) => !s.archiviata || s.id === m.scad_id)
                 .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it")).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
             </select>
             <input className="input num" inputMode="decimal" value={m.scad_durata} aria-label="Per quanto tempo" disabled={m.scad_id == null}

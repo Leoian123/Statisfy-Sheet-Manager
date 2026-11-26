@@ -1121,3 +1121,43 @@ Piano in [PIANO_D112.md](PIANO_D112.md); pacchetti in [D112_A.md](D112_A.md), [D
 24. **Il test sulle parole c'è anche per il backend** (`tests/test_d112_parole.py`): nessun file di `backend/app` contiene «passiva generale», «passiva di nodo», «passiva di fine ciclo». Nei documenti di `docs/migrazione` quelle parole restano dove raccontano la storia delle decisioni superate.
 25. **La modalità dimostrativa del frontend e il mockup statico** non conoscono nulla di D112.
 26. **`docs/API.md`** ha una sezione «D112» con ciò che vale adesso; le sezioni più vecchie sono corrette dove dicevano il contrario, e la sezione di D105–D106 è segnata come superata. In più sono state scritte due rotte che mancavano: `GET /api/legami/gettoni` e il simulatore di danno.
+
+## D113–D122
+
+Dettagli in [PIANO_D113.md](PIANO_D113.md) e nei file dei pacchetti: [D113_A.md](D113_A.md), [D113_B.md](D113_B.md), [D113_C.md](D113_C.md), [D113_D.md](D113_D.md), [D120_D122.md](D120_D122.md). Le scelte sono in [DECISIONI.md](DECISIONI.md), blocco «D113–D122 (2500–2649)». Le domande «manca un pezzo?» sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D113–D122».
+
+**Da guardare prima di tutto**
+
+1. **Le schermate nuove non sono mai state aperte in un browser.** Editor degli status («Alla scadenza applica», regola di ramo, più genitori), scheda della passiva («Quando applica uno status, aggiunge», il dato dei comportamenti, le eccezioni), lista delle statistiche di titoli, classi, razze e talenti. Le provano solo il controllo dei tipi e i test del frontend.
+2. **Cambia il tavolo con D122: uno status e un suo derivato non convivono più**, e nemmeno due derivati dello stesso status, se il loro ramo non dichiara `unibile` = sì. Un capostipite che non dichiara nulla vale «no». Resta il derivato, poi la priorità più alta, poi il nuovo. Sui dati veri non c'è nessun derivato, quindi oggi non cambia nulla; ma ogni derivato che crei d'ora in poi segue questa regola. Se vuoi che convivano, dichiara `unibile` = sì sul capostipite del ramo.
+3. **La categoria «forma» è diventata un albero.** «Forma» (id 71) è il capostipite e dichiara `unibile` = no; la colonna `categoria` non c'è più. Le trasformazioni del druido si scrivono come derivati di «Forma». Nessuna meccanica usava ancora `trasforma`.
+4. **La nota sulla scheda di Dante**: l'«altro» +25 della Fortuna viene, dice la nota, «dal talento Re dei Giochi». Se il Master gli dà il titolo «Re dei Giochi», il +10 del titolo (riga di `fonte_statistica`, vincolata) si somma a quel +25. Toglierlo o no lo decidi tu sulla scheda.
+5. **Il danno «puro» e le resistenze** (comportamento di oggi, non cambiato): nessuna resistenza lo riduce, nemmeno una resistenza «a ogni tipo di danno», né quelle fisse della scheda; ignora anche scudi, blocco e difesa. Le vulnerabilità invece valgono (senza tipo, a ogni tipo o al tipo «puro»), e anche il Marchio. La regola sta in una funzione sola (`tipi_danno.coperto`): se ne vuoi un'altra, si cambia lì.
+
+**Cosa cambia al tavolo**
+
+6. **Lo status agisce di nuovo in proprio** (D113, revisione `0036`): comportamenti e numeri sono scritti sullo status, non più su 30 passive concesse. Sui dati veri le 30 passive nate con la `0033` sono sparite; restano «Re dei Giochi» e «Incantatore». I numeri dei personaggi non cambiano.
+7. **«Re dei Giochi»** dà Fortuna +10 e raddoppia il contributo della Fortuna in ogni formula che la legge (Bonus Fortuna ed Evasione), non solo nel Bonus Fortuna. Nessuno ha il titolo nei dati veri.
+8. **«All In»** rende integrale il contributo della Fortuna per 60 secondi; alla scadenza arriva da sola la «Sfortuna» per 24 ore (contributo negativo, non dissolvibile). Il Master non riceve più l'avviso di scadenza di «All In».
+9. **Il Bonus Fortuna entra nei tiri** (D117): chi ha la Fortuna colpisce di più e fa più critici (Dante: +13,33 sul tiro per colpire). Il critico non va oltre il 75%.
+10. **Scudo e salvavita di una passiva** tornano interi quando finisce la sua ricarica; senza ricarica tornano interi dopo ogni uso (prima: una volta per scontro). L'editor avvisa.
+11. **Una resistenza, una vulnerabilità o «Statistica modificata» su una passiva senza il loro dato non si salvano**, e se erano scritte prima non agiscono (D121). Nei dati veri non ce n'è nessuna.
+12. **Il tetto del 75%** si può cambiare da qualunque fonte (D116); l'editor avvisa.
+
+**Scelte che potresti voler diverse**
+
+13. **«Alla scadenza applica» può indicare lo status stesso** (rivista all'unione, D119): uno status che si riapplica da solo alla scadenza gira finché il Master non lo toglie. Saltando molto tempo in una volta la catena si ferma dopo 100 passaggi (`MAX_SCADENZE`) e il resto non si applica.
+14. **Un modificatore sul contributo vale in ogni formula** che legge la statistica (D113 §5). Non c'è un modo per dire «solo nell'Evasione»; se servisse, il pezzo sarebbe un contributo con la derivata indicata.
+15. **Un effetto aggiunto (D120) nasce solo quando chi applica lo status sta agendo**, come l'intensità potenziata (D114). Uno status dato a mano dal Master non lo riceve.
+16. **I bonus fissi di una fonte non vincolati sono un dono**: restano al personaggio anche se perde la fonte (D113 §3, D80). Quelli vincolati valgono finché ha la fonte.
+
+**Limiti noti**
+
+17. **Una creatura non ha abilità del catalogo**: ciò che uno status le *concede* non agisce su di lei; ciò che lo status *fa da sé* sì.
+18. **Gli usi per ricarica di una passiva non si scrivono dall'editor** (scelta 2567): si leggono, ma per cambiarli serve un modificatore.
+19. **Tornando indietro** dalla `0036` comportamenti e numeri ripassano su passive concesse (30 passive nuove); dalla `0042` la colonna `categoria` torna con «forma» per ogni capostipite che dichiara `unibile` = no, e si perdono le altre dichiarazioni del ramo e i genitori in più. In produzione non si torna indietro: c'è la copia fatta prima della migrazione.
+
+**Sul lavoro**
+
+20. **Le revisioni `0036`–`0042` non sono mai girate sul database vero** (che è alla `0035`). Provate su copie in sola lettura del database vero e della copia di prima della `0010`: avanti fino alla `0042`, `verifica` pulita, indietro a ogni revisione fino alla `0035` e di nuovo avanti, sempre pulita.
+21. **Le descrizioni nel codice delle classi `Status`, `Titolo`, `Talento` e `Concessione`** (`app/models.py`) dicevano ancora com'era con D112: corrette all'unione (solo testo).

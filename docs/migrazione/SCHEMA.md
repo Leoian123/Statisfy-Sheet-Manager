@@ -49,6 +49,8 @@ Ogni contenuto del mondo (statistica, risorsa, sfera, abilità, status, classe, 
 
 Dal passo 7a c'è anche `UNIQUE(id, sottotipo)`: serve solo alla foreign key di `abilita` (§3.4).
 
+Dalla revisione `0036` (D113) `voce.id` è `AUTOINCREMENT`: l'id di una voce cancellata non viene mai dato a un'altra (regola 2316). Lo stesso vale per `modificatore` (ricostruita dalla `0037`) e per ogni tabella nuova con un `id` delle revisioni `0038`–`0042`.
+
 **Le voci non si cancellano: si archiviano.** Gli id dentro le `Mech` (D4, "Transizione") non hanno una FK; l'archiviazione garantisce che non restino mai orfani. Una voce archiviata non si propone più nelle ricerche, ma chi la possiede la conserva.
 
 ### `voce_alias`
@@ -174,14 +176,25 @@ CHECK: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`; potenza solo ai miraco
 ### 3.4b `categoria_skill`  (PK `voce_id`, D60)
 Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato dal Master, serve a raggruppare e a filtrare, non ha effetti sulle regole. Seed: dieci categorie (scelta tecnica 197).
 
+### 3.4c `abilita_dato` (D121, revisione `0041`)
+`(id, abilita_id FK abilita ON DELETE CASCADE, comportamento TEXT, ogni_tipo BOOL, tipo_danno_sistema TEXT NULL, tipo_danno_voce_id FK voce NULL, statistica_id FK statistica NULL, derivata TEXT NULL)`.
+- **Il dato di un comportamento** di un'abilità passiva, per id: una riga per elemento della lista. «Resistenza» e «Vulnerabilità» a un tipo di danno (di sistema o una voce); la resistenza anche a **ogni tipo di danno** (`ogni_tipo`, scelto apposta); «Statistica modificata» su una statistica del catalogo o una derivata.
+- CHECK: esattamente uno dei cinque (`un_dato`); `tipo_danno_sistema` nell'elenco chiuso; `ogni_tipo` solo per `resistenza`.
+- Un comportamento che chiede un dato ne ha almeno una riga, altrimenti non si salva e, se scritto prima, non agisce. Solo `app/dati_comportamento.py`. Dettagli in [D120_D122.md](D120_D122.md).
+
 ### 3.5 `incantesimo_sfera`
 `(abilita_id FK, sfera_id FK, grado_richiesto INTEGER NULL)`, PK `(abilita_id, sfera_id)`. Esattamente come D3: NULL significa "non stimato".
 
 ### 3.6 `status`  (PK `voce_id`)
 | Colonna | Note |
 |---|---|
-| parent_id | FK status NULL: derivazione (D4) |
-| categoria | TEXT NULL, per esempio `forma` |
+| parent_id | FK status NULL: derivazione (D4). Da D122 è **il primo genitore**; gli altri stanno in `status_genitore` (§3.6a). |
+| ~~categoria~~ | **Tolta dalla revisione `0042` (D122).** Ogni categoria è diventata uno status capostipite che dichiara `unibile` = no, con gli status della categoria come derivati. Sui dati veri c'era solo `forma`: è diventata l'albero dello status «Forma». La famiglia è l'albero di derivazione. |
+| unibile | BOOL NULL (D122, `0042`): gli status che discendono da questo possono stare insieme sullo stesso portatore? NULL = non dichiarato: si eredita, e un capostipite che non dichiara vale «no». |
+| priorita | INTEGER NULL (D122): chi resta quando due status del ramo non possono stare insieme; numero più basso, precedenza più alta. NULL = ereditata (1 alla radice). |
+| eccezione_priorita | INTEGER NULL (D122): l'eccezione «si unisce comunque», con la sua priorità. NULL = nessuna eccezione. |
+| alla_scadenza_status_id | FK status NULL (D113 §6, revisione `0039`): quando un'istanza scade per durata, chi la portava riceve questo status… |
+| alla_scadenza_secondi | INTEGER NULL: …per questi secondi. CHECK `ck_status_alla_scadenza`: tutte e due vuote, oppure tutte e due piene con i secondi da 1 in su. Lo status indicato **può essere lo status stesso** (D119): non c'è un vincolo `ck_status_alla_scadenza_altro` (c'era nella prima stesura, tolto prima che la `0039` girasse sui dati veri). Una catena si ferma mentre il programma gira: al più `MAX_SCADENZE` (100) passaggi per chiamata (`app/status.py`). Un derivato che lascia vuota la coppia la eredita. |
 | polarita | `buono` o `cattivo`, come oggi |
 | durata_suggerita_s | INTEGER NULL, in secondi (D15). NULL = perenne. Gli status di partenza ne hanno una (D47, valori provvisori). |
 | stack_max | INTEGER NULL |
@@ -191,7 +204,7 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 | tipo_danno_sistema | TEXT NULL, `fisico`, `magico` o `puro` (CHECK). Il tipo di danno predefinito del danno a turno o della resistenza (D41; era `tipo_danno`, testo, aggiunto al passo 6a). |
 | tipo_danno_voce_id | FK voce NULL: lo stesso, quando il tipo nasce da una voce (sfera, dominio, status). Al massimo uno dei due (CHECK). Uno status che punta a se stesso è un tipo di danno: Veleno. |
 
-~~I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`.~~ **Rivisto da D112**: vedi «Com'è adesso (D112)» in fondo a questa sezione. Il seed è `status_catalog.STATUS`, più «Bagnato» (D42) e i due status della morte (D50).
+I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`. **D112 li aveva spostati su abilità passive; D113 (revisione `0036`) li riporta sullo status**: vedi «Com'è adesso (D113, D122)» in fondo a questa sezione. Il seed è `status_catalog.STATUS`, più «Bagnato» (D42) e i due status della morte (D50).
 
 Flag aggiunti al passo 6c-2, ereditati dai derivati come tutti gli altri:
 - `termina_con_scontro` (D51): lo status finisce quando lo scontro si chiude. Seed: Legame, Provocato.
@@ -202,12 +215,12 @@ Passo 6c-3:
 - flag `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status, dopo aver fatto passare il tempo. Si eredita come gli altri. Nessuno status di partenza lo ha;
 - «Debolezza post-mortem» non ha più `stack_max` (D57): una seconda morte la somma. «Slancio di rinascita» resta a 1.
 
-**`status_combinazione`** (D12): `(id, status_a_id FK status, status_b_id FK status, risultato_id FK status, creata_da FK users)`.
+**`status_combinazione`** (D12): `(id, status_a_id FK status, status_b_id FK status, risultato_id FK status, creata_da FK users)`. Dalla revisione `0042` (D122) `risultato_id` può essere vuoto: accettata la combinazione, i due status si tolgono e non nasce nulla (due regole uguali con il risultato vuoto le ferma il servizio).
 - L'ordine non conta: si salva con `status_a_id < status_b_id` e `UNIQUE(status_a_id, status_b_id, risultato_id)`.
 - Una regola vale anche per i derivati: la ricerca risale i `parent_id`.
 - La tabella parte vuota. Quando `applica` trova una o più regole, lo status si applica comunque e si apre **una** richiesta `combinazione_status` con tutte le alternative; il Master ne sceglie al massimo una.
 
-**Com'è adesso (D112; revisione `0033`).** Uno status non porta né comportamenti né modificatori propri.
+**Com'era con D112 (revisione `0033`), superato da D113 (revisione `0036`): vedi sotto.** Uno status non porta né comportamenti né modificatori propri.
 - **Resta sullo status** ciò che lo descrive: nome, da chi deriva, forma, polarità, durata suggerita, stack, soglia, se si dissolve, tipo di danno, regole di combinazione. E dieci flag, quelli che dicono quando finisce e altre regole (`status.FLAG_PROPRI`): `si_rompe_colpito`, `si_rompe_agisce`, `invisibilita`, `valore_negativo`, `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `rimosso_dal_riposo`, `avvisa_scadenza`.
 - **Passa a un'abilità passiva** ciò che cambia qualcosa per chi lo porta: i 27 comportamenti (`catalogo.COMPORTAMENTI`: `salta_turno`, `scudo`, `tick_danno`…) e ogni riga di `modificatore`. Il flag di un comportamento sta in `voce_flag` sulla **passiva**; lo status la concede in modo vincolato (§3.7b). C'è una passiva per comportamento, non una per status.
 - **Nessuna riga di `modificatore` appartiene a uno status** (§3.8). Le tre che ne avevano concedono: «Corpo provato dalla morte» (Debolezza post-mortem), «Esperienza della rinascita» (Slancio di rinascita), «Tutto sul piatto» (All In).
@@ -216,12 +229,29 @@ Passo 6c-3:
 - Sulla copia dei dati veri: 13 righe di modificatore su 3 status → 0; flag sugli status da 44 a 11; 30 passive nuove; 36 concessioni vincolate da uno status.
 - Scelte 2360–2386. Dettagli in [D112_C.md](D112_C.md).
 
+**Com'è adesso (D113, D119, D122; revisioni `0036`, `0039`, `0042`).**
+- **Lo status agisce in proprio** (D113, `0036`). I comportamenti sono flag dello status (`status.FLAG_STATUS`), i numeri sono righe di `modificatore` dello status (§3.8). Un derivato eredita gli uni e le altre. La `0036` ha riportato sugli status ciò che la `0033` aveva spostato, e ha cancellato le passive della `0033` rimaste senza uso (riconosciute dalla forma, mai dal solo nome; nel dubbio restano). `app/passive.py` non c'è più.
+- **Uno status può anche concedere abilità**, con le regole di ogni concessione (§3.7b). Ciò che concede è del personaggio: una passiva concessa da uno status è un effetto permanente, non scala con gli stack.
+- **Alla scadenza applica** (D113 §6, `0039`): le due colonne `alla_scadenza_*`. Sui dati la `0039` ha fatto di «All In» uno status che, alla scadenza, applica «Sfortuna» per 86400 secondi (status nuovo, negativo, non dissolvibile). Dettagli in [D113_D.md](D113_D.md).
+- **La regola di ramo** (D122, `0042`): `unibile`, `priorita`, `eccezione_priorita`, più genitori (§3.6a), l'eccezione data da una passiva (§3.6c). Chi resta: il derivato, poi la priorità più alta, poi il nuovo. Via la categoria; via l'operazione `trasforma` della `Mech`: una trasformazione è l'applicazione di uno status derivato da «Forma» (la `0042` elenca nel registro le meccaniche che la usano ancora; sui dati veri nessuna).
+- Dettagli in [D113_A.md](D113_A.md) e [D120_D122.md](D120_D122.md).
+
+### 3.6a `status_genitore` (D122, revisione `0042`)
+`(status_id FK status, genitore_id FK status)`, PK su entrambi, ON DELETE CASCADE, CHECK `status_id <> genitore_id`. Come `abilita_genitore` (§3.4a): i genitori **in più** di uno status; `status.parent_id` resta il primo. Chi risale gli antenati (`status.catena_di`) li percorre tutti e conta una volta sola un antenato comune. Mai un ciclo, mai il primo genitore due volte: lo garantisce `app/status.py`, il solo modulo che la legge e la scrive. Nasce vuota.
+
+### 3.6b `aggiunta_status` e `status_istanza_aggiunta` (D120, revisione `0040`)
+- **`aggiunta_status`**: `(id, abilita_id FK abilita, status_id FK status, aggiunge_status_id FK status, valore REAL NULL)`, ON DELETE CASCADE da tutte e tre, CHECK `status_id <> aggiunge_status_id`, `UNIQUE(abilita_id, status_id, aggiunge_status_id)`. Su un'abilità passiva: «quando applico lo status X (o un suo derivato), l'istanza porta anche ciò che fa da sé lo status Y», con un'intensità (`valore` vuoto = quella dell'istanza). Vale con la condizione d'uso della passiva. Solo `app/passive_status.py`.
+- **`status_istanza_aggiunta`**: `(id, status_istanza_id FK status_istanza ON DELETE CASCADE, status_id FK status, valore REAL)`. Ciò che un'istanza porta in più (flag, righe, danno e cura a turno dello status Y), scritto **una volta, alla nascita**, con l'intensità già decisa. Finisce con l'istanza. Solo `app/status_istanze.py`.
+
+### 3.6c `eccezione_status` (D122, revisione `0042`)
+`(id, abilita_id FK abilita, status_id FK status, priorita INTEGER NOT NULL)`, ON DELETE CASCADE, `UNIQUE(abilita_id, status_id)`. Su un'abilità passiva: «gli status X (e i loro derivati) che applico si uniscono comunque, con questa priorità» (numero più basso, precedenza più alta; la regola di ramo ha 1). Vale con la condizione d'uso della passiva; il numero si scrive sull'istanza (`status_istanza.eccezione_priorita`, §4.6). Solo `app/passive_status.py`.
+
 ### 3.7 `talento`, `classe`, `razza`, `titolo`  (PK `voce_id`)
 - **`talento`** (D18): `rarita NULL`. Gli effetti restano testo descrittivo (`voce.descrizione`). Nel contratto, non ora: cosa concede a ogni rarità.
 - **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`, `scelta_creazione BOOL NOT NULL` (predefinito falso; D83). Albero come skill e status; la specializzazione eredita le concessioni **vincolate** della madre (D80).
 - **`razza`**: nessuna colonna oltre a `voce`.
 - **`titolo`**: `rarita`, `unico BOOL`.
-- Ciò che danno tutte e quattro sono **solo concessioni** (§3.7b). **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. **Nessuna ha flag di comportamento** (D83): «Incantatore» è un'abilità passiva che porta il flag `incantatore`, concessa dalla classe.
+- Ciò che danno tutte e quattro sono **concessioni** (§3.7b) e, da D113 §3 (revisione `0038`), **statistiche**: un bonus fisso senza condizioni a una statistica è una riga di `fonte_statistica` (§3.7e), non più una passiva. **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. **Nessuna ha flag di comportamento** (D83): «Incantatore» è un'abilità passiva che porta il flag `incantatore`, concessa dalla classe.
 - Sulla voce resta ciò che dice come si mostra o si propone nel catalogo: `rarita`, `unico`, `scelta_creazione`, `equip_iniziale`.
 
 **Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
@@ -292,8 +322,8 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - Nelle risposte ogni concessione porta `limite_consegne` e `avviso` (uno status che consegna un'abilità senza limite).
 - Dettagli in [D88_D90.md](D88_D90.md).
 
-**Com'è adesso (D112; revisioni `0033`, `0034`).** Nessuna colonna nuova in questa tabella.
-- **Lo status concede le sue abilità passive.** Ciò che uno status fa a chi lo porta sono righe di `concessione` **vincolate** verso abilità passive: quelle dei comportamenti e quelle dei numeri (§3.6). Valgono finché lo status è addosso. Un derivato eredita ciò che il genitore concede. Una concessione non vincolata di uno status resta una consegna, come prima, e non entra in ciò che lo status «fa».
+**Com'è adesso (D112; revisioni `0033`, `0034`).** Nessuna colonna nuova in questa tabella. **Il primo punto è superato da D113** (revisione `0036`): lo status agisce in proprio con i suoi flag e le sue righe (§3.6); le concessioni di uno status sono abilità che dà al personaggio, come ogni altra fonte.
+- ~~**Lo status concede le sue abilità passive.**~~ Ciò che uno status fa a chi lo porta sono righe di `concessione` **vincolate** verso abilità passive: quelle dei comportamenti e quelle dei numeri (§3.6). Valgono finché lo status è addosso. Un derivato eredita ciò che il genitore concede. Una concessione non vincolata di uno status resta una consegna, come prima, e non entra in ciò che lo status «fa».
 - **Per i numeri vale la definizione, non l'istanza dell'abilità**: le righe si leggono dalle passive che lo status concede, con l'intensità e gli stack dell'istanza dello status. Così valgono anche per una creatura, che non ha abilità del catalogo (scelta 2369).
 - **`parametri.valore`** sulla concessione di un'abilità, da ogni fonte: un numero, accanto a `grado`. È l'intensità per le righe senza valore quando chi concede non è uno status. Senza, quelle righe tacciono.
 - **La specializzazione è una fonte, ma non ha righe qui.** Non è una voce del catalogo: ciò che concede è scritto in `particolarita.abilita_id` (§4.4), e l'istanza concessa è la riga di `pg_abilita` con `particolarita_id` (§4.3). `concessioni.provenienza` la dice con `fonte_tipo: "specializzazione"` e `fonte_id` vuoto.
@@ -308,28 +338,36 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 ### 3.7d `regola` (D26, D88, D89)
 `(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401.
 
+### 3.7e `fonte_statistica` e `dono_statistica` (D113 §3, revisione `0038`)
+- **`fonte_statistica`**: `(id, fonte_id FK voce, statistica_id FK statistica, valore REAL, vincolata BOOL)`, CHECK `valore <> 0`, `UNIQUE(fonte_id, statistica_id)`. Le statistiche che un titolo, una classe, una razza o un talento dà: una riga per statistica, un bonus fisso senza condizioni. `vincolata` come per le concessioni (D80): vera = vale finché il portatore ha la fonte (per le classi: l'attuale e le sue madri), calcolata in lettura; falsa (predefinito) = consegnata come dono. Uno status non ha righe qui: agisce con i suoi modificatori. Tutto ciò che ha una condizione, un innesco o cambia altro resta un'abilità passiva concessa.
+- **`dono_statistica`**: `(id, pg_id FK characters NULL, npc_id FK npcs NULL, statistica_id FK statistica, valore REAL, fonte_statistica_id FK fonte_statistica NULL ON DELETE SET NULL, fonte_id FK voce, at)`, esattamente un portatore (CHECK), CASCADE dal portatore. Un bonus non vincolato consegnato: resta suo anche se perde la fonte, o se la riga viene tolta dalla fonte. Ogni acquisizione della fonte consegna di nuovo.
+- La `0038` converte in righe le passive che erano **soltanto** bonus fissi a statistiche, concesse solo da titoli, classi, razze o talenti; nel dubbio la passiva resta. Sui dati veri non c'era nulla da convertire. Poi la `0039` dà al titolo «Re dei Giochi» la riga Fortuna +10, vincolata.
+- Nel calcolo ogni riga e ogni dono è un `somma` permanente sulla statistica; la colonna «Titoli» conta quelli dei titoli posseduti (non il dono di un titolo perso). Solo `app/statistiche_fonte.py` legge e scrive le due tabelle. Dettagli in [D113_C.md](D113_C.md).
+
 ### 3.8 `modificatore`
-Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3). **Da D112 una riga appartiene sempre a un'abilità passiva del catalogo**: titoli, razze, status e specializzazioni cambiano i numeri concedendo quella passiva. La tabella qui sotto è aggiornata alla revisione `0034`.
+Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3). **Una riga appartiene a uno status o a un'abilità passiva del catalogo** (D112, poi D113: con la revisione `0036` gli status riportano le loro righe). Titoli, razze, classi, talenti e specializzazioni cambiano i numeri concedendo una passiva, o con `fonte_statistica` (§3.7e). La tabella qui sotto è aggiornata alla revisione `0042`.
 
 | Colonna | Note |
 |---|---|
 | id | |
-| voce_id | FK voce **NOT NULL** (dalla revisione `0034`): chi lo porta. Sempre un'abilità passiva (D82, D112). Un titolo, una razza, una classe, un talento, uno status non ne hanno: lo rifiuta il servizio (`modificatori.SENZA_MODIFICATORI`). |
+| voce_id | FK voce **NOT NULL** (dalla revisione `0034`): chi lo porta. Uno status (di nuovo da D113, `0036`) o un'abilità passiva. Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio (`modificatori.SENZA_MODIFICATORI`). |
 | ~~particolarita_id~~ | **Tolta dalla revisione `0034` (D112)**, con la sua foreign key, il suo indice e i vincoli `una_fonte` e `valore`. Una specializzazione non porta righe: concede un'abilità, e le righe sono di quella. |
-| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86), e da D112 (revisione `0032`) `costo` (il costo dell'azione in corso) e `intensita_status` (l'intensità di uno status nel momento in cui un'azione lo applica) |
+| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86), e da D112 (revisione `0032`) `costo` (il costo dell'azione in corso) e `intensita_status` (l'intensità di uno status nel momento in cui un'azione lo applica), e da D113 §5 (revisione `0037`) `contributo` (il contributo di una statistica in ogni formula che la legge) |
 | abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza (vuoto = tutti i miracoli del portatore). Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria (CHECK). |
-| statistica_id | FK statistica NULL |
+| statistica_id | FK statistica NULL. Obbligatoria per `statistica` e `contributo`. |
 | risorsa_id | FK risorsa NULL. Per `risorsa_max` è obbligatoria. Per `costo` è facoltativa: vuota = ogni costo dell'azione. |
 | status_id | FK status NULL (D112, revisione `0032`). Obbligatoria per `intensita_status`, vietata per gli altri bersagli (CHECK `status_id`). Vale anche per gli status che ne derivano. |
 | derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
-| parametro | TEXT NULL: il parametro della formula (`divisore`, e per critico e blocco `tetto`: D69). NULL = il valore finale. |
+| parametro | TEXT NULL: il parametro della formula (`divisore`, e per critico e blocco `tetto`: D69). NULL = il valore finale. Per `contributo` è obbligatorio: `fattore` oppure `divisore`. |
 | tipo | `imposta`, `somma` (bonus fisso, D25) o `aumenta` (percentuale, D17) |
-| fonte | `passiva` o `attiva` (D17) |
+| ~~fonte~~ | **Tolta dalla revisione `0037` (D113 §2)**, con il vincolo `ck_modificatore_fonte`. Era `passiva` o `attiva` (D17). Se una riga è un **effetto in corso** o un **effetto permanente** lo decide chi la porta: uno status è in corso, un'abilità passiva è permanente (`modificatori.effetto_di`). Scritto in una colonna permetteva dati contraddittori. |
 | valore | REAL NULL. Vuoto = vale l'intensità di chi concede l'abilità: l'istanza dello status, oppure `parametri.valore` della concessione (scelta 2374). |
 
-**Da dove la funzione unica raccoglie i modificatori di un portatore** (D17, D112):
-- dalle **abilità passive che possiede**, da qualunque fonte le abbia: sue, concesse da titoli, razza, classi, talenti, o da una specializzazione (è il solo modo in cui una fonte cambia i numeri: D82, D112). Fonte `passiva`;
-- dalle **abilità passive che gli status addosso gli concedono** (`status_istanza` → `status` → `concessione` vincolata → abilità passiva → `modificatore.voce_id`), con l'intensità e gli stack dell'istanza dello status. Fonte `attiva`, attivata quando lo status è stato applicato.
+**Da dove la funzione unica raccoglie i modificatori di un portatore** (D17, D112, D113):
+- dalle **abilità passive che possiede**, da qualunque fonte le abbia: sue, concesse da titoli, razza, classi, talenti, status, o da una specializzazione. **Effetto permanente**;
+- dalle righe di `fonte_statistica` e `dono_statistica` delle fonti che detiene (§3.7e). Effetto permanente;
+- dalle **righe degli status che ha addosso**, proprie ed ereditate (`status_istanza` → `status` → `modificatore.voce_id`), con l'intensità e gli stack dell'istanza, più quelle degli effetti aggiunti all'istanza (§3.6b). **Effetto in corso**, attivato quando lo status è stato applicato.
+- ~~dalle abilità passive che gli status addosso gli concedono, fonte `attiva`~~: era D112, superato da D113 (revisione `0036`).
 
 **Quando una riga vale (D112).** Ogni riga porta la condizione d'uso della sua abilità (`abilita.vale_usando_id`). Senza condizione vale sempre. Con una condizione vale solo nei valori calcolati per un'azione compiuta con quell'abilità o con un suo discendente; sulla scheda tace, con il motivo. Un solo punto lo decide: `calcolo.nel_contesto`.
 
@@ -337,7 +375,7 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 
 Il momento di attivazione di un modificatore `attivo` è quello dell'istanza che lo porta (`status_istanza.applicata_at`). Il calcolo sta in un'unica funzione per tutte le derivate:
 1. base dalla formula;
-2. `imposta`: un attivo prevale su un passivo; a parità di fonte vince l'ultimo attivato;
+2. `imposta`: un effetto in corso prevale su uno permanente (era «un attivo prevale su un passivo»; D113 §2); a parità vince l'ultimo attivato;
 3. `+` la somma di tutti i bonus fissi `somma` (D25);
 4. `×` (1 + la somma di tutte le percentuali `aumenta`), applicata una volta.
 
@@ -345,14 +383,14 @@ Il momento di attivazione di un modificatore `attivo` è quello dell'istanza che
 
 **Il tetto (D69).** Critico e blocco hanno un quinto passo: il valore non supera il parametro `tetto` (75). Il tetto si calcola con la stessa funzione, e lo cambia solo un modificatore che viene da un talento, cioè da una passiva concessa da un talento posseduto. Le altre derivate non hanno un tetto.
 
-Un vincolo CHECK richiede esattamente un bersaglio coerente con `bersaglio_tipo`. Per `costo`: `risorsa_id` facoltativo, tutto il resto vuoto. Per `intensita_status`: `status_id` obbligatorio, tutto il resto vuoto.
+Un vincolo CHECK richiede esattamente un bersaglio coerente con `bersaglio_tipo`. Per `costo`: `risorsa_id` facoltativo, tutto il resto vuoto. Per `intensita_status`: `status_id` obbligatorio, tutto il resto vuoto. Per `contributo` (D113): `statistica_id` e `parametro` (`fattore` o `divisore`) obbligatori, `risorsa_id`, `derivata` e `abilita_id` vuoti.
 
 **I due bersagli di D112.**
 - `costo`: cambia il costo dell'azione in corso, con le regole di D17. Il risultato non scende mai sotto zero. Vale per i costi in una risorsa, al lancio e a turno.
 - `intensita_status`: cambia l'intensità di uno status nel momento in cui un'azione di chi possiede l'abilità lo applica. Il numero cambiato resta scritto sull'istanza dello status.
 - Su quali azioni valgono lo dice la condizione d'uso dell'abilità che li porta. Scelte 2309, 2310, 2333, 2334.
 
-Le derivate Python dichiarano i propri parametri con il valore predefinito. Per esempio `bonusFortuna(divisore=100)`, e la formula legge il parametro già modificato. Così "Re dei Giochi" è `imposta divisore = 50` e "All In" è `imposta divisore = 1`, senza nessun caso speciale.
+Le derivate Python dichiarano i propri parametri con il valore predefinito. Per esempio `bonusFortuna(divisore=100)`, e la formula legge il parametro già modificato. Così "Re dei Giochi" era `imposta divisore = 50` e "All In" `imposta divisore = 1`, senza nessun caso speciale. **Da D113 (revisione `0039`)** tutte e due agiscono sul contributo della Fortuna: «Re dei Giochi» è `contributo` Fortuna `fattore imposta 2`; lo status «All In» è `contributo` Fortuna `divisore imposta 1` e `fattore imposta 1`, e alla scadenza applica «Sfortuna» (`divisore imposta 1`, `fattore imposta −1`).
 
 **Com'è stato fatto (passo 8).**
 - La tabella è scritta solo da `app/modificatori.py`; la funzione unica è `app/calcolo.py`, senza database; `app/rules.py` la usa per totali, derivate, massimi e potenza, `app/engine.py` per le statistiche di combattimento e la potenza.
@@ -371,7 +409,15 @@ Le derivate Python dichiarano i propri parametri con il valore predefinito. Per 
 - `particolarita_id` non c'è più;
 - lo status «Modifica» entra ancora nel calcolo dall'istanza; nella spiegazione porta il nome della passiva «Statistica modificata» e, sotto, lo status.
 
-I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9, e cambiato con D82: una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709), e i bonus di un titolo sono passive che il titolo concede; la colonna «Titoli» somma i bonus fissi delle passive concesse dai titoli posseduti. I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
+**Com'è adesso (D113; revisioni `0036`, `0037`, `0039`).** Dei punti qui sopra cambiano:
+- una riga appartiene di nuovo anche a uno **status** (`0036`): la `0036` ha riportato sugli status, con lo stesso id, le righe che la `0033` aveva messo su passive concesse;
+- la colonna `fonte` non c'è più (`0037`): effetto in corso o permanente lo decide chi porta la riga. Il motivo di uno scarto si legge «un effetto in corso prevale su uno permanente»;
+- il bersaglio `contributo` (`0037`): il contributo di una statistica vale in ogni formula che la legge, scritta nel codice (`rules.DERIVED`) o come dato (massimi e rigenerazioni delle risorse). Contributo = valore × moltiplicatore del termine × fattore / divisore;
+- i vincoli CHECK sono: `bersaglio_tipo` e `tipo` negli elenchi chiusi; il bersaglio coerente (con `contributo`); `status_id`;
+- la tabella è ricostruita con `AUTOINCREMENT`: un id già dato non si riusa. Nessun dato è cambiato salendo.
+- Dettagli in [D113_B.md](D113_B.md) e [D113_D.md](D113_D.md).
+
+I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9, e cambiato con D82: una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709), e i bonus di un titolo sono passive che il titolo concede; la colonna «Titoli» somma i bonus fissi delle passive concesse dai titoli posseduti. **Da D113 §3** (revisione `0038`) un bonus fisso senza condizioni è una riga di `fonte_statistica` del titolo (§3.7e), e la colonna conta anche quelle. I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
 
 ---
 
@@ -535,6 +581,9 @@ Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHE
 | blocco_abilita_id | FK abilita NULL, ON DELETE CASCADE (D89, revisione `0024`): l'abilità del portatore che questo status limita. Vuoto = lo status non è un blocco. |
 | blocco_grado | INTEGER NULL, ≥ 1: il grado a cui l'abilità si usa finché lo status dura. C'è se e solo se c'è `blocco_abilita_id` (CHECK). |
 | blocco_rami | REAL NULL, da 0 a 1: moltiplicatore del progresso dei rami che discendono dall'abilità. NULL o 1 = nessun effetto, 0 = fermi. |
+| eccezione_priorita | INTEGER NULL (D122, revisione `0042`): l'eccezione «si unisce comunque» data all'istanza da un'abilità passiva di chi l'ha applicata (§3.6c), con la sua priorità. NULL = nessuna. Si scrive alla nascita e non cambia. |
+
+Gli **effetti aggiunti** all'istanza (D120) stanno in `status_istanza_aggiunta` (§3.6b) e finiscono con lei. Quando un'istanza scade per durata e lo status ha «alla scadenza applica» (§3.6), chi la portava riceve l'altro status (D113 §6).
 
 Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello scontro conserva solo gli id delle istanze. La durata scala solo dentro `avanza_tempo`, in qualsiasi contesto (D15).
 
@@ -631,7 +680,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0035`
+### 4.10 Le revisioni dalla `0031` alla `0042`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -640,6 +689,13 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0033_d112_status_come_fonte` | D112, pacchetto C | Solo dati, più una colonna tolta: comportamenti e modificatori degli status passano su abilità passive concesse in modo vincolato; toglie `status.mech`. | `status.mech` torna vuota; comportamenti e righe tornano sugli status. Passive e concessioni restano nel catalogo. |
 | `0034_d112_specializzazione_fonte` | D112, pacchetto B | Converte le specializzazioni di prima; poi il vincolo `ck_particolarita_abilita`; toglie `modificatore.particolarita_id` (e `voce_id` diventa obbligatorio) e la tabella `status_istanza_specializzazione`. | Colonna e tabella tornano, vuote. Le specializzazioni restano convertite. |
 | `0035_contrazione_titoli_scritti` | D107, aggiunta | Toglie `pg_statistica.titoli`. | La colonna torna a 0 su ogni riga. I numeri no. |
+| `0036_d113_status_in_proprio` | D113, pacchetto A | `voce` con `AUTOINCREMENT`. Solo dati: comportamenti e righe che la `0033` aveva messo su passive tornano sugli status; le passive e le concessioni della `0033` mai modificate e senza uso si cancellano (nel dubbio restano, e il registro lo dice). | Si riesegue la trasformazione della `0033`: le passive rinascono con id nuovi. `voce` resta `AUTOINCREMENT`. |
+| `0037_effetti_e_contributo` | D113, pacchetto B | Toglie `modificatore.fonte` e il suo vincolo; bersaglio nuovo `contributo`; `modificatore` con `AUTOINCREMENT`. Nessun dato cambia. | `fonte` torna, calcolata da chi porta la riga (`attiva` per uno status). Si perdono le righe `contributo`. |
+| `0038_d113_statistiche_fonte` | D113, pacchetto C | Tabelle `fonte_statistica` e `dono_statistica`; converte in righe le passive che erano soltanto bonus fissi a statistiche (sui dati veri nessuna). | Ogni fonte con righe torna a concedere una passiva che le porta. Si perde un dono che la passiva non rappresenta. |
+| `0039_d113_re_dei_giochi_alla_scadenza` | D113, pacchetto D fase 2 | Colonne `status.alla_scadenza_status_id`, `alla_scadenza_secondi` (CHECK `ck_status_alla_scadenza`). Dati, trovati per struttura: «Re dei Giochi» dà Fortuna +10 e agisce sul `contributo` della Fortuna; «All In» pure, e alla scadenza applica lo status nuovo «Sfortuna». | I dati tornano come li scriveva il seed di prima; «Sfortuna» si cancella se nulla la indica. Si perde ogni «alla scadenza applica». |
+| `0040_d120_effetto_aggiunto` | D120 | Tabelle `aggiunta_status` e `status_istanza_aggiunta`. | Le tabelle si tolgono con le loro righe. |
+| `0041_d121_dato_comportamento` | D121 | Tabella `abilita_dato`; il registro elenca le abilità con un comportamento senza il suo dato (sui dati veri nessuna). | La tabella si toglie; i comportamenti tornano a valere per ogni tipo (scelta 2413). |
+| `0042_d122_regola_di_ramo` | D122 | `status_genitore`, `eccezione_status`; su `status` `unibile`, `priorita`, `eccezione_priorita`; `status_istanza.eccezione_priorita`; `status_combinazione.risultato_id` può essere vuoto. Ogni categoria diventa un albero (capostipite con `unibile` = no), poi toglie `status.categoria`. Elenca le meccaniche che usano ancora `trasforma`. | `categoria` torna, `forma` su ogni capostipite con `unibile` = no; colonne e tabelle nuove si tolgono; una combinazione con il risultato vuoto si toglie. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 
@@ -835,8 +891,8 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
 | `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
 | `autore_tipo`, forme di `esito`, stati | giocatore/master/sistema/modello; accettata/accettata_modificata/rifiutata; stati di oggi | Contratto delle richieste (D13, D16, D24). |
-| `modificatore.tipo`, `fonte`, `bersaglio_tipo` | imposta/somma/aumenta; passiva/attiva; statistica/derivata/risorsa_max/potenza | Ordine di calcolo di D17 e D25. |
-| Derivate e parametri dei modificatori | le derivate Python (`carico`, `evasione`, `bonusFortuna`…) e i parametri che la loro formula dichiara (`divisore`) | Sono formule scritte nel programma (D6): un modificatore le indica per chiave. L'elenco è `rules.DERIVATE`. |
+| `modificatore.tipo`, `bersaglio_tipo` | imposta/somma/aumenta; statistica/derivata/risorsa_max/potenza/usi_ricarica/costo/intensita_status/contributo | Ordine di calcolo di D17 e D25. ~~`fonte` passiva/attiva~~: tolta dalla revisione `0037` (D113 §2). |
+| Parametri del `contributo` | fattore, divisore | D113 §5: entrano in ogni formula che legge la statistica. || Derivate e parametri dei modificatori | le derivate Python (`carico`, `evasione`, `bonusFortuna`…) e i parametri che la loro formula dichiara (`divisore`) | Sono formule scritte nel programma (D6): un modificatore le indica per chiave. L'elenco è `rules.DERIVATE`. |
 | ~~`concessione.modo`~~ | ~~tratto, dotazione~~ | Tolto con D80: c'è `concessione.vincolata`, vero o falso. |
 | `particolarita.tipo` | variante, specializzazione | Invarianti di D1, ridotti in D32. |
 | `status.polarita` | buono, cattivo | Il motore la usa per dissolvi, ruba buff e cure. Resta un campo proprio (scelta tecnica 12). |

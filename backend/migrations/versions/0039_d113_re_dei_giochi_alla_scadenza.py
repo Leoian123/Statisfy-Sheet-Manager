@@ -4,7 +4,9 @@
 Revisione 0039 (precedente: 0038).
 - **Espandi**: due colonne su `status`, «alla scadenza applica» (D113 §6): `alla_scadenza_status_id` (FK a
   `status.voce_id`) e `alla_scadenza_secondi`. CHECK: tutte e due vuote, oppure tutte e due piene con i secondi da 1
-  in su (`ck_status_alla_scadenza`); lo status indicato non è lo status stesso (`ck_status_alla_scadenza_altro`).
+  in su (`ck_status_alla_scadenza`). Lo status indicato può essere lo status stesso (D119: il sistema non limita i
+  pezzi; la prima stesura lo vietava con `ck_status_alla_scadenza_altro`, tolto prima che la revisione girasse sui
+  dati veri).
 - **Trasforma** (solo dati, §7.5). Le voci si trovano **per struttura, mai per nome**:
   - la Fortuna F = la statistica con il flag `fortuna`. Un DB che non ne ha nessuna (appena creato: le statistiche
     emergenti nascono con le schede) ma ha le righe di prima di R o di A la riceve come la fa nascere il seed
@@ -154,15 +156,11 @@ def _aggiungi_colonne(conn) -> None:
             batch_op.f("ck_status_alla_scadenza"),
             "(alla_scadenza_status_id IS NULL AND alla_scadenza_secondi IS NULL) OR "
             "(alla_scadenza_status_id IS NOT NULL AND alla_scadenza_secondi IS NOT NULL AND alla_scadenza_secondi >= 1)")
-        batch_op.create_check_constraint(
-            batch_op.f("ck_status_alla_scadenza_altro"),
-            "alla_scadenza_status_id IS NULL OR alla_scadenza_status_id <> voce_id")
 
 
 def _togli_colonne(conn) -> None:
     prima = sa.Table("status", sa.MetaData(), autoload_with=conn)
     with op.batch_alter_table("status", schema=None, copy_from=prima, recreate="always") as batch_op:
-        batch_op.drop_constraint(batch_op.f("ck_status_alla_scadenza_altro"), type_="check")
         batch_op.drop_constraint(batch_op.f("ck_status_alla_scadenza"), type_="check")
         batch_op.drop_constraint(batch_op.f("fk_status_alla_scadenza_status_id_status"), type_="foreignkey")
         batch_op.drop_column("alla_scadenza_secondi")

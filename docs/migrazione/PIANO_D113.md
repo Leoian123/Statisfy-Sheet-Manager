@@ -1,5 +1,23 @@
 # Piano di D113–D119 — lo status agisce in proprio, effetti in corso e permanenti, anatomia di una fonte, Re dei Giochi
 
+## Com'è andata
+
+Fatto, sul ramo `migrazione/entita`, con D120–D122 (decise a metà strada). Catena delle revisioni `0035 → 0036 → … → 0042`; il database vero è ancora alla `0035`: le sette revisioni non ci sono mai girate. Provate su copie in sola lettura (del database vero e della copia di prima della `0010`): avanti fino alla `0042`, `verifica` pulita, indietro a ogni revisione e di nuovo avanti.
+
+| Pezzo | Commit | Revisione |
+|---|---|---|
+| Piano | `d81f93a` | |
+| A — lo status agisce in proprio | `858253b`, unione `56cb95b` | `0036` |
+| B — effetti in corso e permanenti, contributo, tetto | `a4a4088`, unione `7e5ce76` | `0037` |
+| C — anatomia di una fonte | `afd67b4`, unione `4cf0193` | `0038` |
+| D fase 1 — Fortuna nei tiri, ricariche delle passive | `1ee6dce`, unione `1910fc0`; correzioni fra i pacchetti `fcc2ff0`, `e942399` | |
+| D fase 2 — Re dei Giochi, All In, Sfortuna, alla scadenza applica | `3f34184`, unione `5b21704` | `0039` |
+| Decisioni D120–D122, conversione delle categorie | `832b625`, `4de902a` | |
+| D120, D121, D122 | `b3a11db`, unione `e56d6da` | `0040`–`0042` |
+| Correzione D119 («alla scadenza applica» può indicare lo status stesso) e documenti | ultimo commit dell'unione finale | `0039` corretta |
+
+Diverso dal piano: §8.1 diceva che uno status può indicare sé stesso; la fase 2 lo aveva vietato, l'unione finale lo permette di nuovo (D119; scelta 2575 rivista). Le scelte sono in [DECISIONI.md](DECISIONI.md), blocco «D113–D122 (2500–2649)»; le domande nuove in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D113–D122»; i punti da guardare in [DA_RIVEDERE.md](DA_RIVEDERE.md), «D113–D122».
+
 Piano di lavoro, non codice. Parte dal ramo `migrazione/entita` al commit `10d84cf`. Le decisioni sono in [DECISIONI.md](DECISIONI.md), D113–D119: se questo piano e le decisioni dicono cose diverse, valgono le decisioni.
 
 Dati letti per scriverlo: una copia di sola lettura del database vero, già alla revisione `0035` (il server l'ha portato lì il 26/11 mattina). Il database vero non si tocca. Le revisioni `0031`–`0035` sono già applicate al database vero: non si riscrivono. Tutto parte dalla **0036**.

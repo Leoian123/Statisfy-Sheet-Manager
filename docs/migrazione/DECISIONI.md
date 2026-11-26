@@ -396,6 +396,12 @@ X è il numero romano: **10**.
 
 ## D17 — Precedenza fra modificatori (risposta ad A7)
 
+> **Rivista da D113.** Per l'origine di un modificatore non si dice più «attiva» o «passiva», parole che si confondono
+> con i tipi di abilità: si dice **effetto in corso** (una riga di uno status) ed **effetto permanente** (una riga di
+> un'abilità passiva o della lista di statistiche di una fonte). Lo decide ciò che porta la riga: la colonna
+> `modificatore.fonte` non c'è più (revisione `0037`). Fra due `imposta` prevale l'effetto in corso; fra due dello
+> stesso tipo vince l'ultimo attivato. I test qui sotto restano veri con le parole nuove (scelte 2520–2523).
+
 **Ogni modificatore ha un tipo (`imposta` o `aumenta`) e una fonte (`passiva` o `attiva`).**
 
 - `imposta` fissa un valore o un parametro della formula (per esempio il divisore del Bonus Fortuna) e sovrascrive la base. `aumenta` aggiunge un bonus percentuale.
@@ -789,6 +795,11 @@ Risponde alla domanda dell'editor del catalogo. Quando aggiungi una creatura a u
 
 Risponde alla domanda 1 del passo 8.
 
+> **Rivista da D116.** Il tetto resta un parametro della derivata, e lo cambia solo una riga che punta a quel parametro.
+> Non c'è più alcun controllo sulla fonte: un'abilità che modifica il tetto vale allo stesso modo chiunque la conceda
+> (talento, titolo, classe, status, specializzazione…). Riservarlo ai talenti è un'indicazione di design del Master,
+> non una regola del codice. L'editor avvisa «questa abilità supera un limite del gioco»; non blocca (scelte 2533–2535).
+
 **Regola.**
 - Critico e blocco hanno un tetto del 75%, applicato come ultimo passo del calcolo, dopo status, specializzazioni, oggetti e ogni altro modificatore. Nessun modificatore sul valore lo supera: ciò che eccede si perde.
 
@@ -925,6 +936,13 @@ Risponde alla domanda 4 del passo 11.
 
 Precisa D80 (dubbio sulla risposta alla domanda 3 del passo 11).
 
+> **Rivista da D113.** Su un punto: titolo, talento, classe e razza possono dare **bonus fissi alle statistiche** come
+> lista propria, «Statistiche che dà» (statistica per id, valore, vincolata o no), senza passare da un'abilità passiva
+> (tabella `fonte_statistica`, revisione `0038`, scelte 2540–2559). Tutto ciò che ha una condizione, un innesco o
+> modifica qualcosa che non è una statistica resta un'abilità passiva concessa; ogni altro modificatore diretto su una
+> fonte resta vietato. Lo status non è più fra le fonti che concedono soltanto: agisce in proprio, con i suoi
+> modificatori e i suoi comportamenti, e può anche concedere abilità (D113 §1).
+
 **Un solo meccanismo.**
 - Una fonte (classe, razza, titolo, talento, status) non porta modificatori diretti. Tutto ciò che dà è una concessione di un'entità del catalogo.
 - Un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. Ha un id e un nome come ogni altra abilità.
@@ -943,6 +961,10 @@ Precisa D80 (dubbio sulla risposta alla domanda 3 del passo 11).
 ## D83 — Le fonti non hanno flag: «Incantatore» è una passiva concessa
 
 Risponde alla domanda 1 di «Dopo D61–D82». La domanda cade: le classi non hanno flag.
+
+> **Rivista da D113.** La regola generale ha un'eccezione: classi, razze, titoli e talenti possono dare bonus fissi
+> alle statistiche come lista propria (vedi D82). I flag restano fuori dalle fonti: «Incantatore» resta una passiva
+> concessa.
 - «Incantatore» non è un flag della classe: è un'abilità passiva del catalogo, che la classe concede come ogni altra cosa.
 - Il flag che serve al motore sta sulla passiva. Il motore chiede «il personaggio possiede un'abilità con il flag `incantatore`?», non «la sua classe ha il flag?».
 - Se resta dopo un cambio di classe lo decide la concessione, vincolata o no, come per tutto il resto.
@@ -1452,6 +1474,12 @@ Risponde alla domanda 4 di «Dopo D101–D106». Precisa D106.
 ## D112 — Ogni variazione è un'abilità concessa da una fonte; la specializzazione è una fonte
 
 Chiarimento dell'autore del 26/11/2026 sul vocabolario. Principio: **niente design per eccezioni**. Rivede D84, D100, D105, D106 e supera D109, D110, D111 così come erano scritte.
+
+> **Rivista da D113 e D122.** Lo status agisce di nuovo in proprio: comportamenti e modificatori stanno sullo status,
+> non in abilità passive che concede (la revisione `0036` disfa ciò che aveva fatto la `0033`). Uno status può ancora
+> concedere abilità, con le regole di ogni concessione. Agiscono abilità passive, abilità attive e status; classe,
+> razza, titolo, talento, specializzazione e variante concedono soltanto. Le categorie degli status non ci sono più:
+> se due status possono stare insieme lo dice la regola di ramo (D122).
 
 **Vocabolario.** Esistono solo:
 - **abilità passiva**: un'entità del catalogo, con un nome, posseduta dal personaggio. Agisce secondo la sua condizione (sempre, «quando vieni colpito», «a inizio turno», «usando Dardo Arcano»…). Porta bonus a statistiche, massimi e difese, effetti, modifiche a numeri, costo e usi;
@@ -2697,7 +2725,7 @@ Piano in [PIANO_D112.md](PIANO_D112.md). Cinque pacchetti, ognuno con il suo fil
 
 In breve:
 - una **specializzazione** indica un'abilità del catalogo e la concede; non ha effetti né modificatori suoi;
-- uno **status** concede, vincolate, le abilità passive che portano i suoi comportamenti e i suoi numeri;
+- uno **status** concede, vincolate, le abilità passive che portano i suoi comportamenti e i suoi numeri; *Superato da D113: lo status agisce in proprio e può anche concedere abilità (blocco «D113–D122»).*
 - **quando un'abilità passiva vale** lo dice la sua condizione d'uso (`abilita.vale_usando_id`): «usando l'abilità X o un suo discendente». Vuota = sempre;
 - due bersagli nuovi dei modificatori: `costo` e `intensita_status`;
 - superate: le scelte 1119, 1503, 1510, 1716–1724, 1957 e il blocco 2100–2133 (segnate una per una).
@@ -2730,7 +2758,7 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 **Pacchetto B — la specializzazione come fonte, e il motore (2320–2343)**
 
 2320. **La specializzazione è una riga con un riferimento**: `particolarita.abilita_id`. La sua `mech` è sempre vuota. `ck_particolarita_abilita`: una specializzazione ha sempre l'abilità, una variante mai.
-2321. **Che cosa si può concedere**: un'abilità passiva o attiva del catalogo, non archiviata. È il solo controllo. Resta D69, che vale per ogni fonte: il tetto di critico e blocco lo cambia solo ciò che concede un talento.
+2321. **Che cosa si può concedere**: un'abilità passiva o attiva del catalogo, non archiviata. È il solo controllo. Resta D69, che vale per ogni fonte: il tetto di critico e blocco lo cambia solo ciò che concede un talento. *Superata da D116 (scelte 2533, 2534): nessun controllo sul tipo di fonte del tetto; l'abilità vale chiunque la conceda, e l'editor avvisa (2535).*
 2322. **Due fonti, la stessa abilità: la regola delle concessioni.** Nessun rifiuto. Di una passiva o di un'attiva il personaggio ha una sola istanza. Se la ha già, la specializzazione nasce e il ciclo si chiude senza una seconda istanza. Finita la fonte che la teneva, l'istanza passa a un'altra fonte che la concede ancora; sparisce quando non la concede più nessuno.
 2323. **Un solo punto crea le istanze concesse da una specializzazione**: `pg_abilita.allinea_specializzazioni`, idempotente.
 2324. **Un'istanza concessa da una specializzazione non si toglie a mano**: si perde togliendo la specializzazione.
@@ -2744,7 +2772,7 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 2332. **Le righe di costo e intensità viaggiano con la passiva** verso il motore. Quelle di un'abilità avuta per uno status si leggono dallo stato, dal vivo: così non contano due volte.
 2333. **Il costo** non scende mai sotto zero. Vale per i costi in una risorsa, al lancio e a turno; stack e cariche non cambiano.
 2334. **L'intensità di uno status** cambia solo se chi lo causa sta compiendo un'azione. Applicato dal Master o da uno scatto non cambia. Il numero resta scritto sull'istanza.
-2335. **Gli effetti «al lancio» di una passiva che vale si aggiungono all'azione**, sugli stessi bersagli e con lo stesso tiro. Anche per una passiva senza condizione d'uso: si aggiungono a ogni azione, attacco base compreso. Domanda in DOMANDE_IN_SOSPESO.
+2335. **Gli effetti «al lancio» di una passiva che vale si aggiungono all'azione**, sugli stessi bersagli e con lo stesso tiro. Anche per una passiva senza condizione d'uso: si aggiungono a ogni azione, attacco base compreso. Domanda in DOMANDE_IN_SOSPESO. *La domanda ha risposta in D115: vale per ogni azione, con un avviso nell'editor (scelta 2573).*
 2336. **Ciò che un'azione crea riapre la stessa azione** (effetto mantenuto, canalizzazione, bomba, trappola). Uno status non tiene sveglia nessuna passiva fuori dalle azioni.
 2337. **Gli scontri salvati prima di D112 si caricano senza errori**: `esclusi`, le voci `spec:` e `specializzazioni` su uno status si ignorano.
 2338. **La `0034` segue la `0033`** (nata dopo la `0032`, ricucita all'unione).
@@ -2756,31 +2784,33 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 
 **Pacchetto C — lo status come fonte (2360–2386)**
 
-2360. **La `0033` segue la `0032`.** Solo dati, più una colonna tolta (`status.mech`).
-2361. **Quali flag restano sullo status** (`status.FLAG_PROPRI`): `si_rompe_colpito`, `si_rompe_agisce`, `invisibilita`, `valore_negativo`, `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `rimosso_dal_riposo`, `avvisa_scadenza`. Gli altri 27 sono comportamenti e stanno sulle passive.
-2362. **Una passiva per comportamento**: la più vecchia passiva non archiviata con quel flag. Il programma la cerca dal flag, mai dal nome.
-2363. **I nomi** sono quelli del piano. Se il nome c'è già nasce con « (passiva)» in coda: nei dati di partenza succede una volta, «Furto di vita (passiva)».
-2364. **Le tre passive dei modificatori**: «Corpo provato dalla morte» (lo status con `malus_morte`), «Esperienza della rinascita» (`bonus_morte`), «Tutto sul piatto» (lo status «All In»). Ogni altro status con righe proprie: «Effetto di ‹nome›».
-2365. **`modificatore.fonte` sulle righe spostate diventa `passiva`.** Se la riga conta come attiva o passiva lo decide da dove il portatore ha l'abilità (2370).
-2366. **La revisione non crea le istanze per chi ha già uno status addosso**: i numeri non ne hanno bisogno. Nei dati veri non c'è nessuno status addosso.
-2367. **Tornando indietro dalla `0033`** comportamenti e modificatori tornano sugli status. Passive e concessioni restano nel catalogo.
-2368. **`status.definizioni` ricompone** flag e righe dalle passive concesse in modo vincolato, proprie ed ereditate. Una concessione non vincolata non conta.
-2369. **Per i numeri vale la definizione, non l'istanza dell'abilità**: così una creatura, che non ha abilità del catalogo, e un personaggio leggono le stesse righe.
-2370. **Attivo o passivo (D17)**: una riga avuta per uno status addosso è `attiva`, attivata quando lo status è stato applicato. Domanda in DOMANDE_IN_SOSPESO.
-2371. **Il nome nella spiegazione** è quello dell'abilità; sotto, lo status con gli stack («da Debolezza post-mortem ×2»). Con uno status nascosto (D53) il giocatore non legge né l'uno né l'altro.
-2372. **Lo status «Modifica»** legge ancora bersaglio e valore dall'istanza; nella spiegazione porta il nome della passiva «Statistica modificata».
-2373. **Una passiva con una condizione d'uso concessa da uno status**: sulla scheda vale durante l'azione giusta; verso il motore le sue righe non viaggiano. Limite noto, da chiudere con il pacchetto E.
+*Superato in gran parte da D113: la `0036` (pacchetto A) rimette sugli status comportamenti e righe e toglie le passive e le concessioni della `0033`. Le scelte cambiate sono segnate una per una.*
+
+2360. **La `0033` segue la `0032`.** Solo dati, più una colonna tolta (`status.mech`). *I dati che la `0033` ha spostato tornano sugli status con la `0036` (D113, scelte 2500–2508).*
+2361. **Quali flag restano sullo status** (`status.FLAG_PROPRI`): `si_rompe_colpito`, `si_rompe_agisce`, `invisibilita`, `valore_negativo`, `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `rimosso_dal_riposo`, `avvisa_scadenza`. Gli altri 27 sono comportamenti e stanno sulle passive. *Superata da D113 (pacchetto A, scelta 2501): ogni flag di `status.FLAG_STATUS`, comportamenti compresi, sta di nuovo sullo status; `FLAG_PROPRI` è tolto.*
+2362. **Una passiva per comportamento**: la più vecchia passiva non archiviata con quel flag. Il programma la cerca dal flag, mai dal nome. *Superata da D113 (scelte 2501, 2505): la `0036` toglie queste passive, riconosciute dalla forma.*
+2363. **I nomi** sono quelli del piano. Se il nome c'è già nasce con « (passiva)» in coda: nei dati di partenza succede una volta, «Furto di vita (passiva)». *Superata da D113: quelle passive non esistono più (scelta 2501).*
+2364. **Le tre passive dei modificatori**: «Corpo provato dalla morte» (lo status con `malus_morte`), «Esperienza della rinascita» (`bonus_morte`), «Tutto sul piatto» (lo status «All In»). Ogni altro status con righe proprie: «Effetto di ‹nome›». *Superata da D113: la `0036` riporta le righe sugli status e toglie le tre passive (scelta 2501); la `0039` riconosce «All In» dalla struttura, non dal nome (scelta 2576).*
+2365. **`modificatore.fonte` sulle righe spostate diventa `passiva`.** Se la riga conta come attiva o passiva lo decide da dove il portatore ha l'abilità (2370). *Superata da D113 §2: la colonna `modificatore.fonte` non c'è più (`0037`, scelte 2520–2523); in corso o permanente lo decide chi porta la riga.*
+2366. **La revisione non crea le istanze per chi ha già uno status addosso**: i numeri non ne hanno bisogno. Nei dati veri non c'è nessuno status addosso. *Superata da D113: non ci sono istanze da creare, lo status porta da sé ciò che fa (pacchetto A).*
+2367. **Tornando indietro dalla `0033`** comportamenti e modificatori tornano sugli status. Passive e concessioni restano nel catalogo. *Vale ancora per la `0033`. Oggi è la `0036` a riportare tutto sugli status (scelta 2501), e la sua discesa rifà la `0033` (scelta 2508).*
+2368. **`status.definizioni` ricompone** flag e righe dalle passive concesse in modo vincolato, proprie ed ereditate. Una concessione non vincolata non conta. *Superata da D113 (pacchetto A): `status.definizioni` non ricompone più nulla; legge flag e righe dello status, propri ed ereditati.*
+2369. **Per i numeri vale la definizione, non l'istanza dell'abilità**: così una creatura, che non ha abilità del catalogo, e un personaggio leggono le stesse righe. *Superata da D113 (pacchetto A): il salto è tolto; una passiva concessa da uno status conta come ogni altra, effetto permanente, e non scala con gli stack (scelta 2512).*
+2370. **Attivo o passivo (D17)**: una riga avuta per uno status addosso è `attiva`, attivata quando lo status è stato applicato. Domanda in DOMANDE_IN_SOSPESO. *Superata da D113 §2 (scelta 2520): una riga di uno status è un effetto in corso, una riga di un'abilità passiva un effetto permanente, chiunque la conceda. La domanda è chiusa.*
+2371. **Il nome nella spiegazione** è quello dell'abilità; sotto, lo status con gli stack («da Debolezza post-mortem ×2»). Con uno status nascosto (D53) il giocatore non legge né l'uno né l'altro. *Superata da D113 (scelta 2518): le righe sono dello status, senza un'abilità in mezzo; con uno status nascosto portano solo `nascosto`.*
+2372. **Lo status «Modifica»** legge ancora bersaglio e valore dall'istanza; nella spiegazione porta il nome della passiva «Statistica modificata». *Superata da D113 (pacchetto A): «Modifica» si riconosce dal flag `stat_mod` della definizione; la passiva «Statistica modificata» concessa dallo status non c'è più.*
+2373. **Una passiva con una condizione d'uso concessa da uno status**: sulla scheda vale durante l'azione giusta; verso il motore le sue righe non viaggiano. Limite noto, da chiudere con il pacchetto E. *Superata da D113 (pacchetto A, scelta 2513): una passiva concessa da uno status è un'abilità come le altre e arriva al motore con `uso.per_motore`.*
 2374. **Una riga senza valore su una passiva** è accettata: vale l'intensità di chi concede (l'istanza dello status, o `parametri.valore` della concessione). Senza un'intensità tace, e la spiegazione dice «manca l'intensità».
 2375. **`parametri.valore` sulla concessione di un'abilità**: un numero, accanto a `grado`.
-2376. **`imposta_di_voce` rifiuta uno status**, con il messaggio delle altre fonti (D82).
-2377. **I due gesti rapidi** degli status (`comportamenti`, `bonus`) aggiungono concessioni e non tolgono mai.
-2378. **Un comportamento scritto in `flags` è rifiutato**, non tradotto in silenzio.
-2379. **Il bonus di uno status nasce vincolato.**
-2380. **D53 e l'abilità concessa**: una passiva avuta per uno status nascosto non compare nella scheda del giocatore. Per un'attiva o una skill resta com'era.
+2376. **`imposta_di_voce` rifiuta uno status**, con il messaggio delle altre fonti (D82). *Superata da D113 (pacchetto A): `imposta_di_voce` accetta le righe di uno status; `/api/status` le scrive in `modificatori`.*
+2377. **I due gesti rapidi** degli status (`comportamenti`, `bonus`) aggiungono concessioni e non tolgono mai. *Superata da D113 (scelta 2514): `comportamenti` e `bonus` su uno status rispondono 422 a tutti (D118).*
+2378. **Un comportamento scritto in `flags` è rifiutato**, non tradotto in silenzio. *Superata da D113 (pacchetto A): `flags` accetta ogni flag di `FLAG_STATUS`, comportamenti compresi.*
+2379. **Il bonus di uno status nasce vincolato.** *Superata da D113 (scelta 2515): ogni concessione nasce non vincolata se non è detto altrimenti, anche da uno status (D82).*
+2380. **D53 e l'abilità concessa**: una passiva avuta per uno status nascosto non compare nella scheda del giocatore. Per un'attiva o una skill resta com'era. *Corretta da D113 (scelta 2513): un'abilità avuta per uno status nascosto si vede, passiva o attiva, senza il nome dello status.*
 2381. **Stessa passiva da uno status e posseduta di suo**: contano entrambe. Domanda in DOMANDE_IN_SOSPESO.
 2382. **Il seed** scrive lo stesso catalogo della revisione. Un test li confronta.
 2383. **`Status.mech` tolta dal modello.**
-2384. **`flags[].modificatore` in `/api/status`**: vero = è un comportamento; falso = è un flag dello status.
+2384. **`flags[].modificatore` in `/api/status`**: vero = è un comportamento; falso = è un flag dello status. *Rivista da D113 (pacchetto A): resta, per raggruppare i flag nell'editor; ma ogni flag, comportamento compreso, si scrive sullo status.*
 2385. **`status` nel vocabolario dei modificatori**, per il bersaglio `intensita_status`.
 2386. **I test che fissavano il catalogo** sono aggiornati dove leggevano righe o comportamenti sullo status.
 
@@ -2790,10 +2820,10 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 2391. **Una sola forma per «scegli o crea l'abilità concessa»**, usata dalla scheda e dalla richiesta di specializzazione.
 2392. **Una specializzazione non si riscrive: si toglie.** La matita resta per le varianti.
 2393. **La provenienza sulla scheda** («dalla specializzazione di Dardo Arcano, ciclo 1») si ricava dai due id.
-2394. **Un solo editor dei modificatori**, senza limiti per chi concede. L'editor delle concessioni ha il campo «intensità» anche per un'abilità passiva.
+2394. **Un solo editor dei modificatori**, senza limiti per chi concede. L'editor delle concessioni ha il campo «intensità» anche per un'abilità passiva. *Corretta da D113 (scelta 2516): l'editor delle concessioni non ha più la proprietà `status`; il campo «intensità» c'è per ogni fonte.*
 2395. **I due bersagli nuovi nell'editor**: «Costo dell'azione» (risorsa facoltativa) e «Intensità di uno status applicato» (status obbligatorio).
 2396. **Gli avvisi non bloccano**: una riga con condizione d'uso su un valore che nessuna azione legge; l'effetto «quando vieni colpito» con una condizione d'uso. Si salva lo stesso.
-2397. **Lo status nell'editor**: si scrivono le concessioni e i flag «quando finisce e altre regole»; comportamenti e numeri si leggono soltanto, ricomposti dal server.
+2397. **Lo status nell'editor**: si scrivono le concessioni e i flag «quando finisce e altre regole»; comportamenti e numeri si leggono soltanto, ricomposti dal server. *Superata da D113 (pacchetto A, §4.5 del piano): comportamenti e righe dello status si scrivono di nuovo nel suo editor; le concessioni restano per ciò che lo status concede.*
 2398. **L'interfaccia non afferma ciò che non sa**: senza `vale_usando` non scrive «vale sempre».
 2399. **Il test sulle parole guarda i sorgenti del frontend**, commenti compresi.
 
@@ -2804,17 +2834,17 @@ Dettagli in [D112_E.md](D112_E.md). Il motore legge i comportamenti da ogni abil
 2400. **La via scelta: l'abilità passiva porta i suoi comportamenti, e `statuses`/`has` li leggono.**
 2401. **La forma di ciò che `statuses` restituisce per una passiva.**
 2402. **L'intensità di un comportamento di una passiva.**
-2403. **Niente doppio conteggio: l'istanza avuta per uno status non porta comportamenti.**
+2403. **Niente doppio conteggio: l'istanza avuta per uno status non porta comportamenti.** *Superata da D113 (pacchetto A): `uso._per_uno_status` è tolta; una passiva concessa da uno status porta i suoi comportamenti come ogni altra, e lo status porta i suoi.*
 2404. **Due fonti diverse non sono un doppio conteggio.**
-2405. **La condizione d'uso di un comportamento dato da uno status sta sull'istanza.**
+2405. **La condizione d'uso di un comportamento dato da uno status sta sull'istanza.** *Superata da D113 (scelta 2510): un comportamento proprio di uno status non ha condizione d'uso.*
 2406. **Come `statuses` sa che cosa il combattente sta usando.**
 2407. **Fuori dalle proprie azioni la condizione d'uso è falsa, anche per un comportamento.**
-2408. **Le righe con una condizione d'uso di uno status viaggiano nella tabella del motore.**
+2408. **Le righe con una condizione d'uso di uno status viaggiano nella tabella del motore.** *Superata da D113 (scelta 2510): la tabella del motore non porta più condizioni sulle righe degli status.*
 2409. **Nessun doppio conteggio fra scheda e motore per quelle righe.**
-2410. **Lo status «Modifica» con una condizione d'uso.**
-2411. **Ciò che un comportamento consuma resta scritto sul combattente.**
+2410. **Lo status «Modifica» con una condizione d'uso.** *Superata da D113 (scelte 2510, 2561): niente condizione d'uso sullo status; `porta` legge solo vero o falso.*
+2411. **Ciò che un comportamento consuma resta scritto sul combattente.** *Superata da D119 (PIANO_D113 §13.1, scelte 2564–2566): consumare lo scudo o il salvavita di una passiva è un uso, che la fa ricaricare come dice la sua meccanica; senza ricarica torna intero subito dopo.*
 2412. **Danno e cura a turno di una passiva.**
-2413. **Comportamenti che chiedono un dato dell'istanza.**
+2413. **Comportamenti che chiedono un dato dell'istanza.** *Superata da D121 (scelte 2610–2619): il dato sta sull'abilità, per id, è una lista ed è obbligatorio; senza il dato il comportamento non agisce (2614).*
 2414. **`mod` di un'istanza già nello stato di uno scontro aperto non si ricompone.**
 
 2415–2419 sono liberi.
@@ -2825,8 +2855,159 @@ Dettagli in [D112_E.md](D112_E.md). Il motore legge i comportamenti da ogni abil
 - **Il test sulle parole c'è anche per il backend**: `tests/test_d112_parole.py` cerca in tutta `backend/app` (codice, messaggi, documentazione nel codice), senza escludere nessun file, con la stessa regola del frontend (scelta 2399).
 - L'aggiunta a D107 (la colonna `pg_statistica.titoli`, revisione `0035`) è nelle scelte 2225–2228.
 
+### D113–D122 (2500–2649)
+
+Piano in [PIANO_D113.md](PIANO_D113.md). Quattro pacchetti per D113–D119, ognuno con il suo file: [D113_A.md](D113_A.md) (lo status agisce in proprio), [D113_B.md](D113_B.md) (effetti in corso e permanenti, contributo di una statistica, tetto), [D113_C.md](D113_C.md) (anatomia di una fonte), [D113_D.md](D113_D.md) (Fortuna nei tiri, ricariche delle passive, «alla scadenza applica», Re dei Giochi); più [D120_D122.md](D120_D122.md) (effetto aggiunto, dato di un comportamento, regola di ramo). Revisioni `0036` (A), `0037` (B), `0038` (C), `0039` (D, fase 2), `0040` (D120), `0041` (D121), `0042` (D122). I numeri 2580–2599, 2607–2609 e 2635–2649 sono liberi.
+
+In breve:
+- uno **status** agisce in proprio: comportamenti e righe di modificatore stanno sullo status. Può anche concedere abilità, con le regole di ogni concessione;
+- **effetto in corso** (una riga di uno status) ed **effetto permanente** (una riga di un'abilità passiva o della lista di una fonte) prendono il posto di «attiva» e «passiva». Lo decide chi porta la riga: la colonna `modificatore.fonte` sparisce;
+- un bersaglio nuovo, il **contributo di una statistica** (`fattore`, `divisore`): vale in ogni formula che legge quella statistica. L'Evasione ha due termini;
+- titolo, talento, classe e razza hanno la loro lista **«Statistiche che dà»** (`fonte_statistica`, più `dono_statistica` per i bonus non vincolati consegnati);
+- il **Bonus Fortuna entra nei tiri** di chi agisce; **scudo e salvavita di una passiva** si ricaricano come dice la sua meccanica; ogni status può avere un **«alla scadenza applica»**; Re dei Giochi, All In e Sfortuna come in D113 §4;
+- **il tetto non guarda la fonte** (D116): l'editor avvisa, non blocca;
+- l'**effetto aggiunto** sull'istanza di uno status (D120), il **dato di un comportamento** sull'abilità (D121), la **regola di ramo** al posto della categoria (D122; via anche `trasforma`);
+- superate o corrette, nel blocco D112: le scelte 2321, 2360–2373, 2376–2380, 2384, 2394, 2397, 2403, 2405, 2408, 2410, 2411, 2413 (segnate una per una).
+
+Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacchetti: il testo completo è lì.
+
+**Pacchetto A — lo status agisce in proprio (2500–2519)**
+
+2500. **La `0036` segue la `0035`.** È la prima della catena `0036` → `0037` → `0038`; all'unione non cambia.
+2501. **Che cosa è «della `0033`» si riconosce dalla forma**, mai dal solo nome: nome e descrizione che la `0033` scrive, un solo flag oppure solo righe, nessuna condizione d'uso, mai modificata (`version` 1). La concessione: vincolata, senza parametri, rarità e limite.
+2502. **Una concessione indicata da qualcosa non si tocca** (istanze, consegne, insight): la coppia status → passiva resta e il registro lo dice.
+2503. **La passiva dei modificatori concessa anche da un'altra fonte non si tocca**: lo status continua a concederla. Il piano la toglieva e lasciava lo status senza numeri. Nei dati veri non succede.
+2504. **Quando una passiva è «indicata»**: le foreign key lette con l'ispettore, più le scritture `voce:<id>` e `"abilita_id"` nei testi. Nel dubbio si tiene.
+2505. **Si guardano solo le passive concesse da uno status** all'inizio della revisione; le altre sono abilità del catalogo come tutte.
+2506. **Il registro** ripete gli avvisi («continua a concedere», «resta») a ogni esecuzione.
+2507. **`voce` con AUTOINCREMENT**: il contatore si porta all'id più alto prima di cancellare. Sui dati veri la prossima voce è la 148.
+2508. **Tornando indietro** la discesa rifà la trasformazione della `0033`, copiata nella revisione; le passive rinascono con id nuovi.
+2509. **`flags_propri` resta dentro `status.definizioni`**, per il seed e i test; l'API non lo manda e l'editor lo ricava.
+2510. **Nessuna condizione d'uso sullo status**: via `condizioni_di`, `mod_di` scrive solo vero, la tabella del motore non porta condizioni.
+2511. **`FONTE_PER_TIPO` riprende `status`** finché la `0037` non toglie la colonna `fonte`; all'unione vince la versione del pacchetto B.
+2512. **L'intensità di una passiva concessa da uno status**: `parametri.valore` della concessione, altrimenti l'intensità dell'istanza dello status. Non scala con gli stack: è un effetto permanente.
+2513. **D53 e l'abilità concessa (correzione di 2380).** Un'abilità avuta per uno status nascosto si vede, passiva o attiva, con la fonte «un effetto nascosto»; la passiva arriva anche al motore.
+2514. **`comportamenti` e `bonus` su `/api/status`: 422 per tutti** (D118), con il messaggio che dice di usare `flags` e `modificatori`.
+2515. **`aggiungi_bonus` resta per ogni fonte**, senza `BONUS_VINCOLATO`: una concessione nasce non vincolata se non è detto altrimenti.
+2516. **L'editor delle concessioni**: via la proprietà `status`; il campo «intensità» per ogni passiva concessa; l'avviso di D90 con la proprietà `riapplicabile`.
+2517. **Il seed** scrive flag e righe sugli status, come la `0036`. Un test confronta i due cataloghi.
+2518. **Le righe di uno status nascosto** portano nella spiegazione solo `nascosto`: non c'è più un'abilità in mezzo da mostrare.
+2519. **I test**: `test_d113_a.py` nuovo, `test_d112_c.py` riscritto; gli altri tornano a scrivere comportamenti e righe sullo status.
+
+**Pacchetto B — effetti in corso e permanenti, contributo, tetto (2520–2539)**
+
+2520. **`effetto` su ogni modificatore raccolto** (`permanente` o `in_corso`). Fra due `imposta` prevale quello in corso, poi l'ultimo attivato. Senza `effetto` vale permanente.
+2521. **Nella spiegazione il tipo è `effetto_tipo`**: la chiave `effetto` è già il testo da leggere («= 50»).
+2522. **Le righe per gli editor dicono `effetto`**, deciso in un punto solo da chi porta la riga (`effetto_di`).
+2523. **La `0037` toglie `fonte`.** Tornando indietro la colonna si riempie da chi porta la riga, poi diventa NOT NULL. Idempotente.
+2524. **Il CHECK del contributo chiede `parametro IS NOT NULL`**: senza, una riga senza parametro passerebbe.
+2525. **`rules.Contributi` legge ogni termine**: statistiche di sistema per codice, emergenti per flag, formule-dato per id.
+2526. **Un termine senza id di statistica** vale valore × molt / divisore: nessun modificatore lo raggiunge.
+2527. **Gli esiti dei contributi entrano nella spiegazione della derivata**, una volta per statistica e parametro, con il nome della passiva.
+2528. **`derived[].contributi` senza nomi**: i nomi li porta la spiegazione, già filtrata per chi legge (D53).
+2529. **Ogni derivata ha la sua `explain`, scritta con `k.testo`.** Il testo di prima resta uguale; con un contributo cambiato si legge «1333×2 / 20».
+2530. **Evasione**: «DEX / 20 + LCK / 20 %». Il termine della Fortuna c'è solo se il personaggio ha la statistica.
+2531. **Formule-dato**: ogni termine su una statistica si legge come contributo; un termine sul massimo di un'altra risorsa resta com'era.
+2532. **Vocabolario**: il divisore ha predefinito vuoto (dipende dalla formula); `contributo` e `bonusFortuna` sono fra ciò che un'azione legge.
+2533. **D116 nel calcolo**: via `FONTE_DEL_TETTO` e `MOTIVO_TETTO`; `tetto_esito` applica ogni riga sul tetto e dice chi l'ha cambiato.
+2534. **D116 nella scrittura**: via ogni controllo sul tipo di fonte del tetto. Resta «un tetto è un numero maggiore di 0».
+2535. **L'avviso del tetto** riconosce una riga sul parametro `tetto` di una derivata. Avviso, non errore.
+2536. **Tipi del frontend**: `DerivedRow` riceve `contributi`; il tooltip ripete solo i termini cambiati.
+2537. **Le parole**: i test cercano anche «effetto attivo/passivo» e «fonte attiva/passiva». Cambiati solo commenti ed etichette.
+2538. **Aiuti dei test**: `senza_id_risorse` toglie anche `statistica_id` dai contributi.
+2539. **`copri_statistica`** raggruppa le righe senza `fonte`.
+
+**Pacchetto C — anatomia di una fonte (2540–2559)**
+
+2540. **Un modulo solo per le due tabelle**: `app/statistiche_fonte.py`. Gli altri le toccano solo attraverso di lui; un test lo controlla.
+2541. **`fonte_statistica`**: fonte, statistica, valore diverso da 0, vincolata (predefinito no); una riga per fonte e statistica. Solo titolo, talento, classe e razza: uno status agisce in proprio.
+2542. **`dono_statistica`**: il bonus non vincolato consegnato a un PG o a un PNG. Tolta la riga dalla fonte, il dono resta e dice sempre da dove viene.
+2543. **Le righe vincolate seguono le fonti delle concessioni vincolate** (`concessioni.vincolanti`): per le classi, l'attuale e le sue madri (D80).
+2544. **Il dono nasce a ogni acquisizione della fonte**, per ogni riga non vincolata. Nessun limite di consegne.
+2545. **Una riga aggiunta a una fonte già detenuta**, se non vincolata, si consegna subito ai detentori. Cambiarne il valore non tocca i doni già fatti.
+2546. **Nel calcolo ogni riga è una `somma` permanente sulla statistica**: «Fortuna (titolo Re dei Giochi) +10», contata anche nella colonna «Titoli».
+2547. **Il dono di una fonte persa** dice da dove viene, ma non conta più nella colonna «Titoli» (D21).
+2548. **Righe e doni valgono per PG e PNG**; una creatura non ha fonti.
+2549. **Le API delle quattro fonti**: `statistiche` sostituisce l'elenco intero. 422 per una statistica che non c'è, un valore 0 o non finito, una statistica ripetuta, più di 50 righe.
+2550. **`modificatori` su una fonte resta rifiutato** (D82), con l'aiuto «per un bonus fisso usa «statistiche»». Il gesto `bonus` resta.
+2551. **La Forgia** scrive i bonus di titoli e razze nella lista, vincolati come prima.
+2552. **L'editor**, nell'ordine di D113 §3: nome e descrizione, «Statistiche che dà», abilità passive concesse, abilità attive concesse, altro che concede; poi il gesto «bonus».
+2553. **Le funzioni pure** stanno in `frontend/src/lib/statisticheFonte.ts`, con i loro test.
+2554. **Che cosa la `0038` converte**: solo una passiva di sole righe `statistica` + `somma`, concessa solo da fonti con la lista, mai del personaggio né indicata da altro. Altrimenti resta com'è.
+2555. **Che cosa si toglie**: la concessione e le istanze vincolate; la passiva solo se nessuno la indica più.
+2556. **Il registro** dice le passive convertite e quelle tenute; le altre non si nominano: sono abilità.
+2557. **Prima e dopo l'unione** la `0038` scrive `fonte` solo se la colonna c'è.
+2558. **Tornando indietro** ogni fonte con righe torna a concedere una passiva con quelle righe. Si perde un dono che la passiva non rappresenta, e il registro lo dice.
+2559. **Sui dati veri** la `0038` crea le due tabelle vuote: nessuna conversione, nessun numero cambia. Il seed scrive i titoli di esempio con la lista.
+
+**Pacchetto D — Fortuna nei tiri, ricariche delle passive, «alla scadenza applica», Re dei Giochi (2560–2579)**
+
+2560. **Il Bonus Fortuna è un valore di combattimento** (`STAT_SCONTRO`), non in `DEFAULT_STATS`: chi non lo porta ha 0.
+2561. **`porta` legge solo vero o falso.** La forma a elenco, tenuta finché il pacchetto A non era unito, è cancellata all'unione.
+2562. **Tiro per colpire**: il Bonus Fortuna si somma dopo i limiti 5–95, senza altri limiti.
+2563. **Tiro del critico**: tutto ciò che si aggiunge, Bonus Fortuna e «+N% critico» di un effetto, sta sotto il tetto.
+2564. **Una passiva ha un uso** se la ricarica non scorre o le restano usi (`engine.disponibile`). Gli usi dati dal vivo da uno status non si leggono: limite noto.
+2565. **Durante la ricarica sparisce solo ciò che si consuma** (scudo, salvavita); gli altri comportamenti della stessa passiva restano.
+2566. **`segna_uso` è la parte di `pay` che conta l'uso**; la chiamano `pay` e `spendi`.
+2567. **Gli usi per ricarica di una passiva si scrivono dall'editor**: all'unione è tolto `SENZA_USI`.
+2568. **`status.alla_scadenza` sta in `status.py`**, dopo `passa`.
+2569. **Il tempo oltre la scadenza.** Il nuovo status nasce con `secondi − oltre`; se basta a farlo scadere, scatta subito il suo seguito. Se lo status è già addosso si somma e la catena si ferma. Al più `MAX_SCADENZE` = 100 passaggi.
+2570. **Chi applica lo status «alla scadenza»**: nessun combattente, veicolo `sistema`, stack 1. Nascosto se lo era lo status scaduto; si applica anche se archiviato.
+2571. **In scontro scatta in `end_turn_of`**, dopo le reazioni al tempo.
+2572. **Fuori dagli scontri, lo stesso `add_status`**, in `passa_tempo` e in `Scorrere`. Il racconto aggiunge «alla scadenza: …».
+2573. **Gli avvisi dell'editor** (D115 e §13.1 del piano) stanno in `AvvisiCondizione`.
+2574. **D114 era già vero**: solo il test.
+2575. **«Alla scadenza applica» non indica lo status stesso.** Diversamente dal piano, lo rifiutavano il servizio (422) e il database (`ck_status_alla_scadenza_altro`); una catena fra status diversi restava possibile, fermata da `MAX_SCADENZE`. La coppia si eredita intera; i secondi sono un intero da 1 in su. *Rivista all'unione (D119): uno status può indicare sé stesso in «alla scadenza applica». Il servizio non lo rifiuta più e il vincolo `ck_status_alla_scadenza_altro` è tolto dalla stessa revisione `0039` (mai girata sui dati veri, che sono alla `0035`). Una catena che gira la ferma `MAX_SCADENZE`; un test prova uno status che si riapplica alla scadenza.*
+2576. **La `0039` trova le voci per struttura, in coppie** (la passiva e il titolo che la concede, lo status, l'attiva), mai dal nome. Un pezzo che manca o è doppio non si tocca.
+2577. **L'attiva non si tocca; le descrizioni cambiano solo se sono ancora quelle del seed.** Sulle voci cambiate `version` sale di uno.
+2578. **La Sfortuna nasce una volta** e, tornando indietro, si cancella solo se nessuno la indica.
+2579. **Il seed scrive lo stesso catalogo.** Se la Fortuna non c'è ancora, la fa nascere il seed dei titoli (e la `0039` su un database nuovo).
+
+**D120, D121, D122 (2600–2634)**
+
+2600. **Le due tabelle di PIANO_D113 §4.6**: `aggiunta_status` (passiva, status, status aggiunto, intensità facoltativa) e `status_istanza_aggiunta` (sull'istanza, CASCADE). Tutto per foreign key.
+2601. **Sull'istanza l'intensità è già un numero**: quella vuota si risolve alla nascita (D114).
+2602. **Solo quando chi applica sta agendo**, con la condizione d'uso della passiva. Uno status dato dal Master, per soglia, per combinazione o «alla scadenza» non riceve aggiunte.
+2603. **Un'aggiunta porta ciò che lo status aggiunto fa da sé**, non ciò che concede.
+2604. **Nel motore un'aggiunta non è uno status**: non si dissolve, non si ruba, non conta per regola di ramo, combinazioni e soglia. Finisce con l'istanza.
+2605. **Uno scudo o un salvavita aggiunto si consuma sull'istanza**; l'istanza resta.
+2606. **Fuori dagli scontri** la scheda legge le righe delle aggiunte e `status_istanze.di` le mostra.
+2610. **`abilita_dato`: una riga per elemento della lista**, con uno solo fra ogni tipo, tipo di danno, statistica, derivata. Un solo modulo: `app/dati_comportamento.py`.
+2611. **Il dato di «Statistica modificata»**: una statistica per id o una derivata per chiave. Sulla scheda una riga `aumenta` per elemento, effetto permanente.
+2612. **Provocazione e legame su una passiva non si salvano**: il loro dato è un combattente, che solo l'istanza di uno status conosce.
+2613. **Il danno a turno di una passiva resta com'era** (danno puro): non chiede un dato.
+2614. **Senza dato non agisce**: non arriva al motore né alla scheda. Il flag resta sull'abilità e l'editor avvisa.
+2615. **La lista da riferire**: la `0041` la scrive nel registro; il catalogo la manda in ogni momento (`senza_dato`).
+2616. **Gli status non cambiano**: tengono il dato sull'istanza. D121 riguarda le abilità.
+2617. **Modificare i comportamenti ricontrolla il dato**; un `PATCH` senza quei campi non tocca nulla.
+2618. **«Crea e concedi» chiede lo stesso**: dato, aggiunte ed eccezioni come `POST /api/abilita`.
+2619. **L'editor in un gesto**: «Su che cosa agisce» sotto il comportamento; «Crea una simile» parte da un'abilità esistente.
+2620. **Colonne e tabelle**: su `status` `unibile`, `priorita`, `eccezione_priorita`; `status_genitore` come `abilita_genitore` (D99).
+2621. **L'eredità con più genitori**: `unibile` vale «no» se un genitore lo dice; vale la priorità più alta; gli altri campi dal più vicino, a pari distanza dal primo genitore.
+2622. **La regola in un punto solo**: `status.regola_di_ramo`, chiamata solo da `engine.add_status`, da cui passa ogni status applicato.
+2623. **Chi perde.** Se il nuovo perde anche contro uno solo, non si applica; altrimenti si tolgono tutti quelli che perdono, con `rimuovi`.
+2624. **Uno status posseduto come tratto non si toglie**: è il nuovo a non applicarsi.
+2625. **Le eccezioni delle due istanze contano entrambe**; fra quella dello status e quella data da una passiva vale la più alta.
+2626. **L'eccezione da una passiva** (`eccezione_status`) si scrive sull'istanza alla nascita, con la condizione d'uso della passiva.
+2627. **Lo stesso status riapplicato** non passa dalla regola.
+2628. **Combinazione con il risultato vuoto**: accettata, i due status si tolgono e non nasce nulla. Due regole uguali non si scrivono.
+2629. **La conversione (PROPOSTA_D122)**: ogni categoria, riconosciuta dalla colonna, diventa un capostipite con `unibile` = no. Sui dati veri solo «Forma».
+2630. **Via `trasforma`**: una trasformazione è l'applicazione di uno status derivato da «Forma». La revisione elenca le meccaniche che la usano (nessuna).
+2631. **`categoria` nell'API: 422 per tutti** (D118), con il messaggio che dice come si fa ora.
+2632. **Tornando indietro** `categoria` torna (`forma` per i capostipiti con «no»); le combinazioni vuote si tolgono.
+2633. **Dove uno status si applica senza il motore** (consegna non vincolata, blocco di D89) passa dalla stessa regola.
+2634. **I diciotto casi della simulazione sono test** (`test_d120_d122.py`); i casi 12 e 13 cambiano perché l'eccezione opposta non esiste.
+
+**Unione**
+
+- La catena delle revisioni è `0035` → `0036` → `0037` → `0038` → `0039` → `0040` → `0041` → `0042`.
+- La `0040` è nata dopo la `0038`, mentre la `0039` nasceva in parallelo; all'unione è ricucita sulla `0039`.
+- Sullo status restano i campi di tutti e due i lati: «alla scadenza applica» (`0039`) e la regola di ramo (`0042`: `unibile`, `priorita`, `eccezione_priorita`). `categoria` non c'è più.
+- Fatto all'unione ciò che i pacchetti annunciavano: vince la versione di B senza `fonte` (2511), `porta` senza la forma a elenco (2561), via `SENZA_USI` (2567).
+- **Correzione su 2575** (D119): uno status può indicare sé stesso in «alla scadenza applica». Tolto il rifiuto dal servizio e il vincolo `ck_status_alla_scadenza_altro` dalla `0039`; `MAX_SCADENZE` ferma una catena che gira; un test lo prova.
+
 ## Domande aperte (da non decidere da soli)
 
 **Nessuna domanda aperta sullo schema.** A1–A23 sono chiuse (D10–D31 e "Scelte tecniche"). Resta l'approvazione dello schema in [SCHEMA.md](SCHEMA.md).
 
-Le domande sulle regole del gioco emerse mentre la migrazione procedeva sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md): finché non rispondi vale il comportamento di oggi. **Aperte adesso: le dieci di «Dopo D107–D112».**
+Le domande sulle regole del gioco emerse mentre la migrazione procedeva sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md): finché non rispondi vale il comportamento di oggi. **Aperte adesso: quelle di «Dopo D113–D122» (quelle di «Dopo D107–D112» hanno risposta in D113–D119).**

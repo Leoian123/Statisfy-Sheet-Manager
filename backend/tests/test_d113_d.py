@@ -381,6 +381,33 @@ def test_all_in_used_again_during_the_debt(client, master, azzardo):
     assert status_di() == {}
 
 
+def test_a_status_that_applies_itself_on_expiry(client, master):
+    """D119 (scelta 2575 rivista): «Ciclo» dice, alla scadenza, «Ciclo per 60 secondi». Si salva dall'editor; scaduto
+    ritorna, con il tempo oltre la scadenza già passato; saltando molto tempo in una volta la catena si ferma a
+    `MAX_SCADENZE` passaggi e non gira all'infinito."""
+    r = client.post(S, json={"nome": "Ciclo", "polarita": "buono"}, headers=master)
+    assert r.status_code == 201, r.text
+    ci = r.json()["id"]
+    r = client.patch(f"{S}/{ci}", json={"alla_scadenza": {"status_id": ci, "secondi": 60}}, headers=master)
+    assert r.status_code == 200, r.text
+    assert next(x for x in r.json()["status"] if x["id"] == ci)["alla_scadenza"] == {"status_id": ci, "nome": "Ciclo",
+                                                                                      "secondi": 60}
+    dai_status(ci, 60)
+    passa(client, master, 70)                                                    # scade a 60, ritorna con 10 già passati
+    assert status_di() == {ci: 50}
+    passa(client, master, 50)
+    assert status_di() == {ci: 60}
+    # un salto enorme: al più MAX_SCADENZE passaggi, poi il resto non si applica (nessun giro infinito)
+    passa(client, master, 60 * (ST.MAX_SCADENZE + 10))
+    assert ci not in status_di()
+    # il calcolo del motore, a mano: la stessa coppia su sé stesso
+    tab = tab_a_mano(sfortuna={"status_id": SFORTUNA, "secondi": 100})
+    assert ST.alla_scadenza(tab, [{"status_id": SFORTUNA, "oltre": 30}]) == [
+        {"status_id": SFORTUNA, "secondi": 70, "da": SFORTUNA, "nascosto": False}]
+    assert ST.alla_scadenza(tab, [{"status_id": SFORTUNA, "oltre": 250}]) == [
+        {"status_id": SFORTUNA, "secondi": 50, "da": SFORTUNA, "nascosto": False}]
+
+
 def test_all_in_used_again_after_the_master_cleared_the_cooldown(client, master, azzardo):
     """§8.4, la ricarica tolta dal Master: a 3600 All In di nuovo; a 3660 scade, e il Debito già addosso (82800
     secondi rimasti) prende la durata più lunga, 86400."""
@@ -569,9 +596,8 @@ def test_the_status_editor_writes_reads_and_checks_alla_scadenza(client, master)
         tab = ST.per_scontro(db)
     assert tab["def"][str(forte["id"])]["alla_scadenza"] == {"status_id": de, "secondi": 3600}
     assert tab["def"][str(de)]["alla_scadenza"] is None
-    # i controlli: lo status esiste, non è lui, i secondi da 1 in su
-    for corpo, frase in (({"status_id": az, "secondi": 60}, "se stesso"),
-                         ({"status_id": 999999, "secondi": 60}, "non è uno status del catalogo"),
+    # i controlli: lo status esiste, i secondi da 1 in su. Lo status stesso va bene (D119: scelta 2575 rivista)
+    for corpo, frase in (({"status_id": 999999, "secondi": 60}, "non è uno status del catalogo"),
                          ({"status_id": de, "secondi": 0}, ""), ({"status_id": de}, ""),
                          ({"status_id": de, "secondi": 60, "valore": 3}, "")):
         r = client.patch(f"{S}/{az}", json={"alla_scadenza": corpo}, headers=master)
@@ -579,18 +605,18 @@ def test_the_status_editor_writes_reads_and_checks_alla_scadenza(client, master)
     with SessionLocal() as db:
         with pytest.raises(ST.StatusNonValido, match="da 1 in su"):
             ST.modifica(db, az, alla_scadenza={"status_id": de, "secondi": 0})
-        with pytest.raises(ST.StatusNonValido, match="se stesso"):
-            ST.modifica(db, az, alla_scadenza={"status_id": az, "secondi": 5})
+        ST.modifica(db, az, alla_scadenza={"status_id": az, "secondi": 5})       # sé stesso: si salva
+        db.flush()
+        assert db.get(Status, az).alla_scadenza_status_id == az
         db.rollback()
     # cambiare e togliere
     r = client.patch(f"{S}/{az}", json={"alla_scadenza": {"status_id": de, "secondi": 7200}}, headers=master)
     assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"]["secondi"] == 7200
     r = client.patch(f"{S}/{az}", json={"alla_scadenza": None}, headers=master)
     assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"] is None
-    # il database: tutte e due vuote o tutte e due piene, mai lo status stesso
+    # il database: tutte e due vuote o tutte e due piene (lo status stesso va bene: D119)
     for valori in ({"alla_scadenza_secondi": 5}, {"alla_scadenza_status_id": de},
-                   {"alla_scadenza_status_id": de, "alla_scadenza_secondi": 0},
-                   {"alla_scadenza_status_id": az, "alla_scadenza_secondi": 5}):
+                   {"alla_scadenza_status_id": de, "alla_scadenza_secondi": 0}):
         with SessionLocal() as db:
             s = db.get(Status, az)
             for k, v in valori.items():

@@ -830,16 +830,15 @@ def nome_tipo_danno_libero(db: Session, nomi: Iterable[str], *, tranne: int | No
             raise StatusNonValido(f"«{n}» è già un tipo di danno ({tipo['nome']}, {tipo['origine']}): scegli un altro nome.")
 
 
-def _alla_scadenza(db: Session, v, status_id: int | None = None) -> tuple[int | None, int | None]:
+def _alla_scadenza(db: Session, v) -> tuple[int | None, int | None]:
     """«Alla scadenza applica» (D113 §6), controllato: (status, secondi), oppure (None, None) se vuoto. Lo status
-    indicato esiste e non è lo status stesso; i secondi sono un intero da 1 in su."""
+    indicato esiste (può essere lo status stesso: D119, il sistema non limita i pezzi; una catena che gira la ferma
+    `MAX_SCADENZE`); i secondi sono un intero da 1 in su."""
     if v is None:
         return None, None
     if not isinstance(v, Mapping):
         raise StatusNonValido("Alla scadenza applica: uno status e una durata, oppure niente.")
     dopo = _esiste(db, v.get("status_id"), "Alla scadenza applica")
-    if status_id is not None and dopo.voce_id == status_id:
-        raise StatusNonValido("Alla scadenza applica: uno status non applica se stesso.")
     secondi = v.get("secondi")
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi < 1:
         raise StatusNonValido("Alla scadenza applica: la durata è un numero intero di secondi da 1 in su.")
@@ -925,7 +924,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
     if dispellabile is not _MANCA:
         s.dispellabile = bool(dispellabile)
     if alla_scadenza is not _MANCA:  # D113 §6; vuoto = torna a essere ereditato
-        s.alla_scadenza_status_id, s.alla_scadenza_secondi = _alla_scadenza(db, alla_scadenza, s.voce_id)
+        s.alla_scadenza_status_id, s.alla_scadenza_secondi = _alla_scadenza(db, alla_scadenza)
     era_proprio = s.tipo_danno_voce_id == s.voce_id
     if tipo_danno is not _MANCA or danno_proprio is not _MANCA:
         proprio = bool(danno_proprio) if danno_proprio is not _MANCA else False

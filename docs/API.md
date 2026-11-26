@@ -97,9 +97,20 @@ Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"m
             formula: string;     // es. "1 + INT/60" (già risolta per il PG)
             explain: string;     // es. "1 + 86/60"
             src: string; note?: string|null; cap?: number|null; disputed: boolean;
-            // D69, solo critico e blocco: `cap` è il tetto che vale adesso per il PG; `tetto` dice se ha tagliato e chi lo ha cambiato
+            // D69, solo critico e blocco: `cap` è il tetto che vale adesso per il PG; `tetto` dice se ha tagliato e chi lo ha cambiato.
+            // D116: `id`/`nome` = la fonte che concede l'abilità (se c'è), `passiva` = chi porta la riga, `origine` = abilita|status…;
+            // uno status nascosto: tutto null e `nascosto: true`
             tetto?: { predefinito: number; valore: number; tagliato: boolean; prima: number;
-                      cambiato_da: { id: number|null; nome: string|null; passiva: string|null }[] } }
+                      cambiato_da: { id: number|null; nome: string|null; passiva: string|null; origine: string;
+                                     nascosto?: true }[] };
+            // D113 §5: i termini della formula che leggono una statistica (Evasione = "DEX / 20 + LCK / 20 %").
+            // contributo = valore × molt × fattore / divisore. `esiti` senza nomi: i nomi stanno in `modificatori`
+            contributi?: { statistica_id: number|null; codice: string; valore: number; molt: number;
+                           divisore_formula: number; fattore: number; divisore: number; contributo: number;
+                           esiti: { fattore?: EsitoContributo; divisore?: EsitoContributo } }[] }
+EsitoContributo = { base: number; valore: number;
+                    applicati: {effetto: string; effetto_tipo: "permanente"|"in_corso"; motivo?: string}[]; scartati: [...] }
+StatisticaFonte = { id; statistica_id; nome; codice; valore: number; vincolata: bool; testo: string }  // D113 §3
 
 Character = {
   id: int; owner_id: int; owner_name: string;
@@ -120,9 +131,9 @@ Character = {
                                  // I valori delle risorse sono ESATTI, con i decimali (D38): la rigenerazione si calcola sul
                                  // tempo trascorso. Si arrotondano all'intero solo quando si mostrano.
   titoli:   {id: int; titolo_id: int; nome; descrizione; rarita: string|null; rarita_nome; unico: bool; archiviato: bool;
-             acquisito_at; modificatori: Riga[]; concessioni: Concessione[]}[];  // passo 9: i titoli del catalogo posseduti
+             acquisito_at; statistiche: StatisticaFonte[]; concessioni: Concessione[]}[];  // passo 9: i titoli del catalogo posseduti
   talenti:  {id: int; talento_id: int; nome; descrizione; rarita: string|null; rarita_nome; archiviato: bool;
-             acquisito_at; modificatori: Riga[]; concessioni: Concessione[]}[];  // passo 10: i talenti del catalogo posseduti;
+             acquisito_at; statistiche: StatisticaFonte[]; concessioni: Concessione[]}[];  // passo 10: i talenti del catalogo posseduti;
                                                                               // `rarita` è quella a cui il PG lo possiede
   inventory: Item[];      // illimitato: nessun limite di caselle, conta solo il peso (carico)
   pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
@@ -180,7 +191,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   il suo `equip_iniziale` e ciò che la classe concede in dotazione.
   Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha);
   in `Character` anche `classi: ClassePosseduta[]` e
-  `razza: {id, nome, descrizione, archiviata, modificatori, concessioni} | null`.
+  `razza: {id, nome, descrizione, archiviata, statistiche, concessioni} | null` (`statistiche`: D113 §3).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
   somma(valore−10) == 20 esatti; classe e regno esistenti. Il PG nasce lv 1, exp 0, PvP Bianco, 20 Corone,
   risorse al massimo, inventory = equipaggiamento di classe (Comune) + "Corone d'Oro" ×20
@@ -306,7 +317,10 @@ turno in uno scontro (intensità × stack, resistenze, scudi, anti-cura), sugli 
 massimo. Rigenerazione e scatti si intrecciano nel tempo, quindi il risultato non dipende da come il tempo viene diviso.
 A zero HP uno status non agisce. Anche le ricariche a
 turni della plancia (`combat.cooldowns`) scalano in qualsiasi contesto (D39): una ricarica può avere `secondi` (il tempo
-rimasto) accanto a `turns` (ciò che si mostra, per eccesso).
+rimasto) accanto a `turns` (ciò che si mostra, per eccesso). **«Alla scadenza applica» (D113 §6)**: uno status scaduto
+che lo dichiara applica il suo status con `secondi − il tempo passato dopo la scadenza` (se anche quello scade, scatta
+subito il successivo; al più 100 passaggi). Nessuna chiave nuova nella risposta: la riga del registro aggiunge
+«alla scadenza: …» (senza i nomi nascosti).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, riposo: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
   turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null}`. I contesti sono voci aperte del catalogo (oggi
   Combattimento, Fuori combattimento, Meditazione, Riposo); `turno_scontro` segna quello usato a fine turno, `riposo`
@@ -757,10 +771,16 @@ Solo Master (`/api/admin`, 403 altrimenti):
     combattente; per le altre (es. KI) in `att` e `max`. `regen` = `{ogni, quanto}` a fine turno, o `null`. Creature ed
     evocazioni non hanno `risorse`. A fine turno ogni combattente che possiede una risorsa con `regen` la recupera (D29).
     `state.codici_risorse` = `{CODICE: id}`, con cui il motore trova la risorsa indicata da un costo.
+  - **D117**: un PG porta in `stat` anche `bonusFortuna`; si somma al tiro per colpire dopo i limiti 5–95 (passo
+    «Colpire X: Bonus Fortuna +…») e al critico sotto il tetto del 75%. Chi non lo porta ha 0.
   - Status addosso a un combattente: `{nome, polarita, stack, turni, durata_s, valore, stat, fonte, mod, dispellabile,
-    negativo, status_id, istanza?, origine?}`.
+    negativo, status_id, istanza?, origine?, aggiunte?, eccezione?}`. `aggiunte` (D120) = `[{status_id, valore, nome, mod,
+    negativo, stat}]`, ciò che l'istanza porta in più (uno scudo aggiunto si consuma lì); `eccezione` (D122) = la priorità «si unisce comunque» data all'istanza. A fine turno uno
+    status scaduto con «alla scadenza applica» applica il suo (D113 §6).
     `status_id` = id della definizione nel catalogo (`null` = etichetta senza meccanica); `nome` è solo ciò che si mostra
-    («Veleno», «Forma: Lupo»); `mod` = i modificatori della definizione, ereditati compresi. Il catalogo usato dal motore
+    («Veleno», «Modifica: precisione»); `mod` = i comportamenti della definizione, ereditati compresi (D113: sempre
+    `{flag: true}`). Da D122 l'operazione `trasforma` delle meccaniche non c'è più (422): una trasformazione è
+    `status_applica` di uno status derivato da «Forma». Il catalogo usato dal motore
     non è nella risposta. `durata_s` = secondi rimanenti (`null` = finché non viene rimosso); `turni` = la stessa durata
     in turni (÷ 6). A fine turno di chi lo porta lo status perde 6 secondi.
   - **Passo 6b — status e creature salvati.** Gli status di PG e creature stanno sul portatore e restano addosso alla
@@ -822,15 +842,36 @@ Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), 
 Le definizioni di base delle abilità (passo 7a; D1, D3, D16, D20, D34, D60): una sola per tutti, con id. Nulla si
 cancella: si archivia. Ogni risposta, anche dopo una scrittura, è il catalogo intero:
 `Catalogo = {id?, abilita: [AbilitaDef], categorie: [CategoriaSkill], tipi: [{key, nome}], sfere: [{id, codice, nome,
-archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10, flag: [{v, nome}]}`; `id` = l'abilità o la
+archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10, flag: [{v, nome}], dati_richiesti: {comportamento:
+"tipo_danno"|"statistica"|null}, ogni_tipo: {rif: "*", per: ["resistenza"]}, tipi_danno: [{rif, nome, origine, archiviata}],
+statistiche: [{id, nome, archiviata}], derivate: [{key, nome}], status: [{id, nome, archiviata}], senza_dato: [{id, nome,
+comportamento}], potenza_c_predefinita, anteprima_potenza: {gradi, fedi}}`; `id` = l'abilità o la
 categoria appena creata o modificata. `flag` = i flag di comportamento che una passiva può portare (D83, D112: `incantatore` e i 27 comportamenti che prima stavano sugli status).
+`dati_richiesti` (D121) = quale dato chiede ogni comportamento (`null` = solo l'istanza di uno status lo sa); `senza_dato` =
+le abilità con un comportamento che chiede un dato e non ce l'ha (non agisce finché il Master non lo sceglie);
+`status` = fra cui scegliere effetti aggiunti ed eccezioni (D120, D122).
 Ogni `AbilitaDef` ha `flags: string[]`. `POST` e `PATCH /api/abilita` accettano `flags` (in una modifica diventano
 esattamente quelli mandati): solo per il tipo `passiva` e solo fra quelli di `flag`, altrimenti 422. Chi possiede una
 passiva con un flag è ciò che il flag dice, da qualunque fonte la abbia.
 
 `AbilitaDef = {id, nome, tipo, descrizione, stato, archiviata, x_ciclo, alias, dio_id, dio, potenza_a, potenza_b, mech,
 mech_nomi, mech_testo, mech_versione, sfere: [{id, codice, grado_richiesto}], tipi_danno, sfera_id, sfera,
-sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria, vale_usando_id, vale_usando}`.
+sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria, vale_usando_id, vale_usando, flags, dati,
+senza_dato, aggiunte, eccezioni}`.
+- **Solo una passiva** (altri tipi con un elenco non vuoto → 422). In `POST` e `PATCH` (in `PATCH`, assente = non si
+  tocca; con `flags` o `dati` il dato si ricontrolla tutto, e un comportamento tolto perde il suo dato):
+  - `dati` (D121) = `{comportamento: [elemento]}` per `resistenza`, `vulnerabilita` (`{tipo_danno: rif}`; `"*"` = ogni
+    tipo, solo per la resistenza) e `stat_mod` (`{statistica_id}` o `{derivata: chiave}`); almeno un elemento, al più 30.
+    In lettura ogni elemento ha anche `nome`; `senza_dato` = i comportamenti dell'abilità ancora senza dato. 422: un
+    comportamento che chiede un dato e non lo ha, un dato per un comportamento che non lo chiede, `provocazione` o
+    `legame` su una passiva (lo sa solo l'istanza di uno status: «descrivilo con uno status»).
+  - `aggiunte` (D120) = `[{status_id, aggiunge_status_id, valore?}]` (al più 20): quando chi la possiede applica
+    `status_id` (o un suo derivato) agendo, con la condizione d'uso della passiva, l'istanza porta anche ciò che
+    `aggiunge_status_id` fa da sé, con l'intensità `valore` (vuota = quella dell'istanza). 422: status che non c'è, i due
+    uguali, la stessa coppia due volte, valore non numerico.
+  - `eccezioni` (D122) = `[{status_id, priorita}]` (al più 20; priorità intera da −1000 a 1000, più bassa = precedenza più
+    alta; la regola di ramo ha 1): gli status che applica si uniscono comunque. 422: status che non c'è, lo stesso due volte.
+  - `modificatori`: anche `usi_ricarica` sulla passiva stessa (§13.1: scudo o salvavita consumati sono un uso).
 - `vale_usando_id`, `vale_usando: {id, nome} | null` (D112): la **condizione d'uso** di una passiva. Vale usando
   quell'abilità o un suo discendente; vuoto = vale sempre. In `POST` e `PATCH`: `vale_usando_id` (in `PATCH`, `null`
   toglie la condizione; assente la lascia). 422: su un'abilità che non è passiva; verso sé stessa; verso un'abilità
@@ -856,7 +897,8 @@ sfera_radice_id, deriva_da_id, deriva_da, rami, categoria_id, categoria, vale_us
 
 - `GET /api/abilita` → `Catalogo`, archiviate comprese.
 - `POST /api/abilita` `{tipo, nome, descrizione?, mech?, dio_id?, potenza_a?, potenza_b?, sfere?: [id], sfera_id?,
-  deriva_da_id?, categoria_id?, x_ciclo?, alias?: [str]}` → 201 `Catalogo`.
+  deriva_da_id?, categoria_id?, x_ciclo?, alias?: [str], livello_lancio?, efficacia?, potenza_c?, modificatori?, flags?,
+  vale_usando_id?, dati?, aggiunte?, eccezioni?}` → 201 `Catalogo`.
 - `PATCH /api/abilita/{id}` con gli stessi campi tranne `tipo` → `Catalogo`. Cambiano solo i campi presenti; un campo
   presente con `null` svuota il valore. Vale subito per chiunque conosca l'abilità.
 - `POST /api/abilita/{id}/archivia`, `POST /api/abilita/{id}/ripristina` → `Catalogo`.
@@ -1118,46 +1160,55 @@ archiviata, esemplari}], rarita: [str]}`. `abbozzo` = nata da un nome scritto in
 
 Un modificatore è una riga: chi lo concede cambia **un** bersaglio. Tutto per id.
 
-> **Da D112** una riga di modificatore si scrive solo su un'abilità passiva (`POST`/`PATCH /api/abilita`, oppure il
-> `bonus` di una fonte, che crea la passiva). Status e specializzazioni non ne portano: concedono la passiva. Dove
-> qui sotto è scritto «su uno status» o «su una specializzazione» si legga «sull'abilità passiva». Le aggiunte sono
-> nella sezione «D112», in fondo.
+> **Da D113** una riga di modificatore si scrive su un'abilità passiva (`POST`/`PATCH /api/abilita`, oppure il
+> `bonus` di una fonte, che crea la passiva) o **su uno status** (`modificatori` di `POST`/`PATCH /api/status`: lo
+> status agisce in proprio). Titoli, talenti, classi e razze non ne portano: un bonus fisso a una statistica è una
+> riga di `statistiche` (sezione «D113»). Le specializzazioni concedono un'abilità.
 
 **Una riga in ingresso**:
 
 | Campo | Note |
 |---|---|
 | `id` | facoltativo: la riga che si corregge. Senza, nasce una riga nuova. Le righe non più mandate spariscono. |
-| `bersaglio_tipo` | `statistica`, `derivata`, `risorsa_max`, `potenza`, `usi_ricarica` (D86), `costo`, `intensita_status` (D112) |
-| `statistica_id` | con `statistica` |
+| `bersaglio_tipo` | `statistica`, `derivata`, `risorsa_max`, `potenza`, `usi_ricarica` (D86), `costo`, `intensita_status` (D112), `contributo` (D113 §5) |
+| `statistica_id` | con `statistica`; con `contributo`, obbligatorio: la statistica il cui contributo cambia in **ogni** formula che la legge (codice o dati: derivate, massimi, rigenerazioni) |
 | `risorsa_id` | con `risorsa_max`; con `costo` è facoltativo (vuoto = ogni costo dell'azione) |
 | `status_id` | con `intensita_status`, obbligatorio: lo status di cui cambia l'intensità quando un'azione lo applica (vale anche per i suoi derivati) |
-| `derivata`, `parametro` | con `derivata`: la chiave dell'elenco chiuso; `parametro` vuoto = il valore finale |
+| `derivata`, `parametro` | con `derivata`: la chiave dell'elenco chiuso; `parametro` vuoto = il valore finale. Con `contributo`: `parametro` obbligatorio, `fattore` (parte da 1) o `divisore` (parte da quello della formula); `imposta` divisore 0 → 422 |
 | `abilita_id` | con `potenza`: un miracolo; vuoto = tutti i miracoli. Con `usi_ricarica`: l'abilità, obbligatoria |
 | `tipo` | `imposta`, `somma`, `aumenta` (punti percentuali) |
 | `valore` | numero. Vuoto (D112, su ogni passiva): vale l'intensità di chi concede l'abilità, cioè l'istanza dello status oppure `parametri.valore` della concessione |
 
-La fonte (`passiva` / `attiva`) non si manda. Se una riga conta come attiva o passiva (D17) lo decide da dove il portatore ha l'abilità: avuta per uno status addosso è attiva, posseduta per un'altra via è passiva.
+`fonte` non c'è più (D113 §2, revisione `0037`). Se una riga è un effetto **in corso** o **permanente** non si manda:
+lo decide chi la porta (uno status = `in_corso`, ogni altra voce = `permanente`). Fra due `imposta` prevale l'effetto
+in corso; fra due dello stesso tipo l'ultimo attivato («un effetto in corso prevale su uno permanente»).
 
-**Una riga in uscita** aggiunge `fonte`, i nomi (`statistica`, `risorsa`: il codice; `abilita`: il nome; `status`: il nome, con `status_id`) e `testo` («STR −10%», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»).
+**Una riga in uscita** aggiunge `effetto` (`permanente` | `in_corso`), i nomi (`statistica`, `risorsa`: il codice; `abilita`: il nome; `status`: il nome, con `status_id`) e `testo` («STR −10%», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»).
 
 - `GET /api/catalogo/modificatori` (solo master): ciò che serve a un editor.
-  - `tipi`, `bersagli`: gli elenchi chiusi, `{v, nome}`.
+  - `tipi`, `bersagli`: gli elenchi chiusi, `{v, nome}` (`bersagli` comprende `contributo`).
+  - `contributo: {parametri: [{nome: "fattore", predefinito: 1}, {nome: "divisore", predefinito: null}]}` (D113 §5).
   - `derivate`: `[{chiave, nome, parametri: [{nome, predefinito}]}]`.
   - `statistiche`, `risorse`: `[{id, codice, nome, archiviata}]`; `miracoli`: `[{id, nome, archiviata}]`;
     `abilita`: `[{id, nome, tipo, archiviata, antenati}]` (per `usi_ricarica`, D86); `status`: `[{id, nome, archiviata}]`
     (per `intensita_status`, D112).
   - `in_azione: {bersagli: [...], derivate: [...]}` (D112): i valori che un'azione legge per chi agisce. Serve
-    all'avviso dell'editor: nulla è rifiutato. La chiave `specializzazione` non c'è più.
-- **Status** (D112): `POST /api/status` e `PATCH /api/status/{id}` **non** accettano `modificatori` (un elenco non vuoto → 422 con la spiegazione; si usa `bonus`). Ogni status in risposta ha `modificatori` e `modificatori_ereditati` in sola lettura: le righe delle passive che concede.
+    all'avviso dell'editor: nulla è rifiutato. La chiave `specializzazione` non c'è più. Da D113 `bersagli` comprende
+    `contributo` e `derivate` comprende `bonusFortuna`.
+- **Status** (D113): `POST /api/status` e `PATCH /api/status/{id}` accettano `modificatori` (le righe dello status,
+  tutte); `bonus` e `comportamenti` → 422. Ogni status in risposta ha `modificatori` (i suoi) e
+  `modificatori_ereditati` (degli antenati, con `da_id`).
+- **Tetto (D116)**: una riga sul parametro `tetto` di `critico` o `blocco` si accetta da qualunque fonte; resta 422 solo
+  un tetto `imposta` a 0 o meno. L'editor avvisa («questa abilità / questo status supera un limite del gioco»).
 - **Specializzazioni** (D112): non accettano `modificatori` né `mech`. Concedono un'abilità; le righe sono di quella.
 - **Richiesta di specializzazione** (D112): il contenuto è `{istanza_id, abilita_id, nuova, contesto_dio}`.
 
 **La spiegazione di un calcolo** (`explain`, D17) compare dove un modificatore tocca un numero:
 
 - `Character.stats[].modificatori`, `Character.derived[].modificatori`, `Character.abilita[].potenza.modificatori`;
-- forma: `{base, valore, applicati: [...], scartati: [...]}`; ogni voce `{nome, tipo, fonte, valore, effetto, origine, origine_id, parametro?, motivo?, condizione?}`;
-- `origine`: `abilita` (una passiva posseduta), `status` (una passiva avuta per uno status addosso: `nome` è l'abilità, `concessa_da` lo status con gli stack, «Debolezza post-mortem ×2», `concessa_da_tipo: "status"`), `istanza_status` (lo status «Modifica»), `voce`, `scheda` (colonne «Titoli» e «Oggetti», bonus degli oggetti). `specializzazione` non c'è più (D112);
+- forma: `{base, valore, applicati: [...], scartati: [...]}`; ogni voce `{nome, tipo, effetto_tipo, valore, effetto, origine, origine_id, parametro?, motivo?, condizione?}`. `effetto` è il testo («= 50»), `effetto_tipo` = `permanente` | `in_corso` (D113 §2, al posto di `fonte`);
+- `origine`: `abilita` (una passiva, anche concessa da uno status: `concessa_da_tipo: "status"`), `status` (una riga dello status stesso, D113: `nome` è lo status, con gli stack, «Debolezza post-mortem ×2»; nessuna `concessa_da`), `istanza_status` (lo status «Modifica»), `voce` (una riga di `statistiche` di una fonte, D113 §3: «Fortuna (titolo Re dei Giochi) +10», con `concessa_da`, `vincolata`), `scheda` (colonne «Titoli» e «Oggetti», bonus degli oggetti). `specializzazione` non c'è più (D112);
+- `Character.derived[].contributi` (D113 §5): i termini della formula; un contributo cambiato si legge anche nella spiegazione della derivata («Re dei Giochi: fattore = 2»);
 - `condizione: {abilita_id, nome}` (D112): c'è quando la riga viene da una passiva con una condizione d'uso. Se la condizione non è vera la voce sta fra gli `scartati`, con `motivo` = «vale solo usando «…» o un suo discendente»;
 - senza modificatori il campo non c'è;
 - chi non è il Master legge «Effetto nascosto» al posto del nome di uno status nascosto (D53).
@@ -1170,11 +1221,11 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 **Il catalogo** (Mondo → Catalogo → Titoli).
 
-- `GET /api/titoli` → `{titoli: Titolo[], rarita: [{chiave, nome, grado}], concedibili: {modi: [{v, nome}], abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}}`.
-  - `Titolo = {id, nome, descrizione, rarita (chiave|null), rarita_nome, unico, alias[], stato, archiviata, modificatori: Riga[], concessioni: Concessione[], possessori: [{id, nome}]}`.
-  - `Concessione = {id, fonte_id, oggetto_id, oggetto (nome), oggetto_tipo ("abilita"|"status"), oggetto_sottotipo, archiviato, vincolata (bool), parametri, modificatori (le righe della passiva concessa: è lì che si legge un bonus), testo}`. **Un titolo non ha più `modificatori`** (D82).
-- `POST /api/titoli` `{nome, descrizione?, rarita?, unico?, alias?, concessioni?: [{id?, oggetto_id, vincolata?, parametri?}], bonus?: [{nome?, vincolata?, modificatori: Riga[]}]}` → 201, il catalogo con `id`. `modificatori` non vuoto → 422 (D82).
-  - `rarita`: una chiave di `rarita`, o vuota (= non ancora definita). Le righe dei modificatori come per gli status (fonte `passiva`).
+- `GET /api/titoli` → `{titoli: Titolo[], rarita: [{chiave, nome, grado}], concedibili: {modi: [{v, nome}], abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}, statistiche_catalogo: [{id, codice, nome, archiviata}]}`.
+  - `Titolo = {id, nome, descrizione, rarita (chiave|null), rarita_nome, unico, alias[], stato, archiviata, statistiche: StatisticaFonte[], concessioni: Concessione[], possessori: [{id, nome}]}`.
+  - `Concessione = {id, fonte_id, oggetto_id, oggetto (nome), oggetto_tipo ("abilita"|"status"), oggetto_sottotipo, archiviato, vincolata (bool), parametri, modificatori (le righe della passiva concessa), testo}`. **Un titolo non ha `modificatori`** (D82): un bonus fisso è in `statistiche` (D113 §3).
+- `POST /api/titoli` `{nome, descrizione?, rarita?, unico?, alias?, statistiche?, concessioni?: [{id?, oggetto_id, vincolata?, parametri?}], bonus?: [{nome?, vincolata?, modificatori: Riga[]}]}` → 201, il catalogo con `id`. `modificatori` non vuoto → 422 (D82). `statistiche` come nella sezione «D113».
+  - `rarita`: una chiave di `rarita`, o vuota (= non ancora definita). Le righe del `bonus` come per una passiva.
   - `parametri`: per un'abilità `{grado}` (1 … il grado che chiude il ciclo); per uno status `{stack, valore, durata_s}` (`durata_s` solo se non è vincolata; vuota = perenne). Altre chiavi → 422.
 - `PATCH /api/titoli/{id}` → il catalogo con `id` e `note` (ciò che il Master è bene sappia, per esempio un'abilità di tratto che a qualcuno non si è potuta dare). Le righe si mandano tutte. Cambiare le concessioni riallinea subito chi possiede il titolo. `unico: true` con più di un possessore → 422.
 - `POST /api/titoli/{id}/archivia` · `POST /api/titoli/{id}/ripristina`. Un titolo archiviato non si dà; chi lo ha lo tiene.
@@ -1183,7 +1234,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 - `POST /api/titoli/pg/{char_id}` `{titolo_id}` → 201 `{character: Character, note: string[]}`. 422: titolo archiviato, già posseduto, unico con un altro possessore (lo rifiuta anche il database, `pg_titolo.unico_blocco`).
 - `DELETE /api/titoli/pg/{char_id}/{titolo_id}` → `{character, note}`.
-- Con il titolo: i suoi modificatori entrano nella funzione unica come `origine: "voce"` (fonte passiva); i bonus `somma` sulle statistiche formano la colonna `titoli`.
+- Con il titolo: le sue `statistiche` entrano nella funzione unica come `somma` permanenti, `origine: "voce"`, e formano la colonna `titoli` (una riga vincolata finché lo possiede; una non vincolata è un dono consegnato all'acquisizione, che resta).
 - **Tratti**: un'abilità concessa compare in `Character.abilita` con `concessione_id` e `concessa_da: {concessione_id, fonte_id, fonte, fonte_tipo}`; non si toglie con `DELETE /api/abilita/istanze/{id}` (422), sparisce togliendo il titolo. Uno status concesso compare in `Character.status` con `id: null` e `tratto: {…}`, perenne. **Dotazioni**: arrivano una volta, al momento in cui il titolo viene dato, e restano.
 - Le passive del catalogo portano modificatori: `GET /api/abilita` dà `modificatori` per ogni abilità; `POST`/`PATCH /api/abilita` accettano `modificatori` solo per il tipo `passiva` (altri tipi → 422).
 
@@ -1195,10 +1246,10 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 **Il catalogo** (Mondo → Catalogo → Talenti). Nasce vuoto: i talenti scritti sulle schede non si convertono.
 
-- `GET /api/talenti` → `{talenti: Talento[], rarita: [{chiave, nome, grado}], concedibili}` (`concedibili` come per i titoli).
-  - `Talento = {id, nome, descrizione, rarita (chiave|null), rarita_nome, alias[], stato, archiviata, modificatori: Riga[], concessioni: Concessione[], possessori: [{tipo: "pg"|"png", id, nome, rarita, rarita_nome}]}`.
-  - `descrizione` è l'effetto del talento (D18). `modificatori` e `concessioni` sono facoltativi e sono gli stessi dei titoli: senza, il talento non fa nulla in automatico.
-- `POST /api/talenti` `{nome, descrizione?, rarita?, alias?, concessioni?: [{id?, oggetto_id, vincolata?, parametri?}], bonus?: [{nome?, vincolata?, modificatori: Riga[]}]}` → 201, il catalogo con `id`. 422: nome già usato da un talento (anche come altro nome), `rarita` che non è una chiave, righe non valide.
+- `GET /api/talenti` → `{talenti: Talento[], rarita: [{chiave, nome, grado}], concedibili, statistiche_catalogo}` (come per i titoli).
+  - `Talento = {id, nome, descrizione, rarita (chiave|null), rarita_nome, alias[], stato, archiviata, statistiche: StatisticaFonte[], concessioni: Concessione[], possessori: [{tipo: "pg"|"png", id, nome, rarita, rarita_nome}]}`.
+  - `descrizione` è l'effetto del talento (D18). `statistiche` e `concessioni` sono facoltative e sono le stesse dei titoli: senza, il talento non fa nulla in automatico.
+- `POST /api/talenti` `{nome, descrizione?, rarita?, alias?, statistiche?, concessioni?: [{id?, oggetto_id, vincolata?, parametri?}], bonus?: [{nome?, vincolata?, modificatori: Riga[]}]}` → 201, il catalogo con `id`. 422: nome già usato da un talento (anche come altro nome), `rarita` che non è una chiave, righe non valide.
 - `PATCH /api/talenti/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi presenti; le righe si mandano tutte. Vale subito per chi lo possiede (D6). La rarità della definizione non tocca quella a cui ciascuno lo possiede. 404 se non esiste.
 - `POST /api/talenti/{id}/archivia` · `POST /api/talenti/{id}/ripristina`. Un talento archiviato non si dà; chi lo ha lo tiene.
 
@@ -1207,7 +1258,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 - `POST /api/talenti/pg/{char_id}` `{talento_id, rarita?}` → 201 `{character: Character, note: string[]}`. `rarita` = quella a cui il PG lo possiede: se il campo manca vale quella della definizione, `null` = non definita. 422: talento archiviato, già posseduto, rarità che non è una chiave. 404: PG o talento che non esiste.
 - `PATCH /api/talenti/pg/{char_id}/{talento_id}` `{rarita}` → `{character, note}`: cambia la rarità a cui lo possiede.
 - `DELETE /api/talenti/pg/{char_id}/{talento_id}` → `{character, note}`.
-- Con il talento: i suoi modificatori entrano nella funzione unica come `origine: "voce"` (fonte passiva). Non entrano nella colonna `titoli`: si leggono nella spiegazione del totale.
+- Con il talento: le sue `statistiche` entrano nella funzione unica come `origine: "voce"` (effetto permanente). Non entrano nella colonna `titoli`: si leggono nella spiegazione del totale.
 - Concessioni come per i titoli; `concessa_da.fonte_tipo` e `tratto.fonte_tipo` valgono `"talento"`. **D76**: `POST /api/talenti/pg/{id}` senza `rarita` (o `null`) = quella della definizione; sotto quella → 422; definizione senza rarità e `rarita` mancante → 422. `PATCH /api/talenti/pg/{id}/{talento_id}` `{rarita}`: mai sotto, mai vuota (422).
 - Un PNG può possedere talenti nello schema (`pg_talento.npc_id`) e nel servizio; non c'è ancora una rotta.
 
@@ -1215,16 +1266,16 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 **Il catalogo delle classi** (Mondo → Catalogo → Classi; solo master).
 
-- `GET /api/classi` → `{classi: Classe[], rarita, concedibili}` (`rarita` e `concedibili` come per i titoli).
-  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, scelta_creazione: bool, alias[], stato, abbozzo, archiviata, equip_iniziale: Item[], concessioni: Concessione[], ereditati: {concessioni}, possessori: [{id, nome}]}`.
-  - `scelta_creazione` = si può scegliere creando un personaggio: una proprietà della classe, come la rarità. `ereditati` = le concessioni vincolate delle classi madri.
-  - **D83: una classe non ha flag né modificatori.** Ciò che dà a chi la possiede sono le concessioni. Una classe di incantatori concede la passiva «Incantatore» (un'abilità con il flag `incantatore`).
-- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, scelta_creazione?, alias?, bonus?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, `flags` o `modificatori` non vuoti (D82, D83; lo stesso per razze, titoli e talenti).
+- `GET /api/classi` → `{classi: Classe[], rarita, concedibili, statistiche_catalogo}` (come per i titoli).
+  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, scelta_creazione: bool, alias[], stato, abbozzo, archiviata, equip_iniziale: Item[], statistiche: StatisticaFonte[], concessioni: Concessione[], ereditati: {concessioni, statistiche}, possessori: [{id, nome}]}`.
+  - `scelta_creazione` = si può scegliere creando un personaggio: una proprietà della classe, come la rarità. `ereditati` = le concessioni e le statistiche vincolate delle classi madri.
+  - **D83: una classe non ha flag né modificatori.** Ciò che dà a chi la possiede sono le statistiche e le concessioni. Una classe di incantatori concede la passiva «Incantatore» (un'abilità con il flag `incantatore`).
+- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, scelta_creazione?, alias?, statistiche?, bonus?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, `flags` o `modificatori` non vuoti (D82, D83; lo stesso per razze, titoli e talenti).
 - `PATCH /api/classi/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi mandati. Una madre che è la classe stessa o una sua specializzazione → 422. Vale subito per chi la possiede, anche attraverso una specializzazione.
 - `POST /api/classi/{id}/archivia` · `POST /api/classi/{id}/ripristina`.
-- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, equip: Item[], concede: string[]}]` (le classi con `scelta_creazione` vero, non archiviate); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
+- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, equip: Item[], concede: string[]}]` (`concede` = i testi delle statistiche e delle concessioni; le classi con `scelta_creazione` vero, non archiviate); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
 
-**Le classi di un PG** (solo master). `ClassePosseduta = {id, classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at, attuale, concessioni}` (le concessioni con le vincolate ereditate). L'ultima dell'elenco è l'attuale.
+**Le classi di un PG** (solo master). `ClassePosseduta = {id, classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at, attuale, statistiche, concessioni}` (statistiche e concessioni con le vincolate ereditate, ognuna con `ereditata` e `vale`). L'ultima dell'elenco è l'attuale.
 
 - `POST /api/classi/pg/{char_id}` `{classe_id | nome, livello?}` → 201 `{character, note, classe_id, creata}`. Con `nome` (creazione al volo, D6) vale la classe con quel nome o altro nome; se non c'è nasce come abbozzo (`creata: true`). Senza `livello` vale quello di adesso. 422: tutti e due o nessuno fra `classe_id` e `nome`, classe archiviata, già acquisita.
 - `PATCH /api/classi/pg/{char_id}/{classe_id}` `{livello}` · `DELETE /api/classi/pg/{char_id}/{classe_id}` → `{character, note}`.
@@ -1233,8 +1284,8 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 **Le razze** (Mondo → Catalogo → Razze; solo master).
 
-- `GET /api/razze` → `{razze: Razza[], concedibili}`; `Razza = {id, nome, descrizione, alias[], stato, abbozzo, archiviata, modificatori, concessioni, possessori: [{id, nome, tipo: "pg"|"png"}]}`.
-- `POST /api/razze` `{nome, descrizione?, alias?, modificatori?, concessioni?}` · `PATCH /api/razze/{id}` · `POST /api/razze/{id}/archivia` · `/ripristina`.
+- `GET /api/razze` → `{razze: Razza[], concedibili, statistiche_catalogo}`; `Razza = {id, nome, descrizione, alias[], stato, abbozzo, archiviata, statistiche: StatisticaFonte[], concessioni, possessori: [{id, nome, tipo: "pg"|"png"}]}`.
+- `POST /api/razze` `{nome, descrizione?, alias?, statistiche?, bonus?, concessioni?}` (`modificatori` non vuoto → 422) · `PATCH /api/razze/{id}` · `POST /api/razze/{id}/archivia` · `/ripristina`.
 - Per ogni account: `GET /api/razze/scelte` → `[{id, nome, alias}]`.
 - `PUT /api/razze/pg/{char_id}` `{razza_id | nome}` oppure `{}` → `{character, note, creata}`. Una sola razza: la nuova prende il posto di quella di prima; `{}` la toglie. Con `nome` come per le classi.
 - `PUT /api/razze/png/{npc_id}` → `{npc, note, creata}`.
@@ -1256,11 +1307,11 @@ Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/D80_D82.m
 - **Una concessione** è `{id?, oggetto_id, vincolata?: bool (predefinito false), parametri?}`. `modo` non c'è più: mandarlo → 422.
   - `vincolata: true` = vale solo finché il personaggio ha la fonte (per una classe: finché è la classe attuale, lei o una sua specializzazione). Si calcola in lettura.
   - `vincolata: false` = consegnata quando riceve la fonte, e resta sua. Aggiunta dopo, viene consegnata anche a chi la fonte la ha già; tolta, ciò che è stato consegnato resta.
-- **Una fonte non ha `modificatori`**: né nel corpo (non vuoto → 422) né nella risposta. Un bonus è un'abilità passiva concessa.
+- **Una fonte non ha `modificatori`**: né nel corpo (non vuoto → 422, con l'aiuto «Per un bonus fisso a una statistica usa «statistiche»») né nella risposta. Un bonus fisso è una riga di `statistiche` (D113 §3, sezione «D113»); ogni altro bonus è un'abilità passiva concessa.
 - **`bonus`** nei corpi di `POST` e `PATCH` di `/api/titoli`, `/api/talenti`, `/api/classi`, `/api/razze`: `[{nome?, vincolata?, modificatori: Riga[]}]` (al più 20). In una chiamata e una transazione nasce l'abilità passiva (`nome`, o un nome proposto) con quelle righe, e la concessione che la dà. Si **aggiunge** alle concessioni. Le righe sono quelle dell'editor di una passiva (§ Modificatori).
 - **`concessa_da`** su `Character.abilita[]`: `{concessione_id, fonte_id, fonte, fonte_tipo, vincolata}` oppure `null`. C'è anche per un'abilità del personaggio che una fonte che detiene gli ha consegnato (`vincolata: false`, `concessione_id` dell'istanza `null`). Solo un'istanza con `concessione_id` non si toglie a mano.
-- **Spiegazione di un numero** (`modificatori.applicati[]`, `scartati[]`): una passiva concessa porta `concessa_da` (nome della fonte), `concessa_da_id`, `concessa_da_tipo`, `vincolata`. `origine` è `"abilita"`: `"voce"` non c'è più.
-- **Tetto (D69)**: `GET /api/catalogo/modificatori` elenca il parametro `tetto` per `critico` e `blocco`. Una riga `{bersaglio_tipo: "derivata", derivata: "critico"|"blocco", parametro: "tetto", tipo, valore}` è accettata solo nel `bonus` di un **talento**, o su una passiva che nessuna fonte diversa da un talento concede. Altrove → 422 («lo cambia solo un talento»). `imposta` a 0 o meno → 422.
+- **Spiegazione di un numero** (`modificatori.applicati[]`, `scartati[]`): una passiva concessa porta `concessa_da` (nome della fonte), `concessa_da_id`, `concessa_da_tipo`, `vincolata`; `origine` è `"abilita"`. Da D113 `"voce"` torna per le righe di `statistiche` di una fonte.
+- **Tetto (D69, D116)**: `GET /api/catalogo/modificatori` elenca il parametro `tetto` per `critico` e `blocco`. Una riga `{bersaglio_tipo: "derivata", derivata: "critico"|"blocco", parametro: "tetto", tipo, valore}` è accettata da qualunque fonte (D116: niente più «lo cambia solo un talento»). `imposta` a 0 o meno → 422.
 - **Scontro**: un combattente PG porta `tetti: {critico, blocco}`; il motore non li supera.
 
 ## Istanza personale delle abilità concesse e status come fonte (D81)
@@ -1281,7 +1332,8 @@ Dettagli in `docs/migrazione/D81.md`.
 - `POST /api/abilita/portatori/{tipo}/{id}` a chi ha l'abilità solo per una concessione: nasce (o viene confermata) la sua istanza personale. Per un'attiva o una passiva l'istanza che ha diventa sua. 422 «conosce già» solo se ne ha già una sua, non provvisoria.
 - Un nodo del paradigma porta `concessa: bool`.
 - **Status come fonte**:
-  - `POST /api/status` e `PATCH /api/status/{id}` accettano `concessioni: [{id?, oggetto_id, vincolata?, parametri?}]` (tutte: diventano quelle mandate). Da D112 accettano anche `bonus` e `comportamenti`, e non accettano più `modificatori`: vedi la sezione «D112».
+  - `POST /api/status` e `PATCH /api/status/{id}` accettano `concessioni: [{id?, oggetto_id, vincolata?, parametri?}]` (tutte: diventano quelle mandate). Da D113 lo status agisce in proprio: comportamenti in `flags`, numeri in `modificatori`; `bonus` e `comportamenti` → 422 (sezione «Status e combinazioni»).
+  - Una passiva concessa da uno status è un effetto permanente del personaggio: non scala con gli stack; una riga senza valore vale `parametri.valore` della concessione, altrimenti l'intensità dell'istanza dello status (D113, scelta 2512).
   - La risposta porta `concedibili` e, per ogni status, `concessioni` e `concessioni_ereditate` (quelle degli status da cui deriva, con `da_id`); `note` dopo una scrittura che cambia le concessioni.
   - `concessa_da.fonte_tipo` può essere `"status"`. Se lo status è nascosto al giocatore (D53), chi non è il Master riceve `{fonte: "un effetto nascosto", fonte_id: null, nascosta: true}`; lo stesso in `concessa_da` della spiegazione di un numero.
   - Vale per PG e PNG. Le concessioni vincolate valgono finché lo status è addosso; le non vincolate sono consegnate quando lo status arriva.
@@ -1376,47 +1428,80 @@ o un suo discendente». Vedi la sezione «D112».*
 
 ## Status e combinazioni (`/api/status`, solo master)
 Gli status sono voci del catalogo (D4): ognuno ha un id e può derivare da un altro (`parent_id`: ne eredita i flag,
-ciò che concede e i campi lasciati vuoti; per il motore è anche il suo genitore). **Da D112** i suoi comportamenti e
-i suoi numeri stanno sulle abilità passive che concede in modo vincolato: sullo status restano solo i flag «quando
-finisce e altre regole». Uno status nasce solo
+ciò che concede e i campi lasciati vuoti; per il motore è anche il suo genitore). **Da D113 lo status agisce in
+proprio**: i suoi comportamenti sono fra i suoi `flags`, i suoi numeri sono le sue righe di `modificatori` (effetto in
+corso); un derivato eredita gli uni e le altre. Può anche concedere abilità (`concessioni`, D81). Uno status nasce solo
 qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
-- `GET /api/status` → `{id?, status: [{id, nome, descrizione, parent_id, categoria, polarita, durata_suggerita_s,
-  stack_max, soglia, diventa_id, dispellabile, tipo_danno, flags, flags_propri, alias, propri, archiviata,
-  comportamenti, modificatori, modificatori_ereditati}],
-  combinazioni: [{id, a, b, risultato, a_nome, b_nome, risultato_nome}], turno_secondi, flags: [{key, testo,
-  modificatore}], comportamenti: [{key, testo, abilita_id, abilita, nome_proposto}], categorie: [{key, testo}],
-  tipi_danno: [{rif, nome, origine, archiviata}], basi: {flag: id}, forma}`. Su ogni status `flags` = tutto ciò che il
-  motore legge (flag dello status e comportamenti, propri ed ereditati); `flags_propri` = i soli flag scritti sullo
-  status. In testa, `flags[].modificatore` vero = è un comportamento (sta su una passiva concessa), falso = è un flag
-  dello status; `comportamenti` = la passiva che il gesto rapido concederà per ognuno. `propri = {categoria, durata_suggerita_s,
-  stack_max, soglia, diventa_id, tipo_danno}` = ciò che lo status dice di suo, senza eredità (`null` = ereditato o non
-  definito). `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio
-  divino, uno status; Veleno indica se stesso). `basi` dice quale status il motore applica da solo per un flag (scudo,
-  salvavita…), `forma` quello delle trasformazioni.
-- `POST /api/status` `{nome, descrizione?, polarita?, parent_id?, categoria?, flags?, stack_max?, soglia?, diventa_id?,
-  durata_suggerita_s?, dispellabile?, tipo_danno?, danno_proprio?, alias?}` → 201, stessa risposta di `GET` con `id`.
-  Con `parent_id` è un derivato: polarità e «dissolvibile» non indicati sono quelli del genitore. `flags` sono i flag
-  propri, solo quelli dello status (`modificatore: false`): un comportamento in `flags` → 422, si usa `comportamenti`
-  (sezione «D112»). `tipo_danno` = il `rif` di un tipo che esiste (un nome al posto del
-  riferimento è 422, anche se il tipo esiste); `danno_proprio: true` =
-  lo status è lui stesso un tipo di danno. `categoria` è una di `categorie`.
-- `PATCH /api/status/{id}` con gli stessi campi: cambiano solo quelli presenti; `null` torna a ereditare. Vale subito
-  per chi lo ha addosso e per i derivati. Rinominando, il nome di prima resta fra gli altri nomi.
+- `GET /api/status` → `{id?, note?, status: [{id, nome, descrizione, parent_id, genitori_ids, polarita, unibile, priorita,
+  eccezione_priorita, durata_suggerita_s, stack_max, soglia, diventa_id, dispellabile, tipo_danno, flags, alias, propri,
+  archiviata, alla_scadenza, modificatori, modificatori_ereditati, concessioni, concessioni_ereditate}],
+  concedibili, turno_secondi, combinazioni: [{id, a, b, risultato, a_nome, b_nome, risultato_nome}], flags: [{key, testo,
+  modificatore}], tipi_danno: [{rif, nome, origine, archiviata}], basi: {flag: id}, priorita_regola: 1}`.
+  - `flags` = tutto ciò che il motore legge, propri ed ereditati (l'editor ricava i propri togliendo quelli dei
+    genitori). In testa, `flags[].modificatore` vero = è un comportamento (ciò che lo status fa a chi lo porta), falso =
+    quando finisce e le altre regole.
+  - `modificatori` = le righe proprie (con `effetto: "in_corso"`); `modificatori_ereditati` = quelle degli antenati,
+    dal più lontano, con `da_id`.
+  - `propri = {durata_suggerita_s, stack_max, soglia, diventa_id, alla_scadenza, unibile, priorita, eccezione_priorita,
+    tipo_danno}` = ciò che lo status dice di suo, senza eredità (`null` = ereditato o non definito). Fuori da `propri`
+    gli stessi campi valgono con l'eredità.
+  - `genitori_ids` (D122) = i genitori diretti, il primo è `parent_id`. Un campo vuoto si eredita dal più vicino (a pari
+    distanza, dal primo genitore); flag, righe e concessioni da tutti gli antenati, una volta sola.
+  - **Regola di ramo (D122)**: `unibile` (vero, falso, `null`) vale falso se anche un genitore lo dice; un capostipite
+    che non dichiara vale falso. `priorita` = la più alta (numero più basso) fra i genitori; un capostipite che non la
+    dichiara ha `priorita_regola` (1). `eccezione_priorita` = l'eccezione «si unisce comunque», ereditata come gli altri
+    campi; `null` = nessuna.
+  - `alla_scadenza` (D113 §6) = `{status_id, nome, secondi} | null`: quando un'istanza scade per durata, chi la portava
+    riceve quello status per `secondi`. Si eredita **intera** dall'antenato più vicino che ne ha una.
+  - `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio divino,
+    uno status; Veleno indica se stesso). `basi` dice quale status il motore applica da solo per un flag (scudo,
+    salvavita…). `categoria`, `categorie`, `forma`, `comportamenti` e `flags_propri` non ci sono più.
+- `POST /api/status` `{nome, descrizione?, polarita?, parent_id?, genitori_ids?, unibile?, priorita?, eccezione_priorita?,
+  flags?, stack_max?, soglia?, diventa_id?, durata_suggerita_s?, dispellabile?, tipo_danno?, danno_proprio?, alias?,
+  modificatori?, concessioni?, alla_scadenza?}` → 201, stessa risposta di `GET` con `id` e `note`.
+  - Con `parent_id` è un derivato: polarità e «dissolvibile» non indicati sono quelli del genitore. `genitori_ids` = i
+    genitori in più (al più 10), solo con `parent_id`.
+  - `flags` = i flag propri, comportamenti compresi (ogni chiave di `flags` in testa). `modificatori` = le righe dello
+    status, tutte (§ Modificatori; una riga senza valore vale l'intensità dell'istanza). `concessioni` come per le altre
+    fonti.
+  - `priorita`, `eccezione_priorita`: interi da −1000 a 1000, o `null`.
+  - `alla_scadenza: {status_id, secondi} | null` (`null` = niente, o quello del genitore). Si controlla solo che lo
+    status esista (anche archiviato, anche **lo status stesso**: una catena che gira la ferma il motore dopo 100
+    passaggi) e che `secondi` sia un intero da 1 a 31.622.400.
+  - `tipo_danno` = il `rif` di un tipo che esiste (un nome al posto del riferimento è 422, anche se il tipo esiste);
+    `danno_proprio: true` = lo status è lui stesso un tipo di danno.
+  - **Campi tolti, 422 per tutti** (D118), anche `null` o vuoti: `comportamenti` e `bonus` («Lo status agisce in
+    proprio (D113): scrivi il comportamento in `flags` e il numero in `modificatori`…»); `categoria` (D122: «…fai
+    derivare gli status che si escludono da uno stesso status che dichiara `unibile` = false»).
+- `PATCH /api/status/{id}` con gli stessi campi: cambiano solo quelli presenti; `null` torna a ereditare (`nome`,
+  `polarita`, `dispellabile`, `danno_proprio` non possono essere `null`: 422). Vale subito per chi lo ha addosso e per i
+  derivati. Rinominando, il nome di prima resta fra gli altri nomi. `concessioni` (tutte): chi ha addosso lo status
+  riceve subito le nuove e perde le vincolate tolte; `note` dice ciò che è successo.
 - `POST /api/status/{id}/archivia`, `POST /api/status/{id}/ripristina`: uno status archiviato non si propone più; chi
   lo ha addosso lo conserva e le meccaniche che lo indicano continuano a funzionare.
-- 422: nome già usato (altri nomi compresi), polarità mancante su uno status di base, flag o categoria sconosciuti,
-  genitore che chiude un giro, «diventa» senza soglia o verso se stesso, tipo di danno sconosciuto, un tipo di danno
-  con il nome di un altro, togliere «danno proprio» a uno status di cui un altro infligge il danno. 404 se non esiste.
-- `POST /api/status/combinazioni` `{status_a, status_b, risultato}` → 201, stessa risposta di `GET`. Ogni campo è l'id di uno
+- 422: nome già usato (altri nomi compresi), polarità mancante su uno status di base, flag sconosciuto, genitore che
+  chiude un giro (anche fra i genitori in più), un genitore in più senza `parent_id` o uguale al primo, «diventa» senza
+  soglia o verso se stesso, tipo di danno sconosciuto, un tipo di danno con il nome di un altro, togliere «danno
+  proprio» a uno status di cui un altro infligge il danno, «alla scadenza» verso uno status che non c'è o con secondi
+  non validi, righe di modificatori o concessioni non valide. 404 se non esiste.
+- `POST /api/status/combinazioni` `{status_a, status_b, risultato?}` → 201, stessa risposta di `GET`. Ogni campo è l'id di uno
   status oppure il suo nome. L'ordine dei primi due non conta (si salva con `a < b`); vale anche per i derivati dei due.
-  422 se uno non è nel catalogo, se i due sono lo stesso status, se la regola esiste già.
+  **`risultato` vuoto (D122)**: accettata, i due status si tolgono e non nasce nulla. 422 se uno non è nel catalogo, se i
+  due sono lo stesso status, se la regola esiste già (anche con il risultato vuoto).
+- **La regola di ramo al tavolo (D122)**: ogni status applicato (in scontro, dal Master, per soglia, per combinazione,
+  «alla scadenza», da una concessione o da un blocco) passa da lì. Due status dello stesso ramo convivono solo se il
+  ramo è `unibile` o se una delle due istanze ha un'eccezione con priorità più alta della regola; altrimenti resta il
+  derivato, poi la priorità più alta, poi il nuovo. Se il nuovo perde contro anche uno solo, non si applica e nulla si
+  toglie (lo dice il registro). Uno status posseduto come tratto non si toglie: è il nuovo a non applicarsi. Lo stesso
+  status riapplicato non passa dalla regola.
 - `DELETE /api/status/combinazioni/{id}` → stessa risposta di `GET`; 404 se non esiste. Le richieste già aperte restano.
 - **Richiesta `combinazione_status`** (D12): quando a qualcuno si applica uno status che, con uno che ha già addosso,
   corrisponde a una o più regole, lo status si applica comunque, nel registro compare «combinazione possibile…
   (richiesta al Master)» e si apre **una** richiesta di decisione (`autore_tipo: "sistema"`). Succede in uno scontro e,
   dal passo 6b, anche fuori, quando il Master dà uno status (vedi sotto). Contenuto (versione 2):
   `contenuto = {pg_id, npc_id, creatura_id, scontro_id, combattente_id, in_arrivo_id, alternative: [{regola_id,
-  presente_id, risultato_id}], presente_id, risultato_id, durata_s, valore}`. Il portatore è uno solo fra `pg_id`,
+  presente_id, risultato_id}], presente_id, risultato_id, regola_id?, durata_s, valore}` (`risultato_id` può essere
+  `null`, D122: i due si annullano; in quel caso la scelta la dice `regola_id`). Il portatore è uno solo fra `pg_id`,
   `npc_id` e `creatura_id` (l'esemplare); `scontro_id` e `combattente_id` dicono in quale scontro è nata (`null` fuori
   dagli scontri) e sono l'unico riferimento per un'evocazione. `presente_id` e `risultato_id` sono la combinazione
   scelta: già compilati se l'alternativa è una sola, `null` se sono più di una. Una richiesta identica ancora aperta non
@@ -1426,21 +1511,24 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
     intensità `valore`. Se il portatore è in uno scontro in corso lo fa lo scontro (lo stato di prima va nella cronologia,
     «Annulla») ed `esito.risultato = {pg_id | creatura_id, scontro_id, combattente_id, applicato_id, durata_s}`; altrimenti
     si fa direttamente sul portatore ed `esito.risultato = {pg_id | npc_id | creatura_id, applicato_id, durata_s}`.
-  - Con più alternative serve `accettata_modificata` con `presente_id` e `risultato_id` indicati; allo stesso modo il
+  - Con il risultato vuoto i due status si tolgono e non si applica nulla.
+  - Con più alternative serve `accettata_modificata` con `presente_id` e `risultato_id` indicati (oppure `regola_id`); allo stesso modo il
     Master può cambiare risultato, `durata_s` e `valore`.
   - 422, e la richiesta resta aperta, se il portatore non ha più addosso i due status, se è a terra in uno scontro, se
     non esiste più, se è un'evocazione o la creatura di uno scontro chiuso, o se il risultato non è nel catalogo. Per un
     PG la richiesta si può accettare anche dopo la chiusura dello scontro. `rifiutata` non cambia nulla.
 
 ### Status addosso ai portatori (passo 6b; D4, D15)
-`GET /api/status` (Master) → `{status: [definizioni], combinazioni: [...], turno_secondi: 6}`; ogni definizione ha
-`durata_suggerita_s` (D47) e `flags` (propri ed ereditati).
+`GET /api/status` (Master): vedi sopra; ogni definizione ha `durata_suggerita_s` (D47) e `flags` (propri ed ereditati).
 
 **`Character.status`** (e `status` nelle risposte qui sotto): `[{id, status_id, nome, descrizione, polarita, durata_s,
-turni, stack, valore, chiave, tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo, origine_abilita,
-usata_da_pg_id, usata_da}]`. `visibile: false` = il
+turni, stack, valore, chiave, statistica_id, tipo_danno, origine_voce_id, applicata_at, visibile, flags, veicolo,
+origine_pg_abilita_id, origine_abilita, usata_da_pg_id, usata_da, blocco, aggiunte, eccezione, tratto?}]`. `visibile: false` = il
 giocatore non lo vede (D53): **una scheda letta da chi non è il Master non contiene gli status nascosti**, in nessuna
-rotta; il Master li riceve tutti. `flags` = i comportamenti dello status (uno scudo si riconosce da `scudo`).
+rotta; il Master li riceve tutti. `flags` = i comportamenti dello status, propri ed ereditati (uno scudo si riconosce da
+`scudo`). `aggiunte` (D120) = `[{status_id, nome, valore, flags}]`: ciò che l'istanza porta in più, scritto alla nascita
+da una passiva di chi l'ha applicata; `eccezione` (D122) = la priorità «si unisce comunque» data all'istanza da una
+passiva, o `null`.
 **Origine (D55):** `veicolo` = come è arrivato: `mano` (dato dal Master con le rotte qui sotto), `abilita` (da
 un'abilità usata: `origine_abilita` ne è il nome, `usata_da_pg_id` e `usata_da` il PG che l'ha usata, vuoti per un
 PNG o una creatura), `sistema` (dal programma: morte, combinazione accettata), `null` = non registrato (nato prima
@@ -1468,7 +1556,8 @@ vede il cambiamento alla sua prossima azione.
   di danno di una resistenza, la statistica di una modifica).
   Valgono le regole di uno scontro: se lo ha già, gli stack si sommano (fino al massimo dello status) e resta la durata
   più lunga; gli scudi si sommano; alla soglia lo status diventa quello successivo (3 Gelo → Congelato per 6 secondi);
-  chi è rivelato non diventa invisibile (lo dice `registro`, e non si applica nulla). Su un PG ogni riga di `registro`
+  chi è rivelato non diventa invisibile (lo dice `registro`, e non si applica nulla); vale la regola di ramo (D122): chi
+  perde si toglie, o il nuovo non si applica. Con `blocco` vale la stessa regola: se il nuovo perde → 422. Su un PG ogni riga di `registro`
   va anche nel registro del combattimento, tranne quelle che nominano uno status nascosto (il registro lo legge anche il
   giocatore).
 - `PATCH /api/status/istanze/{id}` `{durata_s?, perenne?, stack?, valore?, visibile?}` → la risposta di `GET`. Cambia solo i
@@ -1517,21 +1606,13 @@ Revisioni `0032`–`0034`. Nessuna rotta nuova: cambia ciò che alcune accettano
   `tiene_istanza: false` se l'istanza è tenuta da un'altra fonte.
 - I campi di ogni abilità del personaggio e di ogni specializzazione sono in «Abilità dei personaggi».
 
-**Lo status concede le sue abilità** (`/api/status`)
-
-| Campo | Dove | Che cosa |
-|---|---|---|
-| `comportamenti` | scrittura (`POST`, `PATCH`) | elenco di chiavi. Lo status concede, vincolata, la passiva di quel comportamento. Aggiunge soltanto. |
-| `bonus` | scrittura | `[{nome?, descrizione?, vincolata?, modificatori}]`, come per i titoli (D82): nasce la passiva che porta quelle righe, concessa dallo status. Per uno status `vincolata` non indicata vale vero. |
-| `modificatori` | scrittura | un elenco non vuoto → 422 con la spiegazione. Vuoto: accettato, non fa nulla. |
-| `flags` | scrittura | solo i flag dello status. Un comportamento → 422. |
-| `concessioni` | scrittura | come prima, tutte. Togliere la concessione di una passiva toglie ciò che dava. |
-| `comportamenti` | lettura, su ogni status | `[{flag, key, testo, abilita_id, abilita, concessione_id, da_id}]`, propri ed ereditati. Sola lettura. |
-| `modificatori`, `modificatori_ereditati` | lettura, su ogni status | le righe delle passive concesse; ognuna con `passiva`, `concessione_id`, `condizione`. Sola lettura. |
-
+**Lo status concede le sue abilità** (`/api/status`): *superato da D113* (revisione `0036`). Lo status agisce in
+proprio: `comportamenti` e `bonus` → 422, i comportamenti stanno in `flags` e i numeri in `modificatori`, che si
+scrivono e si leggono come righe dello status (sezione «Status e combinazioni»). Resta vero:
 - `parametri.valore` è accettato sulla concessione di un'abilità, da ogni fonte (titoli, talenti, classi, razze,
   status): è l'intensità per le righe senza valore.
-- Un'abilità passiva avuta per uno status nascosto (D53) non compare nella scheda del giocatore.
+- Un'abilità avuta per uno status nascosto (D53) ora compare nella scheda del giocatore, con la fonte «un effetto
+  nascosto» (D113, scelta 2513).
 
 **Nello scontro**
 - L'azione porta `uso.attivi` (gli id delle definizioni in uso con i loro antenati). `uso.esclusi` non c'è più; in
@@ -1541,6 +1622,36 @@ Revisioni `0032`–`0034`. Nessuna rotta nuova: cambia ciò che alcune accettano
   compiute con quell'abilità o un suo discendente e in ciò che quelle azioni creano (effetto mantenuto,
   canalizzazione, bomba, trappola).
 - Gli effetti «al lancio» di una passiva che vale si aggiungono all'azione, sugli stessi bersagli.
+
+## D113, D120–D122: lo status agisce in proprio, statistiche di una fonte, effetti aggiunti, regola di ramo
+
+Revisioni `0036`–`0042`. Nessuna rotta nuova: cambiano corpi e risposte. Dettagli in `docs/migrazione/D113_A.md` …
+`D113_D.md` e `D120_D122.md`; le voci sono già nelle sezioni di ogni rotta (status, modificatori, abilità, fonti).
+
+**Le statistiche che una fonte dà (D113 §3)** — titoli, talenti, classi, razze (non gli status: agiscono con i loro
+`modificatori`).
+- `statistiche: [{statistica_id, valore, vincolata?}]` in `POST` e `PATCH` sostituisce l'elenco intero (assente = non si
+  tocca; `[]` = svuota). `vincolata` predefinito falso. 422: statistica che non c'è o non indicata per id, valore 0 o
+  non finito, la stessa statistica due volte, più di 50 righe.
+- In lettura `statistiche: StatisticaFonte[]` nella definizione e nei possessi della scheda (titoli, talenti, razza;
+  classi con `ereditata`/`vale`); `statistiche_catalogo: [{id, codice, nome, archiviata}]` nelle risposte dei cataloghi.
+- Una riga vincolata vale finché il portatore ha la fonte (per una classe: l'attuale e le sue madri, come le
+  concessioni, D80). Una non vincolata è un **dono**: consegnato a ogni acquisizione della fonte (anche dopo, a chi la
+  ha già, se la riga nasce o smette di essere vincolata), e resta. Toglierla o cambiarla non tocca i doni già fatti.
+  Vale per PG e PNG.
+- Forgia: titoli e razze salvati dalla Forgia mettono i bonus `{codice: valore}` in `statistiche`, vincolati; un codice
+  che non è nel catalogo, un valore 0 o non numerico non diventa nulla (lo dice la nota).
+
+**Il contributo di una statistica (D113 §5)**: bersaglio `contributo` (§ Modificatori); `Character.derived[].contributi`
+(§ Tipi). «Re dei Giochi» (seed e revisione `0039`): il titolo dà Fortuna +10 vincolata; la passiva porta `contributo`
+Fortuna `fattore imposta 2`. Lo status «All In» porta `divisore imposta 1` e `fattore imposta 1`, e alla scadenza
+applica «Sfortuna» per 86.400 secondi (`fattore imposta −1`, non dissolvibile).
+
+**Passive** (§ Catalogo delle abilità): `dati` (D121), `aggiunte` (D120), `eccezioni` (D122). Valgono anche per
+l'abilità da creare di una richiesta di specializzazione («crea e concedi»: `nuova` come il corpo di
+`POST /api/abilita`, controllata subito). Uno scudo o un salvavita di una passiva consumati sono un uso: la passiva si
+ricarica come dice la sua meccanica; senza ricarica torna intera subito (§13.1). Un comportamento senza il suo dato non
+agisce.
 
 ## Simulatore di danno (`/api/simulatore`, solo master)
 

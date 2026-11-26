@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. **Nessuna domanda aperta.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. **Aperte adesso: le quattro di «Dopo D113–D122»** (tutte «manca un pezzo?», D119).
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -937,3 +937,37 @@ Vale per tutte: per D112 non esiste una regola «delle specializzazioni». Le do
   - con il riposo;
   - con una ricarica scritta sull'abilità.
 - **Cosa cambia al tavolo:** quanto spesso un titolo protegge un personaggio.
+
+## Dopo D113–D122
+
+Dettagli in [PIANO_D113.md](PIANO_D113.md) e nei file dei pacchetti: [D113_D.md](D113_D.md), [D120_D122.md](D120_D122.md) («Dubbi»). Nessuna blocca: il programma funziona con ciò che è scritto in «Intanto».
+
+Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è scritto che cosa non si riesce a descrivere, il pezzo che propongo e che cosa fa il programma finché non rispondi.
+
+#### 1. Provocazione e legame su un'abilità passiva: chi?
+
+- **Che cosa non si riesce a dire:** i comportamenti «Provocazione» e «Legame» hanno bisogno di sapere *chi*: chi il portatore è obbligato a bersagliare, o con chi è legato. Sull'istanza di uno status questo dato c'è (chi l'ha applicato). Su un'abilità passiva non c'è nessun pezzo per dirlo: un'abilità non conosce i combattenti.
+- **Intanto:** una passiva con «Provocazione» o «Legame» non si salva. Il messaggio dice di descriverlo con uno status applicato da un'azione, che sa chi l'ha applicato (scelta 2612).
+- **Il pezzo che propongo:** un dato del comportamento (come quelli di D121) che dice chi, scelto fra pochi riferimenti relativi: «chi ha concesso l'abilità», «chi mi ha colpito per ultimo», «chi ho colpito per ultimo», «il mio evocatore». Il riferimento diventa un combattente quando la passiva agisce in scontro.
+- **Cosa cambia al tavolo:** una passiva tipo «Guardiano: i nemici che ti colpiscono sono costretti a bersagliarti» si potrebbe scrivere direttamente, senza passare da uno status.
+
+#### 2. Il danno a turno di una passiva ha un tipo di danno?
+
+- **Che cosa non si riesce a dire:** il comportamento `tick_danno` (danno a ogni turno) su una passiva non ha il dato «tipo di danno». Infligge sempre danno «puro».
+- **Intanto:** come prima, danno puro (scelta 2613). Non è fra i comportamenti che chiedono un dato, quindi una passiva con il danno a turno si salva e agisce senza tipo.
+- **Il pezzo che propongo:** sì, il tipo è un dato del comportamento. Come gli altri comportamenti che chiedono un dato (D121), il danno a turno chiederebbe una lista non vuota di tipi di danno; senza, non agisce. Le passive che lo hanno già andrebbero completate dal Master (oggi nei dati veri non ce n'è nessuna).
+- **Cosa cambia al tavolo:** «Aura bruciante: 10 danni di fuoco a turno» terrebbe conto delle resistenze al fuoco. Oggi nessuna resistenza riduce il danno puro.
+
+#### 3. «Alla scadenza applica» con un'intensità?
+
+- **Che cosa non si riesce a dire:** la coppia «alla scadenza applica» di uno status (D113 §6) dice solo *quale* status arriva e *per quanto tempo*. Non dice con che intensità.
+- **Intanto:** lo status che arriva ha intensità 0 e uno stack. Per «All In → Sfortuna» va bene, perché la Sfortuna non usa l'intensità.
+- **Il pezzo che propongo:** un'intensità facoltativa sulla coppia (status, durata, intensità). Vuota = come adesso.
+- **Cosa cambia al tavolo:** «Veleno che, finito, lascia Debolezza al 20% per un'ora» si potrebbe scrivere direttamente.
+
+#### 4. Un effetto aggiunto porta anche ciò che lo status concede?
+
+- **Che cosa non si riesce a dire:** un effetto aggiunto (D120) porta sull'istanza ciò che lo status aggiunto fa da sé: comportamenti e modificatori. Non porta ciò che quello status concede (D81: abilità concesse, consegne).
+- **Intanto:** nulla delle sue concessioni (scelta 2603).
+- **Il pezzo che propongo:** nessuno per ora. Se serve, un'opzione sull'aggiunta, «porta anche le sue concessioni», vincolate all'istanza: si perdono quando l'istanza finisce.
+- **Cosa cambia al tavolo:** se una passiva aggiunge a «Veleno» lo status «Morso del ragno», che concede l'attiva «Ragnatela», chi è avvelenato riceverebbe anche «Ragnatela» finché dura il Veleno. Oggi no.
