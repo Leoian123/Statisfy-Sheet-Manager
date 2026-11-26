@@ -1470,6 +1470,126 @@ Non si usano «passiva di nodo», «passiva generale», «passiva di fine ciclo�
 
 **Com'è stato fatto.** Piano in [PIANO_D112.md](PIANO_D112.md). Scelte tecniche 2300–2419, qui sotto nel blocco «D112». Revisioni `0032`, `0033`, `0034`. Le domande rimaste sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
 
+**Corretta da D113** per gli status: uno status agisce anche in proprio, non è soltanto una fonte.
+
+## D113 — Lo status agisce in proprio; precedenza fra effetti in corso e permanenti; anatomia di una fonte; Re dei Giochi
+
+Risponde alla domanda 1 di «Dopo D107–D112» e corregge un errore della migrazione di D112 (pacchetto C, revisione `0033`): uno status non è soltanto una fonte.
+
+**1. Cosa agisce e cosa concede.**
+- **Agiscono:** abilità passive, abilità attive, status.
+- **Concedono soltanto:** classe, razza, titolo, talento, specializzazione, variante.
+- *Abilità passiva*: capacità del personaggio sempre attiva, con le proprie condizioni e i propri inneschi. *Abilità attiva*: capacità che va attivata per dare i suoi effetti; può applicare uno status. *Status*: effetto in corso, con una durata, che agisce finché dura.
+- **Lo status ha due ruoli, entrambi validi:**
+  1. agisce in proprio: gli effetti che valgono per il solo fatto di avere lo status (modificatori, danno a turno, comportamenti) stanno sullo status;
+  2. può concedere abilità, anche più di una. Esempio: lo status «Campione degli Dei» concede l'abilità attiva «Smite», che moltiplica il danno fisico per il valore di Fede.
+- **Criterio:** ciò che accade da solo a chi porta lo status è un effetto dello status; ciò che il personaggio possiede o usa è un'abilità concessa.
+- Le concessioni da status seguono le regole di ogni concessione: vincolata o no, limite di consegne (D90), progresso maturato (D89).
+
+**Correzioni alla migrazione.**
+- Gli effetti degli status non si spostano dentro abilità passive concesse. «Debolezza post-mortem», «Slancio di rinascita» e «All In» tengono i loro modificatori sullo status; lo status «Modifica» tiene il valore sull'istanza. I comportamenti tornano sullo status.
+- La revisione `0030` si rivaluta: l'effetto in più di uno status creato da un'abilità sta **sull'istanza dello status** e vale per chi lo porta.
+
+**2. Precedenza fra modificatori (riscrive D17).**
+- Per le fonti dei modificatori non si usano «attiva» e «passiva», che si confondono con i tipi di abilità: si dice **effetto in corso** (uno status) ed **effetto permanente** (un'abilità passiva).
+- Fra due `imposta`, quello di un effetto in corso prevale su quello di un effetto permanente. Fra due dello stesso tipo vince l'ultimo attivato.
+- Quindi «All In» prevale su «Re dei Giochi»: è uno status in corso contro un'abilità passiva.
+
+**3. Anatomia di una fonte (titolo, classe, razza, talento).**
+- Nome e descrizione; **statistiche che dà**: lista di righe (statistica del catalogo per id, valore), solo bonus fissi senza condizioni; abilità passive concesse (zero o più); abilità attive concesse (zero o più).
+- Tutto ciò che ha una condizione, un innesco o modifica qualcosa che non è una statistica è un'abilità, non una riga della lista.
+- Righe e concessioni seguono la stessa regola vincolata/non vincolata.
+- **Rivede D82/D83** su un punto: una fonte può portare bonus fissi alle statistiche come lista propria. Resta vietato ogni altro modificatore diretto.
+
+**4. Re dei Giochi (titolo unico).**
+- Descrizione: il testo del titolo, così com'è. Statistiche: +10 Fortuna.
+- Abilità passiva «Re dei Giochi»: il contributo della Fortuna vale il doppio, ovunque.
+- Abilità attiva «All In», ricarica 24 ore: applica lo status «All In», durata 60 secondi: il contributo della Fortuna è integrale (il valore pieno, senza divisore).
+- Alla scadenza dello status «All In» si applica lo status «Sfortuna», durata 24 ore: il contributo della Fortuna è il valore pieno con il segno invertito. Il personaggio restituisce l'intero prestito.
+- Corregge la decisione precedente: la conseguenza di «All In» non è più un evento narrativo, è lo status «Sfortuna».
+
+**5. Il contributo di una statistica.**
+- Gli effetti agiscono sul **contributo** della statistica in ogni formula che la legge, non su una formula in particolare. Oggi per la Fortuna sono il Bonus Fortuna e l'Evasione; vale per qualsiasi derivata futura.
+- In ogni formula il contributo è il valore della statistica diviso per il divisore di quella formula (100 nel Bonus Fortuna, 20 nell'Evasione).
+- Nell'Evasione il termine della Fortuna va separato da quello della Destrezza, così può essere modificato da solo.
+- Il modificatore punta alla statistica, non a una singola derivata, e deve valere per qualunque statistica.
+- Nessun tetto e nessun valore minimo: i risultati negativi fuori scala sono voluti. Il sistema non uccide il personaggio e non genera eventi: applica i numeri. Le conseguenze narrative restano al Master.
+
+**6. Proprietà nuova sugli status: «Alla scadenza applica»** — uno status del catalogo e la sua durata.
+
+**7. Test** (calcolati con la formula, con tolleranza). Fortuna 1500, più 10 dal titolo:
+
+| Stato | Bonus Fortuna | Termine di Fortuna nell'Evasione |
+|---|---|---|
+| Senza titolo (1500) | 15 | 75 |
+| Con il titolo | 30,2 | 151 |
+| «All In» attivo | 1510 | 1510 |
+| «Sfortuna» (dopo la scadenza) | −1510 | −1510 |
+| Dopo 24 ore | 30,2 | 151 |
+
+- Alla scadenza di «All In» lo status «Sfortuna» viene applicato da solo.
+- «All In» usato di nuovo durante la «Sfortuna»: vince l'ultimo status attivato, poi parte una nuova «Sfortuna».
+
+**Non ora.** Nessuna predisposizione per classi o abilità future che agiscano sulla Sfortuna.
+
+**Proposte di costruzione** (chieste dall'autore, da confermare):
+- *Contributo.* Un bersaglio nuovo dei modificatori, «contributo di una statistica» (`statistica_id`, FK), con due parametri: `fattore` (moltiplica il contributo; base 1) e `divisore` (sostituisce il divisore della formula; vuoto = quello della formula). Contributo = valore × fattore / divisore. «Re dei Giochi»: `imposta fattore = 2`. Status «All In»: `imposta divisore = 1` e `imposta fattore = 1` (in corso, prevale sul fattore 2 permanente). Status «Sfortuna»: `imposta divisore = 1` e `imposta fattore = −1`. Ogni formula dichiara per ogni termine la statistica e il suo divisore (`formula_termine`), quindi vale per qualunque statistica e derivata.
+- *Alla scadenza applica.* Due colonne sullo status: `alla_scadenza_status_id` (FK a uno status del catalogo) e `alla_scadenza_secondi`. Quando un'istanza **scade** per durata, lo stesso portatore riceve il nuovo status con quella durata. Rimossa prima del tempo (a mano, dissolta) non applica nulla.
+
+**Cadono con D113** le domande 4, 5, 6 e 11 di «Dopo D107–D112» (presupponevano gli effetti degli status dentro abilità concesse). La 3 è chiusa dalla lista delle fonti: anche la **variante** concede.
+
+## D114 — Uno status potenziato resta com'è nato
+
+Risponde alla domanda 2 di «Dopo D107–D112». L'intensità di uno status si fissa quando nasce e resta sull'istanza: se chi l'ha lanciato perde poi l'abilità che lo potenziava, lo status già applicato non cambia.
+
+## D115 — «Al lancio» su una passiva senza condizione: ogni azione, con avviso
+
+Risponde alla domanda 7 di «Dopo D107–D112».
+- Un effetto «al lancio» su un'abilità passiva senza condizione d'uso si aggiunge a ogni azione di chi la possiede, attacco base compreso: senza condizione, un'abilità passiva vale sempre.
+- Quando si salva una passiva così, l'editor avvisa in chiaro: «questo effetto si aggiungerà a ogni azione del personaggio». Avviso, non blocco.
+- Creando l'abilità come ricompensa di un ciclo, l'editor propone già selezionata la condizione «usando questa abilità o un suo discendente», modificabile e rimovibile.
+
+## D116 — Il tetto di critico e blocco non guarda la fonte
+
+Risponde alla domanda 8 di «Dopo D107–D112». Corregge D69 su un punto.
+- Il tetto del 75% su critico e blocco resta un parametro della derivata, modificabile solo da un'abilità che punta a quel parametro (D69).
+- Non esiste più alcun controllo sul tipo di fonte: un'abilità che modifica il tetto funziona allo stesso modo chiunque la conceda (D112). Riservarlo ai talenti è un'indicazione di design del Master, non una regola del codice.
+- Salvando un'abilità che modifica il tetto, l'editor avvisa: «questa abilità supera un limite del gioco». Avviso, non blocco.
+- Il test «uno status che prova a modificare il tetto → rifiutato» si toglie.
+
+## D117 — Il Bonus Fortuna entra nei tiri di chi agisce
+
+Risponde alla domanda 9 di «Dopo D107–D112».
+- In scontro il Bonus Fortuna si somma al tiro per colpire e al tiro del critico di chi agisce: è un bonus a ogni prova del personaggio.
+- Sul critico resta l'ultimo passo del tetto al 75% (D69). Sul tiro per colpire non c'è tetto.
+- Vale con il segno: durante la «Sfortuna» il bonus è negativo.
+- È un cambiamento di comportamento (oggi il motore non lo legge): va in «Cosa cambia al tavolo», con l'effetto sui personaggi che hanno la Fortuna.
+
+**Test**, con Fortuna 1510 e il titolo: tiro per colpire +30,2; con «All In» +1510; con «Sfortuna» −1510; critico con «All In»: si ferma al 75%.
+
+## D118 — Un campo tolto risponde 422 a tutti
+
+Risponde alla domanda 10 di «Dopo D107–D112». Come oggi: 422 per giocatore e Master, con il messaggio che dice dove si fa ora la stessa cosa.
+
+## D119 — Descrivere, non enumerare
+
+Risponde alla domanda 12 di «Dopo D107–D112» e chiude la 13: non esiste una regola generale, dipende da come è scritta l'abilità. Il sistema fornisce i pezzi, non decide i casi.
+
+**Sulla domanda.**
+- Se e quanto a lungo un'abilità continua ad agire dopo essere stata usata è scritto nella meccanica di quella abilità. Lo decide chi la crea, per ogni skill, incantesimo o miracolo.
+- Una condizione d'uso («usando X») è vera durante l'azione compiuta con X. È la definizione della condizione, non una regola su cosa le abilità possono fare.
+- Lo stesso concetto si descrive in modi diversi, tutti validi. Uno scudo può essere un effetto istantaneo (uno status che dura un turno), uno scudo che rimane (uno status con la sua durata e una passiva), oppure «Scudi» come abilità (una skill il cui grado alza il blocco). Il sistema non sceglie fra questi modi e non ne impone uno.
+
+**Principio.** Il mondo di gioco è emergente e i suoi contenuti sono infiniti: il sistema non può prevedere i casi, deve fornire i pezzi con cui descriverli.
+- **I pezzi:** abilità passiva, abilità attiva, status, condizione, innesco, modificatore, durata, concessione, formula. Ogni contenuto del gioco è una combinazione di questi.
+- Nessun comportamento dipende dal nome, dal tipo o dalla categoria di un contenuto. Non esiste una regola «per gli scudi», «per i miracoli di cura», «per le specializzazioni». Non si deduce né si impone nulla dal nome o dal tipo di un'abilità.
+
+**Prima di fare una domanda all'autore.**
+1. «Cosa deve succedere in questo caso?» → non si chiede: il caso si descrive con i pezzi esistenti, e come descriverlo lo decide chi crea quel contenuto.
+2. «Manca un pezzo per poter descrivere questo?» → si chiede, indicando cosa non si riesce a esprimere e quale pezzo si propone.
+
+Solo le domande del secondo tipo riguardano il sistema. La domanda 13 (quando si ricaricano scudo e salvavita dati da una passiva) è del primo tipo: lo dice la meccanica di quell'abilità (durata, ricarica, usi).
+
 ---
 
 ## Scelte tecniche
