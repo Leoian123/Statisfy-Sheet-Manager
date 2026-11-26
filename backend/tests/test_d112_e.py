@@ -239,8 +239,10 @@ def test_a_creature_with_poison_still_takes_damage(client, master):
 # ================================================================ ciò che un comportamento consuma
 
 def test_what_a_behaviour_consumes_does_not_come_back_at_every_reading(client, master):
-    """Uno scudo e un salvavita avuti da un titolo: lo scudo assorbe fino alla sua intensità in tutto lo scontro, il
-    salvavita salva una volta. Senza stato tornerebbero interi a ogni colpo."""
+    """Uno scudo e un salvavita avuti da un titolo, **senza una ricarica nella meccanica** (D119, piano di D113 §13.1,
+    al posto della scelta 2411): lo scudo assorbito in parte resta scritto fra un colpo e l'altro; esaurito è un uso
+    della passiva, che senza ricarica torna intera subito. Il salvavita salva ogni volta. Con una ricarica:
+    tests/test_d113_d.py."""
     barriera = nuova(client, master, "passiva", "Barriera innata", flags=["scudo"])
     chance = nuova(client, master, "passiva", "Ultima occasione", flags=["salvavita"])
     dai_titolo(client, master, 1, titolo(client, master, "Protetto", concessioni=[vincolata(barriera, 150),
@@ -248,20 +250,17 @@ def test_what_a_behaviour_consumes_does_not_come_back_at_every_reading(client, m
     s = scontro()
     assert [x["valore"] for x in E.statuses(c(s), "scudo")] == [150]
     morde(s)
-    assert c(s)["hp"] == 2000 and [x["valore"] for x in E.statuses(c(s), "scudo")] == [50]
+    assert c(s)["hp"] == 2000 and [x["valore"] for x in E.statuses(c(s), "scudo")] == [50]  # non torna a ogni lettura
     morde(s)
-    assert c(s)["hp"] == 1950 and not E.has(c(s), "scudo")                       # 50 assorbiti, 50 passano
+    assert c(s)["hp"] == 1950 and [x["valore"] for x in E.statuses(c(s), "scudo")] == [150]  # 50 assorbiti, poi intero
     morde(s)
-    assert c(s)["hp"] == 1850
-    c(s)["hp"] = 60
-    morde(s)
-    assert c(s)["hp"] == 1 and c(s)["vivo"] and not E.has(c(s), "salvavita")     # salvato, una volta
-    morde(s)
-    assert c(s)["hp"] == 0 and not c(s)["vivo"]
+    assert c(s)["hp"] == 1950
+    c(s)["abilita"] = [x for x in c(s)["abilita"] if x["nome"] != "Barriera innata"]  # il salvavita, da solo
+    for _ in range(2):                                                           # senza ricarica salva ogni volta
+        c(s)["hp"] = 60
+        morde(s)
+        assert c(s)["hp"] == 1 and c(s)["vivo"] and E.has(c(s), "salvavita")
     pulito(s)
-    # uno scontro nuovo riparte intero
-    s = scontro()
-    assert [x["valore"] for x in E.statuses(c(s), "scudo")] == [150] and E.has(c(s), "salvavita")
 
 
 def test_a_per_turn_tick_and_an_extra_action_from_a_title(client, master):

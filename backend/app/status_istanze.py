@@ -63,6 +63,11 @@ cambiata dalle abilità passive di chi agisce (`engine.add_status`). L'istanza n
 `avvisa_scadenza` (proprio o ereditato), il Master riceve un avviso (app/avvisi.py): fuori dagli scontri da
 `passa_tempo` e da `Scorrere.salva`, in uno scontro da `avvisa_scadenze`, che legge ciò che il motore ha visto scadere
 a fine turno (`stato["scaduti"]`). Nessun nome di status nel programma: decide il flag.
+
+**Alla scadenza applica (D113 §6).** Quando un'istanza scade **per durata** e la sua definizione dice
+`alla_scadenza` = {status_id, secondi}, lo stesso portatore riceve quello status, applicato come ogni status, con il
+tempo passato oltre la scadenza già tolto: `passa_tempo` e `Scorrere` usano lo stesso calcolo del motore
+(`status.alla_scadenza`). Togliere, dissolvere, combinare, la morte e il riposo non passano di qui.
 """
 from __future__ import annotations
 
@@ -691,7 +696,8 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
     una cura a turno passa da `Scorrere`, che dà la stessa forma). Ogni scadenza va nel registro del server, e uno
     status con il flag `avvisa_scadenza` avvisa il Master (`_avvisa`)."""
     righe = _righe(db, p)
-    lista = [{"durata_s": r.durata_s, "riga": r} for r in righe]
+    lista = [{"durata_s": r.durata_s, "riga": r, "status_id": r.status_id, "nascosto": not r.visibile_al_giocatore}
+             for r in righe]
     rimaste, scadute = ST.passa(lista, secondi)
     for st in rimaste:
         if st["durata_s"] != st["riga"].durata_s:
@@ -706,7 +712,32 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
         log.info("Status scaduti su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
                  ", ".join(f"{x['nome']} (status {x['status_id']})" for x in out))
         _avvisa(db, p, out)
-    return {"scaduti": out, "rimasti": len(rimaste), "scatti": [], "a_terra": False}
+    applicati = _alla_scadenza(db, p, scadute, rimaste) if scadute else []
+    return {"scaduti": out, "rimasti": len(_righe(db, p)) if applicati else len(rimaste), "scatti": [], "a_terra": False,
+            **({"applicati": applicati} if applicati else {})}
+
+
+def _alla_scadenza(db: Session, p: Portatore, scadute: list[dict], rimaste: list[dict],
+                   tab: dict | None = None) -> list[dict]:
+    """**«Alla scadenza applica» (D113 §6) fuori dagli scontri**: gli status che le definizioni delle istanze appena
+    scadute indicano (`status.alla_scadenza`, lo stesso calcolo del motore) arrivano sul portatore, applicati come
+    ogni status: con `engine.add_status` su uno stato di lavoro (stack, durata più lunga fra due, soglia,
+    combinazioni proposte al Master), poi sulle righe con le tre operazioni. Veicolo `sistema`, origine = lo status
+    scaduto. Ritorna [{status_id, nome, durata_s, da}] di ciò che è stato applicato."""
+    tab = tab if tab is not None else ST.per_scontro(db)
+    da_applicare = ST.alla_scadenza(tab, scadute, rimaste)
+    if not da_applicare:
+        return []
+    state, cb = _stato_di(db, p, tab)
+    ctx = E.Ctx(state, None, None)
+    for x in da_applicare:
+        E.add_status(ctx, cb, cb, x["status_id"], durata_s=x["secondi"], origine=x["da"], nascosto=x["nascosto"])
+    _esito(db, p, state, tab, None, "sistema")
+    out = [{"status_id": x["status_id"], "nome": ST.definizione(tab, x["status_id"]).get("nome") or "",
+            "durata_s": x["secondi"], "da": x["da"], "nascosto": x["nascosto"]} for x in da_applicare]
+    log.info("Alla scadenza su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
+             ", ".join(f"{x['nome']} (status {x['status_id']}, {x['durata_s']} s, da {x['da']})" for x in out))
+    return out
 
 
 # ---------------------------------------------------------------- avviso alla scadenza (D9)
@@ -778,6 +809,7 @@ class Scorrere:
         self.tab = ST.per_scontro(db)
         self.state, self.cb = _stato_di(db, p, self.tab)
         self.scaduti: list[dict] = []
+        self.applicati: list[dict] = []  # ciò che «alla scadenza applica» ha messo addosso (D113 §6)
         self.totali: dict[int, dict] = {}  # id dell'istanza → {nome, nascosto, status_id, scatti, hp}
         self.a_terra = False
 
@@ -807,6 +839,8 @@ class Scorrere:
         scattano = [st for st in cb["status"] if _prossimo_scatto(st) == secondi]
         if scattano:
             prima = [st for st in cb["status"] if (ST.durata_di(st) or secondi) < secondi]
+            for st in prima:  # scade prima dello scatto: il tempo che avanza oltre la scadenza (D113 §6)
+                st["oltre"] = secondi - ST.durata_di(st)
             if prima:
                 self.scaduti += prima
                 E.remove_status(cb, lambda x: any(x is v for v in prima))
@@ -829,6 +863,8 @@ class Scorrere:
                 hp = cb["hp"]
                 cb["vivo"] = True  # fuori da uno scontro «a terra» è solo avere 0 HP: lo stato di lavoro non lo ricorda
         self.salta(secondi)
+        if scattano and prima:  # dopo `salta`: il nuovo status perde solo il tempo passato dopo la scadenza
+            self._alla_scadenza(prima)
         return hp
 
     def salta(self, secondi: int) -> None:
@@ -839,6 +875,18 @@ class Scorrere:
                 st["scatto_s"] = (int(st.get("scatto_s") or 0) + secondi) % rules.TURNO_SECONDI
         cb["status"], scaduti = ST.passa(cb["status"], secondi)
         self.scaduti += scaduti
+        if scaduti:
+            self._alla_scadenza(scaduti)
+
+    def _alla_scadenza(self, scaduti: list[dict]) -> None:
+        """«Alla scadenza applica» (D113 §6) sullo stato di lavoro: lo stesso calcolo del motore e di `passa_tempo`
+        (`status.alla_scadenza`), applicato con `engine.add_status`; `salva` lo riporta sulle righe."""
+        ctx = E.Ctx(self.state, None, None)
+        for x in ST.alla_scadenza(self.tab, scaduti, self.cb["status"]):
+            E.add_status(ctx, self.cb, self.cb, x["status_id"], durata_s=x["secondi"], origine=x["da"],
+                         nascosto=x["nascosto"])
+            self.applicati.append({"status_id": x["status_id"], "nome": ST.definizione(self.tab, x["status_id"]).get("nome") or "",
+                                   "durata_s": x["secondi"], "da": x["da"], "nascosto": x["nascosto"]})
 
     def salva(self) -> dict:
         """Riporta sulle righe ciò che il tempo ha cambiato. Ritorna {scaduti: [{id, status_id, nome, nascosto}],
@@ -846,6 +894,7 @@ class Scorrere:
         quanto ha cambiato gli HP in tutto), a_terra: gli HP sono arrivati a zero}."""
         db, p = self.db, self.p
         sincronizza(db, p, self.cb["status"], self.tab)
+        ST.proponi_combinazioni(db, None, self.state)  # ciò che «alla scadenza» ha riconosciuto (D12)
         righe = {r.id: r for r in _righe(db, p)}
         for st in self.cb["status"]:
             r = righe.get(st.get("istanza"))
@@ -858,7 +907,8 @@ class Scorrere:
                      ", ".join(f"{x['nome']} (status {x['status_id']})" for x in scaduti))
             _avvisa(db, p, scaduti)
         return {"scaduti": scaduti, "rimasti": len(self.cb["status"]),
-                "scatti": [{**t, "hp": rules.clean(t["hp"])} for t in self.totali.values()], "a_terra": self.a_terra}
+                "scatti": [{**t, "hp": rules.clean(t["hp"])} for t in self.totali.values()], "a_terra": self.a_terra,
+                **({"applicati": list(self.applicati)} if self.applicati else {})}
 
 
 def scorrere(db: Session, p: Portatore) -> Scorrere | None:
@@ -890,6 +940,9 @@ def racconto(esito: dict, tutti: bool = False) -> list[str]:
     finiti = [x["nome"] for x in esito.get("scaduti") or [] if tutti or not x.get("nascosto")]
     if finiti:
         parti.append("status terminati: " + ", ".join(finiti))
+    arrivati = [x["nome"] for x in esito.get("applicati") or [] if tutti or not x.get("nascosto")]
+    if arrivati:  # D113 §6: ciò che uno status scaduto applica da sé
+        parti.append("alla scadenza: " + ", ".join(arrivati))
     return parti
 
 

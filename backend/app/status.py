@@ -276,18 +276,63 @@ def imposta_durata(st: dict, durata_s) -> None:
 def passa(istanze: Iterable[dict], secondi: int) -> tuple[list[dict], list[dict]]:
     """**L'unico punto in cui la durata di uno status scala** (D15): passano `secondi` per chi porta queste istanze.
     Quelle a tempo perdono i secondi e a zero scadono; le perenni restano. Ritorna (rimaste, scadute).
-    La usano il motore a fine turno (6 secondi) e `avanza_tempo` in ogni altro contesto."""
+    La usano il motore a fine turno (6 secondi) e `avanza_tempo` in ogni altro contesto.
+    Ogni scaduta porta `oltre` = i secondi passati dopo la sua scadenza (D113 §6: «alla scadenza applica» li toglie
+    allo status che arriva, `alla_scadenza`)."""
     rimaste, scadute = [], []
     for st in istanze:
         d = durata_di(st)
         if d is not None:
             d -= secondi
             if d <= 0:
+                st["oltre"] = -d
                 scadute.append(st)
                 continue
             imposta_durata(st, d)
         rimaste.append(st)
     return rimaste, scadute
+
+
+# Quanti passaggi «alla scadenza applica» al più in una chiamata: una catena con durate minuscole (A → B → A…) non
+# gira all'infinito quando salta molto tempo in una volta (piano di D113 §8.2)
+MAX_SCADENZE = 100
+
+
+def alla_scadenza(tab: Mapping, scadute: Iterable[Mapping], rimaste: Iterable[Mapping] = ()) -> list[dict]:
+    """**«Alla scadenza applica» (D113 §6), un solo calcolo per lo scontro e per il tempo fuori dagli scontri.**
+    `scadute` = le istanze appena uscite da `passa` (con `status_id`, `oltre` e, se c'è, `nascosto`); `rimaste` =
+    quelle che il portatore ha ancora addosso. La definizione di uno status nella tabella del motore può dire
+    `alla_scadenza` = {status_id, secondi}: lo stesso portatore riceve quello status con quella durata.
+    Ritorna [{status_id, secondi, da (lo status scaduto), nascosto}] da applicare **come ogni status** (chi chiama usa
+    `engine.add_status`: stack massimi, durata più lunga fra due, combinazioni).
+    **Il tempo oltre la scadenza** passa anche sul nuovo status: nasce con `secondi − oltre`. Se quel tempo basta a
+    farlo scadere a sua volta, non si applica e scatta il suo «alla scadenza», con il tempo che avanza ancora: due giorni
+    saltati con «All In» addosso danno All In → Sfortuna → nulla. Ma se il portatore ha ancora addosso quello status
+    (`rimaste`), il nuovo si somma a quello (vince la durata più lunga) e non scade: la catena si ferma lì.
+    Al più `MAX_SCADENZE` passaggi per chiamata; oltre, il registro del server lo dice e il resto non si applica.
+    Scatta solo per ciò che scade per durata: chi toglie uno status a mano, lo dissolve, lo rompe o lo combina non
+    passa di qui."""
+    addosso = {st.get("status_id") for st in rimaste}
+    coda = [(st.get("status_id"), max(0, int(st.get("oltre") or 0)), bool(st.get("nascosto"))) for st in scadute]
+    out: list[dict] = []
+    passaggi = 0
+    while coda:
+        sid, oltre, nascosto = coda.pop(0)
+        dopo = definizione(tab, sid).get("alla_scadenza") or {}
+        nuovo, secondi = dopo.get("status_id"), int(dopo.get("secondi") or 0)
+        if nuovo is None or secondi < 1 or not definizione(tab, nuovo):
+            continue
+        passaggi += 1
+        if passaggi > MAX_SCADENZE:
+            log.warning("«Alla scadenza applica»: più di %s passaggi in una volta (status %s → %s): il resto non si "
+                        "applica. Fai passare il tempo in più volte.", MAX_SCADENZE, sid, nuovo)
+            break
+        resta = secondi - oltre
+        if resta > 0 or nuovo in addosso:
+            out.append({"status_id": nuovo, "secondi": max(1, resta), "da": sid, "nascosto": nascosto})
+        else:  # nasce e scade nello stesso tempo: passa al suo «alla scadenza», con ciò che avanza
+            coda.append((nuovo, -resta, nascosto))
+    return out
 
 
 def portatore_di(cb: Mapping) -> dict:
