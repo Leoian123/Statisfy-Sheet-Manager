@@ -1,7 +1,7 @@
 """Fondamenta di D112: la condizione d'uso di un'abilità passiva, l'abilità concessa da una specializzazione, due
 bersagli nuovi dei modificatori (docs/migrazione/PIANO_D112.md §2, docs/migrazione/D112_A.md; D112).
 
-Revisione 0032 (precedente: 0030; la 0031 di D107 nasce in parallelo, chi unisce ricuce la catena).
+Revisione 0032 (precedente: 0031).
 - **Espandi**, e nient'altro. Nessun dato cambia:
   - `abilita.vale_usando_id`: la condizione d'uso di un'abilità passiva, «usando quell'abilità o un suo
     discendente». Foreign key verso `abilita`, con il suo indice. Solo su una passiva, mai verso sé stessa (CHECK);
@@ -32,7 +32,7 @@ import sqlalchemy as sa
 
 
 revision = '0032'
-down_revision = '0030'
+down_revision = '0031'
 branch_labels = None
 depends_on = None
 

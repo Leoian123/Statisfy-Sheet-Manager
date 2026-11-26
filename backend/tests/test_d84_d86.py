@@ -492,9 +492,11 @@ def test_revision_0025_constants_equal_the_app(client):
     rev = revisione()
     from app import models
     assert rev.revision == "0025"
-    assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE == calcolo.BERSAGLI and rev.USI_RICARICA == calcolo.USI_RICARICA
+    # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
+    assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
+    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status")
     # da D98 (revisione 0029) anche una specializzazione porta gli usi per ricarica: il vincolo non chiede più la voce
-    assert rev.BERSAGLIO_COERENTE.replace("AND voce_id IS NOT NULL ", "") == models._BERSAGLIO_COERENTE
+    assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE.replace("AND voce_id IS NOT NULL ", "") + " OR ")  # + i due casi di D112
     assert rev.BERSAGLIO_COERENTE != models._BERSAGLIO_COERENTE
     assert rev.PREFISSO_ISTANZA == USO.PREFISSO and f"{rev.PREFISSO_VOCE}7" == TD.rif_voce(7)
 

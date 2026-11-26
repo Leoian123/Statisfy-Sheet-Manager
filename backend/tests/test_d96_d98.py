@@ -493,8 +493,10 @@ def test_revision_0029_constants_equal_the_app(client):
     rev = revisione()
     from app import models
     assert rev.revision == "0029"
-    assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE == calcolo.BERSAGLI and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert rev.BERSAGLIO_COERENTE == models._BERSAGLIO_COERENTE
+    # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
+    assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
+    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status")
+    assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE + " OR ")   # la 0032 aggiunge due casi in coda
     prima = ScriptDirectory.from_config(_config()).get_revision("0025").module
     assert rev.BERSAGLIO_COERENTE_PRIMA == prima.BERSAGLIO_COERENTE
     assert rev.SOLO_VOCE in rev.BERSAGLIO_COERENTE_PRIMA and rev.SOLO_VOCE not in rev.BERSAGLIO_COERENTE
@@ -556,7 +558,8 @@ def test_revision_0029_on_an_empty_db(tmp_path):
     assert prepara(url)["a"] == ultima_revisione()
     eng = create_engine(url)
     with eng.connect() as c:
-        assert not rev.solo_voce(c) and _vincolo(c) == " ".join(rev.BERSAGLIO_COERENTE.split())
+        # all'ultima revisione il vincolo è quello della 0029 più i due casi che la 0032 aggiunge in coda (D112)
+        assert not rev.solo_voce(c) and _vincolo(c).startswith(" ".join(rev.BERSAGLIO_COERENTE.split()) + " OR ")
     assert verifica(eng) == []
     assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
     with eng.connect() as c:

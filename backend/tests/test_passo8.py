@@ -271,7 +271,8 @@ def test_database_refuses_incoherent_rows(client, master):
     with engine.connect() as conn:
         fk = {f["name"]: f for f in inspect(conn).get_foreign_keys("modificatore")}
         assert fk["fk_modificatore_particolarita_id_particolarita"]["options"].get("ondelete") == "CASCADE"
-        assert {f["referred_table"] for f in fk.values()} == {"voce", "particolarita", "abilita", "statistica", "risorsa"}
+        assert {f["referred_table"] for f in fk.values()} == {"voce", "particolarita", "abilita", "statistica", "risorsa",
+                                                                 "status"}  # `status_id`: D112, revisione 0032
 
 
 # ---------------------------------------------------------------- l'editor degli status
@@ -280,7 +281,8 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
     assert client.get("/api/catalogo/modificatori", headers=p1).status_code == 403
     v = voc(client, master)
     assert [t["v"] for t in v["tipi"]] == ["imposta", "somma", "aumenta"]
-    assert [b["v"] for b in v["bersagli"]] == ["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica"]
+    assert [b["v"] for b in v["bersagli"]] == ["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica",
+                                             "costo", "intensita_status"]  # gli ultimi due: D112
     assert {"chiave": "bonusFortuna", "nome": "Bonus Fortuna sui tiri", "parametri": [{"nome": "divisore", "predefinito": 100}]} in v["derivate"]
     assert [s["codice"] for s in v["statistiche"]][:4] == ["STR", "DEX", "VIT", "INT"] and {r["codice"] for r in v["risorse"]} >= {"HP", "MP", "SP"}
     s_str, hp = stat_id(client, master, "STR"), ris_id(client, master, "HP")
@@ -774,7 +776,8 @@ def test_revision_0017_on_an_empty_db(tmp_path):
         assert "modificatore" in inspect(c).get_table_names()
         assert {x["name"] for x in inspect(c).get_check_constraints("modificatore")} == {
             "ck_modificatore_una_fonte", "ck_modificatore_bersaglio_tipo", "ck_modificatore_bersaglio", "ck_modificatore_tipo",
-            "ck_modificatore_fonte", "ck_modificatore_valore"}
+            "ck_modificatore_fonte", "ck_modificatore_valore",
+            "ck_modificatore_status_id"}  # D112, revisione 0032
     assert verifica(eng) == []
     eng.dispose()
 

@@ -456,7 +456,7 @@ def valide_per_istanza(db: Session, istanza: PgAbilita, righe: Any) -> list[dict
                      solo_miracolo_fisso=True, tetto=TETTO_SPECIALIZZAZIONE,
                      nodo=istanza.abilita_id if istanza is not None else None)
     return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore")
-             if k != "abilita_id" or r["bersaglio_tipo"] == USI_RICARICA} for r in volute]
+             if k != "status_id" and (k != "abilita_id" or r["bersaglio_tipo"] == USI_RICARICA)} for r in volute]
 
 
 def copri_statistica(db: Session, statistica_id: int) -> int:
