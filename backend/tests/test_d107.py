@@ -119,9 +119,9 @@ def test_the_journal_attaches_a_held_catalog_title_by_id(client, master, p1):
 
 def test_the_journal_attaches_a_known_catalog_ability_by_instance_id(client, master, p1, p2):
     kid = pg_id(client, master, "Kelvin")
-    # le abilità che ha già: le passive dei bonus dei suoi tre titoli di esempio (D82), per id di istanza
+    # le abilità che ha già: nessuna. I bonus dei suoi tre titoli di esempio sono statistiche dei titoli (D113 §3)
     prima = client.get(f"{J}/attachables?char_id={kid}", headers=p1).json()["skill"]
-    assert len(prima) == 3 and all(x["ref"].isdigit() and x["detail"].startswith("Passiva · Grado 1") for x in prima)
+    assert prima == []
     a = dai_abilita(client, master, kid, "Domare", grado=6, descrizione="Calma una creatura selvatica.")
     iid = a["istanza_id"]
     [s] = [x for x in client.get(f"{J}/attachables?char_id={kid}", headers=p1).json()["skill"] if x not in prima]
@@ -176,6 +176,15 @@ def _colonne(conn, tabella: str) -> dict[str, dict]:
     return {c["name"]: c for c in inspect(conn).get_columns(tabella)}
 
 
+def _confronto(c: dict, k: str):
+    """Una parte della scheda da confrontare prima e dopo un'andata e ritorno. D113 §3: le righe delle statistiche che
+    un titolo dà, scendendo sotto la 0038 e risalendo, rinascono uguali ma con id nuovi."""
+    if k != "titoli":
+        return c[k]
+    return [{**t, "statistiche": [{x: y for x, y in r.items() if x != "id"} for r in t.get("statistiche") or []]}
+            for t in c[k]]
+
+
 def test_revision_0031_back_and_forth(client, master):
     rev = revisione()
     assert rev.revision == "0031" and rev.down_revision == "0030"
@@ -213,7 +222,7 @@ def test_revision_0031_back_and_forth(client, master):
     assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
     # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso
     for k in ("stats", "resources", "titoli", "classi", "classe", "inventory", "pets", "quests", "derived"):
-        assert dopo[k] == prima[k], k
+        assert _confronto(dopo, k) == _confronto(prima, k), k
     assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
     assert verifica(engine) == []
 
@@ -310,7 +319,7 @@ def test_revision_0035_back_and_forth(client, master):
         assert len(inspect(conn).get_unique_constraints("pg_statistica")) == 2
     dopo = client.get(f"/api/characters/{kid}", headers=master).json()
     for k in ("stats", "totals", "resources", "titoli", "derived"):
-        assert dopo[k] == prima[k], k                                             # il 500 scritto non contava e non c'è più
+        assert _confronto(dopo, k) == _confronto(prima, k), k                     # il 500 scritto non contava e non c'è più
     assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
     assert verifica(engine) == []
 

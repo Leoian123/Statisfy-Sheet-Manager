@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from .. import classi
 from .. import concessioni as CONC
+from .. import statistiche_fonte as SF
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
@@ -47,6 +48,7 @@ class ClasseIn(BaseModel):
     bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
     modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)  # D113 §3: le statistiche che dà (l'elenco intero)
 
 
 class ClasseModifica(ClasseIn):
@@ -83,7 +85,7 @@ def _campi(data: BaseModel) -> dict:
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "«nome» non può essere vuoto.")
     if campi.pop("modificatori", None):
-        raise HTTPException(422, CONC.SENZA_MODIFICATORI)
+        raise HTTPException(422, f"{CONC.SENZA_MODIFICATORI} {SF.AIUTO_BONUS}")
     if campi.pop("flags", None):
         raise HTTPException(422, classi.SENZA_FLAG)
     if "scelta_creazione" in campi and campi["scelta_creazione"] is None:
@@ -92,6 +94,8 @@ def _campi(data: BaseModel) -> dict:
         campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:
         campi["concessioni"] = CONC.righe_di(campi["concessioni"]) or []
+    if "statistiche" in campi:
+        campi["statistiche"] = SF.righe_di(campi["statistiche"]) or []
     return campi
 
 

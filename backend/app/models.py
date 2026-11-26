@@ -1398,6 +1398,50 @@ class PgClasse(Base):
     acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
+# ---------- Le statistiche che una fonte dà (D113 §3, PIANO_D113 §6) ----------
+
+class FonteStatistica(Base):
+    """**Le statistiche che una fonte dà** (D113 §3): una riga per statistica, un bonus fisso senza condizioni.
+    `fonte_id` = il titolo, la classe, la razza o il talento (lo controlla app/statistiche_fonte.py), `statistica_id`
+    = la statistica del catalogo, `valore` = il bonus (mai 0). `vincolata` (D80, D82): vera = vale finché il portatore
+    ha la fonte, e si calcola in lettura; falsa (predefinito) = consegnata quando la riceve (`dono_statistica`), e
+    resta sua. Tutto ciò che ha una condizione, un innesco o cambia qualcosa che non è una statistica è un'abilità
+    passiva concessa, non una riga qui. Solo app/statistiche_fonte.py la legge e la scrive."""
+    __tablename__ = "fonte_statistica"
+    __table_args__ = (
+        UniqueConstraint("fonte_id", "statistica_id"),
+        CheckConstraint("valore <> 0", name="valore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+    vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+
+
+class DonoStatistica(Base):
+    """**Un bonus non vincolato consegnato** (D113 §3, D80): quando un portatore riceve una fonte, ogni sua riga di
+    `fonte_statistica` non vincolata diventa un dono, che resta suo anche se perde la fonte. Il portatore è un PG o un
+    PNG (esattamente uno). `fonte_statistica_id` = la riga da cui viene (vuota se è stata tolta dalla fonte: il dono
+    resta); `fonte_id` = la fonte, per la spiegazione del numero anche quando la riga non c'è più; `at` = quando.
+    Solo app/statistiche_fonte.py la legge e la scrive."""
+    __tablename__ = "dono_statistica"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+    fonte_statistica_id: Mapped[int | None] = mapped_column(ForeignKey("fonte_statistica.id", ondelete="SET NULL"),
+                                                           nullable=True, default=None, index=True)
+    fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
 @event.listens_for(Session, "before_flush")
 def _list_ids(session: Session, _ctx, _instances) -> None:
     """Punto unico: prima di ogni salvataggio, ogni elemento delle liste di una scheda ha un id stabile

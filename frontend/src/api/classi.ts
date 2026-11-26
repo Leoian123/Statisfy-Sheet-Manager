@@ -7,7 +7,7 @@
 import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
 import type { Ticket } from "./tickets";
-import type { BonusCorpo, Concedibili, Concessione, RigaConcessione } from "./titoli";
+import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatistica, StatisticaFonte, StatisticaScelta } from "./titoli";
 import type { Character, InventoryItem, Npc } from "./types";
 
 export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
@@ -19,18 +19,20 @@ export interface ClasseDef {
   /** si può scegliere creando un personaggio: una proprietà della classe, come la rarità (D83) */
   scelta_creazione: boolean; alias: string[];
   stato: string; abbozzo: boolean; archiviata: boolean; equip_iniziale: OggettoIniziale[];
+  /** D113 §3: le statistiche che dà */
+  statistiche: StatisticaFonte[];
   concessioni: Concessione[];
-  /** ciò che la classe ha perché lo hanno le sue madri: le sole concessioni vincolate */
-  ereditati: { concessioni: Concessione[] };
+  /** ciò che la classe ha perché lo hanno le sue madri: le sole concessioni e statistiche vincolate */
+  ereditati: { concessioni: Concessione[]; statistiche?: StatisticaFonte[] };
   possessori: Possessore[];
 }
 export interface SezClassi {
   id?: number; note?: string[];
-  classi: ClasseDef[]; rarita: RaritaDef[]; concedibili: Concedibili;
+  classi: ClasseDef[]; rarita: RaritaDef[]; concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[];
 }
 export interface ClasseCorpo {
   nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; scelta_creazione?: boolean;
-  alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
+  alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; statistiche?: RigaStatistica[];
 }
 /** Una classe che si può scegliere creando un personaggio. */
 export interface ClasseCreazione { id: number; nome: string; descrizione: string; equip: OggettoIniziale[]; concede: string[] }
@@ -39,18 +41,23 @@ export interface ClasseScelta { id: number; nome: string; madre: string | null; 
 export interface ClassePosseduta {
   id: number; classe_id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
   rarita: string | null; rarita_nome: string; archiviata: boolean; livello_ottenuta: number; acquisita_at: string;
-  attuale: boolean; concessioni: Concessione[];
+  attuale: boolean; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 
 export interface RazzaDef {
   id: number; nome: string; descrizione: string; alias: string[]; stato: string; abbozzo: boolean; archiviata: boolean;
-  concessioni: Concessione[]; possessori: Possessore[];
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: Possessore[];
 }
-export interface SezRazze { id?: number; note?: string[]; razze: RazzaDef[]; concedibili: Concedibili }
-export interface RazzaCorpo { nome?: string; descrizione?: string | null; alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[] }
+export interface SezRazze { id?: number; note?: string[]; razze: RazzaDef[]; concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[] }
+export interface RazzaCorpo {
+  nome?: string; descrizione?: string | null; alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
+  statistiche?: RigaStatistica[];
+}
 export interface RazzaScelta { id: number; nome: string; alias: string[] }
 /** La razza del catalogo di un personaggio (`Character.razza`). */
-export interface RazzaPosseduta { id: number; nome: string; descrizione: string; archiviata: boolean; concessioni: Concessione[] }
+export interface RazzaPosseduta {
+  id: number; nome: string; descrizione: string; archiviata: boolean; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
+}
 
 /** `creata` = la voce è nata adesso, come abbozzo, dal nome scritto (creazione al volo). */
 export interface EsitoScheda { character: Character; note: string[]; creata?: boolean }

@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni
+from . import statistiche_fonte as SF
 from .models import Character, Npc, Razza, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
@@ -73,13 +74,15 @@ def _possessori(db: Session) -> dict[int, list[dict]]:
 
 def definizioni(db: Session) -> list[dict]:
     """Le razze del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, alias, stato,
-    abbozzo, archiviata, concessioni, possessori [{id, nome, tipo: pg|png}]}]."""
+    abbozzo, archiviata, statistiche (le statistiche che dà, D113 §3), concessioni, possessori [{id, nome, tipo:
+    pg|png}]}]."""
     tutte = sorted(db.scalars(select(Razza)), key=lambda r: r.voce.nome_norm)
     ids = [r.voce_id for r in tutte]
     alias, conc, chi = catalogo.alias_di(db, ids), concessioni.di_fonti(db, ids), _possessori(db)
+    stat = SF.di_fonti(db, ids)
     return [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
              "alias": alias.get(r.voce_id, []), "stato": r.voce.stato, "abbozzo": r.voce.stato == "abbozzo",
-             "archiviata": r.voce.stato == "archiviata",
+             "archiviata": r.voce.stato == "archiviata", "statistiche": stat.get(r.voce_id, []),
              "concessioni": conc.get(r.voce_id, []), "possessori": chi.get(r.voce_id, [])} for r in tutte]
 
 
@@ -98,22 +101,26 @@ def nomi_presi(db: Session) -> list[str]:
     return [n for d in definizioni(db) for n in (d["nome"], *d["alias"])]
 
 
-def _tratti(db: Session, r: Razza, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
-    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
-    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
+def _tratti(db: Session, r: Razza, concessioni_, bonus, creata_da: int | None = None,
+            statistiche: Any = _MANCA) -> list[str]:
+    """Ciò che la fonte dà: **le statistiche che dà** (`statistiche`, tutte: D113 §3, app/statistiche_fonte.py), le
+    righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor (D82: per ognuno nasce la passiva
+    che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
     try:
+        if statistiche is not _MANCA:
+            note += SF.imposta(db, r.voce, statistiche or [])
         if concessioni_ is not _MANCA:
             note += concessioni.imposta(db, r.voce, concessioni_ or [], applicata_da=creata_da)
         if bonus is not _MANCA and bonus:
             note += concessioni.aggiungi_bonus(db, r.voce, bonus, creata_da=creata_da)
-    except concessioni.ConcessioneNonValida as e:
+    except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
         raise RazzaNonValida(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Iterable[str] = (),
-         concessioni: Any = _MANCA, bonus: Any = _MANCA, creata_da: int | None = None,
+         concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA, creata_da: int | None = None,
          stato: str = "definita") -> Razza:
     """Nuova razza del catalogo (voce + razza). Bastano id e nome (D6)."""
     voce = _voce(catalogo.crea, db, "razza", nome, descrizione=str(descrizione or "").strip() or None,
@@ -122,7 +129,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Itera
     db.add(r)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, r, concessioni, bonus, creata_da)
+    _tratti(db, r, concessioni, bonus, creata_da, statistiche)
     return r
 
 
@@ -136,7 +143,7 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tup
 
 
 def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,
-             concessioni: Any = _MANCA, bonus: Any = _MANCA,
+             concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
              creata_da: int | None = None) -> tuple[Razza, list[str]]:
     """Cambia una razza: chi la ha la indica per id e la segue subito (D6). Cambiano solo i campi indicati."""
     r = _esiste(db, razza_id)
@@ -146,7 +153,7 @@ def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, ali
         catalogo.descrivi(db, r.voce, descrizione)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, r.voce, alias or ())
-    note = _tratti(db, r, concessioni, bonus, creata_da)
+    note = _tratti(db, r, concessioni, bonus, creata_da, statistiche)
     catalogo.definisci(db, r.voce)
     db.flush()
     return r, note
@@ -160,16 +167,15 @@ def archivia(db: Session, razza_id: int, archiviata: bool = True) -> Razza:
 
 
 def per_editor(db: Session) -> dict:
-    return {"concedibili": concessioni.per_editor(db)}
+    return {"concedibili": concessioni.per_editor(db), "statistiche_catalogo": SF.per_editor(db)}
 
 
 def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = None) -> tuple[Razza, list[str]]:
     """La razza del catalogo che nasce da una razza della Forgia (D6). Dalla bozza vengono il nome, la descrizione
     (con origine, talenti razziali, lingue e durata della vita, che restano testo) e i modificatori `{codice:
-    valore}`, che diventano una **passiva concessa dalla razza** (D82) con righe `somma` sulla statistica, per id
-    (D25). La concessione è **vincolata**: i modificatori di una razza sono natura del corpo (D81). Il codice di una statistica diventa un id
-    qui, con `statistiche.per_codice`: uno che non è nel catalogo non diventa nulla, e lo dice la nota."""
-    from . import statistiche
+    valore}`, che diventano **righe della lista di statistiche della razza** (D113 §3), per id. Sono **vincolate**: i
+    modificatori di una razza sono natura del corpo (D81). Il codice di una statistica diventa un id qui
+    (`statistiche_fonte.da_codici`): uno che non è nel catalogo non diventa nulla, e lo dice la nota."""
     d = voce_libreria
     parti = [str(d.get("desc") or "").strip()]
     if str(d.get("origin") or "").strip():
@@ -181,15 +187,9 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
         parti.append(f"Lingue: {', '.join(map(str, d['langs']))}")
     if d.get("lifespan"):
         parti.append(f"Durata della vita: {d['lifespan']} anni")
-    righe, note = [], []
-    for codice, valore in (d.get("mods") or {}).items():
-        st = statistiche.per_codice(db, str(codice))
-        if st is None:
-            note.append(f"Modificatore a {codice} ignorato: la statistica non è nel catalogo.")
-            continue
-        righe.append({"bersaglio_tipo": "statistica", "statistica_id": st.voce_id, "tipo": "somma", "valore": float(valore)})
+    righe, note = SF.da_codici(db, d.get("mods"), vincolata=True, cosa="Modificatore")
     r = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
-             bonus=[{"vincolata": True, "modificatori": righe}] if righe else _MANCA, creata_da=creata_da)
+             statistiche=righe if righe else _MANCA, creata_da=creata_da)
     return r, note
 
 
@@ -206,13 +206,13 @@ def per_preset(db: Session, chiave) -> Razza | None:
 # ---------------------------------------------------------------- la razza di un portatore
 
 def di(db: Session, p: Portatore) -> dict | None:
-    """La razza del portatore come la mostra la scheda: {id, nome, descrizione, archiviata,
+    """La razza del portatore come la mostra la scheda: {id, nome, descrizione, archiviata, statistiche (D113 §3),
     concessioni}; None se non ne ha una del catalogo."""
     r = per_id(db, p.razza_id)
     if r is None:
         return None
     return {"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
-            "archiviata": r.voce.stato == "archiviata",
+            "archiviata": r.voce.stato == "archiviata", "statistiche": SF.di_fonte(db, r.voce_id),
             "concessioni": concessioni.di_fonti(db, [r.voce_id]).get(r.voce_id, [])}
 
 

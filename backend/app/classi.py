@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 
 from . import abilita as AB
 from . import catalogo, concessioni, rules
+from . import statistiche_fonte as SF
 from .models import Character, Classe, PgClasse, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
@@ -155,14 +156,16 @@ def _possessori(db: Session) -> dict[int, list[dict]]:
 def definizioni(db: Session) -> list[dict]:
     """Le classi del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, parent_id, madre
     (nome), rarita (chiave), rarita_nome, scelta_creazione, alias, stato, abbozzo, archiviata, equip_iniziale,
-    concessioni, ereditati {concessioni} (ciò che viene dalle madri: le sole concessioni **vincolate**, D80),
-    possessori [{id, nome}]}]. Nessun flag e nessun modificatore: una classe concede e basta (D82, D83)."""
+    statistiche (le statistiche che dà, D113 §3), concessioni, ereditati {concessioni, statistiche} (ciò che viene
+    dalle madri: le sole righe **vincolate**, D80), possessori [{id, nome}]}]. Nessun flag e nessun modificatore: una
+    classe dà le sue statistiche e concede (D82, D83, D113)."""
     tutte = sorted(db.scalars(select(Classe)), key=lambda k: k.voce.nome_norm)
     per_id_ = {k.voce_id: k for k in tutte}
     ids = list(per_id_)
     g = {k.voce_id: k.parent_id for k in tutte}
     alias = catalogo.alias_di(db, ids)
     conc, chi = concessioni.di_fonti(db, ids), _possessori(db)
+    stat = SF.di_fonti(db, ids)
     out = []
     for k in tutte:
         madri = antenate(db, k.voce_id, g)[1:]
@@ -173,30 +176,36 @@ def definizioni(db: Session) -> list[dict]:
             "scelta_creazione": bool(k.scelta_creazione), "alias": alias.get(k.voce_id, []),
             "stato": k.voce.stato, "abbozzo": k.voce.stato == "abbozzo", "archiviata": k.voce.stato == "archiviata",
             "equip_iniziale": k.equip_iniziale or [],
+            "statistiche": stat.get(k.voce_id, []),
             "concessioni": conc.get(k.voce_id, []),
-            "ereditati": {"concessioni": [r for m in madri for r in conc.get(m, []) if r["vincolata"]]},
+            "ereditati": {"concessioni": [r for m in madri for r in conc.get(m, []) if r["vincolata"]],
+                          "statistiche": [r for m in madri for r in stat.get(m, []) if r["vincolata"]]},
             "possessori": chi.get(k.voce_id, [])})
     return out
 
 
-def _tratti(db: Session, k: Classe, concessioni_, bonus, creata_da: int | None = None) -> list[str]:
-    """Ciò che la fonte concede: le righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor
-    (D82: per ognuno nasce la passiva che porta i modificatori e la concessione che la dà)."""
+def _tratti(db: Session, k: Classe, concessioni_, bonus, creata_da: int | None = None,
+            statistiche: Any = _MANCA) -> list[str]:
+    """Ciò che la fonte dà: **le statistiche che dà** (`statistiche`, tutte: D113 §3, app/statistiche_fonte.py), le
+    righe di `concessione` (`concessioni_`, tutte) e i **bonus** scritti nell'editor (D82: per ognuno nasce la passiva
+    che porta i modificatori e la concessione che la dà)."""
     note: list[str] = []
     try:
+        if statistiche is not _MANCA:
+            note += SF.imposta(db, k.voce, statistiche or [])
         if concessioni_ is not _MANCA:
             note += concessioni.imposta(db, k.voce, concessioni_ or [], applicata_da=creata_da)
         if bonus is not _MANCA and bonus:
             note += concessioni.aggiungi_bonus(db, k.voce, bonus, creata_da=creata_da)
-    except concessioni.ConcessioneNonValida as e:
+    except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
         raise ClasseNonValida(str(e)) from None
     return note
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: int | None = None,
          rarita: str | None = None, scelta_creazione: bool = False, alias: Iterable[str] = (),
-         equip_iniziale: Any = None, concessioni: Any = _MANCA, bonus: Any = _MANCA, creata_da: int | None = None,
-         stato: str = "definita") -> Classe:
+         equip_iniziale: Any = None, concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
+         creata_da: int | None = None, stato: str = "definita") -> Classe:
     """Nuova classe del catalogo (voce + classe). Bastano id e nome (D6): il resto può arrivare dopo."""
     rarita, madre, equip = _rarita(rarita), _madre(db, None, parent_id), _equip(equip_iniziale)
     scelta = _creazione(scelta_creazione)
@@ -206,7 +215,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: i
     db.add(k)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
-    _tratti(db, k, concessioni, bonus, creata_da)
+    _tratti(db, k, concessioni, bonus, creata_da, statistiche)
     return k
 
 
@@ -221,7 +230,7 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tup
 
 def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, parent_id=_MANCA, rarita=_MANCA,
              scelta_creazione: Any = _MANCA, alias=_MANCA, concessioni: Any = _MANCA, bonus: Any = _MANCA,
-             creata_da: int | None = None) -> tuple[Classe, list[str]]:
+             statistiche: Any = _MANCA, creata_da: int | None = None) -> tuple[Classe, list[str]]:
     """Cambia una classe: chi la possiede la indica per id e la segue subito (D6). Cambiano solo i campi indicati.
     Cambiare la madre sposta la classe (e le sue specializzazioni) sotto un'altra: i tratti ereditati cambiano per
     chi la possiede. Ritorna la classe e le note per il Master."""
@@ -242,7 +251,7 @@ def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, pa
         db.flush()
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, k.voce, alias or ())
-    note = _tratti(db, k, concessioni, bonus, creata_da)
+    note = _tratti(db, k, concessioni, bonus, creata_da, statistiche)
     if spostata:  # le concessioni vincolate ereditate cambiano per chi ha come attuale la classe o una sua specializzazione
         for c in _vincolati(db, k.voce_id):
             note += _allinea(db, c)
@@ -264,7 +273,8 @@ def archivia(db: Session, classe_id: int, archiviata: bool = True) -> Classe:
 
 def per_editor(db: Session) -> dict:
     """Ciò che serve all'editor delle classi oltre all'elenco: la scala delle rarità e ciò che si concede."""
-    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db)}
+    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db),
+            "statistiche_catalogo": SF.per_editor(db)}
 
 
 def per_creazione(db: Session) -> list[dict]:
@@ -274,7 +284,7 @@ def per_creazione(db: Session) -> list[dict]:
     for d in definizioni(db):
         if d["scelta_creazione"] and not d["archiviata"]:
             out.append({"id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"], "equip": d["equip_iniziale"],
-                        "concede": [x["testo"] for x in d["concessioni"]]})
+                        "concede": [*(s["testo"] for s in d["statistiche"]), *(x["testo"] for x in d["concessioni"])]})
     return out
 
 
@@ -355,8 +365,8 @@ def nomi_attuali(db: Session) -> dict[int, str]:
 def di(db: Session, c: Character) -> list[dict]:
     """Le classi che il personaggio ha acquisito, dalla prima, come le mostra la scheda: [{id (dell'acquisizione),
     classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at,
-    attuale, concessioni}]. Le concessioni sono le sue e le **vincolate** delle sue
-    madri (`ereditata`); ognuna dice se **vale adesso** (`vale`): una non vincolata sempre, perché è stata
+    attuale, statistiche, concessioni}]. Le concessioni e le statistiche (D113 §3) sono le sue e le **vincolate**
+    delle sue madri (`ereditata`); ognuna dice se **vale adesso** (`vale`): una non vincolata sempre, perché è stata
     consegnata; una vincolata solo se la classe attuale è quella che la concede o una sua specializzazione (D80)."""
     righe = _righe(db, c.id) if c.id is not None else []
     if not righe:
@@ -365,6 +375,7 @@ def di(db: Session, c: Character) -> list[dict]:
     catene = {r.classe_id: antenate(db, r.classe_id, g) for r in righe}
     ids = {a for cat in catene.values() for a in cat}
     conc = concessioni.di_fonti(db, ids)
+    stat = SF.di_fonti(db, ids)
     attuali = set(catene[righe[-1].classe_id])  # la classe attuale e le sue madri: le sole che vincolano
     out = []
     for r in righe:
@@ -376,6 +387,8 @@ def di(db: Session, c: Character) -> list[dict]:
                     "rarita": k.rarita, "rarita_nome": rules.rarita_nome(k.rarita),
                     "archiviata": k.voce.stato == "archiviata", "livello_ottenuta": r.livello_ottenuta,
                     "acquisita_at": r.acquisita_at, "attuale": r is righe[-1],
+                    "statistiche": [{**x, "ereditata": a != k.voce_id, "vale": not x["vincolata"] or a in attuali}
+                                    for a in cat for x in stat.get(a, []) if a == k.voce_id or x["vincolata"]],
                     "concessioni": [{**x, "ereditata": a != k.voce_id, "vale": not x["vincolata"] or a in attuali}
                                     for a in cat for x in conc.get(a, []) if a == k.voce_id or x["vincolata"]]})
     return out

@@ -32,7 +32,7 @@ from app import modificatori as MOD
 from app import status_istanze as SI
 from app import uso as USO
 from app.db import Base, SessionLocal, engine
-from app.models import Abilita, Character, Concessione, Consegna, Modificatore, Status, Voce, VoceFlag
+from app.models import Abilita, Character, Concessione, Consegna, FonteStatistica, Modificatore, Status, Voce, VoceFlag
 from migrations.runner import _config, prepara, verifica
 from test_d112_b import c as combattente
 from test_d112_b import scontro as scontro_pg
@@ -107,6 +107,8 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
     with SessionLocal() as db:
         dopo_0036 = fotografia(db)
         dopo = conti(db)
+        # D113 §3 (0038): le statistiche dei titoli di esempio, scendendo sotto la 0038, tornano righe di passive
+        lista = db.scalar(select(func.count()).select_from(FonteStatistica))
         assert {k: v for k, v in dopo.items() if k != "righe_su_passive"} == {
             "flag": 44, "status_con_flag": 36, "righe_su_status": 13, "concessioni_da_status": 0}
     giu()
@@ -114,7 +116,7 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
         prima = conti(db)
         assert {k: v for k, v in prima.items() if k != "righe_su_passive"} == {
             "flag": 11, "status_con_flag": 8, "righe_su_status": 0, "concessioni_da_status": CONCESSIONI_0033}
-        assert prima["righe_su_passive"] == dopo["righe_su_passive"] + 13
+        assert prima["righe_su_passive"] == dopo["righe_su_passive"] + lista + 13
         massimo = db.scalar(select(func.max(Voce.id)))
         della_0033 = set(db.scalars(select(Concessione.oggetto_id).where(
             Concessione.fonte_id.in_(select(Status.voce_id)))))

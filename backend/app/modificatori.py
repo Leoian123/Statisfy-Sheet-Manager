@@ -676,7 +676,8 @@ def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = N
     le righe di un'abilità passiva con una condizione d'uso valgono solo se l'abilità indicata è fra quelle. Senza
     (la scheda, fuori da un'azione) **tacciono**: restano nell'elenco con `tace`, e la spiegazione di ogni numero
     le mostra con il motivo."""
-    mods = calcolo.nel_contesto([*_da_abilita(db, p), *_da_status(db, p)], in_uso)
+    from . import statistiche_fonte  # import locale: D113 §3, le statistiche che le fonti danno (effetti permanenti)
+    mods = calcolo.nel_contesto([*_da_abilita(db, p), *statistiche_fonte.del_portatore(db, p), *_da_status(db, p)], in_uso)
     for m in mods:  # D112: una riga senza valore e senza un'intensità da chi concede l'abilità non dà nulla, mai
         if m.pop("senza_intensita", False):
             m["tace"] = SENZA_INTENSITA

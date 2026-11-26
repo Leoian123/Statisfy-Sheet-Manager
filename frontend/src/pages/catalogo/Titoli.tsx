@@ -1,16 +1,17 @@
 /* Catalogo → Titoli (solo Master, passo 9). Un titolo è una voce del catalogo: rarità (scala chiusa), unico (un solo
-   possessore), ciò che cambia ai numeri (effetti permanenti) e ciò che concede (abilità e status del catalogo,
+   possessore), le statistiche che dà (D113: bonus fissi, per id) e ciò che concede (abilità e status del catalogo,
    per id): vincolato, finché lo si possiede, oppure no, consegnato una volta (D80). Una modifica vale
    subito per chi lo possiede. Dare o togliere un titolo a un personaggio si fa dalla sua scheda. */
 import { useState } from "react";
 import { titoliApi, type SezTitoli, type TitoloDef } from "../../api/titoli";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
-import { ConcessioniEditor } from "../../components/ConcessioniEditor";
+import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
 import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, dettaglioTitolo, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Titoli";
@@ -30,6 +31,9 @@ export function Titoli() {
                 sotto: [t.rarita_nome || "rarità da definire", t.possessori.length ? t.possessori.map((p) => p.nome).join(", ") : "nessuno lo ha"].join(" · "),
                 chips: <>
                   {t.unico && <span className="chip gold ab-chip" title="Titolo unico: un solo possessore">unico</span>}
+                  {t.statistiche.length > 0 && (
+                    <span className="chip violet ab-chip" title={`Statistiche che dà: ${testiStatistiche(t.statistiche).join(" · ")}`}>{testiStatistiche(t.statistiche)[0]}{t.statistiche.length > 1 ? " …" : ""}</span>
+                  )}
                   {bonusDi(t.concessioni).length > 0 && (
                     <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo possiede: ${bonusTesti(t.concessioni).join(" · ")}`}>±{bonusDi(t.concessioni).length}</span>
                   )}
@@ -46,7 +50,7 @@ export function Titoli() {
           : (
             <Win title="Scheda del titolo">
               <p className="small muted">Scegli un titolo dall'elenco, oppure creane uno nuovo. Lo dai a un personaggio dalla sua scheda, nella sezione «Titoli».</p>
-              <p className="hint">Ciò che un titolo concede in modo vincolato vale finché il personaggio lo possiede: chi lo perde lo perde. Il resto gli viene consegnato una volta, e resta suo. Un bonus ai numeri è un'abilità passiva che il titolo concede.</p>
+              <p className="hint">Ciò che un titolo concede in modo vincolato vale finché il personaggio lo possiede: chi lo perde lo perde. Il resto gli viene consegnato una volta, e resta suo. Un bonus fisso a una statistica è una riga delle «Statistiche che dà»; tutto il resto è un'abilità che il titolo concede.</p>
             </Win>
           )}
       </div>
@@ -62,24 +66,25 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
   const [m, setM] = useState(() => ({
     nome: titolo?.nome ?? "", descrizione: titolo?.descrizione ?? "", rarita: titolo?.rarita ?? "", unico: titolo?.unico ?? false,
     alias: (titolo?.alias ?? []).join(", "), mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
-    conc: (titolo?.concessioni ?? []).map(bozzaConcDa),
+    stat: (titolo?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((titolo?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const guasto = !m.nome.trim() ? "Dai un nome al titolo."
     : m.unico && (titolo?.possessori.length ?? 0) > 1 ? "Lo possiedono in più di uno: toglilo prima a chi non deve averlo."
-    : erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
+    : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null, unico: m.unico,
-      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), concessioni: righeConcDa(m.conc),
+      alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
     };
     const r = await fai(() => (titolo ? titoliApi.modifica(titolo.id, corpo) : titoliApi.crea(corpo)));
     if (!r) return;
     const salvato = r.titoli.find((x) => x.id === (titolo?.id ?? r.id));
-    if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
     toast("CATALOGO", [titolo ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !titolo });
     if (!titolo && r.id != null) creato(r.id);
@@ -103,15 +108,17 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi lo possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e il titolo la concede: è il solo modo in cui il titolo cambia i numeri">
-          <legend className="label">Aggiungi un bonus ai numeri</legend>
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni (D113): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
+          <legend className="label">Statistiche che dà</legend>
+          <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="il titolo" disabled={busy} />
+        </fieldset>
+        <ConcessioniPerTipo gruppi={m.gruppi} onChange={(gruppi) => set({ gruppi })} cat={dati.concedibili} fonte="il titolo" disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi lo possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e il titolo la concede. Un bonus fisso a una statistica si scrive in «Statistiche che dà»">
+          <legend className="label">Aggiungi un'abilità passiva che cambia i numeri</legend>
           <BonusEditor id="tt-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
                        vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={titolo?.concessioni ?? []}
                        fonte="il titolo" disabled={busy} />
-        </fieldset>
-        <fieldset className="ab-largo ab-gruppo" title="Abilità e status del catalogo che il titolo dà a chi lo possiede">
-          <legend className="label">Che cosa concede</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="il titolo" disabled={busy} />
+          <p className="xs muted">{AIUTO_BONUS}</p>
         </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {titolo && (
