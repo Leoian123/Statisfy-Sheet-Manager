@@ -1662,6 +1662,7 @@ L'altro viene tolto con l'operazione `rimuovi`.
 **Migrazione.**
 - Il campo categoria sparisce: ogni categoria diventa uno status capostipite e i suoi status ne diventano derivati. «Forma» vale «no». **La conversione si propone all'autore prima di eseguirla.**
 - Si elencano all'autore gli alberi di status esistenti e, per ciascuno, se con queste regole il comportamento cambia rispetto a oggi.
+- **Conversione confermata dall'autore il 26/11/2026**: [PROPOSTA_D122.md](PROPOSTA_D122.md). Il campo `categoria` sparisce; «Forma» dichiara `unibile` = no; l'operazione `trasforma` sparisce (una trasformazione è l'applicazione di uno status derivato da «Forma»); gli status possono avere più genitori (`status_genitore`).
 
 **Test.** La simulazione dell'autore, aggiornata con la regola «chi resta», diventa test. Albero di riferimento:
 - Afflizione (sì) → Veleno (no) → Veleno debole, Veleno forte
