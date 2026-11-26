@@ -55,12 +55,9 @@ creatura non ha abilità del catalogo (`pg_abilita` non lo prevede), quindi per 
 (`blocchi_di`, letto da app/pg_abilita.py); l'istanza personale non si tocca e le passive restano attive. Finito lo
 status il blocco finisce con lui: nessuna conversione. Solo PG e PNG.
 
-**Uno status porta le specializzazioni dell'azione che lo ha creato (D106).** Quando uno status nasce dagli effetti
-di un'abilità, il motore scrive sull'istanza le specializzazioni con cui l'azione è stata compiuta
-(`specializzazioni`: id di `particolarita`). Qui diventano righe di `status_istanza_specializzazione`, con foreign
-key vere (`specializzazioni_di`, `_lega_specializzazioni`), e tornano nello stato con l'istanza (`_per_motore`,
-`carica_su`). Valgono solo quelle di chi ha causato lo status: una specializzazione che non esiste più, che non è
-una specializzazione o che è di un altro portatore non si scrive. Finito lo status le righe spariscono con lui.
+**Ciò che un'azione dà allo status che crea (D112)** è scritto nello status quando nasce: la sua intensità, già
+cambiata dalle abilità passive di chi agisce (`engine.add_status`). L'istanza non ricorda con quali abilità passive
+è nata: ricorda solo l'origine (l'abilità usata e chi l'ha usata), come sempre.
 
 **Avviso alla scadenza (passo 9, D9).** Quando un'istanza a tempo finisce e la definizione dello status ha il flag
 `avvisa_scadenza` (proprio o ereditato), il Master riceve un avviso (app/avvisi.py): fuori dagli scontri da
@@ -80,8 +77,7 @@ from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import (_VEICOLI_STATUS, Character, CreaturaIstanza, Npc, Particolarita, PgAbilita, Status, StatusIstanza,
-                     StatusIstanzaSpecializzazione, Voce)
+from .models import _VEICOLI_STATUS, Character, CreaturaIstanza, Npc, PgAbilita, Status, StatusIstanza, Voce
 
 log = logging.getLogger("statisfy.status")
 
@@ -455,63 +451,9 @@ def _nome_pg(db: Session, pg_id: int | None) -> str | None:
 
 # ---------------------------------------------------------------- fra le righe e lo stato del motore
 
-# ---------------------------------------------------------------- le specializzazioni che uno status porta (D106)
-
-def specializzazioni_di(db: Session, istanza_ids) -> dict[int, list[int]]:
-    """{id dell'istanza di status: [id delle specializzazioni che porta]} (D106), in ordine di id."""
-    ids = list(istanza_ids)
-    if not ids:
-        return {}
-    out: dict[int, list[int]] = {}
-    for sid, pid in db.execute(select(StatusIstanzaSpecializzazione.status_istanza_id,
-                                      StatusIstanzaSpecializzazione.particolarita_id)
-                               .where(StatusIstanzaSpecializzazione.status_istanza_id.in_(ids))
-                               .order_by(StatusIstanzaSpecializzazione.particolarita_id)):
-        out.setdefault(sid, []).append(pid)
-    return out
-
-
-def _specializzazioni_vere(db: Session, ids) -> list[int]:
-    """Fra quegli id, le particolarità che esistono e sono specializzazioni. Ciò che lo stato di uno scontro porta è
-    un dato di lavoro: prima di diventare una foreign key si controlla."""
-    ids = sorted({i for i in ids or () if isinstance(i, int) and not isinstance(i, bool)})
-    if not ids:
-        return []
-    return sorted(db.scalars(select(Particolarita.id).where(Particolarita.id.in_(ids),
-                                                            Particolarita.tipo == "specializzazione")))
-
-
-def _lega_specializzazioni(db: Session, r: StatusIstanza, ids) -> None:
-    """Le specializzazioni che l'istanza porta diventano esattamente `ids` (D106)."""
-    volute = set(_specializzazioni_vere(db, ids))
-    attuali = {x.particolarita_id: x for x in db.scalars(
-        select(StatusIstanzaSpecializzazione).where(StatusIstanzaSpecializzazione.status_istanza_id == r.id))}
-    if volute == set(attuali):
-        return
-    for pid, x in attuali.items():
-        if pid not in volute:
-            db.delete(x)
-    for pid in sorted(volute - set(attuali)):
-        db.add(StatusIstanzaSpecializzazione(status_istanza_id=r.id, particolarita_id=pid))
-    db.flush()
-
-
-def portate_da(db: Session, p: Portatore) -> list[dict]:
-    """Le specializzazioni che gli status addosso al portatore tengono sveglie (D106), per chi le mostra:
-    [{status_istanza_id, status_id, particolarita_id, istanza_id (l'istanza dell'abilità), abilita_id}]."""
-    q = (select(StatusIstanza.id, StatusIstanza.status_id, Particolarita.id, Particolarita.istanza_id, PgAbilita.abilita_id)
-         .join(StatusIstanzaSpecializzazione, StatusIstanzaSpecializzazione.status_istanza_id == StatusIstanza.id)
-         .join(Particolarita, Particolarita.id == StatusIstanzaSpecializzazione.particolarita_id)
-         .join(PgAbilita, PgAbilita.id == Particolarita.istanza_id)
-         .where(getattr(StatusIstanza, COLONNA[type(p)]) == p.id).order_by(StatusIstanza.id, Particolarita.id))
-    return [{"status_istanza_id": si, "status_id": st, "particolarita_id": pid, "istanza_id": ist, "abilita_id": aid}
-            for si, st, pid, ist, aid in db.execute(q)]
-
-
-def _per_motore(tab: dict, r: StatusIstanza, specializzazioni=None) -> dict:
+def _per_motore(tab: dict, r: StatusIstanza) -> dict:
     """Una riga nella forma che il motore tiene nello stato (engine.py, «Status»). `fonte` è vuota: chi l'ha causato
-    è un combattente dello scontro in cui è nato, e fuori da quello non c'è più. `specializzazioni` = gli id delle
-    specializzazioni che l'istanza porta (D106, `specializzazioni_di`)."""
+    è un combattente dello scontro in cui è nato, e fuori da quello non c'è più."""
     d = ST.definizione(tab, r.status_id)
     flags = d.get("flags") or ()
     st = {"nome": r.etichetta or d.get("nome") or f"status {r.status_id}",
@@ -535,8 +477,6 @@ def _per_motore(tab: dict, r: StatusIstanza, specializzazioni=None) -> dict:
         st["scatto_s"] = r.scatto_s
     if r.blocco_abilita_id is not None:  # D89: il blocco viaggia con l'istanza: se un «Annulla» la ricrea, resta
         st["blocco"] = {"abilita_id": r.blocco_abilita_id, "grado": r.blocco_grado, "rami": r.blocco_rami}
-    if specializzazioni:  # D106: viaggiano con l'istanza, come l'origine
-        st["specializzazioni"] = list(specializzazioni)
     return st
 
 
@@ -580,7 +520,6 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
     da fuori. Le etichette senza meccanica restano dove sono. Un'istanza che sulla tabella è uguale non viene
     toccata."""
     righe = {r.id: r for r in _righe(db, p)}
-    portate = specializzazioni_di(db, righe)  # D106: le tabelle sono la verità anche per ciò che lo status porta
     visti: set[int] = set()
     nuovo = []
     for st in cb.get("status") or []:
@@ -602,10 +541,9 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
             ST.imposta_durata(st, r.durata_s)
         if bool(st.get("nascosto")) == bool(r.visibile_al_giocatore):  # il Master lo ha mostrato o nascosto da fuori
             st.pop("nascosto", None) if r.visibile_al_giocatore else st.update(nascosto=True)
-        if list(st.get("specializzazioni") or []) != portate.get(i, []):  # una specializzazione tolta da fuori
-            st.update(specializzazioni=portate[i]) if portate.get(i) else st.pop("specializzazioni", None)
+        st.pop("specializzazioni", None)  # un dato di prima di D112, rimasto in uno scontro salvato: si ignora
         nuovo.append(st)
-    nuovo += [_per_motore(tab, r, portate.get(i)) for i, r in righe.items() if i not in visti]
+    nuovo += [_per_motore(tab, r) for i, r in righe.items() if i not in visti]
     nuovo += [_tratto_per_motore(tab, t) for t in _tratti(db, p)]  # chi ha perso la fonte non li ritrova
     cb["status"] = nuovo
 
@@ -655,7 +593,6 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
             st["istanza"] = r.id
         elif (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
             modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])
-        _lega_specializzazioni(db, r, st.get("specializzazioni"))  # D106
         visti.add(r.id)
     for i, r in righe.items():
         if i not in visti:

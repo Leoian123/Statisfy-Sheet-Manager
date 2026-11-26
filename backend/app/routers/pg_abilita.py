@@ -2,7 +2,7 @@
 
 Il Master dà a un PG o a un PNG un'abilità del catalogo, la toglie, ne corregge grado, percentuale e cicli chiusi,
 apre un ramo, fa nascere una nuova istanza di un'abilità già conosciuta («torna ai fondamentali», D62) e aggiunge
-direttamente una variante o una specializzazione. Tutto passa da app/pg_abilita.py, il solo
+direttamente una variante o una specializzazione (l'abilità che un ciclo chiuso concede, D112). Tutto passa da app/pg_abilita.py, il solo
 punto che scrive le istanze e le particolarità: le stesse funzioni che dal passo 7d useranno le richieste di decisione.
 
 Tutto si indica per id: il portatore, l'abilità del catalogo, l'istanza, la particolarità. Solo dentro la meccanica
@@ -35,7 +35,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
 from .. import modificatori as MOD
@@ -45,6 +45,7 @@ from .. import richieste_abilita as RA
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
+from .abilita import AbilitaIn
 
 router = APIRouter(prefix="/api/abilita", tags=["abilita dei personaggi"], dependencies=[Depends(require_master)])
 
@@ -73,21 +74,37 @@ class AvanzaIn(BaseModel):
     punti: float = Field(gt=0, le=PA.PUNTI_MAX, allow_inf_nan=False)
 
 
-class ParticolaritaIn(BaseModel):
-    """`mech` = ciò che la particolarità **aggiunge** alla base: solo `effetti`, `interazioni`, `rider`, `etichette`.
+class VarianteIn(BaseModel):
+    """`mech` = ciò che la variante **aggiunge** alla base: solo `effetti`, `interazioni`, `rider`, `etichette`.
     Ogni altro campo della meccanica è rifiutato. `contesto_dio` solo per i miracoli."""
     model_config = ConfigDict(extra="forbid")
     mech: dict[str, Any]
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
-    # solo per una specializzazione (D33): ciò che cambia a statistiche, derivate, massimi e potenza
-    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+
+
+class SpecializzazioneIn(BaseModel):
+    """**Che cosa la specializzazione concede** (D112): `abilita_id` = un'abilità passiva o attiva del catalogo,
+    oppure `nuova` = quella da creare adesso, **con lo stesso corpo di `POST /api/abilita`** (tipo `passiva` o
+    `attiva`, nome, descrizione, mech, modificatori, vale_usando_id, flags…). Una delle due. `contesto_dio` solo per
+    i miracoli."""
+    model_config = ConfigDict(extra="forbid")
+    abilita_id: int | None = None
+    nuova: AbilitaIn | None = None
+    contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+
+    @model_validator(mode="after")
+    def _una_sola(self):
+        if (self.abilita_id is None) == (self.nuova is None):
+            raise ValueError("indica l'abilità del catalogo (abilita_id) oppure quella da creare (nuova)")
+        return self
 
 
 class ParticolaritaModifica(BaseModel):
+    """Solo per una variante: `mech` e `contesto_dio` (`null` lo svuota). Una specializzazione non si corregge: si
+    toglie."""
     model_config = ConfigDict(extra="forbid")
     mech: dict[str, Any] | None = None
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
-    modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
 
 
 class UsoIn(BaseModel):
@@ -262,13 +279,10 @@ def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db))
 
 
 @router.post("/istanze/{iid}/varianti", status_code=201)
-def aggiungi_variante(iid: int, data: ParticolaritaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def aggiungi_variante(iid: int, data: VarianteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master concede direttamente una variante (incantesimi e miracoli; una skill non ne ha)."""
     r, p = _istanza(db, iid)
     try:
-        if data.modificatori:
-            raise PA.IstanzaNonValida("Solo una specializzazione porta modificatori: una variante cambia come si usa "
-                                      "l'abilità.")
         part = PA.aggiungi_variante(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio)
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
@@ -277,33 +291,39 @@ def aggiungi_variante(iid: int, data: ParticolaritaIn, user: User = Depends(curr
 
 
 @router.post("/istanze/{iid}/specializzazioni", status_code=201)
-def specializza(iid: int, data: ParticolaritaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master assegna la specializzazione di fine ciclo: serve il grado X, e il ciclo si chiude (i cicli chiusi
-    crescono di uno; l'istanza resta al grado X, D62). Un'istanza chiude un ciclo solo."""
+def specializza(iid: int, data: SpecializzazioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il Master assegna la specializzazione di fine ciclo (D112): **l'abilità che il personaggio riceve**, scelta
+    dal catalogo (`abilita_id`) oppure creata adesso e concessa nello stesso gesto (`nuova`). Serve il grado X, e il
+    ciclo si chiude (i cicli chiusi crescono di uno; l'istanza resta al grado X, D62). Un'istanza chiude un ciclo
+    solo. La risposta porta `id` (la specializzazione) e `abilita_id` (l'abilità concessa)."""
     r, p = _istanza(db, iid)
     try:
-        part = PA.specializza(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio,
-                              modificatori=MOD.righe_di(data.modificatori))
+        if data.nuova is not None:
+            part = PA.specializza_con_nuova(db, r, data.nuova.model_dump(), concessa_da=user,
+                                            contesto_dio=data.contesto_dio)
+        else:
+            part = PA.specializza(db, r, data.abilita_id, concessa_da=user, contesto_dio=data.contesto_dio)
     except PA.IstanzaNonValida as ex:
+        db.rollback()  # l'abilità appena creata non resta nel catalogo se la specializzazione non nasce
         raise HTTPException(422, str(ex)) from None
     db.commit()
-    return _conosciute(db, p, id=part.id)
+    return {**_conosciute(db, p, id=part.id), "abilita_id": part.abilita_id}
 
 
 @router.patch("/particolarita/{pid}")
 def modifica_particolarita(pid: int, data: ParticolaritaModifica, db: Session = Depends(get_db)):
-    """Corregge ciò che la particolarità aggiunge o la nota sul dio (`contesto_dio: null` la svuota)."""
+    """Corregge una **variante**: ciò che aggiunge (`mech`) o la nota sul dio (`contesto_dio: null` la svuota). Una
+    specializzazione non si corregge: si toglie (ciò che fa è l'abilità che concede, che si corregge nel catalogo)."""
     part, _r, p = _particolarita(db, pid)
     campi = {k: getattr(data, k) for k in data.model_fields_set}
-    if "modificatori" in campi:
-        campi["modificatori"] = MOD.righe_di(campi["modificatori"]) or []
     if campi.get("mech", ...) is None:
-        raise HTTPException(422, "Una particolarità ha sempre la sua meccanica: per toglierla, elimina la particolarità.")
+        raise HTTPException(422, "Una variante ha sempre la sua meccanica: per toglierla, elimina la variante.")
     if not campi:
         raise HTTPException(422, "Niente da modificare.")
     try:
         PA.modifica_particolarita(db, part, **campi)
     except PA.IstanzaNonValida as ex:
+        db.rollback()
         raise HTTPException(422, str(ex)) from None
     db.commit()
     return _conosciute(db, p, id=part.id)
@@ -311,7 +331,8 @@ def modifica_particolarita(pid: int, data: ParticolaritaModifica, db: Session = 
 
 @router.delete("/particolarita/{pid}")
 def rimuovi_particolarita(pid: int, db: Session = Depends(get_db)):
-    """Toglie una variante o una specializzazione. Grado e cicli chiusi restano come sono."""
+    """Toglie una variante o una specializzazione. Grado e cicli chiusi restano come sono. Con una specializzazione
+    se ne va l'abilità che concedeva, se il personaggio la aveva solo per lei (D112)."""
     part, _r, p = _particolarita(db, pid)
     PA.rimuovi_particolarita(db, part)
     db.commit()

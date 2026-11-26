@@ -11,11 +11,9 @@ ricarica di un'abilità) passa da
 3. **`+`** la somma di tutti i bonus fissi `somma` (D25);
 4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola.
 
-**Un modificatore che tace (D100, D105)** non entra nel calcolo e finisce fra gli scartati, con il motivo: è il bonus
-di una specializzazione **legato al suo nodo** (`legato_al_nodo`), fuori da un'azione eseguita con quel nodo o con un
-suo discendente; oppure è un bonus che una specializzazione **non può portare** (`ammesso_su_specializzazione`), rimasto
-nel database da prima di D105. Chi raccoglie i modificatori dice che cosa è in uso (`nel_contesto`); qui si legge solo
-`tace`.
+**Un modificatore che tace (D112)** non entra nel calcolo e finisce fra gli scartati, con il motivo: è la riga di
+un'abilità passiva con una **condizione d'uso**, fuori da un'azione compiuta con l'abilità indicata o con un suo
+discendente. Chi raccoglie i modificatori dice che cosa è in uso (`nel_contesto`); qui si legge solo `tace`.
 
 Nessun tetto qui: quello di critico e blocco è un parametro di quelle due derivate, che app/rules.py calcola con
 questa stessa funzione e applica per ultimo (D69). L'esito elenca i modificatori applicati e quelli scartati, con il
@@ -25,13 +23,12 @@ Un **modificatore raccolto** è un dict (lo preparano app/modificatori.py dalle 
 scontro, con le stesse funzioni di questo modulo):
     {id (della riga di `modificatore`, None se non viene da una riga), tipo, fonte, valore (già quello che vale:
      percentuale per `aumenta`, numero per `somma` e `imposta`), bersaglio_tipo, statistica_id, risorsa_id, derivata,
-     parametro, abilita_id, istanza_id (l'istanza dell'abilità, per la potenza data da una specializzazione),
+     parametro, abilita_id, istanza_id (vuoto per le righe di un'abilità del catalogo),
      ordine ([momento di attivazione, progressivo]: decide quale `imposta` vince),
-     origine {tipo: status | istanza_status | specializzazione | voce | scheda, id, nome},
+     origine {tipo: status | istanza_status | abilita | voce | scheda, id, nome},
      status_id (lo status di cui cambia l'intensità: solo per il bersaglio `intensita_status`),
      condizione ({abilita_id, nome} oppure None: la **condizione d'uso** dell'abilità passiva che porta la riga,
      D112: «usando quell'abilità o un suo discendente»; None = nessuna condizione d'uso),
-     nodo ({abilita_id, nome}: solo per il bonus di una specializzazione legato al suo nodo, D100),
      tace (il motivo per cui adesso non vale: lo scrive `nel_contesto`)}
 
 **La condizione d'uso (D112)** è dell'abilità passiva, non di chi la concede: vale per ogni sua riga. Una riga con
@@ -61,21 +58,9 @@ USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, 
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
 
-# D100, D105: **ciò che un'azione legge per chi agisce**, ed è quindi tutto ciò che il modificatore di una
-# specializzazione può cambiare. È l'unico punto che lo decide.
-# - I valori derivati che il motore legge per chi compie l'azione: colpire, critico, i due moltiplicatori del danno
-#   (`engine.stat(src, …)` con i valori dell'azione), al valore o a un parametro della formula. Il bonus appartiene al
-#   nodo: vale usando quel nodo o un suo discendente, e tace altrimenti (`legato_al_nodo`).
-# - La potenza del miracolo che si sta invocando e gli usi per ricarica di un'abilità (`BERSAGLI_DI_AZIONE`): si
-#   leggono solo usando quell'abilità. Che l'abilità stia sotto il nodo lo controlla app/modificatori.py.
-# Tutto il resto (statistiche, massimi delle risorse, difese, blocco, evasione, iniziativa, resistenze e ogni altro
-# valore derivato) è della scheda: un'azione di chi lo possiede non lo legge. **Una specializzazione non lo porta
-# (D105)**: è una passiva generale, cioè un'abilità passiva del catalogo posseduta dal personaggio.
+# I valori derivati che il motore legge per chi compie un'azione: colpire, critico, i due moltiplicatori del danno
+# (`engine.stat(src, …)` con i valori dell'azione). È un'informazione, non una regola: nulla è rifiutato (D112).
 DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag")
-BERSAGLI_DI_AZIONE = ("potenza", USI_RICARICA)
-MOTIVO_NON_AMMESSO = ("una specializzazione non porta bonus a statistiche, massimi o difese (D105): "
-                      "va espresso con una passiva generale")
-MOTIVO_FUORI_DAL_NODO = "una specializzazione cambia gli usi solo del suo nodo o di un suo ramo (D105)"
 
 # D112: **i valori che un'azione legge per chi agisce**, come informazione (nulla è rifiutato). Le derivate sono
 # `DERIVATE_DI_AZIONE`; le statistiche entrano nelle formule di quelle derivate; potenza, usi, costo e intensità di
@@ -105,12 +90,12 @@ def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
     """**L'unico calcolo** (D17, D25): base → `imposta` → `+ Σ somma` → `× (1 + Σ aumenta / 100)`.
     Ritorna {base, valore, imposta (il modificatore che ha sostituito la base, o None), somma, aumenta (le due
     somme), applicati [modificatori, nell'ordine in cui agiscono], scartati [modificatori con `motivo`]}.
-    Senza modificatori il valore è la base, intatta. Un modificatore con `tace` (D100) non agisce: è fra gli
+    Senza modificatori il valore è la base, intatta. Un modificatore con `tace` (D112) non agisce: è fra gli
     scartati, con quel motivo."""
     base = _num(base)
     mods = [m for m in mods or [] if m.get("tipo") in TIPI]
     esito = {"base": base, "valore": base, "imposta": None, "somma": 0.0, "aumenta": 0.0, "applicati": [], "scartati": []}
-    # D100: il bonus di un nodo che non è in uso tace: non entra nel calcolo, e la spiegazione dice perché
+    # D112: una riga la cui condizione d'uso non è vera tace: non entra nel calcolo, e la spiegazione dice perché
     esito["scartati"] += [{**m, "motivo": str(m["tace"])} for m in mods if m.get("tace")]
     mods = [m for m in mods if not m.get("tace")]
     if not mods:
@@ -141,31 +126,13 @@ def nome_di(m: Mapping) -> str:
     return str((m.get("origine") or {}).get("nome") or "modificatore")
 
 
-# ---------------------------------------------------------------- i bonus legati a un nodo (D100)
-
-def legato_al_nodo(m: Mapping) -> bool:
-    """Quel modificatore, **se lo porta una specializzazione**, vale solo sotto il suo nodo (D100)? Sì se cambia un
-    valore che un'azione legge per chi agisce (`DERIVATE_DI_AZIONE`), o un parametro della sua formula."""
-    return m.get("bersaglio_tipo") == "derivata" and m.get("derivata") in DERIVATE_DI_AZIONE
-
-
-def ammesso_su_specializzazione(m: Mapping) -> bool:
-    """**Quel modificatore può stare su una specializzazione (D105)?** Sì se cambia ciò che un'azione legge per chi
-    agisce: una derivata di `DERIVATE_DI_AZIONE` (o un suo parametro), la potenza, gli usi per ricarica. No per una
-    statistica, il massimo di una risorsa, una difesa e ogni altro valore della scheda."""
-    b = m.get("bersaglio_tipo")
-    return b in BERSAGLI_DI_AZIONE or legato_al_nodo(m)
-
+# ---------------------------------------------------------------- la condizione d'uso (D112)
 
 def letto_in_azione(m: Mapping) -> bool:
     """Quel modificatore cambia un valore che un'azione legge per chi agisce (D112)? Serve solo all'avviso
     dell'editor: una riga che non lo è, su un'abilità passiva con una condizione d'uso, non avrebbe mai effetto."""
     b = m.get("bersaglio_tipo")
     return b in BERSAGLI_LETTI_IN_AZIONE or (b == "derivata" and m.get("derivata") in DERIVATE_DI_AZIONE)
-
-
-def motivo_nodo(nome: Any) -> str:
-    return f"vale solo usando «{nome}» o un suo ramo"
 
 
 def motivo_condizione(nome: Any) -> str:
@@ -187,20 +154,18 @@ def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = 
     uso con tutti i loro antenati (l'abilità usata, i nodi scelti e le loro catene: `uso.paradigma`, `attivi`); vuoto
     = nessuna azione (la scheda). **È l'unico punto che decide se una riga vale.** Una riga la cui `condizione` d'uso
     non è vera **tace**: resta nell'elenco con il motivo in `tace`, così il calcolo non la applica e la spiegazione
-    la mostra. Una riga senza condizione resta com'è.
-    Finché esistono, vale lo stesso per le righe di una specializzazione legate al suo nodo (`nodo`, D100)."""
+    la mostra. Una riga senza condizione resta com'è. Si può richiamare su un elenco già passato di qui, con un
+    altro contesto: ogni riga si rilegge da capo."""
     attivi = set(in_uso or ())
     out = []
     for m in mods or []:
-        condizione, nodo = m.get("condizione"), m.get("nodo")
+        condizione = m.get("condizione")
         if condizione is not None and not condizione_vera(condizione, attivi):
             out.append({**m, "tace": motivo_condizione(condizione.get("nome"))})
-        elif nodo is None and condizione is None:
-            out.append(dict(m))
-        elif nodo is None or nodo.get("abilita_id") in attivi:
+        elif condizione is not None:
             out.append({k: v for k, v in m.items() if k != "tace"})
         else:
-            out.append({**m, "tace": motivo_nodo(nodo.get("nome"))})
+            out.append(dict(m))
     return out
 
 
@@ -226,7 +191,7 @@ def per_risorsa(mods: Iterable[Mapping] | None, risorsa_id: int | None) -> list[
 
 def per_potenza(mods: Iterable[Mapping] | None, abilita_id: int | None, istanza_id: int | None = None) -> list[dict]:
     """I modificatori della potenza di un miracolo: quelli senza un miracolo indicato valgono per tutti i miracoli
-    del portatore; quelli di una specializzazione solo per il miracolo della sua istanza."""
+    del portatore; quelli che ne indicano uno, solo per lui."""
     out = []
     for m in mods or []:
         if m.get("bersaglio_tipo") != "potenza":
@@ -400,7 +365,7 @@ def testo_effetto(m: Mapping) -> str:
 
 def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict | None:
     """`explain` (D17) nella forma delle risposte: {base, valore, applicati [{nome, tipo, fonte, valore, effetto,
-    origine, parametro?, concessa_da?, concessa_da_id?, concessa_da_tipo?, vincolata? (la fonte che concede la
+    origine, parametro?, condizione? ({abilita_id, nome}: la condizione d'uso, D112), concessa_da?, concessa_da_id?, concessa_da_tipo?, vincolata? (la fonte che concede la
     passiva, D82: nome, id, tipo di voce)}], scartati [{…, motivo}]}. Più esiti si uniscono: prima quelli dei parametri di una formula,
     per ultimo quello del valore finale, che dà `base` e `valore` (`valore` indicato = dopo l'eventuale tetto).
     None se nessun modificatore vero ha toccato il valore: i bonus che la scheda porta di suo (oggetti, titoli) da
@@ -414,6 +379,8 @@ def spiega(*esiti: Mapping, valore: Any = None, impliciti: bool = False) -> dict
                     "concessa_da_tipo": o.get("fonte_tipo"), "vincolata": bool(o.get("vincolata"))}
                    if o.get("fonte_nome") else {}),
                 **({"parametro": m["parametro"]} if m.get("parametro") else {}),
+                # D112: la condizione d'uso dell'abilità passiva che porta la riga ({abilita_id, nome})
+                **({"condizione": dict(m["condizione"])} if m.get("condizione") else {}),
                 **({"nascosto": True} if o.get("nascosto") else {}),
                 **({"fonte_nascosta": True} if o.get("fonte_nascosta") else {}),
                 **({"motivo": m["motivo"]} if m.get("motivo") else {})}

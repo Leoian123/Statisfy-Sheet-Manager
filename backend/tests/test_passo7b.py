@@ -10,6 +10,7 @@
 - la Forgia assegna dando la definizione del catalogo, anche per le voci nate prima del catalogo;
 - le abilità di oggi sulle schede non si toccano (D59);
 - la revisione 0014 su un DB di prima di Alembic, su uno alla 0013 e ritorno, su uno vuoto."""
+import itertools
 import pytest
 from alembic import command
 from sqlalchemy import func, inspect, select
@@ -67,8 +68,34 @@ def imposta(client, h, iid, atteso=200, **corpo) -> dict:
     return r.json()
 
 
+_maestrie = itertools.count(1)
+
+
+def concessa_nuova(iid: int, mech: dict | None = None, modificatori=None, *, usando="nodo", tipo="passiva",
+                   nome: str | None = None) -> dict:
+    """Il corpo di «crea e concedi» (D112): l'abilità nuova che una specializzazione dell'istanza `iid` concede.
+    `mech` = ciò che fa, scritto come un'aggiunta (effetti, interazioni, rider, etichette); `usando` = la condizione
+    d'uso: "nodo" = l'abilità dell'istanza (ciò che l'interfaccia propone), None = sempre, oppure l'id di un'abilità."""
+    if usando == "nodo":
+        with SessionLocal() as db:
+            r = db.get(PgAbilita, iid)
+            usando = r.abilita_id if r is not None else None
+    nuova = {"nome": nome or f"Maestria {next(_maestrie)}", "tipo": tipo, "vale_usando_id": usando if tipo == "passiva" else None}
+    if mech and any(mech.get(k) for k in mech if k != "v"):
+        nuova["mech"] = {"v": 1, "tipo": abilita.tipo_mech(tipo), **{k: v for k, v in mech.items() if k not in ("v", "tipo")}}
+    if modificatori:
+        nuova["modificatori"] = modificatori
+    return {"nuova": nuova}
+
+
 def particolare(client, h, iid, quale, mech, atteso=201, **corpo) -> dict:
-    r = client.post(f"{API}/istanze/{iid}/{quale}", json={"mech": mech, **corpo}, headers=h)
+    """Una variante con quella aggiunta, oppure (D112) una specializzazione che concede un'abilità passiva nuova con
+    quella meccanica e con la condizione «usando l'abilità dell'istanza»."""
+    if quale == "specializzazioni":
+        dati = {**concessa_nuova(iid, mech, corpo.pop("modificatori", None), usando=corpo.pop("usando", "nodo")), **corpo}
+    else:
+        dati = {"mech": mech, **corpo}
+    r = client.post(f"{API}/istanze/{iid}/{quale}", json=dati, headers=h)
     assert r.status_code == atteso, r.text
     return r.json()
 

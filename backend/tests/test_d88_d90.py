@@ -587,12 +587,13 @@ def test_revision_0024_lists_particularities_on_granted_levels_without_moving_th
     rev = revisione()
     spada, _ = spada_concessa(client, master, grado=10)
     concessa = di(client, master, spada)["concessa"]["id"]
+    vecchia = nuova(client, master, "passiva", "Vecchia")   # D112: una specializzazione concede sempre un'abilità
     with SessionLocal() as db:  # una particolarità nata prima di D89, quando sul livello concesso si poteva
         from app.models import Particolarita, User
         db.add(Particolarita(istanza_id=concessa, tipo="specializzazione", mech={"v": 1, "effetti": [], "interazioni": [],
                                                                                 "rider": [], "etichette": ["Vecchia"]},
                              mech_versione=1, concessa_da=db.scalar(select(User.id).where(User.role == "master")),
-                             grado_nascita=10, ciclo=1))
+                             grado_nascita=10, ciclo=1, abilita_id=vecchia))
         db.commit()
     engine.dispose()
     with engine.begin() as conn:

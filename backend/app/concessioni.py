@@ -506,8 +506,13 @@ def status_vincolati(db: Session, p: Any) -> list[dict]:
 def provenienza(db: Session, p: Any, istanze: Iterable[Any]) -> dict[int, dict]:
     """**Da quale fonte viene ogni istanza di abilità del portatore**, calcolato adesso:
     {id dell'istanza: {concessione_id, fonte_id, fonte, fonte_tipo, vincolata}}. `istanze` = righe di `pg_abilita`
-    (servono `id`, `abilita_id`, `concessione_id`).
+    (servono `id`, `abilita_id`, `concessione_id`, `particolarita_id`).
     - Un'istanza vincolata (`concessione_id`) viene dalla sua concessione.
+    - Un'istanza concessa da una **specializzazione** (`particolarita_id`, D112) viene da lei: `fonte_tipo` è
+      `specializzazione`, `fonte` dice di quale abilità e di quale ciclo («specializzazione di Dardo Arcano, ciclo
+      1»), `vincolata` è vero (tolta la specializzazione l'istanza sparisce). Non è una voce del catalogo: `fonte_id`
+      e `concessione_id` sono vuoti, e in più ci sono `particolarita_id`, `nodo_abilita_id` (l'abilità di cui è la
+      specializzazione), `nodo_istanza_id` e `ciclo`.
     - Un'istanza del personaggio viene dalla fonte che **detiene adesso** e che concede quell'abilità in modo non
       vincolato (la più vecchia, se sono più d'una). Se non c'è, l'abilità è solo sua e qui non compare: chi ha perso
       il titolo tiene la passiva che il titolo gli aveva consegnato, ma non è più «del titolo»."""
@@ -517,12 +522,17 @@ def provenienza(db: Session, p: Any, istanze: Iterable[Any]) -> dict[int, dict]:
     out: dict[int, dict] = {}
     vinc = fonti_di(db, {r.concessione_id for r in istanze if r.concessione_id is not None})
     libere: dict[int, dict] = {}
-    if any(r.concessione_id is None for r in istanze):
+    if any(r.concessione_id is None and getattr(r, "particolarita_id", None) is None for r in istanze):
         for t in _concesse(db, p, "abilita", vincolata=False):
             libere.setdefault(t["oggetto_id"], {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo",
                                                                   "vincolata")})
+    spec = PA.fonti_specializzazione(db, {r.particolarita_id for r in istanze
+                                          if getattr(r, "particolarita_id", None) is not None})
     for r in istanze:
-        da = vinc.get(r.concessione_id) if r.concessione_id is not None else libere.get(r.abilita_id)
+        if getattr(r, "particolarita_id", None) is not None:
+            da = spec.get(r.particolarita_id)
+        else:
+            da = vinc.get(r.concessione_id) if r.concessione_id is not None else libere.get(r.abilita_id)
         if da is not None:
             out[r.id] = da
     return out

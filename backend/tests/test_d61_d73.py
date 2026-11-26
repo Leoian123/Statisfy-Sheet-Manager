@@ -149,7 +149,7 @@ def test_closing_a_cycle_keeps_the_instance_at_x_and_each_instance_has_its_own_p
     s3 = riapprendi(client, master, s2)["id"]
     # (D112: usando la skill il personaggio ha addosso uno status, e con lui le abilità passive che concede)
     assert [x["istanza_n"] for x in conosciute(client, master) if x["abilita_id"] == spada] == [1, 2, 3]
-    # lo storico è di ogni istanza: la passiva della seconda nasce dal suo solo uso
+    # lo storico è di ogni istanza: la specializzazione della seconda nasce dal suo solo uso
     usa(client, master, s2)
     usa(client, master, s2)
     assert [len(storico(client, master, i)) for i in (s1, s2, s3)] == [1, 2, 0]
@@ -159,9 +159,13 @@ def test_closing_a_cycle_keeps_the_instance_at_x_and_each_instance_has_its_own_p
     assert [(s["percorso_id"], s["ciclo"], s["ciclo_nodo"], s["grado_nascita"]) for s in b["specializzazioni"]] == \
         [(s1, 1, 1, 10), (s2, 1, 2, 10)]
     assert [(p["id"], p["cicli_chiusi"]) for p in b["percorsi"]] == [(s1, 1), (s2, 1)] and b["grado_nodo"] == 20
-    with SessionLocal() as db:  # tre passive? no: due, una per percorso chiuso, entrambe del nodo
-        passive = [x["nome"] for x in USO.per_motore(db, db.get(Character, 1)) if x.get("particolarita_id")]
-    assert passive == ["Spada (1ª istanza): specializzazione del ciclo 1", "Spada (1ª istanza): specializzazione del ciclo 2"]
+    # D112: due abilità passive concesse, una per percorso chiuso; al motore arrivano come abilità del personaggio
+    concesse = [x for x in conosciute(client, master) if x["particolarita_id"] is not None]
+    assert [x["concessa_da"]["nodo_istanza_id"] for x in concesse] == [s1, s2]
+    with SessionLocal() as db:
+        passive = [x for x in USO.per_motore(db, db.get(Character, 1)) if x["mech"]["tipo"] == "passiva"]
+    assert sorted(x["istanza_id"] for x in passive) == sorted(x["id"] for x in concesse)
+    assert {x["vale_usando"]["abilita_id"] for x in passive} == {spada}
     # togliere un'istanza non tocca le altre
     assert client.delete(f"{API}/istanze/{s3}", headers=master).status_code == 200
     assert [x["id"] for x in conosciute(client, master) if x["abilita_id"] == spada] == [s1]

@@ -108,10 +108,11 @@ def test_d100_two_mastered_instances_are_one_node_with_both_passives_and_both_br
         assert PA.grado_abilita(db, s2) == PA.grado_abilita(db, s1) == 20 and PA.grado_complessivo(db, s1) == 40
         assert [f.id for f in PA.figli_del_nodo(db, s2)] == [i["iaido"], i["scherma"]]
         assert PA.riallinea(db, pg, d["spada"]).id == i["s1"] and not db.dirty      # rieseguita non cambia nulla
-        # nel motore è una voce sola, con le due passive
-        voci = [(a["id"], a["nome"], a["grado"]) for a in USO.per_motore(db, pg) if a["abilita_id"] == d["spada"]]
-    assert voci[0] == (f"ist:{i['s1']}", "Spada", 20)
-    assert [n for _, n, _ in voci[1:]] == ["Spada: specializzazione del ciclo 1", "Spada: specializzazione del ciclo 2"]
+        # nel motore è una voce sola; le due passive concesse sono abilità del personaggio, «usando Spada» (D112)
+        tutte = USO.per_motore(db, pg)
+        voci = [(a["id"], a["nome"], a["grado"]) for a in tutte if a["abilita_id"] == d["spada"]]
+        passive = [a["vale_usando"]["abilita_id"] for a in tutte if a["mech"]["tipo"] == "passiva"]
+    assert voci == [(f"ist:{i['s1']}", "Spada", 20)] and passive == [d["spada"], d["spada"]]
     assert stima(client, master, i["s1"])["danno"] == [22, 22]                   # 10 + A + B: i rami tacciono
 
 
@@ -128,7 +129,7 @@ def test_d100_using_iaido_applies_a_and_b_and_the_passives_of_iaido(client, mast
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         par = USO.paradigma(db, pg, db.get(PgAbilita, i["iaido"]))
-        assert par["attivi"] == [d["iaido"], d["spada"]] and par["esclusi"] == [i["scherma"]]
+        assert par["attivi"] == [d["iaido"], d["spada"]] and "esclusi" not in par
         # un percorso fuso si usa come il suo nodo
         assert USO.paradigma(db, pg, db.get(PgAbilita, i["s2"]))["nodi"] == [i["s1"]]
         assert USO.paradigma(db, pg, db.get(PgAbilita, i["s1"]), [i["s2"]])["nodi"] == [i["s1"]]
@@ -194,7 +195,8 @@ def test_d100_an_instance_that_reaches_x_by_progress_fuses_and_one_that_goes_bac
     assert "ha già chiuso il suo ciclo" in particolare(client, master, s2, "specializzazioni", lama(1), 422)["detail"]
     # una correzione del Master riporta il percorso sotto X: torna un'istanza in apprendimento, con ciò che ha
     imposta(client, master, s2, grado=9)
-    assert [(a["id"], a["grado_nodo"], a["istanze"]) for a in conosciute(client, master)] == [(s1, 10, 2), (s2, 9, 2)]
+    assert [(a["id"], a["grado_nodo"], a["istanze"]) for a in conosciute(client, master) if a["tipo"] != "passiva"] == \
+        [(s1, 10, 2), (s2, 9, 2)]
     imposta(client, master, s2, grado=10)
     # se scende il nodo, il nodo diventa il percorso rimasto a X
     imposta(client, master, s1, grado=8)
@@ -232,11 +234,13 @@ def test_d100_removing_the_node_removes_its_paths_and_a_learning_instance_stays(
     assert r.status_code == 409 and "2 rami" in r.json()["detail"]               # i rami di tutti i percorsi
     # togliere un solo percorso: lui e il ramo nato da lui; il nodo resta
     assert client.delete(f"{API}/istanze/{i['s2']}?rami=true", headers=master).status_code == 200
-    assert [(a["id"], a["grado_nodo"]) for a in conosciute(client, master)] == [(i["s1"], 10), (i["iaido"], 10), (s3, 1)]
+    assert [(a["id"], a["grado_nodo"]) for a in conosciute(client, master) if a["tipo"] != "passiva"] == \
+        [(i["s1"], 10), (i["iaido"], 10), (s3, 1)]
     s2 = riapprendi(client, master, i["s1"])["id"]
     imposta(client, master, s2, grado=10)
     assert client.delete(f"{API}/istanze/{i['s1']}?rami=true", headers=master).status_code == 200
     assert [a["id"] for a in conosciute(client, master)] == [s3]                 # l'istanza in apprendimento non si tocca
+    # (D112: con il nodo se ne sono andate le sue specializzazioni e le abilità passive che concedevano)
 
 
 def test_d100_where_progress_goes_when_the_ability_is_mastered(client, master):
@@ -301,25 +305,25 @@ def test_d100_a_sheet_bonus_of_a_sibling_branch_is_silent(client, master):
     specializza(client, master, scherma, [critico(7)])
     # la scheda: il critico è quello di base; i tre bonus sono elencati, non applicati, con il nodo a cui appartengono
     riga = next(x for x in scheda(client, master)["derived"] if x.get("key") == "critico")
-    assert riga["value"] == prima and not [x for x in riga["modificatori"]["applicati"] if x["origine"] == "specializzazione"]
+    assert riga["value"] == prima and not [x for x in riga["modificatori"]["applicati"] if x["origine"] == "abilita"]
     assert [(x["effetto"], x["motivo"]) for x in riga["modificatori"]["scartati"]] == [
-        ("+3", "vale solo usando «Spada» o un suo ramo"), ("+5", "vale solo usando «Spada: Iaido» o un suo ramo"),
-        ("+7", "vale solo usando «Spada: Scherma» o un suo ramo")]
+        ("+3", "vale solo usando «Spada» o un suo discendente"), ("+5", "vale solo usando «Spada: Iaido» o un suo discendente"),
+        ("+7", "vale solo usando «Spada: Scherma» o un suo discendente")]
     # l'azione: con Iaido valgono il suo e quello di Spada; quello di Scherma tace. E viceversa
     assert soglia_critico(client, master, iaido) == base + 8
     assert soglia_critico(client, master, scherma) == base + 10
     assert soglia_critico(client, master, s) == base + 3                         # i rami sono discendenti: tacciono
     assert soglia_critico(client, master, s, [iaido]) == base + 8                # Spada eseguita con Iaido
     assert soglia_critico(client, master, arco) == base                          # un altro albero: tacciono tutti
-    # ogni specializzazione dice quali suoi modificatori sono legati al nodo
-    assert [m["sotto_il_nodo"] for m in per_id(client, master)[iaido]["specializzazioni"][0]["modificatori"]] == [True]
+    # ogni specializzazione dice l'abilità che concede, e quella la sua condizione d'uso (D112)
+    assert per_id(client, master)[iaido]["specializzazioni"][0]["abilita"]["vale_usando"]["id"] == d["iaido"]
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         mods = MOD.del_portatore(db, pg)
-        assert [(m["nodo"]["abilita_id"], bool(m.get("tace"))) for m in mods if m.get("nodo")] == \
+        assert [(m["condizione"]["abilita_id"], bool(m.get("tace"))) for m in mods if m.get("condizione")] == \
             [(d["spada"], True), (d["iaido"], True), (d["scherma"], True)]
         nel = MOD.del_portatore(db, pg, in_uso=[d["iaido"], d["spada"]])
-        assert [bool(m.get("tace")) for m in nel if m.get("nodo")] == [False, False, True]
+        assert [bool(m.get("tace")) for m in nel if m.get("condizione")] == [False, False, True]
         par = USO.paradigma(db, pg, db.get(PgAbilita, iaido))
         uso = uso_azione(db, pg, par)
         assert uso["valori"]["stat"]["critico"] == pytest.approx(prima + 8) and "valori" not in uso_azione(db, pg, USO.paradigma(db, pg, db.get(PgAbilita, arco)))
@@ -340,24 +344,22 @@ def E_STAT() -> tuple:
 def test_d100_the_single_calculation_skips_a_silent_modifier_and_says_why():
     def m(valore, tipo="somma", **kw):
         return {"tipo": tipo, "fonte": "passiva", "valore": valore, "bersaglio_tipo": "derivata", "derivata": "critico",
-                "origine": {"tipo": "specializzazione", "id": 1, "nome": "Spada: specializzazione del ciclo 1"}, **kw}
+                "origine": {"tipo": "abilita", "id": 1, "nome": "Filo perfetto"}, **kw}
     nodo = {"abilita_id": 7, "nome": "Spada"}
-    mods = [m(5, nodo=nodo), m(2), m(50, "imposta", nodo={"abilita_id": 8, "nome": "Arco"})]
+    mods = [m(5, condizione=nodo), m(2), m(50, "imposta", condizione={"abilita_id": 8, "nome": "Arco"})]
     fuori = calcolo.nel_contesto(mods)
     e = calcolo.calcola(10, fuori)
     assert e["valore"] == 12 and [x["valore"] for x in e["applicati"]] == [2]
-    assert [(x["valore"], x["motivo"]) for x in e["scartati"]] == [(5, "vale solo usando «Spada» o un suo ramo"),
-                                                                    (50, "vale solo usando «Arco» o un suo ramo")]
+    assert [(x["valore"], x["motivo"]) for x in e["scartati"]] == [(5, "vale solo usando «Spada» o un suo discendente"),
+                                                                    (50, "vale solo usando «Arco» o un suo discendente")]
     dentro = calcolo.nel_contesto(fuori, [7, 3])                                 # ricalcolato: ciò che taceva torna a valere
     assert calcolo.calcola(10, dentro)["valore"] == 17 and "tace" not in dentro[0] and dentro[2]["tace"]
     assert calcolo.calcola(10, calcolo.nel_contesto(mods, [8]))["valore"] == 52  # un `imposta` che vale sostituisce la base
-    assert calcolo.spiega(e)["scartati"][0]["motivo"] == "vale solo usando «Spada» o un suo ramo"
-    assert calcolo.legato_al_nodo(mods[0]) and not calcolo.legato_al_nodo({"bersaglio_tipo": "derivata", "derivata": "blocco"})
-    # D98 + D100: gli usi per ricarica dati da una specializzazione valgono per il suo nodo e i suoi discendenti
-    madri = {1: [], 2: [1], 3: [1], 9: []}
-    assert [MOD.fuori_dal_nodo(madri, 1, x) for x in (1, 2, 9, None)] == [False, False, True, True]
-    assert MOD.fuori_dal_nodo(madri, 2, 1) and MOD.fuori_dal_nodo(madri, 2, 3)   # la madre e il ramo fratello: fuori
-    assert not calcolo.legato_al_nodo({"bersaglio_tipo": "statistica", "statistica_id": 1})
+    assert calcolo.spiega(e)["scartati"][0]["motivo"] == "vale solo usando «Spada» o un suo discendente"
+    assert calcolo.spiega(e)["scartati"][0]["condizione"] == nodo
+    # D112: nessuna regola a parte per le specializzazioni
+    for nome in ("legato_al_nodo", "ammesso_su_specializzazione", "fuori_dal_nodo", "non_ammesso"):
+        assert not hasattr(calcolo, nome) and not hasattr(MOD, nome), nome
     # il motore: chi agisce usa i valori calcolati per l'azione; ogni altro combattente i suoi
     c = {"id": "p1", "stat": {"critico": 10, "blocco": 3}, "status": []}
     valori = {"stat": {"critico": 15}, "calcolo": {}, "tetti": {"critico": 12}}
@@ -457,8 +459,8 @@ def test_d99_a_two_parent_definition_is_valid_where_either_parent_is_required_an
             [albero] = USO.alberi(db, pg, db.get(PgAbilita, richiesta))
             assert [n["id"] for n in albero["nodi"]] == attesi
         par = USO.paradigma(db, pg, db.get(PgAbilita, scherma), [nodo])
-        assert par["attivi"] == [sint, d["iaido"], d["scherma"], d["spada"]] and par["esclusi"] == []
-        assert USO.paradigma(db, pg, db.get(PgAbilita, iaido))["esclusi"] == [scherma, nodo]
+        assert par["attivi"] == [sint, d["iaido"], d["scherma"], d["spada"]]
+        assert USO.paradigma(db, pg, db.get(PgAbilita, iaido))["attivi"] == [d["iaido"], d["spada"]]
     # eredita le passive di entrambe le linee, e quella dell'antenato comune una volta sola
     assert stima(client, master, nodo)["danno"] == [46, 46]                      # 10 + 13 + Iaido 7 + Scherma 11 + Spada 5
     assert stima(client, master, scherma, [nodo])["danno"] == [46, 46]           # Scherma eseguita con la sintesi
@@ -501,7 +503,12 @@ def test_revision_0027_back_and_forth(client, master):
     i = due_percorsi(client, master, d)
     sint = sintesi(client, master, d)
     s3 = riapprendi(client, master, i["s1"])["id"]
-    prima = conosciute(client, master)
+    # D112: tornando indietro oltre la 0032 le specializzazioni perdono l'abilità che concedono (lo dice la 0032), e
+    # la 0034 in avanti ne dà loro una nuova: qui si confronta l'albero, non le abilità passive concesse
+    def albero() -> list[dict]:
+        return [{k: v for k, v in a.items() if k != "specializzazioni"} for a in conosciute(client, master)
+                if a["tipo"] != "passiva"]
+    prima = albero()
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), rev.down_revision)
@@ -516,7 +523,7 @@ def test_revision_0027_back_and_forth(client, master):
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    dopo = conosciute(client, master)
+    dopo = albero()
     assert dopo == prima                                                         # la fusione rinasce uguale, dai dati
     with SessionLocal() as db:
         assert [db.get(PgAbilita, x).fuso_in_id for x in (i["s1"], i["s2"], s3)] == [None, i["s1"], None]

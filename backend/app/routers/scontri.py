@@ -14,7 +14,7 @@ Dal passo 6b lo stesso vale per gli **status** e per le **creature** (SCHEMA.md 
 Le evocazioni restano nello stato fino al passo 7.
 
 Dal passo 7c **un personaggio usa solo le abilità del catalogo che conosce** (`pg_abilita`, D59): le prepara
-app/uso.py (`per_motore`), con la meccanica effettiva e le specializzazioni come passive. Abilità, titoli e talenti
+app/uso.py (`per_motore`), con la meccanica effettiva. Abilità, titoli e talenti
 scritti sulle schede prima del catalogo non esistono più (D107): titoli e talenti del catalogo agiscono con le
 abilità che concedono. L'azione indica l'abilità con la sua chiave (`abilita`, quella che lo stato dà in
 `combattenti[..].abilita[..].id`) e il paradigma con gli id dei nodi (`nodi`, D10); ogni uso si registra in
@@ -141,7 +141,7 @@ def now() -> str:
 
 def abilities_of(c: Character) -> list[dict]:
     """Abilità di un PG per lo scontro (passo 7c, D59): **solo quelle del catalogo che conosce** (`uso.per_motore`: la
-    meccanica effettiva, le specializzazioni come passive; anche quelle concesse da un titolo o da un talento).
+    meccanica effettiva; anche quelle concesse da un titolo, da un talento o da una specializzazione, D112).
     Sulla scheda non c'è altro (D107). Un titolo o un talento del catalogo agisce con le abilità che concede."""
     return USO.per_motore(object_session(c), c)
 
@@ -168,16 +168,14 @@ def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
 
 def uso_azione(db: Session, p, par: dict) -> dict:
     """Ciò che del paradigma va al motore con l'azione (`uso.per_azione`), più, per un PG, **le sue statistiche di
-    combattimento con i bonus dei nodi in uso** (D100: una passiva vale solo sotto il suo nodo, anche quando è un
-    bonus alla scheda). Sul combattente quei bonus tacciono; qui si ricalcolano gli stessi tre dati di
-    `valori_scheda` con i modificatori nel contesto dell'azione (`par["attivi"]`), e il motore li usa per chi agisce
-    (`uso.valori`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla.
-    Lo stesso vale per le righe di un'abilità passiva con una **condizione d'uso** vera in questa azione (D112,
-    `condizione`): sul combattente tacciono, qui entrano nei valori di chi agisce."""
+    combattimento con le righe delle abilità passive la cui condizione d'uso è vera in questa azione** (D112,
+    `condizione`). Sul combattente quelle righe tacciono; qui si ricalcolano gli stessi tre dati di `valori_scheda`
+    con i modificatori nel contesto dell'azione (`par["attivi"]`), e il motore li usa per chi agisce (`uso.valori`).
+    Se nessuna riga con una condizione d'uso vale in questa azione non si aggiunge nulla."""
     uso = USO.per_azione(par)
     if isinstance(p, Character):
         mods = modificatori.del_portatore(db, p, in_uso=par.get("attivi") or [])
-        if any((m.get("nodo") or m.get("condizione")) and not m.get("tace") for m in mods):
+        if any(m.get("condizione") and not m.get("tace") for m in mods):
             stat_vals, calc, tetti = valori_scheda(rules.con_modificatori(rules_input(p), mods))
             uso["valori"] = {"stat": stat_vals, "calcolo": calc, "tetti": tetti}
     return uso

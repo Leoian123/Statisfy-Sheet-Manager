@@ -971,10 +971,13 @@ class PgAbilita(Base):
 
 class Particolarita(Base):
     """Ciò che un personaggio ha di suo su un'abilità che conosce (D1, D32): appartiene all'istanza, non al catalogo.
-    `variante` = cambia come il personaggio usa la sua versione dell'abilità; `specializzazione` = il bonus sempre
-    attivo assegnato alla chiusura di un ciclo (la «passiva» di D2). `mech` **aggiunge** alla base e basta: contiene
-    solo effetti, interazioni, rider ed etichette in più, mai un campo che riscriverebbe la base (lo rifiuta il
-    validatore di app/pg_abilita.py). Al suo interno tipi di danno e status sono riferimenti, come nel catalogo (D41).
+    `variante` = cambia come il personaggio usa la sua versione dell'abilità: `mech` **aggiunge** alla base e basta
+    (effetti, interazioni, rider ed etichette in più, mai un campo che riscriverebbe la base: lo rifiuta il validatore
+    di app/pg_abilita.py), con tipi di danno e status scritti come riferimenti, come nel catalogo (D41).
+    `specializzazione` = nasce alla chiusura di un ciclo ed **è una fonte** (D112): non contiene né effetti né
+    modificatori, indica un'abilità del catalogo, passiva o attiva (`abilita_id`), e la concede al personaggio (la
+    sua istanza è la riga di `pg_abilita` con `particolarita_id`). La sua `mech` è sempre vuota. Il database
+    garantisce che una specializzazione abbia sempre `abilita_id` e una variante mai (CHECK `abilita`).
     `grado_nascita` e `ciclo`: il grado e il ciclo in cui è nata. `contesto_dio`: solo per i miracoli, un testo che il
     Master può considerare, senza logica (D2). `ticket_id`: la richiesta approvata da cui è nata (D13, passo 7d).
     `concessa_da` è sempre un account: chi ha concesso una particolarità non si elimina, si disattiva.
@@ -985,6 +988,8 @@ class Particolarita(Base):
         CheckConstraint("mech_versione >= 1", name="mech_versione"),
         CheckConstraint("grado_nascita >= 1", name="grado_nascita"),
         CheckConstraint("ciclo >= 1", name="ciclo"),
+        # D112: una specializzazione concede sempre un'abilità del catalogo; una variante mai
+        CheckConstraint("(tipo = 'specializzazione') = (abilita_id IS NOT NULL)", name="abilita"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -999,18 +1004,6 @@ class Particolarita(Base):
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
     # D112: l'abilità del catalogo (passiva o attiva) che la specializzazione concede; una variante non ne ha
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
-
-
-class StatusIstanzaSpecializzazione(Base):
-    """**Uno status porta le specializzazioni dell'azione che lo ha creato** (D106): una riga dice che quell'istanza
-    di status è nata da un'azione compiuta con quella specializzazione (una `particolarita` di tipo
-    `specializzazione`), per id, con foreign key vere. Finché lo status dura, gli effetti della specializzazione
-    valgono anche quando chi la possiede non sta agendo. Finito lo status, o tolta la specializzazione, la riga
-    sparisce con loro. Solo app/status_istanze.py la legge e la scrive."""
-    __tablename__ = "status_istanza_specializzazione"
-    status_istanza_id: Mapped[int] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"), primary_key=True)
-    particolarita_id: Mapped[int] = mapped_column(ForeignKey("particolarita.id", ondelete="CASCADE"), primary_key=True,
-                                                  index=True)
 
 
 # ---------- Abilità: l'uso (passo 7c, SCHEMA.md §4.7; D2, D10, D30) ----------
@@ -1103,8 +1096,7 @@ _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "u
                           "intensita_status")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
-# `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: una passiva, uno status, una specializzazione
-# (D98).
+# `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
 _BERSAGLIO_COERENTE = (
     "(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
@@ -1129,8 +1121,8 @@ class Modificatore(Base):
     formula), il massimo di una risorsa, la potenza di un miracolo o gli usi disponibili per ricarica di un'abilità
     (D86); e, da D112, il **costo** dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo) e
     l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati).
-    - **Chi lo concede**: una voce del catalogo (`voce_id`: uno status, un titolo, un'abilità passiva; razza, classe
-      e talento dai passi 10–11) oppure una specializzazione personale (`particolarita_id`, D33). Esattamente uno.
+    - **Chi lo concede**: sempre una voce del catalogo (`voce_id`: uno status, un'abilità passiva). Una
+      specializzazione non porta righe (D112): concede un'abilità del catalogo, e le righe sono di quella.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
       sono chiavi dei vocabolari chiusi dichiarati in app/rules.py (le derivate Python e i parametri delle formule).
     - **Come**: `tipo` (`imposta`, `somma`, `aumenta`) e `fonte` (`passiva`, `attiva`), i due dati di D17.
@@ -1139,20 +1131,16 @@ class Modificatore(Base):
     Solo app/modificatori.py la scrive."""
     __tablename__ = "modificatore"
     __table_args__ = (
-        CheckConstraint("(voce_id IS NOT NULL) + (particolarita_id IS NOT NULL) = 1", name="una_fonte"),
         CheckConstraint(_in("bersaglio_tipo", _BERSAGLI_MODIFICATORE), name="bersaglio_tipo"),
         CheckConstraint(_BERSAGLIO_COERENTE, name="bersaglio"),
         CheckConstraint(_in("tipo", _TIPI_MODIFICATORE), name="tipo"),
         CheckConstraint(_in("fonte", _FONTI_MODIFICATORE), name="fonte"),
-        CheckConstraint("valore IS NOT NULL OR voce_id IS NOT NULL", name="valore"),
         # D112: lo status si indica solo per il bersaglio «intensità di uno status applicato»
         CheckConstraint("status_id IS NULL OR bersaglio_tipo = 'intensita_status'", name="status_id"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
-    particolarita_id: Mapped[int | None] = mapped_column(ForeignKey("particolarita.id", ondelete="CASCADE"),
-                                                         nullable=True, default=None, index=True)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), nullable=False, index=True)
     bersaglio_tipo: Mapped[str] = mapped_column(String(20))
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)

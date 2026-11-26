@@ -22,9 +22,11 @@ scrive app/decisioni.py. Qui si leggono solo le richieste aperte e i personaggi.
   aprirne un secondo la skill madre ricomincia il ciclo e lo chiude di nuovo.
 - `variante` (D1, D32): incantesimi, la propone il giocatore dall'uso e il Master approva; miracoli, solo il Master
   (è il dio a donarla); skill, nessuna.
-- `specializzazione` (D2, D32): alla chiusura di un ciclo la definisce il Master. La richiesta nasce da sola quando
-  un'abilità arriva al grado X (`alla_chiusura`), senza contenuto: il Master la accetta «con modifiche» scrivendo che
-  cosa aggiunge. La meccanica aggiunge e basta (il validatore è `pg_abilita.aggiunta_valida`).
+- `specializzazione` (D2, D32, D112): alla chiusura di un ciclo la definisce il Master. La richiesta nasce da sola
+  quando un'abilità arriva al grado X (`alla_chiusura`), senza contenuto: il Master la accetta «con modifiche»
+  indicando **l'abilità del catalogo che la specializzazione concede**, passiva o attiva (`abilita_id`), oppure
+  l'abilità da creare adesso (`nuova`: nasce nel catalogo solo quando il Master accetta, con i suoi effetti, i suoi
+  modificatori e la sua condizione d'uso). La specializzazione non ha effetti né modificatori propri.
 - `miracolo` (D16): chi compone un miracolo manda la bozza, il dio per id e la motivazione; il miracolo esiste solo
   quando il Master accetta, anche modificato. Accettando nasce la definizione nel catalogo e, se chiesto, l'istanza.
 
@@ -101,14 +103,49 @@ class ContenutoVariante(_C):
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
 
 
-class ContenutoSpecializzazione(_C):
-    """`mech` vuoto = da definire: è il Master a scriverla, accettando la richiesta «con modifiche» (D2).
-    `modificatori` (D33, passo 8) = ciò che la specializzazione cambia a statistiche, derivate, massimi e potenza:
-    righe con il bersaglio per id, come nel catalogo. Basta una delle due parti."""
-    istanza_id: int
+class NuovaAbilita(BaseModel):
+    """L'abilità che il catalogo non ha ancora e che una specializzazione concederà (D112, «crea e concedi»): nasce
+    solo se la richiesta è accettata. **È il corpo con cui si crea un'abilità dal catalogo** (`POST /api/abilita`):
+    `tipo` = `passiva` o `attiva`; `modificatori` = le righe di un'abilità passiva, con il bersaglio per id;
+    `vale_usando_id` = la sua condizione d'uso («usando quell'abilità o un suo discendente»): l'interfaccia la
+    propone già impostata sull'abilità del ciclo che si chiude, ma è un dato come gli altri, e può essere vuota
+    («sempre») o indicare un'altra abilità. I campi di quel corpo che sono di altri tipi di abilità (dio, sfere,
+    potenza…) si ignorano."""
+    model_config = ConfigDict(extra="ignore")
+    nome: str = Field(min_length=2, max_length=120)
+    descrizione: str | None = Field("", max_length=4000)
+    tipo: str = Field("passiva", max_length=20)
     mech: dict[str, Any] | None = None
-    contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
+    vale_usando_id: int | None = None
+    flags: list[str] | None = Field(None, max_length=10)
+    alias: list[str] | None = Field(None, max_length=20)
+    efficacia: int | None = Field(None, ge=1, le=999)
+
+
+class ContenutoSpecializzazione(_C):
+    """Che cosa la specializzazione concede (D112): `abilita_id` = un'abilità passiva o attiva del catalogo, oppure
+    `nuova` = quella da creare. Tutti e due vuoti = da definire: è il Master a indicarla, accettando la richiesta
+    «con modifiche» (D2). Mai tutti e due insieme.
+    Una richiesta scritta prima di D112 portava `mech` e `modificatori`, gli effetti propri della specializzazione:
+    quei due campi si ignorano."""
+    istanza_id: int
+    abilita_id: int | None = None
+    nuova: NuovaAbilita | None = None
+    contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _senza_i_campi_di_prima(cls, dati):
+        if isinstance(dati, dict) and ("mech" in dati or "modificatori" in dati):
+            return {k: v for k, v in dati.items() if k not in ("mech", "modificatori")}
+        return dati
+
+    @model_validator(mode="after")
+    def _una_sola(self):
+        if self.abilita_id is not None and self.nuova is not None:
+            raise ValueError("indica l'abilità del catalogo (abilita_id) oppure quella da creare (nuova), non entrambe")
+        return self
 
 
 class ForgiaMiracolo(_C):
@@ -343,19 +380,20 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
         raise RichiestaNonValida(f"Una specializzazione nasce solo alla chiusura di un ciclo: «{a.voce.nome}» è al grado "
                                  f"{r.grado}, il ciclo si chiude al grado {x}.")
     if PA.ciclo_chiuso(db, r):
-        raise RichiestaNonValida(f"Questa istanza di «{a.voce.nome}» ha già chiuso il suo ciclo e ha la sua passiva "
-                                 "(D62). Per un nuovo ciclo il personaggio torna ai fondamentali: una nuova istanza.")
+        raise RichiestaNonValida(f"Questa istanza di «{a.voce.nome}» ha già chiuso il suo ciclo e ha la sua "
+                                 "specializzazione (D62). Per un nuovo ciclo il personaggio torna ai fondamentali: una "
+                                 "nuova istanza.")
     if c.contesto_dio and c.contesto_dio.strip() and a.sottotipo != "miracolo":
         raise RichiestaNonValida("Il rapporto con il dio si annota solo sui miracoli.")
     try:
-        if c.modificatori:
-            c.modificatori = [MOD.RigaIn(**v) for v in
-                              PA.modificatori_validi(db, r, [m.model_dump() for m in c.modificatori])]
-        if c.mech is not None:
-            c.mech = PA.aggiunta_valida(db, a, c.mech, "specializzazione", anche_vuota=bool(c.modificatori))
-        elif completa and not c.modificatori:
-            raise RichiestaNonValida("La specializzazione è ancora da definire: accettala «con modifiche» indicando che "
-                                     "cosa aggiunge (la definisce il Master, D2).")
+        if c.abilita_id is not None:
+            PA.concedibile(db, c.abilita_id)
+        elif c.nuova is not None:  # canonica: la meccanica con i riferimenti, le righe controllate
+            c.nuova = NuovaAbilita(**PA.nuova_valida(db, c.nuova.model_dump()))
+        elif completa:
+            raise RichiestaNonValida("La specializzazione è ancora da definire: accettala «con modifiche» indicando "
+                                     "l'abilità che concede, del catalogo oppure da creare (la definisce il Master, "
+                                     "D2).")
     except PA.IstanzaNonValida as ex:
         raise _errore(ex) from None
     return r, p, a
@@ -363,8 +401,9 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
 
 def _testo_chiusura(p: PA.Portatore, a: Abilita, r: PgAbilita) -> str:
     return (f"{_chi(p)} ha portato «{a.voce.nome}» al grado {r.grado}: il ciclo {r.cicli_chiusi + 1} si può chiudere.\n"
-            "Definisci la specializzazione, il bonus sempre attivo di questo ciclo, in base a come l'abilità è stata "
-            "usata: accetta la richiesta «con modifiche» scrivendo che cosa aggiunge. Accettando, il ciclo si chiude e "
+            "Definisci la specializzazione di questo ciclo in base a come l'abilità è stata usata: è l'abilità, "
+            "passiva o attiva, che il personaggio riceve. Accetta la richiesta «con modifiche» scegliendola dal "
+            "catalogo oppure creandola adesso. Accettando, il ciclo si chiude e "
             f"l'abilità resta al grado {r.grado}, padroneggiata per sempre: per un nuovo ciclo il personaggio torna ai "
             "fondamentali, con una nuova istanza (D62)."
             + ("\nIl giocatore può proporre dalla scheda la skill successiva (l'evoluzione): arriva come richiesta a parte."
@@ -411,15 +450,22 @@ def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket
 
 
 def _esegui_specializzazione(db: Session, tk: Ticket, c: ContenutoSpecializzazione) -> dict:
-    """Accettata: nasce la specializzazione e il ciclo si chiude (`pg_abilita.specializza`)."""
+    """Accettata: se serve nasce nel catalogo l'abilità da concedere, poi nasce la specializzazione che la concede e
+    il ciclo si chiude (`pg_abilita.specializza`, `specializza_con_nuova`). Il risultato dice l'abilità concessa,
+    per id, e se è nata adesso."""
     r, p, _a = _controlla_specializzazione(db, c, completa=True)
+    creata = c.nuova is not None
     try:
-        part = PA.specializza(db, r, c.mech, concessa_da=_decisore(db, tk), contesto_dio=c.contesto_dio, ticket_id=tk.id,
-                              modificatori=[m.model_dump() for m in c.modificatori or []])
+        if creata:
+            part = PA.specializza_con_nuova(db, r, c.nuova.model_dump(), concessa_da=_decisore(db, tk),
+                                            contesto_dio=c.contesto_dio, ticket_id=tk.id)
+        else:
+            part = PA.specializza(db, r, c.abilita_id, concessa_da=_decisore(db, tk), contesto_dio=c.contesto_dio,
+                                  ticket_id=tk.id)
     except PA.IstanzaNonValida as ex:
         raise _errore(ex) from None
-    c.mech = part.mech
-    return {**PA.chiave_di(p), "istanza_id": r.id, "particolarita_id": part.id, "ciclo": part.ciclo}
+    return {**PA.chiave_di(p), "istanza_id": r.id, "particolarita_id": part.id, "ciclo": part.ciclo,
+            "abilita_id": part.abilita_id, "definizione_creata": creata}
 
 
 # ---------------------------------------------------------------- miracolo (D16)
@@ -645,22 +691,60 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             out.update(mech_nomi=AB.mech_con_nomi(tab, c.nuova.mech), mech_testo=AB.descrivi(tab, c.nuova.mech))
         out["avviso"] = prova(lambda: _controlla_evoluzione(db, c.model_copy(deep=True)))
         return out
-    mods = [m.model_dump() for m in getattr(c, "modificatori", None) or []]
-    if c.mech is not None:
+    if tipo == VARIANTE:
         out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech), mech_testo=PA.testo_aggiunta(tab, c.mech))
-        if out["mech_testo"] or not mods:
-            righe.append(["Aggiunge", out["mech_testo"] or "—"])
-            out["mech_nelle_righe"] = True
-    elif not mods:
-        righe.append(["Aggiunge", "da definire: scrivila tu e accetta «con modifiche»"])
-    if mods:  # ciò che la specializzazione cambia ai numeri del personaggio (D33), con i nomi del catalogo
-        righe.append(["Modifica", " · ".join(MOD.testi(db, mods))])
-    if tipo == SPECIALIZZAZIONE:
-        out["modificatori"] = mods
+        righe.append(["Aggiunge", out["mech_testo"] or "—"])
+        out["mech_nelle_righe"] = True
+        if c.contesto_dio:
+            righe.append(["Il rapporto con il dio", c.contesto_dio])
+        out["avviso"] = prova(lambda: _controlla_variante(db, c.model_copy(deep=True), "master"))
+        return out
+    # D112: la specializzazione concede un'abilità. `abilita` = quella del catalogo, letta adesso ({id, nome, tipo,
+    # testo, descrizione, archiviata, mech_testo, vale_usando_id, vale_usando, modificatori}); `nuova` = quella da
+    # creare, com'è nella richiesta, con `mech_nomi`, `mech_testo` e i testi delle sue righe (`modificatori_testi`).
+    # `abilita_proposta` = {id (vuoto se è da creare), nome, tipo, testo}: l'una o l'altra, in una forma sola;
+    # `nodo_abilita_id` = l'abilità del ciclo che si chiude (ciò che l'interfaccia propone come «Vale usando»)
+    out["abilita"], out["nuova"], out["abilita_proposta"], out["nodo_abilita_id"] = None, None, None, a.voce_id
+    concessa = ((tk.esito or {}).get("risultato") or {}).get("abilita_id") if isinstance(tk.esito, dict) else None
+    if concessa is not None:  # decisa: l'abilità ora è nel catalogo, anche se la richiesta la portava «da creare»
+        c = c.model_copy(update={"abilita_id": concessa, "nuova": None})
+    if c.abilita_id is not None:
+        g = AB.definizione(db, c.abilita_id)
+        if g is None:
+            righe.append(["Concede", "un'abilità che non c'è più"])
+        else:
+            out["abilita"] = {**{k: g[k] for k in ("id", "nome", "tipo", "descrizione", "archiviata", "mech_testo",
+                                                   "vale_usando_id", "vale_usando")},
+                              "testo": g["mech_testo"], "modificatori": MOD.di_voci(db, [g["id"]]).get(g["id"], [])}
+            out["abilita_proposta"] = {k: out["abilita"][k] for k in ("id", "nome", "tipo", "testo")}
+            _righe_concessa(righe, g["nome"] + f" ({AB.NOMI_TIPI[g['tipo']]}, già nel catalogo)", g["mech_testo"],
+                            [m["testo"] for m in out["abilita"]["modificatori"]], (g["vale_usando"] or {}).get("nome"))
+            out.update(mech_testo=g["mech_testo"])
+    elif c.nuova is not None:
+        n = c.nuova
+        mods = [m.model_dump() for m in n.modificatori or []]
+        usando = AB.per_id(db, n.vale_usando_id) if n.vale_usando_id is not None else None
+        out["nuova"] = {**n.model_dump(mode="json"), "mech_nomi": AB.mech_con_nomi(tab, n.mech),
+                        "mech_testo": AB.descrivi(tab, n.mech), "modificatori_testi": MOD.testi(db, mods),
+                        "vale_usando": ({"id": usando.voce_id, "nome": usando.voce.nome} if usando is not None else None)}
+        out["abilita_proposta"] = {"id": None, "nome": n.nome, "tipo": n.tipo, "testo": out["nuova"]["mech_testo"]}
+        _righe_concessa(righe, f"{n.nome} ({AB.NOMI_TIPI.get(n.tipo, n.tipo)}, da creare nel catalogo)",
+                        out["nuova"]["mech_testo"], out["nuova"]["modificatori_testi"],
+                        usando.voce.nome if usando is not None else None)
+        out.update(mech_nomi=out["nuova"]["mech_nomi"], mech_testo=out["nuova"]["mech_testo"])
+    else:
+        righe.append(["Concede", "da definire: scegli l'abilità, o creala, e accetta «con modifiche»"])
     if c.contesto_dio:
         righe.append(["Il rapporto con il dio", c.contesto_dio])
-    if tipo == VARIANTE:
-        out["avviso"] = prova(lambda: _controlla_variante(db, c.model_copy(deep=True), "master"))
-    else:
-        out["avviso"] = prova(lambda: _controlla_specializzazione(db, c.model_copy(deep=True), completa=False))
+    out["avviso"] = prova(lambda: _controlla_specializzazione(db, c.model_copy(deep=True), completa=False))
     return out
+
+
+def _righe_concessa(righe: list, nome: str, testo: str | None, mods: list[str], usando: str | None) -> None:
+    """Le righe che descrivono l'abilità concessa da una specializzazione: nome, effetti, modificatori, condizione."""
+    righe.append(["Concede", nome])
+    if testo:
+        righe.append(["Effetti", testo])
+    if mods:
+        righe.append(["Modifica", " · ".join(mods)])
+    righe.append(["Vale", f"usando «{usando}» o un suo discendente" if usando else "sempre"])
