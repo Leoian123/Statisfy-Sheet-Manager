@@ -69,6 +69,8 @@ export interface Catalogo {
   potenza_c_predefinita?: number; anteprima_potenza?: { gradi: number[]; fedi: number[] };
   /** D121: quale dato chiede ogni comportamento (null = solo uno status lo sa) e fra che cosa si sceglie. */
   dati_richiesti?: Record<string, "tipo_danno" | "statistica" | null>;
+  /** D127: i comportamenti che infliggono danno chiedono un tipo di danno solo. */
+  un_solo?: string[];
   tipi_danno?: { rif: string; nome: string; origine: string; archiviata: boolean }[];
   statistiche?: { id: number; nome: string; archiviata: boolean }[];
   derivate?: { key: string; nome: string }[];

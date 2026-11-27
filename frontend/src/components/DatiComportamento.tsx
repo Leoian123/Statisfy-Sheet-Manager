@@ -1,14 +1,15 @@
 /* I pezzi dell'editor di un'abilità passiva che parlano di dati e di status:
    - D121, «il dato di un comportamento»: un comportamento che chiede un dato (i tipi di danno di una resistenza, le
      statistiche di «Statistica modificata») si sceglie **insieme** al suo dato, in un gesto. Il dato è una lista, con
-     almeno un elemento; per la resistenza c'è anche «ogni tipo di danno», da scegliere apposta;
+     almeno un elemento; per la resistenza c'è anche «ogni tipo di danno», da scegliere apposta. Il danno a turno e
+     il danno riflesso (D127, D128) chiedono il tipo del danno che infliggono, uno solo;
    - D120, «effetto aggiunto»: quando chi possiede la passiva applica uno status, l'istanza porta anche ciò che fa un
      altro status;
    - D122, l'eccezione «si unisce comunque» che la passiva dà agli status applicati da chi la possiede.
    Nessuna regola qui: decide il server. */
 import { useState } from "react";
 import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga } from "../api/abilita";
-import { CON_OGNI_TIPO, DATI_RICHIESTI, OGNI_TIPO, aggiungiDato, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
+import { CON_OGNI_TIPO, DATI_RICHIESTI, OGNI_TIPO, UN_SOLO, aggiungiDato, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
 
 /** Il nome da mostrare di un elemento del dato. */
 function nomeDato(cat: Catalogo, e: ElementoDato): string {
@@ -22,6 +23,7 @@ export function DatiComportamento({ cat, flags, dati, onChange, disabled, id = "
   cat: Catalogo; flags: string[]; dati: Dati; onChange: (d: Dati) => void; disabled?: boolean; id?: string;
 }) {
   const richiesti = cat.dati_richiesti ?? DATI_RICHIESTI;
+  const unSolo = cat.un_solo ?? UN_SOLO;
   const nomi = Object.fromEntries((cat.flag ?? []).map((f) => [f.v, f.nome]));
   const voci = conDato(flags, richiesti);
   if (!voci.length) return null;
@@ -30,15 +32,15 @@ export function DatiComportamento({ cat, flags, dati, onChange, disabled, id = "
       <legend className="label">Su che cosa agisce</legend>
       {voci.map((f) => (
         <RigaDato key={f} id={`${id}-${f}`} cat={cat} f={f} nome={nomi[f] ?? f} tipo={richiesti[f]} lista={dati[f] ?? []}
-                  aggiungi={(e) => onChange(aggiungiDato(dati, f, e))}
+                  solo={unSolo.includes(f)} aggiungi={(e) => onChange(aggiungiDato(dati, f, e, unSolo))}
                   togli={(e) => onChange(togliDato(dati, f, e))} disabled={disabled} />
       ))}
     </fieldset>
   );
 }
 
-function RigaDato({ cat, f, nome, tipo, lista, aggiungi, togli, disabled, id }: {
-  cat: Catalogo; f: string; nome: string; tipo: "tipo_danno" | "statistica" | null; lista: ElementoDato[];
+function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, id }: {
+  cat: Catalogo; f: string; nome: string; tipo: "tipo_danno" | "statistica" | null; lista: ElementoDato[]; solo?: boolean;
   aggiungi: (e: ElementoDato) => void; togli: (e: ElementoDato) => void;
   disabled?: boolean; id: string;
 }) {
@@ -47,7 +49,7 @@ function RigaDato({ cat, f, nome, tipo, lista, aggiungi, togli, disabled, id }: 
     return <p className="hint bad">«{nome}» chiede chi ha applicato l'effetto: lo sa solo uno status applicato da un'azione. Un'abilità passiva non lo può dire: descrivilo con uno status.</p>;
   }
   const opzioni: { v: string; nome: string; e: ElementoDato }[] = tipo === "tipo_danno"
-    ? [...(CON_OGNI_TIPO.includes(f) ? [{ v: `t:${OGNI_TIPO}`, nome: "Ogni tipo di danno (anche quelli futuri)", e: { tipo_danno: OGNI_TIPO } }] : []),
+    ? [...(CON_OGNI_TIPO.includes(f) && !solo ? [{ v: `t:${OGNI_TIPO}`, nome: "Ogni tipo di danno (anche quelli futuri)", e: { tipo_danno: OGNI_TIPO } }] : []),
        ...(cat.tipi_danno ?? []).filter((t) => !t.archiviata).map((t) => ({ v: `t:${t.rif}`, nome: `${t.nome} · ${t.origine}`, e: { tipo_danno: t.rif } }))]
     : [...(cat.statistiche ?? []).filter((s) => !s.archiviata).map((s) => ({ v: `s:${s.id}`, nome: s.nome, e: { statistica_id: s.id } as ElementoDato })),
        ...(cat.derivate ?? []).map((d) => ({ v: `d:${d.key}`, nome: `${d.nome} · derivata`, e: { derivata: d.key } as ElementoDato }))];
@@ -61,11 +63,12 @@ function RigaDato({ cat, f, nome, tipo, lista, aggiungi, togli, disabled, id }: 
             <button type="button" className="btn ghost icon" disabled={disabled} aria-label={`Togli ${nomeDato(cat, e)}`} onClick={() => togli(e)}>✕</button>
           </span>
         ))}
-        {!lista.length && <span className="hint bad">{tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : "scegli una o più statistiche"}</span>}
+        {!lista.length && <span className="hint bad">{solo ? "scegli il tipo del danno che infligge" : tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : "scegli una o più statistiche"}</span>}
       </div>
       <select className="input" id={id} value={scelta} disabled={disabled}
+              title={solo ? "Un danno ha un tipo solo (D127): quello scelto sostituisce il precedente. «puro» si sceglie apposta" : undefined}
               onChange={(ev) => { const o = opzioni.find((x) => x.v === ev.target.value); if (o) aggiungi(o.e); setScelta(""); }}>
-        <option value="">— aggiungi —</option>
+        <option value="">{solo ? (lista.length ? "— cambia tipo —" : "— scegli il tipo —") : "— aggiungi —"}</option>
         {opzioni.filter((o) => !presi.has(o.v)).map((o) => <option key={o.v} value={o.v}>{o.nome}</option>)}
       </select>
     </div>

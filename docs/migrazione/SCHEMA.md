@@ -180,6 +180,7 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 `(id, abilita_id FK abilita ON DELETE CASCADE, comportamento TEXT, ogni_tipo BOOL, tipo_danno_sistema TEXT NULL, tipo_danno_voce_id FK voce NULL, statistica_id FK statistica NULL, derivata TEXT NULL)`.
 - **Il dato di un comportamento** di un'abilità passiva, per id: una riga per elemento della lista. «Resistenza» e «Vulnerabilità» a un tipo di danno (di sistema o una voce); la resistenza anche a **ogni tipo di danno** (`ogni_tipo`, scelto apposta); «Statistica modificata» su una statistica del catalogo o una derivata.
 - CHECK: esattamente uno dei cinque (`un_dato`); `tipo_danno_sistema` nell'elenco chiuso; `ogni_tipo` solo per `resistenza`.
+- D127, D128: anche «Danno a turno» e «Danno riflesso» chiedono il loro dato, il tipo del danno che infliggono, **una riga sola** (un danno ha sempre un tipo solo; «puro» si sceglie apposta). Nessuna colonna nuova. Dettagli in [D127_D130.md](D127_D130.md).
 - Un comportamento che chiede un dato ne ha almeno una riga, altrimenti non si salva e, se scritto prima, non agisce. Solo `app/dati_comportamento.py`. Dettagli in [D120_D122.md](D120_D122.md).
 
 ### 3.5 `incantesimo_sfera`
@@ -201,7 +202,7 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 | soglia | INTEGER NULL, con `diventa_id FK status NULL`: la trasformazione a soglia di oggi, che resta automatica (D12) |
 | ~~mech~~ | **Tolta dalla revisione `0033` (D112).** Era prevista per gli effetti propri dello status; era vuota per tutti. Uno status non ha effetti suoi. |
 | dispellabile | BOOL |
-| tipo_danno_sistema | TEXT NULL, `fisico`, `magico` o `puro` (CHECK). Il tipo di danno predefinito del danno a turno o della resistenza (D41; era `tipo_danno`, testo, aggiunto al passo 6a). |
+| tipo_danno_sistema | TEXT NULL, `fisico`, `magico` o `puro` (CHECK). Il tipo di danno del danno a turno, del danno riflesso o della resistenza (D41; era `tipo_danno`, testo, aggiunto al passo 6a). D127, D128: uno status che infligge danno (`tick_danno`, `riflesso`, propri o ereditati) lo dichiara, suo o ereditato, o non si salva. |
 | tipo_danno_voce_id | FK voce NULL: lo stesso, quando il tipo nasce da una voce (sfera, dominio, status). Al massimo uno dei due (CHECK). Uno status che punta a se stesso è un tipo di danno: Veleno. |
 
 I comportamenti (`salta_turno`, `rivelato`, `legame`…) sono flag in `voce_flag`. **D112 li aveva spostati su abilità passive; D113 (revisione `0036`) li riporta sullo status**: vedi «Com'è adesso (D113, D122)» in fondo a questa sezione. Il seed è `status_catalog.STATUS`, più «Bagnato» (D42) e i due status della morte (D50).
@@ -680,7 +681,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0042`
+### 4.10 Le revisioni dalla `0031` alla `0044`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -696,6 +697,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0040_d120_effetto_aggiunto` | D120 | Tabelle `aggiunta_status` e `status_istanza_aggiunta`. | Le tabelle si tolgono con le loro righe. |
 | `0041_d121_dato_comportamento` | D121 | Tabella `abilita_dato`; il registro elenca le abilità con un comportamento senza il suo dato (sui dati veri nessuna). | La tabella si toglie; i comportamenti tornano a valere per ogni tipo (scelta 2413). |
 | `0042_d122_regola_di_ramo` | D122 | `status_genitore`, `eccezione_status`; su `status` `unibile`, `priorita`, `eccezione_priorita`; `status_istanza.eccezione_priorita`; `status_combinazione.risultato_id` può essere vuoto. Ogni categoria diventa un albero (capostipite con `unibile` = no), poi toglie `status.categoria`. Elenca le meccaniche che usano ancora `trasforma`. | `categoria` torna, `forma` su ogni capostipite con `unibile` = no; colonne e tabelle nuove si tolgono; una combinazione con il risultato vuoto si toglie. |
+| `0044_d127_danno_con_tipo` | D127, D128 | Solo dati, nessuna colonna: lo status di base del danno riflesso (la prima definizione senza genitore con `riflesso`; sui dati veri «Spine») senza un tipo riceve il tipo di partenza `fisico`. Il registro elenca gli altri status e le passive che infliggono danno senza tipo (sui dati veri nessuno). Scritta con `down_revision = '0042'`: all'unione `'0043'`. | Il tipo di partenza si toglie, se è ancora quello scritto dalla revisione. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 

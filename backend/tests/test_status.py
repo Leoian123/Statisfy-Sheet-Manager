@@ -148,12 +148,14 @@ def controlla_catalogo(db):
     assert {s.voce.nome: s.durata_suggerita_s for s in tutti if s.durata_suggerita_s is not None} == r11.DURATE
     assert [s.voce.nome for s in tutti if s.durata_suggerita_s is None] == ["Neutrale", "Salvavita", "Forma"]
     per = {s.voce.nome: s for s in tutti}
-    # il tipo di danno è un riferimento (D41): Veleno a se stesso, Bruciatura alla sfera Ignis, Sanguinamento è fisico
+    # il tipo di danno è un riferimento (D41): Veleno a se stesso, Bruciatura alla sfera Ignis, Sanguinamento e Spine
+    # sono fisici
     assert (per["Veleno"].polarita, per["Veleno"].stack_max) == ("cattivo", 10)
     ignis = db.scalar(select(Sfera.voce_id).where(Sfera.codice == "Ignis"))
     assert [(s.voce.nome, s.tipo_danno_sistema, s.tipo_danno_voce_id) for s in tutti
             if s.tipo_danno_sistema is not None or s.tipo_danno_voce_id is not None] == [
-        ("Veleno", None, per["Veleno"].voce_id), ("Bruciatura", None, ignis), ("Sanguinamento", "fisico", None)]
+        ("Veleno", None, per["Veleno"].voce_id), ("Bruciatura", None, ignis), ("Sanguinamento", "fisico", None),
+        ("Spine", "fisico", None)]  # D128: il tipo di partenza del danno riflesso (revisione 0044)
     assert per["Veleno"].voce.descrizione == "Danno a inizio turno per ogni stack."
     assert (per["Gelo"].soglia, per["Gelo"].diventa_id) == (3, per["Congelato"].voce_id)
     assert [s.voce.nome for s in tutti if s.soglia is not None] == ["Gelo"]
@@ -271,6 +273,8 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
     assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
                      "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "desc": "−10% a tutte le statistiche."},
                      "Slancio di rinascita": {"polarita": "buono", "stack_max": 1, "mod": {}, "desc": "+50% EXP."}}
+    # D128 (revisione 0044): «Spine» ha ora il tipo di partenza del danno riflesso
+    assert m["status"]["Spine"].pop("tipo") == status.SEED_AGGIUNTE["Spine"]["tipo"]
     assert m == {"status": come_prima(rev.STATUS), "modifiers": MODIFICATORI_DI_OGGI}
     assert list(m["status"]) == list(rev.STATUS) and list(m["modifiers"]) == list(MODIFICATORI_DI_OGGI)
     assert list(m["status"]["Veleno"]) == ["polarita", "stack_max", "mod", "tipo", "desc"]
