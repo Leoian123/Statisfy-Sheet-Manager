@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, classi, concessioni, config, dei, modificatori, razze, regole, risorse, rules, sfere, statistiche, status, titoli
+from . import abilita, classi, concessioni, config, dei, gruppi, modificatori, razze, regole, risorse, rules, sfere, statistiche, status, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -354,6 +354,7 @@ def seed(db: Session) -> None:
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
     db.flush()
+    gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
     quests = [{**{k: v for k, v in q.items() if k != "pg"}, "pg_ids": [pcs[id(p)].id for p in q["pg"]]}
               for q in OPEN_QUESTS]
     rules.ensure_list_ids("quests", quests)

@@ -23,7 +23,7 @@ const SHAPE_SHORT: Record<string, string> = { singolo: "", area: "area", catena:
 /** Una riga per effetto, es. «Danno · nemico · area (al lancio)». */
 export function effectLine(e: MechEffect): string {
   const op = OP_SHORT[e.azione?.op] ?? String(e.azione?.op ?? "?");
-  const st = e.azione?.status ? ` ${e.azione.status}` : "";
+  const st = (e.azione?.status ? ` ${e.azione.status}` : "") + (e.azione?.finche_origine ? " finché lo mantiene" : "");
   const b = e.bersaglio ?? { lato: "nemico", forma: "singolo" };
   const who = [SIDE_SHORT[b.lato] ?? b.lato, SHAPE_SHORT[b.forma] ?? b.forma].filter(Boolean).join(" ");
   const ev = e.trigger?.evento && e.trigger.evento !== "al_lancio" ? ` (${EVENT_SHORT[e.trigger.evento] ?? e.trigger.evento})` : "";

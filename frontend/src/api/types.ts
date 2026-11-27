@@ -430,6 +430,10 @@ export interface StatusAddosso {
   /** D89: lo status limita un'abilità del personaggio a un grado usabile; `rami` = moltiplicatore del progresso dei
    *  rami che ne discendono (1 = nessun effetto, 0 = fermi) */
   blocco?: { abilita_id: number; abilita: string; grado: number; rami: number } | null;
+  /** D124: la durata è «finché l'origine lo mantiene» (`durata_s` è vuoto e il tempo non la fa scadere) */
+  finche_origine?: boolean;
+  /** chi l'ha causato e, con `finche_origine`, chi lo mantiene: un portatore, per id (il nome letto adesso) */
+  origine?: { tipo: "pg" | "npc" | "creatura"; id: number; nome: string } | null;
 }
 /** Da dove viene un'abilità o uno status concesso da una fonte. `vincolata` (D80): lo ha solo finché ha la fonte.
  *  La fonte può essere uno status (D81); se il giocatore non lo vede (D53) `nascosta` è vero, `fonte_id` è vuoto e

@@ -40,6 +40,8 @@ export interface MechAction {
   /** op «risorsa»: codice minuscolo di una risorsa del catalogo ("mp", "ki"…) */
   risorsa?: string; modo?: string; nome?: string; hp?: number; eccesso_scudo?: boolean;
   polarita?: "" | "buono" | "cattivo"; testo?: string;
+  /** status_applica (D124): la durata è «finché l'origine lo mantiene» (chi lo applica, con questa abilità); `turni` non conta */
+  finche_origine?: boolean;
 }
 export interface MechEffect {
   trigger: MechTrigger; bersaglio: MechTarget; azione: MechAction; formula?: MechFormula | null;

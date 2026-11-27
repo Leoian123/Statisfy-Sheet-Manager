@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, classi, concessioni, creature, dei, forge, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, classi, concessioni, creature, dei, forge, gruppi, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -440,8 +440,8 @@ def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_use
 
 @router.post("/party/rest")
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
-    """Riposo del gruppo (D56): **fa passare il tempo** per i PG scelti (tutti se `char_ids` manca), nel contesto del
-    riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
+    """Riposo del gruppo (D56): **fa passare il tempo** per i PG scelti (se `char_ids` manca, i PG del gruppo, D125;
+    tutti se nessun gruppo ha PG), nel contesto del riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
     1. `tempo.avanza_tempo` nel contesto con il flag `riposo`: le risorse si rigenerano con le regole di quel contesto
        (dati del catalogo), le durate degli status scalano e a zero scadono, danni e cure a turno agiscono, le
        ricariche della plancia scalano;
@@ -453,8 +453,9 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
     Ritorna {rested: [{id, name}], secondi, contesto: {id, nome}, personaggi: [come `POST /api/tempo/avanza`, più
     `tolti`: i nomi degli status tolti dal riposo]}."""
     chars = _chars(db)
-    if data.char_ids is not None:
-        want = set(data.char_ids)
+    # D125: senza indicarli riposano i PG del gruppo; tutti se nessun gruppo ha PG
+    want = set(data.char_ids) if data.char_ids is not None else set(gruppi.proposti(db))
+    if data.char_ids is not None or want:
         missing = want - {c.id for c in chars}
         if missing:
             raise HTTPException(404, f"Personaggio {min(missing)} non trovato.")

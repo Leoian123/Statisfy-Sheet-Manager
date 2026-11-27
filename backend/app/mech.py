@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer
 
 MAX_EFFECTS = 8
 MAX_DEPTH = 3
@@ -183,6 +183,10 @@ class Azione(_M):
     status: Short = ""  # status_*: nome di uno status del catalogo (app/status.py lo traduce in id, in un punto solo)
     stack: int = Field(1, ge=1, le=99)
     turni: int = Field(0, ge=0, le=99)
+    # status_applica (D124): la durata è «finché l'origine lo mantiene» (chi lo applica, con questa abilità); `turni`
+    # non conta. Il tempo non lo fa scadere: finisce quando l'origine muore, perde l'abilità, smette di mantenerlo o
+    # non è più insieme a chi lo porta (D126)
+    finche_origine: bool = False
     # stat_mod, status_applica: a cosa si riferisce. Una statistica di combattimento (`STAT_COMBATTIMENTO`, vocabolario
     # chiuso del motore), oppure una statistica del catalogo o un tipo di danno: nel catalogo per riferimento
     # (`voce:<id>`), in ingresso anche con il codice («STR») o il nome («Ignis»)
@@ -200,6 +204,14 @@ class Azione(_M):
     # del catalogo. Gli editor non la scrivono più: lì lo status si sceglie, e la polarità è la sua (D4)
     polarita: Literal["", "buono", "cattivo"] = ""
     testo: Text = ""  # narrativo, o nota mostrata nel registro
+
+    @model_serializer(mode="wrap")
+    def _finche_origine_solo_se_vero(self, handler):
+        """D124: `finche_origine` si scrive solo quando è vero, così le meccaniche salvate prima restano identiche."""
+        d = handler(self)
+        if isinstance(d, dict) and not d.get("finche_origine"):
+            d.pop("finche_origine", None)
+        return d
 
 
 class Effetto(_M):
@@ -429,7 +441,8 @@ def describe_effect(e: Effetto) -> str:
         "cura": f"cura {f} {who}" + (" (l'eccesso diventa scudo)" if a.eccesso_scudo else ""),
         "danno_e_cura": f"infligge {f} {who} e cura chi lancia del {_n(a.pct or 100)}% del danno",
         "scudo": f"dà uno scudo di {f} {who}{dur}",
-        "status_applica": f"applica {st}" + (f" ×{a.stack}" if a.stack > 1 else "") + f" {who}{dur}",
+        "status_applica": f"applica {st}" + (f" ×{a.stack}" if a.stack > 1 else "") + f" {who}"
+                          + (" finché lo mantiene" if a.finche_origine else dur),
         "status_rimuovi": f"rimuove {st} {who}",
         "status_consuma": f"consuma {st} {who}",
         "stat_mod": f"{'+' if a.valore >= 0 else '−'}{_n(abs(a.valore))}% {a.stat} {who}{dur}",

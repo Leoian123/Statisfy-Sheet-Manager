@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import risorse, rules, tempo
+from .. import gruppi, risorse, rules, tempo
 from .. import status_istanze as SI
 from ..auth import require_master
 from ..db import get_db
@@ -46,7 +46,8 @@ def contesti(db: Session = Depends(get_db)):
     """I contesti fra cui scegliere e la durata di un turno di scontro. Per ogni contesto, le regole di rigenerazione
     che vi valgono: [{risorsa, formula, ogni_secondi}] (solo da leggere).
     `riposo` = il contesto del «Riposo del gruppo» con la durata proposta (D56): {contesto_id, nome, secondi}, oppure
-    vuoto se nessun contesto è quello del riposo."""
+    vuoto se nessun contesto è quello del riposo. `proposti` = gli id dei PG che la scelta dei personaggi propone
+    (D125: i membri del gruppo), modificabili."""
     out = []
     for c in risorse.contesti(db):
         regole = [{"risorsa": d["codice"], "ogni_secondi": g["ogni"],
@@ -55,7 +56,9 @@ def contesti(db: Session = Depends(get_db)):
         out.append({**c, "rigenerazioni": regole})
     r = risorse.contesto_riposo(db)
     return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI,
-            "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None}
+            "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None,
+            # D125: i PG che la scelta propone, quelli del gruppo (il Master li cambia); vuoto = nessun gruppo con PG
+            "proposti": gruppi.proposti(db)}
 
 
 def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: bool = False) -> dict:

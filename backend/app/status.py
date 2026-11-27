@@ -466,6 +466,7 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
             "id": d["id"], "nome": d["nome"], "polarita": d["polarita"], "stack_max": d["stack_max"],
             "soglia": d["soglia"], "diventa_id": d["diventa_id"], "dispellabile": d["dispellabile"],
             "durata_suggerita_s": d.get("durata_suggerita_s"),
+            "durata_suggerita_origine": bool(d.get("durata_suggerita_origine")),
             "tipo": d["tipo_danno"] or "", "flags": list(d["flags"]),
             "catena": list(d["catena"]),
             # D113 §6: {status_id, secondi} oppure None (letta da `alla_scadenza`)
@@ -553,6 +554,8 @@ def definizioni(db: Session) -> list[dict]:
             "catena": catena, "genitori_ids": list(madri.get(s.voce_id) or []), "polarita": s.polarita,
             "unibile": ramo[s.voce_id][0], "priorita": ramo[s.voce_id][1], "eccezione_priorita": ramo[s.voce_id][2],
             "durata_suggerita_s": ereditato("durata_suggerita_s"), "stack_max": ereditato("stack_max"),
+            # D124: la durata suggerita è «finché l'origine lo mantiene» (vale più dei secondi)
+            "durata_suggerita_origine": bool(ereditato("durata_suggerita_origine")),
             "soglia": con_soglia.soglia if con_soglia else None,
             "diventa_id": con_soglia.diventa_id if con_soglia else None,
             "dispellabile": bool(s.dispellabile),
@@ -565,7 +568,8 @@ def definizioni(db: Session) -> list[dict]:
             "modificatori": list(mods.get(s.voce_id, [])),
             "modificatori_ereditati": [{**r, "da_id": a} for a in reversed(catena[1:]) for r in mods.get(a, [])],
             # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
-            "propri": {"durata_suggerita_s": s.durata_suggerita_s, "stack_max": s.stack_max,
+            "propri": {"durata_suggerita_s": s.durata_suggerita_s, "durata_suggerita_origine": s.durata_suggerita_origine,
+                       "stack_max": s.stack_max,
                        "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(s, per_id),
                        "unibile": s.unibile, "priorita": s.priorita, "eccezione_priorita": s.eccezione_priorita,
                        "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
@@ -675,8 +679,10 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          durata_suggerita_s: int | None = None, dispellabile: bool | None = None, tipo_danno: str | None = None,
          danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
          unibile: bool | None = None, priorita: int | None = None, eccezione_priorita: int | None = None,
-         modificatori: Iterable[Mapping] | None = None, alla_scadenza: Mapping | None = None) -> Status:
+         modificatori: Iterable[Mapping] | None = None, alla_scadenza: Mapping | None = None,
+         durata_suggerita_origine: bool | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
+    `durata_suggerita_origine` (D124): chi lo applica si vede proporre «finché l'origine lo mantiene».
     Con `parent_id` è un derivato: eredita i flag, i modificatori e i campi lasciati vuoti; `flags` sono quelli in
     più, fra tutti i flag degli status (`FLAG_STATUS`: comportamenti compresi). Polarità e «dissolvibile» non
     indicati sono quelli del genitore (senza genitore: la polarità va indicata).
@@ -719,6 +725,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     s = Status(voce_id=voce.id, parent_id=parent_id, unibile=unibile, priorita=priorita,
                eccezione_priorita=eccezione_priorita, polarita=polarita,
                durata_suggerita_s=durata_suggerita_s, stack_max=stack_max, soglia=soglia, diventa_id=diventa_id,
+               durata_suggerita_origine=durata_suggerita_origine,
                dispellabile=(genitore.dispellabile if genitore else True) if dispellabile is None else bool(dispellabile),
                tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce,
                alla_scadenza_status_id=scadenza[0], alla_scadenza_secondi=scadenza[1])
@@ -855,7 +862,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
              genitori_ids=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
              durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
              alias=_MANCA, modificatori=_MANCA, alla_scadenza=_MANCA, unibile=_MANCA, priorita=_MANCA,
-             eccezione_priorita=_MANCA) -> Status:
+             eccezione_priorita=_MANCA, durata_suggerita_origine=_MANCA) -> Status:
     """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
     indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
     genitore. `flags` = i flag propri, comportamenti compresi (D113; quelli ereditati non si tolgono qui: si toglie
@@ -912,6 +919,8 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
         s.soglia = _intero(soglia, "La soglia")
     if durata_suggerita_s is not _MANCA:
         s.durata_suggerita_s = _intero(durata_suggerita_s, "La durata suggerita")
+    if durata_suggerita_origine is not _MANCA:  # D124; vuoto = ereditato
+        s.durata_suggerita_origine = None if durata_suggerita_origine is None else bool(durata_suggerita_origine)
     if diventa_id is not _MANCA:
         if diventa_id is not None:
             _esiste(db, diventa_id, "Lo status in cui si trasforma")

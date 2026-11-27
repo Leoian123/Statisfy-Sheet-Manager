@@ -197,6 +197,7 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 | alla_scadenza_secondi | INTEGER NULL: …per questi secondi. CHECK `ck_status_alla_scadenza`: tutte e due vuote, oppure tutte e due piene con i secondi da 1 in su. Lo status indicato **può essere lo status stesso** (D119): non c'è un vincolo `ck_status_alla_scadenza_altro` (c'era nella prima stesura, tolto prima che la `0039` girasse sui dati veri). Una catena si ferma mentre il programma gira: al più `MAX_SCADENZE` (100) passaggi per chiamata (`app/status.py`). Un derivato che lascia vuota la coppia la eredita. |
 | polarita | `buono` o `cattivo`, come oggi |
 | durata_suggerita_s | INTEGER NULL, in secondi (D15). NULL = perenne. Gli status di partenza ne hanno una (D47, valori provvisori). |
+| durata_suggerita_origine | BOOL NULL (D124, revisione `0043`): chi applica lo status a mano si vede proporre «finché l'origine lo mantiene» (vale più di `durata_suggerita_s`). NULL = non dichiarato: si eredita. Solo un suggerimento: la meccanica di un'abilità lo dice da sé (`Azione.finche_origine`). |
 | stack_max | INTEGER NULL |
 | soglia | INTEGER NULL, con `diventa_id FK status NULL`: la trasformazione a soglia di oggi, che resta automatica (D12) |
 | ~~mech~~ | **Tolta dalla revisione `0033` (D112).** Era prevista per gli effetti propri dello status; era vuota per tutti. Uno status non ha effetti suoi. |
@@ -565,7 +566,8 @@ Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHE
 | id | |
 | status_id | FK status |
 | portatore | `pg_id` / `npc_id` |
-| durata_s | INTEGER NULL, secondi rimanenti (D15). NULL = perenne. In combattimento si mostra in turni (÷ 6). |
+| durata_s | INTEGER NULL, secondi rimanenti (D15). NULL = perenne (o «finché l'origine lo mantiene», con `finche_origine`). In combattimento si mostra in turni (÷ 6). |
+| finche_origine | BOOL, parte da falso (D124, revisione `0043`): il terzo tipo di durata, «finché l'origine lo mantiene». Con lui `durata_s` è NULL (CHECK `ck_status_istanza_finche_origine`) e il tempo non lo fa scadere. Si toglie da solo, con `rimuovi`, quando l'origine (`usata_da_*`, con l'abilità `origine_pg_abilita_id`/`origine_voce_id`) muore, perde l'abilità, smette di mantenerlo o non è più insieme al portatore (D126). Lo decide `status_istanze.controlla_mantenuti`. |
 | stack | INTEGER |
 | valore | REAL: l'intensità decisa da chi applica, come oggi |
 | statistica_id | FK statistica NULL: per gli status come "Modifica" |
@@ -574,6 +576,7 @@ Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHE
 | veicolo | TEXT NULL, CHECK (D55): come è arrivato. `mano` = dato dal Master a mano; `abilita` = da un'abilità usata; `sistema` = dal programma per una sua regola (morte, combinazione accettata, soglia). NULL = non registrato (righe nate prima del passo 6c-3). |
 | origine_pg_abilita_id | FK pg_abilita NULL, ON DELETE SET NULL (D55, passo 7c): l'istanza dell'abilità che l'ha causato. Ha preso il posto del nome (`origine_abilita`, tolta). La definizione dell'abilità va in `origine_voce_id`; se lo status nasce per soglia da un altro status, lì resta quello status (scelta tecnica 262). |
 | usata_da_pg_id | FK characters NULL, ON DELETE SET NULL (D55): il PG che ha usato l'abilità. Vuoto per un PNG o una creatura. |
+| usata_da_npc_id, usata_da_creatura_id | FK npcs / creatura_istanza NULL, ON DELETE SET NULL (D124, revisione `0043`): chi l'ha causato quando non è un PG. Al più uno dei tre `usata_da_*` è pieno. Con `finche_origine` è chi lo mantiene (anche indicato dal Master a mano). |
 | applicata_da | FK users NULL: l'utente che ha fatto la richiesta (il Master, o il giocatore che ha usato l'abilità). |
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
 | visibile_al_giocatore | BOOL, parte da vero (D53). Lo decide il Master quando applica. Uno status nascosto agisce, ma nessuna risposta lo dà a chi non è il Master. |
@@ -601,6 +604,13 @@ Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello 
 - Finché lo status è addosso a chi le possiede, i loro effetti a evento valgono anche fuori dalle sue azioni.
 - La scrive chi salva gli status di uno scontro, da `status.specializzazioni` dello stato. Solo `app/status_istanze.py`. Scelte 2119–2125.
 - Nasce vuota.
+
+### 4.6c `gruppo` e `gruppo_membro` (D125, D126, revisione `0043`)
+- **`gruppo`**: `(id, nome TEXT, creato_at)`, AUTOINCREMENT. L'elenco di chi viaggia insieme. Non ha altre proprietà (niente inventario comune, gerarchie, regole proprie). Non è una voce del catalogo: è lo stato del mondo, come uno scontro.
+- **`gruppo_membro`**: `(id, gruppo_id FK gruppo ON DELETE CASCADE, pg_id | npc_id | creatura_id, entrato_at)`, un portatore per riga (CHECK `ck_gruppo_membro_portatore`), ognuna delle tre colonne UNIQUE: **un portatore sta in un solo gruppo**, o in nessuno. Tolto il portatore la riga se ne va (ON DELETE CASCADE).
+- Solo `app/gruppi.py` le scrive; le compone il Master (`/api/gruppi`).
+- **A cosa servono.** Fuori dagli scontri «alleati» sono i membri del proprio gruppo (`gruppi.allinea`: le passive «sempre» tengono sui compagni i loro status «finché l'origine lo mantiene»). «Insieme» (D126, `gruppi.insieme`): lo stesso portatore; due combattenti dello scontro in corso finché nessuno dei due esce (`uscito` nello stato); altrimenti lo stesso gruppo. Riposo del gruppo e «Il tempo passa» propongono i PG del gruppo.
+- La revisione crea «Gruppo di Alba Chiara» con tutti i PG (per id), se non c'è un gruppo e ci sono personaggi; nessun PNG.
 
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
@@ -680,7 +690,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0042`
+### 4.10 Le revisioni dalla `0031` alla `0043`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -696,6 +706,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0040_d120_effetto_aggiunto` | D120 | Tabelle `aggiunta_status` e `status_istanza_aggiunta`. | Le tabelle si tolgono con le loro righe. |
 | `0041_d121_dato_comportamento` | D121 | Tabella `abilita_dato`; il registro elenca le abilità con un comportamento senza il suo dato (sui dati veri nessuna). | La tabella si toglie; i comportamenti tornano a valere per ogni tipo (scelta 2413). |
 | `0042_d122_regola_di_ramo` | D122 | `status_genitore`, `eccezione_status`; su `status` `unibile`, `priorita`, `eccezione_priorita`; `status_istanza.eccezione_priorita`; `status_combinazione.risultato_id` può essere vuoto. Ogni categoria diventa un albero (capostipite con `unibile` = no), poi toglie `status.categoria`. Elenca le meccaniche che usano ancora `trasforma`. | `categoria` torna, `forma` su ogni capostipite con `unibile` = no; colonne e tabelle nuove si tolgono; una combinazione con il risultato vuoto si toglie. |
+| `0043_d124_d126_origine_e_gruppo` | D124, D125, D126 | Su `status_istanza` `finche_origine` (CHECK con `durata_s` vuoto), `usata_da_npc_id`, `usata_da_creatura_id`; su `status` `durata_suggerita_origine`; tabelle `gruppo` e `gruppo_membro`. Dati: «Gruppo di Alba Chiara» con tutti i PG, se non c'è un gruppo. | Colonne e tabelle si tolgono (il registro dice quante righe); un'istanza «finché l'origine lo mantiene» diventa perenne. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 

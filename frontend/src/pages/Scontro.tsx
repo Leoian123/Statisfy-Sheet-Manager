@@ -3,7 +3,7 @@
    Registro e comandi del Master a scomparsa. Lo stato arriva dal server ogni 3 s (GET /api/scontri/attivo). */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorText } from "../api/client";
-import { battleApi, type Battle } from "../api/scontri";
+import { battleApi, type ActiveStatus, type Battle } from "../api/scontri";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { BattleB1 } from "../components/combat/BattleB1";
@@ -14,6 +14,16 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { usePolling } from "../lib/usePolling";
 import "../styles/combat.css";
+
+/** D124: le abilità con cui il combattente mantiene degli status, su chiunque nello scontro: [{chiave, nome}]. */
+function mantenuteDa(b: Battle, cid: string): { chiave: string; nome: string }[] {
+  const c = b.state.combattenti[cid];
+  const pg = c?.rif.startsWith("pg:") ? Number(c.rif.slice(3)) : null;
+  const suo = (f: NonNullable<ActiveStatus["finche_origine"]>) => f.cb === cid || (pg != null && f.chi?.pg_id === pg);
+  const chiavi = new Set(Object.values(b.state.combattenti).flatMap((x) => x.status)
+    .filter((s) => s.finche_origine && suo(s.finche_origine) && s.finche_origine.chiave).map((s) => s.finche_origine!.chiave!));
+  return [...chiavi].map((k) => ({ chiave: k, nome: c?.abilita.find((a) => a.id === k)?.nome ?? k }));
+}
 
 
 export function Scontro() {
@@ -114,7 +124,10 @@ export function Scontro() {
             <div className="b1-focus-in">
               <CombatantCard c={c} current={c.id === curId} selected={false} selectable={false}
                 showRes={b.master || c.lato === "alleati"} master={b.master}
-                onAdjust={(patch) => run(() => battleApi.adjust(b.id, b.version, c.id, patch))} />
+                onAdjust={(patch) => run(() => battleApi.adjust(b.id, b.version, c.id, patch))}
+                onLeave={b.master ? () => run(() => battleApi.esce(b.id, b.version, c.id)) : undefined}
+                mantiene={mantenuteDa(b, c.id)}
+                onSmetti={b.master || b.mine.includes(c.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, c.id, k)) : undefined} />
               <button type="button" className="btn ghost" onClick={close}>Chiudi</button>
             </div>
           )} />

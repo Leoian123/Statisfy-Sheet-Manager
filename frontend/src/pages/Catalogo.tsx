@@ -1,9 +1,10 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
-   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Titoli · Talenti · Classi · Razze · Bestiario. Le abilità hanno la loro scheda
+   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Titoli · Talenti · Classi · Razze · Bestiario · Gruppi. Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Bestiario } from "./catalogo/Bestiario";
 import { Classi } from "./catalogo/Classi";
+import { Gruppi } from "./catalogo/Gruppi";
 import { Magia } from "./catalogo/Magia";
 import { Razze } from "./catalogo/Razze";
 import { Risorse } from "./catalogo/Risorse";
@@ -24,6 +25,7 @@ const SEZIONI = [
   { key: "classi", label: "Classi", titolo: "Classi: albero, rarità, bonus, abilità e status che concedono", vista: Classi },
   { key: "razze", label: "Razze", titolo: "Razze: altri nomi, bonus, abilità e status che concedono", vista: Razze },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
+  { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature (D125)", vista: Gruppi },
 ] as const;
 
 export function Catalogo() {

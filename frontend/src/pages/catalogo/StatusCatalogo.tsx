@@ -98,6 +98,8 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     flags: status ? flagPropri(dati.status, status) : [],
     stack: status?.propri.stack_max == null ? "" : String(status.propri.stack_max), soglia: status?.propri.soglia == null ? "" : String(status.propri.soglia),
     diventa_id: status?.propri.diventa_id ?? null as number | null, durata: durata.valore, unita: durata.unita as Unita,
+    // D124: suggerisce «finché l'origine lo mantiene» ("" = non dichiarato: si eredita)
+    origine: status?.propri.durata_suggerita_origine == null ? "" : status.propri.durata_suggerita_origine ? "si" : "no",
     dispellabile: status?.dispellabile ?? madre?.dispellabile ?? true,
     tipo: status?.propri.tipo_danno == null ? "" : status.propri.tipo_danno === `voce:${status.id}` ? PROPRIO : status.propri.tipo_danno,
     alias: (status?.alias ?? []).join(", "),
@@ -148,6 +150,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
       genitori_ids: m.parent_id == null ? [] : m.altri.filter((g) => g !== m.parent_id),
       unibile: m.unibile === "" ? null : m.unibile === "si", priorita, eccezione_priorita: eccezione,
       flags: m.flags.filter((f) => !ereditati.includes(f)), stack_max: stack, soglia, diventa_id: m.diventa_id, durata_suggerita_s: secondi,
+      durata_suggerita_origine: m.origine === "" ? null : m.origine === "si",
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
       modificatori: righeDa(m.mods), concessioni: righeConcDa(m.conc), alla_scadenza: allaScadenza.valore,
     };
@@ -218,6 +221,13 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
               {UNITA.map((u) => <option key={u} value={u}>{u}</option>)}
             </select>
           </span>
+        </Campo>
+        <Campo label="Suggerisce «finché lo mantiene»" title="D124: chi lo applica a mano si vede proporre la durata «finché l'origine lo mantiene» invece dei secondi. Vuoto = come il genitore">
+          <select className="input" value={m.origine} onChange={(e) => set({ origine: e.target.value })}>
+            <option value="">{genitore ? `come ${genitore.nome} (${genitore.durata_suggerita_origine ? "sì" : "no"})` : "no"}</option>
+            <option value="si">sì</option>
+            <option value="no">no</option>
+          </select>
         </Campo>
         <Campo label="Stack massimi" title="Quanti stack può accumulare. Vuoto = nessun limite">
           <input className="input num" inputMode="numeric" value={m.stack} placeholder={eredita(genitore?.stack_max) || "nessun limite"} onChange={(e) => set({ stack: e.target.value })} />

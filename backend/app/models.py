@@ -679,6 +679,9 @@ class Status(Base):
     eccezione_priorita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     polarita: Mapped[str] = mapped_column(String(8), nullable=False, default="cattivo", server_default="cattivo")
     durata_suggerita_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = perenne
+    # D124: il suggerimento è «finché l'origine lo mantiene» (vale più di `durata_suggerita_s`); vuoto = non
+    # dichiarato, si eredita
+    durata_suggerita_origine: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
     stack_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     diventa_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
@@ -783,6 +786,8 @@ class StatusIstanza(Base):
         CheckConstraint("blocco_grado IS NULL OR blocco_grado >= 1", name="blocco_grado"),
         CheckConstraint("blocco_rami IS NULL OR (blocco_abilita_id IS NOT NULL AND blocco_rami >= 0 AND blocco_rami <= 1)",
                         name="blocco_rami"),
+        # D124: «finché l'origine lo mantiene» è un terzo tipo di durata, accanto ai secondi e al perenne
+        CheckConstraint("finche_origine = 0 OR durata_s IS NULL", name="finche_origine"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -810,6 +815,14 @@ class StatusIstanza(Base):
     veicolo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     usata_da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True, default=None)
     origine_pg_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
+    # D124: chi l'ha causato quando non è un PG (D55 vale per ogni portatore: un PNG, l'esemplare di una creatura).
+    # Al più uno dei tre `usata_da_*` è pieno
+    usata_da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None)
+    usata_da_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="SET NULL"), nullable=True, default=None)
+    # D124, la durata «finché l'origine lo mantiene»: `durata_s` è vuoto e il tempo non la fa scadere; si toglie
+    # quando l'origine (`usata_da_*`, con l'abilità che lo mantiene) muore, perde l'abilità, smette di mantenerlo o
+    # non è più insieme al portatore (D126). Lo controlla app/status_istanze.py (`controlla_mantenuti`)
+    finche_origine: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # D89, il **blocco**: lo status limita un'abilità del portatore a un grado usabile più basso del suo, per la
     # durata dello status. `blocco_abilita_id` = l'abilità del catalogo, per id; `blocco_grado` = il grado usabile;
     # `blocco_rami` = moltiplicatore del progresso dei rami che ne discendono (vuoto o 1 = nessun effetto, 0 = fermi).
@@ -837,6 +850,32 @@ class StatusIstanzaAggiunta(Base):
     status_istanza_id: Mapped[int] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"), index=True)
     status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+
+
+# ---------- Il gruppo (D125, revisione 0043) ----------
+
+class Gruppo(Base):
+    """**Chi viaggia insieme** (D125): un nome e i suoi membri (`gruppo_membro`). Lo compone il Master. Non ha altre
+    proprietà. Fuori dagli scontri «alleati» sono i membri del proprio gruppo, e due portatori dello stesso gruppo
+    sono «insieme» (D126). Solo app/gruppi.py lo legge e lo scrive."""
+    __tablename__ = "gruppo"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80), nullable=False)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class GruppoMembro(Base):
+    """Un portatore in un gruppo (D125): un PG, un PNG o l'esemplare di una creatura. **Un portatore sta in un solo
+    gruppo alla volta** (le tre colonne sono uniche). Tolto il gruppo o il portatore, la riga se ne va con loro."""
+    __tablename__ = "gruppo_membro"
+    __table_args__ = (CheckConstraint(_UN_PORTATORE, name="portatore"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gruppo_id: Mapped[int] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
+    entrato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------

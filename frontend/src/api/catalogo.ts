@@ -96,6 +96,8 @@ export interface AllaScadenza { status_id: number; nome: string | null; secondi:
 /** Ciò che lo status dice di suo: vuoto = ereditato dal genitore (o non definito). */
 export interface StatusPropri {
   durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
+  /** D124: il suggerimento è «finché l'origine lo mantiene» (null = non dichiarato: si eredita) */
+  durata_suggerita_origine?: boolean | null;
   diventa_id: number | null; tipo_danno: string | null; alla_scadenza: AllaScadenza | null;
   /** D122: la regola di ramo come lo status la dichiara (null = non dichiarata: si eredita) */
   unibile: boolean | null; priorita: number | null; eccezione_priorita: number | null;
@@ -104,6 +106,8 @@ export interface StatusCat extends Voce {
   descrizione: string | null; parent_id: number | null; polarita: Polarita; dispellabile: boolean;
   /** valori effettivi, eredità compresa */
   durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
+  /** D124: il suggerimento è «finché l'origine lo mantiene» (null = non dichiarato: si eredita) */
+  durata_suggerita_origine?: boolean | null;
   diventa_id: number | null; tipo_danno: string | null;
   /** D113 §6: «alla scadenza applica», eredità compresa (la coppia si eredita intera) */
   alla_scadenza: AllaScadenza | null;
@@ -147,6 +151,7 @@ export interface StatusCorpo {
   genitori_ids?: number[]; unibile?: boolean | null; priorita?: number | null; eccezione_priorita?: number | null;
   flags?: string[]; stack_max?: number | null; soglia?: number | null; diventa_id?: number | null;
   durata_suggerita_s?: number | null; dispellabile?: boolean; tipo_danno?: string | null; danno_proprio?: boolean;
+  durata_suggerita_origine?: boolean | null;
   alias?: string[];
   /** D113: le righe dello status, tutte. (`bonus` e `comportamenti` non si mandano: il server risponde 422.) */
   modificatori?: RigaMod[];

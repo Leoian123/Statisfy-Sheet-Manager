@@ -17,6 +17,9 @@ export interface ActiveStatus {
   istanza?: number;
   /** Il giocatore non lo vede: arriva solo al Master (ai giocatori il server non lo manda). */
   nascosto?: boolean;
+  /** D124: dura «finché l'origine lo mantiene». `cb` = il combattente che lo mantiene (se è nello scontro), `chi` = il
+   *  portatore salvato ({pg_id: 3}), `chiave` = l'abilità con cui lo mantiene (la sua chiave nello scontro). */
+  finche_origine?: { cb?: string; chi?: Record<string, number>; chiave?: string };
 }
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
@@ -104,6 +107,8 @@ export interface Combatant {
   mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];
   azioni: { principale: number; bonus: number; reazione: number };
   abilita: CombatAbility[]; evocazione?: { fonte: string; turni: number };
+  /** D126: è uscito dallo scontro (fuga o uscita): non è più nell'ordine dei turni né insieme agli altri */
+  uscito?: boolean;
 }
 export interface Waiting {
   id: string; tipo: "reazione" | "canalizzazione" | "bomba" | "trappola"; fonte?: string; attore?: string;
@@ -165,6 +170,12 @@ export const battleApi = {
     request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>
     request<Battle>("POST", `/scontri/${enc(id)}/mantenuto/stop`, { version, attore, abilita }),
+  /** D124: il combattente smette volontariamente di mantenere gli status di una sua abilità (`abilita` = la chiave) */
+  smetti: (id: number, version: number, attore: string, abilita: string) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/mantenuti/smetti`, { version, attore, abilita }),
+  /** D126: il Master fa uscire un combattente dallo scontro (fuga o uscita) */
+  esce: (id: number, version: number, cid: string) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/esce`, { version }),
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
   adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),

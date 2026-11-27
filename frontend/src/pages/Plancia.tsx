@@ -170,10 +170,14 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
   const [quanto, setQuanto] = useState("8");
   const [unita, setUnita] = useState("h");
   const [regole, setRegole] = useState("");
+  // D125: chi riposa; si propongono i PG del gruppo (tutti se non c'è un gruppo), il Master li cambia
+  const [chi, setChi] = useState<Set<number>>(new Set());
   const secondi = secondiRiposo(quanto, unita);
   function askRest() {
     setConfirmRest(true);
+    setChi(new Set(board.party.map((p) => p.id)));
     tempoApi.contesti().then((r) => {
+      if (r.proposti?.length) setChi(new Set(r.proposti));
       if (!r.riposo) return;
       const d = durataRiposo(r.riposo.secondi);
       setQuanto(d.quanto); setUnita(d.unita);
@@ -187,7 +191,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
     if (secondi == null) return;
     setResting(true);
     try {
-      const out = await forgeApi.partyRest(undefined, secondi);
+      const out = await forgeApi.partyRest([...chi], secondi);
       toast("SISTEMA", righeRiposo(out.secondi, out.personaggi), { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }
@@ -212,11 +216,19 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
             <select className="input pl-rest-u" aria-label="Unità di tempo" value={unita} disabled={resting} onChange={(e) => setUnita(e.target.value)}>
               {UNITA_RIPOSO.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
             </select>
-            <button type="button" className="btn primary" disabled={resting || secondi == null} onClick={rest}
-              title={"Per tutti i PG passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
+            <span className="row pl-rest-chi" role="group" aria-label="Chi riposa">
+              {board.party.map((p) => (
+                <label key={p.id} className={`chip ${chi.has(p.id) ? "violet" : "muted"}`} title="Chi riposa: si propongono i PG del gruppo">
+                  <input type="checkbox" checked={chi.has(p.id)} disabled={resting}
+                    onChange={(e) => setChi((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })} /> {p.name}
+                </label>
+              ))}
+            </span>
+            <button type="button" className="btn primary" disabled={resting || secondi == null || chi.size === 0} onClick={rest}
+              title={"Per i PG scelti passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>
           </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={askRest}
-            title="Il gruppo riposa: per tutti i PG passa il tempo che indichi (proposto: 8 ore). Le risorse si rigenerano, gli status scalano e scadono, poi si tolgono quelli che il riposo rimuove. Gli altri status restano">☾ Riposo del gruppo</button>}
+            title="Il gruppo riposa: per i PG del gruppo (li puoi cambiare) passa il tempo che indichi (proposto: 8 ore). Le risorse si rigenerano, gli status scalano e scadono, poi si tolgono quelli che il riposo rimuove. Gli altri status restano">☾ Riposo del gruppo</button>}
         </div>
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>

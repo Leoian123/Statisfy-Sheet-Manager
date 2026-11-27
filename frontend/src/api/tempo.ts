@@ -28,7 +28,8 @@ export interface TempoEsito {
 
 export const tempoApi = {
   /** `riposo` = il contesto del «Riposo del gruppo» e la durata proposta, in secondi (vuoto se non ce n'è uno) */
-  contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null }>("GET", "/tempo/contesti"),
+  /** `proposti` = i PG che la scelta propone (D125: quelli del gruppo), modificabili */
+  contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null; proposti?: number[] }>("GET", "/tempo/contesti"),
   avanza: (charIds: number[], secondi: number, contestoId: number) =>
     request<TempoEsito>("POST", "/tempo/avanza", { char_ids: charIds, secondi, contesto_id: contestoId }),
 };

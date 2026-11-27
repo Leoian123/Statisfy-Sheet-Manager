@@ -356,7 +356,10 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op.startsWith("status_") && <>
             {statusF}
             {op !== "status_rimuovi" && <Num label="Stack" int min={1} max={99} value={a.stack} ph="1" onChange={(v) => setA("stack", v)} />}
-            {op === "status_applica" && turni}
+            {op === "status_applica" && !a.finche_origine && turni}
+            {op === "status_applica" && <Check label="Finché lo mantiene" checked={!!a.finche_origine}
+              title="Durata «finché l'origine lo mantiene» (D124): il tempo non lo fa scadere; finisce quando chi lo applica muore, perde questa abilità, smette di mantenerlo o non è più insieme a chi lo porta"
+              onChange={(v) => up((e) => { if (v) { e.azione.finche_origine = true; delete e.azione.turni; } else delete e.azione.finche_origine; })} />}
           </>}
           {op === "stat_mod" && <>
             <Txt label="Statistica" value={a.stat} max={20} list={k.statList} ph="es. difesa, STR" onChange={(v) => setA("stat", v)} />

@@ -68,13 +68,22 @@ a fine turno (`stato["scaduti"]`). Nessun nome di status nel programma: decide i
 `alla_scadenza` = {status_id, secondi}, lo stesso portatore riceve quello status, applicato come ogni status, con il
 tempo passato oltre la scadenza già tolto: `passa_tempo` e `Scorrere` usano lo stesso calcolo del motore
 (`status.alla_scadenza`). Togliere, dissolvere, combinare, la morte e il riposo non passano di qui.
+
+**«Finché l'origine lo mantiene» (D124).** Il terzo tipo di durata: `finche_origine` sulla riga, `durata_s` vuoto. Si
+sceglie quando lo status si applica (la meccanica, `Azione.finche_origine`; il Master a mano, indicando chi lo
+mantiene). L'origine è chi l'ha causato (`usata_da_pg_id`, `usata_da_npc_id`, `usata_da_creatura_id`: D55 vale per ogni
+portatore) con l'abilità (`origine_pg_abilita_id`, `origine_voce_id`). Il tempo non la fa scadere (`passa` la tratta
+come un perenne). Si toglie da sola, con `rimuovi`, quando l'origine muore, perde l'abilità, smette di mantenerla o
+non è più insieme al portatore (D126): lo decide `controlla_mantenuti`, che gira prima di ogni commit in cui è
+cambiato qualcosa che può farla finire (un'abilità o un portatore tolti, un gruppo cambiato, un'azione di scontro:
+`_dopo_flush`, `da_controllare`). Morte e riposo del portatore valgono come per gli altri status.
 """
 from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from . import avvisi, creature, rules
@@ -82,8 +91,8 @@ from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import (_VEICOLI_STATUS, Character, CreaturaIstanza, Npc, PgAbilita, Status, StatusIstanza,
-                     StatusIstanzaAggiunta, Voce)
+from .models import (_VEICOLI_STATUS, Character, CreaturaIstanza, Gruppo, GruppoMembro, Npc, PgAbilita, Scontro,
+                     Status, StatusIstanza, StatusIstanzaAggiunta, Voce)
 
 log = logging.getLogger("statisfy.status")
 
@@ -161,7 +170,8 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
             origine_pg_abilita_id: int | None = None, usata_da_pg_id: int | None = None,
             blocco_abilita_id: int | None = None, blocco_grado: int | None = None,
             blocco_rami: float | None = None, eccezione_priorita: int | None = None,
-            aggiunte: list[dict] | None = None) -> StatusIstanza:
+            aggiunte: list[dict] | None = None, finche_origine: bool = False, usata_da_npc_id: int | None = None,
+            usata_da_creatura_id: int | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
     `visibile` falso = il giocatore non lo vede (D53).
     L'origine (D55): `veicolo` dice come è arrivato (`mano`, `abilita`, `sistema`; vuoto = non registrato);
@@ -171,6 +181,8 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     `blocco_*` (D89): l'istanza limita un'abilità del portatore a un grado usabile (vedi `blocca`, che li valida).
     `eccezione_priorita` (D122) e `aggiunte` (D120, [{status_id, valore}]): ciò che le passive di chi l'ha applicata
     le hanno dato alla nascita (li decide il motore, `engine.add_status`).
+    `finche_origine` (D124): la durata è «finché l'origine lo mantiene» (`durata_s` non conta); l'origine è chi l'ha
+    causato, uno dei tre `usata_da_*`, e serve: senza, lo status non ha chi lo mantiene.
     Non controlla le regole del gioco (stack che si sommano, soglia, combinazioni): quelle stanno in
     `applica_con_regole` e nel motore, che finiscono qui. Non controlla nemmeno chi chiama: lo fanno le rotte."""
     if not isinstance(status_id, int) or isinstance(status_id, bool) or db.get(Status, status_id) is None:
@@ -179,6 +191,10 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
         raise IstanzaNonValida(f"La polarità di uno status è una fra: {', '.join(ST.POLARITA)}.")
     if veicolo is not None and veicolo not in VEICOLI:
         raise IstanzaNonValida(f"L'origine di uno status è una fra: {', '.join(VEICOLI)}.")
+    if finche_origine and usata_da_pg_id is None and usata_da_npc_id is None and usata_da_creatura_id is None:
+        raise IstanzaNonValida("«Finché l'origine lo mantiene»: indica chi lo mantiene.")
+    if finche_origine:
+        durata_s = None
     prima = _fonti_prima(db, p)
     r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
@@ -190,7 +206,8 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
                       blocco_abilita_id=blocco_abilita_id,
                       blocco_grado=blocco_grado if blocco_abilita_id is not None else None,
                       blocco_rami=blocco_rami if blocco_abilita_id is not None else None,
-                      eccezione_priorita=eccezione_priorita)
+                      eccezione_priorita=eccezione_priorita, finche_origine=bool(finche_origine),
+                      usata_da_npc_id=usata_da_npc_id, usata_da_creatura_id=usata_da_creatura_id)
     for a in aggiunte or ():
         if db.get(Status, a.get("status_id")) is not None:
             r.aggiunte.append(StatusIstanzaAggiunta(status_id=a["status_id"], valore=_valore(a.get("valore") or 0)))
@@ -354,15 +371,23 @@ def _fonti_cambiate(db: Session, p, prima: set[int] | None, applicata_da: int | 
 
 
 def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, valore=_STESSO, visibile=_STESSO,
-             scatto_s=_STESSO) -> StatusIstanza:
+             scatto_s=_STESSO, finche_origine=_STESSO) -> StatusIstanza:
     """**Modifica**: allunga, accorcia o rende perenne (`durata_s` vuoto) un'istanza, ne cambia gli stack o
     l'intensità, la mostra o la nasconde al giocatore (D53). Non tocca la definizione né le altre istanze (D4).
-    `scatto_s` è il conto dei secondi dall'ultimo scatto di un danno a turno perenne (D48): lo scrive solo il tempo."""
+    `scatto_s` è il conto dei secondi dall'ultimo scatto di un danno a turno perenne (D48): lo scrive solo il tempo.
+    **La durata è una sola fra tre (D124)**: dare `durata_s` (anche vuoto) toglie «finché l'origine lo mantiene»;
+    `finche_origine` = vero la rimette (serve che l'istanza abbia un'origine: chi l'ha causata)."""
     if visibile is not _STESSO:
         r.visibile_al_giocatore = bool(visibile)
     if scatto_s is not _STESSO:
         r.scatto_s = max(0, int(scatto_s)) % rules.TURNO_SECONDI
-    if durata_s is not _STESSO:
+    if finche_origine is not _STESSO and finche_origine:
+        if _chi_di(r) is None:
+            raise IstanzaNonValida("«Finché l'origine lo mantiene»: questo status non ricorda chi l'ha causato.")
+        r.finche_origine, r.durata_s = True, None
+    elif durata_s is not _STESSO or finche_origine is not _STESSO:
+        r.finche_origine = False
+    if durata_s is not _STESSO and not r.finche_origine:
         r.durata_s = _durata(durata_s)
     if stack is not _STESSO:
         r.stack = _stack(stack)
@@ -374,6 +399,37 @@ def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, 
 
 def istanza(db: Session, istanza_id: int) -> StatusIstanza | None:
     return db.get(StatusIstanza, istanza_id)
+
+
+# ---------------------------------------------------------------- l'origine come portatore (D55, D124)
+
+ORIGINE = {"usata_da_pg_id": "pg_id", "usata_da_npc_id": "npc_id", "usata_da_creatura_id": "creatura_id"}
+
+
+def _chi_di(r: StatusIstanza) -> dict | None:
+    """Chi ha causato l'istanza, come portatore: {"pg_id": 3}, {"npc_id": 2}, {"creatura_id": 7}; None se non lo
+    ricorda (il Master a mano, il programma, o il portatore non c'è più)."""
+    return next(({k: getattr(r, c)} for c, k in ORIGINE.items() if getattr(r, c) is not None), None)
+
+
+def _colonne_chi(chi: dict | None) -> dict:
+    """{"pg_id": 3} → le tre colonne `usata_da_*`."""
+    chi = chi or {}
+    return {c: chi.get(k) for c, k in ORIGINE.items()}
+
+
+def origine_di(db: Session, r: StatusIstanza) -> Portatore | None:
+    """Il portatore che ha causato l'istanza (e che la mantiene, se la durata è «finché l'origine lo mantiene»)."""
+    chi = _chi_di(r)
+    return portatore(db, chi) if chi else None
+
+
+def _mantenute_da(db: Session, p: Portatore) -> list[StatusIstanza]:
+    """Le istanze «finché l'origine lo mantiene» di cui `p` è l'origine, su chiunque siano."""
+    col = {Character: StatusIstanza.usata_da_pg_id, Npc: StatusIstanza.usata_da_npc_id,
+           CreaturaIstanza: StatusIstanza.usata_da_creatura_id}[type(p)]
+    return list(db.scalars(select(StatusIstanza).where(StatusIstanza.finche_origine.is_(True), col == p.id)
+                           .order_by(StatusIstanza.id)))
 
 
 def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
@@ -428,7 +484,9 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "aggiunte": [{"status_id": a.status_id, "nome": _nome_di_voce(db, a.status_id),
                                   "valore": rules.clean(a.valore), "flags": list(flags.get(a.status_id, ()))}
                                  for a in r.aggiunte],
-                    "eccezione": r.eccezione_priorita})
+                    "eccezione": r.eccezione_priorita,
+                    # D124: la durata «finché l'origine lo mantiene», e chi la mantiene (per id, il nome letto adesso)
+                    "finche_origine": bool(r.finche_origine), "origine": _origine_out(db, r)})
     tratti = _tratti(db, p)
     if tratti:
         flags = flags or {d["id"]: d["flags"] for d in ST.definizioni(db)}
@@ -440,9 +498,20 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "origine_voce_id": t["fonte_id"], "applicata_at": t.get("acquisito_at") or "", "visibile": True,
                     "flags": list(flags.get(t["status_id"], ())), "veicolo": "sistema", "origine_pg_abilita_id": None,
                     "origine_abilita": None, "usata_da_pg_id": None, "usata_da": None, "blocco": None,
-                    "aggiunte": [], "eccezione": None,
+                    "aggiunte": [], "eccezione": None, "finche_origine": False, "origine": None,
                     "tratto": {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo")}})
     return out
+
+
+def _origine_out(db: Session, r: StatusIstanza) -> dict | None:
+    """Chi ha causato l'istanza, come lo legge la scheda: {tipo (pg, npc, creatura), id, nome}; None se non lo
+    ricorda."""
+    chi = _chi_di(r)
+    p = portatore(db, chi) if chi else None
+    if p is None:
+        return None
+    tipo = next(t for t, m in TIPI.items() if isinstance(p, m))
+    return {"tipo": tipo, "id": p.id, "nome": nome_di(p)}
 
 
 def _tratti(db: Session, p: Portatore) -> list[dict]:
@@ -510,6 +579,10 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
         st["abilita"] = {"istanza": r.origine_pg_abilita_id, "voce": None}
     if r.usata_da_pg_id is not None:
         st["usata_da_pg"] = r.usata_da_pg_id
+    elif _chi_di(r) is not None:  # D124: chi l'ha causato non è un PG
+        st["usata_da"] = _chi_di(r)
+    if r.finche_origine:  # D124: chi lo mantiene, come portatore (nello scontro, il combattente che lo è)
+        st["finche_origine"] = {"chi": _chi_di(r) or {}}
     if not r.visibile_al_giocatore:
         st["nascosto"] = True
     if r.scatto_s:
@@ -549,7 +622,8 @@ def _campi(tab: dict, st: dict) -> dict:
     di_danno = voce is not None and (con_tipo or stat in ((tab.get("tipi_danno") or {}).get("tipi") or {}))
     tipo_voce = voce if di_danno else None
     statistica = voce if voce is not None and not di_danno else None
-    return {"durata_s": min(MAX_SECONDI, durata) if durata else None,
+    mantenuto = bool(st.get("finche_origine")) and not st["finche_origine"].get("solo_scontro")
+    return {"durata_s": min(MAX_SECONDI, durata) if durata and not mantenuto else None, "finche_origine": mantenuto,
             "stack": max(1, min(STACK_MAX, int(rules.num(st.get("stack")) or 1))),
             "valore": max(-1e9, min(1e9, float(rules.num(st.get("valore"))))),
             "etichetta": st.get("nome") if st.get("nome") and st.get("nome") != d.get("nome") else None,
@@ -595,6 +669,12 @@ def carica_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
             st["valore"] = rules.clean(r.valore)
         if ST.durata_di(st) != r.durata_s:
             ST.imposta_durata(st, r.durata_s)
+        if bool(st.get("finche_origine")) != bool(r.finche_origine) \
+                and not (st.get("finche_origine") or {}).get("solo_scontro"):  # D124: il Master ne ha cambiato la durata
+            if r.finche_origine:
+                st["finche_origine"] = {"chi": _chi_di(r) or {}}
+            else:
+                st.pop("finche_origine", None)
         if bool(st.get("nascosto")) == bool(r.visibile_al_giocatore):  # il Master lo ha mostrato o nascosto da fuori
             st.pop("nascosto", None) if r.visibile_al_giocatore else st.update(nascosto=True)
         if _aggiunte_di(st) != [(a.status_id, float(a.valore)) for a in r.aggiunte]:  # D120: ciò che ne resta
@@ -619,16 +699,21 @@ def _origine(db: Session, st: dict, veicolo: str, fonti: dict | None) -> dict:
     e la conserva. Lo stato di uno scontro aperto prima del passo 7c può avere ancora un nome al posto degli id: non
     indica nessuna istanza."""
     ab = st.get("abilita")
+    # chi l'ha causato, come portatore (D55, D124): scritto sull'istanza, altrimenti il combattente `fonte`
+    if "usata_da_pg" in st:
+        chi = {"pg_id": st["usata_da_pg"]} if st["usata_da_pg"] is not None else {}
+    else:
+        chi = st.get("usata_da") or (st.get("finche_origine") or {}).get("chi") or (fonti or {}).get(st.get("fonte")) or {}
     if ab:
-        pg = st["usata_da_pg"] if "usata_da_pg" in st else (fonti or {}).get(st.get("fonte"))
         ist = PA.istanza(db, ab.get("istanza")) if isinstance(ab, dict) and ab.get("istanza") is not None else None
         # la voce che l'ha causato: lo status da cui nasce per soglia, se c'è (tre Gelo → Congelato: è il Gelo, e
         # l'abilità resta nell'istanza); altrimenti la definizione dell'abilità
         voce = st.get("origine") if st.get("origine") is not None else (ist.abilita_id if ist is not None else None)
         return {"veicolo": "abilita", "origine_pg_abilita_id": ist.id if ist is not None else None,
-                "origine_voce_id": voce, "usata_da_pg_id": pg}
+                "origine_voce_id": voce, **_colonne_chi(chi)}
     return {"veicolo": st.get("veicolo") if st.get("veicolo") in VEICOLI else veicolo,
-            "origine_voce_id": st.get("origine")}
+            "origine_voce_id": st.get("origine"),
+            **(_colonne_chi(chi) if st.get("finche_origine") or st.get("usata_da") else {})}
 
 
 def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applicata_da: int | None = None,
@@ -648,13 +733,21 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
         campi = _campi(tab, st)
         r = righe.get(st.get("istanza"))
         if r is None or r.id in visti or r.status_id != st["status_id"]:
+            origine = _origine(db, st, veicolo, fonti)
+            if campi["finche_origine"] and all(origine.get(c) is None for c in ORIGINE):
+                # D124: lo mantiene chi non è un portatore salvato (un'evocazione): sulla riga è perenne, e lo
+                # scontro lo segue da sé finché dura (`solo_scontro`); alla chiusura finisce (non ha un gruppo)
+                campi["finche_origine"] = False
+                st["finche_origine"]["solo_scontro"] = True
             r = applica(db, p, st["status_id"], **campi, applicata_da=applicata_da,
-                        visibile=not st.get("nascosto"), **_origine(db, st, veicolo, fonti),
+                        visibile=not st.get("nascosto"), **origine,
                         aggiunte=[{"status_id": s, "valore": v} for s, v in _aggiunte_di(st)])
             st["istanza"] = r.id
         else:
-            if (r.durata_s, r.stack, r.valore) != (campi["durata_s"], campi["stack"], campi["valore"]):
-                modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"])
+            if (r.durata_s, r.stack, r.valore, bool(r.finche_origine)) != (
+                    campi["durata_s"], campi["stack"], campi["valore"], campi["finche_origine"]):
+                modifica(db, r, durata_s=campi["durata_s"], stack=campi["stack"], valore=campi["valore"],
+                         finche_origine=campi["finche_origine"] and _chi_di(r) is not None)
             if _aggiunte_di(st) != [(a.status_id, float(a.valore)) for a in r.aggiunte]:
                 _consuma_aggiunte(db, r, _aggiunte_di(st))
         visti.add(r.id)
@@ -692,9 +785,11 @@ def salva(db: Session, state: dict, applicata_da: int | None = None) -> None:
     un portatore (un'evocazione) tiene i suoi nello stato. `applicata_da` = l'utente che ha agito. Uno status nuovo
     che non viene da un'abilità (D55) lo ha messo il programma: veicolo `sistema`."""
     tab = state.get("catalogo_status") or {}
-    # quali combattenti sono PG: serve a scrivere chi ha usato l'abilità da cui nasce uno status (D55)
-    fonti = {cid: ST.portatore_di(cb).get("pg_id") for cid, cb in (state.get("combattenti") or {}).items()}
-    fonti = {cid: pg for cid, pg in fonti.items() if pg is not None}
+    # quali combattenti sono portatori salvati: serve a scrivere chi ha usato l'abilità da cui nasce uno status (D55;
+    # D124: anche un PNG o una creatura)
+    fonti = {cid: ST.portatore_di(cb) for cid, cb in (state.get("combattenti") or {}).items()}
+    fonti = {cid: chi for cid, chi in fonti.items() if chi}
+    da_controllare(db)  # D124, D126: chi è a terra o è uscito non mantiene più nulla, nemmeno su chi è fuori
     for cb in (state.get("combattenti") or {}).values():
         p = portatore(db, ST.portatore_di(cb))
         if p is None:
@@ -727,7 +822,7 @@ def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int 
 
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
                        valore: float = 0, chiave: str = "", applicata_da: int | None = None,
-                       visibile: bool = True, veicolo: str = "mano") -> dict:
+                       visibile: bool = True, veicolo: str = "mano", origine: Portatore | None = None) -> dict:
     """Il Master dà uno status a un portatore, in qualunque momento (D4). `rif` = id o nome dello status: va scelto dal
     catalogo, un nome che non c'è viene rifiutato. `durata_s` vuoto = perenne.
     È l'operazione «a mano», che le rotte riservano al Master (D55): l'origine scritta è `mano`. Il programma la usa
@@ -736,7 +831,10 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     trasforma, chi è rivelato non diventa invisibile, e una combinazione riconosciuta apre una richiesta al Master
     (D12) senza bloccare nulla. `visibile` falso = il giocatore non lo vede (D53); se si somma a uno che ha già, resta
     com'era quello. Ritorna {registro: cosa è successo, registro_pubblico, richieste: id delle richieste aperte,
-    status}."""
+    status}.
+    **`origine` (D124)**: la durata è «finché l'origine lo mantiene», e `origine` è chi lo mantiene (un portatore:
+    anche lo stesso `p`); `durata_s` non conta. Deve essere insieme a `p` (D126: lo stesso gruppo, o lo stesso
+    scontro), altrimenti lo status finirebbe subito."""
     tab = ST.per_scontro(db)
     sid = ST.risolvi(tab, rif)
     if sid is None:
@@ -745,8 +843,19 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
         raise IstanzaNonValida("Questo status è archiviato: non si applica più.")
     _durata(durata_s), _stack(stack), _valore(valore)
     state, cb = _stato_di(db, p, tab)
-    E.add_status(E.Ctx(state, None, None), cb, cb, sid, stack, valore=rules.clean(_valore(valore)),
-                 stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile)
+    src = cb
+    if origine is not None:
+        from . import gruppi  # import locale: gruppi usa questo modulo
+        if not gruppi.insieme(db, p, origine):
+            raise IstanzaNonValida(f"{nome_di(origine)} non è insieme a {nome_di(p)} (né nello stesso gruppo né nello "
+                                   "stesso scontro): non può mantenere uno status su di lui.")
+        if chiave_di(origine) != chiave_di(p):
+            src = {"id": "origine", "nome": nome_di(origine), "lato": "alleati", "vivo": True,
+                   "portatore": chiave_di(origine), "status": [], "mantenuti": [], "storico": []}
+            state["combattenti"]["origine"] = src
+    E.add_status(E.Ctx(state, None, None), src, cb, sid, stack, valore=rules.clean(_valore(valore)),
+                 stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile,
+                 finche_origine=origine is not None)
     return _esito(db, p, state, tab, applicata_da, veicolo)
 
 
@@ -1052,7 +1161,14 @@ def assorbi(db: Session, p: Portatore, danno: float) -> tuple[float, list[dict]]
 
 def alla_morte(db: Session, p: Portatore) -> list[dict]:
     """D50: alla morte il portatore perde gli status che ha addosso, tranne quelli con il flag `persiste_alla_morte`
-    (proprio o ereditato). Vale per benefici e dannosi. Con `rimuovi`. Ritorna [{nome, nascosto}] di quelli persi."""
+    (proprio o ereditato). Vale per benefici e dannosi. Con `rimuovi`. Ritorna [{nome, nascosto}] di quelli persi.
+    D124: chi muore smette anche di mantenere gli status che manteneva, su di sé e sugli altri (`rimuovi`)."""
+    persi_altrove = 0
+    for r in _mantenute_da(db, p):
+        persi_altrove += 1
+        rimuovi(db, r)
+    if persi_altrove:
+        log.info("D124: %s muore e smette di mantenere %s status.", nome_di(p), persi_altrove)
     righe = _righe(db, p)
     if not righe:
         return []
@@ -1088,3 +1204,125 @@ def di_base(db: Session, flag: str) -> dict | None:
     di base di quel flag: app/status.py, `FLAG_DI_BASE`). None se il catalogo non ne ha."""
     sid = (ST.per_scontro(db).get("base") or {}).get(flag)
     return next((d for d in ST.definizioni(db) if d["id"] == sid), None) if sid is not None else None
+
+
+# ---------------------------------------------------------------- D124, D126: chi mantiene che cosa
+
+CHIAVE_CONTROLLO = "statisfy_controlla_mantenuti"
+# Ciò che, tolto o cambiato, può far finire uno status «finché l'origine lo mantiene»: un'abilità (l'origine la perde),
+# un portatore (l'origine non c'è più), un gruppo (non sono più insieme)
+_TOCCANO = (PgAbilita, Character, Npc, CreaturaIstanza, Gruppo, GruppoMembro)
+
+
+def da_controllare(db: Session) -> None:
+    """Segna che prima del commit vanno controllati gli status mantenuti (`controlla_mantenuti`)."""
+    db.info[CHIAVE_CONTROLLO] = True
+
+
+def scontro_attivo(db: Session) -> dict | None:
+    """Lo stato dello scontro in corso (uno solo alla volta), o None."""
+    s = db.scalar(select(Scontro).where(Scontro.active.is_(True)).order_by(Scontro.id.desc()))
+    return (s.state or {}) if s is not None else None
+
+
+def in_scontro(stato: dict | None, p: Portatore | None) -> dict | None:
+    """Il combattente che il portatore è nello scontro `stato`; None se non ci è."""
+    if not stato or p is None:
+        return None
+    k = chiave_di(p)
+    return next((c for c in (stato.get("combattenti") or {}).values() if ST.portatore_di(c) == k), None)
+
+
+def _abilita_di(db: Session, r: StatusIstanza) -> int | None:
+    """La definizione dell'abilità da cui l'istanza nasce, per id (dall'istanza dell'abilità, se c'è ancora)."""
+    ist = PA.istanza(db, r.origine_pg_abilita_id) if r.origine_pg_abilita_id is not None else None
+    return ist.abilita_id if ist is not None else r.origine_voce_id
+
+
+def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | None:
+    """**Perché uno status «finché l'origine lo mantiene» non è più mantenuto** (D124), oppure None se lo è ancora:
+    l'origine non c'è più o è morta (un esemplare non vivo, un combattente a terra nello scontro in corso), ha perso
+    l'abilità che lo mantiene, oppure non è più insieme al portatore (D126, `gruppi.insieme`)."""
+    from . import gruppi  # import locale: gruppi usa questo modulo
+    chi_porta = portatore_di(db, r)
+    if chi_porta is None:
+        return None
+    origine = origine_di(db, r)
+    if origine is None:
+        return "chi lo manteneva non c'è più"
+    nome = nome_di(origine)
+    if isinstance(origine, CreaturaIstanza) and not origine.viva:
+        return f"{nome} è morto"
+    cb = in_scontro(stato, origine)
+    if cb is not None and not cb.get("vivo", True):
+        return f"{nome} è a terra"
+    if r.veicolo == "abilita" and isinstance(origine, (Character, Npc)) and r.origine_pg_abilita_id is None \
+            and r.origine_voce_id is not None:
+        voce = db.get(Voce, r.origine_voce_id)
+        if voce is not None and voce.tipo == "abilita" and PA.conosce(db, origine, voce.id) is None:
+            return f"{nome} non ha più «{voce.nome}»"
+    if not gruppi.insieme(db, chi_porta, origine, stato):
+        return f"{nome} non è più insieme a {nome_di(chi_porta)}"
+    return None
+
+
+def controlla_mantenuti(db: Session) -> list[dict]:
+    """**Toglie, con `rimuovi`, gli status «finché l'origine lo mantiene» che nessuno mantiene più** (D124): vale
+    dentro e fuori dagli scontri. Ritorna [{id, nome, portatore, perche}] di quelli tolti; ogni fine va nel registro
+    del server e, su un PG, nel registro del combattimento (se lo status è visibile al giocatore)."""
+    righe = list(db.scalars(select(StatusIstanza).where(StatusIstanza.finche_origine.is_(True))
+                            .order_by(StatusIstanza.id).execution_options(populate_existing=True)))
+    if not righe:
+        return []
+    stato = scontro_attivo(db)
+    out = []
+    for r in righe:
+        perche = perche_finisce(db, r, stato)
+        if perche is None:
+            continue
+        p = portatore_di(db, r)
+        nome = r.etichetta or db.get(Status, r.status_id).voce.nome
+        out.append({"id": r.id, "nome": nome, "portatore": nome_di(p), "perche": perche})
+        if isinstance(p, Character) and r.visibile_al_giocatore:
+            combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(p.combat or {})}
+            rules.add_log(combat, f"{nome} finisce: {perche}."[:200])
+            p.combat = combat
+        rimuovi(db, r)
+    for x in out:
+        log.info("D124: «%s» finisce su %s (istanza %s): %s.", x["nome"], x["portatore"], x["id"], x["perche"])
+    return out
+
+
+def smetti_di_mantenere(db: Session, origine: Portatore, abilita_id: int | None = None) -> list[dict]:
+    """**L'origine smette volontariamente di mantenere** gli status che mantiene (D124), su di sé e sugli altri;
+    `abilita_id` = solo quelli nati da quell'abilità (la definizione, per id). Con `rimuovi`. Ritorna
+    [{id, nome, portatore}] di quelli tolti."""
+    out = []
+    for r in _mantenute_da(db, origine):
+        if abilita_id is not None and _abilita_di(db, r) != abilita_id:
+            continue
+        p = portatore_di(db, r)
+        out.append({"id": r.id, "nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "portatore": nome_di(p)})
+        rimuovi(db, r)
+    return out
+
+
+@event.listens_for(Session, "after_flush")
+def _dopo_flush(session: Session, _ctx) -> None:
+    """Un'abilità, un portatore o un gruppo tolti, un membro aggiunto: prima del commit si controlla chi mantiene che
+    cosa (D124, D126)."""
+    if any(isinstance(o, _TOCCANO) for o in session.deleted) or any(isinstance(o, GruppoMembro) for o in session.new):
+        session.info[CHIAVE_CONTROLLO] = True
+
+
+@event.listens_for(Session, "before_commit")
+def _prima_del_commit(session: Session) -> None:
+    """Prima di ogni commit segnato (`da_controllare`, `_dopo_flush`): `controlla_mantenuti`, finché togliere uno
+    status non fa finire altro (uno status che concedeva un'abilità, D81). Al più cinque giri."""
+    for _ in range(5):
+        if not session.info.get(CHIAVE_CONTROLLO):
+            return
+        session.flush()
+        session.info.pop(CHIAVE_CONTROLLO, None)
+        controlla_mantenuti(session)
+        session.flush()

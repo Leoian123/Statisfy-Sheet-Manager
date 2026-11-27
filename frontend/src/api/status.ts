@@ -9,6 +9,8 @@ export type { StatusAddosso };
 export interface StatusDef {
   id: number; nome: string; descrizione: string | null; polarita: "buono" | "cattivo";
   durata_suggerita_s: number | null; stack_max: number | null; archiviata: boolean;
+  /** D124: chi lo applica si vede proporre «finché l'origine lo mantiene» */
+  durata_suggerita_origine?: boolean;
 }
 export type TipoPortatore = "pg" | "npc" | "creatura";
 export interface Addosso {
@@ -26,8 +28,20 @@ export interface ApplicaStatus {
   status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean;
   /** D89: lo status limita un'abilità del personaggio a un grado usabile, finché dura */
   blocco?: { abilita_id: number; grado: number; rami?: number };
+  /** D124: la durata è «finché l'origine lo mantiene», e l'origine è questo portatore (anche chi lo riceve) */
+  origine?: { tipo: TipoPortatore; id: number };
 }
-export interface ModificaStatus { durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
+export interface ModificaStatus {
+  durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean;
+  /** D124: la durata torna «finché l'origine lo mantiene» */
+  finche_origine?: boolean;
+}
+
+/** «finché Kelvin lo mantiene» (D124), oppure la durata in secondi, oppure «perenne». */
+export function durataDi(s: Pick<StatusAddosso, "durata_s" | "finche_origine" | "origine">, perenne = "perenne"): string {
+  if (s.finche_origine) return `finché ${s.origine?.nome ?? "l'origine"} lo mantiene`;
+  return s.durata_s == null ? perenne : durataStatus(s.durata_s);
+}
 
 export const statusApi = {
   catalogo: () => request<{ status: StatusDef[] }>("GET", "/status"),

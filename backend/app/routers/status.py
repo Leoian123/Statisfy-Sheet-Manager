@@ -86,6 +86,8 @@ class StatusIn(BaseModel):
     soglia: int | None = Field(None, ge=1, le=SI.STACK_MAX)
     diventa_id: int | None = None
     durata_suggerita_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
+    # D124: chi lo applica si vede proporre «finché l'origine lo mantiene» (vuoto = ereditato)
+    durata_suggerita_origine: bool | None = None
     dispellabile: bool | None = None
     tipo_danno: str | None = Field(None, max_length=40)
     danno_proprio: bool = False
@@ -134,7 +136,7 @@ def _catalogo(db: Session, **extra) -> dict:
         # cui deriva (`da_id`), che chi lo ha addosso riceve allo stesso modo (D81)
         "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "genitori_ids", "polarita",
                                          "unibile", "priorita", "eccezione_priorita",
-                                         "durata_suggerita_s", "stack_max", "soglia", "diventa_id", "dispellabile",
+                                         "durata_suggerita_s", "durata_suggerita_origine", "stack_max", "soglia", "diventa_id", "dispellabile",
                                          "tipo_danno", "flags", "alias", "propri", "archiviata", "alla_scadenza",
                                          "modificatori", "modificatori_ereditati")},
                     "concessioni": conc.get(d["id"], []),
@@ -290,13 +292,23 @@ class BloccoIn(BaseModel):
     rami: float = Field(1, ge=0, le=1, allow_inf_nan=False)
 
 
+class OrigineIn(BaseModel):
+    """Chi mantiene uno status (D124): un portatore."""
+    model_config = ConfigDict(extra="forbid")
+    tipo: Tipo
+    id: int
+
+
 class ApplicaIn(BaseModel):
     """`status` = id oppure nome dello status del catalogo. Durata: `durata_s` in secondi, oppure `perenne`; senza
     nessuno dei due vale la durata suggerita dello status e, se non ne ha, resta finché non viene rimosso.
     `visibile` falso = il giocatore non lo vede (D53): lo status agisce comunque.
-    `blocco` (D89): lo status limita un'abilità del personaggio a un grado usabile."""
+    `blocco` (D89): lo status limita un'abilità del personaggio a un grado usabile.
+    `origine` (D124): la durata è «finché l'origine lo mantiene», e l'origine è questo portatore ({tipo, id}: anche
+    chi riceve lo status); `durata_s` e `perenne` allora non si indicano."""
     model_config = ConfigDict(extra="forbid")
     blocco: BloccoIn | None = None
+    origine: OrigineIn | None = None
     status: int | str
     durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
     perenne: bool = False
@@ -308,10 +320,12 @@ class ApplicaIn(BaseModel):
 
 class ModificaIn(BaseModel):
     """Solo i campi indicati cambiano. `perenne` toglie la scadenza; `durata_s` la imposta (allunga o accorcia);
-    `visibile` mostra o nasconde lo status al giocatore (D53)."""
+    `visibile` mostra o nasconde lo status al giocatore (D53). `finche_origine` (D124) = la durata torna «finché
+    l'origine lo mantiene» (l'istanza deve ricordare chi l'ha causata); `durata_s` o `perenne` la tolgono."""
     model_config = ConfigDict(extra="forbid")
     durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
     perenne: bool = False
+    finche_origine: bool = False
     stack: int | None = Field(None, ge=1, le=SI.STACK_MAX)
     valore: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     visibile: bool | None = None
@@ -369,9 +383,17 @@ def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_
             _annota(p, [f"Master: {testo}"])
         db.commit()
         return {**_addosso(db, p), "registro": [testo], "richieste": []}
+    origine = None
+    if data.origine is not None:  # D124: «finché l'origine lo mantiene»
+        if data.durata_s is not None or data.perenne or data.blocco is not None:
+            raise HTTPException(422, "«Finché l'origine lo mantiene» è una durata: non si indica insieme ai secondi, a "
+                                     "«perenne» o a un blocco.")
+        origine = _portatore(db, data.origine.tipo, data.origine.id)
+        durata = None
     try:
         esito = SI.applica_con_regole(db, p, data.status, durata_s=durata, stack=data.stack, valore=data.valore,
-                                      chiave=data.chiave, applicata_da=user.id, visibile=data.visibile)
+                                      chiave=data.chiave, applicata_da=user.id, visibile=data.visibile,
+                                      origine=origine)
     except SI.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     _annota(p, [f"Master: {r}" for r in esito["registro_pubblico"]])
@@ -393,8 +415,12 @@ def modifica(iid: int, data: ModificaIn, db: Session = Depends(get_db)):
     r, p = _istanza(db, iid)
     if data.perenne and data.durata_s is not None:
         raise HTTPException(422, "Indica la durata oppure «perenne», non entrambi.")
+    if data.finche_origine and (data.perenne or data.durata_s is not None):
+        raise HTTPException(422, "Indica una durata sola: i secondi, «perenne» o «finché l'origine lo mantiene».")
     campi: dict = {}
-    if data.perenne:
+    if data.finche_origine:
+        campi["finche_origine"] = True
+    elif data.perenne:
         campi["durata_s"] = None
     elif data.durata_s is not None:
         campi["durata_s"] = data.durata_s

@@ -53,6 +53,8 @@ export function TempoWin() {
         setContesti(r.contesti); setTurno(r.turno_secondi);
         // di partenza il primo contesto che non è quello del turno di scontro: qui il tempo passa fuori dagli scontri
         setCtx((r.contesti.find((c) => !c.turno_scontro) ?? r.contesti[0])?.id ?? null);
+        // D125: si propongono i PG del gruppo; il Master li cambia
+        if (r.proposti?.length) setChi((prev) => (prev.size ? prev : new Set(r.proposti)));
       })
       .catch((e) => { if (alive) setLoadErr(errorText(e)); });
     return () => { alive = false; };

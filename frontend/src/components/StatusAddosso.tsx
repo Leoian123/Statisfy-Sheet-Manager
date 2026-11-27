@@ -5,10 +5,13 @@
    nascosto agisce comunque, ma il server non lo manda al giocatore. Le regole (stack che si sommano, soglie,
    combinazioni) le applica il server.
    D89: applicando uno status il Master può farne il **blocco** di un'abilità del personaggio: finché dura, l'abilità
-   si usa al grado indicato, e il progresso dei rami che ne discendono può essere rallentato o fermato. */
+   si usa al grado indicato, e il progresso dei rami che ne discendono può essere rallentato o fermato.
+   D124: la durata può essere «finché l'origine lo mantiene»: il Master sceglie chi lo mantiene (il personaggio stesso
+   o un altro portatore insieme a lui, D126); il tempo non la fa scadere. */
 import { useState } from "react";
 import { api, errorText } from "../api/client";
-import { durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
+import { gruppiApi } from "../api/gruppi";
+import { durataDi, durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef, type TipoPortatore } from "../api/status";
 import { origineStatus } from "../lib/status";
 import type { Character } from "../api/types";
 import { n } from "../lib/format";
@@ -24,15 +27,16 @@ const UNITA: { key: string; label: string; secondi: number }[] = [
 ];
 type Durata = { quanto: string; unita: string };
 
-/** Secondi scelti nel modulo; null = perenne; undefined = non valido. */
+/** Secondi scelti nel modulo; null = perenne o «finché l'origine lo mantiene» (`unita` = "origine"); undefined = non valido. */
 function secondi(d: Durata): number | null | undefined {
-  if (d.unita === "perenne") return null;
+  if (d.unita === "perenne" || d.unita === "origine") return null;
   const s = Math.round(Number(d.quanto) * (UNITA.find((u) => u.key === d.unita)?.secondi ?? 0));
   return Number.isFinite(s) && s > 0 ? s : undefined;
 }
 
 /** La durata suggerita di uno status come valori del modulo: in turni finché sono turni interi e pochi. */
-function suggerita(s: number | null | undefined): Durata {
+function suggerita(s: number | null | undefined, origine = false): Durata {
+  if (origine) return { quanto: "3", unita: "origine" };
   if (s == null) return { quanto: "3", unita: "perenne" };
   for (const u of [UNITA[3], UNITA[2], UNITA[1]]) if (s >= u.secondi && s % u.secondi === 0) return { quanto: String(s / u.secondi), unita: u.key };
   return { quanto: String(Math.ceil(s / 6)), unita: "t" };
@@ -43,6 +47,7 @@ function tip(s: Riga): string {
     `${s.nome}${s.stack > 1 ? ` ×${n(s.stack)}` : ""}${s.descrizione ? ` — ${s.descrizione}` : ""}`,
     s.visibile === false ? "Nascosto al giocatore: agisce, ma lui non lo vede" : "",
     s.tratto ? `Lo ha finché possiede «${s.tratto.fonte}»: perdendolo, lo perde` :
+    s.finche_origine ? `Dura finché ${s.origine?.nome ?? "l'origine"} lo mantiene: il tempo non lo fa scadere; finisce se muore, perde l'abilità, smette di mantenerlo o non è più insieme a chi lo porta` :
     s.durata_s == null ? "Perenne: resta finché non viene rimosso" : `Restano ${durataStatus(s.durata_s)} (${n(s.durata_s)} s): scala quando passa il tempo`,
     s.valore ? `Intensità ${n(s.valore)}${s.chiave ? ` · ${s.chiave}` : ""}` : s.chiave,
     s.blocco ? `Limita «${s.blocco.abilita}» al grado ${romano(s.blocco.grado)}: finché dura la usa a quel grado`
@@ -51,16 +56,18 @@ function tip(s: Riga): string {
   ].filter(Boolean).join("\n");
 }
 
-function DurataFields({ id, d, set }: { id: string; d: Durata; set: (d: Durata) => void }) {
+function DurataFields({ id, d, set, origine }: { id: string; d: Durata; set: (d: Durata) => void; origine?: boolean }) {
+  const senzaNumero = d.unita === "perenne" || d.unita === "origine";
   return (
     <>
       <div className="field pg-st-num"><label className="label" htmlFor={`${id}-q`}>Durata</label>
-        <input className="input num" id={`${id}-q`} type="number" min={1} inputMode="numeric" value={d.unita === "perenne" ? "" : d.quanto}
-          disabled={d.unita === "perenne"} onChange={(e) => set({ ...d, quanto: e.target.value })} /></div>
+        <input className="input num" id={`${id}-q`} type="number" min={1} inputMode="numeric" value={senzaNumero ? "" : d.quanto}
+          disabled={senzaNumero} onChange={(e) => set({ ...d, quanto: e.target.value })} /></div>
       <div className="field pg-st-num"><label className="label" htmlFor={`${id}-u`}>Unità</label>
         <select className="input" id={`${id}-u`} value={d.unita} onChange={(e) => set({ ...d, unita: e.target.value })}>
           {UNITA.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
           <option value="perenne">perenne</option>
+          {origine && <option value="origine">finché lo mantiene</option>}
         </select></div>
     </>
   );
@@ -93,6 +100,9 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   const [edit, setEdit] = useState<number | null>(null);
   const [nuova, setNuova] = useState<Durata>({ quanto: "3", unita: "t" });
   const [stack, setStack] = useState("1");
+  // D124: chi mantiene lo status, "tipo:id"; vuoto = il personaggio stesso
+  const [origine, setOrigine] = useState("");
+  const [portatori, setPortatori] = useState<{ tipo: TipoPortatore; id: number; nome: string }[]>([]);
 
   async function apri() {
     setAddOpen(true); setError(null);
@@ -101,6 +111,9 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
       const r = await statusApi.catalogo();
       const scelte = r.status.filter((s) => !s.archiviata).sort((a, b) => a.nome.localeCompare(b.nome, "it"));
       setCatalogo(scelte); scegli(scelte[0]?.id ?? null, scelte);
+      const g = await gruppiApi.elenco();  // chi può mantenere uno status (D124): i portatori
+      setPortatori((["pg", "npc", "creatura"] as TipoPortatore[]).flatMap((t) => g.portatori[t].map((p) => ({ tipo: t, ...p })))
+        .filter((p) => !(p.tipo === "pg" && p.id === c.id)));
     } catch (e) { setError(errorText(e)); }
   }
 
@@ -108,7 +121,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   function scegli(id: number | null, elenco: StatusDef[] | null = catalogo) {
     setScelto(id);
     const d = elenco?.find((s) => s.id === id);
-    if (d) setDurata(suggerita(d.durata_suggerita_s));
+    if (d) setDurata(suggerita(d.durata_suggerita_s, d.durata_suggerita_origine));
   }
 
   // ogni modifica passa dal server e poi rilegge la scheda: gli status mostrati sono sempre quelli salvati
@@ -121,7 +134,10 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     let esito: Awaited<ReturnType<typeof statusApi.applica>> | undefined;
     const out = await fai(async () => {
       esito = await statusApi.applica("pg", c.id, {
-        status: scelto, ...(s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}),
+        status: scelto,
+        ...(durata.unita === "origine"
+          ? { origine: origine ? { tipo: origine.split(":")[0] as TipoPortatore, id: Number(origine.split(":")[1]) } : { tipo: "pg" as const, id: c.id } }
+          : s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}),
         ...(visibile ? {} : { visibile: false }),
         ...(blocco.abilita ? { blocco: { abilita_id: Number(blocco.abilita), grado: bloccoGrado, rami: bloccoRami } } : {}),
       });
@@ -134,7 +150,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   function modifica(s: Riga) {
     setEdit(edit === s.id ? null : s.id);
     setStack(String(s.stack));
-    setNuova(s.durata_s == null ? { quanto: "3", unita: "perenne" } : { quanto: String(s.turni), unita: "t" });
+    setNuova(s.finche_origine ? { quanto: "3", unita: "origine" } : s.durata_s == null ? { quanto: "3", unita: "perenne" } : { quanto: String(s.turni), unita: "t" });
   }
 
   async function salva(s: Riga) {
@@ -143,7 +159,8 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     if (sec === undefined || !(st >= 1)) return;
     if (s.id == null) return;
     const id = s.id;
-    const out = await fai(() => statusApi.modifica(id, { ...(sec == null ? { perenne: true } : { durata_s: sec }), stack: st }));
+    const durataNuova = nuova.unita === "origine" ? { finche_origine: true } : sec == null ? { perenne: true } : { durata_s: sec };
+    const out = await fai(() => statusApi.modifica(id, { ...durataNuova, stack: st }));
     if (out) setEdit(null);
   }
 
@@ -164,7 +181,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
             {s.blocco && <span className="chip warn" title={tip(s)}>{s.blocco.abilita} → {romano(s.blocco.grado)}</span>}
             {s.tratto && <span className="chip gold" title={`Lo ha finché possiede «${s.tratto.fonte}»: non si modifica e non si toglie da qui, si perde con ciò che lo concede`}>da {s.tratto.fonte}</span>}
             <span className="small pg-list-txt">{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
-            <span className="lu-turns">{s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}</span>
+            <span className="lu-turns">{durataDi(s)}</span>
             {master && s.id != null && (() => { const id = s.id; return (
               <>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica ${s.nome}`} aria-expanded={edit === s.id}
@@ -179,7 +196,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
             ); })()}
             {master && s.id != null && edit === s.id && (
               <div className="lu-form pg-st-form anim-in">
-                <DurataFields id={`pg-st-e${s.id}`} d={nuova} set={setNuova} />
+                <DurataFields id={`pg-st-e${s.id}`} d={nuova} set={setNuova} origine={!!s.origine} />
                 <div className="field pg-st-num"><label className="label" htmlFor={`pg-st-e${s.id}-s`}>Stack</label>
                   <input className="input num" id={`pg-st-e${s.id}-s`} type="number" min={1} max={99} inputMode="numeric" value={stack} onChange={(e) => setStack(e.target.value)} /></div>
                 <div className="row">
@@ -200,7 +217,12 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
                 onChange={(e) => scegli(Number(e.target.value))}>
                 {catalogo.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.polarita === "buono" ? " (+)" : " (−)"}</option>)}
               </select></div>
-            <DurataFields id="pg-st-a" d={durata} set={setDurata} />
+            <DurataFields id="pg-st-a" d={durata} set={setDurata} origine />
+            {durata.unita === "origine" && <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-o" title="Chi mantiene lo status (D124): deve essere insieme al personaggio, nello stesso gruppo o nello stesso scontro">Chi lo mantiene</label>
+              <select className="input" id="pg-st-o" value={origine} onChange={(e) => setOrigine(e.target.value)}>
+                <option value="">{c.name}</option>
+                {portatori.map((p) => <option key={`${p.tipo}:${p.id}`} value={`${p.tipo}:${p.id}`}>{p.nome}{p.tipo === "pg" ? "" : p.tipo === "npc" ? " (PNG)" : " (creatura)"}</option>)}
+              </select></div>}
             <div className="field pg-st-num"><label className="label" htmlFor="pg-st-v" title="Quanto è forte: danni a turno, percentuale, danni assorbiti… secondo lo status">Intensità</label>
               <input className="input num" id="pg-st-v" type="number" inputMode="decimal" placeholder="0" value={valore} onChange={(e) => setValore(e.target.value)} /></div>
             <label className="lu-check small pg-st-vis" htmlFor="pg-st-vis" title="Se lo togli, il giocatore non vede lo status: agisce comunque, e nei registri che lui legge non viene nominato">

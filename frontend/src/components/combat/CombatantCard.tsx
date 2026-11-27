@@ -24,7 +24,8 @@ export function statusText(s: ActiveStatus): string {
 }
 
 function StatusChip({ s }: { s: ActiveStatus }) {
-  const tip = `${s.nome}${s.turni ? ` · ${s.turni} ${s.turni === 1 ? "turno" : "turni"}` : " · finché non viene rimosso"}`
+  const tip = `${s.nome}${s.finche_origine ? " · finché chi lo applica lo mantiene"
+    : s.turni ? ` · ${s.turni} ${s.turni === 1 ? "turno" : "turni"}` : " · finché non viene rimosso"}`
     + (s.mod?.scudo ? ` · assorbe ${ni(s.valore)}` : "")
     + (s.nascosto ? " · nascosto al giocatore" : "");
   return (
@@ -43,9 +44,14 @@ interface Props {
   showRes: boolean;
   master: boolean;
   onAdjust?: (patch: AdjustPatch) => void;
+  /** D126: il Master lo fa uscire dallo scontro */
+  onLeave?: () => void;
+  /** D124: le abilità con cui mantiene degli status ({chiave, nome}) e come smettere (chi lo controlla) */
+  mantiene?: { chiave: string; nome: string }[];
+  onSmetti?: (chiave: string) => void;
 }
 
-export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust }: Props) {
+export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust, onLeave, mantiene, onSmetti }: Props) {
   const [edit, setEdit] = useState(false);
   const [hp, setHp] = useState("");
   const sh = shieldOf(c);
@@ -56,6 +62,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
         <b className="cb-name">{current && <span className="cb-cur" aria-label="Turno attuale">▶</span>}{c.nome}</b>
         {c.evocazione && <span className="chip muted xs">evocazione{c.evocazione.turni ? ` · ${c.evocazione.turni}t` : ""}</span>}
         {!c.vivo && <span className="chip bad xs">a terra</span>}
+        {c.uscito && <span className="chip muted xs" title="È uscito dallo scontro: non è più insieme agli altri combattenti">uscito</span>}
         <span className="spacer" />
         {selectable && c.vivo && (
           <button type="button" className={`btn cb-pick${selected ? " primary" : ""}`} aria-pressed={selected} onClick={onToggle}>
@@ -84,6 +91,14 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           {c.mantenuti.map((m) => <span key={m.abilita} className="chip violet cb-st" title={`Mantiene ${m.nome ?? m.abilita} da ${m.turni} turni`}>↻ {m.nome ?? m.abilita}</span>)}
         </div>
       )}
+      {onSmetti && (mantiene ?? []).length > 0 && (
+        <div className="cb-sts">
+          {(mantiene ?? []).map((m) => (
+            <button key={m.chiave} type="button" className="btn ghost cb-mini" onClick={() => onSmetti(m.chiave)}
+              title={`${c.nome} smette di mantenere gli status di «${m.nome}»: si tolgono da tutti`}>Smetti: {m.nome}</button>
+          ))}
+        </div>
+      )}
       <div className="cb-meta xs muted">
         <span>{c.posizione}</span>
         {c.iniziativa != null && <span title="Iniziativa">ini {c.iniziativa}</span>}
@@ -105,6 +120,9 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
             value={hp} onChange={(e) => setHp(e.target.value)} />
           <button type="button" className="btn" disabled={hp === ""} onClick={() => { onAdjust({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
           <button type="button" className="btn" onClick={() => onAdjust({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
+          {onLeave && !c.uscito && <button type="button" className="btn"
+            title="Fuga o uscita (D126): non è più insieme agli altri combattenti; ciò che manteneva su di loro finisce, e perde ciò che loro mantenevano su di lui"
+            onClick={() => { if (window.confirm(`${c.nome} esce dallo scontro?`)) onLeave(); }}>Esce dallo scontro</button>}
           {c.status.map((s, i) => (
             <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>
           ))}

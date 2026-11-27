@@ -174,6 +174,9 @@ class Ctx:
         # D55: l'abilità i cui effetti si stanno applicando, cioè l'origine di uno status: {istanza, voce} per id
         # (vuoti per ciò che non è un'istanza del catalogo). None = nessuna abilità
         self.abilita: dict | None = None
+        self.chiave_abilita = ""  # D124: la chiave nello scontro (`kid`) dell'abilità i cui effetti si applicano
+        # D125: se non è None, gli effetti raggiungono solo questi combattenti (chi entra a scontro iniziato)
+        self.solo: set | None = None
         # D112: {id del combattente: l'azione che sta compiendo} = {attivi (le definizioni in uso con i loro
         # antenati), istanza (l'istanza dell'abilità usata)}: `contesto_azione`. Chi non è qui **non sta agendo**:
         # di lui valgono solo le abilità passive senza condizione d'uso
@@ -308,7 +311,8 @@ def C(s: dict, cid: str) -> dict:
 
 
 def alive(s: dict) -> list[dict]:
-    return [c for c in s["combattenti"].values() if c.get("vivo", True)]
+    """Chi è nello scontro e in piedi: non a terra e non uscito (D126, `esce`)."""
+    return [c for c in s["combattenti"].values() if c.get("vivo", True) and not c.get("uscito")]
 
 
 def enemies_of(s: dict, c: dict) -> list[dict]:
@@ -1299,18 +1303,20 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
         ctx.accoda("morte_alleato", a["id"], tgt["id"])
     # Le evocazioni di chi muore svaniscono; i mantenuti si interrompono
     tgt["mantenuti"] = []
+    lascia_mantenuti(ctx, tgt, su_se=True)  # D124: gli status che manteneva finiscono, anche su di sé
     for c in list(ctx.s["combattenti"].values()):
         ev = c.get("evocazione") or {}
         if ev.get("fonte") == tgt["id"] and c.get("vivo", True):
             c["vivo"] = False
             ctx.log(f"{c['nome']} svanisce.", "morte")
+            lascia_mantenuti(ctx, c, su_se=True)
 
 
 # ---------- Status ----------
 
 def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int = 0, valore: float = 0,
                stat_key: str = "", polarita: str = "", etichetta: str = "", durata_s: int | None = None,
-               origine: int | None = None, nascosto: bool = False) -> dict | None:
+               origine: int | None = None, nascosto: bool = False, finche_origine: bool = False) -> dict | None:
     """Applica uno status. `rif` è l'id della definizione oppure ciò che una meccanica scrive (il nome): diventa un id
     in un punto solo (`status.risolvi`). Se non è nel catalogo resta un'etichetta senza meccanica (`status_id` None).
     `etichetta` = testo mostrato al posto del nome della definizione («Forma: Lupo», «Modifica: precisione»): in quel
@@ -1330,9 +1336,15 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     **La regola di ramo (D122)**: uno status nuovo che non può convivere con uno già addosso passa da
     `status.regola_di_ramo`: resta il derivato, poi la priorità più alta, poi il nuovo; l'altro si toglie. Lo stesso
     status riapplicato segue gli stack. Uno status posseduto come tratto (passo 9) non si toglie: se dovrebbe
-    lasciare il posto, è il nuovo a non applicarsi."""
+    lasciare il posto, è il nuovo a non applicarsi.
+    **`finche_origine` (D124)**: la durata è «finché l'origine lo mantiene»; l'origine è `src` (`finche_origine` =
+    {cb: il suo id nello scontro, chi: il portatore salvato, chiave: l'abilità}), il tempo non lo fa scadere. Un'
+    istanza mantenuta è una per origine e abilità: la stessa origine che la riapplica (una passiva «sempre» che
+    riparte) non aggiunge stack e non la cambia (`stessa_origine`)."""
     if not tgt.get("vivo", True):
         return None
+    if finche_origine:
+        turni, durata_s = 0, 0
     secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
     if durata_s is not None:
         turni = ST.turni_di(secondi)
@@ -1360,8 +1372,13 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
 
     def riferito(x: dict) -> str:  # uno stato salvato prima di D41 ha ancora il nome del tipo di danno
         return tipo_danno(ctx.s, x["stat"]) if con_tipo and x.get("stat") else (x.get("stat") or "")
+    fo = {"cb": src["id"], "chi": ST.portatore_di(src), "chiave": ctx.chiave_abilita} if finche_origine else None
+    nuova = {"finche_origine": fo, "abilita": dict(ctx.abilita) if ctx.abilita else None}
     cur = next((x for x in tgt.setdefault("status", []) if x.get("status_id") == sid and x["nome"] == nome
-                and riferito(x) == stat_key), None)
+                and riferito(x) == stat_key
+                and (stessa_origine(x, nuova) if fo else not x.get("finche_origine"))), None)
+    if cur and fo:  # D124: è già mantenuto da questa origine, con questa abilità
+        return cur
     smax = int(d.get("stack_max") or 99)
     if cur:
         cur["stack"] = min(smax, cur["stack"] + stack)
@@ -1382,6 +1399,8 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
             st["origine"] = origine
         if nascosto:
             st["nascosto"] = True
+        if fo:
+            st["finche_origine"] = fo
         if ctx.abilita:
             st["abilita"] = dict(ctx.abilita)
         if azione is not None:  # D120, D122: ciò che le passive di chi agisce danno allo status che nasce
@@ -1497,6 +1516,105 @@ def remove_status(tgt: dict, pred) -> list[dict]:
     return out
 
 
+# ---------- D124, D126: «finché l'origine lo mantiene» e «insieme» ----------
+
+def stessa_origine(a: dict, b: dict) -> bool:
+    """Due istanze mantenute (D124) hanno la stessa origine e la stessa abilità? L'origine è il portatore salvato
+    (`chi`), oppure, per chi non lo è (un'evocazione), il combattente (`cb`). L'abilità è l'istanza del catalogo, poi
+    la definizione, poi la chiave nello scontro: si confronta il primo dato che le due conoscono."""
+    fa, fb = a.get("finche_origine"), b.get("finche_origine")
+    if not fa or not fb:
+        return False
+    if fa.get("chi") or fb.get("chi"):
+        if fa.get("chi") != fb.get("chi"):
+            return False
+    elif fa.get("cb") != fb.get("cb"):
+        return False
+    ia, ib = a.get("abilita") or {}, b.get("abilita") or {}
+    for k in ("istanza", "voce"):
+        if ia.get(k) is not None and ib.get(k) is not None:
+            return ia[k] == ib[k]
+    ka, kb = fa.get("chiave") or "", fb.get("chiave") or ""
+    return ka == kb or not (ka and kb)
+
+
+def origine_cb(s: dict, st: dict) -> dict | None:
+    """Il combattente di questo scontro che mantiene l'istanza (D124); None se non è un'istanza mantenuta o se la sua
+    origine non è nello scontro (un compagno del gruppo rimasto fuori)."""
+    fo = st.get("finche_origine")
+    if not fo:
+        return None
+    cs = s.get("combattenti") or {}
+    if fo.get("cb") in cs and (not fo.get("chi") or ST.portatore_di(cs[fo["cb"]]) == fo["chi"]):
+        return cs[fo["cb"]]
+    if fo.get("chi"):
+        return next((c for c in cs.values() if ST.portatore_di(c) == fo["chi"]), None)
+    return None
+
+
+def _della_abilita(c: dict, st: dict, chiave: str) -> bool:
+    """L'istanza mantenuta nasce dall'abilità di `c` indicata con la sua chiave nello scontro?"""
+    fo = st.get("finche_origine") or {}
+    ab = ability(c, chiave)
+    ia = st.get("abilita") or {}
+    if ab is not None and ab.get("istanza_id") is not None and ia.get("istanza") is not None:
+        return ia["istanza"] == ab["istanza_id"]
+    return str(fo.get("chiave") or "").lower() == str(chiave).lower()
+
+
+def lascia_mantenuti(ctx: Ctx, c: dict, su_se: bool = True, chiave: str | None = None) -> list[dict]:
+    """**`c` smette di mantenere** gli status che mantiene (D124): si tolgono da ogni combattente (da `c` stesso solo
+    con `su_se`). `chiave` = solo quelli di quell'abilità. Ritorna le istanze tolte."""
+    s = ctx.s
+    tutti = []
+    for x in (s.get("combattenti") or {}).values():
+        if x is c and not su_se:
+            continue
+        via = remove_status(x, lambda st: origine_cb(s, st) is c
+                            and (chiave is None or _della_abilita(c, st, chiave)))
+        if via:
+            ctx.log_nomi(via, f"{x['nome']}: finisce ciò che {c['nome']} manteneva (", ").")
+            tutti += via
+    return tutti
+
+
+def smetti_di_mantenere(state: dict, cid: str, chiave: str) -> dict:
+    """Il combattente smette volontariamente di mantenere gli status di una sua abilità (D124): si tolgono da tutti,
+    lui compreso. Se non ne manteneva nessuno lo dice."""
+    ctx = Ctx(state, None, None)
+    c = C(state, cid)
+    if not lascia_mantenuti(ctx, c, su_se=True, chiave=chiave):
+        raise EngineError(f"{c['nome']} non mantiene nessuno status con questa abilità.")
+    return {"esito": "ok"}
+
+
+def esce(state: dict, cid: str) -> dict:
+    """**Il combattente esce dallo scontro** (D126: fuga o uscita; lo decide il Master). Da adesso non è più insieme
+    agli altri combattenti: gli status che manteneva sugli altri finiscono, e lui perde quelli che gli altri
+    combattenti mantenevano su di lui; quelli che mantiene su di sé restano (ognuno è insieme a sé stesso), come quelli
+    mantenuti da chi non è nello scontro. Interrompe ciò che mantiene con le sue abilità. Se era il suo turno, il
+    turno passa al successivo. Resta fra i combattenti, segnato `uscito`: non è più nell'ordine dei turni e nessuno
+    lo può scegliere come bersaglio."""
+    ctx = Ctx(state, None, None)
+    c = C(state, cid)
+    if c.get("uscito"):
+        raise EngineError(f"{c['nome']} è già uscito dallo scontro.")
+    start = len(state.get("registro") or [])
+    if (current(state) or {}).get("id") == cid and len(state.get("ordine") or []) > 1:
+        next_turn(state)
+    c["mantenuti"] = []
+    lascia_mantenuti(ctx, c, su_se=False)
+    via = remove_status(c, lambda st: origine_cb(state, st) not in (None, c))
+    if via:
+        ctx.log_nomi(via, f"{c['nome']} perde ", " (non è più insieme a chi li manteneva).")
+    c["uscito"] = True
+    cur = current(state)
+    state["ordine"] = [x for x in state.get("ordine") or [] if x != cid]
+    state["turno"] = state["ordine"].index(cur["id"]) if cur is not None and cur["id"] in state["ordine"] else 0
+    ctx.log(f"{c['nome']} esce dallo scontro.", "azione")
+    return {"esito": "ok", "eventi": state["registro"][start:]}
+
+
 # ---------- Bersagli ----------
 
 def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list[dict]:
@@ -1579,13 +1697,13 @@ def run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, p
     """Applica gli effetti di un'abilità (`ab`; None = un effetto senza abilità: trappola, bomba, campo). È il solo
     punto da cui gli effetti di una meccanica arrivano ai bersagli: mentre lavora, `ctx.abilita` dice di quale
     abilità sono (D55), così uno status che nasce qui ricorda la sua origine."""
-    prima = ctx.abilita
+    prima, prima_k = ctx.abilita, ctx.chiave_abilita
     if ab is not None and ab.get("nome"):
-        ctx.abilita = origine_di(ab)
+        ctx.abilita, ctx.chiave_abilita = origine_di(ab), kid(ab)
     try:
         _run_effects(ctx, src, effs, chosen, ab, path, roll_hit, only_event, ev_target)
     finally:
-        ctx.abilita = prima
+        ctx.abilita, ctx.chiave_abilita = prima, prima_k
 
 
 def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, path: str, roll_hit: bool,
@@ -1605,6 +1723,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
             continue
         targets = [ev_target] if ev_target is not None and eff.bersaglio.lato != "se" and eff.bersaglio.forma == "singolo" \
             else pick_targets(ctx, src, eff, chosen, p)
+        if ctx.solo is not None:  # D125: chi entra a scontro iniziato, e nessun altro
+            targets = [t for t in targets if t["id"] in ctx.solo]
         calo = 1.0
         for k, tgt in enumerate(targets):
             tk = f"{p}:{tgt['id']}"
@@ -1656,7 +1776,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         ctx.tot(tgt["id"], "scudo", v)
     elif op == "status_applica":
         v = amount(ctx, f"val:{key}", eff, src, tgt, ab, label) if f else num(a.valore)
-        add_status(ctx, src, tgt, a.status, a.stack, a.turni, v, a.stat, a.polarita)
+        add_status(ctx, src, tgt, a.status, a.stack, a.turni, v, a.stat, a.polarita, finche_origine=a.finche_origine)
     elif op == "status_rimuovi":
         gone = togli(s, tgt, a.status)
         if gone:
@@ -2278,6 +2398,7 @@ def toggle_off(state: dict, attore: str, abilita: str) -> dict:
         raise EngineError(f"{c['nome']} non sta mantenendo questa abilità.")
     ctx = Ctx(state, None, None)
     ctx.log(f"{c['nome']} smette di mantenere {via[0].get('nome') or via[0]['abilita']}.", "azione")
+    lascia_mantenuti(ctx, c, su_se=True, chiave=str(via[0]["abilita"]))  # D124: e gli status che quell'abilità mantiene
     return {"esito": "ok"}
 
 
@@ -2436,6 +2557,7 @@ def end_turn_of(ctx: Ctx, c: dict):
         if ev["turni"] <= 0 and c.get("vivo", True):
             c["vivo"] = False
             ctx.log(f"{c['nome']} svanisce.", "morte")
+            lascia_mantenuti(ctx, c, su_se=True)
 
 
 def next_turn(state: dict, rng: random.Random | None = None) -> dict:
@@ -2564,15 +2686,22 @@ def per_chi(righe: list[dict], master: bool) -> list[dict]:
     return [r for r in righe if r.get("per") != via]
 
 
-def fine_scontro(state: dict) -> None:
+def fine_scontro(state: dict, insieme=None) -> None:
     """D51: alla chiusura dello scontro finiscono gli status che hanno senso solo fra i suoi combattenti (flag
-    `termina_con_scontro`, proprio o ereditato: oggi Legame e Provocato). Tutti gli altri restano addosso (D4, D49)."""
+    `termina_con_scontro`, proprio o ereditato: oggi Legame e Provocato). Tutti gli altri restano addosso (D4, D49).
+    **D126**: degli status «finché l'origine lo mantiene» (D124) restano quelli la cui origine resta insieme a chi li
+    porta: `insieme(portatore, istanza)` lo dice (chi salva lo scontro lo sa: lo stesso gruppo); gli altri finiscono.
+    Senza `insieme` resta insieme solo chi li mantiene su di sé. Gli status in secondi o perenni non si toccano."""
     ctx = Ctx(state, None, None)
     tab = catalogo(state)
     for c in state["combattenti"].values():
         via = remove_status(c, lambda x: "termina_con_scontro" in (ST.definizione(tab, x.get("status_id")).get("flags") or ()))
         if via:
             ctx.log_nomi(via, f"Finiscono con lo scontro su {c['nome']}: ", ".")
+        via = remove_status(c, lambda x: bool(x.get("finche_origine")) and origine_cb(state, x) is not c
+                            and not (insieme is not None and insieme(c, x)))
+        if via:
+            ctx.log_nomi(via, f"Finiscono con lo scontro su {c['nome']} (chi li manteneva non resta con lui): ", ".")
 
 
 def public(state: dict, master: bool = False) -> dict:
@@ -2640,11 +2769,29 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
         d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
         c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
         state["combattenti"][c["id"]] = c
+    nuovi = {c["id"] for c in new}
+    for c in new:
         for ab in c.get("abilita") or []:
             m = mech_of(ab)
             if m.tipo == "passiva" and vale(ctx, c, ab):  # D112: «sempre» vale senza una condizione d'uso
                 run_effects(ctx, c, [e for e in m.effetti if e.trigger.evento == "passivo"], [], {**ab, "_m": m},
                             f"pas0.{kid(ab)}", False, only_event=None)
+    # D125: le passive «sempre» di chi è già nello scontro raggiungono anche chi entra adesso, e nessun altro
+    for x in alive(state):
+        if x["id"] in nuovi:
+            continue
+        for ab in x.get("abilita") or []:
+            m = mech_of(ab)
+            effs = [e for e in m.effetti if e.trigger.evento == "passivo" and e.bersaglio.lato != "se"]
+            if m.tipo != "passiva" or not effs or not vale(ctx, x, ab):
+                continue
+            ctx.solo = nuovi
+            try:
+                run_effects(ctx, x, effs, [], {**ab, "_m": m}, f"pas0.{kid(ab)}", False, only_event=None)
+            except EngineError:  # un bersaglio da scegliere che non c'è: chi entra non lo riceve
+                pass
+            finally:
+                ctx.solo = None
     order = [x for x in state.get("ordine") or [] if x in state["combattenti"]] + [c["id"] for c in new]
     order.sort(key=lambda i: (-state["combattenti"][i].get("iniziativa", 0), state["combattenti"][i]["lato"] != "alleati",
                               state["combattenti"][i]["nome"]))

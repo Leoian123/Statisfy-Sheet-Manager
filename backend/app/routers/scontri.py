@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import calcolo, classi, creature, decisioni, libreria_forgia, modificatori, ricariche, risorse, rules, status
+from .. import calcolo, classi, creature, decisioni, gruppi, libreria_forgia, modificatori, ricariche, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -765,6 +765,9 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             if all(x.get("nascosto") for x in via):
                 riservate.append(parts[-1])
     if data.vivo is not None:
+        if not data.vivo and c.get("vivo", True):  # D124: chi cade smette di mantenere ciò che manteneva
+            c["mantenuti"] = []
+            E.lascia_mantenuti(E.Ctx(state, None, None), c, su_se=True)
         c["vivo"] = data.vivo
         if data.vivo and rules.num(c.get("hp")) <= 0:
             c["hp"] = 1
@@ -847,6 +850,57 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     return out(s, user, db)
 
 
+def _insieme_fuori(db: Session, state: dict):
+    """Per `engine.fine_scontro` (D126): il combattente `c` e chi mantiene l'istanza `st` restano insieme fuori dallo
+    scontro? Sì se sono lo stesso portatore o sono nello stesso gruppo (`gruppi.insieme`, senza lo scontro). Chi non è
+    un portatore salvato (un'evocazione) non ha un gruppo."""
+    def insieme(c: dict, st: dict) -> bool:
+        a = SI.portatore(db, status.portatore_di(c))
+        o = E.origine_cb(state, st)
+        chi = (st.get("finche_origine") or {}).get("chi") or (status.portatore_di(o) if o is not None else {})
+        b = SI.portatore(db, chi) if chi else None
+        return a is not None and b is not None and gruppi.insieme(db, a, b, None)
+    return insieme
+
+
+class EsceIn(VersionIn):
+    pass
+
+
+@router.post("/{sid}/combattenti/{cid}/esce")
+def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
+    """**Il combattente esce dallo scontro** (D126: fuga o uscita), per decisione del Master. Non è più insieme agli
+    altri combattenti: gli status che manteneva sugli altri finiscono, e perde quelli che gli altri mantenevano su di
+    lui (D124). Resta nello stato, segnato `uscito`, fuori dall'ordine dei turni."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    state = copy.deepcopy(s.state)
+    if cid not in (state.get("combattenti") or {}):
+        raise HTTPException(404, "Combattente non trovato.")
+    before = copy.deepcopy(s.state)
+    pull(db, state)
+    res = _engine(E.esce, state, cid)
+    _commit(db, s, state, before, user.id)
+    return out(s, user, db, _result(res))
+
+
+@router.post("/{sid}/mantenuti/smetti")
+def stop_keeping(sid: int, data: StopIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il combattente smette volontariamente di mantenere gli status di una sua abilità (D124, `abilita` = la sua
+    chiave nello stato): si tolgono da tutti. Il giocatore lo fa per i propri combattenti."""
+    s = _get(db, sid)
+    _check_version(s, data.version)
+    state = copy.deepcopy(s.state)
+    _owns(state, user, db, data.attore)
+    before = copy.deepcopy(s.state)
+    pull(db, state)
+    _engine(E.smetti_di_mantenere, state, data.attore, data.abilita)
+    _commit(db, s, state, before, user.id)
+    return out(s, user, db)
+
+
 @router.post("/{sid}/chiudi")
 def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     s = _get(db, sid)
@@ -857,7 +911,8 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     pull(db, state)
     # Gli status restano addosso a PG e creature (D4, D49), tranne quelli che hanno senso solo fra i combattenti di
     # questo scontro (flag `termina_con_scontro`, D51): il motore li toglie dalla copia e `_salva` dalle righe.
-    E.fine_scontro(state)
+    # D126: degli status «finché l'origine lo mantiene» restano quelli la cui origine è nel gruppo di chi li porta
+    E.fine_scontro(state, _insieme_fuori(db, state))
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "round", "t": "Scontro chiuso."})
     _salva(db, s, state, None, user.id)
     s.active = False

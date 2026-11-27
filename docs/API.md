@@ -1653,6 +1653,60 @@ l'abilità da creare di una richiesta di specializzazione («crea e concedi»: `
 ricarica come dice la sua meccanica; senza ricarica torna intera subito (§13.1). Un comportamento senza il suo dato non
 agisce.
 
+## D124–D126: durata «finché l'origine lo mantiene», il gruppo, «insieme»
+
+Revisione `0043`. Dettagli e scelte in `docs/migrazione/D124_D126.md`.
+
+**La durata «finché l'origine lo mantiene» (D124).**
+- Meccanica: `azione.finche_origine: true` su un effetto `status_applica` (`turni` non conta). L'origine è chi applica,
+  con quell'abilità.
+- `POST /api/status/portatori/{tipo}/{id}`: `origine: {tipo: "pg"|"npc"|"creatura", id}` = applicato con questa durata,
+  mantenuto da quel portatore (anche lo stesso che lo riceve). 422 se si indicano anche `durata_s`, `perenne` o
+  `blocco`, o se l'origine non è insieme al portatore (D126). 404 se l'origine non esiste.
+- `PATCH /api/status/istanze/{id}`: `finche_origine: true` rimette questa durata (422 se l'istanza non ricorda chi l'ha
+  causata, o se si indica anche una durata); `durata_s` o `perenne` la tolgono.
+- Catalogo degli status: `durata_suggerita_origine` (bool o null = ereditato) in `POST`/`PATCH /api/status`, nelle
+  definizioni (valore effettivo) e in `propri`.
+- In lettura, ogni istanza (`SI.di`, `Character.status`, `/api/status/portatori/…`) porta `finche_origine` (bool) e
+  `origine` = {tipo, id, nome} di chi l'ha causata (null se non lo ricorda). Nello stato di uno scontro l'istanza porta
+  `finche_origine` = {cb (il combattente), chi (il portatore, `{pg_id: 3}`), chiave (l'abilità nello scontro)}.
+- Si toglie da sola (con `rimuovi`) quando l'origine muore, perde l'abilità, smette di mantenerla o non è più insieme
+  al portatore. Il tempo che passa non la fa scadere.
+
+**Smettere di mantenere.**
+- `POST /api/scontri/{id}/mantenuti/smetti` `{version, attore, abilita}` (chi controlla il combattente, o il Master):
+  gli status che `attore` mantiene con l'abilità `abilita` (la chiave nello stato) si tolgono da tutti. 422 se non ne
+  mantiene nessuno. Anche `POST /api/scontri/{id}/mantenuto/stop` (un'abilità mantenuta) toglie gli status che quella
+  abilità manteneva.
+- `POST /api/gruppi/mantenuti/smetti` `{tipo, id, abilita_id?}` (il Master, o il giocatore per il proprio PG; 404
+  altrimenti), fuori dagli scontri: gli status che quel portatore mantiene (solo quelli nati da `abilita_id`, se
+  indicata) si tolgono da tutti. Ritorna `{tolti: [{id, nome, portatore}]}` (al giocatore senza i nomi).
+
+**Il gruppo (D125)** — `/api/gruppi`, solo Master (tranne `mantenuti/smetti`).
+- `GET /api/gruppi` → `{gruppi: [{id, nome, creato_at, membri: [{tipo, id, nome}]}], portatori: {pg, npc, creatura}}`
+  (i portatori fra cui scegliere: tutti i PG e i PNG, gli esemplari di creature vivi, al più 100).
+- `POST /api/gruppi` `{nome, membri: [{tipo, id}]}` (201), `PATCH /api/gruppi/{id}` `{nome?, membri?}` (`membri` è
+  l'elenco intero), `DELETE /api/gruppi/{id}`: rispondono come `GET`, più `id` e `spostati: [{nome, da}]` (chi era in un
+  altro gruppo ed è passato a questo: un portatore sta in un gruppo solo). 404 per un membro che non esiste, 422 per un
+  nome vuoto o più lungo di 80 caratteri.
+- `POST /api/gruppi/{id}/allinea` → come `GET`, più `arrivati: [{portatore, nome}]`: le passive «sempre» dei membri
+  riapplicano sui compagni i loro status «finché l'origine lo mantiene». Lo stesso avviene da sé quando qualcuno entra
+  nel gruppo.
+- Chi esce dal gruppo smette di mantenere gli status che vi aveva portato e perde quelli mantenuti dagli altri.
+- `GET /api/tempo/contesti` porta `proposti` (gli id dei PG del primo gruppo che ne ha); `POST /api/forge/party/rest`
+  senza `char_ids` fa riposare quei PG (tutti, se nessun gruppo ha PG).
+
+**«Insieme» e l'uscita da uno scontro (D126).**
+- `POST /api/scontri/{id}/combattenti/{cid}/esce` `{version}` (solo Master): il combattente esce dallo scontro (fuga o
+  uscita). Resta nello stato con `uscito: true`, fuori da `ordine` (se era il suo turno, il turno passa prima al
+  successivo); gli status che manteneva sugli altri si tolgono, e perde quelli che gli altri combattenti mantenevano su
+  di lui. 422 se è già uscito.
+- `POST /api/scontri/{id}/chiudi`: degli status «finché l'origine lo mantiene» restano quelli la cui origine è lo
+  stesso portatore o è nel suo gruppo; gli altri si tolgono. Gli status in secondi o perenni non si toccano.
+- `POST /api/scontri/{id}/aggiungi`: chi entra riceve anche ciò che le passive «sempre» di chi è già nello scontro
+  applicano (D125).
+- `POST /api/scontri/{id}/combattenti/{cid}` con `vivo: false`: chi va a terra smette di mantenere.
+
 ## Simulatore di danno (`/api/simulatore`, solo master)
 
 Nessuna scheda cambia.
