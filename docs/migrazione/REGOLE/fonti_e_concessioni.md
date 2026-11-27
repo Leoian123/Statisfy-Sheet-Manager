@@ -111,12 +111,8 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ### Talenti
 
-- Un talento è una voce del catalogo con definizione e istanza sul personaggio; l'istanza registra la rarità a cui il personaggio lo possiede (D18). — test: `test_passo10.py::test_give_change_rarity_and_remove`
-- I talenti li crea il Master uno per uno; il catalogo parte vuoto (D75). — test: `test_passo10.py::test_the_talent_catalog_starts_empty_and_nothing_is_converted`
-- Un talento si riceve alla rarità della sua definizione, mai sotto; il Master può darlo più in alto e cambiarla dopo, mai sotto. Senza rarità nella definizione, la indica il Master quando lo dà (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`
-- «Unico» per un talento è solo una rarità: lo possono avere quanti personaggi si vuole (D77). — test: `test_passo10.py::test_talent_catalog_crud_by_id` (solo il rifiuto del campo «unico»)
 - Un talento concede come ogni altra fonte, con le stesse regole (D80, D82, D113). — test: `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`, `test_passo10.py::test_a_catalog_talent_brings_what_it_grants_into_a_fight`
-- Punti talento, mercato ed evoluzione sono solo contratto (D18). Vedi talenti.
+- Che cos'è un talento, catalogo, rarità e «Unico», punti talento, mercato ed evoluzione: vedi talenti.
 
 ### Specializzazioni, varianti, status
 
@@ -141,6 +137,5 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 - Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
 - Il Master può togliere a mano qualsiasi cosa (D80): provato solo il dare.
-- Un talento di rarità Unico lo possono avere più personaggi (D77): provato solo che un talento non ha il campo «unico».
 - Le abilità di «Re dei Giochi» sono vincolate al titolo (D87, D113): provata solo la riga di Fortuna vincolata.
 - Class up: specializzazione della classe ogni 100 livelli, con una richiesta `class_up` (D18) — solo contratto.
