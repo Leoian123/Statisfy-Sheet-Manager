@@ -92,7 +92,15 @@ export interface DioCorpo {
 // ---------------------------------------------------------------- status
 export type Polarita = "buono" | "cattivo";
 /** D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status per questi secondi. */
-export interface AllaScadenza { status_id: number; nome: string | null; secondi: number }
+/** **L'applicazione di uno status** (D4, D131): la stessa forma in ogni veicolo. La durata ha tre tipi: `durata_s`
+ *  in secondi, `perenne`, `finche_origine` (D124); nessuno = la durata suggerita dello status che arriva. Vuoti: uno
+ *  stack, intensità 0, probabilità 100%. */
+export interface Applicazione {
+  status_id: number; durata_s: number | null; perenne: boolean; finche_origine: boolean; stack: number; valore: number;
+  probabilita: number;
+}
+/** D113 §6, D131: «alla scadenza applica» come lo legge l'editor, con il nome dello status che arriva. */
+export interface AllaScadenza extends Applicazione { nome: string | null }
 /** Ciò che lo status dice di suo: vuoto = ereditato dal genitore (o non definito). */
 export interface StatusPropri {
   durata_suggerita_s: number | null; stack_max: number | null; soglia: number | null;
@@ -109,7 +117,7 @@ export interface StatusCat extends Voce {
   /** D124: il suggerimento è «finché l'origine lo mantiene» (null = non dichiarato: si eredita) */
   durata_suggerita_origine?: boolean | null;
   diventa_id: number | null; tipo_danno: string | null;
-  /** D113 §6: «alla scadenza applica», eredità compresa (la coppia si eredita intera) */
+  /** D113 §6, D131: «alla scadenza applica», eredità compresa (l'applicazione si eredita intera) */
   alla_scadenza: AllaScadenza | null;
   /** D122: i genitori diretti (il primo è `parent_id`) e la regola di ramo come vale (ereditata) */
   genitori_ids: number[]; unibile: boolean; priorita: number; eccezione_priorita: number | null;
@@ -157,8 +165,8 @@ export interface StatusCorpo {
   modificatori?: RigaMod[];
   /** D81: ciò che lo status concede diventa esattamente questo */
   concessioni?: RigaConcessione[];
-  /** D113 §6: null = niente (o ereditato dal genitore) */
-  alla_scadenza?: { status_id: number; secondi: number } | null;
+  /** D113 §6, D131: un'applicazione di status completa; null = niente (o ereditato dal genitore) */
+  alla_scadenza?: Applicazione | null;
 }
 
 // ---------------------------------------------------------------- bestiario

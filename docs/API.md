@@ -317,10 +317,12 @@ turno in uno scontro (intensità × stack, resistenze, scudi, anti-cura), sugli 
 massimo. Rigenerazione e scatti si intrecciano nel tempo, quindi il risultato non dipende da come il tempo viene diviso.
 A zero HP uno status non agisce. Anche le ricariche a
 turni della plancia (`combat.cooldowns`) scalano in qualsiasi contesto (D39): una ricarica può avere `secondi` (il tempo
-rimasto) accanto a `turns` (ciò che si mostra, per eccesso). **«Alla scadenza applica» (D113 §6)**: uno status scaduto
-che lo dichiara applica il suo status con `secondi − il tempo passato dopo la scadenza` (se anche quello scade, scatta
-subito il successivo; al più 100 passaggi). Nessuna chiave nuova nella risposta: la riga del registro aggiunge
-«alla scadenza: …» (senza i nomi nascosti).
+rimasto) accanto a `turns` (ciò che si mostra, per eccesso). **«Alla scadenza applica» (D113 §6, D131)**: uno status
+scaduto che lo dichiara applica la sua applicazione di status (stack, intensità, probabilità come dice); a tempo con
+`durata − il tempo passato dopo la scadenza` (se anche quello scade, scatta subito il successivo; al più 100
+passaggi), perenne o «finché l'origine lo mantiene» senza togliere nulla. Lo status che arriva ha **l'origine di quello
+scaduto** (veicolo, abilità, chi l'ha usata; D55), che lo mantiene se la durata è «finché l'origine lo mantiene».
+Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scadenza: …» (senza i nomi nascosti).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, riposo: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
   turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null}`. I contesti sono voci aperte del catalogo (oggi
   Combattimento, Fuori combattimento, Meditazione, Riposo); `turno_scontro` segna quello usato a fine turno, `riposo`
@@ -776,7 +778,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
   - Status addosso a un combattente: `{nome, polarita, stack, turni, durata_s, valore, stat, fonte, mod, dispellabile,
     negativo, status_id, istanza?, origine?, aggiunte?, eccezione?}`. `aggiunte` (D120) = `[{status_id, valore, nome, mod,
     negativo, stat}]`, ciò che l'istanza porta in più (uno scudo aggiunto si consuma lì); `eccezione` (D122) = la priorità «si unisce comunque» data all'istanza. A fine turno uno
-    status scaduto con «alla scadenza applica» applica il suo (D113 §6).
+    status scaduto con «alla scadenza applica» applica il suo (D113 §6, D131: l'applicazione completa, con l'origine dello
+    status scaduto; la probabilità è un tiro `d100` con la chiave `scadenza:<combattente>:<scaduto>:<status>`).
     `status_id` = id della definizione nel catalogo (`null` = etichetta senza meccanica); `nome` è solo ciò che si mostra
     («Veleno», «Modifica: precisione»); `mod` = i comportamenti della definizione, ereditati compresi (D113: sempre
     `{flag: true}`). Da D122 l'operazione `trasforma` delle meccaniche non c'è più (422): una trasformazione è
@@ -844,14 +847,16 @@ cancella: si archivia. Ogni risposta, anche dopo una scrittura, è il catalogo i
 `Catalogo = {id?, abilita: [AbilitaDef], categorie: [CategoriaSkill], tipi: [{key, nome}], sfere: [{id, codice, nome,
 archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10, flag: [{v, nome}], dati_richiesti: {comportamento:
 "tipo_danno"|"statistica"|null}, ogni_tipo: {rif: "*", per: ["resistenza"]}, un_solo: ["tick_danno", "riflesso"], tipi_danno: [{rif, nome, origine, archiviata}],
-statistiche: [{id, nome, archiviata}], derivate: [{key, nome}], status: [{id, nome, archiviata}], senza_dato: [{id, nome,
-comportamento}], potenza_c_predefinita, anteprima_potenza: {gradi, fedi}}`; `id` = l'abilità o la
+statistiche: [{id, nome, archiviata}], derivate: [{key, nome}], status: [{id, nome, archiviata, concede}], avviso_aggiunta,
+senza_dato: [{id, nome, comportamento}], potenza_c_predefinita, anteprima_potenza: {gradi, fedi}}`; `id` = l'abilità o la
 categoria appena creata o modificata. `flag` = i flag di comportamento che una passiva può portare (D83, D112: `incantatore` e i 27 comportamenti che prima stavano sugli status).
 `dati_richiesti` (D121) = quale dato chiede ogni comportamento (`null` = solo l'istanza di uno status lo sa); `un_solo`
 (D127, D128) = i comportamenti che infliggono danno (danno a turno, danno riflesso): il loro dato è **un tipo di danno solo**
 (422 senza, con due, o con «ogni tipo»; «puro» si sceglie apposta); `senza_dato` =
 le abilità con un comportamento che chiede un dato e non ce l'ha (non agisce finché il Master non lo sceglie);
-`status` = fra cui scegliere effetti aggiunti ed eccezioni (D120, D122).
+`status` = fra cui scegliere effetti aggiunti ed eccezioni (D120, D122); `concede` (D132) = lo status concede qualcosa
+(suo o da uno status da cui deriva). Come effetto aggiunto non lo trasmette: l'editor lo segnala con il testo
+`avviso_aggiunta` («le abilità concesse da questo status non verranno trasmesse»). Non blocca nulla.
 Ogni `AbilitaDef` ha `flags: string[]`. `POST` e `PATCH /api/abilita` accettano `flags` (in una modifica diventano
 esattamente quelli mandati): solo per il tipo `passiva` e solo fra quelli di `flag`, altrimenti 422. Chi possiede una
 passiva con un flag è ciò che il flag dice, da qualunque fonte la abbia.
@@ -869,8 +874,9 @@ senza_dato, aggiunte, eccezioni}`.
     `legame` su una passiva (lo sa solo l'istanza di uno status: «descrivilo con uno status»).
   - `aggiunte` (D120) = `[{status_id, aggiunge_status_id, valore?}]` (al più 20): quando chi la possiede applica
     `status_id` (o un suo derivato) agendo, con la condizione d'uso della passiva, l'istanza porta anche ciò che
-    `aggiunge_status_id` fa da sé, con l'intensità `valore` (vuota = quella dell'istanza). 422: status che non c'è, i due
-    uguali, la stessa coppia due volte, valore non numerico.
+    `aggiunge_status_id` fa da sé, con l'intensità `valore` (vuota = quella dell'istanza): comportamenti e righe, **mai
+    ciò che concede** (D132: chi lo vuole applica lo status vero e proprio). 422: status che non c'è, i due uguali, la
+    stessa coppia due volte, valore non numerico.
   - `eccezioni` (D122) = `[{status_id, priorita}]` (al più 20; priorità intera da −1000 a 1000, più bassa = precedenza più
     alta; la regola di ramo ha 1): gli status che applica si uniscono comunque. 422: status che non c'è, lo stesso due volte.
   - `modificatori`: anche `usi_ricarica` sulla passiva stessa (§13.1: scudo o salvavita consumati sono un uso).
@@ -1453,8 +1459,11 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
     che non dichiara vale falso. `priorita` = la più alta (numero più basso) fra i genitori; un capostipite che non la
     dichiara ha `priorita_regola` (1). `eccezione_priorita` = l'eccezione «si unisce comunque», ereditata come gli altri
     campi; `null` = nessuna.
-  - `alla_scadenza` (D113 §6) = `{status_id, nome, secondi} | null`: quando un'istanza scade per durata, chi la portava
-    riceve quello status per `secondi`. Si eredita **intera** dall'antenato più vicino che ne ha una.
+  - `alla_scadenza` (D113 §6, D131) = `{status_id, nome, durata_s, perenne, finche_origine, stack, valore, probabilita} |
+    null`: un'applicazione di status completa, la forma di ogni veicolo (D4, `app/applicazione.py`). Quando un'istanza
+    scade per durata, chi la portava riceve quello status così, con l'origine dello status scaduto. Durata: `durata_s`
+    in secondi, `perenne`, `finche_origine` (al più uno; nessuno = la durata suggerita dello status che arriva, e se
+    non ne ha, perenne). Si eredita **intera** dall'antenato più vicino che ne ha una.
   - `tipo_danno` è un riferimento (D41): `fisico`, `magico`, `puro`, oppure `voce:<id>` (una sfera, un dominio divino,
     uno status; Veleno indica se stesso). `basi` dice quale status il motore applica da solo per un flag (scudo,
     salvavita…). `categoria`, `categorie`, `forma`, `comportamenti` e `flags_propri` non ci sono più.
@@ -1467,9 +1476,11 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
     status, tutte (§ Modificatori; una riga senza valore vale l'intensità dell'istanza). `concessioni` come per le altre
     fonti.
   - `priorita`, `eccezione_priorita`: interi da −1000 a 1000, o `null`.
-  - `alla_scadenza: {status_id, secondi} | null` (`null` = niente, o quello del genitore). Si controlla solo che lo
-    status esista (anche archiviato, anche **lo status stesso**: una catena che gira la ferma il motore dopo 100
-    passaggi) e che `secondi` sia un intero da 1 a 31.622.400.
+  - `alla_scadenza: {status_id, durata_s?, perenne?, finche_origine?, stack?, valore?, probabilita?} | null` (D131;
+    `null` = niente, o quello del genitore). Vuoti: durata suggerita, uno stack, intensità 0, probabilità 100. Si
+    controlla che lo status esista (anche archiviato, anche **lo status stesso**: una catena che gira la ferma il motore
+    dopo 100 passaggi), una durata sola, `durata_s` intero da 1 a 31.622.400, `stack` da 1 a 99, `valore` entro
+    ±1e9, `probabilita` maggiore di 0 e al più 100. `secondi` (la forma della `0039`) non c'è più: 422.
   - `tipo_danno` = il `rif` di un tipo che esiste (un nome al posto del riferimento è 422, anche se il tipo esiste);
     `danno_proprio: true` = lo status è lui stesso un tipo di danno.
   - **Campi tolti, 422 per tutti** (D118), anche `null` o vuoti: `comportamenti` e `bonus` («Lo status agisce in
@@ -1484,8 +1495,8 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
 - 422: nome già usato (altri nomi compresi), polarità mancante su uno status di base, flag sconosciuto, genitore che
   chiude un giro (anche fra i genitori in più), un genitore in più senza `parent_id` o uguale al primo, «diventa» senza
   soglia o verso se stesso, tipo di danno sconosciuto, un tipo di danno con il nome di un altro, togliere «danno
-  proprio» a uno status di cui un altro infligge il danno, «alla scadenza» verso uno status che non c'è o con secondi
-  non validi, righe di modificatori o concessioni non valide. 404 se non esiste.
+  proprio» a uno status di cui un altro infligge il danno, «alla scadenza» verso uno status che non c'è o con
+  un'applicazione non valida, righe di modificatori o concessioni non valide. 404 se non esiste.
 - `POST /api/status/combinazioni` `{status_a, status_b, risultato?}` → 201, stessa risposta di `GET`. Ogni campo è l'id di uno
   status oppure il suo nome. L'ordine dei primi due non conta (si salva con `a < b`); vale anche per i derivati dei due.
   **`risultato` vuoto (D122)**: accettata, i due status si tolgono e non nasce nulla. 422 se uno non è nel catalogo, se i

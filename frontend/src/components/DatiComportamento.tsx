@@ -4,12 +4,12 @@
      almeno un elemento; per la resistenza c'è anche «ogni tipo di danno», da scegliere apposta. Il danno a turno e
      il danno riflesso (D127, D128) chiedono il tipo del danno che infliggono, uno solo;
    - D120, «effetto aggiunto»: quando chi possiede la passiva applica uno status, l'istanza porta anche ciò che fa un
-     altro status;
+     altro status; non ciò che concede (D132: un avviso lo dice, se lo status aggiunto concede qualcosa);
    - D122, l'eccezione «si unisce comunque» che la passiva dà agli status applicati da chi la possiede.
    Nessuna regola qui: decide il server. */
 import { useState } from "react";
 import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga } from "../api/abilita";
-import { CON_OGNI_TIPO, DATI_RICHIESTI, OGNI_TIPO, UN_SOLO, aggiungiDato, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
+import { CON_OGNI_TIPO, DATI_RICHIESTI, OGNI_TIPO, UN_SOLO, aggiungiDato, avvisiAggiunte, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
 
 /** Il nome da mostrare di un elemento del dato. */
 function nomeDato(cat: Catalogo, e: ElementoDato): string {
@@ -103,6 +103,7 @@ export function EffettiSuStatus({ cat, aggiunte, eccezioni, onAggiunte, onEccezi
             <button type="button" className="btn ghost icon" disabled={disabled} aria-label="Togli la riga" onClick={() => onAggiunte(aggiunte.filter((_, j) => j !== i))}>✕</button>
           </div>
         ))}
+        {avvisiAggiunte(cat, aggiunte).map((a) => <p key={a} className="hint warn-t" role="status">{a}</p>)}
         <button type="button" className="btn ghost" disabled={disabled}
                 onClick={() => onAggiunte([...aggiunte, { status_id: null, aggiunge_status_id: null, valore: null }])}>Aggiungi</button>
       </fieldset>

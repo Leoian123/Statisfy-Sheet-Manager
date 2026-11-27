@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ContestoDef, FormulaDef, RisorsaDef, SezStatus, SferaDef, StatusCat } from "../src/api/catalogo.ts";
 import {
-  allaScadenzaDa, cerca, dettaglioRisorsa, dettaglioSfera, dettaglioStatus, durataParti, durataTesto, flagEreditati, formulaCorpo, formulaModulo,
+  applicazioneDa, cerca, dettaglioRisorsa, type BozzaApplicazione, dettaglioSfera, dettaglioStatus, durataParti, durataTesto, flagEreditati, formulaCorpo, formulaModulo,
   formulaTesto, formulaVuota, giudizioDi, possibiliGenitori, problemaFormula, secondiDi, sottoContesto, sottoStatus,
 } from "../src/lib/catalogo.ts";
 
@@ -150,13 +150,16 @@ test("la riga e il dettaglio di uno status", () => {
   assert.match(s, /il motore usa per: scudo/);
 });
 
-test("D113 §6: «alla scadenza applica» si scrive con lo status per id e la durata nella sua unità, e si legge nel dettaglio", () => {
-  assert.deepEqual(allaScadenzaDa(null, "", "turni"), { valore: null, errore: null });             // niente (o il genitore)
-  assert.deepEqual(allaScadenzaDa(7, "1", "giorni"), { valore: { status_id: 7, secondi: 86400 }, errore: null });
-  assert.deepEqual(allaScadenzaDa(7, "10", "turni", 6).valore, { status_id: 7, secondi: 60 });
-  assert.match(allaScadenzaDa(7, "", "ore").errore ?? "", /per quanto tempo/);                  // lo status senza durata
-  assert.match(allaScadenzaDa(7, "0", "secondi").errore ?? "", /maggiore di zero/);
-  const allIn = st(8, "All In", { polarita: "buono", alla_scadenza: { status_id: 9, nome: "Sfortuna", secondi: 86400 } });
+test("D113 §6, D131: «alla scadenza applica» si scrive con lo status per id e la durata nella sua unità, e si legge nel dettaglio", () => {
+  const b = (p: Partial<BozzaApplicazione>): BozzaApplicazione =>
+    ({ status_id: 7, tipo: "tempo", durata: "", unita: "turni", stack: "", valore: "", probabilita: "", ...p });
+  const vuota = { perenne: false, finche_origine: false, stack: 1, valore: 0, probabilita: 100 };
+  assert.deepEqual(applicazioneDa(b({ status_id: null })), { valore: null, errore: null });       // niente (o il genitore)
+  assert.deepEqual(applicazioneDa(b({ durata: "1", unita: "giorni" })), { valore: { status_id: 7, durata_s: 86400, ...vuota }, errore: null });
+  assert.deepEqual(applicazioneDa(b({ durata: "10" }), 6).valore, { status_id: 7, durata_s: 60, ...vuota });
+  assert.match(applicazioneDa(b({ unita: "ore" })).errore ?? "", /per quanto tempo/);             // a tempo, senza durata
+  assert.match(applicazioneDa(b({ durata: "0", unita: "secondi" })).errore ?? "", /maggiore di zero/);
+  const allIn = st(8, "All In", { polarita: "buono", alla_scadenza: { status_id: 9, nome: "Sfortuna", durata_s: 86400, ...vuota } });
   assert.match(dettaglioStatus(allIn, CAT), /Alla scadenza applica: Sfortuna per 1 giorno/);
   assert.doesNotMatch(dettaglioStatus(VELENO, CAT), /Alla scadenza/);
 });

@@ -2,7 +2,7 @@
 // «Resistenza al Gelo» sono due abilità distinte: il comportamento e il suo dato si scelgono insieme, in un gesto.
 // D120, D122: ciò che un'abilità passiva dà agli status che applica chi la possiede (effetti aggiunti, eccezioni).
 // Solo funzioni pure: le regole vere le controlla il server.
-import type { AggiuntaRiga, Dati, ElementoDato, EccezioneRiga } from "../api/abilita.ts";
+import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga } from "../api/abilita.ts";
 
 /** Il dato che ogni comportamento chiede (come `app/dati_comportamento.py::RICHIESTI`). null = solo l'istanza di uno
  *  status lo sa (chi l'ha applicato): un'abilità passiva non lo porta. Il server manda lo stesso elenco nel catalogo
@@ -73,6 +73,16 @@ export const togliDato = (dati: Dati, f: string, e: ElementoDato): Dati =>
  *  stessi effetti sugli status; il nome si cambia. */
 export function simile<T extends { nome: string }>(m: T): T {
   return { ...m, nome: `${m.nome} (nuova)` };
+}
+
+/** D132: un effetto aggiunto porta solo ciò che lo status fa da sé, mai ciò che concede. Per ogni riga che aggiunge uno
+ *  status che concede qualcosa, l'avviso (il testo del server). Non blocca nulla: si salva lo stesso. */
+export const AVVISO_AGGIUNTA = "le abilità concesse da questo status non verranno trasmesse";
+export function avvisiAggiunte(cat: Pick<Catalogo, "status" | "avviso_aggiunta">, aggiunte: AggiuntaRiga[]): string[] {
+  const per = new Map((cat.status ?? []).map((s) => [s.id, s]));
+  const nomi = [...new Set(aggiunte.map((r) => (r.aggiunge_status_id == null ? undefined : per.get(r.aggiunge_status_id)))
+    .filter((s) => s?.concede).map((s) => s!.nome))];
+  return nomi.map((n) => `«${n}»: ${cat.avviso_aggiunta ?? AVVISO_AGGIUNTA}.`);
 }
 
 /** Le righe degli effetti aggiunti e delle eccezioni: il primo problema, "" se vanno bene. */

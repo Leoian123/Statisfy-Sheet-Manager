@@ -36,17 +36,20 @@ Regole:
 from __future__ import annotations
 
 import logging
-from typing import Iterable, Mapping
+import random
+from typing import Callable, Iterable, Mapping
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import applicazione as AP
 from . import catalogo, decisioni, dei, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
-from .models import _POLARITA_STATUS, Status, StatusCombinazione, StatusGenitore, Ticket, User, VoceAlias
+from .models import (_POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, StatusGenitore, Ticket, User,
+                     VoceAlias)
 
 log = logging.getLogger("statisfy.status")
 
@@ -394,40 +397,65 @@ def passa(istanze: Iterable[dict], secondi: int) -> tuple[list[dict], list[dict]
 MAX_SCADENZE = 100
 
 
-def alla_scadenza(tab: Mapping, scadute: Iterable[Mapping], rimaste: Iterable[Mapping] = ()) -> list[dict]:
-    """**«Alla scadenza applica» (D113 §6), un solo calcolo per lo scontro e per il tempo fuori dagli scontri.**
-    `scadute` = le istanze appena uscite da `passa` (con `status_id`, `oltre` e, se c'è, `nascosto`); `rimaste` =
-    quelle che il portatore ha ancora addosso. La definizione di uno status nella tabella del motore può dire
-    `alla_scadenza` = {status_id, secondi}: lo stesso portatore riceve quello status con quella durata.
-    Ritorna [{status_id, secondi, da (lo status scaduto), nascosto}] da applicare **come ogni status** (chi chiama usa
+# Ciò che di un'istanza scaduta dice la sua origine (D55, D124), come lo tiene il motore: lo status che arriva per
+# «alla scadenza applica» ha la stessa origine (D131)
+CHIAVI_ORIGINE = ("fonte", "abilita", "origine", "veicolo", "usata_da_pg", "usata_da", "finche_origine")
+
+
+def origine_di(st: Mapping) -> dict:
+    """L'origine di un'istanza (le `CHIAVI_ORIGINE` che porta), da passare allo status che ne prende il posto."""
+    return {k: st[k] for k in CHIAVI_ORIGINE if k in st}
+
+
+def alla_scadenza(tab: Mapping, scadute: Iterable[Mapping], rimaste: Iterable[Mapping] = (),
+                  riesce: Callable[[int, int, float], bool] | None = None) -> list[dict]:
+    """**«Alla scadenza applica» (D113 §6, D131), un solo calcolo per lo scontro e per il tempo fuori dagli scontri.**
+    `scadute` = le istanze appena uscite da `passa` (con `status_id`, `oltre`, se c'è `nascosto`, e la loro origine:
+    `CHIAVI_ORIGINE`); `rimaste` = quelle che il portatore ha ancora addosso. La definizione di uno status nella
+    tabella del motore può dire `alla_scadenza` = un'applicazione di status completa (D4, app/applicazione.py:
+    {status_id, durata_s, perenne, finche_origine, stack, valore, probabilita}): lo stesso portatore riceve
+    quello status così.
+    Ritorna [{status_id, secondi (vuoto = perenne o mantenuto), finche_origine, stack, valore, da (lo status scaduto),
+    nascosto, origine (quella dello status scaduto, `origine_di`)}] da applicare **come ogni status** (chi chiama usa
     `engine.add_status`: stack massimi, durata più lunga fra due, combinazioni).
-    **Il tempo oltre la scadenza** passa anche sul nuovo status: nasce con `secondi − oltre`. Se quel tempo basta a
-    farlo scadere a sua volta, non si applica e scatta il suo «alla scadenza», con il tempo che avanza ancora: due giorni
-    saltati con «All In» addosso danno All In → Sfortuna → nulla. Ma se il portatore ha ancora addosso quello status
-    (`rimaste`), il nuovo si somma a quello (vince la durata più lunga) e non scade: la catena si ferma lì.
+    **La durata** è quella dell'applicazione; senza, la durata suggerita dello status che arriva (`applicazione.durata`).
+    **La probabilità** sotto il 100% si tira con `riesce(da, status, probabilità)` (il motore: `Ctx.check`); senza
+    `riesce`, a caso. Se non riesce, non arriva nulla.
+    **Il tempo oltre la scadenza** passa anche sul nuovo status a tempo: nasce con `secondi − oltre`. Se quel tempo
+    basta a farlo scadere a sua volta, non si applica e scatta il suo «alla scadenza», con il tempo che avanza ancora e
+    la stessa origine: due giorni saltati con «All In» addosso danno All In → Sfortuna → nulla. Ma se il portatore ha
+    ancora addosso quello status (`rimaste`), il nuovo si somma a quello (vince la durata più lunga) e non scade: la
+    catena si ferma lì. Uno status perenne o mantenuto non scade: la catena si ferma.
     Al più `MAX_SCADENZE` passaggi per chiamata; oltre, il registro del server lo dice e il resto non si applica.
     Scatta solo per ciò che scade per durata: chi toglie uno status a mano, lo dissolve, lo rompe o lo combina non
     passa di qui."""
     addosso = {st.get("status_id") for st in rimaste}
-    coda = [(st.get("status_id"), max(0, int(st.get("oltre") or 0)), bool(st.get("nascosto"))) for st in scadute]
+    coda = [(st.get("status_id"), max(0, int(st.get("oltre") or 0)), bool(st.get("nascosto")), origine_di(st))
+            for st in scadute]
     out: list[dict] = []
     passaggi = 0
     while coda:
-        sid, oltre, nascosto = coda.pop(0)
+        sid, oltre, nascosto, origine = coda.pop(0)
         dopo = definizione(tab, sid).get("alla_scadenza") or {}
-        nuovo, secondi = dopo.get("status_id"), int(dopo.get("secondi") or 0)
-        if nuovo is None or secondi < 1 or not definizione(tab, nuovo):
+        nuovo = dopo.get("status_id")
+        if nuovo is None or not definizione(tab, nuovo):
             continue
+        secondi, mantenuto = AP.durata(dopo, definizione(tab, nuovo).get("durata_suggerita_s"))
         passaggi += 1
         if passaggi > MAX_SCADENZE:
             log.warning("«Alla scadenza applica»: più di %s passaggi in una volta (status %s → %s): il resto non si "
                         "applica. Fai passare il tempo in più volte.", MAX_SCADENZE, sid, nuovo)
             break
-        resta = secondi - oltre
-        if resta > 0 or nuovo in addosso:
-            out.append({"status_id": nuovo, "secondi": max(1, resta), "da": sid, "nascosto": nascosto})
+        p = float(dopo.get("probabilita") if dopo.get("probabilita") is not None else 100)
+        if p < 100 and not (riesce(sid, nuovo, p) if riesce is not None else random.uniform(0, 100) < p):
+            continue
+        resta = None if secondi is None else secondi - oltre
+        if resta is None or resta > 0 or nuovo in addosso:
+            out.append({"status_id": nuovo, "secondi": None if resta is None else max(1, resta),
+                        "finche_origine": mantenuto, "stack": int(dopo.get("stack") or 1),
+                        "valore": float(dopo.get("valore") or 0), "da": sid, "nascosto": nascosto, "origine": origine})
         else:  # nasce e scade nello stesso tempo: passa al suo «alla scadenza», con ciò che avanza
-            coda.append((nuovo, -resta, nascosto))
+            coda.append((nuovo, -resta, nascosto, origine))
     return out
 
 
@@ -471,9 +499,9 @@ def tabella(defs: Iterable[dict], regole: Iterable[dict] = (), tipi_danno: dict 
             "durata_suggerita_origine": bool(d.get("durata_suggerita_origine")),
             "tipo": d["tipo_danno"] or "", "flags": list(d["flags"]),
             "catena": list(d["catena"]),
-            # D113 §6: {status_id, secondi} oppure None (letta da `alla_scadenza`)
-            "alla_scadenza": ({"status_id": d["alla_scadenza"]["status_id"], "secondi": d["alla_scadenza"]["secondi"]}
-                              if d.get("alla_scadenza") else None),
+            # D113 §6, D131: un'applicazione di status completa (app/applicazione.py) oppure None (letta da
+            # `alla_scadenza`)
+            "alla_scadenza": ({k: d["alla_scadenza"][k] for k in CAMPI_SCADENZA} if d.get("alla_scadenza") else None),
             # D122: la regola di ramo
             "genitori": list(d.get("genitori_ids") or ([d["parent_id"]] if d.get("parent_id") is not None else [])),
             "unibile": bool(d.get("unibile")), "priorita": d.get("priorita", PRIORITA_RADICE),
@@ -518,7 +546,8 @@ def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
     lo conserva). Un derivato eredita dal genitore i flag, i modificatori e i campi che lascia vuoti (durata
     suggerita, stack massimi, soglia, tipo di danno, «alla scadenza applica»); polarità e «dissolvibile» sono sempre
-    i suoi. `alla_scadenza` = {status_id, nome, secondi} oppure None (D113 §6: la coppia si eredita intera).
+    i suoi. `alla_scadenza` = l'applicazione di status completa (D131: {status_id, nome, durata_s, perenne,
+    finche_origine, stack, valore, probabilita}) oppure None (D113 §6: si eredita intera).
     `catena` = lui e i suoi antenati, di ogni linea (più genitori, D122: un campo vuoto si eredita dal più vicino, e
     fra due alla stessa distanza dal primo genitore). `genitori_ids` = i genitori diretti (il primo è `parent_id`).
     **La regola di ramo (D122)**: `unibile`, `priorita` ed `eccezione_priorita` come valgono, con l'eredità (`_ramo`);
@@ -541,6 +570,7 @@ def definizioni(db: Session) -> list[dict]:
                                      .order_by(VoceAlias.id)):
             alias.setdefault(vid, []).append(testo)
     mods = MOD.di_voci(db, list(per_id))
+    scadenze = {r.status_id: r for r in db.scalars(select(StatusAllaScadenza))}
     out = []
     for s in tutti:
         catena = catena_di(madri, s.voce_id)
@@ -550,7 +580,7 @@ def definizioni(db: Session) -> list[dict]:
             return next((getattr(a, campo) for a in antenati if getattr(a, campo) is not None), None)
         con_soglia = next((a for a in antenati if a.soglia is not None), None)
         con_tipo = next((a for a in antenati if a.tipo_danno_sistema is not None or a.tipo_danno_voce_id is not None), None)
-        con_scadenza = next((a for a in antenati if a.alla_scadenza_status_id is not None), None)
+        con_scadenza = next((scadenze[a.voce_id] for a in antenati if a.voce_id in scadenze), None)
         out.append({
             "id": s.voce_id, "nome": s.voce.nome, "descrizione": s.voce.descrizione, "parent_id": s.parent_id,
             "catena": catena, "genitori_ids": list(madri.get(s.voce_id) or []), "polarita": s.polarita,
@@ -572,20 +602,26 @@ def definizioni(db: Session) -> list[dict]:
             # ciò che lo status dice di suo, senza eredità: è quello che l'editor del catalogo modifica
             "propri": {"durata_suggerita_s": s.durata_suggerita_s, "durata_suggerita_origine": s.durata_suggerita_origine,
                        "stack_max": s.stack_max,
-                       "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(s, per_id),
+                       "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(scadenze.get(s.voce_id), per_id),
                        "unibile": s.unibile, "priorita": s.priorita, "eccezione_priorita": s.eccezione_priorita,
                        "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
             "archiviata": s.voce.stato == "archiviata"})
     return out
 
 
-def _scadenza(s: Status | None, per_id: Mapping) -> dict | None:
-    """«Alla scadenza applica» (D113 §6) di uno status: {status_id, nome, secondi}, oppure None."""
-    if s is None or s.alla_scadenza_status_id is None:
+# I campi dell'applicazione di «alla scadenza applica», come li ricevono il motore e l'API (D131)
+CAMPI_SCADENZA = ("status_id", "durata_s", "perenne", "finche_origine", "stack", "valore", "probabilita")
+
+
+def _scadenza(r: StatusAllaScadenza | None, per_id: Mapping) -> dict | None:
+    """«Alla scadenza applica» (D113 §6, D131) di uno status: l'applicazione completa con il nome dello status che
+    arriva, oppure None."""
+    if r is None:
         return None
-    dopo = per_id.get(s.alla_scadenza_status_id)
-    return {"status_id": s.alla_scadenza_status_id, "nome": dopo.voce.nome if dopo else None,
-            "secondi": s.alla_scadenza_secondi}
+    dopo = per_id.get(r.applica_status_id)
+    return {"status_id": r.applica_status_id, "nome": dopo.voce.nome if dopo else None, "durata_s": r.durata_s,
+            "perenne": bool(r.perenne), "finche_origine": bool(r.finche_origine), "stack": r.stack,
+            "valore": float(r.valore), "probabilita": float(r.probabilita)}
 
 
 def flag_di(db: Session, status_id: int) -> list[str]:
@@ -694,8 +730,9 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     Il tipo di danno predefinito (D41) è un riferimento: `tipo_danno` = un tipo che esiste già (il suo riferimento o
     il suo nome: un tipo di sistema, una sfera, un dominio divino, un altro status); `danno_proprio` = lo status
     infligge un danno suo e diventa lui stesso un tipo di danno, come Veleno.
-    `alla_scadenza` = {status_id, secondi} (D113 §6): quando un'istanza scade per durata, chi la portava riceve
-    quello status per quei secondi.
+    `alla_scadenza` = un'applicazione di status completa (D113 §6, D131; app/applicazione.py: {status_id, durata_s,
+    perenne, finche_origine, stack, valore, probabilita}): quando un'istanza scade per durata, chi la portava riceve
+    quello status così.
     **La regola di ramo (D122)**: `genitori_ids` = i genitori in più oltre `parent_id` (`status_genitore`);
     `unibile`, `priorita` ed `eccezione_priorita` vuoti = non dichiarati (si ereditano)."""
     genitore = _esiste(db, parent_id, "Genitore") if parent_id is not None else None
@@ -729,10 +766,10 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
                durata_suggerita_s=durata_suggerita_s, stack_max=stack_max, soglia=soglia, diventa_id=diventa_id,
                durata_suggerita_origine=durata_suggerita_origine,
                dispellabile=(genitore.dispellabile if genitore else True) if dispellabile is None else bool(dispellabile),
-               tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce,
-               alla_scadenza_status_id=scadenza[0], alla_scadenza_secondi=scadenza[1])
+               tipo_danno_sistema=sistema, tipo_danno_voce_id=voce.id if danno_proprio else tipo_voce, voce=voce)
     db.add(s)
     db.flush()
+    _scrivi_scadenza(db, s.voce_id, scadenza)
     for f in flags:
         catalogo.imposta_flag(db, voce, f)
     if modificatori:
@@ -855,19 +892,40 @@ def nome_tipo_danno_libero(db: Session, nomi: Iterable[str], *, tranne: int | No
             raise StatusNonValido(f"«{n}» è già un tipo di danno ({tipo['nome']}, {tipo['origine']}): scegli un altro nome.")
 
 
-def _alla_scadenza(db: Session, v) -> tuple[int | None, int | None]:
-    """«Alla scadenza applica» (D113 §6), controllato: (status, secondi), oppure (None, None) se vuoto. Lo status
-    indicato esiste (può essere lo status stesso: D119, il sistema non limita i pezzi; una catena che gira la ferma
-    `MAX_SCADENZE`); i secondi sono un intero da 1 in su."""
+def _alla_scadenza(db: Session, v) -> dict | None:
+    """«Alla scadenza applica» (D113 §6, D131), controllato con la forma di ogni applicazione (`Applicazione`): il
+    dict validato, oppure None se vuoto. Lo status indicato esiste (può essere lo status stesso: D119, il sistema non
+    limita i pezzi; una catena che gira la ferma `MAX_SCADENZE`)."""
     if v is None:
-        return None, None
+        return None
+    if isinstance(v, BaseModel):
+        v = v.model_dump()
     if not isinstance(v, Mapping):
-        raise StatusNonValido("Alla scadenza applica: uno status e una durata, oppure niente.")
-    dopo = _esiste(db, v.get("status_id"), "Alla scadenza applica")
-    secondi = v.get("secondi")
-    if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi < 1:
-        raise StatusNonValido("Alla scadenza applica: la durata è un numero intero di secondi da 1 in su.")
-    return dopo.voce_id, secondi
+        raise StatusNonValido("Alla scadenza applica: un'applicazione di status, oppure niente.")
+    try:
+        a = AP.Applicazione.model_validate(dict(v))
+    except ValidationError as e:
+        raise StatusNonValido("Alla scadenza applica: " + "; ".join(
+            f"{'.'.join(str(x) for x in err['loc']) or 'durata'}: {err['msg']}" for err in e.errors())) from None
+    _esiste(db, a.status_id, "Alla scadenza applica")
+    return a.model_dump()
+
+
+def _scrivi_scadenza(db: Session, status_id: int, a: dict | None) -> None:
+    """Scrive (o toglie, con None) la riga di «alla scadenza applica» di uno status (D131)."""
+    r = db.get(StatusAllaScadenza, status_id)
+    if a is None:
+        if r is not None:
+            db.delete(r)
+            db.flush()
+        return
+    campi = {"applica_status_id": a["status_id"], **{k: a[k] for k in CAMPI_SCADENZA if k != "status_id"}}
+    if r is None:
+        db.add(StatusAllaScadenza(status_id=status_id, **campi))
+    else:
+        for k, x in campi.items():
+            setattr(r, k, x)
+    db.flush()
 
 
 def _intero(v, cosa: str) -> int | None:
@@ -951,7 +1009,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
     if dispellabile is not _MANCA:
         s.dispellabile = bool(dispellabile)
     if alla_scadenza is not _MANCA:  # D113 §6; vuoto = torna a essere ereditato
-        s.alla_scadenza_status_id, s.alla_scadenza_secondi = _alla_scadenza(db, alla_scadenza)
+        _scrivi_scadenza(db, s.voce_id, _alla_scadenza(db, alla_scadenza))
     era_proprio = s.tipo_danno_voce_id == s.voce_id
     if tipo_danno is not _MANCA or danno_proprio is not _MANCA:
         proprio = bool(danno_proprio) if danno_proprio is not _MANCA else False

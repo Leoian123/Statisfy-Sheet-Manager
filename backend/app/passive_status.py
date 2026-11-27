@@ -2,7 +2,8 @@
 `eccezione_status` (D122). È il solo modulo che le legge e le scrive.
 
 - **Effetto aggiunto (D120)**: «quando applico lo status X, l'istanza porta anche ciò che fa lo status Y, con questa
-  intensità». X vale anche per i suoi derivati; Y porta ciò che fa da sé (flag e righe). L'intensità vuota è quella
+  intensità». X vale anche per i suoi derivati; Y porta ciò che fa da sé (flag e righe), **mai ciò che concede** (D132:
+  chi vuole anche le concessioni applica Y come secondo status). L'intensità vuota è quella
   dell'istanza. Si scrive sull'istanza **una volta, alla nascita** (D114), con la condizione d'uso della passiva:
   vale per chi porta l'istanza e finisce con lei. È il motore a scriverla (engine.add_status).
 - **Eccezione «si unisce comunque» (D122)**: «gli status X che applico si uniscono comunque, con questa priorità». Il
@@ -22,6 +23,8 @@ from .models import AggiuntaStatus, EccezioneStatus, Status
 TIPO_CON_STATUS = "passiva"
 MAX_RIGHE = 20
 PRIORITA_MIN, PRIORITA_MAX = -1000, 1000
+# D132: un effetto aggiunto porta solo ciò che lo status fa da sé, mai ciò che concede (D81)
+AVVISO_CONCESSIONI = "le abilità concesse da questo status non verranno trasmesse"
 
 
 class PassivaStatusNonValida(ValueError):
@@ -101,6 +104,17 @@ def imposta(db: Session, abilita_id: int, *, aggiunte: list[dict] | None = None,
         for r in eccezioni:
             db.add(EccezioneStatus(abilita_id=abilita_id, **r))
     db.flush()
+
+
+def per_editor(db: Session) -> list[dict]:
+    """Gli status fra cui l'editor sceglie effetti aggiunti ed eccezioni: [{id, nome, archiviata, concede}].
+    `concede` (D132) = lo status concede qualcosa (D81), di suo o da uno status da cui deriva: come effetto aggiunto
+    porta solo ciò che fa da sé, e l'editor lo segnala con `AVVISO_CONCESSIONI`. Non blocca nulla."""
+    from . import concessioni, status  # import locale: le concessioni arrivano fino alle abilità
+    defs = status.definizioni(db)
+    conc = concessioni.di_fonti(db, [d["id"] for d in defs])
+    return [{"id": d["id"], "nome": d["nome"], "archiviata": d["archiviata"],
+             "concede": any(conc.get(a) for a in d["catena"])} for d in defs]
 
 
 def di(db: Session, abilita_ids: Iterable[int] | None = None) -> dict[int, dict[str, list[dict]]]:

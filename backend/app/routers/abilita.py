@@ -31,6 +31,7 @@ from .. import abilita, dei, forge, rules, sfere, statistiche, status
 from .. import catalogo as catalogo_voci
 from .. import dati_comportamento as DC
 from .. import modificatori as MOD
+from .. import passive_status as PS
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -143,8 +144,9 @@ def _catalogo(db: Session, **extra) -> dict:
         "statistiche": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]}
                         for s in statistiche.definizioni(db)],
         "derivate": [{"key": k, "nome": v["label"]} for k, v in rules.DERIVATE.items()],
-        # D120, D122: gli status fra cui scegliere effetti aggiunti ed eccezioni
-        "status": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]} for s in status.definizioni(db)],
+        # D120, D122: gli status fra cui scegliere effetti aggiunti ed eccezioni. D132: `concede` = lo status concede
+        # abilità (sue o ereditate); come effetto aggiunto non le trasmette, e l'editor lo dice con `avviso_aggiunta`
+        "status": PS.per_editor(db), "avviso_aggiunta": PS.AVVISO_CONCESSIONI,
         # D121, «Migrazione»: le abilità con un comportamento senza il suo dato (non agiscono)
         "senza_dato": DC.senza_dato(db),
         # D67: ciò che l'editor propone per `c`, e per quali gradi e quali Fedi mostrare l'anteprima della potenza

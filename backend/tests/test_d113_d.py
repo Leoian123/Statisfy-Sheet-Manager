@@ -26,7 +26,7 @@ from app import status as ST
 from app import status_istanze as SI
 from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, Statistica, Status
+from app.models import Abilita, Character, Statistica, Status, StatusAllaScadenza
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from app.routers.scontri import pg_combatant, push
 from conftest import status_seed
@@ -216,29 +216,35 @@ def tab_a_mano(**dopo) -> dict:
                               "categoria": None, "flags": [], "catena": [i], "condizioni": {}, "modificatori": [],
                               **({"alla_scadenza": alla} if alla else {})}
         tab["nomi"][nome.lower()] = i
-    d(ALL_IN, "All In", "buono", {"status_id": SFORTUNA, "secondi": 86400})
+    d(ALL_IN, "All In", "buono", {"status_id": SFORTUNA, "durata_s": 86400})
     d(SFORTUNA, "Sfortuna", "cattivo", dopo.get("sfortuna"))
     d(DOPO, "Dopo", "cattivo")
     return tab
 
 
+def arriva(sid_: int, secondi: int, da: int, nascosto: bool = False, **altro) -> dict:
+    """Ciò che `status.alla_scadenza` dice di applicare (D131: l'applicazione completa e l'origine dello scaduto)."""
+    return {"status_id": sid_, "secondi": secondi, "finche_origine": False, "stack": 1, "valore": 0.0, "da": da,
+            "nascosto": nascosto, "origine": {}, **altro}
+
+
 def test_alla_scadenza_is_one_calculation_with_the_time_past_the_expiry():
     tab = tab_a_mano()
     assert ST.alla_scadenza(tab, [{"status_id": ALL_IN, "oltre": 0}]) == [
-        {"status_id": SFORTUNA, "secondi": 86400, "da": ALL_IN, "nascosto": False}]
+        arriva(SFORTUNA, 86400, ALL_IN, False)]
     assert ST.alla_scadenza(tab, [{"status_id": ALL_IN, "oltre": 400, "nascosto": True}]) == [
-        {"status_id": SFORTUNA, "secondi": 86000, "da": ALL_IN, "nascosto": True}]
+        arriva(SFORTUNA, 86000, ALL_IN, True)]
     assert ST.alla_scadenza(tab, [{"status_id": SFORTUNA, "oltre": 0}]) == []    # senza la coppia, nulla
     assert ST.alla_scadenza(tab, [{"status_id": ALL_IN, "oltre": 86400}]) == []  # nasce e scade nello stesso tempo
     # una catena: il tempo che avanza passa da uno all'altro
-    catena = tab_a_mano(sfortuna={"status_id": DOPO, "secondi": 100})
+    catena = tab_a_mano(sfortuna={"status_id": DOPO, "durata_s": 100})
     assert ST.alla_scadenza(catena, [{"status_id": ALL_IN, "oltre": 86430}]) == [
-        {"status_id": DOPO, "secondi": 70, "da": SFORTUNA, "nascosto": False}]
+        arriva(DOPO, 70, SFORTUNA, False)]
     # la Sfortuna già addosso: il nuovo si somma a quella (vince la durata più lunga) e la catena si ferma
     assert ST.alla_scadenza(catena, [{"status_id": ALL_IN, "oltre": 90000}], [{"status_id": SFORTUNA}]) == [
-        {"status_id": SFORTUNA, "secondi": 1, "da": ALL_IN, "nascosto": False}]
+        arriva(SFORTUNA, 1, ALL_IN, False)]
     # uno status che indica sé stesso con una durata minuscola non gira all'infinito
-    giro = tab_a_mano(sfortuna={"status_id": SFORTUNA, "secondi": 1})
+    giro = tab_a_mano(sfortuna={"status_id": SFORTUNA, "durata_s": 1})
     assert ST.alla_scadenza(giro, [{"status_id": ALL_IN, "oltre": 10 ** 9}]) == []
 
 
@@ -269,7 +275,7 @@ def test_in_combat_all_in_expires_and_sfortuna_arrives_by_itself():
     E.next_turn(s, random.Random(1))                                             # il decimo
     assert addosso(io) == {SFORTUNA: 86400}
     [st] = io["status"]
-    assert st["origine"] == ALL_IN and st["fonte"] == "p1"
+    assert "origine" not in st and st["fonte"] == "p1"                          # D131: l'origine di All In
     assert [r for r in s["registro"] if "Sfortuna" in r["t"]]
 
 
@@ -301,7 +307,7 @@ def azzardo(client, master):
     la coppia è nelle colonne di `status`, scritta dall'editor (`POST /api/status`)."""
     de = nuovo_status(client, master, "Debito")
     r = client.post("/api/status", json={"nome": "Azzardo", "polarita": "buono",
-                                         "alla_scadenza": {"status_id": de, "secondi": 86400}}, headers=master)
+                                         "alla_scadenza": {"status_id": de, "durata_s": 86400}}, headers=master)
     assert r.status_code == 201, r.text
     return r.json()["id"], de
 
@@ -339,7 +345,7 @@ def test_out_of_combat_all_in_expires_and_the_debt_arrives(client, master, azzar
     assert st.get(de) == 86400 and az not in st
     with SessionLocal() as db:
         [riga] = [x for x in SI.di(db, db.get(Character, 1), nascosti=True) if x["status_id"] == de]
-    assert (riga["veicolo"], riga["origine_voce_id"]) == ("sistema", az)
+    assert (riga["veicolo"], riga["origine_voce_id"]) == ("mano", None)          # D131: l'origine dell'Azzardo
     # il tempo oltre la scadenza passa anche sul nuovo status
     dai_status(az, 60)
     passa(client, master, 100)
@@ -388,10 +394,10 @@ def test_a_status_that_applies_itself_on_expiry(client, master):
     r = client.post(S, json={"nome": "Ciclo", "polarita": "buono"}, headers=master)
     assert r.status_code == 201, r.text
     ci = r.json()["id"]
-    r = client.patch(f"{S}/{ci}", json={"alla_scadenza": {"status_id": ci, "secondi": 60}}, headers=master)
+    r = client.patch(f"{S}/{ci}", json={"alla_scadenza": {"status_id": ci, "durata_s": 60}}, headers=master)
     assert r.status_code == 200, r.text
     assert next(x for x in r.json()["status"] if x["id"] == ci)["alla_scadenza"] == {"status_id": ci, "nome": "Ciclo",
-                                                                                      "secondi": 60}
+                                                                                      "durata_s": 60, "perenne": False, "finche_origine": False, "stack": 1, "valore": 0.0, "probabilita": 100.0}
     dai_status(ci, 60)
     passa(client, master, 70)                                                    # scade a 60, ritorna con 10 già passati
     assert status_di() == {ci: 50}
@@ -401,11 +407,11 @@ def test_a_status_that_applies_itself_on_expiry(client, master):
     passa(client, master, 60 * (ST.MAX_SCADENZE + 10))
     assert ci not in status_di()
     # il calcolo del motore, a mano: la stessa coppia su sé stesso
-    tab = tab_a_mano(sfortuna={"status_id": SFORTUNA, "secondi": 100})
+    tab = tab_a_mano(sfortuna={"status_id": SFORTUNA, "durata_s": 100})
     assert ST.alla_scadenza(tab, [{"status_id": SFORTUNA, "oltre": 30}]) == [
-        {"status_id": SFORTUNA, "secondi": 70, "da": SFORTUNA, "nascosto": False}]
+        arriva(SFORTUNA, 70, SFORTUNA, False)]
     assert ST.alla_scadenza(tab, [{"status_id": SFORTUNA, "oltre": 250}]) == [
-        {"status_id": SFORTUNA, "secondi": 50, "da": SFORTUNA, "nascosto": False}]
+        arriva(SFORTUNA, 50, SFORTUNA, False)]
 
 
 def test_all_in_used_again_after_the_master_cleared_the_cooldown(client, master, azzardo):
@@ -565,7 +571,7 @@ def test_in_combat_the_real_all_in_brings_sfortuna_after_ten_end_turns(client):
     with SessionLocal() as db:
         tab = ST.per_scontro(db)
     all_in, sfortuna = sid("All In"), sid("Sfortuna")
-    assert tab["def"][str(all_in)]["alla_scadenza"] == {"status_id": sfortuna, "secondi": 86400}
+    assert tab["def"][str(all_in)]["alla_scadenza"] == {"status_id": sfortuna, "durata_s": 86400, "perenne": False, "finche_origine": False, "stack": 1, "valore": 0.0, "probabilita": 100.0}
     assert tab["def"][str(sfortuna)]["alla_scadenza"] is None
     io = E.combatant("p1", "Dante", "alleati", 1000, stat_vals={"iniziativa": 50})
     lupo = E.combatant("n1", "Lupo", "nemici", 1000, stat_vals={"iniziativa": 1})
@@ -582,45 +588,45 @@ def test_in_combat_the_real_all_in_brings_sfortuna_after_ten_end_turns(client):
 
 def test_the_status_editor_writes_reads_and_checks_alla_scadenza(client, master):
     de = nuovo_status(client, master, "Debito")
-    r = client.post(S, json={"nome": "Azzardo", "polarita": "buono", "alla_scadenza": {"status_id": de, "secondi": 3600}},
+    r = client.post(S, json={"nome": "Azzardo", "polarita": "buono", "alla_scadenza": {"status_id": de, "durata_s": 3600}},
                     headers=master)
     assert r.status_code == 201, r.text
     az = r.json()["id"]
     d = next(x for x in r.json()["status"] if x["id"] == az)
-    assert d["alla_scadenza"] == d["propri"]["alla_scadenza"] == {"status_id": de, "nome": "Debito", "secondi": 3600}
+    assert d["alla_scadenza"] == d["propri"]["alla_scadenza"] == {"status_id": de, "nome": "Debito", "durata_s": 3600, "perenne": False, "finche_origine": False, "stack": 1, "valore": 0.0, "probabilita": 100.0}
     # un derivato che la lascia vuota la eredita, intera
     r = client.post(S, json={"nome": "Azzardo forte", "parent_id": az}, headers=master)
     forte = next(x for x in r.json()["status"] if x["id"] == r.json()["id"])
-    assert forte["alla_scadenza"] == {"status_id": de, "nome": "Debito", "secondi": 3600} and forte["propri"]["alla_scadenza"] is None
+    assert forte["alla_scadenza"] == {"status_id": de, "nome": "Debito", "durata_s": 3600, "perenne": False, "finche_origine": False, "stack": 1, "valore": 0.0, "probabilita": 100.0} and forte["propri"]["alla_scadenza"] is None
     with SessionLocal() as db:
         tab = ST.per_scontro(db)
-    assert tab["def"][str(forte["id"])]["alla_scadenza"] == {"status_id": de, "secondi": 3600}
+    assert tab["def"][str(forte["id"])]["alla_scadenza"] == {"status_id": de, "durata_s": 3600, "perenne": False, "finche_origine": False, "stack": 1, "valore": 0.0, "probabilita": 100.0}
     assert tab["def"][str(de)]["alla_scadenza"] is None
     # i controlli: lo status esiste, i secondi da 1 in su. Lo status stesso va bene (D119: scelta 2575 rivista)
-    for corpo, frase in (({"status_id": 999999, "secondi": 60}, "non è uno status del catalogo"),
-                         ({"status_id": de, "secondi": 0}, ""), ({"status_id": de}, ""),
-                         ({"status_id": de, "secondi": 60, "valore": 3}, "")):
+    # D131: la forma di ogni applicazione; una durata sola, i campi che non esistono rifiutati
+    for corpo, frase in (({"status_id": 999999, "durata_s": 60}, "non è uno status del catalogo"),
+                         ({"status_id": de, "durata_s": 0}, ""), ({"status_id": de, "secondi": 60}, ""),
+                         ({"status_id": de, "durata_s": 60, "perenne": True}, "alla_scadenza"),
+                         ({"status_id": de, "probabilita": 0}, ""), ({"status_id": de, "stack": 0}, "")):
         r = client.patch(f"{S}/{az}", json={"alla_scadenza": corpo}, headers=master)
         assert r.status_code == 422 and frase in str(r.json()["detail"]), (corpo, r.text)
     with SessionLocal() as db:
-        with pytest.raises(ST.StatusNonValido, match="da 1 in su"):
-            ST.modifica(db, az, alla_scadenza={"status_id": de, "secondi": 0})
-        ST.modifica(db, az, alla_scadenza={"status_id": az, "secondi": 5})       # sé stesso: si salva
+        with pytest.raises(ST.StatusNonValido, match="durata_s"):
+            ST.modifica(db, az, alla_scadenza={"status_id": de, "durata_s": 0})
+        ST.modifica(db, az, alla_scadenza={"status_id": az, "durata_s": 5})       # sé stesso: si salva
         db.flush()
-        assert db.get(Status, az).alla_scadenza_status_id == az
+        assert db.get(StatusAllaScadenza, az).applica_status_id == az
         db.rollback()
     # cambiare e togliere
-    r = client.patch(f"{S}/{az}", json={"alla_scadenza": {"status_id": de, "secondi": 7200}}, headers=master)
-    assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"]["secondi"] == 7200
+    r = client.patch(f"{S}/{az}", json={"alla_scadenza": {"status_id": de, "durata_s": 7200}}, headers=master)
+    assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"]["durata_s"] == 7200
     r = client.patch(f"{S}/{az}", json={"alla_scadenza": None}, headers=master)
     assert next(x for x in r.json()["status"] if x["id"] == az)["alla_scadenza"] is None
-    # il database: tutte e due vuote o tutte e due piene (lo status stesso va bene: D119)
-    for valori in ({"alla_scadenza_secondi": 5}, {"alla_scadenza_status_id": de},
-                   {"alla_scadenza_status_id": de, "alla_scadenza_secondi": 0}):
+    # il database (D131, `status_alla_scadenza`): una durata sola, da 1 in su; stack da 1; probabilità fra 0 e 100
+    for valori in ({"durata_s": 0}, {"durata_s": 5, "perenne": True}, {"perenne": True, "finche_origine": True},
+                   {"stack": 0}, {"probabilita": 0}, {"probabilita": 101}):
         with SessionLocal() as db:
-            s = db.get(Status, az)
-            for k, v in valori.items():
-                setattr(s, k, v)
+            db.add(StatusAllaScadenza(status_id=az, applica_status_id=de, **valori))
             with pytest.raises(IntegrityError):
                 db.flush()
 
@@ -658,7 +664,7 @@ def catalogo_rdg(db) -> dict:
         return {k: d[k] for k in ("nome", "descrizione", "polarita", "stack_max", "durata_suggerita_s", "dispellabile",
                                   "flags")} | {"modificatori": righe(sid_),
                                                "alla_scadenza": d["alla_scadenza"] and (d["alla_scadenza"]["nome"],
-                                                                                        d["alla_scadenza"]["secondi"])}
+                                                                                        d["alla_scadenza"]["durata_s"])}
     out = {"titolo": (t["nome"], t["descrizione"], [(x["codice"], x["valore"], x["vincolata"]) for x in t["statistiche"]]),
            "abilita": {}, "status": []}
     for conc in t["concessioni"]:
