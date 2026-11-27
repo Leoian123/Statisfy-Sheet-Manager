@@ -40,9 +40,11 @@ Documentazione interattiva: http://127.0.0.1:8000/docs
 
 ## Test
 ```
-.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest -q -n auto      # in parallelo (pytest-xdist)
+.venv\Scripts\python -m pytest -q              # un solo processo
 ```
-Ogni test usa un DB SQLite temporaneo ricreato dal seed.
+Ogni test usa un DB SQLite temporaneo appena seminato (una copia del modello preparato una volta per processo).
+Dettagli: [docs/TEST.md](../docs/TEST.md).
 
 ## Utenti di sviluppo (solo seed)
 | username | password | ruolo |

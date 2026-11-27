@@ -1,26 +1,131 @@
+import atexit
 import os
+import shutil
+import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
+# Ogni processo di pytest (anche ogni worker di pytest-xdist) ha la sua cartella temporanea e il suo DB: niente
+# in comune tra worker, e il DB reale (backend/statisfy.db) non è mai raggiungibile. Docs: docs/TEST.md
 _tmp = Path(tempfile.mkdtemp(prefix="statisfy-test-"))
-os.environ["STATISFY_DB_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
+_DB = _tmp / "test.db"
+_MODELLO = _tmp / "modello.db"  # il DB in testa con il seed, preparato una volta per processo
+os.environ["STATISFY_DB_URL"] = f"sqlite:///{_DB.as_posix()}"
 os.environ["STATISFY_BCRYPT_ROUNDS"] = "4"
 os.environ["STATISFY_SECRET_FILE"] = str(_tmp / "secret_key")  # niente file nella cartella backend durante i test
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+atexit.register(shutil.rmtree, _tmp, ignore_errors=True)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import event  # noqa: E402
+from sqlalchemy.engine import Engine  # noqa: E402
 
+from app import config  # noqa: E402
 from app.auth import login_limiter  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import reset  # noqa: E402
 
+assert config.DATABASE_URL == os.environ["STATISFY_DB_URL"] and str(engine.url.database) == _DB.as_posix(), \
+    "i test devono usare solo il DB temporaneo"
+
+
+def _script_directory_una_volta() -> None:
+    """Alembic rilegge e ricompila tutte le revisioni a ogni `ScriptDirectory.from_config` (a ogni `prepara`,
+    `command.upgrade/downgrade`, `testa()`): ~0,25 s ogni volta. Nei test le revisioni non cambiano, quindi la
+    cartella si carica una volta per processo; i moduli delle revisioni restano gli stessi oggetti (i test non li
+    modificano)."""
+    from alembic.script import ScriptDirectory
+    originale = ScriptDirectory.from_config.__func__
+    caricate: dict[str, ScriptDirectory] = {}
+
+    def from_config(cls, cfg):
+        chiave = str(cfg.get_alembic_option("script_location"))
+        if chiave not in caricate:
+            caricate[chiave] = originale(cls, cfg)
+        return caricate[chiave]
+    ScriptDirectory.from_config = classmethod(from_config)
+
+
+def _copia_db(da: Path, a: Path) -> None:
+    """Copia coerente di un DB SQLite sopra un altro (API di backup: sostituisce tutto, anche uno schema tornato
+    a una revisione vecchia da un test di migrazione)."""
+    with closing(sqlite3.connect(da)) as src, closing(sqlite3.connect(a)) as dst:
+        dst.execute("PRAGMA synchronous=OFF")
+        src.backup(dst)
+
+
+# I file che sono ancora la copia intatta di un modello: {file: (modello, impronta)}. L'impronta è la dimensione più
+# l'intestazione di SQLite, che contiene il contatore delle modifiche: ogni scrittura confermata lo cambia.
+_copie_intatte: dict[Path, tuple[Path, tuple]] = {}
+
+
+def _impronta(f: Path) -> tuple:
+    try:
+        with open(f, "rb") as h:
+            return f.stat().st_size, h.read(100)
+    except OSError:
+        return ()
+
+
+def _copia_modello(modello: Path, f: Path) -> None:
+    _copia_db(modello, f)
+    _copie_intatte[f] = (modello, _impronta(f))
+
+
+def _prepara_da_vuoto_una_volta() -> None:
+    """`prepara(url)` su un file che non c'è (o vuoto) esegue tutta la catena delle revisioni (~2,5 s): molti test
+    di migrazione partono così da un `tmp_path`. La catena gira davvero la prima volta in ogni processo, su un DB
+    modello; le volte dopo il file riceve una copia di quel modello e l'esito è lo stesso ({da: None, a: testa,
+    copia: None}). Ogni altro caso (DB con tabelle, con dati, a un'altra revisione) passa da `prepara` vero."""
+    from migrations import runner
+    originale = runner.prepara
+    vuoto = _tmp / "modello-vuoto.db"
+
+    def prepara(url: str | None = None, *, copia: bool = True) -> dict:
+        f = runner._file_sqlite(url) if url is not None else None
+        if f is None or not f.parent.is_dir() or (f.exists() and f.stat().st_size > 0):
+            return originale(url, copia=copia)
+        if not vuoto.exists():
+            esito = originale(f"sqlite:///{vuoto.as_posix()}", copia=copia)
+            assert esito["da"] is None and esito["copia"] is None, esito
+        _copia_modello(vuoto, f)
+        return {"da": None, "a": runner.testa(), "copia": None}
+    runner.prepara = prepara
+
+
+@event.listens_for(Engine, "connect")
+def _senza_fsync(dbapi_conn, _record) -> None:
+    """Nei test i DB sono temporanei: SQLite non aspetta il disco a ogni commit (su Windows ~5-10 ms l'uno).
+    Transazioni, lock e foreign key restano quelli di sempre; cambia solo la durata dopo un crash della macchina."""
+    if isinstance(dbapi_conn, sqlite3.Connection):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA synchronous=OFF")
+        cur.close()
+
+
+_script_directory_una_volta()
+_prepara_da_vuoto_una_volta()
+
+
+@pytest.fixture(scope="session")
+def _db_modello() -> Path:
+    """Il DB come lo lascia `app.seed.reset()` (schema in testa + seed), costruito una sola volta per processo.
+    Prima ogni test lo ricostruiva da capo (~1,4 s); ora ogni test ne riceve una copia (pochi ms)."""
+    engine.dispose()
+    reset()
+    _copia_db(_DB, _MODELLO)
+    return _MODELLO
+
 
 @pytest.fixture
-def client():
-    reset()
+def client(_db_modello):
+    """Il client dell'app su un DB appena seminato: identico, per il test, a `reset()` + avvio dell'app."""
+    engine.dispose()  # nessuna connessione aperta sul DB che si sta per sostituire
+    _copia_modello(_db_modello, _DB)
     login_limiter.reset()
     with TestClient(app) as c:
         yield c
@@ -29,7 +134,24 @@ def client():
 
 def pre_alembic(url: str) -> None:
     """Riporta un DB di test com'era prima del passo 1: schema della revisione iniziale e niente Alembic.
-    Serve a provare l'adozione dei DB vecchi."""
+    Serve a provare l'adozione dei DB vecchi.
+    Il ritorno a 0001 costa qualche secondo: se il DB è ancora la copia intatta di un modello (quello vuoto in testa
+    o quello del seed), il risultato si calcola una volta per processo e si copia."""
+    from migrations.runner import _file_sqlite
+    f = _file_sqlite(url)
+    modello = _copie_intatte.get(f) if f is not None else None
+    if modello is not None and _impronta(f) == modello[1]:
+        pre = modello[0].with_name(modello[0].stem + "-pre-alembic.db")
+        if not pre.exists():
+            _copia_db(modello[0], pre)
+            _pre_alembic_vero(f"sqlite:///{pre.as_posix()}")
+        _copia_db(pre, f)
+        _copie_intatte.pop(f, None)
+        return
+    _pre_alembic_vero(url)
+
+
+def _pre_alembic_vero(url: str) -> None:
     from alembic import command
     from sqlalchemy import MetaData, Table, create_engine, pool
 

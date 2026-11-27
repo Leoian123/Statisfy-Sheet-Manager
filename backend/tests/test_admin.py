@@ -99,16 +99,28 @@ def test_last_master_cannot_be_removed(client, master):
     assert client.get("/api/auth/me", headers=login(client, "master")).json()["role"] == "player"
 
 
-def test_demoting_each_other_at_once_keeps_one_master(client, master):
+def test_demoting_each_other_at_once_keeps_one_master(client, master, monkeypatch):
     make(client, master, "vice", password="vice-password-1", role="master")
     tok = first_login(client, "vice", "vice-password-1")["token"]
     hv = H(client.post("/api/auth/password", json={"current_password": "vice-password-1", "new_password": "vice-password-2"},
                        headers=H(tok)).json()["token"])
     mid, vid = uid(client, master, "master"), uid(client, master, "vice")
-    barrier, codes = threading.Barrier(2), []
+    codes = []
+    # Entrambe le richieste devono aver superato il login prima che una delle due prenda il lock: altrimenti, sotto
+    # carico, la prima finisce prima che la seconda parta e la seconda riceve 401 (il suo account è già disattivato).
+    from app import accounts
+    arrivate, lock = threading.Barrier(2, timeout=10), accounts.LOCK
+
+    class LockDopoEntrambe:
+        def __enter__(self):
+            arrivate.wait()
+            return lock.__enter__()
+
+        def __exit__(self, *exc):
+            return lock.__exit__(*exc)
+    monkeypatch.setattr(accounts, "LOCK", LockDopoEntrambe())
 
     def go(h, target):
-        barrier.wait()
         codes.append(client.patch(f"{A}/users/{target}", json={"active": False}, headers=h).status_code)
 
     ths = [threading.Thread(target=go, args=(master, vid)), threading.Thread(target=go, args=(hv, mid))]

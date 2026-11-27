@@ -1,0 +1,67 @@
+# Test del backend
+
+## Come si lanciano
+
+Dalla cartella `backend/`, con il venv del progetto:
+
+```
+# veloce: in parallelo su tutti i core (pytest-xdist, in requirements.txt)
+.venv\Scripts\python -m pytest -q -n auto
+
+# un solo processo (per un file o un test, o per leggere l'output in ordine)
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest -q tests/test_admin.py::test_deactivate_blocks_login_and_tokens
+```
+
+- `-n auto` avvia un worker per core logico; `-n 8` ne fissa il numero. Ogni worker paga una volta l'avvio
+  (import dell'app e costruzione del DB modello, qualche secondo): per un solo file conviene il processo singolo.
+- Tempi misurati su questa macchina Windows (8 core, 1328 test): prima 51–55 min in un processo; ora ~14,5 min in
+  un processo e ~3,5 min con `-n auto` o `-n 8` (16 worker non fanno meglio di 8).
+- `--durations=30` elenca i test più lenti (con `setup` e `call` separati).
+- Se manca il frontend compilato, `STATISFY_FRONTEND_DIST` indica la cartella `frontend/dist` da servire.
+
+## Come sono organizzate le fixture (`backend/tests/conftest.py`)
+
+**Isolamento.** All'import, `conftest.py` crea una cartella temporanea per processo (`statisfy-test-…`) e imposta
+`STATISFY_DB_URL`, `STATISFY_SECRET_FILE` e `STATISFY_BCRYPT_ROUNDS=4` prima di importare l'app. Un `assert`
+controlla che l'engine dell'app punti a quel file: il DB reale (`backend/statisfy.db`) non è raggiungibile.
+Con pytest-xdist ogni worker è un processo a sé, con la sua cartella e il suo DB: i test non condividono nulla.
+La cartella si cancella alla fine del processo.
+
+**`client` (per test).** Prima ogni test ricostruiva il DB da capo (svuota, `prepara`, seed: ~1,4 s). Ora:
+
+1. `_db_modello` (una volta per processo) esegue il vero `app.seed.reset()` e salva il risultato come `modello.db`;
+2. `client` copia `modello.db` sopra il DB del test con l'API di backup di SQLite (pochi ms), azzera il limitatore
+   dei login e avvia l'app con `TestClient(app)` (lifespan compresa).
+
+Ogni test riceve quindi lo stesso DB che gli dava `reset()`, anche dopo un test che ha riportato lo schema a una
+revisione vecchia. Una differenza voluta: i contatori `AUTOINCREMENT` ripartono uguali a ogni test (prima
+crescevano da un test all'altro), quindi gli id non dipendono più dall'ordine dei test.
+
+**Fixture di login:** `master`, `p1`, `p2` (header `Authorization`), sopra `client`.
+
+**Migrazioni.** Tre scorciatoie, solo nei test, che non cambiano ciò che il codice vede:
+
+- `ScriptDirectory.from_config` di Alembic si carica una volta per processo (le revisioni non cambiano durante i
+  test): prima ogni `prepara`, `command.upgrade/downgrade` e `testa()` rileggeva e ricompilava tutte le revisioni.
+- `prepara(url)` su un file che non esiste (o vuoto) esegue davvero tutta la catena la prima volta in ogni processo,
+  su `modello-vuoto.db`; le volte dopo copia quel modello e ritorna lo stesso esito. Un DB con tabelle o dati passa
+  sempre dal `prepara` vero.
+- `pre_alembic(url)` su un DB che è ancora la copia intatta di un modello (stessa dimensione e stessa intestazione
+  SQLite, che contiene il contatore delle modifiche) usa un risultato calcolato una volta; altrimenti esegue il
+  downgrade vero.
+
+**Revisione 0038.** `converti` rileggeva dal DB (con tutte le tabelle collegate) una tabella a ogni conteggio: ~36 s
+su un DB con il seed, pagati da ogni test che torna sotto la 0038 e risale. Ora durante `converti` le letture dello
+schema si fanno una volta (lo schema lì non cambia, solo i dati): stesso risultato, verificato confrontando il dump
+del DB, in meno di un secondo.
+
+**SQLite senza fsync.** Su ogni connessione dei test `PRAGMA synchronous=OFF`: i DB sono temporanei, transazioni,
+lock e foreign key restano gli stessi.
+
+## Scrivere un test nuovo
+
+Basta lo stile di sempre: chiedere `client` (e `master`, `p1`…) e, per le migrazioni, usare `prepara`, `pre_alembic`,
+`command.downgrade(_config(c), …)` su `config.DATABASE_URL` o su un file in `tmp_path`. Le scorciatoie valgono da
+sole. Da evitare: file scritti fuori da `tmp_path` o dalla cartella temporanea, porte di rete fisse, stato globale
+dell'app cambiato senza `monkeypatch` (con xdist un worker esegue molti test di fila).

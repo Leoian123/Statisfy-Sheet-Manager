@@ -101,8 +101,24 @@ def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# Durante `converti` lo schema non cambia (tocca solo i dati): le tabelle lette dal DB, i loro nomi e le foreign key
+# si leggono una volta sola e si tengono qui. Prima ogni conteggio rileggeva la tabella e quelle che indica, decine
+# di secondi su un DB con il seed. Fuori da `converti` è None e ogni lettura è nuova.
+_letture: dict | None = None
+
+
+def _riflessa(conn, nome: str) -> sa.Table:
+    if _letture is None:
+        return sa.Table(nome, sa.MetaData(), autoload_with=conn)
+    return sa.Table(nome, _letture.setdefault("md", sa.MetaData()), autoload_with=conn)
+
+
 def _tabelle(conn) -> set[str]:
-    return set(sa.inspect(conn).get_table_names())
+    if _letture is None:
+        return set(sa.inspect(conn).get_table_names())
+    if "tabelle" not in _letture:
+        _letture["tabelle"] = set(sa.inspect(conn).get_table_names())
+    return _letture["tabelle"]
 
 
 def _modificatore(conn) -> sa.Table:
@@ -113,6 +129,16 @@ def _modificatore(conn) -> sa.Table:
 def _riferimenti(conn, verso: dict[str, str]) -> list[tuple[str, str]]:
     """Le colonne (tabella, colonna) che hanno una foreign key verso una delle colonne indicate ({tabella: colonna}),
     lette con l'ispettore."""
+    chiave = ("riferimenti", tuple(sorted(verso.items())))
+    if _letture is not None and chiave in _letture:
+        return _letture[chiave]
+    out = _leggi_riferimenti(conn, verso)
+    if _letture is not None:
+        _letture[chiave] = out
+    return out
+
+
+def _leggi_riferimenti(conn, verso: dict[str, str]) -> list[tuple[str, str]]:
     ispettore = sa.inspect(conn)
     out = []
     for t in ispettore.get_table_names():
@@ -127,7 +153,7 @@ def _riferimenti(conn, verso: dict[str, str]) -> list[tuple[str, str]]:
 
 
 def _conta(conn, tabella: str, colonna: str, valori, *, tranne: dict | None = None) -> int:
-    t = sa.Table(tabella, sa.MetaData(), autoload_with=conn)
+    t = _riflessa(conn, tabella)
     q = sa.select(sa.func.count()).select_from(t).where(t.c[colonna].in_(list(valori)))
     for c, esclusi in (tranne or {}).items():
         q = q.where(t.c[c].not_in(list(esclusi)))
@@ -271,7 +297,7 @@ def _togli_concessioni(conn, kids: list[int], vincolate: list[int]) -> None:
     if vincolate:
         conn.execute(pg_abilita.delete().where(pg_abilita.c.id.in_(vincolate)))
     for t, c in _riferimenti(conn, {"concessione": "id"}):
-        tab = sa.Table(t, sa.MetaData(), autoload_with=conn)
+        tab = _riflessa(conn, t)
         if tab.c[c].nullable and t != "pg_abilita":
             conn.execute(tab.update().where(tab.c[c].in_(kids)).values({c: None}))
         else:
@@ -293,6 +319,15 @@ def _chi_la_indica(conn, pid: int) -> list[str]:
 def converti(conn) -> dict:
     """La parte sui dati, da sola: {convertite: [(passiva, [fonti], righe nate o cambiate)], restano: [(passiva,
     perché)], tenute: [(passiva, [tabelle che la indicano])]}. Rieseguita non trova più nulla da fare."""
+    global _letture
+    _letture = {}
+    try:
+        return _converti(conn)
+    finally:
+        _letture = None
+
+
+def _converti(conn) -> dict:
     mod = _modificatore(conn)
     esito: dict = {"convertite": [], "restano": [], "tenute": []}
     passive = conn.execute(sa.select(voce.c.id, voce.c.nome)
