@@ -1,0 +1,147 @@
+# Tempo e durate
+
+Le regole del tempo di gioco e delle durate così come valgono oggi. Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/`.
+
+Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e regole del riposo sugli status → status; usi, costo e regole della ricarica di un'abilità → abilità; righe di modificatore → modificatori; concessioni → fonti e concessioni; progresso → scambio di progresso; richieste → richieste.
+
+## Il tempo del gioco
+
+- Il tempo è una grandezza del gioco, misurata in secondi di tempo di gioco (D15). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`
+- Un turno di scontro dura 6 secondi (D15). — test: `test_risorse.py::test_regen_is_computed_on_elapsed_time_exact_and_capped`, `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`
+- Il tempo non passa da solo: niente timer, niente processi in background, nessun uso dell'ora reale (D15). — test: nessuno
+- Una sola operazione fa passare il tempo, `avanza_tempo`: un insieme di portatori, una durata in secondi, un contesto. Vale per i portatori scelti, non per il mondo: due personaggi possono passare lo stesso tempo in contesti diversi (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
+- Tutto ciò che dipende dal tempo reagisce a quell'operazione. Ogni reazione è una funzione a sé, e se ne aggiungono altre senza toccare l'operazione (D15). — test: `test_risorse.py::test_reaction_registry_accepts_new_reactions`
+
+### Chi fa passare il tempo
+
+- In scontro il tempo passa a fine turno: 6 secondi, nel contesto del turno di scontro (D15). — test: `test_status_istanze.py::test_duration_drops_six_seconds_at_each_turn_end_in_a_fight`
+- Fuori dagli scontri lo fa passare il Master con «Il tempo passa», scegliendo portatori, durata e contesto (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
+- Il riposo del gruppo è tempo che passa nel contesto del riposo (D56). Vedi «Il riposo del gruppo».
+- La scelta dei portatori per «Il tempo passa» e per il riposo propone i membri del gruppo, e il Master la cambia (D125). — test: `test_d124_d126.py::test_rest_and_time_propose_the_group_members` (solo i PG: vedi «Da fare nel programma»)
+
+### Contesti
+
+- Il contesto dice che cosa fanno i portatori in quel tempo (combattimento, riposo, studio, meditazione, caccia…). I contesti sono voci di dati aperte, che il Master può creare (D15, D26). — test: `test_risorse.py::test_context_is_found_by_flag_never_by_name`
+- Nessun contesto ha un trattamento speciale per il nome: «combattimento» è solo il contesto che passa a fine turno, e il riposo è il contesto che usa il riposo del gruppo (D15, D56). — test: `test_risorse.py::test_context_is_found_by_flag_never_by_name`, `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
+- Il contesto decide solo la rigenerazione delle risorse. Durate degli status e ricariche scorrono in qualsiasi contesto (D15, D39). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`, `test_passo6c1.py::test_time_advanced_by_the_master_wears_cooldowns`
+
+## Che cosa succede quando il tempo passa
+
+- Quando il tempo passa per un portatore: le risorse si rigenerano, le durate degli status scalano e a zero lo status scade, danni e cure a turno agiscono, le ricariche scalano (D15, D39, D48). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`
+- Il risultato non dipende da come si divide il tempo: un'ora in una volta vale quanto sessanta minuti uno alla volta, anche per risorse, scatti e ricariche insieme (D38, D48). — test: `test_passo6c1.py::test_regeneration_does_not_depend_on_how_time_is_split`, `test_passo6c2.py::test_result_does_not_depend_on_how_time_is_split`, `test_passo6c1.py::test_cooldowns_do_not_depend_on_how_time_is_split_and_end_turn_counts_once`
+- In scontro e fuori il calcolo è lo stesso: la fine turno di uno scontro fa ciò che fanno 6 secondi fatti passare dal Master (D38). — test: `test_passo6c1.py::test_end_of_turn_is_the_same_computation_on_the_sheet_and_in_a_fight`
+- Il tempo passa per ogni portatore: PG, PNG e creature (D15, D29). — test: `test_passo6c2.py::test_time_ticks_for_any_bearer_and_end_turn_on_the_sheet_is_time`, `test_risorse.py::test_every_bearer_with_the_resource_regenerates` (fuori dagli scontri il programma lo fa solo per i PG: vedi «Da fare nel programma»)
+- Che cosa succede quando uno status scade (alla scadenza applica, la sua origine): vedi status.
+
+### Danni e cure a turno
+
+- Danno e cura a turno di uno status (Veleno, Bruciatura, Sanguinamento, Rigenerazione) agiscono per il tempo trascorso, dentro e fuori dagli scontri, una volta per ogni turno di 6 secondi, fino alla scadenza: 3 turni rimasti = 3 scatti (D39, D48). Che cosa fa ogni scatto: vedi status. — test: `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`, `test_passo6c2.py::test_tick_maths_is_the_one_of_a_fight`
+- Uno status perenne con danno o cura a turno scatta ogni 6 secondi senza fine; i secondi dall'ultimo scatto si contano anche fra un passaggio di tempo e l'altro (D48). — test: `test_passo6c2.py::test_perennial_tick_counts_seconds_since_its_last_tick`, `test_passo6c2.py::test_a_long_time_with_a_tick_status_is_handled`
+
+## Le durate
+
+- Ogni durata si salva in secondi; in scontro si mostra in turni (secondi / 6) (D15). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`
+- Le durate sono di tre tipi (D4, D15, D124):
+  - **secondi**: scala ogni volta che per il portatore passa del tempo, in qualsiasi contesto, e a zero lo status scade (D15);
+  - **perenne**: il tempo non lo fa mai scadere; resta finché qualcuno non lo toglie (D4);
+  - **finché l'origine lo mantiene**: vedi sotto (D124).
+  — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`, `test_d124_d126.py::test_time_never_expires_it_and_the_master_can_change_its_duration`
+- La durata la decide chi applica, la definizione la suggerisce soltanto (D4). Il Master cambia la durata di un'istanza a mano (allunga, accorcia, rende perenne), anche da e verso «finché l'origine lo mantiene» (D4, D124). Vedi status. — test: `test_d124_d126.py::test_time_never_expires_it_and_the_master_can_change_its_duration`
+- Uno status dura uguale dentro e fuori dagli scontri: la stessa istanza, la stessa durata in secondi (D15, D52). — test: `test_status_istanze.py::test_statuses_stay_on_the_bearer_after_the_fight_closes`
+
+### Durate suggerite
+
+- Uno status del catalogo può avere una durata suggerita; il Master che applica senza indicare la durata riceve quella (D4, D47). — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
+- Gli status di partenza hanno durate suggerite proposte da chi implementa: sono un seed provvisorio, che il Master cambia dall'editor (D26, D47). — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
+- Cambiare la durata suggerita non tocca le istanze già addosso (D4). — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
+- La definizione può suggerire anche la durata «finché l'origine lo mantiene» (D124). — test: nessuno
+- Durata del risultato di una combinazione e della morte: vedi status (D45, D50).
+
+### «Finché l'origine lo mantiene»
+
+- È il terzo tipo di durata. Si sceglie quando lo status viene applicato (dalla meccanica dell'abilità, o dal Master a mano indicando chi lo mantiene), non sul catalogo (D124). — test: `test_d124_d126.py::test_the_master_applies_it_by_hand_naming_who_maintains_it`, `test_d124_d126.py::test_the_aura_reaches_the_paladin_and_two_companions_and_remembers_its_origin`
+- L'istanza ricorda la sua origine: chi lo mantiene e con quale abilità (D55, D124). — test: `test_d124_d126.py::test_the_aura_reaches_the_paladin_and_two_companions_and_remembers_its_origin`
+- Il tempo che passa non lo fa scadere (D124). — test: `test_d124_d126.py::test_time_never_expires_it_and_the_master_can_change_its_duration`
+- Si toglie da solo, con `rimuovi`, quando l'origine (D124):
+  - muore — test: `test_d124_d126.py::test_the_paladin_falls_and_the_aura_leaves_the_companions`, `test_d124_d126.py::test_a_real_fall_in_the_engine_ends_what_the_fallen_maintained`;
+  - perde l'abilità che lo mantiene — test: `test_d124_d126.py::test_the_paladin_loses_the_ability_and_the_aura_leaves_everyone`;
+  - smette volontariamente di mantenerlo, dentro o fuori da uno scontro — test: `test_d124_d126.py::test_the_origin_stops_maintaining_voluntarily_in_and_out_of_a_fight`;
+  - non è più insieme al portatore (D126) — test: `test_d124_d126.py::test_a_companion_removed_from_the_group_loses_the_status`, `test_d124_d126.py::test_a_combatant_leaves_the_fight_and_what_it_maintained_on_others_goes`.
+- La fine di uno scontro non lo toglie di per sé: se origine e portatore restano insieme, continua (D124, D126). — test: `test_d124_d126.py::test_the_fight_ends_and_the_aura_stays_on_the_three`
+- Morte e riposo del portatore valgono come per ogni altro status (D124). Vedi status.
+- «Alla scadenza applica» può dare uno status con questa durata (D131). Vedi status.
+- L'aura che arriva ai compagni con questa durata: vedi status e abilità (D123, D124).
+
+## Il gruppo e «insieme»
+
+- Il gruppo è l'elenco di chi viaggia insieme. Lo compone e lo modifica il Master (D125). — test: `test_d124_d126.py::test_only_the_master_composes_groups_and_a_missing_member_is_refused`
+- Ne fanno parte PG, PNG e creature (un famiglio, un alleato di passaggio) (D125). — test: nessuno per PNG e creature
+- Un portatore sta in un solo gruppo alla volta, oppure in nessuno (D125). — test: `test_d124_d126.py::test_aura_with_two_companions_in_the_same_group_out_of_a_fight`
+- Il gruppo non ha altre proprietà: niente inventario comune, gerarchie o regole proprie (D125). — test: nessuno
+- Fuori dagli scontri «alleati» sono i membri del proprio gruppo; in scontro resta il lato alleato (D125). — test: `test_d124_d126.py::test_aura_with_two_companions_in_the_same_group_out_of_a_fight`
+- Il gruppo iniziale è «Gruppo di Alba Chiara», con gli 8 PG e nessun PNG, modificabile (D125). — test: `test_d124_d126.py::test_the_initial_group_has_all_the_characters`
+- Chi esce dal gruppo smette di mantenere gli status che vi aveva portato e perde quelli mantenuti dagli altri (D125). — test: `test_d124_d126.py::test_a_companion_removed_from_the_group_loses_the_status`
+- In scontro una passiva senza innesco raggiunge anche chi entra dopo l'inizio (D125). Vedi abilità.
+
+### Che cosa vuol dire «insieme»
+
+- Fuori dagli scontri due portatori sono insieme se sono nello stesso gruppo. Ognuno è insieme a sé stesso (D126). — test: `test_d124_d126.py::test_together_out_of_fights_is_the_same_group_and_everyone_is_with_themselves`
+- In scontro sono insieme finché nessuno dei due esce (D126). — test: `test_d124_d126.py::test_together_out_of_fights_is_the_same_group_and_everyone_is_with_themselves`
+- **Esce dallo scontro** è un'azione del Master (fuga o uscita). Chi esce smette di mantenere gli status che manteneva sugli altri e perde quelli che gli altri mantenevano su di lui; tiene quelli che mantiene su sé stesso (D126). — test: `test_d124_d126.py::test_a_combatant_leaves_the_fight_and_what_it_maintained_on_others_goes`
+
+## Durate e scontri
+
+- Gli status stanno sul portatore, non nello scontro: dopo lo scontro continuano a scorrere con il tempo, e valgono nello scontro successivo se non sono scaduti (D4, D52). Vedi status. — test: `test_status_istanze.py::test_statuses_stay_on_the_bearer_after_the_fight_closes`
+- Fuori dagli scontri le durate scalano solo quando il tempo passa (D52). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`
+- «Nuovo scontro» non tocca gli status: vivono sul portatore e scadono con il tempo (D50). — test: `test_api.py::test_old_effects_can_only_be_removed_and_reset_keeps_statuses`
+- **Chiusura di uno scontro.** Per la durata tocca solo gli status «finché l'origine lo mantiene»: restano quelli la cui origine è nello stesso gruppo del portatore, gli altri si tolgono (D126). — test: `test_d124_d126.py::test_fight_close_keeps_the_group_aura_and_removes_the_enemy_one_but_not_a_timed_poison`
+- Gli status in secondi o perenni non si tolgono alla chiusura per la loro durata né per chi li ha applicati (D126). Uno status con il comportamento «finisce con lo scontro» si toglie comunque: vedi status (D51, D133). — test: `test_d124_d126.py::test_fight_close_keeps_the_group_aura_and_removes_the_enemy_one_but_not_a_timed_poison`
+- Gli status di controllo restano dopo lo scontro: vedi status (D49).
+
+## Ricariche nel tempo
+
+Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica che resta al personaggio: vedi abilità (D86, D96, D97, D104).
+
+- Una ricarica può durare turni di scontro o tempo di gioco, anche giorni, mesi o anni, e si conta sul tempo di gioco (D15, D73). — test: `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`
+- Un mese di gioco vale 30 giorni, un anno 365 (D85). — test: `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`
+- Le ricariche scalano ogni volta che per il portatore passa del tempo, in qualsiasi contesto; a zero l'abilità è di nuovo pronta (D39). — test: `test_passo6c1.py::test_time_advanced_by_the_master_wears_cooldowns`, `test_d61_d73.py::test_the_cooldown_service_is_the_only_writer_and_works_for_npcs`
+- Una ricarica lunga scorre anche dentro uno scontro, a 6 secondi per turno, e alla fine dello scontro resta al personaggio con il tempo che manca (D73). — test: `test_d61_d73.py::test_engine_counts_a_long_cooldown_in_game_seconds`, `test_d61_d73.py::test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character`
+- La ricarica scorre anche mentre il personaggio non ha l'abilità (D97). Vedi abilità.
+- «All In» si ricarica in un giorno di tempo di gioco (D73, D113). — test: `test_d61_d73.py::test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing`
+
+## Rigenerazione delle risorse
+
+- La rigenerazione sta nella definizione della risorsa: una regola per contesto, «formula ogni N secondi» (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`
+- Senza una regola per il contesto in corso la risorsa non si rigenera. «Niente rigenerazione in combattimento» è l'assenza di una regola, non una regola (D15, D26). — test: `test_risorse.py::test_rule_removed_means_no_regen_and_rule_changed_applies_at_once`
+- La regola è un ritmo, calcolato sul tempo trascorso e non a scatti: in 90 secondi una regola «ogni 60 secondi» rende una volta e mezza (D38). — test: `test_risorse.py::test_regen_is_computed_on_elapsed_time_exact_and_capped`, `test_passo6c1.py::test_vit_4_recovers_24_hp_in_an_hour_however_time_is_split`
+- Il valore si conserva esatto, con i decimali; a schermo si mostra per difetto (99,6 si legge 99) e il costo si confronta con il valore esatto (D38, D54). — test: `test_passo6c2.py::test_resource_values_are_written_rounded_down_and_kept_exact`
+- La rigenerazione non supera mai il massimo (D15). — test: `test_risorse.py::test_regen_is_computed_on_elapsed_time_exact_and_capped`
+- Una rigenerazione può essere negativa (cariche che si disperdono); una risorsa non scende mai sotto zero (D43). — test: `test_passo6c1.py::test_negative_regeneration_in_the_engine_never_goes_below_zero`, `test_passo6c1.py::test_charges_are_a_catalog_resource_with_fixed_max_pips_and_decay`
+- Si rigenera ogni portatore che possiede la risorsa: PG, PNG e creature (D29). — test: `test_risorse.py::test_every_bearer_with_the_resource_regenerates`, `test_risorse.py::test_engine_regenerates_every_combatant_that_owns_the_resource`
+- Valori di partenza, seed provvisori modificabili dall'editor: KI `VIT / 30` ogni 6 secondi in combattimento, `VIT / 15` ogni 60 secondi fuori, `VIT / 5` ogni 60 secondi in meditazione; HP `VIT / 10` ogni 60 secondi fuori combattimento (D15, D26). — test: `test_risorse.py::test_master_advances_time_out_of_combat`
+
+## Il riposo del gruppo
+
+- Il riposo del gruppo fa passare il tempo, con `avanza_tempo`, per i personaggi del gruppo, nel contesto del riposo, per la durata del riposo. Ne vengono la rigenerazione con le regole di quel contesto e lo scorrere di durate e ricariche (D56). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
+- Il riposo non porta le risorse al massimo per conto suo: recupera ciò che le regole del contesto danno in quel tempo (D56). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
+- La durata del riposo la indica il Master; quella proposta è un seed provvisorio (D56). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
+- Dopo il tempo, il riposo toglie gli status con il flag `rimosso_dal_riposo`: vedi status (D56).
+
+## Non deciso
+
+- **Smettere una passiva «sempre».** Manca forse un pezzo «tienila spenta»: vedi status, «Non deciso» (DA_RIVEDERE, «D123–D132», punto 8).
+- **Uno nello scontro e l'altro no.** D126 dice quando due portatori sono insieme fuori dagli scontri e quando sono nello stesso scontro, non quando uno è in uno scontro e l'altro no. Il programma guarda il gruppo: l'aura resta su un compagno rimasto in città (DA_RIVEDERE, «D123–D132», punto 9).
+- **Danno e cura a turno di un'abilità passiva fuori dagli scontri.** D48 parla degli status; per il danno a turno di una passiva non c'è una decisione. Il programma lo fa scattare solo in scontro (DA_RIVEDERE, «D112», punto 19).
+
+## Da fare nel programma
+
+- **Il tempo per PNG e creature fuori dagli scontri** (D15, D29, D125): «Il tempo passa» e il riposo del gruppo accettano e propongono solo PG. Un PNG o una creatura del gruppo non rigenera, non vede scadere i suoi status e non consuma le ricariche fuori dagli scontri (l'operazione `avanza_tempo` accetta già i PNG; le creature no).
+
+## Regole senza test
+
+- Il tempo non passa da solo: niente timer, processi in background o ora reale (D15).
+- La definizione può suggerire la durata «finché l'origine lo mantiene» (D124): il programma lo fa, nessun test lo prova.
+- PNG e creature possono far parte di un gruppo (D125).
+- Il gruppo non ha altre proprietà (D125).
+- Il tempo per PNG e creature fuori dagli scontri (D15, D29, D125): il programma non lo fa (provato solo `avanza_tempo` su un PNG).
