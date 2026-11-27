@@ -1,12 +1,12 @@
 # Oggetti: premesse e inventario del codice
 
-Da leggere solo quando si lavora sugli oggetti. Va eliminato quando il passo degli oggetti è chiuso.
+Da leggere solo quando si lavora sugli oggetti. Quando il passo degli oggetti è chiuso va spostato in [archivio/](archivio/), non cancellato.
 Scritto il 27/11/2026 leggendo il codice del ramo `migrazione/entita` (commit `4ca32fa`) e una copia di `backend/statisfy.db`.
 
 Regola di questo documento: su cosa fa il programma oggi ha ragione il codice; su cosa è stato deciso ha ragione
 [DECISIONI.md](DECISIONI.md). «Deciso» contiene ciò che una decisione o SCHEMA dice **nominando gli oggetti**, più
-i principi della §3 della [guida](GUIDA_PER_LE_CONVERSAZIONI.md), che valgono per ogni contenuto (deciso dall'autore il
-27/11/2026). Una decisione puntuale che non nomina gli oggetti non vale per analogia: il punto sta in «Aperto».
+i principi della §3 della [guida](GUIDA_PER_LE_CONVERSAZIONI.md), che valgono per ogni contenuto (indicazione dell'autore del
+27/11/2026, data in conversazione; non è ancora una decisione in DECISIONI.md). Una decisione puntuale che non nomina gli oggetti non vale per analogia: il punto sta in «Aperto».
 
 I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le righe oltre la 1864 stanno in «Scelte tecniche»: sono scelte di costruzione, non decisioni dell'autore, e si citano con il loro numero.
 
@@ -19,13 +19,13 @@ I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le 
 | Cosa | Dove |
 |---|---|
 | Requisiti e bonus degli oggetti puntano alla statistica **per id**. | D6, riga 256 |
-| L'equipaggiamento iniziale è una **dotazione**: si riceve una volta all'acquisizione e non si riassegna in automatico. | D6, riga 232 |
-| Gli **slot** sono un vocabolario chiuso del motore. | D6, riga 242; D9, riga 281 |
+| L'equipaggiamento iniziale si riceve una volta all'acquisizione e non si riassegna in automatico. Il termine di D6 («dotazione») non si usa più: una fonte dà solo ciò che concede, e ogni concessione è vincolata o no. | D6, riga 232; D80 |
+| Gli **slot** sono un vocabolario chiuso del motore, insieme alle quattro statistiche di sistema e alle tre risorse di sistema. | D6, riga 242; corretto da D9, riga 281 |
 | Un'applicazione di status ha la stessa forma `{status_id, durata?, stack?, probabilita?}` anche in **armi e rivestimenti**. | D4, riga 127 |
 | L'editor degli oggetti può solo scegliere uno status esistente: niente testo libero, niente creazione al volo. | D4, riga 135 |
 | `somma` è un solo meccanismo per titoli, **oggetti**, passive e status. | D25, riga 513 |
 | Il tetto del 75% su critico e blocco si applica dopo gli oggetti; ciò che eccede si perde. | D69, riga 808 |
-| Un modificatore sul `tetto` che viene da un **oggetto** è rifiutato: solo un talento lo può cambiare. | D69, riga 813 |
+| Il tetto non guarda la fonte: un'abilità che modifica il tetto funziona allo stesso modo chiunque la conceda, **oggetto compreso**; l'editor avvisa senza bloccare. | D116, che corregge D69 riga 813 |
 | Un massimo che scende porta giù il valore, per ogni causa, **oggetti** compresi. | D70, riga 827 |
 | I **libri abilità** sono oggetti che danno un punto talento; sono ricompense più rare della loro rarità nominale. | D18, riga 485 |
 | …ma i libri abilità sono fra le cose «da non fare adesso». | D18, riga 441 |
@@ -41,8 +41,7 @@ I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le 
 | 3. Chi agisce e chi concede (D113) | Agiscono solo abilità e status. Un oggetto non agisce: se dà qualcosa, lo concede. |
 | 5. Anatomia di una fonte (D113 §3, righe 1535–1537) | Ciò che un oggetto dà sta in una lista di statistiche (per id, solo bonus fissi) e in abilità concesse. Ciò che modifica qualcosa che non è una statistica è un'abilità. |
 | 6. Definizione e istanza, riferimenti per id (D1) | Un oggetto ha una definizione nel catalogo e un'istanza sul portatore. Ci si riferisce per id; il nome serve solo a mostrare. |
-| 7. Catalogo aperto (D6) | Un oggetto nasce quando il Master lo nomina. Restano chiusi solo slot, risorse e le quattro statistiche (D6 riga 242, D9 riga 281). |
-| 8. I dati scritti prima del catalogo si ricreano, non si convertono (D59, D107) | Gli inventari di oggi non si convertono. |
+| 7. Catalogo aperto (D6) | Un oggetto nasce quando il Master lo nomina. Restano chiusi solo gli slot, le quattro statistiche di sistema e le tre risorse di sistema (D6 riga 242, corretto da D9 riga 281). |
 | 9. Nessun danno senza tipo, un tipo solo (D121, D127) | Il danno di un'arma ha un tipo, per id. |
 | 11. Nessuna soglia concede o vieta da sola (D10, D30) | I requisiti si calcolano e si mostrano; giudica il Master. |
 | 13. Modificatori `imposta`, `somma`, `aumenta` (D17, D25) | I bonus degli oggetti seguono lo stesso ordine. |
@@ -227,7 +226,7 @@ Dove una decisione, SCHEMA o un principio della guida dice una cosa e il codice 
 | Gli oggetti danno bonus a **derivate** (difesa, critico, evasione, resistenze, velocità) direttamente | Ciò che modifica qualcosa che non è una statistica è un'abilità concessa | principi 3 e 5 (D113 §3, riga 1536) ↔ `rules.py:1070`, `1137–1151`; `forge.py:1027` |
 | Il danno dell'arma (`weapon_base`) è un numero **senza tipo** | Nessun danno senza tipo | principio 9 (D127) ↔ `rules.py:1074`; `routers/scontri.py:194–196` |
 | Il comportamento dipende dal **tipo scritto**: «Monete» nascoste dalla borsa; categoria dedotta da «Pozione», «Materiale»… | Nessun comportamento dipende dal nome o dal tipo di un contenuto | principio 2 (D112) ↔ `frontend/src/components/Inventory.tsx:69`, `465`; `rules.py:1015`, `1036–1046` |
-| Elenchi chiusi nel codice: 17 tipi di equipaggiamento, 4 categorie, 5 tipi di consumabile | Restano chiusi solo slot, risorse e le quattro statistiche | principio 7 (D6 riga 242) ↔ `rules.py:984`, `1008`, `1015` |
+| Elenchi chiusi nel codice: 17 tipi di equipaggiamento, 4 categorie, 5 tipi di consumabile | Restano chiusi solo slot, risorse e le quattro statistiche | principio 7 (D6 riga 242, D9 riga 281) ↔ `rules.py:984`, `1008`, `1015` |
 
 Non sono divergenze, anche se lo sembrano:
 - la rarità salvata come nome: la scelta 701 (riga 2246) lo prevede finché gli oggetti non sono entità;
@@ -248,3 +247,4 @@ Né una decisione né un principio della guida coprono questi punti per gli ogge
 7. **Bottino, negozi, scambi**: il bottino è solo testo; negozi e scambi non esistono.
 8. **I libri abilità**: D18 li nomina ma li rimanda.
 9. **Chi scrive `equip_iniziale`**: oggi nessuna rotta né editor; solo il seed.
+10. **I 73 oggetti di oggi**: convertirli in voci del catalogo o ricrearli a mano. Il principio 8 (D59, D107) riguarda i dati scritti prima del catalogo, ma D107 tiene l'inventario fuori dalla contrazione: nessuna decisione dice che cosa farne.
