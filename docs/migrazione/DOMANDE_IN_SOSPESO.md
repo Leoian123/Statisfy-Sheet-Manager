@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. Quelle della sezione «Dopo D113–D122» hanno risposta in D123–D132. **Nessuna domanda aperta adesso.**
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. Quelle della sezione «Dopo D113–D122» hanno risposta in D123–D132. **Nessuna domanda aperta adesso** (in DA_RIVEDERE «D123–D132», punto 8, un possibile pezzo mancante).
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in

@@ -1161,3 +1161,41 @@ Dettagli in [PIANO_D113.md](PIANO_D113.md) e nei file dei pacchetti: [D113_A.md]
 
 20. **Le revisioni `0036`–`0042` non sono mai girate sul database vero** (che è alla `0035`). Provate su copie in sola lettura del database vero e della copia di prima della `0010`: avanti fino alla `0042`, `verifica` pulita, indietro a ogni revisione fino alla `0035` e di nuovo avanti, sempre pulita.
 21. **Le descrizioni nel codice delle classi `Status`, `Titolo`, `Talento` e `Concessione`** (`app/models.py`) dicevano ancora com'era con D112: corrette all'unione (solo testo).
+
+## D123–D132
+
+Dettagli nei file dei pacchetti: [D124_D126.md](D124_D126.md), [D127_D130.md](D127_D130.md), [D131_D132.md](D131_D132.md). Le decisioni sono D123–D132 in [DECISIONI.md](DECISIONI.md).
+
+**Da guardare prima di tutto**
+
+1. **Le schermate nuove non sono state aperte in un browser**: Mondo → Catalogo → Gruppi, «Esce dallo scontro» e «Smetti: …» nella scheda dello scontro, il campo «Alla scadenza applica» con l'applicazione completa, il tipo di danno obbligatorio nell'editor delle meccaniche e nel dato dei comportamenti, l'avviso di D132.
+2. **«Invulnerabile» non ferma più l'esecuzione** (D130: l'esecuzione non è un danno). Oggi la fermava.
+3. **«Spine» ha il tipo `fisico`** (confermato il 27/11): il danno riflesso ora è ridotto dalle resistenze al fisico di chi colpisce. Prima nessuna resistenza lo toccava.
+4. **Danno riflesso e quota del legame contano nei totali di danno subìto dello scontro.** Prima no.
+5. **Uno status con danno a turno e riflesso usa lo stesso tipo per entrambi** (ha un solo campo tipo di danno).
+6. **La Sfortuna ricorda l'origine di All In** (l'abilità e chi l'ha usata), non più «sistema» più lo status All In. La traccia «nata dalla scadenza di All In» resta solo nel registro.
+
+**Aura e gruppo (D124–D126)**
+
+7. Fuori dagli scontri l'aura si riapplica solo quando qualcuno entra nel gruppo o il Master preme «Riapplica le aure»: non quando un PG impara «Aura», né quando il paladino si rialza. In scontro riparte all'inizio dello scontro dopo.
+8. Smettere volontariamente una passiva «sempre» dura fino al prossimo inizio di scontro o riallineamento del gruppo. **Manca un pezzo «tienila spenta»?**
+9. Se uno è nello scontro e l'altro no, decide il gruppo: l'aura resta su un compagno rimasto in città.
+10. Un PG a 0 HP fuori dagli scontri non è «morto» per D124: conta solo la morte della scheda.
+11. Chi viene rianimato in scontro non riprende gli status che manteneva. Non c'è un'azione «rientra nello scontro».
+12. In un gruppo entrano solo esemplari di creatura già esistenti (nati in uno scontro); la scelta mostra i vivi, al massimo 100.
+13. Chi entra in uno scontro dopo l'inizio riceve le passive «sempre» degli altri su ogni lato che quelle passive bersagliano, nemici compresi (è la passiva a dire il bersaglio).
+14. Fuori dagli scontri il giocatore non ha un pulsante «smetti di mantenere» (c'è solo l'API); in scontro sì. Le carte dello scontro dicono chi mantiene uno status solo in un suggerimento generico.
+
+**Alla scadenza applica (D131)**
+
+15. «Finché l'origine lo mantiene» quando lo status scaduto non ha un'origine (messo a mano, dal sistema): arriva perenne.
+16. Una durata vuota vale la durata suggerita dello status che arriva, letta alla scadenza: cambiare la suggerita cambia ciò che arriva.
+17. Le meccaniche delle abilità (`Azione`: turni, stack, valore, `finche_origine`; probabilità sull'effetto) hanno ancora una forma loro. D4 ne vuole una sola per ogni veicolo: convertirle è un lavoro a parte.
+18. La richiesta vecchia `{status_id, secondi}` per «alla scadenza applica» ora risponde 422: il campo è `durata_s`.
+
+**Sul lavoro**
+
+19. **Le revisioni `0036`–`0045` non sono mai girate sul database vero** (alla `0035`). Provate su copie in sola lettura: avanti fino alla `0045` con «Tutto a posto», andata e ritorno di ogni revisione nuova.
+20. **I test girano in parallelo** (`pytest -n auto`, circa 3 minuti e mezzo, prima 51): vedi [docs/TEST.md](../TEST.md). La revisione `0038` è stata resa più veloce: sulla copia dei dati veri dà lo stesso risultato di prima (stesse colonne, chiavi e righe; cambia solo l'ordine dei vincoli).
+21. `test_concurrency.py::test_sqlite_concurrent_writes` è fallito una volta su tre in parallelo con un errore di sistema (`OSError`); da solo e nelle altre corse passa. Da tenere d'occhio.
+22. `tests/test_migrazioni.py::testa` non è un test: è la funzione `migrations.runner.testa` importata, che pytest raccoglie per il nome.

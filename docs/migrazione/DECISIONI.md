@@ -3142,6 +3142,17 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 - Fatto all'unione ciò che i pacchetti annunciavano: vince la versione di B senza `fonte` (2511), `porta` senza la forma a elenco (2561), via `SENZA_USI` (2567).
 - **Correzione su 2575** (D119): uno status può indicare sé stesso in «alla scadenza applica». Tolto il rifiuto dal servizio e il vincolo `ck_status_alla_scadenza_altro` dalla `0039`; `MAX_SCADENZE` ferma una catena che gira; un test lo prova.
 
+### D123–D132 (2700–2849)
+
+Tre pacchetti, ognuno con il suo file: [D124_D126.md](D124_D126.md) (scelte 2700–2733), [D127_D130.md](D127_D130.md) (2750–2791), [D131_D132.md](D131_D132.md) (2800–2830). Revisioni `0043`, `0044`, `0045`.
+
+In breve:
+- una **durata nuova, «finché l'origine lo mantiene»** (`status_istanza.finche_origine`, `Azione.finche_origine` nelle meccaniche): l'istanza ricorda chi la mantiene (PG, PNG o esemplare) e con quale abilità. Un'unica funzione fuori dagli scontri (`status_istanze.controlla_mantenuti`) e il motore in scontro la tolgono con `rimuovi`;
+- il **gruppo** (`gruppo`, `gruppo_membro`, scritti solo da `app/gruppi.py`), «Gruppo di Alba Chiara» con gli 8 PG; `gruppi.insieme` decide chi è insieme; l'azione del Master **«Esce dallo scontro»**; alla chiusura di uno scontro si toglie solo uno status mantenuto da un'origine fuori dal gruppo del portatore;
+- **nessun danno senza tipo**: il tipo di una formula di danno è obbligatorio; il danno a turno e il danno riflesso di una passiva chiedono un solo tipo (`dati_comportamento.UN_SOLO`); uno status che infligge danno senza tipo non si salva. Riflesso e quota del legame passano dalla funzione del danno senza diventare colpi; l'esecuzione porta la vita a zero. «Spine» ha il tipo `fisico` (revisione `0044`; **confermato dall'autore il 27/11/2026**);
+- **la forma dell'applicazione di uno status** (`app/applicazione.py`: `CampiApplicazione`, `Applicazione`), usata dall'applicazione a mano e da «alla scadenza applica» (tabella `status_alla_scadenza`). Le meccaniche delle abilità hanno ancora la loro forma (vedi DA_RIVEDERE);
+- l'**avviso** dell'editor quando si aggiunge come effetto uno status che concede abilità (D132).
+
 ## Domande aperte (da non decidere da soli)
 
 **Nessuna domanda aperta sullo schema.** A1–A23 sono chiuse (D10–D31 e "Scelte tecniche"). Resta l'approvazione dello schema in [SCHEMA.md](SCHEMA.md).
