@@ -1,0 +1,146 @@
+# Fonti e concessioni
+
+Le regole delle fonti e delle concessioni così come valgono oggi. Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/`.
+
+Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come nascono → abilità; che cosa fa uno status, consegne alla riapplicazione → status; righe di modificatore, ordine, tetti → modificatori; progresso, insight, prestito, blocco, istanze separate → scambio di progresso; potenza dei miracoli e dei → miracoli; punti talento, mercato, evoluzione → talenti; proposte e decisioni → richieste; durate → tempo e durate.
+
+## Che cos'è una fonte
+
+- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status (D112, D113). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione e variante concedono soltanto (D113). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Ogni variazione che un personaggio riceve ha una fonte e un'abilità del catalogo di riferimento: la fonte **concede** quell'abilità (D112). — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
+- Una fonte dà solo ciò che concede. Nessuna regola deduce abilità, sfere o gradi da una classe, da un titolo o da un nome: chi diventa «Discendente di Brombran, arcimago» non sa per questo la magia (D80). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo10.py::test_no_talent_is_recognised_by_name`
+- Classi, razze, titoli e talenti sono voci di un catalogo aperto, con un id. Bastano id e nome: un campo vuoto vuol dire «non ancora definito», e la voce abbozzata funziona (D6). — test: `test_passo10.py::test_talent_catalog_crud_by_id`, `test_passo11.py::test_class_catalog_crud_tree_and_rarity`
+- Il Master crea una voce nel punto in cui gli serve: il campo cerca fra nomi e altri nomi, e se non la trova nasce un abbozzo (D6). — test: `test_passo11.py::test_creating_on_the_fly_searches_first_then_makes_a_draft`
+- Solo il Master crea; un giocatore sceglie o propone, e la proposta aspetta la decisione (D6). Vedi richieste. — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
+- Completare una definizione vale subito per chi la possiede: tutto punta per id (D6). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
+- Gli oggetti come fonti non sono decisi: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
+
+## Anatomia di una fonte
+
+- Titolo, classe, razza e talento hanno: nome e descrizione; **«Statistiche che dà»**; abilità passive concesse (zero o più); abilità attive concesse (zero o più) (D113). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
+- «Statistiche che dà» è una lista di righe: statistica del catalogo per id, valore. Sono solo bonus fissi, senza condizioni (D113). Ogni riga è un bonus fisso alla statistica: vedi modificatori (D25). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
+- Una riga della lista non è un'abilità: scriverla non crea nessuna passiva (D113). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
+- Tutto ciò che ha una condizione, un innesco o modifica qualcosa che non è una statistica è un'abilità passiva concessa, con un id e un nome come ogni abilità (D82, D113). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
+- Una fonte non porta nessun altro modificatore diretto (D82, D113). — test: `test_d113_c.py::test_a_status_has_no_stat_list_and_modifiers_on_a_source_point_to_it`, `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Le fonti non hanno flag di comportamento. «Incantatore» è un'abilità passiva con il flag `incantatore` che la classe concede; la domanda del motore è sulle abilità possedute (D83). Vedi abilità. — test: `test_d83.py::test_sources_refuse_behaviour_flags`, `test_d83.py::test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability`
+- Un dato che dice come la voce si mostra o si propone nel catalogo resta sulla voce (rarità, «si sceglie alla creazione»); un dato che dice che cosa succede a chi la possiede è una concessione (D83). — test: `test_d83.py::test_creation_choice_is_a_property_of_the_class`
+- Ogni bonus è tracciabile: sta sotto la fonte che lo dà e la spiegazione di un numero lo nomina con la sua fonte (D82). — test: `test_d113_c.py::test_the_explanation_names_the_title_and_the_titles_column_counts_it`, `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Nell'editor di una fonte, scrivere un bonus può creare la passiva e la concessione in un solo gesto; nel modello esiste solo la passiva (D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Uno status non ha la lista «Statistiche che dà»: agisce in proprio con le sue righe, e può concedere abilità (D113). Vedi status. — test: `test_d113_c.py::test_a_status_has_no_stat_list_and_modifiers_on_a_source_point_to_it`
+- Specializzazione e variante non hanno effetti propri: fanno riferimento a un'abilità del catalogo e la concedono (D112, D113). Vedi abilità. — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
+
+## Le concessioni
+
+- Una concessione lega una fonte a una voce del catalogo, per id, con i suoi parametri (D18). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`
+- Una fonte concede abilità e status (D18, D90, D113). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
+- Ciò che decide **che cosa fa** sta sull'abilità; ciò che decide **come arriva** al personaggio (grado di partenza, vincolo, limite di consegne) sta sulla concessione (D121). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d88_d90.py::test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuses`
+- Un'abilità si comporta allo stesso modo qualunque fonte la conceda; quando agisce lo dice la sua condizione, non chi la concede (D112, D121). — test: `test_d112_e.py::test_a_counterattack_granted_by_a_talent_fires_when_hit`, `test_d112_e.py::test_a_title_granting_no_damage_makes_the_holder_take_no_damage`
+- Una concessione è un riferimento: cambiare i numeri dell'abilità concessa vale subito per tutti, vincolata o no (D1, D6). — test: `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
+- Il tetto di critico e blocco non guarda la fonte (D116). Vedi modificatori. — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`
+
+### Vincolata o no
+
+- Ogni concessione e ogni riga di «Statistiche che dà» è vincolata alla fonte oppure no. Lo decide chi crea o modifica la fonte, per ognuna: non è una regola del motore (D80, D82, D113). — test: `test_passo9.py::test_a_grant_changes_between_bound_and_unbound`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
+- Il predefinito è **non vincolata**: è vincolata solo se lo si dichiara (D80, D82). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`
+- **Vincolata**: vale solo finché il personaggio ha la fonte. Si calcola in lettura e segue la definizione della fonte: ciò che si aggiunge arriva, ciò che si toglie sparisce (D6, D80). Esempio: i doni di un demone al suo vicario. — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
+- **Non vincolata**: si consegna una volta, quando il personaggio riceve la fonte, e da lì è sua; resta anche se la fonte se ne va. Esempio: ciò che un guerriero ha imparato (D6, D80). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
+- Non ci sono categorie di concessioni con regole diverse: «tratto» e «dotazione» dicono solo se la cosa è legata alla fonte o consegnata una volta (D80, D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Il Master può dare o togliere a mano qualsiasi cosa (D80). — test: `test_d81.py::test_giving_a_granted_skill_makes_it_personal_beside_the_grant` (solo il dare)
+
+### Quando la fonte si perde o si riprende
+
+- Persa la fonte, le sue concessioni vincolate smettono di valere. Non si cancellano: si calcolano in lettura, e tornano se il personaggio riprende la fonte (D80, D81). — test: `test_passo9.py::test_a_grant_changes_between_bound_and_unbound`, `test_d81.py::test_class_change_ends_bound_grants_and_coming_back_restores_them`
+- Ciò che il personaggio ha sviluppato (abilità, gradi, cicli, specializzazioni) e ciò che gli è già stato consegnato resta. Nessuna rimozione automatica: il Master toglie a mano ciò che non ha più senso (D80, D81). — test: `test_d81.py::test_unbound_grants_are_untouched_and_a_passive_is_never_doubled`
+- Un'abilità attiva o passiva vincolata se ne va con la fonte, senza residui di progresso: non ha grado né percentuale (D87). La sua ricarica e gli usi spesi restano al personaggio (D97): vedi abilità. — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`, `test_d96_d98.py::test_d97_a_cooldown_survives_losing_the_status_that_grants_the_ability`
+- Una skill, un incantesimo o un miracolo vincolato lascia al personaggio il progresso maturato da sé, sulla sua istanza personale (D81, D89). Vedi «Livello concesso e istanza personale». — test: `test_d81.py::test_source_lost_with_one_percent_keeps_the_personal_instance_and_its_history`
+- Un bonus non vincolato consegnato da un titolo resta nel totale della statistica, ma non conta più fra i titoli: il contributo dei titoli è quello dei titoli posseduti (D21, D80). — test: `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
+
+### Livello concesso e istanza personale
+
+Qui solo il lato della concessione; come matura il progresso: vedi scambio di progresso.
+
+- Una skill, un incantesimo o un miracolo si concede a un grado, scritto sulla concessione (D81, D121). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`
+- Livello concesso e progresso personale sono due dati distinti: il livello concesso è della fonte, l'istanza personale è del personaggio (D81). — test: `test_d81.py::test_first_use_of_a_granted_ability_creates_the_personal_instance_at_zero`
+- Finché la concessione vale l'abilità si usa al livello concesso; se il personaggio l'ha già più alta per conto suo usa il proprio grado. Una concessione non abbassa mai un'abilità (D81, D88). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_d88_d90.py::test_a_grant_never_lowers_and_a_bound_grant_gives_insight_when_the_source_arrives`
+- Al primo uso di un'abilità concessa nasce l'istanza personale del personaggio, che raccoglie lo storico d'uso (D81). — test: `test_d81.py::test_first_use_of_a_granted_ability_creates_the_personal_instance_at_zero`
+- Il progresso dato dal Master va sull'istanza personale, mai sul livello concesso (D89). Vedi scambio di progresso. — test: `test_d81.py::test_the_master_raises_the_personal_instance_not_the_granted_level`
+- Finita la concessione, l'istanza personale nata durante il prestito si toglie con il suo storico se è ancora al grado I, 0%; resta se contiene un qualsiasi progresso dato dal Master. Un'abilità che il personaggio aveva già non si toglie mai (D89). — test: `test_d88_d90.py::test_the_loan_born_instance_goes_only_if_still_at_grade_i_zero`, `test_d81.py::test_source_lost_with_no_progress_removes_the_personal_instance_and_its_history`
+- Un livello concesso non chiude cicli e non porta specializzazioni né varianti (D89). Vedi abilità. — test: `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`
+- Ricevere un'abilità che si ha già, più in alto o più in basso, dà un insight o una salita, e si può scegliere di tenere separate le istanze (D88, D91, D103). Vedi scambio di progresso.
+
+### Occasione e consegne
+
+- Una concessione vincolata consuma la sua occasione la prima volta che vale per il personaggio, qualunque beneficio dia: insight se l'abilità era più alta, prestito se era più bassa o assente (D95, D102). — test: `test_d91_d95.py::test_a_bound_grant_gives_insight_at_the_first_arrival_whatever_the_source`, `test_d102_d104.py::test_d102_a_loan_spends_the_occasion_no_insight_when_the_class_is_taken_again`
+- Di norma la prima volta è l'arrivo della fonte. Se il Master aggiunge una concessione vincolata a una fonte che il personaggio ha già, la prima volta è quel momento (D95). — test: `test_d91_d95.py::test_a_bound_grant_added_later_gives_insight_once_and_never_again`
+- Lasciare e riprendere la fonte non riapre l'occasione, anche se nel frattempo il personaggio ha superato il grado concesso o ha imparato l'abilità: è la stessa relazione che continua (D95, D102). — test: `test_d102_d104.py::test_d102_an_insight_spends_the_occasion_and_taking_the_class_again_gives_nothing`, `test_d102_d104.py::test_d102_the_occasion_is_spent_even_if_the_ability_is_learned_while_the_source_is_away`
+- Il programma ricorda, per personaggio e per concessione, che l'occasione è stata usata (D95). — test: `test_d91_d95.py::test_a_bound_grant_added_later_gives_insight_once_and_never_again`
+- Ogni concessione può dichiarare un limite di consegne per personaggio; raggiunto il limite, la fonte non consegna più quella cosa. Vuoto vuol dire «senza limite», non zero (D90, D121). — test: `test_d88_d90.py::test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuses`, `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`
+- Il programma conta le consegne ricevute da ciascun personaggio per ciascuna concessione (D90). — test: `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`
+- Uno status riapplicato consegna di nuovo, salvo il limite; l'editor avvisa per uno status senza limite (D90). Vedi status.
+
+## Le fonti una per una
+
+### Classi
+
+- Una classe è una voce del catalogo con una madre facoltativa e una rarità facoltativa: lo stesso albero di skill e status (D18). — test: `test_passo11.py::test_class_catalog_crud_tree_and_rarity`
+- Il personaggio ha un elenco di classi acquisite, ognuna per id con il livello a cui l'ha ottenuta; la classe attuale è l'ultima (D18). — test: `test_passo11.py::test_a_character_has_a_list_of_classes_and_the_last_is_current`
+- Acquisendo una classe si riceve solo ciò che quella classe concede: niente dotazioni della madre, niente di ciò che «un membro tipico» avrebbe. L'assenza dei fondamentali per chi salta la madre è voluta (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Contano le concessioni non vincolate di tutte le classi acquisite, ognuna una volta (D79, D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Una concessione vincolata di una classe vale finché la classe attuale è quella classe o una sua specializzazione: un Berserker è ancora un Guerriero (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`, `test_d113_c.py::test_a_class_row_follows_the_current_class_and_its_mothers`
+- Una specializzazione di una classe eredita le concessioni vincolate della madre, perché fanno parte di ciò che è; le non vincolate della madre no (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Passando a una classe di un altro albero, le vincolate della classe lasciata smettono di valere; tornano se il personaggio torna a quella classe (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`, `test_d83.py::test_after_a_class_change_the_grant_decides`
+- Le classi acquisite restano nell'elenco: dicono che cosa il personaggio è stato (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
+- Le abilità iniziali di una classe le crea il Master e le aggiunge a ciò che la classe concede; finché non lo fa la classe non concede nulla (D78). — test: `test_passo11.py::test_starting_catalog_is_the_seed_and_nothing_else`
+- Alla creazione si sceglie una classe del catalogo fra quelle segnate «si sceglie alla creazione», e il personaggio nasce con ciò che la classe concede (D80, D83). — test: `test_passo11.py::test_creation_takes_a_catalog_class_by_id`
+- Class up (solo contratto): ogni 100 livelli il personaggio sceglie una specializzazione della propria classe, una classe figlia di rarità superiore; non è automatico, alla soglia si apre una richiesta `class_up` (D18). — test: nessuno
+
+### Razze
+
+- Una razza è una voce del catalogo; PG e PNG hanno una razza del catalogo, per id (D6). — test: `test_passo11.py::test_race_is_one_per_bearer_and_its_traits_count`, `test_passo11.py::test_npc_race_is_a_catalog_entry`, `test_d113_c.py::test_an_npc_with_a_race_that_gives_stats`
+- Cambiare razza non toglie ciò che è stato consegnato; le concessioni vincolate della razza lasciata smettono di valere (D81). — test: `test_passo11.py::test_race_is_one_per_bearer_and_its_traits_count`
+- Per chi crea una razza: ciò che è natura della razza (caratteristiche fisiche, immunità di stirpe) va dichiarato vincolato; ciò che è bagaglio di chi vi è cresciuto (una lingua, un'abilità appresa) non vincolato. Il predefinito resta «non vincolata» (D81). — test: `test_passo11.py::test_race_is_one_per_bearer_and_its_traits_count`
+
+### Titoli
+
+- Un titolo è una voce del catalogo; concede abilità passive e attive e può dare «Statistiche che dà» (D9, D113). — test: `test_passo9.py::test_title_catalog_crud_by_id`, `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
+- Un titolo segnato «unico» ha un solo possessore. Il vincolo vale solo per i titoli (D9, D77). — test: `test_passo9.py::test_a_unique_title_has_one_holder_and_the_database_says_so`
+- Il contributo dei titoli a una statistica si calcola dai titoli posseduti: non si copia mai nelle statistiche (D21). — test: `test_passo9.py::test_the_titles_column_is_computed_from_held_titles`
+- Esempio, «Re dei Giochi»: titolo unico, +10 Fortuna, la passiva «Re dei Giochi» e l'attiva «All In», vincolate al titolo: chi perde il titolo le perde (D87, D113). — test: `test_d113_d.py::test_the_seed_catalog_of_re_dei_giochi` (lista delle statistiche, vincolata)
+
+### Talenti
+
+- Un talento è una voce del catalogo con definizione e istanza sul personaggio; l'istanza registra la rarità a cui il personaggio lo possiede (D18). — test: `test_passo10.py::test_give_change_rarity_and_remove`
+- I talenti li crea il Master uno per uno; il catalogo parte vuoto (D75). — test: `test_passo10.py::test_the_talent_catalog_starts_empty_and_nothing_is_converted`
+- Un talento si riceve alla rarità della sua definizione, mai sotto; il Master può darlo più in alto e cambiarla dopo, mai sotto. Senza rarità nella definizione, la indica il Master quando lo dà (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`
+- «Unico» per un talento è solo una rarità: lo possono avere quanti personaggi si vuole (D77). — test: `test_passo10.py::test_talent_catalog_crud_by_id` (solo il rifiuto del campo «unico»)
+- Un talento concede come ogni altra fonte, con le stesse regole (D80, D82, D113). — test: `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`, `test_passo10.py::test_a_catalog_talent_brings_what_it_grants_into_a_fight`
+- Punti talento, mercato ed evoluzione sono solo contratto (D18). Vedi talenti.
+
+### Specializzazioni, varianti, status
+
+- Una specializzazione concede un'abilità del catalogo; tolta la specializzazione, se ne va ciò che concedeva (D112). Vedi abilità. — test: `test_d112_b.py::test_removing_the_specialization_removes_the_granted_instance`
+- Una variante concede un'abilità del catalogo, con un nome suo, che si può dare anche ad altri personaggi (D113). Vedi abilità. — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
+- Uno status concede abilità per la sua durata, con le regole di ogni concessione (D81, D113). Vedi status. — test: `test_d81.py::test_a_status_grants_an_ability_for_its_duration`, `test_d113_a.py::test_a_status_grants_an_active_and_a_passive_with_the_rules_of_every_grant`
+
+## Non deciso
+
+- **Una concessione non vincolata aggiunta a una fonte che il personaggio ha già.** D6 dice che ciò che si riceve una volta all'acquisizione «non si riassegna in automatico»; D80 dice che la non vincolata si consegna quando il personaggio riceve la fonte. Nessuna decisione dice se una non vincolata aggiunta dopo arrivi a chi ha già la fonte. Il programma la consegna (scelte 1000 e 2545; `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`).
+- **Togliere a mano un'abilità vincolata.** D80 dice che il Master può togliere a mano qualsiasi cosa; non dice se anche un'abilità vincolata senza toccare la fonte. Il programma lo rifiuta e indica la fonte (`test_passo9.py::test_trait_grants_exist_while_the_title_is_held`).
+- **Il dio come fonte.** D16 dice che un miracolo «lo concede il dio»; il dio non è fra le fonti di D113. Oggi un miracolo entra nel catalogo per decisione del Master. Vedi miracoli.
+- **Una fonte che concede un'altra fonte** (un titolo, una classe, una razza, un oggetto): D18 lo prevede per i talenti, come contratto.
+- **Oggetti come fonti**: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
+- **Class up** (D18): deciso come contratto; nel programma non c'è.
+
+## Da fare nel programma
+
+- **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione. Vedi abilità.
+
+## Regole senza test
+
+- Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
+- Il Master può togliere a mano qualsiasi cosa (D80): provato solo il dare.
+- Un talento di rarità Unico lo possono avere più personaggi (D77): provato solo che un talento non ha il campo «unico».
+- Le abilità di «Re dei Giochi» sono vincolate al titolo (D87, D113): provata solo la riga di Fortuna vincolata.
+- Class up: specializzazione della classe ogni 100 livelli, con una richiesta `class_up` (D18) — solo contratto.
