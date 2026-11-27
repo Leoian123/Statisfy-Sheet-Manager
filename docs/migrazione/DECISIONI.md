@@ -1568,7 +1568,7 @@ Risponde alla domanda 1 di «Dopo D107–D112» e corregge un errore della migra
 
 **Non ora.** Nessuna predisposizione per classi o abilità future che agiscano sulla Sfortuna.
 
-**Proposte di costruzione** (chieste dall'autore, da confermare):
+**Proposte di costruzione** (chieste dall'autore; **confermate da D134**):
 - *Contributo.* Un bersaglio nuovo dei modificatori, «contributo di una statistica» (`statistica_id`, FK), con due parametri: `fattore` (moltiplica il contributo; base 1) e `divisore` (sostituisce il divisore della formula; vuoto = quello della formula). Contributo = valore × fattore / divisore. «Re dei Giochi»: `imposta fattore = 2`. Status «All In»: `imposta divisore = 1` e `imposta fattore = 1` (in corso, prevale sul fattore 2 permanente). Status «Sfortuna»: `imposta divisore = 1` e `imposta fattore = −1`. Ogni formula dichiara per ogni termine la statistica e il suo divisore (`formula_termine`), quindi vale per qualunque statistica e derivata.
 - *Alla scadenza applica.* Due colonne sullo status: `alla_scadenza_status_id` (FK a uno status del catalogo) e `alla_scadenza_secondi`. Quando un'istanza **scade** per durata, lo stesso portatore riceve il nuovo status con quella durata. Rimossa prima del tempo (a mano, dissolta) non applica nulla.
 
@@ -1872,6 +1872,14 @@ Risposta dell'autore del 27/11/2026, al conflitto fra D51 e D126 emerso riscrive
 - È un comportamento dello status, non un'eccezione per nome (D119).
 
 **Test.** «Provocato a morte» (derivato di Provocato) dato per 600 secondi → alla chiusura dello scontro si toglie; «Sonno» per 600 secondi resta.
+
+## D134 — Confermate le proposte di costruzione di D113
+
+Risposta dell'autore del 27/11/2026 («Confermo»), emersa riscrivendo le regole dei modificatori (`REGOLE/modificatori.md`).
+- **Contributo di una statistica**: bersaglio dei modificatori con due parametri, `fattore` (moltiplica il contributo; base 1) e `divisore` (sostituisce il divisore della formula; vuoto = quello della formula). Contributo = valore × fattore / divisore.
+- **Alla scadenza applica**: si applica solo quando un'istanza scade per durata. Tolta prima del tempo (a mano, dissolta) non applica nulla. La forma dell'applicazione è quella di D131.
+
+**Test.** Re dei Giochi raddoppia il contributo della Fortuna, All In lo rende integrale, Sfortuna lo rovescia; «All In» tolto prima del tempo non dà la Sfortuna, dentro e fuori dagli scontri.
 
 ---
 
