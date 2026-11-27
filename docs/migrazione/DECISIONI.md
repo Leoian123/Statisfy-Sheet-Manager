@@ -44,6 +44,8 @@ L'abilità effettiva di un PG **si calcola in lettura** (base + particolarità d
 
 ## D2 — Cicli, passive ed evoluzioni
 
+> **Precisata da D144.** Il Master può anche scrivere direttamente rami, specializzazioni e varianti, senza richiesta.
+
 **Ciclo**
 - Ogni istanza (incantesimo, miracolo, skill) sale di grado fino a X. Arrivare a X chiude un ciclo.
 - I cicli possono ripetersi: nessun numero massimo.
@@ -370,6 +372,8 @@ X è il numero romano: **10**.
   - **sostituisce D4**: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi contesto. "Perenne" resta com'era.
 
 ## D16 — Miracoli e Fede (risposta ad A6)
+
+> **Completata da D137.** Il dio è una fonte: concede a chi gli è devoto.
 
 **Un miracolo è strutturalmente un incantesimo, con due differenze: lo concede il dio, e la sua potenza dipende dalla Fede di chi lo invoca. La Fede non è un costo e non è un requisito.**
 
@@ -779,6 +783,8 @@ Risponde alla domanda 3 del passo 7c. Resta com'è: «Atletica» e «Spada» sul
 
 ## D66 — L'uso non fa crescere un'abilità
 
+> **Estesa da D139.** La richiesta di specializzazione si apre anche quando un'istanza arriva a X con un insight o una salita.
+
 Risponde alla domanda 4 del passo 7c. Usare un'abilità ne conta le volte e basta: percentuale e grado li cambia il Master. La richiesta di specializzazione si apre quando il Master porta l'abilità al grado X.
 
 ## D67 — Il grado di un miracolo moltiplica la sua potenza
@@ -873,6 +879,9 @@ Risponde alla domanda 1 del passo 11. «Attacco Possente», «Dardo Magico», «
 Risponde alla domanda 2 del passo 11. Chi cambia classe tiene bonus e abilità di ogni classe acquisita, con le loro madri, ognuna una volta. Resta com'è. **Precisata da D80**: contano le concessioni non vincolate; quelle vincolate valgono solo per la classe attuale.
 
 ## D80 — Una fonte dà solo ciò che concede, e ogni concessione è vincolata o no
+
+> **Precisata da D135 e D136.** Una concessione aggiunta alla fonte vale per tutti i suoi possessori; un'abilità vincolata
+> non si toglie a mano lasciando la fonte.
 
 Risponde alla domanda 3 del passo 11 («no, solo i tratti») e precisa D79.
 
@@ -1880,6 +1889,64 @@ Risposta dell'autore del 27/11/2026 («Confermo»), emersa riscrivendo le regole
 - **Alla scadenza applica**: si applica solo quando un'istanza scade per durata. Tolta prima del tempo (a mano, dissolta) non applica nulla. La forma dell'applicazione è quella di D131.
 
 **Test.** Re dei Giochi raddoppia il contributo della Fortuna, All In lo rende integrale, Sfortuna lo rovescia; «All In» tolto prima del tempo non dà la Sfortuna, dentro e fuori dagli scontri.
+
+## D135 — Cambiare una fonte vale per tutti; un premio a uno solo si dà a lui
+
+Risposta dell'autore del 27/11/2026 alla domanda 1 del riordino delle regole.
+- Una concessione aggiunta a una fonte (la classe Guerriero ora dà anche «Spada» al grado II) vale per chiunque abbia quella fonte, anche per chi la aveva già: è la fonte che cambia.
+- Un premio per un solo personaggio («Kelvin ha giocato bene») non si scrive sulla fonte: si dà a quel personaggio direttamente.
+- Precisa D6 («non si riassegna in automatico») e D80.
+
+## D136 — Un'abilità vincolata va e viene con la sua fonte
+
+Risposta alla domanda 2 del riordino.
+- Il Master non toglie a mano un'abilità vincolata lasciando la fonte: per toglierla si toglie la fonte, o si cambia la concessione sulla fonte (D135).
+- Precisa D80 («il Master può dare o togliere a mano qualsiasi cosa»): vale per ciò che non è vincolato.
+
+## D137 — Il dio è una fonte; la devozione
+
+Risposta alla domanda 3 del riordino.
+- Il dio è una fonte, come una classe: ha le sue concessioni (miracoli, abilità, status), vincolate o no.
+- Pezzo nuovo, **devozione**: il Master rende un PG o un PNG devoto di un dio, come assegna un titolo. Un personaggio può essere devoto di più dei. Finché è devoto riceve le concessioni del dio, con le regole di ogni concessione.
+- Completa D16 («lo concede il dio») e la lista delle fonti di D113.
+
+## D138 — Il blocco non riduce ciò che passa oltre X
+
+Risposta alla domanda 4 del riordino. Conferma il comportamento del programma (scelta 2002).
+- Con l'abilità padroneggiata bloccata, i punti che passano oltre X pesano su chi li riceve come se fossero dati a lui. Spada X bloccata al III, +10 → nuova Spada al I, 10%.
+
+## D139 — Arrivare a X apre la richiesta di specializzazione, qualunque sia la via
+
+Risposta alla domanda 5 del riordino. Estende D66.
+- La richiesta di specializzazione si apre quando un'istanza arriva a X: portata dal Master, con un insight o con la salita.
+
+## D140 — La Fede data dagli oggetti conta nella potenza
+
+Risposta alla domanda 7 del riordino.
+- La Fede è una statistica come le altre: nella potenza di un miracolo conta tutta, oggetti compresi.
+
+## D141 — Un dio senza dominio prende «Luce»
+
+Risposta alla domanda 8 del riordino.
+- Ogni dio ha un dominio, e lo assegna il Master. Un dio creato senza dominio prende «Luce»; il Master lo cambia.
+- Dati veri del 27/11/2026: tutti gli 8 dei hanno un dominio («Luce» o «Ombra»).
+
+## D142 — I modificatori della potenza agiscono dopo il grado
+
+Risposta alla domanda 9 del riordino. Conferma il comportamento del programma (scelta 1129).
+- Potenza = (1 + c × (grado − 1)) × (a + b × Fede); i modificatori della potenza agiscono sul risultato. Un «+50 potenza» vale +50 a ogni grado.
+
+## D143 — Anche i PNG hanno talenti
+
+Risposta alla domanda 10 del riordino.
+- Un PNG può avere talenti, con le stesse regole dei PG. Le creature no.
+
+## D144 — Il Master può scrivere direttamente rami, specializzazioni e varianti
+
+Risposta alla domanda 11 del riordino. Precisa D2 («nessuna scrittura diretta»).
+- La richiesta è la via normale perché nascano un ramo, una specializzazione o una variante; il Master può anche scriverli direttamente, senza richiesta.
+
+**Domanda 6 del riordino** (moltiplicatore dei rami per un'abilità bloccata sotto X): il caso non esiste. Un ramo nasce solo alla chiusura di un ciclo, a X (D2).
 
 ---
 

@@ -20,6 +20,8 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il tipo di danno di un miracolo è il dominio del suo dio: si deriva, non si scrive a mano. Vale anche per il danno che una variante aggiunge (D41). — test: `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`
 - Tutto punta per id: se il dio di un miracolo cambia, o il dio cambia dominio, il tipo di danno del miracolo segue senza toccare il miracolo; rinominare un dio o un dominio non cambia ciò che è stato salvato (D16, D41). — test: `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`, `test_editor_catalogo.py::test_renaming_a_god_or_a_domain_keeps_what_was_saved`
 - Un dominio è un tipo di danno come una sfera o uno status: resistenze e vulnerabilità vi puntano con lo stesso riferimento (D41). Vedi modificatori. — test: `test_editor_catalogo.py::test_domains_and_gods_editor`
+- Ogni dio ha un dominio, e lo assegna il Master. Un dio creato senza dominio prende «Luce»; il Master lo cambia (D41, D141). — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
+- Il dio è una fonte: concede miracoli, abilità e status a chi gli è devoto. La devozione la assegna il Master, a un PG o a un PNG, anche per più dei (D16, D137). Vedi fonti e concessioni, «Dei e devozione». — test: nessuno. **Il programma non lo fa ancora**.
 - Il rapporto con il dio è un contesto facoltativo che il Master può annotare quando concede qualcosa a un miracolo; non è una formula e non entra in nessun calcolo (D2, D16). — test: `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 
 ## La Fede
@@ -28,6 +30,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il programma la riconosce dal flag, mai dal codice o dal nome: una statistica «Devozione» con il flag è la Fede, una «Fede» senza flag no (D9, D16). — test: `test_passo7d.py::test_power_formula`, `test_statistiche.py::test_one_lookup_for_emergent_stats`
 - La Fede che conta è quella di chi invoca il miracolo. Chi non ha la Fede ha Fede 0 (D16). — test: `test_passo7d.py::test_power_formula`, `test_passo7c.py::test_miracle_power_reaches_the_engine_from_the_catalog`
 - La Fede è un totale come le altre statistiche: i modificatori la cambiano, e con lei la potenza. «−10% a tutte le statistiche» e la debolezza della morte abbassano anche la Fede (D9, D72). Vedi modificatori. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`
+- Nella potenza di un miracolo la Fede conta tutta, compresa quella data dagli oggetti (D140). — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
 - La Fede determina la potenza dei miracoli. Le formule degli incantesimi non hanno la scala della Fede (D16, D27). — test: `test_passo7d.py::test_power_base_only_in_miracles_and_needs_both_numbers`
 
 ## La potenza
@@ -59,6 +62,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 ### Modificatori e favore del dio
 
 - Abilità passive (anche concesse da specializzazioni e titoli) e status agiscono sulla potenza con `imposta`, `somma` e `aumenta`, dalla stessa funzione unica di ogni modificatore (D17, D27, D33). Righe e ordine: vedi modificatori. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`, `test_passo8.py::test_engine_power_uses_the_single_function`
+- I modificatori della potenza agiscono dopo il fattore del grado, sul risultato di `(1 + c × (grado − 1)) × (a + b × Fede)`: un «+50 potenza» vale +50 a ogni grado (D27, D67, D142). — test: `test_d61_d73.py::test_miracle_power_formula_with_the_grade`
 - La riga sulla potenza di una passiva vale quando la sua condizione è vera: la passiva concessa dalla specializzazione di un miracolo vale «usando quel miracolo» e tace per gli altri (D112). Vedi abilità. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`, `test_passo8.py::test_only_a_passive_carries_modifiers_and_power_is_read_using_the_miracle`
 - Il favore del dio non entra nella formula e non si calcola: il dio non «nega» un miracolo da solo. Il decisore può esprimerlo soltanto come modificatore `aumenta` sulla potenza, anche negativo, per esempio con uno status (D16, D27). — test: `test_passo7d.py::test_master_can_raise_or_lower_the_power_with_a_status`, `test_passo7d.py::test_counts_do_not_scale_and_the_old_multiplier_is_gone`
 
@@ -90,14 +94,14 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 ## Non deciso
 
-- **Il dio come fonte.** D16 dice che un miracolo «lo concede il dio»; il dio non è fra le fonti di D113. Oggi un miracolo entra nel catalogo per decisione del Master e arriva al personaggio da una richiesta, a mano o da una concessione. Vedi fonti e concessioni.
-- **La Fede data dagli oggetti.** Gli oggetti come fonti non sono decisi (vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md)). Il programma non conta nella potenza la Fede data dagli oggetti.
-- **Un dio senza dominio.** D41 deriva il tipo di danno dal dominio del dio, ma nessuna decisione dice che cosa vale se il dio non ne ha uno. Il programma lascia il tipo scritto nella meccanica (scelta 419).
 - **La Fede nelle formule di altre abilità.** D113 cita «Smite», abilità attiva che moltiplica il danno fisico per il valore di Fede. Nessuna decisione dice come una formula che non è di un miracolo legga una statistica, e la meccanica non ha questa base.
 
 ## Da fare nel programma
 
 - **Varianti come fonti** (D113): anche la variante di un miracolo è ancora una meccanica scritta sull'istanza. Vedi abilità.
+- **Il dio come fonte e la devozione** (D137): oggi un dio non concede nulla e nessuno gli è devoto. Vedi fonti e concessioni, «Da fare nel programma».
+- **La Fede degli oggetti nella potenza** (D140): la Fede che entra nella potenza (`pg_abilita.fede_di`) legge le statistiche senza la colonna «Oggetti». Deve contare il totale, oggetti compresi.
+- **Un dio senza dominio prende «Luce»** (D141): oggi un dio si crea e si modifica senza dominio (`dei.crea`, `dei.modifica`), e il suo miracolo tiene il tipo di danno scritto nella meccanica. Un dio creato senza dominio deve prendere «Luce», e il dominio di un dio non si può svuotare: si cambia con un altro.
 
 ## Regole senza test
 
@@ -105,3 +109,6 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il sistema non valuta se una via narrativa per un miracolo è legittima (D16).
 - Costo, ricarica e usi come proprietà dell'abilità (D16, D73, D86): provati in abilità, non sui miracoli.
 - Un miracolo concesso da una fonte a un grado (D80, D81): provato in fonti e concessioni per le abilità in genere, non per un miracolo.
+- Il dio come fonte e la devozione (D137): il programma non lo fa ancora.
+- La Fede data dagli oggetti conta nella potenza (D140): il programma non lo fa ancora.
+- Un dio creato senza dominio prende «Luce» (D141): il programma non lo fa ancora.

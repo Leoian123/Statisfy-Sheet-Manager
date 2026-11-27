@@ -58,7 +58,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - **Valore derivato**, anche un parametro della sua formula, come il divisore (D9). — test: `test_passo8.py::test_derived_formulas_declare_their_parameters`
 - Il «+50% EXP» di «Slancio di rinascita» aggiunge 50 punti al Bonus EXP, non lo moltiplica (D71). — test: `test_passo8.py::test_death_malus_lowers_every_stat_and_stacks`
 - **Massimo di una risorsa** (D9, D33). Un massimo che scende: vedi «Massimi che scendono». — test: `test_passo8.py::test_status_changes_totals_maxima_and_derived_and_explains_it`
-- **Potenza di un miracolo**, con `imposta`, `somma` e `aumenta` (D27, D67). Vedi miracoli. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`
+- **Potenza di un miracolo**, con `imposta`, `somma` e `aumenta` (D27, D67). Le righe agiscono dopo il fattore del grado: un «+50 potenza» vale +50 a ogni grado (D142). Vedi miracoli. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`, `test_d61_d73.py::test_miracle_power_formula_with_the_grade`
 - **Usi per ricarica** di un'abilità: base 1, e li modifica solo una riga dichiarata, su un'abilità passiva o su uno status (D86, D98). Come si contano: vedi abilità. — test: `test_d84_d86.py::test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d17`, `test_d84_d86.py::test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17`, `test_d96_d98.py::test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declare_two`
 - **Contributo di una statistica**: vedi la sezione sotto (D113).
 - **Tetto** di critico e blocco: vedi la sezione sotto (D69, D116).

@@ -45,7 +45,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 |---|---|
 | `combinazione_status` | il programma, quando arriva uno status che corrisponde a una regola |
 | `evoluzione` | il giocatore, alla chiusura di un ciclo di una skill |
-| `specializzazione` | il programma, quando l'abilità arriva al grado X |
+| `specializzazione` | il programma, quando un'istanza arriva al grado X, per qualunque via |
 | `variante` | incantesimo: il giocatore; miracolo: solo il Master; skill: nessuno |
 | `miracolo` | il giocatore |
 | `voce_catalogo` | il giocatore, per il suo personaggio |
@@ -81,7 +81,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 
 ### Specializzazione
 
-- La richiesta si apre da sola quando l'abilità arriva al grado X: il Master la porta a X, o la dà già a X. L'uso non fa crescere un'abilità (D66). — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_passo7d.py::test_ability_given_at_grade_x_asks_for_its_specialization`
+- La richiesta si apre da sola quando un'istanza arriva al grado X, qualunque sia la via: il Master la porta a X o la dà già a X, un insight o una salita la portano a X. L'uso non fa crescere un'abilità (D66, D139). — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_passo7d.py::test_ability_given_at_grade_x_asks_for_its_specialization` (solo la via del Master). **Con un insight o una salita il programma non la apre ancora** (vedi «Da fare nel programma»).
 - La definisce il Master in base a come il giocatore ha usato l'abilità durante il ciclo; non la sceglie il giocatore e non è calcolata. Il giocatore non la propone (D2). — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_d112_b.py::test_the_specialization_request_carries_the_ability`
 - Il materiale su cui il Master la costruisce è lo storico d'uso di quell'istanza (D2, D22, D62). — test: nessuno
 - Nasce senza contenuto: ciò che concede lo scrive il Master, accettandola con modifiche (D2). — test: `test_d112_b.py::test_the_specialization_request_carries_the_ability`, `test_passo8.py::test_specialization_request_carries_the_ability_with_its_modifiers`
@@ -122,6 +122,10 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - **Class up**: alla soglia dei 100 livelli si apre una richiesta `class_up`, risolta dal decisore; non è automatico (D18). Vedi fonti e concessioni. — test: nessuno (provato solo che il tipo esiste e non è attivo: `test_decisioni.py::test_only_registered_types_are_active`)
 - **Sintesi di due rami**: è una richiesta di evoluzione, proposta da chi ha due rami a X e decisa dal Master, mai automatica (D99). Vedi abilità. — test: nessuno
 
+## Il Master scrive direttamente
+
+- La richiesta è la via normale perché nascano un ramo, una specializzazione o una variante; il Master può anche scriverli direttamente, senza richiesta (D2, D144). Aprire un ramo fuori dalla chiusura di un ciclo dà un avviso. — test: `test_passo7b.py::test_branches_follow_the_derivation_of_the_catalog`, `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`
+
 ## Ciò che non è una richiesta
 
 - Tornare ai fondamentali (una nuova istanza della stessa abilità) lo sceglie il giocatore, senza approvazione (D62). Vedi scambio di progresso. — test: `test_passo7d.py::test_second_branch_needs_the_mother_cycle_again`
@@ -133,8 +137,6 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - **Una richiesta il cui oggetto cambia o sparisce.** Nessuna decisione dice che cosa succede. Il programma: se l'effetto non si può più eseguire (il portatore non ha più i due status, la creatura di uno scontro chiuso, la voce proposta nel frattempo nata, lo schema del tipo cambiato) la richiesta resta aperta, nulla cambia, e il Master la rifiuta o l'accetta con modifiche (scelte 29, 30, 95, 116, 921; `test_status.py::test_late_decisions_fail_cleanly_and_stay_open`, `test_status_istanze.py::test_fight_request_names_the_bearer_and_survives_the_fight`, `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`, `test_decisioni.py::test_failing_effect_leaves_the_request_open`).
 - **Notifiche.** Nessuna decisione dice chi viene avvisato di una richiesta. Il programma: la richiesta di specializzazione è indirizzata al giocatore del PG, che la vede e ci scrive; chi ha scritto una richiesta la ritrova da leggere quando cambia (scelte 409, 506; `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_tickets.py::test_lifecycle_and_unread`).
 - **Richieste uguali e tetti.** Nessuna decisione. Il programma: una combinazione identica ancora in attesa non si ripete; una sola proposta di evoluzione e una sola specializzazione in attesa per abilità; un giocatore ha un tetto di richieste aperte e giornaliere (scelte 93, 408; `test_status.py::test_matching_rule_opens_a_request_without_blocking_the_fight`, `test_incanti.py::test_request_limits_shared_with_tickets`, `test_hardening.py::test_ticket_daily_cap`).
-- **Il Master scrive senza richiesta.** D2 dice che rami e specializzazioni passano da proposta e approvazione, «nessuna scrittura diretta». Il programma lascia al Master aprire un ramo a mano anche fuori dalla chiusura di un ciclo, con un avviso, e dare a mano specializzazioni e varianti (scelte 217, 406; `test_passo7b.py::test_branches_follow_the_derivation_of_the_catalog`, `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`).
-- **Un insight che porta un'istanza a X** apre o no la richiesta di specializzazione: vedi scambio di progresso.
 - **Mercato dei talenti.** Le condizioni le valuta il decisore (D18); se passino da una richiesta non è deciso. Vedi talenti.
 
 ## Da fare nel programma
@@ -142,11 +144,13 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - **Proporre un incantesimo** (D6, D13): la richiesta di incantesimo della Forgia si approva con una rotta sua, fuori dalle richieste di decisione, senza esito strutturato. Va portata nel canale unico, come il miracolo (`test_passo7a.py::test_an_approved_spell_request_enters_the_catalog_once` prova il flusso di oggi).
 - **Proposte di altre voci del catalogo** (D6): la richiesta `voce_catalogo` vale per classi e razze; per titoli, talenti, statistiche e le altre voci un giocatore non ha come proporre.
 - **Varianti come fonti** (D113): accettata, una variante dovrebbe concedere un'abilità del catalogo; oggi scrive una meccanica sull'istanza. Vedi abilità.
+- **La richiesta di specializzazione da un insight o da una salita** (D139): oggi la apre solo il Master che porta l'istanza a X o la dà a X. Vedi scambio di progresso, «Da fare nel programma».
 
 ## Regole senza test
 
 - Il decisore futuro (un modello) e il contratto che non deve cambiare (D13).
 - Lo storico d'uso dell'istanza come materiale della specializzazione (D2, D22, D62).
 - La variante nasce prima della chiusura del ciclo (D32).
+- La richiesta di specializzazione si apre anche quando un insight o una salita porta un'istanza a X (D139): il programma non lo fa ancora.
 - Class up con la richiesta `class_up` (D18) — solo contratto.
 - Sintesi di due rami come richiesta di evoluzione (D99) — solo contratto.

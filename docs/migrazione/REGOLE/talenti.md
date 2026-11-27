@@ -30,6 +30,7 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 
 - Il Master dà un talento, ne cambia la rarità e lo toglie. Il giocatore lo vede sulla sua scheda, ma non lo dà né lo toglie (D6, D80). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - Ricevendo un talento il personaggio riceve ciò che il talento concede, con le regole di ogni fonte: le concessioni vincolate valgono finché lo possiede e seguono la definizione; le non vincolate si consegnano una volta e restano quando il talento se ne va (D6, D80). Vedi fonti e concessioni. — test: `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
+- Un PNG può avere talenti, con le stesse regole dei PG; una creatura no (D18, D143). — test: `test_passo10.py::test_an_npc_holds_talents_too_and_rows_go_with_the_holder`. **Manca la schermata per i PNG** (vedi «Da fare nel programma»).
 - Le altre vie per avere un talento (punti talento, mercato, livelli, libri abilità) sono solo contratto: vedi «Il modello a cui tendere».
 
 ## Che cosa dà un talento
@@ -62,12 +63,11 @@ D18 lo prevede nel contratto e lo mette fra le cose da non fare adesso. Il progr
 ## Non deciso
 
 - **Punti talento, mercato, evoluzione, assegnazione per livello, libri abilità** (D18): decisi come contratto; nel programma non ci sono.
-- **I talenti dei PNG.** D18 parla dell'istanza «sul personaggio»; nessuna decisione dice se un PNG possiede talenti. Il programma lo permette, con il servizio e senza una schermata; una creatura no (scelta 803; `test_passo10.py::test_an_npc_holds_talents_too_and_rows_go_with_the_holder`).
 - **Un talento che concede oggetti, classi, razze, titoli o denaro** («Wealthy» dà 500 corone). D18 lo prevede come contratto; un talento concede solo abilità e status, come ogni fonte. Vedi fonti e concessioni, «Una fonte che concede un'altra fonte», e [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
 
 ## Da fare nel programma
 
-- Nessuna voce: ciò che manca dei talenti è solo contratto (vedi «Non deciso»).
+- **I talenti dei PNG** (D143): il servizio li gestisce anche per un PNG, ma non c'è una schermata per farlo. Il resto che manca dei talenti è solo contratto (vedi «Non deciso»).
 
 ## Regole senza test
 

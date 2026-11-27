@@ -11,6 +11,7 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 - Usare un'abilità ne conta le volte e basta: il progresso lo dà il Master (D66). Vedi abilità. — test: `test_d81.py::test_first_use_of_a_granted_ability_creates_the_personal_instance_at_zero`, `test_passo7b.py::test_grade_pct_and_cycles_are_set_by_the_master`
 - Solo il Master dà progresso (D66). — test: `test_passo7b.py::test_routes_are_master_only`
 - L'unica eccezione è l'insight, che si applica da solo quando la concessione viene ricevuta (D88). Vedi «Insight». — test: `test_d88_d90.py::test_insight_is_applied_alone_notified_and_survives_the_source`
+- Arrivare a X apre la richiesta di specializzazione, qualunque sia la via: portata dal Master, con un insight o con la salita (D66, D139). Vedi richieste. — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it` (solo la via del Master). **Con un insight o una salita il programma non la apre ancora** (vedi «Da fare nel programma»).
 - Il progresso dato dal Master si scrive sempre sull'istanza personale del personaggio, mai sul livello concesso: l'istanza personale è l'unico dato di progresso (D81, D89). — test: `test_d81.py::test_the_master_raises_the_personal_instance_not_the_granted_level`, `test_d88_d90.py::test_loan_sword_ii_granted_at_x_plus_5_then_plus_1`
 
 ## I pesi dei gradi e la funzione di cambio
@@ -89,6 +90,7 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 - Esempi: Spada X 100%, nessun'altra istanza, assegnato 10% → nuova Spada al I, 10%; Spada IX 50%, assegnato 175 → X 100%, e 25 punti aprono una nuova Spada al I, 25% (D101). — test: `test_d101_d103.py::test_d101_sword_x_full_plus_ten_opens_a_new_sword_at_i_ten`, `test_d101_d103.py::test_d101_the_advance_that_reaches_x_passes_its_excess_one_to_one`
 - Un'istanza in apprendimento che arriva a X così si fonde con il nodo padroneggiato, e ciò che resta apre il percorso successivo (D100, D101). Vedi abilità. — test: `test_d91_d95.py::test_overflow_that_brings_the_learning_instance_to_x_merges_it`
 - Il Master riceve notizia di dove è finito l'eccesso e può correggere (D93). — test: `test_d101_d103.py::test_d101_sword_x_full_plus_ten_opens_a_new_sword_at_i_ten`
+- Il blocco non riduce ciò che passa oltre X: con l'abilità padroneggiata bloccata, i punti che passano pesano su chi li riceve come se fossero dati a lui. Spada X bloccata al III, +10 → nuova Spada al I, 10% (D89, D101, D138). — test: `test_d101_d103.py::test_d101_a_block_weighs_the_same_whichever_instance_receives_the_points`, `test_d91_d95.py::test_a_block_weighs_on_whoever_receives_as_if_given_directly`
 
 ## Riapprendere
 
@@ -108,15 +110,14 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 
 ## Non deciso
 
-- **Blocco e progresso oltre X.** Non deciso se un blocco sull'abilità padroneggiata debba ridurre anche ciò che passa oltre X. Il programma fa pesare il blocco su chi riceve, come se i punti fossero dati a lui: Spada X bloccata al III, +10 → nuova Spada al I, 10% (scelta 2002; DA_RIVEDERE, «D101–D106», punto 2; `test_d101_d103.py::test_d101_a_block_weighs_the_same_whichever_instance_receives_the_points`).
-- **Un insight o una salita che porta un'istanza a X.** D66 apre la richiesta di specializzazione quando il Master porta l'abilità a X; nessuna decisione dice se la apre anche un insight, che si applica da solo. Il programma non la apre; la apre un avanzamento o una correzione del Master (DA_RIVEDERE, «D91–D95», punto 8).
-- **Il moltiplicatore dei rami per un'abilità bloccata sotto X.** D89 lo descrive per un'abilità a X. Il programma lo applica ai discendenti di qualsiasi abilità bloccata (scelta 1410; DA_RIVEDERE, «D88, D89, D90», punto 11).
+Nessuna voce.
 
 ## Da fare nel programma
 
-Nessuna voce.
+- **La richiesta di specializzazione da un insight o da una salita** (D139): oggi la apre solo un avanzamento o una correzione del Master che porta l'istanza a X. Deve aprirla anche un insight o una salita che porta un'istanza a X. Vedi richieste.
 
 ## Regole senza test
 
 - Le specializzazioni di un'abilità bloccata restano, con ciò che concedono (D89, D112).
+- Un insight o una salita che porta un'istanza a X apre la richiesta di specializzazione (D139): il programma non lo fa ancora.
 - Un nuovo caso in cui una ricompensa andrebbe persa si segnala all'autore (D88): è una regola di lavoro, non del programma.
