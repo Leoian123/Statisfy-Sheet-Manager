@@ -1786,6 +1786,10 @@ Pezzo nuovo, chiesto da D123.
 
 ## D126 — Che cosa vuol dire «insieme»
 
+> **Precisata da D133.** La frase sulla chiusura dello scontro riguarda il meccanismo di D124: la chiusura non toglie
+> uno status per la sua durata o per chi l'ha applicato. Uno status con il comportamento «finisce con lo scontro» (D51) si
+> toglie comunque.
+
 - Fuori dagli scontri: due portatori sono insieme se sono nello stesso gruppo. Ognuno è insieme a sé stesso.
 - In scontro: sono insieme finché nessuno dei due esce.
 - Nuova azione del Master: «esce dallo scontro» (fuga o uscita). Oggi non c'è: l'unico modo di lasciare uno scontro è andare a terra.
@@ -1858,6 +1862,16 @@ Risponde alla domanda 4 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («No, per or
 - Non porta ciò che quello status concede (D81). Chi vuole anche le concessioni applica lo status vero e proprio, come secondo status.
 - Nessuna opzione «porta anche le sue concessioni».
 - **Editor.** Quando si aggiunge come effetto uno status che ha concessioni, un avviso lo segnala: «le abilità concesse da questo status non verranno trasmesse».
+
+
+## D133 — Ciò che finisce con lo scontro si toglie alla chiusura, qualunque sia la durata
+
+Risposta dell'autore del 27/11/2026, al conflitto fra D51 e D126 emerso riscrivendo le regole degli status (`REGOLE/status.md`).
+- Vale D51: uno status con il comportamento «finisce con lo scontro» (oggi Legame e Provocato, e ciò che ne deriva) si toglie alla chiusura dello scontro, anche se la sua durata è in secondi o perenne.
+- D126 resta per il resto: la chiusura non toglie uno status per la sua durata o per chi l'ha applicato; tocca gli status «finché l'origine lo mantiene» come dice D126.
+- È un comportamento dello status, non un'eccezione per nome (D119).
+
+**Test.** «Provocato a morte» (derivato di Provocato) dato per 600 secondi → alla chiusura dello scontro si toglie; «Sonno» per 600 secondi resta.
 
 ---
 
