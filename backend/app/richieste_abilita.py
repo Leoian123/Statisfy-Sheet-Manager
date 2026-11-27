@@ -433,8 +433,9 @@ def proponi_specializzazione(db: Session, user: User, contenuto: dict, motivazio
 
 
 def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket | None:
-    """**Da chiamare ogni volta che un'istanza cambia grado** (correzione del Master, abilità data, e dal passo 7c la
-    crescita con l'uso). Se l'abilità è arrivata al grado X e nessuno sta già decidendo, apre la richiesta di
+    """**La chiama app/pg_abilita.py dopo ogni scrittura del grado** di un'istanza del personaggio che la lascia a X
+    (D139: il Master, un insight, una salita, il progresso oltre X; `quando_arriva_a_x`), e la chiama l'uso se un
+    giorno farà salire il grado. Se l'abilità è arrivata al grado X e nessuno sta già decidendo, apre la richiesta di
     specializzazione per il Master (autore `sistema`), visibile anche al proprietario del PG. Non blocca nulla e non
     fa niente se non è il momento. `user` = chi ha causato il cambio; la richiesta è comunque intestata a un Master."""
     a = AB.per_id(db, r.abilita_id)
@@ -451,6 +452,16 @@ def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket
     if master is None:  # nessuno a cui chiedere
         return None
     return proponi_specializzazione(db, master, {"istanza_id": r.id}, sistema=True)
+
+
+# D139: qualunque via porti un'istanza del personaggio al grado X (il Master, un insight, una salita, il progresso
+# oltre X), app/pg_abilita.py chiama `alla_chiusura` dopo la scrittura del grado. È il solo punto che apre la richiesta.
+PA.quando_arriva_a_x(lambda db, r: alla_chiusura(db, r))
+
+
+def specializzazione_in_attesa(db: Session, r: PgAbilita) -> Ticket | None:
+    """La richiesta di specializzazione ancora in attesa per quell'istanza, se c'è (le rotte dicono quale è nata)."""
+    return _aperta(db, SPECIALIZZAZIONE, r.id)
 
 
 def _esegui_specializzazione(db: Session, tk: Ticket, c: ContenutoSpecializzazione) -> dict:

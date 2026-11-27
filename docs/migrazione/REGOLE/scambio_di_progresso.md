@@ -11,7 +11,7 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 - Usare un'abilità ne conta le volte e basta: il progresso lo dà il Master (D66). Vedi abilità. — test: `test_d81.py::test_first_use_of_a_granted_ability_creates_the_personal_instance_at_zero`, `test_passo7b.py::test_grade_pct_and_cycles_are_set_by_the_master`
 - Solo il Master dà progresso (D66). — test: `test_passo7b.py::test_routes_are_master_only`
 - L'unica eccezione è l'insight, che si applica da solo quando la concessione viene ricevuta (D88). Vedi «Insight». — test: `test_d88_d90.py::test_insight_is_applied_alone_notified_and_survives_the_source`
-- Arrivare a X apre la richiesta di specializzazione, qualunque sia la via: portata dal Master, con un insight o con la salita (D66, D139). Vedi richieste. — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it` (solo la via del Master). **Con un insight o una salita il programma non la apre ancora** (vedi «Da fare nel programma»).
+- Arrivare a X apre la richiesta di specializzazione, qualunque sia la via: portata dal Master, con un insight, con la salita o con il progresso oltre X. Un livello concesso che arriva a X non la apre: non chiude cicli (D66, D89, D139). Vedi richieste. — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_d139_d143.py::test_an_insight_that_brings_an_instance_to_x_opens_the_request`, `test_d139_d143.py::test_a_climb_that_brings_an_instance_to_x_opens_the_request`, `test_d139_d143.py::test_the_master_bringing_an_instance_to_x_still_opens_it`, `test_d139_d143.py::test_a_granted_level_reaching_x_does_not_open_it`
 - Il progresso dato dal Master si scrive sempre sull'istanza personale del personaggio, mai sul livello concesso: l'istanza personale è l'unico dato di progresso (D81, D89). — test: `test_d81.py::test_the_master_raises_the_personal_instance_not_the_granted_level`, `test_d88_d90.py::test_loan_sword_ii_granted_at_x_plus_5_then_plus_1`
 
 ## I pesi dei gradi e la funzione di cambio
@@ -114,10 +114,9 @@ Nessuna voce.
 
 ## Da fare nel programma
 
-- **La richiesta di specializzazione da un insight o da una salita** (D139): oggi la apre solo un avanzamento o una correzione del Master che porta l'istanza a X. Deve aprirla anche un insight o una salita che porta un'istanza a X. Vedi richieste.
+Nessuna voce.
 
 ## Regole senza test
 
 - Le specializzazioni di un'abilità bloccata restano, con ciò che concedono (D89, D112).
-- Un insight o una salita che porta un'istanza a X apre la richiesta di specializzazione (D139): il programma non lo fa ancora.
 - Un nuovo caso in cui una ricompensa andrebbe persa si segnala all'autore (D88): è una regola di lavoro, non del programma.

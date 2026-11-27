@@ -59,6 +59,12 @@ SEED_DEI = [
 SEED_ALIAS = {"umbranis": ["Umbris"]}
 
 
+# D141: il dominio che prende un dio creato senza dominio. È il nome della voce di seed (SEED_DEI): un dominio non ha
+# una chiave, e la voce si ritrova dal nome o dai suoi altri nomi (rinominandola, il nome di prima resta fra gli
+# alias: `_rinomina`). Se non c'è più nasce di nuovo, come ogni dominio indicato per nome (scelta 2950).
+DOMINIO_DI_PARTENZA = "Luce"
+
+
 class DioNonValido(ValueError):
     pass
 
@@ -143,7 +149,8 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_id: 
          originario: bool = False, creata_da: int | None = None) -> Dio:
     """Nuovo dio del catalogo (voce + dio). `ambito` è ciò su cui regna (la descrizione della voce); `affini` = le
     nature di miracolo del suo dominio. Il dominio divino si indica con il suo id (`dominio_id`) oppure con il nome
-    (`dominio`): un nome nuovo fa nascere il dominio nel catalogo. Senza nessuno dei due il dio non ha un dominio."""
+    (`dominio`): un nome nuovo fa nascere il dominio nel catalogo. Senza nessuno dei due il dio prende il dominio di
+    partenza, «Luce» (D141: ogni dio ha un dominio; il Master lo cambia)."""
     chiave = str(chiave or "").strip()
     if not chiave or len(chiave) > CHIAVE_MAX:
         raise DioNonValido(f"La chiave di un dio ha da 1 a {CHIAVE_MAX} caratteri.")
@@ -153,8 +160,9 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_id: 
     if dominio_id is not None:
         if db.get(Dominio, dominio_id) is None:
             raise DioNonValido(f"Dominio sconosciuto (id {dominio_id}).")
-    elif str(dominio or "").strip():
-        dominio_id = trova_o_crea_dominio(db, dominio, creata_da=creata_da).voce_id
+    else:  # D141: senza dominio indicato, quello di partenza
+        dominio_id = trova_o_crea_dominio(db, str(dominio or "").strip() or DOMINIO_DI_PARTENZA,
+                                          creata_da=creata_da).voce_id
     try:
         voce = catalogo.crea(db, "dio", nome, descrizione=ambito, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
@@ -236,7 +244,8 @@ def per_editor(db: Session) -> list[dict]:
 def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epiteto=_MANCA, tono=_MANCA, ambito=_MANCA,
              voti=_MANCA, affini=_MANCA, originario=_MANCA, alias=_MANCA) -> Dio:
     """Cambia un dio del catalogo. La chiave non cambia mai (è ciò che le bozze della Forgia salvano). Cambiando il
-    nome, quello di prima resta fra gli altri nomi. Il dominio si indica per id; vuoto = non ne ha."""
+    nome, quello di prima resta fra gli altri nomi. Il dominio si indica per id e non si svuota: si cambia con un
+    altro (D141)."""
     g = _esiste(db, dio_id)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, g.voce, alias or ())
@@ -245,8 +254,9 @@ def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epitet
     if ambito is not _MANCA:
         catalogo.descrivi(db, g.voce, ambito)
     if dominio_id is not _MANCA:
-        if dominio_id is not None and (isinstance(dominio_id, bool) or not isinstance(dominio_id, int)
-                                       or db.get(Dominio, dominio_id) is None):
+        if dominio_id is None:
+            raise DioNonValido("Ogni dio ha un dominio (D141): non si toglie, si cambia con un altro.")
+        if isinstance(dominio_id, bool) or not isinstance(dominio_id, int) or db.get(Dominio, dominio_id) is None:
             raise DioNonValido("Il dominio indicato non è nel catalogo.")
         g.dominio_id = dominio_id
     if epiteto is not _MANCA:

@@ -18,10 +18,17 @@ test("chi lo possiede: la rarità si legge solo se è diversa da quella della de
 });
 
 test("perché un talento non si dà: archiviato, o lo ha già quel PG (non un PNG con lo stesso id)", () => {
-  assert.match(motivoNonDare(T, 6), /già/);
-  assert.equal(motivoNonDare(T, 2), "");
-  assert.equal(motivoNonDare({ ...T, possessori: [T.possessori[2]] }, 1), "");
-  assert.match(motivoNonDare({ ...T, archiviata: true }, 2), /Archiviato/);
+  assert.match(motivoNonDare(T, "pg", 6), /già/);
+  assert.equal(motivoNonDare(T, "pg", 2), "");
+  assert.equal(motivoNonDare({ ...T, possessori: [T.possessori[2]] }, "pg", 1), "");
+  assert.match(motivoNonDare({ ...T, archiviata: true }, "pg", 2), /Archiviato/);
+});
+
+test("D143: anche un PNG ha talenti, con le stesse regole; il PG con lo stesso id è un altro", () => {
+  assert.match(motivoNonDare(T, "png", 1), /già/);
+  assert.equal(motivoNonDare(T, "png", 6), "");
+  assert.equal(motivoNonDare({ ...T, possessori: [T.possessori[0]] }, "png", 1), "");
+  assert.match(motivoNonDare({ ...T, archiviata: true }, "png", 2), /Archiviato/);
 });
 
 test("il dettaglio da leggere: un talento è la sua descrizione, più ciò che il Master gli ha dato", () => {

@@ -5,12 +5,14 @@ talenti. Un talento ha nome, descrizione (i suoi effetti, D18), altri nomi e rar
 vuota); se il Master le compila, le sue righe di modificatore (fonte `passiva`) e le sue concessioni (un'abilità o
 uno status del catalogo, per id, `vincolata` oppure no (D80)), le stesse dei titoli. Il catalogo nasce vuoto.
 
-**I talenti di un personaggio**: il Master gli dà un talento del catalogo, cambia la rarità a cui lo possiede e glielo
+**I talenti di un personaggio**, PG o PNG (D143; una creatura no): il Master gli dà un talento del catalogo, cambia la rarità a cui lo possiede e glielo
 toglie. Le risposte sono la scheda del personaggio, con le note di ciò che è successo.
 
 Le rotte traducono soltanto: tutto passa da app/talenti.py (che usa app/concessioni.py e app/modificatori.py).
 """
 from __future__ import annotations
+
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,9 +23,10 @@ from .. import statistiche_fonte as SF
 from .. import talenti
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Character, User
+from ..models import Character, Npc, User
 from ..serialize import character_out
 
+Tipo = Literal["pg", "png"]
 router = APIRouter(prefix="/api/talenti", tags=["talenti"], dependencies=[Depends(require_master)])
 
 
@@ -132,51 +135,64 @@ def _stato(db: Session, talento_id: int, archiviata: bool) -> dict:
     return _catalogo(db, id=talento_id)
 
 
-# ---------------------------------------------------------------- i talenti di un personaggio
+# ---------------------------------------------------------------- i talenti di un personaggio, PG o PNG (D143)
+# Le stesse rotte per i due portatori: `pg` risponde anche con la scheda del PG (`character`); entrambe danno
+# `talenti` (ciò che possiede, come app/talenti.di) e `note`. Una creatura non ha talenti (D18, D143).
 
-def _pg(db: Session, char_id: int) -> Character:
-    c = db.get(Character, char_id)
-    if c is None:
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
+TIPI = {"pg": Character, "png": Npc}
 
 
-def _scheda(db: Session, c: Character, note: list[str]) -> dict:
+def _portatore(db: Session, tipo: str, pid: int) -> Character | Npc:
+    m = TIPI.get(tipo)
+    p = db.get(m, pid) if m is not None else None
+    if p is None:
+        raise HTTPException(404, "PNG non trovato." if m is Npc else "Personaggio non trovato.")
+    return p
+
+
+def _scheda(db: Session, p: Character | Npc, note: list[str]) -> dict:
     db.commit()
-    db.refresh(c)
-    return {"character": character_out(c, master=True), "note": note}
+    db.refresh(p)
+    out = {"talenti": talenti.di(db, p), "note": note}
+    return {"character": character_out(p, master=True), **out} if isinstance(p, Character) else out
 
 
-@router.post("/pg/{char_id}", status_code=201)
-def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+@router.get("/{tipo}/{pid}")
+def di(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
+    """I talenti che il personaggio possiede, con la rarità a cui li possiede."""
+    return {"talenti": talenti.di(db, _portatore(db, tipo, pid)), "note": []}
+
+
+@router.post("/{tipo}/{pid}", status_code=201)
+def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà un talento del catalogo al personaggio: le concessioni non vincolate gli vengono consegnate, e restano;
     le vincolate valgono finché lo possiede (D80)."""
-    c = _pg(db, char_id)
+    p = _portatore(db, tipo, pid)
     extra = {"rarita": data.rarita} if "rarita" in data.model_fields_set else {}
     try:
-        _, note = talenti.dai(db, c, data.talento_id, applicata_da=user.id, **extra)
+        _, note = talenti.dai(db, p, data.talento_id, applicata_da=user.id, **extra)
     except talenti.TalentoNonValido as ex:
         raise _errore(ex) from None
-    return _scheda(db, c, note)
+    return _scheda(db, p, note)
 
 
-@router.patch("/pg/{char_id}/{talento_id}")
-def cambia_rarita(char_id: int, talento_id: int, data: RaritaIn, db: Session = Depends(get_db)):
+@router.patch("/{tipo}/{pid}/{talento_id}")
+def cambia_rarita(tipo: Tipo, pid: int, talento_id: int, data: RaritaIn, db: Session = Depends(get_db)):
     """Cambia la rarità a cui il personaggio possiede il talento (D18). La definizione non cambia."""
-    c = _pg(db, char_id)
+    p = _portatore(db, tipo, pid)
     try:
-        talenti.cambia_rarita(db, c, talento_id, data.rarita)
+        talenti.cambia_rarita(db, p, talento_id, data.rarita)
     except talenti.TalentoNonValido as ex:
         raise _errore(ex) from None
-    return _scheda(db, c, [])
+    return _scheda(db, p, [])
 
 
-@router.delete("/pg/{char_id}/{talento_id}")
-def togli(char_id: int, talento_id: int, db: Session = Depends(get_db)):
+@router.delete("/{tipo}/{pid}/{talento_id}")
+def togli(tipo: Tipo, pid: int, talento_id: int, db: Session = Depends(get_db)):
     """Toglie il talento: smette di valere ciò che concedeva in modo vincolato. Ciò che aveva consegnato resta (D80)."""
-    c = _pg(db, char_id)
+    p = _portatore(db, tipo, pid)
     try:
-        note = talenti.togli(db, c, talento_id)
+        note = talenti.togli(db, p, talento_id)
     except talenti.TalentoNonValido as ex:
         raise _errore(ex) from None
-    return _scheda(db, c, note)
+    return _scheda(db, p, note)

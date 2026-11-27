@@ -667,7 +667,9 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
   `vale_usando`), `abilita_proposta: {id, nome, tipo, testo}` (`id` vuoto se è da creare) e `nodo_abilita_id`
   (l'abilità del ciclo che si chiude); le `righe` dicono «Concede», «Effetti», «Modifica», «Vale».
 - `PATCH /api/abilita/istanze/{iid}` e `POST /api/abilita/portatori/…` rispondono con `richiesta_id` quando l'abilità
-  arriva al grado X e nasce la richiesta di specializzazione.
+  arriva al grado X e nasce la richiesta di specializzazione. **D139**: la richiesta nasce per qualunque via un'istanza
+  del personaggio arrivi a X (anche un insight o una salita dati da una concessione, o il progresso oltre X); la
+  rotta dice `richiesta_id` solo se è nata in quella chiamata. Un livello concesso a X non la apre (D89).
 - Le vecchie rotte `POST /api/characters/{id}/evoluzione` e `POST /api/tickets/{id}/evoluzione` non esistono più (D59).
 
 ### Richieste di incantesimo (`/api/tickets/incanti`)
@@ -1158,6 +1160,8 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   sceglie il programma e non cambia. **D137**: `statistiche`, `concessioni` e `bonus` sono ciò che il dio dà, con la
   forma e le regole dei titoli (le righe si mandano tutte; i `bonus` si aggiungono); `modificatori` non vuoto → 422.
   Un cambiamento vale subito per tutti i devoti (D135); la risposta ha `note`.
+  **D141**: senza `dominio_id` il dio nasce nel dominio «Luce»; nel `PATCH` `dominio_id: null` → 422 (il dominio si
+  cambia, non si toglie).
 - Una sfera, un dominio e uno status che infligge un danno suo sono tipi di danno: uno nuovo non può prendere il nome
   di un altro (422). Rinominando un dio o un dominio, il nome di prima resta fra gli altri nomi.
 
@@ -1267,14 +1271,17 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 - `PATCH /api/talenti/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi presenti; le righe si mandano tutte. Vale subito per chi lo possiede (D6). La rarità della definizione non tocca quella a cui ciascuno lo possiede. 404 se non esiste.
 - `POST /api/talenti/{id}/archivia` · `POST /api/talenti/{id}/ripristina`. Un talento archiviato non si dà; chi lo ha lo tiene.
 
-**I talenti di un PG.**
+**I talenti di un PG o di un PNG (D143).** Le stesse rotte con `pg` o `png` al posto del tipo: per un PG la risposta
+porta anche `character`, per entrambi `talenti` (ciò che possiede adesso, come `Character.talenti`) e `note`. Una
+creatura non ha talenti.
 
-- `POST /api/talenti/pg/{char_id}` `{talento_id, rarita?}` → 201 `{character: Character, note: string[]}`. `rarita` = quella a cui il PG lo possiede: se il campo manca vale quella della definizione, `null` = non definita. 422: talento archiviato, già posseduto, rarità che non è una chiave. 404: PG o talento che non esiste.
-- `PATCH /api/talenti/pg/{char_id}/{talento_id}` `{rarita}` → `{character, note}`: cambia la rarità a cui lo possiede.
-- `DELETE /api/talenti/pg/{char_id}/{talento_id}` → `{character, note}`.
+- `GET /api/talenti/{pg|png}/{id}` → `{talenti, note: []}`.
+- `POST /api/talenti/png/{npc_id}`, `PATCH /api/talenti/png/{npc_id}/{talento_id}`, `DELETE /api/talenti/png/{npc_id}/{talento_id}`: come per il PG, con `{talenti, note}`. 404: PNG che non esiste.
+- `POST /api/talenti/pg/{char_id}` `{talento_id, rarita?}` → 201 `{character: Character, talenti, note: string[]}`. `rarita` = quella a cui il PG lo possiede: se il campo manca vale quella della definizione, `null` = non definita. 422: talento archiviato, già posseduto, rarità che non è una chiave. 404: PG o talento che non esiste.
+- `PATCH /api/talenti/pg/{char_id}/{talento_id}` `{rarita}` → `{character, talenti, note}`: cambia la rarità a cui lo possiede.
+- `DELETE /api/talenti/pg/{char_id}/{talento_id}` → `{character, talenti, note}`.
 - Con il talento: le sue `statistiche` entrano nella funzione unica come `origine: "voce"` (effetto permanente). Non entrano nella colonna `titoli`: si leggono nella spiegazione del totale.
 - Concessioni come per i titoli; `concessa_da.fonte_tipo` e `tratto.fonte_tipo` valgono `"talento"`. **D76**: `POST /api/talenti/pg/{id}` senza `rarita` (o `null`) = quella della definizione; sotto quella → 422; definizione senza rarità e `rarita` mancante → 422. `PATCH /api/talenti/pg/{id}/{talento_id}` `{rarita}`: mai sotto, mai vuota (422).
-- Un PNG può possedere talenti nello schema (`pg_talento.npc_id`) e nel servizio; non c'è ancora una rotta.
 
 ## Classi e razze (`/api/classi`, `/api/razze`, `/api/richieste-catalogo`; passo 11; D6, D13, D18, D59)
 

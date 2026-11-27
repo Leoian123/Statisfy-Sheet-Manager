@@ -422,7 +422,7 @@ TRATTI = ("statistiche", "concessioni", "bonus", "modificatori")  # D137: ciò c
 
 
 class DioIn(Corpo):
-    """`dominio_id` = il dominio divino, per id (vuoto: non ne ha). `ambito` = ciò su cui regna. `affini` = le nature
+    """`dominio_id` = il dominio divino, per id (vuoto: «Luce», il dominio di partenza: D141). `ambito` = ciò su cui regna. `affini` = le nature
     di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di testi.
     **Ciò che il dio dà** (D137: il dio è una fonte, come una classe), come per titoli, talenti, classi e razze:
     `statistiche` = le statistiche che dà [{statistica_id, valore, vincolata}] (D113 §3, l'elenco intero);
@@ -591,11 +591,11 @@ def _tratti_dio(data: BaseModel) -> dict:
 
 @router.patch("/dei/{dio_id}")
 def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il dominio si indica per id; `null` lo toglie. Cambiando il nome, quello di prima resta fra gli altri nomi.
-    Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137) vale subito per tutti i suoi devoti (D135): le
-    note dicono che cosa è stato consegnato."""
+    """Il dominio si indica per id e non si toglie: `null` è rifiutato, si cambia con un altro (D141). Cambiando il
+    nome, quello di prima resta fra gli altri nomi. Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137)
+    vale subito per tutti i suoi devoti (D135): le note dicono che cosa è stato consegnato."""
     tratti = _tratti_dio(data)
-    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "originario"))
+    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "originario", "dominio_id"))
     note = _fai(devozione.tratti, db, dio_id, creata_da=user.id, **tratti)
     db.commit()
     return _magia(db, id=dio_id, note=note)

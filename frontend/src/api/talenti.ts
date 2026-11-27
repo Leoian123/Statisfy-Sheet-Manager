@@ -31,7 +31,10 @@ export interface TalentoPosseduto {
   id: number; talento_id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
   archiviato: boolean; acquisito_at: string; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
-export interface EsitoTalento { character: Character; note: string[] }
+/** Che cosa risponde una rotta dei talenti di un personaggio: ciò che possiede adesso, le note e, per un PG, la sua
+ *  scheda (D143: un PNG ha talenti come un PG). */
+export interface EsitoTalento { character?: Character; talenti: TalentoPosseduto[]; note: string[] }
+export type TipoPortatore = PossessoreTalento["tipo"];
 
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 export const talentiApi = {
@@ -40,9 +43,11 @@ export const talentiApi = {
   modifica: (id: number, b: TalentoCorpo) => request<SezTalenti>("PATCH", `/talenti/${id}`, b),
   archivia: (id: number, a: boolean) => request<SezTalenti>("POST", `/talenti/${id}/${stato(a)}`),
   /** `rarita` non indicata = quella della definizione, che è la minima (D76); va indicata se la definizione non ne ha. */
-  dai: (charId: number, talentoId: number, rarita?: string | null) =>
-    request<EsitoTalento>("POST", `/talenti/pg/${charId}`, { talento_id: talentoId, ...(rarita !== undefined ? { rarita } : {}) }),
-  rarita: (charId: number, talentoId: number, rarita: string) =>
-    request<EsitoTalento>("PATCH", `/talenti/pg/${charId}/${talentoId}`, { rarita }),
-  togli: (charId: number, talentoId: number) => request<EsitoTalento>("DELETE", `/talenti/pg/${charId}/${talentoId}`),
+  /** I talenti che possiede un personaggio, PG o PNG. */
+  di: (tipo: TipoPortatore, id: number) => request<EsitoTalento>("GET", `/talenti/${tipo}/${id}`),
+  dai: (tipo: TipoPortatore, id: number, talentoId: number, rarita?: string | null) =>
+    request<EsitoTalento>("POST", `/talenti/${tipo}/${id}`, { talento_id: talentoId, ...(rarita !== undefined ? { rarita } : {}) }),
+  rarita: (tipo: TipoPortatore, id: number, talentoId: number, rarita: string) =>
+    request<EsitoTalento>("PATCH", `/talenti/${tipo}/${id}/${talentoId}`, { rarita }),
+  togli: (tipo: TipoPortatore, id: number, talentoId: number) => request<EsitoTalento>("DELETE", `/talenti/${tipo}/${id}/${talentoId}`),
 };

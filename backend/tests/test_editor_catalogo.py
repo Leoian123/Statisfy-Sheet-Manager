@@ -393,8 +393,10 @@ def test_domains_and_gods_editor(client, master):
     assert "natura di miracolo" in chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, affini=["pizza"])["detail"]
     chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, voti=[""])
     chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, chiave="altra")
-    m = chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 200, dominio_id=None, originario=True, voti=[])
-    assert (una(m["dei"], id=ent["id"])["dominio"], una(m["dei"], id=ent["id"])["originario"], una(m["domini"], id=caos)["dei"]) == ("", True, 0)
+    # D141: il dominio non si toglie, si cambia
+    assert "dominio" in chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, dominio_id=None)["detail"]
+    m = chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 200, originario=True, voti=[])
+    assert (una(m["dei"], id=ent["id"])["dominio"], una(m["dei"], id=ent["id"])["originario"], una(m["domini"], id=caos)["dei"]) == ("Caos", True, 1)
 
 
 def test_renaming_a_god_or_a_domain_keeps_what_was_saved(client, master):

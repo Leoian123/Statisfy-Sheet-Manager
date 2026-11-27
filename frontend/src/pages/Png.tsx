@@ -11,6 +11,7 @@ import {
 } from "../api/png";
 import type { Npc } from "../api/types";
 import { AbilitaPng } from "../components/AbilitaPersonaggio";
+import { TalentiPng } from "../components/TalentiPersonaggio";
 import { Avatar, AttBar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
@@ -341,6 +342,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
               <AbilitaPng key={n.id} id={n.id} nome={n.name} />
             </Win>
           )}
+          {n.dettaglio !== "comparsa" && <TalentiPng key={n.id} id={n.id} nome={n.name} />}
           {n.dettaglio !== "comparsa" && stato && (
             <Win title="Dopo la sessione">
               {morto ? (
