@@ -3,7 +3,7 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. **Aperte adesso: le quattro di «Dopo D113–D122»** (tutte «manca un pezzo?», D119).
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. Quelle della sezione «Dopo D113–D122» hanno risposta in D123–D132. **Nessuna domanda aperta adesso.**
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
@@ -946,12 +946,16 @@ Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è s
 
 #### 1. Provocazione e legame su un'abilità passiva: chi?
 
+> **Risposta: D123** («No, resta com'è»), con i pezzi nuovi D124 (durata «finché l'origine lo mantiene»), D125 (gruppo) e D126 («insieme»).
+
 - **Che cosa non si riesce a dire:** i comportamenti «Provocazione» e «Legame» hanno bisogno di sapere *chi*: chi il portatore è obbligato a bersagliare, o con chi è legato. Sull'istanza di uno status questo dato c'è (chi l'ha applicato). Su un'abilità passiva non c'è nessun pezzo per dirlo: un'abilità non conosce i combattenti.
 - **Intanto:** una passiva con «Provocazione» o «Legame» non si salva. Il messaggio dice di descriverlo con uno status applicato da un'azione, che sa chi l'ha applicato (scelta 2612).
 - **Il pezzo che propongo:** un dato del comportamento (come quelli di D121) che dice chi, scelto fra pochi riferimenti relativi: «chi ha concesso l'abilità», «chi mi ha colpito per ultimo», «chi ho colpito per ultimo», «il mio evocatore». Il riferimento diventa un combattente quando la passiva agisce in scontro.
 - **Cosa cambia al tavolo:** una passiva tipo «Guardiano: i nemici che ti colpiscono sono costretti a bersagliarti» si potrebbe scrivere direttamente, senza passare da uno status.
 
 #### 2. Il danno a turno di una passiva ha un tipo di danno?
+
+> **Risposta: D127** («Sì, dato obbligatorio»: nessun danno senza tipo, un tipo solo), con D128 (danno riflesso), D129 (legame) e D130 (esecuzione).
 
 - **Che cosa non si riesce a dire:** il comportamento `tick_danno` (danno a ogni turno) su una passiva non ha il dato «tipo di danno». Infligge sempre danno «puro».
 - **Intanto:** come prima, danno puro (scelta 2613). Non è fra i comportamenti che chiedono un dato, quindi una passiva con il danno a turno si salva e agisce senza tipo.
@@ -960,12 +964,16 @@ Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è s
 
 #### 3. «Alla scadenza applica» con un'intensità?
 
+> **Risposta: D131** (un'applicazione di status completa, la stessa forma di ogni veicolo).
+
 - **Che cosa non si riesce a dire:** la coppia «alla scadenza applica» di uno status (D113 §6) dice solo *quale* status arriva e *per quanto tempo*. Non dice con che intensità.
 - **Intanto:** lo status che arriva ha intensità 0 e uno stack. Per «All In → Sfortuna» va bene, perché la Sfortuna non usa l'intensità.
 - **Il pezzo che propongo:** un'intensità facoltativa sulla coppia (status, durata, intensità). Vuota = come adesso.
 - **Cosa cambia al tavolo:** «Veleno che, finito, lascia Debolezza al 20% per un'ora» si potrebbe scrivere direttamente.
 
 #### 4. Un effetto aggiunto porta anche ciò che lo status concede?
+
+> **Risposta: D132** («No, per ora no», con un avviso nell'editor).
 
 - **Che cosa non si riesce a dire:** un effetto aggiunto (D120) porta sull'istanza ciò che lo status aggiunto fa da sé: comportamenti e modificatori. Non porta ciò che quello status concede (D81: abilità concesse, consegne).
 - **Intanto:** nulla delle sue concessioni (scelta 2603).

@@ -1715,6 +1715,142 @@ L'altro viene tolto con l'operazione `rimuovi`.
 | Ustione da freddo, poi Assiderato | resta l'ustione |
 | Due genitori discordi (uno «sì», uno «no») | ne resta uno |
 
+## D123 — «Provocazione» e «Legame» restano status; il «chi» non serve sulle passive
+
+Risponde alla domanda 1 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («No, resta com'è»).
+- «Provocazione» e «Legame» descrivono una relazione nel tempo fra due creature: sono status, e il «chi» sta sull'istanza (chi l'ha applicato).
+- Un'abilità passiva può farli scattare, non contenerli. «Guardiano» = passiva con innesco «quando vieni colpito» che applica «Provocazione» a chi ha colpito.
+- Un legame permanente (famiglio ed evocatore) è uno status applicato quando la relazione nasce.
+- Il rifiuto dell'editor resta, come caso della regola generale di D121: un comportamento che richiede un dato non si salva senza.
+- **Aura.** È un'abilità passiva di chi la possiede. Agli altri arriva uno status che porta i bonus e ricorda la sua origine (D55). I compagni non possiedono la passiva: portano lo status.
+- Pezzi verificati nel codice il 27/11: «chi mi ha colpito» esiste (con l'innesco «quando viene colpito» un effetto a bersaglio singolo va su chi ha colpito, e lo status ha per fonte il proprietario della passiva); «me e i miei alleati» esiste solo in scontro (lato alleato, forma tutti); la durata legata all'origine non esiste. I pezzi mancanti sono D124–D126.
+
+**Test.**
+- «Guardiano»: il personaggio viene colpito → chi l'ha colpito riceve «Provocazione» rivolta verso di lui.
+- Un paladino con «Aura» e due compagni → i tre hanno lo status. Il paladino cade → lo status sparisce dai compagni.
+- Una passiva con comportamento «Provocazione» o «Legame» → l'editor la rifiuta e indica lo status.
+
+## D124 — Durata «finché l'origine lo mantiene»
+
+Pezzo nuovo, chiesto da D123.
+- Terzo tipo di durata, accanto a «secondi» e «perenne».
+- Si sceglie quando lo status viene applicato, non sul catalogo. La definizione può suggerirla come valore predefinito.
+- L'istanza ricorda la propria origine (D55).
+
+**Quando si toglie.** Da solo, con l'operazione `rimuovi`, quando l'origine:
+- muore;
+- perde l'abilità che lo mantiene;
+- smette volontariamente di mantenerlo;
+- non è più insieme al portatore (D126).
+
+**Precisazioni.**
+- La fine di uno scontro non toglie nulla di per sé: se origine e portatore restano insieme, lo status continua (D126).
+- Il tempo che passa non lo fa scadere.
+- Il Master può sempre toglierlo o cambiarne la durata a mano, come per ogni status.
+- Morte e riposo del portatore valgono come per gli altri status.
+
+**Test.**
+- Paladino con «Aura» e due compagni: lo scontro finisce → lo status resta sui tre.
+- Il paladino cade → lo status sparisce dai compagni.
+- Il paladino perde l'abilità «Aura» → lo status sparisce da tutti.
+
+## D125 — Il gruppo
+
+Pezzo nuovo, chiesto da D123.
+- Entità «gruppo»: l'elenco di chi viaggia insieme. Lo compone e lo modifica il Master.
+- Possono farne parte tutti i portatori: PG, PNG e creature (un famiglio, un alleato di passaggio).
+- Un portatore sta in un solo gruppo alla volta, oppure in nessuno.
+- Non ha altre proprietà: niente inventario comune, gerarchie o regole proprie.
+
+**A cosa serve.**
+- Fuori dagli scontri, «alleati» sono i membri del proprio gruppo. In scontro resta il lato alleato, come oggi.
+- «Insieme al portatore» per D124 (vedi D126). Chi esce dal gruppo smette di mantenere gli status che vi aveva portato e perde quelli mantenuti dagli altri.
+- Il riposo del gruppo e la scelta dei personaggi per `avanza_tempo` propongono i membri del gruppo, modificabili.
+
+**In scontro.** Un'abilità passiva senza innesco («sempre») raggiunge anche gli alleati che entrano nello scontro dopo il suo inizio.
+
+**Migrazione.** Un gruppo iniziale, «Gruppo di Alba Chiara», con gli 8 PG (Kelvin, Eric, Corax, Deniel, Connor, Dante, Kyle, Lock), senza PNG. Modificabile. (Confermato dall'autore il 27/11/2026: oggi nessun dato lega i PG a una campagna, e la campagna è una sola.)
+
+**Test.**
+- Paladino con «Aura» e due compagni nello stesso gruppo, fuori dallo scontro → i tre hanno lo status.
+- Un compagno viene tolto dal gruppo → perde lo status.
+- Un alleato entra nello scontro al terzo turno → riceve lo status.
+
+## D126 — Che cosa vuol dire «insieme»
+
+- Fuori dagli scontri: due portatori sono insieme se sono nello stesso gruppo. Ognuno è insieme a sé stesso.
+- In scontro: sono insieme finché nessuno dei due esce.
+- Nuova azione del Master: «esce dallo scontro» (fuga o uscita). Oggi non c'è: l'unico modo di lasciare uno scontro è andare a terra.
+- **Chiusura di uno scontro.** Riguarda solo gli status con durata «finché l'origine lo mantiene» (D124): restano quelli la cui origine è nello stesso gruppo del portatore, gli altri si tolgono. Gli status con durata in secondi o perenni non vengono mai toccati dalla chiusura di uno scontro, chiunque li abbia applicati.
+
+**Test.**
+- Fine scontro: l'aura mantenuta dal paladino del gruppo resta.
+- Fine scontro: un'aura mantenuta da un nemico sparisce.
+- Fine scontro: un veleno da 60 secondi applicato da un nemico resta.
+- Un combattente «esce dallo scontro»: gli status che manteneva sugli altri spariscono.
+
+## D127 — Nessun danno senza tipo
+
+Risponde alla domanda 2 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («Sì, dato obbligatorio»).
+- Il comportamento «danno a turno» richiede il tipo di danno, come ogni altro danno. Senza, non si salva.
+- Il tipo è un riferimento per id: una sfera, un dominio, uno status, oppure un tipo di sistema (fisico, magico, puro).
+- Il danno puro è una scelta esplicita di chi crea l'abilità, mai il valore usato quando il dato manca. Lo stesso per «magico»: oggi è il valore che un effetto «danno» prende se nessuno sceglie il tipo, e smette di esserlo.
+- Le resistenze si applicano secondo il tipo dichiarato.
+- Vale per ogni comportamento che infligge danno, su abilità passive, attive e status.
+- **Un tipo solo (eccezione a D121, «il dato è una lista»).** Verificato nel codice il 27/11: un danno ha sempre un tipo solo (la formula ne porta uno, `deal` ne riceve uno). Non si introduce il danno a più tipi. Le resistenze restano liste.
+- Dati veri: nessuna abilità salvata infligge danno; i tre status con danno a turno (Veleno, Bruciatura, Sanguinamento) hanno già il tipo. Nulla da convertire.
+
+**Test.** «Aura bruciante» (10 danni da fuoco a turno) su un bersaglio con resistenza al fuoco → danno ridotto. Stessa aura con tipo «puro» → danno pieno.
+
+## D128 — Il danno riflesso ha un tipo, come dato del comportamento
+
+- Chi crea lo status o la passiva con «danno riflesso» sceglie il tipo, obbligatorio come per il danno a turno (D127).
+- Le resistenze di chi colpisce si applicano a quel tipo.
+- Oggi il riflesso toglie vita direttamente, senza tipo, resistenze né scudi: smette di farlo.
+
+## D129 — La quota del legame conserva il tipo del colpo
+
+- La quota di danno che passa al legato conserva il tipo del colpo originale. Le resistenze del legato vi si applicano.
+- La quota si calcola come oggi, dopo le resistenze del bersaglio. L'effetto combinato delle due riduzioni è voluto.
+- Se il colpo è puro, anche la quota lo è.
+- Il danno arrivato tramite un legame non viene mai trasferito di nuovo da un altro legame: nessun ciclo fra legami reciproci o in catena.
+- La quota trasferita è danno subìto, non un colpo: non fa scattare gli inneschi «quando vieni colpito» di chi la riceve.
+
+**Test** (colpo da 100 di fuoco, legame 30%):
+- bersaglio e legato con resistenza al fuoco 50% → 35 e 7,5;
+- legato immune al fuoco → 35 e 0;
+- A legato a B e B legato ad A → il danno passa una sola volta e il calcolo termina.
+
+## D130 — L'esecuzione non è un danno
+
+- Sotto la soglia, l'esecuzione porta la vita del bersaglio a zero. Non infligge danno e non ha un tipo.
+- Si toglie dal codice il valore fisso «vita + 1 di danno puro».
+- Non essendo un danno: le resistenze non si applicano, nessuna quota passa tramite «Legame», non scattano gli inneschi legati al danno subìto.
+- Restano gli effetti che agiscono sulla morte. **Salvavita**: oggi ferma l'esecuzione (il bersaglio resta a 1 HP e lo status si consuma); si mantiene. Restano anche gli inneschi della morte («quando muore», «quando uccide», «quando muore un alleato»).
+- Chi vuole un colpo che le resistenze possono ridurre lo descrive come un danno con il suo tipo, non come un'esecuzione.
+- Conseguenza da rivedere: oggi «Invulnerabile» (non subisce danni) ferma l'esecuzione, perché passa dal danno. Con D130 non la ferma più.
+
+**Test.** Bersaglio sotto la soglia con resistenza totale a ogni tipo di danno → l'esecuzione lo porta a zero.
+
+## D131 — «Alla scadenza applica» contiene un'applicazione di status completa
+
+Risponde alla domanda 3 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («Sì», con la forma che esiste già).
+- «Alla scadenza applica» contiene un'applicazione di status completa, la stessa forma di ogni altro veicolo (D4): status, durata, stack, intensità, probabilità.
+- Non si aggiungono i campi uno alla volta e non si crea una forma ridotta per questo caso.
+- I campi vuoti si comportano come oggi: lo status arriva con uno stack e intensità 0. «All In → Sfortuna» resta invariato.
+- La durata può essere di tutti e tre i tipi: secondi, perenne, finché l'origine lo mantiene (D124).
+- L'origine dello status che arriva è la stessa dello status scaduto.
+
+**Test.** «Veleno» che alla scadenza applica «Debolezza», intensità 20%, durata un'ora → alla fine del veleno il portatore ha Debolezza al 20% per un'ora.
+
+## D132 — Un effetto aggiunto non porta le concessioni
+
+Risponde alla domanda 4 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («No, per ora no»).
+- Un effetto aggiunto (D120) porta sull'istanza solo ciò che lo status aggiunto fa da sé: comportamenti e modificatori.
+- Non porta ciò che quello status concede (D81). Chi vuole anche le concessioni applica lo status vero e proprio, come secondo status.
+- Nessuna opzione «porta anche le sue concessioni».
+- **Editor.** Quando si aggiunge come effetto uno status che ha concessioni, un avviso lo segnala: «le abilità concesse da questo status non verranno trasmesse».
+
 ---
 
 ## Scelte tecniche
