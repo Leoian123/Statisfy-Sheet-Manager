@@ -181,7 +181,7 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
     e.preventDefault();
     if (guasto) return;
     const corpo = {
-      nome: m.nome.trim(), dominio_id: m.dominio_id, epiteto: m.epiteto.trim(), tono: m.tono.trim(), ambito: m.ambito.trim() || null,
+      nome: m.nome.trim(), ...(m.dominio_id != null ? { dominio_id: m.dominio_id } : {}), epiteto: m.epiteto.trim(), tono: m.tono.trim(), ambito: m.ambito.trim() || null,
       voti: m.voti.split("\n").map((v) => v.trim()).filter(Boolean), affini: m.affini, originario: m.originario, alias: elencoAlias(m.alias),
     };
     const r = await fai(() => (dio ? catalogoApi.modificaDio(dio.id, corpo) : catalogoApi.creaDio(corpo)));
@@ -196,9 +196,9 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
         <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: i miracoli già salvati lo ritrovano">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
-        <Campo label="Dominio divino" title="Il tipo di danno dei miracoli che concede">
+        <Campo label="Dominio divino" title="Il tipo di danno dei miracoli che concede. Ogni dio ne ha uno: si cambia, non si toglie">
           <select className="input" value={m.dominio_id ?? ""} onChange={(e) => set({ dominio_id: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">— nessuno —</option>
+            {m.dominio_id == null && <option value="">{dio ? "— scegline uno —" : "Luce (se non ne scegli un altro)"}</option>}
             {dati.domini.filter((d) => !d.archiviata || d.id === m.dominio_id).map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
           </select>
         </Campo>

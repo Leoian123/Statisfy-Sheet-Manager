@@ -147,6 +147,18 @@ def _conosciute(db: Session, p, **extra) -> dict:
     return {**extra, "portatore": {**PA.chiave_di(p), "nome": p.name}, "abilita": PA.di(db, p, nascosti=True)}
 
 
+def _in_attesa(db: Session, r) -> int | None:
+    t = RA.specializzazione_in_attesa(db, r)
+    return t.id if t is not None else None
+
+
+def _nata(db: Session, r, prima: int | None):
+    """La richiesta di specializzazione nata adesso per l'istanza (D139: la apre app/pg_abilita.py, qualunque sia la
+    via), o None se c'era già o non è il momento."""
+    t = RA.specializzazione_in_attesa(db, r)
+    return t if t is not None and t.id != prima else None
+
+
 @router.get("/portatori/{tipo}/{pid}")
 def conosciute(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
     """Le abilità che il personaggio conosce: l'albero, con l'abilità effettiva di ogni nodo (base più particolarità)."""
@@ -163,7 +175,7 @@ def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), d
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     avvisi = PA.avvisi(db, r)
-    richiesta = RA.alla_chiusura(db, r, user)  # data già al grado X: il ciclo si può chiudere
+    richiesta = RA.specializzazione_in_attesa(db, r)  # data già al grado X: la richiesta è nata (D139)
     db.commit()
     return _conosciute(db, p, id=r.id, avvisi=avvisi, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
@@ -175,11 +187,12 @@ def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: S
     campi = {k: getattr(data, k) for k in data.model_fields_set if getattr(data, k) is not None}
     if not campi:
         raise HTTPException(422, "Niente da modificare.")
+    prima = _in_attesa(db, r)
     try:
         PA.imposta(db, r, **campi)
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
-    richiesta = RA.alla_chiusura(db, r, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
+    richiesta = _nata(db, r, prima)  # arrivata al grado X: la richiesta di specializzazione è nata (D2, D139)
     db.commit()
     return _conosciute(db, p, id=r.id, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
@@ -195,13 +208,11 @@ def avanza(iid: int, data: AvanzaIn, user: User = Depends(current_user), db: Ses
     r, p = _istanza(db, iid)
     try:
         sua = PA.personale_di(db, r, crea=True)
-        esito = PA.avanza(db, sua, data.punti)
+        prima = _in_attesa(db, sua)
+        esito = PA.avanza(db, sua, data.punti)  # D139: chi arriva a X, anche col progresso oltre X, apre la sua richiesta
     except PA.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
-    richiesta = RA.alla_chiusura(db, sua, user)  # arrivata al grado X: nasce la richiesta di specializzazione (D2)
-    for f in esito["flusso"]:  # D93: anche l'istanza che ha ricevuto l'eccesso può essere arrivata a X
-        if f["istanza_id"] != sua.id:
-            RA.alla_chiusura(db, PA.istanza(db, f["istanza_id"]), user)
+    richiesta = _nata(db, sua, prima)  # arrivata al grado X: la richiesta di specializzazione è nata (D2, D139)
     db.commit()
     return _conosciute(db, p, id=sua.id, avanzamento=esito, avvisi=esito["avvisi"],
                        **({"richiesta_id": richiesta.id} if richiesta else {}))

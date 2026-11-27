@@ -90,7 +90,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 ## Specializzazioni e varianti
 
 - Una specializzazione nasce alla chiusura di un ciclo e richiede il grado X (D1, D2). — test: `test_passo7b.py::test_a_specialization_is_born_only_when_a_cycle_closes`
-- La richiesta di specializzazione si apre quando un'istanza arriva al grado X, qualunque sia la via: il Master la porta a X, un insight o una salita. La definisce il Master in base a come il giocatore ha usato l'abilità nel ciclo, non la sceglie il giocatore (D2, D66, D139). Vedi richieste. — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it` (solo la via del Master). **Con un insight o una salita il programma non la apre ancora** (vedi «Da fare nel programma»).
+- La richiesta di specializzazione si apre quando un'istanza del personaggio arriva al grado X, qualunque sia la via: il Master la porta a X, un insight, una salita o il progresso oltre X; un livello concesso no (D89). La definisce il Master in base a come il giocatore ha usato l'abilità nel ciclo, non la sceglie il giocatore (D2, D66, D139). Vedi richieste. — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_d139_d143.py::test_an_insight_that_brings_an_instance_to_x_opens_the_request`, `test_d139_d143.py::test_a_climb_that_brings_an_instance_to_x_opens_the_request`, `test_d139_d143.py::test_the_master_bringing_an_instance_to_x_still_opens_it`, `test_d139_d143.py::test_a_granted_level_reaching_x_does_not_open_it`
 - La richiesta è la via normale perché nascano un ramo, una specializzazione o una variante; il Master può anche scriverli direttamente, senza richiesta (D2, D144). Vedi richieste. — test: `test_passo7b.py::test_branches_follow_the_derivation_of_the_catalog`, `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`
 - Alla stessa chiusura di ciclo possono nascere il ramo e la specializzazione (D2). — test: `test_passo7d.py::test_evolution_is_proposed_at_a_cycle_close_and_creates_the_branch`
 - Una specializzazione è una fonte: non contiene effetti né modificatori propri, fa riferimento a un'abilità passiva o attiva del catalogo e la concede (D112, D113). — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`, `test_d112_b.py::test_the_specialization_request_carries_the_ability`
@@ -150,13 +150,11 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 ## Da fare nel programma
 
 - **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione.
-- **La richiesta di specializzazione da un insight o da una salita** (D139): vedi scambio di progresso, «Da fare nel programma».
 
 ## Regole senza test
 
 - Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
 - Abilità passive e attive non hanno grado né percentuale; crescono solo skill, incantesimi e miracoli (D2, D87).
 - I cicli si ripetono senza numero massimo (D2).
-- La richiesta di specializzazione si apre anche quando un insight o una salita porta un'istanza a X (D139): il programma non lo fa ancora.
 - Lo stesso concetto si descrive in più modi, e il sistema non ne impone uno (D119).
 - Sintesi di due rami: proposta solo con due rami a X, decisa dal Master, grado di partenza uguale alla somma dei due rami (D99) — solo lo schema dei più genitori è provato.

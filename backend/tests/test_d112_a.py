@@ -480,6 +480,6 @@ def test_the_words_of_d112_only(client):
     radice = Path(__file__).resolve().parent.parent
     vietate = ("passiva generale", "passiva di nodo", "passiva di fine ciclo")
     for f in (FILE_REVISIONE, radice / "app" / "abilita.py", radice / "app" / "routers" / "abilita.py",
-              radice.parent / "docs" / "migrazione" / "D112_A.md"):
+              radice.parent / "docs" / "migrazione" / "archivio" / "D112_A.md"):
         testo = f.read_text(encoding="utf-8").lower()
         assert not any(v in testo for v in vietate), f.name

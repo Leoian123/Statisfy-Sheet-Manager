@@ -95,7 +95,7 @@ from __future__ import annotations
 import copy
 import math
 from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -279,6 +279,32 @@ def riallinea(db: Session, p: Portatore, abilita_id: int, *, appena: PgAbilita |
 
 def _riallinea_di(db: Session, r: PgAbilita) -> None:
     riallinea(db, portatore_di(db, r), r.abilita_id, appena=r)
+    _arrivata(db, r)
+
+
+# D139: chi deve sapere che un'istanza del personaggio è al grado X dopo una scrittura del suo grado. Lo registra
+# app/richieste_abilita.py (apre la richiesta di specializzazione): questo modulo non conosce le richieste.
+_AL_GRADO_X: list[Callable[[Session, PgAbilita], Any]] = []
+
+
+def quando_arriva_a_x(fn: Callable[[Session, PgAbilita], Any]) -> Callable[[Session, PgAbilita], Any]:
+    """Registra `fn(db, istanza)`, chiamata dopo ogni scrittura del grado di un'istanza del personaggio che la lascia
+    al grado X, **qualunque sia la via** (D139): il Master (`dai`, `imposta`, `avanza`), un insight (`insight_su`),
+    una salita (`sale_a`), il progresso oltre X (`oltre_x`), un'istanza tenuta separata (`ricevi_separata`), un livello
+    concesso che diventa del personaggio (`lega_concessione`). Un livello concesso non chiude cicli (D89): per lui non
+    si chiama. `fn` deve essere idempotente: lo stesso stato può arrivarle più volte."""
+    _AL_GRADO_X.append(fn)
+    return fn
+
+
+def _arrivata(db: Session, r: PgAbilita) -> None:
+    if r.concessione_id is not None or r.particolarita_id is not None or not _AL_GRADO_X:
+        return
+    a = AB.per_id(db, r.abilita_id)
+    if a is None or a.sottotipo not in CON_SPECIALIZZAZIONI or int(r.grado) < x_di(a):
+        return
+    for fn in list(_AL_GRADO_X):
+        fn(db, r)
 
 
 def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
@@ -749,10 +775,14 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
 
 def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:
     """La Fede del portatore: il totale della sua statistica con il flag `fede` (D16), 0 se non ce l'ha. Mai per
-    nome. È un totale come gli altri: passa dalla funzione unica con i modificatori del portatore (`mods`, letti qui
-    se non sono indicati): chi ha addosso «−10% a tutte le statistiche» ha anche meno Fede."""
+    nome. È un totale come gli altri (D140): passa dalla funzione unica con la colonna «Oggetti» (gli oggetti
+    equipaggiati, `rules.apply_equipment`, come per ogni altra statistica della scheda) e i modificatori del
+    portatore (`mods`, letti qui se non sono indicati): chi ha addosso «−10% a tutte le statistiche» ha anche meno
+    Fede, e un oggetto con +Fede la alza. Un PNG non ha inventario: per lui la colonna «Oggetti» è vuota."""
     mods = MOD.del_portatore(db, p) if mods is None else mods
-    return rules.char_fede(rules.con_modificatori({"stats": statistiche.del_portatore(db, p)}, mods)["stats"])
+    scheda = rules.apply_equipment({"stats": statistiche.del_portatore(db, p),
+                                    "inventory": getattr(p, "inventory", None) or []})
+    return rules.char_fede(rules.con_modificatori(scheda, mods)["stats"])
 
 
 def _mods_potenza(mods: Iterable[Mapping] | None, abilita_id: int, in_uso: Iterable[int]) -> list[dict]:
@@ -1092,6 +1122,7 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
             r.provvisoria = False
             db.flush()
             riallinea(db, p, a.voce_id)
+            _arrivata(db, r)  # D139: data, o confermata, già al grado X
             return r
         if sue and not matura_progresso(a):  # la ha solo perché una fonte gliela concede (una concessione o una
             r = sue[0]                        # specializzazione, D112), e di lei si ha una sola istanza: diventa sua
@@ -1122,6 +1153,7 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
     db.flush()
     if concessione_id is None:
         riallinea(db, p, a.voce_id)
+        _arrivata(db, r)  # D139: data già al grado X
     return r
 
 

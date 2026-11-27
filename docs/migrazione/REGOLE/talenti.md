@@ -30,7 +30,7 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 
 - Il Master dà un talento, ne cambia la rarità e lo toglie. Il giocatore lo vede sulla sua scheda, ma non lo dà né lo toglie (D6, D80). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - Ricevendo un talento il personaggio riceve ciò che il talento concede, con le regole di ogni fonte: le concessioni vincolate valgono finché lo possiede e seguono la definizione; le non vincolate si consegnano una volta e restano quando il talento se ne va (D6, D80). Vedi fonti e concessioni. — test: `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
-- Un PNG può avere talenti, con le stesse regole dei PG; una creatura no (D18, D143). — test: `test_passo10.py::test_an_npc_holds_talents_too_and_rows_go_with_the_holder`. **Manca la schermata per i PNG** (vedi «Da fare nel programma»).
+- Un PNG può avere talenti, con le stesse regole dei PG; una creatura no. Il Master li dà, ne cambia la rarità e li toglie dalla pagina del PNG, come sulla scheda di un PG (D18, D143). — test: `test_passo10.py::test_an_npc_holds_talents_too_and_rows_go_with_the_holder`, `test_d139_d143.py::test_the_master_manages_npc_talents_with_the_same_routes`, `frontend/tests/talenti.test.ts` («D143: anche un PNG ha talenti…»)
 - Le altre vie per avere un talento (punti talento, mercato, livelli, libri abilità) sono solo contratto: vedi «Il modello a cui tendere».
 
 ## Che cosa dà un talento
@@ -67,7 +67,7 @@ D18 lo prevede nel contratto e lo mette fra le cose da non fare adesso. Il progr
 
 ## Da fare nel programma
 
-- **I talenti dei PNG** (D143): il servizio li gestisce anche per un PNG, ma non c'è una schermata per farlo. Il resto che manca dei talenti è solo contratto (vedi «Non deciso»).
+Nessuna voce: ciò che manca dei talenti è solo contratto (vedi «Non deciso»).
 
 ## Regole senza test
 
