@@ -97,7 +97,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Ogni percorso ha la sua specializzazione (D62, D100, D112). — test: `test_d112_b.py::test_d100_two_paths_of_one_node_each_grant_their_passive`
 - Una skill sotto il grado X non ha particolarità (D1). — test: `test_passo7b.py::test_a_skill_has_no_variants`
 - Variante: incantesimo, la propone il giocatore; miracolo, solo il Master; skill, nessuna (D1, D16, D32). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
-- La variante è fra ciò che concede soltanto (D113). Che cosa concede e come si concilia con D32: **non deciso** (vedi sotto).
+- Una variante è una fonte, come la specializzazione: concede un'abilità del catalogo, con un nome suo («Dardo che insegue il bersaglio»), che si può dare anche ad altri personaggi (D113). — test: nessuno. **Il programma non lo fa ancora**: la variante è una meccanica scritta sull'istanza (vedi «Da fare nel programma»).
 
 ## Quando un'abilità vale
 
@@ -142,13 +142,17 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Non deciso
 
-- **Variante.** Non deciso: conflitto fra D32 («la variante cambia come il personaggio usa la sua versione dell'abilità», con D1: «aggiunge qualcosa alla base») e D113 («concedono soltanto: … specializzazione, variante»). D113 non dice che cosa conceda una variante; nel programma la variante è un'aggiunta alla meccanica dell'istanza, come in D32.
 - **Smettere una passiva «sempre».** Manca forse un pezzo «tienila spenta»: chi smette volontariamente di mantenere ciò che una passiva senza innesco applica lo fa fino al prossimo inizio di scontro o riallineamento del gruppo (DA_RIVEDERE, «D123–D132», punto 8).
 - **Sintesi di due rami** (D99): la regola è decisa come contratto; nel programma ci sono i più genitori, non la richiesta di sintesi.
 - **Danno «puro» e resistenze**: il suo significato rispetto alle resistenze non è definito (D121). Vedi modificatori.
 
+## Da fare nel programma
+
+- **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione.
+
 ## Regole senza test
 
+- Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
 - Abilità passive e attive non hanno grado né percentuale; crescono solo skill, incantesimi e miracoli (D2, D87).
 - I cicli si ripetono senza numero massimo (D2).
 - Lo stesso concetto si descrive in più modi, e il sistema non ne impone uno (D119).
