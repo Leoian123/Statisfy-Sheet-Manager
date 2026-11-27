@@ -1,4 +1,4 @@
-"""Le risposte D99 (solo schema) e D100 applicate al codice (docs/migrazione/D99_D100.md):
+"""Le risposte D99 (solo schema) e D100 applicate al codice (docs/migrazione/archivio/D99_D100.md):
 - D100: per la stessa abilità un personaggio ha al massimo un nodo padroneggiato e le istanze in apprendimento;
   un'istanza che arriva a X si fonde con il nodo (X + X = XX), che porta le passive di tutti i percorsi e ha come
   figli tutti i rami nati da loro; lo storico dei percorsi fusi resta; una passiva vale solo usando il suo nodo o un

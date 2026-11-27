@@ -1,5 +1,5 @@
 """Fondamenta di D112: la condizione d'uso di un'abilità passiva, l'abilità concessa da una specializzazione, due
-bersagli nuovi dei modificatori (docs/migrazione/PIANO_D112.md §2, docs/migrazione/D112_A.md; D112).
+bersagli nuovi dei modificatori (docs/migrazione/archivio/PIANO_D112.md §2, docs/migrazione/archivio/D112_A.md; D112).
 
 Revisione 0032 (precedente: 0031).
 - **Espandi**, e nient'altro. Nessun dato cambia:

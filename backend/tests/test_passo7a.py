@@ -1,5 +1,5 @@
 """Passo 7a della migrazione a entità: il catalogo delle abilità
-(docs/migrazione/DECISIONI.md D1, D3, D16, D20, D34, D36, D41, D59, D60; docs/migrazione/PASSO7A.md).
+(docs/migrazione/DECISIONI.md D1, D3, D16, D20, D34, D36, D41, D59, D60; docs/migrazione/archivio/PASSO7A.md).
 
 - `abilita`, `incantesimo_sfera`, `categoria_skill`: le definizioni di base, una sola per tutti, con le regole che il
   database stesso impone (dio dei miracoli, potenza, campi delle sole skill, tipo uguale a quello della voce);

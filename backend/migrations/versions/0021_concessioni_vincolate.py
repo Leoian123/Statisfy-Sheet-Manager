@@ -1,4 +1,4 @@
-"""Concessioni vincolate e bonus come passive (docs/migrazione/D80_D82.md; D76, D80, D82, scelta tecnica 1000).
+"""Concessioni vincolate e bonus come passive (docs/migrazione/archivio/D80_D82.md; D76, D80, D82, scelta tecnica 1000).
 
 Revisione 0021 (precedente: 0020, classi e razze).
 - **Espandi**: `concessione.vincolata` (vero / falso, predefinito falso).

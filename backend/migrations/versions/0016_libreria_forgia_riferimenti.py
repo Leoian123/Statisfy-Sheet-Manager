@@ -1,6 +1,6 @@
 """La libreria della Forgia indica le entità per id: `forge_entries.abilita_id` diventa una colonna con foreign key,
 `assigned_to` e `npc_id` ricevono la loro, e dentro `data` non restano copie di ciò che è del catalogo
-(correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d: docs/migrazione/AUDIT_7.md, A1 e A3).
+(correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d: docs/migrazione/archivio/AUDIT_7.md, A1 e A3).
 
 Revisione 0016 (precedente: 0015).
 - `forge_entries.abilita_id`: la definizione del catalogo di una skill, di un incantesimo o di un miracolo. Finora

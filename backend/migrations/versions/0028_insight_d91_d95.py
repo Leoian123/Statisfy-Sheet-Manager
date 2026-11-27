@@ -1,4 +1,4 @@
-"""Insight nei due versi e su un nuovo percorso (docs/migrazione/D91_D95.md; D91, D92, D95).
+"""Insight nei due versi e su un nuovo percorso (docs/migrazione/archivio/D91_D95.md; D91, D92, D95).
 
 Revisione 0028 (precedente: 0027).
 - **Espandi**: due colonne su `insight`.

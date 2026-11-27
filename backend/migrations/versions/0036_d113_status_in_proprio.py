@@ -1,5 +1,5 @@
 """D113, lo status agisce in proprio: ciò che la revisione 0033 aveva spostato dagli status su abilità passive
-concesse torna sugli status (docs/migrazione/PIANO_D113.md §4.1, docs/migrazione/D113_A.md; D113, D112, D119).
+concesse torna sugli status (docs/migrazione/archivio/PIANO_D113.md §4.1, docs/migrazione/archivio/D113_A.md; D113, D112, D119).
 
 Revisione 0036 (precedente: 0035).
 - **Espandi**: `voce` si ricostruisce con `AUTOINCREMENT`, così l'id di una voce cancellata qui non viene mai dato a

@@ -153,7 +153,7 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
 
 ## Passo 6b — Status addosso, durate, creature
 
-1. **Differenze visibili, tutte decise** (SCHEMA §12, punti 4–6). L'elenco completo è in [PASSO6B.md](PASSO6B.md),
+1. **Differenze visibili, tutte decise** (SCHEMA §12, punti 4–6). L'elenco completo è in [PASSO6B.md](archivio/PASSO6B.md),
    «Cosa cambia al tavolo»:
    - gli status restano addosso a PG e creature dopo la chiusura dello scontro, ed entrano nello scontro successivo;
    - il tempo fatto passare dal Master e la «Fine turno» della plancia fanno scalare gli status addosso a un PG;
@@ -267,7 +267,7 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
 
 ## Passo 6c-2 — D42, D47–D54: un solo elenco di status
 
-Riassunto in [PASSO6C2.md](PASSO6C2.md); scelte di costruzione 146–173 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO6C2.md](archivio/PASSO6C2.md); scelte di costruzione 146–173 in DECISIONI; ciò che cambia al tavolo in
 SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 6c-2».
 
 1. **Revisione `0011`.** Aggiunge due colonne a `status_istanza` e scrive nel catalogo tre status, quattro etichette
@@ -333,7 +333,7 @@ SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 6c-3 — D55, D56, D57: chi tocca gli status, riposo, morire di nuovo
 
-Riassunto in [PASSO6C3.md](PASSO6C3.md); scelte di costruzione 174–193 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO6C3.md](archivio/PASSO6C3.md); scelte di costruzione 174–193 in DECISIONI; ciò che cambia al tavolo in
 SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 6c-3».
 
 1. **Il database reale è stato migrato mentre questo passo era in corso, e non dai comandi di questo passo.** Un
@@ -400,7 +400,7 @@ SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 7a — Il catalogo delle abilità
 
-Riassunto in [PASSO7A.md](PASSO7A.md); scelte di costruzione 194–212 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO7A.md](archivio/PASSO7A.md); scelte di costruzione 194–212 in DECISIONI; ciò che cambia al tavolo in
 SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7a».
 
 1. **Questo passo è stato scritto in una copia di lavoro separata**, non nella cartella da cui avvii il programma: la
@@ -450,7 +450,7 @@ SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 7b — Le abilità dei personaggi
 
-Riassunto in [PASSO7B.md](PASSO7B.md); scelte di costruzione 213–233 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO7B.md](archivio/PASSO7B.md); scelte di costruzione 213–233 in DECISIONI; ciò che cambia al tavolo in
 SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7b».
 
 1. **Questo passo è stato scritto in una copia di lavoro separata**, non nella cartella da cui avvii il programma: la
@@ -503,7 +503,7 @@ SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 7c — L'uso delle abilità
 
-Riassunto in [PASSO7C.md](PASSO7C.md); scelte di costruzione 234–272 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO7C.md](archivio/PASSO7C.md); scelte di costruzione 234–272 in DECISIONI; ciò che cambia al tavolo in
 SCHEMA §12, punti 74–89. Quattro domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7c».
 
 1. **Questo passo è stato scritto in una copia di lavoro separata**: la revisione `0015` non è sul disco del programma
@@ -614,7 +614,7 @@ Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md); scelte di costruzione 300
 
 ## Passo 7d — Richieste sulle abilità e potenza dei miracoli
 
-Riassunto in [PASSO7D.md](PASSO7D.md). Le scelte sono le righe 400–426 di «Scelte tecniche».
+Riassunto in [PASSO7D.md](archivio/PASSO7D.md). Le scelte sono le righe 400–426 di «Scelte tecniche».
 
 1. **Un miracolo del catalogo non si usa ancora in scontro**: lo fa il passo 7c. Il calcolo della potenza è provato
    nel motore, ma va collegato con una riga quando il 7c entra (vedi «Da collegare» in PASSO7D.md). Lo stesso per la
@@ -646,7 +646,7 @@ Riassunto in [PASSO7D.md](PASSO7D.md). Le scelte sono le righe 400–426 di «Sc
 
 ## Correzioni dopo l'audit dei passi 7a–7d
 
-Riassunto in [AUDIT_7.md](AUDIT_7.md). Le scelte sono le righe 500–516 di «Scelte tecniche». I numeri restano questi (numerazione a blocchi, vedi «Scelte tecniche»).
+Riassunto in [AUDIT_7.md](archivio/AUDIT_7.md). Le scelte sono le righe 500–516 di «Scelte tecniche». I numeri restano questi (numerazione a blocchi, vedi «Scelte tecniche»).
 
 **Revisione `0016`.** È stata scritta in una copia di lavoro separata: non è sul disco del programma finché il ramo non viene unito. Al primo avvio dopo l'unione il server porta il database alla `0016`, con la solita copia datata. Il passo 8 (modificatori) parte da qui: la sua revisione è la `0017`. Sui dati reali la `0016` aggiunge la colonna e i vincoli e non cambia nessun valore.
 
@@ -670,7 +670,7 @@ Ciò che scrive ancora un nome o un codice dove esiste un id, e perché l'ho las
 
 ## Passo 8 — I modificatori
 
-Riassunto in [PASSO8.md](PASSO8.md).
+Riassunto in [PASSO8.md](archivio/PASSO8.md).
 
 1. **Il valore di una riga può essere vuoto** (scelta 604): SCHEMA §3.8 dice solo `valore REAL`. Serviva per non perdere il favore «al 20%» deciso quando si applica lo status. Dimmi se lo approvi.
 2. **«Tutte le statistiche» sono undici righe**, una per statistica (scelta 606). Una statistica nuova viene coperta da sola; una che modifichi a mano in modo diverso dalle altre no.
@@ -695,7 +695,7 @@ Riassunto in [PASSO8.md](PASSO8.md).
 
 ## Passo 9 — Titoli e concessioni
 
-Riassunto in [PASSO9.md](PASSO9.md).
+Riassunto in [PASSO9.md](archivio/PASSO9.md).
 
 1. **Sui dati reali i titoli di oggi smettono di contare** (scelte 711–712, D21 con D59). Eric, Corax, Kelvin e Connor perdono il valore della colonna «Titoli»: la STR di Eric scende di 213, e con le statistiche scendono massimi, derivate, rigenerazione, statistiche di combattimento. Finché non ricrei i titoli nel catalogo e non li dai, i numeri sono più bassi. Ho provato che è l'unica differenza: ricreando i 39 titoli delle schede nel catalogo, con gli stessi bonus, il confronto torna identico in ogni numero.
 2. **Un'abilità concessa ha un'istanza** (scelta 703), mentre SCHEMA §3.7b dice «calcolato in lettura». È ciò che serve per usarla; il prezzo è che togliendo il titolo se ne va anche il suo storico d'uso.
@@ -712,7 +712,7 @@ Riassunto in [PASSO9.md](PASSO9.md).
 
 ## Passo 10 — Talenti
 
-Riassunto in [PASSO10.md](PASSO10.md).
+Riassunto in [PASSO10.md](archivio/PASSO10.md).
 
 1. **Un talento può cambiare i numeri e concedere abilità** (scelta 802), con i meccanismi dei titoli. SCHEMA §3.7 e §3.8 e D18 lo prevedono; lo stesso D18 mette «effetti meccanici dei talenti» fra le cose da non fare adesso. Ho tenuto tutte e due: i meccanismi ci sono, vuoti, e un talento di suo resta una descrizione. Se preferisci un talento di solo testo, si tolgono le due sezioni dall'editor.
 2. **Il catalogo è vuoto e nessun talento è stato convertito** (scelta 800). Sulle schede reali ce ne sono 30: Corax 20, Kelvin 8, Deniel 1, Dante 1. SCHEMA §8b ne contava 17 (Corax 8, Kelvin 8, Deniel 1): i dati sono cambiati da allora.
@@ -735,7 +735,7 @@ Riassunto in [PASSO10.md](PASSO10.md).
 
 ## Passo 11 — Classi e razze
 
-Riassunto in [PASSO11.md](PASSO11.md).
+Riassunto in [PASSO11.md](archivio/PASSO11.md).
 
 1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test; vanno guardate.
 2. **Sui dati reali la classe negli elenchi è vuota** finché non la assegni (scelta 917): Master, Plancia, Forgia, simulatore, mappa dei legami mostrano la classe del catalogo. Sulla scheda e nell'elenco dei personaggi il testo di prima si legge in grigio.
@@ -770,7 +770,7 @@ Scelte 1200–1207 in [DECISIONI.md](DECISIONI.md).
 
 ## Dopo D61–D82 — parte A: concessioni vincolate e bonus come passive (D69, D76, D80, D82)
 
-Dettagli in [D80_D82.md](D80_D82.md).
+Dettagli in [D80_D82.md](archivio/D80_D82.md).
 
 ### Passive generate da D82
 
@@ -842,7 +842,7 @@ Se «Re dei Giochi» avesse avuto un modificatore diretto, la passiva si sarebbe
 
 ## Dopo D61–D82, parte B — Istanze multiple, grado nella sfera, potenza dei miracoli, ricariche lunghe
 
-Riassunto in [D61_D73.md](D61_D73.md).
+Riassunto in [D61_D73.md](archivio/D61_D73.md).
 
 1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test; vanno guardate.
 2. **«Torna ai fondamentali» non passa da te** (scelta 1101). D62 dice che lo sceglie il giocatore, senza limiti. Se vuoi approvarlo, diventa una richiesta.
@@ -866,7 +866,7 @@ Riassunto in [D61_D73.md](D61_D73.md).
 
 ## Dopo D61–D82 — D81: istanza personale e status come fonte
 
-Riassunto in [D81.md](D81.md).
+Riassunto in [D81.md](archivio/D81.md).
 
 1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
 2. **Livello concesso a X più istanza personale a X vale X, non 20** (scelta 1300). Corregge la scelta 1143 e il punto 15 della parte B.
@@ -888,7 +888,7 @@ Riassunto in [D81.md](D81.md).
 
 ## Dopo D83–D90 — D88, D89, D90: insight, prestito e blocco, consegne degli status
 
-Riassunto in [D88_D90.md](D88_D90.md).
+Riassunto in [D88_D90.md](archivio/D88_D90.md).
 
 1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
 2. **Specializzazioni e varianti agganciate a un livello concesso** (D89: da elencare, non da spostare): **nessuna**, né sul database di oggi né su quello di prima di ogni revisione. La revisione `0024` le elenca nel registro se ne trova.
@@ -913,7 +913,7 @@ Riassunto in [D88_D90.md](D88_D90.md).
 
 ## Dopo D83–D90 — D84, D86: passive degli antenati e ricarica dell'abilità
 
-Riassunto in [D84_D86.md](D84_D86.md).
+Riassunto in [D84_D86.md](archivio/D84_D86.md).
 
 1. **Le schermate nuove non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
 2. **Con più usi la ricarica parte dopo l'ultimo uso** (scelta 1513). È «due lanci, poi ricarica» alla lettera. Un uso fatto a metà non torna da solo. Domanda in DOMANDE_IN_SOSPESO.
@@ -934,7 +934,7 @@ Riassunto in [D84_D86.md](D84_D86.md).
 
 ## Dopo D83–D90 — D83: le classi non hanno flag
 
-Riassunto in [D83.md](D83.md).
+Riassunto in [D83.md](archivio/D83.md).
 
 1. **Le schermate cambiate non sono state aperte in un browser** (Catalogo → Classi, Mondo → Abilità, wizard dell'incantesimo). Passano il controllo dei tipi e i test.
 2. **«Mago» concede «Incantatore» non vincolata** (scelta 1602). Chi è stato Mago resta incantatore anche da Guerriero, com'era. Se deve valere solo finché si è Mago, segna la concessione come vincolata dall'editor della classe.
@@ -951,7 +951,7 @@ Riassunto in [D83.md](D83.md).
 
 ## Dopo D91–D100 — D99 (schema), D100: fusione dei nodi e più genitori
 
-Riassunto in [D99_D100.md](D99_D100.md).
+Riassunto in [D99_D100.md](archivio/D99_D100.md).
 
 1. **Le schermate cambiate non sono state aperte in un browser** (abilità del personaggio). Passano il controllo dei tipi e i test.
 2. **Tacciono anche le passive di un altro albero** (scelta 1716). Usando Arco non vale più una passiva di Spada; lanciando «Dardo Arcano» non vale più la passiva di un altro incantesimo. È D100 alla lettera, ma prima valevano. Nei dati reali non c'è nessuna istanza di abilità: nessun personaggio esistente cambia.
@@ -974,7 +974,7 @@ Riassunto in [D99_D100.md](D99_D100.md).
 
 ## Dopo D91–D100 — D91–D95: insight in tutti i versi, progresso oltre X, insight una volta
 
-Riassunto in [D91_D95.md](D91_D95.md).
+Riassunto in [D91_D95.md](archivio/D91_D95.md).
 
 1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
 2. **La percentuale già maturata conta nella salita** (scelta 1800): è l'ipotesi scritta in D91. Spada II 50% consegnata al V → V, 36,6%.
@@ -995,7 +995,7 @@ Riassunto in [D91_D95.md](D91_D95.md).
 
 ## Dopo D91–D100 — D96, D97, D98: ricarica dal primo uso, ricarica che resta, specializzazioni e usi
 
-Riassunto in [D96_D98.md](D96_D98.md).
+Riassunto in [D96_D98.md](archivio/D96_D98.md).
 
 1. **Le schermate cambiate non sono state aperte in un browser** («Usa abilità», pannello d'azione dello scontro, scheda del combattente, editor dei modificatori di una specializzazione). Passano il controllo dei tipi e i test.
 2. **Chiude i punti 2, 3 e 4 di «D84, D86»**: la ricarica parte dal primo uso (D96), resta al personaggio (D97), una specializzazione può cambiare gli usi (D98).
@@ -1029,7 +1029,7 @@ Scelte 1950–1958. Nessuna domanda nuova sulle regole.
 
 ## Dopo D101–D106 — D101, D103: eccesso oltre X uno a uno, istanze tenute separate
 
-Scelte 2000–2013. Riassunto in [D101_D103.md](D101_D103.md). Nessuna revisione dello schema.
+Scelte 2000–2013. Riassunto in [D101_D103.md](archivio/D101_D103.md). Nessuna revisione dello schema.
 
 1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test.
 2. **Un blocco sull'abilità padroneggiata non riduce più ciò che passa oltre X** (scelta 2002). Spada X 100% bloccata al III, +10 → nuova Spada al I, 10% (prima 0,37 punti di grado X). Il blocco pesa su chi riceve come se i punti fossero dati a lui: nulla sotto il grado usabile, il cambio di sempre sopra. È ciò che «all'una o all'altra, lo stesso risultato» chiede; se un blocco deve invece fermare anche l'eccesso, va detto.
@@ -1043,7 +1043,7 @@ Scelte 2000–2013. Riassunto in [D101_D103.md](D101_D103.md). Nessuna revisione
 
 ## Dopo D101–D106 — D105, D106: specializzazioni e passive generali
 
-Riassunto in [D105_D106.md](D105_D106.md). Scelte 2100–2133.
+Riassunto in [D105_D106.md](archivio/D105_D106.md). Scelte 2100–2133.
 
 1. **Le schermate cambiate non sono state aperte in un browser** (editor della specializzazione, decisione di una richiesta). Passano il controllo dei tipi e i test.
 2. **Molte specializzazioni di prima smettono di agire.** Ogni effetto «sempre», «quando colpito», «a inizio turno» di una specializzazione ora tace, salvo finché dura uno status o un effetto mantenuto creato con il suo nodo. È D106 alla lettera. Sulla copia dei dati reali non c'è nessuna specializzazione.
@@ -1063,7 +1063,7 @@ Riassunto in [D105_D106.md](D105_D106.md). Scelte 2100–2133.
 
 ## D107 — Contrazione dei dati scritti prima del catalogo
 
-Riassunto in [D107.md](D107.md). Scelte 2200–2224. Revisione `0031`.
+Riassunto in [D107.md](archivio/D107.md). Scelte 2200–2224. Revisione `0031`.
 
 1. **Dopo la migrazione le otto schede vere restano senza classe, razza, titoli, talenti e abilità.** In entrambe le copie del database nessun personaggio ha ancora nulla del catalogo. I dati di prima si leggono solo nella copia `…-pre-0031.db`, fatta da sola accanto al database: tienila finché non hai ricreato tutto.
 2. *(Chiuso all'unione di D112: la colonna è stata tolta con la revisione `0035`. Vedi «D112», punto 1.)* **`pg_statistica.titoli` non è stata tolta** (scelta 2205). È il numero che la colonna «Titoli» aveva prima del passo 9; la scheda lo mostra ancora in grigio nell'editor delle statistiche («Titoli (prima)»). D107 non la nomina. Dimmi se va via anche lei.
@@ -1079,13 +1079,13 @@ Riassunto in [D107.md](D107.md). Scelte 2200–2224. Revisione `0031`.
 
 ## D112 — Ogni variazione è un'abilità concessa da una fonte
 
-Piano in [PIANO_D112.md](PIANO_D112.md); pacchetti in [D112_A.md](D112_A.md), [D112_B.md](D112_B.md), [D112_C.md](D112_C.md), [D112_D.md](D112_D.md), [D112_E.md](D112_E.md) (in scrittura). Scelte 2300–2419 e 2225–2228. Revisioni `0032`–`0035`. Le domande sulle regole sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
+Piano in [PIANO_D112.md](archivio/PIANO_D112.md); pacchetti in [D112_A.md](archivio/D112_A.md), [D112_B.md](archivio/D112_B.md), [D112_C.md](archivio/D112_C.md), [D112_D.md](archivio/D112_D.md), [D112_E.md](archivio/D112_E.md) (in scrittura). Scelte 2300–2419 e 2225–2228. Revisioni `0032`–`0035`. Le domande sulle regole sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
 
 **Da guardare per primi**
 
 1. **Il numero «Titoli» scritto a mano è stato tolto, e nei dati veri non era vuoto** (scelte 2225–2228, revisione `0035`). Sulla copia del database vero 21 righe di statistica su 41, di 4 personaggi su 8, avevano un numero in quella colonna (somma 3223). Dal passo 9 non contava più nel totale: la scheda lo mostrava solo in grigio. È stato tolto per il principio di D107, su richiesta dell'unione. I numeri restano leggibili solo nella copia `…-pre-0035.db` (o in quelle precedenti): **tienila finché non hai ricreato i titoli nel catalogo**, perché sono l'unica traccia di quanto valevano i bonus dei titoli di quei quattro personaggi.
 2. **Nessuna schermata è stata aperta in un browser.** Il pacchetto D è nato in parallelo a B e C, quando il loro server non c'era. Sono verdi i test, il controllo dei tipi e la build. Da provare a mano: il campo «Vale usando» in Mondo → Abilità; la chiusura di un ciclo («scegli o crea l'abilità»); la scheda con la provenienza «dalla specializzazione di…»; l'editor dei modificatori con «Costo dell'azione» e «Intensità di uno status applicato»; l'editor degli status con «Abilità concesse» e i due gesti rapidi; la richiesta di specializzazione.
-3. **I campi che l'interfaccia si aspetta dal server sono stati scritti prima che il server ci fosse.** L'elenco è in fondo a [D112_D.md](D112_D.md) («Campi del server presunti»). All'unione corrispondono ai contratti di B e C sulla carta; la prova vera è il punto 2.
+3. **I campi che l'interfaccia si aspetta dal server sono stati scritti prima che il server ci fosse.** L'elenco è in fondo a [D112_D.md](archivio/D112_D.md) («Campi del server presunti»). All'unione corrispondono ai contratti di B e C sulla carta; la prova vera è il punto 2.
 4. **Un effetto «al lancio» su una passiva senza condizione d'uso ora agisce a ogni azione** (scelta 2335), attacco base compreso. Prima non faceva nulla. «Al lancio» è l'innesco che l'editor propone per primo. Domanda 7.
 5. **I nomi delle 30 abilità passive nuove sono proposte** (scelte 2363, 2364). Domanda 4.
 
@@ -1110,7 +1110,7 @@ Piano in [PIANO_D112.md](PIANO_D112.md); pacchetti in [D112_A.md](D112_A.md), [D
 
 **Limiti noti**
 
-19. ~~I comportamenti concessi da una fonte che non è uno status non agiscono in scontro.~~ **Chiuso dal pacchetto E** ([D112_E.md](D112_E.md)): agiscono, da qualunque fonte, con la loro condizione d'uso. Restano i limiti scritti in D112_E.md: uno scudo o un salvavita da un titolo valgono una volta per scontro (2411); danno e cura a turno di una passiva scattano solo in scontro (2412); provocazione, legame e «Statistica modificata» da una fonte che non è uno status non fanno nulla (2413); il riflesso (Spine) ignora «Non subisce danni», come prima.
+19. ~~I comportamenti concessi da una fonte che non è uno status non agiscono in scontro.~~ **Chiuso dal pacchetto E** ([D112_E.md](archivio/D112_E.md)): agiscono, da qualunque fonte, con la loro condizione d'uso. Restano i limiti scritti in D112_E.md: uno scudo o un salvavita da un titolo valgono una volta per scontro (2411); danno e cura a turno di una passiva scattano solo in scontro (2412); provocazione, legame e «Statistica modificata» da una fonte che non è uno status non fanno nulla (2413); il riflesso (Spine) ignora «Non subisce danni», come prima.
 20. **Il Bonus Fortuna non entra in nessun tiro in scontro** (piano §10). Non è cambiato. Domanda 9.
 21. **Le creature non hanno abilità del catalogo.** Le passive che uno status concede valgono anche per loro, perché si leggono dalla definizione (scelta 2369). Un'abilità attiva concessa da uno status a una creatura no, come prima.
 22. **Tornando indietro dalla `0034` le specializzazioni restano convertite** e il programma di prima le vede senza effetti; dalla `0033` passive e concessioni restano nel catalogo; dalla `0032` si perdono le condizioni d'uso. In produzione non si torna indietro: c'è la copia fatta prima della migrazione.
@@ -1124,7 +1124,7 @@ Piano in [PIANO_D112.md](PIANO_D112.md); pacchetti in [D112_A.md](D112_A.md), [D
 
 ## D113–D122
 
-Dettagli in [PIANO_D113.md](PIANO_D113.md) e nei file dei pacchetti: [D113_A.md](D113_A.md), [D113_B.md](D113_B.md), [D113_C.md](D113_C.md), [D113_D.md](D113_D.md), [D120_D122.md](D120_D122.md). Le scelte sono in [DECISIONI.md](DECISIONI.md), blocco «D113–D122 (2500–2649)». Le domande «manca un pezzo?» sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D113–D122».
+Dettagli in [PIANO_D113.md](archivio/PIANO_D113.md) e nei file dei pacchetti: [D113_A.md](archivio/D113_A.md), [D113_B.md](archivio/D113_B.md), [D113_C.md](archivio/D113_C.md), [D113_D.md](archivio/D113_D.md), [D120_D122.md](archivio/D120_D122.md). Le scelte sono in [DECISIONI.md](DECISIONI.md), blocco «D113–D122 (2500–2649)». Le domande «manca un pezzo?» sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D113–D122».
 
 **Da guardare prima di tutto**
 
@@ -1164,7 +1164,7 @@ Dettagli in [PIANO_D113.md](PIANO_D113.md) e nei file dei pacchetti: [D113_A.md]
 
 ## D123–D132
 
-Dettagli nei file dei pacchetti: [D124_D126.md](D124_D126.md), [D127_D130.md](D127_D130.md), [D131_D132.md](D131_D132.md). Le decisioni sono D123–D132 in [DECISIONI.md](DECISIONI.md).
+Dettagli nei file dei pacchetti: [D124_D126.md](archivio/D124_D126.md), [D127_D130.md](archivio/D127_D130.md), [D131_D132.md](archivio/D131_D132.md). Le decisioni sono D123–D132 in [DECISIONI.md](DECISIONI.md).
 
 **Da guardare prima di tutto**
 

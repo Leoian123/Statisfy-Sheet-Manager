@@ -1,4 +1,4 @@
-// D113, pacchetto A (docs/migrazione/PIANO_D113.md §4.5): lo status agisce in proprio. Nell'editor i comportamenti
+// D113, pacchetto A (docs/migrazione/archivio/PIANO_D113.md §4.5): lo status agisce in proprio. Nell'editor i comportamenti
 // sono caselle fra i flag dello status, i numeri sono le sue righe (con quelle ereditate in sola lettura), e ciò che
 // concede si scrive con l'editor delle concessioni, con le regole di ogni fonte.
 import { test } from "node:test";

@@ -1,5 +1,5 @@
 """Il gruppo (D125) e che cosa vuol dire «insieme» (D126): tabelle `gruppo` e `gruppo_membro` (revisione 0043,
-docs/migrazione/D124_D126.md).
+docs/migrazione/archivio/D124_D126.md).
 
 Un gruppo è l'elenco di chi viaggia insieme: un nome e i suoi membri, che possono essere PG, PNG ed esemplari di
 creature (un famiglio, un alleato di passaggio). Un portatore sta in un solo gruppo alla volta, oppure in nessuno. Non

@@ -1,4 +1,4 @@
-"""Istanza personale delle abilità concesse e status come fonte di concessioni (docs/migrazione/D81.md; D81).
+"""Istanza personale delle abilità concesse e status come fonte di concessioni (docs/migrazione/archivio/D81.md; D81).
 
 Revisione 0023 (precedente: 0022).
 - **Espandi**: `pg_abilita.provvisoria` (vero / falso, predefinito falso). Dice che un'istanza del personaggio è nata

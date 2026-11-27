@@ -1,5 +1,5 @@
 """D112, la specializzazione come fonte: una specializzazione concede un'abilità del catalogo e non porta più né
-effetti né modificatori (docs/migrazione/PIANO_D112.md §2 e §5, docs/migrazione/D112_B.md; D112).
+effetti né modificatori (docs/migrazione/archivio/PIANO_D112.md §2 e §5, docs/migrazione/archivio/D112_B.md; D112).
 
 Revisione 0034 (precedente: 0033, degli status; nata in parallelo dopo la 0032 e ricucita all'unione. Questa
 revisione non dipende da nulla di ciò che la 0033 fa).

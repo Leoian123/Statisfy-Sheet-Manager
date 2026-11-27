@@ -1,4 +1,4 @@
-"""Correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d (docs/migrazione/AUDIT_7.md).
+"""Correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d (docs/migrazione/archivio/AUDIT_7.md).
 
 - A1: la libreria della Forgia indica dio, sfere e categoria per id e non tiene copie di ciò che è della definizione:
   cambiando il catalogo, la libreria mostra subito i valori nuovi;

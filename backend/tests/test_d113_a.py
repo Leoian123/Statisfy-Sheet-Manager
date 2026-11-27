@@ -1,5 +1,5 @@
-"""D113, pacchetto A — lo status agisce in proprio (docs/migrazione/PIANO_D113.md §4 e §14.2,
-docs/migrazione/D113_A.md).
+"""D113, pacchetto A — lo status agisce in proprio (docs/migrazione/archivio/PIANO_D113.md §4 e §14.2,
+docs/migrazione/archivio/D113_A.md).
 
 - la revisione 0036 su un database nato dalle revisioni fino alla 0035 con il seed: flag e righe tornano sugli
   status, le passive e le concessioni della 0033 spariscono, i conti di §4.2;

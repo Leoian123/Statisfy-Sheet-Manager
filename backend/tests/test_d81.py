@@ -1,4 +1,4 @@
-"""D81 applicata al codice (docs/migrazione/D81.md):
+"""D81 applicata al codice (docs/migrazione/archivio/D81.md):
 - livello concesso e progresso personale sono due dati distinti: al primo uso di un'abilità concessa nasce l'istanza
   personale allo 0%, che raccoglie lo storico; l'abilità si usa al livello concesso;
 - quando la concessione vincolata finisce l'accesso sparisce e nulla di personale si cancella, tranne l'istanza

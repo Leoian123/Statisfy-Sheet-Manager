@@ -1,5 +1,5 @@
 """La libreria della campagna: le voci create con la Forgia del Master (correzioni dopo l'audit dei passi 7a–7d,
-docs/migrazione/AUDIT_7.md: A1, A3, A7).
+docs/migrazione/archivio/AUDIT_7.md: A1, A3, A7).
 
 È **il solo modulo che legge e scrive `forge_entries`**. Le rotte (app/routers/forge.py, incanti.py, scontri.py,
 ability_use.py) e gli altri servizi (app/richieste_abilita.py) passano da qui; questo modulo non importa nessuna rotta.

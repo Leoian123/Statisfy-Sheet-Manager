@@ -1,4 +1,4 @@
-"""Concessioni vincolate e bonus come passive (docs/migrazione/D80_D82.md; D69, D76, D80, D82, scelta tecnica 1000).
+"""Concessioni vincolate e bonus come passive (docs/migrazione/archivio/D80_D82.md; D69, D76, D80, D82, scelta tecnica 1000).
 
 - D69: il tetto di critico e blocco è il parametro `tetto` di quelle due derivate; D116: lo cambia un modificatore su
   quel parametro, chiunque lo porti e chiunque conceda l'abilità (tests/test_d113_b.py lo prova con titolo, status e

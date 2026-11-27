@@ -458,7 +458,7 @@ ForgeEntry = {id, kind: ForgeKind, name, summary, data: {...voce del wizard}, as
 DropProfile = {kind, text, top: rarità, rows: [{from, to, what, rarity}], rolls, corone, scellini, mats: [{name, qty, rarity}]}
 ExpRow = {id, name, level, exp_pct, full: num, pct: num, after_level, after_exp, ups}
 ```
-**`ForgeEntry` e il catalogo** (revisione 0016, [AUDIT_7.md](migrazione/AUDIT_7.md)). `abilita_id` = la definizione del
+**`ForgeEntry` e il catalogo** (revisione 0016, [AUDIT_7.md](migrazione/archivio/AUDIT_7.md)). `abilita_id` = la definizione del
 catalogo di una skill, di un incantesimo o di un miracolo (colonna con foreign key; `null` per gli altri tipi e per una
 voce scritta prima del catalogo). `assigned_to` e `npc_id` hanno la loro foreign key: se il PG o il PNG viene eliminato
 tornano `null`. Una voce con `abilita_id` **non salva** ciò che è della definizione: la risposta lo legge dal catalogo
@@ -992,7 +992,7 @@ nodo_abilita_id, nodo_istanza_id, ciclo}`.
 - 403 per i giocatori, 404 se il personaggio, l'istanza o la particolarità non esistono.
 
 ### Istanze multiple, grado nella sfera, potenza per grado, ricariche lunghe (D61–D64, D67, D73)
-Riassunto in `docs/migrazione/D61_D73.md`.
+Riassunto in `docs/migrazione/archivio/D61_D73.md`.
 
 **Più istanze della stessa abilità (D62).** Un personaggio può avere più istanze della stessa definizione.
 - `POST /api/characters/{id}/abilita/{istanza_id}/riapprendi` → 201 `{character: Character, istanza_id}`. «Torna ai
@@ -1310,7 +1310,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 ## Concessioni vincolate e bonus come passive (D69, D76, D80, D82)
 
-Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/D80_D82.md`.
+Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/archivio/D80_D82.md`.
 
 - **Una concessione** è `{id?, oggetto_id, vincolata?: bool (predefinito false), parametri?}`. `modo` non c'è più: mandarlo → 422.
   - `vincolata: true` = vale solo finché il personaggio ha la fonte (per una classe: finché è la classe attuale, lei o una sua specializzazione). Si calcola in lettura.
@@ -1324,7 +1324,7 @@ Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/D80_D82.m
 
 ## Istanza personale delle abilità concesse e status come fonte (D81)
 
-Dettagli in `docs/migrazione/D81.md`.
+Dettagli in `docs/migrazione/archivio/D81.md`.
 
 - **`AbilitaConosciuta`, campi nuovi**:
   - `livello_concesso`: il grado a cui una fonte concede adesso quell'abilità; `null` se nessuna. C'è su ogni riga di quell'abilità.
@@ -1348,7 +1348,7 @@ Dettagli in `docs/migrazione/D81.md`.
 
 ## Insight, prestito e blocco, consegne degli status (D88, D89, D90)
 
-Dettagli in `docs/migrazione/D88_D90.md`.
+Dettagli in `docs/migrazione/archivio/D88_D90.md`.
 
 - **`AbilitaConosciuta`, campi nuovi**:
   - `grado_abilita`: il grado a cui il personaggio **agisce**. Mai sotto il livello concesso, mai sopra il grado usabile di un blocco.
@@ -1388,7 +1388,7 @@ Dettagli in `docs/migrazione/D88_D90.md`.
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)
-Riassunto in `docs/migrazione/D99_D100.md`. Revisione `0027`.
+Riassunto in `docs/migrazione/archivio/D99_D100.md`. Revisione `0027`.
 
 **Un solo nodo padroneggiato (D100).** Per la stessa abilità un personaggio ha al massimo un nodo padroneggiato e le
 istanze in apprendimento. Un'istanza che arriva a X si fonde con il nodo: nell'elenco è una voce sola.
@@ -1589,7 +1589,7 @@ qui sotto.
 ## D112: ogni variazione è un'abilità concessa da una fonte
 
 Revisioni `0032`–`0034`. Nessuna rotta nuova: cambia ciò che alcune accettano e ciò che rispondono. Dettagli nei file
-`docs/migrazione/D112_A.md` … `D112_E.md`.
+`docs/migrazione/archivio/D112_A.md` … `D112_E.md`.
 
 **La condizione d'uso di un'abilità passiva** (`/api/abilita`)
 - `vale_usando_id` in `POST` e `PATCH`; `vale_usando_id` e `vale_usando: {id, nome} | null` in lettura. Vuoto = vale
@@ -1638,7 +1638,7 @@ scrivono e si leggono come righe dello status (sezione «Status e combinazioni»
 
 ## D113, D120–D122: lo status agisce in proprio, statistiche di una fonte, effetti aggiunti, regola di ramo
 
-Revisioni `0036`–`0042`. Nessuna rotta nuova: cambiano corpi e risposte. Dettagli in `docs/migrazione/D113_A.md` …
+Revisioni `0036`–`0042`. Nessuna rotta nuova: cambiano corpi e risposte. Dettagli in `docs/migrazione/archivio/D113_A.md` …
 `D113_D.md` e `D120_D122.md`; le voci sono già nelle sezioni di ogni rotta (status, modificatori, abilità, fonti).
 
 **Le statistiche che una fonte dà (D113 §3)** — titoli, talenti, classi, razze (non gli status: agiscono con i loro
@@ -1668,7 +1668,7 @@ agisce.
 
 ## D124–D126: durata «finché l'origine lo mantiene», il gruppo, «insieme»
 
-Revisione `0043`. Dettagli e scelte in `docs/migrazione/D124_D126.md`.
+Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
 
 **La durata «finché l'origine lo mantiene» (D124).**
 - Meccanica: `azione.finche_origine: true` su un effetto `status_applica` (`turni` non conta). L'origine è chi applica,

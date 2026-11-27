@@ -17,7 +17,7 @@ Valgono per tutte:
 
 ### Statistiche
 - Elenca le quattro di sistema e le emergenti, con quante schede le hanno.
-- Di un'emergente si cambiano nome, descrizione, altri nomi e i flag **Fede** e **Fortuna**. Il codice si sceglie quando nasce e poi non cambia (corretto dopo l'audit: [AUDIT_7.md](AUDIT_7.md), A5).
+- Di un'emergente si cambiano nome, descrizione, altri nomi e i flag **Fede** e **Fortuna**. Il codice si sceglie quando nasce e poi non cambia (corretto dopo l'audit: [AUDIT_7.md](archivio/AUDIT_7.md), A5).
 - Un flag è di una statistica sola: le formule cercano «la statistica con quel flag».
 - Le quattro di sistema si rinominano soltanto: codice, flag e archivio no.
 - Una statistica archiviata resta sulle schede che la hanno, con il suo flag; non si propone più nella Forgia.

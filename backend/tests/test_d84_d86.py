@@ -1,4 +1,4 @@
-"""Le risposte D84 e D86 applicate al codice (docs/migrazione/D84_D86.md):
+"""Le risposte D84 e D86 applicate al codice (docs/migrazione/archivio/D84_D86.md):
 - D84: usando un nodo valgono le sue passive e quelle di tutti i suoi antenati, lungo l'intera catena, con ogni
   istanza che il personaggio ha di quelle discipline; non quelle dei rami fratelli né dei discendenti; l'uso si
   registra solo sul nodo scelto; combinare due nodi a X resta un'altra cosa (il test di D84, con i suoi numeri);

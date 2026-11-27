@@ -1,5 +1,5 @@
 """Passo 8 della migrazione a entità: i modificatori e la funzione unica di calcolo
-(docs/migrazione/SCHEMA.md §3.8; DECISIONI.md D9, D17, D25, D27, D33, D50, D53, D57; docs/migrazione/PASSO8.md).
+(docs/migrazione/SCHEMA.md §3.8; DECISIONI.md D9, D17, D25, D27, D33, D50, D53, D57; docs/migrazione/archivio/PASSO8.md).
 
 - la funzione unica: base → `imposta` (attivo su passivo, poi l'ultimo attivato) → `+ Σ somma` → `× (1 + Σ aumenta)`,
   con `explain` di applicati e scartati; **i test di D17 alla lettera**, con LCK 1500, usando una specializzazione come

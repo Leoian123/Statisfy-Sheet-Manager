@@ -1,4 +1,4 @@
-"""D113–D119, pacchetto D, fase 1 (docs/migrazione/PIANO_D113.md §8.2, §8.3, §9, §12, §13.1; docs/migrazione/D113_D.md).
+"""D113–D119, pacchetto D, fase 1 (docs/migrazione/archivio/PIANO_D113.md §8.2, §8.3, §9, §12, §13.1; docs/migrazione/archivio/D113_D.md).
 
 - D117: il Bonus Fortuna di chi agisce entra nel tiro per colpire (senza tetto) e nel tiro del critico (tetto del 75%
   come ultimo passo), con il suo segno; per una creatura nulla cambia;

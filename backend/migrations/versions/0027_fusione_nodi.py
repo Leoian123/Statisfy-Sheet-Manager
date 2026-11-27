@@ -1,4 +1,4 @@
-"""Fusione dei nodi padroneggiati e più genitori per una definizione (docs/migrazione/D99_D100.md; D99, D100).
+"""Fusione dei nodi padroneggiati e più genitori per una definizione (docs/migrazione/archivio/D99_D100.md; D99, D100).
 
 Revisione 0027 (precedente: 0026).
 - **Espandi**:

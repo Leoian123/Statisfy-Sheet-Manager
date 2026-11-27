@@ -1,4 +1,4 @@
-"""D127, D128: nessun danno senza tipo (docs/migrazione/D127_D130.md).
+"""D127, D128: nessun danno senza tipo (docs/migrazione/archivio/D127_D130.md).
 
 Revisione 0044 (precedente: 0043). Nessuna tabella nuova, nessuna colonna nuova: il tipo di un
 danno a turno o di un danno riflesso sta dove stava già (`status.tipo_danno_*` per uno status, `abilita_dato` per una

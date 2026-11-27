@@ -1,5 +1,5 @@
 """Passo 7d della migrazione a entità: le richieste sulle abilità e la potenza dei miracoli
-(docs/migrazione/DECISIONI.md D2, D13, D16, D27, D32, D41, D59; docs/migrazione/PASSO7D.md).
+(docs/migrazione/DECISIONI.md D2, D13, D16, D27, D32, D41, D59; docs/migrazione/archivio/PASSO7D.md).
 
 - i quattro tipi di decisione (`evoluzione`, `variante`, `specializzazione`, `miracolo`): chi può proporre, il
   contenuto con soli id, l'esecutore nella transazione della decisione con la richiesta da cui tutto nasce, i tre esiti;

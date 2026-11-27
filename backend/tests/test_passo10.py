@@ -1,5 +1,5 @@
 """Passo 10 della migrazione a entità: talenti
-(docs/migrazione/SCHEMA.md §3.7, §4.5b; DECISIONI.md D6, D18, D59; docs/migrazione/PASSO10.md).
+(docs/migrazione/SCHEMA.md §3.7, §4.5b; DECISIONI.md D6, D18, D59; docs/migrazione/archivio/PASSO10.md).
 
 - il catalogo dei talenti (`/api/talenti`) nasce vuoto: una voce con descrizione e rarità, per id;
 - `pg_talento`: il talento posseduto, con la rarità a cui lo si possiede; il portatore è un PG o un PNG, e lo dice

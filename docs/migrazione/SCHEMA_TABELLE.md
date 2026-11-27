@@ -1,0 +1,1210 @@
+# Tabelle dello schema (generato)
+
+Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non modificarlo a mano**: dopo una
+revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
+Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
+
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `modificatore`, `npcs`, `particolarita`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
+
+## `abilita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `sottotipo` | VARCHAR(20) | no |  | → `voce.sottotipo` |
+| `dio_id` | INTEGER | sì |  | → `dio.voce_id` |
+| `potenza_a` | FLOAT | sì |  |  |
+| `potenza_b` | FLOAT | sì |  |  |
+| `potenza_c` | FLOAT | sì |  |  |
+| `mech` | JSON | sì |  |  |
+| `mech_versione` | INTEGER | no | 1 |  |
+| `sfera_id` | INTEGER | sì |  | → `sfera.voce_id` |
+| `deriva_da_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `categoria_id` | INTEGER | sì |  | → `categoria_skill.voce_id` |
+| `livello_lancio` | INTEGER | sì |  |  |
+| `efficacia` | INTEGER | sì |  |  |
+| `vale_usando_id` | INTEGER | sì |  | → `abilita.voce_id` |
+
+- CHECK `ck_abilita_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
+- CHECK `ck_abilita_dio`: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`
+- CHECK `ck_abilita_efficacia`: `efficacia IS NULL OR efficacia >= 1`
+- CHECK `ck_abilita_livello_lancio`: `livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1 AND livello_lancio <= 10)`
+- CHECK `ck_abilita_mech_versione`: `mech_versione >= 1`
+- CHECK `ck_abilita_potenza`: `sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL AND potenza_c IS NULL)`
+- CHECK `ck_abilita_potenza_c`: `potenza_c IS NULL OR potenza_c >= 0`
+- CHECK `ck_abilita_solo_skill`: `sottotipo = 'skill' OR (sfera_id IS NULL AND categoria_id IS NULL AND deriva_da_id IS NULL)`
+- CHECK `ck_abilita_sottotipo`: `sottotipo IN ('incantesimo', 'miracolo', 'skill', 'passiva', 'attiva')`
+- CHECK `ck_abilita_vale_usando`: `vale_usando_id IS NULL OR (sottotipo = 'passiva' AND vale_usando_id <> voce_id)`
+- UNIQUE `uq_abilita_sfera_id`: `sfera_id`
+- INDEX `ix_abilita_categoria_id`: `categoria_id`
+- INDEX `ix_abilita_deriva_da_id`: `deriva_da_id`
+- INDEX `ix_abilita_dio_id`: `dio_id`
+- INDEX `ix_abilita_vale_usando_id`: `vale_usando_id`
+
+## `abilita_dato`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
+| `comportamento` | VARCHAR(40) | no |  |  |
+| `ogni_tipo` | BOOLEAN | no | 0 |  |
+| `tipo_danno_sistema` | VARCHAR(8) | sì |  |  |
+| `tipo_danno_voce_id` | INTEGER | sì |  | → `voce.id` |
+| `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
+| `derivata` | VARCHAR(40) | sì |  |  |
+
+- CHECK `ck_abilita_dato_ogni_tipo`: `ogni_tipo = 0 OR comportamento = 'resistenza'`
+- CHECK `ck_abilita_dato_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
+- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) = 1`
+- INDEX `ix_abilita_dato_abilita_id`: `abilita_id`
+
+## `abilita_genitore`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `abilita_id` | INTEGER | no |  | PK → `abilita.voce_id` ON DELETE CASCADE |
+| `genitore_id` | INTEGER | no |  | PK → `abilita.voce_id` ON DELETE CASCADE |
+
+- CHECK `ck_abilita_genitore_distinti`: `abilita_id <> genitore_id`
+- INDEX `ix_abilita_genitore_genitore_id`: `genitore_id`
+
+## `admin_log`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `at` | VARCHAR(40) | no |  |  |
+| `actor` | VARCHAR(100) | no |  |  |
+| `action` | VARCHAR(40) | no |  |  |
+| `target` | VARCHAR(100) | no |  |  |
+| `detail` | VARCHAR(300) | no | '' |  |
+
+## `aggiunta_status`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
+| `status_id` | INTEGER | no |  | → `status.voce_id` ON DELETE CASCADE |
+| `aggiunge_status_id` | INTEGER | no |  | → `status.voce_id` ON DELETE CASCADE |
+| `valore` | FLOAT | sì |  |  |
+
+- CHECK `ck_aggiunta_status_distinti`: `status_id <> aggiunge_status_id`
+- UNIQUE `uq_aggiunta_status_abilita_id_status_id_aggiunge_status_id`: `abilita_id`, `status_id`, `aggiunge_status_id`
+- INDEX `ix_aggiunta_status_abilita_id`: `abilita_id`
+- INDEX `ix_aggiunta_status_aggiunge_status_id`: `aggiunge_status_id`
+- INDEX `ix_aggiunta_status_status_id`: `status_id`
+
+## `campaigns`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `name` | VARCHAR(200) | no |  |  |
+| `session` | INTEGER | no | 1 |  |
+| `master_name` | VARCHAR(100) | no |  |  |
+| `open_quests` | JSON | no |  |  |
+
+## `categoria_skill`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
+## `characters`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `owner_id` | INTEGER | no |  | → `users.id` |
+| `name` | VARCHAR(50) | no |  |  |
+| `name_key` | VARCHAR(50) | no |  |  |
+| `level` | INTEGER | no | 1 |  |
+| `exp_pct` | FLOAT | no | 0 |  |
+| `regno` | VARCHAR(100) | no |  |  |
+| `pvp` | VARCHAR(10) | no | 'Bianco' |  |
+| `corone` | INTEGER | no | 0 |  |
+| `scellini` | INTEGER | no | 0 |  |
+| `gilda` | JSON | no |  |  |
+| `profile` | JSON | sì |  |  |
+| `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
+| `item_bonus` | JSON | no |  |  |
+| `equip` | JSON | no |  |  |
+| `magia` | JSON | no |  |  |
+| `inventory` | JSON | no |  |  |
+| `pets` | JSON | no |  |  |
+| `curses` | JSON | no |  |  |
+| `quests` | JSON | no |  |  |
+| `reputation` | JSON | no |  |  |
+| `combat` | JSON | no |  |  |
+| `death` | JSON | sì |  |  |
+| `version` | INTEGER | no | 1 |  |
+
+- UNIQUE INDEX `ix_characters_name_key`: `name_key`
+- INDEX `ix_characters_razza_id`: `razza_id`
+
+## `classe`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `parent_id` | INTEGER | sì |  | → `classe.voce_id` |
+| `rarita` | VARCHAR(20) | sì |  |  |
+| `scelta_creazione` | BOOLEAN | no | 0 |  |
+| `equip_iniziale` | JSON | sì |  |  |
+
+- CHECK `ck_classe_non_se_stessa`: `parent_id IS NULL OR parent_id <> voce_id`
+- CHECK `ck_classe_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+- INDEX `ix_classe_parent_id`: `parent_id`
+
+## `concessione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `fonte_id` | INTEGER | no |  | → `voce.id` |
+| `oggetto_id` | INTEGER | no |  | → `voce.id` |
+| `vincolata` | BOOLEAN | no | 0 |  |
+| `parametri` | JSON | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  |  |
+| `limite_consegne` | INTEGER | sì |  |  |
+
+- CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
+- CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
+- CHECK `ck_concessione_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+- INDEX `ix_concessione_fonte_id`: `fonte_id`
+- INDEX `ix_concessione_oggetto_id`: `oggetto_id`
+
+## `consegna`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `concessione_id` | INTEGER | no |  | → `concessione.id` ON DELETE CASCADE |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `quante` | INTEGER | no | 1 |  |
+| `ultima_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_consegna_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_consegna_quante`: `quante >= 1`
+- UNIQUE `uq_consegna_concessione_id_npc_id`: `concessione_id`, `npc_id`
+- UNIQUE `uq_consegna_concessione_id_pg_id`: `concessione_id`, `pg_id`
+- INDEX `ix_consegna_concessione_id`: `concessione_id`
+- INDEX `ix_consegna_npc_id`: `npc_id`
+- INDEX `ix_consegna_pg_id`: `pg_id`
+
+## `contesto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
+## `creatura`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `livello_base` | INTEGER | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  |  |
+
+- CHECK `ck_creatura_livello_base`: `livello_base IS NULL OR livello_base >= 0`
+- CHECK `ck_creatura_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+
+## `creatura_istanza`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `creatura_id` | INTEGER | no |  | → `creatura.voce_id` |
+| `nome` | VARCHAR(80) | sì |  |  |
+| `livello` | INTEGER | no | 0 |  |
+| `scontro_id` | INTEGER | sì |  | → `scontri.id` |
+| `viva` | BOOLEAN | no | 1 |  |
+| `created_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_creatura_istanza_livello`: `livello >= 0`
+- INDEX `ix_creatura_istanza_creatura_id`: `creatura_id`
+- INDEX `ix_creatura_istanza_scontro_id`: `scontro_id`
+
+## `dio`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `chiave` | VARCHAR(40) | no |  |  |
+| `dominio` | VARCHAR(40) | no |  |  |
+| `dominio_id` | INTEGER | sì |  | → `dominio.voce_id` |
+| `epiteto` | VARCHAR(120) | no |  |  |
+| `tono` | TEXT | no |  |  |
+| `voti` | JSON | no |  |  |
+| `originario` | BOOLEAN | no | 0 |  |
+| `affini` | JSON | no |  |  |
+
+- UNIQUE `uq_dio_chiave`: `chiave`
+- INDEX `ix_dio_dominio_id`: `dominio_id`
+
+## `dominio`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
+## `dono_statistica`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
+| `valore` | FLOAT | no |  |  |
+| `fonte_statistica_id` | INTEGER | sì |  | → `fonte_statistica.id` ON DELETE SET NULL |
+| `fonte_id` | INTEGER | no |  | → `voce.id` |
+| `at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_dono_statistica_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- INDEX `ix_dono_statistica_fonte_id`: `fonte_id`
+- INDEX `ix_dono_statistica_fonte_statistica_id`: `fonte_statistica_id`
+- INDEX `ix_dono_statistica_npc_id`: `npc_id`
+- INDEX `ix_dono_statistica_pg_id`: `pg_id`
+- INDEX `ix_dono_statistica_statistica_id`: `statistica_id`
+
+## `eccezione_status`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
+| `status_id` | INTEGER | no |  | → `status.voce_id` ON DELETE CASCADE |
+| `priorita` | INTEGER | no |  |  |
+
+- UNIQUE `uq_eccezione_status_abilita_id_status_id`: `abilita_id`, `status_id`
+- INDEX `ix_eccezione_status_abilita_id`: `abilita_id`
+- INDEX `ix_eccezione_status_status_id`: `status_id`
+
+## `fonte_statistica`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `fonte_id` | INTEGER | no |  | → `voce.id` |
+| `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
+| `valore` | FLOAT | no |  |  |
+| `vincolata` | BOOLEAN | no | 0 |  |
+
+- CHECK `ck_fonte_statistica_valore`: `valore <> 0`
+- UNIQUE `uq_fonte_statistica_fonte_id_statistica_id`: `fonte_id`, `statistica_id`
+- INDEX `ix_fonte_statistica_fonte_id`: `fonte_id`
+- INDEX `ix_fonte_statistica_statistica_id`: `statistica_id`
+
+## `forge_entries`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `kind` | VARCHAR(20) | no |  |  |
+| `name` | VARCHAR(100) | no |  |  |
+| `summary` | TEXT | no | '' |  |
+| `data` | JSON | no |  |  |
+| `assigned_to` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `titolo_id` | INTEGER | sì |  | → `titolo.voce_id` |
+| `classe_id` | INTEGER | sì |  | → `classe.voce_id` |
+| `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
+| `closed` | JSON | sì |  |  |
+| `session` | INTEGER | no | 1 |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `version` | INTEGER | no | 1 |  |
+
+- INDEX `ix_forge_entries_abilita_id`: `abilita_id`
+- INDEX `ix_forge_entries_assigned_to`: `assigned_to`
+- INDEX `ix_forge_entries_classe_id`: `classe_id`
+- INDEX `ix_forge_entries_kind`: `kind`
+- INDEX `ix_forge_entries_npc_id`: `npc_id`
+- INDEX `ix_forge_entries_razza_id`: `razza_id`
+- INDEX `ix_forge_entries_titolo_id`: `titolo_id`
+
+## `formula`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `base` | FLOAT | no | 0 |  |
+| `fonte` | VARCHAR(80) | no | Regole |  |
+
+## `formula_termine`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `formula_id` | INTEGER | no |  | → `formula.id` ON DELETE CASCADE |
+| `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
+| `risorsa_max_id` | INTEGER | sì |  | → `risorsa.voce_id` |
+| `moltiplicatore` | FLOAT | no | 1 |  |
+| `divisore` | FLOAT | no | 1 |  |
+
+- CHECK `ck_formula_termine_divisore`: `divisore <> 0`
+- CHECK `ck_formula_termine_riferimento`: `(statistica_id IS NULL) <> (risorsa_max_id IS NULL)`
+- INDEX `ix_formula_termine_formula_id`: `formula_id`
+
+## `gruppo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `nome` | VARCHAR(80) | no |  |  |
+| `creato_at` | VARCHAR(40) | no |  |  |
+
+## `gruppo_membro`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `gruppo_id` | INTEGER | no |  | → `gruppo.id` ON DELETE CASCADE |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `entrato_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_gruppo_membro_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
+- UNIQUE `uq_gruppo_membro_creatura_id`: `creatura_id`
+- UNIQUE `uq_gruppo_membro_npc_id`: `npc_id`
+- UNIQUE `uq_gruppo_membro_pg_id`: `pg_id`
+- INDEX `ix_gruppo_membro_gruppo_id`: `gruppo_id`
+
+## `incantesimo_sfera`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `abilita_id` | INTEGER | no |  | PK → `abilita.voce_id` |
+| `sfera_id` | INTEGER | no |  | PK → `sfera.voce_id` |
+| `grado_richiesto` | INTEGER | sì |  |  |
+
+- CHECK `ck_incantesimo_sfera_grado`: `grado_richiesto IS NULL OR grado_richiesto >= 1`
+- INDEX `ix_incantesimo_sfera_sfera_id`: `sfera_id`
+
+## `insight`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `istanza_id` | INTEGER | no |  | → `pg_abilita.id` ON DELETE CASCADE |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
+| `concessione_id` | INTEGER | sì |  | → `concessione.id` ON DELETE SET NULL |
+| `grado_concesso` | INTEGER | no |  |  |
+| `punti` | FLOAT | no | 100 |  |
+| `grado_prima` | INTEGER | no |  |  |
+| `pct_prima` | FLOAT | no |  |  |
+| `grado_dopo` | INTEGER | no |  |  |
+| `pct_dopo` | FLOAT | no |  |  |
+| `stato` | VARCHAR(10) | no | applicato |  |
+| `nuova_istanza_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE SET NULL |
+| `verso` | VARCHAR(10) | no | ricevuto |  |
+| `istanza_nata` | BOOLEAN | no | 0 |  |
+| `ticket_id` | INTEGER | sì |  | → `tickets.id` ON DELETE SET NULL |
+| `creato_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_insight_grado_concesso`: `grado_concesso >= 1`
+- CHECK `ck_insight_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_insight_stato`: `stato IN ('applicato', 'annullato', 'riappreso')`
+- CHECK `ck_insight_verso`: `verso IN ('ricevuto', 'percorso')`
+- INDEX `ix_insight_abilita_id`: `abilita_id`
+- INDEX `ix_insight_concessione_id`: `concessione_id`
+- INDEX `ix_insight_istanza_id`: `istanza_id`
+- INDEX `ix_insight_npc_id`: `npc_id`
+- INDEX `ix_insight_pg_id`: `pg_id`
+
+## `issues`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `title` | VARCHAR(200) | no |  |  |
+| `text` | TEXT | no |  |  |
+| `sev` | VARCHAR(10) | no |  |  |
+| `resolved` | BOOLEAN | no | False |  |
+| `decision` | TEXT | sì |  |  |
+
+## `journal_entries`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `author_id` | INTEGER | no |  |  |
+| `char_id` | INTEGER | sì |  |  |
+| `title` | VARCHAR(120) | no |  |  |
+| `body` | TEXT | no | '' |  |
+| `tags` | JSON | no |  |  |
+| `attachments` | JSON | no |  |  |
+| `visibility` | VARCHAR(10) | no | 'privato' |  |
+| `pinned` | BOOLEAN | no | False |  |
+| `session` | INTEGER | no | 1 |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `updated_at` | VARCHAR(40) | no | '' |  |
+| `version` | INTEGER | no | 1 |  |
+
+- INDEX `ix_journal_entries_author_id`: `author_id`
+- INDEX `ix_journal_entries_char_id`: `char_id`
+
+## `legami`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `char_id` | INTEGER | sì |  |  |
+| `autore_id` | INTEGER | no |  |  |
+| `da` | VARCHAR(30) | no |  |  |
+| `a` | VARCHAR(30) | no |  |  |
+| `tipo` | VARCHAR(20) | no |  |  |
+| `nota` | TEXT | no | '' |  |
+| `reciproco` | BOOLEAN | no | False |  |
+| `visibilita` | VARCHAR(10) | no | 'nessuno' |  |
+| `visibile_a` | JSON | no |  |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `updated_at` | VARCHAR(40) | no | '' |  |
+| `version` | INTEGER | no | 1 |  |
+
+- INDEX `ix_legami_char_id`: `char_id`
+
+## `legami_impostazioni`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `tipi` | JSON | no |  |  |
+| `vis_master` | VARCHAR(10) | no | 'tutti' |  |
+| `vis_giocatori` | VARCHAR(10) | no | 'nessuno' |  |
+| `version` | INTEGER | no | 1 |  |
+
+## `mappa_disposizioni`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `user_id` | INTEGER | no |  |  |
+| `chiave` | VARCHAR(40) | no |  |  |
+| `pos` | JSON | no |  |  |
+| `updated_at` | VARCHAR(40) | no | '' |  |
+
+- INDEX `ix_mappa_disposizioni_user_id`: `user_id`
+
+## `mappa_persone`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `char_id` | INTEGER | sì |  |  |
+| `nome` | VARCHAR(80) | no |  |  |
+| `nota` | TEXT | no | '' |  |
+| `npc_id` | INTEGER | sì |  |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `version` | INTEGER | no | 1 |  |
+
+- INDEX `ix_mappa_persone_char_id`: `char_id`
+
+## `modificatore`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `voce_id` | INTEGER | no |  | → `voce.id` |
+| `bersaglio_tipo` | VARCHAR(20) | no |  |  |
+| `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
+| `risorsa_id` | INTEGER | sì |  | → `risorsa.voce_id` |
+| `status_id` | INTEGER | sì |  | → `status.voce_id` |
+| `derivata` | VARCHAR(40) | sì |  |  |
+| `parametro` | VARCHAR(40) | sì |  |  |
+| `tipo` | VARCHAR(10) | no |  |  |
+| `valore` | FLOAT | sì |  |  |
+
+- CHECK `ck_modificatore_bersaglio`: `(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL AND parametro IN ('fattore', 'divisore') AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL)`
+- CHECK `ck_modificatore_bersaglio_tipo`: `bersaglio_tipo IN ('statistica', 'derivata', 'risorsa_max', 'potenza', 'usi_ricarica', 'costo', 'intensita_status', 'contributo')`
+- CHECK `ck_modificatore_status_id`: `status_id IS NULL OR bersaglio_tipo = 'intensita_status'`
+- CHECK `ck_modificatore_tipo`: `tipo IN ('imposta', 'somma', 'aumenta')`
+- INDEX `ix_modificatore_voce_id`: `voce_id`
+
+## `npcs`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `name` | VARCHAR(100) | no |  |  |
+| `level` | INTEGER | no | 1 |  |
+| `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
+| `place` | VARCHAR(200) | no | '' |  |
+| `role` | VARCHAR(200) | no | '' |  |
+| `trust` | VARCHAR(20) | no | 'Neutrale' |  |
+| `knows` | TEXT | no | '' |  |
+| `debts` | TEXT | no | '' |  |
+| `last` | TEXT | no | '' |  |
+| `secret` | TEXT | no | '' |  |
+| `history` | JSON | no |  |  |
+| `dettaglio` | VARCHAR(20) | no | completa |  |
+| `scheda` | JSON | sì |  |  |
+| `version` | INTEGER | no | 1 |  |
+
+- INDEX `ix_npcs_razza_id`: `razza_id`
+
+## `particolarita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `istanza_id` | INTEGER | no |  | → `pg_abilita.id` ON DELETE CASCADE |
+| `tipo` | VARCHAR(20) | no |  |  |
+| `mech` | JSON | no |  |  |
+| `mech_versione` | INTEGER | no | 1 |  |
+| `concessa_da` | INTEGER | no |  | → `users.id` |
+| `grado_nascita` | INTEGER | no |  |  |
+| `ciclo` | INTEGER | no |  |  |
+| `contesto_dio` | TEXT | sì |  |  |
+| `ticket_id` | INTEGER | sì |  | → `tickets.id` ON DELETE SET NULL |
+| `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
+
+- CHECK `ck_particolarita_abilita`: `(tipo = 'specializzazione') = (abilita_id IS NOT NULL)`
+- CHECK `ck_particolarita_ciclo`: `ciclo >= 1`
+- CHECK `ck_particolarita_grado_nascita`: `grado_nascita >= 1`
+- CHECK `ck_particolarita_mech_versione`: `mech_versione >= 1`
+- CHECK `ck_particolarita_tipo`: `tipo IN ('variante', 'specializzazione')`
+- INDEX `ix_particolarita_abilita_id`: `abilita_id`
+- INDEX `ix_particolarita_concessa_da`: `concessa_da`
+- INDEX `ix_particolarita_istanza_id`: `istanza_id`
+
+## `pg_abilita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE; → `pg_abilita.pg_id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE; → `pg_abilita.npc_id` ON DELETE CASCADE |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
+| `parent_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
+| `grado` | INTEGER | no | 1 |  |
+| `pct` | FLOAT | no | 0 |  |
+| `cicli_chiusi` | INTEGER | no | 0 |  |
+| `usi` | INTEGER | no | 0 |  |
+| `acquisita_at` | VARCHAR(40) | no |  |  |
+| `concessione_id` | INTEGER | sì |  | → `concessione.id` ON DELETE CASCADE |
+| `provvisoria` | BOOLEAN | no | 0 |  |
+| `fuso_in_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
+| `particolarita_id` | INTEGER | sì |  | → `particolarita.id` ON DELETE CASCADE |
+
+- CHECK `ck_pg_abilita_cicli_chiusi`: `cicli_chiusi >= 0`
+- CHECK `ck_pg_abilita_fuso_in`: `fuso_in_id IS NULL OR (fuso_in_id <> id AND concessione_id IS NULL)`
+- CHECK `ck_pg_abilita_grado`: `grado >= 1`
+- CHECK `ck_pg_abilita_parent`: `parent_id IS NULL OR parent_id <> id`
+- CHECK `ck_pg_abilita_pct`: `pct >= 0 AND pct <= 100`
+- CHECK `ck_pg_abilita_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_pg_abilita_una_fonte`: `concessione_id IS NULL OR particolarita_id IS NULL`
+- CHECK `ck_pg_abilita_usi`: `usi >= 0`
+- UNIQUE `uq_pg_abilita_id_npc_id`: `id`, `npc_id`
+- UNIQUE `uq_pg_abilita_id_pg_id`: `id`, `pg_id`
+- INDEX `ix_pg_abilita_abilita_id`: `abilita_id`
+- INDEX `ix_pg_abilita_concessione_id`: `concessione_id`
+- INDEX `ix_pg_abilita_fuso_in_id`: `fuso_in_id`
+- INDEX `ix_pg_abilita_npc_id`: `npc_id`
+- INDEX `ix_pg_abilita_parent_id`: `parent_id`
+- INDEX `ix_pg_abilita_particolarita_id`: `particolarita_id`
+- INDEX `ix_pg_abilita_pg_id`: `pg_id`
+
+## `pg_classe`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `classe_id` | INTEGER | no |  | → `classe.voce_id` |
+| `livello_ottenuta` | INTEGER | no | 1 |  |
+| `acquisita_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_pg_classe_livello_ottenuta`: `livello_ottenuta >= 1`
+- UNIQUE `uq_pg_classe_pg_id_classe_id`: `pg_id`, `classe_id`
+- INDEX `ix_pg_classe_classe_id`: `classe_id`
+- INDEX `ix_pg_classe_pg_id`: `pg_id`
+
+## `pg_risorsa`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `risorsa_id` | INTEGER | no |  | → `risorsa.voce_id` |
+| `attuale` | FLOAT | sì |  |  |
+
+- CHECK `ck_pg_risorsa_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
+- UNIQUE `uq_pg_risorsa_creatura_id_risorsa_id`: `creatura_id`, `risorsa_id`
+- UNIQUE `uq_pg_risorsa_npc_id_risorsa_id`: `npc_id`, `risorsa_id`
+- UNIQUE `uq_pg_risorsa_pg_id_risorsa_id`: `pg_id`, `risorsa_id`
+- INDEX `ix_pg_risorsa_creatura_id`: `creatura_id`
+- INDEX `ix_pg_risorsa_npc_id`: `npc_id`
+- INDEX `ix_pg_risorsa_pg_id`: `pg_id`
+- INDEX `ix_pg_risorsa_risorsa_id`: `risorsa_id`
+
+## `pg_statistica`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
+| `ordine` | INTEGER | no | 0 |  |
+| `iniziale` | FLOAT | no | 0 |  |
+| `creazione` | FLOAT | no | 0 |  |
+| `investiti` | FLOAT | no | 0 |  |
+| `levelup` | FLOAT | no | 0 |  |
+| `altro` | FLOAT | no | 0 |  |
+| `note` | TEXT | sì |  |  |
+
+- CHECK `ck_pg_statistica_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- UNIQUE `uq_pg_statistica_npc_id_statistica_id`: `npc_id`, `statistica_id`
+- UNIQUE `uq_pg_statistica_pg_id_statistica_id`: `pg_id`, `statistica_id`
+- INDEX `ix_pg_statistica_npc_id`: `npc_id`
+- INDEX `ix_pg_statistica_pg_id`: `pg_id`
+- INDEX `ix_pg_statistica_statistica_id`: `statistica_id`
+
+## `pg_talento`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `talento_id` | INTEGER | no |  | → `talento.voce_id` |
+| `rarita` | VARCHAR(20) | sì |  |  |
+| `acquisito_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_pg_talento_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_pg_talento_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+- UNIQUE `uq_pg_talento_npc_id_talento_id`: `npc_id`, `talento_id`
+- UNIQUE `uq_pg_talento_pg_id_talento_id`: `pg_id`, `talento_id`
+- INDEX `ix_pg_talento_npc_id`: `npc_id`
+- INDEX `ix_pg_talento_pg_id`: `pg_id`
+- INDEX `ix_pg_talento_talento_id`: `talento_id`
+
+## `pg_titolo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `titolo_id` | INTEGER | no |  | → `titolo.voce_id` |
+| `acquisito_at` | VARCHAR(40) | no |  |  |
+| `unico_blocco` | INTEGER | sì |  |  |
+
+- CHECK `ck_pg_titolo_unico_blocco`: `unico_blocco IS NULL OR unico_blocco = titolo_id`
+- UNIQUE `uq_pg_titolo_pg_id_titolo_id`: `pg_id`, `titolo_id`
+- UNIQUE `uq_pg_titolo_unico_blocco`: `unico_blocco`
+- INDEX `ix_pg_titolo_pg_id`: `pg_id`
+- INDEX `ix_pg_titolo_titolo_id`: `titolo_id`
+
+## `razza`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
+## `regola`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `chiave` | VARCHAR(40) | no |  | PK |
+| `valore` | FLOAT | no |  |  |
+
+- CHECK `ck_regola_valore`: `valore > 0`
+
+## `revoked_tokens`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `jti` | VARCHAR(64) | no |  | PK |
+| `exp` | INTEGER | no |  |  |
+
+- INDEX `ix_revoked_tokens_exp`: `exp`
+
+## `ricarica`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
+| `secondi` | FLOAT | no | 0 |  |
+| `lunga` | BOOLEAN | no | 0 |  |
+| `usi` | INTEGER | no | 0 |  |
+
+- CHECK `ck_ricarica_in_corso`: `secondi > 0 OR usi > 0`
+- CHECK `ck_ricarica_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_ricarica_secondi`: `secondi >= 0`
+- CHECK `ck_ricarica_usi`: `usi >= 0`
+- UNIQUE `uq_ricarica_npc_id_abilita_id`: `npc_id`, `abilita_id`
+- UNIQUE `uq_ricarica_pg_id_abilita_id`: `pg_id`, `abilita_id`
+- INDEX `ix_ricarica_abilita_id`: `abilita_id`
+- INDEX `ix_ricarica_npc_id`: `npc_id`
+- INDEX `ix_ricarica_pg_id`: `pg_id`
+
+## `risorsa`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `codice` | VARCHAR(10) | no |  |  |
+| `di_sistema` | BOOLEAN | no | 0 |  |
+| `colore` | VARCHAR(20) | no |  |  |
+| `formula_max_id` | INTEGER | no |  | → `formula.id` |
+| `aspetto` | VARCHAR(8) | no | barra |  |
+
+- CHECK `ck_risorsa_aspetto`: `aspetto IN ('barra', 'tacche')`
+- UNIQUE `uq_risorsa_codice`: `codice`
+
+## `risorsa_rigenerazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `risorsa_id` | INTEGER | no |  | → `risorsa.voce_id` |
+| `contesto_id` | INTEGER | no |  | → `contesto.voce_id` |
+| `formula_id` | INTEGER | no |  | → `formula.id` |
+| `ogni_secondi` | INTEGER | no |  |  |
+| `chiave` | VARCHAR(40) | sì |  |  |
+| `etichetta` | VARCHAR(120) | sì |  |  |
+| `unita` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_risorsa_rigenerazione_ogni_secondi`: `ogni_secondi > 0`
+- UNIQUE `uq_risorsa_rigenerazione_chiave`: `chiave`
+- UNIQUE `uq_risorsa_rigenerazione_risorsa_id_contesto_id`: `risorsa_id`, `contesto_id`
+- INDEX `ix_risorsa_rigenerazione_contesto_id`: `contesto_id`
+- INDEX `ix_risorsa_rigenerazione_risorsa_id`: `risorsa_id`
+
+## `roll_nodo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `roll_id` | INTEGER | no |  | PK → `rolls.id` ON DELETE CASCADE |
+| `istanza_id` | INTEGER | no |  | PK → `pg_abilita.id` ON DELETE CASCADE |
+| `mod` | INTEGER | no | 0 |  |
+| `testo` | VARCHAR(200) | no |  |  |
+
+- INDEX `ix_roll_nodo_istanza_id`: `istanza_id`
+
+## `roll_requests`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `char_id` | INTEGER | no |  |  |
+| `what` | VARCHAR(80) | no |  |  |
+| `note` | VARCHAR(200) | no | '' |  |
+| `status` | VARCHAR(10) | no | 'aperta' |  |
+| `roll_id` | INTEGER | sì |  |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+
+- INDEX `ix_roll_requests_char_id`: `char_id`
+
+## `roll_talento`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `roll_id` | INTEGER | no |  | PK → `rolls.id` ON DELETE CASCADE |
+| `talento_id` | INTEGER | no |  | PK → `talento.voce_id` |
+| `mod` | INTEGER | no | 0 |  |
+| `testo` | VARCHAR(200) | no |  |  |
+
+- INDEX `ix_roll_talento_talento_id`: `talento_id`
+
+## `roll_titolo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `roll_id` | INTEGER | no |  | PK → `rolls.id` ON DELETE CASCADE |
+| `titolo_id` | INTEGER | no |  | PK → `titolo.voce_id` |
+| `mod` | INTEGER | no | 0 |  |
+| `testo` | VARCHAR(200) | no |  |  |
+
+- INDEX `ix_roll_titolo_titolo_id`: `titolo_id`
+
+## `rolls`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `char_id` | INTEGER | sì |  |  |
+| `author_id` | INTEGER | no |  |  |
+| `reason` | VARCHAR(120) | no | '' |  |
+| `tens` | INTEGER | no |  |  |
+| `units` | INTEGER | no |  |  |
+| `natural` | INTEGER | no |  |  |
+| `mods` | JSON | no |  |  |
+| `total` | INTEGER | no |  |  |
+| `call` | VARCHAR(10) | sì |  |  |
+| `crit` | VARCHAR(15) | sì |  |  |
+| `secret` | BOOLEAN | no | False |  |
+| `request_id` | INTEGER | sì |  |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+
+- INDEX `ix_rolls_char_id`: `char_id`
+
+## `scontri`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `name` | VARCHAR(120) | no | '' |  |
+| `encounter_id` | INTEGER | sì |  |  |
+| `state` | JSON | no |  |  |
+| `history` | JSON | no |  |  |
+| `active` | BOOLEAN | no | True |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `closed_at` | VARCHAR(40) | sì |  |  |
+| `version` | INTEGER | no | 1 |  |
+
+- INDEX `ix_scontri_active`: `active`
+
+## `segreti_legami`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `legame_id` | INTEGER | no |  |  |
+| `tipo` | VARCHAR(20) | sì |  |  |
+| `nota` | TEXT | no | '' |  |
+| `rivelato_a` | JSON | no |  |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `updated_at` | VARCHAR(40) | no | '' |  |
+| `version` | INTEGER | no | 1 |  |
+
+- UNIQUE INDEX `ix_segreti_legami_legame_id`: `legame_id`
+
+## `sfera`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `codice` | VARCHAR(40) | no |  |  |
+| `elemento` | VARCHAR(40) | no |  |  |
+| `note_gradi` | TEXT | sì |  |  |
+| `compat_predefinita` | VARCHAR(1) | no | N |  |
+| `nota_compat` | TEXT | sì |  |  |
+| `metamagia_nome` | VARCHAR(80) | sì |  |  |
+| `metamagia_testo` | TEXT | sì |  |  |
+
+- CHECK `ck_sfera_compat_predefinita`: `compat_predefinita IN ('S', 'N', 'W', 'D')`
+- UNIQUE `uq_sfera_codice`: `codice`
+
+## `sfera_compatibilita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `sfera_id` | INTEGER | no |  | PK → `sfera.voce_id` |
+| `altra_id` | INTEGER | no |  | PK → `sfera.voce_id` |
+| `giudizio` | VARCHAR(1) | no |  |  |
+
+- CHECK `ck_sfera_compatibilita_due_sfere`: `sfera_id <> altra_id`
+- CHECK `ck_sfera_compatibilita_giudizio`: `giudizio IN ('S', 'N', 'W', 'D')`
+- INDEX `ix_sfera_compatibilita_altra_id`: `altra_id`
+
+## `statistica`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `codice` | VARCHAR(10) | no |  |  |
+| `di_sistema` | BOOLEAN | no | 0 |  |
+
+- UNIQUE `uq_statistica_codice`: `codice`
+
+## `status`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `parent_id` | INTEGER | sì |  | → `status.voce_id` |
+| `unibile` | BOOLEAN | sì |  |  |
+| `priorita` | INTEGER | sì |  |  |
+| `eccezione_priorita` | INTEGER | sì |  |  |
+| `polarita` | VARCHAR(8) | no | cattivo |  |
+| `durata_suggerita_s` | INTEGER | sì |  |  |
+| `durata_suggerita_origine` | BOOLEAN | sì |  |  |
+| `stack_max` | INTEGER | sì |  |  |
+| `soglia` | INTEGER | sì |  |  |
+| `diventa_id` | INTEGER | sì |  | → `status.voce_id` |
+| `dispellabile` | BOOLEAN | no | 1 |  |
+| `tipo_danno_sistema` | VARCHAR(8) | sì |  |  |
+| `tipo_danno_voce_id` | INTEGER | sì |  | → `voce.id` |
+
+- CHECK `ck_status_diventa`: `diventa_id IS NULL OR diventa_id <> voce_id`
+- CHECK `ck_status_diventa_soglia`: `diventa_id IS NULL OR soglia IS NOT NULL`
+- CHECK `ck_status_durata`: `durata_suggerita_s IS NULL OR durata_suggerita_s >= 1`
+- CHECK `ck_status_genitore`: `parent_id IS NULL OR parent_id <> voce_id`
+- CHECK `ck_status_polarita`: `polarita IN ('buono', 'cattivo')`
+- CHECK `ck_status_soglia`: `soglia IS NULL OR soglia >= 1`
+- CHECK `ck_status_stack_max`: `stack_max IS NULL OR stack_max >= 1`
+- CHECK `ck_status_tipo_danno`: `tipo_danno_sistema IS NULL OR tipo_danno_voce_id IS NULL`
+- CHECK `ck_status_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
+- INDEX `ix_status_parent_id`: `parent_id`
+
+## `status_alla_scadenza`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `status_id` | INTEGER | no |  | PK → `status.voce_id` ON DELETE CASCADE |
+| `applica_status_id` | INTEGER | no |  | → `status.voce_id` |
+| `durata_s` | INTEGER | sì |  |  |
+| `perenne` | BOOLEAN | no | 0 |  |
+| `finche_origine` | BOOLEAN | no | 0 |  |
+| `stack` | INTEGER | no | 1 |  |
+| `valore` | FLOAT | no | 0 |  |
+| `probabilita` | FLOAT | no | 100 |  |
+
+- CHECK `ck_status_alla_scadenza_durata`: `durata_s IS NULL OR durata_s >= 1`
+- CHECK `ck_status_alla_scadenza_probabilita`: `probabilita > 0 AND probabilita <= 100`
+- CHECK `ck_status_alla_scadenza_stack`: `stack >= 1`
+- CHECK `ck_status_alla_scadenza_una_durata`: `(durata_s IS NOT NULL) + perenne + finche_origine <= 1`
+- INDEX `ix_status_alla_scadenza_applica_status_id`: `applica_status_id`
+
+## `status_combinazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `status_a_id` | INTEGER | no |  | → `status.voce_id` |
+| `status_b_id` | INTEGER | no |  | → `status.voce_id` |
+| `risultato_id` | INTEGER | sì |  | → `status.voce_id` |
+| `creata_da` | INTEGER | sì |  | → `users.id` |
+
+- CHECK `ck_status_combinazione_ordine`: `status_a_id < status_b_id`
+- UNIQUE `uq_status_combinazione_status_a_id_status_b_id_risultato_id`: `status_a_id`, `status_b_id`, `risultato_id`
+- INDEX `ix_status_combinazione_status_a_id`: `status_a_id`
+- INDEX `ix_status_combinazione_status_b_id`: `status_b_id`
+
+## `status_genitore`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `status_id` | INTEGER | no |  | PK → `status.voce_id` ON DELETE CASCADE |
+| `genitore_id` | INTEGER | no |  | PK → `status.voce_id` ON DELETE CASCADE |
+
+- CHECK `ck_status_genitore_distinti`: `status_id <> genitore_id`
+- INDEX `ix_status_genitore_genitore_id`: `genitore_id`
+
+## `status_istanza`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `status_id` | INTEGER | no |  | → `status.voce_id` |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `durata_s` | INTEGER | sì |  |  |
+| `stack` | INTEGER | no | 1 |  |
+| `valore` | FLOAT | no | 0 |  |
+| `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
+| `origine_voce_id` | INTEGER | sì |  | → `voce.id` |
+| `applicata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
+| `applicata_at` | VARCHAR(40) | no |  |  |
+| `etichetta` | VARCHAR(120) | sì |  |  |
+| `chiave` | VARCHAR(40) | sì |  |  |
+| `polarita` | VARCHAR(8) | sì |  |  |
+| `tipo_danno_voce_id` | INTEGER | sì |  | → `voce.id` |
+| `visibile_al_giocatore` | BOOLEAN | no | 1 |  |
+| `scatto_s` | INTEGER | no | 0 |  |
+| `veicolo` | VARCHAR(8) | sì |  |  |
+| `usata_da_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
+| `origine_pg_abilita_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE SET NULL |
+| `usata_da_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `usata_da_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE SET NULL |
+| `finche_origine` | BOOLEAN | no | 0 |  |
+| `blocco_abilita_id` | INTEGER | sì |  | → `abilita.voce_id` ON DELETE CASCADE |
+| `blocco_grado` | INTEGER | sì |  |  |
+| `blocco_rami` | FLOAT | sì |  |  |
+| `eccezione_priorita` | INTEGER | sì |  |  |
+
+- CHECK `ck_status_istanza_blocco`: `(blocco_abilita_id IS NULL) = (blocco_grado IS NULL)`
+- CHECK `ck_status_istanza_blocco_grado`: `blocco_grado IS NULL OR blocco_grado >= 1`
+- CHECK `ck_status_istanza_blocco_rami`: `blocco_rami IS NULL OR (blocco_abilita_id IS NOT NULL AND blocco_rami >= 0 AND blocco_rami <= 1)`
+- CHECK `ck_status_istanza_durata`: `durata_s IS NULL OR durata_s >= 1`
+- CHECK `ck_status_istanza_finche_origine`: `finche_origine = 0 OR durata_s IS NULL`
+- CHECK `ck_status_istanza_polarita`: `polarita IS NULL OR polarita IN ('buono', 'cattivo')`
+- CHECK `ck_status_istanza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
+- CHECK `ck_status_istanza_stack`: `stack >= 1`
+- CHECK `ck_status_istanza_veicolo`: `veicolo IS NULL OR veicolo IN ('mano', 'abilita', 'sistema')`
+- INDEX `ix_status_istanza_blocco_abilita_id`: `blocco_abilita_id`
+- INDEX `ix_status_istanza_creatura_id`: `creatura_id`
+- INDEX `ix_status_istanza_npc_id`: `npc_id`
+- INDEX `ix_status_istanza_origine_pg_abilita_id`: `origine_pg_abilita_id`
+- INDEX `ix_status_istanza_pg_id`: `pg_id`
+- INDEX `ix_status_istanza_status_id`: `status_id`
+
+## `status_istanza_aggiunta`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `status_istanza_id` | INTEGER | no |  | → `status_istanza.id` ON DELETE CASCADE |
+| `status_id` | INTEGER | no |  | → `status.voce_id` |
+| `valore` | FLOAT | no | 0 |  |
+
+- INDEX `ix_status_istanza_aggiunta_status_id`: `status_id`
+- INDEX `ix_status_istanza_aggiunta_status_istanza_id`: `status_istanza_id`
+
+## `talento`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `rarita` | VARCHAR(20) | sì |  |  |
+
+- CHECK `ck_talento_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+
+## `tickets`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `author_id` | INTEGER | no |  | → `users.id` |
+| `char_id` | INTEGER | sì |  | → `characters.id` |
+| `kind` | VARCHAR(12) | no |  |  |
+| `title` | VARCHAR(120) | no |  |  |
+| `body` | TEXT | no | '' |  |
+| `status` | VARCHAR(12) | no | 'aperta' |  |
+| `answer` | TEXT | no | '' |  |
+| `messages` | JSON | no |  |  |
+| `issue_id` | INTEGER | sì |  | → `issues.id` |
+| `recipient_id` | INTEGER | sì |  | → `users.id` |
+| `seen_by_recipient` | BOOLEAN | no | 1 |  |
+| `meta` | JSON | sì |  |  |
+| `seen_by_author` | BOOLEAN | no | True |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `updated_at` | VARCHAR(40) | no | '' |  |
+| `closed_at` | VARCHAR(40) | sì |  |  |
+| `archived_at` | VARCHAR(40) | sì |  |  |
+| `decisione_tipo` | VARCHAR(30) | sì |  |  |
+| `autore_tipo` | VARCHAR(12) | sì |  |  |
+| `contenuto` | JSON | sì |  |  |
+| `contenuto_versione` | INTEGER | sì |  |  |
+| `esito` | JSON | sì |  |  |
+| `deciso_da` | INTEGER | sì |  | → `users.id` |
+| `deciso_da_tipo` | VARCHAR(12) | sì |  |  |
+| `deciso_at` | VARCHAR(40) | sì |  |  |
+| `version` | INTEGER | no | 1 |  |
+
+- CHECK `ck_tickets_autore_tipo`: `autore_tipo IS NULL OR autore_tipo IN ('giocatore', 'master', 'sistema', 'modello')`
+- CHECK `ck_tickets_decisione_kind`: `(decisione_tipo IS NULL) = (kind <> 'decisione')`
+- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up')`
+- INDEX `ix_tickets_archived_at`: `archived_at`
+- INDEX `ix_tickets_author_id`: `author_id`
+- INDEX `ix_tickets_decisione_tipo`: `decisione_tipo`
+- INDEX `ix_tickets_recipient_id`: `recipient_id`
+- INDEX `ix_tickets_status`: `status`
+
+## `titolo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `rarita` | VARCHAR(20) | sì |  |  |
+| `unico` | BOOLEAN | no | 0 |  |
+
+- CHECK `ck_titolo_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+
+## `users`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `username` | VARCHAR(50) | no |  |  |
+| `password_hash` | VARCHAR(100) | no |  |  |
+| `display_name` | VARCHAR(100) | no |  |  |
+| `role` | VARCHAR(10) | no |  |  |
+| `token_version` | INTEGER | no | 0 |  |
+| `active` | BOOLEAN | no | 1 |  |
+| `must_change_password` | BOOLEAN | no | 0 |  |
+| `created_at` | VARCHAR(40) | no |  |  |
+| `last_login_at` | VARCHAR(40) | no |  |  |
+
+- UNIQUE INDEX `ix_users_username`: `username`
+
+## `uso_abilita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `istanza_id` | INTEGER | no |  | → `pg_abilita.id` ON DELETE CASCADE |
+| `scontro_id` | INTEGER | sì |  | → `scontri.id` ON DELETE SET NULL |
+| `turno` | INTEGER | sì |  |  |
+| `bersagli` | JSON | no |  |  |
+| `insieme_a` | JSON | no |  |  |
+| `esito` | TEXT | sì |  |  |
+| `at` | VARCHAR(40) | no |  |  |
+| `grado` | INTEGER | no | 1 |  |
+| `livello_lancio` | INTEGER | sì |  |  |
+| `overcast` | BOOLEAN | no | 0 |  |
+| `overcast_calcolato` | BOOLEAN | no | 0 |  |
+| `usata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
+
+- CHECK `ck_uso_abilita_grado`: `grado >= 0`
+- CHECK `ck_uso_abilita_turno`: `turno IS NULL OR turno >= 0`
+- INDEX `ix_uso_abilita_istanza_id`: `istanza_id`
+- INDEX `ix_uso_abilita_scontro_id`: `scontro_id`
+
+## `uso_nodo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `uso_id` | INTEGER | no |  | PK → `uso_abilita.id` ON DELETE CASCADE |
+| `istanza_id` | INTEGER | no |  | PK → `pg_abilita.id` ON DELETE CASCADE |
+
+- INDEX `ix_uso_nodo_istanza_id`: `istanza_id`
+
+## `voce`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `tipo` | VARCHAR(20) | no |  |  |
+| `sottotipo` | VARCHAR(20) | no |  |  |
+| `nome` | VARCHAR(120) | no |  |  |
+| `nome_norm` | VARCHAR(120) | no |  |  |
+| `descrizione` | TEXT | sì |  |  |
+| `stato` | VARCHAR(12) | no | abbozzo |  |
+| `creata_da` | INTEGER | sì |  | → `users.id` |
+| `x_ciclo` | INTEGER | sì |  |  |
+| `created_at` | VARCHAR(40) | no | '' |  |
+| `updated_at` | VARCHAR(40) | no | '' |  |
+| `version` | INTEGER | no | 1 |  |
+
+- CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill')`
+- UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
+- UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
+
+## `voce_alias`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `voce_id` | INTEGER | no |  | → `voce.id` |
+| `testo` | VARCHAR(120) | no |  |  |
+| `testo_norm` | VARCHAR(120) | no |  |  |
+
+- UNIQUE `uq_voce_alias_testo_norm_voce_id`: `testo_norm`, `voce_id`
+- INDEX `ix_voce_alias_testo_norm`: `testo_norm`
+- INDEX `ix_voce_alias_voce_id`: `voce_id`
+
+## `voce_flag`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `flag` | VARCHAR(40) | no |  | PK |
+| `valore` | JSON | sì |  |  |

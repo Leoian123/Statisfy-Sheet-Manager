@@ -1,4 +1,4 @@
-"""D113, pacchetto B (docs/migrazione/PIANO_D113.md §5, §7.1–§7.4, §11; docs/migrazione/D113_B.md).
+"""D113, pacchetto B (docs/migrazione/archivio/PIANO_D113.md §5, §7.1–§7.4, §11; docs/migrazione/archivio/D113_B.md).
 
 - **Effetti in corso e permanenti** (D113 §2, D17 riscritta): ogni modificatore raccolto porta `effetto`
   (`permanente` o `in_corso`), deciso da chi porta la riga; fra due `imposta` l'effetto in corso prevale, fra pari

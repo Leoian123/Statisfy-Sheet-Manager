@@ -1,5 +1,5 @@
 """D120 (effetto aggiunto sull'istanza di uno status), D121 (il dato di un comportamento sta sull'abilità), D122 (la
-regola di ramo). docs/migrazione/D120_D122.md."""
+regola di ramo). docs/migrazione/archivio/D120_D122.md."""
 import copy
 import random
 from pathlib import Path

@@ -1,5 +1,5 @@
 """Passo 7b della migrazione a entità: le abilità dei personaggi
-(docs/migrazione/DECISIONI.md D1, D2, D10, D11, D20, D32, D59; docs/migrazione/PASSO7B.md).
+(docs/migrazione/DECISIONI.md D1, D2, D10, D11, D20, D32, D59; docs/migrazione/archivio/PASSO7B.md).
 
 - `pg_abilita`: l'istanza indica la definizione per id e non copia né nome né meccanica; due personaggi con la stessa
   abilità hanno lo stesso `abilita_id`; una modifica nel catalogo vale subito per tutti;

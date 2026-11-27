@@ -1,5 +1,5 @@
 """Passo 6c-3 della migrazione a entità: le risposte D55, D56 e D57 applicate al codice
-(docs/migrazione/DECISIONI.md, docs/migrazione/PASSO6C3.md).
+(docs/migrazione/DECISIONI.md, docs/migrazione/archivio/PASSO6C3.md).
 
 - D55: applica, rimuovi e modifica usate a mano sono solo del Master, per qualsiasi portatore, e lo verifica il
   server; un giocatore cambia gli status solo con le abilità del proprio PG, e solo come dice la loro meccanica;

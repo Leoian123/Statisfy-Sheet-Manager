@@ -1,4 +1,4 @@
-"""Le risposte D61–D64, D67 e D73 applicate al codice (docs/migrazione/D61_D73.md):
+"""Le risposte D61–D64, D67 e D73 applicate al codice (docs/migrazione/archivio/D61_D73.md):
 - D62: chiuso un ciclo l'istanza resta a X; «torna ai fondamentali» fa nascere una nuova istanza; il grado di
   un'abilità con più istanze (la tabella di D62), per ogni tipo; ogni istanza ha il suo storico e la sua passiva;
 - D63: il grado nella sfera è una grandezza delle formule, per id della sfera, senza effetti impliciti;

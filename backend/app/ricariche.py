@@ -1,4 +1,4 @@
-"""Le ricariche delle abilità che un personaggio conosce (D39, D73, D86, D96, D97, D104; docs/migrazione/D61_D73.md,
+"""Le ricariche delle abilità che un personaggio conosce (D39, D73, D86, D96, D97, D104; docs/migrazione/archivio/D61_D73.md,
 D84_D86.md, D96_D98.md, D102_D104.md).
 
 È il solo modulo che legge e scrive `ricarica`.

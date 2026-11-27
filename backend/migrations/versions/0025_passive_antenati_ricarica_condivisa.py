@@ -1,4 +1,4 @@
-"""Passive degli antenati e ricarica dell'abilità (docs/migrazione/D84_D86.md; D84, D86).
+"""Passive degli antenati e ricarica dell'abilità (docs/migrazione/archivio/D84_D86.md; D84, D86).
 
 Revisione 0025 (precedente: 0024).
 - **Espandi**:

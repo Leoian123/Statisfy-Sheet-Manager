@@ -1,5 +1,5 @@
 """Passo 6c-1 della migrazione a entità: le risposte D37, D38, D39 (ricariche), D40, D41 e D43 applicate al codice
-dei passi 4–6 (docs/migrazione/DECISIONI.md, docs/migrazione/PASSO6C1.md).
+dei passi 4–6 (docs/migrazione/DECISIONI.md, docs/migrazione/archivio/PASSO6C1.md).
 
 - D38: la rigenerazione è esatta e non dipende da come il tempo viene diviso;
 - D37: statistica e risorsa che la segue vanno insieme;

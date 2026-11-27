@@ -1,4 +1,4 @@
-"""D113, pacchetto C — anatomia di una fonte (docs/migrazione/PIANO_D113.md §6 e §14.4, docs/migrazione/D113_C.md).
+"""D113, pacchetto C — anatomia di una fonte (docs/migrazione/archivio/PIANO_D113.md §6 e §14.4, docs/migrazione/archivio/D113_C.md).
 
 Una fonte (titolo, classe, razza, talento) ha la sua lista di statistiche: righe di bonus fissi, per id, vincolate o
 no come ogni concessione (D80). Ciò che ha una condizione o cambia altro resta un'abilità passiva concessa.

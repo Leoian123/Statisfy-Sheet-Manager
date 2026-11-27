@@ -1,4 +1,4 @@
-"""D96, D97, D98 (docs/migrazione/D96_D98.md; DECISIONI.md).
+"""D96, D97, D98 (docs/migrazione/archivio/D96_D98.md; DECISIONI.md).
 
 - D96: con più usi per ricarica, la ricarica parte al primo uso fatto quando gli usi sono tutti disponibili. Gli altri
   restano disponibili mentre scorre; alla fine tornano tutti. Vale sul tempo di gioco e sui turni di uno scontro.

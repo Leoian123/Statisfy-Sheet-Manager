@@ -1,5 +1,5 @@
-"""Effetti in corso e permanenti, contributo di una statistica (docs/migrazione/PIANO_D113.md §5.2, §7.1;
-docs/migrazione/D113_B.md; D113 §2 e §5).
+"""Effetti in corso e permanenti, contributo di una statistica (docs/migrazione/archivio/PIANO_D113.md §5.2, §7.1;
+docs/migrazione/archivio/D113_B.md; D113 §2 e §5).
 
 Revisione 0037 (precedente: 0036).
 - `modificatore`: sparisce la colonna `fonte` (`passiva` / `attiva`) con il suo vincolo `ck_modificatore_fonte`.

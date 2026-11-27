@@ -1,5 +1,5 @@
 """D113 §4–§6: «Re dei Giochi» sul contributo della Fortuna, «All In» → «Sfortuna», «alla scadenza applica»
-(docs/migrazione/PIANO_D113.md §7.5, §8.1; docs/migrazione/D113_D.md).
+(docs/migrazione/archivio/PIANO_D113.md §7.5, §8.1; docs/migrazione/archivio/D113_D.md).
 
 Revisione 0039 (precedente: 0038).
 - **Espandi**: due colonne su `status`, «alla scadenza applica» (D113 §6): `alla_scadenza_status_id` (FK a

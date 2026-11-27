@@ -1,5 +1,5 @@
 """Passo 7c della migrazione a entità: l'uso delle abilità
-(docs/migrazione/DECISIONI.md D2, D10, D30, D41, D55, D59; SCHEMA.md §4.6, §4.7, §4.7b, §7; docs/migrazione/PASSO7C.md).
+(docs/migrazione/DECISIONI.md D2, D10, D30, D41, D55, D59; SCHEMA.md §4.6, §4.7, §4.7b, §7; docs/migrazione/archivio/PASSO7C.md).
 
 - si usano solo le abilità del catalogo che il personaggio conosce: scontro, «Usa abilità» e tiri rifiutano le altre;
 - le tre letture del grado sono tre funzioni: complessivo, del nodo, padronanza;

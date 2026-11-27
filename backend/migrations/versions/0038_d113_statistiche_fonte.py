@@ -1,5 +1,5 @@
 """D113 §3, anatomia di una fonte: le statistiche che un titolo, una classe, una razza o un talento dà
-(docs/migrazione/PIANO_D113.md §6, docs/migrazione/D113_C.md).
+(docs/migrazione/archivio/PIANO_D113.md §6, docs/migrazione/archivio/D113_C.md).
 
 Revisione 0038 (precedente: 0037).
 - **Espandi**: due tabelle nuove.

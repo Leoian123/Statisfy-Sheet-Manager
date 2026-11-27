@@ -1,5 +1,5 @@
 """D112, pacchetto C, riscritto per D113 — lo status agisce in proprio e può anche concedere abilità
-(docs/migrazione/PIANO_D113.md §4, docs/migrazione/D113_A.md).
+(docs/migrazione/archivio/PIANO_D113.md §4, docs/migrazione/archivio/D113_A.md).
 
 Il pacchetto C di D112 aveva spostato comportamenti e modificatori degli status su abilità passive concesse. D113
 lo corregge: ciò che succede da solo a chi porta lo status è dello status; ciò che il personaggio possiede o usa è

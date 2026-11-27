@@ -1,5 +1,5 @@
 """Passo 9 della migrazione a entità: titoli, concessioni, rarità con chiave stabile
-(docs/migrazione/SCHEMA.md §3.7, §3.7b, §4.5, §10; DECISIONI.md D6, D9, D17, D18, D21, D59; docs/migrazione/PASSO9.md).
+(docs/migrazione/SCHEMA.md §3.7, §3.7b, §4.5, §10; DECISIONI.md D6, D9, D17, D18, D21, D59; docs/migrazione/archivio/PASSO9.md).
 
 - la rarità: vocabolario chiuso e ordinato con chiave stabile, i dati di regole fuori dal vocabolario, il bestiario;
 - il catalogo dei titoli (`/api/titoli`): bonus come righe di `modificatore`, concessioni per id;

@@ -1,4 +1,4 @@
-"""D122, status che si escludono: la regola di ramo (docs/migrazione/D120_D122.md, PROPOSTA_D122.md, confermata
+"""D122, status che si escludono: la regola di ramo (docs/migrazione/archivio/D120_D122.md, PROPOSTA_D122.md, confermata
 dall'autore il 26/11/2026).
 
 Revisione 0042 (precedente: 0041).

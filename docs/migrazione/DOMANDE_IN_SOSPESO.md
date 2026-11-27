@@ -270,7 +270,7 @@ Nasce da D57. È scritto cosa fa il programma adesso.
 
 ## Passo 7a — Il catalogo delle abilità
 
-Riassunto del passo in [PASSO7A.md](PASSO7A.md).
+Riassunto del passo in [PASSO7A.md](archivio/PASSO7A.md).
 
 ### 1. Quale dio concede «Cura»? — **Risposta: D61**
 
@@ -288,7 +288,7 @@ Riassunto del passo in [PASSO7A.md](PASSO7A.md).
 
 ## Passo 7b — Le abilità dei personaggi
 
-Riassunto del passo in [PASSO7B.md](PASSO7B.md).
+Riassunto del passo in [PASSO7B.md](archivio/PASSO7B.md).
 
 ### 1. Chiuso un ciclo, l'abilità riparte dal grado I? — **Risposta: D62**
 
@@ -333,7 +333,7 @@ Il testo di prima resta qui sotto per memoria.
 
 ## Passo 7c — L'uso delle abilità
 
-Riassunto del passo in [PASSO7C.md](PASSO7C.md).
+Riassunto del passo in [PASSO7C.md](archivio/PASSO7C.md).
 
 ### 1. Per un incantesimo, il grado del nodo scelto nella sfera conta anche per la potenza? — **Risposta: D63**
 
@@ -374,7 +374,7 @@ Riassunto del passo in [PASSO7C.md](PASSO7C.md).
 
 ## Passo 7d — Richieste sulle abilità e potenza dei miracoli
 
-Riassunto del passo in [PASSO7D.md](PASSO7D.md). Resta aperta anche la domanda del passo 7a: quale dio concede «Cura».
+Riassunto del passo in [PASSO7D.md](archivio/PASSO7D.md). Resta aperta anche la domanda del passo 7a: quale dio concede «Cura».
 
 ### 1. Il grado di un miracolo conta nella sua potenza? — **Risposta: D67**
 
@@ -406,7 +406,7 @@ Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md).
 
 ## Passo 8 — I modificatori
 
-Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
+Riassunto in [PASSO8.md](archivio/PASSO8.md). È scritto cosa fa il programma adesso.
 
 ### 1. Un modificatore può portare critico e blocco oltre il 75%? — **Risposta: D69**
 
@@ -440,7 +440,7 @@ Riassunto in [PASSO8.md](PASSO8.md). È scritto cosa fa il programma adesso.
 
 ## Passo 9 — Titoli e concessioni
 
-Dettagli in [PASSO9.md](PASSO9.md).
+Dettagli in [PASSO9.md](archivio/PASSO9.md).
 
 ### 1. «All In» ha un costo o una ricarica? — **Risposta: D73**
 
@@ -459,7 +459,7 @@ Dettagli in [PASSO9.md](PASSO9.md).
 
 ## Passo 10 — Talenti
 
-Dettagli in [PASSO10.md](PASSO10.md).
+Dettagli in [PASSO10.md](archivio/PASSO10.md).
 
 ### 1. Quali talenti entrano nel catalogo? — **Risposta: D75**
 
@@ -487,7 +487,7 @@ Dettagli in [PASSO10.md](PASSO10.md).
 
 ## Passo 11 — Classi e razze
 
-Dettagli in [PASSO11.md](PASSO11.md).
+Dettagli in [PASSO11.md](archivio/PASSO11.md).
 
 ### 1. Che cosa sono le abilità iniziali delle quattro classi? — **Risposta: D78**
 
@@ -529,7 +529,7 @@ Un flag di classe oggi è «incantatore» (cambia una riga del wizard dell'incan
 
 ### Parte B
 
-Dettagli in [D61_D73.md](D61_D73.md).
+Dettagli in [D61_D73.md](archivio/D61_D73.md).
 
 #### 1. Lanciando con una specializzazione, valgono anche le passive della disciplina madre? — **Risposta: D84**
 
@@ -560,7 +560,7 @@ Dettagli in [D61_D73.md](D61_D73.md).
 
 ### Parte D81
 
-Dettagli in [D81.md](D81.md).
+Dettagli in [D81.md](archivio/D81.md).
 
 #### 1. Un'attiva o una passiva concessa lascia qualcosa a chi perde la fonte? — **Risposta: D87**
 
@@ -599,7 +599,7 @@ Dettagli in [D81.md](D81.md).
 
 ### Parte D88–D90
 
-Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non li applica e non li scarta.
+Dettagli in [D88_D90.md](archivio/D88_D90.md). I primi tre sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non li applica e non li scarta.
 
 #### 1. Una consegna «una volta» di un'abilità che il personaggio ha già più in basso — **Risposta: D91**
 
@@ -649,7 +649,7 @@ Dettagli in [D88_D90.md](D88_D90.md). I primi tre sono casi in cui una ricompens
 
 ### Parte D84–D86
 
-Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma funziona con ciò che è scritto in «Adesso».
+Dettagli in [D84_D86.md](archivio/D84_D86.md). Nessuna di queste blocca: il programma funziona con ciò che è scritto in «Adesso».
 
 #### 1. Con più usi per ricarica, quando parte la ricarica? — **Risposta: D96**
 
@@ -683,7 +683,7 @@ Dettagli in [D84_D86.md](D84_D86.md). Nessuna di queste blocca: il programma fun
 
 ### Parte D91–D95
 
-Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
+Dettagli in [D91_D95.md](archivio/D91_D95.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
 
 #### 1. Dare progresso a un'istanza già piena fa crescere il nuovo percorso molto più in fretta — **Risposta: D101**
 
@@ -719,7 +719,7 @@ Dettagli in [D91_D95.md](D91_D95.md). Nessuna blocca: il programma funziona con 
 
 ### Parte D96–D98
 
-Dettagli in [D96_D98.md](D96_D98.md). Non blocca: il programma funziona con ciò che è scritto in «Adesso».
+Dettagli in [D96_D98.md](archivio/D96_D98.md). Non blocca: il programma funziona con ciò che è scritto in «Adesso».
 
 #### 1. Se gli usi per ricarica aumentano mentre la ricarica scorre, l'uso in più c'è subito? — **Risposta: D104**
 
@@ -732,7 +732,7 @@ Dettagli in [D96_D98.md](D96_D98.md). Non blocca: il programma funziona con ciò
 
 ### Parte D99–D100
 
-Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso». Le prime due sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non la toglie.
+Dettagli in [D99_D100.md](archivio/D99_D100.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso». Le prime due sono casi in cui una ricompensa andrebbe persa (principio di D88): il programma non la toglie.
 
 #### 1. Il bonus di una specializzazione a una statistica, a un massimo o a una difesa vale sempre? — **Risposta: D105**
 
@@ -761,7 +761,7 @@ Dettagli in [D99_D100.md](D99_D100.md). Nessuna blocca: il programma funziona co
 
 ### Parte D105–D106
 
-Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
+Dettagli in [D105_D106.md](archivio/D105_D106.md). Nessuna blocca: il programma funziona con ciò che è scritto in «Adesso».
 
 #### 1. Uno status creato con una specializzazione e messo su un altro: la specializzazione agisce anche lì? — **Risposta: D108**
 
@@ -808,7 +808,7 @@ Dettagli in [D105_D106.md](D105_D106.md). Nessuna blocca: il programma funziona 
 
 ## Dopo D107–D112
 
-Dettagli in [PIANO_D112.md](PIANO_D112.md) (§10, §11) e nei file dei pacchetti: [D112_B.md](D112_B.md), [D112_C.md](D112_C.md), [D107.md](D107.md). **Chiuse da D113–D119.** Nessuna bloccava: il programma funziona con ciò che è scritto in «Adesso».
+Dettagli in [PIANO_D112.md](archivio/PIANO_D112.md) (§10, §11) e nei file dei pacchetti: [D112_B.md](archivio/D112_B.md), [D112_C.md](archivio/D112_C.md), [D107.md](archivio/D107.md). **Chiuse da D113–D119.** Nessuna bloccava: il programma funziona con ciò che è scritto in «Adesso».
 
 Vale per tutte: per D112 non esiste una regola «delle specializzazioni». Le domande riguardano le abilità, gli status e le fonti in generale.
 
@@ -940,7 +940,7 @@ Vale per tutte: per D112 non esiste una regola «delle specializzazioni». Le do
 
 ## Dopo D113–D122
 
-Dettagli in [PIANO_D113.md](PIANO_D113.md) e nei file dei pacchetti: [D113_D.md](D113_D.md), [D120_D122.md](D120_D122.md) («Dubbi»). Nessuna blocca: il programma funziona con ciò che è scritto in «Intanto».
+Dettagli in [PIANO_D113.md](archivio/PIANO_D113.md) e nei file dei pacchetti: [D113_D.md](archivio/D113_D.md), [D120_D122.md](archivio/D120_D122.md) («Dubbi»). Nessuna blocca: il programma funziona con ciò che è scritto in «Intanto».
 
 Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è scritto che cosa non si riesce a descrivere, il pezzo che propongo e che cosa fa il programma finché non rispondi.
 

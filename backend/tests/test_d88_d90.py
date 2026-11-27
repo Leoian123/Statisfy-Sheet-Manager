@@ -1,4 +1,4 @@
-"""D88, D89 e D90 applicate al codice (docs/migrazione/D88_D90.md), con i numeri scritti nelle decisioni:
+"""D88, D89 e D90 applicate al codice (docs/migrazione/archivio/D88_D90.md), con i numeri scritti nelle decisioni:
 - una sola conversione fra gradi, `peso(g) = r ^ (g − 1)`, con `r` = 1,6 scritto nei dati e modificabile dal Master;
 - D88: una concessione non abbassa mai un'abilità; riceverla di nuovo a un grado non superiore è un insight
   (I ricevuto al V → 15%, al IX → 2%, IV su VI → 39%, stesso grado → 100%), applicato da solo, notificato al Master

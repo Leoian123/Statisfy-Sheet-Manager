@@ -1,4 +1,4 @@
-"""D124 (durata «finché l'origine lo mantiene»), D125 (il gruppo), D126 («insieme»). docs/migrazione/D124_D126.md.
+"""D124 (durata «finché l'origine lo mantiene»), D125 (il gruppo), D126 («insieme»). docs/migrazione/archivio/D124_D126.md.
 
 L'«Aura» dei test: un'abilità passiva del paladino (Kelvin, PG 1) che «sempre» applica lo status «Aura di luce» al lato
 alleato, forma tutti, con la durata «finché l'origine lo mantiene». I compagni non possiedono la passiva: portano lo

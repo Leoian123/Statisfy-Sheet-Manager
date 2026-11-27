@@ -1,4 +1,4 @@
-"""Ricarica dal primo uso, specializzazioni e usi per ricarica (docs/migrazione/D96_D98.md; D96, D97, D98).
+"""Ricarica dal primo uso, specializzazioni e usi per ricarica (docs/migrazione/archivio/D96_D98.md; D96, D97, D98).
 
 Revisione 0029 (precedente: 0028).
 - **Espandi** (D98): il vincolo `bersaglio` di `modificatore` non chiede più che un modificatore sugli usi per

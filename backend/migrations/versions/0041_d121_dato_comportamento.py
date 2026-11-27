@@ -1,4 +1,4 @@
-"""D121, il dato di un comportamento sta sull'abilità, è una lista ed è obbligatorio (docs/migrazione/D120_D122.md).
+"""D121, il dato di un comportamento sta sull'abilità, è una lista ed è obbligatorio (docs/migrazione/archivio/D120_D122.md).
 
 Revisione 0041 (precedente: 0040).
 - **Espandi**: la tabella `abilita_dato`, una riga per elemento della lista del dato di un comportamento di

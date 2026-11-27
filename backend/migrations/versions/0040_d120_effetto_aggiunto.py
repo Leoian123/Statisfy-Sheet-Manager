@@ -1,4 +1,4 @@
-"""D120, il pezzo «effetto aggiunto» sull'istanza di uno status (docs/migrazione/D120_D122.md, PIANO_D113 §4.6).
+"""D120, il pezzo «effetto aggiunto» sull'istanza di uno status (docs/migrazione/archivio/D120_D122.md, PIANO_D113 §4.6).
 
 Revisione 0040 (precedente: 0039).
 - **Espandi**: due tabelle nuove.

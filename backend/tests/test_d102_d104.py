@@ -1,4 +1,4 @@
-"""D102 e D104 (docs/migrazione/D102_D104.md; DECISIONI.md).
+"""D102 e D104 (docs/migrazione/archivio/D102_D104.md; DECISIONI.md).
 
 - D102: una concessione vincolata consuma la sua occasione la prima volta che vale per il personaggio, qualunque forma
   prenda il beneficio (insight se l'abilità era già più alta, prestito se era più bassa o assente). Lasciare e

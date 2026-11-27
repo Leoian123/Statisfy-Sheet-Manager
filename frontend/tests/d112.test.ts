@@ -1,4 +1,4 @@
-// D112, pacchetto D (docs/migrazione/PIANO_D112.md §9.2): ogni variazione è un'abilità concessa da una fonte. La
+// D112, pacchetto D (docs/migrazione/archivio/PIANO_D112.md §9.2): ogni variazione è un'abilità concessa da una fonte. La
 // condizione d'uso è dell'abilità («Vale usando»), l'editor dei modificatori è uno solo per tutti, una specializzazione
 // e uno status concedono abilità del catalogo, e l'interfaccia usa solo «abilità passiva», «abilità attiva» e
 // «specializzazione».

@@ -1,4 +1,4 @@
-"""D131: «alla scadenza applica» contiene un'applicazione di status completa (docs/migrazione/D131_D132.md).
+"""D131: «alla scadenza applica» contiene un'applicazione di status completa (docs/migrazione/archivio/D131_D132.md).
 
 Revisione 0045 (precedente: 0044).
 - **Espandi**: tabella `status_alla_scadenza`, una riga per status al più: lo status che scade (`status_id`, chiave

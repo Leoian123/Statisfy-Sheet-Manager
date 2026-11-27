@@ -1,8 +1,8 @@
-# Proposta dello schema delle tabelle
+# Schema delle tabelle
 
-**Stato: proposta da approvare.** Tutte le domande aperte hanno risposta (§6). Non si scrive codice finché l'autore non approva questo documento.
+**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0045` (D1–D132). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
-Applica [DECISIONI.md](DECISIONI.md) D1–D35 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
+Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
 Convenzioni valide per tutte le tabelle:
 - `id INTEGER PK`; ogni riferimento è una FK vera con `PRAGMA foreign_keys=ON`;
@@ -180,8 +180,8 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 `(id, abilita_id FK abilita ON DELETE CASCADE, comportamento TEXT, ogni_tipo BOOL, tipo_danno_sistema TEXT NULL, tipo_danno_voce_id FK voce NULL, statistica_id FK statistica NULL, derivata TEXT NULL)`.
 - **Il dato di un comportamento** di un'abilità passiva, per id: una riga per elemento della lista. «Resistenza» e «Vulnerabilità» a un tipo di danno (di sistema o una voce); la resistenza anche a **ogni tipo di danno** (`ogni_tipo`, scelto apposta); «Statistica modificata» su una statistica del catalogo o una derivata.
 - CHECK: esattamente uno dei cinque (`un_dato`); `tipo_danno_sistema` nell'elenco chiuso; `ogni_tipo` solo per `resistenza`.
-- D127, D128: anche «Danno a turno» e «Danno riflesso» chiedono il loro dato, il tipo del danno che infliggono, **una riga sola** (un danno ha sempre un tipo solo; «puro» si sceglie apposta). Nessuna colonna nuova. Dettagli in [D127_D130.md](D127_D130.md).
-- Un comportamento che chiede un dato ne ha almeno una riga, altrimenti non si salva e, se scritto prima, non agisce. Solo `app/dati_comportamento.py`. Dettagli in [D120_D122.md](D120_D122.md).
+- D127, D128: anche «Danno a turno» e «Danno riflesso» chiedono il loro dato, il tipo del danno che infliggono, **una riga sola** (un danno ha sempre un tipo solo; «puro» si sceglie apposta). Nessuna colonna nuova. Dettagli in [D127_D130.md](archivio/D127_D130.md).
+- Un comportamento che chiede un dato ne ha almeno una riga, altrimenti non si salva e, se scritto prima, non agisce. Solo `app/dati_comportamento.py`. Dettagli in [D120_D122.md](archivio/D120_D122.md).
 
 ### 3.5 `incantesimo_sfera`
 `(abilita_id FK, sfera_id FK, grado_richiesto INTEGER NULL)`, PK `(abilita_id, sfera_id)`. Esattamente come D3: NULL significa "non stimato".
@@ -228,14 +228,14 @@ Passo 6c-3:
 - **Il motore riceve la tabella di sempre**: `status.definizioni` ricompone `flags` e `modificatori` di ogni status dalle passive che concede in modo vincolato, proprie ed ereditate dal genitore (`app/passive.py`).
 - Intensità e stack restano sull'istanza (§4.6); la passiva concessa li legge da lì. Restano sull'istanza anche il bersaglio di «Modifica», il tipo di danno e il blocco di D89.
 - Sulla copia dei dati veri: 13 righe di modificatore su 3 status → 0; flag sugli status da 44 a 11; 30 passive nuove; 36 concessioni vincolate da uno status.
-- Scelte 2360–2386. Dettagli in [D112_C.md](D112_C.md).
+- Scelte 2360–2386. Dettagli in [D112_C.md](archivio/D112_C.md).
 
 **Com'è adesso (D113, D119, D122; revisioni `0036`, `0039`, `0042`).**
 - **Lo status agisce in proprio** (D113, `0036`). I comportamenti sono flag dello status (`status.FLAG_STATUS`), i numeri sono righe di `modificatore` dello status (§3.8). Un derivato eredita gli uni e le altre. La `0036` ha riportato sugli status ciò che la `0033` aveva spostato, e ha cancellato le passive della `0033` rimaste senza uso (riconosciute dalla forma, mai dal solo nome; nel dubbio restano). `app/passive.py` non c'è più.
 - **Uno status può anche concedere abilità**, con le regole di ogni concessione (§3.7b). Ciò che concede è del personaggio: una passiva concessa da uno status è un effetto permanente, non scala con gli stack.
-- **Alla scadenza applica** (D113 §6, `0039`; D131, `0045`): un'applicazione di status completa, `status_alla_scadenza` (§3.6d). Sui dati la `0039` ha fatto di «All In» uno status che, alla scadenza, applica «Sfortuna» per 86400 secondi (status nuovo, negativo, non dissolvibile); la `0045` ne ha fatto una riga con i campi vuoti (uno stack, intensità 0, probabilità 100%): invariato. Dettagli in [D113_D.md](D113_D.md) e [D131_D132.md](D131_D132.md).
+- **Alla scadenza applica** (D113 §6, `0039`; D131, `0045`): un'applicazione di status completa, `status_alla_scadenza` (§3.6d). Sui dati la `0039` ha fatto di «All In» uno status che, alla scadenza, applica «Sfortuna» per 86400 secondi (status nuovo, negativo, non dissolvibile); la `0045` ne ha fatto una riga con i campi vuoti (uno stack, intensità 0, probabilità 100%): invariato. Dettagli in [D113_D.md](archivio/D113_D.md) e [D131_D132.md](archivio/D131_D132.md).
 - **La regola di ramo** (D122, `0042`): `unibile`, `priorita`, `eccezione_priorita`, più genitori (§3.6a), l'eccezione data da una passiva (§3.6c). Chi resta: il derivato, poi la priorità più alta, poi il nuovo. Via la categoria; via l'operazione `trasforma` della `Mech`: una trasformazione è l'applicazione di uno status derivato da «Forma» (la `0042` elenca nel registro le meccaniche che la usano ancora; sui dati veri nessuna).
-- Dettagli in [D113_A.md](D113_A.md) e [D120_D122.md](D120_D122.md).
+- Dettagli in [D113_A.md](archivio/D113_A.md) e [D120_D122.md](archivio/D120_D122.md).
 
 ### 3.6a `status_genitore` (D122, revisione `0042`)
 `(status_id FK status, genitore_id FK status)`, PK su entrambi, ON DELETE CASCADE, CHECK `status_id <> genitore_id`. Come `abilita_genitore` (§3.4a): i genitori **in più** di uno status; `status.parent_id` resta il primo. Chi risale gli antenati (`status.catena_di`) li percorre tutti e conta una volta sola un antenato comune. Mai un ciclo, mai il primo genitore due volte: lo garantisce `app/status.py`, il solo modulo che la legge e la scrive. Nasce vuota.
@@ -264,7 +264,7 @@ Passo 6c-3:
 - `talento` (`rarita` chiave o NULL), `pg_talento` e `roll_talento` (il talento allegato a un tiro, per id), revisione `0019`. Una sola funzione per tabella: `app/talenti.py`.
 - Il catalogo nasce **vuoto**; i talenti scritti sulle schede non si convertono (D18, D59).
 - Un talento ha lo stesso meccanismo di un titolo, facoltativo: le righe di `concessione` (scelta tecnica 802; dopo D82 i suoi bonus sono passive concesse). Senza righe è una descrizione.
-- Dettagli in [PASSO10.md](PASSO10.md).
+- Dettagli in [PASSO10.md](archivio/PASSO10.md).
 
 **Com'è stato fatto (passo 11).**
 - `classe` (`parent_id`, `rarita` chiave o NULL, e in più `equip_iniziale` JSON: scelta 907), `razza`, `pg_classe` con `UNIQUE(pg_id, classe_id)`, revisione `0020`.
@@ -272,16 +272,16 @@ Passo 6c-3:
 - Flag delle classi: `scelta_creazione`, `incantatore`. **Superato da D83**: vedi sotto.
 - Una specializzazione eredita le concessioni vincolate della madre. Le concessioni vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita restano (D79, D80).
 - Richiesta `voce_catalogo`: `app/richieste_catalogo.py`.
-- Dettagli in [PASSO11.md](PASSO11.md).
+- Dettagli in [PASSO11.md](archivio/PASSO11.md).
 
 **Com'è stato fatto (D83).**
 - Revisione `0029` (D96, D98): il vincolo `bersaglio` di `modificatore` ammette `usi_ricarica` anche su una specializzazione (**superato da D112**: una specializzazione non porta righe; la `0032` riscrive il vincolo, la `0034` toglie la colonna); `ricarica.usi` conta gli usi fatti da quando la ricarica è partita, e le righe senza una ricarica in corso si tolgono.
 - Revisione `0026`: `classe.scelta_creazione`; il flag `scelta_creazione` delle classi diventa la colonna; il flag `incantatore` delle classi diventa la concessione (non vincolata) della passiva «Incantatore», che porta il flag.
 - Il motore chiede `pg_abilita.ha_flag(portatore, flag)`: il portatore possiede un'abilità con quel flag? Mai la classe.
 - I flag di un'abilità (`catalogo.FLAG_PER_TIPO["abilita"]`) li porta solo una passiva.
-- Dettagli in [D83.md](D83.md).
+- Dettagli in [D83.md](archivio/D83.md).
 
-**Dopo D76, D80, D82** (revisione `0021`): dettagli in [D80_D82.md](D80_D82.md).
+**Dopo D76, D80, D82** (revisione `0021`): dettagli in [D80_D82.md](archivio/D80_D82.md).
 
 ### 3.7b `concessione` (D18, D80, D81, D82)
 Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi, razze e status (D81). È **tutto** ciò che una fonte dà.
@@ -303,7 +303,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - Una sola funzione per tabella: `app/titoli.py` (titolo, pg_titolo, roll_titolo), `app/concessioni.py` (concessione).
 - Il tratto di uno **status** si calcola in lettura, senza righe. Il tratto di un'**abilità** ha un'istanza `pg_abilita` con `concessione_id` (ON DELETE CASCADE), creata e tolta solo da `concessioni.allinea`: un'abilità si usa con la sua istanza (scelta 703).
 - `parametri`: grado di partenza per un'abilità; stack, intensità e (solo in dotazione) durata per uno status. `rarita` resta sempre NULL.
-- Dettagli in [PASSO9.md](PASSO9.md).
+- Dettagli in [PASSO9.md](archivio/PASSO9.md).
 
 **Com'è adesso (D80, D82; revisione `0021`).**
 - `vincolata` al posto di `modo`. Le concessioni che esistevano sono diventate non vincolate, tranne le abilità di «Re dei Giochi».
@@ -312,19 +312,19 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - **Classi**: le vincolate valgono per chi ha come classe attuale quella classe o una sua specializzazione. Lasciato l'albero smettono di valere, senza cancellarsi.
 - Una concessione non vincolata aggiunta dopo viene consegnata a chi detiene la fonte; tolta, ciò che è stato consegnato resta.
 - Da dove viene un'abilità si calcola in lettura (`concessioni.provenienza`): nessun'altra colonna.
-- Dettagli in [D80_D82.md](D80_D82.md).
+- Dettagli in [D80_D82.md](archivio/D80_D82.md).
 
 **Com'è adesso (D81; revisione `0023`).**
 - L'istanza vincolata di un'abilità è il **livello concesso**: il suo grado è quello della concessione. Il progresso del personaggio è un'altra istanza, la sua (§4.3).
 - Quando la concessione smette di valere `concessioni.allinea` toglie il livello concesso e nulla di personale, tranne l'istanza nata al primo uso ancora senza progresso.
 - **Lo status è una fonte.** Lo detiene chi ne ha una riga in `status_istanza` (PG e PNG); `status_istanze.applica` e `rimuovi` avvisano le concessioni. Un derivato porta anche le concessioni dello status da cui deriva. Nessuna colonna nuova: `fonte_id` indica già una voce.
-- Dettagli in [D81.md](D81.md).
+- Dettagli in [D81.md](archivio/D81.md).
 
 **Com'è adesso (D88, D90; revisione `0024`).**
 - Una concessione viene **ricevuta** quando una non vincolata è consegnata e quando arriva la fonte che concede un'abilità in modo vincolato. Ogni ricezione si conta (§3.7c); `limite_consegne` le ferma.
 - Ricevere un'abilità che il personaggio ha già a un grado non inferiore non la cambia: nasce un insight (§4.3c).
 - Nelle risposte ogni concessione porta `limite_consegne` e `avviso` (uno status che consegna un'abilità senza limite).
-- Dettagli in [D88_D90.md](D88_D90.md).
+- Dettagli in [D88_D90.md](archivio/D88_D90.md).
 
 **Com'è adesso (D112; revisioni `0033`, `0034`).** Nessuna colonna nuova in questa tabella. **Il primo punto è superato da D113** (revisione `0036`): lo status agisce in proprio con i suoi flag e le sue righe (§3.6); le concessioni di uno status sono abilità che dà al personaggio, come ogni altra fonte.
 - ~~**Lo status concede le sue abilità passive.**~~ Ciò che uno status fa a chi lo porta sono righe di `concessione` **vincolate** verso abilità passive: quelle dei comportamenti e quelle dei numeri (§3.6). Valgono finché lo status è addosso. Un derivato eredita ciò che il genitore concede. Una concessione non vincolata di uno status resta una consegna, come prima, e non entra in ciò che lo status «fa».
@@ -332,7 +332,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - **`parametri.valore`** sulla concessione di un'abilità, da ogni fonte: un numero, accanto a `grado`. È l'intensità per le righe senza valore quando chi concede non è uno status. Senza, quelle righe tacciono.
 - **La specializzazione è una fonte, ma non ha righe qui.** Non è una voce del catalogo: ciò che concede è scritto in `particolarita.abilita_id` (§4.4), e l'istanza concessa è la riga di `pg_abilita` con `particolarita_id` (§4.3). `concessioni.provenienza` la dice con `fonte_tipo: "specializzazione"` e `fonte_id` vuoto.
 - **Due fonti, la stessa abilità**: di una passiva o di un'attiva il personaggio ha una sola istanza. Finita la fonte che la teneva, passa a un'altra che la concede ancora: prima le concessioni vincolate del catalogo, poi le specializzazioni (scelta 2322).
-- Dettagli in [D112_B.md](D112_B.md) e [D112_C.md](D112_C.md).
+- Dettagli in [D112_B.md](archivio/D112_B.md) e [D112_C.md](archivio/D112_C.md).
 
 ### 3.7c `consegna` (D90, D95)
 **Per una concessione vincolata (D95)** la riga dice che la concessione è già valsa per quel portatore: nasce la prima volta che vale per lui, e da lì l'insight di quella concessione non arriva più, nemmeno se smette di valere e riprende (scelta 1817).
@@ -346,7 +346,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 - **`fonte_statistica`**: `(id, fonte_id FK voce, statistica_id FK statistica, valore REAL, vincolata BOOL)`, CHECK `valore <> 0`, `UNIQUE(fonte_id, statistica_id)`. Le statistiche che un titolo, una classe, una razza o un talento dà: una riga per statistica, un bonus fisso senza condizioni. `vincolata` come per le concessioni (D80): vera = vale finché il portatore ha la fonte (per le classi: l'attuale e le sue madri), calcolata in lettura; falsa (predefinito) = consegnata come dono. Uno status non ha righe qui: agisce con i suoi modificatori. Tutto ciò che ha una condizione, un innesco o cambia altro resta un'abilità passiva concessa.
 - **`dono_statistica`**: `(id, pg_id FK characters NULL, npc_id FK npcs NULL, statistica_id FK statistica, valore REAL, fonte_statistica_id FK fonte_statistica NULL ON DELETE SET NULL, fonte_id FK voce, at)`, esattamente un portatore (CHECK), CASCADE dal portatore. Un bonus non vincolato consegnato: resta suo anche se perde la fonte, o se la riga viene tolta dalla fonte. Ogni acquisizione della fonte consegna di nuovo.
 - La `0038` converte in righe le passive che erano **soltanto** bonus fissi a statistiche, concesse solo da titoli, classi, razze o talenti; nel dubbio la passiva resta. Sui dati veri non c'era nulla da convertire. Poi la `0039` dà al titolo «Re dei Giochi» la riga Fortuna +10, vincolata.
-- Nel calcolo ogni riga e ogni dono è un `somma` permanente sulla statistica; la colonna «Titoli» conta quelli dei titoli posseduti (non il dono di un titolo perso). Solo `app/statistiche_fonte.py` legge e scrive le due tabelle. Dettagli in [D113_C.md](D113_C.md).
+- Nel calcolo ogni riga e ogni dono è un `somma` permanente sulla statistica; la colonna «Titoli» conta quelli dei titoli posseduti (non il dono di un titolo perso). Solo `app/statistiche_fonte.py` legge e scrive le due tabelle. Dettagli in [D113_C.md](archivio/D113_C.md).
 
 ### 3.8 `modificatore`
 Un modo unico per "titoli, razze, passive, status e oggetti modificano statistiche, derivate e risorse" (D9, INVENTARI §3.3). **Una riga appartiene a uno status o a un'abilità passiva del catalogo** (D112, poi D113: con la revisione `0036` gli status riportano le loro righe). Titoli, razze, classi, talenti e specializzazioni cambiano i numeri concedendo una passiva, o con `fonte_statistica` (§3.7e). La tabella qui sotto è aggiornata alla revisione `0042`.
@@ -405,7 +405,7 @@ Le derivate Python dichiarano i propri parametri con il valore predefinito. Per 
 - Le derivate e i loro parametri sono `rules.DERIVATE`. Oggi hanno un parametro (`divisore`) Bonus Fortuna, Evasione, Bonus EXP, Res. veleni e Res. elementi.
 - Lo status «Modifica» (flag `stat_mod`) porta bersaglio e valore sull'istanza (`status_istanza.statistica_id` o `chiave`, e `valore`): entra nel calcolo come `aumenta` attivo senza una riga propria (scelta 614).
 - ~~Le voci possedute come tratto si agganciano con `modificatori.registra_tratti`~~: tolto con D82. I bonus di una fonte entrano dalle passive che concede.
-- Dettagli in [PASSO8.md](PASSO8.md).
+- Dettagli in [PASSO8.md](archivio/PASSO8.md).
 
 **Com'è adesso (D112; revisioni `0032`, `0033`, `0034`).** Dei punti qui sopra cambiano:
 - `valore` vuoto è ammesso su ogni abilità passiva, non più «solo su una voce di tipo status»;
@@ -419,7 +419,7 @@ Le derivate Python dichiarano i propri parametri con il valore predefinito. Per 
 - il bersaglio `contributo` (`0037`): il contributo di una statistica vale in ogni formula che la legge, scritta nel codice (`rules.DERIVED`) o come dato (massimi e rigenerazioni delle risorse). Contributo = valore × moltiplicatore del termine × fattore / divisore;
 - i vincoli CHECK sono: `bersaglio_tipo` e `tipo` negli elenchi chiusi; il bersaglio coerente (con `contributo`); `status_id`;
 - la tabella è ricostruita con `AUTOINCREMENT`: un id già dato non si riusa. Nessun dato è cambiato salendo.
-- Dettagli in [D113_B.md](D113_B.md) e [D113_D.md](D113_D.md).
+- Dettagli in [D113_B.md](archivio/D113_B.md) e [D113_D.md](archivio/D113_D.md).
 
 I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` su statistica, fonte `passiva` (D25). La colonna `titoli` delle statistiche **si calcola in lettura** e non si salva più (D21). Fatto al passo 9, e cambiato con D82: una **passiva del catalogo** che il personaggio conosce porta le sue righe (scelta 709), e i bonus di un titolo sono passive che il titolo concede; la colonna «Titoli» somma i bonus fissi delle passive concesse dai titoli posseduti. **Da D113 §3** (revisione `0038`) un bonus fisso senza condizioni è una riga di `fonte_statistica` del titolo (§3.7e), e la colonna conta anche quelle. I titoli scritti sulle schede di oggi non si convertono (D59). Lo stesso vale per i bonus fissi degli oggetti quando gli oggetti diventeranno entità (§5).
 
@@ -548,7 +548,7 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 - Le righe di `modificatore` non indicano più una particolarità (§3.8).
 - **Le varianti non cambiano.**
 - **Le specializzazioni di prima** (nei database di prova; nei dati veri non ce n'è nessuna): la revisione `0034` dà a ognuna una passiva «‹Abilità›: maestria del ciclo ‹n›», con la meccanica e le righe di prima e la condizione «usando ‹l'abilità›». Il registro della revisione le elenca.
-- Scelte 2320–2329, 2339. Dettagli in [D112_B.md](D112_B.md).
+- Scelte 2320–2329, 2339. Dettagli in [D112_B.md](archivio/D112_B.md).
 
 ### 4.5 `pg_titolo`
 `(id, pg_id FK, titolo_id FK, acquisito_at, unico_blocco INTEGER NULL)`, `UNIQUE(pg_id, titolo_id)`, `UNIQUE(unico_blocco)`.
@@ -687,7 +687,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 - `npcs.razza_id FK razza NULL`. **Fatto** (passo 11). Il testo `npcs.race` è stato tolto con D107 (revisione `0031`).
 
 ### 4.9 Cosa si contrae alla fine (solo dopo conferma, D5)
-**Fatto con D107** (revisione `0031`, [D107.md](D107.md)). Tolte: `characters.stats`, `resources`, `titles`, `skills`, `active_skills`, `talents`, `classe`; `npcs.race`; la chiave `razza` di `characters.profile`. Nulla è stato convertito (D59): i dati di prima restano solo nella copia del database fatta prima della migrazione.
+**Fatto con D107** (revisione `0031`, [D107.md](archivio/D107.md)). Tolte: `characters.stats`, `resources`, `titles`, `skills`, `active_skills`, `talents`, `classe`; `npcs.race`; la chiave `razza` di `characters.profile`. Nulla è stato convertito (D59): i dati di prima restano solo nella copia del database fatta prima della migrazione.
 
 `npcs.scheda` non contiene abilità né status: lì non c'era nulla da contrarre.
 
@@ -856,7 +856,7 @@ Nei dati non c'è oggi nessun miracolo con meccanica: 0 sui PG, 0 nella Forgia. 
 - `scontri.divine_power`, il moltiplicatore in `engine.amount` e i controlli di `forge._miracle_state` non ci sono più.
 - Un miracolo non accetta le basi «incantesimo» e «arma» né i moltiplicatori magico e fisico.
 - Il favore: uno status con il modificatore `potenza_miracoli` aumenta o diminuisce la potenza in percentuale.
-- La conversione dei modelli è `mech_templates.per_miracolo`, con un esempio in [PASSO7D.md](PASSO7D.md).
+- La conversione dei modelli è `mech_templates.per_miracolo`, con un esempio in [PASSO7D.md](archivio/PASSO7D.md).
 
 ### Il grado moltiplica la potenza (D67)
 - `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`. `c` è `abilita.potenza_c`; vuoto vale 1; con 0 il grado non conta.
@@ -1006,7 +1006,7 @@ I numeri sono di Kelvin (HP massimi 2.890, VIT 186), misurati il 24/11/2026 su u
     - lo Scudo addosso al bersaglio assorbe il colpo;
     - chi è stordito o silenziato non può usare l'abilità, nemmeno fuori dallo scontro: «Kelvin non può agire (Stordito)». Il Master fa passare il tempo o toglie lo status;
     - una combinazione riconosciuta apre la richiesta al Master.
-42. **Uno status dato dal Master senza durata dura quanto suggerisce la sua definizione.** (D47) Stordito 1 turno, Veleno 3 turni, Scudo 3 turni… Prima restava finché non veniva tolto. Nella schermata la durata parte già da quel valore; «perenne» resta una scelta. L'elenco delle durate è in [PASSO6C2.md](PASSO6C2.md).
+42. **Uno status dato dal Master senza durata dura quanto suggerisce la sua definizione.** (D47) Stordito 1 turno, Veleno 3 turni, Scudo 3 turni… Prima restava finché non veniva tolto. Nella schermata la durata parte già da quel valore; «perenne» resta una scelta. L'elenco delle durate è in [PASSO6C2.md](archivio/PASSO6C2.md).
 43. **Legame e Provocato finiscono quando lo scontro si chiude.** (D51) Gli altri status restano addosso, compresi quelli di controllo (D49). Il registro dello scontro lo dice: «Finiscono con lo scontro su Kelvin: Provocato».
 44. **Chi muore perde gli status che ha addosso**, benefici compresi, tranne quelli segnati come «restano dopo la morte». (D50) Prima un PG rinasceva ancora avvelenato e con il suo Scudo.
 45. **Il malus e il bonus della morte sono due status addosso al personaggio**: «Debolezza post-mortem» (1 ora) e «Slancio di rinascita» (30 minuti). (D50) Si vedono nell'elenco, scadono quando il Master fa passare il tempo, e una seconda morte li riporta alla durata piena. Non cambiano ancora i numeri: fino ai modificatori si applicano a mano, come prima. Chi muore a un livello protetto non li riceve.
@@ -1091,7 +1091,7 @@ Misurato il 25/11/2026 su una copia del database. Dettagli in [EDITOR_CATALOGO.m
 308. **Archiviare non toglie nulla a nessuno.** Uno status archiviato resta addosso a chi lo ha, una risorsa archiviata resta sulla scheda, un dio archiviato resta il dio dei suoi miracoli. Semplicemente non si propongono più.
 
 ### Richieste sulle abilità e potenza dei miracoli (D2, D13, D16, D27, D32, passo 7d)
-Dettagli in [PASSO7D.md](PASSO7D.md).
+Dettagli in [PASSO7D.md](archivio/PASSO7D.md).
 
 400. **Evoluzioni, varianti, specializzazioni e miracoli proposti passano dalle Richieste.** (D13) Tre esiti: accetta, accetta con modifiche, rifiuta. Finché non accetti non esiste nulla.
 401. **Quando un'abilità arriva al grado X ti arriva da sola la richiesta di specializzazione.** (D2) La scrivi tu e accetti «con modifiche»; il giocatore la vede e può dire come la vorrebbe.
@@ -1107,7 +1107,7 @@ Dettagli in [PASSO7D.md](PASSO7D.md).
 411. **Sulla scheda ogni miracolo mostra la sua potenza** con la Fede del personaggio.
 
 ### I modificatori (D9, D17, D25, D27, D33, D50, D57, passo 8)
-Dettagli in [PASSO8.md](PASSO8.md).
+Dettagli in [PASSO8.md](archivio/PASSO8.md).
 
 600. **La «Debolezza post-mortem» toglie davvero il 10% a ogni statistica.** (D50) Con lei scendono massimi, derivate e Fede. Due morti nell'ora: −20%. (D57)
 601. **Al checkpoint si rinasce con la metà dei massimi da indebolito.** Prima erano la metà dei massimi pieni.
@@ -1124,7 +1124,7 @@ Dettagli in [PASSO8.md](PASSO8.md).
 612. **Una risorsa non si legge mai sopra il suo massimo.** Se uno status abbassa il massimo sotto il valore di adesso, il valore scende con lui.
 
 ### Titoli e concessioni (D6, D9, D18, D21, D59, passo 9)
-Dettagli in [PASSO9.md](PASSO9.md).
+Dettagli in [PASSO9.md](archivio/PASSO9.md).
 
 700. **I titoli scritti oggi sulle schede non contano più nei numeri.** Restano leggibili, in fondo alla sezione Titoli, come dato di prima. Sui dati reali i totali scendono: la STR di Eric perde 213, e con le statistiche scendono massimi e derivate. (D21, D59)
 701. **La colonna «Titoli» si calcola dai titoli del catalogo che il PG possiede.** Non si scrive più a mano. Il numero che c'era resta visibile, in grigio, e non conta. (D21)
@@ -1140,7 +1140,7 @@ Dettagli in [PASSO9.md](PASSO9.md).
 711. **La rarità ha una chiave stabile**: il nome «Non comune» si scrive con la minuscola. (D18)
 
 ### Talenti (D6, D18, D59, passo 10)
-Dettagli in [PASSO10.md](PASSO10.md). Misurato il 25/11/2026 su una copia del database.
+Dettagli in [PASSO10.md](archivio/PASSO10.md). Misurato il 25/11/2026 su una copia del database.
 
 800. **I talenti sono un catalogo**: Mondo → Catalogo → Talenti. All'inizio è vuoto: li crei tu, uno per uno. (D18)
 801. **I talenti scritti oggi sulle schede restano leggibili**, in fondo alla sezione Talenti, come dato di prima. Sono 30, su Corax (20), Kelvin (8), Deniel (1) e Dante (1). Non si modificano più. (D18, D59)
@@ -1152,7 +1152,7 @@ Dettagli in [PASSO10.md](PASSO10.md). Misurato il 25/11/2026 su una copia del da
 807. **Il diario allega i talenti del catalogo.** Una pagina già scritta tiene i suoi allegati; oggi nessuna pagina ha un talento allegato.
 
 ### Classi e razze (D6, D13, D18, D59, passo 11)
-Dettagli in [PASSO11.md](PASSO11.md).
+Dettagli in [PASSO11.md](archivio/PASSO11.md).
 
 900. **Classe e razza scritte oggi sulle schede restano, in grigio.** Nessuna regola le legge e non si modificano più. Finché non assegni una classe del catalogo, negli elenchi la classe è vuota. (D59)
 901. **Le classi sono un catalogo**: Mondo → Catalogo → Classi. Una classe ha la classe di cui è la specializzazione, la rarità, i bonus e ciò che concede. All'inizio ci sono Guerriero, Mago, Ladro, Chierico. (D6, D18)
@@ -1170,7 +1170,7 @@ Dettagli in [PASSO11.md](PASSO11.md).
 
 
 ### Concessioni vincolate, bonus come passive, tetto, rarità dei talenti (D69, D76, D80, D82)
-Dettagli in [D80_D82.md](D80_D82.md).
+Dettagli in [D80_D82.md](archivio/D80_D82.md).
 
 1000. **«Tratto» e «dotazione» non ci sono più.** Ogni cosa che un titolo, un talento, una classe o una razza concede ha una casella sola: **vincolata**. Se non la segni, il personaggio la riceve e resta sua. (D80)
 1001. **Una classe, una razza, un titolo, un talento non hanno più «Cosa cambia ai numeri».** Al suo posto c'è «Aggiungi un bonus ai numeri»: scrivi «+5 Forza», salvi, e nasce un'abilità passiva che il titolo concede. La trovi fra le concessioni e in Mondo → Abilità, dove ne cambi i numeri. (D82)
@@ -1187,7 +1187,7 @@ Dettagli in [D80_D82.md](D80_D82.md).
 1012. **Se alzi la rarità di un talento, chi lo aveva più in basso sale con lui.** (scelta 1013)
 
 ### Istanze multiple, grado nella sfera, potenza dei miracoli, ricariche lunghe (D61–D64, D67, D73)
-Dettagli in [D61_D73.md](D61_D73.md).
+Dettagli in [D61_D73.md](archivio/D61_D73.md).
 
 1100. **Chiuso un ciclo, l'abilità resta al grado X.** Non torna più al grado I. (D62)
 1101. **Per un nuovo ciclo premi «Torna ai fondamentali»**: nasce un'altra «Spada», al grado I, accanto a quella di prima. Lo fa il giocatore per il suo personaggio, senza chiedertelo. (D62)
@@ -1204,7 +1204,7 @@ Dettagli in [D61_D73.md](D61_D73.md).
 1112. **«Nuovo scontro» svuota solo le ricariche a turni.** (D73)
 
 ### Istanza personale delle abilità concesse e status come fonte (D81)
-Dettagli in [D81.md](D81.md).
+Dettagli in [D81.md](archivio/D81.md).
 
 1300. **Un'abilità concessa mostra il livello concesso e, a parte, il progresso personale.** (D81)
 1301. **Al primo uso nasce il progresso personale, allo 0%.** Gli usi si contano lì. (D81)
@@ -1215,7 +1215,7 @@ Dettagli in [D81.md](D81.md).
 1306. **Uno status può concedere un'abilità per la sua durata.** Lo scrivi in Mondo → Status, «Che cosa concede». (D81)
 
 ### Insight, prestito e blocco, consegne degli status (D88, D89, D90)
-Dettagli in [D88_D90.md](D88_D90.md).
+Dettagli in [D88_D90.md](archivio/D88_D90.md).
 
 1400. **Il progresso si dà in punti**, con «Avanzamento +%»: il programma fa il cambio fra il grado a cui il personaggio agisce e il suo. (D89)
 1401. **Chi usa un'abilità in prestito cresce più in fretta**; chi è limitato da un blocco cresce più piano. (D89)
@@ -1231,7 +1231,7 @@ Dettagli in [D88_D90.md](D88_D90.md).
 1411. **Il rapporto 1,6 fra i gradi è un numero che cambi tu.** (D26, D88)
 
 ### Insight in tutti i versi, progresso oltre X, insight una volta (D91–D95)
-Dettagli in [D91_D95.md](D91_D95.md).
+Dettagli in [D91_D95.md](archivio/D91_D95.md).
 
 1800. **Ricevere più in alto un'abilità che si ha già fa salire**, e ciò che si era imparato conta: Spada II consegnata al V → V, 24,4%. (D91)
 1801. **Chi la aveva già non finisce mai sotto, né alla pari, di chi non la aveva.** (D91)
@@ -1241,7 +1241,7 @@ Dettagli in [D91_D95.md](D91_D95.md).
 1805. **Una concessione vincolata dà l'insight una volta sola**: lasciare e riprendere una classe, un titolo o uno status non lo ridà. Se aggiungi la concessione a una fonte che il personaggio ha già, lo riceve subito. (D95)
 
 ### Passive degli antenati e ricarica dell'abilità (D84, D86)
-Dettagli in [D84_D86.md](D84_D86.md).
+Dettagli in [D84_D86.md](archivio/D84_D86.md).
 
 1500. **Lanciando con una specializzazione vale anche la passiva della disciplina madre**, e di ogni antenato. Corregge il punto 1105. (D84)
 1501. **Non valgono le passive dei rami fratelli né dei discendenti.** Vale anche per le skill: con «Spada: Iaido» tace «Spada: Kendo». (D84)
@@ -1252,7 +1252,7 @@ Dettagli in [D84_D86.md](D84_D86.md).
 1506. **Chi perde un'abilità in ricarica e la riprende la trova in ricarica.** (scelta 1518, confermata da D97)
 
 ### Ricarica dal primo uso, ricarica che resta, specializzazioni e usi (D96, D97, D98)
-Dettagli in [D96_D98.md](D96_D98.md).
+Dettagli in [D96_D98.md](archivio/D96_D98.md).
 
 1900. **Con più usi la ricarica parte dal primo lancio.** Gli altri usi restano disponibili mentre scorre; alla fine tornano tutti. Corregge il punto 1505. (D96)
 1901. **Si possono concatenare fino a 2N − 1 lanci**, tenendo un uso fino a ridosso della fine. È voluto. (D96)
@@ -1261,7 +1261,7 @@ Dettagli in [D96_D98.md](D96_D98.md).
 1904. **Una specializzazione può dare usi in più**, se la definisci con «Usi per ricarica di un'abilità». Una seconda istanza o un ciclo chiuso, da soli, no. Corregge il punto 1504. (D98)
 
 ### Le classi non hanno flag: «Incantatore» è una passiva (D83)
-Dettagli in [D83.md](D83.md).
+Dettagli in [D83.md](archivio/D83.md).
 
 1600. **«Incantatore» è un'abilità passiva del catalogo.** La trovi in Mondo → Abilità. «Mago» la concede. (D83)
 1601. **È incantatore chi possiede quella passiva**, da qualunque parte gli arrivi: una classe, un titolo, una razza, un talento, uno status, o data a mano. La classe non conta più. (D83)
@@ -1273,7 +1273,7 @@ Dettagli in [D83.md](D83.md).
 
 
 ### Fusione dei nodi padroneggiati e più genitori (D99, D100)
-Dettagli in [D99_D100.md](D99_D100.md). **I punti 1703–1705 sono rivisti da D112**: una passiva vale secondo la sua condizione d'uso, non secondo il nodo da cui viene. Che cosa cambia al tavolo con D112 è in [PIANO_D112.md](PIANO_D112.md) §3.
+Dettagli in [D99_D100.md](archivio/D99_D100.md). **I punti 1703–1705 sono rivisti da D112**: una passiva vale secondo la sua condizione d'uso, non secondo il nodo da cui viene. Che cosa cambia al tavolo con D112 è in [PIANO_D112.md](archivio/PIANO_D112.md) §3.
 
 1700. **Due «Spada» a X sono una voce sola, «Spada XX»**, con le passive di tutti e due i percorsi e i rami di entrambi. (D100)
 1701. **La nuova istanza si fonde da sola quando arriva a X.** Prima di allora sta accanto al nodo e non dà nulla. (D94, D100)
@@ -1282,3 +1282,42 @@ Dettagli in [D99_D100.md](D99_D100.md). **I punti 1703–1705 sono rivisti da D1
 1704. **Il critico sulla scheda è quello di base.** I bonus delle specializzazioni a precisione, critico e moltiplicatori del danno si vedono nella spiegazione e valgono quando si usa il loro nodo. (D100)
 1705. **Gli altri bonus delle specializzazioni restano sempre attivi**: statistiche, massimi, difese. Domanda in DOMANDE_IN_SOSPESO.
 1706. **Una definizione può avere due genitori**, ma oggi nessuna schermata li scrive. (D99)
+
+### Ricevere, usi, specializzazioni come fonti (D101–D112)
+
+- **Il progresso assegnato oltre X passa uno a uno** alla nuova istanza; solo l'insight usa il cambio dei pesi. (D101)
+- **L'occasione di una concessione vincolata si consuma la prima volta che vale**: lasciare e riprendere la fonte non la riapre. (D102)
+- **Chi riceve un'abilità più in alto può tenerla separata** dalla propria istanza, senza insight. (D103)
+- **Gli usi disponibili si calcolano sul momento**: un uso in più arriva subito, la ricarica non riparte. (D104)
+- **Le colonne scritte prima del catalogo non ci sono più**: vecchie skill, statistiche e risorse in JSON, titoli, talenti, classe e razza scritti a mano. Si riassegnano dal catalogo. (D107)
+- **Ogni variazione è un'abilità concessa da una fonte**; la specializzazione è una fonte, e quando un'abilità vale lo dice la sua condizione d'uso. (D112)
+
+### Status in proprio, effetti, contributo, Fortuna (D113–D119)
+
+- **Lo status agisce in proprio**: comportamenti e modificatori stanno sullo status; può anche concedere abilità. (D113)
+- **Effetto in corso** (riga di uno status) ed **effetto permanente** (riga di un'abilità passiva o di una fonte). (D113)
+- **Il contributo di una statistica** si può modificare (fattore, divisore): «Re dei Giochi» raddoppia il contributo della Fortuna, «All In» lo rende integrale per 60 secondi e alla scadenza lascia «Sfortuna» per 24 ore. (D113)
+- **Titolo, talento, classe e razza hanno la lista «Statistiche che dà».** (D113)
+- **Uno status potenziato resta com'è nato.** (D114)
+- **«Al lancio» su una passiva senza condizione** vale in ogni azione, con un avviso nell'editor. (D115)
+- **Il tetto di critico e blocco non guarda la fonte.** (D116)
+- **Il Bonus Fortuna entra nel tiro per colpire e nel tiro di critico** di chi agisce. (D117)
+- **Un campo tolto dalle API risponde 422.** (D118)
+
+### Pezzi degli status (D120–D122)
+
+- **Una passiva può aggiungere un effetto** all'istanza di uno status che applica. (D120)
+- **Il dato di un comportamento** (tipo di danno, statistica) sta sull'abilità ed è obbligatorio. (D121)
+- **Niente categorie di status**: se due status possono stare insieme lo decide il ramo da cui discendono; «Forma» non si unisce, le trasformazioni sono suoi derivati. Uno status può avere più genitori. (D122)
+
+### Aure, gruppo, danno con tipo, alla scadenza (D123–D132)
+
+- **«Provocazione» e «Legame» restano status**; «Guardiano» è una passiva che li applica a chi colpisce. (D123)
+- **Una durata nuova, «finché l'origine lo mantiene»**: lo status sparisce quando l'origine muore, perde l'abilità, smette o non è più insieme al portatore. (D124)
+- **Il gruppo**: chi viaggia insieme, composto dal Master. «Gruppo di Alba Chiara» con gli 8 PG. Il riposo propone i membri. (D125)
+- **«Esce dallo scontro»**, nuova azione del Master. Alla chiusura di uno scontro sparisce solo uno status mantenuto da un'origine fuori dal gruppo del portatore. (D126)
+- **Nessun danno senza tipo**: il tipo si sceglie sempre, anche «puro». «Spine» ha il tipo `fisico`. (D127, D128)
+- **La quota del legame conserva il tipo del colpo** e passa dalle resistenze del legato. (D129)
+- **L'esecuzione non è un danno**: porta la vita a zero; «Salvavita» la ferma ancora, «Invulnerabile» no (da rivedere). (D130)
+- **«Alla scadenza applica» è un'applicazione completa**: status, durata, stack, intensità, probabilità. (D131)
+- **Un effetto aggiunto non porta le concessioni** dello status aggiunto; l'editor lo avvisa. (D132)

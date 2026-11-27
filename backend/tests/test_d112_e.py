@@ -1,5 +1,5 @@
 """D112, pacchetto E: i comportamenti di un'abilità passiva agiscono in scontro **qualunque sia la fonte**
-(docs/migrazione/PIANO_D112.md §4.3 e §10, docs/migrazione/D112_E.md).
+(docs/migrazione/archivio/PIANO_D112.md §4.3 e §10, docs/migrazione/archivio/D112_E.md).
 
 - un titolo che concede una passiva «Non subisce danni» → nessun danno in scontro; tolto il titolo, il danno torna;
 - la stessa passiva con «usando Scudo» → solo mentre chi la possiede agisce usando Scudo;

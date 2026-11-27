@@ -1,4 +1,4 @@
-"""D112, pacchetto A — fondamenta (docs/migrazione/PIANO_D112.md §9.2, docs/migrazione/D112_A.md).
+"""D112, pacchetto A — fondamenta (docs/migrazione/archivio/PIANO_D112.md §9.2, docs/migrazione/archivio/D112_A.md).
 
 - la revisione 0032 avanti e indietro, con i dati e su un database vuoto; un database nato dalle revisioni ha lo
   stesso schema di uno nato dai modelli (colonne, foreign key, indici, vincoli);

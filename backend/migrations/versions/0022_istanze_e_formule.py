@@ -1,4 +1,4 @@
-"""Più istanze della stessa abilità, potenza dei miracoli per grado, ricariche lunghe (docs/migrazione/D61_D73.md;
+"""Più istanze della stessa abilità, potenza dei miracoli per grado, ricariche lunghe (docs/migrazione/archivio/D61_D73.md;
 D61, D62, D63, D64, D67, D73).
 
 Revisione 0022 (precedente: 0021).

@@ -1,4 +1,4 @@
-"""D101 e D103 applicate al codice (docs/migrazione/D101_D103.md), con i numeri scritti nelle decisioni:
+"""D101 e D103 applicate al codice (docs/migrazione/archivio/D101_D103.md), con i numeri scritti nelle decisioni:
 - D101: il progresso assegnato dal Master oltre il 100% del grado X passa uno a uno, senza cambio dei pesi. Spada X
   100% da sola, +10% → nuova Spada al I, 10%; portare la nuova da I a X richiede 900 punti, dati all'una o
   all'altra; l'insight resta com'era (D92): Spada X ricevuta al V → nuova istanza al IV, 34%;

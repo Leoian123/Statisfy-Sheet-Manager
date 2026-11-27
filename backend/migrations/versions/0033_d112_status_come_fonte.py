@@ -1,5 +1,5 @@
 """D112, lo status come fonte: i modificatori e i comportamenti degli status diventano abilità passive concesse
-(docs/migrazione/PIANO_D112.md §4, docs/migrazione/D112_C.md; D112, D82, D81).
+(docs/migrazione/archivio/PIANO_D112.md §4, docs/migrazione/archivio/D112_C.md; D112, D82, D81).
 
 Revisione 0033 (precedente: 0032, fondamenta di D112).
 - **Trasforma** (solo dati):

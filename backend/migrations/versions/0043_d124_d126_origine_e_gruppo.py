@@ -1,4 +1,4 @@
-"""D124 (durata «finché l'origine lo mantiene»), D125 (il gruppo), D126 («insieme»): docs/migrazione/D124_D126.md.
+"""D124 (durata «finché l'origine lo mantiene»), D125 (il gruppo), D126 («insieme»): docs/migrazione/archivio/D124_D126.md.
 
 Revisione 0043 (precedente: 0042).
 - **Espandi**:

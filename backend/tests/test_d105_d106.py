@@ -1,4 +1,4 @@
-"""D105 e D106 riscritte nei termini di D112 (docs/migrazione/PIANO_D112.md §6, docs/migrazione/D112_B.md).
+"""D105 e D106 riscritte nei termini di D112 (docs/migrazione/archivio/PIANO_D112.md §6, docs/migrazione/archivio/D112_B.md).
 
 D105 («una specializzazione non porta bonus alla scheda») e D106 («fuori dalle proprie azioni valgono solo…») non sono
 più regole a parte: **quando un'abilità passiva agisce lo dice la sua condizione**, e il motore la legge in un punto

@@ -1,5 +1,5 @@
-"""D112, pacchetto B: la specializzazione come fonte, e il motore (docs/migrazione/PIANO_D112.md §9.2,
-docs/migrazione/D112_B.md).
+"""D112, pacchetto B: la specializzazione come fonte, e il motore (docs/migrazione/archivio/PIANO_D112.md §9.2,
+docs/migrazione/archivio/D112_B.md).
 
 - una specializzazione concede un'abilità del catalogo, scelta o creata nello stesso gesto, e non rifiuta nulla
   «perché è una specializzazione»;

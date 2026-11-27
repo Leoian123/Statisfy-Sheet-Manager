@@ -1,4 +1,4 @@
-"""D107 — Contrazione: i dati scritti prima del catalogo si buttano (docs/migrazione/D107.md; DECISIONI.md D107, D5, D59).
+"""D107 — Contrazione: i dati scritti prima del catalogo si buttano (docs/migrazione/archivio/D107.md; DECISIONI.md D107, D5, D59).
 
 - le colonne `characters.skills`, `active_skills`, `stats`, `resources`, `titles`, `talents`, `classe`, la colonna
   `npcs.race` e la chiave `razza` di `characters.profile` non esistono più: né nel database, né nei modelli, né nelle

@@ -1,4 +1,4 @@
-"""D91–D95 applicate al codice (docs/migrazione/D91_D95.md), con i numeri scritti nelle decisioni:
+"""D91–D95 applicate al codice (docs/migrazione/archivio/D91_D95.md), con i numeri scritti nelle decisioni:
 - D91: consegnata più in alto, si sale e il proprio percorso diventa insight. Spada II 0% consegnata al V → V, 24,4%;
   nessuna Spada consegnata al V → V, 0%; Spada VI consegnata al IV → VI, +39%; II 50% consegnata al V → V, 36,6%;
 - D92: un insight a chi ha l'abilità solo a X va su un nuovo percorso. Spada X + insight di grado I → nuova Spada al

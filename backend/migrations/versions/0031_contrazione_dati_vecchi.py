@@ -1,4 +1,4 @@
-"""Contrazione: i dati scritti prima del catalogo si buttano (docs/migrazione/D107.md; D107, D5, D59).
+"""Contrazione: i dati scritti prima del catalogo si buttano (docs/migrazione/archivio/D107.md; D107, D5, D59).
 
 Revisione 0031 (precedente: 0030). Solo **contrai**: nessuna tabella nuova, nessuna trasformazione.
 - `characters`: spariscono le colonne `skills` e `active_skills` (skill, skill attive, incantesimi e miracoli scritti

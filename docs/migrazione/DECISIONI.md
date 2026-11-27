@@ -1,6 +1,6 @@
 # Migrazione a entità: decisioni prese
 
-Le decisioni sono del Master/autore del progetto (24/11/2026) e rispondono alle domande di [ANALISI.md](ANALISI.md) §6. Sono vincolanti per lo schema e per il codice.
+Le decisioni sono del Master/autore del progetto (24/11/2026) e rispondono alle domande di [ANALISI.md](archivio/ANALISI.md) §6. Sono vincolanti per lo schema e per il codice.
 **Regola generale: nessun codice finché lo schema delle tabelle e l'elenco delle domande aperte non sono stati approvati.**
 
 ---
@@ -719,6 +719,10 @@ Il miracolo di partenza «Cura» (D16: 50 senza Fede, più 0,1 per punto di Fede
 
 ## D62 — Chiuso un ciclo, l'abilità resta a X; si riapprende con una nuova istanza
 
+> **Superata in parte da D100.** Resta che il ciclo non riporta indietro e che si riapprende con una nuova istanza.
+> Cambia «Il grado di un'abilità con più istanze»: le istanze padroneggiate si fondono in un solo nodo (X + X = XX), e il
+> grado è quello del nodo padroneggiato, o dell'istanza più alta se non c'è. La somma delle istanze a X non vale più.
+
 Risponde alla domanda 1 del passo 7b. Vale per ogni abilità: skill, conoscenze di sfera, incantesimi e miracoli, senza distinzioni per tipo.
 
 **Il ciclo non riporta indietro.**
@@ -1166,6 +1170,10 @@ Risponde alla domanda 2 (parte D88–D90) di «Dopo D83–D90».
 
 ## D93 — Il progresso oltre X passa al percorso successivo
 
+> **Superata in parte da D101.** Resta che il progresso oltre X non si perde e passa all'istanza in apprendimento, o a
+> una nuova. Cambia la conversione: il progresso assegnato passa uno a uno; il cambio dei pesi resta solo per l'insight
+> (D92).
+
 Risponde alla domanda 3 (parte D88–D90) di «Dopo D83–D90». Unifica con D92: una sola regola per «progresso destinato a un'istanza che è già a X», qualunque sia l'origine.
 - L'avanzamento oltre il 100% del grado X non si perde: passa all'istanza più alta della stessa abilità sotto X, o a una nuova istanza se non c'è (come D92).
 - ~~Si converte con la funzione di cambio: i punti in eccesso sono punti di grado X, riportati al grado dell'istanza che li riceve.~~ **Corretto da D101:** il progresso assegnato passa uno a uno; il cambio dei pesi resta solo per l'insight (D92).
@@ -1496,7 +1504,7 @@ Non si usano «passiva di nodo», «passiva generale», «passiva di fine ciclo�
 - Un contrattacco è un'abilità passiva con la sua condizione di innesco, non un comportamento previsto solo da un nodo.
 - Non c'è un elenco di cose che «una specializzazione può fare»: può ciò che può l'abilità che concede.
 
-**Com'è stato fatto.** Piano in [PIANO_D112.md](PIANO_D112.md). Scelte tecniche 2300–2419, qui sotto nel blocco «D112». Revisioni `0032`, `0033`, `0034`. Le domande rimaste sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
+**Com'è stato fatto.** Piano in [PIANO_D112.md](archivio/PIANO_D112.md). Scelte tecniche 2300–2419, qui sotto nel blocco «D112». Revisioni `0032`, `0033`, `0034`. Le domande rimaste sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
 
 **Corretta da D113** per gli status: uno status agisce anche in proprio, non è soltanto una fonte.
 
@@ -1620,7 +1628,7 @@ Solo le domande del secondo tipo riguardano il sistema. La domanda 13 (quando si
 
 ## D120 — Il pezzo «effetto aggiunto» sull'istanza di uno status
 
-Risponde al pezzo 1 di [PIANO_D113.md](PIANO_D113.md) §15 («Sì, il pezzo»). Completa D113 §1.
+Risponde al pezzo 1 di [PIANO_D113.md](archivio/PIANO_D113.md) §15 («Sì, il pezzo»). Completa D113 §1.
 - Un'abilità passiva può dire: «quando applico lo status X, l'istanza porta anche ciò che fa lo status Y, con questa intensità».
 - Si scrive sull'istanza **una volta, alla nascita** (come D114), con la condizione d'uso della passiva; vale per chi porta l'istanza e finisce con lei (scade, si dissolve, si toglie insieme).
 - Per id, con chiavi esterne. Schema proposto in PIANO_D113 §4.6 (tabelle `aggiunta_status` e `status_istanza_aggiunta`).
@@ -1690,7 +1698,7 @@ L'altro viene tolto con l'operazione `rimuovi`.
 **Migrazione.**
 - Il campo categoria sparisce: ogni categoria diventa uno status capostipite e i suoi status ne diventano derivati. «Forma» vale «no». **La conversione si propone all'autore prima di eseguirla.**
 - Si elencano all'autore gli alberi di status esistenti e, per ciascuno, se con queste regole il comportamento cambia rispetto a oggi.
-- **Conversione confermata dall'autore il 26/11/2026**: [PROPOSTA_D122.md](PROPOSTA_D122.md). Il campo `categoria` sparisce; «Forma» dichiara `unibile` = no; l'operazione `trasforma` sparisce (una trasformazione è l'applicazione di uno status derivato da «Forma»); gli status possono avere più genitori (`status_genitore`).
+- **Conversione confermata dall'autore il 26/11/2026**: [PROPOSTA_D122.md](archivio/PROPOSTA_D122.md). Il campo `categoria` sparisce; «Forma» dichiara `unibile` = no; l'operazione `trasforma` sparisce (una trasformazione è l'applicazione di uno status derivato da «Forma»); gli status possono avere più genitori (`status_genitore`).
 
 **Test.** La simulazione dell'autore, aggiornata con la regola «chi resta», diventa test. Albero di riferimento:
 - Afflizione (sì) → Veleno (no) → Veleno debole, Veleno forte
@@ -2005,7 +2013,7 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 144. **Una rigenerazione negativa è la stessa regola con un numero negativo**: nessun campo nuovo. La risorsa non scende mai sotto zero e non sale mai oltre il massimo.
 145. **Ricostruendo la tabella degli status addosso il contatore degli id non riparte**: un id già usato non viene mai dato a un'altra riga (scelta 114).
 146. **«Bagnato» è uno status del catalogo** (D42): negativo, senza effetti propri, serve alle combinazioni. Il modello 54 della Forgia e ogni abilità che lo nomina indicano ora quello. Dove un test aveva bisogno di un'etichetta senza meccanica usa un nome qualsiasi («Unto»).
-147. **Durate suggerite di partenza** (D47): l'elenco è in [PASSO6C2.md](PASSO6C2.md). Sono valori provvisori che correggi dall'editor. Forma, Salvavita e Neutrale non ne hanno: restano finché non vengono rimossi. La migrazione scrive una durata solo dove era vuota.
+147. **Durate suggerite di partenza** (D47): l'elenco è in [PASSO6C2.md](archivio/PASSO6C2.md). Sono valori provvisori che correggi dall'editor. Forma, Salvavita e Neutrale non ne hanno: restano finché non vengono rimossi. La migrazione scrive una durata solo dove era vuota.
 148. **Dove vale la durata suggerita.** Quando il Master dà uno status senza indicarne una (nella schermata il campo parte da lì), per lo status che nasce da una combinazione accettata (D45) e per i due status della morte. Un'abilità continua a dire lei quanti turni dura ciò che applica.
 149. **Fuori dagli scontri un danno o una cura a turno agisce una volta per ogni turno che gli resta** (D48): 3 turni rimasti = 3 scatti, l'ultimo insieme alla scadenza. I momenti si contano dalla durata rimasta: con 18 secondi scatta dopo 6, 12 e 18; cinque secondi non bastano, il sesto sì.
 150. **Lo scatto è lo stesso calcolo dell'inizio turno in uno scontro**, scritto una volta sola: intensità × stack, resistenze, vulnerabilità e marchio, scudi che assorbono, cure ridotte da «Ferita grave», Salvavita. Niente difesa, blocco né critico, come sempre per i danni nel tempo.
@@ -2184,7 +2192,7 @@ Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. 
 
 ### Correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d (500–516)
 
-Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](AUDIT_7.md).
+Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](archivio/AUDIT_7.md).
 
 500. **Una voce della libreria che ha la sua definizione nel catalogo non ne tiene copia.** Nome, effetto, dio, dominio, sfere, categoria, potenza e meccanica si leggono dal catalogo ogni volta che la voce si mostra (`libreria_forgia.dati`). Anche il riepilogo si compone in quel momento: per queste voci la colonna `summary` resta vuota. Così una modifica dal catalogo si vede subito nella libreria.
 501. **Le tre foreign key di `forge_entries`** (revisione 0016). `abilita_id` → `abilita.voce_id` senza `ondelete`: le abilità non si cancellano, si archiviano. `assigned_to` → `characters.id` e `npc_id` → `npcs.id` con `SET NULL`: la voce è della campagna e sopravvive al PG o al PNG. Un indice su ognuna. Un collegamento orfano viene svuotato e segnalato prima di creare il vincolo. Nei dati reali non ce n'erano: la libreria ha una sola voce, un titolo non assegnato.
@@ -2340,7 +2348,7 @@ Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](AUDIT_7.md).
 
 ### Parte B: istanze multiple, grado nella sfera, potenza dei miracoli, ricariche lunghe (D61–D64, D67, D73)
 
-Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
+Riassunto in [D61_D73.md](archivio/D61_D73.md). Revisione `0022`.
 
 **Più istanze della stessa abilità (D62)**
 
@@ -2406,7 +2414,7 @@ Riassunto in [D61_D73.md](D61_D73.md). Revisione `0022`.
 
 ### D81: istanza personale delle abilità concesse e status come fonte (1300–1322)
 
-Riassunto in [D81.md](D81.md). Revisione `0023`.
+Riassunto in [D81.md](archivio/D81.md). Revisione `0023`.
 
 **Livello concesso e progresso personale**
 
@@ -2439,7 +2447,7 @@ Riassunto in [D81.md](D81.md). Revisione `0023`.
 
 ### D88, D89, D90: insight, prestito e blocco, consegne degli status (1400–1426)
 
-Riassunto in [D88_D90.md](D88_D90.md). Revisione `0024`.
+Riassunto in [D88_D90.md](archivio/D88_D90.md). Revisione `0024`.
 
 **La conversione fra gradi**
 
@@ -2485,7 +2493,7 @@ Riassunto in [D88_D90.md](D88_D90.md). Revisione `0024`.
 
 ### D84, D86: passive degli antenati e ricarica dell'abilità (1500–1523)
 
-Riassunto in [D84_D86.md](D84_D86.md). Revisione `0025`.
+Riassunto in [D84_D86.md](archivio/D84_D86.md). Revisione `0025`.
 
 **Le passive degli antenati (D84)**
 
@@ -2522,7 +2530,7 @@ Riassunto in [D84_D86.md](D84_D86.md). Revisione `0025`.
 
 ### D83: le fonti non hanno flag, «Incantatore» è una passiva (1600–1613)
 
-Riassunto in [D83.md](D83.md). Revisione `0026_flag_classi.py`.
+Riassunto in [D83.md](archivio/D83.md). Revisione `0026_flag_classi.py`.
 
 1600. **Un'abilità può portare un flag di comportamento, e lo porta solo una passiva.** Il vocabolario dei flag delle abilità è `catalogo.FLAG_PER_TIPO["abilita"]`, oggi il solo `incantatore`. Un flag dice che cosa è chi **possiede** l'abilità: una passiva vale sempre, quindi possederla basta. Su ogni altro tipo di abilità è rifiutato (422). Gli status tengono i loro flag, com'erano; `incantatore` non è fra quelli: «incantatore finché dura uno status» si ottiene facendo concedere la passiva allo status (D81).
 1601. **La domanda del motore è `pg_abilita.ha_flag(db, portatore, flag)`**: il portatore ha adesso un'istanza di un'abilità che porta quel flag? Conta ogni istanza, sua o concessa; la provenienza non si guarda. Un'abilità vincolata a una fonte persa non ha più la sua istanza (scelta 1002), quindi smette di contare da sé. Un'abilità archiviata conta, come per tutto ciò che si possiede. Non risale le derivazioni: i flag stanno sulle passive, che non hanno rami. `classi.ha_flag` e `classi.pg_ha_flag` non esistono più.
@@ -2543,7 +2551,7 @@ Riassunto in [D83.md](D83.md). Revisione `0026_flag_classi.py`.
 
 ### D99 (schema) e D100: più genitori, fusione dei nodi, passive sotto il loro nodo (1700–1731)
 
-Riassunto in [D99_D100.md](D99_D100.md). Revisione `0027_fusione_nodi.py`.
+Riassunto in [D99_D100.md](archivio/D99_D100.md). Revisione `0027_fusione_nodi.py`.
 
 **Il nodo padroneggiato e i suoi percorsi (D100)**
 
@@ -2588,7 +2596,7 @@ Riassunto in [D99_D100.md](D99_D100.md). Revisione `0027_fusione_nodi.py`.
 
 ### D91–D95: insight in tutti i versi, progresso oltre X, riapprendere, insight una volta (1800–1819)
 
-Riassunto in [D91_D95.md](D91_D95.md). Revisione `0028_insight_d91_d95.py`.
+Riassunto in [D91_D95.md](archivio/D91_D95.md). Revisione `0028_insight_d91_d95.py`.
 
 **Consegnata più in alto (D91)**
 
@@ -2631,7 +2639,7 @@ Riassunto in [D91_D95.md](D91_D95.md). Revisione `0028_insight_d91_d95.py`.
 
 ### D96, D97, D98: ricarica dal primo uso, ricarica che resta, specializzazioni e usi (1900–1917)
 
-Riassunto in [D96_D98.md](D96_D98.md). Revisione `0029`.
+Riassunto in [D96_D98.md](archivio/D96_D98.md). Revisione `0029`.
 
 **La ricarica parte dal primo uso (D96)**
 
@@ -2664,7 +2672,7 @@ Riassunto in [D96_D98.md](D96_D98.md). Revisione `0029`.
 
 ### Integrazione di D91–D98 con la fusione dei nodi (1950–1958)
 
-Unione di D91–D95 e di D96–D98 sopra D99–D100. Riassunti in [D91_D95.md](D91_D95.md), [D96_D98.md](D96_D98.md) e [D99_D100.md](D99_D100.md).
+Unione di D91–D95 e di D96–D98 sopra D99–D100. Riassunti in [D91_D95.md](archivio/D91_D95.md), [D96_D98.md](archivio/D96_D98.md) e [D99_D100.md](archivio/D99_D100.md).
 
 1950. **La catena delle revisioni è 0026 → 0027 → 0028 → 0029.** Chiude le scelte 1819 e 1917. I test di ogni revisione verificano il proprio id; l'ultima è la `0029`.
 1951. **`pg_abilita.istanza_in_apprendimento` è una sola: quella di D100.** La usano l'insight (D92), l'avanzamento oltre X (D93) e `oltre_x`. Rispetto a quella scritta con D91–D95:
@@ -2690,7 +2698,7 @@ Unione di D91–D95 e di D96–D98 sopra D99–D100. Riassunti in [D91_D95.md](D
 
 ### D101, D103: eccesso oltre X uno a uno, istanze tenute separate (2000–2013)
 
-Riassunto in [D101_D103.md](D101_D103.md). Nessuna revisione dello schema.
+Riassunto in [D101_D103.md](archivio/D101_D103.md). Nessuna revisione dello schema.
 
 **Il progresso assegnato oltre X (D101)**
 
@@ -2714,7 +2722,7 @@ Riassunto in [D101_D103.md](D101_D103.md). Nessuna revisione dello schema.
 
 ### D102, D104: occasione di una vincolata, usi calcolati sul momento (2050–2057)
 
-Riassunto in [D102_D104.md](D102_D104.md). Nessuna revisione: lo schema non cambia. Il codice faceva già ciò che le due decisioni chiedono; sono stati aggiunti solo i test (`test_d102_d104.py`) e una nota in `ricariche.py`.
+Riassunto in [D102_D104.md](archivio/D102_D104.md). Nessuna revisione: lo schema non cambia. Il codice faceva già ciò che le due decisioni chiedono; sono stati aggiunti solo i test (`test_d102_d104.py`) e una nota in `ricariche.py`.
 
 **L'occasione di una concessione vincolata (D102)**
 
@@ -2732,7 +2740,7 @@ Riassunto in [D102_D104.md](D102_D104.md). Nessuna revisione: lo schema non camb
 
 ### D105, D106: specializzazioni e passive generali (2100–2149)
 
-Riassunto in [D105_D106.md](D105_D106.md). Revisione `0030_status_specializzazioni.py`. I numeri 2134–2149 sono liberi.
+Riassunto in [D105_D106.md](archivio/D105_D106.md). Revisione `0030_status_specializzazioni.py`. I numeri 2134–2149 sono liberi.
 
 > **Tutto il blocco è superato da D112** (scelte 2100–2133). Restano scritte come storia. In breve:
 > - i rifiuti di D105 (2100–2106, 2131, 2132) non ci sono più: una specializzazione concede un'abilità, e l'abilità
@@ -2806,7 +2814,7 @@ Riassunto in [D105_D106.md](D105_D106.md). Revisione `0030_status_specializzazio
 
 ### D107: contrazione dei dati scritti prima del catalogo (2200–2249)
 
-Riassunto in [D107.md](D107.md).
+Riassunto in [D107.md](archivio/D107.md).
 
 **La revisione 0031**
 
@@ -2857,7 +2865,7 @@ Riassunto in [D107.md](D107.md).
 
 ### D112: ogni variazione è un'abilità concessa da una fonte (2300–2419)
 
-Piano in [PIANO_D112.md](PIANO_D112.md). Cinque pacchetti, ognuno con il suo file: [D112_A.md](D112_A.md) (fondamenta), [D112_B.md](D112_B.md) (la specializzazione come fonte e il motore), [D112_C.md](D112_C.md) (lo status come fonte), [D112_D.md](D112_D.md) (interfaccia e parole), [D112_E.md](D112_E.md) (i comportamenti da ogni fonte, **in scrittura**). Revisioni `0032` (A), `0033` (C), `0034` (B). I numeri 2344–2359 e 2387–2389 sono liberi.
+Piano in [PIANO_D112.md](archivio/PIANO_D112.md). Cinque pacchetti, ognuno con il suo file: [D112_A.md](archivio/D112_A.md) (fondamenta), [D112_B.md](archivio/D112_B.md) (la specializzazione come fonte e il motore), [D112_C.md](archivio/D112_C.md) (lo status come fonte), [D112_D.md](archivio/D112_D.md) (interfaccia e parole), [D112_E.md](archivio/D112_E.md) (i comportamenti da ogni fonte, **in scrittura**). Revisioni `0032` (A), `0033` (C), `0034` (B). I numeri 2344–2359 e 2387–2389 sono liberi.
 
 In breve:
 - una **specializzazione** indica un'abilità del catalogo e la concede; non ha effetti né modificatori suoi;
@@ -2965,7 +2973,7 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 
 **Pacchetto E — i comportamenti da ogni fonte (2400–2419)**
 
-Dettagli in [D112_E.md](D112_E.md). Il motore legge i comportamenti da ogni abilità passiva posseduta, qualunque fonte la conceda (piano §10), rispettando la condizione d'uso e senza contare due volte ciò che arriva da uno status. Chiude i limiti della scelta 2373 e del punto 8 di §4.3 del piano. Nessuna revisione.
+Dettagli in [D112_E.md](archivio/D112_E.md). Il motore legge i comportamenti da ogni abilità passiva posseduta, qualunque fonte la conceda (piano §10), rispettando la condizione d'uso e senza contare due volte ciò che arriva da uno status. Chiude i limiti della scelta 2373 e del punto 8 di §4.3 del piano. Nessuna revisione.
 
 2400. **La via scelta: l'abilità passiva porta i suoi comportamenti, e `statuses`/`has` li leggono.**
 2401. **La forma di ciò che `statuses` restituisce per una passiva.**
@@ -2993,7 +3001,7 @@ Dettagli in [D112_E.md](D112_E.md). Il motore legge i comportamenti da ogni abil
 
 ### D113–D122 (2500–2649)
 
-Piano in [PIANO_D113.md](PIANO_D113.md). Quattro pacchetti per D113–D119, ognuno con il suo file: [D113_A.md](D113_A.md) (lo status agisce in proprio), [D113_B.md](D113_B.md) (effetti in corso e permanenti, contributo di una statistica, tetto), [D113_C.md](D113_C.md) (anatomia di una fonte), [D113_D.md](D113_D.md) (Fortuna nei tiri, ricariche delle passive, «alla scadenza applica», Re dei Giochi); più [D120_D122.md](D120_D122.md) (effetto aggiunto, dato di un comportamento, regola di ramo). Revisioni `0036` (A), `0037` (B), `0038` (C), `0039` (D, fase 2), `0040` (D120), `0041` (D121), `0042` (D122). I numeri 2580–2599, 2607–2609 e 2635–2649 sono liberi.
+Piano in [PIANO_D113.md](archivio/PIANO_D113.md). Quattro pacchetti per D113–D119, ognuno con il suo file: [D113_A.md](archivio/D113_A.md) (lo status agisce in proprio), [D113_B.md](archivio/D113_B.md) (effetti in corso e permanenti, contributo di una statistica, tetto), [D113_C.md](archivio/D113_C.md) (anatomia di una fonte), [D113_D.md](archivio/D113_D.md) (Fortuna nei tiri, ricariche delle passive, «alla scadenza applica», Re dei Giochi); più [D120_D122.md](archivio/D120_D122.md) (effetto aggiunto, dato di un comportamento, regola di ramo). Revisioni `0036` (A), `0037` (B), `0038` (C), `0039` (D, fase 2), `0040` (D120), `0041` (D121), `0042` (D122). I numeri 2580–2599, 2607–2609 e 2635–2649 sono liberi.
 
 In breve:
 - uno **status** agisce in proprio: comportamenti e righe di modificatore stanno sullo status. Può anche concedere abilità, con le regole di ogni concessione;
@@ -3144,7 +3152,7 @@ Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacc
 
 ### D123–D132 (2700–2849)
 
-Tre pacchetti, ognuno con il suo file: [D124_D126.md](D124_D126.md) (scelte 2700–2733), [D127_D130.md](D127_D130.md) (2750–2791), [D131_D132.md](D131_D132.md) (2800–2830). Revisioni `0043`, `0044`, `0045`.
+Tre pacchetti, ognuno con il suo file: [D124_D126.md](archivio/D124_D126.md) (scelte 2700–2733), [D127_D130.md](archivio/D127_D130.md) (2750–2791), [D131_D132.md](archivio/D131_D132.md) (2800–2830). Revisioni `0043`, `0044`, `0045`.
 
 In breve:
 - una **durata nuova, «finché l'origine lo mantiene»** (`status_istanza.finche_origine`, `Azione.finche_origine` nelle meccaniche): l'istanza ricorda chi la mantiene (PG, PNG o esemplare) e con quale abilità. Un'unica funzione fuori dagli scontri (`status_istanze.controlla_mantenuti`) e il motore in scontro la tolgono con `rimuovi`;
@@ -3153,8 +3161,6 @@ In breve:
 - **la forma dell'applicazione di uno status** (`app/applicazione.py`: `CampiApplicazione`, `Applicazione`), usata dall'applicazione a mano e da «alla scadenza applica» (tabella `status_alla_scadenza`). Le meccaniche delle abilità hanno ancora la loro forma (vedi DA_RIVEDERE);
 - l'**avviso** dell'editor quando si aggiunge come effetto uno status che concede abilità (D132).
 
-## Domande aperte (da non decidere da soli)
+## Domande aperte
 
-**Nessuna domanda aperta sullo schema.** A1–A23 sono chiuse (D10–D31 e "Scelte tecniche"). Resta l'approvazione dello schema in [SCHEMA.md](SCHEMA.md).
-
-Le domande sulle regole del gioco emerse mentre la migrazione procedeva sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md): finché non rispondi vale il comportamento di oggi. **Aperte adesso: quelle di «Dopo D113–D122» (quelle di «Dopo D107–D112» hanno risposta in D113–D119).**
+Nessuna. Le domande sulle regole del gioco nate durante la migrazione sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), tutte con risposta (l'ultima sezione, «Dopo D113–D122», ha risposta in D123–D132). I punti da guardare sono in [DA_RIVEDERE.md](DA_RIVEDERE.md).

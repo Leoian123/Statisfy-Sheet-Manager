@@ -1,4 +1,4 @@
-"""Insight, prestito e blocco, consegne degli status (docs/migrazione/D88_D90.md; D88, D89, D90).
+"""Insight, prestito e blocco, consegne degli status (docs/migrazione/archivio/D88_D90.md; D88, D89, D90).
 
 Revisione 0024 (precedente: 0023).
 - **Espandi**:

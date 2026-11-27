@@ -1,5 +1,5 @@
 """Passo 6c-2 della migrazione a entità: le risposte D42 e D47–D54 applicate al codice dei passi 4–6
-(docs/migrazione/DECISIONI.md, docs/migrazione/PASSO6C2.md).
+(docs/migrazione/DECISIONI.md, docs/migrazione/archivio/PASSO6C2.md).
 
 - D42: «Bagnato» è uno status del catalogo;
 - D47: gli status di partenza hanno una durata suggerita;

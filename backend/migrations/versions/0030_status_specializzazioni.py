@@ -1,4 +1,4 @@
-"""Uno status porta le specializzazioni dell'azione che lo ha creato (docs/migrazione/D105_D106.md; D106).
+"""Uno status porta le specializzazioni dell'azione che lo ha creato (docs/migrazione/archivio/D105_D106.md; D106).
 
 Revisione 0030 (precedente: 0029).
 - **Espandi** (D106): tabella `status_istanza_specializzazione`. Una riga dice «questa istanza di status è nata da

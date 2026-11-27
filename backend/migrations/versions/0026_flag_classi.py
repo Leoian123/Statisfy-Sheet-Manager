@@ -1,4 +1,4 @@
-"""Le classi non hanno flag: «Incantatore» è una passiva concessa (docs/migrazione/D83.md; D83, D80, D82).
+"""Le classi non hanno flag: «Incantatore» è una passiva concessa (docs/migrazione/archivio/D83.md; D83, D80, D82).
 
 Revisione 0026 (precedente: 0025).
 - **Espandi**: `classe.scelta_creazione` (vero / falso, predefinito falso). «Si può scegliere creando un personaggio»

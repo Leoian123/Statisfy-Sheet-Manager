@@ -1,5 +1,5 @@
 """D131 («alla scadenza applica» contiene un'applicazione di status completa) e D132 (un effetto aggiunto non porta le
-concessioni). docs/migrazione/D131_D132.md.
+concessioni). docs/migrazione/archivio/D131_D132.md.
 
 Il caso di D131: «Veleno» che alla scadenza applica «Debolezza», intensità 20%, durata un'ora. Alla fine del veleno
 il portatore ha Debolezza al 20% per un'ora, in uno scontro e fuori (il tempo che passa)."""

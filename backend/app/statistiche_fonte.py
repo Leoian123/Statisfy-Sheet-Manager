@@ -1,4 +1,4 @@
-"""Le statistiche che una fonte dà (D113 §3; docs/migrazione/PIANO_D113.md §6, D113_C.md).
+"""Le statistiche che una fonte dà (D113 §3; docs/migrazione/archivio/PIANO_D113.md §6, D113_C.md).
 
 È **il solo modulo che legge e scrive `fonte_statistica` e `dono_statistica`**.
 

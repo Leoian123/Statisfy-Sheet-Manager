@@ -1,5 +1,5 @@
 """D127 (nessun danno senza tipo), D128 (il danno riflesso ha un tipo), D129 (la quota del legame conserva il tipo del
-colpo), D130 (l'esecuzione non è un danno). docs/migrazione/D127_D130.md."""
+colpo), D130 (l'esecuzione non è un danno). docs/migrazione/archivio/D127_D130.md."""
 import random
 
 import pytest
