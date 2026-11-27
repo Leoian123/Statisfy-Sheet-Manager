@@ -16,8 +16,8 @@ export function ApplicazioneEditor({ id, b, set, status, vuoto, suggerita }: {
   const scelte = status.filter((s) => !s.archiviata || s.id === b.status_id).sort((x, y) => norm(x.nome).localeCompare(norm(y.nome), "it"));
   const spento = b.status_id == null;
   return (
-    <span className="ct-colore">
-      <select className="input" id={`${id}-s`} value={b.status_id ?? ""} aria-label="Status da applicare"
+    <span className="ct-applica">
+      <select className="input ct-applica-status" id={`${id}-s`} value={b.status_id ?? ""} aria-label="Status da applicare"
               onChange={(e) => {
                 const sid = e.target.value ? Number(e.target.value) : null;
                 set({ status_id: sid, ...(sid != null && b.tipo === "tempo" && !b.durata.trim() ? suggerita?.(sid) ?? {} : {}) });
@@ -42,7 +42,7 @@ export function ApplicazioneEditor({ id, b, set, status, vuoto, suggerita }: {
       <input className="input num" inputMode="numeric" value={b.stack} aria-label="Stack" title="Stack (vuoto = 1)" placeholder="×1"
              disabled={spento} onChange={(e) => set({ stack: e.target.value })} />
       <input className="input num" inputMode="decimal" value={b.valore} aria-label="Intensità" title="Intensità (vuota = 0)"
-             placeholder="intensità" disabled={spento} onChange={(e) => set({ valore: e.target.value })} />
+             placeholder="int. 0" disabled={spento} onChange={(e) => set({ valore: e.target.value })} />
       <input className="input num" inputMode="decimal" value={b.probabilita} aria-label="Probabilità %" title="Probabilità in % (vuota = 100%)"
              placeholder="100%" disabled={spento} onChange={(e) => set({ probabilita: e.target.value })} />
     </span>

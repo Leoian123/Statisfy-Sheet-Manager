@@ -1168,7 +1168,8 @@ Dettagli nei file dei pacchetti: [D124_D126.md](D124_D126.md), [D127_D130.md](D1
 
 **Da guardare prima di tutto**
 
-1. **Le schermate nuove non sono state aperte in un browser**: Mondo → Catalogo → Gruppi, «Esce dallo scontro» e «Smetti: …» nella scheda dello scontro, il campo «Alla scadenza applica» con l'applicazione completa, il tipo di danno obbligatorio nell'editor delle meccaniche e nel dato dei comportamenti, l'avviso di D132.
+1. **Schermate provate nel browser il 27/11** su una copia dei dati veri (porta 8051, account Master di prova solo sulla copia): Gruppi (apri, aggiungi un PNG, salva), «Alla scadenza applica» di All In, tipo di danno obbligatorio su Spine e sul danno a turno di una passiva, «Esce dallo scontro», chiusura dello scontro, riposo del gruppo con i PG proposti. Corretti tre difetti di impaginazione: la riga di «Alla scadenza applica» era illeggibile (menu schiacciati), i comportamenti lunghi nella pagina Abilità allargavano la pagina (scorrimento orizzontale), il nome della creatura in «Scontro al volo» era largo pochi pixel. **Non provati nel browser**: il pulsante «Smetti: …» (serve uno status mantenuto in scontro), l'avviso di D132 (nei dati nessuno status concede abilità), l'editor delle meccaniche.
+   - In campo, chi è uscito dallo scontro si vede ancora come gli altri (la scheda dice «uscito» e l'ordine dei turni lo toglie).
 2. **«Invulnerabile» non ferma più l'esecuzione** (D130: l'esecuzione non è un danno). Oggi la fermava.
 3. **«Spine» ha il tipo `fisico`** (confermato il 27/11): il danno riflesso ora è ridotto dalle resistenze al fisico di chi colpisce. Prima nessuna resistenza lo toccava.
 4. **Danno riflesso e quota del legame contano nei totali di danno subìto dello scontro.** Prima no.

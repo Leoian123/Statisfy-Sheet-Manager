@@ -28,6 +28,11 @@
 .ct-colore { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .ct-colore > .input { flex: 1 1 0; min-width: 0; }
 .ct-colore > .num { flex: 0 1 90px; }
+/* L'applicazione di uno status (ApplicazioneEditor): lo status su una riga sua, il resto va a capo senza schiacciarsi */
+.ct-applica { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.ct-applica > .input { flex: 1 1 96px; min-width: 72px; }
+.ct-applica > .ct-applica-status { flex-basis: 100%; }
+.ct-applica > .num { flex: 1 1 72px; }
 .ct-tinta { flex: 0 0 38px; width: 38px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; }
 
 /* regole di rigenerazione: una riga per contesto, il modulo si apre sotto */
