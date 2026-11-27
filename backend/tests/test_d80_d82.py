@@ -159,7 +159,8 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     rev = revisione()
     assert (rev.revision, rev.down_revision) == ("0021", "0020") and rev.RARITA == rules.RARITA_CHIAVI
     # D81: dopo la 0021 anche lo status è una fonte di concessioni; dalla 0033 (D112) nemmeno lui porta modificatori suoi
-    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"status"} == set(concessioni._fonti_registrate()) - {"status"}
+    # D137 (0046): anche il dio è una fonte, e non porta modificatori suoi
+    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"dio"} == set(concessioni._fonti_registrate()) - {"status", "dio"}
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):

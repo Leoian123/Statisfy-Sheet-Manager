@@ -3,6 +3,7 @@ import type { AbilitaConosciuta, Insight } from "./pgAbilita";
 import type { Contributo, Spiegazione } from "./modificatori";
 import type { TalentoPosseduto } from "./talenti";
 import type { TitoloPosseduto } from "./titoli";
+import type { Devozione } from "./devozione";
 import type { ClassePosseduta, RazzaPosseduta } from "./classi";
 
 export type Role = "master" | "player";
@@ -212,6 +213,8 @@ export interface Character {
   titoli: TitoloPosseduto[];
   /** I talenti del catalogo che possiede (passo 10), ognuno con la rarità a cui lo possiede. */
   talenti: TalentoPosseduto[];
+  /** D137: gli dei di cui è devoto, con ciò che ognuno dà. */
+  devozioni?: Devozione[];
   inventory: InventoryItem[];
   pets: Pet[];
   curses: Curse[];
@@ -340,6 +343,8 @@ export interface Npc {
   /** Sezione PNG: comparsa → scheda → completa. I PNG scritti a mano prima della sezione sono «completa» senza scheda. */
   dettaglio?: "comparsa" | "scheda" | "completa";
   scheda?: import("./png").Scheda | null;
+  /** D137: gli dei di cui è devoto, con ciò che ognuno dà. */
+  devozioni?: Devozione[];
 }
 
 export interface Issue {

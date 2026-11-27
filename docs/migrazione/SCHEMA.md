@@ -1,6 +1,6 @@
 # Schema delle tabelle
 
-**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0045` (D1–D132). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
+**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0046` (D1–D137). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
 Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
@@ -140,6 +140,7 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 **`dominio`** (D41): nessuna colonna oltre a `voce`. È il dominio divino, il contraltare divino della sfera. Seed: Luce e Ombra.
 
 **`dio`**: `dominio_id FK dominio NULL`, `epiteto`, `tono`, `voti JSON` (testo). Seed: `rules.GODS`. I miracoli e il favore puntano al dio per id (D16). La vecchia colonna di testo `dominio` resta nel database com'era, non più letta, finché non confermi di toglierla.
+**D137: il dio è una fonte, come una classe.** Ciò che dà sono righe di `fonte_statistica` (§3.7e) e di `concessione` (§3.7b) con `fonte_id` = il dio, senza colonne nuove; chi lo riceve è chi gli è devoto (`devozione`, §4.5c).
 
 **Tipi di danno (D41).** Nessuna tabella: un tipo di danno è sempre un riferimento.
 - È uno dei tre tipi di sistema (`fisico`, `magico`, `puro`: vocabolario chiuso) oppure l'id della voce da cui nasce: una sfera, un dominio divino, uno status.
@@ -563,6 +564,9 @@ Fatto al passo 9, con in più un vincolo CHECK (`unico_blocco` è NULL oppure ug
 
 Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHECK «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, talento_id)` e `UNIQUE(npc_id, talento_id)`, `rarita` chiave o NULL (CHECK). La rarità parte da quella della definizione (scelta tecnica 804). **D76**: quella della definizione è la minima; la rarità posseduta non è mai vuota né sotto (scelta 1013).
 
+### 4.5c `devozione` (D137, revisione `0046`)
+`(id, pg_id FK characters NULL, npc_id FK npcs NULL, dio_id FK dio, acquisito_at)`. Il portatore è un PG oppure un PNG (CHECK `ck_devozione_portatore`, «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, dio_id)` e `UNIQUE(npc_id, dio_id)`: un personaggio può essere devoto di più dei, di ognuno una volta. La scrive solo `app/devozione.py`, che registra il dio come fonte in `app/concessioni.py` come fanno titoli e talenti: finché la riga c'è valgono le concessioni vincolate del dio; le non vincolate si consegnano quando la riga nasce. Dettagli in [D137.md](archivio/D137.md).
+
 ### 4.6 `status_istanza` (D4)
 | Colonna | Note |
 |---|---|
@@ -693,7 +697,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0045`
+### 4.10 Le revisioni dalla `0031` alla `0046`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -712,6 +716,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0043_d124_d126_origine_e_gruppo` | D124, D125, D126 | Su `status_istanza` `finche_origine` (CHECK con `durata_s` vuoto), `usata_da_npc_id`, `usata_da_creatura_id`; su `status` `durata_suggerita_origine`; tabelle `gruppo` e `gruppo_membro`. Dati: «Gruppo di Alba Chiara» con tutti i PG, se non c'è un gruppo. | Colonne e tabelle si tolgono (il registro dice quante righe); un'istanza «finché l'origine lo mantiene» diventa perenne. |
 | `0044_d127_danno_con_tipo` | D127, D128 | Solo dati, nessuna colonna: lo status di base del danno riflesso (la prima definizione senza genitore con `riflesso`; sui dati veri «Spine») senza un tipo riceve il tipo di partenza `fisico`. Il registro elenca gli altri status e le passive che infliggono danno senza tipo (sui dati veri nessuno). Scritta con `down_revision = '0042'`: all'unione `'0043'`. | Il tipo di partenza si toglie, se è ancora quello scritto dalla revisione. |
 | `0045_d131_alla_scadenza_applicazione` | D131 | Tabella `status_alla_scadenza` (§3.6d): «alla scadenza applica» è un'applicazione di status completa. Ogni coppia delle colonne della `0039` diventa una riga con quella durata in secondi e i campi vuoti (uno stack, intensità 0, probabilità 100%); poi le colonne e `ck_status_alla_scadenza` si tolgono. Sui dati veri: «All In» → «Sfortuna» per 86400 secondi, invariato. | Le colonne tornano con le righe in secondi; si perdono (il registro lo dice) le righe perenni, «finché l'origine lo mantiene» o senza durata, e stack, intensità e probabilità diversi da quelli vuoti. |
+| `0046_d137_devozione` | D137 | Tabella `devozione` (§4.5c): un PG o un PNG devoto di un dio, una volta per coppia. Nessun dato si converte: nei dati veri non c'è nessuna devozione e nessun dio concede ancora nulla. | La tabella si toglie; le devozioni si perdono (il registro dice quante). Le righe di `concessione` e `fonte_statistica` scritte su un dio restano, e il programma di prima non le legge. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 
@@ -1321,3 +1326,8 @@ Dettagli in [D99_D100.md](archivio/D99_D100.md). **I punti 1703–1705 sono rivi
 - **L'esecuzione non è un danno**: porta la vita a zero; «Salvavita» la ferma ancora, «Invulnerabile» no (da rivedere). (D130)
 - **«Alla scadenza applica» è un'applicazione completa**: status, durata, stack, intensità, probabilità. (D131)
 - **Un effetto aggiunto non porta le concessioni** dello status aggiunto; l'editor lo avvisa. (D132)
+
+### Il dio come fonte e la devozione (D137)
+
+- **Il dio dà come una classe**: statistiche che dà, miracoli, abilità e status concessi, vincolati o no. Si scrive nella scheda del dio, in Mondo → Magia → Dei e domini.
+- **La devozione**: il Master rende un PG (scheda, sezione «Devozione») o un PNG (archivio dei PNG) devoto di uno o più dei, e la toglie. Ciò che il dio concede in modo vincolato va e viene con la devozione; il resto si consegna una volta e resta. Sui dati veri nessuno è ancora devoto di nessuno.

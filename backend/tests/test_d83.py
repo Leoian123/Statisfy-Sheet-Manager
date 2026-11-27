@@ -167,7 +167,7 @@ def test_sources_refuse_behaviour_flags(client, master):
             with pytest.raises(catalogo.VoceNonValida):
                 catalogo.imposta_flags(db, v, [FLAG], abilita.FLAG)
         db.rollback()
-    assert set(catalogo.TIPI_SENZA_FLAG) == {"classe", "razza", "titolo", "talento"} and "classe" not in catalogo.FLAG_PER_TIPO
+    assert set(catalogo.TIPI_SENZA_FLAG) == {"classe", "razza", "titolo", "talento", "dio"} and "classe" not in catalogo.FLAG_PER_TIPO
     assert "scelta_creazione" not in catalogo.FLAGS and not hasattr(classi, "pg_ha_flag")
 
 
@@ -231,7 +231,7 @@ def test_revision_0026_has_no_app_imports_and_no_textual_sql():
     rev = revisione()
     assert rev.revision == "0026" and rev.PASSIVA == abilita.SEED_INCANTATORE and rev.TIPO_PASSIVA == abilita.TIPO_CON_FLAG
     # dalla 0033 (D112) una passiva porta anche i comportamenti
-    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG)
+    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG) - {"dio"}  # D137: il dio è una fonte dalla 0046
 
 
 def _flag(conn, rev) -> set[tuple[str, str]]:

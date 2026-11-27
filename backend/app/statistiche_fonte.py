@@ -37,8 +37,8 @@ from . import calcolo, rules
 from .models import Character, DonoStatistica, FonteStatistica, Npc, Statistica, Voce
 
 Portatore = Character | Npc
-# Le fonti che hanno una lista di statistiche (D113 §3). Uno status agisce in proprio con i suoi modificatori (D113 §1)
-TIPI_FONTE = ("titolo", "talento", "classe", "razza")
+# Le fonti che hanno una lista di statistiche (D113 §3, D137). Uno status agisce in proprio con i suoi modificatori (D113 §1)
+TIPI_FONTE = ("titolo", "talento", "classe", "razza", "dio")  # D137: il dio è una fonte come una classe
 MAX_RIGHE = 50
 VALORE_MAX = 1e9
 COLONNA = {Character: "pg_id", Npc: "npc_id"}

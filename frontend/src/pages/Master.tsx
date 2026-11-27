@@ -6,6 +6,7 @@ import type { Campaign, CampaignQuest, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
+import { DevozioniPng } from "../components/Devozioni";
 import { RarityChip } from "../components/RarityChip";
 import { LegamiWin } from "../components/LegamiGestione";
 import { TempoWin } from "../components/TempoWin";
@@ -317,6 +318,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
                 <div className="kv"><span className="label">Ruolo</span><span className="v">{sel.role}</span></div>
               </div>
               <RazzaPng key={sel.id} npc={sel} onChange={replace} />
+              <DevozioniPng key={`d${sel.id}`} npc={sel} onChange={replace} />
               {!sel.scheda && <div className="field">
                 <label className="label" htmlFor="ms-npc-trust">Fiducia verso il gruppo</label>
                 <select className="input" id="ms-npc-trust" value={sel.trust} disabled={busy} onChange={(e) => setTrust(e.target.value as Trust)}>

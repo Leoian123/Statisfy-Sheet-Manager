@@ -21,7 +21,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import abilita, catalogo as voci, creature, dei, modificatori, risorse, rules, sfere, statistiche, status
+from .. import abilita, catalogo as voci, creature, dei, devozione, modificatori, risorse, rules, sfere, statistiche, status
+from .. import concessioni as CONC
+from .. import statistiche_fonte as SF
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
@@ -32,7 +34,7 @@ Nome = Field(min_length=1, max_length=120)
 Testo = Field(None, max_length=4000)
 Alias = Field(None, max_length=20)
 ERRORI = (statistiche.StatisticaNonValida, risorse.RisorsaNonValida, sfere.SferaNonValida, dei.DioNonValido,
-          creature.CreaturaNonValida, status.StatusNonValido, voci.VoceNonValida)
+          creature.CreaturaNonValida, status.StatusNonValido, voci.VoceNonValida, devozione.DevozioneNonValida)
 
 
 class Corpo(BaseModel):
@@ -416,11 +418,17 @@ class DominioModifica(Corpo):
 
 
 Voti = Field(None, max_length=30)
+TRATTI = ("statistiche", "concessioni", "bonus", "modificatori")  # D137: ciò che il dio dà, lo scrive app/devozione.py
 
 
 class DioIn(Corpo):
     """`dominio_id` = il dominio divino, per id (vuoto: non ne ha). `ambito` = ciò su cui regna. `affini` = le nature
-    di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di testi."""
+    di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di testi.
+    **Ciò che il dio dà** (D137: il dio è una fonte, come una classe), come per titoli, talenti, classi e razze:
+    `statistiche` = le statistiche che dà [{statistica_id, valore, vincolata}] (D113 §3, l'elenco intero);
+    `concessioni` = [{id?, oggetto_id, vincolata, parametri, limite_consegne}] (l'elenco intero); `bonus` = [{nome?,
+    vincolata, modificatori}]: ogni bonus diventa una passiva concessa, e si aggiunge (D82). `modificatori` è
+    rifiutato se non è vuoto: un dio non porta modificatori diretti."""
     nome: str = Nome
     dominio_id: int | None = None
     epiteto: str | None = Field(None, max_length=120)
@@ -430,6 +438,10 @@ class DioIn(Corpo):
     affini: list[str] | None = Field(None, max_length=20)
     originario: bool = False
     alias: list[str] | None = Alias
+    statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)
+    concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    modificatori: list | None = None
 
 
 class DioModifica(Corpo):
@@ -442,10 +454,16 @@ class DioModifica(Corpo):
     affini: list[str] | None = Field(None, max_length=20)
     originario: bool | None = None
     alias: list[str] | None = Alias
+    statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)
+    concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    modificatori: list | None = None
 
 
 def _magia(db: Session, **extra) -> dict:
-    return {**extra, "sfere": sfere.per_editor(db), "domini": dei.domini_editor(db), "dei": dei.per_editor(db),
+    # D137: ogni dio con ciò che dà (statistiche, concessioni) e chi gli è devoto; ciò che l'editor può concedere
+    return {**extra, "sfere": sfere.per_editor(db), "domini": dei.domini_editor(db),
+            "dei": devozione.con_tratti(db, dei.per_editor(db)), **devozione.per_editor(db),
             "giudizi": [{"key": k, "nome": v["name"], "tono": v["tone"]} for k, v in rules.COMPAT_LEVELS.items()],
             "nature": [{"key": n["key"], "nome": n["name"], "testo": n["text"]} for n in rules.MIRACLE_NATURES]}
 
@@ -551,16 +569,36 @@ def crea_dio(data: DioIn, user: User = Depends(current_user), db: Session = Depe
              epiteto=data.epiteto or "", tono=data.tono or "", ambito=(data.ambito or "").strip() or None,
              voti=data.voti or [], affini=affini, originario=data.originario, creata_da=user.id)
     _fai(dei.modifica, db, g.voce_id, alias=data.alias or ())
+    note = _fai(devozione.tratti, db, g.voce_id, creata_da=user.id, **_tratti_dio(data))
     db.commit()
-    return _magia(db, id=g.voce_id)
+    return _magia(db, id=g.voce_id, note=note)
+
+
+def _tratti_dio(data: BaseModel) -> dict:
+    """Ciò che il dio dà, dai campi presenti nella richiesta (D137), nella forma di `devozione.tratti`."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set}
+    if campi.get("modificatori"):
+        raise HTTPException(422, f"{CONC.SENZA_MODIFICATORI} {SF.AIUTO_BONUS}")
+    out: dict = {}
+    if "statistiche" in campi:
+        out["statistiche"] = SF.righe_di(campi["statistiche"]) or []
+    if "concessioni" in campi:
+        out["concessioni_"] = CONC.righe_di(campi["concessioni"]) or []
+    if "bonus" in campi:
+        out["bonus"] = CONC.bonus_di(campi["bonus"]) or []
+    return out
 
 
 @router.patch("/dei/{dio_id}")
-def modifica_dio(dio_id: int, data: DioModifica, db: Session = Depends(get_db)):
-    """Il dominio si indica per id; `null` lo toglie. Cambiando il nome, quello di prima resta fra gli altri nomi."""
-    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data), "originario"))
+def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il dominio si indica per id; `null` lo toglie. Cambiando il nome, quello di prima resta fra gli altri nomi.
+    Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137) vale subito per tutti i suoi devoti (D135): le
+    note dicono che cosa è stato consegnato."""
+    tratti = _tratti_dio(data)
+    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "originario"))
+    note = _fai(devozione.tratti, db, dio_id, creata_da=user.id, **tratti)
     db.commit()
-    return _magia(db, id=dio_id)
+    return _magia(db, id=dio_id, note=note)
 
 
 @router.post("/dei/{dio_id}/archivia")

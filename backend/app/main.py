@@ -20,6 +20,7 @@ from .routers import classi as rotte_classi
 from .routers import razze as rotte_razze
 from .routers import richieste_abilita as rotte_richieste_abilita
 from .routers import talenti as rotte_talenti
+from .routers import devozione as rotte_devozione
 from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
@@ -84,6 +85,7 @@ app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e 
 app.include_router(rotte_richieste_abilita.router)  # passo 7d: evoluzione, variante, specializzazione, miracolo
 app.include_router(rotte_titoli.router)  # passo 9: il catalogo dei titoli e i titoli dei personaggi
 app.include_router(rotte_talenti.router)  # passo 10: il catalogo dei talenti e i talenti dei personaggi
+app.include_router(rotte_devozione.router)  # D137: la devozione di un PG o di un PNG a un dio
 app.include_router(rotte_gruppi.router)  # D125: il gruppo
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
