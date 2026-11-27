@@ -16,6 +16,10 @@ abbozzata: un'abilità con il solo nome e nessun comportamento. Un comportamento
 prima di D121) **non agisce** (`per_motore` non lo dà al motore, `di_stat_mod` non dà righe), e `senza_dato` le elenca.
 Al posto della scelta provvisoria 2413 («vale per ogni tipo», «non fa nulla») non c'è nessun comportamento implicito.
 
+**Danno a turno e danno riflesso (D127, D128)** chiedono il tipo del danno che infliggono: **un tipo solo**
+(`UN_SOLO`, l'eccezione di D127 a «il dato è una lista»: un danno ha sempre un tipo solo), scelto apposta fra i tipi
+di danno, «puro» compreso. Mai «ogni tipo di danno», mai un valore predefinito.
+
 **Provocazione e legame** chiedono chi ha provocato o chi ha creato il legame: è il combattente che ha applicato uno
 status, un dato che solo l'istanza di uno status ha. Un'abilità non lo può dire: una passiva con quei comportamenti
 non si salva, e il messaggio lo spiega (uno status applicato da un'azione lo descrive).
@@ -37,7 +41,10 @@ TIPO_DANNO = "tipo_danno"
 STATISTICA = "statistica"
 # Il dato che ogni comportamento chiede. None = un dato che solo l'istanza di uno status ha (chi l'ha applicato).
 RICHIESTI: dict[str, str | None] = {"resistenza": TIPO_DANNO, "vulnerabilita": TIPO_DANNO, "stat_mod": STATISTICA,
+                                    "tick_danno": TIPO_DANNO, "riflesso": TIPO_DANNO,
                                     "provocazione": None, "legame": None}
+# D127: i comportamenti che infliggono un danno chiedono un tipo solo (un danno ha sempre un tipo solo)
+UN_SOLO = TD.FLAG_DANNO
 # Solo la resistenza ha il valore esplicito «ogni tipo di danno» (D121)
 CON_OGNI_TIPO = ("resistenza",)
 MAX_ELEMENTI = 30
@@ -106,7 +113,8 @@ def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict
             raise DatoNonValido(SOLO_ISTANZA.format(nome=_nome_flag(f)))
         lista = dati.get(f)
         if not isinstance(lista, (list, tuple)) or not lista:
-            cosa = "uno o più tipi di danno" if RICHIESTI[f] == TIPO_DANNO else "una o più statistiche"
+            cosa = ("il tipo del danno che infligge" if f in UN_SOLO else "uno o più tipi di danno") \
+                if RICHIESTI[f] == TIPO_DANNO else "una o più statistiche"
             raise DatoNonValido(f"«{_nome_flag(f)}» chiede {cosa}: sceglili insieme al comportamento (D121).")
         if len(lista) > MAX_ELEMENTI:
             raise DatoNonValido(f"«{_nome_flag(f)}»: al più {MAX_ELEMENTI} elementi.")
@@ -116,6 +124,9 @@ def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict
             col = _elemento(db, f, e, tipi)
             if col not in visti:
                 visti.append(col)
+        if f in UN_SOLO and len(visti) > 1:
+            raise DatoNonValido(f"«{_nome_flag(f)}» chiede un tipo di danno solo: un danno ha sempre un tipo solo "
+                                "(D127).")
         if any(c.get("ogni_tipo") for c in visti) and len(visti) > 1:
             raise DatoNonValido("«Ogni tipo di danno» comprende già tutti i tipi: non va insieme ad altri.")
         righe += [{"comportamento": f, **c} for c in visti]

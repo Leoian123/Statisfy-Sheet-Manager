@@ -157,7 +157,9 @@ SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"unibile":
                  "Legame": {"flags": ["termina_con_scontro"]}, "Provocato": {"flags": ["termina_con_scontro"]},
                  # D50: la penalità e il bonus della morte; una seconda morte non li cancella
                  "Debolezza post-mortem": {"flags": ["malus_morte", "persiste_alla_morte"]},
-                 "Slancio di rinascita": {"flags": ["bonus_morte", "persiste_alla_morte"]}}
+                 "Slancio di rinascita": {"flags": ["bonus_morte", "persiste_alla_morte"]},
+                 # D128: il danno riflesso ha un tipo. Valore di partenza (D26), come lo scrive la revisione 0044
+                 "Spine": {"tipo": "fisico"}}
 # D47: durate suggerite di partenza, in secondi (un turno di scontro = 6 s). Chi non compare non ne ha: resta finché
 # non viene rimosso (Forma, Salvavita, Neutrale). Valori provvisori (D26).
 _T = TURNO_SECONDI
@@ -737,7 +739,23 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
         _modificatori(db, voce, modificatori)
     if genitori_ids:
         imposta_genitori(db, s.voce_id, genitori_ids)
+    danno_con_tipo(db, s.voce_id)
     return s
+
+
+def danno_con_tipo(db: Session, status_id: int) -> None:
+    """**Nessun danno senza tipo** (D127, D128): uno status che infligge danno (danno a turno, danno riflesso:
+    `tipi_danno.FLAG_DANNO`, suoi o ereditati) dichiara il tipo di danno, suo o ereditato. Si controllano lo status e i
+    suoi derivati, che ne ereditano flag e tipo: togliere il tipo a un genitore non lascia un derivato senza."""
+    db.flush()
+    for d in definizioni(db):
+        if status_id not in d["catena"] or d["tipo_danno"]:
+            continue
+        chiede = [f for f in TD.FLAG_DANNO if f in d["flags"]]
+        if chiede:
+            raise StatusNonValido(f"«{d['nome']}» infligge danno ({', '.join(catalogo.FLAGS.get(f, f) for f in chiede)}): "
+                                  "scegli il tipo di danno (D127), una sfera, un dominio, uno status, oppure fisico, "
+                                  "magico o puro.")
 
 
 def _ramo_dichiarato(unibile, priorita, eccezione) -> tuple:
@@ -957,7 +975,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
         if not era_proprio or nome is not _MANCA or alias is not _MANCA:
             nome_tipo_danno_libero(db, [s.voce.nome, *catalogo.alias_di(db, [s.voce_id]).get(s.voce_id, [])],
                                    tranne=s.voce_id)
-    db.flush()
+    danno_con_tipo(db, s.voce_id)
     return s
 
 
@@ -1024,10 +1042,11 @@ def seed_righe() -> list[dict]:
     for nome, d in SEED_STATUS.items():
         extra = SEED_AGGIUNTE.get(nome, {})
         flags = list(d.get("mod") or {}) + (["valore_negativo"] if d.get("negativo") else []) + list(extra.get("flags", ()))
+        tipo = extra.get("tipo", d.get("tipo"))  # D128: il tipo di «Spine» arriva dopo la 0008
         out.append({"nome": nome, "descrizione": d["desc"], "polarita": d["polarita"], "stack_max": d.get("stack_max"),
                     "soglia": d.get("soglia"), "diventa": d.get("diventa"), "flags": flags,
-                    "tipo_danno": d.get("tipo") if d.get("tipo") != nome else None,
-                    "danno_proprio": d.get("tipo") == nome, "unibile": extra.get("unibile"),
+                    "tipo_danno": tipo if tipo != nome else None,
+                    "danno_proprio": tipo == nome, "unibile": extra.get("unibile"),
                     "dispellabile": d.get("dispellabile", True), "durata_suggerita_s": SEED_DURATE.get(nome)})
     return out
 

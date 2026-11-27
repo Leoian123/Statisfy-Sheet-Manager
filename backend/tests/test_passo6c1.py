@@ -297,7 +297,9 @@ def controlla_0010(db):
     assert (st["Veleno"].tipo_danno_sistema, st["Veleno"].tipo_danno_voce_id) == (None, st["Veleno"].voce_id)
     assert (st["Bruciatura"].tipo_danno_sistema, st["Bruciatura"].tipo_danno_voce_id) == (None, ignis)
     assert (st["Sanguinamento"].tipo_danno_sistema, st["Sanguinamento"].tipo_danno_voce_id) == ("fisico", None)
-    assert sum(1 for s in st.values() if s.tipo_danno_sistema or s.tipo_danno_voce_id) == 3
+    # più «Spine», a cui la revisione 0044 dà il tipo di partenza del danno riflesso (D128)
+    assert (st["Spine"].tipo_danno_sistema, st["Spine"].tipo_danno_voce_id) == ("fisico", None)
+    assert sum(1 for s in st.values() if s.tipo_danno_sistema or s.tipo_danno_voce_id) == 4
     assert [r.aspetto for r in db.scalars(select(Risorsa).order_by(Risorsa.voce_id))] == ["barra"] * 4
     assert TD.scelte(status.tipi_danno(db)) == TIPI_DI_SEMPRE
 

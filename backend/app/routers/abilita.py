@@ -136,6 +136,8 @@ def _catalogo(db: Session, **extra) -> dict:
         # D121: quale dato chiede ogni comportamento (`tipo_danno`, `statistica`; null = solo l'istanza di uno status
         # lo sa: una passiva non lo porta) e fra che cosa si sceglie
         "dati_richiesti": dict(DC.RICHIESTI), "ogni_tipo": {"rif": "*", "per": list(DC.CON_OGNI_TIPO)},
+        # D127: i comportamenti che infliggono danno chiedono un tipo di danno solo
+        "un_solo": list(DC.UN_SOLO),
         "tipi_danno": [{"rif": r, "nome": tipi["tipi"][r]["nome"], "origine": tipi["tipi"][r]["origine"],
                         "archiviata": tipi["tipi"][r]["archiviata"]} for r in tipi["ordine"]],
         "statistiche": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]}

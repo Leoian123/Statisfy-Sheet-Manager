@@ -239,7 +239,8 @@ def test_old_passives_without_datum_are_listed_and_do_not_act(client, master):
         assert DC.senza_dato(db) == [{"id": aid, "nome": "Vecchia resistenza", "comportamento": "resistenza"}]
     with engine.connect() as conn:
         assert revisione("0041").elenca(conn) == [(aid, "Vecchia resistenza", "resistenza")]
-        assert revisione("0041").RICHIEDONO_DATO == tuple(DC.RICHIESTI)
+        # D127, D128 (revisione 0044): danno a turno e danno riflesso chiedono anche loro il dato
+        assert revisione("0041").RICHIEDONO_DATO == tuple(f for f in DC.RICHIESTI if f not in DC.UN_SOLO)
     a = next(x for x in catalogo(client, master)["abilita"] if x["id"] == aid)
     assert a["senza_dato"] == ["resistenza"]
     assert {"id": aid, "nome": "Vecchia resistenza", "comportamento": "resistenza"} in catalogo(client, master)["senza_dato"]
@@ -453,7 +454,7 @@ def test_category_is_gone_for_everyone_and_forma_declares_no(client, master):
 def test_multiple_parents_inherit_flags_and_rows_and_never_loop(client, albero):
     with SessionLocal() as db:
         status.modifica(db, albero["Assiderato"], flags=["salta_turno"])
-        status.modifica(db, albero["Scottato"], flags=["tick_danno"], modificatori=[
+        status.modifica(db, albero["Scottato"], flags=["tick_danno"], tipo_danno="fisico", modificatori=[
             {"bersaglio_tipo": "derivata", "derivata": "evasione", "tipo": "somma", "valore": -5}])
         db.commit()
         d = next(x for x in status.definizioni(db) if x["id"] == albero["Ustione da freddo"])

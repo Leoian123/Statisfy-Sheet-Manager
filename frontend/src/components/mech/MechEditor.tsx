@@ -59,9 +59,10 @@ export function mechKind(hint: MechKindHint, tpl?: MechKind): MechKind {
   return hint === "incantesimo" ? "incantesimo" : "skill";
 }
 const isMagic = (k: MechKind) => k === "incantesimo" || k === "miracolo";
-/** Un miracolo parte dalla sua potenza (a + b × Fede), al 100%: non prende moltiplicatori di chi lo invoca (D27). */
+/** Un miracolo parte dalla sua potenza (a + b × Fede), al 100%: non prende moltiplicatori di chi lo invoca (D27).
+ *  D127: nessun tipo di danno di partenza, né «magico» né «fisico»: chi crea l'effetto lo sceglie. */
 export const defaultFormula = (k: MechKind): MechFormula =>
-  k === "miracolo" ? { base: "potenza", pct: 100 } : isMagic(k) ? { base: "incantesimo", tipo: "magico" } : { base: "arma", tipo: "fisico" };
+  k === "miracolo" ? { base: "potenza", pct: 100 } : isMagic(k) ? { base: "incantesimo" } : { base: "arma" };
 export const blankEffect = (k: MechKind): MechEffect => ({
   trigger: { evento: "al_lancio" }, bersaglio: { lato: "nemico", forma: "singolo" }, azione: { op: "danno" }, formula: defaultFormula(k),
 });
@@ -431,7 +432,8 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
                 <Txt label="Sfera" value={f.sfera} ph="l'unica che ha" onChange={(v) => setF("sfera", v)} /></span>}
             {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
               ? <span className="xs muted mc-nota" title="Il tipo di danno di un miracolo deriva dal dominio del suo dio: non si sceglie qui (D41)">Tipo: il dominio del dio</span>
-              : <Sel label="Tipo" value={f.tipo ?? "magico"} opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />}
+              : <Sel label={op === "danno" || op === "danno_e_cura" ? "Tipo di danno" : "Tipo"} value={f.tipo ?? ""}
+                     opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />}
             <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />
           </>}
         </Axis>

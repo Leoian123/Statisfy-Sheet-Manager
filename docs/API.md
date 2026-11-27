@@ -843,11 +843,13 @@ Le definizioni di base delle abilità (passo 7a; D1, D3, D16, D20, D34, D60): un
 cancella: si archivia. Ogni risposta, anche dopo una scrittura, è il catalogo intero:
 `Catalogo = {id?, abilita: [AbilitaDef], categorie: [CategoriaSkill], tipi: [{key, nome}], sfere: [{id, codice, nome,
 archiviata}], dei: [{id, nome, dominio, archiviata}], x_predefinito: 10, flag: [{v, nome}], dati_richiesti: {comportamento:
-"tipo_danno"|"statistica"|null}, ogni_tipo: {rif: "*", per: ["resistenza"]}, tipi_danno: [{rif, nome, origine, archiviata}],
+"tipo_danno"|"statistica"|null}, ogni_tipo: {rif: "*", per: ["resistenza"]}, un_solo: ["tick_danno", "riflesso"], tipi_danno: [{rif, nome, origine, archiviata}],
 statistiche: [{id, nome, archiviata}], derivate: [{key, nome}], status: [{id, nome, archiviata}], senza_dato: [{id, nome,
 comportamento}], potenza_c_predefinita, anteprima_potenza: {gradi, fedi}}`; `id` = l'abilità o la
 categoria appena creata o modificata. `flag` = i flag di comportamento che una passiva può portare (D83, D112: `incantatore` e i 27 comportamenti che prima stavano sugli status).
-`dati_richiesti` (D121) = quale dato chiede ogni comportamento (`null` = solo l'istanza di uno status lo sa); `senza_dato` =
+`dati_richiesti` (D121) = quale dato chiede ogni comportamento (`null` = solo l'istanza di uno status lo sa); `un_solo`
+(D127, D128) = i comportamenti che infliggono danno (danno a turno, danno riflesso): il loro dato è **un tipo di danno solo**
+(422 senza, con due, o con «ogni tipo»; «puro» si sceglie apposta); `senza_dato` =
 le abilità con un comportamento che chiede un dato e non ce l'ha (non agisce finché il Master non lo sceglie);
 `status` = fra cui scegliere effetti aggiunti ed eccezioni (D120, D122).
 Ogni `AbilitaDef` ha `flags: string[]`. `POST` e `PATCH /api/abilita` accettano `flags` (in una modifica diventano

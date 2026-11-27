@@ -26,6 +26,8 @@ import {
 const TITOLO = "Status";
 const PROPRIO = "__proprio";
 const NULLA = "__nulla";
+// D127, D128: i comportamenti che infliggono danno (come `app/tipi_danno.py::FLAG_DANNO`): chiedono il tipo
+const FLAG_DANNO = ["tick_danno", "riflesso"];
 
 export function StatusCatalogo() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.status);
@@ -123,13 +125,16 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     set({ scad_id: id, ...(p ? { scad_durata: p.valore, scad_unita: p.unita as Unita } : {}) });
   };
   const intero = (n: number | null) => n == null || (Number.isInteger(n) && n >= 1 && n <= 99);
-  const guasto = !m.nome.trim() ? "Dai un nome allo status."
+  // D127, D128: uno status che infligge danno (propri o ereditati) dichiara il tipo, suo o ereditato
+  const infligge = FLAG_DANNO.some((f) => m.flags.includes(f) || ereditati.includes(f));
+  const guasto =!m.nome.trim() ? "Dai un nome allo status."
     : !intero(stack) ? "Gli stack massimi sono un intero da 1 a 99, oppure vuoto."
     : !intero(soglia) ? "La soglia è un intero da 1 a 99, oppure vuota."
     : m.durata.trim() !== "" && secondi == null ? "La durata suggerita è un numero maggiore di zero, oppure vuota."
     : m.diventa_id != null && soglia == null ? "Per trasformarsi in un altro status serve la soglia di stack."
     : !relativo(priorita) || !relativo(eccezione) ? "Le priorità sono numeri interi (più basso = precedenza più alta), oppure vuote."
     : m.altri.length > 0 && m.parent_id == null ? "Un genitore in più si aggiunge a un derivato: scegli prima da quale status deriva."
+    : infligge && !m.tipo && !genitore?.tipo_danno ? "Lo status infligge danno (danno a turno o riflesso): scegli il tipo di danno."
     : allaScadenza.errore || erroreBozze(m.mods) || erroreConcessioni(m.conc, dati.concedibili);
   const nomeTipo = (rif: string | null) => dati.tipi_danno.find((t) => t.rif === rif)?.nome ?? rif ?? "";
   const eredita = (v: string | number | null | undefined, testo = (x: string | number) => String(x)) =>
@@ -256,9 +261,9 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
             </select>
           </span>
         </Campo>
-        <Campo label="Tipo di danno" largo title="Il tipo del danno a turno, o della resistenza o vulnerabilità che dà">
+        <Campo label="Tipo di danno" largo title="Il tipo del danno a turno o del danno riflesso che infligge (obbligatorio: un danno ha sempre un tipo, e «puro» si sceglie apposta), o della resistenza o vulnerabilità che dà">
           <select className="input" value={m.tipo} onChange={(e) => set({ tipo: e.target.value })}>
-            <option value="">{genitore?.tipo_danno ? `da ${genitore.nome}: ${nomeTipo(genitore.tipo_danno)}` : "— nessuno —"}</option>
+            <option value="">{genitore?.tipo_danno ? `da ${genitore.nome}: ${nomeTipo(genitore.tipo_danno)}` : infligge ? "— scegli il tipo —" : "— nessuno —"}</option>
             <option value={PROPRIO}>È lui stesso un tipo di danno (come Veleno)</option>
             {dati.tipi_danno.filter((t) => t.rif !== `voce:${status?.id}` && (!t.archiviata || t.rif === m.tipo))
               .map((t) => <option key={t.rif} value={t.rif}>{t.nome} · {t.origine}</option>)}

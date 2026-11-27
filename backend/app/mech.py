@@ -58,6 +58,8 @@ OPS = {
     "salvavita": "Salvavita", "legame": "Legame (divide il danno)", "riflesso": "Danno riflesso",
     "doma": "Doma / cattura", "rivela": "Rivela (annulla invisibilità)", "narrativo": "Solo testo",
 }
+# D127: le operazioni che infliggono danno. La loro formula dichiara sempre il tipo di danno
+OP_DANNO = ("danno", "danno_e_cura")
 FORMULA_BASES = {
     "fissa": "Valore fisso", "intervallo": "Intervallo min–max", "dadi": "Dadi (es. 2d6+3)",
     "incantesimo": "Incantesimo (15–30 × efficacia × molt. magico)", "arma": "Arma (base × molt. fisico)",
@@ -150,7 +152,9 @@ class Formula(_M):
     di: Literal["se", "bersaglio"] = "bersaglio"
     quale: Literal["max", "attuale", "mancante"] = "max"
     molt: Literal[tuple(MULTS)] = "nessuno"  # type: ignore[valid-type]
-    tipo: Annotated[str, Field(max_length=20)] = "magico"
+    # D127: il tipo del danno, obbligatorio per un effetto che infligge danno (`mech_errors`); vuoto = non indicato.
+    # Nessun valore predefinito: «magico» non è più il tipo di chi non ne sceglie uno
+    tipo: Annotated[str, Field(max_length=20)] = ""
     penetrazione: Pct = 0  # % di resistenza ignorata
     sfera: Short = ""  # molt «grado_sfera» (D63): quale sfera, per riferimento (`voce:<id>`); vuota = l'unica che ha
 
@@ -310,6 +314,10 @@ def mech_errors(m: Mech) -> list[str]:
         op = e.azione.op
         if op in ("danno", "cura", "danno_e_cura", "scudo", "risorsa") and e.formula is None:
             errs.append(f"{where}: «{OPS[op]}» ha bisogno di una formula.")
+        elif op in OP_DANNO and m.tipo != "miracolo" and not e.formula.tipo.strip():
+            # D127; il tipo del danno di un miracolo lo dà il dominio del suo dio (D41), quando si salva
+            errs.append(f"{where}: «{OPS[op]}» chiede il tipo di danno (D127): una sfera, un dominio, uno status, "
+                        "oppure fisico, magico o puro.")
         if op.startswith("status_") and not e.azione.status.strip():
             errs.append(f"{where}: scegli lo status.")
         if op == "esegui_sotto" and not 0 < e.azione.pct < 100:
@@ -347,7 +355,13 @@ def mech_errors(m: Mech) -> list[str]:
     fus = {f.strip().casefold() for f in m.fusione if f.strip()}
     if m.fusione and len(fus) < 2:
         errs.append("Una fusione unisce almeno due incantesimi diversi già conosciuti.")
+    if m.tipo != "miracolo" and senza_tipo(m) and not any("(D127)" in e for e in errs):  # interazioni e rider
+        errs.append(ERRORE_SENZA_TIPO)
     return errs
+
+
+ERRORE_SENZA_TIPO = ("Un effetto che infligge danno chiede il tipo di danno (D127): una sfera, un dominio, uno status, "
+                     "oppure fisico, magico o puro.")
 
 
 def _walk(effs: list[Effetto]):
@@ -384,8 +398,8 @@ def _n(x: float) -> str:
 def describe_formula(f: Formula | None) -> str:
     if f is None:
         return ""
-    t = "" if f.tipo in ("magico", "fisico") and f.base in ("incantesimo", "arma") else f" {f.tipo}"
-    if f.base == BASE_POTENZA and f.tipo == "magico":
+    t = "" if not f.tipo or f.tipo in ("magico", "fisico") and f.base in ("incantesimo", "arma") else f" {f.tipo}"
+    if f.base == BASE_POTENZA and f.tipo in ("", "magico"):
         t = ""  # il tipo non indicato: per il danno di un miracolo lo dà il dominio del dio (D41)
     b = f.base
     if b == "fissa":
@@ -608,9 +622,19 @@ def damage_type_errors(m: Mech, tipi: dict | None) -> list[str]:
         yield from _walk([i.effetto for i in m.interazioni])
         yield from _walk([r.effetto for r in m.rider if r.effetto])
     for e in effetti():
-        if e.formula is not None and TD.risolvi(tipi, e.formula.tipo) is None:
+        if e.formula is not None and e.formula.tipo and TD.risolvi(tipi, e.formula.tipo) is None:
             errs.append(f"Tipo di danno sconosciuto «{e.formula.tipo}».")
     return list(dict.fromkeys(errs))
+
+
+def senza_tipo(m: Mech) -> bool:
+    """D127: c'è un effetto che infligge danno senza il suo tipo? Per un miracolo si guarda dopo che il dominio del dio
+    gli ha dato il tipo (app/abilita.py, `mech_di_miracolo`)."""
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    return any(e.azione.op in OP_DANNO and e.formula is not None and not e.formula.tipo.strip() for e in effetti())
 
 
 def catalog_errors(m: Mech, codici, tipi: dict | None) -> list[str]:

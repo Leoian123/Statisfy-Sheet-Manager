@@ -28,10 +28,13 @@ from .models import _TIPI_DANNO_SISTEMA
 SISTEMA = _TIPI_DANNO_SISTEMA
 PURO = "puro"      # ignora resistenze, difese e scudi
 FISICO = "fisico"  # si può bloccare e passa dalla difesa fisica
-MAGICO = "magico"  # il tipo di un effetto che non ne indica uno
+MAGICO = "magico"  # passa dalla difesa magica; dal D127 non è più il tipo di un effetto che non ne indica uno
 _PREFISSO = "voce:"
 # I flag degli status il cui «a cosa si riferisce» è un tipo di danno (e non una statistica di combattimento).
-FLAG_CON_TIPO = ("tick_danno", "resistenza", "vulnerabilita")
+FLAG_CON_TIPO = ("tick_danno", "resistenza", "vulnerabilita", "riflesso")
+# D127, D128: i comportamenti che **infliggono** un danno (il danno a turno, il danno riflesso). Ognuno ha un tipo di
+# danno solo, dichiarato da chi crea lo status o l'abilità: senza, non si salva e non agisce. Mai un valore predefinito.
+FLAG_DANNO = ("tick_danno", "riflesso")
 
 
 def rif_voce(voce_id: int) -> str:

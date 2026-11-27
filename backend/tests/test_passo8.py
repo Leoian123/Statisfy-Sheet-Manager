@@ -500,7 +500,7 @@ def test_only_a_passive_carries_modifiers_and_power_is_read_using_the_miracle(cl
     s_str = stat_id(client, master, "STR")
     una = [{"bersaglio_tipo": "statistica", "statistica_id": s_str, "tipo": "somma", "valore": 1}]
     dardo = dai(client, master, crea(client, master, tipo="incantesimo", nome="Dardo", sfere=[c["sfere"][0]["id"]],
-                                     mech={"v": 1, "tipo": "incantesimo", "effetti": [{"azione": {"op": "danno"}, "formula": {"base": "fissa", "min": 5}}]})["id"],
+                                     mech={"v": 1, "tipo": "incantesimo", "effetti": [{"azione": {"op": "danno"}, "formula": {"base": "fissa", "min": 5, "tipo": "magico"}}]})["id"],
                 pid=kid, grado=10)["id"]
     # una variante cambia come si usa l'abilità: non porta modificatori (il campo non esiste)
     r = client.post(f"{A}/istanze/{dardo}/varianti", headers=master,

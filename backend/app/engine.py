@@ -1145,12 +1145,31 @@ def type_mod(s: dict, c: dict, mod: str, tipo: str) -> float:
                if any(TD.coperto(tab, r, tipo, resistenza=mod == "resistenza") for r in riferimenti_di(s, x, mod)))
 
 
+def tipo_inflitto(s: dict, x: dict, flag: str) -> str | None:
+    """**Il tipo del danno che il comportamento `flag` di `x` infligge** (D127, D128: danno a turno, danno riflesso):
+    per una passiva il suo dato (D121, un tipo solo), per uno status o un effetto aggiunto il tipo della sua istanza e,
+    se l'istanza non ne scrive uno (un tratto, uno status dato a mano), quello che la definizione dello status dichiara.
+    None = né l'uno né l'altro: il comportamento non agisce. Non c'è un tipo predefinito, nemmeno «puro»."""
+    if "dati" in x:
+        lista = x["dati"].get(flag) or []
+        return tipo_danno(s, lista[0]) if lista else None
+    testo = x.get("stat") or (ST.definizione(catalogo(s), x.get("status_id")).get("tipo")
+                              if x.get("status_id") is not None else "")
+    return tipo_danno(s, testo) if testo else None
+
+
 def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, crit_bonus: float = 0,
-         key: str = "", label: str = "", can_crit: bool = True, dot: bool = False) -> float:
-    """Applica danno con tutti i modificatori. Restituisce il danno arrivato alla vita.
-    `dot` = danno nel tempo: niente bonus di chi lo ha applicato, critico, blocco né difesa."""
+         key: str = "", label: str = "", can_crit: bool = True, dot: bool = False, colpo: bool = True,
+         legame: bool = True) -> float:
+    """Applica danno con tutti i modificatori. Restituisce il danno arrivato alla vita. Ogni danno ha un tipo (D127).
+    `dot` = danno nel tempo: niente bonus di chi lo ha applicato, critico, blocco né difesa.
+    `colpo` falso = **danno subìto che non è un colpo** (D128, D129: il danno riflesso, la quota di un legame): come un
+    danno nel tempo, e in più nulla di ciò che fa un colpo (riflesso, furto di vita, «si rompe se colpito», lo storico
+    «colpito»/«colpisce», gli inneschi «quando colpito»/«quando colpisce»). Tipo, resistenze, scudi e morte sì.
+    `legame` falso = danno arrivato tramite un legame: non passa a un altro legame (D129, nessun ciclo)."""
     if not tgt.get("vivo", True):
         return 0.0
+    dot = dot or not colpo
     tipo = tipo_danno(ctx.s, tipo)
     dmg = raw
     bonus = 0 if dot else sum(num(x.get("valore")) * (-1 if x.get("negativo") else 1)
@@ -1217,15 +1236,17 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                 ctx.log(f"{sh['nome']} di {tgt['nome']} assorbe {fmt(a)}.", "colpo", "master" if nascosti(sh) else None)
         tgt["status"] = [x for x in tgt.get("status") or [] if not ((x.get("mod") or {}).get("scudo")
                                                                      and num(x.get("valore")) <= 0)]
-    # Legame: parte del danno va a chi l'ha creato
-    for lk in statuses(tgt, "legame"):
+    # Legame: parte del danno va a chi l'ha creato (D129). La quota si calcola dopo le resistenze del bersaglio e
+    # conserva il tipo del colpo: le resistenze del legato vi si applicano. È danno subìto, non un colpo, e non passa a
+    # un altro legame
+    for lk in statuses(tgt, "legame") if legame else ():
         f = ctx.s["combattenti"].get(lk.get("fonte") or "")
         if f and f.get("vivo", True) and f is not tgt and rest > 0:
             share = rest * num(lk.get("valore") or 50) / 100
             rest -= share
-            f["hp"] = max(0.0, num(f["hp"]) - share)
-            ctx.log_status([lk], f"Legame: {f['nome']} subisce {fmt(share)} al posto di {tgt['nome']}.", None, "colpo")
-            check_death(ctx, src, f, share)
+            ctx.log_status([lk], f"Legame: {fmt(share)} del danno di {tgt['nome']} passa a {f['nome']}.", None, "colpo")
+            deal(ctx, src, f, share, tipo, key=f"{key}.legame.{f['id']}", label=f"Legame → {f['nome']}", colpo=False,
+                 legame=False)
     before = num(tgt["hp"])
     tgt["hp"] = max(0.0, before - rest)
     taken = before - tgt["hp"]
@@ -1234,7 +1255,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     ctx.tot(tgt["id"], "danno", taken)
     if rest > 0:
         ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}. HP {fmt_res(tgt['hp'])}.", "danno")
-    if taken > 0:
+    if taken > 0 and colpo:
         tgt["status"] = [x for x in tgt.get("status") or [] if not (x.get("mod") or {}).get("si_rompe_colpito")]
         remember(ctx.s, tgt, "colpito", da=src["id"], n=rnd(taken))
         remember(ctx.s, src, "colpisce", a=tgt["id"], n=rnd(taken))
@@ -1242,15 +1263,10 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
         if ls:
             heal(ctx, src, src, taken * ls / 100, quiet=False)
         if src is not tgt:
-            for sp in statuses(tgt, "riflesso"):
-                back = taken * num(sp.get("valore")) / 100
-                if back > 0 and src.get("vivo", True):
-                    src["hp"] = max(0.0, num(src["hp"]) - back)
-                    ctx.log_status([sp], f"{sp['nome']}: {src['nome']} subisce {fmt(back)} danni riflessi.",
-                                   f"{src['nome']} subisce {fmt(back)} danni riflessi.", "danno")
-                    check_death(ctx, tgt, src, back)
+            riflessi(ctx, src, tgt, taken, key)
         ctx.accoda("quando_colpito", tgt["id"], src["id"])
         ctx.accoda("quando_colpisce", src["id"], tgt["id"])
+    if taken > 0:
         for ab in tgt.get("abilita") or []:  # soglia di vita
             if not vale(ctx, tgt, ab):
                 continue
@@ -1261,6 +1277,27 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                     break
     check_death(ctx, src, tgt, taken)
     return taken
+
+
+def riflessi(ctx: Ctx, src: dict, tgt: dict, taken: float, key: str = "") -> None:
+    """**Il danno riflesso (D128)**: `tgt` ha subìto `taken` da un colpo di `src`; ogni suo «danno riflesso» rimanda a
+    `src` la sua parte, con il tipo che il comportamento dichiara (`tipo_inflitto`), per la strada comune del danno:
+    le resistenze, gli scudi e la morte di chi ha colpito valgono. Il danno riflesso è danno subìto, non un colpo:
+    non si riflette di nuovo e non fa scattare «quando colpito». Senza tipo il comportamento non agisce (D127).
+    Il danno che `tgt` ha appena subìto resta quello che leggono gli effetti che seguono (`last_damage`, `overkill`)."""
+    ultimo, eccesso = ctx.last_damage, ctx.overkill
+    for sp in statuses(tgt, "riflesso"):
+        back = taken * num(sp.get("valore")) / 100
+        if back <= 0 or not src.get("vivo", True):
+            continue
+        tipo = tipo_inflitto(ctx.s, sp, "riflesso")
+        if tipo is None:
+            ctx.log(f"{sp['nome']}: il danno riflesso non ha un tipo di danno e non agisce (D128).", "status", "master")
+            continue
+        ctx.log_status([sp], f"{sp['nome']}: {fmt(back)} del danno torna a {src['nome']}.", None, "danno")
+        deal(ctx, tgt, src, back, tipo, key=f"{key}.riflesso.{src['id']}", label=f"{sp['nome']} → {src['nome']}",
+             colpo=False)
+    ctx.last_damage, ctx.overkill = ultimo, eccesso
 
 
 def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, quiet: bool = False) -> float:
@@ -1763,8 +1800,11 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
     label = f"{abn} → {tgt['nome']}"
     f = eff.formula
     if op in ("danno", "danno_e_cura"):
+        if not (f and f.tipo):  # D127: nessun danno senza tipo, e «magico» non è più il tipo di chi non ne indica uno
+            ctx.log(f"{abn}: il danno non ha un tipo di danno e non agisce (D127).", "azione", "master")
+            return
         raw = amount(ctx, f"danno:{key}", eff, src, tgt, ab, label) * calo
-        got = deal(ctx, src, tgt, raw, f.tipo if f else "magico", f.penetrazione if f else 0, eff.critico, key, label)
+        got = deal(ctx, src, tgt, raw, f.tipo, f.penetrazione, eff.critico, key, label)
         if op == "danno_e_cura" and got > 0:
             heal(ctx, src, src, got * (a.pct or 100) / 100)
     elif op == "cura":
@@ -1929,9 +1969,13 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
                                           "lato": src["lato"], "effetti": [e.model_dump(mode="json") for e in eff.figli]})
         ctx.log(f"Campo: {a.nome or abn}" + (f" ({a.turni} turni)" if a.turni else "") + ".", "azione")
     elif op == "esegui_sotto":
-        if hp_pct(tgt) <= a.pct:
+        if hp_pct(tgt) <= a.pct and tgt.get("vivo", True):
+            # D130: l'esecuzione non è un danno. La vita va a zero: niente tipo, resistenze, scudi, invulnerabilità,
+            # legame né inneschi del danno subìto. Restano gli effetti della morte (il salvavita, «quando muore»…)
             ctx.log(f"{abn}: esecuzione di {tgt['nome']}.", "colpo")
-            deal(ctx, src, tgt, num(tgt["hp"]) + 1, "puro", key=key, label=label, can_crit=False)
+            tgt["hp"] = 0.0
+            ctx.last_damage = ctx.overkill = 0.0
+            check_death(ctx, src, tgt, 0.0)
         else:
             ctx.step(f"{tgt['nome']} sopra il {fmt(a.pct)}%: niente esecuzione")
     elif op == "resuscita":
@@ -2409,7 +2453,8 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
     di ogni danno nel tempo (resistenze, scudi, anti-cura; niente critico, blocco né difesa). È l'unico calcolo: lo
     usano l'inizio del turno in uno scontro e il tempo che passa fuori dagli scontri (D48, app/status_istanze.py).
     Se lo status è nascosto al giocatore (D53) le righe che lo nominano sono solo per il Master: i giocatori leggono
-    quanti HP cambiano, senza il perché."""
+    quanti HP cambiano, senza il perché.
+    Il danno ha il tipo che lo status (o la passiva, D121) dichiara (D127): senza, non scatta e il Master lo legge."""
     mod = {f: porta(c, st, f) for f in ("tick_danno", "tick_cura")}  # D112: con la condizione d'uso, se c'è
     v = num(st.get("valore")) * max(1, int(st.get("stack", 1)))
     if v <= 0 or not (mod.get("tick_danno") or mod.get("tick_cura")):
@@ -2418,10 +2463,12 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
     hp, vivo = num(c.get("hp")), c.get("vivo", True)
     era, ctx.nascosto = ctx.nascosto, ctx.nascosto or bool(st.get("nascosto"))
     try:
-        if mod.get("tick_danno"):
+        tipo = tipo_inflitto(ctx.s, st, "tick_danno") if mod.get("tick_danno") else None
+        if mod.get("tick_danno") and tipo is None:  # D127: nessun danno senza tipo, e nessun tipo predefinito
+            ctx.log(f"{st['nome']}: il danno a turno non ha un tipo di danno e non agisce (D127).", "status", "master")
+        elif mod.get("tick_danno"):
             ctx.log(f"{st['nome']} su {c['nome']}.", "status")
-            deal(ctx, fonte, c, v, st.get("stat") or "puro", key=f"tick.{st['nome']}.{c['id']}", label=st["nome"],
-                 dot=True)
+            deal(ctx, fonte, c, v, tipo, key=f"tick.{st['nome']}.{c['id']}", label=st["nome"], dot=True)
         if mod.get("tick_cura"):
             heal(ctx, fonte, c, v)
     finally:

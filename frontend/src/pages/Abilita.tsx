@@ -11,7 +11,7 @@ import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
 import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
 import { DatiComportamento, EffettiSuStatus } from "../components/DatiComportamento";
-import { DATI_RICHIESTI, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
+import { DATI_RICHIESTI, UN_SOLO, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
 import { MechField } from "../components/mech/MechField";
 import { ModificatoriEditor } from "../components/ModificatoriEditor";
 import { bozzaDa, erroreBozze, righeDa } from "../lib/modificatori";
@@ -135,7 +135,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
   const [flags, setFlags] = useState<string[]>(() => da?.flags ?? []);
   const nomiFlag = Object.fromEntries((cat.flag ?? []).map((f) => [f.v, f.nome]));
   const guasto = problema(m) || (m.tipo === "passiva"
-    ? erroreBozze(mods) || erroreDati(flags, m.dati, cat.dati_richiesti ?? DATI_RICHIESTI, nomiFlag) || erroreSuStatus(m.aggiunte, m.eccezioni)
+    ? erroreBozze(mods) || erroreDati(flags, m.dati, cat.dati_richiesti ?? DATI_RICHIESTI, nomiFlag, cat.un_solo ?? UN_SOLO) || erroreSuStatus(m.aggiunte, m.eccezioni)
     : "");
   const usando = m.tipo === "passiva" ? nomeCondizione(cat.abilita, m.vale_usando_id) : null;
   const madri = possibiliMadri(cat, abilita?.id ?? null);

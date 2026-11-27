@@ -291,7 +291,7 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
         if vid is None or vid not in sf.values():
             raise AbilitaNonValida(f"Meccanica: «{t}» non è una sfera del catalogo (la sfera di cui la formula legge il grado).")
         return TD.rif_voce(vid)
-    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t), st, risorsa, etichetta, citata, stat, evocata,
+    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t) if t else "", st, risorsa, etichetta, citata, stat, evocata,
                     sfera)
 
 
@@ -415,6 +415,18 @@ def mech_di_miracolo(m: dict | None, dominio_id: int | None) -> dict | None:
     for e in _effetti(out):
         if e.get("formula") and (e.get("azione") or {}).get("op") in _OP_DANNO:
             e["formula"]["tipo"] = rif
+    return out
+
+
+def mech_di_miracolo_da_salvare(m: dict | None, dominio_id: int | None) -> dict | None:
+    """`mech_di_miracolo` per una meccanica che si salva: dopo, ogni danno deve avere il suo tipo (D127). Un dio senza
+    dominio non ne dà uno: allora il tipo è quello scritto nella meccanica, e se manca la meccanica non si salva."""
+    out = mech_di_miracolo(m, dominio_id)
+    if out is not None:
+        parsed, _ = MECH.parse(out)
+        if parsed is not None and MECH.senza_tipo(parsed):
+            raise AbilitaNonValida("Meccanica: il dio di questo miracolo non ha un dominio, quindi non dà un tipo al "
+                                   "danno; " + MECH.ERRORE_SENZA_TIPO[0].lower() + MECH.ERRORE_SENZA_TIPO[1:])
     return out
 
 
@@ -939,7 +951,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
                 vale_usando_id=_id(vale_usando_id, "Vale usando"), voce=voce)
     _controlla(db, a, sfere_ids)
     if tipo == "miracolo":
-        a.mech = mech_di_miracolo(a.mech, _dominio_di(db, a.dio_id))
+        a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id))
     db.add(a)
     db.flush()
     _imposta_sfere(a, sfere_ids)
@@ -1032,7 +1044,7 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
     sfere_ids = _lista_sfere(sfere) if sfere is not _MANCA else None
     _controlla(db, a, sfere_ids)
     if a.sottotipo == "miracolo" and (mech is not _MANCA or dio_id is not _MANCA):
-        a.mech = mech_di_miracolo(a.mech, _dominio_di(db, a.dio_id))
+        a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id))
     if sfere_ids is not None:
         _imposta_sfere(a, sfere_ids)
     db.flush()
@@ -1100,13 +1112,14 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
 # I miracoli di partenza (D16: uno solo, «Cura», a = 50, b = 0,1, c = 1; un solo effetto: cura = 100% della potenza).
 # `dio` è la chiave del dio che lo concede (app/dei.py, `Dio.chiave`): «Cura» è un miracolo di **Luxor** (D61), e il
 # tipo di danno viene dal suo dominio. `assicura_miracoli` lo crea al primo avvio su un DB nuovo; la revisione 0022 lo
-# scrive nei DB esistenti con gli stessi valori (contratto provato da un test). Valori provvisori (D26).
+# scrive nei DB esistenti con gli stessi valori (contratto provato da un test). Valori provvisori (D26). Il tipo
+# «magico» della formula è quello che la 0022 ha scritto quando era il valore predefinito: una cura non lo legge (D127).
 SEED_MIRACOLI = [
     {"nome": "Cura", "dio": "luxor", "potenza_a": 50.0, "potenza_b": 0.1, "potenza_c": 1.0,
      "descrizione": "Il dio chiude le ferite di un alleato.",
      "mech": {"v": 1, "tipo": "miracolo", "tiro_colpire": False,
               "effetti": [{"bersaglio": {"lato": "alleato"}, "azione": {"op": "cura"},
-                           "formula": {"base": "potenza", "pct": 100}}]}},
+                           "formula": {"base": "potenza", "pct": 100, "tipo": "magico"}}]}},
 ]
 
 
