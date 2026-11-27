@@ -6,6 +6,7 @@ Da leggere prima di rispondere a una domanda sul progetto. Contiene solo ciò ch
 
 1. Le regole le decide solo l'autore del gioco. Chi assiste propone, spiega e segnala.
 2. La fonte di verità è [DECISIONI.md](DECISIONI.md). Fra due decisioni sullo stesso punto vale la più recente.
+   Le regole come valgono oggi, una per argomento, stanno in [REGOLE/](REGOLE/): si leggono lì, e DECISIONI dice il perché e la storia.
 3. Prima di proporre una regola, cerca la decisione che esiste già e citala con il numero. Se la proposta la contraddice, dillo: non sostituirla in silenzio.
 4. Se questa guida contraddice DECISIONI, vale DECISIONI e la guida va corretta.
 5. Su cosa fa il programma oggi ha ragione il codice; su cosa è stato deciso ha ragione DECISIONI.md.
@@ -16,13 +17,15 @@ Da leggere prima di rispondere a una domanda sul progetto. Contiene solo ciò ch
 
 | Serve sapere | Documento |
 |---|---|
-| Una regola e il suo perché | [DECISIONI.md](DECISIONI.md), per numero o per ricerca |
-| Come sono fatte le tabelle | [SCHEMA.md](SCHEMA.md) |
+| Una regola come vale oggi | [REGOLE/](REGOLE/): [abilità](REGOLE/abilita.md), [status](REGOLE/status.md), [tempo e durate](REGOLE/tempo_e_durate.md), [fonti e concessioni](REGOLE/fonti_e_concessioni.md), [modificatori](REGOLE/modificatori.md), [scambio di progresso](REGOLE/scambio_di_progresso.md), [miracoli](REGOLE/miracoli.md), [talenti](REGOLE/talenti.md), [richieste](REGOLE/richieste.md) |
+| Il perché di una regola, e la sua storia | [DECISIONI.md](DECISIONI.md), per numero o per ricerca |
+| Che cosa non è deciso, che cosa il programma non fa ancora, quali regole non hanno test | le sezioni «Non deciso», «Da fare nel programma» e «Regole senza test» di ogni file di REGOLE/ |
+| Come sono fatte le tabelle | [SCHEMA_TABELLE.md](SCHEMA_TABELLE.md) (generato dal codice); le spiegazioni in [SCHEMA.md](SCHEMA.md) |
 | Cosa non è ancora stato provato | [DA_RIVEDERE.md](DA_RIVEDERE.md) |
 | Cosa attende una risposta dell'autore | [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md) |
 | Oggetti: cosa è deciso, cosa fa il codice, cosa è aperto | [OGGETTI_PREMESSE.md](OGGETTI_PREMESSE.md) |
 
-I documenti di passo (`D…_…`, `PASSO…`, `PIANO_…`) sono storia: possono riportare regole poi corrette. Non usarli come fonte.
+I documenti di passo (`D…_…`, `PASSO…`, `PIANO_…`, proposte, audit) sono in [archivio/](archivio/): sono storia e possono riportare regole poi corrette. Non usarli come fonte.
 
 ## 3. I principi
 
@@ -56,7 +59,7 @@ Decidono quasi ogni risposta. Il dettaglio sta nella decisione indicata.
 | Fonte | Ciò che concede |
 | Concessione | Il legame fra una fonte e ciò che dà |
 | Specializzazione | Nasce alla chiusura di un ciclo e concede un'abilità del catalogo |
-| Variante | Ciò che un personaggio aggiunge alla sua versione di un incantesimo o miracolo |
+| Variante | Fonte nata sulla versione di un incantesimo o miracolo di un personaggio; concede un'abilità del catalogo (D113) |
 | Insight | Avanzamento nato da una concessione che non può valere alla lettera |
 | Prestito, blocco | Agire a un grado più alto o più basso del proprio |
 | Effetto in corso / permanente | Di uno status / di un'abilità passiva |
@@ -72,9 +75,13 @@ Non usare: «passiva di nodo», «passiva generale», «passiva di fine ciclo»,
 
 ## 6. Non deciso: non scegliere al posto dell'autore
 
-- Se «Invulnerabile» debba fermare l'esecuzione (D130).
-- Se serva un pezzo per tenere spenta una passiva «sempre» (DA_RIVEDERE).
+Ciò che è aperto sta nella sezione «Non deciso» del file di REGOLE/ interessato. Non si sceglie al posto dell'autore: si dice che è aperto, cosa fa oggi il programma, e si chiede.
 
 ## 7. Tenere viva la guida
 
-Una decisione è chiusa quando è in DECISIONI, il testo che corregge porta l'avviso «superata da», e il test passa. Questa guida si tocca solo se cambia un principio, un termine o un punto della sezione 6. Non deve superare le 100 righe: ciò che non vale per ogni domanda va in un altro documento.
+Una decisione è chiusa solo quando:
+1. è registrata in DECISIONI, e la decisione che corregge porta l'avviso «superata da» (o «precisata da»);
+2. il file di REGOLE/ interessato è aggiornato, con il testo vecchio rimosso;
+3. il test che la verifica passa.
+
+Questa guida si tocca solo se cambia un principio, un termine o il modo di lavorare. Non deve superare le 100 righe: ciò che non vale per ogni domanda va in REGOLE/ o in un altro documento.
