@@ -194,8 +194,7 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 | unibile | BOOL NULL (D122, `0042`): gli status che discendono da questo possono stare insieme sullo stesso portatore? NULL = non dichiarato: si eredita, e un capostipite che non dichiara vale «no». |
 | priorita | INTEGER NULL (D122): chi resta quando due status del ramo non possono stare insieme; numero più basso, precedenza più alta. NULL = ereditata (1 alla radice). |
 | eccezione_priorita | INTEGER NULL (D122): l'eccezione «si unisce comunque», con la sua priorità. NULL = nessuna eccezione. |
-| alla_scadenza_status_id | FK status NULL (D113 §6, revisione `0039`): quando un'istanza scade per durata, chi la portava riceve questo status… |
-| alla_scadenza_secondi | INTEGER NULL: …per questi secondi. CHECK `ck_status_alla_scadenza`: tutte e due vuote, oppure tutte e due piene con i secondi da 1 in su. Lo status indicato **può essere lo status stesso** (D119): non c'è un vincolo `ck_status_alla_scadenza_altro` (c'era nella prima stesura, tolto prima che la `0039` girasse sui dati veri). Una catena si ferma mentre il programma gira: al più `MAX_SCADENZE` (100) passaggi per chiamata (`app/status.py`). Un derivato che lascia vuota la coppia la eredita. |
+| ~~alla_scadenza_status_id, alla_scadenza_secondi~~ | **Tolte dalla revisione `0045` (D131).** Erano «alla scadenza applica» (D113 §6, revisione `0039`): uno status e i suoi secondi. Ora è un'applicazione di status completa nella tabella `status_alla_scadenza` (§3.6d). |
 | polarita | `buono` o `cattivo`, come oggi |
 | durata_suggerita_s | INTEGER NULL, in secondi (D15). NULL = perenne. Gli status di partenza ne hanno una (D47, valori provvisori). |
 | durata_suggerita_origine | BOOL NULL (D124, revisione `0043`): chi applica lo status a mano si vede proporre «finché l'origine lo mantiene» (vale più di `durata_suggerita_s`). NULL = non dichiarato: si eredita. Solo un suggerimento: la meccanica di un'abilità lo dice da sé (`Azione.finche_origine`). |
@@ -234,7 +233,7 @@ Passo 6c-3:
 **Com'è adesso (D113, D119, D122; revisioni `0036`, `0039`, `0042`).**
 - **Lo status agisce in proprio** (D113, `0036`). I comportamenti sono flag dello status (`status.FLAG_STATUS`), i numeri sono righe di `modificatore` dello status (§3.8). Un derivato eredita gli uni e le altre. La `0036` ha riportato sugli status ciò che la `0033` aveva spostato, e ha cancellato le passive della `0033` rimaste senza uso (riconosciute dalla forma, mai dal solo nome; nel dubbio restano). `app/passive.py` non c'è più.
 - **Uno status può anche concedere abilità**, con le regole di ogni concessione (§3.7b). Ciò che concede è del personaggio: una passiva concessa da uno status è un effetto permanente, non scala con gli stack.
-- **Alla scadenza applica** (D113 §6, `0039`): le due colonne `alla_scadenza_*`. Sui dati la `0039` ha fatto di «All In» uno status che, alla scadenza, applica «Sfortuna» per 86400 secondi (status nuovo, negativo, non dissolvibile). Dettagli in [D113_D.md](D113_D.md).
+- **Alla scadenza applica** (D113 §6, `0039`; D131, `0045`): un'applicazione di status completa, `status_alla_scadenza` (§3.6d). Sui dati la `0039` ha fatto di «All In» uno status che, alla scadenza, applica «Sfortuna» per 86400 secondi (status nuovo, negativo, non dissolvibile); la `0045` ne ha fatto una riga con i campi vuoti (uno stack, intensità 0, probabilità 100%): invariato. Dettagli in [D113_D.md](D113_D.md) e [D131_D132.md](D131_D132.md).
 - **La regola di ramo** (D122, `0042`): `unibile`, `priorita`, `eccezione_priorita`, più genitori (§3.6a), l'eccezione data da una passiva (§3.6c). Chi resta: il derivato, poi la priorità più alta, poi il nuovo. Via la categoria; via l'operazione `trasforma` della `Mech`: una trasformazione è l'applicazione di uno status derivato da «Forma» (la `0042` elenca nel registro le meccaniche che la usano ancora; sui dati veri nessuna).
 - Dettagli in [D113_A.md](D113_A.md) e [D120_D122.md](D120_D122.md).
 
@@ -247,6 +246,9 @@ Passo 6c-3:
 
 ### 3.6c `eccezione_status` (D122, revisione `0042`)
 `(id, abilita_id FK abilita, status_id FK status, priorita INTEGER NOT NULL)`, ON DELETE CASCADE, `UNIQUE(abilita_id, status_id)`. Su un'abilità passiva: «gli status X (e i loro derivati) che applico si uniscono comunque, con questa priorità» (numero più basso, precedenza più alta; la regola di ramo ha 1). Vale con la condizione d'uso della passiva; il numero si scrive sull'istanza (`status_istanza.eccezione_priorita`, §4.6). Solo `app/passive_status.py`.
+
+### 3.6d `status_alla_scadenza` (D131, revisione `0045`)
+`(status_id FK status ON DELETE CASCADE, PK; applica_status_id FK status NOT NULL; durata_s INTEGER NULL; perenne BOOL; finche_origine BOOL; stack INTEGER; valore REAL; probabilita REAL)`. **«Alla scadenza applica»** (D113 §6): quando un'istanza dello status `status_id` scade per durata, chi la portava riceve un'**applicazione di status completa**, la stessa forma di ogni veicolo (D4; il modello è `app/applicazione.py`, `Applicazione`): lo status (`applica_status_id`, **anche lo stesso**: D119), la durata dei tre tipi (`durata_s` in secondi, `perenne`, `finche_origine`: al più uno, CHECK `ck_status_alla_scadenza_una_durata`; nessuno = la durata suggerita dello status che arriva, e se non ne ha perenne), `stack` (da 1), `valore` (l'intensità), `probabilita` (in %, maggiore di 0 e al più 100). Vuoti: uno stack, intensità 0, probabilità 100. Lo status che arriva ha l'origine di quello scaduto (D131), che lo mantiene se la durata è «finché l'origine lo mantiene». Una riga per status al più; un derivato senza riga eredita quella dell'antenato più vicino, intera. Una catena si ferma mentre il programma gira: al più `MAX_SCADENZE` (100) passaggi per chiamata. Solo `app/status.py`.
 
 ### 3.7 `talento`, `classe`, `razza`, `titolo`  (PK `voce_id`)
 - **`talento`** (D18): `rarita NULL`. Gli effetti restano testo descrittivo (`voce.descrizione`). Nel contratto, non ora: cosa concede a ogni rarità.
@@ -587,7 +589,7 @@ Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHE
 | blocco_rami | REAL NULL, da 0 a 1: moltiplicatore del progresso dei rami che discendono dall'abilità. NULL o 1 = nessun effetto, 0 = fermi. |
 | eccezione_priorita | INTEGER NULL (D122, revisione `0042`): l'eccezione «si unisce comunque» data all'istanza da un'abilità passiva di chi l'ha applicata (§3.6c), con la sua priorità. NULL = nessuna. Si scrive alla nascita e non cambia. |
 
-Gli **effetti aggiunti** all'istanza (D120) stanno in `status_istanza_aggiunta` (§3.6b) e finiscono con lei. Quando un'istanza scade per durata e lo status ha «alla scadenza applica» (§3.6), chi la portava riceve l'altro status (D113 §6).
+Gli **effetti aggiunti** all'istanza (D120) stanno in `status_istanza_aggiunta` (§3.6b) e finiscono con lei; portano ciò che lo status aggiunto fa da sé, mai ciò che concede (D132). Quando un'istanza scade per durata e lo status ha «alla scadenza applica» (§3.6d), chi la portava riceve l'altra applicazione di status, con l'origine dell'istanza scaduta (D113 §6, D131).
 
 Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello scontro conserva solo gli id delle istanze. La durata scala solo dentro `avanza_tempo`, in qualsiasi contesto (D15).
 
@@ -691,7 +693,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0044`
+### 4.10 Le revisioni dalla `0031` alla `0045`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -709,6 +711,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0042_d122_regola_di_ramo` | D122 | `status_genitore`, `eccezione_status`; su `status` `unibile`, `priorita`, `eccezione_priorita`; `status_istanza.eccezione_priorita`; `status_combinazione.risultato_id` può essere vuoto. Ogni categoria diventa un albero (capostipite con `unibile` = no), poi toglie `status.categoria`. Elenca le meccaniche che usano ancora `trasforma`. | `categoria` torna, `forma` su ogni capostipite con `unibile` = no; colonne e tabelle nuove si tolgono; una combinazione con il risultato vuoto si toglie. |
 | `0043_d124_d126_origine_e_gruppo` | D124, D125, D126 | Su `status_istanza` `finche_origine` (CHECK con `durata_s` vuoto), `usata_da_npc_id`, `usata_da_creatura_id`; su `status` `durata_suggerita_origine`; tabelle `gruppo` e `gruppo_membro`. Dati: «Gruppo di Alba Chiara» con tutti i PG, se non c'è un gruppo. | Colonne e tabelle si tolgono (il registro dice quante righe); un'istanza «finché l'origine lo mantiene» diventa perenne. |
 | `0044_d127_danno_con_tipo` | D127, D128 | Solo dati, nessuna colonna: lo status di base del danno riflesso (la prima definizione senza genitore con `riflesso`; sui dati veri «Spine») senza un tipo riceve il tipo di partenza `fisico`. Il registro elenca gli altri status e le passive che infliggono danno senza tipo (sui dati veri nessuno). Scritta con `down_revision = '0042'`: all'unione `'0043'`. | Il tipo di partenza si toglie, se è ancora quello scritto dalla revisione. |
+| `0045_d131_alla_scadenza_applicazione` | D131 | Tabella `status_alla_scadenza` (§3.6d): «alla scadenza applica» è un'applicazione di status completa. Ogni coppia delle colonne della `0039` diventa una riga con quella durata in secondi e i campi vuoti (uno stack, intensità 0, probabilità 100%); poi le colonne e `ck_status_alla_scadenza` si tolgono. Sui dati veri: «All In» → «Sfortuna» per 86400 secondi, invariato. | Le colonne tornano con le righe in secondi; si perdono (il registro lo dice) le righe perenni, «finché l'origine lo mantiene» o senza durata, e stack, intensità e probabilità diversi da quelli vuoti. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 

@@ -91,7 +91,7 @@ import copy
 import math
 import random
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Mapping
 
 from . import calcolo
 from . import status as ST
@@ -639,18 +639,43 @@ REAZIONI_TURNO = [rigenera, scadenze]
 
 
 def alla_scadenza(ctx: "Ctx", c: dict, scaduti: list[dict]) -> list[dict]:
-    """**«Alla scadenza applica» (D113 §6) in uno scontro**: per gli status di `c` appena scaduti per durata
-    (`scadenze`), quelli che la definizione dice (`status.alla_scadenza`, lo stesso calcolo usato fuori dagli scontri)
-    arrivano sullo stesso combattente, applicati come ogni status (`add_status`), con la durata meno il tempo passato
-    oltre la scadenza. Nessun combattente li applica: `fonte` è il portatore stesso, `origine` lo status scaduto, e chi
-    salva lo scontro scrive il veicolo `sistema`. Uno status scaduto nascosto (D53) dà uno status nascosto.
-    Ritorna gli status applicati."""
+    """**«Alla scadenza applica» (D113 §6, D131)**: per gli status di `c` appena scaduti per durata (`scadenze`), le
+    applicazioni che la definizione dice (`status.alla_scadenza`, lo stesso calcolo in uno scontro e fuori: anche
+    `status_istanze` passa di qui) arrivano sullo stesso combattente, applicate come ogni status (`add_status`): con la
+    loro durata (a tempo, meno il tempo passato oltre la scadenza; perenne; finché l'origine lo mantiene), i loro stack
+    e la loro intensità. La probabilità sotto il 100% è un tiro (`Ctx.check`). **L'origine** dello status che arriva è
+    quella dello status scaduto (D131: chi l'ha causato e con quale abilità), e chi lo mantiene è quell'origine. Uno
+    status scaduto nascosto (D53) dà uno status nascosto.
+    Ritorna [{status_id, nome, durata_s, finche_origine, stack, valore, da, nascosto}] di ciò che è arrivato."""
     out = []
-    for x in ST.alla_scadenza(catalogo(ctx.s), scaduti, c.get("status") or []):
-        st = add_status(ctx, c, c, x["status_id"], durata_s=x["secondi"], origine=x["da"], nascosto=x["nascosto"])
+
+    def riesce(da: int, nuovo: int, p: float) -> bool:
+        return ctx.check(f"scadenza:{c['id']}:{da}:{nuovo}",
+                         f"Alla scadenza: {ST.definizione(catalogo(ctx.s), nuovo).get('nome') or nuovo} su "
+                         f"{c['nome']} ({fmt(p)}%)", p)
+    for x in ST.alla_scadenza(catalogo(ctx.s), scaduti, c.get("status") or [], riesce=riesce):
+        st = add_status(ctx, c, c, x["status_id"], stack=x["stack"], valore=x["valore"], durata_s=x["secondi"] or 0,
+                        nascosto=x["nascosto"], finche_origine=x["finche_origine"], da=x["origine"])
         if st is not None:
-            out.append(st)
+            out.append({"status_id": x["status_id"], "nome": st["nome"], "durata_s": x["secondi"],
+                        "finche_origine": bool(st.get("finche_origine")), "stack": x["stack"], "valore": x["valore"],
+                        "da": x["da"], "nascosto": x["nascosto"]})
     return out
+
+
+def mantenitore(s: dict, da: Mapping) -> dict | None:
+    """**Chi mantiene** lo status che prende il posto di un'istanza (D131 con D124): l'origine di quell'istanza, come
+    `finche_origine` = {cb, chi, chiave}. Il portatore salvato (`chi`) viene da ciò che l'istanza ricorda (D55); il
+    combattente (`cb`) è chi l'ha causata, se è in questo scontro. None = nessuna origine da cui farlo mantenere."""
+    cs = s.get("combattenti") or {}
+    fo = da.get("finche_origine") or {}
+    chi = da.get("usata_da") or ({"pg_id": da["usata_da_pg"]} if da.get("usata_da_pg") is not None else None) \
+        or fo.get("chi") or (ST.portatore_di(cs[da["fonte"]]) if da.get("fonte") in cs else None) or {}
+    cb = da.get("fonte") if da.get("fonte") in cs else fo.get("cb") if fo.get("cb") in cs else \
+        next((k for k, x in cs.items() if chi and ST.portatore_di(x) == chi), None)
+    if not chi and cb is None:
+        return None
+    return {"cb": cb, "chi": chi, "chiave": fo.get("chiave") or ""}
 
 
 def kid(ab: dict) -> str:
@@ -1353,7 +1378,8 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
 
 def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int = 0, valore: float = 0,
                stat_key: str = "", polarita: str = "", etichetta: str = "", durata_s: int | None = None,
-               origine: int | None = None, nascosto: bool = False, finche_origine: bool = False) -> dict | None:
+               origine: int | None = None, nascosto: bool = False, finche_origine: bool = False,
+               da: Mapping | None = None) -> dict | None:
     """Applica uno status. `rif` è l'id della definizione oppure ciò che una meccanica scrive (il nome): diventa un id
     in un punto solo (`status.risolvi`). Se non è nel catalogo resta un'etichetta senza meccanica (`status_id` None).
     `etichetta` = testo mostrato al posto del nome della definizione («Forma: Lupo», «Modifica: precisione»): in quel
@@ -1377,9 +1403,16 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     **`finche_origine` (D124)**: la durata è «finché l'origine lo mantiene»; l'origine è `src` (`finche_origine` =
     {cb: il suo id nello scontro, chi: il portatore salvato, chiave: l'abilità}), il tempo non lo fa scadere. Un'
     istanza mantenuta è una per origine e abilità: la stessa origine che la riapplica (una passiva «sempre» che
-    riparte) non aggiunge stack e non la cambia (`stessa_origine`)."""
+    riparte) non aggiunge stack e non la cambia (`stessa_origine`).
+    **`da` (D131)**: l'origine non è chi agisce ma quella di un'altra istanza (`status.origine_di`: lo status scaduto
+    di «alla scadenza applica»). Lo status nuovo la copia, e se è mantenuto lo mantiene quell'origine
+    (`mantenitore`); se l'istanza non ne ricorda nessuna, resta perenne."""
     if not tgt.get("vivo", True):
         return None
+    fo_da = mantenitore(ctx.s, da) if da is not None and finche_origine else None
+    if da is not None and finche_origine and fo_da is None:  # nessuno da cui farlo mantenere: perenne
+        finche_origine = False
+        durata_s = 0
     if finche_origine:
         turni, durata_s = 0, 0
     secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
@@ -1409,8 +1442,13 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
 
     def riferito(x: dict) -> str:  # uno stato salvato prima di D41 ha ancora il nome del tipo di danno
         return tipo_danno(ctx.s, x["stat"]) if con_tipo and x.get("stat") else (x.get("stat") or "")
-    fo = {"cb": src["id"], "chi": ST.portatore_di(src), "chiave": ctx.chiave_abilita} if finche_origine else None
-    nuova = {"finche_origine": fo, "abilita": dict(ctx.abilita) if ctx.abilita else None}
+    if da is not None:  # D131: l'origine di un'altra istanza
+        fo = fo_da if finche_origine else None
+        abilita = dict(da["abilita"]) if da.get("abilita") else None
+    else:
+        fo = {"cb": src["id"], "chi": ST.portatore_di(src), "chiave": ctx.chiave_abilita} if finche_origine else None
+        abilita = dict(ctx.abilita) if ctx.abilita else None
+    nuova = {"finche_origine": fo, "abilita": abilita}
     cur = next((x for x in tgt.setdefault("status", []) if x.get("status_id") == sid and x["nome"] == nome
                 and riferito(x) == stat_key
                 and (stessa_origine(x, nuova) if fo else not x.get("finche_origine"))), None)
@@ -1429,17 +1467,20 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     else:
         st = {"nome": nome, "polarita": (polarita if etichetta else "") or d.get("polarita") or polarita or "cattivo",
               "stack": max(1, min(smax, stack)), "turni": ST.turni_di(secondi), "valore": valore, "stat": stat_key,
-              "fonte": src["id"], "mod": ST.mod_di(d),
+              "fonte": src["id"] if da is None else da.get("fonte", ""), "mod": ST.mod_di(d),
               "dispellabile": d.get("dispellabile", True), "negativo": "valore_negativo" in flags, "status_id": sid,
               "durata_s": secondi or None}
+        if da is not None:  # D131: chi l'ha causato e come, come lo ricorda l'altra istanza (D55)
+            origine = da.get("origine")
+            st.update({k: copy.deepcopy(da[k]) for k in ("veicolo", "usata_da_pg", "usata_da") if k in da})
         if origine is not None:
             st["origine"] = origine
         if nascosto:
             st["nascosto"] = True
         if fo:
             st["finche_origine"] = fo
-        if ctx.abilita:
-            st["abilita"] = dict(ctx.abilita)
+        if abilita:
+            st["abilita"] = abilita
         if azione is not None:  # D120, D122: ciò che le passive di chi agisce danno allo status che nasce
             dalle_passive(ctx, src, azione, d, st)
         if sid is not None:  # D122: la regola di ramo

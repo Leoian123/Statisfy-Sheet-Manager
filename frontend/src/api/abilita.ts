@@ -74,8 +74,10 @@ export interface Catalogo {
   tipi_danno?: { rif: string; nome: string; origine: string; archiviata: boolean }[];
   statistiche?: { id: number; nome: string; archiviata: boolean }[];
   derivate?: { key: string; nome: string }[];
-  /** D120, D122: gli status fra cui scegliere. */
-  status?: { id: number; nome: string; archiviata: boolean }[];
+  /** D120, D122: gli status fra cui scegliere. D132: `concede` = lo status concede qualcosa (suo o ereditato): come
+   *  effetto aggiunto non lo trasmette, e l'editor lo dice con `avviso_aggiunta`. */
+  status?: { id: number; nome: string; archiviata: boolean; concede?: boolean }[];
+  avviso_aggiunta?: string;
   /** D121: le abilità con un comportamento senza il suo dato (non agiscono finché non lo scegli). */
   senza_dato?: { id: number; nome: string; comportamento: string }[];
 }

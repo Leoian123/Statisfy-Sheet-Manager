@@ -639,8 +639,8 @@ class Status(Base):
     """Definizione di uno status: voce del catalogo (nome, descrizione) più ciò che il motore ne legge (passo 6, D4).
     **Lo status agisce in proprio (D113)**: ciò che fa a chi lo porta («salta il turno», «assorbe danni», «−10% a ogni
     statistica») sta sulla sua voce, comportamenti fra i flag (`voce_flag`) e numeri fra le righe di `modificatore`.
-    Può anche concedere abilità (`concessione`). «Alla scadenza applica» (D113 §6): `alla_scadenza_status_id` per
-    `alla_scadenza_secondi`, anche lo status stesso (D119). `parent_id` è la
+    Può anche concedere abilità (`concessione`). «Alla scadenza applica» (D113 §6, D131): un'applicazione di status
+    completa nella tabella `status_alla_scadenza` (anche lo status stesso: D119). `parent_id` è la
     derivazione: «Veleno forte» deriva da «Veleno», ne eredita i flag, ciò che concede e i campi lasciati vuoti, e per il motore è
     anche un Veleno (app/status.py, `catena_di`); gli altri genitori, oltre al primo, stanno in `status_genitore`
     (D122). **La regola di ramo (D122)**: `unibile` dice se gli status che discendono da questo possono stare insieme
@@ -665,11 +665,6 @@ class Status(Base):
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("tipo_danno_sistema IS NULL OR tipo_danno_voce_id IS NULL", name="tipo_danno"),
-        # D113 §6, revisione 0039: «alla scadenza applica», tutte e due vuote o tutte e due piene (può essere lo
-        # status stesso: D119)
-        CheckConstraint("(alla_scadenza_status_id IS NULL AND alla_scadenza_secondi IS NULL) OR "
-                        "(alla_scadenza_status_id IS NOT NULL AND alla_scadenza_secondi IS NOT NULL "
-                        "AND alla_scadenza_secondi >= 1)", name="alla_scadenza"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
@@ -688,10 +683,32 @@ class Status(Base):
     dispellabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     tipo_danno_sistema: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
-    # D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status per questi secondi
-    alla_scadenza_status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
-    alla_scadenza_secondi: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
+
+
+class StatusAllaScadenza(Base):
+    """**«Alla scadenza applica» (D113 §6, D131)**: quando un'istanza dello status `status_id` scade per durata, chi
+    la portava riceve un'applicazione di status completa, la stessa forma di ogni altro veicolo (D4,
+    app/applicazione.py): lo status `applica_status_id` (anche lo stesso status: D119), la durata dei tre tipi
+    (`durata_s` in secondi, `perenne`, `finche_origine`; nessuno = la durata suggerita dello status che arriva), gli
+    stack, l'intensità (`valore`), la probabilità in %. Una riga per status al più; un derivato senza riga eredita
+    quella dell'antenato più vicino, intera. Revisione 0045: prima erano le due colonne `status.alla_scadenza_*`
+    (0039). Solo app/status.py la legge e la scrive."""
+    __tablename__ = "status_alla_scadenza"
+    __table_args__ = (
+        CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata"),
+        CheckConstraint("(durata_s IS NOT NULL) + perenne + finche_origine <= 1", name="una_durata"),
+        CheckConstraint("stack >= 1", name="stack"),
+        CheckConstraint("probabilita > 0 AND probabilita <= 100", name="probabilita"),
+    )
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), primary_key=True)
+    applica_status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    perenne: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    finche_origine: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    stack: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    probabilita: Mapped[float] = mapped_column(Float, nullable=False, default=100, server_default="100")
 
 
 class StatusGenitore(Base):

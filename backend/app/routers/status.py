@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import applicazione as AP
 from .. import catalogo as voci
 from .. import concessioni as CONC
 from .. import modificatori as MOD
@@ -53,13 +54,6 @@ class RegolaIn(BaseModel):
     status_a: int | str
     status_b: int | str
     risultato: int | str | None = None  # D122: vuoto = i due status si tolgono e non nasce nulla
-
-
-class AllaScadenzaIn(BaseModel):
-    """«Alla scadenza applica» (D113 §6): lo status del catalogo (per id) e la sua durata in secondi."""
-    model_config = ConfigDict(extra="forbid")
-    status_id: int
-    secondi: int = Field(ge=1, le=SI.MAX_SECONDI)
 
 
 class StatusIn(BaseModel):
@@ -97,8 +91,10 @@ class StatusIn(BaseModel):
     # ciò che lo status concede a chi lo ha addosso (D81, D113 §1): [{id?, oggetto_id, vincolata, parametri,
     # limite_consegne}], tutte, con le regole di ogni concessione
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
-    # D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status (vuoto = niente, o ereditato)
-    alla_scadenza: AllaScadenzaIn | None = None
+    # D113 §6, D131: quando un'istanza scade per durata, chi la portava riceve questa applicazione di status, la
+    # forma di ogni veicolo (app/applicazione.py: status, durata dei tre tipi, stack, intensità, probabilità; vuoto =
+    # niente, o ereditato)
+    alla_scadenza: AP.Applicazione | None = None
     # D113, D118: campi tolti. Restano nel modello solo per rispondere 422 con la spiegazione (`_campi`)
     comportamenti: Any = None
     bonus: Any = None
@@ -299,21 +295,17 @@ class OrigineIn(BaseModel):
     id: int
 
 
-class ApplicaIn(BaseModel):
+class ApplicaIn(AP.CampiApplicazione):
     """`status` = id oppure nome dello status del catalogo. Durata: `durata_s` in secondi, oppure `perenne`; senza
     nessuno dei due vale la durata suggerita dello status e, se non ne ha, resta finché non viene rimosso.
     `visibile` falso = il giocatore non lo vede (D53): lo status agisce comunque.
     `blocco` (D89): lo status limita un'abilità del personaggio a un grado usabile.
     `origine` (D124): la durata è «finché l'origine lo mantiene», e l'origine è questo portatore ({tipo, id}: anche
-    chi riceve lo status); `durata_s` e `perenne` allora non si indicano."""
-    model_config = ConfigDict(extra="forbid")
+    chi riceve lo status); `durata_s` e `perenne` allora non si indicano.
+    Durata, stack e intensità sono i campi di ogni applicazione di status (D4, `applicazione.CampiApplicazione`)."""
     blocco: BloccoIn | None = None
     origine: OrigineIn | None = None
     status: int | str
-    durata_s: int | None = Field(None, ge=1, le=SI.MAX_SECONDI)
-    perenne: bool = False
-    stack: int = Field(1, ge=1, le=SI.STACK_MAX)
-    valore: float = Field(0, ge=-1e9, le=1e9, allow_inf_nan=False)
     chiave: str = Field("", max_length=40)
     visibile: bool = True
 

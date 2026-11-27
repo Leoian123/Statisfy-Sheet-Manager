@@ -1,7 +1,7 @@
 // Editor del catalogo: funzioni pure (filtri, testi delle righe, moduli ↔ richieste). Nessuna regola di gioco qui:
 // ciò che è valido lo decide il server. Ogni riferimento a una voce è il suo id.
 import type {
-  ContestoDef, CreaturaDef, DioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
+  Applicazione, ContestoDef, CreaturaDef, DioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
   SezStatus, TermineCorpo,
 } from "../api/catalogo.ts";
 import type { Modificatore } from "../api/modificatori.ts";
@@ -53,14 +53,61 @@ export function durataTesto(secondi: number | null, turno = 6, conTurni = true):
   return `${valore} ${valore === "1" ? uno[unita] : unita}`;
 }
 
-/** D113 §6, «alla scadenza applica» nel modulo dell'editor degli status: lo status scelto (per id) e la durata scritta
-    con la sua unità diventano ciò che il server riceve. Nessuno status = null (niente, o ereditato dal genitore). */
-export function allaScadenzaDa(statusId: number | null, durata: string, unita: Unita, turno = 6):
-  { valore: { status_id: number; secondi: number } | null; errore: string | null } {
-  if (statusId == null) return { valore: null, errore: null };
-  const secondi = durata.trim() === "" ? null : secondiDi(numero(durata), unita, turno);
-  if (secondi == null) return { valore: null, errore: "Alla scadenza applica: scrivi per quanto tempo (un numero maggiore di zero)." };
-  return { valore: { status_id: statusId, secondi }, errore: null };
+// ---------------------------------------------------------------- l'applicazione di uno status (D4, D131)
+
+/** I tipi di durata di un'applicazione nel modulo: a tempo, perenne, finché l'origine lo mantiene (D124), oppure la
+    durata suggerita dello status che arriva (nessuna durata indicata). */
+export type TipoDurata = "tempo" | "perenne" | "origine" | "suggerita";
+export const TIPI_DURATA: { key: TipoDurata; label: string; title: string }[] = [
+  { key: "tempo", label: "per…", title: "Per un tempo: scrivi quanto e in che unità" },
+  { key: "perenne", label: "perenne", title: "Resta finché qualcuno non lo toglie" },
+  { key: "origine", label: "finché l'origine lo mantiene", title: "Lo mantiene chi ha causato lo status che lo precede (D124): il tempo non lo fa scadere" },
+  { key: "suggerita", label: "durata suggerita", title: "La durata suggerita dallo status che arriva; se non ne ha, perenne" },
+];
+/** Una bozza dell'applicazione nel modulo: i numeri come li scrive il Master. */
+export interface BozzaApplicazione {
+  status_id: number | null; tipo: TipoDurata; durata: string; unita: Unita; stack: string; valore: string; probabilita: string;
+}
+
+/** Un'applicazione salvata (o nessuna) come bozza del modulo. */
+export function bozzaApplicazione(a: Applicazione | null | undefined, turno = 6): BozzaApplicazione {
+  const p = durataParti(a?.durata_s ?? null, turno);
+  const tipo: TipoDurata = !a ? "tempo" : a.finche_origine ? "origine" : a.perenne ? "perenne" : a.durata_s == null ? "suggerita" : "tempo";
+  return {
+    status_id: a?.status_id ?? null, tipo, durata: p.valore, unita: p.unita, stack: a && a.stack !== 1 ? String(a.stack) : "",
+    valore: a?.valore ? testoNumero(a.valore) : "", probabilita: a && a.probabilita !== 100 ? testoNumero(a.probabilita) : "",
+  };
+}
+
+/** **D131: l'applicazione di uno status** dal modulo, la stessa forma di ogni veicolo (D4): lo status per id, la
+    durata dei tre tipi (o la suggerita), stack, intensità, probabilità. I campi vuoti valgono come in ogni
+    applicazione: uno stack, intensità 0, probabilità 100%. Nessuno status = null (niente, o ereditato dal genitore). */
+export function applicazioneDa(b: BozzaApplicazione, turno = 6, cosa = "Alla scadenza applica"):
+  { valore: Applicazione | null; errore: string | null } {
+  if (b.status_id == null) return { valore: null, errore: null };
+  const secondi = b.tipo === "tempo" ? secondiDi(numero(b.durata), b.unita, turno) : null;
+  const stack = b.stack.trim() ? numero(b.stack) : 1;
+  const valore = b.valore.trim() ? numero(b.valore) : 0;
+  const probabilita = b.probabilita.trim() ? numero(b.probabilita) : 100;
+  const errore = b.tipo === "tempo" && secondi == null ? `${cosa}: scrivi per quanto tempo (un numero maggiore di zero).`
+    : stack == null || !Number.isInteger(stack) || stack < 1 || stack > 99 ? `${cosa}: gli stack sono un intero da 1 a 99, oppure vuoti.`
+    : valore == null || !Number.isFinite(valore) || Math.abs(valore) > 1e9 ? `${cosa}: l'intensità è un numero, oppure vuota (0).`
+    : probabilita == null || !Number.isFinite(probabilita) || probabilita <= 0 || probabilita > 100 ? `${cosa}: la probabilità è una percentuale maggiore di 0 e al più 100, oppure vuota (100%).`
+    : null;
+  if (errore) return { valore: null, errore };
+  return {
+    valore: { status_id: b.status_id, durata_s: secondi, perenne: b.tipo === "perenne", finche_origine: b.tipo === "origine",
+              stack: stack!, valore: valore!, probabilita: probabilita! },
+    errore: null,
+  };
+}
+
+/** Un'applicazione detta a parole: «Sfortuna per 1 giorno», «Debolezza ×2 per 1 ora, intensità 20, 50% di probabilità». */
+export function testoApplicazione(a: Applicazione & { nome?: string | null }, turno = 6): string {
+  const durata = a.finche_origine ? "finché l'origine lo mantiene" : a.perenne ? "perenne"
+    : a.durata_s == null ? "per la sua durata suggerita" : `per ${durataTesto(a.durata_s, turno)}`;
+  return [`${a.nome ?? "?"}${a.stack > 1 ? ` ×${a.stack}` : ""} ${durata}`, a.valore ? `intensità ${testoNumero(a.valore)}` : "",
+          a.probabilita < 100 ? `${testoNumero(a.probabilita)}% di probabilità` : ""].filter(Boolean).join(", ");
 }
 
 // ---------------------------------------------------------------- formule (D9, D28)
@@ -257,7 +304,7 @@ export function dettaglioStatus(s: StatusCat, cat: SezStatus): string {
     testoRamo(s), !s.dispellabile && "Non si può dissolvere.",
     tipo && (tipo.rif === `voce:${s.id}` ? "È un tipo di danno: infligge un danno suo." : `Tipo di danno: ${tipo.nome}`),
     numeri.length > 0 && `Ai numeri: ${numeri.join(" · ")}`,
-    s.alla_scadenza && `Alla scadenza applica: ${s.alla_scadenza.nome ?? "?"} per ${durataTesto(s.alla_scadenza.secondi, cat.turno_secondi)}`,
+    s.alla_scadenza && `Alla scadenza applica: ${testoApplicazione(s.alla_scadenza, cat.turno_secondi)}`,
     ...s.flags.map((f) => `• ${testo[f] ?? f}${ereditati.includes(f) ? " (ereditato)" : ""}`),
     concede.length > 0 && `Concede: ${concede.join(", ")}`,
     basi.length > 0 && `È lo status che il motore usa per: ${basi.join(", ")}.`,

@@ -418,7 +418,7 @@ def assicura_seed(db: Session) -> Titolo | None:
         sfortuna = ST.id_di(db, s["sfortuna"]["nome"])
         if sfortuna is None:
             sfortuna = ST.crea(db, **_sulla(fortuna, s["sfortuna"])).voce_id
-        ST.crea(db, **_sulla(fortuna, s["status"]), alla_scadenza={"status_id": sfortuna, "secondi": SEED_SECONDI_SFORTUNA})
+        ST.crea(db, **_sulla(fortuna, s["status"]), alla_scadenza={"status_id": sfortuna, "durata_s": SEED_SECONDI_SFORTUNA})
     passiva = AB.per_nome(db, "passiva", s["passiva"]["nome"])
     if passiva is None:
         passiva = AB.crea(db, "passiva", s["passiva"]["nome"], descrizione=s["passiva"]["descrizione"])

@@ -7,10 +7,12 @@
    del personaggio.
    D122: niente categorie. Se due status possono stare insieme lo decide il ramo da cui discendono («Ciò che ne
    deriva si unisce»), con la priorità e l'eccezione «si unisce comunque»; uno status può avere più genitori. Una
-   combinazione può non dare nulla: i due status si annullano. */
+   combinazione può non dare nulla: i due status si annullano.
+   D131: «Alla scadenza applica» è un'applicazione di status completa, la forma di ogni veicolo (ApplicazioneEditor). */
 import { useState } from "react";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ApplicazioneEditor } from "../../components/ApplicazioneEditor";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { ModificatoriEditor } from "../../components/ModificatoriEditor";
 import { InlineError } from "../../components/Status";
@@ -19,8 +21,8 @@ import { Win } from "../../components/Win";
 import { bozzaDa, erroreBozze, righeDa, testoModificatori } from "../../lib/modificatori";
 import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 import {
-  UNITA, allaScadenzaDa, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm, numeriStatus, numero,
-  possibiliAltriGenitori, possibiliGenitori, secondiDi, sottoStatus, testoRamo, type Unita,
+  UNITA, applicazioneDa, bozzaApplicazione, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm,
+  numeriStatus, numero, possibiliAltriGenitori, possibiliGenitori, secondiDi, sottoStatus, testoApplicazione, testoRamo, type Unita,
 } from "../../lib/catalogo";
 
 const TITOLO = "Status";
@@ -88,7 +90,6 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const toast = useToast();
   const madre = derivaDa != null ? dati.status.find((s) => s.id === derivaDa) ?? null : null;
   const durata = durataParti(status?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
-  const scadenza = durataParti(status?.propri.alla_scadenza?.secondi ?? null, dati.turno_secondi);
   const [m, setM] = useState(() => ({
     nome: status?.nome ?? "", descrizione: status?.descrizione ?? "", polarita: (status?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
     parent_id: status ? status.parent_id : derivaDa,
@@ -107,8 +108,8 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     alias: (status?.alias ?? []).join(", "),
     conc: (status?.concessioni ?? []).map(bozzaConcDa),
     mods: (status?.modificatori ?? []).map(bozzaDa),
-    // D113 §6: «alla scadenza applica», il suo (vuoto = niente, o quello del genitore)
-    scad_id: status?.propri.alla_scadenza?.status_id ?? null as number | null, scad_durata: scadenza.valore, scad_unita: scadenza.unita as Unita,
+    // D113 §6, D131: «alla scadenza applica», un'applicazione completa, la sua (vuota = niente, o quella del genitore)
+    scad: bozzaApplicazione(status?.propri.alla_scadenza, dati.turno_secondi),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
@@ -117,12 +118,12 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   const priorita = numero(m.priorita), eccezione = numero(m.eccezione);
   const relativo = (n: number | null) => n == null || (Number.isInteger(n) && n >= -1000 && n <= 1000);
   const secondi = m.durata.trim() === "" ? null : secondiDi(tempo, m.unita, dati.turno_secondi);
-  const allaScadenza = allaScadenzaDa(m.scad_id, m.scad_durata, m.scad_unita, dati.turno_secondi);
-  // scelto lo status, la durata vuota parte dalla sua durata suggerita
-  const scegliScadenza = (id: number | null) => {
-    const suggerita = id == null || m.scad_durata.trim() ? null : dati.status.find((s) => s.id === id)?.durata_suggerita_s ?? null;
-    const p = suggerita == null ? null : durataParti(suggerita, dati.turno_secondi);
-    set({ scad_id: id, ...(p ? { scad_durata: p.valore, scad_unita: p.unita as Unita } : {}) });
+  const allaScadenza = applicazioneDa(m.scad, dati.turno_secondi);
+  // scelto lo status, la durata a tempo vuota parte dalla sua durata suggerita
+  const suggerita = (id: number) => {
+    const s = dati.status.find((x) => x.id === id)?.durata_suggerita_s ?? null;
+    const p = s == null ? null : durataParti(s, dati.turno_secondi);
+    return p ? { durata: p.valore, unita: p.unita } : null;
   };
   const intero = (n: number | null) => n == null || (Number.isInteger(n) && n >= 1 && n <= 99);
   // D127, D128: uno status che infligge danno (propri o ereditati) dichiara il tipo, suo o ereditato
@@ -246,20 +247,9 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
             {altri.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
           </select>
         </Campo>
-        <Campo label="Alla scadenza applica" largo title="Quando lo status finisce per durata, chi lo portava riceve quest'altro status per questo tempo. Non scatta se lo status si toglie prima, si dissolve o si rompe">
-          <span className="ct-colore">
-            <select className="input" value={m.scad_id ?? ""} aria-label="Status da applicare alla scadenza" onChange={(e) => scegliScadenza(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">{genitore?.alla_scadenza ? `da ${genitore.nome}: ${genitore.alla_scadenza.nome} per ${durataTesto(genitore.alla_scadenza.secondi, dati.turno_secondi)}` : "— niente —"}</option>
-              {dati.status.filter((s) => !s.archiviata || s.id === m.scad_id)
-                .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it")).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
-            </select>
-            <input className="input num" inputMode="decimal" value={m.scad_durata} aria-label="Per quanto tempo" disabled={m.scad_id == null}
-                   onChange={(e) => set({ scad_durata: e.target.value })} placeholder="durata" />
-            <select className="input" value={m.scad_unita} aria-label="Unità della durata alla scadenza" disabled={m.scad_id == null}
-                    onChange={(e) => set({ scad_unita: e.target.value as Unita })}>
-              {UNITA.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
-          </span>
+        <Campo label="Alla scadenza applica" largo title="Quando lo status finisce per durata, chi lo portava riceve un'applicazione di status completa, come da ogni altro veicolo: lo status, la durata (a tempo, perenne, finché l'origine lo mantiene, o la suggerita), gli stack, l'intensità, la probabilità. Lo status che arriva ha l'origine di quello scaduto. Non scatta se lo status si toglie prima, si dissolve o si rompe">
+          <ApplicazioneEditor id="st-scad" b={m.scad} set={(p) => set({ scad: { ...m.scad, ...p } })} status={dati.status} suggerita={suggerita}
+                              vuoto={genitore?.alla_scadenza ? `da ${genitore.nome}: ${testoApplicazione(genitore.alla_scadenza, dati.turno_secondi)}` : "— niente —"} />
         </Campo>
         <Campo label="Tipo di danno" largo title="Il tipo del danno a turno o del danno riflesso che infligge (obbligatorio: un danno ha sempre un tipo, e «puro» si sceglie apposta), o della resistenza o vulnerabilità che dà">
           <select className="input" value={m.tipo} onChange={(e) => set({ tipo: e.target.value })}>
