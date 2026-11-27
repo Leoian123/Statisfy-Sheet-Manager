@@ -16,8 +16,8 @@ export function ApplicazioneEditor({ id, b, set, status, vuoto, suggerita }: {
   const scelte = status.filter((s) => !s.archiviata || s.id === b.status_id).sort((x, y) => norm(x.nome).localeCompare(norm(y.nome), "it"));
   const spento = b.status_id == null;
   return (
-    <span className="ct-applica">
-      <select className="input ct-applica-status" id={`${id}-s`} value={b.status_id ?? ""} aria-label="Status da applicare"
+    <span className="campi primo-intero">
+      <select className="input" id={`${id}-s`} value={b.status_id ?? ""} aria-label="Status da applicare"
               onChange={(e) => {
                 const sid = e.target.value ? Number(e.target.value) : null;
                 set({ status_id: sid, ...(sid != null && b.tipo === "tempo" && !b.durata.trim() ? suggerita?.(sid) ?? {} : {}) });

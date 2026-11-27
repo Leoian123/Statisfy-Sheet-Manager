@@ -10,7 +10,6 @@ Un test (tests/test_schema_generato.py) fallisce se il file non è aggiornato.
 from __future__ import annotations
 
 import pathlib
-import sys
 
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
 
@@ -33,6 +32,7 @@ def _default(col) -> str:
 
 
 def genera() -> str:
+    nomi = sorted(Base.metadata.tables)
     righe = [
         "# Tabelle dello schema (generato)",
         "",
@@ -40,10 +40,10 @@ def genera() -> str:
         "revisione che cambia lo schema si rigenera (`.venv\\Scripts\\python -m scripts.schema_md` da `backend/`).",
         "Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).",
         "",
-        "Tabelle: " + ", ".join(f"`{t}`" for t in sorted(Base.metadata.tables)) + ".",
+        "Tabelle: " + ", ".join(f"`{t}`" for t in nomi) + ".",
         "",
     ]
-    for nome in sorted(Base.metadata.tables):
+    for nome in nomi:
         t = Base.metadata.tables[nome]
         righe += [f"## `{nome}`", "", "| Colonna | Tipo | Vuota | Predefinito | Chiave |", "|---|---|---|---|---|"]
         fk_di: dict[str, set[str]] = {}  # una colonna può stare in più chiavi esterne (anche composte)
@@ -53,7 +53,8 @@ def genera() -> str:
                     regola = f" ON DELETE {c.ondelete}" if c.ondelete else ""
                     fk_di.setdefault(col.name, set()).add(f"→ `{el.target_fullname}`{regola}")
         for col in t.columns:
-            chiave = " ".join(x for x in ("PK" if col.primary_key else "", "; ".join(sorted(fk_di.get(col.name, ())))) if x)
+            fk = "; ".join(sorted(fk_di.get(col.name, ())))
+            chiave = f"PK {fk}".strip() if col.primary_key else fk
             righe.append(f"| `{col.name}` | {_testo(col.type)} | {'sì' if col.nullable and not col.primary_key else 'no'} "
                          f"| {_default(col).replace('|', '¦')} | {chiave} |")
         vincoli = []
@@ -70,11 +71,6 @@ def genera() -> str:
     return "\n".join(righe)
 
 
-def main() -> int:
+if __name__ == "__main__":
     FILE.write_text(genera(), encoding="utf-8")
     print(f"Scritto {FILE}")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

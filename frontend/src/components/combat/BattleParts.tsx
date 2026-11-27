@@ -176,7 +176,7 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
             <legend className="label">Creature</legend>
             <ElencoSpecie id="cb-specie" specie={cand.bestiario} />
             {cr.map((c, i) => (
-              <div key={i} className="cb-cr-row">
+              <div key={i} className="campi">
                 <input className="input" placeholder="Lupo" aria-label="Nome" value={c.name} maxLength={60} list="cb-specie" title={TIP_BESTIARIO}
                   onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? conNome(x, e.target.value, cand.bestiario) : x)))} />
                 <input className="input num" type="number" min={1} max={20} aria-label="Quante" value={c.count}
