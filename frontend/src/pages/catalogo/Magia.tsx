@@ -1,16 +1,23 @@
 /* Catalogo → Magia (solo Master): le sfere con i giudizi di compatibilità, gli dei e i domini divini.
    Una sfera e un dominio sono anche tipi di danno. Il dominio di un dio e l'altra sfera di un giudizio si scelgono
-   dall'elenco: sono riferimenti per id, mai nomi scritti. */
+   dall'elenco: sono riferimenti per id, mai nomi scritti. Il dio è una fonte, come una classe (D137): la sua scheda
+   scrive anche le statistiche che dà e ciò che concede (miracoli, abilità, status), vincolati o no; chi gli è devoto
+   lo riceve. La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG. */
 import { useEffect, useState } from "react";
 import { catalogoApi, type DioDef, type DominioDef, type Giudizio, type SezMagia, type SferaDef } from "../../api/catalogo";
 import {
   Attesa, Azioni, BottoneArchivio, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, invio, useSezione, type Fai,
 } from "../../components/catalogo/Comuni";
+import { BonusEditor } from "../../components/BonusEditor";
+import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { InlineError } from "../../components/Status";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi } from "../../lib/catalogo";
+import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa } from "../../lib/statisticheFonte";
+import { bonusDa, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 type Vista = "sfere" | "dei";
 
@@ -173,9 +180,13 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
   const [m, setM] = useState(() => ({
     nome: dio?.nome ?? "", dominio_id: dio?.dominio_id ?? null as number | null, epiteto: dio?.epiteto ?? "", tono: dio?.tono ?? "", ambito: dio?.ambito ?? "",
     voti: (dio?.voti ?? []).join("\n"), affini: dio?.affini ?? [], originario: dio?.originario ?? false, alias: (dio?.alias ?? []).join(", "),
+    mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
+    stat: (dio?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((dio?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
-  const guasto = !m.nome.trim() ? "Dai un nome al dio." : "";
+  const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
+  const guasto = !m.nome.trim() ? "Dai un nome al dio."
+    : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
@@ -183,10 +194,13 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
     const corpo = {
       nome: m.nome.trim(), dominio_id: m.dominio_id, epiteto: m.epiteto.trim(), tono: m.tono.trim(), ambito: m.ambito.trim() || null,
       voti: m.voti.split("\n").map((v) => v.trim()).filter(Boolean), affini: m.affini, originario: m.originario, alias: elencoAlias(m.alias),
+      statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc),
     };
     const r = await fai(() => (dio ? catalogoApi.modificaDio(dio.id, corpo) : catalogoApi.creaDio(corpo)));
     if (!r) return;
-    toast("CATALOGO", [dio ? `«${corpo.nome}» aggiornato.` : `«${corpo.nome}» è nel catalogo.`], { gold: !dio });
+    const salvato = r.dei.find((x) => x.id === (dio?.id ?? r.id));
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    toast("CATALOGO", [dio ? `«${corpo.nome}» aggiornato: vale subito per chi gli è devoto.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])], { gold: !dio });
     if (!dio && r.id != null) creata(r.id);
   }
 
@@ -219,7 +233,24 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
         <label className="ab-check small ab-largo" title="È il dio da cui il suo dominio ha origine">
           <input type="checkbox" checked={m.originario} onChange={(e) => set({ originario: e.target.checked })} /> dio originario del dominio
         </label>
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche di chi gli è devoto, senza condizioni (D113, D137): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità che il dio concede">
+          <legend className="label">Statistiche che dà</legend>
+          <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la devozione al dio" disabled={busy} />
+        </fieldset>
+        <ConcessioniPerTipo gruppi={m.gruppi} onChange={(gruppi) => set({ gruppi })} cat={dati.concedibili} fonte="la devozione al dio" disabled={busy} />
+        <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi gli è devoto. Salvando nasce un'abilità passiva che porta il bonus, e il dio la concede. Un bonus fisso a una statistica si scrive in «Statistiche che dà»">
+          <legend className="label">Aggiungi un'abilità passiva che cambia i numeri</legend>
+          <BonusEditor id="dio-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
+                       vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={dio?.concessioni ?? []}
+                       fonte="la devozione al dio" disabled={busy} />
+          <p className="xs muted">{AIUTO_BONUS}</p>
+        </fieldset>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
+        {dio && (
+          <p className="hint ab-largo" title={dio.devoti.map((p) => p.nome).join(", ")}>
+            {dio.devoti.length ? `Gli è devoto: ${dio.devoti.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}.` : "Non gli è devoto nessuno."} La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG.
+          </p>
+        )}
         <Azioni esiste={!!dio} archiviata={!!dio?.archiviata} busy={busy} guasto={guasto} errore={errore}
                 onArchivia={() => dio && fai(() => catalogoApi.archiviaDio(dio.id, !dio.archiviata))} />
       </form>

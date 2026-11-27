@@ -79,8 +79,8 @@ FLAGS = {
 
 # D83: classi, razze, titoli e talenti non portano flag di comportamento (né modificatori, D82). Concedono entità;
 # flag e modificatori stanno solo su ciò che agisce: abilità e status.
-TIPI_SENZA_FLAG = ("classe", "razza", "titolo", "talento")
-SENZA_FLAG = ("Una fonte (classe, razza, titolo, talento) non porta flag di comportamento: il comportamento sta su "
+TIPI_SENZA_FLAG = ("classe", "razza", "titolo", "talento", "dio")  # D137: anche il dio
+SENZA_FLAG = ("Una fonte (classe, razza, titolo, talento, dio) non porta flag di comportamento: il comportamento sta su "
               "un'abilità o su uno status, e la fonte li concede (D83).")
 
 NOME_MAX = 120

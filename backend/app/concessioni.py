@@ -2,8 +2,9 @@
 
 È **il solo modulo che legge e scrive `concessione`**: un unico meccanismo per «una fonte concede un'entità», ed è
 **tutto** ciò che una fonte dà (D82: una fonte non porta modificatori diretti; un bonus è un'abilità passiva che
-porta il modificatore, concessa da qui). Le fonti sono i titoli, i talenti, le classi, le razze e **gli status**
-(D81: uno status concede per la sua durata), ognuna registrandosi con `registra_fonte`.
+porta il modificatore, concessa da qui). Le fonti sono i titoli, i talenti, le classi, le razze, **gli dei** (D137: chi
+è devoto di un dio riceve ciò che il dio concede, app/devozione.py) e **gli status** (D81: uno status concede per la
+sua durata), ognuna registrandosi con `registra_fonte`.
 
 Una concessione è `{fonte_id, oggetto_id, vincolata, parametri}`, tutti id del catalogo. **Un solo campo** dice
 come arriva (D80, scelta 1000):
@@ -65,7 +66,7 @@ concessione non è vincolata **sale al grado consegnato** e il suo percorso dive
 alta è un prestito (D89), non un insight. L'insight resta anche se la fonte si perde.
 
 Chi sa **chi possiede che cosa** si registra con `registra_fonte`: questo modulo non conosce le tabelle di possesso
-(`pg_titolo`, `pg_talento`, `pg_classe`, `razza_id`).
+(`pg_titolo`, `pg_talento`, `pg_classe`, `razza_id`, `devozione`).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -100,7 +101,7 @@ NOME_MAX = 120
 _PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "durata_s")}
 NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
 # Nessuna fonte di concessioni ha modificatori propri (D82). Uno status sì: agisce anche in proprio (D113).
-SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza) non porta modificatori diretti: un bonus è un'abilità "
+SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza, dio) non porta modificatori diretti: un bonus è un'abilità "
                       "passiva concessa. Scrivilo in «bonus»: nasce la passiva e la concessione che la dà.")
 
 
@@ -164,7 +165,7 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
 
 
 def _fonti_registrate() -> dict[str, _Fonte]:
-    from . import classi, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
+    from . import classi, devozione, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
     return _FONTI
 
 

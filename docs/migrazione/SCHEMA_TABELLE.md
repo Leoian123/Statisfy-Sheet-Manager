@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `modificatore`, `npcs`, `particolarita`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `modificatore`, `npcs`, `particolarita`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -227,6 +227,23 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_creatura_istanza_livello`: `livello >= 0`
 - INDEX `ix_creatura_istanza_creatura_id`: `creatura_id`
 - INDEX `ix_creatura_istanza_scontro_id`: `scontro_id`
+
+## `devozione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `dio_id` | INTEGER | no |  | → `dio.voce_id` |
+| `acquisito_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_devozione_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- UNIQUE `uq_devozione_npc_id_dio_id`: `npc_id`, `dio_id`
+- UNIQUE `uq_devozione_pg_id_dio_id`: `pg_id`, `dio_id`
+- INDEX `ix_devozione_dio_id`: `dio_id`
+- INDEX `ix_devozione_npc_id`: `npc_id`
+- INDEX `ix_devozione_pg_id`: `pg_id`
 
 ## `dio`
 

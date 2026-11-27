@@ -14,6 +14,7 @@ import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
 import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
+import { DevozioniPersonaggio } from "../components/Devozioni";
 import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
 import { RarityChip } from "../components/RarityChip";
 import { SourceLegend, StatRow } from "../components/StatRow";
@@ -23,7 +24,7 @@ import { Win } from "../components/Win";
 import { n } from "../lib/format";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 
-type TabKey = "profilo" | "classi" | "titoli" | "abilita" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
+type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -204,7 +205,7 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "talenti" | "classi">, ListKey> = {
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi">, ListKey> = {
   inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
@@ -215,6 +216,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "profilo", label: "Profilo" },
     { key: "classi", label: "Classi e razza", count: c.classi.length },
     { key: "titoli", label: "Titoli", count: c.titoli.length },
+    { key: "devozione", label: "Devozione", count: c.devozioni?.length ?? 0 },
     { key: "abilita", label: "Abilità", count: c.abilita.length },
     { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.inventory.length },
@@ -225,7 +227,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // le tab del catalogo («Abilità», «Titoli», «Talenti», «Classi e razza») hanno i loro comandi
-  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "talenti" && tab !== "classi";
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi";
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
@@ -242,6 +244,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
           onChange={(abilita) => onChange({ ...c, abilita })} onNumeri={onReload} />}
         {tab === "profilo" && <TabProfilo c={c} />}
         {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
+        {tab === "devozione" && <DevozioniPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} />}

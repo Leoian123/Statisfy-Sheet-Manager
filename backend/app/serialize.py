@@ -2,7 +2,7 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, modificatori, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, modificatori, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -130,6 +130,8 @@ def character_out(c: Character, master: bool = False) -> dict:
         "titoli": titoli.di(object_session(c), c),
         # i talenti del catalogo che possiede (passo 10), con la rarità a cui li possiede
         "talenti": talenti.di(object_session(c), c),
+        # D137: gli dei di cui è devoto, con ciò che ognuno dà, letti adesso dal catalogo
+        "devozioni": devozione.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
         "inventory": inventory_out(ri),
         "equipped": rules.equipped_map(ri["inventory"]),
@@ -161,7 +163,8 @@ def npc_out(n: Npc) -> dict:
     return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
                                         "knows", "debts", "last", "secret")} | {
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
-        "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n)}
+        "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n),
+        "devozioni": devozione.di(object_session(n), n)}  # D137: gli dei di cui è devoto
 
 
 def scheda_di(n: Npc) -> dict | None:

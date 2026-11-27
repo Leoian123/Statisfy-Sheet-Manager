@@ -1508,6 +1508,26 @@ class PgTalento(Base):
     acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
+class Devozione(Base):
+    """**La devozione** (D137): un PG o un PNG (esattamente uno) è devoto di un dio del catalogo. Il dio è una fonte
+    come un titolo o una classe: finché la devozione c'è, il portatore riceve ciò che il dio concede, con le regole di
+    ogni concessione (app/concessioni.py). Un portatore può essere devoto di più dei, di ognuno una volta. La assegna
+    e la toglie solo il Master; la scrive solo app/devozione.py. Eliminato il portatore, le sue righe spariscono con
+    lui."""
+    __tablename__ = "devozione"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "dio_id"),
+        UniqueConstraint("npc_id", "dio_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    dio_id: Mapped[int] = mapped_column(ForeignKey("dio.voce_id"), index=True)
+    acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
 class RollTalento(Base):
     """Un talento allegato a un tiro: il talento posseduto da cui viene il bonus, con il bonus (`mod`) e la nota. Il
     nome non si salva: si legge dal catalogo, come per i titoli (`roll_titolo`). Solo app/talenti.py la scrive."""

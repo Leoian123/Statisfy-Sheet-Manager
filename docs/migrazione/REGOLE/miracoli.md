@@ -21,7 +21,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Tutto punta per id: se il dio di un miracolo cambia, o il dio cambia dominio, il tipo di danno del miracolo segue senza toccare il miracolo; rinominare un dio o un dominio non cambia ciò che è stato salvato (D16, D41). — test: `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`, `test_editor_catalogo.py::test_renaming_a_god_or_a_domain_keeps_what_was_saved`
 - Un dominio è un tipo di danno come una sfera o uno status: resistenze e vulnerabilità vi puntano con lo stesso riferimento (D41). Vedi modificatori. — test: `test_editor_catalogo.py::test_domains_and_gods_editor`
 - Ogni dio ha un dominio, e lo assegna il Master. Un dio creato senza dominio prende «Luce»; il Master lo cambia (D41, D141). — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
-- Il dio è una fonte: concede miracoli, abilità e status a chi gli è devoto. La devozione la assegna il Master, a un PG o a un PNG, anche per più dei (D16, D137). Vedi fonti e concessioni, «Dei e devozione». — test: nessuno. **Il programma non lo fa ancora**.
+- Il dio è una fonte: concede miracoli, abilità e status a chi gli è devoto. La devozione la assegna il Master, a un PG o a un PNG, anche per più dei (D16, D137). Vedi fonti e concessioni, «Dei e devozione». — test: `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`, `test_d137.py::test_two_gods_at_once_each_give_their_grants`, `test_d137.py::test_an_npc_can_be_devoted_and_receives_the_grants`
 - Il rapporto con il dio è un contesto facoltativo che il Master può annotare quando concede qualcosa a un miracolo; non è una formula e non entra in nessun calcolo (D2, D16). — test: `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 
 ## La Fede
@@ -81,7 +81,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Finché la richiesta non è accettata il miracolo non esiste: né nel catalogo né sul personaggio (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
 - Il decisore accetta, rifiuta o accetta modificato: è il dio a confezionare il miracolo, e può cambiarne dio, nome e numeri (D16). Il terzo esito vale per ogni richiesta: vedi richieste. — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
 - Il sistema non valuta se una via narrativa è legittima: giudica il decisore (D16). — test: nessuno
-- Un miracolo arriva anche come ogni abilità: il Master lo dà a mano, o una fonte lo concede a un grado (D80, D81). Vedi fonti e concessioni. — test: `test_passo7d.py::test_sheet_shows_the_power_with_the_bearer_faith` (solo il dare a mano)
+- Un miracolo arriva anche come ogni abilità: il Master lo dà a mano, o una fonte lo concede a un grado (D80, D81, D137). Vedi fonti e concessioni. — test: `test_passo7d.py::test_sheet_shows_the_power_with_the_bearer_faith`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it` (il dio concede «Cura» al grado 2)
 
 ## Varianti e specializzazioni
 
@@ -99,7 +99,6 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 ## Da fare nel programma
 
 - **Varianti come fonti** (D113): anche la variante di un miracolo è ancora una meccanica scritta sull'istanza. Vedi abilità.
-- **Il dio come fonte e la devozione** (D137): oggi un dio non concede nulla e nessuno gli è devoto. Vedi fonti e concessioni, «Da fare nel programma».
 - **La Fede degli oggetti nella potenza** (D140): la Fede che entra nella potenza (`pg_abilita.fede_di`) legge le statistiche senza la colonna «Oggetti». Deve contare il totale, oggetti compresi.
 - **Un dio senza dominio prende «Luce»** (D141): oggi un dio si crea e si modifica senza dominio (`dei.crea`, `dei.modifica`), e il suo miracolo tiene il tipo di danno scritto nella meccanica. Un dio creato senza dominio deve prendere «Luce», e il dominio di un dio non si può svuotare: si cambia con un altro.
 
@@ -108,7 +107,5 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - I modificatori del bersaglio (resistenze, difese) si applicano agli effetti di un miracolo come a ogni altro (D27): nessun test specifico per i miracoli.
 - Il sistema non valuta se una via narrativa per un miracolo è legittima (D16).
 - Costo, ricarica e usi come proprietà dell'abilità (D16, D73, D86): provati in abilità, non sui miracoli.
-- Un miracolo concesso da una fonte a un grado (D80, D81): provato in fonti e concessioni per le abilità in genere, non per un miracolo.
-- Il dio come fonte e la devozione (D137): il programma non lo fa ancora.
 - La Fede data dagli oggetti conta nella potenza (D140): il programma non lo fa ancora.
 - Un dio creato senza dominio prende «Luce» (D141): il programma non lo fa ancora.

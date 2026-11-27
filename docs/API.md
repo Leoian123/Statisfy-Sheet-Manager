@@ -212,6 +212,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
     `profile.razza` → 422 per chiunque, Master o giocatore: «Il campo «…» non esiste più», con l'indicazione di dove si fa
     adesso. Titoli: `/api/titoli/pg/{id}`; talenti: `/api/talenti/pg/{id}`; abilità: `/api/abilita/portatori/pg/{id}`;
+    devozione (D137): `/api/devozione/pg/{id}`;
     classi: `/api/classi/pg/{id}`; razza: `/api/razze/pg/{id}`.
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
@@ -1137,12 +1138,14 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   e lo toglie a chi lo era; `riposo_secondi` con un numero ne fa il contesto del «Riposo del gruppo» con quella durata
   proposta, `null` glielo toglie (D56). Ce n'è uno solo per ruolo.
 
-**Magia.** `SezMagia = {id?, sfere: [SferaDef], domini: [{id, nome, descrizione, alias, archiviata, dei}], dei:
-[DioDef], giudizi: [{key, nome, tono}], nature: [{key, nome, testo}]}`.
+**Magia.** `SezMagia = {id?, note?, sfere: [SferaDef], domini: [{id, nome, descrizione, alias, archiviata, dei}], dei:
+[DioDef], giudizi: [{key, nome, tono}], nature: [{key, nome, testo}], concedibili, statistiche_catalogo}` (D137:
+`concedibili` e `statistiche_catalogo` come per i titoli; `note` = ciò che una modifica di un dio ha fatto ai devoti).
 - `SferaDef = {id, codice, nome, elemento, campo, pura, compat_predefinita, giudizi: {"<id sfera>": "S"|"N"|"W"|"D"},
   nota_compat, metamagia_nome, metamagia_testo, note_gradi, alias, archiviata}`. Per le sfere senza un giudizio
   scritto vale `compat_predefinita`.
-- `DioDef = {id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito, voti, affini, originario, alias, archiviata}`.
+- `DioDef = {id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito, voti, affini, originario, alias, archiviata,
+  statistiche: StatisticaFonte[], concessioni: Concessione[], devoti: [{tipo: "pg"|"png", id, nome}]}` (D137).
 - `GET /api/catalogo/magia` → `SezMagia`.
 - `POST /api/catalogo/sfere` `{codice, nome?, elemento?, campo?, compat_predefinita?, nota_compat?, metamagia_nome?,
   metamagia_testo?, pura?, note_gradi?, alias?, giudizi?}` → 201. La sfera nuova è subito un tipo di danno (D41) e
@@ -1151,7 +1154,10 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   indicate; `null` torna al giudizio predefinito.
 - `POST /api/catalogo/domini` `{nome, descrizione?, alias?}` → 201; `PATCH /api/catalogo/domini/{id}`.
 - `POST /api/catalogo/dei` `{nome, dominio_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
-  originario?, alias?}` → 201; `PATCH /api/catalogo/dei/{id}`. La `chiave` la sceglie il programma e non cambia.
+  originario?, alias?, statistiche?, concessioni?, bonus?}` → 201; `PATCH /api/catalogo/dei/{id}`. La `chiave` la
+  sceglie il programma e non cambia. **D137**: `statistiche`, `concessioni` e `bonus` sono ciò che il dio dà, con la
+  forma e le regole dei titoli (le righe si mandano tutte; i `bonus` si aggiungono); `modificatori` non vuoto → 422.
+  Un cambiamento vale subito per tutti i devoti (D135); la risposta ha `note`.
 - Una sfera, un dominio e uno status che infligge un danno suo sono tipi di danno: uno nuovo non può prendere il nome
   di un altro (422). Rinominando un dio o un dominio, il nome di prima resta fra gli altri nomi.
 
@@ -1665,6 +1671,24 @@ l'abilità da creare di una richiesta di specializzazione («crea e concedi»: `
 `POST /api/abilita`, controllata subito). Uno scudo o un salvavita di una passiva consumati sono un uso: la passiva si
 ricarica come dice la sua meccanica; senza ricarica torna intera subito (§13.1). Un comportamento senza il suo dato non
 agisce.
+
+## Devozione (`/api/devozione`, D137; solo master)
+
+Revisione `0046`. Dettagli e scelte in `docs/migrazione/archivio/D137.md`. Il dio è una fonte, come una classe: ciò
+che dà si scrive con `PATCH /api/catalogo/dei/{id}` (§ Editor del catalogo, Magia). Un PG o un PNG può essere devoto
+di più dei, di ognuno una volta.
+
+- `POST /api/devozione/pg/{char_id}` `{dio_id}` → 201 `{character: Character, note: string[]}`. Le concessioni non
+  vincolate del dio (e le sue statistiche non vincolate) vengono consegnate e restano; le vincolate valgono finché è
+  devoto. 422: dio archiviato, già devoto; 404: PG o dio che non esiste; 403 per un giocatore.
+- `DELETE /api/devozione/pg/{char_id}/{dio_id}` → `{character, note}`. Smette di valere ciò che il dio concede in modo
+  vincolato; ciò che ha consegnato resta. 422: non è devoto.
+- `POST /api/devozione/png/{npc_id}` `{dio_id}` → 201 `{npc: Npc, note}`; `DELETE /api/devozione/png/{npc_id}/{dio_id}`
+  → `{npc, note}`.
+- `Character.devozioni` e `Npc.devozioni` = `[{id, dio_id, nome, epiteto, dominio, archiviato, acquisito_at,
+  statistiche: StatisticaFonte[], concessioni: Concessione[]}]`, dal primo, letti adesso dal catalogo.
+- Concessioni come per i titoli; `concessa_da.fonte_tipo` e `tratto.fonte_tipo` valgono `"dio"`. Un'istanza vincolata
+  da un dio non si toglie a mano: `DELETE /api/abilita/istanze/{id}` → 409 con il nome del dio (D136).
 
 ## D124–D126: durata «finché l'origine lo mantiene», il gruppo, «insieme»
 

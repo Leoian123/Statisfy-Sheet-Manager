@@ -271,7 +271,7 @@ def test_an_npc_with_a_race_that_gives_stats(client, master):
 def test_revision_0038_constants_and_rules():
     rev = revisione()
     assert rev.revision == "0038" and rev.down_revision == "0037"
-    assert rev.TIPI_FONTE == SF.TIPI_FONTE
+    assert rev.TIPI_FONTE + ("dio",) == SF.TIPI_FONTE  # D137 (0046): anche il dio ha le statistiche che dà
     testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0038_d113_statistiche_fonte.py").read_text(encoding="utf-8")
     assert "from app" not in testo and "import app" not in testo
     assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo

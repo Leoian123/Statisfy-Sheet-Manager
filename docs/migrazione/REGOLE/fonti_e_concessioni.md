@@ -8,20 +8,20 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 ## Che cos'è una fonte
 
 - Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio (D112, D113, D137). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
-- Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione, variante e dio concedono soltanto (D113, D137). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione, variante e dio concedono soltanto (D113, D137). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`, `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`
 - Ogni variazione che un personaggio riceve ha una fonte e un'abilità del catalogo di riferimento: la fonte **concede** quell'abilità (D112). — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
 - Una fonte dà solo ciò che concede. Nessuna regola deduce abilità, sfere o gradi da una classe, da un titolo o da un nome: chi diventa «Discendente di Brombran, arcimago» non sa per questo la magia (D80). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo10.py::test_no_talent_is_recognised_by_name`
 - Classi, razze, titoli e talenti sono voci di un catalogo aperto, con un id. Bastano id e nome: un campo vuoto vuol dire «non ancora definito», e la voce abbozzata funziona (D6). — test: `test_passo10.py::test_talent_catalog_crud_by_id`, `test_passo11.py::test_class_catalog_crud_tree_and_rarity`
 - Il Master crea una voce nel punto in cui gli serve: il campo cerca fra nomi e altri nomi, e se non la trova nasce un abbozzo (D6). — test: `test_passo11.py::test_creating_on_the_fly_searches_first_then_makes_a_draft`
 - Solo il Master crea; un giocatore sceglie o propone, e la proposta aspetta la decisione (D6). Vedi richieste. — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
 - Completare una definizione vale subito per chi la possiede: tutto punta per id (D6). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
-- Cambiare una fonte vale per tutti: una concessione aggiunta a una fonte vale per chiunque abbia quella fonte, anche per chi la aveva già. Una vincolata vale subito; una non vincolata si consegna subito a chi ha già la fonte (D6, D80, D135). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`, `test_passo9.py::test_changing_trait_grants_realigns_every_holder`
+- Cambiare una fonte vale per tutti: una concessione aggiunta a una fonte vale per chiunque abbia quella fonte, anche per chi la aveva già. Una vincolata vale subito; una non vincolata si consegna subito a chi ha già la fonte (D6, D80, D135). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`, `test_passo9.py::test_changing_trait_grants_realigns_every_holder`
 - Un premio per un solo personaggio non si scrive sulla fonte: il Master lo dà a quel personaggio direttamente (D135). — test: nessuno
 - Gli oggetti come fonti non sono decisi: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
 
 ## Anatomia di una fonte
 
-- Titolo, classe, razza e talento hanno: nome e descrizione; **«Statistiche che dà»**; abilità passive concesse (zero o più); abilità attive concesse (zero o più) (D113). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
+- Titolo, classe, razza, talento e dio hanno: nome e descrizione; **«Statistiche che dà»**; abilità passive concesse (zero o più); abilità attive concesse (zero o più) (D113, D137). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`
 - «Statistiche che dà» è una lista di righe: statistica del catalogo per id, valore. Sono solo bonus fissi, senza condizioni (D113). Ogni riga è un bonus fisso alla statistica: vedi modificatori (D25). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
 - Una riga della lista non è un'abilità: scriverla non crea nessuna passiva (D113). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
 - Tutto ciò che ha una condizione, un innesco o modifica qualcosa che non è una statistica è un'abilità passiva concessa, con un id e un nome come ogni abilità (D82, D113). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
@@ -50,7 +50,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - **Non vincolata**: si consegna una volta, quando il personaggio riceve la fonte, e da lì è sua; resta anche se la fonte se ne va. Esempio: ciò che un guerriero ha imparato (D6, D80). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
 - Non ci sono categorie di concessioni con regole diverse: «tratto» e «dotazione» dicono solo se la cosa è legata alla fonte o consegnata una volta (D80, D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Il Master può dare o togliere a mano qualsiasi cosa che non sia vincolata (D80, D136). — test: `test_d81.py::test_giving_a_granted_skill_makes_it_personal_beside_the_grant` (solo il dare)
-- Un'abilità vincolata va e viene con la sua fonte: il Master non la toglie a mano lasciando la fonte. Per toglierla toglie la fonte o cambia la concessione sulla fonte (D135, D136). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
+- Un'abilità vincolata va e viene con la sua fonte: il Master non la toglie a mano lasciando la fonte. Per toglierla toglie la fonte o cambia la concessione sulla fonte (D135, D136). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`, `test_d137.py::test_a_bound_ability_from_a_god_cannot_be_removed_by_hand_while_devoted`
 
 ### Quando la fonte si perde o si riprende
 
@@ -125,9 +125,11 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ### Dei e devozione
 
-- Il dio è una fonte, come una classe: ha le sue concessioni (miracoli, abilità, status), vincolate o no (D16, D137). Vedi miracoli. — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
-- **Devozione**: il Master rende un PG o un PNG devoto di un dio, come assegna un titolo. Un personaggio può essere devoto di più dei (D137). — test: nessuno. **Il programma non lo fa ancora**.
-- Finché è devoto il personaggio riceve le concessioni del dio, con le regole di ogni concessione (D137). — test: nessuno. **Il programma non lo fa ancora**.
+- Il dio è una fonte, come una classe: ha le sue «Statistiche che dà» e le sue concessioni (miracoli, abilità, status), vincolate o no, e nessun modificatore diretto. Si scrivono nella scheda del dio, come per ogni fonte (D16, D82, D113, D137). Vedi miracoli. — test: `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`
+- **Devozione**: il Master rende un PG o un PNG devoto di un dio, come assegna un titolo, e gliela toglie. Un giocatore no (D137). — test: `test_d137.py::test_only_the_master_makes_a_character_devoted_and_takes_it_away`, `test_d137.py::test_an_npc_can_be_devoted_and_receives_the_grants`
+- Un personaggio può essere devoto di più dei, di ognuno una volta; ogni dio dà le sue concessioni (D137). — test: `test_d137.py::test_two_gods_at_once_each_give_their_grants`, `test_d137.py::test_only_the_master_makes_a_character_devoted_and_takes_it_away`
+- Finché è devoto il personaggio riceve le concessioni del dio, con le regole di ogni concessione: le vincolate vanno e vengono con la devozione, le non vincolate si consegnano una volta e restano (D80, D137). — test: `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`, `test_d137.py::test_an_unbound_grant_of_a_god_is_delivered_once_and_stays`
+- Una concessione aggiunta dopo al dio vale per tutti i devoti; un'abilità vincolata del dio non si toglie a mano finché si è devoti (D135, D136, D137). — test: `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d137.py::test_a_bound_ability_from_a_god_cannot_be_removed_by_hand_while_devoted`
 
 ## Non deciso
 
@@ -138,13 +140,11 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 ## Da fare nel programma
 
 - **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione. Vedi abilità.
-- **Il dio come fonte e la devozione** (D137): oggi un dio non ha concessioni e un personaggio non può esserne devoto. Servono le concessioni sul dio (miracoli, abilità, status, vincolate o no) e la devozione di un PG o di un PNG a uno o più dei, assegnata dal Master come un titolo. Vedi miracoli.
 
 ## Regole senza test
 
 - Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
 - Il Master può togliere a mano qualsiasi cosa che non sia vincolata (D80, D136): provato solo il dare.
 - Un premio per un solo personaggio si dà a lui, non si scrive sulla fonte (D135): è una regola di lavoro del Master.
-- Il dio come fonte e la devozione (D137): il programma non lo fa ancora.
 - Le abilità di «Re dei Giochi» sono vincolate al titolo (D87, D113): provata solo la riga di Fortuna vincolata.
 - Class up: specializzazione della classe ogni 100 livelli, con una richiesta `class_up` (D18) — solo contratto.

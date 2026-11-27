@@ -3,7 +3,9 @@
 // Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
-import type { Concedibili, Concessione, RigaConcessione } from "./titoli";
+import type {
+  BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatistica, StatisticaFonte, StatisticaScelta,
+} from "./titoli";
 
 interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean }
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
@@ -71,10 +73,17 @@ export interface DominioDef extends Voce { descrizione: string; dei: number }
 export interface DioDef extends Voce {
   chiave: string; dominio_id: number | null; dominio: string; epiteto: string; tono: string; ambito: string;
   voti: string[]; affini: string[]; originario: boolean;
+  /** D137: il dio è una fonte, come una classe. Ciò che dà (le statistiche e le concessioni, vincolate o no) e chi gli
+   *  è devoto. */
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; devoti: { tipo: "pg" | "png"; id: number; nome: string }[];
 }
 export interface SezMagia {
   id?: number;
+  /** ciò che una modifica di un dio ha fatto ai suoi devoti (ciò che è stato consegnato) */
+  note?: string[];
   sfere: SferaDef[]; domini: DominioDef[]; dei: DioDef[];
+  /** D137: ciò che l'editor di un dio può concedere e le statistiche fra cui sceglie */
+  concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[];
   giudizi: { key: Giudizio; nome: string; tono: string }[];
   nature: { key: string; nome: string; testo: string }[];
 }
@@ -87,6 +96,8 @@ export interface DominioCorpo { nome?: string; descrizione?: string | null; alia
 export interface DioCorpo {
   nome?: string; dominio_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];
   affini?: string[]; originario?: boolean; alias?: string[];
+  /** D137: ciò che il dio dà. `statistiche` e `concessioni` si mandano intere; i `bonus` si aggiungono (D82). */
+  statistiche?: RigaStatistica[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
 }
 
 // ---------------------------------------------------------------- status
