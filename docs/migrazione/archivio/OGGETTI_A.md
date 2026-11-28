@@ -1,6 +1,6 @@
 # Oggetti, pacchetto A — Fondamenta
 
-Scelte tecniche del pacchetto A del [piano degli oggetti](../PIANO_OGGETTI.md) (D159–D163, D168, D169; D161 e D59 per
+Scelte tecniche del pacchetto A del [piano degli oggetti](PIANO_OGGETTI.md) (D159–D163, D168, D169; D161 e D59 per
 la contrazione), numeri **3000–3099**. Chi unisce le porta in [DECISIONI.md](../DECISIONI.md), «Scelte tecniche».
 
 ## Che cosa c'è

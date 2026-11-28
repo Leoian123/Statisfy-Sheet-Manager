@@ -1,6 +1,6 @@
 # Oggetti, pacchetto C — Schermate
 
-Scelte del pacchetto C del [piano degli oggetti](../PIANO_OGGETTI.md) (D6, D159–D163, D168; D1 per il diario), numeri
+Scelte del pacchetto C del [piano degli oggetti](PIANO_OGGETTI.md) (D6, D159–D163, D168; D1 per il diario), numeri
 **3200–3299**. Si appoggia al modello e alle rotte del [pacchetto A](OGGETTI_A.md). Chi unisce le porta in
 [DECISIONI.md](../DECISIONI.md), «Scelte tecniche». Nessuna revisione nuova: lo schema non cambia.
 

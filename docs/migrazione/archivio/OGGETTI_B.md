@@ -1,6 +1,6 @@
 # Oggetti, pacchetto B — Comportamenti
 
-Scelte tecniche del pacchetto B del [piano degli oggetti](../PIANO_OGGETTI.md) (D163–D166, D170, D140; D10, D30, D80,
+Scelte tecniche del pacchetto B del [piano degli oggetti](PIANO_OGGETTI.md) (D163–D166, D170, D140; D10, D30, D80,
 D86, D113, D127, D135, D136), numeri **3100–3199**. Chi unisce le porta in [DECISIONI.md](../DECISIONI.md), «Scelte
 tecniche». Costruito sopra il pacchetto A ([OGGETTI_A.md](OGGETTI_A.md)) e unito con il pacchetto C ([OGGETTI_C.md](OGGETTI_C.md)).
 

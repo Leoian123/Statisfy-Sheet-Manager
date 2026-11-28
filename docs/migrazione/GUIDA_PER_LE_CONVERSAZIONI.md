@@ -17,13 +17,12 @@ Da leggere prima di rispondere a una domanda sul progetto. Contiene solo ciò ch
 
 | Serve sapere | Documento |
 |---|---|
-| Una regola come vale oggi | [REGOLE/](REGOLE/): [abilità](REGOLE/abilita.md), [status](REGOLE/status.md), [tempo e durate](REGOLE/tempo_e_durate.md), [fonti e concessioni](REGOLE/fonti_e_concessioni.md), [modificatori](REGOLE/modificatori.md), [scambio di progresso](REGOLE/scambio_di_progresso.md), [miracoli](REGOLE/miracoli.md), [talenti](REGOLE/talenti.md), [richieste](REGOLE/richieste.md) |
+| Una regola come vale oggi | [REGOLE/](REGOLE/): [abilità](REGOLE/abilita.md), [status](REGOLE/status.md), [tempo e durate](REGOLE/tempo_e_durate.md), [fonti e concessioni](REGOLE/fonti_e_concessioni.md), [modificatori](REGOLE/modificatori.md), [scambio di progresso](REGOLE/scambio_di_progresso.md), [miracoli](REGOLE/miracoli.md), [talenti](REGOLE/talenti.md), [richieste](REGOLE/richieste.md), [oggetti](REGOLE/oggetti.md) |
 | Il perché di una regola, e la sua storia | [DECISIONI.md](DECISIONI.md), per numero o per ricerca |
 | Che cosa non è deciso, che cosa il programma non fa ancora, quali regole non hanno test | le sezioni «Non deciso», «Da fare nel programma» e «Regole senza test» di ogni file di REGOLE/ |
 | Come sono fatte le tabelle | [SCHEMA_TABELLE.md](SCHEMA_TABELLE.md) (generato dal codice); le spiegazioni in [SCHEMA.md](SCHEMA.md) |
 | Cosa non è ancora stato provato | [DA_RIVEDERE.md](DA_RIVEDERE.md) |
 | Cosa attende una risposta dell'autore | [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md) |
-| Oggetti: cosa è deciso, cosa fa il codice, cosa è aperto | [OGGETTI_PREMESSE.md](OGGETTI_PREMESSE.md) |
 
 I documenti di passo (`D…_…`, `PASSO…`, `PIANO_…`, proposte, audit) sono in [archivio/](archivio/): sono storia e possono riportare regole poi corrette. Non usarli come fonte.
 

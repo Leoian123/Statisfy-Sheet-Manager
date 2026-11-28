@@ -1,7 +1,7 @@
 # Piano degli oggetti
 
-Costruisce D159–D170 (più D161 sul denaro). Le regole sono in [DECISIONI.md](DECISIONI.md); il quadro del codice di
-partenza in [OGGETTI_PREMESSE.md](OGGETTI_PREMESSE.md). Finito il passo, questo piano va in [archivio/](archivio/).
+Costruisce D159–D170 (più D161 sul denaro). Le regole sono in [DECISIONI.md](../DECISIONI.md); il quadro del codice di
+partenza in [OGGETTI_PREMESSE.md](OGGETTI_PREMESSE.md). Finito il passo, questo piano va in [archivio/](../archivio/).
 
 Principi (guida §3): niente regole per eccezione, descrivere e non enumerare, riferimenti per id. Nessun comportamento
 dipende dalla categoria, dal nome o dal tipo di un oggetto. Dove c'è un pezzo che esiste già (concessioni, «Statistiche
@@ -35,7 +35,7 @@ che dà», meccanica, ricarica, applicazione di status, più genitori), si usa q
 ## Regole di lavoro
 
 - Ogni pacchetto in una copia separata (worktree), commit in locale, mai push, mai il database vero né la porta 8000.
-- Test come in [docs/TEST.md](../TEST.md): `pytest -q -n auto`; numeri calcolati dalla formula, non copiati (guida §5);
+- Test come in [docs/TEST.md](../../TEST.md): `pytest -q -n auto`; numeri calcolati dalla formula, non copiati (guida §5);
   un test per ogni regola di D159–D170 costruita, citato nel file di REGOLE.
 - Domande di regola trovate lungo la strada: ipotesi reversibile, annotata in DA_RIVEDERE, niente invenzioni.
 - Una decisione è chiusa quando è in DECISIONI, il file di REGOLE è aggiornato e il test passa: alla fine nasce

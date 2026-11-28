@@ -1,11 +1,11 @@
 # Oggetti: premesse e inventario del codice
 
-Da leggere solo quando si lavora sugli oggetti. Quando il passo degli oggetti è chiuso va spostato in [archivio/](archivio/), non cancellato.
+Da leggere solo quando si lavora sugli oggetti. Quando il passo degli oggetti è chiuso va spostato in [archivio/](../archivio/), non cancellato.
 Scritto il 27/11/2026 leggendo il codice del ramo `migrazione/entita` (commit `4ca32fa`) e una copia di `backend/statisfy.db`.
 
 Regola di questo documento: su cosa fa il programma oggi ha ragione il codice; su cosa è stato deciso ha ragione
-[DECISIONI.md](DECISIONI.md). «Deciso» contiene ciò che una decisione o SCHEMA dice **nominando gli oggetti**, più
-i principi della §3 della [guida](GUIDA_PER_LE_CONVERSAZIONI.md), che valgono per ogni contenuto (indicazione dell'autore del
+[DECISIONI.md](../DECISIONI.md). «Deciso» contiene ciò che una decisione o SCHEMA dice **nominando gli oggetti**, più
+i principi della §3 della [guida](../GUIDA_PER_LE_CONVERSAZIONI.md), che valgono per ogni contenuto (indicazione dell'autore del
 27/11/2026, data in conversazione; non è ancora una decisione in DECISIONI.md). Una decisione puntuale che non nomina gli oggetti non vale per analogia: il punto sta in «Aperto».
 
 I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le righe oltre la 1864 stanno in «Scelte tecniche»: sono scelte di costruzione, non decisioni dell'autore, e si citano con il loro numero.
@@ -91,7 +91,7 @@ I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le 
 
 ### 2.1 Dati: i campi di un oggetto
 
-Un oggetto è un dizionario JSON, normalizzato da `normalize_item` ([rules.py:1056](../../backend/app/rules.py)). Non esiste una tabella né un catalogo degli oggetti.
+Un oggetto è un dizionario JSON, normalizzato da `normalize_item` ([rules.py:1056](../../../backend/app/rules.py)). Non esiste una tabella né un catalogo degli oggetti.
 
 | Campo | Significato nel codice | Dove |
 |---|---|---|
