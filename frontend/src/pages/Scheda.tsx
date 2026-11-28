@@ -12,6 +12,7 @@ import { Bar } from "../components/Bar";
 import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
 import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
+import { ComandiOggetti } from "../components/oggetti/GestioneOggetti";
 import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { DevozioniPersonaggio } from "../components/Devozioni";
@@ -225,7 +226,8 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // le tab del catalogo («Abilità», «Titoli», «Talenti», «Classi e razza») hanno i loro comandi
-  // l'inventario (revisione 0049) è fatto di istanze del catalogo: le dà il Master da Mondo → Catalogo → Oggetti
+  // l'inventario (revisione 0049) è fatto di istanze del catalogo: il Master le dà, sposta e toglie dai comandi della
+  // tab (components/oggetti), non con l'editor delle liste
   const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
     && tab !== "inventario";
   if (edit && modificabile) {
@@ -238,7 +240,9 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     );
   }
   return (
-    <Win title="Dettagli" right={modificabile ? <EditToggle on={false} onClick={() => setEdit(true)} label={label} /> : undefined}>
+    <Win title="Dettagli" right={modificabile ? <EditToggle on={false} onClick={() => setEdit(true)} label={label} />
+      // oggetti, pacchetto C (D168): il Master dà, sposta e toglie le copie del PG; la lista resta quella della tab
+      : master && tab === "inventario" ? <ComandiOggetti chi={{ tipo: "pg", id: c.id, nome: c.name }} onCambio={onReload} /> : undefined}>
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
         {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master} insight={c.insight}
           onChange={(abilita) => onChange({ ...c, abilita })} onNumeri={onReload} />}

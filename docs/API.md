@@ -371,7 +371,15 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
     tardi una voce della libreria = dare quel titolo; una voce di prima riceve il suo titolo in quel momento;
   - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): il PG riceve la definizione del catalogo (Grado I · 1%);
     le sfere mancanti di un incantesimo richiedono `force: true`; un miracolo non ha requisiti (D16).
-  - il wizard Oggetto (`kind: "items"`) non c'è più (revisione 0049): un oggetto è una definizione del catalogo (`/api/catalogo/oggetti`); `items` → 422;
+  - oggetto (`kind: "items"`, oggetti pacchetto C): nasce una **definizione del catalogo degli oggetti** (`app/oggetti.crea`,
+    `entry.oggetto_id`; nome e riepilogo della voce si leggono dal catalogo quando si mostra). Bozza: `name` (basta questo, D6),
+    `desc`, `alias` (testo separato da virgole), `categorie: [id]`, `slot: [[slot]]` (alternative; quelle vuote non contano),
+    `livello`, `requisiti: [{statistica_id, valore}]` (righe vuote ignorate), `valore`, `peso`, `durabilita`, `impilabile`,
+    `assignTo` (id del PG, facoltativo), `qty`. Passi: Identità (nome unico nel catalogo degli oggetti, anche fra gli altri
+    nomi; categorie esistenti e non archiviate), Slot e requisiti, Valore/peso/durabilità (vuoto = non definito), Assegna
+    (PG esistente; quantità ≥ 1, al più 100 copie se non si impila). Con `assignTo` il PG riceve `qty` copie nella borsa
+    (`oggetti.dai`). `items` non è fra gli `assignable`: le copie dopo si danno con `/api/oggetti/dai`. `meta.oggetti` =
+    `{categorie: [{id, nome, genitori, archiviata}], slot: SlotDef[], statistiche: [{id, codice, nome}], quantita_max, copie_max}`;
   - PNG: crea anche il PNG nell'archivio (`/api/npcs`, `entry.npc_id`); i campi in più (personalità, background, combattimento) restano in `entry.data.npc`.
 - `DELETE /api/forge/entries/{id}` → 204. Toglie la voce dalla libreria; non annulla assegnazioni né cancella il PNG,
   e non tocca il catalogo delle abilità.
@@ -415,7 +423,8 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 
 ```
 ForgeEntry = {id, kind: ForgeKind, name, summary, data: {...voce del wizard}, assigned_to: int|null, assigned_name: str|null,
-              npc_id: int|null, abilita_id: int|null, closed: {mode, at, session, results: ExpRow[], text}|null,
+              npc_id: int|null, abilita_id: int|null, titolo_id, classe_id, razza_id: int|null,
+              oggetto_id: int|null (solo `items`: la definizione del catalogo degli oggetti, da `data.oggetto_id`), closed: {mode, at, session, results: ExpRow[], text}|null,
               session: int, created_at: str}
 DropProfile = {kind, text, top: rarità, rows: [{from, to, what, rarity}], rolls, corone, scellini, mats: [{name, qty, rarity}]}
 ExpRow = {id, name, level, exp_pct, full: num, pct: num, after_level, after_exp, ups}

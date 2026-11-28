@@ -2,11 +2,18 @@
 // il frontend tiene la bozza del wizard e chiede al server validazione per passo e valori dell'anteprima.
 import { request } from "./client";
 import type { MechVocabulary } from "./mech";
-import type { CampaignQuest } from "./types";
+import type { CampaignQuest, SlotDef } from "./types";
 import type { TempoEsito } from "./tempo";
 import type { SpecieProposta } from "../lib/bestiario";
 
-export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles";
+export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles" | "items";
+/** Il wizard Oggetto (oggetti, pacchetto C): fra che cosa sceglie, per id. */
+export interface ForgeOggetti {
+  categorie: { id: number; nome: string; genitori: number[]; archiviata: boolean }[];
+  slot: SlotDef[];
+  statistiche: { id: number; codice: string; nome: string }[];
+  quantita_max: number; copie_max: number;
+}
 export type ExpMode = "intera" | "divisa";
 /** Bozza libera di un wizard (campi del modulo). */
 export type Draft = Record<string, any>;
@@ -72,6 +79,8 @@ export interface ForgeMeta {
   kingdoms: string[];
   session: number;
   assignable: ForgeKind[];
+  /** Il wizard Oggetto (assente nella modalità dimostrativa) */
+  oggetti?: ForgeOggetti;
   /** Vocabolario della meccanica strutturata (passo Meccanica): assente nella modalità demo */
   mech?: MechVocabulary;
 }
@@ -87,6 +96,8 @@ export interface ForgeEntry {
   assigned_to: number | null; assigned_name: string | null; npc_id: number | null;
   /** Skill, incantesimi e miracoli: la definizione nel catalogo delle abilità (Mondo → Abilità). */
   abilita_id?: number | null;
+  /** Oggetti (pacchetto C): la definizione nel catalogo degli oggetti (Mondo → Catalogo → Oggetti). */
+  oggetto_id?: number | null;
   closed: EncounterClosed | null; session: number; created_at: string;
 }
 export interface DropRow { from: number; to: number; what: string; rarity: string }

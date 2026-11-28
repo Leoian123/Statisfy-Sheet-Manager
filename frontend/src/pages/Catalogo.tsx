@@ -26,7 +26,7 @@ const SEZIONI = [
   { key: "talenti", label: "Talenti", titolo: "Talenti: effetto, rarità e, se servono, bonus e concessioni", vista: Talenti },
   { key: "classi", label: "Classi", titolo: "Classi: albero, rarità, bonus, abilità e status che concedono", vista: Classi },
   { key: "razze", label: "Razze", titolo: "Razze: altri nomi, bonus, abilità e status che concedono", vista: Razze },
-  { key: "oggetti", label: "Oggetti", titolo: "Oggetti: categorie, slot, requisiti, valore, peso; dare a un PG", vista: Oggetti },
+  { key: "oggetti", label: "Oggetti", titolo: "Oggetti: categorie, slot, requisiti, valore, peso; dare a un PG, a un PNG o a una creatura", vista: Oggetti },
   { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori (D159, D160)", vista: CategorieOggetti },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
   { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature (D125)", vista: Gruppi },

@@ -1,43 +1,47 @@
-/* Catalogo → Oggetti e Categorie degli oggetti (solo Master; pacchetto A degli oggetti, revisione 0049).
-   Una categoria classifica soltanto (D159) e può stare sotto più categorie (D160). Una definizione di oggetto è una
-   voce del catalogo (D163): categorie, slot che occupa (alternative di insiemi di slot), requisiti per id, valore in
-   corone (contratto, D161), peso, durabilità massima, se si impila. Da qui il Master dà un oggetto a un PG (D168).
-   Editor minimo: le schermate degli oggetti le rifà il pacchetto C. */
-import { useState } from "react";
-import { errorText } from "../../api/client";
+/* Catalogo → Oggetti e Categorie degli oggetti (solo Master; oggetti, pacchetti A e C).
+   Una categoria classifica soltanto (D159) e può stare sotto più categorie (D160): l'elenco è un albero in cui una
+   categoria con più genitori compare sotto ciascuno. Una definizione di oggetto è una voce del catalogo (D163):
+   categorie, slot che occupa (alternative di insiemi di slot), requisiti per id, valore in corone (contratto, D161),
+   peso, durabilità massima, se si impila. Da qui il Master ne dà copie a un PG, a un PNG o a una creatura (D168).
+   Ciò che un oggetto concede, le statistiche che dà e il suo uso stanno in components/oggetti/ComportamentoOggetto
+   (pacchetto B). Nulla qui dipende dal nome di una categoria. */
+import { useMemo, useState } from "react";
 import { oggettiApi, type CategoriaOggetto, type DefinizioneOggetto, type SezOggetti } from "../../api/oggetti";
 import type { SlotKey } from "../../api/types";
-import { useAppData } from "../../auth/AppData";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ComportamentoOggetto } from "../../components/oggetti/ComportamentoOggetto";
+import { BottoneDaiOggetto } from "../../components/oggetti/GestioneOggetti";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { elencoAlias, numero } from "../../lib/catalogo";
-import { alternativeDa, dettaglioOggetto, genitoriPossibili, percorso, requisitiTesto, slotTesto } from "../../lib/oggetti";
+import { cerca, elencoAlias, numero } from "../../lib/catalogo";
+import {
+  albero, alternativeDa, dettaglioOggetto, genitoriPossibili, inCategoria, opzioniCategorie, percorso, requisitiTesto, slotTesto,
+} from "../../lib/oggetti";
+import "../../styles/oggetti.css";
 
 // ---------------------------------------------------------------- categorie
 
+type SceltaCat = number | { nuova: number | null } | null;
+
 export function CategorieOggetti() {
   const { dati, errore, busy, error, setError, fai } = useSezione(oggettiApi.sezione);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const [scelta, setScelta] = useState<SceltaCat>(null);
   if (!dati) return <Attesa titolo="Categorie degli oggetti" errore={errore} pronto={false} />;
   const aperta = typeof scelta === "number" ? dati.categorie.find((c) => c.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const nuova = scelta != null && typeof scelta === "object" ? scelta : null;
+  const apri = (v: SceltaCat) => { setError(null); setScelta(v); };
   return (
     <div className="ab-pagina">
-      <Elenco titolo="Categorie degli oggetti" voci={dati.categorie} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuova categoria"
-              vuoto="Nessuna categoria." altro={(c) => [c.descrizione, percorso(c.id, dati.categorie)]}
-              riga={(c) => ({
-                sotto: [c.genitori.length ? c.genitori.map((g) => dati.categorie.find((x) => x.id === g)?.nome ?? g).join(", ") : "macro categoria",
-                  c.figli ? `${c.figli} sotto` : "", c.oggetti ? `${c.oggetti} oggetti` : ""].filter(Boolean).join(" · "),
-                dettaglio: [percorso(c.id, dati.categorie), c.descrizione].filter(Boolean).join("\n"),
-              })} />
+      <AlberoCategorie categorie={dati.categorie} scelta={typeof scelta === "number" ? scelta : null} onScegli={apri}
+                       onNuova={() => apri({ nuova: null })} />
       <div className="ab-lato">
-        {scelta === "nuova" || aperta
-          ? <ModuloCategoria key={aperta ? `c${aperta.id}-${aperta.archiviata}` : "nuova"} dati={dati} cat={aperta} busy={busy} errore={error} fai={fai}
-                             chiudi={() => setScelta(null)} creata={setScelta} />
+        {nuova || aperta
+          ? <ModuloCategoria key={aperta ? `c${aperta.id}-${aperta.archiviata}` : `nuova-${nuova?.nuova ?? ""}`} dati={dati} cat={aperta}
+                             sotto={nuova?.nuova ?? null} busy={busy} errore={error} fai={fai}
+                             chiudi={() => setScelta(null)} creata={(id) => apri(id)} nuovaSotto={(id) => apri({ nuova: id })} />
           : (
             <Win title="Scheda della categoria">
-              <p className="small muted">Le categorie classificano soltanto: nessun comportamento dipende da una categoria (D159). Una categoria può stare sotto più categorie (D160).</p>
+              <p className="small muted">Le categorie classificano soltanto: nessun comportamento dipende da una categoria (D159). Una categoria può stare sotto più categorie (D160): nell'albero compare sotto ciascuna.</p>
             </Win>
           )}
       </div>
@@ -45,17 +49,80 @@ export function CategorieOggetti() {
   );
 }
 
-function ModuloCategoria({ dati, cat, busy, errore, fai, chiudi, creata }: {
-  dati: SezOggetti; cat: CategoriaOggetto | null; busy: boolean; errore: string | null; fai: Fai<SezOggetti>;
-  chiudi: () => void; creata: (id: number) => void;
+/** L'albero delle categorie: una riga per via, rientrata per livello; cercando, l'elenco piatto con il percorso. */
+function AlberoCategorie({ categorie, scelta, onScegli, onNuova }: {
+  categorie: CategoriaOggetto[]; scelta: number | null; onScegli: (id: number) => void; onNuova: () => void;
+}) {
+  const [testo, setTesto] = useState("");
+  const [archiviate, setArchiviate] = useState(false);
+  const righe = useMemo(() => albero(categorie, archiviate), [categorie, archiviate]);
+  const trovate = useMemo(() => (testo.trim() ? cerca(categorie, testo, archiviate, (c) => [c.descrizione]) : null), [categorie, testo, archiviate]);
+  const nome = (id: number) => categorie.find((c) => c.id === id)?.nome ?? String(id);
+  const dettaglio = (c: CategoriaOggetto) => [
+    percorso(c.id, categorie) + (c.archiviata ? " (archiviata)" : ""), c.descrizione,
+    c.genitori.length > 1 ? `Sta sotto: ${c.genitori.map(nome).join(", ")}` : "",
+    c.figli ? `${c.figli} sotto categorie` : "", c.oggetti ? `${c.oggetti} oggetti indicati qui` : "",
+    c.alias.length ? `Altri nomi: ${c.alias.join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const conta = (c: CategoriaOggetto) => [c.figli ? `${c.figli} sotto` : "", c.oggetti ? `${c.oggetti} oggetti` : ""].filter(Boolean).join(" · ");
+  const totale = categorie.filter((c) => archiviate || !c.archiviata).length;
+  return (
+    <Win title="Categorie degli oggetti" className="ab-elenco" right={<button className="btn primary" type="button" onClick={onNuova}>Nuova categoria</button>}>
+      <div className="ab-filtri">
+        <input className="input" type="search" value={testo} placeholder="Cerca per nome o altro nome" aria-label="Cerca fra le categorie"
+               onChange={(e) => setTesto(e.target.value)} />
+        <label className="ab-check small" title="Le categorie archiviate non si propongono più; chi le usa le conserva">
+          <input type="checkbox" checked={archiviate} onChange={(e) => setArchiviate(e.target.checked)} /> archiviate
+        </label>
+      </div>
+      {trovate ? (
+        trovate.length === 0 ? <p className="small muted">Nessuna categoria corrisponde.</p> : (
+          <ul className="ab-righe scroll-y" style={altezza("min(64vh, 620px)")}>
+            {trovate.map((c) => (
+              <li key={c.id}>
+                <button type="button" className={`ab-riga${c.id === scelta ? " attiva" : ""}${c.archiviata ? " archiviata" : ""}`}
+                        title={dettaglio(c)} aria-pressed={c.id === scelta} onClick={() => onScegli(c.id)}>
+                  <span className="ab-nome">{c.nome}</span>
+                  <span className="ab-sotto small muted">{c.genitori.length ? c.genitori.map((g) => percorso(g, categorie)).join(" · ") : "macro categoria"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : righe.length === 0 ? <p className="small muted">Nessuna categoria.</p> : (
+        <ul className="ab-righe scroll-y ogg-albero" style={altezza("min(64vh, 620px)")} aria-label="Albero delle categorie">
+          {righe.map((r) => (
+            <li key={r.chiave}>
+              <button type="button" className={`ab-riga${r.cat.id === scelta ? " attiva" : ""}${r.cat.archiviata ? " archiviata" : ""}`}
+                      style={{ "--livello": r.livello } as React.CSSProperties} title={dettaglio(r.cat)} aria-pressed={r.cat.id === scelta}
+                      aria-level={r.livello + 1} onClick={() => onScegli(r.cat.id)}>
+                <span className="ogg-ramo muted" aria-hidden="true">{r.figli ? "▾" : "·"}</span>
+                <span className="ab-nome">{r.cat.nome}</span>
+                <span className="ab-sotto small muted">{[conta(r.cat), r.anche.length ? `anche sotto ${r.anche.join(", ")}` : ""].filter(Boolean).join(" · ")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="hint">{trovate ? trovate.length : totale} su {totale} · una categoria con più genitori compare sotto ciascuno · passa sopra per il dettaglio.</p>
+    </Win>
+  );
+}
+
+function ModuloCategoria({ dati, cat, sotto, busy, errore, fai, chiudi, creata, nuovaSotto }: {
+  dati: SezOggetti; cat: CategoriaOggetto | null; sotto: number | null; busy: boolean; errore: string | null; fai: Fai<SezOggetti>;
+  chiudi: () => void; creata: (id: number) => void; nuovaSotto: (id: number) => void;
 }) {
   const toast = useToast();
   const [m, setM] = useState(() => ({
-    nome: cat?.nome ?? "", descrizione: cat?.descrizione ?? "", genitori: (cat?.genitori ?? []).map(String), alias: (cat?.alias ?? []).join(", "),
+    nome: cat?.nome ?? "", descrizione: cat?.descrizione ?? "", alias: (cat?.alias ?? []).join(", "),
+    genitori: (cat?.genitori ?? (sotto != null ? [sotto] : [])).map(String),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const guasto = !m.nome.trim() ? "Dai un nome alla categoria." : "";
   const possibili = genitoriPossibili(cat?.id ?? null, dati.categorie);
+  // un genitore già scelto e poi archiviato resta fra le scelte, per poterlo togliere
+  const opz = [...possibili, ...dati.categorie.filter((c) => m.genitori.includes(String(c.id)) && !possibili.includes(c))];
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
@@ -67,24 +134,33 @@ function ModuloCategoria({ dati, cat, busy, errore, fai, chiudi, creata }: {
     if (!cat && r.id != null) creata(r.id);
   }
 
+  const titolo = cat ? `Scheda · ${cat.nome}` : sotto != null ? `Nuova categoria sotto «${dati.categorie.find((c) => c.id === sotto)?.nome ?? ""}»` : "Nuova categoria";
   return (
-    <Scheda titolo={cat ? `Scheda · ${cat.nome}` : "Nuova categoria"} chiudi={chiudi}>
+    <Scheda titolo={titolo} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
-        <Campo label="Nome" largo>
+        <Campo label="Nome" largo title="Se lo cambi, oggetti e sotto categorie la seguono: la indicano per id">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
         <div className="ab-largo scroll-y" style={altezza("220px")}>
-          <Scelte legenda="Sta sotto" title="Nessuna = macro categoria. Una categoria può stare sotto più categorie (D160)"
-                  opzioni={possibili.map((c) => ({ key: String(c.id), label: c.nome, title: percorso(c.id, dati.categorie) }))}
+          <Scelte legenda={`Sta sotto · ${m.genitori.length ? m.genitori.length : "nessuna: macro categoria"}`}
+                  title="Nessuna = macro categoria. Una categoria può stare sotto più categorie, alla pari (D160)"
+                  opzioni={opz.map((c) => ({ key: String(c.id), label: c.nome, title: percorso(c.id, dati.categorie) }))}
                   scelte={m.genitori} onChange={(genitori) => set({ genitori })} />
         </div>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         <Azioni esiste={!!cat} archiviata={!!cat?.archiviata} busy={busy} guasto={guasto} errore={errore}
                 onArchivia={() => cat && fai(() => oggettiApi.archiviaCategoria(cat.id, !cat.archiviata))} />
       </form>
+      {cat && !cat.archiviata && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <span className="small muted">{[cat.figli ? `${cat.figli} sotto categorie` : "", cat.oggetti ? `${cat.oggetti} oggetti` : ""].filter(Boolean).join(" · ") || "Vuota"}</span>
+          <span className="spacer" />
+          <button type="button" className="btn" onClick={() => nuovaSotto(cat.id)}>＋ Sotto categoria</button>
+        </div>
+      )}
     </Scheda>
   );
 }
@@ -94,23 +170,40 @@ function ModuloCategoria({ dati, cat, busy, errore, fai, chiudi, creata }: {
 export function Oggetti() {
   const { dati, errore, busy, error, setError, fai } = useSezione(oggettiApi.sezione);
   const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const [categoria, setCategoria] = useState("");
+  const sotto = useMemo(() => {
+    if (!dati || !categoria) return null;
+    return new Set(inCategoria(dati.oggetti, Number(categoria), dati.categorie).map((o) => o.id));
+  }, [dati, categoria]);
   if (!dati) return <Attesa titolo="Oggetti" errore={errore} pronto={false} />;
   const aperto = typeof scelta === "number" ? dati.oggetti.find((o) => o.id === scelta) ?? null : null;
   const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const nomeCat = (id: number) => dati.categorie.find((x) => x.id === id)?.nome ?? String(id);
   return (
     <div className="ab-pagina">
       <Elenco titolo="Oggetti" voci={dati.oggetti} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo oggetto"
               vuoto="Il catalogo degli oggetti è vuoto: crea il primo oggetto."
               altro={(o) => [o.descrizione, ...o.categorie.map((c) => percorso(c, dati.categorie))]}
+              mostra={sotto ? (o) => sotto.has(o.id) : undefined}
+              filtri={(
+                <select className="input" value={categoria} aria-label="Filtra per categoria" title="Mostra anche gli oggetti delle sotto categorie"
+                        onChange={(e) => setCategoria(e.target.value)}>
+                  <option value="">tutte le categorie</option>
+                  {opzioniCategorie(dati.categorie).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              )}
               riga={(o) => ({
-                sotto: [o.categorie.map((c) => dati.categorie.find((x) => x.id === c)?.nome ?? c).join(", "), requisitiTesto(o),
+                sotto: [o.categorie.map(nomeCat).join(", "), requisitiTesto(o),
                   o.impilabile ? "si impila" : "", `${o.copie} ${o.copie === 1 ? "copia" : "copie"}`].filter(Boolean).join(" · "),
                 dettaglio: dettaglioOggetto(o, dati.categorie, dati.slot),
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperto
-          ? <ModuloOggetto key={aperto ? `o${aperto.id}-${aperto.archiviata}` : "nuovo"} dati={dati} ogg={aperto} busy={busy} errore={error} fai={fai}
-                           chiudi={() => setScelta(null)} creato={setScelta} />
+          ? <>
+              <ModuloOggetto key={aperto ? `o${aperto.id}-${aperto.archiviata}` : "nuovo"} dati={dati} ogg={aperto} busy={busy} errore={error} fai={fai}
+                             chiudi={() => setScelta(null)} creato={setScelta} />
+              <ComportamentoOggetto key={aperto ? `b${aperto.id}` : "b-nuovo"} ogg={aperto} />
+            </>
           : (
             <Win title="Scheda dell'oggetto">
               <p className="small muted">Un oggetto è una definizione del catalogo: le copie dei personaggi la indicano per id e la seguono. Bastano id e nome: un campo vuoto vuol dire «non definito».</p>
@@ -129,20 +222,23 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
   chiudi: () => void; creato: (id: number) => void;
 }) {
   const toast = useToast();
-  const testoNum = (v: number | null | undefined) => (v == null ? "" : String(v));
+  const testoNum = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
   const [m, setM] = useState(() => ({
     nome: ogg?.nome ?? "", descrizione: ogg?.descrizione ?? "", categorie: (ogg?.categorie ?? []).map(String),
-    slot: (ogg?.slot ?? []) as SlotKey[][], requisiti: (ogg?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: String(r.valore) })) as Req[],
+    slot: (ogg?.slot ?? []) as SlotKey[][], requisiti: (ogg?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNum(r.valore) })) as Req[],
     livello: testoNum(ogg?.livello_richiesto), valore: testoNum(ogg?.valore), peso: testoNum(ogg?.peso), durabilita: testoNum(ogg?.durabilita_max),
     impilabile: ogg?.impilabile ?? false, alias: (ogg?.alias ?? []).join(", "),
   }));
+  const [filtroCat, setFiltroCat] = useState("");
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
-  const num = (v: string) => numero(v);
-  const [livello, valore, peso, durabilita] = [num(m.livello), num(m.valore), num(m.peso), num(m.durabilita)];
+  const [livello, valore, peso, durabilita] = [numero(m.livello), numero(m.valore), numero(m.peso), numero(m.durabilita)];
+  const statRipetuta = new Set(m.requisiti.map((r) => r.statistica_id)).size !== m.requisiti.length;
   const guasto = !m.nome.trim() ? "Dai un nome all'oggetto."
+    : m.slot.some((a) => new Set(a).size !== a.length) ? "Un'alternativa ripete uno slot."
     : [valore, peso].some((x) => x != null && (Number.isNaN(x) || x < 0)) ? "Valore e peso sono numeri da 0 in su, oppure vuoti."
     : [livello, durabilita].some((x) => x != null && (!Number.isInteger(x) || x < 1)) ? "Livello richiesto e durabilità massima sono interi da 1 in su, oppure vuoti."
     : m.requisiti.some((r) => !r.statistica_id || !((numero(r.valore) ?? 0) > 0)) ? "Ogni requisito ha una statistica e un valore maggiore di 0."
+    : statRipetuta ? "Una statistica compare due volte fra i requisiti."
     : "";
 
   async function salva(e: React.FormEvent) {
@@ -160,6 +256,9 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
   }
 
   const slotOpz = dati.slot.map((s) => ({ key: s.key, label: s.label, title: s.key }));
+  const cats = dati.categorie.filter((c) => !c.archiviata || m.categorie.includes(String(c.id)));
+  const catVisibili = filtroCat.trim() ? cerca(cats, filtroCat, true).concat(cats.filter((c) => m.categorie.includes(String(c.id)))) : cats;
+  const catUniche = [...new Map(catVisibili.map((c) => [c.id, c])).values()];
   return (
     <Scheda titolo={ogg ? `Scheda · ${ogg.nome}` : "Nuovo oggetto"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
@@ -169,16 +268,22 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
-        <div className="ab-largo scroll-y" style={altezza("200px")}>
-          <Scelte legenda="Categorie" title="Classificano soltanto (D159); anche più d'una (D160)"
-                  opzioni={dati.categorie.filter((c) => !c.archiviata || m.categorie.includes(String(c.id)))
-                    .map((c) => ({ key: String(c.id), label: c.nome, title: percorso(c.id, dati.categorie) }))}
-                  scelte={m.categorie} onChange={(categorie) => set({ categorie })} />
-        </div>
+        <fieldset className="ab-largo ab-gruppo">
+          <legend className="label" title="Classificano soltanto (D159); anche più d'una (D160)">
+            Categorie · {m.categorie.length ? m.categorie.map((c) => dati.categorie.find((x) => String(x.id) === c)?.nome ?? c).join(", ") : "nessuna"}
+          </legend>
+          <input className="input" type="search" value={filtroCat} placeholder="Cerca una categoria" aria-label="Cerca una categoria"
+                 onChange={(e) => setFiltroCat(e.target.value)} />
+          <div className="scroll-y" style={altezza("180px")}>
+            <Scelte legenda="Scegli" opzioni={catUniche.map((c) => ({ key: String(c.id), label: c.nome, title: percorso(c.id, dati.categorie) }))}
+                    scelte={m.categorie} onChange={(categorie) => set({ categorie })} />
+          </div>
+        </fieldset>
         <fieldset className="ab-largo ab-gruppo">
           <legend className="label" title="Ogni alternativa è l'insieme di slot che l'oggetto occupa tutti insieme: un anello ha due alternative di uno slot, un'arma a due mani un'alternativa di due slot">
-            Slot · {m.slot.length ? slotTesto(alternativeDa(m.slot), dati.slot) || "—" : "non si indossa"}
+            Slot · {alternativeDa(m.slot).length ? slotTesto(alternativeDa(m.slot), dati.slot) : "non si indossa"}
           </legend>
+          <p className="hint">Un'alternativa = gli slot che occupa insieme. Un anello: due alternative (Anello, Anello). A due mani: un'alternativa con le due mani.</p>
           {m.slot.map((alt, i) => (
             <div key={i} className="row">
               <Scelte legenda={`Alternativa ${i + 1}`} opzioni={slotOpz} scelte={alt}
@@ -186,10 +291,10 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
               <button type="button" className="btn ghost icon" aria-label={`Togli l'alternativa ${i + 1}`} onClick={() => set({ slot: m.slot.filter((_, j) => j !== i) })}>✕</button>
             </div>
           ))}
-          <button type="button" className="btn" onClick={() => set({ slot: [...m.slot, []] })}>＋ Alternativa di slot</button>
+          <div className="row"><button type="button" className="btn" disabled={m.slot.length >= dati.slot.length} onClick={() => set({ slot: [...m.slot, []] })}>＋ Alternativa di slot</button></div>
         </fieldset>
         <fieldset className="ab-largo ab-gruppo">
-          <legend className="label" title="Si calcolano e si mostrano; non vietano (D10, D30)">Requisiti</legend>
+          <legend className="label" title="Si calcolano e si mostrano; non vietano (D10, D30)">Requisiti · {[livello != null ? `Livello ${livello}` : "", ...m.requisiti.filter((r) => r.statistica_id).map((r) => `${dati.statistiche.find((s) => String(s.id) === r.statistica_id)?.codice ?? "?"} ${r.valore}`)].filter(Boolean).join(" · ") || "nessuno"}</legend>
           <Campo label="Livello" title="Vuoto = nessun requisito di livello">
             <input className="input num" inputMode="numeric" value={m.livello} placeholder="—" onChange={(e) => set({ livello: e.target.value })} />
           </Campo>
@@ -205,9 +310,9 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
               <button type="button" className="btn ghost icon" aria-label="Togli il requisito" onClick={() => set({ requisiti: m.requisiti.filter((_, j) => j !== i) })}>✕</button>
             </div>
           ))}
-          <button type="button" className="btn" onClick={() => set({ requisiti: [...m.requisiti, { statistica_id: "", valore: "" }] })}>＋ Requisito</button>
+          <div className="row"><button type="button" className="btn" onClick={() => set({ requisiti: [...m.requisiti, { statistica_id: "", valore: "" }] })}>＋ Requisito</button></div>
         </fieldset>
-        <Campo label="Valore (corone)" title="Contratto: si scrive ma il programma non lo legge (D161). Vuoto = non definito">
+        <Campo label="Valore (corone) · non ancora usato" title="Contratto: si scrive ma il programma non lo legge ancora (D161). Vuoto = non definito">
           <input className="input num" inputMode="decimal" value={m.valore} placeholder="non definito" onChange={(e) => set({ valore: e.target.value })} />
         </Campo>
         <Campo label="Peso (kg)" title="Dato mostrato; la regola del carico arriva dopo (D167)">
@@ -224,37 +329,13 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
         <Azioni esiste={!!ogg} archiviata={!!ogg?.archiviata} busy={busy} guasto={guasto} errore={errore}
                 onArchivia={() => ogg && fai(() => oggettiApi.archiviaOggetto(ogg.id, !ogg.archiviata))} />
       </form>
-      {ogg && !ogg.archiviata && <DaiAPg ogg={ogg} />}
+      {ogg && !ogg.archiviata && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <span className="small muted">{ogg.copie} {ogg.copie === 1 ? "copia" : "copie"} nel mondo</span>
+          <span className="spacer" />
+          <BottoneDaiOggetto oggetto={ogg} label="Dai a…" onFatto={() => { void fai(oggettiApi.sezione); }} />
+        </div>
+      )}
     </Scheda>
-  );
-}
-
-/** Il Master dà l'oggetto a un PG (D168): le copie di un oggetto che si impila si uniscono alla sua pila. */
-function DaiAPg({ ogg }: { ogg: DefinizioneOggetto }) {
-  const { chars } = useAppData();
-  const toast = useToast();
-  const [pg, setPg] = useState("");
-  const [q, setQ] = useState("1");
-  const [err, setErr] = useState<string | null>(null);
-  const quanti = numero(q) ?? 0;
-  async function dai() {
-    try {
-      setErr(null);
-      await oggettiApi.dai(ogg.id, "pg", Number(pg), quanti);
-      toast("OGGETTI", [`«${ogg.nome}» ×${quanti} a ${chars?.find((c) => c.id === Number(pg))?.name ?? "PG"}.`]);
-    } catch (e) {
-      setErr(errorText(e));
-    }
-  }
-  return (
-    <div className="row" style={{ marginTop: 8 }}>
-      <select className="input" value={pg} aria-label="Personaggio" onChange={(e) => setPg(e.target.value)}>
-        <option value="">— dai a un PG —</option>
-        {(chars ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-      <input className="input num" inputMode="numeric" value={q} aria-label="Quantità" style={{ width: 70 }} onChange={(e) => setQ(e.target.value)} />
-      <button type="button" className="btn" disabled={!pg || !Number.isInteger(quanti) || quanti < 1} onClick={dai}>Dai</button>
-      {err && <span className="hint bad" role="alert">{err}</span>}
-    </div>
   );
 }

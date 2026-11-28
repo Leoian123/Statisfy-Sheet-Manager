@@ -237,10 +237,9 @@ export interface ClassDef {
   skill_text: string;
   cost: string;
   cooldown: number;
-  equip: {
-    name: string; type: string; weight: number; equip_type?: string | null; stats_text?: string; weapon_base?: number;
-    stats?: Record<string, number>; bonus?: Record<string, number>; req?: Record<string, number>;
-  }[];
+  /** l'equipaggiamento iniziale, solo da leggere (come `classe.equip_iniziale`): diventa una concessione di oggetti
+   *  con il pacchetto B (D170). Non è un inventario: gli oggetti sono copie del catalogo (revisione 0049). */
+  equip: { name: string; type?: string; weight?: number; stats_text?: string }[];
 }
 export interface SlotDef { key: SlotKey; label: string; side: "left" | "right" | "bottom" }
 export interface KingdomDef { id: string; name: string; text: string }

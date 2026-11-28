@@ -25,6 +25,7 @@ import { tempoApi } from "../api/tempo";
 import { nRes } from "../lib/format";
 import { UNITA_RIPOSO, durataRiposo, righeRiposo, secondiRiposo } from "../lib/riposo";
 import { BattleBanner } from "../components/combat/BattleBanner";
+import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
 import "../styles/forge.css";
 import "../styles/plancia.css";
 import "../styles/tavolo.css";
@@ -117,6 +118,11 @@ export function Plancia() {
           </section>
           <EncounterPanel board={board} active={active} onChanged={refresh} />
           <NpcPanel board={board} onChanged={refresh} />
+          {/* oggetti, pacchetto C (D168): dare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
+          <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-ogg">
+            <header className="win-h" id="pl-ogg">Oggetti</header>
+            <div className="win-b"><OggettiDiChiunque onCambio={refreshChars} /></div>
+          </section>
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-q">
             <header className="win-h" id="pl-q">Quest aperte<span className="spacer" /><span className="chip muted">{camp?.open_quests.length ?? 0}</span></header>
             <div className="win-b pl-list">

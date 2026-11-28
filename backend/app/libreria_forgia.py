@@ -16,6 +16,9 @@ ability_use.py) e gli altri servizi (app/richieste_abilita.py) passano da qui; q
   ogni sfera (`spheres: [{sfera_id, role, traverso}]`), l'origine, il backlash stimato; per un miracolo la natura, i
   voti, il livello; per una skill la tabella dei gradi.
 
+- `data.oggetto_id` (oggetti, pacchetto C): la definizione del catalogo degli oggetti che un oggetto della Forgia è
+  diventato. Sta in `data`, non in una colonna: una definizione di oggetto non si cancella (si archivia), quindi l'id
+  resta valido; nome e riepilogo si leggono dal catalogo quando la voce si mostra.
 - `titolo_id` (passo 9, colonna con foreign key): il titolo del catalogo che un titolo della Forgia è diventato. Nome,
   rarità e bonus si leggono dal catalogo quando la voce si mostra.
 
@@ -40,6 +43,7 @@ from .models import Campaign, Character, ForgeEntry
 
 TITOLI = "titles"  # un titolo della Forgia ha il suo titolo nel catalogo (passo 9)
 CLASSI, RAZZE = "classes", "races"  # una classe e una razza della Forgia hanno la loro voce nel catalogo (passo 11)
+OGGETTI = "items"  # un oggetto della Forgia è una definizione del catalogo degli oggetti (pacchetto C): `data.oggetto_id`
 CON_DEFINIZIONE = AB.TIPO_FORGIA  # i tipi di voce che hanno una definizione nel catalogo delle abilità
 # ciò che è della definizione del catalogo, o si compone quando si mostra: in una voce che ha la sua definizione non si salva
 COPIE = ("mech", "effect", "potenza_a", "potenza_b", "potenza_c", "dio_id", "categoria_id", "god", "domain", "summary")
@@ -88,7 +92,10 @@ def catalogo_per(db: Session, righe: Iterable[ForgeEntry]) -> dict:
     from . import razze as RAZ
     cla = {e.classe_id for e in righe if e.classe_id is not None}
     raz = {e.razza_id for e in righe if e.razza_id is not None}
-    return {"abilita": {d["id"]: d for d in AB.definizioni(db, solo=ids)} if ids else {},
+    ogg = {(e.data or {}).get("oggetto_id") for e in righe if e.kind == OGGETTI} - {None}
+    from . import oggetti as OGG
+    return {"oggetti": {o["id"]: o for o in OGG.definizioni(db, ogg)} if ogg else {},
+"abilita": {d["id"]: d for d in AB.definizioni(db, solo=ids)} if ids else {},
             "titoli": {t["id"]: t for t in TIT.definizioni(db) if t["id"] in tit} if tit else {},
             "classi": {k["id"]: k for k in CLA.definizioni(db) if k["id"] in cla} if cla else {},
             "razze": {r["id"]: r for r in RAZ.definizioni(db) if r["id"] in raz} if raz else {},
@@ -124,6 +131,11 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
             mods = concessioni.bonus_fissi(r["concessioni"], r.get("statistiche"))  # la lista della razza (D113) e le passive che concede (D82)
             d.update(name=r["nome"], razza_id=r["id"], mods=mods)
         return d
+    if e.kind == OGGETTI:
+        o = cat.get("oggetti", {}).get(d.get("oggetto_id"))
+        if o is not None:  # il nome e i dati sono quelli del catalogo, adesso
+            d.update(name=o["nome"], summary=_riepilogo_oggetto(o))
+        return d
     if e.kind not in CON_DEFINIZIONE:
         return d
     a = cat["abilita"].get(e.abilita_id) if e.abilita_id is not None else None
@@ -149,14 +161,28 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     return d
 
 
+def _riepilogo_oggetto(o: Mapping) -> str:
+    """«si impila · 2 kg · 3 copie»: la riga della libreria di un oggetto, dai dati del catalogo letti adesso."""
+    def nf(v) -> str:
+        return f"{v:g}".replace(".", ",")
+    parti = [f"Livello {o['livello_richiesto']}" if o.get("livello_richiesto") is not None else "",
+             *(f"{r['codice']} {nf(r['valore'])}" for r in o.get("requisiti") or []),
+             "si indossa" if o.get("slot") else "", "si impila" if o.get("impilabile") else "",
+             f"{nf(o['peso'])} kg" if o.get("peso") is not None else "",
+             f"{o['copie']} {'copia' if o['copie'] == 1 else 'copie'}", "archiviato" if o.get("archiviata") else ""]
+    return " · ".join(p for p in parti if p)
+
+
 def esposta(e: ForgeEntry, cat: Mapping) -> dict:
     """La voce come esce dalle API (`cat` = `catalogo_per`)."""
     d = dati(e, cat)
     con_definizione = e.kind in CON_DEFINIZIONE and e.abilita_id in cat["abilita"]
-    del_catalogo = con_definizione or (e.kind == CLASSI and e.classe_id in cat.get("classi", {})) \
+    con_oggetto = e.kind == OGGETTI and d.get("oggetto_id") in cat.get("oggetti", {})
+    del_catalogo = con_definizione or con_oggetto or (e.kind == CLASSI and e.classe_id in cat.get("classi", {})) \
         or (e.kind == RAZZE and e.razza_id in cat.get("razze", {}))
     return {"id": e.id, "kind": e.kind, "name": d.get("name") or e.name if del_catalogo else e.name,
-            "summary": d["summary"] if con_definizione else e.summary, "data": d, "assigned_to": e.assigned_to,
+            "summary": d["summary"] if con_definizione or con_oggetto else e.summary, "data": d,
+            "oggetto_id": d.get("oggetto_id") if e.kind == OGGETTI else None, "assigned_to": e.assigned_to,
             "assigned_name": cat["pg"].get(e.assigned_to) if e.assigned_to else None, "npc_id": e.npc_id,
             "abilita_id": e.abilita_id, "titolo_id": e.titolo_id, "classe_id": e.classe_id, "razza_id": e.razza_id, "closed": e.closed, "session": e.session, "created_at": e.created_at}
 

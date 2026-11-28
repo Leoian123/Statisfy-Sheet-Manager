@@ -316,13 +316,14 @@ def test_empty_drafts_never_crash(client, master, kind):
 
 
 # ---------------- Plancia di comando: oggetti, assegnazione dalla libreria, incontro in corso ----------------
-def test_item_wizard_is_gone_items_live_in_the_catalog(client, master):
-    """Revisione 0049: il wizard Oggetto (un oggetto nella borsa) non c'è più. Un oggetto è una definizione del
-    catalogo (Mondo → Catalogo → Oggetti); la Forgia lo ritrova con il pacchetto C."""
-    assert "items" not in forge.WIZARDS and "items" not in forge.ASSIGNABLE
-    r = client.post("/api/forge/preview", json={"kind": "items", "draft": {"name": "Lama del Gelo"}}, headers=master)
-    assert r.status_code == 422
-    assert "items" not in [k["key"] for k in client.get("/api/forge/meta", headers=master).json()["kinds"]]
+def test_item_wizard_creates_a_catalog_definition(client, master):
+    """Oggetti, pacchetto C: il wizard Oggetto crea una definizione del catalogo (non un oggetto nella borsa) e non
+    si assegna dalla libreria: le copie si danno dal catalogo (test_oggetti_c.py)."""
+    assert "items" in forge.WIZARDS and "items" not in forge.ASSIGNABLE
+    r = save(client, master, "items", {"name": "Lama del Gelo"})
+    assert r.status_code == 201, r.text
+    oid = r.json()["entry"]["oggetto_id"]
+    assert any(o["id"] == oid for o in client.get("/api/catalogo/oggetti", headers=master).json()["oggetti"])
 
 
 def test_assign_from_library_later(client, master):

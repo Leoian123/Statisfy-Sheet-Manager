@@ -6,7 +6,9 @@ import type { AttachableItem, AttachKind, JournalAttachment, JournalEntry } from
 export const LIMITS = { title: 120, body: 20000, tags: 8, tag: 24, attachments: 12 };
 export const KINDS: AttachKind[] = ["roll", "item", "title", "skill", "talent", "quest", "png"];
 /** Tipi che richiedono il personaggio della pagina (sul server si cercano nella sua scheda). Titoli, abilità
-    (`skill`) e talenti sono quelli del catalogo che il PG possiede: `ref` è il loro id (D107). */
+    (`skill`) e talenti sono quelli del catalogo che il PG possiede: `ref` è il loro id (D107). Un oggetto (`item`) è
+    una copia che il PG porta: `ref` è l'id dell'istanza (D1, scelta 3047), quello che il server dà fra i candidati;
+    il nome serve solo a mostrarlo. */
 export const NEEDS_CHAR: ReadonlySet<AttachKind> = new Set<AttachKind>(["item", "title", "skill", "talent", "png"]);   // png: le persone della mappa di quel PG
 export const KIND_ICON: Record<AttachKind, string> = { roll: "d%", item: "◈", title: "✦", skill: "⚔", talent: "❖", quest: "!", png: "☍" };
 export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Abilità", talent: "Talento", quest: "Quest", png: "Persona" };
