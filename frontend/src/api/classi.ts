@@ -11,16 +11,12 @@ import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatist
 import type { Character, Npc } from "./types";
 
 export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
-/** Un oggetto di `classe.equip_iniziale`: JSON di prima, solo da leggere; diventa una concessione di oggetti con il
- *  pacchetto B (D170). */
-export interface OggettoIniziale { name: string; type?: string; weight?: number; [k: string]: unknown }
-
 export interface ClasseDef {
   id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
   rarita: string | null; rarita_nome: string;
   /** si può scegliere creando un personaggio: una proprietà della classe, come la rarità (D83) */
   scelta_creazione: boolean; alias: string[];
-  stato: string; abbozzo: boolean; archiviata: boolean; equip_iniziale: OggettoIniziale[];
+  stato: string; abbozzo: boolean; archiviata: boolean;
   /** D113 §3: le statistiche che dà */
   statistiche: StatisticaFonte[];
   concessioni: Concessione[];
@@ -36,8 +32,9 @@ export interface ClasseCorpo {
   nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; scelta_creazione?: boolean;
   alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; statistiche?: RigaStatistica[];
 }
-/** Una classe che si può scegliere creando un personaggio. */
-export interface ClasseCreazione { id: number; nome: string; descrizione: string; equip: OggettoIniziale[]; concede: string[] }
+/** Una classe che si può scegliere creando un personaggio. `equip` = i nomi degli oggetti che concede: il suo
+ *  equipaggiamento iniziale, una concessione di oggetti come le altre (D170). */
+export interface ClasseCreazione { id: number; nome: string; descrizione: string; equip: string[]; concede: string[] }
 export interface ClasseScelta { id: number; nome: string; madre: string | null; alias: string[] }
 /** Una classe acquisita dal personaggio (`Character.classi`): l'ultima è la classe attuale. */
 export interface ClassePosseduta {

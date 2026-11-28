@@ -1,22 +1,28 @@
 // D113 §3, anatomia di una fonte (titolo, classe, razza, talento): funzioni pure dell'editor «Statistiche che dà» e
 // dell'ordine in cui l'editor mostra ciò che una fonte concede. Nessuna regola di gioco: che cosa una riga fa ai numeri
 // lo calcola il server. Testate in tests/titoli.test.ts.
-import type { Concedibili, RigaStatistica, StatisticaFonte, StatisticaScelta } from "../api/titoli.ts";
+import type { Concedibili, RigaStatistica, StatisticaFonte, StatisticaScelta, ValeSe } from "../api/titoli.ts";
 import { oggettoDi, type BozzaConc } from "./titoli.ts";
 
 /** Una riga mentre la si scrive: la statistica per id (testo vuoto = non scelta), il valore come testo. */
-export interface BozzaStat { statistica: string; valore: string; vincolata: boolean }
+export interface BozzaStat {
+  statistica: string; valore: string; vincolata: boolean;
+  /** D164: quando vale, per una fonte che ha stati (un oggetto); assente per le altre */
+  vale_se?: ValeSe;
+}
 
 /** L'aiuto accanto al gesto «bonus»: un bonus fisso a una statistica è una riga della fonte, non un'abilità. */
 export const AIUTO_BONUS = "Per un bonus fisso a una statistica usa «Statistiche che dà».";
 
 export function bozzaStatDa(r: StatisticaFonte): BozzaStat {
-  return { statistica: String(r.statistica_id), valore: String(r.valore).replace(".", ","), vincolata: r.vincolata };
+  return { statistica: String(r.statistica_id), valore: String(r.valore).replace(".", ","), vincolata: r.vincolata,
+           ...(r.vale_se ? { vale_se: r.vale_se } : {}) };
 }
 
-/** Una riga nuova: predefinito «non vincolata», come ogni concessione (D80). */
-export function bozzaStatVuota(): BozzaStat {
-  return { statistica: "", valore: "", vincolata: false };
+/** Una riga nuova: predefinito «non vincolata», come ogni concessione (D80). `stati` = quelli della fonte (un
+ *  oggetto): la riga vale nel primo, quello proposto (D164: «indossato»). */
+export function bozzaStatVuota(stati?: ValeSe[]): BozzaStat {
+  return { statistica: "", valore: "", vincolata: false, ...(stati?.length ? { vale_se: stati[0] } : {}) };
 }
 
 function numero(s: string): number {
@@ -41,7 +47,8 @@ export function erroreStatistiche(righe: BozzaStat[], cat: StatisticaScelta[]): 
 
 /** Le righe come si mandano (l'elenco intero: sostituisce quello di prima). */
 export function righeStatDa(righe: BozzaStat[]): RigaStatistica[] {
-  return righe.map((b) => ({ statistica_id: Number(b.statistica), valore: numero(b.valore), vincolata: b.vincolata }));
+  return righe.map((b) => ({ statistica_id: Number(b.statistica), valore: numero(b.valore), vincolata: b.vincolata,
+                             ...(b.vale_se ? { vale_se: b.vale_se } : {}) }));
 }
 
 /** Le righe salvate da leggere in una frase: «STR +5 · VIT −2 (resta)». */
@@ -62,7 +69,7 @@ export const GRUPPI_CONC: { chiave: GruppoConc; titolo: string; aiuto: string }[
 export function gruppoDi(b: BozzaConc, cat: Concedibili): GruppoConc | null {
   const o = oggettoDi(b);
   if (!o) return null;
-  if (o.tipo === "status") return "altro";
+  if (o.tipo === "status" || o.tipo === "oggetto") return "altro";
   const tipo = cat.abilita.find((a) => a.id === o.id)?.tipo;
   return tipo === "passiva" ? "passive" : tipo === "attiva" ? "attive" : "altro";
 }
@@ -78,5 +85,6 @@ export function perGruppo(righe: BozzaConc[], cat: Concedibili): Record<GruppoCo
 export function concedibiliDi(g: GruppoConc, cat: Concedibili): Concedibili {
   if (g === "passive") return { abilita: cat.abilita.filter((a) => a.tipo === "passiva"), status: [] };
   if (g === "attive") return { abilita: cat.abilita.filter((a) => a.tipo === "attiva"), status: [] };
-  return { abilita: cat.abilita.filter((a) => a.tipo !== "passiva" && a.tipo !== "attiva"), status: cat.status };
+  return { abilita: cat.abilita.filter((a) => a.tipo !== "passiva" && a.tipo !== "attiva"), status: cat.status,
+           ...(cat.oggetti ? { oggetti: cat.oggetti } : {}) };  // D170: gli oggetti, fra «altro che concede»
 }

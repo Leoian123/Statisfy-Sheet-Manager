@@ -8,6 +8,14 @@
 - `POST /api/oggetti/dai`: il Master dà un oggetto del catalogo a un portatore (D168);
 - `POST /api/oggetti/istanze/{id}/sposta`: un'istanza (o una parte della pila) passa a un altro portatore (D168);
 - `DELETE /api/oggetti/istanze/{id}`: toglie un'istanza, o `quantita` copie della pila.
+Pacchetto B (OGGETTI_B.md):
+- `PATCH /api/catalogo/oggetti/{id}/comportamenti`: ciò che l'oggetto fa, come ogni fonte (D113, D164): le statistiche
+  che dà, ciò che concede, i bonus (passive concesse in un gesto), l'uso (D166). Ogni riga dice quando vale
+  («indossato» o «posseduto»);
+- `POST /api/oggetti/istanze/{id}/indossa` {alternativa?} e `…/togli-di-dosso`: indossare e togliere, per qualunque
+  portatore (il giocatore lo fa per il suo PG da routers/oggetti_pg.py).
+Dare, spostare, togliere e indossare rispondono anche con le `note`: ciò che il portatore ha ricevuto o perso perché
+l'oggetto è una fonte (D164).
 Il giocatore non dà né sposta: vede le istanze del suo PG sulla scheda (`oggetti`). Le tabelle le scrive solo
 app/oggetti.py; qui si traduce la richiesta e si conferma la transazione.
 """
@@ -19,7 +27,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import concessioni as CONC
 from .. import oggetti, rules, statistiche
+from .. import statistiche_fonte as SF
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -54,10 +64,17 @@ def _fai(fn, *args, **kw):
 
 
 def _sezione(db: Session, **extra) -> dict:
+    """La sezione del catalogo. Pacchetto B: `concedibili` (ciò che si può concedere: abilità, status, oggetti) e
+    `statistiche_catalogo` come negli editor delle altre fonti, `usi` (le abilità attive che possono essere l'uso di
+    un oggetto, D166), `stati` (quando vale ciò che un oggetto dà, il primo è quello proposto, D164)."""
     return {**extra, "categorie": oggetti.categorie(db), "oggetti": oggetti.definizioni(db),
             "slot": [dict(s) for s in rules.SLOTS],
             "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"]}
-                            for s in statistiche.definizioni(db) if not s["archiviata"]]}
+                            for s in statistiche.definizioni(db) if not s["archiviata"]],
+            "concedibili": CONC.per_editor(db), "statistiche_catalogo": SF.per_editor(db),
+            "usi": [{"id": a["id"], "nome": a["nome"], "archiviata": a["archiviata"]}
+                    for a in CONC.per_editor(db)["abilita"] if a["tipo"] == oggetti.TIPO_USO],
+            "stati": list(oggetti.STATI)}
 
 
 # ---------------------------------------------------------------- catalogo
@@ -175,6 +192,40 @@ def modifica_oggetto(oggetto_id: int, data: OggettoModifica, db: Session = Depen
     return _sezione(db, id=oggetto_id)
 
 
+class UsoIn(Corpo):
+    """L'uso (D166): l'abilità attiva del catalogo che esegue, se consuma una copia, quando si usa (vuoto: indossato
+    se l'oggetto si indossa, altrimenti posseduto)."""
+    abilita_id: int
+    consuma: bool = False
+    vale_se: Literal[oggetti.STATI] | None = None  # type: ignore[valid-type]
+
+
+class ComportamentiIn(Corpo):
+    """Ciò che l'oggetto fa (D113 §3, D164, D166). Ogni campo indicato sostituisce l'elenco intero; `uso` vuoto (null)
+    = non si usa. Un campo non indicato resta com'è."""
+    statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)
+    concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
+    uso: UsoIn | None = None
+
+
+@router.patch("/api/catalogo/oggetti/{oggetto_id}/comportamenti")
+def comportamenti(oggetto_id: int, data: ComportamentiIn, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    campi = {}
+    if "statistiche" in data.model_fields_set:
+        campi["statistiche"] = SF.righe_di(data.statistiche) or []
+    if "concessioni" in data.model_fields_set:
+        campi["concessioni_"] = CONC.righe_di(data.concessioni) or []
+    if "bonus" in data.model_fields_set:
+        campi["bonus"] = CONC.bonus_di(data.bonus) or []
+    if "uso" in data.model_fields_set:
+        campi["uso"] = data.uso.model_dump() if data.uso is not None else None
+    note = _fai(oggetti.comportamenti, db, oggetto_id, creata_da=user.id, **campi)
+    db.commit()
+    return _sezione(db, id=oggetto_id, note=note)
+
+
 @router.post("/api/catalogo/oggetti/{oggetto_id}/archivia")
 def archivia_oggetto(oggetto_id: int, db: Session = Depends(get_db)):
     _fai(oggetti.archivia, db, oggetto_id, True)
@@ -231,9 +282,10 @@ def istanze_di(tipo: Tipo, portatore_id: int, db: Session = Depends(get_db)):
 @router.post("/api/oggetti/dai")
 def dai(data: DaiIn, db: Session = Depends(get_db)):
     chi = _portatore(db, data.portatore)
-    toccate = _fai(oggetti.dai, db, chi, data.oggetto_id, data.quantita)
+    note: list[str] = []
+    toccate = _fai(oggetti.dai, db, chi, data.oggetto_id, data.quantita, note=note)
     db.commit()
-    return {"ids": [i.id for i in toccate], "a": _istanze(db, chi)}
+    return {"ids": [i.id for i in toccate], "a": _istanze(db, chi), "note": note}
 
 
 @router.post("/api/oggetti/istanze/{istanza_id}/sposta")
@@ -241,15 +293,42 @@ def sposta(istanza_id: int, data: SpostaIn, db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     da = oggetti.portatore_di(db, ist)
     verso = _portatore(db, data.portatore)
-    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita)
+    note: list[str] = []
+    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note)
     db.commit()
-    return {"id": arrivata.id, "da": _istanze(db, da), "a": _istanze(db, verso)}
+    return {"id": arrivata.id, "da": _istanze(db, da), "a": _istanze(db, verso), "note": note}
 
 
 @router.delete("/api/oggetti/istanze/{istanza_id}")
 def togli(istanza_id: int, quantita: int | None = None, db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     da = oggetti.portatore_di(db, ist)
-    _fai(oggetti.togli, db, istanza_id, quantita)
+    note: list[str] = []
+    _fai(oggetti.togli, db, istanza_id, quantita, note=note)
     db.commit()
-    return {"da": _istanze(db, da)}
+    return {"da": _istanze(db, da), "note": note}
+
+
+class IndossaIn(Corpo):
+    alternativa: int | None = Field(None, ge=1, le=oggetti.ALTERNATIVE_MAX)  # vuota = la prima con gli slot liberi
+
+
+@router.post("/api/oggetti/istanze/{istanza_id}/indossa")
+def indossa(istanza_id: int, data: IndossaIn | None = None, db: Session = Depends(get_db)):
+    """D163, D6: indossa in un'alternativa di slot della definizione, per qualunque portatore."""
+    ist = _fai(oggetti.istanza_esistente, db, istanza_id)
+    chi = oggetti.portatore_di(db, ist)
+    note: list[str] = []
+    tolte = _fai(oggetti.indossa, db, istanza_id, (data or IndossaIn()).alternativa, note=note)
+    db.commit()
+    return {"tolte": [i.id for i in tolte], "a": _istanze(db, chi), "note": note}
+
+
+@router.post("/api/oggetti/istanze/{istanza_id}/togli-di-dosso")
+def togli_di_dosso(istanza_id: int, db: Session = Depends(get_db)):
+    ist = _fai(oggetti.istanza_esistente, db, istanza_id)
+    chi = oggetti.portatore_di(db, ist)
+    note: list[str] = []
+    _fai(oggetti.togli_di_dosso, db, istanza_id, note=note)
+    db.commit()
+    return {"a": _istanze(db, chi), "note": note}

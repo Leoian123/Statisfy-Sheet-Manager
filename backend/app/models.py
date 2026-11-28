@@ -35,6 +35,10 @@ _RARITA = ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mit
 # manichino stanno in app/rules.py (`SLOTS`); un test verifica che le chiavi coincidano.
 _SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cintura", "gambe", "piedi", "anello1",
          "anello2", "ninnolo1", "ninnolo2", "manoPrincipale", "manoSecondaria")
+# Quando vale ciò che un oggetto dà (D164, oggetti pacchetto B): mentre una sua copia è indossata, oppure mentre il
+# portatore ne possiede una (anche nella borsa). È lo stato in cui una fonte si «detiene»: oggi lo dichiarano solo gli
+# oggetti (app/oggetti.py lo registra in app/concessioni.py); per ogni altra fonte la colonna resta vuota.
+_VALE_SE = ("indossato", "posseduto")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -938,13 +942,20 @@ class Oggetto(Base):
     - `impilabile`: le copie dello stesso portatore stanno in una sola istanza con una quantità (D163).
     - `livello_richiesto`: il requisito di livello; vuoto = nessuno. I requisiti si calcolano e si mostrano, non
       vietano (D10, D30).
-    Solo app/oggetti.py la legge e la scrive."""
+    - **L'uso** (D165, D166; pacchetto B): `uso_id` = l'abilità attiva del catalogo che usare l'oggetto esegue (bere
+      la pozione, colpire con l'arma), con la sua meccanica, i suoi costi, la sua ricarica e i suoi bersagli; vuoto =
+      non si usa. `uso_consuma`: usarlo consuma una copia (a zero l'istanza sparisce). `uso_vale_se`: si usa mentre è
+      indossato oppure mentre lo si possiede (dalla borsa), come ciò che concede (D164); c'è solo con l'uso.
+    Ciò che concede e le statistiche che dà sono righe di `concessione` e `fonte_statistica` con la definizione come
+    fonte. Solo app/oggetti.py la legge e la scrive."""
     __tablename__ = "oggetto"
     __table_args__ = (
         CheckConstraint("valore IS NULL OR valore >= 0", name="valore"),
         CheckConstraint("peso IS NULL OR peso >= 0", name="peso"),
         CheckConstraint("durabilita_max IS NULL OR durabilita_max >= 1", name="durabilita_max"),
         CheckConstraint("livello_richiesto IS NULL OR livello_richiesto >= 1", name="livello_richiesto"),
+        CheckConstraint("(uso_id IS NULL) = (uso_vale_se IS NULL)", name="uso_vale_se"),
+        CheckConstraint("uso_vale_se IS NULL OR " + _in("uso_vale_se", _VALE_SE), name="uso_vale_se_valori"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -952,6 +963,9 @@ class Oggetto(Base):
     durabilita_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     impilabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     livello_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    uso_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    uso_consuma: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    uso_vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -995,7 +1009,8 @@ class OggettoIstanza(Base):
     - `quantita` ≥ 1: le copie di un oggetto impilabile stanno in una sola istanza (D163); a zero l'istanza sparisce.
     - `durabilita`: la durabilità attuale; vuota = non definita (D167).
     - `alternativa`: se è indossata, quale alternativa di slot della definizione occupa (`oggetto_slot.alternativa`);
-      vuota = nella borsa. Indossare e togliere arrivano con il pacchetto B.
+      vuota = nella borsa. Indossare un'alternativa toglie dalla persona le copie che ne occupano uno slot
+      (app/oggetti.py `indossa`: uno slot, un'istanza).
     Tolto il portatore, le sue istanze se ne vanno con lui. Solo app/oggetti.py la scrive."""
     __tablename__ = "oggetto_istanza"
     __table_args__ = (
@@ -1470,12 +1485,16 @@ class Concessione(Base):
     `rarita`: nel contratto, per ciò che un talento concede a una certa rarità; oggi sempre vuota.
     `limite_consegne` (D90): quante volte al massimo uno stesso personaggio riceve questa concessione; vuoto = senza
     limite (non zero). Il conto è in `consegna`.
+    `vale_se` (D164): lo stato in cui il portatore deve detenere la fonte perché la concessione valga (per un oggetto:
+    `indossato` o `posseduto`); vuoto per le fonti che non hanno stati. Ciò che si concede può essere anche un
+    **oggetto** del catalogo (D170): si consegna una volta, con la quantità.
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
+        CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE), name="vale_se"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1486,6 +1505,7 @@ class Concessione(Base):
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     # D90: quante volte al massimo questa concessione viene ricevuta da uno stesso personaggio; vuoto = senza limite
     limite_consegne: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # D164
 
 
 class Consegna(Base):
@@ -1667,8 +1687,8 @@ class Classe(Base):
     definita). Ciò che dà a chi la possiede sono le sue righe di `concessione`, e nient'altro: una classe non porta
     né flag di comportamento né modificatori (D82, D83). `scelta_creazione` = si può scegliere creando un
     personaggio: è una proprietà della definizione, come la rarità (dice come la classe si propone nel catalogo, non
-    che cosa succede a chi la possiede). `equip_iniziale` = gli oggetti con cui parte chi la sceglie alla
-    creazione: JSON finché gli oggetti non sono entità (SCHEMA §5). Solo app/classi.py la legge e la scrive."""
+    che cosa succede a chi la possiede). L'equipaggiamento iniziale è una concessione di oggetti come le altre
+    (D170, revisione 0050). Solo app/classi.py la legge e la scrive."""
     __tablename__ = "classe"
     __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
                       CheckConstraint("parent_id IS NULL OR parent_id <> voce_id", name="non_se_stessa"))
@@ -1676,7 +1696,6 @@ class Classe(Base):
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     scelta_creazione: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    equip_iniziale: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1713,11 +1732,13 @@ class FonteStatistica(Base):
     = la statistica del catalogo, `valore` = il bonus (mai 0). `vincolata` (D80, D82): vera = vale finché il portatore
     ha la fonte, e si calcola in lettura; falsa (predefinito) = consegnata quando la riceve (`dono_statistica`), e
     resta sua. Tutto ciò che ha una condizione, un innesco o cambia qualcosa che non è una statistica è un'abilità
-    passiva concessa, non una riga qui. Solo app/statistiche_fonte.py la legge e la scrive."""
+    passiva concessa, non una riga qui. `vale_se` (D164): per una fonte che ha stati (un oggetto), lo stato in cui
+    la riga vale (`indossato`, `posseduto`); vuoto per le altre. Solo app/statistiche_fonte.py la legge e la scrive."""
     __tablename__ = "fonte_statistica"
     __table_args__ = (
         UniqueConstraint("fonte_id", "statistica_id"),
         CheckConstraint("valore <> 0", name="valore"),
+        CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE), name="vale_se"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1725,6 +1746,7 @@ class FonteStatistica(Base):
     statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # D164
 
 
 class DonoStatistica(Base):

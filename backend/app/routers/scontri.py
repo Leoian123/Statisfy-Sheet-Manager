@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import calcolo, classi, creature, decisioni, gruppi, libreria_forgia, modificatori, ricariche, risorse, rules, status
+from .. import calcolo, classi, creature, decisioni, gruppi, libreria_forgia, modificatori, oggetti, ricariche, risorse, rules, status
 from .. import pg_abilita as PA
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -141,9 +141,20 @@ def now() -> str:
 
 def abilities_of(c: Character) -> list[dict]:
     """Abilità di un PG per lo scontro (passo 7c, D59): **solo quelle del catalogo che conosce** (`uso.per_motore`: la
-    meccanica effettiva; anche quelle concesse da un titolo, da un talento o da una specializzazione, D112).
+    meccanica effettiva; anche quelle concesse da un titolo, da un talento o da una specializzazione, D112), più
+    **l'uso dei suoi oggetti** (D165, D166: `oggetti.usi_per_motore`, una voce per istanza: due spade, due attacchi).
     Sulla scheda non c'è altro (D107). Un titolo o un talento del catalogo agisce con le abilità che concede."""
-    return USO.per_motore(object_session(c), c)
+    db = object_session(c)
+    return USO.per_motore(db, c) + oggetti.usi_per_motore(db, c)
+
+
+def _con_attacco_base(cb: dict, abilita: list[dict]) -> list[dict]:
+    """D165: chi ha un'arma pronta (l'uso di un suo oggetto è un attacco) attacca con lei; senza, resta l'attacco base,
+    costruito sulla media della rarità del livello all'ingresso (`arma`)."""
+    if oggetti.armato(abilita):
+        return abilita
+    basi = [a for a in cb.get("abilita") or [] if a.get("base")] or [E.basic_attack(list(cb.get("arma") or [10, 10]))]
+    return basi + abilita
 
 
 # D117: anche il Bonus Fortuna, che il motore somma al tiro per colpire e al tiro del critico di chi agisce (0 per chi
@@ -191,14 +202,15 @@ def pg_combatant(c: Character) -> dict:
     ri = rules_input(c)
     mx = maxes_of(ri)
     res = rules.clamp_resources(resources_of(ri), mx)
-    # Senza armi, l'attacco base (D165): la media della rarità del livello. L'arma porterà il suo attacco con il
-    # pacchetto B degli oggetti
+    # Senza armi, l'attacco base (D165): la media della rarità del livello. Un'arma attacca con il suo uso
+    # (`oggetti.usi_per_motore`), e allora l'attacco base non c'è
     base = rules.weapon_base_mid(rules.rarity_for_level(c.level))
     stat_vals, calc, tetti = valori_scheda(ri)
     combat = c.combat or {}
+    abilita = abilities_of(c)
     cb = E.combatant(f"p{c.id}", c.name, "alleati", mx["hp"], mp=mx["mp"], sp=mx["sp"],
                      risorse=risorse.per_scontro(object_session(c), ri), stat_vals=stat_vals, arma=[base, base],
-                     abilita=abilities_of(c), rif=f"pg:{c.id}", tipo="pg",
+                     abilita=abilita, attacco_base=not oggetti.armato(abilita), rif=f"pg:{c.id}", tipo="pg",
                      posizione=combat.get("position") or "Mischia",
                      hp_cur=res.get("hp"), mp_cur=res.get("mp"), sp_cur=res.get("sp"))
     if calc:
@@ -363,8 +375,9 @@ def pull(db: Session, state: dict):
         if not cb:
             continue
         # Le abilità si rileggono dal catalogo (D1: se la definizione cambia, cambia subito per chi la conosce; il
-        # Master può averne data o tolta una a scontro aperto). Resta l'attacco base, costruito sull'arma all'ingresso.
-        cb["abilita"] = [a for a in cb.get("abilita") or [] if a.get("base")] + abilities_of(ch)
+        # Master può averne data o tolta una a scontro aperto), con gli usi degli oggetti che ha adesso (un'arma
+        # impugnata, una pozione bevuta). L'attacco base c'è finché non ha un'arma pronta (D165).
+        cb["abilita"] = _con_attacco_base(cb, abilities_of(ch))
         ri = rules_input(ch)
         _aggiorna_valori(db, cb, ri)
         r = resources_of(ri)
@@ -550,6 +563,14 @@ def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, n
     return r, par
 
 
+def _consuma(db: Session, state: dict, abilita: str | None) -> None:
+    """D166: l'azione era l'uso di un oggetto che consuma: se ne toglie una copia (a zero l'istanza sparisce, e lo
+    scontro non la offre più dall'azione dopo)."""
+    iid = oggetti.istanza_di_chiave(abilita)
+    if iid is not None:
+        oggetti.consuma(db, iid)
+
+
 def _bersagli(state: dict, ids: list[str]) -> list[dict]:
     """Su chi: il portatore di ogni bersaglio per id, oppure il nome per chi non è un portatore salvato."""
     out = []
@@ -661,6 +682,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
         u = _registra(db, s, state, r, par, data.bersagli, res, user.id)
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
             res["finestra"]["uso_id"] = u.id
+    _consuma(db, state, data.abilita)
     _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 
@@ -693,6 +715,8 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
     if par is not None:
         _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id)
+    if data.attore:
+        _consuma(db, state, data.abilita)
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
         USO.aggiungi_esito(db, in_sospeso, _esito(res))

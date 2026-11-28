@@ -7,7 +7,7 @@ import { useAppData } from "../auth/AppData";
 import { Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
-import { fmt, n } from "../lib/format";
+import { fmt } from "../lib/format";
 
 const STEPS = ["Nome", "Classe", "Statistiche", "Riepilogo"];
 type Code = "STR" | "DEX" | "VIT" | "INT";
@@ -195,10 +195,12 @@ function Wizard({ rules }: { rules: RulesConfig }) {
                   <ul className="small">{c.concede.map((t, i) => <li key={i}>{t}</li>)}</ul>
                 </div>
               )}
-              <div className="stack" style={{ gap: 2 }}>
-                <span className="label" title="Dalla revisione 0049 un personaggio nasce senza oggetti: l'equipaggiamento iniziale della classe arriverà come concessione di oggetti">Equipaggiamento (in arrivo)</span>
-                <ul className="small">{c.equip.map((e, i) => <li key={i}>{e.name} <span className="muted xs">· {e.type ?? "oggetto"}, {n(e.weight ?? 0)} kg</span></li>)}</ul>
-              </div>
+              {c.equip.length > 0 && (
+                <div className="stack" style={{ gap: 2 }}>
+                  <span className="label" title="Gli oggetti che la classe concede: arrivano nella borsa quando il personaggio nasce (D170)">Equipaggiamento</span>
+                  <ul className="small">{c.equip.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                </div>
+              )}
             </button>
           ))}
         </div>

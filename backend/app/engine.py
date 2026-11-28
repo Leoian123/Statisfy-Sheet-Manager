@@ -688,8 +688,10 @@ def chiave_uso(ab: dict) -> str:
     """**La chiave di ciò che si conta sull'uso di un'abilità** (D86): ricarica, usi, cariche, contatori. È
     dell'abilità, non dell'istanza: tutte le istanze della stessa abilità hanno la stessa chiave, il riferimento alla
     definizione (`voce:<id>`). Ciò che non è un'istanza del catalogo (l'attacco base, un'evocazione) ha la sua
-    chiave di sempre (`kid`)."""
-    if ab.get("abilita_id") is not None and ab.get("istanza_id") is not None:
+    chiave di sempre (`kid`). L'uso di un oggetto (`oggetto_istanza_id`, D166) esegue un'abilità del catalogo: conta
+    sulla stessa chiave di quell'abilità."""
+    if ab.get("abilita_id") is not None and (ab.get("istanza_id") is not None
+                                             or ab.get("oggetto_istanza_id") is not None):
         return TD.rif_voce(ab["abilita_id"])
     return kid(ab)
 
@@ -2739,12 +2741,13 @@ def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: f
               risorse: dict | None = None, stat_vals: dict | None = None, arma: list | None = None,
               abilita: list[dict] | None = None, rif: str = "", tipo: str = "", taglia: str = "Normale",
               posizione: str = "Mischia", resistenze: dict | None = None, hp_cur: float | None = None,
-              mp_cur: float | None = None, sp_cur: float | None = None) -> dict:
-    """Nuovo combattente. Le abilità sono [{nome, grado, efficacia, mech}] già validate; l'Attacco base è aggiunto.
+              mp_cur: float | None = None, sp_cur: float | None = None, attacco_base: bool = True) -> dict:
+    """Nuovo combattente. Le abilità sono [{nome, grado, efficacia, mech}] già validate; l'Attacco base è aggiunto,
+    salvo `attacco_base` falso (D165: chi impugna un'arma attacca con lei).
     `risorse` = le risorse che possiede, per id (app/risorse.per_scontro); senza, non ne ha oltre ai campi hp/mp/sp
     e a fine turno non rigenera nulla (creature ed evocazioni di oggi)."""
     a = list(abilita or [])
-    if not any(x.get("nome", "").lower() == "attacco" for x in a):
+    if attacco_base and not any(x.get("nome", "").lower() == "attacco" for x in a):
         a.insert(0, basic_attack(list(arma or [10, 10])))
     c = {"id": cid, "nome": nome, "rif": rif or cid, "lato": lato, "vivo": True, "tipo": tipo, "taglia": taglia,
          "hp": hp if hp_cur is None else min(hp, hp_cur), "hp_max": hp,

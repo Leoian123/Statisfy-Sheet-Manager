@@ -1,39 +1,187 @@
-// Inventario (oggetti, pacchetto A: revisione 0049). Gli oggetti sono istanze di una definizione del catalogo (D163):
-// qui si mostrano, in sola lettura, le copie che il personaggio porta. Le dà e le sposta il Master (Mondo → Catalogo →
-// Oggetti). Manichino, indossare e togliere tornano con i pacchetti B e C.
-import type { Character, IstanzaOggetto } from "../api/types";
+// Inventario (oggetti, pacchetto B). Gli oggetti sono istanze di una definizione del catalogo (D163): il manichino
+// mostra gli slot e ciò che li occupa, la borsa il resto. Il proprietario del PG o il Master indossa (in una delle
+// alternative di slot della definizione: ciò che occupava quegli slot torna nella borsa), toglie e usa (l'abilità
+// attiva che la definizione indica, D166; se consuma, si toglie una copia). I requisiti non raggiunti si mostrano e
+// non vietano nulla (D10, D30). Dare e spostare li fa il Master (Mondo → Catalogo → Oggetti).
+import { useState } from "react";
+import { errorText } from "../api/client";
+import { oggettiApi, type BersaglioUso } from "../api/oggetti";
+import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
+import { useAppData } from "../auth/AppData";
+import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
+import { useToast } from "./Toast";
 
 const nf = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString("it-IT");
+const LATI: { side: SlotDef["side"] }[] = [{ side: "left" }, { side: "right" }, { side: "bottom" }];  // le colonne del manichino
 
-function dettaglio(x: IstanzaOggetto): string {
-  return [
-    x.descrizione,
-    x.peso != null ? `Peso ${nf(x.peso)} kg` : "",
-    x.valore != null ? `Valore ${nf(x.valore)} corone` : "",
-    x.durabilita != null ? `Durabilità ${x.durabilita}${x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}` : "",
-    x.archiviato ? "Archiviato nel catalogo" : "",
-  ].filter(Boolean).join("\n");
+export function Inventory({ c, onChange }: { c: Character; onChange?: (c: Character) => void }) {
+  const { rules, chars } = useAppData();
+  const toast = useToast();
+  const slotDefs = rules?.slots ?? [];
+  const oggetti = c.oggetti ?? [];
+  const occ = slotOccupati(oggetti);
+  const borsa = oggetti.filter((x) => x.indossata.length === 0);
+  const peso = oggetti.reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
+  const [busy, setBusy] = useState(false);
+  const [uso, setUso] = useState<IstanzaOggetto | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+
+  async function fai(fn: () => Promise<{ character: Character; note?: string[]; eventi?: string[] }>, titolo: string) {
+    if (!onChange) return;
+    setBusy(true);
+    try {
+      const r = await fn();
+      onChange(r.character);
+      const righe = [...(r.eventi ?? []), ...(r.note ?? [])];
+      setLog(righe);
+      if (righe.length) toast("OGGETTI", [titolo, ...righe]);
+    } catch (e) {
+      toast("OGGETTI", [errorText(e)], { bad: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const indossa = (x: IstanzaOggetto, alt?: number) =>
+    fai(() => oggettiApi.indossa(c.id, x.id, alt), `${x.nome}: indossato.`);
+  const togli = (x: IstanzaOggetto) => fai(() => oggettiApi.toglidiDosso(c.id, x.id), `${x.nome}: nella borsa.`);
+  const pronto = !!onChange && !busy;
+
+  function Azioni({ x }: { x: IstanzaOggetto }) {
+    const alt = x.slot ?? [];
+    const req = requisitiMancantiTesto(x);
+    return (
+      <span className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        {req && <span className="chip warn" title={`Requisiti non raggiunti: ${req}. Non vietano nulla (D10, D30): giudica il Master.`}>requisiti</span>}
+        {x.quantita > 1 && <span className="small muted">×{x.quantita}</span>}
+        {x.indossata.length > 0
+          ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} title="Torna nella borsa">Togli</button>
+          : alt.length === 1
+            ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => indossa(x, 1)}
+                      title={avvisoTolte(x, 1, oggetti, slotDefs)}>Indossa</button>
+            : alt.length > 1 && (
+              <select className="input tv-mini" value="" disabled={!pronto} aria-label={`Indossa ${x.nome}: dove`}
+                      title="Scegli dove indossarlo: occupa tutti gli slot dell'alternativa"
+                      onChange={(e) => e.target.value && indossa(x, Number(e.target.value))}>
+                <option value="">Indossa…</option>
+                {alt.map((a, i) => (
+                  <option key={i} value={i + 1} title={avvisoTolte(x, i + 1, oggetti, slotDefs)}>
+                    {slotTesto([a], slotDefs)}{i + 1 === alternativaLibera(x, oggetti) ? " (libero)" : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+        {x.uso && (
+          <button type="button" className="btn tv-mini" disabled={!pronto || !x.uso.usabile} onClick={() => setUso(x)}
+                  title={x.uso.usabile ? `${x.uso.nome}${x.uso.consuma ? " · consuma 1" : ""}` : "Si usa mentre è indossato: indossalo prima"}>
+            Usa{x.uso.consuma ? " (−1)" : ""}
+          </button>
+        )}
+      </span>
+    );
+  }
+
+  function Riga({ x }: { x: IstanzaOggetto }) {
+    return (
+      <span className="row" title={dettaglioIstanza(x, slotDefs) || undefined} style={{ justifyContent: "space-between", width: "100%", gap: 6 }}>
+        <span>{x.nome}</span>
+        <Azioni x={x} />
+      </span>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <p className="small muted">{oggetti.length} {oggetti.length === 1 ? "oggetto" : "oggetti"}{peso ? ` · ${nf(peso)} kg` : ""}</p>
+      {slotDefs.length > 0 && (
+        <fieldset className="ab-gruppo" title="Il manichino: dove sono indossati gli oggetti. Uno slot, un'istanza">
+          <legend className="label">Indossato</legend>
+          <div className="row" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+            {LATI.map(({ side }) => (
+              <ul key={side} style={{ listStyle: "none", margin: 0, padding: 0, flex: "1 1 180px", minWidth: 0 }}>
+                {slotDefs.filter((s) => s.side === side).map((s) => {
+                  const x = occ.get(s.key);
+                  return (
+                    <li key={s.key} className="row" style={{ justifyContent: "space-between", padding: "2px 0", gap: 6 }}>
+                      <span className="xs muted" style={{ minWidth: 90 }}>{s.label}</span>
+                      {x ? <Riga x={x} /> : <span className="xs muted">—</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <fieldset className="ab-gruppo">
+        <legend className="label">Borsa</legend>
+        {borsa.length === 0
+          ? <p className="small muted">{oggetti.length ? "Tutto ciò che porta è indossato." : "Nessun oggetto. Gli oggetti li dà il Master dal catalogo (Mondo → Catalogo → Oggetti)."}</p>
+          : (
+            <ul className="scroll-y inv-lista" style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 360 }}>
+              {borsa.map((x) => <li key={x.id} style={{ padding: "3px 0" }}><Riga x={x} /></li>)}
+            </ul>
+          )}
+      </fieldset>
+      {uso && (
+        <UsaOggetto c={c} x={uso} chars={chars ?? []} busy={busy} chiudi={() => setUso(null)}
+                    usa={(bersaglio) => fai(() => oggettiApi.usa(c.id, uso.id, { bersaglio }), `${uso.nome}: usato.`).then(() => setUso(null))} />
+      )}
+      {log.length > 0 && (
+        <ul className="small scroll-y" style={{ maxHeight: 120, margin: 0, paddingLeft: 16 }} aria-label="Ultimo esito">
+          {log.map((r, i) => <li key={i}>{r}</li>)}
+        </ul>
+      )}
+    </div>
+  );
 }
 
-export function Inventory({ c }: { c: Character; onChange?: (c: Character) => void }) {
-  const oggetti = c.oggetti ?? [];
-  const peso = oggetti.reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
+function avvisoTolte(x: IstanzaOggetto, alt: number, oggetti: IstanzaOggetto[], slotDefs: SlotDef[]): string {
+  const via = tolteIndossando(x, alt, oggetti);
+  const dove = slotTesto([x.slot?.[alt - 1] ?? []], slotDefs);
+  return via.length ? `Occupa ${dove}: torna nella borsa ${via.map((o) => o.nome).join(", ")}` : `Occupa ${dove}`;
+}
+
+/** Su chi si usa (come «Usa abilità»): su di sé, su un PG, «a voce». Prima di usarlo si vede la stima del server. */
+function UsaOggetto({ c, x, chars, busy, chiudi, usa }: {
+  c: Character; x: IstanzaOggetto; chars: { id: number; name: string }[]; busy: boolean; chiudi: () => void;
+  usa: (b: BersaglioUso) => void;
+}) {
+  const [tipo, setTipo] = useState<"nessuno" | "pg" | "voce">("nessuno");
+  const [pg, setPg] = useState("");
+  const [nome, setNome] = useState("Bersaglio");
+  const [stima, setStima] = useState<string | null>(null);
+  const bersaglio: BersaglioUso = tipo === "pg" ? { tipo, id: Number(pg) } : tipo === "voce" ? { tipo, nome: nome || "Bersaglio" } : { tipo };
+  const pronto = !busy && (tipo !== "pg" || !!pg);
+  async function anteprima() {
+    try {
+      const p = await oggettiApi.anteprimaUso(c.id, x.id, { bersaglio });
+      const righe = Object.entries(p.stima).flatMap(([chi, v]) => Object.entries(v).map(([k, [lo, hi]]) => `${chi} · ${k}: ${nf(lo)}–${nf(hi)}`));
+      setStima([...righe, p.colpire != null ? `Per colpire: ${p.colpire}` : ""].filter(Boolean).join("\n") || "Nessun numero da stimare.");
+    } catch (e) {
+      setStima(errorText(e));
+    }
+  }
   return (
-    <div>
-      <p className="small muted">{oggetti.length} {oggetti.length === 1 ? "oggetto" : "oggetti"}{peso ? ` · ${nf(peso)} kg` : ""}</p>
-      {oggetti.length === 0
-        ? <p className="small muted">Nessun oggetto. Gli oggetti li dà il Master dal catalogo (Mondo → Catalogo → Oggetti).</p>
-        : (
-          <ul className="scroll-y inv-lista" style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 420 }}>
-            {oggetti.map((x) => (
-              <li key={x.id} className="row" title={dettaglio(x) || undefined} style={{ justifyContent: "space-between", padding: "4px 0" }}>
-                <span>{x.nome}{x.indossata.length > 0 && <span className="chip ab-chip" title={x.indossata.join(", ")}>indossato</span>}</span>
-                <span className="small muted">{x.quantita > 1 ? `×${x.quantita}` : ""}</span>
-              </li>
-            ))}
-          </ul>
+    <fieldset className="ab-gruppo" title={`${x.uso?.nome ?? ""}: l'abilità dell'uso, con i suoi costi e la sua ricarica`}>
+      <legend className="label">Usa · {x.nome}{x.uso?.consuma ? " (consuma 1)" : ""}</legend>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <select className="input" value={tipo} aria-label="Su chi" onChange={(e) => { setTipo(e.target.value as typeof tipo); setStima(null); }}>
+          <option value="nessuno">Su di sé</option>
+          <option value="pg">Su un PG</option>
+          <option value="voce">A voce</option>
+        </select>
+        {tipo === "pg" && (
+          <select className="input" value={pg} aria-label="Quale PG" onChange={(e) => { setPg(e.target.value); setStima(null); }}>
+            <option value="">Scegli…</option>
+            {chars.filter((p) => p.id !== c.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
         )}
-      <p className="hint">Indossare, usare e il manichino arrivano con i prossimi passi degli oggetti.</p>
-    </div>
+        {tipo === "voce" && <input className="input" value={nome} maxLength={60} aria-label="Nome del bersaglio" onChange={(e) => setNome(e.target.value)} />}
+        <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={anteprima}>Stima</button>
+        <button type="button" className="btn tv-mini" disabled={!pronto} onClick={() => usa(bersaglio)}>Usa</button>
+        <button type="button" className="btn ghost tv-mini" onClick={chiudi}>Annulla</button>
+      </div>
+      {stima && <pre className="xs muted scroll-y" style={{ maxHeight: 120, whiteSpace: "pre-wrap", margin: 0 }}>{stima}</pre>}
+    </fieldset>
   );
 }

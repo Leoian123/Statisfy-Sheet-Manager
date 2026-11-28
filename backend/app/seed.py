@@ -268,9 +268,11 @@ def seed(db: Session) -> None:
     risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
     titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno
+    # le categorie degli oggetti e le monete (D159, D169, D161), come la revisione 0049: prima delle classi, che
+    # concedono il loro equipaggiamento iniziale come oggetti del catalogo (D170, revisione 0050)
+    oggetti.assicura_seed(db)
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
-    oggetti.assicura_seed(db)  # le categorie degli oggetti e le monete (D159, D169, D161), come la revisione 0049
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])

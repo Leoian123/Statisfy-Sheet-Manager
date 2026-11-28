@@ -10,13 +10,17 @@ import type { Character } from "./types";
 import type { RaritaDef } from "./catalogo";
 
 /** `grado` per un'abilità; `stack`, `valore` e (solo se non è vincolata) `durata_s` per uno status. */
-export interface ParametriConcessione { grado?: number; stack?: number; valore?: number; durata_s?: number }
+export interface ParametriConcessione { grado?: number; stack?: number; valore?: number; durata_s?: number; quantita?: number }
+/** D164: quando vale ciò che dà una fonte che ha stati (un oggetto); null per le altre fonti. */
+export type ValeSe = "indossato" | "posseduto";
 /** Una concessione con i nomi letti dal catalogo. `testo` = la riga da leggere. `modificatori` = ciò che la passiva
  *  concessa cambia ai numeri (vuoto per tutto il resto): è lì che si legge un bonus della fonte. Sulla scheda di un
  *  personaggio una classe dice anche se la concessione viene da una classe madre (`ereditata`) e se vale adesso (`vale`). */
 export interface Concessione {
   id: number; fonte_id: number; oggetto_id: number; oggetto: string | null;
-  oggetto_tipo: "abilita" | "status" | null; oggetto_sottotipo: string | null; archiviato: boolean;
+  oggetto_tipo: "abilita" | "status" | "oggetto" | null; oggetto_sottotipo: string | null; archiviato: boolean;
+  /** D164: quando vale (per una fonte che è un oggetto) */
+  vale_se?: ValeSe | null;
   vincolata: boolean; parametri: ParametriConcessione | null; modificatori: Modificatore[]; testo: string;
   ereditata?: boolean; vale?: boolean;
   /** D90: quante volte al massimo uno stesso personaggio la riceve (vuoto = senza limite); `avviso` = ciò che il
@@ -25,20 +29,21 @@ export interface Concessione {
 }
 export interface RigaConcessione {
   id?: number | null; oggetto_id: number; vincolata: boolean; parametri?: ParametriConcessione | null; limite_consegne?: number;
+  vale_se?: ValeSe;
 }
 /** D113 §3: una riga delle statistiche che una fonte dà (titolo, classe, razza, talento), come la rilegge il server.
  *  Sulla scheda di un personaggio una classe dice anche se viene da una madre (`ereditata`) e se vale adesso (`vale`). */
 export interface StatisticaFonte {
   id: number; statistica_id: number; nome: string; codice: string; valore: number; vincolata: boolean; testo: string;
-  ereditata?: boolean; vale?: boolean;
+  ereditata?: boolean; vale?: boolean; vale_se?: ValeSe | null;
 }
 /** Una riga come la manda l'editor: la statistica per id, il valore (mai 0), vincolata o no (predefinito no, D80). */
-export interface RigaStatistica { statistica_id: number; valore: number; vincolata: boolean }
+export interface RigaStatistica { statistica_id: number; valore: number; vincolata: boolean; vale_se?: ValeSe }
 /** Una statistica del catalogo fra cui l'editor di una fonte sceglie. */
 export interface StatisticaScelta { id: number; codice: string; nome: string; archiviata: boolean }
 
 /** Un bonus scritto nell'editor di una fonte: nasce la passiva (con quel nome, o uno proposto) e la concessione. */
-export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[] }
+export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[]; vale_se?: ValeSe }
 
 export interface TitoloDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string; unico: boolean;
@@ -48,6 +53,8 @@ export interface TitoloDef {
 export interface Concedibili {
   abilita: { id: number; nome: string; tipo: string; x: number; archiviata: boolean }[];
   status: { id: number; nome: string; archiviata: boolean }[];
+  /** D170: gli oggetti del catalogo, che si consegnano una volta con la quantità */
+  oggetti?: { id: number; nome: string; archiviata: boolean }[];
 }
 export interface SezTitoli {
   id?: number;

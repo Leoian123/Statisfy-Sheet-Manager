@@ -4,9 +4,9 @@
 
 - **La classe del catalogo** (`classe`): voce (nome, descrizione, altri nomi), `parent_id` (la classe di cui è la
   specializzazione: un albero, come skill e status), `rarita` (chiave del vocabolario chiuso; vuota = non ancora
-  definita), `scelta_creazione` (si può scegliere creando un personaggio) ed `equip_iniziale` (gli oggetti con cui
-  parte chi la sceglie alla creazione: JSON finché gli oggetti non sono entità). Sono proprietà della definizione:
-  dicono come la classe si mostra e si propone nel catalogo.
+  definita) e `scelta_creazione` (si può scegliere creando un personaggio). Sono proprietà della definizione:
+  dicono come la classe si mostra e si propone nel catalogo. L'equipaggiamento iniziale è una concessione di oggetti
+  come le altre (D170, revisione 0050): si consegna quando si riceve la classe.
 - **Ciò che succede a chi la possiede** sono solo le sue righe di `concessione` (app/concessioni.py): abilità e
   status, **vincolate** o no (D80). Una classe non ha modificatori suoi (D82: un bonus è una passiva concessa) **né
   flag di comportamento** (D83: «Incantatore» è una passiva del catalogo, che porta il flag e che la classe concede;
@@ -43,7 +43,7 @@ from . import statistiche_fonte as SF
 from .models import Character, Classe, PgClasse, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
-MAX_EQUIP = 30
+
 SENZA_FLAG = catalogo.SENZA_FLAG  # D83: il messaggio per chi manda dei flag a una classe
 
 
@@ -129,16 +129,6 @@ def _madre(db: Session, k: Classe | None, parent_id) -> int | None:
 
 # ---------------------------------------------------------------- il catalogo
 
-def _equip(v) -> list[dict] | None:
-    """L'equipaggiamento iniziale arrivato da un editor o dal seed: un elenco di oggetti (dati dell'inventario, che
-    non sono ancora entità). Vuoto = nessuno."""
-    if v is None or v == []:
-        return None
-    if not isinstance(v, list) or len(v) > MAX_EQUIP or not all(isinstance(x, Mapping) and str(x.get("name") or "").strip() for x in v):
-        raise ClasseNonValida(f"Equipaggiamento iniziale: un elenco di oggetti con il nome (al massimo {MAX_EQUIP}).")
-    return [dict(copy.deepcopy(x)) for x in v]
-
-
 def _creazione(v) -> bool:
     if not isinstance(v, bool):
         raise ClasseNonValida("«Si sceglie alla creazione» è sì oppure no.")
@@ -155,7 +145,7 @@ def _possessori(db: Session) -> dict[int, list[dict]]:
 
 def definizioni(db: Session) -> list[dict]:
     """Le classi del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, parent_id, madre
-    (nome), rarita (chiave), rarita_nome, scelta_creazione, alias, stato, abbozzo, archiviata, equip_iniziale,
+    (nome), rarita (chiave), rarita_nome, scelta_creazione, alias, stato, abbozzo, archiviata,
     statistiche (le statistiche che dà, D113 §3), concessioni, ereditati {concessioni, statistiche} (ciò che viene
     dalle madri: le sole righe **vincolate**, D80), possessori [{id, nome}]}]. Nessun flag e nessun modificatore: una
     classe dà le sue statistiche e concede (D82, D83, D113)."""
@@ -175,7 +165,6 @@ def definizioni(db: Session) -> list[dict]:
             "rarita": k.rarita, "rarita_nome": rules.rarita_nome(k.rarita),
             "scelta_creazione": bool(k.scelta_creazione), "alias": alias.get(k.voce_id, []),
             "stato": k.voce.stato, "abbozzo": k.voce.stato == "abbozzo", "archiviata": k.voce.stato == "archiviata",
-            "equip_iniziale": k.equip_iniziale or [],
             "statistiche": stat.get(k.voce_id, []),
             "concessioni": conc.get(k.voce_id, []),
             "ereditati": {"concessioni": [r for m in madri for r in conc.get(m, []) if r["vincolata"]],
@@ -204,14 +193,14 @@ def _tratti(db: Session, k: Classe, concessioni_, bonus, creata_da: int | None =
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: int | None = None,
          rarita: str | None = None, scelta_creazione: bool = False, alias: Iterable[str] = (),
-         equip_iniziale: Any = None, concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
+         concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
          creata_da: int | None = None, stato: str = "definita") -> Classe:
     """Nuova classe del catalogo (voce + classe). Bastano id e nome (D6): il resto può arrivare dopo."""
-    rarita, madre, equip = _rarita(rarita), _madre(db, None, parent_id), _equip(equip_iniziale)
+    rarita, madre = _rarita(rarita), _madre(db, None, parent_id)
     scelta = _creazione(scelta_creazione)
     voce = _voce(catalogo.crea, db, "classe", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato=stato)
-    k = Classe(voce_id=voce.id, parent_id=madre, rarita=rarita, scelta_creazione=scelta, equip_iniziale=equip, voce=voce)
+    k = Classe(voce_id=voce.id, parent_id=madre, rarita=rarita, scelta_creazione=scelta, voce=voce)
     db.add(k)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -279,11 +268,13 @@ def per_editor(db: Session) -> dict:
 
 def per_creazione(db: Session) -> list[dict]:
     """Le classi che si possono scegliere creando un personaggio (`scelta_creazione`, non archiviate), in ordine
-    alfabetico: [{id, nome, descrizione, equip [oggetti], concede [testi]}]. Le legge chiunque abbia un account."""
+    alfabetico: [{id, nome, descrizione, equip [nomi degli oggetti che concede: l'equipaggiamento iniziale, D170],
+    concede [testi]}]. Le legge chiunque abbia un account."""
     out = []
     for d in definizioni(db):
         if d["scelta_creazione"] and not d["archiviata"]:
-            out.append({"id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"], "equip": d["equip_iniziale"],
+            out.append({"id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"],
+                        "equip": [x["oggetto"] for x in d["concessioni"] if x["oggetto_tipo"] == "oggetto"],
                         "concede": [*(s["testo"] for s in d["statistiche"]), *(x["testo"] for x in d["concessioni"])]})
     return out
 
@@ -497,8 +488,9 @@ def _descrizione_seed(k: Mapping) -> str:
 
 
 # Le quattro classi che il programma offriva alla creazione (`rules.CLASSES`) sono i dati iniziali del catalogo (D6):
-# non sono più l'autorità su cosa esiste. Ognuna si può scegliere alla creazione e porta il suo equipaggiamento
-# iniziale; l'abilità iniziale è scritta nella descrizione (la sua definizione nel catalogo delle abilità non c'è:
+# non sono più l'autorità su cosa esiste. Ognuna si può scegliere alla creazione e concede il suo equipaggiamento
+# iniziale come oggetti del catalogo (D170: le stesse definizioni che la revisione 0050 scrive nei DB esistenti,
+# `oggetti.da_equip_di_prima`); l'abilità iniziale è scritta nella descrizione (la sua definizione nel catalogo delle abilità non c'è:
 # vedi DOMANDE_IN_SOSPESO, «Passo 11»). «Mago» è la sola che il programma di prima riconosceva come classe di
 # incantatori: **concede la passiva «Incantatore»** (`concede_incantatore`; D83), non vincolata come ogni concessione
 # che non dichiara altro (D80). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
@@ -513,7 +505,10 @@ def assicura_seed(db: Session) -> list[Classe]:
     out = []
     for s in SEED:
         if per_nome(db, s["nome"]) is None:
+            from . import oggetti  # import locale: gli oggetti sono una fonte come le classi
             concede = [{"oggetto_id": AB.assicura_incantatore(db).voce_id, "vincolata": False}] if s["concede_incantatore"] else []
+            concede += [{"oggetto_id": oggetti.da_equip_di_prima(db, x)[0].voce_id, "vincolata": False}
+                        for x in s["equip_iniziale"]]
             out.append(crea(db, s["nome"], descrizione=s["descrizione"], scelta_creazione=s["scelta_creazione"],
-                            equip_iniziale=s["equip_iniziale"], concessioni=concede))
+                            concessioni=concede))
     return out

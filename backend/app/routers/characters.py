@@ -123,7 +123,9 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     return save(db, c, user)
 
 
-IGNORATE = ("titoli", "modificatori")  # campi di una riga di statistica che si leggono soltanto
+# campi di una riga di statistica che si leggono soltanto: «Titoli» (D21) e, dal pacchetto B degli oggetti, «Oggetti»
+# (D164) si calcolano in lettura dai modificatori, come la spiegazione
+IGNORATE = ("titoli", "oggetti", "modificatori")
 
 
 def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:

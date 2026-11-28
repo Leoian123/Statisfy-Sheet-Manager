@@ -92,7 +92,18 @@ export interface IstanzaOggetto {
   valore: number | null;
   categorie: number[];
   archiviato: boolean;
+  /** le alternative di slot della definizione (vuoto = non si indossa) */
+  slot?: SlotKey[][];
+  /** D10, D30: i requisiti che il portatore non raggiunge; si mostrano, non vietano nulla */
+  requisiti_mancanti?: RequisitoMancante[];
+  /** i testi di ciò che l'oggetto dà (D113, D164) */
+  concede?: string[];
+  /** D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso */
+  uso?: UsoIstanza | null;
 }
+export interface RequisitoMancante { statistica_id: number | null; codice: string; richiesto: number; attuale: number }
+export interface UsoOggetto { abilita_id: number; nome: string; consuma: boolean; vale_se: "indossato" | "posseduto" }
+export interface UsoIstanza extends UsoOggetto { usabile: boolean }
 export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }
 export interface Curse { name: string; desc: string; bonus: string; malus: string }
 export interface Quest { name: string; progress: string; reward: string; rarity: string }

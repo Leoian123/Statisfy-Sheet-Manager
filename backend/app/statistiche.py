@@ -95,7 +95,7 @@ def _sessione(c: Character) -> Session:
 def _riga(r: PgStatistica, flags: dict[int, list[str]]) -> dict:
     s = r.statistica
     return {"code": s.codice, "name": s.voce.nome, "kind": "base" if s.di_sistema else "avanzata",
-            **{k: rules.clean(rules.num(getattr(r, k))) for k in COLONNE}, "titoli": 0,
+            **{k: rules.clean(rules.num(getattr(r, k))) for k in COLONNE}, "titoli": 0, "oggetti": 0,
             "note": r.note,
             "stat_id": s.voce_id, "flags": list(flags.get(s.voce_id, ()))}
 

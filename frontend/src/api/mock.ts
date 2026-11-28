@@ -673,7 +673,7 @@ export async function handle(method: string, path: string, body: unknown, token:
   if (method === "GET" && path === "/auth/me") return ok(me);
   if (method === "GET" && path === "/rules") return ok(RULES);
   if (method === "GET" && path === "/classi/creazione") {
-    return ok(CLASSI.map((k) => ({ id: k.id, nome: k.name, equip: k.equip, concede: [],
+    return ok(CLASSI.map((k) => ({ id: k.id, nome: k.name, equip: k.equip.map((e) => e.name), concede: [],
       descrizione: `Abilità iniziale: ${k.skill} (${k.cost}, ricarica ${k.cooldown} ${k.cooldown === 1 ? "turno" : "turni"}): ${k.skill_text}.` })));
   }
   if (method === "POST" && path === "/rules/preview") {

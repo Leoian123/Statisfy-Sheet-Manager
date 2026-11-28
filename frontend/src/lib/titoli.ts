@@ -1,32 +1,47 @@
 // Titoli (passo 9): funzioni pure dell'editor delle concessioni (usato anche dai talenti, passo 10) e dei testi da leggere. Nessuna regola di gioco:
 // che cosa un titolo fa ai numeri lo calcola il server. Testate in tests/titoli.test.ts.
 import type { Modificatore, RigaMod } from "../api/modificatori.ts";
-import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, TitoloPosseduto } from "../api/titoli.ts";
+import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, TitoloPosseduto, ValeSe } from "../api/titoli.ts";
 
-/** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità) o "s:<id>" (uno status); i numeri sono testo. */
+/** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità), "s:<id>" (uno status) o "o:<id>" (un
+ *  oggetto del catalogo, D170); i numeri sono testo. */
 export interface BozzaConc {
   id: number | null; oggetto: string; vincolata: boolean; grado: string; stack: string; valore: string; durata: string;
   /** D90: il numero massimo di consegne per personaggio; vuoto = senza limite */
   limite?: string;
+  /** D170: quante copie di un oggetto concesso; vuoto = 1 */
+  quantita?: string;
+  /** D164: quando vale, per una fonte che ha stati (un oggetto); assente per le altre */
+  vale_se?: ValeSe;
 }
+
+/** D164: come si dice in italiano quando vale ciò che un oggetto dà. */
+export const NOMI_STATO: Record<ValeSe, string> = { indossato: "mentre è indossato", posseduto: "mentre è posseduto" };
+/** D164: «posseduto» vale anche dalla borsa: l'editor lo segnala. */
+export const AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo.";
 
 const testoNum = (n: number | undefined | null) => (n == null ? "" : String(n).replace(".", ","));
 
 export function bozzaConcDa(c: Concessione): BozzaConc {
   const p = c.parametri ?? {};
-  return { id: c.id, oggetto: `${c.oggetto_tipo === "status" ? "s" : "a"}:${c.oggetto_id}`, vincolata: c.vincolata,
+  const lettera = c.oggetto_tipo === "status" ? "s" : c.oggetto_tipo === "oggetto" ? "o" : "a";
+  return { id: c.id, oggetto: `${lettera}:${c.oggetto_id}`, vincolata: c.vincolata,
            grado: testoNum(p.grado), stack: testoNum(p.stack), valore: testoNum(p.valore), durata: testoNum(p.durata_s),
-           limite: testoNum(c.limite_consegne) };
+           limite: testoNum(c.limite_consegne),
+           ...(c.oggetto_tipo === "oggetto" ? { quantita: testoNum(p.quantita) } : {}),
+           ...(c.vale_se ? { vale_se: c.vale_se } : {}) };
 }
 
-export function bozzaConcVuota(): BozzaConc {
-  return { id: null, oggetto: "", vincolata: false, grado: "", stack: "", valore: "", durata: "", limite: "" };  // predefinito: non vincolata (D80)
+/** `stati` = gli stati della fonte (un oggetto): la riga nuova vale nel primo, quello proposto (D164: «indossato»). */
+export function bozzaConcVuota(stati?: ValeSe[]): BozzaConc {
+  return { id: null, oggetto: "", vincolata: false, grado: "", stack: "", valore: "", durata: "", limite: "",  // predefinito: non vincolata (D80)
+           ...(stati?.length ? { vale_se: stati[0] } : {}) };
 }
 
 /** Il tipo e l'id dell'oggetto scelto; null se non è stato scelto. */
-export function oggettoDi(b: BozzaConc): { tipo: "abilita" | "status"; id: number } | null {
-  const m = /^([as]):(\d+)$/.exec(b.oggetto);
-  return m ? { tipo: m[1] === "a" ? "abilita" : "status", id: Number(m[2]) } : null;
+export function oggettoDi(b: BozzaConc): { tipo: "abilita" | "status" | "oggetto"; id: number } | null {
+  const m = /^([aso]):(\d+)$/.exec(b.oggetto);
+  return m ? { tipo: m[1] === "a" ? "abilita" : m[1] === "s" ? "status" : "oggetto", id: Number(m[2]) } : null;
 }
 
 function num(s: string): number | null {
@@ -49,6 +64,10 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
       const x = cat.abilita.find((a) => a.id === o.id)?.x ?? 10;
       if (g != null && (!Number.isInteger(g) || g < 1 || g > x)) return `${n}: il grado di partenza è un intero da 1 a ${x}, oppure vuoto (I).`;
       if (Number.isNaN(num(b.valore))) return `${n}: l'intensità è un numero, oppure vuota.`;
+    } else if (o.tipo === "oggetto") {
+      const q = num(b.quantita ?? "");
+      if (q != null && (!Number.isInteger(q) || q < 1)) return `${n}: la quantità è un intero da 1 in su, oppure vuota (1).`;
+      if (b.vincolata) return `${n}: un oggetto concesso si consegna una volta e resta: non può essere vincolato (D170).`;
     } else {
       const s = num(b.stack), v = num(b.valore), d = num(b.durata);
       if (s != null && (!Number.isInteger(s) || s < 1 || s > 99)) return `${n}: gli stack sono un intero da 1 a 99, oppure vuoti (1).`;
@@ -79,10 +98,13 @@ export function righeConcDa(righe: BozzaConc[]): RigaConcessione[] {
     const put = (k: string, s: string) => { const v = num(s); if (v != null && !Number.isNaN(v)) p[k] = v; };
     // D112: un'abilità passiva concessa prende l'intensità dalla concessione (`valore`, accanto a `grado`)
     if (o.tipo === "abilita") { put("grado", b.grado); put("valore", b.valore); }
+    else if (o.tipo === "oggetto") put("quantita", b.quantita ?? "");  // D170: vuota = 1
     else { put("stack", b.stack); put("valore", b.valore); if (!b.vincolata) put("durata_s", b.durata); }
     const l = num(b.limite ?? "");  // vuoto = senza limite: il campo non si manda
-    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: b.vincolata, parametri: Object.keys(p).length ? p : null,
-              ...(l != null && !Number.isNaN(l) ? { limite_consegne: l } : {}) }];
+    return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: o.tipo === "oggetto" ? false : b.vincolata,
+              parametri: Object.keys(p).length ? p : null,
+              ...(l != null && !Number.isNaN(l) ? { limite_consegne: l } : {}),
+              ...(b.vale_se ? { vale_se: b.vale_se } : {}) }];
   });
 }
 

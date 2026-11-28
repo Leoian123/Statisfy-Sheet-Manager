@@ -22,9 +22,11 @@ SOURCES = [
     {"key": "titoli", "label": "Titoli",
      "help": "Bonus fissi dei titoli posseduti: calcolato dal server dai titoli del catalogo, non si inserisce a mano."},
     {"key": "oggetti", "label": "Oggetti",
-     "help": "Bonus degli oggetti equipaggiati: calcolato dal server, non si inserisce a mano."},
+     "help": "Bonus fissi degli oggetti che porta (indossati o posseduti, come dice ciascuno): calcolato dal server "
+             "dagli oggetti del catalogo, non si inserisce a mano."},
 ]
-# Colonne calcolate dal server: «Oggetti» dall'equipaggiamento, «Titoli» dai titoli posseduti (passo 9, D21).
+# Colonne calcolate dal server, in lettura: «Titoli» dai titoli posseduti (passo 9, D21), «Oggetti» dagli oggetti che
+# il portatore ha (pacchetto B degli oggetti, D164). Non sono addendi: sono la parte dei modificatori che viene da lì.
 COMPUTED_SOURCES = {"oggetti", "titoli"}
 # Colonne inseribili: tutte le altre
 STORED_SOURCE_KEYS = [s["key"] for s in SOURCES if s["key"] not in COMPUTED_SOURCES]
@@ -177,12 +179,16 @@ def clean(n: float) -> float | int:
     return int(n) if float(n).is_integer() else n
 
 
-# Le colonne che sono bonus fissi portati dalla scheda (D25): entrano nel calcolo come `somma`, dopo un eventuale
-# `imposta`. Le altre fanno la base. I titoli sono modificatori veri (passo 9): la colonna «Titoli» si calcola da
-# loro e non si somma una seconda volta. Gli oggetti diventeranno modificatori quando saranno entità.
-COLONNE_BONUS = {"oggetti": "Oggetti"}
+# Le colonne proprie della riga fanno la base. Titoli e oggetti sono modificatori veri (passo 9; oggetti pacchetto B,
+# D164): le colonne «Titoli» e «Oggetti» si calcolano da loro e non si sommano una seconda volta.
 COLONNE_BASE = [k for k in SOURCE_KEYS if k not in COMPUTED_SOURCES]
 ORIGINE_TITOLO = "titolo"  # `origine.fonte_tipo` dei modificatori di una passiva che viene da un titolo posseduto
+ORIGINE_OGGETTO = "oggetto"  # lo stesso, per un oggetto che il portatore ha (D164)
+
+
+def _colonna_di(mods: list[dict] | None, fonte_tipo: str) -> float | int:
+    return clean(sum(num(m.get("valore")) for m in mods or []
+                     if m.get("tipo") == "somma" and (m.get("origine") or {}).get("fonte_tipo") == fonte_tipo))
 
 
 def titoli_di(mods: list[dict] | None) -> float | int:
@@ -190,8 +196,14 @@ def titoli_di(mods: list[dict] | None) -> float | int:
     titoli posseduti danno a quella statistica (D82: un bonus è una passiva concessa). Si calcola in lettura dai
     modificatori del portatore e non si salva. Un titolo che imposta un valore o dà una percentuale non sta in una
     colonna: si legge nella spiegazione del totale."""
-    return clean(sum(num(m.get("valore")) for m in mods or []
-                     if m.get("tipo") == "somma" and (m.get("origine") or {}).get("fonte_tipo") == ORIGINE_TITOLO))
+    return _colonna_di(mods, ORIGINE_TITOLO)
+
+
+def oggetti_di(mods: list[dict] | None) -> float | int:
+    """La colonna «Oggetti» di una statistica (pacchetto B, D164), come la colonna «Titoli»: la somma dei bonus fissi
+    che gli oggetti del portatore danno a quella statistica, con le loro righe «Statistiche che dà» e le passive che
+    concedono, nello stato in cui valgono (indossati, posseduti). Si calcola in lettura e non si salva."""
+    return _colonna_di(mods, ORIGINE_OGGETTO)
 
 
 def con_titoli_scritti(c: dict) -> dict:
@@ -208,13 +220,12 @@ def con_titoli_scritti(c: dict) -> dict:
 
 def stat_esito(row: dict) -> dict:
     """Il totale di una statistica, dalla **funzione unica** (app/calcolo.py; D17, D25): la base sono le colonne
-    proprie della riga; la colonna «Oggetti» è un bonus fisso (`somma`); poi i modificatori che il portatore ha su
-    quella statistica (`row["mods"]`, messi da `con_modificatori`: titoli, status, specializzazioni…).
-    La colonna «Titoli» **non è un addendo**: è la parte di quei modificatori che viene dai titoli posseduti
-    (`titoli_di`), mostrata a parte (D21)."""
+    proprie della riga; poi i modificatori che il portatore ha su quella statistica (`row["mods"]`, messi da
+    `con_modificatori`: titoli, oggetti, status, specializzazioni…).
+    Le colonne «Titoli» e «Oggetti» **non sono addendi**: sono la parte di quei modificatori che viene dai titoli
+    posseduti e dagli oggetti (`titoli_di`, `oggetti_di`), mostrata a parte (D21, D164)."""
     base = sum(num(row.get(k)) for k in COLONNE_BASE)
-    mods = [m for k, nome in COLONNE_BONUS.items() for m in calcolo.implicito(nome, row.get(k))]
-    return calcolo.calcola(base, mods + list(row.get("mods") or []))
+    return calcolo.calcola(base, list(row.get("mods") or []))
 
 
 def stat_total(row: dict) -> float | int:
@@ -235,7 +246,7 @@ def con_modificatori(c: dict, mods: list[dict] | None) -> dict:
     stats = []
     for r in c.get("stats") or []:
         suoi = calcolo.per_statistica(mods, r.get("stat_id"))
-        stats.append({**r, "mods": suoi, "titoli": titoli_di(suoi)})
+        stats.append({**r, "mods": suoi, "titoli": titoli_di(suoi), "oggetti": oggetti_di(suoi)})
     return {**c, "modificatori": list(mods), "stats": stats}
 
 
@@ -250,10 +261,6 @@ def magic(c: dict) -> dict:
 def magic_divisor(c: dict) -> int:
     m = magic(c)
     return max(10, 100 - 10 * (int(num(m["nucleo"])) + int(num(m["talenti"]))))
-
-
-def equip(c: dict) -> dict:
-    return {"difesa": 0, "difesaMagica": 0, "blocco": 0, **(c.get("equip") or {})}
 
 
 def _f(v: float) -> str:
@@ -411,15 +418,19 @@ DERIVED: list[dict] = [
      "explain": lambda k, c: f"1 + {k.testo('INT', magic_divisor(c), sep='/')}",
      "note": lambda c: (f"Divisore base 100, −10 per ogni grado di nucleo e talento magico "
                         f"(nucleo {magic(c)['nucleo']}, talenti {magic(c)['talenti']}).")},
+    # Pacchetto B degli oggetti (OGGETTI_B, scelta 3140): la «Difesa equip» scritta a mano non c'è più (D161) e la
+    # formula non ha un parametro che un modificatore possa indicare. Un'armatura dà la sua difesa con un'abilità
+    # passiva concessa che porta un `somma` sul valore della derivata (D25, D82): la scala con VIT/100 della parte
+    # dell'armatura non c'è più, «Da rivedere» per l'autore
     {"key": "difesa", "label": "Difesa", "fmt": "int1", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda k, c: k("VIT", 10) + num(equip(c)["difesa"]) * (1 + k("VIT", 100)),
-     "formula": "VIT/10 + Difesa equip × (1 + VIT/100)",
-     "explain": lambda k, c: f"{k.testo('VIT', 10, sep='/')} + {_f(num(equip(c)['difesa']))} × (1 + {k.testo('VIT', 100, sep='/')})",
+     "calc": lambda k, c: k("VIT", 10),
+     "formula": "VIT/10 (+ ciò che danno armature e abilità)",
+     "explain": lambda k, c: k.testo('VIT', 10, sep='/'),
      "note": lambda c: "Si sottrae al danno fisico subito (minimo 1)."},
     {"key": "difesaMag", "label": "Difesa magica", "fmt": "int1", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda k, c: k("INT", 10) + num(equip(c)["difesaMagica"]) * (1 + k("INT", 100)),
-     "formula": "INT/10 + Difesa magica equip × (1 + INT/100)",
-     "explain": lambda k, c: f"{k.testo('INT', 10, sep='/')} + {_f(num(equip(c)['difesaMagica']))} × (1 + {k.testo('INT', 100, sep='/')})",
+     "calc": lambda k, c: k("INT", 10),
+     "formula": "INT/10 (+ ciò che danno armature e abilità)",
+     "explain": lambda k, c: k.testo('INT', 10, sep='/'),
      "note": lambda c: "Riduce gli effetti magici ostili; il danno magico diretto ignora la Difesa fisica."},
     {"key": "iniziativa", "label": "Iniziativa", "fmt": "dec", "src": "Regole (decisa il 19/11/2026)",
      "calc": lambda k, c: 10 + k("DEX", 10), "formula": "10 + DEX/10",
@@ -429,11 +440,13 @@ DERIVED: list[dict] = [
      "calc": lambda k, c: 5 + k("DEX", 40), "formula": "5 + DEX/40 % (max 75%)",
      "explain": lambda k, c: f"5 + {k.testo('DEX', 40, sep='/')}",
      "note": lambda c: "Il critico raddoppia il danno. I bonus degli oggetti si sommano, sempre entro il 75%."},
+    # Pacchetto B (scelta 3140): il «Blocco scudo» scritto a mano non c'è più; uno scudo dà il suo blocco con una
+    # passiva concessa (`somma` sul valore). Il termine STR/40, che valeva solo con uno scudo, non ha un pezzo che lo
+    # dica: «Da rivedere» per l'autore
     {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
-     "calc": lambda k, c: (num(equip(c)["blocco"]) + k("STR", 40)) if num(equip(c)["blocco"]) > 0 else 0,
-     "formula": "Blocco scudo + STR/40 % (solo con scudo, max 75%)",
-     "explain": lambda k, c: (f"{_f(num(equip(c)['blocco']))} + {k.testo('STR', 40, sep='/')}" if num(equip(c)["blocco"]) > 0
-                              else "nessuno scudo equipaggiato → 0"),
+     "calc": lambda k, c: 0,
+     "formula": "Ciò che danno scudi e abilità % (max 75%)",
+     "explain": lambda k, c: "0 senza uno scudo o un'abilità che lo dia",
      "note": lambda c: "Un blocco riuscito annulla il colpo."},
     {"key": "attacchi", "label": "Attacchi per turno", "fmt": "dec", "src": "Regole",
      "calc": lambda k, c: 1 + k("DEX", molt=0.005), "formula": "1 + DEX×0.005",
@@ -508,7 +521,7 @@ def _calc(d: dict, k: Contributi, c: dict, p: dict) -> float:
 
 def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
     """Il valore di una derivata, dalla **funzione unica**: la formula (che legge i parametri già modificati e i
-    **contributi** delle statistiche, D113 §5) dà la base; il bonus degli oggetti è un `somma` (D25); poi i
+    **contributi** delle statistiche, D113 §5) dà la base; poi i
     modificatori sul valore finale. **Il tetto** delle derivate che ne hanno uno (critico, blocco) è l'ultimo passo
     (D69): ciò che eccede si perde.
     Ritorna {base (la formula, entro il tetto: ciò che si mostra), grezza (la formula non tagliata: da lì parte il
@@ -523,10 +536,10 @@ def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
     grezza = _calc(d, k, c, p)
     esiti_p = [*esiti_p, *k.esiti()]
     base = _cap(limite, grezza)  # la base che si mostra: la formula, entro il tetto
-    bonus = num((c.get("item_bonus") or {}).get(d["key"]))
+    bonus = 0  # pacchetto B degli oggetti: ciò che un oggetto dà è un modificatore come gli altri (D164)
     mods = d["mods"](c) if "mods" in d else calcolo.per_derivata(_mods(c), d["key"])
     # il calcolo parte dalla formula non tagliata: il tetto è un passo solo, l'ultimo (D69)
-    esito = calcolo.calcola(grezza, calcolo.implicito("Oggetti", bonus) + mods)
+    esito = calcolo.calcola(grezza, mods)
     if tetto is not None:
         tetto = {**tetto, "prima": esito["valore"], "tagliato": esito["valore"] > limite}
         if tetto["esito"] is not None:
@@ -663,10 +676,10 @@ def owned_resources(defs: list[dict], stats: list[dict] | None, righe: dict[int,
 
 
 def resource_max_fn(c: dict) -> Callable[[int], float]:
-    """Funzione «massimo finale della risorsa con questo id» per la scheda `c`: formula più bonus degli oggetti.
-    Una risorsa che la scheda non possiede vale 0; lo stesso un riferimento circolare (rifiutato già al salvataggio)."""
+    """Funzione «massimo finale della risorsa con questo id» per la scheda `c`: formula più i modificatori sul
+    massimo (anche quelli di un oggetto, D164). Una risorsa che la scheda non possiede vale 0; lo stesso un
+    riferimento circolare (rifiutato già al salvataggio)."""
     owned = {r["id"]: r for r in c.get("risorse") or []}
-    ib = c.get("item_bonus") or {}
     contributi = Contributi(c)
     fatte: dict[int, float] = {}
     in_corso: set[int] = set()
@@ -678,10 +691,9 @@ def resource_max_fn(c: dict) -> Callable[[int], float]:
         if r is None or rid in in_corso:
             return 0
         in_corso.add(rid)
-        # la funzione unica: formula → bonus degli oggetti (`somma`) → modificatori sul massimo di questa risorsa
+        # la funzione unica: formula → modificatori sul massimo di questa risorsa
         fatte[rid] = clean(calcolo.calcola(formula_value(r["max"], c, mx, contributi),
-                                           calcolo.implicito("Oggetti", ib.get(r["code"]))
-                                           + calcolo.per_risorsa(_mods(c), rid))["valore"])
+                                           calcolo.per_risorsa(_mods(c), rid))["valore"])
         in_corso.discard(rid)
         return fatte[rid]
     return mx
@@ -704,10 +716,9 @@ def resource_values(c: dict) -> dict[str, float | int]:
 
 
 def regen_per_tick(c: dict, g: dict, res_max: Callable[[int], float] | None = None) -> float:
-    """Quanto rende una regola di rigenerazione a ogni scatto: la sua formula più l'eventuale bonus degli oggetti
-    sulla sua chiave (come oggi il bonus «Regen KI in combattimento»)."""
-    v = formula_value(g["formula"], c, res_max or resource_max_fn(c))
-    return v + (num((c.get("item_bonus") or {}).get(g["chiave"])) if g.get("chiave") else 0)
+    """Quanto rende una regola di rigenerazione a ogni scatto: la sua formula (il bonus scritto a mano degli oggetti
+    non c'è più, D161; un oggetto agisce con le abilità che concede, D164)."""
+    return formula_value(g["formula"], c, res_max or resource_max_fn(c))
 
 
 def regen_gain(per_tick: float, ogni: float, secondi: float) -> float:
@@ -975,9 +986,8 @@ SLOTS = [
 ]
 SLOT_KEYS = [s["key"] for s in SLOTS]
 SLOT_LABELS = {s["key"]: s["label"] for s in SLOTS}
-# I tre valori «equip» delle formule di Difesa, Difesa magica e Blocco (`equip`). Dalla revisione 0049 nessuno li
-# scrive (D161: i valori a mano del Master non ci sono più): valgono 0 finché il pacchetto B degli oggetti non dice
-# da dove arrivano. Sono anche chiavi riservate per i codici delle risorse (app/risorse.py).
+# Le tre chiavi dei valori «equip» delle formule di prima (Difesa, Difesa magica, Blocco), che il pacchetto B degli
+# oggetti ha tolto dalle formule (scelta 3140): restano chiavi riservate per i codici delle risorse (app/risorse.py).
 EQUIP_FORMULA_KEYS = ["difesa", "difesaMagica", "blocco"]
 
 

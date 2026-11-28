@@ -1,0 +1,106 @@
+"""Gli oggetti di un PG, pacchetto B (D163–D166; docs/migrazione/archivio/OGGETTI_B.md): indossare, togliere, usare.
+
+Come le rotte dell'equipaggiamento di prima: le usa il proprietario del PG o il Master (`get_char`).
+- `POST /api/characters/{id}/oggetti/{istanza}/indossa` {alternativa?}: l'istanza si indossa in una delle alternative
+  di slot della sua definizione (vuota = la prima libera) e le occupa tutte; ciò che occupava uno di quegli slot torna
+  nella borsa. I requisiti non vietano nulla (D10, D30).
+- `POST …/{istanza}/togli`: torna nella borsa.
+- `POST …/{istanza}/usa` {bersaglio, tiri} e `POST …/{istanza}/usa/anteprima`: l'uso dell'oggetto (D166), con la
+  stessa strada di «Usa abilità» (routers/ability_use.py): il motore esegue l'abilità attiva che la definizione
+  indica, poi si consuma una copia se l'uso consuma.
+Le risposte portano la scheda (`character`) e le note (`note`: ciò che il portatore ha ricevuto o perso). Le tabelle
+le scrive solo app/oggetti.py.
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import engine as E
+from .. import oggetti
+from ..auth import current_user
+from ..db import get_db
+from ..models import Character, User
+from .ability_use import SELF, TargetIn, _chosen, anteprima_di, esegui, stato_temporaneo
+from .characters import get_char, save
+
+router = APIRouter(prefix="/api/characters/{char_id}/oggetti", tags=["oggetti"])
+
+
+class IndossaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alternativa: int | None = Field(None, ge=1, le=oggetti.ALTERNATIVE_MAX)  # vuota = la prima con gli slot liberi
+
+
+class UsaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bersaglio: TargetIn = Field(default_factory=TargetIn)
+    tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
+
+
+def _sua(db: Session, c: Character, istanza_id: int):
+    ist = oggetti.istanza(db, istanza_id)
+    if ist is None or ist.pg_id != c.id:
+        raise HTTPException(404, f"{c.name} non ha questo oggetto.")
+    return ist
+
+
+def _fai(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except oggetti.OggettoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+
+
+@router.post("/{istanza_id}/indossa")
+def indossa(char_id: int, istanza_id: int, data: IndossaIn | None = None, user: User = Depends(current_user),
+            db: Session = Depends(get_db)):
+    c = get_char(char_id, user, db)
+    _sua(db, c, istanza_id)
+    note: list[str] = []
+    tolte = _fai(oggetti.indossa, db, istanza_id, (data or IndossaIn()).alternativa, note=note)
+    return {"character": save(db, c, user), "tolte": [i.id for i in tolte], "note": note}
+
+
+@router.post("/{istanza_id}/togli")
+def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = get_char(char_id, user, db)
+    _sua(db, c, istanza_id)
+    note: list[str] = []
+    _fai(oggetti.togli_di_dosso, db, istanza_id, note=note)
+    return {"character": save(db, c, user), "note": note}
+
+
+def _stato(db: Session, user: User, c: Character, istanza_id: int, data: UsaIn) -> tuple:
+    ist = _sua(db, c, istanza_id)
+    o = ist.oggetto
+    if o.uso_id is None:
+        raise HTTPException(422, f"«{o.voce.nome}» non si usa: la sua definizione non ha un uso.")
+    if o.uso_vale_se == oggetti.INDOSSATO and ist.alternativa is None:
+        raise HTTPException(422, f"«{o.voce.nome}» si usa mentre è indossato: indossalo prima.")
+    st, me, ref, tgt = stato_temporaneo(db, user, c, data.bersaglio)
+    chiave = f"{oggetti.PREFISSO_USO}{ist.id}"
+    if E.ability(me, chiave) is None:
+        raise HTTPException(422, "L'abilità dell'uso non ha una meccanica: non c'è nulla da calcolare.")
+    return ist, st, me, ref, tgt, {"attore": SELF, "abilita": chiave, "bersagli": _chosen(st), "forza": True}
+
+
+@router.post("/{istanza_id}/usa/anteprima")
+def anteprima(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current_user),
+              db: Session = Depends(get_db)):
+    c = get_char(char_id, user, db)
+    _, st, _, _, _, azione = _stato(db, user, c, istanza_id, data)
+    return anteprima_di(st, azione, c)
+
+
+@router.post("/{istanza_id}/usa")
+def usa(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D166: l'uso dell'oggetto, poi il consumo dichiarato (una copia; a zero l'istanza sparisce)."""
+    c = get_char(char_id, user, db)
+    ist, st, me, ref, tgt, azione = _stato(db, user, c, istanza_id, data)
+    res, _, lines = esegui(db, user, c, st, me, ref, tgt, azione, ist.oggetto.uso_id, data.bersaglio, data.tiri)
+    note: list[str] = []
+    consumata = oggetti.consuma(db, ist.id, note=note)
+    return {"character": save(db, c, user), "eventi": lines["chi_usa"], "passi": res.get("passi") or [],
+            "tiri": res.get("tiri_usati") or {}, "consumata": consumata, "note": note}

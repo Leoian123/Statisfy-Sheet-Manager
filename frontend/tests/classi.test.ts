@@ -6,7 +6,7 @@ import { contenutoVoceFinale, dettaglioClasse, ereditatiTesto, erroreModuloVoce,
 
 const k = (id: number, nome: string, parent_id: number | null = null, extra: Partial<ClasseDef> = {}): ClasseDef => ({
   id, nome, descrizione: "", parent_id, madre: null, rarita: null, rarita_nome: "", scelta_creazione: false, alias: [], stato: "definita",
-  abbozzo: false, archiviata: false, equip_iniziale: [], concessioni: [],
+  abbozzo: false, archiviata: false, concessioni: [],
   ereditati: { concessioni: [] }, possessori: [], ...extra,
 });
 const LISTA = [k(1, "Guerriero"), k(2, "Berserker", 1), k(3, "Furioso", 2), k(4, "Mago"), k(5, "Vecchia", null, { archiviata: true })];

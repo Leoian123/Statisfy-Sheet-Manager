@@ -124,6 +124,23 @@ def _ricariche(db: Session, c: Character, me: dict) -> None:
     me["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
 
 
+def stato_temporaneo(db: Session, user: User, c: Character, bersaglio: TargetIn) -> tuple[dict, dict, object, dict | None]:
+    """Lo stato temporaneo con chi usa (id SELF) e il bersaglio (id TARGET), con le ricariche e gli status che hanno
+    addosso adesso (D52). Lo usano anche gli oggetti (routers/oggetti_pg.py, D166). Ritorna (stato, chi usa,
+    a che cosa riapplicare il risultato, bersaglio)."""
+    me = pg_combatant(c)
+    me["id"] = SELF
+    _ricariche(db, c, me)
+    tgt, ref = _target(db, user, c, bersaglio)
+    if tgt is not None:
+        hostile_side = bersaglio.tipo != "pg"
+        tgt["lato"] = "nemici" if hostile_side else "alleati"
+    st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db), status.per_scontro(db))
+    st["ordine"] = [SELF] + ([TARGET] if tgt else [])
+    SI.carica(db, st)  # gli status che i PG hanno addosso adesso valgono anche qui (D52)
+    return st, me, ref, tgt
+
+
 def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, dict, object, dict | None, object, dict]:
     r = PA.istanza(db, data.istanza_id)
     if r is None or r.pg_id != c.id:
@@ -134,16 +151,7 @@ def _state(db: Session, user: User, c: Character, data: UseIn) -> tuple[dict, di
         raise HTTPException(422, str(ex)) from None
     r = PA.nodo_di(db, r)  # D100: un percorso fuso si usa come il suo nodo
     par["_uso"] = uso_azione(db, c, par)  # con i bonus alla scheda dei nodi in uso (D100)
-    me = pg_combatant(c)
-    me["id"] = SELF
-    _ricariche(db, c, me)
-    tgt, ref = _target(db, user, c, data.bersaglio)
-    if tgt is not None:
-        hostile_side = data.bersaglio.tipo != "pg"
-        tgt["lato"] = "nemici" if hostile_side else "alleati"
-    st = E.new_state([me] + ([tgt] if tgt else []), risorse.codici(db), status.per_scontro(db))
-    st["ordine"] = [SELF] + ([TARGET] if tgt else [])
-    SI.carica(db, st)  # gli status che i PG hanno addosso adesso valgono anche qui (D52)
+    st, me, ref, tgt = stato_temporaneo(db, user, c, data.bersaglio)
     if E.ability(me, USO.chiave(r.id)) is None:
         raise HTTPException(422, "Questa abilità non ha una meccanica: non c'è nulla da calcolare.")
     return st, me, ref, tgt, r, par
@@ -216,29 +224,50 @@ def riapprendi(char_id: int, istanza_id: int, user: User = Depends(current_user)
     return {"character": save(db, c, user), "istanza_id": nuova.id}
 
 
-@router.post("/anteprima")
-def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    st, _, _, _, r, par = _state(db, user, c, data)
+def anteprima_di(st: dict, azione: dict, c: Character) -> dict:
+    """La stima di un'azione sullo stato temporaneo: {stima, passi, richieste, colpire}."""
     try:
-        p = E.preview(st, _azione(st, r, par))
+        p = E.preview(st, azione)
     except E.EngineError as ex:
         raise HTTPException(422, str(ex)) from None
     hit = next((r["soglia"] for r in p["richieste"] if r["key"].startswith("colpo:")), None)
     names = {SELF: c.name, TARGET: st["combattenti"].get(TARGET, {}).get("nome", "")}
     return {"stima": {names.get(k, k): v for k, v in p["stima"].items()}, "passi": p["passi"],
-            "richieste": [x for x in p["richieste"] if not x["key"].startswith("ini:")], "colpire": hit,
-            "paradigma": USO.per_anteprima(par)}
+            "richieste": [x for x in p["richieste"] if not x["key"].startswith("ini:")], "colpire": hit}
+
+
+@router.post("/anteprima")
+def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = get_char(char_id, user, db)
+    st, _, _, _, r, par = _state(db, user, c, data)
+    return {**anteprima_di(st, _azione(st, r, par), c), "paradigma": USO.per_anteprima(par)}
 
 
 @router.post("")
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_char(char_id, user, db)
     st, me, ref, tgt, r, par = _state(db, user, c, data)
+    res, m, lines = esegui(db, user, c, st, me, ref, tgt, _azione(st, r, par), r.abilita_id, data.bersaglio, data.tiri)
+
+    # Lo storico d'uso (D2): su chi, con quale paradigma, con che esito; l'istanza conta un uso in più
+    su = [{"pg_id": ref.id}] if isinstance(ref, Character) else \
+        [{"nome": tgt["nome"]}] if tgt is not None else [{"pg_id": c.id}]
+    registrato = USO.registra(db, r, par, bersagli=su, esito=" ".join(lines["giocatori"]), usata_da=user.id)
+    out = save(db, c, user)
+    return {"character": out, "eventi": lines["chi_usa"], "passi": res.get("passi") or [],
+            "tiri": res.get("tiri_usati") or {}, "uso": USO.uso_out(db, registrato)}
+
+
+def esegui(db: Session, user: User, c: Character, st: dict, me: dict, ref, tgt: dict | None, azione: dict,
+           abilita_id: int, bersaglio: TargetIn, tiri: dict) -> tuple[dict, dict, dict]:
+    """**Esegue l'azione sullo stato temporaneo e ne riporta il risultato sulle schede** (senza confermare): status
+    con le tre operazioni (D52), ricarica dell'abilità (D86, D96), risorse e registro di chi usa, vita del bersaglio.
+    È la stessa strada per un'abilità che il PG conosce e per l'uso di un suo oggetto (D166). Ritorna (risultato del
+    motore, l'abilità nel motore, {giocatori: righe del registro per i giocatori, chi_usa: quelle per chi ha agito})."""
     # D86: quante volte l'abilità si usa per ricarica, con gli status che ha addosso adesso
-    per_ricarica = E.usi_per_ricarica(st, me, E.ability(me, USO.chiave(r.id)))
+    per_ricarica = E.usi_per_ricarica(st, me, E.ability(me, azione["abilita"]))
     try:
-        res = E.act(st, _azione(st, r, par), random.SystemRandom(), data.tiri, reactions=False)
+        res = E.act(st, azione, random.SystemRandom(), tiri, reactions=False)
     except E.EngineError as ex:
         raise HTTPException(422, str(ex)) from None
     after_me = st["combattenti"][SELF]
@@ -254,20 +283,16 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
 
     # Chi usa: risorse, ricarica (lista del pannello), registro
     combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
-    m = E.ability(me, USO.chiave(r.id))
+    m = E.ability(me, azione["abilita"])
     # la ricarica è dell'abilità, non dell'istanza (D86, app/ricariche.py): a turni oppure lunga, in tempo di gioco
     # (D73). Parte al primo uso fatto con tutti gli usi disponibili (D96)
-    ricariche.usa(db, c, r.abilita_id, m["mech"].get("cooldown"), per_ricarica)
+    ricariche.usa(db, c, abilita_id, m["mech"].get("cooldown"), per_ricarica)
 
     def righe(master: bool) -> list[str]:
         out = [str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], master)]
-        if data.bersaglio.tipo == "voce":  # la vita del bersaglio a voce è fittizia: non va nel registro
+        if bersaglio.tipo == "voce":  # la vita del bersaglio a voce è fittizia: non va nel registro
             out = [re.sub(r"\. HP [\d.]+\.$", ".", x) for x in out]
         return out
-    # Lo storico d'uso (D2): su chi, con quale paradigma, con che esito; l'istanza conta un uso in più
-    su = [{"pg_id": ref.id}] if isinstance(ref, Character) else \
-        [{"nome": tgt["nome"]}] if tgt is not None else [{"pg_id": c.id}]
-    registrato = USO.registra(db, r, par, bersagli=su, esito=" ".join(righe(False)), usata_da=user.id)
     lines = righe(user.role == "master")  # ciò che legge chi ha usato l'abilità
     for line in righe(False):  # il registro del PG lo legge il giocatore: niente che nomini uno status nascosto (D53)
         rules.add_log(combat, line[:200])
@@ -294,6 +319,4 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
         data_["live"] = live
         e.data = data_
         flag_modified(e, "data")
-    out = save(db, c, user)
-    return {"character": out, "eventi": lines, "passi": res.get("passi") or [],
-            "tiri": res.get("tiri_usati") or {}, "uso": USO.uso_out(db, registrato)}
+    return res, m, {"giocatori": righe(False), "chi_usa": lines}

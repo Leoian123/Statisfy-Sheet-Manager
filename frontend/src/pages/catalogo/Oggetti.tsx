@@ -9,6 +9,7 @@ import { oggettiApi, type CategoriaOggetto, type DefinizioneOggetto, type SezOgg
 import type { SlotKey } from "../../api/types";
 import { useAppData } from "../../auth/AppData";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { OggettoComportamenti } from "../../components/catalogo/OggettoComportamenti";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias, numero } from "../../lib/catalogo";
@@ -224,6 +225,7 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
         <Azioni esiste={!!ogg} archiviata={!!ogg?.archiviata} busy={busy} guasto={guasto} errore={errore}
                 onArchivia={() => ogg && fai(() => oggettiApi.archiviaOggetto(ogg.id, !ogg.archiviata))} />
       </form>
+      {ogg && <OggettoComportamenti key={`b${ogg.id}`} dati={dati} ogg={ogg} busy={busy} fai={fai} />}
       {ogg && !ogg.archiviata && <DaiAPg ogg={ogg} />}
     </Scheda>
   );

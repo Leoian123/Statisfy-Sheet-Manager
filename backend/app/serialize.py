@@ -60,9 +60,9 @@ def stats_out(stats: list[dict], master: bool = True) -> list[dict]:
     applicati e scartati con il motivo."""
     out = []
     for r in stats:
-        # la colonna «Oggetti» resta nella forma della riga: dalla revisione 0049 vale 0, finché il pacchetto B non fa
-        # dare statistiche agli oggetti come a ogni altra fonte
-        riga = {**statistiche.pubblica(r), "oggetti": rules.clean(rules.num(r.get("oggetti"))), "note": r.get("note"),
+        # la colonna «Oggetti» si calcola in lettura dai modificatori che vengono dagli oggetti del portatore, come la
+        # colonna «Titoli» (pacchetto B, D164): non si salva
+        riga = {**statistiche.pubblica(r), "oggetti": rules.oggetti_di(r.get("mods")), "note": r.get("note"),
                 "total": rules.stat_total(r)}
         sp = rules.stat_spiegazione(r)
         if sp:

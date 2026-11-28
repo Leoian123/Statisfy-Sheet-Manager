@@ -25,6 +25,7 @@ from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
 from .routers import oggetti as rotte_oggetti
+from .routers import oggetti_pg as rotte_oggetti_pg
 from .seed import seed_if_empty
 
 
@@ -89,6 +90,7 @@ app.include_router(rotte_talenti.router)  # passo 10: il catalogo dei talenti e 
 app.include_router(rotte_devozione.router)  # D137: la devozione di un PG o di un PNG a un dio
 app.include_router(rotte_gruppi.router)  # D125: il gruppo
 app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
+app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

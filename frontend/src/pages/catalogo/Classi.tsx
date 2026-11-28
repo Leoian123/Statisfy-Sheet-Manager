@@ -130,11 +130,6 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
           <p className="xs muted">{AIUTO_BONUS}</p>
         </fieldset>
         {ereditati && <p className="hint ab-largo">{ereditati}.</p>}
-        {classe && classe.equip_iniziale.length > 0 && (
-          <p className="hint ab-largo" title="Gli oggetti non sono ancora voci del catalogo: l'equipaggiamento iniziale per ora si legge soltanto">
-            Equipaggiamento iniziale (alla creazione): {classe.equip_iniziale.map((e) => e.name).join(", ")}.
-          </p>
-        )}
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {classe && (
           <p className="hint ab-largo" title={classe.possessori.map((p) => p.nome).join(", ")}>

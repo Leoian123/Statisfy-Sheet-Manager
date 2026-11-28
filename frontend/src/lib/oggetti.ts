@@ -1,7 +1,55 @@
 // Gli oggetti nell'editor del catalogo: funzioni pure (testi delle righe, slot ↔ testo, percorsi delle categorie).
 // Nessuna regola di gioco: ciò che è valido lo decide il server. Ogni riferimento è un id.
 import type { CategoriaOggetto, DefinizioneOggetto } from "../api/oggetti.ts";
-import type { SlotDef, SlotKey } from "../api/types.ts";
+import type { IstanzaOggetto, SlotDef, SlotKey } from "../api/types.ts";
+
+// ---------------------------------------------------------------- le copie di un portatore (pacchetto B)
+
+/** Gli slot occupati dalle copie indossate, con l'istanza che li occupa (uno slot, un'istanza: D163). */
+export function slotOccupati(oggetti: IstanzaOggetto[]): Map<SlotKey, IstanzaOggetto> {
+  const out = new Map<SlotKey, IstanzaOggetto>();
+  for (const x of oggetti) for (const s of x.indossata) out.set(s, x);
+  return out;
+}
+
+/** L'alternativa (da 1) in cui indossarla senza togliere nulla: la prima con tutti gli slot liberi; altrimenti la
+ *  prima (quello che toglie lo dice il server). null se l'oggetto non si indossa. */
+export function alternativaLibera(x: IstanzaOggetto, oggetti: IstanzaOggetto[]): number | null {
+  const alt = x.slot ?? [];
+  if (!alt.length) return null;
+  const occ = slotOccupati(oggetti.filter((o) => o.id !== x.id));
+  const i = alt.findIndex((a) => a.every((s) => !occ.has(s)));
+  return i >= 0 ? i + 1 : 1;
+}
+
+/** Le copie che indossarla in quell'alternativa toglierebbe di dosso (per dirlo prima del gesto). */
+export function tolteIndossando(x: IstanzaOggetto, alternativa: number, oggetti: IstanzaOggetto[]): IstanzaOggetto[] {
+  const voluti = new Set(x.slot?.[alternativa - 1] ?? []);
+  return oggetti.filter((o) => o.id !== x.id && o.indossata.some((s) => voluti.has(s)));
+}
+
+/** D10, D30: i requisiti non raggiunti da leggere, «Livello 3 / 5 · STR 12 / 15»; "" se li raggiunge tutti. Non
+ *  vietano nulla: si mostrano soltanto. */
+export function requisitiMancantiTesto(x: IstanzaOggetto): string {
+  return (x.requisiti_mancanti ?? []).map((r) => `${r.codice} ${nf(r.attuale)} / ${nf(r.richiesto)}`).join(" · ");
+}
+
+/** Il dettaglio di una copia, da leggere passandoci sopra. */
+export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): string {
+  const req = requisitiMancantiTesto(x);
+  return [
+    x.descrizione,
+    x.slot?.length ? `Si indossa: ${slotTesto(x.slot, slot)}` : "",
+    x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "",
+    req ? `Requisiti non raggiunti (non vietano nulla): ${req}` : "",
+    ...(x.concede ?? []).map((t) => `Dà: ${t}`),
+    x.uso ? `Uso: ${x.uso.nome}${x.uso.consuma ? " · consuma 1" : ""} · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}` : "",
+    x.peso != null ? `Peso ${nf(x.peso)} kg` : "",
+    x.valore != null ? `Valore ${nf(x.valore)} corone` : "",
+    x.durabilita != null ? `Durabilità ${x.durabilita}${x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}` : "",
+    x.archiviato ? "Archiviato nel catalogo" : "",
+  ].filter(Boolean).join("\n");
+}
 
 /** Le alternative di slot come testo: «manoPrincipale+manoSecondaria» oppure «anello1 | anello2». */
 export function slotTesto(alt: SlotKey[][], defs: SlotDef[] = []): string {

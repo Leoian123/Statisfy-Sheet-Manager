@@ -31,7 +31,6 @@ export function dettaglioClasse(k: ClasseDef): string {
     k.madre ? `Specializzazione di ${k.madre}: ne eredita le concessioni vincolate` : "",
     `Rarità: ${k.rarita_nome || "non definita"}`,
     k.scelta_creazione ? CREAZIONE : "",
-    k.equip_iniziale.length ? `Equipaggiamento iniziale: ${k.equip_iniziale.map((e) => e.name).join(", ")}` : "",
     bonusDi(k.concessioni).length ? `Ai numeri: ${bonusTesti(k.concessioni).join(" · ")}` : "",
     k.concessioni.length ? `Concede: ${k.concessioni.map((c) => c.testo).join(" · ")}` : "",
     ereditatiTesto(k),

@@ -2,10 +2,13 @@
    id. Ogni concessione è **vincolata** (vale solo finché il personaggio ha la fonte) oppure no (gli viene consegnata
    una volta, e resta sua): un solo campo, predefinito «non vincolata» (D80). Le righe sono bozze di testo
    (lib/titoli.ts); che cosa una concessione fa lo decide solo il server.
-   D113: le stesse regole per ogni fonte. Un'abilità passiva concessa ha il campo «intensità» chiunque la conceda. */
-import type { Concedibili } from "../api/titoli";
+   D113: le stesse regole per ogni fonte. Un'abilità passiva concessa ha il campo «intensità» chiunque la conceda.
+   D170: si concede anche un oggetto del catalogo, con la quantità: si consegna una volta, mai vincolato.
+   D164: una fonte con stati (un oggetto, `stati`) dice per ogni riga quando vale: mentre è indossato (proposto) o
+   mentre è posseduto (anche dalla borsa: l'editor lo segnala). */
+import type { Concedibili, ValeSe } from "../api/titoli";
 import { norm } from "../lib/catalogo";
-import { avvisoSenzaLimite, bozzaConcVuota, oggettoDi, type BozzaConc } from "../lib/titoli";
+import { AVVISO_POSSEDUTO, avvisoSenzaLimite, bozzaConcVuota, NOMI_STATO, oggettoDi, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
 
 /** Che cosa dice il campo «intensità» di una passiva concessa, uguale per ogni fonte (D113). */
@@ -14,8 +17,10 @@ const AIUTO_INTENSITA = "L'intensità con cui la fonte concede l'abilità: è il
 /** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». `riapplicabile` = la fonte può
  *  arrivare di nuovo sullo stesso personaggio (uno status riapplicato): una consegna senza limite viene segnalata
  *  (D90: ogni nuovo arrivo consegna di nuovo). */
-export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile }: {
+export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile, stati }: {
   righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean; riapplicabile?: boolean;
+  /** D164: gli stati in cui la fonte si detiene (un oggetto); assenti per le altre fonti */
+  stati?: ValeSe[];
 }) {
   const LIMITE = `Quante volte al massimo uno stesso personaggio la riceve da ${fonte}. Vuoto = senza limite. Raggiunto il limite non riceve più nulla, nemmeno un insight`;
   const aiuto = `Vincolata: vale solo finché il personaggio ha ${fonte}, e segue ciò che scrivi qui. Non vincolata: la riceve una volta, quando riceve ${fonte}, e resta sua anche se lo perde`;
@@ -36,7 +41,9 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                 <select className="input md-quale" value={b.oggetto} aria-label={`Concessione ${i + 1}: che cosa`} disabled={disabled}
                         onChange={(e) => cambia(i, { oggetto: e.target.value,
                           // cambiando voce i numeri di quella di prima non restano attaccati alla riga
-                          ...(e.target.value !== b.oggetto ? { grado: "", stack: "", valore: "", durata: "" } : {}) })}>
+                          ...(e.target.value !== b.oggetto ? { grado: "", stack: "", valore: "", durata: "", quantita: "" } : {}),
+                          // D170: un oggetto concesso non è mai vincolato
+                          ...(e.target.value.startsWith("o:") ? { vincolata: false } : {}) })}>
                   <option value="">Scegli…</option>
                   <optgroup label="Abilità">
                     {ord(cat.abilita).filter((a) => !a.archiviata || b.oggetto === `a:${a.id}`)
@@ -46,11 +53,31 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                     {ord(cat.status).filter((s) => !s.archiviata || b.oggetto === `s:${s.id}`)
                       .map((s) => <option key={`s${s.id}`} value={`s:${s.id}`}>{s.nome}</option>)}
                   </optgroup>
+                  {(cat.oggetti ?? []).length > 0 && (
+                    <optgroup label="Oggetti">
+                      {ord(cat.oggetti ?? []).filter((x) => !x.archiviata || b.oggetto === `o:${x.id}`)
+                        .map((x) => <option key={`o${x.id}`} value={`o:${x.id}`}>{x.nome}</option>)}
+                    </optgroup>
+                  )}
                 </select>
-                <label className="ab-check small" title={aiuto}>
-                  <input type="checkbox" checked={b.vincolata} disabled={disabled} aria-label={`Concessione ${i + 1}: vincolata`}
-                         onChange={(e) => cambia(i, { vincolata: e.target.checked, ...(e.target.checked ? { durata: "" } : {}) })} /> vincolata
-                </label>
+                {stati && stati.length > 0 && (
+                  <select className="input md-val" value={b.vale_se ?? stati[0]} disabled={disabled} aria-label={`Concessione ${i + 1}: quando vale`}
+                          title="Quando vale: mentre l'oggetto è indossato, oppure mentre è posseduto (anche nella borsa)"
+                          onChange={(e) => cambia(i, { vale_se: e.target.value as ValeSe })}>
+                    {stati.map((s) => <option key={s} value={s}>{NOMI_STATO[s] ?? s}</option>)}
+                  </select>
+                )}
+                {stati && b.vale_se === "posseduto" && <span className="chip warn" title={AVVISO_POSSEDUTO}>anche dalla borsa</span>}
+                {o?.tipo === "oggetto" ? (
+                  <input className="input num md-val" inputMode="numeric" value={b.quantita ?? ""} disabled={disabled} placeholder="× 1"
+                         aria-label={`Concessione ${i + 1}: quantità`} title="Quante copie dell'oggetto si consegnano, una volta (D170). Vuoto = 1"
+                         onChange={(e) => cambia(i, { quantita: e.target.value })} />
+                ) : (
+                  <label className="ab-check small" title={aiuto}>
+                    <input type="checkbox" checked={b.vincolata} disabled={disabled} aria-label={`Concessione ${i + 1}: vincolata`}
+                           onChange={(e) => cambia(i, { vincolata: e.target.checked, ...(e.target.checked ? { durata: "" } : {}) })} /> vincolata
+                  </label>
+                )}
                 {o?.tipo === "abilita" && (
                   <input className="input num md-val" inputMode="numeric" value={b.grado} disabled={disabled} placeholder="grado I"
                          aria-label={`Concessione ${i + 1}: grado di partenza`} title={`Grado di partenza, da 1 a ${x}. Vuoto = I`}
@@ -85,7 +112,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
         </ul>
       )}
       <div className="row">
-        <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => onChange([...righe, bozzaConcVuota()])}>+ Concessione</button>
+        <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => onChange([...righe, bozzaConcVuota(stati)])}>+ Concessione</button>
         <span className="xs muted" title={aiuto}>Vincolata = solo finché ha {fonte} · non vincolata = la riceve una volta, e resta.</span>
       </div>
     </div>

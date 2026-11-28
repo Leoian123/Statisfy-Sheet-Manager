@@ -38,7 +38,9 @@ from .models import Character, DonoStatistica, FonteStatistica, Npc, Statistica,
 
 Portatore = Character | Npc
 # Le fonti che hanno una lista di statistiche (D113 §3, D137). Uno status agisce in proprio con i suoi modificatori (D113 §1)
-TIPI_FONTE = ("titolo", "talento", "classe", "razza", "dio")  # D137: il dio è una fonte come una classe
+# D137: il dio è una fonte come una classe; oggetti pacchetto B (D164): un oggetto anche, con le righe che valgono
+# mentre è indossato o mentre è posseduto
+TIPI_FONTE = ("titolo", "talento", "classe", "razza", "dio", "oggetto")
 MAX_RIGHE = 50
 VALORE_MAX = 1e9
 COLONNA = {Character: "pg_id", Npc: "npc_id"}
@@ -57,6 +59,8 @@ class RigaIn(BaseModel):
     statistica_id: int
     valore: float = Field(ge=-VALORE_MAX, le=VALORE_MAX, allow_inf_nan=False)
     vincolata: bool = False
+    # D164: per una fonte che ha stati (un oggetto) quando la riga vale; vuoto = «indossato». Per le altre, vuoto
+    vale_se: str | None = Field(None, max_length=20)
 
 
 def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
@@ -84,9 +88,10 @@ def _fonte(db: Session, fonte: Voce | int) -> Voce:
     return v
 
 
-def _valide(db: Session, righe: Any) -> list[dict]:
-    """Le righe controllate: {statistica_id, valore, vincolata}. Rifiuta una statistica che non c'è, un valore 0 o
-    non finito, una statistica ripetuta."""
+def _valide(db: Session, righe: Any, fonte: Voce | None = None) -> list[dict]:
+    """Le righe controllate: {statistica_id, valore, vincolata, vale_se}. Rifiuta una statistica che non c'è, un
+    valore 0 o non finito, una statistica ripetuta, uno stato che la fonte non ha (D164)."""
+    from . import concessioni  # import locale: concessioni usa questo modulo
     if righe is None:
         return []
     if isinstance(righe, (str, bytes, Mapping)) or not isinstance(righe, Iterable):
@@ -113,7 +118,8 @@ def _valide(db: Session, righe: Any) -> list[dict]:
         if sid in visti:
             raise StatisticheNonValide(f"Statistiche: {s.codice} compare due volte. Tienine una sola riga.")
         visti.add(sid)
-        out.append({"statistica_id": sid, "valore": float(v), "vincolata": vincolata})
+        vale_se = concessioni.vale_se_di(fonte, g.get("vale_se"), StatisticheNonValide) if fonte is not None else None
+        out.append({"statistica_id": sid, "valore": float(v), "vincolata": vincolata, "vale_se": vale_se})
     return out
 
 
@@ -128,15 +134,20 @@ def _nomi_statistiche(db: Session, ids: Iterable[int]) -> dict[int, tuple[str, s
         .where(Statistica.voce_id.in_(ids)))}
 
 
+NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto"}  # D164
+
+
 def testo(r: Mapping) -> str:
-    """Una riga da leggere: «STR +5 · finché ha la fonte», «Fortuna +10 · una volta, e resta»."""
+    """Una riga da leggere: «STR +5 · finché ha la fonte», «Fortuna +10 · una volta, e resta», «FED +30 · mentre è
+    indossato · finché ha la fonte»."""
     vinc = "finché ha la fonte" if r.get("vincolata") else "una volta, e resta"
-    return f"{r.get('codice') or r.get('nome') or 'statistica'} {_n(r.get('valore') or 0)} · {vinc}"
+    stato = f" · {NOMI_STATO[r['vale_se']]}" if r.get("vale_se") in NOMI_STATO else ""
+    return f"{r.get('codice') or r.get('nome') or 'statistica'} {_n(r.get('valore') or 0)}{stato} · {vinc}"
 
 
 def di_fonti(db: Session, fonte_ids: Iterable[int]) -> dict[int, list[dict]]:
-    """{id della fonte: [righe]}: {id, statistica_id, nome, codice, valore, vincolata, testo}, nell'ordine in cui sono
-    state scritte."""
+    """{id della fonte: [righe]}: {id, statistica_id, nome, codice, valore, vincolata, vale_se (D164; vuoto per le
+    fonti senza stati), testo}, nell'ordine in cui sono state scritte."""
     ids = list(fonte_ids)
     if not ids:
         return {}
@@ -146,7 +157,7 @@ def di_fonti(db: Session, fonte_ids: Iterable[int]) -> dict[int, list[dict]]:
     for r in righe:
         codice, nome = nomi.get(r.statistica_id, ("", ""))
         d = {"id": r.id, "statistica_id": r.statistica_id, "nome": nome, "codice": codice,
-             "valore": rules.clean(r.valore), "vincolata": bool(r.vincolata)}
+             "valore": rules.clean(r.valore), "vincolata": bool(r.vincolata), "vale_se": r.vale_se}
         out.setdefault(r.fonte_id, []).append({**d, "testo": testo(d)})
     return out
 
@@ -203,12 +214,13 @@ def bonus_fissi(righe: Iterable[Mapping] | None) -> dict[str, float]:
 
 # ---------------------------------------------------------------- scrittura
 
-def _detentori(db: Session, v: Voce) -> list:
-    """Chi detiene la fonte adesso: lo sa il registro delle fonti di app/concessioni.py, lo stesso che consegna le
-    concessioni non vincolate aggiunte dopo (`_propaga`)."""
+def _detentori(db: Session, v: Voce, vale_se: str | None = None) -> list:
+    """Chi detiene la fonte adesso (D164: nello stato in cui la riga vale): lo sa il registro delle fonti di
+    app/concessioni.py, lo stesso che consegna le concessioni non vincolate aggiunte dopo (`_propaga`)."""
     from . import concessioni  # import locale: concessioni chiama questo modulo
-    f = concessioni._fonti_registrate().get(v.tipo)
-    return list(f.detentori(db, v.id)) if f is not None else []
+    if v.tipo not in concessioni._fonti_registrate():
+        return []
+    return concessioni.detentori_nello_stato(db, v, vale_se)
 
 
 def imposta(db: Session, fonte: Voce | int, righe: Any) -> list[str]:
@@ -218,7 +230,7 @@ def imposta(db: Session, fonte: Voce | int, righe: Any) -> list[str]:
     una non vincolata non tocca i doni già fatti (come per le concessioni). Le vincolate valgono in lettura: nulla
     da fare. Ritorna le note."""
     v = _fonte(db, fonte)
-    volute = _valide(db, righe)
+    volute = _valide(db, righe, v)
     attuali = {r.statistica_id: r for r in db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id == v.id))}
     nuove: list[FonteStatistica] = []
     for g in volute:
@@ -228,17 +240,17 @@ def imposta(db: Session, fonte: Voce | int, righe: Any) -> list[str]:
             db.add(r)
             da_consegnare = not g["vincolata"]
         else:
-            da_consegnare = bool(r.vincolata) and not g["vincolata"]
-        r.valore, r.vincolata = g["valore"], g["vincolata"]
+            da_consegnare = (bool(r.vincolata) or r.vale_se != g["vale_se"]) and not g["vincolata"]
+        r.valore, r.vincolata, r.vale_se = g["valore"], g["vincolata"], g["vale_se"]
         if da_consegnare:
             nuove.append(r)
     for r in attuali.values():
         db.delete(r)
     db.flush()
     note: list[str] = []
-    if nuove:
-        for p in _detentori(db, v):
-            note += _dona(db, p, v, nuove)
+    for stato in dict.fromkeys(r.vale_se for r in nuove):  # D164: a chi la detiene nello stato in cui la riga vale
+        for p in _detentori(db, v, stato):
+            note += _dona(db, p, v, [r for r in nuove if r.vale_se == stato])
     return note
 
 
@@ -257,16 +269,17 @@ def _dona(db: Session, p: Portatore, v: Voce, righe: Iterable[FonteStatistica]) 
     return [f"{p.name} riceve {testi} ({v.nome}): resta suo anche se perde «{v.nome}»."]
 
 
-def consegna(db: Session, p: Portatore, fonte_id: int) -> list[str]:
+def consegna(db: Session, p: Portatore, fonte_id: int, *, stato: str | None = None) -> list[str]:
     """Il portatore ha appena ricevuto la fonte (`concessioni.acquisita`): ogni riga **non vincolata** della sua
     lista diventa un dono, che resta suo. Riceverla di nuovo consegna di nuovo. Una fonte senza lista (uno status)
-    non dà nulla qui. Ritorna le note."""
+    non dà nulla qui. `stato` (D164): per una fonte con stati, solo le righe che valgono nello stato in cui l'ha
+    appena ricevuta. Ritorna le note."""
     v = db.get(Voce, fonte_id)
     if v is None or v.tipo not in TIPI_FONTE:
         return []
-    righe = list(db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id == v.id,
-                                                          FonteStatistica.vincolata.is_(False))
-                            .order_by(FonteStatistica.id)))
+    q = select(FonteStatistica).where(FonteStatistica.fonte_id == v.id, FonteStatistica.vincolata.is_(False))
+    q = q.where(FonteStatistica.vale_se.is_(None) if stato is None else FonteStatistica.vale_se == stato)
+    righe = list(db.scalars(q.order_by(FonteStatistica.id)))
     return _dona(db, p, v, righe)
 
 
@@ -313,6 +326,8 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
     ordine = {fid: i for i, fid in enumerate(per_id)}
     for r in sorted(vinc, key=lambda r: (ordine[r.fonte_id], r.id)):
         f = per_id[r.fonte_id]
+        if not concessioni.vale_nello_stato(f, r.vale_se):  # D164: l'oggetto non è detenuto in quello stato
+            continue
         out.append(_mod(valore=r.valore, statistica_id=r.statistica_id, nome=nomi.get(r.statistica_id, ("", "statistica"))[1],
                         fonte={"id": f["voce_id"], "tipo": f["tipo"], "nome": f["nome"], "detenuta": f["tipo"]},
                         vincolata=True,
