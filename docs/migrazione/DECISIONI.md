@@ -606,6 +606,8 @@ Le colonne `analoga_id` e `opposta_id` di `sfera` si tolgono.
 
 ## D41 — Tipi di danno (corregge D3)
 
+> **Precisata da D200.** In un miracolo i tipi ammessi sono quelli di sistema, le sfere, il dominio del dio e il suo ramo.
+
 **La sfera non è l'unica fonte dei tipi di danno.** Un tipo di danno è sempre un riferimento per id all'entità da cui nasce, oppure uno dei tre tipi di sistema. Non esiste un elenco libero di nomi.
 
 | Origine | Esempi | Da dove viene |
@@ -650,6 +652,8 @@ Una trasformazione toglie ogni status di categoria `forma`, comunque sia arrivat
 Gli status di partenza ricevono durate suggerite proposte da chi implementa (seed provvisorio, D26), modificabili dall'editor.
 
 ## D48 — Danno e cura a turno anche fuori dagli scontri
+
+> **Estesa da D198.** Anche l'effetto a turno di una passiva agisce per il tempo trascorso.
 
 Veleno, Bruciatura, Sanguinamento e Rigenerazione agiscono per il tempo trascorso, fino alla scadenza (3 turni rimasti = 3 scatti).
 
@@ -2298,6 +2302,24 @@ Punto non deciso di richieste. Conferma il programma.
 
 Punto non deciso di richieste. Conferma il programma.
 - Una combinazione identica ancora in attesa non si ripete; una sola proposta di evoluzione in attesa per abilità; ogni giocatore ha un tetto di richieste aperte e giornaliere.
+
+## D198 — L'effetto a turno di una passiva agisce anche fuori dagli scontri
+
+Punto non deciso di tempo e durate (DA_RIVEDERE «D112», punto 19). Estende D48 alle passive.
+- Quando il Master fa passare il tempo fuori dagli scontri, l'effetto a turno di una passiva (danno o cura) scatta per il tempo trascorso, un turno alla volta, come per gli status: tanti scatti quanti turni ci stanno.
+- Una passiva non scade: scatta finché il portatore la ha.
+
+## D199 — Un effetto aggiunto a un miracolo può usare la potenza di quel miracolo
+
+Domanda nata implementando D113 (varianti come fonti).
+- Un effetto che un'abilità passiva aggiunge a un miracolo in uso (una variante, o qualunque passiva che aggiunge effetti) può avere come base la potenza di quel miracolo.
+
+## D200 — I tipi di danno ammessi in un miracolo
+
+Domanda nata implementando D113. Precisa D41.
+- Il tipo di danno di un miracolo, e degli effetti che le sue varianti aggiungono, si sceglie quando lo si scrive e resta quello scritto.
+- Si sceglie solo fra i tipi ammessi dal dio del miracolo: i tipi di sistema (fisico, magico, puro), le sfere, il dominio del dio e tutto il ramo che ne deriva. Non i domini fratelli né ciò che deriva da loro.
+- Esempio: un dio della luce concede danno di luce e dei domini derivati dalla luce, non di un dominio fratello.
 
 ---
 
