@@ -227,7 +227,7 @@ def dei_seed() -> list[dict]:
     from app.dei import SEED_DEI
     domini = {d["nome"]: d for d in domini_seed()}
     per_id = {d["id"]: d["nome"] for d in domini.values()}
-    return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "domain_id": domini[g["domain"]]["id"],
+    return [{**g, "id": 401 + i, "domain_id": domini[g["domain"]]["id"],
              "domain_root": per_id[domini[g["domain"]]["catena"][-1]], "archiviata": False}
             for i, g in enumerate(SEED_DEI)]
 

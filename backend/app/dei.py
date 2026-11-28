@@ -32,7 +32,7 @@ CHIAVE_MAX = 40
 # scrive nei DB esistenti, con i domini di D152 (revisione 0047). È l'elenco che fino al passo 4 stava in rules.py
 # (GODS), copiato com'era.
 SEED_DEI = [
-    {"key": "luxor", "name": "Luxor", "domain": "Luce", "origin": True, "epithet": "Il Padre Luminoso", "sphere": "Ordine e giustizia; i suoi templi sono di cristallo puro",
+    {"key": "luxor", "name": "Luxor", "domain": "Luce", "epithet": "Il Padre Luminoso", "sphere": "Ordine e giustizia; i suoi templi sono di cristallo puro",
      "tone": "Solenne, inflessibile, giudica secondo la legge", "affine": ["protezione", "castigo", "rivelazione", "benedizione"],
      "vows": ["Non mentire sotto giuramento", "Non negare giustizia a chi la chiede", "Rispettare l'ordine legittimo"]},
     {"key": "solaria", "name": "Solaria", "domain": "Sole", "epithet": "La Madre Solare", "sphere": "Protezione dei giusti e dei valorosi; a Qadesh è figlia di Luxor, meno pura del padre",
@@ -44,7 +44,7 @@ SEED_DEI = [
     {"key": "ferrum", "name": "Ferrum", "domain": "Forgia", "epithet": "Il Fabbro Divino", "sphere": "Forgiò le prime armi e insegnò l'arte agli umani",
      "tone": "Pratico e burbero, rispetta il lavoro ben fatto", "affine": ["benedizione", "protezione"],
      "vows": ["Non rompere l'opera di un altro per invidia", "Onorare ogni dono con il lavoro"]},
-    {"key": "umbranis", "name": "Umbranis", "domain": "Ombra", "origin": True, "epithet": "L'Imperatrice del Vuoto (detta anche Umbris)", "sphere": "Tessitrice del destino e del caos",
+    {"key": "umbranis", "name": "Umbranis", "domain": "Ombra", "epithet": "L'Imperatrice del Vuoto (detta anche Umbris)", "sphere": "Tessitrice del destino e del caos",
      "tone": "Enigmatica e capricciosa", "affine": ["rivelazione", "castigo", "intercessione"],
      "vows": ["Non opporsi al destino rivelato", "Lasciare sempre una scelta al caso"]},
     {"key": "morteus", "name": "Morteus", "domain": "Morte", "epithet": "Il Giudice Finale", "sphere": "Pesa le anime e decide il loro destino ultraterreno",
@@ -67,9 +67,9 @@ SEED_ALIAS = {"umbranis": ["Umbris"]}
 SEED_GENITORI = {"solaria": "luxor", "verdania": "luxor", "ferrum": "luxor",
                  "morteus": "umbranis", "tempestus": "umbranis", "venenum": "umbranis"}
 
-# D152: un dio nuovo nasce con un dominio suo, derivato dal dominio di questo dio («Luce», il dominio di Luxor). Il
-# dio si trova per chiave, che non cambia mai: il Master può rinominare Luxor e «Luce» (scelta 3031). Se il dio non
-# c'è, il dominio nuovo non deriva da nessuno.
+# D152, D157: un dio nuovo nasce con un dominio suo, derivato dal dominio di questo dio («Luce», il dominio di Luxor)
+# se c'è e non è archiviato; altrimenti da un altro dominio radice non archiviato (`dominio_di_partenza`). Il dio si
+# trova per chiave, che non cambia mai: il Master può rinominare Luxor e «Luce» (scelta 3031).
 DIO_DI_PARTENZA = "luxor"
 
 _MANCA = object()  # campo non indicato
@@ -132,14 +132,19 @@ def _genitore_valido(db: Session, dominio_id: int | None, genitore_id) -> int | 
     return genitore_id
 
 
-def _nome_di_partenza(db: Session, nome_dio: str) -> str:
-    """Il nome del dominio di un dio nuovo, se non se ne indica uno: «Dominio di <nome>», reso unico (scelta 3032)."""
-    base = f"Dominio di {str(nome_dio or '').strip()}"
-    nome, n = base, 1
-    while catalogo.trova(db, "dominio", nome) is not None:
-        n += 1
-        nome = f"{base} {n}"
-    return nome
+def dominio_di_partenza(db: Session) -> int | None:
+    """Da quale dominio deriva un dio nuovo se il Master non lo indica (D157, che precisa D152): «Luce», il dominio di
+    Luxor (trovato per chiave del dio, scelta 3031), se c'è e non è archiviato; altrimenti il primo dominio radice
+    (senza genitore) non archiviato, per id; se non ce n'è nessuno, None (non deriva da nessuno). Il Master cambia il
+    genitore."""
+    luxor = per_chiave(db, DIO_DI_PARTENZA)
+    luce = db.get(Dominio, luxor.dominio_id) if luxor is not None else None
+    if luce is not None and luce.voce.stato != "archiviata":
+        return luce.voce_id
+    for d in db.scalars(select(Dominio).where(Dominio.genitore_id.is_(None)).order_by(Dominio.voce_id)):
+        if d.voce.stato != "archiviata":
+            return d.voce_id
+    return None
 
 
 def _nuovo_dominio(db: Session, nome: str, genitore_id: int | None, *, creata_da: int | None = None) -> Dominio:
@@ -159,23 +164,23 @@ def definizioni(db: Session) -> list[dict]:
     dio archiviato lo conserva). La forma è descritta in rules.py («Gli dei»). `domain` è il nome del dominio divino,
     `domain_id` il suo id, `domain_root` il nome del dominio da cui il suo deriva per primo (D152: «Luce» per Solaria;
     il suo stesso se non deriva da nessuno); `alias` = gli altri nomi (anche quelli che aveva prima di essere
-    rinominato: `per_nome` lo ritrova anche da quelli)."""
+    rinominato: `per_nome` lo ritrova anche da quelli). Nessun flag «originario» (D155): è originario il dio il cui
+    dominio non ha genitore, quello con `domain_root` uguale a `domain`."""
     tutti = _tutti(db)
     alias = catalogo.alias_di(db, [g.voce_id for g in tutti])
     radici = _radici(db)
     return [{"id": g.voce_id, "key": g.chiave, "name": g.voce.nome, "alias": alias.get(g.voce_id, []),
              "domain": g.dominio_rif.voce.nome if g.dominio_rif else "", "domain_id": g.dominio_id,
              "domain_root": radici.get(g.dominio_id, ""),
-             "origin": bool(g.originario),
              "epithet": g.epiteto, "sphere": g.voce.descrizione or "", "tone": g.tono, "affine": list(g.affini or []),
              "vows": list(g.voti or []), "archiviata": g.voce.stato == "archiviata"} for g in tutti]
 
 
 def pubblici(defs: list[dict]) -> list[dict]:
-    """Gli dei che si possono scegliere, come la Forgia li riceve da sempre: senza id, e `origin` solo se lo è.
-    `domain_root` = il dominio da cui il suo deriva per primo (D152): la Forgia raggruppa gli dei per albero."""
+    """Gli dei che si possono scegliere, come la Forgia li riceve da sempre: senza id. `domain_root` = il dominio da cui
+    il suo deriva per primo (D152): la Forgia raggruppa gli dei per albero. Niente `origin` (D155): lo dice l'albero."""
     return [{"key": d["key"], "name": d["name"], "domain": d["domain"],
-             "domain_root": d.get("domain_root") or d["domain"], **({"origin": True} if d["origin"] else {}),
+             "domain_root": d.get("domain_root") or d["domain"],
              "epithet": d["epithet"], "sphere": d["sphere"], "tone": d["tone"], "affine": list(d["affine"]),
              "vows": list(d["vows"])} for d in defs if not d["archiviata"]]
 
@@ -206,11 +211,11 @@ def _testi(valori, cosa: str) -> list[str]:
 
 def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_genitore_id=_MANCA, epiteto: str = "",
          tono: str = "", ambito: str | None = None, voti: list[str] | None = None, affini: list[str] | None = None,
-         originario: bool = False, creata_da: int | None = None) -> Dio:
+         creata_da: int | None = None) -> Dio:
     """Nuovo dio del catalogo (voce + dio). `ambito` è ciò su cui regna (la descrizione della voce); `affini` = le
-    nature di miracolo del suo dominio. **Il dio nasce con il suo dominio (D152)**: `dominio` ne è il nome (vuoto =
-    «Dominio di <nome>», scelta 3032), `dominio_genitore_id` il dominio da cui deriva (non indicato = quello di Luxor,
-    «Luce»; `None` = da nessuno). Un dominio con quel nome che non è di nessun dio diventa il suo; uno che è già di un
+    nature di miracolo del suo dominio. **Il dio nasce con il suo dominio (D152)**: `dominio` ne è il nome, obbligatorio
+    (D158: senza, il dio non si salva; nessun nome di partenza), `dominio_genitore_id` il dominio da cui deriva (non
+    indicato = `dominio_di_partenza`, D157; `None` = da nessuno). Un dominio con quel nome che non è di nessun dio diventa il suo; uno che è già di un
     altro dio no: ogni dominio è di un dio solo."""
     chiave = str(chiave or "").strip()
     if not chiave or len(chiave) > CHIAVE_MAX:
@@ -218,15 +223,16 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_geni
     if per_chiave(db, chiave) is not None:
         raise DioNonValido(f"Esiste già un dio con la chiave {chiave}.")
     voti, affini = _testi(voti or [], "Voti"), _testi(affini or [], "Nature affini")
+    nome_dominio = str(dominio or "").strip()
+    if not nome_dominio:
+        raise DioNonValido("Dai un nome al suo dominio: senza dominio il dio non si salva (D158).")
     if dominio_genitore_id is _MANCA:
-        luxor = per_chiave(db, DIO_DI_PARTENZA)
-        dominio_genitore_id = luxor.dominio_id if luxor is not None else None
+        dominio_genitore_id = dominio_di_partenza(db)
     genitore = _genitore_valido(db, None, dominio_genitore_id)
     try:
         voce = catalogo.crea(db, "dio", nome, descrizione=ambito, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise DioNonValido(f"{chiave}: {e}") from None
-    nome_dominio = str(dominio or "").strip() or _nome_di_partenza(db, voce.nome)
     esistente = catalogo.trova(db, "dominio", nome_dominio)
     d = db.get(Dominio, esistente.id) if esistente is not None else None
     if d is not None:
@@ -237,8 +243,7 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_geni
     else:
         d = _nuovo_dominio(db, nome_dominio, genitore, creata_da=creata_da)
     g = Dio(voce_id=voce.id, chiave=chiave, dominio_id=d.voce_id, epiteto=str(epiteto or "").strip(),
-            tono=str(tono or "").strip(), voti=voti, affini=affini,
-            originario=bool(originario), voce=voce)
+            tono=str(tono or "").strip(), voti=voti, affini=affini, voce=voce)
     db.add(g)
     db.flush()
     db.refresh(g)
@@ -301,14 +306,14 @@ def chiave_nuova(db: Session, nome: str) -> str:
 
 def per_editor(db: Session) -> list[dict]:
     """Gli dei per l'editor, archiviati compresi: [{id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito,
-    voti, affini, originario, alias, archiviata}]."""
+    voti, affini, alias, archiviata}]. Niente «originario» (D155): lo dice l'albero dei domini."""
     return [{"id": d["id"], "chiave": d["key"], "nome": d["name"], "dominio_id": d["domain_id"], "dominio": d["domain"],
              "epiteto": d["epithet"], "tono": d["tone"], "ambito": d["sphere"], "voti": d["vows"], "affini": d["affine"],
-             "originario": d["origin"], "alias": d["alias"], "archiviata": d["archiviata"]} for d in definizioni(db)]
+             "alias": d["alias"], "archiviata": d["archiviata"]} for d in definizioni(db)]
 
 
 def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epiteto=_MANCA, tono=_MANCA, ambito=_MANCA,
-             voti=_MANCA, affini=_MANCA, originario=_MANCA, alias=_MANCA) -> Dio:
+             voti=_MANCA, affini=_MANCA, alias=_MANCA) -> Dio:
     """Cambia un dio del catalogo. La chiave non cambia mai (è ciò che le bozze della Forgia salvano). Cambiando il
     nome, quello di prima resta fra gli altri nomi. Il dominio è suo e resta suo (D152, D141): non si toglie né si
     scambia con quello di un altro dio; si rinomina e si sposta nell'albero con `modifica_dominio`. `dominio_id`
@@ -331,15 +336,15 @@ def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epitet
         g.voti = _testi(voti or [], "Voti")
     if affini is not _MANCA:
         g.affini = nature(affini)
-    if originario is not _MANCA:
-        g.originario = bool(originario)
     db.flush()
     db.refresh(g)
     return g
 
 
 def archivia(db: Session, dio_id: int, archiviata: bool = True) -> Dio:
-    """Un dio archiviato non si propone più (Forgia, miracoli nuovi); i miracoli che concede lo conservano."""
+    """Un dio archiviato non si propone più (Forgia, miracoli nuovi); i miracoli che concede lo conservano. Il suo
+    dominio non cambia (D156): dio e dominio si archiviano separati, e l'editor propone al Master di fare lo stesso
+    con l'altro."""
     g = _esiste(db, dio_id)
     catalogo.imposta_stato(db, g.voce, archiviata)
     return g
@@ -378,7 +383,7 @@ def modifica_dominio(db: Session, dominio_id: int, *, nome=_MANCA, descrizione=_
 
 def archivia_dominio(db: Session, dominio_id: int, archiviata: bool = True) -> Dominio:
     """Un dominio archiviato non si propone più fra i tipi di danno fra cui scegliere; il suo dio e le meccaniche che
-    ne infliggono il danno lo conservano."""
+    ne infliggono il danno lo conservano. Il suo dio non cambia (D156: si archiviano separati)."""
     d = _dominio(db, dominio_id)
     catalogo.imposta_stato(db, d.voce, archiviata)
     return d
@@ -398,6 +403,6 @@ def assicura_seed(db: Session) -> None:
         padre = SEED_GENITORI.get(g["key"])
         d = crea(db, g["key"], g["name"], dominio=g["domain"], dominio_genitore_id=nati[padre] if padre else None,
                  epiteto=g["epithet"], tono=g["tone"], ambito=g["sphere"],
-                 voti=g["vows"], affini=g["affine"], originario=bool(g.get("origin")))
+                 voti=g["vows"], affini=g["affine"])
         for alias in SEED_ALIAS.get(g["key"], ()):
             catalogo.aggiungi_alias(db, d.voce, alias)

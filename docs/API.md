@@ -1141,14 +1141,19 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   proposta, `null` glielo toglie (D56). Ce n'è uno solo per ruolo.
 
 **Magia.** `SezMagia = {id?, note?, sfere: [SferaDef], domini: [{id, nome, descrizione, alias, archiviata, genitore_id,
-genitore, dio_id, dio}], dei:
+genitore, dio_id, dio}], dominio_di_partenza, dei:
 [DioDef], giudizi: [{key, nome, tono}], nature: [{key, nome, testo}], concedibili, statistiche_catalogo}` (D137:
 `concedibili` e `statistiche_catalogo` come per i titoli; `note` = ciò che una modifica di un dio ha fatto ai devoti).
+`dominio_di_partenza` (D157) = l'id del dominio da cui deriva un dio nuovo se non si indica: «Luce» (il dominio di
+Luxor, per chiave) se c'è e non è archiviata, altrimenti il primo dominio radice non archiviato, per id; `null` se non
+ce n'è.
 - `SferaDef = {id, codice, nome, elemento, campo, pura, compat_predefinita, giudizi: {"<id sfera>": "S"|"N"|"W"|"D"},
   nota_compat, metamagia_nome, metamagia_testo, note_gradi, alias, archiviata}`. Per le sfere senza un giudizio
   scritto vale `compat_predefinita`.
-- `DioDef = {id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito, voti, affini, originario, alias, archiviata,
-  statistiche: StatisticaFonte[], concessioni: Concessione[], devoti: [{tipo: "pg"|"png", id, nome}]}` (D137).
+- `DioDef = {id, chiave, nome, dominio_id, dominio, epiteto, tono, ambito, voti, affini, alias, archiviata,
+  statistiche: StatisticaFonte[], concessioni: Concessione[], devoti: [{tipo: "pg"|"png", id, nome}]}` (D137). Niente
+  `originario` (D155): è originario il dio il cui dominio non ha genitore. Anche `GET /api/forge/meta` → `gods[*]` non ha
+  più `origin`: è originario chi ha `domain_root` uguale a `domain`.
 - `GET /api/catalogo/magia` → `SezMagia`.
 - `POST /api/catalogo/sfere` `{codice, nome?, elemento?, campo?, compat_predefinita?, nota_compat?, metamagia_nome?,
   metamagia_testo?, pura?, note_gradi?, alias?, giudizi?}` → 201. La sfera nuova è subito un tipo di danno (D41) e
@@ -1159,15 +1164,17 @@ genitore, dio_id, dio}], dei:
   /api/catalogo/domini`). `PATCH /api/catalogo/domini/{id}` `{nome?, descrizione?, alias?, genitore_id?}`:
   `genitore_id` = il dominio da cui deriva (`null` = da nessuno); se stesso o un suo discendente → 422. Nelle voci di
   `domini`: `genitore` = il nome del genitore, `dio_id` e `dio` = il suo dio.
-- `POST /api/catalogo/dei` `{nome, dominio?, dominio_genitore_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
-  originario?, alias?, statistiche?, concessioni?, bonus?}` → 201; `PATCH /api/catalogo/dei/{id}`. La `chiave` la
+- `POST /api/catalogo/dei` `{nome, dominio, dominio_genitore_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
+  alias?, statistiche?, concessioni?, bonus?}` → 201 (`originario` → 422: il campo non c'è più, D155); `PATCH /api/catalogo/dei/{id}`. La `chiave` la
   sceglie il programma e non cambia. **D137**: `statistiche`, `concessioni` e `bonus` sono ciò che il dio dà, con la
   forma e le regole dei titoli (le righe si mandano tutte; i `bonus` si aggiungono); `modificatori` non vuoto → 422.
   Un cambiamento vale subito per tutti i devoti (D135); la risposta ha `note`.
-  **D152**: il dio nasce con il suo dominio: `dominio` = il nome (vuoto: «Dominio di <nome>»; il nome di un altro tipo
-  di danno → 422), `dominio_genitore_id` = da quale dominio deriva (non indicato: quello di Luxor, «Luce», trovato per
-  chiave del dio; `null`: da nessuno). Nel `PATCH` del dio `dominio_id` diverso dal suo → 422, `null` → 422 (D141: il
+  **D152**: il dio nasce con il suo dominio: `dominio` = il nome, obbligatorio (D158: mancante o vuoto → 422 «Dai un
+  nome al suo dominio…», nessun nome di partenza; il nome di un altro tipo di danno → 422), `dominio_genitore_id` = da
+  quale dominio deriva (non indicato: `dominio_di_partenza`, D157; `null`: da nessuno). Nel `PATCH` del dio `dominio_id` diverso dal suo → 422, `null` → 422 (D141: il
   dominio non si toglie né si scambia; si rinomina e si sposta con `PATCH /domini/{id}`).
+- **D156**: `POST /api/catalogo/dei/{id}/archivia|ripristina` e `POST /api/catalogo/domini/{id}/archivia|ripristina`
+  toccano solo la voce indicata: dio e dominio si archiviano separati. L'editor propone di fare lo stesso con l'altro.
 - Una sfera, un dominio e uno status che infligge un danno suo sono tipi di danno: uno nuovo non può prendere il nome
   di un altro (422). Rinominando un dio o un dominio, il nome di prima resta fra gli altri nomi.
 

@@ -166,9 +166,9 @@ def risolvi(db: Session, tk: Ticket, esito: str, *, decisore: User, contenuto: d
 
 
 def ritira(db: Session, tk: Ticket, motivazione: str) -> Ticket:
-    """D150: il programma chiude una richiesta in attesa che non ha più ragione d'essere (un insight annullato ha
-    riportato sotto X l'istanza della specializzazione). Si riusa lo stato `ritirata` (D24), senza esito: nessuno ha
-    deciso. Chi l'ha aperta e chi la riceve la ritrovano da leggere, con la motivazione."""
+    """D150, D153: il programma chiude una richiesta in attesa che non ha più ragione d'essere (l'istanza della
+    specializzazione è tornata sotto X, per qualunque via: D154). È `ritirata` (D24 precisata da D153: vale anche per
+    la richiesta che si chiude da sola, chiunque l'abbia aperta), senza esito: nessuno ha deciso. Chi l'ha aperta e chi la riceve la ritrovano da leggere, con la motivazione."""
     if tk.kind != KIND or not tk.decisione_tipo:
         raise DecisioneNonValida("Non è una richiesta di decisione.")
     if tk.status not in APERTE:

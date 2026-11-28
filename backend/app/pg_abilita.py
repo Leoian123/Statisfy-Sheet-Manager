@@ -277,9 +277,14 @@ def riallinea(db: Session, p: Portatore, abilita_id: int, *, appena: PgAbilita |
     return nodo
 
 
-def _riallinea_di(db: Session, r: PgAbilita) -> None:
+def _riallinea_di(db: Session, r: PgAbilita, *, sotto: bool = True) -> None:
+    """Dopo una scrittura del grado di `r`: la riallinea al nodo padroneggiato (D100) e dice a chi si è registrato
+    se l'istanza è al grado X (D139) o sotto (D154). `sotto=False` solo per una scrittura di passaggio, che sarà
+    subito riscritta (`riporta(..., tolto=False)`): lo stato di mezzo non chiude nulla."""
     riallinea(db, portatore_di(db, r), r.abilita_id, appena=r)
     _arrivata(db, r)
+    if sotto:
+        _sotto_x(db, r)
 
 
 # D139: chi deve sapere che un'istanza del personaggio è al grado X dopo una scrittura del suo grado. Lo registra
@@ -307,22 +312,21 @@ def _arrivata(db: Session, r: PgAbilita) -> None:
         fn(db, r)
 
 
-# D150: chi deve sapere che un insight tolto ha riportato un'istanza del personaggio sotto il grado X. Lo registra
-# app/richieste_abilita.py (chiude la richiesta di specializzazione in attesa per lei).
+# D150, D154: chi deve sapere che un'istanza del personaggio è sotto il grado X dopo una scrittura del suo grado. Lo
+# registra app/richieste_abilita.py (chiude la richiesta di specializzazione in attesa per lei).
 _SOTTO_X: list[Callable[[Session, PgAbilita], Any]] = []
 
 
 def quando_torna_sotto_x(fn: Callable[[Session, PgAbilita], Any]) -> Callable[[Session, PgAbilita], Any]:
-    """Registra `fn(db, istanza)`, chiamata quando un insight tolto (annullato, cambiato, scambiato con un nuovo
-    percorso o con un'istanza separata: app/insight.py) lascia un'istanza del personaggio sotto il grado X (D150).
-    `fn` deve essere idempotente."""
+    """Registra `fn(db, istanza)`, chiamata dopo ogni scrittura del grado di un'istanza del personaggio che la lascia
+    sotto il grado X, **qualunque sia la via** (D154, che estende D150): un insight tolto o cambiato (app/insight.py),
+    il Master che abbassa il grado a mano (`imposta`), ogni altra scrittura che passa da `_riallinea_di`. Si chiama
+    anche quando l'istanza era già sotto X: `fn` deve essere idempotente e non fare nulla se non ha nulla da chiudere."""
     _SOTTO_X.append(fn)
     return fn
 
 
-def insight_tolto(db: Session, r: PgAbilita) -> None:
-    """Un insight su `r` è stato tolto o cambiato (solo app/insight.py): se `r` è ora sotto X lo dice a chi si è
-    registrato con `quando_torna_sotto_x` (D150)."""
+def _sotto_x(db: Session, r: PgAbilita) -> None:
     if r.concessione_id is not None or r.particolarita_id is not None or not _SOTTO_X:
         return
     a = AB.per_id(db, r.abilita_id)
@@ -330,6 +334,12 @@ def insight_tolto(db: Session, r: PgAbilita) -> None:
         return
     for fn in list(_SOTTO_X):
         fn(db, r)
+
+
+def insight_tolto(db: Session, r: PgAbilita) -> None:
+    """Un insight su `r` è stato cambiato (solo app/insight.py, alla fine della riscrittura): se `r` è ora sotto X lo
+    dice a chi si è registrato con `quando_torna_sotto_x` (D150, D154)."""
+    _sotto_x(db, r)
 
 
 def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
@@ -1525,14 +1535,12 @@ def sale_a(db: Session, r: PgAbilita, grado: int, punti: float | None = None) ->
 
 def riporta(db: Session, r: PgAbilita, grado: int, pct: float, *, tolto: bool = True) -> None:
     """Riporta un'istanza personale al grado e alla percentuale che aveva prima di un insight annullato. Solo
-    app/insight.py. `tolto` = l'insight è tolto davvero (D150: se l'istanza torna sotto X lo si dice con
-    `insight_tolto`); `False` quando lo si toglie solo per riscriverlo subito (`insight.modifica`), che lo dice alla
-    fine."""
+    app/insight.py. `tolto` = l'insight è tolto davvero (D150, D154: se l'istanza torna sotto X lo si dice a chi si è
+    registrato con `quando_torna_sotto_x`); `False` quando lo si toglie solo per riscriverlo subito
+    (`insight.modifica`), che lo dice alla fine."""
     r.grado, r.pct = _grado(int(grado), x_di(AB.per_id(db, r.abilita_id))), _pct(float(pct))
     db.flush()
-    _riallinea_di(db, r)  # D100: se l'insight l'aveva portata a X e fusa, torna in apprendimento
-    if tolto:
-        insight_tolto(db, r)
+    _riallinea_di(db, r, sotto=tolto)  # D100: se l'insight l'aveva portata a X e fusa, torna in apprendimento
 
 
 # ---------------------------------------------------------------- scrittura: le particolarità

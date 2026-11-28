@@ -464,15 +464,16 @@ PA.quando_arriva_a_x(lambda db, r: alla_chiusura(db, r, master_id=decisioni.mast
 
 
 def al_ritorno_sotto_x(db: Session, r: PgAbilita) -> Ticket | None:
-    """D150: un insight tolto ha riportato l'istanza sotto X. La richiesta di specializzazione in attesa per lei si
-    chiude da sola (`decisioni.ritira`). Se l'istanza tornerà a X se ne aprirà una nuova (D149)."""
+    """D150, D154: una scrittura del grado (un insight tolto, il Master che lo abbassa a mano, qualunque altra via) ha
+    lasciato l'istanza sotto X. La richiesta di specializzazione in attesa per lei non ha più motivo e si chiude da
+    sola come `ritirata` (D153, `decisioni.ritira`). Se l'istanza tornerà a X se ne aprirà una nuova (D149)."""
     t = _aperta(db, SPECIALIZZAZIONE, r.id)
     if t is None:
         return None
     a = AB.per_id(db, r.abilita_id)
-    return decisioni.ritira(db, t, f"Chiusa da sola: l'insight che aveva portato «{a.voce.nome}» al grado X è stato "
-                                   f"tolto, e l'istanza è tornata al grado {r.grado}. Se tornerà a X se ne aprirà una "
-                                   "nuova (D150).")
+    return decisioni.ritira(db, t, f"Chiusa da sola: «{a.voce.nome}» è tornata al grado {r.grado}, sotto il grado X, "
+                                   "e la specializzazione non ha più motivo. Se tornerà a X se ne aprirà una nuova "
+                                   "(D150, D154).")
 
 
 PA.quando_torna_sotto_x(al_ritorno_sotto_x)

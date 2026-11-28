@@ -435,7 +435,6 @@ class DioIn(Corpo):
     ambito: str | None = Testo
     voti: list[str] | None = Voti
     affini: list[str] | None = Field(None, max_length=20)
-    originario: bool = False
     alias: list[str] | None = Alias
     statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
@@ -451,7 +450,6 @@ class DioModifica(Corpo):
     ambito: str | None = Testo
     voti: list[str] | None = Voti
     affini: list[str] | None = Field(None, max_length=20)
-    originario: bool | None = None
     alias: list[str] | None = Alias
     statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
@@ -461,7 +459,9 @@ class DioModifica(Corpo):
 
 def _magia(db: Session, **extra) -> dict:
     # D137: ogni dio con ciò che dà (statistiche, concessioni) e chi gli è devoto; ciò che l'editor può concedere
+    # D157: da quale dominio deriva un dio nuovo se il Master non lo cambia (l'editor lo mostra già scelto)
     return {**extra, "sfere": sfere.per_editor(db), "domini": dei.domini_editor(db),
+            "dominio_di_partenza": dei.dominio_di_partenza(db),
             "dei": devozione.con_tratti(db, dei.per_editor(db)), **devozione.per_editor(db),
             "giudizi": [{"key": k, "nome": v["name"], "tono": v["tone"]} for k, v in rules.COMPAT_LEVELS.items()],
             "nature": [{"key": n["key"], "nome": n["name"], "testo": n["text"]} for n in rules.MIRACLE_NATURES]}
@@ -562,7 +562,7 @@ def crea_dio(data: DioIn, user: User = Depends(current_user), db: Session = Depe
     genitore = {"dominio_genitore_id": data.dominio_genitore_id} if "dominio_genitore_id" in data.model_fields_set else {}
     g = _fai(dei.crea, db, dei.chiave_nuova(db, data.nome), data.nome, dominio=data.dominio or "", **genitore,
              epiteto=data.epiteto or "", tono=data.tono or "", ambito=(data.ambito or "").strip() or None,
-             voti=data.voti or [], affini=affini, originario=data.originario, creata_da=user.id)
+             voti=data.voti or [], affini=affini, creata_da=user.id)
     _fai(dei.modifica, db, g.voce_id, alias=data.alias or ())
     note = _fai(devozione.tratti, db, g.voce_id, creata_da=user.id, **_tratti_dio(data))
     db.commit()
@@ -591,7 +591,7 @@ def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_us
     nome, quello di prima resta fra gli altri nomi. Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137)
     vale subito per tutti i suoi devoti (D135): le note dicono che cosa è stato consegnato."""
     tratti = _tratti_dio(data)
-    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "originario", "dominio_id"))
+    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "dominio_id"))
     note = _fai(devozione.tratti, db, dio_id, creata_da=user.id, **tratti)
     db.commit()
     return _magia(db, id=dio_id, note=note)

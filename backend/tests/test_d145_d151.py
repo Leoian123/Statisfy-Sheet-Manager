@@ -147,7 +147,8 @@ def test_an_undone_insight_closes_its_request_and_reaching_x_again_opens_a_new_o
     assert client.post(f"/api/insight/{ins['id']}/annulla", headers=master).status_code == 200
     assert _grado(mia) == 9 and _richieste(mia) == []
     [chiusa] = _richieste(mia, ("ritirata",))
-    assert chiusa.id == t.id and chiusa.esito is None and chiusa.closed_at and "D150" in chiusa.answer
+    assert chiusa.status == "ritirata"  # D153: chiusa da sola perché il suo motivo non c'è più
+    assert chiusa.id == t.id and chiusa.esito is None and chiusa.closed_at and "D150" in chiusa.answer and "D154" in chiusa.answer
     # la vede chiusa anche il giocatore, che la riceveva
     vista = client.get(f"/api/tickets/{t.id}", headers=p1)
     assert vista.status_code == 200 and vista.json()["status"] == "ritirata"

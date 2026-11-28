@@ -3,7 +3,10 @@
    deriva da un altro dominio scelto dall'elenco (il danno del Sole è anche Luce); non si toglie né si scambia.
    L'altra sfera di un giudizio e il genitore di un dominio si scelgono dall'elenco: sono riferimenti per id.
    Il dio è una fonte, come una classe (D137): la sua scheda scrive anche le statistiche che dà e ciò che concede (miracoli, abilità, status), vincolati o no; chi gli è devoto
-   lo riceve. La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG. */
+   lo riceve. La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG.
+   Dio e dominio si archiviano separati (D156): archiviando o ripristinando l'uno, l'editor propone di fare lo stesso
+   con l'altro, e decide il Master. Il nome del dominio è obbligatorio per creare un dio (D158); da quale dominio deriva
+   parte da quello che il server indica (D157). È originario il dio il cui dominio non deriva da nessuno (D155). */
 import { useEffect, useState } from "react";
 import { catalogoApi, type DioDef, type DominioDef, type Giudizio, type SezMagia, type SferaDef } from "../../api/catalogo";
 import {
@@ -15,7 +18,7 @@ import { InlineError } from "../../components/Status";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi } from "../../lib/catalogo";
+import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi, originario, propostaArchivio } from "../../lib/catalogo";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa } from "../../lib/statisticheFonte";
 import { bonusDa, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
@@ -51,10 +54,10 @@ export function Magia() {
                     riga={(g) => ({
                       sotto: g.epiteto || g.ambito,
                       chips: <>
-                        {g.originario && <span className="chip muted ab-chip" title="Dio originario del suo dominio">originario</span>}
+                        {originario(g, dati.domini) && <span className="chip muted ab-chip" title="Il suo dominio non deriva da nessuno">originario</span>}
                         <span className={`chip ab-chip ${g.dominio ? "gold" : "muted"}`}>{g.dominio || "senza dominio"}</span>
                       </>,
-                      dettaglio: dettaglioDio(g, nature),
+                      dettaglio: dettaglioDio(g, nature, dati.domini),
                     })} />}
         <div className="ab-lato">
           {vista === "sfere" && (scelta === "nuova" || sfera) && (
@@ -180,7 +183,7 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
   const toast = useToast();
   const [m, setM] = useState(() => ({
     nome: dio?.nome ?? "", dominio: dio?.dominio ?? "", genitore: genitoreDi(dati, dio), epiteto: dio?.epiteto ?? "", tono: dio?.tono ?? "", ambito: dio?.ambito ?? "",
-    voti: (dio?.voti ?? []).join("\n"), affini: dio?.affini ?? [], originario: dio?.originario ?? false, alias: (dio?.alias ?? []).join(", "),
+    voti: (dio?.voti ?? []).join("\n"), affini: dio?.affini ?? [], alias: (dio?.alias ?? []).join(", "),
     mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
     stat: (dio?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((dio?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
   }));
@@ -188,23 +191,23 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
   const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const suo = dio ? dati.domini.find((d) => d.id === dio.dominio_id) ?? null : null;
   const guasto = !m.nome.trim() ? "Dai un nome al dio."
-    : dio && !m.dominio.trim() ? "Dai un nome al suo dominio."
+    : !m.dominio.trim() ? "Dai un nome al suo dominio: senza dominio il dio non si salva."
     : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
-    const genitore = m.genitore === PARTENZA ? undefined : m.genitore === NESSUNO ? null : Number(m.genitore);
+    const genitore = m.genitore === NESSUNO ? null : Number(m.genitore);
     const corpo = {
       nome: m.nome.trim(), epiteto: m.epiteto.trim(), tono: m.tono.trim(), ambito: m.ambito.trim() || null,
-      voti: m.voti.split("\n").map((v) => v.trim()).filter(Boolean), affini: m.affini, originario: m.originario, alias: elencoAlias(m.alias),
+      voti: m.voti.split("\n").map((v) => v.trim()).filter(Boolean), affini: m.affini, alias: elencoAlias(m.alias),
       statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc),
     };
-    const dominioCambiato = suo && (m.dominio.trim() !== suo.nome || (genitore ?? null) !== suo.genitore_id);
+    const dominioCambiato = suo && (m.dominio.trim() !== suo.nome || genitore !== suo.genitore_id);
     const r = await fai(async () => {
-      if (!dio) return catalogoApi.creaDio({ ...corpo, dominio: m.dominio.trim(), ...(genitore !== undefined ? { dominio_genitore_id: genitore } : {}) });
+      if (!dio) return catalogoApi.creaDio({ ...corpo, dominio: m.dominio.trim(), dominio_genitore_id: genitore });
       if (suo && dominioCambiato) {
-        await catalogoApi.modificaDominio(suo.id, { ...(m.dominio.trim() !== suo.nome ? { nome: m.dominio.trim() } : {}), genitore_id: genitore ?? null });
+        await catalogoApi.modificaDominio(suo.id, { ...(m.dominio.trim() !== suo.nome ? { nome: m.dominio.trim() } : {}), genitore_id: genitore });
       }
       return catalogoApi.modificaDio(dio.id, corpo);
     });
@@ -221,13 +224,12 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
         <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: i miracoli già salvati lo ritrovano">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
-        <Campo label="Il suo dominio" title="Il tipo di danno dei miracoli che concede. Ogni dio ha il suo: si rinomina, non si toglie. Se lo rinomini, il nome di prima resta fra gli altri nomi">
-          <input className="input" value={m.dominio} maxLength={120} placeholder={dio ? "" : `Dominio di ${m.nome.trim() || "…"}`}
+        <Campo label="Il suo dominio" title="Obbligatorio: il tipo di danno dei miracoli che concede. Ogni dio ha il suo: si rinomina, non si toglie. Se lo rinomini, il nome di prima resta fra gli altri nomi">
+          <input className="input" value={m.dominio} maxLength={120} required placeholder={dio ? "" : "es. Alba"}
                  onChange={(e) => set({ dominio: e.target.value })} />
         </Campo>
         <Campo label="Deriva da" title="Il danno del suo dominio è anche danno di questo: una resistenza a quello lo riduce (D41)">
           <select className="input" value={m.genitore} onChange={(e) => set({ genitore: e.target.value })}>
-            {!dio && <option value={PARTENZA}>il dominio di partenza (quello di Luxor)</option>}
             <option value={NESSUNO}>nessuno</option>
             {dati.domini.filter((d) => d.id !== suo?.id && (!d.archiviata || String(d.id) === m.genitore))
               .map((d) => <option key={d.id} value={String(d.id)}>{d.nome}{d.dio ? ` (${d.dio})` : ""}</option>)}
@@ -247,9 +249,6 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
         <Campo label="Voti" largo title="Uno per riga">
           <textarea className="input" rows={3} maxLength={3000} value={m.voti} placeholder="uno per riga" onChange={(e) => set({ voti: e.target.value })} />
         </Campo>
-        <label className="ab-check small ab-largo" title="È il dio da cui il suo dominio ha origine">
-          <input type="checkbox" checked={m.originario} onChange={(e) => set({ originario: e.target.checked })} /> dio originario del dominio
-        </label>
         <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche di chi gli è devoto, senza condizioni (D113, D137): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità che il dio concede">
           <legend className="label">Statistiche che dà</legend>
           <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la devozione al dio" disabled={busy} />
@@ -269,19 +268,29 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
           </p>
         )}
         <Azioni esiste={!!dio} archiviata={!!dio?.archiviata} busy={busy} guasto={guasto} errore={errore}
-                onArchivia={() => dio && fai(() => catalogoApi.archiviaDio(dio.id, !dio.archiviata))} />
+                onArchivia={() => dio && archiviaConProposta(dati, fai, "dio", dio.id, !dio.archiviata)} />
       </form>
     </Scheda>
   );
 }
 
-const PARTENZA = "partenza", NESSUNO = "";
+const NESSUNO = "";
 
-/** Il valore del campo «Deriva da» di un dio: il genitore del suo dominio; per un dio nuovo, il dominio di partenza. */
+/** Il valore del campo «Deriva da» di un dio: il genitore del suo dominio; per un dio nuovo, il dominio di partenza
+ *  che il server indica (D157), che il Master cambia. */
 function genitoreDi(dati: SezMagia, dio: DioDef | null): string {
-  if (!dio) return PARTENZA;
-  const g = dati.domini.find((d) => d.id === dio.dominio_id)?.genitore_id;
+  const g = dio ? dati.domini.find((d) => d.id === dio.dominio_id)?.genitore_id : dati.dominio_di_partenza;
   return g == null ? NESSUNO : String(g);
+}
+
+/** D156: archivia (o ripristina) il dio o il dominio, poi propone di fare lo stesso con l'altro; decide il Master. */
+async function archiviaConProposta(dati: SezMagia, fai: Fai<SezMagia>, cosa: "dio" | "dominio", id: number, archivia: boolean) {
+  const proposta = propostaArchivio(cosa, id, archivia, dati.dei, dati.domini);
+  const anche = !!proposta && window.confirm(proposta.testo);
+  const r = await fai(() => (cosa === "dio" ? catalogoApi.archiviaDio(id, archivia) : catalogoApi.archiviaDominio(id, archivia)));
+  if (r && anche && proposta) {
+    await fai(() => (cosa === "dio" ? catalogoApi.archiviaDominio(proposta.id, archivia) : catalogoApi.archiviaDio(proposta.id, archivia)));
+  }
 }
 
 function Domini({ dati, busy, fai, errore }: { dati: SezMagia; busy: boolean; fai: Fai<SezMagia>; errore: string | null }) {
@@ -289,14 +298,15 @@ function Domini({ dati, busy, fai, errore }: { dati: SezMagia; busy: boolean; fa
     <Win title="Domini divini" right={<span className="small muted">{dati.domini.filter((d) => !d.archiviata).length} in uso</span>}>
       <p className="hint">Il contraltare divino della sfera: ogni dio ha il suo dominio, il tipo di danno dei suoi miracoli, e nasce con lui. Un dominio può derivare da un altro: il danno del Sole è anche Luce, e una resistenza alla Luce lo riduce. Rinominandolo, il nome di prima resta fra gli altri nomi.</p>
       <ul className="ab-cat scroll-y" style={altezza("min(40vh, 320px)")}>
-        {dati.domini.map((d) => <DominioRiga key={d.id} d={d} domini={dati.domini} busy={busy} fai={fai} />)}
+        {dati.domini.map((d) => <DominioRiga key={d.id} d={d} dati={dati} busy={busy} fai={fai} />)}
       </ul>
       <InlineError message={errore} />
     </Win>
   );
 }
 
-function DominioRiga({ d, domini, busy, fai }: { d: DominioDef; domini: DominioDef[]; busy: boolean; fai: Fai<SezMagia> }) {
+function DominioRiga({ d, dati, busy, fai }: { d: DominioDef; dati: SezMagia; busy: boolean; fai: Fai<SezMagia> }) {
+  const domini = dati.domini;
   const [nome, setNome] = useState(d.nome);
   const [alias, setAlias] = useState(d.alias.join(", "));
   useEffect(() => { setNome(d.nome); setAlias(d.alias.join(", ")); }, [d.nome, d.alias.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -323,7 +333,7 @@ function DominioRiga({ d, domini, busy, fai }: { d: DominioDef; domini: DominioD
         {domini.filter((x) => x.id !== d.id && (!x.archiviata || x.id === d.genitore_id)).map((x) => <option key={x.id} value={x.id}>da {x.nome}</option>)}
       </select>
       <span className={`chip ab-chip ${d.dio ? "gold" : "muted"}`} title={d.dio ? `Il dominio di ${d.dio}` : "Senza dio"}>{d.dio || "—"}</span>
-      <BottoneArchivio nome={d.nome} archiviata={d.archiviata} busy={busy} onClick={() => fai(() => catalogoApi.archiviaDominio(d.id, !d.archiviata))} />
+      <BottoneArchivio nome={d.nome} archiviata={d.archiviata} busy={busy} onClick={() => archiviaConProposta(dati, fai, "dominio", d.id, !d.archiviata)} />
     </li>
   );
 }

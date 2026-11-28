@@ -28,6 +28,8 @@ Tornando indietro: l'indice torna non unico e il dominio facoltativo, la colonna
 la derivazione** (il registro dice quali): i domini derivati restano domini a sé, con gli stessi id, e una resistenza
 alla Luce non copre più il Sole. Nessun dio cambia dominio.
 
+Rieseguita dopo la 0048 (senza `dio.originario`), l'originario è il dio il cui dominio non ha genitore (D155).
+
 Regole (D5, D23): le tabelle si definiscono qui, mai importando i modelli dell'app; nessun SQL testuale.
 """
 import logging
@@ -132,9 +134,16 @@ def _nuovo_dominio(conn, voluto: str, nome_dio: str, genitore_id: int | None) ->
 
 
 def _converti(conn) -> None:
-    dei = conn.execute(sa.select(dio.c.voce_id, dio.c.chiave, dio.c.dominio_id, dio.c.originario, voce.c.nome)
-                       .join(voce, voce.c.id == dio.c.voce_id).order_by(dio.c.voce_id)).all()
     domini = {r.voce_id: r.genitore_id for r in conn.execute(sa.select(dominio.c.voce_id, dominio.c.genitore_id))}
+    # D155 (revisione 0048): rieseguita dopo che `originario` è stato tolto, l'originario è il dio il cui dominio non
+    # ha genitore
+    if "originario" in _colonne(conn, "dio"):
+        flag = dio.c.originario
+    else:
+        flag = sa.case((dio.c.dominio_id.in_(sa.select(dominio.c.voce_id).where(dominio.c.genitore_id.is_(None))), True),
+                       else_=False).label("originario")
+    dei = conn.execute(sa.select(dio.c.voce_id, dio.c.chiave, dio.c.dominio_id, flag, voce.c.nome)
+                       .join(voce, voce.c.id == dio.c.voce_id).order_by(dio.c.voce_id)).all()
     # chi tiene un dominio condiviso: l'originario, poi il più vecchio
     padrone: dict[int, int] = {}
     for g in sorted((g for g in dei if g.dominio_id is not None), key=lambda g: (not g.originario, g.voce_id)):

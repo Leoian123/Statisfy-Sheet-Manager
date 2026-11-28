@@ -625,7 +625,8 @@ class Dio(Base):
     per id (D16). `chiave` è solo ciò che le bozze della Forgia salvano per indicarla («luxor»). `affini` = le nature
     di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi.
     `dominio_id` è il suo dominio divino (D41), obbligatorio e solo suo (D152: indice unico). La vecchia colonna di testo `dominio` resta com'era
-    al momento della revisione 0010, non più letta né aggiornata: il nome del dominio è quello della sua voce."""
+    al momento della revisione 0010, non più letta né aggiornata: il nome del dominio è quello della sua voce.
+    Nessun flag «originario» (D155, revisione 0048): è originario il dio il cui dominio non ha genitore."""
     __tablename__ = "dio"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     chiave: Mapped[str] = mapped_column(String(40), unique=True)
@@ -634,7 +635,6 @@ class Dio(Base):
     epiteto: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     tono: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     voti: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    originario: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     affini: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     voce: Mapped[Voce] = relationship(lazy="joined")
     dominio_rif: Mapped["Dominio"] = relationship(lazy="joined")
