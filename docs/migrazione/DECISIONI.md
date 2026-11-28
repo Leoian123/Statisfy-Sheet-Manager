@@ -1753,6 +1753,8 @@ Risponde alla domanda 1 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («No, resta 
 
 ## D124 — Durata «finché l'origine lo mantiene»
 
+> **Precisata da D190 e D192.** Ciò che applica una passiva non si smette; uno in scontro e l'altro no non sono insieme.
+
 Pezzo nuovo, chiesto da D123.
 - Terzo tipo di durata, accanto a «secondi» e «perenne».
 - Si sceglie quando lo status viene applicato, non sul catalogo. La definizione può suggerirla come valore predefinito.
@@ -1798,6 +1800,8 @@ Pezzo nuovo, chiesto da D123.
 - Un alleato entra nello scontro al terzo turno → riceve lo status.
 
 ## D126 — Che cosa vuol dire «insieme»
+
+> **Precisata da D192.** Uno in scontro e l'altro no non sono insieme; la portata è un pezzo del bersaglio.
 
 > **Precisata da D133.** La frase sulla chiusura dello scontro riguarda il meccanismo di D124: la chiusura non toglie
 > uno status per la sua durata o per chi l'ha applicato. Uno status con il comportamento «finisce con lo scontro» (D51) si
@@ -2245,6 +2249,55 @@ Scelta 6. Precisa D172.
 
 Scelta 7. Precisa D180.
 - Il giocatore può passare un oggetto del suo PG a qualunque altro PG, anche fuori dal gruppo.
+
+## D189 — «Invulnerabile» ferma solo i danni
+
+Punto non deciso di status (DA_RIVEDERE «D123–D132»). Conferma D130.
+- Il comportamento «invulnerabile» vuol dire «non subisce danni». L'esecuzione non è un danno e non la ferma; la ferma il Salvavita.
+
+## D190 — Ciò che applica una passiva non si smette
+
+Punto non deciso di abilità, status e tempo (DA_RIVEDERE «D123–D132», punto 8). Precisa D124.
+- «Smette volontariamente di mantenerlo» vale per ciò che mantiene un'abilità attiva (prolungata). Una passiva che si può spegnere è un'attiva prolungata: non sono la stessa cosa.
+- Ciò che applica una passiva (un'aura) si toglie solo negli altri casi di D124 (l'origine muore, perde l'abilità, non è più insieme al portatore) o a mano dal Master.
+
+## D191 — Il danno puro ignora ogni riduzione
+
+Punto non deciso di modificatori (D121). Conferma il programma.
+- Nessuna resistenza riduce il danno puro, nemmeno «ogni tipo di danno» né quelle fisse della scheda; ignora scudi, blocco e difesa.
+- Ciò che lo aumenta vale: vulnerabilità e Marchio.
+
+## D192 — Uno in scontro e l'altro no non sono insieme; la portata è un pezzo del bersaglio
+
+Punto non deciso di tempo e durate (DA_RIVEDERE «D123–D132», punto 9). Precisa D126.
+- Se uno dei due è in uno scontro e l'altro no, non sono insieme: uno status «finché l'origine lo mantiene» si toglie (D124).
+- Pezzo nuovo, la **portata**: una passiva del portatore indica per id le abilità che lo raggiungono ovunque si trovi, anche quando non è insieme a chi le usa. Esempio: un PG diventa re e nomina cavalieri gli altri; il re ha l'abilità «Invoca», che una volta a settimana porta a sé i suoi cavalieri; i cavalieri hanno, dal titolo, la passiva «Convocabile», che indica «Invoca».
+- La portata la porta il bersaglio, non l'abilità, e viene da una fonte come ogni passiva (D112).
+
+## D193 — La formula di un effetto può leggere una statistica di chi lo usa
+
+Punto non deciso di miracoli. Completa D113 («Smite»).
+- Una formula di un effetto di qualunque abilità può leggere una statistica di chi la usa, indicata per id (Fede, Forza…), con un coefficiente. «Smite» è un'attiva il cui danno fisico cresce con la Fede.
+
+## D194 — L'unità di conto resta la corona
+
+Punto non deciso di oggetti (D161).
+- Il valore di ogni oggetto è in corone; le altre monete hanno il loro valore in corone.
+
+## D195 — Una richiesta che non si può più eseguire resta al Master
+
+Punto non deciso di richieste. Conferma il programma.
+- Se ciò su cui la richiesta agisce cambia o sparisce, la richiesta resta aperta e nulla cambia; il Master la rifiuta o l'accetta con modifiche. Le chiusure da sole restano quelle di D153 e D154.
+
+## D196 — Chi vede una richiesta
+
+Punto non deciso di richieste. Conferma il programma.
+- La richiesta di specializzazione è indirizzata al giocatore del PG; chi ha scritto una richiesta la ritrova da leggere quando cambia; il Master vede tutte le richieste aperte. Nessun altro avviso.
+
+## D197 — Richieste uguali e tetti
+
+Punto non deciso di richieste. Conferma il programma.
+- Una combinazione identica ancora in attesa non si ripete; una sola proposta di evoluzione in attesa per abilità; ogni giocatore ha un tetto di richieste aperte e giornaliere.
 
 ---
 
