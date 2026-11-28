@@ -1218,9 +1218,9 @@ Dettagli in [archivio/D137.md](archivio/D137.md) e [archivio/D139_D143.md](archi
 
 Dettagli in [archivio/D145_D151.md](archivio/D145_D151.md) e [archivio/D152.md](archivio/D152.md). Revisione `0047` (domini ad albero).
 
-1. **La richiesta chiusa da un insight annullato risulta «ritirata»** (D150). D24 riserva «ritirata» alle richieste scritte da un giocatore; qui non decide nessuno, e «respinta» sarebbe sbagliato.
-2. **Il Master che abbassa a mano un'istanza sotto X** non chiude la sua richiesta di specializzazione: D150 parla solo dell'insight annullato.
-3. **Il flag «originario» di un dio** (Luxor, Umbranis) ha ancora un senso al tavolo, ora che la discendenza sta nell'albero dei domini?
-4. **Archiviare un dio** non archivia il suo dominio, e viceversa.
-5. **Un dio nuovo deriva dal dominio di Luxor** anche se Luxor è archiviato.
-6. **Nome di partenza** del dominio di un dio nuovo senza nome: «Dominio di <nome del dio>».
+1. **La richiesta chiusa da un insight annullato risulta «ritirata»** (D150). D24 riserva «ritirata» alle richieste scritte da un giocatore; qui non decide nessuno, e «respinta» sarebbe sbagliato. — Risposta: D153
+2. **Il Master che abbassa a mano un'istanza sotto X** non chiude la sua richiesta di specializzazione: D150 parla solo dell'insight annullato. — Risposta: D154
+3. **Il flag «originario» di un dio** (Luxor, Umbranis) ha ancora un senso al tavolo, ora che la discendenza sta nell'albero dei domini? — Risposta: D155
+4. **Archiviare un dio** non archivia il suo dominio, e viceversa. — Risposta: D156
+5. **Un dio nuovo deriva dal dominio di Luxor** anche se Luxor è archiviato. — Risposta: D157
+6. **Nome di partenza** del dominio di un dio nuovo senza nome: «Dominio di <nome del dio>». — Risposta: D158
