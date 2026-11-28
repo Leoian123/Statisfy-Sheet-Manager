@@ -2151,12 +2151,16 @@ Domanda 2 sugli oggetti. Precisa D80 per gli oggetti.
 
 ## D173 — Una concessione non vincolata di un oggetto si consegna una volta sola per tipo di oggetto
 
+> **Precisata da D184 e D185.** Un limite scritto vale al posto di «una volta»; vale anche per le «Statistiche che dà».
+
 Domanda 3 sugli oggetti. Precisa D90 per gli oggetti.
 - Una concessione non vincolata di un oggetto si consegna solo la prima volta che il personaggio entra nello stato dichiarato (indossato o posseduto) con un oggetto di quella definizione.
 - Togliere e rimettere l'oggetto, o indossare un'altra copia della stessa definizione, non consegna di nuovo.
 - Supera la scelta 3104.
 
 ## D174 — L'uso di un oggetto può essere un incantesimo, al grado scritto sull'oggetto
+
+> **Completata da D182 e D183.** Anche un miracolo, con la Fede di chi lo usa; niente overcast da un oggetto.
 
 Domanda 4 sugli oggetti. Completa D166.
 - L'uso di un oggetto può essere qualunque abilità del catalogo che si usa, incantesimi compresi: una pergamena lancia proprio quell'incantesimo.
@@ -2176,6 +2180,8 @@ Domanda 6 sugli oggetti. Conferma D86 per gli oggetti.
 - Chi vuole ricariche separate scrive due abilità.
 
 ## D177 — I requisiti di un oggetto si controllano senza ciò che l'oggetto stesso dà
+
+> **Precisata da D186.** Ciò che l'oggetto ha già consegnato per sempre conta.
 
 Domanda 7 sugli oggetti.
 - Il confronto con i requisiti usa i valori del personaggio senza i contributi dell'oggetto di cui si guardano i requisiti.
@@ -2202,6 +2208,43 @@ Domanda 10 sugli oggetti. Completa D168.
 
 Domanda 11 sugli oggetti. Completa D161 e D163.
 - Per ora una copia vale quanto la sua definizione. Se una copia incantata o rovinata vale diversamente si decide con l'incantamento.
+
+## D182 — Un miracolo può essere l'uso di un oggetto, con la Fede di chi lo usa
+
+Scelta 1 nata implementando D171–D180 (DA_RIVEDERE «Oggetti»). Completa D174.
+- L'uso di un oggetto può essere anche un miracolo. La sua potenza viene dalla Fede del personaggio che usa l'oggetto, con i suoi modificatori sulla potenza, come se lo invocasse lui; il grado è quello scritto sull'oggetto (D174).
+- Chi usa l'oggetto non deve conoscere il miracolo né essere devoto al suo dio.
+
+## D183 — Il grado scritto sull'oggetto vale per ogni uso; niente overcast da un oggetto
+
+Scelta 2. Conferma.
+- Il grado dell'uso vale per ogni abilità usata da un oggetto, non solo per gli incantesimi; vuoto vale 1.
+- Un incantesimo lanciato da un oggetto non va mai in overcast.
+
+## D184 — Un limite di consegne scritto sostituisce la consegna unica
+
+Scelta 3. Precisa D173.
+- Per un oggetto «una volta sola» è il predefinito; se il Master scrive sulla concessione un limite di consegne, vale quello.
+
+## D185 — La consegna unica vale anche per le «Statistiche che dà»
+
+Scelta 4. Precisa D173.
+- Una riga di statistica non vincolata di un oggetto si dona una volta sola per definizione, come le concessioni.
+
+## D186 — Per i requisiti conta ciò che l'oggetto ha già consegnato per sempre
+
+Scelta 5. Precisa D177.
+- Dal confronto con i requisiti si toglie solo ciò che vale finché si ha l'oggetto (le righe vincolate). Ciò che l'oggetto ha consegnato per sempre è del personaggio e conta.
+
+## D187 — Un bonus scritto nell'editor di un oggetto nasce vincolato
+
+Scelta 6. Precisa D172.
+- Il bonus al volo («+5 Forza») di un oggetto è una passiva che l'oggetto concede: nasce vincolato, e il Master può scegliere «non vincolato».
+
+## D188 — Si passa un oggetto a qualunque altro PG
+
+Scelta 7. Precisa D180.
+- Il giocatore può passare un oggetto del suo PG a qualunque altro PG, anche fuori dal gruppo.
 
 ---
 

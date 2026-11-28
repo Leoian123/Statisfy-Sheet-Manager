@@ -1231,7 +1231,7 @@ Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecnich
 
 **Domande per l'autore** — con risposta il 28/11: D171–D181 (lo Scellino a 1/20 resta il seed; gli oggetti di partenza senza difesa né attacco seguono D78). D171–D174, D177, D180 implementate con la revisione `0051` (scelte tecniche 3200–3205 in DECISIONI); i test di D176 e D179 scritti.
 
-**Domande nate implementando D171–D180** (scelta la via meno invasiva, da confermare):
+**Domande nate implementando D171–D180** — con risposta il 28/11: D182–D188 (il miracolo come uso, con la Fede di chi lo usa, è implementato; le altre sei confermano il programma):
 
 1. **Un miracolo come uso di un oggetto** non è ammesso: la sua potenza dipende dalla Fede di chi lo invoca, e per un oggetto non è detto di chi sia la Fede (di chi lo usa, o un numero scritto sull'oggetto). Oggi l'uso è un'attiva, una skill o un incantesimo.
 2. **Il grado dell'uso vale per ogni abilità**, non solo per gli incantesimi (vuoto = 1, come prima). Un incantesimo lanciato da un oggetto non va mai in overcast: il grado è quello dell'oggetto anche se è sotto il livello di lancio.

@@ -65,10 +65,10 @@ STATI = (INDOSSATO, POSSEDUTO)
 assert set(STATI) == set(_VALE_SE)
 TIPO_FONTE = "oggetto"
 PREFISSO_USO = "ogg:"  # la chiave nel motore dell'uso di un'istanza: "ogg:<id dell'istanza>"
-# D166, D174: l'uso di un oggetto è un'abilità del catalogo che si usa (segue le regole di ogni azione): un'attiva,
-# una skill o un incantesimo (una pergamena lancia proprio quell'incantesimo). Una passiva non si usa. Un miracolo
-# no: la sua potenza dipende dalla Fede di chi lo invoca, e per un oggetto non è deciso (DA_RIVEDERE, «Oggetti»)
-TIPI_USO = ("attiva", "skill", "incantesimo")
+# D166, D174, D182: l'uso di un oggetto è un'abilità del catalogo che si usa (segue le regole di ogni azione): un'attiva,
+# una skill, un incantesimo (una pergamena lancia proprio quell'incantesimo) o un miracolo, la cui potenza viene dalla
+# Fede di chi usa l'oggetto (D182). Una passiva non si usa.
+TIPI_USO = ("attiva", "skill", "incantesimo", "miracolo")
 GRADO_USO_MAX = 99  # come il grado di una concessione (app/concessioni.py)
 CON_ATTACCO = "attacco"  # il tipo di meccanica di un attacco: un oggetto indossato con un uso così è un'arma (D165)
 
@@ -940,7 +940,9 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     if not righe:
         return []
     from . import abilita as AB, mech as MECH, tipi_danno as TD, uso as USO  # import locale: il motore e le abilità
+    from . import calcolo, modificatori as MOD, pg_abilita as PA
     tab = AB.tabella(db)
+    fissi = fede = None  # D182: letti una volta, solo se fra gli usi c'è un miracolo
     quante: dict[int, int] = {}
     for r in righe:
         quante[r.oggetto_id] = quante.get(r.oggetto_id, 0) + 1
@@ -960,6 +962,20 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         if sfere:
             grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
                                                       *(TD.rif_voce(s) for s in sfere)]))[:12]
+        potenza = None
+        if a.sottotipo == "miracolo":
+            # D182: la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza, per la
+            # stessa via del miracolo conosciuto (pg_abilita.potenza_per_motore); il grado è quello dell'oggetto (D174)
+            if a.dio_id is not None:
+                grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []), TD.rif_voce(a.dio_id)]))[:12]
+            if fissi is None:
+                tutti = MOD.del_portatore(db, p)
+                fissi, fede = calcolo.senza_vivi(tutti), PA.fede_di(db, p, tutti)
+            pt = AB.potenza(a, fede, grado=grado)
+            if pt is not None:
+                potenza = {"a": pt["a"], "b": pt["b"], "c": pt["c"], "fede": fede,
+                           "mods": [x for x in PA._mods_potenza(fissi, a.voce_id, AB.catena(db, a.voce_id))
+                                    if not x.get("tace")]}
         m, errori = MECH.parse(grezza)
         if m is None or errori:
             continue
@@ -974,6 +990,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
                     **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
                     **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
+                    **({"potenza": potenza} if potenza is not None else {}),
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})

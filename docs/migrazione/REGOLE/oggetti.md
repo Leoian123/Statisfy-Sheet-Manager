@@ -47,6 +47,9 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - La condizione decide quando l'istanza dell'abilità esiste, come per le altre concessioni; il motore non chiede da dove viene (D164). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`
 - Per le concessioni di abilità e status di un oggetto l'editor propone «vincolata»; il Master può scegliere «non vincolata» (D172). — test: `test_oggetti_d.py::test_an_item_proposes_bound_grants_of_abilities_and_status_but_never_of_items`, `frontend/tests/oggetti_d.test.ts` («D172: per un oggetto una concessione nuova parte vincolata…»)
 - Una non vincolata di un oggetto si consegna una volta sola per definizione: la prima volta che il personaggio entra nello stato dichiarato con una copia di quell'oggetto. Togliere e rimettere, o indossare un'altra copia uguale, non consegna di nuovo (D173). — test: `test_oggetti_d.py::test_an_unbound_item_grant_is_delivered_once_per_definition`
+- La consegna unica vale anche per le «Statistiche che dà» non vincolate (D185). — test: `test_oggetti_d.py::test_an_unbound_item_grant_is_delivered_once_per_definition`
+- Un limite di consegne scritto dal Master sulla concessione sostituisce la consegna unica (D184). — test: `test_oggetti_d.py::test_a_delivery_limit_written_on_an_item_grant_wins_over_once`
+- Un bonus scritto nell'editor di un oggetto nasce vincolato (D187). — test: `test_oggetti_d.py::test_an_item_proposes_bound_grants_of_abilities_and_status_but_never_of_items`
 - Una vincolata vale finché l'oggetto è nello stato dichiarato; una non vincolata si consegna e resta al personaggio anche tolto l'oggetto (D80, D164). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`, `test_oggetti_b.py::test_an_unbound_grant_is_delivered_when_first_worn_and_stays`
 - La stessa abilità concessa da più oggetti è una sola istanza: nessun accumulo dalle copie. Abilità diverse da oggetti diversi si sommano, sotto il tetto (D116, D164). — test: `test_oggetti_b.py::test_the_same_ability_from_two_items_is_one_instance`
 - Le «Statistiche che dà» di un oggetto entrano nel totale della statistica e nella colonna «Oggetti» (D25, D113). — test: `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`
@@ -68,8 +71,10 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ## Uso e consumo
 
 - L'uso di un oggetto (bere una pozione, leggere una pergamena, colpire con un'arma) è scritto sulla definizione e segue le regole di ogni azione: tipo di azione, ricarica, bersagli (D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`, `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`
-- L'uso è un riferimento a un'abilità del catalogo che si usa, incantesimi compresi (D166, D174). — test: `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`, `test_oggetti_d.py::test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item`
+- L'uso è un riferimento a un'abilità del catalogo che si usa, incantesimi e miracoli compresi (D166, D174, D182). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_miracle_with_the_faith_of_who_uses_it`, `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`, `test_oggetti_d.py::test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item`
 - Se l'uso è un incantesimo, la definizione dice a che grado lo lancia; il grado di chi lo usa non conta, e lo può usare anche chi non ha la sfera (D174). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item`, `frontend/tests/oggetti_d.test.ts` («D174: il grado dell'uso…»)
+- Il grado scritto sull'oggetto vale per ogni uso, non solo per gli incantesimi; vuoto vale 1. Un incantesimo lanciato da un oggetto non va mai in overcast (D183). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item` (solo il grado)
+- Se l'uso è un miracolo, la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza; non serve conoscerlo né essere devoto (D182). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_miracle_with_the_faith_of_who_uses_it`
 - Due oggetti con lo stesso uso condividono la ricarica, perché la ricarica è dell'abilità; ricariche separate vogliono due abilità (D86, D176). — test: `test_oggetti_d.py::test_two_items_with_the_same_use_share_the_cooldown`
 - L'uso dichiara quanto consuma: «consuma 1» oppure niente. Arrivata a zero la quantità, l'istanza sparisce (D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`
 - Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73, D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance` (solo la quantità). La carica sull'istanza: vedi «Da fare nel programma».
@@ -85,7 +90,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Il Master dà un oggetto del catalogo a un portatore, con la quantità (D168). — test: `test_oggetti_a.py::test_master_gives_stackable_items_into_one_instance`, `test_oggetti_a.py::test_non_stackable_items_give_one_instance_per_copy_with_full_durability`, `test_corner_cases.py::test_item_instance_edge_cases`
 - Un'istanza, o una parte della pila, passa da un portatore a un altro: scambio, furto, bottino raccolto (D168). — test: `test_oggetti_a.py::test_move_part_of_a_stack_and_merge_at_destination`, `test_oggetti_a.py::test_items_move_to_an_npc_and_to_a_creature`
 - Indossano e tolgono il giocatore del personaggio o il Master (D180). — test: `test_oggetti_b.py::test_the_owner_wears_and_another_player_cannot`
-- Il giocatore passa un oggetto del suo personaggio, o una parte della pila, a un altro PG, e lo butta. Dare dal catalogo e spostare o togliere oggetti di altri portatori resta del Master (D180). — test: `test_oggetti_d.py::test_the_player_passes_and_throws_away_the_items_of_their_own_pg`, `test_oggetti_a.py::test_player_cannot_give_from_the_catalog_or_use_the_master_routes`
+- Il giocatore passa un oggetto del suo personaggio, o una parte della pila, a qualunque altro PG, anche fuori dal gruppo, e lo butta. Dare dal catalogo e spostare o togliere oggetti di altri portatori resta del Master (D180, D188). — test: `test_oggetti_d.py::test_the_player_passes_and_throws_away_the_items_of_their_own_pg`, `test_oggetti_a.py::test_player_cannot_give_from_the_catalog_or_use_the_master_routes`
 - Il Master toglie un'istanza o una parte della pila: a zero l'istanza sparisce (D166, D168). — test: `test_oggetti_a.py::test_remove_part_of_a_stack_or_the_whole_instance`
 - Ogni gesto che cambia chi ha l'oggetto o se è indossato cambia subito ciò che l'oggetto concede (D164). — test: `test_oggetti_b.py::test_a_grant_while_possessed_holds_from_the_bag_with_a_warning`
 - **Contratto, dopo**: il bottino tirato che produce oggetti veri, e i negozi (D168). — test: nessuno
@@ -102,6 +107,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - I requisiti di un oggetto (statistiche per id e livello) si calcolano sul personaggio e si mostrano; non vietano nulla, nemmeno indossare (D10, D30). — test: `test_oggetti_b.py::test_requirements_are_shown_and_never_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D10, D30: i requisiti non raggiunti si leggono…»)
 
 - I requisiti si confrontano con i valori del personaggio senza ciò che l'oggetto stesso dà: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25 (D177). — test: `test_oggetti_d.py::test_requirements_are_checked_without_what_the_item_itself_gives`
+- Si toglie solo ciò che vale finché si ha l'oggetto: ciò che l'oggetto ha già consegnato per sempre è del personaggio e conta (D186). — test: `test_oggetti_d.py::test_what_an_item_already_delivered_for_good_counts_for_its_requirements`
 
 ## La Fede degli oggetti
 
@@ -110,7 +116,6 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ## Non deciso
 
 - **L'unità di conto** (D161): se resta fissa (la corona) o diventa una voce del catalogo.
-- **Un miracolo come uso di un oggetto** (D174): la sua potenza dipende dalla Fede, e per un oggetto non è detto di chi. Oggi l'uso è un'attiva, una skill o un incantesimo; un miracolo non si salva come uso (DA_RIVEDERE, «Oggetti»).
 
 ## Da fare nel programma
 

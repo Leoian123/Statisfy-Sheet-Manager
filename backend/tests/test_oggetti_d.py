@@ -27,8 +27,9 @@ from app.routers.scontri import pg_combatant
 from migrations.runner import _config, prepara, verifica
 from test_oggetti_a import CAT, O, dai, istanze, nuovo, sezione, sposta
 from test_oggetti_b import PG, comportamenti, copia, indossa, passiva, possiede, togli, una
-from test_passo7a import cat as cat_abilita, sfera
+from test_passo7a import cat as cat_abilita, crea, dio, sfera
 from test_passo7b import nuova, scheda
+from test_passo7d import CURA, fede
 from test_passo8 import derivata, pg_id, stat_id
 from test_passo9 import def_titolo, titolo
 
@@ -129,6 +130,21 @@ def test_an_unbound_item_grant_is_delivered_once_per_definition(client, master):
         assert CG.quante(db, db.get(Character, pid), c.id) == 1
 
 
+def test_a_delivery_limit_written_on_an_item_grant_wins_over_once(client, master):
+    """D184: una sola consegna (D173) è il predefinito; un limite scritto dal Master sulla concessione lo sostituisce."""
+    pid = pg_id(client, master, "Kelvin")
+    oid, iid = una(client, master, "Anello D184", pid, slot=[["anello1"], ["anello2"]])
+    passiva_ = passiva(client, master, "Dono D184", {"bersaglio_tipo": "derivata", "derivata": "critico",
+                                                     "tipo": "somma", "valore": 1})
+    comportamenti(client, master, oid, concessioni=[{"oggetto_id": passiva_, "vincolata": False, "limite_consegne": 3}])
+    for _ in range(4):
+        indossa(client, master, pid, iid)
+        togli(client, master, pid, iid)
+    with SessionLocal() as db:
+        c = db.scalar(select(Concessione).where(Concessione.fonte_id == oid))
+        assert CG.quante(db, db.get(Character, pid), c.id) == 3
+
+
 # ---------------------------------------------------------------- D174
 
 def test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item(client, master, p1):
@@ -159,6 +175,29 @@ def test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item(client, mas
                                                          "tipo": "somma", "valore": 1})
     assert "non si usa" in comportamenti(client, master, oid, atteso=422, uso={"abilita_id": cura})["detail"]
     assert comportamenti(client, master, oid, atteso=422, uso={"abilita_id": fiamma, "grado": 0})
+
+
+@pytest.mark.usefixtures("senza_esempi")
+def test_an_item_use_can_be_a_miracle_with_the_faith_of_who_uses_it(client, master):
+    """D182: l'uso di un oggetto può essere un miracolo; la sua potenza viene dalla Fede di chi usa l'oggetto, anche se
+    non conosce il miracolo, al grado scritto sull'oggetto (D174)."""
+    aid = crea(client, master, tipo="miracolo", nome="Cura D182", dio_id=dio(cat_abilita(client, master), "Solaria"),
+               mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
+    oid = nuovo(client, master, nome="Reliquia D182", impilabile=True)["id"]
+    comportamenti(client, master, oid, uso={"abilita_id": aid, "grado": 2, "consuma": True})
+    pid = pg_id(client, master, "Kelvin")
+    iid = dai(client, master, oid, "pg", pid)["ids"][0]
+
+    def uso():
+        with SessionLocal() as db:
+            return next(x for x in pg_combatant(db.get(Character, pid))["abilita"] if x.get("oggetto_istanza_id") == iid)
+    fede(client, master, pid, 120)
+    u = uso()
+    assert (u["tipo_abilita"], u["grado"]) == ("miracolo", 2)
+    assert (u["potenza"]["a"], u["potenza"]["b"], u["potenza"]["fede"]) == (50, 0.1, 120)
+    stats = [{**x, "iniziale": 200} if x["code"] == "FED" else x for x in scheda(client, master, pid)["stats"]]
+    assert client.patch(f"/api/characters/{pid}", headers=master, json={"stats": stats}).status_code == 200
+    assert uso()["potenza"]["fede"] == 200  # è la Fede di chi la usa
 
 
 # ---------------------------------------------------------------- D176
@@ -197,6 +236,20 @@ def test_requirements_are_checked_without_what_the_item_itself_gives(client, mas
     bid, bi = una(client, master, "Bracciale D177", pid, slot=[["polsi"]])
     comportamenti(client, master, bid, statistiche=[{"statistica_id": str_id, "valore": 5, "vincolata": True}])
     indossa(client, master, pid, bi)  # un altro oggetto: il suo bonus conta
+    assert copia(client, master, pid, iid)["requisiti_mancanti"] == []
+
+
+def test_what_an_item_already_delivered_for_good_counts_for_its_requirements(client, master):
+    """D186: per i requisiti (D177) si toglie solo ciò che vale finché si ha l'oggetto; ciò che l'oggetto ha già
+    consegnato per sempre (non vincolato) è del personaggio e conta."""
+    pid = pg_id(client, master, "Kelvin")
+    str_id = stat_id(client, master, "STR")
+    s0 = scheda(client, master, pid)["totals"]["STR"]
+    oid, iid = una(client, master, "Guanto D186", pid, slot=[["mani"]],
+                   requisiti=[{"statistica_id": str_id, "valore": s0 + 3}])
+    comportamenti(client, master, oid, statistiche=[{"statistica_id": str_id, "valore": 5, "vincolata": False}])
+    indossa(client, master, pid, iid)
+    assert scheda(client, master, pid)["totals"]["STR"] == s0 + 5
     assert copia(client, master, pid, iid)["requisiti_mancanti"] == []
 
 
