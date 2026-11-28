@@ -24,6 +24,9 @@ AUTORI = _AUTORI_DECISIONE
 ESITI = ("accettata", "accettata_modificata", "rifiutata")
 KIND = "decisione"
 APERTE = ("aperta", "in_esame")
+# D151: il Master che sta agendo nella richiesta HTTP in corso, se c'è (lo scrive app/auth.py, `agisce`). Chi apre da
+# solo una richiesta (D139) la intesta a lui invece che al primo Master
+CHI_AGISCE = "statisfy_master_che_agisce"
 
 
 class DecisioneNonValida(ValueError):
@@ -70,6 +73,20 @@ def _valida(t: TipoDecisione, contenuto: dict) -> BaseModel:
     except ValidationError as e:
         dove = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'contenuto'}: {x['msg']}" for x in e.errors()[:5])
         raise DecisioneNonValida(f"Contenuto non valido: {dove}.") from e
+
+
+def agisce(db: Session, user: User) -> None:
+    """D151: registra nella sessione chi sta agendo, se è un Master. La chiama app/auth.py per ogni richiesta HTTP
+    con un utente: così le rotte che causano l'apertura di una richiesta passano l'id del Master che agisce."""
+    if user.role == "master":
+        db.info[CHI_AGISCE] = user.id
+    else:
+        db.info.pop(CHI_AGISCE, None)
+
+
+def master_che_agisce(db: Session) -> int | None:
+    """L'id del Master che agisce in questa sessione (D151), o None (un giocatore, o fuori da una rotta)."""
+    return db.info.get(CHI_AGISCE)
 
 
 def _ora() -> str:
@@ -144,5 +161,25 @@ def risolvi(db: Session, tk: Ticket, esito: str, *, decisore: User, contenuto: d
     tk.deciso_at = ora
     if tk.author_id != decisore.id:
         tk.seen_by_author = False
+    db.flush()
+    return tk
+
+
+def ritira(db: Session, tk: Ticket, motivazione: str) -> Ticket:
+    """D150: il programma chiude una richiesta in attesa che non ha più ragione d'essere (un insight annullato ha
+    riportato sotto X l'istanza della specializzazione). Si riusa lo stato `ritirata` (D24), senza esito: nessuno ha
+    deciso. Chi l'ha aperta e chi la riceve la ritrovano da leggere, con la motivazione."""
+    if tk.kind != KIND or not tk.decisione_tipo:
+        raise DecisioneNonValida("Non è una richiesta di decisione.")
+    if tk.status not in APERTE:
+        raise DecisioneChiusa("La richiesta è già chiusa.")
+    ora = _ora()
+    tk.status = "ritirata"
+    tk.answer = motivazione
+    tk.closed_at = ora
+    tk.updated_at = ora
+    tk.seen_by_author = False
+    if tk.recipient_id is not None:
+        tk.seen_by_recipient = False
     db.flush()
     return tk

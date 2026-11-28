@@ -65,6 +65,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - I modificatori della potenza agiscono dopo il fattore del grado, sul risultato di `(1 + c × (grado − 1)) × (a + b × Fede)`: un «+50 potenza» vale +50 a ogni grado (D27, D67, D142). — test: `test_d61_d73.py::test_miracle_power_formula_with_the_grade`
 - La riga sulla potenza di una passiva vale quando la sua condizione è vera: la passiva concessa dalla specializzazione di un miracolo vale «usando quel miracolo» e tace per gli altri (D112). Vedi abilità. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`, `test_passo8.py::test_only_a_passive_carries_modifiers_and_power_is_read_using_the_miracle`
 - Il favore del dio non entra nella formula e non si calcola: il dio non «nega» un miracolo da solo. Il decisore può esprimerlo soltanto come modificatore `aumenta` sulla potenza, anche negativo, per esempio con uno status (D16, D27). — test: `test_passo7d.py::test_master_can_raise_or_lower_the_power_with_a_status`, `test_passo7d.py::test_counts_do_not_scale_and_the_old_multiplier_is_gone`
+- Il favore è separato dalla devozione: un devoto può avere il dio contro, e un dio concede anche a chi non lo favorisce (D147). Vedi fonti e concessioni. — test: `test_d145_d151.py::test_devotion_and_the_favour_of_the_god_stay_separate`
 
 ## Costo
 
@@ -82,6 +83,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il decisore accetta, rifiuta o accetta modificato: è il dio a confezionare il miracolo, e può cambiarne dio, nome e numeri (D16). Il terzo esito vale per ogni richiesta: vedi richieste. — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
 - Il sistema non valuta se una via narrativa è legittima: giudica il decisore (D16). — test: nessuno
 - Un miracolo arriva anche come ogni abilità: il Master lo dà a mano, o una fonte lo concede a un grado (D80, D81, D137). Vedi fonti e concessioni. — test: `test_passo7d.py::test_sheet_shows_the_power_with_the_bearer_faith`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it` (il dio concede «Cura» al grado 2)
+- Un dio può concedere il miracolo di un altro dio: il miracolo resta del suo dio, e da lui viene il suo tipo di danno (D16, D145). Vedi fonti e concessioni, «Dei e devozione». — test: `test_d145_d151.py::test_a_god_can_grant_the_miracle_of_another_god`
 
 ## Varianti e specializzazioni
 

@@ -12,7 +12,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from . import config
+from . import config, decisioni
 from .db import get_db
 from .models import RevokedToken, User
 
@@ -128,6 +128,7 @@ def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = D
         raise HTTPException(401, "Account disattivato: chiedi al Master.", headers={"WWW-Authenticate": "Bearer"})
     if user.must_change_password and request.url.path not in _ALLOWED_BEFORE_CHANGE:
         raise HTTPException(403, "Prima di continuare scegli una nuova password.")
+    decisioni.agisce(db, user)  # D151: chi apre da solo una richiesta la intesta al Master che agisce
     return user
 
 
