@@ -1213,3 +1213,14 @@ Dettagli in [archivio/D137.md](archivio/D137.md) e [archivio/D139_D143.md](archi
 6. **Un insight annullato** che aveva portato un'istanza a X lascia aperta la sua richiesta di specializzazione. — Risposta: D150
 7. **«Luce» si trova per nome** (un dominio non ha una chiave stabile); un «Luce» archiviato si dà ancora ai dei nuovi. — Risposta: D152
 8. **La richiesta aperta da sola** (D139) è intestata al primo Master per id, non a chi ha agito. — Risposta: D151
+
+## D145–D152
+
+Dettagli in [archivio/D145_D151.md](archivio/D145_D151.md) e [archivio/D152.md](archivio/D152.md). Revisione `0047` (domini ad albero).
+
+1. **La richiesta chiusa da un insight annullato risulta «ritirata»** (D150). D24 riserva «ritirata» alle richieste scritte da un giocatore; qui non decide nessuno, e «respinta» sarebbe sbagliato.
+2. **Il Master che abbassa a mano un'istanza sotto X** non chiude la sua richiesta di specializzazione: D150 parla solo dell'insight annullato.
+3. **Il flag «originario» di un dio** (Luxor, Umbranis) ha ancora un senso al tavolo, ora che la discendenza sta nell'albero dei domini?
+4. **Archiviare un dio** non archivia il suo dominio, e viceversa.
+5. **Un dio nuovo deriva dal dominio di Luxor** anche se Luxor è archiviato.
+6. **Nome di partenza** del dominio di un dio nuovo senza nome: «Dominio di <nome del dio>».
