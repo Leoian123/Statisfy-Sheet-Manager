@@ -2030,6 +2030,8 @@ Punto 6. Precisa D152.
 
 ## D159 — Le categorie degli oggetti classificano soltanto
 
+> **Completata da D169.** Munizioni sotto Equipaggiamento; nuova macro categoria Libri.
+
 Risposta dell'autore del 28/11/2026 all'analisi della sua tassonomia degli oggetti (decisione 1 di 4).
 - Le categorie degli oggetti sono un albero di voci del catalogo, aperto e curato dal Master: macro categoria → sotto categoria → definizione dell'oggetto → istanza (D1, D6).
 - Servono a classificare, raggruppare e filtrare. Nessun comportamento dipende dalla categoria: quali slot occupa un oggetto, se si consuma, se è denaro lo dicono pezzi dell'oggetto, mai il nome della categoria (D112, D119).
@@ -2067,6 +2069,60 @@ Decisione 3 di 4.
 Decisione 4 di 4.
 - Tutte le macro categorie di D159 si creano subito: i loro oggetti si catalogano e si possiedono.
 - Il loro uso arriva con i rispettivi sistemi, come contratto: Materiali, Reagenti e Strumenti con il crafting e le professioni; Arredi con un portatore che non è un personaggio (casa, sede di gilda); Pet Items con famigli e cavalcature come entità.
+
+## D163 — Definizione e istanza di un oggetto
+
+Risposta dell'autore del 28/11/2026, punto 1 degli oggetti.
+- **Definizione** (uguale per tutte le copie): nome, descrizione, categorie, slot che occupa, ciò che concede, requisiti, valore, peso, durabilità massima, se si impila.
+- **Istanza** (la copia di un portatore): chi la porta, quantità, durabilità attuale, se è indossata e in quale slot.
+- **Contratto, da costruire con l'incantamento:** una copia può avere un nome dato dal giocatore, una rarità propria e potenziamenti propri. Si incanta l'istanza, non la definizione.
+
+## D164 — Quando vale ciò che un oggetto concede
+
+Punto 2 degli oggetti.
+- Ogni concessione di un oggetto dichiara quando vale: **mentre è indossato** oppure **mentre è posseduto**. L'editor propone «indossato»; «posseduto» è una scelta esplicita, e l'editor avvisa che l'abilità vale anche dalla borsa.
+- La condizione decide quando l'istanza dell'abilità esiste, come per le altre concessioni. Il motore non chiede da dove viene.
+- La stessa abilità concessa da più oggetti è una sola istanza: nessun accumulo dalle copie. Abilità diverse da oggetti diversi si sommano, sotto il tetto (D116).
+- Ciò che si usa e si consuma (una pozione) non è una concessione: è l'uso dell'oggetto, scritto sulla definizione (D166).
+
+## D165 — L'arma in scontro
+
+Punto 3 degli oggetti.
+- L'attacco con un'arma è l'uso dell'arma, scritto sulla sua definizione come una meccanica: formula di danno e tipo di danno, obbligatorio (D127).
+- Chi impugna due armi ha due attacchi da scegliere, uno per arma. Quanto vale la seconda mano lo dice un'abilità (per esempio un talento «Doppia impugnatura»), non una regola.
+- Senza armi resta l'attacco base.
+
+## D166 — L'uso di un oggetto e il consumo
+
+Punto 4 degli oggetti.
+- L'uso di un oggetto (bere una pozione, leggere una pergamena, colpire con un'arma) è scritto sulla definizione, come una meccanica, e segue le regole di ogni azione: tipo di azione, ricarica, bersagli.
+- L'uso dichiara quanto consuma: «consuma 1» oppure niente. Arrivata a zero la quantità, l'istanza sparisce.
+- Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73).
+
+## D167 — Durabilità e peso: contratto
+
+Punto 5 degli oggetti.
+- La durabilità resta un dato mostrato: quando scende e che cosa succede a zero si decide con riparazione e crafting.
+- Il peso resta un dato: la regola del carico si decide in seguito.
+
+## D168 — Dare e scambiare oggetti
+
+Punto 6 degli oggetti.
+- Con la migrazione degli oggetti: il Master dà un oggetto del catalogo a un portatore, e un'istanza passa da un portatore a un altro (scambio, furto, bottino raccolto).
+- Contratto, dopo: il bottino tirato che produce oggetti veri, e i negozi.
+
+## D169 — Munizioni e libri nella tassonomia
+
+Punti 7 e 9 degli oggetti. Completa D159.
+- Munizioni: sotto categoria di Equipaggiamento.
+- Libri: nuova macro categoria (libri abilità, grimori, tomi, diari). I libri abilità restano il contratto di D18.
+
+## D170 — Una fonte può concedere oggetti; l'equipaggiamento iniziale è una concessione
+
+Punto 8 degli oggetti.
+- Una fonte (classe, razza, titolo, dio…) può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte (D80), con la quantità.
+- L'equipaggiamento iniziale della classe non è più un campo a sé: è una concessione di oggetti, scritta nello stesso editor delle altre concessioni.
+- Completa il punto «una fonte che concede un'altra fonte» per gli oggetti.
 
 ---
 

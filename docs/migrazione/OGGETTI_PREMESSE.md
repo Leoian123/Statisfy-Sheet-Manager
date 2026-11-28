@@ -37,6 +37,14 @@ I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le 
 | Il **valore** di un oggetto è una proprietà della definizione, in un'unità di conto (la corona); è un contratto: si scrive ma il programma non lo legge. | D161 |
 | Gli inventari di oggi si azzerano con il resto dei dati dei personaggi; non si convertono. | D161, D59 |
 | Tutte le macro categorie entrano nel catalogo; l'uso di Materiali, Reagenti, Strumenti, Arredi e Pet Items arriva con crafting, luoghi e famigli. | D162 |
+| **Definizione**: nome, descrizione, categorie, slot, ciò che concede, requisiti, valore, peso, durabilità massima, se si impila. **Istanza**: portatore, quantità, durabilità attuale, slot in cui è indossata. Nome personale, rarità propria e potenziamenti dell'istanza: contratto, con l'incantamento. | D163 |
+| Ogni concessione di un oggetto dichiara se vale **mentre è indossato** o **mentre è posseduto**; l'editor propone «indossato». La stessa abilità da più oggetti è una sola istanza. | D164 |
+| L'attacco con un'arma è l'**uso** dell'arma, scritto sulla definizione: formula e tipo di danno. Due armi, due attacchi; la seconda mano la regola un'abilità. Senza armi, l'attacco base. | D165 |
+| L'**uso** di un oggetto è una meccanica sulla definizione, con le regole di ogni azione; dichiara se consuma («consuma 1»). A quantità zero l'istanza sparisce. Cariche come quantità o come ricarica dell'istanza. | D166 |
+| Durabilità e peso: dati mostrati, regole in seguito (contratto). | D167 |
+| Il Master dà oggetti del catalogo; un'istanza passa da un portatore all'altro. Bottino che crea oggetti e negozi: contratto. | D168 |
+| Munizioni sotto Equipaggiamento; macro categoria Libri. | D169 |
+| Una fonte può concedere oggetti (non vincolati, una volta, con la quantità); l'equipaggiamento iniziale è una concessione di oggetti. | D170 |
 | I dati dei personaggi verranno azzerati quando il programma sarà ospitato su un server. Non nomina gli oggetti: le conseguenze elencate riguardano abilità, titoli, talenti, classi, razze. | D59, righe 707–711 |
 
 ### Dai principi della guida (§3), che valgono anche per gli oggetti
@@ -240,17 +248,13 @@ Non sono divergenze, anche se lo sembrano:
 
 ---
 
-## 4. Aperto
+## 4. Aperto e contratti
 
-Né una decisione né un principio della guida coprono questi punti per gli oggetti.
+Tutti i punti aperti di prima hanno risposta in D159–D170. Restano solo contratti, da costruire quando servono:
 
-1. **Cosa sta sulla definizione e cosa sull'istanza.** Che esistano entrambe lo dice il principio 6. Non è deciso dove stanno durabilità, quantità, rarità (un oggetto può essere di una rarità diversa dalla sua definizione?), il nome personalizzato.
-2. **«Equipaggiato».** Oggi un bonus vale solo se l'oggetto è indossato. Né «vincolata / non vincolata» né un'altra regola lo descrivono.
-3. **L'arma nel motore**: attacco base, seconda mano, da dove viene il tipo di danno. Che un tipo ci sia lo dice il principio 9.
-4. **Consumabili e quantità**: oggi un oggetto ha `qty` e si equipaggia solo a 1; non esiste il consumo.
-5. **Durabilità e peso**: salvati e mostrati; il sovraccarico è solo un avviso del frontend, la durabilità non scende mai.
-6. **Bottino, negozi, scambi**: il bottino è solo testo; negozi e scambi non esistono.
-7. **I libri abilità**: D18 li nomina ma li rimanda.
-8. **Chi scrive `equip_iniziale`**: oggi nessuna rotta né editor; solo il seed.
-9. **Munizioni e libri**: nella tassonomia di D159 non hanno un posto (nei dati ci sono «Munizioni» e 6 «Libro»; i libri abilità sono in D18).
-10. **Il valore** (D161), quando si costruisce: unità di conto fissa o voce del catalogo; un'istanza che vale diversamente dalla definizione.
+1. **Incantamento dell'istanza** (D163): nome personale, rarità propria, potenziamenti.
+2. **Durabilità e peso** (D167): quando scende la durabilità e che cosa succede a zero; la regola del carico.
+3. **Bottino che crea oggetti veri e negozi** (D168).
+4. **Libri abilità** (D18, D169): danno un punto talento.
+5. **Il valore** (D161): unità di conto fissa o voce del catalogo; un'istanza che vale diversamente dalla definizione; totali, resto, pagamenti.
+6. **L'uso di Materiali, Reagenti, Strumenti, Arredi e Pet Items** (D162): con crafting e professioni, luoghi come portatori, famigli e cavalcature come entità.

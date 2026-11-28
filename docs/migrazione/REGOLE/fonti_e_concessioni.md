@@ -17,7 +17,8 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Completare una definizione vale subito per chi la possiede: tutto punta per id (D6). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
 - Cambiare una fonte vale per tutti: una concessione aggiunta a una fonte vale per chiunque abbia quella fonte, anche per chi la aveva già. Una vincolata vale subito; una non vincolata si consegna subito a chi ha già la fonte (D6, D80, D135). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`, `test_passo9.py::test_changing_trait_grants_realigns_every_holder`
 - Un premio per un solo personaggio non si scrive sulla fonte: il Master lo dà a quel personaggio direttamente (D135). — test: nessuno
-- Gli oggetti come fonti non sono decisi: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
+- Un oggetto concede come ogni fonte, e ogni sua concessione dichiara se vale mentre è indossato o mentre è posseduto (D164). Le regole degli oggetti: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md). — test: nessuno (gli oggetti non sono ancora entità)
+- Una fonte può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte, con la quantità. L'equipaggiamento iniziale di una classe è una concessione di oggetti (D80, D170). — test: nessuno
 
 ## Anatomia di una fonte
 
@@ -136,12 +137,12 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ## Non deciso
 
-- **Una fonte che concede un'altra fonte** (un titolo, una classe, una razza, un oggetto): D18 lo prevede per i talenti, come contratto.
-- **Oggetti come fonti**: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
+- **Una fonte che concede un'altra fonte** (un titolo, una classe, una razza): D18 lo prevede per i talenti, come contratto. Gli oggetti li può concedere (D170).
 - **Class up** (D18): deciso come contratto; nel programma non c'è.
 
 ## Da fare nel programma
 
+- **Oggetti come fonti e oggetti concessi** (D164, D170): gli oggetti non sono ancora entità, e l'equipaggiamento iniziale è ancora un campo JSON della classe (`classe.equip_iniziale`). Arriva con il passo degli oggetti.
 - **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione. Vedi abilità.
 
 ## Regole senza test
