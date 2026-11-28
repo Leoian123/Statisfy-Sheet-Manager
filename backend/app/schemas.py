@@ -9,7 +9,6 @@ from . import mech as MECH
 # Tetti generici: oltre questi valori i numeri non hanno senso di gioco e gli interi non stanno in SQLite (int64)
 MAX_LEVEL = 9999
 MAX_AMOUNT = 10 ** 9
-MAX_COINS = 10 ** 12
 
 
 class LoginIn(BaseModel):
@@ -28,19 +27,17 @@ class StatRowIn(BaseModel):
     levelup: float = 0
     altro: float = 0
     titoli: float = 0
-    oggetti: float = 0  # calcolata dal server: in /preview vale solo se non si passa `inventory`
+    oggetti: float = 0  # calcolata dal server; dalla revisione 0049 nessun oggetto la riempie (pacchetto B)
     note: str | None = None
 
 
 class PreviewIn(BaseModel):
+    """L'anteprima dei numeri di una scheda (creazione guidata, level up). Dalla revisione 0049 non porta oggetti:
+    `inventory`, `item_bonus`, `equip` e `classe_id` (che aggiungeva l'equipaggiamento iniziale) rispondono 422 (D118);
+    ciò che gli oggetti danno arriva con il pacchetto B."""
+    model_config = ConfigDict(extra="forbid")
     stats: list[StatRowIn] = Field(max_length=100)
-    item_bonus: dict[str, float] | None = None
-    equip: dict[str, float] | None = None
     magia: dict[str, int] | None = None
-    inventory: list[dict[str, Any]] | None = Field(None, max_length=2000)  # se presente, l'equipaggiato ricalcola Oggetti/equip/bonus
-    # Creazione guidata: aggiunge l'equipaggiamento iniziale della classe (l'id di una classe del catalogo che si
-    # può scegliere alla creazione), indossato come alla creazione del PG
-    classe_id: int | None = None
 
 
 class CreationStats(BaseModel):
@@ -90,12 +87,6 @@ ResourceKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,9}$")]
 Resources = Annotated[dict[ResourceKey, Annotated[float, Field(ge=0)] | None], Field(max_length=50)]
 
 
-class Equip(BaseModel):
-    difesa: float = 0
-    difesaMagica: float = 0
-    blocco: float = 0
-
-
 class Magia(BaseModel):
     nucleo: int = Field(0, ge=0)
     talenti: int = Field(0, ge=0)
@@ -108,8 +99,8 @@ class CombatPatch(BaseModel):
 
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
-MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip",
-                 "magia", "inventory", "pets", "curses", "quests", "reputation", "rimossi"}
+MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "quests",
+                 "reputation", "rimossi"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
 # 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
@@ -117,14 +108,21 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
                "talents": "i talenti si danno e si tolgono dal catalogo (Talenti, sulla scheda)",
                "skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
                "active_skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
-               "classe": "la classe si dà e si toglie dal catalogo (Classi, sulla scheda)"}
+               "classe": "la classe si dà e si toglie dal catalogo (Classi, sulla scheda)",
+               # D161, D163 (revisione 0049): gli oggetti sono istanze di una definizione del catalogo, il denaro è un
+               # oggetto con una quantità
+               "inventory": "gli oggetti si danno e si spostano dal catalogo (Mondo → Catalogo → Oggetti)",
+               "item_bonus": "ciò che un oggetto dà sta sulla sua definizione nel catalogo",
+               "equip": "ciò che un oggetto dà sta sulla sua definizione nel catalogo",
+               "corone": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
+               "scellini": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-ListField = Literal["inventory", "pets", "curses", "quests", "reputation"]
+ListField = Literal["pets", "curses", "quests", "reputation"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -164,14 +162,6 @@ class _Item(BaseModel):
             raise ValueError(f"Meccanica di «{self.name}»: " + "; ".join(errs[:3]))
         extra["mech"] = MECH.dump(m)
         return self
-
-
-class InventoryItemIn(_Item):
-    rarity: str
-    type: str = ""
-    stats: str | dict[str, float] | None = ""
-    qty: int = Field(1, ge=0)
-    weight: float = Field(0, ge=0)
 
 
 class PetSkillIn(_Item):
@@ -217,40 +207,14 @@ class CharacterPatch(BaseModel):
     pvp: Literal["Bianco", "Grigio", "Rosso"] | None = None
     gilda: Gilda | None = None
     profile: Profile | None = None
-    corone: int | None = Field(None, ge=0, le=MAX_COINS)
-    scellini: int | None = Field(None, ge=0, le=MAX_COINS)
     stats: list[StatRowEdit] | None = None
-    item_bonus: dict[str, float] | None = None
-    equip: Equip | None = None
     magia: Magia | None = None
-    inventory: list[InventoryItemIn] | None = None
     pets: list[PetIn] | None = None
     curses: list[CurseIn] | None = None
     quests: list[QuestIn] | None = None
     reputation: list[ReputationIn] | None = None
     # Id degli elementi da togliere da una lista inviata (D35): una lista più corta senza «rimossi» è rifiutata
     rimossi: dict[ListField, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
-
-
-SlotKey = Literal["testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cintura", "gambe", "piedi",
-                  "anello1", "anello2", "ninnolo1", "ninnolo2", "manoPrincipale", "manoSecondaria"]
-
-
-class EquipIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    item_id: str = Field(min_length=1)
-    slot: SlotKey | None = None
-
-
-class UnequipIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    slot: SlotKey
-
-
-class MoveSlotIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    from_slot: SlotKey
-    to_slot: SlotKey
 
 
 class DistributeIn(BaseModel):

@@ -483,7 +483,8 @@ def test_revision_on_a_0012_db_and_back(client, master):
     spell = una(crea(client, master, tipo="incantesimo", nome="Dardo Arcano", sfere=[sfera(c, "Vis")]))
     prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
     with SessionLocal() as db:
-        voci_prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(("abilita", "categoria_skill"))))
+        voci_prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(
+            ("abilita", "categoria_skill", "categoria_oggetto", "oggetto"))))  # le voci degli oggetti nascono con la 0049
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0012")

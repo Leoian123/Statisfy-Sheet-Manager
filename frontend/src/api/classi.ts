@@ -8,10 +8,12 @@ import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
 import type { Ticket } from "./tickets";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatistica, StatisticaFonte, StatisticaScelta } from "./titoli";
-import type { Character, InventoryItem, Npc } from "./types";
+import type { Character, Npc } from "./types";
 
 export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
-export type OggettoIniziale = Partial<InventoryItem> & { name: string; type?: string; weight?: number };
+/** Un oggetto di `classe.equip_iniziale`: JSON di prima, solo da leggere; diventa una concessione di oggetti con il
+ *  pacchetto B (D170). */
+export interface OggettoIniziale { name: string; type?: string; weight?: number; [k: string]: unknown }
 
 export interface ClasseDef {
   id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;

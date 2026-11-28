@@ -9,7 +9,7 @@ from .db import Base
 # Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
 # è un cambio di schema: nuova revisione. Usati da app/catalogo.py e app/decisioni.py.
 _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
-              "titolo", "creatura", "dominio", "categoria_skill")
+              "titolo", "creatura", "dominio", "categoria_skill", "categoria_oggetto", "oggetto")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -31,6 +31,10 @@ _VEICOLI_STATUS = ("mano", "abilita", "sistema")
 # La rarità (D18, SCHEMA.md §10): scala chiusa e ordinata di otto livelli, con chiave stabile. Il nome mostrato e i
 # dati di regole stanno in app/rules.py (`RARITA`, `RARITA_REGOLE`); un test verifica che le chiavi coincidano.
 _RARITA = ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
+# Gli slot (D6, D9: vocabolario chiuso del motore, D163): dove un oggetto si indossa. Il nome mostrato e il lato del
+# manichino stanno in app/rules.py (`SLOTS`); un test verifica che le chiavi coincidano.
+_SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cintura", "gambe", "piedi", "anello1",
+         "anello2", "ninnolo1", "ninnolo2", "manoPrincipale", "manoSecondaria")
 
 
 def _in(col: str, valori: tuple[str, ...]) -> str:
@@ -95,8 +99,7 @@ class Character(Base):
     exp_pct: Mapped[float] = mapped_column(default=0)
     regno: Mapped[str] = mapped_column(String(100))
     pvp: Mapped[str] = mapped_column(String(10), default="Bianco")
-    corone: Mapped[int] = mapped_column(Integer, default=0)
-    scellini: Mapped[int] = mapped_column(Integer, default=0)
+    # D161 (revisione 0049): niente colonne `corone` e `scellini`. Il denaro è un oggetto del catalogo con una quantità
     gilda: Mapped[dict] = mapped_column(JSON, default=dict)
     profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # età, aspetto, alleanze…
     # Passo 11: la razza è una voce del catalogo (solo app/razze.py la scrive); le classi stanno in `pg_classe`
@@ -105,15 +108,16 @@ class Character(Base):
     # Passo 3: le statistiche stanno in `pg_statistica` (solo app/statistiche.py le legge e le scrive).
     righe_stat: Mapped[list["PgStatistica"]] = relationship(
         order_by="PgStatistica.ordine", cascade="all, delete-orphan", lazy="selectin")
-    item_bonus: Mapped[dict] = mapped_column(JSON, default=dict)
-    equip: Mapped[dict] = mapped_column(JSON, default=dict)
+    # D161, D59 (revisione 0049): niente `item_bonus` né `equip` (i valori scritti a mano dal Master): ciò che un
+    # oggetto dà arriva con il pacchetto B degli oggetti, come ogni altra fonte
     magia: Mapped[dict] = mapped_column(JSON, default=dict)
     # Passo 4: le risorse attuali stanno in `pg_risorsa` (solo app/risorse.py le legge e le scrive).
     righe_risorsa: Mapped[list["PgRisorsa"]] = relationship(
         order_by="PgRisorsa.risorsa_id", cascade="all, delete-orphan", lazy="selectin")
     # D107: titoli, talenti, skill e skill attive scritti sulla scheda prima del catalogo non ci sono più. Titoli,
     # talenti e abilità sono righe del catalogo (`pg_titolo`, `pg_talento`, `pg_abilita`).
-    inventory: Mapped[list] = mapped_column(JSON, default=list)
+    # D161, D163 (revisione 0049): l'inventario non è più una colonna. Gli oggetti sono istanze di una definizione
+    # del catalogo (`oggetto_istanza`, app/oggetti.py)
     pets: Mapped[list] = mapped_column(JSON, default=list)
     curses: Mapped[list] = mapped_column(JSON, default=list)
     quests: Mapped[list] = mapped_column(JSON, default=list)
@@ -898,6 +902,120 @@ class GruppoMembro(Base):
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
     creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
     entrato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+# ---------- Gli oggetti (D159–D170, pacchetto A, revisione 0049) ----------
+
+class CategoriaOggetto(Base):
+    """**Categoria degli oggetti** (D159): voce del catalogo senza altri campi, in un albero curato dal Master (macro
+    categoria → sotto categoria). **Classifica soltanto**: nessun comportamento dipende dalla categoria (D112, D119).
+    I genitori stanno tutti in `categoria_oggetto_genitore` (D160: più genitori). Solo app/oggetti.py la scrive."""
+    __tablename__ = "categoria_oggetto"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class CategoriaOggettoGenitore(Base):
+    """**Un genitore** di una categoria degli oggetti (D160): «Armi magiche» sta sotto «Armi». Una riga per genitore;
+    nessuna riga = macro categoria. Diversamente da `status_genitore` e `abilita_genitore` non c'è un «primo genitore»
+    in una colonna: una categoria non eredita nulla e non ha un posto principale nell'albero, quindi tutti i genitori
+    valgono uguale. Mai sé stessa, mai un ciclo: lo garantisce app/oggetti.py."""
+    __tablename__ = "categoria_oggetto_genitore"
+    __table_args__ = (CheckConstraint("categoria_id <> genitore_id", name="distinti"),)
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categoria_oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    genitore_id: Mapped[int] = mapped_column(ForeignKey("categoria_oggetto.voce_id", ondelete="CASCADE"), primary_key=True,
+                                             index=True)
+
+
+class Oggetto(Base):
+    """**Definizione di un oggetto** (D163): voce del catalogo (nome, descrizione), uguale per tutte le copie. Le
+    categorie (`oggetto_categoria`: D160), gli slot che occupa (`oggetto_slot`) e i requisiti sulle statistiche
+    (`oggetto_requisito`) stanno in tabelle proprie. È una voce, quindi può essere la fonte di una concessione
+    (`concessione.fonte_id`): ciò che concede e il suo uso arrivano con il pacchetto B.
+    - `valore`: quanto vale, in **corone** (D161). Contratto: si scrive ma il programma non lo legge. Vuoto = non
+      definito.
+    - `peso` (kg) e `durabilita_max`: dati mostrati, regole in seguito (D167). Vuoti = non definiti.
+    - `impilabile`: le copie dello stesso portatore stanno in una sola istanza con una quantità (D163).
+    - `livello_richiesto`: il requisito di livello; vuoto = nessuno. I requisiti si calcolano e si mostrano, non
+      vietano (D10, D30).
+    Solo app/oggetti.py la legge e la scrive."""
+    __tablename__ = "oggetto"
+    __table_args__ = (
+        CheckConstraint("valore IS NULL OR valore >= 0", name="valore"),
+        CheckConstraint("peso IS NULL OR peso >= 0", name="peso"),
+        CheckConstraint("durabilita_max IS NULL OR durabilita_max >= 1", name="durabilita_max"),
+        CheckConstraint("livello_richiesto IS NULL OR livello_richiesto >= 1", name="livello_richiesto"),
+    )
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    peso: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    durabilita_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    impilabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    livello_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class OggettoCategoria(Base):
+    """Una categoria di un oggetto (D160): «Spada magica» sta in «Armi a una mano» e in «Armi magiche»."""
+    __tablename__ = "oggetto_categoria"
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categoria_oggetto.voce_id", ondelete="CASCADE"),
+                                              primary_key=True, index=True)
+
+
+class OggettoSlot(Base):
+    """**Dove si indossa un oggetto** (D163, D6): un elenco di **alternative**, ciascuna un insieme di slot che
+    l'oggetto occupa tutti insieme. Una riga per slot di un'alternativa (`alternativa` = 1, 2, …). Un anello ha due
+    alternative di uno slot ({anello1} oppure {anello2}); una lancia a due mani ha un'alternativa di due slot
+    ({manoPrincipale, manoSecondaria}); una spada a una mano due alternative di uno slot. Nessun caso «due mani»:
+    occupare due slot è un'alternativa con due slot. Nessuna riga = non si indossa."""
+    __tablename__ = "oggetto_slot"
+    __table_args__ = (
+        CheckConstraint("alternativa >= 1", name="alternativa"),
+        CheckConstraint(_in("slot", _SLOT), name="slot"),
+    )
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    alternativa: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slot: Mapped[str] = mapped_column(String(20), primary_key=True)
+
+
+class OggettoRequisito(Base):
+    """Un requisito di un oggetto su una statistica del catalogo, per id (D6): il valore minimo del totale. Si calcola e
+    si mostra, non vieta (D10, D30)."""
+    __tablename__ = "oggetto_requisito"
+    __table_args__ = (CheckConstraint("valore > 0", name="valore"),)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), primary_key=True, index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class OggettoIstanza(Base):
+    """**La copia di un oggetto** che un portatore ha (D163): esattamente uno fra PG, PNG ed esemplare di creatura,
+    come `status_istanza` e `gruppo_membro`. Indica la definizione per id e non ne copia nulla.
+    - `quantita` ≥ 1: le copie di un oggetto impilabile stanno in una sola istanza (D163); a zero l'istanza sparisce.
+    - `durabilita`: la durabilità attuale; vuota = non definita (D167).
+    - `alternativa`: se è indossata, quale alternativa di slot della definizione occupa (`oggetto_slot.alternativa`);
+      vuota = nella borsa. Indossare e togliere arrivano con il pacchetto B.
+    Tolto il portatore, le sue istanze se ne vanno con lui. Solo app/oggetti.py la scrive."""
+    __tablename__ = "oggetto_istanza"
+    __table_args__ = (
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        CheckConstraint("quantita >= 1", name="quantita"),
+        CheckConstraint("durabilita IS NULL OR durabilita >= 0", name="durabilita"),
+        CheckConstraint("alternativa IS NULL OR alternativa >= 1", name="alternativa"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    durabilita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    alternativa: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    oggetto: Mapped[Oggetto] = relationship(lazy="joined")
 
 
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------

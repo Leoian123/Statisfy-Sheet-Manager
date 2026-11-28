@@ -144,8 +144,10 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
     # la prossima voce non riprende l'id di una passiva cancellata (la prima dopo è la «Sfortuna», che la 0039 ricrea)
     with SessionLocal() as db:
         assert status.id_di(db, "Sfortuna") == massimo + 1
+        # poi la 0049 semina le categorie degli oggetti e le monete
+        oggetti = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.in_(("categoria_oggetto", "oggetto"))))
     r = client.post(S, json={"nome": "Nuovo", "polarita": "buono"}, headers=master)
-    assert r.status_code == 201 and r.json()["id"] == massimo + 2
+    assert r.status_code == 201 and r.json()["id"] == massimo + 2 + oggetti
 
 
 def test_revision_0036_keeps_what_was_changed_after_0033(client, master, caplog):

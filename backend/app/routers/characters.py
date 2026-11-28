@@ -46,17 +46,6 @@ def tidy(v):
     return v
 
 
-def starting_inventory(equip: list[dict], stats: list[dict], level: int) -> list[dict]:
-    """Equipaggiamento iniziale della classe (`classe.equip_iniziale`, Comune) + 20 Corone; indossa subito ciò che ha
-    i requisiti soddisfatti."""
-    items = [{"rarity": "Comune", "qty": 1, **copy.deepcopy(e)} for e in equip or []]
-    items.append({"name": "Corone d'Oro", "stats_text": "Moneta di Valeria", "rarity": "Comune", "type": "Monete",
-                  "qty": 20, "weight": 0})
-    inv = rules.normalize_inventory(items)
-    rules.ensure_item_ids(inv)
-    return rules.starting_equipment({"stats": stats, "level": level, "inventory": inv})
-
-
 def save(db: Session, c: Character, user: User | None = None) -> dict:
     """Conferma e ritorna la scheda. `user` = chi la riceve: senza, o se non è il Master, la scheda non contiene gli
     status nascosti al giocatore (D53)."""
@@ -115,17 +104,17 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "note": None} for code in rules.BASE_STATS]
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
-        regno=regno["name"], pvp="Bianco", corone=20, scellini=0, gilda={"nome": "—", "ruolo": "Nessuna gilda"},
-        item_bonus={}, equip={"difesa": 0, "difesaMagica": 0, "blocco": 0},
+        regno=regno["name"], pvp="Bianco", gilda={"nome": "—", "ruolo": "Nessuna gilda"},
         magia={"nucleo": 0, "talenti": 0},
         pets=[], curses=[], quests=[], reputation=[],
-        inventory=starting_inventory(classe.equip_iniziale, stats, 1),
         combat={"position": "Mischia", "turn": 1, "cooldowns": [], "log": []},
         death=None,
     )
     db.add(c)
     statistiche.salva(db, c, stats)
     db.flush()
+    # Nessun oggetto alla nascita (revisione 0049): l'equipaggiamento iniziale della classe diventa una concessione di
+    # oggetti con il pacchetto B (D170), e il denaro un oggetto del catalogo (D161) che il Master dà.
     # la classe scelta è la prima del suo elenco (`pg_classe`), ottenuta al livello 1: le sue dotazioni (le abilità
     # che la classe concede «una volta») arrivano adesso, i suoi tratti valgono da subito
     classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
@@ -164,7 +153,7 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
-LIST_LABELS = {"inventory": "Inventario", "pets": "Famigli", "curses": "Maledizioni", "quests": "Missioni",
+LIST_LABELS = {"pets": "Famigli", "curses": "Maledizioni", "quests": "Missioni",
                "reputation": "Reputazione"}
 
 
@@ -234,25 +223,14 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
     fields = {k: tidy(v) for k, v in fields.items() if k in PLAYER_FIELDS or k in MASTER_FIELDS}
     if "profile" in fields:
         fields["profile"] = {k: v.strip() for k, v in fields["profile"].items()}
-    if "inventory" in fields:
-        # Inventario MMORPG: id agli oggetti e slot coerenti (i requisiti no: il Master può forzare)
-        inv = rules.normalize_inventory(fields["inventory"])
-        rules.ensure_item_ids(inv)
-        problem = rules.validate_equipment(inv)
-        if problem:
-            raise HTTPException(422, problem)
-        fields["inventory"] = inv
-
     # Regole: controlla lo stato risultante prima di toccare il personaggio
     errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
-    after = {"stats": fields.get("stats", stats_now), "equip": fields.get("equip", c.equip or {}),
-             "magia": fields.get("magia", c.magia or {}), "item_bonus": fields.get("item_bonus", c.item_bonus or {}),
-             "inventory": fields.get("inventory", c.inventory or [])}
+    after = {"stats": fields.get("stats", stats_now), "magia": fields.get("magia", c.magia or {})}
     # Le risorse che la scheda possiederà dopo la modifica (una statistica nuova può portarne una, es. il KI)
     after["risorse"] = risorse.possedute(c, after["stats"])
     # … e ciò che status e specializzazioni cambiano ai suoi numeri (passo 8): i massimi sono quelli di adesso
-    after = rules.con_modificatori(rules.apply_equipment(after), modificatori.del_portatore(db, c))
-    new_max = maxes_of(after)  # massimi con gli oggetti indossati
+    after = rules.con_modificatori(after, modificatori.del_portatore(db, c))
+    new_max = maxes_of(after)
     res_now = rules.resource_values(after)
     new_res = None
     if "resources" in fields:
@@ -273,7 +251,7 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         setattr(c, k, v)
         if isinstance(v, (dict, list)):
             flag_modified(c, k)
-    if new_res is None and {"stats", "equip", "magia", "item_bonus", "inventory"} & set(fields):
+    if new_res is None and {"stats", "magia"} & set(fields):
         # Se i massimi scendono, le risorse correnti non li superano
         new_res = rules.clamp_resources(res_now, new_max)
     if new_res is not None:  # le risorse stanno nelle loro righe (passo 4)

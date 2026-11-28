@@ -34,7 +34,7 @@ const nf = (n: unknown) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleSt
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
 const TRUST: Record<string, string> = { Scarso: "bad", Neutrale: "muted", Buono: "good", Eccellente: "gold" };
-const KIND_ORDER: ForgeKind[] = ["titles", "items", "skills", "spells", "miracles"];
+const KIND_ORDER: ForgeKind[] = ["titles", "skills", "spells", "miracles"];
 
 export function Plancia() {
   const { refreshChars } = useAppData();
@@ -388,7 +388,6 @@ const AssignPanel = forwardRef<HTMLElement, AssignProps>(function AssignPanel({ 
                     {l.missing ? <span className="chip warn">non presente</span>
                       : <span className="mono">{ni(l.before)} → <b className={l.delta >= 0 ? "pl-good" : "pl-bad"}>{ni(l.after)}</b> <span className="xs muted">(tot. {ni(l.total_after)})</span></span>}</div>
                 ))}
-                {kind === "items" && <span className="small">{pv.unmet.length ? <span className="pl-warn">Nella borsa, ma per equipaggiarlo servono: {pv.unmet.join(", ")}.</span> : "Va nella borsa; i requisiti sono soddisfatti."}</span>}
                 {(kind === "skills" || kind === "spells" || kind === "miracles") && !pv.error && <span className="small">Nuova skill al Grado I.</span>}
                 {(pv.info ?? []).length > 0 && (
                   <span className="xs muted" title="Solo informazione: l'incantesimo si può assegnare comunque. L'overcast si calcola al lancio, sul nodo scelto.">{(pv.info ?? []).join(" · ")}</span>

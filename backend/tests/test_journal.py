@@ -16,19 +16,32 @@ def new(client, h, **kw):
     return client.post(J, json=body, headers=h)
 
 
+def dai_oggetto(client, kid, nome="Diario di caccia") -> int:
+    """Il Master crea un oggetto nel catalogo e lo dà al PG (revisione 0049, D168): l'id dell'istanza."""
+    from conftest import login
+    m = login(client, "master")
+    r = client.post("/api/catalogo/oggetti", json={"nome": nome, "descrizione": "Appunti sulle creature."}, headers=m)
+    assert r.status_code == 201, r.text
+    r = client.post("/api/oggetti/dai", json={"oggetto_id": r.json()["id"], "portatore": {"tipo": "pg", "id": kid}}, headers=m)
+    assert r.status_code == 200, r.text
+    return r.json()["ids"][0]
+
+
 def test_create_with_attachments_snapshot(client, p1):
     kid = char_id(client, p1, "Kelvin")
     rr = roll(client, p1, kid)
+    dai_oggetto(client, kid)
     k = client.get(f"/api/characters/{kid}", headers=p1).json()
-    # un titolo si allega con l'id del titolo del catalogo che il PG possiede (D107)
-    item, title, quest = k["inventory"][0]["name"], str(k["titoli"][0]["titolo_id"]), k["quests"][0]["name"]
+    # un titolo si allega con l'id del titolo del catalogo che il PG possiede (D107), un oggetto con l'id della sua
+    # istanza (D163)
+    item, title, quest = str(k["oggetti"][0]["id"]), str(k["titoli"][0]["titolo_id"]), k["quests"][0]["name"]
     r = new(client, p1, char_id=kid, tags=["Porto", "porto", "  Marta  ", ""], attachments=[
-        {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item.upper()}, {"kind": "title", "ref": title},
+        {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item}, {"kind": "title", "ref": title},
         {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": "Ambasceria a Qadesh"}, {"kind": "roll", "ref": str(rr["id"])}])
     # «Ambasceria a Qadesh» è una quest della campagna di Eric e Connor: per Kelvin non esiste
     assert r.status_code == 422, r.text
     r = new(client, p1, char_id=kid, tags=["Porto", "porto", "  Marta  ", ""], attachments=[
-        {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item.upper()}, {"kind": "title", "ref": title},
+        {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item}, {"kind": "title", "ref": title},
         {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": "Il Wyrm che non brucia"}, {"kind": "roll", "ref": str(rr["id"])}])
     assert r.status_code == 201, r.text
     e = r.json()
@@ -36,7 +49,7 @@ def test_create_with_attachments_snapshot(client, p1):
     kinds = [a["kind"] for a in e["attachments"]]
     assert kinds[:4] == ["roll", "item", "title", "quest"]  # doppioni tolti
     assert e["attachments"][0]["label"] == "Scassinare" and f"d100 {rr['natural']}" in e["attachments"][0]["detail"]
-    assert e["attachments"][1]["ref"] == item  # nome canonico della scheda, non quello scritto dal client
+    assert e["attachments"][1]["ref"] == item and e["attachments"][1]["label"] == "Diario di caccia"
     assert e["session"] >= 1 and e["mine"] and e["char_name"] == "Kelvin" and e["visibility"] == "privato"
 
 
@@ -142,7 +155,9 @@ def test_patch_version_conflict_and_fields(client, p1):
 def test_attachables(client, p1, p2):
     kid = char_id(client, p1, "Kelvin")
     roll(client, p1, kid)
+    iid = dai_oggetto(client, kid)
     a = client.get(f"{J}/attachables", params={"char_id": kid}, headers=p1).json()
+    assert [(x["ref"], x["label"]) for x in a["item"]] == [(str(iid), "Diario di caccia")]
     assert a["roll"] and a["item"] and a["title"] and a["quest"]
     # quest della campagna: solo quelle dei propri PG (il resto è del Master)
     assert not any(q["ref"] == "Taglia su Dante" for q in a["quest"])
@@ -170,10 +185,12 @@ def test_entry_cap(client, p1, monkeypatch):
 def test_survives_character_deletion_shape(client, p1):
     """Gli allegati sono istantanee: la pagina si legge anche se l'oggetto esce dall'inventario."""
     kid = char_id(client, p1, "Kelvin")
-    k = client.get(f"/api/characters/{kid}", headers=p1).json()
-    e = new(client, p1, char_id=kid, attachments=[{"kind": "item", "ref": k["inventory"][0]["name"]}]).json()
+    iid = dai_oggetto(client, kid)
+    e = new(client, p1, char_id=kid, attachments=[{"kind": "item", "ref": str(iid)}]).json()
+    from conftest import login
+    assert client.delete(f"/api/oggetti/istanze/{iid}", headers=login(client, "master")).status_code == 200
     got = client.get(f"{J}/{e['id']}", headers=p1).json()
-    assert got["attachments"][0]["label"] == k["inventory"][0]["name"]
+    assert got["attachments"][0]["label"] == "Diario di caccia"
 
 
 def test_other_player_sees_group_only(client, p1):

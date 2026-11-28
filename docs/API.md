@@ -13,7 +13,7 @@ Riferimento funzionale: il mockup in `mockup/` (`rules.js`, `data.js`, `screens/
   - **413** corpo oltre 1 MB (JSON) o 6 MB (multipart).
   - **422** numeri non finiti nel JSON (`NaN`, `Infinity`, `1e999`) e interi oltre i 64 bit (anche negli id del percorso).
     Tetti: `amount` delle azioni di combattimento ≤ 10⁹, `valore` di uno status entro ±10⁹, `level` ≤ 9999,
-    `corone`/`scellini` ≤ 10¹².
+    `quantita` di un oggetto ≤ 10⁹.
   - **409** blocco ottimistico: se due sessioni salvano lo stesso PG (o la stessa voce della Forgia) nello stesso istante,
     la seconda riceve 409 «modificato da un'altra sessione» e deve ricaricare. Vale anche per vincoli violati in
     contemporanea (es. due PG con lo stesso nome).
@@ -48,31 +48,18 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
   "kingdoms": [{"id": "valeria", "name": "Valeria", "text": "..."}],
   "positions": ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"],
   "power_ranks": [{"min": 1, "name": "Soldato Semplice"}, "..."],
-  "slots": [{"key": "testa", "label": "Testa", "side": "left"}, "... 16 slot (left/right/bottom)"],
-  "equip_types": [{"key": "dueMani", "label": "Due mani", "slots": ["manoPrincipale"], "two_handed": true}, "..."],
-  "equip_formula_keys": ["difesa", "difesaMagica", "blocco"],
-  "item_categories": [{"key": "equipaggiamento", "label": "Equipaggiamento"}, "... consumabili, materiali, altro"]
+  "slots": [{"key": "testa", "label": "Testa", "side": "left"}, "... 16 slot (left/right/bottom)"]
 }
 ```
 Le classi non sono più qui (passo 11): quelle che si scelgono alla creazione sono `GET /api/classi/creazione`.
 
-Slot (16): `testa, collo, spalle, mantello, torso, polsi, mani, cintura, gambe, piedi, anello1, anello2, ninnolo1, ninnolo2,
-manoPrincipale, manoSecondaria`. Tipo di equipaggiamento → slot ammessi (modello InventoryType di WoW):
+Slot (16, vocabolario chiuso: D6, D9): `testa, collo, spalle, mantello, torso, polsi, mani, cintura, gambe, piedi, anello1,
+anello2, ninnolo1, ninnolo2, manoPrincipale, manoSecondaria`. Quali slot occupa un oggetto lo dice la sua definizione nel
+catalogo (`slot`: alternative di insiemi di slot, revisione 0049); i tipi di equipaggiamento di prima non ci sono più.
 
-| tipo | slot |
-|---|---|
-| elmo, amuleto, spallacci, mantello, corazza, bracciali, guanti, cintura, gambali, stivali | testa, collo, spalle, mantello, torso, polsi, mani, cintura, gambe, piedi |
-| anello / ninnolo | anello1 o anello2 / ninnolo1 o ninnolo2 |
-| unaMano | manoPrincipale o manoSecondaria (doppia impugnatura libera per tutti) |
-| manoPrincipale | solo manoPrincipale |
-| dueMani | manoPrincipale e blocca manoSecondaria |
-| scudo, tenuto | solo manoSecondaria |
-
-- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe, `inventory` ≤ 2000) `{stats: [StatRow...], item_bonus?: {}, equip?: {}, magia?: {}, inventory?: Item[], classe_id?: int}`
-  (con `inventory` la colonna `oggetti`, `equip` e `item_bonus` vengono ricalcolati dall'equipaggiato, come per la scheda;
-  con `classe_id` (l'id di una classe del catalogo che si sceglie alla creazione) si aggiunge l'equipaggiamento iniziale della classe, indossato con la stessa logica della creazione
-  (`rules.starting_equipment`: solo ciò che ha i requisiti soddisfatti), così l'anteprima della creazione guidata
-  coincide con il PG creato. Classe inesistente → 422) → `{totals: {CODE: number}, derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza.
+- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe) `{stats: [StatRow...], magia?: {}}` → `{totals: {CODE: number},
+  derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza. Revisione 0049: `inventory`,
+  `item_bonus`, `equip` e `classe_id` (che aggiungeva l'equipaggiamento iniziale) non ci sono più → 422 (D118).
 
 ## Tipi
 
@@ -90,7 +77,7 @@ StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: numbe
 // kiFuori, kiMeditazione. Una risorsa nuova del catalogo aggiunge la sua derivata (chiave = codice minuscolo).
 Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"mult"|"dec";
             base: number;        // valore formula (già limitato da cap)
-            bonus: number;       // bonus oggetti sommato DOPO la formula (item_bonus manuale + oggetti equipaggiati).
+            bonus: number;       // bonus degli oggetti sommato DOPO la formula: dalla revisione 0049 vale 0 (pacchetto B).
                                  // Difesa, Difesa magica e Blocco degli oggetti invece entrano nella formula
                                  // ("Difesa equip × (1 + VIT/100)", "Blocco scudo + STR/40") e qui valgono 0.
             value: number;       // base + bonus, limitato da cap
@@ -117,9 +104,7 @@ Character = {
   name: string; classe: string; level: int; exp_pct: number; regno: string; pvp: "Bianco"|"Grigio"|"Rosso";
   gilda: {nome: string; ruolo: string};
   profile: {eta; sesso; patria; alleanze; capelli; occhi; abbigliamento; segni; statura};  // solo testo, max 2000 caratteri
-  corone: int; scellini: int;
-  stats: StatRow[]; item_bonus: {[key: string]: number};
-  equip: {difesa: number; difesaMagica: number; blocco: number}; magia: {nucleo: int; talenti: int};
+  stats: StatRow[]; magia: {nucleo: int; talenti: int};   // revisione 0049: niente corone, scellini, item_bonus, equip
   resources: {hp: number; mp: number; sp: number; [codice: string]: number};  // valore attuale di ogni risorsa posseduta;
                                  // la chiave è il codice minuscolo ("ki" solo per chi possiede il KI)
   risorse: {id: int; code: string; codice: string; name: string; colore: string; di_sistema: bool;
@@ -135,7 +120,7 @@ Character = {
   talenti:  {id: int; talento_id: int; nome; descrizione; rarita: string|null; rarita_nome; archiviato: bool;
              acquisito_at; statistiche: StatisticaFonte[]; concessioni: Concessione[]}[];  // passo 10: i talenti del catalogo posseduti;
                                                                               // `rarita` è quella a cui il PG lo possiede
-  inventory: Item[];      // illimitato: nessun limite di caselle, conta solo il peso (carico)
+  oggetti: IstanzaOggetto[];   // D163, revisione 0049: le copie degli oggetti del catalogo che porta (sola lettura)
   pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
   curses:   {name; desc; bonus; malus}[];
   quests:   {name; progress; reward; rarity}[];
@@ -146,25 +131,16 @@ Character = {
             // Serve alla plancia per unire tiri e combattimento in un solo registro ordinato.
   death?: { lost: number; malus: string; bonus: string; protected: boolean } | null;  // ultimo esito, se appena morto
   // calcolati dal server a ogni risposta:
-  equipped: {[slot: string]: string};   // slot → id oggetto; un'arma a due mani compare in entrambe le mani
-  item_previews: {[itemId: string]: ItemPreview};  // per ogni equipaggiabile nella borsa: esito e confronto
   derived: Derived[]; totals: {[code: string]: number};
   free_points: {total: int; used: int; left: int};   // total = (level-1)*10, used = somma investiti
   power_rank: string; next_talent_level: int;
 }
-Item = { id: string; name: string; rarity: string; type: string;   // type descrittivo (Arma, Armatura, Cibo…)
-         category: "equipaggiamento"|"consumabili"|"materiali"|"altro";  // dedotta se assente
-         equip_type: string|null;   // chiave di equip_types (null = non equipaggiabile)
-         slot: string|null;         // slot in cui è indossato (null = nella borsa)
-         stats: {[code: string]: number};   // bonus alle statistiche → colonna "oggetti"
-         bonus: {[key: string]: number};    // bonus alle derivate (chiavi di Derived; difesa/difesaMagica/blocco → formula)
-         req: {level?: number; [code: string]: number};   // requisiti d'uso
-         durability: {cur: number; max: number}|null; weapon_base: number|null;
-         weight: number; qty: int; desc: string|null; stats_text: string;
-         unmet: string[] }          // solo in uscita: requisiti non soddisfatti, es. ["Livello 80", "STR 200"]
-ItemPreview = { ok: bool; error: string|null; unmet: string[]; slot: string|null;
-                replaces: string[];                 // nomi degli oggetti che tornerebbero nella borsa
-                stats: {[code]: number}; derived: {[key]: number} }   // differenze (valori finali) se lo si indossasse
+IstanzaOggetto = { id: int; oggetto_id: int; nome; descrizione;   // nome e dati letti adesso dalla definizione (D1)
+                   quantita: int; durabilita: int|null; durabilita_max: int|null;
+                   alternativa: int|null;     // l'alternativa di slot in cui è indossata; null = nella borsa
+                   indossata: string[];       // gli slot che occupa adesso ([] = nella borsa)
+                   impilabile: bool; peso: number|null; valore: number|null;   // valore in corone: contratto (D161)
+                   categorie: int[]; archiviato: bool }
 CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; regno; pvp; gilda; power_rank;
                      hp: number; hp_max: number }
 ```
@@ -193,47 +169,43 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   in `Character` anche `classi: ClassePosseduta[]` e
   `razza: {id, nome, descrizione, archiviata, statistiche, concessioni} | null` (`statistiche`: D113 §3).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
-  somma(valore−10) == 20 esatti; classe e regno esistenti. Il PG nasce lv 1, exp 0, PvP Bianco, 20 Corone,
-  risorse al massimo, inventory = equipaggiamento di classe (Comune) + "Corone d'Oro" ×20
-  (gli oggetti di classe con requisiti soddisfatti vengono indossati subito),
-  posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
+  somma(valore−10) == 20 esatti; classe e regno esistenti. Il PG nasce lv 1, exp 0, PvP Bianco,
+  risorse al massimo, **senza oggetti** (revisione 0049: il denaro è un oggetto che il Master dà, D161; l'equipaggiamento
+  iniziale della classe diventa una concessione di oggetti con il pacchetto B, D170), posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
 - `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
   validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
-  - **Id degli elementi delle liste** (`inventory, pets, curses, quests, reputation`):
-    ogni elemento ha un `id` stabile (`it-…` nell'inventario, `el-…` altrove), assegnato dal server al primo salvataggio.
+  - **Id degli elementi delle liste** (`pets, curses, quests, reputation`):
+    ogni elemento ha un `id` stabile (`el-…`), assegnato dal server al primo salvataggio.
     Una lista inviata contiene gli elementi esistenti **con il loro id** (lo conservano) e quelli nuovi **senza id**.
     Togliere un elemento è esplicito: `rimossi: {"curses": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
     dalla lista senza essere in `rimossi`, se un id è sconosciuto o ripetuto, se un id è sia inviato sia rimosso, o se
     `rimossi` indica una lista non inviata.
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
-  - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `corone`, `scellini`, `stats`,
-    `item_bonus`, `equip`, `magia` e le liste `inventory, pets, curses, quests, reputation`.
+  - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `stats`, `magia` e le
+    liste `pets, curses, quests, reputation`.
   - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
     `profile.razza` → 422 per chiunque, Master o giocatore: «Il campo «…» non esiste più», con l'indicazione di dove si fa
     adesso. Titoli: `/api/titoli/pg/{id}`; talenti: `/api/talenti/pg/{id}`; abilità: `/api/abilita/portatori/pg/{id}`;
     devozione (D137): `/api/devozione/pg/{id}`;
     classi: `/api/classi/pg/{id}`; razza: `/api/razze/pg/{id}`.
+  - **D161, D163 (revisione 0049), campi tolti**: `inventory`, `item_bonus`, `equip`, `corone`, `scellini` → 422 per
+    chiunque. Gli oggetti si danno e si spostano da `/api/oggetti`; il denaro è un oggetto (Valori → Monete).
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
     `total` inviato viene ignorato (ricalcolato). Anche `titoli` e `modificatori` si ignorano (passo 9). `titoli_vecchi` non esiste più (revisione `0035`, D107): inviato → 422.
-    La colonna **`oggetti`** è calcolata dagli oggetti equipaggiati:
+    La colonna **`oggetti`** è calcolata (dalla revisione 0049 vale 0: gli oggetti daranno statistiche con il pacchetto B):
     il valore salvato si conserva e inviarne uno diverso → 422. Cambiare il livello non tocca la colonna `levelup`.
   - `resources`: `{codice minuscolo: valore}`; 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
     Ogni chiave è facoltativa: una risorsa non inviata resta quella salvata. Una chiave che non è una risorsa posseduta
     dal PG (es. `ki` per chi non ha il KI) → 422 «il personaggio non possiede questa risorsa».
-    Se `stats`, `equip` o `magia` abbassano un massimo, le risorse correnti scendono al nuovo massimo.
+    Se `stats` o `magia` abbassano un massimo, le risorse correnti scendono al nuovo massimo.
     Il KI segue la statistica KI: se il Master la aggiunge il KI parte dal massimo; se la toglie, `resources.ki` sparisce.
   - Regole sulle liste (`rules.sheet_errors`):
-    rarità nella scala a 8 gradi per titoli, talenti, oggetti e quest (per le quest può essere vuota);
+    rarità nella scala a 8 gradi per le quest (può essere vuota);
     `lvl` (Grado) 1–10 e `pct` 0–100 o `"MAX"` per skill, skill attive e skill dei pet; `cd` ≥ 0; `lvl` dei pet ≥ 1;
-    `qty` intero ≥ 0 e `weight` ≥ 0 per gli oggetti; bonus dei titoli e `stats` a mappa degli oggetti solo su codici di
-    statistica esistenti; reputazione con `range` ≥ 0 e |`value`| ≤ `range` quando `range` > 0. `name` (e `target`
+    reputazione con `range` ≥ 0 e |`value`| ≤ `range` quando `range` > 0. `name` (e `target`
     della reputazione) obbligatorio.
-  - `inventory` viene normalizzato (id assegnato se manca) e validato: slot ammessi dal tipo, nessuno slot occupato due
-    volte, due mani + mano secondaria, quantità 1 per gli indossati (422). I requisiti non sono controllati qui (il
-    Master può forzare), solo negli endpoint di equipaggiamento. I massimi di HP/MP/SP contano gli oggetti indossati.
-  - `equip` e `item_bonus` restano correzioni manuali del Master che si sommano a quanto viene dagli oggetti.
   - Campi non previsti negli elementi delle liste si conservano.
 - `DELETE /api/characters/{id}` — solo master → 204
 
@@ -241,20 +213,9 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 - `POST /api/characters/{id}/level-up` → `Character` — level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è multiplo di 5, `combat.log` riceve "Nuovo talento disponibile…".
 - `POST /api/characters/{id}/distribute` `{alloc: {CODE: int>=0}}` → `Character` — aggiunge a `investiti`; 422 se somma > `free_points.left` o codice inesistente.
 
-### Equipaggiamento (ogni rotta → `Character`; player sui propri PG, master su tutti)
-- `POST /api/characters/{id}/equipment/equip` `{item_id: string, slot?: SlotKey}` — indossa un oggetto della borsa.
-  Senza `slot` usa il primo slot libero ammesso (altrimenti il primo ammesso). Chi occupava lo slot torna nella borsa;
-  un'arma a due mani libera entrambe le mani; un'arma a una mano o uno scudo tolgono l'arma a due mani.
-  Se l'oggetto è già indossato e `slot` è diverso, equivale a `move`.
-  422: oggetto inesistente o non equipaggiabile, quantità ≠ 1, slot non ammesso
-  ("… non va nello slot X. Slot ammessi: …"), requisiti non soddisfatti
-  ("Impossibile equipaggiare X: requisiti non soddisfatti (Livello 80, STR 200).").
-- `POST /api/characters/{id}/equipment/unequip` `{slot: SlotKey}` — rimette nella borsa l'oggetto dello slot
-  (`manoSecondaria` bloccata da un'arma a due mani toglie l'arma). 422 se lo slot è vuoto.
-- `POST /api/characters/{id}/equipment/move` `{from_slot: SlotKey, to_slot: SlotKey}` — sposta un oggetto indossato in
-  un altro slot ammesso; l'occupante di `to_slot` va in `from_slot` se può, altrimenti nella borsa. 422 per armi a due
-  mani, slot non ammesso o vuoto.
-- Dopo ogni modifica HP/MP/SP correnti vengono limitati ai nuovi massimi.
+### Equipaggiamento
+Le rotte `/api/characters/{id}/equipment/*` non ci sono più (revisione 0049): indossare e togliere tornano con il pacchetto B
+degli oggetti, sugli slot che la definizione dichiara. Dare e spostare: [Oggetti](#oggetti-pacchetto-a-revisione-0049).
 
 ### Combattimento (ogni rotta → `Character`, con riga aggiunta a `combat.log`)
 Dal passo 6c-2 la plancia non ha più un elenco di «effetti» (D52): ciò che un PG ha addosso sono gli status
@@ -386,7 +347,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 - `GET /api/forge/meta` → opzioni dei wizard: costanti (`skill_types`, `weapon_grade_rows`, `class_types`, `race_templates`, `relations`,
   `sizes`, `environments`, `difficulty`, `drop_kinds`, `spheres`, `metamagic`, `sphere_meta`, `zones`, `ley_lines`, `backlash_bands`,
   `gods`, `natures`, `favor`, `against`, …), `steps: {ForgeKind: [etichette dei passi]}`, `rarities`, `roman`, `grades`,
-  `stats: [{code, name}]` e `stat_codes` (le quattro statistiche di sistema più tutte le emergenti del catalogo), `item_bonus` (valori derivati che un oggetto può aumentare), `equip_types`, `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
+  `stats: [{code, name}]` e `stat_codes` (le quattro statistiche di sistema più tutte le emergenti del catalogo), `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
   `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` e `races` (i nomi dei due cataloghi, passo 11), `kingdoms`, `session`.
   `spheres`, `compat_notes`, `sphere_meta` e `gods` non sono più costanti: vengono dal catalogo (sfere e dei non archiviati,
   nell'ordine del catalogo), con la stessa forma di prima.
@@ -410,7 +371,7 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
     tardi una voce della libreria = dare quel titolo; una voce di prima riceve il suo titolo in quel momento;
   - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): il PG riceve la definizione del catalogo (Grado I · 1%);
     le sfere mancanti di un incantesimo richiedono `force: true`; un miracolo non ha requisiti (D16).
-  - oggetto: va nella borsa del PG (`inventory`, `slot` null, nuovo `id`); si equipaggia dalla scheda se i requisiti sono soddisfatti;
+  - il wizard Oggetto (`kind: "items"`) non c'è più (revisione 0049): un oggetto è una definizione del catalogo (`/api/catalogo/oggetti`); `items` → 422;
   - PNG: crea anche il PNG nell'archivio (`/api/npcs`, `entry.npc_id`); i campi in più (personalità, background, combattimento) restano in `entry.data.npc`.
 - `DELETE /api/forge/entries/{id}` → 204. Toglie la voce dalla libreria; non annulla assegnazioni né cancella il PNG,
   e non tocca il catalogo delle abilità.
@@ -537,6 +498,7 @@ Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Sol
 - `GET /api/journal?scope=tutto|miei|gruppo&char_id&tag&q&limit≤200&offset` → `{total, tags, items: JournalEntry[]}` (fissate prima, poi dalla più recente).
 - `GET /api/journal/attachables?char_id` → `{roll, item, title, skill, talent, quest, png}`: candidati da allegare (tiri non segreti del PG, scheda, quest del PG e della campagna).
   Titoli, abilità e talenti sono **quelli del catalogo che il PG possiede**, indicati per id (passo 10, D107). `ref` è un id scritto come testo:
+  `item` → l'id dell'**istanza** dell'oggetto (`Character.oggetti[].id`, revisione 0049), con `detail` = «×quantità · descrizione»;
   `title` → l'id del titolo (`titolo_id`); `talent` → l'id del talento (`talento_id`); `skill` → l'id dell'**istanza** dell'abilità (`pg_abilita`, lo stesso `id` di `Character.abilita[]`), con `detail` = «tipo · Grado a cui la usa · descrizione». Un nome come `ref` → 422. L'allegato resta un'istantanea.
 - `POST /api/journal` `{title ≤120, body ≤20000, tags ≤8, char_id?, visibility, pinned, attachments ≤12: [{kind, ref}]}` → 201 `JournalEntry`.
   Gli allegati li risolve il server in istantanee `{kind, ref, label, detail, rarity}`: 422 se l'elemento non c'è o non è dell'utente;
@@ -1785,3 +1747,37 @@ Se il DB esiste già, all'avvio una migrazione leggera dà un `id` agli oggetti 
 testuale `stats` in `stats_text` (gli oggetti restano nella borsa; nessuna colonna nuova nel DB: l'inventario è JSON).
 Per avere gli oggetti di esempio di Kelvin: `python -m app.seed --reset`.
 Lo schema (tabelle e colonne) lo crea e lo aggiorna Alembic all'avvio, con una copia datata del DB prima di ogni migrazione: vedi `backend/README.md`, «Schema del database».
+
+## Oggetti (pacchetto A, revisione 0049)
+
+D159–D163, D168, D169; scelte tecniche 3000–3099 in [OGGETTI_A.md](migrazione/archivio/OGGETTI_A.md). Solo master (403 al
+giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; nulla si cancella dal catalogo: si archivia.
+
+- `GET /api/catalogo/oggetti` → `SezOggetti = {categorie: CategoriaOggetto[], oggetti: DefinizioneOggetto[], slot: SlotDef[],
+  statistiche: {id, codice, nome}[]}` (le statistiche non archiviate, per i requisiti). Ogni modifica risponde con la sezione
+  intera, più `id` = la voce creata o modificata.
+- `POST /api/catalogo/categorie-oggetti` `{nome, descrizione?, genitori?: int[], alias?}` → 201; `PATCH …/{id}` (campi
+  presenti); `POST …/{id}/archivia|ripristina`. `genitori` = gli id delle categorie sotto cui sta (D160: anche più d'una;
+  nessuno = macro categoria). Sé stessa o un ciclo → 422. Le categorie classificano soltanto (D159).
+- `POST /api/catalogo/oggetti` `{nome, descrizione?, categorie?: int[], slot?: SlotKey[][], requisiti?: [{statistica_id,
+  valore > 0}], livello_richiesto?: int ≥ 1, valore?: number ≥ 0, peso?: number ≥ 0, durabilita_max?: int ≥ 1,
+  impilabile?: bool, alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
+  non definito. `slot` = le alternative, ciascuna l'insieme di slot occupati insieme: `[["anello1"], ["anello2"]]` per un
+  anello, `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani; slot sconosciuto, alternativa vuota o con uno
+  slot ripetuto → 422 (due alternative uguali sono una). Cambiando gli slot, una copia indossata in un'alternativa che
+  cambia torna nella borsa. `valore` in corone: si scrive, il programma non lo legge (D161).
+- `GET /api/oggetti/{tipo}/{id}` (`tipo` = `pg`, `npc`, `creatura`) → `{tipo, id, istanze: IstanzaOggetto[]}`.
+- `POST /api/oggetti/dai` `{oggetto_id, portatore: {tipo, id}, quantita ≥ 1 = 1}` → `{ids: int[], a: {tipo, id, istanze}}`.
+  Un oggetto impilabile si unisce alla pila che il portatore ha nella borsa (stessa durabilità); uno che non si impila
+  dà un'istanza per copia (al più 100 per volta). La durabilità parte dalla massima. Oggetto archiviato → 422.
+- `POST /api/oggetti/istanze/{id}/sposta` `{portatore: {tipo, id}, quantita?}` → `{id, da, a}`: tutta l'istanza (senza
+  `quantita`) o una parte della pila passa al portatore indicato, nella borsa; un impilabile si unisce alla sua pila.
+  Più copie di quante ne ha, o lo stesso portatore → 422.
+- `DELETE /api/oggetti/istanze/{id}?quantita=` → `{da}`: toglie l'istanza, o `quantita` copie (a zero sparisce).
+
+```ts
+CategoriaOggetto = { id; nome; descrizione; alias: string[]; genitori: int[]; figli: int; oggetti: int; archiviata: bool }
+DefinizioneOggetto = { id; nome; descrizione; alias: string[]; categorie: int[]; slot: SlotKey[][];
+                       requisiti: {statistica_id; codice; valore}[]; livello_richiesto: int|null; valore: number|null;
+                       peso: number|null; durabilita_max: int|null; impilabile: bool; copie: int; archiviata: bool }
+```

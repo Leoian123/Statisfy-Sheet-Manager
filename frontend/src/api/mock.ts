@@ -1,9 +1,29 @@
 // Mock in memoria del backend, attivo solo con VITE_MOCK=1 (npm run dev:mock).
 // Simula il server: qui (e solo qui) le regole sono replicate dal mockup per poter sviluppare senza backend.
 import type {
-  Campaign, Character, CharacterSummary, ClassDef, Derived, DerivedFmt, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
+  Campaign, Character, CharacterSummary, ClassDef, Derived, DerivedFmt, Issue, Npc,
   OwnedResource, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, SlotKey, StatRow, User,
 } from "./types";
+
+/* La modalità dimostrativa tiene ancora l'inventario scritto sulla scheda di prima (dal mockup), solo al suo interno:
+   il programma vero dalla revisione 0049 ha gli oggetti come istanze del catalogo, e la scheda del mock esce con
+   `oggetti` vuoto. Questi tipi sono solo del mock. */
+type ItemCategory = "equipaggiamento" | "consumabili" | "materiali" | "altro";
+interface EquipTypeDef { key: string; label: string; slots: SlotKey[]; two_handed: boolean }
+interface InventoryItem {
+  id: string; name: string; rarity: string; type: string; category: ItemCategory; equip_type: string | null;
+  slot: SlotKey | null; stats: Record<string, number>; bonus: Record<string, number>; req: Record<string, number>;
+  durability: { cur: number; max: number } | null; weapon_base: number | null; weight: number; qty: number;
+  desc: string | null; stats_text: string; unmet: string[];
+}
+interface ItemPreview {
+  ok: boolean; error: string | null; unmet: string[]; slot: SlotKey | null; replaces: string[];
+  stats: Record<string, number>; derived: Record<string, number>;
+}
+interface Legacy {
+  corone: number; scellini: number; item_bonus: Record<string, number>;
+  equip: { difesa: number; difesaMagica: number; blocco: number }; inventory: InventoryItem[];
+}
 
 type Res = { status: number; data: unknown };
 
@@ -11,7 +31,7 @@ type Res = { status: number; data: unknown };
 const SOURCES = ["iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "oggetti"] as const;
 const statTotal = (r: Partial<StatRow>) => SOURCES.reduce((s, k) => s + (Number(r[k]) || 0), 0);
 
-type Calc = { t: Record<string, number>; eq: Character["equip"]; mg: Character["magia"]; has: (code: string) => boolean };
+type Calc = { t: Record<string, number>; eq: Legacy["equip"]; mg: Character["magia"]; has: (code: string) => boolean };
 interface Def {
   key: string; label: string; fmt: DerivedFmt; src: string; cap?: number; disputed?: boolean;
   /** derivata di una statistica avanzata: vale solo se il PG ha quella statistica */
@@ -67,7 +87,7 @@ function totalsOf(stats: Partial<StatRow>[]): Record<string, number> {
   for (const r of stats) if (r.code) o[r.code] = statTotal(r);
   return o;
 }
-function derivedOf(stats: Partial<StatRow>[], ib: Record<string, number> = {}, eq?: Partial<Character["equip"]>, mg?: Partial<Character["magia"]>): Derived[] {
+function derivedOf(stats: Partial<StatRow>[], ib: Record<string, number> = {}, eq?: Partial<Legacy["equip"]>, mg?: Partial<Character["magia"]>): Derived[] {
   const x: Calc = {
     t: totalsOf(stats),
     eq: { difesa: 0, difesaMagica: 0, blocco: 0, ...(eq || {}) },
@@ -134,7 +154,7 @@ function eqMap(inv: InventoryItem[]): Partial<Record<SlotKey, string>> {
 }
 const occupant = (inv: InventoryItem[], slot: SlotKey) => { const id = eqMap(inv)[slot]; return id ? inv.find((x) => x.id === id) : undefined; };
 
-type RulesIn = { stats: StatRow[]; equip: Character["equip"]; item_bonus: Record<string, number>; magia: Character["magia"]; inventory: InventoryItem[]; level: number };
+type RulesIn = { stats: StatRow[]; equip: Legacy["equip"]; item_bonus: Record<string, number>; magia: Character["magia"]; inventory: InventoryItem[]; level: number };
 function applied(c: RulesIn) {
   const st: Record<string, number> = {};
   const eq = { ...c.equip };
@@ -272,12 +292,6 @@ const RULES: RulesConfig = {
   positions: ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"],
   power_ranks: POWER_RANKS,
   slots: SLOT_DEFS,
-  equip_types: EQUIP_TYPES,
-  equip_formula_keys: [...FORMULA_KEYS],
-  item_categories: [
-    { key: "equipaggiamento", label: "Equipaggiamento" }, { key: "consumabili", label: "Consumabili" },
-    { key: "materiali", label: "Materiali" }, { key: "altro", label: "Altro" },
-  ],
 };
 /* Le classi della modalità dimostrativa: qui non c'è il catalogo, quindi restano un elenco (con un id numerico,
    come le classi del catalogo vere). */
@@ -311,7 +325,7 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
-type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews" | "risorse" | "status" | "abilita" | "titoli" | "talenti" | "classi" | "razza">;
+type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "oggetti" | "risorse" | "status" | "abilita" | "titoli" | "talenti" | "classi" | "razza"> & Legacy;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
@@ -555,16 +569,17 @@ function full(c: Stored): Character {
   const used = c.stats.reduce((s, r) => s + (Number(r.investiti) || 0), 0);
   const total = (c.level - 1) * RULES.level.free_per_level;
   const every = RULES.level.talent_every;
+  const { corone: _c, scellini: _s, item_bonus: _ib, equip: _eq, inventory: _inv, ...resto } = clone(c);
+  void _c; void _s; void _ib; void _eq; void _inv; void unmetOf; void previews; void eqMap;
   return {
-    ...clone(c), stats,
-    inventory: c.inventory.map((it) => ({ ...clone(it), unmet: unmetOf(c, it, t) })),
+    ...resto, stats,
+    oggetti: [],  // la modalità dimostrativa non ha il catalogo degli oggetti (revisione 0049)
     risorse: risorseOf(c),
     status: [],  // la modalità dimostrativa non ha il catalogo degli status
     abilita: [],  // né quello delle abilità
     titoli: [],   // né quello dei titoli (passo 9)
     talenti: [],  // né quello dei talenti (passo 10)
     classi: [], razza: null,  // né quelli di classi e razze (passo 11): la classe resta un testo
-    equipped: eqMap(c.inventory), item_previews: previews(c),
     derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),
     next_talent_level: (Math.floor(c.level / every) + 1) * every,
@@ -664,7 +679,7 @@ export async function handle(method: string, path: string, body: unknown, token:
   if (method === "POST" && path === "/rules/preview") {
     let stats = (b.stats as StatRow[]) || [];
     let ib = (b.item_bonus as Record<string, number>) || {};
-    let eq: Character["equip"] = { difesa: 0, difesaMagica: 0, blocco: 0, ...((b.equip || {}) as Partial<Character["equip"]>) };
+    let eq: Legacy["equip"] = { difesa: 0, difesaMagica: 0, blocco: 0, ...((b.equip || {}) as Partial<Legacy["equip"]>) };
     let inventory = Array.isArray(b.inventory) ? (b.inventory as ItemIn[]).map(mkItem) : null;
     if (b.classe_id != null) {
       // Creazione guidata: equipaggiamento iniziale della classe, indossato come alla creazione

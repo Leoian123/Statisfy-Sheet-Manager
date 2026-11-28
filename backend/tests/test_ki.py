@@ -122,13 +122,13 @@ def test_ki_never_touched_is_at_max(client, master):
     assert r.status_code == 200 and r.json()["resources"]["ki"] == 5900
 
 
-def test_preview_counts_starting_equipment(client, p1):
+def test_preview_gives_the_numbers_of_the_created_character(client, p1):
+    """Revisione 0049: un PG nasce senza oggetti (l'equipaggiamento iniziale diventa una concessione con il pacchetto
+    B, D170): l'anteprima senza oggetti dà le derivate del PG creato davvero, e `classe_id` non c'è più (D118)."""
     stats = [{"code": c, "iniziale": 10, "creazione": v} for c, v in (("STR", 10), ("DEX", 5), ("VIT", 5), ("INT", 0))]
-    base = {d["key"]: d["value"] for d in client.post("/api/rules/preview", headers=p1, json={"stats": stats}).json()["derived"]}
-    r = client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": id_classe("Guerriero")})
-    d = {x["key"]: x["value"] for x in r.json()["derived"]}
-    assert base["blocco"] == 0 and d["blocco"] == 20.5  # Scudo di Legno 20 + STR 20/40
-    assert d["difesa"] == rules.clean(15 / 10 + 5 * (1 + 15 / 100))  # Armatura di Cuoio Rinforzato: Difesa 5
+    d = {x["key"]: x["value"] for x in client.post("/api/rules/preview", headers=p1, json={"stats": stats}).json()["derived"]}
+    assert d["blocco"] == 0  # senza scudo
+    assert d["difesa"] == rules.clean(15 / 10)  # VIT/10, la «Difesa equip» vale 0
     # Stesse derivate del PG creato davvero
     h = login(client, "giocatore2")
     body = {"name": "Prova", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},

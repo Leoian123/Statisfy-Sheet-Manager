@@ -191,9 +191,9 @@ def pg_combatant(c: Character) -> dict:
     ri = rules_input(c)
     mx = maxes_of(ri)
     res = rules.clamp_resources(resources_of(ri), mx)
-    weapon = next((it for it in rules.equipped_items(ri.get("inventory") or []) if rules.num(it.get("weapon_base")) > 0),
-                  None)
-    base = rules.num(weapon["weapon_base"]) if weapon else rules.weapon_base_mid(rules.rarity_for_level(c.level))
+    # Senza armi, l'attacco base (D165): la media della rarità del livello. L'arma porterà il suo attacco con il
+    # pacchetto B degli oggetti
+    base = rules.weapon_base_mid(rules.rarity_for_level(c.level))
     stat_vals, calc, tetti = valori_scheda(ri)
     combat = c.combat or {}
     cb = E.combatant(f"p{c.id}", c.name, "alleati", mx["hp"], mp=mx["mp"], sp=mx["sp"],

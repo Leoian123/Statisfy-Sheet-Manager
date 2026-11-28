@@ -97,7 +97,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
         code, name: STAT_INFO[code].name, kind: "base", iniziale: C.base, creazione: w.stats[code] - C.base,
         investiti: 0, levelup: 0, altro: 0, titoli: 0, oggetti: 0, note: null, total: w.stats[code],
       }));
-      api.preview({ stats, ...(w.classId ? { classe_id: w.classId } : {}) })
+      api.preview({ stats })
         .then((r) => { setPreview(r.derived); setPreviewErr(null); })
         .catch((e) => setPreviewErr(errorText(e)))
         .finally(() => setStale(false));
@@ -196,7 +196,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
                 </div>
               )}
               <div className="stack" style={{ gap: 2 }}>
-                <span className="label">Equipaggiamento</span>
+                <span className="label" title="Dalla revisione 0049 un personaggio nasce senza oggetti: l'equipaggiamento iniziale della classe arriverà come concessione di oggetti">Equipaggiamento (in arrivo)</span>
                 <ul className="small">{c.equip.map((e, i) => <li key={i}>{e.name} <span className="muted xs">· {e.type ?? "oggetto"}, {n(e.weight ?? 0)} kg</span></li>)}</ul>
               </div>
             </button>
@@ -272,7 +272,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
           {line("Statistiche", CODES.map((k) => `${k} ${w.stats[k]}`).join(" · "))}
           {line("Risorse", res)}
           {line("Dalla classe", cls ? (cls.concede.join(" · ") || cls.descrizione || "—") : "—")}
-          {line("Equipaggiamento", cls ? cls.equip.map((e) => e.name).join(" · ") : "—")}
+          {line("Equipaggiamento", "Lo dà il Master dal catalogo degli oggetti")}
           {line("Regno di partenza", kingdom?.name ?? "—")}
         </div>
         <div className="field">

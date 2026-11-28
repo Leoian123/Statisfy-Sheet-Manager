@@ -11,12 +11,13 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { Wizard, nf, type DraftState, type WizardDef } from "../forge/engine";
 import { MAGIC_WIZARDS } from "../forge/wizardsMagic";
-import { oggetto } from "../forge/wizardsItem";
 import { PG_WIZARDS } from "../forge/wizardsPg";
 import { WORLD_WIZARDS } from "../forge/wizardsWorld";
 import "../styles/forge.css";
 
-export const WIZARDS: WizardDef[] = [...PG_WIZARDS, oggetto, ...WORLD_WIZARDS, ...MAGIC_WIZARDS];
+// Il wizard Oggetto non c'è più (revisione 0049): un oggetto è una definizione del catalogo (Mondo → Catalogo →
+// Oggetti); la Forgia lo ritrova con il pacchetto C degli oggetti.
+export const WIZARDS: WizardDef[] = [...PG_WIZARDS, ...WORLD_WIZARDS, ...MAGIC_WIZARDS];
 const GROUPS = [
   { key: "Personaggi", text: "Ciò che i giocatori possono diventare e ottenere." },
   { key: "Mondo", text: "Chi e cosa incontrano ad Aethermoor." },

@@ -73,41 +73,25 @@ export type Pvp = "Bianco" | "Grigio" | "Rosso";
 export type SlotKey =
   | "testa" | "collo" | "spalle" | "mantello" | "torso" | "polsi" | "mani" | "cintura" | "gambe" | "piedi"
   | "anello1" | "anello2" | "ninnolo1" | "ninnolo2" | "manoPrincipale" | "manoSecondaria";
-export type ItemCategory = "equipaggiamento" | "consumabili" | "materiali" | "altro";
-
-export interface InventoryItem {
-  id: string;
-  name: string;
-  rarity: string;
-  type: string;
-  category: ItemCategory;
-  /** Chiave di RulesConfig.equip_types; null = non equipaggiabile */
-  equip_type: string | null;
-  /** Slot in cui è indossato; null = nella borsa */
-  slot: SlotKey | null;
-  /** Bonus alle statistiche (colonna "Oggetti") */
-  stats: Record<string, number>;
-  /** Bonus alle derivate (difesa/difesaMagica/blocco entrano nella formula, gli altri si sommano dopo) */
-  bonus: Record<string, number>;
-  req: Record<string, number>;
-  durability: { cur: number; max: number } | null;
-  weapon_base: number | null;
-  weight: number;
-  qty: number;
-  desc: string | null;
-  stats_text: string;
-  /** Solo in uscita: requisiti non soddisfatti, es. ["Livello 80", "STR 200"] */
-  unmet: string[];
-}
-
-export interface ItemPreview {
-  ok: boolean;
-  error: string | null;
-  unmet: string[];
-  slot: SlotKey | null;
-  replaces: string[];
-  stats: Record<string, number>;
-  derived: Record<string, number>;
+/** La copia di un oggetto che un portatore ha (D163, revisione 0049): nome e dati letti adesso dalla definizione. */
+export interface IstanzaOggetto {
+  id: number;
+  oggetto_id: number;
+  nome: string;
+  descrizione: string;
+  quantita: number;
+  durabilita: number | null;
+  durabilita_max: number | null;
+  /** l'alternativa di slot in cui è indossata; null = nella borsa */
+  alternativa: number | null;
+  /** gli slot che occupa adesso; vuoto = nella borsa */
+  indossata: SlotKey[];
+  impilabile: boolean;
+  peso: number | null;
+  /** in corone: contratto, il programma non lo legge (D161) */
+  valore: number | null;
+  categorie: number[];
+  archiviato: boolean;
 }
 export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }
 export interface Curse { name: string; desc: string; bonus: string; malus: string }
@@ -193,11 +177,7 @@ export interface Character {
   pvp: Pvp;
   gilda: { nome: string; ruolo: string };
   profile: Profile;
-  corone: number;
-  scellini: number;
   stats: StatRow[];
-  item_bonus: Record<string, number>;
-  equip: { difesa: number; difesaMagica: number; blocco: number };
   magia: { nucleo: number; talenti: number };
   resources: Resources;
   risorse: OwnedResource[];
@@ -215,15 +195,14 @@ export interface Character {
   talenti: TalentoPosseduto[];
   /** D137: gli dei di cui è devoto, con ciò che ognuno dà. */
   devozioni?: Devozione[];
-  inventory: InventoryItem[];
+  /** D163: le copie degli oggetti che porta */
+  oggetti: IstanzaOggetto[];
   pets: Pet[];
   curses: Curse[];
   quests: Quest[];
   reputation: Reputation[];
   combat: Combat;
   death?: Death | null;
-  equipped: Partial<Record<SlotKey, string>>;
-  item_previews: Record<string, ItemPreview>;
   derived: Derived[];
   totals: Record<string, number>;
   free_points: { total: number; used: number; left: number };
@@ -264,7 +243,6 @@ export interface ClassDef {
   }[];
 }
 export interface SlotDef { key: SlotKey; label: string; side: "left" | "right" | "bottom" }
-export interface EquipTypeDef { key: string; label: string; slots: SlotKey[]; two_handed: boolean }
 export interface KingdomDef { id: string; name: string; text: string }
 
 export interface RulesConfig {
@@ -279,20 +257,11 @@ export interface RulesConfig {
   positions: string[];
   power_ranks: { min: number; name: string }[];
   slots: SlotDef[];
-  equip_types: EquipTypeDef[];
-  equip_formula_keys: string[];
-  item_categories: { key: ItemCategory; label: string }[];
 }
 
 export interface PreviewRequest {
   stats: StatRow[];
-  item_bonus?: Record<string, number>;
-  equip?: Character["equip"];
   magia?: Character["magia"];
-  inventory?: InventoryItem[];
-  /** Creazione guidata: aggiunge l'equipaggiamento iniziale della classe (l'id di una classe del catalogo che si
-   *  sceglie alla creazione), indossato come alla creazione. */
-  classe_id?: number;
 }
 export interface PreviewResponse {
   totals: Record<string, number>;

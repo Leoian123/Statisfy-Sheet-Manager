@@ -13,10 +13,10 @@ def patch(client, h, kid, body):
 def test_master_edits_level_exp_header(client, master):
     kid = kelvin_id(client, master)
     r = patch(client, master, kid, {"level": 100, "exp_pct": 42.5, "regno": "Qadesh", "pvp": "Rosso",
-                                     "gilda": {"nome": "Lanterne", "ruolo": "Capo"}, "corone": 7, "scellini": 3})
+                                     "gilda": {"nome": "Lanterne", "ruolo": "Capo"}})
     assert r.status_code == 200, r.text
     c = r.json()
-    assert (c["level"], c["exp_pct"], c["regno"], c["pvp"], c["corone"]) == (100, 42.5, "Qadesh", "Rosso", 7)
+    assert (c["level"], c["exp_pct"], c["regno"], c["pvp"]) == (100, 42.5, "Qadesh", "Rosso")
     assert c["free_points"]["total"] == 990 and c["power_rank"] == "Guerriero Scelto"
     assert patch(client, master, kid, {"level": 0}).status_code == 422
     assert patch(client, master, kid, {"exp_pct": 101}).status_code == 422
@@ -74,9 +74,8 @@ def test_stats_lower_max_clamps_resources(client, master):
 def test_master_edits_lists(client, master):
     kid = kelvin_id(client, master)
     body = {
-        # D107: titoli, talenti e abilità non sono liste della scheda: sono del catalogo (vedi sotto)
-        "inventory": [{"name": "Elmo", "rarity": "Raro", "type": "Armatura", "equip_type": "elmo", "stats": {"VIT": 8},
-                       "qty": 1, "weight": 3, "slot": "testa", "id": "it-elmo"}],
+        # D107: titoli, talenti e abilità non sono liste della scheda: sono del catalogo; dalla revisione 0049 nemmeno
+        # l'inventario (D163: gli oggetti sono istanze, test_oggetti_a.py)
         "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
                   "skills": [{"name": "Morso", "lvl": 7, "pct": 0}]}],
         "curses": [{"name": "Braccio", "desc": "d", "bonus": "b", "malus": "m"}],
@@ -94,12 +93,7 @@ def test_master_edits_lists(client, master):
         if k == "rimossi":
             continue
         assert all(it.get("id") for it in c[k]), k  # ogni elemento ha un id (D35)
-        if k == "inventory":  # l'inventario torna normalizzato (campi di default aggiunti): confronto sui campi inviati
-            assert [{f: it[f] for f in sent} for it, sent in zip(c[k], v)] == v, k
-        else:
-            assert [{f: x for f, x in it.items() if f != "id"} for it in c[k]] == v, k
-    # campi dell'oggetto (slot, id) conservati
-    assert get(client, master, kid)["inventory"][0]["slot"] == "testa"
+        assert [{f: x for f, x in it.items() if f != "id"} for it in c[k]] == v, k
 
 
 def test_list_rules(client, master):
@@ -126,10 +120,11 @@ def test_list_rules(client, master):
 
 def test_player_read_only_on_master_fields(client, p1):
     kid = kelvin_id(client, p1)
-    for body in ({"level": 99}, {"stats": []}, {"pets": []}, {"inventory": []}, {"reputation": []}):
+    for body in ({"level": 99}, {"stats": []}, {"pets": []}, {"reputation": []}):
         r = patch(client, p1, kid, body)
         assert r.status_code == 403, body
-    for body in ({"classe": "Mago"}, {"skills": []}):  # D107: campi che non esistono più, per nessuno
+    # D107, D161: campi che non esistono più, per nessuno
+    for body in ({"classe": "Mago"}, {"skills": []}, {"inventory": []}, {"corone": 1}):
         assert patch(client, p1, kid, body).status_code == 422, body
     assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 422
 
@@ -154,16 +149,15 @@ def test_editing_one_element_keeps_every_id(client, master):
     # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; la stessa regola si prova sui famigli
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    before = {f: [it["id"] for it in c[f]] for f in ("pets", "inventory")}
+    before = {f: [it["id"] for it in c[f]] for f in ("pets", "quests")}
     titles = c["pets"]
     titles[0] = {**titles[0], "lvl": 58}
-    inv = c["inventory"]
-    inv[1] = {**inv[1], "weight": 9}
-    r = patch(client, master, kid, {"pets": titles, "inventory": inv})
+    quests = c["quests"]
+    quests[0] = {**quests[0], "progress": "4/5"}
+    r = patch(client, master, kid, {"pets": titles, "quests": quests})
     assert r.status_code == 200, r.text
     after = r.json()
     assert {f: [it["id"] for it in after[f]] for f in before} == before
-    assert after["equipped"] == c["equipped"]  # gli oggetti indossati restano indossati
 
 
 def test_new_element_gets_an_id_and_others_stay(client, master):

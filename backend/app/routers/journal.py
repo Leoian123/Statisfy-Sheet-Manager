@@ -19,6 +19,7 @@ from .. import config
 from ..auth import current_user
 from ..db import get_db
 from .. import abilita as AB
+from .. import oggetti as OGG
 from .. import pg_abilita as PGA
 from .. import talenti as TAL
 from .. import titoli as TIT
@@ -138,6 +139,11 @@ def _abilita_detail(v: dict) -> str:
                                   v["descrizione"]) if x)
 
 
+def _oggetto_detail(v: dict) -> str:
+    """Il dettaglio dell'istantanea di un oggetto: quante copie e la descrizione della sua definizione."""
+    return " · ".join(x for x in (f"×{v['quantita']}" if v["quantita"] > 1 else "", v["descrizione"]) if x)
+
+
 def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visibility: str) -> dict:
     """Istantanea di un allegato, verificata sul server."""
     if a.kind == "roll":
@@ -210,15 +216,18 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
             raise HTTPException(422, f"{char.name} non ha l'abilità allegata.")
         return {"kind": "skill", "ref": str(v["id"]), "label": _short(v["nome"], 120),
                 "detail": _short(_abilita_detail(v)), "rarity": None}
-    found = _find(char.inventory, a.ref)
-    if found is None:
-        raise HTTPException(422, f"«{_short(a.ref, 60)}» non è nella scheda di {char.name}.")
-    detail = " · ".join(str(x) for x in (found.get("type"), found.get("stats_text")) if x)
-    return {"kind": a.kind, "ref": found["name"], "label": _short(found["name"], 120), "detail": _short(detail),
-            "rarity": found.get("rarity")}
+    if a.kind == "item":
+        # `ref` = l'id dell'istanza dell'oggetto (D163): la copia che il PG porta, con il nome della sua definizione
+        iid = _id(a.ref)
+        v = next((x for x in OGG.di(db, char) if x["id"] == iid), None) if iid is not None else None
+        if v is None:
+            raise HTTPException(422, f"{char.name} non ha l'oggetto allegato.")
+        return {"kind": "item", "ref": str(v["id"]), "label": _short(v["nome"], 120),
+                "detail": _short(_oggetto_detail(v)), "rarity": None}
+    raise HTTPException(422, "Allegato sconosciuto.")
 
 
-PER_ID = ("title", "skill", "talent")  # gli allegati che indicano un'entità del catalogo posseduta dal PG
+PER_ID = ("title", "skill", "talent", "item")  # gli allegati che indicano un'entità del catalogo posseduta dal PG
 
 
 def _attachments(db: Session, user: User, char: Character | None, items: list[AttachIn], visibility: str,
@@ -340,8 +349,9 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
                             .order_by(Roll.id.desc()).limit(30)):
             out["roll"].append({"ref": str(r.id), "label": r.reason or "Tiro libero",
                                 "detail": f"d100 {r.natural} → {r.total}" + (f" · {r.crit}" if r.crit else ""), "at": r.created_at})
-        out["item"] = [{"ref": x["name"], "label": x["name"], "rarity": x.get("rarity"), "detail": x.get("type") or ""}
-                       for x in char.inventory or [] if isinstance(x, dict) and x.get("name")]
+        # gli oggetti: le istanze che il PG porta, per id (D163)
+        out["item"] = [{"ref": str(x["id"]), "label": x["nome"], "rarity": None, "detail": _short(_oggetto_detail(x), 80)}
+                       for x in OGG.di(db, char)]
         # titoli, abilità e talenti: le entità del catalogo che il PG possiede, per id (D107)
         out["title"] = [{"ref": str(t["titolo_id"]), "label": t["nome"], "rarity": t["rarita_nome"] or None,
                          "detail": _short(t["descrizione"], 80)} for t in TIT.di(db, char)]

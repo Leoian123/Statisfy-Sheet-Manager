@@ -23,7 +23,7 @@ from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
 
-Kind = Literal["skills", "classes", "races", "titles", "npcs", "encounters", "spells", "miracles", "items"]
+Kind = Literal["skills", "classes", "races", "titles", "npcs", "encounters", "spells", "miracles"]
 
 
 class DraftIn(BaseModel):
@@ -177,9 +177,6 @@ def meta(db: Session = Depends(get_db)):
         "races": razze.nomi(db),
         "kingdoms": [k["name"] for k in rules.KINGDOMS],
         "session": LF.sessione(db),
-        "item_bonus": forge.item_bonus_options({"risorse": risorse.definizioni(db)}),
-        "equip_types": [{"key": k, "label": v["label"], "slots": [rules.SLOT_LABELS[x] for x in v["slots"]],
-                         "two_handed": bool(v.get("two_handed"))} for k, v in rules.EQUIP_TYPES.items()],
         "assignable": list(forge.ASSIGNABLE),
         "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db) if not r["archiviata"]},
                                    tipi_danno.scelte(status.tipi_danno(db))),
@@ -255,13 +252,12 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
         messages += [f"«{razza.voce.nome}» è nel catalogo delle razze (Mondo → Catalogo → Razze).", *note]
     target = entry.get("assignedTo")
     c = None
-    if target and (definizione is not None or titolo is not None or forge.apply_fn(data.kind)):
+    if target and (definizione is not None or titolo is not None):
         c = db.get(Character, target)
         if c is None:
             raise HTTPException(404, "Personaggio non trovato.")
         messages += (_dai(db, c, data.kind, definizione, entry) if definizione is not None
-                     else _dai_titolo(db, c, titolo, entry, user) if titolo is not None
-                     else _apply_to(db, c, entry, forge.apply_fn(data.kind)))
+                     else _dai_titolo(db, c, titolo, entry, user))
     npc_id = None
     if data.kind == "npcs":
         n = entry["npc"]
@@ -313,7 +309,6 @@ def drop_roll(data: DropRollIn):
     return rules.roll_drop(data.profile, _rng(data.seed))
 
 
-PG_FIELDS = ("stats", "inventory")  # ciò che `apply` di un wizard può cambiare sul PG (solo gli oggetti lo fanno)
 _PCT_INIZIALE = {"skills": 0, "spells": 1, "miracles": 1}  # come prima: un incantesimo o un miracolo nasce all'1%
 
 
@@ -345,19 +340,6 @@ def _dai_titolo(db: Session, c: Character, titolo, entry: dict, user: User) -> l
         raise HTTPException(422, str(ex)) from None
     return [f"{c.name}: nuovo titolo «{titolo.voce.nome}»"
             + (f" ({rules.rarita_nome(titolo.rarita)})." if titolo.rarita else "."), *msgs, *note]
-
-
-def _apply_to(db: Session, c: Character, entry: dict, apply) -> list[str]:
-    """Applica una voce al PG su copie dei campi, poi salva ciò che è cambiato (le statistiche nelle loro tabelle)."""
-    pg = {"name": c.name, "stats": statistiche.righe(c),
-          **{f: copy.deepcopy(getattr(c, f) or []) for f in PG_FIELDS if f != "stats"}}
-    msgs = apply(entry, pg)
-    rules.ensure_item_ids(pg["inventory"])
-    statistiche.salva(db, c, pg["stats"])
-    for f in PG_FIELDS:
-        if f != "stats" and pg[f] != (getattr(c, f) or []):
-            _set_json(c, f, pg[f])
-    return msgs
 
 
 def _entry(db: Session, entry_id: int) -> ForgeEntry:
@@ -427,11 +409,8 @@ def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_use
         except LF.VoceNonValida as ex:
             raise HTTPException(422, str(ex)) from None
         messages = _dai_titolo(db, c, t, e.data or {}, user) + note
-    else:
-        entry = copy.deepcopy(e.data or {})
-        messages = _apply_to(db, c, entry, forge.apply_fn(e.kind))
-        if entry.get("summary") != (e.data or {}).get("summary"):
-            campi = {"summary": entry.get("summary")}
+    else:  # pragma: no cover: ASSIGNABLE contiene solo titoli e abilità
+        raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
     LF.assegna(db, e, c, forzata=bool(pv["issues"]), messaggio=messages[0], campi=campi)
     db.commit()
     db.refresh(e)

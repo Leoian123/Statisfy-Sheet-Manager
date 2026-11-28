@@ -196,9 +196,6 @@ def _player_calls(eric):
         ("DELETE", f"{base}/combat/effects/0", None),
         ("POST", f"{base}/combat/reset", None),
         ("POST", f"{base}/death", {"hubris": True}),
-        ("POST", f"{base}/equipment/equip", {"item_id": "x"}),
-        ("POST", f"{base}/equipment/unequip", {"slot": "testa"}),
-        ("POST", f"{base}/equipment/move", {"from_slot": "anello1", "to_slot": "anello2"}),
         ("POST", f"/api/table/characters/{eric}/rolls", {"call": "sopra", "reason": "furto"}),
     ]
 
@@ -278,8 +275,8 @@ def test_player_create_for_other_owner(client, p1):
 
 @pytest.mark.parametrize("field,value,code", [
     ("owner_id", 2, 422), ("id", 1, 422), ("name", "Nuovo", 422), ("classe", "Dio", 422),
-    ("level", 999, 403), ("exp_pct", 99, 403), ("stats", [], 403), ("corone", 10 ** 6, 403),
-    ("inventory", [], 403), ("titles", [], 422), ("skills", [], 422), ("item_bonus", {"hp": 10 ** 6}, 403), ("equip", {}, 403),
+    ("level", 999, 403), ("exp_pct", 99, 403), ("stats", [], 403), ("corone", 10 ** 6, 422),
+    ("inventory", [], 422), ("titles", [], 422), ("skills", [], 422), ("item_bonus", {"hp": 10 ** 6}, 422), ("equip", {}, 422),
     ("magia", {"nucleo": 9}, 403), ("pvp", "Rosso", 403), ("gilda", {"nome": "X"}, 403),
     ("death", None, 422), ("version", 1, 422), ("password_hash", "x", 422),
 ])

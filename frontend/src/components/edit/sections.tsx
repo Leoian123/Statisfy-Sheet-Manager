@@ -1,7 +1,7 @@
 // Moduli di modifica della scheda per il Master. Ogni modulo salva solo il proprio campo con PATCH /characters/{id}.
 import { useState, type ReactNode } from "react";
 import { api } from "../../api/client";
-import type { Character, Profile, Pvp, ResourceKey, Resources, RulesConfig, StatRow } from "../../api/types";
+import type { Character, Profile, Pvp, ResourceKey, Resources, RulesConfig } from "../../api/types";
 import { useAppData } from "../../auth/AppData";
 import { n, ROMAN } from "../../lib/format";
 import { resourcesFor } from "../../lib/resources";
@@ -42,15 +42,15 @@ function SectionForm<T>({ c, init, toPatch, onChange, onClose, what, children }:
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 type Props = { c: Character; onChange: (c: Character) => void; onClose: () => void };
 
-/* ---------- Intestazione: livello, EXP, regno, PvP, gilda, monete ---------- */
-interface HeadDraft { level: number; exp_pct: number; regno: string; pvp: Pvp; gilda: { nome: string; ruolo: string }; corone: number; scellini: number }
+/* ---------- Intestazione: livello, EXP, regno, PvP, gilda. Il denaro è un oggetto del catalogo (D161) ---------- */
+interface HeadDraft { level: number; exp_pct: number; regno: string; pvp: Pvp; gilda: { nome: string; ruolo: string } }
 
 export function HeaderEditor(p: Props) {
   const { rules } = useAppData();
   const kingdoms = (rules?.kingdoms ?? []).map((k) => ({ value: k.name, label: k.name }));
   return (
     <SectionForm<HeadDraft> {...p} what="Finestra di stato"
-      init={(c) => ({ level: c.level, exp_pct: c.exp_pct, regno: c.regno, pvp: c.pvp, gilda: { ...c.gilda }, corone: c.corone, scellini: c.scellini })}
+      init={(c) => ({ level: c.level, exp_pct: c.exp_pct, regno: c.regno, pvp: c.pvp, gilda: { ...c.gilda } })}
       toPatch={(d) => ({ ...d })}>
       {(d, set) => (
         <div className="ed-grid">
@@ -62,8 +62,6 @@ export function HeaderEditor(p: Props) {
             onChange={(v) => set({ ...d, pvp: v as Pvp })} />
           <TextField label="Gilda" value={d.gilda.nome} onChange={(v) => set({ ...d, gilda: { ...d.gilda, nome: v } })} />
           <TextField label="Ruolo in gilda" value={d.gilda.ruolo} onChange={(v) => set({ ...d, gilda: { ...d.gilda, ruolo: v } })} />
-          <NumField label="Corone" value={d.corone} int min={0} onChange={(v) => set({ ...d, corone: v })} />
-          <NumField label="Scellini" value={d.scellini} int min={0} onChange={(v) => set({ ...d, scellini: v })} />
         </div>
       )}
     </SectionForm>
@@ -185,12 +183,9 @@ export function StatsEditor(p: Props) {
 }
 
 /* ---------- Liste dei tab ---------- */
-/* Tipi di equipaggiamento (backend/app/rules.py, EQUIP_TYPES) */
-const EQUIP_TYPE_OPTIONS = ["", "elmo", "amuleto", "spallacci", "mantello", "corazza", "bracciali", "guanti", "cintura", "gambali",
-  "stivali", "anello", "ninnolo", "unaMano", "manoPrincipale", "dueMani", "scudo", "tenuto"];
-
-/* Titoli, talenti e abilità non sono liste della scheda: sono del catalogo e hanno le loro tab (D107) */
-export type ListKey = "inventory" | "pets" | "curses" | "quests" | "reputation";
+/* Titoli, talenti e abilità non sono liste della scheda: sono del catalogo e hanno le loro tab (D107). Dalla revisione
+   0049 nemmeno l'inventario: gli oggetti sono istanze del catalogo (D163) */
+export type ListKey = "pets" | "curses" | "quests" | "reputation";
 
 const pctText = (p: unknown) => (p === "MAX" ? "MAX" : `${Number(p) || 0}%`);
 const gradeText = (l: unknown) => `Grado ${ROMAN[Number(l)] ?? l}`;
@@ -202,30 +197,8 @@ const skillFields: FieldDef[] = [
     hint: "Ogni Grado X completato è un ciclo: livello totale = cicli × 10 + Grado (es. 3 cicli + IV = 34)" },
 ];
 
-function listDefs(c: Character): Record<ListKey, ListDef> {
-  const codes = c.stats.map((s: StatRow) => s.code);
-  const dkeys = c.derived.map((d) => d.key);
+function listDefs(_c: Character): Record<ListKey, ListDef> {
   return {
-    inventory: {
-      noun: "Oggetto", blank: () => ({ name: "", rarity: "Comune", type: "", equip_type: "", qty: 1, weight: 0, stats: {}, bonus: {}, req: {}, stats_text: "" }),
-      summary: (i) => <>{i.rarity} · {i.type || "—"} · ×{n(Number(i.qty) || 0)}</>,
-      fields: [
-        { key: "name", label: "Nome", kind: "text" }, { key: "rarity", label: "Rarità", kind: "rarity" },
-        { key: "type", label: "Tipo", kind: "text" },
-        { key: "equip_type", label: "Tipo di equipaggiamento", kind: "select", options: EQUIP_TYPE_OPTIONS,
-          hint: "Decide gli slot del manichino (vuoto = non indossabile). Un oggetto indossato si sposta dal tab Inventario." },
-        { key: "qty", label: "Quantità", kind: "int", min: 0 }, { key: "weight", label: "Peso unitario (kg)", kind: "num", min: 0 },
-        { key: "stats", label: "Stats", kind: "area", when: (i) => typeof i.stats !== "object" || i.stats === null },
-        { key: "stats_text", label: "Descrizione stats", kind: "area", when: (i) => "stats_text" in i },
-        { key: "stats", label: "Bonus alle statistiche", kind: "map", mapKeys: codes, when: (i) => typeof i.stats === "object" && i.stats !== null,
-          hint: "Equipaggiato, finisce nella colonna Oggetti" },
-        { key: "bonus", label: "Bonus alle derivate", kind: "map", mapKeys: dkeys, when: (i) => "bonus" in i },
-        { key: "weapon_base", label: "Danno base (armi)", kind: "num", min: 0, when: (i) => ["unaMano", "manoPrincipale", "dueMani"].includes(String(i.equip_type || "")) },
-        { key: "req", label: "Requisiti", kind: "map", mapKeys: ["level", ...codes], when: (i) => !!i.equip_type,
-          hint: "Livello e statistiche minime: se mancano l'oggetto non si equipaggia" },
-        { key: "desc", label: "Descrizione", kind: "area" },
-      ],
-    },
     pets: {
       noun: "Pet", blank: () => ({ name: "", species: "", lvl: 1, passive: "", skills: [] }),
       summary: (p) => <>{p.species || "—"} · Lv {p.lvl} · {(p.skills || []).length} skill</>,

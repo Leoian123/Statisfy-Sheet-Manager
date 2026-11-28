@@ -288,7 +288,8 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
     prepara(config.DATABASE_URL, copia=False)
     dopo = {p: scheda(client, master, p)["totals"]["STR"] for p in (x["did"], x["kid"], x["eid"])}
     with SessionLocal() as db:
-        n_voci = db.scalar(select(func.count()).select_from(Voce))
+        # le voci degli oggetti (categorie e monete) se ne vanno scendendo sotto la 0049
+        n_voci = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(("categoria_oggetto", "oggetto"))))
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0020")
@@ -311,7 +312,7 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
     # i numeri sono rimasti quelli di prima del giro, e nulla è nato una seconda volta
     assert {p: scheda(client, master, p)["totals"]["STR"] for p in dopo} == dopo
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Voce)) == n_voci
+        assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(("categoria_oggetto", "oggetto")))) == n_voci
 
 
 def test_one_module_writes_the_grants_and_no_source_carries_modifiers():

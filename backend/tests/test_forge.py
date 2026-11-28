@@ -316,26 +316,13 @@ def test_empty_drafts_never_crash(client, master, kind):
 
 
 # ---------------- Plancia di comando: oggetti, assegnazione dalla libreria, incontro in corso ----------------
-ITEM = {"name": "Lama del Gelo", "rarity": "Epico", "type": "Arma", "equip_type": "unaMano", "weapon_base": 180,
-        "stats": [{"code": "STR", "val": 12}], "bonus": [{"key": "critico", "val": 3}], "reqLevel": 70,
-        "req": [{"code": "DEX", "val": 100}], "weight": 3, "qty": 1}
-
-
-def test_item_wizard_puts_item_in_bag(client, master):
-    kid = kelvin_id(client, master)
-    pv = preview(client, master, "items", {**ITEM, "charId": kid})
-    assert pv["first_bad"] == -1
-    c = pv["computed"]
-    assert c["slots"] == ["Mano principale", "Mano secondaria"] and c["unmet"] == []
-    assert c["item"]["stats_text"] == "Una mano · Base 180 · STR +12 · Prob. critico +3"
-    assert "Livello 70" not in c["unmet"]
-    r = save(client, master, "items", {**ITEM, "charId": kid})
-    assert r.status_code == 201, r.text
-    inv = char(client, master, kid)["inventory"]
-    it = next(x for x in inv if x["name"] == "Lama del Gelo")
-    assert it["id"] and it["slot"] is None and it["req"] == {"level": 70, "DEX": 100} and it["bonus"] == {"critico": 3}
-    bad = {**ITEM, "bonus": [{"key": "volare", "val": 1}]}
-    assert preview(client, master, "items", bad)["first_bad"] == 1
+def test_item_wizard_is_gone_items_live_in_the_catalog(client, master):
+    """Revisione 0049: il wizard Oggetto (un oggetto nella borsa) non c'è più. Un oggetto è una definizione del
+    catalogo (Mondo → Catalogo → Oggetti); la Forgia lo ritrova con il pacchetto C."""
+    assert "items" not in forge.WIZARDS and "items" not in forge.ASSIGNABLE
+    r = client.post("/api/forge/preview", json={"kind": "items", "draft": {"name": "Lama del Gelo"}}, headers=master)
+    assert r.status_code == 422
+    assert "items" not in [k["key"] for k in client.get("/api/forge/meta", headers=master).json()["kinds"]]
 
 
 def test_assign_from_library_later(client, master):

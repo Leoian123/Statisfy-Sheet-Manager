@@ -1,6 +1,6 @@
 # Schema delle tabelle
 
-**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0048` (D1–D158). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
+**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0049` (D1–D170; degli oggetti il pacchetto A). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
 Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
@@ -619,6 +619,18 @@ Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello 
 - **A cosa servono.** Fuori dagli scontri «alleati» sono i membri del proprio gruppo (`gruppi.allinea`: le passive «sempre» tengono sui compagni i loro status «finché l'origine lo mantiene»). «Insieme» (D126, `gruppi.insieme`): lo stesso portatore; due combattenti dello scontro in corso finché nessuno dei due esce (`uscito` nello stato); altrimenti lo stesso gruppo. Riposo del gruppo e «Il tempo passa» propongono i PG del gruppo.
 - La revisione crea «Gruppo di Alba Chiara» con tutti i PG (per id), se non c'è un gruppo e ci sono personaggi; nessun PNG.
 
+### 4.6d Gli oggetti: categorie, definizioni, istanze (D159–D163, D168, revisione `0049`)
+Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–3099). Solo `app/oggetti.py` scrive queste tabelle.
+- **`categoria_oggetto`** `(voce_id PK FK voce)`: la categoria (D159), voce di tipo `categoria_oggetto` senza altri campi. **Classifica soltanto**: nessun codice la legge per decidere qualcosa.
+- **`categoria_oggetto_genitore`** `(categoria_id, genitore_id)`, PK sulla coppia, CHECK `ck_categoria_oggetto_genitore_distinti`, ON DELETE CASCADE: i genitori di una categoria, **tutti in questa tabella** (D160). Nessuna riga = macro categoria. Diversamente da `status_genitore` e `abilita_genitore` non c'è un primo genitore in una colonna: una categoria non eredita nulla (scelta 3001). Niente cicli: lo controlla il modulo.
+- **`oggetto`** `(voce_id PK FK voce, valore REAL NULL, peso REAL NULL, durabilita_max INT NULL, impilabile BOOL, livello_richiesto INT NULL)`: la definizione (D163), voce di tipo `oggetto`. Nome e descrizione sono della voce. `valore` è in **corone** e per ora si scrive soltanto (D161). Vuoto = non definito (D6). Essendo una voce, può essere `concessione.fonte_id` (pacchetto B).
+- **`oggetto_categoria`** `(oggetto_id, categoria_id)`: le categorie dell'oggetto, una o più (D160).
+- **`oggetto_slot`** `(oggetto_id, alternativa ≥ 1, slot)`, PK sulle tre, CHECK `ck_oggetto_slot_slot` sul vocabolario chiuso degli slot (§11): **dove si indossa**, come elenco di alternative, ciascuna un insieme di slot occupati insieme (scelta 3010). Un anello: `{anello1}` oppure `{anello2}`; un'arma a due mani: `{manoPrincipale, manoSecondaria}`. Nessuna riga = non si indossa.
+- **`oggetto_requisito`** `(oggetto_id, statistica_id FK statistica, valore > 0)`: i requisiti per id (D6). Il livello è `oggetto.livello_richiesto`. Si calcolano e si mostrano, non vietano (D10, D30: pacchetto B).
+- **`oggetto_istanza`** `(id AUTOINCREMENT, oggetto_id FK oggetto, pg_id | npc_id | creatura_id, quantita ≥ 1, durabilita NULL, alternativa NULL, created_at)`: la copia di un portatore (D163), esattamente uno (CHECK `ck_oggetto_istanza_portatore`, come `status_istanza`). `alternativa` = l'alternativa di slot in cui è indossata, vuota = nella borsa (scelta 3021). Tolto il portatore, le istanze se ne vanno con lui.
+- **Dare e spostare** (D168, `/api/oggetti`): solo il Master. Un oggetto impilabile si unisce alla pila dello stesso portatore (stessa durabilità, nella borsa); uno che non si impila dà un'istanza per copia. Spostare (tutta o parte della pila) mette nella borsa del nuovo portatore.
+- **Seed** (revisione e `oggetti.assicura_seed`): la tassonomia di D159 e D169 (Munizioni sotto Equipaggiamento; Libri), le monete «Corona» (valore 1) e «Scellino» (1/20, seed provvisorio D26) sotto Valori → Monete.
+
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
 - **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`. Statistiche, abilità e status della specie si esprimono con le stesse tabelle di tutti: concessioni (§3.7b) in modo `dotazione` e modificatori.
@@ -695,9 +707,11 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 `npcs.scheda` non contiene abilità né status: lì non c'era nulla da contrarre.
 
+**Oggetti (revisione `0049`, D161, D59).** Tolte `characters.inventory`, `item_bonus`, `equip` (i valori scritti a mano dal Master), `corone` e `scellini`. Nulla si converte: gli inventari si azzerano. `classe.equip_iniziale` resta, solo da leggere: diventa una concessione di oggetti con il pacchetto B (D170).
+
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0048`
+### 4.10 Le revisioni dalla `0031` alla `0049`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -719,6 +733,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0046_d137_devozione` | D137 | Tabella `devozione` (§4.5c): un PG o un PNG devoto di un dio, una volta per coppia. Nessun dato si converte: nei dati veri non c'è nessuna devozione e nessun dio concede ancora nulla. | La tabella si toglie; le devozioni si perdono (il registro dice quante). Le righe di `concessione` e `fonte_statistica` scritte su un dio restano, e il programma di prima non le legge. |
 | `0047_d152_domini_albero` | D152 | Colonna `dominio.genitore_id`; `dio.dominio_id` obbligatorio e unico. Dati, dei per chiave: un dominio condiviso resta al dio originario, gli altri dei ne ricevono uno loro derivato da quello (Solaria «Sole», Verdania «Natura», Ferrum «Forgia» da Luce; Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» da Ombra; «Dominio di <nome>» per gli altri); un dio senza dominio ne riceve uno derivato da quello di Luxor. Le meccaniche non cambiano. | L'indice torna non unico e il dominio facoltativo; si toglie `genitore_id` e si perde la derivazione (il registro dice quali): i domini derivati restano domini a sé con gli stessi id. |
 | `0048_d155_d158_dei` | D155 (D156–D158 senza schema) | Toglie `dio.originario`: è originario il dio il cui dominio non ha genitore. Nessun dato si converte; se il flag non coincide con l'albero lo dice il registro, e vale l'albero. | La colonna torna, vera per il dio il cui dominio non ha genitore. Nessun dato si perde. |
+| `0049_oggetti_fondamenta` | D159–D163, D168, D169; D161, D59 | `voce.tipo` accetta `categoria_oggetto` e `oggetto`; tabelle `categoria_oggetto`, `categoria_oggetto_genitore`, `oggetto`, `oggetto_categoria`, `oggetto_slot`, `oggetto_requisito`, `oggetto_istanza` (§4.6d). Seed: la tassonomia dell'autore e le monete Corona e Scellino (solo sul catalogo vuoto). Toglie `characters.inventory`, `item_bonus`, `equip`, `corone`, `scellini` senza convertire nulla; il registro dice quante schede avevano qualcosa (sui dati veri: inventario su 4, corone su 4, scellini su 1). | Le colonne tornano vuote (monete a 0), NOT NULL e senza predefinito; le tabelle si tolgono con le istanze (il registro dice quante) e con le voci dei due tipi. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 
@@ -726,7 +741,7 @@ Prima di ogni migrazione il programma copia il database accanto all'originale (`
 
 ## 5. Fuori da questa proposta
 
-Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: **oggetti** (`inventory`), **famigli** (`pets`), **maledizioni** (`curses`), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
+Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: ~~**oggetti** (`inventory`)~~ (fatti dal pacchetto A, revisione `0049`, §4.6d), **famigli** (`pets`), **maledizioni** (`curses`), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
 
 ---
 
@@ -905,13 +920,14 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 
 | Elenco | Valori | Perché è chiuso |
 |---|---|---|
-| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, categoria_skill, status, talento, classe, razza, titolo, creatura | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
+| `voce.tipo` | statistica, risorsa, contesto, sfera, dio, dominio, abilita, categoria_skill, status, talento, classe, razza, titolo, creatura, categoria_oggetto, oggetto | Ogni tipo ha la sua tabella; aggiungere un tipo è un cambio di schema. |
 | Tipi di danno di sistema | fisico, magico, puro | Il motore li tratta in modo diverso (il puro ignora resistenze, difese e scudi; il fisico si blocca). Ogni altro tipo di danno è una voce del catalogo (D41). |
 | `risorsa.aspetto` | barra, tacche | Il frontend disegna la risorsa in due modi (D43). |
 | `status_istanza.veicolo` | mano, abilita, sistema | Come uno status è arrivato (D55): lo scrive il programma, in tre punti diversi. |
 | Nomi dei flag (`voce_flag.flag`) | `fede`, `fortuna`, `turno_scontro`, i modificatori degli status di oggi (`salta_turno`, `rivelato`…; non più `potenza_miracoli`, che dal passo 8 è una riga di `modificatore`), `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `riposo`, `rimosso_dal_riposo`, `incantatore` (su un'abilità passiva, D83; `scelta_creazione` non è più un flag) | Ogni flag corrisponde a un comportamento scritto nel motore. Un flag senza codice non farebbe nulla. |
 | `voce.sottotipo` delle abilità | incantesimo, miracolo, skill, passiva, attiva | Regole diverse per tipo: varianti (D1), potenza e dio (D16), cicli. |
 | Rarità | 8 livelli, chiave stabile (§10) | Deciso in D18. |
+| Slot (`oggetto_slot.slot`) | testa, collo, spalle, mantello, torso, polsi, mani, cintura, gambe, piedi, anello1, anello2, ninnolo1, ninnolo2, manoPrincipale, manoSecondaria | D6, D9: vocabolario chiuso del motore. Nome e lato del manichino in `rules.SLOTS`; un test confronta le chiavi con `models._SLOT`. |
 | `tickets.decisione_tipo` | combinazione_status, evoluzione, variante, specializzazione, voce_catalogo, miracolo; previsto class_up | Ogni tipo ha il suo schema di contenuto e il suo esecutore dell'esito (D13). |
 | `autore_tipo`, forme di `esito`, stati | giocatore/master/sistema/modello; accettata/accettata_modificata/rifiutata; stati di oggi | Contratto delle richieste (D13, D16, D24). |
 | `modificatore.tipo`, `bersaglio_tipo` | imposta/somma/aumenta; statistica/derivata/risorsa_max/potenza/usi_ricarica/costo/intensita_status/contributo | Ordine di calcolo di D17 e D25. ~~`fonte` passiva/attiva~~: tolta dalla revisione `0037` (D113 §2). |

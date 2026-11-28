@@ -6,7 +6,7 @@ import type { CampaignQuest } from "./types";
 import type { TempoEsito } from "./tempo";
 import type { SpecieProposta } from "../lib/bestiario";
 
-export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles" | "items";
+export type ForgeKind = "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles";
 export type ExpMode = "intera" | "divisa";
 /** Bozza libera di un wizard (campi del modulo). */
 export type Draft = Record<string, any>;
@@ -71,8 +71,6 @@ export interface ForgeMeta {
   races: string[];
   kingdoms: string[];
   session: number;
-  item_bonus: { v: string; l: string }[];
-  equip_types: { key: string; label: string; slots: string[]; two_handed: boolean }[];
   assignable: ForgeKind[];
   /** Vocabolario della meccanica strutturata (passo Meccanica): assente nella modalità demo */
   mech?: MechVocabulary;

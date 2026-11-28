@@ -229,30 +229,25 @@ def test_status_bounds(client, master, p1):
 
 # ---------------------------------------------------------------- equipaggiamento
 
-def test_equipment_edge_cases(client, master):
+def test_item_instance_edge_cases(client, master):
+    """Le rotte degli oggetti (revisione 0049, D168) rifiutano quantità e portatori impossibili. Le vecchie rotte
+    dell'equipaggiamento scritto sulla scheda non ci sono più: indossare arriva con il pacchetto B."""
     kid = cid(client, master, "Kelvin")
-    base = f"/api/characters/{kid}/equipment"
-    c = client.get(f"/api/characters/{kid}", headers=master).json()
-    bag = [i for i in c["inventory"] if not i["slot"]]
-    assert client.post(f"{base}/equip", headers=master, json={"item_id": "inesistente"}).status_code == 422
-    assert client.post(f"{base}/equip", headers=master, json={"item_id": ""}).status_code == 422
-    assert client.post(f"{base}/equip", headers=master, json={"item_id": "x", "slot": "coda"}).status_code == 422
-    assert client.post(f"{base}/unequip", headers=master, json={"slot": "coda"}).status_code == 422
-    assert client.post(f"{base}/move", headers=master, json={"from_slot": "testa", "to_slot": "testa"}).status_code == 422
-    coins = next(i for i in c["inventory"] if i["type"] == "Monete")
-    r = client.post(f"{base}/equip", headers=master, json={"item_id": coins["id"]})
-    assert r.status_code == 422 and "non equipaggiabile" in r.json()["detail"]
-    # quantità 0 e quantità > 1 su un oggetto equipaggiabile
-    inv = [{k: v for k, v in i.items() if k != "unmet"} for i in c["inventory"]]
-    eq = next((i for i in inv if i["equip_type"] and i["slot"]), None)
-    if eq is not None:
-        for qty in (0, 2):
-            bad = [{**i, "qty": qty} if i["id"] == eq["id"] else i for i in inv]
-            r = client.patch(f"/api/characters/{kid}", headers=master, json={"inventory": bad})
-            assert r.status_code == 422 and "quantità 1" in r.json()["detail"], qty
-    neg = [{**inv[0], "qty": -1}, *inv[1:]]
-    assert client.patch(f"/api/characters/{kid}", headers=master, json={"inventory": neg}).status_code == 422
-    assert bag is not None
+    assert client.post(f"/api/characters/{kid}/equipment/equip", headers=master, json={"item_id": "x"}).status_code in (404, 405)
+    corona = next(o for o in client.get("/api/catalogo/oggetti", headers=master).json()["oggetti"] if o["nome"] == "Corona")
+    dai = lambda **c: client.post("/api/oggetti/dai", headers=master, json={"oggetto_id": corona["id"], **c})
+    for q in (0, -1, 10 ** 10):
+        assert dai(portatore={"tipo": "pg", "id": kid}, quantita=q).status_code == 422, q
+    assert dai(portatore={"tipo": "pg", "id": 99999}).status_code == 404
+    assert dai(portatore={"tipo": "luogo", "id": kid}).status_code == 422
+    assert client.post("/api/oggetti/dai", headers=master,
+                       json={"oggetto_id": 99999, "portatore": {"tipo": "pg", "id": kid}}).status_code == 404
+    iid = dai(portatore={"tipo": "pg", "id": kid}, quantita=3).json()["ids"][0]
+    base = f"/api/oggetti/istanze/{iid}"
+    assert client.post(f"{base}/sposta", headers=master, json={"portatore": {"tipo": "pg", "id": kid}, "quantita": 0}).status_code == 422
+    assert client.post(f"{base}/sposta", headers=master, json={"portatore": {"tipo": "npc", "id": 99999}}).status_code == 404
+    assert client.post("/api/oggetti/istanze/99999/sposta", headers=master, json={"portatore": {"tipo": "pg", "id": kid}}).status_code == 404
+    assert client.delete(f"{base}?quantita=0", headers=master).status_code == 422
 
 
 # ---------------------------------------------------------------- rules/preview

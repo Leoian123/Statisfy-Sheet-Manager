@@ -6,10 +6,9 @@ from conftest import CONTESTI_FINTI, con_risorse, titoli_come_modificatori
 
 
 def kelvin():
-    """Kelvin con l'equipaggiamento applicato (Thanatos a due mani + Spalla del Simbionte)."""
-    # passo 9 (D21): i titoli entrano come modificatori del titolo posseduto, non come colonna scritta
-    return rules.apply_equipment(titoli_come_modificatori(
-        con_risorse({k: KELVIN[k] for k in ("stats", "equip", "magia", "item_bonus", "inventory", "level")})))
+    """Kelvin com'è nel seed. Dalla revisione 0049 non ha oggetti (D161, D59): ciò che un oggetto dà arriva con il
+    pacchetto B. Passo 9 (D21): i titoli entrano come modificatori del titolo posseduto, non come colonna scritta."""
+    return titoli_come_modificatori(con_risorse({k: KELVIN[k] for k in ("stats", "magia", "level")}))
 
 
 def by_key(c):
@@ -29,15 +28,17 @@ def test_kelvin_totals_and_resources():
 
 
 def test_kelvin_combat_values():
+    """Senza oggetti (revisione 0049): niente bonus degli oggetti e la «Difesa equip» vale 0."""
     d = by_key(kelvin())
-    assert d["evasione"]["base"] == pytest.approx(24.6)
-    assert d["evasione"]["bonus"] == 10
-    assert d["evasione"]["value"] == pytest.approx(34.6)
-    assert d["critico"]["base"] == pytest.approx(17.3)
-    assert d["critico"]["value"] == pytest.approx(29.3)
+    t = rules.totals(kelvin()["stats"])
+    assert d["evasione"]["base"] == pytest.approx(t["DEX"] / 20)
+    assert d["evasione"]["bonus"] == 0
+    assert d["evasione"]["value"] == pytest.approx(t["DEX"] / 20)
+    assert d["critico"]["base"] == pytest.approx(5 + t["DEX"] / 40)
+    assert d["critico"]["value"] == pytest.approx(5 + t["DEX"] / 40)
     assert d["critico"]["cap"] == 75
-    assert d["difesa"]["value"] == pytest.approx(261.7)
-    assert d["difesa"]["explain"] == "186/10 + 85 × (1 + 186/100)"
+    assert d["difesa"]["value"] == pytest.approx(t["VIT"] / 10)
+    assert d["difesa"]["explain"] == "186/10 + 0 × (1 + 186/100)"
     assert d["iniziativa"]["value"] == pytest.approx(59.2)
     assert d["moltMag"]["value"] == pytest.approx(1 + 86 / 60)
     assert round(d["moltMag"]["value"], 3) == 2.433

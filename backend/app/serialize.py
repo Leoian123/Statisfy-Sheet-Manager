@@ -2,20 +2,20 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, modificatori, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
-LIST_FIELDS = ["inventory", "pets", "curses", "quests", "reputation"]
+LIST_FIELDS = ["pets", "curses", "quests", "reputation"]
 
 
 def raw_input(c: Character) -> dict:
-    """Dati salvati del PG per le regole (equip e item_bonus = soli valori manuali del Master)."""
+    """Dati salvati del PG per le regole. Gli oggetti non vi entrano (revisione 0049): ciò che danno arriva con il
+    pacchetto B, come per ogni altra fonte."""
     stats = statistiche.righe(c)
     # i modificatori che valgono per lui adesso (passo 8): da qui ogni totale, derivata, massimo e potenza ne tiene conto
     return rules.con_modificatori(
-        {"stats": stats, "equip": c.equip or {}, "magia": c.magia or {},
-         "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level,
+        {"stats": stats, "magia": c.magia or {}, "level": c.level,
          "risorse": risorse.possedute(c, stats)}, modificatori.del_portatore(object_session(c), c))
 
 
@@ -32,8 +32,8 @@ def bearer_input(p: Character | Npc) -> dict:
 
 
 def rules_input(c: Character) -> dict:
-    """Dati per le regole, con l'equipaggiamento già applicato (colonna Oggetti, equip, item_bonus)."""
-    return rules.apply_equipment(raw_input(c))
+    """Dati per le regole del PG."""
+    return raw_input(c)
 
 
 def maxes_of(ri: dict) -> dict:
@@ -54,18 +54,16 @@ def resources(c: Character) -> dict:
     return resources_of(rules_input(c))
 
 
-def inventory_out(ri: dict) -> list[dict]:
-    t = rules.totals(ri["stats"])
-    return [{**it, "unmet": rules.unmet_requirements(ri, it, t)} for it in ri["inventory"]]
-
-
 def stats_out(stats: list[dict], master: bool = True) -> list[dict]:
     """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`, `mods`), con il totale.
     Una statistica toccata da un modificatore porta in `modificatori` la spiegazione del calcolo (D17): base, valore,
     applicati e scartati con il motivo."""
     out = []
     for r in stats:
-        riga = {**statistiche.pubblica(r), "note": r.get("note"), "total": rules.stat_total(r)}
+        # la colonna «Oggetti» resta nella forma della riga: dalla revisione 0049 vale 0, finché il pacchetto B non fa
+        # dare statistiche agli oggetti come a ogni altra fonte
+        riga = {**statistiche.pubblica(r), "oggetti": rules.clean(rules.num(r.get("oggetti"))), "note": r.get("note"),
+                "total": rules.stat_total(r)}
         sp = rules.stat_spiegazione(r)
         if sp:
             riga["modificatori"] = spiegazione_per(sp, master)
@@ -116,9 +114,8 @@ def character_out(c: Character, master: bool = False) -> dict:
         "classi": le_classi, "razza": razze.di(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
         "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
-        "profile": profile_out(c.profile), "corone": c.corone, "scellini": c.scellini,
-        "stats": stats_out(ri["stats"], master), "item_bonus": c.item_bonus or {},
-        "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
+        "profile": profile_out(c.profile),
+        "stats": stats_out(ri["stats"], master), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
         "status": status_istanze.di(object_session(c), c, nascosti=master),
         # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo
@@ -133,9 +130,8 @@ def character_out(c: Character, master: bool = False) -> dict:
         # D137: gli dei di cui è devoto, con ciò che ognuno dà, letti adesso dal catalogo
         "devozioni": devozione.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
-        "inventory": inventory_out(ri),
-        "equipped": rules.equipped_map(ri["inventory"]),
-        "item_previews": rules.item_previews(raw_input(c)),
+        # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
+        "oggetti": oggetti.di(object_session(c), c),
         "combat": combat, "death": c.death,
         "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
         "free_points": rules.free_points(c.level, ri["stats"]),

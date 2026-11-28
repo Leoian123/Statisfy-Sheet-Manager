@@ -234,9 +234,11 @@ def test_resource_max_can_depend_on_another_resource_max(client, master):
     assert c["risorse"][-1] == {"id": rid, "code": "rab", "codice": "RAB", "name": "Rabbia", "colore": "#aa3322",
                                 "di_sistema": False, "value": d["rab"]["value"], "max": d["rab"]["value"],
                                 "aspetto": "barra", "turno": None}
-    # il bonus di un oggetto al massimo degli HP entra anche in ciò che ne dipende
-    r = client.patch(f"/api/characters/{kid}", json={"item_bonus": {"hp": 1000}}, headers=master).json()
-    assert der(r)["rab"]["value"] == rules.clean(10 + 3890 / 100 + 340)
+    # un massimo degli HP più alto entra anche in ciò che ne dipende (VIT +10: HP max +10 × 15)
+    stats = [dict(x, altro=x["altro"] + 10) if x["code"] == "VIT" else x for x in c["stats"]]
+    r = client.patch(f"/api/characters/{kid}", json={"stats": stats}, headers=master).json()
+    hp = der(r)["hp"]["value"]
+    assert hp == 2890 + 10 * 15 and der(r)["rab"]["value"] == rules.clean(10 + hp / 100 + 170 * 2)
     # chi non l'ha ricevuta non la possiede
     altro = get(client, master, cid(client, master, "Eric"))
     assert "rab" not in altro["resources"] and "rab" not in der(altro)
@@ -657,9 +659,6 @@ def test_scontro_end_of_turn_is_todays_for_a_pg_and_syncs_every_owned_resource(c
 def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, master):
     v = client.get("/api/forge/meta", headers=master).json()
     assert v["mech"]["resources"] == {"HP": "HP", "MP": "MP", "SP": "SP", "KI": "KI", "stack": "Stack di status", "cariche": "Cariche"}
-    bonus = [o["v"] for o in v["item_bonus"]]
-    assert bonus[:6] == ["difesa", "difesaMagica", "blocco", "hp", "mp", "sp"] and bonus[-4:] == ["ki", "kiCombat", "kiFuori", "kiMeditazione"]
-    assert "regen" in bonus and "bonusFortuna" in bonus
     # i modelli dei miracoli non hanno un costo predefinito (D16)
     assert all(k["risorsa"] != "FEDE" for t in TEMPLATES for k in t["mech"].get("costi") or [])
     costo = lambda ris: {"v": 1, "tipo": "skill", "costi": [{"risorsa": ris, "valore": 5}],
@@ -678,12 +677,12 @@ def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, ma
     az = lambda ris: {"v": 1, "effetti": [{"azione": {"op": "risorsa", "risorsa": ris, "modo": "dai"}, "formula": {"base": "fissa", "min": 5}}]}
     assert MECH.resource_errors(MECH.parse(az("ki"))[0], ["KI"]) == []
     assert MECH.resource_errors(MECH.parse(az("zz"))[0], ["KI"]) == ["Risorse: la risorsa «ZZ» non esiste nel catalogo."]
-    # una risorsa creata dal Master entra da sola fra i costi possibili e fra i bonus degli oggetti
+    # una risorsa creata dal Master entra da sola fra i costi possibili
     with SessionLocal() as db:
         risorse.crea(db, "RAB", "Rabbia", base=10)
         db.commit()
     v = client.get("/api/forge/meta", headers=master).json()
-    assert "RAB" in v["mech"]["resources"] and {"v": "rab", "l": "Rabbia (RAB) max"} in v["item_bonus"]
+    assert "RAB" in v["mech"]["resources"]
     r = client.post("/api/abilita", json=nuova("RAB", "Prova 2"), headers=master)
     assert r.status_code == 201, r.text
 

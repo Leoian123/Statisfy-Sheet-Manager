@@ -810,13 +810,11 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
 
 def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:
     """La Fede del portatore: il totale della sua statistica con il flag `fede` (D16), 0 se non ce l'ha. Mai per
-    nome. È un totale come gli altri (D140): passa dalla funzione unica con la colonna «Oggetti» (gli oggetti
-    equipaggiati, `rules.apply_equipment`, come per ogni altra statistica della scheda) e i modificatori del
-    portatore (`mods`, letti qui se non sono indicati): chi ha addosso «−10% a tutte le statistiche» ha anche meno
-    Fede, e un oggetto con +Fede la alza. Un PNG non ha inventario: per lui la colonna «Oggetti» è vuota."""
+    nome. È un totale come gli altri (D140): passa dalla funzione unica con i modificatori del portatore (`mods`,
+    letti qui se non sono indicati): chi ha addosso «−10% a tutte le statistiche» ha anche meno Fede. Dalla revisione
+    0049 gli oggetti non hanno ancora una via per dare Fede: torna con il pacchetto B, come per ogni altra fonte."""
     mods = MOD.del_portatore(db, p) if mods is None else mods
-    scheda = rules.apply_equipment({"stats": statistiche.del_portatore(db, p),
-                                    "inventory": getattr(p, "inventory", None) or []})
+    scheda = {"stats": statistiche.del_portatore(db, p)}
     return rules.char_fede(rules.con_modificatori(scheda, mods)["stats"])
 
 

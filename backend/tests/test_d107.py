@@ -204,7 +204,8 @@ def test_revision_0031_back_and_forth(client, master):
         png = Table("npcs", MetaData(), autoload_with=conn)
         r = conn.execute(select(pg).where(pg.c.id == kid)).mappings().one()
         assert [r[c] for c in ("classe", "stats", "resources", "titles", "skills", "active_skills", "talents")] == ["", [], {}, [], [], [], []]
-        assert r["name"] == "Kelvin" and r["inventory"] and r["quests"]  # il resto della riga è intatto
+        # il resto della riga è intatto (l'inventario torna vuoto dalla 0049, D161)
+        assert r["name"] == "Kelvin" and r["inventory"] == [] and r["quests"]
         assert set(conn.scalars(select(png.c.race))) == {""}
         # il programma di prima ci scrive dentro: tornando avanti si perde tutto, anche la razza del profilo
         conn.execute(update(pg).where(pg.c.id == kid).values(
@@ -221,7 +222,7 @@ def test_revision_0031_back_and_forth(client, master):
     dopo = client.get(f"/api/characters/{kid}", headers=master).json()
     assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
     # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso
-    for k in ("stats", "resources", "titoli", "classi", "classe", "inventory", "pets", "quests", "derived"):
+    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "pets", "quests", "derived"):
         assert _confronto(dopo, k) == _confronto(prima, k), k
     assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
     assert verifica(engine) == []

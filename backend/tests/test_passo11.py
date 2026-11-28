@@ -299,7 +299,7 @@ def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     c = r.json()
     assert c["classe"] == "Monaco" and [(k["classe_id"], k["livello_ottenuta"]) for k in c["classi"]] == [(monaco, 1)]
     assert [a["abilita_id"] for a in c["abilita"]] == [pugno] and "active_skills" not in c
-    assert [i["name"] for i in c["inventory"]] == ["Corone d'Oro"]  # nessun equipaggiamento iniziale scritto
+    assert c["oggetti"] == []  # nessun oggetto alla nascita (revisione 0049; D170 con il pacchetto B)
 
 
 # ---------------------------------------------------------------- le razze

@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `modificatore`, `npcs`, `particolarita`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -106,6 +106,22 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `master_name` | VARCHAR(100) | no |  |  |
 | `open_quests` | JSON | no |  |  |
 
+## `categoria_oggetto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
+## `categoria_oggetto_genitore`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `categoria_id` | INTEGER | no |  | PK → `categoria_oggetto.voce_id` ON DELETE CASCADE |
+| `genitore_id` | INTEGER | no |  | PK → `categoria_oggetto.voce_id` ON DELETE CASCADE |
+
+- CHECK `ck_categoria_oggetto_genitore_distinti`: `categoria_id <> genitore_id`
+- INDEX `ix_categoria_oggetto_genitore_genitore_id`: `genitore_id`
+
 ## `categoria_skill`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -124,15 +140,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `exp_pct` | FLOAT | no | 0 |  |
 | `regno` | VARCHAR(100) | no |  |  |
 | `pvp` | VARCHAR(10) | no | 'Bianco' |  |
-| `corone` | INTEGER | no | 0 |  |
-| `scellini` | INTEGER | no | 0 |  |
 | `gilda` | JSON | no |  |  |
 | `profile` | JSON | sì |  |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
-| `item_bonus` | JSON | no |  |  |
-| `equip` | JSON | no |  |  |
 | `magia` | JSON | no |  |  |
-| `inventory` | JSON | no |  |  |
 | `pets` | JSON | no |  |  |
 | `curses` | JSON | no |  |  |
 | `quests` | JSON | no |  |  |
@@ -569,6 +580,76 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - INDEX `ix_npcs_razza_id`: `razza_id`
+
+## `oggetto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `valore` | FLOAT | sì |  |  |
+| `peso` | FLOAT | sì |  |  |
+| `durabilita_max` | INTEGER | sì |  |  |
+| `impilabile` | BOOLEAN | no | 0 |  |
+| `livello_richiesto` | INTEGER | sì |  |  |
+
+- CHECK `ck_oggetto_durabilita_max`: `durabilita_max IS NULL OR durabilita_max >= 1`
+- CHECK `ck_oggetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
+- CHECK `ck_oggetto_peso`: `peso IS NULL OR peso >= 0`
+- CHECK `ck_oggetto_valore`: `valore IS NULL OR valore >= 0`
+
+## `oggetto_categoria`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `oggetto_id` | INTEGER | no |  | PK → `oggetto.voce_id` ON DELETE CASCADE |
+| `categoria_id` | INTEGER | no |  | PK → `categoria_oggetto.voce_id` ON DELETE CASCADE |
+
+- INDEX `ix_oggetto_categoria_categoria_id`: `categoria_id`
+
+## `oggetto_istanza`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `oggetto_id` | INTEGER | no |  | → `oggetto.voce_id` |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `quantita` | INTEGER | no | 1 |  |
+| `durabilita` | INTEGER | sì |  |  |
+| `alternativa` | INTEGER | sì |  |  |
+| `created_at` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_oggetto_istanza_alternativa`: `alternativa IS NULL OR alternativa >= 1`
+- CHECK `ck_oggetto_istanza_durabilita`: `durabilita IS NULL OR durabilita >= 0`
+- CHECK `ck_oggetto_istanza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
+- CHECK `ck_oggetto_istanza_quantita`: `quantita >= 1`
+- INDEX `ix_oggetto_istanza_creatura_id`: `creatura_id`
+- INDEX `ix_oggetto_istanza_npc_id`: `npc_id`
+- INDEX `ix_oggetto_istanza_oggetto_id`: `oggetto_id`
+- INDEX `ix_oggetto_istanza_pg_id`: `pg_id`
+
+## `oggetto_requisito`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `oggetto_id` | INTEGER | no |  | PK → `oggetto.voce_id` ON DELETE CASCADE |
+| `statistica_id` | INTEGER | no |  | PK → `statistica.voce_id` |
+| `valore` | FLOAT | no |  |  |
+
+- CHECK `ck_oggetto_requisito_valore`: `valore > 0`
+- INDEX `ix_oggetto_requisito_statistica_id`: `statistica_id`
+
+## `oggetto_slot`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `oggetto_id` | INTEGER | no |  | PK → `oggetto.voce_id` ON DELETE CASCADE |
+| `alternativa` | INTEGER | no |  | PK |
+| `slot` | VARCHAR(20) | no |  | PK |
+
+- CHECK `ck_oggetto_slot_alternativa`: `alternativa >= 1`
+- CHECK `ck_oggetto_slot_slot`: `slot IN ('testa', 'collo', 'spalle', 'mantello', 'torso', 'polsi', 'mani', 'cintura', 'gambe', 'piedi', 'anello1', 'anello2', 'ninnolo1', 'ninnolo2', 'manoPrincipale', 'manoSecondaria')`
 
 ## `particolarita`
 
@@ -1203,7 +1284,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 

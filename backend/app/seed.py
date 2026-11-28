@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, classi, concessioni, config, dei, gruppi, modificatori, razze, regole, risorse, rules, sfere, statistiche, status, titoli
+from . import abilita, classi, concessioni, config, dei, gruppi, modificatori, oggetti, razze, regole, risorse, rules, sfere, statistiche, status, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -22,7 +22,7 @@ def stat(code, name, kind, iniziale, creazione, investiti, levelup, altro, titol
 
 KELVIN = {
     "name": "Kelvin", "classe": "Domatore", "level": 77, "exp_pct": 0, "regno": "Valeria", "pvp": "Bianco",
-    "gilda": {"nome": "—", "ruolo": "Nessuna gilda"}, "corone": 25, "scellini": 30,
+    "gilda": {"nome": "—", "ruolo": "Nessuna gilda"},
     "stats": [
         stat("STR", "Forza", "base", 10, 0, 84, 76, 0, 0),
         stat("DEX", "Destrezza", "base", 10, 0, 401, 76, 0, 5),
@@ -31,87 +31,12 @@ KELVIN = {
         stat("FIN", "Finesse", "avanzata", 0, 0, 200, 35, 354, 60, "Altro = talento Finesse IV: (somma+titoli)×1,2"),
         stat("AUT", "Autorità", "avanzata", 5, 0, 0, 7, 0, 50, "Sbloccata al livello 70"),
     ],
-    # Difesa, critico ed evasione arrivano dagli oggetti equipaggiati (rules.apply_equipment): niente valori a mano.
-    "item_bonus": {},
-    "equip": {"difesa": 0, "difesaMagica": 0, "blocco": 0},
     "magia": {"nucleo": 4, "talenti": 0},
     "resources": {"hp": 2410, "mp": 640, "sp": 2900},
     "titles": [
         {"name": "Artigiano Talentuoso", "rarity": "Raro", "bonus": {"DEX": 5, "VIT": 5, "FIN": 10}},
         {"name": "Il Primo Passo verso l'Artigiano", "rarity": "Raro", "bonus": {"FIN": 50}},
         {"name": "Domatore delle Epoche", "rarity": "Epico", "bonus": {"AUT": 50}},
-    ],
-    # Oggetti di Kelvin (da mockup/data.js). Pesi e numeri degli oggetti nuovi sono di esempio.
-    # equip_type = tipo (rules.EQUIP_TYPES), slot = dove è indossato (None = borsa).
-    "inventory": [
-        {"id": "it-thanatos", "name": "La Promessa di Thanatos", "rarity": "Unico", "type": "Arma", "equip_type": "dueMani",
-         "slot": "manoPrincipale", "weapon_base": 410, "bonus": {"critico": 12}, "durability": {"cur": 182, "max": 200},
-         "req": {"level": 70, "DEX": 300}, "stats_text": "Lancia a due mani · Base 410 · +12% critico",
-         "desc": "Una promessa fatta a un dio non si spezza: si consuma.", "qty": 1, "weight": 6},
-        {"id": "it-simbionte", "name": "Spalla del Simbionte", "rarity": "Epico", "type": "Armatura", "equip_type": "spallacci",
-         "slot": "spalle", "bonus": {"difesa": 85, "evasione": 10}, "durability": {"cur": 95, "max": 120}, "req": {"level": 60},
-         "stats_text": "Difesa 85 · +10% Evasione", "desc": "Cresce di qualche fibra ogni notte.", "qty": 1, "weight": 4},
-        {"id": "it-elmo", "name": "Elmo del Domatore", "rarity": "Raro", "type": "Armatura", "equip_type": "elmo",
-         "stats": {"VIT": 8, "AUT": 5}, "bonus": {"difesa": 30}, "durability": {"cur": 70, "max": 70}, "req": {"level": 50},
-         "stats_text": "Difesa 30 · VIT +8 · AUT +5", "qty": 1, "weight": 3},
-        {"id": "it-mantello", "name": "Mantello del Gelo", "rarity": "Raro", "type": "Armatura", "equip_type": "mantello",
-         "stats": {"VIT": 5}, "bonus": {"difesaMagica": 15, "resElementi": 5}, "durability": {"cur": 40, "max": 60},
-         "stats_text": "Difesa magica 15 · VIT +5 · +5% Res. elementi", "qty": 1, "weight": 2},
-        {"id": "it-stivali", "name": "Stivali del Segugio", "rarity": "Non Comune", "type": "Armatura", "equip_type": "stivali",
-         "stats": {"DEX": 6}, "bonus": {"difesa": 12, "velocita": 5}, "durability": {"cur": 50, "max": 50},
-         "stats_text": "Difesa 12 · DEX +6 · +5% velocità", "qty": 1, "weight": 2},
-        {"id": "it-anello-wyrm", "name": "Anello del Wyrm", "rarity": "Epico", "type": "Accessorio", "equip_type": "anello",
-         "stats": {"INT": 12}, "bonus": {"difesaMagica": 20}, "req": {"level": 75},
-         "stats_text": "INT +12 · Difesa magica 20", "qty": 1, "weight": 0.1},
-        {"id": "it-anello-fin", "name": "Anello dell'Artigiano", "rarity": "Non Comune", "type": "Accessorio", "equip_type": "anello",
-         "stats": {"FIN": 15}, "stats_text": "FIN +15", "qty": 1, "weight": 0.1},
-        {"id": "it-scudo", "name": "Scudo di pelle di Wyrm", "rarity": "Raro", "type": "Scudo", "equip_type": "scudo",
-         "bonus": {"blocco": 20, "difesa": 25}, "durability": {"cur": 80, "max": 80}, "req": {"STR": 150},
-         "stats_text": "Blocco 20% · Difesa 25", "qty": 1, "weight": 5},
-        {"id": "it-zanna", "name": "Zanna del Topo dei Ghiacci", "rarity": "Non Comune", "type": "Accessorio", "equip_type": "ninnolo",
-         "bonus": {"critico": 3}, "stats_text": "+3% critico", "qty": 1, "weight": 0.2},
-        {"id": "it-corazza", "name": "Corazza di scaglie di Wyrm", "rarity": "Raro", "type": "Armatura", "equip_type": "corazza",
-         "stats": {"VIT": 6}, "bonus": {"difesa": 55}, "durability": {"cur": 90, "max": 110}, "req": {"level": 55, "STR": 120},
-         "stats_text": "Difesa 55 · VIT +6", "qty": 1, "weight": 9},
-        {"id": "it-gambali", "name": "Gambali da battitore", "rarity": "Non Comune", "type": "Armatura", "equip_type": "gambali",
-         "stats": {"DEX": 4}, "bonus": {"difesa": 18}, "durability": {"cur": 60, "max": 60},
-         "stats_text": "Difesa 18 · DEX +4", "qty": 1, "weight": 4},
-        {"id": "it-guanti", "name": "Guanti del Conciatore", "rarity": "Non Comune", "type": "Armatura", "equip_type": "guanti",
-         "stats": {"FIN": 8}, "bonus": {"difesa": 6}, "durability": {"cur": 30, "max": 40},
-         "stats_text": "Difesa 6 · FIN +8", "qty": 1, "weight": 1},
-        {"id": "it-bracciali", "name": "Bracciali di corda gelata", "rarity": "Comune", "type": "Armatura", "equip_type": "bracciali",
-         "bonus": {"difesa": 5, "resElementi": 2}, "durability": {"cur": 35, "max": 35},
-         "stats_text": "Difesa 5 · +2% Res. elementi", "qty": 1, "weight": 0.5},
-        {"id": "it-cintura", "name": "Cintura delle esche", "rarity": "Comune", "type": "Armatura", "equip_type": "cintura",
-         "stats": {"STR": 3}, "bonus": {"difesa": 4}, "stats_text": "Difesa 4 · STR +3", "qty": 1, "weight": 0.5},
-        {"id": "it-amuleto", "name": "Amuleto del Branco", "rarity": "Epico", "type": "Accessorio", "equip_type": "amuleto",
-         "stats": {"AUT": 14}, "bonus": {"difesaMagica": 10}, "req": {"level": 65},
-         "stats_text": "AUT +14 · Difesa magica 10", "qty": 1, "weight": 0.2},
-        {"id": "it-pugnale", "name": "Pugnale da scuoiatore", "rarity": "Non Comune", "type": "Arma", "equip_type": "unaMano",
-         "weapon_base": 24, "stats": {"DEX": 4}, "bonus": {"critico": 4}, "durability": {"cur": 45, "max": 50},
-         "stats_text": "Una mano · Base 24 · DEX +4 · +4% critico", "qty": 1, "weight": 1},
-        {"id": "it-coltello", "name": "Coltello d'osso", "rarity": "Comune", "type": "Arma", "equip_type": "unaMano",
-         "weapon_base": 18, "bonus": {"critico": 2}, "durability": {"cur": 20, "max": 40},
-         "stats_text": "Una mano · Base 18 · +2% critico", "qty": 1, "weight": 0.8},
-        {"id": "it-frusta", "name": "Frusta del Domatore", "rarity": "Raro", "type": "Arma", "equip_type": "manoPrincipale",
-         "weapon_base": 120, "stats": {"AUT": 10}, "durability": {"cur": 70, "max": 70}, "req": {"level": 40},
-         "stats_text": "Mano principale · Base 120 · AUT +10", "qty": 1, "weight": 2},
-        {"id": "it-fischietto", "name": "Fischietto del Branco", "rarity": "Raro", "type": "Accessorio", "equip_type": "tenuto",
-         "stats": {"AUT": 8}, "stats_text": "Tenuto in mano secondaria · AUT +8",
-         "desc": "Un fischio, e il branco risponde.", "qty": 1, "weight": 0.1},
-        {"id": "it-kit", "name": "Kit del conciatore", "stats_text": "+5% qualità pelli", "rarity": "Non Comune", "type": "Strumento", "qty": 1, "weight": 3},
-        {"id": "it-pelle", "name": "Pelle di Wyrm", "stats_text": "Materiale grezzo", "rarity": "Raro", "type": "Materiale", "qty": 4, "weight": 2},
-        {"id": "it-razione", "name": "Razione da viaggio", "stats_text": "+50% recupero per 1h", "rarity": "Comune", "type": "Cibo", "qty": 12, "weight": 0.5},
-        {"id": "it-diario", "name": "Diario di caccia", "stats_text": "Appunti sulle creature domate", "rarity": "Comune", "type": "Libro", "qty": 1, "weight": 1},
-        {"id": "it-pozione-hp", "name": "Pozione di cura maggiore", "stats_text": "Ripristina 600 HP", "rarity": "Raro", "type": "Pozione", "qty": 7, "weight": 0.3},
-        {"id": "it-pozione-mp", "name": "Pozione di mana", "stats_text": "Ripristina 250 MP", "rarity": "Non Comune", "type": "Pozione", "qty": 4, "weight": 0.3},
-        {"id": "it-stufato", "name": "Stufato di Wyrm", "stats_text": "+15% STR per 2h (raddoppiato da Cooking)", "rarity": "Raro", "type": "Cibo", "qty": 3, "weight": 0.8},
-        {"id": "it-pergamena", "name": "Pergamena del ritorno", "stats_text": "Teletrasporto alla città vincolata", "rarity": "Non Comune", "type": "Pergamena", "qty": 2, "weight": 0.1},
-        {"id": "it-zanne", "name": "Zanne di lupo grigio", "stats_text": "Materiale di conciatura", "rarity": "Comune", "type": "Materiale", "qty": 46, "weight": 0.1},
-        {"id": "it-cristallo", "name": "Cristallo di gelo", "stats_text": "Catalizzatore magico", "rarity": "Epico", "type": "Materiale", "qty": 1, "weight": 0.5},
-        {"id": "it-uovo", "name": "Frammento di guscio di Wyrm", "stats_text": "Indizio per la quest «Il Wyrm che non brucia»", "rarity": "Raro", "type": "Oggetto quest", "qty": 2, "weight": 0.4},
-        {"id": "it-corone", "name": "Corone d'Oro", "stats_text": "Moneta di Valeria", "rarity": "Comune", "type": "Monete", "qty": 25, "weight": 0},
-        {"id": "it-scellini", "name": "Scellini", "stats_text": "Moneta minore", "rarity": "Comune", "type": "Monete", "qty": 30, "weight": 0},
     ],
     "pets": [
         {"name": "Celsius", "species": "Topo dei Ghiacci", "lvl": 56, "passive": "Aura di gelo",
@@ -144,7 +69,7 @@ def quick(name, owner, classe, level, s, str_, dex, vit, int_, **extra):
     return {
         "owner": owner, "name": name, "classe": classe, "level": level, "exp_pct": extra.get("exp_pct", 30),
         "regno": extra.get("regno", "Valeria"), "pvp": extra.get("pvp", "Bianco"),
-        "gilda": extra.get("gilda", {"nome": "—", "ruolo": ""}), "corone": 0, "scellini": 0,
+        "gilda": extra.get("gilda", {"nome": "—", "ruolo": ""}),
         "stats": [
             stat("STR", "Forza", "base", 10, s[0], str_, level - 1, 0, 0),
             stat("DEX", "Destrezza", "base", 10, s[1], dex, level - 1, 0, 0),
@@ -160,7 +85,7 @@ OTHERS = [
     {
         "owner": "giocatore2", "name": "Eric", "classe": "Faro della Civiltà", "level": 110, "exp_pct": 0,
         "regno": "Valeria", "pvp": "Bianco",
-        "gilda": {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"}, "corone": 0, "scellini": 0,
+        "gilda": {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"},
         "stats": [
             stat("STR", "Forza", "base", 10, 0, 0, 109, 0, 213),
             stat("DEX", "Destrezza", "base", 10, 5, 0, 109, 0, 220),
@@ -174,7 +99,7 @@ OTHERS = [
     {
         "owner": "giocatore3", "name": "Corax", "classe": "Monaco", "level": 181, "exp_pct": 0,
         "regno": "Valeria", "pvp": "Grigio",
-        "gilda": {"nome": "Pugno di Raijin", "ruolo": "Ufficiale"}, "corone": 0, "scellini": 0,
+        "gilda": {"nome": "Pugno di Raijin", "ruolo": "Ufficiale"},
         "stats": [
             stat("STR", "Forza", "base", 10, -2, 150, 185, 0, 180, "Excel: Punti Level Up 185, al livello 181 sarebbero 180"),
             stat("DEX", "Destrezza", "base", 10, 10, 300, 185, 0, 235, "Excel: Punti Level Up 185, al livello 181 sarebbero 180"),
@@ -189,7 +114,7 @@ OTHERS = [
     {
         "owner": "giocatore4", "name": "Deniel", "classe": "Guerriero", "level": 110, "exp_pct": 0,
         "regno": "Valeria", "pvp": "Bianco",
-        "gilda": {"nome": "—", "ruolo": ""}, "corone": 0, "scellini": 0,
+        "gilda": {"nome": "—", "ruolo": ""},
         "stats": [
             stat("STR", "Forza", "base", 10, 15, 600, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
             stat("DEX", "Destrezza", "base", 10, 5, 100, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
@@ -201,7 +126,7 @@ OTHERS = [
     {
         "owner": "giocatore5", "name": "Connor", "classe": "Guerriero", "level": 111, "exp_pct": 0,
         "regno": "Qadesh", "pvp": "Bianco",
-        "gilda": {"nome": "—", "ruolo": ""}, "corone": 0, "scellini": 0,
+        "gilda": {"nome": "—", "ruolo": ""},
         "stats": [
             stat("STR", "Forza", "base", 10, 10, 150, 110, 0, 13),
             stat("DEX", "Destrezza", "base", 10, 5, 163, 110, 0, 0),
@@ -214,7 +139,7 @@ OTHERS = [
     {
         "owner": "giocatore6", "name": "Dante", "classe": "Ladro", "level": 120, "exp_pct": 0,
         "regno": "Valeria", "pvp": "Rosso",
-        "gilda": {"nome": "—", "ruolo": ""}, "corone": 0, "scellini": 0,
+        "gilda": {"nome": "—", "ruolo": ""},
         "stats": [
             stat("STR", "Forza", "base", 10, 0, 0, 119, 0, 0),
             stat("DEX", "Destrezza", "base", 10, 10, 0, 119, 0, 0),
@@ -268,22 +193,17 @@ ISSUES = [
      "decision": "Difesa = VIT/10 + Difesa equip × (1 + VIT/100); Difesa magica = INT/10 + Difesa magica equip × (1 + INT/100); Iniziativa = 10 + DEX/10; Critico = 5 + DEX/40 % (max 75%); Blocco = Blocco scudo + STR/40 % (solo con scudo, max 75%)."},
 ]
 
-LIST_FIELDS = ["inventory", "pets", "curses", "quests", "reputation"]
+LIST_FIELDS = ["pets", "curses", "quests", "reputation"]
 
 
 def _character(db: Session, data: dict, owner: User) -> Character:
     c = Character(
         owner_id=owner.id, name=data["name"], name_key=data["name"].lower(),
         level=data["level"], exp_pct=data["exp_pct"], regno=data["regno"], pvp=data["pvp"], gilda=data["gilda"],
-        corone=data.get("corone", 0), scellini=data.get("scellini", 0),
-        item_bonus=data.get("item_bonus", {}), equip=data.get("equip", {"difesa": 0, "difesaMagica": 0, "blocco": 0}),
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
         combat=data.get("combat", {"position": "Mischia", "turn": 1, "cooldowns": [], "log": []}),
         death=None, **{f: data.get(f, []) for f in LIST_FIELDS},
     )
-    inv = rules.normalize_inventory(c.inventory)
-    rules.ensure_item_ids(inv)
-    c.inventory = inv
     db.add(c)
     # Statistiche: voci del catalogo (trovate o create per codice) e righe della scheda (passo 3)
     statistiche.salva(db, c, copy.deepcopy(data["stats"]))
@@ -350,6 +270,7 @@ def seed(db: Session) -> None:
     titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
+    oggetti.assicura_seed(db)  # le categorie degli oggetti e le monete (D159, D169, D161), come la revisione 0049
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
@@ -367,23 +288,13 @@ def seed(db: Session) -> None:
 
 
 def migrate(db: Session) -> int:
-    """Compatibilità con i DB creati prima dell'inventario MMORPG: dà un id a ogni oggetto e porta il vecchio
-    campo testuale `stats` in `stats_text` (gli oggetti restano nella borsa, i valori manuali di equip e
-    item_bonus restano invariati). Ogni elemento delle liste della scheda riceve un id stabile.
-    Ritorna il numero di personaggi aggiornati."""
+    """Ogni elemento delle liste della scheda riceve un id stabile (passo 0b). L'inventario non è più una lista della
+    scheda (revisione 0049). Ritorna il numero di personaggi aggiornati."""
     changed = 0
     for c in db.scalars(select(Character)).unique():
-        raw = c.inventory or []
-        inv = rules.normalize_inventory(raw)
-        ids = rules.ensure_item_ids(inv)
-        legacy = any(isinstance(x, dict) and (isinstance(x.get("stats"), str) or "category" not in x) for x in raw)
         touched = False
-        if ids or legacy:
-            c.inventory = inv
-            flag_modified(c, "inventory")
-            touched = True
         for f in rules.LIST_FIELDS:  # id stabile per ogni elemento delle liste (passo 0b)
-            if f != "inventory" and rules.ensure_list_ids(f, getattr(c, f) or []):
+            if rules.ensure_list_ids(f, getattr(c, f) or []):
                 flag_modified(c, f)
                 touched = True
         changed += touched

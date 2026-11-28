@@ -12,7 +12,7 @@ from .db import SessionLocal
 from .errors import message
 from .guard import BodyGuard
 from .web import SecurityHeaders, frontend_dist, page_csp, spa_handler
-from .routers import (abilita, ability_use, catalogo, admin, auth, characters, combat, equipment, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
+from .routers import (abilita, ability_use, catalogo, admin, auth, characters, combat, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
                       simulatore, status, table, tempo, tickets)
 from .routers import pg_abilita as rotte_pg_abilita
 from .routers import progresso as rotte_progresso
@@ -24,6 +24,7 @@ from .routers import devozione as rotte_devozione
 from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
+from .routers import oggetti as rotte_oggetti
 from .seed import seed_if_empty
 
 
@@ -77,7 +78,7 @@ async def overflow_handler(request: Request, exc: OverflowError):
     return JSONResponse(status_code=422, content={"detail": "Dati non validi — numero fuori intervallo."})
 
 
-for r in (auth.router, rules.router, characters.router, combat.router, equipment.router, master.router,
+for r in (auth.router, rules.router, characters.router, combat.router, master.router,
           forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, simulatore.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router, catalogo.router):
     app.include_router(r)
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
@@ -87,6 +88,7 @@ app.include_router(rotte_titoli.router)  # passo 9: il catalogo dei titoli e i t
 app.include_router(rotte_talenti.router)  # passo 10: il catalogo dei talenti e i talenti dei personaggi
 app.include_router(rotte_devozione.router)  # D137: la devozione di un PG o di un PNG a un dio
 app.include_router(rotte_gruppi.router)  # D125: il gruppo
+app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

@@ -103,8 +103,6 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
             <span className="label">Gilda</span><span className="v">{c.gilda?.nome || "—"}</span>
             {c.gilda?.ruolo && <span className="xs muted">{c.gilda.ruolo}</span>}
           </div>
-          <div className="kv"><span className="label">Corone</span><span className="v">{n(c.corone)}</span></div>
-          <div className="kv"><span className="label">Scellini</span><span className="v">{n(c.scellini)}</span></div>
         </div>
       </div>
       )}
@@ -205,8 +203,8 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi">, ListKey> = {
-  inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario">, ListKey> = {
+  pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   const [tab, setTab] = useState<TabKey>(() => (hasProfile(c) ? "profilo" : "titoli"));
@@ -219,7 +217,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "devozione", label: "Devozione", count: c.devozioni?.length ?? 0 },
     { key: "abilita", label: "Abilità", count: c.abilita.length },
     { key: "talenti", label: "Talenti", count: c.talenti.length },
-    { key: "inventario", label: "Inventario", count: c.inventory.length },
+    { key: "inventario", label: "Inventario", count: c.oggetti.length },
     { key: "pet", label: "Pet", count: c.pets.length },
     { key: "maledizioni", label: "Maledizioni", count: c.curses.length },
     { key: "quest", label: "Quest", count: c.quests.length },
@@ -227,7 +225,9 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
   // le tab del catalogo («Abilità», «Titoli», «Talenti», «Classi e razza») hanno i loro comandi
-  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi";
+  // l'inventario (revisione 0049) è fatto di istanze del catalogo: le dà il Master da Mondo → Catalogo → Oggetti
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
+    && tab !== "inventario";
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>

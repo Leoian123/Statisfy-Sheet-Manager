@@ -101,28 +101,8 @@ def test_one_pending_request_per_instance_and_each_instance_its_own(client, mast
 
 # ================================================================ D140
 
-def test_an_item_with_faith_raises_the_miracle_power(client, master, p1):
-    kid = kelvin_id(client, master)
-    aid = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(cat(client, master), "Solaria"), mech=CURA,
-               potenza_a=50, potenza_b=0.1)["id"]
-    iid = dai_abilita(client, master, aid, pid=kid)["id"]
-    fede(client, master, kid, 120)
-    base = {"a": 50.0, "b": 0.1, "c": 1.0, "grado": 1}
-    assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {**base, "fede": 120, "valore": 62.0}
-    with SessionLocal() as db:  # un oggetto equipaggiato con +30 Fede: la colonna «Oggetti» della Fede
-        c = db.get(Character, kid)
-        inv = [dict(x) for x in c.inventory]
-        i = next(n for n, x in enumerate(inv) if x.get("slot"))
-        inv[i] = {**inv[i], "stats": {**(inv[i].get("stats") or {}), "FED": 30}}
-        c.inventory = inv
-        db.commit()
-    fed = next(s for s in scheda(client, master, kid)["stats"] if s["code"] == "FED")
-    assert fed["oggetti"] == 30
-    # (1 + c × (grado − 1)) × (a + b × Fede) = 1 × (50 + 0,1 × 150) = 65
-    assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {**base, "fede": 150, "valore": 65.0}
-    with SessionLocal() as db:
-        assert PA.fede_di(db, db.get(Character, kid)) == 150
-        assert PA.potenza_di(db, db.get(PgAbilita, iid))["valore"] == 65.0
+# Il test «un oggetto con +Fede alza la potenza» viveva sull'inventario scritto sulla scheda, tolto dalla revisione 0049
+# (D161, D59). Torna con il pacchetto B degli oggetti, quando un oggetto dà statistiche come ogni altra fonte (D113 §3).
 
 
 # ================================================================ D141

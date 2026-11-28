@@ -63,23 +63,19 @@ def test_create_character(client, p2):
     r = client.post("/api/characters", json=body, headers=p2)
     assert r.status_code == 201, r.text
     c = r.json()
-    assert c["level"] == 1 and c["exp_pct"] == 0 and c["pvp"] == "Bianco" and c["corone"] == 20
+    assert c["level"] == 1 and c["exp_pct"] == 0 and c["pvp"] == "Bianco"
     assert c["classe"] == "Guerriero" and c["regno"] == "Valeria"
     # passo 11: la classe è la prima del suo elenco, per id, ottenuta al livello 1; nessun testo scritto
     assert [(k["classe_id"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [(id_classe("Guerriero"), 1, True)]
     assert "classe_vecchia" not in c and c["razza"] is None
     assert c["resources"] == {"hp": 325, "mp": 150, "sp": 225}
     assert "active_skills" not in c  # l'abilità iniziale non si scrive sulla scheda: la dà la classe, se la concede
-    coins = c["inventory"][-1]
-    assert (coins["name"], coins["stats_text"], coins["type"], coins["qty"], coins["weight"]) ==         ("Corone d'Oro", "Moneta di Valeria", "Monete", 20, 0)
-    assert coins["category"] == "altro" and coins["slot"] is None and coins["id"]
-    # Equipaggiamento iniziale indossato in automatico (requisito STR 15 soddisfatto con STR 20)
-    assert c["equipped"] == {"manoPrincipale": c["inventory"][0]["id"], "torso": c["inventory"][1]["id"],
-                             "manoSecondaria": c["inventory"][2]["id"]}
+    # revisione 0049: nessun oggetto alla nascita (D161: il denaro è un oggetto che il Master dà; D170: l'equipaggiamento
+    # iniziale diventa una concessione con il pacchetto B), e senza scudo il blocco vale 0
+    assert c["oggetti"] == [] and "corone" not in c and "inventory" not in c
     d = {x["key"]: x for x in c["derived"]}
-    assert d["blocco"]["value"] == 20.5  # Blocco scudo 20 + STR/40 (20/40)
-    assert d["difesa"]["explain"] == "15/10 + 5 × (1 + 15/100)"
-    assert all(i["rarity"] == "Comune" for i in c["inventory"])
+    assert d["blocco"]["value"] == 0
+    assert d["difesa"]["explain"] == "15/10 + 0 × (1 + 15/100)"
     assert c["combat"]["position"] == "Mischia"
     assert c["free_points"] == {"total": 0, "used": 0, "left": 0}
     assert c["owner_id"] == 3
@@ -112,14 +108,12 @@ def test_patch_permissions(client, master, p1):
     assert r.status_code == 200
     assert r.json()["resources"] == {"hp": 100, "mp": 100, "sp": 100}
     assert r.json()["combat"]["position"] == "Coperto"
-    assert client.patch(f"/api/characters/{kid}", json={"corone": 99}, headers=p1).status_code == 403
+    assert client.patch(f"/api/characters/{kid}", json={"level": 99}, headers=p1).status_code == 403
     assert client.patch(f"/api/characters/{kid}", json={"name": "Pippo"}, headers=master).status_code == 422
     r = client.patch(f"/api/characters/{kid}", json={"combat": {"position": "Altrove"}}, headers=p1)
     assert r.status_code == 422
-    r = client.patch(f"/api/characters/{kid}", json={"corone": 99, "item_bonus": {"critico": 100}}, headers=master)
-    assert r.status_code == 200
-    d = {x["key"]: x for x in r.json()["derived"]}
-    assert r.json()["corone"] == 99 and d["critico"]["value"] == 75
+    r = client.patch(f"/api/characters/{kid}", json={"pvp": "Grigio"}, headers=master)
+    assert r.status_code == 200 and r.json()["pvp"] == "Grigio"
 
 
 def test_level_up_and_distribute(client, p1):
