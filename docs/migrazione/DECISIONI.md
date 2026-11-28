@@ -2028,6 +2028,46 @@ Punto 5. Precisa D152.
 Punto 6. Precisa D152.
 - Creando un dio, il nome del suo dominio è obbligatorio: senza, il dio non si salva. Nessun nome di partenza.
 
+## D159 — Le categorie degli oggetti classificano soltanto
+
+Risposta dell'autore del 28/11/2026 all'analisi della sua tassonomia degli oggetti (decisione 1 di 4).
+- Le categorie degli oggetti sono un albero di voci del catalogo, aperto e curato dal Master: macro categoria → sotto categoria → definizione dell'oggetto → istanza (D1, D6).
+- Servono a classificare, raggruppare e filtrare. Nessun comportamento dipende dalla categoria: quali slot occupa un oggetto, se si consuma, se è denaro lo dicono pezzi dell'oggetto, mai il nome della categoria (D112, D119).
+- Tassonomia di partenza dell'autore (seed, modificabile):
+  - **Equipaggiamento** → Armi (a una mano, a due mani, ad asta, da tiro, da lancio, magiche); Armature (leggere, medie, pesanti); Scudi; Accessori (anelli, collane, amuleti, bracciali, cinture, orecchini, talismani, mantelli, spille).
+  - **Consumabili** → pozioni, cibo e bevande, pergamene magiche, consumabili utilitari, tinture alchemiche.
+  - **Materiali** → risorse grezze, materiali raffinati, componenti di creature, componenti arcane.
+  - **Reagenti** → catalizzatori, polveri arcane, essenze elementali, incensi rituali, sigilli magici.
+  - **Strumenti** → strumenti di raccolta, strumenti di lavorazione.
+  - **Reliquie** → chiavi, sigilli, mappe, artefatti antichi.
+  - **Valori** → monete, lingotti monetari, voucher, contratti, licenze.
+  - **Arredi** → mobili, decorazioni, trofei, illuminazione, tappeti, librerie.
+  - **Pet Items** → uova, sigilli di evocazione, equipaggiamento per pet, cibo per pet, armature per mount.
+
+## D160 — Una voce può stare sotto più categorie
+
+Decisione 2 di 4.
+- Una categoria o un oggetto può avere più genitori, come abilità e status (D99, D122). Una spada magica a una mano sta sia in «Armi a una mano» sia in «Armi magiche»: «magica» è una natura, non una forma.
+
+## D161 — Il denaro è un oggetto con quantità; il valore è un pezzo, per ora solo contratto
+
+Decisione 3 di 4.
+- Le monete sono oggetti del catalogo (categoria Valori → Monete) con una quantità. Si portano, si scambiano, si perdono e si consumano come ogni oggetto.
+- Le colonne `corone` e `scellini` della scheda spariscono. Gli inventari di oggi non si allineano: si azzerano con il resto dei dati dei personaggi (D59).
+- Un oggetto non è denaro perché sta nella categoria Monete: la categoria classifica soltanto (D119, D159).
+- **Il valore** (pezzo nuovo, solo contratto). Senza sapere quanto vale un oggetto non si fa il totale della borsa, non si dà il resto, non si paga con monete diverse.
+  - Il valore è una proprietà della definizione dell'oggetto: un numero in un'unità di conto. Vale per qualsiasi oggetto, non solo per le monete (un lingotto, una gemma).
+  - Unità di conto: per ora la corona. Una Corona vale 1; uno Scellino vale la frazione di corona che il Master gli scrive.
+  - Contratto, da non costruire ora: si fissano nome e significato del campo, così che oggetti e prezzi scritti da adesso siano già compatibili. Niente calcoli, totali, resto o pagamenti finché il passo degli oggetti non li chiede.
+  - Intanto il valore si può scrivere sulla definizione ma il programma non lo legge. Pagare vuol dire consumare a mano la quantità di monete.
+  - Da decidere quando si costruisce: se l'unità di conto resta fissa o diventa una voce del catalogo (valute di regni diversi); se un'istanza può valere diversamente dalla sua definizione (una moneta antica, un oggetto danneggiato).
+
+## D162 — Tutte le famiglie entrano nel catalogo; il loro uso arriva con i loro sistemi
+
+Decisione 4 di 4.
+- Tutte le macro categorie di D159 si creano subito: i loro oggetti si catalogano e si possiedono.
+- Il loro uso arriva con i rispettivi sistemi, come contratto: Materiali, Reagenti e Strumenti con il crafting e le professioni; Arredi con un portatore che non è un personaggio (casa, sede di gilda); Pet Items con famigli e cavalcature come entità.
+
 ---
 
 ## Scelte tecniche

@@ -31,6 +31,12 @@ I numeri di riga di DECISIONI.md si riferiscono al file al commit `4ca32fa`. Le 
 | …ma i libri abilità sono fra le cose «da non fare adesso». | D18, riga 441 |
 | L'**inventario** resta fuori dalla contrazione dei dati scritti prima del catalogo. | D107, riga 1415 |
 | Il gruppo non ha un inventario comune. | D125, riga 1771 |
+| Le categorie degli oggetti sono un albero di voci del catalogo e **classificano soltanto**: nessun comportamento dipende dalla categoria. Tassonomia di partenza in D159. | D159 |
+| Una categoria o un oggetto può stare sotto più categorie (più genitori): «spada magica a una mano». | D160 |
+| Il **denaro** è un oggetto del catalogo con una quantità (Valori → Monete). Le colonne `corone` e `scellini` spariscono. | D161 |
+| Il **valore** di un oggetto è una proprietà della definizione, in un'unità di conto (la corona); è un contratto: si scrive ma il programma non lo legge. | D161 |
+| Gli inventari di oggi si azzerano con il resto dei dati dei personaggi; non si convertono. | D161, D59 |
+| Tutte le macro categorie entrano nel catalogo; l'uso di Materiali, Reagenti, Strumenti, Arredi e Pet Items arriva con crafting, luoghi e famigli. | D162 |
 | I dati dei personaggi verranno azzerati quando il programma sarà ospitato su un server. Non nomina gli oggetti: le conseguenze elencate riguardano abilità, titoli, talenti, classi, razze. | D59, righe 707–711 |
 
 ### Dai principi della guida (§3), che valgono anche per gli oggetti
@@ -243,8 +249,8 @@ Né una decisione né un principio della guida coprono questi punti per gli ogge
 3. **L'arma nel motore**: attacco base, seconda mano, da dove viene il tipo di danno. Che un tipo ci sia lo dice il principio 9.
 4. **Consumabili e quantità**: oggi un oggetto ha `qty` e si equipaggia solo a 1; non esiste il consumo.
 5. **Durabilità e peso**: salvati e mostrati; il sovraccarico è solo un avviso del frontend, la durabilità non scende mai.
-6. **La valuta**: oggi due fonti, colonne e oggetti «Monete», non allineate nei dati veri; la schermata nasconde gli oggetti e mostra le colonne.
-7. **Bottino, negozi, scambi**: il bottino è solo testo; negozi e scambi non esistono.
-8. **I libri abilità**: D18 li nomina ma li rimanda.
-9. **Chi scrive `equip_iniziale`**: oggi nessuna rotta né editor; solo il seed.
-10. **I 73 oggetti di oggi**: convertirli in voci del catalogo o ricrearli a mano. Il principio 8 (D59, D107) riguarda i dati scritti prima del catalogo, ma D107 tiene l'inventario fuori dalla contrazione: nessuna decisione dice che cosa farne.
+6. **Bottino, negozi, scambi**: il bottino è solo testo; negozi e scambi non esistono.
+7. **I libri abilità**: D18 li nomina ma li rimanda.
+8. **Chi scrive `equip_iniziale`**: oggi nessuna rotta né editor; solo il seed.
+9. **Munizioni e libri**: nella tassonomia di D159 non hanno un posto (nei dati ci sono «Munizioni» e 6 «Libro»; i libri abilità sono in D18).
+10. **Il valore** (D161), quando si costruisce: unità di conto fissa o voce del catalogo; un'istanza che vale diversamente dalla definizione.
