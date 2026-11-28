@@ -28,6 +28,8 @@ basso dei due diventa avanzamento su quel grado** (D91), con la funzione unica d
   lasciata; se non si fa vale la salita (D91). La può fare il giocatore o il Master.
 - Togliere o cambiare un insight vale finché l'istanza è rimasta come l'insight l'ha lasciata: se il Master l'ha
   già toccata non si sa più che cosa togliere, e lo corregge lui a mano.
+- **Un insight tolto chiude la sua richiesta** (D150): se togliendolo (o cambiandolo) l'istanza torna sotto X,
+  `PA.riporta` / `PA.insight_tolto` lo dicono, e la richiesta di specializzazione in attesa per lei si chiude.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -199,17 +201,18 @@ def modifica(db: Session, ins: Insight, punti) -> Insight:
         raise InsightNonValido(f"I punti dell'insight sono un numero sopra 0 (al massimo {int(PUNTI_MAX)}); per "
                                "toglierlo, annullalo.")
     r = _istanza_intatta(db, ins)
-    PA.riporta(db, r, ins.grado_prima, ins.pct_prima)
+    PA.riporta(db, r, ins.grado_prima, ins.pct_prima, tolto=False)
     if ins.verso == "percorso":  # D91: i punti sono maturati al grado che aveva, e valgono sul grado consegnato
         es = PA.sale_a(db, r, ins.grado_concesso, float(punti))
     else:
         es = PA.insight_su(db, r, ins.grado_concesso, float(punti))
     if es.avanzo > 0:  # un valore scelto dal Master che supera il grado X, 100%: non si scrive a metà
-        PA.riporta(db, r, ins.grado_dopo, ins.pct_dopo)
+        PA.riporta(db, r, ins.grado_dopo, ins.pct_dopo, tolto=False)
         raise InsightNonValido(f"Con {_n(punti)} punti l'istanza supererebbe l'ultimo grado al 100%: al massimo "
                                f"{_n(math.floor((float(punti) - es.avanzo) * 100) / 100)}. Il resto dallo come avanzamento.")
     ins.punti, ins.grado_dopo, ins.pct_dopo = float(punti), es.grado, es.pct
     db.flush()
+    PA.insight_tolto(db, r)  # D150: con meno punti può tornare sotto X
     return ins
 
 
@@ -251,7 +254,7 @@ def separa(db: Session, ins: Insight) -> Insight:
     try:
         nuova = PA.ricevi_separata(db, r, ins.grado_concesso)
     except PA.IstanzaNonValida as e:
-        PA.riporta(db, r, ins.grado_dopo, ins.pct_dopo)
+        PA.riporta(db, r, ins.grado_dopo, ins.pct_dopo, tolto=False)
         raise InsightNonValido(str(e)) from None
     ins.stato, ins.nuova_istanza_id = "riappreso", nuova.id
     db.flush()

@@ -432,12 +432,14 @@ def proponi_specializzazione(db: Session, user: User, contenuto: dict, motivazio
                     destinatario=p.owner_id if isinstance(p, Character) else None)
 
 
-def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket | None:
+def alla_chiusura(db: Session, r: PgAbilita, master_id: int | None = None) -> Ticket | None:
     """**La chiama app/pg_abilita.py dopo ogni scrittura del grado** di un'istanza del personaggio che la lascia a X
     (D139: il Master, un insight, una salita, il progresso oltre X; `quando_arriva_a_x`), e la chiama l'uso se un
-    giorno farà salire il grado. Se l'abilità è arrivata al grado X e nessuno sta già decidendo, apre la richiesta di
-    specializzazione per il Master (autore `sistema`), visibile anche al proprietario del PG. Non blocca nulla e non
-    fa niente se non è il momento. `user` = chi ha causato il cambio; la richiesta è comunque intestata a un Master."""
+    giorno farà salire il grado. Se l'abilità è arrivata al grado X e nessuno sta già decidendo (D149: una richiesta
+    alla volta per istanza), apre la richiesta di specializzazione per il Master (autore `sistema`), visibile anche al
+    proprietario del PG. Non blocca nulla e non fa niente se non è il momento.
+    D151: `master_id` = il Master che ha agito, se c'è: la richiesta è intestata a lui. Mancando (o se non è un
+    Master), al primo Master per id."""
     a = AB.per_id(db, r.abilita_id)
     if a is None or a.sottotipo not in PA.CON_SPECIALIZZAZIONI or r.grado < PA.x_di(a) or r.cicli_chiusi >= PA.CICLI_MAX:
         return None
@@ -447,8 +449,9 @@ def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket
         return None
     if _aperta(db, SPECIALIZZAZIONE, r.id) is not None:
         return None
-    master = user if user is not None and user.role == "master" else \
-        db.scalar(select(User).where(User.role == "master").order_by(User.id))
+    master = db.get(User, master_id) if master_id is not None else None
+    if master is None or master.role != "master":
+        master = db.scalar(select(User).where(User.role == "master").order_by(User.id))
     if master is None:  # nessuno a cui chiedere
         return None
     return proponi_specializzazione(db, master, {"istanza_id": r.id}, sistema=True)
@@ -456,7 +459,23 @@ def alla_chiusura(db: Session, r: PgAbilita, user: User | None = None) -> Ticket
 
 # D139: qualunque via porti un'istanza del personaggio al grado X (il Master, un insight, una salita, il progresso
 # oltre X), app/pg_abilita.py chiama `alla_chiusura` dopo la scrittura del grado. È il solo punto che apre la richiesta.
-PA.quando_arriva_a_x(lambda db, r: alla_chiusura(db, r))
+# D151: la rotta che l'ha causata ha scritto nella sessione il Master che agisce (app/auth.py, `decisioni.agisce`).
+PA.quando_arriva_a_x(lambda db, r: alla_chiusura(db, r, master_id=decisioni.master_che_agisce(db)))
+
+
+def al_ritorno_sotto_x(db: Session, r: PgAbilita) -> Ticket | None:
+    """D150: un insight tolto ha riportato l'istanza sotto X. La richiesta di specializzazione in attesa per lei si
+    chiude da sola (`decisioni.ritira`). Se l'istanza tornerà a X se ne aprirà una nuova (D149)."""
+    t = _aperta(db, SPECIALIZZAZIONE, r.id)
+    if t is None:
+        return None
+    a = AB.per_id(db, r.abilita_id)
+    return decisioni.ritira(db, t, f"Chiusa da sola: l'insight che aveva portato «{a.voce.nome}» al grado X è stato "
+                                   f"tolto, e l'istanza è tornata al grado {r.grado}. Se tornerà a X se ne aprirà una "
+                                   "nuova (D150).")
+
+
+PA.quando_torna_sotto_x(al_ritorno_sotto_x)
 
 
 def specializzazione_in_attesa(db: Session, r: PgAbilita) -> Ticket | None:

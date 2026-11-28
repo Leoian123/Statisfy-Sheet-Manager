@@ -1205,11 +1205,11 @@ Dettagli nei file dei pacchetti: [D124_D126.md](archivio/D124_D126.md), [D127_D1
 
 Dettagli in [archivio/D137.md](archivio/D137.md) e [archivio/D139_D143.md](archivio/D139_D143.md). Revisione `0046` (devozione).
 
-1. **Un dio può concedere il miracolo di un altro dio.** Oggi è permesso (nessun limite a ciò che una fonte concede, D119).
-2. **I giocatori possono chiedere una devozione?** Oggi la assegna solo il Master; non c'è un tipo di richiesta.
-3. **Devozione e favore del dio** (la reputazione della scheda) restano separati.
-4. **La devozione di un PNG** si gestisce solo dall'archivio PNG del Master, non da Mondo → PNG → Archivio.
-5. **Una specializzazione rifiutata si riapre** alla scrittura successiva del grado di quell'istanza, da qualunque via (D139).
-6. **Un insight annullato** che aveva portato un'istanza a X lascia aperta la sua richiesta di specializzazione.
+1. **Un dio può concedere il miracolo di un altro dio.** Oggi è permesso (nessun limite a ciò che una fonte concede, D119). — Risposta: D145
+2. **I giocatori possono chiedere una devozione?** Oggi la assegna solo il Master; non c'è un tipo di richiesta. — Risposta: D146
+3. **Devozione e favore del dio** (la reputazione della scheda) restano separati. — Risposta: D147
+4. **La devozione di un PNG** si gestisce solo dall'archivio PNG del Master, non da Mondo → PNG → Archivio. — Risposta: D148
+5. **Una specializzazione rifiutata si riapre** alla scrittura successiva del grado di quell'istanza, da qualunque via (D139). — Risposta: D149
+6. **Un insight annullato** che aveva portato un'istanza a X lascia aperta la sua richiesta di specializzazione. — Risposta: D150
 7. **«Luce» si trova per nome** (un dominio non ha una chiave stabile); un «Luce» archiviato si dà ancora ai dei nuovi.
-8. **La richiesta aperta da sola** (D139) è intestata al primo Master per id, non a chi ha agito.
+8. **La richiesta aperta da sola** (D139) è intestata al primo Master per id, non a chi ha agito. — Risposta: D151

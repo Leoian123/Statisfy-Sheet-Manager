@@ -307,6 +307,31 @@ def _arrivata(db: Session, r: PgAbilita) -> None:
         fn(db, r)
 
 
+# D150: chi deve sapere che un insight tolto ha riportato un'istanza del personaggio sotto il grado X. Lo registra
+# app/richieste_abilita.py (chiude la richiesta di specializzazione in attesa per lei).
+_SOTTO_X: list[Callable[[Session, PgAbilita], Any]] = []
+
+
+def quando_torna_sotto_x(fn: Callable[[Session, PgAbilita], Any]) -> Callable[[Session, PgAbilita], Any]:
+    """Registra `fn(db, istanza)`, chiamata quando un insight tolto (annullato, cambiato, scambiato con un nuovo
+    percorso o con un'istanza separata: app/insight.py) lascia un'istanza del personaggio sotto il grado X (D150).
+    `fn` deve essere idempotente."""
+    _SOTTO_X.append(fn)
+    return fn
+
+
+def insight_tolto(db: Session, r: PgAbilita) -> None:
+    """Un insight su `r` è stato tolto o cambiato (solo app/insight.py): se `r` è ora sotto X lo dice a chi si è
+    registrato con `quando_torna_sotto_x` (D150)."""
+    if r.concessione_id is not None or r.particolarita_id is not None or not _SOTTO_X:
+        return
+    a = AB.per_id(db, r.abilita_id)
+    if a is None or a.sottotipo not in CON_SPECIALIZZAZIONI or int(r.grado) >= x_di(a):
+        return
+    for fn in list(_SOTTO_X):
+        fn(db, r)
+
+
 def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
     vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per
@@ -1498,12 +1523,16 @@ def sale_a(db: Session, r: PgAbilita, grado: int, punti: float | None = None) ->
     return es
 
 
-def riporta(db: Session, r: PgAbilita, grado: int, pct: float) -> None:
+def riporta(db: Session, r: PgAbilita, grado: int, pct: float, *, tolto: bool = True) -> None:
     """Riporta un'istanza personale al grado e alla percentuale che aveva prima di un insight annullato. Solo
-    app/insight.py."""
+    app/insight.py. `tolto` = l'insight è tolto davvero (D150: se l'istanza torna sotto X lo si dice con
+    `insight_tolto`); `False` quando lo si toglie solo per riscriverlo subito (`insight.modifica`), che lo dice alla
+    fine."""
     r.grado, r.pct = _grado(int(grado), x_di(AB.per_id(db, r.abilita_id))), _pct(float(pct))
     db.flush()
     _riallinea_di(db, r)  # D100: se l'insight l'aveva portata a X e fusa, torna in apprendimento
+    if tolto:
+        insight_tolto(db, r)
 
 
 # ---------------------------------------------------------------- scrittura: le particolarità
