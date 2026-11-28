@@ -1,6 +1,6 @@
 # Schema delle tabelle
 
-**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0046` (D1–D137). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
+**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0047` (D1–D152). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
 Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
@@ -137,16 +137,16 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 **`sfera`**: `note_gradi TEXT NULL`. È una fonte di tipi di danno ed etichette (D3, corretto da D41).
 - **Tolte con la revisione 0010**: `analoga_id` e `opposta_id` (D40) e `tipo_danno` (D41: il tipo di danno di una sfera è la sfera stessa).
 
-**`dominio`** (D41): nessuna colonna oltre a `voce`. È il dominio divino, il contraltare divino della sfera. Seed: Luce e Ombra.
+**`dominio`** (D41, D152): `genitore_id FK dominio NULL` (indice). È il dominio divino, il contraltare divino della sfera. **È un albero (D152)**: `genitore_id` è il dominio da cui deriva (vuoto = da nessuno), e il danno di un dominio derivato è anche danno del genitore (una resistenza alla Luce riduce il danno del Sole). Seed, uno per dio: Luce (Luxor) e Ombra (Umbranis); Sole, Natura, Forgia da Luce; Morte, Tempesta, Sussurro da Ombra. Un dominio nasce solo con il suo dio.
 
-**`dio`**: `dominio_id FK dominio NULL`, `epiteto`, `tono`, `voti JSON` (testo). Seed: `rules.GODS`. I miracoli e il favore puntano al dio per id (D16). La vecchia colonna di testo `dominio` resta nel database com'era, non più letta, finché non confermi di toglierla.
+**`dio`**: `dominio_id FK dominio NOT NULL UNIQUE` (D152: ogni dio ha il suo dominio, ogni dominio è di un dio solo; indice unico `ix_dio_dominio_id`), `epiteto`, `tono`, `voti JSON` (testo). Seed: `rules.GODS`. I miracoli e il favore puntano al dio per id (D16). La vecchia colonna di testo `dominio` resta nel database com'era, non più letta, finché non confermi di toglierla.
 **D137: il dio è una fonte, come una classe.** Ciò che dà sono righe di `fonte_statistica` (§3.7e) e di `concessione` (§3.7b) con `fonte_id` = il dio, senza colonne nuove; chi lo riceve è chi gli è devoto (`devozione`, §4.5c).
 
 **Tipi di danno (D41).** Nessuna tabella: un tipo di danno è sempre un riferimento.
 - È uno dei tre tipi di sistema (`fisico`, `magico`, `puro`: vocabolario chiuso) oppure l'id della voce da cui nasce: una sfera, un dominio divino, uno status.
 - Dove si salva sono due colonne: il codice di sistema oppure una FK verso `voce` (§3.6 e §4.6). Nello stato di uno scontro è `fisico` oppure `voce:<id>`.
 - L'elenco lo compone un solo punto del programma, dal catalogo. Le `Mech` delle abilità del catalogo indicano il tipo con il riferimento (passo 7a); quelle delle abilità scritte sulle schede lo indicano ancora con il nome, tradotto in un punto solo (D4, «Transizione»), e non si convertono (D59).
-- Il tipo di danno di un miracolo deriverà dal dominio del suo dio (passo 7).
+- Il tipo di danno di un miracolo deriva dal dominio del suo dio (passo 7d); il dominio porta con sé i suoi antenati (D152).
 
 ### 3.4 `abilita`  (PK `voce_id`): le definizioni di base
 | Colonna | Note |
@@ -697,7 +697,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0046`
+### 4.10 Le revisioni dalla `0031` alla `0047`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -717,6 +717,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0044_d127_danno_con_tipo` | D127, D128 | Solo dati, nessuna colonna: lo status di base del danno riflesso (la prima definizione senza genitore con `riflesso`; sui dati veri «Spine») senza un tipo riceve il tipo di partenza `fisico`. Il registro elenca gli altri status e le passive che infliggono danno senza tipo (sui dati veri nessuno). Scritta con `down_revision = '0042'`: all'unione `'0043'`. | Il tipo di partenza si toglie, se è ancora quello scritto dalla revisione. |
 | `0045_d131_alla_scadenza_applicazione` | D131 | Tabella `status_alla_scadenza` (§3.6d): «alla scadenza applica» è un'applicazione di status completa. Ogni coppia delle colonne della `0039` diventa una riga con quella durata in secondi e i campi vuoti (uno stack, intensità 0, probabilità 100%); poi le colonne e `ck_status_alla_scadenza` si tolgono. Sui dati veri: «All In» → «Sfortuna» per 86400 secondi, invariato. | Le colonne tornano con le righe in secondi; si perdono (il registro lo dice) le righe perenni, «finché l'origine lo mantiene» o senza durata, e stack, intensità e probabilità diversi da quelli vuoti. |
 | `0046_d137_devozione` | D137 | Tabella `devozione` (§4.5c): un PG o un PNG devoto di un dio, una volta per coppia. Nessun dato si converte: nei dati veri non c'è nessuna devozione e nessun dio concede ancora nulla. | La tabella si toglie; le devozioni si perdono (il registro dice quante). Le righe di `concessione` e `fonte_statistica` scritte su un dio restano, e il programma di prima non le legge. |
+| `0047_d152_domini_albero` | D152 | Colonna `dominio.genitore_id`; `dio.dominio_id` obbligatorio e unico. Dati, dei per chiave: un dominio condiviso resta al dio originario, gli altri dei ne ricevono uno loro derivato da quello (Solaria «Sole», Verdania «Natura», Ferrum «Forgia» da Luce; Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» da Ombra; «Dominio di <nome>» per gli altri); un dio senza dominio ne riceve uno derivato da quello di Luxor. Le meccaniche non cambiano. | L'indice torna non unico e il dominio facoltativo; si toglie `genitore_id` e si perde la derivazione (il registro dice quali): i domini derivati restano domini a sé con gli stessi id. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 
@@ -1331,3 +1332,8 @@ Dettagli in [D99_D100.md](archivio/D99_D100.md). **I punti 1703–1705 sono rivi
 
 - **Il dio dà come una classe**: statistiche che dà, miracoli, abilità e status concessi, vincolati o no. Si scrive nella scheda del dio, in Mondo → Magia → Dei e domini.
 - **La devozione**: il Master rende un PG (scheda, sezione «Devozione») o un PNG (archivio dei PNG) devoto di uno o più dei, e la toglie. Ciò che il dio concede in modo vincolato va e viene con la devozione; il resto si consegna una volta e resta. Sui dati veri nessuno è ancora devoto di nessuno.
+
+### Un dominio per dio, in un albero (D152)
+
+- **Ogni dio ha il suo dominio**: Luxor «Luce», Umbranis «Ombra»; Solaria «Sole», Verdania «Natura», Ferrum «Forgia» derivano da Luce, Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» da Ombra. I miracoli di un dio fanno il danno del suo dominio, che è anche danno del dominio da cui deriva: una resistenza alla Luce riduce il danno del Sole, una al Sole non riduce la Luce.
+- **Un dio nuovo** nasce con un dominio suo, derivato da Luce; il Master lo rinomina e sceglie da quale dominio deriva. Il dominio di un dio non si toglie.

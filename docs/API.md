@@ -1140,7 +1140,8 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   e lo toglie a chi lo era; `riposo_secondi` con un numero ne fa il contesto del «Riposo del gruppo» con quella durata
   proposta, `null` glielo toglie (D56). Ce n'è uno solo per ruolo.
 
-**Magia.** `SezMagia = {id?, note?, sfere: [SferaDef], domini: [{id, nome, descrizione, alias, archiviata, dei}], dei:
+**Magia.** `SezMagia = {id?, note?, sfere: [SferaDef], domini: [{id, nome, descrizione, alias, archiviata, genitore_id,
+genitore, dio_id, dio}], dei:
 [DioDef], giudizi: [{key, nome, tono}], nature: [{key, nome, testo}], concedibili, statistiche_catalogo}` (D137:
 `concedibili` e `statistiche_catalogo` come per i titoli; `note` = ciò che una modifica di un dio ha fatto ai devoti).
 - `SferaDef = {id, codice, nome, elemento, campo, pura, compat_predefinita, giudizi: {"<id sfera>": "S"|"N"|"W"|"D"},
@@ -1154,14 +1155,19 @@ turno_secondi: 6}`; `personaggi[].risorse` = le risorse del catalogo (non di sis
   riceve la sua skill di conoscenza (D3). Il codice non cambia più.
 - `PATCH /api/catalogo/sfere/{id}` con gli stessi campi tranne `codice`. In `giudizi` si toccano solo le sfere
   indicate; `null` torna al giudizio predefinito.
-- `POST /api/catalogo/domini` `{nome, descrizione?, alias?}` → 201; `PATCH /api/catalogo/domini/{id}`.
-- `POST /api/catalogo/dei` `{nome, dominio_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
+- **D152: i domini sono un albero, uno per dio.** Un dominio nasce solo con il suo dio (non c'è `POST
+  /api/catalogo/domini`). `PATCH /api/catalogo/domini/{id}` `{nome?, descrizione?, alias?, genitore_id?}`:
+  `genitore_id` = il dominio da cui deriva (`null` = da nessuno); se stesso o un suo discendente → 422. Nelle voci di
+  `domini`: `genitore` = il nome del genitore, `dio_id` e `dio` = il suo dio.
+- `POST /api/catalogo/dei` `{nome, dominio?, dominio_genitore_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
   originario?, alias?, statistiche?, concessioni?, bonus?}` → 201; `PATCH /api/catalogo/dei/{id}`. La `chiave` la
   sceglie il programma e non cambia. **D137**: `statistiche`, `concessioni` e `bonus` sono ciò che il dio dà, con la
   forma e le regole dei titoli (le righe si mandano tutte; i `bonus` si aggiungono); `modificatori` non vuoto → 422.
   Un cambiamento vale subito per tutti i devoti (D135); la risposta ha `note`.
-  **D141**: senza `dominio_id` il dio nasce nel dominio «Luce»; nel `PATCH` `dominio_id: null` → 422 (il dominio si
-  cambia, non si toglie).
+  **D152**: il dio nasce con il suo dominio: `dominio` = il nome (vuoto: «Dominio di <nome>»; il nome di un altro tipo
+  di danno → 422), `dominio_genitore_id` = da quale dominio deriva (non indicato: quello di Luxor, «Luce», trovato per
+  chiave del dio; `null`: da nessuno). Nel `PATCH` del dio `dominio_id` diverso dal suo → 422, `null` → 422 (D141: il
+  dominio non si toglie né si scambia; si rinomina e si sposta con `PATCH /domini/{id}`).
 - Una sfera, un dominio e uno status che infligge un danno suo sono tipi di danno: uno nuovo non può prendere il nome
   di un altro (422). Rinominando un dio o un dominio, il nome di prima resta fra gli altri nomi.
 

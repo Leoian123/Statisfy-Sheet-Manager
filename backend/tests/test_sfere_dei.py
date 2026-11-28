@@ -20,6 +20,12 @@ from test_forge import preview, save
 
 TABELLE = ("sfera", "sfera_compatibilita", "dio")
 CHIAVI_MAGIA = ("spheres", "compat_notes", "sphere_meta", "sphere_meta_lv", "gods")
+DOMINI = ["Luce", "Ombra", "Sole", "Natura", "Forgia", "Morte", "Tempesta", "Sussurro"]  # D152, nell'ordine del catalogo
+
+
+def senza_radice(dei_: list[dict]) -> list[dict]:
+    """Gli dei della Forgia senza `domain_root` (D152, aggiunto): il resto è ciò che la Forgia ha sempre ricevuto."""
+    return [{k: v for k, v in g.items() if k != "domain_root"} for g in dei_]
 
 # Come il programma giudicava una coppia prima del passo 5 (rules._judge su COMPAT_RAW): serve a provare che la
 # tabella dei giudizi dà gli stessi risultati.
@@ -113,8 +119,8 @@ def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
         assert (dd[0].voce.nome, dd[0].dominio, dd[0].epiteto, dd[0].originario) == ("Luxor", "Luce", "Il Padre Luminoso", True)
         # D41: il dominio è una voce del catalogo e ogni dio vi è collegato per id
         domini = {d["id"]: d["nome"] for d in dei.domini(db)}
-        assert list(domini.values()) == ["Luce", "Ombra"] and all(db.get(Voce, i).tipo == "dominio" for i in domini)
-        assert [domini[g.dominio_id] for g in dd] == ["Luce"] * 4 + ["Ombra"] * 4
+        assert list(domini.values()) == DOMINI and all(db.get(Voce, i).tipo == "dominio" for i in domini)
+        assert [domini[g.dominio_id] for g in dd] == [g["domain"] for g in dei.SEED_DEI]  # D152: uno per dio
         assert dd[0].voce.descrizione == "Ordine e giustizia; i suoi templi sono di cristallo puro"
         assert dd[1].originario is False and dd[1].affini == ["protezione", "guarigione", "benedizione"]
         assert dd[7].voti == ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]
@@ -199,12 +205,14 @@ def test_seed_of_dev_db_equals_the_revision(client, master):
 def test_forge_receives_the_lists_it_always_received(client, master):
     m = meta(client, master)
     # gli elenchi di partenza sono quelli che stavano in rules.py, copiati come erano
-    assert m["spheres"] == sfere.SEED_SFERE and m["gods"] == dei.SEED_DEI and m["sphere_meta"] == sfere.SEED_METAMAGIE
+    assert m["spheres"] == sfere.SEED_SFERE and senza_radice(m["gods"]) == dei.SEED_DEI and m["sphere_meta"] == sfere.SEED_METAMAGIE
+    # D152: e da quale dominio deriva per primo quello di ogni dio, per raggrupparli
+    assert [g["domain_root"] for g in m["gods"]] == ["Luce"] * 4 + ["Ombra"] * 4
     assert m["compat_notes"] == {k: v["note"] for k, v in sfere.SEED_COMPAT.items() if v.get("note")}
     assert m["spheres"][8] == {"key": "Spatium", "it": "Spazio", "field": "Distanza, portali, teletrasporto · sfera pura", "pure": True}
     assert list(m["spheres"][0]) == ["key", "it", "field"] and "pure" not in m["spheres"][0]
-    assert list(m["gods"][0]) == ["key", "name", "domain", "origin", "epithet", "sphere", "tone", "affine", "vows"]
-    assert "origin" not in m["gods"][1] and [g["domain"] for g in m["gods"]] == ["Luce"] * 4 + ["Ombra"] * 4
+    assert list(m["gods"][0]) == ["key", "name", "domain", "domain_root", "origin", "epithet", "sphere", "tone", "affine", "vows"]
+    assert "origin" not in m["gods"][1] and [g["domain"] for g in m["gods"]] == [g["domain"] for g in dei.SEED_DEI]
     assert m["sphere_meta"]["Vis"] == {"name": "Sovraccarica", "text": "Potenza molto aumentata"} and m["sphere_meta_lv"] == 2
     # nel programma non resta nessun elenco di sfere o di dei
     assert not any(hasattr(rules, k) for k in ("SPHERES", "SPHERE_KEYS", "COMPAT_RAW", "SPHERE_META", "GODS"))
@@ -258,13 +266,14 @@ def test_service_shapes(client):
         assert rules.sphere_of(sf, None) is None and rules.sphere_keys(sf) == [s["key"] for s in sfere.SEED_SFERE]
         # ogni sfera è un tipo di danno, per id (D41): l'elenco dei tipi è quello che le meccaniche accettavano
         tipi = status.tipi_danno(db)
-        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], "Luce", "Ombra", "Veleno"]
+        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], *DOMINI, "Veleno"]
         assert [TD.risolvi(tipi, s["key"]) for s in sfere.SEED_SFERE] == [TD.rif_voce(d["id"]) for d in sf]
 
-        assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "origin", "epithet", "sphere", "tone",
-                              "affine", "vows", "archiviata"}
+        assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "domain_root", "origin", "epithet",
+                              "sphere", "tone", "affine", "vows", "archiviata"}
         assert db.get(Voce, dd[0]["domain_id"]).nome == dd[0]["domain"] == "Luce"
-        assert dei.pubblici(dd) == dei.SEED_DEI and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
+        assert (dd[1]["domain"], dd[1]["domain_root"]) == ("Sole", "Luce")  # D152
+        assert senza_radice(dei.pubblici(dd)) == dei.SEED_DEI and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
         # la chiave di una bozza diventa una definizione in `rules.god_of`; il nome scritto in una voce di prima
         # diventa un id solo in `dei.per_nome` (forma di confronto del catalogo)
         luxor = rules.god_of(dd, key="luxor")
@@ -288,7 +297,8 @@ def test_service_validates_and_database_enforces_the_shape(client):
         for sbagliato in (lambda: dei.crea(db, "", "Nessuno"), lambda: dei.crea(db, "luxor", "Altro"),
                           lambda: dei.crea(db, "altro", "Luxor"), lambda: dei.crea(db, "altro", "Altro", voti=["", "x"]),
                           lambda: dei.crea(db, "altro", "Altro", affini="castigo"),
-                          lambda: dei.crea(db, "altro", "Altro", dominio_id=10 ** 6)):
+                          lambda: dei.crea(db, "altro", "Altro", dominio_genitore_id=10 ** 6),
+                          lambda: dei.crea(db, "altro", "Altro", dominio="Luce")):  # D152: Luce è di Luxor
             with pytest.raises(dei.DioNonValido):
                 sbagliato()
             db.rollback()
@@ -367,11 +377,11 @@ def test_a_new_god_works_in_the_wizard_and_is_found_by_key_and_by_name(client, m
     kid = kelvin_id(client, master)
     assert preview(client, master, "miracles", {**MIRACLE, "god": "aurora"})["first_bad"] == 0
     with SessionLocal() as db:
-        dei.crea(db, "aurora", "Aurora", dominio="Luce", epiteto="La Prima Luce", tono="Mite", ambito="L'alba e gli inizi",
+        dei.crea(db, "aurora", "Aurora", dominio="Alba", epiteto="La Prima Luce", tono="Mite", ambito="L'alba e gli inizi",
                  voti=["Salutare il sole"], affini=["castigo"])
         db.commit()
     m = meta(client, master)
-    assert m["gods"][-1] == {"key": "aurora", "name": "Aurora", "domain": "Luce", "epithet": "La Prima Luce",
+    assert m["gods"][-1] == {"key": "aurora", "name": "Aurora", "domain": "Alba", "domain_root": "Luce", "epithet": "La Prima Luce",
                              "sphere": "L'alba e gli inizi", "tone": "Mite", "affine": ["castigo"], "vows": ["Salutare il sole"]}
     bozza = {**MIRACLE, "god": "aurora", "vows": ["Salutare il sole", "Un voto che non è suo"], "customVows": ""}
     pv = preview(client, master, "miracles", bozza)
@@ -381,7 +391,7 @@ def test_a_new_god_works_in_the_wizard_and_is_found_by_key_and_by_name(client, m
     assert preview(client, master, "miracles", {**bozza, "nature": "guarigione"})["computed"]["affine"] is False
     # salvato nella libreria, il miracolo tiene il nome del dio: l'assegnazione lo ritrova per nome
     r = save(client, master, "miracles", bozza)
-    assert r.status_code == 201 and r.json()["entry"]["data"]["god"] == "Aurora" and r.json()["entry"]["data"]["domain"] == "Luce"
+    assert r.status_code == 201 and r.json()["entry"]["data"]["god"] == "Aurora" and r.json()["entry"]["data"]["domain"] == "Alba"
     eid = r.json()["entry"]["id"]
     pv = client.get(f"/api/forge/entries/{eid}/assign-preview", params={"char_id": kid}, headers=master).json()
     # nessun requisito per assegnarlo (D16): né il favore del dio né la classe
@@ -398,7 +408,7 @@ def test_a_new_god_works_in_the_wizard_and_is_found_by_key_and_by_name(client, m
 
 def test_player_wizard_uses_the_catalog_too(client, p1, master):
     m = client.get("/api/tickets/incanti/meta", headers=p1).json()
-    assert m["spheres"] == sfere.SEED_SFERE and m["gods"] == dei.SEED_DEI
+    assert m["spheres"] == sfere.SEED_SFERE and senza_radice(m["gods"]) == dei.SEED_DEI
     kid = kelvin_id(client, master)
     r = client.post("/api/tickets/incanti/preview", json={"kind": "spells", "draft": sfere_di("Tempus", "Ignis", charId=kid)}, headers=p1)
     assert r.status_code == 200, r.text

@@ -252,7 +252,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `chiave` | VARCHAR(40) | no |  |  |
 | `dominio` | VARCHAR(40) | no |  |  |
-| `dominio_id` | INTEGER | sì |  | → `dominio.voce_id` |
+| `dominio_id` | INTEGER | no |  | → `dominio.voce_id` |
 | `epiteto` | VARCHAR(120) | no |  |  |
 | `tono` | TEXT | no |  |  |
 | `voti` | JSON | no |  |  |
@@ -260,13 +260,16 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `affini` | JSON | no |  |  |
 
 - UNIQUE `uq_dio_chiave`: `chiave`
-- INDEX `ix_dio_dominio_id`: `dominio_id`
+- UNIQUE INDEX `ix_dio_dominio_id`: `dominio_id`
 
 ## `dominio`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `genitore_id` | INTEGER | sì |  | → `dominio.voce_id` |
+
+- INDEX `ix_dominio_genitore_id`: `genitore_id`
 
 ## `dono_statistica`
 
