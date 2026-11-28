@@ -1248,4 +1248,4 @@ Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecnich
 - Le cariche che si ricaricano sull'istanza (D166); lo storico d'uso degli oggetti; la modalità dimostrativa.
 - Un'interfaccia per far indossare oggetti a PNG e creature (le rotte ci sono).
 - Il wizard della Forgia dà l'oggetto solo a un PG; rimuovere un oggetto non chiede una seconda conferma.
-- Le schermate degli oggetti sono state provate nel browser solo in parte (dare, spostare, il wizard); indossare e usare no.
+- Le schermate degli oggetti sono state provate nel browser in parte: catalogo, dare, spostare, il wizard (C); dare a Kelvin, indossare un'arma a due mani (occupa le due mani) e toglierla (28/11, su una copia dei dati alla 0050). «Usa» non ancora: nessun oggetto del catalogo ha ancora un uso.
