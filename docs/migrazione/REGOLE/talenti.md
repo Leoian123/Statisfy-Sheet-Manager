@@ -63,7 +63,7 @@ D18 lo prevede nel contratto e lo mette fra le cose da non fare adesso. Il progr
 ## Non deciso
 
 - **Punti talento, mercato, evoluzione, assegnazione per livello, libri abilità** (D18): decisi come contratto; nel programma non ci sono.
-- **Un talento che concede oggetti, classi, razze, titoli o denaro** («Wealthy» dà 500 corone). D18 lo prevede come contratto; un talento concede solo abilità e status, come ogni fonte. Vedi fonti e concessioni, «Una fonte che concede un'altra fonte», e [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md).
+- **Un talento che concede classi, razze o titoli.** D18 lo prevede come contratto; un talento concede abilità, status e oggetti, come ogni fonte. Oggetti e denaro sì (D161, D170): «Wealthy» concede 500 Corone, una concessione di oggetti non vincolata. Vedi fonti e concessioni, «Una fonte che concede un'altra fonte», e [oggetti](oggetti.md).
 
 ## Da fare nel programma
 

@@ -3,12 +3,12 @@
 Le regole delle fonti e delle concessioni così come valgono oggi. Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md).
 I test sono in `backend/tests/`.
 
-Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come nascono → abilità; che cosa fa uno status, consegne alla riapplicazione → status; righe di modificatore, ordine, tetti → modificatori; progresso, insight, prestito, blocco, istanze separate → scambio di progresso; potenza dei miracoli e dei → miracoli; punti talento, mercato, evoluzione → talenti; proposte e decisioni → richieste; durate → tempo e durate.
+Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come nascono → abilità; che cosa fa uno status, consegne alla riapplicazione → status; righe di modificatore, ordine, tetti → modificatori; progresso, insight, prestito, blocco, istanze separate → scambio di progresso; potenza dei miracoli e dei → miracoli; che cosa fa un oggetto, quando vale ciò che concede, oggetti concessi → [oggetti](oggetti.md); punti talento, mercato, evoluzione → talenti; proposte e decisioni → richieste; durate → tempo e durate.
 
 ## Che cos'è una fonte
 
-- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio (D112, D113, D137). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
-- Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione, variante e dio concedono soltanto (D113, D137). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`, `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`
+- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio, oggetto (D112, D113, D137, D164). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione, variante, dio e oggetto concedono soltanto (D113, D137, D164). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`, `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`
 - Ogni variazione che un personaggio riceve ha una fonte e un'abilità del catalogo di riferimento: la fonte **concede** quell'abilità (D112). — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
 - Una fonte dà solo ciò che concede. Nessuna regola deduce abilità, sfere o gradi da una classe, da un titolo o da un nome: chi diventa «Discendente di Brombran, arcimago» non sa per questo la magia (D80). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo10.py::test_no_talent_is_recognised_by_name`
 - Classi, razze, titoli e talenti sono voci di un catalogo aperto, con un id. Bastano id e nome: un campo vuoto vuol dire «non ancora definito», e la voce abbozzata funziona (D6). — test: `test_passo10.py::test_talent_catalog_crud_by_id`, `test_passo11.py::test_class_catalog_crud_tree_and_rarity`
@@ -17,12 +17,12 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Completare una definizione vale subito per chi la possiede: tutto punta per id (D6). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
 - Cambiare una fonte vale per tutti: una concessione aggiunta a una fonte vale per chiunque abbia quella fonte, anche per chi la aveva già. Una vincolata vale subito; una non vincolata si consegna subito a chi ha già la fonte (D6, D80, D135). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`, `test_passo9.py::test_changing_trait_grants_realigns_every_holder`
 - Un premio per un solo personaggio non si scrive sulla fonte: il Master lo dà a quel personaggio direttamente (D135). — test: nessuno
-- Un oggetto concede come ogni fonte, e ogni sua concessione dichiara se vale mentre è indossato o mentre è posseduto (D164). Le regole degli oggetti: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md). — test: nessuno (gli oggetti non sono ancora entità)
-- Una fonte può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte, con la quantità. L'equipaggiamento iniziale di una classe è una concessione di oggetti (D80, D170). — test: nessuno
+- Un oggetto concede come ogni fonte, e ogni sua concessione dichiara se vale mentre è indossato o mentre è posseduto (D164). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`, `test_oggetti_b.py::test_a_grant_while_possessed_holds_from_the_bag_with_a_warning`
+- Una fonte può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte, con la quantità. L'equipaggiamento iniziale di una classe è una concessione di oggetti (D80, D170). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`, `test_oggetti_b.py::test_creation_delivers_the_class_starting_equipment`
 
 ## Anatomia di una fonte
 
-- Titolo, classe, razza, talento e dio hanno: nome e descrizione; **«Statistiche che dà»**; abilità passive concesse (zero o più); abilità attive concesse (zero o più) (D113, D137). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`
+- Titolo, classe, razza, talento, dio e oggetto hanno: nome e descrizione; **«Statistiche che dà»**; abilità passive concesse (zero o più); abilità attive concesse (zero o più) (D113, D137, D164). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`, `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`
 - «Statistiche che dà» è una lista di righe: statistica del catalogo per id, valore. Sono solo bonus fissi, senza condizioni (D113). Ogni riga è un bonus fisso alla statistica: vedi modificatori (D25). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
 - Una riga della lista non è un'abilità: scriverla non crea nessuna passiva (D113). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
 - Tutto ciò che ha una condizione, un innesco o modifica qualcosa che non è una statistica è un'abilità passiva concessa, con un id e un nome come ogni abilità (D82, D113). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
@@ -37,7 +37,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 ## Le concessioni
 
 - Una concessione lega una fonte a una voce del catalogo, per id, con i suoi parametri (D18). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`
-- Una fonte concede abilità e status (D18, D90, D113). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
+- Una fonte concede abilità, status e oggetti (D18, D90, D113, D170). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`, `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`
 - Ciò che decide **che cosa fa** sta sull'abilità; ciò che decide **come arriva** al personaggio (grado di partenza, vincolo, limite di consegne) sta sulla concessione (D121). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d88_d90.py::test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuses`
 - Un'abilità si comporta allo stesso modo qualunque fonte la conceda; quando agisce lo dice la sua condizione, non chi la concede (D112, D121). — test: `test_d112_e.py::test_a_counterattack_granted_by_a_talent_fires_when_hit`, `test_d112_e.py::test_a_title_granting_no_damage_makes_the_holder_take_no_damage`
 - Una concessione è un riferimento: cambiare i numeri dell'abilità concessa vale subito per tutti, vincolata o no (D1, D6). — test: `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
@@ -95,6 +95,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Una concessione vincolata di una classe vale finché la classe attuale è quella classe o una sua specializzazione: un Berserker è ancora un Guerriero (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`, `test_d113_c.py::test_a_class_row_follows_the_current_class_and_its_mothers`
 - Una specializzazione di una classe eredita le concessioni vincolate della madre, perché fanno parte di ciò che è; le non vincolate della madre no (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Passando a una classe di un altro albero, le vincolate della classe lasciata smettono di valere; tornano se il personaggio torna a quella classe (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`, `test_d83.py::test_after_a_class_change_the_grant_decides`
+- L'equipaggiamento iniziale di una classe è una concessione di oggetti della classe; alla creazione il personaggio lo riceve nella borsa (D170). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_creation_delivers_the_class_starting_equipment`, `test_passo11.py::test_starting_catalog_is_the_seed_and_nothing_else`
 - Le classi acquisite restano nell'elenco: dicono che cosa il personaggio è stato (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Le abilità iniziali di una classe le crea il Master e le aggiunge a ciò che la classe concede; finché non lo fa la classe non concede nulla (D78). — test: `test_passo11.py::test_starting_catalog_is_the_seed_and_nothing_else`
 - Alla creazione si sceglie una classe del catalogo fra quelle segnate «si sceglie alla creazione», e il personaggio nasce con ciò che la classe concede (D80, D83). — test: `test_passo11.py::test_creation_takes_a_catalog_class_by_id`
@@ -124,6 +125,10 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Una variante concede un'abilità del catalogo, con un nome suo, che si può dare anche ad altri personaggi (D113). Vedi abilità. — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
 - Uno status concede abilità per la sua durata, con le regole di ogni concessione (D81, D113). Vedi status. — test: `test_d81.py::test_a_status_grants_an_ability_for_its_duration`, `test_d113_a.py::test_a_status_grants_an_active_and_a_passive_with_the_rules_of_every_grant`
 
+### Oggetti
+
+- Un oggetto concede come ogni fonte; in più ogni concessione e ogni riga di statistica dice se vale mentre l'oggetto è indossato o mentre è posseduto (D164). La stessa abilità da più oggetti è una sola istanza. Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_the_same_ability_from_two_items_is_one_instance`, `test_oggetti_b.py::test_vale_se_is_only_for_items`
+
 ### Dei e devozione
 
 - Il dio è una fonte, come una classe: ha le sue «Statistiche che dà» e le sue concessioni (miracoli, abilità, status), vincolate o no, e nessun modificatore diretto. Si scrivono nella scheda del dio, come per ogni fonte (D16, D82, D113, D137). Vedi miracoli. — test: `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`
@@ -137,12 +142,11 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ## Non deciso
 
-- **Una fonte che concede un'altra fonte** (un titolo, una classe, una razza): D18 lo prevede per i talenti, come contratto. Gli oggetti li può concedere (D170).
+- **Una fonte che concede un'altra fonte** (un titolo, una classe, una razza): D18 lo prevede per i talenti, come contratto. Gli oggetti invece una fonte li concede (D170): vedi [oggetti](oggetti.md).
 - **Class up** (D18): deciso come contratto; nel programma non c'è.
 
 ## Da fare nel programma
 
-- **Oggetti come fonti e oggetti concessi** (D164, D170): gli oggetti non sono ancora entità, e l'equipaggiamento iniziale è ancora un campo JSON della classe (`classe.equip_iniziale`). Arriva con il passo degli oggetti.
 - **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione. Vedi abilità.
 
 ## Regole senza test

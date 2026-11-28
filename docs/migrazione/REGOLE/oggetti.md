@@ -1,0 +1,119 @@
+# Oggetti
+
+Le regole degli oggetti così come valgono oggi. Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
+
+Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e riprendere una fonte → fonti e concessioni; righe di modificatore, ordine, tetto di critico e blocco → modificatori; che cosa fa un'abilità, ricarica e usi, attacco base → abilità; potenza dei miracoli → miracoli; durate e ricariche → tempo e durate.
+
+## Le categorie
+
+- Le categorie degli oggetti sono voci del catalogo, in un albero aperto curato dal Master: macro categoria → sotto categoria → definizione → istanza (D1, D6, D159). — test: `test_oggetti_a.py::test_seed_taxonomy_is_the_authors_tree`
+- Le categorie classificano, raggruppano e filtrano soltanto. Nessun comportamento dipende dalla categoria: slot, consumo, denaro, arma li dicono pezzi dell'oggetto, mai il nome della categoria (D112, D119, D159). — test: `test_oggetti_a.py::test_categories_carry_no_behaviour`, `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`
+- Filtrare per una categoria comprende le sue sotto categorie (D159). — test: `frontend/tests/oggetti.test.ts` («filtrare per categoria comprende le sotto categorie, per ogni via»)
+- Una categoria o un oggetto può avere più genitori, alla pari, come abilità e status; niente cicli. Una spada magica a una mano sta sia in «Armi a una mano» sia in «Armi magiche» (D160). — test: `test_oggetti_a.py::test_a_category_can_have_more_parents_and_no_cycles`, `frontend/tests/oggetti.test.ts` («l'albero mette una categoria con più genitori sotto ciascuno, alla pari (D160)»)
+- La tassonomia di partenza è quella dell'autore, come seed: Equipaggiamento (con Munizioni), Consumabili, Materiali, Reagenti, Strumenti, Reliquie, Valori, Arredi, Pet Items, Libri (libri abilità, grimori, tomi, diari). Il Master la cambia (D159, D169). — test: `test_oggetti_a.py::test_seed_taxonomy_is_the_authors_tree`
+- Tutte le famiglie entrano nel catalogo e i loro oggetti si possiedono; il loro uso arriva con i loro sistemi: crafting e professioni, portatori che non sono personaggi, famigli e cavalcature (D162). — test: `test_oggetti_a.py::test_seed_taxonomy_is_the_authors_tree` (solo le famiglie)
+- I libri abilità restano il contratto dei talenti (D18, D169). Vedi talenti. — test: nessuno
+
+## Definizione e istanza
+
+- La **definizione** è uguale per tutte le copie: nome, descrizione, categorie, slot che occupa, ciò che concede, requisiti, valore, peso, durabilità massima, se si impila (D163). — test: `test_oggetti_a.py::test_definition_holds_slots_requirements_and_numbers`
+- La definizione è una voce del catalogo con un id; bastano id e nome, un campo vuoto vuol dire «non ancora definito» (D6). — test: `test_oggetti_c.py::test_a_name_is_enough_and_empty_fields_stay_undefined`, `test_oggetti_a.py::test_an_item_definition_is_a_catalog_entry_that_can_be_a_source`
+- Solo il Master crea e cambia le definizioni (D6). — test: `test_oggetti_a.py::test_player_cannot_touch_the_item_catalog`, `test_oggetti_c.py::test_a_player_cannot_use_the_item_wizard`
+- L'**istanza** è la copia di un portatore: chi la porta, quantità, durabilità attuale, se è indossata e dove (D163). — test: `test_oggetti_a.py::test_master_gives_stackable_items_into_one_instance`, `test_oggetti_b.py::test_wearing_takes_the_whole_alternative_and_sends_the_occupant_to_the_bag`
+- Un'istanza ha un portatore solo: un PG, un PNG o un esemplare di creatura (D163). — test: `test_oggetti_a.py::test_database_allows_exactly_one_holder`, `test_oggetti_a.py::test_items_move_to_an_npc_and_to_a_creature`
+- Indossata, un'istanza occupa gli slot che la definizione dichiara; ciò che occupava quegli slot torna nella borsa. Gli slot sono un vocabolario chiuso (D6, D163). — test: `test_oggetti_b.py::test_wearing_takes_the_whole_alternative_and_sends_the_occupant_to_the_bag`, `test_oggetti_a.py::test_slot_keys_match_the_database_vocabulary`
+- Completare o cambiare una definizione vale subito per tutte le copie: tutto punta per id (D1, D6). — test: `test_oggetti_a.py::test_changing_slots_takes_a_worn_copy_off`
+- Un oggetto si allega al diario per id dell'istanza, mai per nome (D1, D107). — test: `test_journal.py::test_create_with_attachments_snapshot`
+- **Contratto, da costruire con l'incantamento**: una copia può avere un nome dato dal giocatore, una rarità propria e potenziamenti propri. Si incanta l'istanza, non la definizione (D163). — test: nessuno
+
+## Denaro e valore
+
+- Le monete sono oggetti del catalogo (Valori → Monete) con una quantità: si portano, si scambiano, si perdono e si consumano come ogni oggetto. Seed: Corona e Scellino (D161). — test: `test_oggetti_a.py::test_coins_are_stackable_items_under_values_coins`
+- La scheda non ha colonne di monete né inventario scritto; chi le manda riceve un errore che dice dove si fa adesso (D59, D118, D161). — test: `test_oggetti_a.py::test_removed_sheet_fields_answer_422`, `test_oggetti_a.py::test_sheet_has_no_written_inventory_or_coins`
+- Un oggetto non è denaro perché sta nella categoria Monete (D119, D159, D161). — test: `test_oggetti_a.py::test_categories_carry_no_behaviour`
+- Il **valore** è una proprietà della definizione, per qualsiasi oggetto: un numero in corone. Una Corona vale 1; uno Scellino vale la frazione che il Master gli scrive (D161). — test: `test_oggetti_a.py::test_coins_are_stackable_items_under_values_coins`, `test_oggetti_a.py::test_definition_holds_slots_requirements_and_numbers`
+- Il valore è solo contratto: si scrive e si mostra, il programma non lo legge. Niente totali, resto o pagamenti; pagare è consumare a mano le monete (D161). — test: nessuno
+
+## Quando vale ciò che un oggetto concede
+
+- Un oggetto è una fonte come le altre: ha «Statistiche che dà» e concessioni, vincolate o no, e nessun modificatore diretto (D113, D164). Vedi fonti e concessioni. — test: `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`, `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Ogni concessione e ogni riga di statistica di un oggetto dichiara quando vale: **mentre è indossato** oppure **mentre è posseduto**. Il dato c'è solo per gli oggetti (D164). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`, `test_oggetti_b.py::test_vale_se_is_only_for_items`
+- L'editor propone «indossato»; «posseduto» è una scelta esplicita, e l'editor avvisa che vale anche dalla borsa (D164). — test: `test_oggetti_b.py::test_a_grant_while_possessed_holds_from_the_bag_with_a_warning`, `frontend/tests/oggetti_b.test.ts` («D164: una fonte con stati propone «indossato»…»)
+- La condizione decide quando l'istanza dell'abilità esiste, come per le altre concessioni; il motore non chiede da dove viene (D164). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`
+- Una vincolata vale finché l'oggetto è nello stato dichiarato; una non vincolata si consegna e resta al personaggio anche tolto l'oggetto (D80, D164). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`, `test_oggetti_b.py::test_an_unbound_grant_is_delivered_when_first_worn_and_stays`
+- La stessa abilità concessa da più oggetti è una sola istanza: nessun accumulo dalle copie. Abilità diverse da oggetti diversi si sommano, sotto il tetto (D116, D164). — test: `test_oggetti_b.py::test_the_same_ability_from_two_items_is_one_instance`
+- Le «Statistiche che dà» di un oggetto entrano nel totale della statistica e nella colonna «Oggetti» (D25, D113). — test: `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`
+- Ciò che si usa e si consuma (una pozione) non è una concessione: è l'uso dell'oggetto, scritto sulla definizione (D164, D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`
+
+## L'arma
+
+- L'attacco con un'arma è l'uso dell'arma, scritto sulla sua definizione, con formula e tipo di danno; il tipo è obbligatorio (D127, D165). — test: `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`, `test_d127_d130.py::test_a_damage_effect_needs_its_type_and_magic_is_no_longer_the_default`
+- È un'arma ciò il cui uso è un attacco: lo dice l'uso, mai la categoria (D159, D165). — test: `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`
+- Chi impugna due armi ha due attacchi da scegliere, uno per arma (D165). — test: `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`
+- Quanto vale la seconda mano lo dice un'abilità (per esempio un talento «Doppia impugnatura»), non una regola (D165). — test: nessuno
+- Senza armi resta l'attacco base (D165). Vedi abilità. — test: `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`
+
+## Uso e consumo
+
+- L'uso di un oggetto (bere una pozione, leggere una pergamena, colpire con un'arma) è scritto sulla definizione e segue le regole di ogni azione: tipo di azione, ricarica, bersagli (D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`, `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`
+- L'uso dichiara quanto consuma: «consuma 1» oppure niente. Arrivata a zero la quantità, l'istanza sparisce (D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`
+- Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73, D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance` (solo la quantità). La carica sull'istanza: vedi «Da fare nel programma».
+
+## Durabilità e peso
+
+- La durabilità è un dato mostrato: massima sulla definizione, attuale sull'istanza; una copia nuova nasce con la massima (D163, D167). — test: `test_oggetti_a.py::test_non_stackable_items_give_one_instance_per_copy_with_full_durability`
+- Quando la durabilità scende e che cosa succede a zero si decide con riparazione e crafting (D167, solo contratto). — test: nessuno
+- Il peso è un dato della definizione; la regola del carico si decide in seguito (D167, solo contratto). — test: `test_oggetti_a.py::test_definition_holds_slots_requirements_and_numbers` (solo il dato)
+
+## Dare e spostare
+
+- Il Master dà un oggetto del catalogo a un portatore, con la quantità (D168). — test: `test_oggetti_a.py::test_master_gives_stackable_items_into_one_instance`, `test_oggetti_a.py::test_non_stackable_items_give_one_instance_per_copy_with_full_durability`, `test_corner_cases.py::test_item_instance_edge_cases`
+- Un'istanza, o una parte della pila, passa da un portatore a un altro: scambio, furto, bottino raccolto (D168). — test: `test_oggetti_a.py::test_move_part_of_a_stack_and_merge_at_destination`, `test_oggetti_a.py::test_items_move_to_an_npc_and_to_a_creature`
+- Il Master toglie un'istanza o una parte della pila: a zero l'istanza sparisce (D166, D168). — test: `test_oggetti_a.py::test_remove_part_of_a_stack_or_the_whole_instance`
+- Ogni gesto che cambia chi ha l'oggetto o se è indossato cambia subito ciò che l'oggetto concede (D164). — test: `test_oggetti_b.py::test_a_grant_while_possessed_holds_from_the_bag_with_a_warning`
+- **Contratto, dopo**: il bottino tirato che produce oggetti veri, e i negozi (D168). — test: nessuno
+
+## Fonti che concedono oggetti
+
+- Una fonte (classe, razza, titolo, talento, dio…) può concedere oggetti: una concessione non vincolata, con la quantità, consegnata una volta quando si riceve la fonte. Una concessione di oggetti vincolata non si salva (D80, D170). — test: `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`, `frontend/tests/oggetti_b.test.ts` («D170: un oggetto concesso, con la quantità, mai vincolato»)
+- Gli oggetti consegnati restano al personaggio anche se perde la fonte (D80, D170). — test: `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`
+- L'equipaggiamento iniziale di una classe è una concessione di oggetti, scritta nello stesso editor delle altre concessioni; alla creazione il personaggio lo riceve nella borsa con la classe (D80, D170). — test: `test_oggetti_b.py::test_creation_delivers_the_class_starting_equipment`, `test_passo11.py::test_starting_catalog_is_the_seed_and_nothing_else`, `test_api.py::test_create_character`
+- Un PG nuovo non riceve monete: il denaro è un oggetto che il Master dà o che una fonte concede (D161, D170). — test: `test_api.py::test_create_character`
+
+## Requisiti
+
+- I requisiti di un oggetto (statistiche per id e livello) si calcolano sul personaggio e si mostrano; non vietano nulla, nemmeno indossare (D10, D30). — test: `test_oggetti_b.py::test_requirements_are_shown_and_never_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D10, D30: i requisiti non raggiunti si leggono…»)
+
+## La Fede degli oggetti
+
+- La Fede data da un oggetto conta tutta nella potenza di un miracolo, per la stessa via di ogni fonte (D140). Vedi miracoli. — test: `test_oggetti_b.py::test_an_item_with_faith_raises_the_miracle_power`
+
+## Non deciso
+
+- **La difesa dell'armatura e il blocco dello scudo.** Le formule di prima erano «VIT/10 + Difesa equip × (1 + VIT/100)», lo stesso con INT per la Difesa magica, «Blocco scudo + STR/40, solo con scudo» per il Blocco. Il programma oggi: Difesa = VIT/10, Difesa magica = INT/10, Blocco = 0 (entro il tetto); un'armatura o uno scudo dà il suo valore con una passiva concessa che porta un `somma` sulla derivata, e la scala con VIT/100 (INT/100) e il termine STR/40 si perdono. Alternativa: un parametro «difesa dell'armatura» della derivata su cui l'abilità fa `somma`, conservando la scala (scelta 3140; `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`, `test_rules.py::test_kelvin_combat_values`).
+- **Vincolata o no, per un oggetto.** Il predefinito resta «non vincolata» per ogni fonte (D80): un anello che concede un'abilità non vincolata la insegna per sempre al primo indosso. Forse per gli oggetti l'editor dovrebbe proporre «vincolata».
+- **Consegna ripetuta.** Il programma consegna di nuovo una concessione non vincolata ogni volta che lo stato ricomincia (togliere e rimettere, ricevere di nuovo), come uno status riapplicato; un'abilità già posseduta dà un insight; lo ferma solo il limite di consegne. Alternativa: una consegna sola per personaggio (scelta 3104).
+- **L'uso come abilità del catalogo.** Il programma: l'uso è un riferimento a un'abilità attiva del catalogo, con la sua meccanica, ricarica e bersagli, più «consuma» e «quando si usa» (indossato o posseduto). Ne segue che due oggetti con la stessa abilità condividono la ricarica (D86), e che una pergamena non può lanciare un incantesimo del catalogo (solo attive) (scelta 3150; `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`).
+- **L'attacco base con un'arma pronta.** Il programma toglie l'attacco base a chi ha un'arma pronta; D165 dice solo che senza armi resta (scelta 3154; `test_oggetti_b.py::test_a_weapon_attacks_with_its_use_two_weapons_two_attacks`).
+- **I requisiti e il bonus dell'oggetto stesso.** Il programma confronta i requisiti con il totale della scheda, che con l'oggetto indossato comprende ciò che l'oggetto dà.
+- **Almeno una categoria.** Il piano dice «una o più»; il programma ammette un oggetto senza categorie (D6: bastano id e nome).
+- **Pile con durabilità diverse.** Il programma unisce le copie di un oggetto impilabile solo con la stessa durabilità: due durabilità, due pile (scelta 3022). Alternativa: ignorare o vietare la durabilità degli impilabili.
+- **Il valore dello Scellino.** Seed provvisorio 1/20 di corona (D26); peso e valore delle monete sono vuoti.
+- **Valuta e valore della copia** (D161): se l'unità di conto resta fissa o diventa una voce del catalogo; se un'istanza può valere diversamente dalla sua definizione.
+- **Chi indossa e chi sposta.** Nessuna decisione. Il programma: indossa e toglie il proprietario del PG o il Master; dare, spostare e togliere solo il Master (`test_oggetti_b.py::test_the_owner_wears_and_another_player_cannot`, `test_oggetti_a.py::test_player_cannot_give_move_or_remove`).
+
+## Da fare nel programma
+
+- **La carica sull'istanza che si ricarica** (D166): oggi le cariche sono la quantità, o la ricarica dell'abilità dell'uso.
+- **Usi per ricarica dell'uso di un oggetto** (D86): le righe delle passive che cambiano gli usi dell'abilità non arrivano al motore quando l'abilità è l'uso di un oggetto.
+
+## Regole senza test
+
+- I libri abilità restano il contratto dei talenti (D18, D169) — solo contratto.
+- L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163) — solo contratto.
+- Il valore non si legge: niente totali, resto o pagamenti (D161) — solo contratto.
+- La seconda mano la dice un'abilità (D165): non c'è nessuna regola da provare.
+- Durabilità che scende e regola del carico (D167) — solo contratto.
+- Bottino tirato e negozi (D168) — solo contratto.
+- La carica sull'istanza (D166): il programma non la fa.

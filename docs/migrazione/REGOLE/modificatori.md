@@ -21,7 +21,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - Ordine di calcolo: valore base dalla formula → `imposta` → `+` la somma dei `somma` → `× (1 + Σ aumenta)` (D17, D25). — test: `test_passo8.py::test_single_function_order_and_explain`
 - Tutte le percentuali `aumenta`, di ogni origine, si sommano e si applicano una volta sola: +20% e +30% danno +50% (D17). — test: `test_passo8.py::test_d17_cases_with_statuses_and_a_general_passive`, `test_d113_b.py::test_the_eight_d17_cases_with_the_single_function`
 - Un `imposta` non annulla `somma` e `aumenta`: è il punto di partenza su cui si applicano (D17, D25). — test: `test_passo8.py::test_single_function_order_and_explain`, `test_passo8.py::test_stat_total_keeps_item_and_title_bonuses_under_an_imposta`
-- I bonus fissi sono un solo meccanismo per titoli, oggetti, abilità passive e status (D25). Gli oggetti come fonti non sono decisi: vedi [OGGETTI_PREMESSE.md](../OGGETTI_PREMESSE.md). — test: `test_passo8.py::test_stat_total_keeps_item_and_title_bonuses_under_an_imposta`
+- I bonus fissi sono un solo meccanismo per titoli, oggetti, abilità passive e status (D25). Un oggetto dà statistiche come ogni fonte, con «Statistiche che dà» (D113, D164): vedi [oggetti](oggetti.md). — test: `test_passo8.py::test_stat_total_keeps_item_and_title_bonuses_under_an_imposta`, `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`
 - Il calcolo non ha tetto né minimo: un +5000% e un −150% si applicano come sono (D9, D17, D113). I limiti esistono solo dove una regola li scrive: il tetto di critico e blocco (vedi sotto), il costo dell'azione mai sotto zero (vedi sotto), una risorsa mai sotto zero (D43, vedi tempo e durate). — test: `test_passo8.py::test_single_function_order_and_explain`
 - Il calcolo tiene i decimali (con il titolo «Re dei Giochi» il Bonus Fortuna è 30,2). Come si mostrano le risorse: vedi tempo e durate (D38, D54, D113). — test: `test_d113_d.py::test_d113_table_the_luck_contribution_with_the_seed_catalog`
 
@@ -136,6 +136,8 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 ## Non deciso
 
 - **Danno «puro» e resistenze.** Il suo significato rispetto alle resistenze non è definito: né «le ignora» né «le subisce» (D121). Il programma tiene il comportamento di sempre: nessuna resistenza lo riduce, nemmeno «ogni tipo di danno» né quelle fisse della scheda; ignora scudi, blocco e difesa; vulnerabilità e Marchio valgono. La regola sta nell'unica funzione della copertura (DA_RIVEDERE, «D113–D122», punto 5; `test_d120_d122.py::test_covered_or_not_is_one_function_with_derivation_everything_and_pure_damage`, `test_engine.py::test_pure_ignores_shield_and_resistance`).
+
+- **Difesa, Difesa magica e Blocco senza oggetti.** Le formule non hanno più un termine per l'armatura e lo scudo: Difesa = VIT/10, Difesa magica = INT/10, Blocco = 0 (entro il tetto). Un'armatura o uno scudo dà il suo valore con una passiva concessa che porta un `somma` sulla derivata, senza la scala con VIT/100 (INT/100) e senza STR/40. Nessuna decisione lo dice: vedi [oggetti](oggetti.md), «Non deciso» (scelta 3140; `test_rules.py::test_kelvin_combat_values`, `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`).
 
 ## Da fare nel programma
 

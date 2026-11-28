@@ -37,7 +37,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il programma la riconosce dal flag, mai dal codice o dal nome: una statistica «Devozione» con il flag è la Fede, una «Fede» senza flag no (D9, D16). — test: `test_passo7d.py::test_power_formula`, `test_statistiche.py::test_one_lookup_for_emergent_stats`
 - La Fede che conta è quella di chi invoca il miracolo. Chi non ha la Fede ha Fede 0 (D16). — test: `test_passo7d.py::test_power_formula`, `test_passo7c.py::test_miracle_power_reaches_the_engine_from_the_catalog`
 - La Fede è un totale come le altre statistiche: i modificatori la cambiano, e con lei la potenza. «−10% a tutte le statistiche» e la debolezza della morte abbassano anche la Fede (D9, D72). Vedi modificatori. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`
-- Nella potenza di un miracolo la Fede conta tutta, compresa quella data dagli oggetti: è il totale della statistica, con la colonna «Oggetti», come per ogni altra (D140). — test: `test_d139_d143.py::test_an_item_with_faith_raises_the_miracle_power`
+- Nella potenza di un miracolo la Fede conta tutta, compresa quella data dagli oggetti: è il totale della statistica, con la colonna «Oggetti», come per ogni altra (D140). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_an_item_with_faith_raises_the_miracle_power`
 - La Fede determina la potenza dei miracoli. Le formule degli incantesimi non hanno la scala della Fede (D16, D27). — test: `test_passo7d.py::test_power_base_only_in_miracles_and_needs_both_numbers`
 
 ## La potenza
