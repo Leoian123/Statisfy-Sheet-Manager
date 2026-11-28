@@ -882,6 +882,8 @@ Risponde alla domanda 2 del passo 11. Chi cambia classe tiene bonus e abilità d
 
 > **Precisata da D135 e D136.** Una concessione aggiunta alla fonte vale per tutti i suoi possessori; un'abilità vincolata
 > non si toglie a mano lasciando la fonte.
+>
+> **Precisata da D172.** Per le concessioni di un oggetto l'editor propone «vincolata».
 
 Risponde alla domanda 3 del passo 11 («no, solo i tratti») e precisa D79.
 
@@ -1124,6 +1126,8 @@ Valore di 1% maturato, secondo il grado personale:
 - Rami di un'abilità a X bloccata: Spada reale X bloccata a III, rami rallentati a 0,5. Su «Spada: Iaido» al grado IV, dato 10% → vale 5%. Con rami bloccati (0): nessun avanzamento, avviso al Master.
 
 ## D90 — Uno status riapplicato consegna di nuovo, salvo un limite dichiarato
+
+> **Precisata da D173.** Per un oggetto la concessione non vincolata si consegna una volta sola per definizione.
 
 Risponde alla domanda 4 (parte D81) di «Dopo D61–D82».
 
@@ -2087,12 +2091,16 @@ Punto 2 degli oggetti.
 
 ## D165 — L'arma in scontro
 
+> **Completata da D175.** Con un'arma pronta l'attacco base sparisce.
+
 Punto 3 degli oggetti.
 - L'attacco con un'arma è l'uso dell'arma, scritto sulla sua definizione come una meccanica: formula di danno e tipo di danno, obbligatorio (D127).
 - Chi impugna due armi ha due attacchi da scegliere, uno per arma. Quanto vale la seconda mano lo dice un'abilità (per esempio un talento «Doppia impugnatura»), non una regola.
 - Senza armi resta l'attacco base.
 
 ## D166 — L'uso di un oggetto e il consumo
+
+> **Completata da D174.** L'uso può essere un incantesimo, al grado scritto sull'oggetto.
 
 Punto 4 degli oggetti.
 - L'uso di un oggetto (bere una pozione, leggere una pergamena, colpire con un'arma) è scritto sulla definizione, come una meccanica, e segue le regole di ogni azione: tipo di azione, ricarica, bersagli.
@@ -2106,6 +2114,8 @@ Punto 5 degli oggetti.
 - Il peso resta un dato: la regola del carico si decide in seguito.
 
 ## D168 — Dare e scambiare oggetti
+
+> **Completata da D180.** Il giocatore passa ad altri PG e butta gli oggetti del suo personaggio.
 
 Punto 6 degli oggetti.
 - Con la migrazione degli oggetti: il Master dà un oggetto del catalogo a un portatore, e un'istanza passa da un portatore a un altro (scambio, furto, bottino raccolto).
@@ -2123,6 +2133,75 @@ Punto 8 degli oggetti.
 - Una fonte (classe, razza, titolo, dio…) può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte (D80), con la quantità.
 - L'equipaggiamento iniziale della classe non è più un campo a sé: è una concessione di oggetti, scritta nello stesso editor delle altre concessioni.
 - Completa il punto «una fonte che concede un'altra fonte» per gli oggetti.
+
+## D171 — La difesa dell'armatura è un parametro delle formule
+
+Domanda 1 sugli oggetti (DA_RIVEDERE «Oggetti»).
+- Difesa, Difesa magica e Blocco hanno un parametro «dell'armatura»: difesa dell'armatura, difesa magica dell'armatura, blocco dello scudo. Vale 0 se nessuna fonte lo dà.
+- Le passive di un'armatura o di uno scudo fanno `somma` su quel parametro, non sul valore finale.
+- Le formule fanno crescere il parametro come prima: Difesa = VIT/10 + difesa dell'armatura × (1 + VIT/100); Difesa magica = INT/10 + difesa magica dell'armatura × (1 + INT/100); Blocco = blocco dello scudo + STR/40, solo se il blocco dello scudo è più di 0. Restano il tetto e l'ordine dei modificatori.
+- Supera la scelta 3140 (la somma fissa sul valore).
+
+## D172 — Per un oggetto l'editor propone «vincolata»
+
+Domanda 2 sugli oggetti. Precisa D80 per gli oggetti.
+- Le concessioni di abilità e status di un oggetto partono da «vincolata»: tolto l'oggetto (o non più posseduto), ciò che concede sparisce.
+- Il Master può sempre scegliere «non vincolata». Le altre fonti restano come sono (D80).
+- Le concessioni di oggetti restano mai vincolate (D170).
+
+## D173 — Una concessione non vincolata di un oggetto si consegna una volta sola per tipo di oggetto
+
+Domanda 3 sugli oggetti. Precisa D90 per gli oggetti.
+- Una concessione non vincolata di un oggetto si consegna solo la prima volta che il personaggio entra nello stato dichiarato (indossato o posseduto) con un oggetto di quella definizione.
+- Togliere e rimettere l'oggetto, o indossare un'altra copia della stessa definizione, non consegna di nuovo.
+- Supera la scelta 3104.
+
+## D174 — L'uso di un oggetto può essere un incantesimo, al grado scritto sull'oggetto
+
+Domanda 4 sugli oggetti. Completa D166.
+- L'uso di un oggetto può essere qualunque abilità del catalogo che si usa, incantesimi compresi: una pergamena lancia proprio quell'incantesimo.
+- La definizione dell'oggetto dice a che grado lancia l'incantesimo. Il grado di chi la usa non conta: anche chi non ha la sfera la può usare.
+- Supera in parte la scelta 3150 (solo attive).
+
+## D175 — Con un'arma pronta l'attacco base sparisce
+
+Domanda 5 sugli oggetti. Completa D165.
+- Chi ha un'arma pronta attacca con l'arma; l'attacco base resta solo senza armi.
+- Chi vuole anche un altro attacco (un pugno) lo riceve da un'abilità.
+
+## D176 — Due oggetti con lo stesso uso condividono la ricarica
+
+Domanda 6 sugli oggetti. Conferma D86 per gli oggetti.
+- La ricarica è dell'abilità: due oggetti che hanno come uso la stessa abilità vanno in ricarica insieme.
+- Chi vuole ricariche separate scrive due abilità.
+
+## D177 — I requisiti di un oggetto si controllano senza ciò che l'oggetto stesso dà
+
+Domanda 7 sugli oggetti.
+- Il confronto con i requisiti usa i valori del personaggio senza i contributi dell'oggetto di cui si guardano i requisiti.
+- I requisiti restano mostrati e non vietano nulla.
+
+## D178 — La categoria di un oggetto è facoltativa
+
+Domanda 8 sugli oggetti. Conferma D6 e D159.
+- Un oggetto si salva anche senza categorie: bastano id e nome.
+
+## D179 — Si impilano solo copie con la stessa durabilità
+
+Domanda 9 sugli oggetti. Conferma la scelta 3022.
+- Copie di un oggetto impilabile con durabilità attuale diversa restano in pile separate.
+
+## D180 — Il giocatore passa e butta i suoi oggetti
+
+Domanda 10 sugli oggetti. Completa D168.
+- Indossare e togliere: il giocatore del personaggio o il Master.
+- Il giocatore può passare un oggetto del suo personaggio (o una parte della pila) a un altro PG, e buttarlo (toglierlo dall'inventario).
+- Dare un oggetto dal catalogo, e spostare o togliere oggetti di altri portatori, resta del Master.
+
+## D181 — Il valore della copia è contratto
+
+Domanda 11 sugli oggetti. Completa D161 e D163.
+- Per ora una copia vale quanto la sua definizione. Se una copia incantata o rovinata vale diversamente si decide con l'incantamento.
 
 ---
 

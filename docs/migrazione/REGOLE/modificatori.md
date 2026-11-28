@@ -137,10 +137,9 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 
 - **Danno «puro» e resistenze.** Il suo significato rispetto alle resistenze non è definito: né «le ignora» né «le subisce» (D121). Il programma tiene il comportamento di sempre: nessuna resistenza lo riduce, nemmeno «ogni tipo di danno» né quelle fisse della scheda; ignora scudi, blocco e difesa; vulnerabilità e Marchio valgono. La regola sta nell'unica funzione della copertura (DA_RIVEDERE, «D113–D122», punto 5; `test_d120_d122.py::test_covered_or_not_is_one_function_with_derivation_everything_and_pure_damage`, `test_engine.py::test_pure_ignores_shield_and_resistance`).
 
-- **Difesa, Difesa magica e Blocco senza oggetti.** Le formule non hanno più un termine per l'armatura e lo scudo: Difesa = VIT/10, Difesa magica = INT/10, Blocco = 0 (entro il tetto). Un'armatura o uno scudo dà il suo valore con una passiva concessa che porta un `somma` sulla derivata, senza la scala con VIT/100 (INT/100) e senza STR/40. Nessuna decisione lo dice: vedi [oggetti](oggetti.md), «Non deciso» (scelta 3140; `test_rules.py::test_kelvin_combat_values`, `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`).
-
 ## Da fare nel programma
 
+- **Il parametro dell'armatura** (D171): Difesa, Difesa magica e Blocco ricevono «difesa dell'armatura», «difesa magica dell'armatura» e «blocco dello scudo», su cui le passive degli oggetti fanno `somma`, con la scala di prima. Oggi le formule non lo hanno. Vedi [oggetti](oggetti.md), «Armatura e scudo».
 - **Il tetto per PNG e creature in scontro** (D69): un combattente che non arriva da una scheda di PG non porta un tetto, e il suo critico supera il 75% (`test_d80_d82.py::test_the_cap_is_the_last_step_in_a_fight_too`, `test_d113_d.py::test_d117_the_crit_roll_gets_the_luck_bonus_and_stops_at_the_cap`).
 - **Usi per ricarica di un'abilità passiva dati da uno status** (D86): in scontro, per scudo e salvavita di una passiva, gli usi che uno status addosso aggiunge non si leggono (scelta 2564).
 

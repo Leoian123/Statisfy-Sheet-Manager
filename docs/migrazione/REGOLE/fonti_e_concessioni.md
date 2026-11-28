@@ -83,6 +83,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Ogni concessione può dichiarare un limite di consegne per personaggio; raggiunto il limite, la fonte non consegna più quella cosa. Vuoto vuol dire «senza limite», non zero (D90, D121). — test: `test_d88_d90.py::test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuses`, `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`
 - Il programma conta le consegne ricevute da ciascun personaggio per ciascuna concessione (D90). — test: `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`
 - Uno status riapplicato consegna di nuovo, salvo il limite; l'editor avvisa per uno status senza limite (D90). Vedi status.
+- Un oggetto invece consegna una non vincolata una volta sola per definizione, e l'editor propone «vincolata» per le sue concessioni (D172, D173). Vedi [oggetti](oggetti.md).
 
 ## Le fonti una per una
 

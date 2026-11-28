@@ -1229,7 +1229,7 @@ Dettagli in [archivio/D145_D151.md](archivio/D145_D151.md) e [archivio/D152.md](
 
 Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecniche in [archivio/OGGETTI_A.md](archivio/OGGETTI_A.md), [archivio/OGGETTI_B.md](archivio/OGGETTI_B.md), [archivio/OGGETTI_C.md](archivio/OGGETTI_C.md). Al riavvio del server gli inventari e le colonne corone e scellini si azzerano (D161, D59).
 
-**Domande per l'autore**
+**Domande per l'autore** — con risposta il 28/11: D171–D181 (lo Scellino a 1/20 resta il seed; gli oggetti di partenza senza difesa né attacco seguono D78). Da implementare D171–D174, D177, D180: vedi [REGOLE/oggetti.md](REGOLE/oggetti.md), «Da fare nel programma».
 
 1. **La difesa delle armature non cresce più con VIT** (né la difesa magica con INT, né il blocco dello scudo con STR). Le formule non hanno un parametro su cui una riga possa agire: un'armatura dà la sua difesa con un'abilità passiva concessa che somma al valore. Per tenere la crescita servirebbe un parametro nuovo, per esempio «difesa dell'armatura».
 2. **Le concessioni di un oggetto sono non vincolate per difetto** (D80): un anello insegna la sua abilità per sempre la prima volta che si indossa. Per gli oggetti forse è meglio proporre «vincolata».
