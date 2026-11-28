@@ -1917,6 +1917,8 @@ Risposta alla domanda 4 del riordino. Conferma il comportamento del programma (s
 
 ## D139 — Arrivare a X apre la richiesta di specializzazione, qualunque sia la via
 
+> **Precisata da D149 e D150.** Una richiesta alla volta per istanza; un insight annullato chiude la sua richiesta.
+
 Risposta alla domanda 5 del riordino. Estende D66.
 - La richiesta di specializzazione si apre quando un'istanza arriva a X: portata dal Master, con un insight o con la salita.
 
@@ -1926,6 +1928,8 @@ Risposta alla domanda 7 del riordino.
 - La Fede è una statistica come le altre: nella potenza di un miracolo conta tutta, oggetti compresi.
 
 ## D141 — Un dio senza dominio prende «Luce»
+
+> **Rivista da D152.** Ogni dio ha un dominio suo, derivato da un altro: un dio nuovo nasce con un dominio suo derivato da Luce, non nel dominio «Luce».
 
 Risposta alla domanda 8 del riordino.
 - Ogni dio ha un dominio, e lo assegna il Master. Un dio creato senza dominio prende «Luce»; il Master lo cambia.
@@ -1947,6 +1951,48 @@ Risposta alla domanda 11 del riordino. Precisa D2 («nessuna scrittura diretta»
 - La richiesta è la via normale perché nascano un ramo, una specializzazione o una variante; il Master può anche scriverli direttamente, senza richiesta.
 
 **Domanda 6 del riordino** (moltiplicatore dei rami per un'abilità bloccata sotto X): il caso non esiste. Un ramo nasce solo alla chiusura di un ciclo, a X (D2).
+
+## D145 — Un dio può concedere il miracolo di un altro dio
+
+Risposta dell'autore del 28/11/2026 ai punti da rivedere di D135–D144 (punto 1).
+- Ciò che un dio concede non ha limiti: anche il miracolo di un altro dio (D119).
+
+## D146 — La devozione la assegna il Master
+
+Punto 2. Nessuna richiesta di devozione: la assegna e la toglie solo il Master.
+
+## D147 — Devozione e favore del dio sono separati
+
+Punto 3. Un personaggio può servire un dio con cui ha un rapporto conflittuale: la devozione (ciò che il dio concede) e il favore (la reputazione con il dio) restano due cose distinte.
+
+## D148 — Gli dei li gestisce il Master; il giocatore vede le devozioni del suo PG
+
+Punto 4. Dei e devozioni (anche dei PNG) li gestisce solo il Master. Il giocatore vede a chi è devoto il suo PG, senza poterlo cambiare.
+
+## D149 — A X si ha diritto alla specializzazione, una richiesta alla volta
+
+Punto 5. Precisa D139.
+- Un'istanza personale a X ha diritto alla specializzazione: la richiesta si apre.
+- Se una richiesta di specializzazione per quell'istanza è in attesa, non se ne crea un'altra.
+- Dopo un rifiuto l'istanza, ancora a X, ne ha di nuovo diritto: alla scrittura successiva del suo grado la richiesta si riapre.
+
+## D150 — Un insight annullato chiude la sua richiesta
+
+Punto 6. Se si annulla un insight che aveva portato un'istanza a X e l'istanza torna sotto X, la richiesta di specializzazione aperta per lei si chiude. Se l'istanza tornerà a X se ne aprirà una nuova (D149).
+
+## D151 — A chi è intestata una richiesta aperta da sola
+
+Punto 7.
+- Una richiesta che il programma apre da solo (D139) è intestata, in mancanza d'altro, al primo Master.
+- Chi la apre può indicare un altro Master: la richiesta eredita l'id di quel Master.
+
+## D152 — Il dominio: un albero come le sfere, un dominio per dio
+
+Punto 8. Rivede D141.
+- Il dominio è una voce del catalogo con un genitore, come una sfera: forma un albero. Ogni dominio appartiene a un solo dio, e ogni dio ha il suo dominio.
+- «Luce» è il dominio di Luxor, «Ombra» quello di Umbranis. Gli altri dei sono loro figli e hanno domini derivati: Solaria «Sole», Verdania «Natura», Ferrum «Forgia» (da Luce); Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» (da Ombra). I nomi vengono dagli epiteti e sono valori di partenza: il Master li rinomina. «Sussurro» e non «Veleno», per non avere due tipi di danno con lo stesso nome dello status «Veleno».
+- Vale la derivazione (D41): il danno del dominio di Solaria è anche danno di Luce, e una resistenza alla Luce lo riduce.
+- Un dio nuovo nasce con un dominio suo, derivato da Luce; il Master cambia da chi deriva e il nome. Il dominio di un dio non si toglie (D141).
 
 ---
 
