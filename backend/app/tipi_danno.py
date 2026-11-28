@@ -3,7 +3,8 @@
 È uno dei tre tipi di sistema (`fisico`, `magico`, `puro`: vocabolario chiuso del motore) oppure l'id della voce da
 cui nasce:
 - una **sfera** della magia (le dieci di oggi);
-- un **dominio divino** (Luce, Ombra): il tipo di danno dei miracoli concessi dagli dei di quel dominio;
+- un **dominio divino** (Luce, Sole, Ombra…): il tipo di danno dei miracoli concessi dal suo dio. I domini sono un
+  albero (D152): il danno di un dominio derivato è anche danno del genitore, il danno del Sole è anche Luce;
 - uno **status** che infligge un danno suo (Veleno): è lo status che indica se stesso come tipo di danno. Un derivato
   è anche il suo genitore: il danno di «Veleno forte» è anche danno da Veleno.
 
@@ -65,7 +66,7 @@ def tabella(sfere: Iterable[dict] = (), domini: Iterable[dict] = (), status: Ite
     gli status che infliggono un danno proprio.
     `sfere` = sfere.definizioni, `domini` = dei.domini, `status` = status.definizioni (con `tipo_danno` e `catena`).
     Ritorna {tipi{rif: {rif, nome, origine, archiviata, catena[rif…]}}, ordine[rif…], nomi{nome in forma di confronto:
-    rif}}. `catena` = il tipo e quelli di cui è anche un caso (per uno status: i suoi antenati)."""
+    rif}}. `catena` = il tipo e quelli di cui è anche un caso (per uno status e per un dominio: i suoi antenati)."""
     tab: dict = {"tipi": {}, "ordine": [], "nomi": {}}
 
     def metti(rif: str, nome: str, origine: str, archiviata: bool = False, catena: list[str] | None = None,
@@ -81,7 +82,8 @@ def tabella(sfere: Iterable[dict] = (), domini: Iterable[dict] = (), status: Ite
     for s in sfere:
         metti(rif_voce(s["id"]), s["key"], "sfera", s.get("archiviata", False), altri_nomi=[s.get("name") or ""])
     for d in domini:
-        metti(rif_voce(d["id"]), d["nome"], "dominio", d.get("archiviata", False), altri_nomi=d.get("alias") or ())
+        metti(rif_voce(d["id"]), d["nome"], "dominio", d.get("archiviata", False),
+              catena=[rif_voce(i) for i in d.get("catena") or [d["id"]]], altri_nomi=d.get("alias") or ())
     for st in status:
         if st.get("tipo_danno") == rif_voce(st["id"]):  # indica se stesso: è un tipo di danno
             metti(rif_voce(st["id"]), st["nome"], "status", st.get("archiviata", False),

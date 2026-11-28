@@ -609,9 +609,14 @@ class SferaCompatibilita(Base):
 class Dominio(Base):
     """Dominio divino (D41): l'aspetto della realtà che appartiene a una divinità invece che alla magia, il
     contraltare divino della sfera (Luce, Ombra). È una voce del catalogo ed è un tipo di danno, per id: quello dei
-    miracoli concessi dagli dei del dominio (app/tipi_danno.py). Solo app/dei.py lo legge e lo scrive."""
+    miracoli concessi dal suo dio (app/tipi_danno.py). **È un albero (D152)**: `genitore_id` è il dominio da cui
+    deriva (vuoto = non deriva da nessuno), e il danno di un dominio derivato è anche danno del genitore (D41: una
+    resistenza alla Luce riduce il danno del Sole). Ogni dominio è di un dio solo e ogni dio ha il suo
+    (`Dio.dominio_id`, unico e obbligatorio). Solo app/dei.py lo legge e lo scrive."""
     __tablename__ = "dominio"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    genitore_id: Mapped[int | None] = mapped_column(ForeignKey("dominio.voce_id"), nullable=True, default=None,
+                                                    index=True)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -619,20 +624,20 @@ class Dio(Base):
     """Divinità: voce del catalogo (nome, e come descrizione ciò su cui regna). I miracoli e il favore la raggiungono
     per id (D16). `chiave` è solo ciò che le bozze della Forgia salvano per indicarla («luxor»). `affini` = le nature
     di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi.
-    `dominio_id` è il suo dominio divino (D41); vuoto = non ne ha. La vecchia colonna di testo `dominio` resta com'era
+    `dominio_id` è il suo dominio divino (D41), obbligatorio e solo suo (D152: indice unico). La vecchia colonna di testo `dominio` resta com'era
     al momento della revisione 0010, non più letta né aggiornata: il nome del dominio è quello della sua voce."""
     __tablename__ = "dio"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     chiave: Mapped[str] = mapped_column(String(40), unique=True)
     dominio: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    dominio_id: Mapped[int | None] = mapped_column(ForeignKey("dominio.voce_id"), nullable=True, default=None, index=True)
+    dominio_id: Mapped[int] = mapped_column(ForeignKey("dominio.voce_id"), nullable=False, index=True, unique=True)
     epiteto: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     tono: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     voti: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     originario: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     affini: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     voce: Mapped[Voce] = relationship(lazy="joined")
-    dominio_rif: Mapped["Dominio | None"] = relationship(lazy="joined")
+    dominio_rif: Mapped["Dominio"] = relationship(lazy="joined")
 
 
 class Status(Base):

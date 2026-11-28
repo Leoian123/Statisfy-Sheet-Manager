@@ -225,16 +225,23 @@ def sfere_seed() -> list[dict]:
 def dei_seed() -> list[dict]:
     """Gli dei di partenza del catalogo (app.dei.SEED_DEI) nella forma che `rules` legge, senza database."""
     from app.dei import SEED_DEI
-    domini = {d["nome"]: d["id"] for d in domini_seed()}
-    return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "domain_id": domini[g["domain"]], "archiviata": False}
+    domini = {d["nome"]: d for d in domini_seed()}
+    per_id = {d["id"]: d["nome"] for d in domini.values()}
+    return [{**g, "id": 401 + i, "origin": bool(g.get("origin")), "domain_id": domini[g["domain"]]["id"],
+             "domain_root": per_id[domini[g["domain"]]["catena"][-1]], "archiviata": False}
             for i, g in enumerate(SEED_DEI)]
 
 
 def domini_seed() -> list[dict]:
-    """I domini divini di partenza (quelli nominati dagli dei di app.dei.SEED_DEI), senza database."""
-    from app.dei import SEED_DEI
-    nomi = list(dict.fromkeys(g["domain"] for g in SEED_DEI))
-    return [{"id": 451 + i, "nome": n, "archiviata": False} for i, n in enumerate(nomi)]
+    """I domini divini di partenza (uno per dio di app.dei.SEED_DEI, con l'albero di SEED_GENITORI: D152), senza
+    database, nell'ordine in cui li crea il seed (prima quelli che non derivano da nessuno)."""
+    from app.dei import SEED_DEI, SEED_GENITORI, catene
+    ordine = sorted(SEED_DEI, key=lambda g: g["key"] in SEED_GENITORI)
+    ids = {g["key"]: 451 + i for i, g in enumerate(ordine)}
+    genitori = {ids[g["key"]]: ids.get(SEED_GENITORI.get(g["key"])) for g in ordine}
+    cat = catene(genitori)
+    return [{"id": ids[g["key"]], "nome": g["domain"], "archiviata": False, "genitore_id": genitori[ids[g["key"]]],
+             "catena": cat[ids[g["key"]]]} for g in ordine]
 
 
 def status_seed() -> dict:

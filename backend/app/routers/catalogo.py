@@ -405,16 +405,12 @@ class SferaModifica(Corpo):
     giudizi: dict[int, Giudizio | None] | None = None
 
 
-class DominioIn(Corpo):
-    nome: str = Nome
-    descrizione: str | None = Testo
-    alias: list[str] | None = Alias
-
-
 class DominioModifica(Corpo):
+    """`genitore_id` = il dominio da cui deriva (D152), per id; `null` = da nessuno."""
     nome: str | None = Field(None, min_length=1, max_length=120)
     descrizione: str | None = Testo
     alias: list[str] | None = Alias
+    genitore_id: int | None = None
 
 
 Voti = Field(None, max_length=30)
@@ -422,15 +418,18 @@ TRATTI = ("statistiche", "concessioni", "bonus", "modificatori")  # D137: ciò c
 
 
 class DioIn(Corpo):
-    """`dominio_id` = il dominio divino, per id (vuoto: «Luce», il dominio di partenza: D141). `ambito` = ciò su cui regna. `affini` = le nature
-    di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di testi.
+    """Il dio nasce con il suo dominio (D152): `dominio` = il suo nome (vuoto: «Dominio di <nome>»), `dominio_genitore_id`
+    = il dominio da cui deriva, per id (non indicato: quello di Luxor, «Luce»; `null`: da nessuno). `ambito` = ciò su
+    cui regna. `affini` = le nature di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di
+    testi.
     **Ciò che il dio dà** (D137: il dio è una fonte, come una classe), come per titoli, talenti, classi e razze:
     `statistiche` = le statistiche che dà [{statistica_id, valore, vincolata}] (D113 §3, l'elenco intero);
     `concessioni` = [{id?, oggetto_id, vincolata, parametri, limite_consegne}] (l'elenco intero); `bonus` = [{nome?,
     vincolata, modificatori}]: ogni bonus diventa una passiva concessa, e si aggiunge (D82). `modificatori` è
     rifiutato se non è vuoto: un dio non porta modificatori diretti."""
     nome: str = Nome
-    dominio_id: int | None = None
+    dominio: str | None = Field(None, max_length=120)
+    dominio_genitore_id: int | None = None
     epiteto: str | None = Field(None, max_length=120)
     tono: str | None = Testo
     ambito: str | None = Testo
@@ -528,17 +527,10 @@ def ripristina_sfera(sfera_id: int, db: Session = Depends(get_db)):
     return _magia(db, id=sfera_id)
 
 
-@router.post("/domini", status_code=201)
-def crea_dominio(data: DominioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Nuovo dominio divino. È subito un tipo di danno: quello dei miracoli degli dei che vi appartengono (D41)."""
-    _fai(status.nome_tipo_danno_libero, db, [data.nome, *(data.alias or [])])
-    d = _fai(dei.crea_dominio, db, data.nome, descrizione=data.descrizione, alias=data.alias or (), creata_da=user.id)
-    db.commit()
-    return _magia(db, id=d.voce_id)
-
-
 @router.patch("/domini/{dominio_id}")
 def modifica_dominio(dominio_id: int, data: DominioModifica, db: Session = Depends(get_db)):
+    """Un dominio nasce con il suo dio (`POST /dei`, D152): qui si rinomina, si descrive e si sceglie da quale dominio
+    deriva (`genitore_id`). Il danno di un dominio derivato è anche danno del genitore (D41)."""
     campi = _campi(data)
     nomi = ([campi["nome"]] if campi.get("nome") else []) + list(campi.get("alias") or [])
     if nomi:
@@ -565,7 +557,10 @@ def ripristina_dominio(dominio_id: int, db: Session = Depends(get_db)):
 @router.post("/dei", status_code=201)
 def crea_dio(data: DioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     affini = _fai(dei.nature, data.affini or [])
-    g = _fai(dei.crea, db, dei.chiave_nuova(db, data.nome), data.nome, dominio_id=data.dominio_id,
+    if (data.dominio or "").strip():
+        _fai(status.nome_tipo_danno_libero, db, [data.dominio])
+    genitore = {"dominio_genitore_id": data.dominio_genitore_id} if "dominio_genitore_id" in data.model_fields_set else {}
+    g = _fai(dei.crea, db, dei.chiave_nuova(db, data.nome), data.nome, dominio=data.dominio or "", **genitore,
              epiteto=data.epiteto or "", tono=data.tono or "", ambito=(data.ambito or "").strip() or None,
              voti=data.voti or [], affini=affini, originario=data.originario, creata_da=user.id)
     _fai(dei.modifica, db, g.voce_id, alias=data.alias or ())
@@ -591,7 +586,8 @@ def _tratti_dio(data: BaseModel) -> dict:
 
 @router.patch("/dei/{dio_id}")
 def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il dominio si indica per id e non si toglie: `null` è rifiutato, si cambia con un altro (D141). Cambiando il
+    """Il dominio è del dio e non si toglie né si scambia (D152, D141): `dominio_id` diverso dal suo è rifiutato; si
+    rinomina e si sposta nell'albero con `PATCH /domini/{id}`. Cambiando il
     nome, quello di prima resta fra gli altri nomi. Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137)
     vale subito per tutti i suoi devoti (D135): le note dicono che cosa è stato consegnato."""
     tratti = _tratti_dio(data)

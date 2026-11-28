@@ -1211,5 +1211,5 @@ Dettagli in [archivio/D137.md](archivio/D137.md) e [archivio/D139_D143.md](archi
 4. **La devozione di un PNG** si gestisce solo dall'archivio PNG del Master, non da Mondo → PNG → Archivio.
 5. **Una specializzazione rifiutata si riapre** alla scrittura successiva del grado di quell'istanza, da qualunque via (D139).
 6. **Un insight annullato** che aveva portato un'istanza a X lascia aperta la sua richiesta di specializzazione.
-7. **«Luce» si trova per nome** (un dominio non ha una chiave stabile); un «Luce» archiviato si dà ancora ai dei nuovi.
+7. **«Luce» si trova per nome** (un dominio non ha una chiave stabile); un «Luce» archiviato si dà ancora ai dei nuovi. — Risposta: D152
 8. **La richiesta aperta da sola** (D139) è intestata al primo Master per id, non a chi ha agito.

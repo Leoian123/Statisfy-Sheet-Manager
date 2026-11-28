@@ -7,8 +7,9 @@ import type { Draft } from "../api/forge";
 import { MechStep, PvMech } from "./MechStep";
 import { CheckF, DASH, Decided, NameOr, NumF, Picks, PvRow, PvWin, Ref, SelF, TextF, ni, nf, readNum, useW, type WCtx, type WizardDef } from "./engine";
 
-// Come si presentano i due domini di oggi; gli dei e i loro domini vengono dal catalogo (meta.gods): un dominio
-// nuovo compare comunque, con un titolo generico.
+// Come si presentano i due alberi di domini di oggi; gli dei e i loro domini vengono dal catalogo (meta.gods). Gli dei
+// si raggruppano per il dominio da cui il loro deriva per primo (D152: Solaria, con «Sole», sta fra i Signori della
+// Luce): un albero nuovo compare comunque, con un titolo generico.
 const DOMINI: Record<string, { signori: string; opposto: string }> = {
   Luce: { signori: "Signori della Luce", opposto: "Ombra" },
   Ombra: { signori: "Signori dell'Ombra", opposto: "Luce" },
@@ -312,9 +313,9 @@ const miracolo: WizardDef = {
   playerIntro: "Scegli la divinità, descrivi il miracolo e la sua meccanica, la potenza, i voti e i tabù. Il miracolo esiste solo se il Master lo accetta, anche modificato: è il dio a confezionarlo.",
   steps: [
     { render: (x) => <>
-      {Array.from(new Set(x.meta.gods.map((g) => g.domain))).map((dom) => (
+      {Array.from(new Set(x.meta.gods.map((g) => g.domain_root || g.domain))).map((dom) => (
         <Picks key={dom} path="god" label={DOMINI[dom]?.signori ?? `Signori: ${dom || "senza dominio"}`} cls="wz-cards"
-          opts={x.meta.gods.filter((g) => g.domain === dom).map((g) => ({ v: g.key, l: <span className="row" style={{ gap: 6 }}><b>{g.name}</b>{g.origin && <span className="chip gold">originario</span>}</span>,
+          opts={x.meta.gods.filter((g) => (g.domain_root || g.domain) === dom).map((g) => ({ v: g.key, l: <span className="row" style={{ gap: 6 }}><b>{g.name}</b>{g.origin && <span className="chip gold">originario</span>}</span>,
             sub: <>{g.epithet} · {g.sphere}<br /><span className="muted">Tono:</span> {g.tone}</> }))} />
       ))}
       <span className="xs muted">Profilo di ogni dio <Decided why={D.profilo} /></span>
@@ -398,7 +399,8 @@ const miracolo: WizardDef = {
       <PvWin tag="MIRACOLO" head={<NameOr s={d.name} ph="Miracolo senza nome" />}>
         <PvMech />
         <PvRow label="Divinità" tip={god ? [god.epithet, god.sphere, `Tono: ${god.tone}`] : undefined}>{god?.name ?? DASH}</PvRow>
-        <PvRow label="Dominio" tip={god && DOMINI[god.domain] ? `Opposto: ${DOMINI[god.domain].opposto}` : undefined}>{god?.domain ?? DASH}</PvRow>
+        <PvRow label="Dominio" tip={god && DOMINI[god.domain_root] ? `Opposto: ${DOMINI[god.domain_root].opposto}` : undefined}>
+          {god ? `${god.domain}${god.domain_root && god.domain_root !== god.domain ? ` (da ${god.domain_root})` : ""}` : DASH}</PvRow>
         <PvRow label="Natura" tip={nat?.text}><span className={god && !c.affine ? "wz-warn" : ""}>{nat ? `${nat.name}${god && !c.affine ? " · fuori dominio" : ""}` : "—"}</span></PvRow>
         <PvRow label="Livello" tip={D.miracoli}>{c.level || "—"}</PvRow>
         <PvRow label="Potenza" tip={P?.definita ? [D.potenza, ...P.anteprima.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`)] : D.potenza}>

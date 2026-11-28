@@ -69,7 +69,11 @@ export interface SferaDef extends Voce {
   giudizi: Record<string, Giudizio>;
   nota_compat: string; metamagia_nome: string; metamagia_testo: string; note_gradi: string;
 }
-export interface DominioDef extends Voce { descrizione: string; dei: number }
+/** D152: i domini sono un albero (`genitore_id` = il dominio da cui deriva; vuoto = da nessuno) e ognuno è di un dio
+ *  solo (`dio_id`, `dio`; vuoti solo per un dominio rimasto senza dio dai dati di prima). */
+export interface DominioDef extends Voce {
+  descrizione: string; genitore_id: number | null; genitore: string; dio_id: number | null; dio: string;
+}
 export interface DioDef extends Voce {
   chiave: string; dominio_id: number | null; dominio: string; epiteto: string; tono: string; ambito: string;
   voti: string[]; affini: string[]; originario: boolean;
@@ -92,9 +96,12 @@ export interface SferaCorpo {
   giudizi?: Record<string, Giudizio | null>; nota_compat?: string | null; metamagia_nome?: string | null;
   metamagia_testo?: string | null; note_gradi?: string | null; alias?: string[];
 }
-export interface DominioCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
+export interface DominioCorpo { nome?: string; descrizione?: string | null; alias?: string[]; genitore_id?: number | null }
 export interface DioCorpo {
-  nome?: string; dominio_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];
+  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome (vuoto: «Dominio di <nome>»),
+   *  `dominio_genitore_id` = da quale dominio deriva (non indicato: quello di Luxor; `null`: da nessuno). Poi il dominio
+   *  si cambia con `modificaDominio`: non si toglie né si scambia. */
+  nome?: string; dominio?: string; dominio_genitore_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];
   affini?: string[]; originario?: boolean; alias?: string[];
   /** D137: ciò che il dio dà. `statistiche` e `concessioni` si mandano intere; i `bonus` si aggiungono (D82). */
   statistiche?: RigaStatistica[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
@@ -216,7 +223,6 @@ export const catalogoApi = {
   creaSfera: (b: SferaCorpo & { codice: string }) => request<SezMagia>("POST", `${C}/sfere`, b),
   modificaSfera: (id: number, b: SferaCorpo) => request<SezMagia>("PATCH", `${C}/sfere/${id}`, b),
   archiviaSfera: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/sfere/${id}/${stato(a)}`),
-  creaDominio: (b: DominioCorpo & { nome: string }) => request<SezMagia>("POST", `${C}/domini`, b),
   modificaDominio: (id: number, b: DominioCorpo) => request<SezMagia>("PATCH", `${C}/domini/${id}`, b),
   archiviaDominio: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/domini/${id}/${stato(a)}`),
   creaDio: (b: DioCorpo & { nome: string }) => request<SezMagia>("POST", `${C}/dei`, b),

@@ -22,7 +22,9 @@ from conftest import CONTESTI_FINTI, con_risorse, pre_alembic, senza_id_risorse,
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 
 TIPI_DI_SEMPRE = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
-                  "Spatium", "Tempus", "Luce", "Ombra", "Veleno"]  # l'elenco che stava in mech.DAMAGE_TYPES
+                  "Spatium", "Tempus", "Luce", "Ombra", "Sole", "Natura", "Forgia", "Morte", "Tempesta", "Sussurro",
+                  "Veleno"]  # l'elenco che stava in mech.DAMAGE_TYPES, con i domini di D152 (uno per dio)
+DOMINI_D152 = TIPI_DI_SEMPRE[13:21]
 
 
 def cid(client, h, name):
@@ -287,11 +289,13 @@ def controlla_0010(db):
     assert {"tipo_danno_sistema", "tipo_danno_voce_id"} <= colonne("status") and "tipo_danno" not in colonne("status")
     assert "tipo_danno_voce_id" in colonne("status_istanza") and "aspetto" in colonne("risorsa")
     domini = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
-    assert [(d.voce.nome, d.voce.tipo, d.voce.stato) for d in domini] == [("Luce", "dominio", "definita"), ("Ombra", "dominio", "definita")]
+    assert [(d.voce.nome, d.voce.tipo, d.voce.stato) for d in domini] == [(n, "dominio", "definita") for n in DOMINI_D152]
     per_nome = {d.voce.nome: d.voce_id for d in domini}
-    assert [(g.chiave, g.dominio_id) for g in db.scalars(select(Dio).order_by(Dio.voce_id))] == [
-        ("luxor", per_nome["Luce"]), ("solaria", per_nome["Luce"]), ("verdania", per_nome["Luce"]), ("ferrum", per_nome["Luce"]),
-        ("umbranis", per_nome["Ombra"]), ("morteus", per_nome["Ombra"]), ("tempestus", per_nome["Ombra"]), ("venenum", per_nome["Ombra"])]
+    # D152 (0047): ogni dio ha il suo dominio; quelli dei figli derivano da Luce e da Ombra
+    assert [(g.chiave, g.dominio_rif.voce.nome, g.dominio_rif.genitore_id) for g in db.scalars(select(Dio).order_by(Dio.voce_id))] == [
+        ("luxor", "Luce", None), ("solaria", "Sole", per_nome["Luce"]), ("verdania", "Natura", per_nome["Luce"]),
+        ("ferrum", "Forgia", per_nome["Luce"]), ("umbranis", "Ombra", None), ("morteus", "Morte", per_nome["Ombra"]),
+        ("tempestus", "Tempesta", per_nome["Ombra"]), ("venenum", "Sussurro", per_nome["Ombra"])]
     ignis = db.scalar(select(Sfera.voce_id).where(Sfera.codice == "Ignis"))
     st = {s.voce.nome: s for s in db.scalars(select(Status))}
     assert (st["Veleno"].tipo_danno_sistema, st["Veleno"].tipo_danno_voce_id) == (None, st["Veleno"].voce_id)
@@ -439,7 +443,7 @@ def test_one_catalog_source_for_damage_types(client, master):
         assert TD.scelte(tipi) == TIPI_DI_SEMPRE
         origini = [(t["nome"], t["origine"]) for t in tipi["tipi"].values()]
         assert origini[:3] == [("fisico", "sistema"), ("magico", "sistema"), ("puro", "sistema")]
-        assert [o for _, o in origini[3:]] == ["sfera"] * 10 + ["dominio"] * 2 + ["status"]
+        assert [o for _, o in origini[3:]] == ["sfera"] * 10 + ["dominio"] * 8 + ["status"]
         # un nome diventa un riferimento in un punto solo; maiuscole e accenti non contano; un nome qualsiasi no
         ignis, veleno = sfere.per_codice(db, "Ignis").voce_id, status.id_di(db, "Veleno")
         assert TD.risolvi(tipi, "Ignis") == TD.risolvi(tipi, " ignis ") == TD.rif_voce(ignis) == f"voce:{ignis}"
@@ -452,13 +456,15 @@ def test_one_catalog_source_for_damage_types(client, master):
         sfere.crea(db, "Gravitas", elemento="Gravità")
         dei.crea(db, "nox", "Nox", dominio="Crepuscolo")
         db.commit()
-        assert TD.scelte(status.tipi_danno(db)) == [*TIPI_DI_SEMPRE[:13], "Gravitas", "Luce", "Ombra", "Crepuscolo", "Veleno"]
-        assert [d["nome"] for d in dei.domini(db)] == ["Luce", "Ombra", "Crepuscolo"]
+        assert TD.scelte(status.tipi_danno(db)) == [*TIPI_DI_SEMPRE[:13], "Gravitas", *DOMINI_D152, "Crepuscolo", "Veleno"]
+        assert [d["nome"] for d in dei.domini(db)] == [*DOMINI_D152, "Crepuscolo"]
         assert rules.god_of(dei.definizioni(db), key="nox")["domain"] == "Crepuscolo"
-        assert dei.trova_o_crea_dominio(db, "crepuscolo").voce.nome == "Crepuscolo"  # non nasce due volte
+        with pytest.raises(dei.DioNonValido, match="già il dominio di Nox"):  # un dominio è di un dio solo (D152)
+            dei.crea(db, "nox2", "Nox Seconda", dominio="crepuscolo")
     v = client.get("/api/forge/meta", headers=master).json()
-    assert v["mech"]["damage_types"] == [*TIPI_DI_SEMPRE[:13], "Gravitas", "Luce", "Ombra", "Crepuscolo", "Veleno"]
-    assert [g["domain"] for g in v["gods"]] == ["Luce"] * 4 + ["Ombra"] * 4 + ["Crepuscolo"]
+    assert v["mech"]["damage_types"] == [*TIPI_DI_SEMPRE[:13], "Gravitas", *DOMINI_D152, "Crepuscolo", "Veleno"]
+    assert [g["domain"] for g in v["gods"]] == ["Luce", "Sole", "Natura", "Forgia", "Ombra", "Morte", "Tempesta", "Sussurro", "Crepuscolo"]
+    assert [g["domain_root"] for g in v["gods"]] == ["Luce"] * 4 + ["Ombra"] * 4 + ["Luce"]  # Crepuscolo deriva da Luce
     # senza catalogo esistono solo i tre di sistema
     assert MECH.vocabulary()["damage_types"] == ["fisico", "magico", "puro"] and not hasattr(MECH, "DAMAGE_TYPES")
 

@@ -2,12 +2,11 @@
 - D139: arrivare a X apre la richiesta di specializzazione, qualunque sia la via: il Master, un insight, una salita, il
   progresso oltre X. Un livello concesso non chiude cicli (D89): non la apre. Una sola in attesa per istanza;
 - D140: la Fede conta tutta nella potenza di un miracolo, oggetti compresi;
-- D141: un dio creato senza dominio prende «Luce»; il dominio non si svuota, si cambia;
+- D141 (rivista da D152: test_d152.py): il dominio di un dio non si toglie;
 - D143: un PNG ha talenti con le stesse regole dei PG, e il Master li gestisce dalla sua pagina (le stesse rotte)."""
 import pytest
 from sqlalchemy import select
 
-from app import dei
 from app import pg_abilita as PA
 from app.db import SessionLocal
 from app.models import Character, Npc, PgAbilita, Ticket
@@ -128,46 +127,7 @@ def test_an_item_with_faith_raises_the_miracle_power(client, master, p1):
 
 # ================================================================ D141
 
-C = "/api/catalogo"
-
-
-def _luce(db) -> int:
-    return dei.trova_o_crea_dominio(db, "Luce").voce_id
-
-
-def test_a_god_created_without_a_domain_gets_light(client, master):
-    with SessionLocal() as db:
-        g = dei.crea(db, "aurora", "Aurora")
-        assert g.dominio_id == _luce(db) and g.dominio_rif.voce.nome == "Luce"
-        db.rollback()
-    r = client.post(f"{C}/dei", json={"nome": "Entropia"}, headers=master)
-    assert r.status_code == 201, r.text
-    g = next(x for x in r.json()["dei"] if x["nome"] == "Entropia")
-    assert g["dominio"] == "Luce"
-    # «Luce» si ritrova anche rinominata: il nome di prima resta fra gli altri nomi
-    with SessionLocal() as db:
-        luce = _luce(db)
-    assert client.patch(f"{C}/domini/{luce}", json={"nome": "Aurora prima"}, headers=master).status_code == 200
-    r = client.post(f"{C}/dei", json={"nome": "Lucore"}, headers=master)
-    assert next(x for x in r.json()["dei"] if x["nome"] == "Lucore")["dominio_id"] == luce
-
-
-def test_the_domain_of_a_god_cannot_be_emptied_only_changed(client, master):
-    r = client.post(f"{C}/dei", json={"nome": "Entropia"}, headers=master).json()
-    g = next(x for x in r["dei"] if x["nome"] == "Entropia")
-    r = client.patch(f"{C}/dei/{g['id']}", json={"dominio_id": None}, headers=master)
-    assert r.status_code == 422, r.text
-    with SessionLocal() as db:
-        with pytest.raises(dei.DioNonValido, match="dominio"):
-            dei.modifica(db, g["id"], dominio_id=None)
-        ombra = dei.trova_o_crea_dominio(db, "Ombra").voce_id
-        db.rollback()
-    r = client.patch(f"{C}/dei/{g['id']}", json={"dominio_id": ombra}, headers=master)
-    assert r.status_code == 200, r.text
-    assert next(x for x in r.json()["dei"] if x["id"] == g["id"])["dominio"] == "Ombra"
-    # gli altri campi si cambiano senza toccare il dominio
-    r = client.patch(f"{C}/dei/{g['id']}", json={"tono": "Capriccioso"}, headers=master)
-    assert r.status_code == 200 and next(x for x in r.json()["dei"] if x["id"] == g["id"])["dominio"] == "Ombra"
+# Rivista da D152: i test del dominio di un dio nuovo e del dominio che non si toglie sono in test_d152.py.
 
 
 # ================================================================ D143

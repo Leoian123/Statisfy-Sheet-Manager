@@ -337,7 +337,7 @@ def test_player_forge_wizard_sends_a_miracle_request(client, master, p1):
         assert not {"god", "domain", "mech", "effect", "potenza_a", "potenza_b", "abilita_id", "dio_id"} & set(voce.data)
         assert voce.summary == "" and [set(a) for a in voce.data["assignments"]] == [{"char_id", "at", "session"}]
     mostrata = next(e for e in client.get("/api/forge/library?kind=miracles", headers=master).json() if e["id"] == ris["voce_forgia_id"])
-    assert (mostrata["data"]["god"], mostrata["data"]["domain"], mostrata["data"]["potenza_a"]) == ("Solaria", "Luce", 50.0)
+    assert (mostrata["data"]["god"], mostrata["data"]["domain"], mostrata["data"]["potenza_a"]) == ("Solaria", "Sole", 50.0)
     assert mostrata["summary"].startswith("Solaria · Guarigione · Lv 1") and mostrata["data"]["assignments"][0]["name"] == "Kelvin"
     assert mostrata["abilita_id"] == ris["abilita_id"]
     mio = next(a for a in scheda(client, p1, kid)["abilita"] if a["nome"] == "Mano di Solaria")
