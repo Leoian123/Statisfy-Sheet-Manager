@@ -46,7 +46,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 ### Vincolata o no
 
 - Ogni concessione e ogni riga di «Statistiche che dà» è vincolata alla fonte oppure no. Lo decide chi crea o modifica la fonte, per ognuna: non è una regola del motore (D80, D82, D113). — test: `test_passo9.py::test_a_grant_changes_between_bound_and_unbound`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
-- Il predefinito è **non vincolata**: è vincolata solo se lo si dichiara (D80, D82). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`
+- Il predefinito è **non vincolata**: è vincolata solo se lo si dichiara (D80, D82). Per le abilità e gli status di un oggetto il predefinito è «vincolata» (D172). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`
 - **Vincolata**: vale solo finché il personaggio ha la fonte. Si calcola in lettura e segue la definizione della fonte: ciò che si aggiunge arriva, ciò che si toglie sparisce (D6, D80). Esempio: i doni di un demone al suo vicario. — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
 - **Non vincolata**: si consegna una volta, quando il personaggio riceve la fonte, e da lì è sua; resta anche se la fonte se ne va. Esempio: ciò che un guerriero ha imparato (D6, D80). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
 - Non ci sono categorie di concessioni con regole diverse: «tratto» e «dotazione» dicono solo se la cosa è legata alla fonte o consegnata una volta (D80, D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
@@ -83,7 +83,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Ogni concessione può dichiarare un limite di consegne per personaggio; raggiunto il limite, la fonte non consegna più quella cosa. Vuoto vuol dire «senza limite», non zero (D90, D121). — test: `test_d88_d90.py::test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuses`, `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`
 - Il programma conta le consegne ricevute da ciascun personaggio per ciascuna concessione (D90). — test: `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`
 - Uno status riapplicato consegna di nuovo, salvo il limite; l'editor avvisa per uno status senza limite (D90). Vedi status.
-- Un oggetto invece consegna una non vincolata una volta sola per definizione, e l'editor propone «vincolata» per le sue concessioni (D172, D173). Vedi [oggetti](oggetti.md).
+- Un oggetto invece consegna una non vincolata una volta sola per definizione, e l'editor propone «vincolata» per le sue concessioni (D172, D173). Il limite di consegne che la concessione dichiara resta quello; senza, per un oggetto vale 1. Vedi [oggetti](oggetti.md). — test: `test_oggetti_d.py::test_an_unbound_item_grant_is_delivered_once_per_definition`, `test_oggetti_d.py::test_an_item_proposes_bound_grants_of_abilities_and_status_but_never_of_items`
 
 ## Le fonti una per una
 

@@ -32,10 +32,13 @@ export interface SezOggetti {
   /** pacchetto B: da dove l'editor sceglie ciò che l'oggetto concede, le statistiche, l'abilità attiva dell'uso,
    *  gli stati («indossato» per primo: quello proposto) */
   concedibili?: Concedibili; statistiche_catalogo?: StatisticaScelta[];
-  usi?: { id: number; nome: string; archiviata: boolean }[]; stati?: ValeSe[];
+  usi?: { id: number; nome: string; tipo?: string; archiviata: boolean }[]; stati?: ValeSe[];
+  /** D172: come nasce una concessione nuova di abilità o status di un oggetto (vincolata) */
+  vincolata_proposta?: boolean;
   note?: string[];
 }
-export interface UsoCorpo { abilita_id: number; consuma: boolean; vale_se?: ValeSe }
+/** D174: `grado` = il grado a cui l'oggetto esegue l'abilità dell'uso (vuoto = 1) */
+export interface UsoCorpo { abilita_id: number; grado?: number | null; consuma: boolean; vale_se?: ValeSe }
 export interface ComportamentiCorpo {
   statistiche?: RigaStatistica[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; uso?: UsoCorpo | null;
 }
@@ -76,6 +79,14 @@ export const oggettiApi = {
     request<EsitoUso>("POST", `/characters/${charId}/oggetti/${istanza}/usa`, { tiri: {}, ...b }),
   anteprimaUso: (charId: number, istanza: number, b: { bersaglio: BersaglioUso }) =>
     request<AnteprimaUso>("POST", `/characters/${charId}/oggetti/${istanza}/usa/anteprima`, { tiri: {}, ...b }),
+  // D180: il giocatore passa a un altro PG e butta gli oggetti del suo PG (anche una parte della pila)
+  destinatari: (charId: number) => request<{ pg: { id: number; nome: string }[] }>("GET", `/characters/${charId}/oggetti/destinatari`),
+  passa: (charId: number, istanza: number, pg_id: number, quantita?: number) =>
+    request<{ character: Character; note: string[] }>("POST", `/characters/${charId}/oggetti/${istanza}/passa`,
+      { pg_id, ...(quantita != null ? { quantita } : {}) }),
+  butta: (charId: number, istanza: number, quantita?: number) =>
+    request<{ character: Character; note: string[] }>("POST", `/characters/${charId}/oggetti/${istanza}/butta`,
+      quantita != null ? { quantita } : {}),
   // per qualunque portatore (solo Master)
   indossaIstanza: (istanza: number, alternativa?: number) =>
     request<{ tolte: number[]; a: IstanzeDi; note: string[] }>("POST", `/oggetti/istanze/${istanza}/indossa`, alternativa != null ? { alternativa } : {}),

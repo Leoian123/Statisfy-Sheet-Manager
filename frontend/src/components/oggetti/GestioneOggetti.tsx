@@ -2,13 +2,14 @@
    sposta una copia (o una parte della pila) a un altro portatore, toglie una copia (o una quantità).
    Pezzi a sé, da montare dove il Master lavora: la plancia, l'archivio dei PNG, la scheda del PG, il catalogo.
    Nessuno di loro sa che cosa è un oggetto «di una categoria»: tutto per id, le regole le applica il server
-   (app/oggetti.py). L'inventario del PG (components/Inventory.tsx) li può montare per riga con <AzioniIstanza>. */
+   (app/oggetti.py). L'inventario del PG (components/Inventory.tsx) li può montare per riga con <AzioniIstanza>.
+   D180: il giocatore passa ad altri PG e butta le copie del suo PG con <AzioniGiocatore> (rotte della scheda). */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { oggettiApi, type DefinizioneOggetto, type IstanzeDi, type SezOggetti, type TipoPortatore } from "../../api/oggetti";
-import type { IstanzaOggetto } from "../../api/types";
+import type { Character, IstanzaOggetto } from "../../api/types";
 import { cerca } from "../../lib/catalogo";
 import {
   TIPO_PORTATORE, altriPortatori, chiavePortatore, daChiave, dettaglioIstanza, dettaglioOggetto, inCategoria,
@@ -286,6 +287,103 @@ export function AzioniIstanza({ istanza, da, onFatto }: { istanza: IstanzaOggett
               onClick={() => setAperta("togli")}>✕</button>
       {aperta === "sposta" && <SpostaIstanza istanza={istanza} da={da} chiudi={() => setAperta(null)} onFatto={onFatto} />}
       {aperta === "togli" && <TogliIstanza istanza={istanza} da={da} chiudi={() => setAperta(null)} onFatto={onFatto} />}
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- il giocatore (D180) */
+
+/** Dopo un gesto del giocatore: la scheda di adesso e le note del server. */
+export type DopoGestoPg = (r: { character: Character; note: string[] }) => void;
+
+/** D180: il giocatore passa una copia del suo PG (o una parte della pila) a un altro PG. Arriva nella borsa. */
+function PassaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome: string }; istanza: IstanzaOggetto; chiudi: () => void; onFatto: DopoGestoPg }) {
+  const [scelte, setScelte] = useState<{ id: number; nome: string }[] | null>(null);
+  const [errScelte, setErrScelte] = useState<string | null>(null);
+  const [chi, setChi] = useState("");
+  const [q, setQ] = useState(String(istanza.quantita));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    oggettiApi.destinatari(pg.id).then((r) => { if (vivo) setScelte(r.pg); }).catch((e) => { if (vivo) setErrScelte(errorText(e)); });
+    return () => { vivo = false; };
+  }, [pg.id]);
+  const n = istanza.quantita > 1 ? quantita(q, istanza.quantita) : 1;
+  const guasto = !chi ? "Scegli a chi lo passi." : n == null ? `La quantità va da 1 a ${istanza.quantita}.` : "";
+  async function passa() {
+    if (guasto || n == null) return;
+    setBusy(true); setErr(null);
+    try {
+      onFatto(await oggettiApi.passa(pg.id, istanza.id, Number(chi), n < istanza.quantita ? n : undefined));
+      chiudi();
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <Finestra titolo={`Passa «${istanza.nome}»`} chiudi={chiudi} piede={<>
+      <span className="hint bad" role="alert">{busy ? "" : guasto}</span>
+      <button type="button" className="btn" onClick={chiudi}>Annulla</button>
+      <button type="button" className="btn primary" disabled={busy || !!guasto} onClick={passa}>Passa</button>
+    </>}>
+      <p className="small muted ogg-testo">Da {pg.nome}{istanza.quantita > 1 ? ` (ne ha ${istanza.quantita})` : ""} a un altro PG: arriva nella sua borsa{istanza.indossata.length ? ", e adesso è indossato: te lo togli" : ""}. Ciò che l'oggetto dava segue chi lo ha.</p>
+      <div className="ogg-campi">
+        {errScelte ? <InlineError message={errScelte} /> : !scelte ? <Loading /> : (
+          <div className="field">
+            <label className="label" htmlFor="ogg-pa-chi">A chi</label>
+            <select id="ogg-pa-chi" className="input" value={chi} onChange={(e) => setChi(e.target.value)}>
+              <option value="">Scegli…</option>
+              {scelte.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>
+          </div>
+        )}
+        {istanza.quantita > 1 && <CampoQuantita id="ogg-pa-q" value={q} onChange={setQ} max={istanza.quantita} title="Tutta la pila, o una parte" />}
+      </div>
+      <InlineError message={err} />
+    </Finestra>
+  );
+}
+
+/** D180: il giocatore butta una copia del suo PG (o una parte della pila): esce dall'inventario. */
+function ButtaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome: string }; istanza: IstanzaOggetto; chiudi: () => void; onFatto: DopoGestoPg }) {
+  const [q, setQ] = useState(String(istanza.quantita));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const n = istanza.quantita > 1 ? quantita(q, istanza.quantita) : 1;
+  const guasto = n == null ? `La quantità va da 1 a ${istanza.quantita}.` : "";
+  async function butta() {
+    if (n == null) return;
+    setBusy(true); setErr(null);
+    try {
+      onFatto(await oggettiApi.butta(pg.id, istanza.id, n < istanza.quantita ? n : undefined));
+      chiudi();
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <Finestra titolo={`Butta «${istanza.nome}»`} chiudi={chiudi} piede={<>
+      <span className="hint bad" role="alert">{guasto}</span>
+      <button type="button" className="btn" onClick={chiudi}>Annulla</button>
+      <button type="button" className="btn danger" disabled={busy || !!guasto} onClick={butta}>Butta</button>
+    </>}>
+      <p className="small ogg-testo">Le copie buttate escono dall'inventario di {pg.nome}: non vanno a nessuno e non si recuperano. Per darle a un altro PG usa «Passa».</p>
+      {istanza.quantita > 1 && <div className="ogg-campi"><CampoQuantita id="ogg-bu-q" value={q} onChange={setQ} max={istanza.quantita} title="Tutta la pila, o una parte" /></div>}
+      <InlineError message={err} />
+    </Finestra>
+  );
+}
+
+/** I due comandi del giocatore su una copia del suo PG (D180): passa a un altro PG, butta. */
+export function AzioniGiocatore({ pg, istanza, onFatto, disabled }: {
+  pg: { id: number; nome: string }; istanza: IstanzaOggetto; onFatto: DopoGestoPg; disabled?: boolean;
+}) {
+  const [aperta, setAperta] = useState<"passa" | "butta" | null>(null);
+  return (
+    <>
+      <button type="button" className="btn ghost icon" disabled={disabled} aria-label={`Passa ${istanza.nome}`}
+              title="Passa a un altro PG (anche una parte della pila)" onClick={() => setAperta("passa")}>⇄</button>
+      <button type="button" className="btn ghost icon" disabled={disabled} aria-label={`Butta ${istanza.nome}`}
+              title="Butta (anche una parte della pila)" onClick={() => setAperta("butta")}>✕</button>
+      {aperta === "passa" && <PassaIstanza pg={pg} istanza={istanza} chiudi={() => setAperta(null)} onFatto={onFatto} />}
+      {aperta === "butta" && <ButtaIstanza pg={pg} istanza={istanza} chiudi={() => setAperta(null)} onFatto={onFatto} />}
     </>
   );
 }

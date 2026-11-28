@@ -2,15 +2,16 @@
 // mostra gli slot e ciò che li occupa, la borsa il resto. Il proprietario del PG o il Master indossa (in una delle
 // alternative di slot della definizione: ciò che occupava quegli slot torna nella borsa), toglie e usa (l'abilità
 // attiva che la definizione indica, D166; se consuma, si toglie una copia). I requisiti non raggiunti si mostrano e
-// non vietano nulla (D10, D30). Dare, spostare e togliere li fa il Master: su ogni riga le azioni del pacchetto C
-// (components/oggetti/GestioneOggetti.tsx), «Dai oggetto» nell'intestazione della scheda.
+// non vietano nulla (D10, D30). Dare dal catalogo, spostare e togliere li fa il Master: su ogni riga le azioni del
+// pacchetto C (components/oggetti/GestioneOggetti.tsx), «Dai oggetto» nell'intestazione della scheda. Il giocatore
+// passa a un altro PG e butta le copie del suo PG (D180: «Passa», «Butta» su ogni riga).
 import { useState } from "react";
 import { errorText } from "../api/client";
 import { oggettiApi, type BersaglioUso } from "../api/oggetti";
 import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
-import { AzioniIstanza } from "./oggetti/GestioneOggetti";
+import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { useToast } from "./Toast";
 
 const nf = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString("it-IT");
@@ -51,6 +52,12 @@ export function Inventory({ c, onChange, master, onReload }: {
     fai(() => oggettiApi.indossa(c.id, x.id, alt), `${x.nome}: indossato.`);
   const togli = (x: IstanzaOggetto) => fai(() => oggettiApi.toglidiDosso(c.id, x.id), `${x.nome}: nella borsa.`);
   const pronto = !!onChange && !busy;
+  // D180: dopo «Passa» o «Butta» del giocatore, la scheda di adesso e ciò che è successo
+  const dopoGiocatore = (x: IstanzaOggetto) => (r: { character: Character; note: string[] }) => {
+    onChange?.(r.character);
+    setLog(r.note);
+    toast("OGGETTI", [`${x.nome}: fatto.`, ...r.note]);
+  };
 
   function Azioni({ x }: { x: IstanzaOggetto }) {
     const alt = x.slot ?? [];
@@ -93,6 +100,7 @@ export function Inventory({ c, onChange, master, onReload }: {
         <span className="row" style={{ gap: 4 }}>
           <Azioni x={x} />
           {master && <AzioniIstanza istanza={x} da={{ tipo: "pg", id: c.id, nome: c.name }} onFatto={() => onReload?.()} />}
+          {!master && onChange && <AzioniGiocatore pg={{ id: c.id, nome: c.name }} istanza={x} disabled={busy} onFatto={dopoGiocatore(x)} />}
         </span>
       </span>
     );

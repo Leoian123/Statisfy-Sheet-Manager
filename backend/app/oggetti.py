@@ -23,8 +23,14 @@ e ciò che un oggetto fa (pacchetto B).
   spostare, togliere, indossare, consumare) lo dice alle concessioni (`_cambio`): ciò che è non vincolato si consegna
   quando lo stato comincia, ciò che è vincolato vale finché lo stato dura. La stessa abilità da più oggetti è una sola
   istanza (app/concessioni.py `allinea`).
-- **L'uso** (D165, D166): un'abilità attiva del catalogo indicata dalla definizione (`uso_id`), con la sua meccanica,
-  i suoi costi, la sua ricarica e i suoi bersagli; si usa mentre è indossato o mentre è posseduto (`uso_vale_se`).
+- **L'uso** (D165, D166, D174): un'abilità del catalogo che si usa (attiva, skill o incantesimo) indicata dalla
+  definizione (`uso_id`), con la sua meccanica, i suoi costi, la sua ricarica e i suoi bersagli, eseguita al grado
+  scritto sulla definizione (`uso_grado`): il grado e le sfere di chi la usa non contano; si usa mentre è indossato o
+  mentre è posseduto (`uso_vale_se`).
+- **Una sola consegna e «vincolata» proposta** (D172, D173): registrandosi come fonte l'oggetto dichiara che le sue
+  concessioni di abilità e status nascono vincolate e che una non vincolata si consegna una volta per personaggio.
+- **I requisiti** si guardano senza ciò che l'oggetto stesso dà (D177).
+- **Il giocatore** passa ad altri PG e butta le copie del suo PG (D180), con `sposta` e `togli` (routers/oggetti_pg.py).
   Il motore la riceve fra le azioni del portatore (`usi_per_motore`) e la esegue come ogni abilità. Se l'uso
   consuma (`uso_consuma`), usarlo toglie una copia (`consuma`): a zero l'istanza sparisce. L'arma è un oggetto il cui
   uso è un attacco: chi ne impugna due ha due attacchi; senza, resta l'attacco base (D165).
@@ -59,7 +65,11 @@ STATI = (INDOSSATO, POSSEDUTO)
 assert set(STATI) == set(_VALE_SE)
 TIPO_FONTE = "oggetto"
 PREFISSO_USO = "ogg:"  # la chiave nel motore dell'uso di un'istanza: "ogg:<id dell'istanza>"
-TIPO_USO = "attiva"  # l'uso di un oggetto è un'abilità attiva del catalogo (D166: segue le regole di ogni azione)
+# D166, D174: l'uso di un oggetto è un'abilità del catalogo che si usa (segue le regole di ogni azione): un'attiva,
+# una skill o un incantesimo (una pergamena lancia proprio quell'incantesimo). Una passiva non si usa. Un miracolo
+# no: la sua potenza dipende dalla Fede di chi lo invoca, e per un oggetto non è deciso (DA_RIVEDERE, «Oggetti»)
+TIPI_USO = ("attiva", "skill", "incantesimo")
+GRADO_USO_MAX = 99  # come il grado di una concessione (app/concessioni.py)
 CON_ATTACCO = "attacco"  # il tipo di meccanica di un attacco: un oggetto indossato con un uso così è un'arma (D165)
 
 # ---------------------------------------------------------------- seed (D159, D169, D161)
@@ -482,7 +492,7 @@ def _uso_out(o: Oggetto, nomi: dict[int, Voce] | None = None) -> dict | None:
         return None
     v = (nomi or {}).get(o.uso_id)
     return {"abilita_id": o.uso_id, "nome": v.nome if v is not None else "", "consuma": bool(o.uso_consuma),
-            "vale_se": o.uso_vale_se}
+            "vale_se": o.uso_vale_se, "grado": o.uso_grado}
 
 
 # ---------------------------------------------------------------- portatori e istanze
@@ -770,27 +780,33 @@ def comportamenti(db: Session, oggetto_id: int, *, concessioni_=_MANCA, bonus=_M
 
 
 def _imposta_uso(db: Session, o: Oggetto, uso) -> None:
-    """L'uso (D165, D166): un'abilità attiva del catalogo, per id, con la sua meccanica (costi, ricarica, bersagli,
-    tipo di danno obbligatorio: D127, lo controlla chi la salva); `consuma` = usarlo toglie una copia; `vale_se` =
-    si usa mentre è indossato o mentre è posseduto (vuoto: indossato se l'oggetto si indossa, altrimenti posseduto)."""
+    """L'uso (D165, D166, D174): un'abilità del catalogo che si usa (`TIPI_USO`: un'attiva, una skill, un
+    incantesimo), per id, con la sua meccanica (costi, ricarica, bersagli, tipo di danno obbligatorio: D127, lo
+    controlla chi la salva); `grado` = il grado a cui l'oggetto la esegue (vuoto = 1): il grado e le sfere di chi la
+    usa non contano (D174); `consuma` = usarlo toglie una copia; `vale_se` = si usa mentre è indossato o mentre è
+    posseduto (vuoto: indossato se l'oggetto si indossa, altrimenti posseduto)."""
     if uso is None:
-        o.uso_id, o.uso_consuma, o.uso_vale_se = None, False, None
+        o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = None, False, None, None
         return
     if not isinstance(uso, dict):
-        raise OggettoNonValido("Uso: {abilita_id, consuma, vale_se}, oppure vuoto.")
+        raise OggettoNonValido("Uso: {abilita_id, grado, consuma, vale_se}, oppure vuoto.")
     a = db.get(Abilita, _id(uso.get("abilita_id"))) if _id(uso.get("abilita_id")) is not None else None
     if a is None:
         raise OggettoNonValido("Uso: l'abilità indicata non è nel catalogo.")
-    if a.sottotipo != TIPO_USO:
-        raise OggettoNonValido(f"Uso: «{a.voce.nome}» non è un'abilità attiva. L'uso di un oggetto è un'abilità "
-                               "attiva del catalogo, con la sua meccanica (D166).")
+    if a.sottotipo not in TIPI_USO or (a.mech or {}).get("tipo") == "passiva":
+        raise OggettoNonValido(f"Uso: «{a.voce.nome}» non si usa. L'uso di un oggetto è un'abilità del catalogo che "
+                               "si usa: un'attiva, una skill o un incantesimo, con la sua meccanica (D166, D174).")
+    grado = uso.get("grado")
+    if grado is not None and (isinstance(grado, bool) or not isinstance(grado, int)
+                              or not 1 <= grado <= GRADO_USO_MAX):
+        raise OggettoNonValido(f"Uso: il grado è un intero da 1 a {GRADO_USO_MAX}, oppure vuoto (1).")
     consuma = uso.get("consuma", False)
     if not isinstance(consuma, bool):
         raise OggettoNonValido("Uso: «consuma» è sì o no.")
     vale_se = uso.get("vale_se") or (INDOSSATO if alternative_di(db, [o.voce_id]).get(o.voce_id) else POSSEDUTO)
     if vale_se not in STATI:
         raise OggettoNonValido(f"Uso: «quando si usa» è uno fra {', '.join(STATI)}.")
-    o.uso_id, o.uso_consuma, o.uso_vale_se = a.voce_id, consuma, vale_se
+    o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = a.voce_id, consuma, vale_se, grado
 
 
 # ---------------------------------------------------------------- indossare e togliere (D163, D6)
@@ -852,7 +868,8 @@ def togli_di_dosso(db: Session, istanza_id: int, *, note: list[str] | None = Non
 
 def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list[dict]]:
     """**I requisiti che il portatore non raggiunge**, per definizione: {id: [{statistica_id, codice, richiesto,
-    attuale}]}. Il totale è quello della scheda (la funzione unica, con ogni modificatore che il portatore ha); il
+    attuale}]}. Il totale è quello della scheda (la funzione unica, con ogni modificatore che il portatore ha) **senza
+    ciò che dà l'oggetto stesso** (D177: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25); il
     livello è una riga con `statistica_id` vuoto e codice «Livello». Il sistema calcola e mostra, non vieta (D10,
     D30): nessuna funzione legge questo elenco per decidere qualcosa. Una statistica che il portatore non ha vale 0."""
     ids = sorted({i for i in oggetto_ids if i is not None})
@@ -863,11 +880,22 @@ def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list
                if o.livello_richiesto is not None}
     if not req and not livelli:
         return {}
-    totali: dict[int, float] = {}
+    totali: dict[int, dict[int, float]] = {}  # {oggetto: {statistica: totale senza ciò che quell'oggetto dà}}
     if req and isinstance(p, (Character, Npc)):
         from . import modificatori as MOD, rules, statistiche  # import locale: il calcolo della scheda
-        scheda = rules.con_modificatori({"stats": statistiche.del_portatore(db, p)}, MOD.del_portatore(db, p))
-        totali = {r["stat_id"]: rules.num(rules.stat_total(r)) for r in scheda["stats"] if r.get("stat_id") is not None}
+        righe_stat, mods = statistiche.del_portatore(db, p), MOD.del_portatore(db, p)
+
+        def senza(oid: int | None) -> dict[int, float]:
+            # D177: il confronto si fa senza i contributi dell'oggetto di cui si guardano i requisiti: le righe che
+            # valgono perché il portatore ha quell'oggetto (vincolate, con l'oggetto come fonte). Ciò che l'oggetto
+            # ha già consegnato (non vincolato) è del personaggio (D80) e conta
+            tenuti = [m for m in mods if not ((m.get("origine") or {}).get("fonte_id") == oid
+                                              and (m.get("origine") or {}).get("vincolata"))] if oid else mods
+            scheda = rules.con_modificatori({"stats": righe_stat}, tenuti)
+            return {r["stat_id"]: rules.num(rules.stat_total(r)) for r in scheda["stats"] if r.get("stat_id") is not None}
+        dell_oggetto = {(m.get("origine") or {}).get("fonte_id") for m in mods if (m.get("origine") or {}).get("vincolata")}
+        tutti = senza(None)
+        totali = {oid: senza(oid) if oid in dell_oggetto else tutti for oid in req}
     codici = {s.voce_id: s.codice for s in db.scalars(select(Statistica).where(
         Statistica.voce_id.in_({r.statistica_id for rr in req.values() for r in rr})))} if req else {}
     livello = getattr(p, "level", None)
@@ -878,7 +906,7 @@ def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list
         if oid in livelli and (livello or 0) < livelli[oid]:
             righe.append({"statistica_id": None, "codice": "Livello", "richiesto": livelli[oid], "attuale": livello or 0})
         for r in sorted(req.get(oid, []), key=lambda r: r.statistica_id):
-            attuale = totali.get(r.statistica_id, 0)
+            attuale = totali.get(oid, {}).get(r.statistica_id, 0)
             if attuale < r.valore:
                 righe.append({"statistica_id": r.statistica_id, "codice": codici.get(r.statistica_id, ""),
                               "richiesto": _pulito(r.valore), "attuale": _pulito(float(attuale))})
@@ -901,16 +929,17 @@ def istanza_di_chiave(testo) -> int | None:
 def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     """**Gli usi degli oggetti del portatore, per il motore** (D165, D166), nella forma delle abilità che riceve
     (engine.py, «Abilità»): uno per istanza che si può usare adesso (indossata, se l'uso vale «mentre indossato»), con
-    la meccanica dell'abilità attiva indicata dalla definizione. `id` = «ogg:<id dell'istanza>»: due spade sono due
-    attacchi. Ricarica e usi sono dell'abilità (D86: `abilita_id`), come per ogni sua istanza. Il nome è quello
-    dell'oggetto (con l'abilità, se si chiama diversamente)."""
+    la meccanica dell'abilità indicata dalla definizione, al grado scritto sull'oggetto (D174). `id` = «ogg:<id
+    dell'istanza>»: due spade sono due attacchi. Ricarica e usi sono dell'abilità (D86, D176: `abilita_id`), come per
+    ogni sua istanza: due oggetti con lo stesso uso vanno in ricarica insieme. Il nome è quello dell'oggetto (con
+    l'abilità, se si chiama diversamente)."""
     if not isinstance(p, (Character, Npc)) or p.id is None:
         return []
     righe = [r for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id))
              if r.oggetto.uso_id is not None and (r.oggetto.uso_vale_se != INDOSSATO or r.alternativa is not None)]
     if not righe:
         return []
-    from . import abilita as AB, mech as MECH, uso as USO  # import locale: il motore e le abilità
+    from . import abilita as AB, mech as MECH, tipi_danno as TD, uso as USO  # import locale: il motore e le abilità
     tab = AB.tabella(db)
     quante: dict[int, int] = {}
     for r in righe:
@@ -922,7 +951,16 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         a = db.get(Abilita, o.uso_id)
         if a is None or not a.mech:
             continue
-        m, errori = MECH.parse(dict(a.mech))
+        grezza = dict(a.mech)
+        # D174: il grado è quello scritto sull'oggetto (vuoto = 1); per un incantesimo è anche il grado in ognuna delle
+        # sue sfere, qualunque sia quello di chi lo usa (anche senza la sfera). Le etichette comprendono le sfere,
+        # per riferimento, come per l'incantesimo conosciuto (app/uso.py `per_motore`, D3)
+        grado = int(o.uso_grado or 1)
+        sfere = [s.sfera_id for s in a.sfere] if a.sottotipo == "incantesimo" else []
+        if sfere:
+            grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
+                                                      *(TD.rif_voce(s) for s in sfere)]))[:12]
+        m, errori = MECH.parse(grezza)
         if m is None or errori:
             continue
         salvata = MECH.dump(m)
@@ -932,8 +970,10 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         if quante[o.voce_id] > 1:
             nome += f" ({visti[o.voce_id]}ª copia)"
         out.append({"id": f"{PREFISSO_USO}{r.id}", "oggetto_istanza_id": r.id, "oggetto_id": o.voce_id,
-                    "abilita_id": a.voce_id, "tipo_abilita": a.sottotipo, "fonte": "oggetto", "grado": 1,
-                    "efficacia": 1, "nome": nome, "mech": salvata,
+                    "abilita_id": a.voce_id, "tipo_abilita": a.sottotipo, "fonte": "oggetto", "grado": grado,
+                    "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
+                    **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
+                    **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})
@@ -1004,8 +1044,12 @@ def da_equip_di_prima(db: Session, x: dict, *, creata_da: int | None = None) -> 
 
 
 # Gli oggetti sono fonti di concessioni (D164), come titoli e talenti: chi ne ha una copia riceve ciò che concedono,
-# nello stato in cui la ha (posseduta, indossata).
-concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI, detentori_in=_detentori_in)
+# nello stato in cui la ha (posseduta, indossata). D172: le sue concessioni di abilità e status nascono vincolate, se
+# non dicono altro. D173: una non vincolata si consegna una volta sola per personaggio e per definizione (la prima
+# volta che entra nello stato dichiarato, con qualunque copia): rimettere l'oggetto o indossarne un'altra copia non
+# consegna di nuovo.
+concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI, detentori_in=_detentori_in,
+                           vincolata_proposta=True, una_consegna=True)
 
 
 # ---------------------------------------------------------------- seed

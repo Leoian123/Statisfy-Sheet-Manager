@@ -121,12 +121,14 @@ class ConcessioneNonValida(ValueError):
 
 class RigaIn(BaseModel):
     """Una concessione come la manda un editor. `id` = la riga che si sta correggendo; senza, è nuova.
-    `vincolata`: vera = vale solo finché il personaggio ha la fonte; falsa (predefinito) = consegnata, e resta.
+    `vincolata`: vera = vale solo finché il personaggio ha la fonte; falsa = consegnata, e resta. Non indicata: la
+    proposta del tipo di fonte (`registra_fonte`, `vincolata_proposta`): falsa per ogni fonte (D80), vera per le
+    abilità e gli status di un oggetto (D172); un oggetto concesso mai (D170).
     `limite_consegne` (D90): quante volte al massimo uno stesso personaggio la riceve; vuoto = senza limite."""
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     oggetto_id: int
-    vincolata: bool = False
+    vincolata: bool | None = None
     parametri: dict[str, Any] | None = None
     limite_consegne: int | None = Field(None, ge=1, le=LIMITE_MAX)
     # D164: per una fonte che ha stati (un oggetto) quando la concessione vale; vuoto = il primo dichiarato
@@ -138,7 +140,8 @@ class BonusIn(BaseModel):
     """**Un bonus scritto nell'editor di una fonte** (D82, «+5 Forza»): con un solo gesto nasce l'abilità passiva che
     porta quei modificatori e la concessione che la dà. `nome` = il nome della passiva (senza, lo propone il
     programma dal nome della fonte e dal bonus); `descrizione` = quella della passiva (senza: «Bonus di …»);
-    `modificatori` come nell'editor di una passiva. `vincolata` non indicata: falsa, per ogni fonte (D82)."""
+    `modificatori` come nell'editor di una passiva. `vincolata` non indicata: la proposta del tipo di fonte, falsa
+    per ogni fonte (D82) tranne un oggetto (D172: la passiva è un'abilità che l'oggetto concede)."""
     model_config = ConfigDict(extra="forbid")
     nome: str | None = Field(None, min_length=1, max_length=NOME_MAX)
     descrizione: str | None = Field(None, max_length=4000)
@@ -164,6 +167,8 @@ class _Fonte(NamedTuple):
     vincolati: Callable[[Session, int], list]         # (db, voce_id)   -> per chi valgono le sue concessioni vincolate
     stati: tuple[str, ...] = ()                       # D164: gli stati in cui la fonte si detiene (un oggetto)
     detentori_in: Callable[[Session, int, str], list] | None = None  # (db, voce_id, stato) -> chi la detiene così
+    vincolata_proposta: bool = False                  # D172: come nasce una concessione di abilità o status non indicata
+    una_consegna: bool = False                        # D173: una non vincolata si consegna una volta per personaggio
 
 
 # {tipo di voce della fonte: _Fonte}. Ogni fonte è {voce_id, tipo, nome, acquisito_at}; una fonte con stati porta in
@@ -174,7 +179,8 @@ _FONTI: dict[str, _Fonte] = {}
 def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], detentori: Callable[[Session, int], list],
                    *, vincolanti: Callable[[Session, Any], list[dict]] | None = None,
                    vincolati: Callable[[Session, int], list] | None = None, stati: tuple[str, ...] = (),
-                   detentori_in: Callable[[Session, int, str], list] | None = None) -> None:
+                   detentori_in: Callable[[Session, int, str], list] | None = None,
+                   vincolata_proposta: bool = False, una_consegna: bool = False) -> None:
     """`detenute` / `detentori`: chi **ha ricevuto** la fonte (a loro si consegnano le concessioni non vincolate).
     `vincolanti` / `vincolati`: per chi le concessioni **vincolate** valgono adesso. Sono la stessa cosa per titoli,
     talenti e razza; per le classi no (D80): si detengono tutte le classi acquisite, ma vincolano solo l'attuale e
@@ -182,9 +188,14 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
     **Gli stati (D164)**: una fonte può detenersi in più modi (un oggetto: posseduto, e in più indossato). Li dichiara
     `stati` (il primo è quello che un editor propone); ogni fonte detenuta porta allora `stati`, quelli in cui il
     portatore la detiene adesso, e ogni concessione e ogni riga di statistica di quella fonte dice in quale stato
-    vale (`vale_se`). `detentori_in` = chi la detiene in quello stato. Il motore non chiede da dove viene."""
+    vale (`vale_se`). `detentori_in` = chi la detiene in quello stato. Il motore non chiede da dove viene.
+    **La proposta (D172)**: `vincolata_proposta` = come nasce una concessione di abilità o di status che non dice se
+    è vincolata (un oggetto: vincolata; le altre fonti: no, D80). Un oggetto concesso non è mai vincolato (D170).
+    **Una consegna sola (D173)**: con `una_consegna` ogni concessione non vincolata (e ogni riga di statistica non
+    vincolata) della fonte si consegna una volta per personaggio: la prima volta che la riceve, in qualunque stato e
+    con qualunque copia. È il limite di consegne di D90 che vale 1 quando la concessione non ne dichiara uno."""
     _FONTI[tipo] = _Fonte(detenute, detentori, vincolanti or detenute, vincolati or detentori, tuple(stati),
-                          detentori_in)
+                          detentori_in, vincolata_proposta, una_consegna)
 
 
 def _fonti_registrate() -> dict[str, _Fonte]:
@@ -196,6 +207,27 @@ def stati_di(tipo: str) -> tuple[str, ...]:
     """Gli stati in cui una fonte di quel tipo si detiene (D164); vuoto per le fonti che non ne hanno."""
     f = _fonti_registrate().get(tipo)
     return f.stati if f is not None else ()
+
+
+def vincolata_proposta(tipo: str) -> bool:
+    """Come nasce una concessione di abilità o di status di quel tipo di fonte che non dice se è vincolata (D172)."""
+    f = _fonti_registrate().get(tipo)
+    return f.vincolata_proposta if f is not None else False
+
+
+def una_consegna(tipo: str) -> bool:
+    """Le non vincolate di quel tipo di fonte si consegnano una volta per personaggio (D173)?"""
+    f = _fonti_registrate().get(tipo)
+    return f.una_consegna if f is not None else False
+
+
+def limite_di(db: Session, c: Concessione) -> int | None:
+    """**Il limite di consegne che vale per la concessione** (D90, D173): quello che dichiara; senza, 1 per una fonte
+    che consegna una volta sola (un oggetto), altrimenti nessuno."""
+    if c.limite_consegne is not None:
+        return c.limite_consegne
+    v = db.get(Voce, c.fonte_id)
+    return 1 if v is not None and una_consegna(v.tipo) else None
 
 
 def vale_nello_stato(fonte: Mapping, vale_se: str | None) -> bool:
@@ -369,17 +401,19 @@ def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
     for g in righe:
         if not isinstance(g, Mapping):
             raise ConcessioneNonValida("Concessione: un oggetto con ciò che si concede e come.")
-        oid, vincolata = g.get("oggetto_id"), g.get("vincolata", False)
+        oid, vincolata = g.get("oggetto_id"), g.get("vincolata")
         if isinstance(oid, bool) or not isinstance(oid, int):
             raise ConcessioneNonValida("Concessione: ciò che si concede si indica con il suo id.")
         if "modo" in g:
             raise ConcessioneNonValida("Concessione: «tratto» e «dotazione» non ci sono più. Indica «vincolata»: "
                                        "vera o falsa.")
-        if not isinstance(vincolata, bool):
-            raise ConcessioneNonValida("Concessione: «vincolata» è vero o falso.")
         ogg = db.get(Voce, oid)
         if ogg is None or ogg.tipo not in OGGETTI:
             raise ConcessioneNonValida("Concessione: si concede un'abilità, uno status o un oggetto del catalogo.")
+        if vincolata is None:  # D172: la proposta del tipo di fonte; un oggetto concesso mai (D170)
+            vincolata = ogg.tipo != "oggetto" and vincolata_proposta(fonte.tipo)
+        if not isinstance(vincolata, bool):
+            raise ConcessioneNonValida("Concessione: «vincolata» è vero o falso.")
         if ogg.id == fonte.id:
             raise ConcessioneNonValida("Concessione: una voce non concede se stessa.")
         if oid in visti:
@@ -697,7 +731,7 @@ def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[C
         # D164: chi detiene la fonte nello stato in cui la concessione vale (un oggetto indossato, o posseduto)
         for p in (detentori if c.vale_se is None else detentori_nello_stato(db, v, c.vale_se)):
             if (c.id, type(p).__name__, p.id) in diventate:
-                if not CG.esaurita(db, p, c.id, c.limite_consegne):
+                if not CG.esaurita(db, p, c.id, limite_di(db, c)):
                     CG.segna(db, p, c.id)
                 continue
             note += _consegna(db, p, c, v.nome, applicata_da=applicata_da, zitta=True)
@@ -712,7 +746,8 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
     vincolata?, modificatori}] nasce un'abilità passiva che porta quei modificatori (app/abilita.py,
     app/modificatori.py) e la concessione che la dà, nella stessa transazione. È una comodità: nel modello esiste
     solo la passiva, che dopo si modifica da Mondo → Abilità come ogni altra. Ritorna le note.
-    La concessione nasce non vincolata se `vincolata` non è indicata, **per ogni fonte** (D82, D113)."""
+    Se `vincolata` non è indicata la concessione nasce come propone il tipo di fonte: non vincolata per ogni fonte
+    (D82, D113), vincolata per un oggetto (D172)."""
     from . import abilita as AB  # import locale: le abilità non conoscono le concessioni
     v = _fonte(db, fonte)
     if bonus is None:
@@ -727,8 +762,8 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
         if not isinstance(b, Mapping) or not b.get("modificatori"):
             raise ConcessioneNonValida("Bonus: indica almeno un modificatore.")
         vincolata = b.get("vincolata")
-        if vincolata is None:
-            vincolata = False
+        if vincolata is None:  # D82: falsa per ogni fonte; D172: un oggetto propone «vincolata»
+            vincolata = vincolata_proposta(v.tipo)
         if not isinstance(vincolata, bool):
             raise ConcessioneNonValida("Bonus: «vincolata» è vero o falso.")
         vale_se = vale_se_di(v, b.get("vale_se"), ConcessioneNonValida)  # D164
@@ -869,9 +904,11 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
     maturato sull'istanza nata da un prestito, che la consegna conferma."""
     o = db.get(Voce, c.oggetto_id)
     par = c.parametri or {}
-    if CG.esaurita(db, p, c.id, c.limite_consegne):
-        return [] if zitta else [f"«{o.nome}» ({fonte}): {p.name} l'ha già ricevuta {c.limite_consegne} "
-                                 f"volt{'a' if c.limite_consegne == 1 else 'e'}, il limite: nessuna consegna."]
+    limite = limite_di(db, c)  # D90; D173: una volta sola per una fonte che lo dichiara (un oggetto)
+    if CG.esaurita(db, p, c.id, limite):
+        # D173: rimettere un oggetto non è una consegna mancata, non c'è nulla da dire
+        return [] if zitta or c.limite_consegne is None else [f"«{o.nome}» ({fonte}): {p.name} l'ha già ricevuta {limite} "
+                                 f"volt{'a' if limite == 1 else 'e'}, il limite: nessuna consegna."]
     if o.tipo == "abilita":
         grado = int(par.get("grado") or 1)
         sue = PA.tenute(db, p, o.id)

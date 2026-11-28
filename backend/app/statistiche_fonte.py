@@ -259,6 +259,13 @@ def _dona(db: Session, p: Portatore, v: Voce, righe: Iterable[FonteStatistica]) 
     righe = list(righe)
     if col is None or p.id is None or not righe:
         return []
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    if concessioni.una_consegna(v.tipo):  # D173: una volta sola per personaggio (un oggetto), con qualunque copia
+        gia = set(db.scalars(select(DonoStatistica.fonte_statistica_id).where(
+            getattr(DonoStatistica, col) == p.id, DonoStatistica.fonte_statistica_id.in_([r.id for r in righe]))))
+        righe = [r for r in righe if r.id not in gia]
+        if not righe:
+            return []
     nomi = _nomi_statistiche(db, {r.statistica_id for r in righe})
     ora = _ora()
     for r in righe:
@@ -271,7 +278,8 @@ def _dona(db: Session, p: Portatore, v: Voce, righe: Iterable[FonteStatistica]) 
 
 def consegna(db: Session, p: Portatore, fonte_id: int, *, stato: str | None = None) -> list[str]:
     """Il portatore ha appena ricevuto la fonte (`concessioni.acquisita`): ogni riga **non vincolata** della sua
-    lista diventa un dono, che resta suo. Riceverla di nuovo consegna di nuovo. Una fonte senza lista (uno status)
+    lista diventa un dono, che resta suo. Riceverla di nuovo consegna di nuovo, salvo per una fonte che consegna una
+    volta sola (D173, un oggetto: una riga già donata a quel personaggio non si dona più). Una fonte senza lista (uno status)
     non dà nulla qui. `stato` (D164): per una fonte con stati, solo le righe che valgono nello stato in cui l'ha
     appena ricevuta. Ritorna le note."""
     v = db.get(Voce, fonte_id)

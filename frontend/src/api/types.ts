@@ -102,7 +102,11 @@ export interface IstanzaOggetto {
   uso?: UsoIstanza | null;
 }
 export interface RequisitoMancante { statistica_id: number | null; codice: string; richiesto: number; attuale: number }
-export interface UsoOggetto { abilita_id: number; nome: string; consuma: boolean; vale_se: "indossato" | "posseduto" }
+export interface UsoOggetto {
+  abilita_id: number; nome: string; consuma: boolean; vale_se: "indossato" | "posseduto";
+  /** D174: il grado a cui l'oggetto esegue l'abilità (vuoto = 1), qualunque sia quello di chi lo usa */
+  grado?: number | null;
+}
 export interface UsoIstanza extends UsoOggetto { usabile: boolean }
 export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }
 export interface Curse { name: string; desc: string; bonus: string; malus: string }

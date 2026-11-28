@@ -16,7 +16,8 @@ Pacchetto B (OGGETTI_B.md):
   portatore (il giocatore lo fa per il suo PG da routers/oggetti_pg.py).
 Dare, spostare, togliere e indossare rispondono anche con le `note`: ciò che il portatore ha ricevuto o perso perché
 l'oggetto è una fonte (D164).
-Il giocatore non dà né sposta: vede le istanze del suo PG sulla scheda (`oggetti`). Le tabelle le scrive solo
+Il giocatore non dà dal catalogo e non sposta né toglie oggetti di altri portatori: vede le istanze del suo PG sulla
+scheda (`oggetti`), e le passa a un altro PG o le butta da routers/oggetti_pg.py (D180). Le tabelle le scrive solo
 app/oggetti.py; qui si traduce la richiesta e si conferma la transazione.
 """
 from __future__ import annotations
@@ -72,9 +73,11 @@ def _sezione(db: Session, **extra) -> dict:
             "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"]}
                             for s in statistiche.definizioni(db) if not s["archiviata"]],
             "concedibili": CONC.per_editor(db), "statistiche_catalogo": SF.per_editor(db),
-            "usi": [{"id": a["id"], "nome": a["nome"], "archiviata": a["archiviata"]}
-                    for a in CONC.per_editor(db)["abilita"] if a["tipo"] == oggetti.TIPO_USO],
-            "stati": list(oggetti.STATI)}
+            "usi": [{"id": a["id"], "nome": a["nome"], "tipo": a["tipo"], "archiviata": a["archiviata"]}
+                    for a in CONC.per_editor(db)["abilita"] if a["tipo"] in oggetti.TIPI_USO],
+            "stati": list(oggetti.STATI),
+            # D172: come l'editor propone una concessione nuova di abilità o status (vincolata, per un oggetto)
+            "vincolata_proposta": CONC.vincolata_proposta(oggetti.TIPO_FONTE)}
 
 
 # ---------------------------------------------------------------- catalogo
@@ -193,9 +196,11 @@ def modifica_oggetto(oggetto_id: int, data: OggettoModifica, db: Session = Depen
 
 
 class UsoIn(Corpo):
-    """L'uso (D166): l'abilità attiva del catalogo che esegue, se consuma una copia, quando si usa (vuoto: indossato
-    se l'oggetto si indossa, altrimenti posseduto)."""
+    """L'uso (D166, D174): l'abilità del catalogo che esegue (un'attiva, una skill o un incantesimo), il grado a cui la
+    esegue (vuoto = 1; il grado di chi la usa non conta), se consuma una copia, quando si usa (vuoto: indossato se
+    l'oggetto si indossa, altrimenti posseduto)."""
     abilita_id: int
+    grado: int | None = Field(None, ge=1, le=oggetti.GRADO_USO_MAX)
     consuma: bool = False
     vale_se: Literal[oggetti.STATI] | None = None  # type: ignore[valid-type]
 

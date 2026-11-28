@@ -690,8 +690,12 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
     for t in tratti:
         d = defs.get(t["status_id"]) or {}
         nome = f"{d.get('nome') or 'status'} ({t['fonte']})"
-        out += _righe_dello_status(d, nome=nome, status_id=t["status_id"], stack=t["stack"], valore=t["valore"],
+        suoi = _righe_dello_status(d, nome=nome, status_id=t["status_id"], stack=t["stack"], valore=t["valore"],
                                    ordine=[t.get("acquisito_at") or "", t["concessione_id"]])
+        for m in suoi:  # la fonte che lo concede (D177: i requisiti di un oggetto si guardano senza ciò che lui dà)
+            m["origine"].setdefault("fonte_id", t["fonte_id"])
+            m["origine"].setdefault("vincolata", True)
+        out += suoi
     return out
 
 

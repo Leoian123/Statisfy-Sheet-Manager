@@ -33,9 +33,18 @@ export function bozzaConcDa(c: Concessione): BozzaConc {
 }
 
 /** `stati` = gli stati della fonte (un oggetto): la riga nuova vale nel primo, quello proposto (D164: «indossato»). */
-export function bozzaConcVuota(stati?: ValeSe[]): BozzaConc {
-  return { id: null, oggetto: "", vincolata: false, grado: "", stack: "", valore: "", durata: "", limite: "",  // predefinito: non vincolata (D80)
+/** Una concessione nuova. `vincolata` = come la propone la fonte: non vincolata per ogni fonte (D80), vincolata per
+ *  un oggetto (D172: lo dice il server, `vincolata_proposta`). */
+export function bozzaConcVuota(stati?: ValeSe[], vincolata = false): BozzaConc {
+  return { id: null, oggetto: "", vincolata, grado: "", stack: "", valore: "", durata: "", limite: "",
            ...(stati?.length ? { vale_se: stati[0] } : {}) };
+}
+
+/** Il «vincolata» di una riga quando cambia ciò che concede (D170, D172): un oggetto concesso mai; passando da un
+ *  oggetto a un'abilità o a uno status torna la proposta della fonte; altrimenti resta quello scelto. */
+export function vincolataDopoScelta(b: BozzaConc, nuovo: string, proposta = false): boolean {
+  if (nuovo.startsWith("o:")) return false;
+  return b.oggetto.startsWith("o:") ? proposta : b.vincolata;
 }
 
 /** Il tipo e l'id dell'oggetto scelto; null se non è stato scelto. */

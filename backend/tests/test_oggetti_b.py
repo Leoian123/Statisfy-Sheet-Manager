@@ -205,11 +205,12 @@ def test_vale_se_is_only_for_items(client, master):
 
 def test_stat_rows_and_armour_defence_through_existing_pieces(client, master):
     """Le «Statistiche che dà» di un oggetto valgono mentre è indossato e riempiono la colonna «Oggetti»; la difesa
-    di un'armatura è una passiva concessa con un `somma` sul valore della derivata (scelta 3140)."""
+    di un'armatura è una passiva concessa con un `somma` sul parametro «armatura» della derivata (D171), che la
+    formula fa crescere con VIT/100."""
     pid = pg_id(client, master, "Kelvin")
     vit = stat_id(client, master, "VIT")
     corazza = passiva(client, master, "Difesa della corazza", {"bersaglio_tipo": "derivata", "derivata": "difesa",
-                                                               "tipo": "somma", "valore": 5})
+                                                               "parametro": "armatura", "tipo": "somma", "valore": 5})
     oid, iid = una(client, master, "Corazza di prova", pid, slot=[["torso"]])
     comportamenti(client, master, oid, statistiche=[{"statistica_id": vit, "valore": 4, "vincolata": True}],
                   concessioni=[{"oggetto_id": corazza, "vincolata": True}])
@@ -219,7 +220,7 @@ def test_stat_rows_and_armour_defence_through_existing_pieces(client, master):
     c = scheda(client, master, pid)
     assert c["totals"]["VIT"] == v0 + 4
     assert next(s for s in c["stats"] if s["code"] == "VIT")["oggetti"] == 4
-    assert derivata(c, "difesa")["value"] == pytest.approx((v0 + 4) / 10 + 5, abs=0.06)
+    assert derivata(c, "difesa")["value"] == pytest.approx((v0 + 4) / 10 + 5 * (1 + (v0 + 4) / 100), abs=0.06)
     togli(client, master, pid, iid)
     c = scheda(client, master, pid)
     assert c["totals"]["VIT"] == v0 and next(s for s in c["stats"] if s["code"] == "VIT")["oggetti"] == 0
@@ -253,7 +254,8 @@ def test_using_a_consumable_removes_a_copy_and_at_zero_the_instance(client, mast
     oid = nuovo(client, master, nome="Pozione minore", impilabile=True)["id"]
     r = comportamenti(client, master, oid, uso={"abilita_id": bere, "consuma": True})
     assert next(o for o in r["oggetti"] if o["id"] == oid)["uso"] == {"abilita_id": bere, "nome": "Bere la pozione",
-                                                                    "consuma": True, "vale_se": "posseduto"}
+                                                                    "consuma": True, "vale_se": "posseduto",
+                                                                    "grado": None}
     iid = dai(client, master, oid, "pg", pid, 2)["ids"][0]
     assert copia(client, master, pid, iid)["uso"]["usabile"]  # dalla borsa: non si indossa
     r = client.post(f"{PG}/{pid}/oggetti/{iid}/usa", json={}, headers=p1)
@@ -264,7 +266,7 @@ def test_using_a_consumable_removes_a_copy_and_at_zero_the_instance(client, mast
     assert copia(client, master, pid, iid) is None  # a zero l'istanza sparisce
     passiva_ = passiva(client, master, "Non si beve", {"bersaglio_tipo": "derivata", "derivata": "critico",
                                                        "tipo": "somma", "valore": 1})
-    assert "attiva" in comportamenti(client, master, oid, atteso=422, uso={"abilita_id": passiva_})["detail"]
+    assert "non si usa" in comportamenti(client, master, oid, atteso=422, uso={"abilita_id": passiva_})["detail"]
 
 
 def test_a_weapon_attacks_with_its_use_two_weapons_two_attacks(client, master):

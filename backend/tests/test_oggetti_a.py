@@ -271,7 +271,9 @@ def test_remove_part_of_a_stack_or_the_whole_instance(client, master):
     assert client.delete(f"{O}/istanze/{iid}", headers=master).status_code == 404
 
 
-def test_player_cannot_give_move_or_remove(client, master, p1):
+def test_player_cannot_give_from_the_catalog_or_use_the_master_routes(client, master, p1):
+    """D168, D180: dare dal catalogo e spostare o togliere gli oggetti di qualunque portatore sono rotte del Master.
+    Il giocatore passa e butta gli oggetti del suo PG dalla scheda (`test_oggetti_d.py`)."""
     pid = pg_id(client, master, "Kelvin")
     c = moneta(client, master)["id"]
     iid = dai(client, master, c, "pg", pid, 3)["ids"][0]
@@ -279,6 +281,9 @@ def test_player_cannot_give_move_or_remove(client, master, p1):
     assert client.post(f"{O}/istanze/{iid}/sposta", json={"portatore": {"tipo": "pg", "id": pid}}, headers=p1).status_code == 403
     assert client.delete(f"{O}/istanze/{iid}", headers=p1).status_code == 403
     assert client.get(f"{O}/pg/{pid}", headers=p1).status_code == 403
+    altro = next(x for x in client.get("/api/characters", headers=master).json() if x["name"] == "Eric")["id"]
+    sua = dai(client, master, c, "pg", altro, 2)["ids"][0]  # di un altro giocatore: nemmeno dalla scheda
+    assert client.post(f"/api/characters/{altro}/oggetti/{sua}/butta", headers=p1).status_code == 404
     # ma vede le copie del suo PG sulla scheda
     sch = client.get(f"/api/characters/{pid}", headers=p1)
     assert sch.status_code == 200 and [x["id"] for x in sch.json()["oggetti"]] == [iid]

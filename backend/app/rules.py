@@ -386,6 +386,22 @@ def contributi_out(termini: list[dict]) -> list[dict]:
 # dove compaiono nell'elenco, che resta nell'ordine di sempre.
 # Ogni formula legge le statistiche con `k` (`Contributi`, D113 §5): `calc(k, c[, p])` dà il numero, `explain(k, c[, p])`
 # lo stesso calcolo da leggere (`k.testo`).
+# D171: il parametro «dell'armatura» delle formule di Difesa e Difesa magica (`armatura`: difesa dell'armatura, difesa
+# magica dell'armatura) e di Blocco (`scudo`: blocco dello scudo). Vale 0 se nessuna fonte lo dà: un'armatura o uno
+# scudo lo dà con una passiva concessa che fa `somma` sul parametro.
+PARAMETRO_ARMATURA, PARAMETRO_SCUDO = "armatura", "scudo"
+
+
+def _con_armatura(k: "Contributi", codice: str, armatura) -> float:
+    """La parte dell'armatura di Difesa e Difesa magica (D171): armatura × (1 + STAT/100). Senza armatura 0, e la
+    statistica non entra fra i termini della formula."""
+    return num(armatura) * (1 + k(codice, 100)) if num(armatura) else 0.0
+
+
+def _testo_armatura(k: "Contributi", codice: str, armatura) -> str:
+    return f" + {_f(armatura)} × (1 + {k.testo(codice, 100, sep='/')})" if num(armatura) else ""
+
+
 DERIVED: list[dict] = [
     {"slot": "risorse_sistema"},   # massimo delle risorse di sistema
     {"key": "carico", "label": "Carico massimo", "fmt": "kg", "src": "Regole",
@@ -418,19 +434,20 @@ DERIVED: list[dict] = [
      "explain": lambda k, c: f"1 + {k.testo('INT', magic_divisor(c), sep='/')}",
      "note": lambda c: (f"Divisore base 100, −10 per ogni grado di nucleo e talento magico "
                         f"(nucleo {magic(c)['nucleo']}, talenti {magic(c)['talenti']}).")},
-    # Pacchetto B degli oggetti (OGGETTI_B, scelta 3140): la «Difesa equip» scritta a mano non c'è più (D161) e la
-    # formula non ha un parametro che un modificatore possa indicare. Un'armatura dà la sua difesa con un'abilità
-    # passiva concessa che porta un `somma` sul valore della derivata (D25, D82): la scala con VIT/100 della parte
-    # dell'armatura non c'è più, «Da rivedere» per l'autore
-    {"key": "difesa", "label": "Difesa", "fmt": "int1", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda k, c: k("VIT", 10),
-     "formula": "VIT/10 (+ ciò che danno armature e abilità)",
-     "explain": lambda k, c: k.testo('VIT', 10, sep='/'),
+    # D171: la difesa dell'armatura è un parametro della formula (`armatura`, 0 se nessuna fonte lo dà). Un'armatura
+    # lo dà con un'abilità passiva concessa che fa `somma` sul parametro, non sul valore finale, e la formula lo fa
+    # crescere con VIT/100 (INT/100) come prima. Supera la scelta 3140
+    {"key": "difesa", "label": "Difesa", "fmt": "int1", "src": "Regole (decisa il 19/11/2026, D171)",
+     "params": {PARAMETRO_ARMATURA: 0},
+     "calc": lambda k, c, p: k("VIT", 10) + _con_armatura(k, "VIT", p[PARAMETRO_ARMATURA]),
+     "formula": "VIT/10 + difesa dell'armatura × (1 + VIT/100)",
+     "explain": lambda k, c, p: k.testo("VIT", 10, sep="/") + _testo_armatura(k, "VIT", p[PARAMETRO_ARMATURA]),
      "note": lambda c: "Si sottrae al danno fisico subito (minimo 1)."},
-    {"key": "difesaMag", "label": "Difesa magica", "fmt": "int1", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda k, c: k("INT", 10),
-     "formula": "INT/10 (+ ciò che danno armature e abilità)",
-     "explain": lambda k, c: k.testo('INT', 10, sep='/'),
+    {"key": "difesaMag", "label": "Difesa magica", "fmt": "int1", "src": "Regole (decisa il 19/11/2026, D171)",
+     "params": {PARAMETRO_ARMATURA: 0},
+     "calc": lambda k, c, p: k("INT", 10) + _con_armatura(k, "INT", p[PARAMETRO_ARMATURA]),
+     "formula": "INT/10 + difesa magica dell'armatura × (1 + INT/100)",
+     "explain": lambda k, c, p: k.testo("INT", 10, sep="/") + _testo_armatura(k, "INT", p[PARAMETRO_ARMATURA]),
      "note": lambda c: "Riduce gli effetti magici ostili; il danno magico diretto ignora la Difesa fisica."},
     {"key": "iniziativa", "label": "Iniziativa", "fmt": "dec", "src": "Regole (decisa il 19/11/2026)",
      "calc": lambda k, c: 10 + k("DEX", 10), "formula": "10 + DEX/10",
@@ -440,13 +457,14 @@ DERIVED: list[dict] = [
      "calc": lambda k, c: 5 + k("DEX", 40), "formula": "5 + DEX/40 % (max 75%)",
      "explain": lambda k, c: f"5 + {k.testo('DEX', 40, sep='/')}",
      "note": lambda c: "Il critico raddoppia il danno. I bonus degli oggetti si sommano, sempre entro il 75%."},
-    # Pacchetto B (scelta 3140): il «Blocco scudo» scritto a mano non c'è più; uno scudo dà il suo blocco con una
-    # passiva concessa (`somma` sul valore). Il termine STR/40, che valeva solo con uno scudo, non ha un pezzo che lo
-    # dica: «Da rivedere» per l'autore
-    {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
-     "calc": lambda k, c: 0,
-     "formula": "Ciò che danno scudi e abilità % (max 75%)",
-     "explain": lambda k, c: "0 senza uno scudo o un'abilità che lo dia",
+    # D171: il blocco dello scudo è un parametro della formula (`scudo`, 0 se nessuna fonte lo dà); il termine STR/40
+    # vale solo se il blocco dello scudo è più di 0. Il tetto resta l'ultimo passo (D69)
+    {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026, D171)", "tetto": 75,
+     "params": {PARAMETRO_SCUDO: 0},
+     "calc": lambda k, c, p: num(p[PARAMETRO_SCUDO]) + k("STR", 40) if num(p[PARAMETRO_SCUDO]) > 0 else 0,
+     "formula": "blocco dello scudo + STR/40 %, solo se il blocco dello scudo è più di 0 (max 75%)",
+     "explain": lambda k, c, p: (f"{_f(p[PARAMETRO_SCUDO])} + {k.testo('STR', 40, sep='/')}"
+                                 if num(p[PARAMETRO_SCUDO]) > 0 else "0 senza il blocco di uno scudo"),
      "note": lambda c: "Un blocco riuscito annulla il colpo."},
     {"key": "attacchi", "label": "Attacchi per turno", "fmt": "dec", "src": "Regole",
      "calc": lambda k, c: 1 + k("DEX", molt=0.005), "formula": "1 + DEX×0.005",
@@ -987,7 +1005,8 @@ SLOTS = [
 SLOT_KEYS = [s["key"] for s in SLOTS]
 SLOT_LABELS = {s["key"]: s["label"] for s in SLOTS}
 # Le tre chiavi dei valori «equip» delle formule di prima (Difesa, Difesa magica, Blocco), che il pacchetto B degli
-# oggetti ha tolto dalle formule (scelta 3140): restano chiavi riservate per i codici delle risorse (app/risorse.py).
+# oggetti ha tolto dalle formule (scelta 3140; D171 le ha sostituite con i parametri `armatura` e `scudo`): restano
+# chiavi riservate per i codici delle risorse (app/risorse.py).
 EQUIP_FORMULA_KEYS = ["difesa", "difesaMagica", "blocco"]
 
 

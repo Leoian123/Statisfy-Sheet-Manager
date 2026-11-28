@@ -1229,7 +1229,17 @@ Dettagli in [archivio/D145_D151.md](archivio/D145_D151.md) e [archivio/D152.md](
 
 Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecniche in [archivio/OGGETTI_A.md](archivio/OGGETTI_A.md), [archivio/OGGETTI_B.md](archivio/OGGETTI_B.md), [archivio/OGGETTI_C.md](archivio/OGGETTI_C.md). Al riavvio del server gli inventari e le colonne corone e scellini si azzerano (D161, D59).
 
-**Domande per l'autore** — con risposta il 28/11: D171–D181 (lo Scellino a 1/20 resta il seed; gli oggetti di partenza senza difesa né attacco seguono D78). Da implementare D171–D174, D177, D180: vedi [REGOLE/oggetti.md](REGOLE/oggetti.md), «Da fare nel programma».
+**Domande per l'autore** — con risposta il 28/11: D171–D181 (lo Scellino a 1/20 resta il seed; gli oggetti di partenza senza difesa né attacco seguono D78). D171–D174, D177, D180 implementate con la revisione `0051` (scelte tecniche 3200–3205 in DECISIONI); i test di D176 e D179 scritti.
+
+**Domande nate implementando D171–D180** (scelta la via meno invasiva, da confermare):
+
+1. **Un miracolo come uso di un oggetto** non è ammesso: la sua potenza dipende dalla Fede di chi lo invoca, e per un oggetto non è detto di chi sia la Fede (di chi lo usa, o un numero scritto sull'oggetto). Oggi l'uso è un'attiva, una skill o un incantesimo.
+2. **Il grado dell'uso vale per ogni abilità**, non solo per gli incantesimi (vuoto = 1, come prima). Un incantesimo lanciato da un oggetto non va mai in overcast: il grado è quello dell'oggetto anche se è sotto il livello di lancio.
+3. **Una consegna sola (D173) con un limite scritto**: se il Master scrive sulla concessione di un oggetto un limite di consegne (per esempio 3), vale quello e non 1.
+4. **D173 vale anche per le «Statistiche che dà» non vincolate** di un oggetto: una riga «VIT +2, una volta» si dona la prima volta e non a ogni indosso.
+5. **I requisiti senza l'oggetto (D177)** tolgono solo ciò che vale finché lo ha (le righe vincolate). Ciò che l'oggetto ha già consegnato per sempre (non vincolato) è del personaggio e conta per i requisiti.
+6. **Un bonus scritto nell'editor di un oggetto** nasce vincolato come le altre concessioni di abilità (D172): è una passiva che l'oggetto concede.
+7. **A chi si passa (D180)**: a qualunque altro PG, non solo a quelli del gruppo.
 
 1. **La difesa delle armature non cresce più con VIT** (né la difesa magica con INT, né il blocco dello scudo con STR). Le formule non hanno un parametro su cui una riga possa agire: un'armatura dà la sua difesa con un'abilità passiva concessa che somma al valore. Per tenere la crescita servirebbe un parametro nuovo, per esempio «difesa dell'armatura».
 2. **Le concessioni di un oggetto sono non vincolate per difetto** (D80): un anello insegna la sua abilità per sempre la prima volta che si indossa. Per gli oggetti forse è meglio proporre «vincolata».

@@ -5,6 +5,9 @@ Come le rotte dell'equipaggiamento di prima: le usa il proprietario del PG o il 
   di slot della sua definizione (vuota = la prima libera) e le occupa tutte; ciò che occupava uno di quegli slot torna
   nella borsa. I requisiti non vietano nulla (D10, D30).
 - `POST …/{istanza}/togli`: torna nella borsa.
+- `GET …/destinatari`, `POST …/{istanza}/passa` {pg_id, quantita?} e `POST …/{istanza}/butta` {quantita?} (D180): il
+  giocatore passa un oggetto del suo PG (o una parte della pila) a un altro PG, e lo butta. Dare dal catalogo e
+  spostare o togliere oggetti di altri portatori restano del Master (routers/oggetti.py).
 - `POST …/{istanza}/usa` {bersaglio, tiri} e `POST …/{istanza}/usa/anteprima`: l'uso dell'oggetto (D166), con la
   stessa strada di «Usa abilità» (routers/ability_use.py): il motore esegue l'abilità attiva che la definizione
   indica, poi si consuma una copia se l'uso consuma.
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import engine as E
@@ -31,6 +35,19 @@ router = APIRouter(prefix="/api/characters/{char_id}/oggetti", tags=["oggetti"])
 class IndossaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     alternativa: int | None = Field(None, ge=1, le=oggetti.ALTERNATIVE_MAX)  # vuota = la prima con gli slot liberi
+
+
+class PassaIn(BaseModel):
+    """D180: a quale PG passa l'oggetto, e quante copie della pila (vuota = tutta l'istanza)."""
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    quantita: int | None = Field(None, ge=1, le=oggetti.QUANTITA_MAX)
+
+
+class ButtaIn(BaseModel):
+    """D180: quante copie della pila si buttano (vuota = tutta l'istanza)."""
+    model_config = ConfigDict(extra="forbid")
+    quantita: int | None = Field(None, ge=1, le=oggetti.QUANTITA_MAX)
 
 
 class UsaIn(BaseModel):
@@ -69,6 +86,42 @@ def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db:
     _sua(db, c, istanza_id)
     note: list[str] = []
     _fai(oggetti.togli_di_dosso, db, istanza_id, note=note)
+    return {"character": save(db, c, user), "note": note}
+
+
+@router.get("/destinatari")
+def destinatari(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D180: i PG a cui il personaggio può passare un oggetto (tutti gli altri), per id e nome."""
+    c = get_char(char_id, user, db)
+    return {"pg": [{"id": x.id, "nome": x.name}
+                   for x in db.scalars(select(Character).where(Character.id != c.id).order_by(Character.id))]}
+
+
+@router.post("/{istanza_id}/passa")
+def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(current_user),
+          db: Session = Depends(get_db)):
+    """D180: il giocatore (o il Master) passa un oggetto del suo PG, tutto o una parte della pila, a un altro PG.
+    Arriva nella borsa; ciò che l'oggetto dava segue chi lo ha (D164)."""
+    c = get_char(char_id, user, db)
+    _sua(db, c, istanza_id)
+    verso = db.get(Character, data.pg_id)
+    if verso is None:
+        raise HTTPException(404, "Personaggio non trovato.")
+    note: list[str] = []
+    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note)
+    nome = arrivata.oggetto.voce.nome
+    return {"character": save(db, c, user), "note": [f"«{nome}» passa a {verso.name}.", *note]}
+
+
+@router.post("/{istanza_id}/butta")
+def butta(char_id: int, istanza_id: int, data: ButtaIn | None = None, user: User = Depends(current_user),
+          db: Session = Depends(get_db)):
+    """D180: il giocatore (o il Master) butta un oggetto del suo PG, tutto o una parte della pila: esce
+    dall'inventario, e con lui ciò che dava (D164)."""
+    c = get_char(char_id, user, db)
+    _sua(db, c, istanza_id)
+    note: list[str] = []
+    _fai(oggetti.togli, db, istanza_id, (data or ButtaIn()).quantita, note=note)
     return {"character": save(db, c, user), "note": note}
 
 

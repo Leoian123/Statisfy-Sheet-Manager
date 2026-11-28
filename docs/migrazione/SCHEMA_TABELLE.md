@@ -597,10 +597,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `uso_id` | INTEGER | sì |  | → `abilita.voce_id` |
 | `uso_consuma` | BOOLEAN | no | 0 |  |
 | `uso_vale_se` | VARCHAR(20) | sì |  |  |
+| `uso_grado` | INTEGER | sì |  |  |
 
 - CHECK `ck_oggetto_durabilita_max`: `durabilita_max IS NULL OR durabilita_max >= 1`
 - CHECK `ck_oggetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
 - CHECK `ck_oggetto_peso`: `peso IS NULL OR peso >= 0`
+- CHECK `ck_oggetto_uso_grado`: `uso_grado IS NULL OR (uso_id IS NOT NULL AND uso_grado >= 1)`
 - CHECK `ck_oggetto_uso_vale_se`: `(uso_id IS NULL) = (uso_vale_se IS NULL)`
 - CHECK `ck_oggetto_uso_vale_se_valori`: `uso_vale_se IS NULL OR uso_vale_se IN ('indossato', 'posseduto')`
 - CHECK `ck_oggetto_valore`: `valore IS NULL OR valore >= 0`

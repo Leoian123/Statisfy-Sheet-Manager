@@ -942,10 +942,12 @@ class Oggetto(Base):
     - `impilabile`: le copie dello stesso portatore stanno in una sola istanza con una quantità (D163).
     - `livello_richiesto`: il requisito di livello; vuoto = nessuno. I requisiti si calcolano e si mostrano, non
       vietano (D10, D30).
-    - **L'uso** (D165, D166; pacchetto B): `uso_id` = l'abilità attiva del catalogo che usare l'oggetto esegue (bere
-      la pozione, colpire con l'arma), con la sua meccanica, i suoi costi, la sua ricarica e i suoi bersagli; vuoto =
-      non si usa. `uso_consuma`: usarlo consuma una copia (a zero l'istanza sparisce). `uso_vale_se`: si usa mentre è
-      indossato oppure mentre lo si possiede (dalla borsa), come ciò che concede (D164); c'è solo con l'uso.
+    - **L'uso** (D165, D166, D174; pacchetto B): `uso_id` = l'abilità del catalogo che usare l'oggetto esegue (bere
+      la pozione, colpire con l'arma, leggere la pergamena: un'attiva, una skill o un incantesimo), con la sua
+      meccanica, i suoi costi, la sua ricarica e i suoi bersagli; vuoto = non si usa. `uso_grado` (D174): il grado a
+      cui la esegue, qualunque sia il grado di chi la usa; vuoto = 1. `uso_consuma`: usarlo consuma una copia (a zero
+      l'istanza sparisce). `uso_vale_se`: si usa mentre è indossato oppure mentre lo si possiede (dalla borsa), come
+      ciò che concede (D164); c'è solo con l'uso.
     Ciò che concede e le statistiche che dà sono righe di `concessione` e `fonte_statistica` con la definizione come
     fonte. Solo app/oggetti.py la legge e la scrive."""
     __tablename__ = "oggetto"
@@ -956,6 +958,7 @@ class Oggetto(Base):
         CheckConstraint("livello_richiesto IS NULL OR livello_richiesto >= 1", name="livello_richiesto"),
         CheckConstraint("(uso_id IS NULL) = (uso_vale_se IS NULL)", name="uso_vale_se"),
         CheckConstraint("uso_vale_se IS NULL OR " + _in("uso_vale_se", _VALE_SE), name="uso_vale_se_valori"),
+        CheckConstraint("uso_grado IS NULL OR (uso_id IS NOT NULL AND uso_grado >= 1)", name="uso_grado"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -966,6 +969,7 @@ class Oggetto(Base):
     uso_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     uso_consuma: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     uso_vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    uso_grado: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # D174, revisione 0051
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 

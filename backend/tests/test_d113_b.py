@@ -312,7 +312,7 @@ def test_a_factor_on_vit_doubles_its_contribution_in_every_formula(client, maste
     dopo = scheda(client, master, kid)
     assert dopo["totals"]["VIT"] == V                                                # la statistica non cambia: il suo contributo sì
     d = derivata(dopo, "difesa")
-    # pacchetto B degli oggetti (scelta 3140): la difesa è VIT/10, l'armatura la dà con una passiva concessa
+    # D171: senza armatura (parametro 0) la difesa è VIT/10, e VIT/100 non entra fra i contributi
     assert d["base"] == pytest.approx(2 * V / 10, abs=1e-6)
     assert [(t["codice"], t["fattore"], t["divisore"]) for t in d["contributi"]] == [("VIT", 2, 10)]
     assert d["explain"].startswith(f"{V}×2/10")

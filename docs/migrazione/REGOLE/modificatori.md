@@ -62,6 +62,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - **Usi per ricarica** di un'abilità: base 1, e li modifica solo una riga dichiarata, su un'abilità passiva o su uno status (D86, D98). Come si contano: vedi abilità. — test: `test_d84_d86.py::test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d17`, `test_d84_d86.py::test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17`, `test_d96_d98.py::test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declare_two`
 - **Contributo di una statistica**: vedi la sezione sotto (D113).
 - **Tetto** di critico e blocco: vedi la sezione sotto (D69, D116).
+- **Il parametro dell'armatura** di Difesa e Difesa magica (`armatura`: difesa dell'armatura, difesa magica dell'armatura) e di Blocco (`scudo`: blocco dello scudo), 0 se nessuna fonte lo dà: le passive di un'armatura o di uno scudo fanno `somma` sul parametro, e la formula lo fa crescere con VIT/100, INT/100 o STR/40 (D171). Vedi [oggetti](oggetti.md), «Armatura e scudo». — test: `test_oggetti_d.py::test_armour_defence_is_a_formula_parameter_that_scales_with_the_stat`
 
 ### Costo dell'azione
 
@@ -139,7 +140,6 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 
 ## Da fare nel programma
 
-- **Il parametro dell'armatura** (D171): Difesa, Difesa magica e Blocco ricevono «difesa dell'armatura», «difesa magica dell'armatura» e «blocco dello scudo», su cui le passive degli oggetti fanno `somma`, con la scala di prima. Oggi le formule non lo hanno. Vedi [oggetti](oggetti.md), «Armatura e scudo».
 - **Il tetto per PNG e creature in scontro** (D69): un combattente che non arriva da una scheda di PG non porta un tetto, e il suo critico supera il 75% (`test_d80_d82.py::test_the_cap_is_the_last_step_in_a_fight_too`, `test_d113_d.py::test_d117_the_crit_roll_gets_the_luck_bonus_and_stops_at_the_cap`).
 - **Usi per ricarica di un'abilità passiva dati da uno status** (D86): in scontro, per scudo e salvavita di una passiva, gli usi che uno status addosso aggiunge non si leggono (scelta 2564).
 

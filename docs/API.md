@@ -79,8 +79,9 @@ StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: numbe
 Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"mult"|"dec";
             base: number;        // valore formula (già limitato da cap)
             bonus: number;       // sempre 0 (pacchetto B): ciò che un oggetto dà è un modificatore come gli altri.
-                                 // Difesa = VIT/10, Difesa magica = INT/10, Blocco = 0: armature e scudi danno il loro
-                                 // valore con una passiva concessa (`somma` sulla derivata, scelta 3140)
+                                 // D171: Difesa = VIT/10 + armatura × (1 + VIT/100), Difesa magica lo stesso con
+                                 // INT, Blocco = scudo + STR/40 se scudo > 0: armature e scudi danno il parametro
+                                 // (`armatura`, `scudo`) con una passiva concessa (`somma` sul parametro)
             value: number;       // base + bonus, limitato da cap
             formula: string;     // es. "1 + INT/60" (già risolta per il PG)
             explain: string;     // es. "1 + 86/60"
@@ -1800,14 +1801,21 @@ DefinizioneOggetto = { id; nome; descrizione; alias: string[]; categorie: int[];
 D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivio/OGGETTI_B.md).
 
 - `GET /api/catalogo/oggetti` aggiunge `concedibili` ({abilita, status, oggetti}: come negli editor delle altre fonti),
-  `statistiche_catalogo`, `usi` (le abilità attive che possono essere l'uso: `{id, nome, archiviata}[]`), `stati`
-  (`["indossato", "posseduto"]`: il primo è quello che l'editor propone).
+  `statistiche_catalogo`, `usi` (le abilità che possono essere l'uso: attive, skill e incantesimi, D174:
+  `{id, nome, tipo, archiviata}[]`), `stati` (`["indossato", "posseduto"]`: il primo è quello che l'editor propone),
+  `vincolata_proposta` (`true`, D172: come nasce una concessione di abilità o status che non lo dice).
 - `PATCH /api/catalogo/oggetti/{id}/comportamenti` (solo master) `{statistiche?: [{statistica_id, valore, vincolata,
   vale_se?}], concessioni?: [{id?, oggetto_id, vincolata, parametri?, limite_consegne?, vale_se?}], bonus?: [{nome?,
-  descrizione?, vincolata?, modificatori, vale_se?}], uso?: {abilita_id, consuma = false, vale_se?} | null}` → la sezione,
-  più `id` e `note`. Ogni campo presente sostituisce l'elenco intero. `vale_se` vuoto = `indossato` (D164); per l'uso,
-  vuoto = `indossato` se l'oggetto si indossa, altrimenti `posseduto`. `uso.abilita_id` deve essere un'abilità
-  **attiva** (422 altrimenti). Una concessione «posseduto» porta l'`avviso` «vale anche dalla borsa».
+  descrizione?, vincolata?, modificatori, vale_se?}], uso?: {abilita_id, grado?, consuma = false, vale_se?} | null}` →
+  la sezione, più `id` e `note`. Ogni campo presente sostituisce l'elenco intero. `vale_se` vuoto = `indossato` (D164);
+  per l'uso, vuoto = `indossato` se l'oggetto si indossa, altrimenti `posseduto`. `vincolata` non indicata in una
+  concessione o in un bonus = `true` per un'abilità o uno status (D172), `false` per un oggetto concesso (D170).
+  `uso.abilita_id` deve essere un'abilità che si usa: un'attiva, una skill o un incantesimo con una meccanica non
+  passiva (422 altrimenti; un miracolo no). `uso.grado` (1–99, vuoto = 1, D174, revisione 0051) = il grado a cui
+  l'oggetto la esegue, anche nelle sfere di un incantesimo: il grado di chi lo usa non conta. Una concessione
+  non vincolata di un oggetto (e una riga di statistica non vincolata) si consegna una volta per personaggio e per
+  definizione, salvo un `limite_consegne` scritto (D173). Una concessione «posseduto» porta l'`avviso` «vale anche
+  dalla borsa».
 - `vale_se` vale per ogni concessione e riga di statistica, ma solo una fonte che ha stati (un oggetto) lo accetta: su un
   titolo, una classe, un dio… → 422. Ogni editor delle fonti può concedere **oggetti** (D170): `oggetto_id` = la
   definizione, `parametri: {quantita?: int ≥ 1}` (vuota = 1), mai `vincolata` (422): si consegnano una volta, quando si
@@ -1823,6 +1831,11 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
     l'abilità attiva della definizione, con la strada di «Usa abilità» (status, ricarica dell'abilità D86, risorse);
     poi, se l'uso consuma, una copia in meno (a zero l'istanza sparisce). Senza uso, o «mentre indossato» e non
     indossata → 422. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
+  - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG); `POST …/{istanza}/passa` `{pg_id,
+    quantita?}` → `{character, note}`: l'istanza (o `quantita` copie della pila) passa a un altro PG, nella sua borsa
+    (lo stesso PG → 422, PG che non c'è → 404); `POST …/{istanza}/butta` `{quantita?}` → `{character, note}`: tutta
+    l'istanza o una parte della pila esce dall'inventario. Un'istanza che non è del PG → 404.
+  - I `requisiti_mancanti` di ogni copia si calcolano senza ciò che quell'oggetto dà finché lo si ha (D177).
 - Solo master, per ogni portatore: `POST /api/oggetti/istanze/{id}/indossa` `{alternativa?}` → `{tolte, a, note}`,
   `POST /api/oggetti/istanze/{id}/togli-di-dosso` → `{a, note}`. Anche `dai`, `sposta` e `DELETE` rispondono con
   `note` (ciò che il portatore ha ricevuto o perso perché l'oggetto è una fonte).

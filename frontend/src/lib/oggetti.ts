@@ -46,7 +46,7 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
     x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "",
     req ? `Requisiti non raggiunti (non vietano nulla): ${req}` : "",
     ...(x.concede ?? []).map((t) => `Dà: ${t}`),
-    x.uso ? `Uso: ${x.uso.nome}${x.uso.consuma ? " · consuma 1" : ""} · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}` : "",
+    x.uso ? `Uso: ${x.uso.nome}${x.uso.grado != null ? ` · grado ${x.uso.grado}` : ""}${x.uso.consuma ? " · consuma 1" : ""} · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}` : "",
     x.peso != null ? `Peso ${nf(x.peso)} kg` : "",
     x.valore != null ? `Valore ${nf(x.valore)} corone` : "",
     x.durabilita != null ? `Durabilità ${x.durabilita}${x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}` : "",
@@ -177,6 +177,17 @@ export function inCategoria<T extends Pick<DefinizioneOggetto, "categorie">>(ogg
   if (categoria == null) return oggetti;
   const sotto = discendenti(categoria, categorie);
   return oggetti.filter((o) => o.categorie.some((c) => sotto.has(c)));
+}
+
+/** D174: il grado più alto a cui un oggetto esegue il suo uso (app/oggetti.GRADO_USO_MAX). */
+export const GRADO_USO_MAX = 99;
+
+/** Il grado dell'uso scritto nell'editor (D174): vuoto → null (vale 1); un intero da 1 a GRADO_USO_MAX → quello;
+ *  altrimenti undefined (non valido). */
+export function gradoUso(testo: string): number | null | undefined {
+  const t = testo.trim();
+  if (!t) return null;
+  return quantita(t, GRADO_USO_MAX) ?? undefined;
 }
 
 /** Una quantità scritta: intero da 1 a `max`, altrimenti null. */

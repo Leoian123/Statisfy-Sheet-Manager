@@ -1,6 +1,6 @@
 # Schema delle tabelle
 
-**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0050` (D1–D170; degli oggetti i pacchetti A e B). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
+**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0051` (D1–D181; degli oggetti i pacchetti A e B e le risposte D171–D180). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
 Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
@@ -633,7 +633,7 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 
 **Pacchetto B** ([OGGETTI_B.md](archivio/OGGETTI_B.md), scelte 3100–3199; revisione `0050`):
 - **L'oggetto è una fonte** (D113, D164) con il registro delle fonti di `app/concessioni.py`: le sue righe di `concessione` e `fonte_statistica` hanno `vale_se` = `indossato` o `posseduto` (CHECK `ck_concessione_vale_se`, `ck_fonte_statistica_vale_se`; vuoto per ogni altra fonte). Una fonte che si detiene in più stati li dichiara (`registra_fonte(..., stati=...)`); il portatore detiene l'oggetto «posseduto» se ne ha una copia, e in più «indossato» se una copia è indossata. Una concessione vale solo nello stato che dichiara; una non vincolata si consegna quando quello stato comincia.
-- **L'uso** (D165, D166): `oggetto.uso_id` FK `abilita` (un'abilità **attiva** del catalogo), `uso_consuma` BOOL, `uso_vale_se` (CHECK: c'è solo con l'uso, ed è uno dei due stati). Lo scontro e la scheda lo eseguono come un'abilità, con la chiave `ogg:<istanza>`; la ricarica è dell'abilità (D86).
+- **L'uso** (D165, D166, D174): `oggetto.uso_id` FK `abilita` (un'abilità del catalogo che si usa: attiva, skill o incantesimo), `uso_grado` INT (revisione `0051`: il grado a cui l'oggetto la esegue, vuoto = 1; CHECK: c'è solo con l'uso, ed è almeno 1), `uso_consuma` BOOL, `uso_vale_se` (CHECK: c'è solo con l'uso, ed è uno dei due stati). Lo scontro e la scheda lo eseguono come un'abilità, con la chiave `ogg:<istanza>`; la ricarica è dell'abilità (D86, D176).
 - **Indossare** scrive `oggetto_istanza.alternativa`; ciò che occupa uno degli slot torna nella borsa (uno slot, un'istanza).
 - **Oggetti concessi** (D170): `concessione.oggetto_id` può essere un oggetto, mai vincolato, con `parametri.quantita`.
 
@@ -717,7 +717,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0050`
+### 4.10 Le revisioni dalla `0031` alla `0051`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -741,6 +741,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0048_d155_d158_dei` | D155 (D156–D158 senza schema) | Toglie `dio.originario`: è originario il dio il cui dominio non ha genitore. Nessun dato si converte; se il flag non coincide con l'albero lo dice il registro, e vale l'albero. | La colonna torna, vera per il dio il cui dominio non ha genitore. Nessun dato si perde. |
 | `0049_oggetti_fondamenta` | D159–D163, D168, D169; D161, D59 | `voce.tipo` accetta `categoria_oggetto` e `oggetto`; tabelle `categoria_oggetto`, `categoria_oggetto_genitore`, `oggetto`, `oggetto_categoria`, `oggetto_slot`, `oggetto_requisito`, `oggetto_istanza` (§4.6d). Seed: la tassonomia dell'autore e le monete Corona e Scellino (solo sul catalogo vuoto). Toglie `characters.inventory`, `item_bonus`, `equip`, `corone`, `scellini` senza convertire nulla; il registro dice quante schede avevano qualcosa (sui dati veri: inventario su 4, corone su 4, scellini su 1). | Le colonne tornano vuote (monete a 0), NOT NULL e senza predefinito; le tabelle si tolgono con le istanze (il registro dice quante) e con le voci dei due tipi. |
 | `0050_oggetti_comportamenti` | D163–D166, D170 | `concessione.vale_se` e `fonte_statistica.vale_se` (D164: «indossato» o «posseduto», CHECK); `oggetto.uso_id` (FK `abilita`, indice), `uso_consuma`, `uso_vale_se` con i CHECK (D166). Converte `classe.equip_iniziale` in definizioni del catalogo (nome, descrizione, slot, categoria, requisiti, peso; bonus e danno base no, il registro li elenca) e concessioni di oggetti non vincolate, poi toglie la colonna. Idempotente. Sui dati veri: 4 classi, 12 definizioni, 12 concessioni. | `equip_iniziale` torna con gli oggetti che ogni classe concede (i dati di prima per il seed); si tolgono le concessioni di o da oggetti e le statistiche degli oggetti (registro); le definizioni restano; le colonne nuove si tolgono. |
+| `0051_oggetti_uso_grado` | D174 | `oggetto.uso_grado` (il grado a cui l'oggetto esegue il suo uso; vuoto = 1) con il CHECK `ck_oggetto_uso_grado`. Idempotente. D171 (il parametro dell'armatura), D172, D173, D177 e D180 non cambiano lo schema. Sui dati veri: nessun oggetto con un uso, nessun `somma` sulle derivate dell'armatura da convertire. | La colonna si toglie: gli usi tornano al grado 1. Il registro dice quanti oggetti avevano un grado diverso da 1 e quanti hanno come uso un'abilità che non è un'attiva (restano). |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 
