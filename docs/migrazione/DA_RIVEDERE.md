@@ -1224,3 +1224,28 @@ Dettagli in [archivio/D145_D151.md](archivio/D145_D151.md) e [archivio/D152.md](
 4. **Archiviare un dio** non archivia il suo dominio, e viceversa. — Risposta: D156
 5. **Un dio nuovo deriva dal dominio di Luxor** anche se Luxor è archiviato. — Risposta: D157
 6. **Nome di partenza** del dominio di un dio nuovo senza nome: «Dominio di <nome del dio>». — Risposta: D158
+
+## Oggetti (D159–D170)
+
+Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecniche in [archivio/OGGETTI_A.md](archivio/OGGETTI_A.md), [archivio/OGGETTI_B.md](archivio/OGGETTI_B.md), [archivio/OGGETTI_C.md](archivio/OGGETTI_C.md). Al riavvio del server gli inventari e le colonne corone e scellini si azzerano (D161, D59).
+
+**Domande per l'autore**
+
+1. **La difesa delle armature non cresce più con VIT** (né la difesa magica con INT, né il blocco dello scudo con STR). Le formule non hanno un parametro su cui una riga possa agire: un'armatura dà la sua difesa con un'abilità passiva concessa che somma al valore. Per tenere la crescita servirebbe un parametro nuovo, per esempio «difesa dell'armatura».
+2. **Le concessioni di un oggetto sono non vincolate per difetto** (D80): un anello insegna la sua abilità per sempre la prima volta che si indossa. Per gli oggetti forse è meglio proporre «vincolata».
+3. **Una concessione non vincolata si consegna di nuovo a ogni volta che si indossa** (come uno status riapplicato, D90), salvo un limite di consegne. Togliere e rimettere un oggetto può quindi ridare ciò che concede.
+4. **L'uso di un oggetto è un riferimento a un'abilità attiva del catalogo**, non una meccanica copiata sulla definizione (scelta 3150): si riusano editor, ricariche e motore. Una pergamena per ora non può lanciare un incantesimo del catalogo.
+5. **Con un'arma pronta l'attacco base sparisce.** D165 dice solo che senza armi resta l'attacco base.
+6. **Due oggetti con lo stesso uso condividono la ricarica**, perché la ricarica è dell'abilità (D86).
+7. **I requisiti contano anche il bonus dell'oggetto stesso.**
+8. **Un oggetto può non avere categorie** (D6: bastano id e nome).
+9. **Le copie si impilano solo con la stessa durabilità attuale.**
+10. **Lo Scellino vale 1/20 di corona** (valore di partenza, preso dal vecchio tiro del bottino).
+11. **I 12 oggetti dell'equipaggiamento iniziale delle classi** sono nel catalogo senza difesa né attacco finché il Master non scrive le loro abilità.
+
+**Non fatto**
+
+- Le cariche che si ricaricano sull'istanza (D166); lo storico d'uso degli oggetti; la modalità dimostrativa.
+- Un'interfaccia per far indossare oggetti a PNG e creature (le rotte ci sono).
+- Il wizard della Forgia dà l'oggetto solo a un PG; rimuovere un oggetto non chiede una seconda conferma.
+- Le schermate degli oggetti sono state provate nel browser solo in parte (dare, spostare, il wizard); indossare e usare no.
