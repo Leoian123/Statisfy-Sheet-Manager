@@ -1978,6 +1978,8 @@ Punto 5. Precisa D139.
 
 ## D150 — Un insight annullato chiude la sua richiesta
 
+> **Estesa da D154.** Ogni ritorno sotto X chiude la richiesta, anche quando il Master abbassa il grado a mano.
+
 Punto 6. Se si annulla un insight che aveva portato un'istanza a X e l'istanza torna sotto X, la richiesta di specializzazione aperta per lei si chiude. Se l'istanza tornerà a X se ne aprirà una nuova (D149).
 
 ## D151 — A chi è intestata una richiesta aperta da sola
@@ -1988,11 +1990,43 @@ Punto 7.
 
 ## D152 — Il dominio: un albero come le sfere, un dominio per dio
 
+> **Precisata da D155, D156, D157 e D158.** Niente flag «originario»; archiviazione separata con avviso; genitore di partenza; nome del dominio obbligatorio.
+
 Punto 8. Rivede D141.
 - Il dominio è una voce del catalogo con un genitore, come una sfera: forma un albero. Ogni dominio appartiene a un solo dio, e ogni dio ha il suo dominio.
 - «Luce» è il dominio di Luxor, «Ombra» quello di Umbranis. Gli altri dei sono loro figli e hanno domini derivati: Solaria «Sole», Verdania «Natura», Ferrum «Forgia» (da Luce); Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» (da Ombra). I nomi vengono dagli epiteti e sono valori di partenza: il Master li rinomina. «Sussurro» e non «Veleno», per non avere due tipi di danno con lo stesso nome dello status «Veleno».
 - Vale la derivazione (D41): il danno del dominio di Solaria è anche danno di Luce, e una resistenza alla Luce lo riduce.
 - Un dio nuovo nasce con un dominio suo, derivato da Luce; il Master cambia da chi deriva e il nome. Il dominio di un dio non si toglie (D141).
+
+## D153 — Una richiesta che non ha più motivo si chiude come «ritirata»
+
+Risposta dell'autore del 28/11/2026 ai punti da rivedere di D145–D152 (punto 1). Precisa D24.
+- «Ritirata» vale anche per una richiesta che si chiude da sola perché il suo motivo non c'è più (D150), chiunque l'abbia aperta.
+
+## D154 — Sotto X la richiesta di specializzazione si chiude, per qualunque via
+
+Punto 2. Estende D150.
+- Quando un'istanza torna sotto X, per qualunque via (insight annullato, il Master che abbassa il grado a mano), la sua richiesta di specializzazione aperta si chiude.
+
+## D155 — Il flag «originario» dei dei si toglie
+
+Punto 3. È originario il dio il cui dominio non ha genitore: lo dice l'albero dei domini (D152). Il campo `originario` si toglie.
+
+## D156 — Dio e dominio si archiviano separati, con avviso e proposta
+
+Punto 4.
+- Dio e dominio si archiviano e si ripristinano separatamente.
+- Archiviando o ripristinando un dio, l'editor avvisa e propone di fare lo stesso con il suo dominio; e viceversa. Decide il Master.
+
+## D157 — Da quale dominio deriva un dio nuovo
+
+Punto 5. Precisa D152.
+- Un dio nuovo deriva da «Luce» se c'è e non è archiviato; altrimenti da un altro dominio radice (senza genitore) non archiviato. Il Master cambia il genitore.
+
+## D158 — Senza dominio non esiste il dio
+
+Punto 6. Precisa D152.
+- Creando un dio, il nome del suo dominio è obbligatorio: senza, il dio non si salva. Nessun nome di partenza.
 
 ---
 
