@@ -52,10 +52,10 @@ def test_stats_rules(client, master):
     assert patch(client, master, kid, {"stats": bad_kind}).status_code == 422
     bad_code = stats + [{"code": "fe d", "name": "x"}]
     assert patch(client, master, kid, {"stats": bad_code}).status_code == 422
-    # «Oggetti» è calcolata: non si scrive
+    # «Oggetti» è calcolata in lettura dagli oggetti, come «Titoli» (D164, D21): ciò che arriva si scarta
     with_items = [dict(r, oggetti=5) if r["code"] == "DEX" else r for r in stats]
     r = patch(client, master, kid, {"stats": with_items})
-    assert r.status_code == 422 and "Oggetti" in r.json()["detail"]
+    assert r.status_code == 200 and next(x for x in r.json()["stats"] if x["code"] == "DEX")["oggetti"] == 0
 
 
 def test_stats_lower_max_clamps_resources(client, master):

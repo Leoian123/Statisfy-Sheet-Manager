@@ -178,9 +178,11 @@ def test_seed_of_dev_db_equals_the_revision(client, master):
 # ---------------------------------------------------------------- formule
 
 def test_formula_value_is_base_plus_terms():
-    c = {"stats": [{"code": "VIT", "iniziale": 20, "oggetti": 10, "stat_id": 3}, {"code": "KI", "iniziale": 7, "stat_id": 9}]}
+    # pacchetto B degli oggetti (D164): la colonna «Oggetti» non è un addendo, è la parte dei modificatori che viene
+    # dagli oggetti; un valore scritto nella riga non conta
+    c = {"stats": [{"code": "VIT", "iniziale": 30, "oggetti": 10, "stat_id": 3}, {"code": "KI", "iniziale": 7, "stat_id": 9}]}
     f = lambda base, *t: {"base": base, "termini": [dict(zip(("stat_id", "risorsa_id", "ref", "molt", "div"), x)) for x in t]}
-    assert rules.formula_value(f(100, (3, None, "VIT", 15, 1)), c) == 100 + 30 * 15  # la colonna Oggetti conta
+    assert rules.formula_value(f(100, (3, None, "VIT", 15, 1)), c) == 100 + 30 * 15
     assert rules.formula_value(f(0, (3, None, "VIT", 1, 30)), c) == 1.0
     assert rules.formula_value(f(5, (3, None, "VIT", 2, 4), (9, None, "KI", 8, 1)), c) == 5 + 15 + 56
     assert rules.formula_value(f(5, (77, None, "QQ", 8, 1)), c) == 5  # statistica assente = 0
@@ -195,21 +197,21 @@ def test_formula_value_is_base_plus_terms():
 
 def test_seed_formulas_give_todays_numbers():
     righe = lambda **v: [{"code": k, "iniziale": n} for k, n in v.items()]
-    c = con_risorse({"stats": righe(STR=170, DEX=492, VIT=186, INT=86), "item_bonus": {"hp": 100, "regen": 1}})
+    c = con_risorse({"stats": righe(STR=170, DEX=492, VIT=186, INT=86)})  # D161: niente bonus scritti degli oggetti
     d = {x["key"]: x for x in rules.derived(c)}
     assert [x["key"] for x in rules.derived(c)][:3] == ["hp", "mp", "sp"]  # l'ordine di sempre sulla scheda
-    assert (d["hp"]["base"], d["hp"]["bonus"], d["hp"]["value"]) == (2890, 100, 2990)
+    assert (d["hp"]["base"], d["hp"]["bonus"], d["hp"]["value"]) == (2890, 0, 2890)
     assert (d["mp"]["value"], d["sp"]["value"]) == (910, 3360)
-    assert (d["regen"]["value"], d["regen"]["fmt"], d["regen"]["label"]) == (19.6, "permin", "Regen HP")
+    assert (d["regen"]["value"], d["regen"]["fmt"], d["regen"]["label"]) == (rules.clean(186 / 10), "permin", "Regen HP")
     assert "ki" not in d and "kiCombat" not in d
-    assert rules.resource_maxes(c) == {"hp": 2990, "mp": 910, "sp": 3360}
-    assert rules.resource_values(c) == {"hp": 2990, "mp": 910, "sp": 3360}  # mai toccate: al massimo
-    k = con_risorse({"stats": righe(STR=10, DEX=10, VIT=505, INT=10, KI=729), "item_bonus": {"kiCombat": 3}})
+    assert rules.resource_maxes(c) == {"hp": 2890, "mp": 910, "sp": 3360}
+    assert rules.resource_values(c) == {"hp": 2890, "mp": 910, "sp": 3360}  # mai toccate: al massimo
+    k = con_risorse({"stats": righe(STR=10, DEX=10, VIT=505, INT=10, KI=729)})
     d = {x["key"]: x for x in rules.derived(k)}
     assert [x["key"] for x in rules.derived(k)][-4:] == ["ki", "kiCombat", "kiFuori", "kiMeditazione"]
     assert (d["ki"]["value"], d["ki"]["label"], d["ki"]["explain"]) == (5932, "KI max", "100 + 729×8")
     assert d["ki"]["note"].startswith("Risorsa come Vita e Mana") and d["hp"]["note"] is None
-    assert (d["kiCombat"]["base"], d["kiCombat"]["value"], d["kiCombat"]["fmt"]) == (rules.clean(505 / 30), rules.clean(505 / 30 + 3), "dec")
+    assert (d["kiCombat"]["base"], d["kiCombat"]["value"], d["kiCombat"]["fmt"]) == (rules.clean(505 / 30), rules.clean(505 / 30), "dec")
     assert d["sp"]["src"] == "Regole (confermata il 19/11/2026)" and d["hp"]["src"] == "Regole"
 
 

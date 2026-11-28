@@ -38,7 +38,7 @@ def test_kelvin_combat_values():
     assert d["critico"]["value"] == pytest.approx(5 + t["DEX"] / 40)
     assert d["critico"]["cap"] == 75
     assert d["difesa"]["value"] == pytest.approx(t["VIT"] / 10)
-    assert d["difesa"]["explain"] == "186/10 + 0 × (1 + 186/100)"
+    assert d["difesa"]["explain"] == "186/10"  # pacchetto B (scelta 3140): l'armatura dà la difesa con una passiva
     assert d["iniziativa"]["value"] == pytest.approx(59.2)
     assert d["moltMag"]["value"] == pytest.approx(1 + 86 / 60)
     assert round(d["moltMag"]["value"], 3) == 2.433

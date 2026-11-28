@@ -12,12 +12,27 @@ import { bozzaStatDa, erroreStatistiche, righeStatDa } from "../../lib/statistic
 import { bozzaConcDa, erroreConcessioni, NOMI_STATO, righeConcDa } from "../../lib/titoli";
 import { ConcessioniEditor } from "../ConcessioniEditor";
 import { StatisticheFonte } from "../StatisticheFonte";
+import type { Fai } from "../catalogo/Comuni";
 import { useToast } from "../Toast";
-import type { Fai } from "./Comuni";
+import { Win } from "../Win";
 
 const STATI_BASE: ValeSe[] = ["indossato", "posseduto"];
 
-export function OggettoComportamenti({ dati, ogg, busy, fai }: {
+/** Il pannello «Ciò che dà e l'uso» sotto la scheda di una definizione (il posto lasciato dal pacchetto C). `dati`,
+ *  `busy` e `fai` sono quelli della sezione del catalogo: salvando, l'elenco si aggiorna con la risposta. */
+export function ComportamentoOggetto({ ogg, dati, busy, fai }: {
+  ogg: DefinizioneOggetto | null; dati?: SezOggetti; busy?: boolean; fai?: Fai<SezOggetti>;
+}) {
+  return (
+    <Win title="Ciò che dà e l'uso" className="ogg-comportamento">
+      {ogg && dati && fai
+        ? <Editor ogg={ogg} dati={dati} busy={!!busy} fai={fai} />
+        : <p className="small muted">Salva l'oggetto: poi qui si scrive ciò che concede, le statistiche che dà e il suo uso.</p>}
+    </Win>
+  );
+}
+
+function Editor({ dati, ogg, busy, fai }: {
   dati: SezOggetti; ogg: DefinizioneOggetto; busy: boolean; fai: Fai<SezOggetti>;
 }) {
   const toast = useToast();

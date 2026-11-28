@@ -270,6 +270,9 @@ def senza_id_risorse(scheda: dict) -> dict:
     statistica nei termini delle formule (`derived[].contributi`, D113 §5)."""
     derivate = [{**d, "contributi": [{k: v for k, v in t.items() if k != "statistica_id"} for t in d["contributi"]]}
                 if d.get("contributi") else d for d in scheda.get("derived") or []]
+    # Le copie degli oggetti non si confrontano: un DB riportato prima della revisione 0049 e rimigrato le perde
+    # (D59, D161), mentre il seed le consegna con la classe (D170, pacchetto B degli oggetti)
+    scheda = {k: v for k, v in scheda.items() if k != "oggetti"}
     return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []],
             **({"derived": derivate} if "derived" in scheda else {})}
 
@@ -480,6 +483,16 @@ def titoli_come_modificatori(c: dict) -> dict:
              "origine": {"tipo": "voce", "id": 900, "nome": "Titoli di esempio", "voce_tipo": "titolo"}}
             for i, r in enumerate(c.get("stats") or []) if r.get("titoli")]
     return rules.con_modificatori(c, mods)
+
+
+def consegne_senza_oggetti():
+    """La query del conto delle consegne (`consegna.quante`) senza quelle degli oggetti concessi: dal pacchetto B degli
+    oggetti (D170) le classi dei PG di esempio consegnano il loro equipaggiamento iniziale, e quelle consegne si
+    contano come ogni altra."""
+    from sqlalchemy import select as _select
+    from app.models import Concessione, Consegna, Voce
+    return (_select(Consegna.quante).join(Concessione, Concessione.id == Consegna.concessione_id)
+            .join(Voce, Voce.id == Concessione.oggetto_id).where(Voce.tipo != "oggetto").order_by(Consegna.id))
 
 
 @pytest.fixture

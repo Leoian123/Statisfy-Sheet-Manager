@@ -1,7 +1,10 @@
 // Gli oggetti nell'editor del catalogo: funzioni pure (testi delle righe, slot ↔ testo, percorsi delle categorie).
 // Nessuna regola di gioco: ciò che è valido lo decide il server. Ogni riferimento è un id.
-import type { CategoriaOggetto, DefinizioneOggetto } from "../api/oggetti.ts";
+import type { CategoriaOggetto as CategoriaPiena, DefinizioneOggetto } from "../api/oggetti.ts";
 import type { IstanzaOggetto, SlotDef, SlotKey } from "../api/types.ts";
+
+/** Ciò che queste funzioni leggono di una categoria: basta anche quella della Forgia (`ForgeOggetti`). */
+type CategoriaOggetto = Pick<CategoriaPiena, "id" | "nome" | "genitori" | "archiviata">;
 
 // ---------------------------------------------------------------- le copie di un portatore (pacchetto B)
 
@@ -34,11 +37,11 @@ export function requisitiMancantiTesto(x: IstanzaOggetto): string {
   return (x.requisiti_mancanti ?? []).map((r) => `${r.codice} ${nf(r.attuale)} / ${nf(r.richiesto)}`).join(" · ");
 }
 
-/** Il dettaglio di una copia, da leggere passandoci sopra. */
+/** Il dettaglio di una copia, da leggere passandoci sopra (pacchetti B e C). */
 export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): string {
   const req = requisitiMancantiTesto(x);
   return [
-    x.descrizione,
+    x.nome + (x.quantita > 1 ? ` ×${x.quantita}` : ""), x.descrizione,
     x.slot?.length ? `Si indossa: ${slotTesto(x.slot, slot)}` : "",
     x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "",
     req ? `Requisiti non raggiunti (non vietano nulla): ${req}` : "",
@@ -48,9 +51,9 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
     x.valore != null ? `Valore ${nf(x.valore)} corone` : "",
     x.durabilita != null ? `Durabilità ${x.durabilita}${x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}` : "",
     x.archiviato ? "Archiviato nel catalogo" : "",
+    `Copia n. ${x.id}`,
   ].filter(Boolean).join("\n");
 }
-
 /** Le alternative di slot come testo: «manoPrincipale+manoSecondaria» oppure «anello1 | anello2». */
 export function slotTesto(alt: SlotKey[][], defs: SlotDef[] = []): string {
   const nome = (k: SlotKey) => defs.find((d) => d.key === k)?.label ?? k;
@@ -77,7 +80,7 @@ export function antenati(id: number, categorie: CategoriaOggetto[]): Set<number>
 }
 
 /** Le categorie che si possono scegliere come genitori di `id`: non sé stessa né una sua discendente (niente cicli). */
-export function genitoriPossibili(id: number | null, categorie: CategoriaOggetto[]): CategoriaOggetto[] {
+export function genitoriPossibili<C extends CategoriaOggetto>(id: number | null, categorie: C[]): C[] {
   if (id == null) return categorie.filter((c) => !c.archiviata);
   return categorie.filter((c) => !c.archiviata && c.id !== id && !antenati(c.id, categorie).has(id));
 }
@@ -115,4 +118,88 @@ export function dettaglioOggetto(o: DefinizioneOggetto, categorie: CategoriaOgge
       o.durabilita_max != null ? `Durabilità ${o.durabilita_max}` : "", o.impilabile ? "si impila" : ""].filter(Boolean).join(" · "),
     `${o.copie} ${o.copie === 1 ? "copia" : "copie"}`,
   ].filter(Boolean).join("\n");
+}
+
+// ---------------------------------------------------------------- pacchetto C: albero, filtri, istanze
+
+/** La categoria e tutte quelle sotto di lei, per ogni via (D160). */
+export function discendenti(id: number, categorie: CategoriaOggetto[]): Set<number> {
+  const figli = new Map<number, number[]>();
+  for (const c of categorie) for (const g of c.genitori) figli.set(g, [...(figli.get(g) ?? []), c.id]);
+  const visti = new Set<number>();
+  const coda = [id];
+  while (coda.length) {
+    const x = coda.pop()!;
+    if (visti.has(x)) continue;
+    visti.add(x);
+    coda.push(...(figli.get(x) ?? []));
+  }
+  return visti;
+}
+
+/** Una riga dell'albero delle categorie: `chiave` è unica (la via), `anche` = gli altri genitori. */
+export interface RigaAlbero<C extends CategoriaOggetto = CategoriaOggetto> { cat: C; livello: number; chiave: string; figli: number; anche: string[] }
+
+/** L'albero delle categorie da mostrare: una categoria con più genitori compare sotto ciascuno, alla pari (D160,
+ *  scelta 3001). Senza `archiviate` le archiviate non ci sono, e chi stava solo sotto di loro sale fra le radici.
+ *  Ordine alfabetico a ogni livello. Un ciclo (che il server non ammette) non fa girare all'infinito. */
+export function albero<C extends CategoriaOggetto>(categorie: C[], archiviate = false): RigaAlbero<C>[] {
+  const visibili = categorie.filter((c) => archiviate || !c.archiviata);
+  const per = new Map(visibili.map((c) => [c.id, c]));
+  const nome = (a: CategoriaOggetto, b: CategoriaOggetto) => a.nome.localeCompare(b.nome, "it");
+  const figli = new Map<number, C[]>();
+  for (const c of visibili) for (const g of c.genitori) if (per.has(g)) figli.set(g, [...(figli.get(g) ?? []), c]);
+  const out: RigaAlbero<C>[] = [];
+  const giu = (c: C, livello: number, via: number[], da: number | null) => {
+    const sotto = (figli.get(c.id) ?? []).slice().sort(nome);
+    const anche = c.genitori.filter((g) => g !== da && per.has(g)).map((g) => per.get(g)!.nome);
+    out.push({ cat: c, livello, chiave: [...via, c.id].join("/"), figli: sotto.length, anche });
+    for (const f of sotto) if (!via.includes(f.id) && f.id !== c.id) giu(f, livello + 1, [...via, c.id], c.id);
+  };
+  for (const r of visibili.filter((c) => !c.genitori.some((g) => per.has(g))).sort(nome)) giu(r, 0, [], null);
+  return out;
+}
+
+/** Le categorie per una tendina, rientrate come nell'albero, ciascuna una volta sola (alla sua prima via). */
+export function opzioniCategorie(categorie: CategoriaOggetto[], archiviate = false): { id: number; label: string }[] {
+  const viste = new Set<number>();
+  const out: { id: number; label: string }[] = [];
+  for (const r of albero(categorie, archiviate)) {
+    if (viste.has(r.cat.id)) continue;
+    viste.add(r.cat.id);
+    out.push({ id: r.cat.id, label: `${"  ".repeat(r.livello)}${r.cat.nome}` });
+  }
+  return out;
+}
+
+/** Le definizioni in `categoria` o in una sua sotto categoria (null = tutte). Classifica soltanto (D159). */
+export function inCategoria<T extends Pick<DefinizioneOggetto, "categorie">>(oggetti: T[], categoria: number | null, categorie: CategoriaOggetto[]): T[] {
+  if (categoria == null) return oggetti;
+  const sotto = discendenti(categoria, categorie);
+  return oggetti.filter((o) => o.categorie.some((c) => sotto.has(c)));
+}
+
+/** Una quantità scritta: intero da 1 a `max`, altrimenti null. */
+export function quantita(testo: string, max: number): number | null {
+  const t = testo.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= max ? n : null;
+}
+
+export type TipoPortatore = "pg" | "npc" | "creatura";
+export interface Portatore { tipo: TipoPortatore; id: number; nome: string }
+export const TIPO_PORTATORE: Record<TipoPortatore, string> = { pg: "PG", npc: "PNG", creatura: "Creature" };
+
+/** I portatori fra cui scegliere, in ordine di tipo, senza quello da cui l'oggetto parte. */
+export function altriPortatori(tutti: Partial<Record<TipoPortatore, { id: number; nome: string }[]>>,
+                               escluso?: { tipo: TipoPortatore; id: number }): Portatore[] {
+  return (Object.keys(TIPO_PORTATORE) as TipoPortatore[]).flatMap((tipo) => (tutti[tipo] ?? [])
+    .filter((p) => !(escluso && escluso.tipo === tipo && escluso.id === p.id)).map((p) => ({ tipo, id: p.id, nome: p.nome })));
+}
+
+export const chiavePortatore = (p: { tipo: TipoPortatore; id: number }) => `${p.tipo}:${p.id}`;
+export function daChiave(k: string): { tipo: TipoPortatore; id: number } | null {
+  const m = /^(pg|npc|creatura):(\d+)$/.exec(k);
+  return m ? { tipo: m[1] as TipoPortatore, id: Number(m[2]) } : null;
 }

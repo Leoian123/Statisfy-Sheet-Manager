@@ -1,6 +1,6 @@
 # Schema delle tabelle
 
-**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0049` (D1–D170; degli oggetti il pacchetto A). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
+**Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0050` (D1–D170; degli oggetti i pacchetti A e B). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
 Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
@@ -257,7 +257,7 @@ Passo 6c-3:
 - **`razza`**: nessuna colonna oltre a `voce`.
 - **`titolo`**: `rarita`, `unico BOOL`.
 - Ciò che danno tutte e quattro sono **concessioni** (§3.7b) e, da D113 §3 (revisione `0038`), **statistiche**: un bonus fisso senza condizioni a una statistica è una riga di `fonte_statistica` (§3.7e), non più una passiva. **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. **Nessuna ha flag di comportamento** (D83): «Incantatore» è un'abilità passiva che porta il flag `incantatore`, concessa dalla classe.
-- Sulla voce resta ciò che dice come si mostra o si propone nel catalogo: `rarita`, `unico`, `scelta_creazione`, `equip_iniziale`.
+- Sulla voce resta ciò che dice come si mostra o si propone nel catalogo: `rarita`, `unico`, `scelta_creazione`. L'equipaggiamento iniziale (`equip_iniziale`, tolto dalla revisione `0050`) è una concessione di oggetti (D170).
 
 **Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
 
@@ -631,6 +631,12 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 - **Dare e spostare** (D168, `/api/oggetti`): solo il Master. Un oggetto impilabile si unisce alla pila dello stesso portatore (stessa durabilità, nella borsa); uno che non si impila dà un'istanza per copia. Spostare (tutta o parte della pila) mette nella borsa del nuovo portatore.
 - **Seed** (revisione e `oggetti.assicura_seed`): la tassonomia di D159 e D169 (Munizioni sotto Equipaggiamento; Libri), le monete «Corona» (valore 1) e «Scellino» (1/20, seed provvisorio D26) sotto Valori → Monete.
 
+**Pacchetto B** ([OGGETTI_B.md](archivio/OGGETTI_B.md), scelte 3100–3199; revisione `0050`):
+- **L'oggetto è una fonte** (D113, D164) con il registro delle fonti di `app/concessioni.py`: le sue righe di `concessione` e `fonte_statistica` hanno `vale_se` = `indossato` o `posseduto` (CHECK `ck_concessione_vale_se`, `ck_fonte_statistica_vale_se`; vuoto per ogni altra fonte). Una fonte che si detiene in più stati li dichiara (`registra_fonte(..., stati=...)`); il portatore detiene l'oggetto «posseduto» se ne ha una copia, e in più «indossato» se una copia è indossata. Una concessione vale solo nello stato che dichiara; una non vincolata si consegna quando quello stato comincia.
+- **L'uso** (D165, D166): `oggetto.uso_id` FK `abilita` (un'abilità **attiva** del catalogo), `uso_consuma` BOOL, `uso_vale_se` (CHECK: c'è solo con l'uso, ed è uno dei due stati). Lo scontro e la scheda lo eseguono come un'abilità, con la chiave `ogg:<istanza>`; la ricarica è dell'abilità (D86).
+- **Indossare** scrive `oggetto_istanza.alternativa`; ciò che occupa uno degli slot torna nella borsa (uno slot, un'istanza).
+- **Oggetti concessi** (D170): `concessione.oggetto_id` può essere un oggetto, mai vincolato, con `parametri.quantita`.
+
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
 - **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`. Statistiche, abilità e status della specie si esprimono con le stesse tabelle di tutti: concessioni (§3.7b) in modo `dotazione` e modificatori.
@@ -707,11 +713,11 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 
 `npcs.scheda` non contiene abilità né status: lì non c'era nulla da contrarre.
 
-**Oggetti (revisione `0049`, D161, D59).** Tolte `characters.inventory`, `item_bonus`, `equip` (i valori scritti a mano dal Master), `corone` e `scellini`. Nulla si converte: gli inventari si azzerano. `classe.equip_iniziale` resta, solo da leggere: diventa una concessione di oggetti con il pacchetto B (D170).
+**Oggetti (revisione `0049`, D161, D59).** Tolte `characters.inventory`, `item_bonus`, `equip` (i valori scritti a mano dal Master), `corone` e `scellini`. Nulla si converte: gli inventari si azzerano. `classe.equip_iniziale` si toglie con la revisione `0050`, dopo averlo convertito in definizioni e concessioni di oggetti (D170).
 
 **Aggiunta (revisione `0035`).** Tolta anche `pg_statistica.titoli`, il numero che la colonna «Titoli» aveva prima del passo 9 (nel programma era `titoli_vecchi`). Stesso principio di D107: scelte 2225–2228.
 
-### 4.10 Le revisioni dalla `0031` alla `0049`
+### 4.10 Le revisioni dalla `0031` alla `0050`
 
 | Revisione | Decisione | Che cosa fa | Tornando indietro |
 |---|---|---|---|
@@ -734,6 +740,7 @@ Nessuna concede o vieta qualcosa: le usano le regole solo dove D10 lo dice (padr
 | `0047_d152_domini_albero` | D152 | Colonna `dominio.genitore_id`; `dio.dominio_id` obbligatorio e unico. Dati, dei per chiave: un dominio condiviso resta al dio originario, gli altri dei ne ricevono uno loro derivato da quello (Solaria «Sole», Verdania «Natura», Ferrum «Forgia» da Luce; Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» da Ombra; «Dominio di <nome>» per gli altri); un dio senza dominio ne riceve uno derivato da quello di Luxor. Le meccaniche non cambiano. | L'indice torna non unico e il dominio facoltativo; si toglie `genitore_id` e si perde la derivazione (il registro dice quali): i domini derivati restano domini a sé con gli stessi id. |
 | `0048_d155_d158_dei` | D155 (D156–D158 senza schema) | Toglie `dio.originario`: è originario il dio il cui dominio non ha genitore. Nessun dato si converte; se il flag non coincide con l'albero lo dice il registro, e vale l'albero. | La colonna torna, vera per il dio il cui dominio non ha genitore. Nessun dato si perde. |
 | `0049_oggetti_fondamenta` | D159–D163, D168, D169; D161, D59 | `voce.tipo` accetta `categoria_oggetto` e `oggetto`; tabelle `categoria_oggetto`, `categoria_oggetto_genitore`, `oggetto`, `oggetto_categoria`, `oggetto_slot`, `oggetto_requisito`, `oggetto_istanza` (§4.6d). Seed: la tassonomia dell'autore e le monete Corona e Scellino (solo sul catalogo vuoto). Toglie `characters.inventory`, `item_bonus`, `equip`, `corone`, `scellini` senza convertire nulla; il registro dice quante schede avevano qualcosa (sui dati veri: inventario su 4, corone su 4, scellini su 1). | Le colonne tornano vuote (monete a 0), NOT NULL e senza predefinito; le tabelle si tolgono con le istanze (il registro dice quante) e con le voci dei due tipi. |
+| `0050_oggetti_comportamenti` | D163–D166, D170 | `concessione.vale_se` e `fonte_statistica.vale_se` (D164: «indossato» o «posseduto», CHECK); `oggetto.uso_id` (FK `abilita`, indice), `uso_consuma`, `uso_vale_se` con i CHECK (D166). Converte `classe.equip_iniziale` in definizioni del catalogo (nome, descrizione, slot, categoria, requisiti, peso; bonus e danno base no, il registro li elenca) e concessioni di oggetti non vincolate, poi toglie la colonna. Idempotente. Sui dati veri: 4 classi, 12 definizioni, 12 concessioni. | `equip_iniziale` torna con gli oggetti che ogni classe concede (i dati di prima per il seed); si tolgono le concessioni di o da oggetti e le statistiche degli oggetti (registro); le definizioni restano; le colonne nuove si tolgono. |
 
 Prima di ogni migrazione il programma copia il database accanto all'originale (`…-pre-00NN.db`).
 

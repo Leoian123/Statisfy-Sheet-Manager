@@ -5,8 +5,8 @@ Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e tr
   compute(d, ctx) -> valori calcolati per l'anteprima (numeri, formule, requisiti)
   build(d, ctx)   -> voce della libreria {name, summary, ...}
 Un titolo, una skill, un incantesimo o un miracolo si assegnano dando al PG la voce del catalogo (app/titoli.py,
-app/pg_abilita.py), non scrivendo una copia sulla scheda. Il wizard Oggetto non c'è più (revisione 0049): un oggetto
-è una definizione del catalogo (Mondo → Catalogo → Oggetti, app/oggetti.py); la Forgia lo ritrova con il pacchetto C.
+app/pg_abilita.py), non scrivendo una copia sulla scheda. Il wizard Oggetto (oggetti, pacchetto C) crea una definizione
+del catalogo degli oggetti (app/oggetti.py, l'unico che la scrive) e, se il Master lo chiede, ne dà copie a un PG.
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
   {"chars": [{id, name, level, classe, exp_pct, stats, titles (del catalogo), reputation, ri, derived}],
    "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]},
@@ -29,10 +29,10 @@ from .catalogo import norm
 from .png import genera as PNG
 
 KIND_LABEL = {"skills": "Skill", "classes": "Classi", "races": "Razze", "titles": "Titoli", "npcs": "PNG",
-              "encounters": "Incontri", "spells": "Incantesimi", "miracles": "Miracoli"}
+              "encounters": "Incontri", "spells": "Incantesimi", "miracles": "Miracoli", "items": "Oggetti"}
 # Un singolo elemento («Titolo: «Drago» aggiunto»), non la categoria
 KIND_ONE = {"skills": "Skill", "classes": "Classe", "races": "Razza", "titles": "Titolo", "npcs": "PNG",
-            "encounters": "Incontro", "spells": "Incantesimo", "miracles": "Miracolo"}
+            "encounters": "Incontro", "spells": "Incantesimo", "miracles": "Miracolo", "items": "Oggetto"}
 KIND_FEMININE = {"skills", "classes", "races"}
 KINDS = list(KIND_LABEL)
 
@@ -993,6 +993,140 @@ def _miracle_mech(d: dict, ctx: dict) -> dict | None:
 
 
 # ======================================================================
+# 9. OGGETTO (oggetti, pacchetto C: D6, D163): una definizione del catalogo degli oggetti (app/oggetti.py)
+# ======================================================================
+# Basta il nome (D6): ogni altro campo vuoto vuol dire «non definito». Qui si controlla la forma, per dirlo al passo
+# giusto; ciò che è valido lo decide app/oggetti.py quando la definizione nasce. ctx["oggetti"] (routers/forge.py):
+# {categorie: {id: archiviata}, statistiche: {id: codice}, slot: [chiave], presi: [nomi in forma di confronto],
+#  quantita_max, copie_max}. Nessuna categoria decide qualcosa (D159): si scelgono per id e classificano soltanto.
+def _ogg_ctx(ctx: dict) -> dict:
+    return dct(ctx.get("oggetti"))
+
+
+def _ogg_ids(v: Any) -> list[int]:
+    out: list[int] = []
+    for x in lst(v):
+        i = as_int(x, 1, 10 ** 12)
+        if i is not None and i not in out:
+            out.append(i)
+    return out
+
+
+def _ogg_slot(d: dict, ctx: dict) -> tuple[list[list[str]], str]:
+    """Le alternative di slot della bozza (scelta 3010) e il primo problema ("" = nessuno). Un'alternativa vuota non
+    conta (l'editor ne lascia una da riempire); due alternative uguali sono una sola."""
+    validi = {str(s) for s in lst(_ogg_ctx(ctx).get("slot"))}
+    out: list[list[str]] = []
+    viste: set[frozenset] = set()
+    for i, a in enumerate(lst(d.get("slot")), 1):
+        a = [str(s) for s in lst(a)]
+        if not a:
+            continue
+        ignoti = [s for s in a if s not in validi]
+        if ignoti:
+            return out, f"lo slot «{ignoti[0]}» non c'è: scegli fra quelli dell'elenco."
+        if len(set(a)) != len(a):
+            return out, f"l'alternativa {i} ripete uno slot."
+        if frozenset(a) not in viste:
+            viste.add(frozenset(a))
+            out.append(a)
+    return out, ""
+
+
+def _ogg_requisiti(d: dict, ctx: dict) -> tuple[list[dict], str]:
+    stat = {str(k) for k in dct(_ogg_ctx(ctx).get("statistiche"))}
+    out: list[dict] = []
+    for r in lst(d.get("requisiti")):
+        r = dct(r)
+        if not filled(r.get("statistica_id")) and not filled(r.get("valore")):
+            continue  # riga vuota: non conta
+        sid = as_int(r.get("statistica_id"), 1, 10 ** 12)
+        if sid is None or str(sid) not in stat:
+            return out, "ogni requisito indica una statistica dell'elenco."
+        if any(x["statistica_id"] == sid for x in out):
+            return out, "una statistica compare due volte fra i requisiti."
+        v = as_num(r.get("valore"))
+        if v is None or v <= 0:
+            return out, "il valore minimo di un requisito è un numero maggiore di 0."
+        out.append({"statistica_id": sid, "valore": v})
+    return out, ""
+
+
+def _ogg_numero(v: Any, *, intero: bool, minimo: float) -> tuple[float | int | None, bool]:
+    """(numero, valido): vuoto = non definito (D6), mai zero al suo posto."""
+    if not filled(v):
+        return None, True
+    n = as_num(v)
+    if n is None or n < minimo or n > 10 ** 12 or (intero and not float(n).is_integer()):
+        return None, False
+    return (int(n) if intero else n), True
+
+
+def _ogg_vals(d: dict, ctx: dict) -> dict:
+    o = _ogg_ctx(ctx)
+    liv, liv_ok = _ogg_numero(d.get("livello"), intero=True, minimo=1)
+    val, val_ok = _ogg_numero(d.get("valore"), intero=False, minimo=0)
+    peso, peso_ok = _ogg_numero(d.get("peso"), intero=False, minimo=0)
+    dur, dur_ok = _ogg_numero(d.get("durabilita"), intero=True, minimo=1)
+    slot, slot_err = _ogg_slot(d, ctx)
+    req, req_err = _ogg_requisiti(d, ctx)
+    alias = [a.strip() for a in txt(d.get("alias")).split(",") if a.strip()][:20]
+    return {"livello": liv, "livello_ok": liv_ok, "valore": val, "valore_ok": val_ok, "peso": peso, "peso_ok": peso_ok,
+            "durabilita": dur, "durabilita_ok": dur_ok, "slot": slot, "slot_err": slot_err, "requisiti": req,
+            "req_err": req_err, "categorie": _ogg_ids(d.get("categorie")), "alias": alias,
+            "impilabile": bool(d.get("impilabile")), "char": char_by_id(ctx, d.get("assignTo")),
+            "qty": as_int(d.get("qty") if filled(d.get("qty")) else 1, 1, int(o.get("quantita_max") or 10 ** 9))}
+
+
+def item_check(d: dict, ctx: dict) -> list[str]:
+    o = _ogg_ctx(ctx)
+    V = _ogg_vals(d, ctx)
+    name = txt(d.get("name"))
+    presi = {str(x) for x in lst(o.get("presi"))}
+    cats = {str(k): bool(v) for k, v in dct(o.get("categorie")).items()}
+    s0 = ("dai un nome all'oggetto." if not name
+          else "il nome è lungo al massimo 120 caratteri." if len(name) > 120
+          else f"«{name}» è già nel catalogo degli oggetti: scegli un altro nome, oppure modificalo da Mondo → Catalogo → Oggetti."
+          if norm(name) in presi
+          else "un altro nome è già usato da un oggetto del catalogo." if any(norm(a) in presi for a in V["alias"])
+          else "una categoria scelta non c'è più nel catalogo." if any(str(c) not in cats for c in V["categorie"])
+          else "una categoria scelta è archiviata: riportala nel catalogo o toglila." if any(cats[str(c)] for c in V["categorie"])
+          else "")
+    s1 = (V["slot_err"] or V["req_err"]
+          or ("" if V["livello_ok"] else "il livello richiesto è un intero da 1 in su, oppure vuoto."))
+    s2 = ("il valore è un numero da 0 in su, oppure vuoto." if not V["valore_ok"]
+          else "il peso è un numero da 0 in su, oppure vuoto." if not V["peso_ok"]
+          else "la durabilità massima è un intero da 1 in su, oppure vuota." if not V["durabilita_ok"] else "")
+    s3 = ""
+    if filled(d.get("assignTo")):
+        copie_max = int(o.get("copie_max") or 100)
+        s3 = ("scegli un personaggio dell'elenco, oppure nessuno." if V["char"] is None
+              else "la quantità è un intero da 1 in su." if V["qty"] is None
+              else f"un oggetto che non si impila si dà al più in {copie_max} copie per volta."
+              if not V["impilabile"] and V["qty"] > copie_max else "")
+    return [s0, s1, s2, s3]
+
+
+def item_compute(d: dict, ctx: dict) -> dict:
+    V = _ogg_vals(d, ctx)
+    return {"slot": V["slot"], "requisiti": V["requisiti"], "char": char_brief(V["char"]), "qty": V["qty"]}
+
+
+def item_build(d: dict, ctx: dict) -> dict:
+    """La voce della libreria con i campi della definizione da creare (`oggetto`, per app/oggetti.crea). La voce poi
+    non ne tiene copia: indica l'oggetto per id (`oggetto_id`, scritto da chi lo crea, routers/forge.py)."""
+    V = _ogg_vals(d, ctx)
+    name = txt(d.get("name"))
+    assign = V["char"] is not None and filled(d.get("assignTo"))
+    return {"name": name, "summary": "",
+            "oggetto": {"nome": name, "descrizione": txt(d.get("desc")) or None, "categorie": V["categorie"],
+                        "slot": V["slot"], "requisiti": V["requisiti"], "livello_richiesto": V["livello"],
+                        "valore": V["valore"], "peso": V["peso"], "durabilita_max": V["durabilita"],
+                        "impilabile": V["impilabile"], "alias": V["alias"]},
+            "assignedTo": V["char"]["id"] if assign else None, "qty": V["qty"] if assign else None}
+
+
+# ======================================================================
 # Il riepilogo di una skill, di un incantesimo o di un miracolo
 # ======================================================================
 def riepilogo(kind: str, e: dict) -> str:
@@ -1085,6 +1219,8 @@ WIZARDS: dict[str, dict[str, Any]] = {
                "check": _SP[0], "compute": _SP[1], "build": spell_build},
     "miracles": {"steps": ["Divinità", "Natura", "Meccanica", "Potenza e costo", "Voti e tabù", "Anteprima"],
                  "check": _MI[0], "compute": _MI[1], "build": miracle_build},
+    "items": {"steps": ["Identità", "Slot e requisiti", "Valore, peso e durabilità", "Assegna"], "check": item_check,
+              "compute": item_compute, "build": item_build},
 }
 
 

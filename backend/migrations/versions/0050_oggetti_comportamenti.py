@@ -295,12 +295,31 @@ def downgrade() -> None:
                                       .join(voce, voce.c.id == concessione.c.oggetto_id)
                                       .where(voce.c.tipo == "oggetto").order_by(concessione.c.id)):
             equip.setdefault(kid, []).append(copy.deepcopy(EQUIP_SEED.get(nome) or {"name": nome}))
-        n = conn.execute(sa.delete(concessione).where(sa.or_(concessione.c.oggetto_id.in_(oggetti),
-                                                             concessione.c.fonte_id.in_(oggetti)))).rowcount
+        via = sa.select(concessione.c.id).where(sa.or_(concessione.c.oggetto_id.in_(oggetti),
+                                                       concessione.c.fonte_id.in_(oggetti)))
+        ids = list(conn.scalars(via))
+        if ids:  # chi indica quelle righe: il conto delle consegne si toglie, un insight e un'istanza restano senza
+            for nome, azione in (("consegna", "togli"), ("insight", "svuota"), ("pg_abilita", "svuota")):
+                if nome not in tabelle:
+                    continue
+                t = sa.Table(nome, sa.MetaData(), sa.Column("id", sa.Integer, primary_key=True),
+                             sa.Column("concessione_id", sa.Integer))
+                q = t.c.concessione_id.in_(ids)
+                n = conn.execute(sa.delete(t).where(q) if azione == "togli"
+                                 else sa.update(t).where(q).values(concessione_id=None)).rowcount
+                if n and nome == "pg_abilita":
+                    log.warning("Oggetti (0050): %s abilità concesse da un oggetto restano al personaggio come sue.", n)
+        n = conn.execute(sa.delete(concessione).where(concessione.c.id.in_(ids))).rowcount if ids else 0
         if n:
             log.warning("Oggetti (0050): %s concessioni di oggetti o da oggetti si tolgono (il programma di prima non sa "
                         "che un oggetto concede o si concede).", n)
     if "fonte_statistica" in tabelle:
+        if "dono_statistica" in tabelle:  # un dono resta, senza la riga da cui viene (come il SET NULL del database)
+            dono = sa.Table("dono_statistica", sa.MetaData(), sa.Column("id", sa.Integer, primary_key=True),
+                            sa.Column("fonte_statistica_id", sa.Integer))
+            conn.execute(sa.update(dono).where(dono.c.fonte_statistica_id.in_(
+                sa.select(fonte_statistica.c.id).where(fonte_statistica.c.fonte_id.in_(oggetti))))
+                .values(fonte_statistica_id=None))
         n = conn.execute(sa.delete(fonte_statistica).where(fonte_statistica.c.fonte_id.in_(oggetti))).rowcount
         if n:
             log.warning("Oggetti (0050): %s righe «Statistiche che dà» degli oggetti si tolgono.", n)

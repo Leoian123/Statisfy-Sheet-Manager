@@ -2,19 +2,25 @@
 // mostra gli slot e ciò che li occupa, la borsa il resto. Il proprietario del PG o il Master indossa (in una delle
 // alternative di slot della definizione: ciò che occupava quegli slot torna nella borsa), toglie e usa (l'abilità
 // attiva che la definizione indica, D166; se consuma, si toglie una copia). I requisiti non raggiunti si mostrano e
-// non vietano nulla (D10, D30). Dare e spostare li fa il Master (Mondo → Catalogo → Oggetti).
+// non vietano nulla (D10, D30). Dare, spostare e togliere li fa il Master: su ogni riga le azioni del pacchetto C
+// (components/oggetti/GestioneOggetti.tsx), «Dai oggetto» nell'intestazione della scheda.
 import { useState } from "react";
 import { errorText } from "../api/client";
 import { oggettiApi, type BersaglioUso } from "../api/oggetti";
 import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
+import { AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { useToast } from "./Toast";
 
 const nf = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString("it-IT");
 const LATI: { side: SlotDef["side"] }[] = [{ side: "left" }, { side: "right" }, { side: "bottom" }];  // le colonne del manichino
 
-export function Inventory({ c, onChange }: { c: Character; onChange?: (c: Character) => void }) {
+/** `master` = chi guarda è il Master: su ogni riga anche «Sposta» e «Togli» (pacchetto C); `onReload` rilegge la
+ *  scheda dopo uno di quei gesti. */
+export function Inventory({ c, onChange, master, onReload }: {
+  c: Character; onChange?: (c: Character) => void; master?: boolean; onReload?: () => void;
+}) {
   const { rules, chars } = useAppData();
   const toast = useToast();
   const slotDefs = rules?.slots ?? [];
@@ -84,7 +90,10 @@ export function Inventory({ c, onChange }: { c: Character; onChange?: (c: Charac
     return (
       <span className="row" title={dettaglioIstanza(x, slotDefs) || undefined} style={{ justifyContent: "space-between", width: "100%", gap: 6 }}>
         <span>{x.nome}</span>
-        <Azioni x={x} />
+        <span className="row" style={{ gap: 4 }}>
+          <Azioni x={x} />
+          {master && <AzioniIstanza istanza={x} da={{ tipo: "pg", id: c.id, nome: c.name }} onFatto={() => onReload?.()} />}
+        </span>
       </span>
     );
   }

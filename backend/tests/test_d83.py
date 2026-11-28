@@ -63,7 +63,9 @@ def test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability(client, mast
     assert [a["nome"] for a in cat["abilita"] if FLAG in a["flags"]] == ["Incantatore"]
     # «Mago» la concede, non vincolata (D80: predefinito); nessuna classe ha flag
     m = next(k for k in client.get(K, headers=master).json()["classi"] if k["nome"] == "Mago")
-    assert [(x["oggetto_id"], x["vincolata"]) for x in m["concessioni"]] == [(inc, False)] and "flags" not in m
+    # D170 (revisione 0050): concede anche il suo equipaggiamento iniziale, come oggetti
+    assert [(x["oggetto_id"], x["vincolata"]) for x in m["concessioni"] if x["oggetto_tipo"] != "oggetto"] == [(inc, False)]
+    assert "flags" not in m
     with SessionLocal() as db:
         fonti = select(Voce.id).where(Voce.tipo.in_(catalogo.TIPI_SENZA_FLAG))
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.voce_id.in_(fonti))) == 0
@@ -333,7 +335,8 @@ def test_revision_0026_on_an_empty_db(tmp_path):
         ogg = v.alias("ogg")
         return (sorted(c.execute(select(v.c.nome, k.c.scelta_creazione).join(k, k.c.voce_id == v.c.id)).all()),
                 c.execute(select(v.c.nome, ogg.c.nome, ogg.c.sottotipo, co.c.vincolata).join(co, co.c.fonte_id == v.c.id)
-                          .join(ogg, ogg.c.id == co.c.oggetto_id).where(v.c.tipo == "classe")).all(),
+                          .join(ogg, ogg.c.id == co.c.oggetto_id)
+                          .where(v.c.tipo == "classe", ogg.c.tipo != "oggetto")).all(),  # D170: gli oggetti a parte
                 c.execute(select(v.c.tipo, v.c.nome, vf.c.flag).join(vf, vf.c.voce_id == v.c.id)
                           .where(v.c.tipo.in_(("classe", "abilita", "razza", "titolo", "talento")),
                                  vf.c.flag.not_in(catalogo.COMPORTAMENTI))).all())  # quelli sono della 0033 (D112)

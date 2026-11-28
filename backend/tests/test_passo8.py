@@ -177,18 +177,21 @@ def test_derived_formulas_declare_their_parameters():
 
 
 def test_stat_total_keeps_item_and_title_bonuses_under_an_imposta():
-    """D25: i bonus fissi (la colonna «Oggetti» e, dal passo 9, i `somma` dei titoli posseduti) si sommano dopo un
-    `imposta`, che non li cancella. Un valore scritto nella colonna «Titoli» non conta più (D21)."""
+    """D25: i bonus fissi (i `somma` dei titoli posseduti e, dal pacchetto B degli oggetti, quelli degli oggetti) si
+    sommano dopo un `imposta`, che non li cancella. Un valore scritto nelle colonne «Titoli» e «Oggetti» non conta
+    (D21, D164): sono calcolate dai modificatori."""
     row = {"code": "STR", "stat_id": 1, "iniziale": 100, "levelup": 20, "titoli": 13, "oggetti": 7}
-    assert rules.stat_total(row) == 127 and rules.stat_spiegazione(row) is None
+    assert rules.stat_total(row) == 120 and rules.stat_spiegazione(row) is None
     titolo = {**m("somma", 13, "permanente", nome="Ammazzadraghi"), "bersaglio_tipo": "statistica", "statistica_id": 1,
               "origine": {"tipo": "abilita", "nome": "Ammazzadraghi", "fonte_tipo": "titolo"}}
-    mods = [titolo, {**m("imposta", 50), "bersaglio_tipo": "statistica", "statistica_id": 1},
+    anello = {**m("somma", 7, "permanente", nome="Anello"), "bersaglio_tipo": "statistica", "statistica_id": 1,
+              "origine": {"tipo": "voce", "nome": "Anello", "fonte_tipo": "oggetto"}}
+    mods = [titolo, anello, {**m("imposta", 50), "bersaglio_tipo": "statistica", "statistica_id": 1},
             {**m("aumenta", 10), "bersaglio_tipo": "statistica", "statistica_id": 1}]
     [r] = rules.con_modificatori({"stats": [row]}, mods)["stats"]
-    assert rules.stat_total(r) == pytest.approx((50 + 13 + 7) * 1.1) and r["titoli"] == 13  # la colonna calcolata
+    assert rules.stat_total(r) == pytest.approx((50 + 13 + 7) * 1.1) and r["titoli"] == 13 and r["oggetti"] == 7
     sp = rules.stat_spiegazione(r)
-    assert sp["base"] == 120 and sorted(x["nome"] for x in sp["applicati"]) == sorted(["x", "Ammazzadraghi", "Oggetti", "x"])
+    assert sp["base"] == 120 and sorted(x["nome"] for x in sp["applicati"]) == sorted(["x", "Ammazzadraghi", "Anello", "x"])
 
 
 # ---------------------------------------------------------------- D17: i test alla lettera (LCK 1500, base LCK / 100)

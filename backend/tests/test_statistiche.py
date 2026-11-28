@@ -154,7 +154,7 @@ def test_service_gives_the_rows_in_todays_shape(client, master):
         assert [r["code"] for r in rows] == ["STR", "DEX", "VIT", "INT", "LCK"]
         # passo 9 (D21): `titoli` si calcola in lettura; il numero scritto prima non c'è più (revisione 0035)
         assert list(rows[0]) == ["code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro",
-                                 "titoli", "note", "stat_id", "flags"]
+                                 "titoli", "oggetti", "note", "stat_id", "flags"]  # D164: «Oggetti» in lettura
         assert [r["kind"] for r in rows] == ["base"] * 4 + ["avanzata"]
         assert rows[4]["flags"] == ["fortuna"] and rows[0]["flags"] == []
         assert all(isinstance(r[k], int) for r in rows for k in statistiche.COLONNE)  # 10, non 10.0

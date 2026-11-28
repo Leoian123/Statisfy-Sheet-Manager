@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, classi, concessioni, creature, dei, forge, gruppi, razze, mech, mech_templates, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, catalogo, classi, concessioni, creature, dei, forge, gruppi, razze, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -23,7 +23,7 @@ from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
 
-Kind = Literal["skills", "classes", "races", "titles", "npcs", "encounters", "spells", "miracles"]
+Kind = Literal["skills", "classes", "races", "titles", "npcs", "encounters", "spells", "miracles", "items"]
 
 
 class DraftIn(BaseModel):
@@ -115,6 +115,17 @@ def magia_ctx(db: Session) -> dict:
             "status_noto": lambda nome: status.risolvi(tab, nome) is not None}
 
 
+def oggetti_ctx(db: Session) -> dict:
+    """Ciò che il wizard Oggetto controlla (app/forge.py, `item_check`): le categorie per id (archiviata o no), le
+    statistiche per id, gli slot del vocabolario chiuso, i nomi e gli altri nomi già usati da un oggetto del catalogo
+    (forma di confronto), i limiti del dare (app/oggetti.py)."""
+    defs = oggetti.definizioni(db)
+    return {"categorie": {c["id"]: c["archiviata"] for c in oggetti.categorie(db)},
+            "statistiche": {s["id"]: s["codice"] for s in statistiche.definizioni(db) if not s["archiviata"]},
+            "slot": list(oggetti.SLOT), "presi": sorted({catalogo.norm(n) for d in defs for n in (d["nome"], *d["alias"])}),
+            "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX}
+
+
 def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
     """Il contesto dei wizard (app/forge.py). `library` = le voci come si mostrano (con i nomi letti ora dal catalogo);
     `categorie_skill` = la categoria del catalogo di ogni tipo di skill del wizard, per id."""
@@ -129,7 +140,7 @@ def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
             # passo 11: le classi fra cui il wizard sceglie la classe di provenienza, e i nomi già presi nei due
             # cataloghi (due classi, o due razze, non hanno lo stesso nome)
             "classi_catalogo": classi.nomi(db), "classi_presi": classi.nomi_presi(db), "razze_presi": razze.nomi_presi(db),
-            "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, **magia_ctx(db)}
+            "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, "oggetti": oggetti_ctx(db), **magia_ctx(db)}
 
 
 def entry_out(db: Session, e: ForgeEntry) -> dict:
@@ -178,6 +189,12 @@ def meta(db: Session = Depends(get_db)):
         "kingdoms": [k["name"] for k in rules.KINGDOMS],
         "session": LF.sessione(db),
         "assignable": list(forge.ASSIGNABLE),
+        # il wizard Oggetto (pacchetto C): categorie, slot e statistiche fra cui sceglie, per id
+        "oggetti": {"categorie": [{k: c[k] for k in ("id", "nome", "genitori", "archiviata")} for c in oggetti.categorie(db)],
+                    "slot": [dict(x) for x in rules.SLOTS],
+                    "statistiche": [{"id": x["id"], "codice": x["codice"], "nome": x["nome"]}
+                                    for x in statistiche.definizioni(db) if not x["archiviata"]],
+                    "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX},
         "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db) if not r["archiviata"]},
                                    tipi_danno.scelte(status.tipi_danno(db))),
                  "status": status.per_forgia(db), "templates": mech_templates.templates(flag_di)},
@@ -258,6 +275,25 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
             raise HTTPException(404, "Personaggio non trovato.")
         messages += (_dai(db, c, data.kind, definizione, entry) if definizione is not None
                      else _dai_titolo(db, c, titolo, entry, user))
+    oggetto = None
+    if data.kind == LF.OGGETTI:
+        # oggetti, pacchetto C: la definizione nasce nel catalogo degli oggetti (D6, D163); la voce la indica per id
+        campi = entry.pop("oggetto")
+        try:
+            oggetto = oggetti.crea(db, campi.pop("nome"), **campi, creata_da=user.id)
+        except (oggetti.OggettoNonValido, catalogo.VoceNonValida) as ex:
+            raise HTTPException(422, f"Catalogo degli oggetti: {ex}") from None
+        entry["oggetto_id"] = oggetto.voce_id
+        messages.append(f"«{oggetto.voce.nome}» è nel catalogo degli oggetti (Mondo → Catalogo → Oggetti).")
+        if target:
+            c = db.get(Character, target)
+            if c is None:
+                raise HTTPException(404, "Personaggio non trovato.")
+            try:
+                oggetti.dai(db, c, oggetto.voce_id, entry.get("qty") or 1)
+            except oggetti.OggettoNonValido as ex:
+                raise HTTPException(422, str(ex)) from None
+            messages.append(f"{c.name} riceve «{oggetto.voce.nome}» ×{entry.get('qty') or 1}.")
     npc_id = None
     if data.kind == "npcs":
         n = entry["npc"]

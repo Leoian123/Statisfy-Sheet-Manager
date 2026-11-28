@@ -13,7 +13,7 @@ from alembic import command
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from app import config, rules
@@ -322,16 +322,19 @@ def test_sheet_has_no_written_inventory_or_coins(client, master):
     sch = client.get(f"/api/characters/{pid}", headers=master).json()
     for k in ("inventory", "equipped", "item_previews", "corone", "scellini", "item_bonus", "equip"):
         assert k not in sch
-    assert sch["oggetti"] == []
+    # gli oggetti che ha sono istanze del catalogo (dal pacchetto B, D170, quelli che la sua classe gli ha consegnato)
+    assert all(isinstance(x["oggetto_id"], int) for x in sch["oggetti"])
 
 
-def test_new_character_starts_without_items(client, p2):
+def test_new_character_starts_with_the_class_items_only(client, p2):
     from conftest import id_classe
     body = {"name": "Brina", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
             "regno_id": "valeria"}
     r = client.post("/api/characters", json=body, headers=p2)
     assert r.status_code == 201, r.text
-    assert r.json()["oggetti"] == []  # l'equipaggiamento iniziale diventa una concessione con il pacchetto B (D170)
+    # D170 (pacchetto B): solo l'equipaggiamento iniziale della classe, che è una concessione di oggetti; niente monete
+    assert sorted(x["nome"] for x in r.json()["oggetti"]) == ["Armatura di Cuoio Rinforzato", "Scudo di Legno",
+                                                               "Spada di Ferro"]
 
 
 def test_preview_refuses_item_fields(client, master):
@@ -355,11 +358,13 @@ def test_revision_0049_goes_back_and_forth(client, master, caplog):
     assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
     pid = pg_id(client, master, "Kelvin")
     dai(client, master, moneta(client, master)["id"], "pg", pid, 7)
+    with SessionLocal() as db:  # dal pacchetto B anche l'equipaggiamento iniziale che le classi hanno consegnato (D170)
+        n = db.scalar(select(func.count()).select_from(OggettoIstanza))
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
         with engine.connect() as conn:
             command.downgrade(_config(conn), "0048")
-    assert "1 istanze di oggetti si perdono" in caplog.text
+    assert f"{n} istanze di oggetti si perdono" in caplog.text
     with engine.connect() as conn:
         nomi = inspect(conn).get_table_names()
         assert not {"oggetto", "oggetto_istanza", "categoria_oggetto"} & set(nomi)
@@ -374,7 +379,9 @@ def test_revision_0049_goes_back_and_forth(client, master, caplog):
     with SessionLocal() as db:
         nomi = [c["nome"] for c in OG.categorie(db)]
         assert "Monete" in nomi and len(nomi) == len(set(nomi))
-        assert sorted(o["nome"] for o in OG.definizioni(db)) == ["Corona", "Scellino"]
+        # più le definizioni dell'equipaggiamento iniziale delle classi, che la revisione 0050 riscrive (D170)
+        nomi = sorted(o["nome"] for o in OG.definizioni(db))
+        assert {"Corona", "Scellino"} <= set(nomi) and len(nomi) == len(set(nomi))
     with engine.connect() as conn:  # rieseguita: tutto c'è già, nulla da fare
         with Operations.context(MigrationContext.configure(conn)):
             rev.upgrade()
@@ -385,6 +392,7 @@ def test_revision_0049_goes_back_and_forth(client, master, caplog):
 def test_revision_0049_logs_what_the_sheets_lose(client, master, caplog):
     """D161, D59: inventari e monete scritti sulla scheda non si convertono; il registro dice quante schede ne
     avevano."""
+    kelvin = pg_id(client, master, "Kelvin")  # prima di tornare indietro: la scheda di oggi legge le tabelle di oggi
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0048")
@@ -393,7 +401,7 @@ def test_revision_0049_logs_what_the_sheets_lose(client, master, caplog):
                  sa.Column("inventory", sa.JSON), sa.Column("corone", sa.Integer))
     with engine.begin() as conn:
         conn.execute(t.update().values(corone=0, inventory=[]))
-        conn.execute(t.update().where(t.c.id == pg_id(client, master, "Kelvin")).values(corone=25,
+        conn.execute(t.update().where(t.c.id == kelvin).values(corone=25,
                                                                                        inventory=[{"name": "Spada"}]))
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):

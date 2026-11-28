@@ -160,7 +160,9 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     assert (rev.revision, rev.down_revision) == ("0021", "0020") and rev.RARITA == rules.RARITA_CHIAVI
     # D81: dopo la 0021 anche lo status è una fonte di concessioni; dalla 0033 (D112) nemmeno lui porta modificatori suoi
     # D137 (0046): anche il dio è una fonte, e non porta modificatori suoi
-    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"dio"} == set(concessioni._fonti_registrate()) - {"status", "dio"}
+    # oggetti pacchetto B (D164): anche l'oggetto è una fonte, senza modificatori suoi
+    assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"dio", "oggetto"} \
+        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto"}
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):
@@ -172,12 +174,16 @@ def test_revision_0021_on_an_empty_db(tmp_path):
         colonne = {x["name"]: x for x in inspect(c).get_columns("concessione")}
         assert "modo" not in colonne and colonne["vincolata"]["nullable"] is False
         assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa", "ck_concessione_rarita",
-                                                                                           "ck_concessione_limite_consegne"}  # D90, revisione 0024
+                                                                                           "ck_concessione_limite_consegne",  # D90, revisione 0024
+                                                                                           "ck_concessione_vale_se"}  # D164, revisione 0050
         co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)
         # … e «Mago» concede «Incantatore», non vincolata (D83, revisione 0026)
         # (gli status concedono le loro abilità passive: revisione 0033, tests/test_d112_c.py)
-        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).where(v.c.tipo != "status").order_by(co.c.id)).all()
+        # (l'equipaggiamento iniziale delle classi, oggetti concessi dalla revisione 0050, D170, è a parte)
+        o = v.alias("o")
+        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).join(o, o.c.id == co.c.oggetto_id)
+                          .where(v.c.tipo != "status", o.c.tipo != "oggetto").order_by(co.c.id)).all()
         assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False)]
     assert verifica(eng) == []
     eng.dispose()

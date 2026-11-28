@@ -22,6 +22,10 @@ Che cosa si può concedere, e come si realizza:
 |---|---|---|---|
 | un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché la concessione vale: `allinea` la crea e la toglie. È il **livello concesso** (D81) | `pg_abilita.dai`, una volta, se non la conosce già di suo: un'istanza sua, senza `concessione_id` | `grado`: il livello concesso, o il grado di partenza |
 | uno **status** | lo ha addosso finché la concessione vale, **senza una riga** e senza durata: si legge da qui (`status_vincolati`) | `status_istanze.applica`, una volta, origine `sistema`, con la durata scritta (vuota = perenne) | `stack`, `valore`; `durata_s` solo se non vincolata |
+| un **oggetto** (D170) | mai: un oggetto concesso è del portatore | `oggetti.dai`, una volta, nella borsa | `quantita` (vuota = 1) |
+
+**Le fonti con stati (D164).** Un oggetto si detiene posseduto o, in più, indossato: ogni sua concessione dice in
+quale stato vale (`vale_se`), e `_concesse` la conta solo se il portatore detiene la fonte così.
 
 **Perché un'abilità vincolata ha un'istanza.** Un'abilità si usa con la sua istanza: l'id serve alle ricariche, allo
 storico d'uso, al paradigma, al diario (passo 7c). La verità resta il calcolo (`_concesse`): l'istanza è la riga che
@@ -107,7 +111,7 @@ NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è possed
 # D164: «posseduto» è una scelta esplicita, e l'editor avvisa che vale anche dalla borsa
 AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo."
 # Nessuna fonte di concessioni ha modificatori propri (D82). Uno status sì: agisce anche in proprio (D113).
-SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza, dio) non porta modificatori diretti: un bonus è un'abilità "
+SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza, dio, oggetto) non porta modificatori diretti: un bonus è un'abilità "
                       "passiva concessa. Scrivilo in «bonus»: nasce la passiva e la concessione che la dà.")
 
 

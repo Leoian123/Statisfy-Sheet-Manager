@@ -67,7 +67,8 @@ catalogo (`slot`: alternative di insiemi di slot, revisione 0049); i tipi di equ
 StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: number; creazione: number;
             investiti: number; levelup: number; altro: number;
             titoli: number;      // passo 9 (D21): bonus fissi dei titoli del catalogo posseduti, calcolato dal server
-            oggetti: number;     // bonus degli oggetti equipaggiati: calcolato dal server, mai inserito a mano
+            oggetti: number;     // pacchetto B (D164): bonus fissi che gli oggetti del PG danno (righe «Statistiche
+                                 // che dà» e passive concesse, nello stato in cui valgono), calcolato in lettura
             note?: string|null; total: number }  // total calcolato dal server (somma di tutte le colonne)
 
 // Le derivate delle statistiche avanzate compaiono solo se il PG ha quella statistica:
@@ -77,9 +78,9 @@ StatRow = { code: string; name: string; kind: "base"|"avanzata"; iniziale: numbe
 // kiFuori, kiMeditazione. Una risorsa nuova del catalogo aggiunge la sua derivata (chiave = codice minuscolo).
 Derived = { key: string; label: string; fmt: "int"|"int1"|"kg"|"pct"|"permin"|"mult"|"dec";
             base: number;        // valore formula (già limitato da cap)
-            bonus: number;       // bonus degli oggetti sommato DOPO la formula: dalla revisione 0049 vale 0 (pacchetto B).
-                                 // Difesa, Difesa magica e Blocco degli oggetti invece entrano nella formula
-                                 // ("Difesa equip × (1 + VIT/100)", "Blocco scudo + STR/40") e qui valgono 0.
+            bonus: number;       // sempre 0 (pacchetto B): ciò che un oggetto dà è un modificatore come gli altri.
+                                 // Difesa = VIT/10, Difesa magica = INT/10, Blocco = 0: armature e scudi danno il loro
+                                 // valore con una passiva concessa (`somma` sulla derivata, scelta 3140)
             value: number;       // base + bonus, limitato da cap
             formula: string;     // es. "1 + INT/60" (già risolta per il PG)
             explain: string;     // es. "1 + 86/60"
@@ -170,8 +171,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   `razza: {id, nome, descrizione, archiviata, statistiche, concessioni} | null` (`statistiche`: D113 §3).
   Validazioni (422 con messaggio): nome 3–15 solo lettere/numeri, unico (case-insensitive); ogni stat ≥ 1;
   somma(valore−10) == 20 esatti; classe e regno esistenti. Il PG nasce lv 1, exp 0, PvP Bianco,
-  risorse al massimo, **senza oggetti** (revisione 0049: il denaro è un oggetto che il Master dà, D161; l'equipaggiamento
-  iniziale della classe diventa una concessione di oggetti con il pacchetto B, D170), posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
+  risorse al massimo, con gli oggetti che la classe concede (D170, revisione 0050: l'equipaggiamento iniziale è una
+  concessione di oggetti, consegnata nella borsa; il denaro è un oggetto che il Master dà, D161), posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
 - `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
   validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
   - **Id degli elementi delle liste** (`pets, curses, quests, reputation`):
@@ -194,8 +195,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
     `total` inviato viene ignorato (ricalcolato). Anche `titoli` e `modificatori` si ignorano (passo 9). `titoli_vecchi` non esiste più (revisione `0035`, D107): inviato → 422.
-    La colonna **`oggetti`** è calcolata (dalla revisione 0049 vale 0: gli oggetti daranno statistiche con il pacchetto B):
-    il valore salvato si conserva e inviarne uno diverso → 422. Cambiare il livello non tocca la colonna `levelup`.
+    La colonna **`oggetti`** è calcolata in lettura dagli oggetti (pacchetto B, D164), come `titoli`: inviata si
+    ignora. Cambiare il livello non tocca la colonna `levelup`.
   - `resources`: `{codice minuscolo: valore}`; 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
     Ogni chiave è facoltativa: una risorsa non inviata resta quella salvata. Una chiave che non è una risorsa posseduta
     dal PG (es. `ki` per chi non ha il KI) → 422 «il personaggio non possiede questa risorsa».
@@ -214,8 +215,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 - `POST /api/characters/{id}/distribute` `{alloc: {CODE: int>=0}}` → `Character` — aggiunge a `investiti`; 422 se somma > `free_points.left` o codice inesistente.
 
 ### Equipaggiamento
-Le rotte `/api/characters/{id}/equipment/*` non ci sono più (revisione 0049): indossare e togliere tornano con il pacchetto B
-degli oggetti, sugli slot che la definizione dichiara. Dare e spostare: [Oggetti](#oggetti-pacchetto-a-revisione-0049).
+Le rotte `/api/characters/{id}/equipment/*` non ci sono più (revisione 0049). Indossare, togliere e usare: vedi
+[Oggetti, pacchetto B](#oggetti-pacchetto-b-revisione-0050); dare e spostare: [Oggetti](#oggetti-pacchetto-a-revisione-0049).
 
 ### Combattimento (ogni rotta → `Character`, con riga aggiunta a `combat.log`)
 Dal passo 6c-2 la plancia non ha più un elenco di «effetti» (D52): ciò che un PG ha addosso sono gli status
@@ -371,7 +372,15 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
     tardi una voce della libreria = dare quel titolo; una voce di prima riceve il suo titolo in quel momento;
   - incantesimo (`assign`, origine grimorio o pratica) e miracolo (`assign`): il PG riceve la definizione del catalogo (Grado I · 1%);
     le sfere mancanti di un incantesimo richiedono `force: true`; un miracolo non ha requisiti (D16).
-  - il wizard Oggetto (`kind: "items"`) non c'è più (revisione 0049): un oggetto è una definizione del catalogo (`/api/catalogo/oggetti`); `items` → 422;
+  - oggetto (`kind: "items"`, oggetti pacchetto C): nasce una **definizione del catalogo degli oggetti** (`app/oggetti.crea`,
+    `entry.oggetto_id`; nome e riepilogo della voce si leggono dal catalogo quando si mostra). Bozza: `name` (basta questo, D6),
+    `desc`, `alias` (testo separato da virgole), `categorie: [id]`, `slot: [[slot]]` (alternative; quelle vuote non contano),
+    `livello`, `requisiti: [{statistica_id, valore}]` (righe vuote ignorate), `valore`, `peso`, `durabilita`, `impilabile`,
+    `assignTo` (id del PG, facoltativo), `qty`. Passi: Identità (nome unico nel catalogo degli oggetti, anche fra gli altri
+    nomi; categorie esistenti e non archiviate), Slot e requisiti, Valore/peso/durabilità (vuoto = non definito), Assegna
+    (PG esistente; quantità ≥ 1, al più 100 copie se non si impila). Con `assignTo` il PG riceve `qty` copie nella borsa
+    (`oggetti.dai`). `items` non è fra gli `assignable`: le copie dopo si danno con `/api/oggetti/dai`. `meta.oggetti` =
+    `{categorie: [{id, nome, genitori, archiviata}], slot: SlotDef[], statistiche: [{id, codice, nome}], quantita_max, copie_max}`;
   - PNG: crea anche il PNG nell'archivio (`/api/npcs`, `entry.npc_id`); i campi in più (personalità, background, combattimento) restano in `entry.data.npc`.
 - `DELETE /api/forge/entries/{id}` → 204. Toglie la voce dalla libreria; non annulla assegnazioni né cancella il PNG,
   e non tocca il catalogo delle abilità.
@@ -415,7 +424,8 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 
 ```
 ForgeEntry = {id, kind: ForgeKind, name, summary, data: {...voce del wizard}, assigned_to: int|null, assigned_name: str|null,
-              npc_id: int|null, abilita_id: int|null, closed: {mode, at, session, results: ExpRow[], text}|null,
+              npc_id: int|null, abilita_id: int|null, titolo_id, classe_id, razza_id: int|null,
+              oggetto_id: int|null (solo `items`: la definizione del catalogo degli oggetti, da `data.oggetto_id`), closed: {mode, at, session, results: ExpRow[], text}|null,
               session: int, created_at: str}
 DropProfile = {kind, text, top: rarità, rows: [{from, to, what, rarity}], rolls, corone, scellini, mats: [{name, qty, rarity}]}
 ExpRow = {id, name, level, exp_pct, full: num, pct: num, after_level, after_exp, ups}
@@ -1779,5 +1789,51 @@ giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; n
 CategoriaOggetto = { id; nome; descrizione; alias: string[]; genitori: int[]; figli: int; oggetti: int; archiviata: bool }
 DefinizioneOggetto = { id; nome; descrizione; alias: string[]; categorie: int[]; slot: SlotKey[][];
                        requisiti: {statistica_id; codice; valore}[]; livello_richiesto: int|null; valore: number|null;
-                       peso: number|null; durabilita_max: int|null; impilabile: bool; copie: int; archiviata: bool }
+                       peso: number|null; durabilita_max: int|null; impilabile: bool; copie: int; archiviata: bool;
+                       // pacchetto B
+                       concessioni: Concessione[]; statistiche: StatisticaFonte[];
+                       uso: {abilita_id; nome; consuma: bool; vale_se: "indossato"|"posseduto"} | null }
+```
+
+## Oggetti, pacchetto B (revisione 0050)
+
+D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivio/OGGETTI_B.md).
+
+- `GET /api/catalogo/oggetti` aggiunge `concedibili` ({abilita, status, oggetti}: come negli editor delle altre fonti),
+  `statistiche_catalogo`, `usi` (le abilità attive che possono essere l'uso: `{id, nome, archiviata}[]`), `stati`
+  (`["indossato", "posseduto"]`: il primo è quello che l'editor propone).
+- `PATCH /api/catalogo/oggetti/{id}/comportamenti` (solo master) `{statistiche?: [{statistica_id, valore, vincolata,
+  vale_se?}], concessioni?: [{id?, oggetto_id, vincolata, parametri?, limite_consegne?, vale_se?}], bonus?: [{nome?,
+  descrizione?, vincolata?, modificatori, vale_se?}], uso?: {abilita_id, consuma = false, vale_se?} | null}` → la sezione,
+  più `id` e `note`. Ogni campo presente sostituisce l'elenco intero. `vale_se` vuoto = `indossato` (D164); per l'uso,
+  vuoto = `indossato` se l'oggetto si indossa, altrimenti `posseduto`. `uso.abilita_id` deve essere un'abilità
+  **attiva** (422 altrimenti). Una concessione «posseduto» porta l'`avviso` «vale anche dalla borsa».
+- `vale_se` vale per ogni concessione e riga di statistica, ma solo una fonte che ha stati (un oggetto) lo accetta: su un
+  titolo, una classe, un dio… → 422. Ogni editor delle fonti può concedere **oggetti** (D170): `oggetto_id` = la
+  definizione, `parametri: {quantita?: int ≥ 1}` (vuota = 1), mai `vincolata` (422): si consegnano una volta, quando si
+  riceve la fonte. La classe non ha più `equip_iniziale`; `GET /api/classi/creazione` → `equip: string[]` (i nomi degli
+  oggetti che la classe concede).
+- Proprietario del PG o Master:
+  - `POST /api/characters/{id}/oggetti/{istanza}/indossa` `{alternativa?: int ≥ 1}` → `{character, tolte: int[], note}`:
+    l'istanza occupa tutti gli slot dell'alternativa (vuota = la prima con gli slot liberi, altrimenti la prima); ciò che
+    occupava uno di quegli slot torna nella borsa (`tolte`). I requisiti non vietano nulla. Senza slot o alternativa
+    fuori elenco → 422.
+  - `POST …/{istanza}/togli` → `{character, note}` (non indossata → 422).
+  - `POST …/{istanza}/usa` `{bersaglio?: TargetIn, tiri?}` → `{character, eventi, passi, tiri, consumata: bool, note}`:
+    l'abilità attiva della definizione, con la strada di «Usa abilità» (status, ricarica dell'abilità D86, risorse);
+    poi, se l'uso consuma, una copia in meno (a zero l'istanza sparisce). Senza uso, o «mentre indossato» e non
+    indossata → 422. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
+- Solo master, per ogni portatore: `POST /api/oggetti/istanze/{id}/indossa` `{alternativa?}` → `{tolte, a, note}`,
+  `POST /api/oggetti/istanze/{id}/togli-di-dosso` → `{a, note}`. Anche `dai`, `sposta` e `DELETE` rispondono con
+  `note` (ciò che il portatore ha ricevuto o perso perché l'oggetto è una fonte).
+- In scontro, ogni istanza con un uso che vale adesso è un'azione del PG: `id` = `"ogg:<istanza>"`, `abilita_id` =
+  l'abilità dell'uso, `istanza_id` null; ricarica e usi sulla chiave dell'abilità (D86). Usarla consuma come sopra. Chi
+  ha un'arma pronta (un uso di tipo `attacco`) non ha l'attacco base (D165).
+
+```ts
+IstanzaOggetto += { slot: SlotKey[][];   // le alternative della definizione
+                    requisiti_mancanti: {statistica_id: int|null; codice: string; richiesto; attuale}[];  // D10, D30
+                    concede: string[];   // i testi di ciò che dà
+                    uso: {abilita_id; nome; consuma; vale_se; usabile: bool} | null }
+Concessione += { vale_se: "indossato"|"posseduto"|null }   StatisticaFonte += { vale_se }
 ```

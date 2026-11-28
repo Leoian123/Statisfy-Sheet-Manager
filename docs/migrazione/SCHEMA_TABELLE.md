@@ -163,7 +163,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `parent_id` | INTEGER | sì |  | → `classe.voce_id` |
 | `rarita` | VARCHAR(20) | sì |  |  |
 | `scelta_creazione` | BOOLEAN | no | 0 |  |
-| `equip_iniziale` | JSON | sì |  |  |
 
 - CHECK `ck_classe_non_se_stessa`: `parent_id IS NULL OR parent_id <> voce_id`
 - CHECK `ck_classe_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
@@ -180,10 +179,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `parametri` | JSON | sì |  |  |
 | `rarita` | VARCHAR(20) | sì |  |  |
 | `limite_consegne` | INTEGER | sì |  |  |
+| `vale_se` | VARCHAR(20) | sì |  |  |
 
 - CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
 - CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
 - CHECK `ck_concessione_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+- CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto')`
 - INDEX `ix_concessione_fonte_id`: `fonte_id`
 - INDEX `ix_concessione_oggetto_id`: `oggetto_id`
 
@@ -323,7 +324,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
 | `valore` | FLOAT | no |  |  |
 | `vincolata` | BOOLEAN | no | 0 |  |
+| `vale_se` | VARCHAR(20) | sì |  |  |
 
+- CHECK `ck_fonte_statistica_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto')`
 - CHECK `ck_fonte_statistica_valore`: `valore <> 0`
 - UNIQUE `uq_fonte_statistica_fonte_id_statistica_id`: `fonte_id`, `statistica_id`
 - INDEX `ix_fonte_statistica_fonte_id`: `fonte_id`
@@ -591,11 +594,17 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `durabilita_max` | INTEGER | sì |  |  |
 | `impilabile` | BOOLEAN | no | 0 |  |
 | `livello_richiesto` | INTEGER | sì |  |  |
+| `uso_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `uso_consuma` | BOOLEAN | no | 0 |  |
+| `uso_vale_se` | VARCHAR(20) | sì |  |  |
 
 - CHECK `ck_oggetto_durabilita_max`: `durabilita_max IS NULL OR durabilita_max >= 1`
 - CHECK `ck_oggetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
 - CHECK `ck_oggetto_peso`: `peso IS NULL OR peso >= 0`
+- CHECK `ck_oggetto_uso_vale_se`: `(uso_id IS NULL) = (uso_vale_se IS NULL)`
+- CHECK `ck_oggetto_uso_vale_se_valori`: `uso_vale_se IS NULL OR uso_vale_se IN ('indossato', 'posseduto')`
 - CHECK `ck_oggetto_valore`: `valore IS NULL OR valore >= 0`
+- INDEX `ix_oggetto_uso_id`: `uso_id`
 
 ## `oggetto_categoria`
 

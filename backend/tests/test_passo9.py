@@ -123,7 +123,7 @@ def test_the_database_keeps_only_keys_as_creature_and_title_rarity(client):
 def test_title_catalog_crud_by_id(client, master, p1):
     assert client.get(T, headers=p1).status_code == 403
     c = cat(client, master)
-    assert c["rarita"] == rules.rarita_vocabolario() and set(c["concedibili"]) == {"abilita", "status"}
+    assert c["rarita"] == rules.rarita_vocabolario() and set(c["concedibili"]) == {"abilita", "status", "oggetti"}  # D170: anche gli oggetti
     s_str = stat_id(client, master, "STR")
     spada = nuova(client, master, "skill", "Spada")
     r = titolo(client, master, "Ammazzadraghi", rarita="epico", descrizione="Ha ucciso un drago.", alias=["Draghicida"],

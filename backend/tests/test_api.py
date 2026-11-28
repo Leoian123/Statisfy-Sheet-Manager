@@ -70,12 +70,13 @@ def test_create_character(client, p2):
     assert "classe_vecchia" not in c and c["razza"] is None
     assert c["resources"] == {"hp": 325, "mp": 150, "sp": 225}
     assert "active_skills" not in c  # l'abilità iniziale non si scrive sulla scheda: la dà la classe, se la concede
-    # revisione 0049: nessun oggetto alla nascita (D161: il denaro è un oggetto che il Master dà; D170: l'equipaggiamento
-    # iniziale diventa una concessione con il pacchetto B), e senza scudo il blocco vale 0
-    assert c["oggetti"] == [] and "corone" not in c and "inventory" not in c
+    # D170 (revisione 0050): l'equipaggiamento iniziale è una concessione di oggetti della classe, consegnato alla
+    # nascita nella borsa; il denaro è un oggetto che il Master dà (D161). Nella borsa nessuno scudo dà blocco
+    assert sorted(x["nome"] for x in c["oggetti"]) == ["Armatura di Cuoio Rinforzato", "Scudo di Legno", "Spada di Ferro"]
+    assert all(x["indossata"] == [] for x in c["oggetti"]) and "corone" not in c and "inventory" not in c
     d = {x["key"]: x for x in c["derived"]}
     assert d["blocco"]["value"] == 0
-    assert d["difesa"]["explain"] == "15/10 + 0 × (1 + 15/100)"
+    assert d["difesa"]["explain"] == "15/10"
     assert c["combat"]["position"] == "Mischia"
     assert c["free_points"] == {"total": 0, "used": 0, "left": 0}
     assert c["owner_id"] == 3

@@ -367,9 +367,10 @@ def _conto(abilita_id: int | None = None) -> tuple[int, list[int]]:
     """(quanti insight, il conto delle consegne): di tutto, o delle sole concessioni di quell'abilità."""
     from app.models import Concessione
     with SessionLocal() as db:
-        q = select(Consegna.quante)
+        from conftest import consegne_senza_oggetti
+        q = consegne_senza_oggetti()  # le consegne dell'equipaggiamento iniziale degli esempi non contano (D170)
         if abilita_id is not None:
-            q = q.join(Concessione, Concessione.id == Consegna.concessione_id).where(Concessione.oggetto_id == abilita_id)
+            q = q.where(Concessione.oggetto_id == abilita_id)
         return db.scalar(select(func.count()).select_from(Insight)), db.scalars(q).all()
 
 

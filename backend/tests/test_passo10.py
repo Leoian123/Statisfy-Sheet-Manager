@@ -86,7 +86,7 @@ def test_talent_catalog_crud_by_id(client, master, p1):
     assert client.get(T, headers=p1).status_code == 403
     assert client.post(T, json={"nome": "X"}, headers=p1).status_code == 403
     c = cat(client, master)
-    assert c["rarita"] == rules.rarita_vocabolario() and set(c["concedibili"]) == {"abilita", "status"}
+    assert c["rarita"] == rules.rarita_vocabolario() and set(c["concedibili"]) == {"abilita", "status", "oggetti"}  # D170: anche gli oggetti
     r = talento(client, master, "Segugio", rarita="non_comune", descrizione="Segue le tracce di creature fino a 24 ore.",
                 alias=["Fiuto"])
     t = definizione(r)

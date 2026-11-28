@@ -301,22 +301,21 @@ def test_revision_0037_has_no_app_imports_and_no_textual_sql():
 # ---------------------------------------------------------------- §7.1–§7.3: il contributo di una statistica
 
 def test_a_factor_on_vit_doubles_its_contribution_in_every_formula(client, master):
-    """Una passiva «fattore 2 sulla VIT»: raddoppia la VIT nella difesa (tutti e due i termini), nel massimo di una
+    """Una passiva «fattore 2 sulla VIT»: raddoppia la VIT nella difesa, nel massimo di una
     risorsa scritto come dato (HP: 100 + VIT×15) e nella resistenza ai veleni. Qualunque statistica, qualunque
     formula: nessuna formula è scritta per lei."""
     kid = pg_id(client, master, "Kelvin")
     vit = stat_id(client, master, "VIT")
     prima = scheda(client, master, kid)
     V = prima["totals"]["VIT"]
-    d0 = derivata(prima, "difesa")
-    equip = (d0["base"] - V / 10) / (1 + V / 100)                                   # la difesa dell'equipaggiamento
     dai(client, master, nuova(client, master, "passiva", "Pelle di ferro", modificatori=[contributo(vit, "fattore", 2)]), pid=kid)
     dopo = scheda(client, master, kid)
     assert dopo["totals"]["VIT"] == V                                                # la statistica non cambia: il suo contributo sì
     d = derivata(dopo, "difesa")
-    assert d["base"] == pytest.approx(2 * V / 10 + equip * (1 + 2 * V / 100), abs=1e-6)
-    assert [(t["codice"], t["fattore"], t["divisore"]) for t in d["contributi"]] == [("VIT", 2, 10), ("VIT", 2, 100)]
-    assert d["explain"].startswith(f"{V}×2/10 + ")
+    # pacchetto B degli oggetti (scelta 3140): la difesa è VIT/10, l'armatura la dà con una passiva concessa
+    assert d["base"] == pytest.approx(2 * V / 10, abs=1e-6)
+    assert [(t["codice"], t["fattore"], t["divisore"]) for t in d["contributi"]] == [("VIT", 2, 10)]
+    assert d["explain"].startswith(f"{V}×2/10")
     assert derivata(dopo, "hp")["base"] == pytest.approx(100 + 2 * V * 15)          # una formula-dato
     assert derivata(dopo, "resVeleni")["base"] == pytest.approx(2 * V / 5)
     for chiave in ("precisione", "carico", "critico", "moltFis"):                     # le formule che non leggono la VIT

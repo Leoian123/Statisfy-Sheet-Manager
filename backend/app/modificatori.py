@@ -82,7 +82,8 @@ VALORE_MAX = 1e9
 # passiva permanente): non si scrive.
 CON_MODIFICATORI = ("abilita", "status")
 # Le fonti di concessioni: non portano modificatori diretti (D82). Servono solo a dire perché, in un messaggio.
-SENZA_MODIFICATORI = ("titolo", "talento", "classe", "razza", "dio")  # D137: anche il dio concede soltanto
+# D137: anche il dio concede soltanto; oggetti pacchetto B (D164): anche un oggetto
+SENZA_MODIFICATORI = ("titolo", "talento", "classe", "razza", "dio", "oggetto")
 PARAMETRO_TETTO = rules.PARAMETRO_TETTO
 # D112: una riga di un'abilità passiva può lasciare vuoto il valore. Vale **l'intensità di chi concede l'abilità**:
 # l'istanza dello status che la concede, oppure `parametri.valore` della concessione di un'altra fonte. Senza

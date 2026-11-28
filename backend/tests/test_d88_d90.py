@@ -21,6 +21,7 @@ from app import progresso as PR
 from app import regole
 from app.db import SessionLocal, engine
 from app.models import Consegna, Insight, PgAbilita, Regola, StatusIstanza, Ticket, UsoAbilita
+from conftest import consegne_senza_oggetti
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_d61_d73 import riapprendi, usa
@@ -412,7 +413,7 @@ def test_a_grant_never_lowers_and_a_bound_grant_gives_insight_when_the_source_ar
     assert d["concessa"]["grado"] == 4 and d["sue"][0]["pct"] == 39.06
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Insight)) == 1
-        assert db.scalars(select(Consegna.quante)).all() == [1]
+        assert db.scalars(consegne_senza_oggetti()).all() == [1]
 
 
 def test_insight_goes_to_the_instance_being_relearned_and_is_not_dropped_at_x(client, master):
@@ -499,7 +500,7 @@ def test_trance_delivers_once_and_then_neither_delivery_nor_insight(client, mast
     assert [(a["grado"], a["pct"]) for a in di(client, master, canto)["sue"]] == [(1, 0)]
     assert avvisi_master() == []
     with SessionLocal() as db:
-        assert db.scalars(select(Consegna.quante)).all() == [1] and db.scalar(select(func.count()).select_from(Insight)) == 0
+        assert db.scalars(consegne_senza_oggetti()).all() == [1] and db.scalar(select(func.count()).select_from(Insight)) == 0
     # senza limite, la stessa riapplicazione è un insight: stesso grado → un grado. Per questo l'editor lo segnala
     togli_status(client, master, i2)
     r = client.patch(f"{S}/{trance}", json={"nome": "Trance", "polarita": "buono",
