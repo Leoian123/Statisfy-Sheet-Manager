@@ -688,7 +688,7 @@ Riassunto in [PASSO8.md](archivio/PASSO8.md).
 11. **La scheda di combattimento di un PNG** (sezione PNG) conta gli status che il PNG ha addosso nei massimi delle risorse, non nelle altre righe: quelle sono calcolate dal generatore.
 12. **Gli oggetti che danno Fede non entrano nella potenza**: era già così. Entreranno quando gli oggetti saranno entità.
 13. **`status.mech` resta una colonna vuota** (scelta 621). Proposta: toglierla con le contrazioni finali.
-14. **Le immunità non sono state fatte** (punto 9 del passo 6c-1): non sono uno dei quattro bersagli di un modificatore.
+14. **Le immunità non sono state fatte** (punto 9 del passo 6c-1): non sono uno dei quattro bersagli di un modificatore. *Fatto nel pacchetto A del motore (scelta 3303): l'immunità a uno status è un comportamento di un'abilità passiva.*
 15. **Nello stato salvato di uno scontro c'è un campo in più**, `calcolo`, solo per i PG che hanno bonus su una statistica di combattimento. Chi guarda lo scontro non lo riceve.
 16. **Durante il lavoro `tsc -b` ha riscritto due file di cache** nella cartella principale (`frontend/node_modules/.tmp/*.tsbuildinfo`), passando dal collegamento a `node_modules`. Non sono file del progetto. Dopo l'avviso ho usato una cartella a parte.
 17. **Nella prova del browser il pannello non era a schermo**: ho letto testi ed elementi. L'elenco di ciò che non ho provato è in PASSO8.md.
@@ -833,7 +833,7 @@ Se «Re dei Giochi» avesse avuto un modificatore diretto, la passiva si sarebbe
 7. **Un talento non vincolato che cambia il tetto**: perso il talento, la passiva resta ma il tetto no (scelta 1011). È l'unico caso in cui una passiva consegnata smette di fare qualcosa.
 8. **Sul tetto vale anche `somma`** (scelta 1012); D69 nomina `imposta` e `aumenta`.
 9. **«Togliere» il tetto non ha un valore speciale**: lo porti a 100 o più (scelta 1012).
-10. **In scontro il tetto ora taglia anche ciò che uno status aggiunge dal vivo** (scelta 1010): cambia un comportamento di prima. Un PNG o una creatura non porta un tetto, com'era.
+10. **In scontro il tetto ora taglia anche ciò che uno status aggiunge dal vivo** (scelta 1010): cambia un comportamento di prima. Un PNG o una creatura non porta un tetto, com'era. *Corretto nel pacchetto A del motore (D69, scelta 3300): anche PNG e creature hanno il tetto.*
 11. **Se alzi la rarità di una definizione, i possessori sotto salgono** (scelta 1013). L'alternativa era rifiutare la modifica.
 12. **Uno status che era concesso «finché si possiede la fonte» e diventa non vincolato con la revisione** non viene applicato a chi ha già la fonte: la revisione lo scrive nel registro. Nei dati reali non ce ne sono.
 13. **Lo status vincolato si chiama ancora `tratto`** nelle risposte e nello stato dello scontro (scelta 1014).
@@ -1191,7 +1191,7 @@ Dettagli nei file dei pacchetti: [D124_D126.md](archivio/D124_D126.md), [D127_D1
 
 15. «Finché l'origine lo mantiene» quando lo status scaduto non ha un'origine (messo a mano, dal sistema): arriva perenne.
 16. Una durata vuota vale la durata suggerita dello status che arriva, letta alla scadenza: cambiare la suggerita cambia ciò che arriva.
-17. Le meccaniche delle abilità (`Azione`: turni, stack, valore, `finche_origine`; probabilità sull'effetto) hanno ancora una forma loro. D4 ne vuole una sola per ogni veicolo: convertirle è un lavoro a parte.
+17. Le meccaniche delle abilità (`Azione`: turni, stack, valore, `finche_origine`; probabilità sull'effetto) hanno ancora una forma loro. D4 ne vuole una sola per ogni veicolo: convertirle è un lavoro a parte. *Fatto nel pacchetto A del motore (scelte 3304–3307, revisione 0052).*
 18. La richiesta vecchia `{status_id, secondi}` per «alla scadenza applica» ora risponde 422: il campo è `durata_s`.
 
 **Sul lavoro**
@@ -1259,3 +1259,12 @@ Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecnich
 - Un'interfaccia per far indossare oggetti a PNG e creature (le rotte ci sono).
 - Il wizard della Forgia dà l'oggetto solo a un PG; rimuovere un oggetto non chiede una seconda conferma.
 - Le schermate degli oggetti sono state provate nel browser in parte: catalogo, dare, spostare, il wizard (C); dare a Kelvin, indossare un'arma a due mani (occupa le due mani) e toglierla (28/11, su una copia dei dati alla 0050). «Usa» non ancora: nessun oggetto del catalogo ha ancora un uso.
+
+## Già deciso, pacchetto A (motore)
+
+Domande per l'autore nate implementando D69, D86, D4, D41 e D131. Il programma adotta l'ipotesi scritta.
+
+1. **L'immunità a uno status è un comportamento di un'abilità passiva** (D4, D41, scelta 3303). Al tavolo: «immune al Veleno» si scrive come un'abilità passiva con l'elenco degli status; uno status che rende immuni («Antidoto») lo fa concedendo quella passiva, come ogni status che concede un'abilità (D113). Uno status non porta un'immunità sua. Ipotesi adottata: così, con i pezzi che esistono. Domanda: va bene, o uno status deve poter portare l'immunità da sé?
+2. **Fuori da uno scontro agiscono solo le passive di immunità** (scelta 3303). Quando il Master applica uno status a mano o il tempo fa scattare un veleno, il programma guarda le passive del portatore solo per l'immunità; una resistenza data da una passiva, per esempio, non riduce il danno a turno fuori da uno scontro (come prima). Ipotesi adottata: non cambiare il resto. Domanda: fuori dagli scontri devono agire tutte le passive del portatore come in scontro?
+3. **Chi è immune e riceve lo status mentre lo ha già addosso** (D4). Se un personaggio avvelenato diventa immune al Veleno, il Veleno che ha addosso resta (nessuno lo toglie) ma non gli fa più danno. Ipotesi adottata: resta, senza effetto sul danno. Domanda: l'immunità deve togliere anche lo status che c'è già?
+

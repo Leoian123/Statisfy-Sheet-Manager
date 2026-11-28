@@ -1130,13 +1130,14 @@ class AbilitaDato(Base):
     dell'abilità, per id. Una riga per elemento della lista: «Resistenza» o «Vulnerabilità» a un tipo di danno
     (`tipo_danno_sistema` oppure `tipo_danno_voce_id`), la resistenza anche a **ogni tipo di danno** (`ogni_tipo`,
     scelto apposta: mai il valore predefinito); «Statistica modificata» su una statistica del catalogo
-    (`statistica_id`) o su una derivata (`derivata`, chiave del vocabolario chiuso di app/rules.py). Esattamente uno
-    dei cinque. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce app/dati_comportamento.py, il
+    (`statistica_id`) o su una derivata (`derivata`, chiave del vocabolario chiuso di app/rules.py); «Immunità» a uno
+    status del catalogo (`status_id`: vale anche per i suoi derivati e per il suo danno, D4, D41). Esattamente uno
+    dei sei. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce app/dati_comportamento.py, il
     solo modulo che legge e scrive questa tabella."""
     __tablename__ = "abilita_dato"
     __table_args__ = (
         CheckConstraint("(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) "
-                        "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) = 1", name="un_dato"),
+                        "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) = 1", name="un_dato"),
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("ogni_tipo = 0 OR comportamento = 'resistenza'", name="ogni_tipo"),
@@ -1150,6 +1151,7 @@ class AbilitaDato(Base):
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
     derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
 
 
 class AggiuntaStatus(Base):

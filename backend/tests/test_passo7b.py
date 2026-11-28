@@ -430,8 +430,8 @@ def test_a_particolarita_only_adds_to_the_base(client, master):
     (v,) = a["varianti"]
     # salvata: solo ciò che aggiunge, con i riferimenti al posto dei nomi (D41)
     assert set(v["mech"]) == {"v", "effetti", "interazioni", "rider", "etichette"}
-    assert v["mech"]["effetti"][0]["azione"]["status"] == TD.rif_voce(sid("Veleno")) and v["mech"]["etichette"] == ["Insegue"]
-    assert v["mech_nomi"]["effetti"][0]["azione"]["status"] == "Veleno" and "Applica Veleno" in v["mech_testo"]
+    assert v["mech"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and v["mech"]["etichette"] == ["Insegue"]
+    assert v["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == "Veleno" and "Applica Veleno" in v["mech_testo"]
     assert (v["grado_nascita"], v["ciclo"], v["concessa_da_nome"]) == (1, 1, "Il Narratore")
     with SessionLocal() as db:
         assert db.get(Particolarita, v["id"]).mech == v["mech"]

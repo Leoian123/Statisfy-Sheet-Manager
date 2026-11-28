@@ -524,7 +524,9 @@ def test_revision_mech_equals_what_the_ability_catalog_saves(client, master):
         salvata = AB.mech_da_nomi(db, titoli.seed_mech_attiva("All In"), "attiva")
         # la ricarica di un giorno (D73) è della revisione 0022: la 0018 scrive il resto
         assert salvata["cooldown"] == titoli.SEED_RICARICA_ALL_IN
-        assert {**salvata, "cooldown": {"valore": 0, "unita": "turni"}} == revisione().mech_attiva(sid)
+        # D131: la 0052 porta l'applicazione nella forma comune
+        r52 = ScriptDirectory.from_config(_config()).get_revision("0052").module
+        assert {**salvata, "cooldown": {"valore": 0, "unita": "turni"}} == r52.avanti(revisione().mech_attiva(sid))[0]
 
 
 def _seme(db) -> dict:
@@ -538,9 +540,11 @@ def _seme(db) -> dict:
                 for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == a.voce_id))]
         mech = a.mech
         if mech:
-            sid = int(mech["effetti"][0]["azione"]["status"].split(":")[1])
+            az = mech["effetti"][0]["azione"]
+            sid = az["applicazione"]["status_id"]  # D131: l'applicazione nella forma comune, con l'id
             s = db.get(Status, sid)
-            mech = {**mech, "effetti": [{**mech["effetti"][0], "azione": {**mech["effetti"][0]["azione"], "status": s.voce.nome}}]}
+            mech = {**mech, "effetti": [{**mech["effetti"][0], "azione": {
+                **az, "applicazione": {**az["applicazione"], "status_id": s.voce.nome}}}]}
             out["status"] = (s.voce.nome, s.voce.descrizione, s.polarita, s.durata_suggerita_s, s.stack_max, s.dispellabile,
                              [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == sid))],
                              [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.valore)

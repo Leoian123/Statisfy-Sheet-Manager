@@ -11,9 +11,11 @@ export type TipoAbilita = "incantesimo" | "miracolo" | "skill" | "passiva" | "at
 /** D121: un elemento del dato di un comportamento. Un tipo di danno per riferimento (`"*"` = ogni tipo di danno, solo
  *  per la resistenza), oppure una statistica del catalogo per id, oppure un valore derivato per chiave. `nome` arriva
  *  dal server, per mostrarlo. */
-export interface ElementoDato { tipo_danno?: string; statistica_id?: number; derivata?: string; nome?: string }
+export interface ElementoDato { tipo_danno?: string; statistica_id?: number; derivata?: string; status_id?: number; nome?: string }
 /** {comportamento: [elemento, …]}: almeno un elemento per ogni comportamento che chiede un dato. */
 export type Dati = Record<string, ElementoDato[]>;
+/** Che cosa chiede un comportamento: tipi di danno, statistiche, oppure status (D4, D41: l'immunità). */
+export type TipoDato = "tipo_danno" | "statistica" | "status";
 /** D120: «quando applico lo status `status_id` (o un derivato), l'istanza porta anche ciò che fa `aggiunge_status_id`,
  *  con questa intensità» (vuota = quella dell'istanza). */
 export interface AggiuntaRiga { status_id: number | null; aggiunge_status_id: number | null; valore: number | null }
@@ -68,7 +70,7 @@ export interface Catalogo {
   /** D67: ciò che l'editor propone per `c`, e per quali gradi e Fedi il server mostra l'anteprima della potenza. */
   potenza_c_predefinita?: number; anteprima_potenza?: { gradi: number[]; fedi: number[] };
   /** D121: quale dato chiede ogni comportamento (null = solo uno status lo sa) e fra che cosa si sceglie. */
-  dati_richiesti?: Record<string, "tipo_danno" | "statistica" | null>;
+  dati_richiesti?: Record<string, TipoDato | null>;
   /** D127: i comportamenti che infliggono danno chiedono un tipo di danno solo. */
   un_solo?: string[];
   tipi_danno?: { rif: string; nome: string; origine: string; archiviata: boolean }[];

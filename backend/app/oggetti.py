@@ -942,7 +942,10 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     from . import abilita as AB, mech as MECH, tipi_danno as TD, uso as USO  # import locale: il motore e le abilità
     from . import calcolo, modificatori as MOD, pg_abilita as PA
     tab = AB.tabella(db)
-    fissi = fede = None  # D182: letti una volta, solo se fra gli usi c'è un miracolo
+    # D86, D182: i modificatori del portatore, letti una volta: quelli che lo scontro non ricalcola da solo (`fissi`)
+    # danno gli usi per ricarica dell'uso e la potenza di un miracolo; la Fede si legge solo se c'è un miracolo
+    tutti = MOD.del_portatore(db, p)
+    fissi, fede = calcolo.senza_vivi(tutti), None
     quante: dict[int, int] = {}
     for r in righe:
         quante[r.oggetto_id] = quante.get(r.oggetto_id, 0) + 1
@@ -968,9 +971,8 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
             # stessa via del miracolo conosciuto (pg_abilita.potenza_per_motore); il grado è quello dell'oggetto (D174)
             if a.dio_id is not None:
                 grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []), TD.rif_voce(a.dio_id)]))[:12]
-            if fissi is None:
-                tutti = MOD.del_portatore(db, p)
-                fissi, fede = calcolo.senza_vivi(tutti), PA.fede_di(db, p, tutti)
+            if fede is None:
+                fede = PA.fede_di(db, p, tutti)
             pt = AB.potenza(a, fede, grado=grado)
             if pt is not None:
                 potenza = {"a": pt["a"], "b": pt["b"], "c": pt["c"], "fede": fede,
@@ -985,8 +987,12 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         nome = o.voce.nome if catalogo.norm(a.voce.nome) == o.voce.nome_norm else f"{o.voce.nome}: {a.voce.nome}"
         if quante[o.voce_id] > 1:
             nome += f" ({visti[o.voce_id]}ª copia)"
+        catena = AB.catena(db, a.voce_id)
         out.append({"id": f"{PREFISSO_USO}{r.id}", "oggetto_istanza_id": r.id, "oggetto_id": o.voce_id,
                     "abilita_id": a.voce_id, "tipo_abilita": a.sottotipo, "fonte": "oggetto", "grado": grado,
+                    # D64: l'abilità dell'uso è anche quelle da cui deriva; D86: i suoi usi per ricarica per la via di
+                    # ogni abilità (`uso.usi_ricarica_per_motore`), con le righe delle passive di chi usa l'oggetto
+                    "antenati": list(catena[1:]), **USO.usi_ricarica_per_motore(fissi, a.voce_id, catena),
                     "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
                     **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
                     **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),

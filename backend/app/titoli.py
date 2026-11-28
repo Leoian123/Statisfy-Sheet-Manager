@@ -388,7 +388,8 @@ def seed_mech_attiva(status_nome: str) -> dict:
     nessun costo, un giorno di ricarica (D73)."""
     return {"v": 1, "tipo": AB.tipo_mech("attiva"), "tiro_colpire": False, "cooldown": dict(SEED_RICARICA_ALL_IN),
             "effetti": [{"trigger": {"evento": "al_lancio"}, "bersaglio": {"lato": "se", "forma": "singolo"},
-                         "azione": {"op": "status_applica", "status": status_nome, "turni": SEED_TURNI_ALL_IN}}]}
+                         "azione": {"op": "status_applica", "applicazione": {
+                             "status_id": status_nome, "durata_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI}}}]}
 
 
 def _fortuna(db: Session) -> int:

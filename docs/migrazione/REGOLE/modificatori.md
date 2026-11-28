@@ -59,7 +59,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - Il «+50% EXP» di «Slancio di rinascita» aggiunge 50 punti al Bonus EXP, non lo moltiplica (D71). — test: `test_passo8.py::test_death_malus_lowers_every_stat_and_stacks`
 - **Massimo di una risorsa** (D9, D33). Un massimo che scende: vedi «Massimi che scendono». — test: `test_passo8.py::test_status_changes_totals_maxima_and_derived_and_explains_it`
 - **Potenza di un miracolo**, con `imposta`, `somma` e `aumenta` (D27, D67). Le righe agiscono dopo il fattore del grado: un «+50 potenza» vale +50 a ogni grado (D142). Vedi miracoli. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`, `test_d61_d73.py::test_miracle_power_formula_with_the_grade`
-- **Usi per ricarica** di un'abilità: base 1, e li modifica solo una riga dichiarata, su un'abilità passiva o su uno status (D86, D98). Come si contano: vedi abilità. — test: `test_d84_d86.py::test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d17`, `test_d84_d86.py::test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17`, `test_d96_d98.py::test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declare_two`
+- **Usi per ricarica** di un'abilità: base 1, e li modifica solo una riga dichiarata, su un'abilità passiva o su uno status (D86, D98). In scontro le righe di uno status addosso valgono anche per lo scudo e il salvavita di una passiva (D86). Come si contano: vedi abilità. — test: `test_d69_d86.py::test_d86_a_status_that_adds_a_use_to_a_passive_life_saver_saves_twice_in_a_fight`, `test_d69_d86.py::test_d86_a_status_that_adds_a_use_to_a_passive_shield_gives_it_back_whole_once_more`, `test_d84_d86.py::test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d17`, `test_d84_d86.py::test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17`, `test_d96_d98.py::test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declare_two`
 - **Contributo di una statistica**: vedi la sezione sotto (D113).
 - **Tetto** di critico e blocco: vedi la sezione sotto (D69, D116).
 - **Il parametro dell'armatura** di Difesa e Difesa magica (`armatura`: difesa dell'armatura, difesa magica dell'armatura) e di Blocco (`scudo`: blocco dello scudo), 0 se nessuna fonte lo dà: le passive di un'armatura o di uno scudo fanno `somma` sul parametro, e la formula lo fa crescere con VIT/100, INT/100 o STR/40 (D171). Vedi [oggetti](oggetti.md), «Armatura e scudo». — test: `test_oggetti_d.py::test_armour_defence_is_a_formula_parameter_that_scales_with_the_stat`
@@ -104,6 +104,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 
 - Critico e blocco hanno un tetto del 75%, applicato come ultimo passo del calcolo, dopo ogni modificatore: ciò che eccede si perde (D69). — test: `test_d80_d82.py::test_d69_crit_90_is_cut_to_75_and_a_cap_modifier_lifts_it`, `test_rules.py::test_cap_applies_to_bonus`
 - Il tetto vale anche in scontro, sopra ciò che gli status aggiungono (D69). — test: `test_d80_d82.py::test_the_cap_is_the_last_step_in_a_fight_too`
+- Ogni combattente ha il tetto per la stessa via: un PG dalla sua scheda, un PNG o una creatura dal valore dichiarato della derivata, cambiato dalle righe sul parametro che gli status addosso gli danno. Il critico di una creatura non supera il 75% (D69). — test: `test_d69_d86.py::test_d69_a_creature_gets_the_cap_by_the_same_path_as_a_character`, `test_d69_d86.py::test_d69_a_cap_row_of_a_status_on_a_creature_lifts_its_cap`, `test_d69_d86.py::test_d69_a_character_keeps_the_cap_of_the_sheet`, `test_d113_d.py::test_d117_the_crit_roll_gets_the_luck_bonus_and_stops_at_the_cap`
 - Il tetto è un parametro delle due derivate (`tetto`, predefinito 75). Solo critico e blocco ne hanno uno; le altre derivate restano senza tetto, come il Bonus Fortuna (D69). — test: `test_d80_d82.py::test_the_cap_is_a_declared_parameter_of_two_derived_values_only`
 - Lo modifica solo una riga che punta a quel parametro; può alzarlo o toglierlo. Al parametro valgono le regole dei modificatori (D69, D116). — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`
 - Il tetto non guarda la fonte: una riga sul tetto vale allo stesso modo chiunque porti o conceda l'abilità (talento, titolo, classe, status, specializzazione…). Riservarlo ai talenti è un'indicazione di design del Master, non una regola (D116). — test: `test_d113_b.py::test_a_cap_raised_by_a_title_a_status_or_a_specialization_counts`, `test_d113_b.py::test_no_code_checks_who_grants_a_cap`
@@ -140,11 +141,8 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 
 ## Da fare nel programma
 
-- **Il tetto per PNG e creature in scontro** (D69): un combattente che non arriva da una scheda di PG non porta un tetto, e il suo critico supera il 75% (`test_d80_d82.py::test_the_cap_is_the_last_step_in_a_fight_too`, `test_d113_d.py::test_d117_the_crit_roll_gets_the_luck_bonus_and_stops_at_the_cap`).
-- **Usi per ricarica di un'abilità passiva dati da uno status** (D86): in scontro, per scudo e salvavita di una passiva, gli usi che uno status addosso aggiunge non si leggono (scelta 2564).
+- Niente, per ora.
 
 ## Regole senza test
 
 - Il sistema applica i numeri del contributo e non uccide il personaggio né genera eventi (D113): provato solo il valore negativo.
-- Il tetto per PNG e creature in scontro (D69): il programma non lo fa.
-- Usi per ricarica di una passiva dati da uno status, in scontro (D86): il programma non lo fa.

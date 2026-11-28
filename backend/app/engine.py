@@ -94,10 +94,15 @@ from contextlib import contextmanager
 from typing import Any, Mapping
 
 from . import calcolo
+from . import catalogo as catalogo_voci
 from . import status as ST
 from . import tipi_danno as TD
-from .mech import BASE_POTENZA, GRADO_SFERA, Mech, cd_lunga, cd_secondi, pct_potenza
+from . import applicazione as AP
+from .mech import BASE_POTENZA, GRADO_SFERA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
+from .rules import tetti as rules_tetti
+
+CON_TETTO = frozenset(rules_tetti())  # le derivate che hanno un tetto (D69): critico e blocco
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -342,19 +347,20 @@ def porta(c: dict, x: dict, flag: str) -> bool:
 SI_CONSUMANO = ("scudo", "salvavita")
 
 
-def disponibile(c: dict, ab: dict) -> bool:
+def disponibile(c: dict, ab: dict, s: dict | None = None) -> bool:
     """**L'abilità passiva `ab` ha ancora un uso adesso?** (§13.1): sì se la sua ricarica non scorre o le restano usi
     per ricarica (D96), e se non ha finito gli usi per scontro o per giorno della sua meccanica. Una passiva senza
-    ricarica né usi scritti ne ha sempre. Gli usi per ricarica sono quelli che arrivano con l'abilità; quelli che uno
-    status addosso aggiungerebbe dal vivo qui non si leggono (non c'è lo stato dello scontro: scelta 2564)."""
+    ricarica né usi scritti ne ha sempre. Gli usi per ricarica si contano come per ogni abilità (`usi_disponibili`):
+    quelli che arrivano con l'abilità e, con lo stato dello scontro `s`, quelli che uno status addosso aggiunge dal
+    vivo (D86, al posto del limite della scelta 2564)."""
     ku = chiave_uso(ab)
-    if in_ricarica(c, ku) and usi_disponibili(None, c, ab) <= 0:
+    if in_ricarica(c, ku) and usi_disponibili(s, c, ab) <= 0:
         return False
     m = mech_of(ab) if (ab.get("mech") or ab.get("_m")) else None
     return not (m and m.usi and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n)
 
 
-def come_status(c: dict, ab: dict) -> dict | None:
+def come_status(c: dict, ab: dict, s: dict | None = None) -> dict | None:
     """**I comportamenti di un'abilità passiva che `c` possiede, nella forma di uno status** (D112, pacchetto E): è
     così che `statuses` li dà a chi li legge, senza un secondo percorso per ogni comportamento. Non è uno status:
     non sta in `c["status"]`, non si dissolve, non si salva, non ha durata né fonte. None se l'abilità non porta
@@ -369,7 +375,7 @@ def come_status(c: dict, ab: dict) -> dict | None:
     flags = [f for f in comp.get("flags") or () if f in ST.MODIFICATORI]
     if not flags or not vale_con(in_uso(c), ab):
         return None
-    if any(f in SI_CONSUMANO for f in flags) and not disponibile(c, ab):
+    if any(f in SI_CONSUMANO for f in flags) and not disponibile(c, ab, s):
         flags = [f for f in flags if f not in SI_CONSUMANO]
     spese = (c.get("passive_spese") or {}).get(chiave_uso(ab)) or {}
     valore = num(comp.get("valore"))
@@ -416,17 +422,19 @@ def spendi(ctx: "Ctx", c: dict, x: dict, flag: str, quanto: float = 1) -> None:
         segna_uso(ctx, c, ab, mech_of(ab))
 
 
-def statuses(c: dict, mod: str | None = None) -> list[dict]:
+def statuses(c: dict, mod: str | None = None, s: dict | None = None) -> list[dict]:
     """Senza `mod`: gli status che il combattente ha addosso. Con `mod` (un comportamento o un flag di `mod`):
     **tutto ciò che glielo dà adesso**, da qualunque fonte (D112): gli status addosso che lo portano e le sue
     abilità passive che lo portano (`come_status`), ognuno solo se la sua condizione d'uso è vera (`porta`), e gli
-    **effetti aggiunti** alle istanze addosso (D120, `aggiunte_di`)."""
+    **effetti aggiunti** alle istanze addosso (D120, `aggiunte_di`). `s` = lo stato dello scontro: chi consuma un
+    comportamento (lo scudo, il salvavita) lo passa, così gli usi di una passiva contano anche quelli che uno status
+    aggiunge dal vivo (D86)."""
     out = c.get("status") or []
     if mod:
         out = [x for x in out if porta(c, x, mod)] + [x for x in aggiunte_di(c) if porta(c, x, mod)]
         for ab in c.get("abilita") or []:
             if mod in ((ab.get("comportamenti") or {}).get("flags") or ()):
-                x = come_status(c, ab)
+                x = come_status(c, ab, s)
                 if x is not None and x["mod"].get(mod):
                     out.append(x)
     return out
@@ -493,6 +501,37 @@ def has(c: dict, mod: str) -> bool:
     return bool(statuses(c, mod))
 
 
+# D4, D41: il comportamento «immune agli status indicati». Il suo dato (D121) è una lista di status per id, sull'abilità
+IMMUNITA = catalogo_voci.IMMUNITA
+
+
+def immunita_di(c: dict) -> list[int]:
+    """**Gli status a cui il combattente è immune adesso** (D4, D41), per id: il dato del comportamento «immunità»
+    delle sue abilità passive, da qualunque fonte vengano (un titolo, la razza, uno status che concede la passiva…),
+    ognuna solo se la sua condizione d'uso è vera adesso (`vale_con`). Senza il dato il comportamento non c'è (D121)."""
+    out: list[int] = []
+    for ab in c.get("abilita") or []:
+        comp = ab.get("comportamenti") or {}
+        if IMMUNITA in (comp.get("flags") or ()) and vale_con(in_uso(c), ab):
+            out += [i for i in (comp.get("dati") or {}).get(IMMUNITA) or () if isinstance(i, int)]
+    return out
+
+
+def immune_allo_status(s: dict, c: dict, sid) -> bool:
+    """Il combattente è immune allo status `sid`? Sì se è immune a lui o a uno status da cui deriva: l'immunità segue
+    la derivazione (D4), con l'unica funzione che la risale (`status.immune`)."""
+    imm = immunita_di(c)
+    return bool(imm) and ST.immune(catalogo(s), sid, imm)
+
+
+def immune_al_danno(s: dict, c: dict, tipo: str) -> bool:
+    """Il combattente è immune a un danno di tipo `tipo`? Sì se è immune allo status che lo infligge, o a uno status
+    da cui quello deriva (D41: il danno di «Veleno forte» è anche danno da Veleno). Decide l'unica funzione della
+    copertura (`tipi_danno.coperto`, D121): il danno puro non lo copre nessuna immunità."""
+    imm = immunita_di(c)
+    return bool(imm) and any(TD.coperto(tipi_danno(s), TD.rif_voce(i), tipo, resistenza=True) for i in imm)
+
+
 def modificatori_vivi(s: dict | None, c: dict) -> list[dict]:
     """I modificatori che gli status addosso al combattente gli danno **adesso** (passo 8), letti dallo stato: è ciò
     che cambia durante lo scontro, a ogni status applicato o scaduto. Due origini, con le stesse funzioni che usa la
@@ -544,7 +583,7 @@ def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None, i
     `s` = lo stato dello scontro (porta il catalogo degli status); senza, valgono solo gli status «Modifica».
     **Il tetto** (D69: critico e blocco) è l'ultimo passo anche qui: `c["tetti"][key]` è quello che vale per il
     combattente, calcolato dalla scheda; ciò che uno status aggiunge dal vivo non lo supera. Un combattente senza
-    scheda (un PNG, una creatura) non ne porta: per lui nulla cambia.
+    scheda (un PNG, una creatura) ha il tetto per la stessa via, calcolato dal vivo (`tetto_di`, D69).
     `valori` (D112) = {stat, calcolo, tetti} di chi agisce **per l'azione in corso**: gli stessi tre dati, calcolati
     con le righe delle abilità passive la cui condizione d'uso è vera (`Ctx.valori_di`). Senza, valgono quelli del
     combattente, dove quelle righe tacciono.
@@ -555,7 +594,7 @@ def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None, i
     da = valori if valori and key in (valori.get("stat") or {}) else c
     vivi = calcolo.per_derivata(vivi_con(s, c, in_uso(c)), key)
     fermo = num((da.get("stat") or {}).get(key))
-    if not vivi and not in_piu:
+    if not vivi and not in_piu and da.get("tetti") is not None:  # il valore della scheda, già entro il tetto
         return fermo
     fissi = (da.get("calcolo") or {}).get(key)
     if fissi:
@@ -563,8 +602,26 @@ def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None, i
     else:
         v = calcolo.calcola(fermo, vivi)["valore"] if vivi else fermo
     v += num(in_piu)
-    tetto = (da.get("tetti") or {}).get(key)
+    tetto = tetto_di(s, c, da, key)
     return min(v, num(tetto)) if tetto is not None else v
+
+
+def tetto_di(s: dict | None, c: dict, da: dict, key: str) -> float | None:
+    """**Il tetto che vale per il combattente** (D69) su quella derivata, None se non ne ha uno. Per ogni combattente
+    viene dalla stessa funzione (`rules.tetti`, `rules.tetto_esito`): per un PG è già calcolato dalla scheda
+    (`tetti`, con le righe delle sue passive e dei suoi status sul parametro); per chi non arriva da una scheda (un
+    PNG, una creatura, un'evocazione) si calcola qui, con le righe sul parametro che gli status addosso gli danno."""
+    if da.get("tetti") is not None:
+        return da["tetti"].get(key)
+    if key not in CON_TETTO:
+        return None
+    return tetti_vivi(s, c).get(key)
+
+
+def tetti_vivi(s: dict | None, c: dict) -> dict[str, float]:
+    """I tetti di un combattente senza scheda (D69): il valore dichiarato, cambiato dalle righe sul parametro `tetto`
+    che gli status addosso gli danno adesso (`vivi_con`, con la sua azione in corso)."""
+    return rules_tetti(vivi_con(s, c, in_uso(c)))
 
 
 def bonus_fortuna(ctx: "Ctx", c: dict) -> float:
@@ -1198,6 +1255,10 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
         return 0.0
     dot = dot or not colpo
     tipo = tipo_danno(ctx.s, tipo)
+    if immune_al_danno(ctx.s, tgt, tipo):  # D41: chi è immune allo status Veleno è immune al suo danno
+        ctx.step(f"{tgt['nome']} è immune a {TD.nome(tipi_danno(ctx.s), tipo)}")
+        ctx.log(f"{tgt['nome']} è immune a {TD.nome(tipi_danno(ctx.s), tipo)}: nessun danno.", "colpo")
+        return 0.0
     dmg = raw
     bonus = 0 if dot else sum(num(x.get("valore")) * (-1 if x.get("negativo") else 1)
                               for x in statuses(src, "danno_bonus"))
@@ -1252,7 +1313,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     dmg = max(0.0, dmg)
     rest = dmg
     if tipo != TD.PURO:
-        for sh in statuses(tgt, "scudo"):
+        for sh in statuses(tgt, "scudo", ctx.s):
             if rest <= 0:
                 break
             a = min(num(sh.get("valore")), rest)
@@ -1350,7 +1411,7 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
 def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
     if num(tgt.get("hp")) > 0 or not tgt.get("vivo", True):
         return
-    sv = statuses(tgt, "salvavita")
+    sv = statuses(tgt, "salvavita", ctx.s)
     if sv:
         tgt["hp"] = 1.0
         tgt["status"] = [x for x in tgt.get("status") or [] if x is not sv[0]]
@@ -1425,6 +1486,9 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     d = ST.definizione(tab, sid)
     flags = d.get("flags") or ()
     nome = etichetta or d.get("nome") or str(rif)
+    if sid is not None and immune_allo_status(ctx.s, tgt, sid):  # D4, D41: l'immunità segue la derivazione
+        ctx.log(f"{tgt['nome']} è immune a {nome}.", "status")
+        return None
     azione = ctx.azione.get(src.get("id")) if sid is not None else None
     if azione is not None:  # D112: l'intensità di uno status nel momento in cui un'azione lo applica
         mods = calcolo.per_intensita_status(modificatori_azione(ctx.s, src, azione.get("attivi")), sid,
@@ -1765,7 +1829,8 @@ def is_hostile(s: dict, eff, src: dict, tgt: dict) -> bool:
         return False
     op = eff.azione.op
     if op == "status_applica":
-        d = ST.definizione(catalogo(s), ST.risolvi(catalogo(s), eff.azione.status))
+        ap = eff.azione.applicazione
+        d = ST.definizione(catalogo(s), ST.risolvi(catalogo(s), ap.status_id if ap is not None else None))
         return (d.get("polarita") or eff.azione.polarita or "cattivo") == "cattivo"
     if op == "stat_mod":
         return eff.azione.valore < 0
@@ -1811,8 +1876,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
             if not all(cond_ok(ctx, c, src, tgt, ab) for c in eff.condizioni):
                 ctx.step(f"{tgt['nome']}: condizione non soddisfatta")
                 continue
-            if eff.probabilita < 100 and not ctx.check(f"proc:{tk}", f"Probabilità {fmt(eff.probabilita)}%",
-                                                       eff.probabilita):
+            prob = probabilita_di(eff)  # D131: per uno status, quella della sua applicazione
+            if prob < 100 and not ctx.check(f"proc:{tk}", f"Probabilità {fmt(prob)}%", prob):
                 ctx.step(f"{tgt['nome']}: l'effetto non scatta")
                 continue
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
@@ -1858,8 +1923,13 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         add_status(ctx, src, tgt, di_base(s, "scudo"), valore=v, turni=a.turni)
         ctx.tot(tgt["id"], "scudo", v)
     elif op == "status_applica":
-        v = amount(ctx, f"val:{key}", eff, src, tgt, ab, label) if f else num(a.valore)
-        add_status(ctx, src, tgt, a.status, a.stack, a.turni, v, a.stat, a.polarita, finche_origine=a.finche_origine)
+        # D4, D131: l'applicazione nella forma comune; la durata vuota è quella suggerita dallo status, poi perenne
+        ap = a.applicazione
+        v = amount(ctx, f"val:{key}", eff, src, tgt, ab, label) if f else num(ap.valore)
+        sid = ST.risolvi(catalogo(s), ap.status_id)
+        secondi, mantenuto = AP.durata(ap.model_dump(), ST.definizione(catalogo(s), sid).get("durata_suggerita_s"))
+        add_status(ctx, src, tgt, ap.status_id if sid is None else sid, ap.stack, 0, v, a.stat, a.polarita,
+                   durata_s=secondi or 0, finche_origine=mantenuto)
     elif op == "status_rimuovi":
         gone = togli(s, tgt, a.status)
         if gone:

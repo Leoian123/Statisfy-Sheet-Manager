@@ -136,6 +136,10 @@ def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata, sfera
         az = e.get("azione") or {}
         if az.get("status"):
             az["status"] = st(az["status"])
+        ap = az.get("applicazione")  # D131: lo status dell'applicazione, per id (nel catalogo) o per nome (editor)
+        if isinstance(ap, dict) and ap.get("status_id") not in (None, ""):
+            x = ap["status_id"]
+            ap["status_id"] = st(TD.rif_voce(x) if isinstance(x, int) and not isinstance(x, bool) else str(x))
         if az.get("op") == "risorsa":
             az["risorsa"] = risorsa(az.get("risorsa") or "", True)
         if az.get("stat"):
@@ -291,8 +295,13 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
         if vid is None or vid not in sf.values():
             raise AbilitaNonValida(f"Meccanica: «{t}» non è una sfera del catalogo (la sfera di cui la formula legge il grado).")
         return TD.rif_voce(vid)
-    return _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t) if t else "", st, risorsa, etichetta, citata, stat, evocata,
-                    sfera)
+    out = _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t) if t else "", st, risorsa, etichetta, citata, stat,
+                   evocata, sfera)
+    for e in _effetti(out):  # D4, D131: nel catalogo l'applicazione indica lo status con il suo id
+        ap = (e.get("azione") or {}).get("applicazione")
+        if isinstance(ap, dict) and TD.voce_di(ap.get("status_id")) is not None:
+            ap["status_id"] = TD.voce_di(ap["status_id"])
+    return out
 
 
 def tabella(db: Session, tab: Mapping | None = None) -> dict:
@@ -687,7 +696,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "id": a.voce_id, "nome": a.voce.nome, "tipo": a.sottotipo, "descrizione": a.voce.descrizione or "",
             "stato": a.voce.stato, "archiviata": a.voce.stato == "archiviata", "x_ciclo": a.voce.x_ciclo,
             "alias": alias.get(a.voce_id, []), "flags": [f for f in flags.get(a.voce_id, ()) if f in FLAG],
-            "dati": DC.con_nomi(dati.get(a.voce_id, {}), tab.get("tipi_danno"), nomi_stat),
+            "dati": DC.con_nomi(dati.get(a.voce_id, {}), tab.get("tipi_danno"), nomi_stat,
+                                {int(k): d.get("nome") for k, d in (tab.get("def") or {}).items()}),
             "senza_dato": [f for f in flags.get(a.voce_id, ()) if f in DC.RICHIESTI
                            and not dati.get(a.voce_id, {}).get(f)],
             "aggiunte": (su_status.get(a.voce_id) or {}).get("aggiunte", []),

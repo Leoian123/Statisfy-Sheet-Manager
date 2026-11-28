@@ -15,7 +15,9 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer, model_validator
+
+from .applicazione import Applicazione
 
 MAX_EFFECTS = 8
 MAX_DEPTH = 3
@@ -182,6 +184,45 @@ class Scaling(_M):
     max: Pct = 0  # tetto in % (0 = nessuno)
 
 
+class ApplicazioneMech(Applicazione):
+    """**L'applicazione di uno status dentro una meccanica** (D4, D131): la forma comune di ogni veicolo
+    (`applicazione.Applicazione`: status, durata dei tre tipi, stack, intensità, probabilità), la stessa
+    dell'applicazione a mano e di «alla scadenza applica». Nel catalogo `status_id` è l'id; in ingresso (editor,
+    Forgia) può essere anche il nome o `voce:<id>`, che diventano l'id in un punto solo (`abilita.mech_da_nomi`, D4
+    «Transizione»). La durata è in secondi: un turno ne vale 6 (D15)."""
+    status_id: int | Short
+
+
+def applicazione_comune(e: Any) -> Any:
+    """**Un effetto «applica status» scritto nella forma di prima diventa la forma comune** (D4, D131). Prima status,
+    stack, turni, «finché lo mantiene» e intensità stavano sull'azione e la probabilità sull'effetto; si legge ancora
+    (modelli, meccaniche scritte a mano), e diventa la forma comune qui, in un punto solo. Le meccaniche salvate le
+    converte la revisione 0052. Copia, non modifica l'originale. Turni N → `durata_s` = N × 6; turni 0 (era: finché
+    non viene rimosso) → `perenne`; «finché lo mantiene» resta tale. La probabilità dell'effetto passa
+    nell'applicazione e l'effetto resta al 100%. Tutto il resto torna com'era."""
+    if not isinstance(e, dict):
+        return e
+    az = e.get("azione")
+    if not isinstance(az, dict) or az.get("op") != "status_applica" or "applicazione" in az:
+        return e
+    az = dict(az)
+    ap: dict[str, Any] = {"status_id": az.pop("status", "") or "", "stack": az.pop("stack", 1) or 1,
+                          "valore": az.pop("valore", 0) or 0}
+    turni = az.pop("turni", 0) or 0
+    if az.pop("finche_origine", False):
+        ap["finche_origine"] = True
+    elif isinstance(turni, (int, float)) and turni > 0:
+        ap["durata_s"] = int(turni) * TURNO_SECONDI
+    else:
+        ap["perenne"] = True
+    out = {**e, "azione": {**az, "applicazione": ap}}
+    p = e.get("probabilita")
+    if isinstance(p, (int, float)) and 0 < p < 100:
+        ap["probabilita"] = p
+        out["probabilita"] = 100
+    return out
+
+
 class Azione(_M):
     op: Literal[tuple(OPS)]  # type: ignore[valid-type]
     status: Short = ""  # status_*: nome di uno status del catalogo (app/status.py lo traduce in id, in un punto solo)
@@ -208,13 +249,19 @@ class Azione(_M):
     # del catalogo. Gli editor non la scrivono più: lì lo status si sceglie, e la polarità è la sua (D4)
     polarita: Literal["", "buono", "cattivo"] = ""
     testo: Text = ""  # narrativo, o nota mostrata nel registro
+    # status_applica (D4, D131): l'applicazione dello status, nella forma comune di ogni veicolo
+    applicazione: ApplicazioneMech | None = None
 
     @model_serializer(mode="wrap")
-    def _finche_origine_solo_se_vero(self, handler):
-        """D124: `finche_origine` si scrive solo quando è vero, così le meccaniche salvate prima restano identiche."""
+    def _solo_se_c_e(self, handler):
+        """D124: `finche_origine` si scrive solo quando è vero; D131: `applicazione` solo quando c'è. Così le
+        meccaniche degli altri effetti restano identiche."""
         d = handler(self)
-        if isinstance(d, dict) and not d.get("finche_origine"):
-            d.pop("finche_origine", None)
+        if isinstance(d, dict):
+            if not d.get("finche_origine"):
+                d.pop("finche_origine", None)
+            if d.get("applicazione") is None:
+                d.pop("applicazione", None)
         return d
 
 
@@ -229,6 +276,18 @@ class Effetto(_M):
     critico: Pct = 0  # % di critico in più per questo effetto
     ritardo: int = Field(0, ge=0, le=20)  # turni prima che scatti (bomba)
     figli: list["Effetto"] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _forma_comune(cls, data):
+        return applicazione_comune(data)  # D131: la forma di prima di «applica status» diventa quella comune
+
+
+def probabilita_di(e: Effetto) -> float:
+    """La probabilità con cui un effetto scatta: quella della sua applicazione per un effetto che applica uno status
+    (D4, D131), quella dell'effetto per tutti gli altri."""
+    ap = e.azione.applicazione if e.azione.op == "status_applica" else None
+    return float(ap.probabilita) if ap is not None else float(e.probabilita)
 
 
 class Costo(_M):
@@ -318,8 +377,18 @@ def mech_errors(m: Mech) -> list[str]:
             # D127; il tipo del danno di un miracolo lo dà il dominio del suo dio (D41), quando si salva
             errs.append(f"{where}: «{OPS[op]}» chiede il tipo di danno (D127): una sfera, un dominio, uno status, "
                         "oppure fisico, magico o puro.")
-        if op.startswith("status_") and not e.azione.status.strip():
+        if op == "status_applica":
+            ap = e.azione.applicazione
+            if ap is None or (isinstance(ap.status_id, str) and not ap.status_id.strip()):
+                errs.append(f"{where}: scegli lo status.")
+            if e.azione.status or e.azione.stack != 1 or e.azione.turni or e.azione.finche_origine or e.azione.valore:
+                errs.append(f"{where}: status, durata, stack e intensità stanno nell'applicazione dello status (D131).")
+            if e.probabilita != 100:
+                errs.append(f"{where}: la probabilità di uno status sta nella sua applicazione (D131).")
+        elif op.startswith("status_") and not e.azione.status.strip():
             errs.append(f"{where}: scegli lo status.")
+        if op != "status_applica" and e.azione.applicazione is not None:
+            errs.append(f"{where}: solo «{OPS['status_applica']}» ha un'applicazione di status.")
         if op == "esegui_sotto" and not 0 < e.azione.pct < 100:
             errs.append(f"{where}: la soglia di esecuzione va tra 1 e 99%.")
         if op == "evoca" and (not e.azione.nome.strip() or e.azione.hp <= 0):
@@ -432,6 +501,14 @@ def describe_formula(f: Formula | None) -> str:
     return s + t
 
 
+def _durata(secondi: int) -> str:
+    """Una durata in secondi come la legge chi gioca: in turni se è un numero intero di turni, altrimenti in secondi."""
+    if secondi % TURNO_SECONDI == 0:
+        n = secondi // TURNO_SECONDI
+        return "1 turno" if n == 1 else f"{n} turni"
+    return f"{secondi} secondi"
+
+
 def describe_effect(e: Effetto) -> str:
     a = e.azione
     op = a.op
@@ -450,13 +527,20 @@ def describe_effect(e: Effetto) -> str:
     f = describe_formula(e.formula)
     st = a.status
     dur = f" per {a.turni} turni" if a.turni else ""
+    ap = a.applicazione if op == "status_applica" else None
+    dur_ap = ""
+    if ap is not None:
+        st = str(ap.status_id)
+        dur_ap = (" finché lo mantiene" if ap.finche_origine else " finché non viene rimosso" if ap.perenne
+                  else f" per {_durata(ap.durata_s)}" if ap.durata_s else "")
     body = {
         "danno": f"infligge {f} {who}",
         "cura": f"cura {f} {who}" + (" (l'eccesso diventa scudo)" if a.eccesso_scudo else ""),
         "danno_e_cura": f"infligge {f} {who} e cura chi lancia del {_n(a.pct or 100)}% del danno",
         "scudo": f"dà uno scudo di {f} {who}{dur}",
-        "status_applica": f"applica {st}" + (f" ×{a.stack}" if a.stack > 1 else "") + f" {who}"
-                          + (" finché lo mantiene" if a.finche_origine else dur),
+        "status_applica": f"applica {st}" + (f" ×{ap.stack}" if ap is not None and ap.stack > 1 else "")
+                          + (f" (intensità {_n(ap.valore)})" if ap is not None and ap.valore and not e.formula else "")
+                          + f" {who}{dur_ap}",
         "status_rimuovi": f"rimuove {st} {who}",
         "status_consuma": f"consuma {st} {who}",
         "stat_mod": f"{'+' if a.valore >= 0 else '−'}{_n(abs(a.valore))}% {a.stat} {who}{dur}",
@@ -489,8 +573,8 @@ def describe_effect(e: Effetto) -> str:
         "dopo_abilita": f"Dopo {e.trigger.abilita}", "soglia_hp": f"Sotto il {_n(e.trigger.soglia)}% di vita",
         "passivo": "Sempre"}[ev] + ", "
     s = pre + body
-    if e.probabilita < 100:
-        s += f" ({_n(e.probabilita)}% di probabilità)"
+    if probabilita_di(e) < 100:
+        s += f" ({_n(probabilita_di(e))}% di probabilità)"
     if e.critico:
         s += f" (+{_n(e.critico)}% critico)"
     if e.ritardo:
@@ -653,6 +737,9 @@ def status_names(m: Mech) -> list[str]:
         yield from _walk([r.effetto for r in m.rider if r.effetto])
     for e in effetti():
         out.append(e.azione.status)
+        ap = e.azione.applicazione
+        if ap is not None and isinstance(ap.status_id, str):
+            out.append(ap.status_id)
         out += [c.status for c in e.condizioni] + [sc.status for sc in e.scaling]
     out += [c.status for c in m.costi] + [i.consuma_status for i in m.interazioni]
     return list(dict.fromkeys(x for x in out if x.strip()))

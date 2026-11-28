@@ -20,6 +20,10 @@ Al posto della scelta provvisoria 2413 («vale per ogni tipo», «non fa nulla»
 (`UN_SOLO`, l'eccezione di D127 a «il dato è una lista»: un danno ha sempre un tipo solo), scelto apposta fra i tipi
 di danno, «puro» compreso. Mai «ogni tipo di danno», mai un valore predefinito.
 
+**Immunità (D4, D41)** chiede uno o più status del catalogo, per id: chi possiede l'abilità non li riceve, né i loro
+derivati, e non subisce il loro danno (il danno di uno status che infligge un danno suo). La derivazione la decidono
+le funzioni di sempre: `status.e_un` per lo status, `tipi_danno.coperto` (D121) per il danno.
+
 **Provocazione e legame** chiedono chi ha provocato o chi ha creato il legame: è il combattente che ha applicato uno
 status, un dato che solo l'istanza di uno status ha. Un'abilità non lo può dire: una passiva con quei comportamenti
 non si salva, e il messaggio lo spiega (uno status applicato da un'azione lo descrive).
@@ -35,13 +39,14 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, rules
 from . import tipi_danno as TD
-from .models import Abilita, AbilitaDato, Statistica, Voce, VoceFlag
+from .models import Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
 
 TIPO_DANNO = "tipo_danno"
 STATISTICA = "statistica"
+STATUS = "status"
 # Il dato che ogni comportamento chiede. None = un dato che solo l'istanza di uno status ha (chi l'ha applicato).
 RICHIESTI: dict[str, str | None] = {"resistenza": TIPO_DANNO, "vulnerabilita": TIPO_DANNO, "stat_mod": STATISTICA,
-                                    "tick_danno": TIPO_DANNO, "riflesso": TIPO_DANNO,
+                                    "tick_danno": TIPO_DANNO, "riflesso": TIPO_DANNO, "immunita": STATUS,
                                     "provocazione": None, "legame": None}
 # D127: i comportamenti che infliggono un danno chiedono un tipo solo (un danno ha sempre un tipo solo)
 UN_SOLO = TD.FLAG_DANNO
@@ -67,7 +72,7 @@ def _tipi(db: Session) -> dict:
 
 def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
     """Un elemento della lista, controllato, nella forma delle colonne. In ingresso: {"tipo_danno": riferimento o
-    "*"}, {"statistica_id": id} oppure {"derivata": chiave}."""
+    "*"}, {"statistica_id": id}, {"derivata": chiave} oppure {"status_id": id}."""
     if not isinstance(e, Mapping) or len([k for k in e if e.get(k) is not None and k != "nome"]) != 1:
         raise DatoNonValido(f"«{_nome_flag(comportamento)}»: ogni elemento indica una cosa sola.")
     tipo = RICHIESTI[comportamento]
@@ -85,6 +90,11 @@ def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
                                 "`voce:<id>`).")
         sistema, voce = TD.a_colonne(rif)
         return {"tipo_danno_sistema": sistema, "tipo_danno_voce_id": voce}
+    if tipo == STATUS:
+        sid = e.get("status_id")
+        if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Status, sid) is None:
+            raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede uno o più status del catalogo, per id.")
+        return {"status_id": sid}
     sid, der = e.get("statistica_id"), e.get("derivata")
     if sid is not None:
         if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Statistica, sid) is None:
@@ -114,7 +124,8 @@ def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict
         lista = dati.get(f)
         if not isinstance(lista, (list, tuple)) or not lista:
             cosa = ("il tipo del danno che infligge" if f in UN_SOLO else "uno o più tipi di danno") \
-                if RICHIESTI[f] == TIPO_DANNO else "una o più statistiche"
+                if RICHIESTI[f] == TIPO_DANNO else "uno o più status" if RICHIESTI[f] == STATUS \
+                else "una o più statistiche"
             raise DatoNonValido(f"«{_nome_flag(f)}» chiede {cosa}: sceglili insieme al comportamento (D121).")
         if len(lista) > MAX_ELEMENTI:
             raise DatoNonValido(f"«{_nome_flag(f)}»: al più {MAX_ELEMENTI} elementi.")
@@ -147,7 +158,7 @@ def imposta(db: Session, abilita_id: int, righe: Iterable[Mapping]) -> None:
         db.add(AbilitaDato(abilita_id=abilita_id, comportamento=r["comportamento"],
                            ogni_tipo=bool(r.get("ogni_tipo")), tipo_danno_sistema=r.get("tipo_danno_sistema"),
                            tipo_danno_voce_id=r.get("tipo_danno_voce_id"), statistica_id=r.get("statistica_id"),
-                           derivata=r.get("derivata")))
+                           derivata=r.get("derivata"), status_id=r.get("status_id")))
     db.flush()
 
 
@@ -160,6 +171,8 @@ def _uscita(r: AbilitaDato) -> dict:
         return {"tipo_danno": rif}
     if r.statistica_id is not None:
         return {"statistica_id": r.statistica_id}
+    if r.status_id is not None:
+        return {"status_id": r.status_id}
     return {"derivata": r.derivata}
 
 
@@ -177,11 +190,14 @@ def di(db: Session, abilita_ids: Iterable[int] | None = None) -> dict[int, dict[
     return out
 
 
-def con_nomi(dati: Mapping[str, list], tipi: Mapping, statistiche: Mapping[int, str]) -> dict[str, list[dict]]:
+def con_nomi(dati: Mapping[str, list], tipi: Mapping, statistiche: Mapping[int, str],
+             status_nomi: Mapping[int, str] | None = None) -> dict[str, list[dict]]:
     """Gli elementi con il nome da mostrare (`nome`), per l'editor."""
     def nome(e):
         if "tipo_danno" in e:
             return "ogni tipo di danno" if e["tipo_danno"] == TD.OGNI else TD.nome(tipi, e["tipo_danno"])
+        if e.get("status_id") is not None:
+            return (status_nomi or {}).get(e["status_id"], f"status {e['status_id']}")
         if e.get("statistica_id") is not None:
             return statistiche.get(e["statistica_id"], f"statistica {e['statistica_id']}")
         return (rules.DERIVATE.get(e.get("derivata")) or {}).get("label") or str(e.get("derivata"))
@@ -201,6 +217,8 @@ def per_motore(dati: Mapping[str, list]) -> dict[str, list]:
     for f, lista in dati.items():
         if RICHIESTI.get(f) == TIPO_DANNO:
             out[f] = [e["tipo_danno"] for e in lista if e.get("tipo_danno")]
+        elif RICHIESTI.get(f) == STATUS:  # D4, D41: l'immunità, gli status per id
+            out[f] = [int(e["status_id"]) for e in lista if e.get("status_id") is not None]
         else:
             out[f] = [dict(e) for e in lista]
     return out

@@ -42,7 +42,7 @@ def test_guardian_is_saved_from_the_editor_and_points_to_the_status_by_id(client
     assert r.status_code == 201, r.text
     a = next(x for x in r.json()["abilita"] if x["id"] == r.json()["id"])
     [eff] = a["mech"]["effetti"]
-    assert eff["trigger"]["evento"] == "quando_colpito" and eff["azione"]["status"].startswith("voce:")
+    assert eff["trigger"]["evento"] == "quando_colpito" and isinstance(eff["azione"]["applicazione"]["status_id"], int)
 
 
 def test_a_passive_with_provocation_or_bond_behaviour_is_refused_and_points_to_the_status(client, master):

@@ -155,7 +155,7 @@ def test_spell_mechanics_are_saved_by_reference(client, master):
     veleno = sid("Veleno")
     effs = a["mech"]["effetti"]
     assert effs[0]["formula"]["tipo"] == TD.rif_voce(ignis) and effs[1]["formula"]["tipo"] == "magico"
-    assert effs[1]["azione"]["status"] == TD.rif_voce(veleno)
+    assert effs[1]["azione"]["applicazione"]["status_id"] == veleno  # D131: l'applicazione, con l'id
     assert effs[1]["condizioni"][0]["status"] == TD.rif_voce(sid("Bagnato"))
     # uno status che non è nel catalogo è rifiutato: negli editor si sceglie, non si scrive (D4, scelta tecnica 300)
     r = crea(client, master, 422, tipo="incantesimo", nome="Macchia d'olio",
@@ -165,7 +165,7 @@ def test_spell_mechanics_are_saved_by_reference(client, master):
         assert db.get(Abilita, a["id"]).mech == a["mech"]
     # per mostrarla e modificarla tornano i nomi
     nomi = a["mech_nomi"]["effetti"]
-    assert nomi[0]["formula"]["tipo"] == "Ignis" and nomi[1]["azione"]["status"] == "Veleno"
+    assert nomi[0]["formula"]["tipo"] == "Ignis" and nomi[1]["azione"]["applicazione"]["status_id"] == "Veleno"
     assert "2d6 Ignis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"] and "voce:" not in a["mech_testo"]
     # chi rimanda i riferimenti li ritrova uguali; un tipo di danno o una risorsa che non esistono sono rifiutati
     assert una(modifica(client, master, a["id"], mech=a["mech"]))["mech"] == a["mech"]
@@ -186,7 +186,7 @@ def test_engine_reads_mechanics_written_by_reference(client, master, p1):
     c = crea(client, master, tipo="incantesimo", nome="Tossina del Catalogo",
              mech=M(EFF("status_applica", F("fissa", min=5), lato="se", status="Veleno", turni=3), mp=0))
     salvata = una(c)["mech"]
-    assert salvata["effetti"][0]["azione"]["status"] == TD.rif_voce(sid("Veleno"))
+    assert salvata["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno")  # D131
     give(client, master, 1, "Tossina", salvata)
     usa(client, p1, 1, "Tossina")
     st = client.get("/api/characters/1", headers=master).json()["status"]

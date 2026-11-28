@@ -2,14 +2,14 @@
 // «Resistenza al Gelo» sono due abilità distinte: il comportamento e il suo dato si scelgono insieme, in un gesto.
 // D120, D122: ciò che un'abilità passiva dà agli status che applica chi la possiede (effetti aggiunti, eccezioni).
 // Solo funzioni pure: le regole vere le controlla il server.
-import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga } from "../api/abilita.ts";
+import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDato } from "../api/abilita.ts";
 
 /** Il dato che ogni comportamento chiede (come `app/dati_comportamento.py::RICHIESTI`). null = solo l'istanza di uno
  *  status lo sa (chi l'ha applicato): un'abilità passiva non lo porta. Il server manda lo stesso elenco nel catalogo
  *  (`dati_richiesti`), che vince se c'è. */
-export const DATI_RICHIESTI: Record<string, "tipo_danno" | "statistica" | null> = {
+export const DATI_RICHIESTI: Record<string, TipoDato | null> = {
   resistenza: "tipo_danno", vulnerabilita: "tipo_danno", stat_mod: "statistica", tick_danno: "tipo_danno",
-  riflesso: "tipo_danno", provocazione: null, legame: null,
+  riflesso: "tipo_danno", immunita: "status", provocazione: null, legame: null,
 };
 /** D127, D128: i comportamenti che infliggono danno chiedono **un tipo di danno solo** (un danno ha sempre un tipo
  *  solo; come `app/dati_comportamento.py::UN_SOLO`, che il server manda come `un_solo`). */
@@ -18,7 +18,7 @@ export const UN_SOLO = ["tick_danno", "riflesso"];
 export const OGNI_TIPO = "*";
 export const CON_OGNI_TIPO = ["resistenza"];
 
-type Richiesti = Record<string, "tipo_danno" | "statistica" | null>;
+type Richiesti = Record<string, TipoDato | null>;
 
 /** I comportamenti scelti che chiedono un dato. */
 export const conDato = (flags: readonly string[], richiesti: Richiesti = DATI_RICHIESTI): string[] =>
@@ -46,7 +46,8 @@ export function erroreDati(flags: readonly string[], dati: Dati, richiesti: Rich
     const lista = dati[f] ?? [];
     if (unSolo.includes(f) && !lista.length) return `«${nome}»: scegli il tipo del danno che infligge.`;
     if (unSolo.includes(f) && lista.length > 1) return `«${nome}»: un danno ha un tipo solo, tienine uno.`;
-    if (!lista.length) return richiesti[f] === "tipo_danno" ? `«${nome}»: scegli uno o più tipi di danno.` : `«${nome}»: scegli una o più statistiche.`;
+    if (!lista.length) return richiesti[f] === "tipo_danno" ? `«${nome}»: scegli uno o più tipi di danno.`
+      : richiesti[f] === "status" ? `«${nome}»: scegli uno o più status.` : `«${nome}»: scegli una o più statistiche.`;
     if (lista.length > 1 && lista.some((e) => e.tipo_danno === OGNI_TIPO)) return "«Ogni tipo di danno» comprende già tutti i tipi: toglie gli altri.";
   }
   return "";
@@ -54,7 +55,8 @@ export function erroreDati(flags: readonly string[], dati: Dati, richiesti: Rich
 
 /** Chiave stabile di un elemento (per confrontarli e per React). */
 export const chiaveDato = (e: ElementoDato): string =>
-  e.tipo_danno != null ? `t:${e.tipo_danno}` : e.statistica_id != null ? `s:${e.statistica_id}` : `d:${e.derivata ?? ""}`;
+  e.tipo_danno != null ? `t:${e.tipo_danno}` : e.statistica_id != null ? `s:${e.statistica_id}`
+    : e.status_id != null ? `st:${e.status_id}` : `d:${e.derivata ?? ""}`;
 
 /** Aggiunge un elemento alla lista di un comportamento (senza doppioni). «Ogni tipo» sostituisce gli altri, e un tipo
  *  scelto dopo sostituisce «ogni tipo». */

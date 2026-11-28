@@ -3,7 +3,7 @@
 // chiavi dello schema (il server rifiuta le chiavi sconosciute): i campi lasciati vuoti prendono il default.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
-  Mech, MechAction, MechCondition, MechCost, MechEffect, MechFormula, MechKind, MechOp, MechScaling, MechTemplate, MechVocabulary,
+  Mech, MechAction, MechApplication, MechCondition, MechCost, MechEffect, MechFormula, MechKind, MechOp, MechScaling, MechTemplate, MechVocabulary,
 } from "../../api/mech";
 import { isResourceCost } from "../../api/mech";
 import { effectLine } from "./summary";
@@ -40,6 +40,8 @@ const MAX_KIDS = 6;
 const MAX_COND = 6;
 const MAX_SCAL = 4;
 const MAX_TAGS = 12;
+/** Un turno di scontro, in secondi (D15): la durata di un'applicazione si salva in secondi (D131). */
+const TURNO_S = 6;
 
 const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 const entries = (r: Record<string, string>) => Object.entries(r) as [string, string][];
@@ -307,6 +309,12 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
   const pct = (label: string, title?: string) => <Num label={label} unit="%" min={0} max={1000} value={a.pct} onChange={(v) => setA("pct", v)} title={title} />;
   const turni = <Num label="Turni" int min={0} max={99} value={a.turni} ph="0" onChange={(v) => setA("turni", v)} />;
   const statusF = <StatusSel value={a.status} k={k} onChange={(v) => up((e) => { put(e.azione, "status", v); delete e.azione.polarita; })} />;
+  // D4, D131: «applica status» scrive l'applicazione nella forma comune (status, durata, stack, intensità, probabilità)
+  const ap = a.applicazione ?? { status_id: "" };
+  const setAp = (fn: (x: MechApplication) => void) => up((e) => {
+    const x: MechApplication = { ...(e.azione.applicazione ?? { status_id: "" }) }; fn(x); e.azione.applicazione = x;
+  });
+  const durata = ap.finche_origine ? "origine" : ap.perenne ? "perenne" : ap.durata_s ? "turni" : "suggerita";
 
   return (
     <div className={`mc-eff${open ? " is-open" : ""}`}>
@@ -354,13 +362,24 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "cura" && <Check label="L'eccesso diventa scudo" checked={!!a.eccesso_scudo} onChange={(v) => setA("eccesso_scudo", v || undefined)} />}
           {op === "danno_e_cura" && pct("Cura", "% del danno che diventa cura (vuoto = 100%)")}
           {op === "scudo" && turni}
-          {op.startsWith("status_") && <>
+          {op === "status_applica" && <>
+            <StatusSel value={ap.status_id === "" ? undefined : String(ap.status_id)} k={k}
+              onChange={(v) => up((e) => { e.azione.applicazione = { ...(e.azione.applicazione ?? { status_id: "" }), status_id: v }; delete e.azione.polarita; })} />
+            <Num label="Stack" int min={1} max={99} value={ap.stack} ph="1" onChange={(v) => setAp((x) => put(x, "stack", v))} />
+            <Chips label="Durata" value={durata}
+              opts={[["suggerita", "Suggerita"], ["turni", "Turni"], ["perenne", "Perenne"], ["origine", "Finché lo mantiene"]]}
+              onPick={(v) => setAp((x) => {
+                delete x.durata_s; delete x.perenne; delete x.finche_origine;
+                if (v === "turni") x.durata_s = 3 * TURNO_S; else if (v === "perenne") x.perenne = true; else if (v === "origine") x.finche_origine = true;
+              })} />
+            {durata === "turni" && <Num label="Turni" int min={1} max={99} value={ap.durata_s ? Math.ceil(ap.durata_s / TURNO_S) : undefined} ph="3"
+              onChange={(v) => setAp((x) => { if (v) x.durata_s = v * TURNO_S; else delete x.durata_s; })} />}
+            <Num label="Intensità" value={ap.valore} ph="0" title="Vuota = 0; con una formula vale la formula" onChange={(v) => setAp((x) => put(x, "valore", v))} />
+            <Num label="Probabilità" unit="%" min={1} max={100} value={ap.probabilita} ph="100" onChange={(v) => setAp((x) => put(x, "probabilita", v))} />
+          </>}
+          {(op === "status_rimuovi" || op === "status_consuma") && <>
             {statusF}
             {op !== "status_rimuovi" && <Num label="Stack" int min={1} max={99} value={a.stack} ph="1" onChange={(v) => setA("stack", v)} />}
-            {op === "status_applica" && !a.finche_origine && turni}
-            {op === "status_applica" && <Check label="Finché lo mantiene" checked={!!a.finche_origine}
-              title="Durata «finché l'origine lo mantiene» (D124): il tempo non lo fa scadere; finisce quando chi lo applica muore, perde questa abilità, smette di mantenerlo o non è più insieme a chi lo porta"
-              onChange={(v) => up((e) => { if (v) { e.azione.finche_origine = true; delete e.azione.turni; } else delete e.azione.finche_origine; })} />}
           </>}
           {op === "stat_mod" && <>
             <Txt label="Statistica" value={a.stat} max={20} list={k.statList} ph="es. difesa, STR" onChange={(v) => setA("stat", v)} />
@@ -457,7 +476,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
         </Axis>
 
         <Axis label="Altro">
-          <Num label="Probabilità" unit="%" min={0} max={100} value={eff.probabilita} ph="100" onChange={(v) => up((e) => put(e, "probabilita", v))} />
+          {op !== "status_applica" && <Num label="Probabilità" unit="%" min={0} max={100} value={eff.probabilita} ph="100" onChange={(v) => up((e) => put(e, "probabilita", v))} />}
           <Num label="Critico extra" unit="%" min={0} max={1000} value={eff.critico} ph="0" onChange={(v) => up((e) => put(e, "critico", v))} />
           <Num label="Ritardo" unit="turni" int min={0} max={20} value={eff.ritardo} ph="0" title="Turni prima che scatti (bomba)" onChange={(v) => up((e) => put(e, "ritardo", v))} />
         </Axis>

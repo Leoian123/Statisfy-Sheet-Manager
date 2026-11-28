@@ -230,6 +230,13 @@ def e_un(tab: Mapping, sid, antenato_id) -> bool:
     return antenato_id is not None and antenato_id in (definizione(tab, sid).get("catena") or ())
 
 
+def immune(tab: Mapping, sid, immunita) -> bool:
+    """**L'immunità a uno status (D4, D41)**: chi è immune agli status `immunita` (id) è immune a `sid` se `sid` è uno
+    di loro o ne deriva. Segue la derivazione con la stessa funzione delle cure e delle regole (`e_un`), senza
+    eccezioni: immune al Veleno è immune al «Veleno forte», non il contrario."""
+    return any(e_un(tab, sid, i) for i in immunita or ())
+
+
 def alternative(tab: Mapping, presente_id, arrivo_id) -> list[dict]:
     """Le regole di combinazione che valgono fra uno status già addosso e uno appena applicato (D12). L'ordine non
     conta, e una regola scritta per uno status vale anche per i suoi derivati."""

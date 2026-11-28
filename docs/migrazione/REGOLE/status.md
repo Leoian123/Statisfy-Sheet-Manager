@@ -27,7 +27,9 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 ## Applicazione e operazioni
 
-- L'**applicazione** è un unico oggetto valore: status, durata, stack, intensità, probabilità. Ha la stessa forma in ogni veicolo: incantesimi, skill, armi, rivestimenti, passive, «alla scadenza applica» (D4, D131). — test: `test_d131_d132.py::test_stack_perennial_and_the_shape_is_the_one_of_every_application`. **Il programma lo fa solo in parte**: vedi «Da fare nel programma».
+- L'**applicazione** è un unico oggetto valore: status, durata, stack, intensità, probabilità. Ha la stessa forma in ogni veicolo: incantesimi, skill, armi, rivestimenti, passive, «alla scadenza applica», l'applicazione a mano (D4, D131). — test: `test_d131_d132.py::test_stack_perennial_and_the_shape_is_the_one_of_every_application`, `test_d4_d41_d131.py::test_the_application_of_an_ability_is_the_shape_of_every_application`
+- Nella meccanica di un'abilità l'effetto «applica status» porta l'applicazione intera: lo status per id, la durata dei tre tipi (in secondi, perenne, finché l'origine lo mantiene), gli stack, l'intensità e la probabilità, che si tira dove si tirava quella dell'effetto. La durata vuota è quella suggerita dallo status, poi perenne, come per il Master (D4, D131). — test: `test_d4_d41_d131.py::test_an_empty_duration_is_the_suggested_one_and_the_probability_is_rolled_like_the_effects`
+- La forma di prima (status, turni, stack e intensità sull'azione, probabilità sull'effetto) si legge ancora e diventa quella comune in un punto solo: turni N → N × 6 secondi, turni 0 → perenne. Le meccaniche salvate le ha convertite la revisione 0052 (D131). — test: `test_d4_d41_d131.py::test_the_old_form_of_an_ability_application_becomes_the_common_one`, `test_d4_d41_d131.py::test_revision_0052_converts_there_and_back_and_keeps_the_behaviour`
 - Uno status arriva da un veicolo oppure dal Master direttamente, in qualunque momento, dentro o fuori da uno scontro; anche il Master lo sceglie dal catalogo (D4, D52). — test: `test_status_istanze.py::test_master_applies_from_the_catalog_outside_a_fight`
 - Le vie di scrittura sono tre: **applica**, **rimuovi**, **modifica** (allunga, accorcia, rendi perenne, cambia gli stack). Tutto il resto (scadenze, cure, trasformazioni, morte, riposo) è costruito sopra queste tre (D4). — test: `test_status_istanze.py::test_three_operations_on_every_kind_of_bearer`
 - La durata la decide chi applica; la definizione la suggerisce soltanto. Gli status di partenza hanno una durata suggerita, modificabile dall'editor (D4, D47). Vedi tempo e durate. — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
@@ -83,9 +85,17 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 ## Derivazione e genitori
 
 - «Veleno forte» deriva da «Veleno». Eredita flag, righe e concessioni del genitore e i campi lasciati vuoti; può aggiungere o rafforzare, e salva solo le differenze (D4). — test: `test_status.py::test_derived_status_inherits_through_the_whole_chain`, `test_passo8.py::test_a_derived_status_inherits_the_modifiers_of_its_parent`, `test_d81.py::test_status_grants_follow_the_definition_the_parent_and_the_chain`
-- Per il motore un derivato è anche il suo genitore; la catena si risale in un'unica funzione. Cure, rimozioni e immunità seguono la derivazione, senza eccezioni (D4). — test: `test_status.py::test_derived_status_inherits_through_the_whole_chain`
+- Per il motore un derivato è anche il suo genitore; la catena si risale in un'unica funzione. Cure, rimozioni e immunità seguono la derivazione, senza eccezioni (D4). — test: `test_status.py::test_derived_status_inherits_through_the_whole_chain`, `test_d4_d41_d131.py::test_immunity_to_the_derivative_does_not_cover_the_parent`
 - Creare un derivato è l'unico modo di avere una variante di uno status: non si altera l'applicazione dentro l'incantesimo (D4). — test: nessuno
 - Uno status può avere più genitori, e li eredita tutti senza contare due volte un antenato comune (D122). — test: `test_d120_d122.py::test_multiple_parents_inherit_flags_and_rows_and_never_loop`
+
+## Immunità
+
+- L'immunità a uno status è un comportamento di un'abilità passiva, «immune agli status indicati», con il suo dato: una lista di status del catalogo, per id, obbligatoria (D4, D41, D121). — test: `test_d4_d41_d131.py::test_immunity_is_a_passive_behaviour_with_a_list_of_statuses_as_its_datum`
+- Chi è immune a uno status non lo riceve, né i suoi derivati: immune al Veleno è immune al «Veleno forte», non il contrario (D4). — test: `test_d4_d41_d131.py::test_whoever_is_immune_to_poison_does_not_receive_it_nor_its_derivatives_in_a_fight`, `test_d4_d41_d131.py::test_immunity_to_the_derivative_does_not_cover_the_parent`
+- Chi è immune allo status Veleno è immune al suo danno, anche a quello di «Veleno forte» e al danno a turno; lo decide l'unica funzione della copertura, e il danno puro resta fuori (D41, D121). — test: `test_d4_d41_d131.py::test_whoever_is_immune_to_poison_takes_no_poison_damage_and_follows_derivation`, `test_d4_d41_d131.py::test_a_poison_already_on_does_not_hurt_an_immune_bearer_at_the_start_of_the_turn`
+- Vale da qualunque fonte venga la passiva, con la sua condizione d'uso; uno status rende immuni concedendo la passiva (D113, D121). — test: `test_d4_d41_d131.py::test_a_status_gives_immunity_by_granting_the_passive`
+- Vale anche fuori da uno scontro, chiunque applichi lo status: il Master a mano, una concessione che lo consegna, il blocco, «alla scadenza applica» (D4, D52). — test: `test_d4_d41_d131.py::test_out_of_a_fight_the_master_and_the_grants_respect_immunity`
 
 ## Status che stanno insieme: la regola di ramo
 
@@ -156,8 +166,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 ## Da fare nel programma
 
-- **Una sola forma di applicazione** (D4, D131): l'applicazione a mano e «alla scadenza applica» usano la forma comune; le meccaniche delle abilità hanno ancora una forma loro (turni, stack, valore, probabilità sull'effetto). Vanno convertite.
-- **Immunità a uno status** (D4, D41): chi è immune allo status Veleno è immune anche al suo danno, e l'immunità segue la derivazione. Nel programma non esiste un'immunità a uno status.
+- Niente, per ora.
 
 ## Regole senza test
 
@@ -166,4 +175,3 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - Una variante di uno status si ottiene solo con un derivato (D4).
 - Il danno inflitto da uno status non si restituisce togliendo lo status (D70).
 - Un legame permanente fra famiglio ed evocatore è uno status applicato quando la relazione nasce (D123).
-- Immunità a uno status e al suo danno (D4, D41): il programma non lo fa.
