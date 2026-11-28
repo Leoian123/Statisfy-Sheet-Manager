@@ -35,13 +35,20 @@ export interface MechCondition {
 }
 /** `sfera`: solo con `da: "grado_sfera"` (D63), come in `MechFormula`. */
 export interface MechScaling { da: string; status?: string; evento?: string; sfera?: string; passo: number; max?: number }
+/** **L'applicazione di uno status in una meccanica** (D4, D131): la forma comune di ogni veicolo (`Applicazione`
+ *  del catalogo degli status). Nell'editor lo status è il suo nome; il server lo salva per id. La durata è in secondi
+ *  (`durata_s`, un turno = 6), `perenne` o `finche_origine` (D124); nessuna = la durata suggerita dello status. */
+export interface MechApplication {
+  status_id: string | number; durata_s?: number | null; perenne?: boolean; finche_origine?: boolean; stack?: number;
+  valore?: number; probabilita?: number;
+}
 export interface MechAction {
   op: MechOp; status?: string; stack?: number; turni?: number; stat?: string; valore?: number; pct?: number;
+  /** status_applica (D131): status, durata, stack, intensità e probabilità stanno qui, nella forma comune */
+  applicazione?: MechApplication;
   /** op «risorsa»: codice minuscolo di una risorsa del catalogo ("mp", "ki"…) */
   risorsa?: string; modo?: string; nome?: string; hp?: number; eccesso_scudo?: boolean;
   polarita?: "" | "buono" | "cattivo"; testo?: string;
-  /** status_applica (D124): la durata è «finché l'origine lo mantiene» (chi lo applica, con questa abilità); `turni` non conta */
-  finche_origine?: boolean;
 }
 export interface MechEffect {
   trigger: MechTrigger; bersaglio: MechTarget; azione: MechAction; formula?: MechFormula | null;

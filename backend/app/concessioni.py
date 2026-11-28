@@ -941,6 +941,8 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
         CG.segna(db, p, c.id)
         return [f"{p.name} riceve «{o.nome}»" + (f" × {q}" if q > 1 else "") + f" ({fonte})."] + note
     try:  # uno status: applicato una volta, con la durata scritta nella concessione (vuota = perenne)
+        if SI.immune(db, p, o.id):  # D4, D41: chi è immune allo status non lo riceve
+            return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: è immune a questo status."]
         tolti = SI.regola_di_ramo(db, p, o.id)  # D122: la regola di ramo vale anche qui
         if tolti is None:
             return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: non si unisce a uno che ha già "

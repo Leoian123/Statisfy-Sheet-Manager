@@ -142,8 +142,8 @@ def test_the_cap_is_the_last_step_in_a_fight_too(client, master):
     assert E.stat(cb, "critico") == 75
     cb["tetti"] = {"critico": 100}
     assert E.stat(cb, "critico") == 100
-    del cb["tetti"]  # un combattente senza scheda non porta un tetto: per lui nulla cambia
-    assert E.stat(cb, "critico") == 110
+    del cb["tetti"]  # un combattente senza scheda ha il tetto per la stessa via (D69): 75
+    assert E.stat(cb, "critico") == 75
 
 
 # ---------------------------------------------------------------- la revisione 0021

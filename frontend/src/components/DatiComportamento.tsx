@@ -8,13 +8,14 @@
    - D122, l'eccezione «si unisce comunque» che la passiva dà agli status applicati da chi la possiede.
    Nessuna regola qui: decide il server. */
 import { useState } from "react";
-import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga } from "../api/abilita";
+import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDato } from "../api/abilita";
 import { CON_OGNI_TIPO, DATI_RICHIESTI, OGNI_TIPO, UN_SOLO, aggiungiDato, avvisiAggiunte, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
 
 /** Il nome da mostrare di un elemento del dato. */
 function nomeDato(cat: Catalogo, e: ElementoDato): string {
   if (e.tipo_danno != null) return e.tipo_danno === OGNI_TIPO ? "ogni tipo di danno" : cat.tipi_danno?.find((t) => t.rif === e.tipo_danno)?.nome ?? e.nome ?? e.tipo_danno;
   if (e.statistica_id != null) return cat.statistiche?.find((s) => s.id === e.statistica_id)?.nome ?? e.nome ?? `statistica ${e.statistica_id}`;
+  if (e.status_id != null) return cat.status?.find((s) => s.id === e.status_id)?.nome ?? e.nome ?? `status ${e.status_id}`;
   return cat.derivate?.find((d) => d.key === e.derivata)?.nome ?? e.nome ?? e.derivata ?? "";
 }
 
@@ -40,7 +41,7 @@ export function DatiComportamento({ cat, flags, dati, onChange, disabled, id = "
 }
 
 function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, id }: {
-  cat: Catalogo; f: string; nome: string; tipo: "tipo_danno" | "statistica" | null; lista: ElementoDato[]; solo?: boolean;
+  cat: Catalogo; f: string; nome: string; tipo: TipoDato | null; lista: ElementoDato[]; solo?: boolean;
   aggiungi: (e: ElementoDato) => void; togli: (e: ElementoDato) => void;
   disabled?: boolean; id: string;
 }) {
@@ -51,6 +52,8 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
   const opzioni: { v: string; nome: string; e: ElementoDato }[] = tipo === "tipo_danno"
     ? [...(CON_OGNI_TIPO.includes(f) && !solo ? [{ v: `t:${OGNI_TIPO}`, nome: "Ogni tipo di danno (anche quelli futuri)", e: { tipo_danno: OGNI_TIPO } }] : []),
        ...(cat.tipi_danno ?? []).filter((t) => !t.archiviata).map((t) => ({ v: `t:${t.rif}`, nome: `${t.nome} · ${t.origine}`, e: { tipo_danno: t.rif } }))]
+    : tipo === "status"  // D4, D41: l'immunità, agli status scelti e ai loro derivati
+    ? (cat.status ?? []).filter((s) => !s.archiviata).map((s) => ({ v: `st:${s.id}`, nome: s.nome, e: { status_id: s.id } as ElementoDato }))
     : [...(cat.statistiche ?? []).filter((s) => !s.archiviata).map((s) => ({ v: `s:${s.id}`, nome: s.nome, e: { statistica_id: s.id } as ElementoDato })),
        ...(cat.derivate ?? []).map((d) => ({ v: `d:${d.key}`, nome: `${d.nome} · derivata`, e: { derivata: d.key } as ElementoDato }))];
   const presi = new Set(lista.map(chiaveDato));
@@ -63,7 +66,7 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
             <button type="button" className="btn ghost icon" disabled={disabled} aria-label={`Togli ${nomeDato(cat, e)}`} onClick={() => togli(e)}>✕</button>
           </span>
         ))}
-        {!lista.length && <span className="hint bad">{solo ? "scegli il tipo del danno che infligge" : tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : "scegli una o più statistiche"}</span>}
+        {!lista.length && <span className="hint bad">{solo ? "scegli il tipo del danno che infligge" : tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : tipo === "status" ? "scegli uno o più status (vale anche per i loro derivati)" : "scegli una o più statistiche"}</span>}
       </div>
       <select className="input" id={id} value={scelta} disabled={disabled}
               title={solo ? "Un danno ha un tipo solo (D127): quello scelto sostituisce il precedente. «puro» si sceglie apposta" : undefined}

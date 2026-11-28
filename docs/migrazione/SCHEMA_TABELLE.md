@@ -53,10 +53,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `tipo_danno_voce_id` | INTEGER | sì |  | → `voce.id` |
 | `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
 | `derivata` | VARCHAR(40) | sì |  |  |
+| `status_id` | INTEGER | sì |  | → `status.voce_id` |
 
 - CHECK `ck_abilita_dato_ogni_tipo`: `ogni_tipo = 0 OR comportamento = 'resistenza'`
 - CHECK `ck_abilita_dato_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
-- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) = 1`
+- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) = 1`
 - INDEX `ix_abilita_dato_abilita_id`: `abilita_id`
 
 ## `abilita_genitore`

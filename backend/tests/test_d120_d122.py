@@ -240,7 +240,8 @@ def test_old_passives_without_datum_are_listed_and_do_not_act(client, master):
     with engine.connect() as conn:
         assert revisione("0041").elenca(conn) == [(aid, "Vecchia resistenza", "resistenza")]
         # D127, D128 (revisione 0044): danno a turno e danno riflesso chiedono anche loro il dato
-        assert revisione("0041").RICHIEDONO_DATO == tuple(f for f in DC.RICHIESTI if f not in DC.UN_SOLO)
+        # D127 (0044) aggiunge i comportamenti con un tipo solo, D4/D41 (0052) l'immunità
+    assert revisione("0041").RICHIEDONO_DATO == tuple(f for f in DC.RICHIESTI if f not in DC.UN_SOLO and f != "immunita")
     a = next(x for x in catalogo(client, master)["abilita"] if x["id"] == aid)
     assert a["senza_dato"] == ["resistenza"]
     assert {"id": aid, "nome": "Vecchia resistenza", "comportamento": "resistenza"} in catalogo(client, master)["senza_dato"]

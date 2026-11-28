@@ -597,6 +597,19 @@ def tetto_esito(d: dict, c: dict) -> dict | None:
     return {"predefinito": predefinito, "valore": esito["valore"], "cambiato_da": da, "esito": esito}
 
 
+def tetti(mods: list[dict] | None = None) -> dict[str, float]:
+    """**Il tetto di ogni derivata che ne ha uno** (D69: critico e blocco), {chiave: tetto}, con i modificatori `mods`
+    sul parametro `tetto`, dalla stessa funzione di una scheda (`tetto_esito`). È la via di ogni combattente che non
+    arriva da una scheda di PG (un PNG, una creatura, un'evocazione): parte dal valore dichiarato (75) e lo cambiano
+    solo le righe sul parametro, come per chiunque (D116)."""
+    out = {}
+    for d in DERIVED:
+        e = tetto_esito(d, {"modificatori": list(mods or [])}) if "key" in d else None
+        if e is not None:
+            out[d["key"]] = e["valore"]
+    return out
+
+
 def emergent(stats: list[dict] | None, *, flag: str | None = None, stat_id: int | None = None) -> dict | None:
     """L'unico modo in cui una formula cerca una statistica emergente (D6): per flag del catalogo («fortuna», «fede»)
     o per id, mai per codice o per nome. Ritorna la riga della scheda, oppure None se il personaggio non ce l'ha:

@@ -217,13 +217,37 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     return r
 
 
+def abilita_immuni(db: Session, p: Portatore) -> list[dict]:
+    """**Le abilità passive del portatore che lo rendono immune a degli status** (D4, D41), nella forma del motore
+    (`uso.per_motore`, la stessa via di uno scontro: condizione d'uso e dato compresi). Fuori da uno scontro lo stato
+    di lavoro le porta perché `engine.add_status` e il danno a turno sappiano a che cosa è immune: chi applica a mano,
+    «alla scadenza applica», il tempo che passa. Si leggono solo se il portatore ne possiede una (`ha_flag`)."""
+    if not isinstance(p, (Character, Npc)) or p.id is None or not PA.ha_flag(db, p, E.IMMUNITA):
+        return []
+    from . import uso as USO  # import locale: uso usa questo modulo
+    return [a for a in USO.per_motore(db, p) if E.IMMUNITA in ((a.get("comportamenti") or {}).get("flags") or ())]
+
+
+def immune(db: Session, p: Portatore, status_id: int, tab: dict | None = None) -> bool:
+    """Il portatore è immune a quello status, o a uno da cui deriva (D4, D41)? La stessa domanda del motore
+    (`engine.immune_allo_status`), per chi applica senza il motore."""
+    abilita = abilita_immuni(db, p)
+    if not abilita:
+        return False
+    tab = tab or ST.per_scontro(db)
+    return E.immune_allo_status({"catalogo_status": tab}, {"abilita": abilita}, status_id)
+
+
 def regola_di_ramo(db: Session, p: Portatore, status_id: int, tab: dict | None = None) -> list[str] | None:
     """**La regola di ramo (D122) per chi applica senza passare dal motore** (una concessione non vincolata che consegna
     uno status, il blocco di un'abilità): la stessa funzione del motore, `status.regola_di_ramo`, sulle istanze che il
     portatore ha addosso. Se il nuovo status deve lasciare il posto ritorna None e non tocca nulla; altrimenti toglie
     con `rimuovi` le istanze che perdono e ne ritorna i nomi. Uno status posseduto come tratto non si toglie: se
-    dovrebbe, è il nuovo a non applicarsi (come nel motore)."""
+    dovrebbe, è il nuovo a non applicarsi (come nel motore). Anche l'immunità (D4, D41): un portatore immune allo
+    status non lo riceve, e ritorna None."""
     tab = tab or ST.per_scontro(db)
+    if immune(db, p, status_id, tab):
+        return None
     righe = {r.id: r for r in _righe(db, p)}
     addosso = [_per_motore(tab, r) for r in righe.values()] + [_tratto_per_motore(tab, t) for t in _tratti(db, p)]
     resta, via = ST.regola_di_ramo(tab, {"status_id": status_id}, addosso)
@@ -273,6 +297,8 @@ def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami:
         raise IstanzaNonValida(f"Il grado usabile va da 1 a {x} (il grado X di «{a.voce.nome}»).")
     if isinstance(rami, bool) or not isinstance(rami, (int, float)) or not 0 <= rami <= 1:
         raise IstanzaNonValida("Il progresso dei rami è un moltiplicatore da 0 (fermi) a 1 (nessun effetto).")
+    if immune(db, p, sid):  # D4, D41: il blocco è uno status come gli altri
+        raise IstanzaNonValida(f"{nome_di(p)} è immune a questo status: non lo riceve.")
     if regola_di_ramo(db, p, sid) is None:  # D122: il blocco è uno status come gli altri
         raise IstanzaNonValida("Questo status non si unisce a uno che il portatore ha già addosso (regola di ramo).")
     return applica(db, p, sid, durata_s=durata_s, applicata_da=applicata_da, visibile=visibile, veicolo="mano",
@@ -813,7 +839,8 @@ def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict]:
     """Uno stato di lavoro con il solo portatore e i suoi status: ciò che serve a `engine.add_status` per applicare le
     sue regole fuori da uno scontro."""
     cb = {"id": _SOLO, "nome": nome_di(p), "lato": "alleati", "vivo": True, "portatore": chiave_di(p),
-          "status": [_per_motore(tab, r) for r in _righe(db, p)], "mantenuti": [], "storico": []}
+          "status": [_per_motore(tab, r) for r in _righe(db, p)], "mantenuti": [], "storico": [],
+          "abilita": abilita_immuni(db, p)}
     return {"round": 1, "combattenti": {_SOLO: cb}, "catalogo_status": tab, "registro": [], "in_attesa": []}, cb
 
 

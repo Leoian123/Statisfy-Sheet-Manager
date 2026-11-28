@@ -257,7 +257,7 @@ def allinea(db: Session, g: Gruppo) -> list[dict]:
         for ab in cb.get("abilita") or []:
             m = E.mech_of(ab)
             effs = [e for e in m.effetti if e.trigger.evento == "passivo" and e.azione.op == "status_applica"
-                    and e.azione.finche_origine]
+                    and e.azione.applicazione is not None and e.azione.applicazione.finche_origine]
             if m.tipo != "passiva" or not effs or not E.vale(ctx, cb, ab):
                 continue
             try:

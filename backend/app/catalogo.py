@@ -60,6 +60,8 @@ FLAGS = {
     "rivelato": "Non può diventare invisibile",
     "tick_danno": "Subisce valore danni (× stack) a inizio turno",
     "tick_cura": "Recupera valore HP (× stack) a inizio turno",
+    # D4, D41: chi possiede l'abilità non riceve gli status indicati né i loro derivati, e non subisce il loro danno
+    "immunita": "Immune agli status indicati (e ai loro derivati) e al loro danno",
     "invisibilita": "È un'invisibilità: non si applica a chi è rivelato",
     "valore_negativo": "Il valore conta con il segno meno (−valore% danni inflitti)",
     # Passo 6c-2: letti da app/status_istanze.py (`fine_scontro`, `alla_morte`) e da routers/combat.py (morte)
@@ -320,6 +322,12 @@ COMPORTAMENTI = (
     "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura", "danno_bonus", "furto_vita", "riflesso",
     "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra", "lanci_doppi", "stat_mod", "non_ostile",
     "rivelato", "tick_danno", "tick_cura")
+# D4, D41: **l'immunità a uno status** è un comportamento di un'abilità passiva, con il suo dato (D121: gli status,
+# per id). Uno status non tiene un dato così sulla definizione: chi rende immuni lo fa concedendo la passiva (D113),
+# come ogni status che concede un'abilità. I comportamenti che un'abilità passiva può portare sono quindi quelli
+# di sempre più l'immunità.
+IMMUNITA = "immunita"
+COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA)
 
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna"),
@@ -327,7 +335,7 @@ FLAG_PER_TIPO = {
     "risorsa": ("segue_statistica",),
     "sfera": ("sfera_pura",),
     # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)
-    "abilita": ("incantatore", *COMPORTAMENTI),
+    "abilita": ("incantatore", *COMPORTAMENTI_ABILITA),
 }
 
 

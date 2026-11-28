@@ -76,6 +76,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Il grado scritto sull'oggetto vale per ogni uso, non solo per gli incantesimi; vuoto vale 1. Un incantesimo lanciato da un oggetto non va mai in overcast (D183). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_spell_at_the_grade_written_on_the_item` (solo il grado)
 - Se l'uso è un miracolo, la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza; non serve conoscerlo né essere devoto (D182). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_miracle_with_the_faith_of_who_uses_it`
 - Due oggetti con lo stesso uso condividono la ricarica, perché la ricarica è dell'abilità; ricariche separate vogliono due abilità (D86, D176). — test: `test_oggetti_d.py::test_two_items_with_the_same_use_share_the_cooldown`
+- Gli usi per ricarica dell'uso di un oggetto si contano come per l'abilità conosciuta: le righe delle passive di chi usa l'oggetto arrivano al motore per la stessa via, e l'uso è anche le abilità da cui la sua deriva (D64, D86). — test: `test_d69_d86.py::test_d86_a_passive_that_adds_uses_reaches_the_engine_when_the_ability_is_an_items_use`
 - L'uso dichiara quanto consuma: «consuma 1» oppure niente. Arrivata a zero la quantità, l'istanza sparisce (D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`
 - Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73, D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance` (solo la quantità). La carica sull'istanza: vedi «Da fare nel programma».
 
@@ -120,7 +121,6 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ## Da fare nel programma
 
 - **La carica sull'istanza che si ricarica** (D166): oggi le cariche sono la quantità, o la ricarica dell'abilità dell'uso.
-- **Usi per ricarica dell'uso di un oggetto** (D86): le righe delle passive che cambiano gli usi dell'abilità non arrivano al motore quando l'abilità è l'uso di un oggetto.
 
 ## Regole senza test
 

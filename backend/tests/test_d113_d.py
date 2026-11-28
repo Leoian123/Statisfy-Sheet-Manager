@@ -97,7 +97,8 @@ def test_d117_the_crit_roll_gets_the_luck_bonus_and_stops_at_the_cap():
     assert soglia_critico(duello(-1510, critico=8.475)) == 0                     # «Sfortuna»: con il segno
     # il bonus al critico di un effetto sta anche lui sotto il tetto (D69: il tetto è l'ultimo passo)
     assert soglia_critico(duello(0, critico=70), "Colpo mirato") == 75           # +10% critico: 75, non 80
-    assert soglia_critico(duello(0, critico=70, tetto=None), "Colpo mirato") == 80  # senza tetto (una creatura)
+    # D69: anche chi non arriva da una scheda (una creatura) ha il tetto, per la stessa via
+    assert soglia_critico(duello(0, critico=70, tetto=None), "Colpo mirato") == 75
 
 
 def test_d117_a_creature_without_luck_does_not_change():
@@ -673,8 +674,9 @@ def catalogo_rdg(db) -> dict:
                 "modificatori": righe(a.voce_id)}
         for e in (a.mech or {}).get("effetti") or []:
             if e["azione"]["op"] == "status_applica":
-                applicato = int(e["azione"]["status"].split(":")[1])
-                voce["applica"] = (defs[applicato]["nome"], e["azione"]["turni"], a.mech["cooldown"])
+                ap = e["azione"]["applicazione"]  # D131: la forma comune di ogni applicazione
+                applicato = ap["status_id"]
+                voce["applica"] = (defs[applicato]["nome"], ap["durata_s"], a.mech["cooldown"])
                 out["status"].append(stato(applicato))
                 dopo = defs[applicato]["alla_scadenza"]
                 if dopo:
@@ -690,7 +692,7 @@ def test_the_seed_catalog_of_re_dei_giochi(client):
     assert c["titolo"] == ("Re dei Giochi", "Spetta a chi per primo ha sbloccato la Fortuna come statistica.",
                            [("LCK", 10, True)])
     assert c["abilita"]["Re dei Giochi/passiva"]["modificatori"] == [("Contributo di LCK: fattore = 2", "permanente")]
-    assert c["abilita"]["All In/attiva"]["applica"] == ("All In", 10, {"valore": 1, "unita": "giorni"})
+    assert c["abilita"]["All In/attiva"]["applica"] == (("All In", 60, {"valore": 1, "unita": "giorni"}))
     all_in, sfortuna = c["status"]
     assert all_in["modificatori"] == [("Contributo di LCK: divisore = 1", "in_corso"), ("Contributo di LCK: fattore = 1", "in_corso")]
     assert all_in["flags"] == [] and all_in["alla_scadenza"] == ("Sfortuna", 86400) and all_in["durata_suggerita_s"] == 60

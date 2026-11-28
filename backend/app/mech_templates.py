@@ -8,6 +8,8 @@ from __future__ import annotations
 import copy
 from typing import Any, Callable, Iterable
 
+from . import mech as MECH
+
 
 def F(base: str = "incantesimo", tipo: str = "magico", **kw) -> dict:
     return {"base": base, "tipo": tipo, **kw}
@@ -28,7 +30,7 @@ def E(op: str, formula: dict | None = None, lato: str = "nemico", forma: str = "
             eff["azione"][k] = v
     if formula is not None:
         eff["formula"] = formula
-    return eff
+    return MECH.applicazione_comune(eff)  # D131: «applica status» nella forma comune di ogni applicazione
 
 
 def M(*effetti: dict, tipo: str = "incantesimo", mp: float = 30, **kw) -> dict:
@@ -279,7 +281,8 @@ def per_miracolo(mech: dict, flag_di: Callable[[Any], Iterable[str]] | None = No
         f = e.get("formula")
         if not f:
             continue
-        st = (e.get("azione") or {}).get("status")
+        az = e.get("azione") or {}
+        st = az.get("status") or (az.get("applicazione") or {}).get("status_id")
         if st and flag_di is not None and set(flag_di(st)) & set(FLAG_CONTEGGIO):
             continue  # un conteggio resta fisso
         v = _valore_centrale(f)

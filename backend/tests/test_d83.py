@@ -59,7 +59,7 @@ def test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability(client, mast
     d = next(a for a in cat["abilita"] if a["id"] == inc)
     assert (d["nome"], d["tipo"], d["flags"], d["descrizione"]) == ("Incantatore", "passiva", [FLAG], abilita.SEED_INCANTATORE["descrizione"])
     # D112: fra i flag di una passiva ci sono anche i comportamenti, che gli status danno concedendo la passiva
-    assert cat["flag"] == [{"v": f, "nome": catalogo.FLAGS[f]} for f in (FLAG, *catalogo.COMPORTAMENTI)]
+    assert cat["flag"] == [{"v": f, "nome": catalogo.FLAGS[f]} for f in (FLAG, *catalogo.COMPORTAMENTI_ABILITA)]
     assert [a["nome"] for a in cat["abilita"] if FLAG in a["flags"]] == ["Incantatore"]
     # «Mago» la concede, non vincolata (D80: predefinito); nessuna classe ha flag
     m = next(k for k in client.get(K, headers=master).json()["classi"] if k["nome"] == "Mago")
@@ -233,7 +233,8 @@ def test_revision_0026_has_no_app_imports_and_no_textual_sql():
     rev = revisione()
     assert rev.revision == "0026" and rev.PASSIVA == abilita.SEED_INCANTATORE and rev.TIPO_PASSIVA == abilita.TIPO_CON_FLAG
     # dalla 0033 (D112) una passiva porta anche i comportamenti
-    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG) - {"dio"}  # D137: il dio è una fonte dalla 0046
+    # D4, D41 (0052): in più l'immunità, un comportamento solo delle abilità
+    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI, catalogo.IMMUNITA) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG) - {"dio"}  # D137: il dio è una fonte dalla 0046
 
 
 def _flag(conn, rev) -> set[tuple[str, str]]:

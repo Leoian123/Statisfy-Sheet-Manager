@@ -159,7 +159,7 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
     fatta = decidi(client, master, t2["id"], "accettata_modificata",
                    contenuto={"istanza_id": iid, "nuova": {"nome": "Spada: Battojutsu", "descrizione": "x", "mech": mech}})
     salvata = fatta["esito"]["contenuto"]["nuova"]["mech"]
-    assert salvata["effetti"][1]["azione"]["status"] == TD.rif_voce(sid("Veleno"))  # nel contenuto finale: l'id, non il nome
+    assert salvata["effetti"][1]["azione"]["applicazione"]["status_id"] == sid("Veleno")  # nel contenuto finale: l'id, non il nome
     # ogni istanza ha il suo ramo: quello nuovo nasce sotto l'istanza che ha chiuso il ciclo
     # i due rami stanno sotto il nodo, e ognuno ricorda il percorso da cui è nato (D100)
     rami = {a["nome"]: (a["parent_id"], a["nato_da_id"]) for a in conosciute(client, master, pid=kid) if a["parent_id"] is not None}
@@ -194,10 +194,10 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
     assert "non la riscrive" in chiedi(client, p1, "variante", 422, istanza_id=did, mech={**INSEGUE, "costi": []})["detail"]
     t = chiedi(client, p1, "variante", istanza_id=did, mech=INSEGUE, motivazione="Lo lancio sempre dietro gli angoli")
     # nel contenuto lo status è il suo id (voce:…), non il nome scritto dal giocatore
-    assert t["contenuto"]["mech"]["effetti"][0]["azione"]["status"] == TD.rif_voce(sid("Veleno"))
+    assert t["contenuto"]["mech"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno")
     assert t["autore_tipo"] == "giocatore" and "Applica Veleno" in t["body"]
     ctx = contesto(client, p1, t["id"])  # chi l'ha scritta la rilegge con i nomi
-    assert ctx["mech_nomi"]["effetti"][0]["azione"]["status"] == "Veleno" and "Dardo Arcano" in ctx["righe"][1][1]
+    assert ctx["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == "Veleno" and "Dardo Arcano" in ctx["righe"][1][1]
     assert nodo({"abilita": conosciute(client, master, pid=kid)}, did)["varianti"] == []
     fatta = decidi(client, master, t["id"], "accettata")
     with SessionLocal() as db:

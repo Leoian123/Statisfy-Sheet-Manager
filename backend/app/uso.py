@@ -347,6 +347,18 @@ def nome_istanza(x: Mapping) -> str:
 MECH_PASSIVA_VUOTA = {"v": 1, "tipo": "passiva"}  # un'abilità passiva fatta solo di modificatori
 
 
+def usi_ricarica_per_motore(fissi: Iterable[Mapping], abilita_id: int, catena: Iterable[int]) -> dict:
+    """**Gli usi per ricarica di un'abilità, come il motore li riceve** (D86): `{"usi_ricarica": {"mods": […]}}`
+    con le righe che lo scontro non ricalcola da solo (`fissi`, già passati da `calcolo.senza_vivi`: quelle delle
+    abilità passive), lette **usando quell'abilità** (`catena` = lei e le definizioni da cui deriva, D112, scelta
+    2331); vuoto se nessuna riga la riguarda. Quelle degli status addosso le legge il motore, dal vivo. È la sola via,
+    per l'abilità conosciuta (`per_motore`) e per l'uso di un oggetto (`oggetti.usi_per_motore`)."""
+    usi = [m for m in fissi if m.get("bersaglio_tipo") == calcolo.USI_RICARICA]
+    suoi = [m for m in calcolo.per_usi_ricarica(calcolo.nel_contesto(usi, list(catena)), abilita_id)
+            if not m.get("tace")]
+    return {"usi_ricarica": {"mods": suoi}} if suoi else {}
+
+
 def per_motore(db: Session, p: Portatore) -> list[dict]:
     """**Le abilità del personaggio per il motore**, nella forma che il motore riceve (engine.py, «Abilità»): solo
     quelle del catalogo che conosce (D59) e che hanno una meccanica. Di ognuna la meccanica effettiva (base più
@@ -399,7 +411,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     flag = catalogo.flag_di(db, {x["abilita_id"] for x in passive})
     dati = DC.di(db, {x["abilita_id"] for x in passive})  # D121: il dato dei comportamenti
     su_status = PS.di(db, {x["abilita_id"] for x in passive})  # D120, D122
-    comportamenti = {x["id"]: DC.attivi([f for f in catalogo.COMPORTAMENTI if f in flag.get(x["abilita_id"], ())],
+    comportamenti = {x["id"]: DC.attivi([f for f in catalogo.COMPORTAMENTI_ABILITA if f in flag.get(x["abilita_id"], ())],
                                         dati.get(x["abilita_id"], {})) for x in passive}
     intensita = concessioni.intensita_di(db, {(x.get("concessa_da") or {}).get("concessione_id") for x in passive
                                               if comportamenti[x["id"]]}, p)
@@ -412,9 +424,6 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
         # è la stessa abilità, senza nulla di suo: finché la concessione vale non è una voce a sé
         nome = x["nome"] + nome_istanza(x)
         doppia = x["provvisoria"] and x["concessa_id"] is not None and not x["varianti"]
-        # D86, D112: gli usi per ricarica si leggono usando l'abilità
-        suoi_usi = [m for m in calcolo.per_usi_ricarica(calcolo.nel_contesto(usi, x["deriva_catena"]), x["abilita_id"])
-                    if not m.get("tace")]
         base = {"istanza_id": x["id"], "abilita_id": x["abilita_id"], "tipo_abilita": x["tipo"], "fonte": "catalogo",
                 "grado": x["grado_abilita"], "efficacia": x["efficacia"] or x["grado_abilita"],
                 "livello_lancio": x["livello_lancio"],
@@ -427,7 +436,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                 # qui per gli effetti con base `potenza`. Senza, un effetto così varrebbe 0. `mods` = i modificatori
                 # che lo scontro non ricalcola da solo (passo 8); quelli degli status li aggiunge il motore, dal vivo
                 **({"potenza": potenze[x["id"]]} if x["id"] in potenze else {}),
-                **({"usi_ricarica": {"mods": suoi_usi}} if suoi_usi else {}),
+                **usi_ricarica_per_motore(usi, x["abilita_id"], x["deriva_catena"]),
                 **({"modificatori": di_azione[x["id"]]} if x["tipo"] == "passiva" and x["id"] in di_azione else {}),
                 **({"comportamenti": {
                     "flags": comportamenti[x["id"]],
