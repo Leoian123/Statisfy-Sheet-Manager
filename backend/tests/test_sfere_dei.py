@@ -116,13 +116,14 @@ def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
         dd = list(db.scalars(select(Dio).order_by(Dio.voce_id)))
         assert [g.chiave for g in dd] == ["luxor", "solaria", "verdania", "ferrum", "umbranis", "morteus", "tempestus", "venenum"]
         assert all(g.voce.tipo == "dio" and g.voce.stato == "definita" for g in dd)
-        assert (dd[0].voce.nome, dd[0].dominio, dd[0].epiteto, dd[0].originario) == ("Luxor", "Luce", "Il Padre Luminoso", True)
+        assert (dd[0].voce.nome, dd[0].dominio, dd[0].epiteto) == ("Luxor", "Luce", "Il Padre Luminoso")
+        assert not hasattr(dd[0], "originario")  # D155: lo dice l'albero dei domini
         # D41: il dominio è una voce del catalogo e ogni dio vi è collegato per id
         domini = {d["id"]: d["nome"] for d in dei.domini(db)}
         assert list(domini.values()) == DOMINI and all(db.get(Voce, i).tipo == "dominio" for i in domini)
         assert [domini[g.dominio_id] for g in dd] == [g["domain"] for g in dei.SEED_DEI]  # D152: uno per dio
         assert dd[0].voce.descrizione == "Ordine e giustizia; i suoi templi sono di cristallo puro"
-        assert dd[1].originario is False and dd[1].affini == ["protezione", "guarigione", "benedizione"]
+        assert dd[1].affini == ["protezione", "guarigione", "benedizione"]
         assert dd[7].voti == ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]
         assert catalogo.trova(db, "dio", "umbris").id == dd[4].voce_id and dd[4].chiave == "umbranis"  # l'alias dell'epiteto
     # la Forgia riceve esattamente ciò che riceveva, e le schede non cambiano
@@ -211,8 +212,8 @@ def test_forge_receives_the_lists_it_always_received(client, master):
     assert m["compat_notes"] == {k: v["note"] for k, v in sfere.SEED_COMPAT.items() if v.get("note")}
     assert m["spheres"][8] == {"key": "Spatium", "it": "Spazio", "field": "Distanza, portali, teletrasporto · sfera pura", "pure": True}
     assert list(m["spheres"][0]) == ["key", "it", "field"] and "pure" not in m["spheres"][0]
-    assert list(m["gods"][0]) == ["key", "name", "domain", "domain_root", "origin", "epithet", "sphere", "tone", "affine", "vows"]
-    assert "origin" not in m["gods"][1] and [g["domain"] for g in m["gods"]] == [g["domain"] for g in dei.SEED_DEI]
+    assert list(m["gods"][0]) == ["key", "name", "domain", "domain_root", "epithet", "sphere", "tone", "affine", "vows"]
+    assert [g["domain"] for g in m["gods"]] == [g["domain"] for g in dei.SEED_DEI]
     assert m["sphere_meta"]["Vis"] == {"name": "Sovraccarica", "text": "Potenza molto aumentata"} and m["sphere_meta_lv"] == 2
     # nel programma non resta nessun elenco di sfere o di dei
     assert not any(hasattr(rules, k) for k in ("SPHERES", "SPHERE_KEYS", "COMPAT_RAW", "SPHERE_META", "GODS"))
@@ -269,7 +270,7 @@ def test_service_shapes(client):
         assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], *DOMINI, "Veleno"]
         assert [TD.risolvi(tipi, s["key"]) for s in sfere.SEED_SFERE] == [TD.rif_voce(d["id"]) for d in sf]
 
-        assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "domain_root", "origin", "epithet",
+        assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "domain_root", "epithet",
                               "sphere", "tone", "affine", "vows", "archiviata"}
         assert db.get(Voce, dd[0]["domain_id"]).nome == dd[0]["domain"] == "Luce"
         assert (dd[1]["domain"], dd[1]["domain_root"]) == ("Sole", "Luce")  # D152
@@ -294,10 +295,12 @@ def test_service_validates_and_database_enforces_the_shape(client):
             with pytest.raises(sfere.SferaNonValida):
                 sbagliata()
             db.rollback()
-        for sbagliato in (lambda: dei.crea(db, "", "Nessuno"), lambda: dei.crea(db, "luxor", "Altro"),
-                          lambda: dei.crea(db, "altro", "Luxor"), lambda: dei.crea(db, "altro", "Altro", voti=["", "x"]),
-                          lambda: dei.crea(db, "altro", "Altro", affini="castigo"),
-                          lambda: dei.crea(db, "altro", "Altro", dominio_genitore_id=10 ** 6),
+        for sbagliato in (lambda: dei.crea(db, "", "Nessuno", dominio="Vuoto"), lambda: dei.crea(db, "luxor", "Altro", dominio="Vuoto"),
+                          lambda: dei.crea(db, "altro", "Luxor", dominio="Vuoto"),
+                          lambda: dei.crea(db, "altro", "Altro", dominio="Vuoto", voti=["", "x"]),
+                          lambda: dei.crea(db, "altro", "Altro", dominio="Vuoto", affini="castigo"),
+                          lambda: dei.crea(db, "altro", "Altro", dominio="Vuoto", dominio_genitore_id=10 ** 6),
+                          lambda: dei.crea(db, "altro", "Altro"),  # D158: senza il nome del dominio
                           lambda: dei.crea(db, "altro", "Altro", dominio="Luce")):  # D152: Luce è di Luxor
             with pytest.raises(dei.DioNonValido):
                 sbagliato()

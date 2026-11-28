@@ -76,7 +76,7 @@ export interface DominioDef extends Voce {
 }
 export interface DioDef extends Voce {
   chiave: string; dominio_id: number | null; dominio: string; epiteto: string; tono: string; ambito: string;
-  voti: string[]; affini: string[]; originario: boolean;
+  voti: string[]; affini: string[];
   /** D137: il dio è una fonte, come una classe. Ciò che dà (le statistiche e le concessioni, vincolate o no) e chi gli
    *  è devoto. */
   statistiche: StatisticaFonte[]; concessioni: Concessione[]; devoti: { tipo: "pg" | "png"; id: number; nome: string }[];
@@ -86,6 +86,9 @@ export interface SezMagia {
   /** ciò che una modifica di un dio ha fatto ai suoi devoti (ciò che è stato consegnato) */
   note?: string[];
   sfere: SferaDef[]; domini: DominioDef[]; dei: DioDef[];
+  /** D157: da quale dominio deriva un dio nuovo se il Master non lo cambia («Luce», se c'è e non è archiviata;
+   *  altrimenti un'altra radice non archiviata; `null` = da nessuno). */
+  dominio_di_partenza: number | null;
   /** D137: ciò che l'editor di un dio può concedere e le statistiche fra cui sceglie */
   concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[];
   giudizi: { key: Giudizio; nome: string; tono: string }[];
@@ -98,11 +101,12 @@ export interface SferaCorpo {
 }
 export interface DominioCorpo { nome?: string; descrizione?: string | null; alias?: string[]; genitore_id?: number | null }
 export interface DioCorpo {
-  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome (vuoto: «Dominio di <nome>»),
-   *  `dominio_genitore_id` = da quale dominio deriva (non indicato: quello di Luxor; `null`: da nessuno). Poi il dominio
-   *  si cambia con `modificaDominio`: non si toglie né si scambia. */
+  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome, obbligatorio (D158: senza, il dio non
+   *  si salva), `dominio_genitore_id` = da quale dominio deriva (non indicato: `dominio_di_partenza`, D157; `null`: da
+   *  nessuno). Poi il dominio si cambia con `modificaDominio`: non si toglie né si scambia. Niente «originario» (D155):
+   *  lo dice l'albero dei domini. */
   nome?: string; dominio?: string; dominio_genitore_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];
-  affini?: string[]; originario?: boolean; alias?: string[];
+  affini?: string[]; alias?: string[];
   /** D137: ciò che il dio dà. `statistiche` e `concessioni` si mandano intere; i `bonus` si aggiungono (D82). */
   statistiche?: RigaStatistica[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
 }

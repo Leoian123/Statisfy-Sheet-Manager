@@ -256,7 +256,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `epiteto` | VARCHAR(120) | no |  |  |
 | `tono` | TEXT | no |  |  |
 | `voti` | JSON | no |  |  |
-| `originario` | BOOLEAN | no | 0 |  |
 | `affini` | JSON | no |  |  |
 
 - UNIQUE `uq_dio_chiave`: `chiave`

@@ -1,7 +1,7 @@
 // Editor del catalogo: funzioni pure (filtri, testi delle righe, moduli ↔ richieste). Nessuna regola di gioco qui:
 // ciò che è valido lo decide il server. Ogni riferimento a una voce è il suo id.
 import type {
-  Applicazione, ContestoDef, CreaturaDef, DioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
+  Applicazione, ContestoDef, CreaturaDef, DioDef, DominioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
   SezStatus, TermineCorpo,
 } from "../api/catalogo.ts";
 import type { Modificatore } from "../api/modificatori.ts";
@@ -207,9 +207,35 @@ export function dettaglioSfera(s: SferaDef, tutte: SferaDef[], nomiGiudizi: Reco
   );
 }
 
-export function dettaglioDio(g: DioDef, nature: Record<string, string>): string {
+/** D155: è originario il dio il cui dominio non deriva da nessuno. Lo dice l'albero dei domini, non un campo del dio. */
+export function originario(g: DioDef, domini: DominioDef[]): boolean {
+  const d = domini.find((x) => x.id === g.dominio_id);
+  return !!d && d.genitore_id == null;
+}
+
+/** D156: dio e dominio si archiviano separati. Archiviando (o ripristinando) l'uno, la domanda che propone al Master di
+ *  fare lo stesso con l'altro; `null` quando l'altro è già com'è voluto (o il dominio non ha dio). */
+export function propostaArchivio(cosa: "dio" | "dominio", id: number, archivia: boolean, dei: DioDef[], domini: DominioDef[]):
+  { id: number; testo: string } | null {
+  const dio = cosa === "dio" ? dei.find((g) => g.id === id) : dei.find((g) => g.dominio_id === id);
+  const dom = dio ? domini.find((d) => d.id === dio.dominio_id) : undefined;
+  if (!dio || !dom) return null;
+  const altro = cosa === "dio" ? dom : dio;
+  if (altro.archiviata === archivia) return null;
+  const fatto = cosa === "dio" ? `il dio «${dio.nome}»` : `il dominio «${dom.nome}»`;
+  const proposta = cosa === "dio" ? `il suo dominio «${dom.nome}»` : `il suo dio «${dio.nome}»`;
+  const verbo = archivia ? "Archivi" : "Riporti nel catalogo";
+  return {
+    id: altro.id,
+    testo: `${verbo} ${fatto}. ${archivia ? "Archiviare" : "Riportare nel catalogo"} anche ${proposta}?
+`
+      + `OK = anche ${cosa === "dio" ? "il dominio" : "il dio"}; Annulla = solo ${cosa === "dio" ? "il dio" : "il dominio"}.`,
+  };
+}
+
+export function dettaglioDio(g: DioDef, nature: Record<string, string>, domini: DominioDef[]): string {
   return righe(
-    `${g.nome}${g.epiteto ? ` — ${g.epiteto}` : ""}${archiviata(g)}`, g.dominio ? `Dominio: ${g.dominio}${g.originario ? " (originario)" : ""}` : "Senza dominio",
+    `${g.nome}${g.epiteto ? ` — ${g.epiteto}` : ""}${archiviata(g)}`, g.dominio ? `Dominio: ${g.dominio}${originario(g, domini) ? " (originario)" : ""}` : "Senza dominio",
     g.ambito, g.tono && `Tono: ${g.tono}`, g.affini.length > 0 && `Nature affini: ${g.affini.map((a) => nature[a] ?? a).join(", ")}`,
     ...g.voti.map((v) => `Voto: ${v}`), altriNomi(g),
   );

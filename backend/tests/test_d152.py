@@ -120,20 +120,20 @@ def test_a_miracle_of_a_child_god_deals_the_damage_of_its_own_domain(client, mas
 # ---------------------------------------------------------------- un dio nuovo, il genitore, il nome
 
 def test_a_new_god_is_born_with_its_own_domain_derived_from_light(client, master):
-    m = chiedi(client, master, "POST", f"{C}/dei", 201, nome="Aurora")
+    m = chiedi(client, master, "POST", f"{C}/dei", 201, nome="Aurora", dominio="Alba")
     g, luce = una(m["dei"], id=m["id"]), una(m["domini"], nome="Luce")
     d = una(m["domini"], id=g["dominio_id"])
-    assert (g["dominio"], d["genitore_id"], d["dio"]) == ("Dominio di Aurora", luce["id"], "Aurora")
+    assert (g["dominio"], d["genitore_id"], d["dio"]) == ("Alba", luce["id"], "Aurora")
     # con un nome e senza genitore
     m = chiedi(client, master, "POST", f"{C}/dei", 201, nome="Nox", dominio="Crepuscolo", dominio_genitore_id=None)
     assert una(m["domini"], nome="Crepuscolo")["genitore_id"] is None
     # Luce si trova per chiave del dio: rinominata, i dei nuovi derivano ancora da lei
     chiedi(client, master, "PATCH", f"{C}/domini/{luce['id']}", 200, nome="Splendore")
-    m = chiedi(client, master, "POST", f"{C}/dei", 201, nome="Lucore")
+    m = chiedi(client, master, "POST", f"{C}/dei", 201, nome="Lucore", dominio="Bagliore")
     assert una(m["domini"], id=una(m["dei"], id=m["id"])["dominio_id"])["genitore"] == "Splendore"
     with SessionLocal() as db:  # e il servizio fa lo stesso
-        g = dei.crea(db, "alba", "Alba")
-        assert (g.dominio_rif.voce.nome, g.dominio_rif.genitore_id) == ("Dominio di Alba", luce["id"])
+        g = dei.crea(db, "alba", "Alba", dominio="Albore")
+        assert (g.dominio_rif.voce.nome, g.dominio_rif.genitore_id) == ("Albore", luce["id"])
         db.rollback()
 
 
@@ -226,7 +226,7 @@ def test_revision_0047_goes_back_and_forth(client, master, caplog):
     with SessionLocal() as db:
         # l'albero dei dei di partenza torna com'era; Luxor tiene Luce; i due nuovi hanno un dominio loro, da Luce
         assert albero(db) == ALBERO + [("aurora", "Dominio di Aurora", "luxor"), ("nox", "Dominio di Nox", "luxor")]
-    with engine.connect() as conn:  # rieseguita: nulla da fare
+    with engine.connect() as conn:  # rieseguita (anche dopo la 0048, senza `originario`): nulla da fare
         with Operations.context(MigrationContext.configure(conn)):
             rev.upgrade()
         conn.commit()

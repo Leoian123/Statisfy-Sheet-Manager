@@ -1897,7 +1897,7 @@ def spell_meta_names(meta: list[str], sfere: list[dict] | None) -> list[str]:
 
 # ---- Miracoli (decisioni 13–22 di docs/PROPOSTE.md): i miracoli sono skill, livelli 1–10 ----
 # Gli dei (passo 5) sono voci del catalogo: le funzioni ricevono `dei`, le definizioni preparate da app/dei.py
-# (`dei.definizioni`): {id, key, name, domain, origin, epithet, sphere, tone, affine[], vows[], archiviata}.
+# (`dei.definizioni`): {id, key, name, alias, domain, domain_id, domain_root, epithet, sphere, tone, affine[], vows[], archiviata}.
 # `key` è la chiave che le bozze della Forgia mandano («luxor»): non cambia mai. Ciò che si salva è l'id.
 def god_of(dei: list[dict] | None, *, key: Any) -> dict | None:
     """Il dio indicato dalla chiave di una bozza: è il punto in cui la chiave diventa una definizione (e quindi un

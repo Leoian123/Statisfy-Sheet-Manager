@@ -367,7 +367,7 @@ def test_domains_and_gods_editor(client, master):
     luce, ombra = una(m["domini"], nome="Luce"), una(m["domini"], nome="Ombra")
     assert {n["key"] for n in m["nature"]} == {n["key"] for n in rules.MIRACLE_NATURES}
     luxor = una(m["dei"], nome="Luxor")
-    assert (luxor["dominio_id"], luxor["dominio"], luxor["originario"]) == (luce["id"], "Luce", True)
+    assert (luxor["dominio_id"], luxor["dominio"]) == (luce["id"], "Luce") and "originario" not in luxor  # D155
     # D152: ogni dominio è di un dio, e i domini dei figli derivano da Luce e da Ombra
     assert (luce["dio"], luce["genitore_id"], ombra["dio"]) == ("Luxor", None, "Umbranis")
     sole = una(m["domini"], nome="Sole")
@@ -392,9 +392,10 @@ def test_domains_and_gods_editor(client, master):
     assert "già un tipo di danno" in chiedi(client, master, "PATCH", f"{C}/domini/{caos}", 422, alias=["fisico"])["detail"]
     m = chiedi(client, master, "PATCH", f"{C}/domini/{caos}", 200, alias=["Disordine"])
     assert "già un tipo di danno" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="Nessuno", dominio="Disordine")["detail"]
-    assert "Esiste già" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="entropia")["detail"]
-    assert "Esiste già" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="Umbris")["detail"]  # altro nome di Umbranis
-    assert "non è nel catalogo" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="Nessuno", dominio_genitore_id=999999)["detail"]
+    assert "Esiste già" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="entropia", dominio="Vuoto")["detail"]
+    assert "Esiste già" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="Umbris", dominio="Vuoto")["detail"]  # altro nome di Umbranis
+    assert "non è nel catalogo" in chiedi(client, master, "POST", f"{C}/dei", 422, nome="Nessuno", dominio="Vuoto",
+                                          dominio_genitore_id=999999)["detail"]
     chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, dominio_id=luce["id"])  # il dominio di un altro: no
     chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, dominio_id="Caos")  # mai un nome al posto del dominio
     assert "natura di miracolo" in chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, affini=["pizza"])["detail"]
@@ -402,9 +403,9 @@ def test_domains_and_gods_editor(client, master):
     chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, chiave="altra")
     # D141, D152: il dominio non si toglie
     assert "dominio" in chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, dominio_id=None)["detail"]
-    m = chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 200, originario=True, voti=[], dominio_id=caos)
-    assert (una(m["dei"], id=ent["id"])["dominio"], una(m["dei"], id=ent["id"])["originario"], una(m["domini"], id=caos)["dio"]) \
-        == ("Caos", True, "Entropia")
+    chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 422, originario=True)  # D155: il campo non c'è più
+    m = chiedi(client, master, "PATCH", f"{C}/dei/{ent['id']}", 200, voti=[], dominio_id=caos)
+    assert (una(m["dei"], id=ent["id"])["dominio"], una(m["domini"], id=caos)["dio"]) == ("Caos", "Entropia")
 
 
 def test_renaming_a_god_or_a_domain_keeps_what_was_saved(client, master):

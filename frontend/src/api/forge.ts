@@ -18,7 +18,7 @@ export interface ForgeRarity { name: string; key: string; chiave: string; grade:
 export interface ForgeChar { id: number; name: string; level: number; classe: string; exp_pct: number }
 export interface Sphere { key: string; it: string; field: string; pure?: boolean }
 /** `domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»). */
-export interface God { key: string; name: string; domain: string; domain_root: string; origin?: boolean; epithet: string; sphere: string; tone: string; affine: string[]; vows: string[] }
+export interface God { key: string; name: string; domain: string; domain_root: string; epithet: string; sphere: string; tone: string; affine: string[]; vows: string[] }
 
 export interface ForgeMeta {
   stats: { code: string; name: string }[];

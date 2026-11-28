@@ -315,7 +315,7 @@ const miracolo: WizardDef = {
     { render: (x) => <>
       {Array.from(new Set(x.meta.gods.map((g) => g.domain_root || g.domain))).map((dom) => (
         <Picks key={dom} path="god" label={DOMINI[dom]?.signori ?? `Signori: ${dom || "senza dominio"}`} cls="wz-cards"
-          opts={x.meta.gods.filter((g) => (g.domain_root || g.domain) === dom).map((g) => ({ v: g.key, l: <span className="row" style={{ gap: 6 }}><b>{g.name}</b>{g.origin && <span className="chip gold">originario</span>}</span>,
+          opts={x.meta.gods.filter((g) => (g.domain_root || g.domain) === dom).map((g) => ({ v: g.key, l: <span className="row" style={{ gap: 6 }}><b>{g.name}</b>{g.domain_root === g.domain && <span className="chip gold" title="Il suo dominio non deriva da nessuno">originario</span>}</span>,
             sub: <>{g.epithet} · {g.sphere}<br /><span className="muted">Tono:</span> {g.tone}</> }))} />
       ))}
       <span className="xs muted">Profilo di ogni dio <Decided why={D.profilo} /></span>
