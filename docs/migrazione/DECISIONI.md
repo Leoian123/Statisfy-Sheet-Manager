@@ -2321,6 +2321,77 @@ Domanda nata implementando D113. Precisa D41.
 - Si sceglie solo fra i tipi ammessi dal dio del miracolo: i tipi di sistema (fisico, magico, puro), le sfere, il dominio del dio e tutto il ramo che ne deriva. Non i domini fratelli né ciò che deriva da loro.
 - Esempio: un dio della luce concede danno di luce e dei domini derivati dalla luce, non di un dominio fratello.
 
+## D201 — L'immunità è un comportamento di una passiva
+
+Domanda 1 del pacchetto A (DA_RIVEDERE «Già deciso, pacchetto A»). Conferma la scelta 3303.
+- L'immunità a uno status si scrive come un'abilità passiva con l'elenco degli status.
+- Uno status che rende immuni lo fa concedendo quella passiva. Uno status non porta un'immunità sua.
+
+## D202 — Fuori dagli scontri agiscono tutte le passive del portatore
+
+Domanda 2 del pacchetto A. Completa D198.
+- Quando uno status si applica fuori da uno scontro (a mano, da una concessione, alla scadenza) o il tempo fa scattare un danno o una cura a turno, agiscono tutte le passive del portatore, come in scontro: resistenze, riduzioni, immunità e le altre.
+- Supera la scelta 3303 nella parte «fuori da uno scontro solo l'immunità».
+
+## D203 — Diventare immuni toglie lo status che si ha già
+
+Domanda 3 del pacchetto A. Completa D4 e D41.
+- Chi diventa immune a uno status se lo vede togliere, con i suoi derivati, appena l'immunità comincia a valere.
+
+## D204 — Le cariche si contano copia per copia
+
+Domanda 4 del pacchetto B. Precisa D166 e D179.
+- Un oggetto con cariche sull'istanza non si impila: ogni copia è un'istanza con le sue cariche.
+
+## D205 — Una creatura guarisce da sola, con i dati della sua specie
+
+Domanda 5 del pacchetto B. Precisa D15 e D29.
+- Ogni esemplare vivo vive il tempo che passa e rigenera da sé, anche fuori dal gruppo dei PG e senza che il Master lo scelga. Un boss lasciato a metà non resta a metà.
+- Massimi e rigenerazione vengono dai dati della specie nel bestiario, con le formule di tutti, non dall'ultimo scontro.
+- **Da progettare**: oggi la specie ha solo livello e rarità (D68). Quali dati ha la specie (statistiche o massimi) e come crescono con livello e rarità si decide in un passo suo. Fino ad allora vale la scelta 3352 (il massimo dell'ultimo scontro).
+
+## D206 — Una voce che non si dà a un personaggio si propone per il catalogo
+
+Domanda 6 del pacchetto B. Conferma la scelta 3381.
+- Un giocatore può proporre al Master una voce che non si dà a un personaggio (una specie, una sfera, un contesto, una categoria) senza indicare un suo PG.
+
+## D207 — La statistica di chi usa è un moltiplicatore
+
+Domanda 1 del pacchetto C. Conferma D193.
+- Valore × coefficiente × statistica. Con la statistica a 0 l'effetto vale 0.
+
+## D208 — La statistica moltiplica anche le basi «arma» e «incantesimo»
+
+Domanda 2 del pacchetto C. Completa D193.
+- Il moltiplicatore della statistica si può aggiungere anche alle basi «arma» e «incantesimo», sopra il loro moltiplicatore fisico o magico.
+
+## D209 — Miracoli analoghi: contratto
+
+Domanda 3 del pacchetto C. Completa D200.
+- I miracoli sono esclusivi di un dio; dei diversi hanno miracoli simili, che fanno la stessa cosa per vie diverse (per esempio le cure).
+- **Contratto**: un legame fra miracoli analoghi di dei diversi. Cambiando il dio, il miracolo diventerà il suo analogo dell'altro dio. Chi assegna i legami (il Master o un assistente) si decide dopo.
+- Fino ad allora vale la scelta 3481: cambiare il dio di un miracolo con uno che non ammette il suo tipo di danno è rifiutato.
+
+## D210 — La potenza del miracolo va solo agli effetti aggiunti
+
+Domanda 4 del pacchetto C. Conferma D199.
+- Hanno la potenza del miracolo in uso gli effetti che una passiva aggiunge alla sua azione («al lancio», rider, «dopo un'abilità»). Un innesco («quando vieni colpito», «a inizio turno») no: lì l'effetto con base potenza vale 0.
+
+## D211 — Una variante che concede un'abilità già nel catalogo non si ricontrolla
+
+Domanda 5 del pacchetto C. Precisa D200.
+- Il controllo dei tipi di danno del dio vale per ciò che la variante di un miracolo scrive. Se il Master le fa concedere un'abilità già nel catalogo, è una sua scelta e non si ricontrolla.
+
+## D212 — Insieme e portata non decidono i bersagli
+
+Domanda 6 del pacchetto C. Conferma D192.
+- «Insieme» e la portata decidono solo se ciò che un'abilità mantiene resta. Non limitano né aprono i bersagli.
+
+## D213 — Una passiva con condizione d'uso agisce solo usando
+
+Domanda 7 del pacchetto C. Conferma D112.
+- Una passiva con una condizione d'uso non dà portata e, fuori da un'azione, non fa scattare danni o cure a turno.
+
 ---
 
 ## Scelte tecniche

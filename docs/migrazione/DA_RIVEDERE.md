@@ -1262,6 +1262,8 @@ Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecnich
 
 ## Già deciso, pacchetto A (motore)
 
+**Con risposta il 29/11: D201–D203. Da implementare D202 e D203.**
+
 Domande per l'autore nate implementando D69, D86, D4, D41 e D131. Il programma adotta l'ipotesi scritta.
 
 1. **L'immunità a uno status è un comportamento di un'abilità passiva** (D4, D41, scelta 3303). Al tavolo: «immune al Veleno» si scrive come un'abilità passiva con l'elenco degli status; uno status che rende immuni («Antidoto») lo fa concedendo quella passiva, come ogni status che concede un'abilità (D113). Uno status non porta un'immunità sua. Ipotesi adottata: così, con i pezzi che esistono. Domanda: va bene, o uno status deve poter portare l'immunità da sé?
@@ -1269,6 +1271,8 @@ Domande per l'autore nate implementando D69, D86, D4, D41 e D131. Il programma a
 3. **Chi è immune e riceve lo status mentre lo ha già addosso** (D4). Se un personaggio avvelenato diventa immune al Veleno, il Veleno che ha addosso resta (nessuno lo toglie) ma non gli fa più danno. Ipotesi adottata: resta, senza effetto sul danno. Domanda: l'immunità deve togliere anche lo status che c'è già?
 
 ## Già deciso, pacchetto B (flussi)
+
+**Con risposta il 29/11: D204–D206. Da implementare D204; D205 (massimi e rigenerazione dalla specie) è da progettare.**
 
 Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacchetto_b.py` e `test_incanti.py`. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
@@ -1287,6 +1291,8 @@ Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacche
 - Domande del pacchetto B sulle varianti dei miracoli: D199 (potenza negli effetti aggiunti) e D200 (tipi di danno ammessi). Fatto (pacchetto C).
 
 ## Già deciso, pacchetto C
+
+**Con risposta il 29/11: D207–D213. Da implementare D208; D209 è un contratto.**
 
 Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI; test in `test_pacchetto_c.py`. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
