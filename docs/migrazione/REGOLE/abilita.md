@@ -115,6 +115,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - **«Al lancio»**: un effetto «al lancio» su un'abilità passiva senza condizione d'uso si aggiunge a ogni azione di chi la possiede, attacco base compreso. Salvandola, l'editor avvisa: «questo effetto si aggiungerà a ogni azione del personaggio» (avviso, non blocco) (D115). — test: `test_d105_d106.py::test_the_basic_attack_gets_only_the_passives_without_a_usage_condition`, `frontend/tests/abilita.test.ts` («D115: l'avviso…»)
 - Creando l'abilità come ricompensa di un ciclo, l'editor propone già la condizione «usando questa abilità o un suo discendente», modificabile e rimovibile (D115). — test: `frontend/tests/d112.test.ts` («creando un'abilità dalla chiusura del ciclo…»)
 - In scontro un'abilità passiva senza innesco («sempre») raggiunge anche gli alleati che entrano dopo l'inizio (D125). Vedi status. — test: `test_d124_d126.py::test_an_ally_entering_on_the_third_turn_receives_the_status`
+- Una passiva non si spegne: una passiva che si può spegnere è un'attiva prolungata. Ciò che una passiva applica non si smette volontariamente (D190). Vedi status. — test: da scrivere
 
 ## Che cosa descrive la meccanica
 
@@ -131,6 +132,8 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Una relazione fra due creature nel tempo (Provocazione, Legame) è uno status: un'abilità passiva può applicarlo, non contenerlo, e l'editor rifiuta una passiva con quel comportamento. «Guardiano» = passiva con innesco «quando vieni colpito» che applica «Provocazione» a chi ha colpito (D123). — test: `test_d123.py`
 - Un'aura è un'abilità passiva di chi la possiede; agli altri arriva uno status che porta i bonus e ricorda la sua origine (D123, D124). Vedi status. — test: `test_d124_d126.py::test_the_aura_reaches_the_paladin_and_two_companions_and_remembers_its_origin`
 - Un'abilità può cambiare uno status mentre nasce dalla sua azione: con un effetto «al lancio», con il modificatore «intensità di uno status applicato», o dicendo «quando applico lo status X, l'istanza porta anche ciò che fa Y» (effetto aggiunto) (D108, D112, D120). Vedi status. — test: `test_d112_b.py::test_dardo_velenoso_poisons_20_percent_harder_and_only_through_that_ability`, `test_d120_d122.py::test_the_addition_is_written_once_at_birth_and_only_with_the_use_condition`
+- La formula di un effetto di qualunque abilità può leggere una statistica di chi la usa, indicata per id, con un coefficiente: «Smite» è un'attiva il cui danno fisico cresce con la Fede (D113, D193). — test: da scrivere
+- Un effetto che una passiva aggiunge a un miracolo in uso (una variante o un'altra passiva) può avere come base la potenza di quel miracolo (D199). Vedi miracoli. — test: da scrivere
 
 ## Costi, usi e ricariche
 
@@ -146,13 +149,14 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Non deciso
 
-- **Smettere una passiva «sempre».** Manca forse un pezzo «tienila spenta»: chi smette volontariamente di mantenere ciò che una passiva senza innesco applica lo fa fino al prossimo inizio di scontro o riallineamento del gruppo (DA_RIVEDERE, «D123–D132», punto 8).
 - **Sintesi di due rami** (D99): la regola è decisa come contratto; nel programma ci sono i più genitori, non la richiesta di sintesi.
-- **Danno «puro» e resistenze**: il suo significato rispetto alle resistenze non è definito (D121). Vedi modificatori.
 
 ## Da fare nel programma
 
 - **La variante di un miracolo che usa la potenza o infligge danno** (D113 con D199, D200): oggi resta una meccanica sull'istanza, perché una passiva concessa non usa ancora la potenza del miracolo in uso (D199) e il tipo di danno non si sceglie ancora scrivendo la variante (D200). Con quelle due diventa una fonte come le altre.
+- **D193**: la meccanica non ha una base o una scala «statistica di chi usa».
+- **D199**: un effetto aggiunto da una passiva non può usare la base `potenza`.
+- **D190**: vedi status.
 
 ## Regole senza test
 

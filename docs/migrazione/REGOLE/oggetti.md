@@ -38,6 +38,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Il valore è solo contratto: si scrive e si mostra, il programma non lo legge. Niente totali, resto o pagamenti; pagare è consumare a mano le monete (D161). — test: nessuno
 - Lo Scellino vale 1/20 di corona: è il seed, il Master lo cambia (D26, D161). — test: nessuno
 - Una copia vale quanto la sua definizione; se una copia incantata o rovinata vale diversamente si decide con l'incantamento (D181, solo contratto). — test: nessuno
+- L'unità di conto è la corona, fissa: le altre monete hanno il loro valore in corone (D161, D194). — test: `test_oggetti_a.py::test_coins_are_stackable_items_under_values_coins`
 
 ## Quando vale ciò che un oggetto concede
 
@@ -117,7 +118,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Non deciso
 
-- **L'unità di conto** (D161): se resta fissa (la corona) o diventa una voce del catalogo.
+Nessuna voce.
 
 ## Da fare nel programma
 

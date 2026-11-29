@@ -146,6 +146,8 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - **Esecuzione**: sotto la soglia porta la vita del bersaglio a zero; non è un danno e non ha tipo. Le resistenze non contano, nessuna quota passa per un legame, non scattano gli inneschi del danno subìto; scattano gli inneschi della morte (D130). — test: `test_d127_d130.py::test_an_execution_kills_a_target_resistant_to_every_damage_type`, `test_d127_d130.py::test_an_execution_fires_the_death_triggers`
 - **Salvavita**: ferma la morte, anche per esecuzione: il bersaglio resta a 1 PV e lo status si consuma (D130). — test: `test_engine.py::test_cheat_death_once`, `test_d127_d130.py::test_an_execution_is_not_damage_invulnerable_and_bond_do_not_matter_but_the_lifesaver_does`
 - Se e quando uno scudo o un salvavita dati da un'abilità tornano interi lo dice la meccanica di quell'abilità: durata, ricarica, usi (D119). Vedi abilità.
+- «Invulnerabile» vuol dire «non subisce danni»: ferma i danni, non l'esecuzione, che non è un danno; l'esecuzione la ferma il Salvavita (D130, D189). — test: `test_d127_d130.py::test_an_execution_is_not_damage_invulnerable_and_bond_do_not_matter_but_the_lifesaver_does`
+- Il danno puro ignora ogni riduzione: vedi modificatori (D191).
 
 ## Morte, riposo, fine scontro
 
@@ -157,16 +159,16 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - Che cosa fa la chiusura di uno scontro alle durate (status «finché l'origine lo mantiene», gruppo): vedi tempo e durate (D126).
 - Uno status con il comportamento «finisce con lo scontro» (Legame, Provocato e ciò che ne deriva) si toglie alla chiusura dello scontro, qualunque sia la sua durata (D51, D133). — test: `test_passo6c2.py::test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight`
 - Morte e riposo del portatore valgono anche per gli status «finché l'origine lo mantiene» (D124). — test: `test_d124_d126.py::test_the_bearer_dies_and_loses_it_like_any_other_status`
+- Ciò che applica una passiva (un'aura) non si smette volontariamente: smettere vale per ciò che mantiene un'attiva prolungata. Si toglie negli altri casi di D124 o a mano dal Master (D190). — test: da scrivere
 
 ## Non deciso
 
-- **«Invulnerabile» e l'esecuzione.** L'esecuzione non è un danno (D130); se «Invulnerabile» (non subisce danni) debba fermarla non è deciso. Il programma non la ferma (`test_d127_d130.py::test_an_execution_is_not_damage_invulnerable_and_bond_do_not_matter_but_the_lifesaver_does`).
-- **Smettere un'aura.** Chi smette volontariamente di mantenere ciò che una passiva «sempre» applica lo fa fino al prossimo inizio di scontro o riallineamento del gruppo; manca forse un pezzo «tienila spenta» (DA_RIVEDERE, «D123–D132», punto 8).
-- **Danno «puro» e resistenze**: il suo significato rispetto alle resistenze non è definito (D121). Vedi modificatori.
+Nessuna voce.
 
 ## Da fare nel programma
 
 - Niente, per ora.
+- **D190**: oggi chi mantiene uno status applicato da una passiva può smetterlo fino al prossimo scontro o riallineamento.
 
 ## Regole senza test
 

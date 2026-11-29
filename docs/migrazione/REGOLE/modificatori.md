@@ -134,10 +134,11 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - Se una resistenza copre un tipo di danno lo decide un'unica funzione (D121). — test: `test_d120_d122.py::test_covered_or_not_is_one_function_with_derivation_everything_and_pure_damage`
 - Le resistenze si applicano secondo il tipo dichiarato, anche al danno a turno (D127). — test: `test_d127_d130.py::test_a_burning_aura_is_reduced_by_fire_resistance_and_a_pure_one_is_not`
 - Danno riflesso, quota del legame ed esecuzione: vedi status (D128, D129, D130).
+- Il danno puro ignora ogni riduzione: nessuna resistenza lo riduce, nemmeno «ogni tipo di danno» né quelle fisse della scheda; ignora scudi, blocco e difesa. Ciò che lo aumenta vale: vulnerabilità e Marchio. La regola sta nell'unica funzione della copertura (D121, D191). — test: `test_d120_d122.py::test_covered_or_not_is_one_function_with_derivation_everything_and_pure_damage`, `test_engine.py::test_pure_ignores_shield_and_resistance`
 
 ## Non deciso
 
-- **Danno «puro» e resistenze.** Il suo significato rispetto alle resistenze non è definito: né «le ignora» né «le subisce» (D121). Il programma tiene il comportamento di sempre: nessuna resistenza lo riduce, nemmeno «ogni tipo di danno» né quelle fisse della scheda; ignora scudi, blocco e difesa; vulnerabilità e Marchio valgono. La regola sta nell'unica funzione della copertura (DA_RIVEDERE, «D113–D122», punto 5; `test_d120_d122.py::test_covered_or_not_is_one_function_with_derivation_everything_and_pure_damage`, `test_engine.py::test_pure_ignores_shield_and_resistance`).
+Nessuna voce.
 
 ## Da fare nel programma
 

@@ -56,11 +56,14 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 | `class_up` | il programma, alla soglia (solo contratto) |
 
 - Se il sistema non sa valutare se una via narrativa è legittima non ci prova: giudica il decisore (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
+- La richiesta di specializzazione è indirizzata al giocatore del PG; chi ha scritto una richiesta la ritrova da leggere quando cambia; il Master vede tutte le richieste aperte. Nessun altro avviso (D196). — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_tickets.py::test_lifecycle_and_unread`
+- Una combinazione identica ancora in attesa non si ripete; una sola proposta di evoluzione in attesa per abilità; una richiesta di specializzazione per istanza (D149); ogni giocatore ha un tetto di richieste aperte e giornaliere (D197). — test: `test_status.py::test_matching_rule_opens_a_request_without_blocking_the_fight`, `test_incanti.py::test_request_limits_shared_with_tickets`, `test_hardening.py::test_ticket_daily_cap`
 
 ## Non blocca mai il gioco
 
 - Una richiesta non ferma niente: lo scontro prosegue, la scheda resta usabile, e ciò che è già successo resta (D12, D13). — test: `test_status.py::test_matching_rule_opens_a_request_without_blocking_the_fight`, `test_status_istanze.py::test_combination_request_when_the_master_applies_outside_a_fight`
 - Nessuna soglia decide da sola: il sistema calcola e propone, giudica il decisore (D10, D13). — test: `test_status.py::test_several_alternatives_are_all_proposed_and_one_is_chosen`
+- Se ciò su cui una richiesta agisce cambia o sparisce, la richiesta resta aperta e nulla cambia; il Master la rifiuta o l'accetta con modifiche. Le chiusure da sole sono quelle di D153 e D154 (D195). — test: `test_status.py::test_late_decisions_fail_cleanly_and_stay_open`, `test_status_istanze.py::test_fight_request_names_the_bearer_and_survives_the_fight`, `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`, `test_decisioni.py::test_failing_effect_leaves_the_request_open`
 
 ## I tipi
 
@@ -150,9 +153,6 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 
 ## Non deciso
 
-- **Una richiesta il cui oggetto cambia o sparisce.** Nessuna decisione dice che cosa succede. Il programma: se l'effetto non si può più eseguire (il portatore non ha più i due status, la creatura di uno scontro chiuso, la voce proposta nel frattempo nata, lo schema del tipo cambiato) la richiesta resta aperta, nulla cambia, e il Master la rifiuta o l'accetta con modifiche (scelte 29, 30, 95, 116, 921; `test_status.py::test_late_decisions_fail_cleanly_and_stay_open`, `test_status_istanze.py::test_fight_request_names_the_bearer_and_survives_the_fight`, `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`, `test_decisioni.py::test_failing_effect_leaves_the_request_open`).
-- **Notifiche.** Nessuna decisione dice chi viene avvisato di una richiesta. Il programma: la richiesta di specializzazione è indirizzata al giocatore del PG, che la vede e ci scrive; chi ha scritto una richiesta la ritrova da leggere quando cambia (scelte 409, 506; `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_tickets.py::test_lifecycle_and_unread`).
-- **Richieste uguali e tetti.** Nessuna decisione, salvo la specializzazione (una per istanza, D149). Il programma: una combinazione identica ancora in attesa non si ripete; una sola proposta di evoluzione in attesa per abilità; un giocatore ha un tetto di richieste aperte e giornaliere (scelte 93, 408; `test_status.py::test_matching_rule_opens_a_request_without_blocking_the_fight`, `test_incanti.py::test_request_limits_shared_with_tickets`, `test_hardening.py::test_ticket_daily_cap`).
 - **Mercato dei talenti.** Le condizioni le valuta il decisore (D18); se passino da una richiesta non è deciso. Vedi talenti.
 
 ## Da fare nel programma

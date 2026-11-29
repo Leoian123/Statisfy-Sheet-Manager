@@ -30,6 +30,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Dio e dominio si archiviano e si ripristinano separatamente. Archiviando o ripristinando l'uno, l'editor avvisa e propone di fare lo stesso con l'altro; decide il Master (D156). — test: `test_d153_d158.py::test_god_and_domain_are_archived_separately`, `frontend/tests/d155_d156.test.ts`
 - Il dio è una fonte: concede miracoli, abilità e status a chi gli è devoto. La devozione la assegna il Master, a un PG o a un PNG, anche per più dei (D16, D137). Vedi fonti e concessioni, «Dei e devozione». — test: `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`, `test_d137.py::test_two_gods_at_once_each_give_their_grants`, `test_d137.py::test_an_npc_can_be_devoted_and_receives_the_grants`
 - Il rapporto con il dio è un contesto facoltativo che il Master può annotare quando concede qualcosa a un miracolo; non è una formula e non entra in nessun calcolo (D2, D16). — test: `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
+- Il tipo di danno di un miracolo, e degli effetti che le sue varianti aggiungono, si sceglie quando lo si scrive e resta quello. Si sceglie solo fra i tipi di sistema, le sfere, il dominio del dio e tutto il ramo che ne deriva; non i domini fratelli né i loro rami (D41, D200). — test: da scrivere
 
 ## La Fede
 
@@ -39,6 +40,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - La Fede è un totale come le altre statistiche: i modificatori la cambiano, e con lei la potenza. «−10% a tutte le statistiche» e la debolezza della morte abbassano anche la Fede (D9, D72). Vedi modificatori. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`
 - Nella potenza di un miracolo la Fede conta tutta, compresa quella data dagli oggetti: è il totale della statistica, con la colonna «Oggetti», come per ogni altra (D140). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_an_item_with_faith_raises_the_miracle_power`
 - La Fede determina la potenza dei miracoli. Le formule degli incantesimi non hanno la scala della Fede (D16, D27). — test: `test_passo7d.py::test_power_base_only_in_miracles_and_needs_both_numbers`
+- Anche un'abilità che non è un miracolo può leggere la Fede di chi la usa nella formula di un effetto, come ogni altra statistica (D193). Vedi abilità. — test: da scrivere
 
 ## La potenza
 
@@ -96,6 +98,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 - Una variante di miracolo la concede solo il Master: è il dio a donarla. Il giocatore non la propone (D1, D16, D32). Che cos'è una variante: vedi abilità. — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 - Specializzazione, ciclo, riapprendere e fusione valgono come per ogni abilità che cresce (D16, D62, D100). Vedi abilità e scambio di progresso. — test: `test_d61_d73.py::test_two_instances_of_a_spell_at_x_are_worth_twenty_and_a_miracle_too`
+- Un effetto che una variante (o un'altra passiva) aggiunge a un miracolo in uso può avere come base la potenza di quel miracolo (D199). — test: da scrivere
 
 ## Dati di partenza
 
@@ -103,11 +106,12 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 ## Non deciso
 
-- **La Fede nelle formule di altre abilità.** D113 cita «Smite», abilità attiva che moltiplica il danno fisico per il valore di Fede. Nessuna decisione dice come una formula che non è di un miracolo legga una statistica, e la meccanica non ha questa base.
+Nessuna voce.
 
 ## Da fare nel programma
 
 - **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica scritta sull'istanza, finché non arrivano D199 (una passiva usa la potenza del miracolo in uso) e D200 (il tipo di danno si sceglie scrivendo la variante). Le altre varianti di un miracolo sono già fonti (D113). Vedi abilità.
+- **D199** la potenza negli effetti aggiunti a un miracolo; **D200** il controllo dei tipi di danno ammessi; **D193** la Fede nelle formule delle altre abilità.
 
 ## Regole senza test
 

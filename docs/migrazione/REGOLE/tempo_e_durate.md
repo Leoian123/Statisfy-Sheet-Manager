@@ -38,6 +38,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 
 - Danno e cura a turno di uno status (Veleno, Bruciatura, Sanguinamento, Rigenerazione) agiscono per il tempo trascorso, dentro e fuori dagli scontri, una volta per ogni turno di 6 secondi, fino alla scadenza: 3 turni rimasti = 3 scatti (D39, D48). Che cosa fa ogni scatto: vedi status. — test: `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`, `test_passo6c2.py::test_tick_maths_is_the_one_of_a_fight`
 - Uno status perenne con danno o cura a turno scatta ogni 6 secondi senza fine; i secondi dall'ultimo scatto si contano anche fra un passaggio di tempo e l'altro (D48). — test: `test_passo6c2.py::test_perennial_tick_counts_seconds_since_its_last_tick`, `test_passo6c2.py::test_a_long_time_with_a_tick_status_is_handled`
+- Anche l'effetto a turno di una passiva (danno o cura) scatta per il tempo trascorso fuori dagli scontri, un turno alla volta, come per gli status; una passiva non scade (D48, D198). — test: da scrivere
 
 ## Le durate
 
@@ -89,6 +90,8 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Fuori dagli scontri due portatori sono insieme se sono nello stesso gruppo. Ognuno è insieme a sé stesso (D126). — test: `test_d124_d126.py::test_together_out_of_fights_is_the_same_group_and_everyone_is_with_themselves`
 - In scontro sono insieme finché nessuno dei due esce (D126). — test: `test_d124_d126.py::test_together_out_of_fights_is_the_same_group_and_everyone_is_with_themselves`
 - **Esce dallo scontro** è un'azione del Master (fuga o uscita). Chi esce smette di mantenere gli status che manteneva sugli altri e perde quelli che gli altri mantenevano su di lui; tiene quelli che mantiene su sé stesso (D126). — test: `test_d124_d126.py::test_a_combatant_leaves_the_fight_and_what_it_maintained_on_others_goes`
+- Se uno dei due è in uno scontro e l'altro no, non sono insieme: uno status «finché l'origine lo mantiene» si toglie (D124, D192). — test: da scrivere
+- **La portata** (D192): una passiva del portatore indica per id le abilità che lo raggiungono ovunque si trovi, anche quando non è insieme a chi le usa. Esempio: il re ha «Invoca», che una volta a settimana porta a sé i suoi cavalieri; i cavalieri hanno, dal titolo, «Convocabile», che indica «Invoca». La portata la porta il bersaglio e viene da una fonte (D112). — test: da scrivere
 
 ## Durate e scontri
 
@@ -132,9 +135,12 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Non deciso
 
-- **Smettere una passiva «sempre».** Manca forse un pezzo «tienila spenta»: vedi status, «Non deciso» (DA_RIVEDERE, «D123–D132», punto 8).
-- **Uno nello scontro e l'altro no.** D126 dice quando due portatori sono insieme fuori dagli scontri e quando sono nello stesso scontro, non quando uno è in uno scontro e l'altro no. Il programma guarda il gruppo: l'aura resta su un compagno rimasto in città (DA_RIVEDERE, «D123–D132», punto 9).
-- **Danno e cura a turno di un'abilità passiva fuori dagli scontri.** D48 parla degli status; per il danno a turno di una passiva non c'è una decisione. Il programma lo fa scattare solo in scontro (DA_RIVEDERE, «D112», punto 19).
+Nessuna voce.
+
+## Da fare nel programma
+- **D192**: oggi il programma guarda il gruppo, e l'aura resta su un compagno rimasto fuori dallo scontro; il pezzo «portata» non c'è.
+- **D198**: oggi l'effetto a turno di una passiva scatta solo in scontro.
+- **D190**: vedi status.
 
 ## Regole senza test
 

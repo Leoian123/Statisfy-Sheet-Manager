@@ -1277,3 +1277,11 @@ Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacche
 3. **Una voce del catalogo proposta senza personaggio** (D6). Una specie, una sfera, un contesto o una categoria non si danno a un personaggio: oggi il giocatore li propone «per il catalogo». Prima un giocatore proponeva solo per un suo PG. Al tavolo: un giocatore può proporre al Master una creatura nuova del bestiario. Va bene?
 4. **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica scritta sull'istanza: diventa una fonte quando saranno implementate D199 (la passiva usa la potenza del miracolo in uso) e D200 (il tipo di danno si sceglie scrivendo la variante). Non è una domanda: è ciò che resta da fare, e la revisione che lo farà la convertirà.
 
+## Risposte del 29/11 ai punti non decisi (D189–D200)
+
+- «D113–D122», punto 5 (danno puro): D191, come il programma.
+- «D123–D132», punto 8 (smettere un'aura): D190, ciò che applica una passiva non si smette. Da implementare.
+- «D123–D132», punto 9 (uno in scontro e l'altro no): D192, non sono insieme, più il pezzo «portata». Da implementare.
+- «D112», punto 19 (effetto a turno di una passiva fuori scontro): D198, scatta come per gli status. Da implementare.
+- Invulnerabile ed esecuzione D189, Fede nelle formule D193 (da implementare), unità di conto D194, richieste D195–D197.
+- Domande del pacchetto B sulle varianti dei miracoli: D199 (potenza negli effetti aggiunti) e D200 (tipi di danno ammessi). Da implementare.
