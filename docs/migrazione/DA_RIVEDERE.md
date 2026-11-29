@@ -1259,3 +1259,13 @@ Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecnich
 - Un'interfaccia per far indossare oggetti a PNG e creature (le rotte ci sono).
 - Il wizard della Forgia dà l'oggetto solo a un PG; rimuovere un oggetto non chiede una seconda conferma.
 - Le schermate degli oggetti sono state provate nel browser in parte: catalogo, dare, spostare, il wizard (C); dare a Kelvin, indossare un'arma a due mani (occupa le due mani) e toglierla (28/11, su una copia dei dati alla 0050). «Usa» non ancora: nessun oggetto del catalogo ha ancora un uso.
+
+## Già deciso, pacchetto B (flussi)
+
+Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacchetto_b.py` e `test_incanti.py`. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
+
+1. **Le cariche di un oggetto impilabile** (D166). La carica sta sull'istanza, e copie dello stesso oggetto impilabile stanno in un'istanza sola: una pila di tre bacchette avrebbe un conto solo. Oggi una copia con cariche spese resta in un'istanza a sé, e una parte della pila che passa ad altri porta con sé le cariche spese della pila. Al tavolo: tre bacchette impilate si scaricano insieme. È così, o le cariche vanno contate copia per copia (ogni copia un'istanza)?
+2. **Il massimo di una creatura fuori dagli scontri** (D15, D29). Un esemplare non ha statistiche: il programma usa il massimo che lo scontro gli ha scritto (la riga dell'incontro) e, per un esemplare nato prima, il valore attuale. Al tavolo: un lupo ferito che segue il gruppo recupera fino ai PV che aveva nell'incontro. Va bene, o la specie del bestiario dovrebbe avere i suoi massimi?
+3. **Una voce del catalogo proposta senza personaggio** (D6). Una specie, una sfera, un contesto o una categoria non si danno a un personaggio: oggi il giocatore li propone «per il catalogo». Prima un giocatore proponeva solo per un suo PG. Al tavolo: un giocatore può proporre al Master una creatura nuova del bestiario. Va bene?
+4. **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica scritta sull'istanza: diventa una fonte quando saranno implementate D199 (la passiva usa la potenza del miracolo in uso) e D200 (il tipo di danno si sceglie scrivendo la variante). Non è una domanda: è ciò che resta da fare, e la revisione che lo farà la convertirà.
+

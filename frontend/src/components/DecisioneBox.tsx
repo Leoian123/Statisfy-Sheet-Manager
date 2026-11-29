@@ -11,9 +11,9 @@ import { abilitaApi, type Catalogo } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
 import { pgAbilitaApi } from "../api/pgAbilita";
-import { richiesteAbilitaApi, type ContenutoSpecializzazione, type ContestoRichiesta } from "../api/richiesteAbilita";
+import { richiesteAbilitaApi, type ContenutoSpecializzazione, type ContestoRichiesta, type TipoRichiestaAbilita } from "../api/richiesteAbilita";
 import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
-import { NOME_TIPO, contenutoVoceFinale, erroreModuloVoce, moduloVoceDa, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
+import { contenutoVoceFinale, erroreModuloVoce, haMadre, moduloVoceDa, nomeTipo, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
 import { TIPO_BREVE, testoAbilita } from "../lib/abilita";
 import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
 import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
@@ -95,7 +95,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const proposta = (t.contenuto ?? {}) as unknown as ContenutoVoce;
         const manca = erroreModuloVoce(moduloVoce, proposta, ctxVoce);
         if (manca) { setErrore(manca); return; }
-        contenuto = contenutoVoceFinale(proposta, moduloVoce) as unknown as Record<string, unknown>;
+        contenuto = contenutoVoceFinale(proposta, moduloVoce, ctxVoce?.pezzi) as unknown as Record<string, unknown>;
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -149,12 +149,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           {modifica && voce && moduloVoce && ctxVoce?.tipo && (
             <div className="stack rq-dec-mod">
               <div className="seg" role="group" aria-label="Quale voce">
-                <button type="button" aria-pressed={moduloVoce.via === "nuova"} onClick={() => setModuloVoce({ ...moduloVoce, via: "nuova" })}>Una {NOME_TIPO[ctxVoce.tipo].toLowerCase()} nuova</button>
+                <button type="button" aria-pressed={moduloVoce.via === "nuova"} onClick={() => setModuloVoce({ ...moduloVoce, via: "nuova" })}>Una voce nuova</button>
                 <button type="button" aria-pressed={moduloVoce.via === "esistente"} onClick={() => setModuloVoce({ ...moduloVoce, via: "esistente" })}>Collega a una del catalogo</button>
               </div>
               {moduloVoce.via === "esistente" ? (
                 <label className="field">
-                  <span className="label">{NOME_TIPO[ctxVoce.tipo]} del catalogo</span>
+                  <span className="label">{nomeTipo(ctxVoce)} del catalogo</span>
                   <select className="input" value={moduloVoce.voceId ?? ""} onChange={(e) => setModuloVoce({ ...moduloVoce, voceId: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">Scegli…</option>
                     {ctxVoce.voci.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
@@ -170,12 +170,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
                   <span className="label">Descrizione</span>
                   <textarea className="input" rows={2} maxLength={4000} value={moduloVoce.descrizione} onChange={(e) => setModuloVoce({ ...moduloVoce, descrizione: e.target.value })} />
                 </label>
-                {ctxVoce.tipo === "classe" && (
+                {haMadre(ctxVoce) && (
                   <label className="field">
-                    <span className="label">Specializzazione di</span>
+                    <span className="label">Deriva da</span>
                     <select className="input" value={moduloVoce.parentId ?? ""} onChange={(e) => setModuloVoce({ ...moduloVoce, parentId: e.target.value ? Number(e.target.value) : null })}>
                       <option value="">— nessuna —</option>
-                      {ctxVoce.classi.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+                      {(ctxVoce.madri ?? ctxVoce.classi).map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
                     </select>
                   </label>
                 )}
@@ -217,7 +217,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
 
 /* ---------- Il modulo delle modifiche per le richieste sulle abilità ---------- */
 function ModuloAbilita({ tipo, m, set, ctx, cat }: {
-  tipo: "evoluzione" | "variante" | "specializzazione" | "miracolo"; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
+  tipo: TipoRichiestaAbilita; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
   /** solo per una specializzazione (D112): il catalogo fra cui scegliere l'abilità concessa */
   cat?: Catalogo | null;
 }) {
@@ -285,6 +285,31 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
       </div>
     );
   }
+  if (tipo === "incantesimo") {
+    // D6, D13: le sfere e gli altri numeri del wizard restano quelli proposti; qui si cambiano nome, testo, meccanica e chi lo impara
+    return (
+      <div className="stack rq-dec-mod">
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-nome">Nome dell'incantesimo</label>
+          <input className="input" id="rq-dec-nome" maxLength={120} value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-desc">Effetto</label>
+          <textarea className="input" id="rq-dec-desc" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-pg">Lo impara</label>
+          <select className="input" id="rq-dec-pg" value={m.pg_id ?? ""} onChange={(e) => set({ pg_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Nessuno: solo il catalogo</option>
+            {(ctx.personaggi ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
+        </div>
+        <div className="field"><span className="label">Meccanica</span>
+          <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="incantesimo" /></div>
+        <span className="hint">Le sfere, il livello e il costo restano quelli della proposta. Se il catalogo ha già un incantesimo con questo nome, vale quello.</span>
+      </div>
+    );
+  }
   if (tipo === "miracolo") {
     return (
       <div className="stack rq-dec-mod">
@@ -333,7 +358,11 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
   }
   return (
     <div className="stack rq-dec-mod">
-      <span className="small muted">Che cosa la variante aggiunge a come il personaggio usa l'abilità. La base non cambia.</span>
+      <span className="small muted">D113: la variante concede al personaggio un'abilità del catalogo, passiva, che vale usando questa abilità e ha ciò che la variante aggiunge. La base non cambia; l'abilità si può dare anche ad altri.</span>
+      <div className="field">
+        <label className="label" htmlFor="rq-dec-var-nome">Nome dell'abilità che concede</label>
+        <input className="input" id="rq-dec-var-nome" maxLength={120} value={m.nome} placeholder="Vuoto: «‹Abilità›: variante di ‹personaggio›»" onChange={(e) => set({ nome: e.target.value })} />
+      </div>
       {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
         : !voc ? <p className="small muted">Caricamento…</p>
           : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>

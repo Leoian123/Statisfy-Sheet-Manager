@@ -8,9 +8,9 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 ## Che cos'è una richiesta
 
 - Ciò che attende una decisione è una richiesta con tre esiti, e non blocca mai il gioco (D13).
-- Le richieste sono il canale unico per tutto ciò che attende una decisione: combinazioni fra status, rami e specializzazioni di fine ciclo, varianti, miracoli, voci del catalogo proposte dai giocatori. Niente meccanismi paralleli (D13). — test: `test_decisioni.py::test_only_registered_types_are_active`
+- Le richieste sono il canale unico per tutto ciò che attende una decisione: combinazioni fra status, rami e specializzazioni di fine ciclo, varianti, miracoli, incantesimi, voci del catalogo proposte dai giocatori. Niente meccanismi paralleli (D13). — test: `test_decisioni.py::test_only_registered_types_are_active`, `test_incanti.py::test_a_spell_proposal_is_a_decision_request_accepted_only_by_its_route`
 - Le richieste di decisione stanno nella stessa tabella delle altre richieste, estesa (D13). — test: `test_decisioni.py::test_database_enforces_the_contract`
-- Ogni richiesta ha un tipo, da un elenco chiuso: `combinazione_status`, `evoluzione`, `specializzazione`, `variante`, `miracolo`, `voce_catalogo`, `class_up` (D12, D13, D16, D18, D32). — test: `test_decisioni.py::test_database_enforces_the_contract`, `test_decisioni.py::test_only_registered_types_are_active`
+- Ogni richiesta ha un tipo, da un elenco chiuso: `combinazione_status`, `evoluzione`, `specializzazione`, `variante`, `miracolo`, `incantesimo`, `voce_catalogo`, `class_up` (D6, D12, D13, D16, D18, D32). — test: `test_decisioni.py::test_database_enforces_the_contract`, `test_decisioni.py::test_only_registered_types_are_active`
 - La «passiva» di fine ciclo è la specializzazione: un tipo solo (D32). — test: `test_passo7d.py::test_four_types_are_registered_and_the_old_flow_is_gone`
 - Il contenuto è strutturato e validato per tipo; ogni riferimento è un id, mai un nome (D1, D13). — test: `test_decisioni.py::test_proposal_is_validated`, `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`
 - La richiesta porta tutto il contesto per decidere senza guardare lo schermo: chi, che cosa, su quale portatore, quali alternative (D13). — test: `test_passo7d.py::test_evolution_is_proposed_at_a_cycle_close_and_creates_the_branch`, `test_status.py::test_several_alternatives_are_all_proposed_and_one_is_chosen`
@@ -51,7 +51,8 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 | `specializzazione` | il programma, quando un'istanza arriva al grado X, per qualunque via |
 | `variante` | incantesimo: il giocatore; miracolo: solo il Master; skill: nessuno |
 | `miracolo` | il giocatore |
-| `voce_catalogo` | il giocatore, per il suo personaggio |
+| `incantesimo` | il giocatore |
+| `voce_catalogo` | il giocatore, per il suo personaggio (o per il catalogo, una voce che non si dà a un personaggio) |
 | `class_up` | il programma, alla soglia (solo contratto) |
 
 - Se il sistema non sa valutare se una via narrativa è legittima non ci prova: giudica il decisore (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
@@ -101,6 +102,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - Incantesimo: la propone il giocatore; miracolo: solo il Master, perché la dona il dio; skill: nessuna variante (D1, D16, D32). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 - Nasce prima della chiusura del ciclo e cambia come il personaggio usa la sua versione dell'abilità (D32). — test: nessuno
 - Aggiunge alla base, non la toglie né la riscrive: una proposta che riscrive la base è rifiutata (D1). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_particolarita_only_adds_to_the_base`
+- È una fonte (D113): accettata, concede un'abilità del catalogo, quella indicata, una da creare, oppure l'abilità passiva con un nome suo che ha ciò che la variante aggiunge e vale usando l'abilità della variante. Vedi abilità. — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_pacchetto_b.py::test_a_variant_grants_a_catalog_ability_that_another_character_can_receive`
 - Sul livello concesso non nasce (D89). — test: `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`
 
 ### Specializzazione e variante: l'origine
@@ -116,7 +118,15 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - Accettato, il miracolo entra nel catalogo e il personaggio lo riceve (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`, `test_incanti.py::test_miracle_request`
 - Due miracoli non hanno lo stesso nome: un nome già usato non si propone (D34). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
 
+### Incantesimo
+
+- Un giocatore propone un incantesimo con una richiesta `incantesimo`: la bozza del wizard, le sfere per id, il personaggio, la motivazione (D6, D13). — test: `test_incanti.py::test_a_spell_proposal_is_a_decision_request_accepted_only_by_its_route`
+- Finché non è accettata l'incantesimo non esiste; si decide solo con la decisione, con i tre esiti e l'esito strutturato (D13). — test: `test_incanti.py::test_a_spell_proposal_is_a_decision_request_accepted_only_by_its_route`, `test_incanti.py::test_the_master_accepts_a_spell_modified_or_rejects_it`
+- Accettato, entra nel catalogo e il personaggio lo impara; se il catalogo ha già un incantesimo con quel nome vale quello (D1). — test: `test_passo7a.py::test_an_approved_spell_request_enters_the_catalog_once`, `test_incanti.py::test_the_master_accepts_a_spell_modified_or_rejects_it`
+
 ### Voce del catalogo
+
+- Vale per ogni voce del catalogo, con lo stesso flusso: classe, razza, titolo, talento, statistica, risorsa, status, oggetto, creatura, sfera, contesto, categorie. Ciò che serve (una madre, un codice, un livello, un personaggio) lo dicono i pezzi del tipo, mai il suo nome (D6, D112). Le abilità hanno le loro richieste; il dio non nasce senza il suo dominio (D158). — test: `test_pacchetto_b.py::test_every_catalog_entry_type_is_proposed_with_the_same_request`, `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
 
 - Una proposta di un giocatore resta in attesa finché il Master la approva, la collega a una voce esistente o la rifiuta (D6). — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`, `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`
 - Collegarla a una voce esistente è accettarla con modifiche (D6, D16). — test: `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`
@@ -147,9 +157,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 
 ## Da fare nel programma
 
-- **Proporre un incantesimo** (D6, D13): la richiesta di incantesimo della Forgia si approva con una rotta sua, fuori dalle richieste di decisione, senza esito strutturato. Va portata nel canale unico, come il miracolo (`test_passo7a.py::test_an_approved_spell_request_enters_the_catalog_once` prova il flusso di oggi).
-- **Proposte di altre voci del catalogo** (D6): la richiesta `voce_catalogo` vale per classi e razze; per titoli, talenti, statistiche e le altre voci un giocatore non ha come proporre.
-- **Varianti come fonti** (D113): accettata, una variante dovrebbe concedere un'abilità del catalogo; oggi scrive una meccanica sull'istanza. Vedi abilità.
+- **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica sull'istanza finché non arrivano D199 e D200. Vedi abilità.
 
 ## Regole senza test
 

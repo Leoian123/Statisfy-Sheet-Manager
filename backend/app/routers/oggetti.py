@@ -198,11 +198,15 @@ def modifica_oggetto(oggetto_id: int, data: OggettoModifica, db: Session = Depen
 class UsoIn(Corpo):
     """L'uso (D166, D174): l'abilità del catalogo che esegue (un'attiva, una skill o un incantesimo), il grado a cui la
     esegue (vuoto = 1; il grado di chi la usa non conta), se consuma una copia, quando si usa (vuoto: indossato se
-    l'oggetto si indossa, altrimenti posseduto)."""
+    l'oggetto si indossa, altrimenti posseduto); `cariche` = la carica sull'istanza, quante ne ha ogni copia (vuoto =
+    nessuna); `ricarica_s` = in quanti secondi di tempo di gioco tornano tutte (vuoto = non tornano con il tempo).
+    D166, D73."""
     abilita_id: int
     grado: int | None = Field(None, ge=1, le=oggetti.GRADO_USO_MAX)
     consuma: bool = False
     vale_se: Literal[oggetti.STATI] | None = None  # type: ignore[valid-type]
+    cariche: int | None = Field(None, ge=1, le=oggetti.CARICHE_MAX)
+    ricarica_s: float | None = Field(None, ge=1, le=oggetti.RICARICA_MAX_S, allow_inf_nan=False)
 
 
 class ComportamentiIn(Corpo):

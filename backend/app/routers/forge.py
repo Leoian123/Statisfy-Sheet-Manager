@@ -58,11 +58,10 @@ class LiveIn(BaseModel):
     amount: int | None = Field(None, ge=0, le=10 ** 9)
 
 
-class RestIn(BaseModel):
+class RestIn(rotte_tempo.Portatori):
     """`secondi` = quanto dura il riposo, lo indica il Master (D56); senza, vale la durata proposta dal contesto del
-    riposo (un valore di partenza del catalogo: 8 ore)."""
-    model_config = ConfigDict(extra="forbid")
-    char_ids: list[int] | None = Field(None, max_length=200)
+    riposo (un valore di partenza del catalogo: 8 ore). Chi riposa: `portatori` (PG, PNG, creature) e/o `char_ids`;
+    senza nessuno dei due, i membri del gruppo (D125)."""
     secondi: int | None = Field(None, gt=0, le=rotte_tempo.MAX_SECONDI)
 
 
@@ -455,8 +454,8 @@ def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_use
 
 @router.post("/party/rest")
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
-    """Riposo del gruppo (D56): **fa passare il tempo** per i PG scelti (se `char_ids` manca, i PG del gruppo, D125;
-    tutti se nessun gruppo ha PG), nel contesto del riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
+    """Riposo del gruppo (D56): **fa passare il tempo** per i portatori scelti (senza indicarli, i membri del gruppo,
+    PG, PNG ed esemplari di creature: D15, D29, D125; tutti i PG se nessun gruppo ha membri), nel contesto del riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
     1. `tempo.avanza_tempo` nel contesto con il flag `riposo`: le risorse si rigenerano con le regole di quel contesto
        (dati del catalogo), le durate degli status scalano e a zero scadono, danni e cure a turno agiscono, le
        ricariche della plancia scalano;
@@ -467,14 +466,11 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
     della morte sparisce, come prima. Una riga nel registro del combattimento di ognuno.
     Ritorna {rested: [{id, name}], secondi, contesto: {id, nome}, personaggi: [come `POST /api/tempo/avanza`, più
     `tolti`: i nomi degli status tolti dal riposo]}."""
-    chars = _chars(db)
-    # D125: senza indicarli riposano i PG del gruppo; tutti se nessun gruppo ha PG
-    want = set(data.char_ids) if data.char_ids is not None else set(gruppi.proposti(db))
-    if data.char_ids is not None or want:
-        missing = want - {c.id for c in chars}
-        if missing:
-            raise HTTPException(404, f"Personaggio {min(missing)} non trovato.")
-        chars = [c for c in chars if c.id in want]
+    # D125: senza indicarli riposano i membri del gruppo (PG, PNG, creature: D15, D29); tutti i PG se non c'è un gruppo
+    if data.char_ids is not None or data.portatori is not None:
+        chars = rotte_tempo.portatori_di(db, data.chiavi())
+    else:
+        chars = gruppi.proposti_portatori(db) or _chars(db)
     ctx = risorse.contesto_riposo(db)
     if ctx is None:
         raise HTTPException(409, "Nel catalogo non c'è un contesto per il riposo: usa «Il tempo passa» e scegli tu "
@@ -491,11 +487,12 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
         visti = [x["nome"] for x in tolti if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
         voce = rotte_tempo.racconta(e, f"Riposo di {rotte_tempo.durata(secondi)}",
                                     ["tolti dal riposo: " + ", ".join(visti)] if visti else None, sempre=True)
-        c.combat = {**(c.combat or {}), "turn": 1}
-        c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
+        if isinstance(c, Character):  # la plancia e l'esito della morte sono di un PG
+            c.combat = {**(c.combat or {}), "turn": 1}
+            c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
         personaggi.append({**voce, "tolti": [x["nome"] for x in tolti]})
     db.commit()
-    return {"rested": [{"id": p["id"], "name": p["name"]} for p in personaggi], "secondi": secondi,
+    return {"rested": [{"tipo": p["tipo"], "id": p["id"], "name": p["name"]} for p in personaggi], "secondi": secondi,
             "contesto": {"id": ctx["id"], "nome": ctx["nome"]}, "personaggi": personaggi}
 
 

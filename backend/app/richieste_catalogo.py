@@ -1,35 +1,38 @@
-"""La richiesta di decisione `voce_catalogo` (passo 11 della migrazione a entità; D6, D13).
+"""La richiesta di decisione `voce_catalogo` (passo 11 della migrazione a entità; pacchetto B; D6, D13).
 
-«Solo il Master crea; i giocatori scelgono o propongono» (D6). Un giocatore, per un suo personaggio, **sceglie** una
-classe o una razza che il catalogo ha già (`voce_id`) oppure ne **propone** una nuova (`nome`, con la descrizione).
-Il Master la approva (la voce nasce, e il personaggio la riceve), **la collega a una voce esistente** (accetta «con
-modifiche» indicando `voce_id` al posto del nome) oppure la rifiuta. Finché non decide non esiste nulla e il gioco
+«Solo il Master crea; i giocatori scelgono o propongono» (D6). Un giocatore, per un suo personaggio, **sceglie** una voce
+che il catalogo ha già (`voce_id`) oppure ne **propone** una nuova (`nome`, con la descrizione). Il Master la approva (la
+voce nasce, e il personaggio la riceve se la voce si dà a un personaggio), **la collega a una voce esistente** (accetta
+«con modifiche» indicando `voce_id` al posto del nome) oppure la rifiuta. Finché non decide non esiste nulla e il gioco
 non è bloccato.
 
-**Che cosa nel contenuto è un id e che cosa no.** Sono id: la voce del catalogo (`voce_id`), la classe madre
-(`parent_id`), il personaggio (`pg_id`). `tipo` è una chiave del vocabolario chiuso dei tipi di voce. Sono **testo**
-il nome e la descrizione della voce da creare: sono ciò che la richiesta propone, non indicano nessuna entità. Un
-nome che è già quello (o un altro nome) di una voce del catalogo è rifiutato quando si propone: quella voce si
-sceglie per id.
+**Ogni voce del catalogo, senza casi per tipo** (pacchetto B, scelta 3380). Il flusso è uno solo: cerca la voce fra nomi
+e altri nomi, crea, dà. Ogni tipo di voce si registra qui con i pezzi che ha (`TipoVoce`): come si crea con nome e
+descrizione, come si dà a un personaggio (se si dà), se ha una madre, se chiede un codice, se si ottiene a un livello.
+Il flusso guarda i pezzi, mai il nome del tipo. Non si registrano le voci che hanno già la loro richiesta o che non
+nascono da sole: le abilità (evoluzione, miracolo, incantesimo, specializzazione, variante: app/richieste_abilita.py),
+il dio (non esiste senza il nome del suo dominio, D158) e il dominio (nasce con il suo dio, D152).
 
-Questo modulo non scrive tabelle di altri: classi e razze passano da app/classi.py e app/razze.py; la richiesta
-(`tickets`) la scrive app/decisioni.py. L'esito passa da `POST /api/tickets/{id}/decisione`.
+**Che cosa nel contenuto è un id e che cosa no.** Sono id: la voce del catalogo (`voce_id`), la madre (`parent_id`), il
+personaggio (`pg_id`). `tipo` è una chiave del vocabolario chiuso dei tipi di voce. Sono **testo** il nome, la
+descrizione e il codice della voce da creare: sono ciò che la richiesta propone, non indicano nessuna entità. Un nome
+che è già quello (o un altro nome) di una voce del catalogo è rifiutato quando si propone: quella voce si sceglie per id.
+
+Questo modulo non scrive tabelle di altri: ogni voce passa dal suo modulo; la richiesta (`tickets`) la scrive
+app/decisioni.py. L'esito passa da `POST /api/tickets/{id}/decisione`.
 """
 from __future__ import annotations
 
-from typing import Literal
+from dataclasses import dataclass
+from typing import Callable
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
-from . import classi, decisioni, razze
-from .models import Character, Ticket, User
+from . import catalogo, decisioni
+from .models import Character, Ticket, User, Voce
 
 TIPO = "voce_catalogo"
-# I tipi di voce che si possono proporre: quelli che un giocatore sceglie per il suo personaggio. Le skill nuove
-# passano dalla richiesta di evoluzione, i miracoli dalla loro; titoli, status e il resto li crea il Master.
-TIPI_VOCE = ("classe", "razza")
-NOMI = {"classe": "Classe", "razza": "Razza"}
 
 
 class RichiestaNonValida(decisioni.DecisioneNonValida):
@@ -40,28 +43,75 @@ class NonPermesso(Exception):
     """Chi chiede non può proporre questa richiesta per questo personaggio."""
 
 
+@dataclass(frozen=True)
+class TipoVoce:
+    """I pezzi di un tipo di voce che si può proporre.
+    - `nome`: come si chiama, da mostrare («Classe»); `femminile`: per le frasi («la classe», «il titolo»);
+    - `crea(db, nome, descrizione, *, parent_id, codice, creata_da, stato)` → la voce nata (l'oggetto del suo modulo,
+      con `voce_id`);
+    - `dai(db, pg, voce_id, *, livello, applicata_da)` → le note; vuoto = la voce non si dà a un personaggio;
+    - `possiede(db, pg, voce_id)` → il personaggio la ha già? vuoto = non si chiede;
+    - `madre`: la voce nuova può avere una madre dello stesso tipo; `codice`: la voce nuova chiede un codice (una
+      statistica, una risorsa, una sfera: è la chiave con cui il motore le scrive); `livello`: si ottiene a un livello
+      (una classe)."""
+    nome: str
+    femminile: bool
+    crea: Callable
+    dai: Callable | None = None
+    possiede: Callable | None = None
+    madre: bool = False
+    codice: bool = False
+    livello: bool = False
+
+
+TIPI_VOCE: dict[str, TipoVoce] = {}
+
+
+def registra(tipo: str, t: TipoVoce) -> None:
+    if tipo not in catalogo.TIPI:
+        raise ValueError(f"Tipo di voce sconosciuto: {tipo}.")
+    TIPI_VOCE[tipo] = t
+
+
+def _articolo(t: TipoVoce) -> str:
+    return "la" if t.femminile else "il"
+
+
 class ContenutoVoceCatalogo(BaseModel):
-    """`voce_id` = una voce che il catalogo ha già (scelta, o collegata dal Master); altrimenti `nome` (e
-    `descrizione`) = la voce da creare se la richiesta è accettata. `parent_id` = per una classe nuova, la classe di
-    cui è la specializzazione. `pg_id` = il personaggio che la riceve; `livello` = per una classe, il livello a cui
-    l'ha ottenuta (senza: quello che ha quando la richiesta viene accettata)."""
+    """`tipo` = il tipo di voce (uno di quelli registrati); `voce_id` = una voce che il catalogo ha già (scelta, o
+    collegata dal Master); altrimenti `nome` (e `descrizione`, e `codice` se il tipo lo chiede) = la voce da creare se
+    la richiesta è accettata. `parent_id` = per un tipo con una madre, la voce di cui è il ramo. `pg_id` = il
+    personaggio che la riceve; `livello` = per un tipo che si ottiene a un livello, quello a cui l'ha ottenuta (senza:
+    quello che ha quando la richiesta viene accettata)."""
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["classe", "razza"]
+    tipo: str = Field(min_length=1, max_length=30)
     voce_id: int | None = None
     nome: str | None = Field(None, min_length=1, max_length=120)
     descrizione: str = Field("", max_length=4000)
+    codice: str | None = Field(None, min_length=1, max_length=10)
     parent_id: int | None = None
     pg_id: int | None = None
     livello: int | None = Field(None, ge=1, le=1_000_000)
 
     @model_validator(mode="after")
     def _coerente(self):
+        t = TIPI_VOCE.get(self.tipo)
+        if t is None:
+            raise ValueError(f"tipo di voce che non si propone: {self.tipo}")
         if (self.voce_id is None) == (self.nome is None or not self.nome.strip()):
             raise ValueError("indica una voce del catalogo con il suo id oppure il nome di una voce nuova, non tutti e due")
-        if self.voce_id is not None and (self.descrizione.strip() or self.parent_id is not None):
-            raise ValueError("descrizione e classe madre valgono solo per una voce nuova")
-        if self.tipo != "classe" and (self.parent_id is not None or self.livello is not None):
-            raise ValueError("classe madre e livello valgono solo per una classe")
+        if self.voce_id is not None and (self.descrizione.strip() or self.parent_id is not None or self.codice):
+            raise ValueError("descrizione, codice e madre valgono solo per una voce nuova")
+        if not t.madre and self.parent_id is not None:
+            raise ValueError(f"una voce di tipo «{t.nome}» non ha una madre")
+        if not t.codice and self.codice:
+            raise ValueError(f"una voce di tipo «{t.nome}» non ha un codice")
+        if t.codice and self.voce_id is None and not (self.codice or "").strip():
+            raise ValueError(f"una voce nuova di tipo «{t.nome}» ha bisogno del suo codice")
+        if not t.livello and self.livello is not None:
+            raise ValueError(f"una voce di tipo «{t.nome}» non si ottiene a un livello")
+        if t.dai is None and self.pg_id is not None:
+            raise ValueError(f"una voce di tipo «{t.nome}» non si dà a un personaggio: proponila per il catalogo")
         if self.voce_id is not None and self.pg_id is None:
             raise ValueError("scegliendo una voce che esiste già va indicato il personaggio che la riceve")
         return self
@@ -71,132 +121,138 @@ def _valida(contenuto: dict) -> ContenutoVoceCatalogo:
     return decisioni._valida(decisioni._tipo(TIPO), contenuto)  # type: ignore[return-value]
 
 
-def _voce(db: Session, tipo: str, voce_id: int):
-    v = classi.per_id(db, voce_id) if tipo == "classe" else razze.per_id(db, voce_id)
-    if v is None:
-        raise RichiestaNonValida(f"La {NOMI[tipo].lower()} indicata non è nel catalogo.")
-    return v
+def _voce(db: Session, tipo: str, voce_id: int | None) -> Voce | None:
+    v = db.get(Voce, voce_id) if isinstance(voce_id, int) and not isinstance(voce_id, bool) else None
+    return v if v is not None and v.tipo == tipo else None
 
 
-def _per_nome(db: Session, tipo: str, nome: str):
-    return classi.per_nome(db, nome) if tipo == "classe" else razze.per_nome(db, nome)
-
-
-def _controlla(db: Session, c: ContenutoVoceCatalogo) -> tuple[object | None, Character | None]:
-    """Ciò che deve valere per proporre e per eseguire: la voce scelta esiste e non è archiviata; un nome nuovo non è
-    già nel catalogo; la madre esiste; il personaggio esiste e non ha già quella classe o quella razza.
-    Ritorna (la voce scelta o None, il personaggio o None)."""
-    cosa = NOMI[c.tipo].lower()
+def _controlla(db: Session, c: ContenutoVoceCatalogo) -> tuple[Voce | None, Character | None]:
+    """Ciò che deve valere per proporre e per eseguire: la voce scelta esiste ed è di quel tipo e non è archiviata; un
+    nome nuovo non è già nel catalogo (fra nomi e altri nomi); la madre esiste; il personaggio esiste e non ha già
+    quella voce. Ritorna (la voce scelta o None, il personaggio o None)."""
+    t = TIPI_VOCE[c.tipo]
+    cosa = f"{_articolo(t)} {t.nome.lower()}"
     pg = db.get(Character, c.pg_id) if c.pg_id is not None else None
     if c.pg_id is not None and pg is None:
         raise RichiestaNonValida("Il personaggio non c'è più: rifiuta la richiesta.")
     voce = None
     if c.voce_id is not None:
         voce = _voce(db, c.tipo, c.voce_id)
-        if voce.voce.stato == "archiviata":
-            raise RichiestaNonValida(f"«{voce.voce.nome}» è archiviata: non si dà più.")
+        if voce is None:
+            raise RichiestaNonValida(f"{cosa[0].upper() + cosa[1:]} indicat{'a' if t.femminile else 'o'} non è nel catalogo.")
+        if voce.stato == "archiviata":
+            raise RichiestaNonValida(f"«{voce.nome}» è archiviata: non si dà più.")
     else:
-        gia = _per_nome(db, c.tipo, c.nome)
+        gia = catalogo.trova(db, c.tipo, c.nome)
         if gia is not None:
-            raise RichiestaNonValida(f"Nel catalogo c'è già la {cosa} «{gia.voce.nome}»: va scelta, non creata di nuovo.")
-        if c.parent_id is not None and classi.per_id(db, c.parent_id) is None:
-            raise RichiestaNonValida("La classe madre indicata non è nel catalogo.")
-    if pg is not None and voce is not None:
-        if c.tipo == "classe" and classi.possiede(db, pg, voce.voce_id) is not None:
-            raise RichiestaNonValida(f"{pg.name} ha già la classe «{voce.voce.nome}».")
-        if c.tipo == "razza" and pg.razza_id == voce.voce_id:
-            raise RichiestaNonValida(f"{pg.name} è già di razza «{voce.voce.nome}».")
+            raise RichiestaNonValida(f"Nel catalogo c'è già {cosa} «{gia.nome}»: va scelta, non creata di nuovo.")
+        if c.parent_id is not None and _voce(db, c.tipo, c.parent_id) is None:
+            raise RichiestaNonValida(f"La madre indicata non è nel catalogo fra le voci di tipo «{t.nome}».")
+    if pg is not None and voce is not None and t.possiede is not None and t.possiede(db, pg, voce.id):
+        raise RichiestaNonValida(f"{pg.name} ha già {cosa} «{voce.nome}».")
     return voce, pg
 
 
 def proponi(db: Session, user: User, contenuto: dict, motivazione: str = "") -> Ticket:
-    """Un giocatore per un suo personaggio, oppure il Master, propone una classe o una razza: una del catalogo da
-    dare al personaggio, o una nuova da creare. Il nome di una voce nuova si controlla qui contro il catalogo."""
+    """Un giocatore per un suo personaggio, oppure il Master, propone una voce del catalogo: una che c'è già da dare
+    al personaggio, o una nuova da creare. Il nome di una voce nuova si controlla qui contro il catalogo."""
+    if user.role != "master" and not (contenuto or {}).get("pg_id") and (contenuto or {}).get("tipo") in TIPI_VOCE \
+            and TIPI_VOCE[contenuto["tipo"]].dai is not None:
+        raise RichiestaNonValida("Indica per quale dei tuoi personaggi la proponi.")
     c = _valida(contenuto)
     if c.nome is not None:
         c.nome = " ".join(c.nome.split())
-    if user.role != "master":  # prima di ogni altro controllo: di un personaggio non suo non deve sapere nulla
-        if c.pg_id is None:
-            raise RichiestaNonValida("Indica per quale dei tuoi personaggi la proponi.")
+    if c.codice is not None:
+        c.codice = c.codice.strip()
+    if user.role != "master" and c.pg_id is not None:  # di un personaggio non suo non deve sapere nulla
         suo = db.get(Character, c.pg_id)
         if suo is None or suo.owner_id != user.id:
             raise NonPermesso()
     voce, pg = _controlla(db, c)
+    t = TIPI_VOCE[c.tipo]
     autore = "master" if user.role == "master" else "giocatore"
-    cosa = NOMI[c.tipo]
-    nome = voce.voce.nome if voce is not None else c.nome
-    madre = classi.per_id(db, c.parent_id) if c.parent_id is not None else None
-    testo = ((f"{pg.name} chiede la {cosa.lower()} «{nome}»" if pg else f"{cosa} proposta: «{nome}»")
+    nome = voce.nome if voce is not None else c.nome
+    madre = _voce(db, c.tipo, c.parent_id) if c.parent_id is not None else None
+    cosa = f"{_articolo(t)} {t.nome.lower()}"
+    testo = ((f"{pg.name} chiede {cosa} «{nome}»" if pg else f"{t.nome} proposta: «{nome}»")
              + (", che è già nel catalogo." if voce is not None else ", che nel catalogo non c'è ancora.")
-             + (f"\nSpecializzazione di «{madre.voce.nome}»." if madre is not None else "")
+             + (f"\nCodice: {c.codice}." if c.codice else "")
+             + (f"\nDeriva da «{madre.nome}»." if madre is not None else "")
              + (f"\n{c.descrizione.strip()}" if c.descrizione.strip() else "")
              + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
              + ("\n\nSe accetti" + ("" if voce is not None else " la voce nasce nel catalogo e")
                 + (f" {pg.name} la riceve." if pg else " resta nel catalogo.")
                 + ("" if voce is not None else " Se esiste già con un altro nome, accetta «con modifiche» e collegala.")))
     return decisioni.proponi(db, TIPO, c.model_dump(mode="json"), autore_tipo=autore, autore_id=user.id,
-                             titolo=f"{cosa}: {nome}" + (f" ({pg.name})" if pg else ""), testo=testo[:5000],
+                             titolo=f"{t.nome}: {nome}" + (f" ({pg.name})" if pg else ""), testo=testo[:5000],
                              char_id=pg.id if pg else None,
                              destinatario_id=pg.owner_id if pg is not None and autore == "master" else None)
 
 
 def _esegui(db: Session, tk: Ticket, c: ContenutoVoceCatalogo) -> dict:
     """Accettata: la voce nuova nasce nel catalogo (creata da chi l'ha proposta), oppure vale quella indicata; se c'è
-    un personaggio la riceve — la classe in fondo al suo elenco, la razza al posto di quella che aveva."""
+    un personaggio la riceve, come la riceve dal suo modulo (una classe in fondo all'elenco, una razza al posto di
+    quella che aveva, un titolo, un talento, una statistica, uno status, un oggetto…)."""
     voce, pg = _controlla(db, c)
+    t = TIPI_VOCE[c.tipo]
     creata = voce is None
     try:
         if voce is None:
             stato = "definita" if c.descrizione.strip() else "abbozzo"
-            if c.tipo == "classe":
-                voce = classi.crea(db, c.nome, descrizione=c.descrizione, parent_id=c.parent_id,
-                                   creata_da=tk.author_id, stato=stato)
-            else:
-                voce = razze.crea(db, c.nome, descrizione=c.descrizione, creata_da=tk.author_id, stato=stato)
+            nata = t.crea(db, c.nome, c.descrizione, parent_id=c.parent_id, codice=c.codice, creata_da=tk.author_id,
+                          stato=stato)
+            voce = db.get(Voce, nata.voce_id)
         note: list[str] = []
-        if pg is not None:
-            if c.tipo == "classe":
-                _, note = classi.dai(db, pg, voce.voce_id, livello=c.livello, applicata_da=tk.deciso_da)
-            else:
-                note = razze.assegna(db, pg, voce.voce_id, applicata_da=tk.deciso_da)
-    except (classi.ClasseNonValida, razze.RazzaNonValida) as ex:
+        if pg is not None and t.dai is not None:
+            note = list(t.dai(db, pg, voce.id, livello=c.livello, applicata_da=tk.deciso_da) or [])
+    except decisioni.DecisioneNonValida:
+        raise
+    except ValueError as ex:  # ogni modulo rifiuta con la sua eccezione, che è un ValueError
         raise RichiestaNonValida(str(ex)) from None
-    return {"tipo": c.tipo, "voce_id": voce.voce_id, "nome": voce.voce.nome, "creata": creata,
+    return {"tipo": c.tipo, "voce_id": voce.id, "nome": voce.nome, "creata": creata,
             "pg_id": pg.id if pg else None, "pg": pg.name if pg else None, "note": note}
 
 
 decisioni.registra(TIPO, ContenutoVoceCatalogo, _esegui)
 
 
+def tipi() -> list[dict]:
+    """I tipi di voce che si possono proporre, con i loro pezzi: [{tipo, nome, si_da, madre, codice, livello}]."""
+    return [{"tipo": k, "nome": t.nome, "si_da": t.dai is not None, "madre": t.madre, "codice": t.codice,
+             "livello": t.livello} for k, t in TIPI_VOCE.items()]
+
+
 def contesto(db: Session, tk: Ticket) -> dict:
     """**Tutto ciò che serve per decidere senza guardare lo schermo** (D13), con i nomi accanto agli id:
-    {tipo (di voce), righe [[etichetta, valore]…], avviso ("" oppure perché oggi non si potrebbe eseguire),
-     voci [{id, nome}] (quelle del catalogo a cui collegare la proposta), classi [{id, nome}] (le madri possibili)}.
-    Il contenuto vero resta `ticket.contenuto`: questo lo spiega."""
+    {tipo (di voce), nome_tipo, pezzi ({si_da, madre, codice, livello}), righe [[etichetta, valore]…], avviso (""
+     oppure perché oggi non si potrebbe eseguire), voci [{id, nome}] (quelle del catalogo di quel tipo, a cui
+     collegare la proposta), madri [{id, nome}] (le madri possibili, se il tipo ne ha; `classi` è lo stesso elenco,
+     per chi lo legge con il nome di prima)}. Il contenuto vero resta `ticket.contenuto`: questo lo spiega."""
     if tk.decisione_tipo != TIPO:
         raise RichiestaNonValida("Non è una richiesta di voce del catalogo.")
     try:  # di una richiesta accettata con modifiche si spiega il contenuto finale, quello eseguito
         c = ContenutoVoceCatalogo.model_validate((tk.esito or {}).get("contenuto") or tk.contenuto or {})
     except ValueError:
-        return {"tipo": None, "righe": [], "voci": [], "classi": [],
+        return {"tipo": None, "nome_tipo": None, "pezzi": None, "righe": [], "voci": [], "madri": [], "classi": [],
                 "avviso": "Il contenuto non rispetta più lo schema: rifiuta la richiesta."}
-    righe: list[list[str]] = [["Tipo", NOMI[c.tipo]]]
+    t = TIPI_VOCE[c.tipo]
+    righe: list[list[str]] = [["Tipo", t.nome]]
     if c.voce_id is not None:
-        v = classi.per_id(db, c.voce_id) if c.tipo == "classe" else razze.per_id(db, c.voce_id)
-        righe.append(["Voce", f"{v.voce.nome} (già nel catalogo)" if v is not None else "una voce che non c'è più"])
+        v = _voce(db, c.tipo, c.voce_id)
+        righe.append(["Voce", f"{v.nome} (già nel catalogo)" if v is not None else "una voce che non c'è più"])
     else:
         righe.append(["Voce", f"{c.nome} (nuova)"])
+        if c.codice:
+            righe.append(["Codice", c.codice])
         if c.descrizione.strip():
             righe.append(["Descrizione", c.descrizione.strip()])
         if c.parent_id is not None:
-            m = classi.per_id(db, c.parent_id)
-            righe.append(["Specializzazione di", m.voce.nome if m is not None else "una classe che non c'è più"])
+            m = _voce(db, c.tipo, c.parent_id)
+            righe.append(["Deriva da", m.nome if m is not None else "una voce che non c'è più"])
     pg = db.get(Character, c.pg_id) if c.pg_id is not None else None
     if c.pg_id is not None:
         righe.append(["Per", (pg.name if pg else "un personaggio che non c'è più")
                       + (f" (ottenuta al livello {c.livello})" if c.livello else "")])
-        if pg is not None:
-            righe.append(["Adesso", f"classe: {classi.nome_attuale(db, pg) or 'nessuna'} · razza: {razze.nome_di(db, pg) or 'nessuna'}"])
     else:
         righe.append(["Per", "solo il catalogo"])
     avviso = ""
@@ -205,8 +261,104 @@ def contesto(db: Session, tk: Ticket) -> dict:
             _controlla(db, c)
         except RichiestaNonValida as ex:
             avviso = str(ex)
-    elenco = classi.definizioni(db) if c.tipo == "classe" else razze.definizioni(db)
-    return {"tipo": c.tipo, "righe": righe, "avviso": avviso,
-            "voci": [{"id": d["id"], "nome": d["nome"]} for d in elenco if not d["archiviata"]],
-            "classi": [{"id": d["id"], "nome": d["nome"]} for d in classi.definizioni(db) if not d["archiviata"]]
-            if c.tipo == "classe" else []}
+    from sqlalchemy import select
+    elenco = [{"id": v.id, "nome": v.nome} for v in db.scalars(select(Voce).where(Voce.tipo == c.tipo,
+                                                                                 Voce.stato != "archiviata")
+                                                             .order_by(Voce.nome_norm))]
+    madri = elenco if t.madre else []
+    return {"tipo": c.tipo, "nome_tipo": t.nome,
+            "pezzi": {"si_da": t.dai is not None, "madre": t.madre, "codice": t.codice, "livello": t.livello},
+            "righe": righe, "avviso": avviso, "voci": elenco, "madri": madri, "classi": madri}
+
+
+# ---------------------------------------------------------------- i tipi di voce, con i loro pezzi
+
+def _registra_tipi() -> None:
+    """Ogni tipo di voce che nasce con nome e descrizione, con i pezzi del suo modulo. Gli import sono locali: i moduli
+    delle voci usano le richieste (e il catalogo), non il contrario."""
+    from . import abilita as AB, classi, creature, oggetti, razze, risorse, sfere, statistiche, status, talenti, titoli
+    from . import status_istanze as SI
+
+    def descr(d: str) -> str | None:
+        return d.strip() or None
+
+    def _dai_oggetto(db, pg, vid, *, livello, applicata_da):
+        note: list[str] = []
+        oggetti.dai(db, pg, vid, 1, note=note)
+        return note
+
+    registra("classe", TipoVoce(
+        "Classe", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: classi.crea(
+            db, n, descrizione=descr(d), parent_id=parent_id, creata_da=creata_da, stato=stato),
+        dai=lambda db, pg, vid, *, livello, applicata_da: classi.dai(db, pg, vid, livello=livello,
+                                                                    applicata_da=applicata_da)[1],
+        possiede=lambda db, pg, vid: classi.possiede(db, pg, vid) is not None, madre=True, livello=True))
+    registra("razza", TipoVoce(
+        "Razza", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: razze.crea(
+            db, n, descrizione=descr(d), creata_da=creata_da, stato=stato),
+        dai=lambda db, pg, vid, *, livello, applicata_da: razze.assegna(db, pg, vid, applicata_da=applicata_da),
+        possiede=lambda db, pg, vid: pg.razza_id == vid))
+    registra("titolo", TipoVoce(
+        "Titolo", False,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: titoli.crea(db, n, descrizione=descr(d),
+                                                                             creata_da=creata_da),
+        dai=lambda db, pg, vid, *, livello, applicata_da: titoli.dai(db, pg, vid, applicata_da=applicata_da)[1],
+        possiede=lambda db, pg, vid: titoli.possiede(db, pg, vid) is not None))
+    registra("talento", TipoVoce(
+        "Talento", False,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: talenti.crea(db, n, descrizione=descr(d),
+                                                                              creata_da=creata_da),
+        dai=lambda db, pg, vid, *, livello, applicata_da: talenti.dai(db, pg, vid, applicata_da=applicata_da)[1],
+        possiede=lambda db, pg, vid: talenti.possiede(db, pg, vid) is not None))
+    registra("statistica", TipoVoce(
+        "Statistica", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: statistiche.crea(db, codice, n, descrizione=descr(d),
+                                                                                  creata_da=creata_da),
+        dai=lambda db, pg, vid, *, livello, applicata_da: [] if statistiche.assegna(db, pg, vid) else [],
+        possiede=lambda db, pg, vid: any(r.get("stat_id") == vid for r in statistiche.righe(pg)),
+        codice=True))
+    registra("risorsa", TipoVoce(
+        "Risorsa", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: risorse.crea(db, codice, n, descrizione=descr(d),
+                                                                              creata_da=creata_da),
+        dai=lambda db, pg, vid, *, livello, applicata_da: (risorse.assegna(db, pg, vid), [])[1],
+        codice=True))
+    registra("status", TipoVoce(
+        "Status", False,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: status.crea(db, n, descrizione=descr(d),
+                                                                             parent_id=parent_id, creata_da=creata_da),
+        dai=lambda db, pg, vid, *, livello, applicata_da: (SI.applica_con_regole(db, pg, vid,
+                                                                               applicata_da=applicata_da), [])[1],
+        madre=True))
+    registra("oggetto", TipoVoce(
+        "Oggetto", False,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: oggetti.crea(db, n, descrizione=descr(d),
+                                                                              creata_da=creata_da),
+        dai=_dai_oggetto))
+    registra("creatura", TipoVoce(
+        "Creatura", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: creature.crea(db, n, descrizione=descr(d),
+                                                                               creata_da=creata_da)))
+    registra("sfera", TipoVoce(
+        "Sfera", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: sfere.crea(db, codice, nome=n, campo=descr(d),
+                                                                            creata_da=creata_da),
+        codice=True))
+    registra("contesto", TipoVoce(
+        "Contesto", False,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: risorse.crea_contesto(db, n, descrizione=descr(d),
+                                                                                       creata_da=creata_da)))
+    registra("categoria_skill", TipoVoce(
+        "Categoria di skill", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: AB.crea_categoria(db, n, descrizione=descr(d),
+                                                                                   creata_da=creata_da)))
+    registra("categoria_oggetto", TipoVoce(
+        "Categoria di oggetti", True,
+        lambda db, n, d, *, parent_id, codice, creata_da, stato: oggetti.crea_categoria(
+            db, n, descrizione=descr(d), genitori=[parent_id] if parent_id is not None else [], creata_da=creata_da),
+        madre=True))
+
+
+_registra_tipi()

@@ -1,6 +1,6 @@
 // Classi e razze (passo 11): funzioni pure degli editor, della scheda e della richiesta `voce_catalogo`. Nessuna
 // regola di gioco: che cosa una classe o una razza fa ai numeri lo calcola il server. Testate in tests/classi.test.ts.
-import type { ClasseDef, ClassePosseduta, ContenutoVoce, ContestoVoce, RazzaDef, TipoVoce } from "../api/classi.ts";
+import type { ClasseDef, ClassePosseduta, ContenutoVoce, ContestoVoce, PezziTipoVoce, RazzaDef, TipoVoce } from "../api/classi.ts";
 import { bonusDi, bonusTesti } from "./titoli.ts";
 
 const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -83,7 +83,24 @@ export function rigaClasse(k: ClassePosseduta): string {
 }
 
 /* ---------- La richiesta `voce_catalogo` ---------- */
-export const NOME_TIPO: Record<TipoVoce, string> = { classe: "Classe", razza: "Razza" };
+export const NOME_TIPO: Record<string, string> = { classe: "Classe", razza: "Razza" };
+
+/** I pezzi di un tipo di voce (D6, pacchetto B): li dice il server (`ContestoVoce.pezzi`, `GET /richieste-catalogo/tipi`).
+ *  Senza, valgono quelli noti di classe e razza. */
+export type PezziVoce = Pick<PezziTipoVoce, "madre" | "livello">;
+const PEZZI_NOTI: Record<string, PezziVoce> = { classe: { madre: true, livello: true }, razza: { madre: false, livello: false } };
+const pezziDi = (tipo: string | null | undefined, p?: PezziVoce | null): PezziVoce =>
+  p ?? PEZZI_NOTI[tipo ?? ""] ?? { madre: false, livello: false };
+
+/** Il nome del tipo di voce da mostrare: quello del server, altrimenti quello noto. */
+export function nomeTipo(ctx: Pick<ContestoVoce, "tipo" | "nome_tipo">): string {
+  return ctx.nome_tipo ?? NOME_TIPO[ctx.tipo ?? ""] ?? ctx.tipo ?? "Voce";
+}
+
+/** Il tipo di voce ha una madre (un albero): lo dicono i pezzi del tipo, mai il suo nome. */
+export function haMadre(ctx: Pick<ContestoVoce, "tipo" | "pezzi">): boolean {
+  return pezziDi(ctx.tipo, ctx.pezzi).madre;
+}
 
 /** Il modulo con cui il Master ritocca una richiesta prima di accettarla: la collega a una voce che c'è già oppure
  *  cambia nome, descrizione e classe madre della voce da creare. */
@@ -107,17 +124,21 @@ export function erroreModuloVoce(m: ModuloVoce, c: ContenutoVoce, ctx: ContestoV
 }
 
 /** Il contenuto finale di «accetta con modifiche»: lo stesso tipo e lo stesso personaggio, la voce come nel modulo. */
-export function contenutoVoceFinale(c: ContenutoVoce, m: ModuloVoce): ContenutoVoce {
-  const base = { tipo: c.tipo, pg_id: c.pg_id ?? null, ...(c.tipo === "classe" ? { livello: c.livello ?? null } : {}) };
+export function contenutoVoceFinale(c: ContenutoVoce, m: ModuloVoce, pezzi?: PezziVoce | null): ContenutoVoce {
+  const p = pezziDi(c.tipo, pezzi);
+  const base = { tipo: c.tipo, pg_id: c.pg_id ?? null, ...(p.livello ? { livello: c.livello ?? null } : {}) };
   if (m.via === "esistente") return { ...base, voce_id: m.voceId };
   return { ...base, nome: m.nome.replace(/\s+/g, " ").trim(), descrizione: m.descrizione.trim(),
-           ...(c.tipo === "classe" ? { parent_id: m.parentId } : {}) };
+           ...(c.codice ? { codice: c.codice } : {}), ...(p.madre ? { parent_id: m.parentId } : {}) };
 }
 
 /** Che cosa è successo accettando la richiesta, da leggere. */
 export function testoRisultatoVoce(r: unknown): string {
-  const x = (r ?? {}) as { tipo?: TipoVoce; nome?: string; creata?: boolean; pg?: string | null; note?: string[] };
+  const x = (r ?? {}) as { tipo?: TipoVoce; nome_tipo?: string; nome?: string; creata?: boolean; pg?: string | null; note?: string[] };
   if (!x.nome) return "";
-  const cosa = x.tipo ? NOME_TIPO[x.tipo].toLowerCase() : "voce";
-  return [`${x.creata ? "Nasce nel catalogo la" : "Vale la"} ${cosa} «${x.nome}»${x.pg ? `: ${x.pg} la riceve` : ""}.`, ...(x.note ?? [])].join(" ");
+  // classe e razza si dicono con il loro nome; ogni altro tipo come «la voce … (titolo)», senza indovinare il genere
+  const nota = x.tipo ? NOME_TIPO[x.tipo] : undefined;
+  const cosa = nota ? `${nota.toLowerCase()} «${x.nome}»`
+    : `voce «${x.nome}»${x.tipo ? ` (${nomeTipo({ tipo: x.tipo, nome_tipo: x.nome_tipo }).toLowerCase()})` : ""}`;
+  return [`${x.creata ? "Nasce nel catalogo la" : "Vale la"} ${cosa}${x.pg ? `: ${x.pg} la riceve` : ""}.`, ...(x.note ?? [])].join(" ");
 }

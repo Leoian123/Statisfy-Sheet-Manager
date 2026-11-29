@@ -51,7 +51,7 @@ export function ProponiAbilita({ a, nome, quale, chiudi }: { a: AbilitaConosciut
       const t = quale === "evoluzione"
         ? await richiesteAbilitaApi.evoluzione({ istanza_id: idPerEvolvere(a), motivazione: motivo.trim(),
             ...(via === "ramo" ? { abilita_id: ramo } : { nuova: { nome: nuovo.nome.trim(), descrizione: nuovo.descrizione.trim() } }) })
-        : await richiesteAbilitaApi.variante({ istanza_id: a.id, mech: soloAggiunta(mech), motivazione: motivo.trim() });
+        : await richiesteAbilitaApi.variante({ istanza_id: a.id, mech: soloAggiunta(mech), nome: nuovo.nome.trim() || null, motivazione: motivo.trim() });
       setFatta(t.id);
       toast("RICHIESTE", ["Proposta inviata al Master.", "Non cambia nulla finché non la accetta."], { gold: true });
     } catch (e) { setErrore(errorText(e)); } finally { setInvio(false); }
@@ -95,7 +95,9 @@ export function ProponiAbilita({ a, nome, quale, chiudi }: { a: AbilitaConosciut
           <span className="hint">La meccanica la scrive il Master, se accetta.</span>
         </>}
       </> : <>
-        <span className="small muted">Che cosa {nome} aggiunge a come usa «{a.nome}». La base non cambia: costo, ricarica e durata restano quelli di tutti.</span>
+        <span className="small muted">Che cosa {nome} aggiunge a come usa «{a.nome}». La base non cambia: costo, ricarica e durata restano quelli di tutti. Se il Master accetta, la variante concede un'abilità del catalogo con un nome suo, che vale usando «{a.nome}» (D113).</span>
+        <div className="field"><label className="label" htmlFor={`pp-vn${a.id}`}>Nome della variante (facoltativo)</label>
+          <input className="input" id={`pp-vn${a.id}`} maxLength={120} value={nuovo.nome} placeholder={`Es. ${a.nome} che insegue il bersaglio`} onChange={(e) => setNuovo({ ...nuovo, nome: e.target.value })} /></div>
         {vocab === undefined ? <span className="small muted">Caricamento…</span>
           : vocab === null ? <span className="small muted">L'editor delle meccaniche non è disponibile.</span>
             : <MechEditor value={mech} onChange={(m) => m && setMech(m)} vocab={vocab} kindHint="passiva" aggiunta />}

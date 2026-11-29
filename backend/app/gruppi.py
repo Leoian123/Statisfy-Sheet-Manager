@@ -114,14 +114,25 @@ def _tipo(p) -> str:
     return next(t for t, m in SI.TIPI.items() if isinstance(p, m))
 
 
-def proposti(db: Session) -> list[int]:
-    """I PG che il riposo del gruppo e «Il tempo passa» propongono (D125): quelli del primo gruppo che ha dei PG. Il
-    Master li cambia. Vuoto se nessun gruppo ha PG."""
+def proposti_portatori(db: Session) -> list:
+    """**Chi il riposo del gruppo e «Il tempo passa» propongono** (D125): tutti i membri del primo gruppo che ne ha,
+    PG, PNG ed esemplari di creature (D15, D29: il tempo passa per ogni portatore). Il Master li cambia. Vuoto se
+    nessun gruppo ha membri."""
     for g in tutti(db):
-        pg = [p.id for p in membri(db, g) if isinstance(p, Character)]
-        if pg:
-            return pg
+        chi = membri(db, g)
+        if chi:
+            return chi
     return []
+
+
+def proposti(db: Session) -> list[int]:
+    """Gli id dei PG fra i proposti (`proposti_portatori`)."""
+    return [p.id for p in proposti_portatori(db) if isinstance(p, Character)]
+
+
+def chiave_api(p) -> dict:
+    """{tipo (pg, npc, creatura), id, nome}: come le rotte indicano un portatore."""
+    return {"tipo": _tipo(p), "id": p.id, "nome": SI.nome_di(p)}
 
 
 # ---------------------------------------------------------------- scrittura (solo il Master: routers/gruppi.py)

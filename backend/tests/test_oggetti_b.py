@@ -255,7 +255,8 @@ def test_using_a_consumable_removes_a_copy_and_at_zero_the_instance(client, mast
     r = comportamenti(client, master, oid, uso={"abilita_id": bere, "consuma": True})
     assert next(o for o in r["oggetti"] if o["id"] == oid)["uso"] == {"abilita_id": bere, "nome": "Bere la pozione",
                                                                     "consuma": True, "vale_se": "posseduto",
-                                                                    "grado": None}
+                                                                    "grado": None, "cariche": None,
+                                                                    "ricarica_s": None}
     iid = dai(client, master, oid, "pg", pid, 2)["ids"][0]
     assert copia(client, master, pid, iid)["uso"]["usabile"]  # dalla borsa: non si indossa
     r = client.post(f"{PG}/{pid}/oggetti/{iid}/usa", json={}, headers=p1)

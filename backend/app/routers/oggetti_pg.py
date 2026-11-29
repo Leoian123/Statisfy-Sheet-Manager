@@ -132,6 +132,7 @@ def _stato(db: Session, user: User, c: Character, istanza_id: int, data: UsaIn) 
         raise HTTPException(422, f"«{o.voce.nome}» non si usa: la sua definizione non ha un uso.")
     if o.uso_vale_se == oggetti.INDOSSATO and ist.alternativa is None:
         raise HTTPException(422, f"«{o.voce.nome}» si usa mentre è indossato: indossalo prima.")
+    _fai(oggetti.puo_usare, db, ist.id)  # D166: senza cariche non si usa finché non tornano
     st, me, ref, tgt = stato_temporaneo(db, user, c, data.bersaglio)
     chiave = f"{oggetti.PREFISSO_USO}{ist.id}"
     if E.ability(me, chiave) is None:

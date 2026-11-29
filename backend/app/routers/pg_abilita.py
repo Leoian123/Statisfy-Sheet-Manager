@@ -75,11 +75,23 @@ class AvanzaIn(BaseModel):
 
 
 class VarianteIn(BaseModel):
-    """`mech` = ciò che la variante **aggiunge** alla base: solo `effetti`, `interazioni`, `rider`, `etichette`.
-    Ogni altro campo della meccanica è rifiutato. `contesto_dio` solo per i miracoli."""
+    """**La variante è una fonte** (D113): concede un'abilità del catalogo. Una sola fra `abilita_id` (un'abilità
+    passiva o attiva del catalogo), `nuova` (quella da creare, con il corpo di `POST /api/abilita`) e `mech` (ciò che
+    la variante **aggiunge** alla base: solo `effetti`, `interazioni`, `rider`, `etichette`; nasce l'abilità passiva
+    `nome`, che vale usando questa abilità). `contesto_dio` solo per i miracoli."""
     model_config = ConfigDict(extra="forbid")
-    mech: dict[str, Any]
+    mech: dict[str, Any] | None = None
+    nome: str | None = Field(None, max_length=120)
+    abilita_id: int | None = None
+    nuova: AbilitaIn | None = None
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+
+    @model_validator(mode="after")
+    def _una_sola(self):
+        if sum(x is not None for x in (self.mech, self.abilita_id, self.nuova)) != 1:
+            raise ValueError("indica l'abilità del catalogo (abilita_id), quella da creare (nuova) oppure ciò che la "
+                             "variante aggiunge (mech): una sola")
+        return self
 
 
 class SpecializzazioneIn(BaseModel):
@@ -291,14 +303,19 @@ def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db))
 
 @router.post("/istanze/{iid}/varianti", status_code=201)
 def aggiungi_variante(iid: int, data: VarianteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master concede direttamente una variante (incantesimi e miracoli; una skill non ne ha)."""
+    """Il Master concede direttamente una variante (incantesimi e miracoli; una skill non ne ha). La variante concede
+    un'abilità del catalogo (D113): la risposta porta `id` (la variante) e `abilita_id` (l'abilità concessa; vuota
+    solo nel caso che resta scritto sull'istanza)."""
     r, p = _istanza(db, iid)
     try:
-        part = PA.aggiungi_variante(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio)
+        part = PA.aggiungi_variante(db, r, data.mech, concessa_da=user, contesto_dio=data.contesto_dio,
+                                    abilita_id=data.abilita_id, nuova=data.nuova.model_dump() if data.nuova else None,
+                                    nome=data.nome)
     except PA.IstanzaNonValida as ex:
+        db.rollback()  # l'abilità appena creata non resta nel catalogo se la variante non nasce
         raise HTTPException(422, str(ex)) from None
     db.commit()
-    return _conosciute(db, p, id=part.id)
+    return {**_conosciute(db, p, id=part.id), "abilita_id": part.abilita_id}
 
 
 @router.post("/istanze/{iid}/specializzazioni", status_code=201)

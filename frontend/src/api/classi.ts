@@ -93,17 +93,25 @@ export const razzeApi = {
 };
 
 /* ---------- La richiesta `voce_catalogo` ---------- */
-export type TipoVoce = "classe" | "razza";
+/** Il tipo di voce proposto (D6): `classe`, `razza`, `titolo`, `talento`, `statistica`, `oggetto`… quelli che il server
+ *  registra (`GET /richieste-catalogo/tipi`). */
+export type TipoVoce = string;
+/** I pezzi di un tipo di voce: se si dà a un personaggio, se ha una madre, se chiede un codice, se si ottiene a un livello. */
+export interface PezziTipoVoce { si_da: boolean; madre: boolean; codice: boolean; livello: boolean }
+export interface TipoProponibile extends PezziTipoVoce { tipo: TipoVoce; nome: string }
 /** `voce_id` = una voce che il catalogo ha già; altrimenti `nome` (e `descrizione`) = la voce da creare. */
 export interface ContenutoVoce {
-  tipo: TipoVoce; voce_id?: number | null; nome?: string | null; descrizione?: string; parent_id?: number | null;
+  tipo: TipoVoce; voce_id?: number | null; nome?: string | null; descrizione?: string; codice?: string | null; parent_id?: number | null;
   pg_id?: number | null; livello?: number | null;
 }
 export interface ContestoVoce {
   tipo: TipoVoce | null; righe: [string, string][]; avviso: string;
+  /** il nome del tipo e i suoi pezzi (pacchetto B): chi mostra non guarda il nome del tipo */
+  nome_tipo?: string | null; pezzi?: PezziTipoVoce | null; madri?: { id: number; nome: string }[];
   voci: { id: number; nome: string }[]; classi: { id: number; nome: string }[];
 }
 export const richiesteCatalogoApi = {
   proponi: (b: ContenutoVoce & { motivazione?: string }) => request<Ticket>("POST", "/richieste-catalogo", b),
   contesto: (ticketId: number) => request<ContestoVoce>("GET", `/richieste-catalogo/${ticketId}/contesto`),
+  tipi: () => request<{ tipi: TipoProponibile[] }>("GET", "/richieste-catalogo/tipi"),
 };

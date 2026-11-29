@@ -106,6 +106,11 @@ export interface UsoOggetto {
   abilita_id: number; nome: string; consuma: boolean; vale_se: "indossato" | "posseduto";
   /** D174: il grado a cui l'oggetto esegue l'abilità (vuoto = 1), qualunque sia quello di chi lo usa */
   grado?: number | null;
+  /** D166: la carica sull'istanza (quante ne ha ogni copia; vuoto = nessuna) e in quanti secondi di tempo di gioco
+   *  tornano (vuoto = non tornano con il tempo) */
+  cariche?: number | null; ricarica_s?: number | null;
+  /** solo sulla copia di un portatore: le sue cariche (disponibili, spese, quanto manca) */
+  cariche_istanza?: { max: number; disponibili: number; spese: number; ricarica_s: number | null; ricarica_tot_s: number | null } | null;
 }
 export interface UsoIstanza extends UsoOggetto { usabile: boolean }
 export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }

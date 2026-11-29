@@ -214,3 +214,14 @@ export function daChiave(k: string): { tipo: TipoPortatore; id: number } | null 
   const m = /^(pg|npc|creatura):(\d+)$/.exec(k);
   return m ? { tipo: m[1] as TipoPortatore, id: Number(m[2]) } : null;
 }
+
+/** D166: cariche e ricarica dal modulo; un testo = perché non vanno. Ricarica in ore (anche decimali), mandata in secondi. */
+export function caricheUso(cariche: string, ricaricaOre: string): { cariche: number | null; ricarica_s: number | null } | string {
+  const c = cariche.trim(), r = ricaricaOre.trim().replace(",", ".");
+  if (!c) return r ? "Uso: la ricarica vale solo con le cariche." : { cariche: null, ricarica_s: null };
+  if (!/^\d+$/.test(c) || Number(c) < 1) return "Uso: le cariche sono un intero da 1 in su, oppure vuote.";
+  if (!r) return { cariche: Number(c), ricarica_s: null };
+  const ore = Number(r);
+  if (!Number.isFinite(ore) || ore * 3600 < 1) return "Uso: la ricarica è un numero di ore maggiore di zero, oppure vuota.";
+  return { cariche: Number(c), ricarica_s: Math.round(ore * 3600) };
+}

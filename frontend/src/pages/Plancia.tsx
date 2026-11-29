@@ -21,7 +21,7 @@ import { quickAsks } from "../lib/asks";
 import { CloseEncounter } from "./Forgia";
 import { battleApi } from "../api/scontri";
 import { durataStatus } from "../api/status";
-import { tempoApi } from "../api/tempo";
+import { tempoApi, type PortatoreTempo } from "../api/tempo";
 import { nRes } from "../lib/format";
 import { UNITA_RIPOSO, durataRiposo, righeRiposo, secondiRiposo } from "../lib/riposo";
 import { BattleBanner } from "../components/combat/BattleBanner";
@@ -178,12 +178,17 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
   const [regole, setRegole] = useState("");
   // D125: chi riposa; si propongono i PG del gruppo (tutti se non c'è un gruppo), il Master li cambia
   const [chi, setChi] = useState<Set<number>>(new Set());
+  // D15, D29, D125: anche i PNG e le creature del gruppo riposano, per la stessa via
+  const [altri, setAltri] = useState<PortatoreTempo[]>([]);
+  const [altriScelti, setAltriScelti] = useState<Set<string>>(new Set());
   const secondi = secondiRiposo(quanto, unita);
   function askRest() {
     setConfirmRest(true);
     setChi(new Set(board.party.map((p) => p.id)));
     tempoApi.contesti().then((r) => {
       if (r.proposti?.length) setChi(new Set(r.proposti));
+      const fuori = (r.portatori_proposti ?? []).filter((p) => p.tipo !== "pg");
+      setAltri(fuori); setAltriScelti(new Set(fuori.map((p) => `${p.tipo}:${p.id}`)));
       if (!r.riposo) return;
       const d = durataRiposo(r.riposo.secondi);
       setQuanto(d.quanto); setUnita(d.unita);
@@ -197,7 +202,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
     if (secondi == null) return;
     setResting(true);
     try {
-      const out = await forgeApi.partyRest([...chi], secondi);
+      const out = await forgeApi.partyRest([...chi], secondi, altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })));
       toast("SISTEMA", righeRiposo(out.secondi, out.personaggi), { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }
@@ -229,8 +234,17 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
                     onChange={(e) => setChi((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })} /> {p.name}
                 </label>
               ))}
+              {altri.map((p) => {
+                const k = `${p.tipo}:${p.id}`;
+                return (
+                  <label key={k} className={`chip ${altriScelti.has(k) ? "violet" : "muted"}`} title={`${p.tipo === "npc" ? "PNG" : "Creatura"} del gruppo: riposa anche lei`}>
+                    <input type="checkbox" checked={altriScelti.has(k)} disabled={resting}
+                      onChange={(e) => setAltriScelti((s) => { const n = new Set(s); if (e.target.checked) n.add(k); else n.delete(k); return n; })} /> {p.nome}
+                  </label>
+                );
+              })}
             </span>
-            <button type="button" className="btn primary" disabled={resting || secondi == null || chi.size === 0} onClick={rest}
+            <button type="button" className="btn primary" disabled={resting || secondi == null || chi.size + altriScelti.size === 0} onClick={rest}
               title={"Per i PG scelti passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>
           </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={askRest}

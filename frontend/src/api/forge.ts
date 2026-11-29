@@ -161,8 +161,9 @@ export const forgeApi = {
   /** Riposo (D56): per i PG scelti (senza charIds tutto il gruppo) passa il tempo nel contesto del riposo, per
    *  `secondi` (senza, la durata proposta dal catalogo). Le risorse si rigenerano con le regole di quel contesto, gli
    *  status scalano e scadono, e alla fine si tolgono quelli che il riposo rimuove. */
-  partyRest: (charIds?: number[], secondi?: number) =>
-    request<RestEsito>("POST", "/forge/party/rest", { ...(charIds ? { char_ids: charIds } : {}), ...(secondi ? { secondi } : {}) }),
+  partyRest: (charIds?: number[], secondi?: number, altri: { tipo: "pg" | "npc" | "creatura"; id: number }[] = []) =>
+    request<RestEsito>("POST", "/forge/party/rest", { ...(charIds ? { char_ids: charIds } : {}), ...(altri.length ? { portatori: altri } : {}),
+      ...(secondi ? { secondi } : {}) }),
   closeEncounter: (id: number, mode: ExpMode) =>
     request<{ entry: ForgeEntry; results: ExpRow[]; messages: string[] }>("POST", `/forge/encounters/${enc(id)}/close`, { mode }),
 };

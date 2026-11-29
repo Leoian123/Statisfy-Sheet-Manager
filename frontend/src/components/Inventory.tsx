@@ -84,9 +84,11 @@ export function Inventory({ c, onChange, master, onReload }: {
               </select>
             )}
         {x.uso && (
-          <button type="button" className="btn tv-mini" disabled={!pronto || !x.uso.usabile} onClick={() => setUso(x)}
-                  title={x.uso.usabile ? `${x.uso.nome}${x.uso.consuma ? " · consuma 1" : ""}` : "Si usa mentre è indossato: indossalo prima"}>
-            Usa{x.uso.consuma ? " (−1)" : ""}
+          <button type="button" className="btn tv-mini" disabled={!pronto || !x.uso.usabile || x.uso.cariche_istanza?.disponibili === 0} onClick={() => setUso(x)}
+                  title={!x.uso.usabile ? "Si usa mentre è indossato: indossalo prima"
+                    : x.uso.cariche_istanza?.disponibili === 0 ? `Cariche finite${x.uso.cariche_istanza.ricarica_s ? `: tornano fra ${Math.ceil(x.uso.cariche_istanza.ricarica_s / 60)} min di gioco` : ": non tornano con il tempo"}`
+                    : `${x.uso.nome}${x.uso.consuma ? " · consuma 1" : ""}`}>
+            Usa{x.uso.consuma ? " (−1)" : ""}{x.uso.cariche_istanza ? ` · ${x.uso.cariche_istanza.disponibili}/${x.uso.cariche_istanza.max}` : ""}
           </button>
         )}
       </span>

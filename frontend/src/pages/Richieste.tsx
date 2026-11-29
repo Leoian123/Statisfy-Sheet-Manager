@@ -2,13 +2,14 @@
    Stessa pagina per i due ruoli. PC: elenco a sinistra e dettaglio a destra; telefono (≤ 760px): uno alla volta.
    Tutto il testo degli utenti (titolo, testo, messaggi, risposta) è reso come testo semplice (pre-wrap), mai come HTML. */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
 import {
   STATUS_LABELS, TICKET_LIMITS, incantoMeta, kindLabel, ticketsApi,
   type PlayerTicketKind, type Ticket, type TicketList, type TicketPatch, type TicketStatus,
 } from "../api/tickets";
 import { DecisioneBox } from "../components/DecisioneBox";
+import { ProponiVoce } from "../components/ProponiVoce";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { InlineError, Loading, SysMsg } from "../components/Status";
@@ -17,7 +18,7 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
   BUCKET_EMPTY, BUCKET_LABELS, KIND_GROUPS, KIND_HINTS, KIND_ORDER, KIND_SHORT, STATUS_TONE, ageText, archiveText,
-  bucketOf, canEdit, canReviseIncanto, canWithdraw, countBuckets, dayText, isClosed, isFormKind, isUnread, masterMoves, newTicketError, pruneSeen, sortTickets,
+  bucketOf, canEdit, canWithdraw, countBuckets, dayText, isClosed, isFormKind, isUnread, masterMoves, newTicketError, pruneSeen, sortTickets,
   type Bucket, type Move,
 } from "../lib/richieste";
 import { usePolling } from "../lib/usePolling";
@@ -224,6 +225,7 @@ export function Richieste() {
       <div className={`rq-split${selId != null ? " has-sel" : ""}`}>
         <div className="rq-listcol">
           {!master && <NewTicket startOpen={list != null && list.items.length === 0 && !list.counts.archivio} onCreated={created} />}
+          <ProponiVoce onCreated={created} />
           <Win title={master ? "Coda delle richieste" : "Le tue richieste"}>
             <Tabs<View> label="Richieste" active={view} onChange={changeView}
               tabs={[
@@ -635,9 +637,9 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
   );
 }
 
-/** Scheda dell'incantesimo nella richiesta: riepilogo del System, requisiti da valutare e azioni del wizard. */
+/** Scheda di una richiesta di incantesimo scritta prima del canale unico (D13): solo da leggere. Le nuove sono
+ *  richieste di decisione `incantesimo` (DecisioneBox). */
 function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
-  const navigate = useNavigate();
   const m = incantoMeta(t)!;
   const c = m.card;
   const active = (t.status === "aperta" || t.status === "in_esame") && !t.archived_at;
@@ -664,17 +666,9 @@ function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
       {t.status === "risolta" && m.entry_id != null && (
         <p className="hint good">{m.learned ? `Nel grimorio di ${t.char_name ?? "—"}: skill attiva Grado I · 1%.` : "Nella libreria della campagna."}</p>
       )}
-      {active && (master ? (
-        <div className="row">
-          <button type="button" className="btn primary" onClick={() => navigate(`/richieste/incanto?t=${t.id}`)}>Rivedi e approva</button>
-          <span className="hint">Apre il wizard completo: puoi ritoccare costo, livello e meccanica prima di approvare.</span>
-        </div>
-      ) : canReviseIncanto(t) && (
-        <div className="row">
-          <button type="button" className="btn" onClick={() => navigate(`/richieste/incanto?t=${t.id}`)}>Modifica l'incantesimo</button>
-          <span className="hint">Riapre il wizard; la nuova versione torna al Master.</span>
-        </div>
-      ))}
+      {active && (
+        <p className="hint">Una richiesta di incantesimo scritta prima del canale unico delle richieste (D13): {master ? "respingila e chiedi al giocatore di rimandarla dal wizard." : "rimandala dal wizard «Incantesimo»: arriverà al Master come richiesta da decidere."}</p>
+      )}
     </div>
   );
 }

@@ -598,11 +598,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `uso_consuma` | BOOLEAN | no | 0 |  |
 | `uso_vale_se` | VARCHAR(20) | sì |  |  |
 | `uso_grado` | INTEGER | sì |  |  |
+| `uso_cariche` | INTEGER | sì |  |  |
+| `uso_ricarica_s` | FLOAT | sì |  |  |
 
 - CHECK `ck_oggetto_durabilita_max`: `durabilita_max IS NULL OR durabilita_max >= 1`
 - CHECK `ck_oggetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
 - CHECK `ck_oggetto_peso`: `peso IS NULL OR peso >= 0`
+- CHECK `ck_oggetto_uso_cariche`: `uso_cariche IS NULL OR (uso_id IS NOT NULL AND uso_cariche >= 1)`
 - CHECK `ck_oggetto_uso_grado`: `uso_grado IS NULL OR (uso_id IS NOT NULL AND uso_grado >= 1)`
+- CHECK `ck_oggetto_uso_ricarica_s`: `uso_ricarica_s IS NULL OR (uso_cariche IS NOT NULL AND uso_ricarica_s >= 1)`
 - CHECK `ck_oggetto_uso_vale_se`: `(uso_id IS NULL) = (uso_vale_se IS NULL)`
 - CHECK `ck_oggetto_uso_vale_se_valori`: `uso_vale_se IS NULL OR uso_vale_se IN ('indossato', 'posseduto')`
 - CHECK `ck_oggetto_valore`: `valore IS NULL OR valore >= 0`
@@ -629,12 +633,16 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `quantita` | INTEGER | no | 1 |  |
 | `durabilita` | INTEGER | sì |  |  |
 | `alternativa` | INTEGER | sì |  |  |
+| `cariche_spese` | INTEGER | no | 0 |  |
+| `ricarica_s` | FLOAT | sì |  |  |
 | `created_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_oggetto_istanza_alternativa`: `alternativa IS NULL OR alternativa >= 1`
+- CHECK `ck_oggetto_istanza_cariche_spese`: `cariche_spese >= 0`
 - CHECK `ck_oggetto_istanza_durabilita`: `durabilita IS NULL OR durabilita >= 0`
 - CHECK `ck_oggetto_istanza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_oggetto_istanza_quantita`: `quantita >= 1`
+- CHECK `ck_oggetto_istanza_ricarica_s`: `ricarica_s IS NULL OR ricarica_s > 0`
 - INDEX `ix_oggetto_istanza_creatura_id`: `creatura_id`
 - INDEX `ix_oggetto_istanza_npc_id`: `npc_id`
 - INDEX `ix_oggetto_istanza_oggetto_id`: `oggetto_id`
@@ -678,7 +686,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `ticket_id` | INTEGER | sì |  | → `tickets.id` ON DELETE SET NULL |
 | `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
 
-- CHECK `ck_particolarita_abilita`: `(tipo = 'specializzazione') = (abilita_id IS NOT NULL)`
+- CHECK `ck_particolarita_abilita`: `tipo <> 'specializzazione' OR abilita_id IS NOT NULL`
 - CHECK `ck_particolarita_ciclo`: `ciclo >= 1`
 - CHECK `ck_particolarita_grado_nascita`: `grado_nascita >= 1`
 - CHECK `ck_particolarita_mech_versione`: `mech_versione >= 1`
@@ -749,7 +757,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `risorsa_id` | INTEGER | no |  | → `risorsa.voce_id` |
 | `attuale` | FLOAT | sì |  |  |
+| `massimo` | FLOAT | sì |  |  |
 
+- CHECK `ck_pg_risorsa_massimo`: `massimo IS NULL OR (creatura_id IS NOT NULL AND massimo >= 0)`
 - CHECK `ck_pg_risorsa_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - UNIQUE `uq_pg_risorsa_creatura_id_risorsa_id`: `creatura_id`, `risorsa_id`
 - UNIQUE `uq_pg_risorsa_npc_id_risorsa_id`: `npc_id`, `risorsa_id`
@@ -1211,7 +1221,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_tickets_autore_tipo`: `autore_tipo IS NULL OR autore_tipo IN ('giocatore', 'master', 'sistema', 'modello')`
 - CHECK `ck_tickets_decisione_kind`: `(decisione_tipo IS NULL) = (kind <> 'decisione')`
-- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up')`
+- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo')`
 - INDEX `ix_tickets_archived_at`: `archived_at`
 - INDEX `ix_tickets_author_id`: `author_id`
 - INDEX `ix_tickets_decisione_tipo`: `decisione_tipo`

@@ -107,7 +107,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 ## Da fare nel programma
 
-- **Varianti come fonti** (D113): anche la variante di un miracolo è ancora una meccanica scritta sull'istanza. Vedi abilità.
+- **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica scritta sull'istanza, finché non arrivano D199 (una passiva usa la potenza del miracolo in uso) e D200 (il tipo di danno si sceglie scrivendo la variante). Le altre varianti di un miracolo sono già fonti (D113). Vedi abilità.
 
 ## Regole senza test
 

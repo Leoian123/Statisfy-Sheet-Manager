@@ -1,15 +1,20 @@
 """Il tempo fuori dagli scontri (D15): il Master sceglie chi, per quanto e facendo cosa.
 
 Passa da `tempo.avanza_tempo`, l'unica operazione che fa passare il tempo: le risorse si rigenerano secondo le regole
-del contesto scelto (sul tempo trascorso, con i decimali: D38), le durate degli status e le ricariche della plancia
-scalano in qualsiasi contesto (D39). Negli scontri il tempo passa a fine turno.
-Il «Riposo del gruppo» (routers/forge.py, D56) è la stessa cosa nel contesto del riposo: usa `racconta` di qui per
-scrivere la riga nel registro di ogni PG e comporre la risposta.
+del contesto scelto (sul tempo trascorso, con i decimali: D38), le durate degli status e le ricariche scalano in
+qualsiasi contesto (D39). Negli scontri il tempo passa a fine turno.
+**Ogni portatore passa per la stessa via** (D15, D29, D125): PG, PNG ed esemplari di creature (un famiglio, un
+alleato di passaggio del gruppo). La scelta propone i membri del gruppo (`gruppi.proposti_portatori`); il Master la
+cambia.
+Il «Riposo del gruppo» (routers/forge.py, D56) è la stessa cosa nel contesto del riposo: usa `portatori_di` e `racconta` di
+qui per trovare i portatori, scrivere la riga nel registro di ogni PG e comporre la risposta.
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,18 +23,42 @@ from .. import status_istanze as SI
 from ..auth import require_master
 from ..db import get_db
 from ..models import Character
-from ..serialize import maxes_of, resources_of, rules_input
+from ..serialize import bearer_input, maxes_of, resources_of
 
 router = APIRouter(prefix="/api/tempo", tags=["tempo"], dependencies=[Depends(require_master)])
 
 MAX_SECONDI = 366 * 24 * 3600  # un anno di gioco in una volta sola è già molto
+MAX_PORTATORI = 200
 
 
-class AvanzaIn(BaseModel):
+class PortatoreIn(BaseModel):
+    """Un portatore, come le rotte dei gruppi e degli status lo indicano: il tipo e l'id."""
     model_config = ConfigDict(extra="forbid")
-    char_ids: list[int] = Field(min_length=1, max_length=200)
+    tipo: Literal["pg", "npc", "creatura"]
+    id: int
+
+
+class Portatori(BaseModel):
+    """Per chi passa il tempo: `portatori` (PG, PNG, esemplari di creature) e/o `char_ids` (i soli PG, come prima)."""
+    model_config = ConfigDict(extra="forbid")
+    char_ids: list[int] | None = Field(None, max_length=MAX_PORTATORI)
+    portatori: list[PortatoreIn] | None = Field(None, max_length=MAX_PORTATORI)
+
+    def chiavi(self) -> list[tuple[str, int]]:
+        """[(tipo, id)]: prima i PG di `char_ids`, poi `portatori`."""
+        return [("pg", i) for i in self.char_ids or []] + [(x.tipo, x.id) for x in self.portatori or []]
+
+
+class AvanzaIn(Portatori):
+    """Almeno un portatore."""
     secondi: int = Field(gt=0, le=MAX_SECONDI)
     contesto_id: int
+
+    @model_validator(mode="after")
+    def _qualcuno(self):
+        if not (self.char_ids or self.portatori):
+            raise ValueError("indica per chi passa il tempo")
+        return self
 
 
 def durata(secondi: int) -> str:
@@ -41,13 +70,38 @@ def durata(secondi: int) -> str:
     return " ".join(p for p in parti if p)
 
 
+def tipo_di(p) -> str:
+    return next(t for t, m in SI.TIPI.items() if isinstance(p, m))
+
+
+def portatore_out(p) -> dict:
+    """{tipo, id, nome}: come la scelta mostra un portatore."""
+    return {"tipo": tipo_di(p), "id": p.id, "nome": SI.nome_di(p)}
+
+
+def portatori_di(db: Session, chiavi: list[tuple[str, int]]) -> list:
+    """I portatori indicati da [(tipo, id)], senza doppioni e nell'ordine dato. Un portatore che non esiste è un 404."""
+    out, visti = [], set()
+    for tipo, pid in chiavi:
+        if (tipo, pid) in visti:
+            continue
+        visti.add((tipo, pid))
+        p = db.get(SI.TIPI[tipo], pid)
+        if p is None:
+            raise HTTPException(404, f"Personaggio {pid} non trovato." if tipo == "pg"
+                                else f"{'PNG' if tipo == 'npc' else 'Creatura'} {pid} non trovat{'o' if tipo == 'npc' else 'a'}.")
+        out.append(p)
+    return out
+
+
 @router.get("/contesti")
 def contesti(db: Session = Depends(get_db)):
     """I contesti fra cui scegliere e la durata di un turno di scontro. Per ogni contesto, le regole di rigenerazione
     che vi valgono: [{risorsa, formula, ogni_secondi}] (solo da leggere).
     `riposo` = il contesto del «Riposo del gruppo» con la durata proposta (D56): {contesto_id, nome, secondi}, oppure
-    vuoto se nessun contesto è quello del riposo. `proposti` = gli id dei PG che la scelta dei personaggi propone
-    (D125: i membri del gruppo), modificabili."""
+    vuoto se nessun contesto è quello del riposo. `portatori_proposti` = chi la scelta propone (D125: i membri del
+    gruppo, PG, PNG ed esemplari di creature: [{tipo, id, nome}]), modificabili; `proposti` = gli id dei soli PG fra
+    loro (come prima)."""
     out = []
     for c in risorse.contesti(db):
         regole = [{"risorsa": d["codice"], "ogni_secondi": g["ogni"],
@@ -55,17 +109,19 @@ def contesti(db: Session = Depends(get_db)):
                   for d in risorse.definizioni(db) for g in d["regen"] if g["contesto_id"] == c["id"]]
         out.append({**c, "rigenerazioni": regole})
     r = risorse.contesto_riposo(db)
+    chi = gruppi.proposti_portatori(db)
     return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI,
             "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None,
-            # D125: i PG che la scelta propone, quelli del gruppo (il Master li cambia); vuoto = nessun gruppo con PG
-            "proposti": gruppi.proposti(db)}
+            "portatori_proposti": [portatore_out(p) for p in chi],
+            "proposti": [p.id for p in chi if isinstance(p, Character)]}
 
 
 def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: bool = False) -> dict:
-    """Ciò che il tempo ha fatto a un PG (`e` = il suo esito di `tempo.avanza_tempo`): scrive una riga nel registro
-    del combattimento, che legge anche il giocatore e quindi non nomina gli status nascosti (D53), e ritorna la voce
-    della risposta per il Master, che nomina tutto. La riga si scrive se una risorsa è cambiata, se uno status ha
-    agito o è terminato, se un'abilità è tornata pronta, se c'è una `coda` (altre cose da dire) oppure `sempre`."""
+    """Ciò che il tempo ha fatto a un portatore (`e` = il suo esito di `tempo.avanza_tempo`). Per un PG scrive una
+    riga nel registro del combattimento, che legge anche il giocatore e quindi non nomina gli status nascosti (D53);
+    ritorna la voce della risposta per il Master, che nomina tutto. La riga si scrive se una risorsa è cambiata, se
+    uno status ha agito o è terminato, se un'abilità è tornata pronta, se c'è una `coda` (altre cose da dire) oppure
+    `sempre`. PNG ed esemplari di creature non hanno quel registro: per loro c'è solo la risposta."""
     c = e["portatore"]
     regen = {k: g for k, g in e["rigenerazione"].items() if g["gain"]}
     scaduti = [x["nome"] for x in e["durata_status"]["scaduti"]]
@@ -74,12 +130,12 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
     if pronte:
         parti.append("di nuovo pronte: " + ", ".join(pronte))
     parti += list(coda or [])
-    if parti or sempre:
+    if isinstance(c, Character) and (parti or sempre):
         combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
         rules.add_log(combat, intestazione + (": " + ", ".join(parti) if parti else "") + ".")
         c.combat = combat
-    ri = rules_input(c)
-    return {"id": c.id, "name": c.name, "recuperato": {k: g["gain"] for k, g in regen.items()},
+    ri = bearer_input(c)
+    return {"tipo": tipo_di(c), "id": c.id, "name": SI.nome_di(c), "recuperato": {k: g["gain"] for k, g in regen.items()},
             "resources": resources_of(ri), "maxes": maxes_of(ri), "scaduti": scaduti, "pronte": pronte,
             "scatti": [{k: t[k] for k in ("nome", "scatti", "hp", "nascosto")}
                        for t in e["durata_status"]["scatti"] if t["hp"]],
@@ -88,24 +144,21 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
 
 @router.post("/avanza")
 def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
-    """Fa passare `secondi` per i PG scelti, nel contesto scelto. Ogni PG riceve una riga nel registro del
-    combattimento se una risorsa è cambiata, se uno status ha agito o è terminato, o se un'abilità è tornata pronta.
-    Ritorna, per ogni PG, quanto ha recuperato (valori esatti, D38), le risorse di adesso, i nomi degli status scaduti
-    (`scaduti`), ciò che hanno fatto i danni e le cure a turno (`scatti`: [{nome, scatti, hp, nascosto}] per ogni
-    status che ha cambiato gli HP, D48), se gli
-    HP sono arrivati a zero (`a_terra`) e le abilità tornate pronte (`pronte`, D39).
+    """Fa passare `secondi` per i portatori scelti (PG, PNG, esemplari di creature), nel contesto scelto. Ogni PG
+    riceve una riga nel registro del combattimento se una risorsa è cambiata, se uno status ha agito o è terminato, o
+    se un'abilità è tornata pronta.
+    Ritorna, per ogni portatore ({tipo, id, name}), quanto ha recuperato (valori esatti, D38), le risorse di adesso, i
+    nomi degli status scaduti (`scaduti`), ciò che hanno fatto i danni e le cure a turno (`scatti`: [{nome, scatti,
+    hp, nascosto}] per ogni status che ha cambiato gli HP, D48), se gli HP sono arrivati a zero (`a_terra`) e le
+    abilità o le cariche tornate pronte (`pronte`, D39, D166).
     La risposta è per il Master e nomina tutto; la riga nel registro del PG, che legge anche il giocatore, non nomina
     gli status nascosti (D53)."""
     if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):
         raise HTTPException(404, "Contesto non trovato.")
-    ids = list(dict.fromkeys(data.char_ids))
-    chars = {c.id: c for c in db.scalars(select(Character).where(Character.id.in_(ids))).unique()}
-    mancanti = [i for i in ids if i not in chars]
-    if mancanti:
-        raise HTTPException(404, f"Personaggio {mancanti[0]} non trovato.")
+    chi = portatori_di(db, data.chiavi())
     nome = next(c["nome"] for c in risorse.contesti(db) if c["id"] == data.contesto_id)
     try:
-        esiti = tempo.avanza_tempo(db, [chars[i] for i in ids], data.secondi, data.contesto_id)
+        esiti = tempo.avanza_tempo(db, chi, data.secondi, data.contesto_id)
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     out = [racconta(e, f"Passano {durata(data.secondi)} ({nome})") for e in esiti]

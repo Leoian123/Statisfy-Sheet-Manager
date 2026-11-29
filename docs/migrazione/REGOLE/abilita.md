@@ -98,7 +98,8 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Ogni percorso ha la sua specializzazione (D62, D100, D112). — test: `test_d112_b.py::test_d100_two_paths_of_one_node_each_grant_their_passive`
 - Una skill sotto il grado X non ha particolarità (D1). — test: `test_passo7b.py::test_a_skill_has_no_variants`
 - Variante: incantesimo, la propone il giocatore; miracolo, solo il Master; skill, nessuna (D1, D16, D32). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
-- Una variante è una fonte, come la specializzazione: concede un'abilità del catalogo, con un nome suo («Dardo che insegue il bersaglio»), che si può dare anche ad altri personaggi (D113). — test: nessuno. **Il programma non lo fa ancora**: la variante è una meccanica scritta sull'istanza (vedi «Da fare nel programma»).
+- Una variante è una fonte, come la specializzazione: concede un'abilità del catalogo, con un nome suo («Dardo che insegue il bersaglio»), che si può dare anche ad altri personaggi. Non scrive nulla sull'istanza: ciò che aggiunge diventa un'abilità passiva che vale usando l'abilità della variante (D113). — test: `test_passo7b.py::test_a_particolarita_only_adds_to_the_base`, `test_pacchetto_b.py::test_a_variant_grants_a_catalog_ability_that_another_character_can_receive`
+- Resta, per ora, una meccanica sull'istanza la variante di un miracolo che usa la potenza o infligge danno (vedi «Da fare nel programma»). — test: `test_pacchetto_b.py::test_a_miracle_variant_using_its_power_stays_on_the_instance`, `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`
 
 ## Quando un'abilità vale
 
@@ -149,11 +150,10 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Da fare nel programma
 
-- **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione.
+- **La variante di un miracolo che usa la potenza o infligge danno** (D113 con D199, D200): oggi resta una meccanica sull'istanza, perché una passiva concessa non usa ancora la potenza del miracolo in uso (D199) e il tipo di danno non si sceglie ancora scrivendo la variante (D200). Con quelle due diventa una fonte come le altre.
 
 ## Regole senza test
 
-- Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
 - Abilità passive e attive non hanno grado né percentuale; crescono solo skill, incantesimi e miracoli (D2, D87).
 - I cicli si ripetono senza numero massimo (D2).
 - Lo stesso concetto si descrive in più modi, e il sistema non ne impone uno (D119).

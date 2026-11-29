@@ -410,8 +410,11 @@ def push(db: Session, state: dict, utente: int | None = None):
         e = creature.esemplare(db, cb.get("creatura_id"))
         if e is None:
             continue
-        risorse.scrivi_esemplare(db, e, {codici[codice]: cb.get(campo) for codice, campo in E.CAMPI_SISTEMA.items()
-                                         if codice in codici and rules.num(cb.get(f"{campo}_max")) > 0})
+        sue = [(codici[codice], campo) for codice, campo in E.CAMPI_SISTEMA.items()
+               if codice in codici and rules.num(cb.get(f"{campo}_max")) > 0]
+        # D15, D29, D125: anche il massimo, che fuori dallo scontro nessuna formula sa dare a un esemplare
+        risorse.scrivi_esemplare(db, e, {rid: cb.get(campo) for rid, campo in sue},
+                                 {rid: cb.get(f"{campo}_max") for rid, campo in sue})
         creature.segna(e, cb.get("vivo", True))
     for cid, ch in _pcs(db, state).items():
         cb = state["combattenti"].get(f"p{cid}")
@@ -571,6 +574,38 @@ def _consuma(db: Session, state: dict, abilita: str | None) -> None:
         oggetti.consuma(db, iid)
 
 
+def _cariche(db: Session, abilita: str | None) -> None:
+    """D166: una copia con le cariche finite non si usa finché non tornano (prima dell'azione: non si paga nulla)."""
+    iid = oggetti.istanza_di_chiave(abilita)
+    if iid is not None:
+        try:
+            oggetti.puo_usare(db, iid)
+        except oggetti.OggettoNonValido as ex:
+            raise HTTPException(422, str(ex)) from None
+
+
+def _turni_finiti(prima: dict, dopo: dict) -> list[str]:
+    """Chi ha chiuso il suo turno fra due stati dello scontro (`engine.next_turn` chiude anche il turno di chi salta):
+    dalla posizione di prima a quella di dopo, esclusa, contando i round passati."""
+    ordine = list(dopo.get("ordine") or [])
+    n = len(ordine)
+    if not n:
+        return []
+    t1, t2 = int(prima.get("turno") or 0), int(dopo.get("turno") or 0)
+    passi = (int(dopo.get("round") or 1) - int(prima.get("round") or 1)) * n + (t2 - t1)
+    return [ordine[(t1 + k) % n] for k in range(max(0, passi))]
+
+
+def _cariche_a_fine_turno(db: Session, state: dict, chi: list[str]) -> None:
+    """D166 con D73: la carica sull'istanza di un oggetto si ricarica come ogni ricarica, anche dentro uno scontro: a
+    ogni fine turno del portatore passano 6 secondi (`rules.TURNO_SECONDI`), come per le sue ricariche lunghe."""
+    for cid in chi:
+        cb = (state.get("combattenti") or {}).get(cid)
+        p = SI.portatore(db, status.portatore_di(cb)) if cb is not None and status.portatore_di(cb) else None
+        if p is not None:
+            oggetti.passa_cariche(db, p, rules.TURNO_SECONDI)
+
+
 def _bersagli(state: dict, ids: list[str]) -> list[dict]:
     """Su chi: il portatore di ogni bersaglio per id, oppure il nome per chi non è un portatore salvato."""
     out = []
@@ -675,6 +710,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
         raise HTTPException(403, "Solo il Master può forzare un'azione.")
     before = copy.deepcopy(s.state)
     pull(db, state)
+    _cariche(db, data.abilita)
     r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
@@ -709,6 +745,8 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
         raise HTTPException(403, "Non puoi chiudere questa finestra.")
     before = copy.deepcopy(s.state)
     pull(db, state)
+    if data.attore:
+        _cariche(db, data.abilita)
     r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi) if data.attore else (None, None)
     react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
              **({"uso": par["_uso"]} if par else {})} if data.attore else None
@@ -752,6 +790,7 @@ def end_turn(sid: int, data: VersionIn, user: User = Depends(current_user), db: 
     before = copy.deepcopy(s.state)
     pull(db, state)
     res = _engine(E.next_turn, state, _rng())
+    _cariche_a_fine_turno(db, state, _turni_finiti(before, state))
     _commit(db, s, state, before, user.id)
     return out(s, user, db, _result(res))
 

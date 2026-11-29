@@ -410,7 +410,7 @@ def test_a_player_proposes_and_only_the_outcome_applies(client, master, p1, p2):
     t = proponi(client, p1, tipo="classe", nome="  Domatore di   Draghi ", descrizione="Cavalca i draghi", pg_id=1, motivazione="L'ho fatto in gioco")
     assert (t["kind"], t["decisione_tipo"], t["autore_tipo"], t["status"], t["char_id"]) == ("decisione", "voce_catalogo", "giocatore", "aperta", 1)
     assert t["contenuto"] == {"tipo": "classe", "voce_id": None, "nome": "Domatore di Draghi", "descrizione": "Cavalca i draghi",
-                              "parent_id": None, "pg_id": 1, "livello": None}
+                              "codice": None, "parent_id": None, "pg_id": 1, "livello": None}
     with SessionLocal() as db:  # finché il Master non decide non esiste nulla
         assert classi.per_nome(db, "Domatore di Draghi") is None
     ctx = client.get(f"{RC}/{t['id']}/contesto", headers=p1).json()
@@ -420,7 +420,8 @@ def test_a_player_proposes_and_only_the_outcome_applies(client, master, p1, p2):
     assert proponi(client, p1, tipo="classe", nome="X", pg_id=2, atteso=404)
     assert proponi(client, p1, tipo="classe", nome="X", atteso=422)
     assert "va scelta" in client.post(RC, json={"tipo": "razza", "nome": "umana", "pg_id": 1}, headers=p1).json()["detail"]
-    for corpo in ({"tipo": "classe", "pg_id": 1}, {"tipo": "classe", "voce_id": 1, "nome": "X", "pg_id": 1}, {"tipo": "titolo", "nome": "X", "pg_id": 1},
+    for corpo in ({"tipo": "classe", "pg_id": 1}, {"tipo": "classe", "voce_id": 1, "nome": "X", "pg_id": 1}, {"tipo": "dio", "nome": "X", "pg_id": 1},
+                  {"tipo": "abilita", "nome": "X", "pg_id": 1}, {"tipo": "creatura", "nome": "X", "pg_id": 1},
                   {"tipo": "razza", "nome": "X", "parent_id": 1, "pg_id": 1}, {"tipo": "razza", "voce_id": id_razza("Elfo")},
                   {"tipo": "classe", "voce_id": id_razza("Elfo"), "pg_id": 1}, {"tipo": "classe", "voce_id": id_classe("Domatore"), "pg_id": 1}):
         assert client.post(RC, json=corpo, headers=p1).status_code == 422, corpo

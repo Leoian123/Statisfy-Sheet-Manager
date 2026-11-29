@@ -70,6 +70,8 @@ PREFISSO_USO = "ogg:"  # la chiave nel motore dell'uso di un'istanza: "ogg:<id d
 # Fede di chi usa l'oggetto (D182). Una passiva non si usa.
 TIPI_USO = ("attiva", "skill", "incantesimo", "miracolo")
 GRADO_USO_MAX = 99  # come il grado di una concessione (app/concessioni.py)
+CARICHE_MAX = 10 ** 6  # quante cariche al più ha una copia (D166)
+RICARICA_MAX_S = 1000 * 365 * 86400  # una ricarica di mille anni di gioco è già molto (D73: senza un tetto di regola)
 CON_ATTACCO = "attacco"  # il tipo di meccanica di un attacco: un oggetto indossato con un uso così è un'arma (D165)
 
 # ---------------------------------------------------------------- seed (D159, D169, D161)
@@ -492,7 +494,75 @@ def _uso_out(o: Oggetto, nomi: dict[int, Voce] | None = None) -> dict | None:
         return None
     v = (nomi or {}).get(o.uso_id)
     return {"abilita_id": o.uso_id, "nome": v.nome if v is not None else "", "consuma": bool(o.uso_consuma),
-            "vale_se": o.uso_vale_se, "grado": o.uso_grado}
+            "vale_se": o.uso_vale_se, "grado": o.uso_grado, "cariche": o.uso_cariche,
+            "ricarica_s": _pulito(o.uso_ricarica_s)}
+
+
+# ---------------------------------------------------------------- la carica sull'istanza (D166, D73, D96)
+
+def cariche_di(ist: OggettoIstanza) -> dict | None:
+    """Le cariche di una copia, come le mostra la scheda: {max, disponibili, spese, ricarica_s (i secondi che mancano
+    perché tornino tutte; vuoto = nessuna ricarica che scorre), ricarica_tot_s (quanto dura la ricarica intera;
+    vuoto = le cariche non tornano con il tempo)}. None se l'uso non ha cariche. Le disponibili si calcolano sul
+    momento (D104): cariche della definizione di adesso meno quelle spese, mai sotto zero."""
+    o = ist.oggetto
+    if o.uso_id is None or not o.uso_cariche:
+        return None
+    return {"max": o.uso_cariche, "disponibili": max(0, o.uso_cariche - ist.cariche_spese), "spese": ist.cariche_spese,
+            "ricarica_s": _pulito(ist.ricarica_s), "ricarica_tot_s": _pulito(o.uso_ricarica_s)}
+
+
+def puo_usare(db: Session, istanza_id: int) -> None:
+    """Una copia con le cariche finite non si usa finché non tornano (D166). Dice perché, oppure niente."""
+    ist = istanza(db, istanza_id)
+    c = cariche_di(ist) if ist is not None else None
+    if c is not None and c["disponibili"] <= 0:
+        quando = (f": tornano fra {_durata(c['ricarica_s'])} di tempo di gioco" if c["ricarica_s"]
+                  else ": non tornano con il tempo, le ridà il Master")
+        raise OggettoNonValido(f"«{ist.oggetto.voce.nome}» non ha più cariche{quando}.")
+
+
+def _durata(secondi) -> str:
+    s = int(math.ceil(float(secondi or 0)))
+    g, r = divmod(s, 86400)
+    h, r = divmod(r, 3600)
+    m, s = divmod(r, 60)
+    return " ".join(x for x in (f"{g} g" if g else "", f"{h} h" if h else "", f"{m} min" if m else "",
+                                f"{s} s" if s else "") if x) or "0 s"
+
+
+def _spendi_carica(ist: OggettoIstanza) -> bool:
+    """Una carica in meno (D166). La ricarica **parte al primo uso fatto con tutte le cariche** e dura quanto dice la
+    definizione; mentre scorre le altre cariche restano usabili, e non riparte né si allunga (D96, D104). Ritorna
+    True se una carica è stata spesa."""
+    o = ist.oggetto
+    if o.uso_id is None or not o.uso_cariche:
+        return False
+    if ist.cariche_spese == 0 and ist.ricarica_s is None and o.uso_ricarica_s:
+        ist.ricarica_s = float(o.uso_ricarica_s)
+    ist.cariche_spese += 1
+    return True
+
+
+def passa_cariche(db: Session, p: Portatore, secondi: float) -> list[str]:
+    """**Il tempo passa per le cariche delle copie del portatore** (D166 con D73, D96): la stessa regola di ogni
+    ricarica, per l'istanza. Ogni ricarica che scorre perde `secondi`; a zero tornano tutte le cariche. Il risultato
+    non dipende da come il tempo viene diviso. La chiama la reazione «ricariche» di `tempo.avanza_tempo` (fuori dagli
+    scontri) e la fine turno di uno scontro (6 secondi per chi chiude il turno). Ritorna i nomi degli oggetti le cui
+    cariche sono tornate."""
+    if p is None or p.id is None:
+        return []
+    tornate = []
+    for ist in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.ricarica_s.is_not(None))
+                          .order_by(OggettoIstanza.id)):
+        resta = float(ist.ricarica_s) - float(secondi)
+        if resta <= 0:
+            ist.ricarica_s, ist.cariche_spese = None, 0
+            tornate.append(f"{ist.oggetto.voce.nome} (cariche)")
+        else:
+            ist.ricarica_s = resta
+    db.flush()
+    return tornate
 
 
 # ---------------------------------------------------------------- portatori e istanze
@@ -547,7 +617,9 @@ def _pila(db: Session, p: Portatore, oggetto_id: int, durabilita: int | None,
     """La pila dello stesso oggetto impilabile che il portatore ha già nella borsa, con la stessa durabilità (scelta
     3022): le copie arrivate si uniscono a lei."""
     q = select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.oggetto_id == oggetto_id,
-                                     OggettoIstanza.alternativa.is_(None))
+                                     OggettoIstanza.alternativa.is_(None),
+                                     # D166: una pila con cariche spese non riceve copie piene (scelta 3361)
+                                     OggettoIstanza.cariche_spese == 0, OggettoIstanza.ricarica_s.is_(None))
     q = q.where(OggettoIstanza.durabilita.is_(None) if durabilita is None else OggettoIstanza.durabilita == durabilita)
     if tranne is not None:
         q = q.where(OggettoIstanza.id != tranne)
@@ -607,7 +679,8 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
     oid = ist.oggetto_id
     prima_da, prima_verso = _stati(db, da, oid), _stati(db, verso, oid)
     impilabile = bool(ist.oggetto.impilabile)
-    pila = _pila(db, verso, ist.oggetto_id, ist.durabilita, tranne=ist.id) if impilabile else None
+    fresca = ist.cariche_spese == 0 and ist.ricarica_s is None  # D166: una copia con cariche spese resta a sé
+    pila = _pila(db, verso, ist.oggetto_id, ist.durabilita, tranne=ist.id) if impilabile and fresca else None
     if q == ist.quantita:
         if pila is not None:
             pila.quantita = _quantita(pila.quantita + q)
@@ -627,6 +700,9 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
             arrivata = pila
         else:
             arrivata = _nuova(db, verso, ist.oggetto_id, q, ist.durabilita)
+            # D166: la parte della pila porta con sé le cariche della pila (scelta 3361)
+            arrivata.cariche_spese, arrivata.ricarica_s = ist.cariche_spese, ist.ricarica_s
+            db.flush()
     _annota(note, _cambio(db, da, oid, prima_da))
     _annota(note, _cambio(db, verso, oid, prima_verso))
     return arrivata
@@ -672,6 +748,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
         uso = _uso_out(o, usi)
         if uso is not None:
             uso["usabile"] = o.uso_vale_se != INDOSSATO or r.alternativa is not None
+            uso["cariche_istanza"] = cariche_di(r)  # D166: le cariche di questa copia
         out.append({"id": r.id, "oggetto_id": o.voce_id, "nome": o.voce.nome, "descrizione": o.voce.descrizione or "",
                     "quantita": r.quantita, "durabilita": r.durabilita, "durabilita_max": o.durabilita_max,
                     "alternativa": r.alternativa,
@@ -784,9 +861,12 @@ def _imposta_uso(db: Session, o: Oggetto, uso) -> None:
     incantesimo), per id, con la sua meccanica (costi, ricarica, bersagli, tipo di danno obbligatorio: D127, lo
     controlla chi la salva); `grado` = il grado a cui l'oggetto la esegue (vuoto = 1): il grado e le sfere di chi la
     usa non contano (D174); `consuma` = usarlo toglie una copia; `vale_se` = si usa mentre è indossato o mentre è
-    posseduto (vuoto: indossato se l'oggetto si indossa, altrimenti posseduto)."""
+    posseduto (vuoto: indossato se l'oggetto si indossa, altrimenti posseduto); `cariche` = la carica sull'istanza
+    (D166: quante cariche ha ogni copia; vuoto = nessuna), `ricarica_s` = in quanti secondi di tempo di gioco tornano
+    tutte, come ogni ricarica (D73, D96; vuoto = non tornano con il tempo)."""
     if uso is None:
         o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = None, False, None, None
+        o.uso_cariche, o.uso_ricarica_s = None, None
         return
     if not isinstance(uso, dict):
         raise OggettoNonValido("Uso: {abilita_id, grado, consuma, vale_se}, oppure vuoto.")
@@ -806,7 +886,18 @@ def _imposta_uso(db: Session, o: Oggetto, uso) -> None:
     vale_se = uso.get("vale_se") or (INDOSSATO if alternative_di(db, [o.voce_id]).get(o.voce_id) else POSSEDUTO)
     if vale_se not in STATI:
         raise OggettoNonValido(f"Uso: «quando si usa» è uno fra {', '.join(STATI)}.")
+    cariche = uso.get("cariche")
+    if cariche is not None and (isinstance(cariche, bool) or not isinstance(cariche, int)
+                                or not 1 <= cariche <= CARICHE_MAX):
+        raise OggettoNonValido(f"Uso: le cariche sono un intero da 1 a {CARICHE_MAX}, oppure vuote (nessuna).")
+    ricarica = uso.get("ricarica_s")
+    if ricarica is not None:
+        if cariche is None:
+            raise OggettoNonValido("Uso: si ricarica solo un uso con le cariche (D166).")
+        if isinstance(ricarica, bool) or not isinstance(ricarica, (int, float)) or not 1 <= ricarica <= RICARICA_MAX_S:
+            raise OggettoNonValido("Uso: la ricarica delle cariche è un numero di secondi di tempo di gioco, almeno 1.")
     o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = a.voce_id, consuma, vale_se, grado
+    o.uso_cariche, o.uso_ricarica_s = cariche, float(ricarica) if ricarica is not None else None
 
 
 # ---------------------------------------------------------------- indossare e togliere (D163, D6)
@@ -985,7 +1076,11 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         nome = o.voce.nome if catalogo.norm(a.voce.nome) == o.voce.nome_norm else f"{o.voce.nome}: {a.voce.nome}"
         if quante[o.voce_id] > 1:
             nome += f" ({visti[o.voce_id]}ª copia)"
+        car = cariche_di(r)
+        if car is not None:  # D166: le cariche di questa copia, nel nome che si legge in scontro
+            nome += f" · cariche {car['disponibili']}/{car['max']}"
         out.append({"id": f"{PREFISSO_USO}{r.id}", "oggetto_istanza_id": r.id, "oggetto_id": o.voce_id,
+                    **({"cariche": car} if car is not None else {}),
                     "abilita_id": a.voce_id, "tipo_abilita": a.sottotipo, "fonte": "oggetto", "grado": grado,
                     "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
                     **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
@@ -1004,10 +1099,15 @@ def armato(usi: list[dict]) -> bool:
 
 
 def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> bool:
-    """**L'oggetto è stato usato** (D166): se il suo uso consuma, si toglie una copia; a zero l'istanza sparisce, e con
-    lei ciò che l'oggetto dava (D164). Ritorna True se una copia è stata consumata."""
+    """**L'oggetto è stato usato** (D166): se l'uso ha la carica sull'istanza se ne spende una (`_spendi_carica`); se
+    consuma, si toglie una copia; a zero l'istanza sparisce, e con lei ciò che l'oggetto dava (D164). Ritorna True se
+    una copia è stata consumata."""
     ist = istanza(db, istanza_id)
-    if ist is None or not ist.oggetto.uso_consuma:
+    if ist is None:
+        return False
+    if _spendi_carica(ist):
+        db.flush()
+    if not ist.oggetto.uso_consuma:
         return False
     togli(db, ist.id, 1, note=note)
     return True

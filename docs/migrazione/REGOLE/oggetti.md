@@ -77,7 +77,8 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Se l'uso è un miracolo, la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza; non serve conoscerlo né essere devoto (D182). — test: `test_oggetti_d.py::test_an_item_use_can_be_a_miracle_with_the_faith_of_who_uses_it`
 - Due oggetti con lo stesso uso condividono la ricarica, perché la ricarica è dell'abilità; ricariche separate vogliono due abilità (D86, D176). — test: `test_oggetti_d.py::test_two_items_with_the_same_use_share_the_cooldown`
 - L'uso dichiara quanto consuma: «consuma 1» oppure niente. Arrivata a zero la quantità, l'istanza sparisce (D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`
-- Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73, D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance` (solo la quantità). La carica sull'istanza: vedi «Da fare nel programma».
+- Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73, D166): la ricarica parte al primo uso fatto con tutte le cariche, le altre restano usabili e alla fine tornano tutte; senza cariche l'oggetto non si usa finché non tornano; il tempo la fa scalare dentro e fuori dagli scontri. — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`, `test_pacchetto_b.py::test_an_item_charge_is_spent_and_comes_back_like_every_recharge`
+- Copie con cariche spese non si uniscono in una pila (scelta 3361; DA_RIVEDERE, «Già deciso, pacchetto B», punto 1). — test: nessuno
 
 ## Durabilità e peso
 
@@ -119,7 +120,6 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Da fare nel programma
 
-- **La carica sull'istanza che si ricarica** (D166): oggi le cariche sono la quantità, o la ricarica dell'abilità dell'uso.
 - **Usi per ricarica dell'uso di un oggetto** (D86): le righe delle passive che cambiano gli usi dell'abilità non arrivano al motore quando l'abilità è l'uso di un oggetto.
 
 ## Regole senza test
@@ -130,4 +130,4 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - La seconda mano la dice un'abilità (D165): non c'è nessuna regola da provare.
 - Durabilità che scende e regola del carico (D167) — solo contratto.
 - Bottino tirato e negozi (D168) — solo contratto.
-- La carica sull'istanza (D166): il programma non la fa.
+- Copie con cariche spese non si uniscono in una pila (scelta 3361).

@@ -7,7 +7,7 @@ import type { Draft, ForgeMeta, ForgePreview } from "./forge";
 export type PlayerTicketKind = "funzione" | "contenuto" | "regola";
 /** "decisione": richiesta di decisione (passo 2, D13): si chiude solo con l'esito, accettata, modificata o rifiutata. */
 export type TicketKind = PlayerTicketKind | "incanto" | "evoluzione" | "comunicazione" | "decisione";
-export type DecisioneTipo = "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up";
+export type DecisioneTipo = "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo";
 export type EsitoDecisione = "accettata" | "accettata_modificata" | "rifiutata";
 export type TicketStatus = "aperta" | "in_esame" | "risolta" | "respinta" | "ritirata";
 export const KIND_LABELS: Record<TicketKind, string> = {
@@ -17,6 +17,7 @@ export const KIND_LABELS: Record<TicketKind, string> = {
 export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
   combinazione_status: "Combinazione di status", evoluzione: "Evoluzione di una skill", variante: "Variante",
   specializzazione: "Specializzazione di fine ciclo", voce_catalogo: "Voce del catalogo", miracolo: "Miracolo", class_up: "Cambio di classe",
+  incantesimo: "Incantesimo",
 };
 /** L'etichetta del tipo di una richiesta: per una decisione, il suo tipo. */
 export const kindLabel = (t: Pick<Ticket, "kind" | "decisione_tipo">): string =>
@@ -120,13 +121,10 @@ export const ticketsApi = {
    *  manda solo per accettarla modificata. */
   decide: (n: number, body: { version?: number; esito: EsitoDecisione; contenuto?: Record<string, unknown>; motivazione?: string }) =>
     changed(request<Ticket>("POST", `/tickets/${id(n)}/decisione`, body)),
-  /** Richieste di incantesimo: wizard della Forgia ristretto ai PG del giocatore. */
+  /** Richieste di incantesimo e di miracolo: wizard della Forgia ristretto ai PG del giocatore. L'invio crea una
+   *  richiesta di decisione (`incantesimo` o `miracolo`, D6, D13), che si decide con `decide`. */
   incantoMeta: () => request<ForgeMeta>("GET", "/tickets/incanti/meta"),
   incantoPreview: (kind: MagicKind, draft: Draft) => request<ForgePreview>("POST", "/tickets/incanti/preview", { kind, draft }),
   incantoCreate: (kind: MagicKind, draft: Draft, note: string) => changed(request<Ticket>("POST", "/tickets/incanti", { kind, draft, note })),
-  incantoUpdate: (n: number, body: { version?: number; draft: Draft; note?: string }) => changed(request<Ticket>("PUT", `/tickets/incanti/${id(n)}`, body)),
-  /** Il Master approva (con la bozza eventualmente ritoccata): libreria della Forgia + skill attiva del PG. */
-  incantoApprove: (n: number, body: { version?: number; draft?: Draft; force?: boolean; risposta?: string }) =>
-    changed(request<{ ticket: Ticket; messages: string[] }>("POST", `/tickets/incanti/${id(n)}/approva`, body)),
   rotate: () => changed(request<{ archived: number; archive_days: number }>("POST", "/tickets/rotate")),
 };

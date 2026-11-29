@@ -38,7 +38,11 @@ export interface SezOggetti {
   note?: string[];
 }
 /** D174: `grado` = il grado a cui l'oggetto esegue l'abilità dell'uso (vuoto = 1) */
-export interface UsoCorpo { abilita_id: number; grado?: number | null; consuma: boolean; vale_se?: ValeSe }
+/** D166: `cariche` = la carica sull'istanza (quante ne ha ogni copia; vuoto = nessuna); `ricarica_s` = in quanti secondi di
+ *  tempo di gioco tornano tutte (vuoto = non tornano con il tempo). */
+export interface UsoCorpo { abilita_id: number; grado?: number | null; consuma: boolean; vale_se?: ValeSe; cariche?: number | null; ricarica_s?: number | null }
+/** Le cariche di una copia (D166): disponibili = cariche di adesso meno quelle spese; `ricarica_s` = quanto manca. */
+export interface CaricheIstanza { max: number; disponibili: number; spese: number; ricarica_s: number | null; ricarica_tot_s: number | null }
 export interface ComportamentiCorpo {
   statistiche?: RigaStatistica[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; uso?: UsoCorpo | null;
 }

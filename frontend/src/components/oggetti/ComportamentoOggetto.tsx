@@ -13,7 +13,7 @@ import { oggettiApi, type DefinizioneOggetto, type SezOggetti } from "../../api/
 import type { ValeSe } from "../../api/titoli";
 import { bozzaStatDa, erroreStatistiche, righeStatDa } from "../../lib/statisticheFonte";
 import { bozzaConcDa, erroreConcessioni, NOMI_STATO, righeConcDa } from "../../lib/titoli";
-import { GRADO_USO_MAX, gradoUso } from "../../lib/oggetti";
+import { GRADO_USO_MAX, gradoUso, caricheUso } from "../../lib/oggetti";
 import { ConcessioniEditor } from "../ConcessioniEditor";
 import { StatisticheFonte } from "../StatisticheFonte";
 import type { Fai } from "../catalogo/Comuni";
@@ -47,20 +47,26 @@ function Editor({ dati, ogg, busy, fai }: {
     stat: (o.statistiche ?? []).map(bozzaStatDa), conc: (o.concessioni ?? []).map(bozzaConcDa),
     uso: o.uso ? String(o.uso.abilita_id) : "", consuma: !!o.uso?.consuma,
     grado: o.uso?.grado != null ? String(o.uso.grado) : "",  // D174: vuoto = 1
+    // D166: la carica sull'istanza e in quante ore tornano (vuoto = non tornano con il tempo)
+    cariche: o.uso?.cariche != null ? String(o.uso.cariche) : "",
+    ricarica: o.uso?.ricarica_s != null ? String(o.uso.ricarica_s / 3600).replace(".", ",") : "",
     // D166: vuoto = indossato se l'oggetto si indossa, altrimenti posseduto
     quando: (o.uso?.vale_se ?? (o.slot.length ? "indossato" : "posseduto")) as ValeSe,
   });
   const [m, setM] = useState(() => daOgg(ogg));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const grado = gradoUso(m.grado);
+  const car = caricheUso(m.cariche, m.ricarica);
   const guasto = erroreStatistiche(m.stat, statCat) || erroreConcessioni(m.conc, cat)
-    || (m.uso && grado === undefined ? `Uso: il grado è un intero da 1 a ${GRADO_USO_MAX}, oppure vuoto (1).` : null);
+    || (m.uso && grado === undefined ? `Uso: il grado è un intero da 1 a ${GRADO_USO_MAX}, oppure vuoto (1).` : null)
+    || (m.uso && typeof car === "string" ? car : null);
 
   async function salva() {
     if (guasto) return;
     const r = await fai(() => oggettiApi.comportamenti(ogg.id, {
       statistiche: righeStatDa(m.stat), concessioni: righeConcDa(m.conc),
-      uso: m.uso ? { abilita_id: Number(m.uso), grado: grado ?? null, consuma: m.consuma, vale_se: m.quando } : null,
+      uso: m.uso ? { abilita_id: Number(m.uso), grado: grado ?? null, consuma: m.consuma, vale_se: m.quando,
+                     ...(typeof car === "object" ? car : {}) } : null,
     }));
     if (!r) return;
     const salvato = r.oggetti.find((o) => o.id === ogg.id);
@@ -98,6 +104,14 @@ function Editor({ dati, ogg, busy, fai }: {
                     onChange={(e) => set({ quando: e.target.value as ValeSe })}>
               {stati.map((s) => <option key={s} value={s}>si usa {NOMI_STATO[s] ?? s}</option>)}
             </select>
+            <input className="input md-val" inputMode="numeric" value={m.cariche} placeholder="cariche" disabled={busy} aria-label="Uso: cariche di ogni copia"
+                   title="La carica sull'istanza (D166): quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Vuoto = nessuna"
+                   style={{ width: 72 }} onChange={(e) => set({ cariche: e.target.value })} />
+            {m.cariche.trim() && (
+              <input className="input md-val" inputMode="decimal" value={m.ricarica} placeholder="ore" disabled={busy} aria-label="Uso: in quante ore tornano le cariche"
+                     title="Le cariche tornano tutte dopo queste ore di tempo di gioco, come ogni ricarica (D73, D96): parte al primo uso fatto con tutte le cariche. Vuoto = non tornano con il tempo"
+                     style={{ width: 72 }} onChange={(e) => set({ ricarica: e.target.value })} />
+            )}
           </>}
         </div>
         {!usi.length && <p className="xs muted">Nessuna abilità che si usa nel catalogo: creala in Mondo → Abilità, poi sceglila qui.</p>}
