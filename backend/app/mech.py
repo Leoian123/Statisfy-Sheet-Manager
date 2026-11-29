@@ -71,7 +71,8 @@ FORMULA_BASES = {
 # La base `potenza` (D16, D27, D67; SCHEMA §9): l'effetto vale `pct% × potenza`, con `pct` = 100 se non indicato, e
 # `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`. `a`, `b` e `c` stanno sulla definizione del miracolo (catalogo),
 # la Fede è la statistica con il flag `fede` di chi lo invoca, il grado è quello con cui il miracolo viene usato
-# (D62). È ammessa solo nei miracoli e non prende altri moltiplicatori di chi lancia.
+# (D62). È ammessa nei miracoli e, per D199, negli effetti che un'abilità passiva aggiunge a un miracolo in uso (con la
+# potenza di quel miracolo: engine.con_miracolo); non prende altri moltiplicatori di chi lancia.
 BASE_POTENZA = "potenza"
 # **Il grado nella sfera (D63)** è una grandezza a disposizione delle formule, non una regola del motore: chi scrive
 # l'incantesimo la cita come moltiplicatore (`molt: grado_sfera`: «10 × grado nella sfera») o come scala
@@ -79,8 +80,13 @@ BASE_POTENZA = "potenza"
 # vuota = l'unica sfera dell'incantesimo). Il valore è quello del paradigma scelto al lancio (app/uso.py). Una formula
 # che non la cita non la sente: nessun effetto implicito.
 GRADO_SFERA = "grado_sfera"
+# **Una statistica di chi usa (D193)**: la formula di un effetto di qualunque abilità può leggere una statistica del
+# catalogo di chi la usa (la Fede, la Forza…), indicata per id nella formula (`stat`: `voce:<id>`; in ingresso anche il
+# codice o il nome), con un coefficiente (`coeff`, 1 se non indicato): il valore dell'effetto si moltiplica per
+# `coeff × statistica`. «Smite»: danno fisico × Fede. Chi non ha la statistica la ha a 0 (come la Fede, D16).
+STATISTICA = "statistica"
 MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia",
-         GRADO_SFERA: "Grado nella sfera"}
+         GRADO_SFERA: "Grado nella sfera", STATISTICA: "Statistica di chi usa"}
 # I tipi di danno non sono un elenco qui (D41): sono i tre di sistema più le sfere, i domini divini e gli status che
 # infliggono danno, letti dal catalogo (app/tipi_danno.py). Una meccanica indica il tipo con il nome di sempre; che
 # il nome esista lo controlla `damage_type_errors`, dove c'è il catalogo.
@@ -159,6 +165,19 @@ class Formula(_M):
     tipo: Annotated[str, Field(max_length=20)] = ""
     penetrazione: Pct = 0  # % di resistenza ignorata
     sfera: Short = ""  # molt «grado_sfera» (D63): quale sfera, per riferimento (`voce:<id>`); vuota = l'unica che ha
+    # molt «statistica» (D193): quale statistica di chi usa, per riferimento (`voce:<id>`), e con che coefficiente
+    stat: Annotated[str, Field(max_length=40)] = ""
+    coeff: Num = 1
+
+    @model_serializer(mode="wrap")
+    def _solo_se_c_e(self, handler):
+        """D193: `stat` e `coeff` si scrivono solo con il moltiplicatore «statistica»: le formule degli altri effetti
+        restano identiche."""
+        d = handler(self)
+        if isinstance(d, dict) and d.get("molt") != STATISTICA:
+            d.pop("stat", None)
+            d.pop("coeff", None)
+        return d
 
 
 def pct_potenza(f: Formula) -> float:
@@ -403,12 +422,19 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: indica la percentuale.")
             if f.base == "dadi" and not f.dadi.strip():
                 errs.append(f"{where}: scrivi i dadi (es. 2d6+3).")
-            if f.base == BASE_POTENZA and m.tipo != "miracolo":
-                errs.append(f"{where}: la potenza che dipende dalla Fede è solo dei miracoli.")
+            if f.base == BASE_POTENZA and m.tipo not in ("miracolo", "passiva"):
+                # D199: l'effetto che una passiva aggiunge a un miracolo in uso usa la potenza di quel miracolo
+                errs.append(f"{where}: la potenza che dipende dalla Fede è dei miracoli, e degli effetti che una "
+                            "passiva aggiunge a un miracolo in uso (D199).")
             if f.base == BASE_POTENZA and f.molt != "nessuno":
                 errs.append(f"{where}: la potenza di un miracolo non prende moltiplicatori di chi lo invoca.")
             if f.molt == GRADO_SFERA and m.tipo != "incantesimo":
                 errs.append(f"{where}: il grado nella sfera è una grandezza degli incantesimi (D63).")
+            if f.molt == STATISTICA and not f.stat.strip():
+                errs.append(f"{where}: indica la statistica di chi usa che la formula legge (D193).")
+            if f.molt == STATISTICA and f.base in ("incantesimo", "arma"):
+                errs.append(f"{where}: la base «{FORMULA_BASES[f.base]}» ha già il suo moltiplicatore: per leggere una "
+                            "statistica di chi usa scegli un'altra base (D193).")
             if m.tipo == "miracolo" and (f.base in ("incantesimo", "arma") or f.molt in ("moltMag", "moltFis")):
                 errs.append(f"{where}: un miracolo non usa il moltiplicatore magico o fisico di chi lo invoca (D27). "
                             "Usa la potenza del miracolo (a + b × Fede) oppure un valore fisso.")
@@ -491,7 +517,8 @@ def describe_formula(f: Formula | None) -> str:
     else:
         s = f"{_n(f.pct)}% del danno in eccesso"
     if f.molt != "nessuno" and b not in ("incantesimo", "arma"):
-        s += f" × {MULTS[f.molt].lower()}" + (f" {f.sfera}" if f.molt == GRADO_SFERA and f.sfera else "")
+        s += (f" × {_n(f.coeff) + ' × ' if f.coeff != 1 else ''}{f.stat or 'statistica'}" if f.molt == STATISTICA
+              else f" × {MULTS[f.molt].lower()}" + (f" {f.sfera}" if f.molt == GRADO_SFERA and f.sfera else ""))
     elif b == "incantesimo":
         s += " × molt. magico"
     elif b == "arma":
@@ -670,6 +697,28 @@ def sfere_citate(m: "Mech | dict | None") -> list[str]:
     giu([i.get("effetto") for i in d.get("interazioni") or []])
     giu([r.get("effetto") for r in d.get("rider") or []])
     return out
+
+
+def statistiche_citate(m: "Mech | dict | None") -> list[str]:
+    """Le statistiche di chi usa che le formule leggono (D193, moltiplicatore «statistica»): un riferimento per ogni
+    formula, senza ripetizioni. Lista vuota = nessuna formula ne legge una."""
+    if m is None:
+        return []
+    d = m if isinstance(m, dict) else dump(m)
+    out: list[str] = []
+
+    def giu(effs) -> None:
+        for e in effs or []:
+            if not e:
+                continue
+            f = e.get("formula") or {}
+            if f.get("molt") == STATISTICA and f.get("stat"):
+                out.append(str(f["stat"]))
+            giu(e.get("figli"))
+    giu(d.get("effetti"))
+    giu([i.get("effetto") for i in d.get("interazioni") or []])
+    giu([r.get("effetto") for r in d.get("rider") or []])
+    return list(dict.fromkeys(out))
 
 
 def resource_errors(m: Mech, codici) -> list[str]:

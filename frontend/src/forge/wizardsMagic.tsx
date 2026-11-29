@@ -304,7 +304,7 @@ const miracolo: WizardDef = {
   id: "miracolo", kind: "miracles", group: "Magia", title: "Miracolo",
   desc: "Un personaggio chiede a un dio: natura, meccanica, potenza (a + b × Fede), costo, voti e tabù.",
   heading: "Nuovo miracolo",
-  intro: "Un miracolo non usa le sfere arcane: lo concede un dio, e la sua potenza cresce con la Fede di chi lo invoca. Il tipo di danno è il dominio del dio.",
+  intro: "Un miracolo non usa le sfere arcane: lo concede un dio, e la sua potenza cresce con la Fede di chi lo invoca. Il tipo di danno, se non lo scegli, è il dominio del dio.",
   fresh: (meta) => ({ god: "", name: "", nature: "guarigione", effect: "", level: 1, potenzaA: "", potenzaB: "", potenzaC: "", cost: null, cd: null,
     vows: [], customVows: "", against: "indebolito", againstNote: "", mech: null,
     charId: String(meta.characters[0]?.id ?? ""), assign: true, force: false }),

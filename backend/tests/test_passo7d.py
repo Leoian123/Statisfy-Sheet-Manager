@@ -26,6 +26,7 @@ from test_api import kelvin_id
 from test_engine import ab, base_state, use
 from test_forge import preview, save
 from test_passo7a import cat, crea, dio, sid
+from test_passo7a import sfera as sfera_id
 from test_passo7b import concessa_nuova  # noqa: E402
 from test_passo7b import BONUS, DARDO, INSEGUE, conosciute, dai, imposta, nodo, nuova, scheda
 
@@ -431,7 +432,7 @@ def test_power_base_only_in_miracles_and_needs_both_numbers(client, master):
     c = cat(client, master)
     inc = {**CURA, "tipo": "incantesimo"}
     r = crea(client, master, 422, tipo="incantesimo", nome="Cura Arcana", mech=inc, sfere=[c["sfere"][0]["id"]])
-    assert "solo dei miracoli" in r["detail"]
+    assert "è dei miracoli, e degli effetti che una passiva aggiunge a un miracolo in uso (D199)" in r["detail"]
     assert "non prende moltiplicatori" in crea(client, master, 422, tipo="miracolo", nome="X", dio_id=dio(c, "Solaria"), potenza_a=1, potenza_b=1, mech={
         **CURA, "effetti": [{**CURA["effetti"][0], "formula": {"base": "potenza", "molt": "moltMag"}}]})["detail"]
     r = crea(client, master, 422, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA)
@@ -439,37 +440,29 @@ def test_power_base_only_in_miracles_and_needs_both_numbers(client, master):
     ok = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)
     d = next(a for a in ok["abilita"] if a["id"] == ok["id"])
     assert d["usa_potenza"] is True and "100% della potenza" in d["mech_testo"]
-    # l'abilità passiva che una specializzazione concede è una passiva: non usa la potenza
+    # D199: l'abilità passiva che una specializzazione concede può usare la potenza del miracolo in uso
     kid = kelvin_id(client, master)
     iid = dai(client, master, ok["id"], pid=kid, grado=10)["id"]
     r = client.post(f"/api/abilita/istanze/{iid}/specializzazioni", headers=master, json=concessa_nuova(
         iid, {"effetti": [{**CURA["effetti"][0], "trigger": {"evento": "quando_colpisce"}}]}))
-    assert r.status_code == 422 and "solo dei miracoli" in r.json()["detail"]
+    assert r.status_code == 201, r.text
 
 
-def test_miracle_damage_type_comes_from_the_god_domain(client, master):
+def test_miracle_damage_without_a_type_takes_the_god_domain(client, master):
+    """D41 con D200: un danno di un miracolo che non indica un tipo prende il dominio del dio, scritto quando si salva;
+    un tipo scelto fra quelli ammessi resta (i casi di D200 sono in test_pacchetto_c.py)."""
     c = cat(client, master)
     castigo = {"v": 1, "tipo": "miracolo", "effetti": [
-        {"azione": {"op": "danno"}, "formula": {"base": "potenza", "pct": 100, "tipo": "Ignis"}},        # scritto a mano: non conta
+        {"azione": {"op": "danno"}, "formula": {"base": "potenza", "pct": 100}},
+        {"azione": {"op": "danno"}, "formula": {"base": "potenza", "pct": 10, "tipo": "Ignis"}},
         {"bersaglio": {"lato": "alleato"}, "azione": {"op": "cura"}, "formula": {"base": "potenza", "pct": 50, "tipo": "magico"}}]}
     aid = crea(client, master, tipo="miracolo", nome="Castigo", dio_id=dio(c, "Luxor"), mech=castigo, potenza_a=80, potenza_b=0.5)["id"]
     with SessionLocal() as db:
         a = db.get(Abilita, aid)
         luce = AB.definizione(db, aid)["dominio_id"]
-        assert a.mech["effetti"][0]["formula"]["tipo"] == TD.rif_voce(luce) and a.mech["effetti"][1]["formula"]["tipo"] == "magico"
+        assert [e["formula"]["tipo"] for e in a.mech["effetti"]] == [TD.rif_voce(luce), "voce:" + str(sfera_id(c, "Ignis")), "magico"]
     d = next(x for x in cat(client, master)["abilita"] if x["id"] == aid)
     assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Luce" and d["tipi_danno"] == ["Luce"]
-    # cambia il dio: cambia il tipo di danno (un dio dell'Ombra)
-    ombra = next(g for g in c["dei"] if g["dominio"] == "Ombra")
-    d = next(x for x in client.patch(f"/api/abilita/{aid}", json={"dio_id": ombra["id"]}, headers=master).json()["abilita"] if x["id"] == aid)
-    assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Ombra"
-    # anche ciò che una variante aggiunge fa danno del dominio del dio
-    kid = kelvin_id(client, master)
-    iid = dai(client, master, aid, pid=kid)["id"]
-    r = client.post(f"/api/abilita/istanze/{iid}/varianti", headers=master,
-                    json={"mech": {"effetti": [{"azione": {"op": "danno"}, "formula": {"base": "potenza", "pct": 20, "tipo": "Vis"}}]}})
-    assert r.status_code == 201, r.text
-    assert nodo(r.json(), iid)["mech_nomi"]["effetti"][2]["formula"]["tipo"] == "Ombra"
 
 
 def test_sheet_shows_the_power_with_the_bearer_faith(client, master, p1):

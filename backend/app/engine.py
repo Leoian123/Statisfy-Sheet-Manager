@@ -98,7 +98,7 @@ from . import catalogo as catalogo_voci
 from . import status as ST
 from . import tipi_danno as TD
 from . import applicazione as AP
-from .mech import BASE_POTENZA, GRADO_SFERA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
+from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
 from .rules import tetti as rules_tetti
 
@@ -833,6 +833,25 @@ def grado_sfera(ab: dict | None, rif) -> float:
     return num(gradi.get(str(vid)))
 
 
+def statistica_di(ab: dict | None, rif) -> float:
+    """**La statistica di chi usa** per le formule che la leggono (D193): il totale che chi ha preparato l'abilità ha
+    letto dalla scheda (`ab["statistiche"]` = {id della statistica: totale}, app/uso.py). 0 se chi usa non la ha (una
+    creatura non ha statistiche), come la Fede di chi non crede (D16)."""
+    vid = TD.voce_di(rif)
+    return num(((ab or {}).get("statistiche") or {}).get(str(vid))) if vid is not None else 0.0
+
+
+def con_miracolo(passiva: dict, m: Mech, in_uso: dict | None) -> dict:
+    """**La passiva `passiva` che aggiunge i suoi effetti all'azione compiuta con `in_uso`** (D112), pronta per
+    `run_effects`. Se l'abilità in uso è un miracolo (porta la sua potenza), l'effetto aggiunto può avere come base la
+    potenza di quel miracolo (D199): la passiva la legge da `_miracolo`. È la sola via, per gli effetti «al lancio»,
+    i rider e gli effetti «dopo un'abilità»."""
+    out = {**passiva, "_m": m}
+    if (in_uso or {}).get("potenza") is not None:
+        out["_miracolo"] = {k: in_uso.get(k) for k in ("nome", "potenza", "grado", "abilita_id", "istanza_id")}
+    return out
+
+
 def voci_di(ab: dict | None) -> list:
     """La definizione dell'abilità e quelle da cui deriva (D64): per ciò che una meccanica cita vale l'abilità
     richiesta e ogni sua specializzazione."""
@@ -924,7 +943,7 @@ def effetti_aggiunti(ctx: "Ctx", actor: dict, ab: dict, chosen: list[str], roll_
         effs = [e for e in om.effetti if e.trigger.evento == "al_lancio"]
         if effs:
             ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
-            run_effects(ctx, actor, effs, chosen, {**other, "_m": om}, "agg." + kid(other), roll_hit)
+            run_effects(ctx, actor, effs, chosen, con_miracolo(other, om, ab), "agg." + kid(other), roll_hit)
 
 
 def senza_valori(w: dict) -> dict:
@@ -1155,6 +1174,8 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         mult = eff_lv
     elif f.molt == GRADO_SFERA:  # D63: il grado del paradigma scelto per quella sfera; chi non l'ha studiata, 0
         mult = grado_sfera(ab, f.sfera)
+    elif f.molt == STATISTICA:  # D193: coefficiente × la statistica di chi usa; chi non la ha, 0
+        mult = num(f.coeff) * statistica_di(ab, f.stat)
     elif f.molt != "nessuno":
         mult = num(stat(src, f.molt, ctx.s, ctx.valori_di(src))) or 1
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
@@ -1173,7 +1194,16 @@ def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label:
     status addosso a chi invoca si leggono qui dallo stato, dal vivo (per esempio il favore, o lo sfavore, del dio:
     uno status con un modificatore sulla potenza). Nessun moltiplicatore di chi lancia, nessun requisito, nessun
     blocco: senza Fede e senza modificatori la potenza è `a`.
-    Restano le scale dell'effetto (stack, grado…) e, dopo, i modificatori del bersaglio come per ogni altro effetto."""
+    Restano le scale dell'effetto (stack, grado…) e, dopo, i modificatori del bersaglio come per ogni altro effetto.
+    **D199**: l'effetto che un'abilità passiva aggiunge a un miracolo in uso ha la potenza di quel miracolo
+    (`ab["_miracolo"]`, `con_miracolo`): grado, Fede e modificatori sono quelli del miracolo. Una passiva che lo usa
+    fuori da un miracolo non ha una potenza: l'effetto vale 0, e il registro lo dice."""
+    if (ab or {}).get("potenza") is None and (ab or {}).get("_miracolo"):
+        ab = ab["_miracolo"]
+    elif (ab or {}).get("potenza") is None and (ab or {}).get("_m") is not None and ab["_m"].tipo == "passiva":
+        ctx.log(f"{ab.get('nome') or 'La passiva'}: nessun miracolo in uso da cui prendere la potenza, l'effetto vale 0 "
+                "(D199).", "avviso")
+        return 0.0
     p = (ab or {}).get("potenza")
     if not isinstance(p, dict) or p.get("a") is None and p.get("b") is None:
         ctx.log(f"{(ab or {}).get('nome') or 'Il miracolo'} non ha la potenza definita nel catalogo: l'effetto vale 0.", "avviso")
@@ -1696,6 +1726,30 @@ def origine_cb(s: dict, st: dict) -> dict | None:
     return None
 
 
+PORTATA = catalogo_voci.PORTATA
+
+
+def raggiunge(s: dict, c: dict, st: dict) -> bool:
+    """**La portata (D192)**: l'istanza mantenuta `st` nasce da un'abilità che raggiunge `c` ovunque si trovi? Sì se
+    `c` possiede un'abilità passiva con il comportamento «portata» che indica quell'abilità, o una da cui deriva (D64).
+    Allora ciò che lei mantiene su `c` non finisce perché non sono più insieme. Una passiva con una condizione d'uso
+    non dà portata fuori da un'azione (`vale_con`)."""
+    voce = (st.get("abilita") or {}).get("voce")
+    if voce is None:
+        return False
+    catena = {voce}
+    o = origine_cb(s, st)
+    ist = (st.get("abilita") or {}).get("istanza")
+    a = next((x for x in (o or {}).get("abilita") or [] if ist is not None and x.get("istanza_id") == ist), None)
+    catena |= set((a or {}).get("antenati") or ())
+    for ab in c.get("abilita") or []:
+        comp = ab.get("comportamenti") or {}
+        if PORTATA in (comp.get("flags") or ()) and vale_con(None, ab) \
+                and catena & set((comp.get("dati") or {}).get(PORTATA) or ()):
+            return True
+    return False
+
+
 def _della_abilita(c: dict, st: dict, chiave: str) -> bool:
     """L'istanza mantenuta nasce dall'abilità di `c` indicata con la sua chiave nello scontro?"""
     fo = st.get("finche_origine") or {}
@@ -1706,16 +1760,19 @@ def _della_abilita(c: dict, st: dict, chiave: str) -> bool:
     return str(fo.get("chiave") or "").lower() == str(chiave).lower()
 
 
-def lascia_mantenuti(ctx: Ctx, c: dict, su_se: bool = True, chiave: str | None = None) -> list[dict]:
+def lascia_mantenuti(ctx: Ctx, c: dict, su_se: bool = True, chiave: str | None = None,
+                     lontano: bool = False) -> list[dict]:
     """**`c` smette di mantenere** gli status che mantiene (D124): si tolgono da ogni combattente (da `c` stesso solo
-    con `su_se`). `chiave` = solo quelli di quell'abilità. Ritorna le istanze tolte."""
+    con `su_se`). `chiave` = solo quelli di quell'abilità. `lontano` = finiscono perché non sono più insieme (D126):
+    restano su chi l'abilità raggiunge ovunque (la portata, D192). Ritorna le istanze tolte."""
     s = ctx.s
     tutti = []
     for x in (s.get("combattenti") or {}).values():
         if x is c and not su_se:
             continue
         via = remove_status(x, lambda st: origine_cb(s, st) is c
-                            and (chiave is None or _della_abilita(c, st, chiave)))
+                            and (chiave is None or _della_abilita(c, st, chiave))
+                            and not (lontano and raggiunge(s, x, st)))
         if via:
             ctx.log_nomi(via, f"{x['nome']}: finisce ciò che {c['nome']} manteneva (", ").")
             tutti += via
@@ -1724,9 +1781,15 @@ def lascia_mantenuti(ctx: Ctx, c: dict, su_se: bool = True, chiave: str | None =
 
 def smetti_di_mantenere(state: dict, cid: str, chiave: str) -> dict:
     """Il combattente smette volontariamente di mantenere gli status di una sua abilità (D124): si tolgono da tutti,
-    lui compreso. Se non ne manteneva nessuno lo dice."""
+    lui compreso. Se non ne manteneva nessuno lo dice. **D190**: ciò che applica un'abilità passiva (un'aura) non si
+    smette: smettere vale per ciò che mantiene un'abilità attiva."""
     ctx = Ctx(state, None, None)
     c = C(state, cid)
+    ab = ability(c, chiave)
+    if ab is not None and (ab.get("tipo_abilita") == "passiva"
+                           or bool(ab.get("mech") or ab.get("_m")) and mech_of(ab).tipo == "passiva"):
+        raise EngineError(f"Ciò che applica «{ab.get('nome') or chiave}», un'abilità passiva, non si smette (D190): "
+                          "finisce se chi lo mantiene cade, perde l'abilità o esce, oppure lo toglie il Master.")
     if not lascia_mantenuti(ctx, c, su_se=True, chiave=chiave):
         raise EngineError(f"{c['nome']} non mantiene nessuno status con questa abilità.")
     return {"esito": "ok"}
@@ -1747,8 +1810,9 @@ def esce(state: dict, cid: str) -> dict:
     if (current(state) or {}).get("id") == cid and len(state.get("ordine") or []) > 1:
         next_turn(state)
     c["mantenuti"] = []
-    lascia_mantenuti(ctx, c, su_se=False)
-    via = remove_status(c, lambda st: origine_cb(state, st) not in (None, c))
+    lascia_mantenuti(ctx, c, su_se=False, lontano=True)
+    # D192: ciò che lo raggiunge ovunque (la sua portata) resta
+    via = remove_status(c, lambda st: origine_cb(state, st) not in (None, c) and not raggiunge(state, c, st))
     if via:
         ctx.log_nomi(via, f"{c['nome']} perde ", " (non è più insieme a chi li manteneva).")
     c["uscito"] = True
@@ -2419,15 +2483,15 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         for r in mech_of(other).rider:
             if r.effetto and _tag(r.etichetta) in my_tags:
                 ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
-                run_effects(ctx, actor, [r.effetto], chosen, {**other, "_m": mech_of(other)}, "rider." + kid(other),
-                            False, only_event=None)
+                run_effects(ctx, actor, [r.effetto], chosen, con_miracolo(other, mech_of(other), ab),
+                            "rider." + kid(other), False, only_event=None)
     # Abilità che ascoltano un lancio specifico
     for o_ab, om in listeners(actor):
         for e in om.effetti:
             if e.trigger.evento == "dopo_abilita" and kid(o_ab) != kid(ab) and vale(ctx, actor, o_ab) \
                     and cita(e.trigger.abilita, kid(ab), voci_di(ab), my_tags):
                 ctx.log(f"{o_ab['nome']} si attiva dopo {ab['nome']}.", "trigger")
-                run_effects(ctx, actor, [e], chosen, {**o_ab, "_m": om}, "dopo", False, only_event=None)
+                run_effects(ctx, actor, [e], chosen, con_miracolo(o_ab, om, ab), "dopo", False, only_event=None)
     kind = "lancio" if m.tipo in ("incantesimo", "miracolo") else "attacco"
     enemy_acted(ctx, actor, kind)
     drain(ctx)

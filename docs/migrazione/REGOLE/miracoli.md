@@ -20,8 +20,8 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - I domini sono un albero, come le sfere: un dominio può derivare da un altro. Ogni dominio è di un dio solo e ogni dio ha il suo (D152). — test: `test_d152.py::test_the_database_enforces_one_domain_per_god_and_a_real_parent`, `test_d152.py::test_every_starting_god_has_its_own_domain_found_by_key`
 - Seed: «Luce» è il dominio di Luxor, «Ombra» quello di Umbranis. Gli altri dei sono loro figli, con domini derivati: Solaria «Sole», Verdania «Natura», Ferrum «Forgia» (da Luce); Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» (da Ombra). Sono valori di partenza: il Master li rinomina (D152). — test: `test_d152.py::test_every_starting_god_has_its_own_domain_found_by_key`, `test_d152.py::test_the_seed_and_the_revisions_give_the_same_tree`
 - Vale la derivazione: il danno di un dominio derivato è anche danno del suo genitore. Il danno del Sole è anche Luce: una resistenza alla Luce lo riduce, una all'Ombra no (D41, D152). Vedi modificatori. — test: `test_d152.py::test_sun_damage_is_light_damage_and_a_shadow_resistance_does_not_cover_it`
-- Il tipo di danno di un miracolo è il dominio del suo dio: si deriva, non si scrive a mano. Vale anche per il danno che una variante aggiunge (D41). — test: `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`
-- Tutto punta per id: se il dio di un miracolo cambia, o il dio cambia dominio, il tipo di danno del miracolo segue senza toccare il miracolo; rinominare un dio o un dominio non cambia ciò che è stato salvato (D16, D41). — test: `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`, `test_editor_catalogo.py::test_renaming_a_god_or_a_domain_keeps_what_was_saved`
+- Un danno di un miracolo che non indica un tipo prende il dominio del suo dio, scritto quando si salva (D41, D200). Vale anche per il danno che una variante aggiunge. — test: `test_passo7d.py::test_miracle_damage_without_a_type_takes_the_god_domain`, `test_pacchetto_c.py::test_a_miracle_variant_is_a_source_and_its_damage_type_is_chosen_among_the_god_types`
+- Tutto punta per id: rinominare un dio o un dominio non cambia ciò che è stato salvato (D16, D41). — test: `test_editor_catalogo.py::test_renaming_a_god_or_a_domain_keeps_what_was_saved`
 - Un dominio è un tipo di danno come una sfera o uno status: resistenze e vulnerabilità vi puntano con lo stesso riferimento (D41). Vedi modificatori. — test: `test_editor_catalogo.py::test_domains_and_gods_editor`
 - È originario il dio il cui dominio non deriva da nessuno: lo dice l'albero dei domini, il dio non ha un campo per dirlo (D155). — test: `test_d153_d158.py::test_gods_have_no_original_flag_the_domain_tree_says_it`, `test_d153_d158.py::test_revision_0048_goes_back_and_forth`
 - Un dio nuovo nasce con un dominio suo. Il nome del dominio è obbligatorio: senza, il dio non si salva; non c'è un nome di partenza (D152, D158). — test: `test_d153_d158.py::test_without_the_name_of_its_domain_a_god_is_not_saved`, `test_d152.py::test_a_new_god_is_born_with_its_own_domain_derived_from_light`
@@ -30,7 +30,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Dio e dominio si archiviano e si ripristinano separatamente. Archiviando o ripristinando l'uno, l'editor avvisa e propone di fare lo stesso con l'altro; decide il Master (D156). — test: `test_d153_d158.py::test_god_and_domain_are_archived_separately`, `frontend/tests/d155_d156.test.ts`
 - Il dio è una fonte: concede miracoli, abilità e status a chi gli è devoto. La devozione la assegna il Master, a un PG o a un PNG, anche per più dei (D16, D137). Vedi fonti e concessioni, «Dei e devozione». — test: `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it`, `test_d137.py::test_two_gods_at_once_each_give_their_grants`, `test_d137.py::test_an_npc_can_be_devoted_and_receives_the_grants`
 - Il rapporto con il dio è un contesto facoltativo che il Master può annotare quando concede qualcosa a un miracolo; non è una formula e non entra in nessun calcolo (D2, D16). — test: `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
-- Il tipo di danno di un miracolo, e degli effetti che le sue varianti aggiungono, si sceglie quando lo si scrive e resta quello. Si sceglie solo fra i tipi di sistema, le sfere, il dominio del dio e tutto il ramo che ne deriva; non i domini fratelli né i loro rami (D41, D200). — test: da scrivere
+- Il tipo di danno di un miracolo, e degli effetti che le sue varianti aggiungono, si sceglie quando lo si scrive e resta quello. Si sceglie solo fra i tipi di sistema, le sfere, il dominio del dio e tutto il ramo che ne deriva; non i domini fratelli né i loro rami (D41, D200). Cambiare il dio non cambia il tipo scritto; un dio che non lo ammette è rifiutato. — test: `test_pacchetto_c.py::test_a_miracle_damage_type_is_chosen_among_the_god_types_and_stays_written`, `test_pacchetto_c.py::test_a_miracle_variant_is_a_source_and_its_damage_type_is_chosen_among_the_god_types`
 
 ## La Fede
 
@@ -40,7 +40,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - La Fede è un totale come le altre statistiche: i modificatori la cambiano, e con lei la potenza. «−10% a tutte le statistiche» e la debolezza della morte abbassano anche la Fede (D9, D72). Vedi modificatori. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`
 - Nella potenza di un miracolo la Fede conta tutta, compresa quella data dagli oggetti: è il totale della statistica, con la colonna «Oggetti», come per ogni altra (D140). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_an_item_with_faith_raises_the_miracle_power`
 - La Fede determina la potenza dei miracoli. Le formule degli incantesimi non hanno la scala della Fede (D16, D27). — test: `test_passo7d.py::test_power_base_only_in_miracles_and_needs_both_numbers`
-- Anche un'abilità che non è un miracolo può leggere la Fede di chi la usa nella formula di un effetto, come ogni altra statistica (D193). Vedi abilità. — test: da scrivere
+- Anche un'abilità che non è un miracolo può leggere la Fede di chi la usa nella formula di un effetto, come ogni altra statistica (D193). Vedi abilità. — test: `test_pacchetto_c.py::test_a_formula_reads_a_stat_of_the_user_by_id_with_a_coefficient`
 
 ## La potenza
 
@@ -98,7 +98,8 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 - Una variante di miracolo la concede solo il Master: è il dio a donarla. Il giocatore non la propone (D1, D16, D32). Che cos'è una variante: vedi abilità. — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 - Specializzazione, ciclo, riapprendere e fusione valgono come per ogni abilità che cresce (D16, D62, D100). Vedi abilità e scambio di progresso. — test: `test_d61_d73.py::test_two_instances_of_a_spell_at_x_are_worth_twenty_and_a_miracle_too`
-- Un effetto che una variante (o un'altra passiva) aggiunge a un miracolo in uso può avere come base la potenza di quel miracolo (D199). — test: da scrivere
+- Un effetto che una variante (o un'altra passiva) aggiunge a un miracolo in uso può avere come base la potenza di quel miracolo: la Fede di chi lo invoca, il grado e i modificatori del miracolo (D199). — test: `test_pacchetto_c.py::test_an_effect_added_to_a_miracle_in_use_uses_the_power_of_that_miracle`
+- La variante di un miracolo è una fonte come ogni variante, anche quando usa la potenza o infligge danno (D113, D199, D200). — test: `test_pacchetto_b.py::test_a_miracle_variant_using_its_power_is_a_source_too`
 
 ## Dati di partenza
 
@@ -110,8 +111,7 @@ Nessuna voce.
 
 ## Da fare nel programma
 
-- **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica scritta sull'istanza, finché non arrivano D199 (una passiva usa la potenza del miracolo in uso) e D200 (il tipo di danno si sceglie scrivendo la variante). Le altre varianti di un miracolo sono già fonti (D113). Vedi abilità.
-- **D199** la potenza negli effetti aggiunti a un miracolo; **D200** il controllo dei tipi di danno ammessi; **D193** la Fede nelle formule delle altre abilità.
+- Niente, per ora.
 
 ## Regole senza test
 

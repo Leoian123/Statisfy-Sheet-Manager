@@ -1037,6 +1037,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     # danno gli usi per ricarica dell'uso e la potenza di un miracolo; la Fede si legge solo se c'è un miracolo
     tutti = MOD.del_portatore(db, p)
     fissi, fede = calcolo.senza_vivi(tutti), None
+    totali: dict[str, float] | None = None  # D193: le statistiche di chi usa, solo se una formula ne legge una
     quante: dict[int, int] = {}
     for r in righe:
         quante[r.oggetto_id] = quante.get(r.oggetto_id, 0) + 1
@@ -1074,6 +1075,9 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
             continue
         salvata = MECH.dump(m)
         nomi = AB.mech_con_nomi(tab, salvata) or {}
+        lette = [TD.voce_di(x) for x in MECH.statistiche_citate(salvata) if TD.voce_di(x) is not None]  # D193
+        if lette and totali is None:
+            totali = PA.statistiche_di(db, p, tutti)
         visti[o.voce_id] = visti.get(o.voce_id, 0) + 1
         nome = o.voce.nome if catalogo.norm(a.voce.nome) == o.voce.nome_norm else f"{o.voce.nome}: {a.voce.nome}"
         if quante[o.voce_id] > 1:
@@ -1092,6 +1096,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
                     **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
                     **({"potenza": potenza} if potenza is not None else {}),
+                    **({"statistiche": {str(i): (totali or {}).get(str(i), 0) for i in lette}} if lette else {}),
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})

@@ -415,17 +415,17 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {!FORMULA_OPS.includes(op) &&
             <Check label="Usa una formula" checked={!!f} onChange={(v) => up((e) => { if (v) e.formula = defaultFormula(k.kind); else delete e.formula; })} />}
           {f && <>
-            <Sel label="Base" value={f.base} opts={entries(vocab.bases).filter(([b]) => b === f.base || (k.kind === "miracolo" ? b !== "incantesimo" && b !== "arma" : b !== "potenza"))} onChange={(v) => up((e) => {
+            <Sel label="Base" value={f.base} opts={entries(vocab.bases).filter(([b]) => b === f.base || (k.kind === "miracolo" ? b !== "incantesimo" && b !== "arma" : k.kind === "passiva" || b !== "potenza"))} onChange={(v) => up((e) => {
               const o = e.formula!;
               const nf: MechFormula = { base: v as MechFormula["base"] };
-              for (const key of ["molt", "tipo", "penetrazione"] as const) if (o[key] !== undefined) (nf as unknown as Obj)[key] = o[key];
-              if (v === "incantesimo" || v === "arma" || v === "potenza") delete nf.molt;
+              for (const key of ["molt", "tipo", "penetrazione", "stat", "coeff"] as const) if (o[key] !== undefined) (nf as unknown as Obj)[key] = o[key];
+              if (v === "incantesimo" || v === "arma" || v === "potenza") { delete nf.molt; delete nf.stat; delete nf.coeff; }
               if (v === "potenza") nf.pct = 100;
               e.formula = nf;
             })} />
             {f.base === "potenza" &&
               <Num label="Della potenza" unit="%" min={0} max={1000} value={f.pct} ph="100"
-                title="Quanta parte della potenza del miracolo (a + b × Fede) usa questo effetto. Vuoto = 100%." onChange={(v) => setF("pct", v)} />}
+                title={k.kind === "passiva" ? "Quanta parte della potenza del miracolo in uso usa l'effetto che questa passiva aggiunge (D199). Fuori da un miracolo vale 0. Vuoto = 100%." : "Quanta parte della potenza del miracolo (a + b × Fede) usa questo effetto. Vuoto = 100%."} onChange={(v) => setF("pct", v)} />}
             {f.base === "fissa" && <Num label="Valore" value={f.min} ph="0" onChange={(v) => setF("min", v)} />}
             {f.base === "intervallo" && <>
               <Num label="Min" value={f.min} ph="0" onChange={(v) => setF("min", v)} />
@@ -444,13 +444,20 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
                   const nf = { ...(e.formula ?? f) };
                   if (v === "nessuno") delete nf.molt; else nf.molt = v as MechFormula["molt"];
                   if (v !== "grado_sfera") delete nf.sfera;
+                  if (v !== "statistica") { delete nf.stat; delete nf.coeff; }
                   e.formula = nf;
                 })} />}
             {f.molt === "grado_sfera" && f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
               <span title="Di quale sfera si legge il grado: il nome o il codice (es. Vis). Vale il grado del nodo scelto al lancio per quella sfera, o la somma dei nodi combinati. Vuota = l'unica sfera dell'incantesimo; con più sfere va indicata.">
                 <Txt label="Sfera" value={f.sfera} ph="l'unica che ha" onChange={(v) => setF("sfera", v)} /></span>}
+            {f.molt === "statistica" && f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
+              <span title="Quale statistica di chi usa legge la formula (D193): il codice o il nome (es. FED per la Fede). Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
+                <Txt label="Statistica" value={f.stat} ph="es. FED" onChange={(v) => setF("stat", v)} />
+                <Num label="Coefficiente" value={f.coeff} ph="1" onChange={(v) => setF("coeff", v)} /></span>}
             {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
-              ? <span className="xs muted mc-nota" title="Il tipo di danno di un miracolo deriva dal dominio del suo dio: non si sceglie qui (D41)">Tipo: il dominio del dio</span>
+              ? <span title="D200: si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano; il server rifiuta gli altri. Vuoto = il dominio del dio. Scritto, resta quello.">
+                  <Sel label="Tipo di danno" value={f.tipo ?? ""} opts={[["", "Il dominio del dio"], ...vocab.damage_types.map((d) => [d, d] as Opt)]}
+                       onChange={(v) => setF("tipo", v)} /></span>
               : <Sel label={op === "danno" || op === "danno_e_cura" ? "Tipo di danno" : "Tipo"} value={f.tipo ?? ""}
                      opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />}
             <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />

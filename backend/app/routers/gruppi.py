@@ -10,7 +10,7 @@
   «finché l'origine lo mantiene» (dopo che il Master ne ha tolto uno a mano, o dopo una caduta in scontro).
 - `POST /api/gruppi/mantenuti/smetti`: chi mantiene degli status smette volontariamente di mantenerli (D124), fuori
   dagli scontri. Lo può fare il Master per chiunque e il giocatore per il proprio PG (in uno scontro: «Smetti di
-  mantenere» sulla plancia).
+  mantenere» sulla plancia). Ciò che applica un'abilità passiva non si smette (D190): indicarla è un errore (422).
 """
 from __future__ import annotations
 
@@ -138,7 +138,10 @@ def smetti(data: SmettiIn, user: User = Depends(current_user), db: Session = Dep
     p = db.get(SI.TIPI[data.tipo], data.id)
     if p is None or (user.role != "master" and not (isinstance(p, Character) and p.owner_id == user.id)):
         raise HTTPException(404, "Portatore non trovato.")
-    tolti = SI.smetti_di_mantenere(db, p, data.abilita_id)
+    try:
+        tolti = SI.smetti_di_mantenere(db, p, data.abilita_id)
+    except SI.IstanzaNonValida as e:  # D190: ciò che applica una passiva non si smette
+        raise HTTPException(422, str(e)) from None
     db.commit()
     if user.role != "master":  # D53: il giocatore non legge i nomi degli status che non vede
         tolti = [{k: x[k] for k in ("id", "portatore")} for x in tolti]

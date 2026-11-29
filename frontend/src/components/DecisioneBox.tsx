@@ -352,7 +352,7 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
         <div className="field"><span className="label">Meccanica</span>
           <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="miracolo"
             onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} /></div>
-        <span className="hint">Potenza = (1 + c × (grado − 1)) × (a + b × Fede). Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno è il dominio del dio.</span>
+        <span className="hint">Potenza = (1 + c × (grado − 1)) × (a + b × Fede). Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e il suo ramo; vuoto = il dominio del dio (D200).</span>
       </div>
     );
   }

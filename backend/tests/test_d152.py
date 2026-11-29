@@ -112,9 +112,12 @@ def test_a_miracle_of_a_child_god_deals_the_damage_of_its_own_domain(client, mas
     with SessionLocal() as db:
         solaria = dei.per_chiave(db, "solaria").voce_id
     ab = chiedi(client, master, "POST", "/api/abilita", 201, tipo="miracolo", nome="Raggio", dio_id=solaria,
-                mech=M(EFF("danno", F("fissa", tipo="Luce", min=10))))
+                mech=M(EFF("danno", F("fissa", tipo="Sole", min=10))))
     a = una(client.get("/api/abilita", headers=master).json()["abilita"], id=ab["id"])
-    assert a["tipi_danno"] == ["Sole"]
+    assert a["tipi_danno"] == ["Sole"] and a["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Sole"
+    # D200: il dominio genitore («Luce») non è del ramo di Solaria: non si sceglie
+    chiedi(client, master, "POST", "/api/abilita", 422, tipo="miracolo", nome="Raggio di Luce", dio_id=solaria,
+           mech=M(EFF("danno", F("fissa", tipo="Luce", min=10))))
 
 
 # ---------------------------------------------------------------- un dio nuovo, il genitore, il nome

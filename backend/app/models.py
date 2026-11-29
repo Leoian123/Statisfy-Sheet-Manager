@@ -1153,13 +1153,15 @@ class AbilitaDato(Base):
     (`tipo_danno_sistema` oppure `tipo_danno_voce_id`), la resistenza anche a **ogni tipo di danno** (`ogni_tipo`,
     scelto apposta: mai il valore predefinito); «Statistica modificata» su una statistica del catalogo
     (`statistica_id`) o su una derivata (`derivata`, chiave del vocabolario chiuso di app/rules.py); «Immunità» a uno
-    status del catalogo (`status_id`: vale anche per i suoi derivati e per il suo danno, D4, D41). Esattamente uno
-    dei sei. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce app/dati_comportamento.py, il
-    solo modulo che legge e scrive questa tabella."""
+    status del catalogo (`status_id`: vale anche per i suoi derivati e per il suo danno, D4, D41); «Portata» a
+    un'abilità del catalogo (`abilita_indicata_id`, D192: l'abilità raggiunge chi possiede la passiva ovunque si
+    trovi). Esattamente uno dei sette. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce
+    app/dati_comportamento.py, il solo modulo che legge e scrive questa tabella."""
     __tablename__ = "abilita_dato"
     __table_args__ = (
         CheckConstraint("(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) "
-                        "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) = 1", name="un_dato"),
+                        "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) "
+                        "+ (abilita_indicata_id IS NOT NULL) = 1", name="un_dato"),
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("ogni_tipo = 0 OR comportamento = 'resistenza'", name="ogni_tipo"),
@@ -1174,6 +1176,7 @@ class AbilitaDato(Base):
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
     derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
+    abilita_indicata_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
 
 
 class AggiuntaStatus(Base):
@@ -1295,6 +1298,9 @@ class PgAbilita(Base):
     # (con SQLite la foreign key si scrive comunque dentro la CREATE TABLE)
     particolarita_id: Mapped[int | None] = mapped_column(
         ForeignKey("particolarita.id", ondelete="CASCADE", use_alter=True), nullable=True, default=None, index=True)
+    # D198: i secondi dall'ultimo scatto del danno o della cura a turno di un'abilità passiva, fuori dagli scontri
+    # (0–5): come `status_istanza.scatto_s` per uno status perenne (D48). Lo scrive solo il tempo (app/status_istanze.py)
+    scatto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 class Particolarita(Base):
@@ -1303,8 +1309,9 @@ class Particolarita(Base):
     un'abilità del catalogo, passiva o attiva (`abilita_id`), e la concedono al personaggio (la sua istanza è la riga
     di `pg_abilita` con `particolarita_id`). La loro `mech` è vuota.
     `variante` = cambia come il personaggio usa la sua versione dell'abilità, prima della chiusura del ciclo (D32).
-    Un solo caso resta com'era: la variante di un miracolo che usa la potenza o infligge danno (`abilita_id` vuoto, e
-    `mech` **aggiunge** alla base: `pg_abilita.resta_sull_istanza`, domanda aperta all'autore).
+    Anche la variante di un miracolo che usa la potenza o infligge danno (D199, D200; la revisione 0054 ha convertito
+    quelle rimaste sull'istanza). Una variante con `abilita_id` vuoto e una `mech` che **aggiunge** alla base è solo un
+    dato scritto prima: si legge ancora così.
     `specializzazione` = nasce alla chiusura di un ciclo. Il database garantisce che una specializzazione abbia sempre
     `abilita_id` (CHECK `abilita`).
     `grado_nascita` e `ciclo`: il grado e il ciclo in cui è nata. `contesto_dio`: solo per i miracoli, un testo che il
@@ -1318,7 +1325,7 @@ class Particolarita(Base):
         CheckConstraint("grado_nascita >= 1", name="grado_nascita"),
         CheckConstraint("ciclo >= 1", name="ciclo"),
         # D112: una specializzazione concede sempre un'abilità del catalogo; D113 (revisione 0053): anche una variante,
-        # salvo il caso che resta scritto sull'istanza (`pg_abilita.resta_sull_istanza`)
+        # e con D199, D200 (revisione 0054) anche quella di un miracolo; il vincolo resta quello della 0053
         CheckConstraint("tipo <> 'specializzazione' OR abilita_id IS NOT NULL", name="abilita"),
         {"sqlite_autoincrement": True},
     )

@@ -416,6 +416,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     intensita = concessioni.intensita_di(db, {(x.get("concessa_da") or {}).get("concessione_id") for x in passive
                                               if comportamenti[x["id"]]}, p)
     out: list[dict] = []
+    totali: dict[str, float] | None = None  # D193: letti una volta, solo se una formula cita una statistica
     for x in conosciute:
         r = righe[x["id"]]
         # D62: il grado con cui l'abilità si usa è quello dell'abilità, con tutte le sue istanze. Più istanze della
@@ -462,6 +463,9 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
             continue
         salvata = MECH.dump(m)
         nomi = AB.mech_con_nomi(tab, salvata) or {}
+        lette = MECH.statistiche_citate(salvata)  # D193: le statistiche di chi usa che le formule leggono
+        if lette and totali is None:
+            totali = PA.statistiche_di(db, p)
         trees = alberi(db, p, r)
         # D63: il grado nelle sfere con il paradigma predefinito; l'azione porta quello scelto (`uso.sfere`)
         sfere = {str(t["sfera_id"]): sum(n["grado"] for n in t["nodi"] if n["id"] in t["predefinito"])
@@ -470,7 +474,9 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                     "descrizione": (x["mech_testo"] or x["descrizione"] or "")[:300],
                     "citate": _citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])},
-                    "paradigma": trees, **({"gradi_sfere": sfere} if sfere else {})})
+                    "paradigma": trees, **({"gradi_sfere": sfere} if sfere else {}),
+                    **({"statistiche": {str(TD.voce_di(x)): (totali or {}).get(str(TD.voce_di(x)), 0)
+                                        for x in lette if TD.voce_di(x) is not None}} if lette else {})})
     return out
 
 

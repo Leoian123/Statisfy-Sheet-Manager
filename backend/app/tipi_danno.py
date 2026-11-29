@@ -94,6 +94,21 @@ def tabella(sfere: Iterable[dict] = (), domini: Iterable[dict] = (), status: Ite
 VUOTA = tabella()  # senza catalogo (prove del solo motore): esistono solo i tre tipi di sistema
 
 
+def ammessi_miracolo(tab: dict | None, dominio_id: int | None) -> list[str]:
+    """**I tipi di danno ammessi in un miracolo del dio con quel dominio** (D200, precisa D41), nell'ordine in cui si
+    mostrano: i tre di sistema, le sfere, il dominio del dio e tutto il ramo che ne deriva (i domini la cui catena lo
+    comprende). Non i domini fratelli né ciò che deriva da loro, e non gli status. Un dio senza dominio: sistema e
+    sfere."""
+    tab = tab or VUOTA
+    dom = rif_voce(dominio_id) if dominio_id is not None else None
+    out = []
+    for rif in tab["ordine"]:
+        t = tab["tipi"][rif]
+        if t["origine"] in ("sistema", "sfera") or (dom is not None and t["origine"] == "dominio" and dom in t["catena"]):
+            out.append(rif)
+    return out
+
+
 def risolvi(tab: dict | None, testo) -> str | None:
     """Il riferimento del tipo di danno indicato da `testo`: un riferimento già pronto, oppure il nome scritto in una
     meccanica o arrivato dalle API (maiuscole, accenti e spazi doppi non contano). None se non è un tipo di danno.

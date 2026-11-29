@@ -1014,6 +1014,34 @@ def _prossimo_scatto(st: dict) -> int | None:
     return d - rules.TURNO_SECONDI * (ST.turni_di(d) - 1)
 
 
+TICK = ("tick_danno", "tick_cura")
+
+
+def _con_passive_a_turno(db: Session, p: Portatore) -> bool:
+    return isinstance(p, (Character, Npc)) and p.id is not None and any(PA.ha_flag(db, p, f) for f in TICK)
+
+
+def passive_a_turno(db: Session, p: Portatore) -> list[dict]:
+    """**I danni e le cure a turno delle abilità passive del portatore, fuori dagli scontri** (D198, estende D48):
+    ognuna nella forma di uno status perenne (`engine.come_status`, la stessa che il motore usa a inizio turno), con
+    l'intensità con cui la fonte concede la passiva e il tipo del suo dato (D121, D127). Una passiva non scade: scatta
+    ogni 6 secondi finché il portatore la ha, contando i secondi dall'ultimo scatto sulla sua istanza
+    (`pg_abilita.scatto_s`). Una passiva con una condizione d'uso vale solo durante un'azione (D112): qui no."""
+    if not _con_passive_a_turno(db, p):
+        return []
+    from . import uso as USO  # import locale: uso usa questo modulo
+    out = []
+    for ab in USO.per_motore(db, p):
+        if not any(f in ((ab.get("comportamenti") or {}).get("flags") or ()) for f in TICK):
+            continue
+        x = E.come_status({"abilita": [ab]}, ab)
+        if x is None or not any((x.get("mod") or {}).get(f) for f in TICK):
+            continue
+        r = db.get(PgAbilita, ab["istanza_id"])
+        out.append({**x, "pg_abilita_id": ab["istanza_id"], "scatto_s": int(r.scatto_s or 0) if r is not None else 0})
+    return out
+
+
 class Scorrere:
     """Il tempo che passa per un portatore che ha addosso un danno o una cura a turno (D48, D39).
     Lavora su una copia degli status, nella forma del motore, e fa scattare ogni status con `engine.scatto_status`:
@@ -1030,13 +1058,15 @@ class Scorrere:
         self.applicati: list[dict] = []  # ciò che «alla scadenza applica» ha messo addosso (D113 §6)
         self.totali: dict[int, dict] = {}  # id dell'istanza → {nome, nascosto, status_id, scatti, hp}
         self.a_terra = False
+        # D198: i danni e le cure a turno delle abilità passive del portatore, nella forma di uno status perenne
+        self.passive = passive_a_turno(db, p)
 
     def a_scatti(self) -> bool:
-        return any(_a_scatti(st) for st in self.cb["status"])
+        return any(_a_scatti(st) for st in [*self.cb["status"], *self.passive])
 
     def prossimo(self) -> int | None:
         """Fra quanti secondi c'è il prossimo scatto; None se non ne restano."""
-        tempi = [t for t in (_prossimo_scatto(st) for st in self.cb["status"]) if t is not None]
+        tempi = [t for t in (_prossimo_scatto(st) for st in [*self.cb["status"], *self.passive]) if t is not None]
         return min(tempi) if tempi else None
 
     def durata_minima(self) -> int | None:
@@ -1054,7 +1084,7 @@ class Scorrere:
         scontro dove le durate scalano a fine turno), poi le durate scalano. `hp` = i punti vita del portatore adesso
         (None = non ne ha: gli scatti non hanno su cosa agire). Ritorna gli HP dopo."""
         cb = self.cb
-        scattano = [st for st in cb["status"] if _prossimo_scatto(st) == secondi]
+        scattano = [st for st in [*cb["status"], *self.passive] if _prossimo_scatto(st) == secondi]
         if scattano:
             prima = [st for st in cb["status"] if (ST.durata_di(st) or secondi) < secondi]
             for st in prima:  # scade prima dello scatto: il tempo che avanza oltre la scadenza (D113 §6)
@@ -1067,7 +1097,7 @@ class Scorrere:
                 cb["hp"], cb["hp_max"] = float(hp), float(hp_max or 0)
                 for st in scattano:
                     cb["vivo"] = cb["hp"] > 0
-                    if not cb["vivo"] or not any(st is x for x in cb["status"]):
+                    if not cb["vivo"] or not any(st is x for x in [*cb["status"], *self.passive]):
                         continue
                     era = cb["hp"]
                     E.scatto_status(ctx, cb, st)
@@ -1088,7 +1118,7 @@ class Scorrere:
     def salta(self, secondi: int) -> None:
         """Le durate scalano di `secondi` senza scatti (chi guida sa che in questo tempo non cambia nulla)."""
         cb = self.cb
-        for st in cb["status"]:
+        for st in [*cb["status"], *self.passive]:  # D198: una passiva non scade, scatta come uno status perenne
             if _a_scatti(st) and ST.durata_di(st) is None:
                 st["scatto_s"] = (int(st.get("scatto_s") or 0) + secondi) % rules.TURNO_SECONDI
         cb["status"], scaduti = ST.passa(cb["status"], secondi)
@@ -1113,6 +1143,11 @@ class Scorrere:
             r = righe.get(st.get("istanza"))
             if r is not None and r.scatto_s != int(st.get("scatto_s") or 0):
                 modifica(db, r, scatto_s=int(st.get("scatto_s") or 0))
+        for x in self.passive:  # D198: i secondi dall'ultimo scatto della passiva, sulla sua istanza
+            r = db.get(PgAbilita, x["pg_abilita_id"])
+            if r is not None and int(r.scatto_s or 0) != int(x.get("scatto_s") or 0):
+                r.scatto_s = int(x.get("scatto_s") or 0) % rules.TURNO_SECONDI
+        db.flush()
         scaduti = [{"id": st.get("istanza"), "status_id": st.get("status_id"), "nome": st["nome"],
                     "nascosto": bool(st.get("nascosto"))} for st in self.scaduti]
         if scaduti:
@@ -1126,8 +1161,9 @@ class Scorrere:
 
 def scorrere(db: Session, p: Portatore) -> Scorrere | None:
     """Lo stato di lavoro per far passare il tempo a chi ha addosso un danno o una cura a turno; None se non ne ha
-    (allora le durate scalano e basta: `passa_tempo`)."""
-    if not _righe(db, p):
+    (allora le durate scalano e basta: `passa_tempo`). D198: anche chi possiede un'abilità passiva con un danno o una
+    cura a turno."""
+    if not _righe(db, p) and not _con_passive_a_turno(db, p):
         return None
     sc = Scorrere(db, p)
     return sc if sc.a_scatti() else None
@@ -1268,6 +1304,25 @@ def _abilita_di(db: Session, r: StatusIstanza) -> int | None:
     return ist.abilita_id if ist is not None else r.origine_voce_id
 
 
+def raggiunto_da(db: Session, p: Portatore | None, abilita_id: int | None) -> bool:
+    """**La portata (D192)**: l'abilità `abilita_id` raggiunge il portatore ovunque si trovi? Sì se possiede
+    un'abilità passiva con il comportamento «portata» che la indica, per id, lei o una da cui deriva (D64: indicare
+    «Invoca» comprende le sue specializzazioni). La porta il bersaglio, da qualunque fonte (D112). Una passiva con una
+    condizione d'uso vale solo durante un'azione (D112): fuori da lì non dà portata."""
+    from . import abilita as AB, catalogo, dati_comportamento as DC  # import locale: si leggono solo qui
+    if abilita_id is None or not isinstance(p, (Character, Npc)) or p.id is None:
+        return False
+    righe = PA._righe(db, p)
+    flags = catalogo.flag_di(db, {r.abilita_id for r in righe})
+    con = [a for a, f in flags.items() if catalogo.PORTATA in f
+           and (AB.per_id(db, a) is not None and AB.per_id(db, a).vale_usando_id is None)]
+    if not con:
+        return False
+    dati = DC.di(db, con)
+    indicate = {e["abilita_id"] for a in con for e in (dati.get(a) or {}).get(catalogo.PORTATA) or []}
+    return bool(indicate & set(AB.catena(db, abilita_id)))
+
+
 def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | None:
     """**Perché uno status «finché l'origine lo mantiene» non è più mantenuto** (D124), oppure None se lo è ancora:
     l'origine non c'è più o è morta (un esemplare non vivo, un combattente a terra nello scontro in corso), ha perso
@@ -1290,7 +1345,8 @@ def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | N
         voce = db.get(Voce, r.origine_voce_id)
         if voce is not None and voce.tipo == "abilita" and PA.conosce(db, origine, voce.id) is None:
             return f"{nome} non ha più «{voce.nome}»"
-    if not gruppi.insieme(db, chi_porta, origine, stato):
+    if not gruppi.insieme(db, chi_porta, origine, stato) and not raggiunto_da(db, chi_porta, _abilita_di(db, r)):
+        # D192: uno nello scontro e l'altro no non sono insieme; la portata del portatore tiene ciò che lo raggiunge
         return f"{nome} non è più insieme a {nome_di(chi_porta)}"
     return None
 
@@ -1322,13 +1378,28 @@ def controlla_mantenuti(db: Session) -> list[dict]:
     return out
 
 
+def _da_passiva(db: Session, abilita_id: int) -> bool:
+    """L'abilità del catalogo con quell'id è un'abilità passiva (D190)?"""
+    voce = db.get(Voce, abilita_id)
+    return voce is not None and voce.tipo == "abilita" and voce.sottotipo == "passiva"
+
+
 def smetti_di_mantenere(db: Session, origine: Portatore, abilita_id: int | None = None) -> list[dict]:
     """**L'origine smette volontariamente di mantenere** gli status che mantiene (D124), su di sé e sugli altri;
     `abilita_id` = solo quelli nati da quell'abilità (la definizione, per id). Con `rimuovi`. Ritorna
-    [{id, nome, portatore}] di quelli tolti."""
+    [{id, nome, portatore}] di quelli tolti.
+    **D190**: smettere vale per ciò che mantiene un'abilità attiva. Ciò che applica un'abilità passiva (un'aura) non si
+    smette: si toglie negli altri casi di D124 o a mano dal Master. Indicare una passiva è un errore; senza indicare
+    l'abilità, ciò che applicano le passive resta."""
+    if abilita_id is not None and _da_passiva(db, abilita_id):
+        raise IstanzaNonValida("Ciò che applica un'abilità passiva non si smette (D190): finisce se chi lo mantiene "
+                               "muore, perde l'abilità o non è più insieme a chi lo porta, oppure lo toglie il Master.")
     out = []
     for r in _mantenute_da(db, origine):
-        if abilita_id is not None and _abilita_di(db, r) != abilita_id:
+        aid = _abilita_di(db, r)
+        if abilita_id is not None and aid != abilita_id:
+            continue
+        if aid is not None and _da_passiva(db, aid):
             continue
         p = portatore_di(db, r)
         out.append({"id": r.id, "nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "portatore": nome_di(p)})

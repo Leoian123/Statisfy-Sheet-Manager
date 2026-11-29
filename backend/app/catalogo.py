@@ -62,6 +62,8 @@ FLAGS = {
     "tick_cura": "Recupera valore HP (× stack) a inizio turno",
     # D4, D41: chi possiede l'abilità non riceve gli status indicati né i loro derivati, e non subisce il loro danno
     "immunita": "Immune agli status indicati (e ai loro derivati) e al loro danno",
+    # D192: le abilità indicate raggiungono chi possiede l'abilità ovunque si trovi
+    "portata": "Le abilità indicate lo raggiungono ovunque si trovi, anche lontano da chi le usa",
     "invisibilita": "È un'invisibilità: non si applica a chi è rivelato",
     "valore_negativo": "Il valore conta con il segno meno (−valore% danni inflitti)",
     # Passo 6c-2: letti da app/status_istanze.py (`fine_scontro`, `alla_morte`) e da routers/combat.py (morte)
@@ -327,7 +329,11 @@ COMPORTAMENTI = (
 # come ogni status che concede un'abilità. I comportamenti che un'abilità passiva può portare sono quindi quelli
 # di sempre più l'immunità.
 IMMUNITA = "immunita"
-COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA)
+# D192: **la portata** è un comportamento di un'abilità passiva del bersaglio, con il suo dato (le abilità, per id):
+# le abilità indicate raggiungono chi la possiede ovunque si trovi, anche quando non è insieme a chi le usa. Ciò che
+# mantengono su di lui non finisce perché non sono più insieme (D124, D126). La porta il bersaglio, non l'abilità.
+PORTATA = "portata"
+COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA)
 
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna"),

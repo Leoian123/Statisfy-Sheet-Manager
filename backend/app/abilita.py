@@ -21,8 +21,9 @@ Regole:
   un antenato comune. Oggi nessuna schermata e nessuna richiesta li scrive: c'è lo schema e ci sono le funzioni;
 - una formula di un incantesimo può leggere il grado nella sfera (D63), indicando la sfera per id: `_controlla`
   verifica che sia una delle sue;
-- **il tipo di danno di un miracolo deriva dal dominio del suo dio** (D41) e non si scrive a mano: `mech_di_miracolo`
-  lo impone quando la meccanica si salva e di nuovo quando si legge (se il dio cambia dominio, cambia per tutti);
+- **il tipo di danno di un miracolo si sceglie quando lo si scrive e resta quello scritto** (D200, precisa D41): solo
+  fra i tipi ammessi dal suo dio (sistema, sfere, il dominio del dio e il suo ramo: `tipi_non_ammessi`); un danno che
+  non ne indica uno prende il dominio del dio (`mech_di_miracolo`);
 - le sfere di un incantesimo sono righe di `incantesimo_sfera`, con `grado_richiesto` vuoto = non stimato (D3);
 - la skill «conoscenza della sfera» ha `sfera_id`: una per sfera (D3). «Gravità» è Spatium (D36): è un alias;
 - un ramo («Spada: Iaido») è una skill con `deriva_da_id`: una sola definizione per ramo (D20);
@@ -130,6 +131,8 @@ def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata, sfera
             e["formula"]["tipo"] = tipo(e["formula"].get("tipo"))
             if sfera is not None and e["formula"].get("sfera"):
                 e["formula"]["sfera"] = sfera(e["formula"]["sfera"])
+            if e["formula"].get("stat"):  # D193: la statistica di chi usa che la formula legge
+                e["formula"]["stat"] = stat(e["formula"]["stat"])
         for sc in e.get("scaling") or []:
             if sfera is not None and sc.get("sfera"):
                 sc["sfera"] = sfera(sc["sfera"])
@@ -298,6 +301,10 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     out = _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t) if t else "", st, risorsa, etichetta, citata, stat,
                    evocata, sfera)
     for e in _effetti(out):  # D4, D131: nel catalogo l'applicazione indica lo status con il suo id
+        f = e.get("formula") or {}
+        if f.get("molt") == MECH.STATISTICA and TD.voce_di(f.get("stat")) not in ids_stat:
+            raise AbilitaNonValida("Meccanica: la formula legge una statistica di chi usa: indicane una del catalogo "
+                                   "(la Fede, la Forza…), non una statistica di combattimento né un tipo di danno (D193).")
         ap = (e.get("azione") or {}).get("applicazione")
         if isinstance(ap, dict) and TD.voce_di(ap.get("status_id")) is not None:
             ap["status_id"] = TD.voce_di(ap["status_id"])
@@ -413,29 +420,49 @@ _OP_DANNO = ("danno", "danno_e_cura")
 
 
 def mech_di_miracolo(m: dict | None, dominio_id: int | None) -> dict | None:
-    """La meccanica di un miracolo con il tipo di danno che le spetta (D41): **quello del dominio del suo dio**, per
-    riferimento. Vale per ogni effetto che infligge danno, a qualsiasi profondità. Chi scrive il miracolo non sceglie
-    il tipo: qualunque cosa abbia indicato, qui diventa il dominio. Un dio senza dominio lascia la meccanica com'è.
-    Non modifica l'originale."""
+    """La meccanica di un miracolo con il tipo di danno di **ogni effetto che infligge danno e non ne indica uno**: il
+    dominio del suo dio, per riferimento (D41), a qualsiasi profondità. **Il tipo scritto resta quello (D200)**: chi
+    scrive il miracolo, o la sua variante, lo sceglie fra i tipi ammessi dal dio (`tipi_non_ammessi`), e qui non
+    cambia. Un dio senza dominio lascia la meccanica com'è. Non modifica l'originale."""
     if m is None or dominio_id is None:
         return m
     out = copy.deepcopy(m)
     rif = TD.rif_voce(dominio_id)
     for e in _effetti(out):
-        if e.get("formula") and (e.get("azione") or {}).get("op") in _OP_DANNO:
+        if e.get("formula") and (e.get("azione") or {}).get("op") in _OP_DANNO and not e["formula"].get("tipo"):
             e["formula"]["tipo"] = rif
     return out
 
 
-def mech_di_miracolo_da_salvare(m: dict | None, dominio_id: int | None) -> dict | None:
-    """`mech_di_miracolo` per una meccanica che si salva: dopo, ogni danno deve avere il suo tipo (D127). Un dio senza
-    dominio non ne dà uno: allora il tipo è quello scritto nella meccanica, e se manca la meccanica non si salva."""
+def tipi_non_ammessi(m: dict | None, dominio_id: int | None, tipi: Mapping | None) -> list[str]:
+    """I tipi di danno della meccanica che **non** sono ammessi in un miracolo del dio con quel dominio (D200):
+    ammessi sono i tipi di sistema, le sfere, il dominio del dio e tutto il ramo che ne deriva
+    (`tipi_danno.ammessi_miracolo`). Si guardano gli effetti che infliggono danno. Lista vuota = a posto."""
+    if not m:
+        return []
+    ammessi = set(TD.ammessi_miracolo(tipi, dominio_id))
+    fuori = [e["formula"]["tipo"] for e in _effetti(copy.deepcopy(m))
+             if e.get("formula") and (e.get("azione") or {}).get("op") in _OP_DANNO and e["formula"].get("tipo")
+             and e["formula"]["tipo"] not in ammessi]
+    return list(dict.fromkeys(fuori))
+
+
+def mech_di_miracolo_da_salvare(m: dict | None, dominio_id: int | None, tipi: Mapping | None = None) -> dict | None:
+    """`mech_di_miracolo` per una meccanica che si salva: dopo, ogni danno deve avere il suo tipo (D127), e il tipo
+    scritto dev'essere fra quelli ammessi dal dio (D200, `tipi_non_ammessi`; `tipi` = la tabella dei tipi di danno).
+    Un dio senza dominio non dà un tipo: allora il tipo è quello scritto nella meccanica, e se manca la meccanica non si
+    salva."""
     out = mech_di_miracolo(m, dominio_id)
     if out is not None:
         parsed, _ = MECH.parse(out)
         if parsed is not None and MECH.senza_tipo(parsed):
             raise AbilitaNonValida("Meccanica: il dio di questo miracolo non ha un dominio, quindi non dà un tipo al "
                                    "danno; " + MECH.ERRORE_SENZA_TIPO[0].lower() + MECH.ERRORE_SENZA_TIPO[1:])
+        fuori = tipi_non_ammessi(out, dominio_id, tipi) if tipi is not None else []
+        if fuori:
+            raise AbilitaNonValida(
+                f"Meccanica: il tipo di danno «{TD.nome(tipi, fuori[0])}» non è ammesso in un miracolo di questo dio "
+                "(D200): si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano.")
     return out
 
 
@@ -697,7 +724,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "stato": a.voce.stato, "archiviata": a.voce.stato == "archiviata", "x_ciclo": a.voce.x_ciclo,
             "alias": alias.get(a.voce_id, []), "flags": [f for f in flags.get(a.voce_id, ()) if f in FLAG],
             "dati": DC.con_nomi(dati.get(a.voce_id, {}), tab.get("tipi_danno"), nomi_stat,
-                                {int(k): d.get("nome") for k, d in (tab.get("def") or {}).items()}),
+                                {int(k): d.get("nome") for k, d in (tab.get("def") or {}).items()},
+                                {i: x.voce.nome for i, x in per_id.items()}),
             "senza_dato": [f for f in flags.get(a.voce_id, ()) if f in DC.RICHIESTI
                            and not dati.get(a.voce_id, {}).get(f)],
             "aggiunte": (su_status.get(a.voce_id) or {}).get("aggiunte", []),
@@ -961,7 +989,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
                 vale_usando_id=_id(vale_usando_id, "Vale usando"), voce=voce)
     _controlla(db, a, sfere_ids)
     if tipo == "miracolo":
-        a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id))
+        a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id), status.tipi_danno(db))
     db.add(a)
     db.flush()
     _imposta_sfere(a, sfere_ids)
@@ -1054,7 +1082,7 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
     sfere_ids = _lista_sfere(sfere) if sfere is not _MANCA else None
     _controlla(db, a, sfere_ids)
     if a.sottotipo == "miracolo" and (mech is not _MANCA or dio_id is not _MANCA):
-        a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id))
+        a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id), status.tipi_danno(db))
     if sfere_ids is not None:
         _imposta_sfere(a, sfere_ids)
     db.flush()

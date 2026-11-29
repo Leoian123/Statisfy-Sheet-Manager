@@ -54,10 +54,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
 | `derivata` | VARCHAR(40) | sì |  |  |
 | `status_id` | INTEGER | sì |  | → `status.voce_id` |
+| `abilita_indicata_id` | INTEGER | sì |  | → `abilita.voce_id` |
 
 - CHECK `ck_abilita_dato_ogni_tipo`: `ogni_tipo = 0 OR comportamento = 'resistenza'`
 - CHECK `ck_abilita_dato_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
-- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) = 1`
+- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) + (abilita_indicata_id IS NOT NULL) = 1`
 - INDEX `ix_abilita_dato_abilita_id`: `abilita_id`
 
 ## `abilita_genitore`
@@ -714,6 +715,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `provvisoria` | BOOLEAN | no | 0 |  |
 | `fuso_in_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
 | `particolarita_id` | INTEGER | sì |  | → `particolarita.id` ON DELETE CASCADE |
+| `scatto_s` | INTEGER | no | 0 |  |
 
 - CHECK `ck_pg_abilita_cicli_chiusi`: `cicli_chiusi >= 0`
 - CHECK `ck_pg_abilita_fuso_in`: `fuso_in_id IS NULL OR (fuso_in_id <> id AND concessione_id IS NULL)`

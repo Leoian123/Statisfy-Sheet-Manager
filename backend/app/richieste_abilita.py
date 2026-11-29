@@ -590,7 +590,7 @@ def _controlla_miracolo(db: Session, c: ContenutoMiracolo) -> tuple[Dio, Charact
         raise RichiestaNonValida(f"Nel catalogo c'è già un miracolo «{c.nome.strip()}»: scegli un altro nome.")
     try:
         mech = AB.mech_da_nomi(db, c.mech, "miracolo")
-        c.mech = AB.mech_di_miracolo_da_salvare(mech, g.dominio_id)
+        c.mech = AB.mech_di_miracolo_da_salvare(mech, g.dominio_id, AB.status.tipi_danno(db))
     except AB.AbilitaNonValida as ex:
         raise _errore(ex) from None
     if MECH.usa_potenza(c.mech) and (c.potenza_a is None or c.potenza_b is None):

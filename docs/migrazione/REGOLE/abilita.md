@@ -99,7 +99,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Una skill sotto il grado X non ha particolarità (D1). — test: `test_passo7b.py::test_a_skill_has_no_variants`
 - Variante: incantesimo, la propone il giocatore; miracolo, solo il Master; skill, nessuna (D1, D16, D32). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 - Una variante è una fonte, come la specializzazione: concede un'abilità del catalogo, con un nome suo («Dardo che insegue il bersaglio»), che si può dare anche ad altri personaggi. Non scrive nulla sull'istanza: ciò che aggiunge diventa un'abilità passiva che vale usando l'abilità della variante (D113). — test: `test_passo7b.py::test_a_particolarita_only_adds_to_the_base`, `test_pacchetto_b.py::test_a_variant_grants_a_catalog_ability_that_another_character_can_receive`
-- Resta, per ora, una meccanica sull'istanza la variante di un miracolo che usa la potenza o infligge danno (vedi «Da fare nel programma»). — test: `test_pacchetto_b.py::test_a_miracle_variant_using_its_power_stays_on_the_instance`, `test_passo7d.py::test_miracle_damage_type_comes_from_the_god_domain`
+- Anche la variante di un miracolo che usa la potenza o infligge danno è una fonte: l'effetto che aggiunge usa la potenza del miracolo in uso (D199) e il suo tipo di danno si sceglie scrivendo la variante, fra quelli ammessi dal dio (D113, D199, D200). Vedi miracoli. — test: `test_pacchetto_b.py::test_a_miracle_variant_using_its_power_is_a_source_too`, `test_pacchetto_c.py::test_a_miracle_variant_is_a_source_and_its_damage_type_is_chosen_among_the_god_types`
 
 ## Quando un'abilità vale
 
@@ -115,7 +115,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - **«Al lancio»**: un effetto «al lancio» su un'abilità passiva senza condizione d'uso si aggiunge a ogni azione di chi la possiede, attacco base compreso. Salvandola, l'editor avvisa: «questo effetto si aggiungerà a ogni azione del personaggio» (avviso, non blocco) (D115). — test: `test_d105_d106.py::test_the_basic_attack_gets_only_the_passives_without_a_usage_condition`, `frontend/tests/abilita.test.ts` («D115: l'avviso…»)
 - Creando l'abilità come ricompensa di un ciclo, l'editor propone già la condizione «usando questa abilità o un suo discendente», modificabile e rimovibile (D115). — test: `frontend/tests/d112.test.ts` («creando un'abilità dalla chiusura del ciclo…»)
 - In scontro un'abilità passiva senza innesco («sempre») raggiunge anche gli alleati che entrano dopo l'inizio (D125). Vedi status. — test: `test_d124_d126.py::test_an_ally_entering_on_the_third_turn_receives_the_status`
-- Una passiva non si spegne: una passiva che si può spegnere è un'attiva prolungata. Ciò che una passiva applica non si smette volontariamente (D190). Vedi status. — test: da scrivere
+- Una passiva non si spegne: una passiva che si può spegnere è un'attiva prolungata. Ciò che una passiva applica non si smette volontariamente (D190). Vedi status. — test: `test_pacchetto_c.py::test_what_a_passive_applies_is_not_stopped_voluntarily_in_or_out_of_a_fight`
 
 ## Che cosa descrive la meccanica
 
@@ -132,8 +132,8 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Una relazione fra due creature nel tempo (Provocazione, Legame) è uno status: un'abilità passiva può applicarlo, non contenerlo, e l'editor rifiuta una passiva con quel comportamento. «Guardiano» = passiva con innesco «quando vieni colpito» che applica «Provocazione» a chi ha colpito (D123). — test: `test_d123.py`
 - Un'aura è un'abilità passiva di chi la possiede; agli altri arriva uno status che porta i bonus e ricorda la sua origine (D123, D124). Vedi status. — test: `test_d124_d126.py::test_the_aura_reaches_the_paladin_and_two_companions_and_remembers_its_origin`
 - Un'abilità può cambiare uno status mentre nasce dalla sua azione: con un effetto «al lancio», con il modificatore «intensità di uno status applicato», o dicendo «quando applico lo status X, l'istanza porta anche ciò che fa Y» (effetto aggiunto) (D108, D112, D120). Vedi status. — test: `test_d112_b.py::test_dardo_velenoso_poisons_20_percent_harder_and_only_through_that_ability`, `test_d120_d122.py::test_the_addition_is_written_once_at_birth_and_only_with_the_use_condition`
-- La formula di un effetto di qualunque abilità può leggere una statistica di chi la usa, indicata per id, con un coefficiente: «Smite» è un'attiva il cui danno fisico cresce con la Fede (D113, D193). — test: da scrivere
-- Un effetto che una passiva aggiunge a un miracolo in uso (una variante o un'altra passiva) può avere come base la potenza di quel miracolo (D199). Vedi miracoli. — test: da scrivere
+- La formula di un effetto di qualunque abilità può leggere una statistica di chi la usa, indicata per id, con un coefficiente: «Smite» è un'attiva il cui danno fisico cresce con la Fede (D113, D193). Il valore dell'effetto si moltiplica per coefficiente × statistica; chi non la ha la ha a 0. — test: `test_pacchetto_c.py::test_a_formula_reads_a_stat_of_the_user_by_id_with_a_coefficient`
+- Un effetto che una passiva aggiunge a un miracolo in uso (una variante o un'altra passiva) può avere come base la potenza di quel miracolo (D199). Fuori da un miracolo l'effetto vale 0. Vedi miracoli. — test: `test_pacchetto_c.py::test_an_effect_added_to_a_miracle_in_use_uses_the_power_of_that_miracle`
 
 ## Costi, usi e ricariche
 
@@ -153,10 +153,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Da fare nel programma
 
-- **La variante di un miracolo che usa la potenza o infligge danno** (D113 con D199, D200): oggi resta una meccanica sull'istanza, perché una passiva concessa non usa ancora la potenza del miracolo in uso (D199) e il tipo di danno non si sceglie ancora scrivendo la variante (D200). Con quelle due diventa una fonte come le altre.
-- **D193**: la meccanica non ha una base o una scala «statistica di chi usa».
-- **D199**: un effetto aggiunto da una passiva non può usare la base `potenza`.
-- **D190**: vedi status.
+- Niente, per ora.
 
 ## Regole senza test
 

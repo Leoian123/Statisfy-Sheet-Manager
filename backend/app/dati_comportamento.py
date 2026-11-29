@@ -24,6 +24,10 @@ di danno, «puro» compreso. Mai «ogni tipo di danno», mai un valore predefini
 derivati, e non subisce il loro danno (il danno di uno status che infligge un danno suo). La derivazione la decidono
 le funzioni di sempre: `status.e_un` per lo status, `tipi_danno.coperto` (D121) per il danno.
 
+**Portata (D192)** chiede una o più abilità del catalogo, per id: le abilità indicate raggiungono chi possiede la
+passiva ovunque si trovi, anche quando non è insieme a chi le usa (vale la derivazione: indicare «Invoca» comprende
+le sue specializzazioni).
+
 **Provocazione e legame** chiedono chi ha provocato o chi ha creato il legame: è il combattente che ha applicato uno
 status, un dato che solo l'istanza di uno status ha. Un'abilità non lo può dire: una passiva con quei comportamenti
 non si salva, e il messaggio lo spiega (uno status applicato da un'azione lo descrive).
@@ -44,10 +48,11 @@ from .models import Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
 TIPO_DANNO = "tipo_danno"
 STATISTICA = "statistica"
 STATUS = "status"
+ABILITA = "abilita"  # D192: la portata indica le abilità del catalogo che raggiungono chi la possiede
 # Il dato che ogni comportamento chiede. None = un dato che solo l'istanza di uno status ha (chi l'ha applicato).
 RICHIESTI: dict[str, str | None] = {"resistenza": TIPO_DANNO, "vulnerabilita": TIPO_DANNO, "stat_mod": STATISTICA,
                                     "tick_danno": TIPO_DANNO, "riflesso": TIPO_DANNO, "immunita": STATUS,
-                                    "provocazione": None, "legame": None}
+                                    "portata": ABILITA, "provocazione": None, "legame": None}
 # D127: i comportamenti che infliggono un danno chiedono un tipo solo (un danno ha sempre un tipo solo)
 UN_SOLO = TD.FLAG_DANNO
 # Solo la resistenza ha il valore esplicito «ogni tipo di danno» (D121)
@@ -90,6 +95,11 @@ def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
                                 "`voce:<id>`).")
         sistema, voce = TD.a_colonne(rif)
         return {"tipo_danno_sistema": sistema, "tipo_danno_voce_id": voce}
+    if tipo == ABILITA:  # D192: le abilità che raggiungono chi possiede la portata, per id
+        aid = e.get("abilita_id")
+        if isinstance(aid, bool) or not isinstance(aid, int) or db.get(Abilita, aid) is None:
+            raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede una o più abilità del catalogo, per id.")
+        return {"abilita_indicata_id": aid}
     if tipo == STATUS:
         sid = e.get("status_id")
         if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Status, sid) is None:
@@ -125,7 +135,7 @@ def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict
         if not isinstance(lista, (list, tuple)) or not lista:
             cosa = ("il tipo del danno che infligge" if f in UN_SOLO else "uno o più tipi di danno") \
                 if RICHIESTI[f] == TIPO_DANNO else "uno o più status" if RICHIESTI[f] == STATUS \
-                else "una o più statistiche"
+                else "una o più abilità" if RICHIESTI[f] == ABILITA else "una o più statistiche"
             raise DatoNonValido(f"«{_nome_flag(f)}» chiede {cosa}: sceglili insieme al comportamento (D121).")
         if len(lista) > MAX_ELEMENTI:
             raise DatoNonValido(f"«{_nome_flag(f)}»: al più {MAX_ELEMENTI} elementi.")
@@ -158,7 +168,8 @@ def imposta(db: Session, abilita_id: int, righe: Iterable[Mapping]) -> None:
         db.add(AbilitaDato(abilita_id=abilita_id, comportamento=r["comportamento"],
                            ogni_tipo=bool(r.get("ogni_tipo")), tipo_danno_sistema=r.get("tipo_danno_sistema"),
                            tipo_danno_voce_id=r.get("tipo_danno_voce_id"), statistica_id=r.get("statistica_id"),
-                           derivata=r.get("derivata"), status_id=r.get("status_id")))
+                           derivata=r.get("derivata"), status_id=r.get("status_id"),
+                           abilita_indicata_id=r.get("abilita_indicata_id")))
     db.flush()
 
 
@@ -173,6 +184,8 @@ def _uscita(r: AbilitaDato) -> dict:
         return {"statistica_id": r.statistica_id}
     if r.status_id is not None:
         return {"status_id": r.status_id}
+    if r.abilita_indicata_id is not None:
+        return {"abilita_id": r.abilita_indicata_id}
     return {"derivata": r.derivata}
 
 
@@ -191,13 +204,16 @@ def di(db: Session, abilita_ids: Iterable[int] | None = None) -> dict[int, dict[
 
 
 def con_nomi(dati: Mapping[str, list], tipi: Mapping, statistiche: Mapping[int, str],
-             status_nomi: Mapping[int, str] | None = None) -> dict[str, list[dict]]:
+             status_nomi: Mapping[int, str] | None = None,
+             abilita_nomi: Mapping[int, str] | None = None) -> dict[str, list[dict]]:
     """Gli elementi con il nome da mostrare (`nome`), per l'editor."""
     def nome(e):
         if "tipo_danno" in e:
             return "ogni tipo di danno" if e["tipo_danno"] == TD.OGNI else TD.nome(tipi, e["tipo_danno"])
         if e.get("status_id") is not None:
             return (status_nomi or {}).get(e["status_id"], f"status {e['status_id']}")
+        if e.get("abilita_id") is not None:
+            return (abilita_nomi or {}).get(e["abilita_id"], f"abilità {e['abilita_id']}")
         if e.get("statistica_id") is not None:
             return statistiche.get(e["statistica_id"], f"statistica {e['statistica_id']}")
         return (rules.DERIVATE.get(e.get("derivata")) or {}).get("label") or str(e.get("derivata"))
@@ -219,6 +235,8 @@ def per_motore(dati: Mapping[str, list]) -> dict[str, list]:
             out[f] = [e["tipo_danno"] for e in lista if e.get("tipo_danno")]
         elif RICHIESTI.get(f) == STATUS:  # D4, D41: l'immunità, gli status per id
             out[f] = [int(e["status_id"]) for e in lista if e.get("status_id") is not None]
+        elif RICHIESTI.get(f) == ABILITA:  # D192: la portata, le abilità per id
+            out[f] = [int(e["abilita_id"]) for e in lista if e.get("abilita_id") is not None]
         else:
             out[f] = [dict(e) for e in lista]
     return out

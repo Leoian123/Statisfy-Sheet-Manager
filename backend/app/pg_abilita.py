@@ -823,6 +823,17 @@ def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:
     return rules.char_fede(rules.con_modificatori(scheda, mods)["stats"])
 
 
+def statistiche_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> dict[str, float]:
+    """{id della statistica (testo): totale} del portatore, con i suoi modificatori, come la Fede (`fede_di`): ciò che
+    il motore legge per una formula che cita una statistica di chi usa (D193). Un portatore senza statistiche (un
+    esemplare di creatura) non ne ha."""
+    if not isinstance(p, (Character, Npc)):
+        return {}
+    mods = MOD.del_portatore(db, p) if mods is None else mods
+    righe = rules.con_modificatori({"stats": statistiche.del_portatore(db, p)}, mods)["stats"]
+    return {str(r["stat_id"]): rules.clean(rules.stat_total(r)) for r in righe if r.get("stat_id") is not None}
+
+
 def _mods_potenza(mods: Iterable[Mapping] | None, abilita_id: int, in_uso: Iterable[int]) -> list[dict]:
     """I modificatori sulla potenza di un miracolo che il portatore conosce: quelli che valgono per tutti i miracoli e
     quelli che indicano lui. **La potenza si legge invocando quel miracolo** (D112): una riga con una condizione
@@ -1582,16 +1593,18 @@ def _ticket(db: Session, ticket_id) -> int | None:
     return ticket_id
 
 
-def resta_sull_istanza(a: Abilita, aggiunta: Mapping) -> bool:
-    """**L'unico caso in cui una variante resta una meccanica scritta sull'istanza** (D113 non ancora applicabile;
-    DA_RIVEDERE, «Già deciso, pacchetto B», domande 1 e 2): la variante di un miracolo che usa la base `potenza` o
-    che infligge danno. Un'abilità passiva concessa non usa la potenza (D27, D112) e il suo danno non seguirebbe più
-    il dominio del dio (D41): farlo vorrebbe un'eccezione, quindi quel caso resta com'era finché l'autore non decide."""
-    if a.sottotipo != "miracolo":
-        return False
-    passiva = _passiva(aggiunta)
-    return bool(MECH.usa_potenza(passiva)) or any(
-        (e.get("azione") or {}).get("op") in AB._OP_DANNO for e in AB._effetti(passiva))
+def _tipi_della_variante(db: Session, a: Abilita, m: Mapping | None) -> dict | None:
+    """**Il tipo di danno di ciò che la variante di un miracolo aggiunge** (D200): si sceglie scrivendo la variante, fra
+    i tipi ammessi dal dio del miracolo, e resta quello; un danno che non ne indica uno prende il dominio del dio,
+    come nel miracolo (`abilita.mech_di_miracolo_da_salvare`). Per un incantesimo la meccanica resta com'è."""
+    if a.sottotipo != "miracolo" or not m:
+        return dict(m) if m else m
+    from . import dei  # import locale: dei usa i servizi che usano questo modulo
+    g = dei.per_id(db, a.dio_id)
+    try:
+        return AB.mech_di_miracolo_da_salvare(dict(m), g.dominio_id if g is not None else None, status.tipi_danno(db))
+    except AB.AbilitaNonValida as e:
+        raise IstanzaNonValida(str(e)) from None
 
 
 def _nome_variante(db: Session, a: Abilita, p: Portatore, nome: str | None) -> str:
@@ -1624,7 +1637,9 @@ def aggiungi_variante(db: Session, r: PgAbilita, mech: Any = None, *, concessa_d
     - `mech`: ciò che la variante aggiunge alla base (effetti, interazioni, rider, etichette: `aggiunta_valida`, che
       rifiuta ogni campo che riscriverebbe la base, D1). Nasce l'abilità passiva `nome` (vuoto: «‹Abilità›: variante
       di ‹personaggio›») con quella meccanica e la condizione «usando quest'abilità o un suo discendente»: agisce
-      quando agiva l'aggiunta. Il solo caso che resta scritto sull'istanza: `resta_sull_istanza`.
+      quando agiva l'aggiunta. Anche la variante di un miracolo: l'effetto che aggiunge può usare la potenza del
+      miracolo in uso (D199), e il suo tipo di danno si sceglie qui fra quelli ammessi dal dio (D200,
+      `_tipi_della_variante`).
     Il personaggio riceve l'istanza dell'abilità concessa (`allinea_specializzazioni`)."""
     a = AB.per_id(db, r.abilita_id)
     chi = _concedente(concessa_da)
@@ -1649,16 +1664,14 @@ def aggiungi_variante(db: Session, r: PgAbilita, mech: Any = None, *, concessa_d
         concessa = nuova_abilita(db, nuova, creata_da=chi.id)
     else:
         agg = aggiunta_valida(db, a, mech, "variante")
-        if resta_sull_istanza(a, agg):
-            concessa, sua = None, agg
-        else:
-            try:
-                concessa = AB.crea(db, "passiva", _nome_variante(db, a, p, nome), mech=_passiva(agg),
-                                   vale_usando_id=a.voce_id, creata_da=chi.id,
-                                   descrizione=f"Variante di «{a.voce.nome}» (D113): vale usando quell'abilità o un "
-                                               "suo discendente.")
-            except AB.AbilitaNonValida as e:
-                raise IstanzaNonValida(str(e)) from None
+        passiva = _tipi_della_variante(db, a, _passiva(agg))
+        try:
+            concessa = AB.crea(db, "passiva", _nome_variante(db, a, p, nome), mech=passiva,
+                               vale_usando_id=a.voce_id, creata_da=chi.id,
+                               descrizione=f"Variante di «{a.voce.nome}» (D113): vale usando quell'abilità o un "
+                                           "suo discendente.")
+        except AB.AbilitaNonValida as e:
+            raise IstanzaNonValida(str(e)) from None
     part = Particolarita(istanza_id=r.id, tipo="variante", mech=sua, mech_versione=AB.MECH_VERSIONE,
                          concessa_da=chi.id, grado_nascita=r.grado, ciclo=r.cicli_chiusi + 1, contesto_dio=contesto,
                          ticket_id=tk, abilita_id=concessa.voce_id if concessa is not None else None)

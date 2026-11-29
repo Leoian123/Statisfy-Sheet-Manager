@@ -875,9 +875,16 @@ senza_dato, aggiunte, eccezioni}`.
   riepilogo leggibile. `null` = non ancora definita.
 - `sfere`: solo incantesimi. `grado_richiesto` è sempre `null`: non stimato (D3). `tipi_danno`: i nomi dei tipi di
   danno derivati, dalle sfere di un incantesimo o dal dominio del dio di un miracolo.
-- `dominio_id`, `usa_potenza` (passo 7d): il dominio del dio (da lì il tipo di danno del miracolo, imposto dal server
-  su ogni effetto che fa danno) e se la meccanica ha un effetto con base `potenza`. Se la usa, `potenza_a` e `potenza_b`
-  sono obbligatori (422). Un miracolo rifiuta le basi `incantesimo` e `arma` e i moltiplicatori magico e fisico.
+- `dominio_id`, `usa_potenza` (passo 7d): il dominio del dio e se la meccanica ha un effetto con base `potenza`. Se la
+  usa, `potenza_a` e `potenza_b` sono obbligatori (422). Un miracolo rifiuta le basi `incantesimo` e `arma` e i
+  moltiplicatori magico e fisico. **Il tipo di danno di un miracolo (D200)** si sceglie scrivendolo, fra fisico, magico,
+  puro, le sfere, il dominio del dio e i domini che ne derivano (422 per gli altri, anche cambiando il dio); un danno
+  senza tipo prende il dominio del dio. Scritto, resta quello.
+- D193: una formula può leggere una statistica di chi usa: `{"molt": "statistica", "stat": "FED", "coeff": 0.5}` (in
+  ingresso il codice o il nome; salvata `voce:<id>`): il valore × `coeff` × la statistica. Solo statistiche del
+  catalogo (422 per una di combattimento o un tipo di danno), non con le basi `incantesimo` e `arma`.
+- D199: anche un'abilità passiva può usare la base `potenza`: è la potenza del miracolo in uso a cui aggiunge
+  l'effetto (fuori da un miracolo vale 0).
 - `dio_id`, `potenza_a`, `potenza_b`: solo miracoli. Potenza = `a + b × Fede` (D16, D27): la usano gli effetti con base
   `potenza`, ognuno con la sua percentuale. Cambiarli vale subito per chi conosce il miracolo.
 - `sfera_id`: la skill è la conoscenza di quella sfera, una per sfera. `deriva_da_id`: la skill è un ramo di
@@ -959,8 +966,8 @@ nodo_abilita_id, nodo_istanza_id, ciclo}`.
   fonte**: concede un'abilità del catalogo, passiva o attiva. Con `mech` (ciò che aggiunge alla base, solo effetti,
   interazioni, rider, etichette) nasce l'abilità passiva `nome` (vuoto: «‹Abilità›: variante di ‹personaggio›») che vale
   usando l'abilità dell'istanza. Una sola delle tre (422). Solo incantesimi e miracoli: una skill non ha varianti (422).
-  La variante di un miracolo che usa la potenza o infligge danno resta, finché non arrivano D199 e D200, una meccanica
-  sull'istanza (`abilita_id` vuoto). Una variante che concede un'abilità non si corregge con
+  Anche la variante di un miracolo che usa la potenza (D199) o infligge danno: il tipo del danno che aggiunge si
+  sceglie fra quelli ammessi dal dio del miracolo (D200, 422 per gli altri; vuoto = il dominio del dio). Una variante che concede un'abilità non si corregge con
   `PATCH /particolarita/{id}` `mech` (422): si corregge l'abilità nel catalogo. La richiesta `variante`
   (`POST /api/richieste-abilita/variante`) ha lo stesso contenuto.
 - `POST /api/abilita/istanze/{id}/specializzazioni` (D112) `{abilita_id, contesto_dio?}` oppure `{nuova: <il corpo di
@@ -1728,11 +1735,17 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
 **Smettere di mantenere.**
 - `POST /api/scontri/{id}/mantenuti/smetti` `{version, attore, abilita}` (chi controlla il combattente, o il Master):
   gli status che `attore` mantiene con l'abilità `abilita` (la chiave nello stato) si tolgono da tutti. 422 se non ne
-  mantiene nessuno. Anche `POST /api/scontri/{id}/mantenuto/stop` (un'abilità mantenuta) toglie gli status che quella
+  mantiene nessuno, e 422 se `abilita` è un'abilità passiva: ciò che applica una passiva (un'aura) non si smette
+  (D190). Anche `POST /api/scontri/{id}/mantenuto/stop` (un'abilità mantenuta) toglie gli status che quella
   abilità manteneva.
 - `POST /api/gruppi/mantenuti/smetti` `{tipo, id, abilita_id?}` (il Master, o il giocatore per il proprio PG; 404
   altrimenti), fuori dagli scontri: gli status che quel portatore mantiene (solo quelli nati da `abilita_id`, se
-  indicata) si tolgono da tutti. Ritorna `{tolti: [{id, nome, portatore}]}` (al giocatore senza i nomi).
+  indicata) si tolgono da tutti. Ritorna `{tolti: [{id, nome, portatore}]}` (al giocatore senza i nomi). D190: ciò
+  che applica un'abilità passiva resta (422 se `abilita_id` è una passiva).
+- **Insieme e portata (D192).** Se uno dei due è in uno scontro e l'altro no, non sono insieme: uno status «finché
+  l'origine lo mantiene» si toglie. Resta se chi lo porta ha la **portata** per l'abilità che lo mantiene: il
+  comportamento `portata` di un'abilità passiva, con il dato `{"portata": [{"abilita_id": id}]}` (in
+  `POST/PATCH /api/abilita`, come ogni dato di D121).
 
 **Il gruppo (D125)** — `/api/gruppi`, solo Master (tranne `mantenuti/smetti`).
 - `GET /api/gruppi` → `{gruppi: [{id, nome, creato_at, membri: [{tipo, id, nome}]}], portatori: {pg, npc, creatura}}`

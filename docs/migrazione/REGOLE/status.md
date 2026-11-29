@@ -159,7 +159,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - Che cosa fa la chiusura di uno scontro alle durate (status «finché l'origine lo mantiene», gruppo): vedi tempo e durate (D126).
 - Uno status con il comportamento «finisce con lo scontro» (Legame, Provocato e ciò che ne deriva) si toglie alla chiusura dello scontro, qualunque sia la sua durata (D51, D133). — test: `test_passo6c2.py::test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight`
 - Morte e riposo del portatore valgono anche per gli status «finché l'origine lo mantiene» (D124). — test: `test_d124_d126.py::test_the_bearer_dies_and_loses_it_like_any_other_status`
-- Ciò che applica una passiva (un'aura) non si smette volontariamente: smettere vale per ciò che mantiene un'attiva prolungata. Si toglie negli altri casi di D124 o a mano dal Master (D190). — test: da scrivere
+- Ciò che applica una passiva (un'aura) non si smette volontariamente: smettere vale per ciò che mantiene un'attiva prolungata. Si toglie negli altri casi di D124 o a mano dal Master (D190). — test: `test_pacchetto_c.py::test_what_a_passive_applies_is_not_stopped_voluntarily_in_or_out_of_a_fight`, `test_pacchetto_c.py::test_what_an_active_ability_maintains_is_stopped_voluntarily`
 
 ## Non deciso
 
@@ -168,7 +168,6 @@ Nessuna voce.
 ## Da fare nel programma
 
 - Niente, per ora.
-- **D190**: oggi chi mantiene uno status applicato da una passiva può smetterlo fino al prossimo scontro o riallineamento.
 
 ## Regole senza test
 

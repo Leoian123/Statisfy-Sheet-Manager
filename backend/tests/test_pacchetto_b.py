@@ -180,9 +180,10 @@ def test_a_variant_grants_a_catalog_ability_that_another_character_can_receive(c
                        headers=master).status_code == 422
 
 
-def test_a_miracle_variant_using_its_power_stays_on_the_instance(client, master):
-    """D113 con D27, D41: la variante di un miracolo che usa la potenza o infligge danno resta, per ora, una meccanica
-    sull'istanza (una passiva concessa non usa la potenza; domanda aperta all'autore)."""
+def test_a_miracle_variant_using_its_power_is_a_source_too(client, master):
+    """D113 con D199, D200 (la scelta 3391 è superata dalla 3460): anche la variante di un miracolo che usa la potenza
+    o infligge danno concede un'abilità passiva; la meccanica non sta più sull'istanza. Il resto in
+    test_pacchetto_c.py."""
     from test_passo7a import dio
     c = cat(client, master)
     mid = nuova(client, master, "miracolo", "Raggio sacro", dio_id=dio(c, "Luxor"), potenza_a=50, potenza_b=0.1,
@@ -191,7 +192,7 @@ def test_a_miracle_variant_using_its_power_stays_on_the_instance(client, master)
     r = particolare(client, master, iid, "varianti",
                     {"effetti": [{"azione": {"op": "danno"}, "formula": {"base": "potenza", "pct": 20}}]})
     v = nodo(r, iid)["varianti"][0]
-    assert r["abilita_id"] is None and v["abilita_id"] is None and len(nodo(r, iid)["mech"]["effetti"]) == 2
+    assert r["abilita_id"] is not None and v["abilita_id"] == r["abilita_id"] and len(nodo(r, iid)["mech"]["effetti"]) == 1
 
 
 # ================================================================ D166 — la carica sull'istanza

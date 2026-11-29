@@ -148,7 +148,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ## Da fare nel programma
 
-- **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica sull'istanza finché non arrivano D199 e D200. Vedi abilità.
+- Niente, per ora.
 
 ## Regole senza test
 

@@ -93,7 +93,8 @@ def _stesso(a, b) -> bool:
 def insieme(db: Session, a, b, stato=_LEGGI) -> bool:
     """**Due portatori sono insieme?** (D126). Ognuno è insieme a sé stesso. Se tutti e due sono combattenti dello
     scontro in corso (`stato`; senza indicarlo si legge dal database), sono insieme finché nessuno dei due esce
-    (`engine.esce`). Altrimenti decide il gruppo: insieme se sono nello stesso."""
+    (`engine.esce`). **Se uno dei due è nello scontro e l'altro no, non sono insieme** (D192), qualunque sia il gruppo.
+    Fuori dagli scontri decide il gruppo: insieme se sono nello stesso."""
     if _stesso(a, b):
         return True
     if stato is _LEGGI:
@@ -101,6 +102,10 @@ def insieme(db: Session, a, b, stato=_LEGGI) -> bool:
     ca, cb = SI.in_scontro(stato, a), SI.in_scontro(stato, b)
     if ca is not None and cb is not None:
         return not ca.get("uscito") and not cb.get("uscito")
+    # chi è uscito dallo scontro (D126) non vi è più: con chi è fuori decide il gruppo, come prima
+    dentro_a, dentro_b = ca is not None and not ca.get("uscito"), cb is not None and not cb.get("uscito")
+    if dentro_a != dentro_b:
+        return False
     return stesso_gruppo(db, a, b)
 
 

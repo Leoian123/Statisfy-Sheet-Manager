@@ -12,7 +12,7 @@ export type MechOp =
   | "evoca" | "sposta" | "interrompi" | "reindirizza" | "dispel" | "risorsa" | "ruba_buff" | "cd_mod" | "turno_mod"
   | "copia" | "campo" | "esegui_sotto" | "resuscita" | "salvavita" | "legame" | "riflesso" | "doma"
   | "rivela" | "narrativo";
-/** "potenza": solo nei miracoli, `pct% × potenza` con `pct` = 100 se non indicato; potenza =
+/** "potenza": nei miracoli e negli effetti che una passiva aggiunge a un miracolo in uso (D199), `pct% × potenza` con `pct` = 100 se non indicato; potenza =
  *  `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D27, D67). */
 export type MechBase = "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza";
 export type MechKind = "incantesimo" | "miracolo" | "skill" | "attacco" | "passiva";
@@ -24,11 +24,14 @@ export interface MechTrigger { evento: MechEvent; chi?: "se" | "bersaglio"; abil
 export interface MechTarget { lato: MechSide; forma: MechShape; n?: number; raggio?: number; calo?: number; portata?: MechReach }
 export interface MechFormula {
   base: MechBase; min?: number; max?: number; dadi?: string; pct?: number; di?: "se" | "bersaglio";
-  quale?: "max" | "attuale" | "mancante"; molt?: "nessuno" | "moltMag" | "moltFis" | "efficacia" | "grado_sfera"; tipo?: string;
+  quale?: "max" | "attuale" | "mancante"; molt?: "nessuno" | "moltMag" | "moltFis" | "efficacia" | "grado_sfera" | "statistica"; tipo?: string;
   penetrazione?: number;
   /** molt «grado_sfera» (D63): di quale sfera si legge il grado (il nome o il codice; il server lo salva per id).
    *  Vuota = l'unica sfera dell'incantesimo. */
   sfera?: string;
+  /** molt «statistica» (D193): la statistica di chi usa che la formula legge (il codice o il nome; il server la salva
+   *  per id) e il coefficiente (vuoto = 1): il valore si moltiplica per coefficiente × statistica. */
+  stat?: string; coeff?: number;
 }
 export interface MechCondition {
   soggetto: "se" | "bersaglio"; test: string; status?: string; valore?: number; testo?: string; entro?: number;

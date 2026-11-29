@@ -22,7 +22,9 @@ function mantenuteDa(b: Battle, cid: string): { chiave: string; nome: string }[]
   const suo = (f: NonNullable<ActiveStatus["finche_origine"]>) => f.cb === cid || (pg != null && f.chi?.pg_id === pg);
   const chiavi = new Set(Object.values(b.state.combattenti).flatMap((x) => x.status)
     .filter((s) => s.finche_origine && suo(s.finche_origine) && s.finche_origine.chiave).map((s) => s.finche_origine!.chiave!));
-  return [...chiavi].map((k) => ({ chiave: k, nome: c?.abilita.find((a) => a.id === k)?.nome ?? k }));
+  // D190: ciò che applica un'abilità passiva (un'aura) non si smette
+  return [...chiavi].filter((k) => c?.abilita.find((a) => a.id === k)?.tipo !== "passiva")
+    .map((k) => ({ chiave: k, nome: c?.abilita.find((a) => a.id === k)?.nome ?? k }));
 }
 
 

@@ -149,24 +149,23 @@ def test_reapplying_from_the_same_origin_does_not_stack(client, master):
     assert [x["stack"] for x in con_aura(client, master, 2)] == [1]
 
 
-def test_the_origin_stops_maintaining_voluntarily_in_and_out_of_a_fight(client, master, p1):
-    """D124: l'origine smette volontariamente di mantenerlo. In scontro dalla plancia, fuori con la rotta del gruppo
-    (il giocatore per il proprio PG; non per quello di un altro)."""
-    a = aura(client, master)
-    sc = start(client, master, pg_ids=(1, 2, 3))
-    r = client.post(f"/api/scontri/{sc['id']}/mantenuti/smetti",
-                    json={"version": sc["version"], "attore": "p1", "abilita": a["chiave"]}, headers=p1)
-    assert r.status_code == 200, r.text
-    assert not any(nello_stato(r.json(), c) for c in ("p1", "p2", "p3"))
-    chiudi(client, master, r.json())
-    gruppo(client, master, "Scorta", [1, 2, 3])  # riallinea: l'aura torna
-    assert all(con_aura(client, master, i) for i in (1, 2, 3))
+def test_the_origin_stops_maintaining_voluntarily_out_of_a_fight(client, master, p1):
+    """D124: l'origine smette volontariamente di mantenerlo, fuori con la rotta del gruppo (il giocatore per il proprio
+    PG; non per quello di un altro). Qui lo mantiene perché il Master lo ha applicato indicando l'origine; ciò che
+    applica una passiva non si smette (D190: test_pacchetto_c.py), e in scontro si smette ciò che mantiene un'attiva
+    (test_pacchetto_c.py::test_what_an_active_ability_maintains_is_stopped_voluntarily)."""
+    r = client.post("/api/status", json={"nome": NOME, "polarita": "buono"}, headers=master)
+    assert r.status_code == 201, r.text
+    for pg in (2, 3):
+        r = client.post(f"/api/status/portatori/pg/{pg}", json={"status": NOME, "origine": {"tipo": "pg", "id": 1}},
+                        headers=master)
+        assert r.status_code == 201, r.text
+    assert con_aura(client, master, 2) and con_aura(client, master, 3)
     r = client.post("/api/gruppi/mantenuti/smetti", json={"tipo": "pg", "id": 2}, headers=p1)
     assert r.status_code == 404  # Eric non è il PG di questo giocatore
-    r = client.post("/api/gruppi/mantenuti/smetti", json={"tipo": "pg", "id": 1, "abilita_id": a["abilita_id"]},
-                    headers=p1)
-    assert r.status_code == 200 and len(r.json()["tolti"]) == 3
-    assert not any(con_aura(client, master, i) for i in (1, 2, 3))
+    r = client.post("/api/gruppi/mantenuti/smetti", json={"tipo": "pg", "id": 1}, headers=p1)
+    assert r.status_code == 200 and len(r.json()["tolti"]) == 2
+    assert not con_aura(client, master, 2) and not con_aura(client, master, 3)
 
 
 def test_the_master_applies_it_by_hand_naming_who_maintains_it(client, master, p1):

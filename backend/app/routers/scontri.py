@@ -922,7 +922,9 @@ def _insieme_fuori(db: Session, state: dict):
         o = E.origine_cb(state, st)
         chi = (st.get("finche_origine") or {}).get("chi") or (status.portatore_di(o) if o is not None else {})
         b = SI.portatore(db, chi) if chi else None
-        return a is not None and b is not None and gruppi.insieme(db, a, b, None)
+        # D192: ciò che un'abilità mantiene su chi ha la sua portata resta, insieme o no
+        return a is not None and b is not None and (
+            gruppi.insieme(db, a, b, None) or SI.raggiunto_da(db, a, (st.get("abilita") or {}).get("voce")))
     return insieme
 
 
