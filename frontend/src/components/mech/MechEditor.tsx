@@ -419,7 +419,8 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               const o = e.formula!;
               const nf: MechFormula = { base: v as MechFormula["base"] };
               for (const key of ["molt", "tipo", "penetrazione", "stat", "coeff"] as const) if (o[key] !== undefined) (nf as unknown as Obj)[key] = o[key];
-              if (v === "incantesimo" || v === "arma" || v === "potenza") { delete nf.molt; delete nf.stat; delete nf.coeff; }
+              // D208: sopra il molt. magico o fisico di «incantesimo» e «arma» resta solo quello della statistica
+              if (v === "potenza" || ((v === "incantesimo" || v === "arma") && nf.molt !== "statistica")) { delete nf.molt; delete nf.stat; delete nf.coeff; }
               if (v === "potenza") nf.pct = 100;
               e.formula = nf;
             })} />
@@ -438,19 +439,22 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <Chips label="Di" value={f.di ?? "bersaglio"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onPick={(v) => setF("di", v)} />
               <Chips label="Vita" value={f.quale ?? "max"} opts={[["max", "Massima"], ["attuale", "Attuale"], ["mancante", "Mancante"]]} onPick={(v) => setF("quale", v)} />
             </>}
-            {f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
-              <Sel label="Moltiplicatore" value={f.molt ?? "nessuno"} opts={entries(vocab.mults).filter(([x]) => k.kind !== "miracolo" || x === (f.molt ?? "nessuno") || (x !== "moltMag" && x !== "moltFis"))}
+            {f.base !== "potenza" &&
+              <span title={f.base === "incantesimo" || f.base === "arma" ? `La base ha già il suo moltiplicatore (${f.base === "arma" ? "fisico" : "magico"}): sopra si può aggiungere solo la statistica di chi usa (D208).` : undefined}>
+              <Sel label={f.base === "incantesimo" || f.base === "arma" ? "In più" : "Moltiplicatore"} value={f.molt ?? "nessuno"}
+                opts={entries(vocab.mults).filter(([x]) => (f.base === "incantesimo" || f.base === "arma" ? x === "nessuno" || x === "statistica"
+                  : k.kind !== "miracolo" || x === (f.molt ?? "nessuno") || (x !== "moltMag" && x !== "moltFis")))}
                 onChange={(v) => up((e) => {
                   const nf = { ...(e.formula ?? f) };
                   if (v === "nessuno") delete nf.molt; else nf.molt = v as MechFormula["molt"];
                   if (v !== "grado_sfera") delete nf.sfera;
                   if (v !== "statistica") { delete nf.stat; delete nf.coeff; }
                   e.formula = nf;
-                })} />}
+                })} /></span>}
             {f.molt === "grado_sfera" && f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
               <span title="Di quale sfera si legge il grado: il nome o il codice (es. Vis). Vale il grado del nodo scelto al lancio per quella sfera, o la somma dei nodi combinati. Vuota = l'unica sfera dell'incantesimo; con più sfere va indicata.">
                 <Txt label="Sfera" value={f.sfera} ph="l'unica che ha" onChange={(v) => setF("sfera", v)} /></span>}
-            {f.molt === "statistica" && f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
+            {f.molt === "statistica" && f.base !== "potenza" &&
               <span title="Quale statistica di chi usa legge la formula (D193): il codice o il nome (es. FED per la Fede). Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
                 <Txt label="Statistica" value={f.stat} ph="es. FED" onChange={(v) => setF("stat", v)} />
                 <Num label="Coefficiente" value={f.coeff} ph="1" onChange={(v) => setF("coeff", v)} /></span>}

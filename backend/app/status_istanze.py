@@ -219,9 +219,10 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
 
 def abilita_immuni(db: Session, p: Portatore) -> list[dict]:
     """**Le abilità passive del portatore che lo rendono immune a degli status** (D4, D41), nella forma del motore
-    (`uso.per_motore`, la stessa via di uno scontro: condizione d'uso e dato compresi). Fuori da uno scontro lo stato
-    di lavoro le porta perché `engine.add_status` e il danno a turno sappiano a che cosa è immune: chi applica a mano,
-    «alla scadenza applica», il tempo che passa. Si leggono solo se il portatore ne possiede una (`ha_flag`)."""
+    (`uso.per_motore`, la stessa via di uno scontro: condizione d'uso e dato compresi). Le leggono chi applica senza il
+    motore (`immune`: il blocco) e chi toglie lo status a chi è diventato immune (`togli_per_immunita`, D203); lo
+    stato di lavoro fuori dagli scontri porta tutte le passive (`passive_di`, D202). Si leggono solo se il portatore
+    ne possiede una (`ha_flag`)."""
     if not isinstance(p, (Character, Npc)) or p.id is None or not PA.ha_flag(db, p, E.IMMUNITA):
         return []
     from . import uso as USO  # import locale: uso usa questo modulo
@@ -766,6 +767,10 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
             continue
         campi = _campi(tab, st)
         r = righe.get(st.get("istanza"))
+        if r is not None and _tolta(r):  # tolta nel frattempo da ciò che un'altra è arrivata a fare (D81, D203)
+            st.pop("istanza", None)
+            visti.add(r.id)
+            continue
         if r is None or r.id in visti or r.status_id != st["status_id"]:
             origine = _origine(db, st, veicolo, fonti)
             if campi["finche_origine"] and all(origine.get(c) is None for c in ORIGINE):
@@ -786,8 +791,16 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
                 _consuma_aggiunte(db, r, _aggiunte_di(st))
         visti.add(r.id)
     for i, r in righe.items():
-        if i not in visti:
+        if i not in visti and not _tolta(r):
             rimuovi(db, r)
+
+
+def _tolta(r: StatusIstanza) -> bool:
+    """L'istanza è già stata tolta in questa transazione (da una concessione o da un'immunità arrivate mentre si
+    riportava lo stato sulle tabelle)?"""
+    from sqlalchemy import inspect as ispeziona
+    stato = ispeziona(r)
+    return stato.deleted or stato.was_deleted
 
 
 def _consuma_aggiunte(db: Session, r: StatusIstanza, voluti: list[tuple]) -> None:
@@ -817,13 +830,16 @@ def carica(db: Session, state: dict) -> None:
 def salva(db: Session, state: dict, applicata_da: int | None = None) -> None:
     """Dopo un'azione di scontro: gli status di ogni combattente che è un portatore salvato, sulle tabelle. Chi non è
     un portatore (un'evocazione) tiene i suoi nello stato. `applicata_da` = l'utente che ha agito. Uno status nuovo
-    che non viene da un'abilità (D55) lo ha messo il programma: veicolo `sistema`."""
+    che non viene da un'abilità (D55) lo ha messo il programma: veicolo `sistema`.
+    D203: se ciò che è arrivato (uno status che concede l'immunità) rende immune un portatore a uno status che ha già,
+    quello si toglie qui e lo stato si rilegge dalle tabelle."""
     tab = state.get("catalogo_status") or {}
     # quali combattenti sono portatori salvati: serve a scrivere chi ha usato l'abilità da cui nasce uno status (D55;
     # D124: anche un PNG o una creatura)
     fonti = {cid: ST.portatore_di(cb) for cid, cb in (state.get("combattenti") or {}).items()}
     fonti = {cid: chi for cid, chi in fonti.items() if chi}
     da_controllare(db)  # D124, D126: chi è a terra o è uscito non mantiene più nulla, nemmeno su chi è fuori
+    salvati = []
     for cb in (state.get("combattenti") or {}).values():
         p = portatore(db, ST.portatore_di(cb))
         if p is None:
@@ -831,23 +847,76 @@ def salva(db: Session, state: dict, applicata_da: int | None = None) -> None:
                 st.pop("istanza", None)
             continue
         sincronizza(db, p, cb.setdefault("status", []), tab, applicata_da, fonti=fonti)
+        salvati.append((p, cb))
+    for p, cb in salvati:  # D203: dopo che tutti sono sulle tabelle
+        if togli_per_immunita(db, p):
+            carica_su(db, p, cb, tab)
 
 
 # ---------------------------------------------------------------- fuori dagli scontri
 
+def passive_di(db: Session, p: Portatore) -> list[dict]:
+    """**Le abilità passive del portatore, nella forma del motore** (D202): le stesse che un combattente porta in uno
+    scontro (`uso.per_motore`, con la condizione d'uso, il dato dei comportamenti e l'intensità della fonte). Fuori
+    da uno scontro lo stato di lavoro le porta tutte, così agiscono come in scontro: immunità, resistenze,
+    vulnerabilità, scudi, invulnerabilità, anti-cura, salvavita e ogni altro comportamento. Solo PG e PNG: l'esemplare
+    di una creatura non ha abilità del catalogo."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return []
+    from . import uso as USO  # import locale: uso usa questo modulo
+    return [a for a in USO.per_motore(db, p) if a.get("tipo_abilita") == "passiva"]
+
+
+def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
+    """Le ricariche che stanno scorrendo per il portatore entrano nello stato di lavoro come in uno scontro (D73, D96;
+    `routers/scontri.pg_combatant`): una passiva che consuma un comportamento (lo scudo esaurito, il salvavita) sa se
+    ha ancora un uso. Le ricariche a turni si leggono in turni, quelle lunghe in secondi."""
+    if not isinstance(p, (Character, Npc)) or p.id is None or not cb.get("abilita"):
+        return
+    from . import ricariche, uso as USO  # import locale: si leggono solo qui
+    a_turni, lunghe, usi = ricariche.per_motore(db, p)
+    cb["cooldown"] = {USO.chiave_uso(a): n for a, n in a_turni.items()}
+    cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
+    cb["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
+    cb["contatori"] = {}
+
+
+def _usi_delle_passive(db: Session, p: Portatore, state: dict, cb: dict) -> None:
+    """**L'uso di una passiva fuori da uno scontro è un uso come ogni altro** (D202, §13.1): ciò che il motore ha
+    contato sullo stato di lavoro (`segna_uso`: lo scudo esaurito, il salvavita che salva) si riporta sul portatore
+    con la funzione delle ricariche (`ricariche.usa`), che fa partire la ricarica scritta nella meccanica."""
+    if not cb.get("contatori"):
+        return
+    from . import ricariche  # import locale: si legge solo qui
+    for ab in cb.get("abilita") or []:
+        n = int((cb["contatori"]).get(E.chiave_uso(ab), 0))
+        if n <= 0 or ab.get("abilita_id") is None:
+            continue
+        cd = E.mech_of(ab).cooldown.model_dump()
+        for _ in range(n):
+            ricariche.usa(db, p, ab["abilita_id"], cd, E.usi_per_ricarica(state, cb, ab))
+    cb["contatori"] = {}
+
+
 def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict]:
-    """Uno stato di lavoro con il solo portatore e i suoi status: ciò che serve a `engine.add_status` per applicare le
-    sue regole fuori da uno scontro."""
+    """Uno stato di lavoro con il solo portatore, i suoi status e **tutte le sue abilità passive** (D202): ciò che serve
+    a `engine.add_status` e a `engine.scatto_status` per applicare le loro regole fuori da uno scontro, come in uno
+    scontro."""
     cb = {"id": _SOLO, "nome": nome_di(p), "lato": "alleati", "vivo": True, "portatore": chiave_di(p),
           "status": [_per_motore(tab, r) for r in _righe(db, p)], "mantenuti": [], "storico": [],
-          "abilita": abilita_immuni(db, p)}
+          "abilita": passive_di(db, p)}
+    _ricariche_su(db, p, cb)
     return {"round": 1, "combattenti": {_SOLO: cb}, "catalogo_status": tab, "registro": [], "in_attesa": []}, cb
 
 
 def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int | None, veicolo: str) -> dict:
     """`registro` = cosa è successo, per il Master; `registro_pubblico` = ciò che può leggere anche il giocatore
-    (senza le righe che nominano uno status nascosto, D53)."""
-    sincronizza(db, p, state["combattenti"][_SOLO]["status"], tab, applicata_da, veicolo)
+    (senza le righe che nominano uno status nascosto, D53). Lo status appena arrivato può aver reso immune il
+    portatore a uno che ha già (D203): si toglie qui, prima di rispondere."""
+    cb = state["combattenti"][_SOLO]
+    sincronizza(db, p, cb["status"], tab, applicata_da, veicolo)
+    _usi_delle_passive(db, p, state, cb)
+    togli_per_immunita(db, p)
     richieste = ST.proponi_combinazioni(db, None, state)
     righe = state.get("registro") or []
     return {"registro": [r["t"] for r in E.per_chi(righe, True)],
@@ -857,7 +926,8 @@ def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int 
 
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
                        valore: float = 0, chiave: str = "", applicata_da: int | None = None,
-                       visibile: bool = True, veicolo: str = "mano", origine: Portatore | None = None) -> dict:
+                       visibile: bool = True, veicolo: str = "mano", origine: Portatore | None = None,
+                       origine_voce_id: int | None = None) -> dict:
     """Il Master dà uno status a un portatore, in qualunque momento (D4). `rif` = id o nome dello status: va scelto dal
     catalogo, un nome che non c'è viene rifiutato. `durata_s` vuoto = perenne.
     È l'operazione «a mano», che le rotte riservano al Master (D55): l'origine scritta è `mano`. Il programma la usa
@@ -869,7 +939,9 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     status}.
     **`origine` (D124)**: la durata è «finché l'origine lo mantiene», e `origine` è chi lo mantiene (un portatore:
     anche lo stesso `p`); `durata_s` non conta. Deve essere insieme a `p` (D126: lo stesso gruppo, o lo stesso
-    scontro), altrimenti lo status finirebbe subito."""
+    scontro), altrimenti lo status finirebbe subito.
+    **`origine_voce_id`**: la voce del catalogo che lo causa, se non è il Master (la fonte di una concessione che lo
+    consegna, D202: lo stesso percorso di uno scontro). Nel risultato `applicato` dice se è arrivato addosso."""
     tab = ST.per_scontro(db)
     sid = ST.risolvi(tab, rif)
     if sid is None:
@@ -888,10 +960,10 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
             src = {"id": "origine", "nome": nome_di(origine), "lato": "alleati", "vivo": True,
                    "portatore": chiave_di(origine), "status": [], "mantenuti": [], "storico": []}
             state["combattenti"]["origine"] = src
-    E.add_status(E.Ctx(state, None, None), src, cb, sid, stack, valore=rules.clean(_valore(valore)),
-                 stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile,
-                 finche_origine=origine is not None)
-    return _esito(db, p, state, tab, applicata_da, veicolo)
+    st = E.add_status(E.Ctx(state, None, None), src, cb, sid, stack, valore=rules.clean(_valore(valore)),
+                      stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile,
+                      finche_origine=origine is not None, origine=origine_voce_id)
+    return {**_esito(db, p, state, tab, applicata_da, veicolo), "applicato": st is not None}
 
 
 def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risultato_id: int | None, *,
@@ -1021,17 +1093,17 @@ def _con_passive_a_turno(db: Session, p: Portatore) -> bool:
     return isinstance(p, (Character, Npc)) and p.id is not None and any(PA.ha_flag(db, p, f) for f in TICK)
 
 
-def passive_a_turno(db: Session, p: Portatore) -> list[dict]:
+def passive_a_turno(db: Session, p: Portatore, abilita: list[dict] | None = None) -> list[dict]:
     """**I danni e le cure a turno delle abilità passive del portatore, fuori dagli scontri** (D198, estende D48):
     ognuna nella forma di uno status perenne (`engine.come_status`, la stessa che il motore usa a inizio turno), con
     l'intensità con cui la fonte concede la passiva e il tipo del suo dato (D121, D127). Una passiva non scade: scatta
     ogni 6 secondi finché il portatore la ha, contando i secondi dall'ultimo scatto sulla sua istanza
-    (`pg_abilita.scatto_s`). Una passiva con una condizione d'uso vale solo durante un'azione (D112): qui no."""
+    (`pg_abilita.scatto_s`). Una passiva con una condizione d'uso vale solo durante un'azione (D112): qui no.
+    `abilita` = le passive del portatore già lette (`passive_di`), per non rileggerle."""
     if not _con_passive_a_turno(db, p):
         return []
-    from . import uso as USO  # import locale: uso usa questo modulo
     out = []
-    for ab in USO.per_motore(db, p):
+    for ab in abilita if abilita is not None else passive_di(db, p):
         if not any(f in ((ab.get("comportamenti") or {}).get("flags") or ()) for f in TICK):
             continue
         x = E.come_status({"abilita": [ab]}, ab)
@@ -1059,7 +1131,7 @@ class Scorrere:
         self.totali: dict[int, dict] = {}  # id dell'istanza → {nome, nascosto, status_id, scatti, hp}
         self.a_terra = False
         # D198: i danni e le cure a turno delle abilità passive del portatore, nella forma di uno status perenne
-        self.passive = passive_a_turno(db, p)
+        self.passive = passive_a_turno(db, p, self.cb["abilita"])
 
     def a_scatti(self) -> bool:
         return any(_a_scatti(st) for st in [*self.cb["status"], *self.passive])
@@ -1137,6 +1209,7 @@ class Scorrere:
         quanto ha cambiato gli HP in tutto), a_terra: gli HP sono arrivati a zero}."""
         db, p = self.db, self.p
         sincronizza(db, p, self.cb["status"], self.tab)
+        _usi_delle_passive(db, p, self.state, self.cb)  # D202: lo scudo esaurito, il salvavita che salva
         ST.proponi_combinazioni(db, None, self.state)  # ciò che «alla scadenza» ha riconosciuto (D12)
         righe = {r.id: r for r in _righe(db, p)}
         for st in self.cb["status"]:
@@ -1407,22 +1480,97 @@ def smetti_di_mantenere(db: Session, origine: Portatore, abilita_id: int | None 
     return out
 
 
+# ---------------------------------------------------------------- D203: diventare immuni toglie lo status
+
+CHIAVE_IMMUNI = "statisfy_immuni"  # i portatori le cui abilità sono cambiate; TUTTI = il catalogo è cambiato
+TUTTI = "tutti"
+
+
+def togli_per_immunita(db: Session, p: Portatore) -> list[dict]:
+    """**Chi diventa immune a uno status se lo vede togliere, con i suoi derivati** (D203, D4, D41), con `rimuovi`. Vale
+    qualunque sia la fonte dell'immunità (una passiva nuova, uno status che la concede, un oggetto indossato…): conta
+    solo che adesso il portatore possiede un'abilità passiva con l'immunità, e che vale fuori da un'azione (una
+    passiva con una condizione d'uso vale solo usando, D112, D213). La domanda è la stessa del motore
+    (`engine.immune_allo_status`). Uno status posseduto come tratto non ha una riga e non si toglie: si perde con la
+    sua fonte. Ritorna [{id, nome}] di quelli tolti."""
+    abilita = abilita_immuni(db, p)
+    if not abilita:
+        return []
+    tab = ST.per_scontro(db)
+    stato, cb = {"catalogo_status": tab}, {"abilita": abilita}
+    out = []
+    for i in [r.id for r in _righe(db, p) if E.immune_allo_status(stato, cb, r.status_id)]:
+        r = db.get(StatusIstanza, i)
+        if r is None or r not in db or r in db.deleted:  # già tolto da ciò che è stato tolto prima (D81)
+            continue
+        nome = r.etichetta or db.get(Status, r.status_id).voce.nome
+        out.append({"id": r.id, "nome": nome})
+        if isinstance(p, Character) and r.visibile_al_giocatore:
+            combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(p.combat or {})}
+            rules.add_log(combat, f"{nome} finisce: {p.name} ora è immune."[:200])
+            p.combat = combat
+        rimuovi(db, r)
+    for x in out:
+        log.info("D203: «%s» tolto da %s (istanza %s): è diventato immune.", x["nome"], nome_di(p), x["id"])
+    return out
+
+
+def _immuni_da_controllare(db: Session) -> list:
+    """I portatori da guardare per D203: quelli segnati da `_dopo_flush`; se è cambiato il catalogo, tutti quelli che
+    hanno uno status addosso."""
+    segnati = db.info.pop(CHIAVE_IMMUNI, None) or set()
+    if TUTTI in segnati:
+        righe = db.execute(select(StatusIstanza.pg_id, StatusIstanza.npc_id).distinct()).all()
+        segnati = {("pg_id", a) for a, _ in righe if a is not None} | {("npc_id", b) for _, b in righe if b is not None}
+    out = []
+    for col, pid in sorted(segnati, key=str):
+        p = db.get(Character if col == "pg_id" else Npc, pid)
+        if p is not None:
+            out.append(p)
+    return out
+
+
+def _segna_immuni(session: Session) -> None:
+    """**Il solo punto in cui si osserva che le abilità di un portatore sono cambiate** (D203): un'istanza di abilità
+    nuova (imparata, concessa da una fonte, da uno status, da un oggetto indossato: `concessioni.allinea` e
+    `pg_abilita.dai` finiscono tutte qui) segna il suo portatore; una definizione cambiata (il dato o il flag
+    dell'immunità, la condizione d'uso) segna tutti."""
+    from . import dati_comportamento as DC  # import locale: il dato dei comportamenti è suo
+    from .models import Abilita
+    segnati = session.info.setdefault(CHIAVE_IMMUNI, set())
+    for o in session.new:
+        if isinstance(o, PgAbilita):
+            segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+    if DC.toccano([*session.new, *session.dirty, *session.deleted], E.IMMUNITA) \
+            or any(isinstance(o, Abilita) for o in session.dirty):
+        segnati.add(TUTTI)
+    if not segnati:
+        session.info.pop(CHIAVE_IMMUNI, None)
+
+
 @event.listens_for(Session, "after_flush")
 def _dopo_flush(session: Session, _ctx) -> None:
     """Un'abilità, un portatore o un gruppo tolti, un membro aggiunto: prima del commit si controlla chi mantiene che
-    cosa (D124, D126)."""
+    cosa (D124, D126). Un'abilità nuova o una definizione cambiata: prima del commit si controlla chi è diventato
+    immune a uno status che ha addosso (D203)."""
     if any(isinstance(o, _TOCCANO) for o in session.deleted) or any(isinstance(o, GruppoMembro) for o in session.new):
         session.info[CHIAVE_CONTROLLO] = True
+    _segna_immuni(session)
 
 
 @event.listens_for(Session, "before_commit")
 def _prima_del_commit(session: Session) -> None:
-    """Prima di ogni commit segnato (`da_controllare`, `_dopo_flush`): `controlla_mantenuti`, finché togliere uno
-    status non fa finire altro (uno status che concedeva un'abilità, D81). Al più cinque giri."""
+    """Prima di ogni commit segnato (`da_controllare`, `_dopo_flush`): `controlla_mantenuti` e, per chi ha abilità
+    nuove, `togli_per_immunita` (D203), finché togliere uno status non fa finire altro (uno status che concedeva
+    un'abilità, D81). Al più cinque giri."""
+    if session.new or session.dirty or session.deleted:
+        session.flush()  # ciò che non è ancora scritto passa da `_dopo_flush` prima di decidere
     for _ in range(5):
-        if not session.info.get(CHIAVE_CONTROLLO):
+        if not session.info.get(CHIAVE_CONTROLLO) and not session.info.get(CHIAVE_IMMUNI):
             return
         session.flush()
-        session.info.pop(CHIAVE_CONTROLLO, None)
-        controlla_mantenuti(session)
+        if session.info.pop(CHIAVE_CONTROLLO, None):
+            controlla_mantenuti(session)
+        for p in _immuni_da_controllare(session):
+            togli_per_immunita(session, p)
         session.flush()

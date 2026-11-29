@@ -37,8 +37,9 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 ### Danni e cure a turno
 
 - Danno e cura a turno di uno status (Veleno, Bruciatura, Sanguinamento, Rigenerazione) agiscono per il tempo trascorso, dentro e fuori dagli scontri, una volta per ogni turno di 6 secondi, fino alla scadenza: 3 turni rimasti = 3 scatti (D39, D48). Che cosa fa ogni scatto: vedi status. — test: `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`, `test_passo6c2.py::test_tick_maths_is_the_one_of_a_fight`
+- Fuori da uno scontro ogni scatto passa da tutte le passive del portatore, come in scontro: resistenze, riduzioni, immunità, invulnerabilità, scudi, anti-cura, salvavita (D202). Il salvavita di una passiva che salva è un uso, e fa partire la ricarica scritta nella sua meccanica (§13.1 di D113). — test: `test_pacchetto_d.py::test_out_of_fights_a_passive_resistance_reduces_the_poison_tick`, `test_pacchetto_d.py::test_out_of_fights_an_invulnerable_passive_stops_the_tick`, `test_pacchetto_d.py::test_out_of_fights_a_passive_lifesaver_is_a_use_that_starts_its_recharge`
 - Uno status perenne con danno o cura a turno scatta ogni 6 secondi senza fine; i secondi dall'ultimo scatto si contano anche fra un passaggio di tempo e l'altro (D48). — test: `test_passo6c2.py::test_perennial_tick_counts_seconds_since_its_last_tick`, `test_passo6c2.py::test_a_long_time_with_a_tick_status_is_handled`
-- Anche l'effetto a turno di una passiva (danno o cura) scatta per il tempo trascorso fuori dagli scontri, un turno alla volta, come per gli status; una passiva non scade. Non dipende da come si divide il tempo. Una passiva con una condizione d'uso non scatta fuori da un'azione (D48, D112, D198). — test: `test_pacchetto_c.py::test_a_passive_tick_acts_out_of_fights_one_turn_at_a_time`, `test_pacchetto_c.py::test_a_passive_tick_with_a_usage_condition_does_not_act_out_of_an_action`
+- Anche l'effetto a turno di una passiva (danno o cura) scatta per il tempo trascorso fuori dagli scontri, un turno alla volta, come per gli status; una passiva non scade. Non dipende da come si divide il tempo. Una passiva con una condizione d'uso non scatta fuori da un'azione (D48, D112, D198, D213). — test: `test_pacchetto_c.py::test_a_passive_tick_acts_out_of_fights_one_turn_at_a_time`, `test_pacchetto_c.py::test_a_passive_tick_with_a_usage_condition_does_not_act_out_of_an_action`
 
 ## Le durate
 
@@ -92,6 +93,8 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - **Esce dallo scontro** è un'azione del Master (fuga o uscita). Chi esce smette di mantenere gli status che manteneva sugli altri e perde quelli che gli altri mantenevano su di lui; tiene quelli che mantiene su sé stesso (D126). — test: `test_d124_d126.py::test_a_combatant_leaves_the_fight_and_what_it_maintained_on_others_goes`
 - Se uno dei due è in uno scontro e l'altro no, non sono insieme, anche nello stesso gruppo: uno status «finché l'origine lo mantiene» si toglie. Chi è uscito dallo scontro torna a contare il gruppo (D124, D126, D192). — test: `test_pacchetto_c.py::test_one_in_a_fight_and_the_other_out_is_not_together`
 - **La portata** (D192): una passiva del portatore indica per id le abilità che lo raggiungono ovunque si trovi, anche quando non è insieme a chi le usa. Esempio: il re ha «Invoca», che una volta a settimana porta a sé i suoi cavalieri; i cavalieri hanno, dal titolo, «Convocabile», che indica «Invoca». La portata la porta il bersaglio e viene da una fonte (D112). È un comportamento di un'abilità passiva con il suo dato, le abilità per id (D121); vale la loro derivazione (D64). Conta dove uno status mantenuto finirebbe perché i due non sono più insieme: uscendo dallo scontro, alla chiusura, fuori dagli scontri. — test: `test_pacchetto_c.py::test_the_reach_keeps_what_an_ability_maintains_wherever_the_bearer_is`, `test_pacchetto_c.py::test_the_reach_needs_its_datum`
+- «Insieme» e la portata decidono solo se ciò che un'abilità mantiene resta: non limitano né aprono i bersagli. Fuori dagli scontri un'abilità si usa su un bersaglio di un altro gruppo (D192, D212). — test: `test_pacchetto_d.py::test_together_does_not_limit_the_targets`
+- Una passiva con una condizione d'uso non dà portata: vale solo usando (D112, D213). — test: `test_pacchetto_d.py::test_a_reach_with_a_usage_condition_gives_no_reach`
 
 ## Durate e scontri
 
@@ -123,7 +126,8 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 - La rigenerazione non supera mai il massimo (D15). — test: `test_risorse.py::test_regen_is_computed_on_elapsed_time_exact_and_capped`
 - Una rigenerazione può essere negativa (cariche che si disperdono); una risorsa non scende mai sotto zero (D43). — test: `test_passo6c1.py::test_negative_regeneration_in_the_engine_never_goes_below_zero`, `test_passo6c1.py::test_charges_are_a_catalog_resource_with_fixed_max_pips_and_decay`
 - Si rigenera ogni portatore che possiede la risorsa: PG, PNG e creature (D29). — test: `test_risorse.py::test_every_bearer_with_the_resource_regenerates`, `test_risorse.py::test_engine_regenerates_every_combatant_that_owns_the_resource`
-- Una creatura non ha statistiche: fuori dagli scontri il massimo delle sue risorse è quello che lo scontro le ha scritto; senza, il suo valore attuale, che il tempo non taglia mai (scelte 3352, 3353; DA_RIVEDERE, «Già deciso, pacchetto B», punto 2). — test: `test_pacchetto_b.py::test_the_group_rest_regenerates_a_creature_up_to_the_max_of_its_fight`, `test_pacchetto_b.py::test_a_creature_without_a_written_max_is_never_cut_by_time`
+- Una creatura guarisce da sola: ogni esemplare vivo vive il tempo che passa e rigenera da sé, anche fuori dal gruppo dei PG e senza che il Master lo scelga; massimi e rigenerazione vengono dai dati della sua specie nel bestiario (D205). **Da progettare**: vedi «Non deciso». — test: nessuno
+- Fino ad allora una creatura non ha statistiche: fuori dagli scontri il massimo delle sue risorse è quello che lo scontro le ha scritto; senza, il suo valore attuale, che il tempo non taglia mai (D205, scelte 3352, 3353). — test: `test_pacchetto_b.py::test_the_group_rest_regenerates_a_creature_up_to_the_max_of_its_fight`, `test_pacchetto_b.py::test_a_creature_without_a_written_max_is_never_cut_by_time`
 - Valori di partenza, seed provvisori modificabili dall'editor: KI `VIT / 30` ogni 6 secondi in combattimento, `VIT / 15` ogni 60 secondi fuori, `VIT / 5` ogni 60 secondi in meditazione; HP `VIT / 10` ogni 60 secondi fuori combattimento (D15, D26). — test: `test_risorse.py::test_master_advances_time_out_of_combat`
 
 ## Il riposo del gruppo
@@ -135,11 +139,11 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Non deciso
 
-Nessuna voce.
+- **I dati della specie** (D205, da progettare): oggi la specie del bestiario ha solo livello e rarità (D68). Quali dati ha (statistiche o massimi) e come crescono con livello e rarità si decide in un passo suo. Fino ad allora vale la scelta 3352 (il massimo dell'ultimo scontro), e il tempo passa solo per gli esemplari che il Master fa scorrere (il gruppo, `portatori`).
 
 ## Da fare nel programma
 
-- Niente, per ora.
+- Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
 
 ## Regole senza test
 

@@ -1170,6 +1170,9 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         mult = num(stat(src, "moltMag", ctx.s, ctx.valori_di(src))) or 1
     elif b == "arma":
         mult = num(stat(src, "moltFis", ctx.s, ctx.valori_di(src))) or 1
+    if b in ("incantesimo", "arma"):
+        if f.molt == STATISTICA:  # D208: la statistica di chi usa moltiplica anche sopra il molt. magico o fisico
+            mult *= num(f.coeff) * statistica_di(ab, f.stat)
     elif f.molt == "efficacia":
         mult = eff_lv
     elif f.molt == GRADO_SFERA:  # D63: il grado del paradigma scelto per quella sfera; chi non l'ha studiata, 0

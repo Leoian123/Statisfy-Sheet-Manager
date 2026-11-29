@@ -173,6 +173,13 @@ def imposta(db: Session, abilita_id: int, righe: Iterable[Mapping]) -> None:
     db.flush()
 
 
+def toccano(oggetti: Iterable, comportamento: str) -> bool:
+    """Fra gli oggetti di una sessione (nuovi, cambiati o tolti) c'è il dato di quel comportamento, o il suo flag su una
+    voce? Lo chiede chi osserva i cambiamenti del catalogo (D203: un'immunità che comincia a valere)."""
+    return any((isinstance(o, AbilitaDato) and o.comportamento == comportamento)
+               or (isinstance(o, VoceFlag) and o.flag == comportamento) for o in oggetti)
+
+
 def _uscita(r: AbilitaDato) -> dict:
     """Un elemento come lo legge chi lo usa: `tipo_danno` (riferimento o `*`), oppure `statistica_id` / `derivata`."""
     if r.ogni_tipo:

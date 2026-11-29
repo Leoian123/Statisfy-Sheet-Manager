@@ -84,6 +84,8 @@ GRADO_SFERA = "grado_sfera"
 # catalogo di chi la usa (la Fede, la Forza…), indicata per id nella formula (`stat`: `voce:<id>`; in ingresso anche il
 # codice o il nome), con un coefficiente (`coeff`, 1 se non indicato): il valore dell'effetto si moltiplica per
 # `coeff × statistica`. «Smite»: danno fisico × Fede. Chi non ha la statistica la ha a 0 (come la Fede, D16).
+# D208: con le basi «incantesimo» e «arma» si aggiunge sopra il loro moltiplicatore magico o fisico. Gli altri
+# moltiplicatori con quelle due basi non contano, come prima (la base ha già il suo).
 STATISTICA = "statistica"
 MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia",
          GRADO_SFERA: "Grado nella sfera", STATISTICA: "Statistica di chi usa"}
@@ -432,9 +434,6 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: il grado nella sfera è una grandezza degli incantesimi (D63).")
             if f.molt == STATISTICA and not f.stat.strip():
                 errs.append(f"{where}: indica la statistica di chi usa che la formula legge (D193).")
-            if f.molt == STATISTICA and f.base in ("incantesimo", "arma"):
-                errs.append(f"{where}: la base «{FORMULA_BASES[f.base]}» ha già il suo moltiplicatore: per leggere una "
-                            "statistica di chi usa scegli un'altra base (D193).")
             if m.tipo == "miracolo" and (f.base in ("incantesimo", "arma") or f.molt in ("moltMag", "moltFis")):
                 errs.append(f"{where}: un miracolo non usa il moltiplicatore magico o fisico di chi lo invoca (D27). "
                             "Usa la potenza del miracolo (a + b × Fede) oppure un valore fisso.")
@@ -516,13 +515,14 @@ def describe_formula(f: Formula | None) -> str:
         s = f"{_n(pct_potenza(f))}% della potenza"
     else:
         s = f"{_n(f.pct)}% del danno in eccesso"
-    if f.molt != "nessuno" and b not in ("incantesimo", "arma"):
-        s += (f" × {_n(f.coeff) + ' × ' if f.coeff != 1 else ''}{f.stat or 'statistica'}" if f.molt == STATISTICA
-              else f" × {MULTS[f.molt].lower()}" + (f" {f.sfera}" if f.molt == GRADO_SFERA and f.sfera else ""))
-    elif b == "incantesimo":
+    if b == "incantesimo":
         s += " × molt. magico"
     elif b == "arma":
         s += " × molt. fisico"
+    if f.molt == STATISTICA:  # D208: anche sopra il moltiplicatore di «incantesimo» e «arma»
+        s += f" × {_n(f.coeff) + ' × ' if f.coeff != 1 else ''}{f.stat or 'statistica'}"
+    elif f.molt != "nessuno" and b not in ("incantesimo", "arma"):
+        s += f" × {MULTS[f.molt].lower()}" + (f" {f.sfera}" if f.molt == GRADO_SFERA and f.sfera else "")
     if f.penetrazione:
         s += f", penetrazione {_n(f.penetrazione)}%"
     return s + t

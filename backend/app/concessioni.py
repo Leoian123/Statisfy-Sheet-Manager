@@ -21,7 +21,7 @@ Che cosa si può concedere, e come si realizza:
 | Oggetto | vincolata | non vincolata | `parametri` |
 |---|---|---|---|
 | un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché la concessione vale: `allinea` la crea e la toglie. È il **livello concesso** (D81) | `pg_abilita.dai`, una volta, se non la conosce già di suo: un'istanza sua, senza `concessione_id` | `grado`: il livello concesso, o il grado di partenza |
-| uno **status** | lo ha addosso finché la concessione vale, **senza una riga** e senza durata: si legge da qui (`status_vincolati`) | `status_istanze.applica`, una volta, origine `sistema`, con la durata scritta (vuota = perenne) | `stack`, `valore`; `durata_s` solo se non vincolata |
+| uno **status** | lo ha addosso finché la concessione vale, **senza una riga** e senza durata: si legge da qui (`status_vincolati`) | `status_istanze.applica_con_regole`, una volta, origine `sistema`, con la durata scritta (vuota = perenne): le regole di ogni applicazione e tutte le passive del portatore (D202) | `stack`, `valore`; `durata_s` solo se non vincolata |
 | un **oggetto** (D170) | mai: un oggetto concesso è del portatore | `oggetti.dai`, una volta, nella borsa | `quantita` (vuota = 1) |
 
 **Le fonti con stati (D164).** Un oggetto si detiene posseduto o, in più, indossato: ogni sua concessione dice in
@@ -940,21 +940,20 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
             return [f"«{o.nome}» ({fonte}) non è stato dato a {p.name}: {e}"]
         CG.segna(db, p, c.id)
         return [f"{p.name} riceve «{o.nome}»" + (f" × {q}" if q > 1 else "") + f" ({fonte})."] + note
-    try:  # uno status: applicato una volta, con la durata scritta nella concessione (vuota = perenne)
-        if SI.immune(db, p, o.id):  # D4, D41: chi è immune allo status non lo riceve
-            return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: è immune a questo status."]
-        tolti = SI.regola_di_ramo(db, p, o.id)  # D122: la regola di ramo vale anche qui
-        if tolti is None:
-            return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: non si unisce a uno che ha già "
-                    "addosso (regola di ramo)."]
-        SI.applica(db, p, o.id, durata_s=par.get("durata_s"), stack=int(par.get("stack") or 1),
-                   valore=float(par.get("valore") or 0), origine_voce_id=c.fonte_id, applicata_da=applicata_da,
-                   veicolo="sistema")
-        CG.segna(db, p, c.id)
-        return [f"{p.name} riceve lo status «{o.nome}» ({fonte})."
-                + (f" Lascia il posto: {', '.join(tolti)}." if tolti else "")]
+    # uno status: applicato una volta, con la durata scritta nella concessione (vuota = perenne). D202: con lo stesso
+    # percorso di uno scontro e del Master (`applica_con_regole`), quindi agiscono tutte le passive del portatore
+    # (l'immunità, «rivelato»…) e le regole degli status (stack che si sommano, regola di ramo, soglia, combinazioni)
+    try:
+        esito = SI.applica_con_regole(db, p, o.id, durata_s=par.get("durata_s"), stack=int(par.get("stack") or 1),
+                                      valore=float(par.get("valore") or 0), applicata_da=applicata_da,
+                                      veicolo="sistema", origine_voce_id=c.fonte_id)
     except SI.IstanzaNonValida as e:
         return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: {e}"]
+    if not esito["applicato"]:
+        return [f"Lo status «{o.nome}» ({fonte}) non è stato applicato a {p.name}: "
+                + " ".join(esito["registro"] or ["non si unisce a ciò che ha già addosso."])]
+    CG.segna(db, p, c.id)
+    return [f"{p.name} riceve lo status «{o.nome}» ({fonte})."]
 
 
 def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | None = None,

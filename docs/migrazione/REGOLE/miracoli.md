@@ -21,6 +21,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Seed: «Luce» è il dominio di Luxor, «Ombra» quello di Umbranis. Gli altri dei sono loro figli, con domini derivati: Solaria «Sole», Verdania «Natura», Ferrum «Forgia» (da Luce); Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» (da Ombra). Sono valori di partenza: il Master li rinomina (D152). — test: `test_d152.py::test_every_starting_god_has_its_own_domain_found_by_key`, `test_d152.py::test_the_seed_and_the_revisions_give_the_same_tree`
 - Vale la derivazione: il danno di un dominio derivato è anche danno del suo genitore. Il danno del Sole è anche Luce: una resistenza alla Luce lo riduce, una all'Ombra no (D41, D152). Vedi modificatori. — test: `test_d152.py::test_sun_damage_is_light_damage_and_a_shadow_resistance_does_not_cover_it`
 - Un danno di un miracolo che non indica un tipo prende il dominio del suo dio, scritto quando si salva (D41, D200). Vale anche per il danno che una variante aggiunge. — test: `test_passo7d.py::test_miracle_damage_without_a_type_takes_the_god_domain`, `test_pacchetto_c.py::test_a_miracle_variant_is_a_source_and_its_damage_type_is_chosen_among_the_god_types`
+- I miracoli sono esclusivi di un dio; dei diversi hanno miracoli simili, che fanno la stessa cosa per vie diverse (D209). **Contratto**: un legame fra miracoli analoghi di dei diversi, per cui cambiando il dio il miracolo diventerà il suo analogo dell'altro dio. Fino ad allora cambiare il dio di un miracolo con uno che non ammette il suo tipo di danno è rifiutato (scelta 3481). — test: nessuno
 - Tutto punta per id: rinominare un dio o un dominio non cambia ciò che è stato salvato (D16, D41). — test: `test_editor_catalogo.py::test_renaming_a_god_or_a_domain_keeps_what_was_saved`
 - Un dominio è un tipo di danno come una sfera o uno status: resistenze e vulnerabilità vi puntano con lo stesso riferimento (D41). Vedi modificatori. — test: `test_editor_catalogo.py::test_domains_and_gods_editor`
 - È originario il dio il cui dominio non deriva da nessuno: lo dice l'albero dei domini, il dio non ha un campo per dirlo (D155). — test: `test_d153_d158.py::test_gods_have_no_original_flag_the_domain_tree_says_it`, `test_d153_d158.py::test_revision_0048_goes_back_and_forth`
@@ -98,8 +99,9 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 - Una variante di miracolo la concede solo il Master: è il dio a donarla. Il giocatore non la propone (D1, D16, D32). Che cos'è una variante: vedi abilità. — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
 - Specializzazione, ciclo, riapprendere e fusione valgono come per ogni abilità che cresce (D16, D62, D100). Vedi abilità e scambio di progresso. — test: `test_d61_d73.py::test_two_instances_of_a_spell_at_x_are_worth_twenty_and_a_miracle_too`
-- Un effetto che una variante (o un'altra passiva) aggiunge a un miracolo in uso può avere come base la potenza di quel miracolo: la Fede di chi lo invoca, il grado e i modificatori del miracolo (D199). — test: `test_pacchetto_c.py::test_an_effect_added_to_a_miracle_in_use_uses_the_power_of_that_miracle`
+- Un effetto che una variante (o un'altra passiva) aggiunge a un miracolo in uso può avere come base la potenza di quel miracolo: la Fede di chi lo invoca, il grado e i modificatori del miracolo (D199). Solo gli effetti aggiunti all'azione; in un innesco della passiva l'effetto con base potenza vale 0 (D210). — test: `test_pacchetto_c.py::test_an_effect_added_to_a_miracle_in_use_uses_the_power_of_that_miracle`, `test_pacchetto_d.py::test_a_trigger_of_a_passive_has_no_miracle_power`
 - La variante di un miracolo è una fonte come ogni variante, anche quando usa la potenza o infligge danno (D113, D199, D200). — test: `test_pacchetto_b.py::test_a_miracle_variant_using_its_power_is_a_source_too`
+- Il controllo dei tipi di danno del dio vale per ciò che la variante scrive. Se il Master le fa concedere un'abilità già nel catalogo, è una sua scelta e non si ricontrolla (D211). — test: `test_pacchetto_d.py::test_a_variant_granting_a_catalog_ability_is_not_checked_against_the_god`
 
 ## Dati di partenza
 
@@ -107,7 +109,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 ## Non deciso
 
-Nessuna voce.
+- **Miracoli analoghi** (D209): il legame fra miracoli analoghi di dei diversi è un contratto; chi assegna i legami (il Master o un assistente) si decide dopo. Nel programma non c'è.
 
 ## Da fare nel programma
 

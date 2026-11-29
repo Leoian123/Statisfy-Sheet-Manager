@@ -321,9 +321,10 @@ function ModuloOggetto({ dati, ogg, busy, errore, fai, chiudi, creato }: {
         <Campo label="Durabilità massima" title="Dato mostrato; quando scende si decide con riparazione e crafting (D167)">
           <input className="input num" inputMode="numeric" value={m.durabilita} placeholder="non definita" onChange={(e) => set({ durabilita: e.target.value })} />
         </Campo>
-        <label className="field" title="Le copie dello stesso portatore stanno in una sola istanza con la quantità">
+        <label className="field" title={ogg?.uso?.cariche ? "Ha le cariche sull'istanza: non si impila, ogni copia ha le sue (D204). Togli le cariche dall'uso per farlo impilare." : "Le copie dello stesso portatore stanno in una sola istanza con la quantità"}>
           <span className="label">Si impila</span>
-          <input type="checkbox" checked={m.impilabile} onChange={(e) => set({ impilabile: e.target.checked })} />
+          <input type="checkbox" checked={m.impilabile && !ogg?.uso?.cariche} disabled={!!ogg?.uso?.cariche}
+                 onChange={(e) => set({ impilabile: e.target.checked })} />
         </label>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         <Azioni esiste={!!ogg} archiviata={!!ogg?.archiviata} busy={busy} guasto={guasto} errore={errore}

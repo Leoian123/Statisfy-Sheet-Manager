@@ -105,7 +105,7 @@ function Editor({ dati, ogg, busy, fai }: {
               {stati.map((s) => <option key={s} value={s}>si usa {NOMI_STATO[s] ?? s}</option>)}
             </select>
             <input className="input md-val" inputMode="numeric" value={m.cariche} placeholder="cariche" disabled={busy} aria-label="Uso: cariche di ogni copia"
-                   title="La carica sull'istanza (D166): quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Vuoto = nessuna"
+                   title="La carica sull'istanza (D166): quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Un oggetto con le cariche non si impila: ogni copia ha le sue (D204). Vuoto = nessuna"
                    style={{ width: 72 }} onChange={(e) => set({ cariche: e.target.value })} />
             {m.cariche.trim() && (
               <input className="input md-val" inputMode="decimal" value={m.ricarica} placeholder="ore" disabled={busy} aria-label="Uso: in quante ore tornano le cariche"

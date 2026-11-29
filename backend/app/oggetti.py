@@ -11,7 +11,8 @@ e ciò che un oggetto fa (pacchetto B).
 - **L'istanza** (D163) è la copia di un portatore (PG, PNG o esemplare di creatura): quantità, durabilità attuale,
   alternativa di slot in cui è indossata (vuota = nella borsa).
 - **Dare e spostare** (D168): il Master dà un oggetto del catalogo a un portatore e sposta un'istanza (o una parte di
-  una pila) da un portatore a un altro. Le copie di un oggetto impilabile si uniscono in una sola istanza.
+  una pila) da un portatore a un altro. Le copie di un oggetto impilabile si uniscono in una sola istanza. Un oggetto
+  con le cariche sull'istanza non si impila (D204): ogni copia è un'istanza con le sue cariche.
 - **Indossare e togliere** (D163, D6; pacchetto B): un'istanza si indossa in una delle alternative di slot della sua
   definizione e le occupa tutte; ciò che occupava uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
   caso «due mani»: un'arma a due mani è un'alternativa con due slot.
@@ -416,6 +417,9 @@ def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, c
     if durabilita_max is not _MANCA:
         o.durabilita_max = _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1)
     if impilabile is not _MANCA:
+        if impilabile and o.uso_cariche:
+            raise OggettoNonValido(f"«{o.voce.nome}» ha le cariche sull'istanza: non si impila, ogni copia ha le sue "
+                                   "cariche (D204). Togli le cariche dall'uso per farlo impilare.")
         o.impilabile = bool(impilabile)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, o.voce, alias or ())
@@ -615,11 +619,10 @@ def _quantita(v) -> int:
 def _pila(db: Session, p: Portatore, oggetto_id: int, durabilita: int | None,
           tranne: int | None = None) -> OggettoIstanza | None:
     """La pila dello stesso oggetto impilabile che il portatore ha già nella borsa, con la stessa durabilità (scelta
-    3022): le copie arrivate si uniscono a lei."""
+    3022): le copie arrivate si uniscono a lei. Un oggetto con le cariche sull'istanza non si impila (D204): non ha
+    pile, e le sue copie non arrivano qui."""
     q = select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.oggetto_id == oggetto_id,
-                                     OggettoIstanza.alternativa.is_(None),
-                                     # D166: una pila con cariche spese non riceve copie piene (scelta 3361)
-                                     OggettoIstanza.cariche_spese == 0, OggettoIstanza.ricarica_s.is_(None))
+                                     OggettoIstanza.alternativa.is_(None))
     q = q.where(OggettoIstanza.durabilita.is_(None) if durabilita is None else OggettoIstanza.durabilita == durabilita)
     if tranne is not None:
         q = q.where(OggettoIstanza.id != tranne)
@@ -678,9 +681,7 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
         raise OggettoNonValido("L'istanza è già di questo portatore.")
     oid = ist.oggetto_id
     prima_da, prima_verso = _stati(db, da, oid), _stati(db, verso, oid)
-    impilabile = bool(ist.oggetto.impilabile)
-    fresca = ist.cariche_spese == 0 and ist.ricarica_s is None  # D166: una copia con cariche spese resta a sé
-    pila = _pila(db, verso, ist.oggetto_id, ist.durabilita, tranne=ist.id) if impilabile and fresca else None
+    pila = _pila(db, verso, ist.oggetto_id, ist.durabilita, tranne=ist.id) if ist.oggetto.impilabile else None
     if q == ist.quantita:
         if pila is not None:
             pila.quantita = _quantita(pila.quantita + q)
@@ -700,9 +701,6 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
             arrivata = pila
         else:
             arrivata = _nuova(db, verso, ist.oggetto_id, q, ist.durabilita)
-            # D166: la parte della pila porta con sé le cariche della pila (scelta 3361)
-            arrivata.cariche_spese, arrivata.ricarica_s = ist.cariche_spese, ist.ricarica_s
-            db.flush()
     _annota(note, _cambio(db, da, oid, prima_da))
     _annota(note, _cambio(db, verso, oid, prima_verso))
     return arrivata
@@ -851,12 +849,12 @@ def comportamenti(db: Session, oggetto_id: int, *, concessioni_=_MANCA, bonus=_M
     except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
         raise OggettoNonValido(str(e)) from None
     if uso is not _MANCA:
-        _imposta_uso(db, o, uso)
+        _imposta_uso(db, o, uso, note)
     db.flush()
     return note
 
 
-def _imposta_uso(db: Session, o: Oggetto, uso) -> None:
+def _imposta_uso(db: Session, o: Oggetto, uso, note: list[str] | None = None) -> None:
     """L'uso (D165, D166, D174): un'abilità del catalogo che si usa (`TIPI_USO`: un'attiva, una skill, un
     incantesimo), per id, con la sua meccanica (costi, ricarica, bersagli, tipo di danno obbligatorio: D127, lo
     controlla chi la salva); `grado` = il grado a cui l'oggetto la esegue (vuoto = 1): il grado e le sfere di chi la
@@ -898,6 +896,31 @@ def _imposta_uso(db: Session, o: Oggetto, uso) -> None:
             raise OggettoNonValido("Uso: la ricarica delle cariche è un numero di secondi di tempo di gioco, almeno 1.")
     o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = a.voce_id, consuma, vale_se, grado
     o.uso_cariche, o.uso_ricarica_s = cariche, float(ricarica) if ricarica is not None else None
+    if cariche is not None:
+        _dividi_pile(db, o, note)
+
+
+def _dividi_pile(db: Session, o: Oggetto, note: list[str] | None = None) -> int:
+    """**Un oggetto con le cariche sull'istanza non si impila** (D204): ogni copia è un'istanza con le sue cariche.
+    Dare le cariche a un oggetto che si impilava lo rende non impilabile e divide ogni sua pila in copie da 1, nello
+    stesso posto (la borsa, o lo slot per la copia indossata); ogni copia parte con le cariche che aveva la pila
+    (spese e ricarica che scorre), come una parte della pila che si spostava. Ciò che l'oggetto dà non cambia: chi lo
+    possedeva o lo indossava lo possiede o lo indossa ancora. Ritorna quante copie sono nate."""
+    o.impilabile = False
+    nate = 0
+    for ist in list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.oggetto_id == o.voce_id,
+                                                            OggettoIstanza.quantita > 1).order_by(OggettoIstanza.id))):
+        p = portatore_di(db, ist)
+        for _ in range(ist.quantita - 1):
+            nuova = _nuova(db, p, o.voce_id, 1, ist.durabilita)
+            nuova.cariche_spese, nuova.ricarica_s = ist.cariche_spese, ist.ricarica_s
+            nate += 1
+        ist.quantita = 1
+    db.flush()
+    if nate and note is not None:
+        note.append(f"«{o.voce.nome}» ha le cariche sull'istanza e non si impila più: le pile sono diventate "
+                    f"{nate} copie in più, ognuna con le sue cariche (D204).")
+    return nate
 
 
 # ---------------------------------------------------------------- indossare e togliere (D163, D6)

@@ -1262,7 +1262,7 @@ Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecnich
 
 ## Già deciso, pacchetto A (motore)
 
-**Con risposta il 29/11: D201–D203. Da implementare D202 e D203.**
+**Con risposta il 29/11: D201–D203. D202 e D203 fatte nel pacchetto D (scelte 3500–3511).**
 
 Domande per l'autore nate implementando D69, D86, D4, D41 e D131. Il programma adotta l'ipotesi scritta.
 
@@ -1272,7 +1272,7 @@ Domande per l'autore nate implementando D69, D86, D4, D41 e D131. Il programma a
 
 ## Già deciso, pacchetto B (flussi)
 
-**Con risposta il 29/11: D204–D206. Da implementare D204; D205 (massimi e rigenerazione dalla specie) è da progettare.**
+**Con risposta il 29/11: D204–D206. D204 fatta nel pacchetto D (revisione 0055, scelte 3520, 3521); D205 (massimi e rigenerazione dalla specie) è da progettare.**
 
 Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacchetto_b.py` e `test_incanti.py`. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
@@ -1292,7 +1292,7 @@ Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacche
 
 ## Già deciso, pacchetto C
 
-**Con risposta il 29/11: D207–D213. Da implementare D208; D209 è un contratto.**
+**Con risposta il 29/11: D207–D213. D208 fatta nel pacchetto D (scelta 3530); D209 è un contratto.**
 
 Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI; test in `test_pacchetto_c.py`. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
@@ -1303,3 +1303,14 @@ Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI; test in `test_pacche
 5. **Il controllo dei tipi ammessi nelle varianti** (D200) guarda ciò che la variante scrive come aggiunta. Una variante che concede un'abilità già del catalogo (o creata in quel gesto con «nuova») concede un'abilità come le altre e non si ricontrolla. Al tavolo: il Master può dare come variante di un miracolo di Luxor un'abilità che fa danno d'Ombra, se esiste già. Domanda: va bene, o anche quella va limitata ai tipi del dio?
 6. **La portata e il bersaglio** (D192). Oggi chi usa un'abilità fuori dagli scontri può scegliere un bersaglio qualsiasi: «insieme» decide solo se ciò che l'abilità mantiene resta. La portata quindi tiene ciò che «Invoca» mantiene sul cavaliere lontano; non limita né apre i bersagli. Ipotesi adottata: così. Domanda: «insieme» deve anche limitare i bersagli (e la portata aprirli)?
 7. **Una passiva con una condizione d'uso** (D112) non dà portata e non fa scattare un danno o una cura a turno fuori da un'azione, come non agisce ogni passiva con una condizione d'uso quando il personaggio non sta agendo. Ipotesi adottata: così. Domanda: va bene?
+
+## Già deciso, pacchetto D
+
+Revisione `0055`. Scelte tecniche 3500–3540 in DECISIONI; test in `test_pacchetto_d.py`. Fatte D202, D203, D204, D208; D205 è da progettare, D209 è un contratto. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
+
+1. **Gli inneschi delle passive fuori dagli scontri** (D202, scelta 3502). Fuori da uno scontro agiscono i comportamenti di tutte le passive (resistenze, riduzioni, immunità, invulnerabilità, scudi, anti-cura, salvavita, «rivelato»), ma non gli effetti a innesco: una passiva «sotto il 30% di vita, cura» o «quando vieni colpito» non scatta per un veleno che morde mentre il tempo passa. Al tavolo: il veleno può portare un PG sotto soglia senza che la sua passiva risponda finché non c'è uno scontro. Ipotesi adottata: gli inneschi solo in scontro. Domanda: anche gli inneschi devono scattare fuori dagli scontri?
+2. **Lo scudo di una passiva speso in parte fuori da uno scontro** (scelta 3501). Dentro un passaggio di tempo lo scudo cala scatto dopo scatto; al passaggio dopo è di nuovo intero, come all'inizio di ogni scontro. Il salvavita invece è un uso: salva e fa partire la sua ricarica, che resta. Al tavolo: uno scudo innato da 100 assorbe di nuovo 100 di veleno ogni volta che il Master fa passare il tempo. Ipotesi adottata: così. Domanda: lo scudo speso in parte deve restare speso fra un passaggio di tempo e l'altro?
+3. **Un'immunità con una condizione d'uso** (D203, D213, scelta 3511). Vale solo usando l'abilità indicata: fuori da un'azione non toglie lo status che si ha già, e durante l'azione il motore rifiuta gli status nuovi ma non toglie quelli che ci sono. Al tavolo: «immune alla Paura mentre usa Carica» non toglie la Paura che il PG ha già quando carica. Ipotesi adottata: non toglie. Domanda: durante l'azione deve togliere anche lo status che c'è?
+4. **Uno status posseduto come tratto** (D203, scelta 3511). Uno status che un titolo concede come tratto non ha un'istanza: diventando immuni non si toglie, resta finché si ha la fonte (il suo danno lo ferma comunque l'immunità, D41). Ipotesi adottata: resta. Domanda: va bene?
+5. **Le cariche di una pila divisa** (D204, scelte 3520, 3521). Dare le cariche a un oggetto che si impilava divide la pila in copie da 1, e ogni copia parte con le cariche spese e la ricarica della pila (come faceva una parte della pila che passava ad altri). Al tavolo: tre fiale impilate con una carica spesa diventano tre fiale con una carica spesa ciascuna. Ipotesi adottata: così (nessuna carica regalata). Domanda: le copie devono invece partire piene?
+6. **Lo status consegnato da una concessione si somma a quello che si ha** (D202, scelta 3503). Passando dalle regole di ogni applicazione, uno status che il portatore ha già si somma alla sua istanza (stack, durata più lunga) invece di nascere a parte, e uno status archiviato non si consegna più. Non è una domanda: è la conseguenza di D202, segnata perché al tavolo cambia («Morso del serpente» su un PG già avvelenato aggiunge uno stack al suo Veleno).

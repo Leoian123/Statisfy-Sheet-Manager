@@ -129,7 +129,8 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 
 ### Voce del catalogo
 
-- Vale per ogni voce del catalogo, con lo stesso flusso: classe, razza, titolo, talento, statistica, risorsa, status, oggetto, creatura, sfera, contesto, categorie. Ciò che serve (una madre, un codice, un livello, un personaggio) lo dicono i pezzi del tipo, mai il suo nome (D6, D112). Le abilità hanno le loro richieste; il dio non nasce senza il suo dominio (D158). — test: `test_pacchetto_b.py::test_every_catalog_entry_type_is_proposed_with_the_same_request`, `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
+- Vale per ogni voce del catalogo, con lo stesso flusso: classe, razza, titolo, talento, statistica, risorsa, status, oggetto, creatura, sfera, contesto, categorie. Ciò che serve (una madre, un codice, un livello, un personaggio) lo dicono i pezzi del tipo, mai il suo nome (D6, D112). Le abilità hanno le loro richieste; il dio non nasce senza il suo dominio (D158).
+- Una voce che non si dà a un personaggio (una specie, una sfera, un contesto, una categoria) il giocatore la propone per il catalogo, senza indicare un suo PG; quella che si dà la propone per un suo PG (D206). — test: `test_pacchetto_b.py::test_every_catalog_entry_type_is_proposed_with_the_same_request` — test: `test_pacchetto_b.py::test_every_catalog_entry_type_is_proposed_with_the_same_request`, `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
 
 - Una proposta di un giocatore resta in attesa finché il Master la approva, la collega a una voce esistente o la rifiuta (D6). — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`, `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`
 - Collegarla a una voce esistente è accettarla con modifiche (D6, D16). — test: `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`

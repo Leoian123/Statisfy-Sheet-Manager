@@ -944,7 +944,8 @@ class Oggetto(Base):
     - `valore`: quanto vale, in **corone** (D161). Contratto: si scrive ma il programma non lo legge. Vuoto = non
       definito.
     - `peso` (kg) e `durabilita_max`: dati mostrati, regole in seguito (D167). Vuoti = non definiti.
-    - `impilabile`: le copie dello stesso portatore stanno in una sola istanza con una quantità (D163).
+    - `impilabile`: le copie dello stesso portatore stanno in una sola istanza con una quantità (D163). Un oggetto con
+      le cariche sull'istanza non si impila (D204, CHECK `impilabile_cariche`, revisione 0055): ogni copia ha le sue.
     - `livello_richiesto`: il requisito di livello; vuoto = nessuno. I requisiti si calcolano e si mostrano, non
       vietano (D10, D30).
     - **L'uso** (D165, D166, D174; pacchetto B): `uso_id` = l'abilità del catalogo che usare l'oggetto esegue (bere
@@ -964,10 +965,12 @@ class Oggetto(Base):
         CheckConstraint("(uso_id IS NULL) = (uso_vale_se IS NULL)", name="uso_vale_se"),
         CheckConstraint("uso_vale_se IS NULL OR " + _in("uso_vale_se", _VALE_SE), name="uso_vale_se_valori"),
         CheckConstraint("uso_grado IS NULL OR (uso_id IS NOT NULL AND uso_grado >= 1)", name="uso_grado"),
-        # D166 (revisione 0056): la carica sull'istanza, solo con l'uso; si ricarica solo se ci sono cariche
+        # D166 (revisione 0053): la carica sull'istanza, solo con l'uso; si ricarica solo se ci sono cariche
         CheckConstraint("uso_cariche IS NULL OR (uso_id IS NOT NULL AND uso_cariche >= 1)", name="uso_cariche"),
         CheckConstraint("uso_ricarica_s IS NULL OR (uso_cariche IS NOT NULL AND uso_ricarica_s >= 1)",
                         name="uso_ricarica_s"),
+        # D204 (revisione 0055): le cariche si contano copia per copia, quindi un oggetto con cariche non si impila
+        CheckConstraint("impilabile = 0 OR uso_cariche IS NULL", name="impilabile_cariche"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
