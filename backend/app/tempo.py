@@ -28,8 +28,8 @@ from typing import Callable
 from sqlalchemy.orm import Session, object_session
 
 from . import engine as E
-from . import ricariche, risorse, rules, serialize, status_istanze
-from .models import Character, Contesto, Npc
+from . import oggetti, ricariche, risorse, rules, serialize, status_istanze
+from .models import Character, Contesto, CreaturaIstanza, Npc
 
 
 class TempoNonValido(ValueError):
@@ -57,7 +57,11 @@ def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -
     """Le ricariche (D39, D73): il tempo passa in qualsiasi contesto. Quelle delle abilità del catalogo sono righe per
     abilità (D86), anche lunghe giorni, mesi o anni (app/ricariche.py), di PG e PNG; i promemoria scritti a mano sulla
     plancia di un PG scalano con `rules.passa_ricariche`. Ritorna {pronte: i nomi delle abilità tornate pronte}."""
-    pronte = ricariche.passa(object_session(p), p, secondi)
+    db = object_session(p)
+    # un esemplare di creatura non conosce abilità del catalogo (`pg_abilita` è di PG e PNG): non ha ricariche
+    pronte = ricariche.passa(db, p, secondi) if isinstance(p, (Character, Npc)) else []
+    # D166: anche la carica sull'istanza di un oggetto si ricarica come ogni ricarica (app/oggetti.py)
+    pronte += oggetti.passa_cariche(db, p, secondi)
     if isinstance(p, Character) and (p.combat or {}).get("cooldowns"):
         combat = copy.deepcopy(p.combat)
         pronte += rules.passa_ricariche(combat, secondi)
@@ -138,8 +142,9 @@ def registra(nome: str, fn: Callable) -> None:
     REAZIONI.append((nome, fn))
 
 
-def avanza_tempo(db: Session, portatori: list[Character | Npc], secondi: int, contesto_id: int) -> list[dict]:
-    """Fa passare `secondi` per i portatori dati, che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
+def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
+                 contesto_id: int) -> list[dict]:
+    """Fa passare `secondi` per i portatori dati (PG, PNG ed esemplari di creature, D15, D29), che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
     cui il tempo passa. Non salva: chi chiama conferma la transazione.
     Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}. L'esito di `durata_status` è
     {scaduti, rimasti, scatti, a_terra}: `scatti` dice quali status hanno agito e di quanto hanno cambiato gli HP

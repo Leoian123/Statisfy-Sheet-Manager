@@ -14,7 +14,7 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up")
+                   "class_up", "incantesimo")  # D6, D13 (revisione 0053): anche la proposta di un incantesimo
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
@@ -564,6 +564,7 @@ class PgRisorsa(Base):
         UniqueConstraint("npc_id", "risorsa_id"),
         UniqueConstraint("creatura_id", "risorsa_id"),
         CheckConstraint(_UN_PORTATORE, name="portatore"),
+        CheckConstraint("massimo IS NULL OR (creatura_id IS NOT NULL AND massimo >= 0)", name="massimo"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
@@ -571,6 +572,10 @@ class PgRisorsa(Base):
     creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), index=True)
     attuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D15, D29, D125 (revisione 0053): il massimo di un **esemplare di creatura**, scritto dallo scontro da cui viene
+    # (la riga dell'incontro): vale al posto della formula, che un esemplare senza statistiche non sa calcolare. Vuoto
+    # = non scritto (un PG o un PNG, o un esemplare di prima: vale il valore attuale, `risorse.creatura_input`)
+    massimo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 # ---------- Sfere e dei (passo 5, SCHEMA.md §3.3) ----------
@@ -959,6 +964,10 @@ class Oggetto(Base):
         CheckConstraint("(uso_id IS NULL) = (uso_vale_se IS NULL)", name="uso_vale_se"),
         CheckConstraint("uso_vale_se IS NULL OR " + _in("uso_vale_se", _VALE_SE), name="uso_vale_se_valori"),
         CheckConstraint("uso_grado IS NULL OR (uso_id IS NOT NULL AND uso_grado >= 1)", name="uso_grado"),
+        # D166 (revisione 0056): la carica sull'istanza, solo con l'uso; si ricarica solo se ci sono cariche
+        CheckConstraint("uso_cariche IS NULL OR (uso_id IS NOT NULL AND uso_cariche >= 1)", name="uso_cariche"),
+        CheckConstraint("uso_ricarica_s IS NULL OR (uso_cariche IS NOT NULL AND uso_ricarica_s >= 1)",
+                        name="uso_ricarica_s"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -970,6 +979,12 @@ class Oggetto(Base):
     uso_consuma: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     uso_vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     uso_grado: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # D174, revisione 0051
+    # D166 (revisione 0056): **la carica sull'istanza** (una bacchetta da 5 usi). `uso_cariche` = quante cariche ha
+    # ogni copia (vuoto = l'uso non ha cariche); `uso_ricarica_s` = in quanti secondi di tempo di gioco tornano, come
+    # ogni ricarica (D73, D96: parte al primo uso fatto con tutte le cariche, e alla fine tornano tutte); vuoto =
+    # non tornano con il tempo
+    uso_cariche: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    uso_ricarica_s: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1022,6 +1037,8 @@ class OggettoIstanza(Base):
         CheckConstraint("quantita >= 1", name="quantita"),
         CheckConstraint("durabilita IS NULL OR durabilita >= 0", name="durabilita"),
         CheckConstraint("alternativa IS NULL OR alternativa >= 1", name="alternativa"),
+        CheckConstraint("cariche_spese >= 0", name="cariche_spese"),
+        CheckConstraint("ricarica_s IS NULL OR ricarica_s > 0", name="ricarica_s"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1033,6 +1050,11 @@ class OggettoIstanza(Base):
     quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     durabilita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     alternativa: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D166 (revisione 0056): le cariche che questa copia ha speso da quando la sua ricarica è partita, e i secondi di
+    # tempo di gioco che mancano perché tornino tutte (vuoto = nessuna ricarica che scorre). Le scrive solo
+    # app/oggetti.py (`consuma`, `passa_cariche`)
+    cariche_spese: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    ricarica_s: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     oggetto: Mapped[Oggetto] = relationship(lazy="joined")
 
@@ -1277,13 +1299,14 @@ class PgAbilita(Base):
 
 class Particolarita(Base):
     """Ciò che un personaggio ha di suo su un'abilità che conosce (D1, D32): appartiene all'istanza, non al catalogo.
-    `variante` = cambia come il personaggio usa la sua versione dell'abilità: `mech` **aggiunge** alla base e basta
-    (effetti, interazioni, rider ed etichette in più, mai un campo che riscriverebbe la base: lo rifiuta il validatore
-    di app/pg_abilita.py), con tipi di danno e status scritti come riferimenti, come nel catalogo (D41).
-    `specializzazione` = nasce alla chiusura di un ciclo ed **è una fonte** (D112): non contiene né effetti né
-    modificatori, indica un'abilità del catalogo, passiva o attiva (`abilita_id`), e la concede al personaggio (la
-    sua istanza è la riga di `pg_abilita` con `particolarita_id`). La sua `mech` è sempre vuota. Il database
-    garantisce che una specializzazione abbia sempre `abilita_id` e una variante mai (CHECK `abilita`).
+    Specializzazione e variante **sono fonti** (D112, D113): non contengono né effetti né modificatori, indicano
+    un'abilità del catalogo, passiva o attiva (`abilita_id`), e la concedono al personaggio (la sua istanza è la riga
+    di `pg_abilita` con `particolarita_id`). La loro `mech` è vuota.
+    `variante` = cambia come il personaggio usa la sua versione dell'abilità, prima della chiusura del ciclo (D32).
+    Un solo caso resta com'era: la variante di un miracolo che usa la potenza o infligge danno (`abilita_id` vuoto, e
+    `mech` **aggiunge** alla base: `pg_abilita.resta_sull_istanza`, domanda aperta all'autore).
+    `specializzazione` = nasce alla chiusura di un ciclo. Il database garantisce che una specializzazione abbia sempre
+    `abilita_id` (CHECK `abilita`).
     `grado_nascita` e `ciclo`: il grado e il ciclo in cui è nata. `contesto_dio`: solo per i miracoli, un testo che il
     Master può considerare, senza logica (D2). `ticket_id`: la richiesta approvata da cui è nata (D13, passo 7d).
     `concessa_da` è sempre un account: chi ha concesso una particolarità non si elimina, si disattiva.
@@ -1294,8 +1317,9 @@ class Particolarita(Base):
         CheckConstraint("mech_versione >= 1", name="mech_versione"),
         CheckConstraint("grado_nascita >= 1", name="grado_nascita"),
         CheckConstraint("ciclo >= 1", name="ciclo"),
-        # D112: una specializzazione concede sempre un'abilità del catalogo; una variante mai
-        CheckConstraint("(tipo = 'specializzazione') = (abilita_id IS NOT NULL)", name="abilita"),
+        # D112: una specializzazione concede sempre un'abilità del catalogo; D113 (revisione 0053): anche una variante,
+        # salvo il caso che resta scritto sull'istanza (`pg_abilita.resta_sull_istanza`)
+        CheckConstraint("tipo <> 'specializzazione' OR abilita_id IS NOT NULL", name="abilita"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1308,7 +1332,7 @@ class Particolarita(Base):
     ciclo: Mapped[int] = mapped_column(Integer, nullable=False)
     contesto_dio: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
-    # D112: l'abilità del catalogo (passiva o attiva) che la specializzazione concede; una variante non ne ha
+    # D112, D113: l'abilità del catalogo (passiva o attiva) che la specializzazione o la variante concede
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
 
 

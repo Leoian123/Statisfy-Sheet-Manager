@@ -425,41 +425,37 @@ def test_a_particolarita_only_adds_to_the_base(client, master):
     assert "Meccanica:" in particolare(client, master, iid, "varianti", troppi, 422)["detail"]
     assert nodo(conosciute_r(client, master), iid)["varianti"] == []
 
-    r = particolare(client, master, iid, "varianti", INSEGUE)
+    r = particolare(client, master, iid, "varianti", INSEGUE, nome="Dardo che insegue il bersaglio")
     a = nodo(r, iid)
     (v,) = a["varianti"]
-    # salvata: solo ciò che aggiunge, con i riferimenti al posto dei nomi (D41)
-    assert set(v["mech"]) == {"v", "effetti", "interazioni", "rider", "etichette"}
-    assert v["mech"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and v["mech"]["etichette"] == ["Insegue"]
-    assert v["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == "Veleno" and "Applica Veleno" in v["mech_testo"]
+    # D113: la variante è una fonte. Non scrive nulla sull'istanza: concede un'abilità passiva del catalogo, con un
+    # nome suo, che ha ciò che la variante aggiungeva (con i riferimenti al posto dei nomi, D41) e vale usando Dardo
+    assert v["abilita_id"] == r["abilita_id"] and v["mech"]["effetti"] == [] and "Applica Veleno" in v["mech_testo"]
     assert (v["grado_nascita"], v["ciclo"], v["concessa_da_nome"]) == (1, 1, "Il Narratore")
     with SessionLocal() as db:
-        assert db.get(Particolarita, v["id"]).mech == v["mech"]
+        passiva = db.get(Abilita, v["abilita_id"])
+        assert (passiva.voce.nome, passiva.sottotipo, passiva.vale_usando_id) == ("Dardo che insegue il bersaglio", "passiva", dardo)
+        assert passiva.mech["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno")  # la forma comune (D131)
+        assert passiva.mech["etichette"] == ["Insegue"]
         assert db.get(Abilita, dardo).mech == base                       # la base non è stata toccata
-    # effettiva = la base, intatta e all'inizio, più l'aggiunta in coda
-    assert a["mech"]["effetti"] == [*base["effetti"], *v["mech"]["effetti"]]
-    assert a["mech_nomi"]["etichette"] == ["Vis", "Insegue"]  # una sfera usata come etichetta è un riferimento (7c)
-    assert a["mech"]["etichette"][0].startswith("voce:") and a["mech"]["etichette"][1] == "Insegue"
-    assert {k: a["mech"][k] for k in base if k not in ("effetti", "etichette")} == {k: base[k] for k in base if k not in ("effetti", "etichette")}
-    assert "2d6 Vis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"]
-    # un altro PG con la stessa definizione non ha la variante: è dell'istanza
-    assert nodo(dai(client, master, dardo, pid=2))["mech"] == base
-    # la base cambia nel catalogo: l'effettiva la segue, l'aggiunta resta quella
-    modifica(client, master, dardo, mech=M(EFF("danno", F("dadi", tipo="Vis", dadi="4d6")), mp=50))
-    a = nodo(conosciute_r(client, master), iid)
-    assert "4d6 Vis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"] and a["mech"]["costi"][0]["valore"] == 50
-    # la definizione perde la meccanica: resta ciò che la variante aggiunge
-    modifica(client, master, dardo, mech=None)
-    a = nodo(conosciute_r(client, master), iid)
-    assert a["mech_base"] is False and a["mech"]["effetti"] == v["mech"]["effetti"] and a["mech"]["tipo"] == "incantesimo"
-    # correggere e togliere
-    r = client.patch(f"{API}/particolarita/{v['id']}", json={"mech": {**SEMPRE, "costi": []}}, headers=master)
-    assert r.status_code == 422 and "non la riscrive" in r.json()["detail"]
-    assert client.patch(f"{API}/particolarita/{v['id']}", json={"mech": None}, headers=master).status_code == 422
+    # l'abilità effettiva di Dardo resta la base; il personaggio ha in più l'abilità concessa dalla variante
+    assert a["mech"]["effetti"] == base["effetti"]
+    concessa = next(x for x in r["abilita"] if x["abilita_id"] == v["abilita_id"])
+    assert concessa["particolarita_id"] == v["id"] and concessa["vale_usando_id"] == dardo
+    # un altro PG con la stessa definizione non ha la variante; ma l'abilità si può dare anche a lui (D113)
+    altro = dai(client, master, dardo, pid=2)
+    assert nodo(altro)["mech"] == base and not any(x["abilita_id"] == v["abilita_id"] for x in altro["abilita"])
+    assert any(x["abilita_id"] == v["abilita_id"] for x in dai(client, master, v["abilita_id"], pid=2)["abilita"])
+    # ciò che fa si corregge nel catalogo, non sulla variante
     r = client.patch(f"{API}/particolarita/{v['id']}", json={"mech": SEMPRE}, headers=master)
-    assert r.status_code == 200 and nodo(r.json(), iid)["varianti"][0]["mech"]["etichette"] == []
-    assert client.delete(f"{API}/particolarita/{v['id']}", headers=master).status_code == 200
-    assert nodo(conosciute_r(client, master), iid)["mech"] is None
+    assert r.status_code == 422 and "Mondo → Abilità" in r.json()["detail"]
+    # tolta la variante, se ne va l'istanza che teneva in vita; l'abilità resta nel catalogo
+    r = client.delete(f"{API}/particolarita/{v['id']}", headers=master)
+    assert r.status_code == 200 and not any(x["abilita_id"] == v["abilita_id"] for x in r.json()["abilita"])
+    assert nodo(r.json(), iid)["varianti"] == [] and una(cat(client, master), v["abilita_id"])["nome"] == "Dardo che insegue il bersaglio"
+    # senza un nome, quello di partenza dice di che cosa e di chi è la variante
+    r = particolare(client, master, iid, "varianti", INSEGUE)
+    assert "Dardo Arcano: variante di" in nodo(r, iid)["varianti"][0]["abilita"]["nome"]
 
 
 def test_effective_mechanics_is_pure_and_tolerant():

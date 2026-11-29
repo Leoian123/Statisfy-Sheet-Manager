@@ -8,8 +8,8 @@ import type { Mech } from "./mech";
 import type { Aggiunta } from "./pgAbilita";
 import type { Ticket } from "./tickets";
 
-export type TipoRichiestaAbilita = "evoluzione" | "variante" | "specializzazione" | "miracolo";
-export const TIPI_RICHIESTA_ABILITA: TipoRichiestaAbilita[] = ["evoluzione", "variante", "specializzazione", "miracolo"];
+export type TipoRichiestaAbilita = "evoluzione" | "variante" | "specializzazione" | "miracolo" | "incantesimo";
+export const TIPI_RICHIESTA_ABILITA: TipoRichiestaAbilita[] = ["evoluzione", "variante", "specializzazione", "miracolo", "incantesimo"];
 
 export interface Ramo { id: number; nome: string; descrizione: string }
 /** Che cosa chi chiede può proporre per un'abilità di un personaggio, e perché no. */
@@ -22,7 +22,13 @@ export interface OpzioniRichieste {
 
 export interface NuovaSkill { nome: string; descrizione?: string; categoria_id?: number | null; mech?: Mech | null; x_ciclo?: number | null }
 export interface ContenutoEvoluzione { istanza_id: number; abilita_id?: number | null; nuova?: NuovaSkill | null }
-export interface ContenutoVariante { istanza_id: number; mech: Aggiunta; contesto_dio?: string | null }
+/** D113: la variante è una fonte e concede un'abilità del catalogo. Una sola fra `abilita_id` (un'abilità del
+ *  catalogo), `nuova` (da creare) e `mech` (ciò che aggiunge alla base: nasce l'abilità passiva `nome`, che vale usando
+ *  l'abilità della variante). */
+export interface ContenutoVariante {
+  istanza_id: number; mech?: Aggiunta | null; nome?: string | null; abilita_id?: number | null; nuova?: AbilitaNuova | null;
+  contesto_dio?: string | null;
+}
 /** D112: la specializzazione concede un'abilità. `abilita_id` = un'abilità passiva o attiva del catalogo; oppure
  *  `nuova` = i dati dell'abilità da creare (come `POST /abilita`). Tutti e due vuoti = ancora da definire (la
  *  richiesta nata da sola quando l'abilità arriva al grado X). */
@@ -33,6 +39,13 @@ export interface ContenutoMiracolo {
   /** D67: quanto il grado moltiplica la potenza; vuoto = 1 */
   potenza_c?: number | null;
   mech?: Mech | null; x_ciclo?: number | null; pg_id?: number | null; forgia?: ForgiaMiracolo | null;
+}
+
+/** D6, D13: la proposta di un incantesimo, nel canale unico delle richieste. Le sfere e il PG per id. */
+export interface ContenutoIncantesimo {
+  nome: string; descrizione?: string; sfere: { sfera_id: number; ruolo?: string; traverso?: boolean }[];
+  livello_lancio?: number | null; efficacia?: number | null; mech?: Mech | null; x_ciclo?: number | null; pg_id?: number | null;
+  forgia?: Record<string, unknown> | null;
 }
 
 /** Ciò che serve per decidere senza guardare altro: i nomi accanto agli id del contenuto. */

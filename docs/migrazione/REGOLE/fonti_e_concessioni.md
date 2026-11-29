@@ -13,7 +13,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Una fonte dà solo ciò che concede. Nessuna regola deduce abilità, sfere o gradi da una classe, da un titolo o da un nome: chi diventa «Discendente di Brombran, arcimago» non sa per questo la magia (D80). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo10.py::test_no_talent_is_recognised_by_name`
 - Classi, razze, titoli e talenti sono voci di un catalogo aperto, con un id. Bastano id e nome: un campo vuoto vuol dire «non ancora definito», e la voce abbozzata funziona (D6). — test: `test_passo10.py::test_talent_catalog_crud_by_id`, `test_passo11.py::test_class_catalog_crud_tree_and_rarity`
 - Il Master crea una voce nel punto in cui gli serve: il campo cerca fra nomi e altri nomi, e se non la trova nasce un abbozzo (D6). — test: `test_passo11.py::test_creating_on_the_fly_searches_first_then_makes_a_draft`
-- Solo il Master crea; un giocatore sceglie o propone, e la proposta aspetta la decisione (D6). Vedi richieste. — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
+- Solo il Master crea; un giocatore sceglie o propone, e la proposta aspetta la decisione (D6). Si propone ogni voce del catalogo con la stessa richiesta. Vedi richieste. — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`, `test_pacchetto_b.py::test_every_catalog_entry_type_is_proposed_with_the_same_request`
 - Completare una definizione vale subito per chi la possiede: tutto punta per id (D6). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
 - Cambiare una fonte vale per tutti: una concessione aggiunta a una fonte vale per chiunque abbia quella fonte, anche per chi la aveva già. Una vincolata vale subito; una non vincolata si consegna subito a chi ha già la fonte (D6, D80, D135). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`, `test_passo9.py::test_changing_trait_grants_realigns_every_holder`
 - Un premio per un solo personaggio non si scrive sulla fonte: il Master lo dà a quel personaggio direttamente (D135). — test: nessuno
@@ -32,7 +32,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Ogni bonus è tracciabile: sta sotto la fonte che lo dà e la spiegazione di un numero lo nomina con la sua fonte (D82). — test: `test_d113_c.py::test_the_explanation_names_the_title_and_the_titles_column_counts_it`, `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Nell'editor di una fonte, scrivere un bonus può creare la passiva e la concessione in un solo gesto; nel modello esiste solo la passiva (D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Uno status non ha la lista «Statistiche che dà»: agisce in proprio con le sue righe, e può concedere abilità (D113). Vedi status. — test: `test_d113_c.py::test_a_status_has_no_stat_list_and_modifiers_on_a_source_point_to_it`
-- Specializzazione e variante non hanno effetti propri: fanno riferimento a un'abilità del catalogo e la concedono (D112, D113). Vedi abilità. — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
+- Specializzazione e variante non hanno effetti propri: fanno riferimento a un'abilità del catalogo e la concedono (D112, D113). Vedi abilità. — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`, `test_pacchetto_b.py::test_a_variant_grants_a_catalog_ability_that_another_character_can_receive`
 
 ## Le concessioni
 
@@ -123,7 +123,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 ### Specializzazioni, varianti, status
 
 - Una specializzazione concede un'abilità del catalogo; tolta la specializzazione, se ne va ciò che concedeva (D112). Vedi abilità. — test: `test_d112_b.py::test_removing_the_specialization_removes_the_granted_instance`
-- Una variante concede un'abilità del catalogo, con un nome suo, che si può dare anche ad altri personaggi (D113). Vedi abilità. — test: nessuno. **Il programma non lo fa ancora** (vedi «Da fare nel programma»).
+- Una variante concede un'abilità del catalogo, con un nome suo, che si può dare anche ad altri personaggi; tolta la variante, se ne va ciò che concedeva (D113). Vedi abilità. — test: `test_pacchetto_b.py::test_a_variant_grants_a_catalog_ability_that_another_character_can_receive`, `test_passo7b.py::test_a_particolarita_only_adds_to_the_base`
 - Uno status concede abilità per la sua durata, con le regole di ogni concessione (D81, D113). Vedi status. — test: `test_d81.py::test_a_status_grants_an_ability_for_its_duration`, `test_d113_a.py::test_a_status_grants_an_active_and_a_passive_with_the_rules_of_every_grant`
 
 ### Oggetti
@@ -148,11 +148,10 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ## Da fare nel programma
 
-- **Varianti come fonti** (D113): oggi una variante è ancora una meccanica scritta sull'istanza. Va convertita in una concessione di un'abilità del catalogo, come la specializzazione. Vedi abilità.
+- **La variante di un miracolo che usa la potenza o infligge danno** resta una meccanica sull'istanza finché non arrivano D199 e D200. Vedi abilità.
 
 ## Regole senza test
 
-- Una variante concede un'abilità del catalogo (D113): il programma non lo fa ancora.
 - Il Master può togliere a mano qualsiasi cosa che non sia vincolata (D80, D136): provato solo il dare.
 - Un premio per un solo personaggio si dà a lui, non si scrive sulla fonte (D135): è una regola di lavoro del Master.
 - Le abilità di «Re dei Giochi» sono vincolate al titolo (D87, D113): provata solo la riga di Fortuna vincolata.

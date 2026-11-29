@@ -18,7 +18,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - In scontro il tempo passa a fine turno: 6 secondi, nel contesto del turno di scontro (D15). — test: `test_status_istanze.py::test_duration_drops_six_seconds_at_each_turn_end_in_a_fight`
 - Fuori dagli scontri lo fa passare il Master con «Il tempo passa», scegliendo portatori, durata e contesto (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
 - Il riposo del gruppo è tempo che passa nel contesto del riposo (D56). Vedi «Il riposo del gruppo».
-- La scelta dei portatori per «Il tempo passa» e per il riposo propone i membri del gruppo, e il Master la cambia (D125). — test: `test_d124_d126.py::test_rest_and_time_propose_the_group_members` (solo i PG: vedi «Da fare nel programma»)
+- La scelta dei portatori per «Il tempo passa» e per il riposo propone i membri del gruppo, PG, PNG e creature, e il Master la cambia (D125). — test: `test_d124_d126.py::test_rest_and_time_propose_the_group_members`, `test_pacchetto_b.py::test_time_passes_out_of_fights_for_the_npcs_and_creatures_of_the_group`
 
 ### Contesti
 
@@ -31,7 +31,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Quando il tempo passa per un portatore: le risorse si rigenerano, le durate degli status scalano e a zero lo status scade, danni e cure a turno agiscono, le ricariche scalano (D15, D39, D48). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`
 - Il risultato non dipende da come si divide il tempo: un'ora in una volta vale quanto sessanta minuti uno alla volta, anche per risorse, scatti e ricariche insieme (D38, D48). — test: `test_passo6c1.py::test_regeneration_does_not_depend_on_how_time_is_split`, `test_passo6c2.py::test_result_does_not_depend_on_how_time_is_split`, `test_passo6c1.py::test_cooldowns_do_not_depend_on_how_time_is_split_and_end_turn_counts_once`
 - In scontro e fuori il calcolo è lo stesso: la fine turno di uno scontro fa ciò che fanno 6 secondi fatti passare dal Master (D38). — test: `test_passo6c1.py::test_end_of_turn_is_the_same_computation_on_the_sheet_and_in_a_fight`
-- Il tempo passa per ogni portatore: PG, PNG e creature (D15, D29). — test: `test_passo6c2.py::test_time_ticks_for_any_bearer_and_end_turn_on_the_sheet_is_time`, `test_risorse.py::test_every_bearer_with_the_resource_regenerates` (fuori dagli scontri il programma lo fa solo per i PG: vedi «Da fare nel programma»)
+- Il tempo passa per ogni portatore: PG, PNG e creature, dentro e fuori dagli scontri. Un PNG o una creatura del gruppo rigenera, vede scadere i suoi status e subisce danni e cure a turno come un PG (D15, D29, D125). — test: `test_passo6c2.py::test_time_ticks_for_any_bearer_and_end_turn_on_the_sheet_is_time`, `test_risorse.py::test_every_bearer_with_the_resource_regenerates`, `test_pacchetto_b.py::test_time_passes_out_of_fights_for_the_npcs_and_creatures_of_the_group`
 - Che cosa succede quando uno status scade (alla scadenza applica, la sua origine): vedi status.
 
 ### Danni e cure a turno
@@ -76,7 +76,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 ## Il gruppo e «insieme»
 
 - Il gruppo è l'elenco di chi viaggia insieme. Lo compone e lo modifica il Master (D125). — test: `test_d124_d126.py::test_only_the_master_composes_groups_and_a_missing_member_is_refused`
-- Ne fanno parte PG, PNG e creature (un famiglio, un alleato di passaggio) (D125). — test: nessuno per PNG e creature
+- Ne fanno parte PG, PNG e creature (un famiglio, un alleato di passaggio) (D125). — test: `test_pacchetto_b.py::test_time_passes_out_of_fights_for_the_npcs_and_creatures_of_the_group`
 - Un portatore sta in un solo gruppo alla volta, oppure in nessuno (D125). — test: `test_d124_d126.py::test_aura_with_two_companions_in_the_same_group_out_of_a_fight`
 - Il gruppo non ha altre proprietà: niente inventario comune, gerarchie o regole proprie (D125). — test: nessuno
 - Fuori dagli scontri «alleati» sono i membri del proprio gruppo; in scontro resta il lato alleato (D125). — test: `test_d124_d126.py::test_aura_with_two_companions_in_the_same_group_out_of_a_fight`
@@ -108,6 +108,7 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 - Le ricariche scalano ogni volta che per il portatore passa del tempo, in qualsiasi contesto; a zero l'abilità è di nuovo pronta (D39). — test: `test_passo6c1.py::test_time_advanced_by_the_master_wears_cooldowns`, `test_d61_d73.py::test_the_cooldown_service_is_the_only_writer_and_works_for_npcs`
 - Una ricarica lunga scorre anche dentro uno scontro, a 6 secondi per turno, e alla fine dello scontro resta al personaggio con il tempo che manca (D73). — test: `test_d61_d73.py::test_engine_counts_a_long_cooldown_in_game_seconds`, `test_d61_d73.py::test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character`
 - La ricarica scorre anche mentre il personaggio non ha l'abilità (D97). Vedi abilità.
+- La carica sull'istanza di un oggetto si ricarica come ogni ricarica, dentro e fuori dagli scontri (D73, D166). Vedi oggetti. — test: `test_pacchetto_b.py::test_an_item_charge_is_spent_and_comes_back_like_every_recharge`
 - «All In» si ricarica in un giorno di tempo di gioco (D73, D113). — test: `test_d61_d73.py::test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing`
 
 ## Rigenerazione delle risorse
@@ -119,11 +120,12 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 - La rigenerazione non supera mai il massimo (D15). — test: `test_risorse.py::test_regen_is_computed_on_elapsed_time_exact_and_capped`
 - Una rigenerazione può essere negativa (cariche che si disperdono); una risorsa non scende mai sotto zero (D43). — test: `test_passo6c1.py::test_negative_regeneration_in_the_engine_never_goes_below_zero`, `test_passo6c1.py::test_charges_are_a_catalog_resource_with_fixed_max_pips_and_decay`
 - Si rigenera ogni portatore che possiede la risorsa: PG, PNG e creature (D29). — test: `test_risorse.py::test_every_bearer_with_the_resource_regenerates`, `test_risorse.py::test_engine_regenerates_every_combatant_that_owns_the_resource`
+- Una creatura non ha statistiche: fuori dagli scontri il massimo delle sue risorse è quello che lo scontro le ha scritto; senza, il suo valore attuale, che il tempo non taglia mai (scelte 3352, 3353; DA_RIVEDERE, «Già deciso, pacchetto B», punto 2). — test: `test_pacchetto_b.py::test_the_group_rest_regenerates_a_creature_up_to_the_max_of_its_fight`, `test_pacchetto_b.py::test_a_creature_without_a_written_max_is_never_cut_by_time`
 - Valori di partenza, seed provvisori modificabili dall'editor: KI `VIT / 30` ogni 6 secondi in combattimento, `VIT / 15` ogni 60 secondi fuori, `VIT / 5` ogni 60 secondi in meditazione; HP `VIT / 10` ogni 60 secondi fuori combattimento (D15, D26). — test: `test_risorse.py::test_master_advances_time_out_of_combat`
 
 ## Il riposo del gruppo
 
-- Il riposo del gruppo fa passare il tempo, con `avanza_tempo`, per i personaggi del gruppo, nel contesto del riposo, per la durata del riposo. Ne vengono la rigenerazione con le regole di quel contesto e lo scorrere di durate e ricariche (D56). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
+- Il riposo del gruppo fa passare il tempo, con `avanza_tempo`, per i membri del gruppo (PG, PNG e creature), nel contesto del riposo, per la durata del riposo. Ne vengono la rigenerazione con le regole di quel contesto e lo scorrere di durate e ricariche (D56, D125). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`, `test_pacchetto_b.py::test_the_group_rest_regenerates_a_creature_up_to_the_max_of_its_fight`
 - Il riposo non porta le risorse al massimo per conto suo: recupera ciò che le regole del contesto danno in quel tempo (D56). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
 - La durata del riposo la indica il Master; quella proposta è un seed provvisorio (D56). — test: `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
 - Dopo il tempo, il riposo toglie gli status con il flag `rimosso_dal_riposo`: vedi status (D56).
@@ -134,14 +136,8 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 - **Uno nello scontro e l'altro no.** D126 dice quando due portatori sono insieme fuori dagli scontri e quando sono nello stesso scontro, non quando uno è in uno scontro e l'altro no. Il programma guarda il gruppo: l'aura resta su un compagno rimasto in città (DA_RIVEDERE, «D123–D132», punto 9).
 - **Danno e cura a turno di un'abilità passiva fuori dagli scontri.** D48 parla degli status; per il danno a turno di una passiva non c'è una decisione. Il programma lo fa scattare solo in scontro (DA_RIVEDERE, «D112», punto 19).
 
-## Da fare nel programma
-
-- **Il tempo per PNG e creature fuori dagli scontri** (D15, D29, D125): «Il tempo passa» e il riposo del gruppo accettano e propongono solo PG. Un PNG o una creatura del gruppo non rigenera, non vede scadere i suoi status e non consuma le ricariche fuori dagli scontri (l'operazione `avanza_tempo` accetta già i PNG; le creature no).
-
 ## Regole senza test
 
 - Il tempo non passa da solo: niente timer, processi in background o ora reale (D15).
 - La definizione può suggerire la durata «finché l'origine lo mantiene» (D124): il programma lo fa, nessun test lo prova.
-- PNG e creature possono far parte di un gruppo (D125).
 - Il gruppo non ha altre proprietà (D125).
-- Il tempo per PNG e creature fuori dagli scontri (D15, D29, D125): il programma non lo fa (provato solo `avanza_tempo` su un PNG).

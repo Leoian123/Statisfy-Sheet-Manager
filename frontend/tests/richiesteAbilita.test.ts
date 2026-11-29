@@ -35,14 +35,14 @@ test("evoluzione: il contenuto finale indica il ramo per id oppure la skill nuov
   assert.match(erroreModulo("evoluzione", { ...m, abilita_id: null }), /ramo/);
 });
 
-test("variante: si manda solo ciò che si aggiunge", () => {
+test("variante: si manda ciò che si aggiunge, con il nome dell'abilità che concede (D113)", () => {
   const originale = { istanza_id: 4, mech: null, contesto_dio: null };
   const vuoto = moduloDa("variante", originale, ctx({ mech_nomi: null }));
   assert.match(erroreModulo("variante", vuoto), /almeno un effetto/);
   const m = moduloDa("variante", originale, ctx({ mech_nomi: { v: 1, effetti: [effetto], etichette: ["Lama"] } }));
   assert.equal(erroreModulo("variante", m), "");
   const finale = contenutoFinale("variante", originale, { ...m, contesto_dio: "  " });
-  assert.deepEqual(Object.keys(finale).sort(), ["contesto_dio", "istanza_id", "mech"]);
+  assert.deepEqual(Object.keys(finale).sort(), ["contesto_dio", "istanza_id", "mech", "nome"]);  // D113: il nome dell'abilità concessa
   assert.equal(finale.contesto_dio, null);
   assert.deepEqual(Object.keys(finale.mech as object).sort(), ["effetti", "etichette", "interazioni", "rider", "v"]);  // niente tipo, costi, durata
 });

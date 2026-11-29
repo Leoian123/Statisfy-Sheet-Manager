@@ -598,23 +598,51 @@ def leggi_esemplare(db: Session, e: CreaturaIstanza) -> dict[int, float | None]:
     return {r.risorsa_id: r.attuale for r in _righe(db, e)}
 
 
-def scrivi_esemplare(db: Session, e: CreaturaIstanza, valori: dict[int, float]) -> bool:
+def scrivi_esemplare(db: Session, e: CreaturaIstanza, valori: dict[int, float],
+                     massimi: dict[int, float] | None = None) -> bool:
     """Porta i valori attuali di un esemplare di creatura a `valori` ({id della risorsa: valore}), creando le righe
-    che mancano. Ritorna True se qualcosa è cambiato."""
+    che mancano. `massimi` = {id della risorsa: massimo} che lo scontro conosce (la riga dell'incontro): si scrivono
+    sulla riga (`pg_risorsa.massimo`), così fuori dallo scontro il tempo sa fin dove si rigenera (D15, D29, D125).
+    Ritorna True se qualcosa è cambiato."""
     attuali = {r.risorsa_id: r for r in _righe(db, e)}
+    massimi = massimi or {}
     cambiato = False
     for rid, v in valori.items():
         v = float(rules.clean(max(0.0, rules.num(v))))
+        mx = massimi.get(rid)
+        mx = float(rules.clean(max(0.0, rules.num(mx)))) if mx is not None else None
         riga = attuali.get(rid)
         if riga is None:
-            db.add(PgRisorsa(creatura_id=e.id, risorsa_id=rid, attuale=v))
+            db.add(PgRisorsa(creatura_id=e.id, risorsa_id=rid, attuale=v, massimo=mx))
             cambiato = True
-        elif riga.attuale != v:
+            continue
+        if riga.attuale != v:
             riga.attuale = v
+            cambiato = True
+        if mx is not None and riga.massimo != mx:
+            riga.massimo = mx
             cambiato = True
     if cambiato:
         db.flush()
     return cambiato
+
+
+def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
+    """Le risorse che un esemplare di creatura possiede (le sue righe), nella forma di `possedute`, per far passare il
+    tempo anche per lui fuori dagli scontri (D15, D29, D125). Un esemplare non ha statistiche: il suo massimo non
+    viene dalla formula ma dallo scontro da cui viene (`massimo`, scritto da `scrivi_esemplare`). Senza massimo
+    scritto (un esemplare di prima della revisione 0053) vale il valore attuale: il tempo non lo porta oltre ciò che
+    ha, e non lo taglia mai. Mai toccata e senza massimo: vale la formula, come per ogni portatore."""
+    righe = {r.risorsa_id: r for r in _righe(db, e)}
+    out = []
+    for d in definizioni(db):
+        r = righe.get(d["id"])
+        if r is None:
+            continue
+        mx = r.massimo if r.massimo is not None else r.attuale
+        out.append({**d, "attuale": r.attuale,
+                    **({"max": {"base": float(mx), "termini": []}} if mx is not None else {})})
+    return out
 
 
 def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
@@ -654,7 +682,7 @@ def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
             if isinstance(p, Character):
                 p.righe_risorsa.append(riga)
             else:
-                riga.npc_id = p.id
+                setattr(riga, "creatura_id" if isinstance(p, CreaturaIstanza) else "npc_id", p.id)
                 db.add(riga)
             cambiato = True
         if valori.get(d["code"]) is not None:

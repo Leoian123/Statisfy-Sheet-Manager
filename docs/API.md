@@ -288,13 +288,19 @@ passaggi), perenne o «finché l'origine lo mantiene» senza togliere nulla. Lo 
 scaduto** (veicolo, abilità, chi l'ha usata; D55), che lo mantiene se la durata è «finché l'origine lo mantiene».
 Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scadenza: …» (senza i nomi nascosti).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, riposo: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
-  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null}`. I contesti sono voci aperte del catalogo (oggi
+  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null, portatori_proposti: [{tipo, id, nome}], proposti: int[]}`.
+  `portatori_proposti` = chi la scelta propone (D125: tutti i membri del primo gruppo che ne ha, PG, PNG ed esemplari
+  di creature: D15, D29); `proposti` = gli id dei soli PG fra loro. I contesti sono voci aperte del catalogo (oggi
   Combattimento, Fuori combattimento, Meditazione, Riposo); `turno_scontro` segna quello usato a fine turno, `riposo`
   quello usato dal «Riposo del gruppo» (D56). Il `riposo` in fondo dice quale è e la durata proposta al Master, in
   secondi (seed: 28.800); `null` se nessun contesto è quello del riposo.
-- `POST /api/tempo/avanza` `{char_ids: int[] (1–200), secondi: int (1–31.622.400), contesto_id: int}` →
-  `{secondi, contesto: {id, nome}, personaggi: [{id, name, recuperato: {codice: quantità}, resources, maxes, scaduti, pronte,
-  scatti, a_terra}]}`.
+- `POST /api/tempo/avanza` `{char_ids?: int[] (max 200), portatori?: [{tipo: "pg"|"npc"|"creatura", id}] (max 200),
+  secondi: int (1–31.622.400), contesto_id: int}` (almeno un portatore, 422 altrimenti) →
+  `{secondi, contesto: {id, nome}, personaggi: [{tipo, id, name, recuperato: {codice: quantità}, resources, maxes, scaduti, pronte,
+  scatti, a_terra}]}`. **Ogni portatore passa per la stessa via** (D15, D29, D125): un PNG o un esemplare di creatura
+  rigenera, vede scadere i suoi status, subisce danni e cure a turno. Un esemplare non ha statistiche: il massimo delle
+  sue risorse è quello che lo scontro gli ha scritto (`pg_risorsa.massimo`); senza, il valore attuale. Solo un PG ha la
+  riga nel registro della plancia. `pronte` comprende le cariche degli oggetti tornate («Bacchetta (cariche)», D166).
   `scaduti` = i nomi degli status terminati; `pronte` = le abilità la cui ricarica è finita; `scatti` = `[{nome, scatti,
   hp, nascosto}]`, per ogni danno o cura a turno che ha cambiato gli HP: quante volte è scattato e di quanto in tutto;
   `a_terra` = gli HP sono arrivati a zero. La risposta è per il Master e nomina anche gli status nascosti; la riga nel
@@ -389,8 +395,9 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   Profilo di drop generato al momento: tabella d100 (soglie del tipo di profilo, rarità a partire dalla creatura più rara), un tiro per creatura (max 6),
   monete (Corone = numero × grado² / 4 ±50%, più 0–19 Scellini) e materiali. Senza `seed` è casuale.
 - `POST /api/forge/drop-roll` `{profile: DropProfile, seed?: int}` → `{rolls: [{d100, what, rarity}], text}` («Tira il bottino»: `text` va nel bottino deciso dal Master).
-- `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), secondi?: int (1–31.622.400)}` → `{rested: [{id, name}],
-  secondi, contesto: {id, nome}, personaggi: [...]}`: **riposo (D56)**. Per i PG scelti (tutti se `char_ids` manca)
+- `POST /api/forge/party/rest` `{char_ids?: int[] (max 200), portatori?: [{tipo, id}], secondi?: int (1–31.622.400)}` →
+  `{rested: [{tipo, id, name}], secondi, contesto: {id, nome}, personaggi: [...]}`: **riposo (D56)**. Per i portatori
+  scelti (senza indicarli, i membri del gruppo, PG, PNG e creature: D125; tutti i PG se nessun gruppo ha membri)
   **passa il tempo** nel contesto del riposo, per `secondi` (senza, la durata proposta dal catalogo: 8 ore). È
   `POST /api/tempo/avanza` in quel contesto: le risorse si rigenerano con le regole del riposo (seed: un ottavo del
   massimo ogni ora), gli status scalano e a zero scadono, danni e cure a turno agiscono, le ricariche scalano. Poi si
@@ -645,23 +652,23 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
   rotta dice `richiesta_id` solo se è nata in quella chiamata. Un livello concesso a X non la apre (D89).
 - Le vecchie rotte `POST /api/characters/{id}/evoluzione` e `POST /api/tickets/{id}/evoluzione` non esistono più (D59).
 
-### Richieste di incantesimo (`/api/tickets/incanti`)
+### Richieste di incantesimo e di miracolo (`/api/tickets/incanti`)
 
-Il giocatore compone un incantesimo o un miracolo con il wizard della Forgia e lo manda al Master. **Un miracolo
-diventa una richiesta di decisione `miracolo`** (vedi sopra): si decide da `/decisione`, non da `/approva`.
-Un incantesimo è una richiesta `kind: "incanto"` con `meta = {forge_kind: "spells"|"miracles", draft, card: {name, type, summary, effect, mech_text, issues}, note, entry_id, learned?}`.
+Il giocatore compone un incantesimo o un miracolo con il wizard della Forgia e lo manda al Master **come richiesta di
+decisione** (D6, D13, D16): un incantesimo di tipo `incantesimo`, un miracolo di tipo `miracolo`. Si decidono da
+`POST /api/tickets/{id}/decisione`, come ogni richiesta (accettata, accettata modificata, rifiutata). Le richieste di
+kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso come `ritirata` quelle attive); la rotta
+`/approva` e la correzione della bozza (`PUT`) non esistono più.
 - `GET /incanti/meta` → come `GET /forge/meta`, ma solo `spells`/`miracles` e solo i PG di chi chiede.
 - `POST /incanti/preview` `{kind, draft}` → come `/forge/preview` sui soli PG di chi chiede; `assign` e `force` ignorati.
-- `POST /incanti` `{kind, draft, note?}` → 201 `Ticket`. La bozza deve passare tutti i passi (422 «Passo N …»); `draft.charId`
-  = un PG di chi chiede (404 altrimenti); 409 se il PG ha già una skill attiva con quel nome. Stessi tetti delle richieste (429).
-  Requisiti non soddisfatti (le sfere di un incantesimo) non bloccano: finiscono in `card.issues` per il Master.
-  Un miracolo non ha requisiti (D16).
-- `PUT /incanti/{id}` `{version?, draft, note?}` (solo l'autore, richiesta attiva): nuova bozza, la richiesta torna `aperta`
-  con il messaggio «Ho aggiornato l'incantesimo.».
-- `POST /incanti/{id}/approva` (Master) `{version?, draft?, force?, risposta?}` → `{ticket, messages}`: la bozza (quella del
-  giocatore o ritoccata dal Master) passa dalla Forgia con `assign` sul PG della richiesta: voce nella libreria,
-  definizione nel catalogo e il PG che la conosce (Grado I · 1%); poi `risolta` con la risposta (o un testo automatico). 422 se mancano requisiti e `force` è falso.
-- Si respinge con `PATCH /api/tickets/{id}` `{status: "respinta", answer}`; `risolta` via PATCH e la modifica di titolo e testo → 422.
+- `POST /incanti` `{kind, draft, note?}` → 201 `Ticket` di decisione. La bozza deve passare tutti i passi (422 «Passo N …»);
+  `draft.charId` = un PG di chi chiede (404 altrimenti). Stessi tetti delle richieste (429). Un incantesimo: contenuto
+  `{nome, descrizione, sfere: [{sfera_id, ruolo, traverso}], livello_lancio, efficacia, mech, x_ciclo, pg_id, forgia:
+  {origine, combo, livello, metamagia, ambiente, costo, turni, ricarica, backlash}}`; 422 se il PG conosce già
+  quell'incantesimo. Accettato: nasce la definizione nel catalogo (o vale quella che c'è con quel nome, D1), il PG lo
+  impara al Grado I · 1% e nasce la voce della libreria; `esito.risultato = {abilita_id, definizione_creata, pg_id?,
+  istanza_id?, voce_forgia_id?}`. Il contesto si legge da `GET /api/richieste-abilita/{id}/contesto`. Un miracolo non
+  ha requisiti (D16).
 
 ## Account e amministrazione
 
@@ -947,8 +954,15 @@ nodo_abilita_id, nodo_istanza_id, ciclo}`.
   sotto quello dell'ultima specializzazione.
 - `DELETE /api/abilita/istanze/{id}?rami=true` → `Conosciute` con `tolte` = gli id tolti. Toglie l'istanza con le sue
   particolarità; se ha dei rami serve `rami=true`, che toglie anche quelli (409 senza). La definizione resta.
-- `POST /api/abilita/istanze/{id}/varianti` `{mech, contesto_dio?}` → 201. Solo incantesimi e miracoli: una skill non
-  ha varianti (422).
+- `POST /api/abilita/istanze/{id}/varianti` (D113) `{abilita_id}` oppure `{nuova: <il corpo di POST /api/abilita>}`
+  oppure `{mech, nome?}`, e `contesto_dio?` → 201 `Conosciute` più `abilita_id` (l'abilità concessa). **La variante è una
+  fonte**: concede un'abilità del catalogo, passiva o attiva. Con `mech` (ciò che aggiunge alla base, solo effetti,
+  interazioni, rider, etichette) nasce l'abilità passiva `nome` (vuoto: «‹Abilità›: variante di ‹personaggio›») che vale
+  usando l'abilità dell'istanza. Una sola delle tre (422). Solo incantesimi e miracoli: una skill non ha varianti (422).
+  La variante di un miracolo che usa la potenza o infligge danno resta, finché non arrivano D199 e D200, una meccanica
+  sull'istanza (`abilita_id` vuoto). Una variante che concede un'abilità non si corregge con
+  `PATCH /particolarita/{id}` `mech` (422): si corregge l'abilità nel catalogo. La richiesta `variante`
+  (`POST /api/richieste-abilita/variante`) ha lo stesso contenuto.
 - `POST /api/abilita/istanze/{id}/specializzazioni` (D112) `{abilita_id, contesto_dio?}` oppure `{nuova: <il corpo di
   POST /api/abilita, tipo passiva o attiva>, contesto_dio?}` → 201 `Conosciute` più `abilita_id` (l'abilità concessa).
   Una delle due, mai tutte e due (422). Serve `grado ≥ x` (422 altrimenti). **Chiude il ciclo**: `cicli_chiusi` + 1;
@@ -1299,10 +1313,18 @@ creatura non ha talenti.
 
 **La richiesta `voce_catalogo`** (D6: i giocatori scelgono o propongono; ogni account).
 
-- `POST /api/richieste-catalogo` `{tipo: "classe"|"razza", voce_id? | nome?, descrizione?, parent_id?, pg_id?, livello?, motivazione?}` → 201 `Ticket`.
-  - `voce_id` = una voce che il catalogo ha già (serve `pg_id`); `nome` = una voce da creare. `parent_id` e `livello` solo per una classe.
-  - Il giocatore solo per un suo PG (altrimenti 404). 422: nome già nel catalogo, voce archiviata o di un altro tipo, il PG la ha già.
-- `GET /api/richieste-catalogo/{ticket_id}/contesto` → `{tipo, righe: [[etichetta, valore]], avviso, voci: [{id, nome}], classi: [{id, nome}]}`.
+- `GET /api/richieste-catalogo/tipi` → `{tipi: [{tipo, nome, si_da, madre, codice, livello}]}`: i tipi di voce che si
+  propongono, con i loro pezzi (pacchetto B, D6): classe, razza, titolo, talento, statistica, risorsa, status, oggetto,
+  creatura, sfera, contesto, categoria di skill, categoria di oggetti. Non le abilità (hanno le loro richieste), il dio
+  (D158) né il dominio (D152).
+- `POST /api/richieste-catalogo` `{tipo, voce_id? | nome?, descrizione?, codice?, parent_id?, pg_id?, livello?, motivazione?}` → 201 `Ticket`.
+  - `voce_id` = una voce che il catalogo ha già (serve `pg_id`); `nome` = una voce da creare. `parent_id` solo per un
+    tipo con una madre, `codice` solo (e sempre, per una voce nuova) per un tipo che lo chiede, `livello` solo per un tipo
+    che si ottiene a un livello, `pg_id` solo per un tipo che si dà a un personaggio (422 altrimenti).
+  - Il giocatore per un suo PG (altrimenti 404); una voce che non si dà a un personaggio la propone per il catalogo.
+    422: nome già nel catalogo (fra nomi e altri nomi), voce archiviata o di un altro tipo, il PG la ha già.
+- `GET /api/richieste-catalogo/{ticket_id}/contesto` → `{tipo, nome_tipo, pezzi: {si_da, madre, codice, livello}, righe:
+  [[etichetta, valore]], avviso, voci: [{id, nome}], madri: [{id, nome}], classi (= madri, il nome di prima)}`.
 - L'esito passa da `POST /api/tickets/{id}/decisione`. Accettata: la voce nasce (se è nuova) e il PG la riceve; `esito.risultato = {tipo, voce_id, nome, creata, pg_id, pg, note}`. Per collegarla a una voce che c'è già: `accettata_modificata` con `contenuto: {tipo, voce_id, pg_id}`.
 
 **Forgia**: salvando una voce `classes` o `races` nasce la classe o la razza del catalogo; la voce ne porta l'id in `classe_id` / `razza_id`. `GET /api/forge/meta`: `classes` e `races` sono i nomi dei due cataloghi.
@@ -1806,7 +1828,7 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
   `vincolata_proposta` (`true`, D172: come nasce una concessione di abilità o status che non lo dice).
 - `PATCH /api/catalogo/oggetti/{id}/comportamenti` (solo master) `{statistiche?: [{statistica_id, valore, vincolata,
   vale_se?}], concessioni?: [{id?, oggetto_id, vincolata, parametri?, limite_consegne?, vale_se?}], bonus?: [{nome?,
-  descrizione?, vincolata?, modificatori, vale_se?}], uso?: {abilita_id, grado?, consuma = false, vale_se?} | null}` →
+  descrizione?, vincolata?, modificatori, vale_se?}], uso?: {abilita_id, grado?, consuma = false, vale_se?, cariche?, ricarica_s?} | null}` →
   la sezione, più `id` e `note`. Ogni campo presente sostituisce l'elenco intero. `vale_se` vuoto = `indossato` (D164);
   per l'uso, vuoto = `indossato` se l'oggetto si indossa, altrimenti `posseduto`. `vincolata` non indicata in una
   concessione o in un bonus = `true` per un'abilità o uno status (D172), `false` per un oggetto concesso (D170).
@@ -1829,8 +1851,11 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
   - `POST …/{istanza}/togli` → `{character, note}` (non indossata → 422).
   - `POST …/{istanza}/usa` `{bersaglio?: TargetIn, tiri?}` → `{character, eventi, passi, tiri, consumata: bool, note}`:
     l'abilità attiva della definizione, con la strada di «Usa abilità» (status, ricarica dell'abilità D86, risorse);
-    poi, se l'uso consuma, una copia in meno (a zero l'istanza sparisce). Senza uso, o «mentre indossato» e non
-    indossata → 422. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
+    poi, se l'uso ha la carica sull'istanza, una carica in meno (D166: la ricarica parte al primo uso fatto con tutte
+    le cariche e alla fine tornano tutte; il tempo che passa la fa scalare, anche 6 s a ogni fine turno in scontro), e
+    se l'uso consuma, una copia in meno (a zero l'istanza sparisce). Senza uso, o «mentre indossato» e non indossata, o
+    senza cariche → 422 (anche in scontro, prima dell'azione). La copia mostra `uso.cariche_istanza` = {max,
+    disponibili, spese, ricarica_s, ricarica_tot_s}. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
   - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG); `POST …/{istanza}/passa` `{pg_id,
     quantita?}` → `{character, note}`: l'istanza (o `quantita` copie della pila) passa a un altro PG, nella sua borsa
     (lo stesso PG → 422, PG che non c'è → 404); `POST …/{istanza}/butta` `{quantita?}` → `{character, note}`: tutta

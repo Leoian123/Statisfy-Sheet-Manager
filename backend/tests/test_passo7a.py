@@ -421,20 +421,21 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
 
 
 def test_an_approved_spell_request_enters_the_catalog_once(client, master, p1, p2):
-    """Una richiesta di incantesimo approvata scrive la definizione nel catalogo; la stessa richiesta fatta da un altro
-    giocatore non è un errore e non crea un doppione: usa la definizione che c'è (D1)."""
-    from test_incanti import I, send, spell
+    """Una richiesta di incantesimo accettata (D6, D13: una richiesta di decisione) scrive la definizione nel catalogo;
+    la stessa richiesta fatta da un altro giocatore non è un errore e non crea un doppione: usa la definizione che c'è
+    (D1)."""
+    from test_incanti import decidi, send, spell
     primo = send(client, p1, "spells", spell(1)).json()
     assert cat(client, master)["abilita"] and not [a for a in cat(client, master)["abilita"] if a["nome"] == "Dardo di Forza"]
-    r = client.post(f"{I}/{primo['id']}/approva", json={}, headers=master)
+    r = decidi(client, master, primo["id"], "accettata")
     assert r.status_code == 200, r.text
-    assert "«Dardo di Forza» è nel catalogo delle abilità (Mondo → Abilità)." in r.json()["messages"]
+    assert r.json()["esito"]["risultato"]["definizione_creata"] is True
     definizione = next(a for a in cat(client, master)["abilita"] if a["nome"] == "Dardo di Forza")
     secondo = send(client, p2, "spells", spell(2))
     assert secondo.status_code == 201, secondo.text          # chiedere un incantesimo che esiste già non è un errore
-    r = client.post(f"{I}/{secondo.json()['id']}/approva", json={"force": True}, headers=master)
+    r = decidi(client, master, secondo.json()["id"], "accettata")
     assert r.status_code == 200, r.text
-    assert "«Dardo di Forza» era già nel catalogo delle abilità: la definizione resta quella." in r.json()["messages"]
+    assert r.json()["esito"]["risultato"]["definizione_creata"] is False
     assert [a["id"] for a in cat(client, master)["abilita"] if a["nome"] == "Dardo di Forza"] == [definizione["id"]]
     lib = client.get("/api/forge/library?kind=spells", headers=master).json()
     assert [e["abilita_id"] for e in lib] == [definizione["id"]] * 2

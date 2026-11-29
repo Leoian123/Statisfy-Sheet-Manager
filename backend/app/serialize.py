@@ -3,7 +3,7 @@ from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
 from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
-from .models import Character, Npc, Issue, Campaign
+from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
 LIST_FIELDS = ["pets", "curses", "quests", "reputation"]
@@ -27,8 +27,20 @@ def npc_input(n: Npc) -> dict:
                                   modificatori.del_portatore(db, n))
 
 
-def bearer_input(p: Character | Npc) -> dict:
-    return rules_input(p) if isinstance(p, Character) else npc_input(p)
+def creature_input(e: CreaturaIstanza) -> dict:
+    """Dati per le regole di un esemplare di creatura (D15, D29, D125): nessuna statistica, le risorse delle sue righe
+    con il massimo che lo scontro gli ha scritto (`risorse.dell_esemplare`), e i modificatori degli status che ha
+    addosso. Così il tempo passa anche per lui fuori dagli scontri, per la stessa via di PG e PNG."""
+    db = object_session(e)
+    return rules.con_modificatori({"stats": [], "risorse": risorse.dell_esemplare(db, e)},
+                                  modificatori.del_portatore(db, e))
+
+
+def bearer_input(p: Character | Npc | CreaturaIstanza) -> dict:
+    """I dati per le regole di qualunque portatore: PG, PNG o esemplare di creatura."""
+    if isinstance(p, Character):
+        return rules_input(p)
+    return creature_input(p) if isinstance(p, CreaturaIstanza) else npc_input(p)
 
 
 def rules_input(c: Character) -> dict:

@@ -1,5 +1,7 @@
-"""La richiesta di decisione `voce_catalogo` (passo 11; D6, D13): un giocatore sceglie per un suo personaggio una
-classe o una razza del catalogo, o ne propone una nuova; il Master approva, collega a una voce esistente o rifiuta.
+"""La richiesta di decisione `voce_catalogo` (passo 11, pacchetto B; D6, D13): un giocatore sceglie per un suo personaggio
+una voce del catalogo (una classe, una razza, un titolo, un talento, una statistica, un oggetto…), o ne propone una
+nuova; il Master approva, collega a una voce esistente o rifiuta. Ogni tipo di voce passa per lo stesso flusso
+(app/richieste_catalogo.py, `TIPI_VOCE`).
 Qui si **propone** e si legge il contesto; l'esito passa dall'unica rotta che applica una decisione,
 `POST /api/tickets/{id}/decisione`.
 
@@ -27,9 +29,16 @@ class VoceIn(RC.ContenutoVoceCatalogo):
     motivazione: str = Field("", max_length=2000)
 
 
+@router.get("/tipi")
+def tipi(user: User = Depends(current_user)):
+    """I tipi di voce che si possono proporre, con i loro pezzi: [{tipo, nome, si_da (si dà a un personaggio), madre,
+    codice, livello}]."""
+    return {"tipi": RC.tipi()}
+
+
 @router.post("", status_code=201)
 def proponi(data: VoceIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Propone una classe o una razza: una del catalogo per un personaggio (`voce_id`) o una nuova (`nome`)."""
+    """Propone una voce del catalogo: una che c'è già per un personaggio (`voce_id`) o una nuova (`nome`)."""
     contenuto = data.model_dump(mode="json", exclude={"motivazione"})
     with _CREATE_LOCK:
         if user.role != "master":

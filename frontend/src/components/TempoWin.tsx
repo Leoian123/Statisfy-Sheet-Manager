@@ -4,7 +4,7 @@
    Il dettaglio delle regole di ogni contesto sta nel tooltip, per tenere il pannello su poche righe. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
-import { tempoApi, type Contesto, type TempoEsito } from "../api/tempo";
+import { tempoApi, type Contesto, type PortatoreTempo, type TempoEsito } from "../api/tempo";
 import { useAppData } from "../auth/AppData";
 import { n, nDelta, nRes } from "../lib/format";
 import { InlineError } from "./Status";
@@ -39,6 +39,9 @@ export function TempoWin() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [ctx, setCtx] = useState<number | null>(null);
   const [chi, setChi] = useState<Set<number>>(new Set());
+  // D15, D29, D125: PNG ed esemplari di creature del gruppo, per cui il tempo passa per la stessa via
+  const [altri, setAltri] = useState<PortatoreTempo[]>([]);
+  const [altriScelti, setAltriScelti] = useState<Set<string>>(new Set());
   const [quanto, setQuanto] = useState("1");
   const [unita, setUnita] = useState("h");
   const [busy, setBusy] = useState(false);
@@ -55,6 +58,8 @@ export function TempoWin() {
         setCtx((r.contesti.find((c) => !c.turno_scontro) ?? r.contesti[0])?.id ?? null);
         // D125: si propongono i PG del gruppo; il Master li cambia
         if (r.proposti?.length) setChi((prev) => (prev.size ? prev : new Set(r.proposti)));
+        const fuori = (r.portatori_proposti ?? []).filter((p) => p.tipo !== "pg");
+        setAltri(fuori); setAltriScelti(new Set(fuori.map((p) => `${p.tipo}:${p.id}`)));
       })
       .catch((e) => { if (alive) setLoadErr(errorText(e)); });
     return () => { alive = false; };
@@ -63,7 +68,7 @@ export function TempoWin() {
   const list = useMemo(() => (chars ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "it")), [chars]);
   const scelto = contesti?.find((c) => c.id === ctx) ?? null;
   const secondi = Math.round(Number(quanto) * (UNITA.find((u) => u.key === unita)?.secondi ?? 1));
-  const valido = Number.isFinite(secondi) && secondi > 0 && chi.size > 0 && ctx != null;
+  const valido = Number.isFinite(secondi) && secondi > 0 && chi.size + altriScelti.size > 0 && ctx != null;
   const tutti = list.length > 0 && chi.size === list.length;
 
   function toggle(id: number) {
@@ -74,11 +79,12 @@ export function TempoWin() {
     if (!valido || ctx == null) return;
     setBusy(true); setError(null);
     try {
-      const out = await tempoApi.avanza([...chi], secondi, ctx);
+      const out = await tempoApi.avanza([...chi], secondi, ctx,
+        altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })));
       setEsito(out);
       const mossi = out.personaggi.filter((p) => Object.keys(p.recuperato).length).length;
       const a_terra = out.personaggi.filter((p) => p.a_terra).map((p) => p.name);
-      toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} PG (${out.contesto.nome}).`,
+      toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} ${out.personaggi.length === 1 ? "portatore" : "portatori"} (${out.contesto.nome}).`,
         mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare.",
         ...(a_terra.length ? [`HP a zero: ${a_terra.join(", ")}.`] : [])], { gold: true });
       refreshChars();
@@ -98,7 +104,16 @@ export function TempoWin() {
                 <input type="checkbox" className="sr-only" aria-label={c.name} checked={chi.has(c.id)} onChange={() => toggle(c.id)} />{c.name}
               </label>
             ))}
-            {!list.length && <span className="small muted">Nessun personaggio nella campagna.</span>}
+            {altri.map((p) => {
+              const k = `${p.tipo}:${p.id}`;
+              return (
+                <label key={k} className={`chip ${altriScelti.has(k) ? "violet" : "muted"} ms-tempo-pg`} title={`${p.tipo === "npc" ? "PNG" : "Creatura"} del gruppo`}>
+                  <input type="checkbox" className="sr-only" aria-label={p.nome} checked={altriScelti.has(k)}
+                    onChange={() => setAltriScelti((s) => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x; })} />{p.nome}
+                </label>
+              );
+            })}
+            {!list.length && !altri.length && <span className="small muted">Nessun personaggio nella campagna.</span>}
           </div>
           <div className="ms-tempo-row">
             <div className="field ms-tempo-num">
@@ -139,7 +154,7 @@ export function TempoWin() {
                 const pronte = p.pronte ?? [];
                 const scatti = (p.scatti ?? []).filter((x) => x.hp);
                 return (
-                  <li key={p.id} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${nRes(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
+                  <li key={`${p.tipo ?? "pg"}:${p.id}`} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${nRes(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
                     <b>{p.name}</b>
                     <span className="small">{voci.length ? voci.map(([k, v]) => `${k.toUpperCase()} ${nDelta(v)}`).join(", ") : <span className="muted">nulla da recuperare</span>}</span>
                     {scatti.length > 0 && (

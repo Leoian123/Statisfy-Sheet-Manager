@@ -205,7 +205,11 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
         master_id = db.scalar(select(User.id).where(User.role == "master"))
         # nasce dalla richiesta, la concede chi ha deciso, registra il grado e il ciclo in corso
         assert (part.tipo, part.ticket_id, part.concessa_da, part.grado_nascita, part.ciclo) == ("variante", t["id"], master_id, 3, 1)
-    assert "Applica Veleno" in nodo({"abilita": conosciute(client, master, pid=kid)}, did)["mech_testo"]
+        assert part.abilita_id == fatta["esito"]["risultato"]["abilita_id"]  # D113: la variante concede un'abilità
+    sue = conosciute(client, master, pid=kid)
+    v = nodo({"abilita": sue}, did)["varianti"][0]
+    assert "Applica Veleno" in v["mech_testo"] and "Applica Veleno" not in nodo({"abilita": sue}, did)["mech_testo"]
+    assert any(a["abilita_id"] == part.abilita_id and a["tipo"] == "passiva" for a in sue)
 
     # miracolo: il giocatore non propone una variante, il Master sì
     luce = nuova(client, master, "miracolo", "Luce Sacra", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)

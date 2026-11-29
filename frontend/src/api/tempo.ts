@@ -20,16 +20,24 @@ export interface TempoEsito {
    *  le cure a turno che hanno agito in quel tempo (quante volte, e di quanto hanno cambiato gli HP in tutto);
    *  `a_terra` = gli HP sono arrivati a zero */
   personaggi: {
-    id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>;
+    /** il tipo di portatore (D15, D29: PG, PNG ed esemplari di creature) */
+    tipo?: TipoPortatore; id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>;
     scaduti: string[]; pronte?: string[];
     scatti?: { nome: string; scatti: number; hp: number; nascosto: boolean }[]; a_terra?: boolean;
   }[];
 }
 
+/** D15, D29, D125: il tempo passa per ogni portatore, come lo indicano le rotte dei gruppi. */
+export type TipoPortatore = "pg" | "npc" | "creatura";
+export interface PortatoreTempo { tipo: TipoPortatore; id: number; nome: string }
+
 export const tempoApi = {
   /** `riposo` = il contesto del «Riposo del gruppo» e la durata proposta, in secondi (vuoto se non ce n'è uno) */
-  /** `proposti` = i PG che la scelta propone (D125: quelli del gruppo), modificabili */
-  contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null; proposti?: number[] }>("GET", "/tempo/contesti"),
-  avanza: (charIds: number[], secondi: number, contestoId: number) =>
-    request<TempoEsito>("POST", "/tempo/avanza", { char_ids: charIds, secondi, contesto_id: contestoId }),
+  /** `portatori_proposti` = chi la scelta propone (D125: i membri del gruppo, anche PNG e creature), modificabili;
+   *  `proposti` = i soli PG fra loro */
+  contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null;
+    proposti?: number[]; portatori_proposti?: PortatoreTempo[] }>("GET", "/tempo/contesti"),
+  /** `altri` = PNG ed esemplari di creature per cui passa lo stesso tempo (D15, D29) */
+  avanza: (charIds: number[], secondi: number, contestoId: number, altri: { tipo: TipoPortatore; id: number }[] = []) =>
+    request<TempoEsito>("POST", "/tempo/avanza", { char_ids: charIds, ...(altri.length ? { portatori: altri } : {}), secondi, contesto_id: contestoId }),
 };

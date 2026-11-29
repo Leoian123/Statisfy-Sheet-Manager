@@ -545,7 +545,8 @@ def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[i
     concessa, per chi mostra la specializzazione in una riga; `mech` è sempre vuota."""
     concessa = concessa or {}
     ab = concessa.get("abilita")
-    testo = testo_aggiunta(tab, part.mech) if part.tipo == "variante" else (ab or {}).get("mech_testo") or ""
+    # D113: una variante che concede un'abilità si legge con il testo di quell'abilità, come la specializzazione
+    testo = testo_aggiunta(tab, part.mech) if part.abilita_id is None else (ab or {}).get("mech_testo") or ""
     return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech),
             # D100: il percorso (la riga dell'istanza) da cui la particolarità è nata, e quale ciclo del nodo è
             "percorso_id": part.istanza_id, "percorso_n": percorso_n,
@@ -743,7 +744,10 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
             for n, g in enumerate(suoi, 1):
                 sue += [(part, n, prima + part.ciclo) for part in parts.get(g.id, [])]
                 prima += max(int(g.cicli_chiusi), 1 if g.grado >= x else 0)
-            mech = effettiva(d["mech"], [part.mech for part, _, _ in sue if part.tipo == "variante"], d["tipo"])
+            # D113: una variante che concede un'abilità non scrive più sulla base; aggiunge solo quella che resta
+            # sull'istanza (`resta_sull_istanza`)
+            mech = effettiva(d["mech"], [part.mech for part, _, _ in sue
+                                          if part.tipo == "variante" and part.abilita_id is None], d["tipo"])
             pot = None
             if d["tipo"] == "miracolo":  # anche ciò che una variante aggiunge fa danno del dominio del dio (D41)
                 mech = AB.mech_di_miracolo(mech, d["dominio_id"])
@@ -796,7 +800,8 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 **({"puo_evolvere": bool(con_rami)} if d["tipo"] == "skill" else {}),
                 "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech), "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
-                "varianti": [_particolarita_out(tab, part, nomi_utenti, percorso_n=n, ciclo_nodo=c)
+                "varianti": [_particolarita_out(tab, part, nomi_utenti, concessa_out(part), percorso_n=n,
+                                                ciclo_nodo=c)
                              for part, n, c in sue if part.tipo == "variante"],
                 "specializzazioni": [_particolarita_out(tab, part, nomi_utenti, concessa_out(part), percorso_n=n,
                                                         ciclo_nodo=c)
@@ -1577,11 +1582,50 @@ def _ticket(db: Session, ticket_id) -> int | None:
     return ticket_id
 
 
-def aggiungi_variante(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User, contesto_dio: str | None = None,
-                      ticket_id: int | None = None) -> Particolarita:
-    """Nuova **variante** dell'istanza: aggiunge qualcosa a come il personaggio usa l'abilità, prima che il ciclo si
-    chiuda (D32). Una skill non ne ha; quella di un miracolo la concede solo un Master (D1). `concessa_da` è l'utente
-    che la concede; `ticket_id` la richiesta approvata da cui nasce (passo 7d). Registra il grado e il ciclo in corso."""
+def resta_sull_istanza(a: Abilita, aggiunta: Mapping) -> bool:
+    """**L'unico caso in cui una variante resta una meccanica scritta sull'istanza** (D113 non ancora applicabile;
+    DA_RIVEDERE, «Già deciso, pacchetto B», domande 1 e 2): la variante di un miracolo che usa la base `potenza` o
+    che infligge danno. Un'abilità passiva concessa non usa la potenza (D27, D112) e il suo danno non seguirebbe più
+    il dominio del dio (D41): farlo vorrebbe un'eccezione, quindi quel caso resta com'era finché l'autore non decide."""
+    if a.sottotipo != "miracolo":
+        return False
+    passiva = _passiva(aggiunta)
+    return bool(MECH.usa_potenza(passiva)) or any(
+        (e.get("azione") or {}).get("op") in AB._OP_DANNO for e in AB._effetti(passiva))
+
+
+def _nome_variante(db: Session, a: Abilita, p: Portatore, nome: str | None) -> str:
+    """Il nome dell'abilità che la variante concede (D113: «con un nome suo»). Senza un nome scelto: «‹Abilità›:
+    variante di ‹personaggio›», con un numero se c'è già."""
+    nome = " ".join(str(nome or "").split())
+    if nome:
+        if AB.per_nome(db, "passiva", nome) is not None:
+            raise IstanzaNonValida(f"Nel catalogo c'è già l'abilità passiva «{nome}»: scegli un altro nome, oppure "
+                                   "concedi quella.")
+        return nome[:catalogo.NOME_MAX]
+    base = f"{a.voce.nome}: variante di {p.name}"[:catalogo.NOME_MAX - 6]
+    for n in range(1, 1000):
+        prova = base if n == 1 else f"{base} ({n})"
+        if AB.per_nome(db, "passiva", prova) is None:
+            return prova
+    raise IstanzaNonValida("Nessun nome libero per la variante: indicane uno.")
+
+
+def aggiungi_variante(db: Session, r: PgAbilita, mech: Any = None, *, concessa_da: User, contesto_dio: str | None = None,
+                      ticket_id: int | None = None, abilita_id: int | None = None, nuova: Mapping | None = None,
+                      nome: str | None = None) -> Particolarita:
+    """Nuova **variante** dell'istanza: cambia come il personaggio usa l'abilità, prima che il ciclo si chiuda (D32).
+    Una skill non ne ha; quella di un miracolo la concede solo un Master (D1). `concessa_da` è l'utente che la
+    concede; `ticket_id` la richiesta approvata da cui nasce (passo 7d). Registra il grado e il ciclo in corso.
+    **La variante è una fonte** (D113), come la specializzazione: concede un'abilità del catalogo, che si può dare
+    anche ad altri personaggi. Una sola fra:
+    - `abilita_id`: un'abilità passiva o attiva del catalogo (`concedibile`);
+    - `nuova`: l'abilità da creare adesso, nella forma di «crea e concedi» della specializzazione (`nuova_valida`);
+    - `mech`: ciò che la variante aggiunge alla base (effetti, interazioni, rider, etichette: `aggiunta_valida`, che
+      rifiuta ogni campo che riscriverebbe la base, D1). Nasce l'abilità passiva `nome` (vuoto: «‹Abilità›: variante
+      di ‹personaggio›») con quella meccanica e la condizione «usando quest'abilità o un suo discendente»: agisce
+      quando agiva l'aggiunta. Il solo caso che resta scritto sull'istanza: `resta_sull_istanza`.
+    Il personaggio riceve l'istanza dell'abilità concessa (`allinea_specializzazioni`)."""
     a = AB.per_id(db, r.abilita_id)
     chi = _concedente(concessa_da)
     _solo_personale(db, r, "una variante")
@@ -1592,11 +1636,36 @@ def aggiungi_variante(db: Session, r: PgAbilita, mech: Any, *, concessa_da: User
         raise IstanzaNonValida("Solo incantesimi e miracoli hanno varianti.")
     if a.sottotipo == "miracolo" and chi.role != "master":
         raise IstanzaNonValida("La variante di un miracolo la dona il dio: può concederla solo il Master.")
-    part = Particolarita(istanza_id=r.id, tipo="variante", mech=aggiunta_valida(db, a, mech, "variante"),
-                         mech_versione=AB.MECH_VERSIONE, concessa_da=chi.id, grado_nascita=r.grado,
-                         ciclo=r.cicli_chiusi + 1, contesto_dio=_contesto(a, contesto_dio), ticket_id=_ticket(db, ticket_id))
+    if sum(x is not None for x in (abilita_id, nuova, mech)) != 1:
+        raise IstanzaNonValida("La variante concede un'abilità: indica quella del catalogo, oppure quella da creare, "
+                               "oppure ciò che aggiunge alla base (una cosa sola).")
+    contesto = _contesto(a, contesto_dio)
+    tk = _ticket(db, ticket_id)
+    p = portatore_di(db, r)
+    sua = copy.deepcopy(VUOTA)
+    if abilita_id is not None:
+        concessa = concedibile(db, abilita_id)
+    elif nuova is not None:
+        concessa = nuova_abilita(db, nuova, creata_da=chi.id)
+    else:
+        agg = aggiunta_valida(db, a, mech, "variante")
+        if resta_sull_istanza(a, agg):
+            concessa, sua = None, agg
+        else:
+            try:
+                concessa = AB.crea(db, "passiva", _nome_variante(db, a, p, nome), mech=_passiva(agg),
+                                   vale_usando_id=a.voce_id, creata_da=chi.id,
+                                   descrizione=f"Variante di «{a.voce.nome}» (D113): vale usando quell'abilità o un "
+                                               "suo discendente.")
+            except AB.AbilitaNonValida as e:
+                raise IstanzaNonValida(str(e)) from None
+    part = Particolarita(istanza_id=r.id, tipo="variante", mech=sua, mech_versione=AB.MECH_VERSIONE,
+                         concessa_da=chi.id, grado_nascita=r.grado, ciclo=r.cicli_chiusi + 1, contesto_dio=contesto,
+                         ticket_id=tk, abilita_id=concessa.voce_id if concessa is not None else None)
     db.add(part)
     db.flush()
+    if concessa is not None:
+        allinea_specializzazioni(db, p)
     return part
 
 
@@ -1645,18 +1714,22 @@ def fonti_specializzazione(db: Session, particolarita_ids: Iterable[int]) -> dic
     if not ids:
         return {}
     from .models import Voce
-    q = (select(Particolarita.id, Particolarita.ciclo, PgAbilita.id, PgAbilita.abilita_id, Voce.nome)
+    q = (select(Particolarita.id, Particolarita.tipo, Particolarita.ciclo, PgAbilita.id, PgAbilita.abilita_id, Voce.nome)
          .join(PgAbilita, PgAbilita.id == Particolarita.istanza_id).join(Voce, Voce.id == PgAbilita.abilita_id)
          .where(Particolarita.id.in_(ids)))
-    return {pid: {"concessione_id": None, "fonte_id": None, "fonte": f"Specializzazione di {nome}, ciclo {ciclo}",
-                  "fonte_tipo": "specializzazione", "vincolata": True, "particolarita_id": pid,
+    # D113: anche la variante è una fonte, con la stessa forma
+    return {pid: {"concessione_id": None, "fonte_id": None,
+                  "fonte": f"Specializzazione di {nome}, ciclo {ciclo}" if tipo == "specializzazione"
+                  else f"Variante di {nome}",
+                  "fonte_tipo": tipo, "vincolata": True, "particolarita_id": pid,
                   "nodo_abilita_id": aid, "nodo_istanza_id": iid, "ciclo": ciclo}
-            for pid, ciclo, iid, aid, nome in db.execute(q)}
+            for pid, tipo, ciclo, iid, aid, nome in db.execute(q)}
 
 
 def specializzazioni_di(db: Session, p: Portatore) -> list[Particolarita]:
-    """Le specializzazioni del portatore (di tutte le sue istanze), dalla più vecchia."""
-    return [x for x in _particolarita_di(db, [r.id for r in _righe(db, p)]) if x.tipo == "specializzazione"]
+    """Le particolarità del portatore che concedono un'abilità del catalogo (di tutte le sue istanze), dalla più
+    vecchia: le specializzazioni (D112) e le varianti (D113). Sono fonti, con la stessa regola."""
+    return [x for x in _particolarita_di(db, [r.id for r in _righe(db, p)]) if x.abilita_id is not None]
 
 
 def allinea_specializzazioni(db: Session, p: Portatore) -> list[PgAbilita]:
@@ -1812,6 +1885,9 @@ def modifica_particolarita(db: Session, part: Particolarita, *, mech=_STESSO, co
     l'ha concessa non cambiano: sono la sua storia.
     **Una specializzazione non si corregge: si toglie** (`rimuovi_particolarita`) e, se serve, si rifà. Ciò che fa è
     l'abilità che concede, e quella si corregge nel catalogo."""
+    if part.tipo == "variante" and part.abilita_id is not None and mech is not _STESSO:
+        raise IstanzaNonValida("Questa variante concede un'abilità del catalogo (D113): ciò che fa si corregge da Mondo → "
+                               "Abilità; per concederne un'altra, togli la variante.")
     if part.tipo != "variante":
         raise IstanzaNonValida("Una specializzazione non si corregge: non ha effetti propri, concede un'abilità del "
                                "catalogo. L'abilità si corregge da Mondo → Abilità; per concederne un'altra, togli la "
