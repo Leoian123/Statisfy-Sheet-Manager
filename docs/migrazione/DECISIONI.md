@@ -2442,6 +2442,38 @@ Domanda 1 del pacchetto F (DA_RIVEDERE «Già deciso, pacchetto F»). Conferma l
 Domanda 2 del pacchetto F. Conferma la scelta 3631.
 - Lo stesso status applicato a chi lo ha già come tratto nasce come istanza a parte: il tratto resta com'è, l'altro vive e scade per conto suo, e agiscono tutti e due. Esempio: un troll con «Rigenerazione» di razza riceve «Rigenerazione» da un chierico per un minuto; per quel minuto curano tutte e due.
 
+## D224 — Un solo gesto: chi usa quale abilità su quali bersagli, stimato o applicato
+
+Richiesta dell'autore dopo l'analisi del nucleo del motore ([NUCLEO_MOTORE.md](NUCLEO_MOTORE.md)).
+- Esiste un'operazione sola, senza interfaccia: *chi* usa *quale abilità* su *uno o più bersagli*, con un interruttore **stima / applica**. Applicata, calcola il danno e applica ai bersagli status e difese.
+- Il Simulatore di oggi è la stima di questa operazione; «Usa abilità» della plancia e l'uso di un oggetto sono la sua applicazione.
+- Chi agisce e i bersagli sono voci di un'unica lista di entità: PG, PNG, esemplari di creature, bersagli «a voce».
+- Il Master vede tutto il catalogo e può far agire chiunque; un giocatore vede la lista del suo PG e agisce con lui. È un filtro della stessa lista, non una strada a parte.
+- Lo scontro strutturato (turni, più combattenti, storico, «Annulla») è uno strato facoltativo sopra l'operazione, mai un requisito.
+
+## D225 — Le rettifiche dirette sono solo del Master, e provvisorie
+
+Richiesta dell'autore dopo l'analisi del nucleo del motore.
+- Dare o togliere in modo piatto punti di qualsiasi risorsa è una **rettifica**: solo il Master, senza regole in mezzo (né scudi né difese: il numero è quello deciso al tavolo), scritta nel registro come rettifica del Master.
+- I pulsanti «Danno», «Cura» e «Spendi» della plancia spariscono: un colpo si dà con un'abilità (D224), un numero con la rettifica. Il giocatore non cambia a mano le sue risorse.
+- Quando il sistema sarà blindato la rettifica si toglierà.
+
+## D226 — La ricarica è una sola, dentro e fuori dallo scontro
+
+Domanda 2 dell'analisi del nucleo. Completa D219.
+- Lo scontro non tiene una copia delle ricariche: le rilegge a ogni azione e scrive ciò che cambia. Il tempo passato fuori e una ricarica finita fuori valgono anche nello scontro aperto.
+- «Nuovo scontro» e la morte azzerano ancora le ricariche a turni, come oggi.
+
+## D227 — La posizione cambiata da un'abilità torna sulla plancia
+
+Domanda 3 dell'analisi del nucleo.
+- La posizione è del personaggio: la sceglie la plancia e la cambia anche un'abilità; ciò che il motore cambia torna sulla plancia.
+
+## D228 — «Annulla» riporta tutto com'era
+
+Domanda 6 dell'analisi del nucleo.
+- «Annulla» nello scontro restituisce anche le ricariche lunghe partite con l'azione, gli oggetti consumati e le cariche spese.
+
 ---
 
 ## Scelte tecniche

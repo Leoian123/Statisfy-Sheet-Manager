@@ -241,3 +241,11 @@ colonna, alla domanda 3.
 7. (Scelta tecnica a rischio, da confermare) **Dopo il motore le ricariche si scrivono dagli usi contati**
    (`ricariche.usa`, una regola sola) e non copiando lo stato finale del motore, che per le ricariche a turni conta un
    turno in più (engine.py:2389). **Proposta:** dagli usi contati, più le sole ricariche lunghe cambiate.
+
+## Risposte dell'autore (30/11)
+
+- Domanda 1: il numero scritto a mano è il risultato deciso al tavolo e diventa una **rettifica** del Master (D225); un colpo passa dall'operazione unica «chi usa quale abilità su quali bersagli» (D224). Spariscono «Danno», «Cura» e «Spendi» della plancia e la strada 3 (`routers/combat.py`) con lo stato `characters.combat` che non serva più (posizione e registro restano finché servono).
+- Domande 4 e 5: assorbite da D224 — PG, PNG, esemplari e bersagli «a voce» sono voci di un'unica lista di entità.
+- Domanda 2: una sola ricarica (D226). Domanda 3: la posizione torna sulla plancia (D227). Domanda 6: «Annulla» riporta tutto (D228).
+- Domanda 7 (tecnica): le ricariche si scrivono dagli usi contati più le sole ricariche lunghe cambiate, come fuori dagli scontri.
+- Il Simulatore (`routers/simulatore.py`) è una quinta strada verso il motore: diventa la **stima** dell'operazione unica.
