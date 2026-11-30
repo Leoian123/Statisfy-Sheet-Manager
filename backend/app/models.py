@@ -1409,6 +1409,28 @@ class Ricarica(Base):
     usi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
+class PassivaSpesa(Base):
+    """**Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri** (D215, §13.1 di D113): ciò che il
+    comportamento ha già consumato e non è ancora tornato. Come la ricarica è dell'abilità, non dell'istanza (D86):
+    una riga per portatore e abilità, un PG o un PNG (esattamente uno). Torna intero solo quando lo scudo si esaurisce
+    (è un uso: parte la ricarica scritta nella meccanica) o quando la ricarica di quell'abilità finisce; finché non
+    torna la riga resta, anche se il portatore perde l'abilità (come la ricarica, D97). Solo app/ricariche.py la
+    scrive."""
+    __tablename__ = "passiva_spesa"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "abilita_id"),
+        UniqueConstraint("npc_id", "abilita_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint("scudo > 0", name="scudo"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
+    scudo: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class UsoNodo(Base):
     """Un nodo del paradigma scelto per un uso (D10): l'istanza con cui l'abilità è stata eseguita. Più righe = nodi
     combinati. Solo app/uso.py la scrive."""

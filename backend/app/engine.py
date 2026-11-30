@@ -201,7 +201,9 @@ class Ctx:
         calcolati per l'azione (`valori_di`). `uso` = ciò che il paradigma ha detto all'azione ({attivi, valori…});
         senza, quello dell'abilità (`_uso`). Vale per l'azione e per **tutto ciò che l'azione crea**: chi riprende un
         effetto mantenuto, una canalizzazione, una bomba o una trappola riapre il blocco con l'uso che l'effetto ha
-        tenuto. All'uscita torna tutto com'era: fuori dalle proprie azioni la condizione d'uso è falsa."""
+        tenuto. All'uscita torna tutto com'era: fuori dalle proprie azioni la condizione d'uso è falsa.
+        **D216**: un'immunità che comincia a valere adesso (quella di una passiva con la condizione d'uso) toglie lo
+        status già addosso e i suoi derivati, come ogni immunità (D203): `togli_per_immunita`."""
         cid = c.get("id")
         prima_a, prima_v = self.azione.get(cid), self.valori.get(cid)
         uso = uso if uso is not None else (ab or {}).get("_uso")
@@ -211,6 +213,7 @@ class Ctx:
         else:
             self.valori.pop(cid, None)
         self.specchia()
+        togli_per_immunita(self, c)
         try:
             yield
         finally:
@@ -522,6 +525,18 @@ def immune_allo_status(s: dict, c: dict, sid) -> bool:
     la derivazione (D4), con l'unica funzione che la risale (`status.immune`)."""
     imm = immunita_di(c)
     return bool(imm) and ST.immune(catalogo(s), sid, imm)
+
+
+def togli_per_immunita(ctx: "Ctx", c: dict) -> list[dict]:
+    """**Gli status addosso a cui il combattente è immune adesso si tolgono, con i loro derivati** (D203, D216): la
+    domanda è `immune_allo_status`, con la condizione d'uso che vale in questo momento. Uno status posseduto come
+    tratto resta finché si ha la sua fonte (D217): l'immunità ne ferma gli effetti. Ritorna quelli tolti."""
+    via = [x for x in c.get("status") or [] if x.get("status_id") is not None and x.get("tratto") is None
+           and immune_allo_status(ctx.s, c, x["status_id"])]
+    if via:
+        remove_status(c, lambda x: any(x is v for v in via))
+        ctx.log_nomi(via, f"{c['nome']} ora è immune: finisce ", ".")
+    return via
 
 
 def immune_al_danno(s: dict, c: dict, tipo: str) -> bool:
@@ -2232,8 +2247,12 @@ def drain(ctx: Ctx):
                 ctx.depth += 1
                 ctx.log(f"{ab['nome']} di {owner['nome']} si attiva.", "trigger")
                 for e in effs:
-                    run_effects(ctx, owner, [e], [other_id] if other else [], {**ab, "_m": m}, f"ev.{ev}", False,
-                                only_event=None, ev_target=other if other and other is not owner else None)
+                    try:
+                        run_effects(ctx, owner, [e], [other_id] if other else [], {**ab, "_m": m}, f"ev.{ev}", False,
+                                    only_event=None, ev_target=other if other and other is not owner else None)
+                    except EngineError:  # un innesco non sceglie il bersaglio: se non ne ha uno valido non agisce
+                        ctx.log(f"{ab['nome']} di {owner['nome']}: nessun bersaglio valido, l'effetto non agisce.",
+                                "avviso")
                 ctx.depth -= 1
         finally:
             ctx.azione, ctx.valori = qui

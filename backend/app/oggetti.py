@@ -903,9 +903,9 @@ def _imposta_uso(db: Session, o: Oggetto, uso, note: list[str] | None = None) ->
 def _dividi_pile(db: Session, o: Oggetto, note: list[str] | None = None) -> int:
     """**Un oggetto con le cariche sull'istanza non si impila** (D204): ogni copia è un'istanza con le sue cariche.
     Dare le cariche a un oggetto che si impilava lo rende non impilabile e divide ogni sua pila in copie da 1, nello
-    stesso posto (la borsa, o lo slot per la copia indossata); ogni copia parte con le cariche che aveva la pila
-    (spese e ricarica che scorre), come una parte della pila che si spostava. Ciò che l'oggetto dà non cambia: chi lo
-    possedeva o lo indossava lo possiede o lo indossa ancora. Ritorna quante copie sono nate."""
+    stesso posto (la borsa, o lo slot per la copia indossata); **ogni copia parte con tutte le sue cariche** (D218:
+    nessuna carica spesa, nessuna ricarica che scorre), anche quella che resta dov'era. Ciò che l'oggetto dà non
+    cambia: chi lo possedeva o lo indossava lo possiede o lo indossa ancora. Ritorna quante copie sono nate."""
     o.impilabile = False
     nate = 0
     for ist in list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.oggetto_id == o.voce_id,
@@ -913,9 +913,9 @@ def _dividi_pile(db: Session, o: Oggetto, note: list[str] | None = None) -> int:
         p = portatore_di(db, ist)
         for _ in range(ist.quantita - 1):
             nuova = _nuova(db, p, o.voce_id, 1, ist.durabilita)
-            nuova.cariche_spese, nuova.ricarica_s = ist.cariche_spese, ist.ricarica_s
+            nuova.cariche_spese, nuova.ricarica_s = 0, None  # D218: piena
             nate += 1
-        ist.quantita = 1
+        ist.quantita, ist.cariche_spese, ist.ricarica_s = 1, 0, None
     db.flush()
     if nate and note is not None:
         note.append(f"«{o.voce.nome}» ha le cariche sull'istanza e non si impila più: le pile sono diventate "

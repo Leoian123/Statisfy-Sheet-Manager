@@ -870,7 +870,8 @@ def passive_di(db: Session, p: Portatore) -> list[dict]:
 def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
     """Le ricariche che stanno scorrendo per il portatore entrano nello stato di lavoro come in uno scontro (D73, D96;
     `routers/scontri.pg_combatant`): una passiva che consuma un comportamento (lo scudo esaurito, il salvavita) sa se
-    ha ancora un uso. Le ricariche a turni si leggono in turni, quelle lunghe in secondi."""
+    ha ancora un uso. Le ricariche a turni si leggono in turni, quelle lunghe in secondi. **D215**: entra anche lo
+    scudo che le passive hanno già speso fuori dagli scontri (`passive_spese`, come il motore lo tiene in scontro)."""
     if not isinstance(p, (Character, Npc)) or p.id is None or not cb.get("abilita"):
         return
     from . import ricariche, uso as USO  # import locale: si leggono solo qui
@@ -879,15 +880,22 @@ def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
     cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
     cb["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
     cb["contatori"] = {}
+    cb["passive_spese"] = {USO.chiave_uso(a): {"scudo": q} for a, q in ricariche.spese(db, p).items()}
 
 
 def _usi_delle_passive(db: Session, p: Portatore, state: dict, cb: dict) -> None:
     """**L'uso di una passiva fuori da uno scontro è un uso come ogni altro** (D202, §13.1): ciò che il motore ha
     contato sullo stato di lavoro (`segna_uso`: lo scudo esaurito, il salvavita che salva) si riporta sul portatore
-    con la funzione delle ricariche (`ricariche.usa`), che fa partire la ricarica scritta nella meccanica."""
+    con la funzione delle ricariche (`ricariche.usa`), che fa partire la ricarica scritta nella meccanica.
+    **D215**: lo scudo assorbito in parte si salva come il motore lo tiene in scontro (`passive_spese`), e torna
+    solo con la sua ricarica (`ricariche.scrivi_spese`)."""
+    from . import ricariche  # import locale: si legge solo qui
+    if "passive_spese" in cb:  # lo stato di lavoro le ha lette (`_ricariche_su`): si riscrivono, anche a zero
+        spese = cb.get("passive_spese") or {}
+        ricariche.scrivi_spese(db, p, {ab["abilita_id"]: (spese.get(E.chiave_uso(ab)) or {}).get("scudo", 0)
+                                       for ab in cb.get("abilita") or [] if ab.get("abilita_id") is not None})
     if not cb.get("contatori"):
         return
-    from . import ricariche  # import locale: si legge solo qui
     for ab in cb.get("abilita") or []:
         n = int((cb["contatori"]).get(E.chiave_uso(ab), 0))
         if n <= 0 or ab.get("abilita_id") is None:
@@ -960,9 +968,11 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
             src = {"id": "origine", "nome": nome_di(origine), "lato": "alleati", "vivo": True,
                    "portatore": chiave_di(origine), "status": [], "mantenuti": [], "storico": []}
             state["combattenti"]["origine"] = src
-    st = E.add_status(E.Ctx(state, None, None), src, cb, sid, stack, valore=rules.clean(_valore(valore)),
+    ctx = E.Ctx(state, None, None)
+    st = E.add_status(ctx, src, cb, sid, stack, valore=rules.clean(_valore(valore)),
                       stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile,
                       finche_origine=origine is not None, origine=origine_voce_id)
+    E.drain(ctx)  # D214: gli inneschi delle passive, come in scontro
     return {**_esito(db, p, state, tab, applicata_da, veicolo), "applicato": st is not None}
 
 
@@ -1021,7 +1031,9 @@ def _alla_scadenza(db: Session, p: Portatore, scadute: list[dict], rimaste: list
     if not any(ST.definizione(tab, x.get("status_id")).get("alla_scadenza") for x in scadute):
         return []  # nulla da applicare: nessuno stato di lavoro
     state, cb = _stato_di(db, p, tab)
-    out = E.alla_scadenza(E.Ctx(state, None, None), cb, scadute)
+    ctx = E.Ctx(state, None, None)
+    out = E.alla_scadenza(ctx, cb, scadute)
+    E.drain(ctx)  # D214: gli inneschi delle passive, come in scontro
     if not out:
         return []
     _esito(db, p, state, tab, None, "sistema")
@@ -1148,7 +1160,9 @@ class Scorrere:
 
     def impronta(self) -> tuple:
         """Ciò che degli status può cambiare con uno scatto (non la durata): serve a riconoscere una situazione ferma."""
-        return tuple((st.get("istanza"), st.get("stack"), st.get("valore")) for st in self.cb["status"])
+        return (tuple((st.get("istanza"), st.get("stack"), st.get("valore")) for st in self.cb["status"]),
+                repr(sorted((self.cb.get("passive_spese") or {}).items())),  # D215: lo scudo di una passiva che cala
+                repr(sorted((self.cb.get("contatori") or {}).items())))
 
     def passa(self, secondi: int, hp: float | None, hp_max: float | None) -> float | None:
         """Passano `secondi`, non oltre il prossimo scatto. Nell'ordine: scade ciò che finisce prima, scattano gli
@@ -1180,6 +1194,13 @@ class Scorrere:
                     t["hp"] += cb["hp"] - era
                     if era > 0 and cb["hp"] <= 0:
                         self.a_terra = True
+                # D214: gli inneschi delle passive del portatore (colpito, soglia di vita…), come alla fine degli
+                # scatti di inizio turno in uno scontro (`engine.start_turn`)
+                era = cb["hp"]
+                cb["vivo"] = era > 0
+                E.drain(ctx)
+                if era > 0 and cb["hp"] <= 0:
+                    self.a_terra = True
                 hp = cb["hp"]
                 cb["vivo"] = True  # fuori da uno scontro «a terra» è solo avere 0 HP: lo stato di lavoro non lo ricorda
         self.salta(secondi)
@@ -1201,7 +1222,9 @@ class Scorrere:
     def _alla_scadenza(self, scaduti: list[dict]) -> None:
         """«Alla scadenza applica» (D113 §6) sullo stato di lavoro: lo stesso calcolo del motore e di `passa_tempo`
         (`status.alla_scadenza`), applicato con `engine.add_status`; `salva` lo riporta sulle righe."""
-        self.applicati += E.alla_scadenza(E.Ctx(self.state, None, None), self.cb, scaduti)
+        ctx = E.Ctx(self.state, None, None)
+        self.applicati += E.alla_scadenza(ctx, self.cb, scaduti)
+        E.drain(ctx)  # D214
 
     def salva(self) -> dict:
         """Riporta sulle righe ciò che il tempo ha cambiato. Ritorna {scaduti: [{id, status_id, nome, nascosto}],

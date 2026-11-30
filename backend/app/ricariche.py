@@ -1,7 +1,7 @@
 """Le ricariche delle abilità che un personaggio conosce (D39, D73, D86, D96, D97, D104; docs/migrazione/archivio/D61_D73.md,
 D84_D86.md, D96_D98.md, D102_D104.md).
 
-È il solo modulo che legge e scrive `ricarica`.
+È il solo modulo che legge e scrive `ricarica` e `passiva_spesa`.
 
 - **La ricarica è dell'abilità, non dell'istanza (D86)**: una riga per portatore e abilità (`abilita_id`, l'id della
   definizione: mai un nome, mai l'id di un'istanza). Tutte le istanze della stessa abilità che il personaggio
@@ -32,6 +32,11 @@ D84_D86.md, D96_D98.md, D102_D104.md).
   riapplicare la fonte non la accorcia mai: nessuna funzione qui guarda se il portatore possiede l'abilità, tranne
   `di`, che decide solo che cosa mostrare.
 
+- **Lo scudo di una passiva speso fuori dagli scontri resta speso (D215)**: ciò che ne è stato assorbito, se non lo
+  ha esaurito, è una riga di `passiva_spesa` per portatore e abilità (D86). Torna intero solo con la sua ricarica:
+  quando la ricarica di quell'abilità finisce (`passa`, `azzera_turni`, `imposta` a zero) la riga si toglie con lei;
+  quando lo scudo si esaurisce è un uso, che fa partire la ricarica (`usa`), e la riga si toglie (`scrivi_spese`).
+
 I promemoria scritti a mano sulla plancia prima del catalogo (`combat.cooldowns` senza un'abilità) non indicano
 nessuna entità: restano dove sono, e li fa scalare `rules.passa_ricariche`.
 """
@@ -47,7 +52,7 @@ from . import abilita as AB
 from . import calcolo
 from . import mech as MECH
 from . import pg_abilita as PA
-from .models import Ricarica
+from .models import PassivaSpesa, Ricarica
 
 Portatore = PA.Portatore
 TURNO = MECH.TURNO_SECONDI
@@ -61,6 +66,41 @@ def _righe(db: Session, p: Portatore) -> list[Ricarica]:
 def _riga(db: Session, p: Portatore, abilita_id: int) -> Ricarica | None:
     col = getattr(Ricarica, PA.COLONNA[type(p)])
     return db.scalar(select(Ricarica).where(col == p.id, Ricarica.abilita_id == abilita_id))
+
+
+def _spese(db: Session, p: Portatore) -> list[PassivaSpesa]:
+    col = getattr(PassivaSpesa, PA.COLONNA[type(p)])
+    return list(db.scalars(select(PassivaSpesa).where(col == p.id).order_by(PassivaSpesa.abilita_id)))
+
+
+def _tornata(db: Session, p: Portatore, abilita_id: int) -> None:
+    """La ricarica di quell'abilità è finita: ciò che la passiva aveva speso torna intero con lei (D215, §13.1)."""
+    for r in _spese(db, p):
+        if r.abilita_id == abilita_id:
+            db.delete(r)
+
+
+def spese(db: Session, p: Portatore) -> dict[int, float]:
+    """{abilità: quanto del suo scudo è già stato assorbito} fuori dagli scontri (D215), per id dell'abilità."""
+    return {r.abilita_id: float(r.scudo) for r in _spese(db, p)}
+
+
+def scrivi_spese(db: Session, p: Portatore, spese_ora: Mapping[int, float]) -> None:
+    """Ciò che le passive del portatore hanno speso fuori da uno scontro, per id dell'abilità (D215): {abilità: scudo
+    assorbito}; 0 = è intero (non si è mai consumato, o si è esaurito ed è stato un uso). Le abilità che `spese_ora`
+    non nomina non si toccano (una passiva che il portatore non ha più: la riga resta, come la ricarica, D97)."""
+    righe = {r.abilita_id: r for r in _spese(db, p)}
+    for aid, quanto in spese_ora.items():
+        quanto = max(0.0, float(quanto or 0))
+        r = righe.get(aid)
+        if quanto <= 0:
+            if r is not None:
+                db.delete(r)
+        elif r is None:
+            db.add(PassivaSpesa(**PA.chiave_di(p), abilita_id=aid, scudo=quanto))
+        elif float(r.scudo) != quanto:
+            r.scudo = quanto
+    db.flush()
 
 
 def _nome(db: Session, abilita_id: int) -> str:
@@ -82,6 +122,7 @@ def imposta(db: Session, p: Portatore, abilita_id: int, secondi: float, *, lunga
     if secondi <= 0:
         if riga is not None:
             db.delete(riga)
+            _tornata(db, p, abilita_id)
     elif riga is None:
         db.add(Ricarica(**PA.chiave_di(p), abilita_id=abilita_id, secondi=secondi, lunga=bool(lunga), usi=usi))
     else:
@@ -155,6 +196,7 @@ def passa(db: Session, p: Portatore, secondi: float) -> list[str]:
         if resta <= 0:
             pronte.append(_nome(db, r.abilita_id))
             db.delete(r)
+            _tornata(db, p, r.abilita_id)  # D215: lo scudo speso torna con la ricarica
         else:
             r.secondi = resta
     db.flush()
@@ -167,6 +209,7 @@ def azzera_turni(db: Session, p: Portatore) -> None:
     for r in _righe(db, p):
         if not r.lunga:
             db.delete(r)
+            _tornata(db, p, r.abilita_id)
     db.flush()
 
 

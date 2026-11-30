@@ -495,6 +495,11 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518, 1900–1914).
 
+### 4.3b-bis `passiva_spesa` (D215, revisione `0056`)
+`(id, pg_id FK characters NULL, npc_id FK npcs NULL, abilita_id FK abilita, scudo REAL > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `scudo > 0`. UNIQUE su `(pg_id, abilita_id)` e su `(npc_id, abilita_id)`.
+
+Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri e non ancora tornato (D215). Come la ricarica è dell'abilità, non dell'istanza (D86). La riga si toglie quando lo scudo si esaurisce (è un uso: parte la ricarica) o quando la ricarica di quell'abilità finisce; resta se il portatore perde l'abilità (D97). Solo `app/ricariche.py` la scrive (scelte 3554–3557).
+
 ### 4.3c `insight` (D88, D91, D92)
 | Colonna | Note |
 |---|---|
