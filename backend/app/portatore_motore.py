@@ -198,6 +198,8 @@ def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
     cb["cooldown"] = {USO.chiave_uso(a): t for a, t in a_turni.items()}
     cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
     cb["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
+    if not cb["usi_ricarica"]:  # senza usi fatti la chiave non c'è, come negli stati salvati prima del nucleo
+        cb.pop("usi_ricarica")
     SI.spese_su(db, p, cb)
 
 

@@ -403,7 +403,8 @@ def test_d86_in_a_fight_the_instances_share_the_cooldown_and_a_long_one_keeps_it
     sc = azione(client, master, sc, f"ist:{r1}")
     p1 = sc["state"]["combattenti"]["p1"]
     assert p1["usi_ricarica"] == {f"voce:{dardo}": 1, f"voce:{raro}": 1} and p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400}
-    assert ricariche_di() == [(raro, 60 * 86400.0, True, 1)]              # la ricarica a turni resta nello scontro
+    # D226: la ricarica è una sola, anche quella a turni è subito sulla scheda (2 turni = 12 secondi, risposta 7)
+    assert ricariche_di() == [(dardo, 12.0, False, 1), (raro, 60 * 86400.0, True, 1)]
     assert client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master).status_code == 200
     # un nuovo scontro la ritrova; il secondo uso si conta, e torna al personaggio
     sc2 = start(client, master, pg_ids=(1,))
@@ -548,7 +549,8 @@ def test_revision_0025_back_and_forth(client, master):
     assert not any("usi_ricarica" in str(c["sqltext"]) for c in insp.get_check_constraints("modificatore"))
     with engine.begin() as conn:
         # la ricarica torna sull'istanza più vecchia; il modificatore sugli usi si perde; lo scontro torna per istanza
-        assert conn.execute(select(rev.ricarica_prima)).all() == [(d1, 86400.0, True)]
+        # D226: anche la ricarica a turni dello scontro è sulla scheda
+        assert conn.execute(select(rev.ricarica_prima)).all() == [(d1, 86400.0, True), (lampo, 12.0, False)]
         assert conn.scalar(select(func.count()).select_from(rev.modificatore).where(rev.modificatore.c.bersaglio_tipo == "usi_ricarica")) == 0
         stato = conn.scalar(select(rev.scontri.c.state).where(rev.scontri.c.id == sc["id"]))
         assert stato["combattenti"]["p1"]["cooldown"] == {f"ist:{lampo}": 3}
@@ -556,7 +558,8 @@ def test_revision_0025_back_and_forth(client, master):
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    assert ricariche_di() == [(dardo, 86400.0, True, 0)]
+    # D226: accanto, la ricarica a turni di Lampo partita nello scontro
+    assert ricariche_di()[0] == (dardo, 86400.0, True, 0) and [r[1:] for r in ricariche_di()[1:]] == [(12.0, False, 0)]
     with SessionLocal() as db:
         assert MOD.righe_della_voce(db, doppio) == []
         quante = db.scalar(select(func.count()).select_from(Ricarica))
