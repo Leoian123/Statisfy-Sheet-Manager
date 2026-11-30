@@ -945,6 +945,33 @@ def derived_combat(c: dict, chiavi: tuple[str, ...]) -> dict[str, dict]:
     return out
 
 
+# D117: anche il Bonus Fortuna, che il motore somma al tiro per colpire e al tiro del critico di chi agisce (0 per chi
+# non ha la Fortuna: la derivata non c'è)
+STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa",
+                "bonusFortuna")
+
+
+def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
+    """Le statistiche di combattimento di un portatore (PG o PNG) **dalla funzione unica** (passo 8), come lo scontro le
+    riceve e come le porta lo stato di lavoro fuori dagli scontri (app/status_istanze.py, pacchetto F):
+    (`stat` = il valore di ognuna, `calcolo` = {chiave: {base, mods}} per quelle che hanno già dei modificatori,
+    `tetti` = {chiave: tetto} per critico e blocco: il tetto che vale per questo personaggio, D69, che il motore
+    applica per ultimo anche a ciò che gli status aggiungono dal vivo).
+    Si calcolano senza ciò che gli status fanno al valore finale di una derivata: quello lo aggiunge il motore dal
+    vivo, leggendo gli status nello stato (engine.stat), così non conta due volte e cambia appena uno status arriva
+    o scade. Ciò che gli status fanno alle statistiche (STR, VIT…), ai parametri e ai massimi è già qui dentro.
+    `calcolo` c'è anche per un valore che il tetto ha tagliato (base ≠ valore): il motore somma il Bonus Fortuna al
+    critico **prima** del tetto (D117, D69), quindi gli serve il valore non tagliato."""
+    fermi = {**ri, "modificatori": calcolo.senza_vivi(ri.get("modificatori"))}
+    d = derived_combat(fermi, STAT_SCONTRO)
+    stat_vals = {k: num((d.get(k) or {}).get("valore")) for k in STAT_SCONTRO}
+    stat_vals["moltFis"] = stat_vals["moltFis"] or 1
+    stat_vals["moltMag"] = stat_vals["moltMag"] or 1
+    return (stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items()
+                        if v["mods"] or num(v["base"]) != num(v["valore"])},
+            {k: v["tetto"] for k, v in d.items() if v.get("tetto") is not None})
+
+
 def penalty_band(value: float) -> dict | None:
     if value >= 10:
         return None

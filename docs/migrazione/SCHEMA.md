@@ -498,7 +498,12 @@ Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia pri
 ### 4.3b-bis `passiva_spesa` (D215, revisione `0056`)
 `(id, pg_id FK characters NULL, npc_id FK npcs NULL, abilita_id FK abilita, scudo REAL > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `scudo > 0`. UNIQUE su `(pg_id, abilita_id)` e su `(npc_id, abilita_id)`.
 
-Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri e non ancora tornato (D215). Come la ricarica è dell'abilità, non dell'istanza (D86). La riga si toglie quando lo scudo si esaurisce (è un uso: parte la ricarica) o quando la ricarica di quell'abilità finisce; resta se il portatore perde l'abilità (D97). Solo `app/ricariche.py` la scrive (scelte 3554–3557).
+Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri e non ancora tornato (D215). Come la ricarica è dell'abilità, non dell'istanza (D86). La riga si toglie quando lo scudo si esaurisce (è un uso: parte la ricarica) o quando la ricarica di quell'abilità finisce; resta se il portatore perde l'abilità (D97). Solo `app/ricariche.py` la scrive (scelte 3554–3557). Uno scontro la legge quando un PG entra e prima di ogni azione, e la riscrive dopo ogni azione: lo scudo è uno solo (D219, scelta 3600).
+
+### 4.3b-ter `tratto_scatto` (pacchetto F, revisione `0057`)
+`(id, pg_id FK characters NULL, npc_id FK npcs NULL, status_id FK status, scatto_s INTEGER > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `scatto_s > 0`. UNIQUE su `(pg_id, status_id)` e su `(npc_id, status_id)`.
+
+I secondi dall'ultimo scatto di uno status che il portatore ha come tratto, con un danno o una cura a turno (D48, D198, D202): il tratto non ha una riga di `status_istanza`, e fuori dagli scontri scatta ogni 6 secondi finché si ha la fonte; i secondi che avanzano si contano fra un passaggio di tempo e l'altro, come `status_istanza.scatto_s`. 0 = nessuna riga. Solo `app/status_istanze.py` la scrive (scelta 3630).
 
 ### 4.3c `insight` (D88, D91, D92)
 | Colonna | Note |

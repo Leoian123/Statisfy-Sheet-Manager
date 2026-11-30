@@ -113,6 +113,8 @@ def _righe_status(esito: dict) -> list[str]:
     finiti = [x["nome"] for x in esito.get("scaduti") or [] if not x.get("nascosto")]
     if finiti:
         righe.append(f"Status terminati: {', '.join(finiti)}.")
+    # D214, pacchetto F: ciò che hanno fatto gli inneschi delle passive, nella forma che legge il giocatore
+    righe += list(esito.get("registro_pubblico") or [])
     return righe
 
 

@@ -1292,13 +1292,17 @@ def tipo_inflitto(s: dict, x: dict, flag: str) -> str | None:
 
 def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, crit_bonus: float = 0,
          key: str = "", label: str = "", can_crit: bool = True, dot: bool = False, colpo: bool = True,
-         legame: bool = True) -> float:
+         legame: bool = True, autore: bool = True) -> float:
     """Applica danno con tutti i modificatori. Restituisce il danno arrivato alla vita. Ogni danno ha un tipo (D127).
     `dot` = danno nel tempo: niente bonus di chi lo ha applicato, critico, blocco né difesa.
     `colpo` falso = **danno subìto che non è un colpo** (D128, D129: il danno riflesso, la quota di un legame): come un
     danno nel tempo, e in più nulla di ciò che fa un colpo (riflesso, furto di vita, «si rompe se colpito», lo storico
     «colpito»/«colpisce», gli inneschi «quando colpito»/«quando colpisce»). Tipo, resistenze, scudi e morte sì.
-    `legame` falso = danno arrivato tramite un legame: non passa a un altro legame (D129, nessun ciclo)."""
+    `legame` falso = danno arrivato tramite un legame: non passa a un altro legame (D129, nessun ciclo).
+    `autore` falso = **non si sa chi ha causato il danno** (D220: lo scatto di uno status senza autore, `autore_di`):
+    `src` è solo chi lo subisce, e non conta come chi colpisce. Scatta ciò che è di chi subisce («quando vieni
+    colpito», la soglia di vita, la morte), non ciò che è di chi colpisce (lo storico «colpisce», il furto di vita,
+    «quando colpisci», «quando uccidi»)."""
     if not tgt.get("vivo", True):
         return 0.0
     dot = dot or not colpo
@@ -1394,14 +1398,16 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if taken > 0 and colpo:
         tgt["status"] = [x for x in tgt.get("status") or [] if not (x.get("mod") or {}).get("si_rompe_colpito")]
         remember(ctx.s, tgt, "colpito", da=src["id"], n=rnd(taken))
-        remember(ctx.s, src, "colpisce", a=tgt["id"], n=rnd(taken))
-        ls = sum(num(x.get("valore")) for x in statuses(src, "furto_vita"))
-        if ls:
-            heal(ctx, src, src, taken * ls / 100, quiet=False)
-        if src is not tgt:
-            riflessi(ctx, src, tgt, taken, key)
+        if autore:  # D220: senza un autore nessuno ha colpito
+            remember(ctx.s, src, "colpisce", a=tgt["id"], n=rnd(taken))
+            ls = sum(num(x.get("valore")) for x in statuses(src, "furto_vita"))
+            if ls:
+                heal(ctx, src, src, taken * ls / 100, quiet=False)
+            if src is not tgt:
+                riflessi(ctx, src, tgt, taken, key)
         ctx.accoda("quando_colpito", tgt["id"], src["id"])
-        ctx.accoda("quando_colpisce", src["id"], tgt["id"])
+        if autore:
+            ctx.accoda("quando_colpisce", src["id"], tgt["id"])
     if taken > 0:
         for ab in tgt.get("abilita") or []:  # soglia di vita
             if not vale(ctx, tgt, ab):
@@ -1411,7 +1417,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
                         > hp_pct(tgt):
                     ctx.accoda("soglia_hp", tgt["id"], src["id"])
                     break
-    check_death(ctx, src, tgt, taken)
+    check_death(ctx, src, tgt, taken, autore)
     return taken
 
 
@@ -1456,7 +1462,8 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
     return gain
 
 
-def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
+def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float, autore: bool = True):
+    """`autore` falso = non si sa chi ha causato il danno (D220): `src` non conta come chi uccide."""
     if num(tgt.get("hp")) > 0 or not tgt.get("vivo", True):
         return
     sv = statuses(tgt, "salvavita", ctx.s)
@@ -1469,9 +1476,11 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float):
     tgt["vivo"] = False
     ctx.log(f"{tgt['nome']} è a terra.", "morte")
     remember(ctx.s, tgt, "muore", da=src["id"])
-    remember(ctx.s, src, "uccide", a=tgt["id"])
+    if autore:
+        remember(ctx.s, src, "uccide", a=tgt["id"])
     ctx.accoda("muore", tgt["id"], src["id"])
-    ctx.accoda("uccide", src["id"], tgt["id"])
+    if autore:
+        ctx.accoda("uccide", src["id"], tgt["id"])
     for a in allies_of(ctx.s, tgt):
         ctx.accoda("morte_alleato", a["id"], tgt["id"])
     # Le evocazioni di chi muore svaniscono; i mantenuti si interrompono
@@ -1563,8 +1572,10 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         fo = {"cb": src["id"], "chi": ST.portatore_di(src), "chiave": ctx.chiave_abilita} if finche_origine else None
         abilita = dict(ctx.abilita) if ctx.abilita else None
     nuova = {"finche_origine": fo, "abilita": abilita}
+    # uno status posseduto come tratto non riceve stack: non ha una riga, e ciò che gli si aggiungesse andrebbe perso
+    # (pacchetto F); lo status applicato nasce accanto a lui, come una riga accanto al tratto fuori dagli scontri
     cur = next((x for x in tgt.setdefault("status", []) if x.get("status_id") == sid and x["nome"] == nome
-                and riferito(x) == stat_key
+                and x.get("tratto") is None and riferito(x) == stat_key
                 and (stessa_origine(x, nuova) if fo else not x.get("finche_origine"))), None)
     if cur and fo:  # D124: è già mantenuto da questa origine, con questa abilità
         return cur
@@ -2647,18 +2658,39 @@ def toggle_off(state: dict, attore: str, abilita: str) -> dict:
 
 # ---------- Turni ----------
 
+def autore_di(s: dict, c: dict, st: dict) -> dict | None:
+    """**Chi ha messo lo status `st` addosso a `c`, fra i combattenti dello stato** (D220): il combattente `fonte`;
+    altrimenti quello che è il portatore che l'istanza ricorda come chi l'ha causato (D55, D124: `usata_da_pg`,
+    `usata_da`, chi lo mantiene), anche lo stesso `c`. Il danno o la cura a turno di una passiva sono del portatore
+    stesso. None = non si sa: il Master a mano, il programma, un tratto, chi l'ha causato non è nello stato (fuori
+    dagli scontri lo stato ha solo il portatore)."""
+    cs = s.get("combattenti") or {}
+    if st.get("fonte") and st["fonte"] in cs:
+        return cs[st["fonte"]]
+    if st.get("passiva") is not None:
+        return c
+    chi = {"pg_id": st["usata_da_pg"]} if st.get("usata_da_pg") is not None \
+        else st.get("usata_da") or (st.get("finche_origine") or {}).get("chi")
+    if not chi:
+        return None
+    return next((x for x in cs.values() if ST.portatore_di(x) == chi), None)
+
+
 def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
     """Lo scatto di un danno o di una cura a turno (flag `tick_danno`, `tick_cura`): `valore` × stack, con le regole
     di ogni danno nel tempo (resistenze, scudi, anti-cura; niente critico, blocco né difesa). È l'unico calcolo: lo
     usano l'inizio del turno in uno scontro e il tempo che passa fuori dagli scontri (D48, app/status_istanze.py).
     Se lo status è nascosto al giocatore (D53) le righe che lo nominano sono solo per il Master: i giocatori leggono
     quanti HP cambiano, senza il perché.
-    Il danno ha il tipo che lo status (o la passiva, D121) dichiara (D127): senza, non scatta e il Master lo legge."""
+    Il danno ha il tipo che lo status (o la passiva, D121) dichiara (D127): senza, non scatta e il Master lo legge.
+    **D220**: chi colpisce è chi ha messo lo status (`autore_di`); se non si sa, il danno fa scattare solo ciò che è
+    di chi lo subisce («quando vieni colpito», la soglia di vita): il portatore non conta come chi colpisce."""
     mod = {f: porta(c, st, f) for f in ("tick_danno", "tick_cura")}  # D112: con la condizione d'uso, se c'è
     v = num(st.get("valore")) * max(1, int(st.get("stack", 1)))
     if v <= 0 or not (mod.get("tick_danno") or mod.get("tick_cura")):
         return
-    fonte = ctx.s["combattenti"].get(st.get("fonte") or "") or c
+    autore = autore_di(ctx.s, c, st)
+    fonte = autore or c
     hp, vivo = num(c.get("hp")), c.get("vivo", True)
     era, ctx.nascosto = ctx.nascosto, ctx.nascosto or bool(st.get("nascosto"))
     try:
@@ -2667,7 +2699,8 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
             ctx.log(f"{st['nome']}: il danno a turno non ha un tipo di danno e non agisce (D127).", "status", "master")
         elif mod.get("tick_danno"):
             ctx.log(f"{st['nome']} su {c['nome']}.", "status")
-            deal(ctx, fonte, c, v, tipo, key=f"tick.{st['nome']}.{c['id']}", label=st["nome"], dot=True)
+            deal(ctx, fonte, c, v, tipo, key=f"tick.{st['nome']}.{c['id']}", label=st["nome"], dot=True,
+                 autore=autore is not None)
         if mod.get("tick_cura"):
             heal(ctx, fonte, c, v)
     finally:

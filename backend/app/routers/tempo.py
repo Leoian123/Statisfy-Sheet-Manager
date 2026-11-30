@@ -139,7 +139,9 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
             "resources": resources_of(ri), "maxes": maxes_of(ri), "scaduti": scaduti, "pronte": pronte,
             "scatti": [{k: t[k] for k in ("nome", "scatti", "hp", "nascosto")}
                        for t in e["durata_status"]["scatti"] if t["hp"]],
-            "a_terra": bool(e["durata_status"]["a_terra"])}
+            "a_terra": bool(e["durata_status"]["a_terra"]),
+            # D214, pacchetto F: ciò che hanno fatto gli inneschi delle passive mentre il tempo passava (per il Master)
+            "registro": list(e["durata_status"].get("registro") or [])}
 
 
 @router.post("/avanza")
@@ -150,7 +152,8 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     Ritorna, per ogni portatore ({tipo, id, name}), quanto ha recuperato (valori esatti, D38), le risorse di adesso, i
     nomi degli status scaduti (`scaduti`), ciò che hanno fatto i danni e le cure a turno (`scatti`: [{nome, scatti,
     hp, nascosto}] per ogni status che ha cambiato gli HP, D48), se gli HP sono arrivati a zero (`a_terra`) e le
-    abilità o le cariche tornate pronte (`pronte`, D39, D166).
+    abilità o le cariche tornate pronte (`pronte`, D39, D166), e le righe di registro che hanno scritto gli inneschi
+    delle passive (`registro`, D214).
     La risposta è per il Master e nomina tutto; la riga nel registro del PG, che legge anche il giocatore, non nomina
     gli status nascosti (D53)."""
     if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):

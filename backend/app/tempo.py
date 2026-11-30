@@ -27,7 +27,6 @@ from typing import Callable
 
 from sqlalchemy.orm import Session, object_session
 
-from . import engine as E
 from . import oggetti, ricariche, risorse, rules, serialize, status_istanze
 from .models import Character, Contesto, CreaturaIstanza, Npc
 
@@ -40,8 +39,6 @@ class TempoNonValido(ValueError):
 # zero o al massimo, dove ogni turno finisce com'era cominciato) si salta in un passo e non conta. Oltre, il tempo va
 # fatto passare in più volte: il risultato è lo stesso.
 MAX_SCATTI = 20000
-# La risorsa su cui agiscono danni e cure: i punti vita, nel campo in cui li tiene il motore (`engine.CAMPI_SISTEMA`).
-VITA = E.CAMPI_SISTEMA["HP"]
 
 
 def _rigenerazione(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
@@ -85,7 +82,6 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
     ri = serialize.bearer_input(p)
     valori = dict(rules.resource_values(ri))
     partenza = dict(valori)
-    massimi = rules.resource_maxes(ri)
     regen: dict[str, dict] = {}
     turno = rules.TURNO_SECONDI
     visto: tuple | None = None  # (momento, situazione, rigenerato fin lì, scatti fin lì) all'ultimo scatto
@@ -96,11 +92,10 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
         for k, g in rules.regenerate(ri, pezzo, contesto_id, valori).items():
             valori[k] = g["value"]
             regen[k] = {"gain": regen.get(k, {}).get("gain", 0) + g["gain"], "value": g["value"], "label": g["label"]}
-        hp = sc.passa(pezzo, valori.get(VITA), massimi.get(VITA))
-        if hp is not None:
-            valori[VITA] = rules.clean(hp)
-            if VITA in regen:
-                regen[VITA]["value"] = valori[VITA]
+        # le risorse dopo gli scatti e gli inneschi (pacchetto F: un innesco cambia anche MP, SP e le altre)
+        valori = {k: rules.clean(v) for k, v in sc.passa(pezzo, valori).items()}
+        for k, g in regen.items():
+            g["value"] = valori.get(k, g["value"])
         t += pezzo
         if prossimo is None or pezzo < prossimo:
             continue  # nessuno scatto in questo pezzo (era l'ultimo)

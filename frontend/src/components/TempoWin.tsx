@@ -153,6 +153,7 @@ export function TempoWin() {
                 const scaduti = p.scaduti ?? [];
                 const pronte = p.pronte ?? [];
                 const scatti = (p.scatti ?? []).filter((x) => x.hp);
+                const inneschi = p.registro ?? [];
                 return (
                   <li key={`${p.tipo ?? "pg"}:${p.id}`} title={Object.keys(p.maxes).map((k) => `${k.toUpperCase()} ${nRes(p.resources[k])} / ${n(p.maxes[k])}`).join(" · ")}>
                     <b>{p.name}</b>
@@ -166,6 +167,12 @@ export function TempoWin() {
                     {p.a_terra && <span className="chip bad" title="Gli HP sono arrivati a zero mentre il tempo passava">HP a zero</span>}
                     {scaduti.length > 0 && <span className="small" title="Status terminati mentre il tempo passava">terminati: {scaduti.join(", ")}</span>}
                     {pronte.length > 0 && <span className="small" title="Abilità la cui ricarica è finita mentre il tempo passava">di nuovo pronte: {pronte.join(", ")}</span>}
+                    {/* D214: ciò che hanno fatto gli inneschi delle passive; il dettaglio nel tooltip */}
+                    {inneschi.length > 0 && (
+                      <span className="small" title={"Inneschi delle passive mentre il tempo passava\n" + inneschi.join("\n")}>
+                        inneschi: {inneschi.length === 1 ? inneschi[0] : `${n(inneschi.length)} righe`}
+                      </span>
+                    )}
                   </li>
                 );
               })}

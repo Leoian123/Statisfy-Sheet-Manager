@@ -18,12 +18,14 @@ export interface TempoEsito {
   /** `recuperato` = quanto ha rigenerato ogni risorsa (valore esatto, anche negativo); `scaduti` = i nomi degli
    *  status terminati mentre il tempo passava; `pronte` = le abilità la cui ricarica è finita; `scatti` = i danni e
    *  le cure a turno che hanno agito in quel tempo (quante volte, e di quanto hanno cambiato gli HP in tutto);
-   *  `a_terra` = gli HP sono arrivati a zero */
+   *  `a_terra` = gli HP sono arrivati a zero; `registro` = le righe che gli inneschi delle passive hanno scritto mentre
+   *  il tempo passava (D214: «quando vieni colpito», la soglia di vita…), per il Master */
   personaggi: {
     /** il tipo di portatore (D15, D29: PG, PNG ed esemplari di creature) */
     tipo?: TipoPortatore; id: number; name: string; recuperato: Record<string, number>; resources: Resources; maxes: Record<string, number>;
     scaduti: string[]; pronte?: string[];
     scatti?: { nome: string; scatti: number; hp: number; nascosto: boolean }[]; a_terra?: boolean;
+    registro?: string[];
   }[];
 }
 

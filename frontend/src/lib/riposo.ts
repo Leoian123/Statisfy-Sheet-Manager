@@ -31,10 +31,13 @@ export function testoDurata(secondi: number): string {
 export interface RiposoPg {
   name: string; resources: Record<string, number>; maxes: Record<string, number>;
   scaduti: string[]; tolti: string[]; a_terra?: boolean;
+  /** le righe che gli inneschi delle passive hanno scritto mentre il tempo passava (D214) */
+  registro?: string[];
 }
 
 /** Le righe del messaggio dopo un riposo: chi ha riposato e per quanto, chi non è tornato al massimo (il riposo non
- *  riempie più le risorse da solo: le rigenera il tempo), gli status terminati, quelli tolti dal riposo, chi è a zero. */
+ *  riempie più le risorse da solo: le rigenera il tempo), gli status terminati, quelli tolti dal riposo, chi è a zero,
+ *  ciò che hanno fatto gli inneschi delle passive. */
 export function righeRiposo(secondi: number, personaggi: RiposoPg[]): string[] {
   const out = [`Riposo di ${testoDurata(secondi)}: ${personaggi.map((p) => p.name).join(", ") || "nessuno"}.`];
   if (!personaggi.length) return out;
@@ -49,5 +52,12 @@ export function righeRiposo(secondi: number, personaggi: RiposoPg[]): string[] {
   if (elenco("tolti")) out.push(`Tolti dal riposo: ${elenco("tolti")}.`);
   const a_terra = personaggi.filter((p) => p.a_terra).map((p) => p.name);
   if (a_terra.length) out.push(`HP a zero: ${a_terra.join(", ")}.`);
+  for (const p of personaggi) out.push(...righeInneschi(p.name, p.registro));
   return out;
+}
+
+/** Ciò che gli inneschi delle passive di un portatore hanno fatto mentre il tempo passava (D214), una riga per
+ *  ognuna, preceduta dal nome: «Kelvin — Carne viva di Kelvin si attiva.». */
+export function righeInneschi(nome: string, registro: string[] | undefined): string[] {
+  return (registro ?? []).map((t) => `${nome} — ${t}`);
 }

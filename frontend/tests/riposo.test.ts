@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { durataRiposo, righeRiposo, secondiRiposo, testoDurata } from "../src/lib/riposo.ts";
+import { durataRiposo, righeInneschi, righeRiposo, secondiRiposo, testoDurata } from "../src/lib/riposo.ts";
 import { origineStatus } from "../src/lib/status.ts";
 
 test("la durata proposta dal catalogo riempie il modulo nell'unità più grande che la dice intera", () => {
@@ -32,6 +32,18 @@ test("il messaggio del riposo dice chi non è tornato al massimo, cosa è termin
     "HP a zero: Kelvin.",
   ]);
   assert.deepEqual(righeRiposo(3600, []), ["Riposo di 1 ora: nessuno."]);
+});
+
+test("il messaggio del riposo riporta ciò che hanno fatto gli inneschi delle passive (D214)", () => {
+  const kelvin = { name: "Kelvin", resources: { hp: 100 }, maxes: { hp: 100 }, scaduti: [], tolti: [],
+    registro: ["Carne viva di Kelvin si attiva.", "Kelvin recupera 3 HP. HP 100."] };
+  assert.deepEqual(righeRiposo(3600, [kelvin]), [
+    "Riposo di 1 ora: Kelvin.",
+    "Tutte le risorse sono al massimo.",
+    "Kelvin — Carne viva di Kelvin si attiva.",
+    "Kelvin — Kelvin recupera 3 HP. HP 100.",
+  ]);
+  assert.deepEqual(righeInneschi("Eric", undefined), []);
 });
 
 test("l'origine di uno status si legge nel tooltip: chi ha usato quale abilità, il Master, il programma", () => {

@@ -1431,6 +1431,28 @@ class PassivaSpesa(Base):
     scudo: Mapped[float] = mapped_column(Float, nullable=False)
 
 
+class TrattoScatto(Base):
+    """**I secondi dall'ultimo scatto di uno status posseduto come tratto** (D48, D198, pacchetto F): un tratto con un
+    danno o una cura a turno scatta anche fuori dagli scontri, ogni 6 secondi finché il portatore lo ha, e i secondi
+    dall'ultimo scatto si contano fra un passaggio di tempo e l'altro, come `status_istanza.scatto_s` per uno status
+    perenne e `pg_abilita.scatto_s` per una passiva. Il tratto non ha una riga (si legge dalle concessioni): questa è
+    la sola cosa che il tempo gli lascia. Una riga per portatore (un PG o un PNG, esattamente uno) e status; 0 = nessuna
+    riga. Solo app/status_istanze.py la scrive."""
+    __tablename__ = "tratto_scatto"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "status_id"),
+        UniqueConstraint("npc_id", "status_id"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint("scatto_s > 0", name="scatto_s"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), index=True)
+    scatto_s: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class UsoNodo(Base):
     """Un nodo del paradigma scelto per un uso (D10): l'istanza con cui l'abilità è stata eseguita. Più righe = nodi
     combinati. Solo app/uso.py la scrive."""

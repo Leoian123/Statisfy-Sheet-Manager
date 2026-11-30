@@ -157,30 +157,10 @@ def _con_attacco_base(cb: dict, abilita: list[dict]) -> list[dict]:
     return basi + abilita
 
 
-# D117: anche il Bonus Fortuna, che il motore somma al tiro per colpire e al tiro del critico di chi agisce (0 per chi
-# non ha la Fortuna: la derivata non c'è)
-STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa",
-                "bonusFortuna")
-
-
-def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
-    """Le statistiche di combattimento di un PG **dalla funzione unica** (passo 8), come lo scontro le riceve:
-    (`stat` = il valore di ognuna, `calcolo` = {chiave: {base, mods}} per quelle che hanno già dei modificatori,
-    `tetti` = {chiave: tetto} per critico e blocco: il tetto che vale per questo personaggio, D69, che il motore
-    applica per ultimo anche a ciò che gli status aggiungono dal vivo).
-    Si calcolano senza ciò che gli status fanno al valore finale di una derivata: quello lo aggiunge il motore dal
-    vivo, leggendo gli status nello stato (engine.stat), così non conta due volte e cambia appena uno status arriva
-    o scade. Ciò che gli status fanno alle statistiche (STR, VIT…), ai parametri e ai massimi è già qui dentro.
-    `calcolo` c'è anche per un valore che il tetto ha tagliato (base ≠ valore): il motore somma il Bonus Fortuna al
-    critico **prima** del tetto (D117, D69), quindi gli serve il valore non tagliato."""
-    fermi = {**ri, "modificatori": calcolo.senza_vivi(ri.get("modificatori"))}
-    d = rules.derived_combat(fermi, STAT_SCONTRO)
-    stat_vals = {k: rules.num((d.get(k) or {}).get("valore")) for k in STAT_SCONTRO}
-    stat_vals["moltFis"] = stat_vals["moltFis"] or 1
-    stat_vals["moltMag"] = stat_vals["moltMag"] or 1
-    return (stat_vals, {k: {"base": v["base"], "mods": v["mods"]} for k, v in d.items()
-                        if v["mods"] or rules.num(v["base"]) != rules.num(v["valore"])},
-            {k: v["tetto"] for k, v in d.items() if v.get("tetto") is not None})
+# Le statistiche di combattimento dalla funzione unica (passo 8): `rules.valori_scheda` (lo usa anche lo stato di
+# lavoro fuori dagli scontri, app/status_istanze.py)
+STAT_SCONTRO = rules.STAT_SCONTRO
+valori_scheda = rules.valori_scheda
 
 
 def uso_azione(db: Session, p, par: dict) -> dict:
@@ -388,6 +368,8 @@ def pull(db: Session, state: dict):
                 box[att] = min(rules.num(box.get(mx)), rules.num(r[k]))
         if cb["hp"] > 0 and not cb.get("vivo", True) and not ch.death:
             cb["vivo"] = True  # rialzato fuori dallo scontro (cura manuale)
+        # D219: lo scudo delle passive è uno solo, dentro e fuori dallo scontro: si rilegge dal personaggio
+        SI.spese_su(db, ch, cb)
     for cb in state["combattenti"].values():
         e = creature.esemplare(db, cb.get("creatura_id"))
         if e is None:
@@ -430,6 +412,8 @@ def push(db: Session, state: dict, utente: int | None = None):
                                 {a: n for a, n in usi.items() if a is not None})
         # quelle arrivate a zero sono state tolte dal personaggio: escono anche dallo stato
         cb["ricarica_lunga"] = {k: v for k, v in (cb.get("ricarica_lunga") or {}).items() if rules.num(v) > 0}
+        # D219: ciò che lo scudo di una passiva ha speso nello scontro resta speso anche fuori (app/ricariche.py)
+        SI.scrivi_spese_da(db, ch, cb)
 
 
 def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict:
@@ -669,6 +653,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
     state = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
     SI.carica(db, state)  # gli status che i PG hanno già addosso entrano nello scontro con loro (D4)
+    for c in chars:  # D219: e lo scudo delle loro passive, con ciò che ne è già stato speso fuori
+        SI.spese_su(db, c, state["combattenti"][f"p{c.id}"])
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
@@ -879,6 +865,7 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         if ch is None:
             raise HTTPException(404, "Personaggio non trovato.")
         new.append(pg_combatant(ch))
+        SI.spese_su(db, ch, new[-1])  # D219: con lo scudo delle passive che resta
     if not new:
         raise HTTPException(422, "Niente da aggiungere.")
     before = copy.deepcopy(s.state)
