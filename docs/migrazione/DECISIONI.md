@@ -2417,6 +2417,21 @@ Domanda 4 del pacchetto D. Precisa D203.
 Domanda 5 del pacchetto D. Precisa D204.
 - Quando una pila si divide in copie perché l'oggetto riceve cariche, ogni copia parte con tutte le sue cariche.
 
+## D219 — Lo scudo di una passiva è uno solo, in scontro e fuori
+
+Domanda 1 del pacchetto E (DA_RIVEDERE «Già deciso, pacchetto E»). Completa D215.
+- Uno scontro comincia con lo scudo che resta, speso fuori compreso, e salva ciò che spende. Lo scudo torna solo con la sua ricarica.
+
+## D220 — Il danno di uno status senza autore fa scattare solo «quando vieni colpito»
+
+Domanda 2 del pacchetto E. Precisa D214.
+- Quando non si sa chi ha messo uno status, il suo danno fa scattare solo gli inneschi di chi lo subisce («quando vieni colpito», soglia di vita). Il portatore non conta come chi colpisce: niente «quando colpisci».
+
+## D221 — «Inizio turno» e «fine turno» solo in scontro
+
+Domanda 3 del pacchetto E. Conferma.
+- Gli inneschi «a inizio turno» e «a fine turno» scattano solo in scontro, dove ci sono turni; il tempo che passa fuori dagli scontri non li fa scattare.
+
 ---
 
 ## Scelte tecniche

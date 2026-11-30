@@ -1319,6 +1319,8 @@ Revisione `0055`. Scelte tecniche 3500–3540 in DECISIONI; test in `test_pacche
 
 ## Già deciso, pacchetto E
 
+**Con risposta il 30/11: D219–D221. Da implementare D219 e D220.**
+
 Revisione `0056`. Scelte tecniche 3550–3580 in DECISIONI; test in `test_pacchetto_e.py`. Fatte D214, D215, D216, D218; D217 è una conferma, provata da un test. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
 1. **Lo scudo speso fuori e gli scontri** (D215, scelta 3556). D215 parla di ciò che si consuma fuori dagli scontri. Uno scontro comincia ancora con lo scudo della passiva intero, e ciò che spende in parte non resta dopo; lo scudo speso fuori resta scritto e vale di nuovo appena lo scontro finisce. Al tavolo: un PG con lo scudo innato mezzo consumato dal veleno entra in uno scontro con lo scudo intero. Ipotesi adottata: gli scontri come prima. Domanda: uno scontro deve cominciare con lo scudo speso fuori, e ciò che spende in parte deve restare dopo?
