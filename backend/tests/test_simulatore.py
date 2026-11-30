@@ -1,9 +1,12 @@
-"""Simulatore di danno: confronto abilità, bersagli diversi, modificatori; le schede non cambiano."""
+"""Il Simulatore è la stima del gesto unico (D224): `POST /api/gesto` con `modo` «stima» e senza `abilita` stima ogni
+abilità di chi agisce sugli stessi bersagli (minimo, medio, massimo, colpire, critico, lanci, resa per costo), con le
+ipotesi del Master (grado, bonus ai danni, risorse piene). Le schede non cambiano."""
 from conftest import dai_abilita, login
 
 from app.mech_templates import TEMPLATES
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
+PIENE = {"risorse_piene": True}
 
 
 def give(client, master, char_id, name, mech=None, **extra):
@@ -11,8 +14,10 @@ def give(client, master, char_id, name, mech=None, **extra):
     return dai_abilita(client, master, char_id, name, mech, grado=3, **extra)["chiave"]
 
 
-def sim(client, master, **body):
-    r = client.post("/api/simulatore", json=body, headers=master)
+def sim(client, master, chi, bersaglio, abilita=None, ipotesi=PIENE) -> dict:
+    corpo = {"chi": chi, "bersagli": [bersaglio], "modo": "stima", **({"ipotesi": ipotesi} if ipotesi else {}),
+             **({"abilita": abilita} if abilita else {})}
+    r = client.post("/api/gesto", json=corpo, headers=master)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -22,35 +27,35 @@ def test_compare_abilities_against_spoken_target(client, master):
     give(client, master, 2, "Cura", TPL[5])
     give(client, master, 2, "Richiamo")  # senza meccanica: non c'è nulla da simulare
     before = client.get("/api/characters/2", headers=master).json()["resources"]
-    out = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce", "nome": "Wyrm", "hp": 40000})
+    out = sim(client, master, {"tipo": "pg", "id": 2}, {"tipo": "voce", "nome": "Wyrm", "hp": 40000})
     rows = {r["abilita"]: r for r in out["risultati"]}
     d = rows["Dardo"]
     assert d["tipo_valore"] == "danno" and 0 < d["min"] <= d["medio"] <= d["max"] * 2 and d["lanci"] >= 1
     assert d["costo_valore"] == 30 and d["per_costo"] > 0
     assert rows["Cura"]["tipo_valore"] == "cura" and rows["Cura"]["medio"] > 0
     assert "Richiamo" not in rows and d["id"].startswith("ist:")
-    assert out["bersaglio"]["hp"] == 40000
+    assert d["bersagli"][0]["nome"] == "Wyrm"
     assert client.get("/api/characters/2", headers=master).json()["resources"] == before  # niente cambia
 
 
 def test_resistance_grade_and_bonus_change_numbers(client, master):
     dardo = give(client, master, 2, "Dardo", TPL[1])
-    base = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce"}, abilita=[dardo])["risultati"][0]
-    res = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce", "resistenza": 50},
-              abilita=[dardo])["risultati"][0]
-    up = sim(client, master, attaccante={"tipo": "pg", "id": 2}, bersaglio={"tipo": "voce"}, abilita=[dardo],
-             grado=6, bonus_danni=50)["risultati"][0]
+    chi = {"tipo": "pg", "id": 2}
+    base = sim(client, master, chi, {"tipo": "voce"}, dardo)
+    res = sim(client, master, chi, {"tipo": "voce", "resistenza": 50}, dardo)
+    up = sim(client, master, chi, {"tipo": "voce"}, dardo, {**PIENE, "grado": 6, "bonus_danni": 50})
     assert res["max"] < base["max"] < up["max"]
     assert up["max"] == base["max"] * 2 * 1.5 or abs(up["max"] - base["max"] * 3) <= 2  # grado 3 → 6, +50%
 
 
-def test_creature_vs_pg_and_master_only(client, master):
-    out = sim(client, master, attaccante={"tipo": "creatura", "nome": "Lupo", "level": 30, "rarity": "Raro"},
-              bersaglio={"tipo": "pg", "id": 1})
+def test_a_spoken_creature_acts_against_a_pg_and_hypotheses_are_master_only(client, master):
+    """D224: anche un'entità «a voce» agisce (solo il Master): una creatura della scala, con il suo attacco."""
+    out = sim(client, master, {"tipo": "voce", "nome": "Lupo", "livello": 30, "rarita": "Raro"}, {"tipo": "pg", "id": 1})
     att = out["risultati"][0]
     assert att["abilita"] == "Attacco" and att["colpire"] is not None and att["lanci"] >= 1
     p1 = login(client, "giocatore1")
-    assert client.post("/api/simulatore", json={"attaccante": {"tipo": "voce"}, "bersaglio": {"tipo": "voce"}},
-                       headers=p1).status_code == 403
-    opt = client.get("/api/simulatore/opzioni", headers=master).json()
-    assert opt["pg"] and "Raro" in opt["rarita"]
+    r = client.post("/api/gesto", json={"chi": {"tipo": "voce", "livello": 3}, "bersagli": [{"tipo": "voce"}]},
+                    headers=p1)
+    assert r.status_code == 403
+    opt = client.get("/api/gesto/entita", headers=master).json()
+    assert opt["chi"] and "Raro" in opt["rarita"]

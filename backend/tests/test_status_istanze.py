@@ -545,9 +545,10 @@ def test_adding_creatures_and_undo_keep_exemplars_in_step(client, master):
 
 
 def test_simulator_and_sheet_do_not_save_creatures(client, master):
-    """Fuori da uno scontro le creature sono solo numeri: simulatore e «usa abilità» non salvano esemplari."""
-    r = client.post("/api/simulatore", json={"attaccante": {"tipo": "pg", "id": 1},
-                                             "bersaglio": {"tipo": "creatura", "nome": "Lupo", "level": 20, "rarity": "Raro"}}, headers=master)
+    """Una creatura «a voce» (inventata sul momento, D224) è solo numeri: la stima non salva esemplari né specie."""
+    r = client.post("/api/gesto", json={"chi": {"tipo": "pg", "id": 1},
+                                        "bersagli": [{"tipo": "voce", "nome": "Lupo", "livello": 20, "rarita": "Raro"}]},
+                    headers=master)
     assert r.status_code == 200, r.text
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(CreaturaIstanza)) == 0

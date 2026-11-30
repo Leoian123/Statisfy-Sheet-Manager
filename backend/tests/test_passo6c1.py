@@ -581,8 +581,8 @@ def test_generic_resistance_of_a_spoken_target_covers_every_catalog_type(client,
         tipi = status.tipi_danno(db)
     tutti = TD.tutti(tipi, senza_puro=True)
     assert len(tutti) == len(TIPI_DI_SEMPRE) - 1 and "puro" not in tutti and tutti[:2] == ["fisico", "magico"]
-    r = client.post("/api/simulatore", headers=master, json={
-        "attaccante": {"tipo": "pg", "id": 1}, "bersaglio": {"tipo": "voce", "nome": "Manichino", "resistenza": 50}})
+    r = client.post("/api/gesto", headers=master, json={  # D224: il Simulatore è la stima del gesto
+        "chi": {"tipo": "pg", "id": 1}, "bersagli": [{"tipo": "voce", "nome": "Manichino", "resistenza": 50}]})
     assert r.status_code == 200, r.text
 
 

@@ -232,8 +232,11 @@ def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dic
     state = PM.stato(db, combattenti)
     state["catalogo_status"] = tab
     _ipotesi(me, ab, ipotesi)
+    uso = dict(par["_uso"]) if par else None
+    if uso is not None and (ipotesi or {}).get("grado"):  # il grado ipotizzato vale anche per il paradigma scelto
+        uso.update(grado=ipotesi["grado"], efficacia=ipotesi["grado"])
     azione = {"attore": ATTORE, "abilita": E.kid(ab), "bersagli": [x["cid"] for x in scelti] or [ATTORE],
-              "forza": True, **({"uso": par["_uso"]} if par else {})}
+              "forza": True, **({"uso": uso} if uso is not None else {})}
     return Gesto(state, p, caricati, azione, ab, r, par, scelti)
 
 
