@@ -13,6 +13,13 @@ Dal passo 6b lo stesso vale per gli **status** e per le **creature** (SCHEMA.md 
   bestiario, con i PV in `pg_risorsa`. Sulla plancia resta `n1`, `n2`…; il combattente porta `creatura_id`.
 Le evocazioni restano nello stato fino al passo 7.
 
+**Lo scontro è uno strato facoltativo sopra il nucleo** (D224, app/portatore_motore.py): ogni portatore che entra
+(PG, PNG, esemplare di creatura) lo carica il nucleo; prima di ogni azione `pull` rilegge dalle tabelle tutto ciò che
+porta (risorse, status, ricariche a turni e lunghe con gli usi fatti, scudo speso, posizione: le tabelle sono la
+verità, D226); dopo, `push` riscrive solo ciò che lo stato ha cambiato (le ricariche dagli usi contati). La posizione
+cambiata da un'abilità torna sulla plancia (D227). «Annulla» riporta anche ciò che lo stato non tiene: ricariche,
+scudo speso, copie e cariche degli oggetti (D228: la storia porta la foto delle tabelle).
+
 Dal passo 7c **un personaggio usa solo le abilità del catalogo che conosce** (`pg_abilita`, D59): le prepara
 app/uso.py (`per_motore`), con la meccanica effettiva. Abilità, titoli e talenti
 scritti sulle schede prima del catalogo non esistono più (D107): titoli e talenti del catalogo agiscono con le
@@ -25,7 +32,7 @@ from __future__ import annotations
 import copy
 import random
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -34,15 +41,15 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
-from .. import calcolo, classi, creature, decisioni, gruppi, libreria_forgia, modificatori, oggetti, ricariche, risorse, rules, status
-from .. import pg_abilita as PA
+from .. import gesto as G
+from .. import classi, creature, decisioni, gruppi, libreria_forgia, oggetti, ricariche, risorse, rules, status
+from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..catalogo import norm as catalogo_norm
-from ..models import Character, CreaturaIstanza, Scontro, User
-from ..serialize import maxes_of, resources_of, rules_input
+from ..models import Character, CreaturaIstanza, Npc, Scontro, User
 from .characters import tidy
 
 router = APIRouter(prefix="/api/scontri", tags=["scontri"])
@@ -71,11 +78,19 @@ class CreatureIn(BaseModel):
         return self
 
 
+class PngIn(BaseModel):
+    """Un PNG che entra nello scontro (D224: un'entità come le altre), dalla parte indicata."""
+    model_config = ConfigDict(extra="forbid")
+    id: int
+    lato: Literal["alleati", "nemici"] = "nemici"
+
+
 class StartIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field("", max_length=120)
     encounter_id: int | None = None
     pg_ids: list[int] = Field(default_factory=list, max_length=20)
+    png: list[PngIn] = Field(default_factory=list, max_length=20)  # D224: un PNG è un'entità come le altre
     creature: list[CreatureIn] = Field(default_factory=list, max_length=12)
     tutti: bool = False  # tutto il gruppo (ogni PG della campagna)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=60)
@@ -148,120 +163,29 @@ def abilities_of(c: Character) -> list[dict]:
     return USO.per_motore(db, c) + oggetti.usi_per_motore(db, c)
 
 
-def _con_attacco_base(cb: dict, abilita: list[dict]) -> list[dict]:
-    """D165: chi ha un'arma pronta (l'uso di un suo oggetto è un attacco) attacca con lei; senza, resta l'attacco base,
-    costruito sulla media della rarità del livello all'ingresso (`arma`)."""
-    if oggetti.armato(abilita):
-        return abilita
-    basi = [a for a in cb.get("abilita") or [] if a.get("base")] or [E.basic_attack(list(cb.get("arma") or [10, 10]))]
-    return basi + abilita
-
-
 # Le statistiche di combattimento dalla funzione unica (passo 8): `rules.valori_scheda` (lo usa anche lo stato di
 # lavoro fuori dagli scontri, app/status_istanze.py)
 STAT_SCONTRO = rules.STAT_SCONTRO
 valori_scheda = rules.valori_scheda
+uso_azione = G.uso_azione  # il paradigma e le passive con condizione d'uso, per chi agisce (D100, D112)
+creature_combatants = PM.creature_da_righe  # le creature di un incontro (lo stesso costruttore del nucleo)
+PREFISSO_CID = {"pg": "p", "npc": "g"}  # l'id nello stato: p<id> per un PG, g<id> per un PNG
 
 
-def uso_azione(db: Session, p, par: dict) -> dict:
-    """Ciò che del paradigma va al motore con l'azione (`uso.per_azione`), più, per un PG, **le sue statistiche di
-    combattimento con le righe delle abilità passive la cui condizione d'uso è vera in questa azione** (D112,
-    `condizione`). Sul combattente quelle righe tacciono; qui si ricalcolano gli stessi tre dati di `valori_scheda`
-    con i modificatori nel contesto dell'azione (`par["attivi"]`), e il motore li usa per chi agisce (`uso.valori`).
-    Se nessuna riga con una condizione d'uso vale in questa azione non si aggiunge nulla."""
-    uso = USO.per_azione(par)
-    if isinstance(p, Character):
-        mods = modificatori.del_portatore(db, p, in_uso=par.get("attivi") or [])
-        if any(m.get("condizione") and not m.get("tace") for m in mods):
-            stat_vals, calc, tetti = valori_scheda(rules.con_modificatori(rules_input(p), mods))
-            uso["valori"] = {"stat": stat_vals, "calcolo": calc, "tetti": tetti}
-    return uso
+def cid_di(p) -> str:
+    return f"{PREFISSO_CID[PM.tipo_di(p)]}{p.id}"
+
+
+def entra(db: Session, p) -> tuple[dict, PM.Caricato]:
+    """Il combattente di un portatore che entra nello scontro, caricato dal nucleo con tutto ciò che porta: risorse,
+    statistiche, abilità e usi degli oggetti, status e tratti, ricariche a turni e lunghe (D226), scudo già speso
+    (D219), posizione della plancia (D227). Un PG e un PNG nello stesso modo."""
+    return PM.carica(db, p, cid=cid_di(p))
 
 
 def pg_combatant(c: Character) -> dict:
-    ri = rules_input(c)
-    mx = maxes_of(ri)
-    res = rules.clamp_resources(resources_of(ri), mx)
-    # Senza armi, l'attacco base (D165): la media della rarità del livello. Un'arma attacca con il suo uso
-    # (`oggetti.usi_per_motore`), e allora l'attacco base non c'è
-    base = rules.weapon_base_mid(rules.rarity_for_level(c.level))
-    stat_vals, calc, tetti = valori_scheda(ri)
-    combat = c.combat or {}
-    abilita = abilities_of(c)
-    cb = E.combatant(f"p{c.id}", c.name, "alleati", mx["hp"], mp=mx["mp"], sp=mx["sp"],
-                     risorse=risorse.per_scontro(object_session(c), ri), stat_vals=stat_vals, arma=[base, base],
-                     abilita=abilita, attacco_base=not oggetti.armato(abilita), rif=f"pg:{c.id}", tipo="pg",
-                     posizione=combat.get("position") or "Mischia",
-                     hp_cur=res.get("hp"), mp_cur=res.get("mp"), sp_cur=res.get("sp"))
-    if calc:
-        cb["calcolo"] = calc
-    cb["tetti"] = tetti
-    # D73: le ricariche lunghe (tempo di gioco) in corso entrano nello scontro; `push` le riporta. D86: sono
-    # dell'abilità, non dell'istanza. D96: con ognuna entrano gli usi già fatti da quando è partita
-    _, lunghe, usi = ricariche.per_motore(object_session(c), c)
-    cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
-    usi = {USO.chiave_uso(a): n for a, n in usi.items() if a in lunghe}
-    if usi:
-        cb["usi_ricarica"] = usi
-    return cb
-
-
-def _aggiorna_valori(db: Session, cb: dict, ri: dict) -> None:
-    """A scontro aperto, i numeri che un PG prende dalla scheda si rileggono a ogni azione (passo 8): statistiche di
-    combattimento, massimi delle risorse e rigenerazione a turno. Così uno status che cambia una statistica o un
-    massimo («−10% a tutte le statistiche») vale dall'azione successiva, come già le abilità rilette dal catalogo.
-    I valori attuali non si alzano mai: restano entro i nuovi massimi."""
-    stat_vals, calc, tetti = valori_scheda(ri)
-    cb["stat"] = {**(cb.get("stat") or {}), **stat_vals}
-    cb.pop("calcolo", None)
-    if calc:
-        cb["calcolo"] = calc
-    cb["tetti"] = tetti
-    nuove = risorse.per_scontro(db, ri)
-    mx = maxes_of(ri)
-    for rid, e in (cb.get("risorse") or {}).items():
-        n = nuove.get(rid)
-        if n is None:
-            continue
-        e["regen"] = n["regen"]
-        if e.get("campo"):
-            campo = e["campo"]
-            cb[f"{campo}_max"] = mx.get(campo, cb.get(f"{campo}_max"))
-            cb[campo] = min(rules.num(cb.get(campo)), rules.num(cb[f"{campo}_max"]))
-        else:
-            e["max"] = n["max"]
-            e["att"] = min(rules.num(e.get("att")), rules.num(e["max"]))
-
-
-def creature_combatants(rows: list[dict], ref: Any = "x", k: int = 0, taken: set | None = None,
-                        esemplare: Callable[[str, str, int, int | None], int] | None = None) -> list[dict]:
-    """Combattenti dalle righe di creature. `taken` = id già usati (scontro in corso): si salta oltre.
-    `esemplare(specie, nome, livello, specie_id)` = chi salva l'esemplare e ne ritorna l'id (`esemplari`): in uno scontro ogni
-    creatura è un esemplare salvato e il combattente ne porta l'id in `creatura_id`. Senza (simulatore, «usa
-    abilità» dalla scheda) le creature sono solo numeri e non si salva nulla."""
-    out = []
-    taken = set(taken or ())
-    for row in rows:
-        n = max(0, int(rules.num(row.get("count")) or 1))
-        hp = rules.num(row.get("hp")) or rules.creature(row.get("level"), row.get("rarity"), row.get("size"))["hp"]
-        dmg = rules.num(row.get("dmg")) or rules.creature(row.get("level"), row.get("rarity"), row.get("size"))["dmg"]
-        lv = rules.num(row.get("level"))
-        for i in range(n):
-            k += 1
-            while f"n{k}" in taken:
-                k += 1
-            specie = name = str(row.get("name") or "Creatura").strip()[:60]
-            if n > 1:
-                name += f" {chr(65 + i) if i < 26 else i + 1}"
-            cb = E.combatant(f"n{k}", name, "nemici", hp, arma=[rules.js_round(dmg * 0.8), rules.js_round(dmg * 1.2)],
-                             stat_vals={"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5,
-                                        "iniziativa": 10 + lv / 10},
-                             rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
-                             taglia=str(row.get("size") or "Normale"))
-            if esemplare is not None:
-                cb["creatura_id"] = esemplare(specie, name, int(lv), row.get("creatura_id"))
-            out.append(cb)
-    return out
+    """Il combattente di un PG (per chi costruisce uno stato da sé, come i test): il nucleo, `entra`."""
+    return entra(object_session(c), c)[0]
 
 
 def esemplari(db: Session, user: User,
@@ -327,93 +251,35 @@ def _check_version(s: Scontro, v: int):
         raise HTTPException(409, "Lo scontro è cambiato nel frattempo: ricarica e riprova.")
 
 
-def _pcs(db: Session, state: dict) -> dict[int, Character]:
-    ids = [int(c["rif"].split(":")[1]) for c in state["combattenti"].values() if str(c.get("rif", "")).startswith("pg:")]
-    return {c.id: c for c in db.scalars(select(Character).where(Character.id.in_(ids)))} if ids else {}
-
-
-def resource_values(cb: dict) -> dict:
-    """Valori attuali delle risorse che un combattente possiede, con la chiave delle API ({"hp": …, "ki": …}).
-    Esatti (D38): quello che lo scontro lascia è ciò che la scheda salva, senza arrotondare ai centesimi."""
-    out = {}
-    for e in (cb.get("risorse") or {}).values():
-        box, att, _ = E.dove(cb, e)
-        out[str(e["codice"]).lower()] = rules.clean(rules.num(box.get(att)))
-    return out
-
-
-def pull(db: Session, state: dict):
-    """Risorse attuali dei PG nello stato (il giocatore può averle cambiate dalla sua plancia). Aggiorna anche la
-    tabella dei codici delle risorse, che il motore usa per trovare quella indicata da una meccanica, e gli status
-    del catalogo (definizioni, flag, regole di combinazione): il motore non tocca il database.
-    Passo 6b: rilegge dalle tabelle anche gli status che PG e creature hanno addosso (il Master può averne applicati
-    o tolti fuori dallo scontro, e il tempo può essere passato) e i PV degli esemplari di creatura."""
+def pull(db: Session, state: dict) -> list[PM.Caricato]:
+    """**Le tabelle sono la verità** (D226): prima di ogni azione il nucleo rilegge ogni combattente che è un portatore
+    salvato (PG, PNG, esemplari): abilità, statistiche, massimi, risorse, status, ricariche a turni e lunghe con gli usi
+    fatti, scudo speso dalle passive, posizione della plancia. Aggiorna anche i codici delle risorse e il catalogo
+    degli status: il motore non tocca il database. Prende la foto delle tabelle che lo stato non tiene (ricariche,
+    scudo speso, copie e cariche degli oggetti) per «Annulla» (D228). Ritorna i portatori caricati, per `push`."""
     state["codici_risorse"] = risorse.codici(db)
     state["catalogo_status"] = status.per_scontro(db)
-    for cid, ch in _pcs(db, state).items():
-        cb = state["combattenti"].get(f"p{cid}")
-        if not cb:
-            continue
-        # Le abilità si rileggono dal catalogo (D1: se la definizione cambia, cambia subito per chi la conosce; il
-        # Master può averne data o tolta una a scontro aperto), con gli usi degli oggetti che ha adesso (un'arma
-        # impugnata, una pozione bevuta). L'attacco base c'è finché non ha un'arma pronta (D165).
-        cb["abilita"] = _con_attacco_base(cb, abilities_of(ch))
-        ri = rules_input(ch)
-        _aggiorna_valori(db, cb, ri)
-        r = resources_of(ri)
-        for e in (cb.get("risorse") or {}).values():
-            k = str(e["codice"]).lower()
-            box, att, mx = E.dove(cb, e)
-            if k in r:
-                box[att] = min(rules.num(box.get(mx)), rules.num(r[k]))
-        if cb["hp"] > 0 and not cb.get("vivo", True) and not ch.death:
-            cb["vivo"] = True  # rialzato fuori dallo scontro (cura manuale)
-        # D219: lo scudo delle passive è uno solo, dentro e fuori dallo scontro: si rilegge dal personaggio
-        SI.spese_su(db, ch, cb)
-    for cb in state["combattenti"].values():
-        e = creature.esemplare(db, cb.get("creatura_id"))
-        if e is None:
-            continue
-        salvati = risorse.leggi_esemplare(db, e)
-        for codice, campo in E.CAMPI_SISTEMA.items():
-            v = salvati.get(state["codici_risorse"].get(codice))
-            if v is not None and min(rules.num(cb.get(f"{campo}_max")), v) != rules.num(cb.get(campo)):
-                cb[campo] = min(rules.num(cb.get(f"{campo}_max")), v)
-    SI.carica(db, state)
+    cs = PM.caricati_di(db, state)
+    for c in cs:
+        PM.rileggi(db, state, c)
+    state["_tabelle"] = PM.fotografa_tabelle(db, cs)
+    return cs
 
 
-def push(db: Session, state: dict, utente: int | None = None):
-    """Riporta sulle tabelle ciò che l'azione ha cambiato: risorse dei PG, status di PG e creature (con le tre
-    operazioni di app/status_istanze.py; `utente` = chi ha agito), PV e «a terra» degli esemplari di creatura.
-    Scrive nello stato l'id delle istanze nuove: va chiamata prima di salvare lo stato."""
-    SI.salva(db, state, utente)
-    codici = state.get("codici_risorse") or {}
-    for cb in state["combattenti"].values():
-        e = creature.esemplare(db, cb.get("creatura_id"))
-        if e is None:
-            continue
-        sue = [(codici[codice], campo) for codice, campo in E.CAMPI_SISTEMA.items()
-               if codice in codici and rules.num(cb.get(f"{campo}_max")) > 0]
-        # D15, D29, D125: anche il massimo, che fuori dallo scontro nessuna formula sa dare a un esemplare
-        risorse.scrivi_esemplare(db, e, {rid: cb.get(campo) for rid, campo in sue},
-                                 {rid: cb.get(f"{campo}_max") for rid, campo in sue})
-        creature.segna(e, cb.get("vivo", True))
-    for cid, ch in _pcs(db, state).items():
-        cb = state["combattenti"].get(f"p{cid}")
-        if not cb:
-            continue
-        risorse.scrivi(ch, resource_values(cb), rules_input(ch))
-        # D73: le ricariche lunghe si contano sul tempo di gioco e restano al personaggio dopo lo scontro, per
-        # abilità (D86, app/ricariche.py), con gli usi già fatti da quando sono partite (D96). Nessun uso dell'ora
-        # reale, nessun nome. Vale anche per un'abilità persa durante lo scontro (D97)
-        lunghe = {USO.abilita_di_chiave(k): rules.num(v) for k, v in (cb.get("ricarica_lunga") or {}).items()}
-        usi = {USO.abilita_di_chiave(k): n for k, n in E.usi_lunghi(cb).items()}
-        ricariche.dallo_scontro(db, ch, {a: s for a, s in lunghe.items() if a is not None},
-                                {a: n for a, n in usi.items() if a is not None})
-        # quelle arrivate a zero sono state tolte dal personaggio: escono anche dallo stato
-        cb["ricarica_lunga"] = {k: v for k, v in (cb.get("ricarica_lunga") or {}).items() if rules.num(v) > 0}
-        # D219: ciò che lo scudo di una passiva ha speso nello scontro resta speso anche fuori (app/ricariche.py)
-        SI.scrivi_spese_da(db, ch, cb)
+def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.Caricato] | None = None, *,
+         scontro_id: int | None = None, ripristino: bool = False) -> None:
+    """Riporta sulle tabelle ciò che lo stato ha cambiato, con il nucleo (`portatore_motore.salva`): status, risorse
+    (e il massimo di un esemplare, D125), ricariche dagli usi contati e dal tempo dei turni (D226), scudo speso,
+    posizione (D227), «a terra» di un esemplare. `caricati` = quelli di `pull` (con la foto di ciò che si è letto);
+    senza, la foto si prende adesso dalle tabelle. `ripristino` («Annulla»): ricariche e scudo non si scrivono dallo
+    stato (li rimette la foto delle tabelle della storia, D228). Scrive nello stato gli id delle istanze nuove: va
+    chiamata prima di salvare lo stato."""
+    state.pop("_tabelle", None)
+    if caricati is None:
+        caricati = PM.caricati_di(db, state)
+        for c in caricati:
+            PM.foto_tabelle(db, state, c, ricariche_dallo_stato=ripristino)
+    PM.salva(db, state, caricati, utente=utente, scontro_id=scontro_id)
 
 
 def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict:
@@ -433,25 +299,27 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict
             **({"result": result} if result is not None else {})}
 
 
-def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None):
+def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None,
+           caricati: list[PM.Caricato] | None = None):
     """Scrive lo scontro e, nella stessa transazione, ciò che sta sui portatori. Prima i portatori (`push` scrive
-    nello stato gli id delle istanze nuove), poi lo scontro, con una sola scrittura: la sua versione avanza di uno e,
-    se nel frattempo è cambiata (blocco ottimistico), non resta scritto nulla, nemmeno sulle tabelle degli status."""
-    push(db, state, utente)
-    # Le combinazioni di status riconosciute dal motore diventano richieste di decisione (D12): non bloccano nulla
-    status.proponi_combinazioni(db, s.id, state)
-    SI.avvisa_scadenze(db, state)  # uno status scaduto a fine turno che lo chiede avvisa il Master (D9)
+    nello stato gli id delle istanze nuove; le combinazioni riconosciute diventano richieste, D12; gli status scaduti
+    avvisano il Master, D9), poi lo scontro, con una sola scrittura: la sua versione avanza di uno e, se nel frattempo
+    è cambiata (blocco ottimistico), non resta scritto nulla. Nella storia va lo stato di prima con la foto delle
+    tabelle presa da `pull` (D228)."""
+    tabelle = state.get("_tabelle")
+    push(db, state, utente, caricati, scontro_id=s.id)
     if before is not None:
         hist = list(s.history or [])
-        hist.append(before)
+        hist.append({"stato": before, "tabelle": tabelle} if tabelle is not None else before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
     s.state = tidy(state)
     flag_modified(s, "state")
 
 
-def _commit(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None):
-    _salva(db, s, state, before, utente)
+def _commit(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None,
+            caricati: list[PM.Caricato] | None = None):
+    _salva(db, s, state, before, utente, caricati)
     db.commit()
     db.refresh(s)
 
@@ -499,12 +367,12 @@ def _esegui_combinazione(db: Session, tk, c: status.ContenutoCombinazione) -> di
         return {**chi, "applicato_id": risultato_id, "durata_s": durata}
     before = copy.deepcopy(s.state)
     state = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     try:
         E.combina(state, cid, presente_id, c.in_arrivo_id, risultato_id, durata_s=durata, valore=c.valore)
     except E.EngineError as ex:
         raise decisioni.DecisioneNonValida(str(ex)) from None
-    _salva(db, s, state, before)  # il risultato può a sua volta combinarsi con altro: nasce un'altra richiesta
+    _salva(db, s, state, before, caricati=cs)  # il risultato può a sua volta combinarsi con altro: nasce un'altra richiesta
     return {**chi, "scontro_id": s.id, "combattente_id": cid, "applicato_id": risultato_id, "durata_s": durata}
 
 
@@ -529,25 +397,14 @@ def _owns(state: dict, user: User, db: Session, cid: str):
 
 
 def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, nodi: list[int]):
-    """L'istanza del catalogo che il combattente sta per usare e il paradigma verificato (D10): (istanza, paradigma).
-    (None, None) se l'abilità non è un'istanza del catalogo (l'attacco base, la passiva di un titolo): lì non c'è un
-    albero, e indicare dei nodi è un errore. L'istanza deve essere del personaggio che agisce."""
-    iid = USO.istanza_di_chiave(abilita)
+    """L'istanza del catalogo che il combattente sta per usare e il paradigma verificato (D10): (istanza, paradigma),
+    come nel gesto unico (`gesto.paradigma`). (None, None) se l'abilità non è un'istanza del catalogo."""
     cb = (state.get("combattenti") or {}).get(str(cid or ""))
-    if iid is None or cb is None:
-        if nodi:
-            raise HTTPException(422, "Il paradigma si sceglie solo per le abilità del catalogo.")
-        return None, None
-    r = PA.istanza(db, iid)
-    p = PA.portatore_di(db, r) if r is not None else None
-    if r is None or p is None or PA.chiave_di(p) != status.portatore_di(cb):
-        raise HTTPException(422, f"{cb['nome']} non conosce questa abilità.")
+    p = SI.portatore(db, status.portatore_di(cb)) if cb is not None else None
     try:
-        par = USO.paradigma(db, p, r, nodi)
-    except USO.UsoNonValido as ex:
+        return G.paradigma(db, p, cb or {"nome": ""}, abilita, nodi)
+    except G.GestoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
-    par["_uso"] = uso_azione(db, p, par)  # ciò che va al motore, con i valori di chi agisce nel contesto (D100)
-    return r, par
 
 
 def _consuma(db: Session, state: dict, abilita: str | None) -> None:
@@ -648,13 +505,25 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     chars = list(db.scalars(select(Character).where(Character.id.in_(pg_ids)))) if pg_ids else []
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
-    combattenti = [pg_combatant(c) for c in chars] + combattenti
+    png = []
+    for x in {x.id: x for x in data.png}.values():
+        n = db.get(Npc, x.id)
+        if n is None:
+            raise HTTPException(404, "PNG non trovato.")
+        png.append((n, x.lato))
+    # Un nuovo scontro comincia senza ricariche a turni, come «Nuovo scontro» sulla plancia (D226; scelta 3660): le
+    # lunghe restano (D73). Poi ognuno entra con tutto ciò che porta (il nucleo: status, scudo speso, ricariche…)
+    for p in [*chars, *(n for n, _ in png)]:
+        ricariche.azzera_turni(db, p)
+    entrati = [entra(db, c)[0] for c in chars]
+    for n, lato in png:
+        cb = entra(db, n)[0]
+        cb["lato"] = lato
+        entrati.append(cb)
+    combattenti = entrati + combattenti
     if not any(c["lato"] == "alleati" for c in combattenti):
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
     state = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
-    SI.carica(db, state)  # gli status che i PG hanno già addosso entrano nello scontro con loro (D4)
-    for c in chars:  # D219: e lo scudo delle loro passive, con ciò che ne è già stato speso fuori
-        SI.spese_su(db, c, state["combattenti"][f"p{c.id}"])
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
@@ -675,7 +544,7 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     s = _get(db, sid)
     state = copy.deepcopy(s.state)
     _owns(state, user, db, data.attore)
-    pull(db, state)
+    cs = pull(db, state)
     _, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     p = _engine(E.preview, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
                                    "forza": user.role == "master", **({"uso": par["_uso"]} if par else {})})
@@ -695,7 +564,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     if data.forza and user.role != "master":
         raise HTTPException(403, "Solo il Master può forzare un'azione.")
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     _cariche(db, data.abilita)
     r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
@@ -705,7 +574,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
             res["finestra"]["uso_id"] = u.id
     _consuma(db, state, data.abilita)
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
 
 
@@ -730,7 +599,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     elif user.role != "master" and w["attore"] not in mine and not any(c["id"] in mine for c in w["candidati"]):
         raise HTTPException(403, "Non puoi chiudere questa finestra.")
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     if data.attore:
         _cariche(db, data.abilita)
     r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi) if data.attore else (None, None)
@@ -744,7 +613,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
         USO.aggiungi_esito(db, in_sospeso, _esito(res))
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
 
 
@@ -755,9 +624,9 @@ def stop_maintained(sid: int, data: StopIn, user: User = Depends(current_user), 
     state = copy.deepcopy(s.state)
     _owns(state, user, db, data.attore)
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     _engine(E.toggle_off, state, data.attore, data.abilita)
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 
 
@@ -774,10 +643,10 @@ def end_turn(sid: int, data: VersionIn, user: User = Depends(current_user), db: 
     if any(w.get("tipo") == "reazione" for w in state.get("in_attesa") or []):
         raise HTTPException(409, "C'è una reazione in sospeso: risolvila prima.")
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     res = _engine(E.next_turn, state, _rng())
     _cariche_a_fine_turno(db, state, _turni_finiti(before, state))
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
 
 
@@ -790,7 +659,7 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     if c is None:
         raise HTTPException(404, "Combattente non trovato.")
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     parts = []
     riservate = []  # le parti che nominano uno status nascosto: il registro le mostra solo al Master (D53)
     for k in ("hp", "mp", "sp"):
@@ -830,7 +699,7 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
                 state["registro"].append({**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"})
         else:
             state.setdefault("registro", []).append(riga)
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 
 
@@ -838,11 +707,13 @@ class AddIn(VersionIn):
     creature: list[CreatureIn] = Field(default_factory=list, max_length=12)
     encounter_id: int | None = None
     pg_ids: list[int] = Field(default_factory=list, max_length=20)
+    png: list[PngIn] = Field(default_factory=list, max_length=20)
 
 
 @router.post("/{sid}/aggiungi")
 def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
-    """Il Master aggiunge creature (a mano o da un incontro della Forgia) o PG a uno scontro in corso."""
+    """Il Master aggiunge creature (a mano o da un incontro della Forgia), PG o PNG a uno scontro in corso. Ognuno
+    entra con tutto ciò che porta (il nucleo); le sue ricariche a turni restano (è lo stesso scontro)."""
     s = _get(db, sid)
     if not s.active:
         raise HTTPException(409, "Lo scontro è chiuso.")
@@ -864,16 +735,25 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         ch = db.get(Character, cid)
         if ch is None:
             raise HTTPException(404, "Personaggio non trovato.")
-        new.append(pg_combatant(ch))
-        SI.spese_su(db, ch, new[-1])  # D219: con lo scudo delle passive che resta
+        new.append(entra(db, ch)[0])
+    for x in {x.id: x for x in data.png}.values():
+        n = db.get(Npc, x.id)
+        if n is None:
+            raise HTTPException(404, "PNG non trovato.")
+        if cid_di(n) in taken:
+            continue
+        new.append({**entra(db, n)[0], "lato": x.lato})
     if not new:
         raise HTTPException(422, "Niente da aggiungere.")
     before = copy.deepcopy(s.state)
-    pull(db, state)
-    # chi entra porta con sé gli status che ha già addosso
-    SI.carica(db, {"combattenti": {c["id"]: c for c in new}, "catalogo_status": state["catalogo_status"]})
+    cs = pull(db, state)
     _engine(E.add_combatants, state, new, _rng())
-    _commit(db, s, state, before, user.id)
+    nuovi = {c["id"] for c in new}
+    for c in PM.caricati_di(db, state):  # chi entra: la foto dalle tabelle, per scrivere solo ciò che cambia
+        if c.cid in nuovi:
+            PM.foto_tabelle(db, state, c)
+            cs.append(c)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 
 
@@ -884,10 +764,15 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     hist = list(s.history or [])
     if not hist:
         raise HTTPException(409, "Niente da annullare.")
-    state = copy.deepcopy(hist.pop())
+    voce = copy.deepcopy(hist.pop())
+    # D228: la storia porta lo stato di prima e la foto delle tabelle che lo stato non tiene (una voce di prima del
+    # nucleo è solo lo stato)
+    state, tabelle = (voce["stato"], voce.get("tabelle")) if "stato" in voce else (voce, None)
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master", "t": "Master: ultima azione annullata."})
-    # Lo stato di prima torna anche sui portatori: status e PV come erano, e via gli esemplari aggiunti dopo
-    push(db, state, user.id)
+    # Lo stato di prima torna anche sui portatori: status, risorse e posizione come erano, e via gli esemplari aggiunti
+    # dopo; poi ricariche, scudo speso, copie e cariche degli oggetti come nella foto
+    push(db, state, user.id, ripristino=tabelle is not None)
+    PM.ripristina_tabelle(db, tabelle or [])
     creature.togli_estranei(db, s.id, {c["creatura_id"] for c in state["combattenti"].values()
                                        if c.get("creatura_id") is not None})
     USO.annulla(db, s.id, state.get("usi_abilita") or [])  # gli usi registrati dopo non sono mai avvenuti
@@ -932,9 +817,9 @@ def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master)
     if cid not in (state.get("combattenti") or {}):
         raise HTTPException(404, "Combattente non trovato.")
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     res = _engine(E.esce, state, cid)
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
 
 
@@ -947,9 +832,9 @@ def stop_keeping(sid: int, data: StopIn, user: User = Depends(current_user), db:
     state = copy.deepcopy(s.state)
     _owns(state, user, db, data.attore)
     before = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     _engine(E.smetti_di_mantenere, state, data.attore, data.abilita)
-    _commit(db, s, state, before, user.id)
+    _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 
 
@@ -960,13 +845,13 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     if not s.active:
         raise HTTPException(409, "Lo scontro è già chiuso.")
     state = copy.deepcopy(s.state)
-    pull(db, state)
+    cs = pull(db, state)
     # Gli status restano addosso a PG e creature (D4, D49), tranne quelli che hanno senso solo fra i combattenti di
     # questo scontro (flag `termina_con_scontro`, D51): il motore li toglie dalla copia e `_salva` dalle righe.
     # D126: degli status «finché l'origine lo mantiene» restano quelli la cui origine è nel gruppo di chi li porta
     E.fine_scontro(state, _insieme_fuori(db, state))
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "round", "t": "Scontro chiuso."})
-    _salva(db, s, state, None, user.id)
+    _salva(db, s, state, None, user.id, cs)
     s.active = False
     s.closed_at = now()
     s.history = []
@@ -991,6 +876,8 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
                         "abilities": len(abilities_of(c)),
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],
+        # D224: i PNG entrano come ogni altra entità
+        "npcs": [{"id": n.id, "name": n.name, "level": n.level} for n in db.scalars(select(Npc).order_by(Npc.id))],
         # D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità
         "bestiario": creature.per_incontro(db), "rarita": rules.rarita_vocabolario(),
     }

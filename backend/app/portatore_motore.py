@@ -325,6 +325,19 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
     c.foto = _foto(db, p, cb, ri)
 
 
+def foto_tabelle(db: Session, state: dict, c: Caricato, *, ricariche_dallo_stato: bool = False) -> None:
+    """La foto di un portatore presa adesso dalle tabelle, senza toccare lo stato: per chi ha uno stato costruito o
+    tornato indietro altrove (un test, «Annulla») e vuole riscriverne le differenze. `ricariche_dallo_stato`: ricariche,
+    usi contati e scudo speso si prendono dallo stato, così `salva` non li riscrive (li rimette chi ripristina)."""
+    _, fresco = carica(db, c.portatore, cid=c.cid, pezzi=c.pezzi, tab=state.get("catalogo_status"))
+    c.foto = fresco.foto
+    if ricariche_dallo_stato:
+        cb = state["combattenti"][c.cid]
+        c.foto.update({"cooldown": dict(cb.get("cooldown") or {}), "ricarica_lunga": dict(cb.get("ricarica_lunga") or {}),
+                       "usi_ricarica": dict(cb.get("usi_ricarica") or {}), "contatori": dict(cb.get("contatori") or {}),
+                       "spese": copy.deepcopy(cb.get("passive_spese")) if "passive_spese" in cb else None})
+
+
 # ---------------------------------------------------------------- scrittura
 
 def _usi_contati(state: dict, cb: dict, foto: dict) -> dict[str, int]:
