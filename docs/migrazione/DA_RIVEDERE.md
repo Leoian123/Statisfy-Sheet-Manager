@@ -1306,6 +1306,8 @@ Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI; test in `test_pacche
 
 ## Già deciso, pacchetto D
 
+**Con risposta il 30/11: D214–D218. Da implementare D214, D215, D216, D218.**
+
 Revisione `0055`. Scelte tecniche 3500–3540 in DECISIONI; test in `test_pacchetto_d.py`. Fatte D202, D203, D204, D208; D205 è da progettare, D209 è un contratto. Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
 1. **Gli inneschi delle passive fuori dagli scontri** (D202, scelta 3502). Fuori da uno scontro agiscono i comportamenti di tutte le passive (resistenze, riduzioni, immunità, invulnerabilità, scudi, anti-cura, salvavita, «rivelato»), ma non gli effetti a innesco: una passiva «sotto il 30% di vita, cura» o «quando vieni colpito» non scatta per un veleno che morde mentre il tempo passa. Al tavolo: il veleno può portare un PG sotto soglia senza che la sua passiva risponda finché non c'è uno scontro. Ipotesi adottata: gli inneschi solo in scontro. Domanda: anche gli inneschi devono scattare fuori dagli scontri?

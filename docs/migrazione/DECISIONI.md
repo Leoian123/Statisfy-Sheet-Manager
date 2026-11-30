@@ -2392,6 +2392,31 @@ Domanda 6 del pacchetto C. Conferma D192.
 Domanda 7 del pacchetto C. Conferma D112.
 - Una passiva con una condizione d'uso non dà portata e, fuori da un'azione, non fa scattare danni o cure a turno.
 
+## D214 — Fuori dagli scontri scattano anche gli inneschi delle passive
+
+Domanda 1 del pacchetto D (DA_RIVEDERE «Già deciso, pacchetto D»). Completa D202.
+- Fuori dagli scontri (uno status applicato a mano o da una concessione, alla scadenza, il tempo che fa scattare un danno o una cura a turno) scattano anche gli inneschi delle passive del portatore, come in scontro: «quando vieni colpito», una soglia di vita e gli altri.
+
+## D215 — Lo scudo di una passiva speso fuori dagli scontri resta speso
+
+Domanda 2 del pacchetto D. Completa D202.
+- Ciò che una passiva consuma fuori dagli scontri (uno scudo, un uso) si salva come in scontro, e torna solo con la sua ricarica.
+
+## D216 — Un'immunità con condizione d'uso toglie lo status mentre vale
+
+Domanda 3 del pacchetto D. Completa D203 e D213.
+- Un'immunità data da una passiva con una condizione d'uso, mentre vale (durante l'azione), toglie lo status già addosso e i suoi derivati, come ogni immunità (D203).
+
+## D217 — Uno status che è un tratto resta, anche diventando immuni
+
+Domanda 4 del pacchetto D. Precisa D203.
+- Uno status legato a una fonte (un tratto) resta finché si ha la fonte, anche se il portatore diventa immune; l'immunità ne ferma gli effetti, compreso il danno.
+
+## D218 — Le copie di una pila divisa partono con tutte le cariche
+
+Domanda 5 del pacchetto D. Precisa D204.
+- Quando una pila si divide in copie perché l'oggetto riceve cariche, ogni copia parte con tutte le sue cariche.
+
 ---
 
 ## Scelte tecniche
