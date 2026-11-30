@@ -656,7 +656,8 @@ def test_revision_0022_back_and_forth(client, master):
         # le ricariche della plancia sono di nuovo righe, per abilità (D86); quella lunga è tornata come turni (si è perso «lunga»)
         assert [(r.pg_id, r.abilita_id, r.secondi, r.lunga) for r in db.scalars(select(Ricarica).order_by(Ricarica.abilita_id))] == \
             [(1, spada, 12.0, False), (1, iaido, 86400.0, False)]
-        assert not any("istanza_id" in x for x in db.get(Character, 1).combat["cooldowns"])
+        # la 0058 toglie dalla plancia i promemoria scritti a mano (D59): nessuno rimane, nemmeno per istanza
+        assert not any("istanza_id" in x for x in db.get(Character, 1).combat.get("cooldowns") or [])
         quante = [db.scalar(select(func.count()).select_from(x)) for x in (Abilita, PgAbilita, Ricarica)]
     engine.dispose()
     with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge e non cambia nulla

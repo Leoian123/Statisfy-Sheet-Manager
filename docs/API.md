@@ -220,28 +220,21 @@ Le rotte `/api/characters/{id}/equipment/*` non ci sono più (revisione 0049). I
 [Oggetti, pacchetto B](#oggetti-pacchetto-b-revisione-0050); dare e spostare: [Oggetti](#oggetti-pacchetto-a-revisione-0049).
 
 ### Combattimento (ogni rotta → `Character`, con riga aggiunta a `combat.log`)
+**D225:** la plancia non dà danni, cure e spese a mano: `POST …/combat/action` e `DELETE …/combat/effects/{index}` non
+ci sono più (404). Un colpo è un'abilità (il gesto unico, `/api/gesto`); un numero deciso al tavolo è una rettifica del
+Master (`/api/rettifiche`). Il giocatore non cambia a mano le sue risorse: `PATCH /api/characters/{id}` con
+`resources` è del Master (403 per il giocatore).
 Dal passo 6c-2 la plancia non ha più un elenco di «effetti» (D52): ciò che un PG ha addosso sono gli status
 (`Character.status`), gli stessi di uno scontro. Nelle righe del registro il valore attuale di una risorsa è scritto per
 difetto (99,6 → «99», D54); le risposte portano sempre il valore esatto.
-- `POST /api/characters/{id}/combat/action` `{type: "damage"|"heal"|"spend"|"restore", amount: int>0, risorsa_id?: int}`
-  damage: prima consuma gli scudi, cioè gli status addosso con il flag `scudo`, nell'ordine in cui sono arrivati (quello
-  esaurito si toglie; «Scudo assorbe 30 danni e si dissolve.»), poi HP (min 0). heal: HP fino al max.
-  spend / restore: spendi o ripristina una risorsa posseduta, indicata con `risorsa_id` (`Character.risorse[].id`).
-  spend: 422 se insufficienti. restore: recupero fino al massimo, non registrato. 422 se il PG non possiede la risorsa.
-  Le forme di prima con il codice nel tipo (`spend_mp`, `restore_ki`…) restano accettate.
 - `POST /api/characters/{id}/combat/end-turn` — passano i secondi di un turno (6) nel contesto del turno di scontro: ogni
   risorsa posseduta che ha una regola di rigenerazione in quel contesto recupera, mai oltre il massimo (oggi MP +15% e
   SP +25% del massimo, KI +VIT/30; gli HP non hanno una regola). Il valore salvato è esatto (136,5); nel registro è
-  intero. Poi `turn`+1. Le ricariche (`combat.cooldowns`) scalano di un turno perché è passato il tempo di un turno
-  (D39). Riga nel registro: «Fine turno: MP +137, SP +840.».
+  intero. Poi `turn`+1. Le ricariche (`combat.cooldowns`: le righe di `ricarica`, D86; i promemoria
+  scritti a mano di prima li ha tolti la revisione 0058) scalano di un turno perché è passato il tempo di un turno (D39). Riga nel registro: «Fine turno: MP +137, SP +840.».
   È tempo che passa (D15): gli status addosso al PG (`Character.status`) perdono 6 secondi e a zero scadono («Status
   terminati: Veleno.»), e un danno o una cura a turno scatta (D48: «Sanguinamento: −3 HP.»). Uno status nascosto al
   giocatore non viene nominato: i suoi HP compaiono senza nome («−5 HP.») e la sua fine non si scrive (D53).
-- ~~`POST /api/characters/{id}/combat/effects`~~ — **tolta** (D52): risponde 405. Uno status si applica dal catalogo,
-  `POST /api/status/portatori/pg/{id}` (solo Master).
-- `DELETE /api/characters/{id}/combat/effects/{index}?name=` — resta solo per togliere gli «effetti» scritti a mano prima del
-  passo 6c-2 e rimasti nei dati (`combat.effects`, presente solo se ce ne sono; non agiscono più). `name` facoltativo: il
-  nome dell'effetto che il client vede in quella posizione; se non corrisponde → 409 e nessuna rimozione.
 - `POST /api/characters/{id}/combat/reset` — «Nuovo scontro»: turno 1, cooldown e log svuotati. Gli status non si toccano (D50).
 - `POST /api/characters/{id}/death` `{hubris: bool, respawn: "checkpoint"|"here"}` — regola morte (−1,5 livelli, −3 per Hubris,
   lv 1–2 protetti); respawn checkpoint → risorse al 50% (KI incluso), here → 1 HP e MP/SP/KI invariati; cooldown azzerati.
@@ -256,9 +249,13 @@ difetto (99,6 → «99», D54); le risposte portano sempre il valore esatto.
   massimo della definizione, che di partenza non c'è) e la durata torna piena per tutti. `stack` dice quanti ne ha
   dopo questa morte, e `malus` lo scrive: «−10% a tutte le statistiche (×2) per 1 ora». Il bonus ha un solo stack: si
   rinnova soltanto. L'origine dei due status è `sistema`, chiunque segni la morte.
-- **«Usa abilità» dalla scheda**, senza aprire uno scontro: `GET /api/characters/{id}/abilita` (abilità usabili e bersagli
-  possibili), `POST …/abilita/anteprima` e `POST …/abilita` `{abilita, bersaglio?: {tipo: "nessuno"|"pg"|"creatura"|"voce", …},
-  tiri?}` → `{character, eventi, passi, tiri}`. Il calcolo è quello del motore degli scontri, su uno stato temporaneo.
+- **«Usa abilità» dalla scheda**, senza aprire uno scontro: è la forma della plancia del **gesto unico** (D224, sotto
+  «Il gesto unico»). `GET /api/characters/{id}/abilita` (abilità del catalogo usabili; bersagli: `{pg: [{id, nome}],
+  creature: [{id, nome, hp, max}]}`, gli esemplari al tavolo), `POST …/abilita/anteprima` e `POST …/abilita`
+  `{istanza_id, nodi?, bersaglio?: {tipo: "nessuno"|"pg"|"creatura"|"voce", id? (pg; creatura = id dell'esemplare),
+  nome?, difesa?, resistenza?}, tiri?}` → `{character, eventi, passi, tiri, uso}`. La creatura è un esemplare salvato
+  (prima: la riga dell'incontro in corso della Forgia, con `index`: non c'è più). Il nucleo riscrive chi agisce e il
+  bersaglio: status, tutte le risorse, ricariche dagli usi contati (anche le passive), scudo speso, posizione (D227).
   **Un solo elenco di status (D52):** prima del calcolo lo stato riceve gli status che chi usa e il PG bersaglio hanno
   addosso, dopo le differenze tornano sulle loro righe con le tre operazioni (applica, rimuovi, modifica). Quindi gli
   stack si sommano, lo Scudo addosso al bersaglio assorbe, chi è stordito o silenziato riceve 422 («Kelvin non può agire
@@ -733,7 +730,14 @@ Solo Master (`/api/admin`, 403 altrimenti):
     (D52; solo un'informazione).
   - `POST /{id}/chiudi` (Master): gli status restano addosso (D4, D49), tranne quelli con il flag `termina_con_scontro`
     (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
-  - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, creature?: [{creatura_id?, name?, count, level?, rarity?, size}], tiri?}`.
+  - **Sopra il nucleo (D224, D226–D228).** Ogni portatore che entra (PG, PNG, esemplare) lo carica il nucleo; prima di
+    ogni azione lo scontro rilegge dalle tabelle risorse, status, ricariche a turni e lunghe (con gli usi fatti), scudo
+    speso e posizione della plancia (D226: una sola ricarica; una ricarica a turni partita in scontro è subito sulla
+    scheda e scala di 6 secondi alla fine di ogni turno di chi l'ha usata); dopo, riscrive solo ciò che cambia. La
+    posizione cambiata da un'abilità torna sulla plancia (D227). Uno scontro nuovo comincia senza ricariche a turni per
+    chi entra (scelta 3660). «Annulla» rimette anche ricariche lunghe, scudo speso, copie e cariche degli oggetti (D228).
+  - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, png?: [{id, lato: "alleati"|"nemici"}], creature?: [{creatura_id?, name?, count, level?, rarity?, size}], tiri?}`.
+    `png` (D224): i PNG entrano come ogni entità, con id `g<id>` (anche in `/{id}/aggiungi`); `candidati` ha `npcs: [{id, name, level}]`.
     **D68**: `creatura_id` = la specie del Bestiario (non trovata → 404); senza, la specie è quella che ha quel `name`
     (o alias), e un nome nuovo la crea come abbozzo. Serve almeno uno fra `creatura_id` e `name` (422); con la specie,
     `name` è il nome dell'esemplare. `level` e `rarity` omessi = livello di base e rarità della specie; se la specie
@@ -1772,15 +1776,41 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
   applicano (D125).
 - `POST /api/scontri/{id}/combattenti/{cid}` con `vivo: false`: chi va a terra smette di mantenere.
 
-## Simulatore di danno (`/api/simulatore`, solo master)
+## Il gesto unico (`/api/gesto`, D224) e le rettifiche (`/api/rettifiche`, D225)
 
-Nessuna scheda cambia.
-- `GET /api/simulatore/opzioni` → `{pg: [{id, nome, level, classe}], rarita: [str], taglie: [str]}`.
-- `POST /api/simulatore` `{attaccante: Lato, bersaglio: Lato, abilita?: [chiave], grado?, bonus_danni?}` con
-  `Lato = {tipo: "pg" | "creatura" | "voce", id? (pg), nome?, level?, rarity?, size? (creatura), hp?, difesa?,
-  evasione?, resistenza? (voce)}` → `{attaccante: {nome, stat}, bersaglio: {nome, hp, stat}, risultati: [{id,
-  abilita, tipo, testo, costo, costo_valore, tipo_valore?, min?, max?, medio?, colpire?, critico?, lanci?, per_costo?,
-  passi?, nota?}]}`, dal più forte. `nota` dice perché un'abilità non ha numeri. 404 se il PG non esiste.
+*Chi* usa *quale abilità* su *uno o più bersagli*, **stimato o applicato**. Chi agisce e i bersagli sono voci di
+un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazione.
+- `GET /api/gesto/entita` → `{chi: [Entita], bersagli: [Entita], rarita: [str], taglie: [str]}` con
+  `Entita = {tipo: "pg"|"npc"|"creatura", id, nome, livello, sotto, hp, hp_max}`. Il Master: `chi` = PG, PNG ed
+  esemplari al tavolo (vivi, nello scontro in corso o in nessuno); `bersagli` = tutti. Un giocatore: `chi` = i suoi PG;
+  `bersagli` = PG ed esemplari (non i PNG).
+- `GET /api/gesto/abilita?tipo=&id=` → `{abilita: [...]}`: le abilità non passive dell'entità, come le dà il motore
+  (`id` = la chiave per il gesto, `istanza_id`, costi, `paradigma`, `usi_per_ricarica`, `usi_disponibili`), con
+  `ricarica` (turni), `ricarica_secondi` (lunga), `usi_fatti`. Ci sono anche l'attacco base e gli usi degli oggetti
+  (`ogg:<istanza>`). 403 se l'utente non può far agire quell'entità.
+- `POST /api/gesto` `{chi: Bersaglio, abilita?: chiave, nodi?: [id], bersagli?: [Bersaglio], tiri?, modo: "stima"|"applica",
+  ipotesi?: {grado?, bonus_danni?, risorse_piene?}}` con `Bersaglio = {tipo: "pg"|"npc"|"creatura", id, lato?:
+  "alleato"|"nemico"}` oppure `{tipo: "voce", nome?, hp?, difesa?, evasione?, resistenza?, livello?, rarita?, taglia?,
+  lato?}` (con `livello` una creatura della scala; senza `hp` non muore e la sua vita non va nel registro). `lato` vuoto
+  = quello dell'abilità («qualsiasi» = nemico). Un bersaglio uguale a chi agisce è «su di sé»; senza bersagli l'abilità
+  va su chi agisce. Al massimo 20 bersagli. Un'entità «a voce» agisce solo per il Master.
+  - **stima** con `abilita` → `{abilita: {id, nome, tipo, testo}, costo, costo_valore, colpire, critico, passi, eventi,
+    richieste, paradigma, bersagli: [{cid, nome, stima: {danno|cura|scudo…: [min, max]}, tipo_valore?, min?, max?,
+    medio?, lanci?, per_costo?}], tipo_valore?, min?, max?, medio?, lanci?, per_costo?, nota?}` (i campi in fondo sono
+    del primo bersaglio). Nessuna tabella cambia.
+  - **stima** senza `abilita` (il Simulatore) → `{chi: {tipo, id, nome}, risultati: [{id, abilita, tipo, testo, costo,
+    costo_valore, colpire, critico, tipo_valore?, min?, max?, medio?, lanci?, per_costo?, passi, bersagli, nota?}]}`,
+    dal valore atteso più alto. Ciò che si fa su di sé o su un alleato si stima su chi agisce.
+  - `ipotesi` (solo stima, solo Master; altrimenti 403/422): il grado delle abilità, un bonus ai danni in %, chi agisce
+    con le risorse piene (e quasi a zero HP per ciò che fa su di sé: si vede la cura intera).
+  - **applica** (serve `abilita`) → `{esito, eventi, passi, tiri, uso, consumata, note, richieste, bersagli, character?}`:
+    il motore esegue, il nucleo riscrive ogni portatore (status, risorse, ricariche dagli usi contati, scudo speso,
+    posizione), l'oggetto usato si consuma (D166), l'uso entra nello storico; `character` = la scheda di chi agisce, se
+    è un PG. Un giocatore non può ferire il PG di un altro giocatore (403).
+- `POST /api/rettifiche` `{portatore: {tipo: "pg"|"npc"|"creatura", id}, risorsa_id, valore ≥ 0}` (solo Master) →
+  `{risorsa: {id, codice, nome}, prima, dopo, character?}`: la risorsa diventa `valore` (mai oltre il massimo), senza
+  scudi né difese; nel registro della plancia «Rettifica del Master: HP 2.410 → 100.». 422 se il portatore non possiede
+  la risorsa. In uno scontro aperto vale dall'azione dopo (lo scontro rilegge le tabelle, D226).
 
 ## Servizio e produzione
 

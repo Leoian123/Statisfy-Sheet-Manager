@@ -1,25 +1,25 @@
 /* Sezione "Combattimento" della Plancia di gioco (ex pagina Combattimento), con progressive disclosure:
    chiusa quando non serve (una riga di riepilogo), si apre da sola quando il combattimento è in corso.
-   Dentro: azioni e spese sulla quantità, status addosso, cooldown, Fine turno, Nuovo scontro, Morte con conferma
-   e valori di combattimento. Barre, turno e posizione stanno nell'HUD; il registro è quello unico della plancia. */
+   Dentro: «Usa abilità» (il gesto unico, D224: stima e applica, anche gli oggetti), status addosso, cooldown,
+   Fine turno, Nuovo scontro, Morte con conferma e valori di combattimento. Barre, turno e posizione stanno nell'HUD;
+   il registro è quello unico della plancia. D225: niente «Danno», «Cura», «Spendi» a mano: un colpo si dà con
+   un'abilità, un numero deciso al tavolo è una rettifica del Master. */
 import { useState } from "react";
 import { api } from "../api/client";
-import type { Character, CombatActionType, Death } from "../api/types";
+import type { Character, Death } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { durataStatus } from "../api/status";
 import { durataCirca, n, nDelta, nRes, plural } from "../lib/format";
 import { resourcesFor } from "../lib/resources";
 import { DerivedRow } from "./DerivedRow";
 import { StatusAddosso } from "./StatusAddosso";
-import { UseAbility } from "./combat/UseAbility";
+import { Gesto } from "./combat/Gesto";
 
 const COMBAT_KEYS = ["iniziativa", "attacchi", "precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag"];
 
 interface Props {
   c: Character;
   busy: boolean;
-  amt: string;
-  setAmt: (v: string) => void;
   apply: (fn: () => Promise<Character>) => Promise<Character | undefined>;
   onDied: () => void;
   open: boolean;
@@ -29,7 +29,7 @@ interface Props {
 
 type DeathMsg = { death: Death; from: { level: number; exp: number }; to: { level: number; exp: number }; respawn: string };
 
-export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggle }: Props) {
+export function CombatPanel({ c, busy, apply, onDied, open, onToggle }: Props) {
   const { user } = useAuth();
   const [deathOpen, setDeathOpen] = useState(false);
   const [hubris, setHubris] = useState(false);
@@ -38,15 +38,8 @@ export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggl
 
   const r = c.resources;
   const res = resourcesFor(c);
-  const spendable = res.filter((x) => !x.isHp);            // ogni risorsa posseduta tranne gli HP (che hanno Danno e Cura)
   const perTurn = res.filter((x) => x.turno != null);      // quelle che a fine turno si rigenerano
-  const amount = Math.floor(Number(amt));
-  const amountOk = Number.isFinite(amount) && amount > 0;
-  const effects = c.combat.effects ?? [];  // solo ciò che è rimasto nei dati: non se ne creano più
   const cds = c.combat.cooldowns;
-  const action = (type: CombatActionType, risorsaId?: number) => {
-    if (amountOk) apply(() => api.combatAction(c.id, type, amount, risorsaId));
-  };
 
   async function die() {
     const from = { level: c.level, exp: c.exp_pct };
@@ -78,44 +71,15 @@ export function CombatPanel({ c, busy, amt, setAmt, apply, onDied, open, onToggl
           <span className="pg-disclose" id="pg-cb-h"><span>Combattimento</span><span className="pg-disclose-sum xs muted">{summary}</span></span>
         )}
       </header>
-      <div className="pg-ua"><UseAbility c={c} busy={busy} apply={apply} /></div>
+      <div className="pg-ua"><Gesto chi={{ tipo: "pg", id: c.id }} master={user?.role === "master"} busy={busy} apply={apply}
+        ver={JSON.stringify([c.resources, c.combat.cooldowns, c.combat.position])} /></div>
       <div className="win-b pg-combat-body" id="pg-cb-body" hidden={!open}>
-        <div className="stack" style={{ gap: 8 }}>
-          <div className="pg-amt-row">
-            <div className="field pg-amt">
-              <label className="label" htmlFor="pg-amt">Quantità</label>
-              <input className="input num" id="pg-amt" type="number" min={1} inputMode="numeric" value={amt} onChange={(e) => setAmt(e.target.value)} />
-            </div>
-            <div className="lu-actions pg-actions">
-              <button type="button" className="btn danger" disabled={busy || !amountOk} onClick={() => action("damage")}>Danno</button>
-              <button type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("heal")}>Cura</button>
-              {spendable.map((x) => (
-                <button key={x.key} type="button" className="btn" disabled={busy || !amountOk} onClick={() => action("spend", x.id)}>Spendi {x.short}</button>
-              ))}
-            </div>
-          </div>
-          <p className="footnote">
-            Il danno consuma prima gli scudi che hai addosso.{res.some((x) => x.isHp && x.turno == null) && " HP non si rigenerano in combattimento."}
-            {perTurn.length > 0 && <> A fine turno: {perTurn.map((x) => `${x.short} ${nDelta(x.turno)}`).join(", ")}.</>}
-          </p>
-        </div>
+        <p className="footnote">
+          Un colpo si dà con «Usa abilità»; un numero deciso al tavolo lo rettifica il Master.{res.some((x) => x.isHp && x.turno == null) && " HP non si rigenerano in combattimento."}
+          {perTurn.length > 0 && <> A fine turno: {perTurn.map((x) => `${x.short} ${nDelta(x.turno)}`).join(", ")}.</>}
+        </p>
 
         <StatusAddosso c={c} busy={busy} master={user?.role === "master"} apply={apply} />
-
-        {effects.length > 0 && (
-          <div className="stack" style={{ gap: 6 }} role="group" aria-labelledby="pg-eff-h">
-            <span className="label" id="pg-eff-h" title="Scritti a mano prima che esistessero gli status addosso. Non agiscono più: se servono ancora, il Master applica lo status corrispondente dal catalogo e toglie la riga.">Effetti di prima (non agiscono più)</span>
-            <ul className="lu-list pg-list">{effects.map((e, i) => (
-              <li key={`${i}-${e.name}`} title={`${e.name}${e.text ? ` — ${e.text}` : ""}${e.hpPerTurn ? `\n${e.hpPerTurn > 0 ? "+" : "−"}${n(Math.abs(e.hpPerTurn))} HP a turno` : ""}${e.absorb ? `\nAssorbiva ${n(Number(e.absorb))} danni` : ""}`}>
-                <span className="chip muted">{e.name}</span>
-                <span className="small pg-list-txt">{e.text || ""}</span>
-                <span className="lu-turns">{n(e.turns)} {plural(e.turns, "turno", "turni")}</span>
-                <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Rimuovi ${e.name}`}
-                  onClick={() => apply(() => api.removeEffect(c.id, i, e.name))}>✕</button>
-              </li>
-            ))}</ul>
-          </div>
-        )}
 
         <div className="stack" style={{ gap: 6 }}>
           <span className="label">Cooldown</span>

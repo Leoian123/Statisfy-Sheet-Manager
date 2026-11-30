@@ -1,6 +1,6 @@
 """Risorsa KI (decisa dal Master): KI max = 100 + KI×8, solo per i PG con la statistica avanzata KI.
 Dal passo 4 il KI è una risorsa del catalogo come le altre: queste prove verificano che al tavolo sia rimasto uguale."""
-from conftest import id_classe
+from conftest import rettifica, id_classe
 from conftest import login
 from test_api import kelvin_id
 
@@ -40,41 +40,41 @@ def test_pg_without_ki_unchanged(client, master):
     assert r.status_code == 422 and "KI" in r.json()["detail"]
 
 
-def test_ki_end_turn_regen(client):
+def test_ki_end_turn_regen(client, master):  # D225: le risorse a mano le rettifica il Master
     h = login(client, "giocatore3")
     cid = char_id(client, h, "Corax")
     c = get(client, h, cid)
     regen = der(c, "kiCombat")["value"]  # VIT 505 / 30 = 16,83: si salva esatto (D38), a schermo 17
     assert c["totals"]["VIT"] == 505 and rules.js_round(regen) == 17
     res = {**c["resources"], "ki": 5000}
-    assert client.patch(f"/api/characters/{cid}", json={"resources": res}, headers=h).status_code == 200
+    assert client.patch(f"/api/characters/{cid}", json={"resources": res}, headers=master).status_code == 200
     r = client.post(f"/api/characters/{cid}/combat/end-turn", headers=h).json()
     assert r["resources"]["ki"] == rules.clean(5000 + 505 / 30) and "KI +17" in r["combat"]["log"][-1]
     # Senza superare il massimo
-    client.patch(f"/api/characters/{cid}", json={"resources": {**res, "ki": 5925}}, headers=h)
+    client.patch(f"/api/characters/{cid}", json={"resources": {**res, "ki": 5925}}, headers=master)
     r = client.post(f"/api/characters/{cid}/combat/end-turn", headers=h).json()
     assert r["resources"]["ki"] == 5932 and "KI +7" in r["combat"]["log"][-1]
 
 
-def test_ki_patch_validation(client):
+def test_ki_patch_validation(client, master):  # D225: le risorse a mano le rettifica il Master
     h = login(client, "giocatore3")
     cid = char_id(client, h, "Corax")
     c = get(client, h, cid)
-    r = client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 6000}}, headers=h)
+    r = client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 6000}}, headers=master)
     assert r.status_code == 422 and "KI oltre il massimo" in r.json()["detail"]
-    r = client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": -1}}, headers=h)
+    r = client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": -1}}, headers=master)
     assert r.status_code == 422
     # Senza ki nel corpo il KI salvato resta
-    client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 100}}, headers=h)
-    r = client.patch(f"/api/characters/{cid}", json={"resources": {"hp": 10, "mp": 10, "sp": 10}}, headers=h)
+    client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 100}}, headers=master)
+    r = client.patch(f"/api/characters/{cid}", json={"resources": {"hp": 10, "mp": 10, "sp": 10}}, headers=master)
     assert r.status_code == 200 and r.json()["resources"] == {"hp": 10, "mp": 10, "sp": 10, "ki": 100}
 
 
-def test_ki_death(client):
+def test_ki_death(client, master):  # D225: le risorse a mano le rettifica il Master
     h = login(client, "giocatore3")
     cid = char_id(client, h, "Corax")
     c = get(client, h, cid)
-    client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 300}}, headers=h)
+    client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 300}}, headers=master)
     r = client.post(f"/api/characters/{cid}/death", json={"respawn": "here", "hubris": False}, headers=h).json()
     assert r["resources"]["hp"] == 1 and r["resources"]["ki"] == 300
     r = client.post(f"/api/characters/{cid}/death", json={"respawn": "checkpoint", "hubris": False}, headers=h).json()
@@ -117,9 +117,8 @@ def test_ki_never_touched_is_at_max(client, master):
         db.delete(db.scalar(select(PgRisorsa).where(PgRisorsa.pg_id == cid, PgRisorsa.risorsa_id == ki)))
         db.commit()
     assert get(client, master, cid)["resources"]["ki"] == 5932
-    h = login(client, "giocatore3")
-    r = client.post(f"/api/characters/{cid}/combat/action", json={"type": "spend_ki", "amount": 32}, headers=h)
-    assert r.status_code == 200 and r.json()["resources"]["ki"] == 5900
+    # D225: un numero deciso al tavolo è una rettifica del Master (prima: «Spendi KI» della plancia)
+    assert rettifica(client, master, cid, "KI", 5900)["character"]["resources"]["ki"] == 5900
 
 
 def test_preview_gives_the_numbers_of_the_created_character(client, p1):
@@ -138,14 +137,12 @@ def test_preview_gives_the_numbers_of_the_created_character(client, p1):
     assert client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": 999999}).status_code == 422
 
 
-def test_spend_ki(client):
-    h = login(client, "giocatore3")
-    cid = char_id(client, h, "Corax")
-    r = client.post(f"/api/characters/{cid}/combat/action", json={"type": "spend_ki", "amount": 932}, headers=h)
-    assert r.status_code == 200 and r.json()["resources"]["ki"] == 5000
-    r = client.post(f"/api/characters/{cid}/combat/action", json={"type": "spend_ki", "amount": 5001}, headers=h)
-    assert r.status_code == 422 and "KI insufficienti" in r.json()["detail"]
-    kid = char_id(client, login(client, "giocatore1"), "Kelvin")
-    r = client.post(f"/api/characters/{kid}/combat/action", json={"type": "spend_ki", "amount": 1},
-                    headers=login(client, "giocatore1"))
-    assert r.status_code == 422 and "non possiede la risorsa KI" in r.json()["detail"]
+def test_correct_ki(client, master):
+    """D225 (prima: «Spendi KI» della plancia, con «KI insufficienti»): la rettifica del Master porta il KI al valore
+    deciso, mai oltre il massimo; chi non possiede il KI non lo riceve così."""
+    cid = char_id(client, master, "Corax")
+    assert rettifica(client, master, cid, "KI", 5000)["character"]["resources"]["ki"] == 5000
+    assert rettifica(client, master, cid, "KI", 99999)["character"]["resources"]["ki"] == 5932
+    kid = char_id(client, master, "Kelvin")
+    assert "non possiede questa risorsa" in rettifica(client, master, kid, "KI", 1, atteso=422)["detail"]
+    rettifica(client, login(client, "giocatore3"), cid, "KI", 1, atteso=403)

@@ -561,6 +561,9 @@ def board(db: Session = Depends(get_db)):
         party.append({"id": c.id, "name": c.name, "classe": classi.nome_attuale(db, c), "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
                       "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
+                      # D225: le risorse per id del catalogo, per la rettifica del Master
+                      "risorse": [{"id": r["id"], "codice": r["codice"], "cur": rules.clean(rules.num(resources_of(ri).get(r["code"]))),
+                                  "max": rules.clean(rules.num(mx.get(r["code"])))} for r in ri.get("risorse") or []],
                       # gli status addosso (D52), anche quelli nascosti al giocatore: la plancia è del Master
                       "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                  for x in status_istanze.di(db, c, nascosti=True)]})

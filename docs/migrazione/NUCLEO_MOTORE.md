@@ -1,6 +1,6 @@
 # Nucleo del motore: un portatore dentro e fuori dal motore (analisi)
 
-Stato: **analisi, nessun codice cambiato** (30/11/2026, ramo `migrazione/entita`, dopo il commit `bb815b7`).
+Stato: **fatto** (30/11/2026, ramo `migrazione/entita`): vedi «Che cosa è stato fatto» in fondo. L'analisi qui sotto è quella di partenza (commit `bb815b7`): i numeri di riga sono di allora.
 Direzione approvata dall'autore: **un solo nucleo senza interfaccia** che carica tutto ciò che un portatore (PG, PNG,
 esemplare di creatura) porta in un combattente del motore e riscrive ciò che è cambiato. Il motore resta puro.
 Lo scontro strutturato diventa uno strato **facoltativo** sopra il nucleo (ordine dei turni, più combattenti,
@@ -249,3 +249,33 @@ colonna, alla domanda 3.
 - Domanda 2: una sola ricarica (D226). Domanda 3: la posizione torna sulla plancia (D227). Domanda 6: «Annulla» riporta tutto (D228).
 - Domanda 7 (tecnica): le ricariche si scrivono dagli usi contati più le sole ricariche lunghe cambiate, come fuori dagli scontri.
 - Il Simulatore (`routers/simulatore.py`) è una quinta strada verso il motore: diventa la **stima** dell'operazione unica.
+
+## Che cosa è stato fatto (30/11)
+
+Scelte tecniche 3650–3669 in DECISIONI; domande e cose non fatte in DA_RIVEDERE «Nucleo del motore».
+
+1. **Il nucleo**: `app/portatore_motore.py` (`carica`, `stato`, `rileggi`, `salva`, `foto_tabelle`, `fotografa_tabelle` e
+   `ripristina_tabelle` per «Annulla»), con `Pezzi` per il contesto (`FUORI`: solo le passive, vivo a zero). La
+   foto delle risorse è quella delle tabelle; le ricariche si scrivono dagli usi contati più il tempo che lo stato ha
+   fatto passare (`ricariche.scala`). Test da solo: `tests/test_portatore_motore.py`.
+2. **D (fuori dagli scontri)**: `status_istanze._stato_di` è `carica(FUORI)`; `_esito` e `Scorrere.salva` sono `salva`.
+   Spariti `_ricariche_su`, `_scrivi_risorse`, `_usi_delle_passive`.
+3. **Il gesto unico** (D224): `app/gesto.py` e `POST /api/gesto` (stima / applica, uno o più bersagli, la lista unica
+   delle entità `GET /api/gesto/entita`). «Usa abilità» della plancia e l'uso di un oggetto (B) sono forme di
+   richiesta sopra il gesto; la creatura bersaglio è un esemplare (sparito `live.hp` come bersaglio).
+4. **Il Simulatore** è la stima del gesto per ogni abilità (`stima_tutte`); `routers/simulatore.py` non c'è più.
+5. **Lo scontro (A)** sopra il nucleo: `pull` = `rileggi` per ogni portatore, `push` = `salva`; i PNG entrano
+   (`png`); D226 (le ricariche si rileggono, anche a turni; uno scontro nuovo comincia senza quelle a turni), D227 (la
+   posizione torna sulla plancia), D228 (la storia porta la foto delle tabelle).
+6. **C (la plancia)**: via `combat/action` (danno, cura, spendi, ripristina) e `combat/effects`, con
+   `status_istanze.assorbi`; la rettifica del Master è `POST /api/rettifiche` (D225); `PATCH` delle risorse solo
+   Master. Restano fine turno, «Nuovo scontro», morte e posizione.
+7. **`characters.combat`**: la revisione 0058 toglie `cooldowns` ed `effects` (nessuno li legge più); restano
+   `position`, `turn`, `log`, `log_at`.
+8. **Interfaccia**: un componente per il gesto (`components/combat/Gesto.tsx`) nella plancia del PG e in quella del
+   Master (lì con la scelta di chi agisce); il Simulatore sulla stessa operazione; la rettifica (`components/Rettifica.tsx`)
+   per il Master nell'HUD della plancia e sulle schede del gruppo. Via i −/+ delle risorse, «Danno», «Cura», «Spendi» e
+   «Effetti di prima».
+
+Non fatto: creare gli esemplari all'«Avvia» dell'incontro della Forgia (domanda 4); l'interfaccia per far entrare i
+PNG in uno scontro.

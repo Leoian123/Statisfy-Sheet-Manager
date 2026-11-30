@@ -42,3 +42,13 @@
 /* Nel pannello combattimento: sempre visibile, anche a pannello chiuso */
 .pg-ua { padding: 10px 16px 0; }
 .pg-combat:not(.is-open) .pg-ua { padding-bottom: 12px; }
+
+/* Il gesto unico (D224, components/combat/Gesto.tsx): più bersagli, scelti dalla lista unica delle entità */
+.ua-list.scroll-y { --scroll-max: 340px; }
+.ua-chips.scroll-y { --scroll-max: 140px; }
+.ua-steps ul.scroll-y { --scroll-max: 220px; }
+
+/* La rettifica del Master (D225, components/Rettifica.tsx): compatta, sulla stessa riga */
+.rett { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.rett select.input { width: auto; max-width: 11em; }
+.rett input.num { width: 6em; }

@@ -60,7 +60,6 @@ KELVIN = {
     ],
     "combat": {
         "position": "Media distanza", "turn": 1, "log": [],
-        "cooldowns": [{"name": "Comando: Battaglia", "turns": 2}, {"name": "Comando: Sottomissione", "turns": 4}],
     },
 }
 
@@ -201,7 +200,7 @@ def _character(db: Session, data: dict, owner: User) -> Character:
         owner_id=owner.id, name=data["name"], name_key=data["name"].lower(),
         level=data["level"], exp_pct=data["exp_pct"], regno=data["regno"], pvp=data["pvp"], gilda=data["gilda"],
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
-        combat=data.get("combat", {"position": "Mischia", "turn": 1, "cooldowns": [], "log": []}),
+        combat=data.get("combat", {"position": "Mischia", "turn": 1, "log": []}),
         death=None, **{f: data.get(f, []) for f in LIST_FIELDS},
     )
     db.add(c)

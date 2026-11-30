@@ -437,23 +437,26 @@ def test_ability_used_from_the_sheet_applies_statuses_on_the_bearer(client, mast
     usa(client, p1, 1, "Autoveleno")
 
 
-def test_manual_damage_goes_through_shield_statuses_in_order(client, master, p1):
+def test_a_hit_goes_through_shield_statuses_and_a_correction_does_not(client, master, p1):
+    """D224, D225 (prima: il danno dato a mano dalla plancia consumava gli scudi in ordine): un colpo è un'abilità, e
+    gli status scudo addosso lo assorbono come in uno scontro (lo stesso motore); la rettifica del Master non passa
+    dagli scudi."""
+    from conftest import dai_abilita, rettifica
     dai(client, master, "Scudo", valore=30, durata_s=60)
     with SessionLocal() as db:  # un secondo scudo, derivato: si riconosce dal flag, non dal nome
         status.modifica(db, status.id_di(db, "Scudo"), unibile=True)  # D122: i due scudi convivono
         status.crea(db, "Barriera", parent_id=status.id_di(db, "Scudo"))
         db.commit()
     dai(client, master, "Barriera", valore=50, perenne=True)
-    url = "/api/characters/1/combat/action"
-    r = client.post(url, json={"type": "damage", "amount": 45}, headers=p1).json()
-    assert r["resources"]["hp"] == HP_KELVIN and [(s["nome"], s["valore"]) for s in r["status"]] == [("Barriera", 35)]
-    assert [x.split(" · ", 1)[1] for x in r["combat"]["log"][-2:]] == ["Scudo assorbe 30 danni e si dissolve.", "Barriera assorbe 15 danni."]
-    r = client.post(url, json={"type": "damage", "amount": 100}, headers=p1).json()
-    assert r["resources"]["hp"] == HP_KELVIN - 65 and r["status"] == []
-    # un altro status, per quanto intenso, non assorbe
-    dai(client, master, "Potenziato", valore=500, durata_s=60)
-    r = client.post(url, json={"type": "damage", "amount": 10}, headers=p1).json()
-    assert r["resources"]["hp"] == HP_KELVIN - 75
+    r = rettifica(client, master, 1, "HP", HP_KELVIN - 1)["character"]
+    assert [(s["nome"], s["valore"]) for s in r["status"]] == [("Scudo", 30), ("Barriera", 50)]
+    k = dai_abilita(client, master, 2, "Pugno", M(EFF("danno", F("fissa", tipo="magico", min=200)), tipo="skill", mp=0,
+                                                   tiro_colpire=False))["chiave"]
+    out = client.post("/api/gesto", headers=master, json={"chi": {"tipo": "pg", "id": 2}, "abilita": k, "modo": "applica",
+                                                          "bersagli": [{"tipo": "pg", "id": 1, "lato": "nemico"}]})
+    assert out.status_code == 200, out.text
+    assert "assorbe" in " ".join(out.json()["eventi"])
+    assert scheda(client, master)["status"] == []  # i due scudi si sono consumati
 
 
 def test_master_sees_statuses_already_on_before_a_fight_and_on_the_board(client, master, p1):
@@ -492,10 +495,7 @@ def test_hidden_status_acts_but_never_reaches_the_player_on_the_sheet(client, ma
     assert client.get("/api/status", headers=p1).status_code == 403
     for metodo, url, corpo in (
             ("GET", "/api/characters/1", None), ("GET", "/api/characters", None),
-            ("PATCH", "/api/characters/1", {"resources": {"mp": 100}}),
-            ("POST", "/api/characters/1/combat/action", {"type": "damage", "amount": 1}),
-            ("POST", "/api/characters/1/combat/action", {"type": "heal", "amount": 1}),
-            ("POST", "/api/characters/1/combat/action", {"type": "spend_mp", "amount": 1}),
+            ("PATCH", "/api/characters/1", {"combat": {"position": "Mischia"}}),
             ("POST", "/api/characters/1/combat/reset", None),
             ("POST", "/api/characters/1/combat/end-turn", None),
             ("GET", "/api/characters/1/abilita", None),
@@ -517,10 +517,12 @@ def test_hidden_status_acts_but_never_reaches_the_player_on_the_sheet(client, ma
     iid = dai(client, master, "Veleno", valore=5, durata_s=600, visibile=False)["status"][0]["id"]
     assert client.patch(f"/api/status/istanze/{iid}", json={"stack": 2, "durata_s": 60}, headers=master).status_code == 200
     cieco(scheda(client, p1))
-    # uno scudo nascosto assorbe il danno dato a mano, senza dire come si chiama
+    # uno scudo nascosto: il giocatore non lo vede, nemmeno dopo una rettifica del Master (D225)
+    from conftest import rettifica
     dai(client, master, "Scudo", valore=10, perenne=True, visibile=False)
-    r = client.post("/api/characters/1/combat/action", json={"type": "damage", "amount": 4}, headers=p1).json()
-    assert r["resources"]["hp"] == HP_KELVIN - 20 and r["status"] == [] and r["combat"]["log"][-1].endswith("Uno scudo assorbe 4 danni.")
+    rettifica(client, master, 1, "HP", HP_KELVIN - 20)
+    r = scheda(client, p1)
+    assert r["resources"]["hp"] == HP_KELVIN - 20 and r["status"] == []
     cieco([r["status"], r["combat"]], "Scudo")   # (uno scudo vero, nell'inventario, Kelvin lo ha)
     # la morte lo toglie senza nominarlo
     r = client.post("/api/characters/1/death", json={"respawn": "here"}, headers=p1).json()
@@ -658,16 +660,13 @@ def test_resource_values_are_written_rounded_down_and_kept_exact(client, master,
         c = db.get(Character, 1)
         risorse.scrivi(c, {"hp": 99.6, "mp": 99.6}, rules_input(c))
         db.commit()
-    url = "/api/characters/1/combat/action"
-    # il costo si confronta con il valore esatto, e ciò che si legge è ciò che si può spendere
-    r = client.post(url, json={"type": "spend_mp", "amount": 100}, headers=p1)
-    assert r.status_code == 422 and r.json()["detail"] == "MP insufficienti: servono 100, disponibili 99."
-    r = client.post(url, json={"type": "spend_mp", "amount": 99}, headers=p1).json()
-    assert r["resources"]["mp"] == pytest.approx(0.6) and r["combat"]["log"][-1].endswith("Spesi 99 MP. MP 0.")
-    r = client.post(url, json={"type": "damage", "amount": 10}, headers=p1).json()
-    assert r["resources"]["hp"] == 89.6 and r["combat"]["log"][-1].endswith("Subiti 10 danni. HP 89.")
-    r = client.post(url, json={"type": "heal", "amount": 5}, headers=p1).json()
-    assert r["resources"]["hp"] == 94.6 and r["combat"]["log"][-1].endswith("Cura: +5 HP. HP 94.")
+    # D225 (prima: «Spendi», «Danno» e «Cura» della plancia): la rettifica scrive il valore esatto, il registro lo
+    # mostra per difetto
+    from conftest import rettifica
+    r = rettifica(client, master, 1, "MP", 0.6)["character"]
+    assert r["resources"]["mp"] == pytest.approx(0.6) and r["combat"]["log"][-1].endswith("Rettifica del Master: MP 99 → 0.")
+    r = rettifica(client, master, 1, "HP", 89.6)["character"]
+    assert r["resources"]["hp"] == 89.6 and r["combat"]["log"][-1].endswith("Rettifica del Master: HP 99 → 89.")
     # nel motore: una quantità si arrotonda, il valore di una risorsa si scrive per difetto
     assert (E.fmt(99.6), E.fmt_res(99.6), E.fmt_res(100), E.fmt_res(0.1 + 0.2 + 99.7), E.fmt_res(2410.9)) == ("100", "99", "100", "100", "2.410")
     cb = E.combatant("x", "Prova", "alleati", 100)
@@ -760,15 +759,14 @@ def test_revision_on_a_0010_db_and_back(client, master, caplog):
         nuovo = SI.applica(db, db.get(Character, 3), sid("Veleno"))
         assert nuovo.id > ultimo_id
         db.rollback()
-        # gli effetti scritti a mano sono rimasti dov'erano
-        assert [e["name"] for e in db.get(Character, 3).combat["effects"]] == ["Emorragia", "Scudo Magico"]
+        # gli effetti scritti a mano: la 0010 li lasciava dov'erano, la 0058 li toglie (inerti, D59)
+        assert "effects" not in db.get(Character, 3).combat
     engine.dispose()
-    assert [e["name"] for e in scheda(client, master, 3)["combat"]["effects"]] == ["Emorragia", "Scudo Magico"]
+    assert "effects" not in scheda(client, master, 3)["combat"]
     rev = revisione()
-    with engine.begin() as c:  # rieseguire la semina non cambia nulla, e l'elenco degli effetti è quello
+    with engine.begin() as c:  # rieseguire la semina non cambia nulla; gli effetti non ci sono più
         assert rev.semina(c) == {"status": 0, "flag": 0, "durate": 0}
-        assert [(e["pg"], e["nome"], e["turni"], e["hp_a_turno"], e["assorbe"]) for e in rev.effetti_rimasti(c)] == [
-            (nome3, "Emorragia", 2, -3, None), (nome3, "Scudo Magico", 3, None, 50)]
+        assert rev.effetti_rimasti(c) == []
     engine.dispose()
 
 

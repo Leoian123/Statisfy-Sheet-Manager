@@ -119,6 +119,8 @@ export interface AssignPreview {
 export interface BoardPc {
   id: number; name: string; classe: string; owner_name: string; level: number; exp_pct: number; power_rank: string;
   resources: Record<string, number>; maxes: Record<string, number>; dead: boolean;
+  /** le risorse che possiede, per id del catalogo: per la rettifica del Master (D225) */
+  risorse: { id: number; codice: string; cur: number; max: number }[];
   /** gli status che ha addosso, anche quelli nascosti al giocatore (`visibile: false`) */
   status: { id: number | null; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
 }

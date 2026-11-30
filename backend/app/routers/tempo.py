@@ -131,7 +131,7 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
         parti.append("di nuovo pronte: " + ", ".join(pronte))
     parti += list(coda or [])
     if isinstance(c, Character) and (parti or sempre):
-        combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(c.combat or {})}
+        combat = {"position": "Mischia", "turn": 1, "log": [], **(c.combat or {})}
         rules.add_log(combat, intestazione + (": " + ", ".join(parti) if parti else "") + ".")
         c.combat = combat
     ri = bearer_input(c)

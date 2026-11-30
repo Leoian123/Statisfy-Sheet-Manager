@@ -107,7 +107,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
         regno=regno["name"], pvp="Bianco", gilda={"nome": "—", "ruolo": "Nessuna gilda"},
         magia={"nucleo": 0, "talenti": 0},
         pets=[], curses=[], quests=[], reputation=[],
-        combat={"position": "Mischia", "turn": 1, "cooldowns": [], "log": []},
+        combat={"position": "Mischia", "turn": 1, "log": []},
         death=None,
     )
     db.add(c)

@@ -233,8 +233,22 @@ def ricariche(client, master, kid):
     return [(x["name"], x["turns"]) for x in get(client, master, kid)["combat"]["cooldowns"]]
 
 
+def _comandi(client, master, kid):
+    """Due abilità del catalogo in ricarica (prima erano promemoria scritti a mano sulla plancia, tolti dalla
+    revisione 0058): «Comando: Battaglia» per 2 turni, «Comando: Sottomissione» per 4."""
+    from conftest import dai_abilita
+    from app import ricariche as RIC
+    ids = [dai_abilita(client, master, kid, n, M(EFF("danno", F("fissa", min=1, tipo="fisico")), tipo="skill", mp=0))["abilita_id"]
+           for n in ("Comando: Battaglia", "Comando: Sottomissione")]
+    with SessionLocal() as db:
+        for aid, turni in zip(ids, (2, 4)):
+            RIC.imposta(db, db.get(Character, kid), aid, turni * 6)
+        db.commit()
+
+
 def test_time_advanced_by_the_master_wears_cooldowns(client, master):
-    kid = cid(client, master, "Kelvin")  # sulla plancia: Comando: Battaglia (2 turni), Comando: Sottomissione (4 turni)
+    kid = cid(client, master, "Kelvin")
+    _comandi(client, master, kid)
     with SessionLocal() as db:
         fuori, med = ctx_id(db, "fuori"), ctx_id(db, "Meditazione")
     assert ricariche(client, master, kid) == [("Comando: Battaglia", 2), ("Comando: Sottomissione", 4)]
@@ -247,30 +261,47 @@ def test_time_advanced_by_the_master_wears_cooldowns(client, master):
     assert get(client, master, kid)["combat"]["log"][-1].endswith("di nuovo pronte: Comando: Battaglia.")
     # altri 3 secondi: ne restano 6, un turno tondo; poi un minuto e anche questa è pronta
     avanza(client, master, [kid], 3, fuori)
-    k = get(client, master, kid)["combat"]["cooldowns"]
-    assert k == [{"name": "Comando: Sottomissione", "turns": 1}]
+    assert ricariche(client, master, kid) == [("Comando: Sottomissione", 1)]
     assert avanza(client, master, [kid], 60, fuori)["Kelvin"]["pronte"] == ["Comando: Sottomissione"]
     assert ricariche(client, master, kid) == []
 
 
-def test_cooldowns_do_not_depend_on_how_time_is_split_and_end_turn_counts_once():
-    nuove = lambda: {"cooldowns": [{"name": "A", "turns": 3}, {"name": "B", "turns": 1}, {"name": "C", "turns": 10}]}
-    insieme = nuove()
-    pronte = rules.passa_ricariche(insieme, 20)
-    a_pezzi, viste = nuove(), []
-    for pezzo in (1, 5, 6, 7, 1):
-        viste += rules.passa_ricariche(a_pezzi, pezzo)
-    assert pronte == viste == ["B", "A"] or (sorted(pronte) == sorted(viste) == ["A", "B"])
-    assert insieme == a_pezzi == {"cooldowns": [{"name": "C", "turns": 7, "secondi": 40}]}  # 40 s: ancora 7 turni
-    # la fine turno è il tempo di un turno: ogni ricarica scala di uno, una volta sola
-    c = nuove()
-    assert rules.passa_ricariche(c, rules.TURNO_SECONDI) == ["B"]
-    assert c == {"cooldowns": [{"name": "A", "turns": 2}, {"name": "C", "turns": 9}]}
+def test_cooldowns_do_not_depend_on_how_time_is_split_and_end_turn_counts_once(client, master):
+    """Le ricariche (righe per abilità, app/ricariche.py) scalano del tempo che passa, comunque lo si divida."""
+    from conftest import dai_abilita
+    from app import ricariche as RIC
+    ids = {n: dai_abilita(client, master, 1, n, M(EFF("danno", F("fissa", min=1, tipo="fisico")), tipo="skill", mp=0))["abilita_id"]
+           for n in ("A", "B", "C")}
+
+    def nuove(db):
+        k = db.get(Character, 1)
+        for n, t in (("A", 3), ("B", 1), ("C", 10)):
+            RIC.imposta(db, k, ids[n], t * 6)
+        return k
+    with SessionLocal() as db:
+        k = nuove(db)
+        pronte = RIC.passa(db, k, 20)
+        insieme = [(r["name"], r["secondi"]) for r in RIC.di(db, k)]
+        db.rollback()
+    with SessionLocal() as db:
+        k, viste = nuove(db), []
+        for pezzo in (1, 5, 6, 7, 1):
+            viste += RIC.passa(db, k, pezzo)
+        a_pezzi = [(r["name"], r["secondi"]) for r in RIC.di(db, k)]
+        db.rollback()
+    assert sorted(pronte) == sorted(viste) == ["A", "B"]
+    assert insieme == a_pezzi == [("C", 40)]  # 40 s: ancora 7 turni
+    with SessionLocal() as db:  # la fine turno è il tempo di un turno: ogni ricarica scala di uno, una volta sola
+        k = nuove(db)
+        assert RIC.passa(db, k, rules.TURNO_SECONDI) == ["B"]
+        assert [(r["name"], r["turns"]) for r in RIC.di(db, k)] == [("A", 2), ("C", 9)]
+        db.rollback()
     assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status", "ricariche"]
 
 
-def test_end_turn_on_the_sheet_still_wears_cooldowns_by_one(client, p1):
+def test_end_turn_on_the_sheet_still_wears_cooldowns_by_one(client, master, p1):
     kid = cid(client, p1, "Kelvin")
+    _comandi(client, master, kid)
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
     assert {c["name"]: c["turns"] for c in r["combat"]["cooldowns"]} == {"Comando: Battaglia": 1, "Comando: Sottomissione": 3}
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
@@ -629,9 +660,10 @@ def test_charges_are_a_catalog_resource_with_fixed_max_pips_and_decay(client, ma
     assert p["recuperato"]["fur"] == -1.5 and p["resources"]["fur"] == 0
     assert "fur" not in avanza(client, master, [kid], 60, fuori)["Kelvin"]["recuperato"]  # a zero non c'è più nulla da perdere
     # si accumula e si spende per id, dalla plancia
-    az = lambda tipo, n: client.post(f"/api/characters/{kid}/combat/action", headers=master, json={"type": tipo, "risorsa_id": fid, "amount": n})
-    assert az("restore", 9).json()["resources"]["fur"] == 5  # mai oltre il massimo
-    assert az("spend", 2).json()["resources"]["fur"] == 3 and az("spend", 4).status_code == 422
+    # D225: un numero deciso al tavolo è una rettifica del Master (prima: «Recupera» e «Spendi» della plancia)
+    from conftest import rettifica
+    assert rettifica(client, master, kid, "FUR", 9)["character"]["resources"]["fur"] == 5  # mai oltre il massimo
+    assert rettifica(client, master, kid, "FUR", 3)["character"]["resources"]["fur"] == 3
     # in uno scontro: un'abilità che costa Furia e una che la dà; senza regola per il turno non si rigenera
     from conftest import chiave
     from test_scontri import give

@@ -338,14 +338,16 @@ def test_owned_resources_come_from_the_catalog_not_from_a_list(client, master):
     assert [r["code"] for r in k["risorse"]] == ["hp", "mp", "sp"] and list(k["resources"]) == ["hp", "mp", "sp"]
 
 
-def test_player_writes_resources_and_stale_write_is_refused(client, master):
+def test_master_writes_resources_and_stale_write_is_refused(client, master):
+    """D225 (prima lo faceva anche il giocatore): le risorse scritte a mano sono del Master."""
     h = login(client, "giocatore3")
     i = cid(client, h, "Corax")
-    r = client.patch(f"/api/characters/{i}", json={"resources": {"ki": 12.5}}, headers=h)
+    assert client.patch(f"/api/characters/{i}", json={"resources": {"ki": 12.5}}, headers=h).status_code == 403
+    r = client.patch(f"/api/characters/{i}", json={"resources": {"ki": 12.5}}, headers=master)
     assert r.status_code == 200 and r.json()["resources"] == {"hp": 7675, "mp": 7330, "sp": 6365, "ki": 12.5}
-    assert client.patch(f"/api/characters/{i}", json={"resources": {"boh": 1}}, headers=h).status_code == 422
-    assert client.patch(f"/api/characters/{i}", json={"resources": {"KI": 1}}, headers=h).status_code == 422  # chiave minuscola
-    assert client.patch(f"/api/characters/{i}", json={"resources": {"hp": 7676}}, headers=h).status_code == 422
+    assert client.patch(f"/api/characters/{i}", json={"resources": {"boh": 1}}, headers=master).status_code == 422
+    assert client.patch(f"/api/characters/{i}", json={"resources": {"KI": 1}}, headers=master).status_code == 422  # chiave minuscola
+    assert client.patch(f"/api/characters/{i}", json={"resources": {"hp": 7676}}, headers=master).status_code == 422
     # due sessioni sulla stessa scheda: la seconda scrittura è rifiutata (la versione del PG è avanzata)
     with SessionLocal() as a, SessionLocal() as b:
         ca, cb = a.get(Character, i), b.get(Character, i)
@@ -357,30 +359,23 @@ def test_player_writes_resources_and_stale_write_is_refused(client, master):
     assert get(client, h, i)["resources"]["hp"] == 1
 
 
-def test_generic_spend_and_restore(client, master):
+def test_generic_correction_of_any_owned_resource(client, master):
+    """D225 (prima: «Spendi» e «Recupera» di ogni risorsa posseduta, dalla plancia): la rettifica del Master vale per
+    ogni risorsa che il portatore possiede, per id, fra 0 e il massimo, con una riga nel registro."""
     h = login(client, "giocatore3")
     i = cid(client, h, "Corax")
     ris = {r["code"]: r["id"] for r in get(client, h, i)["risorse"]}
-    act = lambda **b: client.post(f"/api/characters/{i}/combat/action", json=b, headers=h)
-    r = act(type="spend", risorsa_id=ris["ki"], amount=932)
-    assert r.status_code == 200 and r.json()["resources"]["ki"] == 5000 and "Spesi 932 KI. KI 5.000." in r.json()["combat"]["log"][-1]
-    r = act(type="spend", risorsa_id=ris["mp"], amount=30)
-    assert r.json()["resources"]["mp"] == 7300
-    n = len(r.json()["combat"]["log"])
-    r = act(type="restore", risorsa_id=ris["ki"], amount=10 ** 6)
-    assert r.json()["resources"]["ki"] == 5932 and len(r.json()["combat"]["log"]) == n  # il ripristino non va nel registro
-    # la forma di prima (codice nel tipo) vale ancora
-    assert act(type="restore_mp", amount=5).json()["resources"]["mp"] == 7305
-    assert act(type="spend_sp", amount=65).json()["resources"]["sp"] == 6300
-    for corpo, msg in (({"type": "spend", "amount": 1}, "Indica la risorsa"), ({"type": "spend", "risorsa_id": 99999, "amount": 1}, "Indica la risorsa"),
-                       ({"type": "spend_xx", "amount": 1}, "Risorsa sconosciuta: XX"), ({"type": "spend", "risorsa_id": ris["ki"], "amount": 10 ** 7}, "KI insufficienti")):
-        r = act(**corpo)
-        assert r.status_code == 422 and msg in r.json()["detail"], r.text
-    assert act(type="butta_mp", amount=1).status_code == 422
-    h1 = login(client, "giocatore1")
-    r = client.post(f"/api/characters/{cid(client, h1, 'Kelvin')}/combat/action", headers=h1,
-                    json={"type": "spend", "risorsa_id": ris["ki"], "amount": 1})
-    assert r.status_code == 422 and "Kelvin non possiede la risorsa KI" in r.json()["detail"]
+    fai = lambda rid, v, chi=i, hh=master: client.post("/api/rettifiche", headers=hh, json={  # noqa: E731
+        "portatore": {"tipo": "pg", "id": chi}, "risorsa_id": rid, "valore": v})
+    r = fai(ris["ki"], 5000)
+    assert r.status_code == 200 and r.json()["character"]["resources"]["ki"] == 5000
+    assert "Rettifica del Master: KI 5.932 → 5.000." in r.json()["character"]["combat"]["log"][-1]
+    assert fai(ris["mp"], 7300).json()["character"]["resources"]["mp"] == 7300
+    assert fai(ris["ki"], 10 ** 6).json()["character"]["resources"]["ki"] == 5932  # mai oltre il massimo
+    assert fai(99999, 1).status_code == 422 and fai(ris["ki"], -1).status_code == 422
+    assert fai(ris["ki"], 1, hh=h).status_code == 403
+    r = fai(ris["ki"], 1, chi=cid(client, master, "Kelvin"))
+    assert r.status_code == 422 and "Kelvin non possiede questa risorsa" in r.json()["detail"]
 
 
 # ---------------------------------------------------------------- tempo e rigenerazione
@@ -432,11 +427,11 @@ def test_master_advances_time_out_of_combat(client, master):
     assert out["Kelvin"]["recuperato"] == {"hp": 1116} and out["Kelvin"]["resources"] == {"hp": 1216, "mp": 0, "sp": 0}
     assert out["Corax"]["recuperato"] == {"hp": 3030, "ki": 2020} and out["Corax"]["resources"]["ki"] == 2020
     assert out["Corax"]["maxes"]["ki"] == 5932 and r.json()["contesto"]["nome"] == "Fuori combattimento"
-    # in un'ora le due ricariche di Kelvin (2 e 4 turni) sono finite (D39); nessuno status addosso
-    assert out["Kelvin"]["pronte"] == ["Comando: Battaglia", "Comando: Sottomissione"] and out["Kelvin"]["scaduti"] == []
+    # nessuna ricarica (i promemoria scritti a mano sulla plancia non ci sono più: revisione 0058); nessuno status
+    assert out["Kelvin"]["pronte"] == [] and out["Kelvin"]["scaduti"] == []
     k = get(client, master, kelvin)
     assert k["resources"]["hp"] == 1216 and k["combat"]["cooldowns"] == [] and k["combat"]["log"][-1].endswith(
-        "Passano 1 h (Fuori combattimento): HP +1.116, di nuovo pronte: Comando: Battaglia, Comando: Sottomissione.")
+        "Passano 1 h (Fuori combattimento): HP +1.116.")
     # meditare: solo il KI ha una regola; chi non ha il KI non recupera nulla e non riceve righe nel registro
     r = go(90, "Meditazione").json()
     out = {p["name"]: p for p in r["personaggi"]}
@@ -479,7 +474,7 @@ def test_time_endpoint_permissions_and_validation(client, master, p1):
 
 def test_context_is_found_by_flag_never_by_name(client, master, p1):
     kid = cid(client, p1, "Kelvin")
-    client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 0, "sp": 0}}, headers=p1)
+    client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 0, "sp": 0}}, headers=master)
     with SessionLocal() as db:
         comb = db.get(Contesto, risorse.contesto_turno(db))
         catalogo.rinomina(db, comb.voce, "Mischia furiosa")  # il Master lo rinomina: nulla si rompe
@@ -494,7 +489,7 @@ def test_context_is_found_by_flag_never_by_name(client, master, p1):
         db.delete(db.get(VoceFlag, (risorse.contesto_turno(db), "turno_scontro")))
         db.commit()
         assert risorse.contesto_turno(db) is None
-    client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 0}}, headers=p1)
+    client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 0}}, headers=master)
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
     assert r["resources"]["mp"] == 0 and fine_turno(r["combat"]["log"]) == "Fine turno."
     # il flag su un altro contesto: ora il turno è quello
@@ -509,7 +504,7 @@ def test_context_is_found_by_flag_never_by_name(client, master, p1):
 
 def test_rule_removed_means_no_regen_and_rule_changed_applies_at_once(client, master, p1):
     kid = cid(client, p1, "Kelvin")
-    client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 0, "sp": 0}}, headers=p1)
+    client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 0, "sp": 0}}, headers=master)
     with SessionLocal() as db:
         turno = risorse.contesto_turno(db)
         ris = {r.codice: r for r in db.scalars(select(Risorsa))}
@@ -646,10 +641,11 @@ def test_scontro_end_of_turn_is_todays_for_a_pg_and_syncs_every_owned_resource(c
     ki_turno = rules.clean(505 / 30)  # KI: VIT 505 / 30 = 16,83 a turno, come sulla scheda
     assert (c["resources"]["mp"], c["resources"]["sp"], c["resources"]["ki"]) == (
         7330 * 15 / 100, 6365 * 25 / 100, rules.clean(5000 + ki_turno))
-    # il giocatore spende KI dalla sua plancia durante lo scontro: lo stato lo rilegge
-    h = login(client, "giocatore3")
+    # il Master rettifica il KI durante lo scontro (D225; prima lo spendeva il giocatore dalla plancia): lo stato lo
+    # rilegge (D226)
+    from conftest import rettifica
     assert st["ordine"][0] == f"p{corax}"  # è di nuovo il turno di Corax
-    client.post(f"/api/characters/{corax}/combat/action", json={"type": "spend_ki", "amount": 100}, headers=h)
+    rettifica(client, master, corax, "KI", get(client, master, corax)["resources"]["ki"] - 100)
     sc = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master).json()
     ki = next(e for e in sc["state"]["combattenti"][f"p{corax}"]["risorse"].values() if e["codice"] == "KI")
     assert ki["att"] == pytest.approx(5000 - 100 + 2 * 505 / 30)

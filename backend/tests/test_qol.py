@@ -2,13 +2,13 @@
 contesto del riposo, per la durata indicata dal Master: le risorse si rigenerano con le regole di quel contesto (i
 valori di partenza le riportano al massimo in 8 ore), gli status scalano e scadono, le ricariche tornano pronte.
 Gli status che non scadono restano: li toglie il riposo solo se la loro definizione lo dice (tests/test_passo6c3.py)."""
+from conftest import rettifica
 from test_ki import char_id, der, get
 
 
 def hurt(client, h, cid, amount=500):
-    r = client.post(f"/api/characters/{cid}/combat/action", json={"type": "damage", "amount": amount}, headers=h)
-    assert r.status_code == 200, r.text
-    return r.json()
+    """Il Master toglie `amount` HP con una rettifica (D225; prima: «Danno» della plancia)."""
+    return rettifica(client, h, cid, "HP", get(client, h, cid)["resources"]["hp"] - amount)["character"]
 
 
 def add_effect(client, h, cid, **kw):
@@ -20,7 +20,7 @@ def test_rest_whole_party(client, master):
     kid, cid = char_id(client, master, "Kelvin"), char_id(client, master, "Corax")
     hurt(client, master, kid)
     add_effect(client, master, kid)
-    client.post(f"/api/characters/{cid}/combat/action", json={"type": "spend_ki", "amount": 100}, headers=master)
+    rettifica(client, master, cid, "KI", get(client, master, cid)["resources"]["ki"] - 100)
     client.post(f"/api/characters/{kid}/combat/end-turn", headers=master)
 
     r = client.post("/api/forge/party/rest", json={}, headers=master)

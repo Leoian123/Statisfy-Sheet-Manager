@@ -147,3 +147,47 @@ def test_d224_a_png_enters_the_fight_and_is_hit(client, master):
     agisci(client, master, sc, k["chiave"], [f"g{npc}"])
     with SessionLocal() as db:
         assert [r.attuale for r in risorse._righe(db, db.get(Npc, npc))][0] < 40
+
+
+def test_revision_0058_removes_the_old_board_duplicates_and_goes_back_and_forth(client, master, caplog):
+    """Revisione 0058: dalla plancia si tolgono i promemoria delle ricariche e gli «effetti» scritti a mano prima del
+    catalogo (inerti, D59: non si convertono), con il registro; tornando indietro non si rimette nulla; rieseguita non
+    fa nulla."""
+    import logging
+    from alembic import command
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+    from sqlalchemy.orm.attributes import flag_modified
+    from app import config
+    from app.db import engine
+    from migrations.runner import _config, prepara, verifica
+    rev = ScriptDirectory.from_config(_config()).get_revision("0058").module
+    assert (rev.revision, rev.down_revision) == ("0058", "0057")
+    testo = open(rev.__file__, encoding="utf-8").read()
+    assert "from app" not in testo and "import app" not in testo
+    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
+    with SessionLocal() as db:
+        c = db.get(Character, 1)
+        c.combat = {**(c.combat or {}), "cooldowns": [{"name": "Comando", "turns": 2}],
+                    "effects": [{"name": "Emorragia", "turns": 2}]}
+        flag_modified(c, "combat")
+        db.commit()
+    engine.dispose()
+    with engine.connect() as conn:
+        command.downgrade(_config(conn), "0057")
+    engine.dispose()
+    with SessionLocal() as db:  # tornando indietro nulla cambia
+        assert db.get(Character, 1).combat["cooldowns"] == [{"name": "Comando", "turns": 2}]
+    engine.dispose()
+    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
+        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0057"
+    assert "1 promemoria, 1 effetti" in caplog.text and verifica(engine) == []
+    with SessionLocal() as db:
+        combat = db.get(Character, 1).combat
+        assert "cooldowns" not in combat and "effects" not in combat and "position" in combat
+    with engine.connect() as conn:
+        with Operations.context(MigrationContext.configure(conn)):  # rieseguita: nulla da togliere
+            rev.upgrade()
+    engine.dispose()
+    assert verifica(engine) == []

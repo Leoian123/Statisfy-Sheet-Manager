@@ -340,7 +340,7 @@ def _annota(p, righe: list[str]) -> None:
     """Su un PG ciò che il Master fa agli status va nel registro del combattimento, come ogni altra cosa che gli
     succede. Il registro lo legge anche il giocatore: ciò che riguarda uno status nascosto non ci va (D53)."""
     if isinstance(p, Character) and righe:
-        combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(p.combat or {})}
+        combat = {"position": "Mischia", "turn": 1, "log": [], **(p.combat or {})}
         for r in righe:
             rules.add_log(combat, r[:200])
         p.combat = combat

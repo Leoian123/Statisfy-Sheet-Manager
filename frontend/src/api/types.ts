@@ -118,22 +118,9 @@ export interface Curse { name: string; desc: string; bonus: string; malus: strin
 export interface Quest { name: string; progress: string; reward: string; rarity: string }
 export interface Reputation { scope: string; target: string; value: number; range: number; label: string }
 
-/** Un «effetto» scritto a mano sulla plancia prima che esistessero gli status addosso. Non se ne creano più e non
- *  agiscono più: quelli rimasti nei dati si vedono finché qualcuno non li toglie. */
-export interface Effect {
-  name: string;
-  kind: "good" | "bad";
-  text: string;
-  turns: number;
-  hpPerTurn?: number;
-  absorb?: number;
-}
-
 export interface Combat {
   position: string;
   turn: number;
-  /** solo se nei dati ne sono rimasti (vedi `Effect`) */
-  effects?: Effect[];
   /** Le ricariche in corso. Quelle di un'abilità del catalogo portano `abilita_id` (D86: la ricarica è dell'abilità,
    *  una sola per tutte le sue istanze) e il tempo di gioco che manca (`secondi`); `lunga` = non è in turni di scontro
    *  (ore, giorni, mesi, anni: D73) e «Nuovo scontro» non la svuota. Senza `abilita_id` è un promemoria scritto a
@@ -296,8 +283,6 @@ export interface CreateCharacterRequest {
   owner_id?: number;
 }
 
-/** `spend` e `restore` valgono per una risorsa posseduta, indicata con il suo id (`OwnedResource.id`). */
-export type CombatActionType = "damage" | "heal" | "spend" | "restore";
 
 /** Quest della campagna: i PG assegnati sono id (`pg_ids`); `pg` porta i nomi solo per mostrarli. */
 export interface CampaignQuest { id: string; name: string; rarity: string; due: string; pg_ids: number[]; pg: { id: number; name: string }[] }

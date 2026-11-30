@@ -16,6 +16,7 @@ from .routers import (abilita, ability_use, catalogo, admin, auth, characters, c
                       status, table, tempo, tickets)
 from .routers import pg_abilita as rotte_pg_abilita
 from .routers import gesto as rotte_gesto
+from .routers import rettifiche as rotte_rettifiche
 from .routers import progresso as rotte_progresso
 from .routers import classi as rotte_classi
 from .routers import razze as rotte_razze
@@ -93,6 +94,7 @@ app.include_router(rotte_gruppi.router)  # D125: il gruppo
 app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
 app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
 app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato
+app.include_router(rotte_rettifiche.router)  # D225: la rettifica del Master
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

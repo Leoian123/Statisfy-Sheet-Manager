@@ -37,8 +37,7 @@ D84_D86.md, D96_D98.md, D102_D104.md).
   quando la ricarica di quell'abilità finisce (`passa`, `azzera_turni`, `imposta` a zero) la riga si toglie con lei;
   quando lo scudo si esaurisce è un uso, che fa partire la ricarica (`usa`), e la riga si toglie (`scrivi_spese`).
 
-I promemoria scritti a mano sulla plancia prima del catalogo (`combat.cooldowns` senza un'abilità) non indicano
-nessuna entità: restano dove sono, e li fa scalare `rules.passa_ricariche`.
+I promemoria scritti a mano sulla plancia prima del catalogo (`combat.cooldowns`) non ci sono più (revisione 0058).
 """
 from __future__ import annotations
 

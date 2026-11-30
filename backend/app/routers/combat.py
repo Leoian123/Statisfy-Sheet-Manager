@@ -1,14 +1,15 @@
-"""La plancia di combattimento di un PG: danno, cura, spese, fine turno, nuovo scontro, morte.
+"""La plancia di combattimento di un PG: fine turno, nuovo scontro, morte.
 
-Dal passo 6c-2 la plancia non ha più un suo elenco di «effetti» (D52): ciò che un personaggio ha addosso sono gli
-status (app/status_istanze.py), gli stessi di uno scontro. Uno scudo è lo status con il flag `scudo` e assorbe il
-danno dato a mano; un danno o una cura a turno agiscono quando passa il tempo (D48), quindi anche alla «Fine turno»;
-uno status si applica dal catalogo (`/api/status/portatori/pg/{id}`, solo Master).
+D225: la plancia non dà danni, cure e spese a mano. Un colpo è un'abilità (il gesto unico, D224: routers/gesto.py e
+routers/ability_use.py), un numero deciso al tavolo è una rettifica del Master (routers/rettifiche.py). Ciò che un
+personaggio ha addosso sono gli status (app/status_istanze.py), gli stessi di uno scontro; un danno o una cura a turno
+agiscono quando passa il tempo (D48), quindi anche alla «Fine turno». Gli «effetti» scritti a mano prima del passo
+6c-2 non ci sono più (revisione 0058).
 """
 import copy
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import ricariche, risorse, rules, tempo
@@ -16,7 +17,7 @@ from .. import status_istanze as SI
 from ..auth import current_user
 from ..db import get_db
 from ..models import User
-from ..schemas import CombatActionIn, DeathIn
+from ..schemas import DeathIn
 from ..serialize import maxes_of, resources_of, rules_input
 from .characters import get_char, save, set_json, tidy
 
@@ -24,11 +25,10 @@ router = APIRouter(prefix="/api/characters/{char_id}", tags=["combat"])
 log = logging.getLogger("statisfy.combat")
 
 n = rules.fmt_n
-res = rules.fmt_res  # il valore attuale di una risorsa si mostra per difetto (D54)
 
 
 def _state(c):
-    combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **copy.deepcopy(c.combat or {})}
+    combat = {"position": "Mischia", "turn": 1, "log": [], **copy.deepcopy(c.combat or {})}
     return combat, resources_of(rules_input(c))
 
 
@@ -37,60 +37,6 @@ def _store(c, combat, resources, clear_death=True):
     risorse.scrivi(c, resources, rules_input(c))
     if clear_death:
         c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
-
-
-def _risorsa(db: Session, c, data: CombatActionIn, ri: dict) -> tuple[str, dict]:
-    """La risorsa di «spendi» o «ripristina»: per id, oppure dal codice scritto nel tipo (forma di prima).
-    Ritorna (verbo, risorsa posseduta)."""
-    verbo, _, codice = data.type.partition("_")
-    if codice:
-        d = risorse.per_codice(db, codice)
-        if d is None:
-            raise HTTPException(422, f"Risorsa sconosciuta: {codice.upper()}.")
-    else:
-        d = next((x for x in risorse.definizioni(db) if x["id"] == data.risorsa_id), None)
-        if d is None:
-            raise HTTPException(422, "Indica la risorsa (risorsa_id).")
-    sua = next((x for x in ri["risorse"] if x["id"] == d["id"]), None)
-    if sua is None:
-        raise HTTPException(422, f"{c.name} non possiede la risorsa {d['codice']}.")
-    return verbo, sua
-
-
-@router.post("/combat/action")
-def combat_action(char_id: int, data: CombatActionIn, user: User = Depends(current_user),
-                  db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    combat, r = _state(c)
-    ri = rules_input(c)
-    mx = maxes_of(ri)
-    amt = data.amount
-    if data.type == "damage":
-        # Il danno consuma prima gli scudi: sono status addosso al personaggio (flag `scudo`, D52)
-        resto, scudi = SI.assorbi(db, c, amt)
-        for x in scudi:
-            chi = "Uno scudo" if x["nascosto"] else x["nome"]  # il registro lo legge anche il giocatore (D53)
-            rules.add_log(combat, f"{chi} assorbe {n(x['assorbito'])} danni" + (" e si dissolve." if x["finito"] else "."))
-        rules.apply_damage(r, combat, resto)
-    elif data.type == "heal":
-        cur = rules.num(r.get("hp"))
-        gain = max(0, min(amt, mx["hp"] - cur))
-        r["hp"] = min(mx["hp"], cur + amt) if cur < mx["hp"] else cur
-        rules.add_log(combat, f"Cura: +{n(gain)} HP. HP {res(r['hp'])}.")
-    else:
-        verbo, sua = _risorsa(db, c, data, ri)
-        k, L = sua["code"], sua["codice"]
-        cur = rules.num(r.get(k, mx[k]))
-        if verbo == "restore":
-            r[k] = max(cur, min(mx[k], cur + amt))
-            _store(c, combat, r)
-            return save(db, c, user)
-        if cur < amt:  # il confronto è sul valore esatto; ciò che si mostra è per difetto (D54)
-            raise HTTPException(422, f"{L} insufficienti: servono {n(amt)}, disponibili {res(cur)}.")
-        r[k] = cur - amt
-        rules.add_log(combat, f"Spesi {n(amt)} {L}. {L} {res(r[k])}.")
-    _store(c, combat, r)
-    return save(db, c, user)
 
 
 def _righe_status(esito: dict) -> list[str]:
@@ -132,37 +78,12 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
         pronte = (esito.get("ricariche") or {}).get("pronte") or []
     else:  # nessun contesto del turno: nulla si rigenera, ma il turno passa lo stesso per le ricariche
         esito = {}
-        cd = copy.deepcopy(c.combat or {})
-        pronte = ricariche.passa(db, c, rules.TURNO_SECONDI) + rules.passa_ricariche(cd, rules.TURNO_SECONDI)
-        set_json(c, "combat", cd)
+        pronte = ricariche.passa(db, c, rules.TURNO_SECONDI)
     combat, _ = _state(c)
     regen = esito.get("rigenerazione") or {}
     ri = rules_input(c)
     r = resources_of(ri)
     rules.end_turn(r, combat, maxes_of(ri), regen, pronte, _righe_status(esito.get("durata_status") or {}))
-    _store(c, combat, r)
-    return save(db, c, user)
-
-
-@router.delete("/combat/effects/{index}")
-def combat_remove_effect(char_id: int, index: int, name: str | None = Query(None, max_length=200),
-                         user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Toglie uno degli «effetti» scritti a mano prima del passo 6c-2 (D52). Non se ne creano più e non agiscono più:
-    restano elencati sulla plancia finché qualcuno non li toglie da qui. Uno status si applica dal catalogo
-    (`POST /api/status/portatori/pg/{id}`)."""
-    c = get_char(char_id, user, db)
-    combat, r = _state(c)
-    effetti = list(combat.get("effects") or [])
-    if not (0 <= index < len(effetti)):
-        raise HTTPException(404, "Effetto non trovato.")
-    # Con `name` il client dice quale effetto vede in quella posizione: se un'altra sessione ha cambiato la lista, 409
-    if name is not None and effetti[index].get("name") != name:
-        raise HTTPException(409, "Gli effetti sono cambiati in un'altra sessione: ricarica e riprova.")
-    e = effetti.pop(index)
-    combat["effects"] = effetti
-    if not effetti:
-        combat.pop("effects")
-    rules.add_log(combat, f"Effetto rimosso: {e.get('name', '')}.")
     _store(c, combat, r)
     return save(db, c, user)
 
@@ -173,7 +94,7 @@ def combat_reset(char_id: int, user: User = Depends(current_user), db: Session =
     personaggio e scadono con il tempo. Nemmeno le ricariche lunghe (D73): le consuma solo il tempo di gioco."""
     c = get_char(char_id, user, db)
     combat, r = _state(c)
-    combat.update({"turn": 1, "cooldowns": [], "log": []})
+    combat.update({"turn": 1, "log": []})
     ricariche.azzera_turni(db, c)
     _store(c, combat, r)
     return save(db, c, user)
@@ -244,7 +165,7 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
     else:
         r = {**rules.clamp_resources(r, mx), "hp": 1}  # le altre risorse restano come sono (entro il massimo)
         res_line = "Rinascita sul posto: 1 HP."
-    combat.update({"turn": 1, "cooldowns": [], "log": []})
+    combat.update({"turn": 1, "log": []})
     ricariche.azzera_turni(db, c)  # le ricariche lunghe restano (D73)
     visti = [x["nome"] for x in persi if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
     if p["protected"]:

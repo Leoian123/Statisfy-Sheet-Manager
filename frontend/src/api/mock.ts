@@ -573,37 +573,6 @@ export async function handle(method: string, path: string, body: unknown, token:
       }
       return ok(full(c));
     }
-    if (sub === "/combat/action" && method === "POST") {
-      const amt = Math.floor(Number(b.amount));
-      if (!(amt > 0)) return err(422, "La quantità deve essere maggiore di zero.");
-      const r = c.resources;
-      if (b.type === "damage") {
-        // nel server il danno consuma prima gli scudi (lo status Scudo): la finta API non ha status addosso
-        const rest = amt;
-        if (rest > 0) {
-          r.hp = Math.max(0, r.hp - rest);
-          log(c, `Subiti ${nf(rest)} danni. HP ${nf(r.hp)}.`);
-          if (r.hp === 0) log(c, "HP a zero: il personaggio è a terra.");
-        }
-      } else if (b.type === "heal") {
-        const max = dmax(c, "hp"); const g = Math.max(0, Math.min(amt, max - r.hp));
-        r.hp = Math.min(max, r.hp + amt); log(c, `Cura: +${nf(g)} HP. HP ${nf(r.hp)}.`);
-      } else if (b.type === "spend" || b.type === "restore") {
-        // spendi / ripristina una risorsa posseduta, indicata con il suo id del catalogo
-        const def = MOCK_RISORSE.find((x) => x.id === Number(b.risorsa_id));
-        if (!def) return err(422, "Indica la risorsa (risorsa_id).");
-        const sua = risorseOf(c).find((x) => x.id === def.id);
-        if (!sua) return err(422, `${c.name} non possiede la risorsa ${def.codice}.`);
-        const k = sua.code, L = sua.codice, max = sua.max;
-        const cur = r[k] ?? max;
-        if (b.type === "restore") r[k] = Math.max(cur, Math.min(max, cur + amt));
-        else {
-          if (cur < amt) return err(422, `${L} insufficienti: servono ${nf(amt)}, disponibili ${nf(cur)}.`);
-          r[k] = cur - amt; log(c, `Spesi ${nf(amt)} ${L}. ${L} ${nf(cur - amt)}.`);
-        }
-      } else return err(422, "Azione sconosciuta.");
-      return ok(full(c));
-    }
     if (sub === "/combat/end-turn" && method === "POST") {
       const r = c.resources;
       // Ogni risorsa posseduta che a fine turno si rigenera recupera la sua quota, entro il massimo
@@ -620,13 +589,6 @@ export async function handle(method: string, path: string, body: unknown, token:
       c.combat.cooldowns = c.combat.cooldowns.filter((x) => x.turns > 0);
       if (ready.length) log(c, `Di nuovo pronte: ${ready.join(", ")}.`);
       c.combat.turn += 1;
-      return ok(full(c));
-    }
-    m = /^\/combat\/effects\/(\d+)$/.exec(sub);
-    if (m && method === "DELETE") {  // gli «effetti» di prima rimasti nei dati: si possono solo togliere
-      const i = Number(m[1]); const list = c.combat.effects ?? []; const e = list[i];
-      if (!e) return err(404, "Effetto non trovato.");
-      list.splice(i, 1); log(c, `Effetto rimosso: ${e.name}.`);
       return ok(full(c));
     }
     if (sub === "/combat/reset" && method === "POST") {

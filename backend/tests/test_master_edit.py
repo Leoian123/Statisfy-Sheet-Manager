@@ -126,7 +126,8 @@ def test_player_read_only_on_master_fields(client, p1):
     # D107, D161: campi che non esistono più, per nessuno
     for body in ({"classe": "Mago"}, {"skills": []}, {"inventory": []}, {"corone": 1}):
         assert patch(client, p1, kid, body).status_code == 422, body
-    assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 422
+    # D225: le risorse a mano sono del Master
+    assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 403
 
 
 # ---- Passo 0b (D35): ogni elemento delle liste ha un id stabile e il PATCH lo conserva ----

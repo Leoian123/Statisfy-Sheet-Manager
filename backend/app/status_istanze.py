@@ -1376,33 +1376,6 @@ def racconto(esito: dict, tutti: bool = False) -> list[str]:
 
 # ---------------------------------------------------------------- plancia: danno dato a mano, morte
 
-def assorbi(db: Session, p: Portatore, danno: float) -> tuple[float, list[dict]]:
-    """Il danno dato a mano dalla plancia consuma prima gli scudi che il portatore ha addosso (D52): gli status con il
-    flag `scudo`, nell'ordine in cui sono arrivati; uno scudo esaurito si toglie. Con le operazioni di base.
-    Ritorna (danno rimasto, [{nome, assorbito, finito, nascosto}])."""
-    resto = rules.num(danno)
-    righe = _righe(db, p)
-    if resto <= 0 or not righe:
-        return resto, []
-    scudi = {d["id"] for d in ST.definizioni(db) if "scudo" in d["flags"]}
-    out = []
-    for r in righe:
-        if resto <= 0:
-            break
-        if r.status_id not in scudi or r.valore <= 0:
-            continue
-        a = min(r.valore, resto)
-        resto -= a
-        finito = r.valore - a <= 0
-        out.append({"nome": r.etichetta or db.get(Status, r.status_id).voce.nome, "assorbito": a, "finito": finito,
-                    "nascosto": not r.visibile_al_giocatore})
-        if finito:
-            rimuovi(db, r)
-        else:
-            modifica(db, r, valore=r.valore - a)
-    return resto, out
-
-
 def alla_morte(db: Session, p: Portatore) -> list[dict]:
     """D50: alla morte il portatore perde gli status che ha addosso, tranne quelli con il flag `persiste_alla_morte`
     (proprio o ereditato). Vale per benefici e dannosi. Con `rimuovi`. Ritorna [{nome, nascosto}] di quelli persi.
@@ -1548,7 +1521,7 @@ def controlla_mantenuti(db: Session) -> list[dict]:
         nome = r.etichetta or db.get(Status, r.status_id).voce.nome
         out.append({"id": r.id, "nome": nome, "portatore": nome_di(p), "perche": perche})
         if isinstance(p, Character) and r.visibile_al_giocatore:
-            combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(p.combat or {})}
+            combat = {"position": "Mischia", "turn": 1, "log": [], **(p.combat or {})}
             rules.add_log(combat, f"{nome} finisce: {perche}."[:200])
             p.combat = combat
         rimuovi(db, r)
@@ -1612,7 +1585,7 @@ def togli_per_immunita(db: Session, p: Portatore) -> list[dict]:
         nome = r.etichetta or db.get(Status, r.status_id).voce.nome
         out.append({"id": r.id, "nome": nome})
         if isinstance(p, Character) and r.visibile_al_giocatore:
-            combat = {"position": "Mischia", "turn": 1, "cooldowns": [], "log": [], **(p.combat or {})}
+            combat = {"position": "Mischia", "turn": 1, "log": [], **(p.combat or {})}
             rules.add_log(combat, f"{nome} finisce: {p.name} ora è immune."[:200])
             p.combat = combat
         rimuovi(db, r)

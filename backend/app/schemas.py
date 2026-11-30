@@ -99,8 +99,9 @@ class CombatPatch(BaseModel):
 
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
+# D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
 MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "quests",
-                 "reputation", "rimossi"}
+                 "reputation", "rimossi", "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
 # 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
@@ -219,16 +220,6 @@ class CharacterPatch(BaseModel):
 
 class DistributeIn(BaseModel):
     alloc: dict[str, int]
-
-
-class CombatActionIn(BaseModel):
-    # spend / restore: spendi o ripristina una risorsa posseduta, indicata con `risorsa_id` (id del catalogo).
-    # restore: recupero relativo fino al massimo, non registrato (i +/- della plancia), calcolato sul valore salvato.
-    # Le forme «spend_mp», «restore_ki» (codice della risorsa nel tipo) restano accettate: routers/combat.py le
-    # risolve nell'id.
-    type: Annotated[str, Field(pattern=r"^(damage|heal|spend|restore|(spend|restore)_[a-z][a-z0-9]{0,9})$")]
-    risorsa_id: int | None = None
-    amount: int = Field(gt=0, le=MAX_AMOUNT)
 
 
 class DeathIn(BaseModel):

@@ -109,10 +109,12 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 
 - Gli status stanno sul portatore, non nello scontro: dopo lo scontro continuano a scorrere con il tempo, e valgono nello scontro successivo se non sono scaduti (D4, D52). Vedi status. — test: `test_status_istanze.py::test_statuses_stay_on_the_bearer_after_the_fight_closes`
 - Fuori dagli scontri le durate scalano solo quando il tempo passa (D52). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`
-- «Nuovo scontro» non tocca gli status: vivono sul portatore e scadono con il tempo (D50). — test: `test_api.py::test_old_effects_can_only_be_removed_and_reset_keeps_statuses`
+- «Nuovo scontro» non tocca gli status: vivono sul portatore e scadono con il tempo (D50). — test: `test_api.py::test_old_effects_are_gone_and_reset_keeps_statuses`
 - **Chiusura di uno scontro.** Per la durata tocca solo gli status «finché l'origine lo mantiene»: restano quelli la cui origine è nello stesso gruppo del portatore, gli altri si tolgono (D126). — test: `test_d124_d126.py::test_fight_close_keeps_the_group_aura_and_removes_the_enemy_one_but_not_a_timed_poison`
 - Gli status in secondi o perenni non si tolgono alla chiusura per la loro durata né per chi li ha applicati (D126). Uno status con il comportamento «finisce con lo scontro» si toglie comunque: vedi status (D51, D133). — test: `test_d124_d126.py::test_fight_close_keeps_the_group_aura_and_removes_the_enemy_one_but_not_a_timed_poison`
 - Gli status di controllo restano dopo lo scontro: vedi status (D49).
+- **La posizione è del personaggio** (D227): la sceglie la plancia e la cambia anche un'abilità, in scontro e fuori; ciò che il motore cambia torna sulla plancia. — test: `test_d224_d228.py::test_d227_a_position_changed_by_an_ability_goes_back_to_the_board`, `test_portatore_motore.py::test_a_position_changed_in_the_state_goes_back_to_the_board`
+- **«Annulla» nello scontro riporta tutto com'era** (D228): anche le ricariche lunghe partite con l'azione, gli oggetti consumati e le cariche spese. — test: `test_d224_d228.py::test_d228_undo_gives_back_the_long_recharge_and_the_consumed_item`
 
 ## Ricariche nel tempo
 
@@ -121,8 +123,9 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 - Una ricarica può durare turni di scontro o tempo di gioco, anche giorni, mesi o anni, e si conta sul tempo di gioco (D15, D73). — test: `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`
 - Un mese di gioco vale 30 giorni, un anno 365 (D85). — test: `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`
 - Le ricariche scalano ogni volta che per il portatore passa del tempo, in qualsiasi contesto; a zero l'abilità è di nuovo pronta (D39). — test: `test_passo6c1.py::test_time_advanced_by_the_master_wears_cooldowns`, `test_d61_d73.py::test_the_cooldown_service_is_the_only_writer_and_works_for_npcs`
-- Una ricarica lunga scorre anche dentro uno scontro, a 6 secondi per turno, e alla fine dello scontro resta al personaggio con il tempo che manca (D73). — test: `test_d61_d73.py::test_engine_counts_a_long_cooldown_in_game_seconds`, `test_d61_d73.py::test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character`
+- Una ricarica lunga scorre anche dentro uno scontro, a 6 secondi per turno, e alla fine dello scontro resta al personaggio con il tempo che manca (D73). Lo scontro la rilegge a ogni azione: il tempo fatto passare fuori a scontro aperto vale anche dentro (D226). — test: `test_d61_d73.py::test_engine_counts_a_long_cooldown_in_game_seconds`, `test_d61_d73.py::test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character`
 - La ricarica scorre anche mentre il personaggio non ha l'abilità (D97). Vedi abilità.
+- **Una sola ricarica, dentro e fuori dallo scontro** (D226): partita dalla plancia a scontro aperto vale nello scontro, partita nello scontro è subito sulla scheda; una ricarica a turni scala di 6 secondi alla fine di ogni turno di chi l'ha usata. «Nuovo scontro» e la morte azzerano ancora le ricariche a turni; anche uno scontro strutturato nuovo comincia senza (scelta 3660). — test: `test_d224_d228.py::test_d226_a_recharge_started_on_the_board_blocks_the_open_fight`, `test_d224_d228.py::test_d226_a_fight_recharge_is_on_the_table_and_time_outside_counts`, `test_d224_d228.py::test_d226_a_turn_recharge_scales_with_the_end_of_ones_turn_and_a_new_fight_clears_it`
 - La carica sull'istanza di un oggetto si ricarica come ogni ricarica, dentro e fuori dagli scontri (D73, D166). Vedi oggetti. — test: `test_pacchetto_b.py::test_an_item_charge_is_spent_and_comes_back_like_every_recharge`
 - «All In» si ricarica in un giorno di tempo di gioco (D73, D113). — test: `test_d61_d73.py::test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing`
 
@@ -153,7 +156,6 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 ## Da fare nel programma
 
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
-- «Usa abilità» dalla plancia, fuori dagli scontri, non legge e non salva lo scudo che le passive hanno già speso (D215, D219): lì lo scudo di una passiva è intero e ciò che spende non resta (scelta 3601).
 
 ## Regole senza test
 

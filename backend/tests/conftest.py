@@ -322,6 +322,19 @@ def dai_abilita(client, master, pg_id, nome, mech=None, *, tipo=None, grado=1, p
     return {"istanza_id": r.json()["id"], "abilita_id": aid, "chiave": f"ist:{r.json()['id']}"}
 
 
+def rettifica(client, h, pid, codice: str, valore, *, tipo: str = "pg", atteso: int = 200) -> dict:
+    """D225: la rettifica del Master porta la risorsa `codice` del portatore a `valore` (senza scudi né difese).
+    Ritorna la risposta (`character` per un PG)."""
+    from app import risorse
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        rid = risorse.per_codice(db, codice)["id"]
+    r = client.post("/api/rettifiche", json={"portatore": {"tipo": tipo, "id": pid}, "risorsa_id": rid, "valore": valore},
+                    headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
 def istanza(client, pg_id, nome: str) -> int | None:
     """L'id dell'istanza con cui il PG conosce l'abilità del catalogo che si chiama così; None se non la conosce.
     È una comodità dei test, che scrivono i nomi: il server accetta solo id, e il nome lo cerca qui il test."""

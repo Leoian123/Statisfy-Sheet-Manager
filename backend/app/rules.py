@@ -1825,29 +1825,6 @@ def fmt_delta(x: float) -> str:
     return segno + ("<1" if 0 < abs(x) < 0.5 else fmt_n(abs(x)))
 
 
-def passa_ricariche(combat: dict, secondi: float) -> list[str]:
-    """Fa passare `secondi` per le ricariche a turni della plancia (D39): ognuna perde il tempo trascorso e a zero
-    l'abilità è di nuovo pronta. È l'unica funzione che le fa scalare: la usa `avanza_tempo`, quindi sia la fine turno
-    (6 secondi: un turno in meno, come sempre) sia il tempo che il Master fa passare fuori dagli scontri.
-    Il tempo rimasto si conta in secondi (`secondi`, accanto a `turns` che è ciò che si mostra, per eccesso), così il
-    risultato non dipende da come il tempo viene diviso. Ritorna i nomi delle abilità tornate pronte."""
-    restano, pronte = [], []
-    for cd in combat.get("cooldowns") or []:
-        resta = num(cd.get("secondi")) if cd.get("secondi") is not None else num(cd.get("turns")) * TURNO_SECONDI
-        resta -= num(secondi)
-        if resta <= 0:
-            pronte.append(cd.get("name", ""))
-            continue
-        nuovo = {**cd, "turns": int(math.ceil(resta / TURNO_SECONDI))}
-        if resta == nuovo["turns"] * TURNO_SECONDI:
-            nuovo.pop("secondi", None)  # turni interi: resta la forma di sempre
-        else:
-            nuovo["secondi"] = clean(resta)
-        restano.append(nuovo)
-    combat["cooldowns"] = restano
-    return pronte
-
-
 def add_log(combat: dict, text: str, limit: int = 20) -> None:
     """Aggiunge una riga al registro del combattimento. `log_at` è parallelo a `log` (ora ISO UTC di ogni riga, "" per
     le righe di prima che non l'avevano): si riallinea dalla fine, così resta corretto anche dopo che `log` è stato
@@ -1862,23 +1839,12 @@ def add_log(combat: dict, text: str, limit: int = 20) -> None:
     combat["log_at"] = at[-limit:]
 
 
-def apply_damage(resources: dict, combat: dict, amount: float) -> None:
-    """Danno dato a mano dalla plancia, già tolto ciò che gli scudi hanno assorbito: gli scudi sono status addosso al
-    personaggio (D52) e li consuma chi chiama (`status_istanze.assorbi`)."""
-    rest = amount
-    if rest > 0:
-        resources["hp"] = clean(max(0, num(resources["hp"]) - rest))
-        add_log(combat, f"Subiti {fmt_n(rest)} danni. HP {fmt_res(resources['hp'])}.")
-        if resources["hp"] == 0:
-            add_log(combat, "HP a zero: il personaggio è a terra.")
-
-
 def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None,
              ready: list[str] | None = None, status: list[str] | None = None) -> None:
     """Fine turno sulla scheda. `regen` = rigenerazione del turno, cioè l'esito di `regenerate` per i secondi di un
     turno nel contesto del turno di scontro: {chiave: {gain, value, label}} per ogni risorsa che ha una regola.
     `ready` = le abilità tornate pronte in questo turno: le ricariche le ha già fatte scalare il tempo
-    (`passa_ricariche`, reazione di `avanza_tempo`), qui si scrive solo la riga del registro.
+    (la reazione «ricariche» di `avanza_tempo`), qui si scrive solo la riga del registro.
     `status` = le righe su ciò che gli status addosso hanno fatto in questo turno (danni e cure a turno, D48; status
     terminati): anche quello lo ha già fatto il tempo. Sulla plancia non c'è più un elenco di «effetti» (D52)."""
     parts = []

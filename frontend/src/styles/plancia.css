@@ -137,3 +137,6 @@
 .pl-qa:hover { border-color: var(--violet); }
 .pl-qa[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 @media (max-width: 760px) { .pl-qa { min-height: 36px; padding: 6px 10px; } .pl-rest .btn { min-height: 44px; } }
+
+/* D224: «Usa abilità» del Master, sotto il gruppo */
+.pl-gesto { margin-top: 8px; min-width: 0; }

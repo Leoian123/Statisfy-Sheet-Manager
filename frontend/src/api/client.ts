@@ -1,6 +1,6 @@
 // Client HTTP: token da localStorage, 401 -> logout, errori `detail` leggibili.
 import type {
-  Campaign, Character, CharacterSummary, CombatActionType, CreateCharacterRequest, Issue, LoginResponse,
+  Campaign, Character, CharacterSummary, CreateCharacterRequest, Issue, LoginResponse,
   CharRollRequest, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, User,
 } from "./types";
 
@@ -113,13 +113,8 @@ export const api = {
   levelUp: (id: number) => request<Character>("POST", `/characters/${enc(id)}/level-up`),
   distribute: (id: number, alloc: Record<string, number>) => request<Character>("POST", `/characters/${enc(id)}/distribute`, { alloc }),
 
-  combatAction: (id: number, type: CombatActionType, amount: number, risorsaId?: number) =>
-    request<Character>("POST", `/characters/${enc(id)}/combat/action`,
-      { type, amount, ...(risorsaId != null ? { risorsa_id: risorsaId } : {}) }),
+  // D225: niente danno, cura e spese a mano: un colpo è un'abilità (api/gesto.ts), un numero una rettifica del Master
   endTurn: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/end-turn`),
-  /** toglie uno degli «effetti» scritti a mano rimasti nei dati (non se ne creano più: si applica uno status) */
-  removeEffect: (id: number, index: number, name?: string) =>
-    request<Character>("DELETE", `/characters/${enc(id)}/combat/effects/${enc(index)}${name != null ? `?name=${encodeURIComponent(name)}` : ""}`),
   resetCombat: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/reset`),
   death: (id: number, hubris: boolean, respawn: "checkpoint" | "here") =>
     request<Character>("POST", `/characters/${enc(id)}/death`, { hubris, respawn }),

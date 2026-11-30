@@ -297,11 +297,12 @@ def test_existing_rolls_table_gets_new_columns(client, master):
     assert client.post("/api/table/rolls", headers=master, json={"call": "sopra"}).status_code == 201
 
 
-def test_combat_log_times_parallel(client, p1):
+def test_combat_log_times_parallel(client, master, p1):
     """Il registro unico della plancia ordina tiri e combattimento: ogni riga di `combat.log` ha la sua ora in `log_at`."""
     from app import rules
+    from conftest import rettifica
     kid = kelvin_id(client, p1)
-    c = client.post(f"/api/characters/{kid}/combat/action", headers=p1, json={"type": "damage", "amount": 5}).json()
+    c = rettifica(client, master, kid, "HP", 2405)["character"]  # D225: una riga nel registro (prima: «Danno»)
     assert len(c["combat"]["log_at"]) == len(c["combat"]["log"]) >= 1 and all(c["combat"]["log_at"])
     c = client.post(f"/api/characters/{kid}/combat/reset", headers=p1).json()
     assert c["combat"]["log"] == []

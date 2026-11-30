@@ -1339,9 +1339,26 @@ Revisione `0057`. Scelte tecniche 3600–3642 in DECISIONI; test in `test_pacche
 
 Da sapere, senza domanda:
 
-- **«Usa abilità» dalla plancia** (scelta 3601) non legge e non salva lo scudo che le passive hanno speso: lì lo scudo è intero e ciò che spende non resta (come prima). Segnato in REGOLE «tempo e durate», «Da fare nel programma».
+- ~~**«Usa abilità» dalla plancia** (scelta 3601) non legge e non salva lo scudo che le passive hanno speso.~~ Chiuso dal nucleo del motore (scelta 3668).
 - **In scontro l'autore di uno status letto dalle tabelle** (scelta 3610) ora si riconosce anche quando è nello scontro (un PG che ha avvelenato un altro PG prima dello scontro): il suo «quando colpisci» e il suo furto di vita scattano al morso, come per uno status applicato nello scontro.
 - **Nessuna schermata è stata aperta in un browser.** La riga «inneschi» della finestra «Il tempo passa» (con il dettaglio nel tooltip) e le righe degli inneschi nel messaggio del riposo sono provate dal controllo dei tipi e dai test del frontend, non a mano.
+
+## Nucleo del motore (D224–D228)
+
+Il piano in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md). Revisione `0058`. Scelte tecniche 3650–3669 in DECISIONI; test in `test_portatore_motore.py`, `test_gesto.py`, `test_d224_d228.py`, `test_rettifiche.py`, `test_simulatore.py` e `frontend/tests/gesto.test.ts`. Fatte D224 (il gesto unico, stima e applica, la lista delle entità; il Simulatore è la stima), D225 (la rettifica del Master; via «Danno», «Cura», «Spendi»), D226, D227, D228. Chiusa la scelta 3601 (lo scudo dalla plancia). Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
+
+1. **Una ricarica a turni dura N turni anche in scontro, contando quello in cui si usa** (risposta tecnica 7, scelta 3652). Scritta dagli usi contati, una ricarica di 2 turni è 12 secondi e scala alla fine di ogni turno di chi l'ha usata: usata al turno 1, al turno 2 dello stesso PG è ancora in ricarica, al turno 3 è pronta. Prima, nello scontro, lo stato contava un turno in più (pronta al turno 4). Fuori dagli scontri era già così. Ipotesi adottata: così, la stessa regola dentro e fuori. Domanda: va bene, o «2 turni di ricarica» vuol dire «salta 2 turni»?
+2. **Uno scontro strutturato nuovo comincia senza ricariche a turni** (scelta 3660). Con D226 lo scontro rilegge le ricariche della scheda; prima non entravano nello scontro. Al «Avvia scontro» il programma svuota le ricariche a turni di chi entra, come «Nuovo scontro» sulla plancia (le lunghe restano). Chi entra a scontro aperto le tiene. Al tavolo: una skill usata dalla plancia prima che il Master avvii lo scontro è pronta all'inizio dello scontro. Ipotesi adottata: così. Domanda: va bene, o lo scontro deve cominciare con le ricariche a turni che ci sono?
+3. **Che cosa vede un giocatore nella lista delle entità** (scelta 3655). D224: «un giocatore vede la lista del suo PG e agisce con lui». Il programma gli fa usare i suoi PG, e come bersagli i PG e gli esemplari di creature al tavolo, non i PNG. Al tavolo: un giocatore non può colpire un PNG da «Usa abilità» (lo fa il Master, facendo agire il PG). Ipotesi adottata: così. Domanda: i PNG vanno fra i bersagli del giocatore?
+4. **«Annulla» toglie anche una ricarica nata fuori dopo l'azione** (scelta 3663). La foto delle tabelle è presa prima dell'azione: annullando, le ricariche tornano come allora, anche quella di un'abilità usata dalla plancia fra l'azione e l'«Annulla». Le copie di oggetti arrivate dopo invece restano. Ipotesi adottata: così (è raro). Domanda: va bene?
+
+Da sapere, senza domanda:
+
+- **La creatura dell'incontro della Forgia non è più un bersaglio di «Usa abilità»** (scelta 3659): i bersagli sono esemplari salvati (gli esemplari di uno scontro avviato, o di nessuno scontro). L'incontro «in corso» della Forgia resta il contatore del Master con i suoi ±. **Non fatto:** creare gli esemplari quando il Master preme «Avvia» sulla Forgia (proposta della domanda 4 del nucleo), così che le creature dell'incontro siano bersagli senza aprire uno scontro.
+- **I PNG entrano negli scontri** dal programma (`png` in avvio e in «aggiungi»), ma **l'interfaccia per sceglierli non è fatta**: oggi si aggiungono solo dalle rotte.
+- **«Usa abilità» sulla plancia ora offre anche l'attacco base e gli usi degli oggetti** (prima solo le abilità del catalogo): sono abilità di chi agisce come le altre (D224). La rotta di prima (`/api/characters/{id}/abilita`) le esclude ancora. L'«Usa» dell'inventario resta com'era, sopra la stessa operazione.
+- **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
+- **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
 
 ## Prova al tavolo del 30/11 (copia dei dati alla 0057)
 

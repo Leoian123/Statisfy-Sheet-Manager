@@ -51,15 +51,18 @@ def test_num_is_finite():
     assert rules.num("1e999") == 0
 
 
-@pytest.mark.parametrize("kind", ["damage", "heal", "spend_mp", "spend_sp"])
-def test_huge_combat_amounts(client, p1, kind):
-    kid = cid(client, p1, "Kelvin")
-    for amount in (10 ** 400, 10 ** 30, 2 ** 63):
-        r = client.post(f"/api/characters/{kid}/combat/action", headers=p1, json={"type": kind, "amount": amount})
-        assert r.status_code == 422, (amount, r.status_code)
-    for amount in (0, -1, 1.5, "abc", None):  # "10" e true passano per coercizione (Pydantic lax): innocuo
-        r = client.post(f"/api/characters/{kid}/combat/action", headers=p1, json={"type": kind, "amount": amount})
-        assert r.status_code == 422, amount
+@pytest.mark.parametrize("codice", ["HP", "MP", "SP"])
+def test_huge_correction_values(client, master, codice):
+    """D225 (prima: le quantità di «Danno», «Cura», «Spendi»): i valori di una rettifica fuori misura si rifiutano."""
+    from app import risorse
+    from app.db import SessionLocal
+    kid = cid(client, master, "Kelvin")
+    with SessionLocal() as db:
+        rid = risorse.per_codice(db, codice)["id"]
+    for valore in (10 ** 400, 10 ** 30, -1, "abc", None):
+        r = client.post("/api/rettifiche", headers=master,
+                        json={"portatore": {"tipo": "pg", "id": kid}, "risorsa_id": rid, "valore": valore})
+        assert r.status_code == 422, (valore, r.status_code)
 
 
 def test_huge_ints_in_master_patch(client, master):
@@ -122,7 +125,8 @@ def test_unicode_and_emoji(client, master, p1):
                                   '{"type":"damage","amount":5}}', "\xff\xfe"])
 def test_malformed_json(client, p1, body):
     kid = cid(client, p1, "Kelvin")
-    r = raw_post(client, f"/api/characters/{kid}/combat/action", p1, body.encode("utf-8", "surrogatepass")
+    # D224: la rotta di «Usa abilità» (prima quella di «Danno», che non c'è più, D225)
+    r = raw_post(client, f"/api/characters/{kid}/abilita", p1, body.encode("utf-8", "surrogatepass")
                  if isinstance(body, str) else body)
     assert r.status_code in (400, 422), r.status_code
     assert isinstance(r.json()["detail"], str)
@@ -131,15 +135,13 @@ def test_malformed_json(client, p1, body):
 def test_wrong_types_and_nonexistent_ids(client, master, p1):
     kid = cid(client, p1, "Kelvin")
     assert client.patch(f"/api/characters/{kid}", headers=p1, json=[1, 2]).status_code == 422
-    assert client.patch(f"/api/characters/{kid}", headers=p1, json={"resources": "full"}).status_code == 422
+    assert client.patch(f"/api/characters/{kid}", headers=master, json={"resources": "full"}).status_code == 422
     assert client.patch(f"/api/characters/{kid}", headers=p1, json={"combat": {"position": "Cielo"}}).status_code == 422
     assert client.patch(f"/api/characters/{kid}", headers=p1, json={"combat": {"position": "Mischia", "turn": 9}}).status_code == 422
     assert client.get("/api/characters/abc", headers=p1).status_code == 422
     assert client.get("/api/characters/-1", headers=p1).status_code == 404
     assert client.get(f"/api/characters/{2 ** 70}", headers=p1).status_code == 422  # prima: 500 (OverflowError SQLite)
     assert client.patch(f"/api/npcs/{2 ** 70}", headers=master, json={"name": "x"}).status_code == 422
-    assert client.delete(f"/api/characters/{kid}/combat/effects/99", headers=p1).status_code == 404
-    assert client.delete(f"/api/characters/{kid}/combat/effects/-1", headers=p1).status_code == 404
     assert client.patch("/api/npcs/999999", headers=master, json={"name": "x"}).status_code == 404
     assert client.patch("/api/issues/999999", headers=master, json={"resolved": True}).status_code == 404
     assert client.delete("/api/table/requests/999999", headers=master).status_code == 404
@@ -172,25 +174,20 @@ def test_master_patch_lists_edge_cases(client, master):
 
 # ---------------------------------------------------------------- risorse, morte, livello
 
-def test_resources_bounds(client, p1):
+def test_resources_bounds(client, master, p1):
+    """Le risorse scritte a mano sono del Master (D225): PATCH e rettifica restano fra 0 e il massimo."""
+    from conftest import rettifica
     kid = cid(client, p1, "Kelvin")
     url = f"/api/characters/{kid}"
     mx = {d["key"]: d["value"] for d in client.get(url, headers=p1).json()["derived"]}
-    assert client.patch(url, headers=p1, json={"resources": {"hp": -1, "mp": 0, "sp": 0}}).status_code == 422
-    assert client.patch(url, headers=p1, json={"resources": {"hp": mx["hp"] + 1, "mp": 0, "sp": 0}}).status_code == 422
-    assert client.patch(url, headers=p1, json={"resources": {"hp": 1, "mp": 0, "sp": 0, "ki": 5}}).status_code == 422
-    r = client.patch(url, headers=p1, json={"resources": {"hp": 0, "mp": 0, "sp": 0}})
+    assert client.patch(url, headers=master, json={"resources": {"hp": -1, "mp": 0, "sp": 0}}).status_code == 422
+    assert client.patch(url, headers=master, json={"resources": {"hp": mx["hp"] + 1, "mp": 0, "sp": 0}}).status_code == 422
+    assert client.patch(url, headers=master, json={"resources": {"hp": 1, "mp": 0, "sp": 0, "ki": 5}}).status_code == 422
+    assert client.patch(url, headers=p1, json={"resources": {"hp": 0, "mp": 0, "sp": 0}}).status_code == 403
+    r = client.patch(url, headers=master, json={"resources": {"hp": 0, "mp": 0, "sp": 0}})
     assert r.status_code == 200 and r.json()["resources"]["hp"] == 0
-    # danno oltre gli HP: resta 0
-    r = client.post(f"{url}/combat/action", headers=p1, json={"type": "damage", "amount": 10 ** 9})
-    assert r.status_code == 200 and r.json()["resources"]["hp"] == 0
-    # spendere più di quanto si ha
-    r = client.post(f"{url}/combat/action", headers=p1, json={"type": "spend_mp", "amount": 1})
-    assert r.status_code == 422
-    r = client.post(f"{url}/combat/action", headers=p1, json={"type": "spend_ki", "amount": 1})
-    assert r.status_code == 422  # Kelvin non ha KI
-    r = client.post(f"{url}/combat/action", headers=p1, json={"type": "heal", "amount": 10 ** 9})
-    assert r.status_code == 200 and r.json()["resources"]["hp"] == mx["hp"]
+    rettifica(client, master, kid, "KI", 1, atteso=422)  # Kelvin non ha KI
+    assert rettifica(client, master, kid, "HP", 10 ** 9)["character"]["resources"]["hp"] == mx["hp"]
 
 
 def test_death_at_low_level_and_repeated(client, p1):
@@ -224,7 +221,7 @@ def test_status_bounds(client, master, p1):
         assert client.post(url, headers=master, json={"status": "Veleno", "valore": valore}).status_code == 422
     # la vecchia rotta degli effetti scritti a mano non c'è più
     assert client.post(f"/api/characters/{kid}/combat/effects", headers=p1,
-                       json={"name": "X", "kind": "good", "turns": 1}).status_code == 405
+                       json={"name": "X", "kind": "good", "turns": 1}).status_code in (404, 405)
 
 
 # ---------------------------------------------------------------- equipaggiamento

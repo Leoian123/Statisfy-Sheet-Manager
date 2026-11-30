@@ -104,11 +104,13 @@ def test_create_character_invalid(client, p2):
 
 def test_patch_permissions(client, master, p1):
     kid = kelvin_id(client, p1)
-    r = client.patch(f"/api/characters/{kid}", json={"resources": {"hp": 100, "mp": 100, "sp": 100},
-                                                      "combat": {"position": "Coperto"}}, headers=p1)
-    assert r.status_code == 200
-    assert r.json()["resources"] == {"hp": 100, "mp": 100, "sp": 100}
-    assert r.json()["combat"]["position"] == "Coperto"
+    # D225: il giocatore non cambia a mano le sue risorse; la posizione sì
+    r = client.patch(f"/api/characters/{kid}", json={"resources": {"hp": 100, "mp": 100, "sp": 100}}, headers=p1)
+    assert r.status_code == 403
+    r = client.patch(f"/api/characters/{kid}", json={"combat": {"position": "Coperto"}}, headers=p1)
+    assert r.status_code == 200 and r.json()["combat"]["position"] == "Coperto"
+    r = client.patch(f"/api/characters/{kid}", json={"resources": {"hp": 100, "mp": 100, "sp": 100}}, headers=master)
+    assert r.status_code == 200 and r.json()["resources"] == {"hp": 100, "mp": 100, "sp": 100}
     assert client.patch(f"/api/characters/{kid}", json={"level": 99}, headers=p1).status_code == 403
     assert client.patch(f"/api/characters/{kid}", json={"name": "Pippo"}, headers=master).status_code == 422
     r = client.patch(f"/api/characters/{kid}", json={"combat": {"position": "Altrove"}}, headers=p1)
@@ -144,28 +146,21 @@ def dai_status(client, master, pid, nome, **kw):
     return r.json()
 
 
-def test_combat_damage_with_shield(client, master, p1):
+def test_a_correction_ignores_the_shield_and_the_old_board_buttons_are_gone(client, master, p1):
+    """D225 (prima: il danno dato a mano consumava lo Scudo): la rettifica del Master porta la risorsa al numero
+    deciso al tavolo, senza regole in mezzo; «Danno», «Cura» e «Spendi» della plancia non ci sono più."""
+    from conftest import rettifica
     kid = kelvin_id(client, p1)
     dai_status(client, master, kid, "Scudo", valore=50, durata_s=18)  # lo scudo è uno status addosso (D52)
-    url = f"/api/characters/{kid}/combat/action"
-    r = client.post(url, json={"type": "damage", "amount": 30}, headers=p1).json()
+    r = rettifica(client, master, kid, "HP", 2380)["character"]
     shield = next(e for e in r["status"] if e["nome"] == "Scudo")
-    assert shield["valore"] == 20 and "scudo" in shield["flags"] and r["resources"]["hp"] == 2410
-    assert r["combat"]["log"][-1].endswith("Scudo assorbe 30 danni.")
-    r = client.post(url, json={"type": "damage", "amount": 100}, headers=p1).json()
-    assert all(e["nome"] != "Scudo" for e in r["status"])
-    assert r["combat"]["log"][-2].endswith("Scudo assorbe 20 danni e si dissolve.")
-    assert r["resources"]["hp"] == 2410 - 80
-    assert r["combat"]["log"][-1].startswith("T1 · Subiti 80 danni")
-    r = client.post(url, json={"type": "damage", "amount": 99999}, headers=p1).json()
-    assert r["resources"]["hp"] == 0
-    r = client.post(url, json={"type": "heal", "amount": 99999}, headers=p1).json()
-    assert r["resources"]["hp"] == 2890
-    assert client.post(url, json={"type": "spend_mp", "amount": 641}, headers=p1).status_code == 422
-    r = client.post(url, json={"type": "spend_mp", "amount": 40}, headers=p1)
-    assert r.json()["resources"]["mp"] == 600
-    r = client.post(url, json={"type": "damage", "amount": 0}, headers=p1)
-    assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+    assert shield["valore"] == 50 and r["resources"]["hp"] == 2380  # lo scudo non assorbe una rettifica
+    assert r["combat"]["log"][-1].endswith("Rettifica del Master: HP 2.410 → 2.380.")
+    assert rettifica(client, master, kid, "HP", 99999)["character"]["resources"]["hp"] == 2890  # mai oltre il massimo
+    assert rettifica(client, master, kid, "MP", 600)["dopo"] == 600
+    rettifica(client, p1, kid, "HP", 1, atteso=403)
+    for corpo in ({"type": "damage", "amount": 30}, {"type": "heal", "amount": 1}, {"type": "spend_mp", "amount": 1}):
+        assert client.post(f"/api/characters/{kid}/combat/action", json=corpo, headers=p1).status_code in (404, 405)
 
 
 def test_end_turn(client, master, p1):
@@ -180,22 +175,21 @@ def test_end_turn(client, master, p1):
     assert r["combat"]["turn"] == 2
     assert {e["nome"]: (e["turni"], e["valore"]) for e in r["status"]} == {"Sanguinamento": (1, 3), "Scudo": (2, 47)}
     assert r["combat"]["log"][-1].endswith("Status terminati: Potenziato.")
-    assert {c["name"]: c["turns"] for c in r["combat"]["cooldowns"]} == {"Comando: Battaglia": 1,
-                                                                         "Comando: Sottomissione": 3}
+    assert r["combat"]["cooldowns"] == []  # i promemoria scritti a mano di prima non ci sono più (revisione 0058)
     # senza lo scudo l'emorragia arriva agli HP
     scudo = next(e["id"] for e in r["status"] if e["nome"] == "Scudo")
     assert client.delete(f"/api/status/istanze/{scudo}", headers=master).status_code == 200
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
     assert r["resources"]["hp"] == 2407 and r["resources"]["mp"] == 910
     assert r["status"] == []  # l'ultimo scatto arriva insieme alla scadenza
-    assert r["combat"]["log"][-3:] == ["T2 · Sanguinamento: −3 HP.", "T2 · Status terminati: Sanguinamento.",
-                                       "T2 · Di nuovo pronte: Comando: Battaglia."]
-    assert [c["name"] for c in r["combat"]["cooldowns"]] == ["Comando: Sottomissione"]
+    assert r["combat"]["log"][-2:] == ["T2 · Sanguinamento: −3 HP.", "T2 · Status terminati: Sanguinamento."]
 
 
-def test_old_effects_can_only_be_removed_and_reset_keeps_statuses(client, master, p1):
-    """D52: la plancia non ha più un elenco di «effetti». Non se ne creano (la rotta non c'è più); quelli rimasti nei
-    dati si vedono e si possono solo togliere. «Nuovo scontro» non tocca né quelli né gli status (D50)."""
+def test_old_effects_are_gone_and_reset_keeps_statuses(client, master, p1):
+    """D52 e revisione 0058 (prima: gli «effetti» rimasti nei dati si vedevano e si toglievano uno a uno): la plancia
+    non ha un elenco di «effetti»; quelli scritti prima non agiscono e non si mostrano, e le rotte non ci sono più.
+    «Nuovo scontro» non tocca gli status (D50)."""
+    from conftest import rettifica
     from sqlalchemy.orm.attributes import flag_modified
 
     from app.db import SessionLocal
@@ -203,7 +197,7 @@ def test_old_effects_can_only_be_removed_and_reset_keeps_statuses(client, master
     kid = kelvin_id(client, p1)
     r = client.post(f"/api/characters/{kid}/combat/effects",
                     json={"name": "Veleno", "kind": "bad", "turns": 2, "hpPerTurn": -10}, headers=p1)
-    assert r.status_code == 405
+    assert r.status_code in (404, 405)  # la rotta non c'è più
     assert "effects" not in client.get(f"/api/characters/{kid}", headers=p1).json()["combat"]
     with SessionLocal() as db:  # com'erano scritti prima del passo 6c-2
         c = db.get(Character, kid)
@@ -214,28 +208,15 @@ def test_old_effects_can_only_be_removed_and_reset_keeps_statuses(client, master
         flag_modified(c, "combat")
         db.commit()
     dai_status(client, master, kid, "Stordito", durata_s=60)
-    # non agiscono più: il danno non passa dal vecchio scudo e la fine turno non li fa scalare né togliere HP
-    r = client.post(f"/api/characters/{kid}/combat/action", json={"type": "damage", "amount": 10}, headers=p1).json()
-    assert r["resources"]["hp"] == 2400
+    # non agiscono: una rettifica non passa dal vecchio scudo e la fine turno non toglie HP; non si mostrano
+    r = rettifica(client, master, kid, "HP", 2400)["character"]
+    assert r["resources"]["hp"] == 2400 and "effects" not in r["combat"]
     r = client.post(f"/api/characters/{kid}/combat/end-turn", headers=p1).json()
-    assert r["resources"]["hp"] == 2400 and [(e["name"], e["turns"]) for e in r["combat"]["effects"]] == [
-        ("Emorragia", 2), ("Scudo Magico", 3), ("Concentrazione", 1)]
-    r = client.delete(f"/api/characters/{kid}/combat/effects/0", headers=p1).json()
-    assert r["combat"]["effects"][0]["name"] == "Scudo Magico"
-    assert client.delete(f"/api/characters/{kid}/combat/effects/9", headers=p1).status_code == 404
-    # il client dice quale effetto vede: se la lista è cambiata in un'altra sessione, 409 e nessuna rimozione
-    eff = client.get(f"/api/characters/{kid}", headers=p1).json()["combat"]["effects"]
-    r = client.delete(f"/api/characters/{kid}/combat/effects/0?name=Non%20questo", headers=p1)
-    assert r.status_code == 409
-    assert client.get(f"/api/characters/{kid}", headers=p1).json()["combat"]["effects"] == eff
-    r = client.delete(f"/api/characters/{kid}/combat/effects/0?name={eff[0]['name']}", headers=p1)
-    assert r.status_code == 200 and len(r.json()["combat"]["effects"]) == len(eff) - 1
+    assert r["resources"]["hp"] == 2400 and "effects" not in r["combat"]
+    assert client.delete(f"/api/characters/{kid}/combat/effects/0", headers=p1).status_code in (404, 405)
     r = client.post(f"/api/characters/{kid}/combat/reset", headers=p1).json()
     assert r["combat"]["turn"] == 1 and r["combat"]["log"] == [] and r["combat"]["cooldowns"] == []
-    assert [e["name"] for e in r["combat"]["effects"]] == ["Concentrazione"]  # restano finché qualcuno non li toglie
     assert [(e["nome"], e["durata_s"]) for e in r["status"]] == [("Stordito", 54)]  # gli status vivono sul personaggio
-    r = client.delete(f"/api/characters/{kid}/combat/effects/0", headers=p1).json()
-    assert "effects" not in r["combat"]
 
 
 def test_death(client, p1):
@@ -302,24 +283,20 @@ def test_master_creates_for_player(client, master):
 
 
 def test_two_sessions_no_lost_resource_update(client, master, p1):
-    """Il Master toglie HP mentre la plancia del giocatore è aperta con valori vecchi: il recupero MP/SP del
-    giocatore (relativo, o PATCH con la sola risorsa cambiata) non deve riscrivere gli HP che non ha toccato."""
+    """Due rettifiche del Master una dopo l'altra (D225): ognuna scrive solo la sua risorsa, e non riscrive quelle
+    che non ha toccato. Il giocatore non cambia a mano le sue risorse."""
+    from conftest import rettifica
     kid = kelvin_id(client, p1)
-    url = f"/api/characters/{kid}/combat/action"
-    r = client.post(url, json={"type": "damage", "amount": 500}, headers=master).json()
-    hp = r["resources"]["hp"]
+    hp = rettifica(client, master, kid, "HP", 2410 - 500)["character"]["resources"]["hp"]
     assert hp == 2410 - 500
-    # il giocatore recupera MP con il +: relativo al valore salvato, fino al massimo, senza riga nel registro
-    log_before = r["combat"]["log"]
-    r = client.post(url, json={"type": "restore_mp", "amount": 100}, headers=p1).json()
+    r = rettifica(client, master, kid, "MP", 740)["character"]
     assert r["resources"] == {"hp": hp, "mp": 740, "sp": 2900}
-    assert r["combat"]["log"] == log_before
-    r = client.post(url, json={"type": "restore_sp", "amount": 99999}, headers=p1).json()
+    r = rettifica(client, master, kid, "SP", 99999)["character"]
     assert r["resources"]["sp"] == 3360 and r["resources"]["hp"] == hp
-    assert client.post(url, json={"type": "restore_ki", "amount": 10}, headers=p1).status_code == 422
-    # PATCH parziale: le risorse non inviate restano quelle salvate
-    r = client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 100}}, headers=p1)
+    rettifica(client, master, kid, "KI", 10, atteso=422)  # Kelvin non ha il KI
+    # PATCH parziale del Master: le risorse non inviate restano quelle salvate
+    r = client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 100}}, headers=master)
     assert r.status_code == 200, r.text
     assert r.json()["resources"] == {"hp": hp, "mp": 100, "sp": 3360}
-    r = client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 99999}}, headers=p1)
-    assert r.status_code == 422
+    assert client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 99999}}, headers=master).status_code == 422
+    assert client.patch(f"/api/characters/{kid}", json={"resources": {"mp": 1}}, headers=p1).status_code == 403

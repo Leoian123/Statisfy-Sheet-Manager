@@ -25,6 +25,8 @@ import { tempoApi, type PortatoreTempo } from "../api/tempo";
 import { nRes } from "../lib/format";
 import { UNITA_RIPOSO, durataRiposo, righeRiposo, secondiRiposo } from "../lib/riposo";
 import { BattleBanner } from "../components/combat/BattleBanner";
+import { Gesto } from "../components/combat/Gesto";
+import { Rettifica } from "../components/Rettifica";
 import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
 import "../styles/forge.css";
 import "../styles/plancia.css";
@@ -252,6 +254,8 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
         </div>
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>
+        {/* D224: il Master fa agire chiunque della lista unica, su uno o più bersagli */}
+        <div className="pl-gesto"><Gesto master onDone={onChanged} /></div>
         <span className="xs muted">Bordo rosso sotto il 30% di HP. Passa sopra a un PG (o toccalo) per le altre risorse e gli stati attivi.</span>
       </div>
     </section>
@@ -261,8 +265,6 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
 interface PcProps { p: BoardPc; last: Roll | null; open: number; onAsk: (id: number) => void; onAssign: (id: number) => void; onChanged: () => void }
 function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const hp = p.resources.hp ?? 0;
   const low = pct(hp, p.maxes.hp) < 30;
@@ -272,17 +274,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
     try {
       await api.patchCharacter(p.id, { resources: p.maxes });
       toast("SISTEMA", [`${p.name}: risorse al massimo.`]);
-      setOpen(false); onChanged();
-    } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
-  }
-  async function act(type: "damage" | "heal") {
-    const n = Math.round(Number(amount));
-    if (!n || n < 0) return;
-    setBusy(true);
-    try {
-      await api.combatAction(p.id, type, n);
-      toast("COMBAT", [`${p.name}: ${type === "damage" ? "−" : "+"}${ni(n)} HP.`]);
-      setAmount(""); setOpen(false); onChanged();
+      onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
   const tip = <>
@@ -307,24 +299,14 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
           Ultimo tiro: {last ? <><b className={`num${last.crit ? " pl-gold" : " pl-fg"}`}>{nf(last.total)}</b> <CritChip crit={last.crit} /></> : "—"}</span>
         <button type="button" className="btn" onClick={() => onAsk(p.id)}>{openReqs ? `Richiesta aperta (${openReqs})` : "Chiedi un tiro"}</button>
       </div>
-      {open ? (
-        <div className="pl-dmg">
-          <label className="pl-sr" htmlFor={`pl-amt-${p.id}`}>Quantità per {p.name}</label>
-          <input id={`pl-amt-${p.id}`} className="input num" type="number" inputMode="numeric" min={1} placeholder="HP" value={amount} onChange={(e) => setAmount(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); act(e.shiftKey ? "heal" : "damage"); } else if (e.key === "Escape") setOpen(false); }}
-            title="Invio = Danno · Maiusc+Invio = Cura · Esc chiude" autoFocus />
-          <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("damage")}>Danno</button>
-          <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("heal")}>Cura</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Correzione a mano: tutte le risorse di ${p.name} al massimo. Non è un riposo: il tempo non passa, status e ricariche restano`}>Al massimo</button>
-          <button type="button" className="btn ghost icon" aria-label="Chiudi" onClick={() => setOpen(false)}>✕</button>
-        </div>
-      ) : (
-        <div className="pl-pc-act">
-          <button type="button" className="btn" onClick={() => setOpen(true)}>Danno / cura</button>
-          <button type="button" className="btn" onClick={() => onAssign(p.id)}>Assegna</button>
-          <Link className="btn ghost" to={`/personaggi/${p.id}`} aria-label={`Scheda di ${p.name}`}>Scheda</Link>
-        </div>
-      )}
+      <div className="pl-pc-act">
+        {/* D225: un numero deciso al tavolo è una rettifica del Master, senza regole in mezzo */}
+        <Rettifica portatore={{ tipo: "pg", id: p.id }} risorse={p.risorse.map((x) => ({ id: x.id, nome: x.codice, cur: x.cur, max: x.max }))}
+          onDone={(out) => { toast("SISTEMA", [`${p.name}: ${out.risorsa.codice} ${nRes(out.prima)} → ${nRes(out.dopo)} (rettifica del Master).`]); onChanged(); }} />
+        <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Rettifica: tutte le risorse di ${p.name} al massimo. Non è un riposo: il tempo non passa, status e ricariche restano`}>Al massimo</button>
+        <button type="button" className="btn" onClick={() => onAssign(p.id)}>Assegna</button>
+        <Link className="btn ghost" to={`/personaggi/${p.id}`} aria-label={`Scheda di ${p.name}`}>Scheda</Link>
+      </div>
     </article>
   );
 }

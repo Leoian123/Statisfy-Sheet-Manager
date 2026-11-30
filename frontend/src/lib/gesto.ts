@@ -1,0 +1,50 @@
+/* Il gesto unico (D224): chi usa quale abilità su quali bersagli, stimato o applicato. Qui solo ciò che non dipende
+   dalla pagina: la forma delle entità, il lato proposto per un bersaglio, il testo di una stima. Il conto lo fa il
+   server con il motore; il client non rifà nulla. */
+
+export type TipoEntita = "pg" | "npc" | "creatura" | "voce";
+
+/** Una voce della lista unica delle entità (PG, PNG, esemplari di creature). */
+export interface Entita {
+  tipo: Exclude<TipoEntita, "voce">; id: number; nome: string; livello: number; sotto: string; hp: number; hp_max: number;
+}
+
+/** Un bersaglio come lo riceve il server: un'entità della lista, oppure «a voce». `lato` = da che parte sta rispetto
+ *  a chi agisce; vuoto = quello dell'abilità. */
+export interface BersaglioGesto {
+  tipo: TipoEntita; id?: number; lato?: "alleato" | "nemico";
+  nome?: string; hp?: number; difesa?: number; evasione?: number; resistenza?: number;
+  livello?: number; rarita?: string; taglia?: string;
+}
+
+/** Il lato dell'abilità (dal suo primo effetto). */
+export type LatoAbilita = "se" | "alleato" | "nemico" | "qualsiasi";
+
+/** La chiave di un'entità nella pagina («pg:1», «voce»). */
+export const chiaveEntita = (b: { tipo: TipoEntita; id?: number }): string => (b.tipo === "voce" ? "voce" : `${b.tipo}:${b.id}`);
+
+/** Il lato proposto per un bersaglio scelto: un PG sta con chi agisce, il resto contro, salvo un'abilità solo per
+ *  alleati (allora è un alleato chiunque sia). Il giocatore e il Master possono sempre cambiarlo. */
+export function latoProposto(tipo: TipoEntita, lato: LatoAbilita): "alleato" | "nemico" {
+  if (lato === "se" || lato === "alleato") return "alleato";
+  if (lato === "nemico") return "nemico";
+  return tipo === "pg" ? "alleato" : "nemico";
+}
+
+/** Serve scegliere un bersaglio? Non per ciò che si fa su di sé. */
+export const serveBersaglio = (lato: LatoAbilita): boolean => lato !== "se";
+
+const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
+
+/** «120–180 danno, 0–5 cura»: la stima di un bersaglio da leggere. */
+export function testoStima(s: Record<string, [number, number]>): string {
+  return Object.entries(s)
+    .map(([k, [lo, hi]]) => `${lo === hi ? ni(lo) : `${ni(lo)}–${ni(hi)}`} ${k}`)
+    .join(", ");
+}
+
+/** Aggiunge o toglie un bersaglio dalla scelta (una volta sola per entità). */
+export function alterna(scelti: BersaglioGesto[], b: BersaglioGesto): BersaglioGesto[] {
+  const k = chiaveEntita(b);
+  return scelti.some((x) => chiaveEntita(x) === k) ? scelti.filter((x) => chiaveEntita(x) !== k) : [...scelti, b];
+}

@@ -837,9 +837,10 @@ def test_a_value_is_never_read_above_a_lowered_maximum(client, master, p1):
     hp_max = next(r for r in c["risorse"] if r["codice"] == "HP")["max"]
     assert hp_max == pytest.approx(next(r for r in prima["risorse"] if r["codice"] == "HP")["max"] / 2)
     assert c["resources"]["hp"] == hp_max
-    r = client.patch(f"/api/characters/{kid}", json={"resources": c["resources"]}, headers=p1)   # ciò che legge lo può salvare
+    # ciò che si legge lo si può salvare (D225: le risorse a mano sono del Master)
+    r = client.patch(f"/api/characters/{kid}", json={"resources": c["resources"]}, headers=master)
     assert r.status_code == 200, r.text
-    r = client.patch(f"/api/characters/{kid}", json={"resources": {**c["resources"], "hp": hp_max + 1}}, headers=p1)
+    r = client.patch(f"/api/characters/{kid}", json={"resources": {**c["resources"], "hp": hp_max + 1}}, headers=master)
     assert r.status_code == 422 and "HP oltre il massimo" in r.json()["detail"]
     togli(client, master, ist)
     assert scheda(client, p1, kid)["resources"]["hp"] == hp_max   # tolto lo status il massimo torna, i punti persi no

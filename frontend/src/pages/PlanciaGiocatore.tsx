@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, errorText } from "../api/client";
-import type { Character, CombatActionType, Roll, RollCall, RollMod, RollRequest } from "../api/types";
+import type { Character, Roll, RollCall, RollMod, RollRequest } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
@@ -90,7 +90,6 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   const [pollErr, setPollErr] = useState<string | null>(null);
   const [sound, toggleSound] = useDiceSound();
   const [fast, toggleFast] = useFastRoll();
-  const [amt, setAmt] = useState("50");
   const { busy, error: actErr, run } = useBusy();
   const tray = useRef<DiceTrayHandle>(null);
   const rollBtn = useRef<HTMLButtonElement>(null);
@@ -145,13 +144,6 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
     if (out) setChar(out);
     return out;
   }, [run, setChar]);
-  const amount = Math.floor(Number(amt));
-  const onAction = (type: CombatActionType, risorsaId?: number) => {
-    if (Number.isFinite(amount) && amount > 0) apply(() => api.combatAction(c.id, type, amount, risorsaId));
-  };
-  const onSpend = (risorsaId: number) => onAction("spend", risorsaId);
-  // Recupero relativo calcolato dal server sul valore salvato: non riscrive le risorse cambiate da un'altra sessione
-  const onRestore = (risorsaId: number) => onAction("restore", risorsaId);
   const onPosition = (p: string) => apply(() => api.patchCharacter(c.id, { combat: { position: p } }));
 
   /* ---------- Tiro ---------- */
@@ -247,8 +239,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   return (
     <div className="pg-root" data-tab={tab}>
       <BattleBanner charId={c.id} />
-      <PlayerHud c={c} amt={amt} setAmt={setAmt} busy={busy} error={actErr} positions={positions}
-        onAction={onAction} onSpend={onSpend} onRestore={onRestore} onPosition={onPosition} />
+      <PlayerHud c={c} busy={busy} error={actErr} positions={positions} onPosition={onPosition}
+        master={user?.role === "master"} onRettifica={setChar} />
 
       <div className="seg pg-tabs" role="group" aria-label="Sezione della plancia">
         <button type="button" aria-pressed={tab === "tiro"} onClick={() => setTab("tiro")}>Tiro</button>
@@ -312,7 +304,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
 
         <div className="stack pg-side">
           <div className="pg-sec sec-combattimento pg-combat-wrap">
-            <CombatPanel c={c} busy={busy} amt={amt} setAmt={setAmt} apply={apply} onDied={refreshChars}
+            <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars}
               open={open || phone} onToggle={phone ? undefined : toggleOpen} />
           </div>
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
