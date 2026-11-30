@@ -170,6 +170,19 @@ def test_the_author_of_a_status_is_found_by_who_caused_it():
     assert E.autore_di(s, a, {"fonte": "x", "usata_da_pg": 3}) is None
 
 
+def test_without_author_nobody_kills():
+    """D222: se uno status di cui non si sa chi l'ha messo uccide il portatore, nessuno ha ucciso: non si accoda
+    «uccide» e nessuno lo ricorda; «muore» sì."""
+    a = E.combatant("a", "A", "alleati", 10)
+    s = E.new_state([a, E.combatant("b", "B", "nemici", 10)])
+    ctx = E.Ctx(s, None, None)
+    a["hp"] = 0
+    E.check_death(ctx, a, a, 10, autore=False)
+    assert a["vivo"] is False
+    assert "uccide" not in [e[0] for e in ctx.queue] and "muore" in [e[0] for e in ctx.queue]
+    assert not any(x["ev"] == "uccide" for x in a.get("storico") or [])
+
+
 # ================================================================ D221 — inizio e fine turno solo in scontro
 
 def test_turn_start_and_turn_end_triggers_do_not_fire_when_time_passes_out_of_fights(client, master):

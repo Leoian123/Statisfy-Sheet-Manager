@@ -2432,6 +2432,16 @@ Domanda 2 del pacchetto E. Precisa D214.
 Domanda 3 del pacchetto E. Conferma.
 - Gli inneschi «a inizio turno» e «a fine turno» scattano solo in scontro, dove ci sono turni; il tempo che passa fuori dagli scontri non li fa scattare.
 
+## D222 — Senza autore nessuno uccide
+
+Domanda 1 del pacchetto F (DA_RIVEDERE «Già deciso, pacchetto F»). Conferma la scelta 3611; precisa D220.
+- Se uno status di cui non si sa chi l'ha messo uccide il portatore, nessuno ha ucciso: «quando uccidi» non scatta.
+
+## D223 — Uno status applicato a chi lo ha come tratto vive a parte
+
+Domanda 2 del pacchetto F. Conferma la scelta 3631.
+- Lo stesso status applicato a chi lo ha già come tratto nasce come istanza a parte: il tratto resta com'è, l'altro vive e scade per conto suo, e agiscono tutti e due. Esempio: un troll con «Rigenerazione» di razza riceve «Rigenerazione» da un chierico per un minuto; per quel minuto curano tutte e due.
+
 ---
 
 ## Scelte tecniche

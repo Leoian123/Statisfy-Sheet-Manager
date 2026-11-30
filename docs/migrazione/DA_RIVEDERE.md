@@ -1330,6 +1330,8 @@ Revisione `0056`. Scelte tecniche 3550–3580 in DECISIONI; test in `test_pacche
 
 ## Già deciso, pacchetto F
 
+**Con risposta il 30/11: D222 e D223, entrambe confermano il programma.**
+
 Revisione `0057`. Scelte tecniche 3600–3642 in DECISIONI; test in `test_pacchetto_f.py` e in `frontend/tests/riposo.test.ts`. Fatte D219, D220; D221 è una conferma, provata da un test; fatti i punti di REGOLE «tempo e durate», «Da fare nel programma» (un innesco fuori dagli scontri cambia ogni risorsa e legge le statistiche di combattimento; un tratto scatta e agisce fuori dagli scontri; le righe degli inneschi tornano con «Il tempo passa»). Domande per l'autore, con l'ipotesi che il programma adotta senza risposta:
 
 1. **«Quando uccidi» e lo status senza autore** (D220, scelta 3611). D220 dice che senza un autore il portatore non conta come chi colpisce, e nomina «quando colpisci». Il programma tratta allo stesso modo «quando uccidi»: se il Veleno dato dal Master porta il PG a zero, il suo «quando uccidi» non scatta (scattano «quando muore» e gli inneschi degli alleati). Al tavolo: un PG con «quando uccidi: cura 20» non si cura morendo del proprio veleno. Ipotesi adottata: così. Domanda: va bene?
