@@ -107,6 +107,47 @@ def scrivi_posizione(p: Portatore, posizione: str) -> bool:
     return True
 
 
+def annota(p: Portatore, riga: str) -> None:
+    """Una riga nel registro della plancia del portatore (chi non ha una plancia non lo conserva)."""
+    if not hasattr(p, "combat"):
+        return
+    combat = copy.deepcopy(p.combat or {})
+    rules.add_log(combat, riga)
+    p.combat = combat
+    flag_modified(p, "combat")
+
+
+def creature_da_righe(rows: list[dict], ref="x", k: int = 0, taken: set | None = None, esemplare=None) -> list[dict]:
+    """Combattenti dalle righe di creature di un incontro (nome, numero, livello, rarità, taglia; vita e danno dalla
+    scala se non sono scritti). `taken` = id già usati (scontro in corso): si salta oltre. `esemplare(specie, nome,
+    livello, specie_id)` = chi salva l'esemplare e ne ritorna l'id: in uno scontro ogni creatura è un esemplare salvato
+    e il combattente ne porta l'id in `creatura_id`. Senza (un bersaglio «a voce» descritto come una creatura) non si
+    salva nulla."""
+    out = []
+    taken = set(taken or ())
+    for row in rows:
+        n = max(0, int(rules.num(row.get("count")) or 1))
+        hp = rules.num(row.get("hp")) or rules.creature(row.get("level"), row.get("rarity"), row.get("size"))["hp"]
+        dmg = rules.num(row.get("dmg")) or rules.creature(row.get("level"), row.get("rarity"), row.get("size"))["dmg"]
+        lv = rules.num(row.get("level"))
+        for i in range(n):
+            k += 1
+            while f"n{k}" in taken:
+                k += 1
+            specie = name = str(row.get("name") or "Creatura").strip()[:60]
+            if n > 1:
+                name += f" {chr(65 + i) if i < 26 else i + 1}"
+            cb = E.combatant(f"n{k}", name, "nemici", hp, arma=[rules.js_round(dmg * 0.8), rules.js_round(dmg * 1.2)],
+                             stat_vals={"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5,
+                                        "iniziativa": 10 + lv / 10},
+                             rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
+                             taglia=str(row.get("size") or "Normale"))
+            if esemplare is not None:
+                cb["creatura_id"] = esemplare(specie, name, int(lv), row.get("creatura_id"))
+            out.append(cb)
+    return out
+
+
 def _valori(p: Portatore, ri: dict) -> tuple[dict, dict, dict]:
     """Statistiche di combattimento dalla funzione unica (passo 8); un esemplare non ne ha (D205)."""
     return rules.valori_scheda(ri) if _ha_abilita(p) else ({}, {}, {})

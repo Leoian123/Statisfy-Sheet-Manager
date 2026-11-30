@@ -1,0 +1,120 @@
+"""D224: un solo gesto, *chi* usa *quale abilità* su *uno o più bersagli*, stimato o applicato (app/gesto.py,
+`POST /api/gesto`). Chi agisce e i bersagli sono voci di un'unica lista di entità; il Master vede tutto e fa agire
+chiunque, un giocatore agisce con il suo PG."""
+from sqlalchemy import select
+
+from conftest import dai_abilita, login
+
+from app.db import SessionLocal
+from app.mech_templates import TEMPLATES, E as EFF, F, M
+from app.models import Npc, StatusIstanza
+
+TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
+COLPO = M(EFF("danno", F("fissa", tipo="fisico", min=50)), tipo="skill", mp=0, tiro_colpire=False)
+VELENO = M(EFF("status_applica", status="Veleno", valore=5, turni=3, forma="area", bers={"n": 5}), tipo="skill", mp=0,
+           tiro_colpire=False)
+
+
+def chiave(client, master, pid, nome, mech, portatore="pg") -> str:
+    return dai_abilita(client, master, pid, nome, mech, grado=3, portatore=portatore)["chiave"]
+
+
+def gesto(client, h, atteso=200, **corpo) -> dict:
+    r = client.post("/api/gesto", json=corpo, headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
+def _hp(client, master, pid) -> float:
+    return client.get(f"/api/characters/{pid}", headers=master).json()["resources"]["hp"]
+
+
+def _esemplare(client, master, nome="Bandito") -> int:
+    r = client.post("/api/scontri", json={"pg_ids": [3], "creature": [{"name": nome, "level": 80, "rarity": "Raro"}]},
+                    headers=master)
+    assert r.status_code == 200, r.text
+    return next(c["creatura_id"] for c in r.json()["state"]["combattenti"].values() if c.get("creatura_id"))
+
+
+def test_the_estimate_changes_nothing_and_the_application_hits_every_target(client, master):
+    """Stima: minimo e massimo per ogni bersaglio, nessuna tabella cambia. Applica: tutti i bersagli scelti
+    ricevono l'effetto (un esemplare e un PG), e gli status restano sulle loro righe."""
+    k = chiave(client, master, 1, "Nube velenosa", VELENO)
+    eid = _esemplare(client, master)
+    bersagli = [{"tipo": "creatura", "id": eid}, {"tipo": "pg", "id": 2, "lato": "nemico"}]
+    s = gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=bersagli, modo="stima")
+    assert [b["nome"] for b in s["bersagli"]][0] == "Bandito" and len(s["bersagli"]) == 2
+    with SessionLocal() as db:
+        assert not list(db.scalars(select(StatusIstanza)))
+    out = gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=bersagli, modo="applica")
+    assert out["character"]["id"] == 1 and len(out["bersagli"]) == 2
+    with SessionLocal() as db:
+        righe = list(db.scalars(select(StatusIstanza)))
+        assert {(r.creatura_id, r.pg_id) for r in righe} == {(eid, None), (None, 2)}
+        assert all(r.usata_da_pg_id == 1 for r in righe)
+
+
+def test_a_png_acts_and_a_png_is_a_target(client, master):
+    """D224: un PNG è un'entità come le altre: agisce (il Master lo fa agire) ed è un bersaglio."""
+    from app import risorse
+    with SessionLocal() as db:
+        n = Npc(name="Oste", level=3)
+        db.add(n)
+        db.flush()
+        risorse.assegna(db, n, risorse.per_codice(db, "HP")["id"], attuale=40)
+        db.commit()
+        npc = n.id
+    k = chiave(client, master, npc, "Colpo secco", COLPO, portatore="npc")
+    prima = _hp(client, master, 1)
+    out = gesto(client, master, chi={"tipo": "npc", "id": npc}, abilita=k, bersagli=[{"tipo": "pg", "id": 1}],
+                modo="applica")
+    assert "character" not in out and _hp(client, master, 1) < prima
+    k2 = chiave(client, master, 1, "Colpo secco", COLPO)
+    s = gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=k2, bersagli=[{"tipo": "npc", "id": npc}])
+    assert s["bersagli"][0]["stima"]["danno"][0] > 0
+
+
+def test_the_list_is_a_filter_of_the_same_entities(client, master):
+    """D224: il Master vede tutto il catalogo e fa agire chiunque; il giocatore agisce solo con il suo PG e non vede
+    i PNG fra i bersagli."""
+    m = client.get("/api/gesto/entita", headers=master).json()
+    assert {e["tipo"] for e in m["chi"]} >= {"pg", "npc"} and any(e["tipo"] == "npc" for e in m["bersagli"])
+    p1 = login(client, "giocatore1")
+    g = client.get("/api/gesto/entita", headers=p1).json()
+    assert [e["id"] for e in g["chi"]] == [1] and all(e["tipo"] != "npc" for e in g["bersagli"])
+    k = chiave(client, master, 2, "Colpo secco", COLPO)
+    gesto(client, p1, 403, chi={"tipo": "pg", "id": 2}, abilita=k, bersagli=[{"tipo": "voce", "nome": "Golem"}])
+    gesto(client, p1, 403, chi={"tipo": "voce", "nome": "Lupo", "livello": 10}, abilita="Attacco", bersagli=[])
+
+
+def test_a_player_cannot_hurt_another_players_pg(client, master):
+    k = chiave(client, master, 1, "Colpo secco", COLPO)
+    p1 = login(client, "giocatore1")
+    gesto(client, p1, 403, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[{"tipo": "pg", "id": 2, "lato": "nemico"}],
+          modo="applica")
+    assert gesto(client, p1, chi={"tipo": "pg", "id": 1}, abilita=k,
+                 bersagli=[{"tipo": "voce", "nome": "Golem", "difesa": 10}], modo="applica")["eventi"]
+
+
+def test_hypotheses_are_only_for_the_masters_estimate(client, master):
+    k = chiave(client, master, 1, "Colpo secco", COLPO)
+    p1 = login(client, "giocatore1")
+    corpo = {"chi": {"tipo": "pg", "id": 1}, "abilita": k, "bersagli": [{"tipo": "voce"}], "ipotesi": {"grado": 5}}
+    assert client.post("/api/gesto", json=corpo, headers=p1).status_code == 403
+    assert client.post("/api/gesto", json={**corpo, "modo": "applica"}, headers=master).status_code == 422
+    assert client.post("/api/gesto", json=corpo, headers=master).status_code == 200
+
+
+def test_an_item_use_is_the_same_gesture(client, master):
+    """D166 con D224: l'uso di un oggetto è il gesto con l'abilità «ogg:<istanza>», nella lista delle abilità."""
+    from test_oggetti_b import BERE, comportamenti
+    from test_oggetti_a import dai as dai_oggetto, nuovo
+    from test_passo7b import nuova
+    bere = nuova(client, master, "attiva", "Bere la pozione", mech=BERE)
+    oid = nuovo(client, master, nome="Pozione minore", impilabile=True)["id"]
+    comportamenti(client, master, oid, uso={"abilita_id": bere, "consuma": True})
+    ist = dai_oggetto(client, master, oid, "pg", 1, 2)["ids"][0]
+    lista = client.get("/api/gesto/abilita", params={"tipo": "pg", "id": 1}, headers=master).json()["abilita"]
+    k = next(a["id"] for a in lista if a["id"].startswith("ogg:"))
+    out = gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[], modo="applica")
+    assert out["consumata"] is True and ist

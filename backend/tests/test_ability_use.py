@@ -1,4 +1,4 @@
-"""«Usa abilità» dalla plancia, senza scontro: costi, ricarica, bersagli (a voce, PG, creatura dell'incontro), permessi.
+"""«Usa abilità» dalla plancia, senza scontro: costi, ricarica, bersagli (a voce, PG, esemplare di creatura), permessi.
 Dal passo 7c si usano solo le abilità del catalogo che il PG conosce (D59), indicate con l'id dell'istanza."""
 from conftest import dai_abilita, login
 
@@ -67,21 +67,22 @@ def test_shield_on_self_becomes_a_status_on_the_bearer(client, master):
     assert (s["veicolo"], s["origine_pg_abilita_id"], s["origine_abilita"], s["usata_da_pg_id"]) == ("abilita", iid, "Scudo", 1)
 
 
-def test_damage_creature_of_live_encounter(client, master):
-    draft = {"name": "Imboscata", "place": "Bosco", "party": [1], "level": 50,
-             "creatures": [{"name": "Bandito", "count": 2, "rarity": "Comune", "level": 5, "size": "Normale"}]}
-    e = client.post("/api/forge/entries", json={"kind": "encounters", "draft": draft}, headers=master).json()["entry"]
-    client.post(f"/api/forge/encounters/{e['id']}/live", json={"action": "start"}, headers=master)
+def test_damage_creature_specimen_at_the_table(client, master):
+    """D224: una creatura è un esemplare salvato, una voce della lista delle entità (prima era la riga dell'incontro
+    della Forgia, un numero nel JSON). Il danno resta sulle sue righe, come in uno scontro."""
+    r = client.post("/api/scontri", json={"pg_ids": [2], "creature": [{"name": "Bandito", "level": 80, "rarity": "Raro"}]}, headers=master)
+    assert r.status_code == 200, r.text
+    eid = next(c["creatura_id"] for c in r.json()["state"]["combattenti"].values() if c.get("creatura_id"))
     iid = give(client, master, 1, "Dardo", TPL[1])
     cr = client.get("/api/characters/1/abilita", headers=master).json()["bersagli"]["creature"]
-    assert cr and cr[0]["nome"] == "Bandito" and cr[0]["count"] == 2
-    body = {"istanza_id": iid, "bersaglio": {"tipo": "creatura", "id": e["id"], "index": 0}, "tiri": {"colpo:bersaglio": 1}}
+    prima = next(x for x in cr if x["id"] == eid)
+    assert prima["nome"] == "Bandito" and prima["hp"] == prima["max"]
+    body = {"istanza_id": iid, "bersaglio": {"tipo": "creatura", "id": eid}, "tiri": {"colpo:bersaglio": 1}}
     r = client.post("/api/characters/1/abilita", json=body, headers=master)
     assert r.status_code == 200, r.text
-    lib = client.get("/api/forge/library", headers=master).json()
-    hp = next(x for x in lib if x["id"] == e["id"])["data"]["live"]["hp"][0]
-    full = next(x for x in lib if x["id"] == e["id"])["data"]["creatures"][0]["hp"] * 2
-    assert hp < full
+    dopo = next(x for x in client.get("/api/gesto/entita", headers=master).json()["bersagli"]
+                if x["tipo"] == "creatura" and x["id"] == eid)
+    assert dopo["hp"] < prima["max"]
 
 
 def test_an_ability_is_indicated_only_by_instance_id(client, master):
