@@ -213,6 +213,40 @@ def azzera_turni(db: Session, p: Portatore) -> None:
     db.flush()
 
 
+def scala(db: Session, p: Portatore, abilita_id: int, secondi: float) -> None:
+    """Per la ricarica di quell'abilità passano `secondi` (D226: il tempo che uno scontro ha fatto passare, una fine
+    turno alla volta); a zero l'abilità è pronta, con i suoi usi e lo scudo che la passiva aveva speso."""
+    r = _riga(db, p, abilita_id)
+    if r is None:
+        return
+    imposta(db, p, abilita_id, float(r.secondi) - float(secondi), lunga=r.lunga, usi=r.usi)
+
+
+def fotografa(db: Session, p: Portatore) -> dict:
+    """Le ricariche e lo scudo speso del portatore come sono adesso, per «Annulla» di uno scontro (D228)."""
+    return {"ricariche": [{"abilita_id": r.abilita_id, "secondi": float(r.secondi), "lunga": bool(r.lunga),
+                           "usi": int(r.usi)} for r in _righe(db, p)],
+            "spese": [{"abilita_id": r.abilita_id, "scudo": float(r.scudo)} for r in _spese(db, p)]}
+
+
+def ripristina(db: Session, p: Portatore, foto: Mapping) -> None:
+    """Le ricariche e lo scudo speso tornano come nella foto (`fotografa`): «Annulla» riporta tutto com'era (D228),
+    anche una ricarica lunga partita con l'azione annullata."""
+    voluti = {x["abilita_id"]: x for x in foto.get("ricariche") or []}
+    for r in _righe(db, p):
+        if r.abilita_id not in voluti:
+            db.delete(r)
+    db.flush()
+    for aid, x in voluti.items():
+        r = _riga(db, p, aid)
+        if r is None:
+            db.add(Ricarica(**PA.chiave_di(p), abilita_id=aid, secondi=x["secondi"], lunga=x["lunga"], usi=x["usi"]))
+        else:
+            r.secondi, r.lunga, r.usi = x["secondi"], x["lunga"], x["usi"]
+    spese_volute = {x["abilita_id"]: x["scudo"] for x in foto.get("spese") or []}
+    scrivi_spese(db, p, {**{r.abilita_id: 0.0 for r in _spese(db, p)}, **spese_volute})
+
+
 def dallo_scontro(db: Session, p: Portatore, lunghe: Mapping[int, float], usi: Mapping[int, int] | None = None) -> None:
     """Chi salva uno scontro riporta sul personaggio le ricariche lunghe che il motore ha nello stato (D73, D86), per
     id dell'abilità: `lunghe` = {abilità: secondi che mancano}; zero = finita durante lo scontro, la riga si toglie.

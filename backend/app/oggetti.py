@@ -765,6 +765,47 @@ def di(db: Session, p: Portatore) -> list[dict]:
 
 # ---------------------------------------------------------------- l'oggetto come fonte (D113, D164)
 
+_CAMPI_COPIA = ("oggetto_id", "quantita", "durabilita", "alternativa", "cariche_spese", "ricarica_s", "created_at")
+
+
+def fotografa(db: Session, p: Portatore) -> list[dict]:
+    """Le copie degli oggetti del portatore come sono adesso (quantità, cariche, dove sono indossate), per «Annulla»
+    di uno scontro (D228)."""
+    return [{"id": r.id, **{k: getattr(r, k) for k in _CAMPI_COPIA}}
+            for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id))]
+
+
+def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
+    """Le copie del portatore tornano come nella foto (`fotografa`): «Annulla» restituisce gli oggetti consumati e le
+    cariche spese con l'azione annullata (D228). Una copia sparita torna con il suo id; una nata dopo se ne va. Le
+    concessioni seguono il cambio di stato (D164), come quando un oggetto si riceve o si perde. Ritorna le note."""
+    adesso = {r.id: r for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id))}
+    voluti = {x["id"]: x for x in foto or []}
+    toccati = {r.oggetto_id for i, r in adesso.items() if i not in voluti} | {x["oggetto_id"] for x in voluti.values()}
+    prima = {oid: _stati(db, p, oid) for oid in toccati}
+    for i, r in adesso.items():
+        if i not in voluti:
+            db.delete(r)
+    db.flush()
+    for i, x in voluti.items():
+        r = adesso.get(i)
+        if r is None:
+            if db.get(Oggetto, x["oggetto_id"]) is None:
+                continue  # la definizione non c'è più
+            r = OggettoIstanza(id=i, **{k: x[k] for k in _CAMPI_COPIA})
+            _metti(r, p)
+            db.add(r)
+        else:
+            for k in _CAMPI_COPIA:
+                if getattr(r, k) != x[k]:
+                    setattr(r, k, x[k])
+    db.flush()
+    note: list[str] = []
+    for oid in sorted(toccati):
+        note += _cambio(db, p, oid, prima[oid])
+    return note
+
+
 def _annota(note: list[str] | None, altre: list[str]) -> None:
     if note is not None:
         note.extend(altre)

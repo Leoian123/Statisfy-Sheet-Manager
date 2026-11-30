@@ -702,6 +702,17 @@ def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
     return cambiato
 
 
+def dal_combattente(db: Session, p, valori: dict[int, float], massimi: dict[int, float], ri: dict) -> bool:
+    """Ciò che uno stato del motore ha lasciato al portatore, per id della risorsa (app/portatore_motore.py): i valori
+    attuali `valori`, e il massimo `massimi` dove il portatore lo conserva sulla riga (un esemplare di creatura: D125,
+    nessuna formula sa darglielo fuori dallo scontro). Per PG e PNG il massimo è della formula e non si scrive.
+    `ri` = i dati del portatore per le regole. Ritorna True se qualcosa è cambiato."""
+    if isinstance(p, CreaturaIstanza):
+        return scrivi_esemplare(db, p, valori, {rid: massimi[rid] for rid in valori if rid in massimi})
+    codice = {d["id"]: d["code"] for d in ri.get("risorse") or []}
+    return scrivi(p, {codice[rid]: v for rid, v in valori.items() if rid in codice}, ri)
+
+
 def _segue(db: Session, risorsa_id: int) -> list[int]:
     """Gli id delle statistiche che la risorsa segue (flag `segue_statistica`); vuoto se non ne segue."""
     return next((list(d["segue"]) for d in definizioni(db) if d["id"] == risorsa_id), [])

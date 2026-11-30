@@ -1,0 +1,412 @@
+"""**Il nucleo del motore**: un portatore (PG, PNG, esemplare di creatura) dentro e fuori dal motore puro
+(docs/migrazione/NUCLEO_MOTORE.md; D224, D226, D227).
+
+Il motore (`engine.py`) non tocca il database. Questo modulo è il solo punto che:
+- **carica** un portatore in un combattente del motore, con tutto ciò che porta: risorse e massimi, statistiche di
+  combattimento, abilità (tutte, oppure solo le passive), status e tratti (con i secondi dall'ultimo scatto), ricariche
+  e usi già fatti, scudo già speso dalle passive, posizione;
+- **rilegge** le tabelle dentro uno stato già aperto (uno scontro: le tabelle sono la verità, D226);
+- **salva** ciò che è cambiato, confrontando con la **foto** di ciò che ha letto, e solo quello, attraverso gli
+  scrittori unici che esistono già (`risorse`, `status_istanze`, `ricariche`, `creature`). Non scrive mai una tabella
+  da sé e non fa commit.
+
+**Nessun caso per tipo di portatore (D112, D119).** Le differenze volute stanno nel contesto (`Pezzi`), mai nel tipo:
+fuori dagli scontri lo stato porta solo le passive (D202) e chi arriva a 0 HP resta vivo (scelta 3620). Ciò che un
+portatore non ha (le statistiche di un esemplare, D205; le abilità del catalogo di un esemplare; una plancia per la
+posizione) semplicemente non c'è: il nucleo legge ciò che i dati danno.
+
+**Le ricariche si scrivono dagli usi contati** (risposta tecnica 7): ogni uso che il motore ha contato (`contatori`)
+passa da `ricariche.usa`, la regola unica; il tempo che lo stato ha fatto passare (la fine turno di uno scontro)
+scala la riga di quanto è sceso nello stato. Lo stato finale del motore non si copia: per una ricarica a turni conta
+un turno in più (engine `segna_uso`).
+"""
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass, field
+from typing import Literal
+
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
+
+from . import engine as E
+from . import creature, oggetti, ricariche, risorse, rules, serialize, status
+from . import pg_abilita as PA
+from . import status_istanze as SI
+from . import uso as USO
+from .models import Character, CreaturaIstanza, Npc
+
+Portatore = Character | Npc | CreaturaIstanza
+TIPO = {Character: "pg", Npc: "npc", CreaturaIstanza: "creatura"}  # come le rotte indicano il tipo di portatore
+
+
+@dataclass(frozen=True)
+class Pezzi:
+    """Che cosa entra nello stato: lo decide il contesto, mai il tipo di portatore.
+    - `abilita`: «tutte» (le attive, le passive, gli usi degli oggetti, l'attacco base) oppure «passive» (fuori dagli
+      scontri, D202, scelta 3500);
+    - `vivo_a_zero`: chi ha 0 HP resta vivo («a terra» fuori da uno scontro è solo avere 0 HP, scelta 3620)."""
+    abilita: Literal["passive", "tutte"] = "tutte"
+    vivo_a_zero: bool = False
+
+
+FUORI = Pezzi(abilita="passive", vivo_a_zero=True)  # lo stato di lavoro fuori dagli scontri (status_istanze)
+
+
+@dataclass
+class Caricato:
+    """Un portatore salvato dentro uno stato: chi è, con quale id di combattente, e la **foto** di ciò che il nucleo
+    ha letto dalle tabelle (per scrivere solo le differenze)."""
+    portatore: Portatore
+    cid: str
+    pezzi: Pezzi = Pezzi()
+    foto: dict = field(default_factory=dict)
+
+
+# ---------------------------------------------------------------- lettura
+
+def tipo_di(p: Portatore) -> str:
+    return TIPO[type(p)]
+
+
+def chiave_di(p: Portatore) -> dict:
+    return SI.chiave_di(p)
+
+
+def nome_di(p: Portatore) -> str:
+    return SI.nome_di(p)
+
+
+def _ha_abilita(p: Portatore) -> bool:
+    """Il portatore ha una scheda: statistiche e abilità del catalogo (`pg_abilita` è di PG e PNG; un esemplare di
+    creatura non ne ha, D205)."""
+    return type(p) in PA.COLONNA and p.id is not None
+
+
+def livello_di(p: Portatore) -> int:
+    return int((p.livello if isinstance(p, CreaturaIstanza) else p.level) or 0)
+
+
+def posizione_di(p: Portatore) -> str:
+    """La posizione scelta sulla plancia (D227); chi non ha una plancia è in mischia."""
+    return str(((getattr(p, "combat", None) or {}).get("position")) or "Mischia")
+
+
+def scrivi_posizione(p: Portatore, posizione: str) -> bool:
+    """La posizione cambiata da un'abilità torna sulla plancia (D227), con una riga nel registro. Chi non ha una
+    plancia non la conserva. Ritorna True se è cambiata."""
+    if not hasattr(p, "combat") or not posizione:
+        return False
+    combat = copy.deepcopy(p.combat or {})
+    if combat.get("position") == posizione:
+        return False
+    combat["position"] = posizione
+    rules.add_log(combat, f"Posizione: {posizione}.")
+    p.combat = combat
+    flag_modified(p, "combat")
+    return True
+
+
+def _valori(p: Portatore, ri: dict) -> tuple[dict, dict, dict]:
+    """Statistiche di combattimento dalla funzione unica (passo 8); un esemplare non ne ha (D205)."""
+    return rules.valori_scheda(ri) if _ha_abilita(p) else ({}, {}, {})
+
+
+def _abilita(db: Session, p: Portatore, pezzi: Pezzi) -> list[dict]:
+    if not _ha_abilita(p):
+        return []
+    if pezzi.abilita == "passive":
+        return SI.passive_di(db, p)
+    return USO.per_motore(db, p) + oggetti.usi_per_motore(db, p)
+
+
+def _valori_salvati(ri: dict) -> tuple[dict, dict]:
+    """Le risorse del portatore come stanno sulle tabelle, per id: ({id: attuale}, {id: massimo})."""
+    val, mx = rules.resource_values(ri), rules.resource_maxes(ri)
+    att, top = {}, {}
+    for r in ri.get("risorse") or []:
+        att[r["id"]] = rules.num(val.get(r["code"]))
+        top[r["id"]] = rules.num(mx.get(r["code"]))
+    return att, top
+
+
+def valori_cb(state: dict, cb: dict) -> tuple[dict, dict]:
+    """Le risorse di un combattente nello stato, per id: ({id: attuale}, {id: massimo}). Chi non porta l'elenco delle
+    risorse (una creatura entrata da una riga dell'incontro) ha solo HP, MP e SP nei campi del motore."""
+    att, top = {}, {}
+    if cb.get("risorse"):
+        for e in cb["risorse"].values():
+            box, a, m = E.dove(cb, e)
+            att[int(e["id"])] = rules.num(box.get(a))
+            top[int(e["id"])] = rules.num(box.get(m))
+        return att, top
+    codici = state.get("codici_risorse") or {}
+    for codice, campo in E.CAMPI_SISTEMA.items():
+        if codice in codici and rules.num(cb.get(f"{campo}_max")) > 0:
+            att[codici[codice]] = rules.num(cb.get(campo))
+            top[codici[codice]] = rules.num(cb.get(f"{campo}_max"))
+    return att, top
+
+
+def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
+    """Le ricariche che scorrono (a turni e lunghe, D73, D226) e gli usi già fatti (D96), per chiave d'uso del motore;
+    lo scudo già speso dalle passive (D215, D219)."""
+    if not _ha_abilita(p):
+        return
+    a_turni, lunghe, usi = ricariche.per_motore(db, p)
+    cb["cooldown"] = {USO.chiave_uso(a): t for a, t in a_turni.items()}
+    cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
+    cb["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
+    SI.spese_su(db, p, cb)
+
+
+def _status_su(db: Session, p: Portatore, cb: dict, tab: dict) -> None:
+    """Gli status addosso (le righe) e quelli posseduti come tratto, con i secondi dall'ultimo scatto di un tratto a
+    scatti (`tratto_scatto`, D48)."""
+    SI.carica_su(db, p, cb, tab)
+    scatti = SI._scatti_dei_tratti(db, p)
+    for st in cb.get("status") or []:
+        if st.get("tratto") is not None and st.get("status_id") in scatti:
+            st["scatto_s"] = scatti[st["status_id"]]
+
+
+def _foto(db: Session, p: Portatore, cb: dict, ri: dict) -> dict:
+    att, top = _valori_salvati(ri)
+    return {"risorse": att, "massimi": top,
+            "cooldown": dict(cb.get("cooldown") or {}), "ricarica_lunga": dict(cb.get("ricarica_lunga") or {}),
+            "usi_ricarica": dict(cb.get("usi_ricarica") or {}), "contatori": dict(cb.get("contatori") or {}),
+            "spese": copy.deepcopy(cb.get("passive_spese")) if "passive_spese" in cb else None,
+            "scatti": {st["status_id"]: int(st.get("scatto_s") or 0) for st in cb.get("status") or []
+                       if st.get("tratto") is not None},
+            "posizione": posizione_di(p), "vivo": cb.get("vivo", True)}
+
+
+def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi: Pezzi = Pezzi(),
+           tab: dict | None = None) -> tuple[dict, Caricato]:
+    """**Il combattente nella forma del motore, con tutto ciò che il portatore porta adesso**, e il `Caricato` con la
+    foto di ciò che si è letto. `tab` = il catalogo degli status (`status.per_scontro`), se chi chiama lo ha già."""
+    tab = tab if tab is not None else status.per_scontro(db)
+    ri = serialize.bearer_input(p)
+    mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
+    stat_vals, calc, tetti = _valori(p, ri)
+    abilita = _abilita(db, p, pezzi)
+    base = rules.weapon_base_mid(rules.rarity_for_level(livello_di(p)))
+    cb = E.combatant(cid, nome_di(p), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
+                     sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
+                     arma=[base, base], abilita=abilita,
+                     attacco_base=pezzi.abilita == "tutte" and not oggetti.armato(abilita),
+                     rif=f"{tipo_di(p)}:{p.id}", tipo=tipo_di(p), posizione=posizione_di(p),
+                     hp_cur=val.get("hp"), mp_cur=val.get("mp"), sp_cur=val.get("sp"))
+    if calc:
+        cb["calcolo"] = calc
+    cb["tetti"] = tetti
+    cb["portatore"] = chiave_di(p)
+    if pezzi.vivo_a_zero:
+        cb["vivo"] = True
+    _status_su(db, p, cb, tab)
+    _ricariche_su(db, p, cb)
+    c = Caricato(p, cid, pezzi)
+    c.foto = _foto(db, p, cb, ri)
+    return cb, c
+
+
+def stato(db: Session, combattenti: list[dict]) -> dict:
+    """Uno stato del motore con i combattenti dati, i codici delle risorse e il catalogo degli status."""
+    st = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
+    st["ordine"] = [c["id"] for c in combattenti]
+    return st
+
+
+def caricati_di(db: Session, state: dict, pezzi: Pezzi = Pezzi()) -> list[Caricato]:
+    """I combattenti di uno stato salvato che sono portatori salvati, come `Caricato` (senza foto: la dà `rileggi`).
+    Un'evocazione o un bersaglio «a voce» non è un portatore: il nucleo non lo legge e non lo scrive."""
+    out = []
+    for cid, cb in (state.get("combattenti") or {}).items():
+        p = SI.portatore(db, status.portatore_di(cb))
+        if p is not None:
+            out.append(Caricato(p, cid, pezzi))
+    return out
+
+
+def rileggi(db: Session, state: dict, c: Caricato) -> None:
+    """**Le tabelle sono la verità** (D226): dentro uno stato già aperto, il combattente riceve ciò che è cambiato
+    fuori (il Master, il tempo, la plancia): abilità, statistiche, massimi, risorse, status, ricariche, scudo speso,
+    posizione. Ciò che vive solo nello stato (azioni del turno, storico, ciò che mantiene, usi per scontro) resta.
+    Aggiorna la foto."""
+    cb = state["combattenti"][c.cid]
+    p = c.portatore
+    tab = state.get("catalogo_status") or status.per_scontro(db)
+    ri = serialize.bearer_input(p)
+    if _ha_abilita(p):
+        # D1: se la definizione cambia, cambia subito; un'arma impugnata, una pozione bevuta (D165)
+        nuove = _abilita(db, p, c.pezzi)
+        if c.pezzi.abilita == "tutte" and not oggetti.armato(nuove):
+            basi = [a for a in cb.get("abilita") or [] if a.get("base")]
+            if not basi:
+                base = rules.weapon_base_mid(rules.rarity_for_level(livello_di(p)))
+                basi = [E.basic_attack(list(cb.get("arma") or [base, base]))]
+            nuove = basi + nuove
+        cb["abilita"] = nuove
+    stat_vals, calc, tetti = _valori(p, ri)
+    if stat_vals:  # chi non ha statistiche (un esemplare, D205) tiene quelle con cui è entrato
+        cb["stat"] = {**(cb.get("stat") or {}), **stat_vals}
+        cb.pop("calcolo", None)
+        if calc:
+            cb["calcolo"] = calc
+        cb["tetti"] = tetti
+    # risorse: i massimi e la rigenerazione di adesso, il valore delle tabelle (mai oltre il massimo)
+    att, top = _valori_salvati(ri)
+    nuove_r = risorse.per_scontro(db, ri)
+    for rid, e in (cb.get("risorse") or {}).items():
+        n = nuove_r.get(rid)
+        if n is not None:
+            e["regen"] = n["regen"]
+            if not e.get("campo"):
+                e["max"] = n["max"]
+    codici = state.get("codici_risorse") or {}
+    campi = {codici[k]: v for k, v in E.CAMPI_SISTEMA.items() if k in codici}
+    voci = {int(e["id"]): e for e in (cb.get("risorse") or {}).values()}
+    for rid, v in att.items():
+        e = voci.get(rid)
+        campo = (e or {}).get("campo") or (campi.get(rid) if e is None else None)
+        if campo:
+            cb[f"{campo}_max"] = top.get(rid, cb.get(f"{campo}_max"))
+            cb[campo] = min(rules.num(cb[f"{campo}_max"]), v)
+        elif e is not None:
+            e["att"] = min(rules.num(e.get("max")), v)
+    if c.pezzi.vivo_a_zero:
+        cb["vivo"] = True
+    elif rules.num(cb.get("hp")) > 0 and not cb.get("vivo", True) and not getattr(p, "death", None):
+        cb["vivo"] = True  # rialzato fuori dallo scontro
+    cb["posizione"] = posizione_di(p) if hasattr(p, "combat") else cb.get("posizione") or "Mischia"
+    _status_su(db, p, cb, tab)
+    _ricariche_su(db, p, cb)
+    c.foto = _foto(db, p, cb, ri)
+
+
+# ---------------------------------------------------------------- scrittura
+
+def _usi_contati(state: dict, cb: dict, foto: dict) -> dict[str, int]:
+    """Gli usi che il motore ha contato dopo la foto, per chiave d'uso."""
+    prima = foto.get("contatori") or {}
+    out = {}
+    for k, n in (cb.get("contatori") or {}).items():
+        d = int(rules.num(n)) - int(rules.num(prima.get(k)))
+        if d > 0:
+            out[k] = d
+    return out
+
+
+def _scrivi_ricariche(db: Session, state: dict, c: Caricato, cb: dict) -> None:
+    """Le ricariche dagli usi contati (`ricariche.usa`, una volta per uso) più il tempo che lo stato ha fatto passare
+    per quelle che nessun uso ha toccato: una lunga scrive i secondi che restano, una a turni scala di 6 secondi per
+    ogni turno che è sceso (D226, risposta tecnica 7)."""
+    p, foto = c.portatore, c.foto
+    if not _ha_abilita(p):
+        return
+    usate = _usi_contati(state, cb, foto)
+    visti = set()
+    for ab in cb.get("abilita") or []:
+        ku = E.chiave_uso(ab)
+        if ku in visti or ku not in usate or ab.get("abilita_id") is None:
+            continue
+        visti.add(ku)
+        cd = E.mech_of(ab).cooldown.model_dump()
+        for _ in range(usate[ku]):
+            ricariche.usa(db, p, ab["abilita_id"], cd, E.usi_per_ricarica(state, cb, ab))
+    lunghe, prima_l = cb.get("ricarica_lunga") or {}, foto.get("ricarica_lunga") or {}
+    for ku in set(lunghe) | set(prima_l):
+        aid = USO.abilita_di_chiave(ku)
+        if aid is None or ku in usate:
+            continue
+        ora = rules.num(lunghe.get(ku))
+        if ora != rules.num(prima_l.get(ku)):
+            ricariche.imposta(db, p, aid, ora, lunga=True, usi=int(rules.num((cb.get("usi_ricarica") or {}).get(ku))))
+    turni, prima_t = cb.get("cooldown") or {}, foto.get("cooldown") or {}
+    for ku, t in prima_t.items():
+        aid = USO.abilita_di_chiave(ku)
+        scesi = int(rules.num(t)) - int(rules.num(turni.get(ku)))
+        if aid is not None and ku not in usate and scesi > 0:
+            ricariche.scala(db, p, aid, scesi * rules.TURNO_SECONDI)
+
+
+def _scrivi_risorse(db: Session, state: dict, c: Caricato, cb: dict) -> None:
+    """Le risorse che differiscono dalle tabelle (e, per chi conserva il massimo sulla riga, il massimo: D125)."""
+    att, top = valori_cb(state, cb)
+    cambiati = {rid: v for rid, v in att.items() if c.foto["risorse"].get(rid) != v}
+    massimi = {rid: v for rid, v in top.items() if c.foto["massimi"].get(rid) != v}
+    if cambiati or massimi:
+        risorse.dal_combattente(db, c.portatore, {rid: att[rid] for rid in set(cambiati) | set(massimi)}, top,
+                                serialize.bearer_input(c.portatore))
+
+
+def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | None = None,
+          veicolo: str = "sistema", scontro_id: int | None = None) -> dict:
+    """**Riscrive ciò che lo stato ha cambiato rispetto alla foto**, per ogni portatore caricato, con gli scrittori
+    unici: status (tre operazioni), risorse, ricariche dagli usi contati, scudo speso, secondi dei tratti, posizione
+    (D227), «a terra» di un esemplare. Poi, sull'intero stato: l'immunità arrivata con l'azione toglie gli status che
+    si hanno già (D203), le combinazioni riconosciute diventano richieste (D12), gli status scaduti che lo chiedono
+    avvisano il Master (D9). Non fa commit. Aggiorna le foto (un secondo `salva` non riscrive nulla).
+    Ritorna {richieste: id delle richieste aperte}."""
+    tab = state.get("catalogo_status") or {}
+    fonti = {cid: status.portatore_di(cb) for cid, cb in (state.get("combattenti") or {}).items()}
+    fonti = {cid: chi for cid, chi in fonti.items() if chi}
+    SI.da_controllare(db)  # D124, D126: chi è a terra o è uscito non mantiene più nulla
+    for c in caricati:
+        cb = state["combattenti"][c.cid]
+        SI.sincronizza(db, c.portatore, cb.setdefault("status", []), tab, utente, veicolo, fonti=fonti)
+        _scrivi_ricariche(db, state, c, cb)
+        if c.foto.get("spese") is not None and _ha_abilita(c.portatore):
+            spese = {aid: 0.0 for aid in (ab.get("abilita_id") for ab in cb.get("abilita") or []
+                                          if ab.get("tipo_abilita") == "passiva") if aid is not None}
+            for k, v in (cb.get("passive_spese") or {}).items():
+                aid = USO.abilita_di_chiave(k)
+                if aid is not None:
+                    spese[aid] = rules.num((v or {}).get("scudo"))
+            prima = {USO.abilita_di_chiave(k): rules.num((v or {}).get("scudo")) for k, v in c.foto["spese"].items()}
+            ricariche.scrivi_spese(db, c.portatore, {a: q for a, q in spese.items() if prima.get(a, 0.0) != q})
+        _scrivi_risorse(db, state, c, cb)
+        scatti = {st["status_id"]: int(st.get("scatto_s") or 0) for st in cb.get("status") or []
+                  if st.get("tratto") is not None}
+        cambiati = {k: v for k, v in scatti.items() if (c.foto.get("scatti") or {}).get(k, 0) != v}
+        if cambiati:
+            SI._scrivi_scatti_dei_tratti(db, c.portatore, cambiati)
+        if cb.get("posizione") and cb["posizione"] != c.foto.get("posizione"):
+            scrivi_posizione(c.portatore, cb["posizione"])
+        if isinstance(c.portatore, CreaturaIstanza) and cb.get("vivo", True) != c.foto.get("vivo"):
+            creature.segna(c.portatore, cb.get("vivo", True))
+    for c in caricati:  # D203: dopo che tutti sono sulle tabelle
+        if SI.togli_per_immunita(db, c.portatore):
+            SI.carica_su(db, c.portatore, state["combattenti"][c.cid], tab)
+    richieste = status.proponi_combinazioni(db, scontro_id, state)
+    SI.avvisa_scadenze(db, state)
+    for c in caricati:
+        cb = state["combattenti"][c.cid]
+        c.foto = _foto(db, c.portatore, cb, serialize.bearer_input(c.portatore))
+        if isinstance(c.portatore, CreaturaIstanza):
+            c.foto["vivo"] = cb.get("vivo", True)
+    return {"richieste": [t.id for t in richieste or []]}
+
+
+# ---------------------------------------------------------------- «Annulla» (D228)
+
+def fotografa_tabelle(db: Session, caricati: list[Caricato]) -> list[dict]:
+    """Ciò che lo stato di uno scontro non tiene e che un'azione può cambiare: ricariche e scudo speso, copie e
+    cariche degli oggetti, per ogni portatore. «Annulla» lo rimette com'era (D228)."""
+    out = []
+    for c in caricati:
+        out.append({"portatore": chiave_di(c.portatore),
+                    "ricariche": ricariche.fotografa(db, c.portatore) if _ha_abilita(c.portatore) else None,
+                    "oggetti": oggetti.fotografa(db, c.portatore)})
+    return out
+
+
+def ripristina_tabelle(db: Session, foto: list[dict]) -> None:
+    for f in foto or []:
+        p = SI.portatore(db, f.get("portatore") or {})
+        if p is None:
+            continue
+        if f.get("ricariche") is not None and _ha_abilita(p):
+            ricariche.ripristina(db, p, f["ricariche"])
+        if f.get("oggetti") is not None:
+            oggetti.ripristina(db, p, f["oggetti"])

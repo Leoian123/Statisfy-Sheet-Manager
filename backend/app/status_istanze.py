@@ -867,22 +867,6 @@ def passive_di(db: Session, p: Portatore) -> list[dict]:
     return [a for a in USO.per_motore(db, p) if a.get("tipo_abilita") == "passiva"]
 
 
-def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
-    """Le ricariche che stanno scorrendo per il portatore entrano nello stato di lavoro come in uno scontro (D73, D96;
-    `routers/scontri.pg_combatant`): una passiva che consuma un comportamento (lo scudo esaurito, il salvavita) sa se
-    ha ancora un uso. Le ricariche a turni si leggono in turni, quelle lunghe in secondi. **D215**: entra anche lo
-    scudo che le passive hanno già speso fuori dagli scontri (`passive_spese`, come il motore lo tiene in scontro)."""
-    if not isinstance(p, (Character, Npc)) or p.id is None or not cb.get("abilita"):
-        return
-    from . import ricariche, uso as USO  # import locale: si leggono solo qui
-    a_turni, lunghe, usi = ricariche.per_motore(db, p)
-    cb["cooldown"] = {USO.chiave_uso(a): n for a, n in a_turni.items()}
-    cb["ricarica_lunga"] = {USO.chiave_uso(a): s for a, s in lunghe.items()}
-    cb["usi_ricarica"] = {USO.chiave_uso(a): n for a, n in usi.items()}
-    cb["contatori"] = {}
-    spese_su(db, p, cb)
-
-
 def spese_su(db: Session, p: Portatore, cb: dict) -> None:
     """**Lo scudo che le passive del portatore hanno già speso entra nello stato** (`passive_spese`, come il motore lo
     tiene): fuori dagli scontri (D215) e quando il portatore entra in uno scontro (D219: lo scudo è uno solo, e uno
@@ -910,59 +894,25 @@ def scrivi_spese_da(db: Session, p: Portatore, cb: dict) -> None:
     ricariche.scrivi_spese(db, p, spese)
 
 
-def _usi_delle_passive(db: Session, p: Portatore, state: dict, cb: dict) -> None:
-    """**L'uso di una passiva fuori da uno scontro è un uso come ogni altro** (D202, §13.1): ciò che il motore ha
-    contato sullo stato di lavoro (`segna_uso`: lo scudo esaurito, il salvavita che salva) si riporta sul portatore
-    con la funzione delle ricariche (`ricariche.usa`), che fa partire la ricarica scritta nella meccanica.
-    **D215**: lo scudo assorbito in parte si salva come il motore lo tiene in scontro (`passive_spese`), e torna
-    solo con la sua ricarica (`ricariche.scrivi_spese`)."""
-    from . import ricariche  # import locale: si legge solo qui
-    scrivi_spese_da(db, p, cb)  # lo stato di lavoro le ha lette (`_ricariche_su`): si riscrivono, anche a zero
-    if not cb.get("contatori"):
-        return
-    for ab in cb.get("abilita") or []:
-        n = int((cb["contatori"]).get(E.chiave_uso(ab), 0))
-        if n <= 0 or ab.get("abilita_id") is None:
-            continue
-        cd = E.mech_of(ab).cooldown.model_dump()
-        for _ in range(n):
-            ricariche.usa(db, p, ab["abilita_id"], cd, E.usi_per_ricarica(state, cb, ab))
-    cb["contatori"] = {}
-
-
-def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict]:
+def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict, object]:
     """Uno stato di lavoro con il solo portatore, **come lo porta uno scontro** (D202, D214; pacchetto F, al posto
     della scelta 3553): ciò che serve a `engine.add_status`, a `engine.scatto_status` e agli inneschi per applicare le
-    loro regole fuori da uno scontro, come in uno scontro.
+    loro regole fuori da uno scontro, come in uno scontro. Lo carica il nucleo (app/portatore_motore.py, `FUORI`):
     - **Le risorse** che il portatore possiede, con i valori di adesso (HP, MP, SP e le altre): un innesco le cambia
-      tutte, e chi chiude il lavoro le riscrive (`_scrivi_risorse`, oppure app/tempo.py per il tempo che passa).
+      tutte, e chi chiude il lavoro le riscrive (il nucleo, `salva`; app/tempo.py per il tempo che passa).
     - **Le statistiche di combattimento** dalla funzione unica (`rules.valori_scheda`, come uno scontro): una formula
       che legge una statistica di chi agisce la legge come in scontro. Un esemplare di creatura non ha statistiche
       (D205): la legge come un combattente senza scheda.
     - **Tutte le abilità passive** (D202), con le ricariche che scorrono e lo scudo già speso (D215).
     - **I suoi status, anche quelli che ha come tratto** (D48, D202, D217): scattano e agiscono come in scontro;
       `sincronizza` non li scrive mai sulle righe.
-    Fuori da uno scontro «a terra» è solo avere 0 HP: il combattente resta vivo (chi guida il tempo lo segue)."""
-    from . import risorse, serialize  # import locale: serialize usa questo modulo
-    ri = serialize.bearer_input(p)
-    mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
-    stat_vals, calc, tetti = rules.valori_scheda(ri) if isinstance(p, (Character, Npc)) else ({}, {}, {})
-    cb = E.combatant(_SOLO, nome_di(p), "alleati", rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
-                     sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
-                     abilita=passive_di(db, p), attacco_base=False, hp_cur=val.get("hp"), mp_cur=val.get("mp"),
-                     sp_cur=val.get("sp"))
-    if calc:
-        cb["calcolo"] = calc
-    scatti = _scatti_dei_tratti(db, p)
-    cb.update({"vivo": True, "portatore": chiave_di(p), "tetti": tetti,
-               "status": [_per_motore(tab, r) for r in _righe(db, p)]
-               + [{**_tratto_per_motore(tab, t), **({"scatto_s": scatti[t["status_id"]]} if t["status_id"] in scatti
-                                                     else {})} for t in _tratti(db, p)]})
-    _ricariche_su(db, p, cb)
-    state = {"round": 1, "combattenti": {_SOLO: cb}, "catalogo_status": tab, "registro": [], "in_attesa": [],
-             "codici_risorse": risorse.codici(db)}
-    state["risorse_prima"] = valori_di(cb)
-    return state, cb
+    Fuori da uno scontro «a terra» è solo avere 0 HP: il combattente resta vivo (chi guida il tempo lo segue).
+    Ritorna (stato, combattente, `Caricato` del nucleo: chi chiude il lavoro lo passa a `portatore_motore.salva`)."""
+    from . import portatore_motore as PM  # import locale: il nucleo usa questo modulo
+    cb, c = PM.carica(db, p, cid=_SOLO, pezzi=PM.FUORI, tab=tab)
+    state = PM.stato(db, [cb])
+    state["catalogo_status"] = tab
+    return state, cb, c
 
 
 def valori_di(cb: dict) -> dict:
@@ -981,17 +931,6 @@ def _metti_valori(cb: dict, valori: dict) -> None:
         if valori.get(k) is not None:
             box, att, _ = E.dove(cb, e)
             box[att] = rules.num(valori[k])
-
-
-def _scrivi_risorse(db: Session, p: Portatore, state: dict, cb: dict) -> None:
-    """Le risorse che il lavoro ha cambiato (un innesco che cura, toglie MP o dà KI) tornano sul portatore, con la
-    funzione delle risorse (`risorse.scrivi`). Solo quelle cambiate: il resto non si tocca."""
-    from . import risorse, serialize  # import locale: serialize usa questo modulo
-    prima = state.get("risorse_prima") or {}
-    cambiate = {k: v for k, v in valori_di(cb).items() if v != prima.get(k)}
-    if cambiate:
-        risorse.scrivi(p, cambiate, serialize.bearer_input(p))
-        state["risorse_prima"] = {**prima, **cambiate}
 
 
 def _scatti_dei_tratti(db: Session, p: Portatore) -> dict[int, int]:
@@ -1039,21 +978,17 @@ def righe_inneschi(righe: list[dict]) -> dict:
     return out
 
 
-def _esito(db: Session, p: Portatore, state: dict, tab: dict, applicata_da: int | None, veicolo: str) -> dict:
+def _esito(db: Session, p: Portatore, state: dict, caricato, applicata_da: int | None, veicolo: str) -> dict:
     """`registro` = cosa è successo, per il Master; `registro_pubblico` = ciò che può leggere anche il giocatore
-    (senza le righe che nominano uno status nascosto, D53). Lo status appena arrivato può aver reso immune il
-    portatore a uno che ha già (D203): si toglie qui, prima di rispondere. Le risorse che un innesco ha cambiato
-    tornano sul portatore (pacchetto F)."""
-    cb = state["combattenti"][_SOLO]
-    sincronizza(db, p, cb["status"], tab, applicata_da, veicolo)
-    _usi_delle_passive(db, p, state, cb)
-    _scrivi_risorse(db, p, state, cb)
-    togli_per_immunita(db, p)
-    richieste = ST.proponi_combinazioni(db, None, state)
+    (senza le righe che nominano uno status nascosto, D53). Ciò che il lavoro ha cambiato torna sul portatore con il
+    nucleo (`portatore_motore.salva`): status, risorse che un innesco ha cambiato (pacchetto F), usi delle passive e
+    scudo speso; lo status appena arrivato può aver reso immune il portatore a uno che ha già (D203)."""
+    from . import portatore_motore as PM  # import locale: il nucleo usa questo modulo
+    esito = PM.salva(db, state, [caricato], utente=applicata_da, veicolo=veicolo)
     righe = state.get("registro") or []
     return {"registro": [r["t"] for r in E.per_chi(righe, True)],
             "registro_pubblico": [r["t"] for r in E.per_chi(righe, False)],
-            "richieste": [t.id for t in richieste], "status": di(db, p, nascosti=True)}
+            "richieste": esito["richieste"], "status": di(db, p, nascosti=True)}
 
 
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
@@ -1081,7 +1016,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     if db.get(Status, sid).voce.stato == "archiviata":
         raise IstanzaNonValida("Questo status è archiviato: non si applica più.")
     _durata(durata_s), _stack(stack), _valore(valore)
-    state, cb = _stato_di(db, p, tab)
+    state, cb, caricato = _stato_di(db, p, tab)
     src = cb
     if origine is not None:
         from . import gruppi  # import locale: gruppi usa questo modulo
@@ -1097,7 +1032,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
                       stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile,
                       finche_origine=origine is not None, origine=origine_voce_id)
     E.drain(ctx)  # D214: gli inneschi delle passive, come in scontro
-    return {**_esito(db, p, state, tab, applicata_da, veicolo), "applicato": st is not None}
+    return {**_esito(db, p, state, caricato, applicata_da, veicolo), "applicato": st is not None}
 
 
 def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risultato_id: int | None, *,
@@ -1106,12 +1041,12 @@ def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risu
     (`durata_s` 0 = perenne; risultato vuoto = i due si tolgono e basta, D122). Se il portatore non li ha più
     entrambi solleva `IstanzaNonValida` e non cambia nulla."""
     tab = ST.per_scontro(db)
-    state, _ = _stato_di(db, p, tab)
+    state, _, caricato = _stato_di(db, p, tab)
     try:
         E.combina(state, _SOLO, presente_id, in_arrivo_id, risultato_id, durata_s=durata_s, valore=rules.clean(valore))
     except E.EngineError as ex:
         raise IstanzaNonValida(str(ex)) from None
-    return _esito(db, p, state, tab, applicata_da, "sistema")  # una regola del gioco accettata dal Master (D12)
+    return _esito(db, p, state, caricato, applicata_da, "sistema")  # una regola del gioco accettata dal Master (D12)
 
 
 def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
@@ -1157,7 +1092,7 @@ def _alla_scadenza(db: Session, p: Portatore, scadute: list[dict], rimaste: list
     tab = tab if tab is not None else ST.per_scontro(db)
     if not any(ST.definizione(tab, x.get("status_id")).get("alla_scadenza") for x in scadute):
         return []  # nulla da applicare: nessuno stato di lavoro
-    state, cb = _stato_di(db, p, tab)
+    state, cb, caricato = _stato_di(db, p, tab)
     ctx = E.Ctx(state, None, None)
     out = E.alla_scadenza(ctx, cb, scadute)
     n = len(state["registro"])
@@ -1166,7 +1101,7 @@ def _alla_scadenza(db: Session, p: Portatore, scadute: list[dict], rimaste: list
         inneschi += state["registro"][n:]
     if not out:
         return []
-    _esito(db, p, state, tab, None, "sistema")
+    _esito(db, p, state, caricato, None, "sistema")
     log.info("Alla scadenza su %s (%s): %s", nome_di(p), ", ".join(f"{k} {v}" for k, v in chiave_di(p).items()),
              ", ".join(f"{x['nome']} (status {x['status_id']}, {x['durata_s']} s, da {x['da']})" for x in out))
     return out
@@ -1270,7 +1205,7 @@ class Scorrere:
     def __init__(self, db: Session, p: Portatore):
         self.db, self.p = db, p
         self.tab = ST.per_scontro(db)
-        self.state, self.cb = _stato_di(db, p, self.tab)
+        self.state, self.cb, self.caricato = _stato_di(db, p, self.tab)
         self.scaduti: list[dict] = []
         self.applicati: list[dict] = []  # ciò che «alla scadenza applica» ha messo addosso (D113 §6)
         self.totali: dict[int, dict] = {}  # id dell'istanza → {nome, nascosto, status_id, scatti, hp}
@@ -1375,10 +1310,12 @@ class Scorrere:
         rimasti, scatti: [{id, status_id, nome, nascosto, scatti, hp}] (quante volte è scattato ogni status e di
         quanto ha cambiato gli HP in tutto), a_terra: gli HP sono arrivati a zero, registro e registro_pubblico: ciò che
         hanno fatto gli inneschi (`righe_inneschi`)}."""
+        from . import portatore_motore as PM  # import locale: il nucleo usa questo modulo
         db, p = self.db, self.p
-        sincronizza(db, p, self.cb["status"], self.tab)
-        _usi_delle_passive(db, p, self.state, self.cb)  # D202: lo scudo esaurito, il salvavita che salva
-        ST.proponi_combinazioni(db, None, self.state)  # ciò che «alla scadenza» ha riconosciuto (D12)
+        # il nucleo: status, usi delle passive (lo scudo esaurito, il salvavita che salva: D202), scudo speso, secondi
+        # dei tratti a scatti (D48), ciò che «alla scadenza» ha riconosciuto (D12). Le risorse le ha già scritte chi
+        # guida il tempo (app/tempo.py) con gli stessi valori: non cambiano
+        PM.salva(db, self.state, [self.caricato])
         righe = {r.id: r for r in _righe(db, p)}
         for st in self.cb["status"]:
             r = righe.get(st.get("istanza"))
@@ -1388,9 +1325,6 @@ class Scorrere:
             r = db.get(PgAbilita, x["pg_abilita_id"])
             if r is not None and int(r.scatto_s or 0) != int(x.get("scatto_s") or 0):
                 r.scatto_s = int(x.get("scatto_s") or 0) % rules.TURNO_SECONDI
-        # D48: i secondi dall'ultimo scatto di un tratto a scatti (non ha una riga di istanza)
-        _scrivi_scatti_dei_tratti(db, p, {st["status_id"]: int(st.get("scatto_s") or 0) for st in self.cb["status"]
-                                          if st.get("tratto") is not None and _a_scatti(st)})
         db.flush()
         scaduti = [{"id": st.get("istanza"), "status_id": st.get("status_id"), "nome": st["nome"],
                     "nascosto": bool(st.get("nascosto"))} for st in self.scaduti]
