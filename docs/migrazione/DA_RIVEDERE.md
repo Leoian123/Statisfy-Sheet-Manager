@@ -1342,3 +1342,26 @@ Da sapere, senza domanda:
 - **«Usa abilità» dalla plancia** (scelta 3601) non legge e non salva lo scudo che le passive hanno speso: lì lo scudo è intero e ciò che spende non resta (come prima). Segnato in REGOLE «tempo e durate», «Da fare nel programma».
 - **In scontro l'autore di uno status letto dalle tabelle** (scelta 3610) ora si riconosce anche quando è nello scontro (un PG che ha avvelenato un altro PG prima dello scontro): il suo «quando colpisci» e il suo furto di vita scattano al morso, come per uno status applicato nello scontro.
 - **Nessuna schermata è stata aperta in un browser.** La riga «inneschi» della finestra «Il tempo passa» (con il dettaglio nel tooltip) e le righe degli inneschi nel messaggio del riposo sono provate dal controllo dei tipi e dai test del frontend, non a mano.
+
+## Prova al tavolo del 30/11 (copia dei dati alla 0057)
+
+Provato nel browser, con un Master e un giocatore di prova creati solo sulla copia:
+- Una passiva con l'immunità al Veleno, creata da Mondo → Abilità e data a Kelvin già avvelenato: il Veleno si toglie (D203); un Veleno nuovo è rifiutato con «Kelvin è immune a Veleno».
+- Il Veleno sulla plancia del PG morde a fine turno (−30).
+- «Il tempo passa» dalla Campagna, 5 minuti: Eric perde 1000 PV di Veleno (50 turni × 20) e ne rigenera 61; nessun errore.
+- Una bacchetta impilabile data in 3 copie; dandole 2 cariche che tornano in un'ora la pila si divide in 3 copie piene, con un messaggio che lo spiega (D204, D218). Usata due volte dall'inventario (uso: il miracolo Cura, D182): a zero cariche «Usa» è spento e il server rifiuta con «tornano fra 1 h»; dopo un'ora di gioco tornano tutte.
+- Il giocatore passa una bacchetta a Eric (D180) e propone un oggetto nuovo per Kelvin; il Master lo accetta e Kelvin lo riceve (D6).
+- Nessun errore del server.
+
+**Difetti trovati e corretti**
+- Dopo «Dai un'abilità» la plancia e la scheda non rileggevano il personaggio: lo status tolto dall'immunità restava sullo schermo fino al polling. Ora si rilegge la scheda intera.
+- Il catalogo contava le pile, non le copie («1 copia nel mondo» per una pila di 3). Ora conta le quantità (test in `test_oggetti_a.py::test_master_gives_stackable_items_into_one_instance`).
+- Il registro dell'uso mostrava le cariche di prima dell'uso («cariche 2/2» dopo averne spesa una). Ora una nota dice quelle rimaste (test in `test_pacchetto_b.py::test_an_item_charge_is_spent_and_comes_back_like_every_recharge`).
+- Nell'editor dell'uso i campi grado, cariche e ore, una volta scritti, erano numeri senza nome. Ora hanno la parola accanto.
+
+**Non provato**: lo scudo di una passiva in scontro (D219), il percorso guidato per proporre un incantesimo, «Usa abilità» dalla plancia, PNG e creature nel tempo che passa (il gruppo ha solo PG).
+
+**Piccole cose viste, non corrette**
+- La stima di un uso che cura chi è pieno dice «cura 0–0», senza la potenza.
+- Uno status appena applicato sulla plancia mostra la durata in minuti («2 min»), dopo il primo turno in turni («19 turni»).
+- Aperto il modulo «Nuova richiesta», non c'è un pulsante per chiuderlo.

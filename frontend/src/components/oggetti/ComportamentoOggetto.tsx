@@ -94,9 +94,12 @@ function Editor({ dati, ogg, busy, fai }: {
             {usi.map((a) => <option key={a.id} value={String(a.id)}>{a.nome}{a.tipo ? ` (${a.tipo})` : ""}{a.archiviata ? " (archiviata)" : ""}</option>)}
           </select>
           {m.uso && <>
-            <input className="input md-val" inputMode="numeric" value={m.grado} placeholder="1" disabled={busy} aria-label="Uso: a che grado"
-                   title="Il grado a cui l'oggetto esegue l'abilità (D174): per un incantesimo anche il grado in ogni sua sfera. Il grado e le sfere di chi lo usa non contano. Vuoto = 1"
-                   style={{ width: 64 }} onChange={(e) => set({ grado: e.target.value })} />
+            {/* con un valore scritto il segnaposto sparisce: la parola accanto dice che cos'è il numero */}
+            <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>grado
+              <input className="input md-val" inputMode="numeric" value={m.grado} placeholder="1" disabled={busy} aria-label="Uso: a che grado"
+                     title="Il grado a cui l'oggetto esegue l'abilità (D174): per un incantesimo anche il grado in ogni sua sfera. Il grado e le sfere di chi lo usa non contano. Vuoto = 1"
+                     style={{ width: 64 }} onChange={(e) => set({ grado: e.target.value })} />
+            </label>
             <label className="ab-check small" title="Usarlo toglie una copia; a zero l'istanza sparisce (D166)">
               <input type="checkbox" checked={m.consuma} disabled={busy} onChange={(e) => set({ consuma: e.target.checked })} /> consuma 1
             </label>
@@ -104,13 +107,17 @@ function Editor({ dati, ogg, busy, fai }: {
                     onChange={(e) => set({ quando: e.target.value as ValeSe })}>
               {stati.map((s) => <option key={s} value={s}>si usa {NOMI_STATO[s] ?? s}</option>)}
             </select>
-            <input className="input md-val" inputMode="numeric" value={m.cariche} placeholder="cariche" disabled={busy} aria-label="Uso: cariche di ogni copia"
-                   title="La carica sull'istanza (D166): quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Un oggetto con le cariche non si impila: ogni copia ha le sue (D204). Vuoto = nessuna"
-                   style={{ width: 72 }} onChange={(e) => set({ cariche: e.target.value })} />
+            <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <input className="input md-val" inputMode="numeric" value={m.cariche} placeholder="—" disabled={busy} aria-label="Uso: cariche di ogni copia"
+                     title="La carica sull'istanza (D166): quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Un oggetto con le cariche non si impila: ogni copia ha le sue (D204). Vuoto = nessuna"
+                     style={{ width: 72 }} onChange={(e) => set({ cariche: e.target.value })} />cariche
+            </label>
             {m.cariche.trim() && (
-              <input className="input md-val" inputMode="decimal" value={m.ricarica} placeholder="ore" disabled={busy} aria-label="Uso: in quante ore tornano le cariche"
-                     title="Le cariche tornano tutte dopo queste ore di tempo di gioco, come ogni ricarica (D73, D96): parte al primo uso fatto con tutte le cariche. Vuoto = non tornano con il tempo"
-                     style={{ width: 72 }} onChange={(e) => set({ ricarica: e.target.value })} />
+              <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>tornano in
+                <input className="input md-val" inputMode="decimal" value={m.ricarica} placeholder="—" disabled={busy} aria-label="Uso: in quante ore tornano le cariche"
+                       title="Le cariche tornano tutte dopo queste ore di tempo di gioco, come ogni ricarica (D73, D96): parte al primo uso fatto con tutte le cariche. Vuoto = non tornano con il tempo"
+                       style={{ width: 72 }} onChange={(e) => set({ ricarica: e.target.value })} />ore
+              </label>
             )}
           </>}
         </div>

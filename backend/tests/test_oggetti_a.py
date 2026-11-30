@@ -210,6 +210,8 @@ def test_master_gives_stackable_items_into_one_instance(client, master):
     assert a["ids"] == b["ids"]
     pila = next(x for x in istanze(client, master, "pg", pid) if x["oggetto_id"] == c)
     assert pila["quantita"] == 20 + 5 and pila["nome"] == "Corona" and pila["indossata"] == []
+    # nel catalogo le copie nel mondo sono le quantità, non le pile
+    assert next(o for o in sezione(client, master)["oggetti"] if o["id"] == c)["copie"] == 25
     # la scheda mostra le istanze, per id
     sch = client.get(f"/api/characters/{pid}", headers=master).json()
     assert [x["id"] for x in sch["oggetti"]] == [x["id"] for x in istanze(client, master, "pg", pid)]

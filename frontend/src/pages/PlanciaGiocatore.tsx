@@ -318,7 +318,9 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
             {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
             <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px" insight={c.insight}
-              onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); }} onNumeri={reload} />
+              // dare o togliere un'abilità può cambiare anche status, risorse e numeri (es. un'immunità toglie lo status, D203):
+              // si rilegge la scheda intera, non solo l'elenco delle abilità
+              onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); reload(); }} onNumeri={reload} />
           </Win>
           <Win title="Allegati al tiro" className="pg-sec sec-allegati" right={list.length ? <span className="chip gold num">{signed(sum)}</span> : undefined}>
             {list.length ? (

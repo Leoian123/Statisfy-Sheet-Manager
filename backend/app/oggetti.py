@@ -469,7 +469,9 @@ def definizioni(db: Session, ids=None) -> list[dict]:
     alt = alternative_di(db, ids_)
     alias = catalogo.alias_di(db, ids_)
     codici = {s.voce_id: s.codice for s in db.scalars(select(Statistica))}
-    copie = dict(db.execute(select(OggettoIstanza.oggetto_id, func.count()).group_by(OggettoIstanza.oggetto_id)).all())
+    # le copie nel mondo sono le quantità, non le istanze: una pila di 3 frecce sono 3 copie
+    copie = {k: int(v) for k, v in db.execute(select(OggettoIstanza.oggetto_id, func.sum(OggettoIstanza.quantita))
+                                             .group_by(OggettoIstanza.oggetto_id)).all()}
     from . import concessioni, statistiche_fonte as SF  # import locale: concessioni registra questo modulo come fonte
     conc, stat = concessioni.di_fonti(db, ids_), SF.di_fonti(db, ids_)
     usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({o.uso_id for o in tutte if o.uso_id})))}
@@ -1141,6 +1143,9 @@ def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> b
         return False
     if _spendi_carica(ist):
         db.flush()
+        c = cariche_di(ist)
+        if note is not None and c is not None:  # le cariche dopo l'uso: il nome dell'azione porta quelle di prima
+            note.append(f"{ist.oggetto.voce.nome}: restano {c['disponibili']}/{c['max']} cariche.")
     if not ist.oggetto.uso_consuma:
         return False
     togli(db, ist.id, 1, note=note)

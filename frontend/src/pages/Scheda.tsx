@@ -245,7 +245,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
       : master && tab === "inventario" ? <BottoneDaiOggetto a={{ tipo: "pg", id: c.id, nome: c.name }} onFatto={() => onReload()} /> : undefined}>
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
         {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master} insight={c.insight}
-          onChange={(abilita) => onChange({ ...c, abilita })} onNumeri={onReload} />}
+          onChange={(abilita) => { onChange({ ...c, abilita }); onReload(); }} onNumeri={onReload} />}
         {tab === "profilo" && <TabProfilo c={c} />}
         {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "devozione" && <DevozioniPersonaggio c={c} master={master} onChange={onChange} />}

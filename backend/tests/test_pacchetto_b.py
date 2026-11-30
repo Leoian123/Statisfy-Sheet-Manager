@@ -208,7 +208,8 @@ def test_an_item_charge_is_spent_and_comes_back_like_every_recharge(client, mast
     iid = dai_oggetto(client, master, oid, "pg", pid)["ids"][0]
     assert copia(client, master, pid, iid)["uso"]["cariche_istanza"] == {"max": 2, "disponibili": 2, "spese": 0,
                                                                           "ricarica_s": None, "ricarica_tot_s": 60}
-    assert client.post(f"{PG}/{pid}/oggetti/{iid}/usa", json={}, headers=p1).status_code == 200
+    r = client.post(f"{PG}/{pid}/oggetti/{iid}/usa", json={}, headers=p1)
+    assert r.status_code == 200 and "Bacchetta delle scintille: restano 1/2 cariche." in r.json()["note"]  # dopo l'uso
     assert copia(client, master, pid, iid)["uso"]["cariche_istanza"]["ricarica_s"] == 60  # parte al primo uso
     assert client.post(f"{PG}/{pid}/oggetti/{iid}/usa", json={}, headers=p1).status_code == 200
     r = client.post(f"{PG}/{pid}/oggetti/{iid}/usa", json={}, headers=p1)
