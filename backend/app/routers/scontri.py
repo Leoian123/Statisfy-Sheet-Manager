@@ -46,6 +46,7 @@ from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, o
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
+from ..accesso import ids_suoi
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, CreaturaIstanza, Npc, Scontro, User
@@ -249,7 +250,7 @@ def _mine(state: dict, user: User, db: Session) -> list[str]:
     cs = state.get("combattenti") or {}
     if user.role == "master":
         return list(cs)
-    own = {f"pg:{cid}" for cid in db.scalars(select(Character.id).where(Character.owner_id == user.id))}
+    own = {f"pg:{cid}" for cid in ids_suoi(db, user)}
     mine = [k for k, c in cs.items() if c.get("rif") in own]
     mine += [k for k, c in cs.items() if (c.get("evocazione") or {}).get("fonte") in mine]
     return mine

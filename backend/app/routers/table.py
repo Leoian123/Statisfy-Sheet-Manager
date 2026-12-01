@@ -25,11 +25,11 @@ from .. import rules
 from .. import talenti as TAL
 from .. import titoli as TIT
 from .. import uso as USO
+from ..accesso import ids_suoi, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Roll, RollRequest, User
 from ..serialize import rules_input
-from .characters import get_char
 
 router = APIRouter(prefix="/api/table", tags=["table"])
 
@@ -171,16 +171,12 @@ def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict]
     return out, nodi, tit, tal
 
 
-def _my_char_ids(db: Session, user: User) -> list[int]:
-    return list(db.scalars(select(Character.id).where(Character.owner_id == user.id)))
-
-
 @router.post("/characters/{char_id}/rolls", status_code=201)
 def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Tiro d100 di un PG con gli allegati e la dichiarazione `call` (sopra/sotto, obbligatoria) da cui il server
     calcola `crit`. Il giocatore tira solo per i propri PG, il Master per tutti.
     Se `request_id` è una richiesta aperta di quel PG, diventa `risolta` (altrimenti viene ignorata)."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     mods, nodi, tit, tal = _check_mods(c, data.mods)
     tens, units, natural = d100()
     req = db.get(RollRequest, data.request_id) if data.request_id is not None else None
@@ -231,7 +227,7 @@ def list_rolls(char_id: int | None = None, limit: int = Query(50, ge=1, le=200),
     """Tiri dal più recente. Il giocatore vede quelli dei suoi PG; il Master tutti, segreti compresi."""
     q = select(Roll).order_by(Roll.id.desc()).limit(limit)
     if user.role != "master":
-        q = q.where(Roll.char_id.in_(_my_char_ids(db, user)), Roll.secret.is_(False))
+        q = q.where(Roll.char_id.in_(ids_suoi(db, user)), Roll.secret.is_(False))
     if char_id is not None:
         q = q.where(Roll.char_id == char_id)
     names, users = _names(db), _users(db)
@@ -261,7 +257,7 @@ def list_requests(status: Literal["aperta", "risolta"] | None = None, limit: int
     """Richieste di tiro dalla più recente. Il giocatore vede quelle dei suoi PG, il Master tutte."""
     q = select(RollRequest).order_by(RollRequest.id.desc()).limit(limit)
     if user.role != "master":
-        q = q.where(RollRequest.char_id.in_(_my_char_ids(db, user)))
+        q = q.where(RollRequest.char_id.in_(ids_suoi(db, user)))
     if status:
         q = q.where(RollRequest.status == status)
     reqs = list(db.scalars(q))

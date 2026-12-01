@@ -81,7 +81,7 @@ from sqlalchemy import delete, event, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import concessioni as CN
-from . import decisioni, gruppi, rules
+from . import accesso, decisioni, gruppi, rules
 from . import status_istanze as SI
 from .models import (Campaign, Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
                      MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
@@ -554,7 +554,7 @@ def conosce(db: Session, pg: Character, m: Missione) -> bool:
 
 
 def pg_dell_utente(db: Session, user: User) -> list[Character]:
-    return list(db.scalars(select(Character).where(Character.owner_id == user.id).order_by(Character.id)))
+    return accesso.suoi_pg(db, user)
 
 
 def note(db: Session, user: User, pg: Character | None = None) -> list[Missione]:
@@ -764,7 +764,7 @@ def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[
 def pg_di(db: Session, user: User, pg_id: int) -> Character:
     """Un PG di chi chiede (il Master: ognuno); per gli altri non esiste."""
     pg = db.get(Character, pg_id)
-    if pg is None or (user.role != "master" and pg.owner_id != user.id):
+    if pg is None or not accesso.vede(user, pg):
         raise MissioneNonTrovata("Personaggio non trovato.")
     return pg
 
@@ -1835,7 +1835,7 @@ def condividi(db: Session, user: User, p: MissionePartecipazione, dati: Condivis
     partecipazione che nasce è del gruppo). `con_progresso`: chi riceve parte dagli obiettivi di questa partecipazione
     com'erano all'accettazione, oppure da capo. Nasce un'offerta aperta, che il destinatario accetta o rifiuta."""
     da = db.get(Character, dati.da_pg_id)
-    if da is None or (user.role != "master" and da.owner_id != user.id):
+    if da is None or not accesso.vede(user, da):
         raise MissioneNonTrovata("Personaggio non trovato.")
     if (dati.a_pg_id is None) == (dati.a_gruppo_id is None):
         raise MissioneNonValida("Indica a chi la offri: il PG di un altro giocatore oppure un gruppo, uno solo.")
@@ -1889,8 +1889,7 @@ def _decidibile(db: Session, user: User, o: MissioneOfferta, chi: str) -> None:
         if user.id not in _chi_decide(db, o):
             raise MissioneNonTrovata("Offerta non trovata.")
         return
-    pg = db.get(Character, o.da_pg_id)
-    if pg is None or pg.owner_id != user.id:
+    if not accesso.e_suo(user, db.get(Character, o.da_pg_id)):
         raise MissioneNonTrovata("Offerta non trovata.")
 
 
@@ -1954,7 +1953,7 @@ def proponi(db: Session, user: User, contenuto: dict, motivazione: str = "") -> 
         dove = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'contenuto'}: {x['msg']}" for x in e.errors()[:5])
         raise decisioni.DecisioneNonValida(f"Contenuto non valido: {dove}.") from None
     pg = db.get(Character, c.pg_id)
-    if pg is None or (user.role != "master" and pg.owner_id != user.id):
+    if pg is None or not accesso.vede(user, pg):
         raise NonPermesso()
     _rarita_missione(c.rarita)
     titolo = _titolo(c.titolo)

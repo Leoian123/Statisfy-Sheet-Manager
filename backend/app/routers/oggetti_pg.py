@@ -1,6 +1,6 @@
 """Gli oggetti di un PG, pacchetto B (D163–D166; docs/migrazione/archivio/OGGETTI_B.md): indossare, togliere, usare.
 
-Come le rotte dell'equipaggiamento di prima: le usa il proprietario del PG o il Master (`get_char`).
+Come le rotte dell'equipaggiamento di prima: le usa il proprietario del PG o il Master (`accesso.pg_visibile`).
 - `POST /api/characters/{id}/oggetti/{istanza}/indossa` {alternativa?}: l'istanza si indossa in una delle alternative
   di slot della sua definizione (vuota = la prima libera) e le occupa tutte; ciò che occupava uno di quegli slot torna
   nella borsa. I requisiti non vietano nulla (D10, D30).
@@ -23,11 +23,12 @@ from sqlalchemy.orm import Session
 
 from .. import gesto as G
 from .. import oggetti
+from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, User
 from .ability_use import TargetIn, anteprima_di, prepara
-from .characters import get_char, save
+from .characters import save
 from .gesto import fai
 
 router = APIRouter(prefix="/api/characters/{char_id}/oggetti", tags=["oggetti"])
@@ -74,7 +75,7 @@ def _fai(fn, *args, **kw):
 @router.post("/{istanza_id}/indossa")
 def indossa(char_id: int, istanza_id: int, data: IndossaIn | None = None, user: User = Depends(current_user),
             db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
     note: list[str] = []
     tolte = _fai(oggetti.indossa, db, istanza_id, (data or IndossaIn()).alternativa, note=note)
@@ -83,7 +84,7 @@ def indossa(char_id: int, istanza_id: int, data: IndossaIn | None = None, user: 
 
 @router.post("/{istanza_id}/togli")
 def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
     note: list[str] = []
     _fai(oggetti.togli_di_dosso, db, istanza_id, note=note)
@@ -93,7 +94,7 @@ def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db:
 @router.get("/destinatari")
 def destinatari(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D180: i PG a cui il personaggio può passare un oggetto (tutti gli altri), per id e nome."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     return {"pg": [{"id": x.id, "nome": x.name}
                    for x in db.scalars(select(Character).where(Character.id != c.id).order_by(Character.id))]}
 
@@ -103,7 +104,7 @@ def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(cur
           db: Session = Depends(get_db)):
     """D180: il giocatore (o il Master) passa un oggetto del suo PG, tutto o una parte della pila, a un altro PG.
     Arriva nella borsa; ciò che l'oggetto dava segue chi lo ha (D164)."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
     verso = db.get(Character, data.pg_id)
     if verso is None:
@@ -119,7 +120,7 @@ def butta(char_id: int, istanza_id: int, data: ButtaIn | None = None, user: User
           db: Session = Depends(get_db)):
     """D180: il giocatore (o il Master) butta un oggetto del suo PG, tutto o una parte della pila: esce
     dall'inventario, e con lui ciò che dava (D164)."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
     note: list[str] = []
     _fai(oggetti.togli, db, istanza_id, (data or ButtaIn()).quantita, note=note)
@@ -145,14 +146,14 @@ def _gesto(db: Session, user: User, c: Character, istanza_id: int, data: UsaIn) 
 @router.post("/{istanza_id}/usa/anteprima")
 def anteprima(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current_user),
               db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     return anteprima_di(db, _gesto(db, user, c, istanza_id, data), user)
 
 
 @router.post("/{istanza_id}/usa")
 def usa(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D166: l'uso dell'oggetto, poi il consumo dichiarato (una copia; a zero l'istanza sparisce)."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     out = fai(G.applica, db, user, _gesto(db, user, c, istanza_id, data), data.tiri)
     return {"character": save(db, c, user), "eventi": out["eventi"], "passi": out["passi"], "tiri": out["tiri"],
             "consumata": out["consumata"], "note": out["note"]}

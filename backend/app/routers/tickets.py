@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import config
+from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Issue, Ticket, User
@@ -213,9 +214,7 @@ def _create_ticket(data: TicketIn, user: User, db: Session):
     if len(title) < 3 or not body:
         raise HTTPException(422, "Scrivi un titolo (almeno 3 caratteri) e il testo della richiesta.")
     if data.char_id is not None:
-        c = db.get(Character, data.char_id)
-        if c is None or (user.role != "master" and c.owner_id != user.id):
-            raise HTTPException(404, "Personaggio non trovato.")
+        pg_visibile(db, user, data.char_id)
     now = _iso(_now())
     t = Ticket(author_id=user.id, char_id=data.char_id, kind=data.kind, title=title, body=body, status="aperta",
                answer="", messages=[], seen_by_author=True, created_at=now, updated_at=now)

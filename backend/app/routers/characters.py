@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import classi, modificatori, risorse, rules, statistiche
+from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
@@ -21,13 +22,6 @@ from ..serialize import character_out, maxes_of, rules_input, summary_out
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
 NAME_RE = re.compile(r"^[A-Za-z0-9À-ÖØ-öø-ÿ]+$")
-
-
-def get_char(char_id: int, user: User, db: Session) -> Character:
-    c = db.get(Character, char_id)
-    if c is None or (user.role != "master" and c.owner_id != user.id):
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
 
 
 def set_json(c: Character, field: str, value) -> None:
@@ -56,15 +50,12 @@ def save(db: Session, c: Character, user: User | None = None) -> dict:
 
 @router.get("")
 def list_characters(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    q = select(Character).order_by(Character.id)
-    if user.role != "master":
-        q = q.where(Character.owner_id == user.id)
-    return [summary_out(c) for c in db.scalars(q).unique()]
+    return [summary_out(c) for c in pg_visibili(db, user)]
 
 
 @router.get("/{char_id}")
 def get_character(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return character_out(get_char(char_id, user, db), master=user.role == "master")
+    return character_out(pg_visibile(db, user, char_id), master=user.role == "master")
 
 
 @router.post("", status_code=201)
@@ -189,7 +180,7 @@ def merge_list(field: str, old: list, new: list[dict], removed: list[str]) -> li
 @router.patch("/{char_id}")
 def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     locked = sorted(k for k in body if k in LOCKED_FIELDS)
     if locked:
         raise HTTPException(422, f"Campo non modificabile: {', '.join(locked)}.")
@@ -271,7 +262,7 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
 def delete_character(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.role != "master":
         raise HTTPException(403, "Solo il Master può eliminare un personaggio.")
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     # Le tabelle collegate usano l'id del PG senza chiave esterna e SQLite può riusare l'id dell'ultimo PG eliminato:
     # tiri e richieste di tiro spariscono con lui; diario e richieste al Master perdono solo il collegamento. Le
     # voci della libreria della Forgia lo perdono da sole: `forge_entries.assigned_to` ha la foreign key (SET NULL).
@@ -303,7 +294,7 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
 
 @router.post("/{char_id}/level-up")
 def level_up(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     old = c.level
     if old >= MAX_LEVEL:
         raise HTTPException(422, f"Livello massimo raggiunto ({rules.fmt_n(MAX_LEVEL)}).")
@@ -326,7 +317,7 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
 
 @router.post("/{char_id}/distribute")
 def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     stats = statistiche.righe(c)
     codes = {r["code"] for r in stats}
     unknown = sorted(k for k in data.alloc if k not in codes)

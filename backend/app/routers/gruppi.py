@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from .. import creature, gruppi
 from .. import status_istanze as SI
+from ..accesso import vede
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, CreaturaIstanza, Npc, User
@@ -142,7 +143,7 @@ def smetti(data: SmettiIn, user: User = Depends(current_user), db: Session = Dep
     """Chi mantiene degli status smette di mantenerli (D124): si tolgono da tutti, con `rimuovi`. Il giocatore lo fa
     solo per il proprio PG. Ritorna {tolti: [{id, nome, portatore}]}."""
     p = db.get(SI.TIPI[data.tipo], data.id)
-    if p is None or (user.role != "master" and not (isinstance(p, Character) and p.owner_id == user.id)):
+    if p is None or not vede(user, p):
         raise HTTPException(404, "Portatore non trovato.")
     try:
         tolti = SI.smetti_di_mantenere(db, p, data.abilita_id)

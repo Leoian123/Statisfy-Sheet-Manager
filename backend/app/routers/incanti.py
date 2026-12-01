@@ -13,11 +13,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import classi, decisioni, forge, libreria_forgia, rules, statistiche
 from .. import richieste_abilita as RA
+from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, User
@@ -48,13 +48,6 @@ class PreviewIn(BaseModel):
 
 
 # ---------- Contesto ristretto al giocatore ----------
-def _own_chars(db: Session, user: User) -> list[Character]:
-    q = select(Character).order_by(Character.id)
-    if user.role != "master":
-        q = q.where(Character.owner_id == user.id)
-    return list(db.scalars(q).unique())
-
-
 def _ctx(db: Session, chars: list[Character]) -> dict:
     """Come il contesto della Forgia, ma con i soli PG indicati (il giocatore non vede le schede degli altri) e senza
     i nomi del catalogo delle abilità: chiedere un incantesimo che esiste già non è un errore (D1: la definizione è
@@ -79,10 +72,7 @@ def _char_of(db: Session, user: User, draft: dict) -> Character:
         cid = int(raw)
     except (TypeError, ValueError):
         raise HTTPException(422, "Scegli il personaggio che imparerà l'incantesimo.") from None
-    c = db.get(Character, cid)
-    if c is None or (user.role != "master" and c.owner_id != user.id):
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
+    return pg_visibile(db, user, cid)
 
 
 def _card(kind: str, draft: dict, ctx: dict) -> tuple[dict, list[str]]:
@@ -110,7 +100,7 @@ def _card(kind: str, draft: dict, ctx: dict) -> tuple[dict, list[str]]:
 def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Opzioni dei wizard Incantesimo e Miracolo: costanti delle regole e i soli PG di chi chiede."""
     m = forge_router.meta(db)
-    chars = _own_chars(db, user)
+    chars = pg_visibili(db, user)
     nomi_classe = classi.nomi_attuali(db)
     return {**m,
             "kinds": [k for k in m["kinds"] if k["key"] in ("spells", "miracles")],
@@ -123,7 +113,7 @@ def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
 @router.post("/preview")
 def preview(data: PreviewIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Validazione per passo e numeri della bozza, come nella Forgia, sui soli PG di chi chiede."""
-    chars = _own_chars(db, user)
+    chars = pg_visibili(db, user)
     d = _player_draft(data.draft, data.draft.get("charId"))
     if d["charId"] and not any(str(c.id) == d["charId"] for c in chars):
         d["charId"] = ""

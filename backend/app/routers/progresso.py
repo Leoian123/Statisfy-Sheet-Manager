@@ -22,10 +22,11 @@ from sqlalchemy.orm import Session
 
 from .. import insight as INS
 from .. import regole
+from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from .characters import get_char, save
+from .characters import save
 
 router = APIRouter(tags=["progresso"])
 
@@ -101,7 +102,7 @@ def annulla(insight_id: int, db: Session = Depends(get_db)):
 def riapprendi(char_id: int, insight_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Al posto dell'insight, riapprendere** (D88, D62): l'insight si toglie e nasce una nuova istanza della stessa
     abilità, al grado I. Lo sceglie il giocatore per il suo PG, o il Master. Ritorna la scheda e l'istanza nata."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     ins = INS.per_id(db, insight_id)
     if ins is None or ins.pg_id != c.id:
         raise HTTPException(404, "Insight non trovato.")
@@ -118,7 +119,7 @@ def separa(char_id: int, insight_id: int, user: User = Depends(current_user), db
     """**Al posto della salita, tenere separate le istanze** (D103): l'istanza che aveva torna com'era prima della
     consegna, e quella consegnata nasce come istanza distinta, al grado consegnato e allo 0%. Nessun insight. Lo
     sceglie il giocatore per il suo PG, o il Master. Ritorna la scheda e l'istanza nata."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     ins = INS.per_id(db, insight_id)
     if ins is None or ins.pg_id != c.id:
         raise HTTPException(404, "Insight non trovato.")

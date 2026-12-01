@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from .. import classi
+from .. import accesso, classi
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, Legame, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User
@@ -397,10 +397,7 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
 def mio_pg(db: Session, user: User, char_id: int | None) -> int:
     if char_id is None:
         raise HTTPException(422, "Scegli il personaggio di cui stai scrivendo la mappa.")
-    c = db.get(Character, char_id) if 0 < char_id < 2 ** 62 else None
-    if c is None or c.owner_id != user.id:
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c.id
+    return accesso.mio_pg(db, user, char_id).id
 
 
 def scrittore(db: Session, user: User, char_id: int | None) -> int | None:
@@ -507,7 +504,7 @@ def mappa(char_id: int | None = Query(None), come: int | None = Query(None),
             return out
         return vista(ctx, None, user, db)
     if char_id is None:
-        mine = [c.id for c in ctx.pg.values() if c.owner_id == user.id]
+        mine = [c.id for c in ctx.pg.values() if accesso.e_suo(user, c)]
         if not mine:
             return {"vista": "giocatore", "pg": None, "anteprima": False, "tipi": tipi_out(ctx.tipi), "nodi": [], "legami": [],
                     "scelte": [], "pg_tutti": [], "png_tutti": [], "da_collegare": [], "chiave_disposizione": "",
@@ -570,8 +567,7 @@ def legame_mio(db: Session, user: User, legame_id: int) -> Legame:
     if l is None:
         raise HTTPException(404, "Legame non trovato.")
     if user.role != "master":
-        c = db.get(Character, l.char_id) if l.char_id is not None else None
-        if c is None or c.owner_id != user.id:
+        if not accesso.e_suo(user, db.get(Character, l.char_id) if l.char_id is not None else None):
             raise HTTPException(404, "Legame non trovato.")
     return l
 
@@ -673,8 +669,7 @@ def persona_mia(db: Session, user: User, pid: int) -> MappaPersona:
     if p is None:
         raise HTTPException(404, "Persona non trovata.")
     if user.role != "master":
-        c = db.get(Character, p.char_id) if p.char_id is not None else None
-        if c is None or c.owner_id != user.id:
+        if not accesso.e_suo(user, db.get(Character, p.char_id) if p.char_id is not None else None):
             raise HTTPException(404, "Persona non trovata.")
     return p
 

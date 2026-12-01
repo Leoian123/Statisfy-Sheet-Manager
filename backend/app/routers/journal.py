@@ -17,6 +17,7 @@ from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from .. import config
+from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
 from .. import abilita as AB
@@ -111,12 +112,7 @@ def _session(db: Session) -> int:
 
 def _char_for(db: Session, user: User, char_id: int | None) -> Character | None:
     """PG a cui legare la pagina: deve essere dell'utente (il Master può usarne uno qualsiasi)."""
-    if char_id is None:
-        return None
-    c = db.get(Character, char_id)
-    if c is None or (user.role != "master" and c.owner_id != user.id):
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
+    return pg_visibile(db, user, char_id) if char_id is not None else None
 
 
 def _short(s: object, n: int = 300) -> str:

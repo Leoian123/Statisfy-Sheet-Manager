@@ -14,12 +14,13 @@ from sqlalchemy.orm import Session
 
 from .. import ricariche, risorse, rules, tempo
 from .. import status_istanze as SI
+from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
 from ..models import User
 from ..schemas import DeathIn
 from ..serialize import maxes_of, resources_of, rules_input
-from .characters import get_char, save, set_json, tidy
+from .characters import save, set_json, tidy
 
 router = APIRouter(prefix="/api/characters/{char_id}", tags=["combat"])
 log = logging.getLogger("statisfy.combat")
@@ -66,7 +67,7 @@ def _righe_status(esito: dict) -> list[str]:
 
 @router.post("/combat/end-turn")
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro.
     # Risorse, status (durate, danni e cure a turno: D48) e ricariche reagiscono lì (app/tempo.py).
     ctx = risorse.contesto_turno(db)
@@ -92,7 +93,7 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
 def combat_reset(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """«Nuovo scontro»: turno 1, ricariche a turni e registro svuotati. Gli status non si toccano (D50): vivono sul
     personaggio e scadono con il tempo. Nemmeno le ricariche lunghe (D73): le consuma solo il tempo di gioco."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     combat, r = _state(c)
     combat.update({"turn": 1, "log": []})
     ricariche.azzera_turni(db, c)
@@ -143,7 +144,7 @@ def _testo(st: dict | None) -> str:
 
 @router.post("/death")
 def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     combat, r = _state(c)
     from_level, from_exp = c.level, rules.num(c.exp_pct)
     p = rules.death_penalty(from_level, from_exp, data.hubris)

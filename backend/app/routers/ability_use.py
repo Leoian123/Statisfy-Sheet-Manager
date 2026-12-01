@@ -22,10 +22,11 @@ from sqlalchemy.orm import Session
 from .. import gesto as G
 from .. import pg_abilita as PA
 from .. import uso as USO
+from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, User
-from .characters import get_char, save
+from .characters import save
 from .gesto import fai
 
 router = APIRouter(prefix="/api/characters/{char_id}/abilita", tags=["abilita"])
@@ -90,7 +91,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
     """Abilità usabili dal pannello: solo quelle del catalogo che il PG conosce e che hanno una meccanica (D59), con
     `istanza_id` (con cui la si usa), ricarica (D86: dell'abilità), `usi_per_ricarica`, `usi_fatti`,
     `usi_disponibili` (D96) e il `paradigma`. Bersagli possibili: i PG e gli esemplari di creatura al tavolo."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     abilita = [a for a in fai(G.abilita_di, db, user, {"tipo": "pg", "id": c.id}) if a.get("istanza_id") is not None]
     lista = G.entita(db, user)["bersagli"]
     return {"abilita": abilita,
@@ -105,7 +106,7 @@ def riapprendi(char_id: int, istanza_id: int, user: User = Depends(current_user)
     della stessa abilità, al grado I, accanto a quella indicata. Quella di prima resta com'è, con ciò che ha
     prodotto. Nessun limite, nessuna penalità, nessuna approvazione: ramo e passiva nasceranno alla chiusura della
     nuova istanza, dal suo storico d'uso. Ritorna la scheda e l'id dell'istanza nata."""
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     r = PA.istanza(db, istanza_id)
     if r is None or r.pg_id != c.id:
         raise HTTPException(404, f"{c.name} non conosce questa abilità.")
@@ -126,14 +127,14 @@ def anteprima_di(db: Session, g: G.Gesto, user: User) -> dict:
 
 @router.post("/anteprima")
 def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
     return {**anteprima_di(db, g, user), "paradigma": USO.per_anteprima(g.par) if g.par else None}
 
 
 @router.post("")
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
     out = fai(G.applica, db, user, g, data.tiri)
     return {"character": save(db, c, user), "eventi": out["eventi"], "passi": out["passi"], "tiri": out["tiri"],
