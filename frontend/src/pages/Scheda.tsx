@@ -1,6 +1,6 @@
+import { Rettifica } from "../components/Rettifica";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { api } from "../api/client";
 import type { Character, Derived, ResourceKey } from "../api/types";
 import { resourceMaxes, resourcesFor } from "../lib/resources";
 import { useAppData } from "../auth/AppData";
@@ -20,11 +20,11 @@ import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
 import { offerteDi, vistaPg } from "../lib/missioni";
 import { SourceLegend, StatRow } from "../components/StatRow";
-import { ErrorBox, InlineError, Loading } from "../components/Status";
+import { ErrorBox, Loading } from "../components/Status";
 import { Tabs, type TabDef } from "../components/Tabs";
 import { Win } from "../components/Win";
 import { n } from "../lib/format";
-import { useBusy, useCharacter } from "../lib/useCharacter";
+import { useCharacter } from "../lib/useCharacter";
 
 type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "missioni" | "pet" | "maledizioni" | "reputazione";
 const TAB_KEYS: readonly TabKey[] = ["profilo", "classi", "titoli", "devozione", "abilita", "talenti", "inventario", "missioni", "pet", "maledizioni", "reputazione"];
@@ -56,13 +56,12 @@ function useIsMaster() {
 }
 
 function SchedaView({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
-  const d = dmap(c.derived);
   return (
     <>
       <Header c={c} onChange={onChange} />
       <div className="grid-2">
         <div className="stack" style={{ gap: 20 }}>
-          <ResourcesWin c={c} d={d} onChange={onChange} />
+          <ResourcesWin c={c} onChange={onChange} />
           <StatsWin c={c} onChange={onChange} />
         </div>
         <div className="stack" style={{ gap: 20 }}>
@@ -113,24 +112,12 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
   );
 }
 
-function ResourcesWin({ c, d, onChange }: { c: Character; d: Record<string, Derived>; onChange: (c: Character) => void }) {
-  const { busy, error, run } = useBusy();
+function ResourcesWin({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
   const master = useIsMaster();
   const [edit, setEdit] = useState(false);
 
   const res = resourcesFor(c);
   const curOf = (k: ResourceKey, max: number) => c.resources[k] ?? max;  // senza valore = al massimo
-
-  async function move(k: ResourceKey, dir: 1 | -1) {
-    const max = d[k]?.value ?? 0;
-    const step = Math.max(1, Math.round(max * 0.1));
-    const cur = Math.min(curOf(k, max), max);
-    const next = Math.max(0, Math.min(max, cur + dir * step));
-    if (next === c.resources[k]) return;
-    // solo la risorsa cambiata: le altre restano quelle salvate (anche se un'altra sessione le ha modificate)
-    const res = await run(() => api.patchCharacter(c.id, { resources: { [k]: next } }));
-    if (res) onChange(res);
-  }
 
   if (edit) {
     return (
@@ -142,24 +129,18 @@ function ResourcesWin({ c, d, onChange }: { c: Character; d: Record<string, Deri
 
   return (
     <Win title="Risorse" right={master ? <EditToggle on={false} onClick={() => setEdit(true)} label="risorse" /> : undefined}>
+      {/* D225: niente −/+ sulla scheda. Un numero deciso al tavolo è una rettifica del Master, segnata nel registro;
+          il giocatore non cambia a mano le sue risorse. */}
       <div className="sc-res">
-        {res.map(({ key: k, label, max, color, look }) => {
-          const cur = curOf(k, max);
-          return (
-            <div className="sc-res-row" key={k}>
-              <Bar color={color} label={label} cur={Math.min(cur, max)} max={max} look={look} />
-              <div className="sc-res-btns">
-                <button type="button" className="btn icon" disabled={busy || cur <= 0} onClick={() => move(k, -1)}
-                  aria-label={`${label}: −10%`} title="−10% del massimo">−</button>
-                <button type="button" className="btn icon" disabled={busy || cur >= max} onClick={() => move(k, 1)}
-                  aria-label={`${label}: +10%`} title="+10% del massimo">+</button>
-              </div>
-            </div>
-          );
-        })}
+        {res.map(({ key: k, label, max, color, look }) => (
+          <div className="sc-res-row" key={k}>
+            <Bar color={color} label={label} cur={Math.min(curOf(k, max), max)} max={max} look={look} />
+          </div>
+        ))}
       </div>
-      <InlineError message={error} />
-      <p className="footnote">I bottoni spostano la risorsa del 10% del massimo e salvano subito.</p>
+      {master && <Rettifica portatore={{ tipo: "pg", id: c.id }}
+        risorse={res.map((x) => ({ id: x.id, nome: x.short, cur: Math.min(curOf(x.key, x.max), x.max), max: x.max }))}
+        onDone={(out) => out.character && onChange(out.character)} />}
     </Win>
   );
 }

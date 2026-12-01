@@ -1534,6 +1534,21 @@ Da decidere con l'autore: i livelli; se la percezione si usa sul bersaglio (atti
 
 Oggi il giocatore vede ancora la vita dei nemici in due posti, che la percezione dovrà filtrare: le righe del registro del gesto («Lupo grigio A subisce 486 danni. HP 32.994.») e la plancia dello scontro strutturato. La lista dei bersagli e la stima (niente «lanci per abbatterlo» su un PNG o un esemplare) seguono già D243.
 
+## Prova al tavolo delle missioni (notte 01–02/12, copia dei dati alla 0064)
+
+Provato nel browser sulla copia, con il Master e il giocatore di prova:
+- Il Master apre «Lupi al guado» dal promemoria in pochi secondi (titolo, rarità Raro, Gruppo di Alba Chiara, origine Capitano Orsino); subito l'avviso «nessun finale aperto».
+- Aggiunge «Abbatti i lupi» con conteggio 3 e il finale «Il guado è sicuro» (committente Capitano Orsino, scadenza 2 ore, condizione l'obiettivo, ricompensa probabile «Taglia della guardia», Raro): l'avviso sparisce, il finale mostra «scade fra 2 h».
+- Con tre «+» il conteggio arriva a 3 di 3 e l'obiettivo si spunta da solo (D258); il finale diventa «pronto» ma resta aperto (D257); «Chiudi» apre la finestra con le ricompense vere e «chi incassa», e chiude.
+- Il giocatore di Kelvin trova la missione chiusa nella «Storia» come «riuscita»; propone «Riportare il gatto di Marta»: senza rarità il modulo lo ferma con «una missione nasce con la sua (D275)», con la rarità la proposta arriva al Master come richiesta.
+
+Difetto trovato e corretto:
+- **La scheda del PG mostrava ancora i −/+ delle risorse** («spostano la risorsa del 10%») anche al giocatore, che il server rifiuta («Solo il Master può modificare: resources»), residuo di prima di D225. Ora la scheda mostra solo le barre; il Master ha la sua «Rettifica» (segnata nel registro), come sulla plancia.
+
+Da guardare:
+- Chiudendo una missione dal promemoria non ho visto un messaggio con l'esito delle consegne: la finestra si chiude e la missione sparisce dal promemoria (con una ricompensa solo testo non c'era niente da consegnare; da riprovare con una voce del catalogo).
+- La tab «Missioni» della scheda conta 0 quando ci sono solo missioni nella storia: conta le aperte. Va bene?
+
 ## Prova al tavolo degli esemplari (01/12, copia dei dati alla 0059)
 
 Provato nel browser sulla copia, con il Master di prova (un incontro «Imboscata al guado», 3 Lupi grigi di livello 60, e «Goblin nel fienile»):
