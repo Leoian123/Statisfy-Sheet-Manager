@@ -1,0 +1,158 @@
+// Le missioni sullo schermo (D244–D274): solo come si dicono le cose al tavolo. Le regole (pronto, scaduto, chi
+// incassa, cosa si consegna) le decide il server; qui si leggono i suoi campi.
+import type { Avviso, EntitaM, Finale, Membro, Obiettivo, Ricompensa, RicompensaIn } from "../api/missioni";
+
+export const GIORNO = 86400;
+
+/** Il giorno dell'orologio della campagna, contato dall'apertura dell'MMO (D269: oggi si è al giorno 100 circa). */
+export const giornoDi = (secondi: number): number => Math.floor(Math.max(0, secondi) / GIORNO);
+
+/** L'ora del giorno, «08:05». */
+export function oraDi(secondi: number): string {
+  const s = ((Math.floor(secondi) % GIORNO) + GIORNO) % GIORNO;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** «Giorno 100 · 08:05»: come si legge l'orologio della campagna (il calendario vero è un contratto, D261). */
+export const testoOrologio = (secondi: number): string => `Giorno ${giornoDi(secondi)} · ${oraDi(secondi)}`;
+
+/** I secondi dell'orologio da un giorno e un'ora scritti nel modulo («100», «08:30»); null = non valido. */
+export function secondiOrologio(giorno: string, ora: string): number | null {
+  const g = Number(giorno.trim());
+  const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(ora.trim());
+  if (!giorno.trim() || !Number.isInteger(g) || g < 0 || !m) return null;
+  const h = Number(m[1]), min = Number(m[2] ?? 0);
+  if (h > 23 || min > 59) return null;
+  return g * GIORNO + h * 3600 + min * 60;
+}
+
+/** Una durata in breve, le due unità più grandi: «2 g 3 h», «45 min», «30 s», «1 g». */
+export function durataBreve(secondi: number): string {
+  let s = Math.max(0, Math.round(secondi));
+  if (s === 0) return "0 s";
+  const parti: string[] = [];
+  for (const [u, nome] of [[GIORNO, "g"], [3600, "h"], [60, "min"], [1, "s"]] as const) {
+    const q = Math.floor(s / u);
+    if (q > 0) { parti.push(`${q} ${nome}`); s -= q * u; }
+    if (parti.length === 2) break;
+  }
+  return parti.join(" ");
+}
+
+/** Come sta un finale per chi lo guarda: «pronto» è un finale aperto con le condizioni spuntate (D257). */
+export type StatoVisto = "aperto" | "pronto" | "scaduto" | "raggiunto";
+export function statoVisto(f: Pick<Finale, "stato" | "pronto">): StatoVisto {
+  return f.stato === "aperto" && f.pronto ? "pronto" : f.stato;
+}
+export const CHIP_STATO: Record<StatoVisto, string> = { aperto: "muted", pronto: "good", scaduto: "bad", raggiunto: "gold" };
+
+/** La scadenza di un finale detta rispetto all'orologio: «scade fra 2 g 3 h», «scaduto», «1 g dall'apertura» per
+ *  un modello. Vuoto senza scadenza. */
+export function testoScadenza(f: Pick<Finale, "stato" | "scadenza_s" | "scade_a" | "secondi_rimasti">): string {
+  if (f.scade_a == null) return f.scadenza_s != null ? `${durataBreve(f.scadenza_s)} dall'apertura` : "";
+  if (f.stato === "scaduto") return `scaduto (giorno ${giornoDi(f.scade_a)} · ${oraDi(f.scade_a)})`;
+  if (f.stato === "raggiunto") return "";
+  const r = f.secondi_rimasti ?? 0;
+  return r > 0 ? `scade fra ${durataBreve(r)}` : "scade adesso";
+}
+
+/** «2 di 3» per un obiettivo a conteggio; vuoto senza. */
+export const testoConteggio = (o: Pick<Obiettivo, "conteggio" | "conteggio_totale">): string =>
+  o.conteggio_totale != null ? `${o.conteggio} di ${o.conteggio_totale}` : "";
+
+/** Quanti obiettivi sono spuntati: «1 di 3». */
+export const fatti = (obs: Pick<Obiettivo, "spuntato">[]): string => `${obs.filter((o) => o.spuntato).length} di ${obs.length}`;
+
+/** Un'entità per nome: il Mondo, nessuno, chi non c'è più. */
+export function nomeEntita(e: EntitaM | null | undefined): string {
+  if (!e) return "—";
+  if (e.tipo === "mondo") return "il Mondo";
+  if (e.tipo === "nessuno") return "nessuno";
+  if (e.tipo === "assente") return `${e.nome || "?"} (non c'è più)`;
+  return e.nome || "?";
+}
+
+/** Una ricompensa in una riga: «Uovo di Wyrm · Raro · una sola». */
+export function testoRicompensa(r: Pick<Ricompensa, "testo" | "voce" | "rarita_nome" | "quantita" | "per_ciascuno" | "durata_s">): string {
+  const cosa = [r.voce?.nome, r.testo && r.testo !== r.voce?.nome ? r.testo : ""].filter(Boolean).join(": ") || "—";
+  return [`${cosa}${r.quantita && r.quantita > 1 ? ` ×${r.quantita}` : ""}`, r.rarita_nome,
+    r.per_ciascuno ? "per ciascuno" : "una sola", r.durata_s ? `dura ${durataBreve(r.durata_s)}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Le ricompense probabili come proposta delle vere alla chiusura (D252: il Master parte da lì e cambia). */
+export function ricompenseProposte(rs: Ricompensa[]): RicompensaIn[] {
+  return rs.map((r) => ({ testo: r.testo, voce_id: r.voce?.id ?? null, rarita: r.rarita, quantita: r.quantita,
+    per_ciascuno: r.per_ciascuno, durata_s: r.durata_s }));
+}
+
+/** Una ricompensa come la scrive il modulo: i numeri restano testo finché non si manda. La durata (D272) è quanto e
+ *  unità (min, h, g); vuota = la durata suggerita dalla voce. */
+export interface BozzaRicompensa {
+  testo: string; voce_id: number | null; rarita: string; quantita: string; per_ciascuno: boolean; durataQ: string; durataU: string;
+}
+const UNITA: Record<string, number> = { min: 60, h: 3600, g: GIORNO };
+
+/** In quale unità dire una durata: la più grande che la dice intera. */
+export function unitaDi(secondi: number): { quanto: string; unita: string } {
+  for (const u of ["g", "h"]) if (secondi >= UNITA[u] && secondi % UNITA[u] === 0) return { quanto: String(secondi / UNITA[u]), unita: u };
+  return { quanto: String(Math.max(1, Math.round(secondi / 60))), unita: "min" };
+}
+/** I secondi di quanto e unità; null se vuoto, undefined se non valido. */
+export function secondiDi(quanto: string, unita: string): number | null | undefined {
+  if (!quanto.trim()) return null;
+  const s = Math.round(Number(quanto.replace(",", ".")) * (UNITA[unita] ?? NaN));
+  return Number.isFinite(s) && s > 0 ? s : undefined;
+}
+
+export function bozzaRicompensa(r?: RicompensaIn): BozzaRicompensa {
+  const d = r?.durata_s ? unitaDi(r.durata_s) : { quanto: "", unita: "h" };
+  return { testo: r?.testo ?? "", voce_id: r?.voce_id ?? null, rarita: r?.rarita ?? "", quantita: r?.quantita ? String(r.quantita) : "",
+    per_ciascuno: r?.per_ciascuno ?? true, durataQ: d.quanto, durataU: d.unita };
+}
+
+/** Che cosa non va in una ricompensa del modulo; vuoto = si può mandare. */
+export function erroreRicompensa(b: BozzaRicompensa, i: number): string {
+  const n = `Ricompensa ${i + 1}`;
+  if (!b.testo.trim() && b.voce_id == null) return `${n}: scrivi che cos'è o scegli una voce del catalogo.`;
+  if (b.quantita.trim() && !(Number.isInteger(Number(b.quantita)) && Number(b.quantita) >= 1)) return `${n}: la quantità è un numero intero da 1 in su.`;
+  if (secondiDi(b.durataQ, b.durataU) === undefined) return `${n}: la durata non è valida.`;
+  return "";
+}
+
+/** La ricompensa come si manda al server (la bozza deve essere senza errori). La durata solo se la voce dura. */
+export function ricompensaDa(b: BozzaRicompensa, dura: boolean): RicompensaIn {
+  const d = dura ? secondiDi(b.durataQ, b.durataU) : null;
+  return { testo: b.testo.trim(), voce_id: b.voce_id, rarita: b.rarita || null,
+    quantita: b.quantita.trim() ? Number(b.quantita) : null, per_ciascuno: b.per_ciascuno, durata_s: d ?? null };
+}
+
+/** «pg:3», «npc:7», «mondo»: il valore di una scelta di entità in un menu. */
+export const chiave = (tipo: string, id?: number | null): string => (id == null ? tipo : `${tipo}:${id}`);
+export function daChiave(k: string): { tipo: string; id: number | null } {
+  const [tipo, id] = k.split(":");
+  return { tipo, id: id != null && id !== "" ? Number(id) : null };
+}
+
+/** D254: la proposta di un giocatore come la ritocca il Master (titolo, descrizione, rarità, livello consigliato). */
+export interface ModuloMissione { titolo: string; descrizione: string; rarita: string; livello: string }
+export function moduloMissioneDa(c: Record<string, unknown> | null | undefined): ModuloMissione {
+  const x = c ?? {};
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  return { titolo: s(x.titolo), descrizione: s(x.descrizione), rarita: s(x.rarita),
+    livello: typeof x.livello_consigliato === "number" ? String(x.livello_consigliato) : "" };
+}
+
+/** D251, D271: il party è cambiato dall'apertura? Contano solo gli immortali (i PG): un PNG che entra o esce no. */
+export function partyCambiato(apertura: Pick<Membro, "tipo" | "id">[], adesso: { tipo: string; id: number }[]): boolean {
+  const chiavi = (xs: { tipo: string; id: number | null }[]) => new Set(xs.filter((x) => x.tipo === "pg" && x.id != null).map((x) => x.id));
+  const a = chiavi(apertura), b = chiavi(adesso);
+  return a.size !== b.size || [...a].some((x) => !b.has(x));
+}
+
+/** Gli avvisi in ordine: prima gli evidenti (nessun finale aperto dopo le scadenze), poi la missione successiva da
+ *  decidere, poi gli altri. */
+export function ordinaAvvisi(avvisi: Avviso[]): Avviso[] {
+  const peso = (a: Avviso) => (a.evidente ? 0 : a.tipo === "missione_successiva" ? 1 : 2);
+  return avvisi.slice().sort((a, b) => peso(a) - peso(b));
+}

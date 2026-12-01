@@ -6,7 +6,11 @@
    D112: una richiesta di specializzazione propone l'abilità che la specializzazione concede, e la mostra con il suo
    testo. Il Master la accetta, oppure sceglie un'altra abilità del catalogo o ne crea una lì. */
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { errorText } from "../api/client";
+import { useAppData } from "../auth/AppData";
+import { moduloMissioneDa, type ModuloMissione } from "../lib/missioni";
+import { SceltaRarita } from "./missioni/Pezzi";
 import { abilitaApi, type Catalogo } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
@@ -32,6 +36,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const tipo = t.decisione_tipo ?? null;
   const abilita = eRichiestaAbilita(tipo);
   const voce = tipo === "voce_catalogo";
+  // D254: la missione che un giocatore propone per un suo PG; il Master la accetta (anche ritoccata) e poi la struttura
+  const missione = tipo === "missione";
+  const [moduloM, setModuloM] = useState<ModuloMissione | null>(null);
+  const rarita = useAppData().rules?.rarita ?? [];
   const [ctxVoce, setCtxVoce] = useState<ContestoVoce | null>(null);
   const [moduloVoce, setModuloVoce] = useState<ModuloVoce | null>(null);
   const aperta = (t.status === "aperta" || t.status === "in_esame") && !t.archived_at;
@@ -77,6 +85,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     setErrore(null);
     if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx && spec ? { ...ctx, nodo_abilita_id: ctx.nodo_abilita_id ?? nodoId } : ctx));
     else if (voce) setModuloVoce(moduloVoceDa((t.contenuto ?? {}) as unknown as ContenutoVoce));
+    else if (missione) setModuloM(moduloMissioneDa(t.contenuto));
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -96,6 +105,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const manca = erroreModuloVoce(moduloVoce, proposta, ctxVoce);
         if (manca) { setErrore(manca); return; }
         contenuto = contenutoVoceFinale(proposta, moduloVoce, ctxVoce?.pezzi) as unknown as Record<string, unknown>;
+      } else if (missione) {
+        if (!moduloM) return;
+        const lv = moduloM.livello.trim() ? Number(moduloM.livello) : null;
+        if (!moduloM.titolo.trim()) { setErrore("Dai un titolo alla missione."); return; }
+        if (lv != null && !(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello consigliato è un intero da 1 in su, oppure vuoto."); return; }
+        contenuto = { ...(t.contenuto ?? {}), titolo: moduloM.titolo.trim(), descrizione: moduloM.descrizione.trim(), rarita: moduloM.rarita || null, livello_consigliato: lv };
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -130,7 +145,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {spec && serveModifica && <span className="small muted">Ancora da definire: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova.</span>}
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
-        {!abilita && !voce && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {!abilita && !voce && !missione && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctxErr && <InlineError message={ctxErr} />}
       {aperta && ctxVoce?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctxVoce.avviso}</span></div>}
@@ -139,7 +155,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
       {t.esito && (
         <div className={`rq-decision rq-dec-${t.esito.esito === "rifiutata" ? "bad" : "good"}`}>
           <b>{testoEsito(t.esito.esito, t.deciso_da_name)}.</b>{" "}
-          {t.esito.esito !== "rifiutata" && <span className="small">{voce ? testoRisultatoVoce(t.esito.risultato) : testoRisultato(tipo, t.esito.risultato)}</span>}
+          {t.esito.esito !== "rifiutata" && (missione ? <RisultatoMissione risultato={t.esito.risultato} master={master} />
+            : <span className="small">{voce ? testoRisultatoVoce(t.esito.risultato) : testoRisultato(tipo, t.esito.risultato)}</span>)}
         </div>
       )}
 
@@ -182,7 +199,22 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               </>}
             </div>
           )}
-          {modifica && !abilita && !voce && (
+          {modifica && missione && moduloM && (
+            <div className="stack rq-dec-mod">
+              <div className="field"><label className="label" htmlFor="rq-dec-mt">Titolo</label>
+                <input className="input" id="rq-dec-mt" maxLength={120} value={moduloM.titolo} onChange={(e) => setModuloM({ ...moduloM, titolo: e.target.value })} /></div>
+              <div className="field"><label className="label" htmlFor="rq-dec-md">Descrizione</label>
+                <textarea className="input" id="rq-dec-md" rows={3} maxLength={5000} value={moduloM.descrizione} onChange={(e) => setModuloM({ ...moduloM, descrizione: e.target.value })} /></div>
+              <div className="rq-dec-grid">
+                <div className="field"><label className="label" htmlFor="rq-dec-mr" title="La difficoltà sulle 8 rarità; vuota = da stimare">Rarità</label>
+                  <SceltaRarita id="rq-dec-mr" value={moduloM.rarita} onChange={(rarita) => setModuloM({ ...moduloM, rarita })} /></div>
+                <div className="field"><label className="label" htmlFor="rq-dec-ml">Livello consigliato</label>
+                  <input className="input num" id="rq-dec-ml" inputMode="numeric" value={moduloM.livello} onChange={(e) => setModuloM({ ...moduloM, livello: e.target.value })} /></div>
+              </div>
+              <span className="hint">Accettata, nasce la missione con origine il personaggio e una partecipazione aperta per lui. Obiettivi e finali li dai poi in Campagna → Missioni.</span>
+            </div>
+          )}
+          {modifica && !abilita && !voce && !missione && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
@@ -212,6 +244,25 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         </div>
       )}
     </div>
+  );
+}
+
+/* ---------- D254: la missione proposta da un giocatore ---------- */
+function righeMissione(t: Ticket, rarita: { chiave: string; nome: string }[]): [string, string][] {
+  // accettata con modifiche: vale il contenuto deciso
+  const m = moduloMissioneDa(t.esito?.contenuto ?? t.contenuto);
+  return [["Per", t.char_name ?? "—"], ["Titolo", m.titolo || "—"],
+    ["Rarità", rarita.find((r) => r.chiave === m.rarita)?.nome ?? (m.rarita || "da stimare")],
+    ...(m.livello ? [["Livello consigliato", m.livello] as [string, string]] : []),
+    ...(m.descrizione ? [["Descrizione", m.descrizione] as [string, string]] : [])];
+}
+
+function RisultatoMissione({ risultato, master }: { risultato: unknown; master: boolean }) {
+  const r = (risultato ?? {}) as { missione_id?: number; partecipazione_id?: number };
+  return (
+    <span className="small">La missione è nata, con una partecipazione aperta per il personaggio.{" "}
+      {master && r.missione_id != null && <Link to={`/master/missioni?m=${r.missione_id}${r.partecipazione_id != null ? `&p=${r.partecipazione_id}` : ""}`}>Strutturala: obiettivi e finali</Link>}
+    </span>
   );
 }
 

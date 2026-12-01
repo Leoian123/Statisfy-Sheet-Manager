@@ -30,7 +30,7 @@ export function Gruppi() {
               vuoto="Nessun gruppo: crea quello di chi viaggia insieme."
               altro={(g) => g.membri.map((m) => m.nome)}
               riga={(g) => ({
-                sotto: `${g.membri.length} ${g.membri.length === 1 ? "membro" : "membri"}`,
+                sotto: `${g.membri.length} ${g.membri.length === 1 ? "membro" : "membri"}${g.capogruppo ? ` · capogruppo ${g.capogruppo.nome}` : ""}`,
                 dettaglio: g.membri.map((m) => m.nome).join(", ") || "Nessun membro",
               })} />
       <div className="ab-lato">
@@ -57,13 +57,24 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
   const [membri, setMembri] = useState<string[]>(() => (gruppo?.membri ?? []).map((m) => chiave(m.tipo, m.id)));
   // in quale altro gruppo sta già ognuno: sceglierlo qui lo sposta
   const altrove = new Map(dati.gruppi.filter((g) => g.id !== gruppo?.id).flatMap((g) => g.membri.map((m) => [chiave(m.tipo, m.id), g.nome] as const)));
+  // D251: il capogruppo riceve le ricompense «una sola» di una missione e poi le divide; è uno dei membri
+  const capoPrima = gruppo?.capogruppo ? chiave(gruppo.capogruppo.tipo, gruppo.capogruppo.id) : "";
+  const [capo, setCapo] = useState(capoPrima);
+  const nomeDi = (k: string) => {
+    const [t, id] = k.split(":");
+    return dati.portatori[t as TipoPortatore]?.find((p) => p.id === Number(id))?.nome ?? gruppo?.membri.find((m) => chiave(m.tipo, m.id) === k)?.nome ?? k;
+  };
+  const capoValido = capo && membri.includes(capo) ? capo : "";
   const guasto = !nome.trim() ? "Dai un nome al gruppo." : "";
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
     const corpo = membri.map((k) => ({ tipo: k.split(":")[0] as TipoPortatore, id: Number(k.split(":")[1]) }));
-    const r = await fai(() => (gruppo ? gruppiApi.modifica(gruppo.id, { nome: nome.trim(), membri: corpo }) : gruppiApi.crea(nome.trim(), corpo)));
+    const capoCorpo = capoValido ? { tipo: capoValido.split(":")[0] as TipoPortatore, id: Number(capoValido.split(":")[1]) } : null;
+    const r = await fai(() => (gruppo
+      ? gruppiApi.modifica(gruppo.id, { nome: nome.trim(), membri: corpo, ...(capoValido !== capoPrima ? { capogruppo: capoCorpo } : {}) })
+      : gruppiApi.crea(nome.trim(), corpo)));
     if (!r) return;
     const righe = [gruppo ? `«${nome.trim()}» aggiornato.` : `«${nome.trim()}» creato.`,
       ...(r.spostati ?? []).map((s) => `${s.nome} lascia «${s.da}».`)];
@@ -98,6 +109,14 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
                     return { key: k, label: da ? `${p.nome} ·` : p.nome, title: da ? `Ora è in «${da}»: sceglierlo lo sposta qui` : p.nome };
                   })} />
         ))}
+        {gruppo && (
+          <Campo label="Capogruppo" title="D251: riceve le ricompense «una sola» di una missione del gruppo (una spada, un titolo unico) e poi le divide. È uno dei membri; chi esce dal gruppo smette di esserlo">
+            <select className="input" value={capoValido} onChange={(e) => setCapo(e.target.value)}>
+              <option value="">Nessuno</option>
+              {membri.map((k) => <option key={k} value={k}>{nomeDi(k)}{k.startsWith("pg:") ? "" : " (non è un PG: non incassa)"}</option>)}
+            </select>
+          </Campo>
+        )}
         <div className="row ab-largo ab-azioni">
           {gruppo && <button className="btn danger" type="button" disabled={busy} onClick={elimina}>Sciogli</button>}
           {gruppo && <button className="btn ghost" type="button" disabled={busy} onClick={allinea}

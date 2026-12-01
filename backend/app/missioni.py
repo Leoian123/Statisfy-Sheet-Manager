@@ -1551,6 +1551,26 @@ def storico(db: Session) -> list[dict]:
         .order_by(MissionePartecipazione.id))]
 
 
+# Il nome da mostrare dei tipi di voce che non hanno un modulo fra le richieste di voci (le abilità hanno la loro
+# richiesta): solo un'etichetta, nessuna regola
+_NOMI_TIPO = {"abilita": "Abilità"}
+
+
+def voci_per_editor(db: Session) -> list[dict]:
+    """Le voci del catalogo fra cui l'editor delle missioni sceglie (scelta 3910): un allegato (ogni voce, D244) o
+    una ricompensa (D252, D262). Per ognuna ciò che il suo tipo dichiara, senza casi per tipo: `si_da` (si consegna
+    a un personaggio), `quantita` (in più copie), `durata` (dura un tempo, D272). Le archiviate no.
+    [{id, nome, tipo, tipo_nome, si_da, quantita, durata}]."""
+    from . import richieste_catalogo as RC  # import locale: le richieste conoscono i moduli delle voci
+    out = []
+    for v in db.scalars(select(Voce).where(Voce.stato != "archiviata").order_by(Voce.tipo, Voce.nome_norm)):
+        t = RC.TIPI_VOCE.get(v.tipo)
+        out.append({"id": v.id, "nome": v.nome, "tipo": v.tipo,
+                    "tipo_nome": t.nome if t is not None else _NOMI_TIPO.get(v.tipo, v.tipo.capitalize()),
+                    "si_da": RC.si_da(v.tipo), "quantita": RC.a_quantita(v.tipo), "durata": RC.a_durata(v.tipo)})
+    return out
+
+
 class _LettoreStorico:
     """Chi conosce che cosa di una partecipazione chiusa la cui missione non c'è più (scelta 3906): i PG che c'erano
     (`chi`). La missione non c'è più, quindi non si chiede chi la conosce: un obiettivo o un finale lo conoscono se

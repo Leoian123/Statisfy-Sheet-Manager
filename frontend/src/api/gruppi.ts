@@ -5,7 +5,8 @@ import { request } from "./client";
 import type { TipoPortatore } from "./status";
 
 export interface Membro { tipo: TipoPortatore; id: number; nome: string }
-export interface Gruppo { id: number; nome: string; creato_at: string; membri: Membro[] }
+/** `capogruppo` (D251): il membro che riceve le ricompense «una sola» di una missione e poi le divide */
+export interface Gruppo { id: number; nome: string; creato_at: string; membri: Membro[]; capogruppo?: { tipo: TipoPortatore; id: number; nome: string } | null }
 export interface Gruppi {
   gruppi: Gruppo[];
   /** fra chi si scelgono i membri: PG, PNG, esemplari di creature vivi */
@@ -21,7 +22,7 @@ type MembroIn = { tipo: TipoPortatore; id: number };
 export const gruppiApi = {
   elenco: () => request<Gruppi>("GET", "/gruppi"),
   crea: (nome: string, membri: MembroIn[]) => request<Gruppi>("POST", "/gruppi", { nome, membri }),
-  modifica: (id: number, body: { nome?: string; membri?: MembroIn[] }) => request<Gruppi>("PATCH", `/gruppi/${id}`, body),
+  modifica: (id: number, body: { nome?: string; membri?: MembroIn[]; capogruppo?: MembroIn | null }) => request<Gruppi>("PATCH", `/gruppi/${id}`, body),
   elimina: (id: number) => request<Gruppi>("DELETE", `/gruppi/${id}`),
   allinea: (id: number) => request<Gruppi>("POST", `/gruppi/${id}/allinea`),
   /** chi mantiene degli status smette di mantenerli (D124), fuori dagli scontri */

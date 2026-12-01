@@ -8,6 +8,8 @@ una missione con una richiesta (D254) e condivide una missione a cui ha accesso 
   concessioni, lo storico delle chiuse senza missione e l'ora dell'orologio; il giocatore: lo storico delle sue chiuse
   senza missione, scelta 3906); le offerte di condivisione;
 - `PUT /api/missioni/partecipazioni/{pid}/concessioni` (Master): ciò che concede una sola partecipazione (D273);
+- `GET /api/missioni/voci` (Master): le voci del catalogo per allegati e ricompense, e ciò che si può concedere
+  (scelta 3910);
 - `GET /api/missioni/avvisi` (Master): finali scaduti, nessun finale aperto, committenti morti, missioni successive da
   confermare (D248, D249, D259);
 - `POST /api/missioni`, `PATCH /api/missioni/{id}`, `DELETE /api/missioni/{id}`: la definizione, con gli allegati;
@@ -33,6 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import concessioni as CN
 from .. import decisioni, tempo
 from .. import missioni as MS
 from ..auth import current_user, require_master
@@ -80,6 +83,14 @@ def avvisi(db: Session = Depends(get_db)):
 def offerte(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Le offerte di condivisione (D267): il Master tutte, il giocatore quelle fatte o ricevute dai suoi PG."""
     return {"offerte": MS.offerte(db, user)}
+
+
+@router.get("/voci", dependencies=master)
+def voci(db: Session = Depends(get_db)):
+    """Scelta 3910: da dove l'editor delle missioni sceglie le voci del catalogo (allegati e ricompense), con ciò che
+    il loro tipo dichiara (si dà, in più copie, dura), e ciò che una missione può concedere (D253: abilità e status,
+    come per ogni fonte)."""
+    return {"voci": MS.voci_per_editor(db), "concedibili": CN.per_editor(db)}
 
 
 @router.get("/{mid}")

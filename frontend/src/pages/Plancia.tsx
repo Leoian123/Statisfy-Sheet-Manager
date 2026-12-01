@@ -28,6 +28,7 @@ import { BattleBanner } from "../components/combat/BattleBanner";
 import { Gesto } from "../components/combat/Gesto";
 import { Rettifica } from "../components/Rettifica";
 import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
+import { Promemoria } from "../components/missioni/Promemoria";
 import "../styles/forge.css";
 import "../styles/plancia.css";
 import "../styles/tavolo.css";
@@ -52,6 +53,8 @@ export function Plancia() {
   const [reqs, setReqs] = useState<RollRequest[]>([]);
   const [tableErr, setTableErr] = useState<string | null>(null);
   const [askPc, setAskPc] = useState<{ id: number; n: number } | null>(null);
+  // D248: gli avvisi evidenti delle missioni (nessun finale aperto) si vedono anche dalla barra del telefono
+  const [evidenti, setEvidenti] = useState(0);
 
   // Tavolo: tiri, richieste e gruppo (HP, livelli, stati cambiati dai giocatori), aggiornati ogni 5 s con la pagina visibile
   const refreshTable = useCallback(async () => {
@@ -97,6 +100,7 @@ export function Plancia() {
           .map(([k, label, icon]) => (
             <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}>
               {icon}<span>{label}</span>{k === "incontro" && active && <span className="pl-dot" aria-label="incontro in corso" />}
+              {k === "altro" && evidenti > 0 && <span className="pl-dot" aria-label="una missione senza finali aperti" />}
             </button>
           ))}
       </nav>
@@ -109,6 +113,8 @@ export function Plancia() {
           <AssignPanel ref={assignRef} board={board} meta={meta} pc={assignPc} setPc={setAssignPc} onDone={refresh} />
         </div>
         <div className="pl-side">
+          {/* D255: il promemoria discreto delle missioni aperte, con gli obiettivi da spuntare */}
+          <Promemoria onEvidenti={setEvidenti} />
           <AskPanel board={board} reqs={reqs} ask={askPc} onChanged={refreshTable} />
           <section className="win pl-sec" data-sec="tiri" aria-labelledby="pl-rl">
             <header className="win-h" id="pl-rl">Registro dei tiri<span className="spacer" /><span className="chip muted">{rolls?.length ?? 0}</span></header>
@@ -124,7 +130,6 @@ export function Plancia() {
             <header className="win-h" id="pl-ogg">Oggetti</header>
             <div className="win-b"><OggettiDiChiunque onCambio={refreshChars} /></div>
           </section>
-          {/* D244: le quest aperte non ci sono più; il promemoria delle missioni (D255) arriva con il passo 3 */}
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-log">
             <header className="win-h" id="pl-log">Registro della sessione</header>
             <div className="win-b pl-log">
@@ -175,9 +180,12 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
   // D15, D29, D125: anche i PNG e le creature del gruppo riposano, per la stessa via
   const [altri, setAltri] = useState<PortatoreTempo[]>([]);
   const [altriScelti, setAltriScelti] = useState<Set<string>>(new Set());
+  // D268: di partenza il riposo è tempo del mondo; tolto, riposano solo i portatori scelti e l'orologio resta
+  const [orologio, setOrologio] = useState(true);
   const secondi = secondiRiposo(quanto, unita);
   function askRest() {
     setConfirmRest(true);
+    setOrologio(true);
     setChi(new Set(board.party.map((p) => p.id)));
     tempoApi.contesti().then((r) => {
       if (r.proposti?.length) setChi(new Set(r.proposti));
@@ -196,8 +204,8 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
     if (secondi == null) return;
     setResting(true);
     try {
-      const out = await forgeApi.partyRest([...chi], secondi, altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })));
-      toast("SISTEMA", righeRiposo(out.secondi, out.personaggi), { gold: true });
+      const out = await forgeApi.partyRest([...chi], secondi, altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })), orologio);
+      toast("SISTEMA", [...righeRiposo(out.secondi, out.personaggi), ...(orologio ? [] : ["L'orologio del mondo resta dov'era."])], { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }
   }
@@ -238,6 +246,8 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
                 );
               })}
             </span>
+            <label className="small row" title="D268: di partenza il riposo fa avanzare anche l'orologio della campagna (le scadenze delle missioni). Tolto, il tempo passa solo per chi riposa: uno dorme mentre gli altri combattono">
+              <input type="checkbox" checked={orologio} disabled={resting} onChange={(e) => setOrologio(e.target.checked)} /> muove anche l'orologio del mondo</label>
             <button type="button" className="btn primary" disabled={resting || secondi == null || chi.size + altriScelti.size === 0} onClick={rest}
               title={"Per i PG scelti passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>

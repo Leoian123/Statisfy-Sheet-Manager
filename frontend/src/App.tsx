@@ -25,6 +25,7 @@ import { Richieste } from "./pages/Richieste";
 import { Incanto } from "./pages/Incanto";
 import { Account, ForcedPassword } from "./pages/Account";
 import { Amministrazione } from "./pages/Amministrazione";
+import { Missioni } from "./pages/Missioni";
 
 export function App() {
   return (
@@ -73,6 +74,7 @@ function Gate() {
           <Route path="/master/catalogo/:sezione?" element={<MasterOnly><Catalogo /></MasterOnly>} />
           <Route path="/master/plancia" element={<MasterOnly><Plancia /></MasterOnly>} />
           <Route path="/master/amministrazione" element={<MasterOnly><Amministrazione /></MasterOnly>} />
+          <Route path="/master/missioni" element={<MasterOnly><Missioni /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

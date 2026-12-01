@@ -7,6 +7,7 @@ import { errorText } from "../api/client";
 import { tempoApi, type Contesto, type PortatoreTempo, type TempoEsito } from "../api/tempo";
 import { useAppData } from "../auth/AppData";
 import { n, nDelta, nRes } from "../lib/format";
+import { testoOrologio } from "../lib/missioni";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -47,6 +48,8 @@ export function TempoWin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [esito, setEsito] = useState<TempoEsito | null>(null);
+  // D268: di partenza si muove anche l'orologio della campagna; tolto, il tempo passa solo per chi è scelto
+  const [orologio, setOrologio] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -80,13 +83,14 @@ export function TempoWin() {
     setBusy(true); setError(null);
     try {
       const out = await tempoApi.avanza([...chi], secondi, ctx,
-        altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })));
+        altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })), orologio);
       setEsito(out);
       const mossi = out.personaggi.filter((p) => Object.keys(p.recuperato).length).length;
       const a_terra = out.personaggi.filter((p) => p.a_terra).map((p) => p.name);
       toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} ${out.personaggi.length === 1 ? "portatore" : "portatori"} (${out.contesto.nome}).`,
         mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare.",
-        ...(a_terra.length ? [`HP a zero: ${a_terra.join(", ")}.`] : [])], { gold: true });
+        ...(a_terra.length ? [`HP a zero: ${a_terra.join(", ")}.`] : []),
+        orologio ? (out.ora_gioco != null ? `Orologio del mondo: ${testoOrologio(out.ora_gioco)}.` : "") : "L'orologio del mondo resta dov'era."].filter(Boolean), { gold: true });
       refreshChars();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   }
@@ -133,6 +137,8 @@ export function TempoWin() {
                 {contesti.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
+            <label className="small row" title="D268: di partenza il tempo passa anche per il mondo (l'orologio della campagna e le scadenze delle missioni). Tolto, passa solo per chi è scelto: uno dorme mentre gli altri combattono">
+              <input type="checkbox" checked={orologio} onChange={(e) => setOrologio(e.target.checked)} /> muove anche l'orologio del mondo</label>
             <button type="button" className="btn primary" disabled={busy || !valido} onClick={avanza}
               title={chi.size ? undefined : "Scegli almeno un personaggio"}>{busy ? "Passa…" : "Fai passare il tempo"}</button>
           </div>

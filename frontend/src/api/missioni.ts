@@ -1,0 +1,160 @@
+// Le missioni (D244–D274, `/api/missioni`): scrive solo il Master (D246), il giocatore legge ciò che i suoi PG conoscono
+// (D250) e propone o condivide. Tutto per id; le regole le applica solo il server. Qui anche l'orologio della campagna
+// (D261, D269: `/api/tempo/orologio`), che le scadenze dei finali leggono.
+import { request } from "./client";
+import type { Concedibili, Concessione, RigaConcessione, BonusCorpo } from "./titoli";
+import type { Ticket } from "./tickets";
+
+const enc = encodeURIComponent;
+const M = "/missioni";
+
+/** Un'entità come la rende il server: "assente" = c'era e non c'è più (resta il nome di allora, D263). */
+export interface EntitaM {
+  tipo: "pg" | "npc" | "creatura" | "gruppo" | "voce" | "mondo" | "nessuno" | "assente";
+  id: number | null; nome: string; presente: boolean; voce_tipo?: string;
+}
+export interface Ricompensa {
+  id: number; testo: string; voce: { id: number; nome: string; tipo: string } | null;
+  rarita: string | null; rarita_nome: string; quantita: number | null; per_ciascuno: boolean;
+  /** D272: per uno status; vuota = la durata suggerita dal catalogo */
+  durata_s: number | null;
+}
+export interface RicompensaIn {
+  testo?: string; voce_id?: number | null; rarita?: string | null; quantita?: number | null; per_ciascuno?: boolean; durata_s?: number | null;
+}
+export interface Obiettivo {
+  id: number; testo: string; ordine: number; conteggio: number; conteggio_totale: number | null;
+  segreto: boolean; rivelato: boolean; spuntato: boolean; spuntato_at: string | null;
+}
+export type StatoFinale = "aperto" | "scaduto" | "raggiunto";
+export interface Finale {
+  id: number; titolo: string; descrizione: string | null; ordine: number; fallimento: boolean;
+  committente: EntitaM & { vivo: boolean }; segreto: boolean; rivelato: boolean;
+  scadenza_s: number | null; scade_a: number | null; secondi_rimasti: number | null;
+  calendario: { secondi: number } | null; stato: StatoFinale; scadenza_vista: boolean;
+  condizioni: number[]; pronto: boolean; ricompense: Ricompensa[]; apre_missione: { id: number; titolo: string } | null;
+}
+export interface Membro { tipo: "pg" | "npc" | "creatura" | "assente"; id: number | null; nome: string }
+export interface Consegna {
+  ricompensa_id: number; voce_id: number | null; voce: string | null; a: { tipo: string; id: number | null; nome: string };
+  consegnata: boolean; note: string[];
+}
+export interface Resoconto {
+  /** `obiettivi` = quanti; gli altri elenchi sono id */
+  finale_id: number; finale: string; fallimento: boolean; obiettivi: number; obiettivi_fatti: number[];
+  segreti: { obiettivi: number[]; finali: number[] }; segreti_rivelati: { obiettivi: number[]; finali: number[] };
+  finali_scaduti: number[]; secondi_impiegati: number; incassano: { tipo: string; id: number | null; nome: string }[];
+  capogruppo: { tipo: string; id: number; nome: string } | null; consegne?: Consegna[];
+}
+export type Incassano = "apertura" | "chiusura";
+export interface Partecipazione {
+  id: number; missione_id: number | null; missione_titolo: string; titolare: EntitaM;
+  stato: "aperta" | "chiusa"; aperta_at: string; chiusa_at: string | null; aperta_ora: number; chiusa_ora: number | null;
+  secondi_trascorsi: number; incassano: Incassano | null; capogruppo: { tipo: string; id: number; nome: string } | null;
+  successiva: "aperta" | "scartata" | null;
+  obiettivi: Obiettivo[]; finali: Finale[]; finale_raggiunto: { id: number; titolo: string; fallimento: boolean } | null;
+  membri_apertura: Membro[]; membri_chiusura: Membro[]; ricompense: Ricompensa[];
+  resoconto?: Resoconto | null; concessioni?: Concessione[];
+}
+export interface RigaConoscenza {
+  id: number; pg: EntitaM | null; gruppo: EntitaM | null;
+  missione_id: number | null; obiettivo_id: number | null; finale_id: number | null; conosce: boolean;
+}
+export interface Missione {
+  id: number; titolo: string; rarita: string | null; rarita_nome: string; livello_consigliato: number | null;
+  descrizione: string | null; origine: EntitaM; max_chiusure: number | null; max_per_titolare: number | null;
+  pubblica: boolean; creata_at: string; chiusure: number; allegati: (EntitaM & { nota: string })[];
+  obiettivi: Obiettivo[]; finali: Finale[]; partecipazioni: Partecipazione[];
+  conoscenza?: RigaConoscenza[]; concessioni?: Concessione[];
+}
+export type TipoAvviso = "finale_scaduto" | "nessun_finale_aperto" | "committente_morto" | "missione_successiva";
+export interface Avviso {
+  tipo: TipoAvviso; evidente: boolean; missione_id: number | null; partecipazione_id: number; finale_id: number | null;
+  apre_missione_id?: number; testo: string;
+}
+export interface Offerta {
+  id: number; stato: "aperta" | "accettata" | "rifiutata" | "ritirata"; creata_at: string; decisa_at: string | null;
+  partecipazione_id: number; nata_id: number | null; con_progresso: boolean;
+  missione: { id: number; titolo: string; rarita: string | null; rarita_nome: string; descrizione: string | null } | null;
+  da: EntitaM; a: EntitaM;
+}
+export interface Elenco {
+  missioni: Missione[]; offerte: Offerta[]; avvisi?: Avviso[]; storico?: Partecipazione[]; ora_gioco?: number;
+}
+/** Scelta 3910: le voci del catalogo per allegati e ricompense, con ciò che il loro tipo dichiara. */
+export interface VoceEditor { id: number; nome: string; tipo: string; tipo_nome: string; si_da: boolean; quantita: boolean; durata: boolean }
+
+export interface MissioneCorpo {
+  titolo?: string; rarita?: string | null; livello_consigliato?: number | null; descrizione?: string | null;
+  origine?: { tipo: "pg" | "npc" | "mondo"; id?: number | null } | null;
+  max_chiusure?: number | null; max_per_titolare?: number | null; pubblica?: boolean;
+  allegati?: { tipo: "pg" | "npc" | "creatura" | "voce"; id: number; nota?: string }[];
+}
+export type Titolare = { tipo: "pg" | "gruppo"; id: number };
+export type Committente = { tipo: "pg" | "npc" | "mondo" | "nessuno"; id?: number | null };
+export interface ObiettivoCorpo {
+  missione_id?: number; partecipazione_id?: number; testo: string; conteggio_totale?: number | null; conteggio?: number; segreto?: boolean;
+}
+export interface ObiettivoModifica {
+  testo?: string; conteggio_totale?: number | null; conteggio?: number; spuntato?: boolean; rivelato?: boolean; ordine?: number;
+}
+export interface FinaleCorpo {
+  missione_id?: number; partecipazione_id?: number; titolo?: string; descrizione?: string | null; fallimento?: boolean;
+  committente?: Committente | null; segreto?: boolean; scadenza_s?: number | null; apre_missione_id?: number | null;
+  condizioni?: number[]; ricompense?: RicompensaIn[];
+  // solo nella modifica
+  rivelato?: boolean; secondi_rimasti?: number | null; scadenza_vista?: boolean; ordine?: number;
+}
+export interface ConoscenzaCorpo {
+  pg_id?: number; gruppo_id?: number; missione_id?: number; obiettivo_id?: number; finale_id?: number; conosce: boolean | null;
+}
+export interface ConcessioniCorpo { concessioni?: RigaConcessione[]; bonus?: BonusCorpo[] }
+export type ConNota = Missione & { note?: string[] };
+export interface EsitoChiusura extends Missione { note: string[]; consegne: Consegna[]; successiva: { id: number; titolo: string } | null }
+
+export const missioniApi = {
+  elenco: () => request<Elenco>("GET", M),
+  dettaglio: (id: number) => request<Missione>("GET", `${M}/${enc(id)}`),
+  avvisi: () => request<{ avvisi: Avviso[] }>("GET", `${M}/avvisi`),
+  voci: () => request<{ voci: VoceEditor[]; concedibili: Concedibili }>("GET", `${M}/voci`),
+  crea: (b: MissioneCorpo & { titolo: string }) => request<Missione>("POST", M, b),
+  modifica: (id: number, b: MissioneCorpo) => request<Missione>("PATCH", `${M}/${enc(id)}`, b),
+  elimina: (id: number) => request<void>("DELETE", `${M}/${enc(id)}`),
+  concessioni: (id: number, b: ConcessioniCorpo) => request<ConNota>("PUT", `${M}/${enc(id)}/concessioni`, b),
+  concessioniPartecipazione: (pid: number, b: ConcessioniCorpo) =>
+    request<ConNota & { partecipazione_id: number }>("PUT", `${M}/partecipazioni/${enc(pid)}/concessioni`, b),
+  apri: (id: number, titolare: Titolare, incassano?: Incassano | null) =>
+    request<Missione & { partecipazione_id: number }>("POST", `${M}/${enc(id)}/partecipazioni`, { titolare, ...(incassano ? { incassano } : {}) }),
+  incassano: (pid: number, incassano: Incassano | null) => request<Missione>("PATCH", `${M}/partecipazioni/${enc(pid)}`, { incassano }),
+  annulla: (pid: number) => request<Missione | Record<string, never>>("DELETE", `${M}/partecipazioni/${enc(pid)}`),
+  chiudi: (pid: number, b: { finale_id: number; incassano?: Incassano | null; ricompense: RicompensaIn[] }) =>
+    request<EsitoChiusura>("POST", `${M}/partecipazioni/${enc(pid)}/chiudi`, b),
+  successiva: (pid: number, apri: boolean, incassano?: Incassano | null) =>
+    request<Missione & { partecipazione_id: number | null }>("POST", `${M}/partecipazioni/${enc(pid)}/successiva`, { apri, ...(incassano ? { incassano } : {}) }),
+  obiettivo: (b: ObiettivoCorpo) => request<Missione & { obiettivo_id: number }>("POST", `${M}/obiettivi`, b),
+  modificaObiettivo: (oid: number, b: ObiettivoModifica) => request<Missione>("PATCH", `${M}/obiettivi/${enc(oid)}`, b),
+  eliminaObiettivo: (oid: number) => request<Missione>("DELETE", `${M}/obiettivi/${enc(oid)}`),
+  finale: (b: FinaleCorpo & { titolo: string }) => request<Missione & { finale_id: number }>("POST", `${M}/finali`, b),
+  modificaFinale: (fid: number, b: FinaleCorpo) => request<Missione>("PATCH", `${M}/finali/${enc(fid)}`, b),
+  eliminaFinale: (fid: number) => request<Missione>("DELETE", `${M}/finali/${enc(fid)}`),
+  conoscenza: (b: ConoscenzaCorpo) => request<Missione>("PUT", `${M}/conoscenza`, b),
+  offerte: () => request<{ offerte: Offerta[] }>("GET", `${M}/offerte`),
+  decidiOfferta: (oid: number, esito: "accetta" | "rifiuta" | "ritira") => request<Offerta>("POST", `${M}/offerte/${enc(oid)}`, { esito }),
+  proponi: (b: { pg_id: number; titolo: string; descrizione?: string; rarita?: string | null; livello_consigliato?: number | null; motivazione?: string }) =>
+    request<Ticket>("POST", `${M}/proposte`, b),
+};
+
+/** Una scadenza che il cambio dell'ora attraversa (D269). */
+export interface ScadenzaAttraversata {
+  effetto: "scade" | "riapre"; missione_id: number | null; missione: string; partecipazione_id: number; titolare: string;
+  finale_id: number; finale: string; scade_a: number; calendario: { secondi: number } | null;
+}
+export interface Orologio { ora_gioco: number; calendario: { secondi: number } }
+
+/** L'orologio della campagna (D261, D269): secondi di gioco dall'apertura dell'MMO. Solo il Master. */
+export const orologioApi = {
+  leggi: () => request<Orologio>("GET", "/tempo/orologio"),
+  /** `anteprima` = non cambia nulla: dice solo le scadenze che l'ora nuova attraverserebbe */
+  regola: (ora_gioco: number, anteprima: boolean) =>
+    request<Orologio & { prima: number; anteprima: boolean; scadenze: ScadenzaAttraversata[]; avviso: string }>("PUT", "/tempo/orologio", { ora_gioco, anteprima }),
+};

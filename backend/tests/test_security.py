@@ -245,6 +245,7 @@ MASTER_ONLY = [
     ("POST", "/api/missioni", {"titolo": "x"}), ("PATCH", "/api/missioni/1", {"titolo": "x"}),
     ("DELETE", "/api/missioni/1", None), ("POST", "/api/missioni/1/partecipazioni", {"titolare": {"tipo": "pg", "id": 1}}),
     ("POST", "/api/missioni/partecipazioni/1/chiudi", {"finale_id": 1}), ("GET", "/api/missioni/avvisi", None),
+    ("GET", "/api/missioni/voci", None),
     ("POST", "/api/missioni/obiettivi", {"missione_id": 1, "testo": "x"}), ("PATCH", "/api/missioni/obiettivi/1", {}),
     ("POST", "/api/missioni/finali", {"missione_id": 1, "titolo": "x"}), ("DELETE", "/api/missioni/finali/1", None),
     ("PUT", "/api/missioni/conoscenza", {"pg_id": 1, "missione_id": 1, "conosce": True}),

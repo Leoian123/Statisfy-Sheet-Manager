@@ -40,6 +40,8 @@ export const tempoApi = {
   contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null;
     proposti?: number[]; portatori_proposti?: PortatoreTempo[] }>("GET", "/tempo/contesti"),
   /** `altri` = PNG ed esemplari di creature per cui passa lo stesso tempo (D15, D29) */
-  avanza: (charIds: number[], secondi: number, contestoId: number, altri: { tipo: TipoPortatore; id: number }[] = []) =>
-    request<TempoEsito>("POST", "/tempo/avanza", { char_ids: charIds, ...(altri.length ? { portatori: altri } : {}), secondi, contesto_id: contestoId }),
+  /** `muoveOrologio` (D268): falso = il tempo passa solo per i portatori scelti, l'orologio della campagna resta */
+  avanza: (charIds: number[], secondi: number, contestoId: number, altri: { tipo: TipoPortatore; id: number }[] = [], muoveOrologio = true) =>
+    request<TempoEsito & { ora_gioco?: number }>("POST", "/tempo/avanza", { char_ids: charIds, ...(altri.length ? { portatori: altri } : {}), secondi,
+      contesto_id: contestoId, ...(muoveOrologio ? {} : { muove_orologio: false }) }),
 };
