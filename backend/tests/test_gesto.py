@@ -75,13 +75,15 @@ def test_a_png_acts_and_a_png_is_a_target(client, master):
 
 
 def test_the_list_is_a_filter_of_the_same_entities(client, master):
-    """D224: il Master vede tutto il catalogo e fa agire chiunque; il giocatore agisce solo con il suo PG e non vede
-    i PNG fra i bersagli."""
+    """D224: il Master vede tutto il catalogo e fa agire chiunque; il giocatore agisce solo con il suo PG e ha fra i
+    bersagli anche i PNG, di cui vede solo il nome (D231)."""
     m = client.get("/api/gesto/entita", headers=master).json()
     assert {e["tipo"] for e in m["chi"]} >= {"pg", "npc"} and any(e["tipo"] == "npc" for e in m["bersagli"])
     p1 = login(client, "giocatore1")
     g = client.get("/api/gesto/entita", headers=p1).json()
-    assert [e["id"] for e in g["chi"]] == [1] and all(e["tipo"] != "npc" for e in g["bersagli"])
+    assert [e["id"] for e in g["chi"]] == [1]
+    png = [e for e in g["bersagli"] if e["tipo"] == "npc"]
+    assert png and all(e["hp"] is None and e["livello"] is None and e["sotto"] == "" for e in png)
     k = chiave(client, master, 2, "Colpo secco", COLPO)
     gesto(client, p1, 403, chi={"tipo": "pg", "id": 2}, abilita=k, bersagli=[{"tipo": "voce", "nome": "Golem"}])
     gesto(client, p1, 403, chi={"tipo": "voce", "nome": "Lupo", "livello": 10}, abilita="Attacco", bersagli=[])

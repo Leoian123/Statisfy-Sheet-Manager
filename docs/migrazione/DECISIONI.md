@@ -2475,6 +2475,31 @@ Domanda 6 dell'analisi del nucleo.
 - «Annulla» nello scontro restituisce anche le ricariche lunghe partite con l'azione, gli oggetti consumati e le cariche spese.
 
 ---
+## D229 — Una ricarica a turni conta il turno in cui si usa
+
+Domanda 1 del nucleo.
+- «Ricarica 2 turni» = l'abilità è di nuovo pronta al 3° turno di chi l'ha usata, dentro e fuori dagli scontri (conferma la scelta 3652).
+
+---
+## D230 — Avviare uno scontro non azzera le ricariche a turni
+
+Domanda 2 del nucleo.
+- Chi entra in uno scontro strutturato nuovo porta le ricariche a turni che ha, come chi entra a scontro aperto. Supera la scelta 3660.
+- «Nuovo scontro» sulla plancia e la morte le azzerano ancora (D226).
+
+---
+## D231 — Il giocatore ha anche i PNG fra i bersagli
+
+Domanda 3 del nucleo.
+- Nella lista delle entità il giocatore può scegliere come bersagli anche i PNG. Ne vede solo il nome: le schede dei PNG restano del Master. Supera la scelta 3655 per i bersagli.
+
+---
+## D232 — «Annulla» riporta l'istante prima dell'azione
+
+Domanda 4 del nucleo.
+- Le ricariche tornano come erano prima dell'azione annullata, anche una nata fuori dallo scontro nel frattempo; le copie di oggetti arrivate dopo restano (conferma la scelta 3663).
+
+---
 
 ## Scelte tecniche
 
@@ -3882,12 +3907,12 @@ Il piano e l'analisi sono in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md).
 3652. **Le ricariche si scrivono dagli usi contati** (risposta tecnica 7): ogni uso che il motore conta dopo la foto (`contatori`) passa da `ricariche.usa`; per le chiavi che nessun uso ha toccato una ricarica lunga scrive i secondi che restano nello stato, una a turni scala di 6 secondi per ogni turno sceso (`ricariche.scala`). Conseguenza al tavolo: una ricarica di 2 turni usata in scontro dura 12 secondi e scala alla fine di ogni turno di chi l'ha usata, come fuori dagli scontri (prima lo stato contava un turno in più). Corregge anche un doppio conto: due istanze della stessa abilità non contano due volte lo stesso uso.
 3653. **Il lato di un bersaglio** lo dice chi lo sceglie (`lato`: alleato o nemico); senza, quello dell'abilità («qualsiasi» = nemico). L'interfaccia propone: un PG con chi agisce, il resto contro, tutti alleati per un'abilità solo per alleati.
 3654. **Il gesto unico è `app/gesto.py` con `POST /api/gesto`** (`modo` stima o applica). «Usa abilità» della plancia (`/api/characters/{id}/abilita`) e l'uso di un oggetto (`/oggetti/{id}/usa`) restano come **forme di richiesta** sopra il gesto (stessa operazione, nessuna strada a parte): l'interfaccia usa `/api/gesto`. La chiave dei combattenti resta «io» e «bersaglio» (poi «bersaglio2»…), così i tiri indicati per chiave valgono come prima.
-3655. **La lista delle entità è un filtro**: il Master vede PG, PNG ed esemplari al tavolo e fa agire chiunque; un giocatore agisce con i suoi PG e ha come bersagli i PG e gli esemplari al tavolo, non i PNG (domanda in DA_RIVEDERE).
+3655. **La lista delle entità è un filtro**: il Master vede PG, PNG ed esemplari al tavolo e fa agire chiunque; un giocatore agisce con i suoi PG e ha come bersagli i PG e gli esemplari al tavolo, non i PNG. Superata per i bersagli da D231: anche i PNG, di cui il giocatore vede solo il nome.
 3656. **Esemplari al tavolo** = vivi, nello scontro in corso o in nessuno scontro.
 3657. **Anche un'entità «a voce» agisce** (solo il Master, D224 la mette fra le voci della lista): con `livello` è una creatura della scala dell'incontro (vita, attacco, statistiche dal livello), altrimenti ha vita, difesa, evasione e resistenza indicate; senza vita indicata non muore e la sua vita non va nel registro.
 3658. **Il Simulatore è `stima_tutte`**: la stima del gesto per ogni abilità di chi agisce, con le ipotesi (`grado`, `bonus_danni`, `risorse_piene`), solo del Master e solo per la stima. Ciò che si fa su di sé o su un alleato si stima su chi agisce, che con `risorse_piene` parte da 1 HP (si vede la cura intera), come faceva il Simulatore. `routers/simulatore.py` non c'è più.
 3659. **La creatura dell'incontro della Forgia non è più un bersaglio di «Usa abilità»**: il bersaglio è un esemplare salvato (domanda 4 del nucleo). L'incontro «in corso» della Forgia resta il contatore del Master (`live.hp`, con i suoi ±), che nessun'altra strada scrive più. Creare gli esemplari all'«Avvia» non è fatto (DA_RIVEDERE).
-3660. **Uno scontro strutturato nuovo comincia senza ricariche a turni** per i PG e i PNG che entrano (`ricariche.azzera_turni`), come «Nuovo scontro» sulla plancia: prima, con la scelta 1136, le ricariche a turni della scheda non entravano nello scontro; ora che lo scontro le rilegge (D226) questo è il modo meno invasivo di tenere lo stesso inizio. Chi entra a scontro aperto (`aggiungi`) le tiene. Domanda in DA_RIVEDERE.
+3660. ~~**Uno scontro strutturato nuovo comincia senza ricariche a turni** per i PG e i PNG che entrano (`ricariche.azzera_turni`), come «Nuovo scontro» sulla plancia: prima, con la scelta 1136, le ricariche a turni della scheda non entravano nello scontro; ora che lo scontro le rilegge (D226) questo è il modo meno invasivo di tenere lo stesso inizio. Chi entra a scontro aperto (`aggiungi`) le tiene.~~ Superata da D230: chi entra porta le ricariche a turni che ha.
 3661. **Lo scontro rilegge le ricariche a ogni azione (D226; supera 1136, 1517, 1911)**: a turni e lunghe, con gli usi fatti; `ricariche.dallo_scontro` non si usa più nello scontro.
 3662. **La posizione (D227)** è quella della plancia (`characters.combat.position`): il nucleo la legge, e quella cambiata dal motore torna sulla plancia con una riga «Posizione: …» nel registro. Chi non ha una plancia (PNG, esemplare) non la conserva fuori dallo stato.
 3663. **«Annulla» (D228)**: `pull` prende la foto delle tabelle che lo stato non tiene (`fotografa_tabelle`: ricariche, scudo speso, copie degli oggetti con quantità e cariche) e la storia la porta accanto allo stato (`{stato, tabelle}`; una voce di prima è solo lo stato). Annullare riscrive lo stato di prima sui portatori (senza riscrivere le ricariche dallo stato) e poi rimette la foto. Una copia di oggetto che la foto non conosce resta (un'azione non crea oggetti). Una ricarica nata dopo l'azione, anche fuori dallo scontro, se ne va con «Annulla».

@@ -42,7 +42,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import gesto as G
-from .. import classi, creature, decisioni, gruppi, libreria_forgia, oggetti, ricariche, risorse, rules, status
+from .. import classi, creature, decisioni, gruppi, libreria_forgia, oggetti, risorse, rules, status
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -511,10 +511,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
         png.append((n, x.lato))
-    # Un nuovo scontro comincia senza ricariche a turni, come «Nuovo scontro» sulla plancia (D226; scelta 3660): le
-    # lunghe restano (D73). Poi ognuno entra con tutto ciò che porta (il nucleo: status, scudo speso, ricariche…)
-    for p in [*chars, *(n for n, _ in png)]:
-        ricariche.azzera_turni(db, p)
+    # Ognuno entra con tutto ciò che porta (il nucleo: status, scudo speso, ricariche…), anche le ricariche a turni
+    # ancora in corso: avviare uno scontro non le azzera (D230)
     entrati = [entra(db, c)[0] for c in chars]
     for n, lato in png:
         cb = entra(db, n)[0]

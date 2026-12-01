@@ -88,14 +88,18 @@ def _voce_entita(p: PM.Portatore, sotto: str = "") -> dict:
 
 def entita(db: Session, user: User) -> dict:
     """**La lista unica delle entità** (D224), filtrata per chi la chiede: `chi` = con chi può agire (il Master con
-    tutti, un giocatore con i suoi PG); `bersagli` = su chi (i PG; i PNG solo per il Master; gli esemplari al tavolo).
+    tutti, un giocatore con i suoi PG); `bersagli` = su chi (i PG, i PNG, gli esemplari al tavolo; D231).
     Ogni voce: {tipo, id, nome, livello, sotto, hp, hp_max}. In più rarità e taglie per un bersaglio «a voce»
     descritto come una creatura."""
     master = user.role == "master"
     pg = list(db.scalars(select(Character).order_by(Character.id)))
     nomi = classi.nomi_attuali(db)
     pgs = [_voce_entita(c, nomi.get(c.id, "")) for c in pg]
-    npcs = [_voce_entita(n, n.role or "") for n in db.scalars(select(Npc).order_by(Npc.id))] if master else []
+    npc = list(db.scalars(select(Npc).order_by(Npc.id)))
+    # D231: anche il giocatore ha i PNG fra i bersagli, ma ne vede solo il nome (le schede dei PNG sono del Master)
+    npcs = [_voce_entita(n, n.role or "") if master else
+            {"tipo": "npc", "id": n.id, "nome": n.name, "livello": None, "sotto": "", "hp": None, "hp_max": None}
+            for n in npc]
     esemplari = [_voce_entita(e, e.creatura.voce.nome) for e in _esemplari_in_gioco(db)]
     chi = pgs + npcs + esemplari if master else [x for x, c in zip(pgs, pg) if c.owner_id == user.id]
     return {"chi": chi, "bersagli": pgs + npcs + esemplari, "rarita": list(rules.RARITIES),

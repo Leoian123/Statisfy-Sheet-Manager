@@ -406,13 +406,13 @@ def test_d86_in_a_fight_the_instances_share_the_cooldown_and_a_long_one_keeps_it
     # D226: la ricarica è una sola, anche quella a turni è subito sulla scheda (2 turni = 12 secondi, risposta 7)
     assert ricariche_di() == [(dardo, 12.0, False, 1), (raro, 60 * 86400.0, True, 1)]
     assert client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master).status_code == 200
-    # un nuovo scontro la ritrova; il secondo uso si conta, e torna al personaggio
+    # un nuovo scontro le ritrova tutte, anche quella a turni (D230); il secondo uso si conta, e torna al personaggio
     sc2 = start(client, master, pg_ids=(1,))
-    assert sc2["state"]["combattenti"]["p1"]["usi_ricarica"] == {f"voce:{raro}": 1}
+    assert sc2["state"]["combattenti"]["p1"]["usi_ricarica"] == {f"voce:{dardo}": 1, f"voce:{raro}": 1}
     sc2 = azione(client, master, sc2, f"ist:{r1}")
     p1 = sc2["state"]["combattenti"]["p1"]
-    assert p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400} and p1["usi_ricarica"] == {f"voce:{raro}": 2}
-    assert ricariche_di() == [(raro, 60 * 86400.0, True, 2)]
+    assert p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400} and p1["usi_ricarica"][f"voce:{raro}"] == 2
+    assert ricariche_di()[-1] == (raro, 60 * 86400.0, True, 2)
     assert "manca ancora 2 mesi" in azione(client, master, sc2, f"ist:{r1}", atteso=422)["detail"]
     assert "manca ancora 2 mesi" in usa(client, master, r1, atteso=422)["detail"]     # anche dalla scheda
 

@@ -80,9 +80,9 @@ def test_d226_a_fight_recharge_is_on_the_table_and_time_outside_counts(client, m
     assert sc["state"]["combattenti"]["p1"]["ricarica_lunga"][USO.chiave_uso(k["abilita_id"])] == 100
 
 
-def test_d226_a_turn_recharge_scales_with_the_end_of_ones_turn_and_a_new_fight_clears_it(client, master):
+def test_d226_a_turn_recharge_scales_with_the_end_of_ones_turn_and_a_new_fight_keeps_it(client, master):
     """D226 e risposta tecnica 7: la ricarica a turni si scrive dall'uso (2 turni = 12 secondi) e scala di 6 secondi
-    alla fine di ogni turno di chi l'ha usata. Un nuovo scontro comincia senza ricariche a turni (scelta 3660)."""
+    alla fine di ogni turno di chi l'ha usata (D229). Avviare un nuovo scontro non azzera le ricariche a turni (D230)."""
     k = chiave(client, master, "Colpo secco", COLPO)
     sc = avvia(client, master)
     sc = agisci(client, master, sc, k["chiave"], [nemico(sc)])
@@ -95,7 +95,7 @@ def test_d226_a_turn_recharge_scales_with_the_end_of_ones_turn_and_a_new_fight_c
     client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master)
     assert riga(k["abilita_id"]).secondi == 6  # resta al personaggio dopo lo scontro
     avvia(client, master)
-    assert riga(k["abilita_id"]) is None
+    assert riga(k["abilita_id"]).secondi == 6  # D230: lo scontro nuovo la rilegge com'è
 
 
 def test_d227_a_position_changed_by_an_ability_goes_back_to_the_board(client, master):

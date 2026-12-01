@@ -6,7 +6,7 @@ export type TipoEntita = "pg" | "npc" | "creatura" | "voce";
 
 /** Una voce della lista unica delle entità (PG, PNG, esemplari di creature). */
 export interface Entita {
-  tipo: Exclude<TipoEntita, "voce">; id: number; nome: string; livello: number; sotto: string; hp: number; hp_max: number;
+  tipo: Exclude<TipoEntita, "voce">; id: number; nome: string; livello: number | null; sotto: string; hp: number | null; hp_max: number | null;  // null: un PNG visto da un giocatore (D231)
 }
 
 /** Un bersaglio come lo riceve il server: un'entità della lista, oppure «a voce». `lato` = da che parte sta rispetto

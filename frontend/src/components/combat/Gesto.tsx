@@ -177,7 +177,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
                   return (
                     <button key={k} type="button" className={`chip${e.tipo === "pg" ? "" : " foe"}`} aria-pressed={sceltoK.has(k)}
                       onClick={() => tocca({ tipo: e.tipo, id: e.id })}
-                      title={`${e.nome}${e.sotto ? ` · ${e.sotto}` : ""} · Lv ${e.livello} · Vita ${ni(e.hp)} / ${ni(e.hp_max)}`}>{e.nome}</button>
+                      title={`${e.nome}${e.sotto ? ` · ${e.sotto}` : ""}${e.livello != null ? ` · Lv ${e.livello}` : ""}${e.hp != null ? ` · Vita ${ni(e.hp)} / ${ni(e.hp_max)}` : ""}`}>{e.nome}</button>
                   );
                 })}
                 <button type="button" className="chip" aria-pressed={sceltoK.has("voce")} onClick={() => tocca({ tipo: "voce" })}
