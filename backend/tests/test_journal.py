@@ -11,6 +11,12 @@ def roll(client, h, cid, reason="Scassinare"):
     return r.json()
 
 
+def missione(client, titolo) -> str:
+    """L'id (come `ref` di un allegato) di una missione dei dati di esempio, letto dal Master (D244, D255)."""
+    m = login(client, "master")
+    return str(next(x["id"] for x in client.get("/api/missioni", headers=m).json()["missioni"] if x["titolo"] == titolo))
+
+
 def new(client, h, **kw):
     body = {"title": "Sessione al porto", "body": "Abbiamo incontrato Marta.", **kw}
     return client.post(J, json=body, headers=h)
@@ -34,15 +40,18 @@ def test_create_with_attachments_snapshot(client, p1):
     k = client.get(f"/api/characters/{kid}", headers=p1).json()
     # un titolo si allega con l'id del titolo del catalogo che il PG possiede (D107), un oggetto con l'id della sua
     # istanza (D163)
-    item, title, quest = str(k["oggetti"][0]["id"]), str(k["titoli"][0]["titolo_id"]), k["quests"][0]["name"]
+    item, title, quest = str(k["oggetti"][0]["id"]), str(k["titoli"][0]["titolo_id"]), missione(client, "Il Wyrm che non brucia")
     r = new(client, p1, char_id=kid, tags=["Porto", "porto", "  Marta  ", ""], attachments=[
         {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item}, {"kind": "title", "ref": title},
-        {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": "Ambasceria a Qadesh"}, {"kind": "roll", "ref": str(rr["id"])}])
-    # «Ambasceria a Qadesh» è una quest della campagna di Eric e Connor: per Kelvin non esiste
+        {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": missione(client, "Ambasceria a Qadesh")},
+        {"kind": "roll", "ref": str(rr["id"])}])
+    # «Ambasceria a Qadesh» è la missione di Eric: Kelvin non la conosce (D250), e per lui non esiste
     assert r.status_code == 422, r.text
+    # una missione si allega per id, mai per nome (D255)
+    assert new(client, p1, char_id=kid, attachments=[{"kind": "quest", "ref": "Il Wyrm che non brucia"}]).status_code == 422
     r = new(client, p1, char_id=kid, tags=["Porto", "porto", "  Marta  ", ""], attachments=[
         {"kind": "roll", "ref": str(rr["id"])}, {"kind": "item", "ref": item}, {"kind": "title", "ref": title},
-        {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": "Il Wyrm che non brucia"}, {"kind": "roll", "ref": str(rr["id"])}])
+        {"kind": "quest", "ref": quest}, {"kind": "quest", "ref": quest}, {"kind": "roll", "ref": str(rr["id"])}])
     assert r.status_code == 201, r.text
     e = r.json()
     assert e["tags"] == ["porto", "marta"]
@@ -50,6 +59,7 @@ def test_create_with_attachments_snapshot(client, p1):
     assert kinds[:4] == ["roll", "item", "title", "quest"]  # doppioni tolti
     assert e["attachments"][0]["label"] == "Scassinare" and f"d100 {rr['natural']}" in e["attachments"][0]["detail"]
     assert e["attachments"][1]["ref"] == item and e["attachments"][1]["label"] == "Diario di caccia"
+    assert (e["attachments"][3]["ref"], e["attachments"][3]["label"], e["attachments"][3]["rarity"]) ==         (quest, "Il Wyrm che non brucia", "Raro")
     assert e["session"] >= 1 and e["mine"] and e["char_name"] == "Kelvin" and e["visibility"] == "privato"
 
 
@@ -115,7 +125,7 @@ def test_validation_limits(client, p1):
     assert new(client, p1, title="x" * 121).status_code == 422
     assert new(client, p1, body="x" * 20001).status_code == 422
     assert new(client, p1, tags=[f"t{i}" for i in range(9)]).status_code == 422
-    assert new(client, p1, attachments=[{"kind": "quest", "ref": "Taglia su Dante"}] * 13).status_code == 422
+    assert new(client, p1, attachments=[{"kind": "quest", "ref": missione(client, "Taglia su Dante")}] * 13).status_code == 422
     assert new(client, p1, visibility="pubblico").status_code == 422
     assert client.post(J, json={"title": "ok", "extra": 1}, headers=p1).status_code == 422
     e = new(client, p1, title="Con\u0000 controllo\u0007", body="riga1\r\nriga2\u0000").json()
@@ -167,11 +177,10 @@ def test_attachables(client, p1, p2):
     a = client.get(f"{J}/attachables", params={"char_id": kid}, headers=p1).json()
     assert [(x["ref"], x["label"]) for x in a["item"]] == [(str(iid), "Diario di caccia")]
     assert a["roll"] and a["item"] and a["title"] and a["quest"]
-    # quest della campagna: solo quelle dei propri PG (il resto è del Master)
-    assert not any(q["ref"] == "Taglia su Dante" for q in a["quest"])
-    from conftest import login
+    # le missioni: solo quelle che il PG conosce (D250), per id; il resto è del Master
+    assert {q["label"] for q in a["quest"]} == {"Il Wyrm che non brucia", "Taglia su Dante"}
     m = client.get(f"{J}/attachables", headers=login(client, "master")).json()
-    assert any(q["ref"] == "Taglia su Dante" for q in m["quest"])
+    assert any(q["ref"] == missione(client, "Ambasceria a Qadesh") for q in m["quest"])
     assert client.get(f"{J}/attachables", params={"char_id": kid}, headers=p2).status_code == 404
     no_char = client.get(f"{J}/attachables", headers=p1).json()
     assert no_char["roll"] == []

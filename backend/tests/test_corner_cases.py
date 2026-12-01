@@ -163,11 +163,12 @@ def test_master_patch_lists_edge_cases(client, master):
     assert client.patch(url, headers=master, json={"titles": [{"name": "T", "rarity": "Inventata"}]}).status_code == 422
     # liste vuote ammesse, togliendo esplicitamente gli elementi (D35)
     ids = lambda f: [x["id"] for x in c[f]]  # noqa: E731
-    # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; la regola si prova sulle missioni
-    assert c["quests"] and client.patch(url, headers=master, json={"quests": []}).status_code == 422
-    r = client.patch(url, headers=master, json={"quests": [], "pets": [], "curses": [],
-                                                 "rimossi": {f: ids(f) for f in ("quests", "pets", "curses") if c[f]}})
-    assert r.status_code == 200 and r.json()["quests"] == []
+    # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; dalla 0060 nemmeno le quest
+    # (D244: le missioni sono entità). La regola si prova sulle maledizioni
+    assert c["curses"] and client.patch(url, headers=master, json={"curses": []}).status_code == 422
+    r = client.patch(url, headers=master, json={"pets": [], "curses": [],
+                                                 "rimossi": {f: ids(f) for f in ("pets", "curses") if c[f]}})
+    assert r.status_code == 200 and r.json()["curses"] == [] and r.json()["pets"] == []
 
 
 # ---------------------------------------------------------------- risorse, morte, livello

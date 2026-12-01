@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, classi, concessioni, config, dei, gruppi, modificatori, oggetti, razze, regole, risorse, rules, sfere, statistiche, status, titoli
+from . import abilita, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regole, risorse, rules, sfere, statistiche, status, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -47,10 +47,6 @@ KELVIN = {
     "curses": [
         {"name": "Braccio degli antichi", "desc": "Il braccio destro è posseduto da uno spirito antico.",
          "bonus": "+20% FOR nelle prove con il braccio posseduto", "malus": "−2 livelli di skill nei lavori di precisione"},
-    ],
-    "quests": [
-        {"name": "Il Wyrm che non brucia", "progress": "2/3 indizi", "reward": "Uovo di Wyrm (Raro)", "rarity": "Raro"},
-        {"name": "Pelli per la gilda dei conciatori", "progress": "8/20 pelli", "reward": "120 Corone, +Reputazione Valeria", "rarity": "Comune"},
     ],
     "reputation": [
         {"scope": "Regionale", "target": "Valeria", "value": 340, "range": 1000, "label": "Benvoluto"},
@@ -167,13 +163,6 @@ NPCS = [
      "secret": "Sospetta che lo spirito nel braccio sia un antico re."},
 ]
 
-# Quest della campagna: `pg` = schede del seed (diventano `pg_ids` quando i PG hanno un id, passo 0c)
-OPEN_QUESTS = [
-    {"name": "Il Wyrm che non brucia", "pg": [KELVIN], "rarity": "Raro", "due": "—"},
-    {"name": "Taglia su Dante", "pg": [OTHERS[4]], "rarity": "Epico", "due": "24h di gioco"},
-    {"name": "Ambasceria a Qadesh", "pg": [OTHERS[0], OTHERS[3]], "rarity": "Raro", "due": "Sessione 18"},
-]
-
 ISSUES = [
     {"title": "Moltiplicatore danno magico", "text": "Le schede usano INT/50, INT/60 e INT/80. Serve un divisore unico.",
      "sev": "bad", "resolved": True,
@@ -192,7 +181,7 @@ ISSUES = [
      "decision": "Difesa = VIT/10 + Difesa equip × (1 + VIT/100); Difesa magica = INT/10 + Difesa magica equip × (1 + INT/100); Iniziativa = 10 + DEX/10; Critico = 5 + DEX/40 % (max 75%); Blocco = Blocco scudo + STR/40 % (solo con scudo, max 75%)."},
 ]
 
-LIST_FIELDS = ["pets", "curses", "quests", "reputation"]
+LIST_FIELDS = ["pets", "curses", "reputation"]
 
 
 def _character(db: Session, data: dict, owner: User) -> Character:
@@ -277,12 +266,10 @@ def seed(db: Session) -> None:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
     db.flush()
     gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
-    quests = [{**{k: v for k, v in q.items() if k != "pg"}, "pg_ids": [pcs[id(p)].id for p in q["pg"]]}
-              for q in OPEN_QUESTS]
-    rules.ensure_list_ids("quests", quests)
-    db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name, open_quests=quests))
-    for n in NPCS:
-        _png_di_esempio(db, n)
+    db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name))
+    png = [_png_di_esempio(db, n) for n in NPCS]
+    # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
+    missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:
         db.add(Issue(**i))
     db.commit()
@@ -299,20 +286,6 @@ def migrate(db: Session) -> int:
                 flag_modified(c, f)
                 touched = True
         changed += touched
-    for camp in db.scalars(select(Campaign)):
-        # Passo 0c: la quest ha un id e punta ai PG per id. Il vecchio testo «who» si toglie senza convertirlo:
-        # gli assegnatari li sceglie di nuovo il Master (deciso il 24/11/2026).
-        qs = [dict(q) for q in camp.open_quests or [] if isinstance(q, dict)]
-        touched = rules.ensure_list_ids("quests", qs)
-        for q in qs:
-            if "pg_ids" not in q or "who" in q:
-                q.pop("who", None)
-                q.setdefault("pg_ids", [])
-                touched = True
-        if touched:
-            camp.open_quests = qs
-            flag_modified(camp, "open_quests")
-            changed += 1
     if changed:
         db.commit()
     return changed

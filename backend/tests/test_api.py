@@ -250,7 +250,7 @@ def test_death(client, p1):
 def test_master_routes(client, master):
     c = client.get("/api/campaign", headers=master).json()
     assert c["name"] == "Campagna di Alba Chiara" and c["session"] == 15 and c["master_name"] == "Il Narratore"
-    assert len(c["open_quests"]) == 3
+    assert "open_quests" not in c  # D244: le missioni sono entità (/api/missioni), non più una lista della campagna
     assert client.post("/api/campaign/session", headers=master).json()["session"] == 16
     npcs = client.get("/api/npcs", headers=master).json()
     assert len(npcs) == 3

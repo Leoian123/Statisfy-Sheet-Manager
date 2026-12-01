@@ -16,6 +16,10 @@ ha altre proprietà. Lo compone il Master (routers/gruppi.py). È il solo modulo
 - Il riposo del gruppo e la scelta dei personaggi per `avanza_tempo` **propongono** i membri del gruppo (`proposti`):
   il Master li cambia.
 Nessun comportamento dipende dal nome del gruppo (D119): il programma lo indica per id.
+
+**Il capogruppo (D251).** Un membro del gruppo può essere il capogruppo: riceve le ricompense «una sola» di una
+missione e poi le divide. È un segno sulla riga del membro (`gruppo_membro.capogruppo`), uno solo per gruppo (lo
+garantisce il database); chi esce dal gruppo smette di esserlo. Lo sceglie il Master (`imposta_capogruppo`).
 """
 from __future__ import annotations
 
@@ -110,9 +114,17 @@ def insieme(db: Session, a, b, stato=_LEGGI) -> bool:
 
 
 def per_api(db: Session, g: Gruppo) -> dict:
-    """{id, nome, creato_at, membri: [{tipo (pg, npc, creatura), id, nome}]}."""
+    """{id, nome, creato_at, membri: [{tipo (pg, npc, creatura), id, nome}], capogruppo: {tipo, id, nome} o null}."""
+    capo = capogruppo(db, g)
     return {"id": g.id, "nome": g.nome, "creato_at": g.creato_at,
-            "membri": [{"tipo": _tipo(p), "id": p.id, "nome": SI.nome_di(p)} for p in membri(db, g)]}
+            "membri": [{"tipo": _tipo(p), "id": p.id, "nome": SI.nome_di(p)} for p in membri(db, g)],
+            "capogruppo": chiave_api(capo) if capo is not None else None}
+
+
+def capogruppo(db: Session, g: Gruppo):
+    """Il capogruppo (D251): il membro segnato, o None."""
+    m = db.scalar(select(GruppoMembro).where(GruppoMembro.gruppo_id == g.id, GruppoMembro.capogruppo.is_(True)))
+    return _portatore_di(db, m) if m is not None else None
 
 
 def _tipo(p) -> str:
@@ -207,6 +219,20 @@ def imposta_membri(db: Session, g: Gruppo, chi: list) -> list[dict]:
     if voluti:
         allinea(db, g)
     return spostati
+
+
+def imposta_capogruppo(db: Session, g: Gruppo, p) -> None:
+    """**Il capogruppo diventa `p`** (D251), che deve essere un membro del gruppo; None = nessuno."""
+    m = _riga_di(db, p) if p is not None else None
+    if p is not None and (m is None or m.gruppo_id != g.id):
+        raise GruppoNonValido(f"{SI.nome_di(p)} non è nel gruppo «{g.nome}»: il capogruppo è uno dei membri.")
+    for r in _righe(db, g):
+        if r.capogruppo and r is not m:
+            r.capogruppo = None
+    db.flush()  # prima si toglie il segno al capogruppo di prima: il database ne ammette uno solo
+    if m is not None:
+        m.capogruppo = True
+        db.flush()
 
 
 def togli(db: Session, p) -> Gruppo | None:

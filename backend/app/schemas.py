@@ -100,7 +100,7 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 # D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
-MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "quests",
+MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses",
                  "reputation", "rimossi", "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
@@ -116,14 +116,16 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
                "item_bonus": "ciò che un oggetto dà sta sulla sua definizione nel catalogo",
                "equip": "ciò che un oggetto dà sta sulla sua definizione nel catalogo",
                "corone": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
-               "scellini": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità"}
+               "scellini": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
+               # D244 (revisione 0060): le missioni sono entità, con obiettivi e finali
+               "quests": "le missioni sono entità a parte (/api/missioni): il Master le apre e le assegna"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-ListField = Literal["pets", "curses", "quests", "reputation"]
+ListField = Literal["pets", "curses", "reputation"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -183,12 +185,6 @@ class CurseIn(_Item):
     malus: str = ""
 
 
-class QuestIn(_Item):
-    progress: str = ""
-    reward: str = ""
-    rarity: str = ""
-
-
 class ReputationIn(BaseModel):
     model_config = ConfigDict(extra="allow")
     scope: str = ""
@@ -212,7 +208,6 @@ class CharacterPatch(BaseModel):
     magia: Magia | None = None
     pets: list[PetIn] | None = None
     curses: list[CurseIn] | None = None
-    quests: list[QuestIn] | None = None
     reputation: list[ReputationIn] | None = None
     # Id degli elementi da togliere da una lista inviata (D35): una lista più corta senza «rimossi» è rifiutata
     rimossi: dict[ListField, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
@@ -280,8 +275,3 @@ class IssuePatch(BaseModel):
     resolved: bool | None = None
     decision: str | None = None
 
-
-class QuestAssign(BaseModel):
-    """PG a cui è assegnata una quest della campagna (passo 0c): id, mai nomi."""
-    model_config = ConfigDict(extra="forbid")
-    pg_ids: list[int] = Field(default_factory=list, max_length=50)

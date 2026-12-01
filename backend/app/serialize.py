@@ -6,7 +6,7 @@ from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, raz
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
-LIST_FIELDS = ["pets", "curses", "quests", "reputation"]
+LIST_FIELDS = ["pets", "curses", "reputation"]
 
 
 def raw_input(c: Character) -> dict:
@@ -189,18 +189,6 @@ def issue_out(i: Issue) -> dict:
             "decision": i.decision}
 
 
-def quest_out(q: dict, names: dict[int, str]) -> dict:
-    """Quest della campagna (passo 0c): i PG assegnati sono id; `pg` aggiunge i nomi solo per mostrarli."""
-    ids = [i for i in q.get("pg_ids") or [] if isinstance(i, int)]
-    return {"id": q.get("id"), "name": q.get("name", ""), "rarity": q.get("rarity", ""), "due": q.get("due", ""),
-            "pg_ids": ids, "pg": [{"id": i, "name": names[i]} for i in ids if i in names]}
-
-
-def quests_out(quests: list, names: dict[int, str]) -> list[dict]:
-    return [quest_out(q, names) for q in quests or [] if isinstance(q, dict) and q.get("name")]
-
-
-def campaign_out(c: Campaign, names: dict[int, str]) -> dict:
-    """`names` = {id del PG: nome}, per mostrare a chi è assegnata ogni quest."""
-    return {"id": c.id, "name": c.name, "session": c.session, "master_name": c.master_name,
-            "open_quests": quests_out(c.open_quests, names)}
+def campaign_out(c: Campaign) -> dict:
+    """La campagna. Le quest non ci sono più (D244, revisione 0060): le missioni sono entità (/api/missioni)."""
+    return {"id": c.id, "name": c.name, "session": c.session, "master_name": c.master_name}

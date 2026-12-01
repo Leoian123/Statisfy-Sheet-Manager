@@ -2,7 +2,8 @@
 
 - `GET /api/gruppi`: i gruppi con i membri e, per comporli, i portatori che si possono scegliere (PG, PNG, esemplari
   di creature vivi);
-- `POST /api/gruppi`, `PATCH /api/gruppi/{id}`, `DELETE /api/gruppi/{id}`: crea, rinomina, cambia i membri, toglie.
+- `POST /api/gruppi`, `PATCH /api/gruppi/{id}`, `DELETE /api/gruppi/{id}`: crea, rinomina, cambia i membri e il
+  capogruppo (D251), toglie.
   Un portatore sta in un solo gruppo: chi è già in un altro gruppo vi passa. Chi esce smette di mantenere gli status
   che aveva portato e perde quelli mantenuti dagli altri (D124, D126); chi entra riceve ciò che le passive «sempre»
   dei compagni tengono sul gruppo;
@@ -44,10 +45,12 @@ class GruppoIn(BaseModel):
 
 
 class GruppoModifica(BaseModel):
-    """Cambiano solo i campi indicati; `membri` è l'elenco intero."""
+    """Cambiano solo i campi indicati; `membri` è l'elenco intero. `capogruppo` (D251) = uno dei membri (dopo il
+    cambio dei membri, se c'è), o null per nessuno."""
     model_config = ConfigDict(extra="forbid")
     nome: str | None = Field(None, min_length=1, max_length=gruppi.NOME_MAX)
     membri: list[MembroIn] | None = Field(None, max_length=gruppi.MEMBRI_MAX)
+    capogruppo: MembroIn | None = None
 
 
 class SmettiIn(BaseModel):
@@ -109,6 +112,9 @@ def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
             gruppi.rinomina(db, g, data.nome)
         if data.membri is not None:
             spostati = gruppi.imposta_membri(db, g, _membri(db, data.membri))
+        if "capogruppo" in data.model_fields_set:
+            capo = _membri(db, [data.capogruppo])[0] if data.capogruppo is not None else None
+            gruppi.imposta_capogruppo(db, g, capo)
     except gruppi.GruppoNonValido as e:
         raise HTTPException(422, str(e)) from None
     db.commit()

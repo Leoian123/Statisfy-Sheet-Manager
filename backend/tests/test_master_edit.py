@@ -79,7 +79,6 @@ def test_master_edits_lists(client, master):
         "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
                   "skills": [{"name": "Morso", "lvl": 7, "pct": 0}]}],
         "curses": [{"name": "Braccio", "desc": "d", "bonus": "b", "malus": "m"}],
-        "quests": [{"name": "Wyrm", "progress": "3/3", "reward": "Uovo", "rarity": ""}],
         "reputation": [{"scope": "PNG", "target": "Marta", "value": -4, "range": 10, "label": "Sospetto"}],
     }
     before = get(client, master, kid)
@@ -102,7 +101,6 @@ def test_list_rules(client, master):
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 1, "pct": 120}]}]},
         {"pets": [{"name": "X", "lvl": 0}]},
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 12, "pct": 0}]}]},
-        {"quests": [{"name": "X", "rarity": "Rarissimo"}]},
         {"reputation": [{"target": "X", "value": 11, "range": 10}]},
         {"reputation": [{"target": "X", "value": 1, "range": -1}]},
     ]
@@ -146,12 +144,13 @@ def test_editing_one_element_keeps_every_id(client, master):
     # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; la stessa regola si prova sui famigli
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    before = {f: [it["id"] for it in c[f]] for f in ("pets", "quests")}
+    # (dalla 0060 le quest non sono più una lista della scheda, D244: la seconda lista sono le maledizioni)
+    before = {f: [it["id"] for it in c[f]] for f in ("pets", "curses")}
     titles = c["pets"]
     titles[0] = {**titles[0], "lvl": 58}
-    quests = c["quests"]
-    quests[0] = {**quests[0], "progress": "4/5"}
-    r = patch(client, master, kid, {"pets": titles, "quests": quests})
+    curses = c["curses"]
+    curses[0] = {**curses[0], "malus": "−3 livelli"}
+    r = patch(client, master, kid, {"pets": titles, "curses": curses})
     assert r.status_code == 200, r.text
     after = r.json()
     assert {f: [it["id"] for it in after[f]] for f in before} == before

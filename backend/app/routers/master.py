@@ -8,8 +8,8 @@ from sqlalchemy.orm.attributes import flag_modified
 from .. import razze
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Campaign, Character, Issue, Npc, User
-from ..schemas import InteractionIn, IssuePatch, NpcCreate, NpcPatch, QuestAssign
+from ..models import Campaign, Issue, Npc, User
+from ..schemas import InteractionIn, IssuePatch, NpcCreate, NpcPatch
 from ..serialize import campaign_out, issue_out, npc_out
 
 router = APIRouter(prefix="/api", tags=["master"], dependencies=[Depends(require_master)])
@@ -29,13 +29,9 @@ def _npc(db: Session, npc_id: int) -> Npc:
     return n
 
 
-def _pc_names(db: Session) -> dict[int, str]:
-    return {i: n for i, n in db.execute(select(Character.id, Character.name))}
-
-
 @router.get("/campaign")
 def get_campaign(db: Session = Depends(get_db)):
-    return campaign_out(_campaign(db), _pc_names(db))
+    return campaign_out(_campaign(db))
 
 
 @router.post("/campaign/session")
@@ -43,28 +39,7 @@ def next_session(db: Session = Depends(get_db)):
     c = _campaign(db)
     c.session += 1
     db.commit()
-    return campaign_out(c, _pc_names(db))
-
-
-@router.patch("/campaign/quests/{quest_id}")
-def assign_quest(quest_id: str, data: QuestAssign, db: Session = Depends(get_db)):
-    """Assegna una quest della campagna a dei PG, per id (passo 0c): sono loro i giocatori che la vedono."""
-    c = _campaign(db)
-    names = _pc_names(db)
-    unknown = [i for i in data.pg_ids if i not in names]
-    if unknown:
-        raise HTTPException(422, f"PG inesistenti: {', '.join(map(str, unknown))}.")
-    if len(set(data.pg_ids)) != len(data.pg_ids):
-        raise HTTPException(422, "Un PG compare due volte.")
-    quests = [dict(q) for q in c.open_quests or []]
-    q = next((x for x in quests if x.get("id") == quest_id), None)
-    if q is None:
-        raise HTTPException(404, "Quest non trovata.")
-    q["pg_ids"] = list(data.pg_ids)
-    c.open_quests = quests
-    flag_modified(c, "open_quests")
-    db.commit()
-    return campaign_out(c, names)
+    return campaign_out(c)
 
 
 @router.get("/npcs")

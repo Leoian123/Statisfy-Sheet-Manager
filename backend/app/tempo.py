@@ -9,6 +9,9 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
   status (passo 6b: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi
   contesto, e a zero scade) e le ricariche a turni della plancia di un PG (D39: scalano del tempo trascorso e
   l'abilità torna pronta). Altre si aggiungono con `registra`, senza toccare l'operazione.
+- Le reazioni **al passaggio** (`registra_passaggio`) scattano una volta sola per ogni chiamata, qualunque sia il numero
+  di portatori: `fn(db, portatori, secondi, contesto_id)`. Le usa ciò che ha un suo tempo condiviso da più portatori:
+  le scadenze dei finali di una missione (D248, app/missioni.py) scalano una volta, non una per ogni membro del party.
 - **Danni e cure a turno (D48)**: chi ha addosso uno status che agisce a ogni turno (Veleno, Rigenerazione…) lo
   subisce anche fuori dagli scontri, una volta per ogni turno trascorso e fino alla scadenza. Per queste persone le
   prime due reazioni si intrecciano (`_con_scatti`): il tempo passa un pezzo alla volta fino al prossimo scatto, e in
@@ -132,6 +135,22 @@ def registra(nome: str, fn: Callable) -> None:
     REAZIONI.append((nome, fn))
 
 
+# Le reazioni al passaggio: (nome, funzione), una volta per chiamata di `avanza_tempo`, dopo quelle dei portatori
+PASSAGGI: list[tuple[str, Callable]] = []
+
+
+def registra_passaggio(nome: str, fn: Callable) -> None:
+    """Aggiunge una reazione che scatta una volta per ogni passaggio di tempo (non per portatore)."""
+    if any(n == nome for n, _ in PASSAGGI):
+        raise ValueError(f"Reazione al passaggio già registrata: {nome}.")
+    PASSAGGI.append((nome, fn))
+
+
+def _passaggi() -> list[tuple[str, Callable]]:
+    from . import missioni  # noqa: F401  import locale: caricandosi si registra (D248)
+    return PASSAGGI
+
+
 def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
                  contesto_id: int) -> list[dict]:
     """Fa passare `secondi` per i portatori dati (PG, PNG ed esemplari di creature, D15, D29), che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
@@ -151,4 +170,6 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
         for nome, fn in REAZIONI:
             esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), secondi, contesto_id)
         out.append(esito)
+    for _nome, fn in _passaggi():
+        fn(db, portatori, secondi, contesto_id)
     return out

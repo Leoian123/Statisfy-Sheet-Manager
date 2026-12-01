@@ -14,7 +14,8 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up", "incantesimo")  # D6, D13 (revisione 0053): anche la proposta di un incantesimo
+                   "class_up", "incantesimo", "missione")  # D6, D13 (revisione 0053): anche la proposta di un
+# incantesimo; D254 (revisione 0060): la missione che un giocatore propone
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
@@ -89,7 +90,7 @@ class Campaign(Base):
     name: Mapped[str] = mapped_column(String(200))
     session: Mapped[int] = mapped_column(Integer, default=1)
     master_name: Mapped[str] = mapped_column(String(100))
-    open_quests: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    # D244, D59 (revisione 0060): niente `open_quests`. Le missioni sono entità (`missione`, app/missioni.py)
 
 
 class Character(Base):
@@ -124,7 +125,7 @@ class Character(Base):
     # del catalogo (`oggetto_istanza`, app/oggetti.py)
     pets: Mapped[list] = mapped_column(JSON, default=list)
     curses: Mapped[list] = mapped_column(JSON, default=list)
-    quests: Mapped[list] = mapped_column(JSON, default=list)
+    # D244, D59 (revisione 0060): niente `quests`. Le missioni sono entità (`missione`, app/missioni.py)
     reputation: Mapped[list] = mapped_column(JSON, default=list)
     combat: Mapped[dict] = mapped_column(JSON, default=dict)
     death: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
@@ -251,7 +252,7 @@ class RollRequest(Base):
 class JournalEntry(Base):
     """Pagina del diario dell'avventuriero: appunti di un utente, legati facoltativamente a un suo PG.
     `visibility` = "privato" (solo l'autore) o "gruppo" (tutti i giocatori e il Master).
-    `attachments` = istantanee di tiri, oggetti, titoli, skill, talenti e quest al momento dell'allegato:
+    `attachments` = istantanee di tiri, oggetti, titoli, skill, talenti e missioni (per id, D255) al momento dell'allegato:
     [{kind, ref, label, detail, rarity}] (restano leggibili anche se l'elemento poi cambia o sparisce)."""
     __tablename__ = "journal_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -906,15 +907,21 @@ class Gruppo(Base):
 
 class GruppoMembro(Base):
     """Un portatore in un gruppo (D125): un PG, un PNG o l'esemplare di una creatura. **Un portatore sta in un solo
-    gruppo alla volta** (le tre colonne sono uniche). Tolto il gruppo o il portatore, la riga se ne va con loro."""
+    gruppo alla volta** (le tre colonne sono uniche). Tolto il gruppo o il portatore, la riga se ne va con loro.
+    `capogruppo` (D251, revisione 0060): vero sul membro che riceve le ricompense «una sola», vuoto sugli altri. Il
+    vincolo unico su (gruppo, capogruppo) fa sì che il database stesso ne ammetta uno solo per gruppo (i vuoti non si
+    contano); chi esce dal gruppo smette di esserlo perché la sua riga se ne va."""
     __tablename__ = "gruppo_membro"
-    __table_args__ = (CheckConstraint(_UN_PORTATORE, name="portatore"), {"sqlite_autoincrement": True})
+    __table_args__ = (CheckConstraint(_UN_PORTATORE, name="portatore"),
+                      CheckConstraint("capogruppo IS NULL OR capogruppo = 1", name="capogruppo"),
+                      UniqueConstraint("gruppo_id", "capogruppo"), {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     gruppo_id: Mapped[int] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), index=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
     creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
     entrato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    capogruppo: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)  # D251
 
 
 # ---------- Gli oggetti (D159–D170, pacchetto A, revisione 0049) ----------
@@ -1857,6 +1864,254 @@ class DonoStatistica(Base):
                                                            nullable=True, default=None, index=True)
     fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+# ---------- Le missioni (D244–D255, revisione 0060). Solo app/missioni.py le legge e le scrive ----------
+
+_STATI_PARTECIPAZIONE = ("aperta", "chiusa")
+# D251: chi incassa quando il party è cambiato, i membri all'apertura o quelli alla chiusura; è anche il momento
+# dell'istantanea dei membri (`missione_membro`)
+_MOMENTI_MISSIONE = ("apertura", "chiusura")
+# Un obiettivo o un finale sta sulla definizione (il modello, copiato all'apertura) o su una partecipazione
+_UN_PROPRIETARIO = "(missione_id IS NULL) <> (partecipazione_id IS NULL)"
+
+
+class Missione(Base):
+    """**Una missione** (D244): la definizione. Titolo, difficoltà sulle 8 rarità (vuota = da stimare), livello
+    consigliato, descrizione; gli allegati (`missione_allegato`), gli obiettivi e i finali modello (copiati in ogni
+    partecipazione all'apertura). `origine` = chi l'ha aperta: un PG (`origine_pg_id`), un PNG (`origine_npc_id`) o il
+    Mondo (nessuno dei due); `origine_nome` = il nome di allora, da mostrare se l'origine non c'è più.
+    I due limiti (D244): `max_chiusure` = quante partecipazioni diverse si possono chiudere con un finale che non è un
+    fallimento; `max_per_titolare` = quante partecipazioni può avere lo stesso titolare. Vuoti = senza limite.
+    `pubblica` (D250): la conoscono tutti i PG (una taglia affissa), oltre ai titolari."""
+    __tablename__ = "missione"
+    __table_args__ = (
+        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+        CheckConstraint("livello_consigliato IS NULL OR livello_consigliato >= 1", name="livello_consigliato"),
+        CheckConstraint("origine_pg_id IS NULL OR origine_npc_id IS NULL", name="origine"),
+        CheckConstraint("max_chiusure IS NULL OR max_chiusure >= 1", name="max_chiusure"),
+        CheckConstraint("max_per_titolare IS NULL OR max_per_titolare >= 1", name="max_per_titolare"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    titolo: Mapped[str] = mapped_column(String(120), nullable=False)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    livello_consigliato: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    origine_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                                      default=None, index=True)
+    origine_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                       default=None, index=True)
+    origine_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    max_chiusure: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    max_per_titolare: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pubblica: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class MissioneAllegato(Base):
+    """Un allegato di una missione (D244): un'entità per id, esattamente una fra un PG, un PNG, l'esemplare di una
+    creatura e una voce del catalogo (una specie del Bestiario, un oggetto, un titolo, un dio…). Una volta sola per
+    missione. Tolto il PG, il PNG o l'esemplare, l'allegato se ne va con lui; le voci non si cancellano (si archiviano).
+    I luoghi non sono ancora entità: si allegheranno con la loro colonna."""
+    __tablename__ = "missione_allegato"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + "
+                        "(voce_id IS NOT NULL) = 1", name="entita"),
+        UniqueConstraint("missione_id", "pg_id"), UniqueConstraint("missione_id", "npc_id"),
+        UniqueConstraint("missione_id", "creatura_id"), UniqueConstraint("missione_id", "voce_id"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    missione_id: Mapped[int] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None)
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    nota: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+
+
+class MissionePartecipazione(Base):
+    """**Una partecipazione** (D244): un titolare che ha preso la missione, con i suoi obiettivi, i suoi finali, il suo
+    tempo. Il titolare è esattamente uno fra un PG e un gruppo (D125); gilde e regni avranno la loro colonna nello
+    stesso vincolo. `stato`: aperta o chiusa; chiusa = con il finale raggiunto (`missione_finale.raggiunto_at`).
+    `incassano` (D251, solo per un gruppo): se il party è cambiato, i membri all'apertura o quelli alla chiusura.
+    `secondi_trascorsi` = il tempo di gioco passato per il titolare mentre era aperta (D248, D252).
+    `resoconto` (D252) = ciò che il programma registra alla chiusura per la valutazione: obiettivi fatti, segreti
+    rivelati, finali scaduti, tempo impiegato, chi incassa."""
+    __tablename__ = "missione_partecipazione"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1", name="titolare"),
+        CheckConstraint(_in("stato", _STATI_PARTECIPAZIONE), name="stato"),
+        CheckConstraint("incassano IS NULL OR " + _in("incassano", _MOMENTI_MISSIONE), name="incassano"),
+        CheckConstraint("secondi_trascorsi >= 0", name="secondi_trascorsi"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    missione_id: Mapped[int] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                              default=None, index=True)
+    gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta", index=True)
+    incassano: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
+    aperta_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    chiusa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    secondi_trascorsi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    resoconto: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+
+
+class MissioneMembro(Base):
+    """L'istantanea dei membri del titolare (D251), all'apertura e alla chiusura: un PG, un PNG o un esemplare, per
+    id, con il nome di allora. Serve a sapere chi incassa se il party è cambiato."""
+    __tablename__ = "missione_membro"
+    __table_args__ = (
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        CheckConstraint(_in("momento", _MOMENTI_MISSIONE), name="momento"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    partecipazione_id: Mapped[int] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="CASCADE"),
+                                                   index=True)
+    momento: Mapped[str] = mapped_column(String(10), nullable=False)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+
+
+class MissioneObiettivo(Base):
+    """**Un obiettivo** (D245): di una missione (il modello, copiato in ogni partecipazione che si apre) o di una
+    partecipazione (copiato, o aggiunto in corso d'opera). Un conteggio facoltativo (`conteggio` di
+    `conteggio_totale`); `segreto` = nato nascosto ai titolari, `rivelato_at` = quando il Master l'ha rivelato;
+    `spuntato_at` = quando il Master l'ha spuntato."""
+    __tablename__ = "missione_obiettivo"
+    __table_args__ = (
+        CheckConstraint(_UN_PROPRIETARIO, name="proprietario"),
+        CheckConstraint("conteggio_totale IS NULL OR conteggio_totale >= 1", name="conteggio_totale"),
+        CheckConstraint("conteggio >= 0", name="conteggio"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(300), nullable=False)
+    conteggio_totale: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    conteggio: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    segreto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    rivelato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    spuntato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class MissioneFinale(Base):
+    """**Un finale** (D247): di una missione (modello) o di una partecipazione. Le sue condizioni sono obiettivi da
+    spuntare (`missione_condizione`); il **committente** (D246) è un PG, un PNG, il Mondo (`committente_mondo`) o
+    nessuno, con il nome di allora (`committente_nome`, per l'avviso se non c'è più: D249); le ricompense probabili
+    sono righe di `missione_ricompensa`. `fallimento` = è il finale del fallimento (D247): non conta per il limite
+    delle chiusure. Segreto e rivelato come un obiettivo.
+    Il tempo (D248): `scadenza_s` = la scadenza in secondi di gioco (vuota = nessuna); in una partecipazione
+    `secondi_rimasti` scala con il tempo che passa per il titolare e a zero il finale è scaduto (`scaduto_at`): si
+    chiude solo lui. `scadenza_vista` = il Master ha visto l'avviso. `raggiunto_at` = la partecipazione si è chiusa
+    con questo finale. `apre_missione_id` = la missione successiva (missioni a catena)."""
+    __tablename__ = "missione_finale"
+    __table_args__ = (
+        CheckConstraint(_UN_PROPRIETARIO, name="proprietario"),
+        CheckConstraint("(committente_pg_id IS NOT NULL) + (committente_npc_id IS NOT NULL) + committente_mondo <= 1",
+                        name="committente"),
+        CheckConstraint("scadenza_s IS NULL OR scadenza_s >= 1", name="scadenza_s"),
+        CheckConstraint("secondi_rimasti IS NULL OR secondi_rimasti >= 0", name="secondi_rimasti"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    titolo: Mapped[str] = mapped_column(String(120), nullable=False)
+    descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    fallimento: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    committente_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"),
+                                                          nullable=True, default=None, index=True)
+    committente_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                           default=None, index=True)
+    committente_mondo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    committente_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    segreto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    rivelato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    scadenza_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    secondi_rimasti: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    scaduto_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    scadenza_vista: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    raggiunto_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    apre_missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
+                                                         default=None, index=True)
+
+
+class MissioneCondizione(Base):
+    """Una condizione di conclusione di un finale (D247): un obiettivo dello stesso proprietario da spuntare."""
+    __tablename__ = "missione_condizione"
+    __table_args__ = (UniqueConstraint("finale_id", "obiettivo_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finale_id: Mapped[int] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"), index=True)
+    obiettivo_id: Mapped[int] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="CASCADE"), index=True)
+
+
+class MissioneRicompensa(Base):
+    """Una ricompensa (D251, D252): **probabile** se è di un finale (un indizio: rarità e che cosa), **vera** se è di
+    una partecipazione chiusa (quella che il Master ha scelto alla chiusura). Un testo libero e/o una voce del
+    catalogo per id (che cosa è lo dice la voce); `per_ciascuno` = ognuno di chi incassa la riceve, altrimenti una
+    sola (al capogruppo di un gruppo)."""
+    __tablename__ = "missione_ricompensa"
+    __table_args__ = (
+        CheckConstraint("(finale_id IS NULL) <> (partecipazione_id IS NULL)", name="proprietario"),
+        CheckConstraint("testo <> '' OR voce_id IS NOT NULL", name="che_cosa"),
+        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+        CheckConstraint("quantita IS NULL OR quantita >= 1", name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    quantita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    per_ciascuno: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+
+
+class MissioneConoscenza(Base):
+    """**Chi conosce** (D250), quando non è quello di partenza: il PG conosce (`conosce` vero) o non conosce (falso)
+    una missione, un obiettivo o un finale (esattamente uno). Senza riga vale la regola di partenza (app/missioni.py,
+    `conosce`): i titolari, e per una missione pubblica tutti i PG; un obiettivo o un finale segreto nessuno finché
+    non è rivelato."""
+    __tablename__ = "missione_conoscenza"
+    __table_args__ = (
+        CheckConstraint("(missione_id IS NOT NULL) + (obiettivo_id IS NOT NULL) + (finale_id IS NOT NULL) = 1",
+                        name="elemento"),
+        UniqueConstraint("pg_id", "missione_id"), UniqueConstraint("pg_id", "obiettivo_id"),
+        UniqueConstraint("pg_id", "finale_id"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    obiettivo_id: Mapped[int | None] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None, index=True)
+    finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    conosce: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 @event.listens_for(Session, "before_flush")

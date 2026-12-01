@@ -1360,6 +1360,38 @@ Da sapere, senza domanda:
 - **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
 - **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
 
+## Missioni (D244–D255), passo 1
+
+Revisione `0060`. Scelte tecniche 3850–3881 in DECISIONI; codice in `app/missioni.py` e `routers/missioni.py`; regole in [REGOLE/missioni.md](REGOLE/missioni.md); test in `test_missioni.py`. Solo il programma: le schermate sono i passi 2 e 3.
+
+Che cosa cambia al tavolo:
+
+- **Le quest di prima spariscono** (D59): la tab «Quest» della scheda, la tabella «Quest aperte» dell'Area Master e il pannello «Quest aperte» della plancia non ci sono più, e i dati non si convertono (restano nella copia del database fatta dalla migrazione). Le missioni nuove esistono solo dalle rotte finché non arrivano le schermate.
+- **Il tempo che passa fa scorrere le scadenze delle missioni** dei titolari per cui passa (una volta per passaggio, anche se passano in sei).
+- **Il diario allega una missione per id**, fra quelle che il PG conosce; una quest allegata per nome prima resta com'era.
+- **Il gruppo ha un capogruppo** (D251), scelto dal Master fra i membri.
+- **Il giocatore propone una missione** con una richiesta (D254); il Master la accetta dalla finestra delle richieste come ogni decisione.
+
+Domande per l'autore (con l'ipotesi adottata):
+
+1. **I limiti e il fallimento** (scelta 3856). Ipotesi adottata: «quante partecipazioni si possono chiudere» conta solo le chiusure con un finale che non è un fallimento (chi fugge dalla taglia la lascia agli altri); «quante volte lo stesso titolare» conta tutte le sue partecipazioni, anche fallite (la chiamata alle armi non si rifà). Domanda: va bene così, o il fallimento conta (o non conta) in tutti e due?
+2. **Obiettivi e finali per partecipazione** (scelta 3854). Ipotesi adottata: quelli della definizione sono un modello che si copia all'apertura; poi ogni partecipazione ha i suoi, e ciò che il Master aggiunge in corso d'opera vale solo per quella. Domanda: un obiettivo aggiunto alla definizione dopo deve arrivare anche alle partecipazioni già aperte?
+3. **Chiudere non è automatico** (scelta 3858). Ipotesi adottata: spuntare l'ultima condizione rende il finale «pronto», ma chiude il Master, perché alla chiusura sceglie le ricompense vere (D252). Domanda: va bene, o le condizioni spuntate devono chiudere da sole (e le ricompense si scelgono dopo)?
+4. **Il conteggio non spunta** (scelta 3859). Ipotesi adottata: «3 di 3 pelli» non spunta l'obiettivo da solo; lo spunta il Master. Domanda: arrivare al totale deve spuntarlo?
+5. **Quale tempo conta per una missione** (scelte 3864, 3865). Ipotesi adottata: non c'è un orologio di gioco unico; la scadenza scala quando il tempo passa per il titolare (il PG, o uno qualsiasi dei membri del gruppo), una volta per passaggio. I turni dello scontro strutturato non la scalano (il motore non passa da `avanza_tempo`); la fine turno sulla scheda sì, 6 secondi per ogni PG che la preme. Domanda: serve un orologio di gioco della campagna (un solo «adesso» per tutti), o va bene il tempo per portatore?
+6. **D253, le concessioni temporanee** (scelta 3875): **non fatto**. Le concessioni hanno per fonte una voce del catalogo, e una missione non lo è. Due strade: (a) la missione diventa anche una voce del catalogo (tipo `missione`): concessioni, editor delle fonti e «vincolata = finché la missione è aperta» vengono gratis, ma il titolo diventa unico nel catalogo e la missione compare nelle ricerche del catalogo (va nascosta ai giocatori, D250); (b) le concessioni accettano una fonte fuori dal catalogo (una colonna `missione_id` accanto a `fonte_id`): niente titolo unico, ma tocca il modulo delle concessioni in molti punti. Ipotesi: nessuna delle due finché non decidi; oggi il programma sa già chi detiene una missione aperta. Nel frattempo il Master dà uno status a mano ai partecipanti. Domanda: (a), (b) o un'altra?
+7. **Le ricompense vere non si danno da sole** (scelta 3874). Ipotesi adottata: il Master le registra alla chiusura (per la valutazione) e le dà con le rotte che ci sono (un oggetto, un titolo, un talento…). Domanda: alla chiusura il programma deve anche consegnarle (le voci del catalogo per ciascuno di chi incassa, quelle «una sola» al capogruppo)?
+8. **Il committente PG che «muore»** (scelta 3863). Ipotesi adottata: un PNG è morto quando la sua scheda lo dice; un PG nel programma non muore per sempre (la morte è un esito con i suoi status), quindi l'avviso nasce solo se il PG viene eliminato. Domanda: serve un «morto per sempre» per i PG?
+9. **Eliminare il titolare o la missione** (scelte 3855, 3880). Ipotesi adottata: eliminato un PG o un gruppo, le sue partecipazioni (anche chiuse, con i resoconti) se ne vanno con lui; eliminata una missione, se ne vanno le sue partecipazioni. Domanda: le partecipazioni chiuse vanno tenute come storia (il titolare diventa «non c'è più»)?
+10. **La missione successiva si apre da sola** (scelta 3861). Ipotesi adottata: chiudendo con un finale che apre una missione, la successiva si apre per lo stesso titolare. Domanda: va bene, o il Master deve confermarla?
+11. **Missione pubblica** (D250). Ipotesi adottata: un flag `pubblica` = la conoscono tutti i PG (una taglia affissa), con le eccezioni per singolo PG («tutti tranne lui»). Domanda: basta, o serve «la conoscono i membri di un gruppo / di una gilda»?
+
+Da sapere, senza domanda:
+
+- **Nessuna schermata nuova**: le missioni si provano dalle rotte e dai test (`test_missioni.py`). Il frontend compila e i suoi test passano; nessuna schermata è stata aperta in un browser.
+- **Il capogruppo** è un segno sul membro, non una colonna del gruppo (scelta 3870): uno solo per gruppo, garantito dal database.
+- **Gilde, regni e luoghi** non esistono ancora: titolare, committente e allegati hanno il loro posto pronto nei vincoli (una colonna in più quando arrivano).
+
 ## Percezione dell'avversario (da progettare, D243)
 
 L'autore (01/12): più avanti certe abilità danno una percezione graduale delle informazioni dell'avversario, fino a leggerne la scheda. Senza percezione il giocatore vede il nome e la fascia di livello (D243). Come pezzo concesso da una fonte (D112), non come caso del programma. Una scala proposta, da decidere:

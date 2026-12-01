@@ -18,7 +18,7 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from ..serialize import bearer_input, maxes_of, npc_out, quests_out, resources_of, rules_input
+from ..serialize import bearer_input, maxes_of, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
@@ -578,8 +578,7 @@ def board(db: Session = Depends(get_db)):
     log = sorted(((ev, e) for e in entries for ev in (e.data or {}).get("events") or [] if ev.get("session") == session),
                  key=lambda x: x[0].get("at") or "", reverse=True)[:20]
     return {
-        "campaign": {"name": camp.name, "session": session, "master_name": camp.master_name,
-                     "open_quests": quests_out(camp.open_quests, {c.id: c.name for c in _chars(db)})} if camp else None,
+        "campaign": {"name": camp.name, "session": session, "master_name": camp.master_name} if camp else None,
         "party": party,
         "npcs": [npc_out(n) for n in db.scalars(select(Npc).order_by(Npc.id))],
         "encounters": encounters,

@@ -125,7 +125,6 @@ Character = {
   oggetti: IstanzaOggetto[];   // D163, revisione 0049: le copie degli oggetti del catalogo che porta (sola lettura)
   pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
   curses:   {name; desc; bonus; malus}[];
-  quests:   {name; progress; reward; rarity}[];
   reputation: {scope; target; value: number; range: number; label}[];
   combat: { position: string; turn: int; effects: {name; kind: "good"|"bad"; text; turns: int; hpPerTurn?: number; absorb?: number}[];
             cooldowns: {name; turns: int}[]; log: string[]; log_at?: string[] };   // log: ultime 20 righe, più recente per ultima
@@ -176,7 +175,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   concessione di oggetti, consegnata nella borsa; il denaro è un oggetto che il Master dà, D161), posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
 - `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
   validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
-  - **Id degli elementi delle liste** (`pets, curses, quests, reputation`):
+  - **Id degli elementi delle liste** (`pets, curses, reputation`):
     ogni elemento ha un `id` stabile (`el-…`), assegnato dal server al primo salvataggio.
     Una lista inviata contiene gli elementi esistenti **con il loro id** (lo conservano) e quelli nuovi **senza id**.
     Togliere un elemento è esplicito: `rimossi: {"curses": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
@@ -184,7 +183,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     `rimossi` indica una lista non inviata.
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `stats`, `magia` e le
-    liste `pets, curses, quests, reputation`.
+    liste `pets, curses, reputation`.
   - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
     `profile.razza` → 422 per chiunque, Master o giocatore: «Il campo «…» non esiste più», con l'indicazione di dove si fa
@@ -193,6 +192,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     classi: `/api/classi/pg/{id}`; razza: `/api/razze/pg/{id}`.
   - **D161, D163 (revisione 0049), campi tolti**: `inventory`, `item_bonus`, `equip`, `corone`, `scellini` → 422 per
     chiunque. Gli oggetti si danno e si spostano da `/api/oggetti`; il denaro è un oggetto (Valori → Monete).
+  - **D244 (revisione 0060), campo tolto**: `quests` → 422 per chiunque. Le missioni sono entità: `/api/missioni`.
   - `stats`: elenco completo delle righe `{code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, note}`.
     `code` 2–5 lettere maiuscole, unico; STR, DEX, VIT, INT restano e sono le sole `kind: "base"`; totale ≥ 0.
     `total` inviato viene ignorato (ricalcolato). Anche `titoli` e `modificatori` si ignorano (passo 9). `titoli_vecchi` non esiste più (revisione `0035`, D107): inviato → 422.
@@ -204,7 +204,6 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     Se `stats` o `magia` abbassano un massimo, le risorse correnti scendono al nuovo massimo.
     Il KI segue la statistica KI: se il Master la aggiunge il KI parte dal massimo; se la toglie, `resources.ki` sparisce.
   - Regole sulle liste (`rules.sheet_errors`):
-    rarità nella scala a 8 gradi per le quest (può essere vuota);
     `lvl` (Grado) 1–10 e `pct` 0–100 o `"MAX"` per skill, skill attive e skill dei pet; `cd` ≥ 0; `lvl` dei pet ≥ 1;
     reputazione con `range` ≥ 0 e |`value`| ≤ `range` quando `range` > 0. `name` (e `target`
     della reputazione) obbligatorio.
@@ -312,10 +311,8 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   404 se un PG o il contesto non esiste (o è archiviato), 422 per durata o corpo non validi, 403 per i giocatori.
 
 ## Master
-- `GET /api/campaign` → `{id, name, session: int, master_name, open_quests: {id, name, rarity, due, pg_ids: int[], pg: {id, name}[]}[]}`.
-  `pg_ids` = PG a cui è assegnata la quest: solo i loro giocatori la vedono (diario, allegati). `pg` porta i nomi solo per mostrarli.
-- `PATCH /api/campaign/quests/{id}` `{pg_ids: int[]}` → `Campaign`. Assegna la quest ai PG indicati (per id). 422 per un PG
-  inesistente o ripetuto, 404 se la quest non esiste.
+- `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
+  `PATCH /api/campaign/quests/{id}` non ci sono più (D244, revisione 0060): vedi «Missioni».
 - `POST /api/campaign/session` → campagna con `session`+1
 - `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
   Passo 11: `POST` accetta `razza_id` oppure `razza_nome` (creazione al volo); `race` non si scrive più (422 in `POST` e
@@ -519,7 +516,8 @@ Il frontend aggiorna tiri e richieste ogni 5 s solo con la pagina visibile (poll
 
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.
 - `GET /api/journal?scope=tutto|miei|gruppo&char_id&tag&q&limit≤200&offset` → `{total, tags, items: JournalEntry[]}` (fissate prima, poi dalla più recente).
-- `GET /api/journal/attachables?char_id` → `{roll, item, title, skill, talent, quest, png}`: candidati da allegare (tiri non segreti del PG, scheda, quest del PG e della campagna).
+- `GET /api/journal/attachables?char_id` → `{roll, item, title, skill, talent, quest, png}`: candidati da allegare (tiri non segreti del PG, scheda, le missioni che il PG conosce).
+  `quest` → l'id della **missione** (D255), fra quelle che il PG della pagina conosce (senza PG: quelle che conosce uno dei PG dell'autore; il Master: tutte), con `label` = titolo, `rarity` = nome della rarità, `detail` = «Livello consigliato · descrizione». Un allegato `quest` già salvato (anche una quest per nome di prima) resta com'era.
   Titoli, abilità e talenti sono **quelli del catalogo che il PG possiede**, indicati per id (passo 10, D107). `ref` è un id scritto come testo:
   `item` → l'id dell'**istanza** dell'oggetto (`Character.oggetti[].id`, revisione 0049), con `detail` = «×quantità · descrizione»;
   `title` → l'id del titolo (`titolo_id`); `talent` → l'id del talento (`talento_id`); `skill` → l'id dell'**istanza** dell'abilità (`pg_abilita`, lo stesso `id` di `Character.abilita[]`), con `detail` = «tipo · Grado a cui la usa · descrizione». Un nome come `ref` → 422. L'allegato resta un'istantanea.
@@ -608,8 +606,8 @@ Il giocatore vede solo le sue; il Master tutte. Chiusa da più di `STATISFY_TICK
 ### Richieste di decisione (`kind: "decisione"`, D13)
 Il canale unico per ciò che attende una decisione (combinazioni di status, specializzazioni, varianti, evoluzioni, miracoli
 proposti, voci del catalogo). Le crea il codice del gioco con `app/decisioni.proponi`. Tipi attivi: `combinazione_status`
-(vedi «Status e combinazioni»), dal passo 7d `evoluzione`, `variante`, `specializzazione`, `miracolo` (vedi sotto) e,
-dal passo 11, `voce_catalogo` (vedi «Classi e razze»).
+(vedi «Status e combinazioni»), dal passo 7d `evoluzione`, `variante`, `specializzazione`, `miracolo` (vedi sotto),
+dal passo 11 `voce_catalogo` (vedi «Classi e razze») e, da D254, `missione` (vedi «Missioni»).
 - Campi in più di `Ticket`: `decisione_tipo`, `autore_tipo` (`giocatore`, `master`, `sistema`, `modello`), `contenuto`
   (validato per tipo, con soli id), `contenuto_versione`, `esito` `{esito, contenuto, risultato, motivazione}`,
   `deciso_da`, `deciso_da_name`, `deciso_at`.
@@ -1931,3 +1929,80 @@ IstanzaOggetto += { slot: SlotKey[][];   // le alternative della definizione
                     uso: {abilita_id; nome; consuma; vale_se; usabile: bool} | null }
 Concessione += { vale_se: "indossato"|"posseduto"|null }   StatisticaFonte += { vale_se }
 ```
+
+## Missioni (`/api/missioni`, D244–D255, revisione 0060)
+
+Tutto passa da `app/missioni.py`. Leggono tutti, ciascuno ciò che conosce (D250); scrive solo il Master (D246: 403 al
+giocatore). Errori: 404 se l'elemento non c'è (o il giocatore non lo conosce), 409 se un limite è raggiunto, una
+condizione non è spuntata, un finale è scaduto o la partecipazione è chiusa, 422 per dati non validi.
+
+```ts
+Entita = {tipo: "pg"|"npc"|"creatura"|"gruppo"|"voce"|"mondo"|"nessuno"|"assente"; id: int|null; nome; presente: bool;
+          voce_tipo?}                 // "assente" = c'era e non c'è più (resta il nome di allora)
+Ricompensa = {id; testo; voce: {id, nome, tipo}|null; rarita|null; rarita_nome; quantita: int|null; per_ciascuno: bool}
+Obiettivo = {id; testo; ordine; conteggio: int; conteggio_totale: int|null; segreto; rivelato; spuntato; spuntato_at}
+Finale = {id; titolo; descrizione; ordine; fallimento: bool; committente: Entita & {vivo: bool}; segreto; rivelato;
+          scadenza_s: int|null; secondi_rimasti: int|null; stato: "aperto"|"scaduto"|"raggiunto"; scadenza_vista;
+          condizioni: int[] /* id degli obiettivi */; pronto: bool; ricompense: Ricompensa[];
+          apre_missione: {id, titolo}|null}
+Partecipazione = {id; missione_id; titolare: Entita /* pg o gruppo */; stato: "aperta"|"chiusa"; aperta_at; chiusa_at;
+          secondi_trascorsi; incassano: "apertura"|"chiusura"|null; capogruppo: {tipo, id, nome}|null;
+          obiettivi: Obiettivo[]; finali: Finale[]; finale_raggiunto: {id, titolo, fallimento}|null;
+          membri_apertura, membri_chiusura: {tipo, id, nome}[]; ricompense: Ricompensa[] /* vere */;
+          resoconto?: {...} /* solo Master */}
+Missione = {id; titolo; rarita|null; rarita_nome; livello_consigliato|null; descrizione|null; origine: Entita;
+          max_chiusure|null; max_per_titolare|null; pubblica; creata_at; chiusure: int; allegati: (Entita & {nota})[];
+          obiettivi: Obiettivo[] /* modello */; finali: Finale[] /* modello */; partecipazioni: Partecipazione[];
+          conoscenza?: {id, pg, missione_id, obiettivo_id, finale_id, conosce}[] /* solo Master */}
+Avviso = {tipo: "finale_scaduto"|"nessun_finale_aperto"|"committente_morto"; evidente: bool; missione_id;
+          partecipazione_id; finale_id|null; testo}
+```
+
+- `GET /api/missioni` → `{missioni: Missione[], avvisi?: Avviso[]}`. Il Master: tutte, con gli avvisi. Il giocatore: le
+  missioni che un suo PG conosce; di ognuna gli obiettivi e i finali conosciuti e solo le partecipazioni di cui un suo
+  PG è titolare; niente `resoconto` né `conoscenza`; `apre_missione` vuoto se la successiva non la conosce.
+- `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
+- `GET /api/missioni/avvisi` (Master) → `{avvisi}`: un finale scaduto non ancora visto; nessun finale aperto
+  (`evidente` se c'erano finali e sono scaduti tutti); il committente di un finale aperto morto (un PNG morto nella
+  partita della campagna) o sparito.
+- `POST /api/missioni` (Master) `{titolo 1–120, rarita?, livello_consigliato? 1–10000, descrizione? ≤5000,
+  origine?: {tipo: "pg"|"npc"|"mondo", id?}, max_chiusure? 1–999, max_per_titolare? 1–999, pubblica?, allegati?:
+  [{tipo: "pg"|"npc"|"creatura"|"voce", id, nota? ≤200}] ≤50}` → 201 `Missione`. Allegati doppi si tengono una volta.
+- `PATCH /api/missioni/{id}` (Master): gli stessi campi, solo quelli indicati (`allegati` = l'elenco intero) → `Missione`.
+- `DELETE /api/missioni/{id}` (Master) → 204: con le sue partecipazioni, anche chiuse.
+- `POST /api/missioni/{id}/partecipazioni` (Master) `{titolare: {tipo: "pg"|"gruppo", id}, incassano?}` → 201
+  `Missione & {partecipazione_id}`: obiettivi e finali modello copiati (condizioni e ricompense comprese, scadenze piene),
+  istantanea dei membri. `incassano` solo per un gruppo (422). 409 se un limite è raggiunto.
+- `PATCH /api/missioni/partecipazioni/{pid}` (Master) `{incassano: "apertura"|"chiusura"|null}`; `DELETE …/{pid}` (Master)
+  → `Missione`: annulla la partecipazione.
+- `POST /api/missioni/partecipazioni/{pid}/chiudi` (Master) `{finale_id, incassano?, ricompense?: RicompensaIn[]}` →
+  `Missione & {note: string[], successiva: int|null}`. 409 se la partecipazione è chiusa, il finale è scaduto, una sua
+  condizione non è spuntata, il finale non è un fallimento e `max_chiusure` è già raggiunto, o il titolare è un gruppo
+  il cui party è cambiato dall'apertura senza la scelta di chi incassa. Scrive `resoconto` = `{finale_id, finale,
+  fallimento, obiettivi, obiettivi_fatti, segreti: {obiettivi, finali}, segreti_rivelati: {obiettivi, finali},
+  finali_scaduti, secondi_impiegati, incassano: [{tipo, id, nome}], capogruppo}`. Se il finale apre una missione
+  successiva la apre per lo stesso titolare (`successiva`), o dice in `note` perché non si apre. Le ricompense non si
+  danno da sole.
+- `RicompensaIn = {testo? ≤200, voce_id?, rarita?, quantita? ≥1, per_ciascuno? (vero)}`: almeno un testo o una voce.
+- `POST /api/missioni/obiettivi` (Master) `{missione_id | partecipazione_id, testo 1–300, conteggio_totale?, conteggio?,
+  segreto?}` → 201 `Missione & {obiettivo_id}`. `PATCH /api/missioni/obiettivi/{oid}` `{testo?, conteggio_totale?,
+  conteggio?, spuntato?, rivelato?, ordine?}`; `DELETE …/{oid}` → `Missione`. Il conteggio non spunta. Su una
+  partecipazione chiusa → 409.
+- `POST /api/missioni/finali` (Master) `{missione_id | partecipazione_id, titolo, descrizione?, fallimento?,
+  committente?: {tipo: "pg"|"npc"|"mondo"|"nessuno", id?}, segreto?, scadenza_s? (secondi di gioco), apre_missione_id?,
+  condizioni?: int[] (obiettivi dello stesso proprietario), ricompense?: RicompensaIn[]}` → 201 `Missione & {finale_id}`.
+  `PATCH /api/missioni/finali/{fid}`: gli stessi campi più `rivelato`, `secondi_rimasti` (il tempo che resta),
+  `scadenza_vista`, `ordine`; dare secondi a un finale scaduto lo riapre. `DELETE …/{fid}` → `Missione`.
+- `PUT /api/missioni/conoscenza` (Master) `{pg_id, missione_id | obiettivo_id | finale_id, conosce: true|false|null}` →
+  `Missione`: il PG conosce o non conosce l'elemento; `null` torna alla regola di partenza (titolari, chi l'ha aperta,
+  tutti se pubblica; i segreti nessuno finché non sono rivelati).
+- `POST /api/missioni/proposte` (ogni utente; il giocatore per un suo PG, 404 altrimenti) `{pg_id, titolo, descrizione?,
+  rarita?, livello_consigliato?, motivazione? ≤2000}` → 201 `Ticket` (`decisione_tipo: "missione"`, D254), con i tetti
+  delle richieste. Accettata (anche modificata) da `POST /api/tickets/{id}/decisione`: nasce la missione con origine il
+  PG e una partecipazione aperta per lui; `esito.risultato` = `{missione_id, partecipazione_id, titolo, pg_id}`.
+- **Il tempo** (D248): `POST /api/tempo/avanza` (e ogni altra strada di `tempo.avanza_tempo`: riposo, fine turno sulla
+  scheda, «Turno successivo» dell'incontro) fa crescere `secondi_trascorsi` e scalare le scadenze dei finali aperti di
+  ogni partecipazione aperta il cui titolare è fra chi il tempo lo passa (il PG, o un membro del gruppo), una volta per
+  chiamata.
+- **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
+  ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.

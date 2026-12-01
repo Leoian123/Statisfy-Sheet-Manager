@@ -80,7 +80,7 @@ def test_patching_a_removed_field_is_a_clear_422(client, master, p1):
         for h in (master, p1):  # non esiste per nessuno: nemmeno il giocatore riceve più «solo il Master»
             r = client.patch(url, json={campo: valore}, headers=h)
             assert r.status_code == 422 and f"«{campo}» non esiste più" in r.json()["detail"] and dove in r.json()["detail"], r.text
-    r = client.patch(url, json={"quests": [], "rimossi": {"titles": ["el-1"]}}, headers=master)
+    r = client.patch(url, json={"curses": [], "rimossi": {"titles": ["el-1"]}}, headers=master)
     assert r.status_code == 422 and "«titles» non esiste più" in r.json()["detail"]
     r = client.patch(url, json={"profile": {"razza": "Elfo"}}, headers=master)
     assert r.status_code == 422 and "«profile.razza» non esiste più" in r.json()["detail"]
@@ -207,7 +207,8 @@ def test_revision_0031_back_and_forth(client, master):
         r = conn.execute(select(pg).where(pg.c.id == kid)).mappings().one()
         assert [r[c] for c in ("classe", "stats", "resources", "titles", "skills", "active_skills", "talents")] == ["", [], {}, [], [], [], []]
         # il resto della riga è intatto (l'inventario torna vuoto dalla 0049, D161)
-        assert r["name"] == "Kelvin" and r["inventory"] == [] and r["quests"]
+        # le quest tornano vuote dalla 0060 (D244, D59: le missioni sono entità e non si convertono)
+        assert r["name"] == "Kelvin" and r["inventory"] == [] and r["quests"] == []
         assert set(conn.scalars(select(png.c.race))) == {""}
         # il programma di prima ci scrive dentro: tornando avanti si perde tutto, anche la razza del profilo
         conn.execute(update(pg).where(pg.c.id == kid).values(
@@ -224,7 +225,7 @@ def test_revision_0031_back_and_forth(client, master):
     dopo = client.get(f"/api/characters/{kid}", headers=master).json()
     assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
     # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso
-    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "pets", "quests", "derived"):
+    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "pets", "derived"):
         assert _confronto(dopo, k) == _confronto(prima, k), k
     assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
     assert verifica(engine) == []

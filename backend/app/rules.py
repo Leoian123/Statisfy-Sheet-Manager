@@ -1046,7 +1046,8 @@ def new_item_id() -> str:
 
 # Liste della scheda i cui elementi hanno un id stabile (D35, passo 0b): il PATCH del Master li conserva.
 # L'inventario non è più una lista della scheda (D163, revisione 0049): gli oggetti sono istanze (app/oggetti.py).
-LIST_FIELDS = ("pets", "curses", "quests", "reputation")
+# Nemmeno le quest (D244, revisione 0060): le missioni sono entità (app/missioni.py).
+LIST_FIELDS = ("pets", "curses", "reputation")
 
 
 def ensure_list_ids(field: str, items: list) -> bool:
@@ -1754,8 +1755,6 @@ def sheet_errors(sheet: dict) -> list[str]:
     for p in sheet.get("pets") or []:
         for sk in p.get("skills") or []:
             errs += _grade_errors(f"Pet «{p.get('name')}», skill «{sk.get('name')}»", sk.get("lvl"), sk.get("pct"))
-    for q in sheet.get("quests") or []:
-        errs += _rarity_errors(f"Quest «{q.get('name')}»", q.get("rarity"), required=False)
     for r in sheet.get("reputation") or []:
         rng, val = num(r.get("range")), num(r.get("value"))
         if rng > 0 and abs(val) > rng:

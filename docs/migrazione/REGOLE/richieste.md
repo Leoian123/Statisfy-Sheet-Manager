@@ -10,7 +10,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - Ciò che attende una decisione è una richiesta con tre esiti, e non blocca mai il gioco (D13).
 - Le richieste sono il canale unico per tutto ciò che attende una decisione: combinazioni fra status, rami e specializzazioni di fine ciclo, varianti, miracoli, incantesimi, voci del catalogo proposte dai giocatori. Niente meccanismi paralleli (D13). — test: `test_decisioni.py::test_only_registered_types_are_active`, `test_incanti.py::test_a_spell_proposal_is_a_decision_request_accepted_only_by_its_route`
 - Le richieste di decisione stanno nella stessa tabella delle altre richieste, estesa (D13). — test: `test_decisioni.py::test_database_enforces_the_contract`
-- Ogni richiesta ha un tipo, da un elenco chiuso: `combinazione_status`, `evoluzione`, `specializzazione`, `variante`, `miracolo`, `incantesimo`, `voce_catalogo`, `class_up` (D6, D12, D13, D16, D18, D32). — test: `test_decisioni.py::test_database_enforces_the_contract`, `test_decisioni.py::test_only_registered_types_are_active`
+- Ogni richiesta ha un tipo, da un elenco chiuso: `combinazione_status`, `evoluzione`, `specializzazione`, `variante`, `miracolo`, `incantesimo`, `voce_catalogo`, `missione`, `class_up` (D6, D12, D13, D16, D18, D32, D254). — test: `test_decisioni.py::test_database_enforces_the_contract`, `test_decisioni.py::test_only_registered_types_are_active`
 - La «passiva» di fine ciclo è la specializzazione: un tipo solo (D32). — test: `test_passo7d.py::test_four_types_are_registered_and_the_old_flow_is_gone`
 - Il contenuto è strutturato e validato per tipo; ogni riferimento è un id, mai un nome (D1, D13). — test: `test_decisioni.py::test_proposal_is_validated`, `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`
 - La richiesta porta tutto il contesto per decidere senza guardare lo schermo: chi, che cosa, su quale portatore, quali alternative (D13). — test: `test_passo7d.py::test_evolution_is_proposed_at_a_cycle_close_and_creates_the_branch`, `test_status.py::test_several_alternatives_are_all_proposed_and_one_is_chosen`
@@ -53,6 +53,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 | `miracolo` | il giocatore |
 | `incantesimo` | il giocatore |
 | `voce_catalogo` | il giocatore, per il suo personaggio (o per il catalogo, una voce che non si dà a un personaggio) |
+| `missione` | il giocatore, per il suo personaggio (D254, vedi missioni) |
 | `class_up` | il programma, alla soglia (solo contratto) |
 
 - Se il sistema non sa valutare se una via narrativa è legittima non ci prova: giudica il decisore (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`

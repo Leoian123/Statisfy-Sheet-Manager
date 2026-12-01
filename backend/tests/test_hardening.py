@@ -86,11 +86,13 @@ def test_deleted_character_leaves_nothing_to_inherit(client, master):
     assert all(r.get("char_id") != did for r in client.get("/api/table/rolls", headers=master).json())
 
 
-# 6 — quest della campagna: solo quelle dei propri PG
+# 6 — missioni (D250): solo quelle che i propri PG conoscono
 def test_campaign_quests_not_leaked(client, p1):
+    from test_journal import missione
     a = client.get(f"{J}/attachables", headers=p1).json()
-    assert {q["ref"] for q in a["quest"]} == {"Il Wyrm che non brucia"}
-    assert page(client, p1, attachments=[{"kind": "quest", "ref": "Taglia su Dante"}]).status_code == 422
+    assert {q["label"] for q in a["quest"]} == {"Il Wyrm che non brucia", "Taglia su Dante"}  # la taglia è pubblica
+    assert page(client, p1, attachments=[{"kind": "quest", "ref": missione(client, "Ambasceria a Qadesh")}]).status_code == 422
+    assert client.get(f"/api/missioni/{missione(client, 'Ambasceria a Qadesh')}", headers=p1).status_code == 404
 
 
 # 11 — le pagine fissate degli altri non scavalcano le proprie
