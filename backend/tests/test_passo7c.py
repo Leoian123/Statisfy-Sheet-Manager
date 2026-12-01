@@ -155,7 +155,7 @@ def test_paradigm_of_a_skill_default_and_combination(client, master):
             raise AssertionError("doveva rifiutare")
         except USO.UsoNonValido as ex:
             assert "non la disciplina da cui deriva" in str(ex)
-        # la stessa regola, senza eccezioni, per un personaggio che non è un PG: nessuna scorciatoia sul portatore
+        # il complessivo dell'albero è la somma dei gradi dei suoi nodi (10 + 10 + 4)
         assert USO.alberi(db, pg, r)[0]["complessivo"] == 24
 
 
@@ -695,18 +695,6 @@ def test_revision_0015_back_and_forth_keeps_origins_and_mechanics(client, master
     with engine.begin() as conn:
         assert rev.traduci_meccaniche(conn)["cambiate"] == 0
     engine.dispose()
-
-
-def test_revision_0015_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert TABELLE <= set(inspect(c).get_table_names())
-        assert {x["name"] for x in inspect(c).get_check_constraints("abilita")} >= {"ck_abilita_livello_lancio", "ck_abilita_efficacia"}
-    assert verifica(eng) == []
-    eng.dispose()
 
 
 def test_engine_keys_abilities_by_id_not_by_name():

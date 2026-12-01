@@ -66,7 +66,7 @@ def test_miracle_rules():
     assert [rules.potenza_miracolo(50, 0.1, f) for f in (0, 100, 1000)] == [50, 60, 150]
 
 
-def test_title_evolution_replaces_previous():
+def test_title_assignment_left_the_pure_rules_and_the_draft_bonus_expands():
     # passo 9: dare un titolo e sostituire il precedente lo fa il catalogo dei titoli (app/titoli.py); le regole pure
     # non scrivono più la colonna «Titoli», che si calcola in lettura (D21). Resta l'espansione dei bonus della bozza
     assert not hasattr(rules, "assign_title") and not hasattr(rules, "add_title_bonus")
@@ -316,16 +316,6 @@ def test_empty_drafts_never_crash(client, master, kind):
 
 
 # ---------------- Plancia di comando: oggetti, assegnazione dalla libreria, incontro in corso ----------------
-def test_item_wizard_creates_a_catalog_definition(client, master):
-    """Oggetti, pacchetto C: il wizard Oggetto crea una definizione del catalogo (non un oggetto nella borsa) e non
-    si assegna dalla libreria: le copie si danno dal catalogo (test_oggetti_c.py)."""
-    assert "items" in forge.WIZARDS and "items" not in forge.ASSIGNABLE
-    r = save(client, master, "items", {"name": "Lama del Gelo"})
-    assert r.status_code == 201, r.text
-    oid = r.json()["entry"]["oggetto_id"]
-    assert any(o["id"] == oid for o in client.get("/api/catalogo/oggetti", headers=master).json()["oggetti"])
-
-
 def test_assign_from_library_later(client, master):
     kid = kelvin_id(client, master)
     title = {"name": "Maestro Artigiano", "rarity": "Raro", "how": "Completare cento opere", "bonus": [{"code": "DEX", "val": 20}],

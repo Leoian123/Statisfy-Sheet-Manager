@@ -385,8 +385,11 @@ def test_engine_uses_power_and_nothing_else():
         {"bersaglio": {"lato": "alleato"}, "azione": {"op": "scudo", "turni": 2}, "formula": {"base": "fissa", "min": 40}}]}
     s = base_state([miracolo(a=100, b=1, fede=100, mech=doppio)])
     s["combattenti"]["p2"]["hp"] = 100
-    E.act(s, {"attore": "p1", "abilita": "Cura", "bersagli": ["n1"], "bersagli_effetto": {"1": ["p2"], "2": ["p2"]}}, random.Random(3))
+    E.act(s, {"attore": "p1", "abilita": "Cura", "bersagli": ["n1", "p2"]}, random.Random(3))  # ogni effetto sceglie dal suo lato
     assert s["combattenti"]["n1"]["hp"] == 800                      # 100 + 1 × 100 = 200, al 100%
+    p2 = s["combattenti"]["p2"]
+    assert p2["hp"] == 200                                          # la cura al 50% della potenza: 100
+    assert [x["valore"] for x in p2["status"] if "scudo" in (x.get("mod") or {})] == [40]   # il fisso resta 40
     # un miracolo che non ha i due numeri nel catalogo vale 0 e il registro lo dice: nessun valore inventato
     senza = miracolo()
     senza.pop("potenza")

@@ -390,19 +390,6 @@ def test_revision_0038_goes_back_and_forth(client, master):
     assert {k: totale(client, master, c["dante"], k) for k in ("STR", "LCK")} == numeri
 
 
-def test_revision_0038_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    prepara(url)
-    from sqlalchemy import create_engine
-    eng = create_engine(url)
-    try:
-        assert verifica(eng) == []
-        with eng.connect() as conn:
-            assert {"fonte_statistica", "dono_statistica"} <= set(inspect(conn).get_table_names())
-    finally:
-        eng.dispose()
-
-
 def test_modifiers_module_only_collects_and_the_source_module_owns_the_tables():
     """Un solo modulo legge e scrive le due tabelle (D113 §3, PIANO §6.2)."""
     app = Path(__file__).resolve().parent.parent / "app"

@@ -18,7 +18,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Dio, Dominio, Npc, PgRisorsa, PgStatistica, Risorsa, Sfera, Status, StatusIstanza, Voce
-from conftest import CONTESTI_FINTI, con_risorse, pre_alembic, senza_id_risorse, status_seed, senza_titoli_di_esempio
+from conftest import CONTESTI_FINTI, con_risorse, dai_abilita, pre_alembic, senza_id_risorse, status_seed, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 
 TIPI_DI_SEMPRE = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
@@ -612,9 +612,20 @@ def test_generic_resistance_of_a_spoken_target_covers_every_catalog_type(client,
         tipi = status.tipi_danno(db)
     tutti = TD.tutti(tipi, senza_puro=True)
     assert len(tutti) == len(TIPI_DI_SEMPRE) - 1 and "puro" not in tutti and tutti[:2] == ["fisico", "magico"]
-    r = client.post("/api/gesto", headers=master, json={  # D224: il Simulatore è la stima del gesto
-        "chi": {"tipo": "pg", "id": 1}, "bersagli": [{"tipo": "voce", "nome": "Manichino", "resistenza": 50}]})
-    assert r.status_code == 200, r.text
+    # Kelvin colpisce con un danno fisso di ogni tipo del catalogo
+    for t in tutti:
+        dai_abilita(client, master, 1, f"Colpo {t}", M(EFF("danno", F("fissa", min=100, tipo=t)), tiro_colpire=False))
+
+    def stima(resistenza) -> dict[str, float]:
+        r = client.post("/api/gesto", headers=master, json={  # D224: il Simulatore è la stima del gesto
+            "chi": {"tipo": "pg", "id": 1}, "bersagli": [{"tipo": "voce", "nome": "Manichino", "resistenza": resistenza}]})
+        assert r.status_code == 200, r.text
+        return {x["abilita"]: x["medio"] for x in r.json()["risultati"] if x["abilita"].startswith("Colpo ")}
+
+    senza, con = stima(0), stima(50)
+    assert set(senza) == {f"Colpo {t}" for t in tutti}
+    for nome, medio in senza.items():  # la resistenza generica dimezza ogni tipo, nessuno escluso
+        assert medio > 0 and con[nome] == pytest.approx(medio / 2, abs=1), nome  # valori interi
 
 
 # ================================================================ D43: le cariche sono risorse

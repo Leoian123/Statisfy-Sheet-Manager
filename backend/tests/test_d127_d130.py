@@ -81,6 +81,7 @@ def test_a_tick_without_type_does_not_act_and_the_master_reads_why():
     s["combattenti"]["a"]["abilita"].append(_passiva(["tick_danno"], 10, {}))
     E.start_turn(_ctx(s), s["combattenti"]["a"])
     assert s["combattenti"]["a"]["hp"] == 1000
+    assert any("non ha un tipo di danno" in r["t"] and r.get("per") == "master" for r in s["registro"])
 
 
 def test_a_status_instance_without_its_own_type_takes_the_one_of_its_definition():

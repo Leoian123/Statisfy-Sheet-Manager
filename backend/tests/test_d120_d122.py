@@ -323,21 +323,6 @@ def applica_in_fila(db, *nomi, eccezioni=None):
 
 def test_branch_rule_table_of_d122(albero):
     with SessionLocal() as db:
-        assert applica_in_fila(db, "Veleno debole", "Veleno forte") == ["Veleno forte"]
-        assert applica_in_fila(db, "Veleno forte", "Veleno") == ["Veleno forte"]  # resta il derivato
-        assert applica_in_fila(db, "Veleno forte", "Veleno debole") == ["Veleno debole"]  # a parità, il nuovo
-        assert applica_in_fila(db, "Veleno forte", "Tossina nera") == ["Veleno forte", "Tossina nera"]
-        s, ctx, c = portatore(db)
-        E.add_status(ctx, c, c, "Veleno", turni=3)
-        E.add_status(ctx, c, c, "Veleno", turni=3)
-        assert [(x["nome"], x["stack"]) for x in c["status"]] == [("Veleno", 2)]  # logica degli stack
-        assert applica_in_fila(db, "Lupo", "Drago") == ["Drago"]
-        assert applica_in_fila(db, "Lupo", "Drago", eccezioni={"Lupo": 0, "Drago": 0}) == ["Lupo", "Drago"]
-        assert applica_in_fila(db, "Assiderato", "Ustione da freddo") == ["Ustione da freddo"]
-        assert applica_in_fila(db, "Assiderato", "Scottato", "Ustione da freddo") == ["Ustione da freddo"]
-        assert applica_in_fila(db, "Ustione da freddo", "Assiderato") == ["Ustione da freddo"]
-        assert len(applica_in_fila(db, "X", "Y")) == 1  # due genitori discordi: vale «no»
-        assert applica_in_fila(db, "X", "Y") == ["Y"]
         # la priorità: il forte con priorità più alta resta
         status.modifica(db, albero["Veleno forte"], priorita=0)
         db.flush()

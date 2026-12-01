@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 from alembic import command
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 from sqlalchemy import func, inspect, select
 
@@ -174,22 +176,6 @@ def test_insight_at_x_goes_to_the_highest_instance_below_x(client, master):
     assert (ins["istanza_id"], ins["istanza_nata"]) == (seconda, False)
     with SessionLocal() as db:
         assert PA.istanza_in_apprendimento(db, db.get(Character, 1), spada, crea=False).id == seconda
-
-
-def test_the_learning_instance_helper(client, master):
-    spada = nuova(client, master, "skill", "Spada")
-    with SessionLocal() as db:
-        p = db.get(Character, 1)
-        assert PA.istanza_in_apprendimento(db, p, spada, crea=False) is None
-        n = PA.istanza_in_apprendimento(db, p, spada)                  # non la conosce: nasce, al grado I e allo 0%
-        assert (n.grado, n.pct, n.concessione_id) == (1, 0, None)
-        assert PA.istanza_in_apprendimento(db, p, spada).id == n.id    # c'è già: è lei
-        n.grado = 10
-        db.flush()
-        assert PA.istanza_in_apprendimento(db, p, spada, crea=False) is None
-        m = PA.istanza_in_apprendimento(db, p, spada)                  # la ha solo a X: una nuova, accanto
-        assert m.id != n.id and (m.grado, m.pct, m.abilita_id) == (1, 0, spada)
-        db.rollback()
 
 
 # ================================================================ D93: il progresso oltre X
@@ -485,8 +471,10 @@ def test_revision_0028_back_and_forth(client, master):
         command.downgrade(_config(conn), rev.down_revision)
     engine.dispose()
     assert not set(rev.COLONNE) & {c["name"] for c in inspect(engine).get_columns("insight")}
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)             # rieseguita: non fa nulla
+    with engine.begin() as conn:                                        # rieseguita a mano: non fa nulla
+        with Operations.context(MigrationContext.configure(conn)):
+            rev.downgrade()
+        assert not set(rev.COLONNE) & {c["name"] for c in inspect(conn).get_columns("insight")}
         assert conn.scalar(select(func.count(rev.insight.c.id))) == 2      # il registro resta
     engine.dispose()
     esito = prepara(__import__("app.config", fromlist=["x"]).DATABASE_URL, copia=False)
@@ -517,9 +505,15 @@ def test_revision_0028_on_an_empty_db(tmp_path):
     assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
     with eng.connect() as c:
         command.downgrade(_config(c), rev.down_revision)
-    with eng.connect() as c:
+    with eng.begin() as c:                                                                # le due funzioni, rieseguite a mano
         assert not set(rev.COLONNE) & {x["name"] for x in inspect(c).get_columns("insight")}
-        command.downgrade(_config(c), rev.down_revision)                                  # rieseguita: non fa nulla
+        with Operations.context(MigrationContext.configure(c)):
+            rev.downgrade()                                                               # le colonne non ci sono: non fa nulla
+            assert not set(rev.COLONNE) & {x["name"] for x in inspect(c).get_columns("insight")}
+            rev.upgrade()
+            rev.upgrade()                                                                 # le colonne ci sono già: non fa nulla
+            assert set(rev.COLONNE) <= {x["name"] for x in inspect(c).get_columns("insight")}
+            rev.downgrade()
     with eng.connect() as c:
         command.upgrade(_config(c), "head")
     assert verifica(eng) == []

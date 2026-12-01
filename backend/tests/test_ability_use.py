@@ -41,12 +41,19 @@ def test_list_and_preview_and_use_on_spoken_target(client, master):
 
 def test_heal_another_pg_and_damage_forbidden_to_player(client, master):
     cura = give(client, master, 2, "Cura", TPL[5])
-    give(client, master, 2, "Dardo", TPL[1])
+    dardo = give(client, master, 2, "Dardo", TPL[1])
     client.patch("/api/characters/1", json={"resources": {"hp": 100}}, headers=master)
     p2 = login(client, "giocatore2")  # Eric
     r = client.post("/api/characters/2/abilita", json={"istanza_id": cura, "bersaglio": {"tipo": "pg", "id": 1}}, headers=p2)
     assert r.status_code == 200, r.text
-    assert client.get("/api/characters/1", headers=master).json()["resources"]["hp"] > 100
+    curato = client.get("/api/characters/1", headers=master).json()["resources"]["hp"]
+    assert curato > 100
+    # ma non lo ferisce: dalla plancia un PG è un alleato; dal gesto, scelto come nemico, il colpo a segno è rifiutato
+    r = client.post("/api/gesto", headers=p2, json={"chi": {"tipo": "pg", "id": 2}, "abilita": f"ist:{dardo}",
+                                                     "bersagli": [{"tipo": "pg", "id": 1, "lato": "nemico"}],
+                                                     "modo": "applica", "tiri": {"colpo:bersaglio": 1}})
+    assert r.status_code == 403 and "ferire" in r.json()["detail"], r.text
+    assert client.get("/api/characters/1", headers=master).json()["resources"]["hp"] == curato
     # un giocatore non usa le abilità di altri PG
     p1 = login(client, "giocatore1")
     assert client.post("/api/characters/2/abilita", json={"istanza_id": cura}, headers=p1).status_code == 404

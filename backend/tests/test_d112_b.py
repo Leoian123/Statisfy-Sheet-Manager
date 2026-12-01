@@ -375,7 +375,9 @@ def test_dardo_arcano_costs_10_mp_less_and_a_cost_of_5_does_not_go_below_zero(cl
     assert c(s)["mp"] == 5
     with pytest.raises(E.EngineError, match="insufficienti"):
         lancia(s, g)
-    usa(client, master, d)                                                       # e da «Usa abilità», fuori dagli scontri
+    # e da «Usa abilità», fuori dagli scontri: anche lì costa 10 in meno
+    prima = scheda(client, master)["resources"]["mp"]
+    assert usa(client, master, d)["character"]["resources"]["mp"] == prima - 20
 
 
 def test_a_cost_row_without_a_resource_and_a_maintenance_cost(client, master):
@@ -666,8 +668,7 @@ def test_revision_0034_converts_an_old_specialization_and_the_fight_is_the_same(
         esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
     registro = " ".join(r.getMessage() for r in caplog.records)
-    if registro:  # il registro della revisione, quando Alembic lo lascia leggere
-        assert "Spada: maestria del ciclo 1" in registro and "DA RIVEDERE" in registro and "2 convertite" in registro
+    assert "Spada: maestria del ciclo 1" in registro and "DA RIVEDERE" in registro and "2 convertite" in registro
     # 1-4) l'abilità passiva nata dalla specializzazione, con la sua meccanica, le sue righe e la condizione d'uso
     [mia] = [a for a in conosciute(client, master) if a["particolarita_id"] == pid]
     assert mia["nome"] == "Spada: maestria del ciclo 1" and mia["tipo"] == "passiva"
@@ -720,14 +721,15 @@ def test_revision_0034_on_an_empty_db_and_run_twice(tmp_path):
     eng = create_engine(url, poolclass=pool.NullPool)
     rev = revisione()
     assert verifica(eng) == []
-    for _ in range(2):                                                           # rieseguita non fa nulla
-        with eng.connect() as conn:
-            command.downgrade(_config(conn), rev.down_revision)
+    with eng.connect() as conn:
+        command.downgrade(_config(conn), rev.down_revision)
+    with eng.begin() as conn:                                                    # il downgrade, rieseguito a mano
+        with Operations.context(MigrationContext.configure(conn)):
+            rev.downgrade()
     assert TABELLA_LEGAMI in inspect(eng).get_table_names()
     assert "ck_particolarita_abilita" not in {x["name"] for x in inspect(eng).get_check_constraints("particolarita")}
-    for _ in range(2):
-        with eng.connect() as conn:
-            command.upgrade(_config(conn), "head")
+    with eng.connect() as conn:
+        command.upgrade(_config(conn), "head")
     assert verifica(eng) == []
     with eng.begin() as conn:                                                    # le sue istruzioni, rieseguite
         with Operations.context(MigrationContext.configure(conn)):

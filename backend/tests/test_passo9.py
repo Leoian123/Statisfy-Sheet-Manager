@@ -429,9 +429,11 @@ def test_a_status_with_the_warning_flag_warns_the_master_when_it_expires(client,
         assert [x["nome"] for x in esito["scaduti"]] == ["Presagio"]
         [tk] = db.scalars(select(Ticket).where(Ticket.kind == "avviso")).all()
         assert (tk.autore_tipo, tk.char_id, tk.status) == ("sistema", did, "aperta") and "Presagio" in tk.title
+        avviso = tk.id
     # il Master lo vede fra le richieste; uno status senza il flag non avvisa, «All In» nemmeno
     r = client.get("/api/tickets?kind=avviso", headers=master)
     assert r.status_code == 200, r.text
+    assert [t["id"] for t in r.json()["items"]] == [avviso]
     with SessionLocal() as db:
         SI.applica(db, db.get(Character, did), status_id("Veleno"), durata_s=6)
         SI.applica(db, db.get(Character, did), all_in, durata_s=6)

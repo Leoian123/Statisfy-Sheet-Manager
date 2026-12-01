@@ -5,7 +5,7 @@ personaggi e PNG, la richiesta `voce_catalogo`.
   no (D80, D82), e una specializzazione eredita le vincolate della madre. Nessun flag (D83: tests/test_d83.py);
 - il personaggio ha un elenco di classi acquisite: l'attuale è l'ultima; la razza è una sola;
 - il Master sceglie dal catalogo o crea al volo scrivendo un nome; il giocatore propone, e solo l'esito applica;
-- classe e razza scritte prima sulle schede restano, da leggere: nessuna regola le legge e non si modificano.
+- classe e razza scritte prima sulle schede si buttano (D107): si assegnano solo dal catalogo.
 """
 from pathlib import Path
 
@@ -304,7 +304,7 @@ def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     c = r.json()
     assert c["classe"] == "Monaco" and [(k["classe_id"], k["livello_ottenuta"]) for k in c["classi"]] == [(monaco, 1)]
     assert [a["abilita_id"] for a in c["abilita"]] == [pugno] and "active_skills" not in c
-    assert c["oggetti"] == []  # nessun oggetto alla nascita (revisione 0049; D170 con il pacchetto B)
+    assert c["oggetti"] == []  # il Monaco non concede oggetti: l'equipaggiamento iniziale è una concessione (D170)
 
 
 # ---------------------------------------------------------------- le razze

@@ -40,7 +40,7 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 - Ciò che un talento concede agisce come se lo concedesse chiunque altro: un contrattacco scatta quando il personaggio è colpito, una passiva cambia gli usi per ricarica (D86, D112). Vedi abilità. — test: `test_d112_e.py::test_a_counterattack_granted_by_a_talent_fires_when_hit`, `test_d84_d86.py::test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17`
 - La passiva concessa da un talento è un effetto permanente: un `imposta` di uno status in corso prevale sul suo (D113). Vedi modificatori. — test: `test_passo10.py::test_a_status_beats_a_talent_that_sets_the_same_value`
 - Il bonus di un talento entra nel totale della statistica e nella spiegazione del numero, con il nome del talento; la colonna «Titoli» conta solo i titoli (D21, D82). — test: `test_passo10.py::test_talent_modifiers_enter_the_single_calculation_as_passive`
-- Il tetto di critico e blocco non guarda la fonte: un'abilità concessa da un talento lo cambia come la stessa abilità concessa da un'altra fonte. Riservarlo ai talenti è un'indicazione di design del Master (D116). Vedi modificatori. — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`, `test_d113_b.py::test_no_code_checks_who_grants_a_cap`
+- Il tetto di critico e blocco non guarda la fonte: un'abilità concessa da un talento lo cambia come la stessa abilità concessa da un'altra fonte. Riservarlo ai talenti è un'indicazione di design del Master (D116). Vedi modificatori. — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`
 
 ## Il modello a cui tendere (solo contratto)
 

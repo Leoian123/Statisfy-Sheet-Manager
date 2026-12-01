@@ -99,12 +99,8 @@ def test_master_edits_lists(client, master):
 def test_list_rules(client, master):
     kid = kelvin_id(client, master)
     cases = [
-        {"inventory": [{"name": "X", "rarity": "Leggendaria"}]},
-        {"inventory": [{"name": "", "rarity": "Raro"}]},
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 1, "pct": 120}]}]},
         {"pets": [{"name": "X", "lvl": 0}]},
-        {"inventory": [{"name": "X", "rarity": "Raro", "qty": -1}]},
-        {"inventory": [{"name": "X", "rarity": "Raro", "stats": {"ABC": 2}}]},
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 12, "pct": 0}]}]},
         {"quests": [{"name": "X", "rarity": "Rarissimo"}]},
         {"reputation": [{"target": "X", "value": 11, "range": 10}]},

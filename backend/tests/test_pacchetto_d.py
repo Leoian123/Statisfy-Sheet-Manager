@@ -24,7 +24,6 @@ from test_d4_d41_d131 import ST_PG, addosso, immune_kelvin, immunita, veleno_for
 from test_oggetti_a import dai as dai_oggetto, istanze, nuovo, sposta
 from test_oggetti_b import BERE, PG, comportamenti, indossa
 from test_pacchetto_c import _hp, _imposta_hp, _passa
-from test_passo7a import crea
 from test_passo7b import nuova
 from test_passo7d import fede
 from test_passo9 import dai as dai_titolo
@@ -225,10 +224,20 @@ def test_the_stat_multiplies_the_weapon_base_on_top_of_the_physical_multiplier(c
 
 
 def test_the_spell_base_accepts_the_stat_and_the_text_says_it(client, master):
-    fede(client, master, 1, 10)  # la Fede nel catalogo
-    f ={"base": "incantesimo", "molt": "statistica", "stat": "FED", "tipo": "magico"}
+    """D208: «incantesimo × Fede»: 15–30 × efficacia × molt. magico × coefficiente × statistica, e il testo lo dice."""
+    fede(client, master, 1, 40)  # la Fede nel catalogo
+    f = {"base": "incantesimo", "molt": "statistica", "stat": "FED", "coeff": 0.5, "tipo": "magico"}
     mech = {"v": 1, "tipo": "skill", "tiro_colpire": False, "effetti": [{"azione": {"op": "danno"}, "formula": f}]}
-    assert crea(client, master, tipo="attiva", nome="Lampo devoto", mech=mech)["id"]
+    dai_abilita(client, master, 1, "Lampo devoto", mech, tipo="attiva")
+    with SessionLocal() as db:
+        [ab] = [x for x in USO.per_motore(db, db.get(Character, 1)) if x["nome"] == "Lampo devoto"]
+    s = E.new_state([E.combatant("a", "Chierico", "alleati", 100, abilita=[ab], stat_vals={"moltMag": 2}),
+                     E.combatant("b", "Bersaglio", "nemici", 10000)])
+    E.start(s, tiri={"ini:a": 20, "ini:b": 1})
+    E.act(s, {"attore": "a", "abilita": ab["id"], "bersagli": ["b"], "forza": True},
+          tiri={"crit:a.0:b": 100, "danno:a.0:b": 20})
+    assert abs(s["combattenti"]["b"]["hp"] - (10000 - 20 * 2 * 0.5 * 40)) < 1e-6
+    assert MECH.describe_formula(MECH.Formula(**f)) == "15–30 × efficacia × molt. magico × 0,5 × FED"
     assert MECH.describe_formula(MECH.Formula(base="arma", molt="statistica", stat="FED", coeff=2, tipo="fisico")) \
         == "base arma × molt. fisico × 2 × FED"
     assert MECH.describe_formula(MECH.Formula(base="incantesimo", tipo="magico")) == "15–30 × efficacia × molt. magico"

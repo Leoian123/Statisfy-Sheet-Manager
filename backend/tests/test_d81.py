@@ -182,11 +182,11 @@ def test_source_lost_with_no_progress_removes_the_personal_instance_and_its_hist
     assert [(a["grado"], a["pct"], a["provvisoria"]) for a in di(client, master, spada)["sue"]] == [(1, 0.5, False)]
 
 
-def test_source_lost_with_one_percent_keeps_the_personal_instance_and_its_history(client, master, p1):
+def test_source_lost_with_any_progress_keeps_the_personal_instance_and_its_history(client, master, p1):
     spada, tid = spada_concessa(client, master)
     usa(client, p1, di(client, master, spada)["concessa"]["id"])
     [sua] = di(client, master, spada)["sue"]
-    imposta(client, master, sua["id"], pct=1)
+    imposta(client, master, sua["id"], pct=1)  # un progresso qualunque: la soglia dell'1% non c'è più (D89)
     togli_titolo(client, master, 1, tid)
     d = di(client, master, spada)
     # l'accesso concesso sparisce; resta un'istanza propria a quel progresso, con il suo storico, e nient'altro
@@ -305,12 +305,11 @@ def test_a_status_grants_an_ability_for_its_duration(client, master, p1):
     usa(client, p1, di(client, master, spada)["concessa"]["id"])
     [sua] = di(client, master, spada)["sue"]
     imposta(client, master, sua["id"], pct=12)
-    # un secondo stack dello stesso status non consegna e non toglie nulla
-    altro = applica(client, master, sid, perenne=True)
+    # un secondo stack dello stesso status va sulla stessa istanza: non consegna e non toglie nulla
+    assert applica(client, master, sid, perenne=True) == iid
     assert len(di(client, master, canto)["sue"]) == 1
-    if altro != iid:
-        togli_status(client, master, altro)
-        assert di(client, master, spada)["concessa"] is not None
+    d = di(client, master, spada)
+    assert d["concessa"] is not None and [a["id"] for a in d["sue"]] == [sua["id"]]
     togli_status(client, master, iid)
     d = di(client, master, spada)
     assert d["concessa"] is None and [(a["id"], a["pct"], a["usi"], a["provvisoria"]) for a in d["sue"]] == [(sua["id"], 12, 1, False)]

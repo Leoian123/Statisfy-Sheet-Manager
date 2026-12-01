@@ -21,7 +21,6 @@ from app import catalogo, concessioni, config, models, rules, talenti
 from app import modificatori as MOD
 from app.db import SessionLocal, engine
 from app.models import (Character, Concessione, Modificatore, Npc, PgAbilita, PgTalento, RollTalento, Talento, Voce)
-from app.routers import scontri
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_journal import new as pagina
@@ -406,14 +405,23 @@ def test_a_roll_attaches_a_held_talent_by_id(client, master, p1):
 def test_a_catalog_talent_brings_what_it_grants_into_a_fight(client, master):
     """In uno scontro entra solo ciò che viene dal catalogo: un talento agisce con le abilità che concede."""
     kid = pg_id(client, master, "Kelvin")
-    with SessionLocal() as db:
-        assert "Colpo basso" not in {a.get("nome") for a in scontri.abilities_of(db.get(Character, kid))}
+
+    def in_scontro() -> set[str]:
+        """Le abilità di Kelvin nello stato di uno scontro avviato come lo avvia il Master."""
+        r = client.post("/api/scontri", json={"pg_ids": [kid]}, headers=master)
+        assert r.status_code == 200, r.text
+        sc = r.json()
+        kel = next(c for c in sc["state"]["combattenti"].values() if c["nome"] == "Kelvin")
+        chiuso = client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master)
+        assert chiuso.status_code == 200, chiuso.text
+        return {a["nome"] for a in kel["abilita"]}
+
+    assert "Colpo basso" not in in_scontro()
     # un talento del catalogo che concede un'abilità la porta: è un'istanza, come ogni altra
     colpo = nuova(client, master, "attiva", "Colpo basso", mech=TPL[14])
     tid = talento(client, master, "Scorretto", rarita="comune", concessioni=[{"oggetto_id": colpo, "vincolata": True}])["id"]
     dai(client, master, kid, tid)
-    with SessionLocal() as db:
-        assert "Colpo basso" in {a.get("nome") for a in scontri.abilities_of(db.get(Character, kid))}
+    assert "Colpo basso" in in_scontro()
 
 
 def test_the_journal_attaches_a_held_talent_by_id(client, master, p1):

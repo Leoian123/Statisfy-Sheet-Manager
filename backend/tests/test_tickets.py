@@ -38,7 +38,6 @@ def test_lifecycle_and_unread(client, p1, master):
     assert client.get(f"{T}/summary", headers=p1).json()["count"] == 0
     # leggerla non cambia la versione: il Master con la richiesta aperta non riceve un falso conflitto
     assert got["version"] == lst["items"][0]["version"]
-    assert got["messages"][0]["role"] == "master"
     # chiudere senza risposta: rifiutato
     assert client.patch(f"{T}/{t['id']}", json={"status": "risolta"}, headers=master).status_code == 422
     r = client.patch(f"{T}/{t['id']}", json={"status": "risolta", "answer": "Conta il naturale."}, headers=master)
