@@ -2749,6 +2749,53 @@ Domande del passo 2 delle missioni (01/12); le altre quattro ipotesi dell'agente
 - Una missione nasce con la sua rarità: il modulo «Nuova» la chiede, e non esiste più una missione «da stimare». Supera D244 su questo punto.
 
 ---
+## D276 — L'orologio che torna indietro riapre i finali
+
+Domande dei passi 1c, 3 e del giro TRIZ (02/12). Le altre ipotesi degli agenti restano come sono (regolare l'orologio non è tempo vissuto; un segreto che chi condivide conosce arriva segreto e rivelato; le concessioni escludono i PNG del mondo, D271; il giocatore riceve l'ora della campagna; «pronto» solo per un finale con condizioni che non è un fallimento).
+- Riportando indietro l'orologio, un finale scaduto la cui scadenza torna nel futuro si riapre da solo, nelle partecipazioni ancora aperte (conferma la scelta 3899).
+
+---
+## D277 — «Annulla» toglie solo il tempo dello scontro
+
+- Il tempo fatto passare fuori dallo scontro nel frattempo resta (conferma la scelta 3901).
+
+---
+## D278 — Un'offerta a un gruppo la decide il capogruppo
+
+- Accetta o rifiuta il capogruppo; un gruppo senza capogruppo la decide qualunque membro.
+
+---
+## D279 — Il committente sa solo ciò che gli viene riferito
+
+- Il PG committente di un finale non vede le spunte della partecipazione che giudica: vede i **report** che il titolare gli manda (le spunte di quel momento e una nota).
+- Se condivide «con il progresso», passa quello dell'ultimo report ricevuto.
+
+---
+## D280 — Una missione conosciuta si può prendere da sé
+
+- Il giocatore apre la sua partecipazione a una missione che conosce (una taglia pubblica), se i limiti della missione lo permettono.
+
+---
+## D281 — Per condividere si vedono tutti i giocatori
+
+- È un MMO: i nomi dei PG degli altri giocatori e dei gruppi sono pubblici (conferma l'ipotesi del passo 3).
+
+---
+## D282 — Anche un PNG può avere titoli e classi
+
+- Titoli e classi si danno a un PNG come a un PG, come già devozioni e talenti.
+
+---
+## D283 — La tab delle missioni ha le sue sezioni
+
+- Nella tab «Missioni» della scheda: una sezione per le aperte, una per le chiuse e una per le offerte, ognuna con il suo numero.
+
+---
+## D284 — Una ricompensa non dura «finché l'origine lo mantiene»
+
+- Uno status che ha come durata suggerita «finché l'origine lo mantiene» non si dà come ricompensa di una missione così com'è: al Master si chiede una durata.
+
+---
 
 ## Scelte tecniche
 
