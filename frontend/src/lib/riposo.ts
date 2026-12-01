@@ -61,3 +61,20 @@ export function righeRiposo(secondi: number, personaggi: RiposoPg[]): string[] {
 export function righeInneschi(nome: string, registro: string[] | undefined): string[] {
   return (registro ?? []).map((t) => `${nome} — ${t}`);
 }
+
+/** Un portatore dopo che il tempo è passato (come lo dà «Il tempo passa»), per `righeTurno`. */
+export interface TurnoPg {
+  name: string; scaduti: string[]; pronte?: string[]; a_terra?: boolean; registro?: string[];
+  scatti?: { nome: string; scatti: number; hp: number; nascosto: boolean }[];
+}
+
+/** Le righe del «Turno successivo» dell'incontro (D237): per chi i 6 secondi hanno cambiato qualcosa, i danni e le
+ *  cure a turno, gli status finiti, le ricariche tornate pronte, chi è a zero; poi ciò che hanno fatto gli inneschi. */
+export function righeTurno(personaggi: TurnoPg[] | undefined): string[] {
+  return (personaggi ?? []).flatMap((p) => {
+    const parti = [...(p.scatti ?? []).map((t) => `${t.nome} ${t.hp > 0 ? "+" : "−"}${nRes(Math.abs(t.hp))} HP`),
+      ...p.scaduti.map((n) => `${n} finito`), ...((p.pronte ?? []).length ? [`di nuovo pronte: ${(p.pronte ?? []).join(", ")}`] : []),
+      ...(p.a_terra ? ["HP a zero"] : [])];
+    return [...(parti.length ? [`${p.name}: ${parti.join(", ")}.`] : []), ...righeInneschi(p.name, p.registro)];
+  });
+}

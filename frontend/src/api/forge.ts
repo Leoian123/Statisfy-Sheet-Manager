@@ -124,8 +124,18 @@ export interface BoardPc {
   /** gli status che ha addosso, anche quelli nascosti al giocatore (`visibile: false`) */
   status: { id: number | null; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
 }
-export interface LiveCreature { name: string; count: number; rarity: string; level: number; max: number; hp: number }
-export interface BoardEncounter extends ForgeEntry { live: { active?: boolean; turn?: number; hp?: number[] }; creatures: LiveCreature[] }
+export interface LiveCreature { name: string; count: number; rarity: string; level: number }
+/** Un esemplare nato all'«Avvia» dell'incontro (D234): la sua vita e le risorse per la rettifica del Master (D225). */
+export interface EsemplareIncontro {
+  id: number; nome: string; specie: string; livello: number; viva: boolean; hp: number; hp_max: number;
+  risorse: { id: number; codice: string; cur: number; max: number }[];
+}
+export interface BoardEncounter extends ForgeEntry {
+  live: { active?: boolean; turn?: number };
+  creatures: LiveCreature[];
+  /** vuoto finché l'incontro non è stato avviato */
+  esemplari: EsemplareIncontro[];
+}
 /** Esito del «Riposo del gruppo» (D56): come «Il tempo passa», più gli status che il riposo ha tolto a ognuno. */
 export interface RestEsito {
   rested: { id: number; name: string }[]; secondi: number; contesto: { id: number; nome: string };
@@ -141,7 +151,7 @@ export interface Board {
   counts: Record<ForgeKind, number>;
   log: { at: string; text: string; entry_id: number; kind: ForgeKind }[];
 }
-export type LiveAction = "start" | "stop" | "next_turn" | "damage" | "heal";
+export type LiveAction = "start" | "stop" | "next_turn";
 
 const enc = encodeURIComponent;
 
@@ -158,8 +168,10 @@ export const forgeApi = {
   assignPreview: (id: number, charId: number) => request<AssignPreview>("GET", `/forge/entries/${enc(id)}/assign-preview?char_id=${enc(charId)}`),
   assign: (id: number, charId: number, force = false) =>
     request<{ entry: ForgeEntry; messages: string[] }>("POST", `/forge/entries/${enc(id)}/assign`, { char_id: charId, force }),
-  live: (id: number, action: LiveAction, index?: number, amount?: number) =>
-    request<{ entry: ForgeEntry; message: string }>("POST", `/forge/encounters/${enc(id)}/live`, { action, index, amount }),
+  /** «Avvia», sospendi, «Turno successivo» (D234–D237). Il turno fa passare 6 secondi per i PG del gruppo e gli
+   *  esemplari: `personaggi` come «Il tempo passa». */
+  live: (id: number, action: LiveAction) =>
+    request<{ entry: ForgeEntry; message: string; personaggi: TempoEsito["personaggi"] }>("POST", `/forge/encounters/${enc(id)}/live`, { action }),
   /** Riposo (D56): per i PG scelti (senza charIds tutto il gruppo) passa il tempo nel contesto del riposo, per
    *  `secondi` (senza, la durata proposta dal catalogo). Le risorse si rigenerano con le regole di quel contesto, gli
    *  status scalano e scadono, e alla fine si tolgono quelli che il riposo rimuove. */

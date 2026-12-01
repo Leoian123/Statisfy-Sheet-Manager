@@ -7,7 +7,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type Rea
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorText } from "../api/client";
 import type { Roll, RollCall, RollRequest } from "../api/types";
-import { forgeApi, type AssignPreview, type Board, type BoardEncounter, type BoardPc, type ForgeEntry, type ForgeKind, type ForgeMeta } from "../api/forge";
+import { forgeApi, type AssignPreview, type Board, type BoardEncounter, type BoardPc, type ForgeEntry, type ForgeKind, type ForgeMeta, type LiveAction } from "../api/forge";
 import { useAppData } from "../auth/AppData";
 import { RarityChip } from "../components/RarityChip";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
@@ -23,7 +23,7 @@ import { battleApi } from "../api/scontri";
 import { durataStatus } from "../api/status";
 import { tempoApi, type PortatoreTempo } from "../api/tempo";
 import { nRes } from "../lib/format";
-import { UNITA_RIPOSO, durataRiposo, righeRiposo, secondiRiposo } from "../lib/riposo";
+import { UNITA_RIPOSO, durataRiposo, righeRiposo, righeTurno, secondiRiposo } from "../lib/riposo";
 import { BattleBanner } from "../components/combat/BattleBanner";
 import { Gesto } from "../components/combat/Gesto";
 import { Rettifica } from "../components/Rettifica";
@@ -255,7 +255,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>
         {/* D224: il Master fa agire chiunque della lista unica, su uno o più bersagli */}
-        <div className="pl-gesto"><Gesto master onDone={onChanged} /></div>
+        <div className="pl-gesto"><Gesto master onDone={onChanged} ver={alTavolo(board)} /></div>
         <span className="xs muted">Bordo rosso sotto il 30% di HP. Passa sopra a un PG (o toccalo) per le altre risorse e gli stati attivi.</span>
       </div>
     </section>
@@ -412,9 +412,13 @@ const AssignPanel = forwardRef<HTMLElement, AssignProps>(function AssignPanel({ 
 const WIZARD_FOR: Record<string, string> = { titles: "titolo", items: "oggetto", skills: "skill", spells: "incantesimo", miracles: "miracolo" };
 
 /* ---------------- Incontro in corso ---------------- */
+/** Cambia quando cambia chi è al tavolo (D235): la lista delle entità del gesto si ricarica. */
+function alTavolo(board: Board): string {
+  return board.encounters.filter((e) => e.live.active).map((e) => `${e.id}:${e.esemplari.filter((x) => x.viva).map((x) => x.id).join(",")}`).join(";");
+}
 function EncounterBanner({ enc, onOpen }: { enc: BoardEncounter; onOpen: () => void }) {
-  const tot = enc.creatures.reduce((s, c) => s + c.hp, 0);
-  const max = enc.creatures.reduce((s, c) => s + c.max, 0);
+  const tot = enc.esemplari.reduce((s, c) => s + c.hp, 0);
+  const max = enc.esemplari.reduce((s, c) => s + c.hp_max, 0);
   return (
     <button type="button" className="pl-banner pl-sec" data-sec="gruppo" onClick={onOpen}>
       <span className="label pl-gold">Incontro in corso · Turno {enc.live.turn ?? 1}</span>
@@ -429,7 +433,6 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
   const toast = useToast();
   const navigate = useNavigate();
   const fight = (id: number) => run(async () => { await battleApi.start({ encounter_id: id }); navigate("/scontro"); });
-  const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [loot, setLoot] = useState<string | null>(null);
   const [closing, setClosing] = useState<ForgeEntry | null>(null);
@@ -438,8 +441,8 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
     setBusy(true);
     try { await fn(); } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
-  const live = (id: number, action: "start" | "stop" | "next_turn" | "damage" | "heal", index?: number, amount?: number) =>
-    run(async () => { const r = await forgeApi.live(id, action, index, amount); if (action !== "damage" && action !== "heal") toast("SISTEMA", [r.message]); onChanged(); });
+  const live = (id: number, action: LiveAction) =>
+    run(async () => { const r = await forgeApi.live(id, action); toast("SISTEMA", [r.message, ...righeTurno(r.personaggi)]); onChanged(); });
 
   async function rollLoot(e: BoardEncounter) {
     await run(async () => {
@@ -458,27 +461,26 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
             <b className="pl-enc-t">{active.name}</b>
             <span className="xs muted">{[active.data.place, active.data.env, `${(active.data.party ?? []).length} PG, livello ${active.data.level}`].filter(Boolean).join(" · ")}</span>
           </div>
-          {active.creatures.map((c, i) => (
-            <div key={i} className="pl-cr">
-              <div className="pl-cr-h"><b>{c.count}× {c.name}</b><RarityChip rarity={c.rarity} /></div>
-              <span className="mono xs muted">Lv {c.level} · Vita {ni(c.hp)} / {ni(c.max)}{c.hp === 0 ? " · sconfitta" : ""}</span>
-              <div className="bar-track"><div className="pl-fill pl-hp-bg" style={{ width: `${pct(c.hp, c.max)}%` }} /></div>
-              <div className="pl-dmg">
-                <label className="pl-sr" htmlFor={`pl-cr-${i}`}>Vita da togliere o ridare a {c.name}</label>
-                <input id={`pl-cr-${i}`} className="input num" type="number" inputMode="numeric" min={1} placeholder="Vita" value={amounts[i] ?? ""}
-                  onChange={(e) => setAmounts((a) => ({ ...a, [i]: e.target.value }))} />
-                <button type="button" className="btn" disabled={busy || !Number(amounts[i])} onClick={() => { live(active.id, "damage", i, Math.round(Number(amounts[i]))); setAmounts((a) => ({ ...a, [i]: "" })); }}>− Vita</button>
-                <button type="button" className="btn" disabled={busy || !Number(amounts[i])} onClick={() => { live(active.id, "heal", i, Math.round(Number(amounts[i]))); setAmounts((a) => ({ ...a, [i]: "" })); }}>+ Vita</button>
+          <span className="xs muted">{active.creatures.map((c) => `${c.count}× ${c.name} (Lv ${c.level}, ${c.rarity})`).join(" · ")}</span>
+          {/* D234: ogni creatura è un esemplare con la sua vita; un colpo si dà con il gesto, un numero con la rettifica */}
+          <div className="scroll-y pl-esemplari">
+            {active.esemplari.map((x) => (
+              <div key={x.id} className="pl-cr" title={`${x.specie}, livello ${x.livello}: si colpisce con il gesto (Gruppo), un numero si dà con la rettifica`}>
+                <div className="pl-cr-h"><b>{x.nome}</b>{!x.viva && <span className="chip bad">a terra</span>}<span className="spacer" />
+                  <Rettifica portatore={{ tipo: "creatura", id: x.id }} risorse={x.risorse.map((r) => ({ id: r.id, nome: r.codice, cur: r.cur, max: r.max }))}
+                    onDone={(out) => { toast("SISTEMA", [`${x.nome}: ${out.risorsa.codice} ${nRes(out.prima)} → ${nRes(out.dopo)} (rettifica del Master).`]); onChanged(); }} /></div>
+                <span className="mono xs muted">Vita {ni(x.hp)} / {ni(x.hp_max)}</span>
+                <div className="bar-track"><div className="pl-fill pl-hp-bg" style={{ width: `${pct(x.hp, x.hp_max)}%` }} /></div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
           <div className="pl-kv2">
             <div className="kv"><span className="label">Difficoltà</span><span><span className={`chip ${active.data.difficulty?.byMaster ? "gold" : "muted"}`}>{active.data.difficulty?.label ?? "—"}</span></span></div>
             <div className="kv"><span className="label">EXP intera a lv {active.data.level}</span><span className="v">{nf(active.data.expPct)}%</span></div>
           </div>
           {loot && <div className="sysmsg gold"><span className="tag">[BOTTINO]</span><span className="pl-pre">{loot}</span></div>}
           <div className="pl-enc-act">
-            <button type="button" className="btn" disabled={busy} onClick={() => live(active.id, "next_turn")}>Prossimo turno</button>
+            <button type="button" className="btn" disabled={busy} title="Passano 6 secondi per i PG del gruppo e le creature dell'incontro: status a turni, danni e cure a turno, ricariche" onClick={() => live(active.id, "next_turn")}>Turno successivo</button>
             <button type="button" className="btn" disabled={busy} onClick={() => rollLoot(active)}>Tira il bottino</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => live(active.id, "stop")}>Sospendi</button>
             <button type="button" className="btn primary" disabled={busy} onClick={() => setClosing(active)}>Chiudi incontro</button>
