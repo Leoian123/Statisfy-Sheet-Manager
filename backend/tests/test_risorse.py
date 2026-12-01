@@ -518,21 +518,24 @@ def test_rule_removed_means_no_regen_and_rule_changed_applies_at_once(client, ma
 
 
 def test_every_bearer_with_the_resource_regenerates(client, master):
-    """D29: un PNG che possiede la risorsa si rigenera come un PG. Senza righe non ha risorse."""
+    """D29: un PNG che possiede la risorsa si rigenera come un PG. Senza righe ha solo la vita, che senza statistiche
+    è quella della scala del suo livello (D233), ed è piena: non si rigenera nulla."""
     with SessionLocal() as db:
         png = db.scalar(select(Npc).order_by(Npc.id))
         turno = risorse.contesto_turno(db)
-        assert npc_input(png)["risorse"] == [] and tempo.avanza_tempo(db, [png], 6, turno)[0]["rigenerazione"] == {}
+        assert [r["code"] for r in npc_input(png)["risorse"]] == ["hp"]
+        assert tempo.avanza_tempo(db, [png], 6, turno)[0]["rigenerazione"] == {}
         mp = risorse.per_codice(db, "MP")["id"]
         risorse.assegna(db, png, mp, attuale=0)
-        assert [r["code"] for r in npc_input(png)["risorse"]] == ["mp"]  # solo ciò che ha: niente HP e SP d'ufficio
+        assert [r["code"] for r in npc_input(png)["risorse"]] == ["hp", "mp"]  # ciò che ha, più la vita (D233); niente SP
         # senza statistiche il massimo di MP è la base della formula (50): 15% → 7,5, esatto (D38)
         esito = tempo.avanza_tempo(db, [png], 6, turno)[0]
         assert esito["portatore"] is png and esito["rigenerazione"] == {"mp": {"gain": 7.5, "value": 7.5, "label": "MP"}}
         # con una riga di statistica (INT 100) il massimo sale a 1050 e il 15% a 157,5
         db.add(PgStatistica(npc_id=png.id, statistica_id=statistiche.per_codice(db, "INT").voce_id, iniziale=100))
         db.flush()
-        assert rules.resource_maxes(npc_input(png)) == {"mp": 1050}
+        # la vita della scala, passata nel tempo, ora ha la sua riga: con le statistiche vale la formula (D29, D233)
+        assert rules.resource_maxes(npc_input(png)) == {"hp": 100, "mp": 1050}
         assert tempo.avanza_tempo(db, [png], 12, turno)[0]["rigenerazione"]["mp"] == {"gain": 315, "value": 322.5, "label": "MP"}
         db.commit()
         assert db.scalar(select(PgRisorsa.attuale).where(PgRisorsa.npc_id == png.id)) == 322.5

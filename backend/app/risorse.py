@@ -646,19 +646,15 @@ def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
 
 
 def della_scala(db: Session, p: Npc) -> list[dict]:
-    """Le risorse di un PNG senza statistiche (D233): la vita, con il massimo della scala del suo livello
-    (`rules.scala_del_livello`) e il valore della sua riga (mai toccata: il massimo). Le altre righe che ha, con il
-    loro valore come massimo, come un esemplare senza massimo scritto."""
-    righe = {r.risorsa_id: r for r in _righe(db, p)}
-    hp = rules.scala_del_livello(p.level)["hp"]
-    out = []
-    for d in definizioni(db):
-        r = righe.get(d["id"])
-        if d["code"] == "hp":
-            out.append({**d, "attuale": r.attuale if r is not None else None, "max": {"base": float(hp), "termini": []}})
-        elif r is not None and r.attuale is not None:
-            out.append({**d, "attuale": r.attuale, "max": {"base": float(r.attuale), "termini": []}})
-    return out
+    """Le risorse di un PNG senza statistiche (D233): quelle che possiede come ogni PNG (`possedute`, D29), più la
+    vita con il massimo della scala del suo livello (`rules.scala_del_livello`) e il valore della sua riga (mai
+    toccata: il massimo)."""
+    hp = per_codice(db, "HP")
+    altre = [r for r in possedute(p, []) if r["id"] != hp["id"]]
+    riga = next((r for r in _righe(db, p) if r.risorsa_id == hp["id"]), None)
+    vita = {**hp, "attuale": riga.attuale if riga is not None else None,
+            "max": {"base": float(rules.scala_del_livello(p.level)["hp"]), "termini": []}}
+    return [vita, *altre]
 
 
 def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
