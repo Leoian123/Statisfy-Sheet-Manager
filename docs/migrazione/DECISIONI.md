@@ -2507,6 +2507,29 @@ Prova al tavolo dell'01/12: i PNG scritti a mano prima della sezione PNG hanno u
 - La vita ha quel massimo anche fuori dagli scontri: si colpisce, agisce, e la rettifica del Master la porta fino a lì.
 
 ---
+## D234 — «Avvia» un incontro fa nascere un esemplare per creatura
+
+Prossima mossa dopo il nucleo (01/12): le creature dell'incontro diventano entità senza aprire uno scontro.
+- «Avvia» sulla Forgia crea un esemplare salvato per ogni creatura delle righe dell'incontro (una riga «4 Goblin» dà Goblin A–D), ognuno con la sua vita, come fa già lo scontro.
+- Gli esemplari sono bersagli del gesto e della rettifica come ogni entità (D224, D225). La vita per riga dell'incontro e i suoi ± spariscono.
+
+---
+## D235 — Al tavolo solo gli esemplari di un incontro in corso
+
+- Un incontro sospeso toglie i suoi esemplari dalla lista delle entità; alla ripresa tornano con le stesse ferite.
+- Un incontro chiuso li toglie per sempre: restano salvati come storia, ma non sono più bersagli.
+
+---
+## D236 — Uno scontro da un incontro avviato usa i suoi esemplari
+
+- Uno scontro strutturato aperto da un incontro già avviato fa entrare gli esemplari dell'incontro, con le ferite che hanno: nessun doppione.
+
+---
+## D237 — «Turno successivo» dell'incontro fa passare 6 secondi
+
+- Per tutti quelli al tavolo dell'incontro (i PG del gruppo e gli esemplari): status a turni, danni e cure a turno, ricariche. È il tempo che passa che esiste già, nessun conto a parte.
+
+---
 
 ## Scelte tecniche
 
