@@ -645,6 +645,22 @@ def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
     return out
 
 
+def della_scala(db: Session, p: Npc) -> list[dict]:
+    """Le risorse di un PNG senza statistiche (D233): la vita, con il massimo della scala del suo livello
+    (`rules.scala_del_livello`) e il valore della sua riga (mai toccata: il massimo). Le altre righe che ha, con il
+    loro valore come massimo, come un esemplare senza massimo scritto."""
+    righe = {r.risorsa_id: r for r in _righe(db, p)}
+    hp = rules.scala_del_livello(p.level)["hp"]
+    out = []
+    for d in definizioni(db):
+        r = righe.get(d["id"])
+        if d["code"] == "hp":
+            out.append({**d, "attuale": r.attuale if r is not None else None, "max": {"base": float(hp), "termini": []}})
+        elif r is not None and r.attuale is not None:
+            out.append({**d, "attuale": r.attuale, "max": {"base": float(r.attuale), "termini": []}})
+    return out
+
+
 def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
     """Le risorse che il portatore possiede (definizione più valore `attuale`), date le sue righe di statistica.
     Un PG ha sempre quelle di sistema; un PNG solo quelle di cui ha la riga."""

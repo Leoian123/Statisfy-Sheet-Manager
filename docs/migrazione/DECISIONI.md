@@ -2500,6 +2500,13 @@ Domanda 4 del nucleo.
 - Le ricariche tornano come erano prima dell'azione annullata, anche una nata fuori dallo scontro nel frattempo; le copie di oggetti arrivate dopo restano (conferma la scelta 3663).
 
 ---
+## D233 — Un PNG senza statistiche ha i numeri del suo livello
+
+Prova al tavolo dell'01/12: i PNG scritti a mano prima della sezione PNG hanno un livello ma nessuna statistica, quindi 0 HP su 0.
+- Chi non ha statistiche ha i numeri di una creatura della scala del suo livello: vita, danno, precisione, evasione, critico e iniziativa, con la rarità del livello e taglia normale.
+- La vita ha quel massimo anche fuori dagli scontri: si colpisce, agisce, e la rettifica del Master la porta fino a lì.
+
+---
 
 ## Scelte tecniche
 

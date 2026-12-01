@@ -234,9 +234,13 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     stat_vals, calc, tetti = _valori(p, ri)
     abilita = _abilita(db, p, pezzi)
     base = rules.weapon_base_mid(rules.rarity_for_level(livello_di(p)))
+    arma = [base, base]
+    if ri.get("scala"):  # D233: senza statistiche, i numeri della scala del livello
+        sc = rules.scala_del_livello(livello_di(p))
+        stat_vals, arma = {**sc["stat_vals"], **stat_vals}, sc["arma"]
     cb = E.combatant(cid, nome_di(p), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
                      sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
-                     arma=[base, base], abilita=abilita,
+                     arma=arma, abilita=abilita,
                      attacco_base=pezzi.abilita == "tutte" and not oggetti.armato(abilita),
                      rif=f"{tipo_di(p)}:{p.id}", tipo=tipo_di(p), posizione=posizione_di(p),
                      hp_cur=val.get("hp"), mp_cur=val.get("mp"), sp_cur=val.get("sp"))

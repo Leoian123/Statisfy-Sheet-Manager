@@ -1211,6 +1211,16 @@ def creature(level: Any, rarity: str | None, size: str | None = "Normale") -> di
             "hp_formula": f"(40 + {lv}×20) × {r['creature_mult']} × {fmt_it(m)}"}
 
 
+def scala_del_livello(level: Any) -> dict:
+    """**I numeri di chi non ha statistiche (D233)**: quelli di una creatura della scala del suo livello, con la rarità
+    del livello e taglia normale. Vita e danno come una riga dell'incontro (`creature`); precisione, evasione, critico
+    e iniziativa come una creatura entrata in uno scontro."""
+    lv = max(0, int(num(level)))
+    c = creature(lv, rarity_for_level(lv), "Normale")
+    return {"hp": c["hp"], "arma": [js_round(c["dmg"] * 0.8), js_round(c["dmg"] * 1.2)],
+            "stat_vals": {"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5, "iniziativa": 10 + lv / 10}}
+
+
 def fmt_it(x: float) -> str:
     """Numero all'italiana con al massimo 2 decimali (1,5)."""
     v = clean(round(num(x), 2))

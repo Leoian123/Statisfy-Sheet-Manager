@@ -1374,7 +1374,7 @@ Difetti trovati e corretti:
 - **La barra fissa della plancia del giocatore** tagliava i numeri di HP, MP e SP («HP :»): tolti i −/+, la riga aveva ancora tre colonne. Ora una sola.
 
 Domanda per l'autore:
-- **I PNG scritti a mano non hanno punti vita.** Sulla copia tutti e quattro i PNG (Marta, Orsino, Teodoro, Elena) sono di prima della sezione PNG: hanno livello ma nessuna statistica, quindi HP 0 su 0. Per il motore sono «a terra» (scelta 3669) e non si possono colpire né far agire; la rettifica del Master non basta, perché porta un valore fra 0 e il massimo, che è 0. Come devono avere i loro numeri? Per esempio dal livello come una creatura della scala, oppure solo quando il Master li ricompone dai preset della sezione PNG.
+- **I PNG scritti a mano non hanno punti vita.** Sulla copia tutti e quattro i PNG (Marta, Orsino, Teodoro, Elena) sono di prima della sezione PNG: hanno livello ma nessuna statistica, quindi HP 0 su 0. Per il motore sono «a terra» (scelta 3669) e non si possono colpire né far agire; la rettifica del Master non basta, perché porta un valore fra 0 e il massimo, che è 0. Come devono avere i loro numeri? Per esempio dal livello come una creatura della scala, oppure solo quando il Master li ricompone dai preset della sezione PNG. **Risposta: dal livello, come una creatura (D233); fatto.**
 
 Piccole cose viste, non toccate:
 - Una cura su chi è già al massimo scrive «Kelvin recupera 0 HP. HP 2.815.» nel registro.

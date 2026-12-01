@@ -137,12 +137,48 @@ def test_a_single_target_ability_takes_one_target_and_the_list_says_how_many(cli
 
 
 def test_a_downed_target_is_named_in_the_refusal(client, master):
-    """Un bersaglio a terra (un PNG senza punti vita, scelta 3669) non si sceglie, e il rifiuto dice chi e perché."""
+    """Un bersaglio a terra non si sceglie, e il rifiuto dice chi e perché."""
     k = chiave(client, master, 1, "Colpo secco", COLPO)
+    nid = _png_a_mano(client, master)
+    hp = next(r for r in _risorse_png(client, master, nid) if r["code"] == "hp")
+    r = client.post("/api/rettifiche", json={"portatore": {"tipo": "npc", "id": nid}, "risorsa_id": hp["id"], "valore": 0},
+                    headers=master)
+    assert r.status_code == 200, r.text
+    r = gesto(client, master, 422, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[{"tipo": "npc", "id": nid}])
+    assert r["detail"] == "Comparsa è a terra: non può essere scelto come bersaglio."
+
+
+def _png_a_mano(client, master, livello=40) -> int:
+    """Un PNG scritto a mano: un livello, nessuna statistica (come quelli di prima della sezione PNG)."""
     with SessionLocal() as db:
-        n = Npc(name="Comparsa senza vita", level=5)
+        n = Npc(name="Comparsa", level=livello)
         db.add(n)
         db.commit()
-        nid = n.id
-    r = gesto(client, master, 422, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[{"tipo": "npc", "id": nid}])
-    assert r["detail"] == "Comparsa senza vita è a terra: non può essere scelto come bersaglio."
+        return n.id
+
+
+def _risorse_png(client, master, nid) -> list[dict]:
+    with SessionLocal() as db:
+        from app import serialize
+        return serialize.bearer_input(db.get(Npc, nid))["risorse"]
+
+
+def test_d233_a_png_without_statistics_has_the_numbers_of_its_level(client, master):
+    """D233: un PNG senza statistiche ha i numeri di una creatura della scala del suo livello: la vita (anche nella
+    lista delle entità, e la rettifica la porta fino a quel massimo), e si colpisce e agisce come una creatura."""
+    from app import rules
+    nid = _png_a_mano(client, master, 40)
+    sc = rules.scala_del_livello(40)
+    voce = next(e for e in client.get("/api/gesto/entita", headers=master).json()["bersagli"]
+                if e["tipo"] == "npc" and e["id"] == nid)
+    assert voce["hp"] == voce["hp_max"] == sc["hp"] > 0
+    k = chiave(client, master, 1, "Colpo secco", COLPO)
+    out = gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[{"tipo": "npc", "id": nid}],
+                modo="applica")
+    assert any("Comparsa subisce" in e for e in out["eventi"])
+    voce = next(e for e in client.get("/api/gesto/entita", headers=master).json()["bersagli"]
+                if e["tipo"] == "npc" and e["id"] == nid)
+    assert 0 < voce["hp"] < sc["hp"] and voce["hp_max"] == sc["hp"]
+    s = gesto(client, master, chi={"tipo": "npc", "id": nid}, abilita="Attacco",
+              bersagli=[{"tipo": "pg", "id": 2, "lato": "nemico"}], modo="stima")
+    assert s["colpire"] > 0 and s["max"] > 0
