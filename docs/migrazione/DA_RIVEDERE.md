@@ -1360,6 +1360,19 @@ Da sapere, senza domanda:
 - **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
 - **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
 
+## Percezione dell'avversario (da progettare, D243)
+
+L'autore (01/12): più avanti certe abilità danno una percezione graduale delle informazioni dell'avversario, fino a leggerne la scheda. Senza percezione il giocatore vede il nome e la fascia di livello (D243). Come pezzo concesso da una fonte (D112), non come caso del programma. Una scala proposta, da decidere:
+1. nome e fascia di livello (senza abilità);
+2. stato: barra della vita senza numeri, o «ferito / grave / quasi a terra», e gli status visibili;
+3. numeri: vita e risorse esatte, livello vero;
+4. difese: difesa, evasione, resistenze, immunità;
+5. scheda: tutta, abilità comprese.
+
+Da decidere con l'autore: i livelli; se la percezione si usa sul bersaglio (attiva, con durata e ricarica) o vale sempre (passiva); se un avversario può nasconderla (uno status «celato»).
+
+Oggi il giocatore vede ancora la vita dei nemici in due posti, che la percezione dovrà filtrare: le righe del registro del gesto («Lupo grigio A subisce 486 danni. HP 32.994.») e la plancia dello scontro strutturato. La lista dei bersagli e la stima (niente «lanci per abbatterlo» su un PNG o un esemplare) seguono già D243.
+
 ## Prova al tavolo degli esemplari (01/12, copia dei dati alla 0059)
 
 Provato nel browser sulla copia, con il Master di prova (un incontro «Imboscata al guado», 3 Lupi grigi di livello 60, e «Goblin nel fienile»):
@@ -1377,7 +1390,7 @@ Difetti trovati e corretti:
 - **Mancava «Scontro» a incontro in corso**: c'era solo per gli incontri non avviati, quindi D236 non si raggiungeva dalla plancia. Ora è fra i pulsanti dell'incontro in corso.
 
 Domanda per l'autore:
-- **Il giocatore vede la vita esatta delle creature al tavolo** (nella lista dei bersagli: «Goblin A 120 / 340»), mentre dei PNG vede solo il nome (D231). È così da prima per gli esemplari. Va bene, o deve vederne solo il nome (o una barra senza numeri)?
+- **Il giocatore vede la vita esatta delle creature al tavolo** (nella lista dei bersagli: «Goblin A 120 / 340»), mentre dei PNG vede solo il nome (D231). È così da prima per gli esemplari. Va bene, o deve vederne solo il nome (o una barra senza numeri)? **Risposta: il nome e la fascia di livello (D243); fatto nella lista e nella stima. Il resto è la percezione graduale, sotto.**
 
 Visto, non toccato:
 - Un incontro si può chiudere mentre uno scontro aperto da lui è ancora in corso: le sue creature restano nello scontro ma non sono più nella lista delle entità.

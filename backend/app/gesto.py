@@ -88,21 +88,29 @@ def _voce_entita(p: PM.Portatore, sotto: str = "") -> dict:
             "hp": rules.clean(rules.num(val.get("hp"))), "hp_max": rules.clean(rules.num(mx.get("hp")))}
 
 
+def _vista_da_giocatore(p: PM.Portatore) -> dict:
+    """Ciò che un giocatore vede di un avversario senza percezione (D231, D243): il nome e la fascia di livello."""
+    return {"tipo": PM.tipo_di(p), "id": p.id, "nome": PM.nome_di(p), "livello": None,
+            "fascia": list(rules.fascia_di_livello(PM.livello_di(p))), "sotto": "", "hp": None, "hp_max": None}
+
+
 def entita(db: Session, user: User) -> dict:
     """**La lista unica delle entità** (D224), filtrata per chi la chiede: `chi` = con chi può agire (il Master con
     tutti, un giocatore con i suoi PG); `bersagli` = su chi (i PG, i PNG, gli esemplari al tavolo; D231).
     Ogni voce: {tipo, id, nome, livello, sotto, hp, hp_max}. In più rarità e taglie per un bersaglio «a voce»
-    descritto come una creatura."""
+    descritto come una creatura.
+    D243: di un PNG o di un esemplare il giocatore vede solo il nome e un livello plausibile, la fascia della scala
+    in cui cade (`fascia`: [da, a], a = None per l'ultima); livello, vita e ruolo restano del Master. Di più lo
+    daranno le abilità di percezione (DA_RIVEDERE)."""
     master = user.role == "master"
     pg = list(db.scalars(select(Character).order_by(Character.id)))
     nomi = classi.nomi_attuali(db)
     pgs = [_voce_entita(c, nomi.get(c.id, "")) for c in pg]
     npc = list(db.scalars(select(Npc).order_by(Npc.id)))
     # D231: anche il giocatore ha i PNG fra i bersagli, ma ne vede solo il nome (le schede dei PNG sono del Master)
-    npcs = [_voce_entita(n, n.role or "") if master else
-            {"tipo": "npc", "id": n.id, "nome": n.name, "livello": None, "sotto": "", "hp": None, "hp_max": None}
-            for n in npc]
-    esemplari = [_voce_entita(e, e.creatura.voce.nome) for e in _esemplari_in_gioco(db)]
+    npcs = [_voce_entita(n, n.role or "") if master else _vista_da_giocatore(n) for n in npc]
+    esemplari = [_voce_entita(e, e.creatura.voce.nome) if master else _vista_da_giocatore(e)
+                 for e in _esemplari_in_gioco(db)]
     chi = pgs + npcs + esemplari if master else [x for x, c in zip(pgs, pg) if c.owner_id == user.id]
     return {"chi": chi, "bersagli": pgs + npcs + esemplari, "rarita": list(rules.RARITIES),
             "taglie": [s["v"] for s in rules.SIZES]}
@@ -335,9 +343,11 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
             critp = (crit or 0) / 100 if kind == "danno" else 0
             avg = (lo + hi) / 2 * (1 + critp) * (hitp if kind == "danno" else 1)
             hp = rules.num(cb.get("hp_max"))
+            # D243: quanti lanci servono dice la vita; il giocatore non la vede di un PNG o di un esemplare
+            vita_nota = master or cb.get("tipo") not in ("npc", "creatura")
             voce.update({"tipo_valore": kind, "min": lo, "max": hi, "medio": round(avg),
                          "lanci": math.ceil(hp / avg) if kind == "danno" and avg > 0 and not cb.get("vita_nascosta")
-                         else None,
+                         and vita_nota else None,
                          "per_costo": round(avg / cost, 2) if cost else None})
         out["bersagli"].append(voce)
     if out["bersagli"]:

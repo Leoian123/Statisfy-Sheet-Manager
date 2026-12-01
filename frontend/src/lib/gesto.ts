@@ -6,7 +6,9 @@ export type TipoEntita = "pg" | "npc" | "creatura" | "voce";
 
 /** Una voce della lista unica delle entità (PG, PNG, esemplari di creature). */
 export interface Entita {
-  tipo: Exclude<TipoEntita, "voce">; id: number; nome: string; livello: number | null; sotto: string; hp: number | null; hp_max: number | null;  // null: un PNG visto da un giocatore (D231)
+  tipo: Exclude<TipoEntita, "voce">; id: number; nome: string; livello: number | null; sotto: string; hp: number | null; hp_max: number | null;  // null: un avversario visto da un giocatore (D231, D243)
+  /** D243: il livello plausibile che vede il giocatore, la fascia della scala ([da, a], a = null per l'ultima). */
+  fascia?: [number, number | null];
 }
 
 /** Un bersaglio come lo riceve il server: un'entità della lista, oppure «a voce». `lato` = da che parte sta rispetto
@@ -30,6 +32,9 @@ export function latoProposto(tipo: TipoEntita, lato: LatoAbilita): "alleato" | "
   if (lato === "nemico") return "nemico";
   return tipo === "pg" ? "alleato" : "nemico";
 }
+
+/** «Lv 60–119», «Lv 500+»: il livello plausibile di un avversario (D243). */
+export const testoFascia = ([da, a]: [number, number | null]): string => (a == null ? `Lv ${da}+` : `Lv ${da}–${a}`);
 
 /** Serve scegliere un bersaglio? Non per ciò che si fa su di sé. */
 export const serveBersaglio = (lato: LatoAbilita): boolean => lato !== "se";

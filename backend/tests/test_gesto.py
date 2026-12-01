@@ -83,7 +83,7 @@ def test_the_list_is_a_filter_of_the_same_entities(client, master):
     g = client.get("/api/gesto/entita", headers=p1).json()
     assert [e["id"] for e in g["chi"]] == [1]
     png = [e for e in g["bersagli"] if e["tipo"] == "npc"]
-    assert png and all(e["hp"] is None and e["livello"] is None and e["sotto"] == "" for e in png)
+    assert png and all(e["hp"] is None and e["livello"] is None and e["sotto"] == "" and e["fascia"] for e in png)
     k = chiave(client, master, 2, "Colpo secco", COLPO)
     gesto(client, p1, 403, chi={"tipo": "pg", "id": 2}, abilita=k, bersagli=[{"tipo": "voce", "nome": "Golem"}])
     gesto(client, p1, 403, chi={"tipo": "voce", "nome": "Lupo", "livello": 10}, abilita="Attacco", bersagli=[])
@@ -182,3 +182,25 @@ def test_d233_a_png_without_statistics_has_the_numbers_of_its_level(client, mast
     s = gesto(client, master, chi={"tipo": "npc", "id": nid}, abilita="Attacco",
               bersagli=[{"tipo": "pg", "id": 2, "lato": "nemico"}], modo="stima")
     assert s["colpire"] > 0 and s["max"] > 0
+
+
+def test_d243_a_player_sees_name_and_level_band_of_an_adversary(client, master):
+    """D243: di un esemplare (e di un PNG) il giocatore vede il nome e la fascia della scala in cui cade il suo
+    livello, non il livello, la vita né il ruolo; il Master vede tutto."""
+    from app import rules
+    assert rules.fascia_di_livello(60) == (60, 119) and rules.fascia_di_livello(24) == (1, 24)
+    assert rules.fascia_di_livello(25) == (25, 59) and rules.fascia_di_livello(800) == (500, None)
+    eid = _esemplare(client, master)  # un Bandito di livello 80
+    p1 = login(client, "giocatore1")
+    b = next(e for e in client.get("/api/gesto/entita", headers=p1).json()["bersagli"]
+             if e["tipo"] == "creatura" and e["id"] == eid)
+    assert b == {"tipo": "creatura", "id": eid, "nome": b["nome"], "livello": None, "fascia": [60, 119], "sotto": "",
+                 "hp": None, "hp_max": None}
+    m = next(e for e in client.get("/api/gesto/entita", headers=master).json()["bersagli"]
+             if e["tipo"] == "creatura" and e["id"] == eid)
+    assert m["livello"] == 80 and m["hp"] > 0
+    # la stima del giocatore non dice quanti lanci servono (direbbe la vita); quella del Master sì
+    k = chiave(client, master, 1, "Colpo secco", COLPO)
+    corpo = {"chi": {"tipo": "pg", "id": 1}, "abilita": k, "bersagli": [{"tipo": "creatura", "id": eid}], "modo": "stima"}
+    assert gesto(client, p1, **corpo)["lanci"] is None
+    assert gesto(client, master, **corpo)["lanci"] > 0

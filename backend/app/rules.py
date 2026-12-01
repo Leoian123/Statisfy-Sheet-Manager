@@ -1284,6 +1284,17 @@ def difficulty_tone(label: str) -> str:
     return next((b[2] for b in DIFFICULTY_BANDS if b[1] == label), "muted")
 
 
+def fascia_di_livello(level: Any) -> tuple[int, int | None]:
+    """La fascia della scala in cui cade un livello (le stesse di `LEVEL_RARITY`): (dal livello, al livello), con
+    None per l'ultima, aperta. È il livello plausibile che vede chi non ha percezione dell'avversario (D243)."""
+    da = 1
+    for mx, _ in LEVEL_RARITY:
+        if num(level) <= mx:
+            return da, (None if mx == math.inf else int(mx))
+        da = int(mx) + 1
+    return da, None
+
+
 def rarity_for_level(level: Any) -> str:
     return next(r for mx, r in LEVEL_RARITY if num(level) <= mx)
 

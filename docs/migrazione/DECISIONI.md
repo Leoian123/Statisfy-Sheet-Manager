@@ -2556,6 +2556,13 @@ Domanda 3. Conferma D221: quegli inneschi scattano solo in uno scontro struttura
 Domanda 5. Conferma la scelta 3754: un esemplare di un incontro sospeso o chiuso non si rettifica; per correggerlo il Master riprende l'incontro.
 
 ---
+## D243 — Dell'avversario il giocatore vede il nome e la fascia di livello
+
+Prova al tavolo degli esemplari: il giocatore vedeva la vita esatta delle creature.
+- Senza percezione, di un PNG o di una creatura il giocatore vede il nome e un livello plausibile: la fascia della scala in cui cade il suo livello (1–24, 25–59, 60–119, 120–199, 200–299, 300–399, 400–499, 500+). Livello vero, vita e ruolo restano del Master.
+- Più avanti certe abilità daranno una **percezione graduale** dell'avversario, fino a leggerne la scheda (da progettare, DA_RIVEDERE «Percezione dell'avversario»).
+
+---
 
 ## Scelte tecniche
 
