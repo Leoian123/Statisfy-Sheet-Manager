@@ -14,11 +14,6 @@ export function nomeDiUso(abilita: { id: string; uso?: string; nome: string; tip
   return a ? a.nome.replace(/ \((\d+ª istanza|personale(, \d+ª istanza)?)\)$/, "") : chiave;
 }
 
-/** I nodi che valgono se il giocatore non sceglie: per ogni albero il suo predefinito. */
-export function nodiPredefiniti(alberi: ParadigmTree[] | undefined): number[] {
-  return (alberi ?? []).flatMap((t) => t.predefinito);
-}
-
 /** I nodi scelti che appartengono a quell'albero; se non ce ne sono, il suo predefinito. */
 export function nodiDi(albero: ParadigmTree, scelti: number[]): number[] {
   const miei = scelti.filter((id) => albero.nodi.some((n) => n.id === id));
@@ -73,14 +68,4 @@ export function toccaNodo(alberi: ParadigmTree[], scelti: number[], id: number):
  *  di lancio); quello di una skill solo se ha più di un nodo. */
 export function paradigmaDaMostrare(alberi: ParadigmTree[] | undefined): boolean {
   return (alberi ?? []).some((t) => t.sfera_id != null || t.nodi.length > 1);
-}
-
-/** Una riga per albero: «Vis: Vis + Vis: Fisica quantica (grado 20)», «Aqua: non studiata (grado 0)». */
-export function paradigmaTesto(alberi: ParadigmTree[] | undefined, scelti: number[]): string[] {
-  return (alberi ?? []).filter((t) => t.sfera_id != null || t.nodi.length > 1).map((t) => {
-    const miei = nodiDi(t, scelti);
-    const nomi = [...new Set(t.nodi.filter((n) => miei.includes(n.id)).map((n) => n.nome))];
-    const chi = nomi.length ? nomi.join(" + ") : "non studiata";
-    return `${t.sfera ? `${t.sfera}: ` : ""}${chi} (grado ${gradoDi(t, scelti)})`;
-  });
 }

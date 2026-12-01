@@ -4,10 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SezStatus, StatusCat } from "../src/api/catalogo.ts";
-import type { Concedibili } from "../src/api/titoli.ts";
-import { comportamentiStatus, dettaglioStatus, flagPropri, numeriStatus } from "../src/lib/catalogo.ts";
+import { dettaglioStatus, flagPropri, numeriStatus } from "../src/lib/catalogo.ts";
 import { bozzaDa, righeDa } from "../src/lib/modificatori.ts";
-import { bozzaConcVuota, righeConcDa } from "../src/lib/titoli.ts";
 
 const FLAGS = [{ key: "salta_turno", testo: "Salta il turno", modificatore: true },
                { key: "tick_danno", testo: "Subisce danni a inizio turno", modificatore: true },
@@ -31,10 +29,7 @@ const PROFONDA = st(2, "Debolezza profonda", { parent_id: 1, flags: ["rimosso_da
 const CAT = { status: [DEB, PROFONDA], combinazioni: [], turno_secondi: 6, flags: FLAGS, categorie: [], tipi_danno: [], basi: {}, forma: null,
               concedibili: { abilita: [], status: [] } } as SezStatus;
 
-test("i comportamenti di uno status sono fra i suoi flag, propri ed ereditati", () => {
-  assert.deepEqual(comportamentiStatus(PROFONDA, CAT), ["Salta il turno"]);
-  assert.deepEqual(comportamentiStatus(DEB, CAT), []);
-  // i flag propri: quelli che il genitore non ha (il server non manda più `flags_propri`)
+test("i flag propri di uno status sono quelli che il genitore non ha (il server non manda più `flags_propri`)", () => {
   assert.deepEqual(flagPropri(CAT.status, PROFONDA), ["salta_turno"]);
   assert.deepEqual(flagPropri(CAT.status, DEB), ["rimosso_dal_riposo"]);
 });
@@ -55,13 +50,4 @@ test("il dettaglio dello status dice che cosa fa da sé e che cosa concede", () 
   assert.match(d, /^• Salta il turno$/m);
   assert.match(d, /^• Il riposo lo toglie \(ereditato\)$/m);
   assert.match(d, /^Concede: Smite$/m);
-});
-
-test("una passiva concessa da uno status ha l'intensità come da ogni altra fonte", () => {
-  const cat: Concedibili = { abilita: [{ id: 71, nome: "Aura sacra", tipo: "passiva", x: 10, archiviata: false }], status: [] };
-  assert.ok(cat.abilita.length === 1);
-  const b = { ...bozzaConcVuota(), oggetto: "a:71", vincolata: true, valore: "20" };
-  assert.deepEqual(righeConcDa([b]), [{ oggetto_id: 71, vincolata: true, parametri: { valore: 20 } }]);
-  // vuota: si prende l'intensità della fonte, se ne ha una (l'istanza di uno status)
-  assert.deepEqual(righeConcDa([{ ...b, valore: "" }]), [{ oggetto_id: 71, vincolata: true, parametri: null }]);
 });

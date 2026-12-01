@@ -61,14 +61,6 @@ export function testoConcesso(a: AbilitaConosciuta): string {
   return `Livello concesso ${romano(a.grado)} · ${suo}`;
 }
 
-/** D100: il grado dell'abilità: quello del nodo padroneggiato, cioè la somma delle istanze a X che si sono fuse in
- *  lui; se nessuna è a X, la più alta. È la stessa regola del server (app/pg_abilita.py), qui solo per i testi e per
- *  i test. */
-export function gradoAbilita(istanze: { grado: number; x: number }[]): number {
-  const aX = istanze.filter((i) => i.grado >= i.x);
-  return aX.length ? aX.reduce((s, i) => s + i.grado, 0) : Math.max(0, ...istanze.map((i) => i.grado));
-}
-
 /** D112: l'istanza c'è perché una specializzazione concede l'abilità? */
 export const eDaSpecializzazione = (a: AbilitaConosciuta): boolean => a.particolarita_id != null;
 

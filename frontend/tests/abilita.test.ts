@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AbilitaDef, Catalogo } from "../src/api/abilita.ts";
 import {
-  AVVISO_AL_LANCIO, AVVISO_SENZA_RICARICA, FILTRO_VUOTO, anteprimaPotenza, anteprimaPotenzaGradi, avvisoAlLancio, avvisoSenzaRicarica, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
+  AVVISO_AL_LANCIO, AVVISO_SENZA_RICARICA, FILTRO_VUOTO, anteprimaPotenzaGradi, avvisoAlLancio, avvisoSenzaRicarica, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
   possibiliMadri, potenza, problema, sotto,
 } from "../src/lib/abilita.ts";
 
@@ -56,8 +56,6 @@ test("la potenza di un miracolo è a + b × Fede: senza Fede vale a, nessun tett
   assert.equal(potenza(50, 0.1, 1000), 150);
   assert.equal(potenza(50, 0.1, 100000), 10050);
   assert.equal(potenza(null, 2, 10), 20);
-  assert.equal(anteprimaPotenza(null, null), "");
-  assert.equal(anteprimaPotenza(50, 0.1), "Fede 0 → 50 · Fede 100 → 60 · Fede 500 → 100 · Fede 1000 → 150");
 });
 
 test("il modulo manda al server solo i campi che hanno senso per il tipo", () => {

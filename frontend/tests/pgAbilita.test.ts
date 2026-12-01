@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { AbilitaDef } from "../src/api/abilita.ts";
 import type { AbilitaConosciuta, Avanzamento, Insight, Particolarita } from "../src/api/pgAbilita.ts";
 import {
-  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, gradoAbilita, haSpecializzazioni, haVarianti,
+  aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, haSpecializzazioni, haVarianti,
   lettureGrado, maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
   rigaGrado, sceltaInsight, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza, testoSepara,
   cicliNodo, gradoNodo, idPerChiudere, idPerEvolvere, quantiPercorsi, testoParticolarita,
@@ -109,15 +109,6 @@ test("di ciò che l'editor produce al server va solo ciò che si aggiunge", () =
   assert.equal(aggiungeQualcosa(soloAggiunta(scritta)), true);
   assert.equal(aggiungeQualcosa(soloAggiunta(aggiuntaComeMech(null))), false);
   assert.equal(aggiungeQualcosa(soloAggiunta(null)), false);
-});
-
-test("D62: il grado di un'abilità con più istanze è la somma di quelle a X, altrimenti la più alta", () => {
-  const ist = (...gradi: number[]) => gradi.map((grado) => ({ grado, x: 10 }));
-  assert.equal(gradoAbilita(ist(4, 3)), 4);        // Spada IV, Spada III → IV
-  assert.equal(gradoAbilita(ist(10, 5)), 10);      // Spada X, (Iaido II), Spada V → X: i rami non entrano
-  assert.equal(gradoAbilita(ist(10, 10)), 20);     // Spada X, (Iaido V), Spada X → 20
-  assert.equal(gradoAbilita([{ grado: 5, x: 5 }, { grado: 5, x: 5 }, { grado: 2, x: 5 }]), 10);  // X è quello della definizione
-  assert.equal(gradoAbilita([]), 0);
 });
 
 test("D62: più istanze della stessa abilità si distinguono, e la riga dice quanto valgono insieme", () => {

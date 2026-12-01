@@ -1,6 +1,6 @@
 /* Richieste al Master: funzioni pure della pagina (ordine, stato "da leggere", testi delle date, mosse del Master).
    Testate in tests/richieste.test.ts. Solo `import type`: il client HTTP non va caricato nei test. */
-import type { PlayerTicketKind, Ticket, TicketKind, TicketList, TicketStatus } from "../api/tickets";
+import type { PlayerTicketKind, Ticket, TicketKind, TicketStatus } from "../api/tickets";
 
 export const KIND_SHORT: Record<TicketKind, string> = {
   funzione: "Funzione", contenuto: "Contenuto", regola: "Regola", incanto: "Incantesimo", evoluzione: "Evoluzione", comunicazione: "Dal Master",
@@ -127,11 +127,6 @@ export function sortTickets(items: Ticket[], role: "master" | "giocatore", seen:
     .map((t) => ({ t, u: isUnread(t, role, seen), at: ms(t.updated_at) || 0 }))
     .sort((a, b) => Number(b.u) - Number(a.u) || b.at - a.at || b.t.id - a.t.id)
     .map((x) => x.t);
-}
-
-/** Totale delle richieste non in archivio (tutti gli stati). */
-export function activeTotal(counts: TicketList["counts"]): number {
-  return counts.aperta + counts.in_esame + counts.risolta + counts.respinta + counts.ritirata;
 }
 
 /** Controllo locale prima di inviare (il server rifà gli stessi controlli). */

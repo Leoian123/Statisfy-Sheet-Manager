@@ -47,7 +47,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 
 ## La spiegazione di un numero
 
-- La spiegazione di un numero elenca i modificatori applicati e, a parte, quelli scartati con il motivo («un effetto in corso prevale su uno permanente: All In») (D17, D113). — test: `test_passo8.py::test_single_function_order_and_explain`, `frontend/tests/modificatori.test.ts` («D113 §2: la spiegazione dice…»)
+- La spiegazione di un numero elenca i modificatori applicati e, a parte, quelli scartati con il motivo («un effetto in corso prevale su uno permanente: All In») (D17, D113). — test: `test_passo8.py::test_single_function_order_and_explain`, `frontend/tests/modificatori.test.ts` («D113 §2: la spiegazione di un calcolo…»)
 - Ogni bonus si legge con il suo nome e la fonte che lo dà: «Fortuna (titolo Re dei Giochi) +10» (D82). — test: `test_d113_c.py::test_the_explanation_names_the_title_and_the_titles_column_counts_it`
 - Una riga che tace per la sua condizione d'uso sta fra gli scartati, con il motivo (D112). — test: `test_d112_a.py::test_the_condition_belongs_to_the_ability_and_covers_every_row`, `frontend/tests/d112.test.ts` («la spiegazione di un numero: una riga che tace…»)
 - Uno status nascosto modifica comunque il numero; il giocatore legge «Effetto nascosto», senza nome (D53). — test: `test_passo8.py::test_a_hidden_status_acts_but_the_player_does_not_read_its_name`

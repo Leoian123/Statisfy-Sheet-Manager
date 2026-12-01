@@ -94,7 +94,7 @@ test("D86, D98: gli usi per ricarica li dichiara un'abilità passiva, per un'abi
   assert.equal(conBersaglio({ ...u, tipo: "imposta" }, "usi_ricarica", VOC).tipo, "imposta");
 });
 
-test("la spiegazione di un calcolo: ciò che ha agito e, a parte, ciò che è stato scartato", () => {
+test("D113 §2: la spiegazione di un calcolo: ciò che ha agito e, a parte, ciò che è stato scartato con il motivo", () => {
   const sp: Spiegazione = {
     base: 15, valore: 1500,
     applicati: [{ nome: "All In", tipo: "imposta", effetto_tipo: "in_corso", valore: 1, effetto: "= 1", origine: "status", origine_id: 3, parametro: "divisore" },
@@ -171,16 +171,6 @@ test("D113 §5: i termini di una formula si leggono con il loro contributo, e so
   assert.equal(testoContributo({ ...lck, fattore: -1, divisore: 1, contributo: -1510 }), "LCK 1510 ×−1 = −1510");
   assert.deepEqual(contributiCambiati([dex, lck]), ["LCK 1510 ×2 / 20 = 151"]);
   assert.deepEqual(contributiCambiati(undefined), []);
-});
-
-test("D113 §2: la spiegazione dice «un effetto in corso prevale su uno permanente»", () => {
-  const sp: Spiegazione = {
-    base: 30, valore: 1500,
-    applicati: [{ nome: "All In", tipo: "imposta", effetto_tipo: "in_corso", valore: 1, effetto: "= 1", origine: "status", origine_id: 3, parametro: "divisore" }],
-    scartati: [{ nome: "Re dei Giochi", tipo: "imposta", effetto_tipo: "permanente", valore: 50, effetto: "= 50", origine: "abilita", origine_id: 8,
-                 parametro: "divisore", motivo: "un effetto in corso prevale su uno permanente: All In" }],
-  };
-  assert.match(righeSpiegazione(sp)[1].testo, /scartato: un effetto in corso prevale su uno permanente: All In$/);
 });
 
 test("D116: il tetto di critico e blocco lo cambia chiunque; l'editor avvisa, non blocca", () => {

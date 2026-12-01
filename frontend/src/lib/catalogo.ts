@@ -285,13 +285,6 @@ export function sottoStatus(s: StatusCat, cat: SezStatus): string {
   ].filter(Boolean).join(" · ");
 }
 
-/** D113: lo status agisce in proprio. I comportamenti che dà a chi lo porta sono fra i suoi flag (suoi ed ereditati),
- *  con il loro testo. */
-export function comportamentiStatus(s: Pick<StatusCat, "flags">, cat: Pick<SezStatus, "flags">): string[] {
-  const di = new Map(cat.flags.filter((f) => f.modificatore).map((f) => [f.key, f.testo]));
-  return s.flags.filter((f) => di.has(f)).map((f) => di.get(f) ?? f);
-}
-
 /** D113: ciò che lo status cambia ai numeri di chi lo porta: le sue righe, e quelle che eredita dai genitori. */
 export const numeriStatus = (s: Partial<Pick<StatusCat, "modificatori" | "modificatori_ereditati">>): Modificatore[] =>
   [...(s.modificatori_ereditati ?? []), ...(s.modificatori ?? [])];

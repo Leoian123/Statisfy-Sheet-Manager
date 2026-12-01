@@ -67,11 +67,6 @@ export function potenza(a: number | null, b: number | null, fede: number, c: num
 }
 export const FEDI_ANTEPRIMA = [0, 100, 500, 1000];
 export const GRADI_ANTEPRIMA = [1, 5, 10];
-/** «Fede 0 → 50 · Fede 100 → 60 …» al grado I; vuoto se la potenza non è ancora definita. */
-export function anteprimaPotenza(a: number | null, b: number | null): string {
-  if (a == null && b == null) return "";
-  return FEDI_ANTEPRIMA.map((f) => `Fede ${num(f)} → ${num(potenza(a, b, f))}`).join(" · ");
-}
 /** L'anteprima anche per grado (D67): una riga per grado, «Grado X: Fede 0 → 500 · Fede 100 → 600 …». */
 export function anteprimaPotenzaGradi(a: number | null, b: number | null, c: number | null): string[] {
   if (a == null && b == null) return [];

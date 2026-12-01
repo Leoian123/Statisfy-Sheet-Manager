@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chiaveUso, combinabile, gradoDi, nodiDi, nodiPredefiniti, nomeDiUso, nomeNodo, paradigmaDaMostrare, paradigmaTesto, toccaNodo } from "../src/lib/paradigma.ts";
+import { chiaveUso, combinabile, gradoDi, nodiDi, nomeDiUso, nomeNodo, paradigmaDaMostrare, toccaNodo } from "../src/lib/paradigma.ts";
 
 type Alberi = Parameters<typeof toccaNodo>[0];
 const nodo = (id: number, nome: string, grado: number, parent_id: number | null = null, x = 10) =>
@@ -16,11 +16,9 @@ const dardo: Alberi = [
 ];
 
 test("senza scelta valgono i predefiniti: la radice dell'albero", () => {
-  assert.deepEqual(nodiPredefiniti(spada), [1]);
   assert.deepEqual(nodiDi(spada[0], []), [1]);
   assert.equal(gradoDi(spada[0], []), 10);
-  assert.deepEqual(nodiPredefiniti(dardo), [20]);
-  assert.deepEqual(nodiPredefiniti(undefined), []);
+  assert.deepEqual(nodiDi(dardo[0], []), [20]);
 });
 
 test("due nodi padroneggiati si combinano e i gradi si sommano", () => {
@@ -47,7 +45,6 @@ test("togliere l'ultimo nodo scelto riporta al predefinito", () => {
 test("gli alberi di un incantesimo sono indipendenti; una sfera non studiata vale grado 0", () => {
   assert.equal(gradoDi(dardo[1], [20]), 0);
   assert.deepEqual(toccaNodo(dardo, [20], 20), [20]);
-  assert.deepEqual(paradigmaTesto(dardo, []), ["Vis: Vis (grado 3)", "Aqua: non studiata (grado 0)"]);
 });
 
 test("quando c'è qualcosa da mostrare", () => {
@@ -56,7 +53,6 @@ test("quando c'è qualcosa da mostrare", () => {
   // una skill senza rami: non c'è nulla da scegliere
   assert.equal(paradigmaDaMostrare([{ ...spada[0], nodi: [spada[0].nodi[0]] }]), false);
   assert.equal(paradigmaDaMostrare(undefined), false);
-  assert.deepEqual(paradigmaTesto(spada, [1, 2]), ["Spada + Spada: Iaido (grado 20)"]);
 });
 
 test("D62: due istanze della stessa abilità non sono una combinazione, e il loro grado si conta una volta", () => {
@@ -69,7 +65,6 @@ test("D62: due istanze della stessa abilità non sono una combinazione, e il lor
   assert.equal(gradoDi(due[0], [1, 2]), 10);
   assert.equal(combinabile(due[0], [2], due[0].nodi[0]), true);
   assert.deepEqual(due[0].nodi.map(nomeNodo), ["Spada (1ª)", "Spada (2ª)"]);
-  assert.deepEqual(paradigmaTesto(due, [1, 2]), ["Spada (grado 10)"]);
   assert.equal(nomeNodo(spada[0].nodi[0]), "Spada");
 });
 

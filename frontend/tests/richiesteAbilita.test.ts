@@ -1,16 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AbilitaConosciuta } from "../src/api/pgAbilita.ts";
 import type { ContestoRichiesta } from "../src/api/richiesteAbilita.ts";
-import { testoPotenza } from "../src/lib/pgAbilita.ts";
 import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, numero, testoEsito, testoRisultato } from "../src/lib/richiesteAbilita.ts";
 
 const ctx = (p: Partial<ContestoRichiesta> = {}): ContestoRichiesta => ({ tipo: "variante", righe: [], avviso: "", ...p });
 const effetto = { trigger: { evento: "al_lancio" as const }, bersaglio: { lato: "nemico" as const, forma: "singolo" as const },
                   azione: { op: "status_applica" as const, status: "Veleno", turni: 2 } };
 
-test("solo i quattro tipi sulle abilità hanno il loro modulo", () => {
-  for (const t of ["evoluzione", "variante", "specializzazione", "miracolo"]) assert.equal(eRichiestaAbilita(t), true);
+test("solo i cinque tipi sulle abilità hanno il loro modulo", () => {
+  for (const t of ["evoluzione", "variante", "specializzazione", "miracolo", "incantesimo"]) assert.equal(eRichiestaAbilita(t), true);
   assert.equal(eRichiestaAbilita("combinazione_status"), false);
   assert.equal(eRichiestaAbilita(null), false);
 });
@@ -98,10 +96,4 @@ test("testi dell'esito", () => {
   assert.match(testoRisultato("evoluzione", { definizione_creata: true }), /nato nel catalogo/);
   assert.match(testoRisultato("specializzazione", { ciclo: 2 }), /ciclo 2/);
   assert.match(testoRisultato("miracolo", { abilita_id: 5 }), /nel catalogo\.$/);
-});
-
-test("la potenza di un miracolo sulla scheda: a + b × Fede con la Fede del personaggio", () => {
-  const a = { potenza: { a: 50, b: 0.1, fede: 120, valore: 62 } } as AbilitaConosciuta;
-  assert.equal(testoPotenza(a), "50 + 0,1 × Fede 120 = 62");
-  assert.equal(testoPotenza({} as AbilitaConosciuta), "");
 });
