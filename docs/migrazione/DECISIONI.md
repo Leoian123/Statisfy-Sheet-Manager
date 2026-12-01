@@ -2697,6 +2697,12 @@ Domande del passo 1 delle missioni (01/12).
 - Oltre ai titolari, a «pubblica» e ai singoli PG, una missione (un obiettivo, un finale) si fa conoscere ai membri di un gruppo; domani di una gilda o di un regno.
 
 ---
+## D267 — Un giocatore condivide una missione con un altro
+
+- Un giocatore può condividere una missione che ha con il PG di un altro giocatore: l'altro riceve l'offerta, la accetta e ha la sua partecipazione (suoi obiettivi, suo finale), entro i limiti della missione.
+- Si condivide solo ciò che chi condivide conosce: obiettivi e finali segreti non ancora rivelati a lui restano nascosti anche all'altro.
+
+---
 
 ## Scelte tecniche
 
