@@ -1,5 +1,6 @@
 import atexit
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -514,3 +515,39 @@ def senza_esempi(client):
     le passive dei loro bonus, D82), le classi e le razze che il seed dà loro. Un modulo la rende automatica con
     `pytestmark = pytest.mark.usefixtures("senza_esempi")`."""
     senza_titoli_di_esempio()
+
+
+# ---------------------------------------------------------------- prove storiche delle migrazioni
+# Le revisioni fino a questa le ha già passate il DB vero (backend/statisfy.db): sono congelate, e i dati di prima
+# non tornano (D59). Le loro prove su DB vecchi (pre-Alembic, a una revisione precedente, andata e ritorno) costano
+# la metà del tempo della serie e non proteggono più niente di nuovo: sono «storiche» e si lanciano a parte con
+# `-m storico` (pytest.ini), prima di un rilascio o quando si tocca una migrazione. Si alza quando il DB vero avanza.
+ULTIMA_REVISIONE_STORICA = 59
+_PROVA_DI_MIGRAZIONE = re.compile(r"revision|pre_alembic|existing_db|existing_rolls_table|_db_and_back|"
+                                  r"seed_of_dev_db|column_added_to_existing|old_database")
+_NUMERO_REVISIONE = re.compile(r"(?<!\d)00(\d\d)(?!\d)")
+
+
+def _citati_dalle_regole() -> set[str]:
+    """I test che una regola nomina («— test: `file::test`» in docs/migrazione/REGOLE): girano sempre."""
+    cartella = Path(__file__).resolve().parents[2] / "docs" / "migrazione" / "REGOLE"
+    citati: set[str] = set()
+    for f in cartella.glob("*.md"):
+        citati |= set(re.findall(r"`(test_\w+\.py::test_\w+)`", f.read_text(encoding="utf-8")))
+    return citati
+
+
+def pytest_collection_modifyitems(config, items):
+    """Segna `storico` le prove di migrazione delle revisioni già congelate (fino a ULTIMA_REVISIONE_STORICA). Restano
+    fuori: test_migrazioni.py (il meccanismo delle migrazioni, che vale per ogni revisione nuova), le prove che
+    nominano una revisione più recente e quelle che una regola cita come sua prova."""
+    citati = _citati_dalle_regole()
+    for item in items:
+        nome = item.name.split("[")[0]
+        file = Path(str(item.fspath)).name
+        if file == "test_migrazioni.py" or f"{file}::{nome}" in citati or not _PROVA_DI_MIGRAZIONE.search(nome):
+            continue
+        numeri = [int(n) for n in _NUMERO_REVISIONE.findall(nome)]
+        if numeri and max(numeri) > ULTIMA_REVISIONE_STORICA:
+            continue
+        item.add_marker(pytest.mark.storico)

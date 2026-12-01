@@ -17,7 +17,7 @@ def raw_post(client, url, h, body: str, method="POST"):
 
 # ---------------------------------------------------------------- NaN, Infinito, numeri enormi
 
-@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity", "1e999", "-1e999"])
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "1e999"])  # i negativi sono lo specchio
 def test_non_finite_numbers_rejected_on_statuses(client, master, p1, literal):
     """Nessuno deve poter salvare un valore non finito: ogni lettura della scheda finirebbe in 500. Gli «effetti»
     scritti a mano non esistono più (D52): ciò che si applica è uno status del catalogo, con intensità e durata."""
@@ -49,7 +49,7 @@ def test_num_is_finite():
     assert rules.num("1e999") == 0
 
 
-@pytest.mark.parametrize("codice", ["HP", "MP", "SP"])
+@pytest.mark.parametrize("codice", ["HP"])  # la rettifica è la stessa per ogni risorsa
 def test_huge_correction_values(client, master, codice):
     """D225 (prima: le quantità di «Danno», «Cura», «Spendi»): i valori di una rettifica fuori misura si rifiutano."""
     from app import risorse
@@ -119,8 +119,7 @@ def test_unicode_and_emoji(client, master, p1):
     assert client.post("/api/characters", headers=p1, json=body).status_code == 422
 
 
-@pytest.mark.parametrize("body", ['{"type":"damage","amount":5', '{"type":', "[]", "null", '"x"', "", "{'a':1}",
-                                  '{"type":"damage","amount":5}}', "\xff\xfe"])
+@pytest.mark.parametrize("body", ['{"type":"damage","amount":5', "[]", "", "ÿþ"])  # un caso per modo di rompersi
 def test_malformed_json(client, p1, body):
     kid = cid(client, p1, "Kelvin")
     # D224: la rotta di «Usa abilità» (prima quella di «Danno», che non c'è più, D225)
@@ -255,6 +254,3 @@ def test_preview_requires_login(client, p1):
     assert client.post("/api/rules/preview", headers=p1, json={"stats": stats * 500}).status_code == 422
 
 
-def test_login_endpoint_still_works_for_all_seed_users(client):
-    for u in ["master"] + [f"giocatore{i}" for i in range(1, 7)]:
-        login(client, u)

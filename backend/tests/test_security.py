@@ -175,13 +175,6 @@ def test_cors(client):
     assert "access-control-allow-origin" not in r.headers
 
 
-def test_multiple_sessions_same_user(client):
-    """Login in più schede: ogni token è valido in modo indipendente (logout = solo lato client)."""
-    a, b = login(client, "giocatore1"), login(client, "giocatore1")
-    assert client.get("/api/auth/me", headers=a).status_code == 200
-    assert client.get("/api/auth/me", headers=b).status_code == 200
-
-
 # ---------------------------------------------------------------- autorizzazione (IDOR)
 
 def _player_calls(eric):

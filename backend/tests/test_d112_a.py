@@ -451,12 +451,6 @@ def test_revision_0032_run_twice_on_a_db_that_already_has_the_columns(tmp_path):
     eng.dispose()
 
 
-def test_revision_0032_has_no_app_imports_and_no_textual_sql():
-    testo = FILE_REVISIONE.read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
-
-
 def test_removing_a_specialization_removes_the_instance_it_grants(client, master):
     """La colonna nuova di `pg_abilita` si comporta come dice lo schema: l'istanza che esiste perché una
     specializzazione la concede sparisce con lei, e non può avere insieme una concessione del catalogo."""

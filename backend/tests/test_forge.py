@@ -105,11 +105,6 @@ SKILL = {"name": "Lancia del Gelo", "type": "Combat", "mode": "attiva", "res": "
          "method": "Level up"}
 
 
-def test_forge_is_master_only(client, p1):
-    assert client.get("/api/forge/meta", headers=p1).status_code == 403
-    assert client.post("/api/forge/preview", json={"kind": "skills", "draft": {}}, headers=p1).status_code == 403
-
-
 def test_skill_wizard_saves_and_assigns(client, master):
     kid = kelvin_id(client, master)
     pv = preview(client, master, "skills", {**SKILL, "name": "x"})

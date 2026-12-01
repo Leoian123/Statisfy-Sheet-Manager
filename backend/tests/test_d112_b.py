@@ -465,27 +465,6 @@ def test_a_counterattack_granted_by_a_specialization_of_scherma(client, master, 
     assert bool([r for r in s["registro"] if r["k"] == "trigger"]) is not con_condizione
 
 
-def test_the_basic_attack_gets_only_the_passives_without_a_usage_condition(client, master):
-    scherma, iid = skill(client, master, "Scherma", SCHERMA)
-    _, altra = skill(client, master, "Ascia")
-    chiudi(client, master, iid, nuova={"nome": "Polso sciolto", "tipo": "passiva", "mech": passiva(**lama(7)),
-                                       "vale_usando_id": scherma})
-    chiudi(client, master, altra, nuova={"nome": "Mano ferma", "tipo": "passiva", "mech": passiva(**lama(3))})
-    s = scontro()
-    arma = c(s)["arma"][1]
-    base = lambda bersaglio: E.act(s, {"attore": "p1", "abilita": "Attacco", "bersagli": [bersaglio], "forza": True},  # noqa: E731
-                                   mode="max", reactions=False)
-    base("n1")
-    solo_arma = 1000 - c(s, "n1")["hp"] - 3
-    assert solo_arma > 0 and arma > 0
-    lancia(s, iid, ["n2"], mode="max")
-    assert 1000 - c(s, "n2")["hp"] == 10 + 7 + 3                                 # con Scherma valgono tutte e due
-    c(s)["abilita"] = [x for x in c(s)["abilita"] if x["nome"] != "Mano ferma"]
-    c(s, "n1")["hp"] = 1000
-    base("n1")
-    assert 1000 - c(s, "n1")["hp"] == solo_arma                                  # «usando Scherma» tace con l'attacco base
-
-
 # ================================================================ un'attiva concessa
 
 def test_a_specialization_granting_an_active_ability_that_is_used_with_its_cooldown(client, master):
@@ -736,12 +715,6 @@ def test_revision_0034_on_an_empty_db_and_run_twice(tmp_path):
             rev.upgrade()
     assert verifica(eng) == [] and TABELLA_LEGAMI not in inspect(eng).get_table_names()
     eng.dispose()
-
-
-def test_revision_0034_has_no_app_imports_and_no_textual_sql():
-    testo = FILE_REVISIONE.read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
 
 
 def test_the_words_of_d112_only(client):

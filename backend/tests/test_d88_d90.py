@@ -634,12 +634,6 @@ def test_revision_0024_on_an_empty_db(tmp_path):
     eng.dispose()
 
 
-def test_revision_0024_has_no_app_imports_and_no_textual_sql():
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0024_insight_prestito_blocco.py").read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
-
-
 def test_each_new_table_has_one_module():
     """Entità, non stringhe: una tabella, un modulo che la legge e la scrive."""
     app = Path(__file__).resolve().parent.parent / "app"

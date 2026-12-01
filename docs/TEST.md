@@ -18,6 +18,13 @@ Dalla cartella `backend/`, con il venv del progetto:
 - Tempi misurati su questa macchina Windows (8 core, 1328 test): prima 51–55 min in un processo; ora ~14,5 min in
   un processo e ~3,5 min con `-n auto` o `-n 8` (16 worker non fanno meglio di 8).
 - `--durations=30` elenca i test più lenti (con `setup` e `call` separati).
+- **Prove storiche delle migrazioni** (`storico`, da `pytest.ini` e `tests/conftest.py`): le prove su DB vecchi delle
+  revisioni che il DB vero ha già passato (fino a `ULTIMA_REVISIONE_STORICA`, oggi 0059) non girano di solito: erano
+  la metà del tempo della serie e non proteggono niente di nuovo (D59). Restano sempre nella serie normale le prove
+  di `test_migrazioni.py`, quelle delle revisioni più recenti e quelle che una regola in `REGOLE/` cita come sua
+  prova. Si lanciano a parte con `-m storico` (o tutto con `-m ""`), prima di un rilascio o toccando una migrazione;
+  quando il DB vero avanza si alza `ULTIMA_REVISIONE_STORICA`.
+- Con poca CPU: `-n 2` (la serie normale, ~1450 test).
 - Se manca il frontend compilato, `STATISFY_FRONTEND_DIST` indica la cartella `frontend/dist` da servire.
 
 ## Come sono organizzate le fixture (`backend/tests/conftest.py`)

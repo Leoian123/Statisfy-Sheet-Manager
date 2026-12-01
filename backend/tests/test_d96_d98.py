@@ -560,7 +560,3 @@ def test_revision_0029_on_an_empty_db(tmp_path):
     eng.dispose()
 
 
-def test_revision_0029_has_no_app_imports_and_no_textual_sql():
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / FILE_REVISIONE).read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo

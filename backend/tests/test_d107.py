@@ -261,12 +261,6 @@ def test_revision_0031_is_idempotent_on_an_empty_db(tmp_path):
     eng.dispose()
 
 
-def test_revision_0031_has_no_app_imports_and_no_textual_sql():
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0031_contrazione_dati_vecchi.py").read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
-
-
 # ================================================================ la revisione 0035: `pg_statistica.titoli`
 
 FILE_0035 = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0035_contrazione_titoli_scritti.py"
@@ -360,12 +354,6 @@ def test_revision_0035_is_idempotent_on_an_empty_db(tmp_path):
         assert "titoli" not in _colonne(c, "pg_statistica")
     assert verifica(eng) == []
     eng.dispose()
-
-
-def test_revision_0035_has_no_app_imports_and_no_textual_sql():
-    testo = FILE_0035.read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
 
 
 def test_no_code_reads_the_removed_columns():

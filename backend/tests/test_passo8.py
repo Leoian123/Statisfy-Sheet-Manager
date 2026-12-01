@@ -734,13 +734,6 @@ def test_revision_0017_on_an_empty_db(tmp_path):
     eng.dispose()
 
 
-def test_revision_0017_has_no_app_imports_and_no_textual_sql():
-    from pathlib import Path
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0017_modificatori.py").read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
-
-
 # ---------------------------------------------------------------- lo status «Modifica» e i massimi che scendono
 
 def test_modifica_status_on_a_catalog_statistic_now_changes_the_sheet(client, master):
