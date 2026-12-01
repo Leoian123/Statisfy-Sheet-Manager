@@ -2563,6 +2563,83 @@ Prova al tavolo degli esemplari: il giocatore vedeva la vita esatta delle creatu
 - Più avanti certe abilità daranno una **percezione graduale** dell'avversario, fino a leggerne la scheda (da progettare, DA_RIVEDERE «Percezione dell'avversario»).
 
 ---
+## D244 — Che cos'è una missione
+
+Disegno delle missioni con l'autore (01/12), passato al vaglio con domande TRIZ e prove sotto stress. Fonti: Overgeared, Dungeon Crawler Carl.
+- Una missione è lo strumento narrativo con cui il Master (o in futuro un LLM) risponde a un giocatore e ne indirizza gli sforzi. Nasce in modo emergente: un PNG dà un incarico, il PG se lo prende, o il Mondo (il Master) ne apre una sul momento. Deve però sembrare strutturata: ha una trama e uno scopo.
+- Ha un titolo, una difficoltà sulle 8 rarità con un livello consigliato, una descrizione (con o senza consigli), degli allegati (PNG, luoghi, oggetti… per id), gli obiettivi, i finali.
+- È una **definizione**; ogni titolare che la prende ha la sua **partecipazione**, con i suoi obiettivi spuntati, il suo tempo e il suo finale (come oggetto e copia). Una missione emergente e unica ha una sola partecipazione.
+- Due limiti: quante partecipazioni diverse si possono chiudere, e quante volte lo stesso titolare. La taglia (una sola) e la chiamata alle armi (innesco noto, non si rifà) sono valori di questi limiti.
+- Il titolare è un giocatore, un party (il gruppo, D125), una gilda o un regno. Gilde e regni arrivano con le loro entità.
+- Lo stesso disegno servirà in parte ai dungeon (in futuro).
+
+---
+## D245 — Obiettivi e due avanzamenti
+
+- L'avanzamento di una missione sono i suoi **obiettivi**, che si aggiungono in corso d'opera man mano che la trama avanza; un obiettivo segreto è un risvolto inatteso, nascosto finché il Master non lo rivela.
+- Il **tempo** è un avanzamento a parte: un limite in tempo di gioco, che scorre con il tempo che passa.
+
+---
+## D246 — Il Master ha lo strumento, il committente giudica
+
+- Il Master, voce narrante, tiene lo strumento: apre, aggiunge e rivela obiettivi e finali, spunta, chiude.
+- Il **committente** è chi nel mondo giudica l'operato del giocatore (un PNG, un regno, una gilda, il Mondo; nessuno per un incarico preso da sé). Il giocatore gli dà conto con le sue azioni.
+
+---
+## D247 — Più finali, ognuno con il suo committente
+
+- Una missione può avere più **finali**, alternativi: ognuno ha le sue condizioni di conclusione (spuntate, la chiudono), il suo committente (di solito chi l'ha data), le sue ricompense probabili, ed è visibile o nascosto come gli obiettivi.
+- Anche il **fallimento è un finale**, con il suo committente e le sue ricompense probabili, anche negative (reputazione persa, uno status).
+- Un finale può aprire una **missione successiva** (missioni a catena).
+
+---
+## D248 — Il tempo è di un finale
+
+- Ogni finale può avere una scadenza in tempo di gioco. Quando scade si chiude solo quel finale («scaduto»); niente fallisce da solo.
+- Il Master viene avvisato; se non resta nessun finale aperto, l'avviso è più evidente. Lui aggiunge un finale o fa fallire la missione.
+
+---
+## D249 — Il committente che muore
+
+- Se muore il committente di un finale, il Master viene avvisato e sceglie se quel finale lo eredita qualcuno o se fallisce.
+
+---
+## D250 — Chi conosce una missione
+
+- Una missione, un obiettivo e un finale hanno l'elenco di **chi li conosce**; di partenza tutti i titolari. La taglia di regno su un PG la conoscono tutti tranne lui.
+
+---
+## D251 — Chi incassa
+
+- Incassa il titolare: il singolo per sé, tutto il party, tutta la gilda; per un regno lo dice la missione. La taglia la incassa chi la chiude.
+- Se il party cambia durante la missione, il Master sceglie se incassano i membri all'apertura o quelli alla chiusura (anche per i dungeon, in futuro).
+- Ogni ricompensa dice se è **per ciascuno** o **una sola**: una ricompensa specifica (una spada, un titolo unico) va al **capogruppo**, che poi la divide. Il gruppo ha quindi un capogruppo.
+
+---
+## D252 — Le ricompense: indizi e valutazione
+
+- Le ricompense di un finale sono probabili: un indizio, sulle 8 rarità come oggetti e talenti, e possono essere di ogni tipo. Dare una ricompensa è una concessione da una fonte (D112).
+- Quella vera dipende da come il giocatore ha giocato (anche più grande, se rivela i segreti). La valutazione degli sforzi è emergente (Master, poi LLM): **contratto**. Alla chiusura il Master sceglie; il programma registra obiettivi fatti, segreti rivelati, finali scaduti e tempo impiegato, perché la valutazione abbia i dati.
+- Facoltativo, dopo: una base suggerita (rarità e esperienza con le formule che esistono).
+
+---
+## D253 — Concessioni temporanee
+
+- Finché è aperta, una missione può concedere passive o condizioni a chi vi partecipa (la durata «finché l'origine lo mantiene», D124).
+
+---
+## D254 — Chi propone una missione
+
+- Il giocatore che si prende un incarico lo propone con una richiesta; il Master la accetta e la struttura.
+- **Contratto**: l'innesco unico di una missione segreta (un dato tempo narrativo, un dato PNG).
+
+---
+## D255 — Promemoria e diario
+
+- Sulla plancia del Master un promemoria discreto delle missioni aperte, con gli obiettivi da spuntare.
+- Diario e missioni sono legati ma non esclusivi: nel diario il giocatore scrive quello che vuole; un rimando a una missione è per id, mai per nome.
+
+---
 
 ## Scelte tecniche
 
