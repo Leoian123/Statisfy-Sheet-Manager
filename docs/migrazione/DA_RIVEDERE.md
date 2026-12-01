@@ -1623,3 +1623,24 @@ Provato nel browser, con un Master e un giocatore di prova creati solo sulla cop
 - La stima di un uso che cura chi è pieno dice «cura 0–0», senza la potenza.
 - Uno status appena applicato sulla plancia mostra la durata in minuti («2 min»), dopo il primo turno in turni («19 turni»).
 - Aperto il modulo «Nuova richiesta», non c'è un pulsante per chiuderlo.
+
+## Ottimizzazione TRIZ, giro 2
+
+Solo rifattorizzazioni e prestazioni, nessun cambiamento al tavolo (scelte tecniche 3950–3980 in DECISIONI). La serie dei test è la stessa: 1447 prima, 1450 dopo (i 3 in più sono di `test_memo.py`), in ~10 min con `-n 2` sia prima sia dopo.
+
+**Misure** (`GET /api/forge/board`, la plancia del Master che il frontend chiede ogni 5 s; DB del seed, 6 PG, client di test, media di 50 chiamate; la risposta è identica prima e dopo):
+
+| | istruzioni SQL | ms per chiamata |
+|---|---|---|
+| seed, prima | 290 | 187 |
+| seed, dopo | 136 | 116 |
+| ogni PG con 2 status addosso, prima | 494 | 324 |
+| ogni PG con 2 status addosso, dopo | 181 | 147 |
+
+Da dove veniva il costo: le fonti vincolanti di un portatore (`concessioni.vincolanti`) calcolate tre volte per PG, ognuna rileggendo l'albero delle classi; il catalogo degli status (`status.definizioni`, ~17 ms) ricalcolato per ogni PG che ha uno status; due query per PG per il nome della classe. Ciò che resta è per PG e vero (statistiche, modificatori, status addosso, ~25 istruzioni a testa).
+
+1. **Il passo dopo: dividere la plancia.** Il carico di `board` mescola ciò che cambia a ogni turno (party, incontro attivo, registro) con ciò che cambia di rado (biblioteca della Forgia, conteggi, PNG). Dividerlo in due chiamate, la seconda chiesta solo quando cambia qualcosa, toglierebbe gran parte del lavoro dei 5 s. Cambia ciò che il frontend chiede: non fatto in questo giro.
+2. **La memoria per sessione non vede le scritture di un'altra richiesta nello stesso istante.** Dentro una stessa richiesta il catalogo degli status si legge una volta: se nel frattempo un'altra richiesta lo modifica, questa finisce con quello di prima (prima lo rileggeva a ogni chiamata). Una richiesta dura millisecondi e la risposta successiva è giusta; le definizioni delle risorse si comportavano già così. Te lo segnalo solo perché è una scelta.
+3. **Un id assurdo (oltre gli interi di SQLite) nelle rotte di un PG** dà ancora un errore 500 dove lo dava prima; solo la mappa dei legami risponde 404. Estendere a tutte le rotte il 404 di `accesso.mio_pg` è una riga: lo faccio?
+4. **Un PNG può avere titoli e classi?** Oggi `titoli.dai` e `classi.dai` accettano solo un PG, mentre devozione e talenti accettano anche un PNG (D137, D143). Il nucleo comune (`app/possesso.py`) non lo decide: servirebbe la colonna del PNG sulle righe di titoli e classi (una revisione), come per i talenti. L'ho lasciato com'è.
+5. **Non fatto: un aiuto unico per «ciò che il giocatore vede degli status»** (`visibili_a`). I filtri sono di due forme diverse: sulle righe (`visibile_al_giocatore`, in `status_istanze`) e sui dizionari del motore e dei registri (`nascosto`, in `engine.py`, `routers/combat.py`, `routers/forge.py`); il motore è senza dipendenze e non deve importare `status_istanze`. Un pezzo comune andrebbe pensato insieme alla forma dei dati, non solo spostato.
