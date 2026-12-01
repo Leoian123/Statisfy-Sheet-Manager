@@ -20,10 +20,11 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import titoli
+from ..accesso import pg_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Character, User
-from ..serialize import character_out
+from ..models import User
+from ..rotte import errore, scheda
 
 router = APIRouter(prefix="/api/titoli", tags=["titoli"], dependencies=[Depends(require_master)])
 
@@ -75,10 +76,6 @@ def _campi(data: BaseModel) -> dict:
     return campi
 
 
-def _errore(ex: Exception) -> HTTPException:
-    return HTTPException(404 if str(ex) == "Titolo non trovato." else 422, str(ex))
-
-
 @router.get("")
 def catalogo(db: Session = Depends(get_db)):
     """I titoli del catalogo (archiviati compresi) con bonus, concessioni e possessori; la scala delle rarità; le
@@ -93,7 +90,7 @@ def crea(data: TitoloIn, user: User = Depends(current_user), db: Session = Depen
         t = titoli.crea(db, campi.pop("nome"), creata_da=user.id,
                         **{k: v for k, v in campi.items() if v is not None})
     except titoli.TitoloNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     db.commit()
     return _catalogo(db, id=t.voce_id)
 
@@ -105,7 +102,7 @@ def modifica(titolo_id: int, data: TitoloModifica, user: User = Depends(current_
     try:
         _, note = titoli.modifica(db, titolo_id, creata_da=user.id, **_campi(data))
     except titoli.TitoloNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     db.commit()
     return _catalogo(db, id=titolo_id, note=note)
 
@@ -125,42 +122,32 @@ def _stato(db: Session, titolo_id: int, archiviata: bool) -> dict:
     try:
         titoli.archivia(db, titolo_id, archiviata)
     except titoli.TitoloNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     db.commit()
     return _catalogo(db, id=titolo_id)
 
 
 # ---------------------------------------------------------------- i titoli di un personaggio
 
-def _pg(db: Session, char_id: int) -> Character:
-    c = db.get(Character, char_id)
-    if c is None:
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
-
 
 @router.post("/pg/{char_id}", status_code=201)
 def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà un titolo del catalogo al personaggio: le concessioni non vincolate gli vengono consegnate, e restano;
     le vincolate valgono finché lo possiede (D80). Un titolo unico che ha già un possessore è rifiutato."""
-    c = _pg(db, char_id)
+    c = pg_esistente(db, char_id)
     try:
         _, note = titoli.dai(db, c, data.titolo_id, applicata_da=user.id)
     except titoli.TitoloNonValido as ex:
-        raise _errore(ex) from None
-    db.commit()
-    db.refresh(c)
-    return {"character": character_out(c, master=True), "note": note}
+        raise errore(ex) from None
+    return scheda(db, c, note)
 
 
 @router.delete("/pg/{char_id}/{titolo_id}")
 def togli(char_id: int, titolo_id: int, db: Session = Depends(get_db)):
     """Toglie il titolo: smette di valere ciò che concedeva in modo vincolato. Ciò che aveva consegnato resta (D80)."""
-    c = _pg(db, char_id)
+    c = pg_esistente(db, char_id)
     try:
         note = titoli.togli(db, c, titolo_id)
     except titoli.TitoloNonValido as ex:
-        raise _errore(ex) from None
-    db.commit()
-    db.refresh(c)
-    return {"character": character_out(c, master=True), "note": note}
+        raise errore(ex) from None
+    return scheda(db, c, note)

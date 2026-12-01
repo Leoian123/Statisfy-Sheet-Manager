@@ -26,10 +26,9 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import catalogo, concessioni, rules
+from . import catalogo, concessioni, possesso, rules
 from . import statistiche_fonte as SF
 from .models import Character, Npc, PgTalento, Roll, RollTalento, Talento, Voce
 
@@ -259,19 +258,13 @@ def dai(db: Session, p: Portatore, talento_id: int, *, rarita: Any = _MANCA,
     finché lo possiede (D80). Ritorna il possesso e le note."""
     t = _esiste(db, talento_id)
     col = _colonna(p)
-    if t.voce.stato == "archiviata":
-        raise TalentoNonValido(f"«{t.voce.nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.")
-    if possiede(db, p, t.voce_id) is not None:
-        raise TalentoNonValido(f"{p.name} ha già il talento «{t.voce.nome}».")
-    r = PgTalento(talento_id=t.voce_id, rarita=_rarita_posseduta(t, rarita), acquisito_at=_ora(), **{col.key: p.id})
     nome = t.voce.nome
-    try:
-        with db.begin_nested():  # due richieste insieme: la seconda la ferma il vincolo UNIQUE
-            db.add(r)
-            db.flush()
-    except IntegrityError:  # si annulla solo questo inserimento, non il resto della transazione di chi chiama
-        raise TalentoNonValido(f"{p.name} ha già il talento «{nome}».") from None
-    return r, concessioni.acquisita(db, p, t.voce_id, applicata_da=applicata_da)
+    return possesso.dai(db, p, t.voce, gia_posseduta=lambda: possiede(db, p, t.voce_id),
+                        nuova_riga=lambda: PgTalento(talento_id=t.voce_id, rarita=_rarita_posseduta(t, rarita),
+                                                     acquisito_at=_ora(), **{col.key: p.id}),
+                        errore=TalentoNonValido, applicata_da=applicata_da,
+                        archiviata=f"«{nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.",
+                        gia=f"{p.name} ha già il talento «{nome}».")
 
 
 def cambia_rarita(db: Session, p: Portatore, talento_id: int, rarita) -> PgTalento:
@@ -290,12 +283,8 @@ def cambia_rarita(db: Session, p: Portatore, talento_id: int, rarita) -> PgTalen
 def togli(db: Session, p: Portatore, talento_id: int) -> list[str]:
     """**Toglie** il talento al portatore: smettono di valere le sue concessioni vincolate (le abilità e gli status
     che aveva solo finché lo possedeva). Ciò che gli era stato consegnato resta (D80)."""
-    r = possiede(db, p, talento_id)
-    if r is None:
-        raise TalentoNonValido(f"{p.name} non ha questo talento.")
-    db.delete(r)
-    db.flush()
-    return concessioni.persa(db, p)
+    return possesso.togli(db, p, possiede(db, p, talento_id), errore=TalentoNonValido,
+                          non_posseduta=f"{p.name} non ha questo talento.")
 
 
 def _posseduti(db: Session, p: Any) -> list[dict]:

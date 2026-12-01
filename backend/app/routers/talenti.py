@@ -21,9 +21,11 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import talenti
+from ..accesso import pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Npc, User
+from ..rotte import errore
 from ..serialize import character_out
 
 Tipo = Literal["pg", "png"]
@@ -81,10 +83,6 @@ def _campi(data: BaseModel) -> dict:
     return campi
 
 
-def _errore(ex: Exception) -> HTTPException:
-    return HTTPException(404 if str(ex) == "Talento non trovato." else 422, str(ex))
-
-
 @router.get("")
 def catalogo(db: Session = Depends(get_db)):
     """I talenti del catalogo (archiviati compresi) con bonus, concessioni e possessori; la scala delle rarità; le
@@ -98,7 +96,7 @@ def crea(data: TalentoIn, user: User = Depends(current_user), db: Session = Depe
     try:
         t = talenti.crea(db, campi.pop("nome"), creata_da=user.id, **{k: v for k, v in campi.items() if v is not None})
     except talenti.TalentoNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     db.commit()
     return _catalogo(db, id=t.voce_id)
 
@@ -110,7 +108,7 @@ def modifica(talento_id: int, data: TalentoModifica, user: User = Depends(curren
     try:
         _, note = talenti.modifica(db, talento_id, creata_da=user.id, **_campi(data))
     except talenti.TalentoNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     db.commit()
     return _catalogo(db, id=talento_id, note=note)
 
@@ -130,7 +128,7 @@ def _stato(db: Session, talento_id: int, archiviata: bool) -> dict:
     try:
         talenti.archivia(db, talento_id, archiviata)
     except talenti.TalentoNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     db.commit()
     return _catalogo(db, id=talento_id)
 
@@ -139,15 +137,8 @@ def _stato(db: Session, talento_id: int, archiviata: bool) -> dict:
 # Le stesse rotte per i due portatori: `pg` risponde anche con la scheda del PG (`character`); entrambe danno
 # `talenti` (ciò che possiede, come app/talenti.di) e `note`. Una creatura non ha talenti (D18, D143).
 
-TIPI = {"pg": Character, "png": Npc}
-
-
 def _portatore(db: Session, tipo: str, pid: int) -> Character | Npc:
-    m = TIPI.get(tipo)
-    p = db.get(m, pid) if m is not None else None
-    if p is None:
-        raise HTTPException(404, "PNG non trovato." if m is Npc else "Personaggio non trovato.")
-    return p
+    return pg_esistente(db, pid) if tipo == "pg" else png_esistente(db, pid)
 
 
 def _scheda(db: Session, p: Character | Npc, note: list[str]) -> dict:
@@ -172,7 +163,7 @@ def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), d
     try:
         _, note = talenti.dai(db, p, data.talento_id, applicata_da=user.id, **extra)
     except talenti.TalentoNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     return _scheda(db, p, note)
 
 
@@ -183,7 +174,7 @@ def cambia_rarita(tipo: Tipo, pid: int, talento_id: int, data: RaritaIn, db: Ses
     try:
         talenti.cambia_rarita(db, p, talento_id, data.rarita)
     except talenti.TalentoNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     return _scheda(db, p, [])
 
 
@@ -194,5 +185,5 @@ def togli(tipo: Tipo, pid: int, talento_id: int, db: Session = Depends(get_db)):
     try:
         note = talenti.togli(db, p, talento_id)
     except talenti.TalentoNonValido as ex:
-        raise _errore(ex) from None
+        raise errore(ex) from None
     return _scheda(db, p, note)

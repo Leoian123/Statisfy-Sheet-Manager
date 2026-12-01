@@ -24,11 +24,10 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo, concessioni, rules
+from . import catalogo, concessioni, possesso, rules
 from . import modificatori as MOD  # solo per il seed: la passiva di «Re dei Giochi»
 from . import status as ST
 from . import statistiche_fonte as SF
@@ -249,34 +248,27 @@ def dai(db: Session, c: Character, titolo_id: int, *, applicata_da: int | None =
     e restano; le vincolate valgono finché lo possiede (D80). Un titolo `unico` che ha già un possessore è
     rifiutato; se due richieste arrivano insieme, la seconda la ferma il database. Ritorna il possesso e le note."""
     t = _esiste(db, titolo_id)
-    if t.voce.stato == "archiviata":
-        raise TitoloNonValido(f"«{t.voce.nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.")
-    if possiede(db, c, t.voce_id) is not None:
-        raise TitoloNonValido(f"{c.name} ha già il titolo «{t.voce.nome}».")
-    if t.unico:
-        altri = _possessori(db, [t.voce_id]).get(t.voce_id, [])
-        if altri:
-            raise TitoloNonValido(f"«{t.voce.nome}» è un titolo unico e lo possiede già {altri[0]['nome']}.")
-    r = PgTitolo(pg_id=c.id, titolo_id=t.voce_id, acquisito_at=_ora(), unico_blocco=t.voce_id if t.unico else None)
     nome = t.voce.nome
-    try:
-        with db.begin_nested():  # due richieste insieme: la seconda la ferma `UNIQUE(unico_blocco)`
-            db.add(r)
-            db.flush()
-    except IntegrityError:  # si annulla solo questo inserimento, non il resto della transazione di chi chiama
-        raise TitoloNonValido(f"«{nome}» è un titolo unico e ha già un possessore.") from None
-    return r, concessioni.acquisita(db, c, t.voce_id, applicata_da=applicata_da)
+
+    def riga() -> PgTitolo:
+        if t.unico:
+            altri = _possessori(db, [t.voce_id]).get(t.voce_id, [])
+            if altri:
+                raise TitoloNonValido(f"«{nome}» è un titolo unico e lo possiede già {altri[0]['nome']}.")
+        return PgTitolo(pg_id=c.id, titolo_id=t.voce_id, acquisito_at=_ora(), unico_blocco=t.voce_id if t.unico else None)
+    # due richieste insieme: la seconda la ferma `UNIQUE(unico_blocco)` (app/possesso.py)
+    return possesso.dai(db, c, t.voce, gia_posseduta=lambda: possiede(db, c, t.voce_id), nuova_riga=riga,
+                        errore=TitoloNonValido, applicata_da=applicata_da,
+                        archiviata=f"«{nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.",
+                        gia=f"{c.name} ha già il titolo «{nome}».",
+                        conflitto=f"«{nome}» è un titolo unico e ha già un possessore.")
 
 
 def togli(db: Session, c: Character, titolo_id: int) -> list[str]:
     """**Toglie** il titolo al personaggio: smettono di valere le sue concessioni vincolate (le abilità e gli status
     che aveva solo finché lo possedeva). Ciò che gli era stato consegnato resta, bonus compresi (D80, D82)."""
-    r = possiede(db, c, titolo_id)
-    if r is None:
-        raise TitoloNonValido(f"{c.name} non ha questo titolo.")
-    db.delete(r)
-    db.flush()
-    return concessioni.persa(db, c)
+    return possesso.togli(db, c, possiede(db, c, titolo_id), errore=TitoloNonValido,
+                          non_posseduta=f"{c.name} non ha questo titolo.")
 
 
 def _posseduti(db: Session, p: Any) -> list[dict]:

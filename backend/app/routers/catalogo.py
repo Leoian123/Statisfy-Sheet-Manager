@@ -24,9 +24,11 @@ from sqlalchemy.orm import Session
 from .. import abilita, catalogo as voci, creature, dei, devozione, modificatori, risorse, rules, sfere, statistiche, status
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
+from ..accesso import pg_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
+from ..rotte import fai
 
 router = APIRouter(prefix="/api/catalogo", tags=["catalogo"], dependencies=[Depends(require_master)])
 
@@ -47,19 +49,6 @@ def _campi(data: BaseModel, *, senza: tuple[str, ...] = ()) -> dict:
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "Il nome non può essere vuoto.")
     return campi
-
-
-def _errore(ex: Exception) -> HTTPException:
-    testo = str(ex)
-    return HTTPException(404 if testo.endswith(("non trovata.", "non trovato.")) else 422, testo)
-
-
-def _fai(fn, *args, **kw):
-    """Chiama un'operazione di un servizio e traduce il suo rifiuto in una risposta leggibile."""
-    try:
-        return fn(*args, **kw)
-    except ERRORI as ex:
-        raise _errore(ex) from None
 
 
 # ---------------------------------------------------------------- modificatori (passo 8)
@@ -105,7 +94,7 @@ def elenco_statistiche(db: Session = Depends(get_db)):
 @router.post("/statistiche", status_code=201)
 def crea_statistica(data: StatisticaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Nuova statistica emergente. Chi la riceve sulla scheda la riceve dalla scheda, come sempre."""
-    s = _fai(statistiche.crea, db, data.codice, data.nome, descrizione=data.descrizione, flags=data.flags or (),
+    s = fai(ERRORI, statistiche.crea, db, data.codice, data.nome, descrizione=data.descrizione, flags=data.flags or (),
              alias=data.alias or (), creata_da=user.id)
     db.commit()
     return _statistiche(db, id=s.voce_id)
@@ -118,21 +107,21 @@ def modifica_statistica(stat_id: int, data: StatisticaModifica, db: Session = De
     campi = _campi(data)
     if "codice" in campi and campi["codice"] is None:
         raise HTTPException(422, "Il codice non può essere vuoto.")
-    _fai(statistiche.modifica, db, stat_id, **campi)
+    fai(ERRORI, statistiche.modifica, db, stat_id, **campi)
     db.commit()
     return _statistiche(db, id=stat_id)
 
 
 @router.post("/statistiche/{stat_id}/archivia")
 def archivia_statistica(stat_id: int, db: Session = Depends(get_db)):
-    _fai(statistiche.archivia, db, stat_id, True)
+    fai(ERRORI, statistiche.archivia, db, stat_id, True)
     db.commit()
     return _statistiche(db, id=stat_id)
 
 
 @router.post("/statistiche/{stat_id}/ripristina")
 def ripristina_statistica(stat_id: int, db: Session = Depends(get_db)):
-    _fai(statistiche.archivia, db, stat_id, False)
+    fai(ERRORI, statistiche.archivia, db, stat_id, False)
     db.commit()
     return _statistiche(db, id=stat_id)
 
@@ -228,7 +217,7 @@ def _risorse(db: Session, **extra) -> dict:
 
 
 def _risorsa(db: Session, risorsa_id: int):
-    return _fai(risorse.trova, db, risorsa_id)
+    return fai(ERRORI, risorse.trova, db, risorsa_id)
 
 
 @router.get("/risorse")
@@ -239,10 +228,10 @@ def elenco_risorse(db: Session = Depends(get_db)):
 
 @router.post("/risorse", status_code=201)
 def crea_risorsa(data: RisorsaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    r = _fai(risorse.crea, db, data.codice, data.nome, base=data.max.base, termini=data.max.righe(),
+    r = fai(ERRORI, risorse.crea, db, data.codice, data.nome, base=data.max.base, termini=data.max.righe(),
              colore=data.colore or "", descrizione=(data.descrizione or "").strip() or None, fonte=data.max.fonte,
              segue_statistica=data.segue_statistica, aspetto=data.aspetto, creata_da=user.id)
-    _fai(risorse.modifica, db, r.voce_id, alias=data.alias or ())
+    fai(ERRORI, risorse.modifica, db, r.voce_id, alias=data.alias or ())
     db.commit()
     return _risorse(db, id=r.voce_id)
 
@@ -255,23 +244,23 @@ def modifica_risorsa(risorsa_id: int, data: RisorsaModifica, db: Session = Depen
     for k in ("aspetto", "segue_statistica"):
         if k in campi and campi[k] is None:
             raise HTTPException(422, f"«{k}» non può essere vuoto.")
-    r = _fai(risorse.modifica, db, risorsa_id, **campi)
+    r = fai(ERRORI, risorse.modifica, db, risorsa_id, **campi)
     if data.max is not None:
-        _fai(risorse.imposta_formula_max, db, r, data.max.base, data.max.righe(), data.max.fonte)
+        fai(ERRORI, risorse.imposta_formula_max, db, r, data.max.base, data.max.righe(), data.max.fonte)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
 
 @router.post("/risorse/{risorsa_id}/archivia")
 def archivia_risorsa(risorsa_id: int, db: Session = Depends(get_db)):
-    _fai(risorse.archivia, db, risorsa_id, True)
+    fai(ERRORI, risorse.archivia, db, risorsa_id, True)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
 
 @router.post("/risorse/{risorsa_id}/ripristina")
 def ripristina_risorsa(risorsa_id: int, db: Session = Depends(get_db)):
-    _fai(risorse.archivia, db, risorsa_id, False)
+    fai(ERRORI, risorse.archivia, db, risorsa_id, False)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
@@ -280,12 +269,12 @@ def ripristina_risorsa(risorsa_id: int, db: Session = Depends(get_db)):
 def imposta_rigenerazione(risorsa_id: int, contesto_id: int, data: RigenerazioneIn, db: Session = Depends(get_db)):
     """Crea o sostituisce la regola di rigenerazione della risorsa in quel contesto (una sola per contesto)."""
     r = _risorsa(db, risorsa_id)
-    _fai(risorse.trova_contesto, db, contesto_id)
+    fai(ERRORI, risorse.trova_contesto, db, contesto_id)
     gia = next((g for g in r.rigenerazioni if g.contesto_id == contesto_id), None)
     chiave = None
     if data.mostra:  # la chiave non la scrive il Master: resta quella che c'è, oppure ne nasce una
         chiave = gia.chiave if gia is not None and gia.chiave else risorse.chiave_nuova(db, r, contesto_id)
-    _fai(risorse.imposta_rigenerazione, db, r, contesto_id, base=data.base, termini=data.righe(),
+    fai(ERRORI, risorse.imposta_rigenerazione, db, r, contesto_id, base=data.base, termini=data.righe(),
          ogni_secondi=data.ogni_secondi, chiave=chiave, etichetta=(data.etichetta or "").strip() or None,
          unita=(data.unita or "").strip(), fonte=data.fonte)
     db.commit()
@@ -303,24 +292,17 @@ def togli_rigenerazione(risorsa_id: int, contesto_id: int, db: Session = Depends
     return _risorse(db, id=risorsa_id)
 
 
-def _pg(db: Session, pg_id: int) -> Character:
-    c = db.get(Character, pg_id)
-    if c is None:
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
-
-
 @router.put("/risorse/{risorsa_id}/personaggi/{pg_id}")
 def assegna_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
     """Dà la risorsa a un PG (D9: una risorsa del catalogo si possiede se è stata assegnata). Parte dal massimo. Se la
     risorsa segue una statistica, il PG riceve anche quella, a zero (D37)."""
-    r, c = _risorsa(db, risorsa_id), _pg(db, pg_id)
+    r, c = _risorsa(db, risorsa_id), pg_esistente(db, pg_id)
     if r.di_sistema:
         raise HTTPException(422, f"{r.codice} è una risorsa di sistema: la hanno tutti.")
     if r.voce.stato == "archiviata":
         raise HTTPException(422, "Una risorsa archiviata non si assegna: riportala prima nel catalogo.")
     if not any(x["id"] == risorsa_id for x in risorse.possedute(c, statistiche.righe(c))):
-        _fai(risorse.assegna, db, c, risorsa_id)
+        fai(ERRORI, risorse.assegna, db, c, risorsa_id)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
@@ -328,17 +310,17 @@ def assegna_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
 @router.delete("/risorse/{risorsa_id}/personaggi/{pg_id}")
 def togli_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
     """Toglie la risorsa a un PG. Se la risorsa segue una statistica, si toglie anche quella (D37)."""
-    r, c = _risorsa(db, risorsa_id), _pg(db, pg_id)
-    _fai(risorse.togli, db, c, r.voce_id)
+    r, c = _risorsa(db, risorsa_id), pg_esistente(db, pg_id)
+    fai(ERRORI, risorse.togli, db, c, r.voce_id)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
 
 @router.post("/contesti", status_code=201)
 def crea_contesto(data: ContestoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = _fai(risorse.crea_contesto, db, data.nome, turno_scontro=data.turno_scontro, riposo_secondi=data.riposo_secondi,
+    c = fai(ERRORI, risorse.crea_contesto, db, data.nome, turno_scontro=data.turno_scontro, riposo_secondi=data.riposo_secondi,
              descrizione=(data.descrizione or "").strip() or None, creata_da=user.id)
-    _fai(risorse.modifica_contesto, db, c.voce_id, alias=data.alias or ())
+    fai(ERRORI, risorse.modifica_contesto, db, c.voce_id, alias=data.alias or ())
     db.commit()
     return _risorse(db, id=c.voce_id)
 
@@ -350,21 +332,21 @@ def modifica_contesto(contesto_id: int, data: ContestoModifica, db: Session = De
     campi = _campi(data)
     if "turno_scontro" in campi and campi["turno_scontro"] is None:
         raise HTTPException(422, "«turno_scontro» è vero o falso.")
-    _fai(risorse.modifica_contesto, db, contesto_id, **campi)
+    fai(ERRORI, risorse.modifica_contesto, db, contesto_id, **campi)
     db.commit()
     return _risorse(db, id=contesto_id)
 
 
 @router.post("/contesti/{contesto_id}/archivia")
 def archivia_contesto(contesto_id: int, db: Session = Depends(get_db)):
-    _fai(risorse.archivia_contesto, db, contesto_id, True)
+    fai(ERRORI, risorse.archivia_contesto, db, contesto_id, True)
     db.commit()
     return _risorse(db, id=contesto_id)
 
 
 @router.post("/contesti/{contesto_id}/ripristina")
 def ripristina_contesto(contesto_id: int, db: Session = Depends(get_db)):
-    _fai(risorse.archivia_contesto, db, contesto_id, False)
+    fai(ERRORI, risorse.archivia_contesto, db, contesto_id, False)
     db.commit()
     return _risorse(db, id=contesto_id)
 
@@ -484,14 +466,14 @@ def elenco_magia(db: Session = Depends(get_db)):
 @router.post("/sfere", status_code=201)
 def crea_sfera(data: SferaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Nuova sfera. È subito un tipo di danno (D41) e riceve la sua skill di conoscenza (D3: una per sfera)."""
-    _fai(status.nome_tipo_danno_libero, db, [data.codice, data.nome or ""])
+    fai(ERRORI, status.nome_tipo_danno_libero, db, [data.codice, data.nome or ""])
     metamagia = (data.metamagia_nome.strip(), (data.metamagia_testo or "").strip()) \
         if (data.metamagia_nome or "").strip() else None
-    s = _fai(sfere.crea, db, data.codice, nome=data.nome, elemento=data.elemento or "",
+    s = fai(ERRORI, sfere.crea, db, data.codice, nome=data.nome, elemento=data.elemento or "",
              campo=(data.campo or "").strip() or None, compat_predefinita=data.compat_predefinita,
              nota_compat=(data.nota_compat or "").strip() or None, metamagia=metamagia, pura=data.pura,
              creata_da=user.id)
-    _fai(sfere.modifica, db, s.voce_id, note_gradi=data.note_gradi, alias=data.alias or (), giudizi=data.giudizi or {})
+    fai(ERRORI, sfere.modifica, db, s.voce_id, note_gradi=data.note_gradi, alias=data.alias or (), giudizi=data.giudizi or {})
     try:
         abilita.assicura_conoscenze(db)
     except abilita.AbilitaNonValida as ex:
@@ -505,24 +487,24 @@ def modifica_sfera(sfera_id: int, data: SferaModifica, db: Session = Depends(get
     """Il codice non cambia. Un giudizio vuoto (`null`) torna al giudizio predefinito della sfera."""
     campi = _non_vuoti(_campi(data), "compat_predefinita", "pura")
     if campi.get("nome"):
-        _fai(status.nome_tipo_danno_libero, db, [campi["nome"]], tranne=sfera_id)
+        fai(ERRORI, status.nome_tipo_danno_libero, db, [campi["nome"]], tranne=sfera_id)
     if "giudizi" in campi and campi["giudizi"] is None:
         campi["giudizi"] = {}
-    _fai(sfere.modifica, db, sfera_id, **campi)
+    fai(ERRORI, sfere.modifica, db, sfera_id, **campi)
     db.commit()
     return _magia(db, id=sfera_id)
 
 
 @router.post("/sfere/{sfera_id}/archivia")
 def archivia_sfera(sfera_id: int, db: Session = Depends(get_db)):
-    _fai(sfere.archivia, db, sfera_id, True)
+    fai(ERRORI, sfere.archivia, db, sfera_id, True)
     db.commit()
     return _magia(db, id=sfera_id)
 
 
 @router.post("/sfere/{sfera_id}/ripristina")
 def ripristina_sfera(sfera_id: int, db: Session = Depends(get_db)):
-    _fai(sfere.archivia, db, sfera_id, False)
+    fai(ERRORI, sfere.archivia, db, sfera_id, False)
     db.commit()
     return _magia(db, id=sfera_id)
 
@@ -534,37 +516,37 @@ def modifica_dominio(dominio_id: int, data: DominioModifica, db: Session = Depen
     campi = _campi(data)
     nomi = ([campi["nome"]] if campi.get("nome") else []) + list(campi.get("alias") or [])
     if nomi:
-        _fai(status.nome_tipo_danno_libero, db, nomi, tranne=dominio_id)
-    _fai(dei.modifica_dominio, db, dominio_id, **campi)
+        fai(ERRORI, status.nome_tipo_danno_libero, db, nomi, tranne=dominio_id)
+    fai(ERRORI, dei.modifica_dominio, db, dominio_id, **campi)
     db.commit()
     return _magia(db, id=dominio_id)
 
 
 @router.post("/domini/{dominio_id}/archivia")
 def archivia_dominio(dominio_id: int, db: Session = Depends(get_db)):
-    _fai(dei.archivia_dominio, db, dominio_id, True)
+    fai(ERRORI, dei.archivia_dominio, db, dominio_id, True)
     db.commit()
     return _magia(db, id=dominio_id)
 
 
 @router.post("/domini/{dominio_id}/ripristina")
 def ripristina_dominio(dominio_id: int, db: Session = Depends(get_db)):
-    _fai(dei.archivia_dominio, db, dominio_id, False)
+    fai(ERRORI, dei.archivia_dominio, db, dominio_id, False)
     db.commit()
     return _magia(db, id=dominio_id)
 
 
 @router.post("/dei", status_code=201)
 def crea_dio(data: DioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    affini = _fai(dei.nature, data.affini or [])
+    affini = fai(ERRORI, dei.nature, data.affini or [])
     if (data.dominio or "").strip():
-        _fai(status.nome_tipo_danno_libero, db, [data.dominio])
+        fai(ERRORI, status.nome_tipo_danno_libero, db, [data.dominio])
     genitore = {"dominio_genitore_id": data.dominio_genitore_id} if "dominio_genitore_id" in data.model_fields_set else {}
-    g = _fai(dei.crea, db, dei.chiave_nuova(db, data.nome), data.nome, dominio=data.dominio or "", **genitore,
+    g = fai(ERRORI, dei.crea, db, dei.chiave_nuova(db, data.nome), data.nome, dominio=data.dominio or "", **genitore,
              epiteto=data.epiteto or "", tono=data.tono or "", ambito=(data.ambito or "").strip() or None,
              voti=data.voti or [], affini=affini, creata_da=user.id)
-    _fai(dei.modifica, db, g.voce_id, alias=data.alias or ())
-    note = _fai(devozione.tratti, db, g.voce_id, creata_da=user.id, **_tratti_dio(data))
+    fai(ERRORI, dei.modifica, db, g.voce_id, alias=data.alias or ())
+    note = fai(ERRORI, devozione.tratti, db, g.voce_id, creata_da=user.id, **_tratti_dio(data))
     db.commit()
     return _magia(db, id=g.voce_id, note=note)
 
@@ -591,22 +573,22 @@ def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_us
     nome, quello di prima resta fra gli altri nomi. Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137)
     vale subito per tutti i suoi devoti (D135): le note dicono che cosa è stato consegnato."""
     tratti = _tratti_dio(data)
-    _fai(dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "dominio_id"))
-    note = _fai(devozione.tratti, db, dio_id, creata_da=user.id, **tratti)
+    fai(ERRORI, dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "dominio_id"))
+    note = fai(ERRORI, devozione.tratti, db, dio_id, creata_da=user.id, **tratti)
     db.commit()
     return _magia(db, id=dio_id, note=note)
 
 
 @router.post("/dei/{dio_id}/archivia")
 def archivia_dio(dio_id: int, db: Session = Depends(get_db)):
-    _fai(dei.archivia, db, dio_id, True)
+    fai(ERRORI, dei.archivia, db, dio_id, True)
     db.commit()
     return _magia(db, id=dio_id)
 
 
 @router.post("/dei/{dio_id}/ripristina")
 def ripristina_dio(dio_id: int, db: Session = Depends(get_db)):
-    _fai(dei.archivia, db, dio_id, False)
+    fai(ERRORI, dei.archivia, db, dio_id, False)
     db.commit()
     return _magia(db, id=dio_id)
 
@@ -643,7 +625,7 @@ def elenco_creature(db: Session = Depends(get_db)):
 
 @router.post("/creature", status_code=201)
 def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = _fai(creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
+    c = fai(ERRORI, creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
              rarita=data.rarita, alias=data.alias or (), creata_da=user.id)
     db.commit()
     return _bestiario(db, id=c.voce_id)
@@ -652,20 +634,20 @@ def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Sess
 @router.patch("/creature/{creatura_id}")
 def modifica_creatura(creatura_id: int, data: CreaturaModifica, db: Session = Depends(get_db)):
     """Gli esemplari seguono la specie: la indicano per id. Un abbozzo modificato diventa una voce definita."""
-    _fai(creature.modifica, db, creatura_id, **_campi(data))
+    fai(ERRORI, creature.modifica, db, creatura_id, **_campi(data))
     db.commit()
     return _bestiario(db, id=creatura_id)
 
 
 @router.post("/creature/{creatura_id}/archivia")
 def archivia_creatura(creatura_id: int, db: Session = Depends(get_db)):
-    _fai(creature.archivia, db, creatura_id, True)
+    fai(ERRORI, creature.archivia, db, creatura_id, True)
     db.commit()
     return _bestiario(db, id=creatura_id)
 
 
 @router.post("/creature/{creatura_id}/ripristina")
 def ripristina_creatura(creatura_id: int, db: Session = Depends(get_db)):
-    _fai(creature.archivia, db, creatura_id, False)
+    fai(ERRORI, creature.archivia, db, creatura_id, False)
     db.commit()
     return _bestiario(db, id=creatura_id)

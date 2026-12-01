@@ -23,10 +23,9 @@ from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import concessioni
+from . import concessioni, possesso
 from . import statistiche_fonte as SF
 from .models import Character, Devozione, Dio, Npc, Voce
 
@@ -154,30 +153,19 @@ def dai(db: Session, p: Portatore, dio_id: int, *, applicata_da: int | None = No
     è rifiutato, come una seconda devozione allo stesso dio. Ritorna la devozione e le note."""
     g = _dio(db, dio_id)
     col = _colonna(p)
-    if g.voce.stato == "archiviata":
-        raise DevozioneNonValida(f"«{g.voce.nome}» è archiviato: riportalo nel catalogo prima di renderne devoto qualcuno.")
-    if devoto(db, p, g.voce_id) is not None:
-        raise DevozioneNonValida(f"{p.name} è già devoto di «{g.voce.nome}».")
-    r = Devozione(dio_id=g.voce_id, acquisito_at=_ora(), **{col: p.id})
     nome = g.voce.nome
-    try:
-        with db.begin_nested():  # due richieste insieme: la seconda la ferma il vincolo UNIQUE
-            db.add(r)
-            db.flush()
-    except IntegrityError:  # si annulla solo questo inserimento, non il resto della transazione di chi chiama
-        raise DevozioneNonValida(f"{p.name} è già devoto di «{nome}».") from None
-    return r, concessioni.acquisita(db, p, g.voce_id, applicata_da=applicata_da)
+    return possesso.dai(db, p, g.voce, gia_posseduta=lambda: devoto(db, p, g.voce_id),
+                        nuova_riga=lambda: Devozione(dio_id=g.voce_id, acquisito_at=_ora(), **{col: p.id}),
+                        errore=DevozioneNonValida, applicata_da=applicata_da,
+                        archiviata=f"«{nome}» è archiviato: riportalo nel catalogo prima di renderne devoto qualcuno.",
+                        gia=f"{p.name} è già devoto di «{nome}».")
 
 
 def togli(db: Session, p: Portatore, dio_id: int) -> list[str]:
     """**Toglie la devozione**: smette di valere ciò che il dio concede in modo vincolato. Ciò che gli è stato
     consegnato resta (D80)."""
-    r = devoto(db, p, dio_id)
-    if r is None:
-        raise DevozioneNonValida(f"{p.name} non è devoto di questo dio.")
-    db.delete(r)
-    db.flush()
-    return concessioni.persa(db, p)
+    return possesso.togli(db, p, devoto(db, p, dio_id), errore=DevozioneNonValida,
+                          non_posseduta=f"{p.name} non è devoto di questo dio.")
 
 
 # ---------------------------------------------------------------- il dio come fonte (app/concessioni.py)

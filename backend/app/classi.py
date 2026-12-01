@@ -34,11 +34,10 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo, concessioni, memo, rules
+from . import catalogo, concessioni, memo, possesso, rules
 from . import statistiche_fonte as SF
 from .models import Character, Classe, PgClasse, Voce
 
@@ -396,22 +395,18 @@ def dai(db: Session, c: Character, classe_id: int, *, livello: int | None = None
     questa classe** gli vengono consegnate adesso; da questo momento valgono le vincolate sue e delle sue madri, e
     smettono di valere quelle vincolate dell'albero che ha lasciato (D80). Ritorna l'acquisizione e le note."""
     k = _esiste(db, classe_id)
-    if k.voce.stato == "archiviata":
-        raise ClasseNonValida(f"«{k.voce.nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
-    if possiede(db, c, k.voce_id) is not None:
-        raise ClasseNonValida(f"{c.name} ha già la classe «{k.voce.nome}».")
-    liv = c.level if livello is None else livello
-    if not _id(liv) or not 1 <= liv <= 1_000_000:
-        raise ClasseNonValida("Il livello a cui la classe è stata ottenuta è un numero intero, da 1 in su.")
-    r = PgClasse(pg_id=c.id, classe_id=k.voce_id, livello_ottenuta=liv, acquisita_at=_ora())
     nome = k.voce.nome
-    try:
-        with db.begin_nested():  # due richieste insieme: la seconda la ferma `UNIQUE(pg_id, classe_id)`
-            db.add(r)
-            db.flush()
-    except IntegrityError:
-        raise ClasseNonValida(f"{c.name} ha già la classe «{nome}».") from None
-    return r, concessioni.acquisita(db, c, k.voce_id, applicata_da=applicata_da)
+
+    def riga() -> PgClasse:
+        liv = c.level if livello is None else livello
+        if not _id(liv) or not 1 <= liv <= 1_000_000:
+            raise ClasseNonValida("Il livello a cui la classe è stata ottenuta è un numero intero, da 1 in su.")
+        return PgClasse(pg_id=c.id, classe_id=k.voce_id, livello_ottenuta=liv, acquisita_at=_ora())
+    # due richieste insieme: la seconda la ferma `UNIQUE(pg_id, classe_id)` (app/possesso.py)
+    return possesso.dai(db, c, k.voce, gia_posseduta=lambda: possiede(db, c, k.voce_id), nuova_riga=riga,
+                        errore=ClasseNonValida, applicata_da=applicata_da,
+                        archiviata=f"«{nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.",
+                        gia=f"{c.name} ha già la classe «{nome}».")
 
 
 def imposta_livello(db: Session, c: Character, classe_id: int, livello: int) -> PgClasse:
@@ -429,12 +424,8 @@ def imposta_livello(db: Session, c: Character, classe_id: int, livello: int) -> 
 def togli(db: Session, c: Character, classe_id: int) -> list[str]:
     """**Toglie** la classe dall'elenco del personaggio (una correzione del Master): l'attuale torna la precedente, e
     le concessioni vincolate si ricalcolano. Ciò che gli era stato consegnato resta."""
-    r = possiede(db, c, classe_id)
-    if r is None:
-        raise ClasseNonValida(f"{c.name} non ha questa classe.")
-    db.delete(r)
-    db.flush()
-    return concessioni.persa(db, c)
+    return possesso.togli(db, c, possiede(db, c, classe_id), errore=ClasseNonValida,
+                          non_posseduta=f"{c.name} non ha questa classe.")
 
 
 def _fonti(db: Session, quando: dict[int, str]) -> list[dict]:
