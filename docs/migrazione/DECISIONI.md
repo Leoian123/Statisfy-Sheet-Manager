@@ -2640,6 +2640,63 @@ Disegno delle missioni con l'autore (01/12), passato al vaglio con domande TRIZ 
 - Diario e missioni sono legati ma non esclusivi: nel diario il giocatore scrive quello che vuole; un rimando a una missione è per id, mai per nome.
 
 ---
+## D256 — Il fallimento non consuma una missione
+
+Domande del passo 1 delle missioni (01/12).
+- Il limite delle chiusure conta solo i finali riusciti: chi fallisce la taglia la lascia agli altri. Il limite per lo stesso titolare conta tutte le sue partecipazioni, anche fallite (la chiamata alle armi non si rifà).
+
+---
+## D257 — Chiude il Master
+
+- Spuntata l'ultima condizione di un finale, il finale è «pronto»; chiude il Master, che alla chiusura sceglie le ricompense vere.
+
+---
+## D258 — Il conteggio pieno spunta l'obiettivo
+
+- Un obiettivo con conteggio arrivato al numero («3 di 3») è fatto; il Master può sempre togliere la spunta.
+
+---
+## D259 — La missione successiva la conferma il Master
+
+- Chiuso un finale che apre la missione successiva, il promemoria la propone; il Master la apre, anche dopo averla ritoccata.
+
+---
+## D260 — Un obiettivo nuovo della definizione va solo alle partecipazioni nuove
+
+- Chi ha già la missione tiene i suoi obiettivi; per aggiungerne uno a lui il Master lo aggiunge alla sua partecipazione.
+
+---
+## D261 — Un orologio unico della campagna
+
+- La campagna ha un'ora di gioco; le scadenze dei finali si leggono da lì, uguali per tutti.
+- **Contratto**: un calendario unico (giorni, mesi, stagioni).
+
+---
+## D262 — Le ricompense si consegnano
+
+- Alla chiusura le ricompense vere arrivano davvero: a ciascuno di chi incassa, e quelle «una sola» al capogruppo.
+
+---
+## D263 — Le partecipazioni chiuse restano come storia
+
+- Eliminato un PG, un gruppo o una missione, le partecipazioni chiuse e i loro resoconti restano.
+
+---
+## D264 — Una concessione può venire da una fonte fuori dal catalogo
+
+- Le concessioni accettano una fonte che non è una voce del catalogo: una missione (D253), domani un dungeon o un evento.
+
+---
+## D265 — I PG non muoiono per sempre (per ora)
+
+- È un gioco in stile MMORPG: un PG non muore per sempre. **Contratto**: la morte definitiva va prevista (avvisi, missioni, legami), senza farla adesso.
+
+---
+## D266 — Una missione si fa conoscere anche a un gruppo
+
+- Oltre ai titolari, a «pubblica» e ai singoli PG, una missione (un obiettivo, un finale) si fa conoscere ai membri di un gruppo; domani di una gilda o di un regno.
+
+---
 
 ## Scelte tecniche
 
