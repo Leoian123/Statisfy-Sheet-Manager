@@ -1887,6 +1887,10 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
                 return [src]  # nessun alleato scelto: l'effetto va su chi lancia
             if len(pool) == 1:
                 return pool
+            a_terra = [s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]
+                       and not s["combattenti"][x].get("vivo", True)]
+            if a_terra:
+                raise EngineError(f"{a_terra[0]} è a terra: non può essere scelto come bersaglio.")
             raise EngineError("Scegli un bersaglio valido.")
         return picked[:1]
     if b.forma == "tutti":

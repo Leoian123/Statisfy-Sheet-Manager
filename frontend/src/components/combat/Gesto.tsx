@@ -88,9 +88,13 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   function pick(a: AbilitaGesto) {
     setKid(a.id); setNodi([]); setVals({});
     const s = (a.bersaglio?.lato ?? "se") as LatoAbilita;
-    setScelti((prev) => (s === "se" ? [] : prev.map((b) => ({ ...b, lato: latoProposto(b.tipo, s) }))));
+    const max = a.max_bersagli;
+    setScelti((prev) => (s === "se" ? [] : prev.map((b) => ({ ...b, lato: latoProposto(b.tipo, s) }))
+      .slice(max && max > 0 ? -max : 0)));
   }
-  function tocca(b: BersaglioGesto) { setScelti((prev) => alterna(prev, { ...b, lato: latoProposto(b.tipo, lato) })); }
+  function tocca(b: BersaglioGesto) {
+    setScelti((prev) => alterna(prev, { ...b, lato: latoProposto(b.tipo, lato) }, ab?.max_bersagli));
+  }
   function giraLato(k: string) {
     setScelti((prev) => prev.map((b) => (chiaveEntita(b) === k ? { ...b, lato: b.lato === "alleato" ? "nemico" : "alleato" } : b)));
   }

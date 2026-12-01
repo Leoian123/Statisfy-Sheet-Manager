@@ -214,6 +214,10 @@ def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dic
             oggetti.puo_usare(db, iid)  # D166: senza cariche non si usa finché non tornano
         except oggetti.OggettoNonValido as ex:
             raise GestoNonValido(str(ex)) from None
+    limite = quanti_bersagli(ab)
+    if limite and len(bersagli or []) > limite:
+        raise GestoNonValido(f"{ab['nome']} raggiunge un solo bersaglio." if limite == 1
+                             else f"{ab['nome']} raggiunge al massimo {limite} bersagli.")
     r, par = paradigma(db, p, me, abilita, list(nodi or []))
     combattenti, caricati, scelti = [me], [ca] if ca is not None else [], []
     visti = {(PM.tipo_di(p), p.id): ATTORE} if p is not None else {}
@@ -344,6 +348,26 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     return out
 
 
+def quanti_bersagli(ab: dict) -> int | None:
+    """Quanti bersagli scelti un'abilità raggiunge, dalla forma dei suoi effetti (il più largo vince): «singolo» uno,
+    «area» o «catena» con un numero quel numero, il resto (tutti, casuali, un'area senza numero) nessun limite; ciò che
+    si fa su di sé non ne chiede. Così il gesto non accetta bersagli che il motore poi ignorerebbe."""
+    limiti: list[int | None] = []
+    for e in E.mech_of(ab).effetti:
+        b = e.bersaglio
+        if b.lato == "se":
+            continue
+        if b.forma == "singolo" or e.azione.op == "resuscita":
+            limiti.append(1)
+        elif b.forma in ("area", "catena") and b.n > 1:
+            limiti.append(b.n)
+        else:
+            limiti.append(None)
+    if not limiti:
+        return 0
+    return None if None in limiti else max(x for x in limiti if x is not None)
+
+
 def abilita_di(db: Session, user: User, chi: dict) -> list[dict]:
     """Le abilità che l'entità può usare (non le passive), come le mostra il motore (`engine.public`), con la ricarica
     che resta (`ricarica` in turni, `ricarica_secondi` in tempo di gioco per una lunga, D73) e gli usi (D96)."""
@@ -356,7 +380,8 @@ def abilita_di(db: Session, user: User, chi: dict) -> list[dict]:
         per = a.get("usi_per_ricarica", 1)
         restano = a.get("usi_disponibili", per)
         return {"usi_per_ricarica": per, "usi_fatti": per - restano, "usi_disponibili": restano}
-    return [{**a, "ricarica": cds.get(a["uso"], 0), "ricarica_secondi": lunghe.get(a["uso"], 0), **usi(a)}
+    return [{**a, "ricarica": cds.get(a["uso"], 0), "ricarica_secondi": lunghe.get(a["uso"], 0), **usi(a),
+             "max_bersagli": quanti_bersagli(E.ability(me, a["id"]) or {})}
             for a in pub if a["tipo"] != "passiva"]
 
 

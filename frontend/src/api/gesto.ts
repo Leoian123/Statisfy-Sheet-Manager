@@ -8,7 +8,11 @@ export interface ListaEntita { chi: Entita[]; bersagli: Entita[]; rarita: string
 
 /** Un'abilità che l'entità può usare, con la ricarica che resta (`ricarica` in turni, `ricarica_secondi` in tempo di
  *  gioco) e gli usi (D96). `id` = la chiave con cui si chiede il gesto. */
-export interface AbilitaGesto extends CombatAbility { ricarica: number; ricarica_secondi?: number; usi_fatti?: number }
+export interface AbilitaGesto extends CombatAbility {
+  ricarica: number; ricarica_secondi?: number; usi_fatti?: number;
+  /** Quanti bersagli scelti raggiunge: 1 per un'abilità a bersaglio singolo, null senza limite, 0 se solo su di sé. */
+  max_bersagli?: number | null;
+}
 
 export interface StimaBersaglio {
   cid: string; nome: string; stima: Record<string, [number, number]>;

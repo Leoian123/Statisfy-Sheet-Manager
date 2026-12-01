@@ -120,3 +120,29 @@ def test_an_item_use_is_the_same_gesture(client, master):
     k = next(a["id"] for a in lista if a["id"].startswith("ogg:"))
     out = gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[], modo="applica")
     assert out["consumata"] is True and ist
+
+
+def test_a_single_target_ability_takes_one_target_and_the_list_says_how_many(client, master):
+    """Prova al tavolo dell'01/12: un'abilità a bersaglio singolo non accetta un secondo bersaglio che il motore poi
+    ignorerebbe; la lista delle abilità dice quanti bersagli ognuna raggiunge (un'area con un numero quel numero)."""
+    k = chiave(client, master, 1, "Colpo secco", COLPO)
+    v = chiave(client, master, 1, "Nube velenosa", VELENO)
+    due = [{"tipo": "pg", "id": 2, "lato": "nemico"}, {"tipo": "pg", "id": 3, "lato": "nemico"}]
+    r = gesto(client, master, 422, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=due)
+    assert r["detail"] == "Colpo secco raggiunge un solo bersaglio."
+    assert len(gesto(client, master, chi={"tipo": "pg", "id": 1}, abilita=v, bersagli=due)["bersagli"]) == 2
+    lista = {a["nome"]: a["max_bersagli"] for a in
+             client.get("/api/gesto/abilita", params={"tipo": "pg", "id": 1}, headers=master).json()["abilita"]}
+    assert lista["Colpo secco"] == 1 and lista["Nube velenosa"] == 5 and lista["Attacco"] == 1
+
+
+def test_a_downed_target_is_named_in_the_refusal(client, master):
+    """Un bersaglio a terra (un PNG senza punti vita, scelta 3669) non si sceglie, e il rifiuto dice chi e perché."""
+    k = chiave(client, master, 1, "Colpo secco", COLPO)
+    with SessionLocal() as db:
+        n = Npc(name="Comparsa senza vita", level=5)
+        db.add(n)
+        db.commit()
+        nid = n.id
+    r = gesto(client, master, 422, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[{"tipo": "npc", "id": nid}])
+    assert r["detail"] == "Comparsa senza vita è a terra: non può essere scelto come bersaglio."

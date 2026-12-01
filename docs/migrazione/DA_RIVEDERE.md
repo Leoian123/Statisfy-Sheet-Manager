@@ -1360,6 +1360,26 @@ Da sapere, senza domanda:
 - **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
 - **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
 
+## Prova al tavolo dell'01/12 (copia dei dati alla 0058)
+
+Provato nel browser sulla copia, con il Master e il giocatore di prova:
+- «Usa abilità» del Master: si sceglie chi agisce (PG e PNG), l'abilità, i bersagli; la stima si aggiorna da sola («Deniel: 192 danno · 95% di colpire») e «Tira e applica» scrive sulla scheda (Deniel 7750 → 7558, carta della plancia aggiornata, righe nel registro di Kelvin).
+- Rettifica del Master: Deniel HP 7558 → 7000, con «rettifica del Master» nel registro.
+- Simulatore: un PG o una creatura inventata contro un bersaglio inventato (danno a colpo, atteso, colpire, critico, lanci per abbatterlo).
+- Plancia del giocatore: niente −/+, Danno, Cura, Spendi né Rettifica; il suo «Usa abilità» ha i PNG fra i bersagli, con il solo nome (D231).
+
+Difetti trovati e corretti:
+- **Più bersagli su un'abilità a bersaglio singolo**: si potevano scegliere, ma il motore colpiva solo il primo (il registro diceva «su Corax, Deniel»). Ora la lista delle abilità dice quanti bersagli ognuna raggiunge (`max_bersagli`, dalla forma dei suoi effetti), l'interfaccia fa prendere al nuovo bersaglio il posto del più vecchio, e il gesto rifiuta i bersagli in più («Colpo secco raggiunge un solo bersaglio.»). — test: `test_gesto.py::test_a_single_target_ability_takes_one_target_and_the_list_says_how_many`, `frontend/tests/gesto.test.ts`
+- **Un bersaglio a terra** dava «Scegli un bersaglio valido.»; ora dice chi e perché («… è a terra: non può essere scelto come bersaglio.»). — test: `test_gesto.py::test_a_downed_target_is_named_in_the_refusal`
+- **La barra fissa della plancia del giocatore** tagliava i numeri di HP, MP e SP («HP :»): tolti i −/+, la riga aveva ancora tre colonne. Ora una sola.
+
+Domanda per l'autore:
+- **I PNG scritti a mano non hanno punti vita.** Sulla copia tutti e quattro i PNG (Marta, Orsino, Teodoro, Elena) sono di prima della sezione PNG: hanno livello ma nessuna statistica, quindi HP 0 su 0. Per il motore sono «a terra» (scelta 3669) e non si possono colpire né far agire; la rettifica del Master non basta, perché porta un valore fra 0 e il massimo, che è 0. Come devono avere i loro numeri? Per esempio dal livello come una creatura della scala, oppure solo quando il Master li ricompone dai preset della sezione PNG.
+
+Piccole cose viste, non toccate:
+- Una cura su chi è già al massimo scrive «Kelvin recupera 0 HP. HP 2.815.» nel registro.
+- Nessun PG della copia ha abilità attive del catalogo: «Usa abilità» si è provato con l'attacco base e con gli usi degli oggetti.
+
 ## Prova al tavolo del 30/11 (copia dei dati alla 0057)
 
 Provato nel browser, con un Master e un giocatore di prova creati solo sulla copia:

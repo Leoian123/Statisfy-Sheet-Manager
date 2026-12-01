@@ -26,3 +26,13 @@ test("la stima di un bersaglio si legge come intervallo", () => {
   assert.equal(testoStima({ cura: [40, 40], scudo: [0, 10] }), "40 cura, 0–10 scudo");
   assert.equal(testoStima({}), "");
 });
+
+test("prova al tavolo: con un limite il bersaglio nuovo prende il posto del più vecchio", () => {
+  let s = alterna([], { tipo: "pg", id: 2 }, 1);
+  s = alterna(s, { tipo: "pg", id: 3 }, 1);
+  assert.deepEqual(s.map(chiaveEntita), ["pg:3"]);
+  s = alterna(s, { tipo: "pg", id: 4 }, 2);
+  s = alterna(s, { tipo: "pg", id: 5 }, 2);
+  assert.deepEqual(s.map(chiaveEntita), ["pg:4", "pg:5"]);
+  assert.equal(alterna(s, { tipo: "pg", id: 6 }, null).length, 3);
+});

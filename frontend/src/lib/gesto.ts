@@ -43,8 +43,12 @@ export function testoStima(s: Record<string, [number, number]>): string {
     .join(", ");
 }
 
-/** Aggiunge o toglie un bersaglio dalla scelta (una volta sola per entità). */
-export function alterna(scelti: BersaglioGesto[], b: BersaglioGesto): BersaglioGesto[] {
+/** Aggiunge o toglie un bersaglio dalla scelta (una volta sola per entità). Con un limite (`max`, quanti bersagli
+ *  raggiunge l'abilità) il nuovo prende il posto del più vecchio: con un'abilità a bersaglio singolo toccare un altro
+ *  bersaglio lo cambia. */
+export function alterna(scelti: BersaglioGesto[], b: BersaglioGesto, max?: number | null): BersaglioGesto[] {
   const k = chiaveEntita(b);
-  return scelti.some((x) => chiaveEntita(x) === k) ? scelti.filter((x) => chiaveEntita(x) !== k) : [...scelti, b];
+  if (scelti.some((x) => chiaveEntita(x) === k)) return scelti.filter((x) => chiaveEntita(x) !== k);
+  const nuovi = [...scelti, b];
+  return max && max > 0 && nuovi.length > max ? nuovi.slice(nuovi.length - max) : nuovi;
 }
