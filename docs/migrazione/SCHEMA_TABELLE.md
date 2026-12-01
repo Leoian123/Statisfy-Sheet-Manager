@@ -235,11 +235,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `nome` | VARCHAR(80) | sì |  |  |
 | `livello` | INTEGER | no | 0 |  |
 | `scontro_id` | INTEGER | sì |  | → `scontri.id` |
+| `incontro_id` | INTEGER | sì |  | → `forge_entries.id` ON DELETE SET NULL |
 | `viva` | BOOLEAN | no | 1 |  |
 | `created_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_creatura_istanza_livello`: `livello >= 0`
 - INDEX `ix_creatura_istanza_creatura_id`: `creatura_id`
+- INDEX `ix_creatura_istanza_incontro_id`: `incontro_id`
 - INDEX `ix_creatura_istanza_scontro_id`: `scontro_id`
 
 ## `devozione`

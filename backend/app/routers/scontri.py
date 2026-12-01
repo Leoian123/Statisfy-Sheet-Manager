@@ -42,13 +42,12 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import gesto as G
-from .. import classi, creature, decisioni, gruppi, libreria_forgia, oggetti, risorse, rules, status
+from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, risorse, rules, status
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..catalogo import norm as catalogo_norm
 from ..models import Character, CreaturaIstanza, Npc, Scontro, User
 from .characters import tidy
 
@@ -190,19 +189,29 @@ def pg_combatant(c: Character) -> dict:
 
 def esemplari(db: Session, user: User,
               scontro_id: int | None = None) -> tuple[Callable[[str, str, int, int | None], int], list[int]]:
-    """Per `creature_combatants`: salva un esemplare per ogni creatura che entra in uno scontro. La riga indica la
-    specie per id (`creatura_id`, D68); se porta solo un nome libero, quello diventa una voce del bestiario in un punto
-    solo (`creature.trova_o_crea`), che la trova per nome o alias oppure la crea come abbozzo (D6). Ritorna la
-    funzione e l'elenco degli id nati."""
-    nati: list[int] = []
+    """Per `creature_combatants`: salva un esemplare per ogni creatura che entra in uno scontro (`creature.fabbrica`,
+    l'unico modo in cui nasce un esemplare). Ritorna la funzione e l'elenco degli id nati."""
+    return creature.fabbrica(db, user.id, scontro_id=scontro_id)
 
-    def nasce(specie: str, nome: str, livello: int, specie_id: int | None = None) -> int:
-        c = creature.specie(db, specie_id) or creature.trova_o_crea(db, specie, creata_da=user.id)
-        e = creature.nuovo_esemplare(db, c, nome=nome if catalogo_norm(nome) != c.voce.nome_norm else None,
-                                     livello=livello, scontro_id=scontro_id)
-        nati.append(e.id)
-        return e.id
-    return nasce, nati
+
+def dall_incontro(db: Session, e, user: User, k: int = 0, taken: set | None = None,
+                  presenti: set[int] | None = None) -> list[dict]:
+    """I combattenti che entrano da un incontro della Forgia: i suoi esemplari vivi con le ferite che hanno, senza
+    doppioni (D236; se l'incontro non era avviato, si avvia: `incontri.per_lo_scontro`)."""
+    if e.closed:
+        raise HTTPException(409, "Incontro già chiuso.")
+    return incontri.per_lo_scontro(db, e, user.id, k, taken, presenti)
+
+
+def rileggi_entrati(db: Session, state: dict, cids: set[str]) -> list[PM.Caricato]:
+    """Chi entra già salvato con le sue ferite (l'esemplare di un incontro, D236) si rilegge dalle tabelle: la vita
+    della riga è piena, quella dell'esemplare no. Ritorna i caricati, con la foto."""
+    out = []
+    for c in PM.caricati_di(db, state):
+        if c.cid in cids:
+            PM.rileggi(db, state, c)
+            out.append(c)
+    return out
 
 
 def righe_creature(db: Session, righe: list[CreatureIn]) -> list[dict]:
@@ -484,6 +493,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if _active(db):
         raise HTTPException(409, "C'è già uno scontro in corso: chiudilo prima di iniziarne un altro.")
     combattenti: list[dict] = []
+    dall_enc: list[dict] = []
     nasce, nati = esemplari(db, user)
     name = data.name.strip()
     pg_ids = list(dict.fromkeys(data.pg_ids))
@@ -493,9 +503,9 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         e = libreria_forgia.voce(db, data.encounter_id, "encounters")
         if e is None:
             raise HTTPException(404, "Incontro non trovato.")
-        if e.closed:
-            raise HTTPException(409, "Incontro già chiuso.")
-        combattenti += creature_combatants((e.data or {}).get("creatures") or [], e.id, esemplare=nasce)
+        # D236: gli esemplari dell'incontro, con le ferite che hanno (se non era avviato, nascono adesso)
+        dall_enc = dall_incontro(db, e, user)
+        combattenti += dall_enc
         name = name or e.name
         if not pg_ids:
             pg_ids = [int(x) for x in (e.data or {}).get("party") or [] if str(x).isdigit()]
@@ -522,6 +532,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if not any(c["lato"] == "alleati" for c in combattenti):
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
     state = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
+    rileggi_entrati(db, state, {c["id"] for c in dall_enc})
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
@@ -529,7 +540,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
                 created_at=now())
     db.add(s)
     db.flush()  # serve l'id dello scontro
-    creature.entra_in_scontro(db, nati, s.id)
+    creature.entra_in_scontro(db, nati + [c["creatura_id"] for c in dall_enc], s.id)
     if pendenti:
         status.proponi_combinazioni(db, s.id, {**state, "combinazioni": pendenti})
     db.commit()
@@ -720,13 +731,18 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
     taken = set(state["combattenti"])
     new: list[dict] = []
     rows = righe_creature(db, data.creature)
+    dall_enc: list[dict] = []
     if data.encounter_id is not None:
         e = libreria_forgia.voce(db, data.encounter_id, "encounters")
         if e is None:
             raise HTTPException(404, "Incontro non trovato.")
-        rows += (e.data or {}).get("creatures") or []
+        # D236: entrano gli esemplari dell'incontro che non sono già nello scontro, con le ferite che hanno
+        dentro = {c["creatura_id"] for c in state["combattenti"].values() if c.get("creatura_id") is not None}
+        dall_enc = dall_incontro(db, e, user, 0, taken, dentro)
+        new += dall_enc
+        taken |= {c["id"] for c in dall_enc}
     if rows:
-        new += creature_combatants(rows, data.encounter_id or "manuale", 0, taken, esemplare=esemplari(db, user, s.id)[0])
+        new += creature_combatants(rows, "manuale", 0, taken, esemplare=esemplari(db, user, s.id)[0])
     for cid in dict.fromkeys(data.pg_ids):
         if f"p{cid}" in taken:
             continue
@@ -746,11 +762,14 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     _engine(E.add_combatants, state, new, _rng())
-    nuovi = {c["id"] for c in new}
+    riletti = {c["id"] for c in dall_enc}
+    nuovi = {c["id"] for c in new} - riletti
     for c in PM.caricati_di(db, state):  # chi entra: la foto dalle tabelle, per scrivere solo ciò che cambia
         if c.cid in nuovi:
             PM.foto_tabelle(db, state, c)
             cs.append(c)
+    cs += rileggi_entrati(db, state, riletti)  # D236: le ferite dell'esemplare, non la vita piena della riga
+    creature.entra_in_scontro(db, [c["creatura_id"] for c in dall_enc], s.id)
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 

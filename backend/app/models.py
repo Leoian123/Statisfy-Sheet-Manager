@@ -775,8 +775,10 @@ class Creatura(Base):
 
 class CreaturaIstanza(Base):
     """Il singolo esemplare di una creatura: un portatore come un PG (D19). Nasce quando entra in uno scontro
-    (`scontro_id`); i suoi PV stanno in `pg_risorsa` e i suoi status in `status_istanza`, con `creatura_id`.
-    `nome` = come si mostra («Lupo A»); vuoto = il nome della specie."""
+    (`scontro_id` = l'ultimo scontro in cui è entrato) o quando si avvia l'incontro della Forgia da cui viene
+    (`incontro_id`, D234); i suoi PV stanno in `pg_risorsa` e i suoi status in `status_istanza`, con `creatura_id`.
+    `nome` = come si mostra («Lupo A»); vuoto = il nome della specie. Se l'incontro si toglie dalla libreria,
+    l'esemplare resta senza incontro (SET NULL)."""
     __tablename__ = "creatura_istanza"
     __table_args__ = (CheckConstraint("livello >= 0", name="livello"), {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -784,6 +786,8 @@ class CreaturaIstanza(Base):
     nome: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
     livello: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id"), nullable=True, default=None, index=True)
+    incontro_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
     viva: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     creatura: Mapped[Creatura] = relationship(lazy="joined")

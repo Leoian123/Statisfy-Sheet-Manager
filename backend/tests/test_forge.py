@@ -354,21 +354,22 @@ def test_assign_from_library_later(client, master):
 
 
 def test_live_encounter_and_board(client, master):
+    """D234: «Avvia» fa nascere un esemplare per creatura, con la sua vita; la vita per riga e i suoi ± non ci sono
+    più. D237: «Turno successivo» conta il turno (e fa passare il tempo: tests/test_d234_d237.py)."""
     chars = client.get("/api/forge/meta", headers=master).json()["characters"]
     eid = save(client, master, "encounters", encounter_draft([chars[0]["id"]])).json()["entry"]["id"]
     live = lambda body: client.post(f"/api/forge/encounters/{eid}/live", json=body, headers=master)
     assert live({"action": "next_turn"}).status_code == 409  # non ancora in corso
     assert live({"action": "start"}).status_code == 200
-    mx = (40 + 110 * 20) * 216 * 2
-    r = live({"action": "damage", "index": 0, "amount": 1000})
-    assert r.json()["entry"]["data"]["live"]["hp"] == [mx - 1000]
-    live({"action": "next_turn"})
-    live({"action": "damage", "index": 0, "amount": 10 ** 9})
-    assert live({"action": "heal", "index": 0, "amount": 500}).json()["entry"]["data"]["live"]["hp"] == [500]
+    assert live({"action": "damage", "index": 0, "amount": 1000}).status_code == 422  # i ± per riga non ci sono più
+    mx = (40 + 110 * 20) * 216
+    assert live({"action": "next_turn"}).status_code == 200
     b = client.get("/api/forge/board", headers=master).json()
     assert b["active_encounter_id"] == eid and b["campaign"]["session"] >= 1
     enc = b["encounters"][0]
-    assert enc["live"]["turn"] == 2 and enc["creatures"][0]["hp"] == 500 and enc["creatures"][0]["max"] == mx
+    assert enc["live"]["turn"] == 2 and "hp" not in enc["live"] and "hp" not in enc["creatures"][0]
+    assert [(x["nome"], x["hp"], x["hp_max"], x["viva"]) for x in enc["esemplari"]] == \
+        [("Lupo grigio A", mx, mx, True), ("Lupo grigio B", mx, mx, True)]
     assert len(b["party"]) == len(chars) and {"hp", "mp", "sp"} <= set(b["party"][0]["maxes"])
     assert any("turno 2" in x["text"] for x in b["log"])
     client.post(f"/api/forge/encounters/{eid}/close", json={"mode": "intera"}, headers=master)

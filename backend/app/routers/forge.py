@@ -12,13 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import abilita, catalogo, classi, concessioni, creature, dei, forge, gruppi, razze, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from ..serialize import maxes_of, npc_out, quests_out, resources_of, rules_input
+from ..serialize import bearer_input, maxes_of, npc_out, quests_out, resources_of, rules_input
 from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
@@ -52,10 +52,10 @@ class AssignIn(BaseModel):
 
 
 class LiveIn(BaseModel):
+    """`start` = «Avvia» (D234), `stop` = sospendi (D235), `next_turn` = «Turno successivo» (D237). La vita delle
+    creature non è più dell'incontro: è di ogni esemplare (gesto e rettifica)."""
     model_config = ConfigDict(extra="forbid")
-    action: Literal["start", "stop", "next_turn", "damage", "heal"]
-    index: int | None = None
-    amount: int | None = Field(None, ge=0, le=10 ** 9)
+    action: Literal["start", "stop", "next_turn"]
 
 
 class RestIn(rotte_tempo.Portatori):
@@ -502,51 +502,50 @@ def _live(e: ForgeEntry) -> dict:
 
 def _creature_rows(e: ForgeEntry) -> list[dict]:
     return [{"name": c.get("name"), "count": c.get("count", 1), "rarity": rules.rarity_info(c.get("rarity"))["name"],
-             "level": c.get("level"),
-             "max": rules.clean(rules.num(c.get("hp")) * (int(rules.num(c.get("count"))) or 1))}
+             "level": c.get("level")}
             for c in (e.data or {}).get("creatures") or []]
 
 
+def _esemplare_out(x) -> dict:
+    """Un esemplare dell'incontro per la plancia: la vita e le risorse per id del catalogo (per la rettifica, D225)."""
+    ri = bearer_input(x)
+    mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
+    return {"id": x.id, "nome": creature.nome_di(x), "specie": x.creatura.voce.nome, "livello": x.livello,
+            "viva": bool(x.viva), "hp": rules.clean(rules.num(val.get("hp"))), "hp_max": rules.clean(rules.num(mx.get("hp"))),
+            "risorse": [{"id": r["id"], "codice": r["codice"], "cur": rules.clean(rules.num(val.get(r["code"]))),
+                         "max": rules.clean(rules.num(mx.get(r["code"])))} for r in ri.get("risorse") or []]}
+
+
 @router.post("/encounters/{entry_id}/live")
-def encounter_live(entry_id: int, data: LiveIn, db: Session = Depends(get_db)):
-    """Incontro in corso sulla plancia: avvio (uno alla volta), sospensione, turni, Vita delle creature
-    (per riga: numero × Vita)."""
+def encounter_live(entry_id: int, data: LiveIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """L'incontro al tavolo (D234–D237): «Avvia» (uno alla volta; la prima volta nasce un esemplare per creatura),
+    sospensione (gli esemplari lasciano il tavolo e tornano alla ripresa con le stesse ferite), «Turno successivo»
+    (passano 6 secondi per i PG del gruppo e gli esemplari: `personaggi`, come `POST /api/tempo/avanza`)."""
     e = _encounter(db, entry_id)
     if e.closed:
         raise HTTPException(409, "Incontro già chiuso.")
-    live = _live(e)
-    rows = _creature_rows(e)
-    if data.action == "start":
-        for other in LF.voci(db, "encounters"):
-            if other.id != e.id and _live(other).get("active"):
-                LF.imposta_live(db, other, {**_live(other), "active": False})
-        live = {"active": True, "turn": live.get("turn") or 1, "hp": live.get("hp") or [r["max"] for r in rows]}
-        text = f"Incontro «{e.name}» in corso (turno {live['turn']})."
-    elif not live.get("active"):
-        raise HTTPException(409, "L'incontro non è in corso: avvialo prima.")
-    elif data.action == "stop":
-        live["active"] = False
-        text = f"Incontro «{e.name}» sospeso al turno {live.get('turn', 1)}."
-    elif data.action == "next_turn":
-        live["turn"] = int(live.get("turn") or 1) + 1
-        text = f"«{e.name}»: turno {live['turn']}."
-    else:
-        i = data.index
-        if i is None or not 0 <= i < len(rows):
-            raise HTTPException(422, "Creatura non valida.")
-        if not data.amount:
-            raise HTTPException(422, "Indica un valore maggiore di 0.")
-        hp = list(live.get("hp") or [r["max"] for r in rows])
-        sign = -1 if data.action == "damage" else 1
-        hp[i] = rules.clean(max(0, min(rows[i]["max"], rules.num(hp[i]) + sign * data.amount)))
-        live["hp"] = hp
-        text = (f"«{rows[i]['name']}» {'−' if sign < 0 else '+'}{rules.fmt_n(data.amount)} Vita"
-                f" ({rules.fmt_n(hp[i])} / {rules.fmt_n(rows[i]['max'])})." + (" Sconfitta." if hp[i] == 0 else ""))
-    LF.imposta_live(db, e, live)
-    LF.evento(db, e, text)
+    personaggi: list[dict] = []
+    try:
+        if data.action == "start":
+            text = incontri.avvia(db, e, user.id)
+        elif not incontri.in_corso(e):
+            raise HTTPException(409, "L'incontro non è in corso: avvialo prima.")
+        elif data.action == "stop":
+            LF.imposta_live(db, e, {**_live(e), "active": False})
+            text = f"Incontro «{e.name}» sospeso al turno {_live(e).get('turn', 1)}."
+            LF.evento(db, e, text)
+        else:
+            turno, esiti = incontri.turno_successivo(db, e)
+            text = f"«{e.name}»: turno {turno}."
+            personaggi = [rotte_tempo.racconta(x, f"Turno {turno} di «{e.name}»") for x in esiti]
+            LF.evento(db, e, text)
+    except incontri.IncontroNonValido as ex:
+        raise HTTPException(409, str(ex)) from None
+    except tempo.TempoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
     db.commit()
     db.refresh(e)
-    return {"entry": entry_out(db, e), "message": text}
+    return {"entry": entry_out(db, e), "message": text, "personaggi": personaggi}
 
 
 @router.get("/board")
@@ -573,11 +572,9 @@ def board(db: Session = Depends(get_db)):
     for e in entries:
         if e.kind != "encounters" or e.closed:
             continue
-        rows = _creature_rows(e)
-        live = _live(e)
-        hp = live.get("hp") or [r["max"] for r in rows]
-        encounters.append({**LF.esposta(e, cat), "live": live,
-                           "creatures": [{**r, "hp": hp[i] if i < len(hp) else r["max"]} for i, r in enumerate(rows)]})
+        # D234: la vita è di ogni esemplare nato all'«Avvia» (prima dell'«Avvia» non ce ne sono)
+        encounters.append({**LF.esposta(e, cat), "live": _live(e), "creatures": _creature_rows(e),
+                           "esemplari": [_esemplare_out(x) for x in incontri.esemplari(db, e)]})
     log = sorted(((ev, e) for e in entries for ev in (e.data or {}).get("events") or [] if ev.get("session") == session),
                  key=lambda x: x[0].get("at") or "", reverse=True)[:20]
     return {

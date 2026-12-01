@@ -6,7 +6,8 @@ migrazione a entità (docs/migrazione/SCHEMA.md §4.6b; D6, D19; scelta tecnica 
   per la prima volta, cioè quando una creatura con quel nome entra in uno scontro: `trova_o_crea` è **l'unico punto**
   in cui il nome libero scritto nella riga di un incontro diventa un id. Prima di creare cerca fra nomi e alias.
 - Un **esemplare** è un portatore come un PG: i suoi PV stanno in `pg_risorsa` (app/risorse.py) e i suoi status in
-  `status_istanza` (app/status_istanze.py), con `creatura_id`. Nasce quando entra in uno scontro.
+  `status_istanza` (app/status_istanze.py), con `creatura_id`. Nasce quando entra in uno scontro o quando si avvia
+  l'incontro della Forgia da cui viene (D234, app/incontri.py), sempre da `fabbrica`.
 Le evocazioni non passano di qui: il loro nome viene dalla meccanica e diventano creature al passo 7.
 """
 from __future__ import annotations
@@ -201,11 +202,12 @@ def archivia(db: Session, creatura_id: int, archiviata: bool = True) -> Creatura
 
 
 def nuovo_esemplare(db: Session, creatura: Creatura, *, nome: str | None = None, livello: int = 0,
-                    scontro_id: int | None = None) -> CreaturaIstanza:
-    """Un esemplare della specie. `nome` = come si mostra («Lupo A»); vuoto = il nome della specie."""
+                    scontro_id: int | None = None, incontro_id: int | None = None) -> CreaturaIstanza:
+    """Un esemplare della specie. `nome` = come si mostra («Lupo A»); vuoto = il nome della specie. `incontro_id` =
+    l'incontro della Forgia da cui nasce (D234)."""
     e = CreaturaIstanza(creatura_id=creatura.voce_id, nome=(str(nome).strip()[:80] or None) if nome else None,
-                        livello=max(0, int(livello or 0)), scontro_id=scontro_id, viva=True, created_at=_ora(),
-                        creatura=creatura)
+                        livello=max(0, int(livello or 0)), scontro_id=scontro_id, incontro_id=incontro_id, viva=True,
+                        created_at=_ora(), creatura=creatura)
     db.add(e)
     db.flush()
     return e
@@ -224,13 +226,38 @@ def dello_scontro(db: Session, scontro_id: int) -> list[CreaturaIstanza]:
                            .order_by(CreaturaIstanza.id)))
 
 
+def dell_incontro(db: Session, incontro_id: int) -> list[CreaturaIstanza]:
+    """Gli esemplari nati dall'incontro (D234), nell'ordine in cui sono nati, vivi e no."""
+    return list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.incontro_id == incontro_id)
+                           .order_by(CreaturaIstanza.id)))
+
+
 def entra_in_scontro(db: Session, esemplare_ids: list[int], scontro_id: int) -> None:
-    """Lega allo scontro gli esemplari nati prima che lo scontro avesse un id."""
+    """Lega allo scontro gli esemplari che vi entrano: quelli nati prima che lo scontro avesse un id e quelli di un
+    incontro che c'erano già (D236). `scontro_id` = l'ultimo scontro in cui l'esemplare è entrato."""
     for i in esemplare_ids:
         e = esemplare(db, i)
-        if e is not None and e.scontro_id is None:
+        if e is not None:
             e.scontro_id = scontro_id
     db.flush()
+
+
+def fabbrica(db: Session, creata_da: int | None, *, scontro_id: int | None = None,
+             incontro_id: int | None = None):
+    """Chi fa nascere gli esemplari per `portatore_motore.creature_da_righe` (`esemplare`): uno per ogni creatura di
+    una riga, salvato. La riga indica la specie per id (`creatura_id`, D68); se porta solo un nome libero, quello
+    diventa una voce del bestiario in un punto solo (`trova_o_crea`), che la trova per nome o alias oppure la crea come
+    abbozzo (D6). Ritorna (la funzione, l'elenco degli id nati). È l'unico modo in cui nasce un esemplare: dallo
+    scontro e dall'«Avvia» di un incontro (D234)."""
+    nati: list[int] = []
+
+    def nasce(nome_specie: str, nome: str, livello: int, specie_id: int | None = None) -> int:
+        c = specie(db, specie_id) or trova_o_crea(db, nome_specie, creata_da=creata_da)
+        e = nuovo_esemplare(db, c, nome=nome if catalogo.norm(nome) != c.voce.nome_norm else None, livello=livello,
+                            scontro_id=scontro_id, incontro_id=incontro_id)
+        nati.append(e.id)
+        return e.id
+    return nasce, nati
 
 
 def segna(e: CreaturaIstanza, viva: bool) -> None:
@@ -240,10 +267,14 @@ def segna(e: CreaturaIstanza, viva: bool) -> None:
 
 def togli_estranei(db: Session, scontro_id: int, presenti: set[int]) -> int:
     """Toglie gli esemplari dello scontro che non sono più fra i suoi combattenti (un «Annulla» dopo aver aggiunto
-    creature). Con loro spariscono PV e status (ON DELETE CASCADE). Ritorna quanti."""
+    creature). Con loro spariscono PV e status (ON DELETE CASCADE). Un esemplare di un incontro (D234) esisteva prima
+    dello scontro: esce dallo scontro e resta dell'incontro, con ciò che ha. Ritorna quanti."""
     via = [e for e in dello_scontro(db, scontro_id) if e.id not in presenti]
     for e in via:
-        db.delete(e)
+        if e.incontro_id is not None:
+            e.scontro_id = None
+        else:
+            db.delete(e)
     if via:
         db.flush()
     return len(via)

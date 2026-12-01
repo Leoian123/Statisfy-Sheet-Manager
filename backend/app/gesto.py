@@ -28,12 +28,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import engine as E
-from . import classi, creature, modificatori, oggetti, risorse, rules, serialize, status
+from . import classi, creature, incontri, modificatori, oggetti, risorse, rules, serialize, status
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
 from . import uso as USO
-from .models import Character, CreaturaIstanza, Npc, Scontro, User
+from .models import Character, CreaturaIstanza, Npc, User
 
 ENTITA = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}
 ATTORE = "io"  # l'id di chi agisce nello stato; i bersagli sono «bersaglio», «bersaglio2»…
@@ -64,6 +64,9 @@ def portatore(db: Session, tipo: str, eid) -> PM.Portatore:
     p = db.get(m, eid) if m is not None and isinstance(eid, int) else None
     if p is None:
         raise NonTrovato({"pg": "Personaggio non trovato.", "npc": "PNG non trovato."}.get(tipo, "Creatura non trovata."))
+    if isinstance(p, CreaturaIstanza) and not incontri.al_tavolo(db, p):
+        # D235: l'esemplare di un incontro sospeso o chiuso, o di uno scontro finito, non è un'entità del tavolo
+        raise NonTrovato(f"{PM.nome_di(p)} non è al tavolo.")
     return p
 
 
@@ -73,10 +76,9 @@ def agisce(user: User, p: PM.Portatore) -> bool:
 
 
 def _esemplari_in_gioco(db: Session) -> list[CreaturaIstanza]:
-    """Gli esemplari che sono al tavolo adesso: vivi, nello scontro in corso o in nessuno scontro."""
-    attivo = db.scalar(select(Scontro.id).where(Scontro.active.is_(True)).order_by(Scontro.id.desc()))
-    q = select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True)).order_by(CreaturaIstanza.id)
-    return [e for e in db.scalars(q) if e.scontro_id is None or e.scontro_id == attivo]
+    """Gli esemplari che sono al tavolo adesso (D235, `incontri.al_tavolo`): vivi, di un incontro in corso o nello
+    scontro in corso."""
+    return incontri.esemplari_al_tavolo(db)
 
 
 def _voce_entita(p: PM.Portatore, sotto: str = "") -> dict:
