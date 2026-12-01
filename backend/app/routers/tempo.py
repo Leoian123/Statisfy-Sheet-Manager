@@ -146,7 +146,8 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
 
 @router.post("/avanza")
 def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
-    """Fa passare `secondi` per i portatori scelti (PG, PNG, esemplari di creature), nel contesto scelto. Ogni PG
+    """Fa passare `secondi` per i portatori scelti (PG, PNG, esemplari di creature), nel contesto scelto, e l'orologio
+    della campagna avanza di altrettanto (D261: è il Master che fa passare il tempo del tavolo). Ogni PG
     riceve una riga nel registro del combattimento se una risorsa è cambiata, se uno status ha agito o è terminato, o
     se un'abilità è tornata pronta.
     Ritorna, per ogni portatore ({tipo, id, name}), quanto ha recuperato (valori esatti, D38), le risorse di adesso, i
@@ -162,8 +163,18 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     nome = next(c["nome"] for c in risorse.contesti(db) if c["id"] == data.contesto_id)
     try:
         esiti = tempo.avanza_tempo(db, chi, data.secondi, data.contesto_id)
+        ora = tempo.avanza_orologio(db, data.secondi)  # D261: è il tempo del tavolo
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     out = [racconta(e, f"Passano {durata(data.secondi)} ({nome})") for e in esiti]
     db.commit()
-    return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out}
+    return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out,
+            "ora_gioco": ora}
+
+
+@router.get("/orologio")
+def orologio(db: Session = Depends(get_db)):
+    """L'orologio della campagna (D261): {ora_gioco (secondi di gioco), calendario (contratto: oggi solo i
+    secondi)}."""
+    ora = tempo.ora_di_gioco(db)
+    return {"ora_gioco": ora, "calendario": tempo.calendario(ora)}

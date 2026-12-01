@@ -53,7 +53,8 @@ class TipoVoce:
     - `possiede(db, pg, voce_id)` → il personaggio la ha già? vuoto = non si chiede;
     - `madre`: la voce nuova può avere una madre dello stesso tipo; `codice`: la voce nuova chiede un codice (una
       statistica, una risorsa, una sfera: è la chiave con cui il motore le scrive); `livello`: si ottiene a un livello
-      (una classe)."""
+      (una classe);
+    - `quantita`: si dà in più copie (un oggetto): `dai` accetta allora anche `quantita`."""
     nome: str
     femminile: bool
     crea: Callable
@@ -62,15 +63,46 @@ class TipoVoce:
     madre: bool = False
     codice: bool = False
     livello: bool = False
+    quantita: bool = False
 
 
 TIPI_VOCE: dict[str, TipoVoce] = {}
+# Le voci che si danno a un personaggio ma che non si propongono da qui, perché hanno la loro richiesta (le abilità,
+# app/richieste_abilita.py): {tipo: dai(db, pg, voce_id, *, applicata_da) -> note}. Servono a `dai_voce`.
+SOLO_DAI: dict[str, Callable] = {}
 
 
 def registra(tipo: str, t: TipoVoce) -> None:
     if tipo not in catalogo.TIPI:
         raise ValueError(f"Tipo di voce sconosciuto: {tipo}.")
     TIPI_VOCE[tipo] = t
+
+
+def si_da(tipo: str) -> bool:
+    """Una voce di quel tipo si dà a un personaggio? (D262)"""
+    return tipo in SOLO_DAI or (tipo in TIPI_VOCE and TIPI_VOCE[tipo].dai is not None)
+
+
+def a_quantita(tipo: str) -> bool:
+    """Una voce di quel tipo si dà in più copie? (un oggetto)"""
+    return tipo in TIPI_VOCE and TIPI_VOCE[tipo].quantita
+
+
+def dai_voce(db: Session, pg: Character, voce_id: int, *, quantita: int = 1, applicata_da: int | None = None
+             ) -> list[str]:
+    """**Dà a un personaggio una voce del catalogo per id, qualunque sia il suo tipo** (D262: le ricompense vere di una
+    missione). È la stessa strada della richiesta accettata: il `dai` del modulo di quel tipo, senza casi per tipo.
+    `quantita` solo per un tipo che si dà in più copie. Ritorna le note; un tipo che non si dà è un errore."""
+    v = db.get(Voce, voce_id)
+    if v is None:
+        raise RichiestaNonValida(f"La voce {voce_id} non c'è nel catalogo.")
+    if v.tipo in SOLO_DAI:
+        return list(SOLO_DAI[v.tipo](db, pg, v.id, applicata_da=applicata_da) or [])
+    t = TIPI_VOCE.get(v.tipo)
+    if t is None or t.dai is None:
+        raise RichiestaNonValida(f"«{v.nome}» non si dà a un personaggio.")
+    extra = {"quantita": quantita} if t.quantita else {}
+    return list(t.dai(db, pg, v.id, livello=None, applicata_da=applicata_da, **extra) or [])
 
 
 def _articolo(t: TipoVoce) -> str:
@@ -282,10 +314,17 @@ def _registra_tipi() -> None:
     def descr(d: str) -> str | None:
         return d.strip() or None
 
-    def _dai_oggetto(db, pg, vid, *, livello, applicata_da):
+    def _dai_oggetto(db, pg, vid, *, livello, applicata_da, quantita=1):
         note: list[str] = []
-        oggetti.dai(db, pg, vid, 1, note=note)
+        oggetti.dai(db, pg, vid, quantita, note=note)
         return note
+
+    def _dai_abilita(db, pg, vid, *, applicata_da):  # D262: un'abilità del catalogo, al grado I (app/pg_abilita.py)
+        from . import pg_abilita as PA
+        r = PA.dai(db, pg, vid)
+        return [f"{pg.name} riceve «{db.get(Voce, vid).nome}» al grado {r.grado}."]
+
+    SOLO_DAI["abilita"] = _dai_abilita
 
     registra("classe", TipoVoce(
         "Classe", True,
@@ -336,7 +375,7 @@ def _registra_tipi() -> None:
         "Oggetto", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: oggetti.crea(db, n, descrizione=descr(d),
                                                                               creata_da=creata_da),
-        dai=_dai_oggetto))
+        dai=_dai_oggetto, quantita=True))
     registra("creatura", TipoVoce(
         "Creatura", True,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: creature.crea(db, n, descrizione=descr(d),

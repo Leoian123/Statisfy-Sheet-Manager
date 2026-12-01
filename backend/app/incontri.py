@@ -142,6 +142,7 @@ def turno_successivo(db: Session, e: ForgeEntry) -> tuple[int, list[dict]]:
           if c is not None]
     chi = pg + [x for x in esemplari(db, e) if x.viva]
     esiti = tempo.avanza_tempo(db, chi, rules.TURNO_SECONDI, ctx) if chi else []
+    tempo.avanza_orologio(db, rules.TURNO_SECONDI)  # D261: un turno dell'incontro è tempo del tavolo
     live = _live(e)
     live["turn"] = int(live.get("turn") or 1) + 1
     LF.imposta_live(db, e, live)

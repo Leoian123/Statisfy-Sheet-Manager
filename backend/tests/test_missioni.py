@@ -2,9 +2,9 @@
 - D244: una definizione con allegati per id, obiettivi e finali modello copiati in ogni partecipazione; due limiti.
 - D245: obiettivi aggiunti in corso d'opera, a conteggio, segreti finché il Master non li rivela.
 - D246: scrive solo il Master; il committente di un finale è un PG, un PNG, il Mondo o nessuno.
-- D247: più finali, ognuno con le sue condizioni; il fallimento è un finale; un finale apre la missione successiva.
-- D248: la scadenza è di un finale: scala con il tempo del titolare, una volta per passaggio; scaduto si chiude solo
-  lui; gli avvisi.
+- D247: più finali, ognuno con le sue condizioni; il fallimento è un finale; un finale propone la missione successiva.
+- D248: la scadenza è di un finale, un'ora dell'orologio della campagna (D261); scaduto si chiude solo lui; gli avvisi.
+I test riscritti al passo 1b (D256–D267) lo dicono nel loro testo; le decisioni nuove sono in test_missioni_1b.py.
 - D249: il committente morto è un avviso; il Master lo fa ereditare.
 - D250: chi conosce, con la regola di partenza e le eccezioni; al giocatore non arriva ciò che non conosce.
 - D251: capogruppo, istantanea dei membri, chi incassa se il party è cambiato.
@@ -152,8 +152,11 @@ def test_d245_obiettivi_in_corso_d_opera_conteggio_e_segreto(client, master, p1)
     s = obiettivo(client, master, partecipazione_id=pid, testo="Il traditore", segreto=True)["obiettivo_id"]
     vista = lambda: part(dettaglio(client, p1, m["id"]), pid)["obiettivi"]  # noqa: E731
     assert [x["id"] for x in vista()] == [o]  # il segreto non arriva affatto
+    _ok(client.patch(f"{M}/obiettivi/{o}", json={"conteggio": 2}, headers=master))
+    assert vista()[0]["conteggio"] == 2 and vista()[0]["spuntato"] is False
+    # D258 (passo 1b): «3 di 3» spunta l'obiettivo (prima del passo 1b non lo spuntava)
     _ok(client.patch(f"{M}/obiettivi/{o}", json={"conteggio": 3}, headers=master))
-    assert vista()[0]["conteggio"] == 3 and vista()[0]["spuntato"] is False  # il conteggio non spunta da sé
+    assert vista()[0]["conteggio"] == 3 and vista()[0]["spuntato"] is True
     _ok(client.patch(f"{M}/obiettivi/{s}", json={"rivelato": True}, headers=master))
     v = vista()
     assert [x["id"] for x in v] == [o, s] and v[1]["segreto"] and v[1]["rivelato"]
@@ -198,9 +201,10 @@ def test_d247_finali_condizioni_fallimento_e_catena(client, master):
     spunta(client, master, obs["Parla"])
     r = chiudi(client, master, pid, fin["Pace"]["id"])
     p = part(r, pid)
-    assert p["stato"] == "chiusa" and p["finale_raggiunto"]["titolo"] == "Pace" and r["successiva"]
-    assert "Il ritorno" in r["note"][0]
-    assert [x["titolare"]["id"] for x in dettaglio(client, master, dopo["id"])["partecipazioni"]] == [KELVIN]
+    assert p["stato"] == "chiusa" and p["finale_raggiunto"]["titolo"] == "Pace"
+    # D259 (passo 1b): la successiva non si apre da sola, è proposta al Master (vedi test_missioni_1b)
+    assert r["successiva"] == {"id": dopo["id"], "titolo": "Il ritorno"} and "Il ritorno" in r["note"][-1]
+    assert dettaglio(client, master, dopo["id"])["partecipazioni"] == []
     chiudi(client, master, pid, fin["Guerra"]["id"], atteso=409)  # già chiusa
     obiettivo(client, master, partecipazione_id=pid, testo="tardi", atteso=409)
     # il fallimento è un finale come gli altri
@@ -211,18 +215,21 @@ def test_d247_finali_condizioni_fallimento_e_catena(client, master):
 
 # ---------------------------------------------------------------- D248
 
-def test_d248_il_tempo_e_di_un_finale_una_volta_per_passaggio(client, master):
+def test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna(client, master):
+    """D248 con D261 (passo 1b): la scadenza è un'ora dell'orologio della campagna, uguale per tutti; prima scalava
+    con il tempo dei titolari, una volta per passaggio."""
     m = crea(client, master, titolo="Corsa")
     finale(client, master, missione_id=m["id"], titolo="Presto", scadenza_s=100)
     finale(client, master, missione_id=m["id"], titolo="Tardi", scadenza_s=1000)
     pid = apri(client, master, m["id"], tipo="gruppo", tid=1)["partecipazione_id"]
     pk = apri(client, master, m["id"], tid=ERIC)["partecipazione_id"]
-    # passano 60 secondi per tre membri del gruppo: la scadenza scala di 60, non di 180
+    # passano 60 secondi per tre membri del gruppo: l'orologio avanza di 60, una volta
     passa(client, master, 60, (KELVIN, 3, 4))
     p = part(dettaglio(client, master, m["id"]), pid)
     assert [f["secondi_rimasti"] for f in p["finali"]] == [40, 940] and p["secondi_trascorsi"] == 60
-    # la partecipazione di Eric (da PG) no: il tempo è passato per gli altri, non per lui
-    assert part(dettaglio(client, master, m["id"]), pk)["secondi_trascorsi"] == 0
+    assert [f["scade_a"] for f in p["finali"]] == [100, 1000]
+    # anche per Eric: l'orologio è uno solo (D261)
+    assert part(dettaglio(client, master, m["id"]), pk)["secondi_trascorsi"] == 60
     passa(client, master, 50)
     p = part(dettaglio(client, master, m["id"]), pid)
     assert [(f["stato"], f["secondi_rimasti"]) for f in p["finali"]] == [("scaduto", 0), ("aperto", 890)]
@@ -240,19 +247,21 @@ def test_d248_il_tempo_e_di_un_finale_una_volta_per_passaggio(client, master):
     assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["stato"] == "aperto"
 
 
-def test_d248_solo_i_titolari(client, master):
+def test_d248_d261_la_scadenza_e_la_stessa_per_chiunque_faccia_passare_il_tempo(client, master):
+    """Prima del passo 1b la scadenza di Eric scalava solo con il tempo di Eric (o del suo gruppo); ora l'orologio è
+    della campagna (D261): il tempo che il Master fa passare per Kelvin, fuori dal gruppo, conta anche per Eric."""
     m = crea(client, master, titolo="Solo Eric")
     finale(client, master, missione_id=m["id"], titolo="F", scadenza_s=100)
     pid = apri(client, master, m["id"], tid=ERIC)["partecipazione_id"]
-    with SessionLocal() as db:  # Kelvin esce dal gruppo: il suo tempo non è più quello di Eric
+    with SessionLocal() as db:
         from app import gruppi
         from app.models import Character
         gruppi.togli(db, db.get(Character, KELVIN))
         db.commit()
     passa(client, master, 30)
-    assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 100
-    passa(client, master, 30, (ERIC,))
     assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 70
+    passa(client, master, 30, (ERIC,))
+    assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 40
 
 
 # ---------------------------------------------------------------- D249
@@ -371,9 +380,8 @@ def test_d252_ricompense_vere_e_resoconto(client, master):
     assert res["segreti_rivelati"] == {"obiettivi": [ob], "finali": []}
     assert res["finali_scaduti"] == [lenta] and res["secondi_impiegati"] == 20
     assert res["incassano"] == [{"tipo": "pg", "id": KELVIN, "nome": "Kelvin"}] and res["capogruppo"] is None
-    # il programma non dà le ricompense da sé (D252: le dà il Master con le rotte che ci sono)
-    k = client.get(f"/api/characters/{KELVIN}", headers=master).json()
-    assert all(o.get("oggetto_id") != vid for o in k["oggetti"])
+    # D262 (passo 1b): la ricompensa con una voce del catalogo è arrivata davvero (prima no); il testo resta un testo
+    assert [(c["voce_id"], c["a"]["id"], c["consegnata"]) for c in res["consegne"]] == [(vid, KELVIN, True)]
 
 
 # ---------------------------------------------------------------- D253

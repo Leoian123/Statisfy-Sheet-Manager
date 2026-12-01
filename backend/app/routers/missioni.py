@@ -1,18 +1,25 @@
-"""Le missioni (D244–D255): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
+"""Le missioni (D244–D267): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
 
 Leggono tutti, ognuno ciò che conosce (D250): il Master tutto, il giocatore solo ciò che i suoi PG conoscono (il resto
-non si manda affatto). Scrive solo il Master (D246). Il giocatore propone una missione con una richiesta (D254).
+non si manda affatto). Scrive solo il Master (D246). Il giocatore propone una missione con una richiesta (D254) e
+condivide con un altro giocatore una missione che tiene (D267).
 
-- `GET /api/missioni`, `GET /api/missioni/{id}`: le missioni (il Master: con partecipazioni, resoconti e chi conosce);
-- `GET /api/missioni/avvisi` (Master): finali scaduti, nessun finale aperto, committenti morti (D248, D249);
+- `GET /api/missioni`, `GET /api/missioni/{id}`: le missioni (il Master: con partecipazioni, resoconti, chi conosce,
+  concessioni, lo storico delle chiuse senza missione e l'ora dell'orologio); le offerte di condivisione;
+- `GET /api/missioni/avvisi` (Master): finali scaduti, nessun finale aperto, committenti morti, missioni successive da
+  confermare (D248, D249, D259);
 - `POST /api/missioni`, `PATCH /api/missioni/{id}`, `DELETE /api/missioni/{id}`: la definizione, con gli allegati;
+- `PUT /api/missioni/{id}/concessioni` (Master): ciò che concede finché è aperta (D253, D264);
 - `POST /api/missioni/{id}/partecipazioni`: un titolare (PG o gruppo) prende la missione;
-  `PATCH /api/missioni/partecipazioni/{pid}` (chi incassa), `DELETE …` (annulla), `POST …/chiudi` (con un finale);
+  `PATCH /api/missioni/partecipazioni/{pid}` (chi incassa), `DELETE …` (annulla), `POST …/chiudi` (con un finale, e le
+  ricompense che arrivano, D262), `POST …/successiva` (la missione successiva: aprirla o scartarla, D259);
+- `POST /api/missioni/partecipazioni/{pid}/condividi`, `GET /api/missioni/offerte`, `POST /api/missioni/offerte/{oid}`:
+  le offerte fra giocatori (D267);
 - `POST /api/missioni/obiettivi`, `PATCH|DELETE /api/missioni/obiettivi/{oid}`: obiettivi del modello o di una
   partecipazione (spuntare, rivelare, contare);
 - `POST /api/missioni/finali`, `PATCH|DELETE /api/missioni/finali/{fid}`: finali, con condizioni, committente,
   ricompense probabili, scadenza, missione successiva;
-- `PUT /api/missioni/conoscenza`: un PG conosce o non conosce un elemento (D250);
+- `PUT /api/missioni/conoscenza`: un PG, o un gruppo, conosce o non conosce un elemento (D250, D266);
 - `POST /api/missioni/proposte`: un giocatore propone una missione per un suo PG (D254); l'esito passa
   dall'unica rotta che applica una decisione, `POST /api/tickets/{id}/decisione`.
 """
@@ -24,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import decisioni
+from .. import decisioni, tempo
 from .. import missioni as MS
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -49,16 +56,26 @@ ERRORI = (MS.MissioneNonTrovata, MS.MissioneInConflitto, MS.MissioneNonValida)
 
 @router.get("")
 def elenco(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Le missioni che chi chiede conosce. Il Master riceve anche gli avvisi."""
-    out = {"missioni": MS.elenco(db, user)}
+    """Le missioni che chi chiede conosce e le offerte di condivisione (D267) dei suoi PG. Il Master riceve anche gli
+    avvisi, le partecipazioni chiuse di missioni eliminate (`storico`, D263) e l'ora dell'orologio della campagna
+    (`ora_gioco`, D261)."""
+    out = {"missioni": MS.elenco(db, user), "offerte": MS.offerte(db, user)}
     if user.role == "master":
         out["avvisi"] = MS.avvisi(db)
+        out["storico"] = MS.storico(db)
+        out["ora_gioco"] = tempo.ora_di_gioco(db)
     return out
 
 
 @router.get("/avvisi", dependencies=master)
 def avvisi(db: Session = Depends(get_db)):
     return {"avvisi": MS.avvisi(db)}
+
+
+@router.get("/offerte")
+def offerte(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Le offerte di condivisione (D267): il Master tutte, il giocatore quelle fatte o ricevute dai suoi PG."""
+    return {"offerte": MS.offerte(db, user)}
 
 
 @router.get("/{mid}")
@@ -69,7 +86,10 @@ def dettaglio(mid: int, user: User = Depends(current_user), db: Session = Depend
         raise _errore(e) from None
 
 
-def _missione_out(db: Session, mid: int, **extra) -> dict:
+def _missione_out(db: Session, mid: int | None, **extra) -> dict:
+    """La missione per il Master; se non c'è più (D263), solo `extra`."""
+    if mid is None:
+        return dict(extra)
     return {**MS.per_master(db, MS.missione(db, mid)), **extra}
 
 
@@ -144,8 +164,9 @@ def annulla(pid: int, db: Session = Depends(get_db)):
 
 @router.post("/partecipazioni/{pid}/chiudi", dependencies=master)
 def chiudi(pid: int, data: MS.ChiusuraIn, db: Session = Depends(get_db)):
-    """La partecipazione si chiude con un finale le cui condizioni sono spuntate (D247), con le ricompense vere (D252).
-    `note` dice della missione successiva."""
+    """La partecipazione si chiude con un finale le cui condizioni sono spuntate (D247), con le ricompense vere (D252)
+    che arrivano davvero (D262: `consegne`). `note` dice delle consegne e della missione successiva proposta
+    (`successiva`: {id, titolo}, da confermare con `…/successiva`, D259)."""
     try:
         p = MS.partecipazione(db, pid)
         esito = MS.chiudi(db, p, data)
@@ -153,6 +174,63 @@ def chiudi(pid: int, data: MS.ChiusuraIn, db: Session = Depends(get_db)):
         raise _errore(e) from None
     db.commit()
     return _missione_out(db, p.missione_id, **esito)
+
+
+@router.post("/partecipazioni/{pid}/successiva", dependencies=master)
+def successiva(pid: int, data: MS.SuccessivaIn, db: Session = Depends(get_db)):
+    """D259: il Master apre la missione successiva proposta dal finale raggiunto (per lo stesso titolare) o la scarta.
+    Ritorna la missione successiva (con `partecipazione_id`, se aperta)."""
+    try:
+        p = MS.partecipazione(db, pid)
+        nuova = MS._successiva_pendente(db, p)
+        q = MS.successiva(db, p, data)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return _missione_out(db, nuova.id, partecipazione_id=q.id if q is not None else None)
+
+
+@router.put("/{mid}/concessioni", dependencies=master)
+def concessioni(mid: int, data: MS.ConcessioniIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D253, D264: ciò che la missione concede finché una partecipazione è aperta (le concessioni, sempre vincolate,
+    e i bonus da cui nascono le passive). `note` dice che cosa è successo a chi la detiene già."""
+    try:
+        note = MS.imposta_concessioni(db, MS.missione(db, mid), data, applicata_da=user.id)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return _missione_out(db, mid, note=note)
+
+
+@router.post("/partecipazioni/{pid}/condividi", status_code=201)
+def condividi(pid: int, data: MS.CondivisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D267: un giocatore offre la missione che un suo PG tiene al PG di un altro giocatore. Ritorna l'offerta."""
+    try:
+        o = MS.condividi(db, user, MS.partecipazione(db, pid), data)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return MS._offerta_api(db, o)
+
+
+class DecisioneOffertaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    esito: Literal["accetta", "rifiuta", "ritira"]
+
+
+@router.post("/offerte/{oid}")
+def decidi_offerta(oid: int, data: DecisioneOffertaIn, user: User = Depends(current_user),
+                   db: Session = Depends(get_db)):
+    """D267: il giocatore del PG che riceve l'offerta la accetta (nasce la sua partecipazione) o la rifiuta; chi
+    l'ha fatta la ritira. Il Master può tutto. Ritorna l'offerta."""
+    try:
+        o = MS._offerta(db, oid)
+        {"accetta": MS.accetta_offerta, "rifiuta": MS.rifiuta_offerta, "ritira": MS.ritira_offerta}[data.esito](
+            db, user, o)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return MS._offerta_api(db, o)
 
 
 def _mid_di(db: Session, el) -> int:

@@ -200,9 +200,11 @@ def imposta_membri(db: Session, g: Gruppo, chi: list) -> list[dict]:
     gruppo, e porta le sue (`allinea`). Ritorna [{nome, da}] di chi è passato da un altro gruppo."""
     voluti = {(SI.COLONNA[type(p)], p.id): p for p in chi}
     spostati = []
+    usciti = []
     for m in _righe(db, g):
         k = next((c, getattr(m, c)) for c in SI.MODELLO if getattr(m, c) is not None)
         if k not in voluti:
+            usciti.append(_portatore_di(db, m))
             db.delete(m)
         else:
             voluti.pop(k)
@@ -218,7 +220,14 @@ def imposta_membri(db: Session, g: Gruppo, chi: list) -> list[dict]:
     SI.controlla_mantenuti(db)
     if voluti:
         allinea(db, g)
+    _missioni_cambiate(db, usciti + list(voluti.values()))
     return spostati
+
+
+def _missioni_cambiate(db: Session, chi: list) -> None:
+    """D253: chi entra in un gruppo o ne esce riceve o perde ciò che concedono le missioni aperte del gruppo."""
+    from . import missioni  # import locale: le missioni usano i gruppi
+    missioni.membri_cambiati(db, [p for p in chi if p is not None])
 
 
 def imposta_capogruppo(db: Session, g: Gruppo, p) -> None:
@@ -244,17 +253,22 @@ def togli(db: Session, p) -> Gruppo | None:
     db.delete(m)
     db.flush()
     SI.controlla_mantenuti(db)
+    _missioni_cambiate(db, [p])
     return g
 
 
 def elimina(db: Session, g: Gruppo) -> None:
     """Il gruppo non c'è più: i suoi membri non sono più in nessun gruppo (e quindi non più insieme fuori dagli
-    scontri)."""
+    scontri). Le sue missioni aperte se ne vanno, le chiuse restano come storia (D263)."""
+    from . import missioni  # import locale: le missioni usano i gruppi
+    missioni.titolare_eliminato(db, gruppo=g)
     for m in _righe(db, g):
         db.delete(m)
+    db.flush()  # prima i membri, poi il gruppo
     db.delete(g)
     db.flush()
     SI.controlla_mantenuti(db)
+    db.expire_all()  # D263: il database ha svuotato il gruppo nelle partecipazioni chiuse (SET NULL)
 
 
 def seed(db: Session, pg: list[Character]) -> Gruppo | None:

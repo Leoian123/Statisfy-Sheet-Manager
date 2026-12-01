@@ -42,7 +42,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import gesto as G
-from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, risorse, rules, status
+from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, risorse, rules, status, tempo
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -317,6 +317,10 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     tabelle presa da `pull` (D228)."""
     tabelle = state.get("_tabelle")
     push(db, state, utente, caricati, scontro_id=s.id)
+    # D261: ogni round passato è tempo del tavolo (6 secondi, `rules.TURNO_SECONDI`): l'orologio della campagna avanza
+    round_passati = int(rules.num(state.get("round")) or 1) - int(rules.num((before or {}).get("round")) or 1)
+    if before is not None and round_passati > 0:
+        tempo.avanza_orologio(db, round_passati * rules.TURNO_SECONDI)
     if before is not None:
         hist = list(s.history or [])
         hist.append({"stato": before, "tabelle": tabelle} if tabelle is not None else before)

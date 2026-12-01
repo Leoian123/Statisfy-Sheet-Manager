@@ -1,4 +1,4 @@
-"""Le missioni (D244–D255, revisione 0060; scelte tecniche 3850–3949). È **il solo modulo che legge e scrive** le
+"""Le missioni (D244–D267, revisioni 0060 e 0061; scelte tecniche 3850–3949). È **il solo modulo che legge e scrive** le
 tabelle `missione*`: le rotte (routers/missioni.py), il diario (routers/journal.py), il tempo (app/tempo.py) e le
 richieste (app/decisioni.py) passano da qui. Tutto per id, mai per nome.
 
@@ -15,31 +15,42 @@ si rifà). Vuoti = senza limite.
 committente (un PG, un PNG, il Mondo o nessuno: D246), le ricompense probabili, ed è visibile o segreto come un
 obiettivo. Anche il fallimento è un finale (`fallimento`). **Si chiude una partecipazione con un finale**
 (`chiudi`) solo se le sue condizioni sono tutte spuntate e il finale non è scaduto: è il Master che chiude, perché alla
-chiusura sceglie le ricompense vere (D252). Un finale può aprire la missione successiva per lo stesso titolare.
-Ogni finale può avere una scadenza in tempo di gioco: **i secondi rimasti scalano con il tempo che passa per il
-titolare** (`_passa_tempo`, una reazione al passaggio di app/tempo.py: una volta per passaggio, anche se passano in
-tanti). A zero si chiude solo quel finale («scaduto»); niente fallisce da solo. Il Master riceve gli avvisi
-(`avvisi`): finale scaduto, nessun finale aperto (più evidente), committente morto o sparito (D249).
+chiusura sceglie le ricompense vere (D252, D257). Un finale può proporre la missione successiva: chiuso, è un avviso
+(«pronta la missione successiva») e il Master la apre, anche dopo averla ritoccata (`successiva`, D259).
+Ogni finale può avere una scadenza in tempo di gioco, **un'ora dell'orologio della campagna** (D261, `scade_a`:
+all'apertura l'ora di allora più la scadenza), uguale per tutti. Ogni volta che l'orologio si muove
+(app/tempo.py, `avanza_orologio`) i finali la cui ora è passata sono scaduti (`_scadenze`): si chiude solo quel
+finale; niente fallisce da solo. Il Master riceve gli avvisi (`avvisi`): finale scaduto, nessun finale aperto (più
+evidente), committente morto o sparito (D249), missione successiva da confermare (D259).
 
-**Chi conosce (D250).** Senza righe di `missione_conoscenza` vale la regola di partenza: una missione la conoscono i
-PG titolari di una sua partecipazione (il PG, o i PG membri del gruppo), il PG che l'ha aperta e, se è pubblica,
-tutti; un obiettivo o un finale li conosce chi conosce la sua missione (modello) o chi è titolare della sua
-partecipazione, ma uno segreto nessuno finché il Master non lo rivela. Una riga dice per un PG «conosce» o «non
-conosce» e vince sulla regola («tutti tranne lui»). Al giocatore arriva solo ciò che i suoi PG conoscono: il resto non
-si manda affatto.
+**Chi conosce (D250, D266).** Senza righe di `missione_conoscenza` vale la regola di partenza: una missione la
+conoscono i PG titolari di una sua partecipazione (il PG, o i PG membri del gruppo), il PG che l'ha aperta e, se è
+pubblica, tutti; un obiettivo o un finale li conosce chi conosce la sua missione (modello) o chi è titolare della sua
+partecipazione, ma uno segreto nessuno finché il Master non lo rivela. Una riga dice per un PG, o per i membri di un
+gruppo, «conosce» o «non conosce» e vince sulla regola («tutti tranne lui»); quella del PG vince su quella del suo
+gruppo. Al giocatore arriva solo ciò che i suoi PG conoscono: il resto non si manda affatto.
 
 **Chi incassa (D251).** All'apertura e alla chiusura si fotografano i membri del titolare (`missione_membro`). Se il
 party di un gruppo è cambiato, alla chiusura il Master sceglie se incassano i membri all'apertura o quelli alla
 chiusura (`incassano`). Ogni ricompensa è «per ciascuno» o «una sola» (al capogruppo del gruppo, app/gruppi.py).
 
-**Ricompense (D252).** Le probabili sono un indizio (rarità, un testo, una voce del catalogo facoltativa). Alla
-chiusura il Master registra quelle vere; il programma registra nel resoconto ciò che servirà alla valutazione:
-obiettivi fatti, segreti rivelati, finali scaduti, tempo impiegato, chi incassa. **Non le dà da sé**: darle è una
-concessione da una fonte (D112), e le rotte per dare un oggetto, un titolo, un talento ci sono già.
+**Ricompense (D252, D262).** Le probabili sono un indizio (rarità, un testo, una voce del catalogo facoltativa). Alla
+chiusura il Master sceglie quelle vere, e **quelle con una voce del catalogo arrivano davvero**: a ciascuno di chi
+incassa, o una sola al capogruppo (o al PG titolare), con il `dai` del modulo di quel tipo di voce
+(`richieste_catalogo.dai_voce`: la stessa strada di una richiesta accettata). Un testo resta un testo. Il resoconto
+registra ciò che servirà alla valutazione: obiettivi fatti, segreti rivelati, finali scaduti, tempo impiegato, chi
+incassa, che cosa è stato consegnato.
 
-**Concessioni temporanee (D253): punto di estensione.** Le concessioni hanno per fonte una voce del catalogo
-(`concessione.fonte_id`), e una missione non lo è. `titolari_aperti` dice già chi «detiene» una missione aperta (la
-funzione che `concessioni.registra_fonte` chiederebbe); il resto aspetta la risposta dell'autore (DA_RIVEDERE).
+**Concessioni temporanee (D253, D264).** Una missione è una fonte di concessioni **fuori dal catalogo**
+(`concessione.missione_id`, app/concessioni.py): le sue passive e i suoi status valgono per chi detiene una sua
+partecipazione aperta (i membri del titolare, `titolari_aperti`), finché resta aperta (D124: «finché l'origine lo
+mantiene»). Si aprono e si chiudono con la partecipazione (`_riallinea`).
+
+**La storia (D263).** Eliminati la missione, il PG o il gruppo, le partecipazioni chiuse restano con i nomi di
+allora; le aperte se ne vanno con loro (`titolare_eliminato`, `elimina`).
+
+**Condividere (D267).** Un giocatore offre una missione che tiene al PG di un altro giocatore (`condividi`); quello
+la accetta e ha la sua partecipazione, copiata da quella di chi la offre con ciò che lui conosce (`accetta_offerta`).
 
 **Chi propone (D254).** Il giocatore propone una missione per un suo PG con una richiesta di decisione `missione`;
 il Master la accetta (anche modificata): la missione nasce con origine il PG, con una partecipazione aperta per lui,
@@ -53,14 +64,15 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, event, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from . import concessioni as CN
 from . import decisioni, gruppi, rules
 from . import status_istanze as SI
-from .models import (Campaign, Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato, MissioneCondizione,
-                     MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo, MissionePartecipazione,
-                     MissioneRicompensa, Npc, Ticket, User, Voce)
+from .models import (Campaign, Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
+                     MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
+                     MissioneOfferta, MissionePartecipazione, MissioneRicompensa, Npc, Ticket, User, Voce)
 
 TITOLO_MAX = 120
 TESTO_MAX = 300
@@ -74,6 +86,7 @@ QUANTITA_MAX = 10 ** 6
 SCADENZA_MAX = 100 * 365 * 24 * 3600  # cento anni di gioco, in secondi
 TIPO_DECISIONE = "missione"
 APERTA, CHIUSA = "aperta", "chiusa"
+TIPO_FONTE = "missione"  # D264: il tipo di fonte di concessioni fuori dal catalogo (app/concessioni.py)
 
 
 class MissioneNonValida(ValueError):
@@ -90,6 +103,18 @@ class MissioneInConflitto(ValueError):
 
 def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _ora_gioco(db: Session) -> int:
+    """L'ora dell'orologio della campagna (D261), da app/tempo.py."""
+    from . import tempo  # import locale: il tempo carica le missioni per la reazione all'orologio
+    return tempo.ora_di_gioco(db)
+
+
+def _calendario(secondi: int | None) -> dict | None:
+    """Un'ora di gioco come la dirà il calendario (D261, contratto: app/tempo.py, `calendario`)."""
+    from . import tempo
+    return tempo.calendario(secondi) if secondi is not None else None
 
 
 # ---------------------------------------------------------------- i dati in ingresso (le rotte li validano)
@@ -212,7 +237,8 @@ class FinaleIn(BaseModel):
 
 class FinaleModifica(BaseModel):
     """Cambiano solo i campi indicati. `secondi_rimasti`: il Master corregge il tempo che resta (in una
-    partecipazione); `scadenza_vista`: ha visto l'avviso del finale scaduto."""
+    partecipazione: la scadenza diventa l'ora di adesso più questi secondi, D261); `scadenza_vista`: ha visto
+    l'avviso del finale scaduto."""
     model_config = ConfigDict(extra="forbid")
     titolo: str | None = Field(None, min_length=1, max_length=TITOLO_MAX)
     descrizione: str | None = Field(None, max_length=DESCRIZIONE_MAX)
@@ -238,14 +264,40 @@ class ChiusuraIn(BaseModel):
 
 
 class ConoscenzaIn(BaseModel):
-    """Il PG conosce (vero) o non conosce (falso) una missione, un obiettivo o un finale (esattamente uno); null =
-    torna la regola di partenza (D250)."""
+    """Il PG (`pg_id`), o i membri di un gruppo (`gruppo_id`, D266: uno dei due), conoscono (vero) o non conoscono
+    (falso) una missione, un obiettivo o un finale (esattamente uno); null = torna la regola di partenza (D250)."""
     model_config = ConfigDict(extra="forbid")
-    pg_id: int
+    pg_id: int | None = None
+    gruppo_id: int | None = None
     missione_id: int | None = None
     obiettivo_id: int | None = None
     finale_id: int | None = None
     conosce: bool | None
+
+
+class SuccessivaIn(BaseModel):
+    """La missione successiva proposta dal finale raggiunto (D259): il Master la apre per lo stesso titolare
+    (`apri` vero, con chi incassa per un gruppo) o la scarta (falso)."""
+    model_config = ConfigDict(extra="forbid")
+    apri: bool
+    incassano: Literal["apertura", "chiusura"] | None = None
+
+
+class ConcessioniIn(BaseModel):
+    """Ciò che una missione concede finché è aperta (D253, D264): le righe come per ogni fonte (`concessioni`,
+    l'elenco intero) e/o dei bonus da cui nascono le passive (`bonus`), come nell'editor di una fonte. Sempre
+    vincolate: valgono solo finché la partecipazione è aperta (D124)."""
+    model_config = ConfigDict(extra="forbid")
+    concessioni: list[CN.RigaIn] | None = Field(None, max_length=CN.MAX_RIGHE)
+    bonus: list[CN.BonusIn] | None = Field(None, max_length=CN.MAX_BONUS)
+
+
+class CondivisioneIn(BaseModel):
+    """D267: il PG del giocatore (`da_pg_id`, titolare o membro del gruppo titolare) offre la partecipazione al PG di
+    un altro giocatore (`a_pg_id`)."""
+    model_config = ConfigDict(extra="forbid")
+    da_pg_id: int
+    a_pg_id: int
 
 
 # ---------------------------------------------------------------- lettura
@@ -323,23 +375,26 @@ def _allegati(db: Session, m: Missione) -> list[MissioneAllegato]:
                            .order_by(MissioneAllegato.ordine, MissioneAllegato.id)))
 
 
-def titolare(db: Session, p: MissionePartecipazione) -> Character | Gruppo:
-    return db.get(Character, p.pg_id) if p.pg_id is not None else db.get(Gruppo, p.gruppo_id)
+def titolare(db: Session, p: MissionePartecipazione) -> Character | Gruppo | None:
+    """Il PG o il gruppo titolare; None per una partecipazione chiusa il cui titolare non c'è più (D263)."""
+    if p.pg_id is not None:
+        return db.get(Character, p.pg_id)
+    return db.get(Gruppo, p.gruppo_id) if p.gruppo_id is not None else None
 
 
 def membri_del_titolare(db: Session, p: MissionePartecipazione) -> list:
     """I portatori del titolare adesso: il PG, o i membri del gruppo (PG, PNG, esemplari)."""
     t = titolare(db, p)
-    return [t] if isinstance(t, Character) else gruppi.membri(db, t)
+    return [] if t is None else [t] if isinstance(t, Character) else gruppi.membri(db, t)
 
 
-def _pg_titolari(db: Session, p: MissionePartecipazione) -> set[int]:
-    return {x.id for x in membri_del_titolare(db, p) if isinstance(x, Character)}
+def _nome_titolare(t) -> str:
+    return (t.name if isinstance(t, Character) else t.nome)[:TITOLO_MAX] if t is not None else ""
 
 
 def titolari_aperti(db: Session, m: Missione) -> list:
-    """**Punto di estensione di D253**: i portatori che detengono la missione adesso (i membri dei titolari delle sue
-    partecipazioni aperte). È ciò che `concessioni.registra_fonte` chiederebbe a una missione fonte."""
+    """Chi detiene la missione adesso (D253): i membri dei titolari delle sue partecipazioni aperte, una volta sola.
+    È ciò che la missione dice alle concessioni come fonte (`_detentori`)."""
     out, visti = [], set()
     for p in partecipazioni(db, m):
         if p.stato != APERTA:
@@ -377,20 +432,31 @@ class _Lettore:
     def __init__(self, db: Session, pgs: list[Character]):
         self.db, self.pgs = db, pgs
         self.gruppo = {pg.id: (g.id if (g := gruppi.gruppo_di(db, pg)) is not None else None) for pg in pgs}
-        self.righe: dict[tuple[str, int, int], bool] = {}
+        # (elemento, id, ("pg" | "gruppo", id)) -> conosce
+        self.righe: dict[tuple[str, int, tuple[str, int]], bool] = {}
         ids = [pg.id for pg in pgs]
+        gids = [g for g in self.gruppo.values() if g is not None]
         if ids:
-            for r in db.scalars(select(MissioneConoscenza).where(MissioneConoscenza.pg_id.in_(ids))):
+            for r in db.scalars(select(MissioneConoscenza).where(or_(MissioneConoscenza.pg_id.in_(ids),
+                                                                     MissioneConoscenza.gruppo_id.in_(gids or [-1])))):
+                chi = ("pg", r.pg_id) if r.pg_id is not None else ("gruppo", r.gruppo_id)
                 for k in ("missione_id", "obiettivo_id", "finale_id"):
                     if getattr(r, k) is not None:
-                        self.righe[(k, getattr(r, k), r.pg_id)] = r.conosce
+                        self.righe[(k, getattr(r, k), chi)] = r.conosce
+
+    def riga(self, chiave: str, eid: int, pg: Character) -> bool | None:
+        """La riga che vale per il PG (D250, D266): la sua; altrimenti quella del suo gruppo; None = la regola."""
+        r = self.righe.get((chiave, eid, ("pg", pg.id)))
+        if r is None and self.gruppo.get(pg.id) is not None:
+            r = self.righe.get((chiave, eid, ("gruppo", self.gruppo[pg.id])))
+        return r
 
     def tiene(self, pg: Character, p: MissionePartecipazione) -> bool:
         """Il PG è (o è fra) il titolare della partecipazione, adesso."""
         return p.pg_id == pg.id or (p.gruppo_id is not None and self.gruppo.get(pg.id) == p.gruppo_id)
 
     def conosce_missione(self, pg: Character, m: Missione) -> bool:
-        r = self.righe.get(("missione_id", m.id, pg.id))
+        r = self.riga("missione_id", m.id, pg)
         if r is not None:
             return r
         if m.pubblica or m.origine_pg_id == pg.id:
@@ -400,7 +466,7 @@ class _Lettore:
     def _conosce_elemento(self, pg: Character, chiave: str, el, m: Missione) -> bool:
         if not self.conosce_missione(pg, m):
             return False
-        r = self.righe.get((chiave, el.id, pg.id))
+        r = self.riga(chiave, el.id, pg)
         if r is not None:
             return r
         if el.segreto and el.rivelato_at is None:
@@ -505,14 +571,21 @@ def _stato_finale(f: MissioneFinale) -> str:
     return "raggiunto" if f.raggiunto_at else "scaduto" if f.scaduto_at else "aperto"
 
 
-def _finale_api(db: Session, f: MissioneFinale, missioni_note=None) -> dict:
+def _secondi_rimasti(f: MissioneFinale, ora: int) -> int | None:
+    """Quanto manca alla scadenza, dall'orologio della campagna (D261); None senza scadenza o per un modello."""
+    return max(0, f.scade_a - ora) if f.scade_a is not None else None
+
+
+def _finale_api(db: Session, f: MissioneFinale, missioni_note=None, ora: int | None = None) -> dict:
     cond = _condizioni(db, f)
     succ = db.get(Missione, f.apre_missione_id) if f.apre_missione_id is not None else None
     if succ is not None and missioni_note is not None and succ.id not in missioni_note:
         succ = None  # il giocatore non sa nulla della missione successiva che non conosce
+    ora = _ora_gioco(db) if ora is None else ora
     return {"id": f.id, "titolo": f.titolo, "descrizione": f.descrizione, "ordine": f.ordine,
             "fallimento": f.fallimento, "committente": _committente_api(db, f), "segreto": f.segreto,
-            "rivelato": f.rivelato_at is not None, "scadenza_s": f.scadenza_s, "secondi_rimasti": f.secondi_rimasti,
+            "rivelato": f.rivelato_at is not None, "scadenza_s": f.scadenza_s, "scade_a": f.scade_a,
+            "secondi_rimasti": _secondi_rimasti(f, ora), "calendario": _calendario(f.scade_a),
             "stato": _stato_finale(f), "scadenza_vista": f.scadenza_vista,
             "condizioni": [o.id for o in cond],
             "pronto": _stato_finale(f) == "aperto" and all(o.spuntato_at for o in cond),
@@ -524,15 +597,27 @@ def _membri_api(db: Session, p: MissionePartecipazione, momento: str) -> list[di
     out = []
     for r in db.scalars(select(MissioneMembro).where(MissioneMembro.partecipazione_id == p.id,
                                                      MissioneMembro.momento == momento).order_by(MissioneMembro.id)):
-        col = next(c for c in SI.MODELLO if getattr(r, c) is not None)
-        out.append({"tipo": {"pg_id": "pg", "npc_id": "npc", "creatura_id": "creatura"}[col], "id": getattr(r, col),
-                    "nome": r.nome})
+        col = next((c for c in SI.MODELLO if getattr(r, c) is not None), None)
+        out.append({"tipo": {"pg_id": "pg", "npc_id": "npc", "creatura_id": "creatura"}[col] if col else "assente",
+                    "id": getattr(r, col) if col else None, "nome": r.nome})  # D263: senza id, non c'è più
     return out
+
+
+def _titolare_api(db: Session, p: MissionePartecipazione) -> dict:
+    if p.pg_id is None and p.gruppo_id is None:  # D263: il titolare non c'è più
+        return {"tipo": "assente", "id": None, "nome": p.titolare_nome, "presente": False}
+    return _entita(db, "pg" if p.pg_id is not None else "gruppo", p.pg_id or p.gruppo_id)
+
+
+def _secondi_trascorsi(p: MissionePartecipazione, ora: int) -> int:
+    """Il tempo impiegato (D252, D261): dall'apertura alla chiusura, o a adesso."""
+    return max(0, (p.chiusa_ora if p.chiusa_ora is not None else ora) - p.aperta_ora)
 
 
 def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None) -> dict:
     """`filtro` = (lettore, missione, missioni note) per il giocatore: solo gli obiettivi e i finali che conosce."""
     t = titolare(db, p)
+    ora = _ora_gioco(db)
     obs = obiettivi_di(db, partecipazione_id=p.id)
     fins = finali_di(db, partecipazione_id=p.id)
     note_ids = None
@@ -542,13 +627,15 @@ def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None) -> 
         fins = [f for f in fins if let.qualcuno(let.conosce_finale, f, m)]
     raggiunto = next((f for f in finali_di(db, partecipazione_id=p.id) if f.raggiunto_at), None)
     capo = gruppi.capogruppo(db, t) if isinstance(t, Gruppo) else None
-    out = {"id": p.id, "missione_id": p.missione_id,
-           "titolare": _entita(db, "pg" if p.pg_id is not None else "gruppo", p.pg_id or p.gruppo_id),
+    out = {"id": p.id, "missione_id": p.missione_id, "missione_titolo": p.missione_titolo,
+           "titolare": _titolare_api(db, p),
            "stato": p.stato, "aperta_at": p.aperta_at, "chiusa_at": p.chiusa_at,
-           "secondi_trascorsi": p.secondi_trascorsi, "incassano": p.incassano,
+           "aperta_ora": p.aperta_ora, "chiusa_ora": p.chiusa_ora,
+           "secondi_trascorsi": _secondi_trascorsi(p, ora), "incassano": p.incassano,
            "capogruppo": gruppi.chiave_api(capo) if capo is not None else None,
+           "successiva": p.successiva,
            "obiettivi": [_obiettivo_api(o) for o in obs],
-           "finali": [_finale_api(db, f, note_ids) for f in fins],
+           "finali": [_finale_api(db, f, note_ids, ora) for f in fins],
            "finale_raggiunto": ({"id": raggiunto.id, "titolo": raggiunto.titolo, "fallimento": raggiunto.fallimento}
                                 if raggiunto is not None and (filtro is None or raggiunto in fins) else None),
            "membri_apertura": _membri_api(db, p, "apertura"), "membri_chiusura": _membri_api(db, p, "chiusura"),
@@ -585,9 +672,11 @@ def per_master(db: Session, m: Missione) -> dict:
     return {**_base_api(db, m), "obiettivi": [_obiettivo_api(o) for o in obs],
             "finali": [_finale_api(db, f) for f in fins],
             "partecipazioni": [_partecipazione_api(db, p) for p in pars],
-            "conoscenza": [{"id": r.id, "pg": _entita(db, "pg", r.pg_id), "missione_id": r.missione_id,
-                            "obiettivo_id": r.obiettivo_id, "finale_id": r.finale_id, "conosce": r.conosce}
-                           for r in righe]}
+            "conoscenza": [{"id": r.id, "pg": _entita(db, "pg", r.pg_id) if r.pg_id is not None else None,
+                            "gruppo": _entita(db, "gruppo", r.gruppo_id) if r.gruppo_id is not None else None,
+                            "missione_id": r.missione_id, "obiettivo_id": r.obiettivo_id, "finale_id": r.finale_id,
+                            "conosce": r.conosce} for r in righe],
+            "concessioni": CN.di_esterna(db, _fonte(db, m))}
 
 
 def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[int] | None = None) -> dict | None:
@@ -722,9 +811,50 @@ def modifica(db: Session, m: Missione, dati: MissioneModifica) -> Missione:
 
 
 def elimina(db: Session, m: Missione) -> None:
-    """La missione non c'è più, con le sue partecipazioni (anche chiuse) e tutto ciò che le riguarda. Un finale di
-    un'altra missione che la apriva non apre più nulla."""
+    """La missione non c'è più (D263): le partecipazioni aperte se ne vanno (e con loro ciò che la missione concedeva,
+    D253), quelle chiuse restano come storia, con il titolo di allora. Il modello, le concessioni e chi conosce se ne
+    vanno con lei. Un finale di un'altra missione che la apriva non apre più nulla."""
+    aperte = [p for p in partecipazioni(db, m) if p.stato == APERTA]
+    for p in partecipazioni(db, m):
+        p.missione_titolo = m.titolo[:TITOLO_MAX]
+    for p in aperte:
+        annulla(db, p)
     db.delete(m)
+    db.flush()
+    db.expire_all()  # il database ha svuotato le colonne (SET NULL): la sessione le rilegga
+
+
+@event.listens_for(Session, "before_flush")
+def _eliminati(session: Session, _ctx, _instances) -> None:
+    """**Punto unico di D263**: chiunque elimini un PG, un gruppo o una missione (una rotta, un test, uno script), al
+    salvataggio le partecipazioni aperte di cui era titolare (o della missione) se ne vanno, e quelle chiuse tengono
+    il nome di allora: il database poi svuota le colonne (SET NULL). Chi vuole anche togliere subito ai membri ciò
+    che la missione concedeva chiama prima `titolare_eliminato` (il gruppo) o `elimina` (la missione)."""
+    via = [o for o in session.deleted if isinstance(o, (Character, Gruppo, Missione))]
+    if not via:
+        return
+    with session.no_autoflush:
+        for o in via:
+            col = {Character: MissionePartecipazione.pg_id, Gruppo: MissionePartecipazione.gruppo_id,
+                   Missione: MissionePartecipazione.missione_id}[type(o)]
+            # subito, prima che il salvataggio elimini il titolare (e il database svuoti la colonna di una aperta)
+            session.execute(delete(MissionePartecipazione).where(col == o.id, MissionePartecipazione.stato == APERTA)
+                            .execution_options(synchronize_session="fetch"))
+            nome = {"missione_titolo": o.titolo[:TITOLO_MAX]} if isinstance(o, Missione) \
+                else {"titolare_nome": _nome_titolare(o)}
+            session.execute(update(MissionePartecipazione).where(col == o.id).values(**nome)
+                            .execution_options(synchronize_session="fetch"))
+
+
+def titolare_eliminato(db: Session, *, pg: Character | None = None, gruppo: Gruppo | None = None) -> None:
+    """**Il PG o il gruppo sta per essere eliminato** (D263): le sue partecipazioni aperte se ne vanno (con ciò che
+    concedevano ai membri), quelle chiuse restano con il nome di allora. La chiama chi elimina, prima di farlo."""
+    col = MissionePartecipazione.pg_id if pg is not None else MissionePartecipazione.gruppo_id
+    t = pg if pg is not None else gruppo
+    for p in list(db.scalars(select(MissionePartecipazione).where(col == t.id))):
+        p.titolare_nome = _nome_titolare(t)
+        if p.stato == APERTA:
+            annulla(db, p)
     db.flush()
 
 
@@ -745,10 +875,36 @@ def _copia_ricompense(db: Session, da: list[MissioneRicompensa], **verso) -> Non
                                   quantita=r.quantita, per_ciascuno=r.per_ciascuno, **verso))
 
 
-def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None) -> MissionePartecipazione:
+def _pieno(o: MissioneObiettivo) -> bool:
+    """D258: un obiettivo a conteggio arrivato al numero («3 di 3») è fatto."""
+    return o.conteggio_totale is not None and o.conteggio >= o.conteggio_totale
+
+
+def _ha_concessioni(db: Session, mid: int | None) -> bool:
+    return mid is not None and mid in CN.esterne_che_concedono(db, TIPO_FONTE)
+
+
+def _riallinea(db: Session, chi: list, mid: int | None) -> None:
+    """D253: ciò che la missione concede comincia o smette di valere per questi portatori (una partecipazione aperta,
+    chiusa o tolta, un membro entrato o uscito). Gli status vincolati si leggono da sé; le abilità chiedono le loro
+    istanze (`concessioni.allinea`). Solo se la missione concede qualcosa."""
+    if not _ha_concessioni(db, mid):
+        return
+    for x in chi:
+        if isinstance(x, (Character, Npc)):
+            CN.allinea(db, x)
+
+
+def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, *,
+         da: MissionePartecipazione | None = None, conosciuto=None) -> MissionePartecipazione:
     """**Un titolare prende la missione** (D244): nasce la partecipazione, con la copia degli obiettivi e dei finali
-    modello (con le loro condizioni e ricompense; ogni scadenza parte piena) e l'istantanea dei membri. Rifiutata se
-    un limite è raggiunto."""
+    modello (con le loro condizioni e ricompense; ogni scadenza è l'ora di adesso più la sua durata, D261; un
+    obiettivo a conteggio già pieno nasce spuntato, D258) e l'istantanea dei membri. Rifiutata se un limite è
+    raggiunto. Ciò che la missione concede comincia a valere per i membri (D253).
+    **Da una partecipazione (D267)**: con `da` la copia viene da lì e non dal modello, con il progresso da rifare
+    (niente spunte, conteggi a zero) e le stesse scadenze (un'ora dell'orologio, uguale per tutti); `conosciuto(el)`
+    dice se chi la condivide conosce l'obiettivo o il finale: chi riceve conosce ciò che conosce lui, il resto arriva
+    come un segreto non rivelato."""
     x = db.get(Character if t.tipo == "pg" else Gruppo, t.id)
     if x is None:
         raise MissioneNonValida(f"Titolare non trovato: {t.tipo} {t.id}.")
@@ -759,32 +915,42 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None) 
                                   f"{m.max_per_titolare} volte, il massimo per lo stesso titolare.")
     if m.max_chiusure is not None and _chiusure_riuscite(db, m) >= m.max_chiusure:
         raise MissioneInConflitto(f"«{m.titolo}» è già stata chiusa {m.max_chiusure} volte, il massimo.")
-    ora = _ora()
-    p = MissionePartecipazione(missione_id=m.id, stato=APERTA, aperta_at=ora, incassano=incassano,
+    ora, adesso = _ora(), _ora_gioco(db)
+    p = MissionePartecipazione(missione_id=m.id, stato=APERTA, aperta_at=ora, aperta_ora=adesso, incassano=incassano,
+                               missione_titolo=m.titolo[:TITOLO_MAX], titolare_nome=_nome_titolare(x),
                                **{"pg_id" if t.tipo == "pg" else "gruppo_id": x.id})
     db.add(p)
     db.flush()
+    sorgente = {"missione_id": m.id} if da is None else {"partecipazione_id": da.id}
+
+    def segreto(el) -> bool:  # D267: ciò che chi condivide non conosce arriva come un segreto non rivelato
+        return el.segreto if da is None else not conosciuto(el)
     copie: dict[int, int] = {}
-    for o in obiettivi_di(db, missione_id=m.id):
+    for o in obiettivi_di(db, **sorgente):
         c = MissioneObiettivo(partecipazione_id=p.id, ordine=o.ordine, testo=o.testo,
-                              conteggio_totale=o.conteggio_totale, conteggio=o.conteggio, segreto=o.segreto,
-                              creato_at=ora)
+                              conteggio_totale=o.conteggio_totale, conteggio=o.conteggio if da is None else 0,
+                              segreto=segreto(o), creato_at=ora)
+        if da is None and _pieno(c):
+            c.spuntato_at = ora  # D258
         db.add(c)
         db.flush()
         copie[o.id] = c.id
-    for f in finali_di(db, missione_id=m.id):
+    for f in finali_di(db, **sorgente):
+        scade = (adesso + f.scadenza_s if f.scadenza_s is not None else None) if da is None else f.scade_a
         c = MissioneFinale(partecipazione_id=p.id, ordine=f.ordine, titolo=f.titolo, descrizione=f.descrizione,
                            fallimento=f.fallimento, committente_pg_id=f.committente_pg_id,
                            committente_npc_id=f.committente_npc_id, committente_mondo=f.committente_mondo,
-                           committente_nome=f.committente_nome, segreto=f.segreto, scadenza_s=f.scadenza_s,
-                           secondi_rimasti=f.scadenza_s, apre_missione_id=f.apre_missione_id)
+                           committente_nome=f.committente_nome, segreto=segreto(f), scadenza_s=f.scadenza_s,
+                           scade_a=scade, apre_missione_id=f.apre_missione_id)
         db.add(c)
         db.flush()
         for o in _condizioni(db, f):
             db.add(MissioneCondizione(finale_id=c.id, obiettivo_id=copie[o.id]))
         _copia_ricompense(db, _ricompense(db, finale_id=f.id), finale_id=c.id)
     db.flush()
-    _fotografa(db, p, "apertura")
+    chi = _fotografa(db, p, "apertura")
+    _scadenze(db, adesso, [p])
+    _riallinea(db, chi, m.id)
     return p
 
 
@@ -796,9 +962,12 @@ def modifica_partecipazione(db: Session, p: MissionePartecipazione, incassano: s
 
 
 def annulla(db: Session, p: MissionePartecipazione) -> None:
-    """Il Master toglie una partecipazione aperta per errore, con i suoi obiettivi e finali."""
+    """Il Master toglie una partecipazione aperta per errore, con i suoi obiettivi e finali; ciò che la missione
+    concedeva ai membri smette di valere (D253)."""
+    chi, mid = membri_del_titolare(db, p), p.missione_id
     db.delete(p)
     db.flush()
+    _riallinea(db, chi, mid)
 
 
 def _salva_ricompense(db: Session, righe: list[RicompensaIn], **verso) -> None:
@@ -825,16 +994,71 @@ def _resoconto(db: Session, p: MissionePartecipazione, f: MissioneFinale, incass
             "segreti_rivelati": {"obiettivi": [o.id for o in obs if o.segreto and o.rivelato_at],
                                  "finali": [x.id for x in fins if x.segreto and x.rivelato_at]},
             "finali_scaduti": [x.id for x in fins if x.scaduto_at],
-            "secondi_impiegati": p.secondi_trascorsi,
+            "secondi_impiegati": _secondi_trascorsi(p, p.chiusa_ora if p.chiusa_ora is not None else 0),
             "incassano": incassano,
             "capogruppo": gruppi.chiave_api(capo) if capo is not None else None}
 
 
+def _chi_riceve_una_sola(db: Session, p: MissionePartecipazione) -> Character | None:
+    """D251, D262: chi riceve una ricompensa «una sola»: il PG titolare, o il capogruppo del gruppo (se è un PG)."""
+    t = titolare(db, p)
+    if isinstance(t, Character):
+        return t
+    capo = gruppi.capogruppo(db, t) if isinstance(t, Gruppo) else None
+    return capo if isinstance(capo, Character) else None
+
+
+def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None) -> dict:
+    """D262: una ricompensa vera con una voce del catalogo arriva a un PG, con il `dai` del suo tipo di voce
+    (`richieste_catalogo.dai_voce`), in un punto di salvataggio: se non si può dare (la ha già, non si dà a un
+    personaggio…) resta registrata con il motivo e il resto della chiusura va avanti."""
+    from . import richieste_catalogo as RC  # import locale: le richieste conoscono i moduli delle voci
+    v = db.get(Voce, r.voce_id)
+    esito = {"ricompensa_id": r.id, "voce_id": v.id, "voce": v.nome, "a": a, "consegnata": False, "note": []}
+    if pg is None:
+        chi = a.get("nome") or "Chi non c'è più"
+        esito["note"].append(f"{chi} non riceve «{v.nome}»: le voci del catalogo si danno ai PG.")
+        return esito
+    if not RC.si_da(v.tipo):
+        esito["note"].append(f"«{v.nome}» non si dà a un personaggio: resta registrata.")
+        return esito
+    q = r.quantita or 1
+    if q > 1 and not RC.a_quantita(v.tipo):
+        esito["note"].append(f"«{v.nome}» si dà una volta: la quantità non conta.")
+        q = 1
+    try:
+        with db.begin_nested():
+            esito["note"] += RC.dai_voce(db, pg, v.id, quantita=q, applicata_da=decisioni.master_che_agisce(db))
+        esito["consegnata"] = True
+    except Exception as e:  # noqa: BLE001  ogni modulo ha i suoi errori: il motivo si registra, la chiusura resta
+        esito["note"].append(f"«{v.nome}» non è stata data a {pg.name}: {e}")
+    return esito
+
+
+def _consegna_ricompense(db: Session, p: MissionePartecipazione, incassano: list[dict]) -> list[dict]:
+    """D262: le ricompense vere con una voce del catalogo arrivano davvero: «per ciascuno» a ognuno di chi incassa
+    (i PG; PNG ed esemplari no), «una sola» al capogruppo o al PG titolare. Un testo resta un testo."""
+    out = []
+    unico = _chi_riceve_una_sola(db, p)
+    for r in _ricompense(db, partecipazione_id=p.id):
+        if r.voce_id is None:
+            continue
+        if r.per_ciascuno:
+            for x in incassano:
+                pg = db.get(Character, x["id"]) if x["tipo"] == "pg" and x["id"] is not None else None
+                out.append(_consegna(db, r, x, pg))
+        else:
+            out.append(_consegna(db, r, gruppi.chiave_api(unico) if unico else {"tipo": "", "id": None, "nome": ""},
+                                 unico))
+    return out
+
+
 def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
-    """**La partecipazione si chiude con un finale** (D247): le sue condizioni sono tutte spuntate e non è scaduto.
-    Il Master registra le ricompense vere (D252); il programma fotografa i membri e scrive il resoconto. Se il finale
-    apre una missione successiva, si apre per lo stesso titolare (se un limite lo impedisce lo dice `note`).
-    Ritorna {note: [testo], successiva: id della partecipazione aperta o null}."""
+    """**La partecipazione si chiude con un finale** (D247, D257): le sue condizioni sono tutte spuntate e non è
+    scaduto. Il Master sceglie le ricompense vere (D252) e quelle con una voce del catalogo arrivano davvero (D262);
+    il programma fotografa i membri e scrive il resoconto; ciò che la missione concedeva smette di valere (D253). Se il
+    finale apre una missione successiva **non la apre**: diventa un avviso per il Master (D259, `successiva`).
+    Ritorna {note: [testo], consegne: [...], successiva: la missione proposta {id, titolo} o null}."""
     if p.stato != APERTA:
         raise MissioneInConflitto("La partecipazione è già chiusa.")
     f = db.get(MissioneFinale, dati.finale_id)
@@ -861,25 +1085,60 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
         p.incassano = scelta
     elif dati.incassano is not None:
         raise MissioneNonValida("Chi incassa si sceglie solo per un gruppo (D251).")
-    _fotografa(db, p, "chiusura")
+    if p.gruppo_id is not None and _chi_riceve_una_sola(db, p) is None and any(
+            r.voce_id is not None and not r.per_ciascuno for r in dati.ricompense):
+        raise MissioneInConflitto("Una ricompensa «una sola» va al capogruppo (D251, D262): il gruppo non ne ha uno "
+                                  "che sia un PG. Sceglilo prima di chiudere, o dalla «per ciascuno».")
+    chi = _fotografa(db, p, "chiusura")
     incassano = apertura if p.incassano == "apertura" else adesso
     _salva_ricompense(db, dati.ricompense, partecipazione_id=p.id)
     ora = _ora()
     f.raggiunto_at = ora
-    p.stato, p.chiusa_at = CHIUSA, ora
-    p.resoconto = _resoconto(db, p, f, [{"tipo": x["tipo"], "id": x["id"], "nome": x["nome"]} for x in incassano])
+    p.stato, p.chiusa_at, p.chiusa_ora = CHIUSA, ora, _ora_gioco(db)
+    p.missione_titolo, p.titolare_nome = m.titolo[:TITOLO_MAX], _nome_titolare(titolare(db, p))
+    chi_incassa = [{"tipo": x["tipo"], "id": x["id"], "nome": x["nome"]} for x in incassano]
+    p.resoconto = _resoconto(db, p, f, chi_incassa)
     db.flush()
-    note: list[str] = []
+    consegne = _consegna_ricompense(db, p, chi_incassa)
+    p.resoconto = {**p.resoconto, "consegne": consegne}
+    db.flush()
+    _riallinea(db, chi, m.id)
+    note: list[str] = [n for c in consegne for n in c["note"]]
     successiva = None
     if f.apre_missione_id is not None:
         nuova = db.get(Missione, f.apre_missione_id)
-        t = TitolareIn(tipo="pg" if p.pg_id is not None else "gruppo", id=p.pg_id or p.gruppo_id)
-        try:
-            successiva = apri(db, nuova, t, p.incassano if t.tipo == "gruppo" else None).id
-            note.append(f"Si apre la missione successiva: «{nuova.titolo}».")
-        except (MissioneInConflitto, MissioneNonValida) as e:
-            note.append(f"La missione successiva «{nuova.titolo}» non si apre: {e}")
-    return {"note": note, "successiva": successiva}
+        successiva = {"id": nuova.id, "titolo": nuova.titolo}
+        note.append(f"È pronta la missione successiva «{nuova.titolo}»: aprila tu (D259), anche dopo averla "
+                    "ritoccata.")
+    return {"note": note, "consegne": consegne, "successiva": successiva}
+
+
+def _successiva_pendente(db: Session, p: MissionePartecipazione) -> Missione | None:
+    """D259: la missione successiva proposta dal finale raggiunto, se il Master non ha ancora deciso."""
+    if p.stato != CHIUSA or p.successiva is not None:
+        return None
+    f = next((x for x in finali_di(db, partecipazione_id=p.id) if x.raggiunto_at), None)
+    return db.get(Missione, f.apre_missione_id) if f is not None and f.apre_missione_id is not None else None
+
+
+def successiva(db: Session, p: MissionePartecipazione, dati: SuccessivaIn) -> MissionePartecipazione | None:
+    """**La missione successiva la conferma il Master** (D259): `apri` = la apre per lo stesso titolare (come è
+    adesso: il Master può averla ritoccata), con chi incassa per un gruppo; altrimenti la scarta. In tutti e due i
+    casi l'avviso sparisce. Ritorna la partecipazione nata, o None."""
+    nuova = _successiva_pendente(db, p)
+    if nuova is None:
+        raise MissioneInConflitto("Non c'è una missione successiva da confermare per questa partecipazione.")
+    if not dati.apri:
+        p.successiva = "scartata"
+        db.flush()
+        return None
+    if p.pg_id is None and p.gruppo_id is None:
+        raise MissioneInConflitto("Il titolare non c'è più: apri la missione successiva per qualcun altro.")
+    t = TitolareIn(tipo="pg" if p.pg_id is not None else "gruppo", id=p.pg_id or p.gruppo_id)
+    q = apri(db, nuova, t, dati.incassano if t.tipo == "gruppo" else None)
+    p.successiva = "aperta"
+    db.flush()
+    return q
 
 
 # ---- obiettivi e finali
@@ -914,22 +1173,28 @@ def aggiungi_obiettivo(db: Session, dati: ObiettivoIn) -> MissioneObiettivo:
                           creato_at=_ora())
     if not o.testo:
         raise MissioneNonValida("L'obiettivo ha un testo.")
+    if "partecipazione_id" in prop and _pieno(o):
+        o.spuntato_at = o.creato_at  # D258
     db.add(o)
     db.flush()
     return o
 
 
 def modifica_obiettivo(db: Session, o: MissioneObiettivo, dati: ObiettivoModifica) -> MissioneObiettivo:
-    """Il Master cambia il testo o il conteggio, spunta o toglie la spunta, rivela (D245, D246). Spuntare è solo
-    suo: il conteggio non spunta da sé."""
+    """Il Master cambia il testo o il conteggio, spunta o toglie la spunta, rivela (D245, D246). **Il conteggio che
+    arriva al numero spunta l'obiettivo** (D258: «3 di 3» è fatto), quando il conteggio o il totale cambiano; il
+    Master può sempre togliere la spunta (e la spunta che manda vince sul conteggio della stessa modifica)."""
     _aperto(db, o)
     campi = dati.model_fields_set
+    era_pieno = _pieno(o)
     if "testo" in campi and dati.testo is not None:
         o.testo = " ".join(dati.testo.split()) or o.testo
     if "conteggio_totale" in campi:
         o.conteggio_totale = dati.conteggio_totale
     if "conteggio" in campi and dati.conteggio is not None:
         o.conteggio = dati.conteggio
+    if o.partecipazione_id is not None and _pieno(o) and not era_pieno:
+        o.spuntato_at = o.spuntato_at or _ora()  # D258
     if "spuntato" in campi and dati.spuntato is not None:
         o.spuntato_at = (o.spuntato_at or _ora()) if dati.spuntato else None
     if "rivelato" in campi and dati.rivelato is not None:
@@ -986,7 +1251,8 @@ def aggiungi_finale(db: Session, dati: FinaleIn) -> MissioneFinale:
     f = MissioneFinale(**prop, ordine=_prossimo(db, MissioneFinale, prop), titolo=_titolo(dati.titolo),
                        descrizione=_testo_pulito(dati.descrizione), fallimento=dati.fallimento, segreto=dati.segreto,
                        scadenza_s=dati.scadenza_s,
-                       secondi_rimasti=dati.scadenza_s if "partecipazione_id" in prop else None,
+                       scade_a=(_ora_gioco(db) + dati.scadenza_s
+                                if "partecipazione_id" in prop and dati.scadenza_s is not None else None),
                        apre_missione_id=_apre(db, dati.apre_missione_id))
     _imposta_committente(db, f, dati.committente)
     db.add(f)
@@ -998,10 +1264,12 @@ def aggiungi_finale(db: Session, dati: FinaleIn) -> MissioneFinale:
 
 def modifica_finale(db: Session, f: MissioneFinale, dati: FinaleModifica) -> MissioneFinale:
     """Il Master cambia un finale (D246): anche il committente (D249: lo eredita qualcuno), la scadenza, il tempo
-    che resta. Cambiare la scadenza di un finale di una partecipazione la fa ripartire piena; un finale scaduto che
-    riceve dei secondi (`secondi_rimasti` o `scadenza_s`) torna aperto."""
+    che resta. Cambiare la scadenza di un finale di una partecipazione la fa ripartire piena dall'ora di adesso
+    (D261); un finale scaduto che riceve dei secondi (`secondi_rimasti` o `scadenza_s`) torna aperto. Zero secondi
+    rimasti = scade adesso."""
     _aperto(db, f)
     campi = dati.model_fields_set
+    adesso = _ora_gioco(db)
     if "titolo" in campi and dati.titolo is not None:
         f.titolo = _titolo(dati.titolo)
     if "descrizione" in campi:
@@ -1015,13 +1283,13 @@ def modifica_finale(db: Session, f: MissioneFinale, dati: FinaleModifica) -> Mis
     if "scadenza_s" in campi:
         f.scadenza_s = dati.scadenza_s
         if f.partecipazione_id is not None:
-            f.secondi_rimasti = dati.scadenza_s
+            f.scade_a = adesso + dati.scadenza_s if dati.scadenza_s is not None else None
             if dati.scadenza_s is not None or f.scaduto_at:
                 f.scaduto_at, f.scadenza_vista = None, False
     if "secondi_rimasti" in campi and f.partecipazione_id is not None:
         if f.scadenza_s is None and dati.secondi_rimasti is not None:
             raise MissioneNonValida("Il finale non ha una scadenza: dagliene una con «scadenza_s».")
-        f.secondi_rimasti = dati.secondi_rimasti
+        f.scade_a = adesso + dati.secondi_rimasti if dati.secondi_rimasti is not None else None
         if dati.secondi_rimasti:
             f.scaduto_at, f.scadenza_vista = None, False
     if "scadenza_vista" in campi and dati.scadenza_vista is not None:
@@ -1038,6 +1306,8 @@ def modifica_finale(db: Session, f: MissioneFinale, dati: FinaleModifica) -> Mis
         db.flush()
         _salva_ricompense(db, dati.ricompense, finale_id=f.id)
     db.flush()
+    if f.partecipazione_id is not None:
+        _scadenze(db, adesso, [db.get(MissionePartecipazione, f.partecipazione_id)])
     return f
 
 
@@ -1050,22 +1320,27 @@ def elimina_finale(db: Session, f: MissioneFinale) -> None:
 # ---- chi conosce
 
 def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
-    """Il PG conosce o non conosce l'elemento (D250); `conosce` null = torna la regola di partenza."""
+    """Il PG, o i membri di un gruppo (D266), conoscono o non conoscono l'elemento (D250); `conosce` null = torna la
+    regola di partenza. Domani anche una gilda o un regno: un'altra colonna di chi conosce, nello stesso vincolo."""
     elementi = {k: v for k, v in (("missione_id", dati.missione_id), ("obiettivo_id", dati.obiettivo_id),
                                   ("finale_id", dati.finale_id)) if v is not None}
     if len(elementi) != 1:
         raise MissioneNonValida("Indica una missione, un obiettivo o un finale, uno solo.")
-    if db.get(Character, dati.pg_id) is None:
-        raise MissioneNonValida(f"PG non trovato: {dati.pg_id}.")
+    soggetti = {k: v for k, v in (("pg_id", dati.pg_id), ("gruppo_id", dati.gruppo_id)) if v is not None}
+    if len(soggetti) != 1:
+        raise MissioneNonValida("Indica chi conosce: un PG o un gruppo, uno solo.")
+    (chi, sid), = soggetti.items()
+    if db.get(Character if chi == "pg_id" else Gruppo, sid) is None:
+        raise MissioneNonValida(f"{'PG' if chi == 'pg_id' else 'Gruppo'} non trovato: {sid}.")
     (col, eid), = elementi.items()
     {"missione_id": missione, "obiettivo_id": obiettivo, "finale_id": finale}[col](db, eid)
-    r = db.scalar(select(MissioneConoscenza).where(MissioneConoscenza.pg_id == dati.pg_id,
+    r = db.scalar(select(MissioneConoscenza).where(getattr(MissioneConoscenza, chi) == sid,
                                                    getattr(MissioneConoscenza, col) == eid))
     if dati.conosce is None:
         if r is not None:
             db.delete(r)
     elif r is None:
-        db.add(MissioneConoscenza(pg_id=dati.pg_id, conosce=dati.conosce, **{col: eid}))
+        db.add(MissioneConoscenza(conosce=dati.conosce, **{chi: sid, col: eid}))
     else:
         r.conosce = dati.conosce
     db.flush()
@@ -1073,39 +1348,51 @@ def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
 
 # ---------------------------------------------------------------- il tempo (D248)
 
-def _passa_tempo(db: Session, portatori: list, secondi: int, _contesto_id: int) -> None:
-    """**Reazione al passaggio del tempo** (una volta per chiamata di `tempo.avanza_tempo`): per ogni partecipazione
-    aperta il cui titolare è fra chi il tempo lo ha passato (il PG, o il gruppo di uno di loro), il tempo impiegato
-    cresce e le scadenze dei finali aperti scalano di `secondi`, una volta sola anche se passano in tanti. A zero il
-    finale è scaduto: si chiude solo lui (niente fallisce da solo)."""
-    pg_ids = {p.id for p in portatori if isinstance(p, Character)}
-    gruppi_ids = {g.id for p in portatori if (g := gruppi.gruppo_di(db, p)) is not None}
-    if not pg_ids and not gruppi_ids:
-        return
+def _scadenze(db: Session, adesso: int, pars: list[MissionePartecipazione] | None = None) -> None:
+    """**Le scadenze si leggono dall'orologio della campagna** (D248, D261): un finale aperto di una partecipazione
+    aperta la cui ora di scadenza è arrivata è scaduto; si chiude solo lui (niente fallisce da solo). È la reazione
+    all'orologio (`tempo.registra_orologio`): scatta ogni volta che l'orologio si muove, per tutti allo stesso modo;
+    si valuta anche quando il Master cambia una scadenza o apre una partecipazione (`pars`: solo quelle)."""
+    if pars is None:
+        q = (select(MissioneFinale).join(MissionePartecipazione,
+                                         MissionePartecipazione.id == MissioneFinale.partecipazione_id)
+             .where(MissionePartecipazione.stato == APERTA, MissioneFinale.scade_a.is_not(None),
+                    MissioneFinale.scade_a <= adesso, MissioneFinale.scaduto_at.is_(None),
+                    MissioneFinale.raggiunto_at.is_(None)))
+        fins = list(db.scalars(q))
+    else:
+        fins = [f for p in pars if p is not None and p.stato == APERTA for f in finali_di(db, partecipazione_id=p.id)
+                if f.scade_a is not None and f.scade_a <= adesso and not f.scaduto_at and not f.raggiunto_at]
     ora = _ora()
-    for p in db.scalars(select(MissionePartecipazione).where(
-            MissionePartecipazione.stato == APERTA,
-            or_(MissionePartecipazione.pg_id.in_(pg_ids or [-1]),
-                MissionePartecipazione.gruppo_id.in_(gruppi_ids or [-1])))):
-        p.secondi_trascorsi += secondi
-        for f in finali_di(db, partecipazione_id=p.id):
-            if f.secondi_rimasti is None or f.scaduto_at or f.raggiunto_at:
-                continue
-            f.secondi_rimasti = max(0, f.secondi_rimasti - secondi)
-            if f.secondi_rimasti == 0:
-                f.scaduto_at = ora
+    for f in fins:
+        f.scaduto_at = ora
     db.flush()
+
+
+def _all_orologio(db: Session, adesso: int) -> None:
+    _scadenze(db, adesso)
 
 
 def avvisi(db: Session) -> list[dict]:
     """Gli avvisi per la plancia del Master (D248, D249), per ogni partecipazione aperta: un finale scaduto (finché
     il Master non l'ha visto), nessun finale aperto (evidente se c'erano finali e sono scaduti tutti), un committente
-    morto o sparito su un finale aperto. [{tipo, evidente, missione_id, partecipazione_id, finale_id, testo}]."""
+    morto o sparito su un finale aperto; per ogni partecipazione chiusa, la missione successiva da confermare (D259,
+    `missione_successiva`, con `apre_missione_id`). [{tipo, evidente, missione_id, partecipazione_id, finale_id,
+    testo}]."""
     out = []
+    for p in db.scalars(select(MissionePartecipazione).where(MissionePartecipazione.stato == CHIUSA,
+                                                             MissionePartecipazione.successiva.is_(None))
+                        .order_by(MissionePartecipazione.id)):
+        nuova = _successiva_pendente(db, p)
+        if nuova is not None:
+            out.append({"tipo": "missione_successiva", "evidente": False, "missione_id": p.missione_id,
+                        "partecipazione_id": p.id, "finale_id": None, "apre_missione_id": nuova.id,
+                        "testo": f"«{p.missione_titolo}» ({_titolare_api(db, p)['nome']}): è pronta la missione "
+                                 f"successiva «{nuova.titolo}». Aprila (anche dopo averla ritoccata) o scartala."})
     for p in db.scalars(select(MissionePartecipazione).where(MissionePartecipazione.stato == APERTA)
                         .order_by(MissionePartecipazione.id)):
         m = db.get(Missione, p.missione_id)
-        chi = _entita(db, "pg" if p.pg_id is not None else "gruppo", p.pg_id or p.gruppo_id)["nome"]
+        chi = _titolare_api(db, p)["nome"]
         base = {"missione_id": m.id, "partecipazione_id": p.id}
         fins = finali_di(db, partecipazione_id=p.id)
         aperti = [f for f in fins if _stato_finale(f) == "aperto"]
@@ -1123,6 +1410,176 @@ def avvisi(db: Session) -> list[dict]:
                             "testo": f"«{m.titolo}» ({chi}): il committente del finale «{f.titolo}», {c['nome']}, "
                                      "è morto o non c'è più. Qualcuno lo eredita, o il finale fallisce."})
     return out
+
+
+def storico(db: Session) -> list[dict]:
+    """D263: le partecipazioni chiuse la cui missione non c'è più (per il Master), con il titolo di allora."""
+    return [_partecipazione_api(db, p) for p in db.scalars(
+        select(MissionePartecipazione).where(MissionePartecipazione.missione_id.is_(None))
+        .order_by(MissionePartecipazione.id))]
+
+
+# ---------------------------------------------------------------- la missione come fonte (D253, D264)
+
+def _fonte(db: Session, m: Missione) -> CN.FonteEsterna:
+    return CN.fonte_esterna(db, TIPO_FONTE, m.id)
+
+
+def _detenute(db: Session, p) -> list[dict]:
+    """Le missioni che il portatore detiene adesso come fonti di concessioni (D253): quelle con una partecipazione
+    aperta di cui è titolare (il PG) o di cui il suo gruppo è titolare, e che concedono qualcosa."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return []
+    che_concedono = CN.esterne_che_concedono(db, TIPO_FONTE)
+    if not che_concedono:  # quasi sempre: nessuna missione concede nulla
+        return []
+    g = gruppi.gruppo_di(db, p)
+    chi = [MissionePartecipazione.gruppo_id == g.id] if g is not None else []
+    if isinstance(p, Character):
+        chi.append(MissionePartecipazione.pg_id == p.id)
+    if not chi:
+        return []
+    righe = db.execute(
+        select(Missione.id, Missione.titolo, func.min(MissionePartecipazione.aperta_at))
+        .join(MissionePartecipazione, MissionePartecipazione.missione_id == Missione.id)
+        .where(MissionePartecipazione.stato == APERTA, or_(*chi), Missione.id.in_(che_concedono))
+        .group_by(Missione.id, Missione.titolo)).all()
+    return [{"voce_id": None, "esterna": ("missione_id", mid), "tipo": TIPO_FONTE, "nome": titolo,
+             "acquisito_at": at or ""} for mid, titolo, at in righe]
+
+
+def _detentori(db: Session, mid: int) -> list:
+    m = db.get(Missione, mid)
+    return [x for x in titolari_aperti(db, m) if isinstance(x, (Character, Npc))] if m is not None else []
+
+
+def _nome_fonte(db: Session, mid: int) -> str:
+    m = db.get(Missione, mid)
+    return m.titolo if m is not None else "una missione"
+
+
+CN.registra_fonte(TIPO_FONTE, _detenute, _detentori, colonna="missione_id", nome=_nome_fonte, solo_vincolate=True,
+                  vincolata_proposta=True)
+
+
+def imposta_concessioni(db: Session, m: Missione, dati: ConcessioniIn, applicata_da: int | None = None) -> list[str]:
+    """**Ciò che la missione concede finché è aperta** (D253): le concessioni (l'elenco intero, se indicato) e i
+    bonus da cui nascono le passive, con il meccanismo di ogni fonte (app/concessioni.py), sempre vincolate. Chi
+    detiene già la missione le riceve subito. Ritorna le note."""
+    f = _fonte(db, m)
+    note: list[str] = []
+    try:
+        if dati.concessioni is not None:
+            note += CN.imposta(db, f, CN.righe_di(dati.concessioni), applicata_da=applicata_da)
+        if dati.bonus:
+            note += CN.aggiungi_bonus(db, f, CN.bonus_di(dati.bonus), creata_da=applicata_da)
+    except CN.ConcessioneNonValida as e:
+        raise MissioneNonValida(str(e)) from None
+    return note
+
+
+def membri_cambiati(db: Session, chi: list) -> None:
+    """Questi portatori sono entrati in un gruppo o ne sono usciti (app/gruppi.py): ciò che le missioni aperte del
+    gruppo concedono comincia o smette di valere per loro (D253)."""
+    if chi and CN.esterne_che_concedono(db, TIPO_FONTE):
+        for x in chi:
+            if isinstance(x, (Character, Npc)):
+                CN.allinea(db, x)
+
+
+# ---------------------------------------------------------------- condividere (D267)
+
+def _offerta(db: Session, oid: int) -> MissioneOfferta:
+    o = db.get(MissioneOfferta, oid)
+    if o is None:
+        raise MissioneNonTrovata("Offerta non trovata.")
+    return o
+
+
+def _offerta_api(db: Session, o: MissioneOfferta) -> dict:
+    p = db.get(MissionePartecipazione, o.partecipazione_id)
+    m = db.get(Missione, p.missione_id) if p is not None and p.missione_id is not None else None
+    return {"id": o.id, "stato": o.stato, "creata_at": o.creata_at, "decisa_at": o.decisa_at,
+            "partecipazione_id": o.partecipazione_id, "nata_id": o.nata_id,
+            "missione": ({"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_nome": rules.rarita_nome(m.rarita),
+                          "descrizione": m.descrizione} if m is not None else None),
+            "da": _entita(db, "pg", o.da_pg_id), "a": _entita(db, "pg", o.a_pg_id)}
+
+
+def offerte(db: Session, user: User) -> list[dict]:
+    """Le offerte di condivisione: il Master tutte; il giocatore quelle fatte o ricevute dai suoi PG."""
+    q = select(MissioneOfferta).order_by(MissioneOfferta.id)
+    if user.role != "master":
+        ids = [pg.id for pg in pg_dell_utente(db, user)] or [-1]
+        q = q.where(or_(MissioneOfferta.da_pg_id.in_(ids), MissioneOfferta.a_pg_id.in_(ids)))
+    return [_offerta_api(db, o) for o in db.scalars(q)]
+
+
+def condividi(db: Session, user: User, p: MissionePartecipazione, dati: CondivisioneIn) -> MissioneOfferta:
+    """**Un giocatore offre una missione che tiene al PG di un altro giocatore** (D267). Chi la offre è un suo PG
+    titolare (o membro del gruppo titolare) della partecipazione aperta; chi la riceve è il PG di un altro giocatore.
+    Nasce un'offerta aperta, che il giocatore di quel PG accetta o rifiuta."""
+    da, a = db.get(Character, dati.da_pg_id), db.get(Character, dati.a_pg_id)
+    if da is None or (user.role != "master" and da.owner_id != user.id):
+        raise MissioneNonTrovata("Personaggio non trovato.")
+    if a is None:
+        raise MissioneNonValida(f"PG non trovato: {dati.a_pg_id}.")
+    if p.stato != APERTA:
+        raise MissioneInConflitto("La partecipazione è chiusa: non si condivide.")
+    if not _Lettore(db, [da]).tiene(da, p):
+        raise MissioneNonTrovata("Partecipazione non trovata.")  # non è sua: per lui non esiste
+    if a.owner_id == da.owner_id:
+        raise MissioneNonValida("Si condivide con il PG di un altro giocatore (D267).")
+    if _Lettore(db, [a]).tiene(a, p):
+        raise MissioneInConflitto(f"{a.name} è già fra i titolari di questa partecipazione.")
+    if db.scalar(select(MissioneOfferta.id).where(MissioneOfferta.partecipazione_id == p.id,
+                                                  MissioneOfferta.a_pg_id == a.id,
+                                                  MissioneOfferta.stato == "aperta")) is not None:
+        raise MissioneInConflitto(f"{a.name} ha già un'offerta aperta per questa missione.")
+    o = MissioneOfferta(partecipazione_id=p.id, da_pg_id=da.id, a_pg_id=a.id, stato="aperta", creata_at=_ora())
+    db.add(o)
+    db.flush()
+    return o
+
+
+def _decidibile(db: Session, user: User, o: MissioneOfferta, chi: str) -> None:
+    if o.stato != "aperta":
+        raise MissioneInConflitto("L'offerta è già chiusa.")
+    pg = db.get(Character, o.a_pg_id if chi == "a" else o.da_pg_id)
+    if user.role != "master" and (pg is None or pg.owner_id != user.id):
+        raise MissioneNonTrovata("Offerta non trovata.")
+
+
+def accetta_offerta(db: Session, user: User, o: MissioneOfferta) -> MissionePartecipazione:
+    """**Il giocatore del PG accetta l'offerta** (D267): nasce la sua partecipazione, entro i limiti della missione,
+    copiata da quella di chi la condivide (`apri` con `da`): obiettivi e finali che chi condivide conosce arrivano
+    visibili, quelli che non conosce come segreti non rivelati (il Master li vede tutti); il progresso si rifà; le
+    scadenze sono le stesse (un'ora dell'orologio della campagna)."""
+    _decidibile(db, user, o, "a")
+    p = db.get(MissionePartecipazione, o.partecipazione_id)
+    if p is None or p.stato != APERTA or p.missione_id is None:
+        raise MissioneInConflitto("La missione condivisa non è più aperta per chi l'ha offerta.")
+    da = db.get(Character, o.da_pg_id)
+    m = db.get(Missione, p.missione_id)
+    let = _Lettore(db, [da])
+    conosciuto = (lambda el: let.conosce_obiettivo(da, el, m) if isinstance(el, MissioneObiettivo)  # noqa: E731
+                  else let.conosce_finale(da, el, m))
+    nata = apri(db, m, TitolareIn(tipo="pg", id=o.a_pg_id), da=p, conosciuto=conosciuto)
+    o.stato, o.decisa_at, o.nata_id = "accettata", _ora(), nata.id
+    db.flush()
+    return nata
+
+
+def rifiuta_offerta(db: Session, user: User, o: MissioneOfferta) -> None:
+    _decidibile(db, user, o, "a")
+    o.stato, o.decisa_at = "rifiutata", _ora()
+    db.flush()
+
+
+def ritira_offerta(db: Session, user: User, o: MissioneOfferta) -> None:
+    _decidibile(db, user, o, "da")
+    o.stato, o.decisa_at = "ritirata", _ora()
+    db.flush()
 
 
 # ---------------------------------------------------------------- la proposta del giocatore (D254)
@@ -1182,8 +1639,8 @@ decisioni.registra(TIPO_DECISIONE, ContenutoMissione, _esegui_proposta)
 
 def _registra_tempo() -> None:
     from . import tempo
-    if not any(n == "missioni" for n, _ in tempo.PASSAGGI):
-        tempo.registra_passaggio("missioni", _passa_tempo)
+    if not any(n == "missioni" for n, _ in tempo.OROLOGIO):
+        tempo.registra_orologio("missioni", _all_orologio)
 
 
 _registra_tempo()

@@ -478,6 +478,7 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
     secondi = data.secondi or ctx["secondi"]
     try:
         esiti = tempo.avanza_tempo(db, chars, secondi, ctx["id"])
+        tempo.avanza_orologio(db, secondi)  # D261: il riposo è tempo del tavolo
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     personaggi = []

@@ -9,9 +9,14 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
   status (passo 6b: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi
   contesto, e a zero scade) e le ricariche a turni della plancia di un PG (D39: scalano del tempo trascorso e
   l'abilità torna pronta). Altre si aggiungono con `registra`, senza toccare l'operazione.
-- Le reazioni **al passaggio** (`registra_passaggio`) scattano una volta sola per ogni chiamata, qualunque sia il numero
-  di portatori: `fn(db, portatori, secondi, contesto_id)`. Le usa ciò che ha un suo tempo condiviso da più portatori:
-  le scadenze dei finali di una missione (D248, app/missioni.py) scalano una volta, non una per ogni membro del party.
+- **L'orologio della campagna (D261)** è un'altra cosa: un solo «adesso» in secondi di gioco
+  (`campaigns.ora_gioco`), uguale per tutti. Non si muove con `avanza_tempo` (che è il tempo **di qualcuno**) ma con
+  `avanza_orologio`, che chiama chi tiene il tempo del tavolo: il Master che fa passare il tempo («Il tempo passa»,
+  il «Riposo del gruppo»), il «Turno successivo» di un incontro (D237) e i round dello scontro strutturato. La fine
+  turno sulla plancia di un PG no: è il turno di un solo personaggio, e sei giocatori che la premono nello stesso
+  round non fanno passare 36 secondi al mondo. Chi dipende dall'orologio si registra con `registra_orologio`
+  (`fn(db, ora)`, dopo ogni avanzamento): le scadenze dei finali delle missioni (D248, app/missioni.py).
+  **Il calendario** (giorni, mesi, stagioni) è un contratto (D261): `calendario` è il punto in cui entrerà.
 - **Danni e cure a turno (D48)**: chi ha addosso uno status che agisce a ogni turno (Veleno, Rigenerazione…) lo
   subisce anche fuori dagli scontri, una volta per ogni turno trascorso e fino alla scadenza. Per queste persone le
   prime due reazioni si intrecciano (`_con_scatti`): il tempo passa un pezzo alla volta fino al prossimo scatto, e in
@@ -27,10 +32,11 @@ from __future__ import annotations
 
 from typing import Callable
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
 from . import oggetti, ricariche, risorse, rules, serialize, status_istanze
-from .models import Character, Contesto, CreaturaIstanza, Npc
+from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc
 
 
 class TempoNonValido(ValueError):
@@ -135,20 +141,55 @@ def registra(nome: str, fn: Callable) -> None:
     REAZIONI.append((nome, fn))
 
 
-# Le reazioni al passaggio: (nome, funzione), una volta per chiamata di `avanza_tempo`, dopo quelle dei portatori
-PASSAGGI: list[tuple[str, Callable]] = []
+# ---------------------------------------------------------------- l'orologio della campagna (D261)
+
+# Chi reagisce all'orologio: (nome, funzione `fn(db, ora)`), dopo ogni avanzamento
+OROLOGIO: list[tuple[str, Callable]] = []
 
 
-def registra_passaggio(nome: str, fn: Callable) -> None:
-    """Aggiunge una reazione che scatta una volta per ogni passaggio di tempo (non per portatore)."""
-    if any(n == nome for n, _ in PASSAGGI):
-        raise ValueError(f"Reazione al passaggio già registrata: {nome}.")
-    PASSAGGI.append((nome, fn))
+def registra_orologio(nome: str, fn: Callable) -> None:
+    """Aggiunge una reazione all'orologio della campagna: `fn(db, ora)` dopo ogni avanzamento."""
+    if any(n == nome for n, _ in OROLOGIO):
+        raise ValueError(f"Reazione all'orologio già registrata: {nome}.")
+    OROLOGIO.append((nome, fn))
 
 
-def _passaggi() -> list[tuple[str, Callable]]:
-    from . import missioni  # noqa: F401  import locale: caricandosi si registra (D248)
-    return PASSAGGI
+def _reazioni_orologio() -> list[tuple[str, Callable]]:
+    from . import missioni  # noqa: F401  import locale: caricandosi si registra (D248, D261)
+    return OROLOGIO
+
+
+def _campagna(db: Session) -> Campaign | None:
+    return db.scalar(select(Campaign).order_by(Campaign.id))
+
+
+def ora_di_gioco(db: Session) -> int:
+    """**L'adesso della campagna** (D261), in secondi di gioco dall'inizio. 0 senza campagna."""
+    c = _campagna(db)
+    return int(c.ora_gioco or 0) if c is not None else 0
+
+
+def avanza_orologio(db: Session, secondi: int) -> int:
+    """**L'orologio della campagna avanza di `secondi`** (D261), e chi ne dipende reagisce (le scadenze dei finali:
+    si valutano ogni volta che l'orologio si muove). Lo chiama solo chi tiene il tempo del tavolo (vedi sopra); non
+    salva. Ritorna l'ora nuova."""
+    if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
+        raise TempoNonValido("L'orologio avanza di un numero intero di secondi maggiore di zero.")
+    c = _campagna(db)
+    if c is None:
+        return 0
+    c.ora_gioco = int(c.ora_gioco or 0) + secondi
+    db.flush()
+    for _nome, fn in _reazioni_orologio():
+        fn(db, c.ora_gioco)
+    return c.ora_gioco
+
+
+def calendario(secondi: int) -> dict:
+    """**Il punto del calendario** (D261, contratto). Oggi l'ora di gioco è solo un numero di secondi; quando il
+    calendario unico della campagna esisterà (giorni, mesi, stagioni) questa funzione dirà che giorno è, e chi
+    mostra l'ora (le scadenze, la plancia) passerà da qui. Nessuno calcola date per conto suo."""
+    return {"secondi": int(secondi)}
 
 
 def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
@@ -170,6 +211,4 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
         for nome, fn in REAZIONI:
             esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), secondi, contesto_id)
         out.append(esito)
-    for _nome, fn in _passaggi():
-        fn(db, portatori, secondi, contesto_id)
     return out

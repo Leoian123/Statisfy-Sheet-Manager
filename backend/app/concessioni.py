@@ -72,6 +72,15 @@ alta è un prestito (D89), non un insight. L'insight resta anche se la fonte si 
 Chi sa **chi possiede che cosa** si registra con `registra_fonte`: questo modulo non conosce le tabelle di possesso
 (`pg_titolo`, `pg_talento`, `pg_classe`, `razza_id`, `devozione`).
 
+**Le fonti fuori dal catalogo (D264).** Una fonte è di solito una voce del catalogo (`concessione.fonte_id`). Un tipo
+di fonte può però registrarsi con la sua **colonna** (`registra_fonte(..., colonna=...)`): le sue concessioni
+indicano la fonte lì e non in `fonte_id` (il vincolo `fonte` della tabella ne vuole esattamente una). Oggi è la
+missione (`missione_id`, D253: concede finché una sua partecipazione è aperta, app/missioni.py); domani un dungeon o
+un evento con la loro colonna, senza toccare il motore. Il motore non chiede quale fonte sia: una fonte detenuta
+fuori dal catalogo è `{voce_id: None, esterna: (colonna, id), tipo, nome, acquisito_at}`, e tutto il resto passa da
+`_chiave` (la fonte) e `_chiave_riga` (la fonte di una concessione). Un tipo può dichiarare `solo_vincolate`: le sue
+concessioni valgono solo finché la fonte le mantiene (D124), e non si consegnano.
+
 Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
@@ -80,7 +89,7 @@ import math
 from typing import Any, Callable, Iterable, Mapping, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session
 
 from . import consegne as CG
@@ -169,18 +178,83 @@ class _Fonte(NamedTuple):
     detentori_in: Callable[[Session, int, str], list] | None = None  # (db, voce_id, stato) -> chi la detiene così
     vincolata_proposta: bool = False                  # D172: come nasce una concessione di abilità o status non indicata
     una_consegna: bool = False                        # D173: una non vincolata si consegna una volta per personaggio
+    colonna: str = "fonte_id"                         # D264: dove una concessione indica una fonte di questo tipo
+    nome: Callable[[Session, int], str] | None = None  # D264: il nome di una fonte fuori dal catalogo
+    solo_vincolate: bool = False                      # D264, D124: concede solo finché la fonte lo mantiene
 
 
-# {tipo di voce della fonte: _Fonte}. Ogni fonte è {voce_id, tipo, nome, acquisito_at}; una fonte con stati porta in
-# più `stati`, quelli in cui il portatore la detiene adesso.
+# {tipo di fonte: _Fonte}. Ogni fonte è {voce_id, tipo, nome, acquisito_at}; una fonte con stati porta in più `stati`,
+# quelli in cui il portatore la detiene adesso. Una fonte fuori dal catalogo (D264) ha `voce_id` vuoto e
+# `esterna` = (colonna, id).
 _FONTI: dict[str, _Fonte] = {}
+
+
+class FonteEsterna(NamedTuple):
+    """Una fonte fuori dal catalogo (D264), come la usano le funzioni che scrivono le concessioni al posto di una
+    `Voce`: il tipo registrato, l'id nella sua tabella, il nome, la colonna di `concessione`."""
+    tipo: str
+    id: int
+    nome: str
+    colonna: str
+
+
+def _chiave(f: Mapping) -> tuple[str, int]:
+    """La fonte detenuta come la indica una concessione: (colonna, id). Una voce del catalogo è («fonte_id», id)."""
+    e = f.get("esterna")
+    return (e[0], e[1]) if e else ("fonte_id", f["voce_id"])
+
+
+def _colonna(v: Any) -> str:
+    return v.colonna if isinstance(v, FonteEsterna) else "fonte_id"
+
+
+def _colonne_esterne() -> list[str]:
+    return [f.colonna for f in _fonti_registrate().values() if f.colonna != "fonte_id"]
+
+
+def _chiave_riga(c: Concessione) -> tuple[str, int]:
+    """La fonte di una concessione: (colonna, id)."""
+    if c.fonte_id is not None:
+        return ("fonte_id", c.fonte_id)
+    for col in _colonne_esterne():
+        if getattr(c, col) is not None:
+            return (col, getattr(c, col))
+    raise ConcessioneNonValida(f"La concessione {c.id} non ha una fonte.")  # pragma: no cover: il vincolo `fonte`
+
+
+def _dove(chiavi: Iterable[tuple[str, int]]):
+    """La condizione «la concessione viene da una di queste fonti» (D264: ognuna nella sua colonna)."""
+    per_col: dict[str, set[int]] = {}
+    for col, i in chiavi:
+        per_col.setdefault(col, set()).add(i)
+    return or_(*(getattr(Concessione, col).in_(ids) for col, ids in per_col.items())) if per_col else false()
+
+
+def _tipo_di_colonna(col: str) -> tuple[str, _Fonte] | None:
+    return next(((t, f) for t, f in _fonti_registrate().items() if f.colonna == col), None)
+
+
+def esterne_che_concedono(db: Session, tipo: str) -> set[int]:
+    """Gli id delle fonti fuori dal catalogo di quel tipo che concedono qualcosa (D264): chi le detiene chiede di
+    calcolare solo queste."""
+    col = getattr(Concessione, _fonti_registrate()[tipo].colonna)
+    return set(db.scalars(select(col).distinct().where(col.is_not(None))))
+
+
+def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
+    """La fonte fuori dal catalogo di quel tipo e con quell'id (D264), per `imposta` e `aggiungi_bonus`."""
+    f = _fonti_registrate().get(tipo)
+    if f is None or f.colonna == "fonte_id":
+        raise ConcessioneNonValida(f"«{tipo}» non è una fonte fuori dal catalogo.")
+    return FonteEsterna(tipo, eid, f.nome(db, eid) if f.nome is not None else f"{tipo} {eid}", f.colonna)
 
 
 def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], detentori: Callable[[Session, int], list],
                    *, vincolanti: Callable[[Session, Any], list[dict]] | None = None,
                    vincolati: Callable[[Session, int], list] | None = None, stati: tuple[str, ...] = (),
                    detentori_in: Callable[[Session, int, str], list] | None = None,
-                   vincolata_proposta: bool = False, una_consegna: bool = False) -> None:
+                   vincolata_proposta: bool = False, una_consegna: bool = False, colonna: str = "fonte_id",
+                   nome: Callable[[Session, int], str] | None = None, solo_vincolate: bool = False) -> None:
     """`detenute` / `detentori`: chi **ha ricevuto** la fonte (a loro si consegnano le concessioni non vincolate).
     `vincolanti` / `vincolati`: per chi le concessioni **vincolate** valgono adesso. Sono la stessa cosa per titoli,
     talenti e razza; per le classi no (D80): si detengono tutte le classi acquisite, ma vincolano solo l'attuale e
@@ -193,13 +267,17 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
     è vincolata (un oggetto: vincolata; le altre fonti: no, D80). Un oggetto concesso non è mai vincolato (D170).
     **Una consegna sola (D173)**: con `una_consegna` ogni concessione non vincolata (e ogni riga di statistica non
     vincolata) della fonte si consegna una volta per personaggio: la prima volta che la riceve, in qualunque stato e
-    con qualunque copia. È il limite di consegne di D90 che vale 1 quando la concessione non ne dichiara uno."""
+    con qualunque copia. È il limite di consegne di D90 che vale 1 quando la concessione non ne dichiara uno.
+    **Fuori dal catalogo (D264)**: `colonna` = la colonna di `concessione` che indica una fonte di questo tipo (una
+    colonna con la sua foreign key, nel vincolo `fonte`); `nome(db, id)` = come si chiama; `solo_vincolate` = le sue
+    concessioni valgono solo finché la fonte le mantiene (D124) e non si consegnano. `detentori` e `vincolati`
+    ricevono allora l'id nella sua tabella, e le fonti detenute sono {voce_id: None, esterna: (colonna, id), …}."""
     _FONTI[tipo] = _Fonte(detenute, detentori, vincolanti or detenute, vincolati or detentori, tuple(stati),
-                          detentori_in, vincolata_proposta, una_consegna)
+                          detentori_in, vincolata_proposta, una_consegna, colonna, nome, solo_vincolate)
 
 
 def _fonti_registrate() -> dict[str, _Fonte]:
-    from . import classi, devozione, oggetti, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
+    from . import classi, devozione, missioni, oggetti, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
     return _FONTI
 
 
@@ -226,6 +304,8 @@ def limite_di(db: Session, c: Concessione) -> int | None:
     che consegna una volta sola (un oggetto), altrimenti nessuno."""
     if c.limite_consegne is not None:
         return c.limite_consegne
+    if c.fonte_id is None:  # D264: una fonte fuori dal catalogo non consegna (solo vincolate)
+        return None
     v = db.get(Voce, c.fonte_id)
     return 1 if v is not None and una_consegna(v.tipo) else None
 
@@ -260,7 +340,7 @@ def vale_se_di(fonte: Voce, grezzo: Any, errore: type[Exception]) -> str | None:
 
 
 def _ordinate(fonti: Iterable[dict]) -> list[dict]:
-    return sorted(fonti, key=lambda v: (str(v.get("acquisito_at") or ""), v["voce_id"]))
+    return sorted(fonti, key=lambda v: (str(v.get("acquisito_at") or ""), *_chiave(v)))
 
 
 def detenute(db: Session, p: Portatore) -> list[dict]:
@@ -273,26 +353,26 @@ def vincolanti(db: Session, p: Portatore) -> list[dict]:
     portatore ha per una concessione vincolata** (senza riga: `status_vincolati`) è a sua volta una fonte (D81), con
     gli status da cui deriva: la catena si segue finché aggiunge qualcosa, una volta per status."""
     fonti = [v for f in _fonti_registrate().values() for v in f.vincolanti(db, p)]
-    visti = {f["voce_id"] for f in fonti}
+    visti = {_chiave(f) for f in fonti}
     nuove = list(fonti)
     genitori: dict | None = None
     while nuove:
-        da = {f["voce_id"]: f for f in nuove}
-        righe = db.execute(select(Concessione.fonte_id, Voce.id, Concessione.vale_se)
-                           .join(Voce, Voce.id == Concessione.oggetto_id)
-                           .where(Concessione.fonte_id.in_(da), Concessione.vincolata.is_(True), Voce.tipo == "status")
+        da = {_chiave(f): f for f in nuove}
+        righe = db.scalars(select(Concessione).join(Voce, Voce.id == Concessione.oggetto_id)
+                           .where(_dove(da), Concessione.vincolata.is_(True), Voce.tipo == "status")
                            .order_by(Concessione.id)).all()
         nuove = []
-        for fonte_id, sid, vale_se in righe:
-            if not vale_nello_stato(da[fonte_id], vale_se):  # D164: la fonte non è detenuta in quello stato
+        for c in righe:
+            fonte = da[_chiave_riga(c)]
+            if not vale_nello_stato(fonte, c.vale_se):  # D164: la fonte non è detenuta in quello stato
                 continue
             if genitori is None:
                 genitori = ST.genitori(db)
-            for a in ST.catena_di(genitori, sid):
-                if a not in visti:
-                    visti.add(a)
+            for a in ST.catena_di(genitori, c.oggetto_id):
+                if ("fonte_id", a) not in visti:
+                    visti.add(("fonte_id", a))
                     nuove.append({"voce_id": a, "tipo": "status", "nome": "",
-                                  "acquisito_at": da[fonte_id].get("acquisito_at") or ""})
+                                  "acquisito_at": fonte.get("acquisito_at") or ""})
         if nuove:
             nomi = _nomi(db, {f["voce_id"] for f in nuove})
             for f in nuove:
@@ -305,9 +385,9 @@ def _per_chi_vincola(db: Session, v: Voce, visti: set[int] | None = None) -> lis
     """Tutti quelli per cui le concessioni vincolate di quella fonte valgono adesso. Per uno status: chi lo ha
     addosso e chi lo ha perché un'altra fonte glielo concede in modo vincolato (lui o uno status che ne deriva)."""
     visti = set() if visti is None else visti
-    if v.id in visti:
+    if (_colonna(v), v.id) in visti:
         return []
-    visti.add(v.id)
+    visti.add((_colonna(v), v.id))
     out = list(_fonti_registrate()[v.tipo].vincolati(db, v.id))
     if v.tipo == "status":
         genitori = ST.genitori(db)
@@ -317,6 +397,15 @@ def _per_chi_vincola(db: Session, v: Voce, visti: set[int] | None = None) -> lis
         for fonte in db.scalars(q).unique():
             if fonte.tipo in _FONTI:
                 out += _per_chi_vincola(db, fonte, visti)
+        # D264: anche le fonti fuori dal catalogo che concedono lo status (una missione aperta)
+        for col in _colonne_esterne():
+            tipo, f = _tipo_di_colonna(col)
+            for eid in db.scalars(select(getattr(Concessione, col)).distinct().where(
+                    getattr(Concessione, col).is_not(None), Concessione.oggetto_id.in_(ids),
+                    Concessione.vincolata.is_(True))):
+                if (col, eid) not in visti:
+                    visti.add((col, eid))
+                    out += list(f.vincolati(db, eid))
     return out
 
 
@@ -380,7 +469,9 @@ def _parametri(tipo: str, vincolata: bool, grezzi: Any, a: Abilita | None) -> di
     return out or None
 
 
-def _fonte(db: Session, fonte: Voce | int) -> Voce:
+def _fonte(db: Session, fonte: Voce | int | FonteEsterna) -> Voce | FonteEsterna:
+    if isinstance(fonte, FonteEsterna):  # D264: una fonte fuori dal catalogo, già trovata da `fonte_esterna`
+        return fonte
     v = fonte if isinstance(fonte, Voce) else db.get(Voce, fonte) if isinstance(fonte, int) else None
     if v is None:
         raise ConcessioneNonValida("La voce che concede non esiste.")
@@ -389,9 +480,10 @@ def _fonte(db: Session, fonte: Voce | int) -> Voce:
     return v
 
 
-def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
+def _valide(db: Session, fonte: Voce | FonteEsterna, righe: Any) -> list[dict]:
     if righe is None:
         return []
+    solo_vincolate = _fonti_registrate()[fonte.tipo].solo_vincolate
     if isinstance(righe, (str, bytes, Mapping)) or not isinstance(righe, Iterable):
         raise ConcessioneNonValida("Concessioni: un elenco.")
     righe = list(righe)
@@ -414,8 +506,11 @@ def _valide(db: Session, fonte: Voce, righe: Any) -> list[dict]:
             vincolata = ogg.tipo != "oggetto" and vincolata_proposta(fonte.tipo)
         if not isinstance(vincolata, bool):
             raise ConcessioneNonValida("Concessione: «vincolata» è vero o falso.")
-        if ogg.id == fonte.id:
+        if isinstance(fonte, Voce) and ogg.id == fonte.id:
             raise ConcessioneNonValida("Concessione: una voce non concede se stessa.")
+        if solo_vincolate and not vincolata:  # D264, D124: vale finché la fonte la mantiene
+            raise ConcessioneNonValida(f"Concessione: una fonte di tipo «{fonte.tipo}» concede solo finché la "
+                                       f"mantiene («vincolata»); «{ogg.nome}» non può essere consegnata.")
         if oid in visti:
             raise ConcessioneNonValida(f"Concessioni: «{ogg.nome}» compare due volte. Tienine una sola.")
         visti.add(oid)
@@ -514,6 +609,16 @@ def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, l
     return out
 
 
+def di_esterna(db: Session, fonte: FonteEsterna) -> list[dict]:
+    """Le concessioni di una fonte fuori dal catalogo (D264), come `di_fonti` le dà per una voce."""
+    righe = list(db.scalars(select(Concessione).where(getattr(Concessione, fonte.colonna) == fonte.id)
+                            .order_by(Concessione.id)))
+    voci = _nomi(db, {c.oggetto_id for c in righe})
+    passive = [i for i, v in voci.items() if v.tipo == "abilita" and v.sottotipo == MOD.ABILITA_CON_MODIFICATORI]
+    mods = MOD.di_voci(db, passive)
+    return [_out(c, voci, mods) for c in righe]
+
+
 def bonus_fissi(righe: Iterable[Mapping] | None, statistiche: Iterable[Mapping] | None = None) -> dict[str, float]:
     """{codice della statistica: bonus fisso} che una fonte dà in tutto: le righe della sua lista di statistiche
     (`statistiche`, come le dà `statistiche_fonte.di_fonti`; D113 §3) più i soli `somma` sulle statistiche delle
@@ -533,10 +638,18 @@ def fonti_di(db: Session, concessione_ids: Iterable[int]) -> dict[int, dict]:
     if not ids:
         return {}
     righe = list(db.scalars(select(Concessione).where(Concessione.id.in_(ids))))
-    voci = _nomi(db, {c.fonte_id for c in righe})
-    return {c.id: {"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": voci[c.fonte_id].nome,
-                   "fonte_tipo": voci[c.fonte_id].tipo, "vincolata": bool(c.vincolata)}
-            for c in righe if c.fonte_id in voci}
+    voci = _nomi(db, {c.fonte_id for c in righe if c.fonte_id is not None})
+    out = {c.id: {"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": voci[c.fonte_id].nome,
+                  "fonte_tipo": voci[c.fonte_id].tipo, "vincolata": bool(c.vincolata)}
+           for c in righe if c.fonte_id in voci}
+    for c in righe:  # D264: una fonte fuori dal catalogo, con il suo nome e il suo tipo (`fonte_id` vuoto)
+        if c.fonte_id is None:
+            col, eid = _chiave_riga(c)
+            tipo, f = _tipo_di_colonna(col)
+            out[c.id] = {"concessione_id": c.id, "fonte_id": None,
+                         "fonte": f.nome(db, eid) if f.nome is not None else tipo, "fonte_tipo": tipo,
+                         "vincolata": bool(c.vincolata), "fonte_esterna": {"tipo": tipo, "id": eid}}
+    return out
 
 
 def intensita_di(db: Session, concessione_ids: Iterable[int], p: Any = None) -> dict[int, float]:
@@ -601,16 +714,17 @@ def _concesse(db: Session, p: Portatore, tipo: str, *, vincolata: bool, fonti: l
         fonti = vincolanti(db, p) if vincolata else detenute(db, p)
     if not fonti:
         return []
-    per_id = {f["voce_id"]: f for f in fonti}
-    ordine = {f["voce_id"]: i for i, f in enumerate(fonti)}
+    per_id = {_chiave(f): f for f in fonti}
+    ordine = {_chiave(f): i for i, f in enumerate(fonti)}
     q = (select(Concessione).join(Voce, Voce.id == Concessione.oggetto_id)
-         .where(Concessione.fonte_id.in_(per_id), Concessione.vincolata.is_(vincolata), Voce.tipo == tipo))
+         .where(_dove(per_id), Concessione.vincolata.is_(vincolata), Voce.tipo == tipo))
     # D164: una concessione di una fonte con stati vale solo se il portatore la detiene in quello stato
-    righe = sorted((c for c in db.scalars(q) if vale_nello_stato(per_id[c.fonte_id], c.vale_se)),
-                   key=lambda c: (ordine[c.fonte_id], c.id))
-    return [{"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": per_id[c.fonte_id]["nome"],
-             "fonte_tipo": per_id[c.fonte_id]["tipo"], "acquisito_at": per_id[c.fonte_id].get("acquisito_at") or "",
-             "oggetto_id": c.oggetto_id, "parametri": c.parametri or {}, "vincolata": vincolata} for c in righe]
+    righe = sorted(((c, per_id[_chiave_riga(c)]) for c in db.scalars(q)
+                    if vale_nello_stato(per_id[_chiave_riga(c)], c.vale_se)),
+                   key=lambda x: (ordine[_chiave(x[1])], x[0].id))
+    return [{"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": f["nome"], "fonte_tipo": f["tipo"],
+             "acquisito_at": f.get("acquisito_at") or "", "oggetto_id": c.oggetto_id, "parametri": c.parametri or {},
+             "vincolata": vincolata} for c, f in righe]
 
 
 def status_vincolati(db: Session, p: Any) -> list[dict]:
@@ -668,7 +782,7 @@ def provenienza(db: Session, p: Any, istanze: Iterable[Any]) -> dict[int, dict]:
 
 # ---------------------------------------------------------------- scrittura
 
-def imposta(db: Session, fonte: Voce | int, righe: Any, *, applicata_da: int | None = None) -> list[str]:
+def imposta(db: Session, fonte: Voce | int | FonteEsterna, righe: Any, *, applicata_da: int | None = None) -> list[str]:
     """Le concessioni di una fonte diventano esattamente `righe`: [{id?, oggetto_id, vincolata, parametri,
     limite_consegne}]. Una riga
     indicata con il suo `id` resta quella e cambia; una senza nasce; quelle non più indicate spariscono.
@@ -677,16 +791,18 @@ def imposta(db: Session, fonte: Voce | int, righe: Any, *, applicata_da: int | N
       tolte;
     - una **non vincolata nuova** (o che prima era vincolata) viene consegnata a chi detiene la fonte; una tolta
       lascia ciò che è già stato consegnato.
-    Ritorna ciò che il Master è bene sappia."""
+    Ritorna ciò che il Master è bene sappia. `fonte` può essere una fonte fuori dal catalogo (D264, `fonte_esterna`)."""
     v = _fonte(db, fonte)
+    col = _colonna(v)
     volute = _valide(db, v, righe)
-    attuali = {c.id: c for c in db.scalars(select(Concessione).where(Concessione.fonte_id == v.id).order_by(Concessione.id))}
+    attuali = {c.id: c for c in db.scalars(select(Concessione).where(getattr(Concessione, col) == v.id)
+                                           .order_by(Concessione.id))}
     tenute: set[int] = set()
     da_consegnare: list[Concessione] = []
     for r in volute:
         c = attuali.get(r["id"]) if r["id"] is not None and r["id"] not in tenute else None
         if c is None:
-            c = Concessione(fonte_id=v.id)
+            c = Concessione(**{col: v.id})
             db.add(c)
             nuova = True
         else:
@@ -706,7 +822,7 @@ def imposta(db: Session, fonte: Voce | int, righe: Any, *, applicata_da: int | N
     return _propaga(db, v, da_consegnare, via, applicata_da=applicata_da)
 
 
-def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[Concessione], *,
+def _propaga(db: Session, v: Voce | FonteEsterna, da_consegnare: list[Concessione], via: list[Concessione], *,
              applicata_da: int | None = None) -> list[str]:
     """Dopo che le concessioni di una fonte sono cambiate: riallinea le vincolate per chi ne è vincolato, consegna le
     non vincolate nuove a chi detiene la fonte, poi cancella le righe tolte."""
@@ -741,7 +857,8 @@ def _propaga(db: Session, v: Voce, da_consegnare: list[Concessione], via: list[C
     return note
 
 
-def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int | None = None) -> list[str]:
+def aggiungi_bonus(db: Session, fonte: Voce | int | FonteEsterna, bonus: Any, *,
+                   creata_da: int | None = None) -> list[str]:
     """**Il bonus scritto nell'editor di una fonte** (D82): per ogni voce di `bonus` = [{nome?, descrizione?,
     vincolata?, modificatori}] nasce un'abilità passiva che porta quei modificatori (app/abilita.py,
     app/modificatori.py) e la concessione che la dà, nella stessa transazione. È una comodità: nel modello esiste
@@ -758,6 +875,7 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
     if len(bonus) > MAX_BONUS:
         raise ConcessioneNonValida(f"Bonus: al massimo {MAX_BONUS} per volta.")
     nuove: list[Concessione] = []
+    col = _colonna(v)
     for b in bonus:
         if not isinstance(b, Mapping) or not b.get("modificatori"):
             raise ConcessioneNonValida("Bonus: indica almeno un modificatore.")
@@ -766,8 +884,12 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
             vincolata = vincolata_proposta(v.tipo)
         if not isinstance(vincolata, bool):
             raise ConcessioneNonValida("Bonus: «vincolata» è vero o falso.")
+        if _fonti_registrate()[v.tipo].solo_vincolate and not vincolata:  # D264, D124
+            raise ConcessioneNonValida(f"Bonus: una fonte di tipo «{v.tipo}» concede solo finché lo mantiene "
+                                       "(«vincolata»).")
         vale_se = vale_se_di(v, b.get("vale_se"), ConcessioneNonValida)  # D164
-        if db.scalar(select(Concessione.id).where(Concessione.fonte_id == v.id).limit(1).offset(MAX_RIGHE - 1)) is not None:
+        if db.scalar(select(Concessione.id).where(getattr(Concessione, col) == v.id).limit(1)
+                     .offset(MAX_RIGHE - 1)) is not None:
             raise ConcessioneNonValida(f"Concessioni: al massimo {MAX_RIGHE} per fonte.")
         try:
             nome = str(b.get("nome") or "").strip() or _nome_bonus(db, v, MOD.testi(db, b["modificatori"]))
@@ -777,7 +899,7 @@ def aggiungi_bonus(db: Session, fonte: Voce | int, bonus: Any, *, creata_da: int
             MOD.imposta_di_voce(db, a.voce, b["modificatori"])
         except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
             raise ConcessioneNonValida(str(e)) from None
-        c = Concessione(fonte_id=v.id, oggetto_id=a.voce_id, vincolata=vincolata, parametri=None, vale_se=vale_se)
+        c = Concessione(**{col: v.id}, oggetto_id=a.voce_id, vincolata=vincolata, parametri=None, vale_se=vale_se)
         db.add(c)
         nuove.append(c)
     db.flush()

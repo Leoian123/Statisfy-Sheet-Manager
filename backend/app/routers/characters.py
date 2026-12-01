@@ -294,6 +294,8 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
     for s in db.scalars(select(SegretoLegame)):
         if c.id in (s.rivelato_a or []):
             s.rivelato_a = [i for i in s.rivelato_a if i != c.id]
+    # D263: le sue missioni aperte se ne vanno, le chiuse restano come storia con il suo nome (app/missioni.py, al
+    # salvataggio)
     db.delete(c)
     db.commit()
     return Response(status_code=204)
