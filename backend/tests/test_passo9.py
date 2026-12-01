@@ -598,7 +598,7 @@ def test_revision_0018_on_an_empty_db(tmp_path):
     eng = create_engine(url)
     with eng.connect() as c:
         assert {"titolo", "concessione", "pg_titolo", "roll_titolo"} <= set(inspect(c).get_table_names())
-        assert {x["name"] for x in inspect(c).get_check_constraints("pg_titolo")} == {"ck_pg_titolo_unico_blocco"}
+        assert {x["name"] for x in inspect(c).get_check_constraints("pg_titolo")} == {"ck_pg_titolo_unico_blocco", "ck_pg_titolo_portatore"}  # D282 (0066): PG o PNG
         assert "ck_creatura_rarita" in {x["name"] for x in inspect(c).get_check_constraints("creatura")}
         t, v = Table("titolo", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # il catalogo degli status nasce già con le revisioni (0008): «Re dei Giochi» c'è anche qui

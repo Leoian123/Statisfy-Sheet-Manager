@@ -1545,6 +1545,7 @@ Test riscritti, e perché:
 - `test_missioni_3.py::test_revisione_0064_avanti_e_indietro`: rieseguita, la migrazione parte dalla testa, che non è più la 0064.
 - `test_corner_cases.py::test_wrong_types_and_nonexistent_ids`: l'id 2**70 di un PG e di un PNG ora è 404 (prima 422 dal gestore di `OverflowError`; la domanda del giro TRIZ diceva 500 per errore).
 - `test_passo9.py::test_the_forge_title_wizard_creates_a_catalog_title`: i possessori di un titolo hanno `tipo` (D282).
+- `test_passo9.py::test_revision_0018_on_an_empty_db` e `test_passo11.py::test_revision_0020_on_an_empty_db` (storici): controllano lo schema alla testa, che ora ha i vincoli dei PNG su `pg_titolo` e `pg_classe`.
 
 Domande nuove (con l'ipotesi adottata):
 

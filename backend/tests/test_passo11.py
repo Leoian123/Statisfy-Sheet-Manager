@@ -554,7 +554,7 @@ def test_revision_0020_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         assert {"classe", "razza", "pg_classe"} <= set(inspect(c).get_table_names())
         assert {x["name"] for x in inspect(c).get_check_constraints("classe")} == {"ck_classe_rarita", "ck_classe_non_se_stessa"}
-        assert {x["name"] for x in inspect(c).get_unique_constraints("pg_classe")} == {"uq_pg_classe_pg_id_classe_id"}
+        assert {x["name"] for x in inspect(c).get_unique_constraints("pg_classe")} == {"uq_pg_classe_pg_id_classe_id", "uq_pg_classe_npc_id_classe_id"}  # D282 (0066): anche i PNG
         assert {f["name"] for f in inspect(c).get_foreign_keys("characters")} >= {"fk_characters_razza_id_razza"}
         assert {f["name"] for f in inspect(c).get_foreign_keys("npcs")} == {"fk_npcs_razza_id_razza"}
         k, v = Table("classe", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
