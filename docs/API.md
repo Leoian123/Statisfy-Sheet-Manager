@@ -1990,6 +1990,9 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   fra i membri all'apertura o alla chiusura), con ciò che conosceva e senza `resoconto` (scelta 3906). Solo i PG
   leggono le missioni (D271).
 - `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
+- `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata}], concedibili}`
+  (scelta 3910): le voci del catalogo non archiviate, per gli allegati e le ricompense dell'editor, con ciò che il loro
+  tipo dichiara (si dà a un personaggio, in più copie, dura un tempo); `concedibili` come per ogni editor di fonti.
 - `GET /api/missioni/avvisi` (Master) → `{avvisi}`: un finale scaduto non ancora visto; nessun finale aperto
   (`evidente` se c'erano finali e sono scaduti tutti); il committente di un finale aperto morto (un PNG morto nella
   partita della campagna) o sparito; la missione successiva proposta da un finale raggiunto e non ancora decisa (D259).

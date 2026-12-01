@@ -1461,6 +1461,36 @@ Da sapere, senza domanda:
 - **I dati veri**: la 0062 sposta l'orologio e le ore delle missioni solo se l'orologio è ancora a 0; tornando indietro le rimette a 0 solo se nessuno ha toccato l'orologio. La 0063 non converte dati.
 - **Nessuna schermata nuova**: tutto si prova dalle rotte e dai test. Il frontend compila e i suoi test passano; nessuna schermata è stata aperta in un browser.
 
+## Missioni, passo 2 (schermate del Master)
+
+Nessuna revisione; una rotta nuova, `GET /api/missioni/voci` (scelta 3910). Scelte tecniche 3910–3925 in DECISIONI; codice in `frontend/src/api/missioni.ts`, `frontend/src/lib/missioni.ts`, `frontend/src/components/missioni/` (`Pezzi.tsx`, `Promemoria.tsx`), `frontend/src/pages/Missioni.tsx`, e ritocchi a `Plancia.tsx`, `TempoWin.tsx`, `catalogo/Gruppi.tsx`, `DecisioneBox.tsx`; test in `frontend/tests/missioni.test.ts` e `backend/tests/test_missioni_2.py`. Nessuna regola cambia.
+
+Che cosa cambia al tavolo:
+
+- **Il promemoria sulla plancia** (D255): una finestra «Missioni» in cima alla colonna di destra. Una riga per partecipazione aperta (titolo, titolare, rarità, obiettivi fatti, «pronto» se un finale si può chiudere); cliccata si apre sugli obiettivi (spunta, «−/+» del conteggio, «Rivela» per i segreti, «Aggiungi» per uno nuovo) e sui finali (aperto, pronto, scaduto, raggiunto; quanto manca alla scadenza; il dettaglio nel tooltip), con «Chiudi» sul finale pronto e «+ Finale». Sopra, gli avvisi: «nessun finale aperto» in rosso, la missione successiva con «Apri / Scarta / Ritocca», il finale scaduto con «Visto». Si aggiorna da solo ogni 15 secondi. Sul telefono sta nella sezione «Altro», che ha il pallino quando c'è un avviso evidente.
+- **L'orologio della campagna** sta nell'intestazione del promemoria, «Giorno 100 · 08:00» (giorni dall'apertura dell'MMO). Cliccato si regola: giorno e ora, «Anteprima» dice le scadenze che il cambio attraversa («scade» / «si riapre»), «Conferma» lo cambia.
+- **Nuova missione in tre secondi** (D244): «+ Nuova» chiede titolo, chi la prende (un PG o un gruppo) e da dove viene (il Mondo, un PNG, un PG); la apre subito. Il resto si dà dopo.
+- **L'editor delle missioni** è in **Campagna → Missioni**: elenco a sinistra, scheda a destra con la definizione (titolo, rarità o «da stimare», livello, descrizione, origine, i due limiti, pubblica, allegati per id), obiettivi e finali del modello (vanno alle partecipazioni nuove, D260), le partecipazioni (aprirne una, e per ognuna tutto quello del promemoria più modificare e togliere obiettivi e finali, cambiare committente o ridare tempo a un finale, chi incassa per un gruppo, ciò che concede solo lei, annullarla), ciò che la missione concede finché è aperta, chi la conosce (le eccezioni, per un PG o un gruppo, su missione, obiettivi e finali), eliminarla. Le partecipazioni chiuse di missioni eliminate sono in «Storia».
+- **La chiusura** (D252, D257, D262): dal finale pronto, una finestra con le ricompense vere già scritte come le probabili (si cambiano, si tolgono, si aggiungono), «chi incassa» per un gruppo (obbligatorio se il party è cambiato) e l'avviso sul capogruppo per le «una sola». Chiusa, la stessa finestra dice che cosa è arrivato a chi («consegnata» / «non consegnabile» con il motivo) e il resoconto (obiettivi fatti, segreti rivelati, finali scaduti, tempo impiegato, chi incassa).
+- **Il capogruppo** (D251) si sceglie in **Catalogo → Gruppi**, nella scheda di un gruppo già creato, fra i suoi membri; l'elenco lo mostra.
+- **Il tempo che passa** (D268): «Il tempo passa» (Campagna) e il «Riposo del gruppo» (plancia) hanno la casella «muove anche l'orologio del mondo», spuntata di partenza; il messaggio dice dove è l'orologio, o che è rimasto dov'era.
+- **La proposta di un giocatore** (D254) nelle Richieste non è più un contenuto JSON: si legge per chi, titolo, rarità, livello e descrizione, e «Accetta con modifiche» li fa ritoccare; accettata, un collegamento porta alla missione nell'editor.
+
+Provato nel browser (backend sulla porta 8052, vite sulla 5176, una **copia** dei dati alla 0063 con una password di prova solo per il Master della copia): nuova missione per il gruppo dal promemoria, avviso «nessun finale aperto», obiettivo con conteggio 0 di 2 portato a 2 di 2 con «+» (si spunta da solo e il finale diventa pronto), finale con condizione, scadenza di 2 ore e uno status per ciascuno con durata 3 ore, anteprima dell'orologio alle 03:00 (il finale «scade»), chiusura (lo status arriva agli 8 membri, resoconto), editor (obiettivo del modello, apertura per Kelvin, «Eric non conosce», una concessione vincolata), capogruppo del gruppo, «Il tempo passa» senza muovere l'orologio (resta al giorno 100 · 00:00), proposta di missione accettata con il titolo cambiato. Difetti trovati e corretti: le ricompense proponevano ogni voce del catalogo (categorie, contesti…), ora solo quelle che si danno (scelta 3911); il tipo «Abilita» senza accento; un doppio «+ Concessione»; la richiesta accettata con modifiche mostrava ancora il titolo proposto.
+
+Scelte che cambiano qualcosa al tavolo, e domande (con l'ipotesi adottata):
+
+1. **Dove sta l'editor** (scelta 3915). Ipotesi adottata: in Campagna → Missioni, accanto a «Sessioni e regole» e al Diario: le missioni sono della campagna, non voci del catalogo del Mondo. Domanda: va bene, o le vuoi nel Mondo (accanto a Forgia e PNG)?
+2. **Il promemoria sul telefono** (scelta 3912). Ipotesi adottata: nella sezione «Altro» (con i PNG e il registro), con il pallino sulla barra quando una missione non ha più finali aperti. Domanda: lo vuoi invece nella sezione «Gruppo», sempre sotto gli occhi?
+3. **Le ricompense si scelgono fra le voci che si danno** (scelta 3911). Ipotesi adottata: il menu delle ricompense mostra solo le voci che si consegnano a un personaggio (oggetti, titoli, talenti, status, abilità, classi, razze…); per il resto c'è il testo. Domanda: va bene?
+4. **«Nuova missione» con l'origine** (scelta 3914). Ipotesi adottata: titolo, titolare e origine (di partenza il Mondo); rarità, descrizione e il resto dopo nell'editor. Domanda: aggiungo anche la rarità nel modulo veloce?
+5. **L'orologio si legge come «Giorno N · hh:mm»** (scelta 3913). Ipotesi adottata: il giorno è contato dall'apertura dell'MMO (giorno 0), l'ora del giorno su 24 ore, finché il calendario (D261, contratto) non dirà mesi e stagioni. Domanda: va bene, o il primo giorno è il giorno 1?
+
+Da sapere, senza domanda:
+
+- **Il passo 3** (le schermate del giocatore): le sue missioni e i suoi obiettivi, proporre una missione, condividere e rispondere alle offerte (D267, D274), il diario legato alle missioni (D255). Le rotte ci sono tutte.
+- **«Pronto» lo dice il server** (`pronto`); lo schermo lo mostra come quarto stato accanto ad aperto, scaduto e raggiunto (scelta 3917).
+
 ## Percezione dell'avversario (da progettare, D243)
 
 L'autore (01/12): più avanti certe abilità danno una percezione graduale delle informazioni dell'avversario, fino a leggerne la scheda. Senza percezione il giocatore vede il nome e la fascia di livello (D243). Come pezzo concesso da una fonte (D112), non come caso del programma. Una scala proposta, da decidere:

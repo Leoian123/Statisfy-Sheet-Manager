@@ -101,4 +101,4 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 ## Promemoria e diario
 
 - Nel diario una missione si allega per id, fra quelle che il PG conosce; l'allegato è una fotografia e resta anche se la missione cambia o sparisce (D255). — test: `test_missioni.py::test_d255_il_diario_allega_una_missione_per_id`, `test_journal.py::test_create_with_attachments_snapshot`
-- **Da fare (passo 3)**: sulla plancia del Master un promemoria discreto delle missioni aperte, con gli obiettivi da spuntare (D255). — test: nessuno
+- Sulla plancia del Master un promemoria discreto delle missioni aperte, con gli obiettivi da spuntare (D255). — test: nessuno (è una schermata: passo 2, scelta 3912)
