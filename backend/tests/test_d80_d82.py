@@ -161,9 +161,9 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     # D81: dopo la 0021 anche lo status è una fonte di concessioni; dalla 0033 (D112) nemmeno lui porta modificatori suoi
     # D137 (0046): anche il dio è una fonte, e non porta modificatori suoi
     # oggetti pacchetto B (D164): anche l'oggetto è una fonte, senza modificatori suoi
-    # D264 (0061): anche la missione è una fonte, fuori dal catalogo
+    # D264 (0061): anche la missione è una fonte, fuori dal catalogo; D273 (0063): anche una sola partecipazione
     assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"dio", "oggetto"} \
-        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto", "missione"}
+        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto", "missione", "partecipazione"}
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):

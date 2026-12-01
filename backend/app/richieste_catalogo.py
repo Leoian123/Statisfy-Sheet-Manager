@@ -54,7 +54,9 @@ class TipoVoce:
     - `madre`: la voce nuova può avere una madre dello stesso tipo; `codice`: la voce nuova chiede un codice (una
       statistica, una risorsa, una sfera: è la chiave con cui il motore le scrive); `livello`: si ottiene a un livello
       (una classe);
-    - `quantita`: si dà in più copie (un oggetto): `dai` accetta allora anche `quantita`."""
+    - `quantita`: si dà in più copie (un oggetto): `dai` accetta allora anche `quantita`;
+    - `durata`: ciò che si dà dura un tempo (uno status, D272): `dai` accetta allora anche `durata_s`; senza, vale la
+      durata suggerita dalla voce del catalogo (mai perenne d'ufficio)."""
     nome: str
     femminile: bool
     crea: Callable
@@ -64,6 +66,7 @@ class TipoVoce:
     codice: bool = False
     livello: bool = False
     quantita: bool = False
+    durata: bool = False
 
 
 TIPI_VOCE: dict[str, TipoVoce] = {}
@@ -88,11 +91,17 @@ def a_quantita(tipo: str) -> bool:
     return tipo in TIPI_VOCE and TIPI_VOCE[tipo].quantita
 
 
-def dai_voce(db: Session, pg: Character, voce_id: int, *, quantita: int = 1, applicata_da: int | None = None
-             ) -> list[str]:
+def a_durata(tipo: str) -> bool:
+    """Ciò che una voce di quel tipo dà dura un tempo? (uno status, D272)"""
+    return tipo in TIPI_VOCE and TIPI_VOCE[tipo].durata
+
+
+def dai_voce(db: Session, pg: Character, voce_id: int, *, quantita: int = 1, durata_s: int | None = None,
+             applicata_da: int | None = None) -> list[str]:
     """**Dà a un personaggio una voce del catalogo per id, qualunque sia il suo tipo** (D262: le ricompense vere di una
     missione). È la stessa strada della richiesta accettata: il `dai` del modulo di quel tipo, senza casi per tipo.
-    `quantita` solo per un tipo che si dà in più copie. Ritorna le note; un tipo che non si dà è un errore."""
+    `quantita` solo per un tipo che si dà in più copie; `durata_s` solo per un tipo che dura (D272: senza, la durata
+    suggerita dalla voce). Ritorna le note; un tipo che non si dà è un errore."""
     v = db.get(Voce, voce_id)
     if v is None:
         raise RichiestaNonValida(f"La voce {voce_id} non c'è nel catalogo.")
@@ -102,6 +111,8 @@ def dai_voce(db: Session, pg: Character, voce_id: int, *, quantita: int = 1, app
     if t is None or t.dai is None:
         raise RichiestaNonValida(f"«{v.nome}» non si dà a un personaggio.")
     extra = {"quantita": quantita} if t.quantita else {}
+    if t.durata:
+        extra["durata_s"] = durata_s
     return list(t.dai(db, pg, v.id, livello=None, applicata_da=applicata_da, **extra) or [])
 
 
@@ -326,6 +337,23 @@ def _registra_tipi() -> None:
 
     SOLO_DAI["abilita"] = _dai_abilita
 
+    def _dai_status(db, pg, vid, *, livello, applicata_da, durata_s=None):
+        """D272: uno status dato (una richiesta accettata, una ricompensa di missione) dura quanto dice chi lo dà
+        (`durata_s`) o, senza, quanto suggerisce lo status del catalogo; perenne solo se lo status non suggerisce una
+        durata. «Finché l'origine lo mantiene» (D124) qui non ha un'origine che lo mantenga: resta perenne, e la nota
+        lo dice (scelta 3905)."""
+        from . import applicazione as AP
+        d = status.definizione(status.per_scontro(db), vid)
+        secondi, mantenuto = AP.durata({"durata_s": durata_s}, d.get("durata_suggerita_s"))
+        if durata_s is None and d.get("durata_suggerita_origine"):
+            secondi, mantenuto = None, True
+        SI.applica_con_regole(db, pg, vid, durata_s=secondi, applicata_da=applicata_da)
+        nome = db.get(Voce, vid).nome
+        if mantenuto:
+            return [f"«{nome}» dura finché l'origine lo mantiene, ma qui nessuno lo mantiene: resta addosso a "
+                    f"{pg.name} finché il Master non lo toglie."]
+        return [f"«{nome}» su {pg.name} " + (f"per {secondi} secondi." if secondi else "senza scadenza.")]
+
     registra("classe", TipoVoce(
         "Classe", True,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: classi.crea(
@@ -368,9 +396,7 @@ def _registra_tipi() -> None:
         "Status", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: status.crea(db, n, descrizione=descr(d),
                                                                              parent_id=parent_id, creata_da=creata_da),
-        dai=lambda db, pg, vid, *, livello, applicata_da: (SI.applica_con_regole(db, pg, vid,
-                                                                               applicata_da=applicata_da), [])[1],
-        madre=True))
+        dai=_dai_status, madre=True, durata=True))
     registra("oggetto", TipoVoce(
         "Oggetto", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: oggetti.crea(db, n, descrizione=descr(d),

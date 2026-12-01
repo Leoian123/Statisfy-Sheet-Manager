@@ -50,9 +50,11 @@ class Portatori(BaseModel):
 
 
 class AvanzaIn(Portatori):
-    """Almeno un portatore."""
+    """Almeno un portatore. `muove_orologio` (D268): falso = il tempo passa solo per i portatori scelti (uno che dorme
+    mentre gli altri combattono) e l'orologio della campagna resta dov'è; vero (predefinito) = passa per il mondo."""
     secondi: int = Field(gt=0, le=MAX_SECONDI)
     contesto_id: int
+    muove_orologio: bool = True
 
     @model_validator(mode="after")
     def _qualcuno(self):
@@ -147,7 +149,8 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
 @router.post("/avanza")
 def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     """Fa passare `secondi` per i portatori scelti (PG, PNG, esemplari di creature), nel contesto scelto, e l'orologio
-    della campagna avanza di altrettanto (D261: è il Master che fa passare il tempo del tavolo). Ogni PG
+    della campagna avanza di altrettanto (D261: è il Master che fa passare il tempo del tavolo), a meno che il Master
+    non scelga di farlo passare solo per loro (`muove_orologio` falso, D268). Ogni PG
     riceve una riga nel registro del combattimento se una risorsa è cambiata, se uno status ha agito o è terminato, o
     se un'abilità è tornata pronta.
     Ritorna, per ogni portatore ({tipo, id, name}), quanto ha recuperato (valori esatti, D38), le risorse di adesso, i
@@ -163,7 +166,8 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     nome = next(c["nome"] for c in risorse.contesti(db) if c["id"] == data.contesto_id)
     try:
         esiti = tempo.avanza_tempo(db, chi, data.secondi, data.contesto_id)
-        ora = tempo.avanza_orologio(db, data.secondi)  # D261: è il tempo del tavolo
+        # D261: è il tempo del tavolo; D268: il Master può farlo passare solo per chi ha scelto
+        ora = tempo.avanza_orologio(db, data.secondi) if data.muove_orologio else tempo.ora_di_gioco(db)
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     out = [racconta(e, f"Passano {durata(data.secondi)} ({nome})") for e in esiti]
@@ -174,7 +178,39 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
 
 @router.get("/orologio")
 def orologio(db: Session = Depends(get_db)):
-    """L'orologio della campagna (D261): {ora_gioco (secondi di gioco), calendario (contratto: oggi solo i
-    secondi)}."""
+    """L'orologio della campagna (D261): {ora_gioco (secondi di gioco dall'apertura dell'MMO, D269), calendario
+    (contratto: oggi solo i secondi)}."""
     ora = tempo.ora_di_gioco(db)
     return {"ora_gioco": ora, "calendario": tempo.calendario(ora)}
+
+
+class OrologioIn(BaseModel):
+    """D269: l'ora a cui il Master regola l'orologio della campagna, in secondi dall'apertura dell'MMO.
+    `anteprima` vero = non cambia nulla, dice solo quali scadenze l'ora nuova attraverserebbe."""
+    model_config = ConfigDict(extra="forbid")
+    ora_gioco: int = Field(ge=0, le=tempo.ORA_MAX)
+    anteprima: bool = False
+
+
+@router.put("/orologio")
+def regola_orologio(data: OrologioIn, db: Session = Depends(get_db)):
+    """**Il Master regola l'orologio della campagna** (D269), avanti o indietro, senza far passare il tempo per
+    nessuno (è una correzione dell'ora, non tempo vissuto: risorse, status e ricariche non si muovono).
+    L'avviso dice le scadenze dei finali che il cambio attraversa (`scadenze`): andando avanti i finali aperti la cui
+    ora arriva **scadono**; andando indietro i finali scaduti la cui ora torna nel futuro **si riaprono**. Solo i
+    finali di partecipazioni aperte: un finale raggiunto o di una partecipazione chiusa dal Master resta com'è, in tutti
+    e due i versi. Con `anteprima` non cambia nulla.
+    Ritorna {ora_gioco, prima, calendario, anteprima, scadenze: [{effetto: scade|riapre, missione_id, missione,
+    partecipazione_id, titolare, finale_id, finale, scade_a}], avviso: il testo per il Master (vuoto se nessuna)}."""
+    from .. import missioni as MS  # import locale: le missioni caricano il tempo
+    prima = tempo.ora_di_gioco(db)
+    scadenze = MS.scadenze_attraversate(db, prima, data.ora_gioco)
+    ora = prima
+    if not data.anteprima:
+        try:
+            ora = tempo.imposta_orologio(db, data.ora_gioco)
+        except tempo.TempoNonValido as e:
+            raise HTTPException(422, str(e)) from None
+        db.commit()
+    return {"ora_gioco": ora, "prima": prima, "calendario": tempo.calendario(ora), "anteprima": data.anteprima,
+            "scadenze": scadenze, "avviso": MS.avviso_scadenze(scadenze)}

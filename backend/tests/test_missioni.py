@@ -22,6 +22,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, inspect, select, update
 
 from app import config, missioni
+from app.tempo import ORA_DI_PARTENZA as T0
 from app.db import SessionLocal, engine
 from app.models import Missione, Npc
 from conftest import login
@@ -227,7 +228,7 @@ def test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna(client, maste
     passa(client, master, 60, (KELVIN, 3, 4))
     p = part(dettaglio(client, master, m["id"]), pid)
     assert [f["secondi_rimasti"] for f in p["finali"]] == [40, 940] and p["secondi_trascorsi"] == 60
-    assert [f["scade_a"] for f in p["finali"]] == [100, 1000]
+    assert [f["scade_a"] for f in p["finali"]] == [T0 + 100, T0 + 1000]  # D269: l'orologio parte dal giorno 100
     # anche per Eric: l'orologio è uno solo (D261)
     assert part(dettaglio(client, master, m["id"]), pk)["secondi_trascorsi"] == 60
     passa(client, master, 50)

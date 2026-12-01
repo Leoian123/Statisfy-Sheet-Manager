@@ -63,6 +63,8 @@ class RestIn(rotte_tempo.Portatori):
     riposo (un valore di partenza del catalogo: 8 ore). Chi riposa: `portatori` (PG, PNG, creature) e/o `char_ids`;
     senza nessuno dei due, i membri del gruppo (D125)."""
     secondi: int | None = Field(None, gt=0, le=rotte_tempo.MAX_SECONDI)
+    # D268: falso = il riposo passa solo per chi riposa, l'orologio della campagna resta dov'è
+    muove_orologio: bool = True
 
 
 class CloseIn(BaseModel):
@@ -463,7 +465,9 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
        `rimosso_dal_riposo`. Gli altri restano: un PG avvelenato resta avvelenato, se il Veleno non è scaduto.
     Non riporta più le risorse al massimo per conto suo e non svuota le ricariche: ci pensa il tempo, con le regole
     del contesto (i valori di partenza danno tutto al massimo in 8 ore). Il turno della plancia torna a 1 e l'esito
-    della morte sparisce, come prima. Una riga nel registro del combattimento di ognuno.
+    della morte sparisce, come prima. Una riga nel registro del combattimento di ognuno. L'orologio della campagna
+    avanza della durata del riposo, a meno che il Master non scelga di farlo passare solo per chi riposa
+    (`muove_orologio` falso, D268).
     Ritorna {rested: [{id, name}], secondi, contesto: {id, nome}, personaggi: [come `POST /api/tempo/avanza`, più
     `tolti`: i nomi degli status tolti dal riposo]}."""
     # D125: senza indicarli riposano i membri del gruppo (PG, PNG, creature: D15, D29); tutti i PG se non c'è un gruppo
@@ -478,7 +482,8 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
     secondi = data.secondi or ctx["secondi"]
     try:
         esiti = tempo.avanza_tempo(db, chars, secondi, ctx["id"])
-        tempo.avanza_orologio(db, secondi)  # D261: il riposo è tempo del tavolo
+        if data.muove_orologio:  # D261: il riposo è tempo del tavolo; D268: il Master può fermare il mondo
+            tempo.avanza_orologio(db, secondi)
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     personaggi = []

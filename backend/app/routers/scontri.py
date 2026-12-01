@@ -319,11 +319,16 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     push(db, state, utente, caricati, scontro_id=s.id)
     # D261: ogni round passato è tempo del tavolo (6 secondi, `rules.TURNO_SECONDI`): l'orologio della campagna avanza
     round_passati = int(rules.num(state.get("round")) or 1) - int(rules.num((before or {}).get("round")) or 1)
+    passati = 0
     if before is not None and round_passati > 0:
-        tempo.avanza_orologio(db, round_passati * rules.TURNO_SECONDI)
+        passati = round_passati * rules.TURNO_SECONDI
+        tempo.avanza_orologio(db, passati)
     if before is not None:
         hist = list(s.history or [])
-        hist.append({"stato": before, "tabelle": tabelle} if tabelle is not None else before)
+        voce = {"stato": before, "tabelle": tabelle} if tabelle is not None else {"stato": before}
+        if passati:
+            voce["orologio"] = passati  # D270: quanto tempo del mondo ha fatto passare l'azione, per «Annulla»
+        hist.append(voce if tabelle is not None or passati else before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
     s.state = tidy(state)
@@ -797,6 +802,12 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     creature.togli_estranei(db, s.id, {c["creatura_id"] for c in state["combattenti"].values()
                                        if c.get("creatura_id") is not None})
     USO.annulla(db, s.id, state.get("usi_abilita") or [])  # gli usi registrati dopo non sono mai avvenuti
+    # D270: il tempo del mondo che l'azione annullata aveva fatto passare torna indietro (e un finale scaduto in quel
+    # round si riapre: la reazione all'orologio, app/missioni.py). Solo quello: la storia non porta altro tempo, e il
+    # tempo fatto passare fuori dallo scontro nel frattempo resta (scelta 3899)
+    indietro = int(voce.get("orologio") or 0) if "stato" in voce else 0
+    if indietro > 0:
+        tempo.imposta_orologio(db, max(0, tempo.ora_di_gioco(db) - indietro))
     s.history = hist
     flag_modified(s, "history")
     s.state = tidy(state)

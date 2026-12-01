@@ -15,7 +15,12 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
   il «Riposo del gruppo»), il «Turno successivo» di un incontro (D237) e i round dello scontro strutturato. La fine
   turno sulla plancia di un PG no: è il turno di un solo personaggio, e sei giocatori che la premono nello stesso
   round non fanno passare 36 secondi al mondo. Chi dipende dall'orologio si registra con `registra_orologio`
-  (`fn(db, ora)`, dopo ogni avanzamento): le scadenze dei finali delle missioni (D248, app/missioni.py).
+  (`fn(db, ora)`, dopo ogni movimento): le scadenze dei finali delle missioni (D248, app/missioni.py).
+  **Lo zero è l'apertura dell'MMO nella finzione** (D269): una campagna nuova parte da `ORA_DI_PARTENZA` (il giorno
+  100). **Il Master può fare passare il tempo per qualcuno senza muovere il mondo** (D268): chi dorme mentre gli altri
+  combattono; allora chi chiama non tocca l'orologio. **Il Master può regolarlo** (`imposta_orologio`, D269), avanti o
+  indietro, e lo fa anche «Annulla» di uno scontro (D270), che riporta indietro il tempo che l'azione annullata aveva
+  fatto passare. Le reazioni ricevono solo l'ora nuova: dicono come stanno le cose a quell'ora, nei due versi.
   **Il calendario** (giorni, mesi, stagioni) è un contratto (D261): `calendario` è il punto in cui entrerà.
 - **Danni e cure a turno (D48)**: chi ha addosso uno status che agisce a ogni turno (Veleno, Rigenerazione…) lo
   subisce anche fuori dagli scontri, una volta per ogni turno trascorso e fino alla scadenza. Per queste persone le
@@ -143,7 +148,13 @@ def registra(nome: str, fn: Callable) -> None:
 
 # ---------------------------------------------------------------- l'orologio della campagna (D261)
 
-# Chi reagisce all'orologio: (nome, funzione `fn(db, ora)`), dopo ogni avanzamento
+# D269: lo zero dell'orologio è l'apertura dell'MMO nella finzione; una campagna nuova (il seed, la revisione 0062
+# per un DB fermo a 0) parte dal giorno 100
+ORA_DI_PARTENZA = 100 * 86400
+# il più grande valore a cui il Master regola l'orologio: mille anni di gioco
+ORA_MAX = 1000 * 366 * 86400
+
+# Chi reagisce all'orologio: (nome, funzione `fn(db, ora)`), dopo ogni movimento, in avanti o indietro
 OROLOGIO: list[tuple[str, Callable]] = []
 
 
@@ -171,18 +182,35 @@ def ora_di_gioco(db: Session) -> int:
 
 def avanza_orologio(db: Session, secondi: int) -> int:
     """**L'orologio della campagna avanza di `secondi`** (D261), e chi ne dipende reagisce (le scadenze dei finali:
-    si valutano ogni volta che l'orologio si muove). Lo chiama solo chi tiene il tempo del tavolo (vedi sopra); non
-    salva. Ritorna l'ora nuova."""
+    si valutano ogni volta che l'orologio si muove). Lo chiama solo chi tiene il tempo del tavolo (vedi sopra), e il
+    Master può scegliere di non muoverlo (D268); non salva. Ritorna l'ora nuova."""
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
         raise TempoNonValido("L'orologio avanza di un numero intero di secondi maggiore di zero.")
     c = _campagna(db)
     if c is None:
         return 0
-    c.ora_gioco = int(c.ora_gioco or 0) + secondi
+    return _sposta(db, c, int(c.ora_gioco or 0) + secondi)
+
+
+def _sposta(db: Session, c: Campaign, ora: int) -> int:
+    c.ora_gioco = ora
     db.flush()
     for _nome, fn in _reazioni_orologio():
-        fn(db, c.ora_gioco)
-    return c.ora_gioco
+        fn(db, ora)
+    return ora
+
+
+def imposta_orologio(db: Session, ora: int) -> int:
+    """**L'orologio della campagna va a `ora`** (D269: lo regola il Master; D270: «Annulla» di uno scontro lo riporta
+    indietro), in avanti o indietro, e chi ne dipende reagisce come a ogni movimento: le reazioni dicono come stanno
+    le cose a quell'ora (un finale la cui scadenza è passata è scaduto, uno la cui scadenza torna nel futuro è di nuovo
+    aperto: app/missioni.py). Non salva. Ritorna l'ora nuova."""
+    if isinstance(ora, bool) or not isinstance(ora, int) or ora < 0 or ora > ORA_MAX:
+        raise TempoNonValido(f"L'ora della campagna è un numero intero di secondi fra 0 e {ORA_MAX}.")
+    c = _campagna(db)
+    if c is None:
+        return 0
+    return _sposta(db, c, ora)
 
 
 def calendario(secondi: int) -> dict:

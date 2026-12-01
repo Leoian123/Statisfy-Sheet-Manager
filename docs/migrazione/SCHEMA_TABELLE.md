@@ -176,6 +176,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `fonte_id` | INTEGER | sì |  | → `voce.id` |
 | `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE CASCADE |
+| `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE CASCADE |
 | `oggetto_id` | INTEGER | no |  | → `voce.id` |
 | `vincolata` | BOOLEAN | no | 0 |  |
 | `parametri` | JSON | sì |  |  |
@@ -183,7 +184,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `limite_consegne` | INTEGER | sì |  |  |
 | `vale_se` | VARCHAR(20) | sì |  |  |
 
-- CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) = 1`
+- CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) = 1`
 - CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
 - CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
 - CHECK `ck_concessione_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
@@ -191,6 +192,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_concessione_fonte_id`: `fonte_id`
 - INDEX `ix_concessione_missione_id`: `missione_id`
 - INDEX `ix_concessione_oggetto_id`: `oggetto_id`
+- INDEX `ix_concessione_partecipazione_id`: `partecipazione_id`
 
 ## `consegna`
 
@@ -710,14 +712,18 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `partecipazione_id` | INTEGER | no |  | → `missione_partecipazione.id` ON DELETE CASCADE |
 | `da_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
-| `a_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `a_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `a_gruppo_id` | INTEGER | sì |  | → `gruppo.id` ON DELETE CASCADE |
+| `con_progresso` | BOOLEAN | no | 0 |  |
 | `stato` | VARCHAR(10) | no | aperta |  |
 | `creata_at` | VARCHAR(40) | no |  |  |
 | `decisa_at` | VARCHAR(40) | sì |  |  |
 | `nata_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
 
-- CHECK `ck_missione_offerta_altro_pg`: `da_pg_id <> a_pg_id`
+- CHECK `ck_missione_offerta_altro_pg`: `a_pg_id IS NULL OR da_pg_id <> a_pg_id`
+- CHECK `ck_missione_offerta_destinatario`: `(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) = 1`
 - CHECK `ck_missione_offerta_stato`: `stato IN ('aperta', 'accettata', 'rifiutata', 'ritirata')`
+- INDEX `ix_missione_offerta_a_gruppo_id`: `a_gruppo_id`
 - INDEX `ix_missione_offerta_a_pg_id`: `a_pg_id`
 - INDEX `ix_missione_offerta_da_pg_id`: `da_pg_id`
 - INDEX `ix_missione_offerta_nata_id`: `nata_id`
@@ -765,8 +771,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `rarita` | VARCHAR(20) | sì |  |  |
 | `quantita` | INTEGER | sì |  |  |
 | `per_ciascuno` | BOOLEAN | no | 1 |  |
+| `durata_s` | INTEGER | sì |  |  |
 
 - CHECK `ck_missione_ricompensa_che_cosa`: `testo <> '' OR voce_id IS NOT NULL`
+- CHECK `ck_missione_ricompensa_durata_s`: `durata_s IS NULL OR durata_s >= 1`
 - CHECK `ck_missione_ricompensa_proprietario`: `(finale_id IS NULL) <> (partecipazione_id IS NULL)`
 - CHECK `ck_missione_ricompensa_quantita`: `quantita IS NULL OR quantita >= 1`
 - CHECK `ck_missione_ricompensa_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`

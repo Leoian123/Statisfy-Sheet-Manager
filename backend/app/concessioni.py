@@ -75,7 +75,8 @@ Chi sa **chi possiede che cosa** si registra con `registra_fonte`: questo modulo
 **Le fonti fuori dal catalogo (D264).** Una fonte è di solito una voce del catalogo (`concessione.fonte_id`). Un tipo
 di fonte può però registrarsi con la sua **colonna** (`registra_fonte(..., colonna=...)`): le sue concessioni
 indicano la fonte lì e non in `fonte_id` (il vincolo `fonte` della tabella ne vuole esattamente una). Oggi è la
-missione (`missione_id`, D253: concede finché una sua partecipazione è aperta, app/missioni.py); domani un dungeon o
+missione (`missione_id`, D253: concede finché una sua partecipazione è aperta, app/missioni.py) e una sola sua
+partecipazione (`partecipazione_id`, D273: concede ai suoi titolari finché è aperta); domani un dungeon o
 un evento con la loro colonna, senza toccare il motore. Il motore non chiede quale fonte sia: una fonte detenuta
 fuori dal catalogo è `{voce_id: None, esterna: (colonna, id), tipo, nome, acquisito_at}`, e tutto il resto passa da
 `_chiave` (la fonte) e `_chiave_riga` (la fonte di una concessione). Un tipo può dichiarare `solo_vincolate`: le sue

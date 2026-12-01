@@ -1,11 +1,13 @@
-"""Le missioni (D244–D267): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
+"""Le missioni (D244–D274): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
 
 Leggono tutti, ognuno ciò che conosce (D250): il Master tutto, il giocatore solo ciò che i suoi PG conoscono (il resto
-non si manda affatto). Scrive solo il Master (D246). Il giocatore propone una missione con una richiesta (D254) e
-condivide con un altro giocatore una missione che tiene (D267).
+non si manda affatto; D271: solo attraverso i PG, gli immortali). Scrive solo il Master (D246). Il giocatore propone
+una missione con una richiesta (D254) e condivide una missione a cui ha accesso (D267, D274).
 
 - `GET /api/missioni`, `GET /api/missioni/{id}`: le missioni (il Master: con partecipazioni, resoconti, chi conosce,
-  concessioni, lo storico delle chiuse senza missione e l'ora dell'orologio); le offerte di condivisione;
+  concessioni, lo storico delle chiuse senza missione e l'ora dell'orologio; il giocatore: lo storico delle sue chiuse
+  senza missione, scelta 3906); le offerte di condivisione;
+- `PUT /api/missioni/partecipazioni/{pid}/concessioni` (Master): ciò che concede una sola partecipazione (D273);
 - `GET /api/missioni/avvisi` (Master): finali scaduti, nessun finale aperto, committenti morti, missioni successive da
   confermare (D248, D249, D259);
 - `POST /api/missioni`, `PATCH /api/missioni/{id}`, `DELETE /api/missioni/{id}`: la definizione, con gli allegati;
@@ -64,6 +66,8 @@ def elenco(user: User = Depends(current_user), db: Session = Depends(get_db)):
         out["avvisi"] = MS.avvisi(db)
         out["storico"] = MS.storico(db)
         out["ora_gioco"] = tempo.ora_di_gioco(db)
+    else:  # scelta 3906: il giocatore rilegge le sue chiuse senza missione, con ciò che conosceva
+        out["storico"] = MS.storico_per_giocatore(db, user)
     return out
 
 
@@ -202,9 +206,24 @@ def concessioni(mid: int, data: MS.ConcessioniIn, user: User = Depends(current_u
     return _missione_out(db, mid, note=note)
 
 
+@router.put("/partecipazioni/{pid}/concessioni", dependencies=master)
+def concessioni_partecipazione(pid: int, data: MS.ConcessioniIn, user: User = Depends(current_user),
+                               db: Session = Depends(get_db)):
+    """D273: ciò che una sola partecipazione concede finché è aperta (per i suoi titolari soltanto), con le stesse
+    righe e gli stessi bonus di `PUT /api/missioni/{id}/concessioni`. `note` dice che cosa è successo a chi la tiene."""
+    try:
+        p = MS.partecipazione(db, pid)
+        note = MS.imposta_concessioni_partecipazione(db, p, data, applicata_da=user.id)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return _missione_out(db, p.missione_id, partecipazione_id=p.id, note=note)
+
+
 @router.post("/partecipazioni/{pid}/condividi", status_code=201)
 def condividi(pid: int, data: MS.CondivisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """D267: un giocatore offre la missione che un suo PG tiene al PG di un altro giocatore. Ritorna l'offerta."""
+    """D267, D274: chi ha accesso alla missione (un PG titolare, membro del gruppo titolare o committente di un
+    finale) la offre al PG di un altro giocatore o a un gruppo, con il suo progresso o da capo. Ritorna l'offerta."""
     try:
         o = MS.condividi(db, user, MS.partecipazione(db, pid), data)
     except ERRORI as e:
@@ -221,8 +240,8 @@ class DecisioneOffertaIn(BaseModel):
 @router.post("/offerte/{oid}")
 def decidi_offerta(oid: int, data: DecisioneOffertaIn, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
-    """D267: il giocatore del PG che riceve l'offerta la accetta (nasce la sua partecipazione) o la rifiuta; chi
-    l'ha fatta la ritira. Il Master può tutto. Ritorna l'offerta."""
+    """D267, D274: il giocatore del PG che riceve l'offerta (per un gruppo: un giocatore che vi ha un PG) la accetta
+    (nasce la partecipazione) o la rifiuta; chi l'ha fatta la ritira. Il Master può tutto. Ritorna l'offerta."""
     try:
         o = MS._offerta(db, oid)
         {"accetta": MS.accetta_offerta, "rifiuta": MS.rifiuta_offerta, "ritira": MS.ritira_offerta}[data.esito](

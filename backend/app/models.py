@@ -1586,12 +1586,14 @@ class Concessione(Base):
     `indossato` o `posseduto`); vuoto per le fonti che non hanno stati. Ciò che si concede può essere anche un
     **oggetto** del catalogo (D170): si consegna una volta, con la quantità.
     **La fonte fuori dal catalogo (D264, revisione 0061)**: chi concede è esattamente uno fra una voce del catalogo
-    (`fonte_id`) e una missione (`missione_id`, D253: finché una sua partecipazione è aperta). Domani un dungeon o un
-    evento avranno la loro colonna nello stesso vincolo.
+    (`fonte_id`), una missione (`missione_id`, D253: finché una sua partecipazione è aperta) e una sola partecipazione
+    di una missione (`partecipazione_id`, D273, revisione 0063: finché è aperta, solo per i suoi titolari). Domani un
+    dungeon o un evento avranno la loro colonna nello stesso vincolo.
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
-        CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) = 1", name="fonte"),
+        CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) = 1",
+                        name="fonte"),
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
@@ -1602,6 +1604,8 @@ class Concessione(Base):
     fonte_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
     missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
@@ -2096,13 +2100,15 @@ class MissioneRicompensa(Base):
     """Una ricompensa (D251, D252): **probabile** se è di un finale (un indizio: rarità e che cosa), **vera** se è di
     una partecipazione chiusa (quella che il Master ha scelto alla chiusura). Un testo libero e/o una voce del
     catalogo per id (che cosa è lo dice la voce); `per_ciascuno` = ognuno di chi incassa la riceve, altrimenti una
-    sola (al capogruppo di un gruppo)."""
+    sola (al capogruppo di un gruppo). `durata_s` (D272, revisione 0063): per uno status, quanto dura la ricompensa;
+    vuota = la durata suggerita dallo status del catalogo."""
     __tablename__ = "missione_ricompensa"
     __table_args__ = (
         CheckConstraint("(finale_id IS NULL) <> (partecipazione_id IS NULL)", name="proprietario"),
         CheckConstraint("testo <> '' OR voce_id IS NOT NULL", name="che_cosa"),
         CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         CheckConstraint("quantita IS NULL OR quantita >= 1", name="quantita"),
+        CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata_s"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2116,6 +2122,7 @@ class MissioneRicompensa(Base):
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     quantita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     per_ciascuno: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # D272
 
 
 class MissioneConoscenza(Base):
@@ -2150,21 +2157,30 @@ class MissioneConoscenza(Base):
 
 
 class MissioneOfferta(Base):
-    """**Un'offerta di condivisione** (D267, revisione 0061): il giocatore di `da_pg_id`, titolare (o membro del gruppo
-    titolare) della partecipazione aperta `partecipazione_id`, la offre al PG di un altro giocatore (`a_pg_id`). Il
-    giocatore di quel PG la accetta (nasce la sua partecipazione, `nata_id`) o la rifiuta; chi la offre la ritira.
-    È una proposta fra giocatori: non passa dal Master (le richieste di decisione sono il canale verso chi decide)."""
+    """**Un'offerta di condivisione** (D267, D274, revisioni 0061 e 0063): il giocatore di `da_pg_id`, che ha accesso
+    alla partecipazione aperta `partecipazione_id` (titolare, membro del gruppo titolare, o committente di un suo
+    finale), la offre al PG di un altro giocatore (`a_pg_id`) o a un gruppo (`a_gruppo_id`, D274: la partecipazione
+    nata è del gruppo): esattamente uno dei due. Domani un PNG immortale o un regno avranno la loro colonna nello stesso
+    vincolo (contratto, D271, D274). `con_progresso` (D274): la partecipazione nata parte dagli obiettivi di quella
+    condivisa com'erano all'accettazione (poi ognuna va per conto suo); falso = da capo. Il destinatario la accetta
+    (nasce la partecipazione, `nata_id`) o la rifiuta; chi la offre la ritira. È una proposta fra giocatori: non passa
+    dal Master (le richieste di decisione sono il canale verso chi decide)."""
     __tablename__ = "missione_offerta"
     __table_args__ = (
         CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
-        CheckConstraint("da_pg_id <> a_pg_id", name="altro_pg"),
+        CheckConstraint("a_pg_id IS NULL OR da_pg_id <> a_pg_id", name="altro_pg"),
+        CheckConstraint("(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) = 1", name="destinatario"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     partecipazione_id: Mapped[int] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="CASCADE"),
                                                    index=True)
     da_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
-    a_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    a_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                default=None, index=True)
+    a_gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    con_progresso: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
     creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)

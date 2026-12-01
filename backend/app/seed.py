@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regole, risorse, rules, sfere, statistiche, status, titoli
+from . import abilita, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regole, risorse, rules, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -266,7 +266,9 @@ def seed(db: Session) -> None:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
     db.flush()
     gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
-    db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name))
+    # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100
+    db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name,
+                    ora_gioco=tempo.ORA_DI_PARTENZA))
     png = [_png_di_esempio(db, n) for n in NPCS]
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)

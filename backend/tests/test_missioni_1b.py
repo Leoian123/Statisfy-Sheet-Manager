@@ -24,6 +24,7 @@ from sqlalchemy import inspect, select
 from app import config
 from app.db import SessionLocal, engine
 from app.models import Character, Statistica, Voce
+from app.tempo import ORA_DI_PARTENZA as T0
 from conftest import login
 from migrations.runner import _config, prepara, verifica
 from test_missioni import (ERIC, KELVIN, M, _ok, apri, avvisi, chiudi, crea, dettaglio, finale, obiettivo, part,
@@ -146,34 +147,34 @@ def test_d260_l_obiettivo_nuovo_del_modello_va_solo_alle_nuove(client, master):
 
 def test_d261_l_orologio_della_campagna_e_chi_lo_muove(client, master, p1):
     from test_d234_d237 import _incontro, _live
-    assert _ora(client, master) == 0
+    assert _ora(client, master) == T0  # D269: la campagna di esempio è al giorno 100
     m = crea(client, master, titolo="Prima del tramonto")
     finale(client, master, missione_id=m["id"], titolo="In tempo", scadenza_s=3600)
     pid = apri(client, master, m["id"])["partecipazione_id"]
     passa(client, master, 600)  # «Il tempo passa» del Master
-    assert _ora(client, master) == 600
+    assert _ora(client, master) == T0 + 600
     # la fine turno sulla plancia di un PG no: è il turno di uno solo
     assert client.post(f"/api/characters/{KELVIN}/combat/end-turn", headers=p1).status_code == 200
-    assert _ora(client, master) == 600
+    assert _ora(client, master) == T0 + 600
     # il riposo del gruppo sì
     _ok(client.post("/api/forge/party/rest", json={"char_ids": [KELVIN], "secondi": 1000}, headers=master))
-    assert _ora(client, master) == 1600
+    assert _ora(client, master) == T0 + 1600
     # il «Turno successivo» di un incontro sì: 6 secondi
     eid = _incontro(client, master, party=(KELVIN,))
     _live(client, master, eid, "start")
     _live(client, master, eid, "next_turn")
-    assert _ora(client, master) == 1606
+    assert _ora(client, master) == T0 + 1606
     # lo scontro strutturato: 6 secondi per ogni round passato, non per ogni turno
     s = _ok(client.post("/api/scontri", json={"encounter_id": eid}, headers=master))
     round_prima = s["state"]["round"]
     while s["state"]["round"] == round_prima:
-        assert _ora(client, master) == 1606
+        assert _ora(client, master) == T0 + 1606
         s = _ok(client.post(f"/api/scontri/{s['id']}/fine-turno", json={"version": s["version"]}, headers=master))
-    assert _ora(client, master) == 1612
+    assert _ora(client, master) == T0 + 1612
     # la scadenza è un'ora dell'orologio: passata quell'ora il finale è scaduto, per chiunque passi il tempo
     p = part(dettaglio(client, master, m["id"]), pid)
-    assert p["finali"][0]["scade_a"] == 3600 and p["finali"][0]["secondi_rimasti"] == 3600 - 1612
-    assert p["finali"][0]["calendario"] == {"secondi": 3600}  # D261: il calendario è un contratto
+    assert p["finali"][0]["scade_a"] == T0 + 3600 and p["finali"][0]["secondi_rimasti"] == 3600 - 1612
+    assert p["finali"][0]["calendario"] == {"secondi": T0 + 3600}  # D261: il calendario è un contratto
     passa(client, master, 2000, (ERIC,))
     p = part(dettaglio(client, master, m["id"]), pid)
     assert p["finali"][0]["stato"] == "scaduto" and p["secondi_trascorsi"] == 3612
@@ -181,10 +182,10 @@ def test_d261_l_orologio_della_campagna_e_chi_lo_muove(client, master, p1):
     fid = p["finali"][0]["id"]
     _ok(client.patch(f"{M}/finali/{fid}", json={"secondi_rimasti": 60}, headers=master))
     f = part(dettaglio(client, master, m["id"]), pid)["finali"][0]
-    assert (f["stato"], f["scade_a"], f["secondi_rimasti"]) == ("aperto", 3672, 60)
+    assert (f["stato"], f["scade_a"], f["secondi_rimasti"]) == ("aperto", T0 + 3672, 60)
     _ok(client.patch(f"{M}/finali/{fid}", json={"secondi_rimasti": 0}, headers=master))  # zero: scade adesso
     assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["stato"] == "scaduto"
-    assert _ok(client.get(M, headers=master))["ora_gioco"] == 3612
+    assert _ok(client.get(M, headers=master))["ora_gioco"] == T0 + 3612
 
 
 # ---------------------------------------------------------------- D262
@@ -393,11 +394,12 @@ def test_d267_condividere_solo_cio_che_si_conosce(client, master, p1, p2):
     assert [(x["testo"], x["conteggio"], x["spuntato"]) for x in pe["obiettivi"]] == [
         ("Trova il patto", 0, False), ("Chi l'ha firmato", 0, False)]
     assert [f["titolo"] for f in pe["finali"]] == ["Il patto rotto"]
-    assert pe["finali"][0]["scade_a"] == 500 and pe["finali"][0]["secondi_rimasti"] == 400  # la stessa scadenza
-    # il Master vede tutto: ciò che Kelvin non conosceva arriva come segreto non rivelato
+    assert pe["finali"][0]["scade_a"] == T0 + 500 and pe["finali"][0]["secondi_rimasti"] == 400  # la stessa scadenza
+    # il Master vede tutto: ciò che Kelvin non conosceva arriva come segreto non rivelato. Riscritto al passo 1c
+    # (D274): un segreto resta un segreto, rivelato per Eric perché Kelvin lo conosceva (prima arrivava non segreto)
     pm = part(dettaglio(client, master, m["id"]), nata)
     assert [(x["testo"], x["segreto"], x["rivelato"]) for x in pm["obiettivi"]] == [
-        ("Trova il patto", False, False), ("Chi l'ha firmato", False, False), ("Il prezzo", True, False)]
+        ("Trova il patto", False, False), ("Chi l'ha firmato", True, True), ("Il prezzo", True, False)]
     assert [(f["titolo"], f["segreto"]) for f in pm["finali"]] == [("Il patto rotto", False), ("Il patto rinnovato", True)]
     # i limiti della missione: Eric l'ha già (max_per_titolare = 1)
     p3 = login(client, "giocatore3")

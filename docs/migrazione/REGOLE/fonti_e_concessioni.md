@@ -7,7 +7,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 
 ## Che cos'è una fonte
 
-- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio, oggetto, e fuori dal catalogo una missione aperta (D112, D113, D137, D164, D264). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio, oggetto, e fuori dal catalogo una missione aperta o una sola sua partecipazione (D112, D113, D137, D164, D264, D273). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
 - Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione, variante, dio e oggetto concedono soltanto (D113, D137, D164). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`, `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`
 - Ogni variazione che un personaggio riceve ha una fonte e un'abilità del catalogo di riferimento: la fonte **concede** quell'abilità (D112). — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
 - Una fonte dà solo ciò che concede. Nessuna regola deduce abilità, sfere o gradi da una classe, da un titolo o da un nome: chi diventa «Discendente di Brombran, arcimago» non sa per questo la magia (D80). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo10.py::test_no_talent_is_recognised_by_name`
@@ -142,10 +142,11 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Una concessione aggiunta dopo al dio vale per tutti i devoti; un'abilità vincolata del dio non si toglie a mano finché si è devoti (D135, D136, D137). — test: `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d137.py::test_a_bound_ability_from_a_god_cannot_be_removed_by_hand_while_devoted`
 - Ciò che un dio concede non ha limiti: anche il miracolo di un altro dio, che resta del suo dio (D119, D145). Vedi miracoli. — test: `test_d145_d151.py::test_a_god_can_grant_the_miracle_of_another_god`
 
-### Fonti fuori dal catalogo: la missione
+### Fonti fuori dal catalogo: la missione e la partecipazione
 
 - Una concessione può venire da una fonte che non è una voce del catalogo: oggi una missione, domani un dungeon o un evento, ognuno con il suo posto accanto alla voce (D264). Il resto è lo stesso di ogni fonte: le concessioni, i bonus da cui nascono le passive, la provenienza «da dove viene» sulla scheda. — test: `test_missioni_1b.py::test_d264_d253_la_missione_concede_finche_e_aperta`, `test_d80_d82.py::test_revision_0021_on_an_empty_db`
 - Una missione concede solo finché una sua partecipazione è aperta, a chi la detiene (il PG titolare, i membri del gruppo titolare): sono concessioni vincolate, con la durata «finché l'origine lo mantiene»; una concessione che si consegna (non vincolata) è rifiutata. Vedi [missioni](missioni.md) (D253, D124). — test: `test_missioni_1b.py::test_d264_d253_la_missione_concede_finche_e_aperta`
+- Una concessione può stare anche su una sola partecipazione di una missione (una fonte per riga): vale solo per i titolari di quella partecipazione finché è aperta, e se ne va con lei (D273). Le missioni concedono solo agli immortali: un PNG del gruppo titolare non riceve (D271). — test: `test_missioni_1c.py::test_d273_una_concessione_per_una_sola_partecipazione`, `test_missioni_1c.py::test_d271_le_missioni_sono_degli_immortali`
 
 ## Non deciso
 
