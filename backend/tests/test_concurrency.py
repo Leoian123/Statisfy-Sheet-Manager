@@ -46,7 +46,8 @@ def barrier_wrap(monkeypatch, obj, name, parties=2):
 
 def test_concurrent_damage_no_lost_update(client, p1, master, monkeypatch):
     """Due colpi allo stesso PG nello stesso istante (D224: un colpo è un'abilità; prima era «Danno» della plancia):
-    o vanno a segno entrambi, o uno riceve 409. Nessun danno va perso."""
+    o vanno a segno entrambi, o uno riceve 409. Nessun danno va perso. Il danno di ognuno si legge dal suo registro:
+    un critico (chi colpisce ha la sua probabilità) lo raddoppia rispetto alla stima."""
     from conftest import dai_abilita
     from app import risorse
     from app.mech_templates import E as EFF, F, M
@@ -67,9 +68,15 @@ def test_concurrent_damage_no_lost_update(client, p1, master, monkeypatch):
     assert all(c in (200, 409) for c in codes), [r.text for r in res]
     monkeypatch.undo()
     hp = client.get(f"/api/characters/{kid}", headers=p1).json()["resources"]["hp"]
-    applied = sum(a for a, r in zip(danni, res) if r.status_code == 200)
+
+    def inflitto(r) -> float:
+        """Il danno che il colpo ha davvero inflitto, dal registro: un critico raddoppia quello della stima."""
+        import re
+        righe = [x for x in r.json()["eventi"] if "subisce" in x]
+        return sum(float(re.search(r"subisce ([\d.]+) danni", x).group(1).replace(".", "")) for x in righe)
+    applied = sum(inflitto(r) for r in res if r.status_code == 200)
     assert hp == hp0 - applied, (codes, hp0, hp)
-    assert 409 in codes or applied == sum(danni)
+    assert 409 in codes or applied >= sum(danni)
     if 409 in codes:
         assert "altra sessione" in next(r for r in res if r.status_code == 409).json()["detail"]
 
