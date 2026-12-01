@@ -1,6 +1,8 @@
-// Le missioni sullo schermo (D244–D274): solo come si dicono le cose al tavolo. Le regole (pronto, scaduto, chi
-// incassa, cosa si consegna) le decide il server; qui si leggono i suoi campi.
-import type { Avviso, EntitaM, Finale, Membro, Obiettivo, Ricompensa, RicompensaIn } from "../api/missioni";
+// Le missioni sullo schermo (D244–D275): solo come si dicono le cose al tavolo. Le regole (pronto, scaduto, chi
+// incassa, cosa si consegna, chi conosce che cosa) le decide il server; qui si leggono i suoi campi.
+import type {
+  Avviso, Elenco, EntitaM, Finale, Membro, Missione, Obiettivo, Offerta, Partecipazione, Ricompensa, RicompensaIn,
+} from "../api/missioni";
 
 export const GIORNO = 86400;
 
@@ -155,4 +157,80 @@ export function partyCambiato(apertura: Pick<Membro, "tipo" | "id">[], adesso: {
 export function ordinaAvvisi(avvisi: Avviso[]): Avviso[] {
   const peso = (a: Avviso) => (a.evidente ? 0 : a.tipo === "missione_successiva" ? 1 : 2);
   return avvisi.slice().sort((a, b) => peso(a) - peso(b));
+}
+
+/* ---------------- il giocatore (passo 3): ciò che il suo PG conosce, come lo vede ---------------- */
+
+/** Che parte ha il PG in una partecipazione che vede: la tiene (lui o il suo gruppo) o ne giudica un finale (D274).
+ *  Il server manda al giocatore solo le partecipazioni a cui il PG ha accesso: se non è committente, la tiene. */
+export function ruoloDi(p: Pick<Partecipazione, "titolare" | "finali">, pgId: number): "titolare" | "committente" {
+  const suo = p.titolare.tipo === "pg" && p.titolare.id === pgId;
+  const giudica = p.finali.some((f) => f.committente.tipo === "pg" && f.committente.id === pgId);
+  return !suo && giudica ? "committente" : "titolare";
+}
+
+export interface RigaPg { m: Missione; p: Partecipazione }
+/** Le missioni di un PG divise per come le vede: quelle che fa (aperte), quelle che giudica da committente (aperte,
+ *  D274), quelle che conosce senza parteciparvi (una taglia affissa), la sua storia (le chiuse, anche di
+ *  missioni eliminate: D263, scelta 3906), dalla più recente. */
+export interface VistaPg {
+  inCorso: RigaPg[]; giudica: RigaPg[]; conosciute: Missione[];
+  storia: { m: Missione | null; p: Partecipazione }[];
+}
+export function vistaPg(e: Pick<Elenco, "missioni" | "storico">, pgId: number): VistaPg {
+  const v: VistaPg = { inCorso: [], giudica: [], conosciute: [], storia: [] };
+  for (const m of e.missioni) {
+    for (const p of m.partecipazioni) {
+      if (p.stato === "chiusa") v.storia.push({ m, p });
+      else (ruoloDi(p, pgId) === "committente" ? v.giudica : v.inCorso).push({ m, p });
+    }
+    if (m.partecipazioni.length === 0) v.conosciute.push(m);
+  }
+  for (const p of e.storico ?? []) v.storia.push({ m: null, p });
+  v.storia.sort((a, b) => (b.p.chiusa_ora ?? 0) - (a.p.chiusa_ora ?? 0) || b.p.id - a.p.id);
+  return v;
+}
+
+/** I committenti dei finali che il PG vede, senza doppioni né «nessuno»: «Marta la Locandiera, il Mondo». */
+export function committenti(finali: Pick<Finale, "committente">[]): string {
+  const nomi: string[] = [];
+  for (const f of finali) {
+    if (f.committente.tipo === "nessuno") continue;
+    const n = nomeEntita(f.committente);
+    if (!nomi.includes(n)) nomi.push(n);
+  }
+  return nomi.join(", ");
+}
+
+/** Le offerte di condivisione di un PG (D267, D274): da decidere, quelle che arrivano a lui o al suo gruppo; da
+ *  ritirare, quelle aperte che ha fatto lui. Le decise restano fuori. */
+export function offerteDi(offerte: Offerta[], pgId: number): { arrivo: Offerta[]; fatte: Offerta[] } {
+  const aperte = offerte.filter((o) => o.stato === "aperta");
+  const sue = (o: Offerta) => o.da.tipo === "pg" && o.da.id === pgId;
+  return { arrivo: aperte.filter((o) => !sue(o)), fatte: aperte.filter(sue) };
+}
+
+/** Un'offerta in una riga: «Eric offre «Qadesh» da capo», «al gruppo I Lupi», ««Qadesh» offerta a Corax». */
+export function testoOfferta(o: Pick<Offerta, "missione" | "da" | "a" | "con_progresso">, arrivo: boolean): string {
+  const titolo = o.missione ? `«${o.missione.titolo}»` : "una missione che non c'è più";
+  const prog = o.con_progresso ? " con il suo progresso" : " da capo";
+  return arrivo
+    ? `${nomeEntita(o.da)} offre ${titolo}${o.a.tipo === "gruppo" ? ` al gruppo ${nomeEntita(o.a)}` : ""}${prog}`
+    : `${titolo} offerta ${o.a.tipo === "gruppo" ? "al gruppo " : "a "}${nomeEntita(o.a)}${prog}`;
+}
+
+/** Quanto manca alla scadenza più vicina fra i finali ancora aperti (secondi di gioco), null se nessuno scade. */
+export function prossimaScadenza(finali: Pick<Finale, "stato" | "secondi_rimasti">[]): number | null {
+  const r = finali.filter((f) => f.stato === "aperto" && f.secondi_rimasti != null).map((f) => f.secondi_rimasti as number);
+  return r.length ? Math.min(...r) : null;
+}
+
+/** D254, D275: che cosa manca alla proposta di una missione; vuoto = si può mandare. */
+export function erroreProposta(x: { pg: string; titolo: string; rarita: string; livello: string }): string {
+  if (!x.pg) return "Scegli per quale dei tuoi personaggi la proponi.";
+  if (!x.titolo.trim()) return "Dai un titolo alla missione.";
+  if (!x.rarita) return "Scegli la rarità: una missione nasce con la sua (D275).";
+  const lv = x.livello.trim();
+  if (lv && !(Number.isInteger(Number(lv)) && Number(lv) >= 1)) return "Il livello consigliato è un intero da 1 in su, oppure vuoto.";
+  return "";
 }

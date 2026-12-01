@@ -1,7 +1,7 @@
 /* Il promemoria delle missioni sulla plancia del Master (D255): discreto. Una riga per partecipazione aperta
    (titolo, titolare, rarità, obiettivi fatti), che si apre sugli obiettivi da spuntare e sui finali; gli avvisi
    (D248, D249, D259); l'orologio della campagna (D261, D269) con «Regola»; «Nuova missione» in tre secondi (D244:
-   titolo, titolare e origine bastano, il resto dopo nell'editor). Si aggiorna da solo ogni 15 secondi. */
+   titolo, rarità (D275), titolare e origine bastano, il resto dopo nell'editor). Si aggiorna da solo ogni 15 secondi. */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
@@ -10,7 +10,7 @@ import { usePolling } from "../../lib/usePolling";
 import { daChiave, oraDi, giornoDi, ordinaAvvisi, secondiOrologio, testoOrologio } from "../../lib/missioni";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
-import { PartecipazioneVista, SceltaPersona, SceltaTitolare, TestaPartecipazione, useAzione, useMondo, type Mondo } from "./Pezzi";
+import { PartecipazioneVista, SceltaPersona, SceltaRarita, SceltaTitolare, TestaPartecipazione, useAzione, useMondo, type Mondo } from "./Pezzi";
 import "../../styles/missioni.css";
 
 export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void }) {
@@ -110,18 +110,19 @@ function AvvisoRiga({ a, onVedi, onFatto }: { a: Avviso; onVedi: () => void; onF
   );
 }
 
-/** «Nuova missione» in tre secondi (D244, D254): titolo, chi la prende e da dove viene; il resto dopo. */
+/** «Nuova missione» in tre secondi (D244, D254): titolo, rarità (D275), chi la prende e da dove viene; il resto dopo. */
 function NuovaMissione({ mondo, onCreata, onAnnulla }: { mondo: Mondo; onCreata: (m: Missione, pid: number) => void; onAnnulla: () => void }) {
   const toast = useToast();
   const { busy, run } = useAzione();
   const [titolo, setTitolo] = useState("");
+  const [rarita, setRarita] = useState("");
   const [titolare, setTitolare] = useState("");
   const [origine, setOrigine] = useState("mondo");
   async function vai(e: React.FormEvent) {
     e.preventDefault();
-    if (!titolo.trim() || !titolare) return;
+    if (!titolo.trim() || !rarita || !titolare) return;
     const o = daChiave(origine);
-    const m = await run(() => missioniApi.crea({ titolo: titolo.trim(), origine: { tipo: o.tipo as "pg" | "npc" | "mondo", ...(o.id != null ? { id: o.id } : {}) } }));
+    const m = await run(() => missioniApi.crea({ titolo: titolo.trim(), rarita, origine: { tipo: o.tipo as "pg" | "npc" | "mondo", ...(o.id != null ? { id: o.id } : {}) } }));
     if (!m) return;
     const t = daChiave(titolare);
     const r = await run(() => missioniApi.apri(m.id, { tipo: t.tipo as "pg" | "gruppo", id: t.id as number }));
@@ -133,6 +134,9 @@ function NuovaMissione({ mondo, onCreata, onAnnulla }: { mondo: Mondo; onCreata:
     <form className="mi-veloce" onSubmit={vai}>
       <input className="input mi-largo" aria-label="Titolo della missione" placeholder="Titolo della missione" maxLength={120} value={titolo} disabled={busy}
         onChange={(e) => setTitolo(e.target.value)} autoFocus />
+      <span title="La difficoltà sulle 8 rarità: una missione nasce con la sua (D275)">
+        <SceltaRarita value={rarita} onChange={setRarita} disabled={busy} />
+      </span>
       <SceltaTitolare mondo={mondo} value={titolare} onChange={setTitolare} disabled={busy} />
       <span title="Da dove viene: un PNG che dà l'incarico, un PG che se lo prende, o il Mondo (D244)">
         <SceltaPersona mondo={mondo} value={origine} onChange={setOrigine} label="Origine" disabled={busy} />
@@ -140,7 +144,7 @@ function NuovaMissione({ mondo, onCreata, onAnnulla }: { mondo: Mondo; onCreata:
       <span className="row mi-largo">
         <span className="spacer" />
         <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={onAnnulla}>Annulla</button>
-        <button type="submit" className="btn primary tv-mini" disabled={busy || !titolo.trim() || !titolare}>Apri la missione</button>
+        <button type="submit" className="btn primary tv-mini" disabled={busy || !titolo.trim() || !rarita || !titolare}>Apri la missione</button>
       </span>
     </form>
   );

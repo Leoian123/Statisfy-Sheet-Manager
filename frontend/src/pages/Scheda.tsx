@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Character, Derived, ResourceKey } from "../api/types";
 import { resourceMaxes, resourcesFor } from "../lib/resources";
@@ -17,6 +17,8 @@ import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { DevozioniPersonaggio } from "../components/Devozioni";
 import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
+import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
+import { offerteDi, vistaPg } from "../lib/missioni";
 import { SourceLegend, StatRow } from "../components/StatRow";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { Tabs, type TabDef } from "../components/Tabs";
@@ -24,7 +26,8 @@ import { Win } from "../components/Win";
 import { n } from "../lib/format";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 
-type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "pet" | "maledizioni" | "reputazione";
+type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "missioni" | "pet" | "maledizioni" | "reputazione";
+const TAB_KEYS: readonly TabKey[] = ["profilo", "classi", "titoli", "devozione", "abilita", "talenti", "inventario", "missioni", "pet", "maledizioni", "reputazione"];
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -203,13 +206,20 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario">, ListKey> = {
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni">, ListKey> = {
   pet: "pets", maledizioni: "curses", reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
-  const [tab, setTab] = useState<TabKey>(() => (hasProfile(c) ? "profilo" : "titoli"));
+  // ?tab=missioni (dalla plancia, passo 3 delle missioni) apre direttamente quella tab
+  const [cerca] = useSearchParams();
+  const daUrl = cerca.get("tab");
+  const [tab, setTab] = useState<TabKey>(() => (TAB_KEYS.includes(daUrl as TabKey) ? daUrl as TabKey : hasProfile(c) ? "profilo" : "titoli"));
   const master = useIsMaster();
   const [edit, setEdit] = useState(false);
+  // le missioni che il PG conosce (D250): anche per il conto sulla tab e le offerte da decidere (D267)
+  const missioni = useMissioniPg(c.id);
+  const inCorso = missioni.dati ? vistaPg(missioni.dati, c.id).inCorso.length : undefined;
+  const offerte = missioni.dati ? offerteDi(missioni.dati.offerte, c.id).arrivo.length : 0;
   const tabs: TabDef<TabKey>[] = [
     { key: "profilo", label: "Profilo" },
     { key: "classi", label: "Classi e razza", count: c.classi.length },
@@ -218,6 +228,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "abilita", label: "Abilità", count: c.abilita.length },
     { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.oggetti.length },
+    { key: "missioni", label: "Missioni", count: inCorso, badge: offerte, badgeTitle: `${offerte} ${offerte === 1 ? "offerta" : "offerte"} di condivisione da decidere` },
     { key: "pet", label: "Pet", count: c.pets.length },
     { key: "maledizioni", label: "Maledizioni", count: c.curses.length },
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
@@ -227,7 +238,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   // l'inventario (revisione 0049) è fatto di istanze del catalogo: il Master le dà, sposta e toglie dai comandi della
   // tab (components/oggetti), non con l'editor delle liste
   const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
-    && tab !== "inventario";
+    && tab !== "inventario" && tab !== "missioni";
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
@@ -250,6 +261,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
+        {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
         {tab === "pet" && <TabPet c={c} />}
         {tab === "maledizioni" && <TabMaledizioni c={c} />}
         {tab === "reputazione" && <TabReputazione c={c} />}

@@ -1,4 +1,4 @@
-// Le missioni (D244–D274, `/api/missioni`): scrive solo il Master (D246), il giocatore legge ciò che i suoi PG conoscono
+// Le missioni (D244–D275, `/api/missioni`): scrive solo il Master (D246), il giocatore legge ciò che i suoi PG conoscono
 // (D250) e propone o condivide. Tutto per id; le regole le applica solo il server. Qui anche l'orologio della campagna
 // (D261, D269: `/api/tempo/orologio`), che le scadenze dei finali leggono.
 import { request } from "./client";
@@ -61,7 +61,8 @@ export interface RigaConoscenza {
   missione_id: number | null; obiettivo_id: number | null; finale_id: number | null; conosce: boolean;
 }
 export interface Missione {
-  id: number; titolo: string; rarita: string | null; rarita_nome: string; livello_consigliato: number | null;
+  /** D275: la rarità è necessaria */
+  id: number; titolo: string; rarita: string; rarita_nome: string; livello_consigliato: number | null;
   descrizione: string | null; origine: EntitaM; max_chiusure: number | null; max_per_titolare: number | null;
   pubblica: boolean; creata_at: string; chiusure: number; allegati: (EntitaM & { nota: string })[];
   obiettivi: Obiettivo[]; finali: Finale[]; partecipazioni: Partecipazione[];
@@ -81,11 +82,17 @@ export interface Offerta {
 export interface Elenco {
   missioni: Missione[]; offerte: Offerta[]; avvisi?: Avviso[]; storico?: Partecipazione[]; ora_gioco?: number;
 }
+/** A chi si offre una missione (D267, D274): i PG degli altri giocatori e i gruppi, solo i nomi (scelta 3928). */
+export interface Destinatari { pg: { id: number; nome: string; giocatore: string }[]; gruppi: { id: number; nome: string }[] }
+/** D254, D275: la missione che un giocatore propone per un suo PG, con la sua rarità. */
+export interface PropostaMissione {
+  pg_id: number; titolo: string; descrizione?: string; rarita: string; livello_consigliato?: number | null; motivazione?: string;
+}
 /** Scelta 3910: le voci del catalogo per allegati e ricompense, con ciò che il loro tipo dichiara. */
 export interface VoceEditor { id: number; nome: string; tipo: string; tipo_nome: string; si_da: boolean; quantita: boolean; durata: boolean }
 
 export interface MissioneCorpo {
-  titolo?: string; rarita?: string | null; livello_consigliato?: number | null; descrizione?: string | null;
+  titolo?: string; rarita?: string; livello_consigliato?: number | null; descrizione?: string | null;
   origine?: { tipo: "pg" | "npc" | "mondo"; id?: number | null } | null;
   max_chiusure?: number | null; max_per_titolare?: number | null; pubblica?: boolean;
   allegati?: { tipo: "pg" | "npc" | "creatura" | "voce"; id: number; nota?: string }[];
@@ -113,11 +120,13 @@ export type ConNota = Missione & { note?: string[] };
 export interface EsitoChiusura extends Missione { note: string[]; consegne: Consegna[]; successiva: { id: number; titolo: string } | null }
 
 export const missioniApi = {
-  elenco: () => request<Elenco>("GET", M),
+  /** `pgId` = ciò che conosce quel PG soltanto (la scheda del PG, scelta 3927) */
+  elenco: (pgId?: number | null) => request<Elenco>("GET", pgId != null ? `${M}?pg_id=${enc(pgId)}` : M),
+  destinatari: () => request<Destinatari>("GET", `${M}/destinatari`),
   dettaglio: (id: number) => request<Missione>("GET", `${M}/${enc(id)}`),
   avvisi: () => request<{ avvisi: Avviso[] }>("GET", `${M}/avvisi`),
   voci: () => request<{ voci: VoceEditor[]; concedibili: Concedibili }>("GET", `${M}/voci`),
-  crea: (b: MissioneCorpo & { titolo: string }) => request<Missione>("POST", M, b),
+  crea: (b: MissioneCorpo & { titolo: string; rarita: string }) => request<Missione>("POST", M, b),
   modifica: (id: number, b: MissioneCorpo) => request<Missione>("PATCH", `${M}/${enc(id)}`, b),
   elimina: (id: number) => request<void>("DELETE", `${M}/${enc(id)}`),
   concessioni: (id: number, b: ConcessioniCorpo) => request<ConNota>("PUT", `${M}/${enc(id)}/concessioni`, b),
@@ -139,9 +148,10 @@ export const missioniApi = {
   eliminaFinale: (fid: number) => request<Missione>("DELETE", `${M}/finali/${enc(fid)}`),
   conoscenza: (b: ConoscenzaCorpo) => request<Missione>("PUT", `${M}/conoscenza`, b),
   offerte: () => request<{ offerte: Offerta[] }>("GET", `${M}/offerte`),
+  condividi: (pid: number, b: { da_pg_id: number; a_pg_id?: number; a_gruppo_id?: number; con_progresso: boolean }) =>
+    request<Offerta>("POST", `${M}/partecipazioni/${enc(pid)}/condividi`, b),
   decidiOfferta: (oid: number, esito: "accetta" | "rifiuta" | "ritira") => request<Offerta>("POST", `${M}/offerte/${enc(oid)}`, { esito }),
-  proponi: (b: { pg_id: number; titolo: string; descrizione?: string; rarita?: string | null; livello_consigliato?: number | null; motivazione?: string }) =>
-    request<Ticket>("POST", `${M}/proposte`, b),
+  proponi: (b: PropostaMissione) => request<Ticket>("POST", `${M}/proposte`, b),
 };
 
 /** Una scadenza che il cambio dell'ora attraversa (D269). */

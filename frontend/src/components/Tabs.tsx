@@ -1,9 +1,12 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 export interface TabDef<K extends string> {
   key: K;
   label: string;
   count?: number;
+  /** qualcosa da fare dentro la tab (es. offerte da decidere): un numero in evidenza, con il suo perché */
+  badge?: number;
+  badgeTitle?: string;
 }
 
 interface Props<K extends string> {
@@ -18,6 +21,14 @@ interface Props<K extends string> {
 export function Tabs<K extends string>({ tabs, active, onChange, label, children }: Props<K>) {
   const base = useId();
   const listRef = useRef<HTMLDivElement>(null);
+  // la tab attiva all'apertura (es. ?tab=missioni) si vede anche sul telefono: scorre solo la barra, non la pagina
+  useEffect(() => {
+    const list = listRef.current;
+    const el = list?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
+    if (list && el && (el.offsetLeft < list.scrollLeft || el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth)) {
+      list.scrollLeft = Math.max(0, el.offsetLeft - list.offsetLeft - 16);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function focusTab(k: K) {
     onChange(k);
@@ -57,6 +68,7 @@ export function Tabs<K extends string>({ tabs, active, onChange, label, children
           >
             {t.label}
             {t.count != null && <span className="count">{t.count}</span>}
+            {t.badge ? <span className="count tab-badge" title={t.badgeTitle} aria-label={t.badgeTitle}>{t.badge}</span> : null}
           </button>
         ))}
       </div>

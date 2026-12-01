@@ -1,4 +1,4 @@
-/* Missioni (D244–D274): promemoria sulla plancia (D255) ed editor del Master. Righe compatte, dettaglio nel tooltip,
+/* Missioni (D244–D275): promemoria sulla plancia (D255), editor del Master, schermate del giocatore (passo 3). Righe compatte, dettaglio nel tooltip,
    liste lunghe che scorrono dentro il loro pannello, niente scroll orizzontale. */
 .mi-largo { grid-column: 1 / -1; flex-basis: 100%; }
 .mi-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -91,3 +91,12 @@
 .mi-con-n { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .mi-con-n select.input { flex: 1 1 140px; min-width: 0; width: auto; }
 .mi-nota { width: 8em; padding: 1px 6px; }
+
+/* il giocatore (passo 3): la tab della scheda e la finestra della plancia */
+.mi-pg { gap: 10px; min-width: 0; }
+.mi-pg .mi-righe.scroll-y { --scroll-max: min(48vh, 420px); }
+.mi-plancia .mi-righe.scroll-y { --scroll-max: 260px; }
+.mi-desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mi-azioni { gap: 6px; flex-wrap: wrap; }
+.mi-offerta { border-left-color: var(--gold); }
+.mi-offerta-fatta { border-left-color: var(--line-strong); }

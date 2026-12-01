@@ -4,6 +4,7 @@
      Il risultato lo genera il server (POST /api/table/characters/{id}/rolls) e calcola anche il critico sul naturale.
    - A lato: Combattimento (progressive disclosure: chiuso quando non serve, si apre da solo se ci sono effetti o
      cooldown o il turno è > 1) e gli allegati al tiro (skill, skill attive, titoli, talenti, Fortuna).
+   - Le missioni in corso del PG con gli obiettivi fatti, in sola lettura (passo 3 delle missioni); il resto nella scheda.
    - Un solo registro con filtro Tutto / Tiri / Combattimento.
    - Telefono: HUD sticky e selettore di sezione Tiro / Combattimento / Allegati.
    - Tastiera (lib/shortcuts.ts): + Sopra, − Sotto, L lancia, R ripete la preparazione dell'ultimo tiro.
@@ -30,6 +31,7 @@ import { SHORTCUT_HELP, boardShortcut } from "../lib/shortcuts";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 import { usePolling } from "../lib/usePolling";
 import { BattleBanner } from "../components/combat/BattleBanner";
+import { MissioniPlancia } from "../components/missioni/Giocatore";
 import "../styles/tavolo.css";
 import "../styles/gioco.css";
 
@@ -307,6 +309,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
             <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars}
               open={open || phone} onToggle={phone ? undefined : toggleOpen} />
           </div>
+          {/* le missioni in corso con gli obiettivi fatti, in sola lettura (passo 3): il resto è nella scheda */}
+          <MissioniPlancia pgId={c.id} />
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
             {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
             <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px" insight={c.insight}

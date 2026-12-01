@@ -55,7 +55,7 @@ export function Missioni() {
             const aperte = v.partecipazioni.filter((p) => p.stato === "aperta").length;
             return {
               sotto: `${nomeEntita(v.origine)} · ${aperte} aperte su ${v.partecipazioni.length}`,
-              chips: v.rarita_nome ? <RarityChip rarity={v.rarita_nome} /> : <span className="chip muted" title="Rarità da stimare">?</span>,
+              chips: <RarityChip rarity={v.rarita_nome} />,
               dettaglio: [v.descrizione, v.livello_consigliato ? `Livello consigliato ${v.livello_consigliato}` : "",
                 v.max_chiusure ? `Si chiude al più ${v.max_chiusure} volte (ora ${v.chiusure})` : "", v.pubblica ? "Pubblica" : ""].filter(Boolean).join("\n") || v.titolo,
             };
@@ -154,7 +154,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
 }
 
 /* ---------------- la definizione ---------------- */
-/** Titolo, rarità (o da stimare), livello consigliato, descrizione, origine, i due limiti, pubblica, allegati (D244). */
+/** Titolo, rarità (necessaria, D275), livello consigliato, descrizione, origine, i due limiti, pubblica, allegati (D244). */
 function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSalvata: (m: Missione) => void }) {
   const toast = useToast();
   const { busy, run } = useAzione();
@@ -177,10 +177,11 @@ function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSa
     setErr(null);
     const lv = intero(livello, 10000), c = intero(maxC, 999), t = intero(maxT, 999);
     if (!titolo.trim()) { setErr("Dai un titolo alla missione."); return; }
+    if (!rarita) { setErr("Scegli la rarità della missione (D275)."); return; }
     if (lv === undefined || c === undefined || t === undefined) { setErr("Livello e limiti sono interi da 1 in su, oppure vuoti."); return; }
     const o = daChiave(origine);
     const corpo = {
-      titolo: titolo.trim(), rarita: rarita || null, livello_consigliato: lv, descrizione: descrizione.trim() || null,
+      titolo: titolo.trim(), rarita, livello_consigliato: lv, descrizione: descrizione.trim() || null,
       origine: { tipo: o.tipo as "pg" | "npc" | "mondo", ...(o.id != null ? { id: o.id } : {}) },
       max_chiusure: c, max_per_titolare: t, pubblica,
       allegati: allegati.map((a) => { const x = daChiave(a.k); return { tipo: x.tipo as "pg" | "npc" | "creatura" | "voce", id: x.id as number, nota: a.nota.trim() }; }),
@@ -202,7 +203,7 @@ function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSa
     <form className="mi-def" onSubmit={salva}>
       <label className="field mi-largo"><span className="label">Titolo</span>
         <input className="input" maxLength={120} value={titolo} disabled={busy} onChange={(e) => setTitolo(e.target.value)} autoFocus={!m} /></label>
-      <label className="field"><span className="label" title="La difficoltà sulle 8 rarità (D244); vuota = da stimare">Rarità</span>
+      <label className="field"><span className="label" title="La difficoltà sulle 8 rarità (D244); è necessaria (D275)">Rarità</span>
         <SceltaRarita value={rarita} onChange={setRarita} disabled={busy} /></label>
       <label className="field"><span className="label">Livello consigliato</span>
         <input className="input num" inputMode="numeric" value={livello} placeholder="—" disabled={busy} onChange={(e) => setLivello(e.target.value)} /></label>

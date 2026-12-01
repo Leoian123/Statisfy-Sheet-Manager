@@ -91,12 +91,15 @@ export function chiaveDi(e: { tipo: string; id: number | null }, nessuno = false
   return "mondo";
 }
 
-/** La rarità sulle 8 della scala, o «da stimare» (D244). */
-export function SceltaRarita({ id, value, onChange, vuota = "da stimare", disabled }: { id?: string; value: string; onChange: (v: string) => void; vuota?: string; disabled?: boolean }) {
+/** La rarità sulle 8 della scala. Senza `vuota` è necessaria (D275: la rarità di una missione): la voce vuota è solo
+ *  «Scegli la rarità…» e non si sceglie; con `vuota` (una ricompensa) si può lasciare vuota. */
+export function SceltaRarita({ id, value, onChange, vuota, disabled }: {
+  id?: string; value: string; onChange: (v: string) => void; vuota?: string; disabled?: boolean;
+}) {
   const rarita = useRarita();
   return (
-    <select className="input" id={id} value={value} disabled={disabled} aria-label={id ? undefined : "Rarità"} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{vuota}</option>
+    <select className="input" id={id} value={value} disabled={disabled} aria-required={vuota == null} aria-label={id ? undefined : "Rarità"} onChange={(e) => onChange(e.target.value)}>
+      {vuota != null ? <option value="">{vuota}</option> : <option value="" disabled>Scegli la rarità…</option>}
       {rarita.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
     </select>
   );
@@ -588,7 +591,7 @@ export function TestaPartecipazione({ m, p }: { m: Missione; p: Partecipazione }
     <>
       <span className="mi-riga-t">{m.titolo}</span>
       <span className="xs muted mi-riga-chi">{nomeEntita(p.titolare)}</span>
-      {m.rarita_nome ? <RarityChip rarity={m.rarita_nome} /> : <span className="chip muted" title="Rarità da stimare">?</span>}
+      <RarityChip rarity={m.rarita_nome} />
       <span className="mono xs muted" title="Obiettivi spuntati">{fatti(p.obiettivi)}</span>
       {pronti > 0 && <span className="chip good" title="Finali con le condizioni spuntate: si possono chiudere">pronto</span>}
       {scaduti > 0 && <span className="chip bad" title="Finali scaduti">{scaduti} scad.</span>}

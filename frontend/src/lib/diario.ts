@@ -111,6 +111,14 @@ export function prefillFromQuery(params: URLSearchParams): { charId: number | nu
   return { charId: c ? Number(c) : null, rollId: int(params.get("roll")), nodo };
 }
 
+/** «Annota nel diario» da una missione (D255, passo 3): ?missione=<id>&titolo= allega la missione per id; il titolo
+ *  serve solo a mostrarla finché il server non dà la sua fotografia. Solo un intero positivo, altrimenti null. */
+export function missioneDaQuery(params: URLSearchParams): { ref: string; titolo: string } | null {
+  const v = params.get("missione");
+  if (!v || !/^[1-9][0-9]{0,14}$/.test(v)) return null;
+  return { ref: v, titolo: (params.get("titolo") ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || `Missione ${v}` };
+}
+
 /** Data breve in italiano (es. "21/11/26, 18:40"); stringa vuota se non valida. */
 export function fmtWhen(iso: string): string {
   const d = new Date(iso);

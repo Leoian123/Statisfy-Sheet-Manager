@@ -109,8 +109,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         if (!moduloM) return;
         const lv = moduloM.livello.trim() ? Number(moduloM.livello) : null;
         if (!moduloM.titolo.trim()) { setErrore("Dai un titolo alla missione."); return; }
+        if (!moduloM.rarita) { setErrore("Scegli la rarità della missione: senza non nasce (D275)."); return; }
         if (lv != null && !(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello consigliato è un intero da 1 in su, oppure vuoto."); return; }
-        contenuto = { ...(t.contenuto ?? {}), titolo: moduloM.titolo.trim(), descrizione: moduloM.descrizione.trim(), rarita: moduloM.rarita || null, livello_consigliato: lv };
+        contenuto = { ...(t.contenuto ?? {}), titolo: moduloM.titolo.trim(), descrizione: moduloM.descrizione.trim(), rarita: moduloM.rarita, livello_consigliato: lv };
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -127,7 +128,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
 
   const fermo = busy || invio;
   // D112: una specializzazione senza l'abilità che concede è ancora da definire (la richiesta nata al grado X)
-  const serveModifica = spec && proposta?.abilita_id == null && !proposta?.nuova;
+  // D275: una missione proposta senza rarità (una richiesta di prima) non nasce: la rarità si sceglie prima
+  const senzaRarita = missione && !((t.contenuto ?? {}) as { rarita?: unknown }).rarita;
+  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita;
   // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
   const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
   const testoProposta = !spec ? "" : ctx?.abilita_proposta
@@ -206,7 +209,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <div className="field"><label className="label" htmlFor="rq-dec-md">Descrizione</label>
                 <textarea className="input" id="rq-dec-md" rows={3} maxLength={5000} value={moduloM.descrizione} onChange={(e) => setModuloM({ ...moduloM, descrizione: e.target.value })} /></div>
               <div className="rq-dec-grid">
-                <div className="field"><label className="label" htmlFor="rq-dec-mr" title="La difficoltà sulle 8 rarità; vuota = da stimare">Rarità</label>
+                <div className="field"><label className="label" htmlFor="rq-dec-mr" title="La difficoltà sulle 8 rarità: è necessaria (D275)">Rarità</label>
                   <SceltaRarita id="rq-dec-mr" value={moduloM.rarita} onChange={(rarita) => setModuloM({ ...moduloM, rarita })} /></div>
                 <div className="field"><label className="label" htmlFor="rq-dec-ml">Livello consigliato</label>
                   <input className="input num" id="rq-dec-ml" inputMode="numeric" value={moduloM.livello} onChange={(e) => setModuloM({ ...moduloM, livello: e.target.value })} /></div>
@@ -233,7 +236,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
             </> : <>
               <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
-                title={serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
+                title={senzaRarita ? "Manca la rarità della missione (D275): sceglila con «Definisci e accetta»"
+                  : serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>
               <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>
                 {serveModifica ? "Definisci e accetta" : "Accetta con modifiche"}</button>
@@ -252,7 +256,7 @@ function righeMissione(t: Ticket, rarita: { chiave: string; nome: string }[]): [
   // accettata con modifiche: vale il contenuto deciso
   const m = moduloMissioneDa(t.esito?.contenuto ?? t.contenuto);
   return [["Per", t.char_name ?? "—"], ["Titolo", m.titolo || "—"],
-    ["Rarità", rarita.find((r) => r.chiave === m.rarita)?.nome ?? (m.rarita || "da stimare")],
+    ["Rarità", rarita.find((r) => r.chiave === m.rarita)?.nome ?? (m.rarita || "— (da scegliere prima di accettare)")],
     ...(m.livello ? [["Livello consigliato", m.livello] as [string, string]] : []),
     ...(m.descrizione ? [["Descrizione", m.descrizione] as [string, string]] : [])];
 }

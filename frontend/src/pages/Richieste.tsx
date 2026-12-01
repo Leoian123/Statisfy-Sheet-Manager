@@ -10,6 +10,7 @@ import {
 } from "../api/tickets";
 import { DecisioneBox } from "../components/DecisioneBox";
 import { ProponiVoce } from "../components/ProponiVoce";
+import { ProponiMissioneBox } from "../components/missioni/Giocatore";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { InlineError, Loading, SysMsg } from "../components/Status";
@@ -226,6 +227,7 @@ export function Richieste() {
         <div className="rq-listcol">
           {!master && <NewTicket startOpen={list != null && list.items.length === 0 && !list.counts.archivio} onCreated={created} />}
           <ProponiVoce onCreated={created} />
+          {!master && <ProponiMissioneBox onCreated={created} />}
           <Win title={master ? "Coda delle richieste" : "Le tue richieste"}>
             <Tabs<View> label="Richieste" active={view} onChange={changeView}
               tabs={[
