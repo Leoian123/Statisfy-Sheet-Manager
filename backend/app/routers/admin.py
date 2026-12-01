@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, object_session
 
+from ..accesso import per_id
 from .. import accounts, classi
 from ..accounts import AccountError
 from ..auth import require_master
@@ -194,7 +195,7 @@ def delete_user(user_id: int, me: User = Depends(require_master), db: Session = 
 
 @router.patch("/characters/{char_id}/owner")
 def assign_character(char_id: int, data: OwnerIn, me: User = Depends(require_master), db: Session = Depends(get_db)):
-    c = db.get(Character, char_id)
+    c = per_id(db, Character, char_id)
     if c is None:
         raise HTTPException(404, "Personaggio non trovato.")
     new = db.get(User, data.owner_id)

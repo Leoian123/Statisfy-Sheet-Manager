@@ -137,8 +137,10 @@ def test_wrong_types_and_nonexistent_ids(client, master, p1):
     assert client.patch(f"/api/characters/{kid}", headers=p1, json={"combat": {"position": "Mischia", "turn": 9}}).status_code == 422
     assert client.get("/api/characters/abc", headers=p1).status_code == 422
     assert client.get("/api/characters/-1", headers=p1).status_code == 404
-    assert client.get(f"/api/characters/{2 ** 70}", headers=p1).status_code == 422  # prima: 500 (OverflowError SQLite)
-    assert client.patch(f"/api/npcs/{2 ** 70}", headers=master, json={"name": "x"}).status_code == 422
+    # riscritto con la scelta 3947: un id fuori dagli interi di SQLite è un PG (o un PNG) che non c'è, 404 come un id
+    # che non c'è (prima: 422 dal gestore di OverflowError, e ancora prima 500)
+    assert client.get(f"/api/characters/{2 ** 70}", headers=p1).status_code == 404
+    assert client.patch(f"/api/npcs/{2 ** 70}", headers=master, json={"name": "x"}).status_code == 404
     assert client.patch("/api/npcs/999999", headers=master, json={"name": "x"}).status_code == 404
     assert client.patch("/api/issues/999999", headers=master, json={"resolved": True}).status_code == 404
     assert client.delete("/api/table/requests/999999", headers=master).status_code == 404

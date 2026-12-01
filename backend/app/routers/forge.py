@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
+from ..accesso import per_id
 from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
@@ -388,7 +389,7 @@ def _entry(db: Session, entry_id: int) -> ForgeEntry:
 
 
 def _char(db: Session, char_id: int) -> Character:
-    c = db.get(Character, char_id)
+    c = per_id(db, Character, char_id)
     if c is None:
         raise HTTPException(404, "Personaggio non trovato.")
     return c

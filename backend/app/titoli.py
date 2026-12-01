@@ -8,8 +8,9 @@
   (consegnati una volta, e restano: D80). **Un titolo non ha modificatori suoi** (D82): un bonus è un'abilità
   passiva che porta il modificatore, concessa dal titolo; `bonus` in `crea` e `modifica` la fa nascere e la concede
   in un solo gesto.
-- **Il titolo posseduto** (`pg_titolo`): `dai` e `togli`, le due sole scritture. Un titolo `unico` ha un solo
-  possessore: lo rifiuta il servizio con un messaggio leggibile, e comunque **il database** (`unico_blocco`).
+- **Il titolo posseduto** (`pg_titolo`): `dai` e `togli`, le due sole scritture. Il portatore è un PG o un PNG (D282,
+  come talenti e devozione). Un titolo `unico` ha un solo possessore, fra PG e PNG insieme: lo rifiuta il servizio con
+  un messaggio leggibile, e comunque **il database** (`unico_blocco`).
 - **La colonna «Titoli» delle statistiche (D21)** non si salva più: `rules.titoli_di` somma i bonus fissi delle passive
   che i titoli posseduti concedono (ogni modificatore dice da quale fonte viene la sua passiva).
 - **I titoli scritti sulle schede prima del catalogo** (`characters.titles`) non si sono convertiti (D59) e non ci
@@ -31,7 +32,10 @@ from . import catalogo, concessioni, possesso, rules
 from . import modificatori as MOD  # solo per il seed: la passiva di «Re dei Giochi»
 from . import status as ST
 from . import statistiche_fonte as SF
-from .models import Character, PgTitolo, Roll, RollTitolo, Titolo, Voce
+from .models import Character, Npc, PgTitolo, Roll, RollTitolo, Titolo, Voce
+
+Portatore = Character | Npc
+COLONNA = {Character: "pg_id", Npc: "npc_id"}  # D282: anche un PNG ha titoli
 
 _MANCA = object()  # in `modifica`: campo non indicato
 
@@ -69,19 +73,30 @@ def _rarita(v) -> str | None:
 
 # ---------------------------------------------------------------- il catalogo
 
+def _colonna(p: Any):
+    col = COLONNA.get(type(p))
+    if col is None or p.id is None:
+        raise TitoloNonValido("Solo un personaggio o un PNG possiede titoli.")
+    return getattr(PgTitolo, col)
+
+
 def _possessori(db: Session, ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
-    q = select(PgTitolo.titolo_id, Character.id, Character.name).join(Character, Character.id == PgTitolo.pg_id) \
-        .order_by(PgTitolo.acquisito_at, PgTitolo.id)
-    if ids is not None:
-        q = q.where(PgTitolo.titolo_id.in_(list(ids)))
+    """{titolo_id: [{tipo: "pg" | "png", id, nome}]}, dal primo che lo ha avuto (D282: anche i PNG)."""
+    righe = []
+    for modello, col, tipo in ((Character, PgTitolo.pg_id, "pg"), (Npc, PgTitolo.npc_id, "png")):
+        q = select(PgTitolo.titolo_id, modello.id, modello.name, PgTitolo.acquisito_at, PgTitolo.id) \
+            .join(modello, modello.id == col)
+        if ids is not None:
+            q = q.where(PgTitolo.titolo_id.in_(list(ids)))
+        righe += [(quando, rid, tid, tipo, pid, nome) for tid, pid, nome, quando, rid in db.execute(q)]
     out: dict[int, list[dict]] = {}
-    for tid, pid, nome in db.execute(q):
-        out.setdefault(tid, []).append({"id": pid, "nome": nome})
+    for _, _, tid, tipo, pid, nome in sorted(righe, key=lambda r: (r[0], r[1])):
+        out.setdefault(tid, []).append({"tipo": tipo, "id": pid, "nome": nome})
     return out
 
 
 def possessori(db: Session, titolo_id: int) -> list[dict]:
-    """Chi possiede quel titolo, dal primo: [{id, nome}]."""
+    """Chi possiede quel titolo, dal primo: [{tipo, id, nome}]."""
     return _possessori(db, [titolo_id]).get(titolo_id, [])
 
 
@@ -214,20 +229,20 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
 
 # ---------------------------------------------------------------- i titoli di un personaggio
 
-def _righe(db: Session, pg_id: int) -> list[PgTitolo]:
-    return list(db.scalars(select(PgTitolo).where(PgTitolo.pg_id == pg_id).order_by(PgTitolo.acquisito_at, PgTitolo.id)))
+def _righe(db: Session, p: Portatore) -> list[PgTitolo]:
+    return list(db.scalars(select(PgTitolo).where(_colonna(p) == p.id).order_by(PgTitolo.acquisito_at, PgTitolo.id)))
 
 
-def possiede(db: Session, c: Character, titolo_id: int) -> PgTitolo | None:
-    return db.scalar(select(PgTitolo).where(PgTitolo.pg_id == c.id, PgTitolo.titolo_id == titolo_id))
+def possiede(db: Session, c: Portatore, titolo_id: int) -> PgTitolo | None:
+    return db.scalar(select(PgTitolo).where(_colonna(c) == c.id, PgTitolo.titolo_id == titolo_id))
 
 
-def di(db: Session, c: Character) -> list[dict]:
+def di(db: Session, c: Portatore) -> list[dict]:
     """I titoli che il personaggio possiede, dal più vecchio, come li mostra la scheda: [{id (del possesso),
     titolo_id, nome, descrizione, rarita, rarita_nome, unico, archiviato, acquisito_at, statistiche (D113 §3),
     concessioni [righe con i nomi, e i modificatori della passiva concessa]}]. Nome, bonus e concessioni si leggono
     adesso dal catalogo."""
-    righe = _righe(db, c.id)
+    righe = _righe(db, c) if c.id is not None else []
     if not righe:
         return []
     ids = [r.titolo_id for r in righe]
@@ -243,19 +258,21 @@ def di(db: Session, c: Character) -> list[dict]:
     return out
 
 
-def dai(db: Session, c: Character, titolo_id: int, *, applicata_da: int | None = None) -> tuple[PgTitolo, list[str]]:
+def dai(db: Session, c: Portatore, titolo_id: int, *, applicata_da: int | None = None) -> tuple[PgTitolo, list[str]]:
     """**Dà** al personaggio un titolo del catalogo. Le sue concessioni non vincolate gli vengono consegnate adesso,
     e restano; le vincolate valgono finché lo possiede (D80). Un titolo `unico` che ha già un possessore è
     rifiutato; se due richieste arrivano insieme, la seconda la ferma il database. Ritorna il possesso e le note."""
     t = _esiste(db, titolo_id)
     nome = t.voce.nome
+    col = _colonna(c)
 
     def riga() -> PgTitolo:
         if t.unico:
             altri = _possessori(db, [t.voce_id]).get(t.voce_id, [])
             if altri:
                 raise TitoloNonValido(f"«{nome}» è un titolo unico e lo possiede già {altri[0]['nome']}.")
-        return PgTitolo(pg_id=c.id, titolo_id=t.voce_id, acquisito_at=_ora(), unico_blocco=t.voce_id if t.unico else None)
+        return PgTitolo(titolo_id=t.voce_id, acquisito_at=_ora(), unico_blocco=t.voce_id if t.unico else None,
+                        **{col.key: c.id})
     # due richieste insieme: la seconda la ferma `UNIQUE(unico_blocco)` (app/possesso.py)
     return possesso.dai(db, c, t.voce, gia_posseduta=lambda: possiede(db, c, t.voce_id), nuova_riga=riga,
                         errore=TitoloNonValido, applicata_da=applicata_da,
@@ -264,7 +281,7 @@ def dai(db: Session, c: Character, titolo_id: int, *, applicata_da: int | None =
                         conflitto=f"«{nome}» è un titolo unico e ha già un possessore.")
 
 
-def togli(db: Session, c: Character, titolo_id: int) -> list[str]:
+def togli(db: Session, c: Portatore, titolo_id: int) -> list[str]:
     """**Toglie** il titolo al personaggio: smettono di valere le sue concessioni vincolate (le abilità e gli status
     che aveva solo finché lo possedeva). Ciò che gli era stato consegnato resta, bonus compresi (D80, D82)."""
     return possesso.togli(db, c, possiede(db, c, titolo_id), errore=TitoloNonValido,
@@ -272,19 +289,23 @@ def togli(db: Session, c: Character, titolo_id: int) -> list[str]:
 
 
 def _posseduti(db: Session, p: Any) -> list[dict]:
-    """I titoli che un portatore possiede, come fonti di tratti: [{voce_id, tipo, nome, acquisito_at}]. Solo un PG
-    ha titoli (SCHEMA §4.5)."""
-    if not isinstance(p, Character) or p.id is None:
+    """I titoli che un portatore possiede, come fonti di tratti: [{voce_id, tipo, nome, acquisito_at}]. Un PG o un PNG
+    (D282); un esemplare di creatura non ha titoli."""
+    col = COLONNA.get(type(p))
+    if col is None or p.id is None:
         return []
     return [{"voce_id": vid, "tipo": "titolo", "nome": nome, "acquisito_at": quando}
             for vid, nome, quando in db.execute(
                 select(PgTitolo.titolo_id, Voce.nome, PgTitolo.acquisito_at).join(Voce, Voce.id == PgTitolo.titolo_id)
-                .where(PgTitolo.pg_id == p.id).order_by(PgTitolo.acquisito_at, PgTitolo.id))]
+                .where(getattr(PgTitolo, col) == p.id).order_by(PgTitolo.acquisito_at, PgTitolo.id))]
 
 
-def _chi_possiede(db: Session, titolo_id: int) -> list[Character]:
-    return list(db.scalars(select(Character).join(PgTitolo, PgTitolo.pg_id == Character.id)
-                           .where(PgTitolo.titolo_id == titolo_id).order_by(Character.id)).unique())
+def _chi_possiede(db: Session, titolo_id: int) -> list[Portatore]:
+    pg = list(db.scalars(select(Character).join(PgTitolo, PgTitolo.pg_id == Character.id)
+                         .where(PgTitolo.titolo_id == titolo_id).order_by(Character.id)).unique())
+    png = list(db.scalars(select(Npc).join(PgTitolo, PgTitolo.npc_id == Npc.id)
+                          .where(PgTitolo.titolo_id == titolo_id).order_by(Npc.id)).unique())
+    return pg + png
 
 
 # I titoli posseduti sono fonti di concessioni (app/concessioni.py): è tutto ciò che un titolo dà (D82).

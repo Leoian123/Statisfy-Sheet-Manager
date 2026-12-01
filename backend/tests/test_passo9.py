@@ -466,7 +466,7 @@ def test_the_forge_title_wizard_creates_a_catalog_title(client, master):
     # D113 §3: i bonus sono righe della lista di statistiche del titolo, vincolate (vanno via con il titolo, scelta 718)
     assert (t["rarita"], [(x["codice"], x["valore"], x["vincolata"]) for x in t["statistiche"]]) == ("non_comune", [("STR", 6, True)])
     assert t["concessioni"] == []
-    assert r.json()["entry"]["titolo_id"] == t["id"] and t["possessori"] == [{"id": did, "nome": "Dante"}]
+    assert r.json()["entry"]["titolo_id"] == t["id"] and t["possessori"] == [{"tipo": "pg", "id": did, "nome": "Dante"}]  # D282: con il tipo (riscritto)
     assert scheda(client, master, did)["totals"]["STR"] == prima + 6
     # lo stesso nome di un titolo del catalogo ferma il wizard
     pv = client.post("/api/forge/preview", json={"kind": "titles", "draft": {**draft, "charId": None}}, headers=master).json()

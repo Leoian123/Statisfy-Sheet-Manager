@@ -10,7 +10,9 @@ import { usePolling } from "../../lib/usePolling";
 import { daChiave, oraDi, giornoDi, ordinaAvvisi, secondiOrologio, testoOrologio } from "../../lib/missioni";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
-import { PartecipazioneVista, SceltaPersona, SceltaRarita, SceltaTitolare, TestaPartecipazione, useAzione, useMondo, type Mondo } from "./Pezzi";
+import {
+  EsitiChiusure, PartecipazioneVista, SceltaPersona, SceltaRarita, SceltaTitolare, TestaPartecipazione, useAzione, useMondo, type EsitoChiuso, type Mondo,
+} from "./Pezzi";
 import "../../styles/missioni.css";
 
 export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void }) {
@@ -20,6 +22,8 @@ export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void })
   const [aperta, setAperta] = useState<number | null>(null);
   const [nuova, setNuova] = useState(false);
   const [regola, setRegola] = useState(false);
+  // gli esiti delle chiusure restano qui finché il Master non li toglie: la riga della partecipazione chiusa sparisce
+  const [esiti, setEsiti] = useState<EsitoChiuso[]>([]);
 
   const carica = useCallback(async () => {
     try { setDati(await missioniApi.elenco()); setErr(null); } catch (e) { setErr(errorText(e)); }
@@ -51,6 +55,7 @@ export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void })
         {regola && dati?.ora_gioco != null && <RegolaOrologio ora={dati.ora_gioco} onFatto={() => { setRegola(false); carica(); }} />}
         {nuova && (mondo ? <NuovaMissione mondo={mondo} onCreata={(m, pid) => { setNuova(false); setAperta(pid); setDati((d) => d && { ...d, missioni: [...d.missioni.filter((x) => x.id !== m.id), m] }); carica(); }}
           onAnnulla={() => setNuova(false)} /> : <Loading />)}
+        <EsitiChiusure esiti={esiti} onVia={(pid) => setEsiti((xs) => xs.filter((x) => x.pid !== pid))} />
         {avvisi.length > 0 && (
           <div className="mi-avvisi" role="status">
             {avvisi.map((a, i) => <AvvisoRiga key={`${a.tipo}-${a.partecipazione_id}-${a.finale_id ?? i}`} a={a} onVedi={() => setAperta(a.partecipazione_id)} onFatto={carica} />)}
@@ -68,7 +73,8 @@ export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void })
                   </button>
                   {aperta === p.id && (
                     <div className="mi-dentro">
-                      <PartecipazioneVista m={m} p={p} mondo={mondo} onMissione={sostituisci} missioni={titoli} />
+                      <PartecipazioneVista m={m} p={p} mondo={mondo} onMissione={sostituisci} missioni={titoli}
+                        onChiusa={(x) => setEsiti((xs) => [x, ...xs.filter((y) => y.pid !== x.pid)])} />
                       <Link className="xs" to={`/master/missioni?m=${m.id}&p=${p.id}`}>Apri nell'editor</Link>
                     </div>
                   )}

@@ -142,15 +142,16 @@ export function dettaglioTitolo(t: TitoloDef | TitoloPosseduto): string {
     `Rarità: ${t.rarita_nome || "non definita"}${t.unico ? " · unico: un solo possessore" : ""}`,
     bonusDi(t.concessioni).length ? `Ai numeri: ${bonusTesti(t.concessioni).join(" · ")}` : "",
     t.concessioni.length ? `Concede: ${t.concessioni.map((c) => c.testo).join(" · ")}` : "",
-    "possessori" in t && t.possessori.length ? `Lo possiede: ${t.possessori.map((p) => p.nome).join(", ")}` : "",
+    "possessori" in t && t.possessori.length ? `Lo possiede: ${t.possessori.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}` : "",
   ];
   return righe.filter(Boolean).join("\n");
 }
 
-/** Perché un titolo non si può dare a quel personaggio; "" = si può. */
-export function motivoNonDare(t: TitoloDef, charId: number): string {
+/** Perché un titolo non si può dare a quel personaggio (`tipo`: un PG o, D282, un PNG); "" = si può. Un titolo unico
+ *  resta unico fra PG e PNG insieme. */
+export function motivoNonDare(t: TitoloDef, charId: number, tipo: "pg" | "png" = "pg"): string {
   if (t.archiviata) return "Archiviato: riportalo nel catalogo prima di darlo.";
-  if (t.possessori.some((p) => p.id === charId)) return "Lo possiede già.";
+  if (t.possessori.some((p) => p.id === charId && (p.tipo ?? "pg") === tipo)) return "Lo possiede già.";
   if (t.unico && t.possessori.length) return `Titolo unico: lo possiede già ${t.possessori[0].nome}.`;
   return "";
 }

@@ -133,7 +133,7 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {classe && (
           <p className="hint ab-largo" title={classe.possessori.map((p) => p.nome).join(", ")}>
-            {classe.possessori.length ? `La hanno: ${classe.possessori.map((p) => p.nome).join(", ")}.` : "Non la ha nessuno."} Si dà e si toglie dalla scheda del personaggio.
+            {classe.possessori.length ? `La hanno: ${classe.possessori.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}.` : "Non la ha nessuno."} Si dà e si toglie dalla scheda del personaggio o dall'archivio dei PNG.
           </p>
         )}
         <Azioni esiste={!!classe} archiviata={!!classe?.archiviata} busy={busy} guasto={guasto} errore={errore}

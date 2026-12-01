@@ -8,8 +8,8 @@ from typing import Any, Callable, TypeVar
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from .models import Character
-from .serialize import character_out
+from .models import Character, Npc
+from .serialize import character_out, npc_out
 
 T = TypeVar("T")
 
@@ -34,3 +34,11 @@ def scheda(db: Session, c: Character, note: list[str], **extra: Any) -> dict:
     db.commit()
     db.refresh(c)
     return {"character": character_out(c, master=True), "note": note, **extra}
+
+
+def png(db: Session, n: Npc, note: list[str], **extra: Any) -> dict:
+    """Conferma la modifica e rimanda il PNG (`npc`, con devozioni, titoli e classi) con le note: la stessa risposta
+    per ogni fonte che si dà a un PNG (D137, D282)."""
+    db.commit()
+    db.refresh(n)
+    return {"npc": npc_out(n), "note": note, **extra}

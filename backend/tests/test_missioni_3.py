@@ -132,8 +132,9 @@ def test_revisione_0064_avanti_e_indietro(client, master, caplog):
     with engine.begin() as conn:
         col = next(c for c in inspect(conn).get_columns("missione") if c["name"] == "rarita")
         assert not col["nullable"]
-    # rieseguita non fa nulla; il nuovo id non riusa quelli di prima (AUTOINCREMENT tenuto)
+    # rieseguita non fa nulla; il nuovo id non riusa quelli di prima (AUTOINCREMENT tenuto). Riscritto con la 0065:
+    # rieseguita parte dalla testa, qualunque sia (prima diceva «0064», che era la testa)
     engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0064"
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == ScriptDirectory.from_config(_config()).get_current_head()
     nuova = crea(client, master, titolo="Dopo")
     assert nuova["id"] > m["id"] + 1

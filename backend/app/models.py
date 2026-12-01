@@ -1697,19 +1697,23 @@ class Regola(Base):
 
 
 class PgTitolo(Base):
-    """Un titolo posseduto da un personaggio. `unico_blocco` vale `titolo_id` quando il titolo è unico e resta vuoto
-    altrimenti: con `UNIQUE(unico_blocco)` **è il database a rifiutare un secondo possessore** (SCHEMA §4.5), e il
-    vincolo `unico_blocco` impedisce di scriverci altro. Lo imposta app/titoli.py, il solo modulo che scrive qui.
-    Eliminato il personaggio, le sue righe spariscono con lui."""
+    """Un titolo posseduto da un portatore: un PG o un PNG, esattamente uno (D282, revisione 0066). `unico_blocco` vale
+    `titolo_id` quando il titolo è unico e resta vuoto altrimenti: con `UNIQUE(unico_blocco)` **è il database a
+    rifiutare un secondo possessore** (SCHEMA §4.5), fra i PG e i PNG insieme, e il vincolo `unico_blocco` impedisce
+    di scriverci altro. Lo imposta app/titoli.py, il solo modulo che scrive qui. Eliminato il portatore, le sue righe
+    spariscono con lui."""
     __tablename__ = "pg_titolo"
     __table_args__ = (
         UniqueConstraint("pg_id", "titolo_id"),
+        UniqueConstraint("npc_id", "titolo_id"),
         UniqueConstraint("unico_blocco"),
         CheckConstraint("unico_blocco IS NULL OR unico_blocco = titolo_id", name="unico_blocco"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     titolo_id: Mapped[int] = mapped_column(ForeignKey("titolo.voce_id"), index=True)
     acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     unico_blocco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -1815,17 +1819,21 @@ class Razza(Base):
 
 
 class PgClasse(Base):
-    """Una classe acquisita da un personaggio, con il livello a cui l'ha ottenuta (D18). L'elenco è la storia delle
-    sue classi; **la classe attuale è l'ultima**. Ha preso il posto del testo `characters.classe`. La scrive solo
-    app/classi.py. Eliminato il personaggio, le sue righe spariscono con lui."""
+    """Una classe acquisita da un portatore, un PG o un PNG (esattamente uno: D282, revisione 0066), con il livello a
+    cui l'ha ottenuta (D18). L'elenco è la storia delle sue classi; **la classe attuale è l'ultima**. Ha preso il posto
+    del testo `characters.classe`. La scrive solo app/classi.py. Eliminato il portatore, le sue righe spariscono con
+    lui."""
     __tablename__ = "pg_classe"
     __table_args__ = (
         UniqueConstraint("pg_id", "classe_id"),
+        UniqueConstraint("npc_id", "classe_id"),
         CheckConstraint("livello_ottenuta >= 1", name="livello_ottenuta"),
+        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     classe_id: Mapped[int] = mapped_column(ForeignKey("classe.voce_id"), index=True)
     livello_ottenuta: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
@@ -2186,6 +2194,28 @@ class MissioneOfferta(Base):
     decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     nata_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
                                                 nullable=True, default=None, index=True)
+
+
+class MissioneReport(Base):
+    """**Un report al committente** (D279, revisione 0065): il giocatore di `da_pg_id`, che tiene la partecipazione,
+    riferisce al PG committente `a_pg_id` di un suo finale come sta andando. Il committente non vede le spunte dal
+    vivo: vede ciò che gli è stato riferito. `obiettivi` = la fotografia, a quel momento, degli obiettivi che chi
+    manda conosce: [{id, testo, spuntato, conteggio, conteggio_totale, segreto}]; `nota` = ciò che scrive. `creato_at`
+    è l'ora vera, `ora` quella dell'orologio della campagna (D261). Tolta la partecipazione o il committente, il
+    report se ne va; tolto chi l'ha mandato resta con il suo nome (`da_nome`). Solo app/missioni.py la scrive."""
+    __tablename__ = "missione_report"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    partecipazione_id: Mapped[int] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="CASCADE"),
+                                                   index=True)
+    da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    da_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    a_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    obiettivi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    nota: Mapped[str] = mapped_column(String(2000), nullable=False, default="", server_default="")
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 @event.listens_for(Session, "before_flush")

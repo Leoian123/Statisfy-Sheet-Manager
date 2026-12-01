@@ -12,8 +12,8 @@ import type { Concedibili, Concessione, RigaConcessione } from "../api/titoli";
 import { Elenco as ElencoVoci, Scheda } from "../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../components/ConcessioniEditor";
 import {
-  FinaleForm, FinaleRiga, NuovoObiettivo, ObiettivoRiga, PartecipazioneVista, SceltaPersona, SceltaRarita,
-  SceltaTitolare, chiaveDi, useAzione, useMondo, type Mondo,
+  EsitiChiusure, FinaleForm, FinaleRiga, NuovoObiettivo, ObiettivoRiga, PartecipazioneVista, SceltaPersona, SceltaRarita,
+  SceltaTitolare, chiaveDi, useAzione, useMondo, type EsitoChiuso, type Mondo,
 } from "../components/missioni/Pezzi";
 import { RarityChip } from "../components/RarityChip";
 import { InlineError, Loading } from "../components/Status";
@@ -255,6 +255,8 @@ function Partecipazioni({ m, mondo, missioni, pAperta, onMissione }: {
   const [titolare, setTitolare] = useState("");
   const [aperta, setAperta] = useState<number | null>(pAperta);
   const [chiuse, setChiuse] = useState(false);
+  // l'esito di una chiusura resta in vista finché il Master non lo toglie (la partecipazione chiusa esce dalla lista)
+  const [esiti, setEsiti] = useState<EsitoChiuso[]>([]);
   const lista = m.partecipazioni.filter((p) => chiuse || p.stato === "aperta");
   async function apri(e: React.FormEvent) {
     e.preventDefault();
@@ -269,6 +271,7 @@ function Partecipazioni({ m, mondo, missioni, pAperta, onMissione }: {
         <SceltaTitolare mondo={mondo} value={titolare} onChange={setTitolare} disabled={busy} />
         <button type="submit" className="btn tv-mini" disabled={busy || !titolare} title="Il titolare prende la missione: gli obiettivi e i finali del modello si copiano nella sua partecipazione (D244)">Apri per lui</button>
       </form>
+      <EsitiChiusure esiti={esiti} onVia={(pid) => setEsiti((xs) => xs.filter((x) => x.pid !== pid))} />
       {lista.length === 0 ? <p className="small muted">{m.partecipazioni.length ? "Nessuna partecipazione aperta." : "Nessuno ha ancora preso la missione."}</p> : (
         <ul className="mi-parti">
           {lista.map((p) => (
@@ -283,6 +286,7 @@ function Partecipazioni({ m, mondo, missioni, pAperta, onMissione }: {
               {aperta === p.id && (
                 <div className="mi-dentro">
                   <PartecipazioneVista m={m} p={p} mondo={mondo} pieno onMissione={onMissione} missioni={missioni}
+                    onChiusa={(x) => setEsiti((xs) => [x, ...xs.filter((y) => y.pid !== x.pid)])}
                     extra={p.stato === "aperta" ? <ConcessioniPartecipazione p={p} cat={mondo.concedibili} onMissione={onMissione} /> : null} />
                 </div>
               )}

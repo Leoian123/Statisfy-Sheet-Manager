@@ -8,6 +8,7 @@ né modificatori** (D82, D83): ciò che dà a chi la possiede sono abilità e st
 **Le classi di un personaggio** (solo Master): dà una classe del catalogo (in fondo all'elenco: diventa la classe
 attuale), corregge il livello a cui è stata ottenuta, la toglie. Per darla si indica l'id oppure, **creandola al
 volo**, il nome: se una classe con quel nome (o altro nome) c'è già si usa quella, altrimenti nasce come abbozzo (D6).
+**Anche a un PNG** (D282, `/png/{npc_id}`), come la devozione: la risposta è il PNG (`npc`) con le note.
 
 **Per chi crea un personaggio e per chi propone** (ogni account): le classi che si possono scegliere alla creazione
 e l'elenco dei nomi fra cui scegliere.
@@ -23,11 +24,11 @@ from sqlalchemy.orm import Session
 from .. import classi
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
-from ..accesso import pg_esistente
+from ..accesso import pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from ..rotte import errore, scheda
+from ..rotte import errore, png, scheda
 
 router = APIRouter(prefix="/api/classi", tags=["classi"], dependencies=[Depends(require_master)])
 pubblico = APIRouter(prefix="/api/classi", tags=["classi"], dependencies=[Depends(current_user)])
@@ -206,3 +207,44 @@ def togli(char_id: int, classe_id: int, db: Session = Depends(get_db)):
     except classi.ClasseNonValida as ex:
         raise errore(ex) from None
     return scheda(db, c, note)
+
+
+# ---------------------------------------------------------------- le classi di un PNG (D282)
+
+
+@router.post("/png/{npc_id}", status_code=201)
+def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D282: lo stesso per un PNG (senza `livello`: quello del PNG). La risposta è il PNG (`npc`) con le note."""
+    n = png_esistente(db, npc_id)
+    try:
+        creata = False
+        if data.nome is not None:
+            k, creata = classi.trova_o_crea(db, data.nome, creata_da=user.id)
+            classe_id = k.voce_id
+        else:
+            classe_id = data.classe_id
+        _, note = classi.dai(db, n, classe_id, livello=data.livello, applicata_da=user.id)
+    except classi.ClasseNonValida as ex:
+        db.rollback()
+        raise errore(ex) from None
+    return png(db, n, note, classe_id=classe_id, creata=creata)
+
+
+@router.patch("/png/{npc_id}/{classe_id}")
+def correggi_png(npc_id: int, classe_id: int, data: LivelloIn, db: Session = Depends(get_db)):
+    n = png_esistente(db, npc_id)
+    try:
+        classi.imposta_livello(db, n, classe_id, data.livello)
+    except classi.ClasseNonValida as ex:
+        raise errore(ex) from None
+    return png(db, n, [])
+
+
+@router.delete("/png/{npc_id}/{classe_id}")
+def togli_png(npc_id: int, classe_id: int, db: Session = Depends(get_db)):
+    n = png_esistente(db, npc_id)
+    try:
+        note = classi.togli(db, n, classe_id)
+    except classi.ClasseNonValida as ex:
+        raise errore(ex) from None
+    return png(db, n, note)

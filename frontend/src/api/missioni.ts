@@ -47,6 +47,12 @@ export interface Resoconto {
   capogruppo: { tipo: string; id: number; nome: string } | null; consegne?: Consegna[];
 }
 export type Incassano = "apertura" | "chiusura";
+/** D279: un report del titolare al PG committente: la fotografia degli obiettivi che chi lo manda conosceva, e una nota. */
+export interface ObiettivoRiferito { id: number; testo: string; spuntato: boolean; conteggio: number; conteggio_totale: number | null; segreto: boolean }
+export interface Report {
+  id: number; da: EntitaM; a: EntitaM; obiettivi: ObiettivoRiferito[]; nota: string; creato_at: string; ora: number;
+  calendario: { secondi: number } | null;
+}
 export interface Partecipazione {
   id: number; missione_id: number | null; missione_titolo: string; titolare: EntitaM;
   stato: "aperta" | "chiusa"; aperta_at: string; chiusa_at: string | null; aperta_ora: number; chiusa_ora: number | null;
@@ -55,6 +61,10 @@ export interface Partecipazione {
   obiettivi: Obiettivo[]; finali: Finale[]; finale_raggiunto: { id: number; titolo: string; fallimento: boolean } | null;
   membri_apertura: Membro[]; membri_chiusura: Membro[]; ricompense: Ricompensa[];
   resoconto?: Resoconto | null; concessioni?: Concessione[];
+  /** D279: vero = chi guarda ne è solo committente: obiettivi e «pronto» sono quelli dell'ultimo report ricevuto */
+  riferita?: boolean;
+  /** D279: il Master tutti; il giocatore quelli mandati o ricevuti dai suoi PG */
+  report?: Report[];
 }
 export interface RigaConoscenza {
   id: number; pg: EntitaM | null; gruppo: EntitaM | null;
@@ -76,6 +86,8 @@ export interface Avviso {
 export interface Offerta {
   id: number; stato: "aperta" | "accettata" | "rifiutata" | "ritirata"; creata_at: string; decisa_at: string | null;
   partecipazione_id: number; nata_id: number | null; con_progresso: boolean;
+  /** D278: per un gruppo la decide il capogruppo (null = qualunque membro, o un'offerta a un PG) */
+  decide?: EntitaM | null;
   missione: { id: number; titolo: string; rarita: string | null; rarita_nome: string; descrizione: string | null } | null;
   da: EntitaM; a: EntitaM;
 }
@@ -89,7 +101,11 @@ export interface PropostaMissione {
   pg_id: number; titolo: string; descrizione?: string; rarita: string; livello_consigliato?: number | null; motivazione?: string;
 }
 /** Scelta 3910: le voci del catalogo per allegati e ricompense, con ciò che il loro tipo dichiara. */
-export interface VoceEditor { id: number; nome: string; tipo: string; tipo_nome: string; si_da: boolean; quantita: boolean; durata: boolean }
+export interface VoceEditor {
+  id: number; nome: string; tipo: string; tipo_nome: string; si_da: boolean; quantita: boolean; durata: boolean;
+  /** D284: come ricompensa la durata va scritta (uno status «finché l'origine lo mantiene») */
+  durata_necessaria?: boolean;
+}
 
 export interface MissioneCorpo {
   titolo?: string; rarita?: string; livello_consigliato?: number | null; descrizione?: string | null;
@@ -152,6 +168,12 @@ export const missioniApi = {
     request<Offerta>("POST", `${M}/partecipazioni/${enc(pid)}/condividi`, b),
   decidiOfferta: (oid: number, esito: "accetta" | "rifiuta" | "ritira") => request<Offerta>("POST", `${M}/offerte/${enc(oid)}`, { esito }),
   proponi: (b: PropostaMissione) => request<Ticket>("POST", `${M}/proposte`, b),
+  /** D279: il titolare riferisce al PG committente (vuoto = l'unico committente PG) */
+  report: (pid: number, b: { da_pg_id: number; a_pg_id?: number | null; nota: string }) =>
+    request<Missione & { report_id: number }>("POST", `${M}/partecipazioni/${enc(pid)}/report`, b),
+  /** D280: il giocatore prende da sé una missione che conosce, per il suo PG o per il suo gruppo */
+  prendi: (mid: number, b: { pg_id: number; per_gruppo?: boolean }) =>
+    request<Missione & { partecipazione_id: number }>("POST", `${M}/${enc(mid)}/prendi`, b),
 };
 
 /** Una scadenza che il cambio dell'ora attraversa (D269). */

@@ -7,7 +7,8 @@ che fa sono le sue righe di modificatore (gli stessi bersagli degli status, font
 possiede (D6).
 
 **I titoli di un personaggio**: il Master gli dà un titolo del catalogo e glielo toglie. Le risposte sono la scheda
-del personaggio, con le note di ciò che è successo (le abilità concesse, ciò che non si è potuto dare).
+del personaggio, con le note di ciò che è successo (le abilità concesse, ciò che non si è potuto dare). **Anche a un
+PNG** (D282, `/png/{npc_id}`), come la devozione: la risposta è il PNG (`npc`) con le note.
 
 Le rotte traducono soltanto: tutto passa da app/titoli.py (che usa app/concessioni.py e app/modificatori.py).
 """
@@ -20,11 +21,11 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import titoli
-from ..accesso import pg_esistente
+from ..accesso import pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from ..rotte import errore, scheda
+from ..rotte import errore, png, scheda
 
 router = APIRouter(prefix="/api/titoli", tags=["titoli"], dependencies=[Depends(require_master)])
 
@@ -151,3 +152,24 @@ def togli(char_id: int, titolo_id: int, db: Session = Depends(get_db)):
     except titoli.TitoloNonValido as ex:
         raise errore(ex) from None
     return scheda(db, c, note)
+
+
+@router.post("/png/{npc_id}", status_code=201)
+def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D282: lo stesso per un PNG. Un titolo unico resta unico fra PG e PNG insieme."""
+    n = png_esistente(db, npc_id)
+    try:
+        _, note = titoli.dai(db, n, data.titolo_id, applicata_da=user.id)
+    except titoli.TitoloNonValido as ex:
+        raise errore(ex) from None
+    return png(db, n, note)
+
+
+@router.delete("/png/{npc_id}/{titolo_id}")
+def togli_png(npc_id: int, titolo_id: int, db: Session = Depends(get_db)):
+    n = png_esistente(db, npc_id)
+    try:
+        note = titoli.togli(db, n, titolo_id)
+    except titoli.TitoloNonValido as ex:
+        raise errore(ex) from None
+    return png(db, n, note)

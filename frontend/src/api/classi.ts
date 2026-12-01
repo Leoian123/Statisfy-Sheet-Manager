@@ -78,6 +78,10 @@ export const classiApi = {
       { ...("id" in q ? { classe_id: q.id } : { nome: q.nome }), ...(livello != null ? { livello } : {}) }),
   correggi: (charId: number, classeId: number, livello: number) => request<EsitoScheda>("PATCH", `/classi/pg/${charId}/${classeId}`, { livello }),
   togli: (charId: number, classeId: number) => request<EsitoScheda>("DELETE", `/classi/pg/${charId}/${classeId}`),
+  /** D282: anche a un PNG; la risposta è il PNG */
+  daiPng: (npcId: number, q: Quale) => request<EsitoPng & { classe_id: number }>("POST", `/classi/png/${npcId}`, "id" in q ? { classe_id: q.id } : { nome: q.nome }),
+  correggiPng: (npcId: number, classeId: number, livello: number) => request<EsitoPng>("PATCH", `/classi/png/${npcId}/${classeId}`, { livello }),
+  togliPng: (npcId: number, classeId: number) => request<EsitoPng>("DELETE", `/classi/png/${npcId}/${classeId}`),
 };
 
 const corpoRazza = (q: Quale | null) => (q == null ? {} : "id" in q ? { razza_id: q.id } : { nome: q.nome });

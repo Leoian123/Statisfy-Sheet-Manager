@@ -8,12 +8,12 @@ import { errorText } from "../../api/client";
 import { gruppiApi, type Gruppo } from "../../api/gruppi";
 import {
   missioniApi, type Committente, type Finale, type FinaleCorpo, type Incassano, type Missione, type Obiettivo,
-  type Partecipazione, type EsitoChiusura, type VoceEditor,
+  type Partecipazione, type EsitoChiusura, type Report, type VoceEditor,
 } from "../../api/missioni";
 import type { Concedibili } from "../../api/titoli";
 import { useAppData } from "../../auth/AppData";
 import {
-  CHIP_STATO, bozzaRicompensa, chiave, daChiave, durataBreve, erroreRicompensa, fatti, nomeEntita, partyCambiato,
+  CHIP_STATO, bozzaRicompensa, chiave, daChiave, durataBreve, erroreDurata, erroreRicompensa, fatti, nomeEntita, partyCambiato,
   ricompensaDa, ricompenseProposte, secondiDi, statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
   unitaDi, type BozzaRicompensa,
 } from "../../lib/missioni";
@@ -164,8 +164,11 @@ export function RicompenseEditor({ righe, onChange, voci, disabled, vere }: {
                 onChange={(e) => cambia(i, { quantita: e.target.value })} />
             )}
             {v?.durata && (
-              <span className="mi-durata" title="Quanto dura (D272). Vuota: la durata suggerita dalla voce del catalogo">
-                <input className="input num" aria-label={`Ricompensa ${i + 1}: durata`} inputMode="decimal" placeholder="suggerita" value={b.durataQ} disabled={disabled}
+              <span className="mi-durata" title={v.durata_necessaria
+                ? "Quanto dura: va scritta, perché la durata suggerita è «finché l'origine lo mantiene» e qui nessuno lo mantiene (D284)"
+                : "Quanto dura (D272). Vuota: la durata suggerita dalla voce del catalogo"}>
+                <input className="input num" aria-label={`Ricompensa ${i + 1}: durata`} inputMode="decimal" placeholder={v.durata_necessaria ? "quanto?" : "suggerita"}
+                  aria-required={v.durata_necessaria || undefined} value={b.durataQ} disabled={disabled}
                   onChange={(e) => cambia(i, { durataQ: e.target.value })} />
                 <select className="input" aria-label="Unità" value={b.durataU} disabled={disabled} onChange={(e) => cambia(i, { durataU: e.target.value })}>
                   <option value="min">min</option><option value="h">ore</option><option value="g">giorni</option>
@@ -185,7 +188,7 @@ export function RicompenseEditor({ righe, onChange, voci, disabled, vere }: {
 
 /** Le bozze come si mandano, o il primo errore. */
 export function ricompenseDaBozze(righe: BozzaRicompensa[], voci: VoceEditor[]): { errore: string; righe: ReturnType<typeof ricompensaDa>[] } {
-  const e = righe.map(erroreRicompensa).find(Boolean) ?? "";
+  const e = righe.map((b, i) => erroreRicompensa(b, i) || erroreDurata(b, i, voci.find((v) => v.id === b.voce_id))).find(Boolean) ?? "";
   return { errore: e, righe: e ? [] : righe.map((b) => ricompensaDa(b, voci.find((v) => v.id === b.voce_id)?.durata ?? false)) };
 }
 
@@ -385,9 +388,80 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
 }
 
 /* ---------------- la chiusura ---------------- */
+/** Che cosa è arrivato a chi (D262): «consegnata» o «non consegnabile» con il motivo; senza voci del catalogo lo dice
+ *  (le ricompense solo testo le dà il Master a voce), così chiudere dice sempre com'è andata. */
+export function Consegne({ esito }: { esito: Pick<EsitoChiusura, "consegne" | "note"> }) {
+  return (
+    <>
+      {esito.consegne.length > 0 ? (
+        <ul className="mi-consegne scroll-y" aria-label="Che cosa è arrivato">
+          {esito.consegne.map((c, i) => (
+            <li key={i} title={c.note.join("\n") || undefined}>
+              <span className={`chip ${c.consegnata ? "good" : "warn"}`}>{c.consegnata ? "consegnata" : "non consegnabile"}</span>
+              <span className="small"><b>{c.voce ?? "—"}</b> → {c.a.nome || "nessuno"}</span>
+              {!c.consegnata && c.note.length > 0 && <span className="xs muted mi-largo">{c.note.join(" ")}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="small muted">Nessuna voce del catalogo da consegnare: le ricompense solo testo le dai tu, a voce.</p>}
+      {esito.note.filter((n) => !esito.consegne.some((c) => c.note.includes(n))).map((n, i) => <p key={i} className="small">{n}</p>)}
+    </>
+  );
+}
+
+/** L'esito di una chiusura fuori dalla finestra (promemoria, editor): resta finché il Master non lo toglie, anche se
+ *  la partecipazione chiusa sparisce dalla lista (prova al tavolo del 01–02/12). */
+export interface EsitoChiuso { pid: number; titolo: string; finale: string; fallimento: boolean; esito: EsitoChiusura }
+export function EsitiChiusure({ esiti, onVia }: { esiti: EsitoChiuso[]; onVia: (pid: number) => void }) {
+  if (!esiti.length) return null;
+  return (
+    <div className="stack mi-esiti" aria-label="Esiti delle chiusure">
+      {esiti.map((x) => (
+        <div key={x.pid} className="sysmsg gold mi-esito" role="status">
+          <span className="row"><span className="tag">[CHIUSA]</span>
+            <span className="small">«{x.titolo}» {x.fallimento ? "fallita" : "riuscita"} con «{x.finale}».</span>
+            <span className="spacer" />
+            <button type="button" className="btn ghost icon" aria-label={`Togli l'esito di «${x.titolo}»`} title="Visto" onClick={() => onVia(x.pid)}>✕</button></span>
+          <Consegne esito={x.esito} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** D279: i report mandati al committente, dal più recente: chi a chi, quando, gli obiettivi fatti e la nota; il
+ *  dettaglio (obiettivo per obiettivo) nel tooltip. Lo usano il Master e il giocatore. */
+export function ReportElenco({ report, titolo = "Report al committente" }: { report: Report[]; titolo?: string }) {
+  return (
+    <div className="mi-blocco">
+      <span className="label" title="D279: il committente PG non vede le spunte dal vivo, ma ciò che il titolare gli riferisce">{titolo} <span className="mono xs muted">{report.length}</span></span>
+      <ul className="mi-report scroll-y">
+        {report.slice().reverse().map((r) => (
+          <li key={r.id} className="small" title={r.obiettivi.map((o) => `${o.spuntato ? "✓" : "·"} ${o.testo}${o.conteggio_totale != null ? ` (${o.conteggio} di ${o.conteggio_totale})` : ""}`).join("\n") || "Nessun obiettivo"}>
+            <span className="xs muted">{testoOrologio(r.ora)} · {nomeEntita(r.da)} → {nomeEntita(r.a)}</span>{" "}
+            <span className="mono xs">{fatti(r.obiettivi)}</span>
+            {r.nota && <span className="mi-largo"> «{r.nota}»</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Il testo breve di un esito, per il messaggio che compare in ogni caso. */
+export function testoEsito(titolo: string, finale: string, e: EsitoChiusura): string[] {
+  const ok = e.consegne.filter((c) => c.consegnata).length, no = e.consegne.length - ok;
+  return [`«${titolo}» chiusa con «${finale}».`,
+    e.consegne.length ? `Consegne: ${ok} consegnate${no ? `, ${no} non consegnabili` : ""}.` : "Nessuna voce del catalogo da consegnare."];
+}
+
 /** D252, D257, D262: il Master chiude con un finale pronto, sceglie le ricompense vere (partendo dalle probabili), chi
  *  incassa se il party è cambiato (D251); poi vede che cosa è arrivato e il resoconto. */
-export function Chiusura({ m, p, f, mondo, onFine }: { m: Missione; p: Partecipazione; f: Finale; mondo: Mondo; onFine: (m: Missione | null) => void }) {
+export function Chiusura({ m, p, f, mondo, onFine, onChiusa }: {
+  m: Missione; p: Partecipazione; f: Finale; mondo: Mondo; onFine: (m: Missione | null) => void;
+  /** subito, appena chiusa: chi sta sopra tiene l'esito anche se questa finestra sparisce */
+  onChiusa?: (e: EsitoChiusura) => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const { busy, run } = useAzione();
   const [ric, setRic] = useState<BozzaRicompensa[]>(() => ricompenseProposte(f.ricompense).map(bozzaRicompensa));
@@ -407,7 +481,7 @@ export function Chiusura({ m, p, f, mondo, onFine }: { m: Missione; p: Partecipa
     if (r.errore) { setErr(r.errore); return; }
     if (gruppo && cambiato && !incassano) { setErr("Il party è cambiato dall'apertura: scegli chi incassa."); return; }
     const out = await run(() => missioniApi.chiudi(p.id, { finale_id: f.id, ricompense: r.righe, ...(gruppo && incassano ? { incassano } : {}) }));
-    if (out) setEsito(out);
+    if (out) { setEsito(out); onChiusa?.(out); }
   }
   const fine = (x: Missione | null) => { ref.current?.close(); onFine(x); };
   const res = esito?.partecipazioni.find((x) => x.id === p.id)?.resoconto ?? null;
@@ -447,18 +521,7 @@ export function Chiusura({ m, p, f, mondo, onFine }: { m: Missione; p: Partecipa
             {res && <span className="small">Obiettivi fatti {res.obiettivi_fatti.length} di {res.obiettivi} · segreti rivelati {res.segreti_rivelati.obiettivi.length + res.segreti_rivelati.finali.length} di {res.segreti.obiettivi.length + res.segreti.finali.length} · finali scaduti {res.finali_scaduti.length} · tempo impiegato {durataBreve(res.secondi_impiegati)}</span>}
             {res && <span className="small">Incassano: {res.incassano.map((x) => x.nome).join(", ") || "nessuno"}{res.capogruppo ? ` · capogruppo ${res.capogruppo.nome}` : ""}</span>}
           </div>
-          {esito.consegne.length > 0 && (
-            <ul className="mi-consegne scroll-y" aria-label="Che cosa è arrivato">
-              {esito.consegne.map((c, i) => (
-                <li key={i} title={c.note.join("\n") || undefined}>
-                  <span className={`chip ${c.consegnata ? "good" : "warn"}`}>{c.consegnata ? "consegnata" : "non consegnabile"}</span>
-                  <span className="small"><b>{c.voce ?? "—"}</b> → {c.a.nome || "nessuno"}</span>
-                  {!c.consegnata && c.note.length > 0 && <span className="xs muted mi-largo">{c.note.join(" ")}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-          {esito.note.filter((n) => !esito.consegne.some((c) => c.note.includes(n))).map((n, i) => <p key={i} className="small">{n}</p>)}
+          <Consegne esito={esito} />
           <div className="row fg-dlg-foot"><button type="button" className="btn primary" onClick={() => fine(esito)}>Fatto</button></div>
         </>}
       </div>
@@ -469,8 +532,10 @@ export function Chiusura({ m, p, f, mondo, onFine }: { m: Missione; p: Partecipa
 /* ---------------- una partecipazione ---------------- */
 /** Una partecipazione (D244): i suoi obiettivi e i suoi finali, la sua chiusura. Sulla plancia (compatta) si spunta,
  *  si conta, si rivela e si chiude; nell'editor (`pieno`) anche si aggiunge, si cambia e si toglie. */
-export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, extra, missioni = [] }: {
+export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, extra, missioni = [] }: {
   m: Missione; p: Partecipazione; mondo: Mondo | null; pieno?: boolean; onMissione: (m: Missione) => void;
+  /** l'esito di una chiusura, appena chiusa: il promemoria e l'editor lo tengono in vista */
+  onChiusa?: (x: EsitoChiuso) => void;
   /** le missioni fra cui scegliere la successiva di un finale */
   missioni?: { id: number; titolo: string }[];
   /** altro da mostrare sotto (l'editor: concessioni della partecipazione) */
@@ -524,6 +589,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, extra, mis
           : <div><button type="button" className="btn ghost tv-mini" disabled={busy || !mondo} onClick={() => setFinaleAperto("nuovo")}
               title="Un finale solo per questa partecipazione (D248: anche quando sono scaduti tutti)">+ Finale</button></div>)}
       </div>
+      {(p.report?.length ?? 0) > 0 && <ReportElenco report={p.report ?? []} />}
       {!aperta && <Chiusa p={p} m={m} busy={busy} onMissione={onMissione} run={run} />}
       {pieno && aperta && p.titolare.tipo === "gruppo" && (
         <label className="field mi-inline"><span className="label" title="D251: se il party cambia durante la missione, chi incassa lo scegli tu (anche alla chiusura)">Chi incassa</span>
@@ -543,10 +609,12 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, extra, mis
             }}>Annulla la partecipazione</button>
         </div>
       )}
-      {chiudo && mondo && <Chiusura m={m} p={p} f={chiudo} mondo={mondo} onFine={(x) => {
-        setChiudo(null);
-        if (x) { onMissione(x); toast("MISSIONI", [`«${m.titolo}» chiusa con «${chiudo.titolo}».`], { gold: true }); }
-      }} />}
+      {chiudo && mondo && <Chiusura m={m} p={p} f={chiudo} mondo={mondo}
+        onChiusa={(e) => {
+          toast("MISSIONI", testoEsito(m.titolo, chiudo.titolo, e), { gold: true });
+          onChiusa?.({ pid: p.id, titolo: m.titolo, finale: chiudo.titolo, fallimento: chiudo.fallimento, esito: e });
+        }}
+        onFine={(x) => { setChiudo(null); if (x) onMissione(x); }} />}
     </div>
   );
 }

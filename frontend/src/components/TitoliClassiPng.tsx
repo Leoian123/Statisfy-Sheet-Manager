@@ -1,0 +1,103 @@
+/* D282: anche un PNG ha titoli e classi, come devozioni e talenti. Nella schermata dell'archivio dei PNG, accanto alla
+   devozione: i titoli che possiede e le classi che ha acquisito (l'ultima è l'attuale), con «Dai» e «Togli». Ciò che
+   danno ai numeri e ciò che concedono lo calcola il server, come per un PG; qui il dettaglio è nel tooltip. */
+import { useState } from "react";
+import { classiApi, type ClasseDef, type ClassePosseduta } from "../api/classi";
+import { titoliApi, type TitoloDef, type TitoloPosseduto } from "../api/titoli";
+import type { Npc } from "../api/types";
+import { useBusy } from "../lib/useCharacter";
+import { motivoNonDare } from "../lib/titoli";
+import { InlineError } from "./Status";
+import { useToast } from "./Toast";
+
+const AIUTO = "Come per un PG: ciò che concede in modo vincolato vale finché lo possiede; il resto gli viene consegnato una volta, e resta suo.";
+
+function tip(x: { nome: string; descrizione: string; rarita_nome: string; concessioni: { testo: string }[] }): string {
+  return [x.nome, x.descrizione, x.rarita_nome ? `Rarità: ${x.rarita_nome}` : "",
+    x.concessioni.length ? `Concede: ${x.concessioni.map((c) => c.testo).join(" · ")}` : ""].filter(Boolean).join("\n");
+}
+
+/** I titoli e le classi di un PNG, nella schermata dell'archivio. */
+export function TitoliClassiPng({ npc, onChange }: { npc: Npc; onChange: (n: Npc) => void }) {
+  const toast = useToast();
+  const { busy, error, run } = useBusy();
+  const [titoli, setTitoli] = useState<TitoloDef[] | null>(null);
+  const [classi, setClassi] = useState<ClasseDef[] | null>(null);
+  const [aperto, setAperto] = useState<"titolo" | "classe" | null>(null);
+  const [scelto, setScelto] = useState("");
+  const suoiT: TitoloPosseduto[] = npc.titoli ?? [];
+  const suoiK: ClassePosseduta[] = npc.classi ?? [];
+
+  async function apri(cosa: "titolo" | "classe") {
+    setAperto(cosa);
+    setScelto("");
+    if (cosa === "titolo" && !titoli) { const r = await run(() => titoliApi.catalogo()); if (r) setTitoli(r.titoli); }
+    if (cosa === "classe" && !classi) { const r = await run(() => classiApi.catalogo()); if (r) setClassi(r.classi); }
+  }
+  async function dai() {
+    if (!scelto) return;
+    const id = Number(scelto);
+    const r = await run(() => (aperto === "titolo" ? titoliApi.daiPng(npc.id, id) : classiApi.daiPng(npc.id, { id })));
+    if (!r) return;
+    onChange(r.npc);
+    const nome = aperto === "titolo" ? titoli?.find((t) => t.id === id)?.nome : classi?.find((k) => k.id === id)?.nome;
+    toast(aperto === "titolo" ? "TITOLO" : "CLASSE", [`${npc.name} riceve «${nome ?? ""}».`, ...r.note], { gold: true });
+    setAperto(null);
+    setTitoli(null);  // i possessori cambiano: il catalogo si rilegge alla prossima apertura
+  }
+  async function togliTitolo(t: TitoloPosseduto) {
+    if (!window.confirm(`Togliere «${t.nome}» a ${npc.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
+    const r = await run(() => titoliApi.togliPng(npc.id, t.titolo_id));
+    if (r) { onChange(r.npc); setTitoli(null); toast("TITOLO", [`«${t.nome}» tolto a ${npc.name}.`, ...r.note]); }
+  }
+  async function togliClasse(k: ClassePosseduta) {
+    if (!window.confirm(`Togliere la classe «${k.nome}» a ${npc.name}? L'attuale torna la precedente; ciò che gli ha consegnato resta.`)) return;
+    const r = await run(() => classiApi.togliPng(npc.id, k.classe_id));
+    if (r) { onChange(r.npc); toast("CLASSE", [`«${k.nome}» tolta a ${npc.name}.`, ...r.note]); }
+  }
+
+  const sceltaTitoli = (titoli ?? []).filter((t) => !t.archiviata);
+  const sceltaClassi = (classi ?? []).filter((k) => !k.archiviata && !suoiK.some((x) => x.classe_id === k.id));
+  return (
+    <div className="ms-block" title={AIUTO}>
+      <span className="label">Titoli e classi</span>
+      <ul className="tt-togli">
+        {suoiT.map((t) => (
+          <li key={`t${t.id}`} className="row small" title={tip(t)}>
+            <span className="spacer">Titolo «{t.nome}»{t.unico ? " · unico" : ""}</span>
+            <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Togli il titolo ${t.nome}`} onClick={() => togliTitolo(t)}>Togli</button>
+          </li>
+        ))}
+        {suoiK.map((k) => (
+          <li key={`k${k.id}`} className="row small" title={tip(k)}>
+            <span className="spacer">Classe «{k.nome}»{k.attuale ? " · attuale" : ""} · dal livello {k.livello_ottenuta}</span>
+            <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Togli la classe ${k.nome}`} onClick={() => togliClasse(k)}>Togli</button>
+          </li>
+        ))}
+        {!suoiT.length && !suoiK.length && <li className="small muted">Nessun titolo, nessuna classe.</li>}
+      </ul>
+      {aperto == null ? (
+        <div className="row">
+          <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("titolo")}>+ Dai titolo</button>
+          <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("classe")}>+ Dai classe</button>
+        </div>
+      ) : (
+        <div className="row">
+          <select className="input" value={scelto} aria-label={aperto === "titolo" ? "Titolo del catalogo" : "Classe del catalogo"} disabled={busy}
+            onChange={(e) => setScelto(e.target.value)}>
+            <option value="">{aperto === "titolo" ? "Scegli un titolo…" : "Scegli una classe…"}</option>
+            {aperto === "titolo"
+              ? sceltaTitoli.map((t) => {
+                const motivo = motivoNonDare(t, npc.id, "png");
+                return <option key={t.id} value={t.id} disabled={!!motivo} title={motivo || t.descrizione}>{t.nome}{motivo ? ` — ${motivo}` : ""}</option>;
+              })
+              : sceltaClassi.map((k) => <option key={k.id} value={k.id} title={k.descrizione}>{k.nome}{k.madre ? ` (da ${k.madre})` : ""}</option>)}
+          </select>
+          <button type="button" className="btn primary tv-mini" disabled={busy || !scelto} onClick={dai}>Dai</button>
+          <button type="button" className="btn ghost tv-mini" onClick={() => setAperto(null)}>Annulla</button>
+        </div>
+      )}
+      <InlineError message={error} />
+    </div>
+  );
+}

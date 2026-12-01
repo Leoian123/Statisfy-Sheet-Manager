@@ -406,7 +406,7 @@ def scrittore(db: Session, user: User, char_id: int | None) -> int | None:
     if user.role == "master":
         if char_id is None:
             return None
-        if not (0 < char_id < 2 ** 62) or db.get(Character, char_id) is None:
+        if accesso.per_id(db, Character, char_id) is None:
             raise HTTPException(404, "Personaggio non trovato.")
         return char_id
     return mio_pg(db, user, char_id)

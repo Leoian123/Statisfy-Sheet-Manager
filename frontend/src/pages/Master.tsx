@@ -7,6 +7,7 @@ import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { DevozioniPng } from "../components/Devozioni";
+import { TitoliClassiPng } from "../components/TitoliClassiPng";
 import { LegamiWin } from "../components/LegamiGestione";
 import { TempoWin } from "../components/TempoWin";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
@@ -271,6 +272,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
               </div>
               <RazzaPng key={sel.id} npc={sel} onChange={replace} />
               <DevozioniPng key={`d${sel.id}`} npc={sel} onChange={replace} />
+              <TitoliClassiPng key={`tk${sel.id}`} npc={sel} onChange={replace} />
               {!sel.scheda && <div className="field">
                 <label className="label" htmlFor="ms-npc-trust">Fiducia verso il gruppo</label>
                 <select className="input" id="ms-npc-trust" value={sel.trust} disabled={busy} onChange={(e) => setTrust(e.target.value as Trust)}>

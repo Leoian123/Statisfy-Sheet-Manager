@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
+from ..accesso import per_id
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import razze
@@ -156,7 +157,7 @@ def _assegna(db: Session, p, data: AssegnaIn, user: User) -> tuple[list[str], bo
 def del_pg(char_id: int, data: AssegnaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà al personaggio una razza del catalogo (prende il posto di quella che aveva) o la toglie. Con
     `nome` la razza si crea al volo se non c'è (`creata` lo dice)."""
-    c = db.get(Character, char_id)
+    c = per_id(db, Character, char_id)
     if c is None:
         raise HTTPException(404, "Personaggio non trovato.")
     note, creata = _assegna(db, c, data, user)
@@ -168,7 +169,7 @@ def del_pg(char_id: int, data: AssegnaIn, user: User = Depends(current_user), db
 @router.put("/png/{npc_id}")
 def del_png(npc_id: int, data: AssegnaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Lo stesso per un PNG."""
-    n = db.get(Npc, npc_id)
+    n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, "PNG non trovato.")
     note, creata = _assegna(db, n, data, user)

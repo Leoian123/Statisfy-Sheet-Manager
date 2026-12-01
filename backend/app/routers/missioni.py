@@ -1,4 +1,4 @@
-"""Le missioni (D244–D275): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
+"""Le missioni (D244–D284): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
 
 Leggono tutti, ognuno ciò che conosce (D250): il Master tutto, il giocatore solo ciò che i suoi PG conoscono (il resto
 non si manda affatto; D271: solo attraverso i PG, gli immortali). Scrive solo il Master (D246). Il giocatore propone
@@ -20,7 +20,9 @@ una missione con una richiesta (D254) e condivide una missione a cui ha accesso 
   `PATCH /api/missioni/partecipazioni/{pid}` (chi incassa), `DELETE …` (annulla), `POST …/chiudi` (con un finale, e le
   ricompense che arrivano, D262), `POST …/successiva` (la missione successiva: aprirla o scartarla, D259);
 - `POST /api/missioni/partecipazioni/{pid}/condividi`, `GET /api/missioni/offerte`, `POST /api/missioni/offerte/{oid}`:
-  le offerte fra giocatori (D267);
+  le offerte fra giocatori (D267; a un gruppo decide il capogruppo, D278);
+- `POST /api/missioni/partecipazioni/{pid}/report`: il titolare riferisce al PG committente (D279);
+- `POST /api/missioni/{id}/prendi`: il giocatore prende da sé una missione che conosce (D280);
 - `POST /api/missioni/obiettivi`, `PATCH|DELETE /api/missioni/obiettivi/{oid}`: obiettivi del modello o di una
   partecipazione (spuntare, rivelare, contare);
 - `POST /api/missioni/finali`, `PATCH|DELETE /api/missioni/finali/{fid}`: finali, con condizioni, committente,
@@ -257,6 +259,32 @@ def condividi(pid: int, data: MS.CondivisioneIn, user: User = Depends(current_us
         raise _errore(e) from None
     db.commit()
     return MS._offerta_api(db, o)
+
+
+@router.post("/partecipazioni/{pid}/report", status_code=201)
+def report(pid: int, data: MS.ReportIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D279: il PG che tiene la partecipazione riferisce al PG committente di un suo finale (la fotografia degli
+    obiettivi che conosce, adesso, e una nota). Ritorna la missione come la vede chi lo manda, con `report_id`."""
+    try:
+        p = MS.partecipazione(db, pid)
+        r = MS.manda_report(db, user, p, data)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return {**MS.dettaglio(db, user, p.missione_id), "report_id": r.id}
+
+
+@router.post("/{mid}/prendi", status_code=201)
+def prendi(mid: int, data: MS.PresaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D280: il giocatore prende da sé una missione che conosce (una taglia affissa), per il suo PG o per il suo gruppo
+    (D278: lo decide il capogruppo), entro i limiti della missione. Ritorna la missione come la vede lui, con
+    `partecipazione_id`."""
+    try:
+        p = MS.prendi(db, user, MS.missione(db, mid), data)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return {**MS.dettaglio(db, user, mid), "partecipazione_id": p.id}
 
 
 class DecisioneOffertaIn(BaseModel):

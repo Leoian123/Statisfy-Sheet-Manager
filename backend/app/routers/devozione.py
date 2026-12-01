@@ -17,9 +17,8 @@ from .. import devozione
 from ..accesso import pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Npc, User
-from ..rotte import fai, scheda
-from ..serialize import npc_out
+from ..models import User
+from ..rotte import fai, png, scheda
 
 router = APIRouter(prefix="/api/devozione", tags=["devozione"], dependencies=[Depends(require_master)])
 
@@ -27,12 +26,6 @@ router = APIRouter(prefix="/api/devozione", tags=["devozione"], dependencies=[De
 class DaiIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dio_id: int
-
-
-def _npc(db: Session, n: Npc, note: list[str]) -> dict:
-    db.commit()
-    db.refresh(n)
-    return {"npc": npc_out(n), "note": note}
 
 
 @router.post("/pg/{char_id}", status_code=201)
@@ -56,10 +49,10 @@ def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Se
     """Lo stesso per un PNG."""
     n = png_esistente(db, npc_id)
     _, note = fai(devozione.DevozioneNonValida, devozione.dai, db, n, data.dio_id, applicata_da=user.id)
-    return _npc(db, n, note)
+    return png(db, n, note)
 
 
 @router.delete("/png/{npc_id}/{dio_id}")
 def togli_png(npc_id: int, dio_id: int, db: Session = Depends(get_db)):
     n = png_esistente(db, npc_id)
-    return _npc(db, n, fai(devozione.DevozioneNonValida, devozione.togli, db, n, dio_id))
+    return png(db, n, fai(devozione.DevozioneNonValida, devozione.togli, db, n, dio_id))

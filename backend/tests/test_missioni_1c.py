@@ -298,14 +298,18 @@ def test_d274_condivide_anche_il_committente_con_il_progresso(client, master, p1
     obs = {o["testo"]: o["id"] for o in part(d, pk)["obiettivi"]}
     spunta(client, master, obs["Trova il ladro"])
     _ok(client.patch(f"{M}/obiettivi/{obs['Conta i forzieri']}", json={"conteggio": 2}, headers=master))
-    # Eric è il committente: ha accesso alla partecipazione di Kelvin (ciò che conosce) e la può condividere
+    # Eric è il committente: ha accesso alla partecipazione di Kelvin (ciò che conosce) e la può condividere.
+    # Riscritto per D279: non vede le spunte dal vivo, ma quelle dell'ultimo report che Kelvin gli manda
     pv = part(dettaglio(client, p2, m["id"]), pk)
-    assert [o["testo"] for o in pv["obiettivi"]] == ["Trova il ladro", "Conta i forzieri"]
+    assert [(o["testo"], o["spuntato"], o["conteggio"]) for o in pv["obiettivi"]] == [
+        ("Trova il ladro", False, 0), ("Conta i forzieri", False, 0)] and pv["riferita"] is True
+    _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN, "nota": "Ci siamo quasi"},
+                    headers=p1), 201)
     off = _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": ERIC, "a_pg_id": CORAX,
                                                                       "con_progresso": True}, headers=p2), 201)
     assert off["con_progresso"] is True and off["da"]["id"] == ERIC
     nata = _ok(client.post(f"{M}/offerte/{off['id']}", json={"esito": "accetta"}, headers=p3))["nata_id"]
-    # parte dal progresso di adesso, poi va per conto suo
+    # parte dal progresso dell'ultimo report (D279; qui è quello di adesso), poi va per conto suo
     pc = part(dettaglio(client, p3, m["id"]), nata)
     assert [(o["testo"], o["spuntato"], o["conteggio"]) for o in pc["obiettivi"]] == [
         ("Trova il ladro", True, 0), ("Conta i forzieri", False, 2)]

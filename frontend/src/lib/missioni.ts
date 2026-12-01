@@ -122,6 +122,13 @@ export function erroreRicompensa(b: BozzaRicompensa, i: number): string {
   return "";
 }
 
+/** D284: una voce che come ricompensa vuole la durata scritta (uno status «finché l'origine lo mantiene»): senza, che
+ *  cosa manca; vuoto = va bene. */
+export function erroreDurata(b: BozzaRicompensa, i: number, v: { nome: string; durata_necessaria?: boolean } | null | undefined): string {
+  if (!v?.durata_necessaria || b.durataQ.trim()) return "";
+  return `Ricompensa ${i + 1}: «${v.nome}» dura «finché l'origine lo mantiene», e qui nessuno lo mantiene: indica per quanto dura (D284).`;
+}
+
 /** La ricompensa come si manda al server (la bozza deve essere senza errori). La durata solo se la voce dura. */
 export function ricompensaDa(b: BozzaRicompensa, dura: boolean): RicompensaIn {
   const d = dura ? secondiDi(b.durataQ, b.durataU) : null;
@@ -200,6 +207,21 @@ export function committenti(finali: Pick<Finale, "committente">[]): string {
     if (!nomi.includes(n)) nomi.push(n);
   }
   return nomi.join(", ");
+}
+
+/** D279: i PG committenti dei finali che il PG vede, a cui può mandare un report (lui escluso). */
+export function committentiPg(finali: Pick<Finale, "committente">[], pgId: number): { id: number; nome: string }[] {
+  const out: { id: number; nome: string }[] = [];
+  for (const f of finali) {
+    const c = f.committente;
+    if (c.tipo === "pg" && c.id != null && c.id !== pgId && !out.some((x) => x.id === c.id)) out.push({ id: c.id, nome: c.nome });
+  }
+  return out;
+}
+
+/** D278: questo PG decide l'offerta? Per un gruppo con capogruppo la decide solo lui; altrimenti chi la riceve. */
+export function decideIo(o: Pick<Offerta, "decide">, pgId: number): boolean {
+  return !o.decide || o.decide.id === pgId;
 }
 
 /** Le offerte di condivisione di un PG (D267, D274): da decidere, quelle che arrivano a lui o al suo gruppo; da

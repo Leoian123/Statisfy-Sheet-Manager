@@ -1,4 +1,4 @@
-"""Le missioni (D244–D275, revisioni 0060–0064; scelte tecniche 3850–3949). È **il solo modulo che legge e scrive** le
+"""Le missioni (D244–D284, revisioni 0060–0065; scelte tecniche 3850–3949). È **il solo modulo che legge e scrive** le
 tabelle `missione*`: le rotte (routers/missioni.py), il diario (routers/journal.py), il tempo (app/tempo.py) e le
 richieste (app/decisioni.py) passano da qui. Tutto per id, mai per nome.
 
@@ -55,6 +55,12 @@ destinatario la accetta e ha la sua partecipazione, copiata da quella condivisa:
 riceve conosce ciò che conosce chi condivide (`accetta_offerta`). Il PNG immortale e il regno come destinatari sono
 contratti (`DESTINATARI`).
 
+**Il committente sa ciò che gli viene riferito (D279).** Il PG committente non vede le spunte dal vivo della
+partecipazione che giudica: chi la tiene gli manda un report (`manda_report`: la fotografia degli obiettivi che
+conosce e una nota), e il committente vede quello stato (`riferita`); condividendo «con il progresso» dà quello
+dell'ultimo report. Un'offerta a un gruppo la decide il capogruppo (D278, `decidono_per_gruppo`). Una missione che
+conosce, il giocatore se la prende da sé, entro i limiti (D280, `prendi`).
+
 **Gli immortali (D271).** Le missioni sono il meta-gioco dei giocatori dell'MMO: le vede, le incassa e riceve ciò
 che concedono solo un immortale (`immortale`: oggi un PG; il PNG immortale è un contratto).
 
@@ -85,7 +91,8 @@ from . import accesso, decisioni, gruppi, rules
 from . import status_istanze as SI
 from .models import (Campaign, Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
                      MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
-                     MissioneOfferta, MissionePartecipazione, MissioneRicompensa, Npc, Ticket, User, Voce)
+                     MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Ticket, User,
+                     Voce)
 
 TITOLO_MAX = 120
 TESTO_MAX = 300
@@ -322,31 +329,51 @@ class CondivisioneIn(BaseModel):
     con_progresso: bool = False
 
 
+REPORT_NOTA_MAX = 2000
+
+
+class ReportIn(BaseModel):
+    """D279: il PG del giocatore che tiene la partecipazione (`da_pg_id`) riferisce al PG committente di un suo finale
+    (`a_pg_id`; vuoto = l'unico committente PG dei finali che conosce) come sta andando, con una nota."""
+    model_config = ConfigDict(extra="forbid")
+    da_pg_id: int
+    a_pg_id: int | None = None
+    nota: str = Field("", max_length=REPORT_NOTA_MAX)
+
+
+class PresaIn(BaseModel):
+    """D280: il giocatore prende da sé una missione che conosce: per il suo PG (`pg_id`) o, con `per_gruppo`, per il
+    gruppo di quel PG (se ne decide lui per il gruppo, D278: il capogruppo, o chiunque se il gruppo non ne ha uno)."""
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    per_gruppo: bool = False
+
+
 # ---------------------------------------------------------------- lettura
 
 def missione(db: Session, mid: int) -> Missione:
-    m = db.get(Missione, mid)
+    m = accesso.per_id(db, Missione, mid)
     if m is None:
         raise MissioneNonTrovata("Missione non trovata.")
     return m
 
 
 def partecipazione(db: Session, pid: int) -> MissionePartecipazione:
-    p = db.get(MissionePartecipazione, pid)
+    p = accesso.per_id(db, MissionePartecipazione, pid)
     if p is None:
         raise MissioneNonTrovata("Partecipazione non trovata.")
     return p
 
 
 def obiettivo(db: Session, oid: int) -> MissioneObiettivo:
-    o = db.get(MissioneObiettivo, oid)
+    o = accesso.per_id(db, MissioneObiettivo, oid)
     if o is None:
         raise MissioneNonTrovata("Obiettivo non trovato.")
     return o
 
 
 def finale(db: Session, fid: int) -> MissioneFinale:
-    f = db.get(MissioneFinale, fid)
+    f = accesso.per_id(db, MissioneFinale, fid)
     if f is None:
         raise MissioneNonTrovata("Finale non trovato.")
     return f
@@ -683,19 +710,70 @@ def _secondi_trascorsi(p: MissionePartecipazione, ora: int) -> int:
     return max(0, (p.chiusa_ora if p.chiusa_ora is not None else ora) - p.aperta_ora)
 
 
-def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None) -> dict:
-    """`filtro` = (lettore, missione, missioni note) per il giocatore: solo gli obiettivi e i finali che conosce."""
+def _report(db: Session, pid: int, *, a_pg_ids: list[int] | None = None) -> list[MissioneReport]:
+    """I report di una partecipazione (D279), dal primo; `a_pg_ids` = solo quelli mandati a questi committenti."""
+    q = select(MissioneReport).where(MissioneReport.partecipazione_id == pid)
+    if a_pg_ids is not None:
+        q = q.where(MissioneReport.a_pg_id.in_(a_pg_ids or [-1]))
+    return list(db.scalars(q.order_by(MissioneReport.id)))
+
+
+def _report_api(db: Session, r: MissioneReport) -> dict:
+    da = _entita(db, "pg", r.da_pg_id) if r.da_pg_id is not None else {
+        "tipo": "assente", "id": None, "nome": r.da_nome, "presente": False}
+    return {"id": r.id, "da": da, "a": _entita(db, "pg", r.a_pg_id), "obiettivi": list(r.obiettivi or []),
+            "nota": r.nota, "creato_at": r.creato_at, "ora": r.ora, "calendario": _calendario(r.ora)}
+
+
+def _riferiti(obs_noti: list[MissioneObiettivo], tutti: list[MissioneObiettivo],
+              ultimo: MissioneReport | None) -> list[dict]:
+    """**Ciò che il committente sa degli obiettivi** (D279): non le spunte dal vivo, ma quelle dell'ultimo report che
+    ha ricevuto. Gli obiettivi sono quelli che conosce (senza report: da capo, niente spuntato e conteggi a zero) più
+    quelli che il report gli ha detto; lo stato è quello del report."""
+    detto = {x["id"]: x for x in (ultimo.obiettivi if ultimo is not None else []) if isinstance(x, dict)}
+    noti = {o.id for o in obs_noti}
+    out = []
+    for o in tutti:
+        if o.id not in noti and o.id not in detto:
+            continue
+        r = detto.get(o.id)
+        out.append({**_obiettivo_api(o), "spuntato": bool(r and r.get("spuntato")), "spuntato_at": None,
+                    "conteggio": int((r or {}).get("conteggio") or 0)})
+    return out
+
+
+def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None, *,
+                        pgs: list[Character] | None = None) -> dict:
+    """`filtro` = (lettore, missione, missioni note) per il giocatore: solo gli obiettivi e i finali che conosce.
+    `pgs` = i PG di chi guarda (il giocatore): se nessuno la tiene e uno ne è committente, **vede ciò che gli è stato
+    riferito** (D279: gli obiettivi dell'ultimo report, `riferita` vero); i report sono solo quelli mandati da loro o
+    a loro. Il Master (senza filtro) vede tutto, report compresi."""
     t = titolare(db, p)
     ora = _ora_gioco(db)
-    obs = obiettivi_di(db, partecipazione_id=p.id)
+    tutti = obiettivi_di(db, partecipazione_id=p.id)
+    obs = tutti
     fins = finali_di(db, partecipazione_id=p.id)
     note_ids = None
+    riferita = False
     if filtro is not None:
         let, m, note_ids = filtro
         obs = [o for o in obs if let.qualcuno(let.conosce_obiettivo, o, m)]
         fins = [f for f in fins if let.qualcuno(let.conosce_finale, f, m)]
+        if pgs and isinstance(let, _Lettore):
+            riferita = not any(let.tiene(pg, p) for pg in pgs) and any(let.committente(pg, p) for pg in pgs)
     raggiunto = next((f for f in finali_di(db, partecipazione_id=p.id) if f.raggiunto_at), None)
     capo = gruppi.capogruppo(db, t) if isinstance(t, Gruppo) else None
+    if riferita:
+        ids = [pg.id for pg in pgs]
+        ricevuti = _report(db, p.id, a_pg_ids=ids)
+        obiettivi = _riferiti(obs, tutti, ricevuti[-1] if ricevuti else None)
+    else:
+        obiettivi = [_obiettivo_api(o) for o in obs]
+    finali = [_finale_api(db, f, note_ids, ora) for f in fins]
+    if riferita:  # «pronto» come lo dice l'ultimo report, non come stanno le spunte adesso
+        fatti_ = {o["id"] for o in obiettivi if o["spuntato"]}
+        for f in finali:
+            f["pronto"] = f["stato"] == "aperto" and all(c in fatti_ for c in f["condizioni"])
     out = {"id": p.id, "missione_id": p.missione_id, "missione_titolo": p.missione_titolo,
            "titolare": _titolare_api(db, p),
            "stato": p.stato, "aperta_at": p.aperta_at, "chiusa_at": p.chiusa_at,
@@ -703,15 +781,20 @@ def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None) -> 
            "secondi_trascorsi": _secondi_trascorsi(p, ora), "incassano": p.incassano,
            "capogruppo": gruppi.chiave_api(capo) if capo is not None else None,
            "successiva": p.successiva,
-           "obiettivi": [_obiettivo_api(o) for o in obs],
-           "finali": [_finale_api(db, f, note_ids, ora) for f in fins],
+           "obiettivi": obiettivi,
+           "finali": finali,
            "finale_raggiunto": ({"id": raggiunto.id, "titolo": raggiunto.titolo, "fallimento": raggiunto.fallimento}
                                 if raggiunto is not None and (filtro is None or raggiunto in fins) else None),
            "membri_apertura": _membri_api(db, p, "apertura"), "membri_chiusura": _membri_api(db, p, "chiusura"),
-           "ricompense": [_ricompensa_api(db, r) for r in _ricompense(db, partecipazione_id=p.id)]}
+           "ricompense": [_ricompensa_api(db, r) for r in _ricompense(db, partecipazione_id=p.id)],
+           "riferita": riferita}
     if filtro is None:
         out["resoconto"] = p.resoconto
         out["concessioni"] = CN.di_esterna(db, _fonte_partecipazione(db, p))  # D273
+        out["report"] = [_report_api(db, r) for r in _report(db, p.id)]  # D279: il Master li vede tutti
+    elif pgs:
+        ids = {pg.id for pg in pgs}
+        out["report"] = [_report_api(db, r) for r in _report(db, p.id) if r.da_pg_id in ids or r.a_pg_id in ids]
     return out
 
 
@@ -763,13 +846,13 @@ def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[
                           if let.qualcuno(let.conosce_obiettivo, o, m)],
             "finali": [_finale_api(db, f, note_ids) for f in finali_di(db, missione_id=m.id)
                        if let.qualcuno(let.conosce_finale, f, m)],
-            "partecipazioni": [_partecipazione_api(db, p, filtro) for p in partecipazioni(db, m)
+            "partecipazioni": [_partecipazione_api(db, p, filtro, pgs=pgs) for p in partecipazioni(db, m)
                                if any(let.accede(pg, p) for pg in pgs)]}
 
 
 def pg_di(db: Session, user: User, pg_id: int) -> Character:
     """Un PG di chi chiede (il Master: ognuno); per gli altri non esiste."""
-    pg = db.get(Character, pg_id)
+    pg = accesso.per_id(db, Character, pg_id)
     if pg is None or not accesso.vede(user, pg):
         raise MissioneNonTrovata("Personaggio non trovato.")
     return pg
@@ -990,8 +1073,8 @@ def _riallinea(db: Session, chi: list, mid: int | None, pid: int | None = None, 
 
 
 def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, *,
-         da: MissionePartecipazione | None = None, conosciuto=None, con_progresso: bool = False
-         ) -> MissionePartecipazione:
+         da: MissionePartecipazione | None = None, conosciuto=None, con_progresso: bool = False,
+         progresso=None) -> MissionePartecipazione:
     """**Un titolare prende la missione** (D244): nasce la partecipazione, con la copia degli obiettivi e dei finali
     modello (con le loro condizioni e ricompense; ogni scadenza è l'ora di adesso più la sua durata, D261; un
     obiettivo a conteggio già pieno nasce spuntato, D258) e l'istantanea dei membri. Rifiutata se un limite è
@@ -1001,8 +1084,10 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
     adesso (una copia: poi ognuna va per conto suo), altrimenti da capo. `conosciuto(el)` dice se chi la condivide
     conosce l'obiettivo o il finale: un segreto resta un segreto (D274: è solo una questione di accesso), rivelato per
     chi riceve solo se chi condivide lo conosce; ciò che chi condivide non conosce arriva come un segreto non
-    rivelato. Il Master vede tutto."""
-    x = db.get(Character if t.tipo == "pg" else Gruppo, t.id)
+    rivelato. Il Master vede tutto.
+    `progresso(obiettivo)` → (spuntato_at, conteggio), con `con_progresso`: il progresso viene da lì e non da `da`
+    (D279: il committente condivide quello dell'ultimo report che ha ricevuto)."""
+    x = accesso.per_id(db, Character if t.tipo == "pg" else Gruppo, t.id)
     if x is None:
         raise MissioneNonValida(f"Titolare non trovato: {t.tipo} {t.id}.")
     if incassano is not None and t.tipo != "gruppo":
@@ -1027,11 +1112,17 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
         return None if da is None or not el.segreto or not conosciuto(el) else (el.rivelato_at or ora)
     copie: dict[int, int] = {}
     for o in obiettivi_di(db, **sorgente):
-        progresso = da is None or con_progresso
+        if da is None:
+            spuntato_at, conteggio = None, o.conteggio
+        elif not con_progresso:
+            spuntato_at, conteggio = None, 0
+        elif progresso is not None:
+            spuntato_at, conteggio = progresso(o)
+        else:
+            spuntato_at, conteggio = o.spuntato_at, o.conteggio
         c = MissioneObiettivo(partecipazione_id=p.id, ordine=o.ordine, testo=o.testo,
-                              conteggio_totale=o.conteggio_totale, conteggio=o.conteggio if progresso else 0,
-                              segreto=segreto(o), rivelato_at=rivelato(o), creato_at=ora,
-                              spuntato_at=o.spuntato_at if da is not None and con_progresso else None)
+                              conteggio_totale=o.conteggio_totale, conteggio=conteggio,
+                              segreto=segreto(o), rivelato_at=rivelato(o), creato_at=ora, spuntato_at=spuntato_at)
         if da is None and _pieno(c):
             c.spuntato_at = ora  # D258
         db.add(c)
@@ -1085,6 +1176,9 @@ def _salva_ricompense(db: Session, righe: list[RicompensaIn], **verso) -> None:
             raise MissioneNonValida("Una ricompensa ha un testo o una voce del catalogo.")
         if r.durata_s is not None and (v is None or not RC.a_durata(v.tipo)):
             raise MissioneNonValida("Una durata vale solo per una ricompensa che dura (uno status del catalogo, D272).")
+        motivo = RC.durata_da_chiedere(db, v) if v is not None and r.durata_s is None else ""
+        if motivo:  # D284: ciò che il tipo di voce dice (uno status «finché l'origine lo mantiene»), mai un caso qui
+            raise MissioneNonValida(f"«{v.nome}»: {motivo} Come ricompensa indica per quanto dura (D284).")
         db.add(MissioneRicompensa(ordine=i, testo=testo, voce_id=r.voce_id, rarita=_rarita(r.rarita),
                                   quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s, **verso))
     db.flush()
@@ -1596,7 +1690,9 @@ def voci_per_editor(db: Session) -> list[dict]:
         t = RC.TIPI_VOCE.get(v.tipo)
         out.append({"id": v.id, "nome": v.nome, "tipo": v.tipo,
                     "tipo_nome": t.nome if t is not None else _NOMI_TIPO.get(v.tipo, v.tipo.capitalize()),
-                    "si_da": RC.si_da(v.tipo), "quantita": RC.a_quantita(v.tipo), "durata": RC.a_durata(v.tipo)})
+                    "si_da": RC.si_da(v.tipo), "quantita": RC.a_quantita(v.tipo), "durata": RC.a_durata(v.tipo),
+                    # D284: la durata va scritta (vuota non vale: uno status «finché l'origine lo mantiene»)
+                    "durata_necessaria": bool(RC.durata_da_chiedere(db, v))})
     return out
 
 
@@ -1639,7 +1735,7 @@ def storico_per_giocatore(db: Session, user: User, pgs: list[Character] | None =
                                                                    MissioneMembro.pg_id.in_(ids))))
         chi = [pg for pg in pgs if let.tiene(pg, p) or pg.id in membri]
         if chi:
-            out.append(_partecipazione_api(db, p, (_LettoreStorico(let, chi), None, set())))
+            out.append(_partecipazione_api(db, p, (_LettoreStorico(let, chi), None, set()), pgs=chi))
     return out
 
 
@@ -1775,7 +1871,7 @@ def membri_cambiati(db: Session, chi: list) -> None:
 # ---------------------------------------------------------------- condividere (D267, D274)
 
 def _offerta(db: Session, oid: int) -> MissioneOfferta:
-    o = db.get(MissioneOfferta, oid)
+    o = accesso.per_id(db, MissioneOfferta, oid)
     if o is None:
         raise MissioneNonTrovata("Offerta non trovata.")
     return o
@@ -1794,10 +1890,30 @@ def _destinatario(db: Session, o: MissioneOfferta) -> Character | Gruppo | None:
         db.get(Gruppo, o.a_gruppo_id) if o.a_gruppo_id is not None else None)
 
 
+def capo_che_decide(db: Session, g: Gruppo) -> Character | None:
+    """D278: chi decide per il gruppo: il capogruppo, se è un PG (un immortale); None = il gruppo non ne ha uno che
+    decida, e decide qualunque giocatore che vi ha un PG."""
+    capo = gruppi.capogruppo(db, g)
+    return capo if isinstance(capo, Character) and immortale(capo) and capo.owner_id is not None else None
+
+
+def decidono_per_gruppo(db: Session, g: Gruppo) -> set[int]:
+    """D278: gli utenti che decidono per il gruppo (un'offerta, una missione da prendere): il giocatore del capogruppo;
+    un gruppo senza capogruppo PG, ogni giocatore che vi ha un PG."""
+    capo = capo_che_decide(db, g)
+    if capo is not None:
+        return {capo.owner_id}
+    return {x.owner_id for x in gruppi.membri(db, g) if isinstance(x, Character) and x.owner_id is not None}
+
+
 def _offerta_api(db: Session, o: MissioneOfferta) -> dict:
     p = db.get(MissionePartecipazione, o.partecipazione_id)
     m = db.get(Missione, p.missione_id) if p is not None and p.missione_id is not None else None
+    g = db.get(Gruppo, o.a_gruppo_id) if o.a_gruppo_id is not None else None
+    capo = capo_che_decide(db, g) if g is not None else None
     return {"id": o.id, "stato": o.stato, "creata_at": o.creata_at, "decisa_at": o.decisa_at,
+            # D278: per un gruppo la decide il capogruppo (null = qualunque membro)
+            "decide": _entita(db, "pg", capo.id) if capo is not None else None,
             "partecipazione_id": o.partecipazione_id, "nata_id": o.nata_id, "con_progresso": o.con_progresso,
             "missione": ({"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_nome": rules.rarita_nome(m.rarita),
                           "descrizione": m.descrizione} if m is not None else None),
@@ -1874,13 +1990,13 @@ def condividi(db: Session, user: User, p: MissionePartecipazione, dati: Condivis
 
 
 def _chi_decide(db: Session, o: MissioneOfferta) -> set[int]:
-    """Gli utenti che accettano o rifiutano l'offerta: il giocatore del PG; per un gruppo, ogni giocatore che vi ha
-    un PG (scelta 3903)."""
+    """Gli utenti che accettano o rifiutano l'offerta: il giocatore del PG; per un gruppo il giocatore del
+    capogruppo, e se il gruppo non ne ha uno ogni giocatore che vi ha un PG (D278, `decidono_per_gruppo`)."""
     a = _destinatario(db, o)
     if isinstance(a, Character):
         return {a.owner_id}
     if isinstance(a, Gruppo):
-        return {x.owner_id for x in gruppi.membri(db, a) if isinstance(x, Character)}
+        return decidono_per_gruppo(db, a)
     return set()
 
 
@@ -1891,6 +2007,10 @@ def _decidibile(db: Session, user: User, o: MissioneOfferta, chi: str) -> None:
         return
     if chi == "a":
         if user.id not in _chi_decide(db, o):
+            g = db.get(Gruppo, o.a_gruppo_id) if o.a_gruppo_id is not None else None
+            capo = capo_che_decide(db, g) if g is not None else None
+            if capo is not None and any(isinstance(x, Character) and x.owner_id == user.id for x in gruppi.membri(db, g)):
+                raise MissioneInConflitto(f"Per «{g.nome}» la decide il capogruppo, {capo.name} (D278).")
             raise MissioneNonTrovata("Offerta non trovata.")
         return
     if not accesso.e_suo(user, db.get(Character, o.da_pg_id)):
@@ -1913,7 +2033,18 @@ def accetta_offerta(db: Session, user: User, o: MissioneOfferta) -> MissionePart
     conosciuto = (lambda el: let.conosce_obiettivo(da, el, m) if isinstance(el, MissioneObiettivo)  # noqa: E731
                   else let.conosce_finale(da, el, m))
     t = TitolareIn(tipo="pg", id=o.a_pg_id) if o.a_pg_id is not None else TitolareIn(tipo="gruppo", id=o.a_gruppo_id)
-    nata = apri(db, m, t, da=p, conosciuto=conosciuto, con_progresso=o.con_progresso)
+    progresso = None
+    if o.con_progresso and not let.tiene(da, p):
+        # D279: il committente non vede le spunte: condivide il progresso dell'ultimo report che ha ricevuto (senza
+        # report, da capo)
+        ricevuti = _report(db, p.id, a_pg_ids=[da.id])
+        detto = {x["id"]: x for x in (ricevuti[-1].obiettivi if ricevuti else []) if isinstance(x, dict)}
+        adesso = _ora()
+
+        def progresso(el: MissioneObiettivo) -> tuple[str | None, int]:
+            r = detto.get(el.id) or {}
+            return (adesso if r.get("spuntato") else None), int(r.get("conteggio") or 0)
+    nata = apri(db, m, t, da=p, conosciuto=conosciuto, con_progresso=o.con_progresso, progresso=progresso)
     o.stato, o.decisa_at, o.nata_id = "accettata", _ora(), nata.id
     db.flush()
     return nata
@@ -1929,6 +2060,88 @@ def ritira_offerta(db: Session, user: User, o: MissioneOfferta) -> None:
     _decidibile(db, user, o, "da")
     o.stato, o.decisa_at = "ritirata", _ora()
     db.flush()
+
+
+# ---------------------------------------------------------------- il report al committente (D279)
+
+def committenti_pg(db: Session, pg: Character, p: MissionePartecipazione) -> list[Character]:
+    """I PG committenti dei finali della partecipazione che `pg` conosce (a chi può mandare un report), senza lui."""
+    m = db.get(Missione, p.missione_id) if p.missione_id is not None else None
+    if m is None:
+        return []
+    let = _Lettore(db, [pg])
+    out: dict[int, Character] = {}
+    for f in finali_di(db, partecipazione_id=p.id):
+        if f.committente_pg_id is not None and f.committente_pg_id != pg.id and let.conosce_finale(pg, f, m):
+            c = db.get(Character, f.committente_pg_id)
+            if c is not None:
+                out.setdefault(c.id, c)
+    return list(out.values())
+
+
+def manda_report(db: Session, user: User, p: MissionePartecipazione, dati: ReportIn) -> MissioneReport:
+    """**Il titolare riferisce al committente** (D279): il committente PG non vede le spunte dal vivo; il giocatore che
+    tiene la partecipazione gli manda la fotografia degli obiettivi che conosce, adesso, e una nota. Lo manda il PG
+    del giocatore che la tiene (titolare o membro del gruppo titolare) a un PG committente di un finale che conosce."""
+    da = accesso.per_id(db, Character, dati.da_pg_id)
+    if da is None or not accesso.vede(user, da):
+        raise MissioneNonTrovata("Personaggio non trovato.")
+    let = _Lettore(db, [da])
+    if not let.accede(da, p):
+        raise MissioneNonTrovata("Partecipazione non trovata.")  # per lui non esiste
+    if not let.tiene(da, p):
+        raise MissioneNonValida(f"Il report lo manda chi fa la missione: {da.name} non è fra i titolari (D279).")
+    if p.stato != APERTA:
+        raise MissioneInConflitto("La partecipazione è chiusa: il resoconto l'ha registrata, non serve un report.")
+    possibili = committenti_pg(db, da, p)
+    if dati.a_pg_id is None:
+        if not possibili:
+            raise MissioneInConflitto("Nessun finale che conosci ha un committente PG a cui riferire (D279).")
+        if len(possibili) > 1:
+            raise MissioneNonValida("I committenti sono più di uno: indica a chi mandi il report ("
+                                    + ", ".join(c.name for c in possibili) + ").")
+        a = possibili[0]
+    else:
+        a = next((c for c in possibili if c.id == dati.a_pg_id), None)
+        if a is None:
+            raise MissioneNonValida("Il report va al PG committente di un finale che conosci (D279).")
+    m = db.get(Missione, p.missione_id)
+    foto = [{"id": o.id, "testo": o.testo, "spuntato": o.spuntato_at is not None, "conteggio": o.conteggio,
+             "conteggio_totale": o.conteggio_totale, "segreto": o.segreto}
+            for o in obiettivi_di(db, partecipazione_id=p.id) if let.conosce_obiettivo(da, o, m)]
+    r = MissioneReport(partecipazione_id=p.id, da_pg_id=da.id, da_nome=da.name[:120], a_pg_id=a.id, obiettivi=foto,
+                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], creato_at=_ora(), ora=_ora_gioco(db))
+    db.add(r)
+    db.flush()
+    return r
+
+
+# ---------------------------------------------------------------- prendersi una missione conosciuta (D280)
+
+def prendi(db: Session, user: User, m: Missione, dati: PresaIn) -> MissionePartecipazione:
+    """**Il giocatore prende da sé una missione che conosce** (D280: una taglia affissa). Si apre la partecipazione
+    del suo PG o, con `per_gruppo`, del gruppo di quel PG: per il gruppo decide chi decide per lui (D278: il
+    capogruppo; senza capogruppo, qualunque membro). Valgono i limiti della missione (D256: le chiusure riuscite, le
+    partecipazioni dello stesso titolare) e il titolare non deve averne già una aperta. Il Master la vede nel
+    promemoria come ogni partecipazione aperta."""
+    pg = pg_di(db, user, dati.pg_id)
+    if not _Lettore(db, [pg]).conosce_missione(pg, m):
+        raise MissioneNonTrovata("Missione non trovata.")  # di ciò che non conosce non sa nemmeno che esiste
+    if dati.per_gruppo:
+        g = gruppi.gruppo_di(db, pg)
+        if g is None:
+            raise MissioneNonValida(f"{pg.name} non è in un gruppo.")
+        if user.role != "master" and user.id not in decidono_per_gruppo(db, g):
+            capo = capo_che_decide(db, g)
+            raise MissioneInConflitto(f"Per «{g.nome}» la prende il capogruppo"
+                                      + (f", {capo.name}" if capo is not None else "") + " (D278).")
+        t, col, nome = TitolareIn(tipo="gruppo", id=g.id), MissionePartecipazione.gruppo_id, g.nome
+    else:
+        t, col, nome = TitolareIn(tipo="pg", id=pg.id), MissionePartecipazione.pg_id, pg.name
+    if db.scalar(select(MissionePartecipazione.id).where(MissionePartecipazione.missione_id == m.id, col == t.id,
+                                                         MissionePartecipazione.stato == APERTA)) is not None:
+        raise MissioneInConflitto(f"{nome} ha già «{m.titolo}» in corso.")
+    return apri(db, m, t)
 
 
 # ---------------------------------------------------------------- la proposta del giocatore (D254)

@@ -166,7 +166,9 @@ def npc_out(n: Npc) -> dict:
                                         "knows", "debts", "last", "secret")} | {
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
         "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n),
-        "devozioni": devozione.di(object_session(n), n)}  # D137: gli dei di cui è devoto
+        "devozioni": devozione.di(object_session(n), n),  # D137: gli dei di cui è devoto
+        # D282: titoli e classi, come per un PG (la classe attuale è l'ultima)
+        "titoli": titoli.di(object_session(n), n), "classi": classi.di(object_session(n), n)}
 
 
 def scheda_di(n: Npc) -> dict | None:

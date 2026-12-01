@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_ricompensa`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_ricompensa`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -758,6 +758,24 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_missione_partecipazione_pg_id`: `pg_id`
 - INDEX `ix_missione_partecipazione_stato`: `stato`
 
+## `missione_report`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `partecipazione_id` | INTEGER | no |  | → `missione_partecipazione.id` ON DELETE CASCADE |
+| `da_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
+| `da_nome` | VARCHAR(120) | no |  |  |
+| `a_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `obiettivi` | JSON | no |  |  |
+| `nota` | VARCHAR(2000) | no |  |  |
+| `creato_at` | VARCHAR(40) | no |  |  |
+| `ora` | INTEGER | no | 0 |  |
+
+- INDEX `ix_missione_report_a_pg_id`: `a_pg_id`
+- INDEX `ix_missione_report_da_pg_id`: `da_pg_id`
+- INDEX `ix_missione_report_partecipazione_id`: `partecipazione_id`
+
 ## `missione_ricompensa`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -999,14 +1017,18 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `classe_id` | INTEGER | no |  | → `classe.voce_id` |
 | `livello_ottenuta` | INTEGER | no | 1 |  |
 | `acquisita_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_pg_classe_livello_ottenuta`: `livello_ottenuta >= 1`
+- CHECK `ck_pg_classe_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- UNIQUE `uq_pg_classe_npc_id_classe_id`: `npc_id`, `classe_id`
 - UNIQUE `uq_pg_classe_pg_id_classe_id`: `pg_id`, `classe_id`
 - INDEX `ix_pg_classe_classe_id`: `classe_id`
+- INDEX `ix_pg_classe_npc_id`: `npc_id`
 - INDEX `ix_pg_classe_pg_id`: `pg_id`
 
 ## `pg_risorsa`
@@ -1078,14 +1100,18 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `titolo_id` | INTEGER | no |  | → `titolo.voce_id` |
 | `acquisito_at` | VARCHAR(40) | no |  |  |
 | `unico_blocco` | INTEGER | sì |  |  |
 
+- CHECK `ck_pg_titolo_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
 - CHECK `ck_pg_titolo_unico_blocco`: `unico_blocco IS NULL OR unico_blocco = titolo_id`
+- UNIQUE `uq_pg_titolo_npc_id_titolo_id`: `npc_id`, `titolo_id`
 - UNIQUE `uq_pg_titolo_pg_id_titolo_id`: `pg_id`, `titolo_id`
 - UNIQUE `uq_pg_titolo_unico_blocco`: `unico_blocco`
+- INDEX `ix_pg_titolo_npc_id`: `npc_id`
 - INDEX `ix_pg_titolo_pg_id`: `pg_id`
 - INDEX `ix_pg_titolo_titolo_id`: `titolo_id`
 

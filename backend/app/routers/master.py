@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from ..accesso import per_id
 from .. import razze
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -23,7 +24,7 @@ def _campaign(db: Session) -> Campaign:
 
 
 def _npc(db: Session, npc_id: int) -> Npc:
-    n = db.get(Npc, npc_id)
+    n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, "PNG non trovato.")
     return n

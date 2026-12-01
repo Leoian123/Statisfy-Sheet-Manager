@@ -313,6 +313,9 @@ export interface Npc {
   scheda?: import("./png").Scheda | null;
   /** D137: gli dei di cui è devoto, con ciò che ognuno dà. */
   devozioni?: Devozione[];
+  /** D282: i titoli e le classi, come per un PG (la classe attuale è l'ultima). */
+  titoli?: TitoloPosseduto[];
+  classi?: ClassePosseduta[];
 }
 
 export interface Issue {

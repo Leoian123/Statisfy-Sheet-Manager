@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..accesso import per_id
 from ..auth import require_master
 from ..db import get_db
 from ..models import Campaign, Npc
@@ -108,7 +109,7 @@ def _usati(db: Session) -> set[str]:
 
 
 def _npc(db: Session, npc_id: int) -> Npc:
-    n = db.get(Npc, npc_id)
+    n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, "PNG non trovato.")
     if not n.scheda:

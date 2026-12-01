@@ -56,7 +56,9 @@ class TipoVoce:
       (una classe);
     - `quantita`: si dà in più copie (un oggetto): `dai` accetta allora anche `quantita`;
     - `durata`: ciò che si dà dura un tempo (uno status, D272): `dai` accetta allora anche `durata_s`; senza, vale la
-      durata suggerita dalla voce del catalogo (mai perenne d'ufficio)."""
+      durata suggerita dalla voce del catalogo (mai perenne d'ufficio);
+    - `durata_da_chiedere(db, voce_id)` → il motivo per cui chi la dà come ricompensa deve scrivere la durata (D284:
+      uno status che dura «finché l'origine lo mantiene», e una ricompensa non ha chi lo mantenga); vuoto = no."""
     nome: str
     femminile: bool
     crea: Callable
@@ -67,6 +69,7 @@ class TipoVoce:
     livello: bool = False
     quantita: bool = False
     durata: bool = False
+    durata_da_chiedere: Callable | None = None
 
 
 TIPI_VOCE: dict[str, TipoVoce] = {}
@@ -94,6 +97,15 @@ def a_quantita(tipo: str) -> bool:
 def a_durata(tipo: str) -> bool:
     """Ciò che una voce di quel tipo dà dura un tempo? (uno status, D272)"""
     return tipo in TIPI_VOCE and TIPI_VOCE[tipo].durata
+
+
+def durata_da_chiedere(db: Session, v: Voce) -> str:
+    """D284: perché una voce data come ricompensa vuole una durata scritta (lo dice il suo tipo); vuoto = non la vuole
+    (vale la durata suggerita, D272)."""
+    t = TIPI_VOCE.get(v.tipo)
+    if t is None or not t.durata or t.durata_da_chiedere is None:
+        return ""
+    return t.durata_da_chiedere(db, v.id) or ""
 
 
 def dai_voce(db: Session, pg: Character, voce_id: int, *, quantita: int = 1, durata_s: int | None = None,
@@ -354,6 +366,14 @@ def _registra_tipi() -> None:
                     f"{pg.name} finché il Master non lo toglie."]
         return [f"«{nome}» su {pg.name} " + (f"per {secondi} secondi." if secondi else "senza scadenza.")]
 
+    def _durata_status(db, vid) -> str:
+        """D284: uno status la cui durata suggerita è «finché l'origine lo mantiene» non ha, come ricompensa, chi lo
+        mantenga: chi lo dà scrive per quanto dura."""
+        d = next((x for x in status.definizioni(db) if x["id"] == vid), {})
+        if not d.get("durata_suggerita_origine"):
+            return ""
+        return "la sua durata suggerita è «finché l'origine lo mantiene», e qui nessuno lo mantiene."
+
     registra("classe", TipoVoce(
         "Classe", True,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: classi.crea(
@@ -396,7 +416,7 @@ def _registra_tipi() -> None:
         "Status", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: status.crea(db, n, descrizione=descr(d),
                                                                              parent_id=parent_id, creata_da=creata_da),
-        dai=_dai_status, madre=True, durata=True))
+        dai=_dai_status, madre=True, durata=True, durata_da_chiedere=_durata_status))
     registra("oggetto", TipoVoce(
         "Oggetto", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: oggetti.crea(db, n, descrizione=descr(d),

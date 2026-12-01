@@ -6,7 +6,7 @@
 // dà** (bonus fissi, per id, vincolati o no come ogni concessione). I numeri li calcola solo il server.
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
-import type { Character } from "./types";
+import type { Character, Npc } from "./types";
 import type { RaritaDef } from "./catalogo";
 
 /** `grado` per un'abilità; `stack`, `valore` e (solo se non è vincolata) `durata_s` per uno status. */
@@ -48,7 +48,8 @@ export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: R
 export interface TitoloDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string; unico: boolean;
   alias: string[]; stato: string; archiviata: boolean;
-  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: { id: number; nome: string }[];
+  /** D282: anche un PNG (`tipo` «png»); un titolo unico resta unico fra PG e PNG */
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: { id: number; nome: string; tipo?: "pg" | "png" }[];
 }
 export interface Concedibili {
   abilita: { id: number; nome: string; tipo: string; x: number; archiviata: boolean }[];
@@ -72,6 +73,8 @@ export interface TitoloPosseduto {
   unico: boolean; archiviato: boolean; acquisito_at: string; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 export interface EsitoTitolo { character: Character; note: string[] }
+/** D282: dare o togliere un titolo a un PNG risponde con il PNG. */
+export interface EsitoTitoloPng { npc: Npc; note: string[] }
 
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 export const titoliApi = {
@@ -81,4 +84,6 @@ export const titoliApi = {
   archivia: (id: number, a: boolean) => request<SezTitoli>("POST", `/titoli/${id}/${stato(a)}`),
   dai: (charId: number, titoloId: number) => request<EsitoTitolo>("POST", `/titoli/pg/${charId}`, { titolo_id: titoloId }),
   togli: (charId: number, titoloId: number) => request<EsitoTitolo>("DELETE", `/titoli/pg/${charId}/${titoloId}`),
+  daiPng: (npcId: number, titoloId: number) => request<EsitoTitoloPng>("POST", `/titoli/png/${npcId}`, { titolo_id: titoloId }),
+  togliPng: (npcId: number, titoloId: number) => request<EsitoTitoloPng>("DELETE", `/titoli/png/${npcId}/${titoloId}`),
 };
