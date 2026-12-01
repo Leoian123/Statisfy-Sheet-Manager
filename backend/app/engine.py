@@ -791,15 +791,6 @@ def usi_disponibili(s: dict | None, c: dict, ab: dict) -> int:
     return calcolo.usi_disponibili((c.get("usi_ricarica") or {}).get(ku), usi_per_ricarica(s, c, ab), in_ricarica(c, ku))
 
 
-def usi_lunghi(c: dict) -> dict[str, int]:
-    """Gli usi già fatti nelle **ricariche lunghe** che stanno scorrendo per il combattente (D96): {chiave: usi}. Chi
-    salva lo scontro li riporta sul personaggio con la ricarica (D73). Si leggono dalle ricariche, non dalle abilità:
-    valgono anche per un'abilità che il combattente ha perso nel frattempo (D97)."""
-    fatti = c.get("usi_ricarica") or {}
-    return {k: int(num(fatti[k])) for k, v in (c.get("ricarica_lunga") or {}).items()
-            if num(v) > 0 and num(fatti.get(k)) > 0}
-
-
 def _ricarica_finita(c: dict, ku: str) -> None:
     """La ricarica con quella chiave è finita: gli usi tornano tutti (D96), cioè il conto sparisce con lei, e ciò che
     i comportamenti di quella passiva avevano consumato torna intero (§13.1)."""
@@ -2386,7 +2377,9 @@ def segna_uso(ctx: Ctx, c: dict, ab: dict, m: Mech) -> None:
             if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
                 c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)
             else:
-                c.setdefault("cooldown", {})[ku] = m.cooldown.valore + 1  # scala a fine turno di chi lancia
+                # D229: il turno dell'uso conta. Scala a fine turno di chi lancia, anche di quello in cui l'ha usata:
+                # «ricarica 2 turni» usata al 1° turno è pronta al 3°, come i 12 s del nucleo (6 s a ogni fine turno)
+                c.setdefault("cooldown", {})[ku] = m.cooldown.valore
         if quanti > 1:
             ctx.log(f"{ab['nome']}: uso {fatti} di {quanti}" + (", la ricarica parte." if parte else " in questa ricarica."),
                     "azione")

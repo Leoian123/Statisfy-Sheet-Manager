@@ -175,7 +175,6 @@ def test_end_turn(client, master, p1):
     assert r["combat"]["turn"] == 2
     assert {e["nome"]: (e["turni"], e["valore"]) for e in r["status"]} == {"Sanguinamento": (1, 3), "Scudo": (2, 47)}
     assert r["combat"]["log"][-1].endswith("Status terminati: Potenziato.")
-    assert r["combat"]["cooldowns"] == []  # i promemoria scritti a mano di prima non ci sono più (revisione 0058)
     # senza lo scudo l'emorragia arriva agli HP
     scudo = next(e["id"] for e in r["status"] if e["nome"] == "Scudo")
     assert client.delete(f"/api/status/istanze/{scudo}", headers=master).status_code == 200

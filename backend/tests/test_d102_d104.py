@@ -294,20 +294,21 @@ def test_d104_in_a_fight_the_engine_counts_on_the_spot():
     p1 = s["combattenti"]["p1"]
     mia = E.ability(p1, "ist:9")
     _agisci(s)
-    assert p1["cooldown"] == {"voce:40": 3} and p1["usi_ricarica"] == {"voce:40": 1} and _pubblica(s) == (1, 0)
+    assert p1["cooldown"] == {"voce:40": 2} and p1["usi_ricarica"] == {"voce:40": 1} and _pubblica(s) == (1, 0)
     mia["usi_ricarica"] = _somma_usi(40, 1)                               # gli usi salgono a 2
-    assert _pubblica(s) == (2, 1) and p1["cooldown"] == {"voce:40": 3}
+    assert _pubblica(s) == (2, 1) and p1["cooldown"] == {"voce:40": 2}
     _agisci(s)
-    assert p1["cooldown"] == {"voce:40": 3} and p1["usi_ricarica"] == {"voce:40": 2} and _pubblica(s) == (2, 0)
+    assert p1["cooldown"] == {"voce:40": 2} and p1["usi_ricarica"] == {"voce:40": 2} and _pubblica(s) == (2, 0)
     mia.pop("usi_ricarica")                                               # tornano a 1: 1 − 2 → 0, mai sotto
     assert _pubblica(s) == (1, 0)
-    with pytest.raises(E.EngineError, match=r"è in ricarica \(3 turni\)"):
+    with pytest.raises(E.EngineError, match=r"è in ricarica \(2 turni\)"):
         _agisci(s)
     mia["usi_ricarica"] = _somma_usi(40, 2)                               # a 3: uno solo in più, gli spesi restano spesi
     assert _pubblica(s) == (3, 1)
     mia.pop("usi_ricarica")
-    for _ in range(3):
-        E.end_turn_of(E.Ctx(s, None, None), p1)
+    E.end_turn_of(E.Ctx(s, None, None), p1)                              # D229: il turno dell'uso conta
+    assert p1["cooldown"] == {"voce:40": 1}
+    E.end_turn_of(E.Ctx(s, None, None), p1)
     assert p1["cooldown"] == {} and p1["usi_ricarica"] == {} and _pubblica(s) == (1, 1)
 
 

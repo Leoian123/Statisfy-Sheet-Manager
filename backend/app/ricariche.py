@@ -23,8 +23,9 @@ D84_D86.md, D96_D98.md, D102_D104.md).
   tutto è secondi di tempo di gioco, senza un tetto. Nessun uso dell'ora reale.
 - **Scala solo quando il tempo passa** per il portatore: `passa` è chiamata da `tempo.avanza_tempo` (il Master che fa
   passare il tempo, il riposo, la fine turno sulla scheda). In uno scontro il combattente vive nello stato del motore,
-  che a fine turno toglie i secondi di un turno (`engine.end_turn_of`); chi salva lo scontro riporta qui ciò che
-  resta (`dallo_scontro`).
+  che a fine turno toglie i secondi di un turno (`engine.end_turn_of`); il nucleo (`portatore_motore.salva`) riporta
+  qui ciò che è cambiato: gli usi (`usa`), il tempo di una lunga (`imposta`), 6 secondi per turno di una a turni
+  (`scala`, D226). Una ricarica di N turni dura N × 6 secondi e conta il turno in cui si usa (D229).
 - `lunga` = la ricarica non è nata in turni: «Nuovo scontro» e la morte svuotano le ricariche a turni (`azzera_turni`),
   non quelle lunghe.
 - **La riga resta al personaggio anche se perde l'abilità (D97)**, con gli usi spesi: il tempo continua a
@@ -244,15 +245,3 @@ def ripristina(db: Session, p: Portatore, foto: Mapping) -> None:
             r.secondi, r.lunga, r.usi = x["secondi"], x["lunga"], x["usi"]
     spese_volute = {x["abilita_id"]: x["scudo"] for x in foto.get("spese") or []}
     scrivi_spese(db, p, {**{r.abilita_id: 0.0 for r in _spese(db, p)}, **spese_volute})
-
-
-def dallo_scontro(db: Session, p: Portatore, lunghe: Mapping[int, float], usi: Mapping[int, int] | None = None) -> None:
-    """Chi salva uno scontro riporta sul personaggio le ricariche lunghe che il motore ha nello stato (D73, D86), per
-    id dell'abilità: `lunghe` = {abilità: secondi che mancano}; zero = finita durante lo scontro, la riga si toglie.
-    `usi` = {abilità: usi già fatti da quando la ricarica è partita} (D96). Le ricariche che lo stato non conosce
-    (un'abilità usata dalla scheda mentre lo scontro è aperto) non si toccano. Non si guarda se il personaggio
-    possiede ancora l'abilità (D97)."""
-    for aid, secondi in lunghe.items():
-        if AB.per_id(db, aid) is not None:
-            imposta(db, p, aid, secondi, lunga=True, usi=(usi or {}).get(aid, 0))
-    db.flush()

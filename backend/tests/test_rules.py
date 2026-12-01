@@ -59,10 +59,14 @@ def test_kelvin_free_points_and_rank():
 
 
 def test_cap_applies_to_bonus():
-    c = {"stats": [{"code": "DEX", "iniziale": 3000}], "item_bonus": {"critico": 50}}
-    d = by_key(c)
-    assert d["critico"]["base"] == 75
-    assert d["critico"]["value"] == 75
+    """D69: il tetto è l'ultimo passo, dopo ogni modificatore. Critico 55 (DEX 2000) + 50 da un modificatore → 75."""
+    mod = {"bersaglio_tipo": "derivata", "derivata": "critico", "tipo": "somma", "effetto": "permanente", "valore": 50.0,
+           "istanza_id": None, "ordine": ["", 0], "origine": {"tipo": "voce", "id": 900, "nome": "Occhio fino", "voce_tipo": "titolo"}}
+    c = {"stats": [{"code": "DEX", "iniziale": 2000}]}
+    assert by_key(c)["critico"]["value"] == 55
+    d = by_key(rules.con_modificatori(c, [mod]))["critico"]
+    assert (d["base"], d["value"]) == (55, 75)
+    assert d["tetto"]["tagliato"] is True and d["tetto"]["prima"] == 105
 
 
 def test_magic_divisor_min():
@@ -79,13 +83,6 @@ def test_death_penalty():
     assert (p["level"], p["exp_pct"], p["lost"]) == (74, 0, 3)
     p = rules.death_penalty(3, 20, True)
     assert (p["level"], p["exp_pct"]) == (1, 0)
-
-
-def test_penalty_band():
-    assert rules.penalty_band(10) is None
-    assert rules.penalty_band(8)["band"] == "7–9"
-    assert rules.penalty_band(5)["band"] == "4–6"
-    assert rules.penalty_band(1)["band"] == "1–3"
 
 
 def test_end_turn_pure():

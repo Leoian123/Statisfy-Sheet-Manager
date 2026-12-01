@@ -1,17 +1,19 @@
 """Il nucleo del motore (app/portatore_motore.py; docs/migrazione/NUCLEO_MOTORE.md, D224, D226, D227): un portatore
 dentro e fuori dal motore puro, senza HTTP. `carica` porta tutto ciò che il portatore ha, `salva` riscrive solo ciò che
 lo stato ha cambiato rispetto alla foto, con gli scrittori unici che esistono già."""
+from contextlib import contextmanager
+
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app import creature, ricariche, risorse
 from app import engine as E
 from app import portatore_motore as PM
 from app import status as ST
 from app import status_istanze as SI
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, CreaturaIstanza, Npc, PassivaSpesa, Ricarica, StatusIstanza
+from app.models import Character, CreaturaIstanza, Npc, OggettoIstanza, PassivaSpesa, Ricarica, StatusIstanza
 from app.serialize import bearer_input
 from test_d112_e import vincolata
 from test_d113_d import passiva_con
@@ -27,9 +29,22 @@ LUNGO = M(EFF("danno", F("fissa", tipo="fisico", min=10)), tipo="skill", mp=0, t
           cooldown={"valore": 1, "unita": "ore"})
 
 
-def _sporca(db) -> bool:
+@contextmanager
+def _scritture(db):
+    """Le istruzioni SQL che scrivono (INSERT, UPDATE, DELETE) mandate al database mentre il blocco gira, compreso il
+    flush finale: ciò che la sessione aveva in sospeso prima si scrive prima di entrare."""
     db.flush()
-    return bool(db.new or db.dirty or db.deleted)
+    scritte: list[str] = []
+
+    def conta(conn, cursor, sql, params, context, executemany):
+        if sql.lstrip().split(None, 1)[0].upper() in ("INSERT", "UPDATE", "DELETE"):
+            scritte.append(sql)
+    event.listen(engine, "before_cursor_execute", conta)
+    try:
+        yield scritte
+        db.flush()
+    finally:
+        event.remove(engine, "before_cursor_execute", conta)
 
 
 def _esemplare(db) -> CreaturaIstanza:
@@ -48,11 +63,10 @@ def test_carica_then_salva_without_changes_writes_nothing(client, master):
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         cb, c = PM.carica(db, pg, cid="a")
-        state = PM.stato(db, [cb])
-        db.flush()
-        assert not _sporca(db)
-        PM.salva(db, state, [c])
-        assert not _sporca(db)
+        with _scritture(db) as scritte:
+            state = PM.stato(db, [cb])
+            PM.salva(db, state, [c])
+        assert scritte == []
 
 
 def test_pg_png_and_creature_have_the_same_keys_except_what_they_lack(client, master):
@@ -204,8 +218,9 @@ def test_rileggi_brings_in_what_changed_outside(client, master):
         ku = next(E.chiave_uso(a) for a in cb["abilita"] if a.get("abilita_id") == colpo)
         assert cb["cooldown"][ku] == 2 and cb["hp"] == 5
         assert [s["status_id"] for s in cb["status"]] == [sid("Veleno")]
-        PM.salva(db, state, [c])
-        assert not _sporca(db)
+        with _scritture(db) as scritte:
+            PM.salva(db, state, [c])
+        assert scritte == []
 
 
 def test_fuori_carries_only_passives_and_stays_alive_at_zero(client, master):
@@ -256,13 +271,23 @@ def test_a_position_changed_in_the_state_goes_back_to_the_board(client, master):
 def test_undo_snapshot_restores_recharges_and_items(client, master):
     """D228: la foto delle tabelle che lo stato non tiene (ricariche, scudo speso, copie e cariche degli oggetti)
     torna com'era."""
+    from test_oggetti_a import dai as dai_oggetto, nuovo
     colpo = nuova(client, master, "skill", "Colpo secco", mech=COLPO)
     dai(client, master, colpo)
+    iid = dai_oggetto(client, master, nuovo(client, master, nome="Pozione", impilabile=True)["id"], "pg", 1, 3)["ids"][0]
     with SessionLocal() as db:
         pg = db.get(Character, 1)
+        ricariche.scrivi_spese(db, pg, {colpo: 30})
         _, c = PM.carica(db, pg, cid="a")
         foto = PM.fotografa_tabelle(db, [c])
+        # l'azione da annullare: una ricarica partita, una copia bevuta, cariche spese, altro scudo assorbito
         ricariche.imposta(db, pg, colpo, 3600, lunga=True)
+        copia = db.get(OggettoIstanza, iid)
+        copia.quantita, copia.cariche_spese, copia.ricarica_s = 2, 1, 50
+        ricariche.scrivi_spese(db, pg, {colpo: 70})
         PM.ripristina_tabelle(db, foto)
         db.flush()
         assert db.scalar(select(Ricarica).where(Ricarica.pg_id == 1, Ricarica.abilita_id == colpo)) is None
+        copia = db.get(OggettoIstanza, iid)
+        assert (copia.quantita, copia.cariche_spese, copia.ricarica_s) == (3, 0, None)
+        assert ricariche.spese(db, pg) == {colpo: 30}

@@ -137,16 +137,18 @@ def test_a_shield_with_a_3_turn_cooldown_comes_back_after_its_cooldown(client, m
     assert c(s)["hp"] == 2000 and scudi(s) == [50]                               # assorbe 100
     morde(s)
     assert c(s)["hp"] == 1950 and scudi(s) == []                                 # assorbe 50: esaurito, è un uso
-    for _ in range(3):                                                           # tre giri: niente scudo
+    # esaurito al 1° turno del PG: la ricarica di 3 turni conta quel turno (D229) e torna al suo 4°
+    for _ in range(2):                                                           # 2° e 3° turno: niente scudo
         for _ in range(4):
             E.next_turn(s, random.Random(1))
+        assert scudi(s) == []
         morde(s)
-    assert c(s)["hp"] == 1950 - 300
-    for _ in range(4):                                                           # finita la ricarica: di nuovo 150
+    assert c(s)["hp"] == 1950 - 200
+    for _ in range(4):                                                           # 4° turno: di nuovo 150
         E.next_turn(s, random.Random(1))
     assert scudi(s) == [150]
     morde(s)
-    assert c(s)["hp"] == 1650 and scudi(s) == [50]
+    assert c(s)["hp"] == 1750 and scudi(s) == [50]
 
 
 def test_a_shield_with_a_one_day_cooldown_stays_spent_in_the_next_fight(client, master):

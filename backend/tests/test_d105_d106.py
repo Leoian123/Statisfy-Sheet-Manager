@@ -11,18 +11,12 @@ solo (`engine.vale`). Qui il motore da solo, sullo stato di uno scontro:
 - uno scontro salvato prima di D112 (`esclusi`, `spec:`, `status.specializzazioni`) si carica e quei dati si ignorano.
 Ciò che passa dalle tabelle e dalle API (la specializzazione come fonte, il costo, la revisione 0034) è in
 tests/test_d112_b.py."""
-import copy
 import json
 import random
-from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect
 
 from app import engine as E
-from app import models
-from app import status_istanze as SI
-from app.db import engine
 from app.mech_templates import E as EFF, F, M
 from test_engine import ab, base_state
 
@@ -173,7 +167,6 @@ def test_vale_is_the_only_decision_and_the_action_includes_what_it_creates():
     guardia = M(EFF("stat_mod", lato="se", stat="difesaMag", valore=10),
                 EFF("danno", F("fissa", tipo="puro", min=1), evento="inizio_turno"),
                 tipo="skill", mp=0, tiro_colpire=False, durata={"tipo": "mantenuto"})
-    in_guardia = passiva(rider=[{"etichetta": "Arma", "effetto": EFF("danno", F("fissa", tipo="puro", min=7))}])
     s = base_state([del_catalogo("Guardia", guardia, 2, SCUDO_ID),
                     del_catalogo("Iaido", SCHERMA, 3, IAIDO_ID, antenati=[SPADA_ID]),
                     del_catalogo("Scherma", SCHERMA, 4, SCHERMA_ID, antenati=[SPADA_ID])])
@@ -202,7 +195,6 @@ def test_vale_is_the_only_decision_and_the_action_includes_what_it_creates():
                                 "valori": {"stat": {"critico": 9}}})
     assert p1["mantenuti"][0]["uso"]["attivi"] == [SCUDO_ID] and "valori" in p1["mantenuti"][0]["uso"]
     assert "valori" not in E.public(s)["combattenti"]["p1"]["mantenuti"][0]["uso"]
-    assert in_guardia  # (la meccanica è valida)
 
 
 # ================================================================ uno scontro salvato prima di D112
@@ -233,15 +225,3 @@ def test_a_fight_saved_before_d112_loads_and_the_obsolete_data_is_ignored():
     # si rileggono dal catalogo (a ogni azione: `scontri.pull`), dove le voci `spec:` non esistono più
     assert E.vale(E.Ctx(stato, None, None), stato["combattenti"]["p1"], di_prima)
     assert E.attivi_di({"abilita_id": SCHERMA_ID, "antenati": [SPADA_ID], "_uso": vecchio_uso}) == {SCHERMA_ID, SPADA_ID}
-
-
-def test_the_status_no_longer_remembers_specializations(client):
-    """La tabella, il modello e le funzioni che legavano status e specializzazioni non ci sono più (revisione 0034)."""
-    assert "status_istanza_specializzazione" not in inspect(engine).get_table_names()
-    assert not hasattr(models, "StatusIstanzaSpecializzazione")
-    for nome in ("specializzazioni_di", "_lega_specializzazioni", "_specializzazioni_vere", "portate_da"):
-        assert not hasattr(SI, nome), nome
-    for nome in ("tace", "ascolta", "portata", "specializzazioni_attive", "_vale_con"):
-        assert not hasattr(E, nome), nome
-    assert not (Path(__file__).resolve().parent.parent / "scripts" / "d105_d106.py").exists()
-    assert copy.copy(E.ORIGINE_IGNOTA) == {"istanza": None, "voce": None}

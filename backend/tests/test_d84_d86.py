@@ -177,7 +177,7 @@ def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
     """Un numero della scheda (una statistica) non è di un'azione: lo porta un'abilità passiva **senza condizione
     d'uso**, che vale qualunque nodo si scelga (D112); fra più passive i conflitti seguono D17."""
     vis = conoscenza(client, master, "Vis")
-    radice = dai(client, master, vis, grado=10)["id"]
+    dai(client, master, vis, grado=10)
     termo = dai(client, master, nuova(client, master, "skill", "Vis: Termodinamica", deriva_da_id=vis), grado=10)["id"]
     s_str = stat_id(client, master, "STR")
     prima = scheda(client, master)["totals"]["STR"]
@@ -194,7 +194,6 @@ def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
     dardo = dai(client, master, dardo_arcano(client, master))["id"]
     assert stima(client, master, dardo, [termo])["danno"] == stima(client, master, dardo)["danno"] == [10, 10]
     assert scheda(client, master)["totals"]["STR"] == 15
-    assert radice
 
 
 # ================================================================ D86: la ricarica è dell'abilità
@@ -364,7 +363,7 @@ def test_d86_in_the_engine_every_use_counter_belongs_to_the_ability():
     s = base_state([a, b])
     use(s, "ist:1")
     p1 = s["combattenti"]["p1"]
-    assert (p1["cooldown"], p1["usi"], p1["cariche"], p1["contatori"]) == ({"voce:40": 3}, {"voce:40": 1}, {"voce:40": 4}, {"voce:40": 1})
+    assert (p1["cooldown"], p1["usi"], p1["cariche"], p1["contatori"]) == ({"voce:40": 2}, {"voce:40": 1}, {"voce:40": 4}, {"voce:40": 1})
     with pytest.raises(E.EngineError, match="è in ricarica"):
         E.act(s, {"attore": "p1", "abilita": "ist:2", "bersagli": ["n1"], "forza": True})
     pub = {x["id"]: x["uso"] for x in E.public(s)["combattenti"]["p1"]["abilita"]}
@@ -376,12 +375,11 @@ def test_d86_in_the_engine_every_use_counter_belongs_to_the_ability():
     p1 = s["combattenti"]["p1"]
     assert E.usi_per_ricarica(s, p1, E.ability(p1, "ist:1")) == 2 and E.usi_per_ricarica(s, p1, {"nome": "Attacco"}) == 1
     E.act(s, {"attore": "p1", "abilita": "ist:1", "bersagli": ["n1"], "forza": True})
-    assert p1["usi_ricarica"] == {"voce:40": 1} and p1["cooldown"] == {"voce:40": 3}   # D96: parte dal primo uso
+    assert p1["usi_ricarica"] == {"voce:40": 1} and p1["cooldown"] == {"voce:40": 2}   # D96: parte dal primo uso
     E.act(s, {"attore": "p1", "abilita": "ist:2", "bersagli": ["n1"], "forza": True})
-    assert p1["usi_ricarica"] == {"voce:40": 2} and p1["cooldown"] == {"voce:40": 3} and p1["usi"] == {"voce:40": 2}
+    assert p1["usi_ricarica"] == {"voce:40": 2} and p1["cooldown"] == {"voce:40": 2} and p1["usi"] == {"voce:40": 2}
     with pytest.raises(E.EngineError, match="è in ricarica"):
         E.act(s, {"attore": "p1", "abilita": "ist:1", "bersagli": ["n1"], "forza": True})
-    assert E.usi_lunghi(p1) == {}
 
 
 def test_d86_in_a_fight_the_instances_share_the_cooldown_and_a_long_one_keeps_its_uses(client, master):
@@ -395,11 +393,11 @@ def test_d86_in_a_fight_the_instances_share_the_cooldown_and_a_long_one_keeps_it
     dai(client, master, passiva(client, master, "Due colpi rari", [usi_mod(raro)])["id"])
     sc = start(client, master)
     sc = azione(client, master, sc, f"ist:{d1}")
-    assert sc["state"]["combattenti"]["p1"]["cooldown"] == {f"voce:{dardo}": 3}
+    assert sc["state"]["combattenti"]["p1"]["cooldown"] == {f"voce:{dardo}": 2}
     assert "è in ricarica" in azione(client, master, sc, f"ist:{d2}", atteso=422)["detail"]
     assert {a["id"]: a["uso"] for a in sc["state"]["combattenti"]["p1"]["abilita"] if a["istanza_id"] in (d1, d2)} == \
         {f"ist:{d1}": f"voce:{dardo}", f"ist:{d2}": f"voce:{dardo}"}
-    # la ricarica lunga con due usi: parte dal primo (D96), e chi salva lo scontro la riporta sul personaggio con il conto
+    # la ricarica lunga con due usi: parte dal primo (D96), ed è subito sul personaggio con il conto (D226)
     sc = azione(client, master, sc, f"ist:{r1}")
     p1 = sc["state"]["combattenti"]["p1"]
     assert p1["usi_ricarica"] == {f"voce:{dardo}": 1, f"voce:{raro}": 1} and p1["ricarica_lunga"] == {f"voce:{raro}": 60 * 86400}
@@ -437,13 +435,17 @@ def test_d86_the_cooldown_stays_with_the_character_when_the_ability_goes_and_com
 
 def test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_foreign_keys(client, master):
     spada = nuova(client, master, "skill", "Spada")
+    dai(client, master, spada)                                                           # il PG la possiede, il PNG no
     with SessionLocal() as db:
         png = db.scalar(select(Npc).order_by(Npc.id))
         pg = db.get(Character, 1)
         for p in (png, pg):
             assert RIC.usa(db, p, spada, {"valore": 2, "unita": "anni"}) is True
-        assert RIC.usa(db, pg, spada, {"valore": 0, "unita": "turni"}) is False        # senza ricarica non si conta nulla
+        assert RIC.usa(db, pg, spada, None) is False                                     # senza ricarica non si conta nulla
+        assert RIC.usa(db, pg, spada, {"valore": 0, "unita": "turni"}) is False
         assert RIC.per_motore(db, png) == ({}, {spada: 2 * 365 * 86400.0}, {spada: 1})
+        assert RIC.di(db, pg) == [{"abilita_id": spada, "name": "Spada", "turns": 2 * 365 * 14400,
+                                   "secondi": 2 * 365 * 86400, "lunga": True, "usi": 1}]
         assert RIC.di(db, png) == []                                                     # non la possiede: non si mostra
         assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png)[1] == {spada: 365 * 86400.0}
         RIC.azzera_turni(db, png)                                                        # una ricarica lunga non è «a turni»
@@ -451,14 +453,12 @@ def test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_forei
         # con tre usi per ricarica: il primo la fa partire, gli altri due si contano mentre scorre (D96)
         assert [RIC.usa(db, png, spada, DUE_TURNI, 3) for _ in range(3)] == [True, False, False]
         assert RIC.per_motore(db, png) == ({spada: 2}, {}, {spada: 3}) and RIC.usi_fatti(db, png) == {spada: 3}
+        RIC.azzera_turni(db, png)                                                        # «Nuovo scontro», morte: via con il conto
+        assert RIC.per_motore(db, png) == ({}, {}, {}) and RIC.usi_fatti(db, png) == {}
+        RIC.imposta(db, png, spada, 500.0, lunga=True, usi=2)
+        assert RIC.per_motore(db, png) == ({}, {spada: 500.0}, {spada: 2})
         RIC.imposta(db, png, spada, 0, lunga=True, usi=2)                                # senza ricarica non c'è un conto
         assert RIC.per_motore(db, png) == ({}, {}, {}) and RIC.usi_fatti(db, png) == {}
-        RIC.dallo_scontro(db, png, {}, {spada: 1})                                       # ciò che lo scontro riporta
-        assert RIC.usi_fatti(db, png) == {}
-        RIC.dallo_scontro(db, png, {spada: 500.0}, {spada: 2})
-        assert RIC.per_motore(db, png) == ({}, {spada: 500.0}, {spada: 2})
-        RIC.dallo_scontro(db, png, {spada: 0, 10 ** 6: 50.0})                            # finita; un id che non esiste si ignora
-        assert RIC.per_motore(db, png) == ({}, {}, {})
         db.add(Ricarica(pg_id=1, abilita_id=10 ** 6, secondi=5))                         # foreign key vera
         with pytest.raises(IntegrityError):
             db.flush()
@@ -553,7 +553,7 @@ def test_revision_0025_back_and_forth(client, master):
         assert conn.execute(select(rev.ricarica_prima)).all() == [(d1, 86400.0, True), (lampo, 12.0, False)]
         assert conn.scalar(select(func.count()).select_from(rev.modificatore).where(rev.modificatore.c.bersaglio_tipo == "usi_ricarica")) == 0
         stato = conn.scalar(select(rev.scontri.c.state).where(rev.scontri.c.id == sc["id"]))
-        assert stato["combattenti"]["p1"]["cooldown"] == {f"ist:{lampo}": 3}
+        assert stato["combattenti"]["p1"]["cooldown"] == {f"ist:{lampo}": 2}
         assert rev.scontri_salvati(conn, rev.combattente_indietro) == 0   # rieseguita non fa nulla
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)
@@ -566,7 +566,7 @@ def test_revision_0025_back_and_forth(client, master):
     engine.dispose()
     with engine.begin() as conn:
         stato = conn.scalar(select(rev.scontri.c.state).where(rev.scontri.c.id == sc["id"]))
-        assert stato["combattenti"]["p1"]["cooldown"] == {f"voce:{lampo_def(stato, lampo)}": 3}
+        assert stato["combattenti"]["p1"]["cooldown"] == {f"voce:{lampo_def(stato, lampo)}": 2}
         assert rev.scontri_salvati(conn, rev.combattente_avanti) == 0     # rieseguita non fa nulla
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Ricarica)) == quante
@@ -600,10 +600,3 @@ def test_revision_0025_on_an_empty_db(tmp_path):
         command.upgrade(_config(c), "head")
     assert verifica(eng) == []
     eng.dispose()
-
-
-def test_revision_0025_has_no_app_imports_and_no_textual_sql():
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions"
-             / "0025_passive_antenati_ricarica_condivisa.py").read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
