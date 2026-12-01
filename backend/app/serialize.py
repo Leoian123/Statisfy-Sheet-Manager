@@ -56,17 +56,9 @@ def maxes_of(ri: dict) -> dict:
     return rules.resource_maxes(ri)
 
 
-def maxes(c: Character) -> dict:
-    return maxes_of(rules_input(c))
-
-
 def resources_of(ri: dict) -> dict:
     """Valori attuali delle risorse possedute, con la chiave delle API (una risorsa mai toccata vale il massimo)."""
     return rules.resource_values(ri)
-
-
-def resources(c: Character) -> dict:
-    return resources_of(rules_input(c))
 
 
 def stats_out(stats: list[dict], master: bool = True) -> list[dict]:

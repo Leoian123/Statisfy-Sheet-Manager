@@ -526,14 +526,20 @@ class _Lettore:
             return True
         return any(self.tiene(pg, p) for p in partecipazioni(self.db, m))
 
-    def _conosce_elemento(self, pg: Character, chiave: str, el, m: Missione) -> bool:
-        if not self.conosce_missione(pg, m):
-            return False
+    def per_riga(self, pg: Character, chiave: str, el) -> bool | None:
+        """Un obiettivo o un finale (D250): la riga di chi conosce vince; senza riga, uno segreto non rivelato non lo
+        conosce nessuno. None = nessuna delle due dice: decide chi chiede (`_conosce_elemento`, `_LettoreStorico`)."""
         r = self.riga(chiave, el.id, pg)
         if r is not None:
             return r
-        if el.segreto and el.rivelato_at is None:
+        return False if el.segreto and el.rivelato_at is None else None
+
+    def _conosce_elemento(self, pg: Character, chiave: str, el, m: Missione) -> bool:
+        if not self.conosce_missione(pg, m):
             return False
+        r = self.per_riga(pg, chiave, el)
+        if r is not None:
+            return r
         if el.partecipazione_id is not None:
             return self.accede(pg, self.db.get(MissionePartecipazione, el.partecipazione_id))
         return True
@@ -1604,10 +1610,8 @@ class _LettoreStorico:
         self.let, self.chi = let, chi
 
     def _conosce(self, pg: Character, chiave: str, el) -> bool:
-        r = self.let.riga(chiave, el.id, pg)
-        if r is not None:
-            return r
-        return not el.segreto or el.rivelato_at is not None
+        r = self.let.per_riga(pg, chiave, el)
+        return True if r is None else r
 
     def conosce_obiettivo(self, pg: Character, o: MissioneObiettivo, _m) -> bool:
         return self._conosce(pg, "obiettivo_id", o)
