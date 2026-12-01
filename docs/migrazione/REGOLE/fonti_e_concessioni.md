@@ -92,6 +92,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 - Una classe è una voce del catalogo con una madre facoltativa e una rarità facoltativa: lo stesso albero di skill e status (D18). — test: `test_passo11.py::test_class_catalog_crud_tree_and_rarity`
 - Il personaggio ha un elenco di classi acquisite, ognuna per id con il livello a cui l'ha ottenuta; la classe attuale è l'ultima (D18). — test: `test_passo11.py::test_a_character_has_a_list_of_classes_and_the_last_is_current`
+- Anche un PNG ha classi, con le stesse regole di un PG (l'elenco, l'attuale, ciò che dà ai numeri e concede, le vincolate della madre); il Master le dà, ne corregge il livello e le toglie dall'archivio dei PNG. Una creatura no (D282). — test: `test_d282.py::test_d282_un_png_riceve_una_classe_come_un_pg`, `test_d282.py::test_revisione_0066_avanti_e_indietro`
 - Acquisendo una classe si riceve solo ciò che quella classe concede: niente dotazioni della madre, niente di ciò che «un membro tipico» avrebbe. L'assenza dei fondamentali per chi salta la madre è voluta (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Contano le concessioni non vincolate di tutte le classi acquisite, ognuna una volta (D79, D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Una concessione vincolata di una classe vale finché la classe attuale è quella classe o una sua specializzazione: un Berserker è ancora un Guerriero (D80). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`, `test_d113_c.py::test_a_class_row_follows_the_current_class_and_its_mothers`
@@ -113,6 +114,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 - Un titolo è una voce del catalogo; concede abilità passive e attive e può dare «Statistiche che dà» (D9, D113). — test: `test_passo9.py::test_title_catalog_crud_by_id`, `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
 - Un titolo segnato «unico» ha un solo possessore. Il vincolo vale solo per i titoli (D9, D77). — test: `test_passo9.py::test_a_unique_title_has_one_holder_and_the_database_says_so`
+- Anche un PNG ha titoli, con le stesse regole di un PG: il Master li dà e li toglie dall'archivio dei PNG, e il motore ne legge le statistiche e le concessioni come per un PG. Un titolo unico resta unico fra PG e PNG insieme (D282). — test: `test_d282.py::test_d282_un_png_riceve_un_titolo_e_ne_ha_le_statistiche`, `test_d282.py::test_d282_un_titolo_unico_resta_unico_fra_pg_e_png`
 - Il contributo dei titoli a una statistica si calcola dai titoli posseduti: non si copia mai nelle statistiche (D21). — test: `test_passo9.py::test_the_titles_column_is_computed_from_held_titles`
 - Esempio, «Re dei Giochi»: titolo unico, +10 Fortuna, la passiva «Re dei Giochi» e l'attiva «All In», vincolate al titolo: chi perde il titolo le perde (D87, D113). — test: `test_d113_d.py::test_the_seed_catalog_of_re_dei_giochi` (lista delle statistiche, vincolata)
 

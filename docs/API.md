@@ -1286,6 +1286,7 @@ A scontro aperto, a ogni azione le statistiche di combattimento, i massimi e la 
 
 - `POST /api/titoli/pg/{char_id}` `{titolo_id}` → 201 `{character: Character, note: string[]}`. 422: titolo archiviato, già posseduto, unico con un altro possessore (lo rifiuta anche il database, `pg_titolo.unico_blocco`).
 - `DELETE /api/titoli/pg/{char_id}/{titolo_id}` → `{character, note}`.
+- **D282, anche a un PNG**: `POST /api/titoli/png/{npc_id}` `{titolo_id}` → 201 `{npc: Npc, note}`; `DELETE /api/titoli/png/{npc_id}/{titolo_id}` → `{npc, note}`. Un titolo unico resta unico fra PG e PNG. I possessori del catalogo hanno `tipo` («pg» / «png»); `Npc` porta `titoli` e `classi`.
 - Con il titolo: le sue `statistiche` entrano nella funzione unica come `somma` permanenti, `origine: "voce"`, e formano la colonna `titoli` (una riga vincolata finché lo possiede; una non vincolata è un dono consegnato all'acquisizione, che resta).
 - **Tratti**: un'abilità concessa compare in `Character.abilita` con `concessione_id` e `concessa_da: {concessione_id, fonte_id, fonte, fonte_tipo}`; non si toglie con `DELETE /api/abilita/istanze/{id}` (422), sparisce togliendo il titolo. Uno status concesso compare in `Character.status` con `id: null` e `tratto: {…}`, perenne. **Dotazioni**: arrivano una volta, al momento in cui il titolo viene dato, e restano.
 - Le passive del catalogo portano modificatori: `GET /api/abilita` dà `modificatori` per ogni abilità; `POST`/`PATCH /api/abilita` accettano `modificatori` solo per il tipo `passiva` (altri tipi → 422).
@@ -1334,6 +1335,7 @@ creatura non ha talenti.
 
 - `POST /api/classi/pg/{char_id}` `{classe_id | nome, livello?}` → 201 `{character, note, classe_id, creata}`. Con `nome` (creazione al volo, D6) vale la classe con quel nome o altro nome; se non c'è nasce come abbozzo (`creata: true`). Senza `livello` vale quello di adesso. 422: tutti e due o nessuno fra `classe_id` e `nome`, classe archiviata, già acquisita.
 - `PATCH /api/classi/pg/{char_id}/{classe_id}` `{livello}` · `DELETE /api/classi/pg/{char_id}/{classe_id}` → `{character, note}`.
+- **D282, anche a un PNG**: `POST /api/classi/png/{npc_id}` `{classe_id | nome, livello?}` → 201 `{npc: Npc, note, classe_id, creata}` (senza `livello` quello del PNG); `PATCH /api/classi/png/{npc_id}/{classe_id}` `{livello}` · `DELETE /api/classi/png/{npc_id}/{classe_id}` → `{npc, note}`.
 - Concessioni come per i titoli (`concessa_da.fonte_tipo` = `classe` o `razza`). **D80**: le vincolate valgono per la classe attuale e le sue madri; le non vincolate di ogni classe acquisita sono state consegnate e restano. `Character.classi[].concessioni` porta di ognuna `ereditata` (viene da una madre) e `vale` (vale adesso). `ereditati` di una classe: `{concessioni}` con le sole vincolate.
 - **D83**: `computed.char.mage` del wizard dell'incantesimo (`POST /api/forge/preview`, `kind: "spells"`) è vero se il PG possiede un'abilità con il flag `incantatore`, da qualunque fonte. Non guarda la classe.
 
@@ -1943,10 +1945,11 @@ IstanzaOggetto += { slot: SlotKey[][];   // le alternative della definizione
 Concessione += { vale_se: "indossato"|"posseduto"|null }   StatisticaFonte += { vale_se }
 ```
 
-## Missioni (`/api/missioni`, D244–D275, revisioni 0060–0064)
+## Missioni (`/api/missioni`, D244–D284, revisioni 0060–0065)
 
 Tutto passa da `app/missioni.py`. Leggono tutti, ciascuno ciò che conosce (D250); scrive solo il Master (D246: 403 al
-giocatore), tranne le offerte di condivisione fra giocatori (D267). Errori: 404 se l'elemento non c'è (o il giocatore
+giocatore), tranne le offerte di condivisione fra giocatori (D267), i report al committente (D279) e prendersi una
+missione conosciuta (D280). Un id fuori dagli interi di SQLite è un elemento che non c'è (404, scelta 3947; prima 422). Errori: 404 se l'elemento non c'è (o il giocatore
 non lo conosce), 409 se un limite è raggiunto, una condizione non è spuntata, un finale è scaduto o la partecipazione è
 chiusa, 422 per dati non validi.
 
@@ -1968,7 +1971,11 @@ Partecipazione = {id; missione_id: int|null; missione_titolo /* di allora */; ti
           successiva: "aperta"|"scartata"|null /* D259 */;
           obiettivi: Obiettivo[]; finali: Finale[]; finale_raggiunto: {id, titolo, fallimento}|null;
           membri_apertura, membri_chiusura: {tipo /* o "assente" */, id|null, nome}[]; ricompense: Ricompensa[] /* vere */;
-          resoconto?: {...} /* solo Master */; concessioni?: Concessione[] /* solo Master: della sola partecipazione, D273 */}
+          resoconto?: {...} /* solo Master */; concessioni?: Concessione[] /* solo Master: della sola partecipazione, D273 */;
+          riferita: bool /* D279: chi guarda ne è solo committente: obiettivi e «pronto» dall'ultimo report ricevuto */;
+          report?: Report[] /* D279: il Master tutti, il giocatore quelli mandati o ricevuti dai suoi PG */}
+Report = {id; da: Entita /* o "assente" */; a: Entita /* il PG committente */; obiettivi: {id, testo, spuntato, conteggio,
+          conteggio_totale, segreto}[] /* la fotografia di ciò che chi manda conosceva */; nota; creato_at; ora; calendario}
 Missione = {id; titolo; rarita /* D275: necessaria */; rarita_nome; livello_consigliato|null; descrizione|null; origine: Entita;
           max_chiusure|null; max_per_titolare|null; pubblica; creata_at; chiusure: int; allegati: (Entita & {nota})[];
           obiettivi: Obiettivo[] /* modello */; finali: Finale[] /* modello */; partecipazioni: Partecipazione[];
@@ -1978,7 +1985,8 @@ Avviso = {tipo: "finale_scaduto"|"nessun_finale_aperto"|"committente_morto"|"mis
           missione_id; partecipazione_id; finale_id|null; apre_missione_id? /* missione_successiva */; testo}
 Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; decisa_at|null; partecipazione_id;
           nata_id|null; con_progresso: bool /* D274 */; missione: {id, titolo, rarita, rarita_nome, descrizione}|null;
-          da: Entita; a: Entita /* un PG o un gruppo, D274 */}
+          da: Entita; a: Entita /* un PG o un gruppo, D274 */; decide: Entita|null /* D278: per un gruppo, il capogruppo PG
+          che la decide; null = qualunque membro */}
 ```
 
 - `GET /api/missioni` → `{missioni: Missione[], offerte: Offerta[], avvisi?: Avviso[], storico: Partecipazione[],
@@ -1996,9 +2004,10 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - `GET /api/missioni/destinatari` (ogni utente) → `{pg: [{id, nome, giocatore}], gruppi: [{id, nome}]}` (scelta
   3929): a chi si può offrire una missione: i PG degli altri giocatori (il Master: tutti) e i gruppi. Solo i nomi.
 - `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
-- `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata}], concedibili}`
+- `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata, durata_necessaria}], concedibili}`
   (scelta 3910): le voci del catalogo non archiviate, per gli allegati e le ricompense dell'editor, con ciò che il loro
-  tipo dichiara (si dà a un personaggio, in più copie, dura un tempo); `concedibili` come per ogni editor di fonti.
+  tipo dichiara (si dà a un personaggio, in più copie, dura un tempo; `durata_necessaria`, D284: come ricompensa la durata
+  va scritta, uno status «finché l'origine lo mantiene»); `concedibili` come per ogni editor di fonti.
 - `GET /api/missioni/avvisi` (Master) → `{avvisi}`: un finale scaduto non ancora visto; nessun finale aperto
   (`evidente` se c'erano finali e sono scaduti tutti); il committente di un finale aperto morto (un PNG morto nella
   partita della campagna) o sparito; la missione successiva proposta da un finale raggiunto e non ancora decisa (D259).
@@ -2034,7 +2043,9 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   nome}, consegnata: bool, note: string[]}`: ciò che non si è potuto dare resta con il motivo. Scrive `resoconto` =
   `{finale_id, finale, fallimento, obiettivi, obiettivi_fatti, segreti: {obiettivi, finali}, segreti_rivelati:
   {obiettivi, finali}, finali_scaduti, secondi_impiegati, incassano: [{tipo, id, nome}], capogruppo, consegne}`. Se il
-  finale apre una missione successiva **non la apre** (D259): `successiva` la nomina ed è un avviso.
+  finale apre una missione successiva **non la apre** (D259): `successiva` la nomina ed è un avviso. **D284**: una
+  ricompensa con una voce che vuole la durata scritta (`durata_necessaria`) senza `durata_s` → 422 con il motivo, qui e
+  nelle ricompense probabili di `POST`/`PATCH …/finali`.
 - `POST /api/missioni/partecipazioni/{pid}/successiva` (Master) `{apri: bool, incassano?}` → la missione successiva
   (`Missione & {partecipazione_id: int|null}`): `apri` = la apre per lo stesso titolare com'è adesso (il Master può
   averla ritoccata con `PATCH`), altrimenti la scarta. 409 se non c'è una successiva da decidere.
@@ -2063,14 +2074,26 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   esattamente un destinatario, se `a_pg_id` è dello stesso giocatore o il destinatario non esiste; 409 se la
   partecipazione è chiusa, se c'è già un'offerta aperta per quel destinatario, se quel PG la tiene già o se il gruppo
   ne è già il titolare.
+- `POST /api/missioni/partecipazioni/{pid}/report` (il giocatore di un PG che la tiene: titolare o membro del gruppo
+  titolare; anche il Master) `{da_pg_id, a_pg_id?, nota? ≤2000}` → 201 `Missione & {report_id}` (come la vede chi lo
+  manda; D279): la fotografia degli obiettivi che `da_pg_id` conosce adesso e la nota, al PG committente di un finale
+  che conosce (senza `a_pg_id`: l'unico). 404 se il PG non è suo o non ha accesso; 422 se è solo committente, se
+  `a_pg_id` non è un committente PG di un finale che conosce, o se i committenti sono più di uno e manca `a_pg_id`; 409
+  se la partecipazione è chiusa o non ha committenti PG.
+- `POST /api/missioni/{id}/prendi` (ogni utente) `{pg_id, per_gruppo? (falso)}` → 201 `Missione & {partecipazione_id}`
+  (come la vede chi la prende; D280): si apre la partecipazione del PG, o del suo gruppo, a una missione che il PG
+  conosce. 404 se il PG non è suo o non conosce la missione; 422 se `per_gruppo` e il PG non è in un gruppo; 409 se per
+  il gruppo decide il capogruppo (D278, lo nomina), se il titolare ne ha già una aperta o per i limiti della missione.
 - `GET /api/missioni/offerte` → `{offerte: Offerta[]}` (il Master tutte, il giocatore quelle dei suoi PG e quelle fatte
   al gruppo di un suo PG).
 - `POST /api/missioni/offerte/{oid}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta`: accetta o rifiuta il giocatore
-  del PG che la riceve (per un gruppo: un giocatore che vi ha un PG), ritira chi l'ha fatta (il Master tutto; 404 agli
-  altri; 409 se è già chiusa). Accettata nasce la partecipazione del PG o del gruppo (`nata_id`), entro i limiti della
+  del PG che la riceve (per un gruppo il giocatore del capogruppo, D278; senza capogruppo PG un giocatore che vi ha un
+  PG), ritira chi l'ha fatta (il Master tutto; 404 agli altri; 409 se è già chiusa o, a un membro del gruppo, se la
+  decide il capogruppo). Accettata nasce la partecipazione del PG o del gruppo (`nata_id`), entro i limiti della
   missione (409), copiata da quella condivisa: un segreto resta segreto, rivelato per chi riceve se chi condivide lo
   conosce; ciò che non conosce arriva segreto e non rivelato; con `con_progresso` spunte e conteggi sono quelli di
-  adesso, altrimenti da capo; le scadenze sono le stesse.
+  adesso (offerta da un committente che non la tiene: quelli dell'ultimo report che ha ricevuto, D279; senza report da
+  capo), altrimenti da capo; le scadenze sono le stesse.
 - `POST /api/missioni/proposte` (ogni utente; il giocatore per un suo PG, 404 altrimenti) `{pg_id, titolo, descrizione?,
   rarita, livello_consigliato?, motivazione? ≤2000}` → 201 `Ticket` (`decisione_tipo: "missione"`, D254), con i tetti
   delle richieste; senza rarità → 422 (D275). Accettata (anche modificata) da `POST /api/tickets/{id}/decisione`: nasce
