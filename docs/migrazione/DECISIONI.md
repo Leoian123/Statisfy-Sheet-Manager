@@ -2703,6 +2703,46 @@ Domande del passo 1 delle missioni (01/12).
 - Si condivide solo ciò che chi condivide conosce: obiettivi e finali segreti non ancora rivelati a lui restano nascosti anche all'altro.
 
 ---
+## D268 — Il tempo per qualcuno senza muovere il mondo
+
+Domande del passo 1b delle missioni (01/12).
+- Quando fa passare il tempo, il Master sceglie se si muove anche l'orologio della campagna o solo il tempo dei portatori scelti (uno che dorme mentre gli altri combattono).
+
+---
+## D269 — L'orologio parte dall'apertura dell'MMO
+
+- Lo zero dell'orologio della campagna è l'apertura dell'MMO nella finzione; oggi si è al giorno 100 circa. Il Master può regolarlo, con un avviso sulle scadenze che sposta. Il calendario (D261, contratto) leggerà da qui.
+
+---
+## D270 — «Annulla» riporta indietro anche l'orologio
+
+- Coerente con D228: annullare un'azione dello scontro riporta l'ora del mondo com'era (e riapre un finale scaduto in quel round). Premere «Annulla» più volte non porta oltre ciò che la storia dello scontro tiene (caso negativo con un test).
+
+---
+## D271 — Le missioni sono degli immortali
+
+- Le missioni sono un sistema di meta-gioco: le vedono e le incassano solo gli **immortali**, cioè i giocatori dell'MMO (i PG; in futuro anche un PNG che è un giocatore). Per un PNG del mondo (il Re di Valeria, il contadino di Alba Chiara) sono semplici incarichi con un mandato e nulla più.
+- **Contratto**: il PNG immortale. Per ora le ricompense vanno solo ai PG.
+
+---
+## D272 — Uno status dato come ricompensa dura quanto dice lo status
+
+- Una ricompensa-status ha la durata suggerita dallo status del catalogo (o quella che indica la ricompensa), non è perenne d'ufficio.
+
+---
+## D273 — Una concessione anche per una sola partecipazione
+
+- Ciò che una missione concede sta sulla missione (vale per tutte le sue partecipazioni) oppure su una partecipazione sola (per esempio chi ha scoperto il segreto).
+
+---
+## D274 — Condividere: chi, e con quale progresso
+
+- Può condividere chiunque abbia accesso alla missione: il titolare, ma anche il committente (un mandante sospettoso ingaggia un secondo per la stessa missione).
+- Chi condivide sceglie se condividere il suo progresso: chi riceve parte dagli obiettivi già spuntati, oppure da capo. Due titolari arrivati alla stessa missione per strade diverse hanno ciascuno il suo progresso.
+- Un obiettivo segreto non ancora rivelato è solo una questione di accesso: si condivide come gli altri, e resta nascosto a chi non lo conosce.
+- Si condivide con il PG di un altro giocatore o con un gruppo. **Contratto**: con un PNG immortale (D271), e con un regno da chi ne ha la facoltà (un giocatore conte, duca, re o funzionario estende il mandato all'ambito su cui ha potere).
+
+---
 
 ## Scelte tecniche
 
