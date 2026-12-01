@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_partecipazione`, `missione_ricompensa`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_ricompensa`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `razza`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -106,6 +106,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `name` | VARCHAR(200) | no |  |  |
 | `session` | INTEGER | no | 1 |  |
 | `master_name` | VARCHAR(100) | no |  |  |
+| `ora_gioco` | INTEGER | no | 0 |  |
 
 ## `categoria_oggetto`
 
@@ -173,7 +174,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `fonte_id` | INTEGER | no |  | → `voce.id` |
+| `fonte_id` | INTEGER | sì |  | → `voce.id` |
+| `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE CASCADE |
 | `oggetto_id` | INTEGER | no |  | → `voce.id` |
 | `vincolata` | BOOLEAN | no | 0 |  |
 | `parametri` | JSON | sì |  |  |
@@ -181,11 +183,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `limite_consegne` | INTEGER | sì |  |  |
 | `vale_se` | VARCHAR(20) | sì |  |  |
 
+- CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) = 1`
 - CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
 - CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
 - CHECK `ck_concessione_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto')`
 - INDEX `ix_concessione_fonte_id`: `fonte_id`
+- INDEX `ix_concessione_missione_id`: `missione_id`
 - INDEX `ix_concessione_oggetto_id`: `oggetto_id`
 
 ## `consegna`
@@ -607,17 +611,23 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `gruppo_id` | INTEGER | sì |  | → `gruppo.id` ON DELETE CASCADE |
 | `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE CASCADE |
 | `obiettivo_id` | INTEGER | sì |  | → `missione_obiettivo.id` ON DELETE CASCADE |
 | `finale_id` | INTEGER | sì |  | → `missione_finale.id` ON DELETE CASCADE |
 | `conosce` | BOOLEAN | no |  |  |
 
 - CHECK `ck_missione_conoscenza_elemento`: `(missione_id IS NOT NULL) + (obiettivo_id IS NOT NULL) + (finale_id IS NOT NULL) = 1`
+- CHECK `ck_missione_conoscenza_soggetto`: `(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1`
+- UNIQUE `uq_missione_conoscenza_gruppo_id_finale_id`: `gruppo_id`, `finale_id`
+- UNIQUE `uq_missione_conoscenza_gruppo_id_missione_id`: `gruppo_id`, `missione_id`
+- UNIQUE `uq_missione_conoscenza_gruppo_id_obiettivo_id`: `gruppo_id`, `obiettivo_id`
 - UNIQUE `uq_missione_conoscenza_pg_id_finale_id`: `pg_id`, `finale_id`
 - UNIQUE `uq_missione_conoscenza_pg_id_missione_id`: `pg_id`, `missione_id`
 - UNIQUE `uq_missione_conoscenza_pg_id_obiettivo_id`: `pg_id`, `obiettivo_id`
 - INDEX `ix_missione_conoscenza_finale_id`: `finale_id`
+- INDEX `ix_missione_conoscenza_gruppo_id`: `gruppo_id`
 - INDEX `ix_missione_conoscenza_missione_id`: `missione_id`
 - INDEX `ix_missione_conoscenza_obiettivo_id`: `obiettivo_id`
 - INDEX `ix_missione_conoscenza_pg_id`: `pg_id`
@@ -640,7 +650,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `segreto` | BOOLEAN | no | 0 |  |
 | `rivelato_at` | VARCHAR(40) | sì |  |  |
 | `scadenza_s` | INTEGER | sì |  |  |
-| `secondi_rimasti` | INTEGER | sì |  |  |
+| `scade_a` | INTEGER | sì |  |  |
 | `scaduto_at` | VARCHAR(40) | sì |  |  |
 | `scadenza_vista` | BOOLEAN | no | 0 |  |
 | `raggiunto_at` | VARCHAR(40) | sì |  |  |
@@ -649,7 +659,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_missione_finale_committente`: `(committente_pg_id IS NOT NULL) + (committente_npc_id IS NOT NULL) + committente_mondo <= 1`
 - CHECK `ck_missione_finale_proprietario`: `(missione_id IS NULL) <> (partecipazione_id IS NULL)`
 - CHECK `ck_missione_finale_scadenza_s`: `scadenza_s IS NULL OR scadenza_s >= 1`
-- CHECK `ck_missione_finale_secondi_rimasti`: `secondi_rimasti IS NULL OR secondi_rimasti >= 0`
 - INDEX `ix_missione_finale_apre_missione_id`: `apre_missione_id`
 - INDEX `ix_missione_finale_committente_npc_id`: `committente_npc_id`
 - INDEX `ix_missione_finale_committente_pg_id`: `committente_pg_id`
@@ -663,13 +672,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `partecipazione_id` | INTEGER | no |  | → `missione_partecipazione.id` ON DELETE CASCADE |
 | `momento` | VARCHAR(10) | no |  |  |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE SET NULL |
 | `nome` | VARCHAR(120) | no |  |  |
 
 - CHECK `ck_missione_membro_momento`: `momento IN ('apertura', 'chiusura')`
-- CHECK `ck_missione_membro_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
+- CHECK `ck_missione_membro_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) <= 1`
 - INDEX `ix_missione_membro_partecipazione_id`: `partecipazione_id`
 
 ## `missione_obiettivo`
@@ -694,25 +703,50 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_missione_obiettivo_missione_id`: `missione_id`
 - INDEX `ix_missione_obiettivo_partecipazione_id`: `partecipazione_id`
 
+## `missione_offerta`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `partecipazione_id` | INTEGER | no |  | → `missione_partecipazione.id` ON DELETE CASCADE |
+| `da_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `a_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `stato` | VARCHAR(10) | no | aperta |  |
+| `creata_at` | VARCHAR(40) | no |  |  |
+| `decisa_at` | VARCHAR(40) | sì |  |  |
+| `nata_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
+
+- CHECK `ck_missione_offerta_altro_pg`: `da_pg_id <> a_pg_id`
+- CHECK `ck_missione_offerta_stato`: `stato IN ('aperta', 'accettata', 'rifiutata', 'ritirata')`
+- INDEX `ix_missione_offerta_a_pg_id`: `a_pg_id`
+- INDEX `ix_missione_offerta_da_pg_id`: `da_pg_id`
+- INDEX `ix_missione_offerta_nata_id`: `nata_id`
+- INDEX `ix_missione_offerta_partecipazione_id`: `partecipazione_id`
+
 ## `missione_partecipazione`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `missione_id` | INTEGER | no |  | → `missione.id` ON DELETE CASCADE |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `gruppo_id` | INTEGER | sì |  | → `gruppo.id` ON DELETE CASCADE |
+| `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE SET NULL |
+| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
+| `gruppo_id` | INTEGER | sì |  | → `gruppo.id` ON DELETE SET NULL |
 | `stato` | VARCHAR(10) | no | aperta |  |
 | `incassano` | VARCHAR(10) | sì |  |  |
 | `aperta_at` | VARCHAR(40) | no |  |  |
 | `chiusa_at` | VARCHAR(40) | sì |  |  |
-| `secondi_trascorsi` | INTEGER | no | 0 |  |
+| `aperta_ora` | INTEGER | no | 0 |  |
+| `chiusa_ora` | INTEGER | sì |  |  |
+| `missione_titolo` | VARCHAR(120) | no |  |  |
+| `titolare_nome` | VARCHAR(120) | no |  |  |
+| `successiva` | VARCHAR(10) | sì |  |  |
 | `resoconto` | JSON | sì |  |  |
 
 - CHECK `ck_missione_partecipazione_incassano`: `incassano IS NULL OR incassano IN ('apertura', 'chiusura')`
-- CHECK `ck_missione_partecipazione_secondi_trascorsi`: `secondi_trascorsi >= 0`
+- CHECK `ck_missione_partecipazione_missione`: `missione_id IS NOT NULL OR stato = 'chiusa'`
 - CHECK `ck_missione_partecipazione_stato`: `stato IN ('aperta', 'chiusa')`
-- CHECK `ck_missione_partecipazione_titolare`: `(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1`
+- CHECK `ck_missione_partecipazione_successiva`: `successiva IS NULL OR successiva IN ('aperta', 'scartata')`
+- CHECK `ck_missione_partecipazione_titolare`: `(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1 OR (stato = 'chiusa' AND pg_id IS NULL AND gruppo_id IS NULL)`
 - INDEX `ix_missione_partecipazione_gruppo_id`: `gruppo_id`
 - INDEX `ix_missione_partecipazione_missione_id`: `missione_id`
 - INDEX `ix_missione_partecipazione_pg_id`: `pg_id`

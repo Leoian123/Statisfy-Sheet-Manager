@@ -301,6 +301,10 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   hp, nascosto}]`, per ogni danno o cura a turno che ha cambiato gli HP: quante volte è scattato e di quanto in tutto;
   `a_terra` = gli HP sono arrivati a zero. La risposta è per il Master e nomina anche gli status nascosti; la riga nel
   registro del PG no («…, Veleno −30 HP, status terminati: Veleno»; per uno nascosto «altro −15 HP»).
+  **D261**: l'orologio della campagna avanza degli stessi secondi; la risposta porta `ora_gioco` (l'ora nuova).
+- `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi}}`: l'orologio della campagna (D261), in secondi di gioco;
+  lo fanno avanzare anche il riposo del gruppo, il «Turno successivo» di un incontro e i round dello scontro
+  strutturato, non la fine turno sulla scheda. Il calendario (giorni, mesi, stagioni) è un contratto.
   422 «fai passare il tempo in più volte» se per un PG servirebbero più di 20.000 scatti calcolati uno per uno (una
   situazione che non cambia più, a zero HP o al massimo, si salta in un passo e non conta): non cambia nulla.
   Ogni regola è un ritmo, applicato al tempo trascorso (D38): `formula × secondi / ogni_secondi`, con i decimali (59 s con
@@ -1930,79 +1934,114 @@ IstanzaOggetto += { slot: SlotKey[][];   // le alternative della definizione
 Concessione += { vale_se: "indossato"|"posseduto"|null }   StatisticaFonte += { vale_se }
 ```
 
-## Missioni (`/api/missioni`, D244–D255, revisione 0060)
+## Missioni (`/api/missioni`, D244–D267, revisioni 0060 e 0061)
 
 Tutto passa da `app/missioni.py`. Leggono tutti, ciascuno ciò che conosce (D250); scrive solo il Master (D246: 403 al
-giocatore). Errori: 404 se l'elemento non c'è (o il giocatore non lo conosce), 409 se un limite è raggiunto, una
-condizione non è spuntata, un finale è scaduto o la partecipazione è chiusa, 422 per dati non validi.
+giocatore), tranne le offerte di condivisione fra giocatori (D267). Errori: 404 se l'elemento non c'è (o il giocatore
+non lo conosce), 409 se un limite è raggiunto, una condizione non è spuntata, un finale è scaduto o la partecipazione è
+chiusa, 422 per dati non validi.
 
 ```ts
 Entita = {tipo: "pg"|"npc"|"creatura"|"gruppo"|"voce"|"mondo"|"nessuno"|"assente"; id: int|null; nome; presente: bool;
-          voce_tipo?}                 // "assente" = c'era e non c'è più (resta il nome di allora)
+          voce_tipo?}                 // "assente" = c'era e non c'è più (resta il nome di allora, D263)
 Ricompensa = {id; testo; voce: {id, nome, tipo}|null; rarita|null; rarita_nome; quantita: int|null; per_ciascuno: bool}
 Obiettivo = {id; testo; ordine; conteggio: int; conteggio_totale: int|null; segreto; rivelato; spuntato; spuntato_at}
 Finale = {id; titolo; descrizione; ordine; fallimento: bool; committente: Entita & {vivo: bool}; segreto; rivelato;
-          scadenza_s: int|null; secondi_rimasti: int|null; stato: "aperto"|"scaduto"|"raggiunto"; scadenza_vista;
+          scadenza_s: int|null; scade_a: int|null /* ora dell'orologio della campagna, D261 */;
+          secondi_rimasti: int|null /* da adesso */; calendario: {secondi}|null /* contratto, D261 */;
+          stato: "aperto"|"scaduto"|"raggiunto"; scadenza_vista;
           condizioni: int[] /* id degli obiettivi */; pronto: bool; ricompense: Ricompensa[];
           apre_missione: {id, titolo}|null}
-Partecipazione = {id; missione_id; titolare: Entita /* pg o gruppo */; stato: "aperta"|"chiusa"; aperta_at; chiusa_at;
+Partecipazione = {id; missione_id: int|null; missione_titolo /* di allora */; titolare: Entita /* pg, gruppo o assente */;
+          stato: "aperta"|"chiusa"; aperta_at; chiusa_at; aperta_ora; chiusa_ora|null /* orologio, D261 */;
           secondi_trascorsi; incassano: "apertura"|"chiusura"|null; capogruppo: {tipo, id, nome}|null;
+          successiva: "aperta"|"scartata"|null /* D259 */;
           obiettivi: Obiettivo[]; finali: Finale[]; finale_raggiunto: {id, titolo, fallimento}|null;
-          membri_apertura, membri_chiusura: {tipo, id, nome}[]; ricompense: Ricompensa[] /* vere */;
+          membri_apertura, membri_chiusura: {tipo /* o "assente" */, id|null, nome}[]; ricompense: Ricompensa[] /* vere */;
           resoconto?: {...} /* solo Master */}
 Missione = {id; titolo; rarita|null; rarita_nome; livello_consigliato|null; descrizione|null; origine: Entita;
           max_chiusure|null; max_per_titolare|null; pubblica; creata_at; chiusure: int; allegati: (Entita & {nota})[];
           obiettivi: Obiettivo[] /* modello */; finali: Finale[] /* modello */; partecipazioni: Partecipazione[];
-          conoscenza?: {id, pg, missione_id, obiettivo_id, finale_id, conosce}[] /* solo Master */}
-Avviso = {tipo: "finale_scaduto"|"nessun_finale_aperto"|"committente_morto"; evidente: bool; missione_id;
-          partecipazione_id; finale_id|null; testo}
+          conoscenza?: {id, pg: Entita|null, gruppo: Entita|null, missione_id, obiettivo_id, finale_id, conosce}[];
+          concessioni?: Concessione[] /* solo Master: ciò che concede finché è aperta, D253 */}
+Avviso = {tipo: "finale_scaduto"|"nessun_finale_aperto"|"committente_morto"|"missione_successiva"; evidente: bool;
+          missione_id; partecipazione_id; finale_id|null; apre_missione_id? /* missione_successiva */; testo}
+Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; decisa_at|null; partecipazione_id;
+          nata_id|null; missione: {id, titolo, rarita, rarita_nome, descrizione}|null; da: Entita; a: Entita}
 ```
 
-- `GET /api/missioni` → `{missioni: Missione[], avvisi?: Avviso[]}`. Il Master: tutte, con gli avvisi. Il giocatore: le
-  missioni che un suo PG conosce; di ognuna gli obiettivi e i finali conosciuti e solo le partecipazioni di cui un suo
-  PG è titolare; niente `resoconto` né `conoscenza`; `apre_missione` vuoto se la successiva non la conosce.
+- `GET /api/missioni` → `{missioni: Missione[], offerte: Offerta[], avvisi?: Avviso[], storico?: Partecipazione[],
+  ora_gioco?: int}`. Il Master: tutte, con gli avvisi, le partecipazioni chiuse di missioni eliminate (`storico`, D263)
+  e l'ora dell'orologio. Il giocatore: le missioni che un suo PG conosce; di ognuna gli obiettivi e i finali conosciuti
+  e solo le partecipazioni di cui un suo PG è titolare; niente `resoconto`, `conoscenza` né `concessioni`;
+  `apre_missione` vuoto se la successiva non la conosce; le offerte fatte o ricevute dai suoi PG.
 - `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
 - `GET /api/missioni/avvisi` (Master) → `{avvisi}`: un finale scaduto non ancora visto; nessun finale aperto
   (`evidente` se c'erano finali e sono scaduti tutti); il committente di un finale aperto morto (un PNG morto nella
-  partita della campagna) o sparito.
+  partita della campagna) o sparito; la missione successiva proposta da un finale raggiunto e non ancora decisa (D259).
 - `POST /api/missioni` (Master) `{titolo 1–120, rarita?, livello_consigliato? 1–10000, descrizione? ≤5000,
   origine?: {tipo: "pg"|"npc"|"mondo", id?}, max_chiusure? 1–999, max_per_titolare? 1–999, pubblica?, allegati?:
   [{tipo: "pg"|"npc"|"creatura"|"voce", id, nota? ≤200}] ≤50}` → 201 `Missione`. Allegati doppi si tengono una volta.
 - `PATCH /api/missioni/{id}` (Master): gli stessi campi, solo quelli indicati (`allegati` = l'elenco intero) → `Missione`.
-- `DELETE /api/missioni/{id}` (Master) → 204: con le sue partecipazioni, anche chiuse.
+- `DELETE /api/missioni/{id}` (Master) → 204: le partecipazioni aperte se ne vanno (e ciò che concedevano), le chiuse
+  restano nello `storico` con il titolo di allora (D263).
+- `PUT /api/missioni/{id}/concessioni` (Master) `{concessioni?: RigaIn[] (l'elenco intero), bonus?: BonusIn[]}` →
+  `Missione & {note}` (D253, D264): ciò che la missione concede a chi detiene una sua partecipazione aperta, con le
+  righe e i bonus di ogni fonte (vedi le concessioni). Sempre vincolate: `vincolata: false` → 422. Chi la detiene già le
+  riceve subito; chiusa o tolta la partecipazione, o uscito dal gruppo, smettono di valere.
 - `POST /api/missioni/{id}/partecipazioni` (Master) `{titolare: {tipo: "pg"|"gruppo", id}, incassano?}` → 201
-  `Missione & {partecipazione_id}`: obiettivi e finali modello copiati (condizioni e ricompense comprese, scadenze piene),
-  istantanea dei membri. `incassano` solo per un gruppo (422). 409 se un limite è raggiunto.
+  `Missione & {partecipazione_id}`: obiettivi e finali modello copiati (condizioni e ricompense comprese; ogni scadenza
+  è l'ora di adesso più `scadenza_s`; un obiettivo a conteggio già pieno nasce spuntato, D258), istantanea dei membri.
+  `incassano` solo per un gruppo (422). 409 se un limite è raggiunto.
 - `PATCH /api/missioni/partecipazioni/{pid}` (Master) `{incassano: "apertura"|"chiusura"|null}`; `DELETE …/{pid}` (Master)
   → `Missione`: annulla la partecipazione.
 - `POST /api/missioni/partecipazioni/{pid}/chiudi` (Master) `{finale_id, incassano?, ricompense?: RicompensaIn[]}` →
-  `Missione & {note: string[], successiva: int|null}`. 409 se la partecipazione è chiusa, il finale è scaduto, una sua
-  condizione non è spuntata, il finale non è un fallimento e `max_chiusure` è già raggiunto, o il titolare è un gruppo
-  il cui party è cambiato dall'apertura senza la scelta di chi incassa. Scrive `resoconto` = `{finale_id, finale,
-  fallimento, obiettivi, obiettivi_fatti, segreti: {obiettivi, finali}, segreti_rivelati: {obiettivi, finali},
-  finali_scaduti, secondi_impiegati, incassano: [{tipo, id, nome}], capogruppo}`. Se il finale apre una missione
-  successiva la apre per lo stesso titolare (`successiva`), o dice in `note` perché non si apre. Le ricompense non si
-  danno da sole.
-- `RicompensaIn = {testo? ≤200, voce_id?, rarita?, quantita? ≥1, per_ciascuno? (vero)}`: almeno un testo o una voce.
+  `Missione & {note: string[], consegne: Consegna[], successiva: {id, titolo}|null}`. 409 se la partecipazione è
+  chiusa, il finale è scaduto, una sua condizione non è spuntata, il finale non è un fallimento e `max_chiusure` è già
+  raggiunto, il titolare è un gruppo il cui party è cambiato dall'apertura senza la scelta di chi incassa, o c'è una
+  ricompensa «una sola» con una voce e il gruppo non ha un capogruppo PG. **Le ricompense con una voce arrivano davvero**
+  (D262): «per ciascuno» a ogni PG di chi incassa, «una sola» al capogruppo (o al PG titolare), con il `dai` del tipo di
+  voce (`richieste_catalogo.dai_voce`); un testo resta un testo. `Consegna = {ricompensa_id, voce_id, voce, a: {tipo, id,
+  nome}, consegnata: bool, note: string[]}`: ciò che non si è potuto dare resta con il motivo. Scrive `resoconto` =
+  `{finale_id, finale, fallimento, obiettivi, obiettivi_fatti, segreti: {obiettivi, finali}, segreti_rivelati:
+  {obiettivi, finali}, finali_scaduti, secondi_impiegati, incassano: [{tipo, id, nome}], capogruppo, consegne}`. Se il
+  finale apre una missione successiva **non la apre** (D259): `successiva` la nomina ed è un avviso.
+- `POST /api/missioni/partecipazioni/{pid}/successiva` (Master) `{apri: bool, incassano?}` → la missione successiva
+  (`Missione & {partecipazione_id: int|null}`): `apri` = la apre per lo stesso titolare com'è adesso (il Master può
+  averla ritoccata con `PATCH`), altrimenti la scarta. 409 se non c'è una successiva da decidere.
+- `RicompensaIn = {testo? ≤200, voce_id?, rarita?, quantita? ≥1, per_ciascuno? (vero)}`: almeno un testo o una voce;
+  `quantita` conta solo per una voce che si dà in più copie (un oggetto).
 - `POST /api/missioni/obiettivi` (Master) `{missione_id | partecipazione_id, testo 1–300, conteggio_totale?, conteggio?,
   segreto?}` → 201 `Missione & {obiettivo_id}`. `PATCH /api/missioni/obiettivi/{oid}` `{testo?, conteggio_totale?,
-  conteggio?, spuntato?, rivelato?, ordine?}`; `DELETE …/{oid}` → `Missione`. Il conteggio non spunta. Su una
+  conteggio?, spuntato?, rivelato?, ordine?}`; `DELETE …/{oid}` → `Missione`. In una partecipazione il conteggio che
+  arriva al numero spunta (D258); `spuntato: false` la toglie (e vince sul conteggio della stessa modifica). Su una
   partecipazione chiusa → 409.
 - `POST /api/missioni/finali` (Master) `{missione_id | partecipazione_id, titolo, descrizione?, fallimento?,
   committente?: {tipo: "pg"|"npc"|"mondo"|"nessuno", id?}, segreto?, scadenza_s? (secondi di gioco), apre_missione_id?,
   condizioni?: int[] (obiettivi dello stesso proprietario), ricompense?: RicompensaIn[]}` → 201 `Missione & {finale_id}`.
-  `PATCH /api/missioni/finali/{fid}`: gli stessi campi più `rivelato`, `secondi_rimasti` (il tempo che resta),
-  `scadenza_vista`, `ordine`; dare secondi a un finale scaduto lo riapre. `DELETE …/{fid}` → `Missione`.
-- `PUT /api/missioni/conoscenza` (Master) `{pg_id, missione_id | obiettivo_id | finale_id, conosce: true|false|null}` →
-  `Missione`: il PG conosce o non conosce l'elemento; `null` torna alla regola di partenza (titolari, chi l'ha aperta,
-  tutti se pubblica; i segreti nessuno finché non sono rivelati).
+  `PATCH /api/missioni/finali/{fid}`: gli stessi campi più `rivelato`, `secondi_rimasti` (la scadenza diventa adesso
+  più questi secondi; 0 = scade adesso), `scadenza_vista`, `ordine`; dare secondi a un finale scaduto lo riapre.
+  `DELETE …/{fid}` → `Missione`.
+- `PUT /api/missioni/conoscenza` (Master) `{pg_id | gruppo_id, missione_id | obiettivo_id | finale_id, conosce:
+  true|false|null}` → `Missione`: il PG, o i membri del gruppo (D266), conoscono o non conoscono l'elemento; `null`
+  torna alla regola di partenza (titolari, chi l'ha aperta, tutti se pubblica; i segreti nessuno finché non sono
+  rivelati). La riga del PG vince su quella del suo gruppo.
+- `POST /api/missioni/partecipazioni/{pid}/condividi` (il giocatore di un PG titolare, o membro del gruppo titolare;
+  anche il Master) `{da_pg_id, a_pg_id}` → 201 `Offerta` (D267). 404 se `da_pg_id` non è suo o non tiene la
+  partecipazione; 422 se `a_pg_id` è dello stesso giocatore; 409 se la partecipazione è chiusa, se c'è già un'offerta
+  aperta per quel PG o se quel PG la tiene già.
+- `GET /api/missioni/offerte` → `{offerte: Offerta[]}` (il Master tutte, il giocatore quelle dei suoi PG).
+- `POST /api/missioni/offerte/{oid}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta`: accetta o rifiuta il giocatore
+  del PG che la riceve, ritira chi l'ha fatta (il Master tutto; 404 agli altri; 409 se è già chiusa). Accettata nasce la
+  partecipazione del PG (`nata_id`), entro i limiti della missione (409), copiata da quella di chi la offre: ciò che lui
+  conosce arriva visibile, il resto come segreto non rivelato; il progresso si rifà; le scadenze sono le stesse.
 - `POST /api/missioni/proposte` (ogni utente; il giocatore per un suo PG, 404 altrimenti) `{pg_id, titolo, descrizione?,
   rarita?, livello_consigliato?, motivazione? ≤2000}` → 201 `Ticket` (`decisione_tipo: "missione"`, D254), con i tetti
   delle richieste. Accettata (anche modificata) da `POST /api/tickets/{id}/decisione`: nasce la missione con origine il
   PG e una partecipazione aperta per lui; `esito.risultato` = `{missione_id, partecipazione_id, titolo, pg_id}`.
-- **Il tempo** (D248): `POST /api/tempo/avanza` (e ogni altra strada di `tempo.avanza_tempo`: riposo, fine turno sulla
-  scheda, «Turno successivo» dell'incontro) fa crescere `secondi_trascorsi` e scalare le scadenze dei finali aperti di
-  ogni partecipazione aperta il cui titolare è fra chi il tempo lo passa (il PG, o un membro del gruppo), una volta per
-  chiamata.
+- **L'orologio della campagna** (D261): `POST /api/tempo/avanza` e `POST /api/forge/party/rest` lo fanno avanzare dei
+  loro secondi, il «Turno successivo» di un incontro di 6, lo scontro strutturato di 6 per ogni round passato; la fine
+  turno sulla scheda no. Ogni volta che avanza i finali la cui ora di scadenza è passata sono scaduti.
+  `GET /api/tempo/orologio` (Master) → `{ora_gioco, calendario: {secondi}}` (il calendario è un contratto).
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.

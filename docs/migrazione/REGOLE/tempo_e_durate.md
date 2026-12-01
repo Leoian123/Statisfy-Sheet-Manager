@@ -12,6 +12,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Il tempo non passa da solo: niente timer, niente processi in background, nessun uso dell'ora reale (D15). — test: nessuno
 - Una sola operazione fa passare il tempo, `avanza_tempo`: un insieme di portatori, una durata in secondi, un contesto. Vale per i portatori scelti, non per il mondo: due personaggi possono passare lo stesso tempo in contesti diversi (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
 - Tutto ciò che dipende dal tempo reagisce a quell'operazione. Ogni reazione è una funzione a sé, e se ne aggiungono altre senza toccare l'operazione (D15). — test: `test_risorse.py::test_reaction_registry_accepts_new_reactions`
+- Accanto al tempo dei portatori la campagna ha **un orologio unico**, l'«adesso» del mondo, uguale per tutti (D261). Avanza con il tempo del tavolo: «Il tempo passa» e il «Riposo del gruppo» del Master, il «Turno successivo» di un incontro, ogni round dello scontro strutturato; la fine turno sulla plancia di un PG no. Ci leggono le scadenze delle missioni; un calendario (giorni, mesi, stagioni) è un contratto. Vedi [missioni](missioni.md). — test: `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove`
 
 ### Chi fa passare il tempo
 

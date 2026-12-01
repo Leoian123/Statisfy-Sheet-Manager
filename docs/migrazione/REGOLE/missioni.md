@@ -1,7 +1,7 @@
 # Missioni
 
-Le regole delle missioni così come valgono oggi (passo 1: il programma, senza le schermate). Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md), le scelte tecniche sono 3850–3881.
-I test sono in `backend/tests/`.
+Le regole delle missioni così come valgono oggi (passi 1 e 1b: il programma, senza le schermate). Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md), le scelte tecniche sono 3850–3881 (passo 1) e 3882–3949 (passo 1b).
+I test sono in `backend/tests/` (`test_missioni.py`, `test_missioni_1b.py`).
 
 Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo che passa → tempo e durate; le richieste di decisione → richieste; concessioni e fonti → fonti e concessioni.
 
@@ -13,12 +13,14 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 - Ogni titolare che prende la missione ha la sua partecipazione; il titolare è un PG o un gruppo. Gilde e regni arrivano con le loro entità (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - All'apertura gli obiettivi e i finali della definizione si copiano nella partecipazione; da lì ogni partecipazione ha i suoi, e spuntarne uno non tocca la definizione né le altre (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - Una missione dice quante partecipazioni si possono chiudere con un finale che non è un fallimento (la taglia: una) e quante volte lo stesso titolare la può prendere (la chiamata alle armi: una). Vuoto = senza limite. Raggiunto un limite, aprirne o chiuderne un'altra con successo è rifiutato (D244). — test: `test_missioni.py::test_d244_i_due_limiti`
+- Il fallimento non consuma la missione: il limite delle chiusure conta solo i finali riusciti (chi fallisce la taglia la lascia agli altri); il limite per lo stesso titolare conta tutte le sue partecipazioni, anche fallite (D256). — test: `test_missioni_1b.py::test_d256_il_fallimento_non_consuma_la_missione`
+- Un obiettivo aggiunto alla definizione dopo va solo alle partecipazioni che si aprono dopo; per darlo a chi la ha già, il Master lo aggiunge alla sua partecipazione (D260). — test: `test_missioni_1b.py::test_d260_l_obiettivo_nuovo_del_modello_va_solo_alle_nuove`
 - Le quest scritte sulle schede e quelle della campagna non ci sono più e non si convertono (D59). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`, `test_missioni.py::test_revisione_0060_avanti_e_indietro`
 
 ## Obiettivi
 
 - Il Master aggiunge obiettivi in corso d'opera, alla definizione o a una sola partecipazione (D245). — test: `test_missioni.py::test_d245_obiettivi_in_corso_d_opera_conteggio_e_segreto`
-- Un obiettivo può avere un conteggio («2 di 3»); il conteggio non lo spunta: spunta il Master (D245, D246). — test: `test_missioni.py::test_d245_obiettivi_in_corso_d_opera_conteggio_e_segreto`
+- Un obiettivo può avere un conteggio («2 di 3»); arrivato al numero («3 di 3») l'obiettivo è spuntato, anche quando nasce già pieno; il Master può sempre togliere la spunta (D245, D258). — test: `test_missioni.py::test_d245_obiettivi_in_corso_d_opera_conteggio_e_segreto`, `test_missioni_1b.py::test_d258_il_conteggio_pieno_spunta_e_il_master_toglie`
 - Un obiettivo segreto è nascosto ai titolari finché il Master non lo rivela (D245). — test: `test_missioni.py::test_d245_obiettivi_in_corso_d_opera_conteggio_e_segreto`
 
 ## Il Master e il committente
@@ -29,26 +31,29 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 ## Finali
 
 - Una missione può avere più finali, alternativi, ognuno con le sue condizioni (obiettivi da spuntare), il suo committente e le sue ricompense probabili, visibile o segreto (D247). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
-- Una partecipazione si chiude con un finale solo quando le sue condizioni sono tutte spuntate; la chiude il Master (D247, D252). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
+- Una partecipazione si chiude con un finale solo quando le sue condizioni sono tutte spuntate: il finale è «pronto», e la chiude il Master, che alla chiusura sceglie le ricompense vere (D247, D252, D257). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`, `test_missioni_1b.py::test_d257_pronto_e_chiude_il_master`
 - Anche il fallimento è un finale (D247). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
-- Un finale può aprire la missione successiva per lo stesso titolare (D247). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
+- Un finale può proporre la missione successiva (D247). Chiusa la partecipazione con quel finale, la successiva non si apre da sola: è un avviso per il Master («è pronta la missione successiva»), che la apre per lo stesso titolare, anche dopo averla ritoccata, o la scarta (D259). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`, `test_missioni_1b.py::test_d259_la_successiva_la_conferma_il_master`
 - Una partecipazione chiusa non cambia più (D252). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
 
 ## Il tempo
 
-- Un finale può avere una scadenza in tempo di gioco, che scala con il tempo che passa per il titolare: una volta per ogni passaggio, anche se il tempo passa per più membri del party (D248). — test: `test_missioni.py::test_d248_il_tempo_e_di_un_finale_una_volta_per_passaggio`
-- Il tempo che passa per chi non è titolare non scala la missione (D248). — test: `test_missioni.py::test_d248_solo_i_titolari`
-- Alla scadenza si chiude solo quel finale, «scaduto»; niente fallisce da solo (D248). — test: `test_missioni.py::test_d248_il_tempo_e_di_un_finale_una_volta_per_passaggio`
-- Il Master è avvisato di un finale scaduto; se non resta nessun finale aperto l'avviso è più evidente. Il Master aggiunge un finale, ridà tempo o fa fallire la missione (D248). — test: `test_missioni.py::test_d248_il_tempo_e_di_un_finale_una_volta_per_passaggio`
+- La campagna ha un solo orologio di gioco, uguale per tutti (D261). Lo fanno avanzare il Master quando fa passare il tempo («Il tempo passa», il «Riposo del gruppo»), il «Turno successivo» di un incontro (6 secondi) e ogni round dello scontro strutturato (6 secondi a round, non a turno). La fine turno sulla plancia di un PG no: è il turno di un solo personaggio. — test: `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove`
+- Un finale può avere una scadenza in tempo di gioco: all'apertura diventa un'ora dell'orologio (adesso più la durata), la stessa per chiunque faccia passare il tempo (D248, D261). — test: `test_missioni.py::test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna`, `test_missioni.py::test_d248_d261_la_scadenza_e_la_stessa_per_chiunque_faccia_passare_il_tempo`
+- Alla scadenza si chiude solo quel finale, «scaduto»; niente fallisce da solo. Si controlla ogni volta che l'orologio si muove (D248, D261). — test: `test_missioni.py::test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna`
+- Il Master è avvisato di un finale scaduto; se non resta nessun finale aperto l'avviso è più evidente. Il Master aggiunge un finale, ridà tempo (da adesso) o fa fallire la missione (D248). — test: `test_missioni.py::test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna`, `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove`
+- **Contratto**: un calendario unico (giorni, mesi, stagioni) sopra l'orologio (D261). — test: `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove` (solo il punto in cui entrerà)
 
 ## Il committente che muore
 
-- Se il committente di un finale aperto muore o non c'è più, il Master è avvisato e sceglie se lo eredita qualcuno o se il finale fallisce (D249). — test: `test_missioni.py::test_d249_il_committente_che_muore`
+- Se il committente di un finale aperto muore o non c'è più, il Master è avvisato e sceglie se lo eredita qualcuno o se il finale fallisce (D249). — test: `test_missioni.py::test_d249_il_committente_che_muore`, `test_missioni_1b.py::test_d265_il_committente_pg_eliminato_e_l_avviso_di_oggi`
+- Un PG non muore per sempre: è un gioco in stile MMORPG. **Contratto**: la morte definitiva di un PG entrerà dove oggi entra la sua eliminazione: l'avviso del committente sparito, le sue partecipazioni, i suoi legami (D265). — test: `test_missioni_1b.py::test_d265_il_committente_pg_eliminato_e_l_avviso_di_oggi` (il punto di oggi)
 
 ## Chi conosce
 
 - Una missione la conoscono i suoi titolari, chi l'ha aperta e, se è pubblica, tutti; un obiettivo o un finale chi conosce la missione e ne è titolare, salvo i segreti (D250). — test: `test_missioni.py::test_d250_chi_conosce`
 - Il Master dice per un PG che conosce o non conosce una missione, un obiettivo o un finale: la taglia la conoscono tutti tranne lui (D250). — test: `test_missioni.py::test_d250_chi_conosce`
+- Lo stesso per i membri di un gruppo: una missione, un obiettivo o un finale si fanno conoscere a tutto un gruppo; quello che il Master dice per un PG vale più di quello che dice per il suo gruppo. Domani anche una gilda o un regno (D266). — test: `test_missioni_1b.py::test_d266_una_missione_si_fa_conoscere_a_un_gruppo`
 - Al giocatore non arriva nulla di ciò che i suoi PG non conoscono, nemmeno che esiste (D250). — test: `test_missioni.py::test_d250_chi_conosce`, `test_hardening.py::test_campaign_quests_not_leaked`
 
 ## Chi incassa
@@ -61,12 +66,22 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 
 - Le ricompense di un finale sono probabili: un indizio, con la rarità e che cosa (un testo o una voce del catalogo) (D252). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - Alla chiusura il Master registra le ricompense vere; il programma registra obiettivi fatti, segreti rivelati, finali scaduti, tempo impiegato e chi incassa (D252). — test: `test_missioni.py::test_d252_ricompense_vere_e_resoconto`
-- Il programma non dà le ricompense da sé: le dà il Master (D252). — test: `test_missioni.py::test_d252_ricompense_vere_e_resoconto`
+- Le ricompense vere che sono una voce del catalogo (un oggetto, un titolo, un talento, uno status, un'abilità…) arrivano davvero alla chiusura: «per ciascuno» a ogni PG di chi incassa, «una sola» al capogruppo (un PG) o al PG titolare; un testo resta un testo. Ciò che non si può dare (lo ha già, non si dà a un personaggio) resta registrato con il motivo (D262). — test: `test_missioni.py::test_d252_ricompense_vere_e_resoconto`, `test_missioni_1b.py::test_d262_le_ricompense_si_consegnano`
 - **Contratto**: la valutazione degli sforzi (Master, poi un modello) e una base suggerita di rarità ed esperienza (D252). — test: nessuno
 
 ## Concessioni temporanee
 
-- **Da fare**: finché è aperta, una missione concede passive o condizioni a chi vi partecipa, con la durata «finché l'origine lo mantiene» (D253). Oggi il programma sa chi detiene una missione aperta. — test: `test_missioni.py::test_d253_chi_detiene_una_missione_aperta` (solo chi la detiene)
+- Finché una sua partecipazione è aperta, una missione concede passive e status a chi la detiene (il PG titolare, i membri del gruppo titolare), con la durata «finché l'origine lo mantiene»: chiusa o tolta la partecipazione, o uscito dal gruppo il membro, smettono di valere; chi entra nel gruppo li riceve (D253, D124). — test: `test_missioni.py::test_d253_chi_detiene_una_missione_aperta`, `test_missioni_1b.py::test_d264_d253_la_missione_concede_finche_e_aperta`
+- La missione è una fonte di concessioni che non è una voce del catalogo; ciò che concede vale solo finché la mantiene, non si consegna (D264). — test: `test_missioni_1b.py::test_d264_d253_la_missione_concede_finche_e_aperta`
+
+## La storia
+
+- Eliminati un PG, un gruppo o una missione, le partecipazioni chiuse e i loro resoconti restano, con i nomi di allora; quelle aperte se ne vanno con loro (D263). — test: `test_missioni_1b.py::test_d263_le_partecipazioni_chiuse_restano_come_storia`
+
+## Condividere
+
+- Un giocatore può offrire una missione che un suo PG tiene al PG di un altro giocatore; quello la accetta (o la rifiuta) e ha la sua partecipazione, entro i limiti della missione, con il progresso da rifare e le stesse scadenze (D267). — test: `test_missioni_1b.py::test_d267_condividere_solo_cio_che_si_conosce`
+- Si condivide solo ciò che chi la offre conosce: il resto arriva come un segreto non ancora rivelato, che il Master vede e può rivelare (D267). — test: `test_missioni_1b.py::test_d267_condividere_solo_cio_che_si_conosce`
 
 ## Chi propone
 
