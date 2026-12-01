@@ -18,7 +18,7 @@ from app import abilita, catalogo, config, status
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, CategoriaSkill, Character, Dio, IncantesimoSfera, Sfera, Voce
+from app.models import Abilita, Character, Dio, IncantesimoSfera, Sfera, Voce
 from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import SKILL, save
@@ -540,7 +540,6 @@ def test_revision_on_an_empty_db(tmp_path):
         assert revisione().semina(c) == {"categorie": 0, "conoscenze": 0}
     assert verifica(eng) == []
     eng.dispose()
-    assert CategoriaSkill.__tablename__ == "categoria_skill"
 
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.

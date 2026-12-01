@@ -95,11 +95,12 @@ def test_campaign_quests_not_leaked(client, p1):
 
 # 11 — le pagine fissate degli altri non scavalcano le proprie
 def test_others_pins_do_not_float(client, p1, p2):
-    mine = page(client, p1, title="mia").json()
+    # le fissate degli altri sono più vecchie: se salissero in cima, starebbero sopra la mia pagina non fissata
     for i in range(3):
         page(client, p2, title=f"SPAM {i}", visibility="gruppo", pinned=True)
+    mine = page(client, p1, title="mia").json()
     items = client.get(J, headers=p1).json()["items"]
-    assert items[0]["title"] in ("SPAM 2", "mia") and [x["id"] for x in items].index(mine["id"]) <= 3
+    assert items[0]["id"] == mine["id"] and {x["title"] for x in items[1:4]} == {"SPAM 0", "SPAM 1", "SPAM 2"}
     page(client, p1, title="mia fissata", pinned=True)
     assert client.get(J, headers=p1).json()["items"][0]["title"] == "mia fissata"
 

@@ -35,8 +35,6 @@ def test_non_finite_numbers_rejected_everywhere(client, master, literal):
     kid = cid(client, master, "Kelvin")
     url = f"/api/characters/{kid}"
     for body in (f'{{"resources":{{"hp":{literal},"mp":1,"sp":1}}}}',
-                 f'{{"item_bonus":{{"hp":{literal}}}}}',
-                 f'{{"equip":{{"difesa":{literal}}}}}',
                  f'{{"exp_pct":{literal}}}'):
         r = raw_post(client, url, master, body, method="PATCH")
         assert r.status_code == 422, (body, r.status_code, r.text)
@@ -67,7 +65,7 @@ def test_huge_correction_values(client, master, codice):
 
 def test_huge_ints_in_master_patch(client, master):
     kid = cid(client, master, "Kelvin")
-    for body in ({"level": 10 ** 20}, {"corone": 10 ** 20}, {"scellini": 2 ** 63}, {"level": 0}, {"corone": -1}):
+    for body in ({"level": 10 ** 20}, {"level": 2 ** 63}, {"exp_pct": 10 ** 20}, {"level": 0}, {"exp_pct": -1}):
         r = client.patch(f"/api/characters/{kid}", headers=master, json=body)
         assert r.status_code == 422, (body, r.status_code, r.text)
     assert client.get(f"/api/characters/{kid}", headers=master).status_code == 200

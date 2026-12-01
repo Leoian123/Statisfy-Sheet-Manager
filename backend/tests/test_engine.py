@@ -476,7 +476,7 @@ def test_copy_last_enemy_ability():
     E.act(s, {"attore": "n1", "abilita": "Morso", "bersagli": ["p2"], "forza": True}, random.Random(1))
     hp = s["combattenti"]["n2"]["hp"]
     use(s, "Copia", ["n1"])
-    assert s["combattenti"]["n2"]["hp"] < hp or s["combattenti"]["n1"]["hp"] < 1000
+    assert s["combattenti"]["n1"]["hp"] < 1000  # la copia del Morso colpisce n1, il bersaglio scelto
 
 
 def test_rolls_requested_in_preview():

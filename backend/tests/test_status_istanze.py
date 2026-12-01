@@ -544,7 +544,7 @@ def test_adding_creatures_and_undo_keep_exemplars_in_step(client, master):
         assert sorted(c.voce.nome for c in db.scalars(select(Creatura))) == ["Lupo", "Orso"]  # la voce resta: non si cancella
 
 
-def test_simulator_and_sheet_do_not_save_creatures(client, master):
+def test_the_estimate_on_a_spoken_creature_saves_no_creature(client, master):
     """Una creatura «a voce» (inventata sul momento, D224) è solo numeri: la stima non salva esemplari né specie."""
     r = client.post("/api/gesto", json={"chi": {"tipo": "pg", "id": 1},
                                         "bersagli": [{"tipo": "voce", "nome": "Lupo", "livello": 20, "rarita": "Raro"}]},

@@ -415,9 +415,9 @@ def test_a_status_that_applies_itself_on_expiry(client, master):
         arriva(SFORTUNA, 50, SFORTUNA, False)]
 
 
-def test_all_in_used_again_after_the_master_cleared_the_cooldown(client, master, azzardo):
-    """§8.4, la ricarica tolta dal Master: a 3600 All In di nuovo; a 3660 scade, e il Debito già addosso (82800
-    secondi rimasti) prende la durata più lunga, 86400."""
+def test_a_new_debt_on_an_existing_one_keeps_the_longest_duration(client, master, azzardo):
+    """§8.4: a 3600 All In di nuovo (lo status dato a mano: nessuna ricarica in gioco); a 3660 scade, e il Debito già
+    addosso (82800 secondi rimasti) prende la durata più lunga, 86400."""
     az, de = azzardo
     dai_status(az, 60)
     passa(client, master, 60)

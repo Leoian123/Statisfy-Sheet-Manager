@@ -69,25 +69,29 @@ def test_roll_with_mods_total(client, p1, monkeypatch):
 def test_invalid_mods(client, p1):
     kid = kelvin_id(client, p1)
     url = f"/api/table/characters/{kid}/rolls"
+    dom = titolo_id(client, p1, kid, "Domatore delle Epoche")  # un titolo vero: a fallire è la regola indicata
     bad = [
         {"kind": "Incantesimo", "name": "Domare", "mod": 1},          # tipo non ammesso
         {"kind": "Skill", "name": "Domare", "mod": 1},                # la skill della scheda: non si allega più (D59)
         {"kind": "Skill attiva", "name": "Comando: Battaglia", "mod": 1},
         {"kind": "Abilità", "name": "Domare", "mod": 1},              # un'abilità si indica con l'id, non con il nome
         {"kind": "Abilità", "istanza_id": 999999, "mod": 1},          # un'istanza che non esiste
-        {"kind": "Titolo", "name": "Volare", "mod": 1},               # non nella scheda
-        {"kind": "Titolo", "name": "Segugio", "mod": 1},              # nome di un altro tipo
-        {"kind": "Titolo", "name": "Domatore delle Epoche", "mod": 1000},   # fuori intervallo
-        {"kind": "Titolo", "name": "Domatore delle Epoche", "mod": -1000},
-        {"kind": "Titolo", "name": "Domatore delle Epoche", "mod": 1.5},    # non intero
+        {"kind": "Titolo", "name": "Domatore delle Epoche", "mod": 1},  # un titolo si indica con l'id, non con il nome
+        {"kind": "Titolo", "titolo_id": 999999, "mod": 1},            # un titolo che Kelvin non possiede
+        {"kind": "Titolo", "titolo_id": dom, "mod": 1000},            # fuori intervallo
+        {"kind": "Titolo", "titolo_id": dom, "mod": -1000},
+        {"kind": "Titolo", "titolo_id": dom, "mod": 1.5},             # non intero
         {"kind": "Fortuna", "name": "Bonus Fortuna sui tiri", "mod": 3},  # Kelvin non ha LCK
-        {"kind": "Titolo", "name": "Domatore delle Epoche"},          # mod mancante
+        {"kind": "Titolo", "titolo_id": dom},                         # mod mancante
     ]
     for m in bad:
         r = client.post(url, headers=p1, json={"call": "sopra", "mods": [m]})
         assert r.status_code == 422, (m, r.text)
         assert isinstance(r.json()["detail"], str)
     assert client.get("/api/table/rolls", headers=p1).json() == []
+    # lo stesso titolo con un modificatore valido si allega: i casi sopra falliscono per la loro regola
+    r = client.post(url, headers=p1, json={"call": "sopra", "mods": [{"kind": "Titolo", "titolo_id": dom, "mod": 1}]})
+    assert r.status_code == 201, r.text
 
 
 def test_fortuna_for_dante(client, master):

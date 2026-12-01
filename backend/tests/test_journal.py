@@ -78,10 +78,13 @@ def test_cannot_attach_foreign_things(client, p1, p2, master):
     assert new(client, p1, attachments=[{"kind": "roll", "ref": str(eric_roll["id"])}]).status_code == 422
     # PG di un altro giocatore
     assert new(client, p1, char_id=eid_).status_code == 404
-    # oggetto che Kelvin non ha
-    assert new(client, p1, char_id=kid, attachments=[{"kind": "item", "ref": "Spada di nessuno"}]).status_code == 422
-    # oggetto senza PG scelto
-    assert new(client, p1, attachments=[{"kind": "title", "ref": "Qualsiasi"}]).status_code == 422
+    # un oggetto vero, ma di Eric: Kelvin non lo ha
+    di_eric = dai_oggetto(client, eid_, "Lanterna di Eric")
+    assert new(client, p1, char_id=kid, attachments=[{"kind": "item", "ref": str(di_eric)}]).status_code == 422
+    # un oggetto di Kelvin, ma senza PG scelto
+    di_kelvin = dai_oggetto(client, kid)
+    assert new(client, p1, attachments=[{"kind": "item", "ref": str(di_kelvin)}]).status_code == 422
+    assert new(client, p1, char_id=kid, attachments=[{"kind": "item", "ref": str(di_kelvin)}]).status_code == 201
     # ref non numerici o enormi per i tiri
     for ref in ("abc", "-1", "0", str(2 ** 70)):
         assert new(client, p1, attachments=[{"kind": "roll", "ref": ref}]).status_code == 422, ref
@@ -143,13 +146,18 @@ def test_filters_pin_and_search(client, p1):
 
 
 def test_patch_version_conflict_and_fields(client, p1):
-    e = new(client, p1).json()
+    kid = char_id(client, p1, "Kelvin")
+    iid = dai_oggetto(client, kid)
+    e = new(client, p1, char_id=kid, attachments=[{"kind": "item", "ref": str(iid)}]).json()
     r = client.patch(f"{J}/{e['id']}", json={"version": e["version"], "title": "Nuovo", "pinned": True, "tags": ["A"]}, headers=p1)
     assert r.status_code == 200 and r.json()["title"] == "Nuovo" and r.json()["tags"] == ["a"]
     assert client.patch(f"{J}/{e['id']}", json={"version": e["version"], "title": "Vecchio"}, headers=p1).status_code == 409
     assert client.patch(f"{J}/{e['id']}", json={"title": "   "}, headers=p1).status_code == 422
     # togliere il PG: gli allegati già salvati restano (sono istantanee)
-    assert client.patch(f"{J}/{e['id']}", json={"char_id": None}, headers=p1).status_code == 200
+    r = client.patch(f"{J}/{e['id']}", json={"char_id": None}, headers=p1)
+    assert r.status_code == 200, r.text
+    assert r.json()["char_id"] is None and [(a["kind"], a["ref"], a["label"]) for a in r.json()["attachments"]] == [
+        ("item", str(iid), "Diario di caccia")]
 
 
 def test_attachables(client, p1, p2):
@@ -182,7 +190,7 @@ def test_entry_cap(client, p1, monkeypatch):
     assert new(client, p1).status_code == 422
 
 
-def test_survives_character_deletion_shape(client, p1):
+def test_an_attachment_survives_the_item_leaving_the_inventory(client, p1):
     """Gli allegati sono istantanee: la pagina si legge anche se l'oggetto esce dall'inventario."""
     kid = char_id(client, p1, "Kelvin")
     iid = dai_oggetto(client, kid)

@@ -285,7 +285,7 @@ def test_database_keeps_a_branch_on_the_same_bearer(client, master):
         db.rollback()
 
 
-def test_a_second_branch_after_a_closed_cycle_has_no_warning(client, master):
+def test_a_second_branch_on_one_cycle_warns_and_one_after_relearning_does_not(client, master):
     spada = nuova(client, master, "skill", "Spada")
     iaido = nuova(client, master, "skill", "Spada: Iaido", deriva_da_id=spada)
     scherma = nuova(client, master, "skill", "Spada: Scherma", deriva_da_id=spada)

@@ -358,7 +358,9 @@ def test_services_do_not_import_routers_and_only_one_module_touches_forge_entrie
     assert "select(Abilita" not in testo and "db.get(Dio" not in testo and "catalogo.trova" not in testo
 
 
-def test_accepted_miracle_request_writes_the_library_through_the_service(client, master):
+def test_library_service_refuses_an_unknown_ability_or_kind(client, master):
+    """La richiesta di miracolo accettata che scrive la libreria è provata in test_passo7d
+    (test_player_forge_wizard_sends_a_miracle_request); qui il servizio rifiuta ciò che non esiste."""
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(ForgeEntry)) == 0
         with pytest.raises(libreria_forgia.VoceNonValida):

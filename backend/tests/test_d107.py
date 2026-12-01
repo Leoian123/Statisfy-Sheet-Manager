@@ -10,6 +10,8 @@
 from pathlib import Path
 
 from alembic import command
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, create_engine, inspect, select, update
 
@@ -237,9 +239,15 @@ def test_revision_0031_is_idempotent_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         rev_ctx = _config(c)
         command.downgrade(rev_ctx, rev.down_revision)
-    with eng.connect() as c:
+    with eng.begin() as c:                                                       # le due funzioni, rieseguite a mano
         assert TOLTE_PG <= set(_colonne(c, "characters")) and TOLTE_PNG <= set(_colonne(c, "npcs"))
-        command.downgrade(_config(c), rev.down_revision)                         # rieseguita non fa nulla
+        with Operations.context(MigrationContext.configure(c)):
+            rev.downgrade()                                                      # le colonne ci sono già: non fa nulla
+            assert TOLTE_PG <= set(_colonne(c, "characters")) and TOLTE_PNG <= set(_colonne(c, "npcs"))
+            rev.upgrade()
+            rev.upgrade()                                                        # le colonne non ci sono più: non fa nulla
+            assert not TOLTE_PG & set(_colonne(c, "characters")) and not TOLTE_PNG & set(_colonne(c, "npcs"))
+            rev.downgrade()
     with eng.connect() as c:
         command.upgrade(_config(c), "head")
     with eng.connect() as c:
@@ -326,8 +334,6 @@ def test_revision_0035_back_and_forth(client, master):
 
 
 def test_revision_0035_is_idempotent_on_an_empty_db(tmp_path):
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
     url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
     assert prepara(url)["a"] == ultima_revisione()
     eng = create_engine(url)

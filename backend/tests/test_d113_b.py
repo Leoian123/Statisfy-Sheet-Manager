@@ -8,7 +8,6 @@
   valore derivato, scritto in codice o come dato; l'Evasione con due termini; il divisore 0;
 - **D116**: il tetto di critico e blocco lo cambia chiunque (un titolo, uno status, una specializzazione).
 """
-import re
 from pathlib import Path
 
 import pytest
@@ -116,7 +115,8 @@ def test_every_collected_modifier_says_which_effect_it_is():
 
 def test_the_eight_d17_cases_live_with_a_title_and_a_status(client, master):
     """Dal vivo: un titolo concede la passiva «imposta divisore 50» (effetto permanente), gli status sono effetti in
-    corso."""
+    corso; nel caso 8 la seconda passiva il personaggio la conosce direttamente. Nessun caso speciale per nome: sono
+    solo righe di `modificatore`."""
     did = pg_id(client, master, "Dante")
     imposta_stat(client, master, did, "LCK", 1500)
     bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
@@ -124,14 +124,16 @@ def test_the_eight_d17_cases_live_with_a_title_and_a_status(client, master):
     passiva = nuova(client, master, "passiva", "Mano del giocatore", modificatori=[div(50)])
     tid = titolo(client, master, "Giocatore d'azzardo", concessioni=[{"oggetto_id": passiva, "vincolata": True}])["id"]
     dai_titolo(client, master, did, tid)
-    assert bf()["value"] == 30                                                       # 2
+    assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"                     # 2
     all_in = nuovo_status(client, master, "Tutto sul tavolo", [div(1)])["id"]
     ist = applica(client, master, did, all_in)
     d = bf()                                                                         # 3
     assert d["value"] == 1500
     [s] = d["modificatori"]["scartati"]
-    assert (s["effetto_tipo"], s["motivo"]) == ("permanente", "un effetto in corso prevale su uno permanente: Tutto sul tavolo")
-    assert [x["effetto_tipo"] for x in d["modificatori"]["applicati"]] == ["in_corso"]
+    assert (s["origine"], s["effetto_tipo"], s["valore"], s["motivo"]) == (
+        "abilita", "permanente", 50, "un effetto in corso prevale su uno permanente: Tutto sul tavolo")
+    assert [(x["nome"], x["effetto_tipo"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [
+        ("Tutto sul tavolo", "in_corso", "= 1")]
     togli(client, master, ist)
     assert bf()["value"] == 30                                                       # 4
     a = applica(client, master, did, nuovo_status(client, master, "Più venti", [pct_fortuna(20)])["id"])
@@ -143,7 +145,11 @@ def test_the_eight_d17_cases_live_with_a_title_and_a_status(client, master):
     assert bf()["value"] == pytest.approx(2250)                                      # 6
     togli(client, master, c)
     dieci = applica(client, master, did, nuovo_status(client, master, "Dieci", [div(10)])["id"])
-    assert bf()["value"] == 150                                                      # 7
+    d = bf()
+    assert d["value"] == 150                                                         # 7
+    assert {(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]} == {
+        ("Tutto sul tavolo", "vince l'ultimo attivato: Dieci"),
+        ("Mano del giocatore", "un effetto in corso prevale su uno permanente: Dieci")}
     togli(client, master, ist), togli(client, master, dieci)
     # 8: due effetti permanenti; la passiva «imposta 25» il personaggio la riceve dopo quella del titolo
     dai(client, master, nuova(client, master, "passiva", "Mano più fine", modificatori=[div(25)]), pid=did)
@@ -151,16 +157,6 @@ def test_the_eight_d17_cases_live_with_a_title_and_a_status(client, master):
     assert d["value"] == 60
     assert [(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]] == [
         ("Mano del giocatore", "vince l'ultimo attivato: Mano più fine")]
-
-
-def test_no_source_uses_the_old_words_for_effects():
-    """«Effetto attivo/passivo» e «fonte attiva/passiva» per un modificatore non si dicono più (D113 §2): lo stesso
-    controllo di tests/test_d112_parole.py, qui solo per queste parole."""
-    vietate = re.compile(r"effett[oi]\s+(?:attiv|passiv)[oi]|font[ei]\s+(?:attiv|passiv)[ae]", re.IGNORECASE)
-    app = Path(__file__).resolve().parent.parent / "app"
-    trovate = [f"{f.name}: {m.group(0)}" for f in app.rglob("*.py") for m in vietate.finditer(f.read_text(encoding="utf-8"))]
-    assert trovate == []
-    assert not hasattr(calcolo, "MOTIVO_ATTIVO") and calcolo.MOTIVO_IN_CORSO == "un effetto in corso prevale su uno permanente"
 
 
 # ---------------------------------------------------------------- la revisione 0037
@@ -411,12 +407,3 @@ def test_a_cap_raised_by_a_title_a_status_or_a_specialization_counts(client, mas
     specializza(client, master, iid, [tetto(100)], usando=None)
     assert (crit()["value"], crit()["cap"]) == (90, 100)
 
-
-def test_no_code_checks_who_grants_a_cap():
-    """D116: tolti `FONTE_DEL_TETTO`, `MOTIVO_TETTO`, `_tetto_ammesso`, `fonti_non_talento`, `tocca_tetto`."""
-    from app import concessioni, pg_abilita
-    assert not hasattr(rules, "FONTE_DEL_TETTO") and not hasattr(rules, "MOTIVO_TETTO")
-    assert not hasattr(concessioni, "_tetto_ammesso") and not hasattr(concessioni, "fonti_non_talento")
-    assert not hasattr(MOD, "tocca_tetto") and not hasattr(MOD, "_tetto_di_voce") and not hasattr(MOD, "FONTE_PER_TIPO")
-    testo = (Path(pg_abilita.__file__)).read_text(encoding="utf-8")
-    assert "solo un talento" not in testo and "tocca_tetto" not in testo

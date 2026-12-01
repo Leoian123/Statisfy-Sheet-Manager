@@ -30,7 +30,7 @@ def test_compare_abilities_against_spoken_target(client, master):
     out = sim(client, master, {"tipo": "pg", "id": 2}, {"tipo": "voce", "nome": "Wyrm", "hp": 40000})
     rows = {r["abilita"]: r for r in out["risultati"]}
     d = rows["Dardo"]
-    assert d["tipo_valore"] == "danno" and 0 < d["min"] <= d["medio"] <= d["max"] * 2 and d["lanci"] >= 1
+    assert d["tipo_valore"] == "danno" and 0 < d["min"] <= d["medio"] <= d["max"] and d["lanci"] >= 1
     assert d["costo_valore"] == 30 and d["per_costo"] > 0
     assert rows["Cura"]["tipo_valore"] == "cura" and rows["Cura"]["medio"] > 0
     assert "Richiamo" not in rows and d["id"].startswith("ist:")
@@ -57,5 +57,9 @@ def test_a_spoken_creature_acts_against_a_pg_and_hypotheses_are_master_only(clie
     r = client.post("/api/gesto", json={"chi": {"tipo": "voce", "livello": 3}, "bersagli": [{"tipo": "voce"}]},
                     headers=p1)
     assert r.status_code == 403
+    # le ipotesi sono del Master: il giocatore non le usa nemmeno per il proprio PG
+    r = client.post("/api/gesto", headers=p1, json={"chi": {"tipo": "pg", "id": 1}, "bersagli": [{"tipo": "voce"}],
+                                                     "ipotesi": {"grado": 5}})
+    assert r.status_code == 403 and "ipotesi" in r.json()["detail"], r.text
     opt = client.get("/api/gesto/entita", headers=master).json()
     assert opt["chi"] and "Raro" in opt["rarita"]

@@ -104,7 +104,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 ## Status che stanno insieme: la regola di ramo
 
-- Ogni status ha `unibile` (sì/no): dice se gli status che discendono da lui possono stare insieme sullo stesso portatore. Se non dichiarato si eredita; un capostipite che non dichiara nulla vale «no» (D122). — test: `test_d120_d122.py::test_branch_rule_table_of_d122`
+- Ogni status ha `unibile` (sì/no): dice se gli status che discendono da lui possono stare insieme sullo stesso portatore. Se non dichiarato si eredita; un capostipite che non dichiara nulla vale «no» (D122). — test: `test_d120_d122.py::test_the_eighteen_cases_of_the_authors_simulation`
 - Per due status si risale al primo antenato in comune e vale il suo `unibile`; uno status e un suo discendente hanno per antenato comune lo status stesso. Due status senza antenati in comune convivono sempre (D122). — test: `test_d120_d122.py::test_the_eighteen_cases_of_the_authors_simulation`
 - Con più antenati comuni alla stessa distanza vale «no» se anche uno solo lo dice (D122). — test: `test_d120_d122.py::test_the_eighteen_cases_of_the_authors_simulation`
 - Quando non possono convivere resta: 1) il derivato, se uno discende dall'altro; 2) altrimenti quello con la priorità più alta; 3) a parità, il nuovo arrivato. L'altro si toglie con `rimuovi` (D122). — test: `test_d120_d122.py::test_the_eighteen_cases_of_the_authors_simulation`

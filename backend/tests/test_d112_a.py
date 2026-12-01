@@ -22,13 +22,14 @@ from app import calcolo, config
 from app import modificatori as MOD
 from app import uso as USO
 from app.db import Base, SessionLocal, engine
-from app.models import Abilita, Character, Modificatore, Particolarita, PgAbilita
+from app.models import Abilita, Character, Concessione, Modificatore, Particolarita, PgAbilita
 from app.routers.scontri import uso_azione
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_passo7a import cat, crea, modifica, sid, una
 from test_passo7b import conosciute, dai, nuova, scheda
 from test_passo8 import derivata, ris_id, voc
+from test_passo10 import talento
 
 pytestmark = pytest.mark.usefixtures("senza_esempi")
 
@@ -421,14 +422,16 @@ def test_revision_0032_on_an_empty_db(tmp_path):
         command.downgrade(_config(c), rev.down_revision)
     for tabella, colonna in NUOVE.items():
         assert colonna not in {c["name"] for c in inspect(eng).get_columns(tabella)}
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)                         # rieseguita non fa nulla
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    with eng.begin() as c:                                                       # rieseguita a mano non fa nulla
+        with Operations.context(MigrationContext.configure(c)):
+            rev.downgrade()
+    for tabella, colonna in NUOVE.items():
+        assert colonna not in {c["name"] for c in inspect(eng).get_columns(tabella)}
     with eng.connect() as c:
         command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")                                      # rieseguita non fa nulla
-    assert verifica(eng) == []
+    assert verifica(eng) == []  # l'upgrade rieseguito: test_revision_0032_run_twice_on_a_db_that_already_has_the_columns
     eng.dispose()
 
 
@@ -469,6 +472,13 @@ def test_removing_a_specialization_removes_the_instance_it_grants(client, master
         db.commit()
         pid = part.id
     assert filo in [a["abilita_id"] for a in conosciute(client, master)]
+    # mai insieme a una concessione del catalogo: lo rifiuta il database (CHECK)
+    talento(client, master, "Filato", rarita="comune", concessioni=[{"oggetto_id": filo, "vincolata": True}])
+    with SessionLocal() as db:
+        conc = db.scalar(select(Concessione.id).where(Concessione.oggetto_id == filo))
+        db.add(PgAbilita(pg_id=2, abilita_id=filo, particolarita_id=pid, concessione_id=conc))
+        with pytest.raises(IntegrityError):
+            db.commit()
     with SessionLocal() as db:
         db.delete(db.get(Particolarita, pid))
         db.commit()

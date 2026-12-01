@@ -250,8 +250,14 @@ def test_d100_where_progress_goes_when_the_ability_is_mastered(client, master):
     s1 = dai(client, master, d["spada"], grado=10)["id"]
     passiva = nuova(client, master, "passiva", "Occhio di falco")
     dai(client, master, passiva)
+    lancia = nuova(client, master, "skill", "Lancia")
     with SessionLocal() as db:
         pg = db.get(Character, 1)
+        # un'abilità che non conosce: senza `crea` nulla, altrimenti nasce al grado I e allo 0%, sua
+        assert PA.istanza_in_apprendimento(db, pg, lancia, crea=False) is None
+        n = PA.istanza_in_apprendimento(db, pg, lancia)
+        assert (n.grado, n.pct, n.concessione_id, n.abilita_id) == (1, 0, None, lancia)
+        assert PA.istanza_in_apprendimento(db, pg, lancia).id == n.id
         assert PA.istanza_in_apprendimento(db, pg, d["spada"], crea=False) is None
         nuova_ist = PA.istanza_in_apprendimento(db, pg, d["spada"])             # nasce accanto al nodo, al grado I
         assert (nuova_ist.grado, nuova_ist.pct, nuova_ist.parent_id, nuova_ist.fuso_in_id, nuova_ist.provvisoria) == (1, 0, None, None, False)
@@ -327,18 +333,6 @@ def test_d100_a_sheet_bonus_of_a_sibling_branch_is_silent(client, master):
         par = USO.paradigma(db, pg, db.get(PgAbilita, iaido))
         uso = uso_azione(db, pg, par)
         assert uso["valori"]["stat"]["critico"] == pytest.approx(prima + 8) and "valori" not in uso_azione(db, pg, USO.paradigma(db, pg, db.get(PgAbilita, arco)))
-
-
-def test_d100_only_what_an_action_reads_for_the_actor_is_tied_to_the_node():
-    """Solo i valori che un'azione legge per chi agisce sono legati al nodo. Ogni altro bonus non è di una
-    specializzazione (D105: tests/test_d105_d106.py)."""
-    assert calcolo.DERIVATE_DI_AZIONE == ("precisione", "critico", "moltFis", "moltMag", "bonusFortuna")  # D117
-    assert set(calcolo.DERIVATE_DI_AZIONE) <= set(E_STAT()) | {"bonusFortuna"}  # STAT_SCONTRO lo prende con D117 (pacchetto D)
-
-
-def E_STAT() -> tuple:
-    from app.routers.scontri import STAT_SCONTRO
-    return STAT_SCONTRO
 
 
 def test_d100_the_single_calculation_skips_a_silent_modifier_and_says_why():

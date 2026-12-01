@@ -196,55 +196,6 @@ def test_stat_total_keeps_item_and_title_bonuses_under_an_imposta():
 
 # ---------------------------------------------------------------- D17: i test alla lettera (LCK 1500, base LCK / 100)
 
-def test_d17_cases_with_statuses_and_a_general_passive(client, master):
-    """Passiva = un'abilità passiva del catalogo posseduta dal personaggio, senza condizione d'uso (il Bonus Fortuna
-    è un numero della scheda: nessuna azione lo legge); attivi = status del catalogo. Nessun caso speciale per nome:
-    sono solo righe di `modificatore`."""
-    did = pg_id(client, master, "Dante")
-    imposta_stat(client, master, did, "LCK", 1500)
-    bf = lambda: derivata(scheda(client, master, did), "bonusFortuna")  # noqa: E731
-    # nessun modificatore → 15
-    assert bf()["value"] == 15 and "modificatori" not in bf()
-    # passiva «Re dei Giochi» (imposta divisore 50) → 30
-    iid = skill_al_grado_x(client, master, did)
-    dai(client, master, nuova(client, master, "passiva", "Gioco d'azzardo vinto", modificatori=[div(50)]), pid=did)
-    assert bf()["value"] == 30 and bf()["formula"] == "LCK / 50"
-    # più «All In» (imposta divisore 1, attivo) → 1500, con la passiva scartata. Dal passo 9 lo status «All In» c'è
-    # già nel catalogo (tests/test_passo9.py lo prova con il titolo vero): qui uno status uguale con un altro nome
-    all_in = nuovo_status(client, master, "Tutto o niente", [div(1)])["id"]
-    ist = applica(client, master, did, all_in)
-    d = bf()
-    assert d["value"] == 1500
-    [scartata] = d["modificatori"]["scartati"]
-    assert (scartata["origine"], scartata["effetto_tipo"], scartata["valore"]) == ("abilita", "permanente", 50)
-    assert scartata["motivo"] == "un effetto in corso prevale su uno permanente: Tutto o niente"
-    assert [(x["nome"], x["effetto_tipo"], x["effetto"]) for x in d["modificatori"]["applicati"]] == [("Tutto o niente", "in_corso", "= 1")]
-    # «All In» scade → 30
-    togli(client, master, ist)
-    assert bf()["value"] == 30
-    # passiva più due status +20% e +30% → 45
-    piu20 = nuovo_status(client, master, "Fortuna +20", [pct_fortuna(20)])["id"]
-    piu30 = nuovo_status(client, master, "Fortuna +30", [pct_fortuna(30)])["id"]
-    a, b = applica(client, master, did, piu20), applica(client, master, did, piu30)
-    assert bf()["value"] == 45
-    togli(client, master, a), togli(client, master, b)
-    # «All In» più un +50% → 2250
-    piu50 = nuovo_status(client, master, "Fortuna +50", [pct_fortuna(50)])["id"]
-    ist, c = applica(client, master, did, all_in), applica(client, master, did, piu50)
-    assert bf()["value"] == 2250
-    togli(client, master, ist), togli(client, master, c)
-    # due status attivi che impostano il divisore a 1 e poi a 10 → vince il secondo: 150
-    dieci = nuovo_status(client, master, "Azzardo prudente", [div(10)])["id"]
-    applica(client, master, did, all_in), applica(client, master, did, dieci)
-    d = bf()
-    assert d["value"] == 150
-    assert {(x["nome"], x["motivo"]) for x in d["modificatori"]["scartati"]} == {
-        ("Tutto o niente", "vince l'ultimo attivato: Azzardo prudente"),
-        ("Gioco d'azzardo vinto", "un effetto in corso prevale su uno permanente: Azzardo prudente")}
-    # il tiro sulla Fortuna lo vede: il Bonus Fortuna è quello della scheda
-    assert scheda(client, master, did)["totals"]["LCK"] == 1500
-
-
 # ---------------------------------------------------------------- la tabella: vincoli del database
 
 def test_database_refuses_incoherent_rows(client, master):
