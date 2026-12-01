@@ -210,13 +210,12 @@ def test_d96_in_a_fight_the_turn_cooldown_starts_at_the_first_use_and_the_others
     p1 = s["combattenti"]["p1"]
     assert _pubblica(s) == (2, 2) and _pubblica(s, "ist:8") == (None, None)   # senza ricarica non si contano usi
     _agisci(s)
-    assert p1["cooldown"] == {"voce:40": 3} and p1["usi_ricarica"] == {"voce:40": 1} and _pubblica(s) == (2, 1)
-    E.end_turn_of(E.Ctx(s, None, None), p1)
+    assert p1["cooldown"] == {"voce:40": 2} and p1["usi_ricarica"] == {"voce:40": 1} and _pubblica(s) == (2, 1)
+    E.end_turn_of(E.Ctx(s, None, None), p1)                               # D229: il turno dell'uso conta
     _agisci(s)                                                            # mentre scorre: la ricarica non cambia
-    assert p1["cooldown"] == {"voce:40": 2} and p1["usi_ricarica"] == {"voce:40": 2} and _pubblica(s) == (2, 0)
-    with pytest.raises(E.EngineError, match=r"è in ricarica \(2 turni\)"):
+    assert p1["cooldown"] == {"voce:40": 1} and p1["usi_ricarica"] == {"voce:40": 2} and _pubblica(s) == (2, 0)
+    with pytest.raises(E.EngineError, match=r"è in ricarica \(1 turni\)"):
         _agisci(s)
-    E.end_turn_of(E.Ctx(s, None, None), p1)
     E.end_turn_of(E.Ctx(s, None, None), p1)                               # finita: il conto sparisce con lei
     assert p1["cooldown"] == {} and p1["usi_ricarica"] == {} and _pubblica(s) == (2, 2)
     _agisci(s)
@@ -234,7 +233,7 @@ def test_d96_in_a_fight_the_turn_cooldown_starts_at_the_first_use_and_the_others
     p1["cooldown"], p1["usi_ricarica"] = {}, {"voce:40": 2}
     assert _pubblica(s) == (2, 2)
     _agisci(s)
-    assert p1["cooldown"] == {"voce:40": 3} and p1["usi_ricarica"] == {"voce:40": 1}
+    assert p1["cooldown"] == {"voce:40": 2} and p1["usi_ricarica"] == {"voce:40": 1}
 
 
 def test_d96_in_a_fight_with_one_use_the_engine_behaves_as_before():
@@ -244,7 +243,7 @@ def test_d96_in_a_fight_with_one_use_the_engine_behaves_as_before():
     p1 = s["combattenti"]["p1"]
     eventi = _agisci(s).get("eventi") or []
     assert not any("uso 1 di" in str(e.get("t")) for e in eventi)
-    assert p1["cooldown"] == {"voce:40": 3} and _pubblica(s) == (1, 0)
+    assert p1["cooldown"] == {"voce:40": 2} and _pubblica(s) == (1, 0)
     with pytest.raises(E.EngineError, match="è in ricarica"):
         _agisci(s)
 
@@ -259,7 +258,7 @@ def test_d96_a_long_cooldown_enters_and_leaves_a_fight_with_its_uses(client, mas
     assert p1["ricarica_lunga"] == {f"voce:{raro}": 60 * GIORNO} and p1["usi_ricarica"] == {f"voce:{raro}": 1}
     ab = next(a for a in p1["abilita"] if a["id"] == f"ist:{r1}")
     assert (ab["usi_per_ricarica"], ab["usi_disponibili"]) == (2, 1)
-    assert ricariche_di() == [(raro, 60.0 * GIORNO, True, 1)]             # chi salva lo scontro la riporta con il conto
+    assert ricariche_di() == [(raro, 60.0 * GIORNO, True, 1)]             # è subito sul personaggio, con il conto (D226)
     assert stato(client, master, r1) == (0, 60 * GIORNO, 2, 1, 1)         # e la scheda lo dice
     chiudi(client, master, sc)
     # un nuovo scontro la ritrova com'è: resta un uso, poi è ferma
@@ -333,12 +332,10 @@ def test_d97_in_a_fight_cooldown_and_uses_stay_with_the_fighter_who_loses_the_ab
     p1 = s["combattenti"]["p1"]
     _agisci(s)
     _agisci(s, "ist:7")
-    assert E.usi_lunghi(p1) == {"voce:42": 1}                             # solo le ricariche lunghe tornano al personaggio
     tolte, p1["abilita"] = p1["abilita"], []                              # la fonte se ne va: le abilità spariscono
     E.end_turn_of(E.Ctx(s, None, None), p1)                               # il tempo passa lo stesso
-    assert p1["cooldown"] == {"voce:40": 2} and p1["usi_ricarica"] == {"voce:40": 1, "voce:42": 1}
+    assert p1["cooldown"] == {"voce:40": 1} and p1["usi_ricarica"] == {"voce:40": 1, "voce:42": 1}
     assert p1["ricarica_lunga"] == {"voce:42": GIORNO - rules.TURNO_SECONDI}
-    assert E.usi_lunghi(p1) == {"voce:42": 1}                             # chi salva lo scontro li riporta comunque
     p1["abilita"] = tolte                                                 # la fonte torna: tutto è dov'era
     assert _pubblica(s) == (2, 1) and _pubblica(s, "ist:7") == (2, 1)
     _agisci(s)
@@ -346,20 +343,6 @@ def test_d97_in_a_fight_cooldown_and_uses_stay_with_the_fighter_who_loses_the_ab
     for chiave in ("ist:9", "ist:7"):
         with pytest.raises(E.EngineError, match="è in ricarica"):
             _agisci(s, chiave)
-
-
-def test_d97_saving_a_fight_brings_back_a_long_cooldown_of_a_lost_ability(client, master):
-    dardo = dardo_arcano(client, master, UN_GIORNO)
-    with SessionLocal() as db:
-        pg = db.get(Character, 1)
-        assert db.scalar(select(func.count()).select_from(PgAbilita).where(PgAbilita.pg_id == 1, PgAbilita.abilita_id == dardo)) == 0
-        RIC.dallo_scontro(db, pg, {dardo: 500.0}, {dardo: 2})            # il PG non la possiede: la riga nasce lo stesso
-        riga = db.scalar(select(Ricarica).where(Ricarica.pg_id == 1))
-        assert (riga.abilita_id, riga.secondi, riga.lunga, riga.usi) == (dardo, 500.0, True, 2)
-        assert RIC.di(db, pg) == []                                       # non si mostra finché non la possiede
-        RIC.dallo_scontro(db, pg, {dardo: 0.0}, {})                       # finita durante lo scontro
-        assert db.scalar(select(func.count()).select_from(Ricarica)) == 0
-        db.rollback()
 
 
 # ================================================================ D98: una specializzazione e gli usi per ricarica

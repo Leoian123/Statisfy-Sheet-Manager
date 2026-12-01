@@ -92,6 +92,7 @@ def test_d226_a_turn_recharge_scales_with_the_end_of_ones_turn_and_a_new_fight_k
         assert r.status_code == 200, r.text
         sc = r.json()
     assert riga(k["abilita_id"]).secondi == 6
+    assert sc["state"]["combattenti"]["p1"]["cooldown"] == {f"voce:{k['abilita_id']}": 1}  # il motore conta come la tabella
     client.post(f"/api/scontri/{sc['id']}/chiudi", json={"version": sc["version"]}, headers=master)
     assert riga(k["abilita_id"]).secondi == 6  # resta al personaggio dopo lo scontro
     avvia(client, master)

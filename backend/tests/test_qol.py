@@ -2,8 +2,12 @@
 contesto del riposo, per la durata indicata dal Master: le risorse si rigenerano con le regole di quel contesto (i
 valori di partenza le riportano al massimo in 8 ore), gli status scalano e scadono, le ricariche tornano pronte.
 Gli status che non scadono restano: li toglie il riposo solo se la loro definizione lo dice (tests/test_passo6c3.py)."""
+from app import ricariche as RIC
+from app.db import SessionLocal
+from app.models import Character
 from conftest import rettifica
 from test_ki import char_id, der, get
+from test_passo7b import dai, nuova
 
 
 def hurt(client, h, cid, amount=500):
@@ -22,6 +26,15 @@ def test_rest_whole_party(client, master):
     add_effect(client, master, kid)
     rettifica(client, master, cid, "KI", get(client, master, cid)["resources"]["ki"] - 100)
     client.post(f"/api/characters/{kid}/combat/end-turn", headers=master)
+    aid, altra = (nuova(client, master, "skill", nome) for nome in ("Colpo secco", "Colpo raro"))
+    for x in (aid, altra):
+        dai(client, master, x, pid=kid)
+    with SessionLocal() as db:  # due ricariche che otto ore consumano: una a turni e una lunga di sei ore
+        pg = db.get(Character, kid)
+        RIC.imposta(db, pg, aid, 12)
+        RIC.imposta(db, pg, altra, 6 * 3600, lunga=True)
+        db.commit()
+    assert len(get(client, master, kid)["combat"]["cooldowns"]) == 2
 
     r = client.post("/api/forge/party/rest", json={}, headers=master)
     assert r.status_code == 200, r.text

@@ -723,7 +723,7 @@ def test_engine_keys_abilities_by_id_not_by_name():
     st["ordine"] = ["a", "b"]
     assert E.ability(a, "Cura") is None and E.ability(a, "ist:2")["mech"]["tipo"] == "miracolo"
     E.act(st, {"attore": "a", "abilita": "ist:1", "bersagli": [], "forza": True})
-    assert st["combattenti"]["a"]["cooldown"] == {"voce:101": 3}
+    assert st["combattenti"]["a"]["cooldown"] == {"voce:101": 2}
     E.act(st, {"attore": "a", "abilita": "ist:2", "bersagli": [], "forza": True})  # l'altra «Cura» non è in ricarica
     assert set(st["combattenti"]["a"]["cooldown"]) == {"voce:101", "voce:102"}
     try:

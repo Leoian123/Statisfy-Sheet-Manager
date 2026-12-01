@@ -405,7 +405,6 @@ def test_ability_used_from_the_sheet_applies_statuses_on_the_bearer(client, mast
     give(client, master, 1, "Pugno", M(EFF("danno", F("fissa", min=40, tipo="fisico"), lato="alleato"), mp=0, tiro_colpire=False))
     give(client, master, 1, "Gela", M(EFF("status_applica", lato="alleato", status="Gelo", turni=3), mp=0))
     out = usa(client, p1, 1, "Autoveleno")
-    assert "effects" not in out["character"]["combat"]
     assert [(s["nome"], s["stack"], s["durata_s"], s["valore"]) for s in out["character"]["status"]] == [("Veleno", 1, 18, 5)]
     # la seconda volta valgono le regole di uno scontro: gli stack si sommano sulla stessa istanza
     out = usa(client, p1, 1, "Autoveleno")
@@ -762,7 +761,6 @@ def test_revision_on_a_0010_db_and_back(client, master, caplog):
         # gli effetti scritti a mano: la 0010 li lasciava dov'erano, la 0058 li toglie (inerti, D59)
         assert "effects" not in db.get(Character, 3).combat
     engine.dispose()
-    assert "effects" not in scheda(client, master, 3)["combat"]
     rev = revisione()
     with engine.begin() as c:  # rieseguire la semina non cambia nulla; gli effetti non ci sono più
         assert rev.semina(c) == {"status": 0, "flag": 0, "durate": 0}

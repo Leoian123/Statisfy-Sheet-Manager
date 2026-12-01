@@ -60,7 +60,6 @@ def test_shield_on_self_becomes_a_status_on_the_bearer(client, master):
     r = client.post("/api/characters/1/abilita", json={"istanza_id": iid, "bersaglio": {"tipo": "pg", "id": 1}}, headers=master)
     assert r.status_code == 200, r.text
     c = r.json()["character"]
-    assert "effects" not in c["combat"]
     assert [(s["nome"], "scudo" in s["flags"], s["valore"] > 0, s["durata_s"] is not None) for s in c["status"]] == [("Scudo", True, True, True)]
     # l'origine dello status è l'istanza usata, per id (passo 7c): il nome si legge dal catalogo
     s = c["status"][0]

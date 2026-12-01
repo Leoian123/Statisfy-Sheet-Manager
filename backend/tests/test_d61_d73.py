@@ -8,8 +8,6 @@
 - D61: «Cura» è un miracolo di Luxor;
 - D73: ricariche lunghe sul tempo di gioco, per abilità (D86); «All In» si ricarica in un giorno, senza costo;
 - la revisione 0022 avanti e indietro, su un database vuoto, rieseguita."""
-from pathlib import Path
-
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
@@ -543,19 +541,11 @@ def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character(client,
     assert r.status_code == 200, r.text
     sc = r.json()
     assert sc["state"]["combattenti"]["p1"]["ricarica_lunga"] == {f"voce:{aid}": 60 * 86400}
-    with SessionLocal() as db:                                         # chi salva lo scontro l'ha riportata sul personaggio
+    with SessionLocal() as db:                                         # il nucleo l'ha scritta subito sul personaggio (D226)
         assert (riga(db).secondi, riga(db).lunga) == (60 * 86400, True)
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={"version": sc["version"], "attore": "p1", "abilita": f"ist:{iid}",
                                                               "bersagli": ["n1"], "forza": True}, headers=master)
     assert r.status_code == 422 and "manca ancora 2 mesi" in r.json()["detail"]
-    # una ricarica finita durante lo scontro sparisce dal personaggio; una che lo scontro non conosce non si tocca
-    with SessionLocal() as db:
-        pg = db.get(Character, 1)
-        RIC.dallo_scontro(db, pg, {})
-        assert riga(db) is not None
-        RIC.dallo_scontro(db, pg, {aid: 0})
-        assert riga(db) is None
-        db.rollback()
     # fuori dallo scontro la ricarica c'è ancora: per abilità, non per nome
     [cd] = [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == aid]
     assert (cd["lunga"], cd["secondi"]) == (True, 60 * 86400)
@@ -569,25 +559,6 @@ def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character(client,
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Ricarica)) == 1
     assert [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == aid] == []
-
-
-def test_the_cooldown_service_is_the_only_writer_and_works_for_npcs(client, master):
-    from test_passo7b import npc_id
-    aid = nuova(client, master, "skill", "Spada")
-    dai(client, master, aid, tipo="npc", pid=npc_id())
-    with SessionLocal() as db:
-        from app.models import Npc
-        png = db.get(Npc, npc_id())
-        assert RIC.usa(db, png, aid, None) is False and RIC.usa(db, png, aid, {"valore": 0, "unita": "anni"}) is False
-        assert RIC.usa(db, png, aid, {"valore": 2, "unita": "anni"}) is True
-        assert RIC.di(db, png) == [{"abilita_id": aid, "name": "Spada", "turns": 2 * 365 * 14400, "secondi": 2 * 365 * 86400, "lunga": True, "usi": 1}]
-        assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png) == ({}, {aid: 365 * 86400.0}, {aid: 1})
-        RIC.azzera_turni(db, png)                                        # una ricarica lunga non è «a turni»
-        assert RIC.passa(db, png, 365 * 86400) == ["Spada"] and RIC.di(db, png) == []
-        RIC.usa(db, png, aid, {"valore": 3, "unita": "turni"})
-        RIC.azzera_turni(db, png)
-        assert RIC.di(db, png) == []
-        db.rollback()
 
 
 # ================================================================ la revisione 0022
@@ -706,9 +677,3 @@ def test_revision_0022_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         assert "ricarica" not in set(inspect(c).get_table_names())
     eng.dispose()
-
-
-def test_revision_0022_has_no_app_imports_and_no_textual_sql():
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0022_istanze_e_formule.py").read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo

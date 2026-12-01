@@ -375,11 +375,11 @@ def test_cooldown_and_action_economy():
     use(s, "Dardo")
     with pytest.raises(E.EngineError):
         use(s, "Attacco")  # azione principale già usata
-    for _ in range(2):  # CD 2: salta due turni propri
-        for _ in range(4):
-            E.next_turn(s)
-        with pytest.raises(E.EngineError, match="ricarica"):
-            use(s, "Dardo")
+    # CD 2 usata al 1° turno proprio: il turno dell'uso conta (D229), bloccata al 2°, pronta al 3°
+    for _ in range(4):
+        E.next_turn(s)
+    with pytest.raises(E.EngineError, match=r"ricarica \(1 turni\)"):
+        use(s, "Dardo")
     for _ in range(4):
         E.next_turn(s)
     use(s, "Dardo")

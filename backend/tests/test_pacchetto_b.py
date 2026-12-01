@@ -225,14 +225,31 @@ def test_an_item_charge_is_spent_and_comes_back_like_every_recharge(client, mast
                                                          uso={"abilita_id": bere, "ricarica_s": 60})["detail"]
 
 
-def test_in_a_fight_the_charge_recharges_six_seconds_at_each_turn_end_of_its_bearer():
-    """D166 con D73: in scontro la carica sull'istanza scala a ogni fine turno di chi la porta, anche per chi salta il
-    turno (la fine turno di ognuno fra le due posizioni, contando i round)."""
-    from app.routers.scontri import _turni_finiti
-    prima = {"ordine": ["p1", "n1", "p2"], "turno": 0, "round": 1}
-    assert _turni_finiti(prima, {**prima, "turno": 1}) == ["p1"]
-    assert _turni_finiti(prima, {**prima, "turno": 0, "round": 2}) == ["p1", "n1", "p2"]
-    assert _turni_finiti({**prima, "turno": 2}, {**prima, "turno": 1, "round": 2}) == ["p2", "p1"]
+def test_in_a_fight_the_charge_recharges_six_seconds_at_each_turn_end_of_its_bearer(client, master):
+    """D166 con D73: in scontro la carica sull'istanza scala di 6 secondi a ogni fine turno di chi la porta. Una
+    bacchetta da 1 carica che torna in 12 secondi, usata nello scontro: dopo un giro mancano 6 secondi, dopo due la
+    carica è tornata."""
+    from test_d224_d228 import agisci, avvia
+    bere = nuova(client, master, "attiva", "Scintilla in scontro", mech=BERE)
+    oid = nuovo(client, master, nome="Bacchetta da scontro")["id"]
+    comportamenti(client, master, oid, uso={"abilita_id": bere, "cariche": 1, "ricarica_s": 12})
+    iid = dai_oggetto(client, master, oid, "pg", 1)["ids"][0]
+    carica = lambda: copia(client, master, 1, iid)["uso"]["cariche_istanza"]  # noqa: E731
+    sc = avvia(client, master)
+    sc = agisci(client, master, sc, f"ogg:{iid}", ["p1"])
+    assert (carica()["disponibili"], carica()["ricarica_s"]) == (0, 12)
+    assert "non ha più cariche" in agisci(client, master, sc, f"ogg:{iid}", ["p1"], atteso=422)["detail"]
+
+    def giro(sc):  # un giro intero: finisce una volta il turno del portatore
+        for _ in range(len(sc["state"]["ordine"])):
+            r = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master)
+            assert r.status_code == 200, r.text
+            sc = r.json()
+        return sc
+    sc = giro(sc)
+    assert (carica()["disponibili"], carica()["ricarica_s"]) == (0, 6)
+    giro(sc)
+    assert (carica()["disponibili"], carica()["ricarica_s"]) == (1, None)
 
 
 # ================================================================ la revisione

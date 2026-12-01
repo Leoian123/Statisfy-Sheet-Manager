@@ -972,16 +972,6 @@ def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
             {k: v["tetto"] for k, v in d.items() if v.get("tetto") is not None})
 
 
-def penalty_band(value: float) -> dict | None:
-    if value >= 10:
-        return None
-    if value >= 7:
-        return {"band": "7–9", "text": "Penalità lieve"}
-    if value >= 4:
-        return {"band": "4–6", "text": "Penalità marcata"}
-    return {"band": "1–3", "text": "Penalità grave"}
-
-
 def free_points_total(level: int) -> int:
     return (level - 1) * LEVEL["free_per_level"]
 
