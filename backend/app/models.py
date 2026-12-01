@@ -1893,8 +1893,8 @@ _UN_PROPRIETARIO = "(missione_id IS NULL) <> (partecipazione_id IS NULL)"
 
 
 class Missione(Base):
-    """**Una missione** (D244): la definizione. Titolo, difficoltà sulle 8 rarità (vuota = da stimare), livello
-    consigliato, descrizione; gli allegati (`missione_allegato`), gli obiettivi e i finali modello (copiati in ogni
+    """**Una missione** (D244): la definizione. Titolo, difficoltà sulle 8 rarità (necessaria, D275: revisione 0064),
+    livello consigliato, descrizione; gli allegati (`missione_allegato`), gli obiettivi e i finali modello (copiati in ogni
     partecipazione all'apertura). `origine` = chi l'ha aperta: un PG (`origine_pg_id`), un PNG (`origine_npc_id`) o il
     Mondo (nessuno dei due); `origine_nome` = il nome di allora, da mostrare se l'origine non c'è più.
     I due limiti (D244): `max_chiusure` = quante partecipazioni diverse si possono chiudere con un finale che non è un
@@ -1902,7 +1902,7 @@ class Missione(Base):
     `pubblica` (D250): la conoscono tutti i PG (una taglia affissa), oltre ai titolari."""
     __tablename__ = "missione"
     __table_args__ = (
-        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+        CheckConstraint(_in("rarita", _RARITA), name="rarita"),
         CheckConstraint("livello_consigliato IS NULL OR livello_consigliato >= 1", name="livello_consigliato"),
         CheckConstraint("origine_pg_id IS NULL OR origine_npc_id IS NULL", name="origine"),
         CheckConstraint("max_chiusure IS NULL OR max_chiusure >= 1", name="max_chiusure"),
@@ -1911,7 +1911,7 @@ class Missione(Base):
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     titolo: Mapped[str] = mapped_column(String(120), nullable=False)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str] = mapped_column(String(20), nullable=False)
     livello_consigliato: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     origine_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,

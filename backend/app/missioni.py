@@ -1,9 +1,9 @@
-"""Le missioni (D244–D274, revisioni 0060–0063; scelte tecniche 3850–3949). È **il solo modulo che legge e scrive** le
+"""Le missioni (D244–D275, revisioni 0060–0064; scelte tecniche 3850–3949). È **il solo modulo che legge e scrive** le
 tabelle `missione*`: le rotte (routers/missioni.py), il diario (routers/journal.py), il tempo (app/tempo.py) e le
 richieste (app/decisioni.py) passano da qui. Tutto per id, mai per nome.
 
-**Definizione e partecipazione (D244).** Una missione è una definizione: titolo, difficoltà sulle 8 rarità (vuota =
-da stimare), livello consigliato, descrizione, allegati (entità per id), obiettivi e finali **modello**. Ogni titolare
+**Definizione e partecipazione (D244).** Una missione è una definizione: titolo, difficoltà sulle 8 rarità
+(necessaria, D275: una missione nasce con la sua rarità), livello consigliato, descrizione, allegati (entità per id), obiettivi e finali **modello**. Ogni titolare
 che la prende (un PG o un gruppo, D125; gilde e regni arriveranno con le loro entità) ha la sua **partecipazione**:
 all'apertura gli obiettivi e i finali modello si **copiano** nella partecipazione (come oggetto e copia), e da lì
 vivono per conto loro: il Master ne aggiunge in corso d'opera (D245), li spunta, li rivela. Due limiti sulla
@@ -65,8 +65,8 @@ aperte. `scadenze_attraversate` è l'avviso del Master che regola l'orologio.
 **Una sola partecipazione come fonte (D273).** Accanto alla missione, una partecipazione concede solo ai suoi
 titolari finché è aperta (`concessione.partecipazione_id`, tipo di fonte `partecipazione`).
 
-**Chi propone (D254).** Il giocatore propone una missione per un suo PG con una richiesta di decisione `missione`;
-il Master la accetta (anche modificata): la missione nasce con origine il PG, con una partecipazione aperta per lui,
+**Chi propone (D254).** Il giocatore propone una missione per un suo PG con una richiesta di decisione `missione`,
+con la sua rarità (D275); il Master la accetta (anche modificata, e senza rarità non la accetta): la missione nasce con origine il PG, con una partecipazione aperta per lui,
 e il Master la struttura (obiettivi, finali).
 
 Le scritture sono solo del Master (D246); il giocatore legge ciò che conosce e propone. Nessuna funzione fa `commit`.
@@ -174,6 +174,8 @@ class RicompensaIn(BaseModel):
 
 
 class MissioneIn(BaseModel):
+    """La definizione. `rarita` è necessaria (D275): lo schema la lascia facoltativa solo perché il rifiuto (422) dica
+    che cosa manca con parole sue."""
     model_config = ConfigDict(extra="forbid")
     titolo: str = Field(min_length=1, max_length=TITOLO_MAX)
     rarita: str | None = Field(None, max_length=20)
@@ -759,11 +761,21 @@ def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[
                                if any(let.accede(pg, p) for pg in pgs)]}
 
 
-def elenco(db: Session, user: User) -> list[dict]:
-    """Le missioni per chi chiede: il Master tutte, il giocatore quelle che i suoi PG conoscono."""
-    if user.role == "master":
+def pg_di(db: Session, user: User, pg_id: int) -> Character:
+    """Un PG di chi chiede (il Master: ognuno); per gli altri non esiste."""
+    pg = db.get(Character, pg_id)
+    if pg is None or (user.role != "master" and pg.owner_id != user.id):
+        raise MissioneNonTrovata("Personaggio non trovato.")
+    return pg
+
+
+def elenco(db: Session, user: User, pgs: list[Character] | None = None) -> list[dict]:
+    """Le missioni per chi chiede: il Master tutte, il giocatore quelle che i suoi PG conoscono. Con `pgs` (la scheda
+    di un PG, passo 3 delle missioni) ciò che conoscono quei PG soltanto, anche per il Master: come lo vede il
+    giocatore."""
+    if pgs is None and user.role == "master":
         return [per_master(db, m) for m in tutte(db)]
-    pgs = pg_dell_utente(db, user)
+    pgs = pg_dell_utente(db, user) if pgs is None else pgs
     let = _Lettore(db, pgs)
     note_ids = {m.id for m in tutte(db) if let.qualcuno(let.conosce_missione, m)}
     return [x for m in tutte(db) if m.id in note_ids and (x := per_giocatore(db, m, pgs, note_ids)) is not None]
@@ -787,6 +799,17 @@ def _rarita(v: str | None) -> str | None:
     k = rules.rarita_chiave(v)
     if k is None:
         raise MissioneNonValida(f"Rarità sconosciuta: {v}.")
+    return k
+
+
+RARITA_NECESSARIA = "La rarità della missione è necessaria: scegline una delle 8 (D275)."
+
+
+def _rarita_missione(v: str | None) -> str:
+    """D275: una missione nasce con la sua rarità; non esiste una missione «da stimare»."""
+    k = _rarita(v)
+    if k is None:
+        raise MissioneNonValida(RARITA_NECESSARIA)
     return k
 
 
@@ -838,7 +861,7 @@ def imposta_allegati(db: Session, m: Missione, righe: list[AllegatoIn]) -> None:
 
 
 def crea(db: Session, dati: MissioneIn) -> Missione:
-    m = Missione(titolo=_titolo(dati.titolo), rarita=_rarita(dati.rarita), livello_consigliato=dati.livello_consigliato,
+    m = Missione(titolo=_titolo(dati.titolo), rarita=_rarita_missione(dati.rarita), livello_consigliato=dati.livello_consigliato,
                  descrizione=_testo_pulito(dati.descrizione), max_chiusure=dati.max_chiusure,
                  max_per_titolare=dati.max_per_titolare, pubblica=dati.pubblica, creata_at=_ora())
     _imposta_origine(db, m, dati.origine)
@@ -853,7 +876,7 @@ def modifica(db: Session, m: Missione, dati: MissioneModifica) -> Missione:
     if "titolo" in campi and dati.titolo is not None:
         m.titolo = _titolo(dati.titolo)
     if "rarita" in campi:
-        m.rarita = _rarita(dati.rarita)
+        m.rarita = _rarita_missione(dati.rarita)
     if "livello_consigliato" in campi:
         m.livello_consigliato = dati.livello_consigliato
     if "descrizione" in campi:
@@ -1596,11 +1619,11 @@ class _LettoreStorico:
         return any(fn(pg, *args) for pg in self.chi)
 
 
-def storico_per_giocatore(db: Session, user: User) -> list[dict]:
+def storico_per_giocatore(db: Session, user: User, pgs: list[Character] | None = None) -> list[dict]:
     """**Il giocatore rilegge la sua storia** (D263, scelta 3906): le partecipazioni chiuse rimaste senza missione di
     cui un suo PG era titolare (il PG, o il gruppo di cui è membro) o fra i membri all'apertura o alla chiusura, con
-    solo ciò che conosceva (`_LettoreStorico`). Senza il resoconto, che è del Master."""
-    pgs = pg_dell_utente(db, user)
+    solo ciò che conosceva (`_LettoreStorico`). Senza il resoconto, che è del Master. `pgs` = solo quei PG."""
+    pgs = pg_dell_utente(db, user) if pgs is None else pgs
     if not pgs:
         return []
     let = _Lettore(db, pgs)
@@ -1782,16 +1805,27 @@ def _gruppi_dei(db: Session, pgs: list[Character]) -> list[int]:
     return [g.id for pg in pgs if (g := gruppi.gruppo_di(db, pg)) is not None]
 
 
-def offerte(db: Session, user: User) -> list[dict]:
+def offerte(db: Session, user: User, pgs: list[Character] | None = None) -> list[dict]:
     """Le offerte di condivisione: il Master tutte; il giocatore quelle fatte o ricevute dai suoi PG e quelle fatte
-    al gruppo di un suo PG (D274)."""
+    al gruppo di un suo PG (D274). `pgs` = solo quelle di quei PG (anche per il Master)."""
     q = select(MissioneOfferta).order_by(MissioneOfferta.id)
-    if user.role != "master":
-        pgs = pg_dell_utente(db, user)
+    if user.role != "master" or pgs is not None:
+        pgs = pg_dell_utente(db, user) if pgs is None else pgs
         ids = [pg.id for pg in pgs] or [-1]
         q = q.where(or_(MissioneOfferta.da_pg_id.in_(ids), MissioneOfferta.a_pg_id.in_(ids),
                         MissioneOfferta.a_gruppo_id.in_(_gruppi_dei(db, pgs) or [-1])))
     return [_offerta_api(db, o) for o in db.scalars(q)]
+
+
+def destinatari(db: Session, user: User) -> dict:
+    """A chi un giocatore può offrire una missione (D267, D274, passo 3): i PG degli altri giocatori, con il nome del
+    giocatore, e i gruppi; solo i nomi. Il Master: tutti i PG. Chi accetta lo decide poi `condividi`."""
+    q = select(Character).order_by(Character.name, Character.id)
+    if user.role != "master":
+        q = q.where(Character.owner_id.is_not(None), Character.owner_id != user.id)
+    giocatori = {u.id: u.display_name or u.username for u in db.scalars(select(User))}
+    return {"pg": [{"id": c.id, "nome": c.name, "giocatore": giocatori.get(c.owner_id, "")} for c in db.scalars(q)],
+            "gruppi": [{"id": g.id, "nome": g.nome} for g in gruppi.tutti(db)]}
 
 
 def condividi(db: Session, user: User, p: MissionePartecipazione, dati: CondivisioneIn) -> MissioneOfferta:
@@ -1897,8 +1931,10 @@ def ritira_offerta(db: Session, user: User, o: MissioneOfferta) -> None:
 # ---------------------------------------------------------------- la proposta del giocatore (D254)
 
 class ContenutoMissione(BaseModel):
-    """La missione che un giocatore propone per un suo PG (D254): solo il titolo e ciò che racconta. Il Master la
-    accetta (anche modificata) e la struttura."""
+    """La missione che un giocatore propone per un suo PG (D254): solo il titolo e ciò che racconta, con la rarità
+    (D275: necessaria). Il Master la accetta (anche modificata) e la struttura. Lo schema lascia la rarità facoltativa
+    perché una proposta di prima senza rarità si legga ancora: proporla così è rifiutato (`proponi`), accettarla senza
+    sceglierla anche (`_esegui_proposta`)."""
     model_config = ConfigDict(extra="forbid")
     pg_id: int
     titolo: str = Field(min_length=1, max_length=TITOLO_MAX)
@@ -1920,7 +1956,7 @@ def proponi(db: Session, user: User, contenuto: dict, motivazione: str = "") -> 
     pg = db.get(Character, c.pg_id)
     if pg is None or (user.role != "master" and pg.owner_id != user.id):
         raise NonPermesso()
-    _rarita(c.rarita)
+    _rarita_missione(c.rarita)
     titolo = _titolo(c.titolo)
     testo = (f"{pg.name} si prende un incarico: «{titolo}»."
              + (f"\n{c.descrizione.strip()}" if c.descrizione.strip() else "")
@@ -1937,6 +1973,9 @@ def _esegui_proposta(db: Session, _tk: Ticket, c: ContenutoMissione) -> dict:
     pg = db.get(Character, c.pg_id)
     if pg is None:
         raise decisioni.DecisioneNonValida("Il personaggio non c'è più.")
+    if not (c.rarita or "").strip():  # D275
+        raise decisioni.DecisioneNonValida("La missione proposta non ha una rarità: sceglila con «Accetta con modifiche» "
+                                           "prima di accettarla (D275).")
     try:
         m = crea(db, MissioneIn(titolo=c.titolo, descrizione=c.descrizione or None, rarita=c.rarita,
                                 livello_consigliato=c.livello_consigliato, origine=OrigineIn(tipo="pg", id=pg.id)))

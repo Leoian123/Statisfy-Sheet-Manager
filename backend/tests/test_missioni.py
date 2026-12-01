@@ -12,7 +12,9 @@ I test riscritti al passo 1b (D256–D267) lo dicono nel loro testo; le decision
 - D253: il punto di estensione (chi detiene una missione aperta).
 - D254: il giocatore propone con una richiesta, il Master accetta.
 - D255: il diario allega una missione per id.
-- La revisione 0060: avanti e indietro, le quest si perdono senza conversione (D59)."""
+- La revisione 0060: avanti e indietro, le quest si perdono senza conversione (D59).
+Al passo 3 (D275: la rarità è necessaria) `crea` manda la rarità «comune» se il test non ne dice una, e la proposta di
+D254 porta la sua; il rifiuto senza rarità è in test_missioni_3.py."""
 import logging
 
 from alembic import command
@@ -38,7 +40,8 @@ def _ok(r, atteso=200):
 
 
 def crea(client, h, atteso=201, **kw) -> dict:
-    return _ok(client.post(M, json={"titolo": "Prova", **kw}, headers=h), atteso)
+    # D275: una missione nasce con la sua rarità
+    return _ok(client.post(M, json={"titolo": "Prova", "rarita": "comune", **kw}, headers=h), atteso)
 
 
 def apri(client, h, mid, tipo="pg", tid=KELVIN, atteso=201, **kw) -> dict:
@@ -402,7 +405,8 @@ def test_d254_il_giocatore_propone_il_master_accetta(client, master, p1):
     r = client.post(f"{M}/proposte", json={"pg_id": ERIC, "titolo": "Mia"}, headers=p1)
     assert r.status_code == 404  # non è il suo PG
     tk = _ok(client.post(f"{M}/proposte", json={"pg_id": KELVIN, "titolo": "Riportare il gatto di Marta",
-                                                 "descrizione": "L'ho promesso.", "motivazione": "per l'affinità"},
+                                                 "descrizione": "L'ho promesso.", "rarita": "non_comune",
+                                                 "motivazione": "per l'affinità"},
                          headers=p1), 201)
     assert tk["kind"] == "decisione"
     assert all(m["titolo"] != "Riportare il gatto di Marta" for m in _ok(client.get(M, headers=p1))["missioni"])

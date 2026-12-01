@@ -1943,7 +1943,7 @@ IstanzaOggetto += { slot: SlotKey[][];   // le alternative della definizione
 Concessione += { vale_se: "indossato"|"posseduto"|null }   StatisticaFonte += { vale_se }
 ```
 
-## Missioni (`/api/missioni`, D244–D274, revisioni 0060–0063)
+## Missioni (`/api/missioni`, D244–D275, revisioni 0060–0064)
 
 Tutto passa da `app/missioni.py`. Leggono tutti, ciascuno ciò che conosce (D250); scrive solo il Master (D246: 403 al
 giocatore), tranne le offerte di condivisione fra giocatori (D267). Errori: 404 se l'elemento non c'è (o il giocatore
@@ -1969,7 +1969,7 @@ Partecipazione = {id; missione_id: int|null; missione_titolo /* di allora */; ti
           obiettivi: Obiettivo[]; finali: Finale[]; finale_raggiunto: {id, titolo, fallimento}|null;
           membri_apertura, membri_chiusura: {tipo /* o "assente" */, id|null, nome}[]; ricompense: Ricompensa[] /* vere */;
           resoconto?: {...} /* solo Master */; concessioni?: Concessione[] /* solo Master: della sola partecipazione, D273 */}
-Missione = {id; titolo; rarita|null; rarita_nome; livello_consigliato|null; descrizione|null; origine: Entita;
+Missione = {id; titolo; rarita /* D275: necessaria */; rarita_nome; livello_consigliato|null; descrizione|null; origine: Entita;
           max_chiusure|null; max_per_titolare|null; pubblica; creata_at; chiusure: int; allegati: (Entita & {nota})[];
           obiettivi: Obiettivo[] /* modello */; finali: Finale[] /* modello */; partecipazioni: Partecipazione[];
           conoscenza?: {id, pg: Entita|null, gruppo: Entita|null, missione_id, obiettivo_id, finale_id, conosce}[];
@@ -1981,14 +1981,20 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
           da: Entita; a: Entita /* un PG o un gruppo, D274 */}
 ```
 
-- `GET /api/missioni` → `{missioni: Missione[], offerte: Offerta[], avvisi?: Avviso[], storico?: Partecipazione[],
-  ora_gioco?: int}`. Il Master: tutte, con gli avvisi, le partecipazioni chiuse di missioni eliminate (`storico`, D263)
-  e l'ora dell'orologio. Il giocatore: le missioni che un suo PG conosce; di ognuna gli obiettivi e i finali conosciuti
+- `GET /api/missioni` → `{missioni: Missione[], offerte: Offerta[], avvisi?: Avviso[], storico: Partecipazione[],
+  ora_gioco: int}`. `ora_gioco` = l'ora dell'orologio della campagna, a tutti (D261, scelta 3930). Il Master: tutte,
+  con gli avvisi e le partecipazioni chiuse di missioni eliminate (`storico`, D263). Il giocatore: le missioni che un suo PG conosce; di ognuna gli obiettivi e i finali conosciuti
   e solo le partecipazioni di cui un suo PG è titolare o committente di un finale (D274); niente `resoconto`,
   `conoscenza` né `concessioni`; `apre_missione` vuoto se la successiva non la conosce; le offerte fatte o ricevute dai
   suoi PG o fatte al gruppo di un suo PG; `storico` = le sue partecipazioni chiuse di missioni eliminate (titolare, o
   fra i membri all'apertura o alla chiusura), con ciò che conosceva e senza `resoconto` (scelta 3906). Solo i PG
   leggono le missioni (D271).
+- `GET /api/missioni?pg_id=` → `{missioni, offerte, storico, ora_gioco}` (scelta 3928): ciò che conosce quel PG
+  soltanto, con le regole del giocatore: le sue missioni, le offerte fatte o ricevute da lui o dal suo gruppo, la sua
+  storia. Il giocatore per un suo PG (404 per gli altri); il Master per ogni PG, e vede come il giocatore (niente
+  `avvisi`, `resoconto`, `conoscenza`, `concessioni`).
+- `GET /api/missioni/destinatari` (ogni utente) → `{pg: [{id, nome, giocatore}], gruppi: [{id, nome}]}` (scelta
+  3929): a chi si può offrire una missione: i PG degli altri giocatori (il Master: tutti) e i gruppi. Solo i nomi.
 - `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
 - `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata}], concedibili}`
   (scelta 3910): le voci del catalogo non archiviate, per gli allegati e le ricompense dell'editor, con ciò che il loro
@@ -1996,10 +2002,12 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - `GET /api/missioni/avvisi` (Master) → `{avvisi}`: un finale scaduto non ancora visto; nessun finale aperto
   (`evidente` se c'erano finali e sono scaduti tutti); il committente di un finale aperto morto (un PNG morto nella
   partita della campagna) o sparito; la missione successiva proposta da un finale raggiunto e non ancora decisa (D259).
-- `POST /api/missioni` (Master) `{titolo 1–120, rarita?, livello_consigliato? 1–10000, descrizione? ≤5000,
+- `POST /api/missioni` (Master) `{titolo 1–120, rarita, livello_consigliato? 1–10000, descrizione? ≤5000,
   origine?: {tipo: "pg"|"npc"|"mondo", id?}, max_chiusure? 1–999, max_per_titolare? 1–999, pubblica?, allegati?:
   [{tipo: "pg"|"npc"|"creatura"|"voce", id, nota? ≤200}] ≤50}` → 201 `Missione`. Allegati doppi si tengono una volta.
+  **La rarità è necessaria** (D275): senza, vuota o `null` → 422 «La rarità della missione è necessaria…».
 - `PATCH /api/missioni/{id}` (Master): gli stessi campi, solo quelli indicati (`allegati` = l'elenco intero) → `Missione`.
+  `rarita: null` → 422 (D275).
 - `DELETE /api/missioni/{id}` (Master) → 204: le partecipazioni aperte se ne vanno (e ciò che concedevano), le chiuse
   restano nello `storico` con il titolo di allora (D263).
 - `PUT /api/missioni/{id}/concessioni` (Master) `{concessioni?: RigaIn[] (l'elenco intero), bonus?: BonusIn[]}` →
@@ -2064,9 +2072,11 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   conosce; ciò che non conosce arriva segreto e non rivelato; con `con_progresso` spunte e conteggi sono quelli di
   adesso, altrimenti da capo; le scadenze sono le stesse.
 - `POST /api/missioni/proposte` (ogni utente; il giocatore per un suo PG, 404 altrimenti) `{pg_id, titolo, descrizione?,
-  rarita?, livello_consigliato?, motivazione? ≤2000}` → 201 `Ticket` (`decisione_tipo: "missione"`, D254), con i tetti
-  delle richieste. Accettata (anche modificata) da `POST /api/tickets/{id}/decisione`: nasce la missione con origine il
-  PG e una partecipazione aperta per lui; `esito.risultato` = `{missione_id, partecipazione_id, titolo, pg_id}`.
+  rarita, livello_consigliato?, motivazione? ≤2000}` → 201 `Ticket` (`decisione_tipo: "missione"`, D254), con i tetti
+  delle richieste; senza rarità → 422 (D275). Accettata (anche modificata) da `POST /api/tickets/{id}/decisione`: nasce
+  la missione con origine il PG e una partecipazione aperta per lui; `esito.risultato` = `{missione_id,
+  partecipazione_id, titolo, pg_id}`. Accettarla senza rarità (una richiesta di prima, o il contenuto modificato senza)
+  → 422 che chiede di sceglierla con «Accetta con modifiche».
 - **L'orologio della campagna** (D261): `POST /api/tempo/avanza` e `POST /api/forge/party/rest` lo fanno avanzare dei
   loro secondi (salvo `muove_orologio: false`, D268), il «Turno successivo» di un incontro di 6, lo scontro strutturato
   di 6 per ogni round passato; la fine turno sulla scheda no. «Annulla» dello scontro toglie i secondi che l'azione

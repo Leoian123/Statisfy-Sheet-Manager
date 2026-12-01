@@ -1,4 +1,4 @@
-"""Le missioni (D244–D274): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
+"""Le missioni (D244–D275): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
 
 Leggono tutti, ognuno ciò che conosce (D250): il Master tutto, il giocatore solo ciò che i suoi PG conoscono (il resto
 non si manda affatto; D271: solo attraverso i PG, gli immortali). Scrive solo il Master (D246). Il giocatore propone
@@ -6,7 +6,9 @@ una missione con una richiesta (D254) e condivide una missione a cui ha accesso 
 
 - `GET /api/missioni`, `GET /api/missioni/{id}`: le missioni (il Master: con partecipazioni, resoconti, chi conosce,
   concessioni, lo storico delle chiuse senza missione e l'ora dell'orologio; il giocatore: lo storico delle sue chiuse
-  senza missione, scelta 3906); le offerte di condivisione;
+  senza missione, scelta 3906); le offerte di condivisione. `?pg_id=` = ciò che conosce quel PG soltanto (la scheda
+  del PG; il Master lo vede come il giocatore);
+- `GET /api/missioni/destinatari`: a chi si può offrire una missione (i PG degli altri giocatori e i gruppi);
 - `PUT /api/missioni/partecipazioni/{pid}/concessioni` (Master): ciò che concede una sola partecipazione (D273);
 - `GET /api/missioni/voci` (Master): le voci del catalogo per allegati e ricompense, e ciò che si può concedere
   (scelta 3910);
@@ -60,15 +62,22 @@ ERRORI = (MS.MissioneNonTrovata, MS.MissioneInConflitto, MS.MissioneNonValida)
 
 
 @router.get("")
-def elenco(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Le missioni che chi chiede conosce e le offerte di condivisione (D267) dei suoi PG. Il Master riceve anche gli
-    avvisi, le partecipazioni chiuse di missioni eliminate (`storico`, D263) e l'ora dell'orologio della campagna
-    (`ora_gioco`, D261)."""
-    out = {"missioni": MS.elenco(db, user), "offerte": MS.offerte(db, user)}
+def elenco(pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Le missioni che chi chiede conosce e le offerte di condivisione (D267) dei suoi PG, con l'ora dell'orologio
+    della campagna (`ora_gioco`, D261: la stessa per tutti). Il Master riceve anche gli avvisi e le partecipazioni
+    chiuse di missioni eliminate (`storico`, D263). Con `pg_id` (un PG di chi chiede; il Master: ognuno) solo ciò che
+    conosce quel PG: le sue missioni, le sue offerte, la sua storia, come le vede il giocatore (passo 3)."""
+    if pg_id is not None:
+        try:
+            pgs = [MS.pg_di(db, user, pg_id)]
+        except ERRORI as e:
+            raise _errore(e) from None
+        return {"missioni": MS.elenco(db, user, pgs), "offerte": MS.offerte(db, user, pgs),
+                "storico": MS.storico_per_giocatore(db, user, pgs), "ora_gioco": tempo.ora_di_gioco(db)}
+    out = {"missioni": MS.elenco(db, user), "offerte": MS.offerte(db, user), "ora_gioco": tempo.ora_di_gioco(db)}
     if user.role == "master":
         out["avvisi"] = MS.avvisi(db)
         out["storico"] = MS.storico(db)
-        out["ora_gioco"] = tempo.ora_di_gioco(db)
     else:  # scelta 3906: il giocatore rilegge le sue chiuse senza missione, con ciò che conosceva
         out["storico"] = MS.storico_per_giocatore(db, user)
     return out
@@ -83,6 +92,13 @@ def avvisi(db: Session = Depends(get_db)):
 def offerte(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Le offerte di condivisione (D267): il Master tutte, il giocatore quelle fatte o ricevute dai suoi PG."""
     return {"offerte": MS.offerte(db, user)}
+
+
+@router.get("/destinatari")
+def destinatari(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D267, D274: a chi si può offrire una missione: i PG degli altri giocatori (`pg`: id, nome, giocatore) e i
+    gruppi (`gruppi`: id, nome). Solo i nomi; il resto lo controlla `…/condividi`."""
+    return MS.destinatari(db, user)
 
 
 @router.get("/voci", dependencies=master)

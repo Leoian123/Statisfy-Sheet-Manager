@@ -1,13 +1,14 @@
 # Missioni
 
-Le regole delle missioni così come valgono oggi (passi 1 e 1b: il programma, senza le schermate). Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md), le scelte tecniche sono 3850–3881 (passo 1) e 3882–3949 (passo 1b).
-I test sono in `backend/tests/` (`test_missioni.py`, `test_missioni_1b.py`).
+Le regole delle missioni così come valgono oggi (passi 1, 1b, 1c: il programma; passi 2 e 3: le schermate del Master e del giocatore). Fra parentesi la decisione da cui vengono; la storia delle decisioni è in [DECISIONI.md](../DECISIONI.md), le scelte tecniche sono 3850–3881 (passo 1), 3882–3897 (passo 1b), 3898–3909 (passo 1c), 3910–3925 (passo 2) e 3926–3936 (passo 3).
+I test sono in `backend/tests/` (`test_missioni.py`, `test_missioni_1b.py`, `test_missioni_1c.py`, `test_missioni_2.py`, `test_missioni_3.py`).
 
 Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo che passa → tempo e durate; le richieste di decisione → richieste; concessioni e fonti → fonti e concessioni.
 
 ## Definizione e partecipazione
 
-- Una missione è una definizione: titolo, difficoltà sulle 8 rarità (vuota = da stimare), livello consigliato, descrizione, allegati, obiettivi e finali (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
+- Una missione è una definizione: titolo, difficoltà sulle 8 rarità, livello consigliato, descrizione, allegati, obiettivi e finali (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
+- Una missione nasce con la sua rarità: crearla o lasciarla senza è rifiutato; non esiste una missione «da stimare» (D275). — test: `test_missioni_3.py::test_d275_la_rarita_e_necessaria`, `test_missioni_3.py::test_revisione_0064_avanti_e_indietro`
 - Gli allegati sono entità per id: PG, PNG, esemplari di creature, voci del catalogo (una specie, un oggetto, un titolo…), una volta ciascuno (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - L'origine di una missione è un PG, un PNG o il Mondo (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`, `test_missioni.py::test_d254_il_giocatore_propone_il_master_accetta`
 - Ogni titolare che prende la missione ha la sua partecipazione; il titolare è un PG o un gruppo. Gilde e regni arrivano con le loro entità (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
@@ -96,9 +97,11 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 ## Chi propone
 
 - Il giocatore che si prende un incarico lo propone con una richiesta per un suo PG; il Master la accetta, anche modificata, e la missione nasce con una partecipazione per quel PG (D254). — test: `test_missioni.py::test_d254_il_giocatore_propone_il_master_accetta`
+- La proposta porta la sua rarità; il Master la può cambiare, non toglierla: senza rarità non si accetta (D275). — test: `test_missioni_3.py::test_d275_la_proposta_porta_la_rarita`
 - **Contratto**: l'innesco unico di una missione segreta (D254). — test: nessuno
 
 ## Promemoria e diario
 
 - Nel diario una missione si allega per id, fra quelle che il PG conosce; l'allegato è una fotografia e resta anche se la missione cambia o sparisce (D255). — test: `test_missioni.py::test_d255_il_diario_allega_una_missione_per_id`, `test_journal.py::test_create_with_attachments_snapshot`
 - Sulla plancia del Master un promemoria discreto delle missioni aperte, con gli obiettivi da spuntare (D255). — test: nessuno (è una schermata: passo 2, scelta 3912)
+- Sulla scheda di ogni PG le missioni che quel PG conosce, e niente di più: in corso, giudicate da committente, conosciute, la sua storia; le offerte da decidere; proporre e condividere. Sulla sua plancia, in sola lettura, quelle in corso con gli obiettivi fatti (D250, D255, D263, D274). — test: `test_missioni_3.py::test_3927_le_missioni_di_un_pg` (la rotta; le schermate: passo 3, scelte 3931–3934)

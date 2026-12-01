@@ -557,7 +557,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `titolo` | VARCHAR(120) | no |  |  |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | no |  |  |
 | `livello_consigliato` | INTEGER | sì |  |  |
 | `descrizione` | TEXT | sì |  |  |
 | `origine_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
@@ -572,7 +572,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_missione_max_chiusure`: `max_chiusure IS NULL OR max_chiusure >= 1`
 - CHECK `ck_missione_max_per_titolare`: `max_per_titolare IS NULL OR max_per_titolare >= 1`
 - CHECK `ck_missione_origine`: `origine_pg_id IS NULL OR origine_npc_id IS NULL`
-- CHECK `ck_missione_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+- CHECK `ck_missione_rarita`: `rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - INDEX `ix_missione_origine_npc_id`: `origine_npc_id`
 - INDEX `ix_missione_origine_pg_id`: `origine_pg_id`
 
