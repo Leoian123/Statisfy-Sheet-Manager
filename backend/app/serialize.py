@@ -34,7 +34,8 @@ def creature_input(e: CreaturaIstanza) -> dict:
     con il massimo che lo scontro gli ha scritto (`risorse.dell_esemplare`), e i modificatori degli status che ha
     addosso. Così il tempo passa anche per lui fuori dagli scontri, per la stessa via di PG e PNG."""
     db = object_session(e)
-    return rules.con_modificatori({"stats": [], "risorse": risorse.dell_esemplare(db, e)},
+    # D233/D238: senza statistiche, precisione, evasione e danno della scala del suo livello (la vita resta la sua)
+    return rules.con_modificatori({"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True},
                                   modificatori.del_portatore(db, e))
 
 

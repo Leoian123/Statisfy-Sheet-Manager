@@ -149,8 +149,12 @@ def creature_da_righe(rows: list[dict], ref="x", k: int = 0, taken: set | None =
 
 
 def _valori(p: Portatore, ri: dict) -> tuple[dict, dict, dict]:
-    """Statistiche di combattimento dalla funzione unica (passo 8); un esemplare non ne ha (D205)."""
-    return rules.valori_scheda(ri) if _ha_abilita(p) else ({}, {}, {})
+    """Statistiche di combattimento dalla funzione unica (passo 8). Chi non ha statistiche (`scala`: un PNG scritto a
+    mano, un esemplare) ha quelle della scala del suo livello (D233, D238)."""
+    stat_vals, calc, tetti = rules.valori_scheda(ri) if _ha_abilita(p) else ({}, {}, {})
+    if ri.get("scala"):
+        stat_vals = {**stat_vals, **rules.scala_del_livello(livello_di(p))["stat_vals"]}
+    return stat_vals, calc, tetti
 
 
 def _abilita(db: Session, p: Portatore, pezzi: Pezzi) -> list[dict]:
@@ -235,9 +239,8 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     abilita = _abilita(db, p, pezzi)
     base = rules.weapon_base_mid(rules.rarity_for_level(livello_di(p)))
     arma = [base, base]
-    if ri.get("scala"):  # D233: senza statistiche, i numeri della scala del livello
-        sc = rules.scala_del_livello(livello_di(p))
-        stat_vals, arma = {**sc["stat_vals"], **stat_vals}, sc["arma"]
+    if ri.get("scala"):  # D233, D238: senza statistiche, il danno della scala del livello (le statistiche: `_valori`)
+        arma = rules.scala_del_livello(livello_di(p))["arma"]
     cb = E.combatant(cid, nome_di(p), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
                      sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
                      arma=arma, abilita=abilita,
@@ -295,7 +298,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
             nuove = basi + nuove
         cb["abilita"] = nuove
     stat_vals, calc, tetti = _valori(p, ri)
-    if stat_vals:  # chi non ha statistiche (un esemplare, D205) tiene quelle con cui è entrato
+    if stat_vals:  # le statistiche di adesso (quelle della scala per chi non ne ha, D233, D238); l'arma resta
         cb["stat"] = {**(cb.get("stat") or {}), **stat_vals}
         cb.pop("calcolo", None)
         if calc:

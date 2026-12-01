@@ -2530,6 +2530,32 @@ Prossima mossa dopo il nucleo (01/12): le creature dell'incontro diventano entit
 - Per tutti quelli al tavolo dell'incontro (i PG del gruppo e gli esemplari): status a turni, danni e cure a turno, ricariche. È il tempo che passa che esiste già, nessun conto a parte.
 
 ---
+## D238 — Anche un esemplare ha i numeri della scala del suo livello
+
+Domanda 4 degli esemplari dell'incontro.
+- Come D233: un esemplare non ha statistiche, quindi precisione, evasione, critico, iniziativa e danno sono quelli della scala del suo livello, anche fuori dallo scontro. La vita resta la sua.
+
+---
+## D239 — Uno scontro da un incontro mai avviato lo avvia
+
+Domanda 1. Conferma la scelta 3757: l'incontro diventa quello in corso e le creature nascono come con «Avvia».
+
+---
+## D240 — Con uno scontro aperto dall'incontro, il suo «Turno successivo» è rifiutato
+
+Domanda 2. Conferma la scelta 3759: il tempo passa da una sola parte, i turni dello scontro.
+
+---
+## D241 — Il turno dell'incontro non fa scattare «inizio turno» e «fine turno»
+
+Domanda 3. Conferma D221: quegli inneschi scattano solo in uno scontro strutturato.
+
+---
+## D242 — La rettifica tocca solo chi è al tavolo
+
+Domanda 5. Conferma la scelta 3754: un esemplare di un incontro sospeso o chiuso non si rettifica; per correggerlo il Master riprende l'incontro.
+
+---
 
 ## Scelte tecniche
 
@@ -3965,7 +3991,7 @@ Il piano e l'analisi sono in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md).
 3757. **Uno scontro da un incontro non avviato lo avvia** (risposta tecnica a D236): nascono gli esemplari come con «Avvia», l'incontro diventa quello in corso (e sospende l'altro), e lo scontro li usa. Così c'è una sola strada per far nascere le creature di un incontro. Uno scontro da un incontro sospeso lo riprende.
 3758. **«Annulla» dopo aver aggiunto gli esemplari di un incontro** li fa uscire dallo scontro (`scontro_id` vuoto) senza cancellarli: esistevano prima dello scontro (`creature.togli_estranei`). Gli esemplari nati nello scontro da righe scritte a mano si cancellano come prima.
 3759. **«Turno successivo»** (D237) chiama `tempo.avanza_tempo` con `rules.TURNO_SECONDI` nel contesto con il flag `turno_scontro` (`risorse.contesto_turno`; senza quel contesto: 409, come il riposo senza il suo) per i PG del gruppo dell'incontro (`data.party`) e i suoi esemplari vivi; la risposta e il registro di ogni PG sono quelli di «Il tempo passa» (`routers/tempo.racconta`). `live.turn` resta il contatore dell'incontro. Non è uno scontro: gli inneschi di inizio e fine turno non scattano (D221). Se è aperto uno scontro **da questo incontro**, «Turno successivo» è rifiutato (409): i turni li conta lo scontro, e i 6 secondi passerebbero due volte.
-3760. **Gli esemplari fuori dallo scontro agiscono come prima** (D205): il gesto li carica dal nucleo senza statistiche (i valori predefiniti del motore e l'attacco di base del loro livello), non con i numeri della riga, che valgono solo nello scontro strutturato. Vedi DA_RIVEDERE.
+3760. ~~**Gli esemplari fuori dallo scontro agiscono come prima** (D205): il gesto li carica dal nucleo senza statistiche (i valori predefiniti del motore e l'attacco di base del loro livello), non con i numeri della riga, che valgono solo nello scontro strutturato. Vedi DA_RIVEDERE.~~ Superata da D238: hanno i numeri della scala del loro livello (`serialize.creature_input` porta `scala`, `portatore_motore._valori` e `carica` li danno).
 3761. **I dati di prima** (D59): la revisione `0059` toglie la chiave `hp` da `data.live` degli incontri (la Vita per riga) e non la converte: un incontro che era in corso fa nascere i suoi esemplari, a vita piena, al prossimo «Avvia» (o al prossimo scontro). Tornando indietro la colonna si toglie e la Vita per riga non torna.
 3762. **La plancia del Master**: nel pannello dell'incontro in corso ogni esemplare ha la sua barra di vita e la «Rettifica» (al posto di «− Vita» e «+ Vita» per riga); il colpo si dà con «Usa abilità» del gruppo, la cui lista si ricarica quando cambia chi è al tavolo. «Prossimo turno» si chiama «Turno successivo» e dice che cosa hanno fatto i 6 secondi (`lib/riposo.righeTurno`).
 

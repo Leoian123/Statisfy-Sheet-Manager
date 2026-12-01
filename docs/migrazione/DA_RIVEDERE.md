@@ -1360,7 +1360,7 @@ Da sapere, senza domanda:
 - **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
 - **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
 
-## Esemplari dell'incontro (D234–D237)
+## Esemplari dell'incontro (D234–D242)
 
 Revisione `0059`. Scelte tecniche 3750–3762 in DECISIONI; codice in `app/incontri.py`; test in `test_d234_d237.py`, `test_forge.py::test_live_encounter_and_board` e `frontend/tests/d234_d237.test.ts`.
 
@@ -1373,13 +1373,13 @@ Che cosa cambia al tavolo:
 - Un incontro che era in corso con creature ferite (la vecchia Vita per riga) riparte a vita piena: la revisione non converte (D59).
 - **Un esemplare che non è di nessun incontro e non è nello scontro in corso non è più al tavolo** (scelta 3753): prima lo era se non era in nessuno scontro. Nessuna strada del programma ne crea, quindi al tavolo non si vede differenza.
 
-Domande per l'autore (con l'ipotesi adottata):
+Domande per l'autore: **risposte l'01/12** (D238–D242).
 
-1. **Uno scontro aperto da un incontro mai avviato lo avvia** (scelta 3757): l'incontro diventa quello in corso e le sue creature nascono come con «Avvia». Ipotesi adottata: così, una sola strada per far nascere le creature. Domanda: va bene, o lo scontro deve lasciare l'incontro com'era?
-2. **«Turno successivo» con uno scontro aperto dallo stesso incontro è rifiutato** (scelta 3759), perché lo scontro fa già passare il tempo a ogni fine turno. Ipotesi adottata: così. Domanda: va bene, o il turno dell'incontro deve far passare il tempo solo a chi non è nello scontro?
-3. **«Turno successivo» non fa scattare «inizio turno» e «fine turno»** (D221: solo in scontro): agiscono danni e cure a turno, durate, ricariche. Ipotesi adottata: così. Domanda: il turno dell'incontro conta come turno per quegli inneschi?
-4. **Gli esemplari fuori dallo scontro non hanno i numeri della loro riga** (scelta 3760): nel gesto un Goblin dell'incontro colpisce e schiva con i valori predefiniti del motore e l'attacco di base del suo livello, nello scontro strutturato con quelli della riga (precisione 75, evasione e attacco dalla scala, taglia). È così da prima (D205, i dati della specie sono da progettare). Ipotesi adottata: lasciato com'è. Domanda: vale per gli esemplari anche D233 («chi non ha statistiche ha i numeri di una creatura della scala del suo livello»)?
-5. **Anche la rettifica del Master rifiuta un esemplare che non è al tavolo** (scelta 3754): D235 dice «non sono più bersagli», e la rettifica passa dallo stesso punto del gesto. Ipotesi adottata: così (per correggere la vita di una creatura il Master riprende l'incontro). Domanda: va bene?
+1. **Uno scontro aperto da un incontro mai avviato lo avvia** (scelta 3757): l'incontro diventa quello in corso e le sue creature nascono come con «Avvia». Ipotesi adottata: così, una sola strada per far nascere le creature. Domanda: va bene, o lo scontro deve lasciare l'incontro com'era? **Risposta: così (D239).**
+2. **«Turno successivo» con uno scontro aperto dallo stesso incontro è rifiutato** (scelta 3759), perché lo scontro fa già passare il tempo a ogni fine turno. Ipotesi adottata: così. Domanda: va bene, o il turno dell'incontro deve far passare il tempo solo a chi non è nello scontro? **Risposta: così (D240).**
+3. **«Turno successivo» non fa scattare «inizio turno» e «fine turno»** (D221: solo in scontro): agiscono danni e cure a turno, durate, ricariche. Ipotesi adottata: così. Domanda: il turno dell'incontro conta come turno per quegli inneschi? **Risposta: no, solo in scontro (D241).**
+4. **Gli esemplari fuori dallo scontro non hanno i numeri della loro riga** (scelta 3760): nel gesto un Goblin dell'incontro colpisce e schiva con i valori predefiniti del motore e l'attacco di base del suo livello, nello scontro strutturato con quelli della riga (precisione 75, evasione e attacco dalla scala, taglia). È così da prima (D205, i dati della specie sono da progettare). Ipotesi adottata: lasciato com'è. Domanda: vale per gli esemplari anche D233 («chi non ha statistiche ha i numeri di una creatura della scala del suo livello»)? **Risposta: sì (D238); fatto.**
+5. **Anche la rettifica del Master rifiuta un esemplare che non è al tavolo** (scelta 3754): D235 dice «non sono più bersagli», e la rettifica passa dallo stesso punto del gesto. Ipotesi adottata: così (per correggere la vita di una creatura il Master riprende l'incontro). Domanda: va bene? **Risposta: così (D242).**
 
 Da sapere, senza domanda:
 

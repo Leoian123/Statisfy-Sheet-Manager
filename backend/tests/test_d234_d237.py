@@ -148,3 +148,21 @@ def test_d237_turno_successivo_fa_passare_6_secondi(client, master):
     # con uno scontro aperto da questo incontro, i turni li conta lo scontro
     assert client.post("/api/scontri", json={"encounter_id": eid}, headers=master).status_code == 200
     _live(client, master, eid, "next_turn", atteso=409)
+
+
+def test_d238_a_specimen_out_of_a_fight_has_the_numbers_of_its_level(client, master):
+    """D238 (come D233): un esemplare non ha statistiche; fuori dallo scontro il gesto gli dà precisione, evasione e
+    danno della scala del suo livello, e la vita resta la sua."""
+    from app import rules
+    eid = _incontro(client, master, count=1)
+    _live(client, master, eid, "start")
+    lupo = _esemplari(client, master, eid)[0]["id"]
+    sc = rules.scala_del_livello(110)
+    s = gesto(client, master, chi={"tipo": "creatura", "id": lupo}, abilita="Attacco",
+              bersagli=[{"tipo": "pg", "id": 1, "lato": "nemico"}], modo="stima")
+    assert s["colpire"] > 0 and s["max"] > 0
+    from app.portatore_motore import carica
+    with SessionLocal() as db:
+        cb, _ = carica(db, db.get(CreaturaIstanza, lupo), cid="x")
+        assert cb["stat"]["evasione"] == sc["stat_vals"]["evasione"] and cb["arma"] == sc["arma"]
+        assert cb["hp_max"] == MX
