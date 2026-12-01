@@ -2,7 +2,7 @@
 // il frontend tiene la bozza del wizard e chiede al server validazione per passo e valori dell'anteprima.
 import { request } from "./client";
 import type { MechVocabulary } from "./mech";
-import type { CampaignQuest, SlotDef } from "./types";
+import type { SlotDef } from "./types";
 import type { TempoEsito } from "./tempo";
 import type { SpecieProposta } from "../lib/bestiario";
 
@@ -142,7 +142,7 @@ export interface RestEsito {
   personaggi: (TempoEsito["personaggi"][number] & { tolti: string[] })[];
 }
 export interface Board {
-  campaign: { name: string; session: number; master_name: string; open_quests: CampaignQuest[] } | null;
+  campaign: { name: string; session: number; master_name: string } | null;
   party: BoardPc[];
   npcs: { id: number; name: string; level: number; role: string; place: string; trust: string; last: string }[];
   encounters: BoardEncounter[];

@@ -79,7 +79,6 @@ export function Plancia() {
   if (error) return <ErrorBox title="Plancia di comando" message={error} action={<button type="button" className="btn" onClick={() => setNonce((x) => x + 1)}>Riprova</button>} />;
   if (!board || !meta) return <Loading text="Accensione della plancia…" />;
 
-  const camp = board.campaign;
   const active = board.encounters.find((e) => e.id === board.active_encounter_id) ?? null;
 
   function goAsk(id: number) {
@@ -125,14 +124,7 @@ export function Plancia() {
             <header className="win-h" id="pl-ogg">Oggetti</header>
             <div className="win-b"><OggettiDiChiunque onCambio={refreshChars} /></div>
           </section>
-          <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-q">
-            <header className="win-h" id="pl-q">Quest aperte<span className="spacer" /><span className="chip muted">{camp?.open_quests.length ?? 0}</span></header>
-            <div className="win-b pl-list">
-              {camp?.open_quests.length ? camp.open_quests.map((q) => (
-                <div key={q.id} className="pl-li"><div className="pl-li-t"><b>{q.name}</b><span className="xs muted">{q.pg.map((p) => p.name).join(", ") || "non assegnata"} · scadenza {q.due}</span></div><RarityChip rarity={q.rarity} /></div>
-              )) : <p className="small muted">Nessuna quest aperta.</p>}
-            </div>
-          </section>
+          {/* D244: le quest aperte non ci sono più; il promemoria delle missioni (D255) arriva con il passo 3 */}
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-log">
             <header className="win-h" id="pl-log">Registro della sessione</header>
             <div className="win-b pl-log">

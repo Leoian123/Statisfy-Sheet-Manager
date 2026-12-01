@@ -17,7 +17,6 @@ import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { DevozioniPersonaggio } from "../components/Devozioni";
 import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
-import { RarityChip } from "../components/RarityChip";
 import { SourceLegend, StatRow } from "../components/StatRow";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { Tabs, type TabDef } from "../components/Tabs";
@@ -25,7 +24,7 @@ import { Win } from "../components/Win";
 import { n } from "../lib/format";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 
-type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
+type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "pet" | "maledizioni" | "reputazione";
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -205,7 +204,7 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
 const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario">, ListKey> = {
-  pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
+  pet: "pets", maledizioni: "curses", reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   const [tab, setTab] = useState<TabKey>(() => (hasProfile(c) ? "profilo" : "titoli"));
@@ -221,7 +220,6 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "inventario", label: "Inventario", count: c.oggetti.length },
     { key: "pet", label: "Pet", count: c.pets.length },
     { key: "maledizioni", label: "Maledizioni", count: c.curses.length },
-    { key: "quest", label: "Quest", count: c.quests.length },
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
@@ -254,7 +252,6 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
         {tab === "pet" && <TabPet c={c} />}
         {tab === "maledizioni" && <TabMaledizioni c={c} />}
-        {tab === "quest" && <TabQuest c={c} />}
         {tab === "reputazione" && <TabReputazione c={c} />}
       </Tabs>
     </Win>
@@ -321,18 +318,6 @@ function TabMaledizioni({ c }: { c: Character }) {
         <div className="row"><span className="chip bad">Malus</span><span className="small">{m.malus}</span></div>
       </article>
     ))}</div>
-  );
-}
-
-function TabQuest({ c }: { c: Character }) {
-  if (!c.quests.length) return <Empty text="Nessuna quest." />;
-  return (
-    <ul className="sc-list scroll-y">{c.quests.map((q, i) => (
-      <li key={i}>
-        <div className="sc-grow"><b>{q.name}</b> {q.rarity && <RarityChip rarity={q.rarity} />}<div className="xs muted">Ricompensa: {q.reward}</div></div>
-        <span className="chip violet num">{q.progress}</span>
-      </li>
-    ))}</ul>
   );
 }
 

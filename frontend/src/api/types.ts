@@ -115,7 +115,6 @@ export interface UsoOggetto {
 export interface UsoIstanza extends UsoOggetto { usabile: boolean }
 export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }
 export interface Curse { name: string; desc: string; bonus: string; malus: string }
-export interface Quest { name: string; progress: string; reward: string; rarity: string }
 export interface Reputation { scope: string; target: string; value: number; range: number; label: string }
 
 export interface Combat {
@@ -206,7 +205,6 @@ export interface Character {
   oggetti: IstanzaOggetto[];
   pets: Pet[];
   curses: Curse[];
-  quests: Quest[];
   reputation: Reputation[];
   combat: Combat;
   death?: Death | null;
@@ -284,15 +282,12 @@ export interface CreateCharacterRequest {
 }
 
 
-/** Quest della campagna: i PG assegnati sono id (`pg_ids`); `pg` porta i nomi solo per mostrarli. */
-export interface CampaignQuest { id: string; name: string; rarity: string; due: string; pg_ids: number[]; pg: { id: number; name: string }[] }
-
+/** La campagna. Le quest non ci sono più (D244, revisione 0060): le missioni sono entità (/api/missioni). */
 export interface Campaign {
   id: number;
   name: string;
   session: number;
   master_name: string;
-  open_quests: CampaignQuest[];
 }
 
 export type Trust = "Scarso" | "Neutrale" | "Buono" | "Eccellente";

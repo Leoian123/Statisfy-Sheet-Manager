@@ -11,7 +11,7 @@ export const KINDS: AttachKind[] = ["roll", "item", "title", "skill", "talent", 
     il nome serve solo a mostrarlo. */
 export const NEEDS_CHAR: ReadonlySet<AttachKind> = new Set<AttachKind>(["item", "title", "skill", "talent", "png"]);   // png: le persone della mappa di quel PG
 export const KIND_ICON: Record<AttachKind, string> = { roll: "d%", item: "◈", title: "✦", skill: "⚔", talent: "❖", quest: "!", png: "☍" };
-export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Abilità", talent: "Talento", quest: "Quest", png: "Persona" };
+export const KIND_ONE: Record<AttachKind, string> = { roll: "Tiro", item: "Oggetto", title: "Titolo", skill: "Abilità", talent: "Talento", quest: "Missione", png: "Persona" };
 
 /** Allegato scelto nel compositore: {kind, ref} per il server più etichetta e dettagli solo per mostrarlo. */
 export interface Picked { kind: AttachKind; ref: string; label: string; detail: string; rarity: string | null }
@@ -81,7 +81,7 @@ export const toRefs = (p: Picked[]) => p.map(({ kind, ref }) => ({ kind, ref }))
 export const fromSnapshots = (a: JournalAttachment[]): Picked[] =>
   a.map((x) => ({ kind: x.kind, ref: x.ref, label: x.label, detail: x.detail, rarity: x.rarity ?? null }));
 
-/** Cambiando personaggio restano solo i tiri e le quest: oggetti, titoli, skill e talenti erano della scheda precedente. */
+/** Cambiando personaggio restano solo i tiri e le missioni: oggetti, titoli, skill e talenti erano della scheda precedente. */
 export function pruneForChar(p: Picked[], charId: number | null, prev: number | null): Picked[] {
   if (charId === prev) return p;
   return p.filter((x) => !NEEDS_CHAR.has(x.kind));

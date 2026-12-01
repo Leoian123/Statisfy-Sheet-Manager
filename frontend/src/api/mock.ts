@@ -181,7 +181,7 @@ const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: num
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
 
 const emptyProfile = { eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
-const emptyLists = { pets: [], curses: [], quests: [], reputation: [] };
+const emptyLists = { pets: [], curses: [], reputation: [] };
 
 const kelvin: Stored = {
   id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
@@ -199,10 +199,6 @@ const kelvin: Stored = {
     { name: "Fahrenheit", species: "Wyrm del Fuoco", lvl: 3, passive: "Immunità alla lava", skills: [{ name: "Ignis", lvl: 9, pct: 0 }] },
   ],
   curses: [{ name: "Braccio degli antichi", desc: "Il braccio destro è posseduto da uno spirito antico.", bonus: "+20% FOR nelle prove con il braccio posseduto", malus: "−2 livelli di skill nei lavori di precisione" }],
-  quests: [
-    { name: "Il Wyrm che non brucia", progress: "2/3 indizi", reward: "Uovo di Wyrm (Raro)", rarity: "Raro" },
-    { name: "Pelli per la gilda dei conciatori", progress: "8/20 pelli", reward: "120 Corone, +Reputazione Valeria", rarity: "Comune" },
-  ],
   reputation: [
     { scope: "Regionale", target: "Valeria", value: 340, range: 1000, label: "Benvoluto" },
     { scope: "Gruppo", target: "Gilda dei Conciatori", value: 42, range: 100, label: "Amico" },
@@ -332,11 +328,6 @@ const db = {
   ] as Stored[],
   campaign: {
     id: 1, name: "Campagna di Alba Chiara", session: 15, master_name: "Il Narratore",
-    open_quests: [
-      { id: "q-wyrm", name: "Il Wyrm che non brucia", rarity: "Raro", due: "—", pg_ids: [1], pg: [{ id: 1, name: "Kelvin" }] },
-      { id: "q-taglia", name: "Taglia su Dante", rarity: "Epico", due: "24h di gioco", pg_ids: [6], pg: [{ id: 6, name: "Dante" }] },
-      { id: "q-qadesh", name: "Ambasceria a Qadesh", rarity: "Raro", due: "Sessione 18", pg_ids: [2, 5], pg: [{ id: 2, name: "Eric" }, { id: 5, name: "Connor" }] },
-    ],
   } as Campaign,
   npcs: [
     { id: 1, name: "Marta la Locandiera", level: 12, race: "Umana", place: "Alba Chiara — Il Gallo Storto", role: "Locandiera, informatrice", trust: "Buono",
@@ -533,7 +524,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (sub === "" && method === "PATCH") {
       const tolto = ["inventory", "item_bonus", "equip", "corone", "scellini"].find((k) => k in b);
       if (tolto) return err(422, `${tolto}: non c'è più (revisione 0049). Gli oggetti e le monete sono copie del catalogo: li dà il Master.`);
-      const masterKeys = ["level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "quests", "reputation"];
+      const masterKeys = ["level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {

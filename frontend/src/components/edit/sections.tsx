@@ -184,8 +184,9 @@ export function StatsEditor(p: Props) {
 
 /* ---------- Liste dei tab ---------- */
 /* Titoli, talenti e abilità non sono liste della scheda: sono del catalogo e hanno le loro tab (D107). Dalla revisione
-   0049 nemmeno l'inventario: gli oggetti sono istanze del catalogo (D163) */
-export type ListKey = "pets" | "curses" | "quests" | "reputation";
+   0049 nemmeno l'inventario: gli oggetti sono istanze del catalogo (D163); dalla 0060 nemmeno le quest (D244: le
+   missioni sono entità) */
+export type ListKey = "pets" | "curses" | "reputation";
 
 const pctText = (p: unknown) => (p === "MAX" ? "MAX" : `${Number(p) || 0}%`);
 const gradeText = (l: unknown) => `Grado ${ROMAN[Number(l)] ?? l}`;
@@ -214,12 +215,6 @@ function listDefs(_c: Character): Record<ListKey, ListDef> {
       summary: (m) => <>{m.malus || m.desc || ""}</>,
       fields: [{ key: "name", label: "Nome", kind: "text" }, { key: "desc", label: "Descrizione", kind: "area" },
         { key: "bonus", label: "Bonus", kind: "area" }, { key: "malus", label: "Malus", kind: "area" }],
-    },
-    quests: {
-      noun: "Quest", blank: () => ({ name: "", progress: "", reward: "", rarity: "Comune" }),
-      summary: (q) => <>{q.rarity || "—"} · {q.progress || "—"}</>,
-      fields: [{ key: "name", label: "Nome", kind: "text" }, { key: "rarity", label: "Rarità", kind: "rarityOpt" },
-        { key: "progress", label: "Progresso", kind: "text", hint: "es. 2/3 indizi" }, { key: "reward", label: "Ricompensa", kind: "area" }],
     },
     reputation: {
       noun: "Reputazione", nameKey: "target", blank: () => ({ scope: "PNG", target: "", value: 0, range: 10, label: "Neutrale" }),
