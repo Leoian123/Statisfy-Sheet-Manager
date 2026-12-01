@@ -1354,11 +1354,36 @@ Il piano in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md). Revisione `0058`. Scelte tecni
 
 Da sapere, senza domanda:
 
-- **La creatura dell'incontro della Forgia non è più un bersaglio di «Usa abilità»** (scelta 3659): i bersagli sono esemplari salvati (gli esemplari di uno scontro avviato, o di nessuno scontro). L'incontro «in corso» della Forgia resta il contatore del Master con i suoi ±. **Non fatto:** creare gli esemplari quando il Master preme «Avvia» sulla Forgia (proposta della domanda 4 del nucleo), così che le creature dell'incontro siano bersagli senza aprire uno scontro.
+- **La creatura dell'incontro della Forgia non è più un bersaglio di «Usa abilità»** (scelta 3659): i bersagli sono esemplari salvati. ~~**Non fatto:** creare gli esemplari quando il Master preme «Avvia» sulla Forgia.~~ **Fatto con D234** (vedi «Esemplari dell'incontro»).
 - **I PNG entrano negli scontri** dal programma (`png` in avvio e in «aggiungi»), ma **l'interfaccia per sceglierli non è fatta**: oggi si aggiungono solo dalle rotte.
 - **«Usa abilità» sulla plancia ora offre anche l'attacco base e gli usi degli oggetti** (prima solo le abilità del catalogo): sono abilità di chi agisce come le altre (D224). La rotta di prima (`/api/characters/{id}/abilita`) le esclude ancora. L'«Usa» dell'inventario resta com'era, sopra la stessa operazione.
 - **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
 - **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
+
+## Esemplari dell'incontro (D234–D237)
+
+Revisione `0059`. Scelte tecniche 3750–3762 in DECISIONI; codice in `app/incontri.py`; test in `test_d234_d237.py`, `test_forge.py::test_live_encounter_and_board` e `frontend/tests/d234_d237.test.ts`.
+
+Che cosa cambia al tavolo:
+
+- **«Avvia» fa nascere le creature**: un esemplare per creatura, con la sua barra di vita e la «Rettifica» nel pannello dell'incontro. Spariscono «− Vita» e «+ Vita» per riga: un colpo si dà con «Usa abilità», un numero con la rettifica. Gli esemplari sono nella lista delle entità finché l'incontro è in corso.
+- **Sospendere toglie le creature dalla lista**, «Avvia» le rimette con le ferite di prima; **chiudere** le toglie per sempre (restano salvate). Un esemplare che non è al tavolo non si colpisce né si rettifica nemmeno indicandolo per id (404).
+- **«Scontro» da un incontro usa le sue creature**, ferite comprese, e se l'incontro non era avviato lo avvia (scelta 3757). Ciò che succede nello scontro resta alle creature dell'incontro, anche dopo la chiusura dello scontro.
+- **«Turno successivo»** (era «Prossimo turno») fa passare 6 secondi per i PG del gruppo dell'incontro e le sue creature vive: veleni e rigenerazioni agiscono, gli status scalano, le ricariche scorrono. Il messaggio dice che cosa è successo. Con uno scontro aperto da quell'incontro è rifiutato: i turni li conta lo scontro.
+- Un incontro che era in corso con creature ferite (la vecchia Vita per riga) riparte a vita piena: la revisione non converte (D59).
+- **Un esemplare che non è di nessun incontro e non è nello scontro in corso non è più al tavolo** (scelta 3753): prima lo era se non era in nessuno scontro. Nessuna strada del programma ne crea, quindi al tavolo non si vede differenza.
+
+Domande per l'autore (con l'ipotesi adottata):
+
+1. **Uno scontro aperto da un incontro mai avviato lo avvia** (scelta 3757): l'incontro diventa quello in corso e le sue creature nascono come con «Avvia». Ipotesi adottata: così, una sola strada per far nascere le creature. Domanda: va bene, o lo scontro deve lasciare l'incontro com'era?
+2. **«Turno successivo» con uno scontro aperto dallo stesso incontro è rifiutato** (scelta 3759), perché lo scontro fa già passare il tempo a ogni fine turno. Ipotesi adottata: così. Domanda: va bene, o il turno dell'incontro deve far passare il tempo solo a chi non è nello scontro?
+3. **«Turno successivo» non fa scattare «inizio turno» e «fine turno»** (D221: solo in scontro): agiscono danni e cure a turno, durate, ricariche. Ipotesi adottata: così. Domanda: il turno dell'incontro conta come turno per quegli inneschi?
+4. **Gli esemplari fuori dallo scontro non hanno i numeri della loro riga** (scelta 3760): nel gesto un Goblin dell'incontro colpisce e schiva con i valori predefiniti del motore e l'attacco di base del suo livello, nello scontro strutturato con quelli della riga (precisione 75, evasione e attacco dalla scala, taglia). È così da prima (D205, i dati della specie sono da progettare). Ipotesi adottata: lasciato com'è. Domanda: vale per gli esemplari anche D233 («chi non ha statistiche ha i numeri di una creatura della scala del suo livello»)?
+5. **Anche la rettifica del Master rifiuta un esemplare che non è al tavolo** (scelta 3754): D235 dice «non sono più bersagli», e la rettifica passa dallo stesso punto del gesto. Ipotesi adottata: così (per correggere la vita di una creatura il Master riprende l'incontro). Domanda: va bene?
+
+Da sapere, senza domanda:
+
+- **Nessuna schermata è stata aperta in un browser.** Il pannello dell'incontro con gli esemplari e la rettifica, e il messaggio del «Turno successivo», sono provati dal controllo dei tipi e dai test, non a mano.
 
 ## Prova al tavolo dell'01/12 (copia dei dati alla 0058)
 

@@ -418,13 +418,21 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   Stesse regole del wizard; l'assegnazione si aggiunge a `entry.data.assignments` `[{char_id, name, at, session, forced}]`.
   Una skill, un incantesimo o un miracolo salvati prima che esistesse il catalogo ci entrano adesso (`entry.abilita_id`):
   vale la definizione dello stesso tipo con quel nome, se c'è.
-- `POST /api/forge/encounters/{id}/live` `{action: "start"|"stop"|"next_turn"|"damage"|"heal", index?, amount?}` → `{entry, message}`.
-  Incontro in corso sulla plancia: `start` lo avvia (e sospende l'altro in corso), poi turni e Vita delle creature per riga
-  (`index` della creatura, Vita = numero × Vita di una, tra 0 e il massimo). Stato in `entry.data.live = {active, turn, hp: [...]}`;
-  409 se l'incontro è chiuso o non è in corso. La chiusura lo ferma.
+- `POST /api/forge/encounters/{id}/live` `{action: "start"|"stop"|"next_turn"}` → `{entry, message, personaggi}` (D234–D237).
+  `start` («Avvia») lo mette in corso e sospende l'altro in corso; la prima volta nasce un esemplare salvato per ogni
+  creatura delle righe («2 Lupo» → Lupo A, Lupo B: `creatura_istanza.incontro_id`), con la vita della riga; alla
+  ripresa gli esemplari sono quelli di prima, con le loro ferite. `stop` lo sospende: i suoi esemplari lasciano la lista
+  delle entità. `next_turn` («Turno successivo») fa passare 6 secondi nel contesto del turno di scontro, con
+  l'operazione unica del tempo, per i PG del gruppo dell'incontro e i suoi esemplari vivi: `personaggi` come in
+  `POST /api/tempo/avanza`, e una riga nel registro di ogni PG. Stato in `entry.data.live = {active, turn}`.
+  409 se l'incontro è chiuso o non è in corso, se c'è uno scontro aperto da questo incontro (`next_turn`: i turni li
+  conta lo scontro) o se nel catalogo non c'è il contesto del turno di scontro. **Spariscono** `damage` e `heal` (la
+  Vita per riga, numero × Vita): un colpo si dà con il gesto, un numero con la rettifica (422 come ogni azione ignota).
+  La chiusura lo ferma: gli esemplari restano salvati come storia e non sono più entità del tavolo.
 - `GET /api/forge/board` → dati della **Plancia di comando** del Master in una chiamata: `{campaign, party: [{id, name, classe, owner_name,
   level, exp_pct, power_rank, resources, maxes, dead, status: [{id, nome, polarita, durata_s, turni, stack, visibile}]}], npcs, encounters: [ForgeEntry + {live, creatures: [{name, count, rarity,
-  level, max, hp}]}] (non chiusi), active_encounter_id, library (voci assegnabili), counts: {ForgeKind: n}, log: [{at, text, entry_id, kind}]}`.
+  level}], esemplari: [{id, nome, specie, livello, viva, hp, hp_max, risorse: [{id, codice, cur, max}]}]}] (non chiusi;
+  `esemplari` vuoto prima dell'«Avvia», D234), active_encounter_id, library (voci assegnabili), counts: {ForgeKind: n}, log: [{at, text, entry_id, kind}]}`.
   `log` = registro della sessione corrente (creazioni, assegnazioni, turni, chiusure: `entry.data.events`), dal più recente.
 
 ```
@@ -745,6 +753,10 @@ Solo Master (`/api/admin`, 403 altrimenti):
     `rarity` = la chiave della scala (`raro`); il nome («Raro») si riconosce ancora. Lo stesso vale per `creature` di
     `POST /api/scontri/{id}/aggiungi`. `GET /api/scontri/candidati` ha in più `bestiario: [{id, nome, alias,
     livello_base, rarita, rarita_nome}]` (le specie non archiviate) e `rarita: [{chiave, nome, grado}]`.
+    **D236**: con `encounter_id` entrano gli esemplari dell'incontro (vivi, con le ferite che hanno), non esemplari
+    nuovi; se l'incontro non era avviato, lo scontro lo avvia (nascono gli esemplari come con «Avvia»). In
+    `/{id}/aggiungi` con `encounter_id` entrano solo quelli che non sono già nello scontro (nessuno → 422 «Niente da
+    aggiungere»). «Annulla» dopo averli aggiunti li fa uscire dallo scontro senza cancellarli.
   - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma}` (nessuna modifica).
   - `POST /{id}/azione` `{version, attore, abilita, nodi?, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
     se un nemico può reagire la risposta ha `result.esito = "reazione"` e una finestra in `state.in_attesa`.
@@ -1782,7 +1794,8 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
 un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazione.
 - `GET /api/gesto/entita` → `{chi: [Entita], bersagli: [Entita], rarita: [str], taglie: [str]}` con
   `Entita = {tipo: "pg"|"npc"|"creatura", id, nome, livello, sotto, hp, hp_max}`. Il Master: `chi` = PG, PNG ed
-  esemplari al tavolo (vivi, nello scontro in corso o in nessuno); `bersagli` = tutti. Un giocatore: `chi` = i suoi PG;
+  esemplari al tavolo (D235: vivi, di un incontro in corso o nello scontro in corso; mai di un incontro chiuso);
+  `bersagli` = tutti. Un esemplare che non è al tavolo non si sceglie nel gesto né nella rettifica (404). Un giocatore: `chi` = i suoi PG;
   `bersagli` = PG ed esemplari (non i PNG).
 - `GET /api/gesto/abilita?tipo=&id=` → `{abilita: [...]}`: le abilità non passive dell'entità, come le dà il motore
   (`id` = la chiave per il gesto, `istanza_id`, costi, `paradigma`, `usi_per_ricarica`, `usi_disponibili`), con

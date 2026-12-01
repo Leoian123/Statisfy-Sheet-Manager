@@ -18,6 +18,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - In scontro il tempo passa a fine turno: 6 secondi, nel contesto del turno di scontro (D15). — test: `test_status_istanze.py::test_duration_drops_six_seconds_at_each_turn_end_in_a_fight`
 - Fuori dagli scontri lo fa passare il Master con «Il tempo passa», scegliendo portatori, durata e contesto (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
 - Il riposo del gruppo è tempo che passa nel contesto del riposo (D56). Vedi «Il riposo del gruppo».
+- «Turno successivo» di un incontro della Forgia fa passare 6 secondi, nel contesto del turno di scontro, per tutti quelli al tavolo dell'incontro: i PG del gruppo e gli esemplari vivi. Status a turni, danni e cure a turno, ricariche: è il tempo che passa, nessun conto a parte (D237). Non è uno scontro: «inizio turno» e «fine turno» non scattano (D221). — test: `test_d234_d237.py::test_d237_turno_successivo_fa_passare_6_secondi`
 - La scelta dei portatori per «Il tempo passa» e per il riposo propone i membri del gruppo, PG, PNG e creature, e il Master la cambia (D125). — test: `test_d124_d126.py::test_rest_and_time_propose_the_group_members`, `test_pacchetto_b.py::test_time_passes_out_of_fights_for_the_npcs_and_creatures_of_the_group`
 
 ### Contesti
