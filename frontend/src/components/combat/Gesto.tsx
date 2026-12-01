@@ -142,7 +142,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
       {err && <p className="hint bad" role="alert">{err}</p>}
       {!fisso && lista && (
         <div className="ua-row"><span className="label">Chi</span>
-          <select className="input" aria-label="Chi agisce" value={chiScelto} onChange={(e) => { setChiScelto(e.target.value); setKid(null); setAbs(null); }}>
+          <select className="input" aria-label="Chi agisce" value={chiScelto} onChange={(e) => { setChiScelto(e.target.value); setKid(null); setAbs(null); setScelti([]); setLast([]); }}>
             {lista.chi.map((e) => <option key={chiaveEntita(e)} value={chiaveEntita(e)}>{e.nome}{e.sotto ? ` · ${e.sotto}` : ""}</option>)}
           </select>
         </div>

@@ -482,6 +482,7 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
           <div className="pl-enc-act">
             <button type="button" className="btn" disabled={busy} title="Passano 6 secondi per i PG del gruppo e le creature dell'incontro: status a turni, danni e cure a turno, ricariche" onClick={() => live(active.id, "next_turn")}>Turno successivo</button>
             <button type="button" className="btn" disabled={busy} onClick={() => rollLoot(active)}>Tira il bottino</button>
+            <button type="button" className="btn" disabled={busy} title="Plancia di scontro con queste creature, ferite comprese (D236): turni, abilità con anteprima del calcolo, reazioni" onClick={() => fight(active.id)}>Scontro</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => live(active.id, "stop")}>Sospendi</button>
             <button type="button" className="btn primary" disabled={busy} onClick={() => setClosing(active)}>Chiudi incontro</button>
           </div>

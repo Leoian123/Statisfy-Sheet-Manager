@@ -1360,6 +1360,28 @@ Da sapere, senza domanda:
 - **Un PNG senza punti vita** è «a terra» nel motore (scelta 3669): per farlo agire o colpirlo il Master gli dà la risorsa.
 - **Nessuna schermata è stata aperta in un browser.** La plancia del giocatore (senza ± e «Danno/Cura/Spendi», con la rettifica per il Master), la plancia del Master (rettifica e «Usa abilità» con chi agisce), il Simulatore e «Usa abilità» con più bersagli sono provati dal controllo dei tipi e dai test del frontend, non a mano.
 
+## Prova al tavolo degli esemplari (01/12, copia dei dati alla 0059)
+
+Provato nel browser sulla copia, con il Master di prova (un incontro «Imboscata al guado», 3 Lupi grigi di livello 60, e «Goblin nel fienile»):
+- «Avvia»: nascono Lupo grigio A, B, C, ognuno con la sua vita (33.480) e la sua «Rettifica» nel pannello.
+- Kelvin colpisce Lupo grigio A da «Usa abilità» (critico, 486 danni): il pannello dell'incontro mostra 32.994 / 33.480.
+- Un lupo agisce con i numeri della scala (D238): stima su Kelvin 64% di colpire, 7992–11.988 danni (non applicato).
+- «Turno successivo»: un Veleno da 100 sul Lupo B toglie 100 HP e il messaggio lo dice; la durata scala di 6 secondi.
+- «Sospendi»: i lupi escono dalla lista delle entità; «Avvia» li rimette, stessi id e stesse ferite.
+- «Scontro» dall'incontro in corso: entrano gli stessi tre lupi con le loro ferite, nessun doppione (D236); «Turno successivo» a scontro aperto è rifiutato (D240).
+- Chiuso l'incontro, i lupi non sono più al tavolo; il gesto su uno di loro risponde «Lupo grigio A non è al tavolo.».
+- Rettifica del Goblin A dal pannello: HP 340 → 120, con il messaggio.
+
+Difetti trovati e corretti:
+- **Cambiando chi agisce, restavano i bersagli e il risultato di prima**: il Lupo B si trovava il Lupo A già scelto «nemico». Ora cambiare chi agisce svuota i bersagli e l'ultimo risultato.
+- **Mancava «Scontro» a incontro in corso**: c'era solo per gli incontri non avviati, quindi D236 non si raggiungeva dalla plancia. Ora è fra i pulsanti dell'incontro in corso.
+
+Domanda per l'autore:
+- **Il giocatore vede la vita esatta delle creature al tavolo** (nella lista dei bersagli: «Goblin A 120 / 340»), mentre dei PNG vede solo il nome (D231). È così da prima per gli esemplari. Va bene, o deve vederne solo il nome (o una barra senza numeri)?
+
+Visto, non toccato:
+- Un incontro si può chiudere mentre uno scontro aperto da lui è ancora in corso: le sue creature restano nello scontro ma non sono più nella lista delle entità.
+
 ## Esemplari dell'incontro (D234–D242)
 
 Revisione `0059`. Scelte tecniche 3750–3762 in DECISIONI; codice in `app/incontri.py`; test in `test_d234_d237.py`, `test_forge.py::test_live_encounter_and_board` e `frontend/tests/d234_d237.test.ts`.
