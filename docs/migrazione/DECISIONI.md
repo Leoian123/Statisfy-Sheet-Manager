@@ -2743,6 +2743,12 @@ Domande del passo 1b delle missioni (01/12).
 - Si condivide con il PG di un altro giocatore o con un gruppo. **Contratto**: con un PNG immortale (D271), e con un regno da chi ne ha la facoltà (un giocatore conte, duca, re o funzionario estende il mandato all'ambito su cui ha potere).
 
 ---
+## D275 — La rarità di una missione è necessaria
+
+Domande del passo 2 delle missioni (01/12); le altre quattro ipotesi dell'agente vanno bene (editor in Campagna, promemoria in «Altro» sul telefono, ricompense fra le voci che si danno, orologio «Giorno N» con lo zero all'apertura).
+- Una missione nasce con la sua rarità: il modulo «Nuova» la chiede, e non esiste più una missione «da stimare». Supera D244 su questo punto.
+
+---
 
 ## Scelte tecniche
 
