@@ -38,7 +38,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo, concessioni, rules
+from . import catalogo, concessioni, memo, rules
 from . import statistiche_fonte as SF
 from .models import Character, Classe, PgClasse, Voce
 
@@ -94,7 +94,7 @@ def _rarita(v) -> str | None:
 # ---------------------------------------------------------------- l'albero
 
 def _genitori(db: Session) -> dict[int, int | None]:
-    return dict(db.execute(select(Classe.voce_id, Classe.parent_id)).all())
+    return memo.di_sessione(db, "classi.genitori", lambda: dict(db.execute(select(Classe.voce_id, Classe.parent_id)).all()))
 
 
 def antenate(db: Session, classe_id: int, genitori: Mapping[int, int | None] | None = None) -> list[int]:
@@ -340,12 +340,16 @@ def attuale(db: Session, c: Character) -> Classe | None:
 
 def nome_attuale(db: Session, c: Character) -> str:
     """Il nome della classe attuale, letto adesso dal catalogo; vuoto se il personaggio non ha classi."""
-    k = attuale(db, c) if c.id is not None else None
-    return k.voce.nome if k is not None else ""
+    return nomi_attuali(db).get(c.id, "") if c.id is not None else ""
 
 
 def nomi_attuali(db: Session) -> dict[int, str]:
-    """{id del PG: nome della sua classe attuale}, in una sola lettura (per gli elenchi di personaggi)."""
+    """{id del PG: nome della sua classe attuale}, in una sola lettura per sessione finché nessuno scrive
+    (app/memo.py, D3950): serve agli elenchi di personaggi e a `nome_attuale`."""
+    return memo.di_sessione(db, "classi.nomi_attuali", lambda: _nomi_attuali(db))
+
+
+def _nomi_attuali(db: Session) -> dict[int, str]:
     out: dict[int, str] = {}
     for pid, nome in db.execute(select(PgClasse.pg_id, Voce.nome).join(Voce, Voce.id == PgClasse.classe_id)
                                 .order_by(PgClasse.id)):

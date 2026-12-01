@@ -900,11 +900,12 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
     Master, che decide se toglierli o far passare il tempo prima di cominciare. Nulla si toglie da solo."""
     encs = reversed(libreria_forgia.voci(db, "encounters"))
     chars = db.scalars(select(Character).order_by(Character.id))
+    nomi_classe = classi.nomi_attuali(db)
     return {
         "encounters": [{"id": e.id, "name": e.name, "summary": e.summary, "party": (e.data or {}).get("party") or [],
                         "creatures": sum(int(rules.num(c.get("count")) or 1) for c in (e.data or {}).get("creatures") or [])}
                        for e in encs if not e.closed],
-        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
+        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
                         "abilities": len(abilities_of(c)),
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],

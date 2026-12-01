@@ -95,6 +95,7 @@ from sqlalchemy.orm import Session
 
 from . import consegne as CG
 from . import insight as INS
+from . import memo
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import rules
@@ -352,7 +353,14 @@ def detenute(db: Session, p: Portatore) -> list[dict]:
 def vincolanti(db: Session, p: Portatore) -> list[dict]:
     """Le fonti le cui concessioni vincolate valgono adesso per il portatore, dalla più vecchia. **Uno status che il
     portatore ha per una concessione vincolata** (senza riga: `status_vincolati`) è a sua volta una fonte (D81), con
-    gli status da cui deriva: la catena si segue finché aggiunge qualcosa, una volta per status."""
+    gli status da cui deriva: la catena si segue finché aggiunge qualcosa, una volta per status.
+    Calcolate una volta per sessione finché nessuno scrive (app/memo.py, D3950): chi chiama riceve una sua copia."""
+    if getattr(p, "id", None) is None:
+        return _vincolanti(db, p)
+    return memo.di_sessione(db, ("concessioni.vincolanti", type(p).__name__, p.id), lambda: _vincolanti(db, p))
+
+
+def _vincolanti(db: Session, p: Portatore) -> list[dict]:
     fonti = [v for f in _fonti_registrate().values() for v in f.vincolanti(db, p)]
     visti = {_chiave(f) for f in fonti}
     nuove = list(fonti)
@@ -731,9 +739,16 @@ def _concesse(db: Session, p: Portatore, tipo: str, *, vincolata: bool, fonti: l
 def status_vincolati(db: Session, p: Any) -> list[dict]:
     """**Gli status che il portatore ha per una concessione vincolata**, calcolati adesso: nessuna riga li
     rappresenta e non hanno durata. Uno stesso status concesso da due fonti compare una volta, dalla più vecchia.
-    [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, status_id, stack, valore}]"""
+    [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, status_id, stack, valore}]
+    Calcolati una volta per sessione finché nessuno scrive (app/memo.py, D3950)."""
     if not isinstance(p, (Character, Npc)):
         return []
+    if p.id is None:
+        return _status_vincolati(db, p)
+    return memo.di_sessione(db, ("concessioni.status_vincolati", type(p).__name__, p.id), lambda: _status_vincolati(db, p))
+
+
+def _status_vincolati(db: Session, p: Any) -> list[dict]:
     out, visti = [], set()
     for t in _concesse(db, p, "status", vincolata=True):
         if t["oggetto_id"] in visti:

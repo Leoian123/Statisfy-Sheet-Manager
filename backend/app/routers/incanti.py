@@ -111,10 +111,11 @@ def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Opzioni dei wizard Incantesimo e Miracolo: costanti delle regole e i soli PG di chi chiede."""
     m = forge_router.meta(db)
     chars = _own_chars(db, user)
+    nomi_classe = classi.nomi_attuali(db)
     return {**m,
             "kinds": [k for k in m["kinds"] if k["key"] in ("spells", "miracles")],
             "steps": {k: v for k, v in m["steps"].items() if k in ("spells", "miracles")},
-            "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
+            "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
                             "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
             "library_skills": [], "known_titles": [], "races": [], "classes": [], "assignable": []}
 

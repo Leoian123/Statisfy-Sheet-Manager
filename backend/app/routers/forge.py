@@ -162,6 +162,7 @@ def _set_json(obj: Any, field: str, value: Any) -> None:
 def meta(db: Session = Depends(get_db)):
     """Opzioni dei wizard: costanti della Forgia, PG, contenuti già creati, regni e classi base."""
     chars = _chars(db)
+    nomi_classe = classi.nomi_attuali(db)
     lib = LF.per_contesto(db)
     ctx_like = {"chars": [{"titles": _titoli_ctx(db, c)} for c in chars], "library": {"titles": lib["titles"]},
                 "titoli_catalogo": _titoli_catalogo(db)}
@@ -181,7 +182,7 @@ def meta(db: Session = Depends(get_db)):
                       "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.RARITY_SCALE],
         "roman": list(rules.ROMAN), "grades": list(rules.GRADES),
         "stat_codes": codes,
-        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
+        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
                         "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
         "library_skills": [{"name": x.get("name"), "type": x.get("type"), "mode": x.get("mode")} for x in lib["skills"]],
         "known_titles": forge.known_titles(ctx_like),
@@ -560,10 +561,11 @@ def board(db: Session = Depends(get_db)):
     camp = db.scalar(select(Campaign).order_by(Campaign.id))
     session = camp.session if camp else 1
     party = []
+    nomi_classe = classi.nomi_attuali(db)
     for c in _chars(db):
         ri = rules_input(c)
         mx = maxes_of(ri)
-        party.append({"id": c.id, "name": c.name, "classe": classi.nome_attuale(db, c), "owner_name": c.owner.display_name if c.owner else "",
+        party.append({"id": c.id, "name": c.name, "classe": nomi_classe.get(c.id, ""), "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
                       "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
                       # D225: le risorse per id del catalogo, per la rettifica del Master

@@ -44,7 +44,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import applicazione as AP
-from . import catalogo, decisioni, dei, sfere
+from . import catalogo, decisioni, dei, memo, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
@@ -540,6 +540,10 @@ def genitori(db: Session) -> dict[int, list[int]]:
     """{id dello status: i suoi genitori}: prima `parent_id` (il primo genitore), poi gli altri (`status_genitore`,
     D122), per id. Chi non deriva da nulla ha un elenco vuoto. È ciò che serve a `catena_di`, e l'unico punto che
     mette insieme le due fonti (come `abilita.genitori` per le abilità, D99)."""
+    return memo.di_sessione(db, "status.genitori", lambda: _genitori(db))
+
+
+def _genitori(db: Session) -> dict[int, list[int]]:
     out: dict[int, list[int]] = {vid: ([madre] if madre is not None else [])
                                  for vid, madre in db.execute(select(Status.voce_id, Status.parent_id))}
     for vid, g in db.execute(select(StatusGenitore.status_id, StatusGenitore.genitore_id)
@@ -565,7 +569,13 @@ def definizioni(db: Session) -> list[dict]:
       flag scritti su di lui (per chi scrive il catalogo: il seed, i test; l'API non lo manda);
     - `modificatori` = le sue righe di `modificatore` (con i nomi: `modificatori.di_voci`), `modificatori_ereditati` =
       quelle degli antenati, dal più lontano (`da_id`).
-    Ciò che lo status **concede** (D81) non è qui: è delle concessioni (app/concessioni.py)."""
+    Ciò che lo status **concede** (D81) non è qui: è delle concessioni (app/concessioni.py).
+    Letti una volta per sessione finché nessuno scrive (app/memo.py, D3950): tutti ricevono lo stesso elenco, **da
+    non modificare** (chi lo usa ne copia ciò che gli serve, come `tabella`)."""
+    return memo.di_sessione(db, "status.definizioni", lambda: _definizioni(db), copia=False)
+
+
+def _definizioni(db: Session) -> list[dict]:
     tutti = _tutti(db)
     per_id = {s.voce_id: s for s in tutti}
     madri = {k: v for k, v in genitori(db).items() if k in per_id}

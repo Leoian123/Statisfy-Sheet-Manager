@@ -59,11 +59,12 @@ def _user(db: Session, user_id: int) -> User:
 
 
 def _out(u: User, me: User, chars: list[Character]) -> dict:
+    nomi_classe = classi.nomi_attuali(object_session(chars[0])) if chars else {}
     return {
         "id": u.id, "username": u.username, "display_name": u.display_name, "role": u.role, "active": bool(u.active),
         "must_change_password": bool(u.must_change_password), "created_at": u.created_at or "",
         "last_login_at": u.last_login_at or "", "is_self": u.id == me.id,
-        "characters": [{"id": c.id, "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
+        "characters": [{"id": c.id, "name": c.name, "classe": nomi_classe.get(c.id, ""),
                         "level": c.level} for c in chars],
     }
 

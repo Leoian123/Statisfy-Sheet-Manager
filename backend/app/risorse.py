@@ -31,10 +31,10 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import event, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session, object_session
 
-from . import catalogo, rules
+from . import catalogo, memo, rules
 from .models import (_ASPETTI_RISORSA, Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa,
                      Risorsa, RisorsaRigenerazione, Statistica, VoceFlag)
 
@@ -44,7 +44,6 @@ CHIAVE_RE = re.compile(r"[a-z][A-Za-z0-9]{0,39}")
 # Parole che nelle meccaniche indicano un costo che non è una risorsa: non possono essere codici di risorsa.
 RISERVATI = ("stack", "cariche")
 ASPETTI = _ASPETTI_RISORSA  # come si mostra: barra, oppure contatore a tacche (D43)
-_CACHE = "risorse_definizioni"
 
 # Valori di partenza del catalogo (seed provvisori, D26), per i DB di sviluppo e di test ricreati da zero: gli stessi
 # che la revisione 0006 scrive nei DB esistenti. I codici qui sono dati di partenza, non riferimenti del programma.
@@ -76,11 +75,6 @@ class RisorsaNonValida(ValueError):
     pass
 
 
-@event.listens_for(Session, "after_rollback")
-def _dimentica(session: Session) -> None:
-    session.info.pop(_CACHE, None)
-
-
 # ---------------------------------------------------------------- definizioni
 
 def _formula(f: Formula, stat: dict[int, str], ris: dict[int, str]) -> dict:
@@ -92,10 +86,12 @@ def _formula(f: Formula, stat: dict[int, str], ris: dict[int, str]) -> dict:
 
 def definizioni(db: Session) -> list[dict]:
     """Tutte le risorse del catalogo come dict, nell'ordine del catalogo (prima HP, MP, SP). La forma è descritta in
-    rules.py («Risorse: formule come dato»). Lette una volta per sessione del database."""
-    fatte = db.info.get(_CACHE)
-    if fatte is not None:
-        return fatte
+    rules.py («Risorse: formule come dato»). Lette una volta per sessione finché nessuno scrive (app/memo.py, D3950):
+    tutti ricevono lo stesso elenco, da non modificare."""
+    return memo.di_sessione(db, "risorse.definizioni", lambda: _definizioni(db), copia=False)
+
+
+def _definizioni(db: Session) -> list[dict]:
     tutte = list(db.scalars(select(Risorsa).order_by(Risorsa.voce_id)))
     stat = dict(db.execute(select(Statistica.voce_id, Statistica.codice)).all())
     emergenti = set(db.scalars(select(Statistica.voce_id).where(Statistica.di_sistema.is_(False))))
@@ -113,7 +109,6 @@ def definizioni(db: Session) -> list[dict]:
             "regen": [{"id": g.id, "contesto_id": g.contesto_id, "ogni": g.ogni_secondi, "chiave": g.chiave,
                        "etichetta": g.etichetta, "unita": g.unita, "formula": _formula(g.formula, stat, ris)}
                       for g in r.rigenerazioni]})
-    db.info[_CACHE] = out
     return out
 
 
@@ -252,7 +247,6 @@ def imposta_formula_max(db: Session, risorsa: Risorsa, base: float, termini: lis
         f.fonte = str(fonte).strip()[:80]
     f.termini = nuovi
     db.flush()
-    db.info.pop(_CACHE, None)
 
 
 def _chiave_libera(db: Session, chiave: str, *, tranne_regola: int | None = None) -> None:
@@ -289,7 +283,6 @@ def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[
     db.flush()
     if segue_statistica:
         catalogo.imposta_flag(db, voce, "segue_statistica")
-    db.info.pop(_CACHE, None)
     return r
 
 
@@ -303,7 +296,6 @@ def imposta_aspetto(db: Session, risorsa: Risorsa, aspetto: str) -> None:
     """Come la risorsa si mostra: una barra, o un contatore a tacche (D43). Solo presentazione."""
     risorsa.aspetto = _aspetto(aspetto)
     db.flush()
-    db.info.pop(_CACHE, None)
 
 
 def imposta_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int, *, base: float = 0,
@@ -332,7 +324,6 @@ def imposta_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int, *, ba
             g.formula.fonte = str(fonte).strip()[:80]
     g.ogni_secondi, g.chiave, g.etichetta, g.unita = ogni_secondi, chiave, (etichetta or None), str(unita or "")[:40]
     db.flush()
-    db.info.pop(_CACHE, None)
     return g
 
 
@@ -343,7 +334,6 @@ def togli_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int) -> None
             risorsa.rigenerazioni.remove(g)
             db.delete(g.formula)
     db.flush()
-    db.info.pop(_CACHE, None)
 
 
 # ---------------------------------------------------------------- editor del catalogo (Mondo → Risorse)
@@ -500,7 +490,6 @@ def modifica(db: Session, risorsa_id: int, *, nome=_MANCA, descrizione=_MANCA, c
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, r.voce, alias or ())
     db.flush()
-    db.info.pop(_CACHE, None)
     return r
 
 
@@ -511,7 +500,6 @@ def archivia(db: Session, risorsa_id: int, archiviata: bool = True) -> Risorsa:
     if r.di_sistema:
         raise RisorsaNonValida(f"{r.codice} è una risorsa di sistema: non si archivia.")
     catalogo.imposta_stato(db, r.voce, archiviata)
-    db.info.pop(_CACHE, None)
     return r
 
 
