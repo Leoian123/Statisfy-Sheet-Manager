@@ -306,3 +306,27 @@ def test_revisione_0065_avanti_e_indietro(client, master, p1, caplog):
     _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN}, headers=p1), 201)
     with SessionLocal() as db:
         assert db.scalar(select(Voce.id).limit(1)) is not None
+
+
+def test_d285_il_titolare_sceglie_che_cosa_riferire(client, master, p1, p2):
+    """D285: il report riferisce gli obiettivi che il titolare sceglie fra quelli che conosce; ciò che tace il
+    committente lo sa solo da un report di prima (per ogni obiettivo vale l'ultimo report che ne parla). Mentire non
+    si può: le spunte riferite sono quelle vere, e un obiettivo che non conosce non si riferisce."""
+    m, pk, obs = _giudicata(client, master)
+    ladro, forzieri = obs["Trova il ladro"], obs["Conta i forzieri"]
+    _ok(client.patch(f"{M}/obiettivi/{forzieri}", json={"conteggio": 2}, headers=master))
+    _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN, "obiettivi": [forzieri]},
+                    headers=p1), 201)
+    spunta(client, master, ladro)
+    _ok(client.patch(f"{M}/obiettivi/{forzieri}", json={"conteggio": 4}, headers=master))
+    # tace i forzieri, riferisce solo il ladro: dei forzieri Eric sa ancora i 2 del report di prima
+    _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN, "obiettivi": [ladro]},
+                    headers=p1), 201)
+    pv = part(dettaglio(client, p2, m["id"]), pk)
+    assert [(o["testo"], o["spuntato"], o["conteggio"]) for o in pv["obiettivi"]] == [
+        ("Trova il ladro", True, 0), ("Conta i forzieri", False, 2)]
+    assert [o["testo"] for o in pv["report"][-1]["obiettivi"]] == ["Trova il ladro"]
+    # un obiettivo segreto non rivelato a Kelvin non si può riferire
+    segreto = next(o["id"] for o in part(dettaglio(client, master, m["id"]), pk)["obiettivi"] if o["segreto"])
+    _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN, "obiettivi": [segreto]},
+                    headers=p1), 422)

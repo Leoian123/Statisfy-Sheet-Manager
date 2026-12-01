@@ -58,7 +58,7 @@ contratti (`DESTINATARI`).
 **Il committente sa ciò che gli viene riferito (D279).** Il PG committente non vede le spunte dal vivo della
 partecipazione che giudica: chi la tiene gli manda un report (`manda_report`: la fotografia degli obiettivi che
 conosce e una nota), e il committente vede quello stato (`riferita`); condividendo «con il progresso» dà quello
-dell'ultimo report. Un'offerta a un gruppo la decide il capogruppo (D278, `decidono_per_gruppo`). Una missione che
+di ciò che i report gli hanno riferito (D285: per ogni obiettivo l'ultimo che ne parla). Un'offerta a un gruppo la decide il capogruppo (D278, `decidono_per_gruppo`). Una missione che
 conosce, il giocatore se la prende da sé, entro i limiti (D280, `prendi`).
 
 **Gli immortali (D271).** Le missioni sono il meta-gioco dei giocatori dell'MMO: le vede, le incassa e riceve ciò
@@ -339,6 +339,9 @@ class ReportIn(BaseModel):
     da_pg_id: int
     a_pg_id: int | None = None
     nota: str = Field("", max_length=REPORT_NOTA_MAX)
+    # D285: gli obiettivi che riferisce (fra quelli che conosce); vuoto = tutti. Ciò che tace il committente non lo sa
+    # da questo report; mentire non si può: le spunte riferite sono quelle vere.
+    obiettivi: list[int] | None = None
 
 
 class PresaIn(BaseModel):
@@ -725,12 +728,23 @@ def _report_api(db: Session, r: MissioneReport) -> dict:
             "nota": r.nota, "creato_at": r.creato_at, "ora": r.ora, "calendario": _calendario(r.ora)}
 
 
+def _detto(ricevuti: list[MissioneReport]) -> dict[int, dict]:
+    """Ciò che i report ricevuti hanno detto di ogni obiettivo: per ognuno, l'ultimo report che ne parla (D279, D285:
+    un report può tacerne alcuni, e per quelli resta ciò che ne disse un report di prima)."""
+    detto: dict[int, dict] = {}
+    for r in ricevuti:
+        for x in r.obiettivi or []:
+            if isinstance(x, dict):
+                detto[x["id"]] = x
+    return detto
+
+
 def _riferiti(obs_noti: list[MissioneObiettivo], tutti: list[MissioneObiettivo],
-              ultimo: MissioneReport | None) -> list[dict]:
-    """**Ciò che il committente sa degli obiettivi** (D279): non le spunte dal vivo, ma quelle dell'ultimo report che
-    ha ricevuto. Gli obiettivi sono quelli che conosce (senza report: da capo, niente spuntato e conteggi a zero) più
-    quelli che il report gli ha detto; lo stato è quello del report."""
-    detto = {x["id"]: x for x in (ultimo.obiettivi if ultimo is not None else []) if isinstance(x, dict)}
+              ricevuti: list[MissioneReport]) -> list[dict]:
+    """**Ciò che il committente sa degli obiettivi** (D279, D285): non le spunte dal vivo, ma ciò che i report che ha
+    ricevuto gli hanno detto (per ognuno l'ultimo che ne parla). Gli obiettivi sono quelli che conosce (senza report:
+    da capo, niente spuntato e conteggi a zero) più quelli che un report gli ha detto."""
+    detto = _detto(ricevuti)
     noti = {o.id for o in obs_noti}
     out = []
     for o in tutti:
@@ -746,7 +760,7 @@ def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None, *,
                         pgs: list[Character] | None = None) -> dict:
     """`filtro` = (lettore, missione, missioni note) per il giocatore: solo gli obiettivi e i finali che conosce.
     `pgs` = i PG di chi guarda (il giocatore): se nessuno la tiene e uno ne è committente, **vede ciò che gli è stato
-    riferito** (D279: gli obiettivi dell'ultimo report, `riferita` vero); i report sono solo quelli mandati da loro o
+    riferito** (D279: per ogni obiettivo l'ultimo report che ne parla, D285, `riferita` vero); i report sono solo quelli mandati da loro o
     a loro. Il Master (senza filtro) vede tutto, report compresi."""
     t = titolare(db, p)
     ora = _ora_gioco(db)
@@ -766,7 +780,7 @@ def _partecipazione_api(db: Session, p: MissionePartecipazione, filtro=None, *,
     if riferita:
         ids = [pg.id for pg in pgs]
         ricevuti = _report(db, p.id, a_pg_ids=ids)
-        obiettivi = _riferiti(obs, tutti, ricevuti[-1] if ricevuti else None)
+        obiettivi = _riferiti(obs, tutti, ricevuti)
     else:
         obiettivi = [_obiettivo_api(o) for o in obs]
     finali = [_finale_api(db, f, note_ids, ora) for f in fins]
@@ -1086,7 +1100,7 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
     chi riceve solo se chi condivide lo conosce; ciò che chi condivide non conosce arriva come un segreto non
     rivelato. Il Master vede tutto.
     `progresso(obiettivo)` → (spuntato_at, conteggio), con `con_progresso`: il progresso viene da lì e non da `da`
-    (D279: il committente condivide quello dell'ultimo report che ha ricevuto)."""
+    (D279: il committente condivide quello che i report gli hanno riferito, D285)."""
     x = accesso.per_id(db, Character if t.tipo == "pg" else Gruppo, t.id)
     if x is None:
         raise MissioneNonValida(f"Titolare non trovato: {t.tipo} {t.id}.")
@@ -2035,10 +2049,10 @@ def accetta_offerta(db: Session, user: User, o: MissioneOfferta) -> MissionePart
     t = TitolareIn(tipo="pg", id=o.a_pg_id) if o.a_pg_id is not None else TitolareIn(tipo="gruppo", id=o.a_gruppo_id)
     progresso = None
     if o.con_progresso and not let.tiene(da, p):
-        # D279: il committente non vede le spunte: condivide il progresso dell'ultimo report che ha ricevuto (senza
+        # D279: il committente non vede le spunte: condivide il progresso che i report gli hanno riferito (senza
         # report, da capo)
         ricevuti = _report(db, p.id, a_pg_ids=[da.id])
-        detto = {x["id"]: x for x in (ricevuti[-1].obiettivi if ricevuti else []) if isinstance(x, dict)}
+        detto = _detto(ricevuti)
         adesso = _ora()
 
         def progresso(el: MissioneObiettivo) -> tuple[str | None, int]:
@@ -2106,9 +2120,14 @@ def manda_report(db: Session, user: User, p: MissionePartecipazione, dati: Repor
         if a is None:
             raise MissioneNonValida("Il report va al PG committente di un finale che conosci (D279).")
     m = db.get(Missione, p.missione_id)
+    noti = [o for o in obiettivi_di(db, partecipazione_id=p.id) if let.conosce_obiettivo(da, o, m)]
+    if dati.obiettivi is not None:  # D285: riferisce solo ciò che sceglie, fra ciò che conosce
+        scelti = set(dati.obiettivi)
+        if scelti - {o.id for o in noti}:
+            raise MissioneNonValida("Puoi riferire solo obiettivi di questa missione che conosci (D285).")
+        noti = [o for o in noti if o.id in scelti]
     foto = [{"id": o.id, "testo": o.testo, "spuntato": o.spuntato_at is not None, "conteggio": o.conteggio,
-             "conteggio_totale": o.conteggio_totale, "segreto": o.segreto}
-            for o in obiettivi_di(db, partecipazione_id=p.id) if let.conosce_obiettivo(da, o, m)]
+             "conteggio_totale": o.conteggio_totale, "segreto": o.segreto} for o in noti]
     r = MissioneReport(partecipazione_id=p.id, da_pg_id=da.id, da_nome=da.name[:120], a_pg_id=a.id, obiettivi=foto,
                        nota=dati.nota.strip()[:REPORT_NOTA_MAX], creato_at=_ora(), ora=_ora_gioco(db))
     db.add(r)

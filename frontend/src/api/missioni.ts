@@ -169,7 +169,7 @@ export const missioniApi = {
   decidiOfferta: (oid: number, esito: "accetta" | "rifiuta" | "ritira") => request<Offerta>("POST", `${M}/offerte/${enc(oid)}`, { esito }),
   proponi: (b: PropostaMissione) => request<Ticket>("POST", `${M}/proposte`, b),
   /** D279: il titolare riferisce al PG committente (vuoto = l'unico committente PG) */
-  report: (pid: number, b: { da_pg_id: number; a_pg_id?: number | null; nota: string }) =>
+  report: (pid: number, b: { da_pg_id: number; a_pg_id?: number | null; nota: string; obiettivi?: number[] }) =>
     request<Missione & { report_id: number }>("POST", `${M}/partecipazioni/${enc(pid)}/report`, b),
   /** D280: il giocatore prende da sé una missione che conosce, per il suo PG o per il suo gruppo */
   prendi: (mid: number, b: { pg_id: number; per_gruppo?: boolean }) =>

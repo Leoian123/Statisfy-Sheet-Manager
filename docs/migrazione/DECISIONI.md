@@ -2796,6 +2796,27 @@ Domande dei passi 1c, 3 e del giro TRIZ (02/12). Le altre ipotesi degli agenti r
 - Uno status che ha come durata suggerita «finché l'origine lo mantiene» non si dà come ricompensa di una missione così com'è: al Master si chiede una durata.
 
 ---
+## D285 — Il report: si sceglie che cosa riferire
+
+Domande dopo D276–D284 (02/12).
+- Il titolare sceglie quali obiettivi riferire, fra quelli che conosce; può tacere, non mentire (le spunte riferite sono quelle vere). Ciò che tace il committente lo sa solo da un report di prima: per ogni obiettivo vale l'ultimo report che ne parla.
+
+---
+## D286 — «Me la prendo» per il PG o per il gruppo
+
+- Il giocatore sceglie se la missione è del suo PG o del suo gruppo; per il gruppo decide chi decide le offerte (D278).
+
+---
+## D287 — Un capogruppo PNG non decide le offerte
+
+- Le missioni sono degli immortali (D271): con un capogruppo PNG del mondo, un'offerta al gruppo la decide qualunque membro, come in un gruppo senza capogruppo.
+
+---
+## D288 — Il report si manda solo a missione aperta
+
+- A missione chiusa il committente giudica dal finale.
+
+---
 
 ## Scelte tecniche
 

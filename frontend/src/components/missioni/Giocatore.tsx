@@ -164,19 +164,23 @@ function Condividi({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: n
 }
 
 /* ---------------- riferire al committente (D279) ---------------- */
-/** Il titolare manda un report al PG committente: la fotografia degli obiettivi che conosce adesso, e una nota. */
+/** Il titolare manda un report al PG committente: gli obiettivi che sceglie di riferire (D285: può tacerne, non
+ *  mentire; di partenza tutti quelli che conosce), com'erano adesso, e una nota. */
 function Riferisci({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: number; onFatto: () => void; onAnnulla: () => void }) {
   const toast = useToast();
   const { busy, run } = useAzione();
   const chi = committentiPg(p.finali, pgId);
   const [a, setA] = useState(chi.length === 1 ? String(chi[0].id) : "");
   const [nota, setNota] = useState("");
+  const [scelti, setScelti] = useState<Set<number>>(() => new Set(p.obiettivi.map((o) => o.id)));
+  const riferiti = p.obiettivi.filter((o) => scelti.has(o.id));
   async function vai(e: FormEvent) {
     e.preventDefault();
     if (!a) return;
-    const r = await run(() => missioniApi.report(p.id, { da_pg_id: pgId, a_pg_id: Number(a), nota: nota.trim() }));
+    const r = await run(() => missioniApi.report(p.id, { da_pg_id: pgId, a_pg_id: Number(a), nota: nota.trim(),
+      obiettivi: riferiti.map((o) => o.id) }));
     if (r) {
-      toast("MISSIONI", [`Report mandato a ${chi.find((x) => x.id === Number(a))?.nome ?? "il committente"}: ${fatti(p.obiettivi)} obiettivi fatti.`,
+      toast("MISSIONI", [`Report mandato a ${chi.find((x) => x.id === Number(a))?.nome ?? "il committente"}: ${riferiti.length} obiettivi riferiti, ${fatti(riferiti)} fatti.`,
         "Vede le spunte di adesso; quelle che verranno, al prossimo report."], { gold: true });
       onFatto();
     }
@@ -189,10 +193,21 @@ function Riferisci({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: n
           {chi.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
         </select>
       ) : <span className="small">A {chi[0]?.nome}</span>}
+      {p.obiettivi.length > 0 && (
+        <span className="mi-largo row" style={{ flexWrap: "wrap", gap: 6 }} title="D285: scegli che cosa riferire; ciò che taci il committente non lo sa da questo report">
+          {p.obiettivi.map((o) => (
+            <label key={o.id} className="chip">
+              <input type="checkbox" checked={scelti.has(o.id)} disabled={busy}
+                onChange={() => setScelti((s) => { const n = new Set(s); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })} />
+              {" "}{o.testo}
+            </label>
+          ))}
+        </span>
+      )}
       <textarea className="input mi-largo" rows={2} maxLength={2000} value={nota} disabled={busy} placeholder="Una nota (facoltativa): com'è andata, che cosa manca"
         aria-label="Nota del report" onChange={(e) => setNota(e.target.value)} />
       <span className="row mi-largo">
-        <span className="xs muted">Il committente non vede le spunte dal vivo: vede ciò che gli riferisci (gli obiettivi che conosci, adesso).</span>
+        <span className="xs muted">Il committente non vede le spunte dal vivo: vede ciò che gli riferisci (gli obiettivi spuntati qui, com'erano adesso).</span>
         <span className="spacer" />
         <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={onAnnulla}>Annulla</button>
         <button type="submit" className="btn primary tv-mini" disabled={busy || !a}>Manda</button>
