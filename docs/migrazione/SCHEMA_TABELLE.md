@@ -175,7 +175,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
 | `magia` | JSON | no |  |  |
 | `pets` | JSON | no |  |  |
-| `curses` | JSON | no |  |  |
 | `combat` | JSON | no |  |  |
 | `death` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
@@ -865,6 +864,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `quantita` | INTEGER | sì |  |  |
 | `per_ciascuno` | BOOLEAN | no | 1 |  |
 | `durata_s` | INTEGER | sì |  |  |
+| `toglie` | BOOLEAN | no | 0 |  |
 
 - CHECK `ck_missione_ricompensa_che_cosa`: `testo <> '' OR voce_id IS NOT NULL`
 - CHECK `ck_missione_ricompensa_durata_s`: `durata_s IS NULL OR durata_s >= 1`

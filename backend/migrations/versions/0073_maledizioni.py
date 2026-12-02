@@ -192,13 +192,16 @@ def _ramo(conn, rid: int) -> set[int]:
     return dentro
 
 
-def _status_della_maledizione(conn, rid: int, ramo: set[int], nome: str, descr: str, ora: str) -> int:
+def _status_della_maledizione(conn, rid: int, ramo: set[int], nome: str, descr: str, ora: str, chi: str = "") -> int:
     """Lo status derivato da «Maledizione» con quel nome: quello che c'è nel ramo, o nuovo."""
     nome = nome[:NOME_MAX]
     for tentativo in (nome, f"{nome[:NOME_MAX - 15]} (maledizione)"):
         vid = conn.scalar(sa.select(voce.c.id).where(voce.c.tipo == "status", voce.c.sottotipo == "",
                                                      voce.c.nome_norm == R67.norm(tentativo)))
         if vid is not None and vid in ramo:
+            if descr and descr != (conn.scalar(sa.select(voce.c.descrizione).where(voce.c.id == vid)) or ""):
+                log.warning("Revisione 0073: «%s» di %s ha una descrizione diversa da quella dello status con lo "
+                            "stesso nome: resta la prima (%r).", nome, chi, descr)
             return vid
         if vid is None:
             vid = R67._voce(conn, "status", tentativo, descr or None, ora)
@@ -223,7 +226,7 @@ def converti(conn, rid: int) -> dict:
             if not isinstance(m, dict) or not str(m.get("name") or "").strip():
                 continue
             nome = " ".join(str(m["name"]).split())
-            sid = _status_della_maledizione(conn, rid, ramo, nome, descrizione(m), ora)
+            sid = _status_della_maledizione(conn, rid, ramo, nome, descrizione(m), ora, c.name)
             if conn.scalar(sa.select(istanza.c.id).where(istanza.c.pg_id == c.id, istanza.c.status_id == sid)):
                 conti["gia_addosso"] += 1
                 log.warning("Revisione 0073: %s ha già addosso «%s»: la maledizione doppia non si ripete.", c.name, nome)
