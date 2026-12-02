@@ -31,6 +31,9 @@ Dalla cartella `backend/`, con il venv del progetto:
   richieste all'app (in media ~45 ms l'una, ~12 000 richieste: `GET /api/characters/{id}`, `POST /api/abilita`,
   `POST /api/tempo/avanza` le più care); nelle storiche ogni prova scende e risale la catena delle revisioni
   (5–10 s, quasi tutto lettura dello schema da parte di SQLAlchemy e di Alembic, anche su un DB vuoto).
+  Giro TRIZ 5 (scelte 4450–4456: la memoria del catalogo che resiste alle scritture dello stato, `app/memo.py`):
+  istruzioni SQL −12% sulle rotte misurate (fino a −43% su `POST /api/tempo/avanza`), serie normale da 374 s a
+  353 s di pytest con `-n 2` (1541 test); storiche 140 test, 549 s.
 - Se manca il frontend compilato, `STATISFY_FRONTEND_DIST` indica la cartella `frontend/dist` da servire.
 
 ## Come sono organizzate le fixture (`backend/tests/conftest.py`)
