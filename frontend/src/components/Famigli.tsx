@@ -65,7 +65,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
           <li key={e.id} title={tipEsemplare(e)}>
             <span className="chip gold">{e.nome}</span>
             <span className="chip num">Lv {e.livello}</span>
-            <span className="small pg-list-txt">{e.nome !== e.specie.nome ? `${e.specie.nome} · ` : ""}{rigaStatistiche(e) || e.descrizione}</span>
+            <span className="small pg-list-txt">{[e.nome !== e.specie.nome ? e.specie.nome : "", rigaStatistiche(e) || e.descrizione].filter(Boolean).join(" · ")}</span>
             {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
             {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
             {master && <button type="button" className="btn icon ghost" aria-label={`Apri ${e.nome}`} title="Correggi, dai esperienza o abilità"
