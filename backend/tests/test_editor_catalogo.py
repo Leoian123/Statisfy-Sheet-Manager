@@ -12,7 +12,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, VoceFlag
-from conftest import STATUS_MALEDIZIONI, STATUS_PASSO9
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9
 from test_scontri import start
 
 C = "/api/catalogo"
@@ -604,7 +604,7 @@ def test_every_forge_template_uses_catalog_statuses(client, master):
             assert mech.catalog_errors(m, risorse.codici(db), tab["tipi_danno"]) == [], nome
     # e il vocabolario dell'editor delle meccaniche è il catalogo, senza gli archiviati
     voc = client.get("/api/forge/meta", headers=master).json()["mech"]["status"]["status"]
-    assert set(voc) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_MALEDIZIONI)  # più «All In» (passo 9)
+    assert set(voc) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)  # più «All In» (passo 9)
 
 
 def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):

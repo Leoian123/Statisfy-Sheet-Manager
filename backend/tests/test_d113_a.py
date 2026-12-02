@@ -110,9 +110,10 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
         # D113 §3 (0038): le statistiche dei titoli di esempio, scendendo sotto la 0038, tornano righe di passive
         lista = db.scalar(select(func.count()).select_from(FonteStatistica))
         # D113 §4–§6 (0039): «All In» senza `avvisa_scadenza` e con la riga «fattore» in più; le due righe della «Sfortuna»
-        # D341 (revisione 0073): più i tre flag di «Maledizione», che il suo derivato eredita senza averne di suoi
+        # D341 (revisione 0073): più i tre flag di «Maledizione», che il suo derivato eredita senza averne di suoi;
+        # D344 (revisione 0074): più i tre di «Legame permanente»
         assert {k: v for k, v in dopo.items() if k != "righe_su_passive"} == {
-            "flag": 43 + 3, "status_con_flag": 35 + 1, "righe_su_status": 13 + 1 + 2, "concessioni_da_status": 0}
+            "flag": 43 + 3 + 3, "status_con_flag": 35 + 1 + 1, "righe_su_status": 13 + 1 + 2, "concessioni_da_status": 0}
     giu()
     with SessionLocal() as db:  # com'era alla 0035: tutto su passive concesse
         prima = conti(db)
@@ -433,9 +434,10 @@ def test_a_database_from_the_revisions_and_one_from_the_seed_have_the_same_catal
 
 def test_the_seed_catalog_of_the_engine_tests_matches(client):
     """Il catalogo che i test del motore usano senza database (conftest.status_seed) ha gli stessi flag."""
-    from conftest import STATUS_MALEDIZIONI, senza_passo9_status, status_seed
+    from conftest import STATUS_AGGIUNTI, senza_passo9_status, status_seed
     with SessionLocal() as db:
         tab = status.per_scontro(db)
-    # D341: il ramo delle maledizioni non è fra gli status di partenza del motore (lo semina app/maledizioni.py)
-    flags = {d["nome"]: d["flags"] for d in senza_passo9_status(tab)["def"].values() if d["nome"] not in STATUS_MALEDIZIONI}
+    # D341, D344: il ramo delle maledizioni e il legame non sono fra gli status di partenza del motore (li seminano
+    # app/maledizioni.py e app/famigli.py)
+    flags = {d["nome"]: d["flags"] for d in senza_passo9_status(tab)["def"].values() if d["nome"] not in STATUS_AGGIUNTI}
     assert flags == {d["nome"]: d["flags"] for d in status_seed()["def"].values()}

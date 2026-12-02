@@ -95,8 +95,8 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 # D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
-MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia", "pets",
-                 "rimossi", "resources"}
+MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia",
+                 "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
 # 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
@@ -124,14 +124,18 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
                # D341, D343 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG
                "curses": "una maledizione è uno status del ramo «Maledizione»: il Master la dà e la toglie come ogni "
                          "status (Plancia → Status addosso, o la tab Maledizioni della scheda); il catalogo degli "
-                         "status è in Mondo → Catalogo → Status"}
+                         "status è in Mondo → Catalogo → Status",
+               # D344, D349 (revisione 0074): un famiglio è un esemplare di una specie del bestiario legato al PG; le
+               # liste con «rimossi» (D35) finiscono con lui
+               "pets": "un famiglio è un esemplare di una specie del bestiario legato al PG: il Master lo lega, lo "
+                       "corregge e gli dà le abilità dalla tab Famigli della scheda (/api/famigli)",
+               "rimossi": "la scheda non ha più liste di elementi: i famigli sono esemplari legati (/api/famigli)"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-ListField = Literal["pets"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -173,17 +177,6 @@ class _Item(BaseModel):
         return self
 
 
-class PetSkillIn(_Item):
-    lvl: int
-    pct: Pct = 0
-
-
-class PetIn(_Item):
-    species: str = ""
-    lvl: int = Field(1, ge=1)
-    passive: str = ""
-    skills: list[PetSkillIn] = Field(default_factory=list)
-
 
 class CharacterPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -198,9 +191,6 @@ class CharacterPatch(BaseModel):
     profile: Profile | None = None
     stats: list[StatRowEdit] | None = None
     magia: Magia | None = None
-    pets: list[PetIn] | None = None
-    # Id degli elementi da togliere da una lista inviata (D35): una lista più corta senza «rimossi» è rifiutata
-    rimossi: dict[ListField, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
 
 
 class DistributeIn(BaseModel):

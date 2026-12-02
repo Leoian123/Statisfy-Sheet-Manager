@@ -163,7 +163,7 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     # oggetti pacchetto B (D164): anche l'oggetto è una fonte, senza modificatori suoi
     # D264 (0061): anche la missione è una fonte, fuori dal catalogo; D273 (0063): anche una sola partecipazione
     assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"dio", "oggetto"} \
-        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto", "missione", "partecipazione"}
+        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto", "missione", "partecipazione", "creatura"}
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):
@@ -316,8 +316,9 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
         assert conn.scalar(select(func.count()).select_from(mo).where(mo.c.voce_id.in_(fonti))) == 0
         # D113: scendendo, la 0036 rifà le 30 passive della 0033 (che la 0033 non cancella); risalendo la 0036 le toglie
         # (e la 0039, scendendo, cancella la «Sfortuna», che risalendo rinasce). D340–D343: scendendo sotto la 0073 il
-        # Maleficium, «Maledizione» e «Braccio degli antichi» (tornato scritto sulla scheda) se ne vanno
-        assert conn.scalar(select(func.count()).select_from(v)) == n_voci + 30 - 1 - 3
+        # Maleficium, «Maledizione» e «Braccio degli antichi» (tornato scritto sulla scheda) se ne vanno; D344: sotto la
+        # 0074 anche «Legame permanente»
+        assert conn.scalar(select(func.count()).select_from(v)) == n_voci + 30 - 1 - 3 - 1
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)
     assert (esito["da"], esito["a"]) == ("0020", ultima_revisione()) and verifica(engine) == []

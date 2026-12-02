@@ -42,7 +42,7 @@ def test_the_old_columns_are_gone_from_models_and_database(client):
     with engine.connect() as c:
         assert not TOLTE_PG & {x["name"] for x in inspect(c).get_columns("characters")}
         assert not TOLTE_PNG & {x["name"] for x in inspect(c).get_columns("npcs")}
-    assert not {"titles", "skills", "active_skills", "talents"} & set(rules.LIST_FIELDS)
+    assert not hasattr(rules, "LIST_FIELDS")  # D344 (revisione 0074): la scheda non ha più liste con id
 
 
 def test_the_sheet_has_none_of_the_removed_keys(client, master, p1):
@@ -80,8 +80,8 @@ def test_patching_a_removed_field_is_a_clear_422(client, master, p1):
         for h in (master, p1):  # non esiste per nessuno: nemmeno il giocatore riceve più «solo il Master»
             r = client.patch(url, json={campo: valore}, headers=h)
             assert r.status_code == 422 and f"«{campo}» non esiste più" in r.json()["detail"] and dove in r.json()["detail"], r.text
-    r = client.patch(url, json={"pets": [], "rimossi": {"titles": ["el-1"]}}, headers=master)
-    assert r.status_code == 422 and "«titles» non esiste più" in r.json()["detail"]
+    r = client.patch(url, json={"rimossi": {"titles": ["el-1"]}}, headers=master)
+    assert r.status_code == 422 and "«rimossi» non esiste più" in r.json()["detail"]
     r = client.patch(url, json={"profile": {"razza": "Elfo"}}, headers=master)
     assert r.status_code == 422 and "«profile.razza» non esiste più" in r.json()["detail"]
     r = client.patch(url, json={"profile": {"razza": ""}}, headers=master)  # nemmeno vuota: il campo non c'è
@@ -91,10 +91,9 @@ def test_patching_a_removed_field_is_a_clear_422(client, master, p1):
     assert r.status_code == 200 and r.json()["profile"]["eta"] == "27" and r.json()["profile"]["capelli"] == "neri"
     with SessionLocal() as db:
         assert "razza" not in db.get(Character, kid).profile
-    # le liste rimaste si modificano come prima
-    c = r.json()
-    r = client.patch(url, json={"pets": [*c["pets"], {"name": "Brina", "species": "Volpe", "lvl": 1}]}, headers=master)
-    assert r.status_code == 200 and [x["name"] for x in r.json()["pets"]][-1] == "Brina"
+    # D344 (revisione 0074): nemmeno i famigli sono una lista della scheda
+    r = client.patch(url, json={"pets": [{"name": "Brina", "species": "Volpe", "lvl": 1}]}, headers=master)
+    assert r.status_code == 422 and "«pets» non esiste più" in r.json()["detail"]
 
 
 # ================================================================ il diario
@@ -225,7 +224,7 @@ def test_revision_0031_back_and_forth(client, master):
     dopo = client.get(f"/api/characters/{kid}", headers=master).json()
     assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
     # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso
-    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "pets", "derived"):
+    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "famigli", "derived"):
         assert _confronto(dopo, k) == _confronto(prima, k), k
     assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
     assert verifica(engine) == []

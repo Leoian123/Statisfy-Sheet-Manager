@@ -10,7 +10,6 @@ import { HeaderEditor, ListSectionEditor, PROFILE_FIELDS, ProfileEditor, Resourc
 import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
 import { Bar } from "../components/Bar";
 import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
-import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
 import { BottoneDaiOggetto } from "../components/oggetti/GestioneOggetti";
 import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
@@ -20,6 +19,7 @@ import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
 import { OrganizzazioniCompatte } from "../components/organizzazioniGiocatore/Organizzazioni";
 import { ReputazionePersonaggio } from "../components/organizzazioniGiocatore/Reputazione";
+import { FamigliPersonaggio } from "../components/Famigli";
 import { MaledizioniPersonaggio } from "../components/Maledizioni";
 import { offerteDi, vistaPg } from "../lib/missioni";
 import { SourceLegend, StatRow } from "../components/StatRow";
@@ -190,8 +190,9 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
 /* D341 (revisione 0073): le maledizioni sono status del ramo «Maledizione»: si danno e si tolgono dalla loro tab */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni" | "maledizioni">, ListKey> = {
-  pet: "pets", reputazione: "reputation",
+/* D344 (revisione 0074): i pet sono esemplari legati, con i loro comandi nella tab */
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni" | "maledizioni" | "pet">, ListKey> = {
+  reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   // ?tab=missioni (dalla plancia, passo 3 delle missioni) apre direttamente quella tab
@@ -213,7 +214,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.oggetti.length },
     { key: "missioni", label: "Missioni", count: inCorso, badge: offerte, badgeTitle: `${offerte} ${offerte === 1 ? "offerta" : "offerte"} di condivisione da decidere` },
-    { key: "pet", label: "Pet", count: c.pets.length },
+    { key: "pet", label: "Pet", count: c.famigli?.legati ?? 0 },
     { key: "maledizioni", label: "Maledizioni", count: c.maledizioni?.length ?? 0 },
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
   ];
@@ -223,13 +224,14 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   // tab (components/oggetti), non con l'editor delle liste
   const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
     && tab !== "inventario" && tab !== "missioni" && tab !== "reputazione"  // D333: la reputazione si rettifica per id (/api/reputazione)
-    && tab !== "maledizioni";  // D341: le maledizioni sono status, con i loro comandi nella tab
+    && tab !== "maledizioni"  // D341: le maledizioni sono status, con i loro comandi nella tab
+    && tab !== "pet";  // D344: i pet sono esemplari legati, con i loro comandi nella tab
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
         {tab === "profilo"
           ? <ProfileEditor key={c.id} c={c} onChange={onChange} onClose={() => setEdit(false)} />
-          : <ListSectionEditor key={`${c.id}-${tab}`} c={c} field={TAB_FIELD[tab]} what={label} onChange={onChange} onClose={() => setEdit(false)} />}
+          : tab !== "pet" && <ListSectionEditor key={`${c.id}-${tab}`} c={c} field={TAB_FIELD[tab]} what={label} onChange={onChange} onClose={() => setEdit(false)} />}
       </Win>
     );
   }
@@ -247,7 +249,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
         {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
-        {tab === "pet" && <TabPet c={c} />}
+        {tab === "pet" && <FamigliPersonaggio c={c} master={master} onReload={onReload} />}
         {tab === "maledizioni" && <MaledizioniPersonaggio c={c} master={master} onReload={onReload} />}
         {tab === "reputazione" && <ReputazionePersonaggio key={c.id} pgId={c.id} />}
       </Tabs>
@@ -282,26 +284,3 @@ function TabProfilo({ c }: { c: Character }) {
   };
   return <div className="sc-prof-wrap">{group("id", "Identità")}{group("look", "Aspetto")}</div>;
 }
-
-function TabPet({ c }: { c: Character }) {
-  if (!c.pets.length) return <Empty text="Nessun pet." />;
-  return (
-    <div className="sc-cards scroll-y">{c.pets.map((p, i) => (
-      <article className="sc-card" key={i}>
-        <div className="row"><h4>{p.name}</h4><span className="chip gold num">Lv {p.lvl}</span></div>
-        <span className="small muted">{p.species}</span>
-        <div className="small"><span className="label">Passiva</span> {p.passive || "—"}</div>
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="label">Skill</span>
-          {p.skills?.length ? p.skills.map((s, j) => (
-            <div className="row small" style={{ justifyContent: "space-between" }} key={j}>
-              <span>{s.name} · <Grade lvl={s.lvl} /></span><Progress pct={s.pct} />
-            </div>
-          )) : <span className="muted small">—</span>}
-        </div>
-      </article>
-    ))}</div>
-  );
-}
-
-

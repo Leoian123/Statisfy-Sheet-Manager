@@ -156,7 +156,7 @@ def definizioni(db: Session) -> list[dict]:
         quanti[cid] = quanti.get(cid, 0) + 1
     return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
              "livello_base": c.livello_base, "rarita": c.rarita, "rarita_nome": _nome_rarita(c.rarita),
-             "alias": alias.get(c.voce_id, []),
+             "cavalcabile": bool(c.cavalcabile), "alias": alias.get(c.voce_id, []),
              "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
              "esemplari": quanti.get(c.voce_id, 0)} for c in tutte]
 

@@ -9,7 +9,7 @@ from app import status as ST
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, M
 from app.models import Dio, Dominio, StatusIstanza, Voce
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config, prepara, testa as _testa, verifica
 from test_missioni import ERIC, KELVIN, apri, chiudi, crea, finale, part
 from test_passo6c3 import muori, riposo, usa
 from test_scontri import give
@@ -211,7 +211,7 @@ def test_revisione_0073_converte_le_maledizioni_e_torna_indietro(client, master,
     assert maledizioni(client, master, ERIC) == [BRACCIO, "Sete di sangue", "Veleno (maledizione)"]
     # una seconda volta non cambia nulla
     engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0073"
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == _testa()
     # indietro: le maledizioni tornano sulla scheda (la descrizione si riapre), una ricompensa che toglie è un testo
     m = crea(client, master, titolo="Esorcismo")
     finale(client, master, missione_id=m["id"], titolo="Fatto", ricompense=[{"voce_id": sid(BRACCIO), "toglie": True}])

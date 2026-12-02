@@ -2150,3 +2150,40 @@ Non fatto (manca una rotta minima o tocca altre parti):
 - Nelle concessioni «+ Crea» non c'è per gli status (D4) e per le abilità di altri tipi oltre passive e attive.
 - **Finali, seggi e compatibilità fra sfere in blocco** (lo studio li nomina fra gli attriti; il piano D chiedeva obiettivi e ranghi).
 - Import ed export del catalogo (domanda 1 dello studio) e la Forgia (domanda 3).
+
+## D344–D350: specie e famigli, passo 1 (revisione 0074)
+
+Revisione `0074_specie_e_famigli`; codice in `app/famigli.py`, `routers/famigli.py` (nuovi), `app/regole.py`, `app/rules.py` (derivata `controllo`), `app/pg_abilita.py` (terzo portatore), `app/serialize.py`, `routers/catalogo.py` (bestiario); frontend `components/Famigli.tsx`, `lib/famigli.ts`, `api/famigli.ts` (nuovi), `pages/Scheda.tsx`, `pages/catalogo/Bestiario.tsx`; regole in [REGOLE/famigli.md](REGOLE/famigli.md); scelte 4320–4339; test in `test_d344_d350.py` e `famigli.test.ts`. Sulla copia dei dati veri (dalla 0071): 2 famigli convertiti (Celsius, Fahrenheit di Kelvin), 2 specie nuove come abbozzi (Topo dei Ghiacci, Wyrm del Fuoco), 3 abilità date, di cui 2 nuove come abbozzi di skill (Morso glaciale, Mimetismo nella neve; «Ignis» era già una skill del catalogo); «Tutto a posto».
+
+Che cosa si prova al tavolo:
+
+- **Scheda di Kelvin → tab Pet** (sui dati veri dopo la revisione; i dati di esempio di un DB nuovo non hanno pet, scelta 4336): Celsius (Lv 56) e Fahrenheit (Lv 3), una riga ciascuno; passando il mouse, specie, «Passiva: …», abilità con grado e percentuale. In cima «Controllo 2 / 1 · oltre il limite». Il giocatore legge e basta.
+- **Da Master, la stessa tab**: «+ Lega pet» (specie del bestiario, nome, livello; oltre il controllo solo con «Oltre il limite»); ✎ apre il pet: correggi nome, livello, EXP; «Dai EXP» (ogni 100% un livello); dai e togli abilità sue; ✕ scioglie il legame.
+- **Mondo → Catalogo → Bestiario**: Topo dei Ghiacci e Wyrm del Fuoco come abbozzi; aprendo una specie: «Cavalcabile», «Statistiche» (statistica, base, crescita per livello; passando il mouse il valore a +10 e +50 livelli), «Che cosa concede» (le abilità della specie). Sotto, «Crescita per rarità».
+- **Le statistiche**: date a una specie (es. VIT 20, +4/livello), il pet mostra le statistiche al suo livello e vita/mana/stamina dalle formule di tutti.
+- **Il controllo**: una passiva con un modificatore «derivata Controllo (pet) +1» fa legare un pet in più.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **Il livello di riferimento della specie è il suo livello di base**; vuoto = 1. Le statistiche scritte valgono a quel livello.
+2. **La crescita è lineare** (`base + crescita × moltiplicatore × (livello − riferimento)`), mai sotto zero; il moltiplicatore è della **rarità della specie**, non dell'esemplare.
+3. **I moltiplicatori di partenza**: Comune 1, poi +0,25 per gradino fino a Divino 2,75. Sono regole che il Master cambia dal bestiario.
+4. **Lo status del legame si chiama «Legame permanente»**: «Legame» c'è già (lo status di scontro che divide il danno, id 66 sui dati veri).
+5. **Il legame non scade, non lo toglie la morte né un «dissolvi»**; lo scioglie il Master. Sciolto, l'esemplare resta nel mondo (non legato a nessuno).
+6. **Kelvin tiene i suoi 2 pet** anche se il controllo di partenza è 1: il limite vale solo quando se ne lega uno nuovo.
+7. **Il controllo non dipende ancora da nessuna statistica** (base 1, formula «1»): cresce solo con i modificatori. Se deve crescere con AUT, con il livello o con la classe, è un numero da scrivere nella formula.
+8. **Le abilità convertite**: «Ignis» del famiglio è la skill «Ignis» già nel catalogo (c'è anche una sfera con quel nome, non conta); le altre nascono come abbozzi di skill. Il grado resta quello di prima (entro la X), «MAX» = 100%.
+9. **La passiva scritta a mano diventa descrizione** dell'esemplare («Passiva: Aura di gelo»), non un'abilità: il Master la trasforma in una passiva della specie quando la cura.
+10. **Le concessioni della specie danno agli esemplari solo le abilità** (mostrate nella tab): un modificatore o uno status concesso dalla specie si salva, ma sull'esemplare non agisce ancora.
+11. **Le statistiche dell'esemplare si calcolano in lettura** (nessuna riga per esemplare): una rettifica di una singola statistica di un pet non c'è; si rettificano livello ed esperienza.
+12. **Un esemplare legato nasce vivo**; morte e resurrezione dei pet arrivano con il passo 2.
+14. **I dati di esempio non hanno pet legati** (scelta 4336): su un DB nuovo il Master li lega dalla tab.
+13. **Le evocazioni non cambiano**: nello scontro restano come oggi; il legame vale per famigli e cavalcature fuori dagli scontri.
+
+Domande:
+
+1. Il **controllo** deve crescere con qualcosa (una statistica, il livello, la classe «Domatore»)? Oggi è 1 per tutti.
+2. **D348** (il controllo in combattimento, cosa fa il pet nel turno) è rimasto fuori: va con il passo 2 insieme a stalle e comandi?
+3. Il giocatore deve poter **rinominare** il suo pet, o resta una rettifica del Master?
+
+Non fatto (passo 2, dopo D354): stalle, comandi, visibilità del legame, morte del pet, pet nello scontro.

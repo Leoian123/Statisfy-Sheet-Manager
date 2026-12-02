@@ -73,34 +73,14 @@ def test_stats_lower_max_clamps_resources(client, master):
     assert patch(client, master, kid, {"resources": {"hp": 1765, "mp": 10, "sp": 0}}).status_code == 200
 
 
-def test_master_edits_lists(client, master):
-    kid = kelvin_id(client, master)
-    body = {
-        # D107: titoli, talenti e abilità non sono liste della scheda: sono del catalogo; dalla revisione 0049 nemmeno
-        # l'inventario (D163: gli oggetti sono istanze, test_oggetti_a.py)
-        "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
-                  "skills": [{"name": "Morso", "lvl": 7, "pct": 0}]}],
-    }
-    before = get(client, master, kid)
-    kept = {k: {it.get("id") for it in v} for k, v in body.items()}
-    body["rimossi"] = {k: [x["id"] for x in before[k] if x["id"] not in kept[k]] for k in kept
-                       if any(x["id"] not in kept[k] for x in before[k])}
-    r = patch(client, master, kid, body)
-    assert r.status_code == 200, r.text
-    c = r.json()
-    for k, v in body.items():
-        if k == "rimossi":
-            continue
-        assert all(it.get("id") for it in c[k]), k  # ogni elemento ha un id (D35)
-        assert [{f: x for f, x in it.items() if f != "id"} for it in c[k]] == v, k
-
-
 def test_list_rules(client, master):
+    """D344–D349 (revisione 0074): la scheda non ha più liste di elementi. I famigli sono esemplari legati
+    (test_d344_d350.py): `pets` e `rimossi` sono un 422 che dice dove si fa adesso, per il Master come per tutti."""
     kid = kelvin_id(client, master)
+    prima = get(client, master, kid)
     cases = [
-        {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 1, "pct": 120}]}]},
-        {"pets": [{"name": "X", "lvl": 0}]},
-        {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 12, "pct": 0}]}]},
+        {"pets": [{"name": "X", "lvl": 1}]},
+        {"rimossi": {"pets": ["el-1"]}},
         # D333 (revisione 0071): la reputazione e la gilda non si scrivono più sulla scheda
         {"reputation": [{"target": "X", "value": 1, "range": 10}]},
         {"gilda": {"nome": "Lanterne", "ruolo": "Capo"}},
@@ -108,118 +88,23 @@ def test_list_rules(client, master):
     for body in cases:
         r = patch(client, master, kid, body)
         assert r.status_code == 422, (body, r.text)
-        assert isinstance(r.json()["detail"], str)
-    # nessuna modifica parziale salvata
-    assert get(client, master, kid)["pets"][0]["name"] == "Celsius"
+        assert isinstance(r.json()["detail"], str) and "non esiste più" in r.json()["detail"]
+    assert "/api/famigli" in patch(client, master, kid, {"pets": []}).json()["detail"]
+    # nessuna modifica salvata
+    assert get(client, master, kid) == prima
 
 
 def test_player_read_only_on_master_fields(client, p1):
     kid = kelvin_id(client, p1)
-    for body in ({"level": 99}, {"stats": []}, {"pets": []}):
+    for body in ({"level": 99}, {"stats": []}):
         r = patch(client, p1, kid, body)
         assert r.status_code == 403, body
     # D107, D161: campi che non esistono più, per nessuno
     for body in ({"classe": "Mago"}, {"skills": []}, {"inventory": []}, {"corone": 1}, {"reputation": []},
-                 {"gilda": {"nome": "X"}}):
+                 {"gilda": {"nome": "X"}}, {"pets": []}):
         assert patch(client, p1, kid, body).status_code == 422, body
     # D225: le risorse a mano sono del Master
     assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 403
-
-
-# ---- Passo 0b (D35): ogni elemento delle liste ha un id stabile e il PATCH lo conserva ----
-
-from app import rules  # noqa: E402
-from app.db import SessionLocal  # noqa: E402
-from app.models import Character  # noqa: E402
-from app.seed import migrate  # noqa: E402
-
-
-def test_every_list_element_has_an_id(client, master):
-    for ch in client.get("/api/characters", headers=master).json():
-        c = get(client, master, ch["id"])
-        for f in rules.LIST_FIELDS:
-            assert all(it.get("id") for it in c[f]), (c["name"], f)
-            assert len({it["id"] for it in c[f]}) == len(c[f]), (c["name"], f)
-
-
-def test_editing_one_element_keeps_every_id(client, master):
-    # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; la stessa regola si prova sui famigli
-    kid = kelvin_id(client, master)
-    c = get(client, master, kid)
-    # (dalla 0060 le quest non sono più una lista della scheda, D244; dalla 0073 nemmeno le maledizioni, D341)
-    before = {f: [it["id"] for it in c[f]] for f in ("pets",)}
-    titles = c["pets"]
-    titles[0] = {**titles[0], "lvl": 58}
-    r = patch(client, master, kid, {"pets": titles})
-    assert r.status_code == 200, r.text
-    after = r.json()
-    assert {f: [it["id"] for it in after[f]] for f in before} == before
-
-
-def test_new_element_gets_an_id_and_others_stay(client, master):
-    kid = kelvin_id(client, master)
-    c = get(client, master, kid)
-    old = [t["id"] for t in c["pets"]]
-    r = patch(client, master, kid, {"pets": c["pets"] + [{"name": "Nuovo", "species": "Lupo", "lvl": 1}]})
-    assert r.status_code == 200, r.text
-    ids = [t["id"] for t in r.json()["pets"]]
-    assert ids[:-1] == old and ids[-1] and ids[-1] not in old
-    # lo stesso elemento rimandato con il suo id resta quello
-    again = patch(client, master, kid, {"pets": r.json()["pets"]}).json()
-    assert [t["id"] for t in again["pets"]] == ids
-
-
-def test_removal_is_explicit(client, master):
-    kid = kelvin_id(client, master)
-    c = get(client, master, kid)
-    # sui famigli, perché titoli e talenti scritti sulla scheda non si modificano più (passi 9 e 10, D59)
-    first, rest = c["pets"][0], c["pets"][1:]
-    r = patch(client, master, kid, {"pets": rest})
-    assert r.status_code == 422 and first["name"] in r.json()["detail"] and "rimossi" in r.json()["detail"]
-    r = patch(client, master, kid, {"pets": rest, "rimossi": {"pets": [first["id"]]}})
-    assert r.status_code == 200, r.text
-    assert [t["id"] for t in r.json()["pets"]] == [t["id"] for t in rest]
-
-
-def test_list_ids_are_checked(client, master):
-    kid = kelvin_id(client, master)
-    c = get(client, master, kid)
-    t = c["pets"]
-    cases = [
-        {"pets": t + [{"id": "el-inventato", "name": "X", "lvl": 1}]},  # id sconosciuto
-        {"pets": t + [dict(t[0])]},                                              # stesso id due volte
-        {"pets": t, "rimossi": {"pets": ["el-nessuno"]}},                     # rimosso che non c'è
-        {"pets": t, "rimossi": {"pets": [t[0]["id"]]}},                       # inviato e rimosso
-        {"rimossi": {"pets": [t[0]["id"]]}},                                    # lista non inviata
-        {"pets": t, "rimossi": {"stats": ["x"]}},                               # campo non lista
-    ]
-    for body in cases:
-        assert patch(client, master, kid, body).status_code == 422, body
-    assert [x["id"] for x in get(client, master, kid)["pets"]] == [x["id"] for x in t]
-
-
-def test_player_cannot_remove(client, p1):
-    kid = kelvin_id(client, p1)
-    c = get(client, p1, kid)
-    assert patch(client, p1, kid, {"rimossi": {"pets": [c["pets"][0]["id"]]}}).status_code == 403
-
-
-def test_ids_assigned_on_every_save_and_by_migration(client):
-    with SessionLocal() as db:
-        c = db.query(Character).filter_by(name="Kelvin").one()
-        c.pets = [*c.pets, {"name": "Scritto da un altro percorso", "lvl": 1}]
-        db.commit()
-        db.refresh(c)
-        assert c.pets[-1]["id"].startswith("el-")
-        # un DB vecchio, senza id: la migrazione li assegna e la seconda volta non cambia nulla
-        from sqlalchemy import update
-        db.execute(update(Character).where(Character.id == c.id).values(pets=[{"name": "Vecchio", "lvl": 1}]))
-        db.commit()
-        db.expire_all()
-        assert "id" not in db.get(Character, c.id).pets[0]
-        assert migrate(db) >= 1
-        assert db.get(Character, c.id).pets[0]["id"].startswith("el-")
-        assert migrate(db) == 0
 
 
 def test_old_sheet_titles_and_talents_are_gone(client, master, p1):
@@ -229,7 +114,7 @@ def test_old_sheet_titles_and_talents_are_gone(client, master, p1):
     c = get(client, master, kid)
     assert "titles" not in c and "talents" not in c and c["titoli"] and c["talenti"] == []
     for campo, dove in (("titles", "Titoli"), ("talents", "Talenti")):
-        for corpo in ({campo: []}, {campo: [{"name": "Nuovo", "rarity": "Raro"}]}, {"pets": c["pets"], "rimossi": {campo: ["el-1"]}}):
+        for corpo in ({campo: []}, {campo: [{"name": "Nuovo", "rarity": "Raro"}]}):
             for h in (master, p1):
                 r = patch(client, h, kid, corpo)
                 assert r.status_code == 422 and f"«{campo}» non esiste più" in r.json()["detail"] and dove in r.json()["detail"], corpo

@@ -146,7 +146,8 @@ def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1
     # `concessione_id` (passo 9): l'istanza esiste perché un titolo la concede come tratto; `provvisoria` (D81): è nata
     # al primo uso di un'abilità concessa; `fuso_in_id` (D100): il nodo padroneggiato con cui si è fusa. Nessun nome,
     # nessuna meccanica; `particolarita_id` (D112): la specializzazione che concede l'istanza
-    assert colonne == {"id", "pg_id", "npc_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
+    # `creatura_id` (D346, revisione 0074): le abilità sue di un esemplare
+    assert colonne == {"id", "pg_id", "npc_id", "creatura_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
                        "concessione_id", "provvisoria", "fuso_in_id", "particolarita_id",
                        "scatto_s"}  # D198: i secondi dall'ultimo scatto a turno della passiva, fuori dagli scontri
     # la scheda la porta al Master e al proprietario; un altro PG che la riceve indica la stessa definizione
@@ -579,8 +580,8 @@ def test_revision_on_an_empty_db(tmp_path):
         nomi = set(inspect(c).get_table_names())
         assert TABELLE <= nomi
         unici = {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")}
-        # D62 (revisione 0022): non c'è più l'unicità su portatore e abilità
-        assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id"}
+        # D62 (revisione 0022): non c'è più l'unicità su portatore e abilità; D346 (0074): il terzo portatore
+        assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
     assert verifica(eng) == []
     eng.dispose()
     assert abilita.X_PREDEFINITO == 10

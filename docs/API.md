@@ -123,7 +123,7 @@ Character = {
              acquisito_at; statistiche: StatisticaFonte[]; concessioni: Concessione[]}[];  // passo 10: i talenti del catalogo posseduti;
                                                                               // `rarita` è quella a cui il PG lo possiede
   oggetti: IstanzaOggetto[];   // D163, revisione 0049: le copie degli oggetti del catalogo che porta (sola lettura)
-  pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
+  famigli:  Famigli;           // D344, D350, revisione 0074: i pet legati e il controllo (vedi «Famigli» in fondo)
   maledizioni: StatusAddosso & {effetti: string[]; concede: string[]}[];  // D341, revisione 0073: gli status del ramo «Maledizione» addosso (le nascoste solo al Master, D53)
   reputation: {scope; target; value: number; range: number; label}[];
   combat: { position: string; turn: int; effects: {name; kind: "good"|"bad"; text; turns: int; hpPerTurn?: number; absorb?: number}[];
@@ -177,16 +177,12 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   concessione di oggetti, consegnata nella borsa; il denaro è un oggetto che il Master dà, D161), posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
 - `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
   validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
-  - **Id degli elementi delle liste** (`pets`):
-    ogni elemento ha un `id` stabile (`el-…`), assegnato dal server al primo salvataggio.
-    Una lista inviata contiene gli elementi esistenti **con il loro id** (lo conservano) e quelli nuovi **senza id**.
-    Togliere un elemento è esplicito: `rimossi: {"pets": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
-    dalla lista senza essere in `rimossi`, se un id è sconosciuto o ripetuto, se un id è sia inviato sia rimosso, o se
-    `rimossi` indica una lista non inviata.
+  - **Liste con id** (revisione 0074): non ce ne sono più. `pets` e `rimossi` sono un 422 «non esiste più»: un
+    famiglio è un esemplare legato (`/api/famigli`).
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `cittadinanza_id` e `regno_di_partenza_id` (D298: id di un
     regno non archiviato, o null; `regno` è un 422 «non esiste più»), `pvp`, `gilda`, `profile`, `stats`, `magia` e le
-    la lista `pets`. `curses` (revisione 0073) è un 422 «non esiste più»: una maledizione è uno status.
+    `curses` (revisione 0073) è un 422 «non esiste più»: una maledizione è uno status.
   - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
     `profile.razza` → 422 per chiunque, Master o giocatore: «Il campo «…» non esiste più», con l'indicazione di dove si fa
@@ -1206,12 +1202,21 @@ ce n'è.
 
 **Incontri della Forgia (D68).** Ogni riga di `draft.creatures` può portare `creatura_id` (la specie del Bestiario); senza, vale il nome se è già di una specie. `level` e `rarity` vuoti prendono livello di base e rarità della specie, in anteprima e al salvataggio; scritti, vincono. Nella voce salvata `data.creatures[]` ha `creatura_id` (quando c'è una specie) e `rarity` come chiave della scala; le voci salvate prima, con il nome, si leggono ancora. `GET /api/forge/meta` ha `bestiario` (come in `/api/scontri/candidati`) e `rarities[].chiave`. L'incontro in corso sulla plancia (`live.creatures[].rarity`) e i testi dell'EXP mostrano il nome.
 
-**Bestiario.** `SezBestiario = {id?, creature: [{id, nome, descrizione, livello_base, rarita, alias, stato, abbozzo,
-archiviata, esemplari}], rarita: [str]}`. `abbozzo` = nata da un nome scritto in un incontro (D6).
+**Bestiario.** `SezBestiario = {id?, note?, creature: [{id, nome, descrizione, livello_base, rarita, alias, stato,
+abbozzo, archiviata, esemplari, cavalcabile, statistiche: [{statistica_id, codice, nome, base, crescita}],
+concessioni: Concessione[]}], rarita: [{chiave, nome, grado}], crescita: [{chiave, valore}], statistiche: [{id, codice,
+nome, archiviata}], concedibili: Concedibili}`. `abbozzo` = nata da un nome scritto in un incontro (D6).
 - `GET /api/catalogo/creature` → `SezBestiario`.
-- `POST /api/catalogo/creature` `{nome, descrizione?, livello_base?, rarita?, alias?}` → 201;
-  `PATCH /api/catalogo/creature/{id}`. `livello_base` e `rarita` `null` = non ancora definiti; `rarita` è una di
-  quelle dell'elenco. Modificare un abbozzo lo rende una voce definita.
+- `POST /api/catalogo/creature` `{nome, descrizione?, livello_base?, rarita?, alias?, statistiche?, cavalcabile?,
+  concessioni?}` → 201; `PATCH /api/catalogo/creature/{id}` (gli stessi campi). `livello_base` e `rarita` `null` = non
+  ancora definiti; `rarita` è una di quelle dell'elenco. Modificare un abbozzo lo rende una voce definita.
+- D344–D346 (revisione 0074): `statistiche` = `[{statistica_id, base (≥ 0), crescita}]`, le statistiche della specie
+  al livello di riferimento (il livello di base; vuoto = 1) e quanto crescono per livello; inviate sostituiscono
+  tutte quelle di prima (`[]` = nessuna). `cavalcabile` (bool). `concessioni` = `RigaConcessione[]`, come per ogni
+  fonte: le abilità (e il resto) che la specie dà ai suoi esemplari. Una statistica sconosciuta o ripetuta: 422.
+- `PUT /api/catalogo/creature/crescita/{rarita}` `{valore (> 0, ≤ 100)}` → `SezBestiario`: il moltiplicatore della
+  crescita per livello di quella rarità (una regola, `crescita_<rarita>` in `/api/regole`); 404 per una rarità che
+  non c'è.
 
 ## Modificatori (passo 8; D17, D25, D27, D33)
 
@@ -2226,3 +2231,35 @@ Solo il Master:
   percentuale e quantità); `PATCH|DELETE /api/regni/inneschi/{iid}`; `POST …/registra` `{nota?}` →
   `{innesco, scatti, dovuto}` (409 se non è ancora scattato; nessun trasferimento).
 - `GET /api/regni/avvisi` → `Avviso[]`; `GET /api/regni/storia?regno_id=&possedimento_id=&seggio_id=` → `Evento[]`.
+
+## Famigli (`/api/famigli`, D344–D350, revisione 0074)
+
+Un pet (famiglio, cavalcatura, evocazione) è un esemplare di una specie del bestiario (`creatura_istanza`) legato al
+PG dallo status «Legame permanente» (perenne, addosso all'esemplare, `usata_da_pg_id` = il padrone). Statistiche e
+risorse vengono dalla specie al suo livello (D345), le abilità dalla specie e sue (D346).
+
+```
+Famigli = {controllo: number; legati: int; esemplari: Esemplare[]}
+Esemplare = {id; nome; nome_proprio: string|null;
+  specie: {id; nome; rarita: string|null; rarita_nome; cavalcabile: bool; livello_riferimento: int; abbozzo: bool};
+  livello: int; exp_pct: number; viva: bool; descrizione: string;
+  statistiche: {statistica_id; codice; nome; base; crescita; valore}[];      // valore = al livello dell'esemplare
+  risorse: {codice; nome; colore; valore: number|null; massimo: number|null}[]; // dalle formule di tutti
+  abilita: {id: int|null; abilita_id; nome; tipo; descrizione; grado; pct; x; da: "specie"|"sua"}[];
+  legame_id: int}                                                            // l'istanza di «Legame permanente»
+```
+
+- `GET /api/famigli/pg/{char_id}` → `Famigli` (il giocatore solo i suoi PG; è anche `famigli` della scheda).
+  `controllo` = la derivata `controllo` della scheda (base 1, con i modificatori, D350).
+- Solo Master; ogni risposta è `Famigli` più `id` (dell'esemplare o dell'istanza d'abilità):
+  - `POST /api/famigli/pg/{char_id}` `{specie_id, nome?, livello?, descrizione?, oltre_il_limite?}` → 201: lega un
+    esemplare nuovo (livello vuoto = quello di base della specie, o 1). Oltre il controllo è un 422, salvo
+    `oltre_il_limite: true`. Specie archiviata o sconosciuta: 422.
+  - `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` `{nome?, descrizione?, livello?, exp_pct? (0–<100)}`: la
+    rettifica (D347). Livello ed esperienza non si svuotano (422).
+  - `POST …/{esemplare_id}/exp` `{pct (> 0)}` → anche `esito: {livello, exp_pct, saliti}`: ogni 100% un livello.
+  - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame; l'esemplare resta.
+  - `POST …/{esemplare_id}/abilita` `{abilita_id, grado? (1), pct? (0)}` → 201; `PATCH …/abilita/{istanza_id}`
+    `{grado?, pct?}`; `DELETE …/abilita/{istanza_id}`: le abilità sue (D346). Quelle della specie si cambiano nel
+    bestiario.
+  - Un esemplare che non è legato a quel PG: 422.

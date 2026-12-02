@@ -4,7 +4,6 @@ from __future__ import annotations
 import copy
 import math
 import re
-import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -483,6 +482,15 @@ DERIVED: list[dict] = [
      "calc": lambda k, c, p: k("fortuna", p["divisore"]), "formula": "Fortuna / 100",
      "formula_for": lambda c, p: f"{_code(c, 'fortuna')} / {_f(p['divisore'])}",
      "explain": lambda k, c, p: k.testo("fortuna", p["divisore"])},
+    # D350 (revisione 0074): quanti pet può avere legati il PG, il **controllo**. Di base 1 (il parametro `base`):
+    # cresce con i modificatori che una fonte gli dà, sul valore o sul parametro (l'Allevatore «parte da 6» = una
+    # passiva della classe che imposta `base` a 6), come ogni derivata (D112, D119). È anche il limite al legare un pet
+    # nuovo (app/famigli.py)
+    {"key": "controllo", "label": "Controllo (pet)", "fmt": "int1", "src": "Regole (D350)", "params": {"base": 1},
+     "calc": lambda k, c, p: num(p["base"]), "formula": "1",
+     "formula_for": lambda c, p: _f(p["base"]),
+     "explain": lambda k, c, p: _f(p["base"]),
+     "note": lambda c: "Quanti pet il personaggio può avere legati: famigli, cavalcature, evocazioni (D350)."},
     {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
 ]
 DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati
@@ -1035,30 +1043,9 @@ SLOT_LABELS = {s["key"]: s["label"] for s in SLOTS}
 EQUIP_FORMULA_KEYS = ["difesa", "difesaMagica", "blocco"]
 
 
-def new_item_id() -> str:
-    return f"el-{uuid.uuid4().hex[:10]}"
-
-
-# Liste della scheda i cui elementi hanno un id stabile (D35, passo 0b): il PATCH del Master li conserva.
-# L'inventario non è più una lista della scheda (D163, revisione 0049): gli oggetti sono istanze (app/oggetti.py).
-# Nemmeno le quest (D244, revisione 0060): le missioni sono entità (app/missioni.py).
-# D333 (revisione 0071): nemmeno la reputazione, che è una riga per bersaglio (app/reputazione.py).
-# D341 (revisione 0073): nemmeno le maledizioni, che sono status del ramo «Maledizione» (app/maledizioni.py).
-LIST_FIELDS = ("pets",)
-
-
-def ensure_list_ids(field: str, items: list) -> bool:
-    """Dà un id «el-…» agli elementi che non ce l'hanno (o con id duplicato). True se ha cambiato qualcosa."""
-    seen: set[str] = set()
-    changed = False
-    for it in items or []:
-        if not isinstance(it, dict):
-            continue
-        if not it.get("id") or it["id"] in seen:
-            it["id"] = new_item_id()
-            changed = True
-        seen.add(it["id"])
-    return changed
+# Le liste della scheda con un id stabile per elemento (D35, passo 0b) non ci sono più: l'ultima, i famigli, è
+# diventata esemplari legati (D344, revisione 0074; app/famigli.py). Prima di lei inventario (revisione 0049), quest
+# (0060), reputazione (0071) e maledizioni (0073) erano diventati entità.
 
 
 def rules_config() -> dict:
@@ -1710,15 +1697,6 @@ EDITABLE_SOURCES = [k for k in SOURCE_KEYS if k not in COMPUTED_SOURCES]
 GRADE_MAX = len(GRADES)
 
 
-def _grade_errors(where: str, lvl: Any, pct: Any) -> list[str]:
-    out = []
-    if not (1 <= int(num(lvl)) <= GRADE_MAX) or num(lvl) != int(num(lvl)):
-        out.append(f"{where}: il Grado va da 1 a {GRADE_MAX} (ora {lvl}).")
-    if pct != "MAX" and not (0 <= num(pct) <= 100):
-        out.append(f"{where}: la % va da 0 a 100 oppure MAX (ora {pct}).")
-    return out
-
-
 def _rarity_errors(where: str, rarity: Any, required: bool = True) -> list[str]:
     if not rarity and not required:
         return []
@@ -1748,9 +1726,6 @@ def sheet_errors(sheet: dict) -> list[str]:
                 errs.append(f"{r.get('code')}: solo {', '.join(BASE_STATS)} sono statistiche base.")
             if stat_total(r) < 0:
                 errs.append(f"{r.get('code')}: il totale non può essere negativo.")
-    for p in sheet.get("pets") or []:
-        for sk in p.get("skills") or []:
-            errs += _grade_errors(f"Pet «{p.get('name')}», skill «{sk.get('name')}»", sk.get("lvl"), sk.get("pct"))
     return errs
 
 

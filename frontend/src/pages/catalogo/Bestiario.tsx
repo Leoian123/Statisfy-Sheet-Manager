@@ -1,11 +1,17 @@
 /* Catalogo → Bestiario (solo Master). Una specie è una voce del catalogo: bastano id e nome. Gli esemplari che
-   entrano negli scontri la indicano per id. Una specie nata da un nome scritto in un incontro è un «abbozzo». */
+   entrano negli scontri la indicano per id. Una specie nata da un nome scritto in un incontro è un «abbozzo».
+   D344–D346 (revisione 0074): la specie ha statistiche al livello di riferimento (il livello di base; vuoto = 1) con
+   la crescita per livello, moltiplicata dalla rarità (il pannello «Crescita per rarità»); se si cavalca; le abilità che
+   dà ai suoi esemplari (le concessioni, come per ogni fonte). Le risorse vengono dalle formule di tutti. */
 import { useState } from "react";
 import { catalogoApi, type CreaturaDef, type SezBestiario } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { dettaglioCreatura, elencoAlias, numero } from "../../lib/catalogo";
+import { erroreStatSpecie, righeStatSpecie, valoreAlLivello, type BozzaStatSpecie } from "../../lib/famigli";
+import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Bestiario";
 
@@ -21,7 +27,8 @@ export function Bestiario() {
               vuoto="Il bestiario è vuoto: crea la prima specie, oppure aggiungi una creatura a un incontro e la ritrovi qui."
               altro={(c) => [c.descrizione, c.rarita_nome]}
               riga={(c) => ({
-                sotto: [c.livello_base != null && `Lv ${c.livello_base}`, c.rarita_nome, `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`].filter(Boolean).join(" · "),
+                sotto: [c.livello_base != null && `Lv ${c.livello_base}`, c.rarita_nome, (c.statistiche ?? []).map((s) => s.codice).join(" "), c.cavalcabile && "cavalcabile",
+                  `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`].filter(Boolean).join(" · "),
                 chips: c.abbozzo && <span className="chip warn ab-chip" title="Nata da un nome scritto in un incontro: non ancora curata">abbozzo</span>,
                 dettaglio: dettaglioCreatura(c),
               })} />
@@ -35,6 +42,7 @@ export function Bestiario() {
               <p className="hint">Livello e rarità della specie sono il punto di partenza: quelli scritti nella riga di un incontro restano dell'esemplare.</p>
             </Win>
           )}
+        <Crescita dati={dati} busy={busy} fai={fai} />
       </div>
     </div>
   );
@@ -47,17 +55,23 @@ function Modulo({ dati, creatura, busy, errore, fai, chiudi, creata }: {
   const toast = useToast();
   const [m, setM] = useState(() => ({
     nome: creatura?.nome ?? "", descrizione: creatura?.descrizione ?? "", livello: creatura?.livello_base == null ? "" : String(creatura.livello_base),
-    rarita: creatura?.rarita ?? "", alias: (creatura?.alias ?? []).join(", "),
+    rarita: creatura?.rarita ?? "", alias: (creatura?.alias ?? []).join(", "), cavalcabile: !!creatura?.cavalcabile,
+    stat: (creatura?.statistiche ?? []).map((s): BozzaStatSpecie => ({ statistica_id: s.statistica_id, base: String(s.base), crescita: String(s.crescita) })),
+    conc: (creatura?.concessioni ?? []).map(bozzaConcDa),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const livello = numero(m.livello);
   const guasto = !m.nome.trim() ? "Dai un nome alla specie."
-    : livello != null && (!Number.isInteger(livello) || livello < 0 || livello > 9999) ? "Il livello di base è un intero da 0 in su, oppure vuoto." : "";
+    : livello != null && (!Number.isInteger(livello) || livello < 0 || livello > 9999) ? "Il livello di base è un intero da 0 in su, oppure vuoto."
+    : erroreStatSpecie(m.stat) || erroreConcessioni(m.conc, dati.concedibili);
+  const molt = dati.crescita.find((c) => c.chiave === m.rarita)?.valore ?? 1;
+  const rif = livello != null && Number.isInteger(livello) ? livello : 1;
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
-    const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, livello_base: livello, rarita: m.rarita || null, alias: elencoAlias(m.alias) };
+    const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, livello_base: livello, rarita: m.rarita || null, alias: elencoAlias(m.alias),
+      statistiche: righeStatSpecie(m.stat), cavalcabile: m.cavalcabile, concessioni: righeConcDa(m.conc) };
     const r = await fai(() => (creatura ? catalogoApi.modificaCreatura(creatura.id, corpo) : catalogoApi.creaCreatura(corpo)));
     if (!r) return;
     toast("CATALOGO", [creatura ? `«${corpo.nome}» aggiornata.` : `«${corpo.nome}» è nel bestiario.`], { gold: !creatura });
@@ -83,11 +97,69 @@ function Modulo({ dati, creatura, busy, errore, fai, chiudi, creata }: {
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
+        <label className="lu-check small ab-largo" title="D344: un esemplare legato si può usare come cavalcatura">
+          <input type="checkbox" checked={m.cavalcabile} onChange={(e) => set({ cavalcabile: e.target.checked })} /> Cavalcabile
+        </label>
+        <div className="ab-largo stack" style={{ gap: 4 }}>
+          <span className="label" title={`Il valore al livello ${rif} (il livello di base; vuoto = 1) e quanto sale a ogni livello, moltiplicato dalla rarità (×${molt}). Le risorse vengono dalle formule di tutti.`}>
+            Statistiche (al livello {rif}, crescita ×{molt})
+          </span>
+          {m.stat.length > 0 && (
+            <ul className="lu-list pg-list scroll-y" aria-label="Statistiche della specie">{m.stat.map((r, i) => {
+              const cambia = (p: Partial<BozzaStatSpecie>) => set({ stat: m.stat.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+              const b = Number(r.base.replace(",", ".")), c = Number((r.crescita || "0").replace(",", "."));
+              const anteprima = Number.isFinite(b) && Number.isFinite(c)
+                ? [rif + 10, rif + 50].map((l) => `Lv ${l}: ${Math.round(valoreAlLivello(b, c, molt, l, rif) * 100) / 100}`).join(" · ") : "";
+              return (
+                <li key={i} title={anteprima || undefined}>
+                  <select className="input" aria-label="Statistica" value={r.statistica_id ?? ""} onChange={(e) => cambia({ statistica_id: Number(e.target.value) })}>
+                    <option value="">—</option>
+                    {dati.statistiche.filter((s) => !s.archiviata || s.id === r.statistica_id).map((s) => <option key={s.id} value={s.id}>{s.codice} · {s.nome}</option>)}
+                  </select>
+                  <input className="input num" style={{ width: 70 }} aria-label="Base" inputMode="decimal" value={r.base} onChange={(e) => cambia({ base: e.target.value })} />
+                  <input className="input num" style={{ width: 70 }} aria-label="Crescita per livello" placeholder="+/liv" inputMode="decimal" value={r.crescita} onChange={(e) => cambia({ crescita: e.target.value })} />
+                  <button type="button" className="btn icon ghost" aria-label="Togli la statistica" onClick={() => set({ stat: m.stat.filter((_, j) => j !== i) })}>✕</button>
+                </li>
+              );
+            })}</ul>
+          )}
+          <div className="row">
+            <button type="button" className="btn ghost tv-mini" onClick={() => set({ stat: [...m.stat, { statistica_id: null, base: "0", crescita: "0" }] })}>+ Statistica</button>
+          </div>
+        </div>
+        <div className="ab-largo">
+          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="la specie" disabled={busy} />
+        </div>
         {creatura?.abbozzo && <p className="hint ab-largo">È un abbozzo: salvando diventa una voce definita.</p>}
         {creatura && creatura.esemplari > 0 && <p className="hint ab-largo">{creatura.esemplari} {creatura.esemplari === 1 ? "esemplare la indica" : "esemplari la indicano"}: archiviarla non li tocca.</p>}
         <Azioni esiste={!!creatura} archiviata={!!creatura?.archiviata} busy={busy} guasto={guasto} errore={errore}
                 onArchivia={() => creatura && fai(() => catalogoApi.archiviaCreatura(creatura.id, !creatura.archiviata))} />
       </form>
     </Scheda>
+  );
+}
+
+/** D345: quanto ogni rarità moltiplica la crescita per livello delle specie. È una regola del Master: vale subito per
+ *  ogni esemplare. */
+function Crescita({ dati, busy, fai }: { dati: SezBestiario; busy: boolean; fai: Fai<SezBestiario> }) {
+  const [m, setM] = useState<Record<string, string>>(() => Object.fromEntries(dati.crescita.map((c) => [c.chiave, String(c.valore)])));
+  return (
+    <Win title="Crescita per rarità">
+      <p className="hint">Una statistica della specie sale di «crescita × questo numero» a ogni livello.</p>
+      <ul className="lu-list pg-list scroll-y" aria-label="Crescita per rarità">{dati.crescita.map((c) => {
+        const nome = dati.rarita.find((r) => r.chiave === c.chiave)?.nome ?? c.chiave;
+        const v = Number((m[c.chiave] ?? "").replace(",", "."));
+        const ok = Number.isFinite(v) && v > 0 && v <= 100;
+        return (
+          <li key={c.chiave}>
+            <span className="small pg-list-txt">{nome}</span>
+            <input className="input num" style={{ width: 70 }} aria-label={`Crescita ${nome}`} inputMode="decimal" value={m[c.chiave] ?? ""}
+              onChange={(e) => setM({ ...m, [c.chiave]: e.target.value })} />
+            <button type="button" className="btn ghost tv-mini" disabled={busy || !ok || v === c.valore} title={ok ? undefined : "Un numero più di 0, fino a 100"}
+              onClick={() => fai(() => catalogoApi.crescita(c.chiave, v))}>Salva</button>
+          </li>
+        );
+      })}</ul>
+    </Win>
   );
 }

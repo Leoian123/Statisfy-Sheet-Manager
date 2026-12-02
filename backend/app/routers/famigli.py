@@ -1,0 +1,141 @@
+"""I famigli (D344–D350, revisione 0074): esemplari di una specie del bestiario legati a un PG.
+
+Il giocatore (e il Master): `GET /api/famigli/pg/{char_id}` → {controllo, legati, esemplari}: i pet del suo PG (la
+stessa forma di `famigli` nella scheda).
+Il Master:
+- `POST /api/famigli/pg/{char_id}` {specie_id, nome?, livello?, descrizione?, oltre_il_limite?}: lega un esemplare
+  nuovo (D344); oltre il controllo del PG (D350) solo con `oltre_il_limite`;
+- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` {nome?, descrizione?, livello?, exp_pct?}: la rettifica (D347);
+- `POST /api/famigli/pg/{char_id}/{esemplare_id}/exp` {pct}: l'esperienza, che fa salire di livello da sé (D347);
+- `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame (l'esemplare resta nel mondo);
+- `POST /api/famigli/pg/{char_id}/{esemplare_id}/abilita` {abilita_id, grado?, pct?}: un'abilità sua (D346);
+  `PATCH …/abilita/{istanza_id}` {grado?, pct?}; `DELETE …/abilita/{istanza_id}`.
+Ogni risposta è ciò che risponde il `GET`.
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import famigli as FM
+from ..accesso import pg_esistente, pg_visibile
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..models import User
+from ..rotte import fai
+
+router = APIRouter(prefix="/api/famigli", tags=["famigli"])
+master = [Depends(require_master)]
+ERRORI = (FM.FamiglioNonValido,)
+
+
+class Corpo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class LegaIn(Corpo):
+    specie_id: int
+    nome: str | None = Field(None, max_length=80)
+    livello: int | None = Field(None, ge=0, le=9999)
+    descrizione: str | None = Field(None, max_length=4000)
+    oltre_il_limite: bool = False
+
+
+class RettificaIn(Corpo):
+    nome: str | None = Field(None, max_length=80)
+    descrizione: str | None = Field(None, max_length=4000)
+    livello: int | None = Field(None, ge=0, le=9999)
+    exp_pct: float | None = Field(None, ge=0, lt=100, allow_inf_nan=False)
+
+
+class ExpIn(Corpo):
+    pct: float = Field(gt=0, le=100_000, allow_inf_nan=False)
+
+
+class AbilitaIn(Corpo):
+    abilita_id: int
+    grado: int = Field(1, ge=1, le=99)
+    pct: float = Field(0, ge=0, le=100, allow_inf_nan=False)
+
+
+class AbilitaModifica(Corpo):
+    grado: int | None = Field(None, ge=1, le=99)
+    pct: float | None = Field(None, ge=0, le=100, allow_inf_nan=False)
+
+
+def _risposta(db: Session, pg, **extra) -> dict:
+    db.commit()
+    db.refresh(pg)
+    return {**FM.per_scheda(db, pg), **extra}
+
+
+@router.get("/pg/{char_id}")
+def famigli_del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """I pet del PG: il controllo (D350), quanti ne ha legati, gli esemplari con statistiche, risorse e abilità."""
+    return FM.per_scheda(db, pg_visibile(db, user, char_id), master=user.role == "master")
+
+
+@router.post("/pg/{char_id}", status_code=201, dependencies=master)
+def lega(char_id: int, data: LegaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.lega, db, pg, data.specie_id, nome=data.nome, livello=data.livello,
+            descrizione=data.descrizione, applicata_da=user.id, oltre_il_limite=data.oltre_il_limite)
+    return _risposta(db, pg, id=e.id)
+
+
+@router.patch("/pg/{char_id}/{esemplare_id}", dependencies=master)
+def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
+    campi = {k: getattr(data, k) for k in data.model_fields_set}
+    if campi.get("livello", 0) is None or campi.get("exp_pct", 0) is None:
+        fai(ERRORI, _rifiuta, "Livello ed esperienza non si svuotano.")
+    fai(ERRORI, FM.rettifica, db, e, **campi)
+    return _risposta(db, pg, id=e.id)
+
+
+def _rifiuta(testo: str) -> None:
+    raise FM.FamiglioNonValido(testo)
+
+
+@router.post("/pg/{char_id}/{esemplare_id}/exp", dependencies=master)
+def dai_exp(char_id: int, esemplare_id: int, data: ExpIn, db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
+    esito = fai(ERRORI, FM.dai_exp, db, e, data.pct)
+    return _risposta(db, pg, id=e.id, esito=esito)
+
+
+@router.delete("/pg/{char_id}/{esemplare_id}", dependencies=master)
+def sciogli(char_id: int, esemplare_id: int, db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
+    FM.sciogli(db, pg, e)
+    return _risposta(db, pg)
+
+
+@router.post("/pg/{char_id}/{esemplare_id}/abilita", status_code=201, dependencies=master)
+def dai_abilita(char_id: int, esemplare_id: int, data: AbilitaIn, db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
+    r = fai(ERRORI, FM.dai_abilita, db, e, data.abilita_id, grado=data.grado, pct=data.pct)
+    return _risposta(db, pg, id=r.id)
+
+
+@router.patch("/pg/{char_id}/{esemplare_id}/abilita/{istanza_id}", dependencies=master)
+def imposta_abilita(char_id: int, esemplare_id: int, istanza_id: int, data: AbilitaModifica,
+                    db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
+    campi = {k: getattr(data, k) for k in data.model_fields_set if getattr(data, k) is not None}
+    fai(ERRORI, FM.imposta_abilita, db, e, istanza_id, **campi)
+    return _risposta(db, pg, id=istanza_id)
+
+
+@router.delete("/pg/{char_id}/{esemplare_id}/abilita/{istanza_id}", dependencies=master)
+def togli_abilita(char_id: int, esemplare_id: int, istanza_id: int, db: Session = Depends(get_db)):
+    pg = pg_esistente(db, char_id)
+    e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
+    fai(ERRORI, FM.togli_abilita, db, e, istanza_id)
+    return _risposta(db, pg)

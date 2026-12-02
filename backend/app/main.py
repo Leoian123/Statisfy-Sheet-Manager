@@ -28,6 +28,7 @@ from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
 from .routers import organizzazioni as rotte_organizzazioni
 from .routers import reputazione as rotte_reputazione
+from .routers import famigli as rotte_famigli
 from .routers import oggetti as rotte_oggetti
 from .routers import oggetti_pg as rotte_oggetti_pg
 from .routers import missioni as rotte_missioni
@@ -97,6 +98,7 @@ app.include_router(rotte_devozione.router)  # D137: la devozione di un PG o di u
 app.include_router(rotte_gruppi.router)  # D125: il gruppo
 app.include_router(rotte_organizzazioni.router)  # D329–D332: le organizzazioni
 app.include_router(rotte_reputazione.router)  # D333–D336: la reputazione per id
+app.include_router(rotte_famigli.router)  # D344–D350: i famigli, esemplari legati a un PG
 app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
 app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
 app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato

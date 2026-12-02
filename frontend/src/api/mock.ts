@@ -190,7 +190,11 @@ const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: num
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
 
 const emptyProfile = { eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
-const emptyLists = { pets: [], maledizioni: [], reputation: [] };
+const emptyLists = { famigli: { controllo: 1, legati: 0, esemplari: [] }, maledizioni: [], reputation: [] };
+// D344 (revisione 0074): i pet di Kelvin sono esemplari legati; le specie e le abilità nate dalla conversione sono abbozzi
+const specieMock = (id: number, nome: string) => ({ id, nome, rarita: null, rarita_nome: "", cavalcabile: false, livello_riferimento: 1, abbozzo: true });
+const abMock = (id: number, abilita_id: number, nome: string, grado: number, pct: number) =>
+  ({ id, abilita_id, nome, tipo: "skill", descrizione: "", grado, pct, x: 10, da: "sua" as const });
 
 const kelvin: Stored = {
   id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
@@ -203,10 +207,13 @@ const kelvin: Stored = {
   ],
   magia: { nucleo: 4, talenti: 0 },
   resources: { hp: 2410, mp: 640, sp: 2900 },
-  pets: [
-    { name: "Celsius", species: "Topo dei Ghiacci", lvl: 56, passive: "Aura di gelo", skills: [{ name: "Morso glaciale", lvl: 6, pct: 30 }, { name: "Mimetismo nella neve", lvl: 4, pct: 10 }] },
-    { name: "Fahrenheit", species: "Wyrm del Fuoco", lvl: 3, passive: "Immunità alla lava", skills: [{ name: "Ignis", lvl: 9, pct: 0 }] },
-  ],
+  famigli: { controllo: 1, legati: 2, esemplari: [
+    { id: 1, nome: "Celsius", nome_proprio: "Celsius", specie: specieMock(901, "Topo dei Ghiacci"), livello: 56, exp_pct: 0, viva: true,
+      descrizione: "Passiva: Aura di gelo", statistiche: [], risorse: [], legame_id: 1,
+      abilita: [abMock(1, 911, "Mimetismo nella neve", 4, 10), abMock(2, 912, "Morso glaciale", 6, 30)] },
+    { id: 2, nome: "Fahrenheit", nome_proprio: "Fahrenheit", specie: specieMock(902, "Wyrm del Fuoco"), livello: 3, exp_pct: 0, viva: true,
+      descrizione: "Passiva: Immunità alla lava", statistiche: [], risorse: [], legame_id: 2, abilita: [abMock(3, 913, "Ignis", 9, 0)] },
+  ] },
   // D341, D343 (revisione 0073): la maledizione è uno status del ramo «Maledizione» addosso, con la descrizione di prima
   maledizioni: [{
     id: 1, status_id: 322, nome: "Braccio degli antichi", polarita: "cattivo", durata_s: null, turni: 0, stack: 1, valore: 0,
@@ -573,7 +580,7 @@ export async function handle(method: string, path: string, body: unknown, token:
         if (!isMaster) return err(403, "Solo il Master può modificare: cittadinanza_id.");
         c.cittadinanza = regnoBreve(b.cittadinanza_id as number | null);
       }
-      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "pets", "reputation"];
+      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {

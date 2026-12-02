@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import abilita, catalogo as voci, creature, dei, devozione, modificatori, risorse, rules, sfere, statistiche, status
+from .. import abilita, catalogo as voci, creature, dei, devozione, famigli, modificatori, regole, risorse, rules, sfere, statistiche, status
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from ..accesso import pg_esistente
@@ -36,7 +36,8 @@ Nome = Field(min_length=1, max_length=120)
 Testo = Field(None, max_length=4000)
 Alias = Field(None, max_length=20)
 ERRORI = (statistiche.StatisticaNonValida, risorse.RisorsaNonValida, sfere.SferaNonValida, dei.DioNonValido,
-          creature.CreaturaNonValida, status.StatusNonValido, voci.VoceNonValida, devozione.DevozioneNonValida)
+          creature.CreaturaNonValida, status.StatusNonValido, voci.VoceNonValida, devozione.DevozioneNonValida,
+          famigli.FamiglioNonValido, CONC.ConcessioneNonValida, regole.RegolaNonValida)
 
 
 class Corpo(BaseModel):
@@ -614,14 +615,26 @@ def ripristina_dio(dio_id: int, db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- bestiario
 
+class StatisticaSpecieIn(Corpo):
+    """D345: una statistica della specie, il valore al livello di riferimento e la crescita per livello."""
+    statistica_id: int
+    base: float = Field(0, ge=0, le=famigli.VALORE_MAX, allow_inf_nan=False)
+    crescita: float = Field(0, ge=-famigli.VALORE_MAX, le=famigli.VALORE_MAX, allow_inf_nan=False)
+
+
 class CreaturaIn(Corpo):
     """La specie: bastano id e nome (D6). `livello_base` e `rarita` vuoti = non ancora definiti. `rarita` = la chiave
-    di una rarità (`rarita[].chiave` nella risposta, passo 9)."""
+    di una rarità (`rarita[].chiave` nella risposta, passo 9). D344–D346 (revisione 0074): `statistiche` al livello di
+    riferimento (il livello di base; vuoto = 1) con la crescita, `cavalcabile`, `concessioni` (le abilità che la
+    specie dà ai suoi esemplari, come per ogni fonte)."""
     nome: str = Nome
     descrizione: str | None = Testo
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
     rarita: str | None = Field(None, max_length=20)
     alias: list[str] | None = Alias
+    statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
+    cavalcabile: bool | None = None
+    concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class CreaturaModifica(Corpo):
@@ -630,10 +643,43 @@ class CreaturaModifica(Corpo):
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
     rarita: str | None = Field(None, max_length=20)
     alias: list[str] | None = Alias
+    statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
+    cavalcabile: bool | None = None
+    concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+
+
+class CrescitaIn(Corpo):
+    """D345: il moltiplicatore della crescita di una rarità."""
+    valore: float = Field(gt=0, le=100, allow_inf_nan=False)
 
 
 def _bestiario(db: Session, **extra) -> dict:
-    return {**extra, "creature": creature.definizioni(db), "rarita": rules.rarita_vocabolario()}
+    """D344–D346: ogni specie porta anche le sue statistiche (con la crescita), se si cavalca e le sue concessioni;
+    la sezione porta le statistiche del catalogo fra cui scegliere, ciò che si può concedere e la crescita per rarità
+    (D345)."""
+    defs = creature.definizioni(db)
+    ids = [d["id"] for d in defs]
+    stat = famigli.statistiche_specie(db, ids)
+    conc = CONC.di_fonti(db, ids)
+    return {**extra, "creature": [{**d, "statistiche": stat.get(d["id"], []), "concessioni": conc.get(d["id"], [])}
+                                  for d in defs],
+            "rarita": rules.rarita_vocabolario(), "crescita": [{"chiave": k, "valore": v} for k, v in regole.tutte_crescite(db).items()],
+            "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"], "archiviata": s["archiviata"]}
+                            for s in statistiche.definizioni(db)],
+            "concedibili": CONC.per_editor(db)}
+
+
+def _pezzi_della_specie(db: Session, creatura_id: int, campi: dict, user_id: int | None) -> list[str]:
+    """Statistiche, «cavalcabile» e concessioni della specie (D344–D346), se la richiesta li porta."""
+    note: list[str] = []
+    if campi.get("statistiche") is not None:
+        fai(ERRORI, famigli.imposta_statistiche, db, creatura_id, [s.model_dump() for s in campi["statistiche"]])
+    if campi.get("cavalcabile") is not None:
+        fai(ERRORI, famigli.imposta_cavalcabile, db, creatura_id, campi["cavalcabile"])
+    if campi.get("concessioni") is not None:
+        note += fai(ERRORI, CONC.imposta, db, creatura_id, CONC.righe_di(campi["concessioni"]) or [],
+                    applicata_da=user_id)
+    return note
 
 
 @router.get("/creature")
@@ -646,16 +692,33 @@ def elenco_creature(db: Session = Depends(get_db)):
 def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = fai(ERRORI, creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
              rarita=data.rarita, alias=data.alias or (), creata_da=user.id)
+    note = _pezzi_della_specie(db, c.voce_id, {k: getattr(data, k) for k in ("statistiche", "cavalcabile", "concessioni")},
+                               user.id)
     db.commit()
-    return _bestiario(db, id=c.voce_id)
+    return _bestiario(db, id=c.voce_id, note=note)
 
 
 @router.patch("/creature/{creatura_id}")
-def modifica_creatura(creatura_id: int, data: CreaturaModifica, db: Session = Depends(get_db)):
-    """Gli esemplari seguono la specie: la indicano per id. Un abbozzo modificato diventa una voce definita."""
-    fai(ERRORI, creature.modifica, db, creatura_id, **_campi(data))
+def modifica_creatura(creatura_id: int, data: CreaturaModifica, user: User = Depends(current_user),
+                      db: Session = Depends(get_db)):
+    """Gli esemplari seguono la specie: la indicano per id. Un abbozzo modificato diventa una voce definita. Le
+    statistiche, la crescita e le abilità concesse valgono subito per ogni esemplare (D345, D346)."""
+    pezzi = ("statistiche", "cavalcabile", "concessioni")
+    fai(ERRORI, creature.modifica, db, creatura_id, **_campi(data, senza=pezzi))
+    note = _pezzi_della_specie(db, creatura_id, {k: getattr(data, k) for k in pezzi if k in data.model_fields_set},
+                               user.id)
     db.commit()
-    return _bestiario(db, id=creatura_id)
+    return _bestiario(db, id=creatura_id, note=note)
+
+
+@router.put("/creature/crescita/{rarita}")
+def imposta_crescita(rarita: str, data: CrescitaIn, db: Session = Depends(get_db)):
+    """D345: il moltiplicatore della crescita per livello delle specie di quella rarità (una regola del Master)."""
+    if rarita not in regole.CRESCITA_SEED:
+        raise HTTPException(404, "Rarità non trovata.")
+    fai(ERRORI, regole.imposta, db, regole.PREFISSO_CRESCITA + rarita, data.valore)
+    db.commit()
+    return _bestiario(db)
 
 
 @router.post("/creature/{creatura_id}/archivia")

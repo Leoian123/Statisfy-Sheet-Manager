@@ -1611,11 +1611,12 @@ def _immuni_da_controllare(db: Session) -> list:
     hanno uno status addosso."""
     segnati = db.info.pop(CHIAVE_IMMUNI, None) or set()
     if TUTTI in segnati:
-        righe = db.execute(select(StatusIstanza.pg_id, StatusIstanza.npc_id).distinct()).all()
-        segnati = {("pg_id", a) for a, _ in righe if a is not None} | {("npc_id", b) for _, b in righe if b is not None}
+        righe = db.execute(select(StatusIstanza.pg_id, StatusIstanza.npc_id, StatusIstanza.creatura_id).distinct()).all()
+        segnati = {(col, i) for r in righe for col, i in zip(("pg_id", "npc_id", "creatura_id"), r) if i is not None}
     out = []
+    modello = {col: m for m, col in COLONNA.items()}
     for col, pid in sorted(segnati, key=str):
-        p = db.get(Character if col == "pg_id" else Npc, pid)
+        p = db.get(modello[col], pid)
         if p is not None:
             out.append(p)
     return out
@@ -1630,8 +1631,9 @@ def _segna_immuni(session: Session) -> None:
     from .models import Abilita
     segnati = session.info.setdefault(CHIAVE_IMMUNI, set())
     for o in session.new:
-        if isinstance(o, PgAbilita):
-            segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+        if isinstance(o, PgAbilita):  # D346: anche l'esemplare di una creatura conosce abilità sue
+            segnati.add(next(((c, getattr(o, c)) for c in ("pg_id", "npc_id", "creatura_id")
+                              if getattr(o, c) is not None), ("pg_id", None)))
     if DC.toccano([*session.new, *session.dirty, *session.deleted], E.IMMUNITA) \
             or any(isinstance(o, Abilita) for o in session.dirty):
         segnati.add(TUTTI)

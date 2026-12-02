@@ -113,7 +113,23 @@ export interface UsoOggetto {
   cariche_istanza?: { max: number; disponibili: number; spese: number; ricarica_s: number | null; ricarica_tot_s: number | null } | null;
 }
 export interface UsoIstanza extends UsoOggetto { usabile: boolean }
-export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }
+/** D344–D350 (revisione 0074): un pet è un esemplare di una specie del bestiario, legato al PG dallo status «Legame
+ *  permanente». Statistiche e risorse vengono dalla specie al suo livello (D345); le abilità sono quelle della specie
+ *  (`da` = "specie") e le sue (`da` = "sua", D346). */
+export interface AbilitaEsemplare {
+  id: number | null; abilita_id: number; nome: string; tipo: string; descrizione: string; grado: number; pct: number; x: number;
+  da: "specie" | "sua";
+}
+export interface Esemplare {
+  id: number; nome: string; nome_proprio: string | null;
+  specie: { id: number; nome: string; rarita: string | null; rarita_nome: string; cavalcabile: boolean; livello_riferimento: number; abbozzo: boolean };
+  livello: number; exp_pct: number; viva: boolean; descrizione: string;
+  statistiche: { statistica_id: number; codice: string; nome: string; base: number; crescita: number; valore: number }[];
+  risorse: { codice: string; nome: string; colore: string; valore: number | null; massimo: number | null }[];
+  abilita: AbilitaEsemplare[]; legame_id: number | null;
+}
+/** I pet del PG: il controllo (quanti ne può legare, D350), quanti ne ha, gli esemplari. */
+export interface Famigli { controllo: number; legati: number; esemplari: Esemplare[] }
 /** D341 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG: la riga di
  *  `StatusAddosso`, più ciò che fa ai numeri (`effetti`) e ciò che concede (`concede`), da leggere. */
 export interface Maledizione extends StatusAddosso { effetti: string[]; concede: string[] }
@@ -207,7 +223,8 @@ export interface Character {
   devozioni?: Devozione[];
   /** D163: le copie degli oggetti che porta */
   oggetti: IstanzaOggetto[];
-  pets: Pet[];
+  /** D344, D350: gli esemplari legati al PG e il suo controllo */
+  famigli: Famigli;
   /** D341: gli status del ramo «Maledizione» che ha addosso (le nascoste solo al Master, D53) */
   maledizioni: Maledizione[];
   reputation: Reputation[];

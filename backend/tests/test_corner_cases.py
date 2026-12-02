@@ -162,13 +162,12 @@ def test_master_patch_lists_edge_cases(client, master):
     assert client.patch(url, headers=master, json={"stats": neg}).status_code == 422          # totale negativo
     assert client.patch(url, headers=master, json={"titles": [{"name": "", "rarity": "Raro"}]}).status_code == 422
     assert client.patch(url, headers=master, json={"titles": [{"name": "T", "rarity": "Inventata"}]}).status_code == 422
-    # liste vuote ammesse, togliendo esplicitamente gli elementi (D35)
-    ids = lambda f: [x["id"] for x in c[f]]  # noqa: E731
     # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; dalla 0060 nemmeno le quest
-    # (D244: le missioni sono entità), dalla 0073 nemmeno le maledizioni (D341). La regola si prova sui famigli
-    assert c["pets"] and client.patch(url, headers=master, json={"pets": []}).status_code == 422
-    r = client.patch(url, headers=master, json={"pets": [], "rimossi": {"pets": ids("pets")}})
-    assert r.status_code == 200 and r.json()["pets"] == []
+    # (D244: le missioni sono entità), dalla 0073 nemmeno le maledizioni (D341), dalla 0074 nemmeno i famigli (D344):
+    # la scheda non ha più liste con id, e `rimossi` non c'è più
+    for corpo in ({"pets": []}, {"rimossi": {"pets": []}}):
+        assert client.patch(url, headers=master, json=corpo).status_code == 422
+    assert "pets" not in c and c["famigli"]["legati"] == 0
 
 
 # ---------------------------------------------------------------- risorse, morte, livello

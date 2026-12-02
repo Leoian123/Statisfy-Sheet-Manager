@@ -198,11 +198,28 @@ export interface CreaturaDef extends Voce {
   /** nata da un nome scritto in un incontro, non ancora curata */
   abbozzo: boolean;
   esemplari: number;
+  /** D345 (revisione 0074): le statistiche al livello di riferimento (il livello di base; vuoto = 1) e la crescita per livello */
+  statistiche: StatisticaSpecie[];
+  /** D344: se si può cavalcare */
+  cavalcabile: boolean;
+  /** D346: le abilità (e il resto) che la specie dà ai suoi esemplari, come per ogni fonte */
+  concessioni: Concessione[];
 }
+export interface StatisticaSpecie { statistica_id: number; codice: string; nome: string; base: number; crescita: number }
 /** Un livello della scala chiusa delle rarità (passo 9, D18): chiave stabile, nome mostrato, posizione. */
 export interface RaritaDef { chiave: string; nome: string; grado: number }
-export interface SezBestiario { id?: number; creature: CreaturaDef[]; rarita: RaritaDef[] }
-export interface CreaturaCorpo { nome?: string; descrizione?: string | null; livello_base?: number | null; rarita?: string | null; alias?: string[] }
+export interface SezBestiario {
+  id?: number; note?: string[]; creature: CreaturaDef[]; rarita: RaritaDef[];
+  /** D345: quanto ogni rarità moltiplica la crescita per livello (una regola del Master) */
+  crescita: { chiave: string; valore: number }[];
+  /** le statistiche del catalogo fra cui scegliere */
+  statistiche: { id: number; codice: string; nome: string; archiviata: boolean }[];
+  concedibili: Concedibili;
+}
+export interface CreaturaCorpo {
+  nome?: string; descrizione?: string | null; livello_base?: number | null; rarita?: string | null; alias?: string[];
+  statistiche?: { statistica_id: number; base: number; crescita: number }[]; cavalcabile?: boolean; concessioni?: RigaConcessione[];
+}
 
 const C = "/catalogo";
 export const catalogoApi = {
@@ -247,4 +264,5 @@ export const catalogoApi = {
   creaCreatura: (b: CreaturaCorpo & { nome: string }) => request<SezBestiario>("POST", `${C}/creature`, b),
   modificaCreatura: (id: number, b: CreaturaCorpo) => request<SezBestiario>("PATCH", `${C}/creature/${id}`, b),
   archiviaCreatura: (id: number, a: boolean) => request<SezBestiario>("POST", `${C}/creature/${id}/${stato(a)}`),
+  crescita: (rarita: string, valore: number) => request<SezBestiario>("PUT", `${C}/creature/crescita/${encodeURIComponent(rarita)}`, { valore }),
 };

@@ -107,10 +107,13 @@ from . import progresso as PR
 from . import regole
 from . import modificatori as MOD
 from . import rules, statistiche, status
-from .models import _TIPI_PARTICOLARITA, Abilita, Character, Npc, Particolarita, PgAbilita, Ticket, User
+from .models import _TIPI_PARTICOLARITA, Abilita, Character, CreaturaIstanza, Npc, Particolarita, PgAbilita, Ticket, User
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}
+# D346 (revisione 0074): anche l'esemplare di una creatura (un famiglio) conosce abilità sue, che crescono come
+# quelle di un PG. Le rotte lo indicano con il suo tipo solo in /api/famigli: qui è un portatore come gli altri
+Portatore = Character | Npc | CreaturaIstanza
+COLONNA = {Character: "pg_id", Npc: "npc_id"}  # chi ha una scheda (ricariche, insight, motore)
+COLONNE_ISTANZA = {**COLONNA, CreaturaIstanza: "creatura_id"}  # chi può avere istanze di abilità (D346)
 TIPI = {"pg": Character, "npc": Npc}  # come le rotte indicano il tipo di portatore
 TIPI_PARTICOLARITA = _TIPI_PARTICOLARITA
 # Ciò che una particolarità può aggiungere alla meccanica di base. Tutti gli altri campi di `Mech` (tipo, costi,
@@ -140,12 +143,12 @@ def _ora() -> str:
 # ---------------------------------------------------------------- portatori e letture di base
 
 def chiave_di(p: Portatore) -> dict:
-    """{"pg_id": 3} oppure {"npc_id": 7}: il portatore come colonna e id."""
-    return {COLONNA[type(p)]: p.id}
+    """{"pg_id": 3}, {"npc_id": 7} oppure {"creatura_id": 5}: il portatore come colonna e id."""
+    return {COLONNE_ISTANZA[type(p)]: p.id}
 
 
 def _righe(db: Session, p: Portatore) -> list[PgAbilita]:
-    col = getattr(PgAbilita, COLONNA[type(p)])
+    col = getattr(PgAbilita, COLONNE_ISTANZA[type(p)])
     return list(db.scalars(select(PgAbilita).where(col == p.id).order_by(PgAbilita.id)))
 
 
@@ -154,13 +157,22 @@ def istanza(db: Session, istanza_id: int) -> PgAbilita | None:
 
 
 def portatore_di(db: Session, r: PgAbilita) -> Portatore | None:
-    return db.get(Character, r.pg_id) if r.pg_id is not None else db.get(Npc, r.npc_id)
+    if r.pg_id is not None:
+        return db.get(Character, r.pg_id)
+    return db.get(Npc, r.npc_id) if r.npc_id is not None else db.get(CreaturaIstanza, r.creatura_id)
+
+
+def colonna_di(r: PgAbilita) -> tuple:
+    """Il portatore di un'istanza come (colonna di `pg_abilita`, id)."""
+    if r.pg_id is not None:
+        return PgAbilita.pg_id, r.pg_id
+    return (PgAbilita.npc_id, r.npc_id) if r.npc_id is not None else (PgAbilita.creatura_id, r.creatura_id)
 
 
 def istanze_di(db: Session, p: Portatore, abilita_id: int) -> list[PgAbilita]:
     """Tutte le istanze con cui il portatore conosce quella definizione, dalla più vecchia (D62: possono essere più
     d'una)."""
-    col = getattr(PgAbilita, COLONNA[type(p)])
+    col = getattr(PgAbilita, COLONNE_ISTANZA[type(p)])
     return list(db.scalars(select(PgAbilita).where(col == p.id, PgAbilita.abilita_id == abilita_id).order_by(PgAbilita.id)))
 
 
@@ -346,7 +358,7 @@ def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
     vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per
     il grado lo dice `_grado_gruppo`."""
-    col, chi = (PgAbilita.pg_id, r.pg_id) if r.pg_id is not None else (PgAbilita.npc_id, r.npc_id)
+    col, chi = colonna_di(r)
     return list(db.scalars(select(PgAbilita).where(col == chi, PgAbilita.abilita_id == r.abilita_id).order_by(PgAbilita.id)))
 
 
@@ -1220,7 +1232,7 @@ def riapprendi(db: Session, r: PgAbilita) -> PgAbilita:
                                "riapprende.")
     if a.sottotipo not in CON_SPECIALIZZAZIONI:
         raise IstanzaNonValida("Solo incantesimi, miracoli e skill hanno cicli: solo quelli si riapprendono.")
-    nuova = PgAbilita(pg_id=r.pg_id, npc_id=r.npc_id, abilita_id=r.abilita_id, parent_id=r.parent_id, grado=1, pct=0.0,
+    nuova = PgAbilita(pg_id=r.pg_id, npc_id=r.npc_id, creatura_id=r.creatura_id, abilita_id=r.abilita_id, parent_id=r.parent_id, grado=1, pct=0.0,
                       acquisita_at=_ora())
     db.add(nuova)
     db.flush()
