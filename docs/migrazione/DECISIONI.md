@@ -2925,6 +2925,55 @@ Stress test dei regni (02/12), in stile Crusader Kings ma molto meno dettagliato
 - Lo mostrano gradualmente le sue abilità (politica, diplomazia, analisi economica), come la percezione dell'avversario (D243): un solo pezzo di «percezione graduale» per avversari e regni (da progettare). Il Master può sempre rivelare un'informazione a un giocatore se ritiene che possa saperla.
 
 ---
+## D309 — Le torri di Valheim
+
+Domande del passo 1 dei regni (02/12).
+- Una torre di Valheim è un possedimento e una gilda (non una gilda di giocatori) con un numero di elementi prodotti al giorno per Valheim. Nome, immagine e storia attuale delle torri li dà l'autore quando si strutturano i dati minimi dei regni.
+
+---
+## D310 — La missione di un regno
+
+- Una missione tenuta da un regno la conoscono i suoi cittadini; incassa chi la chiude.
+
+---
+## D311 — Moneta: baratto e non definita
+
+- Il baratto è una scelta del regno; una moneta non specificata è un'altra cosa, e vale la corona di Valeria.
+
+---
+## D312 — Mysteria usa la corona di Valeria
+
+- La «Corona di Mysteria» non esiste: Mysteria usa la corona di Valeria e commercia in ogni moneta.
+
+---
+## D313 — L'aurum vale 1,1 corone
+
+---
+## D314 — Un regno ha più culti, con la loro quota
+
+- Come i popoli: ogni culto con la sua quota; il maggioritario è quello con la quota più alta.
+
+---
+## D315 — L'anno di gioco ha 360 giorni
+
+- Dodici mesi da 30 giorni (il calendario completo resta un contratto, D261).
+
+---
+## D316 — Senza titolare è terra di nessuno, anche dentro una provincia
+
+- Un possedimento senza titolare resta terra di nessuno e conquistabile anche se sta dentro un possedimento che ha un titolare.
+
+---
+## D317 — Le casate di Mysteria
+
+- I seggi del consiglio di Mysteria sono delle casate draconiche, non numerati: Nocturn, Argentum, Carmesinus (i Tre Supremi), Viridian, Nix, Electrum, Obsidian, e la casata in esilio Aureus (testo dell'autore in [allegati/mysteria_casate.md](allegati/mysteria_casate.md)). Mancano i nomi di 4 casate su 12.
+
+---
+## D318 — I regnanti li insedia il Master
+
+- Il seme lascia vuoti i seggi e non inventa posizioni sulla mappa: i regnanti li crea e li insedia il Master.
+
+---
 
 ## Scelte tecniche
 
