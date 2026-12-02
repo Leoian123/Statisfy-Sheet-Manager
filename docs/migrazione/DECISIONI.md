@@ -2974,6 +2974,31 @@ Domande del passo 1 dei regni (02/12).
 - Il seme lascia vuoti i seggi e non inventa posizioni sulla mappa: i regnanti li crea e li insedia il Master.
 
 ---
+## D319 — Due culti alla pari: nessun maggioritario
+
+Domande dopo D309–D318 (02/12).
+
+---
+## D320 — La missione di un regno concede a chi partecipa
+
+- Ciò che concede una missione tenuta da un regno (D253) va a chi la sta facendo, non a tutti i cittadini.
+
+---
+## D321 — La missione di un regno la può chiudere chiunque
+
+- Anche un PG straniero: una taglia la incassa chi porta la testa.
+
+---
+## D322 — Estendere una missione al regno è una facoltà del seggio
+
+- Non basta sedere in un seggio qualunque: serve un seggio che ha quella facoltà (il Re sì, un funzionario forse no), un dato del seggio.
+
+---
+## D323 — La moneta di conto è una scelta della campagna
+
+- Le monete sono oggetti della categoria Valori → Monete (D161). La **moneta di conto** (oggi la corona) si sceglie per id fra le monete esistenti; i valori degli oggetti e i cambi sono espressi in essa. Cambiarla (Valheim conquista il continente: l'aurum purificato diventa la moneta di base) riscala valori e cambi. Una moneta non definita (D311) vale la moneta di conto.
+
+---
 
 ## Scelte tecniche
 
