@@ -200,6 +200,21 @@ def test_reimportare_lascia_le_righe_con_il_loro_id(client, master):
         assert sorted(db.scalars(select(Concessione.id))) == prima
 
 
+def test_l_import_non_tocca_cio_che_i_personaggi_hanno_ricevuto(client, master):
+    """Il Guerriero del seed ha già consegnato il suo equipaggiamento: toglierne una concessione dal file è un errore
+    della voce (lo fa il suo editor, che riallinea chi lo possiede), e nulla si scrive."""
+    exp = _esporta(client, master)
+    f = copy.deepcopy(exp)
+    guerriero = _voce(f, "classe", "Guerriero")
+    assert guerriero["righe"]["concessione"]
+    guerriero["righe"]["concessione"] = guerriero["righe"]["concessione"][1:]
+    r = _importa(client, master, f, applica=True)
+    assert r["applicato"] is False
+    riga = next(v for v in r["voci"] if v["nome"] == "Guerriero")
+    assert riga["esito"] == "errore" and "già stata data" in riga["errori"][0]
+    assert CJ.uguali(_esporta(client, master), exp)
+
+
 def test_file_non_valido(client, master):
     assert "formato" in _importa(client, master, {"voci": []}, atteso=422)["detail"]
     assert "Versione" in _importa(client, master, {**_file(), "versione": 99}, atteso=422)["detail"]

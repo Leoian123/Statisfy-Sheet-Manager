@@ -1,12 +1,13 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
    Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Titoli · Talenti · Classi · Razze · Oggetti ·
-   Categorie degli oggetti · Bestiario · Gruppi. Le abilità hanno la loro scheda
+   Categorie degli oggetti · Bestiario · Gruppi · Import/Export (D355). Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Bestiario } from "./catalogo/Bestiario";
 import { CategorieOggetti, Oggetti } from "./catalogo/Oggetti";
 import { Classi } from "./catalogo/Classi";
 import { Gruppi } from "./catalogo/Gruppi";
+import { ImportExport } from "./catalogo/ImportExport";
 import { Magia } from "./catalogo/Magia";
 import { Razze } from "./catalogo/Razze";
 import { Risorse } from "./catalogo/Risorse";
@@ -30,6 +31,7 @@ const SEZIONI = [
   { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori (D159, D160)", vista: CategorieOggetti },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
   { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature (D125)", vista: Gruppi },
+  { key: "import-export", label: "Import/Export", titolo: "Il catalogo in un file JSON: scarica, carica, prova a secco, conferma (D355)", vista: ImportExport },
 ] as const;
 
 export function Catalogo() {

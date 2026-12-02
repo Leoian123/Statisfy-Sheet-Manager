@@ -57,3 +57,23 @@
 /* Domini divini: in un pannello stretto «altri nomi» e «deriva da» vanno a capo invece di schiacciarsi */
 .ab-cat-r.ct-dominio { flex-wrap: wrap; }
 .ab-cat-r.ct-dominio .ab-cat-alias { flex: 1 1 12ch; min-width: 12ch; }
+/* Import/Export (D355): righe compatte, il dettaglio nel tooltip; l'elenco scorre in verticale dentro il pannello */
+.ie-pagina { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; max-width: 860px; }
+.ie-pagina .win { min-width: 0; }
+.ie-scelte { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; min-width: 0; margin-bottom: 8px; }
+.ie-scelte > label { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.ie-file input { max-width: 100%; min-width: 0; }
+.ie-anteprima { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ie-conti { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.ie-grave { color: var(--bad); }
+.ie-tutte { display: flex; align-items: center; gap: 6px; }
+.ie-righe { --scroll-max: min(50vh, 420px); list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.ie-riga { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-bottom: 1px solid var(--line); min-width: 0; cursor: default; }
+.ie-riga:last-child { border-bottom: 0; }
+.ie-esito { flex: 0 0 auto; min-width: 7.5ch; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ie-testo { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ie-errore .ie-esito { color: var(--bad); }
+.ie-crea .ie-esito { color: var(--good); }
+.ie-aggiorna .ie-esito { color: var(--gold); }
+.ie-abbozzo .ie-esito { color: var(--violet); }
+.ie-azioni { display: flex; justify-content: flex-end; }

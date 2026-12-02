@@ -669,17 +669,34 @@ class _Importa:
                 abbinate.append((per_chiave.pop(k, None), n))
             restano = list(per_chiave.values())
         for r in restano:
+            self._non_in_uso(t, r, "togliere")
             self.db.execute(delete(t).where(and_(*(t.c[c] == r[c] for c in pk))))
         for vecchia, n in abbinate:
             if vecchia is None:
                 self.db.execute(insert(t).values(**n))
                 continue
             diversi = {k: x for k, x in n.items() if vecchia.get(k) != x and k not in pk}
+            if diversi or any(vecchia.get(k) != n[k] for k in n if k in pk):
+                self._non_in_uso(t, vecchia, "cambiare")
             if any(k in pk for k in n if vecchia.get(k) != n[k]):  # cambia la chiave primaria: si riscrive
                 self.db.execute(delete(t).where(and_(*(t.c[c] == vecchia[c] for c in pk))))
                 self.db.execute(insert(t).values(**n))
             elif diversi:
                 self.db.execute(update(t).where(and_(*(t.c[c] == vecchia[c] for c in pk))).values(**diversi))
+
+    def _non_in_uso(self, t: Table, r: dict, cosa: str) -> None:
+        """L'import non tocca PG, PNG e istanze (D355): una riga che qualcuno ha già ricevuto (una concessione con le
+        sue consegne e le istanze vincolate, le statistiche di una fonte già donate) non si cambia né si toglie da
+        qui. Lo fa il suo editor, che riallinea chi la possiede (`concessioni.imposta`)."""
+        for altra in Base.metadata.sorted_tables:
+            if altra.name in CATALOGO:
+                continue
+            for fk in altra.foreign_keys:
+                if fk.column.table is t and r.get(fk.column.name) is not None:
+                    n = self.db.scalar(select(func.count()).select_from(altra).where(fk.parent == r[fk.column.name]))
+                    if n:
+                        raise _Errore(f"{t.name}: una riga da {cosa} è già stata data a qualcuno ({altra.name}); "
+                                      f"cambiala dall'editor della voce, che riallinea chi la possiede.")
 
     def _esporta_riga(self, t: Table, owner: str, r: dict) -> dict:
         return {c.name: r.get(c.name) for c in _colonne(t, salta=(owner,)) if _fk(c) != "formula"}
