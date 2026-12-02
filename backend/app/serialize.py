@@ -2,11 +2,11 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
-LIST_FIELDS = ["pets", "curses"]
+LIST_FIELDS = ["pets"]
 
 
 def raw_input(c: Character) -> dict:
@@ -145,6 +145,9 @@ def character_out(c: Character, master: bool = False) -> dict:
         # D137: gli dei di cui è devoto, con ciò che ognuno dà, letti adesso dal catalogo
         "devozioni": devozione.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
+        # D341 (revisione 0073): le maledizioni sono gli status del ramo «Maledizione» che ha addosso, con ciò che
+        # fanno e concedono; le nascoste solo al Master (D53)
+        "maledizioni": maledizioni.di(object_session(c), c, nascosti=master),
         "reputation": reputazione.per_scheda(object_session(c), c),
         # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
         "oggetti": oggetti.di(object_session(c), c),

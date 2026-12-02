@@ -337,20 +337,20 @@ def test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight(client, mas
 def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(client, master, p1):
     with SessionLocal() as db:
         # D122: «unibile» perché la maledizione e la sua forma antica convivano
-        m = status.crea(db, "Maledizione", polarita="cattivo", flags=["persiste_alla_morte"], unibile=True)
-        status.crea(db, "Maledizione antica", parent_id=m.voce_id)  # il flag si eredita per derivazione
+        m = status.crea(db, "Malocchio", polarita="cattivo", flags=["persiste_alla_morte"], unibile=True)
+        status.crea(db, "Malocchio antico", parent_id=m.voce_id)  # il flag si eredita per derivazione
         db.commit()
     for nome, kw in (("Veleno", dict(valore=5, durata_s=600)), ("Scudo", dict(valore=100, perenne=True)),
-                     ("Maledizione", dict(perenne=True)), ("Maledizione antica", dict(durata_s=9000)),
+                     ("Malocchio", dict(perenne=True)), ("Malocchio antico", dict(durata_s=9000)),
                      ("Stordito", dict(durata_s=60, visibile=False)), ("Forma", dict(perenne=True))):
         dai(client, master, nome, **kw)
     # «Nuovo scontro» non tocca gli status
     r = client.post("/api/characters/1/combat/reset", headers=p1).json()
-    assert [s["nome"] for s in r["status"]] == ["Veleno", "Scudo", "Maledizione", "Maledizione antica", "Forma"]
+    assert [s["nome"] for s in r["status"]] == ["Veleno", "Scudo", "Malocchio", "Malocchio antico", "Forma"]
     r = client.post("/api/characters/1/death", json={"hubris": False, "respawn": "checkpoint"}, headers=p1).json()
     # benefici e dannosi spariscono allo stesso modo; restano le maledizioni; arrivano i due status della morte
     assert [(s["nome"], s["durata_s"]) for s in r["status"]] == [
-        ("Maledizione", None), ("Maledizione antica", 9000), ("Debolezza post-mortem", 3600), ("Slancio di rinascita", 1800)]
+        ("Malocchio", None), ("Malocchio antico", 9000), ("Debolezza post-mortem", 3600), ("Slancio di rinascita", 1800)]
     d = r["death"]
     assert d["persi"] == ["Veleno", "Scudo", "Forma"]  # lo Stordito nascosto è sparito, ma al giocatore non si nomina
     assert [(s["nome"], s["descrizione"], s["durata_s"]) for s in d["status"]] == [
@@ -367,7 +367,7 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
     # che era scaduto, arriva di nuovo
     r = client.post("/api/characters/1/death", json={"hubris": True, "respawn": "here"}, headers=p1).json()
     assert [(s["nome"], s["stack"], s["durata_s"]) for s in r["status"]] == [
-        ("Maledizione", 1, None), ("Maledizione antica", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
+        ("Malocchio", 1, None), ("Malocchio antico", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
     assert r["death"]["persi"] == []
     # un livello protetto: gli status si perdono lo stesso, ma malus e bonus non arrivano
     body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": id_regno("qadesh")}

@@ -1043,7 +1043,8 @@ def new_item_id() -> str:
 # L'inventario non è più una lista della scheda (D163, revisione 0049): gli oggetti sono istanze (app/oggetti.py).
 # Nemmeno le quest (D244, revisione 0060): le missioni sono entità (app/missioni.py).
 # D333 (revisione 0071): nemmeno la reputazione, che è una riga per bersaglio (app/reputazione.py).
-LIST_FIELDS = ("pets", "curses")
+# D341 (revisione 0073): nemmeno le maledizioni, che sono status del ramo «Maledizione» (app/maledizioni.py).
+LIST_FIELDS = ("pets",)
 
 
 def ensure_list_ids(field: str, items: list) -> bool:

@@ -509,9 +509,28 @@ def ripristina_sfera(sfera_id: int, db: Session = Depends(get_db)):
     return _magia(db, id=sfera_id)
 
 
+class DominioIn(Corpo):
+    """D340: un dominio senza dio (il Maleficium). `genitore_id` vuoto = è una radice."""
+    nome: str = Nome
+    descrizione: str | None = Testo
+    alias: list[str] | None = Alias
+    genitore_id: int | None = None
+
+
+@router.post("/domini", status_code=201)
+def crea_dominio(data: DominioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Un dominio senza dio (D340): avere un dio è un pezzo che a un dominio può mancare. È subito un tipo di danno
+    (D41). I domini dei nuovi dei nascono con il loro dio (`POST /dei`)."""
+    fai(ERRORI, status.nome_tipo_danno_libero, db, [data.nome, *(data.alias or [])])
+    d = fai(ERRORI, dei.crea_dominio, db, data.nome, descrizione=data.descrizione, alias=data.alias or (),
+            genitore_id=data.genitore_id, creata_da=user.id)
+    db.commit()
+    return _magia(db, id=d.voce_id)
+
+
 @router.patch("/domini/{dominio_id}")
 def modifica_dominio(dominio_id: int, data: DominioModifica, db: Session = Depends(get_db)):
-    """Un dominio nasce con il suo dio (`POST /dei`, D152): qui si rinomina, si descrive e si sceglie da quale dominio
+    """Un dominio nasce con il suo dio (`POST /dei`, D152) o senza (`POST /domini`, D340): qui si rinomina, si descrive e si sceglie da quale dominio
     deriva (`genitore_id`). Il danno di un dominio derivato è anche danno del genitore (D41)."""
     campi = _campi(data)
     nomi = ([campi["nome"]] if campi.get("nome") else []) + list(campi.get("alias") or [])

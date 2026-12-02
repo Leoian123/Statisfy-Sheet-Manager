@@ -218,7 +218,7 @@ def test_a_block_is_validated_never_raises_and_hides_a_hidden_status(client, mas
     passiva = nuova(client, master, "passiva", "Pelle dura")
     dai_abilita(client, master, spada, grado=4)
     dai_abilita(client, master, passiva)
-    malus = nuovo_status(client, master, "Maledizione", polarita="cattivo")["id"]
+    malus = nuovo_status(client, master, "Malocchio", polarita="cattivo")["id"]
     assert "non conosce" in blocca(client, master, malus, canto, 2, atteso=422)["detail"]
     assert "hanno i gradi" in blocca(client, master, malus, passiva, 1, atteso=422)["detail"].replace("\n", " ")
     assert "da 1 a 10" in blocca(client, master, malus, spada, 11, atteso=422)["detail"]
@@ -233,7 +233,7 @@ def test_a_block_is_validated_never_raises_and_hides_a_hidden_status(client, mas
     # D53: il giocatore non legge il nome di uno status nascosto, nemmeno come causa di un blocco
     mio = next(a for a in scheda(client, p1)["abilita"] if a["abilita_id"] == spada)
     assert (mio["blocco"]["status"], mio["blocco"]["status_id"], mio["blocco"]["istanza_id"]) == ("un effetto nascosto", None, None)
-    assert d["blocco"]["status"] == "Maledizione"
+    assert d["blocco"]["status"] == "Malocchio"
     # due blocchi sulla stessa abilità: vale il grado più basso
     blocca(client, master, malus, spada, 2, perenne=True)
     assert sua(client, master, spada)["grado_abilita"] == 2

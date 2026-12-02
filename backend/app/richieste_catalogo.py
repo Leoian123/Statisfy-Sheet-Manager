@@ -58,7 +58,9 @@ class TipoVoce:
     - `durata`: ciò che si dà dura un tempo (uno status, D272): `dai` accetta allora anche `durata_s`; senza, vale la
       durata suggerita dalla voce del catalogo (mai perenne d'ufficio);
     - `durata_da_chiedere(db, voce_id)` → il motivo per cui chi la dà come ricompensa deve scrivere la durata (D284:
-      uno status che dura «finché l'origine lo mantiene», e una ricompensa non ha chi lo mantenga); vuoto = no."""
+      uno status che dura «finché l'origine lo mantiene», e una ricompensa non ha chi lo mantenga); vuoto = no;
+    - `togli(db, pg, voce_id, *, applicata_da)` → le note: la voce si toglie a un personaggio (D342: una missione che
+      toglie uno status, e con lui i suoi derivati); vuoto = una ricompensa non la toglie."""
     nome: str
     femminile: bool
     crea: Callable
@@ -70,6 +72,7 @@ class TipoVoce:
     quantita: bool = False
     durata: bool = False
     durata_da_chiedere: Callable | None = None
+    togli: Callable | None = None
 
 
 TIPI_VOCE: dict[str, TipoVoce] = {}
@@ -126,6 +129,21 @@ def dai_voce(db: Session, pg: Character, voce_id: int, *, quantita: int = 1, dur
     if t.durata:
         extra["durata_s"] = durata_s
     return list(t.dai(db, pg, v.id, livello=None, applicata_da=applicata_da, **extra) or [])
+
+
+def si_toglie(tipo: str) -> bool:
+    """Una voce di quel tipo si toglie a un personaggio con una ricompensa? (D342: uno status)"""
+    return tipo in TIPI_VOCE and TIPI_VOCE[tipo].togli is not None
+
+
+def togli_voce(db: Session, pg: Character, voce_id: int, *, applicata_da: int | None = None) -> list[str]:
+    """**Toglie a un personaggio una voce del catalogo per id** (D342: la ricompensa di una missione che toglie), con il
+    `togli` del suo tipo, senza casi per tipo. Ritorna le note; un tipo che non si toglie è un errore."""
+    v = db.get(Voce, voce_id)
+    t = TIPI_VOCE.get(v.tipo) if v is not None else None
+    if t is None or t.togli is None:
+        raise RichiestaNonValida(f"«{v.nome if v else voce_id}» non si toglie a un personaggio.")
+    return list(t.togli(db, pg, v.id, applicata_da=applicata_da) or [])
 
 
 def _articolo(t: TipoVoce) -> str:
@@ -374,6 +392,14 @@ def _registra_tipi() -> None:
             return ""
         return "la sua durata suggerita è «finché l'origine lo mantiene», e qui nessuno lo mantiene."
 
+    def _togli_status(db, pg, vid, *, applicata_da):
+        """D342: lo status e i suoi derivati se ne vanno (la Purificazione toglie ogni maledizione del ramo)."""
+        nome = db.get(Voce, vid).nome
+        tolti = SI.togli_ramo(db, pg, vid)
+        if not tolti:
+            return [f"{pg.name} non aveva addosso «{nome}»: niente da togliere."]
+        return [f"Tolto a {pg.name}: " + ", ".join(f"«{n}»" for n in tolti) + "."]
+
     registra("classe", TipoVoce(
         "Classe", True,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: classi.crea(
@@ -416,7 +442,7 @@ def _registra_tipi() -> None:
         "Status", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: status.crea(db, n, descrizione=descr(d),
                                                                              parent_id=parent_id, creata_da=creata_da),
-        dai=_dai_status, madre=True, durata=True, durata_da_chiedere=_durata_status))
+        dai=_dai_status, madre=True, durata=True, durata_da_chiedere=_durata_status, togli=_togli_status))
     registra("oggetto", TipoVoce(
         "Oggetto", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: oggetti.crea(db, n, descrizione=descr(d),

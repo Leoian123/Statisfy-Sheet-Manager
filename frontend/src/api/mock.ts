@@ -190,7 +190,7 @@ const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: num
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
 
 const emptyProfile = { eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
-const emptyLists = { pets: [], curses: [], reputation: [] };
+const emptyLists = { pets: [], maledizioni: [], reputation: [] };
 
 const kelvin: Stored = {
   id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
@@ -207,7 +207,13 @@ const kelvin: Stored = {
     { name: "Celsius", species: "Topo dei Ghiacci", lvl: 56, passive: "Aura di gelo", skills: [{ name: "Morso glaciale", lvl: 6, pct: 30 }, { name: "Mimetismo nella neve", lvl: 4, pct: 10 }] },
     { name: "Fahrenheit", species: "Wyrm del Fuoco", lvl: 3, passive: "Immunità alla lava", skills: [{ name: "Ignis", lvl: 9, pct: 0 }] },
   ],
-  curses: [{ name: "Braccio degli antichi", desc: "Il braccio destro è posseduto da uno spirito antico.", bonus: "+20% FOR nelle prove con il braccio posseduto", malus: "−2 livelli di skill nei lavori di precisione" }],
+  // D341, D343 (revisione 0073): la maledizione è uno status del ramo «Maledizione» addosso, con la descrizione di prima
+  maledizioni: [{
+    id: 1, status_id: 322, nome: "Braccio degli antichi", polarita: "cattivo", durata_s: null, turni: 0, stack: 1, valore: 0,
+    descrizione: "Il braccio destro è posseduto da uno spirito antico.\nBonus: +20% FOR nelle prove con il braccio posseduto\nMalus: −2 livelli di skill nei lavori di precisione",
+    chiave: "", origine_voce_id: null, applicata_at: "", veicolo: "mano", visibile: true,
+    flags: ["maledizione", "non_dissolvibile", "persiste_alla_morte"], effetti: [], concede: [],
+  }],
   reputation: [
     { scope: "Regionale", target: "Valeria", value: 340, range: 1000, label: "Benvoluto" },
     { scope: "PNG", target: "Marta la Locandiera", value: 6, range: 10, label: "Fiducia" },
@@ -378,7 +384,8 @@ function full(c: Stored): Character {
     ...resto, stats,
     oggetti: [],  // la modalità dimostrativa non ha il catalogo degli oggetti (revisione 0049)
     risorse: risorseOf(c),
-    status: [],  // la modalità dimostrativa non ha il catalogo degli status
+    // la modalità dimostrativa non ha il catalogo degli status: porta solo le maledizioni, che sono status (D341)
+    status: clone(c.maledizioni),
     abilita: [],  // né quello delle abilità
     titoli: [],   // né quello dei titoli (passo 9)
     talenti: [],  // né quello dei talenti (passo 10)
@@ -561,11 +568,12 @@ export async function handle(method: string, path: string, body: unknown, token:
       const tolto = ["inventory", "item_bonus", "equip", "corone", "scellini"].find((k) => k in b);
       if (tolto) return err(422, `${tolto}: non c'è più (revisione 0049). Gli oggetti e le monete sono copie del catalogo: li dà il Master.`);
       if ("regno" in b) return err(422, "Il campo «regno» non esiste più: partenza e cittadinanza sono regni per id.");
+      if ("curses" in b) return err(422, "Il campo «curses» non esiste più: una maledizione è uno status del ramo «Maledizione» (revisione 0073).");
       if ("cittadinanza_id" in b) {
         if (!isMaster) return err(403, "Solo il Master può modificare: cittadinanza_id.");
         c.cittadinanza = regnoBreve(b.cittadinanza_id as number | null);
       }
-      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "reputation"];
+      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "pets", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {

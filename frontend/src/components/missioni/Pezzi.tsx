@@ -147,7 +147,7 @@ export function RicompenseEditor({ righe, onChange, voci, disabled, vere }: {
           <div key={i} className="mi-ric-r">
             <select className="input" aria-label={`Ricompensa ${i + 1}: voce del catalogo`} value={b.voce_id ?? ""} disabled={disabled}
               title="Una voce del catalogo (un oggetto, un titolo, un talento, uno status, un'abilità…): che cosa è lo dice la voce. Vuota: solo il testo"
-              onChange={(e) => cambia(i, { voce_id: e.target.value ? Number(e.target.value) : null })}>
+              onChange={(e) => cambia(i, { voce_id: e.target.value ? Number(e.target.value) : null, toglie: false })}>
               <option value="">Solo testo</option>
               {[...perTipo.entries()].map(([t, vs]) => (
                 <optgroup key={t} label={t}>{vs.map((x) => <option key={x.id} value={x.id}>{x.nome}{x.si_da ? "" : " (non si dà)"}</option>)}</optgroup>
@@ -161,11 +161,18 @@ export function RicompenseEditor({ righe, onChange, voci, disabled, vere }: {
               onChange={(e) => cambia(i, { per_ciascuno: e.target.value === "c" })}>
               <option value="c">per ciascuno</option><option value="u">una sola</option>
             </select>
-            {v?.quantita && (
+            {v?.si_toglie && (
+              <select className="input" aria-label={`Ricompensa ${i + 1}: dà o toglie`} value={b.toglie ? "t" : "d"} disabled={disabled}
+                title="Dà la voce a chi incassa, oppure gliela toglie (D342: uno status e i suoi derivati, come la Purificazione toglie una maledizione)"
+                onChange={(e) => cambia(i, { toglie: e.target.value === "t" })}>
+                <option value="d">dà</option><option value="t">toglie</option>
+              </select>
+            )}
+            {v?.quantita && !b.toglie && (
               <input className="input num mi-q" aria-label={`Ricompensa ${i + 1}: quantità`} inputMode="numeric" placeholder="×1" value={b.quantita} disabled={disabled}
                 onChange={(e) => cambia(i, { quantita: e.target.value })} />
             )}
-            {v?.durata && (
+            {v?.durata && !b.toglie && (
               <span className="mi-durata" title={v.durata_necessaria
                 ? "Quanto dura: va scritta, perché la durata suggerita è «finché l'origine lo mantiene» e qui nessuno lo mantiene (D284)"
                 : "Quanto dura (D272). Vuota: la durata suggerita dalla voce del catalogo"}>

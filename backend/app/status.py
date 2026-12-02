@@ -74,8 +74,10 @@ MODIFICATORI = (
 # Flag di uno status che non sono modificatori: il motore li legge sulla definizione.
 # `rimosso_dal_riposo` (D56): il riposo del gruppo toglie lo status. Nessuno status di partenza lo ha.
 # `avvisa_scadenza` (passo 9, D9): quando un'istanza a tempo finisce il Master riceve un avviso (app/status_istanze.py).
+# `non_dissolvibile` (D342, revisione 0073): un «dissolvi» generico non lo toglie; vale anche ereditato (la
+# definizione ha `dispellabile` falso). `maledizione` (D341): lo status è una maledizione (app/maledizioni.py).
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
-                "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza")
+                "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione")
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità
 # passiva che ne porta uno). L'editor degli status li mostra a parte dagli altri flag (`flags[].modificatore`).
@@ -557,7 +559,7 @@ def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
     lo conserva). Un derivato eredita dal genitore i flag, i modificatori e i campi che lascia vuoti (durata
     suggerita, stack massimi, soglia, tipo di danno, «alla scadenza applica»); polarità e «dissolvibile» sono sempre
-    i suoi. `alla_scadenza` = l'applicazione di status completa (D131: {status_id, nome, durata_s, perenne,
+    i suoi, ma il flag `non_dissolvibile` (D342), anche ereditato, rende `dispellabile` falso. `alla_scadenza` = l'applicazione di status completa (D131: {status_id, nome, durata_s, perenne,
     finche_origine, stack, valore, probabilita}) oppure None (D113 §6: si eredita intera).
     `catena` = lui e i suoi antenati, di ogni linea (più genitori, D122: un campo vuoto si eredita dal più vicino, e
     fra due alla stessa distanza dal primo genitore). `genitori_ids` = i genitori diretti (il primo è `parent_id`).
@@ -607,7 +609,8 @@ def _definizioni(db: Session) -> list[dict]:
             "durata_suggerita_origine": bool(ereditato("durata_suggerita_origine")),
             "soglia": con_soglia.soglia if con_soglia else None,
             "diventa_id": con_soglia.diventa_id if con_soglia else None,
-            "dispellabile": bool(s.dispellabile),
+            # D342: «dissolvibile» è suo, ma il flag `non_dissolvibile` (anche ereditato) lo spegne
+            "dispellabile": bool(s.dispellabile) and not any("non_dissolvibile" in propri.get(i, ()) for i in catena),
             "alla_scadenza": _scadenza(con_scadenza, per_id),
             "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
             "flags": sorted({f for i in catena for f in propri.get(i, ())}),

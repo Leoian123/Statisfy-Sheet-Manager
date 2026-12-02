@@ -95,7 +95,7 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 # D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
-MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia", "pets", "curses",
+MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia", "pets",
                  "rimossi", "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
@@ -120,14 +120,18 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
                # D330, D333 (revisione 0071): la gilda è un'appartenenza, la reputazione una riga per bersaglio
                "gilda": "la gilda è un'organizzazione di cui il PG è membro (/api/organizzazioni)",
                "reputation": "la reputazione è verso un PNG, un dio o un'organizzazione per id; la cambia il Master "
-                             "con una rettifica (/api/reputazione)"}
+                             "con una rettifica (/api/reputazione)",
+               # D341, D343 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG
+               "curses": "una maledizione è uno status del ramo «Maledizione»: il Master la dà e la toglie come ogni "
+                         "status (Plancia → Status addosso, o la tab Maledizioni della scheda); il catalogo degli "
+                         "status è in Mondo → Catalogo → Status"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-ListField = Literal["pets", "curses"]
+ListField = Literal["pets"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -181,12 +185,6 @@ class PetIn(_Item):
     skills: list[PetSkillIn] = Field(default_factory=list)
 
 
-class CurseIn(_Item):
-    desc: str = ""
-    bonus: str = ""
-    malus: str = ""
-
-
 class CharacterPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     resources: Resources | None = None
@@ -201,7 +199,6 @@ class CharacterPatch(BaseModel):
     stats: list[StatRowEdit] | None = None
     magia: Magia | None = None
     pets: list[PetIn] | None = None
-    curses: list[CurseIn] | None = None
     # Id degli elementi da togliere da una lista inviata (D35): una lista più corta senza «rimossi» è rifiutata
     rimossi: dict[ListField, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
 
