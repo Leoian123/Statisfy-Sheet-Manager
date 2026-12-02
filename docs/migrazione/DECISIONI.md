@@ -3056,6 +3056,16 @@ Disegno di reputazione e gilde con l'autore (02/12), con una mossa TRIZ (unire).
 
 - Della propria reputazione il giocatore vede la fascia e il valore esatto.
 
+Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md)):
+
+## D337 — Un'organizzazione può stare dentro un'altra
+
+- Un'organizzazione ha un **contenitore** facoltativo, un'altra organizzazione, come un possedimento dentro una città: i party dei capi party dentro l'Eclissi, una gilda dentro un regno. È un pezzo, valido per ogni tipo (D329, D119).
+
+## D338 — Il rango in un'altra organizzazione si dà a mano
+
+- Far parte di un'organizzazione non dà da solo un rango in un'altra: i «Gentili dell'Eclissi» sono un rango di Mysteria che il Master assegna membro per membro.
+
 ---
 
 ## Scelte tecniche

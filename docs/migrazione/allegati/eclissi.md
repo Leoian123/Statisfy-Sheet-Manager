@@ -30,23 +30,25 @@ Nuovo PG da introdurre: **Morgan**, un giocatore fissato con i pirati (membro de
 | Attività a Valeria | Attività commerciale | **in formazione** |
 | Una roccaforte nanica in rovina | **Karak** (tipo nuovo, da definire in seguito) | luogo da definire |
 
-**Numeri:** esportazione di loot verso le sedi per circa **30 000 corone al mese**. Oggi le misure del catalogo sono
-Abitanti, Forza militare, Produzione, Produzione giornaliera, Ricchezza: manca una misura mensile (il calendario è un
-contratto). Va deciso se aggiungere una misura «Rendita mensile» o tradurla in produzione giornaliera (~1000/giorno).
+**Numeri:** esportazione di loot verso le sedi per circa 30 000 corone al mese → **Produzione giornaliera ~1000
+corone** (risposta dell'autore: si usa la misura che c'è).
+
+**Party interni:** ogni capo party guida un party di 3–4 persone, che sta **dentro** l'Eclissi (D337).
 
 ## Rapporti con i regni
 
-- **Valeria:** l'Eclissi vi gode di considerazione → una **relazione fra la gilda e il regno** (D296: le relazioni
-  valgono per ogni organizzazione, D329); tipo di relazione da scegliere (oggi: Alleanza, Alleanza temporanea, Guerra,
-  Inimicizia, Neutralità, Occupazione; forse manca «Favore» o «Considerazione»).
+- **Valeria:** l'Eclissi vi gode di considerazione → una **relazione fra la gilda e il regno** (D296, D329). La
+  considerazione nasce da Eric, **riconosciuto come eroe di guerra a Valeria**, che non ha preso cariche nel regno
+  per non farsi ingabbiare (nessun seggio). Da decidere: il tipo di relazione e come si scrive l'«eroe di guerra»
+  (una reputazione alta di Eric verso Valeria, un titolo onorifico senza seggio, o entrambi).
 - **Mysteria:** i membri sono **«Gentili dell'Eclissi»**, il grado minimo indispensabile per essere nobilotti → un
   **rango di Mysteria** (i membri dell'Eclissi sono membri di Mysteria con il rango Gentile, il più basso della nobiltà).
+  Lo assegna il Master, membro per membro (D338).
 
 ## Domande ancora aperte
 
-1. **Party dentro la gilda:** i capi party guidano un party di 3–4 persone. Un party (un'organizzazione) può stare
-   **dentro** un'altra (l'Eclissi)? Oggi le organizzazioni non hanno un contenitore: è un pezzo che manca.
-2. La misura mensile (sopra) e il tipo di relazione con Valeria.
-3. Il nome della nave, il luogo della roccaforte, la merce delle attività.
-4. «Gentile» a Mysteria: ne fanno parte tutti i membri dell'Eclissi o solo alcuni? Entra in automatico chi entra
-   nell'Eclissi?
+1. Il tipo di relazione con Valeria e come si scrive l'«eroe di guerra» di Eric.
+2. Il nome della nave, il luogo della roccaforte (Karak, tipo da definire), la merce delle attività.
+3. Chi dei membri è Gentile a Mysteria.
+
+Decise: party dentro la gilda (D337, sì), Gentile dato a mano (D338), la rendita come produzione giornaliera.
