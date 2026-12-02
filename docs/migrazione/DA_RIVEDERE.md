@@ -1964,8 +1964,8 @@ Che cosa cambia al tavolo: niente di visibile nelle schermate di oggi (nessuna s
 
 Ipotesi adottate (dimmi se vanno bene):
 
-1. **Seme dei tipi**: Regno (cittadinanza, incassa chi chiude), Party (esclusiva, viaggiano insieme), Associazione (nessun flag), Gilda di giocatori (esclusiva), Casato (nessun flag). Mancano dei pezzi?
-2. **Un'associazione titolare di una missione** si comporta come un gruppo (i membri incassano, all'apertura o alla chiusura; «una sola» al capo), non come un regno. Il regno resta l'unico con «incassa chi chiude» (è un flag: lo si può dare a un altro tipo).
+1. **Seme dei tipi**: Regno (cittadinanza, incassa chi chiude), Party (esclusiva, viaggiano insieme), Associazione (nessun flag), Gilda di giocatori (esclusiva), Casato (nessun flag). Mancano dei pezzi? **Risposta (02/12): vanno bene.**
+2. **Un'associazione titolare di una missione** si comporta come un gruppo (i membri incassano, all'apertura o alla chiusura; «una sola» al capo), non come un regno. Il regno resta l'unico con «incassa chi chiude» (è un flag: lo si può dare a un altro tipo). **Risposta: sì, come un party.**
 3. **Chi decide per un'associazione senza capo**: chi siede in un suo seggio con la facoltà di estendere le missioni, se ne ha; altrimenti ogni giocatore con un PG membro (come un party senza capogruppo).
 4. **Conoscenza**: con più organizzazioni, basta che una dica «conosce» (la riga del PG vince sempre). Prima c'era un gruppo solo.
 5. **I destinatari «gruppi»** di una condivisione (`/api/missioni/destinatari`) sono ora tutte le organizzazioni non archiviate che non sono regni (party, associazioni, casati), non solo i party.
@@ -1990,9 +1990,9 @@ Ipotesi adottate (dimmi se vanno bene):
 
 1. **Il seme delle scale**: PNG ±10, organizzazioni ±100, regni ±1000, dei ±100; fasce a −100%, −60%, −20%, +20%, +60% della portata. I nomi delle fasce dei dei (Blasfemo, Inviso, Ignoto, Gradito, Eletto) sono miei.
 2. **I valori sono interi.** La scheda di prima aveva decimali: si arrotondano.
-3. **La ricompensa di una missione va a ognuno dei PG che incassano**, non al titolare (un gruppo o un regno non hanno reputazione: la hanno i PG).
+3. **La ricompensa di una missione va a ognuno dei PG che incassano**, non al titolare (un gruppo o un regno non hanno reputazione: la hanno i PG). **Risposta: sì, a ogni PG che incassa, per intero.**
 4. **«Verso il committente» vale solo se il committente è un PNG**; un committente PG o il Mondo non sono un bersaglio: la reputazione non cambia e il resoconto lo dice. Un obiettivo «verso il committente» usa il committente del finale raggiunto.
-5. **Le gilde e i bersagli che non si trovano non si creano** nei dati veri: restano annotati nelle alleanze, da collegare a mano (creando l'organizzazione e rettificando). Nei dati di esempio invece nascono.
+5. **Le gilde e i bersagli che non si trovano non si creano** nei dati veri: restano annotati nelle alleanze, da collegare a mano (creando l'organizzazione e rettificando). Nei dati di esempio invece nascono. **Risposta: «Lanterne di Valeria», «Eclipse» e «Gilda dei Conciatori» sono segnaposto; restano annotate. Dopo le schermate (passo 2) rifare la domanda: l'autore spiegherà nel dettaglio cosa sono, per intabellarle bene.**
 6. **La «gilda» della scheda di sempre** è la prima organizzazione del PG che non è un party né un regno, con il rango.
 7. **Il giocatore non vede la storia** (i motivi del Master) né gli inneschi.
 8. **Togliere una riga** la riporta a «nessuna reputazione» (che vale zero), e la storia lo ricorda.
