@@ -72,11 +72,12 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       },
       {
         key: "campagna", label: "Campagna", icon: "flag", to: "/master",
-        match: (p) => p === "/master" || p.startsWith("/master/amministrazione") || p.startsWith("/master/missioni") || p.startsWith("/master/regni") || p.startsWith("/diario"),
+        match: (p) => p === "/master" || p.startsWith("/master/amministrazione") || p.startsWith("/master/missioni") || p.startsWith("/master/regni") || p.startsWith("/master/organizzazioni") || p.startsWith("/diario"),
         tabs: [
           { label: "Sessioni e regole", to: "/master", end: true },
           { label: "Missioni", to: "/master/missioni" },
           { label: "Regni", to: "/master/regni" },
+          { label: "Organizzazioni", to: "/master/organizzazioni" },
           { label: "Diario", to: "/diario" },
           { label: "Amministrazione", to: "/master/amministrazione" },
         ],

@@ -28,6 +28,7 @@ import { Amministrazione } from "./pages/Amministrazione";
 import { Missioni } from "./pages/Missioni";
 import { Regni } from "./pages/Regni";
 import { RegniMaster } from "./pages/RegniMaster";
+import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
 
 export function App() {
   return (
@@ -79,6 +80,7 @@ function Gate() {
           <Route path="/master/amministrazione" element={<MasterOnly><Amministrazione /></MasterOnly>} />
           <Route path="/master/missioni" element={<MasterOnly><Missioni /></MasterOnly>} />
           <Route path="/master/regni" element={<MasterOnly><RegniMaster /></MasterOnly>} />
+          <Route path="/master/organizzazioni" element={<MasterOnly><OrganizzazioniMaster /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

@@ -2025,3 +2025,36 @@ Domande:
 1. La sezione «Le mie organizzazioni» sta bene nella pagina dei regni, o preferisci una pagina sua nel menu del giocatore?
 2. Il giocatore deve vedere qualcosa di più di un'organizzazione (la descrizione, il capo, gli altri membri del party)? Oggi la rotta manda solo nome, tipo e rango (D330).
 3. Ripresa dalla risposta 5 del passo 1: ora che le schermate ci sono, cosa sono nel dettaglio «Lanterne di Valeria», «Eclipse» e «Gilda dei Conciatori», per intabellarle bene?
+
+## Passo 2 del Master: organizzazioni e reputazione
+
+Nessuna revisione, nessuna rotta nuova: le schermate usano le rotte del passo 1 (`/api/organizzazioni`, `/api/reputazione`) e, per i seggi di un'organizzazione, `GET /api/regni/{id}` e `POST /api/regni/{id}/seggi` (valgono per ogni organizzazione). Frontend: `api/organizzazioni.ts`, `api/reputazione.ts`, `lib/organizzazioniMaster.ts`, `pages/OrganizzazioniMaster.tsx`, `components/organizzazioni/` (Comuni, Organizzazione, Tipi, Reputazione, ReputazioneMissione), `styles/organizzazioniMaster.css` (nuovi); `App.tsx` (la rotta), `layout/nav.ts` (la voce), `api/missioni.ts` e `components/missioni/Pezzi.tsx` (la reputazione di obiettivi e finali); test in `frontend/tests/organizzazioni_master.test.ts` (7 nuovi).
+
+Che cosa cambia al tavolo:
+
+- **Campagna → Organizzazioni** (accanto a Regni), tre viste:
+  - **Organizzazioni**: l'elenco ordinato per tipo, con il filtro per tipo e la ricerca; «Nuova» (nome, tipo, massimo dei membri, esclusiva, descrizione). La scheda: dati e limiti, «Archivia»/«Riattiva»; **membri** (PG, PNG, esemplari) per rango, con il rango che si cambia dal menu della riga, «Esce», e in fondo «Chi entra» con rango e «forza» (salta i requisiti, non l'esclusiva né i numeri); **ranghi** (nome, ordine, al più, capo, seggio) e «+ Seggio» per creare un seggio da legare a un rango; **requisiti d'ingresso** (cittadinanza, razza, livello minimo, titolo, classe), con quelli del tipo in lettura. I rifiuti del server (esclusiva, numeri, requisiti mancanti) arrivano come messaggio sotto il modulo e nel toast. Un regno ha «Apri in Regni».
+  - **Tipi**: i tipi con flag, quante organizzazioni e requisiti; «Modifica» apre nome, descrizione, flag, archiviazione e requisiti del tipo; «Nuovo tipo».
+  - **Reputazione**: a sinistra un PG (si sceglie in alto): le sue righe (bersaglio, valore su ±portata, fascia), «Rettifica» (verso un PNG, un dio o un'organizzazione per id; «di ±» o «diventa»; motivo), «✕» toglie con un motivo, e la storia dei cambi con l'origine (rettifica, missione, innesco). A destra gli inneschi (PG, bersaglio, di quanto, giorno e ora, ogni quanto, testo) con «Registra» quando sono scattati e «Ferma»/«Riattiva»; sotto le scale con portata e fasce (modifica con anteprima delle fasce, «+ Scala» per un bersaglio o un tipo di organizzazione).
+- **Campagna → Missioni**: nel modulo di un finale la sezione «Reputazione» (verso il committente del finale o verso un'entità scelta, con il valore: negativo la toglie); in ogni obiettivo del modello (e di una partecipazione aperta) il pulsante «Rep.» apre lo stesso editor e salva. Il tooltip di obiettivi e finali dice la reputazione che danno.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **La reputazione sta in una vista della pagina delle organizzazioni**, non in una pagina sua (`/master/organizzazioni?vista=reputazione&pg=<id>`).
+2. **I membri possono essere anche esemplari di creatura** (il server li ammette): stanno nel menu «Chi entra» sotto «Esemplari».
+3. **Un seggio di un'organizzazione che non è un regno** si crea dalla scheda con il solo nome; legge di successione, mandato ed elettori si danno solo dalle schermate dei regni, quindi per una gilda il seggio resta «a nomina» del Master (lo si insedia dando il rango).
+4. **«Apri in Regni»** compare solo per i tipi che danno la cittadinanza (gli altri non stanno nell'elenco dei regni).
+5. **Gli inneschi di reputazione** si creano, si fermano e si registrano; non si modificano dopo (salvo fermarli e crearne uno nuovo) e non si eliminano (il server non ha la rotta).
+6. **Una scala** cambia solo portata e fasce dopo la creazione (bersaglio e tipo di organizzazione no, come il server); non si archivia.
+7. **Il requisito di cittadinanza** si sceglie fra i regni non archiviati.
+
+Domande:
+
+1. **«Lanterne di Valeria», «Eclipse», «Gilda dei Conciatori»** (passo 1, ipotesi 5 della reputazione): ora che le schermate ci sono, che cosa sono nel dettaglio (tipo, ranghi, chi ne fa parte, verso chi va la reputazione)? Le intabello e collego le annotazioni.
+2. **La reputazione nel resoconto della chiusura**: il server la scrive nel resoconto (`reputazione`: a chi, quanto, fascia, note), ma il riquadro «Che cosa è arrivato» mostra solo le consegne. La aggiungo lì?
+3. **Seggi delle associazioni**: servono legge di successione ed elettori anche per una gilda (es. il Gran Maestro eletto dai Maestri) da questa pagina, o basta Regni?
+
+Non fatto:
+
+- Le viste del giocatore (organizzazioni e reputazione del suo PG): le fa un altro passo.
+- Modalità mock (`npm run dev:mock`): `api/mock.ts` non risponde a `/organizzazioni` né a `/reputazione`.

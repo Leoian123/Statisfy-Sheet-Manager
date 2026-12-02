@@ -17,6 +17,8 @@ import {
   ricompensaDa, ricompenseProposte, secondiDi, statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
   unitaDi, type BozzaRicompensa,
 } from "../../lib/missioni";
+import { bozzaRepMissione, erroreRepMissione, repMissioneDa, testoRepMissione, type BozzaRepMissione } from "../../lib/organizzazioniMaster";
+import { RepMissioneEditor, RepObiettivo } from "../organizzazioni/ReputazioneMissione";
 import { RarityChip } from "../RarityChip";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
@@ -197,14 +199,15 @@ export function ricompenseDaBozze(righe: BozzaRicompensa[], voci: VoceEditor[]):
  *  Master può togliere la spunta) e si rivela; `pieno` = anche modificarlo e toglierlo. */
 export function ObiettivoRiga({ o, modifica, pieno, busy, onPatch, onTogli }: {
   o: Obiettivo; modifica: boolean; pieno?: boolean; busy: boolean;
-  onPatch: (b: { spuntato?: boolean; conteggio?: number; rivelato?: boolean; testo?: string; conteggio_totale?: number | null }) => void;
+  onPatch: (b: { spuntato?: boolean; conteggio?: number; rivelato?: boolean; testo?: string; conteggio_totale?: number | null; reputazione?: { verso: string; id?: number; valore: number }[] }) => unknown;
   onTogli?: () => void;
 }) {
   const [testo, setTesto] = useState(o.testo);
   useEffect(() => setTesto(o.testo), [o.testo]);
   const nascosto = o.segreto && !o.rivelato;
   const tip = [o.testo, o.segreto ? (o.rivelato ? "Segreto, rivelato ai titolari." : "Segreto: i titolari non lo vedono finché non lo riveli (D245).") : "",
-    o.conteggio_totale != null ? `Conteggio ${o.conteggio} di ${o.conteggio_totale}: arrivato al numero si spunta da solo (D258).` : ""].filter(Boolean).join("\n");
+    o.conteggio_totale != null ? `Conteggio ${o.conteggio} di ${o.conteggio_totale}: arrivato al numero si spunta da solo (D258).` : "",
+    o.reputazione?.length ? `Fatto, dà: ${o.reputazione.map(testoRepMissione).join("; ")} (D335)` : ""].filter(Boolean).join("\n");
   return (
     <div className={`mi-ob${o.spuntato ? " fatto" : ""}${nascosto ? " segreto" : ""}`} title={tip}>
       {modifica
@@ -226,6 +229,7 @@ export function ObiettivoRiga({ o, modifica, pieno, busy, onPatch, onTogli }: {
         <button type="button" className="btn ghost tv-mini" disabled={busy} title={o.rivelato ? "Torna nascosto ai titolari" : "I titolari lo vedono da adesso"}
           onClick={() => onPatch({ rivelato: !o.rivelato })}>{o.rivelato ? "Nascondi" : "Rivela"}</button>
       )}
+      {pieno && onTogli && <RepObiettivo righe={o.reputazione ?? []} busy={busy} onSalva={(r) => onPatch({ reputazione: r })} />}
       {pieno && onTogli && <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli l'obiettivo: ${o.testo}`} title="Togli" onClick={onTogli}>✕</button>}
     </div>
   );
@@ -266,6 +270,7 @@ export function FinaleRiga({ f, obiettivi, children }: { f: Finale; obiettivi: O
     `Committente: ${nomeEntita(f.committente)}${f.committente.vivo ? "" : " — morto o non c'è più (D249)"}`,
     cond.length ? `Condizioni: ${cond.map((o) => `${o.spuntato ? "✓" : "·"} ${o.testo}`).join("; ")}` : "Nessuna condizione: si chiude quando vuoi.",
     f.ricompense.length ? `Ricompense probabili: ${f.ricompense.map(testoRicompensa).join("; ")}` : "",
+    f.reputazione?.length ? `Reputazione: ${f.reputazione.map(testoRepMissione).join("; ")} (D335)` : "",
     f.apre_missione ? `Apre la missione successiva «${f.apre_missione.titolo}» (la confermi tu, D259)` : "",
     f.scade_a != null ? `Scadenza: ${testoOrologio(f.scade_a)}` : "",
     f.segreto ? (f.rivelato ? "Segreto, rivelato." : "Segreto: i titolari non lo vedono.") : "",
@@ -306,6 +311,7 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
   const [cond, setCond] = useState<number[]>(finale?.condizioni ?? []);
   const [ric, setRic] = useState<BozzaRicompensa[]>(() => (finale ? ricompenseProposte(finale.ricompense).map(bozzaRicompensa) : []));
   const [apre, setApre] = useState<string>(finale?.apre_missione ? String(finale.apre_missione.id) : "");
+  const [rep, setRep] = useState<BozzaRepMissione[]>(() => (finale?.reputazione ?? []).map((x) => bozzaRepMissione(x)));
   const [err, setErr] = useState<string | null>(null);
 
   async function salva(e: React.FormEvent) {
@@ -315,11 +321,13 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
     if (scad === undefined) { setErr("La scadenza non è valida."); return; }
     const r = ricompenseDaBozze(ric, mondo.voci);
     if (r.errore) { setErr(r.errore); return; }
+    const errRep = erroreRepMissione(rep);
+    if (errRep) { setErr(errRep); return; }
     const c = daChiave(committente);
     const corpo: FinaleCorpo = {
       titolo: titolo.trim(), descrizione: descrizione.trim() || null, fallimento,
       committente: { tipo: c.tipo as Committente["tipo"], ...(c.id != null ? { id: c.id } : {}) },
-      condizioni: cond, ricompense: r.righe, apre_missione_id: apre ? Number(apre) : null,
+      condizioni: cond, ricompense: r.righe, apre_missione_id: apre ? Number(apre) : null, reputazione: repMissioneDa(rep),
     };
     if (!finale) {
       Object.assign(corpo, proprietario, { segreto, scadenza_s: scad });
@@ -370,6 +378,10 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
       <fieldset className="mi-largo mi-fs">
         <legend className="label" title="Un indizio, non una promessa: quella vera la scegli alla chiusura (D252)">Ricompense probabili</legend>
         <RicompenseEditor righe={ric} onChange={setRic} voci={mondo.voci} disabled={busy} />
+      </fieldset>
+      <fieldset className="mi-largo mi-fs">
+        <legend className="label" title="Alla chiusura con questo finale cambia per ognuno dei PG che incassano, verso il committente (se è un PNG) o verso chi scegli (D335)">Reputazione</legend>
+        <RepMissioneEditor righe={rep} onChange={setRep} disabled={busy} />
       </fieldset>
       <label className="field mi-largo"><span className="label" title="Chiuso con questo finale, il promemoria la propone; la apri tu (D259)">Missione successiva</span>
         <select className="input" value={apre} disabled={busy} onChange={(e) => setApre(e.target.value)}>
