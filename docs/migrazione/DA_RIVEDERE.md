@@ -1933,6 +1933,28 @@ Non fatto, da decidere:
 5. **La memoria per sessione tiene ora anche entità e domini** (scelta 4104, 4105): vale la stessa avvertenza del giro 2 (punto 2): dentro una richiesta, una scrittura fatta nello stesso istante da un'altra richiesta non si vede fino alla risposta successiva. Prima un PG riletto a metà richiesta poteva già essere quello nuovo.
 6. **`_ora()`** (l'ora vera della scrittura, ISO) è copiata in dieci moduli: è una riga, lasciata.
 
+## TRIZ, giro 4: le tensioni del 02/12
+
+Le tensioni nate nella giornata (regni, organizzazioni, reputazione, maledizioni, famigli, test), con la mossa TRIZ. «Fatto» = deciso con l'autore o senza effetti al tavolo; «Domanda» = cambia il modello, si chiede.
+
+| # | Tensione | Mossa | Esito |
+|---|---|---|---|
+| 1 | Regni, associazioni, casati e party: quattro sistemi simili | Unire (Agostino) | Fatto: D329–D332 |
+| 2 | Segretezza in quattro forme (status nascosti, fascia dell'avversario, regni pubblici, `rivelato_a`/`visibile_a`) e altri «lo vede solo il Master» | Unire + due lati (lettura e furtività) | Fatto: D354, contratto |
+| 3 | Limite dei pet: libertà del giocatore contro scontri affollati | Risorsa emergente al posto di una regola fissa | Fatto: D350 |
+| 4 | Maledizione: un male, ma non la toglie un dissolvi qualsiasi | Proprietà del ramo, ereditata (non un'eccezione) | Fatto: D341–D342 |
+| 5 | Una sola entità, due schermate: i seggi di una gilda (successione, elettori) si danno solo in Regni | Riusare: lo stesso pannello dei seggi nella scheda dell'organizzazione | Da fare (solo schermate, nessuna regola nuova) |
+| 6 | Gli inneschi nascono per sistema: `innesco_regno`, `innesco_reputazione`; ne arriveranno per missioni segrete, maledizioni, pet | Unire: un innesco solo (quando, ogni quanto) con un effetto che è un'azione verso un'entità per id | **Domanda 1** |
+| 7 | Eliminare o archiviare: un party si elimina, le altre organizzazioni si archiviano | Omogeneità: tutto si archivia; sciogliere un party è archiviarlo (la storia resta) | **Domanda 2** |
+| 8 | Bonus e malus scritti (maledizioni, passive dei pet, gilde segnaposto) contro effetti che il programma applica | Azione preliminare: l'abbozzo (D6) resta testo ma entra in un elenco «da completare» che il Master smaltisce | **Domanda 3** (lega con l'inserimento dei dati) |
+| 9 | Conversione dei dati veri contro il loro azzeramento all'hosting (D59) | Spostare lo sforzo: meno conversioni rifinite, più cura dei processi di creazione | Fatto: è il lavoro sull'inserimento dei dati |
+| 10 | Test lenti (85% del tempo in richieste vere, 100–200 istruzioni SQL l'una) contro prove vere | Azione preliminare: memoria per richiesta delle definizioni del catalogo, come i regni nel giro 3; risposte identiche | Giro 5 (tecnico, risposte confrontate prima/dopo) |
+
+Domande (da fare all'autore al ritorno):
+1. **Un innesco solo** per tutti i sistemi (una tabella, con l'effetto che punta a un'azione: cambia reputazione, cambia una statistica di regno, applica uno status, apre una missione…) al posto di una tabella per sistema? Le due di oggi si convertirebbero.
+2. **Sciogliere un party** lo archivia (come ogni organizzazione) invece di cancellarlo?
+3. **Un elenco «da completare»** per il Master: gli abbozzi (specie, abilità, status creati al volo o dalle conversioni) e le descrizioni che aspettano i loro pezzi, da smaltire uno dopo l'altro?
+
 ## Regni, passo 2: le viste del giocatore (scelte 4120–4122)
 
 Nessuna revisione. Codice in `backend/app/regni.py` (`del_pg`), `routers/regni.py` (`GET /api/regni/pg/{char_id}`, router `pubblico`); frontend `api/regniPubblici.ts`, `lib/regni.ts`, `pages/Regni.tsx`, `styles/regni.css` (nuovi), `App.tsx` (la rotta `/regni`), `layout/nav.ts` (la sottoscheda «Regni» del Diario del giocatore), `pages/Scheda.tsx` e `styles/app.css` (la cittadinanza della finestra di stato porta a `/regni?pg=`); regole in [REGOLE/regni.md](REGOLE/regni.md); test in `test_regni.py` (3 nuovi) e `frontend/tests/regni_giocatore.test.ts` (7 nuovi).
