@@ -101,7 +101,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import calcolo, catalogo
+from . import calcolo, catalogo, memo
 from . import mech as MECH
 from . import progresso as PR
 from . import regole
@@ -148,8 +148,13 @@ def chiave_di(p: Portatore) -> dict:
 
 
 def _righe(db: Session, p: Portatore) -> list[PgAbilita]:
+    """Le istanze di abilità del portatore, per id: lette una volta per sessione finché nessuno scrive (app/memo.py,
+    scelta 4453). Gli oggetti sono quelli della sessione, l'elenco è una copia."""
     col = getattr(PgAbilita, COLONNE_ISTANZA[type(p)])
-    return list(db.scalars(select(PgAbilita).where(col == p.id).order_by(PgAbilita.id)))
+    if p.id is None:
+        return []
+    return list(memo.di_sessione(db, ("pg_abilita.righe", type(p).__name__, p.id), lambda: list(db.scalars(
+        select(PgAbilita).where(col == p.id).order_by(PgAbilita.id))), copia=False))
 
 
 def istanza(db: Session, istanza_id: int) -> PgAbilita | None:

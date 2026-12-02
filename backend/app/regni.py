@@ -141,9 +141,16 @@ def nome_regno(db: Session, rid) -> str:
 
 
 def regno_breve(db: Session, rid) -> dict | None:
-    """{id, nome, archiviato} di un regno, o None: come la scheda di un PG mostra partenza e cittadinanza."""
-    r = db.get(Regno, rid) if rid is not None else None
-    return {"id": r.voce_id, "nome": r.voce.nome, "archiviato": r.voce.stato == "archiviata"} if r else None
+    """{id, nome, archiviato} di un regno, o None: come la scheda di un PG mostra partenza e cittadinanza. Letto una
+    volta per sessione finché nessuno scrive il catalogo (app/memo.py, scelta 4452): un elenco di PG lo chiede per
+    ognuno."""
+    if rid is None:
+        return None
+
+    def calcola() -> dict | None:
+        r = db.get(Regno, rid)
+        return {"id": r.voce_id, "nome": r.voce.nome, "archiviato": r.voce.stato == "archiviata"} if r else None
+    return memo.di_catalogo(db, ("regni.breve", rid), calcola)
 
 
 def archiviato(r: Regno) -> bool:

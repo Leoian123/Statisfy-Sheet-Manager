@@ -81,23 +81,33 @@ def nome_bersaglio(db: Session, x) -> str:
 
 def scala_di(db: Session, x) -> ScalaReputazione | None:
     """La scala che vale per il bersaglio (D334): quella del suo tipo; per un'organizzazione quella del suo tipo di
-    organizzazione, se c'è, altrimenti quella di tutte le organizzazioni."""
+    organizzazione, se c'è, altrimenti quella di tutte le organizzazioni. Letta una volta per sessione finché nessuno
+    scrive il catalogo (app/memo.py, scelta 4452)."""
     if isinstance(x, Regno):
-        s = db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "organizzazione",
-                                                     ScalaReputazione.tipo_organizzazione_id == x.tipo_id))
-        if s is not None:
-            return s
-        return db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "organizzazione",
-                                                        ScalaReputazione.tipo_organizzazione_id.is_(None)))
+        tipo_id = x.tipo_id
+
+        def calcola():
+            s = db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "organizzazione",
+                                                         ScalaReputazione.tipo_organizzazione_id == tipo_id))
+            if s is not None:
+                return s
+            return db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "organizzazione",
+                                                            ScalaReputazione.tipo_organizzazione_id.is_(None)))
+        return memo.di_catalogo(db, ("reputazione.scala", "organizzazione", tipo_id), calcola, copia=False)
     b = "png" if isinstance(x, Npc) else "dio"
-    return db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == b))
+    return memo.di_catalogo(db, ("reputazione.scala", b), lambda: db.scalar(
+        select(ScalaReputazione).where(ScalaReputazione.bersaglio == b)), copia=False)
 
 
 def fasce(db: Session, s: ScalaReputazione | None) -> list[FasciaReputazione]:
+    """Le fasce della scala, dal basso: lette una volta per sessione finché nessuno scrive il catalogo (app/memo.py,
+    scelta 4452)."""
     if s is None:
         return []
-    return list(db.scalars(select(FasciaReputazione).where(FasciaReputazione.scala_id == s.voce_id)
-                           .order_by(FasciaReputazione.da)))
+    sid = s.voce_id
+    return list(memo.di_catalogo(db, ("reputazione.fasce", sid), lambda: list(db.scalars(
+        select(FasciaReputazione).where(FasciaReputazione.scala_id == sid).order_by(FasciaReputazione.da))),
+        copia=False))
 
 
 def fascia(db: Session, s: ScalaReputazione | None, valore: int) -> str:

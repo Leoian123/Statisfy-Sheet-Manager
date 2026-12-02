@@ -87,7 +87,7 @@ from datetime import datetime, timezone
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
-from . import avvisi, creature, rules
+from . import avvisi, creature, memo, rules
 from .applicazione import MAX_SECONDI, STACK_MAX  # i limiti di un'istanza (D4: la forma dell'applicazione)
 from . import engine as E
 from . import pg_abilita as PA
@@ -135,8 +135,13 @@ def nome_di(p: Portatore) -> str:
 
 
 def _righe(db: Session, p: Portatore) -> list[StatusIstanza]:
+    """Le istanze addosso al portatore, per id: lette una volta per sessione finché nessuno scrive (app/memo.py,
+    scelta 4453; la scheda le chiede quattro volte). Gli oggetti sono quelli della sessione, l'elenco è una copia."""
     col = getattr(StatusIstanza, COLONNA[type(p)])
-    return list(db.scalars(select(StatusIstanza).where(col == p.id).order_by(StatusIstanza.id)))
+    if p.id is None:
+        return []
+    return list(memo.di_sessione(db, ("status_istanze.righe", type(p).__name__, p.id), lambda: list(db.scalars(
+        select(StatusIstanza).where(col == p.id).order_by(StatusIstanza.id))), copia=False))
 
 
 # ---------------------------------------------------------------- le tre operazioni (le sole che scrivono)
