@@ -158,7 +158,7 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
     <Win title={titolo} className="ab-elenco" right={<>
       {(abbozzi > 0 || daCompletare) && (
         <button type="button" className={`chip gold ab-chip ct-contatore${daCompletare ? " attivo" : ""}`} aria-pressed={daCompletare}
-                title={`Da completare: ${abbozzi} ${abbozzi === 1 ? "voce nata" : "voci nate"} da un nome scritto al volo e non ancora curate (D6). Salvandole diventano definite. Clic: ${daCompletare ? "mostra tutto" : "mostra solo quelle"}`}
+                title={`Da completare: ${abbozzi} ${abbozzi === 1 ? "voce nata" : "voci nate"} da un nome scritto al volo e non ancora ${abbozzi === 1 ? "curata" : "curate"} (D6). Salvandole diventano definite. Clic: ${daCompletare ? "mostra tutto" : "mostra solo quelle"}`}
                 onClick={() => setDaCompletare((x) => !x)}>{abbozzi} da completare</button>
       )}
       <button className="btn primary" type="button" onClick={onNuova}>{nuova}</button>

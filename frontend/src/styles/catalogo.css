@@ -54,3 +54,6 @@
 .ct-contatore { cursor: pointer; font: inherit; font-size: var(--fs-xs); }
 .ct-contatore.attivo { outline: 1px solid var(--gold); }
 .ct-bozza { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px dashed var(--gold); border-radius: var(--radius); background: var(--gold-soft); min-width: 0; }
+/* Domini divini: in un pannello stretto «altri nomi» e «deriva da» vanno a capo invece di schiacciarsi */
+.ab-cat-r.ct-dominio { flex-wrap: wrap; }
+.ab-cat-r.ct-dominio .ab-cat-alias { flex: 1 1 12ch; min-width: 12ch; }

@@ -65,7 +65,7 @@ export function MaledizioniPersonaggio({ c, master, onReload }: Props) {
             {(m.effetti.length > 0 || m.concede.length > 0) && <span className="chip good" title={tipMaledizione(m, master)}>effetti</span>}
             {master && m.id != null && (() => { const id = m.id; return (
               <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${m.nome}`}
-                title="Togli la maledizione (il Master può sempre)" onClick={() => fai(() => statusApi.rimuovi(id))}>✕</button>
+                title="Togli la maledizione (il Master può sempre)" onClick={() => { if (window.confirm(`Togliere la maledizione «${m.nome}»?`)) fai(() => statusApi.rimuovi(id)); }}>✕</button>
             ); })()}
           </li>
         ))}</ul>

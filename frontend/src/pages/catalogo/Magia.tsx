@@ -355,7 +355,7 @@ function DominioRiga({ d, dati, busy, fai }: { d: DominioDef; dati: SezMagia; bu
     fai(() => catalogoApi.modificaDominio(d.id, { alias: nuovi })).then((r) => { if (!r) setAlias(d.alias.join(", ")); });
   }
   return (
-    <li className={`ab-cat-r${d.archiviata ? " archiviata" : ""}`} title={d.descrizione || undefined}>
+    <li className={`ab-cat-r ct-dominio${d.archiviata ? " archiviata" : ""}`} title={d.descrizione || undefined}>
       <input className="input ab-cat-nome" value={nome} maxLength={120} aria-label={`Nome del dominio ${d.nome}`} disabled={busy}
              title="Clicca per rinominare" onChange={(e) => setNome(e.target.value)} onBlur={rinomina} onKeyDown={invio} />
       <input className="input ab-cat-alias small" value={alias} placeholder="altri nomi" aria-label={`Altri nomi di ${d.nome}`} disabled={busy}
